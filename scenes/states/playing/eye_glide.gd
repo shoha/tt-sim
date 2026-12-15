@@ -19,10 +19,6 @@ extends RefCounted
 ## orbit's pose and projection are restored exactly by EyeView.deactivate). Skipping a glide
 ## jumps to its end and does the same.
 
-## Switched off by a player who wants the instant change (a Smooth view change setting would set
-## it), and by an operating system that asks for reduced motion.
-static var enabled: bool = true
-
 var _active: bool = false
 var _entering: bool = true
 var _elapsed: float = 0.0
@@ -42,9 +38,10 @@ var _q: float = 0.0
 var _d: float = 0.0
 
 
-## Whether a glide may run at all: the setting is on and the system does not ask for less motion.
+## Whether a glide may run at all: neither the Reduce motion setting nor the operating system asks
+## for less motion (UiMotion.reduced).
 static func allowed() -> bool:
-	return enabled and not UiMotion.reduced()
+	return not UiMotion.reduced()
 
 
 func is_active() -> bool:

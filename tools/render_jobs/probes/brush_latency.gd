@@ -27,8 +27,6 @@ extends RefCounted
 ##          the budgeted landing), "b<usec>" or "bnone" for another budget or none, "r1" and
 ##          "r1u" the legacy landing and rebuild with and without its one-lead cap, "lead" the
 ##          lead jobs without ground cover under the legacy landing.
-##   motion `mode` "today..." (the classic grow-in, ScatterArrival.classic) or anything else
-##          (the arrival motion).
 ##
 ## A watch also times the ground cover (species of the ground class): its first row, and when
 ## 90 % of the ground rows this watch added and that are there once it settles had appeared
@@ -111,11 +109,6 @@ static func run(root: Node, step: Dictionary) -> String:
 					applier.budget_usec
 				]
 			)
-		"motion":
-			# "today" the classic grow-in (ScatterArrival.classic), for the in-run A/B and the
-			# side-by-side films; anything else the arrival motion (STAGED + LIFE).
-			ScatterArrival.classic = String(step.get("mode", "arrival")).begins_with("today")
-			return "motion classic %s" % str(ScatterArrival.classic)
 		"busy":
 			var busy := 0
 			for node in _running:

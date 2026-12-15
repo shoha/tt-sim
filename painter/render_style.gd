@@ -14,21 +14,21 @@ extends RefCounted
 ## maps each preset to a mood, or to "" for the indoor and effect presets no mood paints yet, and
 ## those fall back to Classic. A look's own mood wins over the preset's.
 ##
-## The Settings default is Painted (card painter-default-flip, owner decision 2026-11-16, for
-## everyone); Classic stays selectable and is what a level on a preset no mood paints still draws.
+## The Settings default is Painted, for everyone; Classic stays selectable and is what a level on a
+## preset no mood paints still draws.
 ## The quality presets (QualityPreset) do not set this row, so a weak-GPU pick (QualityAuto)
 ## leaves the look at its default: measured Painted is at or below Classic in 10 of 12 views
 ## (docs/PERFORMANCE.md "Painted vs Classic"), so no tier forces Classic. This script is named by
 ## start-up code (the Settings graphics helper), so it names no other painter script:
 ## PainterScene and PainterSheet load by path on first use.
 ##
-## A stored choice. Every Settings save writes the Look row with the rest, so before the flip a
-## settings file held look=0 (Classic) for anyone who ever pressed Apply, whether or not they chose
-## it, and that cannot be told from a chosen Classic. KEY_VERSION is the marker that tells them
-## apart: a save writes KEY_VERSION = VERSION beside the choice, and stored() reads an unversioned
-## Classic as the old default (Painted now), while a versioned Classic, and an unversioned Painted
-## or Map's choice (never a default), are honored. Nothing is rewritten at start-up; the next save
-## adds the marker.
+## A stored choice. Every Settings save writes the Look row with the rest, so a settings file saved
+## when Classic was the default holds look=0 (Classic) for anyone who ever pressed Apply, whether
+## or not they chose it, and that cannot be told from a chosen Classic. KEY_VERSION is the marker
+## that tells them apart: a save writes KEY_VERSION = VERSION beside the choice, and stored() reads
+## an unversioned Classic as that old default (read as Painted), while a versioned Classic, and an
+## unversioned Painted or Map's choice (never a default), are honored. Nothing is rewritten at
+## start-up; the next save adds the marker.
 
 const CLASSIC := "classic"
 const PAINTED := "painted"

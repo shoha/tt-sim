@@ -46,9 +46,6 @@ const PAINTER_HILL_SCALE := 1.0
 ## The most the fog may cover the painted sky at the eye (Environment.fog_sky_affect).
 const PAINTER_SKY_FOG := 0.5
 
-## Probes switch the painted sky off to take a before still; the product never does.
-static var enabled: bool = true
-
 ## Dominant biome id of the map and its seed (set at map load; "" and 0 for none).
 var biome: String = ""
 var map_seed: int = 0
@@ -111,7 +108,7 @@ static func can_paint(env: Environment) -> bool:
 ## Installs (or refreshes) the painted sky and fog on `env`, which the eye view calls every frame.
 ## `to_sun` is the unit direction toward the sun in world space (FoliageLight.last_sun).
 func sync(env: Environment, to_sun: Vector3) -> void:
-	if not enabled or env == null:
+	if env == null:
 		return
 	var painter := painter_sky(env)
 	if painter != null:

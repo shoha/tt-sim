@@ -25,11 +25,11 @@ func before_each() -> void:
 	play.setup(_game_map)
 	_game_map.setup(play)
 	_controller = _game_map.get_camera_controller()
-	EyeGlide.enabled = true
+	UiMotion.user_reduce = false
 
 
 func after_each() -> void:
-	EyeGlide.enabled = true
+	UiMotion.user_reduce = false
 
 
 func _camera() -> Camera3D:
@@ -264,7 +264,7 @@ func test_v_and_f9_toggle_with_a_glide_and_a_second_press_only_lands_it() -> voi
 
 
 func test_the_settings_and_reduced_motion_make_the_change_instant() -> void:
-	EyeGlide.enabled = false
+	UiMotion.user_reduce = true
 	assert_false(EyeGlide.allowed())
 	_controller._unhandled_key_input(_key(KEY_V))
 	assert_eq(_controller.view_mode().mode_name(), &"eye")

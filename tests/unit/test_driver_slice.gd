@@ -1,12 +1,11 @@
 extends GutTest
 
-## The driver slice (docs/research/2026-12-12-character-design, branch driver-slice): a family
-## blend lands exactly on its height with the floor at 0, the pelvis where the spike's Python
-## reference puts it, and a recipe builds a skinned figure with its spawn clip baked and the
-## others baked on first use.
+## The driver slice: a family blend lands exactly on its height with the floor at 0, the pelvis
+## where the Python reference puts it, and a recipe builds a skinned figure with its spawn clip
+## baked and the others baked on first use.
 
-## cd.Shape(smooth=8, fit=0.003) (2026-12-13: the edge fit lifts the head off the neck it was
-## folded into, and the height then lowers the pelvis 1-2 cm: 0.790, 0.979, 1.082 before).
+## cd.Shape(smooth=8, fit=0.003): the edge fit lifts the head off the neck it was folded into, and
+## the height then lowers the pelvis 1-2 cm (without the fit: 0.790, 0.979, 1.082).
 const PELVIS := {"Storybook": 0.772, "Heroic": 0.967, "Hulking": 1.062}
 
 var _slice: DriverSliceData

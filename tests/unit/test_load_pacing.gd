@@ -2,15 +2,13 @@ extends GutTest
 
 ## LoadPacing (perfaudit F-system-3): a map load's sheet covering the screen raises the loaders'
 ## per-frame budgets and turns vsync off; covers are counted by owner, so the last one out puts
-## the budgets (and the vsync mode) back, an uncover twice is harmless, and the harness switch
-## turns the whole policy off.
+## the budgets (and the vsync mode) back, and an uncover twice is harmless.
 
 var _a: RefCounted
 var _b: RefCounted
 
 
 func before_each() -> void:
-	LoadPacing.enabled = true
 	_a = RefCounted.new()
 	_b = RefCounted.new()
 
@@ -18,7 +16,6 @@ func before_each() -> void:
 func after_each() -> void:
 	LoadPacing.uncover(_a)
 	LoadPacing.uncover(_b)
-	LoadPacing.enabled = true
 
 
 func test_uncovered_budget_is_the_callers_own() -> void:
@@ -60,13 +57,6 @@ func test_vsync_mode_and_frame_cap_are_put_back() -> void:
 	assert_eq(Engine.max_fps, 30, "a lower player cap stands")
 	LoadPacing.uncover(_a)
 	Engine.max_fps = fps_before
-
-
-func test_switched_off_ignores_covers() -> void:
-	LoadPacing.enabled = false
-	LoadPacing.cover(_a)
-	assert_false(LoadPacing.is_covered())
-	assert_eq(LoadPacing.budget_usec(4000), 4000)
 
 
 func test_overlay_covers_for_a_map_load_only() -> void:

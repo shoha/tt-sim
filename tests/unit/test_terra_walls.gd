@@ -140,7 +140,7 @@ func test_a_river_crossing_opens_the_wall() -> void:
 	var id := _place(rig, Wall.Kind.STONE, RIVER_WALL)
 	assert_gt(id, 0)
 	assert_true(await TerraRig.settle(get_tree(), [rig]))
-	var walls: Array = rig.session().settled_derive().call("walls")
+	var walls := rig.session().settled_derive().walls()
 	assert_eq(walls.size(), 1, "the placed wall alone")
 	var pts: PackedFloat32Array = walls[0]["pts"]
 	var gaps := 0

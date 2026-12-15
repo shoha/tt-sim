@@ -1,11 +1,11 @@
 extends GutTest
 
-## A village's bridges (villages phase 3, topic bridges; docs/systems/villages.md section 12): the
-## wet runs of a street (pure, over a wet predicate: a puddle gets none, a sandbar joins, a street
-## ending in water gets none), the kind by character and the width, and the editor: a Dress lays one
-## crossing per run in its own history entry, lined up with the street, Clear and Undo take it back,
-## a change of character swaps the kind under the same id, a crossing placed by hand is left alone,
-## a full map is a toast, the record round trips and a peer ends level.
+## A village's bridges (docs/systems/villages.md section 12): the wet runs of a street (pure, over
+## a wet predicate: a puddle gets none, a sandbar joins, a street ending in water gets none), the
+## kind by character and the width, and the editor: a Dress lays one crossing per run in its own
+## history entry, lined up with the street, Clear and Undo take it back, a change of character
+## swaps the kind under the same id, a crossing placed by hand is left alone, a full map is a
+## toast, the record round trips and a peer ends level.
 
 const RIVER_LEVEL := -0.2
 const BED := -1.0

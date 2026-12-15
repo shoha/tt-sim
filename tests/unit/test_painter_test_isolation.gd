@@ -1,8 +1,8 @@
 extends GutTest
 
-## The guarantee that painter state does not leak between test scripts (card painter-test-reset):
-## PainterStateReset names and restores every item, and the GUT pre-run hook runs it before each
-## script. The second half is proven for real, not by reading the hook: a child GUT process runs
+## The guarantee that painter state does not leak between test scripts: PainterStateReset names
+## and restores every item, and the GUT pre-run hook runs it before each script. The second half
+## is proven for real, not by reading the hook: a child GUT process runs
 ## fixtures/state_isolation/leaker.gd (which leaves the state painted) and then checker.gd (which
 ## assumes it fresh), once with the repo's pre-run hook, where it passes, and once without, where
 ## it must fail (else the leaker would prove nothing). A script written later is covered by the
@@ -28,9 +28,6 @@ func test_classic_restores_every_item_it_names() -> void:
 	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	FoliageLight.last_sun = Vector4(1.0, 0.0, 0.0, 0.3)
 	FoliageDensityController.fraction = 0.5
-	PainterMannerHost.hand = false
-	PainterMannerBlanket.step_s = 9.0
-	PainterTreeBush.clump_roots = 99
 	SunShadowQuality.set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 	var leaked := PainterStateReset.dirty()
 	for item in [
@@ -43,8 +40,7 @@ func test_classic_restores_every_item_it_names() -> void:
 		"RenderStyle.choice",
 		"FoliageLight.last_sun",
 		"FoliageDensityController.fraction",
-		"SunShadowQuality",
-		"painter A/B flags"
+		"SunShadowQuality"
 	]:
 		assert_has(leaked, item, "dirty() names %s" % item)
 	PainterStateReset.classic()

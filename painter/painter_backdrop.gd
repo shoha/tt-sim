@@ -1,12 +1,12 @@
 class_name PainterBackdrop
 extends RefCounted
 
-## The painted eye view's backdrop tones (card painter-eye-backdrop): the far hills, the near
-## tree-line and the clouds painter_sky.gdshader draws at the eye (eye_on, set by EyeSky), every
-## one drawn from the mood's own tones at the sun's elevation, so a dusk range is violet, a winter
-## one snow under a pale sky and a grimdark one heavy, with no color of its own. Pure:
-## PainterScene sets the result on the painted sky's material at every take, beside the gradient's
-## colors, so the backdrop follows the sun and the preset by the same events.
+## The painted eye view's backdrop tones: the far hills, the near tree-line and the clouds
+## painter_sky.gdshader draws at the eye (eye_on, set by EyeSky), every one drawn from the mood's
+## own tones at the sun's elevation, so a dusk range is violet, a winter one snow under a pale sky
+## and a grimdark one heavy, with no color of its own. Pure: PainterScene sets the result on the
+## painted sky's material at every take, beside the gradient's colors, so the backdrop follows the
+## sun and the preset by the same events.
 ##
 ## The model is aerial perspective in the mood's air, mixed in OKLab. The near range is the ground
 ## a little into the haze, the middle range further in and on toward the sky, the far range the
@@ -20,7 +20,7 @@ extends RefCounted
 
 ## How far each range is pulled into the haze (near, middle) and from there toward the sky
 ## (middle, far), the share of its lightness the near range keeps, and how much deeper the far
-## range is than its mix (round 1: at 0.3 into the haze the near range was the foot tone, unread).
+## range is than its mix (at 0.3 into the haze the near range is the foot tone, unread).
 const NEAR_HAZE := 0.15
 const NEAR_VALUE := 0.9
 const MID_HAZE := 0.45
@@ -38,7 +38,7 @@ const CLOUD_SUN := 0.6
 const CLOUD_LIFT := 0.04
 ## A cloud's underside: its lightness above the zenith's (the sky behind a bank is paler than
 ## the zenith), the share of the sky's chroma it keeps (plus a floor), and how far its hue turns
-## toward the mood's shade hue (round 1: 0.9 of the chroma and 0.03 below read as a hard blue).
+## toward the mood's shade hue (0.9 of the chroma and 0.03 below read as a hard blue).
 const SHADE_LIFT := 0.02
 const SHADE_KEEP := 0.6
 const SHADE_CHROMA := 0.01

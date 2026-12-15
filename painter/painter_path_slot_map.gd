@@ -1,10 +1,10 @@
 class_name PainterPathSlotMap
 extends RefCounted
 
-## The path slot map (PainterGroundPaths.slot_image) kept up to date over the rows that changed
-## (card painter-path-many): with two or more path surfaces painted, a path stroke's frame paid a
-## GDScript pass over every sample for the slot weight planes, then their blur and the largest slot
-## of each texel (about 42 ms at 320 ft), every frame.
+## The path slot map (PainterGroundPaths.slot_image) kept up to date over the rows that changed:
+## with two or more path surfaces painted, a path stroke's frame would pay a GDScript pass over
+## every sample for the slot weight planes, then their blur and the largest slot of each texel
+## (about 42 ms at 320 ft), every frame.
 ##
 ## The model. It keeps what slot_image() builds on the way: each slot's weight plane
 ## (PainterGroundPaths._planes), its horizontal blur pass and its blurred plane
@@ -24,21 +24,21 @@ extends RefCounted
 ## first dab), else it starts again from zero. It holds only while it saw every presence update
 ## (`_synced`); PainterGroundPaths.bind drops it (invalidate) whenever it binds without it.
 ##
-## It is kept in step before it is needed too (follow(), card painter-path-first): with fewer than
-## two slots painted, a bind binds no slot map, but the planes still take each update's spans, and
-## on a map with no path painted they start at no cost (all 0). The second surface's first dab then
-## costs its spans like any other dab, where it built every plane whole in its own frame.
+## It is kept in step before it is needed too (follow()): with fewer than two slots painted, a bind
+## binds no slot map, but the planes still take each update's spans, and on a map with no path
+## painted they start at no cost (all 0). The second surface's first dab then costs its spans like
+## any other dab, where building every plane whole would land in its own frame.
 ##
-## The worker build (card painter-path-open). A map OPENED with one path surface painted has
-## planes that nothing followed, and the second surface's first dab built them all in its frame
-## (about 105 ms at 320 ft). So a follow() that finds no kept planes with paint under them starts
+## The worker build. A map OPENED with one path surface painted has planes that nothing followed,
+## and the second surface's first dab would build them all in its frame (about 105 ms at 320 ft).
+## So a follow() that finds no kept planes with paint under them starts
 ## that build on a WorkerThreadPool task (low priority: it runs behind the load's own work) over a
 ## snapshot of the document (copies of the arrays it reads), into a slot map of its own. The main
 ## thread never waits for it: a frame poll collects the task once it has completed, and the next
 ## bind's keeps() adopts its planes, after applying the rows any update changed since the
 ## snapshot, so they are the planes of the presence's weights, bit for bit. A follow() under
 ## another surface list, base or grid starts it again; a texture() that needs the planes before it
-## lands builds them itself, as before; either lets the task go. A task let go before it completed
+## lands builds them itself; either lets the task go. A task let go before it completed
 ## (cancel(), the predelete) is waited for only once it has (_reap(), as PainterZoneMaps does).
 const NONE := 255
 ## A start from zero whose painted spans cover more than 1 / WHOLE_SHARE of the samples builds
@@ -149,12 +149,12 @@ func texture(
 
 
 ## Keeps the planes in step through a bind that needs no slot map, `painted` (presence
-## .painted_slots) holding fewer than two slots, with the arguments texture() takes (card
-## painter-path-first): kept planes take the spans; with no slot painted at all (the base no
-## path) the planes start where they are, all 0 and every byte NONE whatever else is painted, at no
-## cost; else (a map opened with a path painted) they are built on a worker (build_async(), card
-## painter-path-open). So the second surface's first dab finds its planes kept, where that frame
-## built them whole (about 105 ms at 320 ft). True when the planes are in step after the call.
+## .painted_slots) holding fewer than two slots, with the arguments texture() takes: kept planes
+## take the spans; with no slot painted at all (the base no path) the planes start where they are,
+## all 0 and every byte NONE whatever else is painted, at no cost; else (a map opened with a path
+## painted) they are built on a worker (build_async()). So the second surface's first dab finds its
+## planes kept, where that frame would build them whole (about 105 ms at 320 ft). True when the
+## planes are in step after the call.
 func follow(
 	doc: MapDocument,
 	ids: PackedStringArray,

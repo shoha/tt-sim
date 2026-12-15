@@ -1,6 +1,6 @@
 extends GutTest
 
-## Structures built into the game (card S2): StructureRecipes (the temporary resolver),
+## Structures built into the game: StructureRecipes (the resolver seam),
 ## StructureGeometry (record + ground -> procgen inputs -> parts), AuthoredStructures (nodes,
 ## collision, the key cache, asynchronous newest-edit-wins builds), the worker prep, scatter
 ## clearance, the footprint rules in the map reader, and the fingerprint's node part. The
@@ -561,9 +561,9 @@ func test_a_node_lands_by_itself_within_a_few_frames() -> void:
 
 
 func test_a_drag_faster_than_the_build_still_shows_the_building_move() -> void:
-	# struct_perf: a courtyard takes 100 to 200 ms to build, and a handle drag previews at 10 Hz or
-	# faster. Dropping the running build for every newer edit meant none ever landed (40 previews at
-	# 10 Hz, 0 landings); now the newest edit waits behind the running build, so landings keep coming.
+	# A courtyard takes 100 to 200 ms to build, and a handle drag previews at 10 Hz or faster.
+	# Dropping the running build for every newer edit would mean none ever lands (40 previews at
+	# 10 Hz, 0 landings); the newest edit waits behind the running build, so landings keep coming.
 	var structure := Structure.make(1, "core:siheyuan", _plan(), 5)
 	structure.footprint = PackedVector2Array(
 		[Vector2(-7, -6), Vector2(7, -6), Vector2(7, 6), Vector2(-7, 6)]

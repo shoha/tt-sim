@@ -46,9 +46,6 @@ const REST_TOLERANCE := 1e-4
 const FACE_ORDER: Array[String] = ["marks", "mouths", "eyes", "brows"]
 const LOG_PREFIX := "AvatarKit: "
 
-## Build mipmaps for the parts' detail textures at load (_with_mipmaps).
-static var detail_mipmaps := true
-
 var root := DEFAULT_ROOT
 var manifest: Dictionary = {}
 var parts_by_id: Dictionary = {}  # id -> kit.json part entry
@@ -273,10 +270,8 @@ func _read_part(part_id: String, scene: Node, result: Dictionary) -> String:
 ## The detail texture with mipmaps. The GLBs embed it uncompressed and unmipmapped (section 9's
 ## sidecar), which keeps the ink exact at close zoom but aliases it at home zoom, where a
 ## 512-texel body covers about 120 pixels; mipmaps built here once per part fix that without
-## VRAM compression. `detail_mipmaps` false keeps the imported texture (for an A/B).
+## VRAM compression.
 static func _with_mipmaps(texture: Texture2D) -> Texture2D:
-	if not detail_mipmaps:
-		return texture
 	var image := texture.get_image()
 	if image == null or image.has_mipmaps() or image.is_compressed():
 		return texture

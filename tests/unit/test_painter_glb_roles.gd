@@ -1,7 +1,7 @@
 extends GutTest
 
-## The optional painter-role extras of a GLB map (ASSET_PIPELINE.md "Painter roles", card
-## painter-glb-roles): PainterGlbRoles reads tt_paint_role and tt_ground as the one reader, an
+## The optional painter-role extras of a GLB map (ASSET_PIPELINE.md "Painter roles"):
+## PainterGlbRoles reads tt_paint_role and tt_ground as the one reader, an
 ## explicit extra beating the name, material and shape rules; an unknown value is ignored with one
 ## warning line; absent extras change nothing; Classic never reads them; and the extras survive
 ## the loader. The map is written by glb_roles_fixture.gd and loaded through

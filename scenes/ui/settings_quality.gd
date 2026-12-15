@@ -1,5 +1,5 @@
 class_name SettingsQuality
-extends RefCounted
+extends SettingsQualityBase
 
 ## The Graphics tab's "Quality" row (QualityPreset: High, Low, Lowest, and Custom, which only the
 ## rows pick), its note and its Re-detect button (a ghost pebble at the end of the note's line,

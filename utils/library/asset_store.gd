@@ -37,8 +37,6 @@ static var _meshes: Dictionary = {}
 static var _errors: Dictionary = {}
 ## "<root>|<decor id>" -> StructureDecor row (the decor assets, also in _entries).
 static var _decor: Dictionary = {}
-## Give a parsed mesh's textures mipmaps (FoliageMips). Off only to measure the difference.
-static var mips_enabled: bool = true
 ## Counters tests read: parses (GLBs decoded), cache_hits, hash_checks, refused.
 static var stats: Dictionary = {"parses": 0, "cache_hits": 0, "hash_checks": 0, "refused": 0}
 
@@ -364,6 +362,6 @@ static func _parse(buffer: PackedByteArray, path: String, node_name: String) -> 
 	scene.free()
 	# The runtime parse builds textures without mipmaps; the foliage shaders sample mipmapped.
 	# Loaded on first use, not named, so the start-up's script graph (test_boot_graph) does not grow.
-	if found != null and mips_enabled:
+	if found != null:
 		OnDemand.foliage_mips(found)
 	return found

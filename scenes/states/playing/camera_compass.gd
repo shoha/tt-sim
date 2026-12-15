@@ -196,6 +196,8 @@ func disc_at(point: Vector2) -> bool:
 	return _folds and point.distance_to(_dial_center()) <= FOLD_RADIUS
 
 
+## The shelf is found by group and called by name: the play HUD and the authoring row both join
+## SHELF_GROUP but share no base class, and only the HUD answers compass_folds().
 func _shelf_node() -> Node:
 	if not is_inside_tree():
 		return null

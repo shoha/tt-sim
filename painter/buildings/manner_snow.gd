@@ -1,16 +1,16 @@
 class_name PainterMannerSnow
 extends RefCounted
 
-## The body of a winter mood's roof snow on the hand-drawn buildings (card painter-roof-snow): a
-## few thin strips that give the snow an edge you can see, built from procgen's manner records
-## (PainterMannerHost) while the sheet lays snow on roofs (roof-snow above 0), never otherwise.
+## The body of a winter mood's roof snow on the hand-drawn buildings: a few thin strips that give
+## the snow an edge you can see, built from procgen's manner records (PainterMannerHost) while the
+## sheet lays snow on roofs (roof-snow above 0), never otherwise.
 ##
 ## The model. Every roof slope whose edges are an eave, two sides and a ridge or an apex (and every
 ## dormer's or porch's roof piece, given those edges from its frame) lies under one blanket
-## (PainterMannerBlanket, card painter-buildings-fix2): thickest in the middle and toward the
-## ridge, thin and soft at the verges, a modest rounded lip at the eave, the two halves of a ridge
-## or a hip meeting in one rounded crest. Any other roof (a flat roof, a plan the blanket cannot
-## read) keeps the strips it had before:
+## (PainterMannerBlanket): thickest in the middle and toward the ridge, thin and soft at the
+## verges, a modest rounded lip at the eave, the two halves of a ridge or a hip meeting in one
+## rounded crest. Any other roof (a flat roof, a plan the blanket cannot read) takes the strips
+## instead:
 ##   lip   along every eave and verge: a rounded roll that starts flush on the slope a hand's
 ##         width inside the edge, rises to its own lit top, rounds over the edge and tucks under
 ##         it, its nose hanging in scallops (more on thatch, which holds more snow);
@@ -30,7 +30,7 @@ const CODE := 9
 ## How much snow a roof material holds (thatch the most); others take DEFAULT_HOLD.
 const HOLD: Dictionary = {"thatch": 1.0, "turf": 0.9, "wood": 0.75, "shingle": 0.75}
 const DEFAULT_HOLD := 0.85
-## A roof slope whose normal's up is under this sheds its snow (card snow-steep-roofs): steeper
+## A roof slope whose normal's up is under this sheds its snow: steeper
 ## than 60 degrees (a chapel's or a keep's spire, a gatehouse's steep hip) it gets no blanket, lip,
 ## cap or collar, and the manner shader draws it bare (the snow law's SNOW_SHED_LO, the number
 ## procgen's ProcgenSnowTops.CONE_UP_MIN gives a round roof).
@@ -83,10 +83,6 @@ const PAD_KIND := "pad"
 const TOP_KINDS: Array[String] = [CONE_KIND, COPING_KIND, PAD_KIND]
 ## Mesh name prefixes that may hold chimney caps and sills.
 const TOP_MESHES: Array[String] = ["chimney_", "trim_", "opening_"]
-
-## False lays every roof's lips and caps as before card painter-buildings-fix2 (an A/B switch for
-## measurements; read when a structure's snow is built).
-static var blanket := true
 
 
 ## What the strips of one structure need, taken from its manner feed (PainterMannerSource) and the
@@ -243,7 +239,7 @@ static func build(src: Dictionary) -> Dictionary:
 	var lays: Dictionary = {}
 	for roof: Dictionary in src.get("roofs", []):
 		var hold := float(HOLD.get(str(roof.get("material", "")), DEFAULT_HOLD))
-		var lay := PainterMannerBlanket.layout(roof) if blanket else {}
+		var lay := PainterMannerBlanket.layout(roof)
 		if not lay.is_empty():
 			lay["windows"] = windows
 			lays[roof["id"]] = lay
@@ -387,8 +383,8 @@ static func swell(s: float, seed: int) -> float:
 
 
 ## The hang of a lip's scallops along its edge, 0 to 1 (`s` meters along it, `seed` per edge):
-## about one scallop every 1.6 m (a blanket's lip is sampled every half meter; card
-## painter-buildings-fix4), each its own width. Pure.
+## about one scallop every 1.6 m (a blanket's lip is sampled every half meter), each its own
+## width. Pure.
 static func scallop(s: float, seed: int) -> float:
 	var ph := float(seed % 991) * 0.53
 	return 0.5 + 0.5 * sin(s * 3.8 + ph + 0.9 * sin(s * 1.7 + ph))
@@ -528,9 +524,9 @@ static func _pad(g: Strips, pad: Dictionary) -> void:
 			g.add(p + out * (depth + 0.025) + Vector3.UP * SILL_T_M * 0.2, out, 0.0, 2.0, size, 0.5)
 		g.band(rows[0], rows[1], 3)
 		return
-	# Upright normals throughout (card painter-buildings-fix3): turned out to the side, the
-	# cushion's rim took its own light and read as a white square frame round a blue top; one
-	# light over it reads as one cushion, its shape in its outline.
+	# Upright normals throughout: turned out to the side, the cushion's rim would take its own
+	# light and read as a white square frame round a blue top; one light over it reads as one
+	# cushion, its shape in its outline.
 	var rim := g.pos.size()
 	var corners := [-ha - hb, ha - hb, ha + hb, -ha + hb]
 	for corner: Vector3 in corners:
@@ -578,9 +574,8 @@ static func _collar(
 	var hb: Vector3 = pad["b"]
 	var size := Vector2(ha.length() * 2.0, 2.0)
 	var offs := [-ha - hb, -hb, ha - hb, ha, ha + hb, hb, -ha + hb, -ha]
-	# A stack at the ridge gets none: its uphill heap reached past the slope's top, where the plane
-	# runs on in the air, and drew a white frame floating round the stack (card
-	# painter-buildings-fix3, the dormered house).
+	# A stack at the ridge gets none: its uphill heap would reach past the slope's top, where the
+	# plane runs on in the air, and draw a white frame floating round the stack.
 	var top := float(roof["v_len"])
 	for off: Vector3 in offs:
 		var heap := maxf(Vector3(off.x, 0.0, off.z).normalized().dot(uphill), 0.0)
@@ -601,7 +596,7 @@ static func _collar(
 		var rise := COLLAR_T_M * hold * (0.5 + heap)
 		p.y = _plane_y(roof, p) + _on_blanket(roof, lay, hold, p, phase) + rise
 		# The slope's own normal, so the collar shades as the blanket it heaps up from, not as a
-		# frame round the stack (card painter-buildings-fix3).
+		# frame round the stack.
 		g.add(p, n, 0.0, 1.0, size, 0.5)
 	var ring := rim + offs.size()
 	for j in offs.size():

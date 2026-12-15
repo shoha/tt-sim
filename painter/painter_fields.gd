@@ -1,12 +1,12 @@
 class_name PainterFields
 extends RefCounted
 
-## The painted village fields (card painter-fields; docs/systems/painter.md "Fields"). Under
-## Classic a crop field is its earth surfaces and rows of real crop plants (VillageCrops) ringed
-## by a hedge of meadow bushes; under Painted the earth's surface (`dirt_opening`) sorted into the
-## forest floor's moss green, the crops were thinned and toned as the meadow's grass and drawn as
-## its round dab mounds, and the hedge bushes took the light bush green, so every field but a
-## flowering one melted into the meadow. This gives a field its own painted form:
+## The painted village fields (docs/systems/painter.md "Fields"). Under Classic a crop field is
+## its earth surfaces and rows of real crop plants (VillageCrops) ringed by a hedge of meadow
+## bushes. Painted without this, the earth's surface (`dirt_opening`) would sort into the forest
+## floor's moss green, the crops be thinned and toned as the meadow's grass and drawn as its round
+## dab mounds, and the hedge bushes take the light bush green, so every field but a flowering one
+## would melt into the meadow. This gives a field its own painted form:
 ##
 ## - The ground (painter_field.gdshaderinc, in the painted ground's block-in): a tilled soil bed in
 ##   a warm earth tone derived from the mood's path (`soil-hue`, `-chroma`, `-lift`), and over it
@@ -60,10 +60,6 @@ const GREEN_SPAN := 55.0
 ## The samples a texture is read at, per side.
 const SAMPLES := 24
 
-## The A/B switch for measurement and before frames: false paints fields as before the card (no
-## field map, crops as meadow grass, hedges in the bush tone). Read at paint time, so release and
-## paint again (PainterStateReset puts it back).
-static var enabled := true
 ## asset id -> its measured color (OKLCH; x -1 when it has none).
 static var _own: Dictionary = {}
 
@@ -72,8 +68,6 @@ static var _own: Dictionary = {}
 ## "style", "crop"} (crop a VillageCrops.TONES index, -1 for a garden). Orchards paint nothing here.
 static func fields_of(doc: MapDocument) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if not enabled:
-		return out
 	for settlement in doc.settlements:
 		for field in settlement.fields:
 			var kind := str(field["kind"])
@@ -216,7 +210,7 @@ static func crop_lch(sheet: Dictionary, mood: String, elevation: float, own: Vec
 	if own.x >= 0.0:
 		var share := float(num.call("crop-own"))
 		# The hue moves only as far as the mood's grass is still the meadow's green: winter's straw
-		# grass is every crop's straw (round 1: a full move turned ripe wheat salmon over snow).
+		# grass is every crop's straw (a full move turns ripe wheat salmon over snow).
 		var off_green := absf(fposmod(base.z - GREEN_HUE + 180.0, 360.0) - 180.0)
 		var green := 1.0 - clampf(off_green / GREEN_SPAN, 0.0, 1.0)
 		var hue_k := clampf((own.y - 0.01) / 0.03, 0.0, 1.0) * green
@@ -311,7 +305,7 @@ static func own_of_material(material: Material) -> Vector3:
 ## field plants' resolved_species entry): a field's crop (`crop` in the record) carries `crop` and
 ## its measured color `own`, read from `mesh`'s surfaces; any other entry is returned as it is.
 static func plant_entry(entry: Dictionary, record: Dictionary) -> Dictionary:
-	if entry.is_empty() or not enabled or not bool(record.get("crop", false)):
+	if entry.is_empty() or not bool(record.get("crop", false)):
 		return entry
 	var out := entry.duplicate()
 	out["crop"] = true

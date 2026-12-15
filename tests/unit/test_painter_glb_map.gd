@@ -1,11 +1,11 @@
 extends GutTest
 
 ## The painted look on a Blender-made map.glb (PainterGlbMap, PainterGlbRoles;
-## docs/systems/painter.md "GLB maps", card painter-glb-parity): the ground meshes, scatter chunks,
-## trees and props of a GLB the loader built are dressed in painted materials and put back
-## exactly, the look switch works both ways, what the pass cannot classify stays as authored, and
-## Classic is never touched. The map is written by glb_world_fixture.gd and loaded through
-## GlbUtils.load_map_async, the path a play load takes.
+## docs/systems/painter.md "GLB maps"): the ground meshes, scatter chunks, trees and props of a
+## GLB the loader built are dressed in painted materials and put back exactly, the look switch
+## works both ways, what the pass cannot classify stays as authored, and Classic is never touched.
+## The map is written by glb_world_fixture.gd and loaded through GlbUtils.load_map_async, the path
+## a play load takes.
 
 const FIXTURE := preload("res://tests/unit/glb_world_fixture.gd")
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}

@@ -400,7 +400,8 @@ func _fit_columns() -> void:
 	var alone := lead != null and own_card_count() == 0
 	if lead != null and not alone:
 		lead.custom_minimum_size.x = width
-	# A line is a map card's height: the lead fits it (0: its own height, alone).
+	# A line is a map card's height: the lead fits it (0: its own height, alone). The lead is any
+	# Control a host sets; only one that answers fit_row() takes the height.
 	if lead != null and lead.has_method(&"fit_row"):
 		lead.call(&"fit_row", 0.0 if alone or _cards.is_empty() else _cards[0].height_for(width))
 	_flow.alignment = FlowContainer.ALIGNMENT_CENTER if alone else FlowContainer.ALIGNMENT_BEGIN

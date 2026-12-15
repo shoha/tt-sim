@@ -364,7 +364,7 @@ func _fold(terra: TerraEditor) -> void:
 	if run.is_empty():
 		return
 	var started := Time.get_ticks_usec()
-	var rasters: Array = s.settled_derive().call("consolidate", PackedInt32Array(run))
+	var rasters := s.settled_derive().consolidate(PackedInt32Array(run))
 	if rasters.is_empty():
 		return
 	var usec := Time.get_ticks_usec() - started

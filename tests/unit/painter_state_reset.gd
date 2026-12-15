@@ -1,15 +1,15 @@
 class_name PainterStateReset
 extends RefCounted
 
-## Puts every piece of painter-related process-wide state back to what a fresh process holds (cards
-## painter-default-flip and painter-test-reset). Painted is the default look, so any script that
-## applies a level environment without clearing it leaves the two shared water materials on the
-## painter's shaders, a painted ground in FireLook.glow_mirrors and the painted flags of the fire
-## variants and the token ghost set; which scripts ran before another depends on the shard count
-## (CI runs 2 shards, the local gate 8) and on the order. The guarantee is structural: the GUT
-## pre-run hook (tests/gut_pre_run.gd, named by every tests/.gutconfig*.json) calls classic() before
-## every test script, so a new or reordered script starts from the fresh state whatever ran before
-## it. A test that wants Painted sets it itself; one that wants Classic needs nothing.
+## Puts every piece of painter-related process-wide state back to what a fresh process holds.
+## Painted is the default look, so any script that applies a level environment without clearing it
+## leaves the two shared water materials on the painter's shaders, a painted ground in
+## FireLook.glow_mirrors and the painted flags of the fire variants and the token ghost set; which
+## scripts ran before another depends on the shard count (CI runs 2 shards, the local gate 8) and
+## on the order. The guarantee is structural: the GUT pre-run hook (tests/gut_pre_run.gd, named by
+## every tests/.gutconfig*.json) calls classic() before every test script, so a new or reordered
+## script starts from the fresh state whatever ran before it. A test that wants Painted sets it
+## itself; one that wants Classic needs nothing.
 ##
 ## The inventory (what a test can leave behind that the painter reads or writes), each with its
 ## fresh value:
@@ -23,9 +23,6 @@ extends RefCounted
 ##   - FoliageLight.last_sun (the published sun every light gate reads): LAST_SUN_FRESH;
 ##   - FoliageDensityController.fraction (the ground-cover thinning a zoomed-out level camera sets,
 ##     found by the reverse 2-shard run: test_authored_scatter saw 14 of 20 drawn): 1.0;
-##   - the painter's A/B flags (PainterBuildings, PainterVillage, PainterMannerHost,
-##     PainterMannerSnow, PainterMannerBlanket, PainterTreeBush, PainterGrassMarks): their declared
-##     defaults;
 ##   - PainterSheet's parsed-sheet cache: emptied;
 ##   - SunShadowQuality's last tier (it skips a set to the same tier, which would race the warm-up):
 ##     forgotten, so it reads the project setting again.
@@ -52,22 +49,8 @@ static func classic() -> void:
 	RenderStyle.choice = RenderStyle.DEFAULT_CHOICE
 	FoliageLight.last_sun = LAST_SUN_FRESH
 	FoliageDensityController.fraction = 1.0
-	PainterBuildings.hand_drawn = true
-	PainterBuildings.paint_yard = true
-	PainterVillage.furnishings = true
-	PainterVillage.decor_plants = true
-	PainterVillage.field_plants = true
-	PainterIvyContact.enabled = true
-	PainterMannerHost.snow_body = true
-	PainterMannerHost.hand = true
-	PainterSnowTops.enabled = true
-	PainterMannerSnow.blanket = true
-	PainterMannerBlanket.step_s = PainterMannerBlanket.FIELD_STEP_S_M
-	PainterTreeBush.clump_roots = PainterTreeBush.ROOTS_PAD
-	PainterGrassMarks.enabled = true
 	PainterSheet.clear_cache()
 	PainterFields.reset()
-	PainterFields.enabled = true
 	SunShadowQuality.reset()
 
 
@@ -88,26 +71,6 @@ static func dirty() -> PackedStringArray:
 		out,
 		"SunShadowQuality",
 		SunShadowQuality.current() != int(ProjectSettings.get_setting(SunShadowQuality.SETTING))
-	)
-	_note(
-		out,
-		"painter A/B flags",
-		(
-			not (PainterBuildings.hand_drawn and PainterBuildings.paint_yard)
-			or not (
-				PainterVillage.furnishings
-				and PainterVillage.decor_plants
-				and PainterVillage.field_plants
-				and PainterIvyContact.enabled
-			)
-				or not (PainterMannerHost.snow_body and PainterMannerHost.hand)
-			or not PainterMannerSnow.blanket
-			or not PainterSnowTops.enabled
-			or PainterMannerBlanket.step_s != PainterMannerBlanket.FIELD_STEP_S_M
-			or PainterTreeBush.clump_roots != PainterTreeBush.ROOTS_PAD
-			or not PainterFields.enabled
-			or not PainterGrassMarks.enabled
-		)
 	)
 	return out
 

@@ -1,7 +1,7 @@
 extends GutTest
 
-## The map tools' frame (card ui-authoring, docs/UI_TASTE.md 2026-11-15 "Map building"): the rail's
-## groups and the tools it keeps, the drawer's material (paper by default, glass one constant away,
+## The map tools' frame (docs/UI_TASTE.md "Map building"): the rail's groups and the tools it
+## keeps, the drawer's material (paper by default, glass one constant away,
 ## both drawn by theme variations rather than code), the active tool's state, the option pane that
 ## follows the tool, the Undo, Redo and Save words and keys, the first-strokes card that goes once,
 ## and the drawer's motion under Reduce motion.
@@ -102,9 +102,9 @@ func test_the_drawer_card_is_as_tall_as_its_pane_and_never_taller_than_the_windo
 	_assert_place_shows_more(panel, "1080p")
 
 
-## Place fits (ui-mix-polish item 2): the lead biome's group and one closed "Other biomes" row,
-## so at 1280x720 Auto its card ends inside the window with More inside the card (critic r3 P2-1:
-## eight biome rows pushed More off the foot).
+## Place fits: the lead biome's group and one closed "Other biomes" row,
+## so at 1280x720 Auto its card ends inside the window with More inside the card (eight biome rows
+## would push More off the foot).
 func test_place_keeps_its_more_inside_the_window_at_720() -> void:
 	var panel := _panel()
 	panel.reveal()
@@ -301,7 +301,7 @@ func test_both_leaves_define_every_drawer_variation() -> void:
 			assert_true(leaf.has_constant("margin_left", margin))
 
 
-# -- Round 2 (the critic's ranked fixes, 2026-11-16) ----------------------------------------
+# -- Rail, pane and card details -------------------------------------------------------------
 
 
 func test_rail_discs_are_large_targets_with_a_break_between_runs_in_one_column() -> void:

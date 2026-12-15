@@ -1,6 +1,6 @@
 extends GutTest
 
-## Painted's life in the air (PainterLife, card look-atmosphere life round 1): the sheet's
+## Painted's life in the air (PainterLife): the sheet's
 ## mote-amount, mist-amount and dusk-mist-amount by the hour, a mist color that is a light and
 ## never a gray, and a node that draws only under Painted (LevelEnvironmentManager).
 
@@ -16,7 +16,6 @@ func before_each() -> void:
 
 func after_each() -> void:
 	RenderStyle.choice = _saved_choice
-	PainterLife.enabled = true
 	_root.free()
 
 
@@ -88,7 +87,7 @@ func test_water_boxes_and_mote_count() -> void:
 	assert_eq(PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(900, 1, 900))), PainterLife.MOTE_MAX)
 
 
-## The mist's grid follows the map's own bounds (life round 8): on the probe's 88 m map centered on
+## The mist's grid follows the map's own bounds: on the probe's 88 m map centered on
 ## the world origin it is the probe's grid; on a 100 x 60 m map whose corner is the origin a pond
 ## near the far corner gets every ribbon (the probe's square about the origin never reached it).
 func test_mist_follows_the_map_bounds() -> void:
@@ -165,11 +164,6 @@ func test_life_draws_only_under_painted() -> void:
 	assert_almost_eq(life.mist_amount, want.y, 1e-6, "the sheet's mist")
 	assert_eq(life.visible, want.x > 0.0 or want.y > 0.0)
 	assert_eq(life.bounds.size, Vector3(40, 6, 40), "placed over the map")
-	PainterLife.enabled = false
-	manager.apply_render_style()
-	assert_eq(life.mote_amount, 0.0, "switched off")
-	assert_false(life.visible)
-	PainterLife.enabled = true
 	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	manager.apply_render_style()
 	assert_false(life.visible, "hidden outside Painted")

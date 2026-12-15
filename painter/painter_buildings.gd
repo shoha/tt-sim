@@ -4,8 +4,9 @@ extends RefCounted
 ## The painted look's buildings: while a level is drawn Painted, the walls, roofs, timber and
 ## stone of every built structure (AuthoredStructures under the level's map) wear a sheet-driven
 ## stand-in (painter/shaders/painter_structure.gdshader; docs/systems/painter.md "Buildings").
-## Owner decision D5 (2026-11-12): phase 1 paints the recipe meshes as they are; the
-## prototype's hand-drawn manner (edges, piece ids, wobble) waits for procgen's data.
+## This paints the recipe meshes as they are (the A3b look, docs/systems/painter.md); the
+## hand-drawn manner (edges, piece ids, wobble) is PainterMannerHost's, over every structure
+## procgen gives manner records for.
 ##
 ## PainterSurfaces makes one (loaded by path on the first painted map, as PainterTrees) and
 ## drives it from LevelEnvironmentManager.painted_look_changed: paint() swaps or re-tones,
@@ -25,11 +26,10 @@ extends RefCounted
 ## numbers moved by the buildings' own, relative ones: wall-shade-turn, wall-pull, stone-pull,
 ## wall-shade-lift, roof-pull, roof-shade-lift, timber-shade-turn, timber-pull, building-lit).
 ## Stone takes less of the pull than a lime wash: the same chroma on a darker gray read as a
-## periwinkle slab (painter-a3b round 1).
+## periwinkle slab.
 ## A tile or wooden roof holds the four roof tones it may choose from by its paint, and their
-## summer middles (paint_refs) the shader turns the chosen one from to the paint itself (card
-## painter-roof-clay: a street keeps its red, orange and green roofs). A new elevation re-tones
-## the same materials.
+## summer middles (paint_refs) the shader turns the chosen one from to the paint itself (so a
+## street keeps its red, orange and green roofs). A new elevation re-tones the same materials.
 
 const SHADER := "res://painter/shaders/painter_structure.gdshader"
 ## Metadata on every material this paints with.
@@ -37,11 +37,10 @@ const META := &"painter_building"
 ## The structures' node under a map root (AuthoredStructures.NODE_NAME).
 const STRUCTURES := "AuthoredStructures"
 ## (A ruin's roof remnant, its slabs and bare rafters, is painted as the roof kind it is, as
-## Classic draws it; card painter-roofs-ivy: held charred, as painter-structure-fire had it, every
-## placed ruin's remnant read as a flat black plane.)
+## Classic draws it; held charred, every placed ruin's remnant would read as a flat black plane.)
 ## The structures node's meta that holds a WeakRef to this host (StructureBurn.HOST_META).
 const HOST_META := &"painter_buildings_host"
-## The map's other wall layers (card painter-coverage): drawn walls, wall rows and the streets' lots
+## The map's other wall layers: drawn walls, wall rows and the streets' lots
 ## (AuthoredWalls.NODE_NAME) and the villages' stone boundaries (AuthoredBoundaries.BOUNDARY_NODE).
 ## Their `Wall_<id>` nodes hold parts named `Stone`, `Masonry`, `Wood`, `Roof`, `Glass`,
 ## `<Wall|Roof|Door>_<kind>`; wall_part_key() names the structures' `<role>_<kind>` each is
@@ -52,32 +51,32 @@ const WALL_PARTS: Dictionary = {
 	"Stone": "wall_stone",
 	"Masonry": "wall_masonry",
 	# A plank wall (a street lot's body, a yard fence, a bridge deck), not a beam: the props' honey
-	# (LOT_WOOD_ROLE), so a fence matches the barrels beside it (card painter-roof-snow).
+	# (LOT_WOOD_ROLE), so a fence matches the barrels beside it.
 	"Wood": "lot_wood",
 	# A street lot's roof (procgen's `wood` kind): Classic draws it with the structures' tile shader
-	# in the lot's paint, so it is a tile roof that follows its paint (card painter-roof-clay; as
-	# `roof_wood` it never took the clay and its red tiles read mud-brown).
+	# in the lot's paint, so it is a tile roof that follows its paint (as `roof_wood` it would
+	# never take the clay and its red tiles would read mud-brown).
 	"Roof": "roof_tile",
 	# A crossing's parts (AuthoredCrossings: `Wood` above, and its stone, arch and ford meshes).
 	"Stones": "crossing_stone",
 	"Arch": "crossing_stone",
 	"Ford": "crossing_stone",
 }
-## The role a crossing's stone (stepping stones, arch, ford slabs) takes (card painter-edges): the
+## The role a crossing's stone (stepping stones, arch, ford slabs) takes: the
 ## wall-stone tone, derived at tone time (crossing_tone) so it follows every mood and sun.
 const CROSSING_ROLE := "crossing-stone"
 ## The role CROSSING_ROLE is derived from.
 const CROSSING_FROM := "wall-stone"
 ## The role the wall layers' wood (a street lot's planks, a yard fence, a bridge deck) takes: the
 ## props' honey, derived at tone time from the timber role (PainterVillage.prop_wood_middle), so
-## it follows every mood and sun as the props do (owner 2026-11-18: "warmer fences too").
+## it follows every mood and sun as the props do (fences match the warmer props).
 const LOT_WOOD_ROLE := "lot-wood"
 const LOT_WOOD_FROM := "timber"
 const LOT_WOOD_CHROMA := 0.85
 ## The second ramp of the wall layers' wood: a street house's planks (WallGeometry.house_flags),
 ## the board houses' own tone (HOUSE_WOOD_FROM) moved HOUSE_WOOD_HONEY of the way to the lot's
-## honey, so a plank house reads as weathered warm boards and its yard fence as honey (owner
-## 2026-11-19: "Plank houses less honey"). Derived at tone time, so it follows every mood and sun.
+## honey, so a plank house reads as weathered warm boards and its yard fence as honey (a plank
+## house less honey than its fence). Derived at tone time, so it follows every mood and sun.
 const HOUSE_WOOD_ROLE := "house-wood"
 const HOUSE_WOOD_FROM := "wall-boards"
 const HOUSE_WOOD_HONEY := 0.3
@@ -93,7 +92,7 @@ const PICK := ""
 const ACCENT_ROLES: Array[String] = ["timber", "roof-clay", "roof-turf", "roof-slate"]
 ## The sheet role of a door or shutter whose tone comes from its paint.
 const ACCENT := "accent"
-## The yard's dressing (card painter-buildings-fix2): its props (YARD_SHADER) take one of four
+## The yard's dressing: its props (YARD_SHADER) take one of four
 ## ramps by their Classic color, in the shader's order, each under its own building family's
 ## ramp numbers; its ground skirt and path (YARD_GROUND_SHADER) the path's.
 const YARD := "yard"
@@ -105,12 +104,12 @@ const YARD_GROUND_SHADER := "res://painter/shaders/painter_yard_ground.gdshader"
 ## The pick modes (KINDS' fourth field) that draw with the yard's shaders.
 const PICK_YARD := 4
 const PICK_YARD_GROUND := 5
-## The pick modes of a chimney's stack and of its cap and pots (card painter-look-houses2): the
+## The pick modes of a chimney's stack and of its cap and pots: the
 ## ramps are the stone's, the moss leaf's and the clay's (a brick stack, a terracotta pot, a
 ## roof's ridge cap), the shader picks among them; the tone never follows the recipe's paint.
 const PICK_STACK := 6
 const PICK_CAP := 7
-## The pick mode of the roofs' snow (card painter-look-roofs-winter): the ramps are PICK_ROLES' and
+## The pick mode of the roofs' snow: the ramps are PICK_ROLES' and
 ## the thatch's (a fifth), the tone comes from the kind and paint the snow mesh's vertex color
 ## carries (PainterMannerSnow, the shader's vertex step), so the snow can show its roof's color.
 const PICK_SNOW := 8
@@ -172,7 +171,7 @@ const KINDS: Dictionary = {
 	"trim_plaster": ["plaster", P_PLASTER, "wall", 0],
 	"frame_plaster": ["plaster", P_PLASTER, "wall", 0],
 	"frame_stone": ["wall-stone", P_STONE, "stone", 0],
-	# The toon styles' accent trim: a tone from the recipe's paint, as a door's (painter-coverage).
+	# The toon styles' accent trim: a tone from the recipe's paint, as a door's.
 	"wall_trim": [ACCENT, P_TIMBER, "timber", 3],
 	"frame_trim": [ACCENT, P_TIMBER, "timber", 3],
 	"door_trim": [ACCENT, P_TIMBER, "timber", 3],
@@ -181,8 +180,8 @@ const KINDS: Dictionary = {
 	"frame_wood": ["timber", P_TIMBER, "timber", 0],
 	"opening_wood": [ACCENT, P_TIMBER, "timber", 3],
 	"door_wood": [ACCENT, P_TIMBER, "timber", 3],
-	# Ornament and canopy parts (card painter-coverage); glass (a light) and metal (door and
-	# ornament ironwork, a decision of the structures' cards) keep Classic.
+	# Ornament and canopy parts; glass (a light) and metal (door and ornament ironwork) keep
+	# Classic.
 	"ornament_wood": ["timber", P_TIMBER, "timber", 0],
 	"ornament_bark": ["timber", P_TIMBER, "timber", 0],
 	"ornament_cloth": [ACCENT, P_TIMBER, "timber", 3],
@@ -191,21 +190,13 @@ const KINDS: Dictionary = {
 	"dressing_ground": [YARD, 0, "yard", PICK_YARD_GROUND],
 }
 
-## True (the default) puts the hand-drawn manner on every painted structure procgen gives manner
-## records for (PainterMannerHost); false draws them all in the A3b look, the fallback a
-## structure without records keeps (an A/B switch for measurements). Read when a structure is
-## dressed: change it, then release() and paint() again.
-static var hand_drawn := true
-## False leaves the yard's dressing Classic, as before card painter-buildings-fix2 (an A/B switch
-## for measurements). Read when a structure is dressed: change it, then release() and paint().
-static var paint_yard := true
-
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
-## The hand-drawn manner's host, made on the first dress while hand_drawn is set.
+## The hand-drawn manner's host, made on the first dress. It draws every structure procgen gives
+## manner records for; a structure without records keeps the stand-in look.
 var manner: PainterMannerHost = null
 ## The snow bodies of the wall layers (streets, stone walls) and the settlement cells in a mood
-## with roof snow (card snow-tops-builder).
+## with roof snow.
 var snow_tops := PainterSnowTops.new()
 
 var _map: Node3D = null
@@ -235,7 +226,7 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 		"elevation": float(state.get("elevation", 45.0))
 	}
 	# Structures built from now on bring their manner records with them (one evaluation).
-	StructureGeometry.manner_records = hand_drawn
+	StructureGeometry.manner_records = true
 	if _map == null:
 		_map = map
 		_map.child_entered_tree.connect(_on_map_child)
@@ -282,13 +273,14 @@ func painted() -> Array[MeshInstance3D]:
 	return out
 
 
-## Hands the building `structure` (a child of AuthoredStructures) to an event that burns it (card
-## painter-fire): {"structure", "nodes", "burning"} where nodes are its parts painted now (the base
-## and the hand-drawn shaders both carry the `burn` instance uniform, from
+## Hands the building `structure` (a child of AuthoredStructures) to an event that burns it:
+## {"structure", "nodes", "burning"} where nodes are its parts painted now (the base and the
+## hand-drawn shaders both carry the `burn` instance uniform, from
 ## painter_building_burn.gdshaderinc), or {} when nothing of it is painted. A structure's parts
 ## are nodes already, so no pivot is needed to burn one; the structure's own transform is the
-## event's to move. StructureBurn (a fire's buildings, card painter-structure-fire) calls it through
-## the structures node's meta HOST_META (docs/systems/painter.md "Fire and events").
+## event's to move. StructureBurn (a fire's buildings) calls it through the structures node's
+## meta HOST_META
+## (docs/systems/painter.md "Fire and events").
 func take(structure: Node, burning: bool = true) -> Dictionary:
 	var nodes: Array[MeshInstance3D] = []
 	if is_instance_valid(structure):
@@ -328,8 +320,6 @@ func material_of(key: String) -> ShaderMaterial:
 ## keeps Classic. Pure.
 static func kind_of(node_name: String) -> Array:
 	var key := part_key(node_name)
-	if not paint_yard and str(KINDS.get(key, [""])[0]) == YARD:
-		return []
 	if KINDS.has(key):
 		return KINDS[key]
 	if key.begins_with("roof_"):
@@ -380,7 +370,7 @@ func _unbind_cells() -> void:
 ## Lays a settlement cell's snow body (its props' pads) while the mood lays roof snow, drawn with
 ## the hand-drawn manner's snow material.
 func _snow_cell(cell: Node) -> void:
-	if applied.is_empty() or not hand_drawn or not snow_on():
+	if applied.is_empty() or not snow_on():
 		return
 	if manner == null:
 		manner = PainterMannerHost.new(self)
@@ -429,10 +419,9 @@ func _dress_wall(wall: Node) -> void:
 
 
 ## Lays a wall's snow bodies (a street's lots, a stone wall's copings: PainterSnowTops) while the
-## mood lays roof snow, drawn with the hand-drawn manner's snow material, so only while hand_drawn
-## is set (the A3b-only A/B keeps the shader's snow).
+## mood lays roof snow, drawn with the hand-drawn manner's snow material.
 func _snow_wall(wall: Node) -> void:
-	if not hand_drawn or not snow_on():
+	if not snow_on():
 		return
 	if manner == null:
 		manner = PainterMannerHost.new(self)
@@ -482,10 +471,9 @@ func _dress(structure: Node) -> void:
 			continue
 		_swapped[mesh_instance.get_instance_id()] = [mesh_instance, mesh_instance.material_override]
 		mesh_instance.material_override = _material(key)
-	if hand_drawn:
-		if manner == null:
-			manner = PainterMannerHost.new(self)
-		manner.dress(structure)
+	if manner == null:
+		manner = PainterMannerHost.new(self)
+	manner.dress(structure)
 
 
 ## Forgets the records of freed parts (a rebuilt structure's old node).
@@ -565,9 +553,8 @@ func _tone(material: ShaderMaterial, kind: Array, sheet: Dictionary) -> void:
 			roles.append(HOUSE_WOOD_ROLE)
 		if int(kind[1]) == P_STONE or int(kind[1]) == P_SLATE:
 			# Stone and slate carry the leaf's ramp as a second role (slots 6 to 11) for the
-			# moss and lichen the manner shader lays on them (card painter-look-houses), and the
-			# clay's (slots 12 to 17): a chimney's brick and pots, a slate roof's ridge cap (card
-			# painter-look-houses2).
+			# moss and lichen the manner shader lays on them, and the clay's (slots 12 to 17): a
+			# chimney's brick and pots, a slate roof's ridge cap.
 			roles.append(MOSS_ROLE)
 			if int(kind[3]) >= PICK_STACK or int(kind[1]) == P_SLATE:
 				roles.append(BRICK_ROLE)
@@ -582,7 +569,7 @@ func _tone(material: ShaderMaterial, kind: Array, sheet: Dictionary) -> void:
 	material.set_shader_parameter(&"ramps", ramps)
 	if int(kind[1]) >= P_TILE and str(kind[0]) != ACCENT:
 		# A roof: what its pieces turn from to their paint (the manner shader's pieces with no
-		# record, the A3b shader's picked roofs: card painter-roof-clay).
+		# record, the A3b shader's picked roofs).
 		var refs := paint_refs(sheet, mood, roles, elevation)
 		refs.resize(MANNER_RAMP_SLOTS / 6 if manner else PICK_ROLES.size())
 		material.set_shader_parameter(&"paint_ref", refs)
@@ -597,7 +584,7 @@ func _tone(material: ShaderMaterial, kind: Array, sheet: Dictionary) -> void:
 
 
 ## Whether snow lies on the structures now: the sheet's roof-snow above 0 in the applied mood
-## (false while nothing is painted). Structure snow has no amount (card snow-tops-builder): it is
+## (false while nothing is painted). Structure snow has no amount: it is
 ## on or off, the bodies are built whole and the shaders' `snow` is 1 or 0 (snow_switch).
 func snow_on() -> bool:
 	if applied.is_empty():
@@ -666,19 +653,17 @@ static func ramp(
 ## The share of the mood's value-spread a roof of middle lightness `lightness` takes between its two
 ## variants: all of it from ROOF_SPREAD_L up, less on a darker roof, never under ROOF_SPREAD_MIN.
 ## The spread is a lightness step, so on grimdark's dark roofs (about 0.32) the same 0.035 swung the
-## light a third either way and the variant patches read as camouflage (owner, 2026-11-18: "why is
-## everything so splotchy?"); held to a share of the lightness it swings it as much as summer's.
-## Walls and stone take it too (card painter-walls-round3: "the walls are still splotchy"); the
-## timber beams, thin and dark by design, keep the whole spread. Pure.
+## light a third either way and the variant patches read as camouflage (splotchy); held to a share
+## of the lightness it swings it as much as summer's. Walls and stone take it too; the timber
+## beams, thin and dark by design, keep the whole spread. Pure.
 static func roof_spread(lightness: float) -> float:
 	return clampf(lightness / ROOF_SPREAD_L, ROOF_SPREAD_MIN, 1.0)
 
 
-## The reference a roof with no manner record turns from to its recipe's own paint (card
-## painter-roofs-ivy): the OKLab (L, a, b) of each of `roles`' middle tones in PAINT_REF_MOOD (the
-## mood a paint is read in; the applied mood when the sheet has none), five slots for the manner
-## shader's `paint_ref`. A tone the mood moves (grimdark's darker, cooler slate) keeps that move,
-## turned to the paint. Pure.
+## The reference a roof with no manner record turns from to its recipe's own paint: the OKLab (L,
+## a, b) of each of `roles`' middle tones in PAINT_REF_MOOD (the mood a paint is read in; the
+## applied mood when the sheet has none), five slots for the manner shader's `paint_ref`. A tone
+## the mood moves (grimdark's darker, cooler slate) keeps that move, turned to the paint. Pure.
 static func paint_refs(
 	sheet: Dictionary, mood: String, roles: Array[String], elevation: float
 ) -> PackedVector3Array:
@@ -732,8 +717,8 @@ static func crossing_tone(sheet: Dictionary, mood: String, elevation: float) -> 
 
 ## A building role's lit step: `lit-lift` lighter and its chroma moved toward `lit-hue` as a
 ## vector (as the shade's pull is), not its hue turned by an angle: a blue slate sits opposite
-## summer's yellow lit hue, and turning it sent one variant to teal and the other to pink
-## (painter-a3b round 2, h156 and h359 on one roof). Pure.
+## summer's yellow lit hue, and turning it by an angle sends one variant to teal and the other to
+## pink (h156 and h359 on one roof). Pure.
 static func lit_step(lch: Vector3, shape: Dictionary) -> Vector3:
 	var own := lch.y * PainterTones.LIT_CHROMA
 	var pull := float(shape["lit-pull"]) * PainterTones.PULL_CHROMA

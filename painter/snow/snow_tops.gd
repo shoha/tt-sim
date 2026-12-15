@@ -1,8 +1,8 @@
 class_name PainterSnowTops
 extends RefCounted
 
-## The snow bodies of the wall layers and the settlement cells in a mood with roof snow (card
-## snow-tops-builder; the structures' own come from PainterMannerHost, through the same builder).
+## The snow bodies of the wall layers and the settlement cells in a mood with roof snow (the
+## structures' own come from PainterMannerHost, through the same builder).
 ##
 ## The model. Every asset declares its snow-holding tops as procgen's snow-top records
 ## (docs/ASSET_PIPELINE.md "snow_tops"), and ONE builder, PainterMannerSnow.build, makes the body
@@ -26,10 +26,6 @@ const NODE := "SnowTops"
 ## The wall layer whose walls carry records (AuthoredWalls).
 const WALLS := "AuthoredWalls"
 
-## True (the default) lays the bodies; false lays none and hides the ones laid (an A/B switch for
-## measurements: read when an asset is dressed, and by shown()).
-static var enabled := true
-
 ## Per body built, for a probe and the tests: [{"family" ("street", "wall", "props"), "lot",
 ## "eval_ms", "ms" (the builder), "tris"}].
 var stats: Array = []
@@ -48,7 +44,7 @@ var _material: ShaderMaterial = null
 ## Lays the bodies of wall node `wall` (a child of a wall layer) drawn with `material`: nothing for
 ## a fence, a wall of another layer or one already asked.
 func dress_wall(wall: Node, material: ShaderMaterial) -> void:
-	if not enabled or material == null or not wall is Node3D or not wall.is_inside_tree():
+	if material == null or not wall is Node3D or not wall.is_inside_tree():
 		return
 	var id := wall.get_instance_id()
 	if _asked.has(id):
@@ -65,7 +61,7 @@ func dress_wall(wall: Node, material: ShaderMaterial) -> void:
 ## Lays the body of settlement cell `cell` (a mesh carrying AuthoredSettlements.SNOW_TOPS_META)
 ## drawn with `material`; nothing for a cell with no pads or one already asked.
 func dress_cell(cell: Node, material: ShaderMaterial) -> void:
-	if not enabled or material == null or not cell is Node3D:
+	if material == null or not cell is Node3D:
 		return
 	if not cell.has_meta(AuthoredSettlements.SNOW_TOPS_META):
 		return
@@ -93,14 +89,6 @@ func clear() -> void:
 ## Whether a body is still being built.
 func busy() -> bool:
 	return not _tasks.is_empty()
-
-
-## Shows the bodies laid when `enabled`, else hides them (the in-run A/B). Returns how many.
-func shown() -> int:
-	var bodies := laid()
-	for body in bodies:
-		body.visible = enabled
-	return bodies.size()
 
 
 ## The bodies laid now (live nodes).
@@ -192,7 +180,7 @@ func _arrive(key: int, id: int, bodies: Array, generation: int) -> void:
 		return
 	if not bodies.is_empty():
 		# The roofs under a street's bodies keep no crest gaps either (painter_structure.gdshader's
-		# `scour`, card painter-roof-round5: short bare slashes along the ridges by the chimneys).
+		# `scour`: short bare slashes along the ridges by the chimneys).
 		for node: Node in host.find_children("*", "MeshInstance3D", true, false):
 			if PainterBuildings.wall_part_key(str(node.name)).begins_with("roof_"):
 				(node as MeshInstance3D).set_instance_shader_parameter(&"scour", 0.0)

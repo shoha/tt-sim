@@ -1,10 +1,9 @@
 extends GutTest
 
-## The hand-drawn manner (PainterBuildings.hand_drawn; docs/systems/painter.md "Buildings"):
-## switched off nothing changes; build_one records procgen's manner data in its own evaluation
-## without changing the parts (card painter-manner-c); the mesh build is deterministic, cuts only
-## what wanders, keeps the recipe topology for the shadow and adds a thatch eave's teeth; an
-## install is put back exactly.
+## The hand-drawn manner (PainterMannerHost; docs/systems/painter.md "Buildings"): build_one
+## records procgen's manner data in its own evaluation without changing the parts; the mesh build
+## is deterministic, cuts only what wanders, keeps the recipe topology for the shadow and adds a
+## thatch eave's teeth; an install is put back exactly.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 60.0}
 
@@ -66,35 +65,6 @@ func _build() -> Dictionary:
 	)
 
 
-func test_the_manner_is_the_default_and_switched_off_no_mesh_changes() -> void:
-	assert_true(PainterBuildings.hand_drawn, "the hand-drawn manner is the Painted default")
-	PainterBuildings.hand_drawn = false
-	StructureRecipes.ensure_served()
-	var map := Node3D.new()
-	map.name = "LevelMap"
-	_container.add_child(map)
-	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 9)
-	var plan := PackedVector2Array(
-		[Vector2(-3, -2.5), Vector2(3, -2.5), Vector2(3, 2.5), Vector2(-3, 2.5)]
-	)
-	doc.structures.append(Structure.make(1, "core:thatched_cottage", plan, 5))
-	var structures := AuthoredStructures.create(doc)
-	map.add_child(structures)
-	var before := {}
-	for node: Node in structures.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		before[node] = [mi.mesh, mi.cast_shadow, node.get_child_count()]
-	var buildings := PainterBuildings.new()
-	assert_true(buildings.paint(map, STATE))
-	assert_null(buildings.manner, "no manner host while the switch is off")
-	for node: MeshInstance3D in before:
-		assert_eq(node.mesh, before[node][0], "%s keeps its mesh" % node.name)
-		assert_eq(node.cast_shadow, before[node][1])
-		assert_eq(node.get_child_count(), before[node][2])
-	buildings.release()
-	PainterBuildings.hand_drawn = true
-
-
 func test_the_mesh_build_is_deterministic_cut_and_keeps_the_shadow_topology() -> void:
 	var a := _build()
 	var b := _build()
@@ -113,8 +83,8 @@ func test_the_mesh_build_is_deterministic_cut_and_keeps_the_shadow_topology() ->
 	assert_between(teeth, 19 * 3, 20 * 3, "about twenty teeth along the 4 m eave")
 
 
-## Card snow-one-law round 4: the source's ledge width (UV2.y, StructureGeometry.with_ledges) rides
-## in CUSTOM1, one float a vertex, through the cut and the teeth (none: 0).
+## The source's ledge width (UV2.y, StructureGeometry.with_ledges) rides in CUSTOM1, one float a
+## vertex, through the cut and the teeth (none: 0).
 func test_the_ledge_width_rides_in_custom1() -> void:
 	var quad := _quad()
 	quad[Mesh.ARRAY_TEX_UV2] = PackedVector2Array(
@@ -161,8 +131,8 @@ func _comparable(parts: Dictionary) -> Dictionary:
 
 
 func test_build_one_records_in_one_pass_and_changes_nothing_else() -> void:
-	# card painter-manner-c: the records come from build_one's own evaluation while the painted
-	# manner is on; roles, walkable faces, cloth, mills and the mesh read the node ids only.
+	# The records come from build_one's own evaluation while the painted manner is on; roles,
+	# walkable faces, cloth, mills and the mesh read the node ids only.
 	StructureRecipes.ensure_served()
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 9)
 	var plan := PackedVector2Array(
@@ -327,11 +297,10 @@ func test_the_manner_shader_loads_with_the_sheet_uniforms() -> void:
 
 
 func test_the_snow_blanket_is_opaque_soft_snow() -> void:
-	# card painter-look-roofs-winter2: drawn away one term at a time the milky, see-through look was
-	# the veil of the roof's ramp laid over the whole blanket (a smooth fog) and the gloss was the
-	# blanket's wide light step (0.15); the step stays narrow and the soft-modeling branch gone.
-	# Card painter-roof-snow (owner: "much patchier", "softer"): no veil at all, no dry grain, no bare
-	# strokes but the shared layer's few soft gaps along the ridge.
+	# A milky, see-through look comes from the veil of the roof's ramp laid over the whole blanket
+	# (a smooth fog) and a gloss from the blanket's wide light step (0.15); the step stays narrow
+	# and there is no soft-modeling branch. No veil at all, no dry grain, no bare strokes but the
+	# shared layer's few soft gaps along the ridge.
 	var code := (load(PainterMannerHost.SHADER) as Shader).code
 	assert_false(code.contains("soft = code == 10 ? 0.15"), "the blanket's step is narrow")
 	assert_false(code.contains("f_tune.x > 0.1"), "no wide soft-modeling branch")
@@ -339,7 +308,7 @@ func test_the_snow_blanket_is_opaque_soft_snow() -> void:
 	assert_false(code.contains("float grain ="), "no dry-brush grain")
 	assert_false(code.contains("float verge_b"), "no bare stretches at the verges")
 	assert_true(code.contains("snow_gap(sf, vl - f.y)"), "only the shared ridge gaps")
-	# (Card snow-calm-cells: through the calm paint's cells, which call the shared snow_paint.)
+	# (Through the calm paint's cells, which call the shared snow_paint.)
 	assert_true(code.contains("calm_paint(v_ap, sf, broad)"), "the blanket paints the shared layer")
 	assert_true(code.contains("snow_paint(f1.xy, broad)"), "in the cells' frames")
 
@@ -405,7 +374,7 @@ func test_a_beam_is_brushed_wider_and_a_door_leans() -> void:
 
 
 func test_a_chimney_grows_in_plan_about_its_own_axis_and_keeps_its_height() -> void:
-	# card painter-look-houses3: small pale boxes on every house.
+	# The chimney grows in plan so it does not read as a small pale box on the house.
 	var chimney := {
 		"id": "chimney/stack0",
 		"kind": "chimney",
@@ -455,8 +424,8 @@ func test_a_building_seed_is_pure_in_range_and_differs_by_structure() -> void:
 
 
 func test_chimney_snow_follows_the_grown_cap_and_the_snow_material_picks_its_roof() -> void:
-	# card painter-look-roofs-winter: the cushion's plan grows with the chimney's; the snow draws
-	# with the pick mode that takes a roof's ramp from the vertex color.
+	# The cushion's plan grows with the chimney's; the snow draws with the pick mode that takes a
+	# roof's ramp from the vertex color.
 	assert_almost_eq(
 		PainterMannerMesh.chimney_growth(Vector3.ZERO), PainterMannerMesh.CHIMNEY_SCALE, 0.0001
 	)
@@ -471,7 +440,7 @@ func test_chimney_snow_follows_the_grown_cap_and_the_snow_material_picks_its_roo
 
 
 func test_snow_strips_stand_proud_along_the_edges_and_are_pure() -> void:
-	# card painter-roof-snow: a lip along the eave and verge, a cap along the ridge.
+	# A lip along the eave and verge, a cap along the ridge.
 	var roof := _roof()
 	var edges: Array = roof["edges"]
 	roof["edges"] = edges + [{"a": Vector3(0, 2, 0), "b": Vector3(0, 3.2, -1.6), "kind": "verge"}]
@@ -503,8 +472,8 @@ func test_snow_strips_stand_proud_along_the_edges_and_are_pure() -> void:
 
 
 func test_a_roof_steeper_than_sixty_degrees_sheds_its_snow_body() -> void:
-	# Card snow-steep-roofs (owner, 2026-11-22: steep roofs lose the smudgy painted snow): a slope
-	# steeper than the law sheds at gets no blanket, lip or cap, at the number procgen gives a cone.
+	# A slope steeper than the law sheds at gets no blanket, lip or cap, at the number procgen gives
+	# a cone.
 	assert_almost_eq(PainterMannerSnow.ROOF_UP_MIN, ProcgenSnowTops.CONE_UP_MIN, 0.0001)
 	var still := {"amp": 0.0, "phase": Vector3.ZERO, "foot": 0.0, "eave": 2.0}
 	var kept := _roof()
@@ -522,8 +491,8 @@ func test_a_roof_steeper_than_sixty_degrees_sheds_its_snow_body() -> void:
 
 
 func test_a_blanket_carries_its_roofs_kind_and_paint_in_its_vertex_color() -> void:
-	# card painter-look-roofs-winter: the snow's shader takes the roof's ramp from the blanket's
-	# color (rgb the roof's paint, alpha its kind in eighths); a strip keeps white.
+	# The snow's shader takes the roof's ramp from the blanket's color (rgb the roof's paint, alpha
+	# its kind in eighths); a strip keeps white.
 	StructureRecipes.ensure_served()
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 9)
 	var plan := PackedVector2Array(
@@ -554,8 +523,8 @@ func test_a_blanket_carries_its_roofs_kind_and_paint_in_its_vertex_color() -> vo
 
 
 func test_snow_blanket_is_thickest_in_the_middle_and_thin_at_the_verges() -> void:
-	# card painter-buildings-fix2: a slope with an eave, a ridge and two verges lies under one
-	# blanket (no separate lips or caps), thick in the middle, a few centimeters at a verge.
+	# A slope with an eave, a ridge and two verges lies under one blanket (no separate lips or
+	# caps), thick in the middle, a few centimeters at a verge.
 	var roof := _roof()
 	var edges: Array = roof["edges"]
 	roof["edges"] = (
@@ -591,8 +560,8 @@ func test_snow_blanket_is_thickest_in_the_middle_and_thin_at_the_verges() -> voi
 
 
 func test_no_roof_snow_adds_nothing_and_winter_adds_strips_that_cast_no_shadow() -> void:
-	# card painter-roof-snow: a mood without roof snow builds and adds nothing; winter's re-tone
-	# builds the strips on a worker; leaving winter frees them.
+	# A mood without roof snow builds and adds nothing; winter's re-tone builds the strips on a
+	# worker; leaving winter frees them.
 	StructureRecipes.ensure_served()
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 9)
 	var plan := PackedVector2Array(
@@ -648,7 +617,7 @@ func test_no_roof_snow_adds_nothing_and_winter_adds_strips_that_cast_no_shadow()
 		assert_eq(snow.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		var tris: int = snow.mesh.surface_get_array_index_len(0) / 3
 		# Scalloped lips (a segment each 0.3 m of eave), the blanket's columns each 0.5 m along the
-		# eave (card painter-buildings-fix4: its crown and lip need them) and chimney collars.
+		# eave (its crown and lip need them) and chimney collars.
 		assert_between(tris, 150, 1400, "about a thousand triangles a house")
 	buildings.applied = STATE.duplicate()
 	host.retone(sheet)

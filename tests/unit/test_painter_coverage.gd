@@ -1,6 +1,6 @@
 extends GutTest
 
-## Card painter-coverage (docs/systems/painter.md "Coverage"): the wall layers (drawn walls, wall
+## Painter coverage (docs/systems/painter.md "Coverage"): the wall layers (drawn walls, wall
 ## rows, the streets' lots, the villages' boundaries) wear the painted structure shader and give
 ## it back exactly; the trees the painter does not grow (acacia, palm, dead tree) and the desert
 ## plants are painted by surface; the toon styles' trim has a stand-in.
@@ -91,7 +91,7 @@ func test_wall_part_keys() -> void:
 	assert_eq(PainterBuildings.wall_part_key("Stone"), "wall_stone")
 	assert_eq(PainterBuildings.wall_part_key("Masonry"), "wall_masonry")
 	assert_eq(PainterBuildings.wall_part_key("Wood"), "lot_wood")
-	# A street lot's roof is a tile roof that follows its paint (card painter-roof-clay).
+	# A street lot's roof is a tile roof that follows its paint.
 	assert_eq(PainterBuildings.wall_part_key("Roof"), "roof_tile")
 	assert_eq(PainterBuildings.wall_part_key("Wall_brick"), "wall_brick")
 	assert_eq(PainterBuildings.wall_part_key("Roof_thatch"), "roof_thatch")
@@ -101,8 +101,7 @@ func test_wall_part_keys() -> void:
 
 
 func test_lot_wood_takes_the_props_honey() -> void:
-	# The wall layers' planks and yard fences match the props' honey timber in every mood (card
-	# painter-roof-snow, owner: "warmer fences too").
+	# The wall layers' planks and yard fences match the props' honey timber in every mood.
 	var sheet := PainterSheet.load_sheet("core")
 	for mood: String in ["summer", "winter", "dusk"]:
 		var timber := PainterSheet.tone_lch(sheet, mood, PainterBuildings.LOT_WOOD_FROM, 40.0)
@@ -119,8 +118,8 @@ func test_lot_wood_takes_the_props_honey() -> void:
 
 
 func test_plank_houses_are_less_honey_than_their_fences() -> void:
-	# Card painter-walls-round3 (owner: "Plank houses less honey"): a street house's planks sit
-	# between the board houses' tone and the lot honey, its yard fence keeps the honey.
+	# A street house's planks sit between the board houses' tone and the lot honey, its yard fence
+	# keeps the honey.
 	var sheet := PainterSheet.load_sheet("core")
 	for mood: String in ["summer", "winter", "grimdark"]:
 		var honey := PainterBuildings.lot_wood_middle(sheet, mood, 40.0)
@@ -161,16 +160,11 @@ func test_wall_leaves_get_the_contact_pass() -> void:
 	assert_true(contact.has_meta(PainterIvyContact.META))
 	assert_almost_eq(float(contact.get_shader_parameter(&"alpha_scissor_threshold")), 0.37, 1e-6)
 	assert_eq(PainterIvyContact.attach(stand_in), contact, "hung once")
-	PainterIvyContact.enabled = false
-	var bare := ShaderMaterial.new()
-	assert_null(PainterIvyContact.attach(bare))
-	assert_null(bare.next_pass)
-	PainterIvyContact.enabled = true
 
 
 func test_a_crossings_stone_is_a_darker_quieter_wall_stone_in_every_mood() -> void:
-	# Card painter-edges: the arch, the ford slabs and the stepping stones were the wall stone,
-	# pale cream against sand banks; the crossing stone is derived from it by crossing-* numbers.
+	# The arch, the ford slabs and the stepping stones must not be the wall stone itself (pale cream
+	# against sand banks); the crossing stone is derived from it by crossing-* numbers.
 	var sheet := PainterSheet.load_sheet("core")
 	assert_false(PainterBuildings.kind_of("crossing_stone").is_empty(), "a kind row")
 	for mood in ["summer", "dusk", "winter", "autumn", "grimdark"]:

@@ -65,13 +65,6 @@ const WOOD_MAX_L := 0.8
 ## Slots of the ramps uniform (eight tones of six).
 const RAMP_SLOTS := 48
 
-## False leaves the props Classic, the decor plants, or the field plants (orchards, gardens, hedges,
-## crops: PainterSurfaces._is_plant_source) as Classic (the A/B switches for measurements). Read
-## when a layer is dressed: change one, then release() and paint() again.
-static var furnishings := true
-static var decor_plants := true
-static var field_plants := true
-
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
 
@@ -244,7 +237,7 @@ func _prune() -> void:
 ## Puts the prop stand-ins on the prop surfaces of a baked settlement cell.
 func _dress_cell(node: Node) -> void:
 	var cell := node as MeshInstance3D
-	if applied.is_empty() or not furnishings or cell == null or cell.mesh == null:
+	if applied.is_empty() or cell == null or cell.mesh == null:
 		return
 	if not cell.has_meta(AuthoredSettlements.META):
 		return
@@ -330,7 +323,7 @@ func _tone_prop(material: ShaderMaterial, sheet: Dictionary) -> void:
 
 ## Puts the plants' stand-ins on the wind surfaces of a structure's baked decor mesh.
 func _dress_decor(structure: Node) -> void:
-	if applied.is_empty() or not decor_plants:
+	if applied.is_empty():
 		return
 	var decor := structure.get_node_or_null(DECOR_NODE) as MeshInstance3D
 	if decor == null or decor.mesh == null:

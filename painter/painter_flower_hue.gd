@@ -1,7 +1,7 @@
 class_name PainterFlowerHue
 extends RefCounted
 
-## The painted flowers' blooms (docs/systems/painter.md "Flowers", card painter-flowers): which
+## The painted flowers' blooms (docs/systems/painter.md "Flowers"): which
 ## surfaces of a flower asset are its blooms, which of the sheet's six flower roles each takes, and
 ## the shape of the one dab the plant shader draws for each bloom. Read once per surface when the
 ## stand-in is made, from the asset's own material and mesh, never from a fixed color, so a poppy
@@ -14,9 +14,9 @@ extends RefCounted
 ## A bloom surface is drawn whole as marks (painter_flower_marks.gdshaderinc): each head a
 ## view-facing rosette, in the role its texture's mean color sorts into (class_of), never under a
 ## floor in pixels so it reads at the orbit view; a bloom mound's marks draw together into a cushion
-## at far zoom. A stem or leaf surface is the grass ramp. A
-## surface whose name says neither (a user library's flower in one atlas) keeps the old per-pixel
-## petal test, colored by the mean of its non-green pixels. Pure functions; no state.
+## at far zoom. A stem or leaf surface is the grass ramp. A surface whose name says neither (a user
+## library's flower in one atlas) takes a per-pixel petal test, colored by the mean of its
+## non-green pixels. Pure functions; no state.
 
 ## The six flower roles, in the selector's `accent` order (painter_selector.gdshaderinc).
 const ROLES: Array[String] = [
@@ -57,7 +57,7 @@ const MAX_VERTICES := 16384
 ## A bloom surface is drawn as one carpet at the orbit view (carpet_of) when it has at least
 ## CARPET_CARDS cards and its highest card's middle is under CARPET_TOP (mesh units, meters): core's
 ## bloom and lavender mounds top out at 0.10 to 0.13, its poppies, daisies and bells on their stems
-## at 0.29 to 0.41, every one 40 to 65 cards (measured 2026-11-19).
+## at 0.29 to 0.41, every one 40 to 65 cards.
 const CARPET_CARDS := 12
 const CARPET_TOP := 0.2
 ## A card is a crossed twin (twins_of) of an earlier card when their centers are within TWIN_NEAR
@@ -227,8 +227,7 @@ static func twins_of(sums: Dictionary, sized: Dictionary) -> Dictionary:
 ## surface is a low carpet of blooms (CARPET_CARDS, CARPET_TOP: a bloom mound), else 0. At far zoom
 ## the plant shader draws a carpet's marks in toward that middle and up to that top over the leaves,
 ## and grows them into one cushion, so a meadow keeps its color mass instead of reading as speckle
-## (painter_flower_marks' flower_card; the earlier carpet's growth was the owner's "one solid blot",
-## board l44_mound). Pure.
+## (painter_flower_marks' flower_card; a carpet grown too far reads as one solid blot). Pure.
 static func carpet_of(cards: Array) -> Color:
 	var mid := Vector3.ZERO
 	var top := -INF

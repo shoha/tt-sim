@@ -1,6 +1,6 @@
 extends GutTest
 
-## Card painter-edit-hitch2 (docs/PERFORMANCE.md "Authoring edits"): the first water on a map
+## Authoring edits (docs/PERFORMANCE.md "Authoring edits"): the first water on a map
 ## builds the painted zone maps whole once, not once at the carve and again at the dressing
 ## refresh, and the bytes are a whole build's; the painted trees' per-landing listing
 ## (PainterTrees.sync_cells) lists only the landed cells' rows, and the union of every cell's
@@ -38,7 +38,7 @@ func test_a_first_water_builds_the_zone_maps_once() -> void:
 	terrain.refresh_water_dressing()
 	assert_false(terrain.water_dressing_pending())
 	surfaces._rebuild_zone()
-	# The changed plan builds on a worker (card painter-edit-hitch4); it lands here at once.
+	# The changed plan builds on a worker; finish_zones lands it here at once.
 	assert_true(surfaces.zones().building())
 	assert_true(surfaces.finish_zones())
 	assert_eq(surfaces.zones().builds, builds + 1, "one whole build for the first water")

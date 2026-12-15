@@ -16,10 +16,6 @@ extends RefCounted
 ## Start-up code reaches it by path (SURFACE_WAIT, load() on first use), not by class name, so the
 ## start-up script graph does not grow (test_boot_graph.gd).
 
-## False runs every piece of work at once, its bakes in the caller's frame: the performance
-## harness's in-run A/B switch (perfaudit_system.gd `prebake` "nopanel"). A disabled lane
-## (SurfaceStore.prebake_enabled) does the same.
-static var enabled: bool = true
 ## [{root, relatives, work}] waiting, oldest first.
 static var _waiting: Array[Dictionary] = []
 
@@ -31,14 +27,13 @@ static var _waiting: Array[Dictionary] = []
 static func call_when_ready(
 	root: String, relatives: PackedStringArray, priority: int, work: Callable
 ) -> bool:
-	if enabled and SurfaceStore.prebake_enabled:
-		SurfaceStore.prebake_paths(root, relatives, priority)
-		if _pending(root, relatives):
-			_waiting.append({"root": root, "relatives": relatives, "work": work})
-			var tree := Engine.get_main_loop() as SceneTree
-			if tree != null and not tree.process_frame.is_connected(_poll):
-				tree.process_frame.connect(_poll)
-			return false
+	SurfaceStore.prebake_paths(root, relatives, priority)
+	if _pending(root, relatives):
+		_waiting.append({"root": root, "relatives": relatives, "work": work})
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null and not tree.process_frame.is_connected(_poll):
+			tree.process_frame.connect(_poll)
+		return false
 	work.call()
 	return true
 
@@ -46,11 +41,7 @@ static func call_when_ready(
 ## Runs `work` (func() -> void) in a later frame, within that frame's budget, behind the work
 ## already waiting: a picture painted from the maps' files (SurfaceStore.picture_image, which
 ## never bakes) still costs a few ms, so a panel of them spreads over frames.
-## Runs it at once when not enabled.
 static func later(work: Callable) -> void:
-	if not enabled:
-		work.call()
-		return
 	_waiting.append({"root": "", "relatives": PackedStringArray(), "work": work})
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and not tree.process_frame.is_connected(_poll):

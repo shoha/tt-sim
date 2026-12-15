@@ -25,9 +25,6 @@ extends Node
 ## its real speed, only sampled less often. The rates are constants (30 Hz on screen, paused
 ## off screen). The model's own AnimationPlayer (the tree's animation source) and the scene's
 ## Dummy player play nothing, so they go manual too.
-##
-## `enabled` off hands every mixer back its own per-frame processing (the perf harness's A/B,
-## perfaudit_tokens.gd `anim_full`, and a fallback).
 
 const NODE_NAME := "TokenAnimationLod"
 const META := &"token_animation_lod"
@@ -37,8 +34,6 @@ const IDLE_HZ := 30.0
 const FULL_HOLD_S := 2.0
 ## The sphere round a token's origin tested against the frustum (a large beast's half-size).
 const CULL_RADIUS_M := 1.5
-
-static var enabled := true
 
 ## Per entry, in parallel: the tree, its token (may be null), the time since its last step, and
 ## the time (msec) until which it runs at full rate.
@@ -82,8 +77,8 @@ func register(mixer: AnimationMixer, token: BoardToken, sources: Array = []) -> 
 	_full_until.append(0)
 	_full.append(0)
 	_stepped.append(0)
-	_set_manual(_mixers.size() - 1, enabled)
-	if enabled and mixer.is_inside_tree():
+	_set_manual(_mixers.size() - 1, true)
+	if mixer.is_inside_tree():
 		mixer.advance(0.0)
 
 
@@ -115,18 +110,6 @@ func count() -> int:
 	return _mixers.size()
 
 
-## Turns the level of detail on or off for every manager under `tree` (and new ones).
-static func set_enabled(on: bool, tree: SceneTree) -> void:
-	enabled = on
-	if tree == null:
-		return
-	for viewport in _viewports(tree.root):
-		var lod := _of(viewport)
-		if lod != null:
-			for i in lod._mixers.size():
-				lod._set_manual(i, on)
-
-
 ## The viewport's live manager, or null (a null meta default still errors, so has_meta first).
 static func _of(viewport: Viewport) -> TokenAnimationLod:
 	if not viewport.has_meta(META):
@@ -135,18 +118,8 @@ static func _of(viewport: Viewport) -> TokenAnimationLod:
 	return lod as TokenAnimationLod if is_instance_valid(lod) else null
 
 
-static func _viewports(node: Node) -> Array[Viewport]:
-	var out: Array[Viewport] = []
-	if node is Viewport:
-		out.append(node as Viewport)
-	for child in node.get_children():
-		out.append_array(_viewports(child))
-	return out
-
-
 func _process(delta: float) -> void:
-	if enabled:
-		step(delta, get_viewport().get_camera_3d() if is_inside_tree() else null)
+	step(delta, get_viewport().get_camera_3d() if is_inside_tree() else null)
 
 
 ## Advances the managed mixers for a frame of `delta` seen through `camera` (null: every token

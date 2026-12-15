@@ -64,7 +64,7 @@ const PROP_WORDS: Array = [
 	],
 ]
 ## Words of a surface the painted look leaves as authored: lights and ironwork, as the buildings do
-## (painter-coverage: panes, lantern glass, glow and metal are Classic by decision), and water.
+## (panes, lantern glass, glow and metal are Classic by design), and water.
 const KEEP_WORDS: Array[String] = [
 	"glass",
 	"window",

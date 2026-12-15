@@ -469,7 +469,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   in its witch hat, since figurine card B2a) and one figure under the oak (its shade ray
   meets the crown). Captures at home, close (3.5 m) and closest (2 m), under the oak, hidden from
   players (dither), the outdoor_sunset, outdoor_night and dungeon_dark presets (dungeon also
-  with the sun hidden), and an A/B of the detail textures without AvatarKit's mipmaps; then
+  with the sun hidden); then
   GPU and CPU frame times with 0, 8 and 30 figures at home and zoom 20 (`for: "perf"`).
   `avatar_kit.gd cleanup` deletes the `_avatarkit_` level.
 - `jobs/avatar_lighting_look.json`: avatar figure lighting (the world-lighting card, about

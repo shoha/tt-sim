@@ -568,7 +568,7 @@ static func erase_changes(s: TerraSession, dabs: PackedFloat32Array) -> Array[Di
 ## it has settled now (erased_rivers).
 static func erased_by(s: TerraSession, dabs: PackedFloat32Array) -> Array[int]:
 	var derive := s.settled_derive()
-	var records: Array = derive.call("water_records").get("rivers", []) if derive != null else []
+	var records: Array = derive.water_records().get("rivers", []) if derive != null else []
 	return erased_rivers(s.terra, records, dabs)
 
 

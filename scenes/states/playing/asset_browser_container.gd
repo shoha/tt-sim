@@ -1,3 +1,4 @@
+class_name AssetBrowserContainer
 extends AnimatedVisibilityContainer
 
 ## Container for the asset browser overlay.

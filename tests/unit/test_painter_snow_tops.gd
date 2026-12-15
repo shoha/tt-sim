@@ -1,8 +1,8 @@
 extends GutTest
 
-## The one snow builder over procgen's snow-top records (card snow-tops-builder; docs/systems/
-## painter.md "One snow builder"): a body per record kind, a street's one body per lot, a body that
-## rides with its asset, no snow without the switch, and an eave that clears the windows.
+## The one snow builder over procgen's snow-top records (docs/systems/painter.md "One snow
+## builder"): a body per record kind, a street's one body per lot, a body that rides with its
+## asset, no snow without the switch, and an eave that clears the windows.
 
 const SUMMER := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 const WINTER := {"sheet": "core", "mood": "winter", "elevation": 45.0}
@@ -258,17 +258,6 @@ func test_a_moved_cell_keeps_its_body() -> void:
 	await wait_frames(2)
 	assert_eq(tops.builds, 1, "nothing built again when it moves")
 	assert_eq(cell.get_node_or_null(PainterSnowTops.NODE), body, "the same body rides with it")
-	PainterSnowTops.enabled = false
-	assert_eq(tops.shown(), 1, "the A/B switch reaches the body laid")
-	assert_false(body.visible, "and hides it")
-	var other := MeshInstance3D.new()
-	other.set_meta(AuthoredSettlements.SNOW_TOPS_META, [_pad("disc", Vector3(1, 0.8, 1))])
-	add_child_autofree(other)
-	tops.dress_cell(other, material)
-	assert_false(tops.busy(), "and lays no new one")
-	PainterSnowTops.enabled = true
-	tops.shown()
-	assert_true(body.visible, "on again")
 	tops.clear()
 
 
@@ -322,10 +311,6 @@ func test_the_eave_never_hangs_below_a_window_top() -> void:
 	assert_gte(
 		float(low.call(clear)), 2.95 + PainterSnowForms.WINDOW_CLEAR_M - 0.001, "with it, never"
 	)
-	PainterMannerSnow.blanket = false
-	var strips := _built([slope, face])
-	PainterMannerSnow.blanket = true
-	assert_gte(float(low.call(strips)), 2.95, "nor the strips' lip")
 
 
 ## Plan distance from `p` to polygon `poly`'s outline, positive outside it.
@@ -350,8 +335,8 @@ static func _corners(points: PackedVector2Array, degrees: float) -> int:
 
 
 func test_the_cones_rim_follows_the_eave_polygon() -> void:
-	# Card snow-calm-cells (owner: "The hut's rim needs work"): a round body sat inside the roof's
-	# sides and left a wedge of its top at every corner; each ring now follows the eave's polygon.
+	# A round body would sit inside the roof's sides and leave a wedge of its top at every corner;
+	# each ring follows the eave's polygon.
 	var cone := _cone()
 	var poly := PackedVector2Array()
 	for p: Vector3 in cone["ring"]:
@@ -407,9 +392,9 @@ func test_a_real_huts_cone_has_its_roofs_corners() -> void:
 
 
 func test_the_calm_paint_defaults_are_the_owners_pick() -> void:
-	# Card snow-calm-cells: spike 8's cells at the verdict settings the owner saw (2026-11-22: cell
-	# 2.2, shift 1.8, wash 1.35), with the card's one tuning round toward calmer (edge 0.3 -> 0.5,
-	# turn 0.6 -> 0.4, tone 0.35 -> 0.22: the cells read as flat angular planes at zoom 16).
+	# The calm cells' settings: cell 2.2, shift 1.8, wash 1.35, tuned toward calmer (edge 0.5 not
+	# 0.3, turn 0.4 not 0.6, tone 0.22 not 0.35: at the earlier values the cells read as flat
+	# angular planes at zoom 16).
 	var code := (load(PainterMannerHost.SHADER) as Shader).code
 	var want := {
 		"calm_cell": 2.2,

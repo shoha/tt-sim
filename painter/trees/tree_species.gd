@@ -2,37 +2,37 @@ class_name PainterTreeSpecies
 extends RefCounted
 ## Which scatter trees the painted look grows itself, and what each tree row becomes: a species,
 ## an age, an openness and a seed (docs/systems/painter.md "Trees"). Pure static functions over
-## the data in species.json (the asset table and each species' form props, as the painterspike
-## sheet resolved them), safe on a worker thread once data() has been read on the main thread.
+## the data in species.json (the asset table and each species' form props), safe on a worker
+## thread once data() has been read on the main thread.
 ##
 ## Every value is a function of the row alone, so a tree does not change when another is painted
 ## or erased, and every peer grows the same tree from the same map:
 ##   species   the first asset-table group the asset id contains ("Tree_Oak" in "Tree_Oak_v1");
 ##             no group (Acacia, Cactus, Palm, DeadTree) leaves the asset to its GLB
-##   age       from the row's scale against the asset's nominal 1 (the spike used the scale
-##             against the mean of the map's rows of that asset, which moved with every brush)
+##   age       from the row's scale against the asset's nominal 1 (not against the mean of the
+##             map's rows of that asset, which would move with every brush)
 ##   openness  a pure function of the point: the map's biome density there (dense forest grows
 ##             closed, tall-boled trees, a lone tree spreads) and a slow world noise for variety;
-##             the spike counted neighboring tree rows within 6 m, which made a tree change when
+##             not a count of neighboring tree rows within 6 m, which would change a tree when
 ##             one beside it was painted
 ##   seed      an integer hash of the row's position in centimeters (map rows are lossless on a
 ##             2^-10 grid, so every platform rounds them the same)
-## painter-bushes: the table also maps core's card-built bushes (Bush_BerryBush, Bush_Bush_) to
-## BUSH, a crown with no skeleton that PainterTreeBush lays from the asset's mesh box; BUSH is not
-## a grown species (not in names(), no architecture).
+## The table also maps core's card-built bushes (Bush_BerryBush, Bush_Bush_) to BUSH, a crown
+## with no skeleton that PainterTreeBush lays from the asset's mesh box; BUSH is not a grown
+## species (not in names(), no architecture).
 
 const DATA := "res://painter/trees/species.json"
 ## The asset table's value for a bush drawn as a crown-only tree (PainterTreeBush).
 const BUSH := "bush"
-## Every bush species, BUSH first (painter-plants-fix3: berry and flowering bushes carry trim
-## marks). bush_hedge is a village field's hedgerow (AuthoredFieldPlants.HEDGE_KEY rows; card
-## painter-fields): a deeper, cooler green, so the ring reads as a hedge against the meadow.
+## Every bush species, BUSH first (berry and flowering bushes carry trim marks). bush_hedge is a
+## village field's hedgerow (AuthoredFieldPlants.HEDGE_KEY rows): a deeper, cooler green, so the
+## ring reads as a hedge against the meadow.
 const BUSHES: Array[String] = [BUSH, "bush_berry", "bush_flower", "bush_hedge"]
 ## The row's scale is at index SCALE_AT of its MapDocument row (ScatterGenerator.ROW_STRIDE).
 const SCALE_AT := 7
-## Age at the nominal scale, its slope per unit of scale, and its range (the spike's).
+## Age at the nominal scale, its slope per unit of scale, and its range.
 const AGE := {"mid": 0.6, "slope": 1.2, "lo": 0.25, "hi": 0.95}
-## A sapling's (the spike's: young rowan).
+## A sapling's (a young rowan).
 const SAPLING_AGE := {"mid": 0.28, "slope": 0.5, "lo": 0.15, "hi": 0.42}
 const SAPLING_GROUP := "Tree_Sapling"
 ## Openness: closed at a full biome density, open where none; the noise's period in meters and
@@ -81,7 +81,7 @@ static func is_conifer(species: String) -> bool:
 	return bool(((data()["species"] as Dictionary)[species] as Dictionary)["conifer"])
 
 
-## The pack's neighbor mode (1: a grid over the whole tree), the spike's.
+## The pack's neighbor mode (1: a grid over the whole tree).
 static func wide() -> int:
 	return int(data().get("wide", 1))
 

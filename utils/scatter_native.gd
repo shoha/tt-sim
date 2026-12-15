@@ -178,7 +178,9 @@ static func pack(
 			)
 	var half := doc.extent_m() * 0.5
 	var job_consts := consts().duplicate()
-	job_consts["additive_clumps"] = ScatterPlan.additive_clumps
+	# The native generator always adds clumps up (its parameter is fixed); mass species are
+	# excluded inside it.
+	job_consts["additive_clumps"] = true
 	return {
 		"consts": job_consts,
 		"plan": plan,
@@ -354,7 +356,7 @@ static func grids_for(
 
 
 ## The constants the port reads by name (made once, then read-only; the native loader's names).
-## pack() adds ScatterPlan.additive_clumps, a static var, to its own copy.
+## pack() adds the fixed "additive_clumps" flag to its own copy.
 static func consts() -> Dictionary:
 	_mutex.lock()
 	if _consts.is_empty():

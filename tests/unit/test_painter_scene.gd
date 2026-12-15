@@ -63,7 +63,7 @@ func test_painted_takes_the_light_from_the_sheet_and_keeps_the_suns_direction() 
 	assert_eq(manager.get_render_style()["mood"], "summer")
 
 
-## Card look-dusk-night: the key's aim is the level's sun unless a sheet sets key-min or moon-el.
+## The key's aim is the level's sun unless a sheet sets key-min or moon-el.
 func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> void:
 	# At the horizon the key is still the raised sun; just past the switch it is the moon (one step,
 	# taken where the lit amount is 0: test_the_blue_hour_*).
@@ -89,8 +89,8 @@ func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> vo
 ## Scrubbing the time of day across sunset and sunrise in small steps, under every mood: nothing
 ## the board shows steps. The lit amount, the key's energy and its shadows fade; the key's
 ## direction moves only where the lit amount and the shadows are 0 on both sides of the step
-## (round 1 jumped the key 136 degrees at the horizon; round 2 turned it over the zenith, which
-## read as noon at twilight).
+## (a key that jumps 136 degrees at the horizon, or turns over the zenith, reads as noon at
+## twilight).
 func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 	const STEP_H := 0.05
 	const MAX_TURN_DEG := 6.0
@@ -141,11 +141,11 @@ func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 		manager.apply_render_style()
 
 
-## Card look-dusk-night round 4: what the painted ground shows across sunset and sunrise, in
-## DefaultSun steps under every mood: its lit planes (the shade mixed toward the lit tone by the
-## lit amount) and its shade move by no more than MAX_TONE (OKLab) a step, and after the dusk key
-## (19:30) the meadow never shows a green (round 3: between a gold dusk key and a blue key the hue
-## took the short way round the wheel, so 19:30 read as a green afternoon with teal shadows).
+## What the painted ground shows across sunset and sunrise, in DefaultSun steps under every mood:
+## its lit planes (the shade mixed toward the lit tone by the lit amount) and its shade move by no
+## more than MAX_TONE (OKLab) a step, and after the dusk key (19:30) the meadow never shows a
+## green (between a gold dusk key and a blue key the hue must not take the short way round the
+## wheel, or 19:30 reads as a green afternoon with teal shadows).
 ## MAX_TONE allows the half-hour cross-fade into the blue hour (the whole lit-to-shade contrast,
 ## up to about 0.45, over ten steps of a smoothstep: 0.085 to 0.12 measured) and fails a step of a
 ## third of that contrast or more.
@@ -185,9 +185,9 @@ func test_scrubbing_the_time_moves_the_ground_one_way_with_no_step() -> void:
 			assert_eq(green, "", "%s %s: no green meadow after the dusk key" % [mood, span])
 
 
-## The blue hour's lit amount (card look-dusk-night round 3): 1 by day and night, 0 across a hold
-## that holds the key's change of side, one way down and one way up, the whole of it inside about
-## an hour of DefaultSun and clear of 18.5 h and 23 h; a sheet that does not aim the key has none.
+## The blue hour's lit amount: 1 by day and night, 0 across a hold that holds the key's change of
+## side, one way down and one way up, the whole of it inside about an hour of DefaultSun and clear
+## of 18.5 h and 23 h; a sheet that does not aim the key has none.
 func test_the_blue_hour_fades_the_lit_amount_through_zero() -> void:
 	assert_eq(PainterScene.key_lit(30.0), 1.0, "day")
 	assert_eq(PainterScene.key_lit(-8.0), 1.0, "night")
@@ -224,8 +224,8 @@ func test_a_level_apply_marks_its_world_stale_for_the_warm_up() -> void:
 	assert_true(manager._world_stale, "the level's world is new")
 
 
-## Card look-atmosphere: the valley air's tone and strength come from the sheet by the sun's height
-## (every mood resolves both), the air is never gray, and its height fog fits the ground's spread.
+## The valley air's tone and strength come from the sheet by the sun's height (every mood
+## resolves both), the air is never gray, and its height fog fits the ground's spread.
 func test_valley_air_follows_the_sheet_by_the_hour() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	for mood in PainterSheet.MOODS:
@@ -295,11 +295,6 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 		assert_lt(PainterScene.far_air_amount(sheet, "summer", 3.8), noon * 0.5, "a hint at dusk")
 		assert_almost_eq(air.knee, PainterScene.DARKS_KNEE, 1e-6)
 		assert_almost_eq(air.ground_mid, 3.0, 1e-6)
-		PainterScene.valley_air_on = false
-		manager.apply_render_style()
-		assert_false(air.is_drawing(), "switched off: the pass draws nothing")
-		PainterScene.valley_air_on = true
-		manager.apply_render_style()
 		assert_true(air.is_drawing())
 	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	manager.apply_render_style()
@@ -309,8 +304,8 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 
 
 ## An edit that moves the ground's range (a map's first river carves below its lowest ground) eases
-## the valley air to it over GROUND_EASE_S; a fit (eased false) still sets it at once (card
-## fall-handover-ground round 2: the jump re-toned the whole view in one frame, 222 pops).
+## the valley air to it over GROUND_EASE_S; a fit (eased false) sets it at once (an unsmoothed
+## jump re-tones the whole view in one frame: 222 pops).
 func test_an_edit_eases_the_valley_air_to_its_new_ground() -> void:
 	var manager := _manager("outdoor_day", 20.0)
 	var world := manager.get_world_environment()
@@ -336,10 +331,6 @@ func test_an_edit_eases_the_valley_air_to_its_new_ground() -> void:
 		manager.set_valley_ground(Vector2(-2.0, 8.0))
 		assert_false(painter.easing_ground(), "a fit is not eased")
 		assert_almost_eq(air.top, old_top, 1e-4, "a fit sets the range at once")
-		PainterScene.ground_ease_on = false
-		manager.set_valley_ground(Vector2(-4.0, 8.0), AABB(), true)
-		PainterScene.ground_ease_on = true
-		assert_almost_eq(air.top, new_top, 1e-4, "the A/B switch off: at once")
 		# The ease's per-frame cost: one valley-air redraw (the only work it adds to a frame).
 		var t0 := Time.get_ticks_usec()
 		for i in 200:
@@ -349,7 +340,7 @@ func test_an_edit_eases_the_valley_air_to_its_new_ground() -> void:
 	manager.apply_render_style()
 
 
-## The valley air is the owner's pick (2026-12-02, board 138 to 142): B and C together, stronger.
+## The valley air's defaults: golden light on lit ground with the light haze in front, stronger.
 func test_air_defaults_are_the_owners_pick() -> void:
 	var air := PainterAir.new()
 	assert_eq(air.mode, 4, "golden light on lit ground with the light haze in front of it")
@@ -358,11 +349,11 @@ func test_air_defaults_are_the_owners_pick() -> void:
 	assert_eq(air.relief, 1.0, "the full air until a fit sends the map's relief")
 
 
-## The valley air's relief (card valley-air-calm; owner 2026-12-03: one raised hill re-toned the
-## whole flat meadow): a flat meadow with one 6.5 m hill keeps its median on the floor and takes a
-## little of the air; a valley's typical ground well above its floor takes it whole; a flat map
-## none, and a carved river bed in a flat meadow (round 4: the bed and its shoulders are left out of
-## both lows) none either, so a hill raised next still takes only a little. Pure.
+## The valley air's relief (one raised hill must not re-tone the whole flat meadow): a flat
+## meadow with one 6.5 m hill keeps its median on the floor and takes a little of the air; a
+## valley's typical ground well above its floor takes it whole; a flat map none, and a carved river
+## bed in a flat meadow (the bed and its shoulders are left out of both lows) none either, so a
+## hill raised next still takes only a little. Pure.
 func test_valley_air_relief_grows_with_the_typical_ground() -> void:
 	var tiles := PackedInt32Array([0, 1, 2, 3, 4])
 	var dry := PackedByteArray([0, 0, 0, 0, 0])
@@ -388,10 +379,10 @@ func test_valley_air_relief_grows_with_the_typical_ground() -> void:
 	assert_eq(PainterScene.air_relief(0.0, 0.0), 0.0, "a flat map: none")
 
 
-## The valley air's rule, base plus relief (owner's pick, board 168, 2026-12-03): a flat map has the
-## base air (AIR_BASE_SHARE of the strength, the profile at least AIR_MIN_DEPTH deep); a 6.5 m hill
-## raised on it leaves the meadow's air (the floor's share times the strength's) within a small
-## bound; a carved river alone raises no relief; a valley reaches the full air. Pure.
+## The valley air's rule, base plus relief: a flat map has the base air (AIR_BASE_SHARE of the
+## strength, the profile at least AIR_MIN_DEPTH deep); a 6.5 m hill raised on it leaves the
+## meadow's air (the floor's share times the strength's) within a small bound; a carved river
+## alone raises no relief; a valley reaches the full air. Pure.
 func test_valley_air_base_plus_relief() -> void:
 	var tiles := PackedInt32Array([0, 1, 2, 3, 4])
 	var dry := PackedByteArray([0, 0, 0, 0, 0])
@@ -424,9 +415,9 @@ func test_valley_air_base_plus_relief() -> void:
 	assert_almost_eq(PainterScene.air_share(1.0), 1.0, 1e-6, "a valley: the full air")
 
 
-## The golden light's chroma cap (card bank-gold): the gold brings no ground past the cap, so a
-## fresh carve's already chromatic floor does not go lemon; a meadow under the cap takes the gold
-## whole; ground already past the cap keeps its own chroma; the hue still turns; 0 is no cap. Pure.
+## The golden light's chroma cap: the gold brings no ground past the cap, so a fresh carve's
+## already chromatic floor does not go lemon; a meadow under the cap takes the gold whole; ground
+## already past the cap keeps its own chroma; the hue still turns; 0 is no cap. Pure.
 func test_air_gold_chroma_cap() -> void:
 	var meadow := Vector2(-0.05, 0.08)
 	var meadow_gold := meadow + Vector2(0.01, 0.04)

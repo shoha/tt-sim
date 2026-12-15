@@ -30,22 +30,22 @@ extends RefCounted
 
 ## The ghost's fade, in and out (the shaders' TREE_GHOST_EASE_S, which a test pins).
 const GHOST_EASE_S := 0.2
-## The held water's regrow (round 19, _regrow): once the give-way lets go, the trees it shrank grow
-## back by depth, the shallowest at once and the deepest this much later, each over
+## The held water's regrow (_regrow): once the give-way lets go, the trees it shrank grow back by
+## depth, the shallowest at once and the deepest this much later, each over
 ## PainterTrees.WATER_EASE_S, so the release's trees rise over about 0.8 s, the length of
-## WaterGrid.RELEASE_FADE_S, instead of all starting in one frame (round 18's film: a 44k px lurch
-## in three frames on the river, brisk pairs on the pond).
+## WaterGrid.RELEASE_FADE_S, instead of all starting in one frame (which lurches 44k px in three
+## frames on the river, with brisk pairs on the pond).
 const REGROW_STAGGER_S := 0.35
-## A row the finished scatter drops by the water's own rule leaves on its own slower ease (round 21:
-## the new shore's wetness takes the tree density to 0 on rows up to about 2 m from the water,
-## outside the held water, so they stand through the hold and go once the scatter lands; round 20's
-## film showed two such crowns on the held water's 0.45 s shrink as one 20k px bell). From the size
-## it has, keep()'s curve stretched over LEAVE_EASE_S (no speed at either end), each leave starting
+## A row the finished scatter drops by the water's own rule leaves on its own slower ease (the new
+## shore's wetness takes the tree density to 0 on rows up to about 2 m from the water, outside
+## the held water, so they stand through the hold and go once the scatter lands; two such crowns
+## on the held water's 0.45 s shrink would go as one 20k px bell). From the size it has, keep()'s
+## curve stretched over LEAVE_EASE_S (no speed at either end), each leave starting
 ## LEAVE_STAGGER_S after the last, nearest the map's origin first, so two crowns never
 ## shrink together. The CPU re-stamps such a row every frame (leave_keep, stamp_for, tick); a row
 ## already shrinking in the held water keeps its own shrink. The stagger puts the next crown's
-## fastest fall (a third of the ease in) past the last one's (tree-swap, 2026-12-03: at 0.3 s two
-## pond-shore oaks overlapped into an 11k px peak).
+## fastest fall (a third of the ease in) past the last one's (at 0.3 s two pond-shore oaks
+## overlapped into an 11k px peak).
 const LEAVE_EASE_S := 0.95
 const LEAVE_STAGGER_S := 0.5
 ## The ghost's glass passes (glass): drawn after the water and every other transparent surface.
@@ -62,7 +62,7 @@ const GLASS_BLOCK_SHADER := "res://painter/shaders/painter_tree_blockin_glass.gd
 const GLASS_STROKE_SHADER := "res://painter/shaders/painter_tree_stroke_glass.gdshader"
 ## The two glass shaders, held for the whole run (PainterWarmup compiles them at load): a ghost's
 ## passes come and go, and a shader no material holds is freed and compiled again at its next load,
-## which cost round 5 a 190 ms frame at every ghost start.
+## which costs a 190 ms frame at every ghost start.
 const GLASS_BLOCK := preload("res://painter/shaders/painter_tree_blockin_glass.gdshader")
 const GLASS_STROKE := preload("res://painter/shaders/painter_tree_stroke_glass.gdshader")
 
@@ -95,8 +95,8 @@ func _init(host: Object) -> void:
 
 
 ## The share of its size a tree keeps `since` seconds into a shrink: 1 before, 0 from
-## PainterTrees.WATER_EASE_S, (1 - t)^3 (1 + 3 t): no speed at either end and a long tail (round 1's
-## smoothstep spent its last 40 percent in three frames once the water cut the foot).
+## PainterTrees.WATER_EASE_S, (1 - t)^3 (1 + 3 t): no speed at either end and a long tail (a
+## smoothstep spends its last 40 percent in three frames once the water cuts the foot).
 static func keep(since: float) -> float:
 	var t := clampf(since / PainterTrees.WATER_EASE_S, 0.0, 1.0)
 	return pow(1.0 - t, 3.0) * (1.0 + 3.0 * t)
@@ -189,10 +189,10 @@ func has_ghosts() -> bool:
 
 ## Hangs the ghost's glass pass on `base` (a tree material) while `on`, else takes it off: one
 ## wash, a copy of `base` under the glass shader, that draws the ghosted trees pale over whatever
-## stands behind them. Round 11: no depth mask pass before it any more. The mask wrote the nearest
-## ghosted depth so a crown read as one even wash, but from some frames of a held pond its depth
-## hid a ghosted tree that no wash then drew (the films' pop: a tree gone whole for good); the cost
-## of the wash alone is a denser veil where ghosted crowns overlap (r10f). Every uniform write on
+## stands behind them. No depth mask pass comes before it: a mask that wrote the nearest ghosted
+## depth would make a crown read as one even wash, but from some frames of a held pond its depth
+## would hide a ghosted tree that no wash then drew (a tree gone whole for good); the cost of the
+## wash alone is a denser veil where ghosted crowns overlap. Every uniform write on
 ## a tree material goes through set_param, so the wash never disagrees with its base. A material
 ## without a glass variant (bare, burning) keeps the screen dither.
 static func glass(base: ShaderMaterial, on: bool) -> void:

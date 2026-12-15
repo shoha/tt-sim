@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the performance audit's system stream (topic perfaudit,
-## 2026-11): what surrounds the frame (start-up, map loads, memory, idle work). Pairs with
+## Render-job probe (`call` op) for the performance audit's system stream: what surrounds the
+## frame (start-up, map loads, memory, idle work). Pairs with
 ## `perfaudit_boot.gd` (a runner that times the boot itself) and the `perfaudit_system*` jobs.
 ## Every result is one `RJ|` line (or a few), so a run's log is its table. step.action:
 ##   boot                 the boot timeline perfaudit_boot.gd stored on the root (meta
@@ -35,28 +35,23 @@ extends RefCounted
 ##   key                  time GraphicsWarmup.cache_key()
 ##   drop_caches          at the title: clear the static caches one by one, logging what each frees
 ##   await                does nothing; its blocker holds the job while a node above runs
-##   pacing {on}          LoadPacing.enabled (vsync off and the raised budgets under a map load's
-##                        sheet), for an in-run A/B of load pacing
 ##   throttle {on}        installs (true) or frees (false) the IdleThrottle node (off when scripted)
 ##   vsync {on}           the window's vsync mode
 ##   tokens {folder, count}  give a saved probe level `count` Beasts pack tokens on a grid
-##   prebake {on}         SurfaceStore.prebake_enabled, MapSourceLoader.early_prebake and
-##                        SurfaceWait.enabled, for an in-run A/B of the bake lane ("off", "late",
-##                        "early", "..._nopanel")
 ##   pictures             the authoring drawer's biome pictures read back: painted or placeholder
 ##   cold_surfaces {tag}  a new empty surface cache folder (`user://library_cache__sysbake_<tag>`)
 ##                        and the store's memory and swatches dropped: the next load bakes cold
 
 const PREFIX := "_perfaudit_sys_"
-## The levels of the wave-2 load card (sysload) that reuses this probe.
+## The levels of the load measurements (sysload) that reuse this probe.
 const CARD_PREFIX := "_sysload_"
-## The levels of the card after it (sysopen: authoring open and new maps).
+## The levels of the authoring open and new-map measurements (sysopen).
 const OPEN_CARD_PREFIX := "_sysopen_"
-## The card after that (sysbake: surface bakes off the main thread, the play drawer).
+## The levels of the surface-bake measurements (sysbake: bakes off the main thread).
 const BAKE_CARD_PREFIX := "_sysbake_"
-## The card after that (authbake: the authoring open's pictures on the lane, earlier prebakes).
+## The levels of the authoring open's pictures on the lane and earlier prebakes (authbake).
 const AUTHBAKE_PREFIX := "_authbake_"
-## The pop-in card (sysidle): token levels for the pop-in probe (local/sysidle).
+## Token levels for the pop-in probe (sysidle; local/sysidle).
 const IDLE_CARD_PREFIX := "_sysidle_"
 const NODE_PREFIX := "PerfauditSys"
 const SHAPES := preload("res://tools/render_jobs/probes/terrain_shapes.gd")
@@ -128,10 +123,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "warm-up cache_key %s in %.1f ms" % [key.left(8), (Time.get_ticks_usec() - t0) / 1000.0]
 		"drop_caches":
 			return _add(base, DROP_CACHES.new(), "drop_caches")
-		"pacing":
-			# An expand template substitutes "true" / "false" as strings.
-			LoadPacing.enabled = str(step.get("on", true)).to_lower() == "true"
-			return "load pacing %s" % ("on" if LoadPacing.enabled else "off")
 		"vsync":
 			var vsync_on := bool(step.get("on", true))
 			DisplayServer.window_set_vsync_mode(
@@ -152,19 +143,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "idle throttle %s" % str(step.get("on", true))
 		"tokens":
 			return _tokens(String(step.get("folder", "")), int(step.get("count", 100)))
-		"prebake":
-			# An expand template substitutes a string such as "early_panel_<tag>": "off..." or
-			# "false..." turns the lane off; "late..." starts the loads' prebake where sysbake did
-			# (MapSourceLoader.early_prebake off), anything else where authbake does; "nopanel"
-			# anywhere leaves the panels' pictures baking in place (SurfaceWait.enabled off).
-			var mode := str(step.get("on", true)).to_lower()
-			SurfaceStore.prebake_enabled = not (mode.begins_with("off") or mode.begins_with("false"))
-			MapSourceLoader.early_prebake = not mode.begins_with("late")
-			SurfaceWait.enabled = not "nopanel" in mode
-			return (
-				"surface prebake %s, early %s, panel pictures on the lane %s"
-				% [SurfaceStore.prebake_enabled, MapSourceLoader.early_prebake, SurfaceWait.enabled]
-			)
 		"pictures":
 			return _pictures(base)
 		"cold_surfaces":
@@ -180,7 +158,7 @@ static func run(base: Node, step: Dictionary) -> String:
 
 ## The authoring drawer's biome tiles and Place foldout icons read back from the GPU: how many are
 ## painted and how many are still a deferred placeholder (one flat color), and the panel work
-## still waiting for the lane (card authbake: BiomeThumbnail.of's `deferred` repaints in place).
+## still waiting for the lane (BiomeThumbnail.of's `deferred` repaints in place).
 static func _pictures(base: Node) -> String:
 	var ctrl: AuthoringController = base.get("_authoring_controller")
 	if ctrl == null or ctrl.panel == null:
@@ -587,7 +565,7 @@ static func _cleanup() -> String:
 	return "removed %s" % str(removed)
 
 
-## Whether level `folder` is one this probe made (its own prefix, or a wave-2 card's).
+## Whether level `folder` is one this probe made (its own prefix or a measurement prefix).
 static func _owned(folder: String) -> bool:
 	for prefix in [
 		PREFIX, CARD_PREFIX, OPEN_CARD_PREFIX, BAKE_CARD_PREFIX, AUTHBAKE_PREFIX, IDLE_CARD_PREFIX

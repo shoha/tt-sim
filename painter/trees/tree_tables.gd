@@ -4,21 +4,21 @@ extends RefCounted
 ## each tree's line of the row map (its nine roles' style rows and its eight nearest crowns) and its
 ## column of the occluder table, as the textures the tree materials read.
 ##
-## Built on a worker (card painter-plant-landing, from terraform-s2-cpu round 8). A whole build
-## (PainterTreeRows.tables) is GDScript over every drawn tree, 19 to 48 ms a call at 300 trees, and
-## the trees asked for one on every landing frame and every install frame. Now update() patches each
-## tree installed since the last pass started (note()) with its own role rows (variant 0) and
-## occluder and no neighbor crowns (the shader stops at the first -1), uploads that at once, and
-## asks for a whole pass on the WorkerThreadPool over a shallow copy of the trees (one pass at a
-## time, the latest wins). A pass that lands re-patches the trees installed while it ran, and a
-## change meanwhile starts one more, so the tables once settled equal a whole build. A new tree
+## Built on a worker. A whole build (PainterTreeRows.tables) is GDScript over every drawn tree,
+## 19 to 48 ms a call at 300 trees, and asking for one on every landing frame and every install
+## frame would cost that each time. So update() patches each tree installed since the last pass
+## started (note()) with its own role rows (variant 0) and occluder and no neighbor crowns (the
+## shader stops at the first -1), uploads that at once, and asks for a whole pass on the
+## WorkerThreadPool over a shallow copy of the trees (one pass at a time, the latest wins). A pass
+## that lands re-patches the trees installed while it ran, and a change meanwhile starts one
+## more, so the tables once settled equal a whole build. A new tree
 ## draws toned from its first frame and gains its neighbors' shading a few frames later. A change
 ## of the table's size (more rows than lines) builds whole on the main thread, as does finish().
 ##
-## The main thread never waits for a pass that has not run (the PainterZoneMaps rule, b54cbfbe):
-## a pass lands only once is_task_completed says so; finish() builds the same tables here instead,
-## and release() lets the pass go. An abandoned task is waited for, as Godot needs once per task,
-## only after it has completed (_reap, polled on process_frame until none is left).
+## The main thread never waits for a pass that has not run (the PainterZoneMaps rule): a pass
+## lands only once is_task_completed says so; finish() builds the same tables here instead, and
+## release() lets the pass go. An abandoned task is waited for, as Godot needs once per task, only
+## after it has completed (_reap, polled on process_frame until none is left).
 
 ## Tasks let go of before they completed, waited for once each has (_reap()); process wide, since
 ## a tables object may be gone by then.

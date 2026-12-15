@@ -29,11 +29,6 @@ const SHADE_STEP_M := 0.2
 const SUN_NAME := "LevelSunLight"
 const MAP_NAME := "MapContainer"
 
-## Draw figures baked (the default). Off, a view draws its skinned figure as before the bake:
-## the perf harness's A/B (perfaudit_tokens.gd `skinned`) and a fallback; views already built
-## follow on their next refresh_mesh.
-static var bake_figures := true
-
 ## The assembled figure (AvatarKit.build_figure), kept out of the tree; see the header.
 var figure: Node3D = null
 var hidden_fade := 0.0
@@ -70,22 +65,11 @@ func set_figure(new_figure: Node3D) -> void:
 
 ## Shows the figure as it is now: its bake (shared with every figure of the same geometry and
 ## pose) with its parts' current materials, the hidden fade and the last shade. Call after
-## changing the figure's look or stance. With bake_figures off, the figure itself goes back
-## under the view instead.
+## changing the figure's look or stance.
 func refresh_mesh() -> void:
 	if figure == null:
 		if _mesh != null:
 			_mesh.mesh = null
-		return
-	if not bake_figures:
-		if _mesh != null:
-			remove_child(_mesh)
-			_mesh.queue_free()
-			_mesh = null
-		if figure.get_parent() == null:
-			add_child(figure)
-		AvatarKit.set_hidden_fade(self, hidden_fade)
-		AvatarKit.set_shade(self, shade)
 		return
 	if figure.get_parent() == self:
 		remove_child(figure)

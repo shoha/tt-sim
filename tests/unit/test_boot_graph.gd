@@ -49,10 +49,17 @@ extends GutTest
 ## 359 with TerraDocBase: the terrain document's abstract start-up face, which types
 ## MapDocument.terra and names only MapDocument (docs/systems/lazy_loading.md); typing the field as
 ## TerraDoc instead would compile 459 more scripts.
+## SettingsQualityBase (the Settings menu's Quality row, made by path when the menu opens) and
+## GameMapBase (the room drawer's face of the map, which asks whether a tool claims Tab) are two
+## more bases that name nothing; the graph, 358 scripts with them, stays under the limit.
 const LIMIT_SCRIPTS := 359
 ## The seam bases (docs/systems/lazy_loading.md): abstract scripts on the start-up graph that a
 ## lazily loaded class extends. Each may add only itself to the graph.
-const SEAM_BASES: Array[String] = ["res://utils/terraform/terra_doc_base.gd"]
+const SEAM_BASES: Array[String] = [
+	"res://utils/terraform/terra_doc_base.gd",
+	"res://scenes/ui/settings_quality_base.gd",
+	"res://scenes/states/playing/game_map_base.gd",
+]
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(

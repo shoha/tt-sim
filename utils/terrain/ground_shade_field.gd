@@ -84,10 +84,10 @@ func update(doc: MapDocument, rect: Rect2i) -> Rect2i:
 ## into the texel bytes in place natively (TerraDerive.write_doc), without the texture's upload
 ## (upload()) and without the stages' intermediates, which stay as they were. Returns the texels'
 ## rect that changed (empty for none, and for a field of another size than the derive's grid).
-func copy_texels(derive: RefCounted, rect: Rect2i) -> Rect2i:
+func copy_texels(derive: TerraDeriveFace, rect: Rect2i) -> Rect2i:
 	if width <= 0:
 		return Rect2i()
-	return derive.call("write_doc", "SHD", rect, _bytes)
+	return derive.write_doc("SHD", rect, _bytes)
 
 
 ## Puts the texels on the texture now (after copy_texels()), if it was made.

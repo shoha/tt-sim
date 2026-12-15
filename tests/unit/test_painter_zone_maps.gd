@@ -1,7 +1,7 @@
 extends GutTest
 
-## The painted ground's zone maps kept per edit (PainterZoneMaps, card painter-zone-dirty-rect;
-## docs/systems/painter.md "Zone maps"): an update over an edited rectangle gives the bytes a whole
+## The painted ground's zone maps kept per edit (PainterZoneMaps; docs/systems/painter.md "Zone
+## maps"): an update over an edited rectangle gives the bytes a whole
 ## rebuild gives, for an edit in the middle, at an edge, in each corner, two overlapping edits and a
 ## paint edit alone; a changed plan rebuilds whole; an edit keeps the texture objects, a map of
 ## another size gets textures of its own size; PainterSurfaces follows ground_edited with the rect
@@ -177,7 +177,7 @@ func test_a_changed_plan_rebuilds_whole() -> void:
 	assert_eq(_kept_bytes(maps), _whole_bytes(doc))
 
 
-## Card river-blemish2: while the ground reads the water's shore live from the wet tiles
+## While the ground reads the water's shore live from the wet tiles
 ## (wet_live), the zone map's shore channel is the map with no dressing, and the map's only water
 ## going is an edit like any other (no plan change, no whole build): the undo's sand never waits for
 ## a worker build.
@@ -267,7 +267,7 @@ func test_the_painted_ground_follows_an_edit_with_its_rect_and_shares_its_textur
 	terrain.ground_edited.emit(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
 	surfaces._rebuild_zone()
 	assert_eq(ground.get_shader_parameter(&"path_only"), -1, "no path painted now")
-	# An edit of the whole grid builds on the worker (card painter-edit-hitch4); land it now.
+	# An edit of the whole grid builds on the worker; land it now.
 	assert_true(surfaces.finish_zones())
 	assert_eq(_kept_bytes(surfaces.zones()), _whole_bytes(doc))
 	surfaces.release()

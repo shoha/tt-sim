@@ -92,7 +92,7 @@ func test_the_load_swaps_in_the_derived_ground_and_its_collision() -> void:
 		return
 	assert_true(s.is_ready(), "the load waited for the attach")
 	assert_not_null(s.bridge, "the session has its bridge")
-	assert_eq(doc.heights, s.settled_derive().call("doc_heights"), "the bridge law after the load")
+	assert_eq(doc.heights, s.settled_derive().doc_heights(), "the bridge law after the load")
 	var terrain := root.get_node("AuthoredTerrain") as AuthoredTerrain
 	var collision := terrain.find_child("TerrainCollision", true, false) as TerrainCollision
 	assert_not_null(collision, "the terrain has its collision")

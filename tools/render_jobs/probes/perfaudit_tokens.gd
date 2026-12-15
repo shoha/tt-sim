@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the performance audit's tokens stream (topic perfaudit,
-## 2026-11-09; job jobs/perfaudit_tokens.json). One `sweep` call queues the whole measurement plan
+## Render-job probe (`call` op) for the performance audit's tokens stream (job
+## jobs/perfaudit_tokens.json). One `sweep` call queues the whole measurement plan
 ## on a runner node; `wait_done` steps hold the job (each up to the driver's 60 s call hold) until
 ## it has finished, so a long sweep needs several of them. Actions:
 ## - `sweep` (`kinds` ["pack", "avatar"], `counts` [10, 50, 100, 250, 500], `full_at` the counts
@@ -22,11 +22,8 @@ extends RefCounted
 ##   no_proc       per-token frame work off: AnimationTree inactive (pack), AvatarTokenView process
 ##   frozen        token rigid bodies frozen (static): the physics engine's share
 ##   orig_shading  pack tokens in their original materials instead of TokenToon
-##   skinned       avatars drawn as their skinned figures, not baked (AvatarFigureBake; tokenmesh)
-##   anim_full     pack animations stepped every frame by their own mixers, not by
-##                 TokenAnimationLod (tokenmesh)
-##   (a step's `variants` list replaces the default sets; skinned only applies to avatars,
-##   orig_shading and anim_full only to pack tokens)
+##   (a step's `variants` list replaces the default sets; orig_shading only applies to pack
+##   tokens)
 ##   ceiling       tokens hidden, one MultiMesh per distinct token mesh at the same transforms (the
 ##                 cheapest draw of the same meshes, bind pose, first material, shadows as shipped)
 ## Table columns: frame, fmean, fp90 (the window's median, mean and p90 of the wall ms between
@@ -92,8 +89,7 @@ class Runner:
 		"ceiling",
 	]
 	## Variants that only mean something for one kind (dropped from the other's list).
-	const PACK_ONLY := ["orig_shading", "anim_full"]
-	const AVATAR_ONLY := ["skinned"]
+	const PACK_ONLY := ["orig_shading"]
 	const SERIES := ["frame", "fmean", "fp90", "gpu", "rcpu"]
 	const MB := 1048576.0
 	const DONE_KEY := "perfaudit_tokens_done"
@@ -143,8 +139,8 @@ class Runner:
 				var variants: Array = FULL_VARIANTS if full_at.has(int(n)) else SCALE_VARIANTS
 				if step.has("variants"):
 					variants = step.variants
-				var only: Array = PACK_ONLY if kind != "pack" else AVATAR_ONLY
-				variants = variants.filter(func(v: String) -> bool: return not only.has(v))
+				if kind != "pack":
+					variants = variants.filter(func(v: String) -> bool: return not PACK_ONLY.has(v))
 				tasks.append({"do": "spawn", "kind": kind, "n": int(n)})
 				tasks.append({"do": "watch", "frames": 40, "label": "after spawn " + label})
 				tasks.append({"do": "mem", "label": label})
@@ -675,10 +671,6 @@ class Runner:
 			"orig_shading":
 				TokenToon.painted = true
 				TokenToon.refresh_all(tree)
-			"skinned":
-				_set_baked(tokens, true)
-			"anim_full":
-				TokenAnimationLod.set_enabled(true, tree)
 			"ceiling":
 				for mmi in _ceiling:
 					mmi.queue_free()
@@ -706,21 +698,8 @@ class Runner:
 			"orig_shading":
 				TokenToon.painted = false
 				TokenToon.refresh_all(tree)
-			"skinned":
-				_set_baked(tokens, false)
-			"anim_full":
-				TokenAnimationLod.set_enabled(false, tree)
 			"ceiling":
 				_build_ceiling(tokens)
-
-	## Avatars drawn baked (AvatarFigureBake, the default) or as their skinned figures (before the
-	## bake, the tokenmesh card's A/B).
-	func _set_baked(tokens: Array[BoardToken], on: bool) -> void:
-		AvatarTokenView.bake_figures = on
-		for t in tokens:
-			var view := AvatarTokenFactory.view_of(t)
-			if view != null:
-				view.refresh_mesh()
 
 	func _set_token_processing(tokens: Array[BoardToken], on: bool) -> void:
 		for t in tokens:

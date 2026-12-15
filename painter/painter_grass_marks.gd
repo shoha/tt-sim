@@ -1,12 +1,12 @@
 class_name PainterGrassMarks
 extends RefCounted
 
-## The painted look's meadow grass as MARKS (card painter-grass-mark; docs/systems/painter.md "Plant
-## roles"): every wide grass tuft of the authored scatter is drawn as broad blade strokes made of
-## GEOMETRY (card painter-grass-mark-geo: tapered ribbons placed by painter_grass_mark.gdshader's
-## vertex stage, no discard, so the depth test and prepass see opaque triangles), in place of core's
-## three crossed cards (which collapse to thin spikes seen from above). Painted only: Classic keeps
-## the cards, and so does a crop (PainterFields) or a narrow tuft (reeds, rushes).
+## The painted look's meadow grass as MARKS (docs/systems/painter.md "Plant roles"): every wide
+## grass tuft of the authored scatter is drawn as broad blade strokes made of GEOMETRY (tapered
+## ribbons placed by painter_grass_mark.gdshader's vertex stage, no discard, so the depth test and
+## prepass see opaque triangles), in place of core's three crossed cards (which collapse to thin
+## spikes seen from above). Painted only: Classic keeps the cards, and so does a crop
+## (PainterFields) or a narrow tuft (reeds, rushes).
 ##
 ## How it swaps. A tuft species' card mesh is shared by every cell; its painted stand-in (the
 ## painter_plant material PainterSurfaces put on it) stays where it is. This host makes, once per
@@ -57,9 +57,6 @@ const TONED: Array[StringName] = [
 	&"selector_extent",
 	&"key_lit",
 ]
-## The A/B switch (render jobs, tests): false keeps the shipped cards under Painted too.
-static var enabled := true
-
 ## Card mesh id -> {"card": Mesh, "mark": ArrayMesh, "material": ShaderMaterial (the mark's),
 ## "stand_in": ShaderMaterial, "height": float, "extent": Vector3, "cards": bool (whether the mark
 ## mesh carries the card surfaces too)}.
@@ -77,9 +74,9 @@ var _watching := false
 
 ## Brings the marks up to date with `surfaces` (a PainterSurfaces): a mark for every wide grass
 ## species it painted, every cell of theirs pointed at its mark, the tones and the pitch copied.
-## Puts the cards back instead when nothing is painted or enabled is off. Cheap when nothing is new.
+## Puts the cards back instead when nothing is painted. Cheap when nothing is new.
 func sync(surfaces: Object) -> void:
-	if not enabled or not bool(surfaces.call("is_active")):
+	if not bool(surfaces.call("is_active")):
 		release()
 		return
 	var applied: Dictionary = surfaces.get("applied")

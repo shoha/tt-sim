@@ -45,11 +45,6 @@ const TERRA_SESSION := "res://utils/terraform/terra_session.gd"
 const TERRA_BRIDGE := "res://utils/terraform/terra_bridge.gd"
 const TERRA_WALL_SYNC := "res://utils/terraform/terra_wall_sync.gd"
 
-## False starts a load's ground-layer prebake where the terrain is built instead of as soon as
-## the document is read, and a new map's at the build instead of before its recipe: the
-## performance harness's in-run A/B switch (perfaudit_system.gd `prebake`).
-static var early_prebake: bool = true
-
 var tree: SceneTree = null
 ## LevelData.light_intensity_scale of the level being loaded.
 var light_intensity_scale: float = 1.0
@@ -141,7 +136,7 @@ func load_async(glb_path: String, document_path: String) -> Node3D:
 				return null
 			report_document_problem("Map document could not be read: " + document_path)
 		else:
-			if glb_path == "" and early_prebake:
+			if glb_path == "":
 				# The ground layers' maps start baking now, ahead of the library gate and the
 				# adaptation; _create_authored_root_async asks again for a document they changed.
 				SurfaceStore.prebake(AuthoredTerrain.layer_surfaces(document))
@@ -456,10 +451,10 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	root.add_child(terrain)
 	BootTrace.mark("load: ground created")
 	var chunk_cells := TerrainMeshBuilder.chunk_cells(doc)
-	# Under the core's switch the displaced grid draws the ground from the settled derive's tiles
+	# With a terrain session the displaced grid draws the ground from the settled derive's tiles
 	# (GroundGrid) once its Painted stages are on (the rule fields): no chunk is built. Without
-	# them (a refused plan) the chunks build as they do with the switch off.
-	if session != null and GroundGrid.enabled and session.call("set_painted"):
+	# them (a refused plan, or no session) the chunks build.
+	if session != null and session.call("set_painted"):
 		GroundGrid.attach(terrain, session.call("settled_derive"))
 		session.call("take_fields_changed")
 		chunk_cells.clear()

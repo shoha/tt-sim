@@ -14,7 +14,7 @@ extends RefCounted
 ## Blender plane, the river ribbon past the edge, every later rebuild) and
 ## AuthoredWater.fall_material() every fall, and process_water_meshes() would undo a per-mesh
 ## override. A ShaderMaterial keeps its
-## parameters (and a mesh its instance uniforms) across a shader swap (probe, 2026-11-15), so the
+## parameters (and a mesh its instance uniforms) across a shader swap, so the
 ## flow map, the disturbance points, the skirt's uniforms and the level's Motion keys keep working
 ## under the painted shader (it declares Classic's names for them) and come back untouched. The
 ## sheet's colors go under p_ names the Classic shader does not read, so apply_water_settings()
@@ -71,7 +71,7 @@ const CLOCK_UNIFORM := &"p_clock"
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
 
-## Shade spike (S2): the ONE water clock (seconds, advanced by the engine's scaled frame time, so
+## The ONE water clock (seconds, advanced by the engine's scaled frame time, so
 ## Engine.time_scale 0 freezes it as it freezes TIME) the field branch of the shader and the fall
 ## material's mist run every motion on (both materials get it as CLOCK_UNIFORM each frame, so
 ## setting it with the time scale at 0 pins every moving thing of the water), and the option bits
@@ -229,7 +229,7 @@ func _bind_field(map: Node3D) -> void:
 		_field = PainterWaterField.new()
 	_field_map = map
 	_field.attach(map, _water)
-	# Card river-hitch: the water's pipelines compile now, not in the first stroke's held frames.
+	# The water's pipelines compile now, not in the first stroke's held frames.
 	PainterWaterWarm.warm(map, _water)
 
 

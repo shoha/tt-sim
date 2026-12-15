@@ -221,7 +221,7 @@ static func _dome(edge: float) -> float:
 ## ScatterClumps' records, the angle's cosine and sine after it, found once per parent): x = 0..1
 ## (1 inside a parent's radius, smoothly to 0 across the transition), y = the distance to that
 ## parent over its reach (0 at the center, 1 at the outer edge). Additive clumps
-## (ScatterPlan.additive_clumps, never for a mass species) sum every clump over
+## (never for a mass species) sum every clump over
 ## ScatterPlan.CLUMP_SATURATION and take the nearest center's y. With `stretch` > 1 each clump
 ## is an ellipse of the same area along its parent's angle. The chosen parent goes to ctx.anchor.
 ## A mass's x is then refined by its zone and shoulder keeps (refine_keep), unless `refine` is
@@ -240,7 +240,7 @@ static func membership(
 	var stretch: float = entry.get("mass_stretch", 1.0)
 	var root := sqrt(stretch)
 	var mass: bool = entry.get("mass", false)
-	var additive: bool = ScatterPlan.additive_clumps and not mass
+	var additive := not mass
 	var turned := stride >= 6
 	var total := 0.0
 	var chosen := -1  # the parent ctx.anchor names, set once after the loop

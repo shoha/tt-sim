@@ -34,7 +34,7 @@ func _dab(c: TerraCorpus, k: int) -> PackedFloat32Array:
 
 
 func _law(doc: MapDocument, s: TerraSession) -> bool:
-	return doc.heights == s.settled_derive().call("doc_heights")
+	return doc.heights == s.settled_derive().doc_heights()
 
 
 ## The water half: the document's bodies (ids included) and pond mask are the derive's

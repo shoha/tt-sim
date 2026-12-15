@@ -4,12 +4,12 @@ extends RefCounted
 ## The painted look's generated textures, baked: the ground's three brush masks, the trees' fourteen
 ## and the grass tufts' five dab layouts (PainterBrushes, PainterTreeBrushes, PainterTuftAtlas) are
 ## pure functions of their code, and drawing them in GDScript took about 0.5 s on the first Painted
-## level of a session (painter-perf-cpu). Their base images are saved once, each array's layers
+## level of a session. Their base images are saved once, each array's layers
 ## stacked in one Image resource under painter/baked/ (godot --headless --script
 ## res://tools/bake_painter.gd), and loaded from there: a resource file goes into an export with the
 ## project's "all resources" filter, loading one is a read, and the mipmaps are cut again by the
 ## engine (Image.generate_mipmaps, the same call the generators end with). A name with no file is
-## drawn by the generator as before, so the files are a cache and never the source:
+## drawn by the generator, so the files are a cache and never the source:
 ## tests/unit/test_painter_baked.gd compares every array with its generator, so a changed brush
 ## fails there until the bake is run again.
 

@@ -13,16 +13,14 @@ extends RefCounted
 ## One shared queue per process (shared()), driven by SceneTree.process_frame while it holds
 ## jobs. A job is a Callable; one whose object has been freed is skipped.
 ##
-## The load-time pop-in is timed here too, capped at POP_IN_SPAN_S (1.5 s). Doubling mode: the
+## The load-time pop-in is timed here too, capped at POP_IN_SPAN_S (1.5 s). The
 ## crowd lands in beats of 1, 2, 4, 8, ... tokens, in placement order, a beat every
 ## POP_IN_BEAT_S, squeezed to fit POP_IN_SPAN_S from the first beat to the last (pop_in_delay,
 ## pop_in_batches), each token rippled by up to +-POP_IN_RIPPLE of a beat (a hash of its
 ## index). The loader builds every token held at near-zero scale (BoardToken.hold_for_pop_in)
 ## and runs the beats once the load is done, so they play on the revealed table and not behind
 ## the loading sheet; each pop is a job on this queue, so a beat of hundreds of tokens still
-## costs at most the frame budget a frame. Linear mode (pop_in_doubling off): pop_in_delay
-## staggers tokens POP_IN_STEP_S apart but fits the cascade in POP_IN_SPAN_S, timed from the
-## first token built.
+## costs at most the frame budget a frame.
 
 ## Emitted when the last queued job has run.
 signal drained
@@ -32,19 +30,13 @@ const FRAME_BUDGET_MS := 4.0
 ## with hundreds of tokens alive each frame costs about 20 ms besides the spawn, so more tokens a
 ## frame shortens the load (12 ms took a 500-token load from 14.9 to 8.8 s).
 const COVERED_BUDGET_MS := 20.0
-const POP_IN_STEP_S := 0.05
 const POP_IN_SPAN_S := 1.5
-## Doubling mode: the time between beats while the beats fit the span (10 tokens: 4 beats, the
+## The time between beats while the beats fit the span (10 tokens: 4 beats, the
 ## last at 0.6 s; 100: 7 beats, 1.2 s; 500 and more: squeezed to the span).
 const POP_IN_BEAT_S := 0.2
 ## The ripple inside a beat: each token after the first beat pops up to this share of a beat
 ## before or after its beat's time, so a beat reads as a soft wave and not a hard stroke.
 const POP_IN_RIPPLE := 0.3
-
-## Doubling beats (true) or the linear cascade (false, kept for the A/B and as the way back).
-static var pop_in_doubling := true
-## The ripple in use (POP_IN_RIPPLE; 0 is the hard beat, for the A/B).
-static var pop_in_ripple := POP_IN_RIPPLE
 
 static var _shared: TokenSpawnQueue = null
 
@@ -60,20 +52,16 @@ static func shared() -> TokenSpawnQueue:
 	return _shared
 
 
-## Seconds after the cascade's start that token `index` of `total` pops in. Doubling mode: the
-## time of its beat plus the token's ripple (pop_in_jitter times POP_IN_RIPPLE of a beat), none
-## for the first beat. Linear mode: POP_IN_STEP_S apart, closer when that would take longer than
-## POP_IN_SPAN_S.
+## Seconds after the cascade's start that token `index` of `total` pops in: the time of its beat
+## plus the token's ripple (pop_in_jitter times POP_IN_RIPPLE of a beat), none for the first beat.
 static func pop_in_delay(index: int, total: int) -> float:
 	if total <= 1:
 		return 0.0
-	if pop_in_doubling:
-		var beat := _beat_of(index)
-		var beat_s := pop_in_beat_s(total)
-		if beat == 0:
-			return 0.0
-		return (beat + pop_in_ripple * pop_in_jitter(index)) * beat_s
-	return index * minf(POP_IN_STEP_S, POP_IN_SPAN_S / float(total - 1))
+	var beat := _beat_of(index)
+	var beat_s := pop_in_beat_s(total)
+	if beat == 0:
+		return 0.0
+	return (beat + POP_IN_RIPPLE * pop_in_jitter(index)) * beat_s
 
 
 ## The time between doubling beats for `total` tokens: POP_IN_BEAT_S, or less when the beats and
@@ -82,7 +70,7 @@ static func pop_in_beat_s(total: int) -> float:
 	var beats := pop_in_beat_count(total)
 	if beats <= 1:
 		return 0.0
-	return minf(POP_IN_BEAT_S, POP_IN_SPAN_S / (float(beats - 1) + pop_in_ripple))
+	return minf(POP_IN_BEAT_S, POP_IN_SPAN_S / (float(beats - 1) + POP_IN_RIPPLE))
 
 
 ## The ripple of token `index`, in [-1, 1]: an integer hash of the index alone, so every peer and

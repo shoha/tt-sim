@@ -8526,7 +8526,7 @@ beat (token 0) is not rippled, so the first token still pops at the reveal. The 
 beat (the last pop can now land up to 0.06 s later than its beat, at most 0.66 and 1.26 s), 500 tokens
 squeeze to 0.1807 s (was 0.1875) so the latest ripple lands at or before 1.5 s. The loader pops in
 time order of the rippled delays (`_pop_in_beats`), each pop still a `TokenSpawnQueue` job, so the 4 ms
-frame budget holds. `TokenSpawnQueue.pop_in_ripple` (static, 0 = the hard beat) is there for the A/B.
+frame budget holds. The ripple is the constant `TokenSpawnQueue.POP_IN_RIPPLE`.
 
 Real load of a saved level with N Beasts-pack tokens (render job `popin.json`, probe `tweaks.gd`,
 `tools/render_jobs/local/tweaks/`, copied beside the handoff), 1920x1080 window, four loads per size

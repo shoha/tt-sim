@@ -15,17 +15,14 @@ var remove_button: Button
 
 
 ## Adds the section to `body` for `manager` and keeps it current.
-static func attach(manager: Node, body: Control) -> LibraryStaleSection:
+static func attach(manager: LibraryManager, body: Control) -> LibraryStaleSection:
 	var section := LibraryStaleSection.new()
 	body.add_child(section)
-	if manager.has_signal("libraries_changed"):
-		manager.connect("libraries_changed", section.refresh)
+	manager.libraries_changed.connect(section.refresh)
 	section.cleared.connect(
 		func() -> void:
-			if manager.has_method("refresh_list"):
-				manager.call("refresh_list")
-			if manager.has_signal("libraries_changed"):
-				manager.emit_signal("libraries_changed")
+			manager.refresh_list()
+			manager.libraries_changed.emit()
 	)
 	return section
 

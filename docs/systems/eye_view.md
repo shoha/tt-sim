@@ -140,8 +140,8 @@ TextureRect under the world viewport layer, 0.25 s): the orbit's gray skirt haze
 differ in one frame, and the switch waits one frame so the veil has been drawn (first glide frame change 15.7 against
 0.2 with the veil). A frame that stalls advances the glide by at most 0.05 s. Any key, pan press, wheel notch,
 compass button or Alt + drag lands the glide at its target pose before it acts. `EyeGlide.allowed()` is false (the
-change is instant) when `EyeGlide.enabled` is off or the operating system asks for reduced motion
-(`UiMotion.reduced`). There is no "Smooth view change" setting (SV1: skip); `enabled` is the switch it would set.
+change is instant) when the Reduce motion setting or the operating system asks for reduced motion
+(`UiMotion.reduced`). There is no separate "Smooth view change" setting.
 `CameraController.leave_eye` is instant; authoring never glides.
 
 **The hint row (HN1).** `EyeView.activate` calls `UIManager.set_street_hints(true, brush_owns_turn_keys)` and

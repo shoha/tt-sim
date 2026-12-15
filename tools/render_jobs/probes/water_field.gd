@@ -9,7 +9,7 @@ extends RefCounted
 ##   measure {dir, name, dry, label}  appends a line to metrics.jsonl in `dir`.
 ##   perf                   one line: field vertices, triangles and build milliseconds.
 ##   painted {on} / mood {preset, hour} / hud / tokens {items} / cleanup.
-## The map is the render job `local/.../build.json` of the card (a 61 m map with six falls, ponds,
+## The map is the render job `local/.../build.json` (a 61 m map with six falls, ponds,
 ## a tributary and a stream into pools), saved as `_painter-water-field-painted_water`.
 
 const WATER := preload("res://tools/render_jobs/probes/water.gd")
@@ -17,7 +17,7 @@ const PREFIX := "_painter-water-lip_"
 ## WaterFieldMesh.MESH_NAME, spelled out so the probe also runs on a tree without the field (the
 ## baseline the captures compare with).
 const FIELD_MESH := "PaintedWaterField"
-## The fall shader as it was before the field (a local copy, kept out of the tree), for `opt` bit 8.
+## The fall shader of the pre-field build (a local copy, kept out of the tree), for `opt` bit 8.
 const LEGACY_DIR := "res://tools/render_jobs/local/painter-water-lip/"
 const LEGACY_FALL := LEGACY_DIR + "legacy_waterfall.gdshader"
 const STEP_M := 0.05
@@ -42,10 +42,10 @@ const CASES := {
 	"f1_z": [45, 10.0, "case", Vector2(-8, -8)],
 	"f1_o8": [45, 8.0, "case", Vector2(-8, -8)],
 	"f1_z16": [45, 16.0, "at", Vector2(-8, -6)],
-	# The stepped stream (cards painter-water-climb, -climb-2): three filled tiers that descend
+	# The stepped stream: three filled tiers that descend
 	# along +z at x = 23, a fall at each lip into the pool of the tier below; `st_o` and `st_t` the
 	# middle fall, `stpool_z3` its pool, `st_w` the stream. `walls_w` is the line drawn over three
-	# walls north of it (what these names framed before): a gesture over rises, landed in parts.
+	# walls north of it: a gesture over rises, landed in parts.
 	"st_o": [45, 5.0, "case", Vector2(23, 19)],
 	"st_t": [88, 5.0, "case", Vector2(23, 19)],
 	"st_w": [45, 12.0, "at", Vector2(23, 18)],
@@ -95,7 +95,7 @@ static func run(base: Node, step: Dictionary) -> String:
 		"gd":
 			# The field's GDScript path on or off (ScatterNative.force_gdscript_wfield), the field
 			# rebuilt under it: how a twin-only prototype of a field pass is drawn beside the
-			# native path in one run (card painter-water-fielddata).
+			# native path in one run.
 			var pwf := painter_water(base)
 			var hostf: Variant = pwf.call("field") if pwf != null else null
 			if hostf == null:
@@ -164,7 +164,7 @@ static func _defs(base: Node, defs: String, file: String = "") -> String:
 	if defs.strip_edges() == "" and file == "":
 		wm.shader = load(PainterWater.SHADER) as Shader
 		return "shader shipped"
-	# `file`: another copy of the water shader (a previous card's, in a local folder) to compare.
+	# `file`: another copy of the water shader (in a local folder) to compare.
 	var sh := Shader.new()
 	var text := FileAccess.get_file_as_string(file if file != "" else PainterWater.SHADER)
 	var lines := PackedStringArray()
@@ -216,13 +216,12 @@ static func _dump(base: Node, step: Dictionary) -> String:
 
 
 ## What the water's materials and meshes hold, written in tree order to `dir`/state_`tag`.txt so two
-## runs can be diffed (card painter-water-lap): the clock, the time scale, every uniform of each
+## runs can be diffed: the clock, the time scale, every uniform of each
 ## water and fall material (a texture as the SHA-1 of its pixels), and per mesh drawn with such a
 ## material its transform, instance uniforms and the SHA-1 of each vertex array, plus the camera.
 ## Two runs of a pinned job must write the same file. It is NOT everything the pixels read: the
 ## engine's TIME and the global shader parameters are not in it (the engine reads the globals back
-## only in the editor), so two equal dumps with different pixels point at one of those, as they
-## did for the mist on that card.
+## only in the editor), so two equal dumps with different pixels point at one of those.
 static func _state(base: Node, step: Dictionary) -> String:
 	var lines := PackedStringArray()
 	var pw := painter_water(base)
@@ -677,8 +676,8 @@ static func _painted(base: Node, on: bool) -> String:
 	RenderStyle.choice = RenderStyle.CHOICE_PAINTED if on else RenderStyle.CHOICE_CLASSIC
 	lpc.get_environment_manager().apply_render_style()
 	# An authoring map is drawn by the authoring controller's own LevelEnvironmentManager: applied
-	# to the play controller's alone, a map authored after a Classic arm stayed Classic (and a
-	# Classic step left a painted map painted; card terraform-p3-falls).
+	# to the play controller's alone, a map authored after a Classic arm would stay Classic (and a
+	# Classic step would leave a painted map painted).
 	var ctrl: Object = base.get("_authoring_controller")
 	var env: Object = ctrl.get("_environment") if is_instance_valid(ctrl) else null
 	if env is LevelEnvironmentManager:

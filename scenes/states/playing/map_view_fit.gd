@@ -29,12 +29,6 @@ const ZOOM_FIT_MARGIN := 1.08
 ## Height the zoom-out fit leaves room for above the ground: the tallest palette trees.
 const CONTENT_HEIGHT_M := 12.0
 
-## A/B switch (render jobs; ships true): false gives the valley air the whole ground range,
-## carved water beds included.
-static var air_skips_water := true
-## Debug switch (render jobs; ships true): false holds the valley air at the range it last took,
-## so a film can tell the air's retint from the ground's own change.
-static var air_follows := true
 ## Debug switch (render jobs): true prints how long each refit's range reads took.
 static var log_range := false
 
@@ -55,8 +49,6 @@ var _pans_on_extent: bool = false
 var _has_document: bool = false
 ## The ground range the last fit used.
 var _fitted_ground: Vector2 = Vector2.ZERO
-## The valley air's range the last fit gave the environment (air_range()).
-var _fitted_air: Vector2 = Vector2.ZERO
 
 
 ## The GameMap whose camera this fits and the environment whose sun it keeps in reach.
@@ -105,7 +97,7 @@ func refit(eased := false) -> void:
 		return
 	var started := Time.get_ticks_usec()
 	var ground := ground_range()
-	var air := air_range() if air_follows or _fitted_air == Vector2.ZERO else _fitted_air
+	var air := air_range()
 	if log_range:
 		var usec := Time.get_ticks_usec() - started
 		var terrain := _map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
@@ -116,7 +108,6 @@ func refit(eased := false) -> void:
 		)
 		print("MapViewFit: ground %s air %s in %d us %s" % [ground, air, usec, report])
 	_fitted_ground = ground
-	_fitted_air = air
 	var bounds := view_bounds(_local_extent, _map_root.global_transform, ground)
 	if is_instance_valid(_environment):
 		_environment.set_valley_ground(air, bounds, eased, air_relief(air))
@@ -185,7 +176,6 @@ func clear() -> void:
 	_set_eye_bounds(AABB())
 	shadow_bounds = AABB()
 	_fitted_ground = Vector2.ZERO
-	_fitted_air = Vector2.ZERO
 	max_zoom = PLAY_MAX_ZOOM
 	if is_instance_valid(_game_map):
 		_game_map.set_zoom_limits(MIN_ZOOM, PLAY_MAX_ZOOM)
@@ -211,7 +201,7 @@ func air_range() -> Vector2:
 	var terrain := _map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
 	if terrain == null:
 		return Vector2.ZERO
-	if not air_skips_water or terrain.ground_grid == null:
+	if terrain.ground_grid == null:
 		return terrain.world_height_range()
 	var span := terrain.ground_grid.air_range()
 	if not terrain.is_inside_tree():

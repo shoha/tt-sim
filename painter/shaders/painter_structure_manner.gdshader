@@ -49,7 +49,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 
 uniform int pattern = 0;
 uniform int pick = 0;
-// How a board or log wall is drawn (PainterMannerHost.wood_manner; card look-wood-walls): 0 one dark
+// How a board or log wall is drawn (no host sets it: the default 0 is the shipped look): 0 one dark
 // line per board, 1 boards drawn like the stones (p_boards), 4 painted wood, color first: the
 // boards of 1 at half their contrast under broad washes, honey in the sun, a warm umber-taupe shade
 // under broad soft lilac glazes, an olive moss band at the foot. (2 and 3 retired.)
@@ -85,7 +85,7 @@ uniform vec3 paint_ref[5];
 uniform float snow = 0.0;
 uniform vec3 snow_ramp[3];
 // False draws winter's roofs without their blanket meshes: every roof takes the shared layer
-// painted on its face, as a roof with no record does (an A/B switch, PainterMannerHost.snow_body).
+// painted on its face, as a roof with no record does (no host sets it: the default is the shipped look).
 uniform bool snow_body = true;
 // The snow body's calm paint (card snow-calm-cells, the owner's pick of spike 8's three: cells;
 // owner: "too ripply-swirly", "less oil-slick like"). The body's plan is cut into jittered cells

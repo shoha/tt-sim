@@ -91,7 +91,8 @@ var foliage_overrides: Dictionary = {}
 ## Retired with the primitive budget (zoom-keyed ground thinning replaced it): nothing reads it.
 ## Kept only so the many tests that still assign it compile.
 var budget: int = -1
-## Classic grow-in duration (ScatterArrival.classic); 0 builds new instances in place.
+## Seconds the staged arrival and shrink-out are given; 0 builds new instances in place (no
+## animation).
 var grow_seconds: float = GROW_SECONDS
 ## Microseconds of the last set_cells() call and of the last worker job, for measurement.
 var last_apply_usec: int = 0
@@ -834,7 +835,7 @@ func _start_growth(
 		entry_keys[keys[i]] = true
 	_touched.append(node)
 	var entry := {"node": node, "keys": entry_keys, "tween": create_tween()}
-	ScatterArrival.grow_in(entry, species, transforms, _centers.get(cell), grow_seconds)
+	ScatterArrival.grow_in(entry, species, transforms, _centers.get(cell))
 	(entry.tween as Tween).tween_callback(_finish_growth.bind(cell, asset_id, entry))
 	if not _growing.has(cell):
 		_growing[cell] = {}

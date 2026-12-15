@@ -32,8 +32,6 @@ extends RefCounted
 ## - `env` (`ambient` [r, g, b] optional, sets figure_ambient directly): the live
 ##   environment's ambient color and energy (figure_ambient), tonemap and sun.
 ## - `sun` (`visible`): shows or hides the level sun (a dungeon-like light: ambient only).
-## - `mipmaps` (`on`): AvatarKit.detail_mipmaps for figures placed after it (an A/B of the
-##   detail textures with and without the mipmaps AvatarKit builds).
 ## - `clear`: removes the figures.
 ## - `save` (`folder`, `replace`): writes the open authoring map as an `_avatarkit_` level.
 ## - `cleanup` (`folder` optional): deletes every `_avatarkit_*` level folder, or only that one.
@@ -186,13 +184,6 @@ static func run(base: Node, step: Dictionary) -> String:
 					"figure_ambient", Vector3(float(a[0]), float(a[1]), float(a[2]))
 				)
 			return _env(base)
-		"mipmaps":
-			AvatarKit.detail_mipmaps = bool(step.get("on", true))
-			_kit = null
-			return (
-				"detail mipmaps %s (kit reloads on the next placement)"
-				% str(AvatarKit.detail_mipmaps)
-			)
 		"clear":
 			_clear(gm)
 			return "cleared"

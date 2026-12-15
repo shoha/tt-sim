@@ -16,7 +16,7 @@ const LITTER_ROLE := "litter"
 
 ## Marks every drawn node of the hand-placed props' layer (the scatter named
 ## MapSourceLoader.PROPS_NODE among `scatters`) so the painted plant shader never thins it: what an
-## author places stands (painter-flowers). Classic's materials do not read the mark. Idempotent; run
+## author places stands. Classic's materials do not read the mark. Idempotent; run
 ## whenever the painted species are looked at, so cells built later are marked too.
 static func mark_placed(scatters: Array) -> void:
 	for scatter: Variant in scatters:
@@ -50,8 +50,8 @@ static func tone(
 	material: ShaderMaterial, entry: Dictionary, sheet: Dictionary, mood: String, elevation: float
 ) -> void:
 	var low := int(entry["kind"]) in [PainterPlantRoles.KIND_GRASS, PainterPlantRoles.KIND_FLOWER]
-	# Logs and stumps shade like the painted stems, to their own brown (painter-trees-polish: the
-	# mood's full violet pull read maroon on a log's shaded side at a lower sun).
+	# Logs and stumps shade like the painted stems, to their own brown (the mood's full violet
+	# pull reads maroon on a log's shaded side at a lower sun).
 	var wood := str(entry["role"]) in ["bark", PainterPlantRoles.CHARCOAL_ROLE]
 	var prefix := "grass-" if low else ("bark-" if wood else "")
 	var tone_role := str(entry["role"])
@@ -68,8 +68,8 @@ static func tone(
 	material.set_shader_parameter(&"tuft_blades", crop)
 	var colors := PainterTones.ramp(sheet, mood, tone_role, elevation, prefix, derived)
 	if int(entry["kind"]) in [PainterPlantRoles.KIND_CROWN, PainterPlantRoles.KIND_WALL_LEAF]:
-		# A bush takes the crowns' ramp (painter-trees-polish2), and so does a wall's ivy, so it
-		# is the same green as the bushes at its foot (card painter-roofs-ivy).
+		# A bush takes the crowns' ramp, and so does a wall's ivy, so it is the same green as the
+		# bushes at its foot.
 		var tones := load(PainterPlantRoles.CROWN_TONES) as GDScript
 		colors.assign(tones.call("bush_ramp", sheet, mood, elevation))
 	var ramp := PainterTones.linear_ramp(colors)
@@ -112,7 +112,7 @@ static func tone(
 		PainterPlantRoles.KIND_FLOWER:
 			keep = PainterSheet.number(sheet, mood, "keep-flower", elevation)
 			freq = PainterSheet.number(sheet, mood, "keep-freq-flower", elevation)
-	# Fallen leaves and twigs lie under the snow (card painter-winter-ground): winter keeps none.
+	# Fallen leaves and twigs lie under the snow: winter keeps none.
 	if str(entry["role"]) == LITTER_ROLE:
 		keep = PainterSheet.number(sheet, mood, "keep-litter", elevation)
 		freq = PainterSheet.number(sheet, mood, "keep-freq-grass", elevation)

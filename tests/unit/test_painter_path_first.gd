@@ -1,6 +1,6 @@
 extends GutTest
 
-## Card painter-path-first: the first dab of a path in a surface not yet painted on the map. The
+## The first dab of a path in a surface not yet painted on the map. The
 ## path slot map's planes are kept in step while fewer than two path slots are painted
 ## (PainterPathSlotMap.follow), so the second surface's first dab costs its spans; the skirt's edge
 ## surface is found in one walk; a picked built surface's mean color is warmed with its layer

@@ -23,7 +23,7 @@ extends RefCounted
 ## season) follows.
 ##
 ## Who calls it. Root starts it behind the title when the Look choice can paint (RenderStyle.choice
-## is not Classic): that run is LITE (lite_title): it loads the scripts and the default sheet and
+## is not Classic): that run is LITE: it loads the scripts and the default sheet and
 ## compiles the shaders, and makes no samples. LevelEnvironmentManager requests the full run for
 ## each new world, before anything is drawn in it (a level's environment apply marks the world
 ## stale, the first Painted check requests the run), and holds the Painted draw until is_ready():
@@ -197,8 +197,6 @@ static var _running := false
 static var _again := false
 ## The run in progress is the title's: scripts and shaders only, no samples.
 static var _lite := false
-## Whether start() (the title's run) is lite; false makes it a full run (probes compare the two).
-static var lite_title := true
 ## Whether the scripts and the default sheet were loaded (the first run does it).
 static var _loaded := false
 
@@ -272,7 +270,7 @@ static func needs_bare(sheet: String, mood: String, elevation: float) -> bool:
 ## Starts the warm-up on a thread of its own the first time (a no-op when it has run or is running,
 ## and headless). At the title it compiles the shaders and loads the scripts.
 static func start() -> void:
-	request(false, lite_title)
+	request(false, true)
 
 
 ## Starts a warm-up run: with `again` even after an earlier one finished, so the pipelines are made

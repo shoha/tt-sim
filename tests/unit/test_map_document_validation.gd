@@ -85,7 +85,7 @@ func test_unsupported_format() -> void:
 		assert_not_null(_parse(_with_manifest({"format": format}))["document"], str(format))
 
 
-## Formats 1 to 3 stored the rows as JSON, which this build no longer reads: the document is
+## Formats 1 to 3 stored the rows as JSON, which this build does not read: the document is
 ## refused whole, with a warning that names the format and says what to do (never read as if it
 ## had no rows, which the next save would turn into an empty map).
 func test_a_pre_binary_format_is_refused_with_a_clear_message() -> void:

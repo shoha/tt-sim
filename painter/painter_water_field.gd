@@ -7,7 +7,7 @@ extends RefCounted
 ## (docs/systems/water_field.md "Drawing it", docs/systems/painter.md "Water").
 ##
 ## Draw only. Gameplay (WaterSurface, zones, walkability, the ripple registry) keeps reading
-## AuthoredWater's own data until the gameplay stage, so the old meshes are still built; here the
+## AuthoredWater's own data, so its meshes are still built; here the
 ## surface mesh is hidden while the field draws (the falls mesh stays: its mist is the one part of
 ## a fall the field does not draw) and shown again on release(). The field mesh is a child of the
 ## map root, not of AuthoredWater, because AuthoredWater.apply() frees its children on every edit.
@@ -19,8 +19,8 @@ extends RefCounted
 ##   (kept per body) and as they are (WaterField.rect_of_bodies), are redone;
 ## - a ground edit: AuthoredTerrain.ground_edited(rect) near water, redone for that rect; away
 ##   from water only the field's copy of the heights is taken (_take_ground), so a later
-##   update that reads them sees what a full build would (the dressing refresh no longer marks the
-##   whole grid after every water or height edit, card painter-edit-hitch).
+##   update that reads them sees what a full build would (the dressing refresh does not mark the
+##   whole grid after every water or height edit).
 ## Ground edits arrive in bursts, so rects are merged and redone once the burst pauses (a frame with
 ## no edit, at most FLUSH_WAIT frames on: a water landing's three edits flush once). The mesh is
 ## rebuilt whole from the field after an update (about 50 ms on a 245 x 245 grid: GDScript over the
@@ -32,21 +32,21 @@ extends RefCounted
 ## texture upload stay here), and the next flush, held or not, waits for it. The main thread never
 ## waits on an unfinished task: an update that cannot wait (a small water edit, a probe) drops the
 ## job and redoes its rect with its own. The stroke's end edits its whole rect once more, so what
-## lands after a stroke is the synchronous result (card painter-held-stroke: 14 to 20 ms every
-## fourth held frame before).
+## lands after a stroke is the synchronous result (updating on the main thread costs 14 to 20 ms
+## every fourth held frame).
 ##
-## A water landing (card painter-river-landing). Its document takes the new bodies and the carve
-## in one frame, so the ground flush that follows also redoes the changed bodies' rect and notes
-## their signatures; the swap's refreshed signal then finds nothing changed (the field was updated
-## twice per landing before, about 95 ms each on a second river, over the same inputs). A flush or
-## water edit over ASYNC_SAMPLES or more runs on the worker path above, held or not, and lands a
-## few frames later with the bytes a synchronous update gives.
+## A water landing. Its document takes the new bodies and the carve in one frame, so the ground
+## flush that follows also redoes the changed bodies' rect and notes their signatures; the swap's
+## refreshed signal then finds nothing changed (otherwise the field would be updated twice per
+## landing, about 95 ms each on a second river, over the same inputs). A flush or water edit over
+## ASYNC_SAMPLES or more runs on the worker path above, held or not, and lands a few frames later
+## with the bytes a synchronous update gives.
 ##
-## From the derive (card terraform-p3-water; docs/systems/terraform.md "Water from the
-## derive"). On a map with a TerraSession whose bridge it can follow (a section map under the
-## switch, found by name: the painter keeps the core's scripts out of its graph), the field is a
-## TerraWaterField's (`source`), filled from the derive's water level WL instead of from the
-## document's bodies, and drawn as one mesh per tile of PainterWaterTiles.TILE cells. Its edit
+## From the derive (docs/systems/terraform.md "Water from the derive"). On a map with a
+## TerraSession whose bridge it can follow (a section map under the switch, found by name: the
+## painter keeps the core's scripts out of its graph), the field is a TerraWaterField's (`source`),
+## filled from the derive's water level WL instead of from the document's bodies, and drawn as
+## one mesh per tile of PainterWaterTiles.TILE cells. Its edit
 ## triggers are the derive's landings: the bridge calls follow() on every land(), settled or held,
 ## so the water follows a held stroke; the document's water and ground signals are not read.
 ## follow() takes what moved (TerraWaterField.take, main thread) and redoes it on a worker over the
@@ -57,13 +57,13 @@ extends RefCounted
 ## the water to play on is the derive's too (TerraWaterBodies, outside the painter, so
 ## Classic has it). Switch off, or on a map without a section, nothing of this runs.
 ##
-## Water arriving (card terraform-p3-arrival): a settled follow that brings new water or raises a
-## level times its rise on the worker (PainterWaterArrival.arrive, over the update's changed rect,
-## from the water clock when it was taken), and the per-sample texture lands with the tiles; a held
-## follow starts nothing and shows what it changed at once (PainterWaterArrival.hold). The shader
-## draws per pixel what has come so far on the clock: new water's edge travels across its bed, old
-## water's surface rises from its level. waiting() tells the stroke's preview and the wet hide when
-## the first new water shows.
+## Water arriving: a settled follow that brings new water or raises a level times its rise on the
+## worker (PainterWaterArrival.arrive, over the update's changed rect, from the water clock when it
+## was taken), and the per-sample texture lands with the tiles; a held follow starts nothing and
+## shows what it changed at once (PainterWaterArrival.hold). The shader draws per pixel what has
+## come so far on the clock: new water's edge travels across its bed, old water's surface rises
+## from its level. waiting() tells the stroke's preview and the wet hide when the first new water
+## shows.
 
 ## The mesh's custom bounds margin: a surface is never above its tallest sample.
 const MARGIN_M := 0.5
@@ -84,8 +84,8 @@ const ASYNC_SAMPLES := 4096
 ## stops (Engine.time_scale 0) never keeps a stroke's preview, or the plants in its water, longer.
 const WAIT_CAP_MS := 1500
 ## How long (s of the water clock) after its first new sample draws waiting() holds on: the first
-## sample is a speck, so the preview and the plants go once the water reads as a patch (round 4: a
-## frame of bare bed with only that speck in it).
+## sample is a speck, so the preview and the plants go once the water reads as a patch (else a
+## frame of bare bed with only that speck in it shows).
 const SHOWN_S := 0.1
 ## WaterField's packed arrays, copied by clone_field().
 const _CLONED := (
@@ -129,8 +129,8 @@ var _dirty_last: int = 0
 var _pack := PainterWaterPack.new()
 var _tex_arrival: ImageTexture = null
 ## A worker update in flight (a held stroke's _start_job, a follow's _start_source_job) and its
-## WorkerThreadPool task, -1 when none. The two threads share no dictionary (card water-job-race:
-## concurrent inserts into one lost keys and corrupted reads). `_job` is the INPUT, this thread's:
+## WorkerThreadPool task, -1 when none. The two threads share no dictionary
+## (concurrent inserts into one lose keys and corrupt reads). `_job` is the INPUT, this thread's:
 ## filled before the launch and read-only from then on (a later write errors instead of racing).
 ## The task reads its own shallow copy of it and writes only `_out`, the OUTPUT, which this thread
 ## reads once the task has completed (_land_job). An abandoned task keeps writing into its own
@@ -284,7 +284,7 @@ func updating() -> bool:
 ## or its first sample's level still under the bed on the water clock (PainterWaterArrival.first_t)
 ## or drawn less than SHOWN_S ago, at most WAIT_CAP_MS after it landed. The stroke's preview and
 ## the hide of the plants standing in it wait for this (TerraBridge.water_waiting), so a release
-## never draws a frame with neither the preview nor the water (card terraform-p3-arrival round 4).
+## never draws a frame with neither the preview nor the water.
 func waiting() -> bool:
 	if _task >= 0 and bool(_job.get("settled", false)):
 		return true
@@ -327,10 +327,10 @@ func finish_update() -> bool:
 ## what moved since the last (TerraWaterField.take) is redone on a worker (_start_source_job), or,
 ## while one runs, merged into the follow that starts when it lands. A settled one (`held` false)
 ## times the rise of its new water (see the header); a merge of held and settled follows is settled.
-## `at_once` (a history step's landing, card river-gesture): updated on this thread and drawn in
+## `at_once` (a history step's landing): updated on this thread and drawn in
 ## this frame, every sample it moved at its level (PainterWaterArrival.at_once), so a redo's water
 ## comes with its carve and an undo's goes with it.
-func follow(derive: Object, held := false, at_once := false) -> void:
+func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
 	if source == null or _terrain == null or derive == null:
 		return
 	var took := source.take(derive, _terrain.document)
@@ -367,10 +367,10 @@ func follow(derive: Object, held := false, at_once := false) -> void:
 	_start_source_job(took["snap"], rect, not held, TerraBridgeLive.landing_sample)
 
 
-## The held follow whose derive brings a new fall (card water-draw round 2): updated on this thread,
+## The held follow whose derive brings a new fall: updated on this thread,
 ## the job in flight landed first, so the carve and the live grid (TerraBridge.land, this frame)
-## and the curtain and foot pool show in one frame; on the worker the grid drew a jagged pool with
-## no curtain for a frame or two.
+## and the curtain and foot pool show in one frame; on the worker the grid would draw a jagged pool
+## with no curtain for a frame or two.
 ## `at_once`: a history step's (follow()).
 func _land_now(snap: Dictionary, rect: Rect2i, at_once := false) -> void:
 	_next = {}
@@ -568,7 +568,7 @@ func _queue_flush() -> void:
 ## Redoes the merged rect once the edits pause: a frame with no ground edit since the last one, or
 ## FLUSH_WAIT frames after the first. A water landing edits the ground three frames running (the
 ## carve, the settle, the dressing refresh), each frame already holding the zone maps' update;
-## one flush after them replaces three in those frames (card painter-edit-hitch2).
+## one flush after them replaces three in those frames.
 ##
 ## While a sculpt stroke is held (AuthoredTerrain.stroke_held) the update runs on a worker over a
 ## snapshot and lands a few frames later (_start_job); the next one waits for it. The stroke's end
@@ -743,7 +743,9 @@ func _rebuild_source() -> void:
 	field = source.field
 	if _tiles == null:
 		_tiles = PainterWaterTiles.new()
-	var derive: Object = _session.call("settled_derive") if is_instance_valid(_session) else null
+	var derive: TerraDeriveFace = (
+		_session.call("settled_derive") if is_instance_valid(_session) else null
+	)
 	if derive == null:
 		return
 	var job := {"doc": _shape(_terrain.document), "source": source}
@@ -801,7 +803,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		if job.get("instant", false):
 			moved = arr.at_once(src.field.size, changed) or moved
 		elif job.get("settled", false) or job.get("timed", false):
-			# Card river-snap2 rule SNAP_TIMED: a held frame's new water arrives on the timer too.
+			# Rule SNAP_TIMED (TerraRiverProfile): a held frame's new water arrives on the timer too.
 			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
 		else:
 			moved = arr.hold(old_depth, old_ew, src.field, changed, now) or moved
@@ -809,7 +811,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 			out["arrival_image"] = arr.image()
 		out["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 	t1 = Time.get_ticks_usec()
-	# Water going out stays drawn while it sinks (card fall-recede): ghosts patched in, then out.
+	# Water going out stays drawn while it sinks: ghosts patched in, then out.
 	var saved := arr.patch(src.field) if arr != null else {}
 	var reach := arr.reach(changed) if arr != null else changed
 	var tiles := PainterWaterTiles.tiles_of(src.field, reach)

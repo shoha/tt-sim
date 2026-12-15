@@ -74,7 +74,7 @@ const MISMATCH := "mismatch"
 ## The record of `derive` (a TerraDerive after a derive of `terra` on `doc`'s grid):
 ## {"key": 64 hex digits, "grid": the 24 grid bytes, "version": core version, "digests":
 ## {name: int}}. Main thread or the derive's owner.
-static func make_record(terra: TerraDoc, doc: MapDocument, derive: RefCounted) -> Dictionary:
+static func make_record(terra: TerraDoc, doc: MapDocument, derive: TerraDeriveFace) -> Dictionary:
 	var gd := TerraCore.grid_for(doc)
 	return {
 		"key": terra.derive_key(gd["size"], gd["extent"]),
@@ -88,13 +88,13 @@ static func make_record(terra: TerraDoc, doc: MapDocument, derive: RefCounted) -
 ## (TerraDerive.digests() since card terraform-p3-painted-native) are left out: they are display
 ## inputs made from the game's own constants, not what peers must agree on, and the golden fixture
 ## pins them instead.
-static func digests_of(derive: RefCounted) -> Dictionary:
-	var all: Dictionary = derive.call("digests")
+static func digests_of(derive: TerraDeriveFace) -> Dictionary:
+	var all: Dictionary = derive.digests()
 	var out := {}
 	for name: String in DIGESTS:
 		if all.has(name):
 			out[name] = all[name]
-	out["water"] = water_digest(derive.call("water_records"))
+	out["water"] = water_digest(derive.water_records())
 	return out
 
 
@@ -129,10 +129,10 @@ static func water_digest(records: Dictionary) -> int:
 
 ## A TerraDerive on `doc`'s grid with every primitive of `terra` that is not muted set in
 ## document order, after derive_full(); null without the library.
-static func derive_for(terra: TerraDoc, doc: MapDocument) -> RefCounted:
+static func derive_for(terra: TerraDoc, doc: MapDocument) -> TerraDeriveFace:
 	var derive := prepare(terra, doc)
 	if derive != null:
-		derive.call("derive_full")
+		derive.derive_full()
 	return derive
 
 
@@ -140,13 +140,13 @@ static func derive_for(terra: TerraDoc, doc: MapDocument) -> RefCounted:
 ## document order, not yet derived; null without the library. A primitive the native registry
 ## refuses (set_prim false: the two registries disagree, which test_terra_kinds rules out) is
 ## left out with one warning counting them.
-static func prepare(terra: TerraDoc, doc: MapDocument) -> RefCounted:
+static func prepare(terra: TerraDoc, doc: MapDocument) -> TerraDeriveFace:
 	var derive := TerraCore.make_derive(doc)
 	if derive == null:
 		return null
 	var refused := 0
 	for p in terra.prims:
-		if not TerraDoc.is_muted(p) and not derive.call("set_prim", p["id"], p["kind"], p["data"]):
+		if not TerraDoc.is_muted(p) and not derive.set_prim(p["id"], p["kind"], p["data"]):
 			refused += 1
 	if refused > 0:
 		push_warning("terrain: the core refused %d primitives of kinds it does not know" % refused)
@@ -179,7 +179,7 @@ static func check(
 	record: Dictionary,
 	terra: TerraDoc,
 	doc: MapDocument,
-	derive: RefCounted,
+	derive: TerraDeriveFace,
 	warn := Callable()
 ) -> Dictionary:
 	var out := {"status": NONE, "reason": "", "arrays": PackedStringArray()}

@@ -1,10 +1,10 @@
 class_name PainterAir
 extends CompositorEffect
 
-## Painted's air pass (card look-atmosphere, round 6): one compute pass after the opaque pass and
-## before the sky and the transparent pass, so the painted water draws over air-lit ground and
-## takes none of it. It carries two terms, both from the depth buffer of the table's orthographic
-## camera (a perspective camera, the eye view, is left alone):
+## Painted's air pass: one compute pass after the opaque pass and before the sky and the
+## transparent pass, so the painted water draws over air-lit ground and takes none of it. It
+## carries two terms, both from the depth buffer of the table's orthographic camera (a perspective
+## camera, the eye view, is left alone):
 ##
 ## Valley air. The pixel's world height, rebuilt from its depth, gives an amount k on an
 ## exponential height profile (PainterScene.valley_fog: [member share] at the lowest ground, 0 at
@@ -15,19 +15,18 @@ extends CompositorEffect
 ## glows and a shade keeps nearly its value. A dark is never pulled toward a light color, so the
 ## low ground does not go milky.
 ##
-## Far darks (round 5's bands B). From [member far_from] of the way up the screen's ground to its
-## top edge, darks under [member knee] linear luminance are lifted and cooled toward
-## [member dark] (the sky's hue at a mid lightness) by [member darks] (the sheet's far-air-amount
-## by the hour), as distant shadows turn blue in a background painting. Lights and mid-tones keep
-## their color.
+## Far darks. From [member far_from] of the way up the screen's ground to its top edge, darks
+## under [member knee] linear luminance are lifted and cooled toward [member dark] (the sky's hue
+## at a mid lightness) by [member darks] (the sheet's far-air-amount by the hour), as distant
+## shadows turn blue in a background painting. Lights and mid-tones keep their color.
 ##
 ## Cost: one full-screen compute dispatch (8x8 groups) with a depth read and two OKLab
-## conversions per pixel; round 6 measured it inside the noise of a 3 ms frame at 1920x1080.
+## conversions per pixel; it measures inside the noise of a 3 ms frame at 1920x1080.
 ##
 ## The camera terms are read on the main thread before each frame is drawn (frame_pre_draw), from
-## [member viewport]'s camera: round 6's first build rebuilt them on the render thread from the
-## scene data's projection and read every pixel as below the valley floor. PainterScene sets the
-## color and amount fields at each take and zeroes the amounts on release.
+## [member viewport]'s camera: rebuilt on the render thread from the scene data's projection they
+## read every pixel as below the valley floor. PainterScene sets the color and amount fields at
+## each take and zeroes the amounts on release.
 
 const GLSL := """
 #version 450
@@ -194,7 +193,7 @@ var share := 0.0
 var top := 0.0
 var falloff := 0.0
 ## The valley air's lightness lift per unit of its amount (capped at the full lift) and the share
-## of its color added onto the ground's own (round 7: at 1 and a hue mix, read as nothing).
+## of its color added onto the ground's own (at 1 and a hue mix the glaze reads as nothing).
 var glow := 1.6
 var warmth := 1.2
 ## The far darks' air (OKLab L, a, b) and their full amount (0: none).
@@ -208,33 +207,29 @@ var far_from := 0.35
 var ground_mid := 0.0
 ## 0 the pass, 1 the valley amount (blue), 2 the far darks' distance (blue near, red far).
 var debug := 0
-## The valley air's look (round 8, three directions for the owner to choose from; the owner picked
-## 4 at strength 1.75 on 2026-12-02, board 138 to 142): 0 the round 7 glaze above; 1 colored
-## light in the shade (low shade lifted by a bounded amount toward a saturated hour color, value
-## contrast compressed a little, lit ground barely touched); 2 golden light on lit ground (the
-## glaze made visible, lit pixels only); 3 a light haze (shade and, less, lit ground mixed toward
-## a light hour color of chroma 0.06 or more, at about a third of round 1's fog). Modes 1 to 3
-## fall off with the height share to the power 1.5, take nearly the same strength at every hour
-## (so each hour's color shows), and hold chroma back on ground already leaning toward the air's
-## hue (sand). 4 is B and C together
-## (look-air-pick, 2026-12-02: the owner kept both): B's gold on lit ground, then C's haze in front
-## of it, at half its cover on lit ground so the gold still reads (the haze is a mix, so it never
-## adds the gold twice); the shade and the distance take C whole.
+## The valley air's look, default 4: 0 the glaze above; 1 colored light in the shade (low shade
+## lifted by a bounded amount toward a saturated hour color, value contrast compressed a little,
+## lit ground barely touched); 2 golden light on lit ground (the glaze made visible, lit pixels
+## only), "B"; 3 a light haze (shade and, less, lit ground mixed toward a light hour color of
+## chroma 0.06 or more), "C". Modes 1 to 3 fall off with the height share to the power 1.5, take
+## nearly the same strength at every hour (so each hour's color shows), and hold chroma back on
+## ground already leaning toward the air's hue (sand). 4 is B and C together: B's gold on lit
+## ground, then C's haze in front of it, at half its cover on lit ground so the gold still reads
+## (the haze is a mix, so it never adds the gold twice); the shade and the distance take C whole.
 var mode := 4
 ## The valley-air directions' strength (modes 1 to 4; mode 0 ignores it): a multiplier on the
-## height share, 1 the round 8 amounts. Each term is capped, so a strength near 2 saturates a term
-## at the lowest ground rather than overshooting the air's color. 1.75 is the owner's pick
-## ("Stronger", board 142).
+## height share, 1 the base amounts. Each term is capped, so a strength near 2 saturates a term
+## at the lowest ground rather than overshooting the air's color. 1.75 is the chosen amount.
 var strength := 1.75
 ## The most OKLab chroma the golden light brings any ground to (modes 2 and 4; 0: no cap). The gold
 ## is added onto the ground's own chroma, so ground that is already lighter and more chromatic than
-## the meadow (a fresh river carve's floor: the lowest dry ground, full gold) went past the meadow's
-## olive-gold to a lemon patch (card bank-gold, 2026-12-03). Ground over the cap keeps its own.
+## the meadow (a fresh river carve's floor: the lowest dry ground, full gold) would go past the
+## meadow's olive-gold to a lemon patch. Ground over the cap keeps its own.
 var gold_chroma := 0.16
-## The valley air's relief (0 to 1; PainterScene.air_relief, card valley-air-calm): the share of
-## strength the air takes, sent as part of the strength push value, so a flat meadow beside one
-## raised landform takes a little air and a valley the full (the height share alone cannot say it:
-## modes 1 to 4 divide it out, so the lowest ground took the full strength on any relief).
+## The valley air's relief (0 to 1; PainterScene.air_relief): the share of strength the air
+## takes, sent as part of the strength push value, so a flat meadow beside one raised landform
+## takes a little air and a valley the full (the height share alone cannot say it: modes 1 to 4
+## divide it out, so the lowest ground would take the full strength on any relief).
 var relief := 1.0
 ## The viewport whose camera the pass reads (LevelEnvironmentManager's world viewport).
 var viewport: Viewport = null

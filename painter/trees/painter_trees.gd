@@ -24,24 +24,23 @@ extends RefCounted
 ## process_frame callbacks while work is pending; an erased row frees its tree row at once. A row
 ## a landing moved (the same XZ, a new height: a new key and seed) is swapped, not erased: the old
 ## tree stays drawn until its replacement's whole batch has grown, and both change in one frame
-## (card water-tiles-build W2d: the live drop's re-applied cells showed bare ground for a frame).
+## (a live drop's re-applied cells would show bare ground for a frame otherwise).
 ## A row that only moved in height (the same species, asset and age: PainterTreeRows.same_tree)
-## keeps its tree: its row, grown shape and seed stay and only its place moves (W2f: the drop
-## redrew a bank bush from its new key's seed). A reload grows it from the new key's seed.
+## keeps its tree: its row, grown shape and seed stay and only its place moves (else a drop would
+## redraw a bank bush from its new key's seed). A reload grows it from the new key's seed.
 ##
 ## Every value of a tree is its row's (PainterTreeSpecies: species, age, openness from the
 ## document's biome density at the row, seed), so a peer grows the same tree. Colors are
 ## PainterTreeTones' (the sheet's, following the mood and the sun); the sun's direction is the
 ## foliage_sun global the shaders read, the wind tt-sim's globals.
 ##
-## Bushes (painter-bushes). A row of a card-built bush (PainterTreeSpecies.BUSH) is drawn here too,
-## as a crown with no skeleton: PainterTreeBush lays a few leaf pads in the asset mesh's box at the
-## row's scale (no box until the asset has resolved, so no bush until then), and its GLB chunks hide
-## as a tree's do. A bush's strokes and pads are a crown's, in a row of its own (the tree table's
-## texel 3 w is 2). Bushes sit
-## in cells of their own, BUSH_CELL_M wide, whose nodes instance smaller blocks (BUSH_ELL_PER_INST
-## spheres, BUSH_SLOT_PER_INST stroke slots), so a bush does not pay for a tree's 64 slots; and no
-## tree lists a bush among its neighboring forms.
+## Bushes. A row of a card-built bush (PainterTreeSpecies.BUSH) is drawn here too, as a crown
+## with no skeleton: PainterTreeBush lays a few leaf pads in the asset mesh's box at the row's
+## scale (no box until the asset has resolved, so no bush until then), and its GLB chunks hide as
+## a tree's do. A bush's strokes and pads are a crown's, in a row of its own (the tree table's
+## texel 3 w is 2). Bushes sit in cells of their own, BUSH_CELL_M wide, whose nodes instance
+## smaller blocks (BUSH_ELL_PER_INST spheres, BUSH_SLOT_PER_INST stroke slots), so a bush does not
+## pay for a tree's 64 slots; and no tree lists a bush among its neighboring forms.
 
 ## Emitted when trees were installed or erased (the ground's contact occlusion follows it).
 signal changed
@@ -53,7 +52,7 @@ const BLOCKIN_SHADER := "res://painter/shaders/painter_tree_blockin.gdshader"
 const STROKE_BARE_SHADER := "res://painter/shaders/painter_tree_stroke_bare.gdshader"
 const BLOCKIN_BARE_SHADER := "res://painter/shaders/painter_tree_blockin_bare.gdshader"
 ## The same four with TREE_BURN: a tree an event burns (take) draws with these, the burn an
-## instance uniform (painter-fire; docs/systems/painter.md "Fire and events").
+## instance uniform (docs/systems/painter.md "Fire and events").
 const STROKE_BURN_SHADER := "res://painter/shaders/painter_tree_stroke_burn.gdshader"
 const BLOCKIN_BURN_SHADER := "res://painter/shaders/painter_tree_blockin_burn.gdshader"
 const STROKE_BARE_BURN_SHADER := "res://painter/shaders/painter_tree_stroke_bare_burn.gdshader"
@@ -75,15 +74,15 @@ const NEAR_M := 18.0
 const BOUND_GROW := 2.5
 const LEVELS := 3
 ## The cast shadow's tint on the block-in's limbs (the crowns keep the shader's cool default): a
-## near-neutral step, so a stem in its crown's shadow stays its own brown (painter-a2a4: a red-heavy
-## 0.6/0.55/0.55 read dark chocolate under every crown).
+## near-neutral step, so a stem in its crown's shadow stays its own brown (a red-heavy
+## 0.6/0.55/0.55 reads dark chocolate under every crown).
 const BARK_CAST_TINT := Vector3(0.66, 0.66, 0.68)
 ## A bush cell's width (meters) and its nodes' instance blocks (a bush is at most four pads and,
-## but for a very large one, ten slots of two roots: PainterTreeBush; painter-look-bushes).
+## but for a very large one, ten slots of two roots: PainterTreeBush).
 const BUSH_CELL_M := 15.0
 const BUSH_ELL_PER_INST := 4
 const BUSH_SLOT_PER_INST := 10
-## The held water's give-way (card tree-giveway-ease; the shaders' live_tree_keep): a tree the held
+## The held water's give-way (the shaders' live_tree_keep): a tree the held
 ## water reaches (its origin's sample at least ScatterHide.DEPTH_M deep, live_water_keep's rule) is
 ## stamped with the second its give-way starts, in the tree table's texel 7 w on the trees' own
 ## clock (the materials' water_clock), and shrinks into its foot over WATER_EASE_S, crown, limbs
@@ -152,7 +151,7 @@ var _lod := -99.0
 ## Whether the last retone chose a bare season's shader variants (every slot of a tree is drawn
 ## then; in leaf only its live prefix, d "n_live": PainterTreeBurial).
 var _bare := false
-## False draws every slot in leaf too (the painter-perf-buried A/B; set_live_counts).
+## False draws every slot in leaf too (the A/B switch of set_live_counts).
 var _live_counts := true
 ## key -> {"key", "pivot", "nodes", "burning", "burn"}: the trees an event holds (take): out of
 ## their cell's nodes, drawn by their own under a pivot the event moves.
@@ -198,9 +197,9 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	# clumps they keep and the limbs under them are lit.
 	var crown_occ := 1.0 if PainterSheet.number(sheet, mood, "leaf-keep", elevation) >= 0.999 else 0.0
 	# Its leaf drop in the bare shader variants, its limbs drawn finer and snowy (tree_uniforms.json
-	# "bare"); in leaf the plain variants and the leaf values, so a summer or autumn tree costs what
-	# it did before the bare season (painter-winter-trees2). A variant is swapped only when the
-	# season changes (a shader swap compiles).
+	# "bare"); in leaf the plain variants and the leaf values, so a summer or autumn tree pays
+	# nothing for the bare season. A variant is swapped only when the season changes (a shader
+	# swap compiles).
 	var bare: Dictionary = _uniforms.get("bare", {})
 	var is_bare := crown_occ < 0.5
 	var all := _all_materials()
@@ -281,7 +280,7 @@ func sync() -> void:
 
 ## sync() for the rows of `cells` of `scatter` alone (its cells_applied: a landing replaced those
 ## cells' rows and left every other cell's), so the cost follows the landed area, not the map's
-## trees (card painter-edit-hitch2): the same trees grow and go as a whole sync would. A source
+## trees: the same trees grow and go as a whole sync would. A source
 ## without cells (the field plants, an empty list) or not drawn here syncs whole.
 func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 	if _map == null:
@@ -634,13 +633,13 @@ func _make_materials() -> void:
 			m.set_shader_parameter(&"kind10", float(k))
 			if k == 1:
 				# The limbs: a stem stands in its own crown's shadow, and the crowns' cool tint
-				# turned brown bark maroon (painter-a2a3); a neutral step keeps it brown.
+				# would turn brown bark maroon; a neutral step keeps it brown.
 				m.set_shader_parameter(&"cast_tint", BARK_CAST_TINT)
 		else:
 			m.set_shader_parameter(&"pass10", float(k - 2))
 			m.set_shader_parameter(&"brushes", PainterTreeBrushes.texture())
-		# The prototype's field map (paths, patches under the crowns) has no tt-sim source yet:
-		# a neutral texel, so no tree mark reads a field that is not there.
+		# The shaders' field map (paths, patches under the crowns) has no source in tt-sim: a
+		# neutral texel, so no tree mark reads a field that is not there.
 		m.set_shader_parameter(&"field16", ImageTexture.create_from_image(field))
 		m.set_meta(META, true)
 		m.set_meta(WindFoliage.META_STAND_IN, placeholder)
@@ -1036,8 +1035,8 @@ func _slot_units(d: Dictionary) -> int:
 	return int(d["n_live"]) if _live_counts and not _bare else int(d["n_slots"])
 
 
-## Draws every slot in leaf too (false), or only the live prefix (true, the shipped state): the
-## painter-perf-buried A/B in one run. Rewrites the tree rows' bound and the stroke instances.
+## Draws every slot in leaf too (false), or only the live prefix (true, the shipped state), to
+## compare the two in one run. Rewrites the tree rows' bound and the stroke instances.
 func set_live_counts(on: bool) -> void:
 	if on == _live_counts:
 		return
@@ -1176,7 +1175,7 @@ func _make_nodes(
 # ---------------------------------------------------------------- stroke levels
 
 
-## Whether stroke level `level` shows at `lod` (the spike's rule).
+## Whether stroke level `level` shows at `lod`.
 static func level_shown(lod: float, level: int) -> bool:
 	return absf(clampf(lod, 0.0, 2.0) - float(level)) < 0.999
 

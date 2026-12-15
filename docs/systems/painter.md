@@ -341,35 +341,17 @@ the contact field.
 Static flags (process-wide) and instance flags in `painter/` that render jobs, measurements and
 tests set; nothing in a shipped build sets them. The look's own switches, which stay, are in
 "Current path" at the top. A host reads these when it dresses or makes a material, so change one,
-then `release()` and `paint()` again. `PainterStateReset` restores the ones marked R (and
-`RenderStyle.choice`) before every test script.
+then `release()` and `paint()` again. `PainterStateReset` restores the shared water materials, the
+fire and token flags, `RenderStyle.choice` and the other process-wide state before every test script.
 
 | Switch | Default | When off (or the other value) |
 |--------|---------|-------------------------------|
-| `PainterScene.valley_air_on` | true | No valley air |
-| `PainterScene.ground_ease_on` | true | The valley air's ground range is not eased after an edit |
-| `PainterLife.enabled` | true | No motes or mist |
 | `PainterLife.clock_override` | -1.0 | A value of 0 or more pins the life's clock (films) |
-| `PainterWarmup.lite_title` | true | The title's run is a full run with samples |
 | `PainterWarmup.worker_count` | 0 | 0 picks from the processor count; probes set a count |
-| `PainterGrassMarks.enabled` (R) | true | Wide grass tufts keep the shipped cards |
-| `PainterFields.enabled` (R) | true | Fields paint as meadow: no field map, crops as grass, hedges in the bush tone |
 | `PainterOcclusion.ground_on`, `base_on` (instance) | true | No contact pools and seams; no darker base on trunks, rocks and logs |
 | `PainterWaterPack.verify` | false | True compares every band with a whole pack (`checked`, `mismatches`) |
 | `PainterFallLanding.pour_s` | 0.45 | Seconds from a fall's landing to the front reaching its foot |
 | `PainterFallLanding.lip_speed` | `LIP_SPEED` (0.75) | The pour front's speed at the lip |
-| `PainterTreeBush.clump_roots` (R) | `ROOTS_PAD` (4) | Roots per bush pad |
-| `PainterBuildings.hand_drawn` (R) | true | Every structure keeps the plain stand-in instead of the hand-drawn manner |
-| `PainterBuildings.paint_yard` (R) | true | The yard's dressing stays Classic |
-| `PainterMannerHost.snow_body` (R) | true | Winter roofs have no snow body |
-| `PainterMannerHost.hand` (R) | true | Stone walls are built without the mason's hand |
-| `PainterMannerHost.wood_manner` | 0 | 0 one dark line per board; 1 boards drawn like stones; 4 painted wood |
-| `PainterMannerHost.bend` | 2 | 0 a fixed wander and full hand; 1 the wander follows the recipe's `wonk`; 2 a calmer share of 1 |
-| `PainterMannerSnow.blanket` (R) | true | Roofs get lips and caps instead of the blanket |
-| `PainterMannerBlanket.step_s` (R) | `FIELD_STEP_S_M` (0.5) | `FIELD_STEP_M` (1.2): the coarser step along the eave |
-| `PainterSnowTops.enabled` (R) | true | No snow bodies on wall layers and settlement cells |
-| `PainterVillage.furnishings`, `decor_plants`, `field_plants` (R) | true | Props, decor plants or field plants stay Classic |
-| `PainterIvyContact.enabled` (R) | true | Ivy has no contact shade |
 
 ## Verification
 
@@ -1718,7 +1700,7 @@ compiles none.
 
 - Who starts it: Root behind the title when the Look choice can paint (`_start_painter_warmup`,
   after the precompile and the first-launch warm-up; with Painted the default, every launch); Settings Apply (`RenderStyle.start_warmup`).
-  The title's run is LITE (`PainterWarmup.lite_title`, phase `LITE_DONE`, not ready): it loads the
+  The title's run is LITE (phase `LITE_DONE`, not ready): it loads the
   scripts and the default sheet and compiles every covered shader (`GraphicsWarmup.compile_shaders`),
   and makes no sample meshes. The one FULL run (one tiny mesh per shader and vertex layout, 6 threads)
   is made once per world, BEFORE the Painted apply: `LevelEnvironmentManager.apply_level_environment`
