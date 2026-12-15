@@ -19,7 +19,6 @@ extends RefCounted
 ## Long enough to read as the plant withdrawing, short enough to keep up with a stroke.
 const SECONDS := 0.3
 const INFIX := "_shrink"
-const GROW_UNIFORM := &"grow"
 
 static var _serial: int = 0
 ## Held instances, per parent (its instance id): origin -> true. A terrain event that takes
@@ -79,10 +78,9 @@ static func shrinks_by_shader(mesh: Mesh) -> bool:
 ## `suffix` and `wind_category` are the chunk's (see ScatterGlbUtils.build_chunk; the node
 ## is named after it plus INFIX and a serial); `sink_depth` is how far a sinking species
 ## travels down (its height). A grass mass's tufts keep their anchors (`anchors`, the owner's
-## ScatterMass table) in custom data while they shrink, so they keep their mass's hue. `from`
-## is the share of their full size they start at under ScatterArrival.classic (an instance
-## removed mid-grow-in), and the shrink takes that share of `seconds`; otherwise the shrink waits
-## `delay` seconds (its stage) and ripples out from `center` (ScatterArrival.origin_of's forms).
+## ScatterMass table) in custom data while they shrink, so they keep their mass's hue. The shrink
+## waits `delay` seconds (its stage) and ripples out from `center` (ScatterArrival.origin_of's
+## forms). `seconds` only gates it: 0 or less starts nothing.
 static func start(
 	parent: Node3D,
 	mesh: Mesh,
@@ -93,15 +91,11 @@ static func start(
 	sink_depth: float,
 	seconds: float = SECONDS,
 	anchors: Dictionary = {},
-	from: float = 1.0,
 	delay: float = 0.0,
 	center: Variant = null
 ) -> MultiMeshInstance3D:
 	transforms = unheld(parent, transforms)
 	if transforms.is_empty() or mesh == null or seconds <= 0.0 or not parent.is_inside_tree():
-		return null
-	from = clampf(from, 0.0, 1.0)
-	if from < 0.01:
 		return null
 	_serial += 1
 	var node := ScatterGlbUtils.build_chunk(
@@ -112,16 +106,7 @@ static func start(
 	var by_shader := shrinks_by_shader(mesh)
 	var depth := maxf(sink_depth, 0.05)
 	var tween := node.create_tween()
-	if ScatterArrival.classic:
-		_apply(from, node, by_shader, depth)
-		(
-			tween
-			. tween_method(_apply.bind(node, by_shader, depth), from, 0.0, seconds * from)
-			. set_trans(Tween.TRANS_CUBIC)
-			. set_ease(Tween.EASE_IN)
-		)
-	else:
-		ScatterArrival.shrink_out(tween, node, by_shader, transforms, center, delay, depth)
+	ScatterArrival.shrink_out(tween, node, by_shader, transforms, center, delay, depth)
 	tween.tween_callback(node.queue_free)
 	running += 1
 	node.tree_exiting.connect(_ended)
@@ -134,8 +119,8 @@ static func _ended() -> void:
 
 ## Shrinks out the rows at `indices` of a cell's flat `rows` (MapDocument.ROW_STRIDE) under
 ## `parent`, an AuthoredScatter, for its `species` record ("mesh", "stem", "wind_category",
-## "stage"), from `from` of their full size. A brush landing (AuthoredScatter.landing_center) is
-## staged and ripples from its brush center; a direct rebuild shrinks at once from the centroid.
+## "stage"). A brush landing (AuthoredScatter.landing_center) is staged and ripples from its
+## brush center; a direct rebuild shrinks at once from the centroid.
 static func start_rows(
 	parent: Node3D,
 	species: Dictionary,
@@ -143,8 +128,7 @@ static func start_rows(
 	rows: PackedFloat32Array,
 	indices: PackedInt32Array,
 	seconds: float,
-	anchors: Dictionary,
-	from: float = 1.0
+	anchors: Dictionary
 ) -> void:
 	if indices.is_empty():
 		return
@@ -153,7 +137,7 @@ static func start_rows(
 	if parent is AuthoredScatter:
 		center = (parent as AuthoredScatter).landing_center(cell)
 	var delay := ScatterArrival.stage_delay(int(species.get("stage", 1))) if center != null else 0.0
-	_start_transforms(parent, species, cell, transforms, seconds, anchors, from, delay, center)
+	_start_transforms(parent, species, cell, transforms, seconds, anchors, delay, center)
 
 
 static func _start_transforms(
@@ -163,7 +147,6 @@ static func _start_transforms(
 	transforms: Array[Transform3D],
 	seconds: float,
 	anchors: Dictionary,
-	from: float,
 	delay: float,
 	center: Variant
 ) -> void:
@@ -173,7 +156,7 @@ static func _start_transforms(
 	var mesh: Mesh = species.mesh
 	var stem: String = species.stem
 	var node := start(
-		parent, mesh, stem, suffix, transforms, wind, depth, seconds, anchors, from, delay, center
+		parent, mesh, stem, suffix, transforms, wind, depth, seconds, anchors, delay, center
 	)
 	if node != null:
 		# The held give-way's rules as on the species' settled nodes, so a row a water settle takes
@@ -183,10 +166,10 @@ static func _start_transforms(
 
 ## Rows still growing in that a rebuild removes (a stroke's provisional result can drop what an
 ## earlier one started) shrink away from the size they had reached, instead of vanishing.
-## `growing` is AuthoredScatter's list for the cell's asset ({"keys", "tween"} entries growing
-## over `seconds`, with "arrival" when ScatterArrival built them: each instance then leaves from
-## its own size, rippling from the same center), `old_list` the row keys of `old_rows`, `present`
-## the keys the cell keeps.
+## `growing` is AuthoredScatter's list for the cell's asset ({"keys", "tween", "arrival"} entries
+## ScatterArrival.grow_in built: each instance leaves from its own size, rippling from the same
+## center), `old_list` the row keys of `old_rows`, `present` the keys the cell keeps; `seconds`
+## gates the shrink as in start.
 static func start_growing(
 	parent: Node3D,
 	species: Dictionary,
@@ -206,19 +189,11 @@ static func start_growing(
 				gone.append(i)
 		if gone.is_empty():
 			continue
-		if entry.has("arrival"):
-			var leaving := unheld(parent, ScatterRows.transforms_from_rows(old_rows, gone))
-			var by_shader := shrinks_by_shader(species.mesh)
-			var shown := ScatterArrival.as_shown(entry, parent, leaving, by_shader, species.height)
-			var at: Vector3 = entry.arrival.at
-			_start_transforms(parent, species, cell, shown, seconds, anchors, 1.0, 0.0, at)
-			continue
-		var tween: Tween = entry.tween
-		var t := 1.0
-		if tween != null and tween.is_valid() and seconds > 0.0:
-			t = clampf(tween.get_total_elapsed_time() / seconds, 0.0, 1.0)
-		# The grow-in's cubic ease-out, so the shrink starts at the size on screen.
-		start_rows(parent, species, cell, old_rows, gone, seconds, anchors, 1.0 - pow(1.0 - t, 3.0))
+		var leaving := unheld(parent, ScatterRows.transforms_from_rows(old_rows, gone))
+		var by_shader := shrinks_by_shader(species.mesh)
+		var shown := ScatterArrival.as_shown(entry, parent, leaving, by_shader, species.height)
+		var at: Vector3 = entry.arrival.at
+		_start_transforms(parent, species, cell, shown, seconds, anchors, 0.0, at)
 
 
 ## The tallest a set of instances stands: `mesh`'s height times the largest Y scale.
@@ -230,10 +205,3 @@ static func sink_depth_for(mesh: Mesh, transforms: Array[Transform3D]) -> float:
 	return height * tallest
 
 
-static func _apply(value: float, node: MultiMeshInstance3D, by_shader: bool, depth: float) -> void:
-	if not is_instance_valid(node):
-		return
-	if by_shader:
-		node.set_instance_shader_parameter(GROW_UNIFORM, value)
-	else:
-		node.position.y = -depth * (1.0 - value)
