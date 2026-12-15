@@ -37,7 +37,7 @@ extends DrawerContainer
 ## (set_sculpt_available, set_paint_available).
 ##
 ## Water (P4-4): the River and Pond tabs, then Ankle / Waist / Deep tiles with a hint line and
-## the Width row; on a dressed Blender map it only erases water painted over it
+## the Width row; disabled, with a tooltip saying why, on a dressed Blender map
 ## (set_water_available). Bridge (P4b-2) is Water's Crossing tab, its own tool and pane
 ## (set_bridge_available).
 ##
@@ -119,7 +119,6 @@ const PAINT_TOOLTIP := PaintTool.LABEL
 const PAINT_UNAVAILABLE_TOOLTIP := PaintTool.UNAVAILABLE_TOOLTIP
 const WATER_TOOLTIP := WaterTool.LABEL
 const WATER_UNAVAILABLE_TOOLTIP := WaterTool.UNAVAILABLE_TOOLTIP
-const WATER_ERASE_ONLY_TOOLTIP := WaterToolPane.ERASE_ONLY_HINT
 const BRIDGE_TOOLTIP := BridgeTool.LABEL
 const BRIDGE_UNAVAILABLE_TOOLTIP := BridgeTool.UNAVAILABLE_TOOLTIP
 ## Paint groups in pane order: palette surface role and caption. The ground leads (the map biome's
@@ -385,13 +384,10 @@ func set_water_values(width: float, speed: float) -> void:
 	water_pane.set_values(width, speed)
 
 
-## Enables the Water tool: fully where water can be carved; where it cannot (a dressed
-## Blender map) only when the map already has water to erase, with the River and Pond tiles
-## disabled and the tooltips and hint saying why; otherwise disabled with a tooltip.
-func set_water_available(carves: bool, has_water: bool) -> void:
-	set_tool_available(TOOL_WATER, carves or has_water)
-	if not carves and has_water:
-		set_rail_item_tooltip(TOOL_WATER, WATER_ERASE_ONLY_TOOLTIP)
+## Enables the Water tool where water can be carved; where it cannot (a dressed Blender map)
+## disables it with its tooltip saying why.
+func set_water_available(carves: bool) -> void:
+	set_tool_available(TOOL_WATER, carves)
 	water_pane.set_carves(carves)
 
 

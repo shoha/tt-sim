@@ -4,8 +4,9 @@ extends GutTest
 ## depth class, the confluence rule, pond extension, erasing whole reaches, the tool on a
 ## dressed map, one history entry per gesture, the worker carve landing exactly what the
 ## synchronous one does (a flat stroke and one with falls), the soft pond shore, the
-## rounded river ends, and the falls at the tools: a tributary drawn into a fall's
-## face ends in its pool, an erase keeps the carved notch, tokens land on the lip and in the
+## rounded river ends, and the falls at the tools (WaterEditor driven directly: the press of the
+## tool itself refuses on these sectionless maps, TerraEditor.refusal): a tributary drawn into a
+## fall's face ends in its pool, an erase keeps the carved notch, tokens land on the lip and in the
 ## plunge pool, smoothing a face turns the fall back into a draped sheet, and the ribbon
 ## preview of an uphill stroke points downhill.
 
@@ -382,7 +383,7 @@ func test_erase_takes_whole_reaches_and_settles_a_shrunk_pond() -> void:
 # --- dressed maps -------------------------------------------------------------------------------
 
 
-func test_on_a_dressed_map_water_only_erases() -> void:
+func test_on_a_dressed_map_water_is_unavailable() -> void:
 	var doc := _new_doc()
 	doc.has_base_map = true
 	var map := Node3D.new()
@@ -395,36 +396,24 @@ func test_on_a_dressed_map_water_only_erases() -> void:
 	assert_eq(refused, -1)
 	assert_eq(editor.water.last_refusal, WaterEditor.REFUSED_NO_CARVE)
 	assert_false(editor.water.paint_pond_begin(WaterBody.Depth.WAIST, Vector3.ZERO))
-	# Water painted over it before (a river in the document) can still be erased.
+	# Water painted over it before (a river in the document) leaves the tool off too.
 	var widths := PackedFloat32Array([1.0, 1.0])
 	var painted: Array[WaterBody] = [
 		WaterBody.river(1, _line([[-5, 0], [5, 0]]), widths, WaterBody.Depth.ANKLE, -0.2)
 	]
 	doc.water_bodies = painted
-	assert_true(editor.water.erase_water_begin())
-	editor.stroke_dab(Vector3(0, 0, -2), Vector3(0, 0, 2), 1.0, 0.1)
-	assert_true(editor.end_stroke())
-	editor.finish_height_work()
-	var surface := map.get_node_or_null(AuthoredWater.NODE_NAME) as AuthoredWater
-	if surface != null:
-		surface.finish_refresh()
-	assert_true(doc.water_bodies.is_empty(), "erased")
+	assert_false(WaterTool.new().works_on(editor), "no Water tool, even with water in the document")
 	var panel := AuthoringPanel.new()
 	add_child_autofree(panel)
 	var rail: IconRail = panel.get("_rail")
 	var item: Button = (rail.get("_buttons") as Dictionary)[AuthoringPanel.TOOL_WATER]
 	assert_false(item.disabled, "available by default")
-	panel.set_water_available(false, false)
-	assert_true(item.disabled, "nothing to carve or erase")
-	assert_eq(item.tooltip_text, AuthoringPanel.WATER_UNAVAILABLE_TOOLTIP)
-	panel.set_water_available(false, true)
-	assert_false(item.disabled, "water to erase")
+	panel.set_water_available(false)
+	assert_true(item.disabled, "nothing to carve")
+	assert_eq(item.tooltip_text, AuthoringPanel.WATER_UNAVAILABLE_TOOLTIP, "and says why")
+	panel.set_water_available(true)
+	assert_false(item.disabled)
 	var depth: Button = panel.water_pane.depth_field.tiles.get_node("water_waist")
-	assert_true(depth.disabled, "but no depth tiles: nothing to carve")
-	var strip := panel.hub_tabs(AuthoringPanel.TOOL_WATER)
-	assert_false(strip.tab(&"river").disabled, "the River tab stays, for Ctrl+drag erasing")
-	assert_eq(item.tooltip_text, AuthoringPanel.WATER_ERASE_ONLY_TOOLTIP, "and says why")
-	panel.set_water_available(true, false)
 	assert_false(depth.disabled)
 
 
@@ -550,7 +539,8 @@ func test_a_sculpt_stroke_by_water_refreshes_its_dressing_on_a_worker() -> void:
 		editor.water.carve_river(_line([[-12, 0], [12, 0]]), _w(1.5), WaterBody.Depth.WAIST)
 		_settle(editor)
 		var before := doc.water_dressing.duplicate()
-		assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
+		# HeightEditor directly: the Sculpt press refuses on a map without a terrain section.
+		assert_true(editor.heights.begin(HeightBrush.RAISE, 0.0))
 		for k in 10:
 			editor.stroke_dab(
 				Vector3(-2 + k * 0.3, 0, 1.0), Vector3(-2 + k * 0.3, 0, 2.0), 2.0, 0.1
@@ -747,7 +737,7 @@ func test_smoothing_a_fall_s_face_turns_it_back_into_a_draped_sheet() -> void:
 	# would: a stroke across the face alone leaves its own shoulder at the brush's edge, over
 	# the plunge bed) until the step lies below the cliff rule; the bodies do not change, so
 	# the step is still a drop by the levels.
-	assert_true(editor.begin_height_stroke(HeightBrush.SMOOTH))
+	assert_true(editor.heights.begin(HeightBrush.SMOOTH, 0.0))
 	var from := lip - dir * 2.0
 	var to := lip + dir * (search + 2.0)
 	for _dab in 30:

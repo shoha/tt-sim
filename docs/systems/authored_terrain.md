@@ -18,8 +18,9 @@
 - Chunks (`TerrainMeshBuilder`, `AuthoredTerrain.rebuild_chunks`, one mesh per 10 m cell), as
   this page describes them: a map without a terrain section, the core switched off, no native
   library at its version (no session: `MapSourceLoader.add_terra_session`), or a session whose
-  `set_painted()` refuses the plan. Tested in `MapSourceLoader._create_authored_root_async`. They
-  stay while the off path does, until the owner decides ([terraform.md](terraform.md)).
+  `set_painted()` refuses the plan. Tested in `MapSourceLoader._create_authored_root_async`. A map
+  without a session is read-only: its ground tools refuse their presses
+  ([terraform.md](terraform.md) "Current path"), so the chunks only draw its ground.
 
 **Switches that stay**
 

@@ -55,9 +55,16 @@ const SWITCH_OFF := (
 	"This map's ground is made of terrain primitives and the terrain core is switched off:"
 	+ " turn it back on (project setting tt_sim/terrain/core) to edit it"
 )
-## The toast while the core is on but its native library is not built.
+## The toast while the core is on but its native library is not built (any map that is not a
+## Blender map's dressing, with or without a terrain section).
 const NO_CORE := (
 	"The terrain core's native library is not built: this map's ground cannot be edited"
+)
+## The toast of a ground or water tool on a map saved without a terrain section: its ground and
+## water load, draw and play from the document's own arrays, and nothing edits them.
+const NO_SECTION := (
+	"This map was made before the terrain core, so its ground and water can't be changed."
+	+ " Biome, Place and Build still work."
 )
 ## A tool whose card has not put it on primitives yet (the tool's name goes in).
 const NOT_YET := "%s is not on terrain primitives yet"
@@ -65,6 +72,12 @@ const NOT_YET := "%s is not on terrain primitives yet"
 const CHECKED: Array[String] = ["H2", "WL", "CT", "falls", "walls", "water"]
 ## Longest finish_work() waits for a derive (microseconds) before it gives up and warns.
 const FINISH_TIMEOUT_USEC := 10000000
+
+## Tests only: true lets a map without a terrain section take the document-editing routes, so the
+## tests of that code (HeightStroke, SurfaceStroke, WaterEditor and the systems they drive) keep
+## running while the code exists. The GUT pre-run hook sets it for every script; the refusal's own
+## tests clear it. The game never sets it, and it goes with those routes.
+static var sectionless_edits_for_tests := false
 
 ## Why the last refused route refused, or "".
 var last_refusal := ""
@@ -144,13 +157,20 @@ func active() -> bool:
 	return e != null and e.document.terra != null and TerraCore.enabled() and session() != null
 
 
-## Why a ground tool (Sculpt, River, Pond, Paint, Wall) cannot take a press on this map whatever
-## its route, or "": the map's ground is primitives but the core is off (SWITCH_OFF) or not built
-## (NO_CORE). A map without a terrain section always edits today's way.
+## Why a ground or water tool (Sculpt, Paint, Path, River, Pond, water erase, a wall's pad, a
+## village's paving) cannot take a press on this map, or "". A map with a terrain section is
+## refused while the core is off (SWITCH_OFF) or not built (NO_CORE). A map without one is
+## read-only for its ground and water: NO_SECTION, or NO_CORE when the library is missing too. A
+## Blender map's dressing (has_base_map) answers "": its ground is the GLB's, so those tools are
+## unavailable there before any press (AuthoringEditor.can_sculpt, WaterTool.works_on).
 func refusal() -> String:
 	var e := _editor()
-	if e == null or e.document.terra == null:
+	if e == null:
 		return ""
+	if e.document.terra == null:
+		if e.document.has_base_map or sectionless_edits_for_tests:
+			return ""
+		return NO_SECTION if TerraCore.native_available() else NO_CORE
 	if not TerraCore.enabled():
 		return SWITCH_OFF
 	return "" if session() != null else NO_CORE
@@ -225,9 +245,13 @@ func release_water() -> void:
 	water_tools.release()
 
 
-## The Wall tool's press (WallBrush.press): true when the press may go on to today's WallEditor
-## edit; false, with last_refusal saying why, when refused.
+## The Wall tool's press (WallBrush.press): true when the press may go on to WallEditor's edit;
+## false, with last_refusal saying why, when refused. On a map without a terrain section a wall
+## stands without a pad and edits no ground, so it is not refused there.
 func begin_wall_edit() -> bool:
+	if _editor().document.terra == null:
+		last_refusal = ""
+		return true
 	if not allows():
 		return false
 	return begin_wall() if active() else true

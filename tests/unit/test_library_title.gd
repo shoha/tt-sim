@@ -33,6 +33,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	TerraCore.switch_override = null
 	_remove_tree(_root)
 	LevelManager.levels_dir = _levels_dir
 	ImportSources.path = _sources_path
@@ -452,7 +453,22 @@ func test_the_empty_library_is_centered_and_its_face_lit() -> void:
 # --- New map -----------------------------------------------------------------------------------
 
 
+func test_new_map_is_refused_where_the_terrain_core_cannot_run() -> void:
+	TerraCore.switch_override = false
+	var card := NewMapCard.new()
+	add_child_autofree(card)
+	assert_false(NewMapCard.core_ready())
+	assert_eq(card.refusal(), NewMapCard.NO_CORE, "a new map's ground is the core's")
+	assert_true(card.generate_button.disabled)
+	assert_eq(card.generate_button.tooltip_text, NewMapCard.NO_CORE, "Generate says why")
+	watch_signals(card)
+	card.generate()
+	assert_signal_not_emitted(card, "generate_requested", "no map is built")
+
+
 func test_new_map_advanced_sizes_and_seeds() -> void:
+	# Generate's refusals of Advanced, on a machine where the terrain core runs.
+	TerraCore.switch_override = true
 	var card := NewMapCard.new()
 	add_child_autofree(card)
 	assert_false(card.advanced_popover.visible, "Advanced starts closed")

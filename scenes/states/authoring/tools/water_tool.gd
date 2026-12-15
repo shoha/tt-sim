@@ -4,8 +4,8 @@ extends ToolDescriptor
 ## The Water tool: rivers drawn the way they flow and ponds painted as areas, carved into the
 ## document's own ground, and Ctrl to erase (WaterBrush does the gestures, WaterEditor the
 ## carve). Its pane is WaterToolPane, which AuthoringPanel builds and
-## relays. On a dressed Blender map it only erases water painted over it, and with none to
-## erase it is disabled (AuthoringPanel.set_water_available).
+## relays. On a dressed Blender map, whose ground is the GLB's, it is disabled with a tooltip
+## saying why (AuthoringPanel.set_water_available), as the other ground tools are.
 
 const ID := &"water"
 const LABEL := "Water"
@@ -62,13 +62,13 @@ static func of(brush: BrushTool) -> WaterBrush:
 	return brush.mode_for(ToolRegistry.find(ID)) as WaterBrush
 
 
-## Where water can be carved, or the document has water to erase.
+## Where water can be carved (the map's ground is the document's).
 func can_select(controller: AuthoringController) -> bool:
-	return has_water_work(controller)
+	return controller.editor != null and works_on(controller.editor)
 
 
 func works_on(editor: AuthoringEditor) -> bool:
-	return has_water_work_on(editor)
+	return editor.water.can_carve()
 
 
 ## The falls material and the flow carrier's build now, so the first waterfall drawn and the
@@ -79,16 +79,13 @@ func prepare(_controller: AuthoringController) -> void:
 	AuthoredWater.warm_flow_carrier()
 
 
-## Fully enabled where water can be carved; erase-only on a dressed map with water painted
-## over it; otherwise disabled.
+## Enabled where water can be carved, else disabled.
 func refresh(controller: AuthoringController) -> void:
-	controller.panel.set_water_available(
-		controller.editor.water.can_carve(), not controller.document.water_bodies.is_empty()
-	)
+	controller.panel.set_water_available(controller.editor.water.can_carve())
 
 
 ## True when the open map can be given water (its ground is the document's) or already has
-## some in its document. The Bridge tool works on the same maps.
+## some in its document: the maps the Bridge tool works on.
 static func has_water_work(controller: AuthoringController) -> bool:
 	return controller.editor != null and has_water_work_on(controller.editor)
 

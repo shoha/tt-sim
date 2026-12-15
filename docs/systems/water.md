@@ -24,11 +24,13 @@
 - Release route for a stroke (`TerraEditor.carve_river`, `paint_pond_begin`, then
   `TerraWaterTools`): `TerraWaterLive.on` false, set by `AuthoringEditor.create` with
   `spread_presses` false (the play side's `LiveEdits`, most tests).
-- A map without a terrain section, or no native library: `WaterEditor` plans and carves the
-  bodies (`WaterEdit`, `WaterCarve`), `AuthoredWater` builds the per-body collision and zones, and
-  `PainterWaterField`'s source is a `WaterField` of the document's bodies. Tested in
-  `TerraEditor.active()` and in `PainterWaterField._bind_session` (no `TerraSession` on the map). Stays
-  until the owner decides.
+- A map without a terrain section, or no native library: its water is read-only. `AuthoredWater`
+  builds the per-body collision and zones from the document's bodies, and `PainterWaterField`'s
+  source is a `WaterField` of them (tested in `PainterWaterField._bind_session`: no `TerraSession`
+  on the map). River, Pond and Ctrl's erase refuse their presses (`TerraEditor.refusal()`,
+  [terraform.md](terraform.md) "Current path"); `WaterEditor`'s planning and carving
+  (`WaterEdit`, `WaterCarve`) is still in the tree but no tool press reaches it. On a dressed
+  Blender map the Water tool is disabled.
 
 **Switches that stay:** none of the water's own. The look is `RenderStyle.choice`
 ([painter.md](painter.md)) and the core is `TerraCore.enabled()` ([terraform.md](terraform.md)).

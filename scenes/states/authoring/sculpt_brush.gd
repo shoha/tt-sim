@@ -92,11 +92,13 @@ func press(brush: BrushTool) -> bool:
 		target_y = tier.y
 		_stroke_level = tier.level
 	elif op >= TerraSculpt.TERRACE and not editor.terra.active():
-		# Terrace and Soften shape terrain primitives only (TerraSculpt).
-		brush.refused.emit(SculptTool.TERRA_ONLY % TerraSculpt.LABELS[op])
+		# Terrace and Soften shape terrain primitives only (TerraSculpt); a map whose ground
+		# cannot be edited says that instead.
+		var why := editor.terra.refusal()
+		brush.refused.emit(why if why != "" else SculptTool.TERRA_ONLY % TerraSculpt.LABELS[op])
 		return false
 	if not editor.begin_height_stroke(op, target_y):
-		# The terrain core's refusal (the switch off on a primitives map, or not yet routed).
+		# Ground that cannot be edited here (TerraEditor.refusal).
 		if editor.terra.last_refusal != "":
 			brush.refused.emit(editor.terra.last_refusal)
 		return false

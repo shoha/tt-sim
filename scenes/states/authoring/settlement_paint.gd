@@ -13,7 +13,9 @@ extends RefCounted
 ## dressing's paint, in the caller's group, and undo and peers need nothing new.
 ##
 ## With the terrain core active the paving is paint coats instead (TerraPaint.lay_coats, one
-## gesture in the caller's group), and unlay removes the coats equal to the record's strokes.
+## gesture in the caller's group), and unlay removes the coats equal to the record's strokes. Where
+## TerraEditor.refusal() refuses the ground (a map without a terrain section), neither lays or
+## takes back anything: the settlement is placed and cleared without paving.
 
 
 ## Paints `strokes` (SettlementGround.plan's, in order) into `editor`'s document and records each
@@ -21,6 +23,9 @@ extends RefCounted
 ## ground, scatter and peers follow through AuthoringEditor.apply_surface_diff, the method the
 ## entry's redo calls.
 static func lay(editor: AuthoringEditor, strokes: Array[Dictionary]) -> int:
+	if editor.terra.refusal() != "":
+		# Ground that cannot be edited (TerraEditor.refusal) takes no paving: the village stands.
+		return 0
 	if editor.terra.active():
 		# The ground is the terrain core's (card terraform-p2-paint-path): the paving is coats.
 		return 1 if editor.terra.paint.lay_coats(strokes, "Pave") > 0 else 0
@@ -41,6 +46,8 @@ static func lay(editor: AuthoringEditor, strokes: Array[Dictionary]) -> int:
 ## Takes back the paint of `strokes` (a record's `ground`) from `editor`'s document and records it
 ## as one history entry (inside the caller's group). Returns 1 when it changed anything, else 0.
 static func unlay(editor: AuthoringEditor, strokes: Array[Dictionary]) -> int:
+	if editor.terra.refusal() != "":
+		return 0
 	if editor.terra.active():
 		return editor.terra.paint.unlay_coats(strokes, "Take back paving")
 	var diff := SettlementUnpaint.remove(editor.document, strokes)

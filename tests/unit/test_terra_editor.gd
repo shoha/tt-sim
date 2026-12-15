@@ -3,13 +3,23 @@ extends GutTest
 ## terrain session edits is one history entry whose undo and redo put the document and every
 ## derived array back bit for bit; a redo pressed before its undo has landed waits for it; the
 ## inverse builder and the splice restore ids, order and next_id; with the switch off a map with a
-## terrain section refuses every ground tool, naming the switch, and nothing changes, while a map
-## without one takes today's routes.
+## terrain section refuses every ground tool, naming the switch, and nothing changes; a map without
+## one is read-only for its ground and water (NO_SECTION), and a Blender map's dressing has no
+## ground or water tool at all.
 
 var _rigs: Array[TerraRig] = []
+## TerraEditor.sectionless_edits_for_tests as the hook left it: these tests clear it to see the
+## game's refusal, and after_each puts it back.
+var _sectionless_edits := false
+
+
+func before_each() -> void:
+	_sectionless_edits = TerraEditor.sectionless_edits_for_tests
+	TerraEditor.sectionless_edits_for_tests = false
 
 
 func after_each() -> void:
+	TerraEditor.sectionless_edits_for_tests = _sectionless_edits
 	TerraCore.switch_override = null
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
@@ -172,16 +182,61 @@ func test_switch_off_refuses_every_ground_tool_and_changes_nothing() -> void:
 	assert_eq(TerraCore.derives_made, made, "no TerraDerive made")
 
 
-func test_switch_off_without_a_section_takes_todays_routes() -> void:
-	var rig := await _rig(false, false)
+func test_without_a_section_the_ground_and_water_are_read_only() -> void:
+	for switch_on in [false, true]:
+		var rig := await _rig(switch_on, false)
+		var e := rig.editor
+		var print_before := MapFingerprint.of(rig.root, rig.doc)
+		var why := TerraEditor.NO_SECTION if TerraCore.native_available() else TerraEditor.NO_CORE
+		assert_false(e.terra.active())
+		assert_eq(e.terra.refusal(), why, "switch %s: the map's reason" % switch_on)
+		assert_false(e.begin_height_stroke(HeightBrush.RAISE), "Sculpt refused")
+		assert_eq(e.terra.last_refusal, why)
+		assert_false(e.is_sculpting(), "no HeightStroke began")
+		assert_eq(e.surface_refusal("dirt"), why, "Paint's reason")
+		assert_false(e.begin_surface_stroke("dirt", false), "Paint refused")
+		assert_false(e.begin_surface_stroke("", true), "Paint's erase refused")
+		var line := PackedVector2Array([Vector2(-5, 0), Vector2(5, 0)])
+		assert_eq(e.terra.carve_river(line, PackedFloat32Array([1.0]), 1), -1, "River refused")
+		assert_false(e.terra.paint_pond_begin(1, Vector3.ZERO), "Pond refused")
+		assert_false(e.terra.erase_water_begin(), "Water erase refused")
+		var water := WaterBrush.new()
+		assert_false(water.begin(e, false, Vector3.ZERO), "the Water press")
+		assert_eq(water.refusal(), why)
+		var paving: Array[Dictionary] = [
+			{"surface": "dirt", "from": Vector3.ZERO, "to": Vector3(4, 0, 0), "radius": 2.0,
+			"seconds": 1.0}
+		]
+		assert_eq(SettlementPaint.lay(e, paving), 0, "a village's paving refused")
+		assert_true(e.terra.begin_wall_edit(), "a wall without a pad goes on: it edits no ground")
+		assert_eq(e.terra.last_refusal, "")
+		var drift := MapFingerprint.diff(print_before, MapFingerprint.of(rig.root, rig.doc))
+		assert_eq(drift, [] as Array[String], "nothing changed")
+		assert_eq(rig.history.undo_count(), 0, "nothing recorded")
+		assert_true(WaterTool.new().works_on(e), "Water stays on the rail, refusing its presses")
+		after_each()
+		before_each()
+
+
+func test_a_blender_dressing_has_no_ground_tools_and_no_water() -> void:
+	var rig := await _rig(true, false)
 	var e := rig.editor
-	assert_eq(e.terra.refusal(), "", "nothing to refuse")
-	assert_true(e.begin_height_stroke(HeightBrush.RAISE), "Sculpt runs HeightStroke")
-	assert_true(e.heights.is_sculpting())
-	e.cancel_stroke()
-	assert_true(e.terra.begin_wall_edit(), "Wall goes on to WallEditor")
-	assert_eq(e.surface_refusal("dirt"), SurfaceStroke.slot_refusal(rig.doc, "dirt"))
-	assert_eq(e.terra.landings, 0, "the terrain editor did nothing")
+	e.document.has_base_map = true
+	assert_eq(e.terra.refusal(), "", "its tools are unavailable before any press")
+	assert_false(e.can_sculpt(), "Sculpt, Paint and Path are off")
+	assert_eq(e.surface_refusal("dirt"), AuthoringPanel.PAINT_UNAVAILABLE_TOOLTIP)
+	var painted: Array[WaterBody] = [
+		WaterBody.river(
+			1,
+			PackedVector2Array([Vector2(-5, 0), Vector2(5, 0)]),
+			PackedFloat32Array([1.0, 1.0]),
+			WaterBody.Depth.ANKLE,
+			-0.2
+		)
+	]
+	e.document.water_bodies = painted
+	assert_false(WaterTool.new().works_on(e), "Water is off, even with water to erase")
+	assert_true(BridgeTool.new().works_on(e), "a crossing over that water still works")
 
 
 func test_switch_on_routes_refuse_until_their_cards_land() -> void:

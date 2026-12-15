@@ -8,10 +8,15 @@ extends GutHookScript
 ## matter, and a script written tomorrow is covered without being touched. When the state was not
 ## fresh at a script's start, the previous script leaked it: a line says which items, so the leak
 ## can be fixed at its source (the reset is a safety net, not a license to leak).
+##
+## It also lets every script edit maps without a terrain section through the editor
+## (TerraEditor.sectionless_edits_for_tests), as the tests of the document-editing code need; the
+## game refuses those edits, and the scripts that test the refusal clear the flag themselves.
 
 
 func run() -> void:
 	PainterStateReset.classic()
+	TerraEditor.sectionless_edits_for_tests = true
 	gut.start_script.connect(_on_start_script)
 
 
@@ -24,3 +29,4 @@ func _on_start_script(script) -> void:
 			% [script.get_filename_and_inner(), ", ".join(leaked)]
 		)
 	PainterStateReset.classic()
+	TerraEditor.sectionless_edits_for_tests = true

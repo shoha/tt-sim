@@ -19,18 +19,28 @@
 - Release route for water strokes (`TerraWaterTools`): built on release, not under the pen. Taken
   when `AuthoringEditor.create` is called with `spread_presses` false, which sets
   `TerraWaterLive.on` false: the play side's editor (`LiveEdits`) and most tests.
-- Off path (today's document-height tools: `WaterEditor`, `HeightStroke`, `StartingLandform`,
-  chunks): a map without a terrain section, or no native library at its version. Tested in
-  `MapSourceLoader.add_terra_session` (`TerraCore.enabled()`, `TerraCore.native_available()`)
-  and at each tool in `TerraEditor.active()`. It stays until the owner decides.
-- A map that has a section while the switch is off (or the core is not built) is not edited the
-  old way: every ground tool refuses (`TerraEditor.refusal()`: `SWITCH_OFF`, `NO_CORE`).
+- No session (a map without a terrain section, or no native library at its version; tested in
+  `MapSourceLoader.add_terra_session` with `TerraCore.enabled()` and
+  `TerraCore.native_available()`): the map loads, draws (chunks, `AuthoredWater` from the
+  document's bodies) and plays from its saved arrays, read-only for its ground and water. Every
+  ground and water press is refused by `TerraEditor.refusal()`: Sculpt, Paint, Path, River, Pond,
+  water erase, wall pads and a village's paving. Its reasons: `NO_SECTION` (a map saved without a
+  section), `NO_CORE` (the library missing, with or without a section), `SWITCH_OFF` (a section map
+  with the switch off). Biome, Place and the Build tools still work; a wall on a map without a
+  section stands without a pad. A Blender map's dressing (`has_base_map`) has no ground or water
+  tool at all (`can_sculpt()`, `WaterTool.works_on`), so `refusal()` answers "" there.
+- The document-editing branches behind `TerraEditor.active()` (`WaterEditor`, `HeightStroke`,
+  `SurfaceStroke` writes) are unreachable from a tool press; their code stays until it is removed.
+- New map needs the core: the New map card refuses Generate with `NewMapCard.NO_CORE` while the
+  library is missing or the switch is off. The biome designer's proving ground is still built
+  without a section (`ProvingGround.build`, `StartingLandform`) and edits no ground.
 
 **Switches that stay**
 
 | Name | Default | Set by | Other side |
 |---|---|---|---|
-| `TerraCore.enabled()` (project setting `tt_sim/terrain/core`, `SWITCH_DEFAULT`) | on | the project setting; tests through `switch_override` | the off path above; stays until the owner decides |
+| `TerraCore.enabled()` (project setting `tt_sim/terrain/core`, `SWITCH_DEFAULT`) | on | the project setting; tests through `switch_override` | no session: the read-only fallback above, and no new map |
+| `TerraEditor.sectionless_edits_for_tests` | false in the game; true in every GUT script (`tests/gut_pre_run.gd`) | the GUT pre-run hook; `test_terra_editor.gd` clears it | a map without a section takes the document-editing routes, so their tests run while that code exists; it goes with that code |
 | `AuthoringEditor.create(..., spread_presses)` (sets `TerraWaterLive.on`, `defer`, `TerraWaterTools.use_worker`, `TerraSculpt.defer_end`) | true from `AuthoringController` | the caller | the release route, all work in the release frame |
 
 The GUT config `tests/.gutconfig_terra_off.json` (pre-run hook `tests/gut_pre_run_terra_off.gd`)
@@ -61,8 +71,9 @@ map's landform is made of primitives. Card terraform-p2-parity (2026-11-23) audi
 both arms and made the owner's on/off sheets
 (`D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`). The switch is ON by
 default since card terraform-flip (2026-11-30, the owner's "Flip it", board item 64, after sheets
-65-67 read "Same or better"); the off path stays, with its consumers intact and tested by the gate's
-switch-off leg ("Tests"), until phase 7 removes it. What behaves differently with the switch on,
+65-67 read "Same or better"). A map without a session is read-only for its ground and water
+("Current path"); the document-editing code behind it is still in the tree, tested directly and by
+the gate's switch-off leg ("Tests"). What behaves differently with the switch on,
 on purpose: erasing a river, pond, path or wall removes its carve, bench or pad (nothing is baked);
 a pond's level re-solves after Ctrl; Terrace, Soften and the graded Path are new; steps of 0.75 to
 2.5 m are chutes, not falls; walls and fences stand on a level pad; river levels are flat reaches
@@ -1239,8 +1250,10 @@ rects go to the editor's height queue.
 - **The refusal.** With the switch off on a map with a terrain section (or the core on but not built),
   `refusal()` refuses Sculpt, River, Pond, Paint and Wall with a toast naming the switch
   (`SWITCH_OFF`), and nothing changes (`test_switch_off_refuses_every_ground_tool_and_changes_nothing`:
-  the fingerprint before and after are equal, no entry, no derive). A map without a section takes
-  today's routes untouched.
+  the fingerprint before and after are equal, no entry, no derive). A map without a section refuses
+  the same presses with `NO_SECTION` (`NO_CORE` when the library is missing too), lets a wall stand
+  without a pad, and lays no paving
+  (`test_without_a_section_the_ground_and_water_are_read_only`).
 
 ### Tools
 
