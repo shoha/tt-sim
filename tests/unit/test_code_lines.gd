@@ -23,6 +23,7 @@ const ROOTS := [
 	"res://resources",
 	"res://painter",
 	"res://themes",
+	"res://tools",
 	"res://tests/unit",
 ]
 ## How many of the largest files the headroom report prints.

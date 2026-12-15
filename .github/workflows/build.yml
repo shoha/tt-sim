@@ -224,7 +224,7 @@ jobs:
 
       - name: Lint GDScript
         if: matrix.part == 2
-        run: gdlint autoloads/ scenes/ utils/ resources/ tests/unit/
+        run: gdlint autoloads/ scenes/ utils/ resources/ painter/ themes/ tools/ tests/unit/
 
   # Beside the tests, not after them: signing is what waits for the tests and parity.
   export:
