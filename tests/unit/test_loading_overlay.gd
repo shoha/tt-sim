@@ -73,7 +73,7 @@ func test_hiding_stops_the_glide_and_says_so() -> void:
 
 
 ## Paper text on the paper sheet: the Title and Caption roles over the sheet, never the
-## paper theme's ink over a dark fill (the regression this overlay had).
+## paper theme's ink over a dark fill, which would not read.
 func test_the_text_is_ink_on_a_paper_sheet() -> void:
 	_overlay.show_loading()
 	var sheet := _overlay.get_node("CenterContainer/Sheet") as PanelContainer

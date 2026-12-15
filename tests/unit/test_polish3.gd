@@ -1,8 +1,8 @@
 extends GutTest
 
-## The Building tool's third UI round (topic polish3): the "Place another" strip, the hint bar's
-## stay-put row, the chips grouped by axis, the panel's title, the toggle chips' theme variation,
-## and the Style tiles' wrapping names. docs/systems/structures.md "The tool".
+## The Building tool's UI details: the "Place another" strip, the hint bar's stay-put row, the
+## chips grouped by axis, the panel's title, the toggle chips' theme variation, and the Style
+## tiles' wrapping names. docs/systems/structures.md "The tool".
 
 const COTTAGE := "core:cottage"
 

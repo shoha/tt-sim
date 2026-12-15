@@ -1,11 +1,11 @@
 extends GutTest
 
-## Authored water at runtime (phase 4, P4-2): the merged surface mesh (WaterMeshBuilder), the
-## AuthoredWater node (flow map, surface bodies, zones per body, the worker refresh), the
-## dressed-map flow rule and the repeat-safe processing in WaterGlbUtils, the float rule
-## (WaterSurface) and the ground height field raised to the water (authored and GLB).
-## Waterfalls (phase 4c, P4c-3): no cascade sheet over a fall's face, the lip cells tucked
-## under it, and the `AuthoredWater-falls` node the water pass leaves alone.
+## Authored water at runtime: the merged surface mesh (WaterMeshBuilder), the AuthoredWater node
+## (flow map, surface bodies, zones per body, the worker refresh), the dressed-map flow rule and
+## the repeat-safe processing in WaterGlbUtils, the float rule (WaterSurface) and the ground
+## height field raised to the water (authored and GLB). Waterfalls: no cascade sheet over a
+## fall's face, the lip cells tucked under it, and the `AuthoredWater-falls` node the water pass
+## leaves alone.
 
 const RIVER_LEVEL := -0.2
 const POND_LEVEL := -0.6
@@ -430,7 +430,7 @@ func test_a_dropped_token_lands_afloat_or_on_the_bed() -> void:
 	remove_child(_root)
 
 
-# --- Waterfalls (phase 4c, P4c-3) ---------------------------------------------------------
+# --- Waterfalls ---------------------------------------------------------
 
 
 ## A 20 x 20 cell map with a tier band and a waist river carved over it: one fall.
@@ -552,7 +552,7 @@ func test_the_falls_node_is_built_and_left_alone_by_the_water_pass() -> void:
 	other.free()
 
 
-## The Water tool warms the fall material as it opens (P4c-4): one shared material on the
+## The Water tool warms the fall material as it opens: one shared material on the
 ## waterfall shader, made once, the same every time.
 func test_the_water_tool_warm_makes_the_fall_material_once() -> void:
 	var warmed := AuthoredWater.warm_fall_material()

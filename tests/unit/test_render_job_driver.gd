@@ -1,5 +1,5 @@
 extends GutTest
-## The render jobs' screen driver (tools/render_jobs/driver.gd, spike fall-driver): a stroke with
+## The render jobs' screen driver (tools/render_jobs/driver.gd): a stroke with
 ## `"driver": "screen"` moves the pointer as a hand does, so `hand_along` never shows the pointer
 ## going back along the stroke where the projected path climbs back up the screen.
 

@@ -1,6 +1,6 @@
 extends GutTest
 
-## LibraryImporter and LibraryInstall (step S6): a library zip or folder is judged BEFORE anything
+## LibraryImporter and LibraryInstall: a library zip or folder is judged BEFORE anything
 ## is written (caps, extensions, portable names, links, twins, bombs), staged in a quarantine
 ## folder, read and compiled in a dry run, and only then moved into `<libraries>/<id>/`. The
 ## hostile archives are written byte by byte (tests/unit/zip_builder.gd) because ZIPPacker only
@@ -709,7 +709,7 @@ func test_a_partial_copy_from_a_host_is_completed_by_the_whole_one_whatever_its_
 
 func test_nothing_outside_the_user_folders_is_ever_deleted() -> void:
 	# Pins the guard that stands between an empty or relative quarantine root and a deletion of
-	# the working directory (a worktree was emptied that way on 2026-10-24).
+	# the working directory (a worktree was emptied that way).
 	for bad in ["", "abc", ".incoming", "res://x/y/z", "C:/", "D:", "user://", "/", "../x/y/z/w/v"]:
 		assert_false(LibraryImporter.is_safe_path(bad), "'%s' is not safe" % bad)
 	for good in ["user://libraries/.incoming/ab12", "user://x"]:

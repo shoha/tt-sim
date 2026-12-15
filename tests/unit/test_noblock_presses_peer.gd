@@ -1,14 +1,14 @@
 extends GutTest
-## Presses that queued on the host reach a peer as the host made them (card noblock4; docs/systems/
-## terraform.md "Never blocking"). With the terraforming core OFF (today's game), a river is carved
-## on the Water tool's worker and, while it computes, a structure, a crossing, a settlement, a
-## fire, a wall and a second river are pressed: each waits (GroundPresses) and runs once the river
-## has landed. Every history entry the host recorded then crosses as LiveEditCodec bytes into a
-## peer's queue, and the peer ends with the host's heights, water, walls, structures and crossings,
-## the same MapFingerprint and the same saved bytes.
+## Presses that queued on the host reach a peer as the host made them (docs/systems/terraform.md
+## "Never blocking"). With the terraforming core switched OFF (TerraCore.switch_override), a
+## river is carved on the Water tool's worker and, while it computes, a structure, a crossing, a
+## settlement, a fire, a wall and a second river are pressed: each waits (GroundPresses) and runs
+## once the river has landed. Every history entry the host recorded then crosses as LiveEditCodec
+## bytes into a peer's queue, and the peer ends with the host's heights, water, walls, structures
+## and crossings, the same MapFingerprint and the same saved bytes.
 ##
 ## The edits after the queued ones (a wall and a river pressed behind other work) are the presses
-## card noblock4 routed through GroundPresses (WallEditor, WaterEditor.carve_river).
+## that go through GroundPresses (WallEditor, WaterEditor.carve_river).
 
 const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
 const OVER_RISE := [Vector2(9, 41), Vector2(15, 40), Vector2(21, 40), Vector2(27, 40.5)]

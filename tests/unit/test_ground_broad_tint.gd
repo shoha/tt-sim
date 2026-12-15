@@ -1,6 +1,6 @@
 extends GutTest
 
-## The broad edge's one-map tint (ground layers card G4, GroundBroadTint): the tint plane's
+## The broad edge's one-map tint (GroundBroadTint): the tint plane's
 ## color and weight per sample on a two-biome border, a trampled path and a three-biome
 ## junction, the shader's own-component subtraction through its CPU twin (tint_at), and that
 ## the shader's constants and defaults mirror the CPU's.

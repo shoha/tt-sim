@@ -1,10 +1,10 @@
 extends GutTest
 
-## The Decorate row in the GM's Events pane (check G5, 2026-10-31): with the Buildings brush out in
-## play and a building selected, the pane's bar shows the Decorate row (thirteen ornament toggles
-## and Surprise me), and a toggle edits the building's record and rebuilds the standing structure.
-## Wired as PlayEvents wires it (StructureTool.connect_selection on the Events pane's own Building
-## pane). Unselected, the row is hidden and the palette shows instead.
+## The Decorate row in the GM's Events pane: with the Buildings brush out in play and a building
+## selected, the pane's bar shows the Decorate row (thirteen ornament toggles and Surprise me),
+## and a toggle edits the building's record and rebuilds the standing structure. Wired as
+## PlayEvents wires it (StructureTool.connect_selection on the Events pane's own Building pane).
+## Unselected, the row is hidden and the palette shows instead.
 
 const COTTAGE := "core:cottage"
 

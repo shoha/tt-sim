@@ -1,8 +1,7 @@
 extends GutTest
 
-## Keys saved under their British spelling before the project moved to American English
-## (2026-12-14) still read: an avatar recipe's "colours", a biome rule's "keep_colour" and a tree
-## species' "vigour".
+## Keys saved under their British spelling before the project moved to American English still
+## read: an avatar recipe's "colours", a biome rule's "keep_colour" and a tree species' "vigour".
 
 
 func test_a_recipe_with_colours_reads_as_colors() -> void:

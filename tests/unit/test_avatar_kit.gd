@@ -41,8 +41,8 @@ func test_kit_loads_with_its_parts_skeleton_and_stances() -> void:
 	assert_not_null(_kit)
 	assert_eq(_kit.errors.size(), 0, "no load errors: %s" % str(_kit.errors))
 	assert_eq(_kit.parts_by_slot.get("body"), ["body_a"])
-	# 22 body bones, 12 finger bones, 38 helpers (the crisp-joints card), 45 secondary chain
-	# bones (the foundation card; eight skirt chains since figurine card B2b).
+	# 22 body bones, 12 finger bones, 38 helpers, 45 secondary chain bones (eight skirt chains
+	# among them).
 	assert_eq(_kit.bone_names.size(), 117)
 	for bone in ["LeftThumbMetacarpal", "RightMiddleIntermediate", "LeftElbowHelper3"]:
 		assert_true(_kit.bone_names.has(bone), "%s in the skeleton" % bone)
@@ -193,7 +193,7 @@ func test_stance_is_set_as_the_pose() -> void:
 		var got := sk.get_bone_pose_rotation(sk.find_bone(bone))
 		assert_lt(got.angle_to(stance[bone]), 1e-4, "%s posed" % bone)
 	# The pose reaches the global transforms the skin uses (a skeleton posed before it enters
-	# the tree kept its rest pose until AvatarKit re-posed it on entering).
+	# the tree would keep its rest pose until AvatarKit re-posed it on entering).
 	var hand := sk.find_bone("LeftHand")
 	assert_gt(
 		sk.get_bone_global_pose(hand).origin.distance_to(sk.get_bone_global_rest(hand).origin),
@@ -372,7 +372,7 @@ func test_resolution_falls_back_and_notes_it() -> void:
 		notes, "part 'hair_from_the_future' for hair not in kit; using 'hair_bun'"
 	)
 	assert_string_contains(notes, "part None for body not in kit; using 'body_a'")
-	# The cloak slot is optional (card B1): a cloak the kit lacks means none.
+	# The cloak slot is optional: a cloak the kit lacks means none.
 	assert_string_contains(notes, "part 'cloak_x' for cloak not in kit; left empty")
 	assert_string_contains(notes, "color skin=99 outside its set of 6; using 0")
 	assert_string_contains(notes, "face eyes=40 outside the sheet's 7; using 0")

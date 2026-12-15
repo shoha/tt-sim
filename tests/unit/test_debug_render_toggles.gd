@@ -2,10 +2,9 @@ extends GutTest
 
 ## Unit tests for DebugRenderToggles' node-collection helpers and toggle-state
 ## defaults (scenes/states/playing/debug_render_toggles.gd). Mirrors the
-## collection-helper test style of the earlier fade manager tests. UI wiring and real
+## collection-helper test style of the fade manager tests. UI wiring and real
 ## shadow-casting rendering behavior are not covered here -- GUT's --headless mode
-## cannot verify real rendering output (see AGENTS.md); see the manual smoke test in
-## Task 4 of this plan.
+## cannot verify real rendering output (see AGENTS.md).
 
 
 func test_collects_a_tree_tagged_multimesh() -> void:
@@ -151,7 +150,7 @@ func test_get_toggle_states_defaults_to_everything_on_except_grass_shadows() -> 
 
 
 func test_get_toggle_states_defaults_grass_shadows_to_off() -> void:
-	# Grass no longer casts real shadows by default (measured perf fix) -- see
+	# Grass casts no real shadows by default (a measured performance choice) -- see
 	# DebugRenderToggles' _DEFAULT_OFF_CHECKBOX_KEYS docstring.
 	var toggles := DebugRenderToggles.new()
 	add_child_autofree(toggles)

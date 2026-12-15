@@ -1,8 +1,8 @@
 extends GutTest
 
-## A building's doors (card streetdoors, 2026-11-03): the glazing node's door pieces are the DOOR
-## role, drawn by the prop material so their paint is kept, never the pane shader that settled a
-## blue or green leaf into sky. A door still in the glass kind (an older procgen) stays an opening.
+## A building's doors: the glazing node's door pieces are the DOOR role, drawn by the prop
+## material so their paint is kept, never the pane shader that settles a blue or green leaf into
+## sky. A door still in the glass kind (an older procgen) stays an opening.
 
 
 func test_a_glazing_doors_pieces_are_the_door_role() -> void:
@@ -30,7 +30,7 @@ func test_a_glazing_doors_pieces_are_the_door_role() -> void:
 
 
 func test_a_windows_shutters_are_drawn_like_a_door_and_the_rest_of_the_trim_is_trim() -> void:
-	# Card streetprops: a shutter is a painted louvred leaf (its own paint, lit), not a wood board.
+	# A shutter is a painted louvred leaf (its own paint, lit), not a wood board.
 	for slot in ["front0/win1/shutter0", "front0/win1/shutter1", "side2/win0/shutter1"]:
 		assert_eq(StructureLook.role_of_slot("facade_trim", slot), StructureLook.DOOR, slot)
 	var plain: Array[String] = ["front0/win1/sill", "front0/win1/lintel", "front0/door0/step"]

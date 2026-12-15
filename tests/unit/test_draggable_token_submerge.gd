@@ -7,10 +7,9 @@ var _original_current_scene: Node
 var _dummy_scene_root: Node
 
 
-## DraggableToken extended a third-party base (since replaced by Draggable3D) whose _ready() read
-## get_tree().current_scene.is_node_ready() unconditionally, and gut_cmdln's headless runner never
-## assigns a current_scene. Draggable3D no longer reads it; the stand-in scene stays because it
-## costs nothing and keeps the test as it was.
+## gut_cmdln's headless runner never assigns a current_scene, so a base whose _ready() read
+## get_tree().current_scene.is_node_ready() unconditionally would fail here. DraggableToken's
+## base, Draggable3D, does not read it; the stand-in scene stays because it costs nothing.
 ##
 ## SceneTree.set_current_scene() only accepts a node that is a direct child of the tree root
 ## (engine-side assertion) -- this test script itself is nested under GUT's runner, so pointing

@@ -1,7 +1,7 @@
 extends GutTest
 
-## Rocks survive terrain changes (RockKeep, P3-7, the user's decision of 2026-09-27): a
-## sculpt stroke no longer removes the rocks under it. Every drawn rock the stroke-end
+## Rocks survive terrain changes (RockKeep): a sculpt stroke never removes the rocks under it.
+## Every drawn rock the stroke-end
 ## regeneration would remove becomes a placed prop in the stroke's history entry, tilted
 ## (capped) and bedded; everything else follows the rules; nothing is added; a second stroke
 ## never grows a twin inside a kept rock; undo, redo and a save round trip restore exactly.
@@ -339,10 +339,10 @@ func test_the_keeping_lands_over_frames_and_holds_the_regeneration_until_then() 
 	await _settle(editor)
 
 
-## The keeping on the smallest pool (card noblock6-fix). A pool gives low-priority tasks only a
-## share of its threads (one on a 4-thread pool, CI's runners; seven on 24 threads), and
-## noblock6's keeping waited for its low-priority group inside a low-priority task: on one slot
-## the items queued behind the task that waited for them, and CI's live tests hung for 900 s.
+## The keeping on the smallest pool. A pool gives low-priority tasks only a share of its threads
+## (one on a 4-thread pool, CI's runners; seven on 24 threads), and a keeping that waited for its
+## low-priority group inside a low-priority task would deadlock: on one slot the items queue
+## behind the task that waits for them (CI's live tests hung for 900 s that way).
 ## RockKeep.start_removed's items wait for nothing, so the keeping lands with one free slot.
 ## Every low-priority slot but one is held here, so a wait like that fails on any core count, on
 ## the bound rather than by hanging (the seats let go before any assert).
@@ -520,13 +520,13 @@ func test_a_second_stroke_never_grows_a_twin_inside_a_kept_rock() -> void:
 	assert_eq(_mismatches(editor.scatter, _generated(blockers)), 0, "the rest follows the rules")
 
 
-## Determinism across peers (live-crater-scatter, 2026-11-22): a regeneration reads the props'
-## blockers as they stood when its cells were requested, never when a worker slot frees up. A
-## live crater's rim boulders land on the peer a few frames after its regeneration was
-## requested, on the host in the same frame, and which cells had a job out by then depended on
-## the pool's speed: under load the peer grew different plants. Here a rock is placed over a
-## drawn rock right after a request, once with every job out first and once with none out
-## (AuthoredScatter.dispatch_limit, the slow pool): both settle to the same rows.
+## Determinism across peers: a regeneration reads the props' blockers as they stood when its
+## cells were requested, never when a worker slot frees up. A live crater's rim boulders land on
+## the peer a few frames after its regeneration was requested, on the host in the same frame, and
+## which cells have a job out by then depends on the pool's speed: under load the peer would grow
+## different plants. Here a rock is placed over a drawn rock right after a request, once with
+## every job out first and once with none out (AuthoredScatter.dispatch_limit, the slow pool):
+## both settle to the same rows.
 func test_a_regeneration_reads_the_blockers_of_its_request_whatever_the_dispatch() -> void:
 	var outcomes: Array[Dictionary] = []
 	for limit in [64, 0]:

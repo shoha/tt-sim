@@ -1,6 +1,6 @@
 extends GutTest
 
-## AssetStore and GlbGuard (step S4): a library asset's mesh is keyed by (library, asset id),
+## AssetStore and GlbGuard: a library asset's mesh is keyed by (library, asset id),
 ## parsed lazily from its file with GLTFDocument and cached; a GLB of a library that is not
 ## official must match the catalog's sha256 and byte count or it is refused (an official one is
 ## only hashed by verify()); a texture over the size cap is refused from its header before any

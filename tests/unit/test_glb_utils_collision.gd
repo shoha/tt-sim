@@ -5,8 +5,8 @@ extends GutTest
 ## runtime-loaded GLBs the way the editor's import pipeline does.
 ##
 ## The keeps-visual half of the convention is the point of most of these: a map whose
-## terrain object is simply named "<something>-col" used to load with collision and no
-## visible terrain at all.
+## terrain object is simply named "<something>-col" must load with its visible terrain, not
+## with collision and no visible terrain at all.
 
 
 func _mesh_node(node_name: String, mesh: Mesh = null) -> MeshInstance3D:

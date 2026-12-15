@@ -1,6 +1,6 @@
 extends GutTest
 
-## How AuthoredScatter lands finished jobs (utils/scatter_apply.gd; card native-cover round 2):
+## How AuthoredScatter lands finished jobs (utils/scatter_apply.gd):
 ## a cell lands only its newest waiting result, a provisional landing that changes nothing is
 ## skipped, the frame budget defers the rest to the next frame, and a rebuild leaves unchanged
 ## assets alone and merges an asset's grow-ins in batches.

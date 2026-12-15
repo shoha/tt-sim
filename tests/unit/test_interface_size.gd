@@ -137,7 +137,7 @@ func test_settings_row_lists_every_choice() -> void:
 		assert_eq(option.get_item_id(i), InterfaceSize.CHOICES[i])
 	assert_true(option.get_item_text(0).begins_with("Auto ("))
 	assert_eq(option.get_selected_id(), UIManager.get_interface_size())
-	# The option is the model behind the Text size card's stepped slider (UI mix card 3).
+	# The option is the model behind the Text size card's stepped slider.
 	var card: SettingCard = menu.layout.card_of("InterfaceSize")
 	assert_eq(card.title_label.text, "Text size")
 	assert_not_null(option.get_parent().get_node_or_null("InterfaceSizeOptionSteps"))

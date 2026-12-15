@@ -1,6 +1,6 @@
 extends GutTest
 
-## FireBook (the fire's shipped drawing book, res://assets/fire/fire_book.res; card fire-prod-c1):
+## FireBook (the fire's shipped drawing book, res://assets/fire/fire_book.res):
 ## the file is in the checkout and is the book, not a Git LFS pointer (a clone without `git lfs
 ## pull` fails here loudly); it holds 8 sequences of 48 RGBA8 96x128 drawings with their mips and
 ## the tear layer last, 385 layers; the classes start at sequences 0, 3 and 5 of 8 and every

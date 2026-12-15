@@ -82,8 +82,8 @@ func test_hover_swings_the_seam_away_from_the_face() -> void:
 	assert_almost_eq(card.wash().split, 0.5, 0.001)
 
 
-## Hover deepens the face and lifts the card's shadow but never moves an icon (user verdict
-## 2026-10-11: the 2 px icon lift read as a twitch).
+## Hover deepens the face and lifts the card's shadow but never moves an icon: a 2 px icon lift
+## reads as a twitch.
 func test_hover_lifts_the_shadow_and_leaves_the_icons_still() -> void:
 	var card := _card()
 	var rest := {}

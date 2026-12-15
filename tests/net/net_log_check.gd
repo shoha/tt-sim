@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The net launcher's check of the peers' engine logs (every *.godot.log in the run's folder:
 ## each peer's, and any a scenario starts itself, such as enet_session_file's resume.godot.log)
-## for the two errors a peer's teardown used to log.
+## for the two errors a peer's teardown can log.
 ##
 ## - A send to a closed peer: "Unable to send packet on channel 0, max channels: 0". Over ENet a
 ##   closing peer's channels are freed when its disconnect arrives, before Godot reports the

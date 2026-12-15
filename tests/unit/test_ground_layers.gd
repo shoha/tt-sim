@@ -1,11 +1,10 @@
 extends GutTest
 
 ## The slot table (GroundLayerTable: which surfaces get the eight slots, the routing, the
-## overflow fallback, the weight planes; removed in ground layers card G5) and the index
-## ground's binding on a real terrain (G3, GroundLayerBinding): the layer list with the base
-## first, the routing rows, the index maps as the document's bytes, partial updates of the
-## broad tint (G4), and that updates never replace the material. The tint is checked on its
-## CPU mirror.
+## overflow fallback, the weight planes) and the index ground's binding on a real terrain
+## (GroundLayerBinding): the layer list with the base first, the routing rows, the index maps as
+## the document's bytes, partial updates of the broad tint, and that updates never replace the
+## material. The tint is checked on its CPU mirror.
 
 const BIRCH := "birch_woodland_summer_s1"
 const FOREST := "temperate_forest_summer_s1"
@@ -263,7 +262,7 @@ func test_terrain_binds_the_table_and_its_routing() -> void:
 	_paint_surface(doc, "cobblestone", Rect2i(60, 0, 20, 5), 255)
 	var terrain := _terrain(doc)
 	var layers := terrain.ground_layers()
-	# The index ground (G3): the base is layer 0, then painted surfaces, then the biomes'.
+	# The index ground: the base is layer 0, then painted surfaces, then the biomes'.
 	assert_eq(layers[0], "grass", "the base first")
 	assert_eq(layers[1], "cobblestone", "then the painted surfaces")
 	for surface in ["forest_floor", "grass_alpine", "cliff", "cliff_basalt", "gravel"]:
@@ -368,7 +367,7 @@ func test_new_biome_or_surface_mid_session_keeps_every_slot() -> void:
 
 func test_six_biomes_draw_every_surface_without_a_warning() -> void:
 	# Grass base; six biomes with distinct grounds plus their rock, scree and accents: the
-	# eight-slot table overflowed here (ten warnings); the index ground draws them all.
+	# eight-slot table overflows on this set (ten warnings); the index ground draws them all.
 	var biomes := [FOREST, TAIGA, ALPINE, BADLANDS, SAVANNA, BIRCH]
 	var doc := _doc("grass", biomes)
 	for index in biomes.size():

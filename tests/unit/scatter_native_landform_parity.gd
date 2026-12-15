@@ -1,10 +1,10 @@
 extends RefCounted
 
-## The landform recipes' whole maps through the native scatter and GDScript's, job by job (card
-## native-scatter): each recipe's own starting cover reaches water, steep faces and, on the
-## valley, a crossing. Shared by test_scatter_native_landforms_dry.gd and _wet.gd, which split
-## the five recipes so a sharded run (tools/gut_shards.gd) can run them at once: comparing a
-## whole map runs every job in GDScript too, about 14 s per recipe.
+## The landform recipes' whole maps through the native scatter and GDScript's, job by job: each
+## recipe's own starting cover reaches water, steep faces and, on the valley, a crossing. Shared
+## by test_scatter_native_landforms_dry.gd and _wet.gd, which split the five recipes so a
+## sharded run (tools/gut_shards.gd) can run them at once: comparing a whole map runs every job
+## in GDScript too, about 14 s per recipe.
 
 const SIZE_FT := 200
 const SEED := 1234

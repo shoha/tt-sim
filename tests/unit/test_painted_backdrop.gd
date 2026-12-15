@@ -50,7 +50,7 @@ func test_every_preset_paints_a_known_mood() -> void:
 			assert_between(int(mood), 0, PaintedBackdrop.Mood.size() - 1, preset)
 
 
-## The backdrop is a sky gradient and nothing else (UI_TASTE verdict 2026-10-10): the shader
+## The backdrop is a sky gradient and nothing else: the shader
 ## takes its three stops and a lean, no sun, clouds, hills or poplars.
 func test_the_backdrop_paints_a_gradient_and_no_scenery() -> void:
 	var names: Array[String] = []

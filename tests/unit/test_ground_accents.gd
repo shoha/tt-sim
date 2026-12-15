@@ -375,7 +375,7 @@ func test_the_shader_mirrors_the_accent_constants() -> void:
 			assert_true((found[pair[0]] as Vector2).is_equal_approx(value), pair[0])
 		else:
 			assert_almost_eq(float(found[pair[0]]), float(value), 1e-6, pair[0])
-	# The index ground (G3): one row of accents per biome slot, their layers in biome_extra.
+	# The index ground: one row of accents per biome slot, their layers in biome_extra.
 	var entries := GroundLayers.MAX_BIOMES * GroundAccents.PER_COMPONENT
 	assert_eq(GroundAccents.PER_COMPONENT, GroundLayers.ACCENTS_PER_BIOME)
 	assert_eq(GroundLayerBinding.ACCENT_ENTRIES, entries)
@@ -415,9 +415,8 @@ func _forest_doc() -> MapDocument:
 	return doc
 
 
-## Round 3 (2026-10-09): the accents shrink away in the map's edge band and the skirt draws
-## none (it carried the base's until then: accent_components was the base bit and
-## layer_count the slots).
+## The accents shrink away in the map's edge band and the skirt draws none (a skirt that carried
+## the base's would show accent_components as the base bit and layer_count as the slots).
 func test_terrain_binds_accents_with_an_edge_band_and_the_skirt_draws_none() -> void:
 	_inject_forest_accents([_accent("moss", 0.25, 8.0), _accent("grass", 0.15, 5.0)])
 	var terrain := AuthoredTerrain.create(_forest_doc())

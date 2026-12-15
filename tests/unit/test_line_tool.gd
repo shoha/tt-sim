@@ -1,15 +1,15 @@
 extends GutTest
 
-## The line tool Water's River and Fire's Line share (card F5e): one ribbon (LineRibbon) built
+## The line tool Water's River and Fire's Line share: one ribbon (LineRibbon) built
 ## from a style, and one gesture (LineGesture). The river and the fire line are one look in two
-## hues (card F5h; user, 2026-10-18): their styles are equal key for key but the tint keys,
+## hues: their styles are equal key for key but the tint keys,
 ## under either fill (LineRibbon.FILLS), the rails by default; every line is the ring's stroke
 ## (BrushCursor.ring_strokes); a chevron keeps its glyph at any zoom and never grows past its
 ## look at the reference zoom, lay and erase alike; the rails fall to clear in a thin seam; both
 ## erases are one style with no wash, their lines the lay's at the lay's weights with only the
-## color salmon (cards F5g, F5h); every ribbon takes the scene's light; and both brushes record
+## color salmon; every ribbon takes the scene's light; and both brushes record
 ## at one spacing, drop their line on Esc and stay armed, make nothing of a line under the
-## minimum length, and read their chips alike (card F5f: "<shape>  <setting>  <length>",
+## minimum length, and read their chips alike ("<shape>  <setting>  <length>",
 ## "<erase>  <length>").
 
 ## Published suns (FoliageLight.last_sun: xyz toward the sun, w its weight): the game's day
@@ -150,7 +150,7 @@ func test_the_ends_are_round() -> void:
 ## alike): the lay's lines at the lay's weights (the put-out's edge as heavy as the fire line's,
 ## its ink the ring's), the edge and glow salmon, the chevrons the lay's exactly (glyph, places,
 ## weights and ink) with only their color salmon, and no wash: what an erase covers shows
-## through untouched (any wash shifted the water's blue or the flames', F5f, F5g).
+## through untouched (any wash shifts the water's blue or the flames').
 func test_the_erase_ribbons_share_one_structure() -> void:
 	var ground := _ground()
 	var line := _line()
@@ -177,7 +177,7 @@ func test_the_erase_ribbons_share_one_structure() -> void:
 ## A chevron is one glyph at any zoom and never grows past its look at the reference zoom, lay
 ## and erase alike: a close one is drawn CHEVRON_PX across (scaled to the view's height) at the
 ## weights that size takes, so a close erase's chevrons are neither thin hollow outlines nor
-## road markings, and an erase's are the lay's glyph, weight and ink at every zoom, salmon (F5g).
+## road markings, and an erase's are the lay's glyph, weight and ink at every zoom, salmon.
 func test_a_chevron_never_grows_past_its_reference_look() -> void:
 	var line := _line()
 	var lay_style := FireBrush.new().lay_style()
@@ -210,7 +210,7 @@ func _across(shape: Dictionary) -> float:
 
 
 ## The rails keep their weight out at the edges and fall to nearly clear in a thin seam: the
-## half-covered olive band the old fall left inside the fire's is gone (F5f).
+## half-covered olive band lies inside the fire's.
 func test_the_rails_fall_in_a_thin_seam() -> void:
 	var profile: Array = LineRibbon.FILLS.rails.fill_profile
 	assert_gte(_coverage(profile, 0.62), 0.75, "the rail holds its weight to 0.62 radii")
@@ -273,14 +273,14 @@ func test_the_hint_bar_reads_alike() -> void:
 	var ignite: String = EventsPane.TOOL_HINTS[EventPresets.IGNITE]
 	for hint: String in [WaterToolPane.HINT_MORE, FireToolPane.HINT_MORE, ignite]:
 		assert_true(hint.ends_with(" Tab switches the shape."), "each pane names Tab alike")
-	# Start a fire's help names its shapes in its tiles' order, Path then Circle (card F6b).
+	# Start a fire's help names its shapes in its tiles' order, Path then Circle.
 	assert_true(ignite.begins_with("Path: "), "the first tile first")
 	assert_gt(ignite.find("Circle: "), 0, "then the second")
 
 
 ## Every lay ribbon takes the scene's light: full by day and at dusk, NIGHT_LIGHT of its color
 ## under a sun well below the horizon, the alpha kept. An erase keeps its full color, as the
-## erase ring does (dimmed, its salmon fell to about 2:1 over the river at night, F5h).
+## erase ring does (dimmed, its salmon falls to about 2:1 over the river at night).
 func test_every_ribbon_takes_the_scene_light() -> void:
 	var least := LineRibbon.NIGHT_LIGHT
 	assert_eq(LineRibbon.scene_light(DAY, least), 1.0, "full by day")
@@ -361,10 +361,10 @@ func test_both_line_tools_share_the_gesture() -> void:
 	BrushTool.session_radius = radius_was
 
 
-## Start a fire's Path is the third line tool (card F6): where trees catch its ribbon is the
+## Start a fire's Path is the third line tool: where trees catch its ribbon is the
 ## fire line's key for key but the hue (Start a fire's deep ochre on its ring's light ochre),
 ## where only the ground burns the same but for its narrower rails (LineRibbon.QUIET_STYLE),
-## and a path with no forest anywhere the refused ring's chalk_soft with no fill (card F6b).
+## and a path with no forest anywhere the refused ring's chalk_soft with no fill.
 ## Its rails give back ochre and never pass full value (ochre itself clipped to lemon). Its
 ## hint keys read as the line tools', and it records through the same gesture: "Fire along a
 ## path" at rest, Esc drops the line and stays armed, a release under the minimum says "Draw
@@ -465,7 +465,7 @@ func test_start_a_fire_path_is_the_third_line_tool() -> void:
 
 
 ## Where a Path's stretch turns from trees to ground only, its rails narrow along the arc over
-## about one half-width (LineRibbon's quiet_spans, card F6c), never in a square notch: from one
+## about one half-width (LineRibbon's quiet_spans), never in a square notch: from one
 ## sample to the next the rails' inner edge moves at most 0.09 half-widths and no faster than
 ## 0.4 m across per meter along, the forest stretch keeps its whole rails, and the band stays
 ## one outline with the lay's chevrons. The Path draws its line as that one ribbon.
@@ -514,9 +514,9 @@ func test_a_quiet_stretch_narrows_along_the_arc() -> void:
 	assert_eq(path.path_style(PackedVector2Array(), 20.0), refused, "no forest: refused whole")
 
 
-## Start a fire's Path keeps card F6c's three hues to compare, each a theme role on the ring's
+## Start a fire's Path keeps three hues to compare, each a theme role on the ring's
 ## light ochre, so only the tint differs from the default, and none of them lifted by the rails
-## past full value; C, the user's pick (2026-10-19), is the default.
+## past full value; C is the default.
 func test_the_path_hues_differ_only_in_their_tint() -> void:
 	assert_eq(IgniteMode.HUE, "C")
 	assert_eq(IgniteMode.PATH_HUES[IgniteMode.HUE], IgniteMode.PATH_HUE, "C is the Path's")

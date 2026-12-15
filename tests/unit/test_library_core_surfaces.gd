@@ -1,18 +1,15 @@
 extends GutTest
 
-## Step S5, kept alive by step S10: the SHIPPED core library's surfaces, thumbnails and bindings
-## (res://libraries/core, served as the palette). Until 2026-10-25 this proved the library's 36
-## surfaces equal to the installed treecube palette they were copied from and was pending without
-## plantgen's out/lib_core; the installed palette is retired, so the comparison is gone and what
-## remains are the facts the game relies on: every surface bakes to the imported formats at the
-## expected size, each carries the label the game showed for it (the retired table is frozen
-## below), the biome thumbnails read, and the library's bindings equal the constants the game held
-## before bindings existed.
+## The SHIPPED core library's surfaces, thumbnails and bindings (res://libraries/core, served as
+## the palette), the facts the game relies on: every surface bakes to the imported formats at
+## the expected size, each carries the label the game shows for it (the retired label table is
+## frozen below), the biome thumbnails read, and the library's bindings equal the legacy
+## constants that LibraryBindings holds as defaults.
 
-## 36 until 2026-11-01, when the modern town's three ground surfaces joined (topic moderntown).
+## 36 base surfaces plus the modern town's three ground surfaces.
 const SURFACE_COUNT := 39
-## The labels the retired AuthoringPanel.SURFACE_LABELS table gave, and the labels of surfaces
-## added since that are not their id spelled out; any other surface shows its id spelled out
+## The labels the retired AuthoringPanel.SURFACE_LABELS table gave, and the labels of later
+## surfaces that are not their id spelled out; any other surface shows its id spelled out
 ## (AuthoringPanel.species_label).
 const LEGACY_LABELS := {
 	"asphalt_road": "Asphalt road",

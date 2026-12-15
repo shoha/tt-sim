@@ -1,8 +1,8 @@
 extends GutTest
 
-## The ground clipmap strip bake's warm-up viewports (GroundClipmapStrips.warm_viewports, card
-## painter-level-entry): the first-launch graphics warm-up draws each bake shader and pass once in a
-## strip-format viewport, one a frame, so a level's first strip draw compiles nothing.
+## The ground clipmap strip bake's warm-up viewports (GroundClipmapStrips.warm_viewports): the
+## first-launch graphics warm-up draws each bake shader and pass once in a strip-format viewport,
+## one a frame, so a level's first strip draw compiles nothing.
 
 var _warm: Array[SubViewport] = []
 

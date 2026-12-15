@@ -56,8 +56,8 @@ func test_a_long_name_ends_in_an_ellipsis_and_the_role_gives_way() -> void:
 	assert_eq(_plate.size.x, Plate.WIDTH)
 
 
-## Critic r2 P2: "host" dropped though the board beside the plate was open. A name that fits
-## with its role under the cap shows both whole, the plate growing no wider than WIDTH_MAX.
+## A name that fits with its role under the cap shows both whole ("host" is not dropped though
+## the board beside the plate is open), the plate growing no wider than WIDTH_MAX.
 func test_a_name_that_fits_shows_its_role_whole() -> void:
 	_plate.setup("Hannah", 1, "host, you")
 	_plate.set_tokens(_names(2))

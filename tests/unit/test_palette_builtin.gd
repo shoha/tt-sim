@@ -2,11 +2,9 @@ extends GutTest
 
 ## The seam check for the SHIPPED palette: the core library under res://libraries/core (built by
 ## plantgen, docs/systems/library.md "The core library") served through PaletteLibrary with its
-## default root. Since step S10 (2026-10-25) this replaces the check of treecube's committed
-## palette (assets/palette and its editor-import sidecars, retired). test_palette_library.gd covers
-## the loader's rules against a synthetic palette; this file fails when a core rebuild breaks what
-## tt-sim relies on: the counts, the roles, the sidecars that ship the raw files in the pack, and
-## every asset resolving with its wind data.
+## default root. test_palette_library.gd covers the loader's rules against a synthetic palette;
+## this file fails when a core rebuild breaks what tt-sim relies on: the counts, the roles, the
+## sidecars that ship the raw files in the pack, and every asset resolving with its wind data.
 ##
 ## Headless CI has no GPU, so everything here asserts on structure (meshes, vertex color arrays,
 ## harvested material parameters, chunk nodes), never on pixels.
@@ -18,7 +16,7 @@ const BIOME_COUNT := 9
 const ASSET_COUNT := 293
 ## The palette lists an asset once per biome that places it (shared stems appear several times).
 const PALETTE_ASSET_COUNT := 288
-## 39 since the modern town's asphalt, curb paving and concrete plaza (all built), 2026-11-01.
+## 39, with the modern town's asphalt, curb paving and concrete plaza (all built).
 const SURFACE_COUNT := 39
 ## Surfaces per role; the rest of SURFACE_COUNT is ground.
 const CLIFF_SURFACE_COUNT := 3

@@ -1,6 +1,6 @@
 extends GutTest
 
-## The Paint tool (phase 3, P3-6): SurfaceStroke's slot claim, reuse and limit, painting
+## The Paint tool: SurfaceStroke's slot claim, reuse and limit, painting
 ## and erasing with the newest paint winning, stroke-level undo and redo through
 ## AuthoringEditor, the cliff-face rule on the CPU (TerrainRules.compose_paint, ScatterGround:
 ## ground and built paint yield to the automatic rock, painted rock does not), built paint
@@ -377,7 +377,7 @@ func test_built_tiles_keep_the_palette_order_when_no_biome_lists_paths() -> void
 	var panel := AuthoringPanel.new()
 	add_child_autofree(panel)
 	panel.ensure_paint_tiles()
-	# The unpicked default is the map's lead ground (ui-mix-build r5), paths listed or not.
+	# The unpicked default is the map's lead ground, paths listed or not.
 	assert_true(panel.order_paint_tiles(PackedStringArray([FOREST])), "the lead ground is picked")
 	assert_eq(_built_order(panel), PaletteLibrary.surfaces_with_role("built"))
 	var grounds := AuthoringPaintTiles.biome_grounds(

@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Root's room transitions that run without the main scene: Set out refuses with no map
-## (it used to enter an empty PLAYING that clients waited in; SessionFlow), and only a host at
+## (entering an empty PLAYING would leave clients waiting in it; SessionFlow), and only a host at
 ## a table can return everyone to the room. tests/net/enet_session_room.gd drives the whole
 ## flow between real peers.
 

@@ -4,8 +4,8 @@ extends GutTest
 ## started with the user argument `--data-root=<name>`, which the multi-process scenarios
 ## in tests/net/ give each peer. Without it every store must stay exactly where the shipped
 ## game always kept it. With it every store must move under the test root, the asset cache
-## index first among them: three local clients once wrote the real index at once and each
-## evicted a real cached model to fit its download.
+## index first among them: three local clients would otherwise write the real index at once
+## and each evict a real cached model to fit its download.
 ##
 ## A GUT command-line run has no --data-root, but Paths gives it a test root of its own
 ## (gut_data_root), so these tests, like every other, never see the real user's stores; the

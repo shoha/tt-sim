@@ -1,10 +1,10 @@
 extends GutTest
 
-## Saving off the main thread (topic perfaudit, card authsave): MapDocumentSnapshot freezes a
-## document so an edit after the capture never reaches the file, MapDocumentWriter runs one write
-## at a time on a worker and hands failures back on the main thread, every file is replaced
-## atomically, and AuthoringSaving coalesces autosave ticks and Save presses. Everything writes
-## under user://_authsave_test/ (levels and the autosave slot included).
+## Saving off the main thread: MapDocumentSnapshot freezes a document so an edit after the
+## capture never reaches the file, MapDocumentWriter runs one write at a time on a worker and
+## hands failures back on the main thread, every file is replaced atomically, and
+## AuthoringSaving coalesces autosave ticks and Save presses. Everything writes under
+## user://_authsave_test/ (levels and the autosave slot included).
 
 const Fixtures := preload("res://tests/unit/map_document_fixtures.gd")
 const ROOT := "user://_authsave_test/"
@@ -187,7 +187,7 @@ func _which(path: String, old_entries: Dictionary, new_entries: Dictionary) -> S
 	return "new" if got == new_entries else "torn"
 
 
-## A quit or teardown that frees the writer with a write in flight (card authfirst): the file
+## A quit or teardown that frees the writer with a write in flight: the file
 ## reads as the old whole document or the new whole one at every moment, never a mix; the free
 ## blocks until the write is done, so the new document is on disk, no temp file is left, the
 ## cached hash is dropped, and the free returns (the process can exit).

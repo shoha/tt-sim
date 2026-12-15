@@ -1,6 +1,6 @@
 extends GutTest
 
-## The same along a path (card F6): the burnt biome only where trees stood and the ash the
+## The same along a path: the burnt biome only where trees stood and the ash the
 ## whole way, and a path's ground matching a circle's of its radius on its center line.
 ##
 ## A fire (TerrainEvent.Kind.FIRE, the Events pane's Start a fire) end to end without a
@@ -49,7 +49,7 @@ func after_each() -> void:
 	_restore_palette()
 
 
-## The cached palette swapped for an older one (before v7): no burnt biome, no ash. A new
+## The cached palette swapped for one without the burnt biome and ash. A new
 ## dictionary, not the cached one changed, so what caches by the palette (LiveEditReader's
 ## id tables) sees a different palette. Restored after each test (_restore_palette).
 func _old_palette() -> void:
@@ -288,7 +288,8 @@ func test_a_fire_burns_the_forest_on_every_board_then_changes_the_map() -> void:
 	await _settle([gm, joiner], "the late joiner's catch-up")
 	_same(gm, joiner, "late joiner")
 	# The forest, the birch base and the burnt forest with its ash draw every accent on every
-	# board (the index ground, G3; the eight-slot table dropped the burnt forest's dirt here).
+	# board (the index ground draws every surface; an eight-slot table would drop the burnt
+	# forest's dirt here).
 	assert_engine_error(0, "no accent dropped")
 
 
@@ -321,10 +322,10 @@ func _after_at(doc: MapDocument, at: Vector2, burnt: String) -> Vector2i:
 	return Vector2i(weight, density)
 
 
-## Start a fire along a path from the forest into the meadow (design 3d, card F6): every board
-## plays it, the GM's side makes one entry of two strokes once it has burnt out, the burnt
-## biome only where trees stood and the ash the whole way, the client and a late joiner end
-## alike, and one undo puts the map back as it was.
+## Start a fire along a path from the forest into the meadow: every board plays it, the GM's side
+## makes one entry of two strokes once it has burnt out, the burnt biome only where trees stood
+## and the ash the whole way, the client and a late joiner end alike, and one undo puts the map
+## back as it was.
 func test_a_fire_along_a_path_burns_the_forest_and_ashes_the_meadow() -> void:
 	var made: bool = await _level_ready()
 	if not made:
@@ -553,7 +554,7 @@ func test_a_fire_fits_its_pools() -> void:
 	assert_lt(going.basis.y.length(), 1.0, "shrinking")
 	assert_eq(going.origin, base.origin, "about its foot")
 	assert_almost_eq(FireSweep.snag_transform(base, 4.0, 4.0).basis.y.length(), 0.0, 0.001, "gone")
-	# They and the char hold past the end until the change has landed, then go (card F6b).
+	# They and the char hold past the end until the change has landed, then go.
 	var sweep := FireSweep.new()
 	add_child_autofree(sweep)
 	sweep.duration = 4.0
@@ -568,7 +569,7 @@ func test_a_fire_fits_its_pools() -> void:
 	assert_lt(FireSweep.snag_transform(base, 6.3, landed).basis.y.length(), 1.0, "shrinking")
 	assert_eq(GroundBurn.char_at(6.0, landed), 1.0, "the char whole as the ash lands")
 	assert_eq(GroundBurn.char_at(landed + 1.0, landed), 0.0, "then under the ash")
-	# Held, the char drifts toward the ash's color instead of sitting dark (card F6c): none
+	# Held, the char drifts toward the ash's color instead of sitting dark: none
 	# while the fire burns, rising after its end, never past ASHEN of the way.
 	assert_eq(GroundBurn.ashen_at(3.9, 4.0), 0.0, "dark while it burns")
 	assert_gt(GroundBurn.ashen_at(5.5, 4.0), 0.0, "drifting while held")

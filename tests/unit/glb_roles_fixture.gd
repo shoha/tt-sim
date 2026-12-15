@@ -1,11 +1,11 @@
 extends RefCounted
 
-## A small map GLB that carries the optional painter-role extras (ASSET_PIPELINE.md "Painter roles",
-## card painter-glb-roles), for the role tests and the confirmation render job. Written with
-## GLTFDocument: Godot's exporter writes a node's, a mesh's and a material's "extras" metadata as
-## glTF extras, so no JSON patching is needed. Every prop's material NAME says something else than
-## its extra, so a role that comes out of a test came from the extra. Not a test file itself (GUT
-## only collects test_*.gd); preload it as a const.
+## A small map GLB that carries the optional painter-role extras (ASSET_PIPELINE.md "Painter
+## roles"), for the role tests and the confirmation render job. Written with GLTFDocument:
+## Godot's exporter writes a node's, a mesh's and a material's "extras" metadata as glTF extras,
+## so no JSON patching is needed. Every prop's material NAME says something else than its extra,
+## so a role that comes out of a test came from the extra. Not a test file itself (GUT only
+## collects test_*.gd); preload it as a const.
 
 const GLB := preload("res://tests/unit/glb_fixtures.gd")
 

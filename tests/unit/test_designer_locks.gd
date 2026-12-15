@@ -1,10 +1,10 @@
 extends GutTest
 
-## The lock commands and words of the biome designer (step S9, DesignerLocks over
-## BiomeDesignerModel): locking a rule or the whole biome, how a lock stands (locked, stale because
-## the query changed, stale because the catalogs now give other plants), taking a lock again, the
-## summary the slot list shows, and the lock file Save writes and a reader gets back. The library
-## is the designer fixture.
+## The lock commands and words of the biome designer (DesignerLocks over BiomeDesignerModel):
+## locking a rule or the whole biome, how a lock stands (locked, stale because the query changed,
+## stale because the catalogs now give other plants), taking a lock again, the summary the slot
+## list shows, and the lock file Save writes and a reader gets back. The library is the designer
+## fixture.
 
 const Fixture := preload("res://tests/unit/designer_fixture.gd")
 const FOLDER := "user://test_designer_locks/mini"

@@ -853,7 +853,7 @@ func _client_report_b() -> void:
 
 
 ## Leave from the table the way the pause menu's Return to Title does, and count the
-## confirmation dialogs left open (a voluntary leave used to open "connection lost"). The
+## confirmation dialogs left open (a voluntary leave must not open "connection lost"). The
 ## leaver rejoins once the host has seen it go.
 func _leave() -> void:
 	_set_phase("leaving")

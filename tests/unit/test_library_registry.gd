@@ -1,6 +1,6 @@
 extends GutTest
 
-## LibraryRegistry as a multi-library registry (step S4): the official and user roots are
+## LibraryRegistry as a multi-library registry: the official and user roots are
 ## scanned in load order, an official library beats a user one with the same id, dependencies
 ## resolve against their version ranges (a library that cannot be served is an entry with
 ## reasons, never a crash), cross-library refs and the `<lib>__` runtime ids compile and serve,
@@ -129,7 +129,7 @@ func test_core_is_an_official_folder_listed_first_and_nothing_stands_in_for_it()
 	assert_true(listed[0]["official"])
 	assert_eq(listed[0]["version"], "1.2.0", "the version of its library.json")
 	# Without the folder there is no core: nothing is listed for it and a library that needs it is
-	# an error like any missing dependency (step S10 retired the built-in core).
+	# an error like any missing dependency (core is an ordinary folder library).
 	DirAccess.remove_absolute(_paths["core"] + "/library.json")
 	World.remove_tree(_paths["core"])
 	LibraryRegistry.refresh(_paths["base"])
@@ -152,7 +152,7 @@ func test_a_non_core_library_is_served_with_prefixed_ids() -> void:
 	var assets: Dictionary = PaletteLibrary.get_palette(base)["assets"]
 	assert_true(assets.has(World.ALIEN_RUNTIME + "/Crystal_Spire_v0"))
 	assert_true(assets.has(World.ALIEN_RUNTIME + "/Crystal_Shard_v0"))
-	# Core's own biome replaced the palette's biome of the same id, ids unprefixed.
+	# Core's own biome replaces the palette's biome of the same id, ids unprefixed.
 	assert_true(assets.has("forest_summer_s1/Tree_Oak_v0"))
 	assert_false(assets.has("forest_summer_s1/Oak"), "the replaced biome's own assets went")
 	assert_true(PaletteLibrary.biome("meadow_summer_s1", base) != {}, "another biome is left alone")

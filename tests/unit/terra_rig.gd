@@ -65,7 +65,7 @@ func session() -> TerraSession:
 ## True while anything of the map is still working: the editor's height work (the terrain's
 ## landings included), the session's derive, the scatter's regeneration and grow-in, and the
 ## structure builds in flight (a press that waited starts its build late; on 4 worker threads
-## it landed after the rest, card noblock3).
+## it can land after the rest).
 func busy() -> bool:
 	return not busy_parts().is_empty()
 
@@ -101,8 +101,8 @@ func busy_parts() -> PackedStringArray:
 ## until every rig in `rigs` is idle. False, printing what was still working, past SETTLE_S of wall
 ## time. The bound is time, not frames: the work runs on pool workers (the water refresh, the
 ## derive, a pond trace), and on a loaded runner a headless frame keeps its pace while the workers
-## starve (card flake-traced-release: 900 frames, about 6.5 s, ran out with the water refresh
-## still working under CPU load, where it settles in about 500 frames on an idle machine).
+## starve (a 900-frame bound, about 6.5 s, ran out with the water refresh still working under CPU
+## load, where it settles in about 500 frames on an idle machine).
 static func settle(tree: SceneTree, rigs: Array, queue: LiveEditCodec.Queue = null) -> bool:
 	var deadline := Time.get_ticks_msec() + int(SETTLE_S * 1000.0)
 	while true:

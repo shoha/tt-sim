@@ -1,11 +1,12 @@
 extends GutTest
 
-## The panels step S9 added to the biome designer, built over a model of the fixture library and a
-## session with no map (nothing compiles or regenerates): the season controls of the header (the
-## scrub, the Seasons and A/B menus), the rule inspector's Seasons section, the ground strip's
-## "Applies to", the ground look editor, the lock words and the lock row, the picker's empty state
-## with "Request asset", the A/B divider overlay, and the manager's "New biome from this..."
-## button with the picker it opens. The live map is test_biome_designer_ab and the render jobs.
+## The season, A/B and ground-look panels of the biome designer (docs/systems/biome_designer.md),
+## built over a model of the fixture library and a session with no map (nothing compiles or
+## regenerates): the season controls of the header (the scrub, the Seasons and A/B menus), the
+## rule inspector's Seasons section, the ground strip's "Applies to", the ground look editor,
+## the lock words and the lock row, the picker's empty state with "Request asset", the A/B
+## divider overlay, and the manager's "New biome from this..." button with the picker it opens.
+## The live map is test_biome_designer_ab and the render jobs.
 
 const Fixture := preload("res://tests/unit/designer_fixture.gd")
 const FOLDER := "user://test_biome_designer_s9_ui/mini"

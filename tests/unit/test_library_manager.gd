@@ -1,6 +1,6 @@
 extends GutTest
 
-## The collections manager (step S6): the title's Collections tool opens it, its list shows every
+## The collections manager: the title's Collections tool opens it, its list shows every
 ## library with its badge and switch (core always on), the card of the selected one carries
 ## Verify, Show in folder and Remove (a library the player installed only), an import goes through
 ## the install card (new, Replace, refused) and a drop on the title or the manager starts one,

@@ -1,11 +1,10 @@
 extends GutTest
 
-## Live map edits (LiveEditCodec; probe P-live, findings in
-## docs/plans/2026-10-09-v0.2-evaluation/probes/live_edits_probe.md, local): the GM's edits
-## during play reach every peer as their recorded after states and come out identical. A saved
-## authored level (forest, a river leaving both edges with a plank bridge over it, a pond, two
-## boulders placed by hand) is loaded twice through MapSourceLoader with props kept apart, as a
-## play-side editor needs: the host's copy and a peer's. Each op runs on the host through the
+## Live map edits (LiveEditCodec): the GM's edits during play reach every peer as their recorded
+## after states and come out identical. A saved authored level (forest, a river leaving both
+## edges with a plank bridge over it, a pond, two boulders placed by hand) is loaded twice
+## through MapSourceLoader with props kept apart, as a play-side editor needs: the host's copy
+## and a peer's. Each op runs on the host through the
 ## editor's own code paths; the redo side of every history entry it records crosses as bytes
 ## (LiveEditCodec.op_of, encode) into the peer's LiveEditCodec.Queue, which applies one op a
 ## frame once the last one's height work has drained. The host's document is then saved and
@@ -40,7 +39,7 @@ const CRATER := Vector3(-6, 0, 22)
 ## lasts about 7 ms here and on CI alike, while the scatter regenerates on WorkerThreadPool
 ## jobs (at most half the cores), so the frames a settle takes grow with a slower, narrower
 ## machine. The level's own regeneration took 278 frames here, 833 pinned to one core, and
-## more than 900 on CI's runner (2026-10-14), whose cap then saved the level with part of its
+## more than 900 on CI's runner, so a frame cap would save the level with part of its
 ## scatter; the slowest settles CI finished ran about 6 s.
 const SETTLE_S := 45.0
 
@@ -538,7 +537,7 @@ func test_live_ops_reach_a_peer_identical_to_the_host_and_a_reload() -> void:
 			# A budget lets the first chunk or cell of a frame finish past it (one cell of this
 			# raise holds 616 rows and takes 7 ms against a 2.5 ms budget), and a slow frame on a
 			# shared machine adds more, so the worst frame is no fair judge (7.8 ms against a
-			# 7.5 ms limit failed a run on 2026-11-02). The typical working frame is: all at once,
+			# 7.5 ms limit failed a run). The typical working frame is: all at once,
 			# this raise spent 17 ms on chunks and 15 on snapping in one frame, a median far
 			# past three times the budget, while one slow frame leaves the median where it was.
 			# On a slower machine (a CI runner) both limits scale by its measured factor.

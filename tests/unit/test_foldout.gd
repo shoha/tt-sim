@@ -37,7 +37,7 @@ func test_starts_expanded_at_natural_height() -> void:
 
 ## Leaving a pane and coming back hides and shows the Foldout, and the header
 ## container re-sorts. A container resets its children's rotation on every sort,
-## which used to snap an expanded chevron back to "closed" while the body stayed
+## which would snap an expanded chevron back to "closed" while the body stayed
 ## open.
 func test_expanded_chevron_survives_a_hide_and_show() -> void:
 	var foldout := _foldout(true)
@@ -49,8 +49,8 @@ func test_expanded_chevron_survives_a_hide_and_show() -> void:
 	assert_almost_eq(foldout._chevron.rotation, PI / 2.0, 0.001)
 
 
-## The chevron used to be sized before its expand mode was set, so the icon
-## texture's own 72 px won and the chevron hung over the title below the
+## The chevron is sized after its expand mode is set: sized before, the icon
+## texture's own 72 px would win and the chevron would hang over the title below the
 ## header. It must be CHEVRON_SIZE square, inside the header, left of the title.
 func test_chevron_is_small_and_sits_left_of_the_title() -> void:
 	var foldout := _foldout()
@@ -143,8 +143,8 @@ func test_finish_snaps_clip_to_laid_out_body_height() -> void:
 	assert_true(foldout.body.visible)
 
 
-## Opened past the foot of its scroll, the heading glides to the top of the view (critic r3 P2:
-## Sky > Advanced at 720p left only its first row in view, cut by the fade).
+## Opened past the foot of its scroll, the heading glides to the top of the view (else Sky >
+## Advanced at 720p leaves only its first row in view, cut by the fade).
 func test_opening_past_the_view_scrolls_the_heading_to_the_top() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size = Vector2(300, 200)

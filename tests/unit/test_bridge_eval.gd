@@ -91,11 +91,11 @@ func test_serializes_a_node_as_its_path_and_class() -> void:
 	assert_eq(value["type"], "Node")
 
 
-## The regression these guard: `truthy` used to be re-derived by the bridge from the serialized
-## `value`, where `Vector2.ZERO` is the non-empty Dictionary {"x": 0.0, "y": 0.0} and therefore
-## truthy -- the opposite of what GDScript says about the value itself. Truthiness is now computed
-## on the raw Variant before serialization, so a zero vector and the default Color must report false
-## while their own serialized forms are truthy Dictionaries.
+## The regression these guard: a `truthy` re-derived by the bridge from the serialized `value`
+## would call `Vector2.ZERO` truthy, since it serializes to the non-empty Dictionary
+## {"x": 0.0, "y": 0.0} -- the opposite of what GDScript says about the value itself. Truthiness is
+## computed on the raw Variant before serialization, so a zero vector and the default Color must
+## report false while their own serialized forms are truthy Dictionaries.
 func test_zero_vector_is_not_truthy() -> void:
 	# Spelled with the constructor, not `Vector2.ZERO`: Godot's Expression cannot resolve a built-in
 	# type's named constants and fails to parse that form. The Variant is identical either way.

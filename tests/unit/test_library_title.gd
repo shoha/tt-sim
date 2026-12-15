@@ -1,6 +1,6 @@
 extends GutTest
 
-## The library's pieces (cards library-title and title-coherent): the facts the map panel shows
+## The library's pieces: the facts the map panel shows
 ## (LibraryFacts), the grid's reveal of a selected card, the panel's actions per map and source,
 ## its picture's height (which the scroll bar never changes), its fields read as text, edited in
 ## place and saved through update_meta with Escape reverting, New map's Advanced (size and seed),
@@ -418,7 +418,7 @@ func test_the_date_fits_the_chip_line_or_takes_its_own() -> void:
 
 
 ## Disabled Generate (a refused size) keeps its words at 4.5:1 or better on the card's paper
-## (C6: words read at 4.5:1).
+## (UI_TASTE C6: words read at 4.5:1).
 func test_disabled_generate_words_read() -> void:
 	var card := NewMapCard.new()
 	add_child_autofree(card)

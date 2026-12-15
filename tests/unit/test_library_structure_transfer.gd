@@ -1,6 +1,6 @@
 extends "res://tests/unit/library_transfer_case.gd"
 
-## Structures in a multiplayer library transfer (card S3, docs/systems/library.md "Multiplayer"):
+## Structures in a multiplayer library transfer (docs/systems/library.md "Multiplayer"):
 ## a map's structure references are asked for like assets, the host's partial holds only the
 ## structures asked for (index cut to them, their recipes and tiles), the client checks every file
 ## before it keeps anything, a later request only EXTENDS the kept copy, and a hostile request or

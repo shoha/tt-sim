@@ -1,7 +1,7 @@
 extends GutTest
 
 ## A panel's staggered rows must be invisible before the first frame is drawn and only
-## then fade in with the panel: the pause menu used to arrive fully visible, vanish when
+## then fade in with the panel: a pause menu that arrived fully visible would vanish when
 ## UiMotion.stagger_in reset its rows after the panel fade, and animate in a second time.
 
 const PAUSE_SCENE := preload("res://scenes/states/paused/pause_overlay.tscn")

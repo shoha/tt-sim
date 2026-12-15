@@ -1,17 +1,17 @@
 extends GutTest
 
-## Regression test for the "stale lo-fi shader" bug: GameMap's lo-fi
+## Guards against a "stale lo-fi shader": GameMap's lo-fi
 ## ShaderMaterial (owned by VisualEffectsController) is a single persistent
 ## resource reused across every level loaded in a GameMap's lifetime -- unlike
 ## WorldEnvironment and the sun light, which are always fully reconfigured on
 ## every apply_level_environment() call regardless of override emptiness.
 ##
-## apply_level_environment() used to only call _game_map.apply_lofi_overrides()
-## when the level's lo-fi override dictionary was non-empty. Since
-## apply_lofi_overrides() only sets the keys present in the dict it's given, that
-## meant a level with no lo-fi values never touched the shared material at all -- so it kept
+## apply_level_environment() must not call _game_map.apply_lofi_overrides()
+## only when the level's lo-fi override dictionary is non-empty. Since
+## apply_lofi_overrides() only sets the keys present in the dict it's given, a level
+## with no lo-fi values would never touch the shared material at all -- so it would keep
 ## whatever a previous level (or a live edit-panel slider drag) last set,
-## instead of resetting to Constants.LOFI_DEFAULTS. The fix always calls
+## instead of resetting to Constants.LOFI_DEFAULTS. apply_level_environment() always calls
 ## apply_lofi_overrides() with a fully merged (defaults + this level's
 ## overrides) dictionary, so every key is explicitly reset every load.
 

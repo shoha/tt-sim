@@ -1,9 +1,9 @@
 extends GutTest
 
-## The Building tool's second UI round (topic building_ui2): the palette's filter chips and tile
-## measures (StructurePalette), the hint bar's keys and their fade (StructureHints), the live note
-## beside the ghost lot (StructureNote and the brush's cache), the hover card's words, and the
-## pane's chips and columns. docs/systems/structures.md "The tool".
+## The Building tool's UI: the palette's filter chips and tile measures (StructurePalette), the
+## hint bar's keys and their fade (StructureHints), the live note beside the ghost lot
+## (StructureNote and the brush's cache), the hover card's words, and the pane's chips and
+## columns. docs/systems/structures.md "The tool".
 
 const TEMP_SETTINGS := "user://test_building_ui2_settings.cfg"
 

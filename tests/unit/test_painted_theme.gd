@@ -1,6 +1,6 @@
 extends GutTest
 
-## The mix's material (themes/painted_theme_base.gd; the UI mix build, docs/THEME_GUIDE.md) against
+## The mix's material (themes/painted_theme_base.gd; docs/THEME_GUIDE.md) against
 ## docs/UI_TASTE.md: every role on both leaves (paper the sheet, glass the pebble), contrast for
 ## every text pair at the sizes used (C6: 4.5:1 for text, 3:1 for focus rings, tracks, segment
 ## rims and switches), the pebble's words checked on the parchment and over white, black and a
@@ -102,7 +102,7 @@ func test_every_interactive_type_has_the_offset_ring() -> void:
 
 
 ## Focus is ink as an offset double ring: a 2 px cream gap, then 2 px of ink, outside the
-## control. Never the fill, never a blue: round 9 ruled out blue state marks, and the ring
+## control. Never the fill, never a blue (state marks are not blue), and the ring
 ## tells focus from an ink selection by its shape.
 func test_focus_is_the_ink_offset_double_ring() -> void:
 	for theme: Theme in [paper, glass]:
@@ -114,7 +114,7 @@ func test_focus_is_the_ink_offset_double_ring() -> void:
 		var ring := theme.get_stylebox("focus", "Button") as FocusRingStyle
 		assert_eq(ring.ring_color, focus)
 		assert_eq(ring.gap_color, ThemeColors.SHEET, "a cream gap")
-		# UI mix card 2: 3 px of ink, so the ring holds 3:1 on a 1:1 crop at 720.
+		# 3 px of ink, so the ring holds 3:1 on a 1:1 crop at 720.
 		assert_eq(ring.ring_width, 3)
 		assert_eq(ring.gap_width, 1)
 		assert_eq(ring.expand_margin_left, 4.0, "the whole ring stands outside the control")
@@ -178,7 +178,7 @@ func test_selection_is_an_ink_fill_with_cream_words() -> void:
 			assert_gt(ratio, TEXT, "cream on %s: %.2f" % [fill, ratio])
 
 
-## One rule for a pick (round 4): a picked rail tool or tab is the ink pebble with a cream glyph
+## One rule for a pick: a picked rail tool or tab is the ink pebble with a cream glyph
 ## and key; a picked card or row wears an ink ring on its own edge over its rest fill, never a
 ## dark fill, and keeps its ink words.
 func test_a_small_pick_fills_with_ink_and_a_card_or_row_pick_is_a_ring() -> void:
@@ -197,7 +197,7 @@ func test_a_small_pick_fills_with_ink_and_a_card_or_row_pick_is_a_ring() -> void
 		assert_eq(row_picked.bg_color, row_rest.bg_color, "ListRow: no dark fill")
 		assert_eq(row_picked.border_color, ink, "ListRow: an ink ring")
 		assert_gte(row_picked.border_width_top, 2, "ListRow: a ring that reads")
-		# A card's and a picture tile's pick is the ring INSIDE the edge (round 3): its rest box
+		# A card's and a picture tile's pick is the ring INSIDE the edge: its rest box
 		# under an ink ring standing in from the edge, so it never reads as the focus ring outside.
 		for variation in ["Card", "PictureTile"]:
 			var rest := theme.get_stylebox("normal", variation) as StyleBoxFlat
@@ -206,7 +206,7 @@ func test_a_small_pick_fills_with_ink_and_a_card_or_row_pick_is_a_ring() -> void
 			assert_eq(picked.base.bg_color, rest.bg_color, "%s: no dark fill" % variation)
 			assert_eq(picked.ring_color, ink, "%s: an ink ring" % variation)
 			assert_gte(picked.ring_width, 2, "%s: a ring that reads" % variation)
-			# Round 4 (ruling 2): the 1 px rim, then a band of the fill 3 px wide, then the ring,
+			# The 1 px rim, then a band of the fill 3 px wide, then the ring,
 			# laid over the picture's frame by PickRingOverlay.
 			assert_gte(picked.ring_inset, 4, "%s: a band of fill outside the ring" % variation)
 			assert_true(picked.over_content, "%s: the ring over the picture" % variation)
@@ -314,8 +314,8 @@ func test_ticking_readouts_take_the_numeric_role() -> void:
 	assert_string_contains(meter, "_label.theme_type_variation = &\"CaptionNumeric\"")
 
 
-## One family (owner, board item 107): every role is Urbanist but the numeric roles (Inter, tnum),
-## at the chosen weights; titles the lighter set (item 108): wordmark 700, title 650, heading 600.
+## One family: every role is Urbanist but the numeric roles (Inter, tnum), at the chosen weights;
+## titles are the lighter set: wordmark 700, title 650, heading 600.
 func test_every_role_is_urbanist_at_its_weight() -> void:
 	var weights := {
 		Wordmark = 700, Title = 650, Heading = 600, Label = 500, Body = 500, Caption = 600,
@@ -337,10 +337,10 @@ func test_every_role_is_urbanist_at_its_weight() -> void:
 				assert_true(base in [load(URBANIST), load(INTER)], "%s %s" % [type, item])
 
 
-## Every figure is Inter's (card ui-type-digits): Urbanist's 1 read as an l at caption size, so
-## each Urbanist face is built on a file with no digits and carries Inter one step lighter behind
-## it, trimmed so a line with a digit keeps the face's line box. Shaping "F11 of 4" in any Urbanist
-## role takes the letters from Urbanist and the 1s and the 4 from Inter.
+## Every figure is Inter's: Urbanist's 1 read as an l at caption size, so each Urbanist face is
+## built on a file with no digits and carries Inter one step lighter behind it, trimmed so a line
+## with a digit keeps the face's line box. Shaping "F11 of 4" in any Urbanist role takes the
+## letters from Urbanist and the 1s and the 4 from Inter.
 func test_every_figure_in_an_urbanist_face_is_inter() -> void:
 	var kit := load(KIT)
 	var urbanist := load(URBANIST) as FontFile

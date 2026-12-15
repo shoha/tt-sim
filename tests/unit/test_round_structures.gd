@@ -1,9 +1,9 @@
 extends GutTest
 
-## Round and polygonal structures (styles integration card, 2026-10-28): the core library's regular
-## polygon starters (plan kind "round", the index entry's `sides` key), StructurePlacement's round
-## plans and size rules, StructureEdit's uniform-scale handles, the brush's ghost and the street
-## split's guard and region rules. Summary: docs/systems/structures.md "Round plans".
+## Round and polygonal structures: the core library's regular polygon starters (plan kind
+## "round", the index entry's `sides` key), StructurePlacement's round plans and size rules,
+## StructureEdit's uniform-scale handles, the brush's ghost and the street split's guard and
+## region rules. Summary: docs/systems/structures.md "Round plans".
 
 const ROUND_REFS: Array[String] = [
 	"core:roundhouse",

@@ -1,10 +1,10 @@
 extends GutTest
 
-## The plant landing's main-thread savings (card painter-plant-landing, from terraform-s2-cpu round
-## 8): a job shares its biome's rules and run() copies them on its worker, with the same rows as a
-## copy per job (ScatterRegen.own_rules); the painted trees' tables (PainterTreeTables) give a new
-## tree its own line at once and, once the worker pass lands, equal a whole synchronous build; and
-## closing the map while a pass waits for a pool thread never blocks the main thread.
+## The plant landing's main-thread savings: a job shares its biome's rules and run() copies them
+## on its worker, with the same rows as a copy per job (ScatterRegen.own_rules); the painted
+## trees' tables (PainterTreeTables) give a new tree its own line at once and, once the worker
+## pass lands, equal a whole synchronous build; and closing the map while a pass waits for a pool
+## thread never blocks the main thread.
 
 const BIOME := "temperate_forest_summer_s1"
 const WINDOW := Rect2(-12.0, -12.0, 24.0, 24.0)
@@ -102,10 +102,10 @@ func test_worker_tables_equal_a_whole_build_once_landed() -> void:
 	surfaces.release()
 
 
-## Card water-tiles-build W2f: a landing that moves rows only in height (the same XZ, species,
-## asset and age at a new height, so a new key: the live water drop's re-applied cells, the carved
-## bank) keeps their trees, re-placed in the same frame: each keeps its row, grown shape and seed,
-## and only its y changes. Nothing regrows, and a row the landing took out goes at once.
+## A landing that moves rows only in height (the same XZ, species, asset and age at a new height,
+## so a new key: the live water drop's re-applied cells, the carved bank) keeps their trees,
+## re-placed in the same frame: each keeps its row, grown shape and seed, and only its y changes.
+## Nothing regrows, and a row the landing took out goes at once.
 func test_a_landing_that_moves_rows_in_height_keeps_their_trees() -> void:
 	var scatter := _scatter()
 	var points := _grid(Vector2(1, 1), 3)
@@ -143,10 +143,9 @@ func test_a_landing_that_moves_rows_in_height_keeps_their_trees() -> void:
 	surfaces.release()
 
 
-## Card water-tiles-build W2d: a landing that moves rows to another tree (the same XZ at a new
-## height and a new scale, so a new key, seed and age) swaps their trees in one frame. No frame
-## draws a kept row without its tree, a row the landing took out goes at once, and only the new
-## trees are left.
+## A landing that moves rows to another tree (the same XZ at a new height and a new scale, so a
+## new key, seed and age) swaps their trees in one frame. No frame draws a kept row without its
+## tree, a row the landing took out goes at once, and only the new trees are left.
 func test_a_landing_that_moves_rows_never_leaves_a_kept_tree_missing() -> void:
 	var scatter := _scatter()
 	var points := _grid(Vector2(1, 1), 3)

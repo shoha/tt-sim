@@ -1,6 +1,6 @@
 extends GutTest
 
-## Rivers past the map edge (phase 6, P6-1): RiverExits (which ends leave the map and the
+## Rivers past the map edge: RiverExits (which ends leave the map and the
 ## course they run on), RiverExitMesh (the skirt's channel patch and the ribbon), the drawn
 ## course's storage (WaterBody.beyond, MapWaterIO) and the skirt that carries them
 ## (AuthoredTerrain, the opaque skirt shader, SkirtBackdrop).
@@ -173,7 +173,7 @@ func test_a_line_drawn_past_the_edge_is_split_and_kept_on_the_river() -> void:
 	)
 
 
-## The P6-2 perf build's ankle stream (run 1), released 0.36 m inside the right edge of a
+## A perf build's ankle stream, released 0.36 m inside the right edge of a
 ## 150 ft map: the render driver's Catmull-Rom through its points, ten pieces per span.
 func _perf_ankle_curve() -> PackedVector2Array:
 	var points := [Vector2(-8, -14), Vector2(4, -11), Vector2(14, -9), Vector2(22.5, -6)]

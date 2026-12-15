@@ -55,8 +55,9 @@ func test_a_real_sample_is_built() -> void:
 	assert_eq(screen.built_names(), PackedStringArray(["tri"]))
 
 
-## Freeing a sample's material at the hand-over waited 3.8 s for the pipelines the engine was
-## still specializing (perf audit S6): the session keeps them, the screen keeps no samples.
+## Freeing a sample's material at the hand-over would wait 3.8 s for the pipelines the engine is
+## still specializing (docs/PERFORMANCE.md audit S6): the session keeps them, the screen keeps no
+## samples.
 func test_the_samples_materials_outlive_the_screen() -> void:
 	var sample := _triangle_sample("tri")
 	var material: Material = sample.material
@@ -177,7 +178,7 @@ func test_the_bar_moves_through_the_drain_and_stops_short_of_done() -> void:
 
 
 ## The specialized pipelines DRAW asks for compile on the WorkerThreadPool afterwards; a map opened
-## before they were done froze for 4 s. DRAW finishes only once a task posted behind the pool's
+## before they are done freezes for 4 s. DRAW finishes only once a task posted behind the pool's
 ## queue has run. The pool is filled past its thread count with held tasks, so the probe waits.
 func test_draw_waits_for_the_pool_to_drain() -> void:
 	var release := [false]

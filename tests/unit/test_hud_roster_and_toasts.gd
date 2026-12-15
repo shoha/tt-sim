@@ -1,6 +1,6 @@
 extends GutTest
 
-## The gameplay HUD of card ui-hud: the token roster (what it lists, who sees what, select and
+## The gameplay HUD: the token roster (what it lists, who sees what, select and
 ## focus), the toast stack (a repeat joins its toast, the pointer pauses the clock, Reduce
 ## motion drops the slide), the idle fade of the hint bar, and the HUD's hit targets at 720p.
 
@@ -229,7 +229,7 @@ func test_the_card_holds_actions_only_and_the_header_has_no_add_button() -> void
 	assert_null(roster.find_child("AddTokenButton", true, false))
 
 
-## The roster's scroll bar is the handle alone, shown on hover (UI_TASTE 2026-10-10).
+## The roster's scroll bar is the handle alone, shown on hover (docs/UI_TASTE.md).
 func test_the_roster_scroll_bar_is_the_fading_handle() -> void:
 	var roster := _roster([_token("Wren", "a")])
 	await wait_frames(1)
@@ -317,8 +317,8 @@ func test_the_roster_stays_left_of_the_board_center_at_720p() -> void:
 
 
 ## Thirty tokens scroll inside the drawer and its card stays on screen: the panel never grows
-## past the height it was given (a wrapping label's transient minimum once pushed the card off
-## the bottom edge, found in the first capture).
+## past the height it was given (a wrapping label's transient minimum would push the card off
+## the bottom edge).
 func test_thirty_tokens_scroll_and_the_card_stays_in_the_drawer() -> void:
 	var tokens: Array = []
 	for i in 30:

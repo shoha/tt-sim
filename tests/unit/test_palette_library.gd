@@ -3,8 +3,8 @@ extends GutTest
 ## PaletteLibrary (utils/palette_library.gd) against docs/ASSET_PIPELINE.md section 9, and
 ## the seam from a palette through ScatterGlbUtils.build_scatter().
 ##
-## No palette binary is committed yet (the treecube build that makes the golden fixture
-## does not exist), so before_all builds a small palette on the fly: three GLBs written by
+## No palette binary is committed for this file (test_palette_builtin.gd checks the shipped
+## one), so before_all builds a small palette on the fly: three GLBs written by
 ## GLTFDocument and a matching palette.json under user://. The package is a birch biome on
 ## purpose: WindFoliage.classify_category() would call its grass "tree" because the id
 ## contains "birch", so the explicit manifest category is what these tests observe.
@@ -437,7 +437,7 @@ func test_cliff_and_scree_surfaces_with_the_wrong_role_or_absent_warn_and_fall_b
 
 
 ## _valid_document() plus a moss ground surface, a second built surface, and the biome's
-## ground accents and path surfaces (contract section 9, 2026-09-27).
+## ground accents and path surfaces (contract section 9).
 func _document_with_accents() -> Dictionary:
 	var document := _valid_document()
 	document.surfaces["moss"] = _surface("moss", "moss", "ground", 2.0)

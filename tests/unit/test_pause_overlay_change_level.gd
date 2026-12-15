@@ -7,8 +7,8 @@ extends GutTest
 const SCENE := preload("res://scenes/states/paused/pause_overlay.tscn")
 
 
-## Pause > Change map and its level picker are gone: the room drawer's Move the table here
-## replaces them.
+## Pause has no Change map and no level picker: the room drawer's Move the table here is the way
+## to change the map.
 func test_there_is_no_change_map() -> void:
 	var overlay = SCENE.instantiate()
 	add_child_autofree(overlay)

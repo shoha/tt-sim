@@ -108,8 +108,8 @@ func test_check_and_color_slots() -> void:
 	assert_signal_emitted_with_parameters(row, "toggled", [false])
 
 
-## The swatch shows its color (ui-play-polish-3 r2 P1-a: Button's side pads left the picker's
-## own color rect 0 px wide, an empty pill): the fill covers the swatch inside its rim.
+## The swatch shows its color (Button's side pads would leave the picker's own color rect 0 px
+## wide, an empty pill): the fill covers the swatch inside its rim.
 func test_a_color_swatch_shows_its_color_inside_its_rim() -> void:
 	var row := PropertyRow.new()
 	row.label = "Background"
@@ -202,7 +202,7 @@ func test_a_toggle_rows_slider_is_off_with_its_check_and_its_line_is_plain() -> 
 
 ## An off toggle row's words under its slider (Fog's Thin and Thick) take the one "off" ink every
 ## card uses, the disabled Drop bridge tile's (TEXT_OFF's paper token), unfaded, so they hold 4.5:1
-## on the card and on the parchment (critic r9 P1: a faded soft ink read 2.5:1 and below).
+## on the card and on the parchment (a faded soft ink reads 2.5:1 and below).
 func test_an_off_rows_words_take_the_off_ink_at_text_contrast() -> void:
 	var box := VBoxContainer.new()
 	box.size = Vector2(300, 200)

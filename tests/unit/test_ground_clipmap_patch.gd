@@ -1,6 +1,6 @@
 extends GutTest
 
-## What the ground clipmap rebakes after a change (card clipmap4): a restamp of the look's grass
+## What the ground clipmap rebakes after a change: a restamp of the look's grass
 ## masses announces the rectangle of the masses that changed (a sun change still bakes whole), a
 ## Paint stroke's closing re-plan emits no edit, and the clipmap patches those rectangles, draws a
 ## strip in parts and frees its strip viewports when idle.

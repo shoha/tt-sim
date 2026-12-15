@@ -279,7 +279,7 @@ func _process_host() -> void:
 				_set_phase("a_load")
 		"a_load":
 			# A spawn that reaches the client before it has switched to the table is lost
-			# (seen once, 2026-10-10), so Hero waits for the client's table_loaded report.
+			# (seen once), so Hero waits for the client's table_loaded report.
 			if _table_up(MAP_A) and _client_table_loaded:
 				_host_place_hero()
 		"a":

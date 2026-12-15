@@ -1,6 +1,6 @@
 extends GutTest
 
-## The terrain response fields of a rule (step S12a): `slope_min_deg` and `response` through the
+## The terrain response fields of a rule: `slope_min_deg` and `response` through the
 ## whole library chain: the contract's table and curve check, the reader (errors and warnings),
 ## the biome compiler (carried only when present) and the lenient palette validator (a bad axis
 ## warns and is dropped, y is clamped, points are sorted). The engine side is

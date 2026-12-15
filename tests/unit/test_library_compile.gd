@@ -42,7 +42,7 @@ const CACHE_WRITER := "surface_cache.gd"
 ## the user's libraries folder, and only the folders that carry its own record file. It does not
 ## decide what is installed or served (the registry scans those folders as any user library).
 const RECEIVED_STORE := "library_from_host.gd"
-## The import step (S6) reads the player's import source, writes and empties the quarantine
+## The import step reads the player's import source, writes and empties the quarantine
 ## folder, moves a staged library into place and deletes one the player removed. It never
 ## DISCOVERS libraries: nothing there decides what is installed, the registry still does.
 ## SafeDelete is the one recursive delete of all of them: it removes a marked folder inside a
@@ -276,8 +276,8 @@ func test_role_habit_and_weight_survive_validation_and_library_does_not() -> voi
 	assert_eq(acacia["role"], "canopy_tree")
 	assert_eq(acacia["habit"], {"water": "", "charred": false})
 	assert_eq(acacia["library"], "core")
-	# validate_palette is a whitelist: since S2 it keeps role, habit and weight (the scatter code
-	# reads habit); `library` is still dropped until a step reads it.
+	# validate_palette is a whitelist: it keeps role, habit and weight (the scatter code reads
+	# habit); `library` is dropped.
 	var served: Dictionary = PaletteLibrary.validate_palette(compiled["palette"])["palette"]
 	var kept := {}
 	for rule: Dictionary in served["biomes"][0]["species"]:

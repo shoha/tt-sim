@@ -1,6 +1,6 @@
 extends GutTest
 
-## The pour of a new waterfall (PainterFallLanding, card fall-pour): its timing, and that a land
+## The pour of a new waterfall (PainterFallLanding): its timing, and that a land
 ## without a new fall makes no landing look.
 
 const TOP := 10.0
@@ -83,8 +83,8 @@ func test_a_land_without_a_new_fall_makes_no_landing_look() -> void:
 
 
 func test_a_snapped_pour_reveals_the_ground_with_the_water() -> void:
-	# Card river-snapground: the pour drives the ground grid's gr_* uniforms with its own front and
-	# bloom, and turns them off when it ends (the settled ground is the derive's).
+	# The pour drives the ground grid's gr_* uniforms with its own front and bloom, and turns them
+	# off when it ends (the settled ground is the derive's).
 	var map := Node3D.new()
 	add_child_autofree(map)
 	var water := ShaderMaterial.new()

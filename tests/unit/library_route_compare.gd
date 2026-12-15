@@ -1,6 +1,6 @@
 extends RefCounted
 
-## What the package route and the library route must agree on, for the row-parity tests (step S5).
+## What the package route and the library route must agree on, for the row-parity tests.
 ## A snapshot is taken of whatever palette is currently cached under a root: per runtime biome its
 ## palette entry (without the rules), its rules (as the scatter code reads them), and the scatter
 ## rows at a fixed seed over a fixed square as {asset id: "count:md5"}; plus the assets table.

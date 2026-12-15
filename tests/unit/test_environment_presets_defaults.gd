@@ -1,8 +1,7 @@
 extends GutTest
 
 ## Regression tests for EnvironmentPresets.PROPERTY_DEFAULTS -- the clean/simple
-## baseline used by any map with no embedded WorldEnvironment (see
-## docs/superpowers/specs/2026-08-08-lighting-rendering-defaults-design.md).
+## baseline used by any map with no embedded WorldEnvironment.
 ## Pins the specific values the design settled on so a future change to the
 ## defaults is a deliberate, visible diff here rather than a silent drift.
 

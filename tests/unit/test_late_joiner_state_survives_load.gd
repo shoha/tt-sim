@@ -4,9 +4,9 @@ extends GutTest
 ## a full state that lands inside the loader's pre-clear yield is wiped by its
 ## clear_level(), and a state the host holds for the table-loaded report survives.
 ##
-## Before 2026-10-09 the host sent a late joiner's state on the client's receipt ACK, about
-## two frames after the level data, which is the first case: every late joiner lost the
-## table's tokens and avatars. The second case runs LateJoinerSync's real hold in the same
+## A host that sent a late joiner's state on the client's receipt ACK, about two frames after
+## the level data, would be the first case: every late joiner would lose the table's tokens
+## and avatars. The second case runs LateJoinerSync's real hold in the same
 ## process, with the transport replaced by direct calls: the report is table_loaded emitted
 ## on level_loading_completed (LevelFlow._on_level_loading_completed calls
 ## NetworkManager.report_table_loaded there), and the send is
@@ -88,7 +88,7 @@ func _deliver_state(_peer_id: int = PEER) -> void:
 
 func test_a_state_landing_inside_the_loader_yield_is_wiped() -> void:
 	_controller.play_level(_level())
-	# The old order: the receipt ACK's round trip, then the state, inside the yield.
+	# The receipt ACK's order: the ACK's round trip, then the state, inside the yield.
 	await wait_process_frames(1)
 	_deliver_state()
 	assert_eq(GameState.get_token_count(), 1, "the state landed")

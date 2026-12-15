@@ -1,7 +1,7 @@
 extends GutTest
 
-## The build-hitch pass (topic hitches, docs/PERFORMANCE.md "Build hitches, round 1"): the speed-ups
-## must not change an output. The decor triangle count read from the index length equals the one
+## The build-hitch speed-ups (docs/PERFORMANCE.md "Build hitches, round 1") must not change an
+## output. The decor triangle count read from the index length equals the one
 ## read from a copy of the arrays, the cached exposure table of a stroke equals a fresh one (and so
 ## does the paint it lays), and a refresh of the settlement layer over an unchanged ground leaves
 ## the standing rows and the counters as they were, while a changed ground stands them again.

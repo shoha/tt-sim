@@ -2,9 +2,8 @@ extends GutTest
 
 ## Unit tests for LevelEnvironmentManager.apply_rendering_toggles() -- the
 ## global SSAO/SSR/SDFGI settings' write path onto the live WorldEnvironment.
-## See docs/superpowers/specs/2026-08-11-global-rendering-toggles-design.md.
 ## The Look is pinned to Classic: the painted pipeline owns the ambient and tonemap rows these
-## read back (painter-default-flip made Painted the default).
+## read back (Painted is the default look).
 
 var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
 

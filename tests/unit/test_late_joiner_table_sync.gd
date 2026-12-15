@@ -1,10 +1,9 @@
 extends GutTest
 
 ## Host side of the late-joiner sync (LateJoinerSync): the full state is held until the
-## peer reports its table loaded, never sent before, and sent once after. Until 2026-10-09
-## the host sent it on the client's receipt ACK, which landed inside the client loader's
-## pre-clear yield and was wiped (test_late_joiner_state_survives_load.gd shows the client
-## half).
+## peer reports its table loaded, never sent before, and sent once after. A state sent on the
+## client's receipt ACK would land inside the client loader's pre-clear yield and be wiped
+## (test_late_joiner_state_survives_load.gd shows the client half).
 ##
 ## send_state_once_table_loaded() takes the send as a Callable, so a spy stands in for
 ## NetworkStateSync.send_full_state_to_peer (whose RPC needs a real peer). NetworkManager is
@@ -43,7 +42,7 @@ func _on_late_joiner_connected(peer_id: int) -> void:
 
 func test_state_is_held_until_the_table_loaded_report_then_sent_once() -> void:
 	LateJoinerSync.send_state_once_table_loaded(PEER, _send_spy)
-	# Well past the old receipt ACK's two frames: a client still loading reports nothing.
+	# Well past a receipt ACK's two frames: a client still loading reports nothing.
 	await wait_process_frames(10)
 	assert_eq(_sent, [], "no state before the peer reports its table loaded")
 	assert_eq(_joined, [], "late_joiner_connected waits for the send")
@@ -105,7 +104,7 @@ func test_a_peer_that_never_reports_gets_the_state_after_the_timeout() -> void:
 
 func test_the_timeout_tolerates_a_slow_download() -> void:
 	# A 20 MB map takes about 13 s per peer at Steam's 1 MB/s, and peers joining together
-	# share the host's upload; the old 5 s ACK timeout would have sent mid-load.
+	# share the host's upload; a 5 s ACK timeout would send mid-load.
 	assert_gte(LateJoinerSync.TABLE_LOADED_TIMEOUT, 120.0)
 
 

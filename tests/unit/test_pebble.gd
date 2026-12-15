@@ -31,9 +31,9 @@ func test_a_pebble_is_forty_tall_and_fits_its_words() -> void:
 	assert_eq(pebble.theme_type_variation, &"Pebble")
 
 
-## Round 2's gallery: a Primary and a Picked pebble cut their words ("Start pl...") once _draw gave
-## the words their bolder variation, since the label emits theme_changed before its font cache
-## updates; the pebble refits after it (deferred).
+## A Primary and a Picked pebble would cut their words ("Start pl...") once _draw gave the words
+## their bolder variation, since the label emits theme_changed before its font cache updates; the
+## pebble refits after it (deferred).
 func test_bolder_words_never_cut_once_drawn() -> void:
 	var row := HBoxContainer.new()
 	_root.add_child(row)
@@ -124,7 +124,7 @@ func test_the_variations_keep_a_pebble_at_rest_and_a_small_contact_shadow() -> v
 			var rest := theme.get_stylebox("normal", variation) as StyleBoxFlat
 			assert_eq(rest.corner_radius_top_left, 20, "%s is a pill" % variation)
 			assert_lte(rest.shadow_size, 4, "%s: a tight contact shadow, no halo" % variation)
-			# The one disabled form (round 3): hollow, flat, only the pebble's faint rim.
+			# The one disabled form: hollow, flat, only the pebble's faint rim.
 			var off := theme.get_stylebox("disabled", variation) as StyleBoxFlat
 			assert_eq(off.border_width_top, 2, "%s disabled keeps the pebble's rim" % variation)
 			assert_eq(off.border_color, ThemeColors.PEBBLE_SHADOW, "%s: the faint rim" % variation)

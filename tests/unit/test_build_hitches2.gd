@@ -1,17 +1,16 @@
 extends GutTest
 
-## Build hitches, round 2 (topic hitches2, docs/PERFORMANCE.md "Build hitches, round 2"): the
-## take-back's per-sample walk reads and writes bytes in place instead of building arrays per
-## sample, and must give exactly the bytes the array version gave. The reference below is that
-## version (SettlementUnpaint before hitches2, over SurfaceEntries.read_sample and write_sample),
-## run on the same random samples.
+## Build hitches (docs/PERFORMANCE.md "Build hitches, round 2"): the take-back's per-sample walk
+## reads and writes bytes in place instead of building arrays per sample, and must give exactly
+## the bytes the array version gives. The reference below is that version (SettlementUnpaint's
+## walk over SurfaceEntries.read_sample and write_sample), run on the same random samples.
 
 const CHANNELS := MapDocument.SURFACE_CHANNELS
 const ENTRIES := MapDocument.SURFACE_ENTRIES
 const SAMPLES := 4000
 
 
-## The array version of SettlementUnpaint._unpaint_sample (hitches round 1), on bare planes.
+## The array version of SettlementUnpaint._unpaint_sample, on bare planes.
 static func _reference_sample(
 	planes: PackedByteArray,
 	laid_planes: PackedByteArray,

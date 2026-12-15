@@ -1,12 +1,12 @@
 extends GutTest
 ## The scatter and the kept rocks after a river's stroke are a function of the finished map, not of
-## how the stroke was drawn (card scatter-after-stroke, 2026-12-07). Over a forest strip with the
-## film's Sculpt Tier outline (test_terra_river_keep's c stroke: pressed on the tier, drawn down to
-## the meadow), the same river is drawn four ways: one release of the whole line, and held at one
-## pointer sample a frame, two a frame and one every two frames. After each settles, the terrain
-## digest, the river's levels, the scatter's rows and the props (the rocks RockKeep kept) agree
-## across the ways; every kept rock is its start row snapped onto the finished heights (applied
-## once: a held release drops its drowned rows, ScatterHide.drop_all, and the snap after it used to
+## how the stroke was drawn. Over a forest strip with the film's Sculpt Tier outline
+## (test_terra_river_keep's c stroke: pressed on the tier, drawn down to the meadow), the same
+## river is drawn four ways: one release of the whole line, and held at one pointer sample a
+## frame, two a frame and one every two frames. After each settles, the terrain digest, the
+## river's levels, the scatter's rows and the props (the rocks RockKeep kept) agree across the
+## ways; every kept rock is its start row snapped onto the finished heights (applied once: a held
+## release drops its drowned rows, ScatterHide.drop_all, and the snap after it would otherwise
 ## take the drawn, already snapped rows as its start and tilt and bed every rock twice); and the
 ## incrementally kept scatter equals a full regeneration of the finished document.
 
@@ -54,10 +54,10 @@ func test_a_river_drawn_any_way_keeps_the_same_rocks_and_scatter() -> void:
 		await _draw(int(WAYS[way]))
 		assert_true(await _settle(), "%s: the release settles" % way)
 		var inc := _snapshot()
-		# Card river-ship: KNOWN GAP under the continuous river (the default since then): no way keeps a
-		# rock here (0 props, all four ways), so the rocks' agreement below is vacuous. Pending until a
-		# card finds whether RockKeep should keep rocks on the profile's carve; the scatter rows still
-		# agree across the ways.
+		# KNOWN GAP under the continuous river (the default): no way keeps a rock here (0 props, all
+		# four ways), so the rocks' agreement below is vacuous. Pending until it is decided whether
+		# RockKeep should keep rocks on the profile's carve; the scatter rows still agree across
+		# the ways.
 		if inc.props.is_empty():
 			pending("river-ship known gap: %s kept no rock" % way)
 		else:

@@ -1,6 +1,6 @@
 extends GutTest
 
-## Regression test for the late-joiner level-data snapshot patch.
+## The late-joiner level-data snapshot follows live visual-settings edits.
 ##
 ## NetworkManager._current_level_dict is the level snapshot replayed via
 ## broadcast_level_data() to clients that connect after a level is already
@@ -11,8 +11,8 @@ extends GutTest
 ## until the next full level broadcast. This mirrors the existing precedent in
 ## test_network_manager_security.gd
 ## (test_late_joiner_snapshot_reflects_live_visual_settings_edit) but targets
-## the sun specifically (missing until this fix), plus a generalized check
-## across every key GameplayMenuController actually broadcasts.
+## the sun specifically, plus a generalized check across every key
+## GameplayMenuController actually broadcasts.
 ##
 ## NetworkManager is a live autoload, not a doubled instance (see
 ## test_network_manager_security.gd's header comment for why -- GUT's
@@ -63,9 +63,8 @@ func test_late_joiner_snapshot_reflects_live_sun_settings_edit() -> void:
 ## GameplayMenuController broadcasts these exact keys (see its
 ## _on_edit_*_changed handlers and _on_edit_save_requested) -- every one of
 ## them needs a corresponding branch in LevelVisualState.patch_level_dict(), or a
-## late joiner sees a stale value for whichever key was forgotten. This
-## generalizes the regression beyond the sun alone: an identical gap for any of
-## these keys would have the same symptom.
+## late joiner sees a stale value for whichever key was forgotten. The sun is
+## not the only key: a gap for any of these keys has the same symptom.
 func test_patch_current_level_dict_mirrors_every_broadcast_visual_settings_key() -> void:
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
 	NetworkManager._current_level_dict = {"level_folder": "sectest_level"}

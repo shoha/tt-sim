@@ -1,6 +1,6 @@
 extends GutTest
 
-## The index-based ground's pure tables (GroundLayers, card G1 of the ground-layers build):
+## The index-based ground's pure tables (GroundLayers):
 ## the per-map layer list (stable append across edits, compaction on load, the overflow
 ## past MAX_LAYERS), the per-biome routing table, painted index table, per-layer flags and
 ## tiles. Pure data: no palette, no textures; surface names, roles and colors are made up.

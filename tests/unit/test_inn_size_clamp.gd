@@ -1,6 +1,6 @@
 extends GutTest
 
-## The coaching inn stops at its style limits (check G4, 2026-10-31): its index row (min_side_m 9,
+## The coaching inn stops at its style limits: its index row (min_side_m 9,
 ## max_side_m 24, max_area_m2 330, default 14 x 12) is the range, an undersized or oversized
 ## footprint clamps to a legal size, and every clamped footprint builds valid, both through
 ## StructurePlacement and through the Buildings brush's drag.

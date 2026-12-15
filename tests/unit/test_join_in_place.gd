@@ -1,9 +1,9 @@
 extends GutTest
 
 ## Join in place and Resume, Root's side (SessionFlow, Root): a join from the title reports its
-## progress and failure for the card in W3 words, going back drops it, and the title's Resume
-## reaches SessionKeeper.resume(). tests/net/enet_session_room.gd joins through the card between
-## real peers; test_play_together_card.gd covers the card itself.
+## progress and failure for the card in W3 words (docs/UI_TASTE.md), going back drops it, and
+## the title's Resume reaches SessionKeeper.resume(). tests/net/enet_session_room.gd joins
+## through the card between real peers; test_play_together_card.gd covers the card itself.
 
 const RootScript := preload("res://scenes/root.gd")
 const SESSION_ID := "_join_in_place_resume"

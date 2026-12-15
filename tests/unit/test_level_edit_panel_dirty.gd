@@ -113,7 +113,7 @@ func test_a_badged_item_names_the_unsaved_look_in_its_tooltip() -> void:
 
 
 ## With nothing changed there is nothing to save or revert, so the foot is away and no fill
-## shows (C5); the first change brings it in with Save look the one Primary and Revert look
+## shows (UI_TASTE C5); the first change brings it in with Save look the one Primary and Revert look
 ## quiet, and saving or reverting (mark_clean) takes it away again.
 func test_the_foot_shows_only_while_a_change_stands() -> void:
 	assert_false(_panel._foot.visible, "a clean drawer has no foot")
@@ -129,7 +129,7 @@ func test_the_foot_shows_only_while_a_change_stands() -> void:
 	assert_true(_panel._foot.visible, "the next change brings it back")
 
 
-## Revert look is the old Cancel: it asks the controller to put the look back and close.
+## Revert look is the drawer's cancel: it asks the controller to put the look back and close.
 func test_revert_look_requests_the_revert() -> void:
 	watch_signals(_panel)
 	_panel.sun_pane._on_energy_changed(0.7)

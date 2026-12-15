@@ -3,12 +3,10 @@ extends RefCounted
 ## The golden digest of every shipped biome's generated rows (test_scatter_mass.gd): each biome of
 ## the served palette (the core library) generated at GOLDEN_SEED over a square of GOLDEN_HALF_M
 ## with a varying painted density, and per asset id its row count and the MD5 of its rows' bytes.
-## FIXTURE was written from main's code path (94e18825) and re-pinned for treecube's palette
-## twice; at step S10 (2026-10-25) it was re-pinned from the shipped core library (dump(), after
-## test_library_row_parity.gd had proved the library's rows equal the plantgen package route's
-## from tests/fixtures/library_core_golden.json). Re-pin only after a change that moves rows on
-## purpose. The digests are Windows' bytes (other platforms differ in the last bit), so the test
-## runs there only.
+## FIXTURE is pinned from the shipped core library (dump()); test_library_row_parity.gd proves the
+## library's rows equal the plantgen package route's from tests/fixtures/library_core_golden.json.
+## Re-pin only after a change that moves rows on purpose. The digests are Windows' bytes (other
+## platforms differ in the last bit), so the test runs there only.
 
 const GOLDEN_SEED := 1234
 const GOLDEN_HALF_M := 12.0

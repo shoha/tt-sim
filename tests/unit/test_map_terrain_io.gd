@@ -1,7 +1,7 @@
 extends GutTest
 ## The terrain section of map.ttmap (MapTerrainIO, format 6): the round trip bit for bit
 ## (primitives and digest) through the section, the map document and a file; the format choice
-## (6 only with a section, 4 or 5 as before without one); the refusals of a hostile section
+## (6 only with a section, 4 or 5 without one); the refusals of a hostile section
 ## (truncated, over a cap, NaN, unknown kind, reserved flag, newer version); the snapshot's
 ## copy-on-write; and the fingerprint key. Section bytes are built by hand with _section so each
 ## field can be broken alone.
@@ -26,7 +26,7 @@ func _small() -> TerraDoc:
 
 ## Section bytes from parts: `prims` is [[id, kind, flags, floats(Array), float count or -1]],
 ## `kinds` [[id, name]]; `count` -1 is prims.size(). Version 2: an empty surface table after the
-## kinds (card terraform-p2-paint-path).
+## kinds.
 func _section(
 	prims: Array, kinds: Array, version := MapTerrainIO.VERSION, next_id := 100, count := -1
 ) -> PackedByteArray:

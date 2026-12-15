@@ -1,6 +1,6 @@
 extends GutTest
 
-## LandformGrowth (big and long maps, 2026-10-09): a square map of 250 ft or less has no room
+## LandformGrowth (big and long maps): a square map of 250 ft or less has no room
 ## and grows nothing, a big or long map has room; a long map's linear landforms turn along
 ## it, its hill and lake move toward an end and its terraces spread; a wide map's frames take
 ## each seed's own heading, so neighboring seeds stand apart; the extras are drawn
@@ -194,9 +194,9 @@ func test_open_ground_is_painted_with_the_biomes_meadow_surface() -> void:
 	assert_eq(_weight(doc, slot, Vector2(8.0, 9.0)), 0, "nothing past the warped outline")
 
 
-## Round 3 (2026-10-09): the greening runs on every map, not only one with room, and the edge
-## band is greened too. Changed assertions: the 250 ft square is now painted like the long map
-## (was: no surface at all), and the map edge is all meadow (was: nothing on the feather).
+## The greening runs on every map, not only one with room, and the edge band is greened too: the
+## 250 ft square is painted like the long map (a surface everywhere), and the map edge is all
+## meadow (the feather is painted as well).
 func test_thin_cover_and_the_edge_are_greened_on_every_map() -> void:
 	var surface := LandformPlacement.meadow_surface(BIOME)
 	if surface == "":
@@ -299,8 +299,8 @@ func test_wide_hills_and_lakes_stand_toward_any_side_and_draw_their_wood() -> vo
 
 
 func test_a_wide_map_takes_each_seeds_own_heading() -> void:
-	# 2026-10-10: the frame's eight headings gave seeds 1, 4 and 7 the same 315 in every
-	# landform at 200 and 250 ft. Seeds 1-6 now stand apart as the camera sees them: a line
+	# The frame's eight headings alone would give seeds 1, 4 and 7 the same 315 in every
+	# landform at 200 and 250 ft. Seeds 1-6 stand apart as the camera sees them: a line
 	# (the terraces' fall, a valley) at least 15 degrees on screen, a gorge 5 within its 32.5
 	# either side of level (60 on the ground, clear of the camera's diagonal), a lake 8 m.
 	var wide := _doc(Vector2i(50, 50))

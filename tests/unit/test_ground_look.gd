@@ -1,8 +1,8 @@
 extends GutTest
 
 ## The ground look as uniforms (GroundLookUniforms) and its bake owner (GroundLookBake): a biome's
-## merged look gives back round 20's uniforms, a map whose biomes carry no look leaves every gate
-## off, and a map of several biomes gives each its own slot and values.
+## merged look gives back the uniforms frozen in the FIXTURE, a map whose biomes carry no look
+## leaves every gate off, and a map of several biomes gives each its own slot and values.
 
 const FIXTURE := "res://tests/fixtures/ground_look_r20_grassland.json"
 const TAIGA := "boreal_taiga_summer_s1"
@@ -113,14 +113,14 @@ func test_material_params_are_typed_and_split() -> void:
 		assert_false(tuft.has(absent), "%s is not the grass's" % absent)
 
 
-## Card 3c: round 20's probes set the light reference, the tuft reference and the accent tint
-## on the ground and the grass (spatial materials) as a Color, which Godot converts from sRGB to
-## linear there; the bake (canvas) and the rim color (a plain vector) took their values raw.
-## Parity with round 20's frames needs the same values on the GPU.
+## The light reference, the tuft reference and the accent tint are set on the ground and the grass
+## (spatial materials) as a Color, which Godot converts from sRGB to linear there; the bake
+## (canvas) and the rim color (a plain vector) take their values raw. The frozen look's frames
+## need the same values on the GPU.
 func test_spatial_colors_reach_the_gpu_as_round_20s_did() -> void:
 	var look := _look(_fixture().ground_look)
 	var ref := Color(0.2711, 0.3928, 0.0485)
-	# What round 20's grass and ground got for grassland's reference (logged in the 3c run).
+	# What the frozen look's grass and ground get for grassland's reference.
 	var r20_ref := Vector3(0.059736, 0.127878, 0.003802)
 	var gpu := GroundLookUniforms.as_r20_spatial(ref)
 	for i in 3:
@@ -258,7 +258,7 @@ func test_a_loaded_levels_first_dab_redraws_its_masses_into_the_kept_stamps() ->
 
 
 ## The painted trees' nodes are skipped by the mass collect (their first read was a GPU readback,
-## 27 ms a node, card painter-path-release), and the sums are the same as reading them: a tree's
+## 27 ms a node), and the sums are the same as reading them: a tree's
 ## instances (PainterTreePack.add_instances) are never anchored.
 func test_the_mass_collect_skips_painted_trees_with_the_same_sums() -> void:
 	var level := Node3D.new()
@@ -419,7 +419,7 @@ func test_the_bake_shader_is_warmed() -> void:
 
 
 ## The warm-up draws the bakes' canvas pipelines once in a viewport of the bakes' own format, so a
-## map's first bake does not compile them (197 and 82 ms cold, card viewdraw).
+## map's first bake does not compile them (197 and 82 ms cold).
 func test_the_warm_viewport_draws_what_the_bakes_draw() -> void:
 	var warm := GroundLookBake.warm_viewport()
 	var bake := GroundLookBake.bake_viewport("LookBake0")
