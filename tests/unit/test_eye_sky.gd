@@ -9,13 +9,8 @@ var _sky: EyeSky
 
 
 func before_each() -> void:
-	EyeSky.enabled = true
 	_sky = EyeSky.new()
 	_sky.set_map("temperate_forest_summer_s1", 5)
-
-
-func after_each() -> void:
-	EyeSky.enabled = true
 
 
 func _flat_env() -> Environment:
@@ -191,14 +186,6 @@ func test_a_biome_change_while_installed_repaints_the_fog_color() -> void:
 	_sky.sync(env, SUN)
 	var fallback: Color = StreetSkyLook.look_for("no_such_biome_anywhere")["foot_color"]
 	assert_eq(env.fog_light_color, fallback, "an unknown biome takes the default look")
-
-
-func test_disabled_does_nothing() -> void:
-	EyeSky.enabled = false
-	var env := _flat_env()
-	_sky.sync(env, SUN)
-	assert_false(_sky.is_active())
-	assert_eq(env.background_mode, Environment.BG_COLOR)
 
 
 func test_the_skirt_fades_to_the_foot_color_under_the_painted_sky() -> void:
