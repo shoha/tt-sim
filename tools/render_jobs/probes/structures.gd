@@ -187,15 +187,16 @@ static func _many(base: Node, step: Dictionary) -> String:
 	)
 
 
-## (struct_perf) `count` structures of the served core library in turn (each at its default size, its
-## own seed and yaw) on a square grid `spacing` m apart, then the cost of laying them: the time to
-## queue every build, the time until the last lands, and what the nodes hold (mesh instances, unique
-## materials, triangles, collision faces).
+## (struct_perf) `count` structures of the served core library in turn (each at its default
+## size, its own seed and yaw) on a square grid `spacing` m apart, then the cost of laying them:
+## the time to queue every build, the time until the last lands, and what the nodes hold (mesh
+## instances, unique materials, triangles, collision faces).
 ##
-## (struct_perf2) Action `load_build` {count, mode}: builds the same `count` structures as a load does
-## (StructureGeometry.build of a document, without laying them through the editor), mode "seq" one
-## after another or "par" as a worker group, and reports the time, the static memory peak since the
-## process began (run one mode per job) and a digest of every result, to compare the two modes.
+## (struct_perf2) Action `load_build` {count, mode}: builds the same `count` structures as a
+## load does (StructureGeometry.build of a document, without laying them through the editor),
+## mode "seq" one after another or "par" as a worker group, and reports the time, the static
+## memory peak since the process began (run one mode per job) and a digest of every result, to
+## compare the two modes.
 static func _load_build(base: Node, step: Dictionary) -> String:
 	var editor := _editor(base)
 	if editor == null:
@@ -231,7 +232,10 @@ static func _load_build(base: Node, step: Dictionary) -> String:
 	# What a load then does: makes the nodes (ArrayMeshes, collision) and seeds the parts cache.
 	var nodes := AuthoredStructures.create(doc, built)
 	var text := (
-		"load_build %s: %d structures (%d refused) in %.0f ms, with nodes static %.0f MB peak %.0f MB, digest %d"
+		(
+			"load_build %s: %d structures (%d refused) in %.0f ms,"
+			+ " with nodes static %.0f MB peak %.0f MB, digest %d"
+		)
 		% [
 			mode,
 			count,
@@ -316,7 +320,11 @@ static func _village(base: Node, step: Dictionary) -> String:
 							(shape.shape as ConcavePolygonShape3D).get_faces().size() / 3
 						)
 	return (
-		"village laid %d of %d: queue %.0f ms (main), flush wait %.0f ms; %d nodes, %d mesh instances, %d unique meshes, %d unique materials, %d triangles, %d collision faces"
+		(
+			"village laid %d of %d: queue %.0f ms (main), flush wait %.0f ms; %d nodes,"
+			+ " %d mesh instances, %d unique meshes, %d unique materials, %d triangles,"
+			+ " %d collision faces"
+		)
 		% [
 			laid,
 			count,

@@ -6,12 +6,13 @@ extends RefCounted
 ## `aim_wind`).
 ## step.action:
 ##   aim_cloth {index, off_deg, fill, preset, clock}
-##       Takes the last structure laid (structures.gd `tile`), finds the world center, size and outward
-##       normal of each cloth piece tagged `ornament/banner<k>/cloth` (the wall corner side it flies
-##       from), picks the one `index` names (default: the one turned most toward the camera as it
-##       stands), turns the camera `off_deg` (default 45) off that piece's outward normal, puts the
-##       piece at the screen center and zooms so its longest side fills about `fill` (default 0.25) of
-##       the frame height. With `preset` it also sets the wind so it blows across the screen.
+##       Takes the last structure laid (structures.gd `tile`), finds the world center, size and
+##       outward normal of each cloth piece tagged `ornament/banner<k>/cloth` (the wall corner
+##       side it flies from), picks the one `index` names (default: the one turned most toward
+##       the camera as it stands), turns the camera `off_deg` (default 45) off that piece's
+##       outward normal, puts the piece at the screen center and zooms so its longest side fills
+##       about `fill` (default 0.25) of the frame height. With `preset` it also sets the wind so
+##       it blows across the screen.
 ##   aim_wind {preset, clock}
 ##       Sets the wind (wind.gd `set`) blowing from the left to the right of the current view.
 

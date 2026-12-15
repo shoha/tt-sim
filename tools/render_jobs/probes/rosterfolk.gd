@@ -43,7 +43,9 @@ static func _row(gm: GameMap, lpc: LevelPlayController, step: Dictionary) -> Str
 			continue
 		var yaw := float(step.get("yaw", 0.0))
 		if yaw != 0.0:
-			token.set_transform_immediate(token.rigid_body.global_position, Vector3(0, deg_to_rad(yaw), 0), Vector3.ONE)
+			token.set_transform_immediate(
+				token.rigid_body.global_position, Vector3(0, deg_to_rad(yaw), 0), Vector3.ONE
+			)
 			token.transform_changed.emit()
 		spawned += 1
 	return "spawned %d of %d" % [spawned, ids.size()]
@@ -53,7 +55,8 @@ static func _report(gm: GameMap) -> String:
 	var out := PackedStringArray()
 	for node in gm.get_tree().get_nodes_in_group(BoardToken.GROUP_NAME):
 		var token := node as BoardToken
-		out.append("%s %s" % [token.token_name, str(token.rigid_body.global_position.snapped(Vector3.ONE * 0.01))])
+		var snapped_at := token.rigid_body.global_position.snapped(Vector3.ONE * 0.01)
+		out.append("%s %s" % [token.token_name, str(snapped_at)])
 	return "; ".join(out)
 
 

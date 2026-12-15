@@ -7,8 +7,9 @@ extends RefCounted
 ##   {action: "perf", name, dir, at: [x, z], yaws: [..], pitches: [..], rounds: 4, frames: 90,
 ##    settle: 30, tokens?: [{x, z, preset?}],
 ##    variants: [{name, aa?, shadow?, light?, markers?}]}
-##       `tokens` stands avatars on the map first; the variant key `markers` (false = off) switches the
-##       eye's token pins and edge arrows (TokenMarkers.eye_pins, eye_arrows; card eyepin).
+##       `tokens` stands avatars on the map first; the variant key `markers` (false = off)
+##       switches the eye's token pins and edge arrows (TokenMarkers.eye_pins, eye_arrows; card
+##       eyepin).
 ##       In-run A/B under the pinned procedure (vsync off, window and world viewport as the run
 ##       gives them, medians, order rotated each round): the home ortho pose first, then every
 ##       eye pose x variant (the eye stays on between them), then the home pose again for the
@@ -17,7 +18,8 @@ extends RefCounted
 ##       shadow distance (`shadow`: EyeShadow.forced_distance, 100 =
 ##       what the eye got before the shadow fit; absent = the fit) and the foliage eye light
 ##       (`light`: false sets foliage_eye_light 0 on every wind material, card eyefoliage).
-##       Pitch is positive looking DOWN in the game's own convention (CameraController.set_pitch_now); a negative pitch looks up.
+##       Pitch is positive looking DOWN in the game's own convention
+##       (CameraController.set_pitch_now); a negative pitch looks up.
 ##       Writes <dir>/<name>_report.txt and <name>_table.txt.
 ##   {action: "trees", name, dir, at: [x, z], dist: 5.0, pitch: 14.0, caps: [100, 120, 160, 200]}
 ##       The eye stands `dist` m from the tallest tree nearest `at`, on the side away from the sun,

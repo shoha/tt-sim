@@ -99,7 +99,16 @@ func _target_info() -> String:
 		target = _dnd.call("get_target_position")
 	var vp := _dnd.get_viewport()
 	var camera := vp.get_camera_3d()
-	return "has_target %s target %s viewport %s camera %s mouse %s" % [str(has), str(target), str(vp.get_visible_rect().size), str(camera != null), str(vp.get_mouse_position())]
+	return (
+		"has_target %s target %s viewport %s camera %s mouse %s"
+		% [
+			str(has),
+			str(target),
+			str(vp.get_visible_rect().size),
+			str(camera != null),
+			str(vp.get_mouse_position())
+		]
+	)
 
 
 func _fmt(v: Vector3) -> String:
@@ -130,7 +139,8 @@ func _button(pos: Vector2, index: MouseButton, pressed: bool) -> void:
 
 func _press_on(token: BoardToken) -> Vector2:
 	var at := _screen_of(token)
-	_say("press: pickable %s busy %s" % [str(token.rigid_body.input_ray_pickable), str(token.get_dragging_object().is_being_dragged())])
+	var busy := token.get_dragging_object().is_being_dragged()
+	_say("press: pickable %s busy %s" % [str(token.rigid_body.input_ray_pickable), str(busy)])
 	_move(at, 0)
 	await _frames(2)
 	_button(at, MOUSE_BUTTON_LEFT, true)
@@ -178,7 +188,8 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 		_done = true
 		return
 	await _frames(150)
-	_say("token at %s mask %d grid_snap %s" % [_fmt(_body(token)), _mask(), str(_dnd.get("grid_snap_enabled"))])
+	var snap_on := str(_dnd.get("grid_snap_enabled"))
+	_say("token at %s mask %d grid_snap %s" % [_fmt(_body(token)), _mask(), snap_on])
 	_gm.camera_node.get_viewport().gui_release_focus()
 	# The press point must land on the token, not the ground beside it: say what a camera ray
 	# through it hits (all layers), so a probe aimed wrong shows up here and not as a "dead" drag.
@@ -200,7 +211,9 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	await _frames(2)
 	_button(at + Vector2(2, 1), MOUSE_BUTTON_LEFT, false)
 	await _frames(10)
-	_say("click: events %s dragging %s moved %.4f" % [str(_events), str(_dnd.call("is_dragging")), start.distance_to(_body(token))])
+	var moved := start.distance_to(_body(token))
+	var dragging := str(_dnd.call("is_dragging"))
+	_say("click: events %s dragging %s moved %.4f" % [str(_events), dragging, moved])
 
 	# 2. Drag and drop, with the contact sheet.
 	_events.clear()
@@ -213,7 +226,12 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 		expected = ScaleUtils.snap_to_grid(
 			expected, float(_dnd.get("grid_cell_size")), _dnd.get("grid_origin")
 		)
-	_say("drag: start %s screen %s target screen %s expected ground %s" % [_fmt(start), str(at), str(target), _fmt(expected)])
+	_say(
+		(
+			"drag: start %s screen %s target screen %s expected ground %s"
+			% [_fmt(start), str(at), str(target), _fmt(expected)]
+		)
+	)
 	await _drag_to(at, target)
 	_say("drag: events %s dragging %s" % [str(_events), str(_dnd.call("is_dragging"))])
 	var curve := PackedStringArray()
@@ -222,11 +240,17 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 		var d := _body(token)
 		curve.append("%.2f" % Vector2(d.x - expected.x, d.z - expected.z).length())
 	_say("drag: body-to-target xz distance per frame after the cursor stops: %s" % ", ".join(curve))
-	_say("drag: body held at %s (expected ground %s) %s" % [_fmt(_body(token)), _fmt(expected), _target_info()])
+	_say(
+		(
+			"drag: body held at %s (expected ground %s) %s"
+			% [_fmt(_body(token)), _fmt(expected), _target_info()]
+		)
+	)
 	_button(target, MOUSE_BUTTON_LEFT, false)
 	await _settle(token)
 	var landed := _body(token)
-	_say("drag: events %s final %s xz error %.4f" % [str(_events), _fmt(landed), Vector2(landed.x - expected.x, landed.z - expected.z).length()])
+	var xz_error := Vector2(landed.x - expected.x, landed.z - expected.z).length()
+	_say("drag: events %s final %s xz error %.4f" % [str(_events), _fmt(landed), xz_error])
 
 	# 3. Cancel by right click: the token returns to where the drag began. The held frames
 	# make the contact sheet and the body's path.
@@ -245,13 +269,29 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 			sheet.append(_crop_around(get_viewport().get_texture().get_image(), token))
 	_say("cancel-rmb: body path while held, frame by frame: %s" % " ".join(path))
 	_save_sheet(sheet)
-	_say("cancel-rmb: mid-drag body %s dragging %s" % [_fmt(_body(token)), str(_dnd.call("is_dragging"))])
+	_say(
+		(
+			"cancel-rmb: mid-drag body %s dragging %s"
+			% [_fmt(_body(token)), str(_dnd.call("is_dragging"))]
+		)
+	)
 	_button(target, MOUSE_BUTTON_RIGHT, true)
 	await _frames(1)
 	_button(target, MOUSE_BUTTON_RIGHT, false)
 	_button(target, MOUSE_BUTTON_LEFT, false)
 	await _settle(token)
-	_say("cancel-rmb: events %s dragging %s final %s start %s error %.4f" % [str(_events), str(_dnd.call("is_dragging")), _fmt(_body(token)), _fmt(start), start.distance_to(_body(token))])
+	_say(
+		(
+			"cancel-rmb: events %s dragging %s final %s start %s error %.4f"
+			% [
+				str(_events),
+				str(_dnd.call("is_dragging")),
+				_fmt(_body(token)),
+				_fmt(start),
+				start.distance_to(_body(token))
+			]
+		)
+	)
 
 	# 4. Cancel by Escape.
 	_events.clear()
@@ -268,7 +308,12 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	await _frames(1)
 	_button(target, MOUSE_BUTTON_LEFT, false)
 	await _settle(token)
-	_say("cancel-esc: events %s final %s error %.4f" % [str(_events), _fmt(_body(token)), start.distance_to(_body(token))])
+	_say(
+		(
+			"cancel-esc: events %s final %s error %.4f"
+			% [str(_events), _fmt(_body(token)), start.distance_to(_body(token))]
+		)
+	)
 
 	# 5. Drop onto a grid snap: the token lands on a cell center.
 	_dnd.set("grid_snap_enabled", true)
@@ -284,7 +329,13 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	_button(target, MOUSE_BUTTON_LEFT, false)
 	await _settle(token)
 	landed = _body(token)
-	_say("snap: raw ground %s snapped cell center %s final %s xz error %.4f events %s" % [_fmt(expected), _fmt(snapped), _fmt(landed), Vector2(landed.x - snapped.x, landed.z - snapped.z).length(), str(_events)])
+	var snap_error := Vector2(landed.x - snapped.x, landed.z - snapped.z).length()
+	_say(
+		(
+			"snap: raw ground %s snapped cell center %s final %s xz error %.4f events %s"
+			% [_fmt(expected), _fmt(snapped), _fmt(landed), snap_error, str(_events)]
+		)
+	)
 	_dnd.set("grid_snap_enabled", false)
 
 	# 6. The wheel raises and lowers the held token by the height step (0.25 per notch).
@@ -306,7 +357,12 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	var y_down := _body(token).y
 	_button(target, MOUSE_BUTTON_LEFT, false)
 	await _settle(token)
-	_say("wheel: y held %.3f, after 2 up %.3f (delta %.3f), after 2 down %.3f (delta %.3f) events %s" % [y0, y_up, y_up - y0, y_down, y_down - y_up, str(_events)])
+	_say(
+		(
+			"wheel: y held %.3f, after 2 up %.3f (delta %.3f), after 2 down %.3f (delta %.3f) events %s"
+			% [y0, y_up, y_up - y0, y_down, y_down - y_up, str(_events)]
+		)
+	)
 
 	# 7. Drags disabled (the measure tool): a press and a move start nothing.
 	_dnd.set("dragging_enabled", false)

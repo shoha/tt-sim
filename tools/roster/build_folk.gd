@@ -93,7 +93,8 @@ func _build(recipe: Dictionary) -> bool:
 		hair_style = ""
 	var hair_tint: Color = FolkRecipes.HAIR_TINTS[recipe["hair_color"]]
 	var skin_tint: Color = FolkRecipes.SKIN_TINTS[recipe["skin"]]
-	var body_texture := _surface_image(base.find_children("*_" + sex, "MeshInstance3D", true, false)[0])
+	var body_meshes := base.find_children("*_" + sex, "MeshInstance3D", true, false)
+	var body_texture := _surface_image(body_meshes[0])
 
 	for mi: MeshInstance3D in base.find_children("*", "MeshInstance3D", true, false):
 		parts.append("%s.gltf:%s" % [base.name, mi.name])
@@ -140,14 +141,22 @@ func _build(recipe: Dictionary) -> bool:
 		for mi: MeshInstance3D in hair_scene.find_children("*", "MeshInstance3D", true, false):
 			parts.append("%s.gltf:%s" % [style, mi.name])
 			var hair_image := _surface_image(mi)
-			_add(groups, mi, matrices, func(_s: int) -> Array: return ["hair", HAIR_PX, hair_tint, hair_image], PackedInt32Array())
+			var describe_hair := func(_s: int) -> Array:
+				return ["hair", HAIR_PX, hair_tint, hair_image]
+			_add(groups, mi, matrices, describe_hair, PackedInt32Array())
 	return _export(recipe, groups, parts)
 
 
 ## Skins and merges every surface of `mi` into `groups`. `describe` returns, per surface, the
 ## material key, texture size, tint and source image; `cut_bones` (head only) drops triangles
 ## that are not bound to those bones.
-func _add(groups: Dictionary, mi: MeshInstance3D, matrices: Array[Transform3D], describe: Callable, cut_bones: PackedInt32Array) -> void:
+func _add(
+	groups: Dictionary,
+	mi: MeshInstance3D,
+	matrices: Array[Transform3D],
+	describe: Callable,
+	cut_bones: PackedInt32Array
+) -> void:
 	for s in mi.mesh.get_surface_count():
 		var arrays := mi.mesh.surface_get_arrays(s)
 		var skinned := FolkBake.skin_surface(arrays, mi.skin, matrices)
@@ -161,7 +170,13 @@ func _add(groups: Dictionary, mi: MeshInstance3D, matrices: Array[Transform3D], 
 			group.material = _material(key, info[1], info[2], info[3])
 			groups[key] = group
 		var group: FolkBake.Group = groups[key]
-		group.append(skinned["verts"], skinned["normals"], arrays[Mesh.ARRAY_TEX_UV], arrays[Mesh.ARRAY_INDEX], keep)
+		group.append(
+			skinned["verts"],
+			skinned["normals"],
+			arrays[Mesh.ARRAY_TEX_UV],
+			arrays[Mesh.ARRAY_INDEX],
+			keep
+		)
 
 
 func _material(key: String, px: int, tint: Color, source: Image) -> StandardMaterial3D:
@@ -202,9 +217,10 @@ func _export(recipe: Dictionary, groups: Dictionary, parts: PackedStringArray) -
 		for v in group.verts:
 			low = low.min(v)
 			high = high.max(v)
-	var bytes := FolkGlb.encode(
-		recipe["id"], groups.values(), WEBP_QUALITY, "Quaternius, CC0 1.0 (Universal Base Characters, Modular Character Outfits - Fantasy)"
+	var credit := (
+		"Quaternius, CC0 1.0 (Universal Base Characters, Modular Character Outfits - Fantasy)"
 	)
+	var bytes := FolkGlb.encode(recipe["id"], groups.values(), WEBP_QUALITY, credit)
 	var path: String = _out + recipe["id"] + ".glb"
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	var ok := file != null
@@ -222,7 +238,8 @@ func _export(recipe: Dictionary, groups: Dictionary, parts: PackedStringArray) -
 func _outfit_image(outfit: String, colorway: int, outfit_scene: Node) -> Image:
 	if colorway == 1:
 		return _surface_image(outfit_scene.find_children("*_Body", "MeshInstance3D", true, false)[0])
-	return Image.load_from_file(_mof + "Textures/%s/T_%s_%d_BaseColor.png" % [outfit, outfit, colorway])
+	var texture_path := _mof + "Textures/%s/T_%s_%d_BaseColor.png" % [outfit, outfit, colorway]
+	return Image.load_from_file(texture_path)
 
 
 ## The albedo image of a mesh's first surface material.

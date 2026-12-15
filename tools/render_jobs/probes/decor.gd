@@ -5,8 +5,9 @@ extends RefCounted
 ##   village {count}   lays `count` dressable buildings on a grid, asks each for ivy and flower
 ##                     boxes, and waits for the builds.
 ##   report            the decor nodes (MultiMeshInstance3D and baked MeshInstance3D), their
-##                     instances, vertices, triangles and bytes, and the main-thread milliseconds one
-##                     decorated building's _add_decor takes (best of three, summed over all).
+##                     instances, vertices, triangles and bytes, and the main-thread
+##                     milliseconds one decorated building's _add_decor takes (best of three,
+##                     summed over all).
 ## A new unsaved map only.
 
 const REFS: Array[String] = [
@@ -129,7 +130,10 @@ static func _report(base: Node) -> String:
 		total_ms += best
 		measured += 1
 	return (
-		"decor: %d decorated structures, %d multimesh nodes, %d baked nodes, %d plants, %d verts, %d tris, baked bytes %.2f MB; _add_decor %.2f ms per building over %d"
+		(
+			"decor: %d decorated structures, %d multimesh nodes, %d baked nodes, %d plants,"
+			+ " %d verts, %d tris, baked bytes %.2f MB; _add_decor %.2f ms per building over %d"
+		)
 		% [
 			decorated,
 			multis,
@@ -170,18 +174,25 @@ static func _assets(base: Node) -> String:
 				tex = "none"
 				if albedo is Texture2D:
 					var image := (albedo as Texture2D).get_image()
-					tex = "%dx%d %s" % [
-						image.get_width(), image.get_height(), image.get_data().hex_encode().sha256_text().substr(0, 8)
-					]
+					var digest := image.get_data().hex_encode().sha256_text().substr(0, 8)
+					tex = "%dx%d %s" % [image.get_width(), image.get_height(), digest]
+			var mesh_height: Variant = ""
+			var use_wind: Variant = ""
+			if material is ShaderMaterial:
+				mesh_height = (material as ShaderMaterial).get_shader_parameter("mesh_height")
+				use_wind = (material as ShaderMaterial).get_shader_parameter("use_vertex_wind")
 			text += " [s%d %s %s tex %s cols %s verts %d mh %s uvw %s]" % [
-				surface, material.get_class(), shader, tex, cols,
+				surface,
+				material.get_class(),
+				shader,
+				tex,
+				cols,
 				(arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
-				(material as ShaderMaterial).get_shader_parameter("mesh_height") if material is ShaderMaterial else "",
-				(material as ShaderMaterial).get_shader_parameter("use_vertex_wind") if material is ShaderMaterial else "",
+				mesh_height,
+				use_wind,
 			]
 		lines.append(text)
-	return "
-".join(lines)
+	return "\n".join(lines)
 
 
 static func _triangles(mesh: Mesh) -> int:

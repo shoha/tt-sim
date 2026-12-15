@@ -271,7 +271,7 @@ func _process(delta: float) -> void:
 		"settle":
 			done = _settle(step)
 		"foliage_library":
-			_foliage_library(step)
+			_foliage_library()
 		"library_dev":
 			_library_dev(step)
 		"place_seed":
@@ -567,7 +567,7 @@ func _library_dev(step: Dictionary) -> void:
 ## map is open, rebuilds it from the document in memory (Root's handler of
 ## EventBus.foliage_library_changed); follow it with `wait_ready`. A failure stops the job, since
 ## every capture after it would show the wrong plants.
-func _foliage_library(step: Dictionary) -> void:
+func _foliage_library() -> void:
 	var result := FoliageLibrary.refresh_libraries()
 	if not result["ok"]:
 		log_line("foliage library FAILED: %s; stopping the job" % result["error"])

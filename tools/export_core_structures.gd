@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Headless: writes (or with `--check 1` checks) the `structures/` kind of the core library.
 ##
-##   godot --headless --path D:/dev/tabletop/tt-sim --script res://tools/export_core_structures.gd -- \
+##   godot --headless --path D:/dev/tabletop/tt-sim
+##       --script res://tools/export_core_structures.gd --
 ##       --out D:/dev/tabletop/core-library [--check 1]
 ##
 ## This file only starts the work. A `--script` main script is compiled before the autoloads exist,

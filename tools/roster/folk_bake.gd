@@ -141,7 +141,9 @@ static func skin_surface(arrays: Array, skin: Skin, matrices: Array[Transform3D]
 
 ## For each triangle of a surface, 1 when all three vertices are mostly bound to a bone in
 ## `bones` (used to cut a head out of a full body), else 0.
-static func triangles_bound_to(arrays: Array, skin: Skin, bones: PackedInt32Array) -> PackedByteArray:
+static func triangles_bound_to(
+	arrays: Array, skin: Skin, bones: PackedInt32Array
+) -> PackedByteArray:
 	var bone_ids: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]

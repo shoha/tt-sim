@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Contact sheets of the eyelook window captures. Headless:
-##   godot --headless --path <tt-sim> --script res://tools/eyelook_sheets.gd -- <out_dir> <job:map>...
+##   godot --headless --path <tt-sim> --script res://tools/eyelook_sheets.gd --
+##       <out_dir> <job:map>...
 ## For each `<job>:<map>` argument it reads user://render_jobs/<job>/el_<map>_p<pitch>_y<yaw>.png
 ## (the window captures of the el_* jobs) and writes <out_dir>/el_<map>_sheet.png: three columns
 ## (pitch 0, 12, -15) by four rows (yaw 45, 135, 225, 315), 2000 px wide.

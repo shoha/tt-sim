@@ -1,9 +1,9 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for the library title (jobs/library.json): the title as the library,
-## its map panel, New map's Advanced popover, the import check and the Replace prompt. Nothing is written under
-## the real library: the staged maps are infos with no folder on disk, and the thumbnails, the
-## import and Replace files and the level they replace live under PROBE_ROOT, with
+## its map panel, New map's Advanced popover, the import check and the Replace prompt. Nothing is
+## written under the real library: the staged maps are infos with no folder on disk, and the
+## thumbnails, the import and Replace files and the level they replace live under PROBE_ROOT, with
 ## LevelManager.levels_dir and ImportSources.path pointed there until `cleanup`. `action`:
 ## - `thumbs`: start rendering real thumbnails (THUMBS: maps made here from a seed and a
 ##   landform) into PROBE_ROOT/thumbs/; `stage` uses those

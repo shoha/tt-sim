@@ -4,8 +4,8 @@ extends RefCounted
 ## hover card, the hint bar's key caps and the ghost's live note.
 ## step.action:
 ##   chip {id, on}        switches a filter chip on or off as a click does ("clear" clears all).
-##   hover {ref}          the pointer enters the tile of `ref` (the hover card shows after its delay);
-##                        with no ref, the pointer leaves.
+##   hover {ref}          the pointer enters the tile of `ref` (the hover card shows after its
+##                        delay); with no ref, the pointer leaves.
 ##   hints {reset}        reports the keys on the hint bar; reset true forgets the gestures done.
 ##   note                 reports the brush's live note (text and level).
 ##   small {on}           the palette's small-tiles switch.

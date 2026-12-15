@@ -73,7 +73,8 @@ static func _scan(gm: GameMap, pattern: String) -> String:
 	return "%d nodes match %s" % [lines.size(), pattern]
 
 
-## The placed furnishings of every settlement (prop name, map XZ, yaw, scale), by the bulky ones first.
+## The placed furnishings of every settlement (prop name, map XZ, yaw, scale), by the bulky ones
+## first.
 static func _scan_props(gm: GameMap) -> String:
 	var layers := gm.find_children("*", "AuthoredSettlements", true, false)
 	if layers.is_empty():
@@ -127,7 +128,12 @@ class PinRig:
 		markers.set("_pointer", point)
 		markers.set("_pointer_in", true)
 		await _frames(4)
-		print("RJ| eyepin point at %s unit %.2f hovered %s" % [str(point), arrows.unit, str(arrows.get("_hovered"))])
+		print(
+			(
+				"RJ| eyepin point at %s unit %.2f hovered %s"
+				% [str(point), arrows.unit, str(arrows.get("_hovered"))]
+			)
+		)
 		if not click:
 			return
 		print("RJ| eyepin yaw before %.1f" % cc.current_yaw())
@@ -206,9 +212,20 @@ class PinRig:
 			for token in tokens:
 				var head := token.rigid_body.global_position + Vector3.UP * 0.9
 				report.append(
-					"%s%s" % [str(camera.unproject_position(head).round()), " behind" if camera.is_position_behind(head) else ""]
+					(
+						"%s%s"
+						% [
+							str(camera.unproject_position(head).round()),
+							" behind" if camera.is_position_behind(head) else ""
+						]
+					)
 				)
-			print("RJ| eyepin view %s forward %s tokens %s" % [view.name, str(-camera.global_basis.z), report])
+			print(
+				(
+					"RJ| eyepin view %s forward %s tokens %s"
+					% [view.name, str(-camera.global_basis.z), report]
+				)
+			)
 			print(
 				"RJ| eyepin sizes window %s world viewport %s"
 				% [str(get_tree().root.size), str(gm.world_viewport.size)]

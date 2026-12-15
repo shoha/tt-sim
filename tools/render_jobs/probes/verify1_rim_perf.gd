@@ -88,7 +88,8 @@ class Rig:
 			gm.eye_view_antialiasing = true
 			var rim := _rim()
 			if r == 0:
-				_log("rimperf: rim node %s, children %d" % [str(rim), rim.get_child_count() if rim != null else -1])
+				var rim_children := rim.get_child_count() if rim != null else -1
+				_log("rimperf: rim node %s, children %d" % [str(rim), rim_children])
 			var order := keys.duplicate()
 			for i in r % maxi(order.size(), 1):
 				order.push_back(order.pop_front())
@@ -135,9 +136,11 @@ class Rig:
 			% [" ".join(drift), _median(data.home_end.gpu) / maxf(_median(data.home.gpu), 0.001)]
 		)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
-		var dir := ProjectSettings.globalize_path(String(step.get("dir", "user://render_jobs/verify1_perf")))
+		var report_dir := String(step.get("dir", "user://render_jobs/verify1_perf"))
+		var dir := ProjectSettings.globalize_path(report_dir)
 		DirAccess.make_dir_recursive_absolute(dir)
-		var f := FileAccess.open(dir.path_join("%s_report.txt" % step.get("name", "rimperf")), FileAccess.WRITE)
+		var report_name := "%s_report.txt" % step.get("name", "rimperf")
+		var f := FileAccess.open(dir.path_join(report_name), FileAccess.WRITE)
 		if f != null:
 			for l in _lines:
 				f.store_line(l)
@@ -165,5 +168,9 @@ class Rig:
 			d.gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
 			d.cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
 			last = now
-		d.prims = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
-		d.calls = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		d.prims = RenderingServer.get_rendering_info(
+			RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME
+		)
+		d.calls = RenderingServer.get_rendering_info(
+			RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
+		)

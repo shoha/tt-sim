@@ -199,7 +199,10 @@ static func _state(controller: AuthoringController, session: BiomeDesignerSessio
 	if is_instance_valid(terrain) and terrain.ground_look() != null:
 		var bake := terrain.ground_look()
 		lines.append(
-			"look bakes %d, biomes %s, last cpu %d us" % [bake.bakes, str(bake.biomes()), bake.last_bake_usec]
+			(
+				"look bakes %d, biomes %s, last cpu %d us"
+				% [bake.bakes, str(bake.biomes()), bake.last_bake_usec]
+			)
 		)
 	lines.append("stats " + JSON.stringify(session.stats))
 	return "\n".join(lines)
