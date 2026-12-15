@@ -49,9 +49,7 @@ func test_the_default_sun_is_the_sun_before_the_setting() -> void:
 	var sun := DirectionalLight3D.new()
 	ShadowCascades.apply_to(sun, ShadowCascades.DEFAULT)
 	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
-	assert_eq(
-		sun.directional_shadow_blend_splits, LevelEnvironmentManager.SUN_SHADOW_BLEND_SPLITS
-	)
+	assert_true(sun.directional_shadow_blend_splits)
 	sun.free()
 
 

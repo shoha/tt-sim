@@ -36,13 +36,6 @@ const SUN_SHADOW_MAX_DISTANCE: float = 100.0
 const SUN_SHADOW_FADE_START: float = 0.8
 ## Headroom beyond the farthest visible ground when the max distance follows the view.
 const SUN_SHADOW_VIEW_MARGIN: float = 5.0
-## DirectionalLight3D.directional_shadow_blend_splits. ON because the engine's default (off)
-## drops a large share of the far trees' shadows at a low camera pitch and brings them back as the
-## camera tilts, so tilting the view popped tree shadows in and out (on the wild valley the
-## shadowed share of the frame went 5.2 % at pitch 21.6 to 9.3 % at 25, with block changes 3 to
-## 5 times a pan step's; with blending it is 9.3 to 9.8 % and smooth).
-## Costs about 0.1 ms of GPU at 1920x1080 (indicative, in-run A/B).
-const SUN_SHADOW_BLEND_SPLITS: bool = true
 ## DirectionalLight3D.shadow_bias. Godot's default (0.1) is tuned for building-scale geometry;
 ## 0.02 kept small props' shadows attached but let the soft-shadow filter's outer taps (the
 ## kernel shadow_blur 2.0 widens) fall behind flat lit ground, which drew a fine stripe across
@@ -494,9 +487,8 @@ func apply_level_environment(level_data: LevelData, world_viewport: Node) -> voi
 		_sun_light.shadow_bias = SUN_SHADOW_BIAS
 		_sun_light.shadow_normal_bias = SUN_SHADOW_NORMAL_BIAS
 		_sun_light.directional_shadow_max_distance = SUN_SHADOW_MAX_DISTANCE
-		_sun_light.directional_shadow_blend_splits = SUN_SHADOW_BLEND_SPLITS
-		# The Shadow cascades setting: its default (Blended) is exactly the two lines above
-		# (four splits, SUN_SHADOW_BLEND_SPLITS); the other choices drop the blend or the splits.
+		# The Shadow cascades setting sets the split mode and the blend; its default (Blended)
+		# is four splits, blended.
 		ShadowCascades.apply_to(_sun_light, ShadowCascades.current)
 		world_viewport.add_child(_sun_light)
 	# The rendering toggles above may have taken the sun for Painted: Classic writes it first.

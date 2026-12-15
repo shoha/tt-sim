@@ -146,8 +146,7 @@ func _build_ui() -> void:
 	_ui_layer.layer = Constants.LAYER_AUTHORING
 	add_child(_ui_layer)
 	panel = AuthoringPanel.new()
-	# Building a map stops play, so the tools are paper (UI_TASTE.md C8); AuthoringChrome.SURFACE_PAPER
-	# switches them back to glass.
+	# Building a map stops play, so the tools wear the parchment leaf (UI_TASTE.md C8).
 	panel.theme = AuthoringChrome.surface_theme()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui_layer.add_child(panel)

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The token ghost: a token that foliage, a trunk, a rock or a wall covers is drawn a second
 ## time as an outline of its silhouette, a line of constant width in screen pixels in the token's
-## own most vivid color (gold while it is selected or hovered; see the Style variants), only on
+## own most vivid color (gold while it is selected or hovered; see LINE_PX), only on
 ## the pixels the depth buffer says are covered (shaders/token_ghost.gdshader, a
 ## material_overlay on every mesh of the token). Nothing in
 ## the plants or the map changes, so nothing carves, moves or flickers as the camera pans, and
@@ -38,9 +38,6 @@ extends RefCounted
 ##   BUDGET_TOKENS on-screen tokens the extra ones go undressed (apply_budget): the selected and
 ##   hovered first, then the nearest the screen center.
 
-## The outline variants (see STYLE_PARAMS).
-enum Style { OUTLINE, DOUBLE, DRAWN }
-
 const DEFAULT_ENABLED := true
 const SHADER := preload("res://shaders/token_ghost.gdshader")
 const MASK_SHADER := preload("res://shaders/token_ghost_mark.gdshader")
@@ -73,19 +70,14 @@ const SELECTED_RIM := Color.GOLD
 ## The ghost is ONE line round the outer silhouette of the covered part (only the outermost edges
 ## are lined: no fill, no part edges, no translucent model): constant width in screen pixels
 ## (the shader's header says how the union of the token's meshes is outlined), in the token's own
-## most vivid color, gold while it is selected or hovered. The variants, all in STYLE_PARAMS:
-## OUTLINE the plain single line, DOUBLE
-## a dark outer line with a thin light one inside it (reads on pale snow and dark spruce alike),
-## DRAWN the single line with a hand-drawn wander of its width. `style` is the one in force;
-## docs/PERFORMANCE.md "Token ghost outline" has the captures and the reasons.
-const STYLE_PARAMS := {
-	Style.OUTLINE: {"line_px": 3.2, "inner_px": 0.0, "wobble_px": 0.0},
-	Style.DOUBLE: {"line_px": 1.5, "inner_px": 2.7, "wobble_px": 0.0},
-	Style.DRAWN: {"line_px": 3.2, "inner_px": 0.0, "wobble_px": 0.8},
-}
+## most vivid color, gold while it is selected or hovered. It is a double stroke: a dark outer
+## line of LINE_PX with a light one of INNER_PX inside it (reads on pale snow and dark spruce
+## alike); docs/PERFORMANCE.md "Token ghost outline" has the captures and the reasons.
+const LINE_PX := 1.5
+const INNER_PX := 2.7
 ## A selected or hovered token's line is this much wider.
 const SELECTED_WIDTH := 1.35
-## Meta on an overlay recording the look it was made for (a change of look or style rebuilds it).
+## Meta on an overlay recording the look it was made for (a change of look rebuilds it).
 const LOOK_META := &"token_ghost_look"
 ## At most this many on-screen tokens are dressed at once, and how often the budget looks.
 const BUDGET_TOKENS := 16
@@ -96,11 +88,9 @@ const CHEST_HEIGHT_M := 0.9
 const SKIPPED_NAMES: Array[StringName] = [&"PlaceholderModel"]
 
 static var enabled := DEFAULT_ENABLED
-## Whether the level is drawn in the painted look (LevelEnvironmentManager sets it; see
-## PAINTED_WOBBLE_PX). Static, so it outlives the manager and reaches tokens made later.
+## Whether the level is drawn in the painted look (LevelEnvironmentManager sets it; a change
+## rebuilds the overlays). Static, so it outlives the manager and reaches tokens made later.
 static var painted := false
-## The outline variant in force (STYLE_PARAMS; a render probe switches it with set_style).
-static var style: int = Style.DOUBLE
 ## The shared mask pass material (mask_material).
 static var _mask: ShaderMaterial = null
 ## The budget in force (BUDGET_TOKENS; a render probe changes it to measure the cost without it).
@@ -129,14 +119,6 @@ static func set_painted(on: bool, tree: SceneTree) -> void:
 	if on == painted:
 		return
 	painted = on
-	refresh_all(tree)
-
-
-## Switches the outline variant (Style) for every token under `tree` and the tokens made later.
-static func set_style(new_style: int, tree: SceneTree) -> void:
-	if new_style == style:
-		return
-	style = new_style
 	refresh_all(tree)
 
 
@@ -331,9 +313,9 @@ static func mask_material() -> ShaderMaterial:
 	return _mask
 
 
-## What an overlay was made for: the look and the outline variant (a change rebuilds it).
+## What an overlay was made for: the look (a change rebuilds it).
 static func look_key() -> int:
-	return (10 if painted else 0) + style
+	return 1 if painted else 0
 
 
 ## `color` made readable as a line on the board: at least 60 percent saturated (a gray stays
@@ -343,14 +325,12 @@ static func readable(color: Color) -> Color:
 	return Color.from_hsv(color.h, saturation, maxf(color.v, 0.92))
 
 
-## The stroke colors for a token whose most vivid color is `vivid`: {"line", "inner"}. A single
-## stroke is the readable color itself; a double one is a deep dark of the hue outside and the
-## readable color lightened inside. A selected or hovered token's is the selection glow's gold
-## (the glow disc itself is hidden by the foliage), whatever its own color.
-static func stroke_colors(vivid: Color, highlighted: bool, double: bool) -> Dictionary:
+## The stroke colors for a token whose most vivid color is `vivid`: {"line", "inner"}, a deep
+## dark of the hue outside and the readable color lightened inside. A selected or hovered
+## token's is the selection glow's gold (the glow disc itself is hidden by the foliage),
+## whatever its own color.
+static func stroke_colors(vivid: Color, highlighted: bool) -> Dictionary:
 	var base := SELECTED_RIM if highlighted else readable(vivid)
-	if not double:
-		return {"line": base, "inner": base}
 	var dark := Color.from_hsv(base.h, minf(base.s + 0.15, 1.0), 0.22)
 	# A leaf-green token seen through leaves: its light core goes near white, the one tone the
 	# foliage does not have.
@@ -362,17 +342,14 @@ static func stroke_colors(vivid: Color, highlighted: bool, double: bool) -> Dict
 	return {"line": dark, "inner": base.lerp(Color.WHITE, 0.85 if leafy else 0.6)}
 
 
-## Sets the overlay's stroke: colors and widths from the style and the token's highlight.
+## Sets the overlay's stroke: colors and widths from the token's highlight.
 static func _set_stroke(ghost: ShaderMaterial, highlighted: bool, vivid: Color) -> void:
-	var params: Dictionary = STYLE_PARAMS[style]
-	var inner_px: float = params.inner_px
-	var colors := stroke_colors(vivid, highlighted, inner_px > 0.0)
+	var colors := stroke_colors(vivid, highlighted)
 	var width := SELECTED_WIDTH if highlighted else 1.0
 	ghost.set_shader_parameter("line_color", colors.line)
 	ghost.set_shader_parameter("line_inner", colors.inner)
-	ghost.set_shader_parameter("line_px", (params.line_px as float) * width)
-	ghost.set_shader_parameter("inner_px", inner_px * width)
-	ghost.set_shader_parameter("wobble_px", params.wobble_px)
+	ghost.set_shader_parameter("line_px", LINE_PX * width)
+	ghost.set_shader_parameter("inner_px", INNER_PX * width)
 
 
 ## Which of `candidates` ({id, highlighted: bool, distance: float}, the distance from the

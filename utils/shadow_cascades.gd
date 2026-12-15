@@ -15,8 +15,11 @@ extends RefCounted
 ## instead of four was measured too and buys almost nothing (0.03 ms at home, 0.14 at the eye),
 ## so it is not offered.
 ##
-## BLENDED is the default: the blend keeps far trees' shadows from popping as the orbit camera
-## tilts (docs/lighting-and-environment.md).
+## BLENDED is the default: the engine's default (off) drops a large share of the far trees'
+## shadows at a low camera pitch and brings them back as the camera tilts, so tilting the view
+## popped tree shadows in and out (on the wild valley the shadowed share of the frame went 5.2 %
+## at pitch 21.6 to 9.3 % at 25, with block changes 3 to 5 times a pan step's; with blending it is
+## 9.3 to 9.8 % and smooth; docs/lighting-and-environment.md).
 ## UNBLENDED drops the blend (pixel-identical at the home pose measured, but the tilt pop
 ## returns); SINGLE is the lowest tier, for slow GPUs.
 

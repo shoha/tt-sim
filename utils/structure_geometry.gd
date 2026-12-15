@@ -293,18 +293,9 @@ static func key_of(
 			textured,
 			FORMAT_VERSION,
 			decor,
-			StructureDressing.enabled,
 			under[0],
 			under[1],
-			(
-				near
-				if near != null
-				else (
-					StructureDressing.neighbors(doc, structure, boxes)
-					if StructureDressing.enabled
-					else ([] as Array[PackedVector2Array])
-				)
-			),
+			near if near != null else StructureDressing.neighbors(doc, structure, boxes),
 		]
 	)
 
@@ -341,11 +332,7 @@ static func keys_memoized(doc: MapDocument, memo: Dictionary, decor: bool = fals
 	var out := {}
 	var live := {}
 	for structure in doc.structures:
-		var near: Array[PackedVector2Array] = (
-			StructureDressing.neighbors(doc, structure, boxes, grid)
-			if StructureDressing.enabled
-			else ([] as Array[PackedVector2Array])
-		)
+		var near := StructureDressing.neighbors(doc, structure, boxes, grid)
 		var sig := hash(
 			[
 				ground,
@@ -357,11 +344,10 @@ static func keys_memoized(doc: MapDocument, memo: Dictionary, decor: bool = fals
 				structure.style,
 				textured,
 				decor,
-				StructureDressing.enabled,
 				near,
 			]
 		)
-		var gsig := hash([ground, structure.footprint, StructureDressing.enabled])
+		var gsig := hash([ground, structure.footprint])
 		var seen: Dictionary = memo.get(structure.id, {})
 		var entry := seen
 		if seen.get("sig") != sig:
@@ -391,18 +377,16 @@ static func _ground_samples_of(doc: MapDocument, structure: Structure) -> Array:
 	]
 
 
-## The neighbor grid of `doc` (StructureDressing.neighbor_grid), {} when the yard is off.
+## The neighbor grid of `doc` (StructureDressing.neighbor_grid).
 static func _grid_of(doc: MapDocument, boxes: Dictionary) -> Dictionary:
-	return StructureDressing.neighbor_grid(doc, boxes) if StructureDressing.enabled else {}
+	return StructureDressing.neighbor_grid(doc, boxes)
 
 
-## Per structure id, the bounds of its footprint (what neighbor tests compare), none when the
-## yard is off.
+## Per structure id, the bounds of its footprint (what neighbor tests compare).
 static func _boxes_of(doc: MapDocument) -> Dictionary:
 	var boxes := {}
-	if StructureDressing.enabled:
-		for structure in doc.structures:
-			boxes[structure.id] = StructureDressing.bounds_of(structure.footprint)
+	for structure in doc.structures:
+		boxes[structure.id] = StructureDressing.bounds_of(structure.footprint)
 	return boxes
 
 

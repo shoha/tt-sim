@@ -49,9 +49,6 @@ const GRID_CELL_M := 8.0
 ## path), meters: the area the water is asked about.
 const REACH_MAX_M := 6.5
 
-## False builds no dressing (the A/B switch of the perf probe and of tests).
-static var enabled := true
-
 
 ## The family a recipe reference belongs to: "cottage", "townhouse" or "house" (anything else, the
 ## stone house included), read from the structure id the way the library index names it.
@@ -70,7 +67,7 @@ static func family_of(recipe: String) -> String:
 static func build(doc: MapDocument, structure: Structure, layout: Variant) -> Dictionary:
 	var out := {"ground": {}, "props": {}, "triangles": 0, "family": ""}
 	var plan := structure.footprint
-	if not enabled or plan.size() < 3:
+	if plan.size() < 3:
 		return out
 	var family := family_of(structure.recipe)
 	out.family = family
@@ -99,7 +96,7 @@ static func build(doc: MapDocument, structure: Structure, layout: Variant) -> Di
 ## and the door's path, every KEY_STEP_M, so a sculpt beside a building redraws its yard.
 static func ground_samples(doc: MapDocument, plan: PackedVector2Array) -> PackedFloat32Array:
 	var samples := PackedFloat32Array()
-	if plan.size() < 3 or not enabled:
+	if plan.size() < 3:
 		return samples
 	var outward := _outward_sign(plan)
 	var length := _perimeter(plan)

@@ -10,23 +10,18 @@ const TEMP_PATH := "user://test_token_ghost_settings.cfg"
 
 var _was_enabled := true
 var _was_painted := false
-var _was_style := TokenGhost.Style.DOUBLE
 
 
 func before_each() -> void:
 	_was_enabled = TokenGhost.enabled
 	_was_painted = TokenGhost.painted
-	_was_style = TokenGhost.style
 	TokenGhost.enabled = true
 	TokenGhost.painted = false
-	# The plain single line, whose color is `line_color` itself (a double stroke's is dark).
-	TokenGhost.style = TokenGhost.Style.OUTLINE
 
 
 func after_each() -> void:
 	TokenGhost.enabled = _was_enabled
 	TokenGhost.painted = _was_painted
-	TokenGhost.style = _was_style
 	if FileAccess.file_exists(TEMP_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
 
@@ -68,15 +63,10 @@ func _palette() -> ImageTexture:
 # --- opacity constants -------------------------------------------------------------------
 
 
-func test_the_style_constants_describe_an_outline() -> void:
-	# The ghost is one line since painter-look-ghost2: about 2 px, and no fill at all.
-	for style: int in TokenGhost.STYLE_PARAMS:
-		var params: Dictionary = TokenGhost.STYLE_PARAMS[style]
-		assert_between(
-			(params.line_px as float) + (params.inner_px as float), 1.5, 4.5, "line width %d" % style
-		)
-		assert_false(params.has("fill_alpha"), "no fill, style %d" % style)
-	assert_gt(TokenGhost.STYLE_PARAMS[TokenGhost.Style.DOUBLE].inner_px as float, 0.0)
+func test_the_stroke_constants_describe_an_outline() -> void:
+	# The ghost is one double line, and no fill at all.
+	assert_between(TokenGhost.LINE_PX + TokenGhost.INNER_PX, 1.5, 4.5, "line width")
+	assert_gt(TokenGhost.INNER_PX, 0.0)
 	assert_false(TokenGhost.SHADER.code.contains("fill_alpha"), "the shader has no fill")
 
 
@@ -89,9 +79,7 @@ func _shader_default(uniform_name: String) -> float:
 
 func test_the_shader_declares_the_uniforms_the_ghost_sets() -> void:
 	# Read from the source: the headless renderer reports no uniform defaults.
-	for uniform_name in [
-		"line_color", "line_inner", "line_px", "inner_px", "wobble_px", "line_alpha"
-	]:
+	for uniform_name in ["line_color", "line_inner", "line_px", "inner_px", "line_alpha"]:
 		assert_true(
 			TokenGhost.SHADER.code.contains(" %s" % uniform_name), "uniform %s" % uniform_name
 		)
@@ -129,8 +117,7 @@ func test_an_avatar_part_is_dressed_with_its_palette() -> void:
 	assert_eq(ghost.shader, TokenGhost.SHADER)
 	assert_eq(ghost.render_priority, TokenGhost.RENDER_PRIORITY)
 	assert_eq(ghost.get_meta(TokenGhost.SOURCE_META), palette, "dressed from its palette")
-	var params: Dictionary = TokenGhost.STYLE_PARAMS[TokenGhost.style]
-	assert_eq(ghost.get_shader_parameter("line_px"), params.line_px)
+	assert_eq(ghost.get_shader_parameter("line_px"), TokenGhost.LINE_PX)
 
 
 func test_a_pack_part_is_dressed_from_its_material() -> void:
@@ -318,13 +305,15 @@ func test_the_line_is_gold_while_highlighted() -> void:
 	var token := _token([part])
 	TokenGhost.dress(token)
 	var ghost := TokenGhost.overlay_of(part)
-	assert_ne(ghost.get_shader_parameter("line_color"), TokenGhost.SELECTED_RIM)
+	var plain_inner: Color = ghost.get_shader_parameter("line_inner")
+	assert_gt(absf(plain_inner.h - TokenGhost.SELECTED_RIM.h), 0.1, "red, not gold")
 	var plain_width: float = ghost.get_shader_parameter("line_px")
 	token.add_highlight()
-	assert_eq(ghost.get_shader_parameter("line_color"), TokenGhost.SELECTED_RIM)
+	var gold: Color = ghost.get_shader_parameter("line_inner")
+	assert_almost_eq(gold.h, TokenGhost.SELECTED_RIM.h, 0.02)
 	assert_gt(ghost.get_shader_parameter("line_px") as float, plain_width, "a selected line is wider")
 	token.remove_highlight()
-	assert_ne(ghost.get_shader_parameter("line_color"), TokenGhost.SELECTED_RIM)
+	assert_eq(ghost.get_shader_parameter("line_inner"), plain_inner)
 	assert_eq(ghost.get_shader_parameter("line_px"), plain_width)
 
 
@@ -333,9 +322,8 @@ func test_a_token_dressed_while_highlighted_starts_gold() -> void:
 	var token := _token([part])
 	token.is_highlighted = true
 	TokenGhost.dress(token)
-	assert_eq(
-		TokenGhost.overlay_of(part).get_shader_parameter("line_color"), TokenGhost.SELECTED_RIM
-	)
+	var inner: Color = TokenGhost.overlay_of(part).get_shader_parameter("line_inner")
+	assert_almost_eq(inner.h, TokenGhost.SELECTED_RIM.h, 0.02)
 
 
 # --- the line's color (the token's own most vivid color) ----------------------------------
@@ -345,10 +333,12 @@ func test_the_line_takes_the_hue_of_the_tokens_most_vivid_color() -> void:
 	var part := _pack_part(Color(0.1, 0.2, 0.8))
 	var token := _token([part])
 	TokenGhost.dress(token)
-	var line: Color = TokenGhost.overlay_of(part).get_shader_parameter("line_color")
-	assert_almost_eq(line.h, Color(0.1, 0.2, 0.8).h, 0.02, "the token's blue")
-	assert_gte(line.v, 0.92, "bright enough to read")
-	assert_gte(line.s, 0.6, "and saturated")
+	var ghost := TokenGhost.overlay_of(part)
+	var line: Color = ghost.get_shader_parameter("line_color")
+	var inner: Color = ghost.get_shader_parameter("line_inner")
+	assert_almost_eq(line.h, Color(0.1, 0.2, 0.8).h, 0.02, "the token's blue outside")
+	assert_almost_eq(inner.h, Color(0.1, 0.2, 0.8).h, 0.02, "and inside")
+	assert_gte(inner.v, 0.92, "bright enough to read")
 
 
 func test_every_part_of_a_token_shares_one_line_color() -> void:
@@ -364,11 +354,11 @@ func test_every_part_of_a_token_shares_one_line_color() -> void:
 
 
 func test_a_double_stroke_is_a_dark_outer_line_over_a_light_inner_one() -> void:
-	var colors := TokenGhost.stroke_colors(Color(0.2, 0.7, 0.3), false, true)
+	var colors := TokenGhost.stroke_colors(Color(0.2, 0.7, 0.3), false)
 	assert_lt((colors.line as Color).v, 0.4, "the outer line is dark")
 	assert_gt((colors.inner as Color).v, 0.9, "the inner line is light")
 	assert_gt((colors.inner as Color).s, 0.0)
-	var gold := TokenGhost.stroke_colors(Color(0.2, 0.7, 0.3), true, true)
+	var gold := TokenGhost.stroke_colors(Color(0.2, 0.7, 0.3), true)
 	assert_almost_eq((gold.inner as Color).h, TokenGhost.SELECTED_RIM.h, 0.02, "gold stays gold")
 
 
@@ -389,21 +379,13 @@ func test_a_gray_token_keeps_a_gray_line() -> void:
 	assert_gte(line.v, 0.92)
 
 
-# --- the outline variants ---------------------------------------------------------------------
-
-
-func test_each_variant_sets_its_own_line() -> void:
+func test_the_overlay_is_a_double_stroke() -> void:
 	var part := _pack_part(Color.RED)
 	var token := _token([part])
-	TokenGhost.set_style(TokenGhost.Style.DOUBLE, get_tree())
 	TokenGhost.dress(token)
-	assert_gt(TokenGhost.overlay_of(part).get_shader_parameter("inner_px") as float, 0.0)
-	TokenGhost.set_style(TokenGhost.Style.OUTLINE, get_tree())
-	var plain := TokenGhost.overlay_of(part)
-	assert_eq(plain.get_shader_parameter("inner_px"), 0.0, "one plain line")
-	assert_eq(plain.get_shader_parameter("wobble_px"), 0.0)
-	TokenGhost.set_style(TokenGhost.Style.DRAWN, get_tree())
-	assert_gt(TokenGhost.overlay_of(part).get_shader_parameter("wobble_px") as float, 0.0)
+	var ghost := TokenGhost.overlay_of(part)
+	assert_eq(ghost.get_shader_parameter("inner_px"), TokenGhost.INNER_PX)
+	assert_eq(ghost.get_shader_parameter("line_px"), TokenGhost.LINE_PX)
 
 
 # --- the mask pass (one line round the union of the meshes) -------------------------------------

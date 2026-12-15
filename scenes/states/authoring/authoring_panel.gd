@@ -219,7 +219,9 @@ func _on_ready() -> void:
 	_stack.more_below_fade = true
 	_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content_container.add_child(_stack)
-	fit_height = AuthoringChrome.FIT_HEIGHT
+	# A short pane (Sculpt, Water) leaves the board visible below its card instead of a pale slab
+	# down the whole edge.
+	fit_height = true
 	# The card is as tall as the pane on show: it follows a swap and anything that changes the
 	# pane's height (a foldout, a filter, the put-down card).
 	_stack.pane_changed.connect(func(_id: StringName) -> void: _queue_fit())

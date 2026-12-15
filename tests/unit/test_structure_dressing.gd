@@ -25,10 +25,6 @@ func before_each() -> void:
 	StructureRecipes.ensure_served()
 
 
-func after_each() -> void:
-	StructureDressing.enabled = true
-
-
 func _plan(center: Vector2 = Vector2.ZERO) -> PackedVector2Array:
 	return PackedVector2Array(
 		[
@@ -103,7 +99,7 @@ func test_the_door_side_is_left_open() -> void:
 				assert_gt(d, 0.5, "nothing grows in the doorway (seed %d)" % seed_value)
 
 
-func test_off_builds_nothing_and_the_key_follows_the_ground_beside_the_walls() -> void:
+func test_the_key_follows_the_ground_beside_the_walls() -> void:
 	var structure := _structure("core:cottage")
 	var before := StructureGeometry.key_of(_doc, structure)
 	var raised := _doc.heights.duplicate()
@@ -116,10 +112,6 @@ func test_off_builds_nothing_and_the_key_follows_the_ground_beside_the_walls() -
 	assert_ne(
 		StructureGeometry.key_of(_doc, structure), before, "a sculpt beside the walls rebuilds"
 	)
-	StructureDressing.enabled = false
-	var off := StructureDressing.build(_doc, structure, null)
-	assert_eq(int(off.triangles), 0)
-	assert_true((off.ground as Dictionary).is_empty())
 
 
 func test_dressing_is_not_in_the_digest_or_the_building_budget() -> void:

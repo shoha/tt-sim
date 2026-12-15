@@ -7,18 +7,6 @@ extends RefCounted
 ## they are here so the two hubs stay short and the words are in one place (docs/UI_SYSTEMS.md
 ## "Map building chrome").
 
-## The material of the map tools' drawer and rail. The mix (UI mix card 4, board item 80): the
-## rail and the tool's card are the pebble's parchment (#DBD0B3, the glass leaf since UI mix card
-## 1), one paper tone for both, and the pebbles over the board the same. Set this true for the
-## sheet (the paper leaf, the material from 2026-11-15 to the mix): the whole drawer, its rail and
-## every pane follow (the styles are theme variations, not code).
-const SURFACE_PAPER := false
-
-## The drawer's panel is a card as tall as its pane (DrawerContainer.fit_height), so a short pane
-## (Sculpt, Water) leaves the board visible below it instead of a pale slab down the whole edge.
-## Set false for the full-height panel.
-const FIT_HEIGHT := true
-
 ## The rail is one column of seven tools, each a 48 px disc with its word under it and its key in a
 ## chip beside it (IconRail.discs; the mix's r 24), in a parchment capsule that stands still beside
 ## the card (DrawerContainer.rail_detached). RAIL_GROUP_GAP is the extra step between its three
@@ -128,9 +116,10 @@ static func more_foldout(foldout_name: String, text: String) -> Foldout:
 	return foldout
 
 
-## The theme leaf the map tools wear (SURFACE_PAPER).
+## The theme leaf the map tools wear: the glass leaf, whose surface is the pebble's parchment
+## (#DBD0B3), one paper tone for the rail, the tool's card and the pebbles over the board.
 static func surface_theme() -> Theme:
-	return ThemeColors.paper_theme() if SURFACE_PAPER else ThemeColors.glass_theme()
+	return ThemeColors.glass_theme()
 
 
 ## The height the drawer's panel wants for the pane on show: what its margin needs (the name

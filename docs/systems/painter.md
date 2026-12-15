@@ -1540,7 +1540,7 @@ summer +0.07 to +0.12 against +0.06.
   (2026-11-15, look-pending) replaced that, in both looks, with ONE line round the outer silhouette
   of the covered part (owner: "just the outermost edges would be lined": no fill, no part edges, no
   translucent model): a dark outer line with a thin light one inside it in the token's most vivid
-  non-green color (`TokenGhost.Style.DOUBLE`; gold when selected or hovered), drawn by a mask pass
+  non-green color (`TokenGhost.LINE_PX`, `INNER_PX`; gold when selected or hovered), drawn by a mask pass
   plus a pushed-out line pass (`shaders/token_ghost_mark.gdshader`, `shaders/token_ghost.gdshader`;
   `docs/PERFORMANCE.md` "Token ghost outline"). Frames: `compare/painter_final24_ghost2/`
   (`notes.md`); the older ones `compare/painter_final20_ghost/`. Both tree shaders

@@ -1894,7 +1894,7 @@ full screen. Save keeps the drawer open and shows a success toast.
 field and the rail's look below).** Board item 80, "Build it with my note"; plan
 `docs/plans/2026-11-30-ui-mix-build/plan.md` section 1 "Building".
 
-- **Material.** `AuthoringChrome.SURFACE_PAPER := false`: the rail and the card wear the glass leaf,
+- **Material.** The rail and the card wear the glass leaf (`AuthoringChrome.surface_theme()`),
   which since UI mix card 1 is the pebble's parchment `#DBD0B3`, one paper tone for both (the
   mock's lighter rail was not kept).
 - **Name pebble, top left.** `AuthoringNamePebble` (`authoring_name_pebble.gd`) shows the map's
@@ -1963,21 +1963,20 @@ building". `AuthoringChrome` (`scenes/states/authoring/authoring_chrome.gd`) hol
 neither a pane nor the controller: the material, the footer actions and their words, the keys.
 
 - **Material.** The drawer, its rail and every pane wear `AuthoringChrome.surface_theme()`:
-  paper (`SURFACE_PAPER := true`), because building a map stops play. Glass is one constant
-  away (`SURFACE_PAPER := false`; `AuthoringController` sets the theme on the panel and the
-  first-strokes card). `DrawerContainer` no longer builds StyleBoxes: the panel, the handle and
+  the glass leaf, whose surface is the pebble's parchment (`AuthoringController` sets the theme
+  on the panel and the first-strokes card). `DrawerContainer` no longer builds StyleBoxes: the panel, the handle and
   the rail's backdrop are theme variations (`DrawerPanelLeft/Right`, `DrawerCardLeft/Right`,
   `DrawerTabLeft/Right`, `DrawerRailLeft/Right`) and the content margin is `DrawerMargin` (12) or
   `DrawerMarginRoomy` (16, `margin_variation`), all defined in
   `themes/painted_theme_base.gd` `_define_drawer`, so a drawer follows its leaf at any time and
   the play drawers (glass) look as before. `drawer_container.gd` fell from 12 theme overrides to
   none.
-- **A card, not a slab.** `fit_height` (`AuthoringChrome.FIT_HEIGHT`) makes the panel a card
+- **A card, not a slab.** `fit_height` (set by `AuthoringPanel`) makes the panel a card
   as tall as the pane on show, level with the rail's top and rounded toward the board, so a
   short pane (Sculpt, Water) leaves the board visible below it. `AuthoringPanel` reports the
   pane's height (`AuthoringChrome.panel_height`, `fit_panel_height`), one fit per frame, after a
   pane swap and after anything that changes a pane's minimum size; a long pane (Place, Buildings)
-  takes the room the window leaves and scrolls. Off, the panel runs the whole edge.
+  takes the room the window leaves and scrolls.
 - **Rail.** Four runs of related tools with a gap between them (`ToolRegistry.GROUPS`: land =
   Biome, Thin / Clear, Place; shape = Sculpt, Paint; features = Fire, Water, Bridge; build = Wall,
   Buildings, Village; `rail_items` entries carry `group`, `IconRail.add_gap`). Actions sit under
