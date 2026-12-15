@@ -451,10 +451,10 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	root.add_child(terrain)
 	BootTrace.mark("load: ground created")
 	var chunk_cells := TerrainMeshBuilder.chunk_cells(doc)
-	# Under the core's switch the displaced grid draws the ground from the settled derive's tiles
+	# With a terrain session the displaced grid draws the ground from the settled derive's tiles
 	# (GroundGrid) once its Painted stages are on (the rule fields): no chunk is built. Without
-	# them (a refused plan) the chunks build as they do with the switch off.
-	if session != null and GroundGrid.enabled and session.call("set_painted"):
+	# them (a refused plan, or no session) the chunks build.
+	if session != null and session.call("set_painted"):
 		GroundGrid.attach(terrain, session.call("settled_derive"))
 		session.call("take_fields_changed")
 		chunk_cells.clear()
