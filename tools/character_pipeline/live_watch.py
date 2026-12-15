@@ -11,6 +11,17 @@ read back from the start data (the installed assets), not converted again. On a 
 garments are converted, and only the layer pairs they are in are measured again, so a save shows in about
 the time one garment's conversion takes.
 
+The base is watched too: the base file watch.json names ('base': the add-on's open base file), else the one
+the build uses (base_mesh.active_file), else the scripted base. When it changes (a save, another file, or
+start data made on another base), the new base is published within seconds, with the garments as they were
+if its vertices and faces are the old ones (each binds to the base's triangles, so it shows on the new shape
+at once, fitted for the old one) or without them otherwise. Every garment is then refitted in the
+background, one per publish: the files first, then the scripted garments, then the store garments (the
+MakeHuman fit onto the base about 16 s, the robe about a minute). A garment file saved meanwhile goes
+first. Measured 2026-12-15 on a 4013-vertex base: the base in 2.2 s, everything refitted in about 3
+minutes. A base file breaking the contract is an error state (its check's lines in the log), the last good
+base staying on screen.
+
 Each publish is a folder <live dir>/vNNNN holding a whole slice (unchanged arrays hard-linked from the
 previous one), and <live dir>/current.json names the newest, with the watcher's status, the conversion's
 log and, once the QA tool has run on the changed garments' outfits, its counts. With a Godot and project
@@ -38,6 +49,17 @@ KEEP = 4  # versions kept on disk (the preview may still be reading the one befo
 LOG_LINES = 60
 
 
+def signature(path):
+    """(path, when it last changed, size, file id), None when it is not there. A save changes the time; a
+    file copied over another (shutil.copyfile, Explorer) keeps its source's modified time on Windows, but is
+    a new file: its id, and its creation time (st_ctime there; on POSIX the last change of its entry)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (os.path.normcase(os.path.abspath(path)), max(st.st_mtime, st.st_ctime), st.st_size, st.st_ino)
+
+
 class Tee(io.TextIOBase):
     def __init__(self, out):
         self.out, self.lines, self._part = out, [], ''
@@ -62,18 +84,28 @@ class Watcher:
         t = time.time()
         self.folder = start
         self.index = json.load(open(os.path.join(start, 'slice.json')))
-        made_on = self.index['test_base'].get('base_stamp', 'scripted')
-        if made_on != ex.base_mesh.stamp():
-            # its garments were converted on another base, and fit this one only by chance
-            now = ex.base_mesh.active_file() or 'the scripted base'
-            self.write_state(status='error', log=[f'{start} was built on another base than {now}: run the '
-                                                  'build (build_slice.py) first'])
-            raise SystemExit(f'watch: {start} was built on another base than {now}: run build_slice.py first')
-        self.drv, self.kit, self.tb, self.base, self.fams, self.poses = ex.setup()
-        self.converted = {g['key']: ex.read_base(start, g, self.index['files']) for g in self.index['garments']}
-        print(f'watch: ready in {time.time() - t:.1f} s, {len(self.converted)} garments from {start}')
         self.seen = {}
         self.paths = {}  # source name -> file, from sources()
+        self.queue = []  # (kind, name) still to refit onto a changed base: file, scripted, store
+        self.parked = {}  # name -> index entry of a garment off the preview until it is refitted
+        self.scripted = None  # name -> (role, layer, points, faces): authored.garments on this base
+        self.store_ready = False  # the store garments carried onto this base (ex.carry_store)
+        self.refitted_all = False  # the job converting now is the last of a change of base's queue
+        self.base_error = ''  # the watched base failed to load (the queue waits for a good save)
+        self.base_path = self.watched_base()
+        self.base_sig = self.base_signature(self.base_path)
+        try:
+            self.drv, self.kit, self.tb, self.base, self.fams, self.poses = ex.setup(self.base_path)
+        except ValueError as e:
+            # a base file breaking the contract: the scripted base until it is fixed (each save is tried)
+            print(f'watch: {e}; showing the scripted base until it is fixed')
+            self.base_path = None
+            self.drv, self.kit, self.tb, self.base, self.fams, self.poses = ex.setup(None)
+        self.converted = {g['key']: ex.read_base(start, g, self.index['files']) for g in self.index['garments']}
+        # start data made on another base: its garments are shown refitted (run() starts with a rebase)
+        made_on = self.index['test_base'].get('base_stamp', 'scripted')
+        self.rebase_on_start = made_on != ex.base_mesh.stamp(self.base_path)
+        print(f'watch: ready in {time.time() - t:.1f} s, {len(self.converted)} garments from {start}')
 
     # ---- publishing
 
@@ -111,6 +143,196 @@ class Watcher:
             shutil.rmtree(os.path.join(self.live, old), ignore_errors=True)
         return out
 
+    # ---- the base
+
+    def watch_list(self) -> dict:
+        """<live dir>/watch.json ({} when there is none or it is being written)."""
+        try:
+            with open(os.path.join(self.live, 'watch.json')) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def watched_base(self) -> str | None:
+        """The base the preview shows: the base file watch.json names ('base', written by the add-on for a
+        base file open there), else the one the build uses; None for the scripted base."""
+        named = self.watch_list().get('base')
+        if named and os.path.exists(named):
+            return named
+        return ex.base_mesh.active_file()
+
+    @staticmethod
+    def base_signature(path):
+        return None if path is None else signature(path)
+
+    def base_changed(self) -> bool:
+        """Whether the watched base is another file, or its file was saved since (settled)."""
+        path = self.watched_base()
+        sig = self.base_signature(path)
+        if sig is not None and time.time() - sig[1] < SETTLE_S:
+            return False
+        if (path, sig) == (self.base_path, self.base_sig):
+            return False
+        self.base_path, self.base_sig = path, sig
+        return True
+
+    def same_topology(self, tb) -> bool:
+        """Whether base dict tb has the published base's vertices and faces in the same order: then every
+        garment's binding (triangle, barycentrics, offset in the triangle's frame) and its per-face masks
+        still apply to it, and the garments show on the new shape at once, fitted for the old one."""
+        old = self.index['test_base']
+        files = self.index['files']
+
+        def arr(name):
+            f = files.get(name)
+            if f is None:
+                return None
+            return np.fromfile(os.path.join(self.folder, name + '.bin'), f['dtype']).reshape(f['shape'])
+        old_f, old_keep = arr('tb_F'), arr('tb_keep')
+        return (old_f is not None and old_keep is not None
+                and int(old['n_vis']) == int(tb['n_vis']) and old.get('host', 'driver') == tb['host']
+                and np.array_equal(old_f, tb['F_extra']) and np.array_equal(old_keep != 0, tb['body_keep']))
+
+    def rebase(self):
+        """Shows the watched base at once (a few seconds), then queues every garment to be refitted onto it,
+        the open and drop folder's files first, the scripted garments next, the store garments last (the
+        robe takes about a minute). A base of the same topology shows the garments right away with their old
+        fit; otherwise each comes back as it is refitted."""
+        t0 = time.time()
+        tee = Tee(sys.stdout)
+        self.stop_qa()
+        label = os.path.basename(self.base_path) if self.base_path else 'the scripted base'
+        self.write_state(status='converting', changed=['base'], log=[f'reading {label}'], qa=None)
+        try:
+            with contextlib.redirect_stdout(tee):
+                tb = ex.base_mesh.load(self.drv, self.kit, self.base_path)
+                tb, base, fams, poses = ex.on_base(self.drv, self.kit, tb)
+        except Exception as e:
+            # the last good base stays on screen; refitting onto it would be thrown away once this one is
+            # fixed, so the queue waits (garment saves still show, on the last good base)
+            if isinstance(e, ValueError):
+                tee.lines.append(str(e))  # the contract check: its lines are above
+            else:
+                tee.lines += traceback.format_exc().splitlines()
+                print('\n'.join(tee.lines[-12:]))
+            self.base_error = f'{label} breaks the contract or failed to load: the last good base is shown'
+            self.write_state(status='error', log=tee.lines[-LOG_LINES:], seconds=time.time() - t0)
+            return
+        self.base_error = ''
+        same = self.same_topology(tb)
+        index = copy.deepcopy(self.index)
+        files, arrays = index['files'], {}
+
+        def put(n, a, dtype):
+            a = np.ascontiguousarray(np.asarray(a, dtype=dtype))
+            arrays[n] = a
+            files[n] = {'dtype': np.dtype(dtype).name, 'shape': list(a.shape)}
+        for n in [n for n in files if n.startswith(('tb_', 'tbf'))]:
+            del files[n]
+        index['test_base'] = ex.write_test_base(put, tb, ex.base_mesh.stamp(self.base_path))
+        self.tb, self.base, self.fams, self.poses = tb, base, fams, poses
+        self.scripted, self.store_ready = None, False
+        if not same:
+            # bindings to the old base's triangles mean nothing on this one: off the preview until refitted
+            for g in index['garments']:
+                self.parked[g['name']] = g
+                self.converted.pop(g['key'], None)
+                for n in [n for n in files if self.of_key(n, g['key'])]:
+                    del files[n]
+            index['garments'] = []
+        everything = list(index['garments']) + list(self.parked.values())
+        files_first = sorted({g['source'] for g in everything if self.kind(g) == 'file'} | set(self.sources()))
+        self.queue = ([('file', n) for n in files_first]
+                      + [('scripted', g['name']) for g in everything if self.kind(g) == 'scripted']
+                      + [('store', g['name']) for g in everything if self.kind(g) == 'store'])
+        out = self.publish(index, arrays)
+        secs = time.time() - t0
+        how = ('the garments are shown with their old fit while each is refitted' if same else
+               'its topology differs from the last one, so each garment comes back as it is refitted')
+        print(f'watch: published {os.path.basename(out)} (base {label}) in {secs:.1f} s; {how}')
+        self.write_state(version=self.version, dir=out.replace('\\', '/'), status='ready', changed=['base'],
+                         outfits=[], log=tee.lines[-LOG_LINES:], seconds=secs, qa=None,
+                         summary=[f'base: {label}, {len(tb["F_extra"])} triangles; {how}'] + self.pending_lines(),
+                         pending=[name for _, name in self.queue])
+
+    @staticmethod
+    def kind(g) -> str:
+        """Where a garment comes from: 'file' (modeled, a .blend), 'scripted' (authored.py), or 'store'."""
+        if str(g.get('source', '')).lower().endswith('.blend'):
+            return 'file'
+        return 'scripted' if g.get('source') == 'authored on the test base' else 'store'
+
+    @staticmethod
+    def of_key(n, key) -> bool:
+        """Whether array n belongs to garment key (its own, or a layer pair it is in)."""
+        return (n.startswith(key + '_') or n.endswith('_' + key)) and not n.startswith(('tb_', 'tbf'))
+
+    def pending_lines(self) -> list:
+        if self.base_error:
+            return [f'base: {self.base_error}']
+        if not self.queue:
+            return []
+        names = [n for _, n in self.queue]
+        return [f'refitting onto the base: {len(names)} to go ({", ".join(names[:6])}'
+                + (', ...)' if len(names) > 6 else ')')]
+
+    def refit(self, kind, name):
+        """One queued garment refitted onto the base: a scripted garment made anew on it, or a store garment
+        carried onto it (the MakeHuman fit, once per base). Returns (index, arrays, [name])."""
+        index = copy.deepcopy(self.index)
+        files, garments = index['files'], index['garments']
+        arrays = {}
+
+        def put(n, a, dtype):
+            a = np.ascontiguousarray(np.asarray(a, dtype=dtype))
+            arrays[n] = a
+            files[n] = {'dtype': np.dtype(dtype).name, 'shape': list(a.shape)}
+        old = next((g for g in garments if g['name'] == name), None) or self.parked.get(name)
+        if old is None:
+            return index, arrays, []
+        key = old['key']
+        for n in [n for n in files if self.of_key(n, key)]:
+            del files[n]
+        for g in garments:
+            for d in ('under', 'over'):
+                g[d] = {k: v for k, v in g.get(d, {}).items() if k != key}
+            if 'lift_left' in g:
+                g['lift_left'] = {k: v for k, v in g['lift_left'].items() if k != name}
+        if kind == 'scripted':
+            if self.scripted is None:
+                self.scripted = {n: (role, layer, P, F) for n, role, layer, P, F in ex.authored.garments(self.base)}
+            if name not in self.scripted:
+                return index, arrays, []
+            role, layer, P, Fg = self.scripted[name]
+            print(name, '(authored on the base)')
+            cv = ex.garment_convert.convert_garment(P, Fg, layer, self.base, self.fams, poses=self.poses)
+            ex.write_base(put, key, cv)
+            rec = ex.record(name, 'authored on the test base', role, layer, key, cv)
+        else:
+            if not self.store_ready:
+                ex.carry_store(self.kit, self.base)
+                self.store_ready = True
+            rec, cv = ex.store_garment(put, key, old['source'], self.kit.assets[old['source']], self.base,
+                                       self.fams, self.poses)
+        rec['under'], rec['over'] = {}, {}
+        self.converted[key] = cv
+        self.parked.pop(name, None)
+        at = next((i for i, g in enumerate(garments) if g['name'] == name), None)
+        if at is None:
+            garments.append(rec)
+        else:
+            garments[at] = rec
+        ex.layer_pairs(put, garments, self.converted, self.present_outfits(index), self.base, self.fams,
+                       self.poses, involving={name})
+        ex.crossings(rec, cv, self.base)
+        return index, arrays, [name]
+
+    @staticmethod
+    def present_outfits(index) -> dict:
+        """The index's outfits with only the garments it has (a parked one is off the preview)."""
+        have = {g['name'] for g in index['garments']}
+        return {f: [n for n in ns if n in have] for f, ns in index['outfits'].items()}
+
     # ---- converting
 
     def sources(self) -> dict:
@@ -136,12 +358,8 @@ class Watcher:
         present = set()
         for name, path in self.paths.items():
             present.add(name)
-            try:
-                st = os.stat(path)
-            except OSError:
-                continue
-            sig = (os.path.normcase(os.path.abspath(path)), st.st_mtime, st.st_size)
-            if now - st.st_mtime < SETTLE_S:
+            sig = signature(path)
+            if sig is None or now - sig[1] < SETTLE_S:
                 continue
             if self.seen.get(name) != sig:
                 self.seen[name] = sig
@@ -162,21 +380,24 @@ class Watcher:
                 have.setdefault(g['source'], set()).add(g['source_stamp'])
         self.paths = self.sources()
         for name, path in self.paths.items():
-            st = os.stat(path)
-            self.seen[name] = (os.path.normcase(os.path.abspath(path)), st.st_mtime, st.st_size)
+            self.seen[name] = signature(path)
             if have.get(name) != {ex.stamp(name, path)}:
                 out.append(name)
         out += [name for name in have if name not in self.seen]
         return out
 
-    def convert(self, name):
+    def convert(self, name, kind='file'):
+        """Converts a garment file (kind 'file') or refits a queued garment ('scripted', 'store') and
+        publishes. The QA tool runs on the changed outfits, or on every outfit once a change of base has
+        been refitted entirely (not while garments are still queued)."""
         t0 = time.time()
         tee = Tee(sys.stdout)
         self.stop_qa()
-        self.write_state(status='converting', changed=[name], log=[f'converting {name}'], qa=None)
+        self.write_state(status='converting', changed=[name], log=[f'converting {name}'], qa=None,
+                         pending=[n for _, n in self.queue])
         try:
             with contextlib.redirect_stdout(tee):
-                index, arrays, changed = self._convert(name)
+                index, arrays, changed = self._convert(name) if kind == 'file' else self.refit(kind, name)
         except Exception:
             tee.lines += traceback.format_exc().splitlines()
             print('\n'.join(tee.lines[-12:]))
@@ -184,12 +405,17 @@ class Watcher:
             return
         out = self.publish(index, arrays)
         fits = sorted({o for o, names in index['outfits'].items() if set(names) & set(changed)})
+        if self.refitted_all:
+            fits = sorted(f for f, ns in self.present_outfits(index).items() if ns)
         secs = time.time() - t0
         print(f'watch: published {os.path.basename(out)} ({", ".join(changed) or "removed"}) in {secs:.1f} s')
+        summary = self.summary(index, changed, tee.lines) or [f'{name}: no garments in it now']
         self.write_state(version=self.version, dir=out.replace('\\', '/'), status='ready', changed=changed,
                          outfits=fits, log=tee.lines[-LOG_LINES:], seconds=secs, qa=None,
-                         summary=self.summary(index, changed, tee.lines) or [f'{name}: no garments in it now'])
-        self.start_qa(out, fits)
+                         summary=self.pending_lines() + summary, pending=[n for _, n in self.queue])
+        if not self.queue:
+            self.start_qa(out, fits)
+            self.refitted_all = False
 
     def summary(self, index, changed, log) -> list:
         """A few lines per converted garment for the preview: its size, what the intake changed, and what
@@ -260,9 +486,12 @@ class Watcher:
                 del fits_all[fit]
                 alone.discard(fit)
         index['garments'] = garments = [g for g in garments if g['name'] not in gone]
-        used = {int(g['key'][3:]) for g in garments}
+        # garments of this file off the preview after a change of base come back under their keys
+        for n in [n for n, g in self.parked.items() if g.get('source') == file and n not in names]:
+            del self.parked[n]
+        used = {int(g['key'][3:]) for g in garments} | {int(g['key'][3:]) for g in self.parked.values()}
         for gname, role, layer, P, Fg, fits, _, opts in loaded:
-            prev = by_name.get(gname)
+            prev = by_name.get(gname) or self.parked.pop(gname, None)
             key = prev['key'] if prev else f'gar{next(k for k in range(len(used) + 1) if k not in used)}'
             used.add(int(key[3:]))
             print(gname, f'(modeled on the base: {file})')
@@ -283,8 +512,8 @@ class Watcher:
         declared = {f.partition(':')[0] for g in garments for f in g.get('outfits_declared', [])}
         for fit in [f for f, ns in fits_all.items() if not ns or (f in made and f not in declared)]:
             del fits_all[fit]
-        ex.layer_pairs(put, garments, self.converted, fits_all, self.base, self.fams, self.poses,
-                       involving=set(names))
+        ex.layer_pairs(put, garments, self.converted, self.present_outfits(index), self.base, self.fams,
+                       self.poses, involving=set(names))
         for g in garments:
             if g['name'] in names:
                 ex.crossings(g, self.converted[g['key']], self.base)
@@ -323,7 +552,11 @@ class Watcher:
             return
         _, report, version = self.qa
         self.qa = None
-        if version != self.version or not os.path.exists(report):
+        if version != self.version:
+            return
+        if not os.path.exists(report):
+            print('watch: the QA tool ended without a report (the project not imported?)')
+            self.write_state(qa={'failed': True})
             return
         r = json.load(open(report))
         rows = [{'family': row['family'], 'outfit': row['outfit'],
@@ -333,14 +566,27 @@ class Watcher:
         print(f"watch: QA {'passed' if not r['over'] else 'OVER in %d places' % len(r['over'])}")
 
     def run(self):
-        for name in self.stale_on_start():
-            self.convert(name)
+        if self.rebase_on_start:
+            self.changed_files()  # every file is refitted by the rebase's queue: none counts as changed
+            self.rebase()
+        else:
+            for name in self.stale_on_start():
+                self.convert(name)
         if self.version == 0:
             self.write_state(status='ready', dir=self.folder.replace('\\', '/'))
         print('watch: watching', authoring.GARMENTS)
         while not os.path.exists(os.path.join(self.live, 'stop')):  # live.py's request (the QA run stops too)
-            for name in self.changed_files():
+            if self.base_changed():
+                self.rebase()
+                continue
+            changed = self.changed_files()
+            for name in changed:
+                self.queue = [job for job in self.queue if job != ('file', name)]
                 self.convert(name)
+            if not changed and self.queue and not self.base_error:
+                kind, name = self.queue.pop(0)
+                self.refitted_all = not self.queue
+                self.convert(name, kind)
             self.poll_qa()
             time.sleep(POLL_S)
 

@@ -230,18 +230,85 @@ def crossings(g, cv, base):
     print(f"  {g['name']} crosses itself in {g['self_crossings']} face pairs of {len(cv.F)}")
 
 
-def setup():
+def write_test_base(put, tb: dict, made_on: str) -> dict:
+    """The base's arrays (put(name, array, dtype) writes one) and its index entry, test_base. The base
+    (base_mesh.load): the scripted test base (test_body.py: body faces it keeps, its head and hands as extra
+    vertices numbered after the visible body's, bound to the driver per head style), or an author's base
+    file (no visible body vertices drawn, the whole skin bound to the visible body: 'host'); features, and
+    the contact proxies it ships. made_on: base_mesh.stamp of its file."""
+    put('tb_keep', tb['body_keep'].astype(np.uint8), 'u1')
+    put('tb_F', tb['F_extra'], '<i4')
+    for st, d in tb['styles'].items():
+        for f in ('tri', 'bary', 'off', 'bi', 'bw'):
+            put(f'tb_{st}_{f}', d[f], '<i4' if f in ('tri', 'bi') else '<f4')
+    tb_feats = []
+    for k, d in enumerate(tb['features']):
+        key = f'tbf{k}'
+        # a feature bound to the driver (the scripted base's) or to the base's own surface (on_base:
+        # the runtime's garment-on-base arrays, _b*)
+        b = '_b' if d.get('on_base') else '_'
+        for f in ('tri', 'bary', 'off', 'bi', 'bw', 'F'):
+            put(f'{key}{b}{f}', d[f], '<i4' if f in ('tri', 'bi', 'F') else '<f4')
+        rec = {'name': d['name'], 'slot': SLOT.get(d['role'], 'skin'), 'key': key}
+        if d['style']:
+            rec['style'] = d['style']
+        if d.get('on_base'):
+            rec['on_base'] = True
+        tb_feats.append(rec)
+    test_base = {'n_vis': int(tb['n_vis']), 'styles': list(tb['styles']), 'features': tb_feats,
+                 'proxies': tb['proxies'], 'view_dirs': garment_convert.VIEW_DIRS}
+    if tb['host'] != 'driver':
+        test_base['host'], test_base['source'] = tb['host'], tb['source']
+        test_base['base_stamp'] = made_on
+    return test_base
+
+
+def carry_store(kit, base) -> None:
+    """The store garments (kit.assets) carried onto the base: MakeHuman's body fitted onto it two-way
+    (register.py, cached by its inputs), starting from the S4 fit onto the driver."""
+    mhb = mh.Base()
+    bv = mhb.body_verts
+    remap = -np.ones(len(mhb.V), np.int64)
+    remap[bv] = np.arange(len(bv))
+    Xreg = np.load(outfits.REG)['V']
+    Xreg[bv] = register.cached('makehuman', Xreg[bv], remap[mhb.Fbody], base.V, base.F)
+    kit.carry(Xreg, CARRY_SMOOTH)
+
+
+def store_garment(put, key, gname, a, base, fams, poses) -> tuple:
+    """A store garment (a kit.assets entry after carry_store): its driver binding and its conversion onto the
+    base by the base-targeted converter (garment_convert.py: no per-asset numbers but the layer). Returns
+    (index entry, converted)."""
+    put(key + '_tri', a.bind.tri, '<i4'); put(key + '_bary', a.bind.bary, '<f4'); put(key + '_off', a.bind.off, '<f4')
+    put(key + '_F', a.F, '<i4'); put(key + '_cover', a.cover.astype(np.uint8), 'u1')
+    gi = np.argsort(-a.W, 1)[:, :4]
+    gw = np.take_along_axis(a.W, gi, 1)
+    put(key + '_bi', gi, '<i4'); put(key + '_bw', gw / gw.sum(1, keepdims=True), '<f4')
+    print(gname)
+    cv = garment_convert.convert_garment(a.src[0], a.src[1], a.layer, base, fams, poses=poses)
+    write_base(put, key, cv)
+    rec = {'name': gname.split('_')[-1], 'source': gname, 'slot': SLOT[a.role], 'layer': a.layer, 'key': key,
+           'correctives': {f: f'{key}_bcorr_{f}' for f in cv.corr}}
+    return rec, cv
+
+
+def setup(base_path: str | None = base_mesh.ACTIVE):
     """What every garment's conversion shares: the driver, the kit (no garments), the test base, the base on
-    every family, and the pose bank."""
+    every family, and the pose bank. base_path: a base file, None for the scripted base, default the one the
+    build uses (base_mesh.load)."""
     drv = cd.Driver()
     kit = outfits.Kit(drv, garments=False)
-    tb = base_mesh.load(drv, kit)
+    return (drv, kit) + on_base(drv, kit, base_mesh.load(drv, kit, base_path))
+
+
+def on_base(drv, kit, tb: dict) -> tuple:
+    """(tb, the base mesh, the base on every family, the pose bank) for a base dict (base_mesh.load)."""
     base = garment_convert.BaseMesh(drv, kit, tb)
     fams = {'Neutral': base.V}
     for name in cd.FAMILIES:
         fams[name] = base.family(name)
     poses = garment_convert.PoseBank(base, rt.Source(UAL), sorted({ual for ual, _ in CLIPS.values()}))
-    return drv, kit, tb, base, fams, poses
+    return tb, base, fams, poses
 
 
 def main(out):
@@ -291,35 +358,8 @@ def main(out):
     put('neck_V', V, '<f4'); put('neck_F', F, '<i4'); put('neck_w', w, '<f4')
     accents.append({'name': 'neck', 'slot': 'skin', 'bone': 'head', 'bone2': 'neck_01', 'key': 'neck'})
 
-    # The base (base_mesh.load): the scripted test base (test_body.py: body faces it keeps, its head and
-    # hands as extra vertices numbered after the visible body's, bound to the driver per head style), or an
-    # author's base file (no visible body vertices drawn, the whole skin bound to the visible body:
-    # 'host'); features, and the contact proxies it ships.
     tb = base_mesh.load(drv, kit)
-    put('tb_keep', tb['body_keep'].astype(np.uint8), 'u1')
-    put('tb_F', tb['F_extra'], '<i4')
-    for st, d in tb['styles'].items():
-        for f in ('tri', 'bary', 'off', 'bi', 'bw'):
-            put(f'tb_{st}_{f}', d[f], '<i4' if f in ('tri', 'bi') else '<f4')
-    tb_feats = []
-    for k, d in enumerate(tb['features']):
-        key = f'tbf{k}'
-        # a feature bound to the driver (the scripted base's) or to the base's own surface (on_base:
-        # the runtime's garment-on-base arrays, _b*)
-        b = '_b' if d.get('on_base') else '_'
-        for f in ('tri', 'bary', 'off', 'bi', 'bw', 'F'):
-            put(f'{key}{b}{f}', d[f], '<i4' if f in ('tri', 'bi', 'F') else '<f4')
-        rec = {'name': d['name'], 'slot': SLOT.get(d['role'], 'skin'), 'key': key}
-        if d['style']:
-            rec['style'] = d['style']
-        if d.get('on_base'):
-            rec['on_base'] = True
-        tb_feats.append(rec)
-    test_base = {'n_vis': int(tb['n_vis']), 'styles': list(tb['styles']), 'features': tb_feats,
-                 'proxies': tb['proxies'], 'view_dirs': garment_convert.VIEW_DIRS}
-    if tb['host'] != 'driver':
-        test_base['host'], test_base['source'] = tb['host'], tb['source']
-        test_base['base_stamp'] = base_mesh.stamp()
+    test_base = write_test_base(put, tb, base_mesh.stamp())
 
     # Garments bound to the test base too (recipe garment_bind "base"): the rest surface the runtime draws for
     # the round head (the kept body faces, then the extra faces, in its order), each garment pushed out of it
@@ -329,15 +369,7 @@ def main(out):
     for name in cd.FAMILIES:
         fams[name] = base.family(name)
 
-    # Carried garments move with the deformation that takes their source body onto the base (register.py):
-    # MakeHuman's body is fitted onto the base two-way, starting from the S4 fit onto the driver.
-    mhb = mh.Base()
-    bv = mhb.body_verts
-    remap = -np.ones(len(mhb.V), np.int64)
-    remap[bv] = np.arange(len(bv))
-    Xreg = np.load(outfits.REG)['V']
-    Xreg[bv] = register.cached('makehuman', Xreg[bv], remap[mhb.Fbody], base.V, base.F)
-    kit.carry(Xreg, CARRY_SMOOTH)
+    carry_store(kit, base)
     # Enclosure is measured in the clips' poses too (garment_convert.PoseBank).
     poses = garment_convert.PoseBank(base, rt.Source(UAL), sorted({ual for ual, _ in CLIPS.values()}))
     print(f'pose bank: {len(poses.items)} poses')
@@ -351,17 +383,9 @@ def main(out):
     garments = []
     for k, (gname, a) in enumerate(kit.assets.items()):
         key = f'gar{k}'
-        put(key + '_tri', a.bind.tri, '<i4'); put(key + '_bary', a.bind.bary, '<f4'); put(key + '_off', a.bind.off, '<f4')
-        put(key + '_F', a.F, '<i4'); put(key + '_cover', a.cover.astype(np.uint8), 'u1')
-        gi = np.argsort(-a.W, 1)[:, :4]
-        gw = np.take_along_axis(a.W, gi, 1)
-        put(key + '_bi', gi, '<i4'); put(key + '_bw', gw / gw.sum(1, keepdims=True), '<f4')
-        # The base-targeted converter (garment_convert.py): no per-asset numbers but the layer.
-        print(gname)
-        cv = garment_convert.convert_garment(a.src[0], a.src[1], a.layer, base, fams, poses=poses)
-        put_base(key, cv)
-        garments.append({'name': gname.split('_')[-1], 'source': gname, 'slot': SLOT[a.role], 'layer': a.layer, 'key': key,
-                         'correctives': {f: f'{key}_bcorr_{f}' for f in cv.corr}})
+        rec, cv = store_garment(put, key, gname, a, base, fams, poses)
+        converted[key] = cv
+        garments.append(rec)
 
     # Garments authored on the base (authored.py): base arrays only, drawn on the test base alone.
     out_fits = {k: [x.split('_')[-1] for x in v] for k, v in outfits.OUTFITS.items()}

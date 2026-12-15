@@ -323,8 +323,10 @@ class View:
 			return
 		_state_text = text
 		state = parsed
+		# a version is whole before current.json names it, and the watcher may already be converting
+		# the next one (a change of base publishes the base, then refits each garment at once)
 		var v := int(state.get("version", 0))
-		if String(state.get("status", "")) == "ready" and v != version:
+		if v > 0 and v != version:
 			version = v
 			_load(String(state.get("dir", "")))
 		_report()
@@ -456,6 +458,9 @@ class View:
 			lines.append(
 				"QA: running on %s" % ", ".join(PackedStringArray(state.get("outfits", [])))
 			)
+			return
+		if qa.get("failed", false):
+			lines.append("[color=#ff8a80]QA: the tool ended without a report (watch.log)[/color]")
 			return
 		var budget: Dictionary = qa.get("budget", {})
 		var over: Array = qa.get("over", [])

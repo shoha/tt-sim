@@ -119,8 +119,8 @@ With Blender 5.3, and Godot on PATH (or `GODOT` set, or the add-on's preference)
     (the measured edits of a 750-triangle smock: 7.5 to 9.6 s; a new 8192-triangle capelet: 18 to 21 s);
     the QA counts follow about 20 seconds after. A garment in no outfit is shown alone. Closing the
     preview window, Stop Preview, or quitting Blender ends the session.
-- **Without the add-on:** `python tools/character_pipeline/live.py [--outfit <name>] [--file <.blend>]`
-  runs the same session from a console.
+- **Without the add-on:** `python tools/character_pipeline/live.py [--outfit <name>] [--file <.blend>]
+  [--base <.blend>]` runs the same session from a console (`--base`: see "The base mesh").
 - **Build:** `python tools/character_pipeline/build_slice.py <out dir> [--force]`: about 3 minutes
   for the export, 1.5 for QA.
 - **Template:** `blender -b --factory-startup --python tools/character_pipeline/authoring.py -- template`.
@@ -156,9 +156,32 @@ How it is drawn: a base file's skin has no visible-body vertices of its own (`te
 `DriverSliceShape.bound_on` over `op` and `body_F`), not to the coarse driver as the scripted
 base's head and hands are, so a vertex lying on the visible body follows it exactly on every
 family. Its features carry `on_base` and the garment-on-base arrays (`_b*`). The export records
-the base it was made on (`test_base.base_stamp`, the file's hash); the live watcher refuses start
-data made on another base, because the garments there were converted for that one: after a change
-of base, run the build first.
+the base it was made on (`test_base.base_stamp`, the file's hash).
+
+**Live preview of the base.** *Start Preview* in a base file (or `live.py --base <file>`) shows
+every family on that base, and each save of it there. The watcher (`live_watch.py`) watches the
+base the session names, else `base/base.blend`, else the scripted base. On a change (a save, or
+start data made on another base) it publishes the new base within seconds, then refits every
+garment onto it in the background, one per publish: the open and drop-folder files first, the
+scripted garments next, the store garments last. A garment file saved meanwhile goes first. If the
+new base has the old one's vertices and faces in the same order, the garments stay on screen
+meanwhile with their old fit: each is bound to base triangles (barycentric weights and an offset),
+and its per-face masks are by base face, so the old arrays still apply to the new shape. Otherwise
+they leave the preview and come back as each is refitted. The QA tool runs on every outfit once
+all of them are refitted. A base file that breaks the contract shows its check errors in the
+panel and keeps the last good base on screen.
+
+Measured 2026-12-15 on the 4013-vertex base file (no Godot QA):
+
+| Stage | Time |
+|---|---|
+| Read and check the file, bind it, families and pose bank (the base on screen) | 2.2 s |
+| Refit: the capelet, smock, trews, wraps, habit | 12, 6.5, 8.7, 10, 21 s |
+| Refit: the store pants (with the MakeHuman fit onto the base, about 16 s), boots, tunic, robe | 26, 13, 16, 57 s |
+| Every garment refitted | about 3 minutes |
+
+The refitted slice is identical, array for array, to a full export on the same base. The build is
+still what installs a base: the preview's refits are not written to the assets.
 
 The clips' corrections (ground lock, foot IK, the arm swing's trunk ellipsoids and forearm
 samples) sample the figure's drawn skin on a test-base figure, not the driver
@@ -211,4 +234,6 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
 - 2026-12-14: the pipeline moved from the research folder into `tools/character_pipeline/`
   (`a705b268`); the Blender add-on, and live previews of work in progress outside the drop folder.
 - 2026-12-15: the base mesh from a file (`base_mesh.py`, `base/base.blend`), bound to the visible
-  body; clip corrections sample the drawn skin.
+  body; clip corrections sample the drawn skin. Later the same day: live preview of base edits (the
+  base in seconds, garments refitted in the background); the watcher no longer refuses start data
+  made on another base, and refits it instead.

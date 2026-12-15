@@ -9,6 +9,8 @@ The 3D Viewport's sidebar gets a Garments tab:
   garments make), each ticked if the active garment is worn in it, and New Outfit;
 - Live preview: start and stop the pipeline's live session (live.py's Session: a background Blender
   converting each save, and the preview window), with its status, report and QA counts here.
+In a base file the tab shows the Base section (new, check, use as the build's base) and the live preview,
+which then shows every family on the open base and refits the garments onto each save of it.
 
 Installed by tools/character_pipeline/install_addon.py as a link to this folder, so it runs the checkout's
 pipeline and follows it on every pull. The pipeline is found beside the add-on, else in the preferences.
@@ -128,13 +130,23 @@ def open_file() -> str:
 
 # ---- the live session
 
+def watched() -> tuple:
+    """(garment files, base file) the session shows for the open file: a saved base file is the base the
+    garments are shown on (refitted as it is saved), any other saved file a garment file."""
+    if not open_file():
+        return [], None
+    if is_base_file():
+        return [], open_file()
+    return [open_file()], None
+
+
 def start_session():
     global _session, _note
     live = live_module()
     godot = bpy.path.abspath(prefs().godot_path) if prefs().godot_path else None
-    files = [open_file()] if open_file() else []
+    files, base = watched()
     _session = live.Session(project=os.path.normpath(os.path.join(pipeline_dir(), '..', '..')), files=files,
-                            blender=bpy.app.binary_path, godot=godot, logs=True)
+                            blender=bpy.app.binary_path, godot=godot, logs=True, base=base)
     _note = ''
 
 
@@ -148,7 +160,7 @@ def stop_session(note=''):
 
 def watch_open_file():
     if _session:
-        _session.watch([open_file()] if open_file() else [])
+        _session.watch(*watched())
 
 
 def redraw():
@@ -600,6 +612,7 @@ class TTG_PT_garments(bpy.types.Panel):
         layout = self.layout
         if is_base_file():
             self.draw_base(layout.box())
+            self.draw_preview(layout.box())
             return
         self.draw_file(layout.box())
         self.draw_garment(layout.box(), context)
@@ -708,8 +721,12 @@ class TTG_PT_garments(bpy.types.Panel):
         if not running:
             if _note:
                 wrapped(box, f'Stopped: {_note}', 'INFO')
-            wrapped(box, 'Opens a window with every body family wearing your garment; each save shows '
-                         'there about 20 seconds later.')
+            if is_base_file():
+                wrapped(box, 'Opens a window with every body family on this base; each save shows there in a '
+                             'few seconds, and the garments are refitted onto it one by one.')
+            else:
+                wrapped(box, 'Opens a window with every body family wearing your garment; each save shows '
+                             'there about 20 seconds later.')
             return
         st = _session.state()
         status = st.get('status', '')
@@ -718,9 +735,14 @@ class TTG_PT_garments(bpy.types.Panel):
         if not st or status == 'starting':
             box.label(text='Starting...', icon='SORTTIME')
         elif status == 'converting':
-            box.label(text=f'Converting {", ".join(st.get("changed", []))}...', icon='SORTTIME')
+            changed = st.get('changed', [])
+            box.label(text='Reading the base...' if changed == ['base'] else f'Converting {", ".join(changed)}...',
+                      icon='SORTTIME')
+            if st.get('pending'):
+                wrapped(box, f'Then refitting {len(st["pending"])} garments onto the base', 'BLANK1')
         elif status == 'error':
-            box.label(text='The conversion failed', icon='ERROR')
+            box.label(text='The base did not load: the last good one is shown' if st.get('changed') == ['base']
+                      else 'The conversion failed', icon='ERROR')
             col = box.column(align=True)
             for line in st.get('log', [])[-4:]:
                 wrapped(col, line.strip()[:3 * _chars])
@@ -734,6 +756,8 @@ class TTG_PT_garments(bpy.types.Panel):
             qa = st.get('qa')
             if qa and qa.get('running'):
                 box.label(text='QA: running...', icon='SORTTIME')
+            elif qa and qa.get('failed'):
+                box.label(text='QA: the tool ended without a report', icon='ERROR')
             elif qa and 'over' in qa:
                 over = len(qa['over'])
                 box.label(text=f'QA: over the budget in {over} places' if over else 'QA: within the budget',

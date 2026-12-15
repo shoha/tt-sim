@@ -66,19 +66,24 @@ def active_file() -> str | None:
     return path if path and os.path.exists(path) else None
 
 
-def stamp(path: str | None = None) -> str:
+ACTIVE = 'active'  # load's and stamp's default: the base the build uses (active_file); None is the scripted one
+
+
+def stamp(path: str | None = ACTIVE) -> str:
     """Which base an export was made on: the base file's content hash, or 'scripted'. Garments converted on
-    one base do not fit another (live_watch refuses start data of another base)."""
-    path = path or active_file()
+    one base do not fit another (live_watch refits start data made on another base)."""
+    path = active_file() if path == ACTIVE else path
     if path is None:
         return 'scripted'
     import hashlib
     return hashlib.sha1(open(path, 'rb').read()).hexdigest()
 
 
-def load(drv: cd.Driver, kit, path: str | None = None, log=print) -> dict:
-    """The base as export_slice writes it (test_body.test_base's dict, plus 'host' and 'source')."""
-    path = path or active_file()
+def load(drv: cd.Driver, kit, path: str | None = ACTIVE, log=print) -> dict:
+    """The base as export_slice writes it (test_body.test_base's dict, plus 'host' and 'source'). path: a
+    base file, None for the scripted base, default the one the build uses. Raises ValueError on a file
+    that breaks the contract."""
+    path = active_file() if path == ACTIVE else path
     if path is None:
         import test_body
         tb = test_body.test_base(drv, kit.F1, kit.OP)
