@@ -30,8 +30,7 @@ AudioManager.play(&"token_drop", drop_volume_db, drop_pitch)  # gain offset (dB)
 
 Everything about how a sound plays lives in its `SoundSpec` in `tools/sfx_spec.py`, never at
 the call site. The optional arguments are only for sounds that follow a quantity: the token drop
-adds a height-driven gain and base pitch, the (disabled) whoosh a speed-driven pitch. The
-playback fields are:
+adds a height-driven gain and base pitch. The playback fields are:
 
 | Field | Meaning |
 |---|---|
@@ -56,7 +55,7 @@ splash on the board is never silenced by a click in a menu. The tiers (`PRIORITY
 | Outcome | 40 | `confirm`, `cancel`, `success`, `leave_game` |
 | Event | 30 | `open`, `close`, `transition`, `splash_enter`, `splash_exit` |
 | Tap | 20 | `click`, `token_pickup`, `token_drop` |
-| Faint | 10 | `tick`, `hover`, `token_hover`, `token_slide`, `token_whoosh` |
+| Faint | 10 | `tick`, `token_hover`, `token_slide` |
 
 A sound inside its cooldown is dropped when requested, before coalescing, so it never outranks a
 lower sound that would otherwise play. Two sounds carry one today: `tick` (80 ms, formerly the
@@ -106,9 +105,8 @@ Sound effects are wired up **automatically** wherever possible so that new UI el
 
 - **`pressed`** → `play(&"click")`; a `CheckButton` or `CheckBox` plays `tick` instead, 2 dB
   louder when it turns on. Both listen to `pressed`, so a toggle set from code is silent.
-- **`mouse_entered`** → `play(&"hover")` -- currently **off**: the connection
-  is skipped unless `AudioManager.BUTTON_HOVER_SOUND_ENABLED` is flipped to `true`. Toggles
-  (`CheckButton`/`CheckBox`) are excluded from it regardless, since they already tick.
+
+A button makes no sound when the mouse enters it.
 
 **Opting out:** To silence a specific button (e.g. because it plays a specialized sound instead), set metadata before or during `_ready()`:
 
@@ -173,7 +171,6 @@ and priority columns mirror `tools/sfx_spec.py`, which is the source of truth. A
 | Sound          | Volume | Jitter | Cooldown | Priority | Description                       | Wiring              |
 |----------------|--------|--------|----------|----------|-----------------------------------|----------------------|
 | `click`        | 0 dB   | 0.5    | -        | 20       | Button press / tap                | **Auto** (all buttons) |
-| `hover`        | -6 dB  | 0.5    | -        | 10       | Button hover / focus              | Disabled             |
 | `open`         | 0 dB   | 0.5    | -        | 30       | Menu or panel opening             | **Auto** (panels)    |
 | `close`        | 0 dB   | 0.5    | -        | 30       | Menu or panel closing             | **Auto** (panels)    |
 | `success`      | 0 dB   | 0.5    | -        | 40       | Success feedback                  | Success toasts (one per finished pack download); a player joining, in the room and at the table (`RoomPanel`); connecting to a room; a game update downloaded |
@@ -196,7 +193,6 @@ Played with `AudioManager.play(&"<name>")`; columns as for the UI table.
 | `token_drop`    | 0 dB   | 0.7    | -        | 20       | Dropping / placing a token           | **Wired**     |
 | `token_slide`   | -3 dB  | 0.5    | -        | 10       | Token sliding / movement on board    | Not wired     |
 | `token_hover`   | -6 dB  | 0.5    | 150 ms   | 10       | Mouse hovering over a token the player can drag | **Wired**     |
-| `token_whoosh`  | -3 dB  | 1.3    | -        | 10       | Rapid drag swoosh (velocity-based)   | Disabled      |
 | `splash_enter`  | 0 dB   | 0.5    | -        | 30       | Token entering a water zone          | **Wired**     |
 | `splash_exit`   | -3 dB  | 0.5    | -        | 30       | Token leaving a water zone           | **Wired**     |
 | `fire_roar`     | -9 dB  | 0.5    | -        | 10       | The persistent fire's roar, a recorded loop (see "Loops") | **Wired** (`FireSound`) |
@@ -298,7 +294,6 @@ a family and plays its three moments; the sounds are `RecordedShot`s in `tools/s
 | `token_pickup` | `draggable_token.gd`    | Drag start                      |
 | `token_drop`   | `draggable_token.gd`    | Settle start (immediate on drop); gain -3 to +2 dB and pitch 1.1 to 0.85 by drop height |
 | `token_hover`  | `board_token_controller.gd` | Mouse enters the rigid body of a token the local player can drag (`wants_hover_sound()`: `DraggableToken.dragging_allowed`, false without CONTROL permission or while another peer holds the drag lock) |
-| `token_whoosh` | `draggable_token.gd`    | Horizontal drag speed >= 10 units/sec (0.15s cooldown, velocity-scaled pitch) -- trigger still wired, but the call is skipped while `AudioManager.TOKEN_WHOOSH_SOUND_ENABLED` is false |
 | `splash_enter` | `scenes/effects/water_zone.gd` (`_on_body_entered`) | Token's collision shape enters a water zone |
 | `splash_exit`  | `scenes/effects/water_zone.gd` (`_on_body_exited`) | Token's collision shape fully exits a water zone |
 | `fire_roar`    | `scenes/terrain/fire_sound.gd` | Loops while flames burn near the view (authoring and play, wherever a `FireField` is) |
@@ -331,7 +326,7 @@ Master
 ├── SFX     (game interaction sounds — tokens, level events)
 │   ├── Effect: LowPassFilter  (cutoff 7kHz — softens digital sharpness)
 │   └── Effect: Reverb          (small room, 12% wet — subtle physical space)
-└── UI      (interface sounds — clicks, hovers, panels)
+└── UI      (interface sounds — clicks, ticks, panels)
     └── Effect: LowPassFilter  (cutoff 7kHz — warm, muffled-speaker feel)
 ```
 
@@ -371,7 +366,6 @@ The one recorded sound, the fire's roar loop, is not in it: see "Loops" above.
 | Sound | Bus | Pitch | Attack | Length | Filter / noise |
 |---|---|---|---|---|---|
 | `click` | ui | E4 | 2 ms | 58 ms | lp 2000 Hz, noise 0.02 |
-| `hover` | ui | E5 | 2 ms | 38 ms | lp 2000 Hz, noise 0.02 |
 | `tick` | ui | A4 | 3 ms | 45 ms | lp 2000 Hz, noise 0.02 |
 | `open` | ui | C4 glide +5 st | 60 ms | 175 ms | lp 2000 Hz, noise 0.02 |
 | `close` | ui | G4 glide -5 st | 60 ms | 175 ms | lp 2000 Hz, noise 0.02 |
@@ -385,7 +379,6 @@ The one recorded sound, the fire's roar loop, is not in it: see "Loops" above.
 | `token_pickup` | sfx | E3 glide +2 st | 5 ms | 150 ms | lp 2000 Hz, noise 0.02 |
 | `token_drop` | sfx | A2 glide -2 st | 8 ms | 190 ms | lp 1800 Hz, noise 0.02 |
 | `token_slide` | sfx | A2 | 30 ms | 320 ms | lp 1800 Hz, noise 0.02 |
-| `token_whoosh` | sfx | E4 glide -9 st | 45 ms | 340 ms | lp 2000 Hz, noise 0.45 |
 | `splash_enter` | sfx | C3 glide +22 st | 6 ms | 610 ms | lp 2800 Hz, noise 0.66 |
 | `splash_exit` | sfx | G4 glide -22 st | 5 ms | 610 ms | lp 2800 Hz, noise 0.66 |
 
@@ -407,17 +400,16 @@ The one recorded sound, the fire's roar loop, is not in it: see "Loops" above.
   built on seconds instead of thirds, so it grinds where `success` resolves. They share attack
   shape, chord size, and duration on purpose: they are a matched pair, differing only in the
   interval structure that makes one feel resolved and the other feel wrong.
-- **Attacks are bimodal.** Quick interaction sounds (`click`, `hover`, `tick`, `error`, the token
+- **Attacks are bimodal.** Quick interaction sounds (`click`, `tick`, `error`, the token
   taps) onset in 2-8 ms; deliberate sounds (`open`, `close`, `confirm`, `cancel`, `success`,
-  `leave_game`) swell over 40-115 ms. An earlier version of this palette used a uniform minimum
-  onset of 12 ms, on the theory that a slow attack is what makes a sound feel soft. That was wrong
-  for small sounds — it made `click` and `hover` feel sluggish instead of soft — and it was
-  disproved by measuring a reference CC0 pack whose `click` and `hover` onset in under 2 ms and
-  still sound soft. Softness in a small sound comes from being short and dark, not from a slow
+  `leave_game`) swell over 40-115 ms. A uniform minimum onset of 12 ms, on the theory that a slow
+  attack is what makes a sound feel soft, is wrong for small sounds: it makes `click` and
+  `token_hover` feel sluggish instead of soft. A reference CC0 pack whose `click` and hover onset
+  in under 2 ms still sounds soft. Softness in a small sound comes from being short and dark, not from a slow
   onset; length and low-pass cutoff do the work a slow attack was wrongly assigned to do.
 - **Dark at source.** Each sound's low-pass cutoff sits at 1800-2800 Hz, set per sound rather than
   relying on the bus-level filter (see "Audio Bus Layout" below) to do all the darkening. The two
-  swishes (`transition`, `token_whoosh`) and the two splashes carry real noise (0.42-0.66 mix);
+  swish (`transition`) and the two splashes carry real noise (0.42-0.66 mix);
   everything else is nearly pure tone (0.02 noise mix — present but not audible as texture).
 
 ### Physical Limits Worth Knowing
@@ -568,8 +560,8 @@ python tools/normalize_audio.py --backup        # Keep originals as .bak
 ## Adding Sounds to New UI Elements
 
 ### Buttons
-No action needed. Any `BaseButton` added to the scene tree automatically plays a click sound (and a
-hover sound too, if `AudioManager.BUTTON_HOVER_SOUND_ENABLED` is turned back on). To opt out:
+No action needed. Any `BaseButton` added to the scene tree automatically plays a click sound (a tick for
+a toggle). To opt out:
 
 ```gdscript
 my_button.set_meta("ui_silent", true)
@@ -617,7 +609,6 @@ manifest name the same sounds, so a missed step fails the test rather than playi
 
 ### Phase 1: Audio Files
 - [x] `assets/audio/ui/click.wav`
-- [x] `assets/audio/ui/hover.wav`
 - [x] `assets/audio/ui/open.wav`
 - [x] `assets/audio/ui/close.wav`
 - [x] `assets/audio/ui/success.wav`
@@ -631,7 +622,6 @@ manifest name the same sounds, so a missed step fails the test rather than playi
 - [x] `assets/audio/sfx/token_drop.wav`
 - [ ] `assets/audio/sfx/token_slide.wav` (generated and installed, not wired to any trigger yet)
 - [x] `assets/audio/sfx/token_hover.wav`
-- [x] `assets/audio/sfx/token_whoosh.wav`
 - [x] `assets/audio/sfx/splash_enter.wav`
 - [x] `assets/audio/sfx/splash_exit.wav`
 - [x] `assets/audio/sfx/fire_roar.wav` (a recorded loop; its level by ear is still open)
@@ -647,15 +637,12 @@ any other audio file (see "Volume Normalization" above); in practice they alread
 palette's own peak target and normalization is a no-op.
 
 ### Phase 2: Wiring (done)
-- [x] Auto-connect all button click/hover sounds via `SceneTree.node_added` -- hover has since been
-  turned off via `AudioManager.BUTTON_HOVER_SOUND_ENABLED`; click stays automatic
+- [x] Auto-connect all button click and tick sounds via `SceneTree.node_added`
 - [x] Panel open/close sounds in `AnimatedVisibilityContainer` base class
 - [x] Panel sounds via `AnimatedCanvasLayerPanel` base class (SettingsMenu, PauseOverlay, ConfirmationDialogUI, UpdateDialogUI)
 - [x] Level editor popup sounds (open/close + X button close on LoadDialog and DeleteConfirmDialog)
 - [x] Specialized confirm/cancel sounds in `ConfirmationDialogUI`
 - [x] Token drop sound plays at settle start (immediate feedback on release)
-- [x] Token whoosh sound on rapid drag (velocity-based trigger with pitch scaling) -- since turned
-  off via `AudioManager.TOKEN_WHOOSH_SOUND_ENABLED`; the trigger stays wired
 - [x] One entry point, `AudioManager.play(&"name")`, driven by the manifest; one sound per
   gesture through per-frame coalescing; pause no longer freezes a playing sound
 - [x] Only user actions sound: toggles tick on `pressed`, Settings loads and resets without

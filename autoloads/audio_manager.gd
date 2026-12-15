@@ -36,12 +36,6 @@ const BUS_MUSIC := "Music"
 const BUS_SFX := "SFX"
 const BUS_UI := "UI"
 
-## Set to true to re-enable the hover sound on buttons.
-const BUTTON_HOVER_SOUND_ENABLED := false
-
-## Set to true to re-enable the whoosh sound on fast token drags.
-const TOKEN_WHOOSH_SOUND_ENABLED := false
-
 ## Voices per bus. When all are busy the first is stolen.
 const PLAYER_POOL_SIZE := 4
 
@@ -84,7 +78,7 @@ func _ready() -> void:
 	# Apply saved audio settings (bus volumes) on startup
 	_load_audio_settings()
 
-	# Auto-connect button sounds so every button gets click/hover sounds
+	# Auto-connect button sounds so every button gets its click or tick sound
 	# automatically. To opt a button out, call button.set_meta("ui_silent", true).
 	get_tree().node_added.connect(_on_node_added)
 
@@ -137,7 +131,7 @@ func loop_stream(sound: StringName) -> AudioStream:
 
 
 ## Called when any node is added to the scene tree.
-## Automatically connects press/hover sounds to BaseButton descendants.
+## Automatically connects press sounds to BaseButton descendants.
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
 		# Defer so the node is fully ready and any meta set during _ready() is applied
@@ -163,21 +157,12 @@ func _auto_connect_button(button: BaseButton) -> void:
 		if not button.pressed.is_connected(_on_button_pressed):
 			button.pressed.connect(_on_button_pressed)
 
-	# Hover sounds for regular buttons only (toggles already have tick feedback)
-	if BUTTON_HOVER_SOUND_ENABLED and not (button is CheckButton or button is CheckBox):
-		if not button.mouse_entered.is_connected(_on_button_hover):
-			button.mouse_entered.connect(_on_button_hover)
-
 	# Set pointing-hand cursor on all buttons for clickability feedback
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
 func _on_button_pressed() -> void:
 	play(&"click")
-
-
-func _on_button_hover() -> void:
-	play(&"hover")
 
 
 ## Plays the tick for a toggle the user clicked, 2 dB louder when it turned on than when

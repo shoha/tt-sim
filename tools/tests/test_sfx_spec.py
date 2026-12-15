@@ -95,10 +95,7 @@ class TestPlaybackFields(unittest.TestCase):
         self.assertLessEqual(sfx_spec.SPECS["tick"].pitch_jitter, 0.5)
 
     def test_no_sound_jitters_by_more_than_a_semitone(self):
-        # token_whoosh is exempt: it is off, and its pitch follows drag speed.
         for name, spec in sfx_spec.SPECS.items():
-            if name == "token_whoosh":
-                continue
             self.assertLessEqual(spec.pitch_jitter, 1.0, name)
             self.assertGreaterEqual(spec.pitch_jitter, 0.0, name)
 
@@ -170,7 +167,7 @@ class TestPaletteRules(unittest.TestCase):
         # notes beat against each other, not by its declared attack, so they sit
         # between the two groups by construction.
         quick = {
-            "hover", "click", "tick", "token_hover",
+            "click", "tick", "token_hover",
             "token_drop", "token_pickup", "splash_enter", "splash_exit",
         }
         for name in quick:
