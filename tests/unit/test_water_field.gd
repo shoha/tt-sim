@@ -271,10 +271,6 @@ func test_foot_seams_are_cleared_at_any_angle() -> void:
 			assert_eq(part[z * size.x + x], out[z * size.x + x], "update equals build")
 	var natural := WaterFieldStroke.foot_seams(foot_line, foot_line.duplicate(), size, all, areas)
 	assert_eq(natural, foot_line, "a foot itself (a crossing in small steps) is not a seam")
-	WaterFieldStroke.foot_seams_cleared = false
-	out = WaterFieldStroke.foot_seams(seam, seam.duplicate(), size, all, areas)
-	WaterFieldStroke.foot_seams_cleared = true
-	assert_eq(out, seam, "the switch off keeps the coordinate as written")
 
 
 func test_the_canonical_field_holds_no_foot_seam() -> void:

@@ -355,7 +355,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 | `PainterGrassMarks.enabled` (R) | true | Wide grass tufts keep the shipped cards |
 | `PainterFields.enabled` (R) | true | Fields paint as meadow: no field map, crops as grass, hedges in the bush tone |
 | `PainterOcclusion.ground_on`, `base_on` (instance) | true | No contact pools and seams; no darker base on trunks, rocks and logs |
-| `PainterWater.field_enabled` (instance) | true | The older water meshes draw instead of the field surface |
 | `PainterWaterPack.bands` | true | Every follow packs the whole grid |
 | `PainterWaterPack.verify` | false | True compares every band with a whole pack (`checked`, `mismatches`) |
 | `PainterWaterLockstep.on` | true | A held follow lands on a later frame than its ground |
@@ -2402,8 +2401,7 @@ shader (`p_face_geo` 1) takes the energy as at least the share (after the shore 
 wash toward `mix(p_lit, p_foam, 0.55)` by 0.6, opacity at least 0.88). A forming fall's sheet, which
 stood up to a meter off its face as clear glass with white outlines for about 0.2 s, reads as milky
 white falling water from its first frame; settled curtains are whiter between their columns. Records
-still drive the foot (its white floor, veil and pool). `TT_CURTAIN_OLD=1` restores the old share and
-look for an A/B.
+still drive the foot (its white floor, veil and pool).
 
 **A held river's edge is the settled one's (card river-jag, 2026-12-09, look-pending).** The owner:
 "when drawing the river, the edges are made of sharp, jagged edges. they settle out smooth". The

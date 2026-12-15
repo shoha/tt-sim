@@ -59,8 +59,10 @@ static func derive(native: Object, f: WaterField, inner: Rect2i) -> void:
 			"depth": f.depth,
 			"steep": f.steep,
 			"energy": f.energy,
-			"exact": WaterField.exact_shore,
-			"hang": WaterFieldHang.enabled,
+			# The native "exact" and "hang" parameters are fixed at true: the exact waterline
+			# and the hang share are the only path.
+			"exact": true,
+			"hang": true,
 			"tuck": WaterField.TUCK_M,
 			"edge_min": WaterField.EDGE_MIN,
 			"step_x": f.step.x,
@@ -93,7 +95,7 @@ static func shore(native: Object, f: WaterField, outer: Rect2i) -> void:
 			"ew": f.ew,
 			"ground": f.ground,
 			"shore": f.shore,
-			"exact": WaterField.exact_shore,
+			"exact": true,  # fixed: the native parameter is kept, GDScript has one path
 			"origin": f.origin,
 			"step": f.step,
 			"margin": WaterField.SHORE_MARGIN,
@@ -118,7 +120,7 @@ static func foot_seams(f: WaterField, region: Rect2i) -> PackedFloat32Array:
 			"raw": f._foot_raw,
 			"out": f.foot,
 			"areas": f._foot_rects,
-			"cleared": WaterFieldStroke.foot_seams_cleared,
+			"cleared": true,  # fixed: the native parameter is kept, GDScript has one path
 			"no_foot": WaterFieldStroke.NO_FOOT,
 			"jump": WaterFieldStroke.FOOT_SEAM_JUMP,
 		}

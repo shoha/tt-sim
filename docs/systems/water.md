@@ -903,8 +903,8 @@ in the texture ramps over the cell (bilinear). The brink's wide soft edge (`edge
 fragment that fetches it (`v_f1.z > 0.02`): the pale mist began on that line at full width
 while the zone's weight was still 0. The term is now times `foot_near`, which is 1 wherever the
 field holds a foot, so a fall draws as before (0 pixels at f1_o, f5_o and f3_t with the lap
-off). Proof by switch: `ABL_NOWHITE` and seams kept (`WaterFieldStroke.foot_seams_cleared`
-false) each remove the line, `ABL_BRINKLINE` puts it back.
+off). Proof by switch: `ABL_NOWHITE` and, with the seam pass skipped, the raw coordinate
+each remove the line, `ABL_BRINKLINE` puts it back.
 
 **Straight marks, attributed by switch (cards painter-water-edges and painter-water-edges-2,
 2026-11-21, look-pending).** Each white or pale term has a switch that zeroes it alone (the list

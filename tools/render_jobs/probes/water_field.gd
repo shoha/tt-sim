@@ -1,13 +1,10 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the painted water field (card painter-water-field-painted,
-## docs/systems/water_field.md "Checking it"): switches the open level between the old painted water
-## (AuthoredWater's surface and the fall curtains) and the field surface, takes named views of the
-## canonical falls map, and measures CONTINUITY through a fall from a wet capture and a dry one
-## (painter-fall-spike's metric): the lip and foot windows' width step dW (under 0.06 is the bar),
+## Render-job probe (`call` op) for the painted water field (docs/systems/water_field.md "Checking
+## it"): takes named views of the canonical falls map, and measures CONTINUITY through a fall from
+## a wet capture and a dry one: the lip and foot windows' width step dW (under 0.06 is the bar),
 ## holes (0), the foot's lightness step dL (tracked) and bands. step.action:
 ##   setup {name}           a named view (CASES).
-##   mode {mode}            "main" (the old meshes) or "field" (PainterWater.field_enabled).
 ##   water {visible}        every water mesh shown or hidden (the dry capture).
 ##   measure {dir, name, dry, label}  appends a line to metrics.jsonl in `dir`.
 ##   perf                   one line: field vertices, triangles and build milliseconds.
@@ -20,10 +17,8 @@ const PREFIX := "_painter-water-lip_"
 ## WaterFieldMesh.MESH_NAME, spelled out so the probe also runs on a tree without the field (the
 ## baseline the captures compare with).
 const FIELD_MESH := "PaintedWaterField"
-## The painted water and fall shaders as they were before the field (a card's local copies, kept
-## out of the tree), for the A/B "main" mode.
+## The fall shader as it was before the field (a local copy, kept out of the tree), for `opt` bit 8.
 const LEGACY_DIR := "res://tools/render_jobs/local/painter-water-lip/"
-const LEGACY_WATER := LEGACY_DIR + "legacy_water.gdshader"
 const LEGACY_FALL := LEGACY_DIR + "legacy_waterfall.gdshader"
 const STEP_M := 0.05
 const UP_M := 2.0
@@ -97,15 +92,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "clock_t %.2f" % float(step.get("t", 10.0))
 		"defs":
 			return _defs(base, String(step.get("defs", "")), String(step.get("file", "")))
-		"exact":
-			# F1 on or off: the field is rebuilt under the switch.
-			var pwe := painter_water(base)
-			var host: Variant = pwe.call("field") if pwe != null else null
-			if host == null:
-				return "not painted"
-			WaterField.exact_shore = bool(step.get("on", true))
-			host.rebuild()
-			return "exact_shore %s" % WaterField.exact_shore
 		"gd":
 			# The field's GDScript path on or off (ScatterNative.force_gdscript_wfield), the field
 			# rebuilt under it: how a twin-only prototype of a field pass is drawn beside the
@@ -117,16 +103,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			ScatterNative.force_gdscript_wfield = bool(step.get("on", false))
 			hostf.rebuild()
 			return "gdscript field %s" % ScatterNative.force_gdscript_wfield
-		"seams":
-			# The foot coordinate's seams cleared (shipped) or kept, the field rebuilt under it: the
-			# hairline across a pool between two falls, in one run (card painter-water-climb-2).
-			var pws := painter_water(base)
-			var hosts: Variant = pws.call("field") if pws != null else null
-			if hosts == null:
-				return "not painted"
-			WaterFieldStroke.foot_seams_cleared = bool(step.get("on", true))
-			hosts.rebuild()
-			return "foot seams cleared %s" % WaterFieldStroke.foot_seams_cleared
 		"tokens":
 			return _tokens(base, step.get("items", []))
 		"state":
@@ -140,10 +116,8 @@ static func run(base: Node, step: Dictionary) -> String:
 	match String(step.get("action", "")):
 		"setup":
 			return _setup(base, doc, String(step.get("name", "")))
-		"mode":
-			return set_mode(base, String(step.get("mode", "main")))
 		"water":
-			return _water(base, root, bool(step.get("visible", true)))
+			return _water(root, bool(step.get("visible", true)))
 		"measure":
 			return _measure(base, step)
 		"perf":
@@ -165,28 +139,8 @@ static func painter_water(base: Node) -> RefCounted:
 	return surfaces.call("water") as RefCounted
 
 
-## "main" draws the old painted water (AuthoredWater's surface and the fall curtains, under the
-## shaders of before the field when the card's local `legacy_*` copies exist), "field" the field
-## surface under the shipped shaders.
-static func set_mode(base: Node, mode: String) -> String:
-	var water := painter_water(base)
-	if water == null:
-		return "not painted"
-	var old := mode == "main"
-	if water.has_method("field"):
-		water.set("field_enabled", not old)
-	var legacy := ResourceLoader.exists(LEGACY_WATER) and ResourceLoader.exists(LEGACY_FALL)
-	var wm := water.call("water_material") as ShaderMaterial
-	var fm := water.call("fall_material") as ShaderMaterial
-	if wm != null and fm != null:
-		wm.shader = load(LEGACY_WATER if old and legacy else PainterWater.SHADER) as Shader
-		fm.shader = load(LEGACY_FALL if old and legacy else PainterWater.FALL_SHADER) as Shader
-	return "mode %s%s" % [mode, " (legacy shaders)" if old and legacy else ""]
-
-
 ## Shade spike: sets the field shader's option bits (1 textures, 2 one clock, 4 tint floor and soft
-## foot, 8 the hybrid: main's curtain under the legacy fall shader over the steep faces). Call after
-## `mode field` (which puts the shipped fall shader back).
+## foot, 8 the hybrid: main's curtain under the legacy fall shader over the steep faces).
 static func _opt(base: Node, bits: int) -> String:
 	var water := painter_water(base)
 	if water == null:
@@ -442,22 +396,18 @@ static func _centerline(doc: MapDocument, frame: Dictionary) -> Array[Dictionary
 
 
 ## The dry capture's state: every water mesh hidden (the field's and the old ones), or put back
-## as the current mode shows them.
-static func _water(base: Node, root: Node3D, visible: bool) -> String:
+## as the field shows them.
+static func _water(root: Node3D, visible: bool) -> String:
 	var count := 0
-	var field_on := true
-	var pw := painter_water(base)
-	if pw != null:
-		field_on = bool(pw.get("field_enabled"))
 	for name: String in ["AuthoredWater-water", FIELD_MESH, "AuthoredWater-falls"]:
 		for node in root.find_children(name, "MeshInstance3D", true, false):
 			var inst := node as MeshInstance3D
 			if not visible:
 				inst.visible = false
 			elif name == FIELD_MESH:
-				inst.visible = field_on
+				inst.visible = true
 			elif name == "AuthoredWater-water":
-				inst.visible = not field_on or root.find_child(FIELD_MESH, true, false) == null
+				inst.visible = root.find_child(FIELD_MESH, true, false) == null
 			else:
 				inst.visible = true
 			count += 1

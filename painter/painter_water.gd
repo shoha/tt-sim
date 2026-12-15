@@ -25,8 +25,7 @@ extends RefCounted
 ## WaterField of the document as one mesh under the field branch of painter_water.gdshader, falls
 ## included: no curtain mesh), and AuthoredWater's own surface mesh is hidden while it does. The
 ## falls mesh stays for its mist alone (painter_waterfall.gdshader). A Blender plane and the river
-## ribbon past the map edge keep the shader's depth-buffer path. `field_enabled` false draws the old
-## meshes instead (the A/B of a render job; Classic never sees the field).
+## ribbon past the map edge keep the shader's depth-buffer path. Classic never sees the field.
 ##
 ## Tones. Every color is the sheet's: the water-* roles, the horizon for the sky tint, the water
 ## numbers, and the ground's own ramp ratio for what a cast shadow does to the wash. A new elevation
@@ -71,13 +70,6 @@ const CLOCK_UNIFORM := &"p_clock"
 
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
-
-## Whether the field surface draws (see the header); a harness flips it for an A/B.
-var field_enabled: bool = true:
-	set(value):
-		field_enabled = value
-		if _field != null:
-			_field.set_enabled(value)
 
 ## Shade spike (S2): the ONE water clock (seconds, advanced by the engine's scaled frame time, so
 ## Engine.time_scale 0 freezes it as it freezes TIME) the field branch of the shader and the fall
@@ -215,8 +207,9 @@ func _swap() -> void:
 		_water.shader = load(SHADER) as Shader
 		_water.set_meta(META, true)
 		_water.set_shader_parameter(&"shade_opt", shade_opt)
-		# Card river-curtain: the face look from the geometry; the old one only for an A/B.
-		_water.set_shader_parameter(&"p_face_geo", 1.0 if WaterFieldHang.enabled else 0.0)
+		# The face look is read from the geometry (the field's hang share); the shader keeps the
+		# parameter, fixed at 1.
+		_water.set_shader_parameter(&"p_face_geo", 1.0)
 		var tree := Engine.get_main_loop() as SceneTree
 		if tree != null and not tree.process_frame.is_connected(_tick):
 			_clock_us = Time.get_ticks_usec()
@@ -235,7 +228,6 @@ func _bind_field(map: Node3D) -> void:
 	if _field == null:
 		_field = PainterWaterField.new()
 	_field_map = map
-	_field.set_enabled(field_enabled)
 	_field.attach(map, _water)
 	# Card river-hitch: the water's pipelines compile now, not in the first stroke's held frames.
 	PainterWaterWarm.warm(map, _water)

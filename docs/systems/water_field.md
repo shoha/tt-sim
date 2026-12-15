@@ -184,9 +184,8 @@ close view and +0.06 ms wide.
 
 ## The exact waterline and the foot rules
 
-The exact waterline: `WaterField.ew` is the surface height per sample as the mesh draws it, and with
-`WaterField.exact_shore` (a static switch, on) `shore` is the signed distance to the zero contour of
-the depth along grid edges (`WaterFieldContour`, marching triangles), so a bank fades on the terrain's
+The exact waterline: `WaterField.ew` is the surface height per sample as the mesh draws it, and
+`shore` is the signed distance to the zero contour of the depth along grid edges (`WaterFieldContour`, marching triangles), so a bank fades on the terrain's
 own line and not the 0.25 m grid's. The mesh's y is `ew`, the depth texture's `fld_a.r` is
 `ew - ground` on wet samples (dry ones hold `DEPTH_FLOOR`). Update equals build bit for bit with `ew`.
 
@@ -207,7 +206,7 @@ straight along the seam: the "straight white hairline across the pool" at stpool
 between every two falls, and by the same mechanism the white rungs of a stepped ramp seen from
 above. It was not the brink, a reach boundary or the mesh's edge: `DBG_FALL` shows the zone's red
 and the foot's contours packed into that one line, `ABL_NOWHITE` leaves only the veil's trace.
-`WaterFieldStroke.foot_seams` (switch `foot_seams_cleared`) clears the coordinate on every sample
+`WaterFieldStroke.foot_seams` clears the coordinate on every sample
 that has a neighbor of the other sign more than `FOOT_SEAM_JUMP` (2) away, both sides, so no
 2 x 2 filter footprint holds the two signs, whatever the seam's angle to the grid and whether one
 stroke or two meet there; each side then ends as the coordinate ends at its range (weight 0). The
