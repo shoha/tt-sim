@@ -165,7 +165,7 @@ func _init() -> void:
 	_caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text_column.add_child(_caption)
-	# The pick ring lies over the picture's frame, a band of the card's fill outside it (round 4).
+	# The pick ring lies over the picture's frame, a band of the card's fill outside it.
 	PickRingOverlay.attach(self)
 
 	pressed.connect(_on_pressed)
@@ -429,12 +429,12 @@ func _update_thumb_pivot() -> void:
 
 
 ## The thumbnail zoom is a HOVER affordance only -- pressing deliberately does not
-## touch it. It used to: button_down dipped the scale back to 1.0 over ANIM_PRESS
-## (0.06s) and button_up regrew it over ANIM_HOVER_SOFT_IN (0.24s), each killing the
-## other's tween. A double-click lands well inside 240ms, so the slow regrow was
-## interrupted twice and the thumbnail pumped instead of reading as a press. A single
-## click's real feedback is the selection highlight (the selected card's ink ring), which is
-## state rather than motion, and Host Game / Play Solo act on that selection.
+## touch it. A press that dipped the scale back to 1.0 over ANIM_PRESS (0.06s) and regrew it on
+## release over ANIM_HOVER_SOFT_IN (0.24s) would have each kill the other's tween: a
+## double-click lands well inside 240ms, so the slow regrow would be interrupted twice and the
+## thumbnail would pump instead of reading as a press. A single click's real feedback is the
+## selection highlight (the selected card's ink ring), which is state rather than motion, and
+## Host Game / Play Solo act on that selection.
 func _on_hover(entered: bool) -> void:
 	if _rename.visible:
 		return

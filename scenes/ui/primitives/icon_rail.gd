@@ -5,19 +5,18 @@ extends BoxContainer
 ## [member auto_select] the rail selects on click; a host that must decide first (a drawer that
 ## has to open) turns it off and calls [method select] itself.
 ##
-## The pick is the mix's one rule for small controls: an ink pebble with a cream glyph (the
+## The pick is the one rule for small controls: an ink pebble with a cream glyph (the
 ## IconButtonActive variation on the button), and for a labeled item the whole item (icon and
 ## word) on ink with a cream word. The rail draws that ink chip behind the item and slides it
 ## between items, so it is not a laid-out child. Its place is read from the selected item's
 ## laid-out rect, so it is recomputed after every sort of the rail's children
 ## ([signal Container.sort_children]), not on [signal Control.resized]: a rail resizes before it
 ## sorts, and a selection made before the first sort reads every item at x = 0. No stripe or
-## underline: round 3 showed a pick four ways (a wash, a side stripe, an underline, a fill).
+## underline: a pick shown four ways (a wash, a side stripe, an underline, a fill) reads as noise.
 ##
 ## A labeled horizontal rail (the Settings sections) marks its pick with the same ink pill, round
-## icon and word, cream on it; the token browser's kinds use the theme's own pill tabs. The owner
-## picked the pill over a folder tab on a rule and a sunken well (board item 103, 2026-12-01: "A:
-## ink pill"), so it is the only treatment.
+## icon and word, cream on it; the token browser's kinds use the theme's own pill tabs. The ink
+## pill is the only treatment, not a folder tab on a rule or a sunken well.
 
 signal item_pressed(id: StringName)
 signal selection_changed(id: StringName)
@@ -25,10 +24,9 @@ signal selection_changed(id: StringName)
 const ITEM_SIZE := 36.0
 const ITEM_GAP := 4
 ## Between the labeled items of a horizontal rail (the Settings tabs): the labels are
-## wider than their icons, so ITEM_GAP left about 4 px between two words.
+## wider than their icons, so ITEM_GAP would leave about 4 px between two words.
 const LABEL_GAP := 24
-## The room kept under a horizontal rail's labels (where an underline stood), so the chip has
-## a little air under the word.
+## The room kept under a horizontal rail's labels, so the chip has a little air under the word.
 const INDICATOR_THICKNESS := 3.0
 ## The extra step between two groups of items (add_gap): with ITEM_GAP either side it reads as a
 ## break, where one ITEM_GAP reads as a neighbor.
@@ -37,7 +35,7 @@ const GROUP_GAP := 8.0
 const LABEL_CHIP_PAD := 8.0
 ## The chip's corner radius (the theme's control radius).
 const CHIP_RADIUS := 10
-## Discs (the map tools' rail, UI mix card 4): the room left of a disc, the step from the disc to
+## Discs (the map tools' rail): the room left of a disc, the step from the disc to
 ## its key chip, the room the chip is given (its design width), the word's gap under the disc and
 ## its line. The chip itself stands KeyChip.CLEAR inside its cell's top-right corner.
 const DISC_SIDE := 14.0
@@ -45,7 +43,7 @@ const DISC_KEY_GAP := 6.0
 const DISC_KEY_W := 24.0
 const DISC_WORD_GAP := 2.0
 const DISC_WORD_H := 20.0
-## A resting disc's rim and its contact shadow (the mix's pebble rim, drop and alpha).
+## A resting disc's rim and its contact shadow (the pebble's rim, drop and alpha).
 const DISC_RIM := 1.5
 const DISC_SHADOW_DROP := 2.0
 const DISC_SHADOW_ALPHA := 0.24
@@ -70,11 +68,11 @@ const DISC_SHADOW_ALPHA := 0.24
 ## focusable): Tab reaches the picked item alone, and the arrow keys along the strip move the pick
 ## and the focus. Off, every item is its own stop.
 @export var one_stop: bool = false
-## The map tools' rail in the mix (a vertical rail; set before the items are added): each item a
-## disc (the sheet's paper on a rim) with its word under it, the picked one an ink disc with a
-## cream glyph and its word in ink, and its key a KeyChip placed inside the item's cell by
-## KeyChip.place_inside, so it stands clear of the rail's edge (the owner's note on board item 80:
-## the mock's chips sat tangent to the rail). The rail draws the discs; the buttons are bare glyphs.
+## The map tools' rail (a vertical rail; set before the items are added): each item a disc (the
+## sheet's paper on a rim) with its word under it, the picked one an ink disc with a cream glyph
+## and its word in ink, and its key a KeyChip placed inside the item's cell by
+## KeyChip.place_inside, so it stands clear of the rail's edge (a chip tangent to the rail's edge
+## reads as cut off). The rail draws the discs; the buttons are bare glyphs.
 @export var discs: bool = false
 
 var selected: StringName = &""
@@ -109,7 +107,7 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	button.pebble = chip and not discs
 	button.heavy_glyph = not chip and not discs
 	# A labeled item is one tab (icon and word on one chip): its focus ring goes outside the
-	# whole item, drawn here, not round the glyph inside the chip (UI mix card 2 round 3).
+	# whole item, drawn here, not round the glyph inside the chip.
 	button.tab_item = show_labels and not chip and not discs
 	button.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	if focusable and one_stop:
@@ -191,9 +189,9 @@ func _disc_cell(id: StringName, button: IconButton, word: String) -> Control:
 ## Centers a disc's word under its disc, a disc and its side room wide (wider for a long word).
 ## Only in the tree: outside it a Control keeps the minimum size it first measured
 ## (update_minimum_size does nothing there), and the size is clamped to that, so a word set after
-## its long tooltip while the drawer filled the rail kept the tooltip's width and stood right of
-## its disc, "Fire" under the card (round 2's captures). The rail places every word again on each
-## sort (_on_children_sorted), the first one after it enters the tree included.
+## its long tooltip while the drawer filled the rail would keep the tooltip's width and stand
+## right of its disc, "Fire" under the card. The rail places every word again on each sort
+## (_on_children_sorted), the first one after it enters the tree included.
 func _place_word(label: Label) -> void:
 	if not label.is_inside_tree():
 		return
@@ -315,7 +313,7 @@ func select(id: StringName) -> void:
 		push_warning("IconRail: unknown item %s" % id)
 		return
 	# The pick moves first: the word left behind is painted against the new pick, else it keeps the
-	# picked cream and vanishes on the parchment (ui-mix-settings r2).
+	# picked cream and vanishes on the parchment.
 	var was := selected
 	selected = id
 	if _buttons.has(was):
@@ -356,7 +354,7 @@ func set_enabled(id: StringName, on: bool) -> void:
 
 ## Tint an item as active without selecting it (footer toggles, the Events item while a brush
 ## is out). The tint holds through select() and deselect(): a drawer that closes deselects its
-## rail, which cleared it before (the 2a critic: a tinted Events item showed nothing).
+## rail, so clearing it there would leave a tinted Events item showing nothing.
 func set_item_active(id: StringName, on: bool) -> void:
 	if on:
 		_held_active[id] = true
@@ -528,8 +526,7 @@ func _chip_of(item: Control) -> Rect2:
 
 ## How far a labeled item's chip reaches past its word: LABEL_CHIP_PAD, or in a rail inset in its
 ## parent (the Settings sheet's SectionRailMargin) that inset, so the first section's pill starts
-## on the cards' left edge as the browser's tab does while the word stays on the content column
-## (round 4c).
+## on the cards' left edge as the browser's tab does while the word stays on the content column.
 func _label_pad() -> float:
 	if get_parent_control() == null:
 		return LABEL_CHIP_PAD

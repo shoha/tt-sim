@@ -1,8 +1,8 @@
 class_name DesignerSeasonSection
 extends Foldout
 
-## The rule inspector's Seasons section (step S9, design doc 2.6.2 `seasons`): in which seasons the
-## rule grows (a check per season), and what it changes in the season on the map: its density (a
+## The rule inspector's Seasons section (design doc 2.6.2 `seasons`): in which seasons the rule
+## grows (a check per season), and what it changes in the season on the map: its density (a
 ## multiplier, 0 takes the rule out of the season), weight, spacing and steepest slope. The values
 ## are kept in the rule's own `seasons` (DesignerSeasonEdits.set_rule_field) and laid over the
 ## rule when that season is compiled (BiomeSeasons), so the other seasons are untouched. A value

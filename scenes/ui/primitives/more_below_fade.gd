@@ -4,15 +4,15 @@ extends Control
 ## A band over the foot of a PaneStack that says more of the pane on show waits below: the
 ## surface color rising from clear to nearly solid, with a small down chevron in it, so the row
 ## the foot cuts reads as continuing and not as clipped. It shows only while the pane can scroll
-## further and goes at the end of the scroll (UI_TASTE round 2: Place and Biome cut their last
-## tile row with only ScrollFade's soft mask to say so). Solid colors only, no texture. It eases
+## further and goes at the end of the scroll (a last tile row cut by the foot, with only
+## ScrollFade's soft mask to say so, reads as clipped). Solid colors only, no texture. It eases
 ## in and out over UiMotion.FEEDBACK_IN_S, and cuts under Reduce motion. It takes no input.
 ##
 ## Owned by a PaneStack (PaneStack.more_below_fade); it reads the stack's current pane's scroll.
 ## A list outside a stack (the Settings sheet's tabs) gives `source` instead: the band then shows
 ## only while a card stands cut by the list's foot, reaches no higher than the gap above that card
 ## (so a whole card above it is never dimmed) and draws no chevron, the footer's More below saying
-## it (ui-mix-settings r3).
+## it.
 
 ## The band's height in virtual px.
 const HEIGHT := 44.0
@@ -25,10 +25,10 @@ var source: Callable
 ## The color role the band rises to (the surface the list stands on).
 var band_role: StringName = ThemeColors.SURFACE
 ## Draw the down chevron for a `source` list too (Paint's swatch window, which has no footer More
-## below to say it; critic r3 P2-2). A stack's band always draws it.
+## below to say it). A stack's band always draws it.
 var chevron: bool = false
 ## Draw the chevron centered just under the band's foot, in the gap below the list, instead of
-## inside the band: over a slider row the band's chevron sat on its knob (the Visuals card).
+## inside the band: over a slider row the band's chevron would sit on its knob (the Visuals card).
 var chevron_below: bool = false
 
 var _stack: PaneStack

@@ -1,16 +1,16 @@
 class_name KeyChip
 extends PanelContainer
 
-## A key's letter on a small chip (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): the rail's
+## A key's letter on a small chip (docs/THEME_GUIDE.md "UI Primitives"): the rail's
 ## tool keys, the hint bar, the help overlay. An inset chip with a 1 px track rim (3:1) and the
 ## key in ink caption type (the KeyChip and KeyChipLabel variations).
 ##
 ## place_inside() puts a chip in a corner of its parent with room to spare: `clear_px` (CLEAR, 8
 ## px) from every edge of the parent where that fits, down to FLOOR (4 px) where it does not, never
-## tangent to one (the owner's note on the rail, where the key letters sat on the pebbles'
-## corners). A parent too small for the floor is a layout fault: the chip stays in its corner at
-## the floor and place_inside() reports it with push_error (UI mix card 2 round 3: centering it
-## instead put it across the parent's edges). It follows the parent's resizes.
+## tangent to one (a key letter on a pebble's corner reads as cut off). A parent too small for
+## the floor is a layout fault: the chip stays in its corner at the floor and place_inside()
+## reports it with push_error (centering it instead would put it across the parent's edges). It
+## follows the parent's resizes.
 
 ## The room a placed chip keeps from each edge of its parent, and the least it may keep.
 const CLEAR := 8.0

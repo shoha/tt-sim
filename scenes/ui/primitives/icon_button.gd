@@ -131,7 +131,7 @@ func _refresh_icon() -> void:
 		theme_type_variation = &"RailGlyph"
 	else:
 		theme_type_variation = &"IconButtonDisc" if disc else &"IconButton"
-	# A flat button draws no stylebox at all, so the disc never showed: a disc, a pebble and the
+	# A flat button draws no stylebox at all, so a flat disc would not show: a disc, a pebble and the
 	# picked ink pebble are not flat, and their fill shows at rest.
 	flat = not (disc or marked or pebble or primary)
 	var key := get_node_or_null(^"ItemKey") as Label

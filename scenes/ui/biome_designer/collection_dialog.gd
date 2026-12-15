@@ -1,11 +1,12 @@
 class_name DesignerCollectionDialog
 extends Control
 
-## "Save as new collection" (design doc 4.4 and the user's decision that the official library is
-## read-only): asks for the new collection's name, shows the id it will have (the name in
-## lower-case words with underscores, made unique among the libraries that exist) and says what
-## the copy is: the biome, with its plants still in the collection they came from, as a
-## dependency. Emits `confirmed(id, name)` or `canceled`. The id rules are LibraryIds'.
+## "Save as new collection" (design doc 4.4; the official library is read-only, so a change goes
+## to a collection of the player's own): asks for the new collection's name, shows the id it
+## will have (the name in lower-case words with underscores, made unique among the libraries
+## that exist) and says what the copy is: the biome, with its plants still in the collection they
+## came from, as a dependency. Emits `confirmed(id, name)` or `canceled`. The id rules are
+## LibraryIds'.
 
 signal confirmed(collection_id: String, collection_name: String)
 signal canceled

@@ -175,9 +175,10 @@ func _staging_done() -> void:
 
 
 ## Install or Replace was pressed: move the staged folder into place. On success the card
-## closes; on a failure it STAYS (story S24), shows the reason in red with Retry and Close, the
-## staged files are kept for the Retry (Close or Cancel empties the quarantine as always), and
-## the reason is also a toast (above every scrim) and `install_failed` for the manager's footer.
+## closes; on a failure it STAYS (S24, docs/systems/library.md), shows the reason in red with
+## Retry and Close, the staged files are kept for the Retry (Close or Cancel empties the
+## quarantine as always), and the reason is also a toast (above every scrim) and `install_failed`
+## for the manager's footer.
 func _on_install_confirmed(card: Dictionary, replace: bool) -> void:
 	var done := LibraryInstall.install(card, replace)
 	if not bool(done["ok"]):

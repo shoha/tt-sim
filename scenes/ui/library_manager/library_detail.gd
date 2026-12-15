@@ -21,7 +21,7 @@ signal new_biome_requested(library_id: String)
 signal path_copied(path: String)
 
 ## "Built in": every official library, that is `core` and anything else the game ships under
-## res://libraries. One term everywhere (review UX-6: "Part of the game" is gone).
+## res://libraries. One term everywhere, never "Part of the game" (UX-6, docs/systems/library.md).
 const BADGE_YOURS := "Yours"
 const BADGE_BUILTIN := LibraryNames.BUILT_IN
 const BADGE_RECEIVED := "From host"
@@ -296,7 +296,7 @@ func _add_facts(info: Dictionary) -> void:
 
 
 ## The Folder row: the path (ellipsized, the whole path in the tooltip) and a Copy path button,
-## since a path that does not fit at 1280 px could be neither read nor copied (review UX-10).
+## since a path that does not fit at 1280 px could be neither read nor copied (UX-10).
 func _folder_fact(path: String) -> void:
 	_fact_label("Folder")
 	var row := HBoxContainer.new()

@@ -6,18 +6,19 @@ extends AnimatedCanvasLayerPanel
 ## license, version, size, what it holds, what it needs, every warning, the file it came from),
 ## says in one line that a collection only holds art and settings, never programs, and asks.
 ## A collection whose id is already installed offers, by how the file compares with the
-## installed one (owner decision 2026-10-25): a NEWER file "Replace v0.3.1 with v0.4.0", the SAME
-## version "Reinstall" (a repair), and an OLDER file is refused with a plain reason. One the game
-## refuses (a reserved id, a file that does not read) shows why and Close alone. Nothing is
-## installed until Install, Replace or Reinstall is pressed.
+## installed one: a NEWER file "Replace v0.3.1 with v0.4.0", the SAME version "Reinstall" (a
+## repair), and an OLDER file is refused with a plain reason. One the game refuses (a reserved
+## id, a file that does not read) shows why and Close alone. Nothing is installed until Install,
+## Replace or Reinstall is pressed.
 ##
 ## Pressing it does not close the card: the card goes busy ("Installing...") and the flow
 ## (LibraryImportFlow) answers with dismiss() on success or show_failure() on a failure, which
-## puts the error on the card in red with an icon and offers Retry or Close (story S24: the
-## error used to be a toast under the scrim and the card had closed).
+## puts the error on the card in red with an icon and offers Retry or Close (S24; it and UX-10
+## below are defined in docs/systems/library.md): an error shown as a toast under the scrim
+## would reach a player after the card had closed.
 ##
 ## Built in code (no scene), over the manager's scrim when the manager is open (one scrim, UI
-## taste G1); the manager stays visible behind it, dimmed (review UX-10). The flow owns the
+## taste G1); the manager stays visible behind it, dimmed (UX-10). The flow owns the
 ## files: this sheet only shows and asks.
 
 signal install_confirmed(card: Dictionary, replace: bool)

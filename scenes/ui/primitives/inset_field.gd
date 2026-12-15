@@ -1,7 +1,7 @@
 class_name InsetField
 extends LineEdit
 
-## The mix's field (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): the room code and search.
+## The text field (docs/THEME_GUIDE.md "UI Primitives"): the room code and search.
 ## A 40 px pill in the inset fill with a 2 px soft-ink rim (3:1 and more on the sheet, on
 ## parchment and on the desk's lightest wood) and an inner top shade, never a contact shadow: a
 ## field is a well, it does not press. `search` adds a magnifier at the left (drawn from the
@@ -10,7 +10,7 @@ extends LineEdit
 ## The look is the theme's (InsetField, InsetFieldSearch, InsetFieldShade, InsetFieldError); this
 ## script only draws the shade, the error rim and the magnifier over the built-in field, from
 ## roles. A field that cannot be edited is hollow (the theme's read_only box) and draws no shade:
-## a well with nothing in it to press (round 4).
+## a well with nothing in it to press.
 
 const HEIGHT := 40.0
 ## The magnifier: its lens's center from the field's left and its radius.
