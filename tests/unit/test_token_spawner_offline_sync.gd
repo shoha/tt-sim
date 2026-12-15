@@ -1,8 +1,8 @@
 extends GutTest
 
 ## Regression test: in single-player (not networked) NetworkManager.is_host() is false, so
-## TokenSpawner._on_token_transform_changed used to return without telling GameState about
-## the move. GameState.has_authority() is the right gate (host OR offline).
+## TokenSpawner._on_token_transform_changed gated on the host would return without telling
+## GameState about the move. GameState.has_authority() is the right gate (host OR offline).
 
 const TOKEN_ID := "offline_sync_token"
 

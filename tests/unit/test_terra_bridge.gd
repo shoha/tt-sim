@@ -1,9 +1,9 @@
 extends GutTest
-## The bridge from the terraforming core to the map document (TerraBridge, card
-## terraform-p2-bridge; docs/systems/terraform.md "The bridge"): the native strided diff and copy,
-## the derive-to-document rect, the load's whole swap (the document's heights and the terrain's
-## collision are the derive's ground), a new map made with the switch on (a terrain section, its
-## heights the derive's, its record matching), and the switch off (a new map exactly as before).
+## The bridge from the terraforming core to the map document (TerraBridge;
+## docs/systems/terraform.md "The bridge"): the native strided diff and copy, the derive-to-document
+## rect, the load's whole swap (the document's heights and the terrain's collision are the
+## derive's ground), a new map made with the switch on (a terrain section, its heights the
+## derive's, its record matching), and the switch off (a new map exactly as before).
 
 ## A small map (120 ft): the corpus scales to any extent, and the load stays quick.
 const CELLS := Vector2i(24, 24)

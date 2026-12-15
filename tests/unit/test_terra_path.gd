@@ -1,7 +1,7 @@
 extends GutTest
-## The path kind (6) with its surface (card terraform-p2-paint-path): it grades itself to its
-## maximum slope, steps where a bench would cut too deep, paints its surface along its line and into
-## the water as a ford, and the Path release through the editor is one entry with exact undo.
+## The path kind (6) with its surface: it grades itself to its maximum slope, steps where a bench
+## would cut too deep, paints its surface along its line and into the water as a ford, and the Path
+## release through the editor is one entry with exact undo.
 
 const PathKind := preload("res://utils/terraform/kinds/path/path_kind.gd")
 ## The kind's grade (terra_kind_path.cpp PATH_SLOPE) and the slack of a resampled, smoothed profile.
@@ -10,7 +10,7 @@ const SLACK := 0.03
 ## The switchback's half spacing: its two stretches lie at z -1.75 and 1.75.
 const HAIRPIN_ARM := 1.75
 ## SHA-256 (first 16 hex digits) of a straight path's arrays on a 0.3 slope, from the
-## nearest-stretch rule before the switchback blend (terra 10).
+## nearest-stretch rule that the switchback blend (terra 10) leaves unchanged.
 const STRAIGHT_DIGESTS := {
 	"Hp": "21eec805de9238b7",
 	"H2": "21eec805de9238b7",
@@ -174,7 +174,7 @@ func test_the_path_brush_lays_and_erases_paths() -> void:
 	assert_eq(_paths(terra), corpus_paths, "redo: erased again")
 
 
-## A switchback (card terraform-p2-path-seam): one path 2 m wide runs across a plane rising 0.3
+## A switchback: one path 2 m wide runs across a plane rising 0.3
 ## along z, turns through a tight hairpin and comes back 3.5 m further up, so its two stretches
 ## stand about a meter apart in height with a 1.5 m gap between their treads. Points are document
 ## XZ.
@@ -259,8 +259,8 @@ func test_a_switchback_update_equals_a_build() -> void:
 	assert_eq(bad, [] as Array[String], "the update equals a fresh derive")
 
 
-## A straight path's bytes are those of the nearest-stretch rule (digests taken before the
-## switchback blend): a path with one stretch in reach is untouched by it.
+## A straight path's bytes are those of the nearest-stretch rule (STRAIGHT_DIGESTS): a path with
+## one stretch in reach is untouched by the switchback blend.
 func test_a_straight_path_is_unchanged() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

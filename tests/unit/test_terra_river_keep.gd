@@ -1,17 +1,16 @@
 extends GutTest
-## A river drawn up onto a raised tier keeps its held course through the release (card river-keep,
-## 2026-12-03; the owner: nothing may change at the release), and since card river-direction (board
-## item 171, rule 1) that course is the drawn order: carved through the tier at the meadow's level.
-## The Water tool is driven as a hand
-## drives it: the press, one pointer sample per frame along the stroke, a rest at the top,
-## then the game's deferred release (end_river, _release, _release_frame, the conversion, _finish)
-## stepped frame by frame until the session settles. The held derive's levels, the document's drawn
-## river and the written bodies are traced to `TRACE` (the runner's output filter hides prints).
-## The sculpted case (card fall-release, 2026-12-03) builds the tier as the Sculpt tool's Tier
-## stroke does (a run of tier dabs round three sides of the film's rectangle) and sweeps where the
-## pen is pressed on it, the stroke drawn down to the meadow (the c stroke): a river whose source
-## lies on the tier keeps the tier's level from its source across the outline's gap (filled, rule 2)
-## to the lip, then falls, wherever on the tier it is pressed.
+## A river drawn up onto a raised tier keeps its held course through the release (nothing may
+## change at the release), and that course is the drawn order (rule 1): carved through the tier at
+## the meadow's level. The Water tool is driven as a hand drives it: the press, one pointer sample
+## per frame along the stroke, a rest at the top, then the game's deferred release (end_river,
+## _release, _release_frame, the conversion, _finish) stepped frame by frame until the session
+## settles. The held derive's levels, the document's drawn river and the written bodies are traced
+## to `TRACE` (the runner's output filter hides prints).
+## The sculpted case builds the tier as the Sculpt tool's Tier stroke does (a run of tier dabs
+## round three sides of the film's rectangle) and sweeps where the pen is pressed on it, the
+## stroke drawn down to the meadow (the c stroke): a river whose source lies on the tier keeps the
+## tier's level from its source across the outline's gap (filled, rule 2) to the lip, then falls,
+## wherever on the tier it is pressed. Rules 1 and 2 are test_terra_river_direction.gd's.
 
 const TIER_Y := 1.5
 const CELLS := Vector2i(64, 64)
@@ -74,8 +73,8 @@ func test_a_river_drawn_up_onto_a_tier_is_carved_through_it_held_and_settled() -
 	_write()
 	var hl: PackedFloat32Array = held.get("level", PackedFloat32Array())
 	var sl: PackedFloat32Array = settled.get("level", PackedFloat32Array())
-	# Rule 1 (card river-direction): drawn from the meadow up onto the tier, the river is carved
-	# through the tier at the meadow's level, held and settled: no fall, no reversal.
+	# Rule 1: drawn from the meadow up onto the tier, the river is carved through the tier at the
+	# meadow's level, held and settled: no fall, no reversal.
 	assert_false(bool(held.get("flipped", true)), "held: runs as drawn")
 	assert_false(bool(settled.get("flipped", true)), "settled: runs as drawn")
 	assert_true(hl.size() > 0 and _fall(hl) < 0.75, "held: no fall (%.2f m)" % _fall(hl))
@@ -116,7 +115,7 @@ func test_a_river_off_a_sculpted_tier_keeps_its_fall_wherever_it_is_pressed() ->
 		)
 		# Pressed on the tier and drawn down, the source reach stands within its band (up to
 		# REACH_DEAD_BAND_MAX_M, 0.7 m, read from the steep ground ahead) and the freeboard of the
-		# tier's top: a river drawn uphill used to be flipped and filled its source to the brim.
+		# tier's top: a river drawn uphill that was flipped would fill its source to the brim.
 		if not (_fall(lv) > 1.0 and _top(lv) > TIER_Y - 0.9):
 			failed.append("z %.1f (fall %.2f, source %.2f)" % [stop, _fall(lv), _top(lv)])
 		_rig.root.free()

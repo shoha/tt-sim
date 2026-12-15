@@ -1,7 +1,7 @@
 extends GutTest
-## TerraRiverMerge (card river-gesture): a stroke along a drawn river merges into it, a reversed
-## one keeps the old flow, a tributary stays its own; and PainterWaterArrival.at_once, the history
-## step's landing with no arrival.
+## TerraRiverMerge: a stroke along a drawn river merges into it, a reversed one keeps the old
+## flow, a tributary stays its own; and PainterWaterArrival.at_once, the history step's landing
+## with no arrival.
 
 
 func _river(points: Array, hw := 1.5) -> PackedFloat32Array:

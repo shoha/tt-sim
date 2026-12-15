@@ -1,18 +1,18 @@
 extends GutTest
-## The derive law (card terraform-p3-held; docs/systems/terraform.md "The bridge"): with the switch
-## on, on a map the displaced grid draws, a held core stroke writes nothing into
-## MapDocument.heights, and every held reader of the ground reads the derive: after every held frame
-## the stroke's live heights (the brush, the snap) and the painted ground's shade texels equal the
-## derive's, the bridge's held timers read 0, and after the release the document holds the derive's
-## heights (written once, natively in place) with the shade texels still equal. The brush's raycast
-## meets the collision at 200 random points once settled. Card terraform-p3-followers adds the held
-## followers: the zone map (the derive's zone stage at the load) stays as it was through held frames
-## (it reads no heights), an edge stroke's skirt follows every held frame from the derive's mirror,
-## and the release's collision tiles build on a worker, the old tiles answering rays until they
-## land, then equal to the derive's ground at 200 random samples. Card terraform-p3-falls: a water
-## swap's skirt re-add leaves the fed shade field as the derive wrote it. Below, the native halves:
-## TerraDerive.write_doc writes in place and only where the bits differ, and a held derive defers
-## the rule fields to the next one, which then equals an undeferred derive bit for bit.
+## The derive law (docs/systems/terraform.md "The bridge"): with the switch on, on a map the
+## displaced grid draws, a held core stroke writes nothing into MapDocument.heights, and every held
+## reader of the ground reads the derive: after every held frame the stroke's live heights (the
+## brush, the snap) and the painted ground's shade texels equal the derive's, the bridge's held
+## timers read 0, and after the release the document holds the derive's heights (written once,
+## natively in place) with the shade texels still equal. The brush's raycast meets the collision at
+## 200 random points once settled. The held followers: the zone map (the derive's zone stage at the
+## load) stays as it was through held frames (it reads no heights), an edge stroke's skirt follows
+## every held frame from the derive's mirror, and the release's collision tiles build on a worker,
+## the old tiles answering rays until they land, then equal to the derive's ground at 200 random
+## samples. A water swap's skirt re-add leaves the fed shade field as the derive wrote it. Below,
+## the native halves: TerraDerive.write_doc writes in place and only where the bits differ, and a
+## held derive defers the rule fields to the next one, which then equals an undeferred derive bit
+## for bit.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 const FRAMES := 14
@@ -110,11 +110,9 @@ func _zone_dry(surfaces: PainterSurfaces) -> PackedByteArray:
 
 
 ## One raise stroke through the editor's routes along map XZ `a` -> `b`, checking the law on every
-## held frame (with the rest, card terraform-p3-followers: the zone map's meadow, path and rock
-## shares, which read no heights, stay as they were; its shore share follows the wet stage, which
-## reads them since card terraform-p3-shore-and-rock); returns the frames that broke it, by reason.
-## Leaves the stroke held when
-## `release` is false.
+## held frame (with the rest: the zone map's meadow, path and rock shares, which read no heights,
+## stay as they were; its shore share follows the wet stage, which reads them); returns the frames
+## that broke it, by reason. Leaves the stroke held when `release` is false.
 func _held_raise(
 	rig: TerraRig, surfaces: PainterSurfaces, a: Vector2, b: Vector2, release := true
 ) -> Dictionary:
@@ -152,7 +150,7 @@ func _held_raise(
 		var brush := e.to_map(Vector3(w.x, e.ground_height_at(w), w.z)).y
 		broke.height_at += 0 if absf(brush - y) < 1e-5 else 1
 		# The brush's ray meets the live ground, not the collision the release brings up to date
-		# (BrushTool marches raycast_ground while the editor is_sculpting; card terraform-p3-smooth).
+		# (BrushTool marches raycast_ground while the editor is_sculpting).
 		var ray := e.raycast_ground(Vector3(w.x, w.y + 200.0, w.z), Vector3.DOWN)
 		var met := not ray.is_empty() and absf(e.to_map(ray.position).y - y) < 1e-3
 		broke.ray += 0 if e.is_sculpting() and met else 1
@@ -200,10 +198,10 @@ func test_a_held_raise_reads_the_derive_and_writes_the_document_once() -> void:
 	surfaces.release()
 
 
-## An edge stroke (card terraform-p3-followers): the skirt follows the held frames from the
-## derive's own mirror (TerrainSkirt.follow_derive) and so moves mid-stroke; the release hands the
-## stroke's collision tiles to a worker (TerrainCollision.flush_async), and until they land a ray
-## meets the old tiles; once landed the collision is the derive's ground at RAYS random samples.
+## An edge stroke: the skirt follows the held frames from the derive's own mirror
+## (TerrainSkirt.follow_derive) and so moves mid-stroke; the release hands the stroke's collision
+## tiles to a worker (TerrainCollision.flush_async), and until they land a ray meets the old
+## tiles; once landed the collision is the derive's ground at RAYS random samples.
 func test_an_edge_stroke_moves_the_skirt_and_its_collision_lands_from_a_worker() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -266,10 +264,10 @@ func test_an_edge_stroke_moves_the_skirt_and_its_collision_lands_from_a_worker()
 	surfaces.release()
 
 
-## A water swap re-adds the skirt (AuthoredTerrain.apply_river_exits) with no height changed (card
-## terraform-p3-falls): the fed shade field takes no whole update from the document then, which
-## redid every texel a derive had moved (35 to 44 ms of a river release's swap frame at 320 ft),
-## and its texels stay the derive's. The zone rebuild the re-add queues runs at once.
+## A water swap re-adds the skirt (AuthoredTerrain.apply_river_exits) with no height changed: the
+## fed shade field takes no whole update from the document then, which would redo every texel a
+## derive had moved (35 to 44 ms of a river release's swap frame at 320 ft), and its texels stay
+## the derive's. The zone rebuild the re-add queues runs at once.
 func test_a_swap_s_skirt_leaves_a_fed_shade_field_alone() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

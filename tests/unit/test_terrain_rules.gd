@@ -69,7 +69,7 @@ func test_tier_faces_are_rock_and_raised_hills_are_ground() -> void:
 	var face := cos(deg_to_rad(63.0))
 	var sheer := cos(deg_to_rad(70.0))
 	# A hill raised with the Raise brush has 35 to 47 degree flanks: 40 degrees is ground
-	# whatever the noise (P3-7: the rule started at 38 and left bare mounds in a forest).
+	# whatever the noise (a rule that started at 38 would leave bare mounds in a forest).
 	var hill := cos(deg_to_rad(40.0))
 	for k in 11:
 		var noise := k / 10.0
@@ -148,8 +148,8 @@ func test_value_noise_is_smooth_bounded_and_seeded() -> void:
 
 
 func test_rule_noise_at_height_zero_is_the_plain_2d_noise() -> void:
-	# Flat ground at height 0 keeps the rule noise it had before the noise went 3D, bit for
-	# bit: the two-octave value noise of xz alone.
+	# Flat ground at height 0 keeps the plain 2D rule noise bit for bit: the two-octave value
+	# noise of xz alone.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var offset := TerrainRules.SCREE_NOISE_OFFSET
@@ -185,8 +185,8 @@ func test_rule_noise_is_continuous_and_bounded_across_layers() -> void:
 func test_rule_noise_patches_are_round_on_faces_of_every_facing() -> void:
 	# The rule noise's structure tensor over a 50 degree face, in face coordinates (down the
 	# dip, along the strike): sqrt(largest / smallest eigenvalue) is the patch elongation,
-	# 1 for round patches. The height-sheared 2D domain it replaced measured about 130 on a
-	# face turned to +X (its two map axes fold into one near 51 degrees) and 1.8 to -X.
+	# 1 for round patches. A height-sheared 2D domain measures about 130 on a face turned to +X
+	# (its two map axes fold into one near 51 degrees) and 1.8 to -X.
 	var slope := deg_to_rad(50.0)
 	var elongation := {}
 	for facing: float in [0.0, 90.0, 180.0, 270.0, 45.0]:

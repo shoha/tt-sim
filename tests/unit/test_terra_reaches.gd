@@ -1,12 +1,12 @@
 extends GutTest
-## The slope-scaled flat reaches (card terraform-p2-reaches; docs/systems/terraform.md "Flat
-## reaches"): a river down a long even slope is a few long pools with riffles or small falls
-## between, not a ladder of 0.25 m steps. On uniform slopes the steps keep at least MIN_REACH_M
-## apart and their count falls as the band widens; the corpus tributary's fall stays one tall fall;
-## a steep flank is one fall at its lip. Every ground runs as the generators' course (kind 4) and as
-## the Water tool's drawn river (kind 18). Since card river-ship the drawn river is the continuous
-## profile, which has no reaches: its checks are the profile's grammar (no fall record on an even
-## slope, a level that never climbs or steps a fall's height, one record per tall fall).
+## The slope-scaled flat reaches (docs/systems/terraform.md "Flat reaches"): a river down a long
+## even slope is a few long pools with riffles or small falls between, not a ladder of 0.25 m
+## steps. On uniform slopes the steps keep at least MIN_REACH_M apart and their count falls as the
+## band widens; the corpus tributary's fall stays one tall fall; a steep flank is one fall at its
+## lip. Every ground runs as the generators' course (kind 4) and as the Water tool's drawn river
+## (kind 18). The drawn river is the continuous profile, which has no reaches: its checks are the
+## profile's grammar (no fall record on an even slope, a level that never climbs or steps a fall's
+## height, one record per tall fall).
 
 ## The reach rule's numbers (native/src/terra_stages.h).
 const MIN_REACH_M := 6.0
@@ -18,8 +18,8 @@ const HALF_LENGTH_M := 26.0
 
 
 ## The river kinds every ground here is checked with: the generators' course (kind 4, the outlet
-## sweep) and the Water tool's drawn river (kind 18, the anchored rule, card water-data-model W1b),
-## which must step by the same grammar.
+## sweep) and the Water tool's drawn river (kind 18, the anchored rule), which must step by the
+## same grammar.
 const KINDS := [TerraCore.RIVER, TerraCore.RIVER_DRAWN]
 
 
@@ -58,11 +58,11 @@ func test_uniform_slopes_step_rarely() -> void:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	_uniform_slopes(TerraCore.RIVER)
-	# Card river-ship: the drawn river is the continuous profile, which has no reaches (its level
-	# follows the smoothed ground in small steps a few meters apart). Its grammar on the same slopes:
-	# no fall record up to 0.15, a level that never climbs, and no step of a fall's height. (On 0.30
-	# the drop over the fall window, 0.45 m, reaches the fall weight's floor FALL_W0_M: 56 light
-	# records along the line, measured at river-ship.)
+	# The drawn river is the continuous profile, which has no reaches (its level follows the
+	# smoothed ground in small steps a few meters apart). Its grammar on the same slopes: no fall
+	# record up to 0.15, a level that never climbs, and no step of a fall's height. (On 0.30 the
+	# drop over the fall window, 0.45 m, reaches the fall weight's floor FALL_W0_M: 56 light
+	# records along the line.)
 	for slope: float in [0.02, 0.05, 0.1, 0.15, 0.3]:
 		var r: Dictionary = _slope_derive(slope, TerraCore.RIVER_DRAWN).call("water_records")["rivers"][0]
 		if slope < 0.2:
@@ -93,7 +93,7 @@ func _uniform_slopes(kind: int) -> void:
 		assert_lte(steps.size(), ceili(drop / band), "slope %.2f: %d steps" % [slope, steps.size()])
 		for s in steps:
 			assert_gte(s, DEAD_BAND_M - 0.051, "slope %.2f: no step under the band (%.2f)" % [slope, s])
-		# The Water tool's cap check counts on no more reaches than its bound (card terraform-p2-gaps).
+		# The Water tool's cap check counts on no more reaches than its bound.
 		var line := PackedVector2Array([Vector2(HALF_LENGTH_M, 0.0), Vector2(-HALF_LENGTH_M, 0.0)])
 		var ground := PackedFloat32Array([5.0 + slope * HALF_LENGTH_M, 5.0 - slope * HALF_LENGTH_M])
 		var bound := TerraWaterTools.reach_bound(line, ground)
@@ -128,8 +128,8 @@ func _corpus_reaches(drawn: bool) -> void:
 	var trib_steps: Array[float] = trib["steps"]
 	assert_gt(trib_steps.size(), 0, "the tributary steps")
 	if drawn:
-		# Card river-ship: the profile's fall off the hill is one weighted record over a continuous
-		# level (no one tall level step): one record, at least 4.5 m tall.
+		# The profile's fall off the hill is one weighted record over a continuous level (no one
+		# tall level step): one record, at least 4.5 m tall.
 		var falls: PackedFloat32Array = n.call("falls")
 		var tallest := 0.0
 		for k in range(0, falls.size() - 6, 7):
@@ -162,16 +162,15 @@ func test_steep_flank_is_one_fall() -> void:
 		var steps: Array[float] = got["steps"]
 		gut.p("kind %d steep flank: %s" % [kind, str(got)])
 		assert_eq(_count_falls(steps), 1, "kind %d: the hill's flank is one fall" % kind)
-		# Card river-ship: the drawn river (the profile) steps in small level steps below its fall,
-		# not in reaches; it holds one fall record instead.
+		# The drawn river (the profile) steps in small level steps below its fall, not in reaches;
+		# it holds one fall record instead.
 		if kind == TerraCore.RIVER_DRAWN:
 			assert_eq(int(d.call("water_records")["rivers"][0]["falls"]), 1, "kind 18: one record")
 		else:
 			assert_lte(steps.size(), 3, "kind %d: a fall and a riffle or two" % kind)
 
 
-## The steps that are fall records: CHUTE_MAX_M or more (a lower one is a chute, card
-## terraform-p2-chutes).
+## The steps that are fall records: CHUTE_MAX_M or more (a lower one is a chute).
 static func _count_falls(steps: Array[float]) -> int:
 	var n := 0
 	for s in steps:

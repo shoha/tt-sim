@@ -1,10 +1,10 @@
 extends GutTest
-## A river release's landing spread over frames (card terraform-p2-river-release;
-## docs/systems/terraform.md "The bridge"): over the corpus map (TerraRig) with the switch on, two
-## releases in one frame land through the bridge's worker water conversion, the budgeted height
-## queue and TerraEditor's spread apply_ground, in stage order, with no wait; the document they
-## leave (heights, water bodies, pond mask, wet dressing), the settled digests and the map's
-## fingerprint equal those of the same releases landed at once by finish_height_work().
+## A river release's landing spread over frames (docs/systems/terraform.md "The bridge"): over the
+## corpus map (TerraRig) with the switch on, two releases in one frame land through the bridge's
+## worker water conversion, the budgeted height queue and TerraEditor's spread apply_ground, in
+## stage order, with no wait; the document they leave (heights, water bodies, pond mask, wet
+## dressing), the settled digests and the map's fingerprint equal those of the same releases
+## landed at once by finish_height_work().
 
 const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
 const OVER_RISE := [Vector2(9, 41), Vector2(15, 40), Vector2(21, 40), Vector2(27, 40.5)]
@@ -97,9 +97,9 @@ func test_two_releases_land_spread_in_order_as_at_once() -> void:
 
 ## A conversion done while the water editor still computes on its worker (a sculpt release's wet
 ## dressing refresh, WaterEditor.refresh) waits for it on later frames instead of landing and
-## waiting for that worker inside one frame (card perf-first-use: the first sculpt release that
-## moved a forest map's water had one frame of 174-389 ms, all of it that wait). A held stand-in
-## task is the water editor's worker; it lets go by itself after HOLD_MS, so a step that waits ends.
+## waiting for that worker inside one frame (a sculpt release that moved a forest map's water had
+## one frame of 174-389 ms, all of it that wait). A held stand-in task is the water editor's
+## worker; it lets go by itself after HOLD_MS, so a step that waits ends.
 func test_a_conversion_waits_for_the_water_editors_worker() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

@@ -3,8 +3,8 @@ extends GutTest
 ## never climbs downstream, the tributary joins the main river and falls off its hill on the way,
 ## and the wall leaves an opening where the river crosses it.
 
-## Card water-chute-dry: a wet sample on a chute's ramp stands within this of the chute's line
-## (TerraCorpus.water_law; test_terra_low_falls.gd's LINE_TOL_M).
+## A wet sample on a chute's ramp stands within this of the chute's line (TerraCorpus.water_law;
+## test_terra_low_falls.gd's LINE_TOL_M).
 const LINE_TOL_M := 0.05
 
 var _n: RefCounted
@@ -37,11 +37,11 @@ func test_levels_never_climb() -> void:
 	assert_eq(climbs, 0, "levels never climb downstream")
 
 
-## Flat reaches (card terraform-p2-bridge, today's conditioner rule): levels on the 5 cm
-## lattice but a join's last point (the receiver's level), every fall-sized step a fall record and
-## every other step a riffle at least the dead band (a step the conditioner may not drop without
-## making a fall is allowed and counted), and the water level WL only ever one of the levels, or
-## on a chute's ramp the chute's line there (card water-chute-dry).
+## Flat reaches (today's conditioner rule): levels on the 5 cm lattice but a join's last point (the
+## receiver's level), every fall-sized step a fall record and every other step a riffle at least
+## the dead band (a step the conditioner may not drop without making a fall is allowed and
+## counted), and the water level WL only ever one of the levels, or on a chute's ramp the chute's
+## line there.
 func test_river_levels_are_flat_reaches() -> void:
 	if _n == null:
 		pending(TerraCorpus.NO_LIBRARY)
@@ -67,7 +67,7 @@ func test_river_levels_are_flat_reaches() -> void:
 			var step := lv[k - 1] - lv[k]
 			if step > 1e-6:
 				reaches += 1
-			# A step under CHUTE_MAX_M is a chute, not a fall (card terraform-p2-chutes).
+			# A step under CHUTE_MAX_M is a chute, not a fall.
 			if step >= WaterFalls.CHUTE_MAX_M - 1e-4:
 				fall_steps += 1
 			elif step > 1e-6 and step < 0.25 - 1e-4 and k <= last:
@@ -76,7 +76,7 @@ func test_river_levels_are_flat_reaches() -> void:
 	assert_eq(off_lattice, 0, "levels on the lattice")
 	assert_lt(small, 3, "steps under the dead band are rare (%d)" % small)
 	gut.p("flat reaches: %d reaches, %d falls, %d small steps" % [reaches, fall_steps, small])
-	# WL: one of the levels, or on a chute's ramp the chute's line (card water-chute-dry).
+	# WL: one of the levels, or on a chute's ramp the chute's line.
 	var law := TerraCorpus.water_law(_n, _doc, LINE_TOL_M)
 	var said := "water law: %d wet, %d on chute lines (worst %.3f m), %d stray"
 	gut.p(said % [law.wet, law.ramp, law.worst, law.stray])

@@ -2,8 +2,8 @@ extends GutTest
 
 ## Tests that TokenPlacement copies the full live-token state in both the static factory
 ## (from_board_token) and the instance sync used by the in-play Save Level path
-## (TokenSpawner._sync_placement_from_token). The two used to be separate copies and the
-## spawner's dropped is_alive and status_effects.
+## (TokenSpawner._sync_placement_from_token). The two copies must agree: a spawner copy that
+## drops is_alive and status_effects loses a dead or afflicted token on save.
 
 
 func _make_dead_token() -> BoardToken:

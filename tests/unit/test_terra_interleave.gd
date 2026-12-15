@@ -1,13 +1,11 @@
 extends GutTest
-## The landing invariant under shuffled interleavings (card terraform-p2-sculpt round 3;
-## docs/systems/terraform.md "The session"): whatever order river releases, Sculpt presses, held
-## frames, undos and redos come in (card terraform-p2-paint-path: Paint presses, erase coats and
-## path releases too; card terraform-p2-noblock2: crossing presses and a save's settle), and
-## however many frames pass between them, stepped or not, once
-## everything has landed the session's settled derive answers for its document (every digest equals
-## a fresh derive_full of it) and MapDocument.heights and surface planes are that fresh derive's.
-## Seeds 1 and 8 caught
-## the held add whose floats a later append grew in place (TerraSession.apply copies them now).
+## The landing invariant under shuffled interleavings (docs/systems/terraform.md "The session"):
+## whatever order river releases, Sculpt presses, held frames, undos and redos come in (and Paint
+## presses, erase coats, path releases, crossing presses and a save's settle), and however many
+## frames pass between them, stepped or not, once everything has landed the session's settled
+## derive answers for its document (every digest equals a fresh derive_full of it) and
+## MapDocument.heights and surface planes are that fresh derive's. Seeds 1 and 8 catch a held add
+## whose floats a later append grows in place (TerraSession.apply copies them).
 
 const SEEDS := [1, 8, 11, 23, 37, 58, 3, 14]
 const STEPS := 9
@@ -87,8 +85,8 @@ func _check(rig: TerraRig, what: String) -> void:
 		)
 
 
-## A held Paint stroke (card terraform-p2-paint-path) of `frames` frames from `a` to `b` (map XZ):
-## a coat of `surface`, or an erase coat for "".
+## A held Paint stroke of `frames` frames from `a` to `b` (map XZ): a coat of `surface`, or an
+## erase coat for "".
 func _paint(rig: TerraRig, surface: String, a: Vector2, b: Vector2, frames: int) -> void:
 	var e := rig.editor
 	if not e.begin_surface_stroke(surface, surface == ""):
@@ -136,8 +134,8 @@ func _run(s: int) -> void:
 				if rig.history.can_redo():
 					rig.history.redo()
 					done.append("redo")
-		# Paint presses and path releases (card terraform-p2-paint-path) from their own stream, so
-		# the shuffles above stay the ones seeds 1 and 8 caught a bug with.
+		# Paint presses and path releases from their own stream, so the shuffles above stay the
+		# ones seeds 1 and 8 caught a bug with.
 		match extra.randi_range(0, 4):
 			0:
 				var a := Vector2(extra.randf_range(12, 40), extra.randf_range(10, 34))
@@ -154,8 +152,8 @@ func _run(s: int) -> void:
 				rig.editor.terra.paint.add_path(line, 1.6, "dirt_road_packed")
 				done.append("path")
 			2:
-				# A crossing over the first river (card terraform-p2-noblock2): queued while the
-				# ground is in flight (AuthoringEditor.press), placed or refused once it lands.
+				# A crossing over the first river: queued while the ground is in flight
+				# (AuthoringEditor.press), placed or refused once it lands.
 				var p := rig.corpus.at(40, 8)
 				var q := rig.corpus.at(40, 13)
 				rig.editor.crossings.place(
@@ -164,7 +162,7 @@ func _run(s: int) -> void:
 				)
 				done.append("crossing")
 			3:
-				# A save's settle (card terraform-p2-noblock2): the work lands over frames, no wait.
+				# A save's settle: the work lands over frames, no wait.
 				var waits := rig.editor.terra.waits
 				await rig.editor.presses.settle_async(get_tree())
 				assert_eq(rig.editor.terra.waits, waits, "seed %d: the save's settle never waits" % s)

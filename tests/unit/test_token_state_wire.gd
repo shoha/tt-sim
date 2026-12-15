@@ -1,6 +1,6 @@
 extends GutTest
 
-## TokenStateWire (card netspawn): the compressed token state message, its chunks, and the
+## TokenStateWire: the compressed token state message, its chunks, and the
 ## add path's idempotence in GameState (upsert_state_dict against merge_full_state_dict).
 
 

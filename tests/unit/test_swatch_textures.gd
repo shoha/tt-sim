@@ -23,8 +23,8 @@ func test_painted_sky_tile_is_sky_only_top_to_horizon() -> void:
 	assert_almost_eq(bottom.b, (sky["tile_horizon_color"] as Color).b, 0.01)
 
 
-## The Sky card critic (ui-play-polish r11): Sunset's tile read as the stormiest gray sky and
-## Night's as a missing picture. Sunset's mean color is warm and colored, Night's is lit.
+## The Sky card: a Sunset tile that reads as the stormiest gray sky, or a Night tile that reads as
+## a missing picture, fails. Sunset's mean color is warm and colored, Night's is lit.
 func test_sunset_tile_is_warm_and_night_tile_is_lit() -> void:
 	var sunset_path: String = EnvironmentPresets.SKY_PRESETS["sunset"]["tile"]
 	var sunset := _mean_oklch(Image.load_from_file(ProjectSettings.globalize_path(sunset_path)))
@@ -117,8 +117,8 @@ func test_water_swatch_shades_lit_shallows_to_deeper_and_caches() -> void:
 	assert_same(swatch, SwatchTextures.water_swatch("lagoon"), "cached per name")
 
 
-## The Water card critic (ui-play-polish r10): five of the six Color tiles read near-black. Every
-## tile is lit (mean OKLab L of 0.35 or more) and no two are alike (OKLab deltaE of 0.04 or more).
+## The Water card: Color tiles that read near-black fail. Every tile is lit (mean OKLab L of 0.35
+## or more) and no two are alike (OKLab deltaE of 0.04 or more).
 func test_water_tiles_are_lit_and_distinct() -> void:
 	var means := {}
 	for palette_name in WaterPresets.get_palette_names():

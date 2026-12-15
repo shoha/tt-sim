@@ -1,10 +1,10 @@
 extends GutTest
 
-## Per-token work that grew with the number of tokens on the table (card tokenscale):
+## Per-token work that would grow with the number of tokens on the table:
 ## - a pack token leaves its model's shared idle clip alone once the clip loops, since writing
 ##   loop_mode emits `changed` and every mixer playing the clip then rebuilds its caches;
 ## - a token's controller sits in the viewport's unhandled input dispatch only while the pointer is
-##   over it or a rotate or scale gesture runs, so an event no longer visits every token.
+##   over it or a rotate or scale gesture runs, so an event does not visit every token.
 
 const IDLE := BoardTokenAnimationTree.IDLE
 

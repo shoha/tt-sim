@@ -1,30 +1,28 @@
 extends GutTest
-## Card fall-face (board 182, "flickering/rapid changes while the falls it getting rotated"): a
-## fall faces down the ledge it drops over (the ground's downhill across its lip), not along the
+## A fall faces down the ledge it drops over (the ground's downhill across its lip), not along the
 ## drawn line, so a held fall that appears as the pen nears a lip keeps its facing while the pen's
-## real points replace the look-ahead and the line near the lip re-shapes. Before, the facing was
-## the line's chord there and swung about 45 deg over 0.8 s on the c film.
+## real points replace the look-ahead and the line near the lip re-shapes. A facing that followed
+## the line's chord there would swing about 45 deg over 0.8 s on the c film.
 ## The stroke is the c film's (held_fall_walk.bin's last send) cut to each pen prefix, as the pen
-## draws it, with the held stroke's memory armed as the live sender arms it (card fall-combine,
-## set_held_hold).
-## Card fall-curtain: the facing measured is the DRAWN curtain's, not the fall record's: the record
-## held 90.0 deg on every send while the curtain the painter draws (along the river's line from the
-## lip to WaterCarve.fall_foot past it, _curtain) turned 81 -> 134 -> 120 deg with the pen, because
-## the line ran down the face the way the pen went. The derive now redraws each face as a straight
-## run down the ledge (terra_water.cpp straighten_faces).
+## draws it, with the held stroke's memory armed as the live sender arms it (set_held_hold).
+## The facing measured is the DRAWN curtain's, not the fall record's: the record held 90.0 deg on
+## every send while the curtain the painter draws (along the river's line from the lip to
+## WaterCarve.fall_foot past it, _curtain) turned 81 -> 134 -> 120 deg with the pen, because the
+## line ran down the face the way the pen went. The derive redraws each face as a straight run
+## down the ledge (terra_water.cpp straighten_faces).
 
 const WALK_FIXTURE := "res://tests/fixtures/held_fall_walk.bin"
-## Measured 2026-12-08 (card fall-curtain): the drawn curtain lands at prefix 22 at 89.5 deg and
-## swings 2.2 deg in all, at most 0.4 deg per send (before: 53.5 deg, 9.0 deg per send).
+## Measured: the drawn curtain lands at prefix 22 at 89.5 deg and swings 2.2 deg in all, at most
+## 0.4 deg per send (a curtain that follows the line swings 53.5 deg, 9.0 deg per send).
 const MAX_FACING_SWING_DEG := 4.0
 const MAX_FACING_STEP_DEG := 1.0
-## The front measured along the final stroke on a 0.1 m walk (card fall-combine's memory): 0.20 m,
-## 0.30 m since card fall-pool carries the held flow down the ledge instead of along the pen's
-## heading (the pool no longer overshoots the turning stroke by 0.8 m nor carves a pit 3 m past it,
-## at the price of one 0.1 m sample more step-back measured along the turn).
+## The front measured along the final stroke on a 0.1 m walk: 0.30 m. The held flow goes down the
+## ledge instead of along the pen's heading, so the pool does not overshoot the turning stroke by
+## 0.8 m nor carve a pit 3 m past it, at the price of one 0.1 m sample more step-back measured
+## along the turn (0.20 m when the flow follows the heading).
 const MAX_FRONT_BACK_M := 0.35
-## The drawn lip (card fall-slide): still once the pen is this far past it, a step under this while
-## the pen crosses it.
+## The drawn lip: still once the pen is this far past it, a step under this while the pen crosses
+## it.
 const MAX_LIP_PEN_M := 1.0
 const MAX_LIP_STEP_PAST_M := 0.03
 const MAX_LIP_STEP_M := 0.16
@@ -73,10 +71,10 @@ func test_the_held_fall_keeps_its_facing_as_the_pen_crosses_the_lip() -> void:
 	assert_lt(worst, MAX_FACING_STEP_DEG, "the fall's facing never jumps between sends")
 
 
-## Card fall-slide (board 189): the drawn lip holds still once the pen has reached it and is
-## MAX_LIP_PEN_M past it. Before the conditioner was split at the lip, the pen turning west on the
-## face slid the lip 1.06 m in x (up to 0.17 m per send); measured after: 0.000 m with the pen past,
-## 0.14 m at most per send while the pen nears and crosses it (the look-ahead's lip).
+## The drawn lip holds still once the pen has reached it and is MAX_LIP_PEN_M past it. A
+## conditioner not split at the lip lets the pen turning west on the face slide the lip 1.06 m in x
+## (up to 0.17 m per send); split at the lip it measures 0.000 m with the pen past, 0.14 m at most
+## per send while the pen nears and crosses it (the look-ahead's lip).
 func test_the_held_lip_stays_put_once_the_pen_is_past() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -204,8 +202,8 @@ static func _curtain(d: RefCounted, fl: PackedFloat32Array) -> PackedVector2Arra
 		if kb < 1 or best > 1.0:
 			continue
 		var lip := (arc[kb - 1] + arc[kb]) * 0.5
-		# Card river-front: a profile river's record slides along its segment and the painter reads
-		# its own arc there (TerraWaterField._steps with slide).
+		# A profile river's record slides along its segment and the painter reads its own arc
+		# there (TerraWaterField._steps with slide).
 		if bool(r.get("profile", false)):
 			var on := Geometry2D.get_closest_point_to_segment(at, pts[kb - 1], pts[kb])
 			lip = arc[kb - 1] + on.distance_to(pts[kb - 1])

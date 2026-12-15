@@ -1,13 +1,13 @@
 extends GutTest
-## A low fall of the terraforming core is a chute (card terraform-p2-chutes; terra_stages.h
-## CHUTE_*, WaterFalls.chute_run): a step of FALL_MIN up to CHUTE_MAX_M, which the reaches rule
-## gathers on an even slope (the corpus tributary's 1.4 m step on a 0.2 slope, four back to back
-## on a 0.15 slope), is carved as a ramp of fast water with no fall record, its banks a grassy slope
-## (the face carve cut 74 to 83 degrees beside it). Tall falls keep their records; the bridge draws
-## a chute as a riffle over the same run the carve used, with broken white along it. Since card
-## river-ship the drawn river (kind 18) is the continuous profile, which has no chute: the chute
-## checks run on the generators' rivers, and test_drawn_slope_banks_and_water holds the drawn river
-## to the same banks and water on the corpus tributary, the slope and the bend.
+## A low fall of the terraforming core is a chute (terra_stages.h CHUTE_*, WaterFalls.chute_run): a
+## step of FALL_MIN up to CHUTE_MAX_M, which the reaches rule gathers on an even slope (the corpus
+## tributary's 1.4 m step on a 0.2 slope, four back to back on a 0.15 slope), is carved as a ramp
+## of fast water with no fall record, its banks a grassy slope (a face carve would cut 74 to 83
+## degrees beside it). Tall falls keep their records; the bridge draws a chute as a riffle over the
+## same run the carve used, with broken white along it. The drawn river (kind 18) is the
+## continuous profile, which has no chute: the chute checks run on the generators' rivers, and
+## test_drawn_slope_banks_and_water holds the drawn river to the same banks and water on the
+## corpus tributary, the slope and the bend.
 
 const CELLS := Vector2i(40, 40)
 ## The banks beside a chute stay under this (the probe measured 34 to 43 degrees).
@@ -17,16 +17,16 @@ const BANK_FROM_M := 0.3
 const BANK_TO_M := 4.0
 ## The last meters of a joined river's line are left out: its banks there are the receiver's.
 const JOIN_SKIP_M := 2.0
-## Card chute-bank: bank spill this deep or less is the waterline's own wobble (the field's
-## course and the carve's disagree by a few centimeters on a bend), not a sheet.
+## Bank spill this deep or less is the waterline's own wobble (the field's course and the carve's
+## disagree by a few centimeters on a bend), not a sheet.
 const SPILL_EDGE_M := 0.02
 ## How far above a chute's ramp its bank holds a shoulder (terra_stages.h CHUTE_SHOULDER_M).
 const SHOULDER_ABOVE_M := 1.25
-## Card water-chute-dry: a wet sample on a chute's ramp stands within this of the chute's line
-## interpolated at its nearest point on the river (the derive's projection and the test's differ
-## by a fraction of a grid step along a ramp of up to about 0.5 m per meter).
+## A wet sample on a chute's ramp stands within this of the chute's line interpolated at its
+## nearest point on the river (the derive's projection and the test's differ by a fraction of a
+## grid step along a ramp of up to about 0.5 m per meter).
 const LINE_TOL_M := 0.05
-## The chutes card's synthetic rivers on a 0.15 slope: straight (four chutes) and bent.
+## The synthetic rivers on a 0.15 slope: straight (four chutes) and bent.
 const SLOPE_LINE := [Vector2(26.0, 0.0), Vector2(-26.0, 0.0)]
 const BEND_LINE := [
 	Vector2(26.0, -8.0), Vector2(5.0, -8.0), Vector2(-5.0, 8.0), Vector2(-26.0, 8.0)
@@ -34,8 +34,8 @@ const BEND_LINE := [
 
 var _doc: MapDocument
 var _derive: Object
-## The corpus with its tributary drawn as the Water tool draws it (kind 18, card water-data-model
-## W1b): the corpus checks run on it too, as {"doc", "derive"}.
+## The corpus with its tributary drawn as the Water tool draws it (kind 18): the corpus checks run
+## on it too, as {"doc", "derive"}.
 var _drawn: Dictionary = {}
 
 
@@ -65,9 +65,9 @@ func _cases() -> Array:
 	return [["kind 4", _doc, _derive], ["kind 18", _drawn.doc, _drawn.derive]]
 
 
-## The chute cases: the generators' tributary only. Card river-ship: the drawn river (kind 18) is
-## the continuous profile, which carves no chute (its level eases down a low step instead; its banks
-## and water are test_drawn_slope_banks_and_water's).
+## The chute cases: the generators' tributary only. The drawn river (kind 18) is the continuous
+## profile, which carves no chute (its level eases down a low step instead; its banks and water
+## are test_drawn_slope_banks_and_water's).
 func _chute_cases() -> Array:
 	return [["kind 4", _doc, _derive]]
 
@@ -80,8 +80,8 @@ func test_the_corpus_tributary_has_a_chute_and_no_low_fall_record() -> void:
 		var d: Object = case[2]
 		var r: Dictionary = (d.call("water_records") as Dictionary)["rivers"][1]
 		var chutes := _chutes(r)
-		# Card river-ship: the drawn river (kind 18) is the continuous profile, whose level eases down
-		# the 1.4 m step with no level step at all: no chute and no step of a fall's height there.
+		# The drawn river (kind 18) is the continuous profile, whose level eases down the 1.4 m step
+		# with no level step at all: no chute and no step of a fall's height there.
 		if d == _drawn.derive:
 			assert_eq(chutes.size(), 0, "%s: the profile eases the 1.4 m step, no chute" % case[0])
 		else:
@@ -135,9 +135,9 @@ func _assert_ramps(r: Dictionary) -> void:
 			assert_almost_eq(line[j], want, 1e-4, "on the ramp at %.2f m" % x)
 
 
-## A 0.15 slope steps in four chutes back to back (spike terraform-low-falls-probe): no fall
-## records, each chute's line continuous into the next (no jump past a riffle's), banks under 45
-## degrees, and every wet sample at one body's level or on a chute's line.
+## A 0.15 slope steps in four chutes back to back: no fall records, each chute's line continuous
+## into the next (no jump past a riffle's), banks under 45 degrees, and every wet sample at one
+## body's level or on a chute's line.
 func test_back_to_back_chutes_on_a_slope() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -161,10 +161,10 @@ func test_back_to_back_chutes_on_a_slope() -> void:
 		_assert_wet_at_levels(d, built.doc)
 
 
-## Card river-ship: the drawn river (kind 18, the continuous profile) down the 0.15 slope: no fall
-## record, a level that never climbs and never steps a fall's height, and its banks under 45 degrees
-## along its whole line (the chute tests' intents, where the profile has no chute). Its bank spill
-## on the slope, the bend and the corpus is printed, not asserted (see below).
+## The drawn river (kind 18, the continuous profile) down the 0.15 slope: no fall record, a level
+## that never climbs and never steps a fall's height, and its banks under 45 degrees along its
+## whole line (the chute tests' intents, where the profile has no chute). Its bank spill on the
+## slope, the bend and the corpus is printed, not asserted (see below).
 func test_drawn_slope_banks_and_water() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
@@ -177,14 +177,14 @@ func test_drawn_slope_banks_and_water() -> void:
 		assert_gte(lv[k - 1] - lv[k], -1e-5, "drawn slope: the level never climbs")
 		assert_lt(lv[k - 1] - lv[k], WaterFalls.FALL_MIN_DROP_M, "drawn slope: no fall-sized step")
 	# The slope's banks only: along the corpus tributary's whole line the corpus ground itself stands
-	# up to 79 degrees beside it (the 190 check read only beside its chute).
+	# up to 79 degrees beside it (a chute check reads only beside its chute).
 	var worst := _steepest_bank_along(slope.derive, slope.doc, r)
 	gut.p("drawn slope bank along the line: %.1f deg" % worst)
 	assert_gt(worst, 0.0, "drawn slope: the banks were measured")
 	assert_lt(worst, BANK_MAX_DEG, "drawn slope: the banks beside the river are a slope")
-	# Measured, not asserted: the bank spill along the drawn rivers' whole courses (river-ship: corpus
-	# 0.200 m, slope 0.042 m, bend 0.162 m deepest; the chute check read only beside a chute's run,
-	# which the profile has none of). A look card decides whether it shows.
+	# Measured, not asserted: the bank spill along the drawn rivers' whole courses (corpus 0.200 m,
+	# slope 0.042 m, bend 0.162 m deepest; the chute check reads only beside a chute's run, which
+	# the profile has none of). A look check decides whether it shows.
 	var docs := {
 		"drawn corpus": _drawn.doc,
 		"drawn slope": slope.doc,
@@ -196,7 +196,7 @@ func test_drawn_slope_banks_and_water() -> void:
 
 
 ## An edit beside a chute, derived incrementally, gives the bits of a full derive of the result
-## (the update path compares the chute line, card terraform-p2-chutes).
+## (the update path compares the chute line).
 func test_update_equals_build_beside_a_chute() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
@@ -257,9 +257,9 @@ func test_the_profile_draws_the_chute_with_broken_white() -> void:
 	assert_gt(found, 0, "the corpus tributary has a chute")
 
 
-## The chute's white stays on the water (card chute-foam): the calm sheet a bank sheds beside the
-## corpus chute (spill past the channel, its wash hidden under a few centimeters) holds no white,
-## while the channel keeps its white.
+## The chute's white stays on the water: the calm sheet a bank sheds beside the corpus chute (spill
+## past the channel, its wash hidden under a few centimeters) holds no white, while the channel
+## keeps its white.
 func test_the_chute_white_stays_inside_the_water() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
@@ -285,10 +285,10 @@ func test_the_chute_white_stays_inside_the_water() -> void:
 		assert_gt(channel_hi, 0.5, "%s: the channel keeps its white" % tag)
 
 
-## A chute's banks hold its water (card chute-bank): the bank beside the ramp stands at or over
-## the chute's line from a quarter meter past the water out to the field's bank reach (the smooth
-## minimum, gated on the lower reach's level, cut it up to 0.11 m under the line), on the corpus
-## chute and the 0.15 slope's four.
+## A chute's banks hold its water: the bank beside the ramp stands at or over the chute's line from
+## a quarter meter past the water out to the field's bank reach (a smooth minimum gated on the
+## lower reach's level would cut it up to 0.11 m under the line), on the corpus chute and the 0.15
+## slope's four.
 func test_a_chute_s_bank_shoulder_stands_over_its_water() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
@@ -307,15 +307,15 @@ func test_a_chute_s_bank_shoulder_stands_over_its_water() -> void:
 		assert_gte(four, 0.0, "%s: the slope's chute banks stand over their lines" % tag)
 
 
-## No water lies on the bank beside a chute (card chute-bank, owner on chute-foam's look: "the
-## glassy patch on the bank should go too"): the field's bank spill (calm water past the channel)
-## beside a chute's run and its approach is at most a wet edge, never a sheet (it was up to 0.12 m
-## deep over 144 samples beside the corpus chute), on the corpus, the 0.15 slope and the bent river.
+## No water lies on the bank beside a chute (a glassy patch there is a failure): the field's bank
+## spill (calm water past the channel) beside a chute's run and its approach is at most a wet
+## edge, never a sheet (an unchecked spill runs up to 0.12 m deep over 144 samples beside the
+## corpus chute), on the corpus, the 0.15 slope and the bent river.
 func test_no_water_lies_on_a_chute_s_banks() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	# The drawn river's (no chutes since card river-ship) are test_drawn_slope_banks_and_water's.
+	# The drawn river has no chutes: its banks are test_drawn_slope_banks_and_water's.
 	var docs := {
 		"corpus": _doc,
 		"slope": _built(SLOPE_LINE).doc,
@@ -333,8 +333,8 @@ func test_no_water_lies_on_a_chute_s_banks() -> void:
 		assert_lte(got.deepest, SPILL_EDGE_M, "%s: no sheet of water on a chute's bank" % tag)
 
 
-## A 0.15 slope with one river of `kind` along `line` (the chutes card's synthetic maps), derived,
-## with its water bodies: {"doc", "derive"}.
+## A 0.15 slope with one river of `kind` along `line` (a synthetic map), derived, with its water
+## bodies: {"doc", "derive"}.
 func _built(line: Array, kind := TerraCore.RIVER) -> Dictionary:
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	var terra := TerraDoc.new()
@@ -351,7 +351,7 @@ func _built(line: Array, kind := TerraCore.RIVER) -> Dictionary:
 ## The bank spill of `doc`'s water field beside each chute: samples of a stroke's own bank spill
 ## whose nearest point of the stroke's course lies on a chute's run or SHOULDER_ABOVE_M above it.
 ## {"chutes", "count" (deeper than SPILL_EDGE_M), "deepest"}. `whole`: every stroke's whole course
-## instead (the drawn river's, card river-ship).
+## instead (the drawn river's).
 func _chute_bank_spill(doc: MapDocument, whole := false) -> Dictionary:
 	var f := WaterField.build(doc)
 	var out := {"chutes": 0, "count": 0, "deepest": 0.0}
@@ -430,8 +430,8 @@ func _lowest_shoulder(d: Object, doc: MapDocument, r: Dictionary) -> float:
 	return lowest
 
 
-## A crossing of any kind over a chute's run is refused as a fall (owner, 2026-11-23, GAP-C1), and a
-## plank just past the run is placed. The 0.15 slope's last chute.
+## A crossing of any kind over a chute's run is refused as a fall, and a plank just past the run
+## is placed. The 0.15 slope's last chute.
 func test_a_crossing_over_a_chute_is_refused() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -589,8 +589,8 @@ func _steepest_bank(d: Object, doc: MapDocument, r: Dictionary) -> float:
 
 
 ## The steepest bank (degrees, H2) as _steepest_bank's, beside every point of record `r`'s line
-## (card river-ship: the drawn river has no chute), bar a joined end's JOIN_SKIP_M and the points
-## within FALL_SKIP_M of a fall record (a fall's face is a cliff by design).
+## (the drawn river has no chute), bar a joined end's JOIN_SKIP_M and the points within
+## FALL_SKIP_M of a fall record (a fall's face is a cliff by design).
 func _steepest_bank_along(d: Object, doc: MapDocument, r: Dictionary) -> float:
 	const FALL_SKIP_M := 4.0
 	var h2: PackedFloat32Array = (d.call("array_bytes", "H2") as PackedByteArray).to_float32_array()

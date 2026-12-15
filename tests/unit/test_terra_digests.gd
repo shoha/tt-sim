@@ -1,7 +1,7 @@
 extends GutTest
-## The checked digests (card terraform-digests; docs/systems/terraform.md "Versions and the
-## library"): TerraDerive.checked_digests(), hashed on the derive's own thread as it settles, equals
-## the CHECKED keys of the full digests() (TerraCache.digests_of, its "water" SHA-256 in GDScript)
+## The checked digests (docs/systems/terraform.md "Versions and the library"):
+## TerraDerive.checked_digests(), hashed on the derive's own thread as it settles, equals the
+## CHECKED keys of the full digests() (TerraCache.digests_of, its "water" SHA-256 in GDScript)
 ## bit for bit after every gesture kind (a scripted gesture, its undo and redo, a held sculpt
 ## stroke, a wall and its pad) and on a peer through its ops and a terra_check; a press
 ## (begin_gesture) hashes nothing on the main thread; a held frame's derive leaves the hash to its

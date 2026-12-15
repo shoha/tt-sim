@@ -1,5 +1,5 @@
 extends GutTest
-## The derive's Painted stages (card terraform-p3-painted-native; native/src/terra_painted.h): on
+## The derive's Painted stages (native/src/terra_painted.h): on
 ## the bridged document (MapDocument.heights and surface_weights written from the derive, as
 ## TerraBridge writes them), each stage's bytes equal today's GDScript pass, after a build and after
 ## a held raise over a river: the shade texels (GroundShadeField), the rule fields
@@ -189,11 +189,10 @@ func test_held_raise_over_a_river() -> void:
 	_check_same(n, c, "held raise over a river")
 
 
-## The ground table's wet rows (ground_rules.json "bed" and "shore"; card
-## terraform-p3-shore-and-rock) on the corpus's river, tributary and pond: the wet stage's bed
-## covers the water past the bed row's floor, its shore band runs along the water on low banks,
-## nothing is wet high above the water or past the water distance's cap, and the wet line is whole
-## under water.
+## The ground table's wet rows (ground_rules.json "bed" and "shore") on the corpus's river,
+## tributary and pond: the wet stage's bed covers the water past the bed row's floor, its shore
+## band runs along the water on low banks, nothing is wet high above the water or past the water
+## distance's cap, and the wet line is whole under water.
 func test_the_wet_rows_on_the_corpus() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -252,7 +251,7 @@ func test_the_wet_rows_on_the_corpus() -> void:
 	assert_eq(deep[1], deep[0], "a bed under water, everywhere")
 	# A narrow strip at every low waterline (the shore strip row), the grass to the water where the
 	# bank rises within reach of it, and the broad apron coming and going a meter or two out (the
-	# bank's wander; round 3 of the card: no even ring, no sameness).
+	# bank's wander: no even ring, no sameness).
 	assert_gt(bank[0], 50, "the corpus has low banks")
 	assert_eq(bank[1], bank[0], "a sand strip at every low waterline")
 	assert_gt(raised[0], 10, "the corpus has banks that rise near the water")
@@ -268,7 +267,7 @@ func test_the_wet_rows_on_the_corpus() -> void:
 
 ## The scree row (CT's class 3, "scree drift") lands at the feet of steep ground (a riser's, a
 ## cliff's or a gorge wall's: steeper than STEEP_DEG within REACH samples), not on a gentle hollow
-## far from any face (card terraform-p3-shore-and-rock part b).
+## far from any face.
 func test_the_scree_row_sits_at_the_feet_of_steep_ground() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

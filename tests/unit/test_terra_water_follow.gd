@@ -1,7 +1,7 @@
 extends GutTest
-## The painted water from the derive (card terraform-p3-water; PainterWaterField's source,
-## TerraWaterField.take, PainterWaterTiles). With the switch on, on the corpus map with its bridge:
-## the field PainterWaterField draws is the derive's (TerraWaterField), it follows a held raise
+## The painted water from the derive (PainterWaterField's source, TerraWaterField.take,
+## PainterWaterTiles). With the switch on, on the corpus map with its bridge: the field
+## PainterWaterField draws is the derive's (TerraWaterField), it follows a held raise
 ## across both corpus rivers frame by frame (the bridge hands every land() to follow(), the update
 ## runs on a worker) and, once the release has landed, equals a whole build of the settled derive
 ## bit for bit, its tiles drawing exactly the whole mesh's triangles. The tiles of a whole build
@@ -136,7 +136,7 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 	var c: TerraCorpus = m[2]
 	var doc: MapDocument = m[3]
 	var bridge := s.bridge as TerraBridge
-	# Card river-perf: every follow's band of the textures, blitted in, equals the whole pack.
+	# Every follow's band of the textures, blitted in, equals the whole pack.
 	PainterWaterPack.verify = true
 	PainterWaterPack.checked = 0
 	PainterWaterPack.mismatches = 0
@@ -161,9 +161,9 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 		var before := wf.field.depth
 		assert_eq(bridge.held({"op": "append", "id": id, "data": _dab(c, k)}), id)
 		takes.append(float(wf.timings.get("take", 0.0)))
-		# Card river-ship: with the continuous river (the default) the raise across the corpus rivers
-		# forms a fall on its first dabs, and a held landing that forms a fall draws in its own frame
-		# on the main thread (PainterWaterField.follow, _land_now): handed over as surely as a job.
+		# With the continuous river the raise across the corpus rivers forms a fall on its first
+		# dabs, and a held landing that forms a fall draws in its own frame on the main thread
+		# (PainterWaterField.follow, _land_now): handed over as surely as a job.
 		var forming: bool = wf.source.get("fall_forming") == true
 		followed += 1 if wf.updating() or forming or wf.field.depth != before else 0
 		# Headless frames outrun the worker: every other frame waits for its landing, the rest go on
@@ -214,14 +214,13 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 	root.free()
 
 
-## Card water-job-race: held follows back to back while their jobs run (a second follow merged
-## into the next one meanwhile, waiting() reading the input while the task runs, every fourth
-## landed early by finish_update()), every landing checked before it lands: the input still
-## read-only with exactly its launch keys (nothing written after the launch), and a completed
-## task's output holding the update's time and a Rect2i changed. The race it guards (main-thread
-## writes into the dictionary the worker filled) is timing-dependent; this test does not
-## reproduce it deterministically on the old
-## code, it pins who owns which dictionary.
+## Held follows back to back while their jobs run (a second follow merged into the next one
+## meanwhile, waiting() reading the input while the task runs, every fourth landed early by
+## finish_update()), every landing checked before it lands: the input still read-only with exactly
+## its launch keys (nothing written after the launch), and a completed task's output holding the
+## update's time and a Rect2i changed. The race it guards (main-thread writes into the dictionary
+## the worker filled) is timing-dependent; this test does not reproduce it deterministically, it
+## pins who owns which dictionary.
 func test_back_to_back_follows_share_no_dictionary_with_the_worker() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -244,7 +243,7 @@ func test_back_to_back_follows_share_no_dictionary_with_the_worker() -> void:
 	for k in STRESS:
 		bridge.held({"op": "append", "id": id, "data": _dab(c, 1 + k % (DABS - 1))})
 		if not wf.updating():
-			# Card river-ship: a frame forming a fall lands on the main thread (no job to race).
+			# A frame forming a fall lands on the main thread (no job to race).
 			at_once += 1 if wf.source.get("fall_forming") == true else 0
 			await _settle(s, wf)
 			continue
@@ -275,8 +274,8 @@ func test_back_to_back_follows_share_no_dictionary_with_the_worker() -> void:
 		)
 		% [started, at_once, landed, checked, reads]
 	)
-	# Card river-ship: the frames forming a fall land at once (the 190 model formed none here), so
-	# the jobs are the rest: the held frames start jobs or land at once, and the jobs are checked.
+	# The frames forming a fall land at once, so the jobs are the rest: the held frames start jobs
+	# or land at once, and the jobs are checked.
 	assert_gt(started + at_once, STRESS / 2, "the held frames start jobs or land a forming fall")
 	assert_gt(started, 0, "the held frames start jobs")
 	assert_gte(checked * 2, started, "completed jobs were checked before landing")

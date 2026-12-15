@@ -259,9 +259,9 @@ func test_the_pin_color_is_the_most_vivid_and_readable() -> void:
 
 
 func test_a_vertex_colored_model_gets_its_own_color_not_white() -> void:
-	# The white pin of camera-2: this material's albedo is plain white (the color is in the mesh),
-	# and the old lookup read the albedo only. White is skipped as no color, so the pin fell back
-	# to near-white.
+	# This material's albedo is plain white (the color is in the mesh), so a lookup that reads the
+	# albedo only finds white. White is skipped as no color, so the pin would fall back to
+	# near-white.
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	var mesh := _pin_mesh()

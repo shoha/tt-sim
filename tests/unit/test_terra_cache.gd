@@ -1,5 +1,5 @@
 extends GutTest
-## The derived record (TerraCache, terrain/derived.bin; card terraform-p1-cache): digests only.
+## The derived record (TerraCache, terrain/derived.bin): digests only.
 ## With a matching key a fresh derive gives the recorded digests, through the section, the map
 ## document and its snapshot; each kind of key change (a primitive, a mute, the grid, the core
 ## version) misses quietly while an add and its undo keep the key; a derive that disagrees warns

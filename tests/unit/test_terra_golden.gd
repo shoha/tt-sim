@@ -43,7 +43,7 @@ func _digests(name: String, cells: Vector2i) -> Dictionary:
 		var run := c.sculpt_run()
 		c.splice(c.fold_splice(run, c.make_derive().call("consolidate", PackedInt32Array(run)))["edit"])
 	var n := c.make_derive()
-	# The Painted stages too (card terraform-p3-painted-native), with surfaces of every zone role.
+	# The Painted stages too, with surfaces of every zone role.
 	c.map_doc.surface_ids = PackedStringArray(PAINTED_SURFACES)
 	TerraCore.set_painted(n, c.map_doc)
 	n.call("derive_full")

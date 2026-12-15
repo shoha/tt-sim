@@ -169,8 +169,8 @@ func test_board_labels_are_glass_chips() -> void:
 
 
 ## Focus and selection never share a mark: a selected card wears an ink ring on its own edge
-## (round 4: a card's pick is a ring, never a dark band), inside the card, where focus is the
-## double ring outside it; its strip stays clear and its words ink.
+## (a card's pick is a ring, never a dark band), inside the card, where focus is the double ring
+## outside it; its strip stays clear and its words ink.
 func test_a_selected_card_wears_an_ink_ring_and_leaves_the_outer_ring_to_focus() -> void:
 	var leaves := [
 		[ThemeColors.paper_theme(), ThemeColors.PAPER_ROLES],
@@ -198,7 +198,7 @@ func test_a_selected_card_wears_an_ink_ring_and_leaves_the_outer_ring_to_focus()
 	assert_false(card.button_pressed)
 
 
-## The mix's slider (UI mix card 2): the unfilled track and the fill are both 6 px, the track in
+## The mix's slider: the unfilled track and the fill are both 6 px, the track in
 ## the track role at 3:1; Godot draws both at the track's minimum height.
 func test_the_slider_track_and_fill_are_six_px() -> void:
 	var theme := ThemeColors.paper_theme()

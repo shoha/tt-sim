@@ -1,10 +1,10 @@
 extends GutTest
-## Paint coats against SurfaceStroke (card terraform-p2-paint-path; docs/systems/terraform.md
-## "Tools"): the same strokes as SurfaceStroke runs and as paint coats (kind 8) give the same
-## surface_weights bytes at the document samples, five surfaces (the fifth drops the weakest) and
-## erase coats included; a path's surface is a coat in document order; the table rides in
-## prims.bin v2; the Paint tool through the editor is one history entry with exact undo and redo; a
-## held coat served from the paint stage's cache equals a fresh derive at every frame.
+## Paint coats against SurfaceStroke (docs/systems/terraform.md "Tools"): the same strokes as
+## SurfaceStroke runs and as paint coats (kind 8) give the same surface_weights bytes at the
+## document samples, five surfaces (the fifth drops the weakest) and erase coats included; a
+## path's surface is a coat in document order; the table rides in prims.bin v2; the Paint tool
+## through the editor is one history entry with exact undo and redo; a held coat served from the
+## paint stage's cache equals a fresh derive at every frame.
 
 const PaintKind := preload("res://utils/terraform/kinds/paint/paint_kind.gd")
 const PathKind := preload("res://utils/terraform/kinds/path/path_kind.gd")
@@ -92,10 +92,10 @@ func test_a_path_paints_its_surface_in_document_order() -> void:
 	assert_eq(_surface_at(c, Vector2(-4, 4.25)).x, 0, "the path's surface along its line")
 
 
-## The held coat's cache (card terraform-p2-paint-cache): a coat held for many frames, a few dabs a
-## frame on a loop that comes back over itself, over a path and an earlier coat (the entries under
-## it come from the cache's blocks), equals a fresh full derive at every frame; then an erase coat
-## held the same way, and its undo.
+## The held coat's cache: a coat held for many frames, a few dabs a frame on a loop that comes back
+## over itself, over a path and an earlier coat (the entries under it come from the cache's
+## blocks), equals a fresh full derive at every frame; then an erase coat held the same way, and
+## its undo.
 func test_a_held_coat_equals_a_fresh_derive_every_frame() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

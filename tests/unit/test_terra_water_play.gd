@@ -1,11 +1,11 @@
 extends GutTest
-## The water to play on from the derive (card terraform-p3-water; TerraWaterBodies). With the switch
-## on, on the corpus map with its pond made deep: AuthoredWater makes no per-body collision or zone;
-## the tile bodies and zones hold the derive's WL; a token dropped in the water lands where
-## WaterSurface's depth rule puts it over WL (WL less the draft in the deep pond, the bed in the
-## wadeable river), under Classic (AuthoredWater draws its meshes) and under Painted (the field
-## draws, AuthoredWater makes no mesh) alike; after a raise across the rivers the bodies follow the
-## release and equal a fresh cut of the settled derive.
+## The water to play on from the derive (TerraWaterBodies). With the switch on, on the corpus map
+## with its pond made deep: AuthoredWater makes no per-body collision or zone; the tile bodies and
+## zones hold the derive's WL; a token dropped in the water lands where WaterSurface's depth rule
+## puts it over WL (WL less the draft in the deep pond, the bed in the wadeable river), under
+## Classic (AuthoredWater draws its meshes) and under Painted (the field draws, AuthoredWater makes
+## no mesh) alike; after a raise across the rivers the bodies follow the release and equal a fresh
+## cut of the settled derive.
 
 const CELLS := Vector2i(24, 24)
 const MAX_FRAMES := 600

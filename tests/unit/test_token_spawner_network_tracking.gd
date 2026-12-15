@@ -1,8 +1,8 @@
 extends GutTest
 
-## Regression tests for client-side network token tracking. RootNetworkHandler used to write
-## controller.spawned_tokens[network_id] directly, which bypassed TokenSpawner's reverse
-## index, so find_token_by_network_id() could not see tokens the host spawned mid-game.
+## Regression tests for client-side network token tracking. A handler that writes
+## controller.spawned_tokens[network_id] directly bypasses TokenSpawner's reverse index, so
+## find_token_by_network_id() could not see tokens the host spawned mid-game.
 
 
 func _make_token(network_id: String) -> BoardToken:

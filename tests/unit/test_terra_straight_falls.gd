@@ -1,20 +1,19 @@
 extends GutTest
-## A steep step falls straight down (card straight-falls, the owner's note of 2026-12-06: "when the
-## stroke crosses a ledge that we know doesn't have another raised ledge within our threshold, it
-## should be a straight down falls"). A step of FALL_MIN up to CHUTE_MAX_M whose ground drops
-## within a short arc (terra_stages.h STEEP_STEP_SLOPE) is a fall record: the level steps at the
-## lip and the carve raises no ramp under it. A drop of the same height spread over the ground's
-## own gentle slope stays a chute (card terraform-p2-chutes). A ledge with other raised ground
-## within GAP_M is the gap rule's (test_terra_river_direction), unchanged. Settled derives of a
-## drawn river (kind 18) over Sculpt Tier strokes (kind 17) on a flat plane, map meters. Since card
-## river-ship the drawn river is the continuous profile with the snapped fall: no chute line, a
-## gradual drop eased with no fall-sized step, and the fall drawn from the derive's records.
+## A steep step falls straight down: when the stroke crosses a ledge with no other raised ledge
+## within the threshold, the river falls straight down. A step of FALL_MIN up to CHUTE_MAX_M whose
+## ground drops within a short arc (terra_stages.h STEEP_STEP_SLOPE) is a fall record: the level
+## steps at the lip and the carve raises no ramp under it. A drop of the same height spread over
+## the ground's own gentle slope stays a chute. A ledge with other raised ground within GAP_M is
+## the gap rule's (test_terra_river_direction). Settled derives of a drawn river (kind 18) over
+## Sculpt Tier strokes (kind 17) on a flat plane, map meters. The drawn river is the continuous
+## profile with the snapped fall: no chute line, a gradual drop eased with no fall-sized step, and
+## the fall drawn from the derive's records.
 
 const CELLS := Vector2i(64, 64)
 ## The derive's least fall and the chute's ceiling (terra_stages.h FALL_MIN, CHUTE_MAX_M).
 const FALL_MIN := 0.75
 const CHUTE_MAX := 2.5
-## Below the lip the carve raises the ground (H2 over H0) by less than this (the card's bound).
+## Below the lip the carve raises the ground (H2 over H0) by less than this.
 const RAISE_MAX_M := 0.15
 ## How far below the lip the raise is read.
 const BELOW_M := 6.0
@@ -56,13 +55,13 @@ func test_the_low_boundary() -> void:
 	var low := _ledge(0.6)
 	var r := _record(low.derive)
 	gut.p("ledge 0.6: %s" % _profile(low, r))
-	# Card river-ship: the profile's fall weight grows from a 0.45 m drop (FALL_W0_M), so a 0.6 m
-	# ledge may carry a light fall record; it never steps a fall's height.
+	# The profile's fall weight grows from a 0.45 m drop (FALL_W0_M), so a 0.6 m ledge may carry a
+	# light fall record; it never steps a fall's height.
 	assert_lt(_biggest_step(r), FALL_MIN, "ledge 0.6: no fall-sized step")
 
 
-## The high boundary: a lone 2.4 m platform (under CHUTE_MAX_M, a chute until this card) and a 3 m
-## one (a fall before and after) both fall straight down.
+## The high boundary: a lone 2.4 m platform (under CHUTE_MAX_M, yet steep, so a fall rather than a
+## chute) and a 3 m one (a fall either way) both fall straight down.
 func test_the_high_boundary() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -72,7 +71,7 @@ func test_the_high_boundary() -> void:
 
 
 ## The same 1.5 m drop spread over 6 m of arc (the ground's own slope, 0.25) stays chutes: no fall
-## record, each step under CHUTE_MAX_M eased down its ramp (the existing behavior).
+## record, each step under CHUTE_MAX_M eased down its ramp.
 func test_a_gradual_drop_stays_a_chute() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -85,8 +84,8 @@ func test_a_gradual_drop_stays_a_chute() -> void:
 	var r := _record(built.derive)
 	gut.p("slope 0.25: %s" % _profile(built, r))
 	assert_eq(int(r["falls"]), 0, "slope 0.25: no fall record")
-	# Card river-ship: the profile eases the drop down the slope with no level step of a fall's
-	# height at all (the 190 model stepped it in chutes).
+	# The profile eases the drop down the slope with no level step of a fall's height at all
+	# (a chute grammar would step it in chutes).
 	assert_lt(_biggest_step(r), FALL_MIN, "slope 0.25: no fall-sized level step")
 
 
@@ -100,8 +99,8 @@ func _assert_straight_fall(built: Dictionary, tag: String, least: float) -> void
 	var lv: PackedFloat32Array = r["level"]
 	var k := _step_index(r)
 	assert_gte(lv[k - 1] - lv[k], least - 1e-4, "%s: the level steps at the lip" % tag)
-	# Card river-ship: the profile has no chute line (the 190 model's ramp check); the raise below the
-	# lip is what a ramp would show.
+	# The profile has no chute line to check a ramp by; the raise below the lip is what a ramp
+	# would show.
 	var raise := _raise_below(built, r, k)
 	gut.p("%s: most raise below the lip %.2f m" % [tag, raise])
 	assert_lt(raise, RAISE_MAX_M, "%s: the ground below the lip is not raised" % tag)

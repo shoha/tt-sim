@@ -451,9 +451,9 @@ func test_the_shelf_rows_show_changes_and_their_actions() -> void:
 	assert_null(panel.shelf_rows.get_node_or_null("Changes_%s" % KEY_B))
 
 
-## The actions' line stands whole in the plate-wide card (round 7: Save into map over Discard,
-## the line wraps at 220), and the drawer's column still fits, so its caption sits right under
-## the shelf rather than pinned to the foot.
+## The actions' line stands whole in the plate-wide card (Save into map over Discard, the line
+## wraps at 220), and the drawer's column still fits, so its caption sits right under the shelf
+## rather than pinned to the foot.
 func test_the_actions_keep_the_drawer_column_fitting() -> void:
 	var host := Control.new()
 	host.size = Vector2(RoomDrawer.WIDTH, 900)
