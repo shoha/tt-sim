@@ -365,13 +365,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 | `PainterWaterArrival.trace` | false | True prints what each held landing dried and moved |
 | `PainterFallLanding.pour_s` | 0.45 | Seconds from a fall's landing to the front reaching its foot |
 | `PainterFallLanding.lip_speed` | `LIP_SPEED` (0.75) | The pour front's speed at the lip |
-| `PainterTrees.water_ease` | true | Trees give way to water in one frame |
-| `PainterTrees.brush_duck` | true | A brush's window opens crowns and keeps trunks instead of shrinking whole trees |
-| `PainterTreeSettle.settle_ease` | true | Rows go and come in one frame |
-| `PainterTreeSettle.log_settle` | false | True prints each eased landing's trees |
-| `PainterTreeSettle.ghost_glass` | true | The ghost uses a screen dither instead of translucency |
-| `PainterTreeSettle.window_mode` | `CUTAWAY` | `HOLE`, `GHOST` or `PARTING`: other brush windows |
-| `PainterTreeSettle.crown_select` | true | A tree joins the ghost only by its foot and stem |
 | `PainterTreeBush.clump_roots` (R) | `ROOTS_PAD` (4) | Roots per bush pad |
 | `PainterBuildings.hand_drawn` (R) | true | Every structure keeps the plain stand-in instead of the hand-drawn manner |
 | `PainterBuildings.paint_yard` (R) | true | The yard's dressing stays Classic |
@@ -1678,8 +1671,7 @@ a play view always draws the discard-free masses. Only authoring raises a fade n
 brush's window or the Village tool's cut is live (`CanopyFade.live()`, published with w above 0)
 `PainterTreeFast.follow_fade` puts the full shader on the camera masses, since those fades are
 discards; a shader swap compiles, so it happens only when one starts or ends. The Water tool's
-cutaway lingers (`CanopyFade.linger`, on by default; owner approved 2026-12-03, board 169,
-"Good"): while a Water stroke is held the soft cutaway follows the stroke's whole trail, after
+cutaway lingers (owner approved 2026-12-03, board 169, "Good"): while a Water stroke is held the soft cutaway follows the stroke's whole trail, after
 the release it stays open `linger_hold_s` (3 s), then closes over `linger_close_s` (1.5 s), so
 the water just drawn stays visible under the crowns. Water strokes only; other brushes keep the
 short close. A trail past `TRAIL_SOFT_CAP` (24) points thins by sliding every other point onto
@@ -1687,7 +1679,7 @@ its neighbors' chord over `TRAIL_SLIDE_S`, so a long stroke's window never steps
 
 The lantern (card canopy-rest; owner board 179, 2026-12-08, chosen on a river, a pond and a
 confluence, its hover "Good"): while the Water tool is active the soft cutaway window follows the
-cursor on hover, with no press (the steady window; `BrushTool._update_fade` lifts `held_only` for
+cursor on hover, with no press (the steady window; `BrushTool._update_fade` lifts the held-press rule for
 the Water tool alone), so an author sees the water and banks under the canopy wherever they point
 before and after drawing. A press draws the trail as above, and a hover after a press ends that
 stroke as a release does. Putting the tool away lets the brush go and the window eases shut.

@@ -43,9 +43,9 @@ extends Node3D
 ## The eye view (a perspective camera) has its own rule: pins show whatever the
 ## pitch, with a distance fade (a token nearer than EYE_PIN_NEAR_M shows its model and no pin),
 ## and a token out of frame gets a chevron on the screen edge (TokenEdgeArrows). Both are on in the
-## eye and never in the orbit view; `eye_pins` and `eye_arrows` are probe switches, as
-## CanopyFade.eye_grass_enabled is. A click on an arrow asks for the eye to turn toward that
-## token (`turn_requested`; CameraController turns the view, CameraRig.yaw_toward).
+## eye and never in the orbit view; `eye_pins` and `eye_arrows` are probe switches. A click on an
+## arrow asks for the eye to turn toward that token (`turn_requested`; CameraController turns the
+## view, CameraRig.yaw_toward).
 
 ## A click on an edge arrow: turn the view toward this world point (the token's position).
 signal turn_requested(world_position: Vector3)

@@ -98,12 +98,6 @@ const WATER_TEXEL := 31
 ## The float that holds a tree's brush-window ghost stamp (PainterTreeSettle.ghosts): texel 6 w,
 ## which PainterTreePack.tree_row leaves 0.
 const GHOST_TEXEL := 27
-## Off: no stamps, so the shaders keep the binary collapse (the A/B and the films' before).
-static var water_ease := true
-## The brush window's duck (card tree-settle; the shaders' tree_brush_keep): on, a tree whose crown
-## stands over a fading brush's ring shrinks into its foot as a whole; off, round 1's window, which
-## opened the crowns and kept the trunks and stems (the films' before).
-static var brush_duck := true
 
 ## key (PainterTreeSpecies.key_of) -> {"row", "d", "pos", "cell", "species", "bush", "seed"} for
 ## every tree and bush drawn ("seed" the one it grew from: a moved tree keeps its first).
@@ -154,8 +148,6 @@ var _want: Dictionary = {}
 var _cell_keys: Dictionary = {}
 var _step_queued := false
 var _watching := false
-## The window mode last pushed to the materials (PainterTreeSettle.window_mode; -1 before any).
-var _window_mode := -1
 var _lod := -99.0
 ## Whether the last retone chose a bare season's shader variants (every slot of a tree is drawn
 ## then; in leaf only its live prefix, d "n_live": PainterTreeBurial).
@@ -340,8 +332,6 @@ func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 		elif not _pending.has(key):
 			todo.append(key)
 	last_listed = fresh.size()
-	if PainterTreeSettle.log_settle:
-		print(PainterTreeSettle.describe(old, fresh, trees))
 	_rebuild(dirty)
 	_settle.flush()
 	if not todo.is_empty():
@@ -476,7 +466,7 @@ static func of(scatter: Node) -> PainterTrees:
 ## box `box` that `grid` (a WaterGrid: depth_world) now holds in water, and that has no stamp yet,
 ## starts its give-way (WATER_EASE_S, the header's). Returns the trees stamped.
 func water_reached(grid: Object, box: Rect2) -> int:
-	if not water_ease or grid == null or not is_instance_valid(_root) or not _root.is_inside_tree():
+	if grid == null or not is_instance_valid(_root) or not _root.is_inside_tree():
 		return 0
 	var now := PainterTreeSettle.clock()
 	var to_world := _root.global_transform
@@ -563,15 +553,10 @@ func rebuild_cells(dirty: Dictionary) -> void:
 	_rebuild(dirty)
 
 
-## Whether a landing's changes ease (PainterTreeSettle.settle_ease, a drawn root, and a landing of
-## a live Water stroke or its release: WaterGrid.plants_on or handed(); a map's build is not eased).
+## Whether a landing's changes ease (a drawn root, and a landing of a live Water stroke or its
+## release: WaterGrid.plants_on or handed(); a map's build is not eased).
 func _eased() -> bool:
-	return (
-		PainterTreeSettle.settle_ease
-		and _landing_animated
-		and is_instance_valid(_root)
-		and _root.is_inside_tree()
-	)
+	return _landing_animated and is_instance_valid(_root) and _root.is_inside_tree()
 
 
 ## A landing dropped the tree of `key`: it shrinks out (eased) or goes now.
@@ -664,8 +649,6 @@ func _make_materials() -> void:
 	_tree_data.resize(_tree_cap * PainterTreePack.TREE_W * 4)
 	_tree_tex = ImageTexture.create_from_image(_tree_image())
 	_set_all(&"tree_tex", _tree_tex)
-	_set_all(&"brush_duck", 1.0 if brush_duck else 0.0)
-	_window_mode = -1
 
 
 ## Sets a uniform on every tree material and on its ghost's glass wash (PainterTreeSettle.set_param,
@@ -820,7 +803,7 @@ func _install_some(budget_us: float) -> void:
 		_pending.erase(key)
 		if _want.has(key) and not trees.has(key):
 			_install_tree(key, b["jobs"][next], b["out"][next], dirty)
-			if b["ease"] and PainterTreeSettle.settle_ease:
+			if b["ease"]:
 				_settle.arrive(trees[key]["row"])
 		b["out"][next] = null
 		b["next"] = next + 1
@@ -1226,23 +1209,15 @@ func _on_frame() -> void:
 		return
 	var ghosting := _settle.has_ghosts()
 	PainterTreeFast.follow_fade(fast_material, _bare, ghosting)
-	var glassy := ghosting and PainterTreeSettle.ghost_glass
 	for m in _materials:
-		PainterTreeSettle.glass(m, glassy)
-	PainterTreeSettle.glass(fast_material, glassy)
-	if _window_mode != PainterTreeSettle.window_mode:
-		# Round 16: the materials draw the brush window the settle's switch names.
-		_window_mode = PainterTreeSettle.window_mode
-		_set_all(&"window_mode", float(_window_mode))
-	if _window_mode >= 0 and get_meta(&"water_version", -1) != CanopyFade.water_version:
-		# Card canopy-water's probes: A's trail and B's lasting water (CanopyFade.water_params).
+		PainterTreeSettle.glass(m, ghosting)
+	PainterTreeSettle.glass(fast_material, ghosting)
+	if get_meta(&"water_version", -1) != CanopyFade.water_version:
+		# The Water stroke's trail (CanopyFade.water_params).
 		set_meta(&"water_version", CanopyFade.water_version)
 		var params := CanopyFade.water_params()
 		for key: StringName in params:
 			_set_all(key, params[key])
-	if is_instance_valid(_root) and _root.is_inside_tree():
-		var window := CanopyFade.brush_asked() if brush_duck else Vector4.ZERO
-		_settle.brush(_root.global_transform, window, CanopyFade.view_back())
 	var lod := _lod_now()
 	if is_equal_approx(lod, _lod):
 		return

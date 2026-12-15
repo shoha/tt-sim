@@ -29,7 +29,7 @@ extends RefCounted
 ##   of it in full inside GRASS_FULL_M. Flowers (library category "flower", the
 ##   shader's `eye_flower` material flag) are exempt: they stay whole and keep their color.
 ##   wind_foliage_main.gdshaderinc carries it, keyed on the `eye_grass` global (the map scale in
-##   the eye view, CanopyFade.eye_grass_enabled); the orbit view's grass is untouched.
+##   the eye view, CanopyFade.GLOBAL_EYE_GRASS); the orbit view's grass is untouched.
 ##
 ## Distances are in meters at map scale 1; the eye view scales them by the map's scale (the same
 ## factor as its 1.6 m eye height), passed as `scale`.
