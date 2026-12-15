@@ -9,7 +9,7 @@ This is the file to edit when a sound does not feel right; the engine itself
 should not need to change.
 
 Attacks are bimodal, matched to the reference pack: quick interaction sounds
-(hover, click, tick, error, and the token taps) onset in a few milliseconds,
+(click, tick, error, and the token taps) onset in a few milliseconds,
 while deliberate sounds (confirm, cancel, success, open/close, leave_game)
 swell over 60-115 ms. There is no global attack floor - a single minimum was
 the original mistake, since it made every quick sound feel sluggish.
@@ -480,13 +480,6 @@ SPECS = {
         sweep_semitones=0.0, lp_cutoff_hz=2400.0, max_high_band_db=-44.4,
         priority=PRIORITY_ALERT,
     ),
-    "hover": SoundSpec(
-        bus="ui", notes=("E5",),
-        attack_ms=2.0, note_ms=38.0, decay_tau_ms=12.2, release_ms=2.3,
-        harmonics=ROUND_HARMONICS, noise_mix=0.020, noise_cutoff_hz=12000.0,
-        sweep_semitones=0.0, lp_cutoff_hz=2000.0, max_high_band_db=-34.1,
-        volume_db=-6.0, priority=PRIORITY_FAINT,
-    ),
     "leave_game": SoundSpec(
         bus="ui", notes=("C4",),
         attack_ms=100.0, note_ms=460.0, decay_tau_ms=147.2, release_ms=8.0,
@@ -567,15 +560,6 @@ SPECS = {
         harmonics=ROUND_HARMONICS, noise_mix=0.020, noise_cutoff_hz=12000.0,
         sweep_semitones=0.0, lp_cutoff_hz=1800.0, max_high_band_db=-54.5,
         volume_db=-3.0, priority=PRIORITY_FAINT,
-    ),
-    "token_whoosh": SoundSpec(
-        bus="sfx", notes=("E4",),
-        attack_ms=45.0, note_ms=340.0, decay_tau_ms=110.0, release_ms=8.0,
-        harmonics=ROUND_HARMONICS, noise_mix=0.450, noise_cutoff_hz=2800.0,
-        sweep_semitones=-9.0, lp_cutoff_hz=2000.0, max_high_band_db=-28.2,
-        # The caller sets a speed-driven base pitch; off by default
-        # (AudioManager.TOKEN_WHOOSH_SOUND_ENABLED).
-        volume_db=-3.0, pitch_jitter=1.3, priority=PRIORITY_FAINT,
     ),
     "transition": SoundSpec(
         bus="ui", notes=("G4",),
