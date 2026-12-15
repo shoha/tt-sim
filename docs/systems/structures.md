@@ -916,8 +916,7 @@ nothing is stored. Two meshes per structure (`dressing_ground`, `dressing_props`
   townhouse a paved step and two planters. Nothing within 1.5 m of the door. At most 11 clusters; about
   250 to 650 triangles and 2 draw calls per building.
 - **Key.** `key_of` also holds the ground in a ring 1.6 m past the walls and along the door's path, so a
-  sculpt beside a house redraws its yard; `StructureDressing.enabled` (also in the key) is the A/B switch of
-  `jobs/structures_dressing_perf.json`. The key also holds whether the map's paint already runs out of the
+  sculpt beside a house redraws its yard. The key also holds whether the map's paint already runs out of the
   door (`StructureDoorPaint.joined`, villages2): then the alpha path ribbon is left out (the stones and
   steps stay), see `docs/systems/settlements.md` "Ground". A village's Clear or re-dress takes its door
   paths back (villages3, `SettlementUnpaint`), so the ribbon returns the next time the building rebuilds (a

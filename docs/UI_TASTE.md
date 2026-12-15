@@ -315,17 +315,13 @@ verdict (the solid colors and subtle gradients of 2026-10-10 stand; no paper gra
 ## 2026-11-15 map building (card ui-authoring)
 
 Written after the owner asked for the menus to match the look; this is map building's part.
-Code: `docs/UI_SYSTEMS.md` "Map building chrome". Decisions are the card's and the owner may
-reverse the first with one constant.
+Code: `docs/UI_SYSTEMS.md` "Map building chrome". Decisions are the card's.
 
-- **Decision: the map tools are paper, glass one constant away.** Building a map stops play, so
-  by C8 ("if it stops play it is paper") its drawer and rail are paper (`AuthoringChrome.
-  SURFACE_PAPER`). Why: the dark plum slab sat over the brightest painted board as the heaviest
+- **Decision: the map tools are paper.** Building a map stops play, so by C8 ("if it stops play
+  it is paper") its drawer and rail are paper (parchment, the glass leaf's surface). Why: the dark plum slab sat over the brightest painted board as the heaviest
   thing on screen, and the owner's own menus are paper. The risk is the opposite: a cream
   panel is the brightest thing beside a dense dark forest (G12), so the panel is a card as tall
-  as its pane (`FIT_HEIGHT`) and leaves the board visible under a short pane. The glass
-  variant is complete (drawer, rail, panes, first-strokes card, all theme-driven) and was
-  captured at runtime. Chips over the board (brush readout, hint bar, toasts) stay glass,
+  as its pane (`fit_height`) and leaves the board visible under a short pane. Chips over the board (brush readout, hint bar, toasts) stay glass,
   because they sit over any biome and need the dark plate for legibility.
 - **Grouped rail.** Twelve tools in one column read as noise; four runs with a gap between
   them (land, shape, features, build) let the eye find a tool by what it does, and the actions

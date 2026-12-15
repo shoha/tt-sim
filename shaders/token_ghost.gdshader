@@ -60,8 +60,6 @@ stencil_mode read, compare_not_equal, 1;
  *
  * The line's color comes from the token (`line_color`, `line_inner`: TokenGhost derives them
  * from the token's most vivid palette color, gold while it is selected or hovered).
- * `wobble_px` moves the band's width with low-frequency noise on the token's world-space
- * offset from its origin, a hand-drawn line instead of a ruled one.
  */
 
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
@@ -72,9 +70,6 @@ uniform vec4 line_inner : source_color = vec4(1.0, 0.95, 0.8, 1.0);
 uniform float line_px : hint_range(0.0, 8.0) = 2.0;
 uniform float inner_px : hint_range(0.0, 8.0) = 0.0;
 uniform float line_alpha : hint_range(0.0, 1.0) = 0.95;
-// How far the stroke's width wanders, in pixels, and how fast (cycles per meter).
-uniform float wobble_px : hint_range(0.0, 2.0) = 0.0;
-uniform float wobble_freq : hint_range(0.5, 20.0) = 6.0;
 // Meters of depth between the fragment and what is in front of it before it counts as hidden.
 uniform float min_gap : hint_range(0.0, 2.0) = 0.5;
 // Fade from nothing at min_gap to full over this many more meters, so a twig brushing the
@@ -101,14 +96,10 @@ uniform vec3 bound_center = vec3(0.0);
 uniform vec2 bound_extent = vec2(0.0);
 uniform vec3 bound_up = vec3(0.0, 1.0, 0.0);
 
-// The fragment's offset from the token's origin in world axes, the wobble's anchor.
-varying vec3 anchor;
-
 void vertex() {
-	anchor = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - MODEL_MATRIX[3].xyz;
 	// Push the vertex out along its normal by the whole line's width, in screen pixels.
 	float scale = max(VIEWPORT_SIZE.y / 1080.0, 0.25);
-	float width = (line_px + inner_px + wobble_px) * scale;
+	float width = (line_px + inner_px) * scale;
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	vec3 view_normal = normalize((MODELVIEW_NORMAL_MATRIX * NORMAL));
 	vec2 dir = (PROJECTION_MATRIX * vec4(view_normal, 0.0)).xy;
@@ -116,24 +107,6 @@ void vertex() {
 		clip.xy += normalize(dir) * (2.0 * width / VIEWPORT_SIZE) * clip.w;
 	}
 	POSITION = clip;
-}
-
-float hash13(vec3 p) {
-	p = fract(p * 0.1031);
-	p += dot(p, p.zyx + 31.32);
-	return fract((p.x + p.y) * p.z);
-}
-
-// Value noise in 0..1, smooth, one cycle about every 1/freq meters.
-float vnoise(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x),
-			mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y);
-	float b = mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x),
-			mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y);
-	return mix(a, b, f.z);
 }
 
 // How far a ray from `p` (relative to the cylinder's center) along unit `d` runs inside a
@@ -185,17 +158,12 @@ void fragment() {
 	float gradient = length(vec2(dFdx(facing), dFdy(facing)));
 	float scale = max(VIEWPORT_SIZE.y / 1080.0, 0.25);
 	float d = gradient < 1e-4 ? 0.0 : 0.5 * facing / gradient / scale;
-	d += (vnoise(anchor * wobble_freq) - 0.5) * 2.0 * wobble_px;
 	// The ring's width is the push-out itself (the mask pass removes everything inside the
 	// token's silhouette), so it is kept whole: the distance estimate only splits its colors,
 	// since where it is off (a flat-shaded or folded surface) a cut band came out dashed.
 	float aa = 0.6;
-	if (wobble_px > 0.0 && d > line_px + inner_px) {
-		discard; // only the hand-drawn variant trims its band by the estimate
-	}
 	float in_outer = 1.0 - smoothstep(line_px - aa, line_px + aa, d);
-	vec3 stroke = inner_px > 0.0 ? mix(line_inner.rgb, line_color.rgb, in_outer) : line_color.rgb;
-	ALBEDO = stroke;
+	ALBEDO = mix(line_inner.rgb, line_color.rgb, in_outer);
 	ALPHA = line_alpha * hidden;
 	// Just short of the nearest depth: fails where the mask pass wrote the nearest.
 	DEPTH = 0.9999;

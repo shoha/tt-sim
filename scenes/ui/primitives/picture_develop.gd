@@ -14,17 +14,12 @@ extends RefCounted
 ## gray part way: it first turns to the print's blank PAPER in OKLCH, round the warm side of the
 ## hue circle (MapPlaceholder.turn_to_paper; its initial is gone by halfway), then lifts off the
 ## print, which has been developing under it from the start. Two looks, both starting from blank
-## warm paper: Style.PHOTO, a darkroom print (warm sepia darks first, then the mid-tones in their
-## own color, the rest of the color last), and Style.TRAY, a calm wipe of developer across the
-## card with a narrow wet front. STYLE picks the shipped one. Under Reduce motion the placeholder
+## warm paper: a darkroom print (warm sepia darks first, then the mid-tones in their own color,
+## the rest of the color last). Under Reduce motion the placeholder
 ## turns to paper and lifts off the picture over REDUCED_S, a fade through warm paper. A develop
 ## that is cut short (the picture changes, the card is set up again, hidden, covered or leaves
 ## the tree) snaps to its end (UI_TASTE M6).
 
-enum Style { PHOTO, TRAY }
-
-## The shipped look: Style.PHOTO (A). Style.TRAY (B) is the bolder tray wipe.
-const STYLE := Style.PHOTO
 ## One authored moment, past the UI's 0.4 s cap like the backdrop's change of light: it runs on
 ## a still screen (a bake starts only after 3 s with no input) and no control waits on it.
 const DEVELOP_S := 1.2
@@ -39,9 +34,6 @@ const PAPER := ThemeColors.PRINT_PAPER
 const WASH := ThemeColors.PRINT_WASH
 const SHADER := preload("res://shaders/ui_picture_develop.gdshader")
 const STATE_META := &"picture_develop"
-
-## The look develop() uses: STYLE unless a render job switches it to compare the two.
-static var style: Style = STYLE
 
 
 ## Whether a picture develops in: only when one lands where there was none (`had_picture`
@@ -89,7 +81,6 @@ static func develop(picture: TextureRect, placeholder: CanvasItem, had_picture: 
 	else:
 		var material := ShaderMaterial.new()
 		material.shader = SHADER
-		material.set_shader_parameter("style", int(style))
 		material.set_shader_parameter("paper", PAPER)
 		material.set_shader_parameter("develop", 0.0)
 		picture.material = material

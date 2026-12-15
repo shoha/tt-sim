@@ -247,9 +247,8 @@ func test_ctrl_s_is_the_save_key_and_nothing_else_is() -> void:
 # -- The material ---------------------------------------------------------------------------
 
 
-func test_the_map_tools_are_parchment_and_paper_is_one_constant_away() -> void:
-	# The UI mix (card 4): building wears the glass leaf, whose surface is parchment, as play does.
-	assert_false(AuthoringChrome.SURFACE_PAPER, "parchment: the glass leaf")
+func test_the_map_tools_are_parchment() -> void:
+	# Building wears the glass leaf, whose surface is parchment, as play does.
 	assert_eq(AuthoringChrome.surface_theme().resource_path, ThemeColors.GLASS_THEME_PATH)
 
 

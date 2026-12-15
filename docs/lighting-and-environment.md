@@ -836,8 +836,8 @@ independent layers.
   smoothing (`FoliageEdges.eye_smoothing`, default on) is the eye view's MSAA 4x raise; off keeps
   the Antialiasing setting there. Model and switches: `docs/systems/graphics_quality.md`.
 
-The sun blends its shadow cascades (`directional_shadow_blend_splits`, `SUN_SHADOW_BLEND_SPLITS` in
-`level_environment_manager.gd`, 2026-11-02). Without it, far trees' shadows were missing at the
+The sun blends its shadow cascades (`directional_shadow_blend_splits`, set by `ShadowCascades.apply_to`
+from the Shadow cascades setting, default Blended, 2026-11-02). Without it, far trees' shadows were missing at the
 home pitch and filled in as the camera tilted from 21.6 to about 25 degrees, so the top-down toggle
 popped them in and out (the share of the frame in shadow went 5.2% at 21.6, 9.3% at 25). The
 largest block-to-block change between pitches one degree apart fell from 32 to 8. The cascades'
