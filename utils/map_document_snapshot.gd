@@ -42,9 +42,8 @@ static func capture(doc: MapDocument) -> MapDocumentSnapshot:
 	var snap := MapDocumentSnapshot.new()
 	# An attached terrain session (TerraSession) refreshes the derived record first, so the save
 	# writes the record of the derive it holds (or drops a stale one: MapTerrainIO.serialize).
-	var terra: Variant = doc.terra
-	if terra != null and (terra.before_save as Callable).is_valid():
-		(terra.before_save as Callable).call()
+	if doc.terra != null and doc.terra.before_save.is_valid():
+		doc.terra.before_save.call()
 	snap.error = MapDocumentIO.capture_problem(doc)
 	if snap.error != "":
 		return snap
@@ -91,9 +90,7 @@ static func copy_document(doc: MapDocument) -> MapDocument:
 	copy.water_flow_size = doc.water_flow_size
 	copy.water_flow_stamp = doc.water_flow_stamp
 	copy.fire_mask = doc.fire_mask.duplicate()
-	# A TerraDoc, untyped here so the start-up graph does not compile it (MapDocument.terra).
-	var terra: Variant = doc.terra
-	copy.terra = terra.duplicate() if terra != null else null
+	copy.terra = doc.terra.duplicate() if doc.terra != null else null
 	copy.terra_kept = doc.terra_kept.duplicate()
 	return copy
 

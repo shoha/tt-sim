@@ -497,7 +497,7 @@ func _send(data: PackedFloat32Array, kind: int, prep_usec: int, n: int, lag := t
 	if _id < 0:
 		_id = out
 	_sent = data
-	var bridge: Object = s.bridge
+	var bridge := s.bridge
 	var stages: Dictionary = s.last_held_stages.get("usec", {})
 	(
 		frames
@@ -509,9 +509,9 @@ func _send(data: PackedFloat32Array, kind: int, prep_usec: int, n: int, lag := t
 				"floats": data.size(),
 				"prep": prep_usec,
 				"edit": edit_usec,
-				"take": int(bridge.get("last_take_usec")),
-				"held": int(bridge.get("last_held_usec")),
-				"live": (bridge.get("live_usec") as Dictionary).duplicate(),
+				"take": bridge.last_take_usec,
+				"held": bridge.last_held_usec,
+				"live": bridge.live_usec.duplicate(),
 				"derive": stages.duplicate(),
 			}
 		)
@@ -564,7 +564,7 @@ func _release_frame() -> void:
 		_end_gesture(record)
 		return
 	if _release_step == 1:
-		if bridge != null and s.held_pending() and bool(s._derive.call("is_busy")):
+		if bridge != null and s.held_pending() and s.derive_busy():
 			return
 		if bridge != null:
 			bridge.finish_held(false)

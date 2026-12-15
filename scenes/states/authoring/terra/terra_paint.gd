@@ -151,7 +151,7 @@ func end_stroke() -> bool:
 	# terraform-p3-surfaces), inside the stroke, so their rect joins it.
 	var s := _terra().session()
 	if s != null and s.bridge != null:
-		s.bridge.call("land_held_paint")
+		s.bridge.land_held_paint()
 	var t2 := Time.get_ticks_usec()
 	_active = false
 	var terra := _terra()

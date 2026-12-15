@@ -162,7 +162,7 @@ static func terra_check_op(editor: RefCounted) -> Dictionary:
 	if not session.call("is_ready"):
 		return {}
 	var digests: Dictionary = terra.call("checked_digests", session)
-	return _op("terra_check", [String(doc.terra.call("digest_for", doc)), digests])
+	return _op("terra_check", [doc.terra.digest_for(doc), digests])
 
 
 ## History entry `entry` as its ops, in the order a peer applies them: op_of()'s one op, or for

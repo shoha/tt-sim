@@ -46,7 +46,13 @@ extends GutTest
 ## ThemeColors and PickRingOverlay.
 ## 358 with LibraryScanStamp (quote-perf): the sizes and stamp LibraryRegistry keeps of a scanned
 ## folder (split out to keep the registry under the line cap); it names only LibraryRegistry.
-const LIMIT_SCRIPTS := 358
+## 359 with TerraDocBase: the terrain document's abstract start-up face, which types
+## MapDocument.terra and names only MapDocument (docs/systems/lazy_loading.md); typing the field as
+## TerraDoc instead would compile 459 more scripts.
+const LIMIT_SCRIPTS := 359
+## The seam bases (docs/systems/lazy_loading.md): abstract scripts on the start-up graph that a
+## lazily loaded class extends. Each may add only itself to the graph.
+const SEAM_BASES: Array[String] = ["res://utils/terraform/terra_doc_base.gd"]
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(
@@ -59,24 +65,7 @@ var _ext_res := RegEx.create_from_string('\\[ext_resource[^\\]]*?path="([^"]+)"'
 
 
 func test_the_start_up_script_graph_stays_within_its_limit() -> void:
-	for entry: Dictionary in ProjectSettings.get_global_class_list():
-		_classes[String(entry["class"])] = String(entry["path"])
-	var roots: Array[String] = []
-	for prop: Dictionary in ProjectSettings.get_property_list():
-		var key := String(prop["name"])
-		if key.begins_with("autoload/"):
-			roots.append(_path(String(ProjectSettings.get_setting(key)).trim_prefix("*")))
-	roots.append(_path(String(ProjectSettings.get_setting("application/run/main_scene"))))
-	var seen := {}
-	var stack: Array[String] = roots
-	while not stack.is_empty():
-		var at: String = stack.pop_back()
-		if seen.has(at):
-			continue
-		seen[at] = true
-		for dep in _deps(at):
-			if not seen.has(dep):
-				stack.append(dep)
+	var seen := _walk("")
 	var scripts := seen.keys().filter(func(p: String) -> bool: return p.ends_with(".gd")).size()
 	assert_gt(scripts, 100, "the walk found the autoloads' graph")
 	assert_lte(
@@ -97,6 +86,20 @@ func test_the_start_up_script_graph_stays_within_its_limit() -> void:
 		func(p: String) -> bool: return p.begins_with("res://painter/")
 	)
 	assert_eq(painter, ["res://painter/render_style.gd"], "the start-up compiles only RenderStyle")
+
+
+## A seam base is on the start-up graph and names nothing that is not already there: cutting the
+## edges out of it leaves the graph whole. A type added to a base, in a hint or a call, would bring
+## its web into every launch; it belongs in the class that extends it.
+func test_seam_bases_add_only_themselves() -> void:
+	var whole := _walk("")
+	for base in SEAM_BASES:
+		assert_true(whole.has(base), "%s is on the start-up graph" % base)
+		var cut := _walk(base)
+		var added := whole.keys().filter(func(p: String) -> bool: return not cut.has(p))
+		assert_eq(added, [], "%s adds only itself to the start-up graph" % base)
+	var doc: GDScript = load("res://utils/terraform/terra_doc.gd")
+	assert_eq(doc.get_base_script().resource_path, SEAM_BASES[0], "TerraDoc extends its base")
 
 
 ## BootPrecompile's roots exist and are listed once: a renamed script would make the worker skip
@@ -212,6 +215,33 @@ func test_resume_goes_on_with_the_roots_left() -> void:
 ## Settlement.KIND_NAMES copies procgen's list so the resource does not name ProcgenSettlement.
 func test_settlement_kind_names_follow_procgen() -> void:
 	assert_eq(Settlement.KIND_NAMES, ProcgenSettlement.NAMES, "the copy follows procgen's kits")
+
+
+## The scripts and resources reached from the autoloads and the main scene; the edges out of
+## `cut` (a path, or "" for none) are not followed, though `cut` itself is reached.
+func _walk(cut: String) -> Dictionary:
+	if _classes.is_empty():
+		for entry: Dictionary in ProjectSettings.get_global_class_list():
+			_classes[String(entry["class"])] = String(entry["path"])
+	var roots: Array[String] = []
+	for prop: Dictionary in ProjectSettings.get_property_list():
+		var key := String(prop["name"])
+		if key.begins_with("autoload/"):
+			roots.append(_path(String(ProjectSettings.get_setting(key)).trim_prefix("*")))
+	roots.append(_path(String(ProjectSettings.get_setting("application/run/main_scene"))))
+	var seen := {}
+	var stack: Array[String] = roots
+	while not stack.is_empty():
+		var at: String = stack.pop_back()
+		if seen.has(at):
+			continue
+		seen[at] = true
+		if at == cut:
+			continue
+		for dep in _deps(at):
+			if not seen.has(dep):
+				stack.append(dep)
+	return seen
 
 
 func _path(path: String) -> String:
