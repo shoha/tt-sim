@@ -17,10 +17,6 @@ const SHADER := "res://painter/shaders/painter_ivy_contact.gdshader"
 ## Metadata on every contact material.
 const META := &"painter_ivy_contact"
 
-## False leaves the ivy without its contact shade (an A/B switch for measurements). Read when a
-## stand-in is made: change it, then release() and paint() again.
-static var enabled := true
-
 
 ## The contact pass for the decor stand-in `stand_in`: the contact shader with every uniform the
 ## two share (the leaf texture, the cutout threshold, the wind's) copied from it. Pure apart from
@@ -37,11 +33,11 @@ static func make(stand_in: ShaderMaterial) -> ShaderMaterial:
 	return contact
 
 
-## Hangs the contact pass on `stand_in` (a wall-leaf stand-in) unless the switch is off or it has a
-## next pass already (its own contact pass, returned; another pass, kept: null). Returns the pass,
-## or null when none hangs there.
+## Hangs the contact pass on `stand_in` (a wall-leaf stand-in) unless it has a next pass already
+## (its own contact pass, returned; another pass, kept: null). Returns the pass, or null when none
+## hangs there.
 static func attach(stand_in: ShaderMaterial) -> ShaderMaterial:
-	if not enabled or stand_in == null:
+	if stand_in == null:
 		return null
 	if stand_in.next_pass != null:
 		return stand_in.next_pass as ShaderMaterial if stand_in.next_pass.has_meta(META) else null

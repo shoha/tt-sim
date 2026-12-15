@@ -161,11 +161,6 @@ func test_wall_leaves_get_the_contact_pass() -> void:
 	assert_true(contact.has_meta(PainterIvyContact.META))
 	assert_almost_eq(float(contact.get_shader_parameter(&"alpha_scissor_threshold")), 0.37, 1e-6)
 	assert_eq(PainterIvyContact.attach(stand_in), contact, "hung once")
-	PainterIvyContact.enabled = false
-	var bare := ShaderMaterial.new()
-	assert_null(PainterIvyContact.attach(bare))
-	assert_null(bare.next_pass)
-	PainterIvyContact.enabled = true
 
 
 func test_a_crossings_stone_is_a_darker_quieter_wall_stone_in_every_mood() -> void:

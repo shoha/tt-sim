@@ -87,8 +87,6 @@ const RETRIES := 20
 ## How far a mote's drift and bob may carry it past the map's bounds (the cull margin), meters.
 const DRIFT_MARGIN := 8.0
 
-## Life on (the default) or off: a debug switch for side-by-side looks (render jobs).
-static var enabled := true
 ## A render job's film pins the clock here, seconds; below 0 the node keeps its own.
 static var clock_override := -1.0
 
@@ -155,10 +153,10 @@ func place(map_bounds: AABB, span: Vector2) -> void:
 
 ## Draws the hour's life in [param mood] of sheet [param sheet_id] for a sun [param elevation]
 ## degrees up, [param morning] while it stands east of noon: the sheet's amounts (life_amounts()),
-## the mist in the hour's air (mist_color()). Hidden when neither shows or life is switched off.
+## the mist in the hour's air (mist_color()). Hidden when neither shows.
 func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> void:
 	var sheet: Dictionary = PainterSheet.load_sheet(sheet_id)
-	var amounts := life_amounts(sheet, mood, elevation, morning) if enabled else Vector2.ZERO
+	var amounts := life_amounts(sheet, mood, elevation, morning)
 	mote_amount = amounts.x
 	mist_amount = amounts.y
 	_mote_material.set_shader_parameter(&"amount", mote_amount)

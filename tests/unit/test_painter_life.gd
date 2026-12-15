@@ -16,7 +16,6 @@ func before_each() -> void:
 
 func after_each() -> void:
 	RenderStyle.choice = _saved_choice
-	PainterLife.enabled = true
 	_root.free()
 
 
@@ -165,11 +164,6 @@ func test_life_draws_only_under_painted() -> void:
 	assert_almost_eq(life.mist_amount, want.y, 1e-6, "the sheet's mist")
 	assert_eq(life.visible, want.x > 0.0 or want.y > 0.0)
 	assert_eq(life.bounds.size, Vector3(40, 6, 40), "placed over the map")
-	PainterLife.enabled = false
-	manager.apply_render_style()
-	assert_eq(life.mote_amount, 0.0, "switched off")
-	assert_false(life.visible)
-	PainterLife.enabled = true
 	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	manager.apply_render_style()
 	assert_false(life.visible, "hidden outside Painted")

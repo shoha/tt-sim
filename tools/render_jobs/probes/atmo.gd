@@ -63,9 +63,6 @@ static func run(base: Node, step: Dictionary) -> String:
 				else ""
 			)
 			PainterScene.valley_air_on = look >= 0 or proof != 0
-			# Life round 1: the game's own life (PainterLife) shows only with "glife"; "life" is the
-			# probe's round 1 motes and mist.
-			PainterLife.enabled = dirs.has("glife")
 			_manager(base).apply_render_style()
 			_life_main(_manager(base).get("_life"), dirs.has("main"))
 			var painter: Object = _manager(base).get("_painter")

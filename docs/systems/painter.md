@@ -348,7 +348,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 |--------|---------|-------------------------------|
 | `PainterScene.valley_air_on` | true | No valley air |
 | `PainterScene.ground_ease_on` | true | The valley air's ground range is not eased after an edit |
-| `PainterLife.enabled` | true | No motes or mist |
 | `PainterLife.clock_override` | -1.0 | A value of 0 or more pins the life's clock (films) |
 | `PainterWarmup.lite_title` | true | The title's run is a full run with samples |
 | `PainterWarmup.worker_count` | 0 | 0 picks from the processor count; probes set a count |
@@ -372,7 +371,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 | `PainterMannerBlanket.step_s` (R) | `FIELD_STEP_S_M` (0.5) | `FIELD_STEP_M` (1.2): the coarser step along the eave |
 | `PainterSnowTops.enabled` (R) | true | No snow bodies on wall layers and settlement cells |
 | `PainterVillage.furnishings`, `decor_plants`, `field_plants` (R) | true | Props, decor plants or field plants stay Classic |
-| `PainterIvyContact.enabled` (R) | true | Ivy has no contact shade |
 
 ## Verification
 
