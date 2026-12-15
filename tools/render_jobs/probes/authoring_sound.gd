@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the authoring tools' sounds (StrokeSound, card
-## brushland-sound): what AudioManager plays while a job paints, places and undoes in the real
-## game, and whether the SFX bus carries it. Three actions:
+## Render-job probe (`call` op) for the authoring tools' sounds (StrokeSound): what AudioManager
+## plays while a job paints, places and undoes in the real game, and whether the SFX bus carries
+## it. Three actions:
 ##
 ## - "listen": adds a monitor node under the root (once) that records every sound AudioManager
 ##   plays (its sound_played signal: the name, the take the queue picked and the time), every

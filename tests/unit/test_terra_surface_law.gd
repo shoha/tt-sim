@@ -1,12 +1,12 @@
 extends GutTest
-## The derive law's surface part (card terraform-p3-surfaces; docs/systems/terraform.md "The
-## bridge"): with the switch on, the ground's paint consumers follow the derive's own planes on
-## every held Paint frame, with no document write until the stroke's settled write. After every
-## frame of a coat (the map's first, then a second on the same surface), the ground's paint index
-## and weight maps hold the derive's planes (TerraDerive.doc_surfaces) and its broad tint mirror is
-## the tint of those planes; after the release the document's planes are the derive's again (the
-## bridge law). The zone maps fed a block of the derive's planes (PainterZoneMaps.update_from)
-## equal a whole build of a document holding them.
+## The derive law's surface part (docs/systems/terraform.md "The bridge"): with the switch on, the
+## ground's paint consumers follow the derive's own planes on every held Paint frame, with no
+## document write until the stroke's settled write. After every frame of a coat (the map's first,
+## then a second on the same surface), the ground's paint index and weight maps hold the derive's
+## planes (TerraDerive.doc_surfaces) and its broad tint mirror is the tint of those planes; after
+## the release the document's planes are the derive's again (the bridge law). The zone maps fed a
+## block of the derive's planes (PainterZoneMaps.update_from) equal a whole build of a document
+## holding them.
 
 const CHANNELS := MapDocument.SURFACE_CHANNELS
 

@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for trees at close zoom (Polish). `action`:
+## Render-job probe (`call` op) for trees at close zoom. `action`:
 ## - `camera` (default): logs the camera's size, local and world position, near and far, the
 ##   world height of the screen center's and bottom corners' ray origins (where the near
 ##   plane cuts), and the camera's distance to the ground point at the screen center.
@@ -8,10 +8,8 @@ extends RefCounted
 ##   changing the frame (an orthographic camera shows the same picture), so a capture can
 ##   tell a near-plane slice from canopies that simply fill the view. A later zoom resets it.
 ##   A negative `d` moves it nearer.
-## - `near` (`near`, default 0.001): sets the camera's near; 0.001 is the plane before the
-##   canopy hold (CameraController._hold_near_plane_over_canopies), for an old/new A/B.
-## (The `play` action, which set the view-center canopy window in-run, went with the window,
-## 2026-11-16.)
+## - `near` (`near`, default 0.001): sets the camera's near; 0.001 is the plane without the
+##   canopy hold (CameraController._hold_near_plane_over_canopies), for an A/B against the hold.
 ## - `hold`: re-runs the camera placement, restoring the hold after `near` or `back`.
 ## - `shadow` (`max`): logs the sun's shadow max distance, splits and mode; sets the distance.
 ## - `fade` (`on`, default true): turns the canopy fades off by setting canopy_part

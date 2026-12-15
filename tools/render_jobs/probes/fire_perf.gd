@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the persistent fire's pinned performance pass (card F4b-2;
-## docs/PERFORMANCE.md "Fire (F4): pinned performance pass", job fire_perf_play). The views and
+## Render-job probe (`call` op) for the persistent fire's pinned performance pass
+## (docs/PERFORMANCE.md "Fire (F4): pinned performance pass", job fire_perf_play). The views and
 ## the sky come from fire.gd's shot action; this one switches the fire's parts for the in-run
 ## A/B and times its CPU work. Actions:
 ##   config {config}   which parts of the fire draw: "on" (all), "off" (the field hidden: the
@@ -21,7 +21,7 @@ extends RefCounted
 ##                     armed, as a peer applies a fire's op: the stroke's milliseconds, the
 ##                     ground layers before and after, GroundLayerArrays.last_sync_ms, and the
 ##                     fire book's state with its load and upload milliseconds (FireLook)
-##   bake_gpu {mode, at, radius, read}  the ground bake's redraw on the GPU (card fire-prod-c7a):
+##   bake_gpu {mode, at, radius, read}  the ground bake's redraw on the GPU:
 ##                     without `read`, turns on render-time measuring for the bake's SubViewport
 ##                     and asks it to redraw the region a 4 m dab at `at` re-bakes (mode "dab",
 ##                     FireField.bake_region of blocks_to_replan) or the whole map ("whole"),

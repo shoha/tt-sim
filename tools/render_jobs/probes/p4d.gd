@@ -1,9 +1,9 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the ford (phase 4d, P4d-0): a gravel bar laid across a
+## Render-job probe (`call` op) for the ford: a gravel bar laid across a
 ## river as derived geometry, its crest a little under the water surface, so the water
-## shader, the landing ray and the shadow can be judged on a real render before the crossing
-## kind is built. Works in authoring (the AuthoringController's document) and in play
+## shader, the landing ray and the shadow can be judged on a real render. Works in authoring
+## (the AuthoringController's document) and in play
 ## (LevelPlayController.loaded_map_document), where tokens can be dropped on it. Positions
 ## are map XZ meters. step.action:
 ##   bar {from, to, width, depth, name}
@@ -13,8 +13,8 @@ extends RefCounted
 ##                         SAMPLE_M along the line and ACROSS times across it, whose top is the
 ##                         water level less `depth` where the ground lies below that (the
 ##                         channel) and SINK_M under the ground where it does not (the banks:
-##                         a strip laid on the ground there drew as a pale coplanar rectangle
-##                         over the grass in the first captures), its sides easing from the
+##                         a strip laid on the ground there would draw as a pale coplanar
+##                         rectangle over the grass), its sides easing from the
 ##                         crest to SINK_M under the bed over SHOULDER_M; a MeshInstance3D with the
 ##                         palette's gravel surface (triplanar ORM) casting shadows, and a
 ##                         StaticBody3D of the same triangles on the terrain layer, so every
@@ -169,9 +169,8 @@ static func _bar(base: Node, step: Dictionary) -> String:
 ## The strip's triangles as a flat list of vertices (every three a face), front faces up.
 ## Godot's front faces wind clockwise seen from the front (PlaneMesh's own index order has
 ## cross(B - A, C - A) pointing away from the viewer): for a row step d and a width step a,
-## cross(a, d) points up, so each quad is (v, v+d, v+a) and (v+a, v+d, v+a+d). The first
-## build of this probe had them the other way round and the bar was culled from above
-## while its collision still landed the tokens.
+## cross(a, d) points up, so each quad is (v, v+d, v+a) and (v+a, v+d, v+a+d). The other winding
+## would cull the bar from above while its collision still landed the tokens.
 static func _faces(vertices: PackedVector3Array, rows: int) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	for i in rows - 1:

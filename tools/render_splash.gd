@@ -1,10 +1,10 @@
 extends SceneTree
 
-## Renders the boot splash image (`application/boot_splash/image`) from the real d20 model
-## (card splash, 2026-11-09). The engine draws that image once, before any script runs, scaled
-## to fit the window (stretch mode Keep) on `boot_splash/bg_color`; so the image is square, as
-## tall as a 4K window (2160 px, never upscaled at 4K, halved at 1080p), and fades to exactly
-## the splash color at its border so the bars beside it are seamless.
+## Renders the boot splash image (`application/boot_splash/image`) from the real d20 model.
+## The engine draws that image once, before any script runs, scaled to fit the window (stretch
+## mode Keep) on `boot_splash/bg_color`; so the image is square, as tall as a 4K window (2160 px,
+## never upscaled at 4K, halved at 1080p), and fades to exactly the splash color at its border so
+## the bars beside it are seamless.
 ##
 ## The look is painted, not lit: the die is the d20 mesh with a custom unshaded shader (a warm
 ## key ramp from rose shadow to pale gold, a cool violet fill, a soft wash across each face and

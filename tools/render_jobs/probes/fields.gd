@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for village fields (topic fields, docs/systems/villages.md
-## section 11). step.action:
+## Render-job probe (`call` op) for village fields (docs/systems/villages.md section 11).
+## step.action:
 ##   lay {field, kind}            what a Village tool press lays (the pane's Lay row)
 ##   pick {id}                    picks village `id` in the Village tool (its pane follows)
 ##   clear                        removes every field of every settlement through the editor
@@ -39,7 +39,7 @@ static func run(base: Node, step: Dictionary) -> String:
 		"look":
 			# Relays every crop field in VillageCrops look `look`: each is taken back under the
 			# old look (its strokes are found by that look's plan), the look switched, and laid
-			# again in place (round 5's side-by-side comparison).
+			# again in place (a side-by-side comparison).
 			var crops: Array[Array] = []
 			for settlement in editor.document.settlements.duplicate():
 				for index in range(settlement.fields.size() - 1, -1, -1):

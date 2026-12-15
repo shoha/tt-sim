@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for the Structure tool (the tool is driven with the driver's
-## `gesture` and `input` ops; card S4). step.action:
+## `gesture` and `input` ops). step.action:
 ##   report            every structure of the open document (authoring) with its node, vertices
 ##                     and body, the brush's ghost state; in play, the AuthoredStructures nodes.
 ##   pick {ref}        picks the structure the brush lays, as a palette tile does.

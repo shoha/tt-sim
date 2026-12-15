@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the sculpt pipeline (phase 3, P3-3a): drives height
-## strokes through AuthoringEditor over real frames (there is no Sculpt tool yet) and
+## Render-job probe (`call` op) for the sculpt pipeline: drives height
+## strokes through AuthoringEditor over real frames and
 ## measures and checks what they do. step.action picks what it does:
 ##   stroke {name, sculpt, points, radius, speed, hold, flow, target_at, target_y}
 ##                         a height stroke along `points` ([[x, z], ...] world meters) at

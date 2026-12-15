@@ -1,12 +1,12 @@
 extends GutTest
-## The Sculpt tool on terrain primitives (card terraform-p2-sculpt; docs/systems/terraform.md
-## "Tools"): with the core on, every tile and modifier (Raise, Lower, Smooth, Flatten, Tier, Tier
-## cut, Terrace, Soften) through AuthoringEditor's stroke routes is one history entry whose undo
-## returns the document, every derived digest and the bridged heights, and whose redo returns the
-## stroke's; the ground record carries the followers; a session past CONSOLIDATE_DABS folds its
-## oldest run inside the stroke's entry, the map's terrain section read back derives to the same
-## digests and the fold's undo restores the run; a peer fed the ops as bytes matches; the pure
-## parts (fold_run, Soften, the terrace dabs, compact of Soften's replaces) hold their rules.
+## The Sculpt tool on terrain primitives (docs/systems/terraform.md "Tools"): with the core on,
+## every tile and modifier (Raise, Lower, Smooth, Flatten, Tier, Tier cut, Terrace, Soften)
+## through AuthoringEditor's stroke routes is one history entry whose undo returns the document,
+## every derived digest and the bridged heights, and whose redo returns the stroke's; the ground
+## record carries the followers; a session past CONSOLIDATE_DABS folds its oldest run inside the
+## stroke's entry, the map's terrain section read back derives to the same digests and the fold's
+## undo restores the run; a peer fed the ops as bytes matches; the pure parts (fold_run, Soften,
+## the terrace dabs, compact of Soften's replaces) hold their rules.
 
 const TerraceTool := preload("res://utils/terraform/kinds/terrace/terrace_tool.gd")
 const StrokeKind := preload("res://utils/terraform/kinds/stroke/stroke_kind.gd")
@@ -363,10 +363,10 @@ func _held_raise(rig: TerraRig, path: Array, frames: int) -> bool:
 	return e.end_stroke()
 
 
-## Card terraform-p2-river-release's spread landing meets a sculpt press: a Raise pressed in the
-## frame after a river release lands after the river, in stage order, with no wait (TerraEditor and
-## TerraSculpt), and leaves the document, the settled digests and the fingerprint of the same river
-## and stroke landed at once.
+## A river release's spread landing meets a sculpt press: a Raise pressed in the frame after a
+## river release lands after the river, in stage order, with no wait (TerraEditor and TerraSculpt),
+## and leaves the document, the settled digests and the fingerprint of the same river and stroke
+## landed at once.
 func test_sculpt_after_a_river_release_lands_in_order_as_at_once() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -387,8 +387,8 @@ func test_sculpt_after_a_river_release_lands_in_order_as_at_once() -> void:
 			line.append(rig.corpus.at(p.x, p.y))
 		assert_gt(rig.editor.terra.carve_river(line, PackedFloat32Array([1.4]), 1), 0, "released")
 	# Pressed in the release's frame, so the river still derives while the stroke's add is held
-	# behind its cut and its appends grow the document's array (the round 3 defect: the held add
-	# then told those floats twice).
+	# behind its cut and its appends grow the document's array (a held add would then tell those
+	# floats twice).
 	assert_true(spread.session().attaching() or not spread.session().is_ready(), "river in flight")
 	assert_true(await _held_raise(spread, path, 24), "the stroke pressed after the release")
 	at_once.editor.finish_height_work()

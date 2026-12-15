@@ -1,15 +1,14 @@
 extends GutTest
-## Smooth evens a held mound with the switch on as it does off (card terraform-p3-smooth, GAP-S1 in
-## docs/research/2026-11-22-terraform-audit/phase2_parity.md). The parity sheet's raise row, moved
+## Smooth evens a held mound with the switch on as it does off. The parity sheet's raise row, moved
 ## to the map's center on a flank falling east: a Raise of radius 4 m dragged 10 m at 1 m/s and held
 ## 3 s at its east end, then one Smooth pass of radius 4 m across the mound's east half at 2 m/s,
 ## held 0.5 s. Both ways from the same ground: HeightStroke on the map document, and stroke (kind 3)
 ## primitives on the derive. The raised mound is past the rock rule's start
 ## (TerrainRules.CLIFF_START_DEG) by the smooth path; off evens it below, and on must too.
 ##
-## 2026-11-29 (terra 17 smooth): steepest by the path raw 48.6, off 41.9, on 40.4 degrees; on within
-## 227 mm of HeightStroke at worst, 29 mm on average over the samples off moved. The one-pass model
-## before stood 3.1 degrees steeper than off by the path (40.2 against 37.1 on a 17 degree flank,
+## Measured with terra 17 smooth: steepest by the path raw 48.6, off 41.9, on 40.4 degrees; on
+## within 227 mm of HeightStroke at worst, 29 mm on average over the samples off moved. A one-pass
+## model stands 3.1 degrees steeper than off by the path (40.2 against 37.1 on a 17 degree flank,
 ## 36.8 against 33.4 on the flat), 310 mm worst and 43 mm mean. What is left is the brush's order:
 ## HeightStroke smooths the path's start against a crest its later dabs have not lowered yet, so it
 ## leaves the start up to 19 cm higher and the end up to 8 cm lower than the order-free passes do.

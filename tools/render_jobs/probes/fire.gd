@@ -1,13 +1,13 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for persistent ground fire's look (FireField, FireLook; the fire
-## cards' jobs firefeat_build, firefeat_look and firefeat_cleanup). Actions:
+## Render-job probe (`call` op) for persistent ground fire's look (FireField, FireLook; jobs
+## firefeat_build, firefeat_look and firefeat_cleanup). Actions:
 ##   info              flames shown and planned (the cap), burning blocks, entries by band, the
 ##                     fire book's state; the lights (place, energy, the sun's gate) and the
 ##                     smoke's sites
 ##   extras {show, what}  shows or hides the fire's lights and smoke (FireLights,
 ##                     FireFieldSmoke; `what` "lights", "smoke" or "both"), so a capture can
-##                     show the field as round 4 drew it
+##                     show the field without them
 ##   lights {energy, range, rise, decay, toward}  re-tunes the lights in place (harness only;
 ##                     `toward` moves each that many meters toward the camera, level)
 ##   shot {key}        "<day|dusk|sunset|night|dark>_<view>": the sky (SKIES: the sun at 14:00,
@@ -51,9 +51,9 @@ extends RefCounted
 ##                     FLAME_MIN, against FireBrush.line_reach for a Blaze line of `radius`
 ##   save {folder}     saves the open map as a PREFIX test level (replacing one there)
 ##   cleanup           deletes every PREFIX test level
-## The views and the sun match the F3 probe's (docs/plans/2026-10-11-fire-features/probe.md), so
-## its frames can sit beside new ones in a sheet; ahome and az20 look at firefeat_build's second,
-## author-laid fire (a blob and a curving line) at the home zoom and zoom 20.
+## The views and the sun match the earlier fire probe's, so its frames can sit beside new ones in
+## a sheet; ahome and az20 look at firefeat_build's second, author-laid fire (a blob and a
+## curving line) at the home zoom and zoom 20.
 
 const PREFIX := "_firefeat_"
 const LABEL := "FireProbeLabel"
@@ -68,7 +68,7 @@ const NIGHT_HOUR := 23.0
 ## A shot key's sky: the hour (-1: the default time of day) and the environment preset ("": the
 ## level's own). Sunset and night are the game's own dark presets with a low and a set sun (the
 ## look is judged there); dusk is the level's own sky at the dusk hour, dark the harness's; hell
-## and ethereal are those presets at the default hour (the glow card's no-fire set).
+## and ethereal are those presets at the default hour (a no-fire set).
 const SKIES := {
 	"day": [-1.0, ""],
 	"hell": [-1.0, "hell"],

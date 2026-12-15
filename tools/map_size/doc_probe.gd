@@ -1,6 +1,6 @@
 extends Node
 
-## Map document size and cost probe (topic mapformat; README.md in this folder). Builds the
+## Map document size and cost probe (README.md in this folder). Builds the
 ## perfaudit net forest valley (seed 3) at each requested size, scatters it to the end headless
 ## (as a new map's open does) and measures what saving and reading it cost:
 ##   godot --headless --path <project> res://tools/map_size/doc_probe.tscn -- 100:0 200:1 320:1

@@ -1,6 +1,6 @@
 extends GutTest
 
-## ToolRegistry (2026-10-09): the hubs read the tools from it, so every registered tool is on
+## ToolRegistry: the hubs read the tools from it, so every registered tool is on
 ## the authoring rail with its icon and tooltip, has a pane titled from its descriptor, is in
 ## the F1 help with its shortcut, and owns one brush mode; ids and shortcuts are unique.
 
@@ -77,7 +77,7 @@ func test_the_rail_lists_the_registry_s_rail_tools_in_order() -> void:
 
 
 func test_every_authoring_rail_button_has_a_tooltip() -> void:
-	# Owner, 2026-10-30: every rail icon explains itself. The tool icons and the footer's undo, redo,
+	# Every rail icon explains itself. The tool icons and the footer's undo, redo,
 	# save and leave all carry words, in every state a tool can be in.
 	var panel := _panel()
 	var checked := 0

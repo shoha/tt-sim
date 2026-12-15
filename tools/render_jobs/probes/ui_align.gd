@@ -1,9 +1,8 @@
 extends RefCounted
 
 ## Render-job probe (`call` op): the alignment of the UI mix's primitives, read from the window's
-## own pixels (plan 2026-11-30-ui-mix-build card 2; the port of the Table mock's settings measure,
-## mid_mix_set.gd align(), the owner's note of 2026-11-30: "make sure that the controls are aligned
-## vertically in their cards properly and that there is a proper amount of padding to the cards").
+## own pixels (a port of the Table mock's settings measure, mid_mix_set.gd align(): controls sit
+## aligned vertically in their cards, with a proper amount of padding to the cards).
 ## A regression probe: jobs/ui_primitives_look.json runs it over the gallery (ui_gallery.gd).
 ##
 ## Model. It finds every visible subject by class, so it measures a real screen as well as the
@@ -24,7 +23,7 @@ const BASELINE_SHARE := 0.3
 ## A word's ink: a pixel this far from the pebble's fill (summed channels); soft words less.
 const INK := 0.45
 const SOFT_INK := 0.25
-## An offset past this is written OVER (the plan's centering bar).
+## An offset past this is written OVER (the centering bar).
 const OVER_PX := 0.5
 
 
@@ -290,8 +289,8 @@ static func _chips(root: Node, k: Vector2, tag: String, lines: PackedStringArray
 		]
 		var nearest: float = window_gaps.min()
 		# A parent too small for the chip at the floor is the caller's layout fault: place_inside
-		# reports it with push_error (round 3); it is written as a FAULT and counted with the
-		# tangent ones.
+		# reports it with push_error; it is written as a FAULT and counted with the tangent
+		# ones.
 		var fits := parent.size.x - KeyChip.FLOOR * 2.0 >= chip.size.x
 		fits = fits and parent.size.y - KeyChip.FLOOR * 2.0 >= chip.size.y
 		var touches := not fits or nearest < KeyChip.FLOOR - 0.5

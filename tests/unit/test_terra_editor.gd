@@ -1,5 +1,5 @@
 extends GutTest
-## TerraEditor (card terraform-p2-editor; docs/systems/terraform.md "The editor"): one gesture of
+## TerraEditor (docs/systems/terraform.md "The editor"): one gesture of
 ## terrain session edits is one history entry whose undo and redo put the document and every
 ## derived array back bit for bit; a redo pressed before its undo has landed waits for it; the
 ## inverse builder and the splice restore ids, order and next_id; with the switch off a map with a
@@ -191,21 +191,21 @@ func test_switch_on_routes_refuse_until_their_cards_land() -> void:
 	var rig := await _rig(true)
 	var e := rig.editor
 	assert_eq(e.terra.refusal(), "")
-	# Sculpt is on primitives (card terraform-p2-sculpt): its stroke is TerraSculpt's.
+	# Sculpt is on primitives: its stroke is TerraSculpt's.
 	assert_true(e.begin_height_stroke(HeightBrush.RAISE))
 	assert_eq(e.terra.last_refusal, "")
 	assert_true(e.terra.is_stroking(), "the core's stroke")
 	assert_false(e.heights.is_sculpting(), "never today's stroke on a primitives map")
 	e.cancel_stroke()
-	# Paint is on primitives (card terraform-p2-paint-path): its stroke is TerraPaint's coat.
+	# Paint is on primitives: its stroke is TerraPaint's coat.
 	assert_true(e.begin_surface_stroke("dirt", false))
 	assert_eq(e.terra.last_refusal, "")
 	assert_true(e.terra.paint.is_stroking(), "the core's coat")
 	e.cancel_stroke()
-	# Wall is on primitives (card terraform-p2-walls): its press goes on to WallEditor.
+	# Wall is on primitives: its press goes on to WallEditor.
 	assert_true(e.terra.begin_wall_edit())
 	assert_eq(e.terra.last_refusal, "")
-	# Water is on primitives (card terraform-p2-water): a line under 2 m makes nothing, unsaid.
+	# Water is on primitives: a line under 2 m makes nothing, unsaid.
 	var line := PackedVector2Array([Vector2.ZERO, Vector2.ONE])
 	assert_eq(e.terra.carve_river(line, PackedFloat32Array([1.0]), 1), -1)
 	assert_eq(e.terra.last_refusal, "")

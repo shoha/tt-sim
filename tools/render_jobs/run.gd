@@ -16,7 +16,7 @@ extends SceneTree
 ##                      build steps (README "Build once, look many")
 ## Captures are written at half the window's size (960x540) unless --full is given, which
 ## keeps the window's size for a final verdict; a capture step's own "scale" wins over both.
-## --half is still accepted and does nothing (it was the flag before half became the default).
+## --half is accepted and does nothing (half is the default).
 ## Look-mode flags (README "Flags"): --saved skips the steps tagged "phase": "build" and loads
 ## the saved level instead; --only <a,b*> takes only the captures whose names match (and
 ## skips the look steps tagged "for" them).

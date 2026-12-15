@@ -1,7 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the eye view (docs/plans/2026-11-02-camera, card eyeview). Steps (`op: call`,
-## script this file):
+## Render-job probe for the eye view. Steps (`op: call`, script this file):
 ##   {action: "enter", at: [x, z], yaw, pitch, fov, via_key}
 ##                             step into the eye view (CameraController.set_view_mode, or the F9 key
 ##                             handler with `via_key`), optionally standing at world XZ `at`, at once,

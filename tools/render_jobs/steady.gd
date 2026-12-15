@@ -9,8 +9,8 @@ extends RefCounted
 ## speeds; with those at 0 the plants hold still at their rest offsets, whatever the clock.
 ## The painted trees (painter/shaders/painter_tree.gdshaderinc) have no speeds: their motion is
 ## TIME times the global wind times `wind_strength` (wind_amp), so `wind_strength` 0 holds them
-## still. Before that, two frames of one state differed by 200k px along every painted crown edge
-## (card painter-perf-cull: the "sliver" at tokens_20 was this sway, not the per-tree cull).
+## still. With the sway running, two frames of one state differ by 200k px along every painted
+## crown edge, which reads as a difference in the per-tree cull when it is only the sway.
 
 ## The wind uniforms freeze_wind() zeroes where a material's shader has them: the wind shader
 ## include's speeds (shaders/wind_foliage_include.gdshaderinc) and the painted trees' strength.
@@ -19,7 +19,7 @@ extends RefCounted
 const WIND_SPEEDS: Array[String] = ["sway_speed", "flutter_speed", "wind_strength"]
 ## The lo-fi pass's grain clock (shaders/lofi_canvas.gdshader) and where pin_grain() holds it.
 ## On TIME the grain moved 0.67-1.3 million pixels of the window capture by 1-3 levels between two
-## runs of one job, the clock frozen or not (card painter-pixel-noise, 2026-11-22).
+## runs of one job, the clock frozen or not.
 const GRAIN_CLOCK := "grain_clock"
 const GRAIN_PIN := 0.0
 ## Frames in a row the camera must stand still after a framing step placed it (framed()).
@@ -119,7 +119,7 @@ static func busy(map: GameMap, ctrl: AuthoringController) -> String:
 
 
 ## Whether a `call` step frames the view: its probe has a static `frames_view(step) -> bool` that
-## says so (water.gd's `look`, a card's named-view probe). driver.gd runs such a step through
+## says so (water.gd's `look`, a named-view probe). driver.gd runs such a step through
 ## framed().
 static func frames_view(script: GDScript, step: Dictionary) -> bool:
 	var has := script.get_script_method_list().any(
@@ -135,8 +135,8 @@ static func frames_view(script: GDScript, step: Dictionary) -> bool:
 ## size unchanged, for VIEW_REST_FRAMES frames in a row. Each wait gives up at VIEW_HOLD_S seconds
 ## and says so in the returned line ("" when nothing gave up).
 ## Why: a view placed while the zoom still eases moves with the ease's zoom toward the cursor
-## afterwards, so a capture after it showed the requested view only when the view before it had
-## the same zoom (2026-11-20, painter-rocks-forms: f1_o after `wide` came out meters off).
+## afterwards, so a capture after it shows the requested view only when the view before it had
+## the same zoom (the view comes out meters off otherwise).
 ## `state` is the step's own (driver._state: `t` seconds in the step, `phase` from 0).
 static func framed(map: GameMap, state: Dictionary, place: Callable) -> String:
 	var cc := map.get_camera_controller()
@@ -176,8 +176,8 @@ static func camera_pose(map: GameMap) -> Array:
 ## What driver.gd's `wait_ready` still waits on, one entry per condition that holds (empty when
 ## none does): the level loading, authoring not yet open, the authored scatter regenerating or
 ## growing in, and height work, the last two with the parts that hold them, so a wait that does
-## not end says why in the job log (2026-11-20: a `new_map` sat in `wait_ready` 11 minutes,
-## silent). The parts are read by name, so a field a later change renames reads as -1.
+## not end says why in the job log instead of sitting silent (a `new_map` can sit in `wait_ready`
+## for minutes). The parts are read by name, so a field a later change renames reads as -1.
 static func holds(map: GameMap, ctrl: AuthoringController) -> PackedStringArray:
 	var out := PackedStringArray()
 	if map.call("_is_level_loading"):
@@ -185,9 +185,9 @@ static func holds(map: GameMap, ctrl: AuthoringController) -> PackedStringArray:
 	if ctrl == null or not out.is_empty():
 		return out
 	if not ctrl.get("_is_open"):
-		# The recovery prompt holds the open until someone answers it (2026-11-20: a job run
-		# against a user folder with an autosave never opened its map; the driver now points
-		# the autosave at its own empty slot, so this names a slot something else filled).
+		# The recovery prompt holds the open until someone answers it (a job run against
+		# a user folder with an autosave would never open its map; the driver points the autosave
+		# at its own empty slot, so this names a slot something else filled).
 		var prompt: Variant = ctrl.get("_recovery_prompt")
 		if prompt is Object and is_instance_valid(prompt):
 			out.append(

@@ -1,14 +1,14 @@
 extends GutTest
-## The Water tool on terrain primitives (card terraform-p2-water; docs/systems/terraform.md
-## "Tools"): PondOutline's trace, merge and clip, the river's reach bound, the erase's tributary
-## rule and a pond stroke's frames kept as few capsules (pure), then over the corpus map
-## (TerraRig) with the switch on, through the tool's own calls (TerraEditor.carve_river,
-## paint_pond_begin, erase_water_begin and the stroke routes): a river down the east hill joins
-## the main river at its level and its steps are falls from FALL_MIN and riffles under it; one
-## drawn uphill is flipped; one over a rise is wet along its whole line; one past the edge runs on
-## beyond it; a pond painted, extended by a press inside it and shrunk by an erase; an erase of the
-## main river takes its tributaries and its carve; one history entry per gesture whose undo returns
-## every digest; a peer through bytes matches; two releases in one frame never wait.
+## The Water tool on terrain primitives (docs/systems/terraform.md "Tools"): PondOutline's trace,
+## merge and clip, the river's reach bound, the erase's tributary rule and a pond stroke's frames
+## kept as few capsules (pure), then over the corpus map (TerraRig) with the switch on, through the
+## tool's own calls (TerraEditor.carve_river, paint_pond_begin, erase_water_begin and the stroke
+## routes): a river down the east hill joins the main river at its level and its steps are falls
+## from FALL_MIN and riffles under it; one drawn uphill runs as drawn, never flipped; one over a
+## rise is wet along its whole line; one past the edge runs on beyond it; a pond painted, extended
+## by a press inside it and shrunk by an erase; an erase of the main river takes its tributaries
+## and its carve; one history entry per gesture whose undo returns every digest; a peer through
+## bytes matches; two releases in one frame never wait.
 
 ## The derive's fall threshold (terraform.md "Flat reaches").
 const FALL_MIN_M := 0.75
@@ -45,7 +45,7 @@ func _rig() -> TerraRig:
 	return rig
 
 
-## A pond stroke's frames (one capsule a frame, card water-data-model W1d) are kept as few capsules
+## A pond stroke's frames (one capsule a frame) are kept as few capsules
 ## (TerraWaterTools.with_capsule): a straight drag held still at its end is one capsule; a curve
 ## is a capsule per short chord, and so is a drag whose dab grows while it dwells (WaterBrush's
 ## pond: up to POND_DWELL_GROW over BrushTool.DWELL_MAX, back to its size when the pointer leaves
@@ -214,9 +214,9 @@ func test_the_reach_bound_and_the_tributary_rule() -> void:
 	assert_eq(TerraWaterTools.erased_rivers(terra, records, on_twig), [twig] as Array[int])
 
 
-## Card terraform-p2-gaps (GAP-W3): the bound follows the reach rule of card terraform-p2-reaches
-## (6 m reaches, 0.5 m riffles less a lattice step), on each side of each boundary, and a release
-## near MAX_RIVERS is refused only past the cap (the old 2 m, 0.25 m rule refused this one at 14).
+## The bound follows the reach rule (6 m reaches, 0.5 m riffles less a lattice step), on each side
+## of each boundary, and a release near MAX_RIVERS is refused only past the cap (a 2 m, 0.25 m
+## rule would refuse this one at 14).
 func test_the_reach_bound_follows_the_reach_rule_at_its_boundaries() -> void:
 	var steep := PackedFloat32Array([20.0, 0.0])
 	var short := PackedVector2Array([Vector2.ZERO, Vector2(35.9, 0)])
@@ -270,10 +270,10 @@ func test_a_river_down_the_flank_joins_and_steps_by_the_rule() -> void:
 	var recv := _record(rig, main)
 	var end := Vector2(r.pts[-2], r.pts[-1])
 	var at_join := _level_near(recv, end)
-	# Card river-ship: the drawn river is the continuous profile (the default): its level is the
-	# smoothed ground's along the line, so its end stands over the receiver's level by less than a
-	# fall (0.4 m here) rather than on it, and its fall off the flank is a weighted record over a
-	# continuous level, not one level step of CHUTE_MAX_M (the 190 reach grammar's two asserts).
+	# The drawn river is the continuous profile: its level is the smoothed ground's along the line,
+	# so its end stands over the receiver's level by less than a fall (0.4 m here) rather than on
+	# it, and its fall off the flank is a weighted record over a continuous level, not one level
+	# step of CHUTE_MAX_M (as a reach grammar would give).
 	assert_between(lv[-1] - at_join, -0.051, FALL_MIN_M, "its end meets the receiver, no fall")
 	var falls := 0
 	for i in lv.size() - 1:
@@ -303,9 +303,9 @@ func test_a_river_down_the_flank_joins_and_steps_by_the_rule() -> void:
 
 ## Whether `p` lies on a fall's face: within FALL_FACE_M of a record of `falls` (7 floats each:
 ## x, z, facing x, z, top, bottom, width), or down its facing from the record within the face
-## profile's run (WaterCarve.fall_run of its drop) and FALL_FACE_M either side. Card fall-curtain2:
-## a drawn river runs straight down the ledge from the lip, so its line crosses the whole face
-## (0.87 m past the record on the rise's 1.85 m fall), not one step segment.
+## profile's run (WaterCarve.fall_run of its drop) and FALL_FACE_M either side. A drawn river runs
+## straight down the ledge from the lip, so its line crosses the whole face (0.87 m past the
+## record on the rise's 1.85 m fall), not one step segment.
 static func _near_fall(falls: PackedFloat32Array, p: Vector2) -> bool:
 	for k in range(0, falls.size() - 6, 7):
 		var at := Vector2(falls[k], falls[k + 1])
@@ -332,8 +332,9 @@ func _level_near(r: Dictionary, p: Vector2) -> float:
 	return level
 
 
-## Drawn uphill, a river runs in its drawn order (card river-direction, rule 1: carved up into the
-## hill, never flipped); a rise is cut, and a line past the map's edge runs on into the skirt.
+## Drawn uphill, a river runs in its drawn order (rule 1 of test_terra_river_direction.gd: carved
+## up into the hill, never flipped); a rise is cut, and a line past the map's edge runs on into the
+## skirt.
 func test_uphill_runs_as_drawn_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -363,8 +364,8 @@ func test_uphill_runs_as_drawn_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	var top := -INF
 	for k in range(0, pts.size() - 1, 2):
 		top = maxf(top, s.height_at(pts[k], pts[k + 1]))
-		# A fall's face is dry by design (card straight-falls: the river's steep 0.9 m step into
-		# its receiver is a fall now, not a chute whose ramp water covered the face).
+		# A fall's face is dry by design (the river's steep 0.9 m step into its receiver is a
+		# fall, not a chute whose ramp water covers the face).
 		if _near_fall(falls, Vector2(pts[k], pts[k + 1])):
 			continue
 		if s.water_at(pts[k], pts[k + 1]) <= s.height_at(pts[k], pts[k + 1]) + 1e-3:
@@ -378,15 +379,14 @@ func test_uphill_runs_as_drawn_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	assert_gt(beyond, 0, "the line past the edge runs on into the skirt")
 
 
-## A chute's painted water stands in the derive's water (card water-chute-dry). Drawn from the hill
-## (the drawn order is the flow since card river-direction), the east flank river runs from the
-## hill to its join (drawn uphill it once stepped down a 1.9 m chute the join cut short), and every
-## sample the painted field (TerraWaterField, from the derive) draws in its channel is wet in the
-## derive's WL. On main about 120 were dry: WL held the join's level on the ramp, under the
-## ramp's upper bed, and at the join the receiver's lower bank cut controlled the ramp's end, while
-## the field drew the carve's level line on both. The bank band past the channel is left out: there
-## the field holds dry bank within WaterField.BANK_HOLD_M of the surface on every river (the exact
-## waterline), by design.
+## A chute's painted water stands in the derive's water. Drawn from the hill (the drawn order is
+## the flow), the east flank river runs from the hill to its join (drawn uphill it would step down
+## a 1.9 m chute the join cuts short), and every sample the painted field (TerraWaterField, from
+## the derive) draws in its channel is wet in the derive's WL. A mismatch shows as dry samples
+## (about 120 when WL held the join's level on the ramp, under the ramp's upper bed, and at the
+## join the receiver's lower bank cut controlled the ramp's end, while the field drew the carve's
+## level line on both). The bank band past the channel is left out: there the field holds dry bank
+## within WaterField.BANK_HOLD_M of the surface on every river (the exact waterline), by design.
 func test_a_chute_s_painted_water_stands_in_the_derive_s_water() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -402,8 +402,8 @@ func test_a_chute_s_painted_water_stands_in_the_derive_s_water() -> void:
 	for k in line.size():
 		ramp += 1 if line[k] > level[k] + 0.05 else 0
 	# Drawn from the hill the reaches are built from the press (anchored_down), which makes no chute
-	# here (the 1.9 m chute was the outlet-first grammar of the old flip, card river-direction); the
-	# chute ramps' water law is test_terra_low_falls'. The channel check below still holds.
+	# here (a 1.9 m chute is what the outlet-first grammar of a flipped river makes); the chute
+	# ramps' water law is test_terra_low_falls'. The channel check below holds either way.
 	gut.p("east flank drawn from the hill: %d points on a chute's ramp" % ramp)
 	var derive: Object = rig.session().settled_derive()
 	var f := TerraWaterField.build(derive, rig.doc).field
@@ -413,8 +413,8 @@ func test_a_chute_s_painted_water_stands_in_the_derive_s_water() -> void:
 	var drawn := 0
 	var dry := 0
 	var face := 0
-	# Card river-ship: the continuous river's curtain drapes the intact face, which is dry in WL by
-	# design (as in test_uphill_runs_as_drawn_a_rise_is_cut_and_the_edge_runs_on).
+	# The continuous river's curtain drapes the intact face, which is dry in WL by design (as in
+	# test_uphill_runs_as_drawn_a_rise_is_cut_and_the_edge_runs_on).
 	var falls: PackedFloat32Array = derive.call("falls")
 	var ext := rig.doc.extent_m()
 	var step := Vector2(ext.x / (rig.doc.samples_x() - 1), ext.y / (rig.doc.samples_z() - 1))
@@ -429,9 +429,9 @@ func test_a_chute_s_painted_water_stands_in_the_derive_s_water() -> void:
 		dry += 0 if wl[i] > h[i] else 1
 	gut.p("chute channel: %d samples drawn, %d of them dry in WL, %d on a face" % [drawn, dry, face])
 	assert_gt(drawn, 300, "the river's channel draws")
-	# Card river-ship: KNOWN DEFECT of the continuous river (the default since then), the same as
-	# test_terra_water_arrival's pending lawn check on this flank: 17 channel samples off the fall's
-	# face drawn by the painted field are dry in WL. Pending until the field and the derive agree.
+	# KNOWN DEFECT of the continuous river, the same as test_terra_water_arrival's pending lawn
+	# check on this flank: 17 channel samples off the fall's face drawn by the painted field are
+	# dry in WL. Pending until the field and the derive agree.
 	if dry > 0:
 		pending("river-ship known defect: %d channel samples painted but dry in WL" % dry)
 	else:
@@ -483,10 +483,10 @@ func test_a_pond_is_painted_extended_and_shrunk() -> void:
 	)
 
 
-## Card perf-pond-release: with use_worker (the Water tool) a pond or erase release traces its
-## outline on a worker and opens its gesture on a later frame; a press right after the release opens
-## it first. The settled document, its dressing and mask, every derived digest and the history are
-## those of the same strokes traced in their own frames.
+## With use_worker (the Water tool) a pond or erase release traces its outline on a worker and
+## opens its gesture on a later frame; a press right after the release opens it first. The
+## settled document, its dressing and mask, every derived digest and the history are those of the
+## same strokes traced in their own frames.
 func test_a_traced_release_lands_as_one_traced_in_its_frame() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -506,7 +506,7 @@ func test_a_traced_release_lands_as_one_traced_in_its_frame() -> void:
 	for rig: TerraRig in [once, traced]:
 		var prims := (rig.doc.terra as TerraDoc).prims.size()
 		assert_true(_stroke(rig, path, 1.8), "the pond release")
-		# A new pond is dabbed (card water-data-model): its dabs are the primitive, no trace.
+		# A new pond is dabbed: its dabs are the primitive, no trace.
 		assert_false(rig.editor.terra.water_tools.is_tracing(), "a dabbed pond is never traced")
 		assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims + 1, "its gesture in the release")
 		# At once: the press inside the new pond opens its gesture first, and extends it.

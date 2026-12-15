@@ -55,7 +55,7 @@ static func run(base: Node, step: Dictionary) -> String:
 
 ## Raises the camera's zoom-out limit to the loaded map's whole-map fit (the camera's own
 ## fit size with MapViewFit's margin), so a following `zoom` op with no size shows the whole
-## map. Play fits itself since MapViewFit (2026-10-09); kept for the jobs that name it.
+## map. Play fits itself through MapViewFit; the op is kept for the jobs that name it.
 static func _fit_zoom(base: Node) -> String:
 	var gm: GameMap = base.get("_game_map")
 	var cc: Node = gm.get("_camera_controller") if gm else null

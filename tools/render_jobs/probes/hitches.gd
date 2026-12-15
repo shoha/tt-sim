@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the build-hitch pass (topic hitches, docs/PERFORMANCE.md "Build
-## hitches, round 1"). It measures what a player feels: the worst frames while an edit lands, not
-## the mean. step.action:
+## Render-job probe (`call` op) for build hitches (docs/PERFORMANCE.md "Build hitches, round 1").
+## It measures what a player feels: the worst frames while an edit lands, not the mean.
+## step.action:
 ##   rec {mode: begin|end, name}   a frame recorder (every frame's wall time, vsync off): `end` logs the
 ##                                 frame count, total, the worst six frames, how many exceed 33 ms and the
 ##                                 "jank" (the sum of the milliseconds past 16.7 ms)
@@ -178,8 +178,8 @@ static func run(base: Node, step: Dictionary) -> String:
 
 
 ## The decor info a refresh reads, by part, 20 calls each (ms per call): the whole of
-## StructureLoadInfo.info_of, the rows alone, the triangle count the old way (a copy of every
-## surface's arrays) and the way StructureDecor.triangles_of counts now, and the signature hash.
+## StructureLoadInfo.info_of, the rows alone, the triangle count by a copy of every
+## surface's arrays against the way StructureDecor.triangles_of counts it, and the signature hash.
 static func _info_cost() -> String:
 	var root := PaletteLibrary.DEFAULT_ROOT
 	var runs := 20

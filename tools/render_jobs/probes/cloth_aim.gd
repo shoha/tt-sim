@@ -1,8 +1,9 @@
 extends RefCounted
 
-## Render-job probe (`call` op) that frames a structure's banner or pennant cloth (perf4, card item 1).
-## The keep's banners stand at the roof corners, often high and turned away from the default view, so
-## a whole-building frame never showed them. Reached through structures.gd (`aim_cloth`, `aim_wind`).
+## Render-job probe (`call` op) that frames a structure's banner or pennant cloth. The keep's
+## banners stand at the roof corners, often high and turned away from the default view, so a
+## whole-building frame does not show them. Reached through structures.gd (`aim_cloth`,
+## `aim_wind`).
 ## step.action:
 ##   aim_cloth {index, off_deg, fill, preset, clock}
 ##       Takes the last structure laid (structures.gd `tile`), finds the world center, size and outward

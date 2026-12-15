@@ -32,7 +32,7 @@ func test_the_registry_is_sound() -> void:
 		assert_false(names.has(k.NAME), "name %s registered once" % k.NAME)
 		ids[k.ID] = true
 		names[k.NAME] = true
-		# 9 is the folded sculpt raster (card terraform-p2-sculpt-kinds); 10 to 15 stay reserved.
+		# 9 is the folded sculpt raster; 10 to 15 stay reserved.
 		assert_true(k.ID <= 9 or k.ID >= 16, "%s: 10 to 15 are reserved" % k.NAME)
 		assert_true(k.SHAPE in ["stamp", "line", "water"], "%s: a shape" % k.NAME)
 		assert_ne(String(k.LABEL), "", "%s: a label" % k.NAME)

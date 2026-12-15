@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe for card cullprobe (perfaudit F-foliage-2, 2026-11-09): what culling scatter
-## instances finer than the engine's per-node frustum cull would save. Every scatter node is one
+## Render-job probe for what culling scatter instances finer than the engine's per-node frustum
+## cull would save. Every scatter node is one
 ## (asset, 10 m cell) MultiMesh, drawn whole in a pass when its AABB meets that pass's view, so at
 ## home most drawn instances are off screen. This probe runs foliage_perf.gd's in-run A/B (its
 ## rig is extended here, every variant key of it still works) with two more keys, both at the

@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe for card verify1 (item 5): the eye rim's GPU cost, an in-run A/B in the style of
-## eye_perf.gd ("perf"): vsync off, medians, pose order rotated and reversed per round, the orbit home
-## pose measured before and after each round as the drift check.
+## Render-job probe for the eye rim's GPU cost, an in-run A/B in the style of eye_perf.gd
+## ("perf"): vsync off, medians, pose order rotated and reversed per round, the orbit home pose
+## measured before and after each round as the drift check.
 ##   {action: "perf", name, dir, poses: [{name, at: [x, z], yaw, pitch}], rounds: 4, frames: 90,
 ##    settle: 30}
 ##       For every pose: EyeRim visible versus hidden. Writes <dir>/<name>_report.txt.

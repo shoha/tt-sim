@@ -1,14 +1,14 @@
 extends RefCounted
 
-## Render-job probe for the propstand card (docs/systems/villages.md 3f): a token dropped on a hay
-## stack or a crate stack stands on it. Steps (`op: call`, script this file):
+## Render-job probe for tokens standing on props (docs/systems/villages.md 3f): a token dropped on
+## a hay stack or a crate stack stands on it. Steps (`op: call`, script this file):
 ##   {action: "scan"}
 ##       One line per bulky prop the settlements stand (name, position, yaw, scale, boxes).
 ##   {action: "shoot", dir, prop, stands, tokens_view, views}
 ##       Takes the first placed `prop` (a name), drops one avatar on its middle and one beside it
 ##       (along the view's right) the way a drop lands (TokenWater.landing_position), then saves
-##       the composited window per view. `stands` false frees the Stand_ bodies first, which is
-##       the behavior before the card (the landing finds the ground). Each view is {name, mode
+##       the composited window per view. `stands` false frees the Stand_ bodies first, which shows
+##       the drop without the stand (the landing finds the ground). Each view is {name, mode
 ##       ("eye" or "home"), yaw, pitch, back (eye: meters in front of the prop), size (home),
 ##       scale (image scale, default 0.5)}.
 ##   {action: "sheet", dir, names, cols, out}

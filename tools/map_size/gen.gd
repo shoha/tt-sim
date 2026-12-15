@@ -6,8 +6,8 @@ extends SceneTree
 ##                                     falls, crossings), to pick a worst-case seed
 ##   time <landform> <seed> <runs>     NewMap.create median and range per size, against Flat
 ## Sizes are width x depth in feet. Over 320 ft (MapDocument.MAX_SIZE_CELLS) a size clamps,
-## and a depth other than the width needs a depth_ft key in NewMap.from_spec: both were
-## patched in for the 2026-10-09 sweep and reverted (README.md).
+## and a depth other than the width needs a depth_ft key in NewMap.from_spec: a sweep over
+## larger or non-square sizes needs both patched in (README.md).
 
 const BIOME := "temperate_forest_summer_s1"
 const SIZES: Array[Vector2i] = [

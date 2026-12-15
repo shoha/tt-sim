@@ -1,7 +1,7 @@
 extends GutTest
 
-## UiMotion, the one place UI motion is decided (docs/UI_TASTE.md M1-M6 and the 2026-11-15
-## section): the duration bands, no overshoot on functional controls, the stagger cap, and
+## UiMotion, the one place UI motion is decided (docs/UI_TASTE.md M1-M6 and its "foundation
+## pass" section): the duration bands, no overshoot on functional controls, the stagger cap, and
 ## Reduce motion (the saved key, and what the helpers and the panel base do under it).
 
 const TEMP_PATH := "user://test_ui_motion.cfg"
@@ -128,10 +128,9 @@ func test_reduced_scale_feedback_stays_at_rest_with_no_tween() -> void:
 
 
 ## [param count] Labels in a VBoxContainer whose processing is off, so the tweens stagger_in
-## binds to it move only when the test steps them (_step). The stagger tests once waited on real
-## frames and raced the machine: one stalled frame let the physics frames a test waited on pass
-## before the two process frames stagger_in waits on, so no tween existed yet (card
-## flaky-gate-tests).
+## binds to it move only when the test steps them (_step). A test that waits on real frames
+## races the machine: one stalled frame lets the physics frames it waits on pass before the two
+## process frames stagger_in waits on, so no tween exists yet.
 func _frozen_rows(count: int) -> Array[Control]:
 	var holder := VBoxContainer.new()
 	holder.process_mode = Node.PROCESS_MODE_DISABLED

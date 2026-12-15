@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for dressed streets (card settlement, docs/systems/settlements.md).
+## Render-job probe (`call` op) for dressed streets (docs/systems/settlements.md).
 ## step.action:
 ##   street {from, to, preset, side, seed, setback}   lays a street through the editor (world XZ);
 ##                                       setback "tool" takes the Street tool's species default
@@ -127,7 +127,7 @@ static func _street(base: Node, editor: AuthoringEditor, step: Dictionary) -> St
 
 
 ## The street's setback: step.setback in meters, or "tool" for the one the Street tool gives the
-## species when its tile is picked (WallBrush.pick_preset), else the old 3.0 m default.
+## species when its tile is picked (WallBrush.pick_preset), else the 3.0 m default.
 static func _setback(base: Node, step: Dictionary, preset: int) -> float:
 	var want: Variant = step.get("setback", 3.0)
 	if not (want is String and String(want) == "tool"):

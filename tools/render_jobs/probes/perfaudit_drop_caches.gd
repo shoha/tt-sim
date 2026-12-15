@@ -1,8 +1,8 @@
 extends Node
 
 ## What the static caches and the render state hold at the title (perfaudit_system.gd
-## `drop_caches`, split out of it in wave 2): clears them one at a time (four frames apart, so freed
-## RIDs are gone from the monitors) and logs the texture, buffer and static memory each released.
+## `drop_caches`): clears them one at a time (four frames apart, so freed RIDs are gone from the
+## monitors) and logs the texture, buffer and static memory each released.
 ## Run at the title after a map; the next map rebuilds whatever it needs. The last steps shrink the
 ## root viewport's 3D state and the shadow atlases and then put them back.
 

@@ -1,6 +1,6 @@
 extends GutTest
 
-## A windmill's cap turns with the wind and its sails turn over time (check G2, 2026-10-31). Builds
+## A windmill's cap turns with the wind and its sails turn over time. Builds
 ## a real Dutch windmill, takes its MillMotion pivot from AuthoredStructures, sets the global Wind
 ## autoload to a direction and strength, runs the pivot's own per-frame step, and reads the cap's
 ## yaw and the wheel's spin off the nodes. Pure rules: test_structure_wind.gd and

@@ -4,9 +4,9 @@ extends RefCounted
 ## autoloads exist (a `--script` main script that names game classes compiles them without the
 ## autoloads and runs them with their static initializers skipped: StructureGeometry.textured read
 ## false and the textured starters came out as other digests; docs/systems/structures.md
-## "Determinism", topic digest_split).
+## "Determinism").
 ##
-## Cross-platform determinism report for the structure pipeline (card S9, the "Determinism"
+## Cross-platform determinism report for the structure pipeline (the "Determinism"
 ## workflow .github/workflows/determinism.yml; docs/systems/structures.md "Determinism").
 ##
 ##   godot --headless --path <project> --script res://tools/determinism_report.gd
@@ -24,7 +24,7 @@ extends RefCounted
 ## A DIFF also prints the digest's parts one by one, each also quantized to a millimeter (q) and,
 ## for the vertices, with the noise floor flushed (f), so a log shows whether a case moved by libm
 ## noise (raw part differs, q or f part agrees with the Windows run's line) or by real geometry
-## (all differ). Measured 2026-10-28 on Linux: the only moved floats are values that are 0 in
+## (all differ). Measured on Linux: the only moved floats are values that are 0 in
 ## exact arithmetic and come out near 1e-17 (cos of a quarter turn), differing by a few hundred
 ## float ulps of that tiny size, i.e. 4e-22 m. Exits 1 when any case differs, so the workflow
 ## step shows red; the workflow job is not a release dependency.

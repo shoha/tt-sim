@@ -1,6 +1,6 @@
 extends GutTest
 
-## Waterfalls (phase 4c, P4c-1): the fall-or-riffle rule (WaterFalls) and the river plan it
+## Waterfalls: the fall-or-riffle rule (WaterFalls) and the river plan it
 ## shapes (WaterFallPlan, through WaterEdit.plan_river: orient, fine profile, lips, plunge
 ## point, subdivision), on ground built with the project's own tier profile and ramps.
 
@@ -97,11 +97,11 @@ func _model(bodies: Array[WaterBody]) -> Array:
 
 ## WaterEdit.plan_river exactly as v0.1.29 shipped it (join, resample, clamp, ground with the
 ## water-level override, reach_ranges, bodies), frozen here so the regression below compares
-## the new plan against the old one by value rather than against invariants the old code
-## happened to satisfy: a frozen copy fails the moment any field of any body differs, where
+## the current plan against the frozen one by value rather than against invariants the frozen
+## code happened to satisfy: a frozen copy fails the moment any field of any body differs, where
 ## invariants (step sizes, point spacing) could all hold while the bodies drifted. It calls
 ## the shared helpers (join_line, resample, reach_ranges with its defaults, reach_level),
-## which P4c-1 leaves unchanged for these arguments.
+## which the fall plan leaves unchanged for these arguments.
 func _plan_river_v0_1_29(
 	doc: MapDocument,
 	points: PackedVector2Array,
@@ -295,8 +295,8 @@ func test_tier_stroke_falls_once_at_the_brink() -> void:
 	assert_almost_eq(float(fall.half_width), WaterCarve.min_half_width(WaterBody.Depth.WAIST), 1e-4)
 	assert_eq(WaterFalls.fall_flags(bodies), PackedByteArray([1]), "the carve's flag")
 	# The channel keeps the stroke's width down the face to the carved foot; the plunge point
-	# sits half the plunge length past the foot, PLUNGE_WIDEN wider (P4c-2b: the pool widens,
-	# not the face).
+	# sits half the plunge length past the foot, PLUNGE_WIDEN wider (the pool widens, not the
+	# face).
 	var lower := bodies[1]
 	var stroke_width := WaterCarve.min_half_width(WaterBody.Depth.WAIST)
 	var foot := WaterCarve.fall_foot(float(fall.top) - float(fall.bottom), lower.depth_m())
@@ -349,8 +349,8 @@ func test_hill_gives_spaced_falls_of_a_tier_each() -> void:
 func test_the_pool_widens_below_the_face_not_the_face() -> void:
 	# On the hill's two falls (above) the lower reach of each keeps the stroke's width from
 	# the lip down the face to the carved foot (WaterCarve.fall_foot), and its widest point,
-	# PLUNGE_WIDEN wider, sits half the plunge length past the foot (P4c-2b; it used to sit
-	# half the plunge length below the lip, on the face, and the carve's notch followed it).
+	# PLUNGE_WIDEN wider, sits half the plunge length past the foot, not on the face where the
+	# carve's notch would follow it.
 	# A point that would run into the next lip or the end is skipped and that pool keeps the
 	# stroke's width throughout (the rule; here both fit, the lips 5 m apart with the foot
 	# 2.7 m down and the plunge point 2 m past it).

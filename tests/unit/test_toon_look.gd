@@ -1,6 +1,6 @@
 extends GutTest
 
-## The toon styles in the host (topic toon_look, 2026-10-30): the Roof Cap's roles, the `trim`
+## The toon styles in the host: the Roof Cap's roles, the `trim`
 ## surface kind (the accent tone from palette_accent, drawn by the plaster material), the palette
 ## lists read from the Output node, saturated roofs that stay saturated, and the eight core rows
 ## (regional, the two round ones carrying `sides`).

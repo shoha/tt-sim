@@ -1,6 +1,6 @@
 extends GutTest
 
-## The wet term of the scatter ground rules (phase 4, P4-3, ScatterGround): nothing roots in
+## The wet term of the scatter ground rules (ScatterGround): nothing roots in
 ## the water but emergent edge species in its shallows, bank species gather on the wet
 ## shore, trees keep off the waterline, tall cover thins to short cover there, and the
 ## plan's ground_role carries the water bits without changing a rock's role.

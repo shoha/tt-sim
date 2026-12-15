@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the hayrope card: why the haystack's dark rope bands did not show.
+## Render-job probe for the haystack's dark rope bands: whether they reach the drawn surfaces.
 ## Steps (`op: call`, script this file):
 ##   {action: "report"}
 ##       One line per surface of every settlement cell mesh (the baked, drawn surfaces): material

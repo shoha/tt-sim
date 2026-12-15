@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Cross-platform determinism report for the structure pipeline (card S9, the "Determinism"
+## Cross-platform determinism report for the structure pipeline (the "Determinism"
 ## workflow .github/workflows/determinism.yml; docs/systems/structures.md "Determinism").
 ##
 ##   godot --headless --path <project> --script res://tools/determinism_report.gd

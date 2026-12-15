@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the Building tool's third UI round (topic polish3).
-## step.action:
+## Render-job probe (`call` op) for the Building tool's pane: the "Place another" strip and the
+## Decorate chips. step.action:
 ##   browse {on}              the "Place another" strip's button (on true opens the palette).
 ##   decorate {kinds}         switches the Decorate chips of `kinds` on, as clicks would.
 ##   report                   the strip's and the chips' state.

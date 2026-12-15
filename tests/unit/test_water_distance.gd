@@ -1,6 +1,6 @@
 extends GutTest
 
-## The water_dist response axis (content library step S12c): the distance grid
+## The water_dist response axis (S12c, docs/systems/library.md): the distance grid
 ## (ScatterTerrain.water_distance_grid, derived from the stored wet dressing), its bilinear sampler
 ## and the curve acting on a lake. The grid is a pure function of the document, so a cell
 ## generated alone, with neighbors or in the whole map reads the same distances; the native port

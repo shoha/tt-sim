@@ -48,7 +48,7 @@ static func dig(
 				mask[doc.sample_index(x, z)] = id
 	doc.pond_mask = mask
 	var snapshot := WaterEditor.snapshot_of(doc)
-	# The rim as the conditioned pond reads it (card painter-water-junctions): a rim sample in a
+	# The rim as the conditioned pond reads it: a rim sample in a
 	# stream's area counts as that stream's level plus the freeboard, so a pond dug over or beside
 	# a stream takes the stream's level instead of its carved bed's or its eased bank's.
 	var water := WaterGeometry.levels(snapshot) if on else PackedFloat32Array()

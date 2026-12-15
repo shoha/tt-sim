@@ -1,6 +1,6 @@
 extends GutTest
 
-## The river release's readers (card painter-release-frame): WaterGeometry.level_reader,
+## The river release's readers: WaterGeometry.level_reader,
 ## wet_reader, ground_reader and water_ground_reader answer as level_at, is_wet_at, ground_at and
 ## WaterEdit.water_ground_at do, bit for bit, so join_line, the brush's through_rises and the fall
 ## profile land the same bytes as when they asked every river's whole course per point. The input
@@ -141,7 +141,7 @@ func _probe_points() -> PackedVector2Array:
 	return out
 
 
-## WaterEdit.join_line as it was before card painter-release-frame: is_wet_at per point and per
+## WaterEdit.join_line written against the per-point queries: is_wet_at per point and per
 ## bisection step.
 func _old_join_line(
 	doc: MapDocument, points: PackedVector2Array, half_widths: PackedFloat32Array

@@ -1,15 +1,13 @@
 extends GutTest
-## The bridge law (docs/systems/terraform.md "The bridge"; card terraform-p2-bridge, the heights
-## part): with the switch on, on a map with a terrain section, after every landing the document's
-## heights equal the derive's ground at the document samples bit for bit (TerraDerive.doc_heights).
-## Checked over a scripted 40-dab held raise through TerraBridge.held (TerraSession.apply_held, a
-## synchronous derive per frame) across both corpus rivers, every frame, then a release through
-## the async path, after which the terrain's collision is the derived ground under the stroke.
-## Later cards add their gestures (and the water and paint parts) here. The held check stays per
-## frame (card terraform-p3-followers): without an authoring editor no live heights exist for the
-## chunks, the collision and the followers to read, so the bridge alone writes the document every
-## held frame; the editor's fed stroke, which writes it once at the release, is
-## test_terra_painted_law.gd's.
+## The bridge law (docs/systems/terraform.md "The bridge", the heights part): with the switch on,
+## on a map with a terrain section, after every landing the document's heights equal the derive's
+## ground at the document samples bit for bit (TerraDerive.doc_heights). Checked over a scripted
+## 40-dab held raise through TerraBridge.held (TerraSession.apply_held, a synchronous derive per
+## frame) across both corpus rivers, every frame, then a release through the async path, after
+## which the terrain's collision is the derived ground under the stroke. The held check stays per
+## frame: without an authoring editor no live heights exist for the chunks, the collision and the
+## followers to read, so the bridge alone writes the document every held frame; the editor's fed
+## stroke, which writes it once at the release, is test_terra_painted_law.gd's.
 
 const CELLS := Vector2i(24, 24)
 const MAX_FRAMES := 600
@@ -30,8 +28,8 @@ func _settle(s: TerraSession) -> bool:
 
 ## One raise dab (stroke kind 3) on the layout's line across both rivers, `k` of DABS.
 func _dab(c: TerraCorpus, k: int) -> PackedFloat32Array:
-	# Strong enough to lift a river's bed past its reach's dead band (0.5 m, card
-	# terraform-p2-reaches), so the release moves the water.
+	# Strong enough to lift a river's bed past its reach's dead band (0.5 m), so the release moves
+	# the water.
 	return c.dabs([[18.0 + k * 0.6, 20.0 + k * 0.25, 2.5, 0.25, 0]])
 
 

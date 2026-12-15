@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe for the GPU audit (topic perfaudit, stream gpu, 2026-11-09): where the world
-## viewport's GPU time goes, pass by pass, and what each knob of the pipeline buys. One `call` step
-## per action; every action writes into `dir` (default user://render_jobs/perfaudit_gpu).
+## Render-job probe for the GPU audit: where the world viewport's GPU time goes, pass by pass, and
+## what each knob of the pipeline buys. One `call` step per action; every action writes into `dir`
+## (default user://render_jobs/perfaudit_gpu).
 ##
 ##   {action: "explore", name}
 ##       The renderer, the project's render settings, the environment, the sun's shadow setup, the
@@ -334,7 +334,7 @@ class Rig:
 			vp.size = Vector2i(int(cfg.size[0]), int(cfg.size[1]))
 		else:
 			# The output-sized viewport (WorldView, rendersize) is never stretched, so the size
-			# itself goes back, not only the stretch flag (card minspec2).
+			# itself goes back, not only the stretch flag.
 			if gm.viewport_container.stretch != _orig.stretch:
 				gm.viewport_container.stretch = _orig.stretch
 			if vp.size != _orig.vp_size:

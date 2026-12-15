@@ -1,11 +1,11 @@
 extends GutTest
-## Wall pads at load (card terraform-p2-gaps, GAP-B1; docs/systems/terraform.md "Tools"): with the
-## switch on, a map opens on the pads its walls want (TerraWallSync.mirror, which
-## MapSourceLoader.add_terra_session runs before the session's first derive), so update equals
-## build. A stone wall built live across a slope of the corpus map (TerraRig) and saved reopens
-## with the live map's heights, digests and MapFingerprint; the same map saved without its pad (as
-## the switch off saves a wall: no wall primitive, next_id as before it) opens on the same pad,
-## with the same heights, digests and fingerprint. Saved under DIR, removed after each test.
+## Wall pads at load (docs/systems/terraform.md "Tools"): with the switch on, a map opens on the
+## pads its walls want (TerraWallSync.mirror, which MapSourceLoader.add_terra_session runs before
+## the session's first derive), so update equals build. A stone wall built live across a slope of
+## the corpus map (TerraRig) and saved reopens with the live map's heights, digests and
+## MapFingerprint; the same map saved without its pad (as the switch off saves a wall: no wall
+## primitive, next_id as before it) opens on the same pad, with the same heights, digests and
+## fingerprint. Saved under DIR, removed after each test.
 
 const DIR := "user://_terraform-p2-gaps_/"
 const PATH := DIR + "live.ttmap"

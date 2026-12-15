@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The static script graph the game compiles before its first frame (perf audit boot, 2026-11-09).
+## The static script graph the game compiles before its first frame.
 ##
 ## GDScript compiles every script a script names before the script itself is usable: a global
 ## class_name anywhere in its code (type hints and `is` checks included), a `preload`, an

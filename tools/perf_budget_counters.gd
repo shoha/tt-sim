@@ -1,11 +1,11 @@
 extends RefCounted
 
-## The performance budget (topic perfguard): deterministic counters that hold the wins of the
-## 2026-11 performance audit (docs/PERFORMANCE.md "Performance audit 2026-11") without a GPU and
-## without timing, so they run in the gate and on CI's runners alike. Each counter is a quantity
-## the audit found to drive a cost (bytes a client receives, mesh surfaces a token draws, nodes a
-## token adds, collision tiles a stroke rebuilds, what a shader writes or fetches) or a setting a
-## win depends on, read from the real code paths with no window.
+## The performance budget: deterministic counters that hold the wins of the performance audit
+## (docs/PERFORMANCE.md "Performance audit 2026-11") without a GPU and without timing, so they
+## run in the gate and on CI's runners alike. Each counter is a quantity the audit found to
+## drive a cost (bytes a client receives, mesh surfaces a token draws, nodes a token adds,
+## collision tiles a stroke rebuilds, what a shader writes or fetches) or a setting a win depends
+## on, read from the real code paths with no window.
 ##
 ## A row is {"id", "counter", "value", "limit", "op" ("max" or "min"), "unit", "measured" (the
 ## value this counter read when the guard was set, and the audit's before and after), "finding"}.
@@ -74,12 +74,12 @@ const GROUND_SHADERS: Array[String] = [
 	"res://shaders/authored_ground_skirt_ring.gdshader",
 	"res://shaders/authored_ground_skirt_ring_looked.gdshader",
 ]
-## The skirt's outer shaders: no shadow reception (card groundskirt).
+## The skirt's outer shaders: no shadow reception.
 const SKIRT_SHADERS: Array[String] = [
 	"res://shaders/authored_ground_skirt.gdshader",
 	"res://shaders/authored_ground_skirt_looked.gdshader",
 ]
-## The skirt's inner ring shaders, the only skirt shaders that receive shadows (card skirtring).
+## The skirt's inner ring shaders, the only skirt shaders that receive shadows.
 const SKIRT_RING_SHADERS: Array[String] = [
 	"res://shaders/authored_ground_skirt_ring.gdshader",
 	"res://shaders/authored_ground_skirt_ring_looked.gdshader",
@@ -351,11 +351,10 @@ static func authoring_rows() -> Array[Dictionary]:
 	]
 
 
-## Bytes per scatter row of the map document (topic mapformat): a fixed 19600-row field of
-## plants, laid cell by cell as the generator emits them (a jittered 1.4 m lattice per 10 m cell,
-## yaw about +Y, uniform scale, a smooth hill), encoded by MapRowsCodec and deflated as the ZIP
-## stores it. JSON rows cost about 34 bytes deflated (93 raw); a regression of the column coding
-## shows here.
+## Bytes per scatter row of the map document: a fixed 19600-row field of plants, laid cell by cell
+## as the generator emits them (a jittered 1.4 m lattice per 10 m cell, yaw about +Y, uniform
+## scale, a smooth hill), encoded by MapRowsCodec and deflated as the ZIP stores it. JSON rows
+## cost about 34 bytes deflated (93 raw); a regression of the column coding shows here.
 @warning_ignore("integer_division")
 static func document_rows() -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()

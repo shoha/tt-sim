@@ -1,9 +1,9 @@
 extends GutTest
-## A held drawn river keeps its line (card live-fall-steady). A drawn river keeps the drawn order as
-## downstream, held or settled (card river-direction replaced live-fall-steady's held-only rule): a
-## mid-stroke flip, when the pen climbed a rise, drained the pool above a fall. At the release a
-## river already held lands as held (TerraWaterLive.keeps_held): the final line's re-solve moved the
-## carve at a fall by up to 2.35 m and the ground hid the fall's white for about 0.3 s.
+## A held drawn river keeps its line. A drawn river keeps the drawn order as downstream, held or
+## settled: a mid-stroke flip, when the pen climbed a rise, would drain the pool above a fall. At
+## the release a river already held lands as held (TerraWaterLive.keeps_held): the final line's
+## re-solve moved the carve at a fall by up to 2.35 m and the ground hid the fall's white for
+## about 0.3 s.
 
 ## The drawn tributary's header floats (half width, depth, flow) before its x, z pairs.
 const HEADER := 3
@@ -24,7 +24,7 @@ func test_release_keeps_the_held_river() -> void:
 
 
 ## The corpus's drawn tributary, which runs off a hill's flank, drawn backwards (uphill): held and
-## settled it keeps the drawn order (card river-direction: the drawn order is the flow, always).
+## settled it keeps the drawn order (the drawn order is the flow, always).
 func test_held_river_drawn_uphill_never_flips() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

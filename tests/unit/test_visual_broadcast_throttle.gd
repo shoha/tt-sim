@@ -1,6 +1,6 @@
 extends GutTest
 
-## Tests for VisualBroadcastThrottle: live Visuals-drawer edits used to fire one reliable
+## Tests for VisualBroadcastThrottle: live Visuals-drawer edits would fire one reliable
 ## RPC per slider tick (dozens per second). The throttle merges pending settings and sends
 ## once per interval; save/cancel drop pending partials because their full snapshot
 ## supersedes them.

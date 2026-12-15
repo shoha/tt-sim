@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe for the performance audit's foliage stream (perfaudit, 2026-11-09): what the
-## scatter costs, by class, pass and pixel. One `call` step per action:
+## Render-job probe for the performance audit's foliage stream: what the scatter costs, by class,
+## pass and pixel. One `call` step per action:
 ##   {action: "census", name, dir}  per asset and per class of the open map's scatter nodes:
 ##       chunks, instances, triangles, surfaces, textures; at the current camera, the chunks the
 ##       frustum keeps and those crossing its edge, the instances in kept chunks and those really
@@ -9,7 +9,7 @@ extends RefCounted
 ##       world-viewport pixels).
 ##       Writes <dir>/<name>_census.txt.
 ##   {action: "perf", name, dir, rounds, warm, frames, settle, ref: {..}, variants: [{name, ..}]}
-##       The in-run A/B of the shadowtier probe (vsync off, max_fps 0, the same camera, every round
+##       The in-run A/B (vsync off, max_fps 0, the same camera, every round
 ##       ref, the variants rotated and reversed on odd rounds, ref again; the first `warm` rounds
 ##       dropped), with the world viewport's GPU and CPU time, the wall time and every captured
 ##       RenderingDevice timestamp interval by name (launch with --gpu-profile for the passes).
@@ -32,10 +32,10 @@ extends RefCounted
 ##   {action: "await"}  holds the job while a rig runs.
 ##   {action: "shots", name, dir, configs, crop | cols, eye}  a sheet per config (see _shots).
 ##   {action: "stack", dir, files, out}  strips joined into one sheet.
-## Card foliagelight added the variant key `swap` {class: shader path}: that class's wind
-## materials drawn on another shader (copies of the built materials, `_aa` twin under MSAA).
-## Card matcopy added `remat` {class: mode} (foliage_perf_remat.gd `make`: copies, duplicates).
-## Card foliagelod: `thin` (as shipped), `cards_only` (flowers kept), `mips` (foliage_perf_mips.gd).
+## More variant keys: `swap` {class: shader path} draws that class's wind materials on another
+## shader (copies of the built materials, `_aa` twin under MSAA); `remat` {class: mode}
+## (foliage_perf_remat.gd `make`: copies, duplicates); `thin` (as shipped), `cards_only` (flowers
+## kept) and `mips` (foliage_perf_mips.gd).
 ## A class key falls back to the size class: "ground" also names the flowers (size class ground)
 ## and every painted ground-cover material, so name "flower": "" to leave the flowers out. perf
 ## logs what each variant redraws.
@@ -50,9 +50,9 @@ const NO_WIND := "FOLIAGE_PERF_NO_WIND"
 const PX_BINS: Array[float] = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0]
 ## The `load` action, in its own file (the line cap).
 const LOAD := preload("res://tools/render_jobs/probes/foliage_perf_load.gd")
-## The `remat` variant key's materials (card matcopy).
+## The `remat` variant key's materials.
 const REMAT := preload("res://tools/render_jobs/probes/foliage_perf_remat.gd")
-## The `mips` variant key's textures (card foliagelod).
+## The `mips` variant key's textures.
 const MIPS := preload("res://tools/render_jobs/probes/foliage_perf_mips.gd")
 
 
@@ -92,7 +92,7 @@ static func _dir(step: Dictionary) -> String:
 
 
 ## {action: "stack", dir, files: [png names in dir], out}: the files one above the other, with a
-## 4 px dark gutter, saved as <dir>/<out> (card foliagelight's contact sheet).
+## 4 px dark gutter, saved as <dir>/<out> (a contact sheet).
 static func _stack(step: Dictionary) -> String:
 	var dir := _dir(step)
 	var imgs: Array[Image] = []
@@ -380,7 +380,7 @@ class Rig:
 	## Merge size k -> the merged chunk nodes (_prepare_merge); asset id -> trivial material.
 	var _merged := {}
 	var _trivial_mat := {}
-	## `swap` (card foliagelight): source mesh -> its surface materials as built; and
+	## `swap`: source mesh -> its surface materials as built; and
 	## "<material id>|<shader path>" -> that material's copy on the other shader.
 	var _orig_surfaces := {}
 	var _swap_mat := {}
@@ -528,10 +528,10 @@ class Rig:
 		var keep := FoliageDensityController.keep_fraction(gm.camera_node.size, home)
 		return FoliageDensityController.thinned_count(mm.instance_count, keep if on else 1.0)
 
-	## `swap` {class: shader path} (card foliagelight): every wind material of that class's
+	## `swap` {class: shader path}: every wind material of that class's
 	## meshes drawn on the shader at the path instead (a copy, every uniform carried over); an
 	## empty dictionary puts the built materials back. The mesh is shared by every chunk of its
-	## asset, so this is one switch per asset. `remat` {class: mode} (card matcopy) draws the
+	## asset, so this is one switch per asset. `remat` {class: mode} draws the
 	## class's wind materials as foliage_perf_remat.gd's `make` returns them instead.
 	func _apply_swap(n: Dictionary, swap: Dictionary, remat: Dictionary = {}) -> void:
 		var mesh: Mesh = n.mesh
@@ -870,7 +870,7 @@ class Rig:
 		sheet.save_png(path)
 		_log("shots: rows %s -> %s" % [str(configs.map(func(c): return c.name)), path])
 
-	## The column layout (card foliagelight), `cols`: [w, h, x, y]: one strip, a column per config,
+	## The column layout, `cols`: [w, h, x, y]: one strip, a column per config,
 	## each the w x h crop at 1:1 from (x, y) of the world viewport, with a 4 px dark gutter.
 	## Saved as <dir>/<name>_cols.png; `stack` joins strips into one sheet.
 	func _shots_cols(configs: Array) -> void:

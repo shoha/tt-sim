@@ -3,8 +3,8 @@ extends GutTest
 ## The flow map as derived data (WaterFlowBaker.stamp, refreshed, store): a level written
 ## without its flow, one whose flow was baked from other inputs (an edit outside the editor, an
 ## older build) loads with the flow baked again, and a fresh one loads as stored, at the cost of
-## the stamp only. Before card painter-water-flowbake (2026-11-21) a level written without a flow
-## drew its rivers as still water at every load.
+## the stamp only. A level written without a flow that was not baked again would draw its rivers
+## as still water at every load.
 
 const Fixtures := preload("res://tests/unit/map_document_fixtures.gd")
 const DIR := "user://test_water_flow_stamp"

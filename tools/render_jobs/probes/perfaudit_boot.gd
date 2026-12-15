@@ -1,6 +1,6 @@
 extends "res://tools/render_jobs/run.gd"
 
-## The render-job runner with a boot timeline (performance audit, system stream, 2026-11).
+## The render-job runner with a boot timeline.
 ## Same command form and job files as run.gd, with this script in its place:
 ##   godot --path <project> --windowed --resolution 1920x1080 --position 320,120
 ##     --script res://tools/render_jobs/probes/perfaudit_boot.gd -- <job> [flags]

@@ -1,5 +1,5 @@
 extends GutTest
-## The terraforming core in the game (TerraSession, card terraform-p1-session). The switch-off
+## The terraforming core in the game (TerraSession). The switch-off
 ## contract: a load through MapSourceLoader makes no session and no TerraDerive, and the built map's
 ## fingerprint is that of the same map without its section. Switch on: the session's digests equal
 ## a fresh full derive, survive a save and a reload through the real load path (the record is
@@ -108,7 +108,7 @@ func test_switch_on_without_a_section_makes_no_session() -> void:
 func test_the_switch_reads_the_project_setting() -> void:
 	TerraCore.switch_override = null
 	# The switch-off gate leg (tests/gut_pre_run_terra_off.gd) sets the setting false in memory and
-	# marks the run: there the switch reads off; in every other run the default is on (terraform-flip).
+	# marks the run: there the switch reads off; in every other run the default is on.
 	var on_run := not Engine.has_meta(&"gut_terra_off")
 	assert_true(TerraCore.SWITCH_DEFAULT, "the core defaults on")
 	var setting := bool(
@@ -210,8 +210,8 @@ func test_closing_mid_derive_never_waits() -> void:
 	var doc := _map()
 	var s := TerraSession.new()
 	# The parked list is global: a task an earlier test parked can complete and be let go inside
-	# this test's own park (_park reaps at once), which kept the count level on a CI runner
-	# (2026-12-02). Count from an empty list.
+	# this test's own park (_park reaps at once), which keeps the count level on a CI runner.
+	# Count from an empty list.
 	var before := await _drain_parked()
 	assert_eq(before, 0, "the earlier tests' parked tasks are let go")
 	assert_true(s.attach(doc))

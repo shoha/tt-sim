@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Unit tests for WaterRippleRegistry -- register/unregister and the fixed-size
-## disturbance array building used to feed water.gdshader's water_disturbance_points
+## disturbance array building that feeds water.gdshader's water_disturbance_points
 ## uniform (see WaterZone._process()).
 
 
@@ -99,7 +99,7 @@ func test_flush_disturbances_pushes_at_most_once_per_frame() -> void:
 	WaterRippleRegistry.flush_disturbances()
 	assert_eq(WaterRippleRegistry._last_push_frame, frame_with_token)
 
-	# Wait until the process frame counter has moved on: in one 46-script headless run (2026-10-25)
+	# Wait until the process frame counter has moved on: in one 46-script headless run
 	# a single awaited process_frame returned with the counter unchanged on every run, which made
 	# the frame guard (correctly) skip the flush below; the cause was not found, the wait is
 	# what the test means.

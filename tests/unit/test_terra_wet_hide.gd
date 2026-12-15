@@ -1,10 +1,9 @@
 extends GutTest
-## Plants in new water go on the water's landing frame (card terraform-p3-arrival, part 2;
-## ScatterHide, TerraBridge "Plants in new water"): over the corpus map (TerraRig) with the switch
-## on and a meadow painted over it, a released river's landing hides every scatter row standing in
-## the derive's water at once (each one's settled instance collapsed), and once the water and the
-## scatter's regeneration have landed nothing is hidden and the rows are those the same release
-## grows with the hide off.
+## Plants in new water go on the water's landing frame (ScatterHide, TerraBridge "Plants in new
+## water"): over the corpus map (TerraRig) with the switch on and a meadow painted over it, a
+## released river's landing hides every scatter row standing in the derive's water at once (each
+## one's settled instance collapsed), and once the water and the scatter's regeneration have
+## landed nothing is hidden and the rows are those the same release grows with the hide off.
 
 const MEADOW := "grassland_meadow_summer_s1"
 const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
@@ -103,8 +102,8 @@ func test_a_released_rivers_plants_go_on_its_landing_frame() -> void:
 		await get_tree().process_frame
 		frames += 1
 	assert_true(bridge.hiding, "the landing hid rows")
-	# The frame after the conversion landed with the bed (round 5: the hide comes with it, and the
-	# water editor's landing and the regeneration may follow within the frame in this rig).
+	# The frame after the conversion landed with the bed (the hide comes with it, and the water
+	# editor's landing and the regeneration may follow within the frame in this rig).
 	var root := on.root
 	var wet := TerraWaterBodies.of(root).levels()
 	wet["rect"] = Rect2i(Vector2i.ZERO, wet["grid"])
@@ -140,8 +139,8 @@ func _live_hide(rig: TerraRig) -> int:
 	return bridge.last_hidden
 
 
-## Card perf-release-step: the drop's rows leave the scatter on the frame after the hide, not in it
-## (the two passes made one 30-36 ms frame), and only they leave.
+## The drop's rows leave the scatter on the frame after the hide, not in it (the two passes in one
+## frame cost 30-36 ms), and only they leave.
 func test_a_live_drop_takes_its_rows_out_a_frame_after_the_hide() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

@@ -16,9 +16,9 @@ extends RefCounted
 ##            on the table's TerrainEvents (the bridge, or the forest spot `look` found), its
 ##            clock held so `advance` steps it; "path" with "points" (world XZ, as a gesture
 ##            draws them) and "radius" (its half-width) a fire along them, as IgniteMode's Path
-##            makes one (card F6); kind "fire" takes "at" ([x, z], map frame) for its center;
+##            makes one; kind "fire" takes "at" ([x, z], map frame) for its center;
 ##            from the first fire on, F6B| lines print when a change is made and when the
-##            scatter applies cells (card F6b)
+##            scatter applies cells
 ##   status   {"pixels": [[x, y], ...] in a 1920x1080 frame}: one timeline line (_status)
 ##   treeless {"radius": m}: straight 8 m world lines over the view with no burnable tree
 ##            within the radius (a Path a release refuses whole)
@@ -34,7 +34,7 @@ extends RefCounted
 ##            swapped for a debug view of its noise, drawn opaque over the box (BURN_VIEWS: 1
 ##            the specks, the smoulder and the hot band's breaks as RGB; 2 the meters behind
 ##            the ragged front as repeating bands, the hottest patches and the ash); 0 puts the
-##            shader's own code back (card F4b-5). With "source" (fire_ab.gd's
+##            shader's own code back. With "source" (fire_ab.gd's
 ##            "<archive>.zip:<inner>" form: main's ground_burn.gdshader) the view, or with 0
 ##            the plain look, is drawn from that code instead, for a before
 
@@ -178,7 +178,7 @@ static func run(base: Node, step: Dictionary) -> String:
 
 
 ## Prints (F6B| lines, in the raw output) when the table's events make their change and when
-## the scatter applies regenerated cells, with the wall clock (card F6b's handover timeline).
+## the scatter applies regenerated cells, with the wall clock (the handover timeline).
 static func _trace(edits: LiveEdits) -> void:
 	if edits.has_meta(&"f6b_traced"):
 		return
@@ -193,7 +193,7 @@ static func _trace(edits: LiveEdits) -> void:
 		)
 
 
-## One timeline line (card F6b): the wall clock, each playing event's clock, whether its change
+## One timeline line: the wall clock, each playing event's clock, whether its change
 ## was made, its char's alpha (GroundBurn.char_at), whether it has played and its scatter
 ## change landed, the scatter's regeneration, the ground look's restamp wait and bakes, and at
 ## each window pixel of `pixels` (1920x1080 frame) the ground point there with its ash weight

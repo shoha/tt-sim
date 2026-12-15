@@ -1,7 +1,6 @@
 extends SceneTree
 
-## Pixel parity of captures (the ground optimization card's exactness check,
-## jobs/ground_opt_parity.json):
+## Pixel parity of captures, an exactness check (jobs/ground_opt_parity.json):
 ##
 ##   godot --headless --path D:/dev/tabletop/tt-sim
 ##       --script res://tools/render_jobs/probes/png_parity.gd
@@ -15,9 +14,9 @@ extends SceneTree
 ## are absolute or user:// paths. Captures must be full size (a capture step's `scale` 1.0 or
 ## `--full`): halving averages a one-level difference away. The last line sums it up.
 ##
-## Captures of one view from two runs are not comparable: on 2026-10-15 two runs of the same
-## saved levels differed in 37 of 40 views (zoomed views by millions of pixels), so a parity check
-## compares captures taken inside one run.
+## Captures of one view from two runs are not comparable: two runs of the same saved levels
+## differed in 37 of 40 views (zoomed views by millions of pixels), so a parity check compares
+## captures taken inside one run.
 
 
 func _init() -> void:

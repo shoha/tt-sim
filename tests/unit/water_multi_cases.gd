@@ -1,13 +1,13 @@
 extends RefCounted
 
-## Multi-stroke water maps for the conditioning tests (card painter-water-condition2; not a test
+## Multi-stroke water maps for the conditioning tests (not a test
 ## file itself: GUT only collects test_*.gd). Preload it as a const.
 ##
 ## Every stroke goes through the same path the water tool takes: a pointer line sampled finely,
 ## decimated by LineGesture.spacing(), ended at the pointer, Chaikin smoothed (gesture_line()), then
 ## planned by WaterEdit.plan_river and carved (WaterCondition cases' add_stroke). verdict_map() is a
-## reduction of the integration run's map (tiers, falls, ponds and the nine river strokes of
-## tools/render_jobs/local/painter-water-field-v2/build_on.json on a gently rolling 61 m ground);
+## reduction of an integration run's map (tiers, falls, ponds and nine river strokes
+## on a gently rolling 61 m ground);
 ## fuzz_strokes() and fuzz_map() draw random multi-stroke maps (free runs, tributaries that end in
 ## earlier water, continuations that start at an earlier end, runs out of and into ponds), in the
 ## order drawn or reversed.

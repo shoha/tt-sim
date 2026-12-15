@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the street-level shadow sweep (card shadowsweep SR-P1). Question: do the sun
+## Render-job probe for the street-level shadow sweep. Question: do the sun
 ## shadows of trees pop in and out as a PERSPECTIVE eye camera goes from level down to the home
 ## pitch, and does a larger caster cull margin on the scatter chunks or a longer shadow distance fix
 ## it? It extends camera_shadow.gd's method (two stills per pose, sun shadows on and off, the
@@ -11,13 +11,13 @@ extends RefCounted
 ##   {action: "sweep", name, dir, at: [x, z], eye: 1.6, fov: 60, yaws: [45, 135, 225, 315, "sun"],
 ##    fine: [0..25 step 1], coarse: [25..90], configs: [{name, margin?, maxdist?}], settle: 4,
 ##    cfg_settle: 40}
-##       A config also takes `blend` (false: directional_shadow_blend_splits off, the state before
-##       the 2026-11-02 fix), to show that the sweep does see a pop when there is one.
+##       A config also takes `blend` (false: directional_shadow_blend_splits off, the state without
+##       that fix), to show that the sweep does see a pop when there is one.
 ##       For every config, yaw and pitch (positive looks down) the camera stands `eye` m above the
 ##       ground at `at`. `margin` sets extra_cull_margin on every MultiMeshInstance3D (the scatter
 ##       chunks; default their own 1 m), `maxdist` the sun's directional_shadow_max_distance
-##       (default: left to MapViewFit, which fits it to the eye under a perspective camera
-##       since the eyeperf card; the report line shows the distance in effect as maxd).
+##       (default: left to MapViewFit, which fits it to the eye under a perspective camera;
+##       the report line shows the distance in effect as maxd).
 ##       Writes <dir>/report.txt (one line per pose), the
 ##       <dir>/summary.txt table and, per config and yaw, <dir>/sheet_s_<cfg>_<yaw>.png (the S
 ##       pictures of the fine pitches, x4) and sheet_on_<cfg>_<yaw>.png (the lit frames).

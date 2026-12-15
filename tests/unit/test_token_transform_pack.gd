@@ -1,6 +1,6 @@
 extends GutTest
 
-## TokenTransformPack (card netspawn): the packed transform layout and the reconciliation's
+## TokenTransformPack: the packed transform layout and the reconciliation's
 ## dirty set.
 
 

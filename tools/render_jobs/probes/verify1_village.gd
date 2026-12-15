@@ -1,8 +1,9 @@
 extends RefCounted
 
-## Render-job probe for card verify1: one line reporting the Villages tool's piece buttons
-## (VillagePieceButtons): whether the strip is visible and, per pill, its visibility and screen rect.
+## Render-job probe for the Villages tool's piece buttons (VillagePieceButtons): one line saying
+## whether the strip is visible and, per pill, its visibility and screen rect.
 ##   {action: "pills", tag}   the line, prefixed with `tag`
+##   {action: "list"}         the pieces of every settlement counted by home kind and rule
 
 
 static func run(base: Node, step: Dictionary) -> String:

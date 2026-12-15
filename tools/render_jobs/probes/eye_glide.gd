@@ -1,9 +1,9 @@
 extends RefCounted
 
-## Render-job probe for the glide between the orbit view and the eye (docs/plans/2026-11-02-camera,
-## card SR3 eyeglide): drives the production path (CameraView.enter_street / leave_street) frame by
-## frame at a fixed rate (run the job with `--fixed-fps 30` before `--script`) and captures every
-## frame, a per-frame report and contact sheets. Steps (`op: call`, script this file):
+## Render-job probe for the glide between the orbit view and the eye: drives the production path
+## (CameraView.enter_street / leave_street) frame by frame at a fixed rate (run the job with
+## `--fixed-fps 30` before `--script`) and captures every frame, a per-frame report and contact
+## sheets. Steps (`op: call`, script this file):
 ##   {action: "stand", at: [x, z]}     step into the eye at once (a start pose for an exit clip)
 ##   {action: "leave"}                 back to the orbit view at once
 ##   {action: "clip", name, dir, direction: enter|exit, fps (30), width (640), pre, post (seconds

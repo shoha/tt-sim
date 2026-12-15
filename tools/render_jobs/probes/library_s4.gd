@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the multi-library registry (content library step S4).
+## Render-job probe (`call` op) for the multi-library registry.
 ## step.action:
 ##   report                   logs LibraryRegistry.list(): each library's id, source, version,
 ##                            status, served flag, biome ids and reasons.

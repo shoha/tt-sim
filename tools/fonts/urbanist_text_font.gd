@@ -1,5 +1,5 @@
-## Writes Urbanist-Text.ttf: Urbanist with the figures 0-9 taken out of its character map (card
-## ui-type-digits, 2026-12-01). Urbanist's 1 is a nearly bare stem that reads as an l at caption
+## Writes Urbanist-Text.ttf: Urbanist with the figures 0-9 taken out of its character map.
+## Urbanist's 1 is a nearly bare stem that reads as an l at caption
 ## size ("F11" read "Fll", "1 of 4" read "l of 4"), and the font has no alternate 1 (no ss01-ss05,
 ## cv01, cv02 or salt). A theme font built on this file finds no glyph for a digit, so Godot's
 ## fallback chain draws every figure from the next font (Inter, whose 1 has a flag) while the

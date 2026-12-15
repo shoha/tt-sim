@@ -44,7 +44,7 @@ func before_each() -> void:
 
 ## The library grid carries no ScrollFade: its mask is clip_children, and the cards' picture
 ## wells clip their pictures the same way, which draws every picture blank inside the mask (seen
-## in real renders twice on 2026-10-10; a headless run cannot show it).
+## in real renders; a headless run cannot show it).
 func test_the_library_grid_has_no_clip_mask() -> void:
 	_levels = [_info("new", "New Camp", 200)]
 	var title := _title()

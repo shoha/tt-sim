@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the starting landforms (phase 5, P5-1). Positions are
+## Render-job probe (`call` op) for the starting landforms. Positions are
 ## map XZ meters. step.action:
 ##   new {biome, size, depth, seed, landform}  opens a new map through the controller as
 ##                               the driver's `new_map` op does, with the landform in the spec
@@ -25,7 +25,7 @@ extends RefCounted
 ##   cleanup                     deletes every SAVE_PREFIXES level.
 
 ## The test-level prefixes `save` writes and `cleanup` deletes: the big-landform look
-## (jobs/biglf_look.json, 2026-10-09).
+## (jobs/biglf_look.json).
 const SAVE_PREFIXES: Array[String] = ["_biglf_"]
 
 ## Recipe results by seed, size and kind (see `report`).

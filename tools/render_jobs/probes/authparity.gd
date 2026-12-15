@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the authoring parity card (2026-10-09): a saved token in
-## authoring, the same token in play after a sculpt raised the ground under it, and the play
-## camera's whole-map zoom (MapViewFit). step.action:
+## Render-job probe (`call` op) for authoring and play parity: a saved token in authoring, the
+## same token in play after a sculpt raised the ground under it, and the play camera's whole-map
+## zoom (MapViewFit). step.action:
 ##   save {folder, token, y, replace}  writes the open authoring document and level as
 ##                                user://levels/<folder> (an _authparity_ test level), its
 ##                                token placements replaced by one avatar token at `token`

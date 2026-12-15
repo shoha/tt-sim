@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for same-run A/B of the persistent fire's shaders (card F4b-3;
-## jobs fire_ab_cost and fire_ab_look): the ground's fire term, the flames and the smoke are
+## Render-job probe (`call` op) for same-run A/B of the persistent fire's shaders (jobs
+## fire_ab_cost and fire_ab_look): the ground's fire term, the flames and the smoke are
 ## swapped in place for variants, timed with perf.gd in one run, and compared pixel for pixel
 ## under a held clock. Actions:
 ##   patch {file, variant}  puts variant `variant` of the JSON file `file` in place: an object of

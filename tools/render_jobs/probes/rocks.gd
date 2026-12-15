@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for "rocks survive terrain changes" (P3-7, RockKeep and
+## Render-job probe (`call` op) for "rocks survive terrain changes" (RockKeep and
 ## RockKeeper), on the open authoring map:
 ## - `action: "survey"`: the 10 m cells within `within` meters (default 25) of the map center
 ##   with the most rock rows (boulder-sized ones, with a footing, counted apart), `top` of

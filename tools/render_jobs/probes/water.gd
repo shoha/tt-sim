@@ -1,9 +1,8 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for authored water at runtime (phase 4, P4-2). There is no
-## Water tool yet (P4-4) nor a channel carve (P4-3), so `build` writes the water straight into
-## the open authoring document: a sloped map, a winding river in three flat reaches, a pond
-## and a basin, carved crudely by owner (WaterMeshBuilder.sample_owners: each sample's bed is
+## Render-job probe (`call` op) for authored water at runtime. `build` writes the water
+## straight into the open authoring document: a sloped map, a winding river in three flat reaches,
+## a pond and a basin, carved crudely by owner (WaterMeshBuilder.sample_owners: each sample's bed is
 ## its highest body's), then refreshes terrain, plants and water the way an edit does.
 ## Positions are map XZ meters. step.action:
 ##   build {slope, depths}       the test map above; depths = the three reaches' classes
@@ -32,8 +31,7 @@ extends RefCounted
 ##                               and "found:across_b" (any point field takes them).
 ##   look {at}                   pans the camera so the screen center looks at `at`, the zoom
 ##                               ease ended first; a framing step (`frames_view`).
-## P4-3, through the AuthoringEditor water API (the carve, dressing and plants as an edit
-## makes them):
+## Through the AuthoringEditor water API (the carve, dressing and plants as an edit makes them):
 ##   tilt {slope, axis}          tilts the open map's ground (a one-shot height edit).
 ##   carve {points, half_width, depth, speed}
 ##                               AuthoringEditor.carve_river; logs the reaches and timings and
@@ -43,7 +41,7 @@ extends RefCounted
 ##   check                       bodies, dressing coverage, scatter rows in the water by
 ##                               asset, rock props under the water, the ground layers.
 ##   profile {every}             ground and depth along every river's course.
-##   joints                      the reach steps of every river, named "joint<k>" (P4-5).
+##   joints                      the reach steps of every river, named "joint<k>".
 ##   cleanup {prefix}            deletes TEST_PREFIXES folders but _p42_, and NET_PREFIX ones;
 ##                               with `prefix` (one of them) only that prefix's folders.
 
@@ -534,7 +532,7 @@ static func _paint_beds(doc: MapDocument, owners: PackedInt32Array, _courses: Di
 	return ",".join(out)
 
 
-# --- carve (P4-3) ------------------------------------------------------------------------------
+# --- carve ------------------------------------------------------------------------------
 
 
 static func _points_of(value: Variant) -> PackedVector2Array:
@@ -588,7 +586,7 @@ static func _carve(base: Node, step: Dictionary) -> String:
 	var started := Time.get_ticks_usec()
 	var before := ctrl.document.water_bodies.size()
 	var id := ctrl.editor.water.carve_river(points, widths, depth, float(step.get("speed", 1.0)))
-	# The editor computes on a worker in authoring (P4-4); this probe lands it at once.
+	# The editor computes on a worker in authoring; this probe lands it at once.
 	ctrl.editor.water.finish_work()
 	var usec := Time.get_ticks_usec() - started
 	var water := _water_node(ctrl)
@@ -634,7 +632,7 @@ static func _parts(ctrl: AuthoringController) -> String:
 
 ## A timings dictionary (microseconds) as one line in milliseconds. A value that is not a number is
 ## skipped: WaterEditor's `compute_parts` is the compute's own parts, a dictionary, and float() of
-## it was the SCRIPT ERROR every carve and pond printed here (card water-painted-body).
+## it would print a SCRIPT ERROR on every carve and pond.
 static func parts_text(timings: Dictionary) -> String:
 	var parts := PackedStringArray()
 	for key: String in timings:
@@ -861,7 +859,7 @@ static func _joints(base: Node) -> String:
 
 ## Deletes the test levels this probe saved (user://levels/_p43_*, _p44_*, _p45_*, _p4b_*,
 ## _p4c_*, _p4d_*, _p5_*, _p5j_*, _p6_*, _pol_*, _widestreets_*, _nettest_* only); with `only`
-## (one of those prefixes) just the folders of that prefix, so one topic's run leaves another's
+## (one of those prefixes) just the folders of that prefix, so one job's run leaves another's
 ## kept levels alone.
 static func _cleanup(only: String = "") -> String:
 	var dir := DirAccess.open(LevelManager.levels_dir)
@@ -899,9 +897,9 @@ static func _remove_tree(path: String) -> void:
 
 ## Why `save` must not write now, or "" when it may. A scatter regeneration still in flight (a
 ## Dress, paint or sculpt has just asked for one) would be saved as the rows from before it, and a
-## loaded map keeps its saved rows: a Dress's cleared road came back overgrown on reload
-## (widestreets, 2026-11-01). The game's own save (AuthoringController.save_async) awaits it; a
-## probe call cannot, so the driver holds the step (`blocker`) and `_save` refuses if it ran anyway.
+## loaded map keeps its saved rows: a Dress's cleared road would come back overgrown on reload.
+## The game's own save (AuthoringController.save_async) awaits it; a probe call cannot, so the
+## driver holds the step (`blocker`) and `_save` refuses if it ran anyway.
 static func save_blocker(scatter: AuthoredScatter) -> String:
 	if is_instance_valid(scatter) and scatter.is_regenerating():
 		return "the scatter is still regenerating"
@@ -933,10 +931,9 @@ static func _save(base: Node, step: Dictionary) -> String:
 # --- play ----------------------------------------------------------------------------------
 
 
-## The first locally cached token asset that is an ordinary token: not a light (P4-5: the
-## first one found was misc/lightglobe, an emissive globe carrying its own light, whose glow
-## under the water read as blown-out bright blobs in every water capture with tokens). A
-## light is taken only when nothing else is cached.
+## The first locally cached token asset that is an ordinary token: not a light (misc/lightglobe,
+## an emissive globe carrying its own light, whose glow under the water reads as blown-out bright
+## blobs in every water capture with tokens). A light is taken only when nothing else is cached.
 static func _asset() -> Array:
 	var fallback: Array = []
 	for pack in AssetManager.get_packs():
@@ -1106,7 +1103,7 @@ static func _set_visible(gm: GameMap, on: bool) -> String:
 	for node in root.find_children("*-water", "MeshInstance3D", true, false):
 		(node as MeshInstance3D).visible = on
 		count += 1
-	# The waterfalls (P4c-3) are the water too, under a name the water pass does not match.
+	# The waterfalls are the water too, under a name the water pass does not match.
 	for node in root.find_children(WaterFallMesh.MESH_NAME, "MeshInstance3D", true, false):
 		(node as MeshInstance3D).visible = on
 		count += 1

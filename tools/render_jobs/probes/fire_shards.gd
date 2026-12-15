@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for the gray shards and straight-edged wedges on burnt ground
-## (card F4b-2; job fire_shards). Actions:
+## (job fire_shards). Actions:
 ##   only {keep}       hides every GeometryInstance3D under the map but those `keep` names:
 ##                     "ground" (the AuthoredTerrain's chunks), "skirt" (its skirt), "rest"
 ##                     (everything else: scatter, props, the fire); `keep` is a list
@@ -12,9 +12,8 @@ extends RefCounted
 ##   debug {view}      the ground shader's code swapped in place for a debug view of its last
 ##                     outputs (DEBUG_VIEWS: lit gray, unlit, the shading normal, the geometric
 ##                     normal, the char's weight, the sim fire bake's albedo tile as RGB: the
-##                     char's weight, the dried band's mix, the scorch (card fire-prod-c4; F4b-5
-##                     read the static bake's first tile), the albedo before the fire, the
-##                     fire's emission), built in memory from
+##                     char's weight, the dried band's mix, the scorch (the bake's first tile),
+##                     the albedo before the fire, the fire's emission), built in memory from
 ##                     authored_ground.gdshaderinc; 0 puts the shader's own code back
 
 const EFFECTS: PackedStringArray = ["ssao_enabled", "ssil_enabled", "ssr_enabled", "sdfgi_enabled"]

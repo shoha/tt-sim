@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Capture reader for pixel parity (ground ship card 3c, jobs/ground_parity.json): compares
+## Capture reader for pixel parity (jobs/ground_parity.json): compares
 ## pairs of same-size captures and says where they differ. Standalone, not a `call` probe:
 ##
 ##   godot --headless --path D:/dev/tabletop/tt-sim

@@ -1,8 +1,7 @@
 extends RefCounted
 
 ## Render-job probe (`call` op): registers the map-building chrome's parts with ui_contrast.gd, so
-## its `measure` reads them off the window (UI mix card 4, ui-mix-build round 2: the probe found no
-## parts on the building screen in round 1). `action`:
+## its `measure` reads them off the window. `action`:
 ## - `register`: forget every entry, then register what map building shows now: each rail disc's
 ##   rim (or the picked disc's ink against the parchment), each disc's glyph, each word under a
 ##   disc, each key chip's letter, the slider tracks of the shown pane, the action pebbles' words
@@ -24,10 +23,10 @@ static func run(base: Node, step: Dictionary) -> String:
 	return "build_contrast: %d parts registered" % count
 
 
-## The card's words (ui-mix-build r4, ruling 8): the title, the tab words, section captions,
-## Small / Large, the lead and captions, the tiles' names, each against its own ground (its rect's
-## median), and the picked swatch's ink ring against the card (held to 4.5:1). A word under the
-## more-below band is written as `faded` (info): it fades on purpose; one above the band is judged.
+## The card's words: the title, the tab words, section captions, Small / Large, the lead and
+## captions, the tiles' names, each against its own ground (its rect's median), and the picked
+## swatch's ink ring against the card (held to 4.5:1). A word under the more-below band is written
+## as `faded` (info): it fades on purpose; one above the band is judged.
 static func _card_words(panel: AuthoringPanel) -> int:
 	var count := 0
 	var band := Rect2()

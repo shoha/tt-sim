@@ -1,6 +1,6 @@
 extends GutTest
 
-## Waterfalls (phase 4c, P4c-3): the curtain, foam ring and mist geometry (WaterFallMesh)
+## Waterfalls: the curtain, foam ring and mist geometry (WaterFallMesh)
 ## over a tier fall and the two hillside falls of a carved ramp, and what the falls add to
 ## the wet dressing (WaterDressing) and the flow bake (WaterFlowBaker) over their footprint.
 
@@ -105,9 +105,9 @@ func test_bottom_row_ends_three_centimeters_under_the_pool() -> void:
 		var fall := _fall_at(falls, bottom)
 		var drop := float(fall.top) - float(fall.bottom)
 		assert_almost_eq(float(deepest_v[bottom]), drop + WaterFallMesh.END_BELOW_M, EPSILON)
-		# The last row reaches the pool, but for the outermost pair of columns: since the crest's
-		# bed stays flat across a narrow channel (WaterCarve.FALL_CREST_TOE_SOFT_M, card
-		# painter-fall-continuity) the curtain is the channel's width, and on a hillside ankle
+		# The last row reaches the pool, but for the outermost pair of columns: the crest's
+		# bed stays flat across a narrow channel (WaterCarve.FALL_CREST_TOE_SOFT_M), so
+		# the curtain is the channel's width, and on a hillside ankle
 		# stream its edge columns land on the plunge pool's bank, held over it, never under the end.
 		var held := 0
 		for i in _of_kind(arrays, WaterFallMesh.KIND_CURTAIN):
@@ -171,7 +171,7 @@ func test_curtain_covers_the_wetted_crest() -> void:
 	)
 
 
-## P4c-6c: COLOR.a carries the fall's wetted crest width (over WIDTH_ENCODE_M) on every
+## COLOR.a carries the fall's wetted crest width (over WIDTH_ENCODE_M) on every
 ## curtain vertex, so the shader can scale its aeration and bite by it; the ring and the mist
 ## keep alpha 1.
 func test_curtain_alpha_encodes_the_crest_width() -> void:
@@ -212,7 +212,7 @@ func test_curtain_alpha_encodes_the_crest_width() -> void:
 
 
 func test_curtain_never_runs_out_along_a_shaved_bank() -> void:
-	# P4c-6: another river's ordinary bank cut (BANK_SLOPE over BANK_REACH_M) can shave the
+	# Another river's ordinary bank cut (BANK_SLOPE over BANK_REACH_M) can shave the
 	# ground beside a fall's channel to a hair under the upper level; the curtain still stops
 	# at the channel's waterline instead of lying along that bank as a white sheet.
 	var doc := _tier_doc()
@@ -248,7 +248,7 @@ func test_curtain_never_runs_out_along_a_shaved_bank() -> void:
 
 
 func test_unreached_rows_stop_just_past_the_carved_foot() -> void:
-	# P4c-6: where the ground past the face never descends to the pool level (the lower course
+	# Where the ground past the face never descends to the pool level (the lower course
 	# bends away from the lip's direction right after the fall), the rows the trace never
 	# reaches sit at most END_PAST_FOOT_M past the carved foot, not along the bank to the end
 	# of the plunge pool.
@@ -352,10 +352,11 @@ func test_rows_and_columns() -> void:
 		assert_true(columns[i + 1] - columns[i] <= WaterFallMesh.COLUMN_M + 1e-6)
 
 
-## Card painter-fall-lip: the wetted width at the lip line is the channel's (to the carve's own
+## The wetted width at the lip line is the channel's (to the carve's own
 ## easing at the waterline), and within 0.15 m of the width a meter upstream, so the pool above
-## runs into the curtain with no notch (it was 74 to 80 percent of the channel, 0.3 m under the
-## pool a meter up, before the fall's crest was deepened, WaterCarve.fall_crest_depth).
+## runs into the curtain with no notch. Without the fall's deepened crest
+## (WaterCarve.fall_crest_depth) it measured 74 to 80 percent of the channel, 0.3 m under the
+## pool a meter up.
 func test_the_wetted_width_at_the_lip_is_the_channels() -> void:
 	for half in [0.55, 1.0, 1.5, 2.0]:
 		var doc := _doc()
@@ -464,7 +465,7 @@ func test_mist_is_three_to_five_packed_billboards_inside_the_grown_bounds() -> v
 			assert_gt(center.y, float(nearest.bottom), "over the pool")
 			assert_true(center.y <= float(nearest.top) + half, "no higher than the lip")
 			if center.y + half <= float(nearest.top):
-				# A low puff: never over the mist height cap (P4c-6c, the clouds hug the pool).
+				# A low puff: never over the mist height cap (the clouds hug the pool).
 				assert_true(
 					(
 						center.y - half * 0.5
@@ -482,8 +483,8 @@ func test_mist_is_three_to_five_packed_billboards_inside_the_grown_bounds() -> v
 		assert_almost_eq(grown.end, bounds.end + Vector3.ONE * margin, Vector3.ONE * 1e-4)
 
 
-## P4c-4: the spray rises from the pool and the lowest third of the face, never higher than
-## MIST_RISE_MAX_M over the pool (P4c-6c: the clouds hug the pool), and a fall at least
+## The spray rises from the pool and the lowest third of the face, never higher than
+## MIST_RISE_MAX_M over the pool (the clouds hug the pool), and a fall at least
 ## MIST_HIGH_MIN_DROP_M high gets exactly one puff near the lip whose top clears the brink.
 func test_mist_stands_at_the_pool_with_one_high_puff_at_the_lip() -> void:
 	var doc := _tier_doc()
@@ -534,7 +535,7 @@ func test_mist_stands_at_the_pool_with_one_high_puff_at_the_lip() -> void:
 
 
 func test_mist_puffs_are_never_wider_than_the_fall() -> void:
-	# P4c-6: on a narrow ankle stream the drop term made puffs wider than the stream, gray
+	# On a narrow ankle stream the drop term alone would make puffs wider than the stream, gray
 	# discs on the grass beside the notch; the half-size is capped by the wetted width.
 	assert_almost_eq(
 		WaterFallMesh.mist_half_size(3.5, 1.1), 0.55, 1e-6, "a 3.5 m ankle fall: half the width"

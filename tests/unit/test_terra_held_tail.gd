@@ -1,5 +1,5 @@
 extends GutTest
-## The held stroke's tail (card terraform-p3-held-path; native terra 19): while a held frame's only
+## The held stroke's tail (native terra 19): while a held frame's only
 ## edit is an append to the sculpt stroke that is the last compose primitive, the compose stage
 ## applies only that frame's dabs over the composed heights it holds, so a held frame's compose
 ## costs its own dabs whatever the stroke's length, a held Smooth's as a held Raise's (the stack

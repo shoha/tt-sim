@@ -1,8 +1,8 @@
 extends GutTest
 
 ## The eye view's off-screen token indicator (TokenEdgeArrows) and the far pin's distance fade
-## (TokenMarkers.eye_pin_fade): the pure rules (card eyepin), the stacking of arrows along the
-## edge, and that pins and arrows are on in the eye view and not in the orbit view.
+## (TokenMarkers.eye_pin_fade): the pure rules, the stacking of arrows along the edge, and that
+## pins and arrows are on in the eye view and not in the orbit view.
 
 const SIZE := Vector2(1000.0, 600.0)
 

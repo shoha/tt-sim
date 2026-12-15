@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for crossings (phase 4b, P4b-1), placed through the
+## Render-job probe (`call` op) for crossings (P4b-1), placed through the
 ## AuthoringEditor crossing API (CrossingEditor.place: a line drawn across water, snapped to the
 ## banks); the Bridge tool (P4b-2) is driven with the driver's `gesture` and `input` ops and
 ## read back here with `list` and `timing`. Positions are world XZ meters. step.action:

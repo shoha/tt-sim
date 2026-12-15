@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the map library's level core (2026-10-09): the import
+## Render-job probe (`call` op) for the map library's level core: the import
 ## check on real exports and an import's offscreen thumbnail under a real renderer, which a
 ## headless GUT run cannot draw. step.action:
 ##   check {paths}        GlbCheck on each path: MB, footprint in m and ft, floor and top,

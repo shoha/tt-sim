@@ -1,11 +1,11 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the ground ship's frame timings (docs/PERFORMANCE.md
+## Render-job probe (`call` op) for the ground look's frame timings (docs/PERFORMANCE.md
 ## "Ground look and grass masses (ground ship, 2026-10-15)"; jobs/ground_timing_build.json and
-## ground_timing_play.json). It runs on main before the ship as well as after it, so the look's
-## parts are reached by node name and dynamic calls (the script parses where GroundLookBake
-## does not exist) and answer "no look bake" there. Pairs with perf.gd (start / stop sampling,
-## info, mem, ground_std, skirt). `action`:
+## ground_timing_play.json). It runs on a checkout without the look bake as well as one with it,
+## so the look's parts are reached by node name and dynamic calls (the script parses where
+## GroundLookBake does not exist) and answer "no look bake" there. Pairs with perf.gd (start /
+## stop sampling, info, mem, ground_std, skirt). `action`:
 ## - `save` (`name`): writes the open authoring map as `_timing_<build>_<name>`, `<build>` being
 ##   `head` where GroundLookBake exists and `base` where it does not, replacing an earlier one.
 ## - `play` / `dress` (`name`): perf.gd's timed `play` and `dress` of that build's level.
@@ -24,10 +24,10 @@ extends RefCounted
 ##   `norim_plain` (both). `tuft`: `on` (the bake binds the grass) or `off` (zone_tuft_strength 0
 ##   on every bound grass material, what a Blender map's grass has). `code`: `new` (the res://
 ##   shaders), `old_ground` / `old_grass` / `old_both` (the ground's or the foliage's include
-##   swapped, through Shader.code, for the one in the pre-ship checkout at `base`, which has no
-##   look path at all). Logs what it set and how many scatter materials draw looked code. An old
-##   code whose include is missing at `base`, or the same as the res:// one, fails the job with an
-##   error and swaps nothing (it once kept the new code, so a parity check passed against itself).
+##   swapped, through Shader.code, for the one in the checkout at `base`, which has no look path
+##   at all). Logs what it set and how many scatter materials draw looked code. An old code whose
+##   include is missing at `base`, or the same as the res:// one, fails the job with an error and
+##   swaps nothing (keeping the new code would make a parity check pass against itself).
 ## - `bake_info`: slots, bake size, bakes so far, the last sync's CPU ms, and timed rebinds of the
 ##   ground and the grass, warm and with the tuft reference cache cleared (the open's cost).
 ## - `rebake`: GroundLookBake.sync(true) now and its CPU ms (wrap it in `record` for its frames).
@@ -41,10 +41,10 @@ extends RefCounted
 ##   cache holds it) drawn once in a 64 px SubViewport; logs get_rid() ms and the ms from there to
 ##   the end of the frame that drew it (wrap it in `record` for the frame times).
 ## - `stamps_fresh`: drops GroundMassStamps' kept materials, so the next restamp makes new ones
-##   and compiles their canvas pipelines, as every restamp did before the optimization card.
+##   and compiles their canvas pipelines (the cost of a restamp without kept materials).
 ## - `restamp`: GroundLookBake._restamp() now (each slot redrawn on the next frame).
 ## - `restamp_remade`: the same with every slot's stamp nodes freed first, so it makes them anew
-##   as every restamp did before restamp-fixed (whose next render dropped them every other time:
+##   (the cost of a restamp that reuses none; the next render then drops them every other time:
 ##   follow it with `rerender` for the bytes those stamps draw).
 ## - `bake_bytes` (`name`): an MD5 of each slot's baked image, read back from the GPU.
 ## - `restamp_none`: every slot's stamps removed and the bake redrawn (the bake with no masses).
@@ -52,7 +52,7 @@ extends RefCounted
 ## - `stamp_info` (`name`): what a restamp would receive now (anchored MultiMeshes, anchors,
 ##   masses) and the masses each slot's stamps drew last.
 ## The ground's shaders swapped by `code` are both variants (plain and looked) of the map's and
-## the skirt's: the optimization card compares them against the include at `base` in one run.
+## the skirt's, so one run compares them against the include at `base`.
 
 const PREFIX := "_timing_"
 const SELF := "res://tools/render_jobs/probes/ground_timing.gd"
@@ -322,7 +322,7 @@ static func _stamp_info(base: Node, label: String) -> String:
 	)
 
 
-## `head` where the look bake exists, `base` on main before the ship.
+## `head` where the look bake exists, `base` where it does not.
 static func _build() -> String:
 	for entry: Dictionary in ProjectSettings.get_global_class_list():
 		if String(entry.get("class", "")) == BAKE_NODE:
@@ -468,11 +468,11 @@ static func _set_look(base: Node, bake: Node, mode: String) -> String:
 	return "look %s (look_present %s)" % [mode, str(present)]
 
 
-## The foliage's and the ground's include, each either the res:// one or the pre-ship one read
-## from `base_dir`, through Shader.code on the shared Shader resources.
+## The foliage's and the ground's include, each either the res:// one or the older one read from
+## `base_dir`, through Shader.code on the shared Shader resources.
 ## An `old_*` code whose include cannot be read at `base_dir`, or reads the same as the res://
 ## one, stops the job with an error (_fail) before anything is swapped: keeping the new code there
-## made a parity check compare the new code with itself and pass.
+## would make a parity check compare the new code with itself and pass.
 static func _set_code(base: Node, code: String, base_dir: String) -> String:
 	var old_grass := code == "old_grass" or code == "old_both"
 	var old_ground := code == "old_ground" or code == "old_both"

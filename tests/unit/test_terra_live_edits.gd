@@ -1,11 +1,11 @@
 extends GutTest
-## Terrain gestures as live edits (card terraform-p2-editor; docs/systems/terraform.md "The
-## editor"): a host and a peer load the same corpus map with the switch on; every gesture, undo and
-## redo on the host crosses as bytes (LiveEditCodec "terra": one side's edits, its ground side and
-## the host's digests) into the peer's LiveEditCodec.Queue, which applies it through
-## TerraEditor.apply_edits. After each the two documents, every checked digest and the two maps'
-## MapFingerprints are equal, and the peer's own check agrees. Malformed ops are refused by the
-## reader, and a "terra_check" op checks the digests alone.
+## Terrain gestures as live edits (docs/systems/terraform.md "The editor"): a host and a peer load
+## the same corpus map with the switch on; every gesture, undo and redo on the host crosses as
+## bytes (LiveEditCodec "terra": one side's edits, its ground side and the host's digests) into
+## the peer's LiveEditCodec.Queue, which applies it through TerraEditor.apply_edits. After each
+## the two documents, every checked digest and the two maps' MapFingerprints are equal, and the
+## peer's own check agrees. Malformed ops are refused by the reader, and a "terra_check" op checks
+## the digests alone.
 
 var _rigs: Array[TerraRig] = []
 

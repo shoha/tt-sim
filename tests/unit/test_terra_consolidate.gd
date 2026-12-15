@@ -1,11 +1,11 @@
 extends GutTest
-## Folding (card terraform-p2-sculpt-kinds, docs/systems/terraform.md "Sculpt kinds and
-## folding"): TerraDerive.consolidate turns a run of sculpt primitives into sculpt rasters
-## (kind 9); the fold, one splice at the run's place, derives within 1e-4 m of the run it
-## replaced, updates equal a fresh build, and the inverse splice undoes it exactly (every digest
-## and the document's). A fold computes the same rasters on a worker thread, refuses a run that is
-## not one, and a 320 ft map with 4096 dabs folded derives in full in about the time of the same map
-## without them (a ratio, headless; both times are printed).
+## Folding (docs/systems/terraform.md "Sculpt kinds and folding"): TerraDerive.consolidate turns a
+## run of sculpt primitives into sculpt rasters (kind 9); the fold, one splice at the run's place,
+## derives within 1e-4 m of the run it replaced, updates equal a fresh build, and the inverse
+## splice undoes it exactly (every digest and the document's). A fold computes the same rasters on
+## a worker thread, refuses a run that is not one, and a 320 ft map with 4096 dabs folded derives
+## in full in about the time of the same map without them (a ratio, headless; both times are
+## printed).
 
 ## A 320 ft map (64 cells).
 const BIG := Vector2i(64, 64)
@@ -171,7 +171,7 @@ func test_a_4096_dab_fold_at_320_ft_derives_in_full_near_the_same_map_without_th
 		)
 		% [best, ref_best, ratio, FOLD_RATIO, FOLD_SLACK_MS]
 	)
-	# A gross regression that slows both derives: about 3x the old 180 ms limit, scaled by the factor.
+	# A gross regression that slows both derives: about 3x 180 ms, scaled by the factor.
 	assert_lt(
 		best,
 		TimingBudget.limit(540.0),

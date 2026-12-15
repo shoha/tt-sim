@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the Building tool's second UI round (topic building_ui2):
-## the palette's chips, the hover card, the hint bar's key caps and the ghost's live note.
+## Render-job probe (`call` op) for the Building tool's palette UI: the palette's chips, the
+## hover card, the hint bar's key caps and the ghost's live note.
 ## step.action:
 ##   chip {id, on}        switches a filter chip on or off as a click does ("clear" clears all).
 ##   hover {ref}          the pointer enters the tile of `ref` (the hover card shows after its delay);

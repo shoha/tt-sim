@@ -1,12 +1,11 @@
 extends RefCounted
 
-## Brush latency probe (card brush-latency, 2026-10-19; notes in
-## D:/dev/tabletop/tt-sim/docs/plans/2026-10-19-brushland/latency.md). Times a brush's scatter
-## regeneration from the press, per 10 m cell: when its generation was bumped (requests), when
-## jobs were taken, canceled and finished, and when rows were applied (provisionally, while
-## the cell is still dirty, or for good). It also counts the rows each apply added and removed,
-## the churn (rows one apply of this watch added and a later one removed), and samples the
-## frame and process time from the press until the scatter settles.
+## Brush latency probe. Times a brush's scatter regeneration from the press, per 10 m cell: when
+## its generation was bumped (requests), when jobs were taken, canceled and finished, and when
+## rows were applied (provisionally, while the cell is still dirty, or for good). It also counts
+## the rows each apply added and removed, the churn (rows one apply of this watch added and a
+## later one removed), and samples the frame and process time from the press until the scatter
+## settles.
 ##
 ## Actions (`action`):
 ##   live   `mode` "on" or "off": AuthoredScatter.live_applies on the authoring scatter (the
@@ -18,18 +17,18 @@ extends RefCounted
 ##          for `seconds` of real time, then writes it resampled to 30 fps as `<name>_<NNN>.png`.
 ##   busy   how many watches and films are still running.
 ##   native `mode` "on" or "off": the native scatter generator, or every job forced to GDScript
-##          (ScatterNative.force_gdscript; card native-scatter); resets its job counts.
+##          (ScatterNative.force_gdscript); resets its job counts.
 ##   counts ScatterNative's jobs by outcome since the last "native".
 ##   mode   `mode` "gdscript" (every job forced to GDScript, lead jobs without ground cover),
-##          "lead" (native, lead jobs without ground cover: card native-scatter's behavior) or
-##          "cover" (native, whole lead jobs: card native-cover); after new_map, since
-##          attach_document sets whole_leads. Optional `interval` and `hold` (ms) set the live
-##          throttle (ScatterRegen.live_interval_msec, live_hold_msec), and `landing` the
-##          landing policy (ScatterApply; card native-cover round 2): "r2" (default), "b<usec>"
-##          or "bnone" for another budget or none, "r1" and "r1u" round 1's landing and rebuild
-##          with and without its one-lead cap, "lead" native-scatter as it was.
-##   motion `mode` "today..." (the grow-in before the arrival motion, ScatterArrival.classic) or
-##          anything else (the arrival motion; card motion).
+##          "lead" (native, lead jobs without ground cover) or "cover" (native, whole lead
+##          jobs); after new_map, since attach_document sets whole_leads. Optional `interval`
+##          and `hold` (ms) set the live throttle (ScatterRegen.live_interval_msec,
+##          live_hold_msec), and `landing` the landing policy (ScatterApply): "r2" (default,
+##          the budgeted landing), "b<usec>" or "bnone" for another budget or none, "r1" and
+##          "r1u" the legacy landing and rebuild with and without its one-lead cap, "lead" the
+##          lead jobs without ground cover under the legacy landing.
+##   motion `mode` "today..." (the classic grow-in, ScatterArrival.classic) or anything else
+##          (the arrival motion).
 ##
 ## A watch also times the ground cover (species of the ground class): its first row, and when
 ## 90 % of the ground rows this watch added and that are there once it settles had appeared
@@ -83,10 +82,10 @@ static func run(root: Node, step: Dictionary) -> String:
 			regen.whole_leads = mode == "cover" and ScatterNative.active()
 			regen.live_interval_msec = int(step.get("interval", ScatterRegen.LIVE_INTERVAL_MSEC))
 			regen.live_hold_msec = int(step.get("hold", ScatterRegen.LIVE_HOLD_MSEC))
-			# Landing policy (card native-cover round 2): "r1" round 1's one lead a frame, "r1u"
-			# round 1 uncapped (both with round 1's rebuild), "r2" round 2 at its budget,
-			# "b<usec>" another budget, "bnone" none, "lead" native-scatter's leads under r2.
-			# "lead": native-scatter as it was (restricted leads, round 1's landing, no cap).
+			# Landing policy: "r1" the legacy landing, one lead a frame, "r1u" the legacy landing
+			# uncapped (both with the legacy rebuild), "r2" the budgeted landing, "b<usec>"
+			# another budget, "bnone" none. "lead": restricted leads (no ground cover) under the
+			# legacy landing, no cap.
 			var landing := String(step.get("landing", "r2"))
 			if landing == "lead":
 				regen.whole_leads = false
@@ -113,8 +112,8 @@ static func run(root: Node, step: Dictionary) -> String:
 				]
 			)
 		"motion":
-			# Card motion: "today" the grow-in before STAGED + LIFE (ScatterArrival.classic), for
-			# the in-run A/B and the side-by-side films; anything else the arrival motion.
+			# "today" the classic grow-in (ScatterArrival.classic), for the in-run A/B and the
+			# side-by-side films; anything else the arrival motion (STAGED + LIFE).
 			ScatterArrival.classic = String(step.get("mode", "arrival")).begins_with("today")
 			return "motion classic %s" % str(ScatterArrival.classic)
 		"busy":
@@ -438,7 +437,7 @@ class Filmer:
 	var scale := 0.8
 	## Read a frame back at most this often (0: every frame). Each read stalls its frame on the
 	## GPU, so filming every frame ran at about 20 ms a frame against 6-9 ms in play; at 30 ms
-	## the frames between reads run at play speed (native-cover round 2).
+	## the frames between reads run at play speed.
 	var gap_msec := 0
 	var brush: BrushTool = null
 	var _start := 0

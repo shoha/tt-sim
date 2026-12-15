@@ -1,8 +1,8 @@
 extends GutTest
-## Never blocking (card terraform-p2-noblock; docs/systems/terraform.md "The editor"): with the
-## switch on, a wall placed while the pad before it still derives, and an undo or a gesture pressed
-## while a landing is pending, never wait for a derive (TerraEditor.waits stays 0, the session is
-## still deriving when the call returns). Each landing lands on its own stage, in order, with the
+## Never blocking (docs/systems/terraform.md "The editor"): with the switch on, a wall placed while
+## the pad before it still derives, and an undo or a gesture pressed while a landing is pending,
+## never wait for a derive (TerraEditor.waits stays 0, the session is still deriving when the call
+## returns). Each landing lands on its own stage, in order, with the
 ## digests a serial run lands on; the final digests and heights equal a fresh build, and a peer
 ## following the entries through bytes ends with the same digests and MapFingerprint.
 

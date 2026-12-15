@@ -1,11 +1,11 @@
 extends GutTest
-## Walls on the terraforming core (card terraform-p2-walls; docs/systems/terraform.md "Tools"):
-## TerraWallSync mirrors the wall list as wall primitives (stone and fence; a street row adds
-## none), and with the switch on every WallEditor edit and its sync's splice are one history
-## group. Over the corpus map (TerraRig): a wall across the hill's slope stands on a pad (H2 level
-## across its footprint within PAD_TOLERANCE_M), one undo takes the wall and its pad back to the
-## digests before, a wall across the river opens there in the derive's walls(), and a peer
-## following the group through bytes ends with the same documents, digests and MapFingerprint.
+## Walls on the terraforming core (docs/systems/terraform.md "Tools"): TerraWallSync mirrors the
+## wall list as wall primitives (stone and fence; a street row adds none), and with the switch on
+## every WallEditor edit and its sync's splice are one history group. Over the corpus map
+## (TerraRig): a wall across the hill's slope stands on a pad (H2 level across its footprint
+## within PAD_TOLERANCE_M), one undo takes the wall and its pad back to the digests before, a wall
+## across the river opens there in the derive's walls(), and a peer following the group through
+## bytes ends with the same documents, digests and MapFingerprint.
 
 ## How level the ground across a wall's footprint must be (meters).
 const PAD_TOLERANCE_M := 0.02

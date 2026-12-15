@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe for the eyelook round (card SR10, docs/plans/2026-11-02-camera):
-## the eye view with avatar tokens in the scene and the hint bar filled, as a player sees them.
+## Render-job probe for the eye view's look: the eye view with avatar tokens in the scene and the
+## hint bar filled, as a player sees them.
 ##   tokens {dir, at, tokens, hints, views}
 ##       `tokens` is [[x, z], ...], `hints` [[key, action], ...], `views` [{name, yaw, pitch}].
 ##       Enters the eye at `at`, spawns an avatar token at each ground point, adds the hints

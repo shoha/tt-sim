@@ -1,13 +1,12 @@
 extends GutTest
-## The small water gaps of the switch-on path (card terraform-p2-gaps; the audit's phase2_parity.md
-## GAP-W1, W4 and P1). Pure: a river released on the core says what the off plan says at its ends
-## (TerraWaterTools.end_hints against WaterEdit.plan_river's hints: a head kept above a lower
-## pond, a tail kept short of lower water). Over the corpus map (TerraRig) with the switch on,
-## through the tool's own calls: a river whose meander runs past the east edge and back lands, its
-## water stays on the map and the map equals a fresh build; a pond painted across the map edge
-## solves a level no higher than its rim on the map, and one beside the main river's banks solves
-## and keeps the river; each equals a fresh build. The bank pond is held by its carved rim (GAP-P2:
-## the native pond solve reads the rim as the rivers beside it carve it).
+## The small water gaps of the switch-on path. Pure: a river released on the core says what the
+## off plan says at its ends (TerraWaterTools.end_hints against WaterEdit.plan_river's hints: a
+## head kept above a lower pond, a tail kept short of lower water). Over the corpus map (TerraRig)
+## with the switch on, through the tool's own calls: a river whose meander runs past the east edge
+## and back lands, its water stays on the map and the map equals a fresh build; a pond painted
+## across the map edge solves a level no higher than its rim on the map, and one beside the main
+## river's banks solves and keeps the river; each equals a fresh build. The bank pond is held by
+## its carved rim (the native pond solve reads the rim as the rivers beside it carve it).
 
 ## Layout lines (meters on the corpus's 61 m drawing; the east and north edges at 61 and 0).
 const MEANDER := [
@@ -150,8 +149,8 @@ func test_a_pond_across_the_edge_and_one_beside_the_banks_hold_their_level() -> 
 			)
 		)
 		_assert_equals_build(rig, what + " pond")
-		# GAP-P2 (phase2_parity.md; fixed by card terraform-p3-water): a pond whose outline crosses a
-		# river's bank is held by its rim as the river carves it (pond_carved_level), not by H0's.
+		# A pond whose outline crosses a river's bank is held by its rim as the river carves it
+		# (pond_carved_level), not by H0's.
 		assert_lte(level, float(rim.low) + RIM_SLACK_M, what + ": no higher than its dry rim")
 	var main := rig.prim_of(TerraCore.RIVER, 0)
 	var kept := 0
@@ -196,7 +195,7 @@ func _pond_level(rig: TerraRig, id: int) -> float:
 func _rim(rig: TerraRig, id: int, level: float) -> Dictionary:
 	var prim := (rig.doc.terra as TerraDoc).find(id)
 	var data: PackedFloat32Array = prim.data
-	# A dabbed pond (the tool's, card water-data-model) has no outline: its wet dabs traced.
+	# A dabbed pond (the tool's) has no outline: its wet dabs traced.
 	var outline := (
 		PondOutline.trace(data.slice(1))
 		if int(prim.kind) == TerraCore.POND_DABS

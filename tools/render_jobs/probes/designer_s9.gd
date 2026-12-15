@@ -1,8 +1,9 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the biome designer's step S9: seasons, the A/B view, the
-## ground look editor and the locks (tools/render_jobs/probes/designer.gd holds the S8a actions;
-## the designer must be open, `wait_ready` after the call that opens it).
+## Render-job probe (`call` op) for the biome designer's step S9 (docs/systems/biome_designer.md):
+## seasons, the A/B view, the ground look editor and the locks
+## (tools/render_jobs/probes/designer.gd holds the S8a actions; the designer must be open,
+## `wait_ready` after the call that opens it).
 ## step.action:
 ##   add_season {id}                   adds a season to the biome (DesignerSeasonEdits).
 ##   season {id}                       the map shows that season (session.set_season).

@@ -7,7 +7,7 @@ extends RefCounted
 ##   report            every WorldEnvironment's glow as Godot holds it, and the renderer
 ##   variant {variant, preset}  the glow alone switched in place on the live Environment, for an
 ##                     in-run A/B (job fire_c7b_glow): new (EnvironmentGlow, the game's own), old
-##                     (main's glow before card C5b: the preset's intensity, strength and bloom over
+##                     (the earlier glow: the preset's intensity, strength and bloom over
 ##                     Godot's Environment defaults for the rest) or off; `preset` names the
 ##                     environment the shot key applied ("" the level's own, with its overrides),
 ##                     and a "#2" suffix on the variant is ignored (palindrome windows);
@@ -120,7 +120,7 @@ static func _variant(base: Node, spec: String, preset: String) -> String:
 			var glow_ref := EnvironmentPresets.glow_reference(preset, map_defaults)
 			EnvironmentGlow.apply(env, config, glow_ref)
 		"old":
-			# What _apply_config_to_environment set before card C5b; the rest Godot's defaults.
+			# The earlier glow settings of _apply_config_to_environment; the rest Godot's defaults.
 			var defaults := Environment.new()
 			env.glow_enabled = bool(config.get("glow_enabled", false))
 			env.glow_intensity = float(config.get("glow_intensity", 0.8))

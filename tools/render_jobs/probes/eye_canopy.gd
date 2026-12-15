@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the eye view's foliage fade (card eyecanopy). It stands the real EyeView
+## Render-job probe for the eye view's foliage fade. It stands the real EyeView
 ## where a still needs it; the job takes the capture. Steps (`op: call`, script this file);
 ## `at` ([x, z]) is the eye spot of the map, given with the first step:
 ##   {action: "tree", d, pitch}         the tree nearest `at`: the eye `d` meters from its trunk
@@ -169,8 +169,8 @@ static func _ghost_still(base: Node, gm: GameMap, cc: CameraController, step: Di
 
 
 ## A plank 14 m tall (from 2 m below `ground_y`, to cover a slope), `width` wide and 0.5 m thick
-## across `dir`, standing at `xz` in the map container (`occl` is ignored since the per-token
-## occlusion fade was removed).
+## across `dir`, standing at `xz` in the map container (`occl` is ignored: there is no per-token
+## occlusion fade).
 static func _plank(
 	gm: GameMap, xz: Vector2, ground_y: float, dir: Vector2, step: Dictionary
 ) -> MeshInstance3D:

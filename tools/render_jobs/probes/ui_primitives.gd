@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for UI captures: the primitive fixes of card U1
+## Render-job probe (`call` op) for UI captures: the UI primitives
 ## (jobs/ui_primitives_look.json) and the UI tour (jobs/ui_tour.json), which takes every top
 ## screen at each window size for the tt-sim-ui-critic agent. The tour's session screens (the
 ## room, the host's pause row) are staged by ui_room.gd, and the title's Play together card and
@@ -112,7 +112,7 @@ static func run(base: Node, step: Dictionary) -> String:
 			var menu := _menu(base)
 			if menu == null:
 				return "settings not open"
-			# One pick since board item 103 ("A: ink pill"): the step only reports it.
+			# The section pick is the ink pill alone: the step only reports it.
 			return "section pick PILL (%s)" % menu.section_rail.selected
 		"save":
 			return _save(base, step)
@@ -133,7 +133,8 @@ static func _settings(base: Node, step: Dictionary) -> String:
 	if menu == null:
 		menu = UIManager.open_settings() as SettingsMenu
 	var section := String(step.get("section", ""))
-	# Jobs written before the mix's six sections name the old ones (Graphics, Grid, Audio ...).
+	# A job file may name a former section (Graphics, Grid, Audio ...); SettingsSpec maps it to
+	# the rail's current one.
 	section = SettingsSpec.RENAMED.get(section, SettingsSpec.MERGED.get(section, section))
 	if not section.is_empty():
 		menu.section_rail.select(StringName(section))
@@ -346,7 +347,7 @@ static func _sky_change(base: Node) -> String:
 	return "fog %s, Defaults shown %s" % [check.button_pressed, clear.visible]
 
 
-## Picks on the Weather pane the way its chips do (card wind_de): `preset` (a strength chip),
+## Picks on the Weather pane the way its chips do: `preset` (a strength chip),
 ## `dir` (a compass id such as "nw" or "auto"), `reroll` (true presses New gust pattern). The
 ## Visuals drawer must be open on Weather.
 static func _wind_pick(base: Node, step: Dictionary) -> String:

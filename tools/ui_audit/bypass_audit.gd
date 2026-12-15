@@ -99,7 +99,7 @@ static func rises(current: Dictionary, baseline: Dictionary) -> PackedStringArra
 	return out
 
 
-## One line per file and rule now below its baseline: entries a card can lower. Pure.
+## One line per file and rule below its baseline: entries whose baseline can be lowered. Pure.
 static func falls(current: Dictionary, baseline: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	for file in _sorted(baseline.keys()):

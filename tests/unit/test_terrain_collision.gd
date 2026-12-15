@@ -1,13 +1,13 @@
 extends GutTest
 
-## TerrainCollision (card authcollide): the tile layout (square tiles that chain over the grid,
-## the last on each axis ending on the edge), which tiles an edit marks, and the contract that
-## made the tiles safe: after random sculpt strokes that only mark the tiles they touched, rays
-## hit the tiled collision where they hit one HeightMapShape3D over the whole grid (the collision
-## before tiles), on a grid of vertical rays through every tile border and shared corner and on
-## slanted camera-like rays, for a square and an oblong map (overlapping last tiles). Every
-## vertical ray hits the tiles; the whole shape of the oblong map (Jolt's triangle-mesh fallback
-## for a non-square heightfield) let 40 of them through on two sample rows (measured 2026-11-08).
+## TerrainCollision: the tile layout (square tiles that chain over the grid, the last on each axis
+## ending on the edge), which tiles an edit marks, and the contract that makes the tiles safe:
+## after random sculpt strokes that only mark the tiles they touched, rays hit the tiled collision
+## where they hit one HeightMapShape3D over the whole grid (the collision before tiles), on a grid
+## of vertical rays through every tile border and shared corner and on slanted camera-like rays,
+## for a square and an oblong map (overlapping last tiles). Every vertical ray hits the tiles; the
+## whole shape of the oblong map (Jolt's triangle-mesh fallback for a non-square heightfield) let
+## 40 of them through on two sample rows.
 
 const GRASS := "grass"
 ## Jolt stores a heightfield's samples quantized against each shape's own height range, so a
