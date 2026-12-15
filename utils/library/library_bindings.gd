@@ -4,10 +4,8 @@ extends RefCounted
 ## The named things game code needs from a content library (design doc 2.7.3 and 2.8): the
 ## surface fire leaves, the biome a fire turns a forest into, the surfaces crossings are built
 ## of, the Paint tool's first surface, the water bed and shore, the New map dialog's first
-## biome. They used to be constants in fire_sweep.gd, authored_crossings.gd, authoring_panel.gd,
-## ground_palette.gd and new_map_dialog.gd; those constants stay as the legacy values and are
-## this class's DEFAULTS, so a game with no content library, or a library that binds nothing,
-## behaves exactly as before.
+## biome. Each binding's DEFAULT is the legacy value the game uses with no library, so a game
+## with no content library, or a library that binds nothing, behaves as the legacy game did.
 ##
 ## A library names bindings in library.json `bindings` ({"fire": {"ash_surface": "ash"}}) and
 ## `default_biome`. LibraryRegistry.apply flattens them to runtime names (a surface the library
@@ -47,7 +45,7 @@ static func value(key: String) -> String:
 	return default_of(key)
 
 
-## The legacy default of `key` (what the game did before bindings existed).
+## The legacy default of `key` (what the game does when nothing binds it).
 static func default_of(key: String) -> String:
 	return String((TABLE.get(key, {}) as Dictionary).get("default", ""))
 

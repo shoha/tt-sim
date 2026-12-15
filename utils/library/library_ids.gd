@@ -2,12 +2,12 @@ class_name LibraryIds
 extends RefCounted
 
 ## The id grammar of the content library and the one mapping from library-level ids to the
-## runtime ids the palette, the map document and the scatter code use (design doc 2.4 and the
-## S0 probe P4/P5). Pure and static.
+## runtime ids the palette, the map document and the scatter code use (design doc 2.4). Pure and
+## static.
 ##
 ## Runtime ids: the core library keeps today's ids unchanged (`savanna_summer_s1`, assets
 ## `savanna_summer_s1/Tree_Acacia_v0`) so every saved map keeps opening; any other library is
-## prefixed `<lib>__<biome>_<season>_s<seed>`. Rules the S0 probes established:
+## prefixed `<lib>__<biome>_<season>_s<seed>`. Rules:
 ## no `/` inside a library id, biome name or local asset id (an asset id has exactly one slash,
 ## and the biome is read back as the part before it); no `__` in a library id or biome name (it
 ## separates the library); the whole asset id stays under PaletteLibrary.MAX_ID_LENGTH; and

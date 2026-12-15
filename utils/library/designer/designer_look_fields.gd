@@ -1,7 +1,7 @@
 class_name DesignerLookFields
 extends RefCounted
 
-## The fields of the ground look the designer's editor offers (step S9), grouped as the contract
+## The fields of the ground look the designer's editor offers, grouped as the contract
 ## groups them (GroundLook.BASE is the full table; docs/ASSET_PIPELINE.md section 9 says what each
 ## does). The editor builds its rows from this table: a field has a `kind` (`number`, `triple`,
 ## three numbers, `color`, a linear RGB color, or `colors`, the zone colors), the slider's `low`,

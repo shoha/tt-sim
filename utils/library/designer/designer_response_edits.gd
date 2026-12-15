@@ -1,7 +1,7 @@
 class_name DesignerResponseEdits
 extends RefCounted
 
-## The terrain-response edits of the biome designer (step S12 in the editor): a rule's
+## The terrain-response edits of the biome designer: a rule's
 ## `response` curves (slope, height, wet) and its `slope_min_deg`, as commands on a
 ## BiomeDesignerModel. Static functions over the model so the model keeps one class's worth of
 ## public methods and no reference cycle; the curve rules themselves are ResponseCurve's.

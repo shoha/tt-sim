@@ -433,9 +433,9 @@ static func _check_stats(library: Dictionary, result: Dictionary, warnings: Arra
 # ---- biomes/*.json ----
 
 
-## `def` (a parsed biome-def) with the keys its rules spelled the British way before 2026-12-14
-## renamed (in place; returned): `keep_colour` -> `keep_color`, in every rule, in a rule's own
-## season overrides and in each season's rule overrides. A rule that has both keeps `keep_color`.
+## `def` (a parsed biome-def) with the keys its rules spell the British way renamed (in place;
+## returned): `keep_colour` -> `keep_color`, in every rule, in a rule's own season overrides and in
+## each season's rule overrides. A rule that has both keeps `keep_color`.
 static func with_current_keys(def: Dictionary) -> Dictionary:
 	var overrides: Array[Dictionary] = []
 	for rule: Variant in def.get("rules", []) if def.get("rules") is Array else []:
@@ -605,7 +605,7 @@ static func check_rule_values(
 	_check_habit(rule.get("habit"), label, errors, warnings)
 
 
-## A rule's `response` (S12): an object of axis -> curve; a malformed curve is an error (an
+## A rule's `response`: an object of axis -> curve; a malformed curve is an error (an
 ## authored library fails loudly), an unknown axis a warning, and an axis this build does not
 ## evaluate yet (LibraryContracts.RESPONSE_UNSUPPORTED) a warning too.
 static func _check_response(

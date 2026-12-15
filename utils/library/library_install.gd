@@ -169,8 +169,8 @@ static func _check_identity(card: Dictionary) -> void:
 		if order <= 0:
 			card["relation"] = RELATION_NEWER
 	elif order < 0:
-		# Owner decision 2026-10-25: a file older than the installed copy is refused, not offered
-		# as a replacement; the player removes the installed one first if they want it back.
+		# A file older than the installed copy is refused, not offered as a replacement; the
+		# player removes the installed one first if they want it back.
 		errors.append(downgrade_refusal(String(card["version"]), String(existing["version"])))
 
 

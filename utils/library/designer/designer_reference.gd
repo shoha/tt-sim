@@ -1,7 +1,7 @@
 class_name DesignerReference
 extends RefCounted
 
-## What the designer's A/B view can compare the draft with (step S9): the SAVED version of the
+## What the designer's A/B view can compare the draft with: the SAVED version of the
 ## same biome (the draft as last saved, compiled under a runtime id of its own so both stand in the
 ## palette at once), another SEASON of the draft, or ANOTHER BIOME of any served library. A
 ## reference is a Dictionary {kind ("saved", "season", "biome"), label, runtime (the palette biome

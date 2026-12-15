@@ -2,8 +2,8 @@ class_name SurfaceWait
 extends RefCounted
 
 ## Work a panel does with library surface maps once the prebake lane has them, so building a
-## panel never bakes in its own frame (card authbake: the authoring open's first frame baked the
-## nine biome tiles' ground albedos, 2.7 to 2.8 s on a cold cache, perfaudit sysbake).
+## panel never bakes in its own frame (baking the nine biome tiles' ground albedos in the
+## authoring open's first frame takes 2.7 to 2.8 s on a cold cache).
 ##
 ## A caller names the maps its work reads (palette-relative paths) and hands over the work. The
 ## maps are queued on the lane (SurfaceStore.prebake_paths); while any of them is queued or
@@ -16,9 +16,9 @@ extends RefCounted
 ## Start-up code reaches it by path (SURFACE_WAIT, load() on first use), not by class name, so the
 ## start-up script graph does not grow (test_boot_graph.gd).
 
-## False runs every piece of work at once, its bakes in the caller's frame as before card
-## authbake: the performance harness's in-run A/B switch (perfaudit_system.gd `prebake`
-## "nopanel"). A disabled lane (SurfaceStore.prebake_enabled) does the same.
+## False runs every piece of work at once, its bakes in the caller's frame: the performance
+## harness's in-run A/B switch (perfaudit_system.gd `prebake` "nopanel"). A disabled lane
+## (SurfaceStore.prebake_enabled) does the same.
 static var enabled: bool = true
 ## [{root, relatives, work}] waiting, oldest first.
 static var _waiting: Array[Dictionary] = []
@@ -45,7 +45,7 @@ static func call_when_ready(
 
 ## Runs `work` (func() -> void) in a later frame, within that frame's budget, behind the work
 ## already waiting: a picture painted from the maps' files (SurfaceStore.picture_image, which
-## never bakes) still costs a few ms, so a panel of them spreads over frames (card coldopen).
+## never bakes) still costs a few ms, so a panel of them spreads over frames.
 ## Runs it at once when not enabled.
 static func later(work: Callable) -> void:
 	if not enabled:

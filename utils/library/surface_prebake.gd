@@ -1,10 +1,10 @@
 class_name SurfacePrebake
 extends RefCounted
 
-## The worker lane that bakes library surface maps ahead of their first use (perf card sysbake),
-## so a map load's ground finds them in SurfaceStore's memory instead of decoding, compressing
-## and caching them on the main thread: about 200 ms per BC7 albedo, which made 2.4 to 2.9 s
-## frames on a cold cache (perfaudit sysopen).
+## The worker lane that bakes library surface maps ahead of their first use, so a map load's
+## ground finds them in SurfaceStore's memory instead of decoding, compressing and caching them
+## on the main thread: about 200 ms per BC7 albedo, which makes 2.4 to 2.9 s frames on a cold
+## cache.
 ##
 ## A load names the surfaces it is about to draw (SurfaceStore.prebake); each map not in memory
 ## becomes a job, and ONE task on WorkerThreadPool works the jobs in order: the cache file when it
@@ -17,17 +17,16 @@ extends RefCounted
 ## One compression at a time, process wide: a compression already spreads over every pool thread,
 ## so the lane is a single task, and SurfaceStore.compress_lock, which load_map holds around a
 ## bake, keeps a main-thread bake from overlapping the lane's. This is for load, not for
-## determinism: card bakedet found that serial bakes differ too (the sysbake probe's "concurrent
-## compression" reading was this same noise, which is rare: about 1 bake in 100).
+## determinism: serial bakes differ too (a rare noise, about 1 bake in 100; SurfaceBake.bake).
 ##
-## A map asked for before the lane reached it leaves the queue (the main thread bakes it, as it
-## always did); one the lane is baking is waited for by polling. Never wait on the lane with
+## A map asked for before the lane reached it leaves the queue (the main thread bakes it); one
+## the lane is baking is waited for by polling. Never wait on the lane with
 ## WorkerThreadPool.wait_for_task_completion before it is done: a main thread blocked that way on
-## bake tasks hung for minutes (probe sysbake).
+## bake tasks hangs for minutes.
 ##
 ## The queue is ordered by priority (SurfaceStore.PRIORITY_*: lower first), first come first
 ## served within one, so the maps a load waits for under its sheet pass the pictures a panel
-## asked for, and those pass the ones it only warms ahead (card authbake). A job queued again at
+## asked for, and those pass the ones it only warms ahead. A job queued again at
 ## a higher priority moves up; the one baking is never interrupted.
 
 enum State { QUEUED, RUNNING, DONE }

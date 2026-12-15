@@ -8,32 +8,32 @@ extends RefCounted
 ##
 ## A set is `surfaces/<name>/{albedo,normal,orm,height}.<webp|png>` plus `surface.json`. Each map
 ## is a lossless (or lossy) WebP or an 8- or 16-bit PNG; when a folder holds both for one kind the
-## WebP is used (MAP_EXTENSIONS is the order). Core ships lossless WebP (card texwebp, 2026-11-09:
-## the same decoded 8-bit pixels as its old PNGs, 102 MB less download); user libraries may keep
-## PNG. A 16-bit PNG decodes to 8 bits, so 16 bits never reach the bake. The bake gives
-## each map the format and mip chain the editor import gives the installed palette's surfaces
-## (measured 2026-10-24 on Godot 4.7.2 against ash, cliff and grass_savanna): albedo BPTC
+## WebP is used (MAP_EXTENSIONS is the order). Core ships lossless WebP (the same decoded 8-bit
+## pixels as its PNG form, 102 MB less download); user libraries may keep PNG. A 16-bit PNG
+## decodes to 8 bits, so 16 bits never reach the bake. The bake gives each map the format and
+## mip chain the editor import gives the installed palette's surfaces (measured on Godot 4.7.2
+## against ash, cliff and grass_savanna): albedo BPTC
 ## (BC7, format 22) from sRGB, normal RGTC (BC5, format 21) renormalized on the mips, ORM S3TC
 ## (BC1, format 17) from RGB, height L8; every map with a full mip chain. Normal, ORM and height
 ## are byte-identical to the import; albedo is the same format with a handful of block bytes
 ## different (the import's BC7 encoder and ours disagree on a few ties), decoding to the same
-## 8-bit colors. S0 had ORM at GENERIC source, which picks RGTC for an ORM whose blue is empty
-## (format 21): the source must be sRGB (or channels RGB) to match the import.
+## 8-bit colors. An ORM at GENERIC source picks RGTC when its blue is empty (format 21): the
+## source must be sRGB (or channels RGB) to match the import.
 ##
-## Only an editor binary can compress (card exportbake, 2026-11-09): Godot registers its BC, BPTC,
-## ETC and ASTC compressors in editor builds only, so in an exported game every Image.compress
-## returns ERR_UNAVAILABLE and logs an error (4.7.2 debug template, headless and windowed). There
-## the bake makes the same maps uncompressed instead (fallback_format_of: albedo and ORM RGBA8,
-## normal RG8, the channels BC5 keeps, height L8, full mip chains), which the cache keeps like any
-## bake. Core never gets there in an export: the export plugin (addons/surface_bake_export) ships
-## its BC maps in the pack (SurfaceCache.shipped_root); a user library's maps do.
+## Only an editor binary can compress: Godot registers its BC, BPTC, ETC and ASTC compressors in
+## editor builds only, so in an exported game every Image.compress returns ERR_UNAVAILABLE and
+## logs an error (4.7.2 debug template, headless and windowed). There the bake makes the same
+## maps uncompressed instead (fallback_format_of: albedo and ORM RGBA8, normal RG8, the channels
+## BC5 keeps, height L8, full mip chains), which the cache keeps like any bake. Core never gets
+## there in an export: the export plugin (addons/surface_bake_export) ships its BC maps in the
+## pack (SurfaceCache.shipped_root); a user library's maps do.
 ##
-## One encoder in every run (card painter-surface-cache, 2026-11-21): where a RenderingDevice
-## exists (a windowed run, the editor) Godot 4.7 compresses BC1 and BC5 on the GPU (Betsy) unless
-## GPU_SETTING is off; a headless run (GUT, CI's export, --import) has none and compresses on the
-## CPU. The two give different bytes for every normal and ORM map (39 of 39 core sets each; BC7
-## albedo has no GPU encoder), about one level apart once decoded, so a user folder's ground and
-## walls depended on which kind of run baked its cache first. project.godot turns GPU_SETTING off:
+## One encoder in every run: where a RenderingDevice exists (a windowed run, the editor) Godot 4.7
+## compresses BC1 and BC5 on the GPU (Betsy) unless GPU_SETTING is off; a headless run (GUT, CI's
+## export, --import) has none and compresses on the CPU. The two give different bytes for every
+## normal and ORM map (39 of 39 core sets each; BC7 albedo has no GPU encoder), about one level
+## apart once decoded, so a user folder's ground and walls would depend on which kind of run baked
+## its cache first. project.godot turns GPU_SETTING off:
 ## every run takes the CPU encoder, whose normal and ORM bytes then match headless and windowed
 ## exactly, and which was also faster here (39 sets: 1.15 s against 1.74 s for normal plus ORM).
 
@@ -317,12 +317,12 @@ static func extension_of(files: Dictionary, kind: String) -> String:
 ## empty or over the size cap. A new Image; `image` is left as it was. Where nothing can compress
 ## (can_compress) the same mip chain in fallback_format_of(kind), without calling a compressor.
 ##
-## Not bit-reproducible (card bakedet, 2026-11-09): the BC7 compressor (Image.compress, cvtt) bakes
-## the same input to different bytes about 1 time in 100 for ash albedo, on the main thread, on one
-## worker, serial or beside other work. The differing blocks are flat ones that two modes (6 and
-## 3) encode equally well; the choice moves from run to run, and with the pool limited to one
-## thread it moves with the thread that runs the bake (main and pool thread give two different,
-## each stable, results). Decompressed, the maps differ by 0 to 2 levels in a handful of blocks.
+## Not bit-reproducible: the BC7 compressor (Image.compress, cvtt) bakes the same input to
+## different bytes about 1 time in 100 for ash albedo, on the main thread, on one worker, serial
+## or beside other work. The differing blocks are flat ones that two modes (6 and 3) encode
+## equally well; the choice moves from run to run, and with the pool limited to one thread it
+## moves with the thread that runs the bake (main and pool thread give two different, each
+## stable, results). Decompressed, the maps differ by 0 to 2 levels in a handful of blocks.
 ## So compare two bakes by their decompressed pixels, never by their bytes.
 static func bake(image: Image, kind: String) -> Image:
 	if image == null or image.is_empty() or image.is_compressed():

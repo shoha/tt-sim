@@ -1,7 +1,7 @@
 class_name DesignerSplit
 extends RefCounted
 
-## The painting behind the designer's A/B view (step S9): ONE map, two biomes. The proving ground
+## The painting behind the designer's A/B view: ONE map, two biomes. The proving ground
 ## is painted with the draft in biome slot 1 on one side of a line and the reference in slot 2 on
 ## the other, so the real scatter solver, the real ground (each biome's own surfaces, accents and
 ## look) and the real renderer draw both, from the same terrain, seed and camera. The line is the

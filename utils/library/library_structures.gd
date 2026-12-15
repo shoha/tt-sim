@@ -1,7 +1,7 @@
 class_name LibraryStructures
 extends RefCounted
 
-## The `structures/` kind of a content library (card S3, docs/systems/structures.md and
+## The `structures/` kind of a content library (docs/systems/structures.md and
 ## docs/systems/library.md "Structures"): `structures/index.json` lists the building recipes a
 ## library offers, `structures/<id>.structure.json` is each one's procgen graph document, and
 ## `thumbnails/structures/<id>.jpg` its palette tile. Pure: it is handed texts and file lists (the
@@ -48,7 +48,7 @@ const TILE_ZOOM_PER_HEIGHT_M := 1.9
 const TILE_WINDMILL_ZOOM_FACTOR := 1.45
 ## Structures whose wall height says little about how tall they stand (a cone or a hat over a low
 ## wall, a hut lifted on posts) or how wide they read (a big drum): the factor their tile's framing
-## is scaled by (world_look, 2026-10-30: measured from the first round of the 14 world tiles).
+## is scaled by (measured from the 14 world tiles).
 const TILE_ZOOM_FACTORS: Dictionary = {
 	"trullo": 1.45,
 	"mushroom_cottage": 1.1,

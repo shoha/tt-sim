@@ -1,7 +1,7 @@
 class_name LibraryWriter
 extends RefCounted
 
-## Writes the files the biome designer changes (step S8a): a library's biome-def and lock file,
+## Writes the files the biome designer changes: a library's biome-def and lock file,
 ## and the new collection "Duplicate as new collection" makes. The one place besides the
 ## importer that creates library files; it never touches a GLB, a surface or a catalog of an
 ## existing library. Only a user library (Paths.LIBRARIES_DIR) and the developer-override folder

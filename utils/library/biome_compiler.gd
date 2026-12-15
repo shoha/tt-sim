@@ -6,16 +6,16 @@ extends RefCounted
 ## table of a palette.json, one palette biome per season, in the same dictionaries a treecube or
 ## plantgen package carries, plus the authoring fields `role`, `habit`, `weight` and `library`
 ## on a rule and `library` on a biome. validate_palette keeps `role`, `habit` and `weight` of a
-## rule since S2 (PaletteValidator._library_fields; the scatter code reads `habit` through
-## ScatterGround.habit_of) and still drops `library` silently: each new field is whitelisted in
-## the step that makes the scatter code read it.
+## rule (PaletteValidator._library_fields; the scatter code reads `habit` through
+## ScatterGround.habit_of) and drops `library` silently: a field is whitelisted there only
+## when the scatter code reads it.
 ##
 ## This build compiles the minimal subset (design doc 6.1): rules select assets by explicit
 ## `query.match[].ref` only, numbers are explicit (a missing density takes the class default
-## times `density_factor`), seasons are expanded with their overrides (BiomeSeasons, S9: the
+## times `density_factor`), seasons are expanded with their overrides (BiomeSeasons: the
 ## ground, the ground look, the density scale and per-rule fields by season), surfaces are the base
 ## palette's names (`surfaces: legacy`) or, with `surfaces: library`, resolved against the
-## library's own surfaces/ folder first (S3; resolve_surface). Pure: no files, no scene tree.
+## library's own surfaces/ folder first (resolve_surface). Pure: no files, no scene tree.
 ## Asset `file` values stay library-relative (the palette contract); `paths` carries the
 ## absolute file of each asset, joined from the library folder, never the other way round.
 
@@ -453,7 +453,7 @@ static func _compile_rule(
 	for field: String in ["avoid_bare", "keep_color"]:
 		if raw.has(field) and raw[field] != null:
 			rule[field] = raw[field]
-	# Terrain response (S12): carried only when the rule has it, so legacy rules compile as before.
+	# Terrain response: carried only when the rule has it, so legacy rules compile as before.
 	for field: String in ["slope_min_deg", "response"]:
 		if raw.has(field) and raw[field] != null:
 			rule[field] = _copy(raw[field])

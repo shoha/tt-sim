@@ -5,15 +5,15 @@ extends RefCounted
 ## module that scans folders or reads library files: LibraryReader, BiomeCompiler, LibraryIds,
 ## LibraryResolver and LibraryContracts take text and dictionaries.
 ##
-## Sources, in load order (step S4):
+## Sources, in load order:
 ## - `res://libraries/*/`: the OFFICIAL libraries that ship with the game. `official` is derived
 ##   from this location alone and never read from a library file.
 ## - `user://libraries/*/`: the libraries the user imported.
 ## - the DEVELOPER override: one folder from settings.cfg `[library] dev_path`, or set for a run
 ##   by set_dev_override(), laid over everything else and replacing biomes of the same runtime
-##   id, as the override always did. Off by default.
+##   id. Off by default.
 ## The folder name of an official or user library must equal its id. `core` is the game's own
-## library and an ordinary folder, `res://libraries/core` (step S10): official by location, listed
+## library and an ordinary folder, `res://libraries/core`: official by location, listed
 ## in the manager as "Built in" and not removable, served first, and what `dependencies:
 ## [{"id": "core", "version": "^1.0"}]` resolves against. Its files ship in the pack as raw files
 ## (`importer="keep"` sidecars), so core, user libraries and the developer override share one
@@ -83,9 +83,9 @@ static var _scanned: bool = false
 static var _seen_signature: String = ""
 
 
-## Where the earlier, session-only cache of libraries received from a host lived: a dot folder of
-## the user root that no scan reads. Only LibraryFromHost.migrate_received looks at it now, once,
-## to adopt what a session left there; a collection a host sends is an ordinary user library.
+## Where a session-only cache of libraries received from a host was kept: a dot folder of the
+## user root that no scan reads. Only LibraryFromHost.migrate_received looks at it, once, to
+## adopt what a session left there; a collection a host sends is an ordinary user library.
 static func legacy_received_root() -> String:
 	return user_root.path_join(".received")
 
@@ -190,9 +190,9 @@ static func config_signature() -> String:
 ## A cheap fingerprint of the libraries on disk: the folder names under the user and official
 ## roots (a collection a host sent is a folder of the user root) and each user folder's
 ## library.json and catalog modified times, one directory listing per root and two stat calls per
-## folder, no file is read. The manager compares it with the last
-## one when it opens, when the window regains focus and on Refresh, and rescans only when it
-## differs: nothing watches the disk in the background (owner, 2026-10-25: wary of file watches).
+## folder, no file is read. The manager compares it with the last one when it opens, when the
+## window regains focus and on Refresh, and rescans only when it differs: nothing watches the
+## disk in the background (a file watch is avoided on purpose).
 ## The official root is `res://`, which does not change at run time, so it adds names only.
 static func disk_signature() -> String:
 	var parts := PackedStringArray()
@@ -800,7 +800,7 @@ static func _serve_surfaces(root: String, entry: Dictionary, compiled: Dictionar
 	)
 
 
-# ---- the biome designer (S8a) ----
+# ---- the biome designer ----
 
 
 ## Whether the biome designer may write the biomes of library `library_id` served from `source`:

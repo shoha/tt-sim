@@ -53,7 +53,7 @@ const SURFACE_WAIT := "res://utils/library/surface_wait.gd"
 ## "<root>|<palette-relative path>" -> {surface: runtime name, kind}.
 static var _paths: Dictionary = {}
 ## "<root>|<palette-relative path>" -> the absolute JPG or PNG of a library biome's own thumbnail
-## (S4), read as an image and never as a resource, at most MAX_THUMB_BYTES and MAX_THUMB_PX.
+## read as an image and never as a resource, at most MAX_THUMB_BYTES and MAX_THUMB_PX.
 static var _thumbs: Dictionary = {}
 ## Runtime surface name -> {library, name, info, dir}.
 static var _surfaces: Dictionary = {}
@@ -76,7 +76,7 @@ static var compress_lock := Mutex.new()
 ## False turns prebake() into a no-op (every map bakes where it is first asked for): the
 ## performance harness's in-run A/B switch (perfaudit_system.gd `prebake`).
 static var prebake_enabled: bool = true
-## The open trace's step timers (OpenTrace, card coldopen), off by default: while on, every map
+## The open trace's step timers (OpenTrace), off by default: while on, every map
 ## load reports the microseconds of its steps (read: a cache hit; decode; bake: the compression;
 ## write: the cache file; hash: the SHA-256 of the surface's files) and timings sums them per
 ## side ("lane_<step>" for the prebake lane, "main_<step>" for the main thread) with a count per
@@ -406,7 +406,7 @@ static func picture_source(root: String, relative: String) -> Dictionary:
 
 
 ## The pixels of the library map file `file` of `kind`, decoded for a picture and never baked:
-## about 10 ms for a 1024 px albedo where its BC7 bake takes 200 (card coldopen), so a picture
+## about 10 ms for a 1024 px albedo where its BC7 bake takes 200, so a picture
 ## never queues or waits for a bake. They are what the bake compresses, so a picture made from
 ## them differs from one made from the baked map only by the compression's error, a level or two
 ## once scaled down. Null for a missing, hostile or undecodable file (the checks load_map makes).

@@ -1,7 +1,7 @@
 class_name DesignerLocks
 extends RefCounted
 
-## The designer's lock commands and the words about locks (step S9; the lock file itself is
+## The designer's lock commands and the words about locks (the lock file itself is
 ## LibraryQuery's and LibraryWriter's): a LOCK freezes which assets a rule's query picks in each
 ## season, as the refs and the hash of the query that gave them; Save writes `biomes/<id>.lock.json`
 ## and the compiler uses a lock while its query's hash still matches. These are static functions
