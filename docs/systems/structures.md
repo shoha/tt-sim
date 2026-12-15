@@ -1,5 +1,33 @@
 # Structures
 
+## Current path
+
+**What runs:**
+
+1. `AuthoredStructures` builds each `Structure` of the document with
+   `StructureGeometry.build_one(doc, structure, ...)`.
+2. `StructureRecipes.document(structure.recipe)` reads the recipe from `LibraryStructureStore`
+   (filled by `LibraryRegistry.apply`; the core library ships the starter set).
+3. The procgen module evaluates it (`StructureProcgen.new_evaluator`, `evaluate_structure`) and
+   the parts come back in the map frame; the Building tool (`StructureBrush`, `StructureEditor`)
+   edits the records.
+
+**Fallbacks**
+
+- The placeholder plot (a pale slab on the footprint, no collision): a reference nobody serves or a
+  recipe that fails to build. Tested in `StructureGeometry.build_one`. It becomes the building
+  when the recipe arrives.
+
+**Switches that stay**
+
+| Name | Default | Set by | Other side |
+|---|---|---|---|
+| `StructureRecipes.resolver` | none | tests | the test's recipe texts replace every other source |
+| `StructureRecipes.procgen_fallback` | false | tests that build without serving libraries | an unknown reference reads procgen's committed `recipes/` |
+| `StructureGeometry.manner_records` | false | `PainterBuildings` under the Painted look | Classic builds no manner records; goes with Classic ([painter.md](painter.md)) |
+
+**Not current:** nothing below describes a route that no longer runs.
+
 Status: data layer (card S1), build (card S2) and the library kind (card S3), 2026-10-28, topic
 `structures`. A structure is a building recorded as a library recipe plus the author's inputs; every
 peer rebuilds it, as walls, crossings and avatar tokens are. S1 added the record, the

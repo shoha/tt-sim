@@ -1,5 +1,44 @@
 # Water
 
+## Current path
+
+**What runs** (a map with a terrain section, the core on; [terraform.md](terraform.md)):
+
+1. A Water press: `WaterBrush.begin` calls `TerraWaterLive.begin`, so the river or pond is carved
+   and filled under the pen each frame; `TerraBridgeLive` draws each held landing's water on
+   `WaterGrid` (in the painted water's material) where the painted field has not caught up.
+2. A settled landing: `TerraBridge.land` writes the derive's water into `MapDocument.water_bodies`
+   and `pond_mask` through `TerraWaterBridge.bodies`; `TerraWaterBodies` builds the collision
+   (`WaterSurface`) and the `WaterZone`s from the derive's water level, in either look.
+3. Drawing, Painted: `PainterWater.paint` binds `PainterWaterField`, whose source is a
+   `TerraWaterField` (the derive's tiles); `TerraBridge.land` calls `PainterWaterField.follow()`.
+   `AuthoredWater.set_drawn(false)` hides its own surface and falls meshes meanwhile.
+
+**Fallbacks**
+
+- Classic look: `AuthoredWater` draws its `WaterMeshBuilder` surface and falls meshes from the
+  bodies, and `WaterGrid` takes `shaders/water_grid.gdshader`'s flat wash. Selected by
+  `RenderStyle.resolve` ([painter.md](painter.md)); `PainterWater.release` restores the Classic
+  shaders and `PainterWaterField.detach` sets `AuthoredWater` drawn again. Stays until the owner
+  declares the Painted look at parity with Classic.
+- Release route for a stroke (`TerraEditor.carve_river`, `paint_pond_begin`, then
+  `TerraWaterTools`): `TerraWaterLive.on` false, set by `AuthoringEditor.create` with
+  `spread_presses` false (the play side's `LiveEdits`, most tests).
+- A map without a terrain section, or no native library: `WaterEditor` plans and carves the
+  bodies (`WaterEdit`, `WaterCarve`), `AuthoredWater` builds the per-body collision and zones, and
+  `PainterWaterField`'s source is a `WaterField` of the document's bodies. Tested in
+  `TerraEditor.active()` and in `PainterWaterField._bind_session` (no `TerraSession` on the map). Stays
+  until the owner decides.
+
+**Switches that stay:** none of the water's own. The look is `RenderStyle.choice`
+([painter.md](painter.md)) and the core is `TerraCore.enabled()` ([terraform.md](terraform.md)).
+`TerraWaterBridge` is a seam, not a switch: it feeds the readers of `MapDocument.water_bodies`
+(`AuthoredWater`, the flow bake, the wet dressing, crossings) and stays until the owner decides.
+
+**Not current:** "The water field (combined branch ..., unmerged)" says main has only the data
+model; the Painted field surface runs on main as above. "Authoring" and "Conditioning a drawn
+river" describe `WaterEditor` and `WaterEdit.plan_river`, which run only on the fallback above.
+
 Authored water (phase 4): rivers and ponds drawn in-game live in the map document as a few
 bodies, each flat at one level; the surface, the carve that shapes the ground under them, the
 wet dressing on the banks and the flow map are all derived from those bodies and the heights, so
@@ -27,6 +66,11 @@ drawer, Water; "Brushes and gestures").
 | `utils/water_flow_baker.gd` | `WaterFlowBaker` | The flow map bake |
 | `utils/water_mesh_builder.gd` | `WaterMeshBuilder` | Pure: the merged surface mesh, `sample_owners`, cascades, zone tiles, `snapshot` |
 | `scenes/terrain/authored_water.gd` | `AuthoredWater` | The node under the map root: mesh, surface bodies, zones, `refresh_map()`, the shared fall material |
+| `utils/water_field.gd` | `WaterField` | One water height per sample derived from the document's bodies ([water_field.md](water_field.md)) |
+| `painter/painter_water_field.gd` | `PainterWaterField` | The Painted look's water surface: one field drawn as one mesh, from a `WaterField` or the derive's `TerraWaterField` ([painter.md](painter.md) "Water") |
+| `scenes/terrain/water_grid.gd` | `WaterGrid` | A live Water stroke's water, drawn from the derive's tiles while the painted field catches up |
+| `utils/terraform/terra_water_bodies.gd` | `TerraWaterBodies` | The water to play on (collision and zones) from the derive's water level, on a terrain-section map |
+| `utils/water_ports.gd` | `WaterPorts` | Pure: a stroke end's snap or flag near other water, the river and pond graph, the document's hydrology audit, the dig-aware re-fit |
 | `utils/water_surface.gd` | `WaterSurface` | Water as ground: its collision layer, `landing_y`, `floats_at`, `is_submerged`, `surface_below` |
 | `scenes/effects/water_zone.gd` | `WaterZone` | Per-body detection slabs for splashes, wakes and the visual sink |
 | `utils/water_glb_utils.gd` | `WaterGlbUtils` | `process_water_meshes()`, `apply_water_settings()`, the shared water material and the flow map plane |

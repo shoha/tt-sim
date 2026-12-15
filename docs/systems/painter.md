@@ -1,5 +1,42 @@
 # The painted look
 
+## Current path
+
+**What runs** (the default: Settings > Graphics > Look on Painted, a preset with a mood):
+
+1. Every environment apply ends in `LevelEnvironmentManager._apply_render_style()`, which takes
+   `get_render_style()`: `RenderStyle.resolve(look, preset, choice)`.
+2. `_painter_warm()` waits on `PainterWarmup`; then `PainterScene.take(...)` owns the light,
+   `_attach_air()` installs `PainterAir` and `_draw_life()` places `PainterLife`.
+3. `_publish_painted(state)` sets `TokenGhost` and `FireVariants` painted, attaches
+   `PainterSurfaces` and emits `painted_look_changed`.
+4. `PainterSurfaces` paints the ground and scatter and drives `PainterTrees`, `PainterBuildings`,
+   `PainterVillage`, `PainterOcclusion`, `PainterGlbMap` and `PainterWater` ("Runtime").
+
+**Fallbacks**
+
+- Classic, the base renderer the painter swaps its shaders over: every host's `release()` puts
+  Classic's materials and light back. `RenderStyle.resolve` selects it when the Settings choice is
+  Classic, when Map's choice meets a level whose `look` is Classic or unset, and always on the ten
+  presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`, `cave`,
+  `tavern`, `underwater`, `hell`, `ethereal`, `none`, `bright_editor`). Classic stays until the
+  owner declares the Painted look at parity; whether those ten presets get moods is the owner's
+  decision.
+
+**Switches that stay** (the measurement and A/B flags are under "Switches" below)
+
+| Name | Default | Set by | Other side |
+|---|---|---|---|
+| `RenderStyle.choice` | `CHOICE_PAINTED` (`DEFAULT_CHOICE`) | Settings > Graphics > Look (`graphics/look`, `look_v`) | `CHOICE_CLASSIC` draws every map Classic; `CHOICE_MAP` follows `LevelData.look` |
+| `LevelData.look` | `{}` (Classic, read only under Map's choice) | the level data; a new map carries `{"style": "painted"}` | `{"style": "painted", "sheet", "mood"}` paints the level |
+| `TokenToon.painted` | Painted | Settings > Graphics > Token shading ([token_toon.md](token_toon.md)) | the tokens' original shading |
+| `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
+| `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
+
+**Not current:** "Reading the log below" and every section after it are the build log; where they
+disagree with this block or the sections above "Reading the log below", the code and those
+sections are right.
+
 The Painted look is the default renderer of a map in the table view and the eye view: it draws the
 ground, water, scatter plants and rocks, trees, structures, village props, sky and air as a
 painting rather than as lit PBR materials. Every color comes from one sheet
@@ -301,14 +338,14 @@ the contact field.
 
 ## Switches
 
-Static flags (process-wide) and instance flags in `painter/`. Most are A/B switches for render jobs
-and measurements; a host reads them when it dresses or makes a material, so change one, then
-`release()` and `paint()` again. `PainterStateReset` restores the ones marked R before every test
-script.
+Static flags (process-wide) and instance flags in `painter/` that render jobs, measurements and
+tests set; nothing in a shipped build sets them. The look's own switches, which stay, are in
+"Current path" at the top. A host reads these when it dresses or makes a material, so change one,
+then `release()` and `paint()` again. `PainterStateReset` restores the ones marked R (and
+`RenderStyle.choice`) before every test script.
 
 | Switch | Default | When off (or the other value) |
 |--------|---------|-------------------------------|
-| `RenderStyle.choice` (R) | `CHOICE_PAINTED` | `CHOICE_CLASSIC` draws every map Classic; `CHOICE_MAP` follows the level's `look` |
 | `PainterScene.valley_air_on` | true | No valley air |
 | `PainterScene.ground_ease_on` | true | The valley air's ground range is not eased after an edit |
 | `PainterLife.enabled` | true | No motes or mist |
