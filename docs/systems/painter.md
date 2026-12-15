@@ -368,7 +368,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 | `PainterMannerSnow.blanket` (R) | true | Roofs get lips and caps instead of the blanket |
 | `PainterMannerBlanket.step_s` (R) | `FIELD_STEP_S_M` (0.5) | `FIELD_STEP_M` (1.2): the coarser step along the eave |
 | `PainterSnowTops.enabled` (R) | true | No snow bodies on wall layers and settlement cells |
-| `PainterVillage.furnishings`, `decor_plants`, `field_plants` (R) | true | Props, decor plants or field plants stay Classic |
 
 ## Verification
 

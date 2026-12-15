@@ -234,18 +234,6 @@ func test_the_tones_are_the_sheets_and_follow_the_mood_and_the_sun() -> void:
 	village.release()
 
 
-func test_the_ab_switches_leave_the_props_and_decor_classic() -> void:
-	var layer := _dressed(_editor())
-	PainterVillage.furnishings = false
-	var village := PainterVillage.new()
-	village.paint(_map, STATE)
-	assert_eq(village.painted_count(false), 0, "furnishings off")
-	for entry: Array in _surfaces(layer):
-		assert_same((entry[0] as Mesh).surface_get_material(entry[1]), entry[2])
-	village.release()
-	PainterVillage.furnishings = true
-
-
 func test_the_prop_paint_rule_sorts_the_recipes_palettes() -> void:
 	# The palettes of recipes/props/*.json (wall wood, roof hay, accent, stone, cloth, cream).
 	var wood := [Color("#C98B52"), Color("#B97B46"), Color("#D9A261"), Color("#A9714A")]
@@ -460,19 +448,6 @@ func test_a_rebuilt_field_layer_is_painted_again() -> void:
 	)
 	assert_true(layer in surfaces.scatters())
 	surfaces.release()
-
-
-func test_the_field_plants_ab_switch_leaves_them_classic() -> void:
-	_map.add_child(AuthoredTerrain.create(_doc))
-	var layer := _fields()
-	PainterVillage.field_plants = false
-	var surfaces := PainterSurfaces.new()
-	surfaces.paint(_map, STATE)
-	assert_false(layer in surfaces.scatters(), "not a plant source")
-	for child in layer.get_children():
-		assert_true((child as Node3D).visible, "%s stays Classic" % child.name)
-	surfaces.release()
-	PainterVillage.field_plants = true
 
 
 func test_a_field_layer_never_painted_keeps_its_nodes_shown() -> void:

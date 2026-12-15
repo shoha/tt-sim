@@ -52,9 +52,6 @@ static func classic() -> void:
 	RenderStyle.choice = RenderStyle.DEFAULT_CHOICE
 	FoliageLight.last_sun = LAST_SUN_FRESH
 	FoliageDensityController.fraction = 1.0
-	PainterVillage.furnishings = true
-	PainterVillage.decor_plants = true
-	PainterVillage.field_plants = true
 	PainterMannerHost.snow_body = true
 	PainterMannerHost.hand = true
 	PainterSnowTops.enabled = true
@@ -88,12 +85,7 @@ static func dirty() -> PackedStringArray:
 		out,
 		"painter A/B flags",
 		(
-			not (
-				PainterVillage.furnishings
-				and PainterVillage.decor_plants
-				and PainterVillage.field_plants
-			)
-			or not (PainterMannerHost.snow_body and PainterMannerHost.hand)
+			not (PainterMannerHost.snow_body and PainterMannerHost.hand)
 			or not PainterMannerSnow.blanket
 			or not PainterSnowTops.enabled
 			or PainterMannerBlanket.step_s != PainterMannerBlanket.FIELD_STEP_S_M
