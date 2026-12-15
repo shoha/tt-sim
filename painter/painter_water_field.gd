@@ -330,7 +330,7 @@ func finish_update() -> bool:
 ## `at_once` (a history step's landing): updated on this thread and drawn in
 ## this frame, every sample it moved at its level (PainterWaterArrival.at_once), so a redo's water
 ## comes with its carve and an undo's goes with it.
-func follow(derive: Object, held := false, at_once := false) -> void:
+func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
 	if source == null or _terrain == null or derive == null:
 		return
 	var took := source.take(derive, _terrain.document)
@@ -743,7 +743,9 @@ func _rebuild_source() -> void:
 	field = source.field
 	if _tiles == null:
 		_tiles = PainterWaterTiles.new()
-	var derive: Object = _session.call("settled_derive") if is_instance_valid(_session) else null
+	var derive: TerraDeriveFace = (
+		_session.call("settled_derive") if is_instance_valid(_session) else null
+	)
 	if derive == null:
 		return
 	var job := {"doc": _shape(_terrain.document), "source": source}

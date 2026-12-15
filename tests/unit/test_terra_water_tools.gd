@@ -145,14 +145,14 @@ func _stroke(rig: TerraRig, pts: Array, r: float, erase := false) -> bool:
 
 ## The settled derive's record of river primitive `id`, or {}.
 func _record(rig: TerraRig, id: int) -> Dictionary:
-	for r: Dictionary in rig.session().settled_derive().call("water_records").rivers:
+	for r: Dictionary in rig.session().settled_derive().water_records().rivers:
 		if int(r.id) == id:
 			return r
 	return {}
 
 
 func _pond_level(rig: TerraRig, id: int) -> float:
-	for p: Dictionary in rig.session().settled_derive().call("water_records").ponds:
+	for p: Dictionary in rig.session().settled_derive().water_records().ponds:
 		if int(p.id) == id:
 			return float(p.level)
 	return NAN
@@ -359,7 +359,7 @@ func test_uphill_runs_as_drawn_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	var s := rig.session()
 	var over := _record(rig, rise)
 	var pts: PackedFloat32Array = over.pts
-	var falls: PackedFloat32Array = s.settled_derive().call("falls")
+	var falls := s.settled_derive().falls()
 	var dry := 0
 	var top := -INF
 	for k in range(0, pts.size() - 1, 2):

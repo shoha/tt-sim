@@ -901,7 +901,7 @@ func _land(l: Dictionary) -> void:
 		var t := Time.get_ticks_usec()
 		if before.size() == doc.heights.size():
 			var whole := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-			var diff: Dictionary = derive.call("doc_heights_diff", before, doc.samples_x(), whole)
+			var diff := derive.doc_heights_diff(before, doc.samples_x(), whole)
 			rect = diff.get("rect", Rect2i())
 		last_land_usec["diff"] = Time.get_ticks_usec() - t
 		var g: Dictionary = l.gesture

@@ -79,7 +79,7 @@ var last_held_stages: Dictionary = {}
 ## null.
 var bridge: TerraBridge = null
 
-var _derive: RefCounted = null
+var _derive: TerraDeriveFace = null
 ## The attach task's id while it runs, else -1, and its job (the task writes "result").
 var _task := -1
 var _job: Dictionary = {}
@@ -171,12 +171,12 @@ func is_ready() -> bool:
 
 ## The derived ground height at world (x, z) (bilinear on H2), or NAN while not is_ready().
 func height_at(x: float, z: float) -> float:
-	return float(_derive.call("height_at", x, z)) if is_ready() else NAN
+	return _derive.height_at(x, z) if is_ready() else NAN
 
 
 ## The derived water level at world (x, z) (bilinear on WL), or NAN while not is_ready().
 func water_at(x: float, z: float) -> float:
-	return float(_derive.call("water_at", x, z)) if is_ready() else NAN
+	return _derive.water_at(x, z) if is_ready() else NAN
 
 
 ## Every digest of the settled derive (TerraCache.digests_of: name -> int), or {} while not
@@ -189,7 +189,7 @@ func digests() -> Dictionary:
 ## on the derive's own thread as it settled, so this read hashes nothing; card terraform-digests),
 ## or {} while not is_ready(). Equal to those keys of digests(), bit for bit.
 func checked_digests() -> Dictionary:
-	return _derive.call("checked_digests") if is_ready() else {}
+	return _derive.checked_digests() if is_ready() else {}
 
 
 ## Applies one edit to the document and the derive (see the header). `edit` is {"op": one of
@@ -234,7 +234,7 @@ func apply(edit: Dictionary) -> int:
 			if not terra.append(id, data):
 				return -1
 			if not TerraDoc.is_muted(p):
-				_tell(func() -> void: _derive.call("append_dabs", id, data))
+				_tell(func() -> void: _derive.append_dabs(id, data))
 		"remove", "mute":
 			if p.is_empty():
 				return -1
@@ -242,7 +242,7 @@ func apply(edit: Dictionary) -> int:
 				terra.remove(id)
 			else:
 				terra.set_muted(id, true)
-			_tell(func() -> void: _derive.call("remove_prim", id))
+			_tell(func() -> void: _derive.remove_prim(id))
 		"unmute":
 			if p.is_empty():
 				return -1
@@ -314,9 +314,10 @@ func held_pending() -> bool:
 
 
 ## True while the derive runs a derive on its own thread (TerraDerive.is_busy); false without one.
-## The native class is called by name here, so callers stay typed (docs/systems/lazy_loading.md).
+## It answers for the derive without handing it out, so a caller stays typed without the native
+## library (docs/systems/lazy_loading.md).
 func derive_busy() -> bool:
-	return _derive != null and bool(_derive.call("is_busy"))
+	return _derive != null and _derive.is_busy()
 
 
 ## Takes the pipelined held frame's derive once it is done (`wait`: waits for it; it started a frame
@@ -326,12 +327,12 @@ func derive_busy() -> bool:
 func take_held(wait := false) -> bool:
 	if not _held_async:
 		return false
-	if not wait and bool(_derive.call("is_busy")):
+	if not wait and _derive.is_busy():
 		return false
-	while bool(_derive.call("is_busy")):
+	while _derive.is_busy():
 		OS.delay_usec(50)
-	var result: Dictionary = _derive.call("take_result")
-	_derive.call("set_held", false)
+	var result: Dictionary = _derive.take_result()
+	_derive.set_held(false)
 	_running = false
 	_held_async = false
 	_note(result)
@@ -406,7 +407,7 @@ func set_painted() -> bool:
 	if not is_ready() or not TerraCore.set_painted(_derive, doc):
 		return false
 	_painted = true
-	_note(_derive.call("derive"))
+	_note(_derive.derive())
 	return true
 
 
@@ -450,7 +451,7 @@ func settled_stage() -> int:
 
 ## The TerraDerive when is_ready(), else null: read only, on the main thread (the bridge's
 ## strided reads), never kept past the frame.
-func settled_derive() -> RefCounted:
+func settled_derive() -> TerraDeriveFace:
 	return _derive if is_ready() else null
 
 
@@ -513,7 +514,7 @@ func _poll() -> void:
 			_queued.clear()
 			_stages.clear()
 		else:
-			var grid: Dictionary = _derive.call("grid")
+			var grid: Dictionary = _derive.grid()
 			_changed = Rect2i(0, 0, int(grid["w"]), int(grid["h"]))
 			_grid_changed = _changed
 			_paint_changed = _changed
@@ -527,9 +528,9 @@ func _poll() -> void:
 		set_process(_in_flight())
 		return
 	elif _running:
-		if _derive.call("is_busy"):
+		if _derive.is_busy():
 			return
-		_note(_derive.call("take_result"))
+		_note(_derive.take_result())
 		_running = false
 		derives_landed += 1
 	if _derive != null and not _queued.is_empty():
@@ -605,9 +606,9 @@ func _tell(change: Callable) -> void:
 ## A held frame's derive at once: it defers the rule fields (TerraDerive.set_held; catch_up()).
 func _derive_held() -> void:
 	_told = false
-	_derive.call("set_held", true)
-	var result: Dictionary = _derive.call("derive")
-	_derive.call("set_held", false)
+	_derive.set_held(true)
+	var result: Dictionary = _derive.derive()
+	_derive.set_held(false)
 	_note(result)
 	last_held_stages = {"usec": result.get("usec", {}), "work": result.get("work", {})}
 	derives_landed += 1
@@ -616,8 +617,8 @@ func _derive_held() -> void:
 ## A held frame's derive on the derive's thread (see the header), polled until taken.
 func _start_held() -> void:
 	_told = false
-	_derive.call("set_held", true)
-	_derive.call("derive_async")
+	_derive.set_held(true)
+	_derive.derive_async()
 	_running = true
 	_held_async = true
 	set_process(true)
@@ -627,9 +628,9 @@ func _start_held() -> void:
 ## is free and something waits: a gesture's release whose own derive may never come (TerraBridge).
 ## True when it derived.
 func catch_up() -> bool:
-	if not is_ready() or not bool(_derive.call("set_held", false)):
+	if not is_ready() or not _derive.set_held(false):
 		return false
-	_note(_derive.call("derive"))
+	_note(_derive.derive())
 	return true
 
 
@@ -672,7 +673,7 @@ func take_live_water() -> Dictionary:
 
 func _start() -> void:
 	_told = false
-	_derive.call("derive_async")
+	_derive.derive_async()
 	_running = true
 	set_process(true)
 
@@ -680,7 +681,7 @@ func _start() -> void:
 ## set_prim, checked: a kind the native registry refuses is reported (test_terra_kinds keeps the
 ## two registries equal, so this means a stale library).
 func _set_prim(id: int, kind: int, data: PackedFloat32Array) -> void:
-	if not _derive.call("set_prim", id, kind, data):
+	if not _derive.set_prim(id, kind, data):
 		push_warning("TerraSession: the core refused primitive %d of kind %d" % [id, kind])
 
 
@@ -688,7 +689,7 @@ func _set_prim(id: int, kind: int, data: PackedFloat32Array) -> void:
 ## one's position, read when the splice was applied) are re-set.
 func _splice_derive(removed: Array, rows: Array) -> void:
 	for id: Variant in removed:
-		_derive.call("remove_prim", int(id))
+		_derive.remove_prim(int(id))
 	_reset(rows)
 
 
@@ -714,7 +715,7 @@ func _rows_from(from: int) -> Array:
 ## and set again in document order (muted ones left out).
 func _reset(rows: Array) -> void:
 	for id: int in rows[0]:
-		_derive.call("remove_prim", id)
+		_derive.remove_prim(id)
 	for row: Array in rows[1]:
 		_set_prim(int(row[0]), int(row[1]), row[2])
 
@@ -745,8 +746,8 @@ static func _reap() -> void:
 			if WorkerThreadPool.is_task_completed(entry["task"]):
 				WorkerThreadPool.wait_for_task_completion(entry["task"])
 				continue
-		elif not entry["derive"].call("is_busy"):
-			entry["derive"].call("take_result")
+		elif not (entry["derive"] as TerraDeriveFace).is_busy():
+			(entry["derive"] as TerraDeriveFace).take_result()
 			continue
 		left.append(entry)
 	_parked = left

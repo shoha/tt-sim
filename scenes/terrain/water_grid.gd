@@ -125,7 +125,7 @@ var _to_world := Transform3D()
 ## `painted` (the painted water's material) when given, else its own flat wash.
 ## `behind` (see the var) is set before the first frame draws.
 static func attach(
-	terrain: Node3D, derive: RefCounted, painted: Material = null, behind := Callable()
+	terrain: Node3D, derive: TerraDeriveFace, painted: Material = null, behind := Callable()
 ) -> WaterGrid:
 	var old := terrain.get_node_or_null(NAME)
 	if old != null:
@@ -147,13 +147,13 @@ static func of(terrain: Node3D) -> WaterGrid:
 
 ## A landing: re-uploads the layer of every tile `wl_rect` (derive samples) touches and shows the
 ## wet ones. Returns the layers uploaded.
-func upload(wl_rect: Rect2i, derive: RefCounted) -> int:
+func upload(wl_rect: Rect2i, derive: TerraDeriveFace) -> int:
 	var started := Time.get_ticks_usec()
 	var tiles := _tiles_in(wl_rect.grow(1) if wl_rect.has_area() else wl_rect)
 	for t in tiles:
 		_images[t] = _image(derive, t)
 		_layers.update_layer(_images[t], t)
-		_show(t, bool(derive.call("tile_has_water", t)), derive)
+		_show(t, derive.tile_has_water(t), derive)
 	layers_uploaded += tiles.size()
 	last_layers = tiles.size()
 	last_upload_usec = Time.get_ticks_usec() - started
@@ -187,14 +187,14 @@ func layer(t: int) -> Image:
 	return _images[t] if t >= 0 and t < _images.size() else null
 
 
-func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
-	var g: Dictionary = derive.call("grid")
+func _build(derive: TerraDeriveFace, painted: ShaderMaterial = null) -> void:
+	var g := derive.grid()
 	_w = int(g.w)
 	_h = int(g.h)
 	_step = g.step
 	_origin = g.origin
-	_tx = int(derive.call("tiles_x"))
-	_ty = int(derive.call("tiles_y"))
+	_tx = derive.tiles_x()
+	_ty = derive.tiles_y()
 	_build_layers(derive)
 	_painted = painted != null and painted.shader != null
 	if _painted:
@@ -208,13 +208,13 @@ func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
 	if _material.get_shader_parameter(TILES_X_UNIFORM) != _tx:
 		_material.set_shader_parameter(TILES_X_UNIFORM, _tx)
 	for t in _tx * _ty:
-		if bool(derive.call("tile_has_water", t)):
+		if derive.tile_has_water(t):
 			_show(t, true, derive)
 
 
 ## The layers from `derive`: the shared array, as the landings have kept it, or refilled when it
 ## follows another derive.
-func _build_layers(derive: RefCounted) -> void:
+func _build_layers(derive: TerraDeriveFace) -> void:
 	if not follows(derive):
 		_fill_shared(derive)
 	_layers = _shared
@@ -223,8 +223,8 @@ func _build_layers(derive: RefCounted) -> void:
 
 ## Makes the shared layers hold `derive`'s water (see `_shared`): refilled in place where a layer's
 ## bytes changed when the tile count matches, else made new. Returns the layers written.
-static func _fill_shared(derive: RefCounted) -> int:
-	var n := int(derive.call("tiles_x")) * int(derive.call("tiles_y"))
+static func _fill_shared(derive: TerraDeriveFace) -> int:
+	var n := derive.tiles_x() * derive.tiles_y()
 	var fresh: Array[Image] = []
 	for t in n:
 		fresh.append(_image(derive, t))
@@ -246,23 +246,23 @@ static func _fill_shared(derive: RefCounted) -> int:
 
 ## True when the shared layers hold `derive`'s water as of its last landing: filled from it and
 ## kept up by every landing since (follow_shared). A session keeps one derive for its life.
-static func follows(derive: RefCounted) -> bool:
+static func follows(derive: TerraDeriveFace) -> bool:
 	return (
 		_shared != null
 		and derive != null
 		and _shared_owner == derive.get_instance_id()
-		and _shared_images.size() == int(derive.call("tiles_x")) * int(derive.call("tiles_y"))
+		and _shared_images.size() == derive.tiles_x() * derive.tiles_y()
 	)
 
 
 ## A landing while no grid stands (TerraBridgeLive._follow_tiles, prepare): re-uploads the shared
 ## layers of every tile `wl_rect` (derive samples) touches, as upload() does for a standing grid.
 ## Nothing when they follow another derive. Returns the layers uploaded.
-static func follow_shared(wl_rect: Rect2i, derive: RefCounted) -> int:
+static func follow_shared(wl_rect: Rect2i, derive: TerraDeriveFace) -> int:
 	if not wl_rect.has_area() or not follows(derive):
 		return 0
-	var tx := int(derive.call("tiles_x"))
-	var ty := int(derive.call("tiles_y"))
+	var tx := derive.tiles_x()
+	var ty := derive.tiles_y()
 	var r := wl_rect.grow(1)
 	var t0 := Vector2i(clampi(r.position.x / TILE, 0, tx - 1), clampi(r.position.y / TILE, 0, ty - 1))
 	var t1 := Vector2i(
@@ -281,14 +281,14 @@ static func follow_shared(wl_rect: Rect2i, derive: RefCounted) -> int:
 ## The water's layers made at map load from `derive` (PainterWaterWarm) and the plants' global
 ## pointed at them while the give-way is off, so the first press refills them in place and sets no
 ## global texture.
-static func prime(derive: RefCounted, painted: Material = null) -> void:
+static func prime(derive: TerraDeriveFace, painted: Material = null) -> void:
 	if derive == null:
 		return
 	_fill_shared(derive)
 	var mat := painted as ShaderMaterial
 	if mat != null and mat.shader != null and mat.get_shader_parameter(LAYERS_UNIFORM) != _shared:
 		mat.set_shader_parameter(LAYERS_UNIFORM, _shared)
-		mat.set_shader_parameter(TILES_X_UNIFORM, int(derive.call("tiles_x")))
+		mat.set_shader_parameter(TILES_X_UNIFORM, derive.tiles_x())
 	if _shared != _global_layers:
 		RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _shared)
 		_global_layers = _shared
@@ -463,12 +463,12 @@ func world_rect(wl: Rect2i) -> Rect2:
 	return Rect2(p, (Vector2(b.x, b.z) - Vector2(a.x, a.z)).abs())
 
 
-static func _image(derive: RefCounted, t: int) -> Image:
-	var bytes: PackedByteArray = derive.call("tile_bytes", t, KIND_WATER)
+static func _image(derive: TerraDeriveFace, t: int) -> Image:
+	var bytes: PackedByteArray = derive.tile_bytes(t, KIND_WATER)
 	return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RGF, bytes)
 
 
-func _show(t: int, wet: bool, derive: RefCounted) -> void:
+func _show(t: int, wet: bool, derive: TerraDeriveFace) -> void:
 	if wet and not _tiles.has(t):
 		var node := _make_tile(t)
 		if node == null:
@@ -479,7 +479,7 @@ func _show(t: int, wet: bool, derive: RefCounted) -> void:
 		return
 	tile.visible = wet
 	if wet:
-		var span: Vector2 = derive.call("tile_range", t, 2)
+		var span := derive.tile_range(t, 2)
 		var flat := tile.mesh.get_aabb()
 		(tile.mesh as ArrayMesh).custom_aabb = AABB(
 			Vector3(flat.position.x, span.x - AABB_PAD_M, flat.position.z),

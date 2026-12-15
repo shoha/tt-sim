@@ -133,7 +133,7 @@ func _on_pour(on: bool, xz: Vector2, r: float) -> void:
 
 ## The derive's shade texels changed over document rect `rect` (GroundGrid.shade, while `derive` is
 ## free): copied in place and uploaded now, so the stroke's relief stays live.
-func _on_shade(rect: Rect2i, derive: RefCounted) -> void:
+func _on_shade(rect: Rect2i, derive: TerraDeriveFace) -> void:
 	if _task >= 0 or _whole or not is_instance_valid(_terrain):
 		return  # The landing or the whole update brings the field up from the document instead.
 	if _field.matches(_terrain.document) and _field.copy_texels(derive, rect).has_area():

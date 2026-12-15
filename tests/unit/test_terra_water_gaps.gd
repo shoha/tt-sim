@@ -118,7 +118,7 @@ func test_a_meander_past_the_edge_lands_on_the_map() -> void:
 				outside += 1
 	assert_eq(outside, 0, "every river point on the map (the course past it is `beyond`)")
 	var mine := 0
-	for r: Dictionary in rig.session().settled_derive().call("water_records").rivers:
+	for r: Dictionary in rig.session().settled_derive().water_records().rivers:
 		mine += 1 if int(r.id) == id else 0
 	assert_eq(mine, 1, "the river is derived")
 	_assert_equals_build(rig, "the meander")
@@ -154,7 +154,7 @@ func test_a_pond_across_the_edge_and_one_beside_the_banks_hold_their_level() -> 
 		assert_lte(level, float(rim.low) + RIM_SLACK_M, what + ": no higher than its dry rim")
 	var main := rig.prim_of(TerraCore.RIVER, 0)
 	var kept := 0
-	for r: Dictionary in rig.session().settled_derive().call("water_records").rivers:
+	for r: Dictionary in rig.session().settled_derive().water_records().rivers:
 		kept += 1 if int(r.id) == main else 0
 	assert_eq(kept, 1, "the main river still runs beside the bank pond")
 
@@ -183,7 +183,7 @@ func _pond_ids(rig: TerraRig) -> Array[int]:
 
 
 func _pond_level(rig: TerraRig, id: int) -> float:
-	for p: Dictionary in rig.session().settled_derive().call("water_records").ponds:
+	for p: Dictionary in rig.session().settled_derive().water_records().ponds:
 		if int(p.id) == id:
 			return float(p.level)
 	return NAN

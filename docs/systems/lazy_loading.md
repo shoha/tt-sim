@@ -49,6 +49,16 @@ is the answer.
    `TerraCore.native_available()` has checked the class and its version, so a missing or stale
    library never reaches a call.
 
+   `TerraDeriveFace` (`utils/terraform/terra_derive_face.gd`) is the example. It holds the native
+   `TerraDerive` in one `Object` member and has one typed method per native method, each a
+   one-line forward (`return _d.call(&"height_at", x, z)`), with no state, caching or defaults of
+   its own. `TerraCore.make_derive_grid()` makes it after the availability check, `TerraSession`
+   and every consumer (`GroundGrid`, `WaterGrid`, `TerraBridge`, `TerraWaterField`, ...) hold and
+   take a `TerraDeriveFace`, and the only by-string calls on the derive are the face's own. A new
+   native method gets a method there in the same change. The process-wide river switches
+   (`TerraRiverProfile`) and `TerraCore`'s class-level probes (`version()`, `set_hold`) stay
+   outside it, since they use a throwaway instance rather than a session's derive.
+
 ## The seam base pattern
 
 A seam base is a small `@abstract` script on the start-up graph that the lazily loaded class

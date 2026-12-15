@@ -757,7 +757,7 @@ func _assert_bed_matches_dressing(rig: TerraRig) -> void:
 	# With the Painted stages on (TerraRig's grid) the landed dressing is the derive's own (its wet
 	# stage, TerraBridge.land_wet; card terraform-p3-shore-and-rock), not WaterDressing's: `off` only
 	# measures how far the ground table's shore has moved from the GDScript one.
-	var wd: PackedByteArray = rig.session().settled_derive().call("painted_bytes", "WD", Rect2i())
+	var wd := rig.session().settled_derive().painted_bytes("WD", Rect2i())
 	assert_true(doc.water_dressing == wd, "the landed dressing is the derive's wet stage")
 
 

@@ -257,7 +257,7 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 ## The water grid (in the painted water's material when it draws) and the ground's wet layers, made
 ## whole from `derive`: the press's (prepare) or a late press's first held landing (_follow_tiles).
 ## A give-way still handed over from the last stroke passes to the new grid (WaterGrid.attach).
-static func _attach(bridge: TerraBridge, derive: RefCounted, terrain: Node3D) -> WaterGrid:
+static func _attach(bridge: TerraBridge, derive: TerraDeriveFace, terrain: Node3D) -> WaterGrid:
 	var view := bridge.water_view()
 	var painted: Material = view.get("_material") if view != null else null
 	# The painted water draws the water of every frame it has caught up with (WaterGrid header).

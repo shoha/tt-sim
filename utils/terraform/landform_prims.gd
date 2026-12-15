@@ -101,7 +101,7 @@ static func apply(
 	var derive := TerraCache.derive_for(terra, doc)
 	if derive == null:
 		return shaped
-	doc.heights = derive.call("doc_heights")
+	doc.heights = derive.doc_heights()
 	terra.derived = TerraCache.make_record(terra, doc, derive)
 	doc.terra = terra
 	TerraBridge.swap_surfaces(doc, derive)

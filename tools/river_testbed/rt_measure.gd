@@ -387,11 +387,11 @@ func _replay(dir: String, arm: String, m: Dictionary) -> void:
 	var shifted := 0
 	var max_shift := 0.0
 	for data: PackedFloat32Array in sends:
-		var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
+		var d := TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
 		for p: Dictionary in walk["prims"]:
-			d.call("set_prim", p["id"], p["kind"], p["data"])
-		d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, data)
-		d.call("derive_full")
+			d.set_prim(p["id"], p["kind"], p["data"])
+		d.set_prim(9999, TerraCore.RIVER_DRAWN, data)
+		d.derive_full()
 		var tip := Vector2(data[data.size() - 2], data[data.size() - 1])
 		var field := _field(d, box)
 		var line := _line(d)
@@ -417,14 +417,14 @@ func _replay(dir: String, arm: String, m: Dictionary) -> void:
 	m["shift"] = "%d / %.2f" % [shifted, max_shift]
 
 
-func _field(d: RefCounted, box: Rect2) -> Dictionary:
+func _field(d: TerraDeriveFace, box: Rect2) -> Dictionary:
 	var out := {}
 	var x := box.position.x
 	while x <= box.end.x:
 		var z := box.position.y
 		while z <= box.end.y:
-			var w := float(d.call("water_at", x, z))
-			if w - float(d.call("height_at", x, z)) > WET_M:
+			var w := d.water_at(x, z)
+			if w - d.height_at(x, z) > WET_M:
 				out[Vector2(x, z)] = w
 			z += STEP_M
 		x += STEP_M
@@ -438,9 +438,9 @@ func _box(data: PackedFloat32Array) -> Rect2:
 	return r.grow(MARGIN_M)
 
 
-func _line(d: RefCounted) -> PackedVector2Array:
+func _line(d: TerraDeriveFace) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	var rec: Dictionary = d.call("water_records")
+	var rec := d.water_records()
 	for r: Dictionary in rec["rivers"]:
 		var p: PackedFloat32Array = r["pts"]
 		for k in range(0, p.size() - 1, 2):
