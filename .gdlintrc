@@ -32,7 +32,10 @@ function-preload-variable-name: ([A-Z][a-z0-9]*)+
 function-variable-name: '[a-z][a-z0-9]*(_[a-z0-9]+)*'
 load-constant-name: (([A-Z][a-z0-9]*)+|_?[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)
 loop-variable-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
-max-file-lines: 1000
+# A ceiling on total lines (gdlint counts comments and blanks; it has no code-only option).
+# The real limit is 1000 code lines, enforced by tests/unit/test_code_lines.gd; a file near it
+# is split by responsibility, never by moving functions to a satellite that takes its parent.
+max-file-lines: 1500
 max-line-length: 100
 # Raised from the gdlint default (20): several core autoloads/classes are intentionally
 # wide facades consolidating a subsystem's public API (see AGENTS.md's "facade
