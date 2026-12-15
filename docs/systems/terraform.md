@@ -1320,8 +1320,36 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 ## Versions and the library
 
 `TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 51 the river runs whole`
-(`test_terra_golden` checks it). The log below lists the strings from `terra 21` back; the later
-ones are not listed here. `terra 21 digests` (card terraform-digests:
+(`test_terra_golden` checks it). The log below lists the strings newest first.
+
+`terra 51 the river runs whole` (card river-ship): the continuous river and the snapped fall
+(mask 15) are the default; `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` turn them off for A/B. Before
+it, `terra 50 the forming face pours` (card river-pour), `terra 49 the water ends at the brink` (card
+river-lip), `terra 48 the drape leaves its white to the face` (card river-box), `terra 41 the pool
+holds` (card fall-pool: the held front stops carrying a held line on once the pen is down on the
+fall's foot ground, so no pit opens where a turning stroke never goes), `terra 40 the fall faces down
+the ledge` (card fall-face: a fall faces the ground's downhill across its lip, not the drawn line, so
+it does not swing as the pen crosses), `terra 39 the held fall holds` (card fall-final: a held river
+nearing a lip is carried on along the look-ahead ground to past the face's foot, so its fall lands as
+the pen crosses the lip; `terra 35` and `36` came from card water-bits), `terra 34 held lip holds`
+(card water-draw-polish: a held river's end stays its half width behind a lip until the fall lands,
+so its round end never stands the upper water over the face), `terra 33 held foot holds` (card
+held-ease: a held fall's foot does not flip by a point on float noise in an arc of exactly
+FALL_RUN, so its bottom does not alternate between held derives), `terra 32 held looks ahead` (card
+held-today: a held river's gap fill reads 4.5 m past the pen, so a gap the finished river bridges
+never shows a fall while held), `terra 31 steep steps fall` (card straight-falls: a steep step of
+0.75 m up to 2.5 m is a fall record, not a chute; no bank fill under a fall's curtain), `terra 30
+drawn order flows` (card river-direction: a drawn river is never flipped, held or settled; a gap
+under `GAP_M` is filled), `terra 28 held keeps its line` (card live-fall-steady), `terra 27 chute
+water level` (card water-chute-dry: WL follows a chute's ramp in its channel, and a river channel
+holding a sample over the ground wets it even where another river's bank cut controls it), `terra
+26 water layer rect` (card water-held-tiles: `wl_rect` covers every change kind 7 reads, WL, LN and
+H2, so a held pond's carve inside its old reach uploads its tiles; before it, card
+water-tiles-build's live water tile layers, `tile_bytes` kinds 6 and 7, over water-data-model's
+drawn river and dabbed pond kinds 18 and 19). Strings between 21 and 51 that are not named here
+were not recorded.
+
+`terra 21 digests` (card terraform-digests:
 `checked_digests()`, the CHECKED six a gesture side carries and a peer compares, hashed on the derive's
 own thread as it settles, so a press, a landing, a peer's check and the wall sync read a cached copy
 instead of hashing every array on the main thread, 5.4 ms at 320 ft; the same bits, the "water" digest's

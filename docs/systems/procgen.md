@@ -19,6 +19,10 @@ collision. Design: plantgen `docs/structures_design.md`.
   and the GDScript analyzer reports nothing from `procgen/`.
 - Rules: nothing inside `procgen/` may reference a class from either host; a host supplies its own
   node types and `output_rules` by subclassing `ProcgenRegistry`. Keep the `.gd.uid` files.
+- After `git clone` run `git submodule update --init procgen`. Change the module in its own repo, the
+  suite clone `D:/dev/tabletop/procgen` (commit and push there first), then
+  `git -C D:/dev/tabletop/tt-sim/procgen pull` and commit the new pin here; `test_procgen_module.gd`
+  must stay green.
 
 Next: a structure Output node and a bridge graph, then `CrossingGeometry` calling the module.
 
