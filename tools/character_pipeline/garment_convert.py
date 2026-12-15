@@ -352,9 +352,10 @@ def garment_edges(Vb: np.ndarray, Fb: np.ndarray) -> tuple:
     return min(TARGET_EDGE, BASE_TARGET * med), min(MAX_EDGE, BASE_MAX * med)
 
 
-def _envelope(tri, bary, off, Fb, families, L, deficits, neutral=None):
+def _envelope(tri, bary, off, Fb, families, L, deficits, neutral=None, corr=None):
     """The family envelope: raise each vertex's normal offset (its binding's off z) until no family's
-    deficits(points, family base vertices, faces) ask for more. With `neutral` (the neutral base's
+    deficits(points, family base vertices, faces) ask for more, each family's points carrying its
+    corrective in `corr` (family name -> offsets) when it has one. With `neutral` (the neutral base's
     vertices), a vertex whose move the rise cannot make is rebound once to the skin face it sinks into on
     that family (deficits fill `faces`): a collar bound to a shoulder triangle then follows a neck that
     grows sideways into it. Rebinding projects the vertex's neutral position onto the new triangle, so the
@@ -376,7 +377,7 @@ def _envelope(tri, bary, off, Fb, families, L, deficits, neutral=None):
         conflicts = 0
         rebind = {}
         for name, Vf in families.items():
-            Pf = _evaluate(Vf, Fb, tri, bary, off)
+            Pf = _evaluate(Vf, Fb, tri, bary, off + corr[name] if corr and name in corr else off)
             faces = {}
             d = deficits(Pf, Vf, faces)
             size = np.linalg.norm(d, axis=1)
@@ -845,7 +846,11 @@ def lift_over(h: Converted, g: Converted, under: np.ndarray, base: BaseMesh, fam
     """Per vertex of outer garment h, the rise of its offset that clears inner garment g on every family:
     the family envelope run with g's surface (on that family) as the obstacle, g's faces enclosed by h
     (`under`, g's mask under h) skipped, as they are never drawn with h on. The runtime adds the largest
-    lift over the inner garments worn. Returns (lift, report)."""
+    lift over the inner garments worn. Returns (lift, report).
+
+    Both garments are measured as the runtime draws them, each family's correctives on (2026-12-15:
+    without them the robe's lift over the store boots cleared shapes neither is drawn in; with them the
+    robe outfit's figure poses over budget 12 -> 8, its pokes 921 -> 362 cm2 summed over the poses)."""
     Fb = base.F
     # Only g's outward-facing sheet is an obstacle: a lining (a face turned toward the skin it is bound
     # over) lies inside, and the nearest face of g to a point just outside a boot's cuff is often its
@@ -861,11 +866,14 @@ def lift_over(h: Converted, g: Converted, under: np.ndarray, base: BaseMesh, fam
     for k in range(3):
         shown[Fo[~hid_f, k]] = True
 
+    # the envelope hands deficits a family's base vertices, not its name: g on each family, keyed by them
+    inner = {id(Vf): g.on(Vf, Fb, f) for f, Vf in families.items()}
+
     def deficits(Pf, Vf, faces):
-        Vg = _evaluate(Vf, Fb, g.tri, g.bary, g.off)
-        return _deficits(Pf, h.F, Vg, Fo, LAYER_GAP, hidden_face=hid_f, hidden_vert=~shown, closed=False)
+        return _deficits(Pf, h.F, inner[id(Vf)], Fo, LAYER_GAP, hidden_face=hid_f, hidden_vert=~shown,
+                         closed=False)
 
     L = geom.laplacian(h.F, len(h.off), 0.6)
-    _, _, off, report = _envelope(h.tri, h.bary, h.off, Fb, families, L, deficits)
+    _, _, off, report = _envelope(h.tri, h.bary, h.off, Fb, families, L, deficits, corr=h.corr)
     lift = off[:, 2] - h.off[:, 2]
     return lift, report

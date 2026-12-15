@@ -645,9 +645,9 @@
     "pants": {
      "Neutral": 5,
      "Storybook": 5,
-     "Toy": 19,
+     "Toy": 13,
      "Heroic": 5,
-     "Willow": 4,
+     "Willow": 5,
      "Stout": 10,
      "Hulking": 3
     }
@@ -707,13 +707,13 @@
    },
    "lift_left": {
     "boots": {
-     "Neutral": 85,
-     "Storybook": 82,
-     "Toy": 107,
-     "Heroic": 75,
-     "Willow": 91,
-     "Stout": 93,
-     "Hulking": 67
+     "Neutral": 59,
+     "Storybook": 60,
+     "Toy": 105,
+     "Heroic": 67,
+     "Willow": 58,
+     "Stout": 99,
+     "Hulking": 102
     }
    },
    "self_crossings": 1796
@@ -741,12 +741,12 @@
    "lift_left": {
     "trews": {
      "Neutral": 5,
-     "Storybook": 7,
-     "Toy": 7,
-     "Heroic": 7,
-     "Willow": 9,
-     "Stout": 11,
-     "Hulking": 13
+     "Storybook": 4,
+     "Toy": 6,
+     "Heroic": 4,
+     "Willow": 6,
+     "Stout": 10,
+     "Hulking": 9
     },
     "wraps": {
      "Neutral": 0,
@@ -809,13 +809,13 @@
    },
    "lift_left": {
     "trews": {
-     "Neutral": 11,
-     "Storybook": 12,
-     "Toy": 15,
-     "Heroic": 11,
+     "Neutral": 12,
+     "Storybook": 14,
+     "Toy": 17,
+     "Heroic": 13,
      "Willow": 14,
      "Stout": 12,
-     "Hulking": 19
+     "Hulking": 20
     }
    },
    "self_crossings": 0
@@ -855,7 +855,7 @@
     "wraps": {
      "Neutral": 0,
      "Storybook": 0,
-     "Toy": 0,
+     "Toy": 4,
      "Heroic": 0,
      "Willow": 0,
      "Stout": 0,
@@ -911,10 +911,10 @@
     "habit": {
      "Neutral": 0,
      "Storybook": 0,
-     "Toy": 6,
+     "Toy": 7,
      "Heroic": 0,
      "Willow": 0,
-     "Stout": 1,
+     "Stout": 0,
      "Hulking": 1
     }
    },
