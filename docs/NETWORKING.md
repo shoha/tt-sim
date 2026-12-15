@@ -745,7 +745,7 @@ map of the same host that needs more of it asks for the missing items only.
 Messages, on `AssetManager.library_transfer` (`LibraryTransferChannel`,
 `autoloads/library_transfer_channel.gd`, RPCs at `/root/AssetManager/LibraryTransfer` on every
 peer), protocol `LibraryPartial.PROTOCOL` = 2 (2 since 2026-11-30: a partial carries each kept
-asset's picture as `assets/thumbs/<id>.webp`, which a protocol 1 client would refuse as an extra
+asset's picture as `<library>/assets/thumbs/<id>.webp`, which a protocol 1 client would refuse as an extra
 file; `docs/systems/library.md` "Multiplayer"):
 
 | Message | Direction | Payload |
@@ -1660,7 +1660,7 @@ joiner included, ends with the same map. The ops and their checks are
   it burned.
 
 The GM's UI is the Events pane (`PlayEvents`, [systems/authoring.md](systems/authoring.md)
-"Live edits"). ENet scenario: `tests/net/enet_live_edits` (three peers: the host builds an
+"Live edits"). ENet scenario: `tests/net/enet_live_edits.tscn` (three peers: the host builds an
 authored level in its test root and changes it through the play brush and three terrain
 events, a Fire lay and a put-out among the brush strokes; a client follows nine edits (twelve
 ops) with an equal `MapFingerprint`, the same flame count and fire digest

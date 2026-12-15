@@ -38,9 +38,7 @@ clearance, a simple material split and the plan rules. S3 makes recipes a librar
 temporary resolver for the registry and shows a placeholder plot where a recipe is missing. S4 adds
 the Building tool (palette strip, ghost lot, click and drag, turn, re-roll, removal, live edit: "The
 tool" below); S5 adds selection, handles, the door edge, variants and the bar ("Editing a
-building"). The design is the
-gitignored `docs/plans/2026-10-28-structures/design.md`; the contract with procgen and structgen is
-`ASSET_PIPELINE.md` section 12.
+building"). The contract with procgen and structgen is `ASSET_PIPELINE.md` section 12.
 
 ## Data
 

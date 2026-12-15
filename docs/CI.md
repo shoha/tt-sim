@@ -158,8 +158,8 @@ Read a CI failure with `gh run view <id> --log-failed` through a filter (`Failin
 
 All three presets in `export_presets.cfg` share one `exclude_filter`: `tests/`, `tools/`, `docs/`,
 `addons/gut/`, `addons/validation_bridge/`, the editor-only addons (`icon_explorer`, `theme_gen`,
-`theme_gen_save_sync`) and `themes/dark_theme.gd` (the theme generator; the game loads
-`themes/generated/dark_theme.tres`). Measured on a pack-only export of the Windows preset on
+`theme_gen_save_sync`, `surface_bake_export`), `assets/splash/` and `themes/*.gd` (the theme
+generators; the game loads `themes/generated/paper_theme.tres` and `glass_theme.tres`). Measured on a pack-only export of the Windows preset on
 2026-10-09: 3014 files and 106.2 MB without the filter, 1731 files and 83.9 MB with it. Without it,
 `all_resources` also ships `tools/mcp/node_modules/*.json` and any gitignored PNGs under `docs/`. A
 new dev-only folder belongs in that filter on all three presets, and runtime code never loads from

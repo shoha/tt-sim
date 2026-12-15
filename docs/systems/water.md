@@ -35,9 +35,8 @@
 `TerraWaterBridge` is a seam, not a switch: it feeds the readers of `MapDocument.water_bodies`
 (`AuthoredWater`, the flow bake, the wet dressing, crossings) and stays until the owner decides.
 
-**Not current:** "The water field (combined branch ..., unmerged)" says main has only the data
-model; the Painted field surface runs on main as above. "Authoring" and "Conditioning a drawn
-river" describe `WaterEditor` and `WaterEdit.plan_river`, which run only on the fallback above.
+**Not current:** "Authoring" and "Conditioning a drawn river" describe `WaterEditor` and
+`WaterEdit.plan_river`, which run only on the fallback above.
 
 Authored water (phase 4): rivers and ponds drawn in-game live in the map document as a few
 bodies, each flat at one level; the surface, the carve that shapes the ground under them, the
@@ -1091,10 +1090,10 @@ travels; white bank crests curl into the channel at the join and at t_meander's 
 st_o's pool lie across the current; white blobs pop at st_o's lip. The owner frames f1_o, f5_o,
 st_o and bank_z3 loaded fresh and loaded rebaked match within 3 of 255 per channel (0 px over 8).
 
-## The water field (combined branch painter-water-field-v2, look-pending, unmerged)
+## The water field (the Painted look's one water surface)
 
 `WaterField` ([water_field.md](water_field.md)) derives one water height per sample from the
-document. On the combined branch the Painted look draws rivers, ponds, riffles and falls from it as
+document. The Painted look draws rivers, ponds, riffles and falls from it as
 ONE surface (`PainterWaterField`, `WaterFieldMesh`, the field branch of `painter_water.gdshader`):
 the shore is the exact waterline of the field (marching triangles over the depth), a fall's foot has
 its own coordinate and shader rules (blue glass, white columns, drifting tongues, a calm pool), the

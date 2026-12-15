@@ -1,8 +1,8 @@
 class_name GroundGrid
 extends Node3D
 
-## The authored ground drawn as a displaced grid (card terraform-p3-grid; phase 3 card 0a's probe
-## made production; docs/systems/authored_terrain.md "The displaced grid"). Under the terraforming
+## The authored ground drawn as a displaced grid (docs/systems/authored_terrain.md "Current
+## path"). Under the terraforming
 ## core's switch, on a map with a terrain section, AuthoredTerrain draws its ground with this node
 ## instead of CPU-built chunk meshes (AuthoredTerrain.use_grid): one static grid mesh per derive
 ## tile (64 x 64 derive samples, a vertex at every second one, so the document's resolution), whose

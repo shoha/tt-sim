@@ -549,7 +549,7 @@ phase 1; phase 2's first card writes its derived heights into `MapDocument` (the
   doc)` is called from `_create_authored_root_async` right after the root shell is made, and adds a
   session only when the document has a terrain section, the switch is on and the library is built.
   Play and authoring open authored maps through that one function (`AuthoringController` and
-  `LevelLoader` both call `build_async` / `load_async`). The loader finds the terraform scripts by
+  `LevelPlayLoader` both call `build_async` / `load_async`). The loader finds the terraform scripts by
   path, so a map without a section never loads them and the start-up script graph is unchanged.
   Switch off: no node, no `TerraDerive` (`TerraCore.derives_made` counts them), no signal; the built
   map's `MapFingerprint` equals the stripped map's in every key but `terra` (which reports the
