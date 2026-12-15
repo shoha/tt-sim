@@ -1,10 +1,9 @@
 extends GutTest
 
-## The fire mask in map.ttmap (fire.png; design docs/plans/2026-10-11-fire-features/design.md
-## section 1): it round trips byte for byte, an all-zero mask is never written and reads as
-## none, a wrong-sized or broken image is skipped with a warning and the map still loads, an
-## entry over its cap is refused before it is decoded, and a document with no fire writes no
-## entry (an older build, which ignores unknown entries, reads it as unburnt either way).
+## The fire mask in map.ttmap (fire.png): it round trips byte for byte, an all-zero mask is never
+## written and reads as none, a wrong-sized or broken image is skipped with a warning and the map
+## still loads, an entry over its cap is refused before it is decoded, and a document with no fire
+## writes no entry (an older build, which ignores unknown entries, reads it as unburnt either way).
 
 const Fixtures := preload("res://tests/unit/map_document_fixtures.gd")
 const FOLDER := "user://_firefeat_document/"

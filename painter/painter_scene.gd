@@ -8,28 +8,28 @@ extends RefCounted
 ## per-frame poll. It loads by path on first use (LevelEnvironmentManager.PAINTER_SCENE), so the
 ## start-up compiles none of the painter.
 ##
-## The sky's eye backdrop (far hills and clouds, card painter-eye-backdrop) takes its colors from
-## PainterBackdrop at every take; EyeSky switches it on at the eye and sets the map's skyline.
+## The sky's eye backdrop (far hills and clouds) takes its colors from PainterBackdrop at every
+## take; EyeSky switches it on at the eye and sets the map's skyline.
 ##
 ## Ownership. Painted takes the sun's color and energy, the sky (painter_sky.gdshader), the
 ## ambient light, the tonemap (linear, exposure 1, so sheet colors reach the screen as written),
 ## glow, SSAO and color adjustments (off), the fog's color (the mood's haze; whether there is
 ## fog stays the preset's and the weather's), and a softer shadow filter (shadow_blur 1.0: at the
-## level sun's 2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m, the
-## spike's eave probe, 2026-11-12). The sun's shadows on or off, softness and darkness, the time
+## level sun's 2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m, as an
+## eave probe measured). The sun's shadows on or off, softness and darkness, the time
 ## of day and the preset's fog stay the level's, and so does the sun's direction, but for the
-## key's aim under a sheet's key-min and moon-el (owner, 2026-11-30, board item 53): the key
+## key's aim under a sheet's key-min and moon-el: the key
 ## light stands at least key-min degrees up while the sun is up (under about 4 degrees the
-## ground's terminator guard turned all level ground to shade) and comes from a moon moon-el
+## ground's terminator guard turns all level ground to shade) and comes from a moon moon-el
 ## degrees up on the far side of the sky while it is down (a sun under the horizon lights no
-## ground). Between them lies a blue hour (round 3: turning the key over the zenith lit the board
+## ground). Between them lies a blue hour (turning the key over the zenith would light the board
 ## from overhead at twilight and read as noon): the painted ground's and plants' lit amount fades
 ## to 0 down to the horizon (every plane in the shade tone), the shadows fade out, the key changes
 ## side in one step while nothing shows it, and the moon's lit planes and shadows fade in
 ## (key_lit(), key_rotation(), key_shadow()). The tones follow the true sun's elevation throughout
 ## (the sheets' optional dusk and blue keyframes).
 ##
-## Air (card look-atmosphere). Painted lays two kinds of air over the table view with its air
+## Air. Painted lays two kinds of air over the table view with its air
 ## pass (PainterAir, a compositor effect after the opaque pass, so the painted water draws over it
 ## and keeps its blue). Valley air: a luminous glaze in the map's hollows, from the lowest ground
 ## (MapViewFit's range, set_ground()) up VALLEY_TOP of the ground's spread on an exponential
@@ -46,11 +46,11 @@ extends RefCounted
 ## each classic write and takes again after it, so what is remembered is always the Classic state
 ## and leaving Painted restores it to the bit (test_painter_scene.gd).
 
-## The valley air's rule (card valley-air-calm; the owner's pick, board 168, 2026-12-03, "base plus
-## relief"): the height profile has no spread fade and is at least AIR_MIN_DEPTH deep, so a flat
-## map has air and its floor takes the same air before and after a raise; the air's strength is
-## AIR_BASE_SHARE everywhere, rising to the full air with the map's dry relief (air_relief(),
-## air_share()). A hill on a flat meadow gives at most RELIEF_PEAK_SHARE of the relief.
+## The valley air's rule ("base plus relief"): the height profile has no spread fade and is at
+## least AIR_MIN_DEPTH deep, so a flat map has air and its floor takes the same air before and
+## after a raise; the air's strength is AIR_BASE_SHARE everywhere, rising to the full air with the
+## map's dry relief (air_relief(), air_share()). A hill on a flat meadow gives at most
+## RELIEF_PEAK_SHARE of the relief.
 
 const SKY_SHADER :="res://painter/shaders/painter_sky.gdshader"
 ## The sun's shadow_blur under Painted (the level's is LevelEnvironmentManager's 2.0).
@@ -77,7 +77,7 @@ const KEY_SHADOW := 0.4
 const VALLEY_TOP := 0.4
 ## The ground's spread (meters) under which a raised landform gives no relief (air_relief()).
 const VALLEY_MIN_SPREAD := 0.5
-## The most of the air any ground takes (the probe's 0.55 veiled the pond's blue).
+## The most of the air any ground takes (0.55 veils the pond's blue).
 const VALLEY_MAX_AMOUNT := 0.45
 ## The valley air's least OKLCH chroma: a colored air, never a gray one.
 const VALLEY_MIN_CHROMA := 0.03
@@ -113,10 +113,10 @@ const SUN_PROPS: Array[StringName] = [
 
 ## How long the valley air takes to follow an edit's new ground range (set_ground(), eased).
 const GROUND_EASE_S := 0.8
-## The valley air's relief (air_relief(); card valley-air-calm): the typical dry ground's depth
+## The valley air's relief (air_relief()): the typical dry ground's depth
 ## above the lowest dry ground (meters) at which the air starts and at which it is full, and the
 ## share a raised landform alone gives, full at a spread of RELIEF_PEAK_FULL meters (0.3: a 6.5 m
-## hill on a flat meadow warms it visibly but gently, round 4).
+## hill on a flat meadow warms it visibly but gently).
 const RELIEF_DEPTH_FROM := 0.15
 const RELIEF_DEPTH_FULL := 0.75
 const RELIEF_PEAK_SHARE := 0.3
@@ -254,9 +254,8 @@ func _apply_env(
 ## air while Painted holds the Environment with its own sky on (not over the eye view's): at once,
 ## or with [param eased] (an edit that moved the range) over GROUND_EASE_S. The air's height
 ## profile, its share and the far darks' middle all hang on the range, so a carve below the lowest
-## ground (a map's first river or fall) re-toned the whole view in one frame (card
-## fall-handover-ground round 2, 222 pops at the release's settle). [param relief_to] is the map's
-## relief (air_relief()), eased with the range.
+## ground (a map's first river or fall) would re-tone the whole view in one frame. [param relief_to]
+## is the map's relief (air_relief()), eased with the range.
 func set_ground(span: Vector2, eased := false, relief_to := 1.0) -> void:
 	if _ease != null and _ease.is_valid():
 		_ease.kill()
@@ -283,9 +282,8 @@ func _draw_air(to: Vector3) -> void:
 ## sits [param depth] meters above its lowest dry ground (carved beds and their shoulders left out)
 ## and whose ground spreads [param spread] meters above that floor: a valley (the typical ground
 ## well above the floor) takes the full air; a flat meadow, a painted river in it or not, beside a
-## raised landform only
-## up to RELIEF_PEAK_SHARE, more the higher it rises (owner, 2026-12-03: one raised hill re-toned
-## the whole flat meadow, "way too much"). Pure.
+## raised landform only up to RELIEF_PEAK_SHARE, more the higher it rises (one raised hill must
+## not re-tone the whole flat meadow). Pure.
 static func air_relief(depth: float, spread: float) -> float:
 	var typical := smoothstep(RELIEF_DEPTH_FROM, RELIEF_DEPTH_FULL, depth)
 	var peak := RELIEF_PEAK_SHARE * smoothstep(VALLEY_MIN_SPREAD, RELIEF_PEAK_FULL, spread)
@@ -332,8 +330,7 @@ func _apply_valley(
 
 
 ## The share of the valley air's strength (0 to 1) a map of relief [param map_relief] (air_relief())
-## takes: AIR_BASE_SHARE everywhere, rising to the full air with the relief (the owner's pick,
-## board 168, 2026-12-03). Pure.
+## takes: AIR_BASE_SHARE everywhere, rising to the full air with the relief. Pure.
 static func air_share(map_relief: float) -> float:
 	return lerpf(AIR_BASE_SHARE, 1.0, map_relief)
 

@@ -1,5 +1,5 @@
 extends GutTest
-## PainterOcclusion (card painter-grounding): the footprint raster, the sheet's grounding numbers.
+## PainterOcclusion: the footprint raster, the sheet's grounding numbers.
 
 const MOODS: Array[String] = ["summer", "dusk", "grimdark", "winter", "autumn"]
 
@@ -138,7 +138,7 @@ func test_disc_covers_its_middle_and_stops_past_its_reach() -> void:
 
 func test_a_footprint_at_the_maps_edge_leaves_the_fields_rim_empty() -> void:
 	# The ground reads the field with a clamped edge: a footprint that reached the last row was
-	# repeated outward as a streak down the screen (card painter-trunk-streak).
+	# repeated outward as a streak down the screen.
 	var host := PainterOcclusion.new()
 	var extent := Vector2(49.0, 49.0)
 	var layout := PainterOcclusion.field_layout(extent)
@@ -214,7 +214,7 @@ func test_a_tree_the_painter_does_not_grow_gets_a_round_pool() -> void:
 
 
 func test_a_trunk_is_a_site_of_its_own_radius_and_leaves_no_seam_in_the_field() -> void:
-	# Card painter-trunk-contact: on an authored terrain a trunk's foot is under the one contact
+	# On an authored terrain a trunk's foot is under the one contact
 	# rule, a site of the trunk's own radius, and the tree writes nothing into the field (no seam,
 	# no crown pool: the cast shadow grounds it).
 	var host := PainterOcclusion.new()
@@ -823,8 +823,8 @@ func _tetra(st: SurfaceTool, at: Vector3, r: float) -> void:
 
 
 func test_a_trunk_seam_is_a_small_dab_that_grows_with_the_tree() -> void:
-	# It shows in the sun too, so it stays well under a meter for a common tree (card
-	# painter-tree-ground: a meter-wide seam read as a gray plate beside the trunk).
+	# It shows in the sun too, so it stays well under a meter for a common tree (a meter-wide seam
+	# reads as a gray plate beside the trunk).
 	assert_lt(PainterOcclusion.trunk_seam(10.0), 0.6)
 	assert_gt(PainterOcclusion.trunk_seam(20.0), PainterOcclusion.trunk_seam(4.0))
 	var sapling := PainterOcclusion.trunk_seam(2.0)
@@ -949,7 +949,7 @@ func test_every_mood_has_the_grounding_numbers_in_range() -> void:
 
 func test_the_yard_wash_grounds_as_the_ground_does() -> void:
 	# The yard wash repeats the ground's contact rule (the pool in the shade only, the seam leaning
-	# down-sun); its constants must stay the ground's (card painter-tree-ground).
+	# down-sun); its constants must stay the ground's.
 	var ground := _constants("res://painter/shaders/painter_ground_body.gdshaderinc")
 	var yard := _constants("res://painter/shaders/painter_yard_ground.gdshader")
 	for key in ["SHADE_DEEP", "SEAM_LIT", "SEAM_LEAN_M"]:

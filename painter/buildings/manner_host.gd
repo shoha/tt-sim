@@ -1,11 +1,10 @@
 class_name PainterMannerHost
 extends RefCounted
 
-## Puts the hand-drawn manner (card painter-manner's choice B, the Painted default since card
-## painter-manner-b) on the painted buildings: the recipe mesh cut and wandered
-## (PainterMannerMesh), strokes drawn in the fragment shader along each piece's own frame
-## (painter_structure_manner.gdshader). A structure procgen gives no manner records for keeps the
-## A3b look PainterBuildings already put on it.
+## Puts the hand-drawn manner (the Painted default) on the painted buildings: the recipe mesh cut
+## and wandered (PainterMannerMesh), strokes drawn in the fragment shader along each piece's own
+## frame (painter_structure_manner.gdshader). A structure procgen gives no manner records for keeps
+## the A3b look (docs/systems/painter.md) PainterBuildings already put on it.
 ##
 ## Per structure, on a WorkerThreadPool task: the records (PainterMannerSource: those the
 ## structure's own build kept, AuthoredStructures.built_parts, else a second evaluation), the
@@ -13,12 +12,11 @@ extends RefCounted
 ## results are installed in arrival order, one step a frame (a structure's meshes, then its
 ## collider: about 1 ms each; one process_frame connection while any wait, none otherwise: no
 ## poll). The shader is loaded on a loader thread when the host is made and kept, so neither the
-## first install nor a return to Painted parses it on the main thread (painter-manner-b: 37 ms):
+## first install nor a return to Painted parses it on the main thread (parsing costs 37 ms):
 ##   a painted part's own node draws the cut mesh in the manner's material and casts no shadow; when
-##   the part cast one before, a child (SHADOW) casts it from the recipe topology, wandered, so the
-##   shadow pass draws what Classic drew. An opening's frames and shutters cast none in Classic and
-##   none here (card painter-manner-b: the probe made every part cast, about 1.5k more shadow
-##   triangles for three houses);
+##   the part casts one in Classic, a child (SHADOW) casts it from the recipe topology, wandered, so
+##   the shadow pass draws what Classic draws. An opening's frames and shutters cast none in Classic
+##   and none here (making every part cast adds about 1.5k shadow triangles for three houses);
 ##   a Classic part (panes, door metal) takes the wandered mesh in place so it stays in its hole;
 ##   the structure's collision shape is replaced by its faces under the same field
 ##   (PainterMannerMesh.collider), so a click and a standing token meet the leaning house;
@@ -42,8 +40,8 @@ const AMP_M := 0.14
 const WONK_DEFAULT := 0.7
 ## The mason's hand's share of the wander, at the default wonk.
 const BEND_HAND := 0.5
-## The calmer share the wander and the hand take of the recipe's `wonk` (the owner's calmest
-## setting): the wander is AMP_M x wonk x BEND_CALM, and none at a wonk of 0.
+## The calmer share the wander and the hand take of the recipe's `wonk` (an author's dial; 0 is
+## the calmest): the wander is AMP_M x wonk x BEND_CALM, and none at a wonk of 0.
 const BEND_CALM := 0.5
 ## The structure's collision shape (AuthoredStructures._body).
 const COLLISION := "Collision/CollisionShape3D"
@@ -187,7 +185,7 @@ func retone(sheet: Dictionary) -> void:
 	_snow_gen += 1
 	for id: int in _snow_nodes:
 		# A structure rebuilt since its strips were made freed them with it: the entry then holds a
-		# freed instance, which a typed Node variable refuses (card painter-buildings-fix4).
+		# freed instance, which a typed Node variable refuses.
 		var held: Variant = _snow_nodes[id]
 		if is_instance_valid(held):
 			var node := held as Node
@@ -210,9 +208,8 @@ func _snow_wanted() -> bool:
 
 
 ## The building's own two numbers (0 to 1, from its structure id) for the shader's per-building
-## choices: a door's paint, a wooden roof's tone, a wall's and the straw's tint (card
-## painter-look-houses3: houses of one kind looked alike). Pure; set per mesh instance, so the
-## shared materials stay shared.
+## choices: a door's paint, a wooden roof's tone, a wall's and the straw's tint (so houses of one
+## kind do not look alike). Pure; set per mesh instance, so the shared materials stay shared.
 static func building_seed(id: Variant) -> Vector2:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("bld:%s" % str(id))

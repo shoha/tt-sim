@@ -25,12 +25,12 @@ extends RefCounted
 ## rock's own chroma and hue in OKLab (the surface's color as the summer cliff paints it, at the
 ## mood's lightness), so a badlands tier under snow light is warm sandstone, not a blue band.
 ##
-## Polish (card painter-ground-polish): the shader's cliff lip takes `cliff-warm` of a gold tint
-## and, under snow, `cliff-snow` of the meadow's snow as a cap; its foot takes `cliff-foot` of the
-## way to its shade color. Under snow (`path-dust`) a path is a trodden track (card
-## painter-winter-ground): the shader paints its band as packed snow, a step darker and bluer than
-## the snow beside it, with the surface's own earth or stone (earth()) showing in a few glimpses
-## along its middle; its seams are shallower and its edge beside the snow is dusted white.
+## Polish: the shader's cliff lip takes `cliff-warm` of a gold tint and, under snow, `cliff-snow`
+## of the meadow's snow as a cap; its foot takes `cliff-foot` of the way to its shade color. Under
+## snow (`path-dust`) a path is a trodden track: the shader paints its band as packed snow, a step
+## darker and bluer than the snow beside it, with the surface's own earth or stone (earth())
+## showing in a few glimpses along its middle; its seams are shallower and its edge beside the snow
+## is dusted white.
 
 ## The path slots the shader has (p_lit, p_shd: two variants a slot; p_kind).
 const MAX_SLOTS := 8
@@ -50,8 +50,8 @@ const OWN_C := Vector2(0.55, 2.0)
 const OWN_H := 0.5
 ## Under snow (earth()): the share of the way to the surface's own chroma and hue a path's tone goes
 ## at `path-dust` 1, how much darker it is there and the share of its chroma it keeps (a damp earth,
-## warmer than the warm gray packed snow around it; card painter-winter-path: 0.28 and 1.15 made a
-## packed dirt glimpse a mustard ochre (174,142,86) even in shade).
+## warmer than the warm gray packed snow around it; 0.28 and 1.15 make a packed dirt glimpse a
+## mustard ochre (174,142,86) even in shade).
 const EARTH_OWN := 1.5
 const EARTH_DARK := 0.33
 const EARTH_CHROMA := 0.9
@@ -128,9 +128,8 @@ static func _only_of(planes: Array[PackedFloat32Array]) -> int:
 ## painted surfaces did not change since: a sculpt step), which skips its pass over every sample.
 ## `presence` (the caller's, kept across calls) answers which slots are painted from the rows that
 ## changed: with fewer than two the slot map is null and `path_only` alone is bound, with no pass
-## over the samples (a path stroke's frame, card painter-wall-path); with two or more its slot map
-## (PainterPathSlotMap) is redone over those rows alone (card painter-path-many). The same values as
-## without it.
+## over the samples (a path stroke's frame); with two or more its slot map (PainterPathSlotMap) is
+## redone over those rows alone. The same values as without it.
 static func bind(
 	materials: Array, doc: MapDocument, slot_map := true, presence: PainterPathPresence = null
 ) -> PackedStringArray:
@@ -149,15 +148,14 @@ static func bind(
 		spans = presence.update(doc)
 		painted = presence.painted_slots(doc, ids)
 	if presence != null and painted.size() < 2:
-		# No slot map to bind, but its planes kept in step for the second surface's first dab (card
-		# painter-path-first).
+		# No slot map to bind, but its planes kept in step for the second surface's first dab.
 		if PainterPathSlotMap.supports(doc):
 			presence.slot_map.follow(doc, ids, presence, spans, kept, painted)
 		else:
 			presence.slot_map.invalidate()
 		only = painted[0] if painted.size() == 1 else -1
 	elif presence != null and PainterPathSlotMap.supports(doc):
-		# Two or more: the slot map redone over the changed rows (card painter-path-many).
+		# Two or more: the slot map redone over the changed rows.
 		texture = presence.slot_map.texture(doc, ids, presence, spans, kept)
 	else:
 		if presence != null:

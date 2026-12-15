@@ -2,13 +2,13 @@ class_name PainterFootprint
 extends RefCounted
 
 ## The shapes the painted ground's contact field (PainterOcclusion) draws a structure's pool from
-## (card painter-pool-shapes; painter.md "Grounding").
+## (painter.md "Grounding").
 ##
-## A structure's pool used to be its meshes' bounding box grown 0.9 m, and the box held the yard's
-## skirt and path (`dressing_ground`, 10 to 14 m across, 5 m past the door), so the pools of a row
-## of houses ran past every footprint and merged into one teal slab. Here the pool is the building's
-## own plan: the convex hull of its collision's lowest faces (the walls' and piles' feet, never the
-## roof's overhang nor the yard), fitted by the smallest turned rectangle round it with its corners
+## A structure's pool is not its meshes' bounding box: the box holds the yard's skirt and path
+## (`dressing_ground`, 10 to 14 m across, 5 m past the door), so the pools of a row of houses would
+## run past every footprint and merge into one teal slab. The pool is the building's own plan: the
+## convex hull of its collision's lowest faces (the walls' and piles' feet, never the roof's
+## overhang nor the yard), fitted by the smallest turned rectangle round it with its corners
 ## rounded so the shape keeps the hull's area. A rectangular house is a rectangle with soft corners,
 ## a round hut, a tulou or a hexagonal tower comes out round, a castle or a gatehouse the outline of
 ## its whole mass. Its reach past the walls grows with the plan's size and the building's height,

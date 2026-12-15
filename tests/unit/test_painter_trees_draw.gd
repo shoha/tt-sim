@@ -22,7 +22,7 @@ const SHADERS: Array[String] = [
 	PainterTrees.BLOCKIN_BARE_SHADER,
 ]
 
-## The crown masses' discard-free camera variants (painter-perf-blockin; test_painter_tree_fast).
+## The crown masses' discard-free camera variants (test_painter_tree_fast).
 const FAST_SHADERS: Array[String] = [PainterTreeFast.SHADER, PainterTreeFast.BARE_SHADER]
 
 var _container: Node3D = null
@@ -108,10 +108,10 @@ func test_both_shaders_compile_against_the_wind_sun_and_fade_globals() -> void:
 	assert_false(code.contains("LIGHT_VERTEX"), "the shadow lookup never moves")
 
 
-## painter-a2a5: the block-in wrote POSITION alone, so its fragment VERTEX was the mesh's unit
-## sphere at the tree's foot. Every tree shader writes its own view-space VERTEX, so the canopy
-## fade tests the fragment, not the foot. (The per-token fade that first needed this was removed
-## 2026-11-15: a covered token is found through its ghost.)
+## A block-in that wrote POSITION alone would leave its fragment VERTEX at the mesh's unit sphere
+## at the tree's foot. Every tree shader writes its own view-space VERTEX, so the canopy fade
+## tests the fragment, not the foot. (A covered token is found through its ghost, so no shader
+## fades per token.)
 func test_every_tree_shader_fades_the_canopy_at_its_own_fragment() -> void:
 	for path: String in SHADERS:
 		var code := _code(path)
@@ -134,9 +134,8 @@ func test_every_tree_shader_fades_the_canopy_at_its_own_fragment() -> void:
 		assert_false(inc.contains(dead), "no token fade left: %s" % dead)
 
 
-## painter-perf-strokes: a dropped mark leaves before the wind and the placement, and the triangle
-## block's corner outside the unit square is discarded; the strokes and the block-in carry no
-## token thinning (it was removed 2026-11-15).
+## A dropped mark leaves before the wind and the placement, and the triangle block's corner
+## outside the unit square is discarded; the strokes and the block-in carry no token thinning.
 func test_the_stroke_and_blockin_shaders_carry_no_token_thinning() -> void:
 	var stroke := _code(PainterTrees.STROKE_SHADER)
 	assert_true(stroke.contains("float rnd2h = fract(rnd * 11.13 + 0.31);"), "early density test")
@@ -183,7 +182,7 @@ func test_painted_rows_become_cells_and_hide_the_glb_trees() -> void:
 	surfaces.release()
 
 
-## painter-bushes: a card-built bush's row is drawn as a crown-only tree in a bush cell (smaller
+## A card-built bush's row is drawn as a crown-only tree in a bush cell (smaller
 ## blocks, no limb ribbon), its GLB chunk hides, and its tree-table row marks it a bush (texel 3 w
 ## 2); the texel stays (a bush is flagged by it).
 func test_a_bush_row_is_drawn_as_a_crown_and_hides_its_glb() -> void:
@@ -301,11 +300,11 @@ func _table() -> Dictionary:
 	return {"table": table, "container": container, "map": map, "glb": _glb_trees(scatter)}
 
 
-## painter-trees-fix: the second level of a process came out with no painted tree (a render job
-## built a village, then a forest, both Painted). LevelEnvironmentManager lives on while every
-## entry into play makes a new GameMap, and its PainterSurfaces still followed the first table's
-## freed map container, so the second map was never painted. Both ways a second level comes: a
-## new table (title, then play) and the same table with a new LevelMap (a level loaded in play).
+## The second level of a process gets its painted trees (a village, then a forest, both Painted).
+## LevelEnvironmentManager lives on while every entry into play makes a new GameMap, so its
+## PainterSurfaces must not keep following the first table's freed map container, or the second
+## map is never painted. Both ways a second level comes: a new table (title, then play) and the
+## same table with a new LevelMap (a level loaded in play).
 func test_a_second_level_in_one_process_gets_its_painted_trees() -> void:
 	var choice := RenderStyle.choice
 	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
@@ -375,8 +374,8 @@ func test_the_tones_keep_each_species_and_follow_the_sheet() -> void:
 	assert_eq(PainterTreeTones.role_rows("spruce")[8], table["spruce"]["evergreen"])
 	assert_eq(PainterTreeTones.role_rows("oak")[6], PainterTreeTones.GROUND_ROW)
 	# Summer at a high sun: the sheet's leaf stands lighter than the spike world's, so the
-	# birch (painter-trees-polish: a yellow-green, the spike's lemon was the brightest thing on
-	# the map) is lifted by as much and keeps its own hue.
+	# birch (a yellow-green: the spike's lemon was the brightest thing on the map) is lifted by as
+	# much and keeps its own hue.
 	var birch_leaf: int = table["birch"]["leaf"]
 	var mid := palette.get_pixel(15, birch_leaf * PainterTreeTones.VARIANTS + 1)
 	var spike := PainterSheet.parse_color("oklch(0.68 0.118 131)")
@@ -392,8 +391,8 @@ func test_the_tones_keep_each_species_and_follow_the_sheet() -> void:
 
 
 ## CameraController.CANOPY_CLEARANCE stands over every painted tree at its oldest, strokes and
-## sway included (the seeds below include the tallest painter-a2a3 found for poplar and lime
-## among 60 per species).
+## sway included (the seeds below include the tallest found for poplar and lime among 60 per
+## species).
 func test_the_canopy_clearance_stands_over_the_tallest_painted_tree() -> void:
 	var tallest := 0.0
 	for species in PainterTreeSpecies.names():
@@ -413,12 +412,12 @@ func test_the_canopy_clearance_stands_over_the_tallest_painted_tree() -> void:
 	)
 
 
-## painter-a2a3: the spike's shade pulls swung brown bark to maroon and canceled a green crown
-## to gray. painter-a2a4: a 0.2 pull still read red beside the lit side. Every stem's shade stays
-## its own warm brown (or a near gray) in every mood and sun: within 12 degrees of its middle
-## tone's hue (the 0.2 pull turned it 15 to 22), and never past red into maroon or violet
-## (under 10; a pine's own red-orange at dusk and night moods sits at 17 to 30); and a summer
-## crown's shade keeps most of its green, leaning teal.
+## The spike's shade pulls swung brown bark to maroon and canceled a green crown to gray, and a
+## 0.2 pull still read red beside the lit side. Every stem's shade stays its own warm brown (or a
+## near gray) in every mood and sun: within 12 degrees of its middle tone's hue (the 0.2 pull
+## turned it 15 to 22), and never past red into maroon or violet (under 10; a pine's own
+## red-orange at dusk and night moods sits at 17 to 30); and a summer crown's shade keeps most of
+## its green, leaning teal.
 func test_stems_shade_brown_and_crowns_shade_green() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	var table := PainterTreeTones.row_table()
@@ -443,9 +442,9 @@ func test_stems_shade_brown_and_crowns_shade_green() -> void:
 		assert_between(shade.z, 135.0, 200.0, "%s crown shade is green to teal" % species)
 
 
-## painter-winter-trees2: a bare season's kept leaf clumps shaded near-black (oak #070304: the
-## dry-shade-lift was taken off the share of the lightness the shade keeps). A dry leaf's shade
-## keeps most of its lightness and its warm hue.
+## A bare season's kept leaf clumps must not shade near-black (oak #070304 when the dry-shade-lift
+## is taken off the share of the lightness the shade keeps). A dry leaf's shade keeps most of its
+## lightness and its warm hue.
 func test_a_bare_seasons_dry_leaf_shades_warm_never_black() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	var table := PainterTreeTones.row_table()
@@ -459,9 +458,8 @@ func test_a_bare_seasons_dry_leaf_shades_warm_never_black() -> void:
 		assert_between(shade.z, 15.0, 110.0, "%s dry shade stays warm (%.0f)" % [species, shade.z])
 
 
-## painter-winter-trees2: the leaf drop's code in every season cost the summer eye view 0.23 ms.
-## A bare season draws with the TREE_BARE variants and its bare uniforms; leaf with the plain ones
-## and the leaf values.
+## The leaf drop's code in every season costs the summer eye view 0.23 ms, so a bare season draws
+## with the TREE_BARE variants and its bare uniforms; leaf with the plain ones and the leaf values.
 func test_a_bare_season_swaps_to_the_bare_variants_and_back() -> void:
 	var scatter := _scatter()
 	scatter.set_cells({Vector2i(0, 0): {OAK: _rows([Vector2(1, 1)])}})
@@ -486,7 +484,7 @@ func test_a_bare_season_swaps_to_the_bare_variants_and_back() -> void:
 	surfaces.release()
 
 
-## painter-a2a4: the stems read dark chocolate beside Classic's mid brown. On a summer midday a
+## The stems must not read dark chocolate beside Classic's mid brown. On a summer midday a
 ## brown stem's middle tone is a mid brown and its lit side a light one, and its shade is no
 ## darker than a step under the middle.
 func test_summer_stems_are_mid_brown() -> void:
@@ -529,7 +527,7 @@ func test_the_shared_meshes_and_brushes() -> void:
 		assert_true(img.has_mipmaps())
 
 
-## painter-perf-veg: a level 2 root draws L2_CHILDREN of its 16 children, the mesh and the shader
+## A level 2 root draws L2_CHILDREN of its 16 children, the mesh and the shader
 ## agree on the count, and the count splits into four equal quarters (the shader reads the child's
 ## parent quarter as `wi / (per_root / 4)`).
 func test_level_two_draws_twelve_children() -> void:
@@ -560,10 +558,10 @@ func test_stroke_levels_follow_the_camera_size() -> void:
 	assert_true(PainterTrees.level_shown(-3.0, 0), "far: level 0 only")
 
 
-## painter-errors-fix: an event that takes every tree of a cell leaves the cell's entry with no
-## nodes until it lets them go; a zoom change then (a new stroke level) must still reach the other
-## cells and the event's own trees. It indexed the empty cell's nodes: an out-of-bounds error at
-## every zoom change during a fire, which left the rest showing the old level.
+## An event that takes every tree of a cell leaves the cell's entry with no nodes until it lets
+## them go; a zoom change then (a new stroke level) must still reach the other cells and the
+## event's own trees. Indexing the empty cell's nodes would raise an out-of-bounds error at every
+## zoom change during a fire and leave the rest showing the old level.
 func test_a_zoom_change_mid_event_reaches_every_cell_and_held_tree() -> void:
 	var scatter := _scatter()
 	scatter.set_cells({Vector2i(0, 0): {OAK: _rows([Vector2(1, 1), Vector2(8, 1)])}})

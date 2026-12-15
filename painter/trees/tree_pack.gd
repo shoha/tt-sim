@@ -2,21 +2,18 @@ class_name PainterTreePack
 extends RefCounted
 ## The painted trees' pack: a tree's PainterTreeMass list as texels of a data texture, which the
 ## painted tree shaders read to build the block-in and every stroke in the vertex stage. Pure
-## static functions, safe on a worker thread. Ported from the painterspike branch's
-## spike/painter/painter12.gd and painter13.gd (the spike's PPainter13.pack); the research
-## rounds' notes follow.
+## static functions, safe on a worker thread.
 ##
-## painter-look-eyebush: ellipsoid flag 1024, a bush's pad (params "bush"): a bush another form
-## shades keeps a value structure in broad lobes instead of one flat shade tone.
-## Round 12: round 11's pack with one more ellipsoid flag:
-##   512   a willow's hanging strand mass (params "strands"): the shaders taper it to a hem
-## Round 11: round 10's pack with three additions (the layouts are unchanged):
-##   strand header flag 8    the stem: only it keeps the root flare
+## A tree's paint is its MASS LIST in a data texture; the shaders derive the block-in and every
+## stroke from it. Nothing per stroke or per vertex is made on the CPU. Flags beyond the basic
+## record, and the neighbor search:
+##   ellipsoid flag 1024     a bush's pad (params "bush"): a bush another form shades keeps a value
+##                           structure in broad lobes instead of one flat shade tone
+##   ellipsoid flag 512      a willow's hanging strand mass (params "strands"): the shaders taper
+##                           it to a hem
 ##   ellipsoid flag 256      a pine bough (params "bough"): needle flicks at its edge, flat below
-##   neighbors              found through a coarse grid over the whole tree
-## Round 10: a tree's paint is its MASS LIST in a data texture; the shaders derive the block-in
-## and every stroke from it. Nothing per stroke or
-## per vertex is made on the CPU.
+##   strand header flag 8    the stem: only it keeps the root flare
+##   neighbors               found through a coarse grid over the whole tree
 ##
 ## pack(masses, seed) -> {"data": PackedFloat32Array, ...}: the tree's texels (RGBA float), laid
 ## out from the tree's base texel as
@@ -34,7 +31,7 @@ extends RefCounted
 ##   8 seed, shadow strokes (before thinning), shadow stroke size, 0
 ## Strand header: (straight length, wind phase, wind weight, wind weight at the tip),
 ##   (points, flags: 1 block-in only, 2 under a crown, 4 wind ramps along it, 8 the stem, 16 limbs
-##   leave from its last node (painter-look-wood: it keeps its width there), root spacing, seed);
+##   leave from its last node (it keeps its width there), root spacing, seed);
 ##   then (point xyz, radius) per point.
 ## Segment table texel: (strand header address, segment index, 0, 0).
 ## Slot table texel: ellipsoid (record address, -1 or -(2 + second root), roots, first root of this
@@ -53,15 +50,15 @@ const ROOTS: int = 2
 ## Whether the slot table holds the bark strokes' slots. The shipped stroke uniforms carry
 ## wood19 = 1 (tree_uniforms.json, every season): a limb is ONE stroke drawn by the block-in pass
 ## and no separate bark stroke rides on it, so the stroke shader drops every bark stroke after
-## deriving it. Their slots were 40 to 60 percent of a tree's instance vertices
-## (painter-perf-derive, 2026-11-14: forest 40 %, taiga 60 % of the strokes of every level), all
-## dead; a test pins this constant to the json's wood19.
+## deriving it. Their slots would be 40 to 60 percent of a tree's instance vertices (forest 40 %,
+## taiga 60 % of the strokes of every level), all dead; a test pins this constant to the json's
+## wood19.
 const BARK_STROKES: bool = false
 ## Whether the slots of the roots the shader's burial test kills (PainterTreeBurial) go last in the
 ## table, for a leaf draw to leave out (d "n_live" slots of d "n_slots").
 const BURY_ROOTS: bool = true
 ## Negative: only the roots the shader's own test kills (PainterTreeBurial; no look changes). A
-## margin in meters (measured 0.15 and 0.0, painter-perf-buried) also lists the roots inside ANY
+## margin in meters (measured 0.15 and 0.0) also lists the roots inside ANY
 ## other leaf clump with its axes that much shorter: more slots left out, but those roots DO draw
 ## in the shader today (wind, stroke reach), so it is a look decision, not shipped.
 const BURY_MARGIN: float = -1.0
@@ -69,8 +66,8 @@ const ELL_PER_INST: int = 16
 const SEG_PER_INST: int = 32
 const SLOT_PER_INST: int = 64
 const SHADOW_PER_INST: int = 64
-## The mass sphere's tessellation (painter-perf-shadow: 8 x 5 was 80 triangles a sphere, 6 x 3 is
-## 36; the block-in's cost followed its triangles, -0.2 to -0.45 ms at the forest and taiga views)
+## The mass sphere's tessellation (8 x 5 would be 80 triangles a sphere, 6 x 3 is 36; the
+## block-in's cost follows its triangles, 0.2 to 0.45 ms less at the forest and taiga views)
 ## and the factor its x and z are inflated by so the coarser solid keeps the 8 x 5's volume (the
 ## polygon cuts the sphere's corners: 6 x 3 holds 0.62 of a sphere against 0.81).
 const ELL_SEGS: int = 6
@@ -79,17 +76,16 @@ const ELL_FIT: float = 1.146
 const TUBE_SIDES: int = 4
 const TREE_W: int = 8
 ## The first radius (meters) under which a frond tree's (a spruce's) strand that starts inside the
-## crown is not packed, the stem apart (painter-perf-taiga: a bough lies inside its own fronds and
-## its whorl's dense heart, so its ribbon and bark strokes never showed; -0.5 ms at the taiga
-## view, pixels unchanged). A spruce's boughs are 1 to 9 cm at the ages the game grows. 0 keeps
-## every strand (the spike's own trees, which the port test compares).
+## crown is not packed, the stem apart (a bough lies inside its own fronds and its whorl's dense
+## heart, so its ribbon and bark strokes never show; 0.5 ms less at the taiga view, pixels
+## unchanged). A spruce's boughs are 1 to 9 cm at the ages the game grows. 0 keeps every strand.
 const BOUGH_R: float = 0.1
 ## Meters a stroke or clump reaches past a tree's box (tree_row's texels 5 and 6): its size, shift
-## and lift and the wind's sway; the shaders' TREE_BOX_PAD, which a test
-## pins to this, and the cells' engine box (PainterTrees.BOUND_GROW) use the same. The per-tree view
-## cull (tree_view_box) has its own, smaller margin (view_margin) and is on (painter-perf-cull).
+## and lift and the wind's sway; the shaders' TREE_BOX_PAD, which a test pins to this, and the
+## cells' engine box (PainterTrees.BOUND_GROW) use the same. The per-tree view cull
+## (tree_view_box) has its own, smaller margin (view_margin) and is on.
 const BOUND_PAD: float = 2.5
-## Stroke root spacing in meters per mass role (PainterTreeMass.Role), the research painter's.
+## Stroke root spacing in meters per mass role (PainterTreeMass.Role).
 const SPACING: Array[float] = [0.34, 0.17, 0.24, 0.30, 0.30, 0.16, 0.70]
 
 
@@ -97,10 +93,10 @@ static func _h01(v: int) -> float:
 	return fposmod(sin(float(v % 100003) * 12.9898) * 43758.5453, 1.0)
 
 
-## A tree's masses packed for the painted tree shaders (the layout above), with round 13's
-## addition: a strand mass (ellipsoid flag 512) whose params hold "bend" carries that vector in
-## texel 7 (xyz; otherwise used only by masses with a radial point, flag 32). The shaders move a
-## point of the mass by bend * (1 - (1 - t)^2), t = 0 at the twig .. 1 at the hem.
+## A tree's masses packed for the painted tree shaders (the layout above); a strand mass
+## (ellipsoid flag 512) whose params hold "bend" carries that vector in texel 7 (xyz; otherwise
+## used only by masses with a radial point, flag 32). The shaders move a point of the mass by
+## bend * (1 - (1 - t)^2), t = 0 at the twig .. 1 at the hem.
 static func pack(
 	masses: Array[PainterTreeMass],
 	rng_seed: int,
@@ -138,7 +134,7 @@ static func pack_bush(masses: Array[PainterTreeMass], rng_seed: int) -> Dictiona
 
 
 ## After the slots comes the SHADOW TABLE, one texel per painted shadow stroke (one in
-## `shadow_k` of round 8's, at most 8 a mass): (record or header address, -1 or segment, strokes
+## `shadow_k` of the strokes, at most 8 a mass): (record or header address, -1 or segment, strokes
 ## of this mass, which of them).
 static func _pack12(
 	masses: Array[PainterTreeMass],
@@ -150,7 +146,7 @@ static func _pack12(
 	bury: bool
 ) -> Dictionary:
 	var n: int = masses.size()
-	# wide 0: round 10's neighbors (a window of 16 in list order); 1: a grid over the whole tree;
+	# wide 0: neighbors from a window of 16 in list order; 1: a grid over the whole tree;
 	# 2: every pair (the reference for the experiment, slow).
 	var cell_of: Dictionary = {}
 	var cell_m: float = 1.0
@@ -253,7 +249,7 @@ static func _pack12(
 			for q: Vector3 in pts:
 				b_lo = b_lo.min(q)
 				b_hi = b_hi.max(q)
-			# The trunk's foot (card painter-trunk-contact): the stem's first point, else the
+			# The trunk's foot: the stem's first point, else the
 			# lowest-starting strand's (the widest of equals), with its radius there.
 			var r_first: float = (m.params["radii"] as PackedFloat32Array)[0]
 			var is_stem: bool = m.params.has("stem")
@@ -364,7 +360,7 @@ static func _pack12(
 		var ac: float = pow(sz.x * sz.z, 1.6)
 		var bc: float = pow(sz.y * sz.z, 1.6)
 		var area: float = 4.0 * PI * pow((ab + ac + bc) / 3.0, 0.625)
-		# (painter-bushes: a bush's pads take a lower floor, "min_roots"; a tree's never set it.)
+		# (A bush's pads take a lower floor, "min_roots"; a tree's never set it.)
 		var roots: int = maxi(int(pr.get("min_roots", 6)), int(area / (sp0 * sp0)))
 		var r0: float = minf(sz.x, minf(sz.y, sz.z))
 		var r2: float = maxf(sz.x, maxf(sz.y, sz.z))
@@ -420,7 +416,7 @@ static func _pack12(
 		# Texel 9: up to four neighbors that overlap this clump most (record addresses, -1 none),
 		# looked for among the sixteen nearest in list order (clumps are laid along the limbs,
 		# so list neighbors are the likely overlaps). The shader drops a root that lies inside
-		# one of them: round 8's burial test, against four masses instead of all.
+		# one of them: the burial test, against four masses instead of all.
 		var rmax: float = r2
 		var best := PackedFloat32Array([-1.0, -1.0, -1.0, -1.0])
 		var score := PackedFloat32Array([0.12, 0.12, 0.12, 0.12])
@@ -655,7 +651,7 @@ static func tree_row(
 		]
 	)
 	out.resize(TREE_W * 4)
-	# Texels 5 and 6 (painter-perf-forest): the tree's box in its own frame for the shaders' per-tree
+	# Texels 5 and 6: the tree's box in its own frame for the shaders' per-tree
 	# view cull and token pre-test (tree_view_box): its center (w 1: a box) and its half extents,
 	# the masses' own (the shaders add their margins).
 	var box: AABB = d["aabb"]
@@ -672,7 +668,7 @@ static func tree_row(
 	out[28] = float(d["sh_base"])
 	out[29] = float(d["n_shadow"])
 	# Texel 7 z: the slots a leaf draw runs (the plain stroke shaders' bound; the bare variants use
-	# texel 1 z, every slot). `live` false gives every slot (the painter-perf-buried A/B).
+	# texel 1 z, every slot). `live` false gives every slot.
 	out[30] = float(d["n_live"] if live else d["n_slots"])
 	return out
 

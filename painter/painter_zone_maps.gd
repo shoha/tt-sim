@@ -1,11 +1,11 @@
 class_name PainterZoneMaps
 extends RefCounted
 
-## The painted ground's zone maps for one map document, kept current per edit (card
-## painter-zone-dirty-rect; docs/systems/painter.md "Zone maps"): the zone map (RGBA8: r meadow
-## share, g path, b rock, a shore), the char map (R8, the scorched ground's share; only when the
-## document names an ash surface) and the biome zone map (RGBA8: r dry, g ash, b earth; only when a
-## biome paints in one of those roles). One texel per height sample, each blurred ZONE_BLUR samples.
+## The painted ground's zone maps for one map document, kept current per edit
+## (docs/systems/painter.md "Zone maps"): the zone map (RGBA8: r meadow share, g path, b rock, a
+## shore), the char map (R8, the scorched ground's share; only when the document names an ash
+## surface) and the biome zone map (RGBA8: r dry, g ash, b earth; only when a biome paints in one
+## of those roles). One texel per height sample, each blurred ZONE_BLUR samples.
 ##
 ## The model. A texel is a pure function of two things: the PLAN, the whole-map inputs every texel
 ## reads alike (the grid's size, the roles' channel tables, the base surface's role, which arrays
@@ -21,7 +21,7 @@ extends RefCounted
 ## skirt), updated in place (ImageTexture.update uploads the whole image: Godot 4.7 has no partial
 ## upload); a new one only when the size or format changes (another map) or a map appears.
 ##
-## The worker build (card painter-edit-hitch4). A whole build of a 200 ft map is about 60 ms of
+## The worker build. A whole build of a 200 ft map is about 60 ms of
 ## GDScript (the zone map's sample loop about 36, the blur 12, the byte writes 8), which stalled
 ## the frame of a map's first water (its plan changes: the shore reads the dressing). build_async()
 ## runs the same region functions over a snapshot of the document (copies of the four sample arrays
@@ -32,17 +32,16 @@ extends RefCounted
 ## frame. The caller keeps every edit that arrives meanwhile and updates its rect after the landing,
 ## so the settled maps equal a synchronous build of the document bit for bit.
 ##
-## The main thread never blocks on a band task that has not run (card painter-edit-hitch4b). The
-## first version waited for the group in finish(), cancel() and the predelete, and such a wait lasts
-## as long as every pool thread is taken (a probe: 4.0 s under a 4 s hold of the pool); on CI's
-## 4-core runner the unit tests stalled in the first-water test, which closes its map with the
-## build still in flight when it has not landed in three frames, until the job was killed. Now a
-## build that has not completed is abandoned, never waited for: finish() builds the snapshot on the
-## main thread itself (the same functions, so the same bytes) and cancel() just lets go; an
-## abandoned group is waited for, as Godot needs once per group, only after it has completed
-## (_reap(), polled once a frame while any is left).
+## The main thread never blocks on a band task that has not run. Waiting for the group in
+## finish(), cancel() and the predelete would last as long as every pool thread is taken (4.0 s
+## measured under a 4 s hold of the pool), and on a 4-core CI runner a test that closes its map
+## with the build still in flight (not landed in three frames) would stall until the job was
+## killed. So a build that has not completed is abandoned, never waited for: finish() builds the
+## snapshot on the main thread itself (the same functions, so the same bytes) and cancel() just
+## lets go; an abandoned group is waited for, as Godot needs once per group, only after it has
+## completed (_reap(), polled once a frame while any is left).
 ##
-## The worker update (card painter-land-frame). An edit's rect of ASYNC_SAMPLES or more on the
+## The worker update. An edit's rect of ASYNC_SAMPLES or more on the
 ## maps' plan (a river landing's, 31 ms on the main thread) runs the same way over its rows alone
 ## (update_async()), and its landing blits the region into the kept images: the bytes update() would
 ## have written when it started.
@@ -77,13 +76,14 @@ var last_whole := false
 var builds := 0
 ## How many worker builds were started (probes: the frames between a start and its landing).
 var async_starts := 0
-## True leaves the water dressing's shore out of the zone map's shore channel (card river-blemish2):
-## set while the ground reads the dressing live from the derive's wet tiles (GroundGrid.wet_tiles),
-## whose zone_shore takes max(zone a, the tiles' blurred shore) in the frame the water lands. With
-## the dressing in the map, a water that went (an undo of the map's only river) left the old shore
-## as a pale sand sheet over the channel until the whole rebuild its changed plan needs landed, two
-## frames on: a max can raise the shore, never lower it. Out of the map, the shore follows the tiles
-## alone, and water coming or going no longer changes the plan. Part of the plan (_plan_of).
+## True leaves the water dressing's shore out of the zone map's shore channel: set while the
+## ground reads the dressing live from the derive's wet tiles (GroundGrid.wet_tiles), whose
+## zone_shore takes max(zone a, the tiles' blurred shore) in the frame the water lands. With the
+## dressing in the map, a water that went (an undo of the map's only river) would leave the old
+## shore as a pale sand sheet over the channel until the whole rebuild its changed plan needs
+## landed, two frames on: a max can raise the shore, never lower it. Out of the map, the shore
+## follows the tiles alone, and water coming or going does not change the plan. Part of the plan
+## (_plan_of).
 var wet_live := false
 
 var _plan: Dictionary = {}
@@ -136,9 +136,9 @@ func update(doc: MapDocument, rect: Rect2i) -> void:
 	_write_region(doc, p, rect.grow(PainterSurfaces.ZONE_BLUR).intersection(grid))
 
 
-## update() of `rect` with the painted surfaces read from `planes` instead of the document's (card
-## terraform-p3-surfaces: a held paint stroke on the terrain core, whose document planes wait for
-## the stroke's settled write): `planes` gives the planes of a document rect (TerraDerive
+## update() of `rect` with the painted surfaces read from `planes` instead of the document's (a
+## held paint stroke on the terrain core, whose document planes wait for the stroke's settled
+## write): `planes` gives the planes of a document rect (TerraDerive
 ## .doc_surfaces' form, an empty rect for the whole map; empty when it cannot now). A change that
 ## builds whole starts the worker build over a snapshot holding the whole planes `planes` gives
 ## (building() then; the caller watches it). False, with nothing written, when a build is in flight
@@ -211,8 +211,8 @@ func wants_worker(doc: MapDocument, rect: Rect2i) -> bool:
 	return out.get_area() >= ASYNC_SAMPLES
 
 
-## update() of `rect` on a worker (card painter-land-frame: a river landing's rect cost 31 ms of
-## its frame): the region functions run over a snapshot of `doc` as it is now, and poll() or
+## update() of `rect` on a worker (a river landing's rect costs 31 ms of its frame): the region
+## functions run over a snapshot of `doc` as it is now, and poll() or
 ## finish() blits the result into the kept images on a later frame, the bytes update() would have
 ## written now. The caller keeps the edits that arrive meanwhile, as for build_async(). A plan that
 ## differs from the maps' builds whole, synchronously (update()).
@@ -588,9 +588,9 @@ static func zone_image(doc: MapDocument) -> Image:
 
 ## The scorched ground's share per height sample as an R8 image (the `char` role has no channel in
 ## the zone maps: it is rare, so its map exists only when the document names an ash surface, the
-## scar a fire event stamps, and costs nothing else), null when it names none (pure; painter-fire).
-## A burnt BIOME is not char: it is the `ash` role of the biome zone map (painter-coverage), and
-## the scar lies over it. A surface weight is the share.
+## scar a fire event stamps, and costs nothing else), null when it names none (pure).
+## A burnt BIOME is not char: it is the `ash` role of the biome zone map, and the scar lies over
+## it. A surface weight is the share.
 static func char_image(doc: MapDocument) -> Image:
 	var p := plan(doc)
 	if not p["char_any"]:
@@ -599,7 +599,7 @@ static func char_image(doc: MapDocument) -> Image:
 	return _image_of(grid, Image.FORMAT_R8, char_region(doc, p, grid))
 
 
-## The biome zone map of `doc` (card painter-coverage): an RGBA8 image, r the share of the dry
+## The biome zone map of `doc`: an RGBA8 image, r the share of the dry
 ## biome's role (savanna straw), g ash (a burnt forest), b earth (the badlands); null when no biome
 ## of the map paints in one of those roles (the shader then never reads it). Pure.
 static func biome_zone_image(doc: MapDocument) -> Image:

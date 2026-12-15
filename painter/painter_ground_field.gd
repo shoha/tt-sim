@@ -2,7 +2,7 @@ class_name PainterGroundField
 extends RefCounted
 
 ## PainterSurfaces' keeper of what the painted ground's FORM is lit from, for one authored
-## terrain (card painter-ground-robust; docs/systems/painter.md "Ground shading"):
+## terrain (docs/systems/painter.md "Ground shading"):
 ##   the shading field (GroundShadeField): the normal, slope, convexity and nearest steep face
 ##   painter_ground.gdshader reads in place of the mesh's, baked from the document's heights and
 ##   kept current per edit: AuthoredTerrain.ground_edited marks a rectangle, and the next sync()
@@ -11,7 +11,7 @@ extends RefCounted
 ##   release().
 ## Events, never a poll: it follows the terrain's own signals from the first sync() to release().
 ##
-## The worker update (card painter-land-frame). An edit's rect of ASYNC_SAMPLES samples or more (a
+## The worker update. An edit's rect of ASYNC_SAMPLES samples or more (a
 ## river landing's, about 30000 samples: 44 ms of the landing frame) runs GroundShadeField.update()
 ## on a WorkerThreadPool task over a clone() of the field and a copy of the heights; the field and
 ## its texture stay as they were until the frame that finds the task completed adopts the clone
@@ -19,7 +19,7 @@ extends RefCounted
 ## landing, so the settled field equals the synchronous updates bit for bit (each stage is a pure
 ## function of the heights: GroundShadeField's header). As PainterZoneMaps' worker build, the main
 ## thread never waits for a task that has not completed: finish() redoes the job's update here, and
-## release() or the predelete abandons it, reaped once it has completed (card painter-edit-hitch4b).
+## release() or the predelete abandons it, reaped once it has completed.
 
 ## The samples of a dirty rect from which the update runs on a worker (about 6 ms of GDScript here;
 ## a held stroke's every-third-frame rect, about 2100 samples, stays synchronous).
@@ -61,7 +61,7 @@ var _job: Dictionary = {}
 var _materials: Array = []
 ## The terrain's displaced grid while the field is fed from the derive (fed()), else null.
 var _grid: GroundGrid = null
-## Card river-snap3: the last pour's field before its carve (_on_pour).
+## The last pour's field before its carve (_on_pour).
 var _pour: GroundShadeField = null
 
 
@@ -90,10 +90,10 @@ func fed() -> bool:
 
 
 ## Follows `grid`'s shade texels (the derive's shade stage) instead of the document's heights, or
-## stops (null): the switch-on ground (card terraform-p3-held). Then only a whole bake or update
-## reads the document (a new terrain or rebuild, where the document equals the derive); every edit
-## after that copies the stage's texels by region (copy_texels), so the stages' intermediates are
-## never mixed with copied texels.
+## stops (null): the switch-on ground. Then only a whole bake or update reads the document (a new
+## terrain or rebuild, where the document equals the derive); every edit after that copies the
+## stage's texels by region (copy_texels), so the stages' intermediates are never mixed with
+## copied texels.
 func _feed(grid: GroundGrid) -> void:
 	if grid == _grid and (grid == null or is_instance_valid(grid)):
 		return
@@ -107,9 +107,9 @@ func _feed(grid: GroundGrid) -> void:
 		_whole = true
 
 
-## Card river-snap3: a snapped fall's carve is revealed with its pour (GroundGrid.reveal), but the
-## shading field is the derive's, carve and all: the pool's rim lit as a pale ridge on the grass and
-## the notch shaded the face under the lip before the water reached them. While it pours, the
+## A snapped fall's carve is revealed with its pour (GroundGrid.reveal), but the shading field is
+## the derive's, carve and all: the pool's rim would light as a pale ridge on the grass and the
+## notch would shade the face under the lip before the water reached them. While it pours, the
 ## ground reads `shade_pre` (this field rebaked from the document, still the ground before the held
 ## stroke, over the fall's region) where the reveal has not reached (painter_ground_body's
 ## shade_field). Bound once per pour; the materials keep it until the next.
@@ -236,7 +236,7 @@ func _bind() -> void:
 		material.set_shader_parameter(&"form_present", form != null)
 
 
-## The landform map follows the heights (card look-relief round 2: off the main thread). A new
+## The landform map follows the heights (off the main thread). A new
 ## terrain's first build runs here, so its first frame has its form; after that each build runs on
 ## a WorkerThreadPool task over a copy of the heights (GroundFormMap.job()), started once the edits
 ## have made it dirty and FORM_EVERY_MS has passed since the last start, and the frame that finds it
@@ -419,9 +419,9 @@ func _on_terrain_child(node: Node) -> void:
 	# The skirt is built last by every AuthoredTerrain.build(): the heights may be new. Not while fed:
 	# a build frees the grid first (so a build's skirt finds the field unfed), and the other re-add, a
 	# water swap's (apply_river_exits), changes no height. A fed field keeps no copy of the heights the
-	# derive moved, so a whole update there redid every texel the derive had changed from the document:
-	# 35 to 44 ms of deferred work in a river release's swap frame on a 320 ft map, under both water
-	# looks (card terraform-p3-falls).
+	# derive moved, so a whole update there would redo every texel the derive had changed from the
+	# document: 35 to 44 ms of deferred work in a river release's swap frame on a 320 ft map, under
+	# both water looks.
 	if str(node.name) == AuthoredTerrain.SKIRT_NAME and not fed():
 		_whole = true
 		_form_dirty = true

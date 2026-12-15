@@ -1,11 +1,11 @@
 extends GutTest
 
-## A village's boundary (villages phase 3, topic bounds; docs/systems/villages.md section 13): the
-## line round the hull (pure: grown with rounded corners, sampled evenly), its gaps (gates where a
-## street leaves, blocked where wet, by a field or by a building), the runs and the transient walls
-## with their gate piers, the kind by character and seed, and the editor: a Dress draws the kind,
-## the stone kinds draw one node per village and the hedge plants, Clear and Undo take them back,
-## the record round trips and a village with none saves as before.
+## A village's boundary (docs/systems/villages.md section 13): the line round the hull (pure:
+## grown with rounded corners, sampled evenly), its gaps (gates where a street leaves, blocked
+## where wet, by a field or by a building), the runs and the transient walls with their gate
+## piers, the kind by character and seed, and the editor: a Dress draws the kind, the stone kinds
+## draw one node per village and the hedge plants, Clear and Undo take them back, the record round
+## trips and a village with none saves as before.
 
 const RIVER_LEVEL := -0.2
 const BED := -1.0

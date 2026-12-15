@@ -1,10 +1,9 @@
 extends GutTest
 
-## The faster StructurePaint.paint and StructureGeometry.split_surface (topic perf4) give the
-## same meshes, byte for byte, as the implementations they replaced. The old ones are kept below as
-## the reference; every one of the 100 core structures and the 108 prop draws is split and painted
-## both ways (and painted with two palettes, the street row path), and every array and tag must
-## match.
+## The faster StructurePaint.paint and StructureGeometry.split_surface give the same meshes, byte
+## for byte, as the straightforward implementations. Those are kept below as the reference; every
+## one of the 100 core structures and the 108 prop draws is split and painted both ways (and
+## painted with two palettes, the street row path), and every array and tag must match.
 ## The pinned digests (test_structure_build, test_library_props) prove the same through the build.
 
 const PROP_SEEDS := 4
@@ -169,7 +168,7 @@ func _copy(meshes: Array) -> Array:
 	return out
 
 
-# --- the implementations perf4 replaced, as they were -------------------------------------
+# --- the straightforward reference implementations ----------------------------------------
 
 
 static func _legacy_split(surface: PlantSurface, roles: PackedStringArray) -> Array:

@@ -1,21 +1,22 @@
 class_name PainterWaterPack
 extends RefCounted
-## The painted water field's two textures and their packing (split out of PainterWaterField, card
-## river-perf). Shade spike (S1): the field's channels as two RGBAF textures over the sample grid,
-## sampled per fragment (bicubic) so the shore, the depth tint and the white read smooth fields
-## instead of per-vertex attributes on the 0.25 m grid. `fld_a` = (depth, energy, shore, steep) with
-## the buried and dry samples' depth held at the depth floor; `fld_b` = (flow coordinate
-## premultiplied by its weight, weight, foot coordinate times its weight, weight), filtered bilinear
-## and divided back in the shader (WaterFieldNative.pack_textures).
+## The painted water field's two textures and their packing. The field's channels are two RGBAF
+## textures over the sample grid, sampled per fragment (bicubic) so the shore, the depth tint and
+## the white read smooth fields instead of per-vertex attributes on the 0.25 m grid. `fld_a` =
+## (depth, energy, shore, steep) with the buried and dry samples' depth held at the depth floor;
+## `fld_b` = (flow coordinate premultiplied by its weight, weight, foot coordinate times its
+## weight, weight), filtered bilinear and divided back in the shader
+## (WaterFieldNative.pack_textures).
 ##
 ## Bands. A follow changes a small rect of a large grid, but packing the whole grid on the worker
-## (two 16-byte texels a sample, copied three times into images) was the largest part of the held
-## follow's job, which the lockstep join waits for every held frame. So this object keeps the CPU
-## images of the textures (the whole pack of the field as last installed), a follow's worker packs
-## only the rows its change reaches (pack() with a rect: whole rows, so each buffer is one slice),
-## and take() blits that band into the images before the upload. The images then equal the whole
-## pack of the field, texel for texel (`verify` checks it on every band). The upload itself stays
-## whole (ImageTexture has no partial update in Godot 4.7; about 0.7 ms on the 320 ft grid).
+## (two 16-byte texels a sample, copied three times into images) would be the largest part of the
+## held follow's job, which the lockstep join waits for every held frame. So this object keeps the
+## CPU images of the textures (the whole pack of the field as last installed), a follow's worker
+## packs only the rows its change reaches (pack() with a rect: whole rows, so each buffer is one
+## slice), and take() blits that band into the images before the upload. The images then equal
+## the whole pack of the field, texel for texel (`verify` checks it on every band). The upload
+## itself stays whole (ImageTexture has no partial update in Godot 4.7; about 0.7 ms on the
+## 320 ft grid).
 
 ## True: every band taken is compared with the whole pack of the same field (the measuring job,
 ## tests); `checked` counts them and `mismatches` those that differed.

@@ -8,7 +8,7 @@ extends RefCounted
 ## hides their GLB nodes, and the built structures' walls, roofs and timber by PainterBuildings
 ## (painter/painter_buildings.gd, loaded by path here too), the water and the falls by PainterWater
 ## (painter/painter_water.gd, loaded by path here too: the shader of the two shared materials);
-## tokens keep their Classic materials (later cards).
+## tokens keep their own materials (TokenToon shades them, docs/systems/token_toon.md).
 ##
 ## Events, never a poll. LevelEnvironmentManager owns one (made by path on the first Painted
 ## level, so neither the start-up nor a Classic level compiles it) and its signal
@@ -17,9 +17,9 @@ extends RefCounted
 ## painted it follows the map: AuthoredTerrain.child_entered_tree (a chunk or the skirt built
 ## later, by a load, a rebuild or an edit) dresses the new node; AuthoredTerrain.ground_edited
 ## (a brush) redoes the edited rectangle of the zone maps once that frame (PainterZoneMaps);
-## AuthoredScatter.cells_applied and
-## species_added (a pan, a brush, a load that resolves a species later) paint any species not yet
-## painted. Cells share their species' mesh, so a species is painted once for every cell.
+## AuthoredScatter.cells_applied and species_added (a pan, a brush, a load that resolves a species
+## later) paint any species not yet painted. Cells share their species' mesh, so a species is
+## painted once for every cell.
 ##
 ## What it swaps, and the exact restore. The ground: material_override on every terrain chunk
 ## and on the skirt (painter_ground.gdshader; the material underneath is never touched); the
@@ -40,8 +40,8 @@ extends RefCounted
 ## (the level's sun) re-tones the same materials.
 ##
 ## Known gaps (docs/systems/painter.md): the wind re-tuning of apply_foliage_overrides does not
-## reach a stand-in made after it; a burning plant's shader swap and the stand-ins' pipeline
-## warm-up are later cards'; the clipmap keeps baking the Classic ground underneath.
+## reach a stand-in made after it; a burning plant has no painted shader swap; the clipmap keeps
+## baking the Classic ground underneath.
 
 ## The signal on LevelEnvironmentManager this follows.
 const SIGNAL := &"painted_look_changed"
@@ -67,14 +67,14 @@ const VILLAGE := "res://painter/painter_village.gd"
 const META := &"painter_surface"
 ## The map root's name under the map container (MapSourceLoader.install).
 const LEVEL_MAP := ^"LevelMap"
-## How far a biome's painted density pulls a sample to its role (the spike's 1.5).
+## How far a biome's painted density pulls a sample to its role.
 const BIOME_PULL := 1.5
 ## The zone map's blur radius in samples (no sample step of the masks reaches the screen).
 const ZONE_BLUR := 1
 ## While a sculpt stroke is held (AuthoredTerrain.stroke_held), the shading field and the zone maps
 ## follow its dabs every this many frames, not every frame: the rect of a few frames' dabs costs
 ## about what one frame's did (the dabs overlap), and the stroke's end redoes its whole rect exactly
-## (card painter-held-stroke: 6.0 ms of a 10.2 ms held frame).
+## (measured: 6.0 ms of a 10.2 ms held frame).
 const ZONE_HELD_EVERY := 3
 
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
@@ -365,9 +365,9 @@ func _on_ground_edited(rect: Rect2i) -> void:
 
 ## A landing of `cells` of `scatter`: the painted trees follow those cells alone. The stand-in and
 ## grass-mark passes run only when the scatters' resolved species changed (a landing of known
-## species alone cost 2 to 3 ms of them: terraform-s2-cpu round 8); a rebuilt or new node keeps or
-## catches its stand-in and mark by itself. The placed props' nodes are marked on every landing of
-## theirs (PainterPlantTone.mark_placed).
+## species alone costs 2 to 3 ms of them); a rebuilt or new node keeps or catches its stand-in and
+## mark by itself. The placed props' nodes are marked on every landing of theirs
+## (PainterPlantTone.mark_placed).
 func _on_cells_applied(cells: Array[Vector2i], scatter: Node) -> void:
 	var count := _species_count()
 	if count != _species_seen:
@@ -568,8 +568,8 @@ func _dress(node: Node) -> void:
 		_ground_material()
 		material = _skirt
 		# The channel patch where a river leaves the map is a child of the skirt with the skirt's
-		# own Classic material: it showed as a dark, unbrushed rectangle against the painted ground
-		# (card painter-edges). UV is the map-frame XZ, as the skirt's.
+		# own Classic material: left so, it would show as a dark, unbrushed rectangle against the
+		# painted ground. UV is the map-frame XZ, as the skirt's.
 		var patch := node.get_node_or_null(SkirtExits.CHANNEL_NAME)
 		if patch != null:
 			_dress_as(patch as GeometryInstance3D, material)
@@ -673,8 +673,8 @@ func _rebuild_zone() -> void:
 	_field.sync(_terrain, siblings())
 	_banks.sync(doc, siblings())
 	var doc_key := [doc.get_instance_id(), doc.samples_x(), doc.samples_z()]
-	# The water's shore is read live from the wet tiles once the ground has them (card river-blemish2:
-	# PainterZoneMaps.wet_live); the change of plan rebuilds the map on a worker as any plan change.
+	# The water's shore is read live from the wet tiles once the ground has them
+	# (PainterZoneMaps.wet_live); the change of plan rebuilds the map on a worker as any plan change.
 	var grid := _terrain.ground_grid
 	var live := grid != null and is_instance_valid(grid) and grid.wet_tiles()
 	if live != _zones.wet_live:
@@ -690,8 +690,8 @@ func _rebuild_zone() -> void:
 	elif _zone_skirt:
 		# The skirt again on the document the maps show (a water swap's river exits): the whole build
 		# still runs, as a terrain build's would, but on a worker, so the swap frame never waits for it
-		# (it cost 144.5 ms there, card painter-river-release); the ground draws the maps it has until
-		# it lands, and edits meanwhile wait in _zone_dirty as for any worker build.
+		# (it costs 144.5 ms there); the ground draws the maps it has until it lands, and edits
+		# meanwhile wait in _zone_dirty as for any worker build.
 		_zones.build_async(doc)
 		_watch_zone_build()
 		_zone_skirt = false
@@ -699,8 +699,8 @@ func _rebuild_zone() -> void:
 	elif _zones.building():
 		pass  # Edits wait in _zone_dirty for the landing (_on_zone_frame), which queues this again.
 	elif _zone_dirty.has_area() and _terrain.layer_binding().held_surfaces.is_valid():
-		# A held paint stroke on the terrain core (card terraform-p3-surfaces): the rect reads the
-		# derive's planes; its settled write (held_written) leaves the maps for the path slots' rebuild.
+		# A held paint stroke on the terrain core: the rect reads the derive's planes; its settled
+		# write (held_written) leaves the maps for the path slots' rebuild.
 		var binding := _terrain.layer_binding()
 		if not binding.held_written.is_connected(_queue_zone):
 			binding.held_written.connect(_queue_zone, CONNECT_ONE_SHOT)
@@ -711,12 +711,12 @@ func _rebuild_zone() -> void:
 	elif _zone_dirty.has_area() and not _terrain.water_dressing_pending():
 		if _zones.wants_whole(doc, _zone_dirty):
 			# A whole build after an edit (a changed plan, a rect about the whole grid) runs on a
-			# worker; the ground draws the maps it has until it lands (card painter-edit-hitch4).
+			# worker; the ground draws the maps it has until it lands.
 			_zones.build_async(doc)
 			_watch_zone_build()
 		elif _zones.wants_worker(doc, _zone_dirty):
-			# A large rect (a river landing's: 31 ms here, card painter-land-frame) on a worker too, the
-			# same bytes a frame or two later.
+			# A large rect (a river landing's: 31 ms here) on a worker too, the same bytes a frame
+			# or two later.
 			_zones.update_async(doc, _zone_dirty)
 			_watch_zone_build()
 		else:
@@ -724,7 +724,7 @@ func _rebuild_zone() -> void:
 		_zone_dirty = Rect2i()
 	# (The first water on a map, or the last one gone, changes the zone plan: the update would build
 	# whole now, and the terrain's dressing refresh two frames on marks the grid for a second whole
-	# build. The edit waits in _zone_dirty for that mark: one build, card painter-edit-hitch2.)
+	# build. The edit waits in _zone_dirty for that mark: one build.)
 	var extent := doc.extent_m()
 	for material: ShaderMaterial in siblings():
 		material.set_shader_parameter(&"zone_map", _zones.zone_texture())
@@ -765,9 +765,9 @@ func _rebuild_zone() -> void:
 
 
 ## Gives the ground the terrain's wet dressing (its wet line darkens the bank in a brush-edged
-## band). The skirt gets it too (card painter-edges2): the texture clamps at the map's edge, so the
-## bank's band carries straight on along a river's channel patch, where it ended in a hard line
-## at the map edge. The texture is updated in place by the terrain, so one bind serves
+## band). The skirt gets it too: the texture clamps at the map's edge, so the bank's band carries
+## straight on along a river's channel patch, where it would end in a hard line at the map edge.
+## The texture is updated in place by the terrain, so one bind serves
 ## every edit; a terrain that had no water yet binds it when its first one is made.
 func _bind_wet() -> void:
 	if _ground == null or not is_instance_valid(_terrain):

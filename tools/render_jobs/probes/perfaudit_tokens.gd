@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the performance audit's tokens stream (topic perfaudit,
-## 2026-11-09; job jobs/perfaudit_tokens.json). One `sweep` call queues the whole measurement plan
+## Render-job probe (`call` op) for the performance audit's tokens stream (job
+## jobs/perfaudit_tokens.json). One `sweep` call queues the whole measurement plan
 ## on a runner node; `wait_done` steps hold the job (each up to the driver's 60 s call hold) until
 ## it has finished, so a long sweep needs several of them. Actions:
 ## - `sweep` (`kinds` ["pack", "avatar"], `counts` [10, 50, 100, 250, 500], `full_at` the counts

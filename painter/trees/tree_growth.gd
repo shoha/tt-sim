@@ -4,7 +4,7 @@ extends PainterTreeCrown
 ## (PainterTreeSkeleton) and hangs the crown on it (PainterTreeCrown), as a list of
 ## PainterTreeMass. The context holds `age` (0 whip .. 1 old) and `openness` (0 forest-grown ..
 ## 1 open-grown); the same arguments always give the same masses. Pure static functions, safe
-## on a worker thread. Ported from the painterspike branch's spike/painter/family14.gd (tree).
+## on a worker thread.
 
 
 ## The whole tree: skeleton strands, then the crown at the branch ends.
@@ -84,7 +84,7 @@ static func tree(
 		if sk.at[i] >= sk.pts[sk.parent[i]].size() - 1:
 			out[sk.parent[i]].params["forked"] = true
 	out[0].params["stem"] = true
-	# Buttress roots and the hollow of an old stem (round 5's).
+	# Buttress roots and the hollow of an old stem.
 	var hollow_az: float = PI * 0.5 + (_h(rng_seed, 5, 1) - 0.5) * 2.4
 	if age > 0.4:
 		var nb: int = 3 + int(old * 2.5)
@@ -93,9 +93,9 @@ static func tree(
 			var bd := Vector3(cos(ba), 0.0, sin(ba))
 			out.append(
 				PainterTreeBase._strand(
-					# painter-look-wood2: a root runs out of the trunk, bends down and thins to a
-					# point that goes under the ground. Three points ending at g * 0.2 and 4 cm up
-					# stood as log stubs with cut faces.
+					# A root runs out of the trunk, bends down and thins to a point that goes under
+					# the ground. Three points ending at g * 0.2 and 4 cm up would stand as log stubs
+					# with cut faces.
 					PackedVector3Array(
 						[
 							bd * g * 0.5 + Vector3.UP * (g * 1.0 + 0.15 * old),
@@ -131,7 +131,7 @@ static func tree(
 	var pads: int = 0
 	var whorl_len: Dictionary = {}
 	var whorl_at: Dictionary = {}
-	# Round 8: every crown but the spruce's is laid along the skeleton (see _crown8).
+	# Every crown but the spruce's is laid along the skeleton (see _crown8).
 	if plates or not conifer:
 		pads = _crown8(out, sk, c, sp, center, live_top, vig_r, plates)
 	for i: int in n if conifer and not plates else 0:
@@ -300,16 +300,16 @@ static func tree(
 				if top_key < 0 or (whorl_at[wkey] as Vector3).y > (whorl_at[top_key] as Vector3).y:
 					top_key = wkey
 		if float(sp["spire"]) > 0.5 and top_key >= 0:
-			# Round 13: the leader is a fine point that continues the top whorl: three short
-			# fronded masses narrowing to the tip, in the top whorl's form group (its light).
-			# Round 12's was one fat capsule with a group of its own on a bare neck of stem.
+			# The leader is a fine point that continues the top whorl: three short fronded
+			# masses narrowing to the tip, in the top whorl's form group (its light). One fat
+			# capsule with a group of its own would sit on a bare neck of stem.
 			var sp1: PackedVector3Array = sk.pts[0]
 			var tip1: Vector3 = sp1[sp1.size() - 1]
 			var y0: float = (whorl_at[top_key] as Vector3).y
 			var gap: float = maxf(tip1.y + 0.2 - y0, 0.4)
 			var r_top: float = clampf(float(whorl_len[top_key]) * 0.5, 0.14, 0.6)
 			if float(sp["juv"]) > 0.0:
-				# Round 14: a broad-based spire (a long gap under a thin point was a bare spike).
+				# A broad-based spire (a long gap under a thin point would be a bare spike).
 				r_top = clampf(maxf(r_top, gap * 0.24), 0.14, 0.95)
 			var rks: Array[float] = [0.9, 0.62, 0.38, 0.17]
 			for k: int in 4:
@@ -396,8 +396,8 @@ static func tree(
 			)
 			var d := Vector3(cos(az), 0.0, sin(az))
 			if shoots:
-				# Round 14: a ring of many thin upright sprays close against the foot, lit as one
-				# (six sprays standing off the trunk read as separate bushes stuck to it).
+				# A ring of many thin upright sprays close against the foot, lit as one (six
+				# sprays standing off the trunk read as separate bushes stuck to it).
 				r *= 0.7
 				var top14: Vector3 = (
 					foot
@@ -431,7 +431,7 @@ static func tree(
 				)
 			)
 			if float(sp["browse"]) > 0.0:
-				# Round 13: upright sprays of shoots lit as one ring, not a few round bushes.
+				# Upright sprays of shoots lit as one ring, not a few round bushes.
 				out.append(
 					PainterTreeBase._pad(
 						tip - Vector3.UP * r * 0.5,

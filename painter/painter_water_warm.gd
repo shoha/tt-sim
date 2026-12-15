@@ -1,7 +1,7 @@
 class_name PainterWaterWarm
 extends RefCounted
-## The painted water's GPU pipelines compiled at map load (card river-hitch). A dry map draws no
-## painted water until the first Water stroke, so the first held frames compiled the water's
+## The painted water's GPU pipelines compiled at map load. A dry map draws no painted water until
+## the first Water stroke, so without a warm-up the first held frames would compile the water's
 ## pipelines in their draw: two frames of 18 and 30 ms right after the press, every time (the
 ## render job's pipeline monitors showed two surface and one specialization compilations in each).
 ## Here, once the painted field attaches to a map, two tiny meshes in the painted water's material
@@ -10,11 +10,11 @@ extends RefCounted
 ## each with no shadow, as the real ones draw. Nothing in a headless run or without a camera.
 ##
 ## On a map being authored (one with a TerraSession) the first water's ground layers (bed and
-## shore, AuthoredTerrain.prepare_water) are queued here too: the Water pick queued them, and their
-## uploads, 5 to 15 ms a frame for about six frames, met a press made soon after the pick. So are
-## the press's textures (TerraBridgeLive.prime, card river-press): the plants' global textures set
-## at the press marked every plant material dirty, two slow frames after every press. And the Water
-## tool's falls material and flow carrier, which its first pick built (17 ms).
+## shore, AuthoredTerrain.prepare_water) are queued here too, so their uploads (5 to 15 ms a frame
+## for about six frames) do not meet a press made soon after the Water pick. So are the press's
+## textures (TerraBridgeLive.prime): the plants' global textures set at the press would mark every
+## plant material dirty, two slow frames after every press. And the Water tool's falls material
+## and flow carrier, which its first pick would build (17 ms).
 
 const NODE_NAME := "PaintedWaterPipelineWarm"
 
@@ -32,8 +32,8 @@ static func warm(map: Node3D, material: Material) -> void:
 	if not PipelineWarmer.available(map):
 		return
 	if terrain != null and session != null:
-		# The Water tool's own warm-up (WaterTool.prepare) cost its first pick 17 ms (card
-		# river-press); idempotent, so the pick then finds both built.
+		# The Water tool's own warm-up (WaterTool.prepare) costs its first pick 17 ms;
+		# idempotent, so the pick then finds both built.
 		AuthoredWater.warm_fall_material()
 		AuthoredWater.warm_flow_carrier()
 	var warmer := map.get_node_or_null(NODE_NAME) as PipelineWarmer

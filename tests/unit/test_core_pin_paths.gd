@@ -1,13 +1,13 @@
 extends GutTest
 
-## The core library's pipeline digests come out the same whichever way they are built (topic
-## digest_split, 2026-10-30): the game and the tests build from the served library, the exporter
-## (tools/export_core_structures.gd) from its own in-process copy, and a build must not depend on
-## the order of the builds before it or on the state the process starts in. Three causes were
-## found: a `--script` main script that compiles before the autoloads exist (StructureGeometry's
-## `textured` initializer never ran: nine houses at ten times the triangles); the exporter pinning
-## a prop at the style's default footprint instead of the served one (yard_gate); and nothing
-## comparing the two. docs/systems/structures.md "Determinism".
+## The core library's pipeline digests come out the same whichever way they are built: the game
+## and the tests build from the served library, the exporter (tools/export_core_structures.gd)
+## from its own in-process copy, and a build must not depend on the order of the builds before it
+## or on the state the process starts in. Three things would break that: a `--script` main script
+## that compiles before the autoloads exist (StructureGeometry's `textured` initializer would
+## never run: nine houses at ten times the triangles); the exporter pinning a prop at the style's
+## default footprint instead of the served one (yard_gate); and nothing comparing the two.
+## docs/systems/structures.md "Determinism".
 
 const RUN := "res://tools/export_core_structures_run.gd"
 const PINS := "res://libraries/core/structures/pins.txt"

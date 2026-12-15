@@ -1,25 +1,23 @@
 class_name PainterSnowForms
 extends RefCounted
 
-## The snow body's forms for the snow-top records that are not roof planes (card snow-tops-builder;
-## the records are procgen's, docs/ASSET_PIPELINE.md "snow_tops"). PainterMannerSnow.build lays
-## them beside the roof planes' blankets, into the same Strips, so every asset's snow is one body
-## from one builder:
+## The snow body's forms for the snow-top records that are not roof planes (the records are
+## procgen's, docs/ASSET_PIPELINE.md "snow_tops"). PainterMannerSnow.build lays them beside the
+## roof planes' blankets, into the same Strips, so every asset's snow is one body from one builder:
 ##   cone     a round roof (`roof_cone`): one grid round the axis and up the roof's own profile
 ##            (`wall_y + rise * (1 - s^power)`, so a dome and a bell are followed, not a straight
 ##            cone), closed in one point over the apex, at the gable blanket's depth, each ring
-##            the eave's polygon scaled toward the axis (its sides and corners, card
-##            snow-calm-cells: a round body left a wedge of the roof's top at every corner), its
-##            soft lip a few centimeters past the eave and never lower than a share of the roof's
-##            thickness under it, so the snow sits on the roof and its edge shows (round 1's lip,
-##            the blanket's, swallowed the thatch). Shaded round the axis, no facets: facets drew a
-##            tone step per facet under any paint (spike 8), so the normals come from the same grid
-##            drawn round at the mean radius. Ported from the spike's
-##            PainterSnowBaked.lay_cone (H3b), with the record's numbers in place of a mesh read;
+##            the eave's polygon scaled toward the axis (its sides and corners: a round body
+##            would leave a wedge of the roof's top at every corner), its soft lip a few
+##            centimeters past the eave and never lower than a share of the roof's thickness
+##            under it, so the snow sits on the roof and its edge shows (the blanket's lip would
+##            swallow the thatch). Shaded round the axis, no facets: facets draw a tone step per
+##            facet under any paint, so the normals come from the same grid drawn round at the
+##            mean radius;
 ##   coping   a stone wall's run (`coping_line`): a rounded strip along the coping's top points,
 ##            a lit crown between two shaded shoulders, its depth swelling slowly along the run;
 ##   pad      a prop's level top (`pad`, rect or disc): a soft dome, foot, shoulder, two rings and
-##            a crown, with rounded shading normals (a slab read as a low-poly heap at low sun).
+##            a crown, with rounded shading normals (a slab reads as a low-poly heap at low sun).
 ## And for every eave lip (the blankets', the strips', the cone's): window_floor() keeps its foot
 ## above the top of any window or door under it (the wall faces' openings), so the snow never hangs
 ## over a window. Every vertex carries the manner's snow data (PainterMannerBlanket's CODE and
@@ -63,7 +61,7 @@ const COPING_T_MAX_M := 0.14
 const COPING_OVER_M := 0.025
 const COPING_STEP_M := 0.4
 ## A pad's dome: its depth as a share of its narrower width and its bounds (meters; a low, soft
-## cap, a third of the first cut's, which stood on a barrel like a bun), its ring count round a
+## cap: a thicker one stands on a barrel like a bun), its ring count round a
 ## disc, and the superellipse power that keeps a rect's corners.
 const PAD_T := 0.13
 const PAD_T_MIN_M := 0.02
@@ -296,7 +294,7 @@ static func lay_cone(
 			var down := (out - Vector3.UP * prof.y).normalized()
 			# Each ring the eave's polygon scaled toward the axis (as the roof's own rings are), at
 			# the profile's heights, so the snow covers the roof to its corners and its lip follows
-			# the eave's sides (a round body showed a wedge of the roof's top at every corner).
+			# the eave's sides (a round body would show a wedge of the roof's top at every corner).
 			var base_p := center + Vector3(col.x, prof.x, col.y) * Vector3(1.0 - t, 1.0, 1.0 - t)
 			var round_p := center + Vector3(0.0, prof.x, 0.0) + out * d
 			var plan := Vector2(base_p.x, base_p.z)
@@ -366,8 +364,8 @@ static func lay_cone(
 	# The frame's length up the slope is given long: the shader's crest gaps would gather into one
 	# bare blot at the apex, where every column meets.
 	# The paint's frame is the round one (meters round the axis at the mean radius, and up the slant
-	# by the plan distance), smooth across the corners: a frame along the polygon's rings kinked
-	# there, and its washes drew a faint straight line up from every corner (round 1, hut_rim).
+	# by the plan distance), smooth across the corners: a frame along the polygon's rings would
+	# kink there, and its washes would draw a faint straight line up from every corner.
 	var size := Vector2(TAU * radius, slant + 10.0)
 	var acc := float(seed % 1000) / 1000.0
 	var first := g.pos.size()

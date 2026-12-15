@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the performance audit's system stream (topic perfaudit,
-## 2026-11): what surrounds the frame (start-up, map loads, memory, idle work). Pairs with
+## Render-job probe (`call` op) for the performance audit's system stream: what surrounds the
+## frame (start-up, map loads, memory, idle work). Pairs with
 ## `perfaudit_boot.gd` (a runner that times the boot itself) and the `perfaudit_system*` jobs.
 ## Every result is one `RJ|` line (or a few), so a run's log is its table. step.action:
 ##   boot                 the boot timeline perfaudit_boot.gd stored on the root (meta
@@ -43,15 +43,15 @@ extends RefCounted
 ##                        and the store's memory and swatches dropped: the next load bakes cold
 
 const PREFIX := "_perfaudit_sys_"
-## The levels of the wave-2 load card (sysload) that reuses this probe.
+## The levels of the load measurements (sysload) that reuse this probe.
 const CARD_PREFIX := "_sysload_"
-## The levels of the card after it (sysopen: authoring open and new maps).
+## The levels of the authoring open and new-map measurements (sysopen).
 const OPEN_CARD_PREFIX := "_sysopen_"
-## The card after that (sysbake: surface bakes off the main thread, the play drawer).
+## The levels of the surface-bake measurements (sysbake: bakes off the main thread).
 const BAKE_CARD_PREFIX := "_sysbake_"
-## The card after that (authbake: the authoring open's pictures on the lane, earlier prebakes).
+## The levels of the authoring open's pictures on the lane and earlier prebakes (authbake).
 const AUTHBAKE_PREFIX := "_authbake_"
-## The pop-in card (sysidle): token levels for the pop-in probe (local/sysidle).
+## Token levels for the pop-in probe (sysidle; local/sysidle).
 const IDLE_CARD_PREFIX := "_sysidle_"
 const NODE_PREFIX := "PerfauditSys"
 const SHAPES := preload("res://tools/render_jobs/probes/terrain_shapes.gd")
@@ -158,7 +158,7 @@ static func run(base: Node, step: Dictionary) -> String:
 
 ## The authoring drawer's biome tiles and Place foldout icons read back from the GPU: how many are
 ## painted and how many are still a deferred placeholder (one flat color), and the panel work
-## still waiting for the lane (card authbake: BiomeThumbnail.of's `deferred` repaints in place).
+## still waiting for the lane (BiomeThumbnail.of's `deferred` repaints in place).
 static func _pictures(base: Node) -> String:
 	var ctrl: AuthoringController = base.get("_authoring_controller")
 	if ctrl == null or ctrl.panel == null:
@@ -565,7 +565,7 @@ static func _cleanup() -> String:
 	return "removed %s" % str(removed)
 
 
-## Whether level `folder` is one this probe made (its own prefix, or a wave-2 card's).
+## Whether level `folder` is one this probe made (its own prefix or a measurement prefix).
 static func _owned(folder: String) -> bool:
 	for prefix in [
 		PREFIX, CARD_PREFIX, OPEN_CARD_PREFIX, BAKE_CARD_PREFIX, AUTHBAKE_PREFIX, IDLE_CARD_PREFIX

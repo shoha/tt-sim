@@ -1,12 +1,12 @@
 extends GutTest
-## The painted trees' wood is continuous in width (card painter-look-wood, docs/systems/painter.md
-## "Trees"): a limb never starts wider than its parent is where it leaves, and no strand narrows
-## by more than PainterTreeSkeleton.NARROW_MIN from one node to the next. Both were broken: the
-## shader swelled every limb 1.6 times at its base on top of the pack's collar (a limb began up to
-## 1.47 times as wide as its parent), and the pipe model took a heavy limb's whole area off the
-## trunk at its node (the trunk above a fork stood at a third of the width below it, under a limb
-## thicker than itself). The pack's radii are what the block-in draws (no shader swell any more),
-## so the checks read the skeleton's radii: pure functions, the same on every platform.
+## The painted trees' wood is continuous in width (docs/systems/painter.md "Trees"): a limb never
+## starts wider than its parent is where it leaves, and no strand narrows by more than
+## PainterTreeSkeleton.NARROW_MIN from one node to the next. Two failures would break both: a
+## shader that swells every limb 1.6 times at its base on top of the pack's collar (a limb begins
+## up to 1.47 times as wide as its parent), and a pipe model that takes a heavy limb's whole area
+## off the trunk at its node (the trunk above a fork stands at a third of the width below it,
+## under a limb thicker than itself). The pack's radii are what the block-in draws (no shader
+## swell), so the checks read the skeleton's radii: pure functions, the same on every platform.
 
 const SEEDS: Array[int] = [11, 90210, 7]
 const AGES: Array[float] = [0.3, 0.6, 0.95]
@@ -66,9 +66,9 @@ func test_no_strand_narrows_by_more_than_the_floor_between_nodes() -> void:
 	)
 
 
-## (cause 6) A drop of a third in the trunk's width at one node (a heavy limb takes its area off the
-## stem there) read as a horizontal seam across the trunk under the crown: the stem narrows by at
-## most 1 - NARROW_STEM from node to node.
+## A drop of a third in the trunk's width at one node (a heavy limb takes its area off the stem
+## there) reads as a horizontal seam across the trunk under the crown: the stem narrows by at most
+## 1 - NARROW_STEM from node to node.
 func test_the_stem_does_not_step_in_at_a_node() -> void:
 	var worst := 1.0
 	var worst_label := ""
@@ -90,16 +90,17 @@ static func _drawn(r: PackedFloat32Array, at: int, forked: bool) -> float:
 	var np: int = r.size()
 	var along := float(at) / float(maxi(np - 1, 1))
 	var twig := 1.0 - smoothstep(0.03 * 0.8, 0.03 * 1.3, r[0])
-	# (painter-look-wood2: only a forked strand keeps its width; the ratio rule is gone)
+	# (only a forked strand keeps its width; there is no ratio rule)
 	var thick_end := (1.0 - twig) if forked else 0.0
 	var from := maxf(0.78, float(np - 2) / float(maxi(np - 1, 1)))
 	return r[at] * (1.0 - (1.0 - thick_end) * smoothstep(from, 1.0, along))
 
 
-## The old law began the point at 0.78 of the strand whatever its length: a trunk drawn narrowing
-## to nothing over its last four nodes of twenty, under the limbs that leave it there (worst 4.9
-## times as wide as the trunk at the joint, 1280 where it had closed). A limb of any real width
-## (over 3 cm) is never wider than its parent as drawn at the joint.
+## The point begins at the later of 0.78 of the strand and its last segment: beginning at 0.78
+## whatever the length draws a trunk narrowing to nothing over its last four nodes of twenty,
+## under the limbs that leave it there (worst 4.9 times as wide as the trunk at the joint, 1280
+## where it had closed). A limb of any real width (over 3 cm) is never wider than its parent as
+## drawn at the joint.
 func test_no_limb_is_drawn_wider_than_its_parent_at_the_joint() -> void:
 	var worst := 0.0
 	var worst_label := ""
@@ -167,10 +168,10 @@ func test_a_flared_limb_gets_its_collar_node_and_keeps_its_own_width_beyond_it()
 	assert_gt(flared, 3, "an old oak has flared limbs")
 
 
-## painter-look-wood2 (cause 1 of the sapling and stub frames): the block-in kept a strand blunt
-## whenever its tip was over 0.4 to 0.7 of its base, and the skeleton's least width flattens every
-## sapling's leader, every unbranched stick and every dead stub to exactly that: each ended in a
-## square cut. Only a strand that limbs leave from its last node (the pack's flag 16) keeps its end.
+## A block-in that keeps a strand blunt whenever its tip is over 0.4 to 0.7 of its base would end
+## every sapling's leader, every unbranched stick and every dead stub in a square cut, since the
+## skeleton's least width flattens each to exactly that. Only a strand that limbs leave from its
+## last node (the pack's flag 16) keeps its end.
 func test_only_a_forked_strand_keeps_a_blunt_end() -> void:
 	var src := FileAccess.get_file_as_string(
 		"res://painter/shaders/painter_tree_blockin_body.gdshaderinc"
@@ -186,11 +187,12 @@ func test_only_a_forked_strand_keeps_a_blunt_end() -> void:
 	assert_almost_eq(_drawn(r, r.size() - 1, false), 0.0, EPS, "a sapling's leader ends in a point")
 
 
-## (cause 2) The twig breaks, which are for a hair on screen, cut a stick a few pixels wide into
-## floating pieces with square ends and ate its base off its parent; the twig color (the leaf's)
-## made a stick brighter than the stem it grows from. Both fade with the twig's width in pixels, and
-## the breaks never touch a twig's first and last eighth. (w_px used the projection's [1][1], which
-## is negative on the viewport's flipped Y: the first version of this faded nothing.)
+## The twig breaks, which are for a hair on screen, would cut a stick a few pixels wide into
+## floating pieces with square ends and eat its base off its parent; the twig color (the leaf's)
+## would make a stick brighter than the stem it grows from. Both fade with the twig's width in
+## pixels, and the breaks never touch a twig's first and last eighth. (w_px takes the absolute
+## value of the projection's [1][1], which is negative on the viewport's flipped Y: without it
+## nothing fades.)
 func test_twig_breaks_and_twig_color_fade_with_width_on_screen() -> void:
 	var src := FileAccess.get_file_as_string(
 		"res://painter/shaders/painter_tree_blockin_body.gdshaderinc"
@@ -204,8 +206,8 @@ func test_twig_breaks_and_twig_color_fade_with_width_on_screen() -> void:
 	assert_true(src.contains("(1.0 - smoothstep(3.0, 7.0, w_px))"), "twig color fades by 7 px")
 
 
-## (cause 3) A stick on a thin stem began as thick as the stem (the least width, 0.019, on a stem
-## that had narrowed to 0.019): a limb leaves at no more than 0.8 of its parent's width unless the
+## A stick on a thin stem must not begin as thick as the stem (the least width, 0.019, on a stem
+## that has narrowed to 0.019): a limb leaves at no more than 0.8 of its parent's width unless the
 ## least width (which is 0.75 of a thin parent's, but not under LEAST_STICK) is above that.
 func test_a_stick_on_a_thin_parent_is_thinner_than_it() -> void:
 	var worst := 0.0
@@ -228,11 +230,10 @@ func test_a_stick_on_a_thin_parent_is_thinner_than_it() -> void:
 	assert_lt(sk.rad[0][sk.rad[0].size() - 1], 0.0185, "a young birch's leader ends under 1.9 cm")
 
 
-## (cause 4) Where the leader gives out, the stem divides into co-dominant limbs; the floor under
-## the
-## stem's top kept it at 0.6 of the girth while the forks carried a few twigs each: a flat shoulder
-## with limbs half its width pushed into it. The straight fork now takes FORK_LEAD of the stem's
-## width at the top and the rest share what is left.
+## Where the leader gives out, the stem divides into co-dominant limbs; a floor under the stem's
+## top at 0.6 of the girth while the forks carry a few twigs each would leave a flat shoulder with
+## limbs half its width pushed into it. The straight fork takes FORK_LEAD of the stem's width at
+## the top and the rest share what is left.
 func test_the_forks_share_the_stems_width_at_its_top() -> void:
 	var checked := 0
 	for species: String in PainterTreeSpecies.names():
@@ -258,9 +259,9 @@ func test_the_forks_share_the_stems_width_at_its_top() -> void:
 	assert_gt(checked, 6, "several species and ages divide their stem")
 
 
-## (painter-look-wood3, the ring under the crown) The trunk comes down to its widest fork over its
-## last nodes: no stem that divides stands more than a ninth wider than its widest fork where they
-## meet, and the old oak (whose top was a flat shoulder at 0.54 against forks of 0.39) is narrowed.
+## The ring under the crown: the trunk comes down to its widest fork over its last nodes, so no stem
+## that divides stands more than a ninth wider than its widest fork where they meet, and the old
+## oak (whose top would be a flat shoulder at 0.54 against forks of 0.39) is narrowed.
 func test_the_trunk_narrows_into_its_widest_fork() -> void:
 	var checked := 0
 	for species: String in PainterTreeSpecies.names():
@@ -334,9 +335,9 @@ func test_the_forked_strand_ends_in_a_torn_edge_over_its_forks() -> void:
 	assert_true(src.contains("const float cap_ext19 = 0.5;"), "the strand runs on by half its width")
 
 
-## (cause 5) The buttress roots were three points ending 4 cm above the ground at a fifth of the
-## stem's girth: log stubs with cut faces. They are four points that bend down and end in a fine
-## point under the ground.
+## The buttress roots are four points that bend down and end in a fine point under the ground
+## (three points ending 4 cm above the ground at a fifth of the stem's girth would be log stubs
+## with cut faces).
 func test_buttress_roots_thin_to_a_point_under_the_ground() -> void:
 	var masses := PainterTreeGrowth.tree(
 		PainterTreeSpecies.architecture("oak"), {"age": 0.95, "openness": 0.5}, 11, false

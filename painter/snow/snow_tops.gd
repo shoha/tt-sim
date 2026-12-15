@@ -1,8 +1,8 @@
 class_name PainterSnowTops
 extends RefCounted
 
-## The snow bodies of the wall layers and the settlement cells in a mood with roof snow (card
-## snow-tops-builder; the structures' own come from PainterMannerHost, through the same builder).
+## The snow bodies of the wall layers and the settlement cells in a mood with roof snow (the
+## structures' own come from PainterMannerHost, through the same builder).
 ##
 ## The model. Every asset declares its snow-holding tops as procgen's snow-top records
 ## (docs/ASSET_PIPELINE.md "snow_tops"), and ONE builder, PainterMannerSnow.build, makes the body
@@ -180,7 +180,7 @@ func _arrive(key: int, id: int, bodies: Array, generation: int) -> void:
 		return
 	if not bodies.is_empty():
 		# The roofs under a street's bodies keep no crest gaps either (painter_structure.gdshader's
-		# `scour`, card painter-roof-round5: short bare slashes along the ridges by the chimneys).
+		# `scour`: short bare slashes along the ridges by the chimneys).
 		for node: Node in host.find_children("*", "MeshInstance3D", true, false):
 			if PainterBuildings.wall_part_key(str(node.name)).begins_with("roof_"):
 				(node as MeshInstance3D).set_instance_shader_parameter(&"scour", 0.0)

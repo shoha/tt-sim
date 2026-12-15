@@ -1,10 +1,10 @@
 class_name PainterTreeBurial
 extends RefCounted
-## Which stroke roots of a packed tree the stroke shader kills in leaf, as a pack-time list
-## (painter-perf-buried). The shader (painter_tree_stroke_body.gdshaderinc, "Round 8's burial test")
-## drops a root whose point lies inside one of its clump's four listed neighbors (texel 9 of the
-## record) at squared unit radius BURY_R2; the test is made on the root's own position in the tree's
-## frame, before the wind, so it does not depend on the camera, the wind or the time. Those roots
+## Which stroke roots of a packed tree the stroke shader kills in leaf, as a pack-time list.
+## The shader (painter_tree_stroke_body.gdshaderinc, the burial test) drops a root whose point lies
+## inside one of its clump's four listed neighbors (texel 9 of the record) at squared unit radius
+## BURY_R2; the test is made on the root's own position in the tree's frame, before the wind, so
+## it does not depend on the camera, the wind or the time. Those roots
 ## draw nothing, but a vertex-bound stroke pass still launches their vertices: the pack lists the
 ## roots, PainterTreePack puts their slots LAST in the slot table and the cells draw only the live
 ## prefix in leaf. A bare season (leaf drop, no burial test on a kept clump) draws the whole table.

@@ -63,7 +63,7 @@ func test_leave_then_stay_turns_round_without_a_jump() -> void:
 	var shrink: float = settle.stamps[0]
 	assert_gt(shrink, 0.0, "a leaving tree shrinks (a positive stamp)")
 	assert_eq(settle.leaving_count(), 1)
-	# (leave reads the clock now; the stamp it wrote keeps the size the tree has at that moment.)
+	# (leave reads the clock; the stamp it wrote keeps the size the tree has at that moment.)
 	var at := PainterTreeSettle.clock()
 	assert_almost_eq(
 		PainterTreeSettle.keep_at(shrink, at),
@@ -123,7 +123,7 @@ func test_every_tree_body_ducks_on_its_own_stamp() -> void:
 		assert_string_contains(src, "float wk = live_tree_keep(MODEL_MATRIX[3].xyz", body)
 		assert_false(src.contains("tree_brush_keep"), body)
 		assert_string_contains(src, "live_tree_ghost(texelFetch(tree_tex, ivec2(6, ", body)
-		# Both bodies wash and open the ghost through tree_ghost at a world point (round 4).
+		# Both bodies wash and open the ghost through tree_ghost at a world point.
 		assert_string_contains(src, "tree_ghost(v_ghost, v_wp", body)
 		assert_string_contains(src, ", FRAGCOORD.xy, INV_VIEW_MATRIX));", body)
 	assert_string_contains(
@@ -185,9 +185,9 @@ func test_the_ghost_hangs_its_glass_wash_and_takes_it_off() -> void:
 		assert_string_contains(src, "ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);", body)
 
 
-## Round 11: every uniform write on a built tree material reaches its glass wash, hung or kept, so
-## a wash and its base never disagree (round 10's pop came from a glass pass the base's writes
-## missed or a depth mask no wash matched).
+## Every uniform write on a built tree material reaches its glass wash, hung or kept, so a wash
+## and its base never disagree (a glass pass the base's writes missed, or a depth mask no wash
+## matched, would pop).
 func test_every_uniform_write_reaches_the_glass_wash() -> void:
 	var base := ShaderMaterial.new()
 	base.shader = load(PainterTrees.BLOCKIN_SHADER) as Shader
@@ -213,10 +213,9 @@ func test_every_uniform_write_reaches_the_glass_wash() -> void:
 	assert_false(inc.contains("glass_mask"), "no mask uniform")
 
 
-## Round 13: both glass passes draw a pixel once through the stencil (value GLASS_STENCIL, read and
+## Both glass passes draw a pixel once through the stencil (value GLASS_STENCIL, read and
 ## written), with no depth writes and a luminous tint, and no other shader, material or script in
-## the
-## project uses that stencil value.
+## the project uses that stencil value.
 func test_the_glass_wash_takes_each_pixel_once_through_its_own_stencil() -> void:
 	var mode := "stencil_mode read, write, compare_not_equal, %d;" % PainterTreeSettle.GLASS_STENCIL
 	var glass := [PainterTreeSettle.GLASS_BLOCK_SHADER, PainterTreeSettle.GLASS_STROKE_SHADER]
@@ -242,7 +241,7 @@ func test_the_glass_wash_takes_each_pixel_once_through_its_own_stencil() -> void
 	assert_eq(others, [] as Array[String], "nothing else uses the glass stencil value")
 
 
-## Round 14: the change between drawn and ghost is a cross-fade. The camera pass gives up a pixel
+## The change between drawn and ghost is a cross-fade. The camera pass gives up a pixel
 ## exactly where the wash takes it: both call tree_glass_pixel with the same share (v_ghost, read
 ## once per body from tree_tex texel 6 on water_clock) and FRAGCOORD, so the two cannot disagree.
 func test_the_camera_pass_and_the_wash_split_pixels_by_one_rule() -> void:
@@ -287,10 +286,10 @@ func test_the_steady_window_eases_over_fourteen_frames_at_most_a_fifth_a_frame()
 		assert_lte(worst, 0.2, "%s: no frame over a fifth" % opening)
 
 
-## Round 17 (critic P2, the press snap): the press's long frames (round 16's b_pond film: 30, 60 and
-## 41 ms, then about 17) no longer open the cutaway half way in one frame. Each frame moves the ease
-## at most STEADY_MAX_STEP, so the opening still spans 14 frames or more and no frame carries more
-## than a fifth of it, however long a frame takes.
+## The press's long frames (a measured film: 30, 60 and 41 ms, then about 17) do not open the
+## cutaway half way in one frame. Each frame moves the ease at most STEADY_MAX_STEP, so the
+## opening spans 14 frames or more and no frame carries more than a fifth of it, however long a
+## frame takes.
 func test_the_cutaway_eases_open_across_the_press_hitch() -> void:
 	var ease := Vector2(CanopyFade.STEADY_IN_S, CanopyFade.STEADY_OUT_S)
 	CanopyFade.clear_brush()
@@ -313,11 +312,11 @@ func test_the_cutaway_eases_open_across_the_press_hitch() -> void:
 	CanopyFade.step_steady(10.0, ease.x, ease.y)
 
 
-## Round 18 (critic P1 and P2): the cutaway's disc edge moves (front = sqrt of the strength, the
-## shader's `front = r * sqrt(s)`), so its open area (front squared) follows the capped ease. Across
-## the press hitch and the release, each way spans 10 frames or more, no frame opens or closes more
-## than a fifth of the disc, the close starts on the first frame after the release, and the last
-## frame of each way is at most 1.5 times the frame before it (no leftover snap).
+## The cutaway's disc edge moves (front = sqrt of the strength, the shader's `front = r * sqrt(s)`),
+## so its open area (front squared) follows the capped ease. Across the press hitch and the
+## release, each way spans 10 frames or more, no frame opens or closes more than a fifth of the
+## disc, the close starts on the first frame after the release, and the last frame of each way is
+## at most 1.5 times the frame before it (no leftover snap).
 func test_the_cutaway_edge_grows_out_and_shrinks_in_without_a_snap() -> void:
 	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
 	assert_string_contains(inc, "float front = r * sqrt(s);")
@@ -354,9 +353,8 @@ func test_the_cutaway_edge_grows_out_and_shrinks_in_without_a_snap() -> void:
 		assert_lte(steps[n - 1], 1.5 * steps[n - 2], "%s ends without a snap" % label)
 
 
-## tree-window-soft (owner, 2026-12-03: "the softer edge is better"): the cutaway's rim is round
-## 16's soft oval, 30% of the disc wide, thinned by one unstructured threshold per screen pixel
-## (interleaved gradient noise, no bayer grid), with no leaf-clump keys.
+## The cutaway's rim is a soft oval, 30% of the disc wide, thinned by one unstructured threshold
+## per screen pixel (interleaved gradient noise, no bayer grid), with no leaf-clump keys.
 func test_the_cutaway_rim_is_a_soft_oval_by_a_pixel_threshold() -> void:
 	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
 	assert_string_contains(inc, "const float TREE_CUTAWAY_EDGE = 0.3;")

@@ -1,8 +1,8 @@
 extends GutTest
 
-## The one snow builder over procgen's snow-top records (card snow-tops-builder; docs/systems/
-## painter.md "One snow builder"): a body per record kind, a street's one body per lot, a body that
-## rides with its asset, no snow without the switch, and an eave that clears the windows.
+## The one snow builder over procgen's snow-top records (docs/systems/painter.md "One snow
+## builder"): a body per record kind, a street's one body per lot, a body that rides with its
+## asset, no snow without the switch, and an eave that clears the windows.
 
 const SUMMER := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 const WINTER := {"sheet": "core", "mood": "winter", "elevation": 45.0}
@@ -335,8 +335,8 @@ static func _corners(points: PackedVector2Array, degrees: float) -> int:
 
 
 func test_the_cones_rim_follows_the_eave_polygon() -> void:
-	# Card snow-calm-cells (owner: "The hut's rim needs work"): a round body sat inside the roof's
-	# sides and left a wedge of its top at every corner; each ring now follows the eave's polygon.
+	# A round body would sit inside the roof's sides and leave a wedge of its top at every corner;
+	# each ring follows the eave's polygon.
 	var cone := _cone()
 	var poly := PackedVector2Array()
 	for p: Vector3 in cone["ring"]:
@@ -392,9 +392,9 @@ func test_a_real_huts_cone_has_its_roofs_corners() -> void:
 
 
 func test_the_calm_paint_defaults_are_the_owners_pick() -> void:
-	# Card snow-calm-cells: spike 8's cells at the verdict settings the owner saw (2026-11-22: cell
-	# 2.2, shift 1.8, wash 1.35), with the card's one tuning round toward calmer (edge 0.3 -> 0.5,
-	# turn 0.6 -> 0.4, tone 0.35 -> 0.22: the cells read as flat angular planes at zoom 16).
+	# The calm cells' settings: cell 2.2, shift 1.8, wash 1.35, tuned toward calmer (edge 0.5 not
+	# 0.3, turn 0.4 not 0.6, tone 0.22 not 0.35: at the earlier values the cells read as flat
+	# angular planes at zoom 16).
 	var code := (load(PainterMannerHost.SHADER) as Shader).code
 	var want := {
 		"calm_cell": 2.2,

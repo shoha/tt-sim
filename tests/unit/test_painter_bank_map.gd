@@ -1,7 +1,7 @@
 extends GutTest
-## PainterBankMap (card look-banks round 3): where a graded path moved the ground, the earth banks'
-## mask. It covers a path's grade and stops past its reach, takes only unmuted path primitives,
-## binds nothing on a map without one, and follows a path that is added.
+## PainterBankMap: where a graded path moved the ground, the earth banks' mask. It covers a path's
+## grade and stops past its reach, takes only unmuted path primitives, binds nothing on a map
+## without one, and follows a path that is added.
 
 const PathKind := preload("res://utils/terraform/kinds/path/path_kind.gd")
 

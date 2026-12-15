@@ -18,17 +18,20 @@ extends RefCounted
 ## BIOME_RULES read the id's words the same way, and the tests hold them to the surface each core
 ## biome-def names. Every core surface and biome resolves by a rule; an id no rule knows (a user
 ## library's) paints as DEFAULT_ROLE.
+## The five roles above are the base ones; ROLES also holds `dry`, `ash`, `earth` and `char`,
+## which are derived from them (TONE_ROLE, DERIVED).
 ##
-## This is the first pass the spike shortcut became. The real data is a role per surface in the
-## library (a `paint_role` field beside a surface's PBR set, and a biome's taken from its ground
-## surface), so an imported library's surfaces keep their meaning; then these tables go.
+## The word rules stand in for role data the library does not carry yet. The real data would be a
+## role per surface in the library (a `paint_role` field beside a surface's PBR set, and a biome's
+## taken from its ground surface), so an imported library's surfaces keep their meaning; these
+## tables would then go.
 
 const ROLES: Array[String] = [
 	"meadow", "floor", "path", "rock", "shore", "dry", "ash", "earth", "char"
 ]
 ## The sheet role each ground role paints with (index for index with ROLES). A role in DERIVED
 ## paints with its base role's tone moved by the sheet's numbers. `ash` is a biome's ground (a burnt
-## forest's, from the stone tone); `char` is the scorch a fire event leaves (painter-fire): the
+## forest's, from the stone tone); `char` is the scorch a fire event leaves: the
 ## floor's luminance in a warm charcoal tint (char_of), never a keyed color, laid over whatever
 ## ground was there. They are different things and both stay.
 const TONE_ROLE: Dictionary = {
@@ -47,12 +50,11 @@ const TONE_ROLE: Dictionary = {
 const CHAR_TINT := Vector3(0.84, 0.58, 0.42)
 ## The most luminance the scorched ground keeps from the floor's ramp (linear).
 const CHAR_MAX := 0.1
-## The tones the painted look derives from a keyframed role instead of keying them (card
-## painter-coverage): name -> [the sheet role it is derived from, the prefix of its three sheet
-## numbers `<prefix>-hue` (degrees), `<prefix>-chroma` (a factor) and `<prefix>-lift`]. dry, ash
-## and earth are ground roles (the savanna's straw, a burnt forest's ash, the badlands' baked
-## earth, the third texel group of the zone map); dry-grass is the tufts of a dry biome
-## (PainterPlantRoles).
+## The tones the painted look derives from a keyframed role instead of keying them: name -> [the
+## sheet role it is derived from, the prefix of its three sheet numbers `<prefix>-hue` (degrees),
+## `<prefix>-chroma` (a factor) and `<prefix>-lift`]. dry, ash and earth are ground roles (the
+## savanna's straw, a burnt forest's ash, the badlands' baked earth, the third texel group of the
+## zone map); dry-grass is the tufts of a dry biome (PainterPlantRoles).
 const DERIVED: Dictionary = {
 	"dry": ["ground", "dry"],
 	"ash": ["stone", "ash"],
@@ -135,8 +137,8 @@ static func biome_role(biome_id: String) -> String:
 ## The burnt ground's linear color for the floor's `color` (linear): its luminance in CHAR_TINT, so
 ## the mood and the sun still light it and the green is gone.
 static func char_of(color: Vector3) -> Vector3:
-	# Capped: a winter floor is near white, and its char must still be dark (the capture's patch on
-	# snow read terracotta without the cap).
+	# Capped: a winter floor is near white, and its char must still be dark (uncapped, a patch on
+	# snow reads terracotta).
 	var l := minf(color.dot(Vector3(0.3, 0.59, 0.11)), CHAR_MAX)
 	return Vector3(l, l, l) * CHAR_TINT
 

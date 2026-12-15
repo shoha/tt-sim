@@ -97,9 +97,9 @@ func test_a_rows_age_openness_and_seed_are_pure_in_the_row() -> void:
 		assert_between(o, 0.1, 0.9)
 
 
-# painter-look-wood re-pinned this fixture's texels and sha on purpose: the skeleton's radii are
-# continuous now (narrowing floor, a flare capped under the parent, the pack's flag 16), so the
-# port no longer matches the spike's bytes; the species, seed and age still do in their shape.
+# This fixture's texels and sha are pinned to the port, not to the original spike's bytes: the
+# skeleton's radii are continuous (narrowing floor, a flare capped under the parent, the pack's
+# flag 16), so only the species, seed and age match the spike in their shape.
 func test_the_port_grows_the_spikes_own_trees() -> void:
 	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SPIKE))
 	var trees: Dictionary = fixture["trees"]
@@ -107,8 +107,8 @@ func test_the_port_grows_the_spikes_own_trees() -> void:
 	for label: String in trees:
 		var parts := label.rsplit("_", true, 1)
 		# (bough_r 0: the spike packs every strand; the game's spruce drops its boughs, below. The
-		# spike's trees also carry the bark strokes' slots: painter-perf-derive leaves them out of
-		# the shipped pack, see test_the_slot_table_holds_no_bark_strokes_while_wood19_is_on.)
+		# spike's trees also carry the bark strokes' slots, which the shipped pack leaves out, see
+		# test_the_slot_table_holds_no_bark_strokes_while_wood19_is_on.)
 		var d := _grow(
 			parts[0], float(parts[1]), fixture["openness"], int(fixture["seed"]), 0.0, true, false
 		)
@@ -117,15 +117,15 @@ func test_the_port_grows_the_spikes_own_trees() -> void:
 		ctx.update((d["data"] as PackedFloat32Array).to_byte_array())
 		assert_eq(int(d["texels"]), int(trees[label]["texels"]), label + " texels")
 		# The spike's bytes are Windows' floats: willow_0.9 differs on Linux (measured in CI
-		# and in WSL, 2026-11-14), so there the shape (texel count) is checked, not the bytes.
+		# and in WSL), so there the shape (texel count) is checked, not the bytes.
 		var sha := ctx.finish().hex_encode()
 		if OS.get_name() == "Windows":
 			assert_eq(sha, str(trees[label]["sha"]), label + " bytes")
 
 
-## painter-perf-derive: the stroke shader drops every bark stroke while wood19 is on (the limb is
-## one stroke drawn by the block-in), so the pack leaves their slots out of the table: 40 to 60
-## percent of a tree's stroke vertices were dead ones. The slots that remain are the same texels.
+## The stroke shader drops every bark stroke while wood19 is on (the limb is one stroke drawn by
+## the block-in), so the pack leaves their slots out of the table: 40 to 60 percent of a tree's
+## stroke vertices would be dead ones. The slots that remain are the same texels.
 func test_the_slot_table_holds_no_bark_strokes_while_wood19_is_on() -> void:
 	var uniforms: Dictionary = JSON.parse_string(
 		FileAccess.get_file_as_string("res://painter/trees/tree_uniforms.json")
@@ -150,7 +150,7 @@ func test_the_slot_table_holds_no_bark_strokes_while_wood19_is_on() -> void:
 
 ## The shader's burial test on root `k` of ellipsoid record `ei`: the smallest squared unit radius
 ## of the root's point in any of the record's listed neighbors (a second, plain implementation of
-## stroke body's "Round 8's burial test").
+## stroke body's burial test).
 static func _burial_radius2(data: PackedFloat32Array, ei: int, k: int) -> float:
 	var t := func(texel: int) -> Vector3:
 		return Vector3(data[texel * 4], data[texel * 4 + 1], data[texel * 4 + 2])
@@ -181,7 +181,7 @@ static func _burial_radius2(data: PackedFloat32Array, ei: int, k: int) -> float:
 	return worst
 
 
-## painter-perf-buried: the slots of the roots the stroke shader's burial test kills are the
+## The slots of the roots the stroke shader's burial test kills are the
 ## table's last ones (a leaf draw leaves them out), every root is in exactly one slot, and a slot
 ## names its second root through its y texel.
 func test_the_slots_of_buried_roots_come_last_and_every_root_has_one_slot() -> void:
@@ -248,7 +248,7 @@ func test_golden_digests_per_species_seed_and_age() -> void:
 		assert_eq(got.get(label, ""), want[label], label)
 
 
-## painter-perf-taiga: a spruce packs its stem and the strands under its crown only where they
+## A spruce packs its stem and the strands under its crown only where they
 ## show; no other species, and no strand outside the crown, is touched.
 func test_a_spruce_drops_the_boughs_inside_its_crown() -> void:
 	for age: float in AGES:
@@ -278,7 +278,7 @@ func test_growing_on_a_worker_thread_gives_the_same_tree() -> void:
 	assert_eq(out[0], here)
 
 
-## painter-bushes: core's card-built bushes are drawn by the host as crown-only trees. The table
+## Core's card-built bushes are drawn by the host as crown-only trees. The table
 ## maps them (not the flowering ones, nor the agaves), a bush's pads are pure in its box and seed,
 ## and a bush stays a few pads and under twenty stroke roots (72 strokes at level 1).
 func test_a_bush_is_a_few_pads_in_its_box() -> void:
@@ -306,7 +306,7 @@ func test_a_bush_is_a_few_pads_in_its_box() -> void:
 		assert_lt((d["aabb"] as AABB).position.y, 0.1, "it stands on the ground")
 		var bb: AABB = d["aabb"]
 		assert_gt(maxf(bb.size.x, bb.size.z), bb.size.y, "a bush is wider than tall")
-	# painter-look-eyebush: every pad is marked as a bush's (ellipsoid flag 1024, texel 1 w of each
+	# Every pad is marked as a bush's (ellipsoid flag 1024, texel 1 w of each
 	# ten-texel record), so its strokes keep a value structure in another form's shade.
 	for seed_v: int in [3, 77]:
 		var bd := PainterTreePack.pack_bush(PainterTreeBush.masses(box, seed_v), seed_v)
@@ -326,7 +326,7 @@ func test_a_bush_is_a_few_pads_in_its_box() -> void:
 	var oak_data: PackedFloat32Array = oak_pack["data"]
 	assert_eq(int(oak_data[7]) & 1024, 0, "a crown pad is not a bush's")
 	# A large bush is the same four pads, within the pad and stroke budget (a pad costs what many
-	# strokes do; painter-plants-fix4).
+	# strokes do).
 	var big := PainterTreeBush.box_of(AABB(Vector3(-1.5, 0.0, -1.5), Vector3(3.0, 2.6, 3.0)), 1.0)
 	for seed_v: int in [3, 77, 90210]:
 		var masses := PainterTreeBush.masses(big, seed_v)

@@ -1,7 +1,7 @@
 extends GutTest
 
-## What a village's fields do to the ground round them (topic fields round 3,
-## docs/systems/villages.md section 11; VillageFieldGround): the paint lands under the field's ring
+## What a village's fields do to the ground round them (docs/systems/villages.md section 11;
+## VillageFieldGround): the paint lands under the field's ring
 ## (not mirrored or offset), the scatter grows no wild plant over a field while it still grows
 ## beside it, an edit asks the scatter to regrow exactly the changed fields, and a field that would
 ## cover a building is refused by the editor and by the Village tool's ghost.
@@ -101,7 +101,7 @@ func test_no_wild_plant_grows_over_a_field_and_the_meadow_grows_beside_it() -> v
 			assert_almost_eq(open.x, 0.0, 0.01, "role %d cleared at %s" % [role, AT + offset])
 	var beside: Vector3 = sampler.call(AT + Vector2(RADIUS + 4.0, 0), ScatterGround.ROLE_COVER)
 	assert_almost_eq(beside.x, 1.0, 0.01, "the meadow still grows four meters past the rim")
-	# The scatter's workers read a snapshot: it must carry the fields (round 3 found it did not).
+	# The scatter's workers read a snapshot: it must carry the fields.
 	var strips := VillageFieldGround.clearance_crossings(_doc).size()
 	assert_gt(strips, 0)
 	var worker := ScatterRegen.snapshot(_doc)

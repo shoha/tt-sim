@@ -1,10 +1,10 @@
 extends GutTest
 
-## Crossings at runtime (phase 4b, P4b-1): the snapping rule (CrossingPlacement), the pure
-## geometry (CrossingGeometry: the arch, the deck field, stones one stride apart, winding,
-## collision, scatter clearance), the AuthoredCrossings node (layer-1 bodies the brushes can
-## exclude, tokens landing on a deck, the grid's field raised to the deck), the load's worker
-## part, and the scatter keeping off a crossing.
+## Crossings at runtime (docs/systems/crossings.md, whose ids P4b to P4d the comments below use):
+## the snapping rule (CrossingPlacement), the pure geometry (CrossingGeometry: the arch, the deck
+## field, stones one stride apart, winding, collision, scatter clearance), the AuthoredCrossings
+## node (layer-1 bodies the brushes can exclude, tokens landing on a deck, the grid's field raised
+## to the deck), the load's worker part, and the scatter keeping off a crossing.
 
 const RIVER_LEVEL := -0.2
 const BED := -1.0

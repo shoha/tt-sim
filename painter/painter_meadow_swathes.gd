@@ -1,10 +1,10 @@
 class_name PainterMeadowSwathes
 extends RefCounted
 
-## The painted meadow's broad gold and moss swathes (card painter-ground-polish; docs/systems/
-## painter.md "Meadow swathes"). Classic's meadow carries big gold-ochre and moss-green patches
-## from its ground textures; the painted meadow was one calm green. This gives it a few bold soft
-## shapes in the ground's own tone:
+## The painted meadow's broad gold and moss swathes (docs/systems/painter.md "Meadow swathes").
+## Classic's meadow carries big gold-ochre and moss-green patches from its ground textures; the
+## painted meadow would be one calm green. This gives it a few bold soft shapes in the ground's own
+## tone:
 ##
 ## - Two tones derived from the mood's `ground`: gold (`gold-turn` degrees, `gold-chroma`,
 ##   `gold-lift`) and moss (`moss-turn`, `moss-chroma`, `moss-lift`), each on the ground's ramp,
@@ -15,9 +15,8 @@ extends RefCounted
 ##   lowest `moss-share` moss, so the two never touch and a meadow band runs between them. The
 ##   block-in takes each swathe in three steps over a wide rim and a brush mark takes it whole at
 ##   its middle, so the edge is brushed, never a gradient.
-## - Gentle: a swathe takes at most `swathe-mix` of its tone over the meadow (round 4: the owner
-##   twice found the patches too strong, so they are a soft shift in the meadow's color, not a
-##   patch laid on it).
+## - Gentle: a swathe takes at most `swathe-mix` of its tone over the meadow (a strong patch reads
+##   too loud, so it is a soft shift in the meadow's color, not a patch laid on it).
 ## - No sameness: the map's seed moves the field and each swathe's edge (up to SEED_EDGE of the
 ##   field, about a third of the share either way), so one map is mostly gold-flecked and the next
 ##   moss-dark.
@@ -82,7 +81,7 @@ static func tones(sheet: Dictionary, mood: String, elevation: float) -> Dictiona
 ## The middle tone (OKLCH) of swathe `kind` ("gold" or "moss"): the mood's ground turned
 ## `<kind>-turn` degrees, its chroma times `<kind>-chroma`, its lightness moved by `<kind>-lift`.
 ## Gold's hue is never redder than `gold-hue-min`: a dusk or autumn ground is already a yellow
-## green, and the same turn took it to salmon (painter-ground-fire-round3). Pure.
+## green, and the same turn would take it to salmon. Pure.
 static func tone_lch(sheet: Dictionary, mood: String, elevation: float, kind: String) -> Vector3:
 	var ground := PainterSheet.tone_lch(sheet, mood, "ground", elevation)
 	var num := func(suffix: String) -> float:

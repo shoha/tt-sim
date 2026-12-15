@@ -1,9 +1,9 @@
 extends GutTest
-## PainterDabs matching a set of sites it is handed to the dabs it holds (card
-## painter-terrain-dabs-edit): a whole new set of the same stones builds nothing, an added, moved
-## or removed stone builds that one alone, a ground edit builds the stones on what it moved, and
-## what the host draws then equals a whole rebuild's bit for bit (each stone's patch and its
-## outline in the lobes texture; only the slot's number and the turn in a cell may differ).
+## PainterDabs matching a set of sites it is handed to the dabs it holds: a whole new set of the
+## same stones builds nothing, an added, moved or removed stone builds that one alone, a ground
+## edit builds the stones on what it moved, and what the host draws then equals a whole rebuild's
+## bit for bit (each stone's patch and its outline in the lobes texture; only the slot's number
+## and the turn in a cell may differ).
 
 
 func _stage(doc: MapDocument) -> AuthoredTerrain:
@@ -146,7 +146,7 @@ func test_a_new_set_of_the_same_stones_builds_nothing_and_an_edit_builds_its_own
 	fresh.clear()
 
 
-## Card painter-terrain-dabcost: a sync of PARALLEL_MIN sites or more builds them on the
+## A sync of PARALLEL_MIN sites or more builds them on the
 ## WorkerThreadPool (and its cells' arrays too); what it draws equals the same sites built one a
 ## sync, on this thread, bit for bit, slots and turns included.
 func test_a_build_on_the_pool_equals_one_on_this_thread() -> void:

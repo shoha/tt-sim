@@ -63,10 +63,9 @@ func test_the_core_sheet_passes_its_lint_and_has_every_mood() -> void:
 	assert_eq(PainterSheet.HIGH_ONLY, [] as Array[String], "no mood is on the allow-list")
 
 
-## Card look-dusk-night (owner, board item 53: arm A): every mood's key stands at least 9 degrees
-## up by day (dusk 13, against a barcode of long trunk shadows; the overcast grimdark 22, so its
-## low sun's shadows stay as short and quiet as the day's) and comes from a moon 35 degrees up by
-## night, at every sun.
+## Every mood's key stands at least 9 degrees up by day (dusk 13, against a barcode of long trunk
+## shadows; the overcast grimdark 22, so its low sun's shadows stay as short and quiet as the
+## day's) and comes from a moon 35 degrees up by night, at every sun.
 func test_the_core_sheet_raises_the_key_and_lights_the_night_from_a_moon() -> void:
 	var core := PainterSheet.load_sheet("core")
 	var key_min := {"dusk": 13.0, "grimdark": 22.0}
@@ -77,9 +76,9 @@ func test_the_core_sheet_raises_the_key_and_lights_the_night_from_a_moon() -> vo
 			assert_eq(PainterSheet.number(core, mood, "moon-el", elevation), 35.0, mood)
 
 
-## Round 3: where the lit amount is 0 (PainterScene.key_lit(), the horizon) the board shows the
-## shade tones, mostly the blue keyframe's: the ground's shade there is darker than the low sun's
-## and blue (a darker violet-blue than dusk's), one way from dusk to night.
+## Where the lit amount is 0 (PainterScene.key_lit(), the horizon) the board shows the shade
+## tones, mostly the blue keyframe's: the ground's shade there is darker than the low sun's and
+## blue (a darker violet-blue than dusk's), one way from dusk to night.
 func test_the_blue_keyframes_sit_in_the_blue_hour_and_darken_the_shade() -> void:
 	var core := PainterSheet.load_sheet("core")
 	for mood: String in ["summer", "dusk"]:
@@ -93,7 +92,7 @@ func test_the_blue_keyframes_sit_in_the_blue_hour_and_darken_the_shade() -> void
 
 
 ## Under the moon each mood's moonlit ground stays a night value: its lit step no more than a
-## small lift over the role (round 1's 0.14 read as a pale mint day), and a moon bright enough to
+## small lift over the role (a lift of 0.14 reads as a pale mint day), and a moon bright enough to
 ## light a token (sun-energy at least 0.75).
 func test_every_night_key_keeps_the_moonlit_ground_a_night_value() -> void:
 	var core := PainterSheet.load_sheet("core")

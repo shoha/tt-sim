@@ -2,8 +2,8 @@ class_name PainterTreeRows
 extends RefCounted
 
 ## The painted trees' pure halves (docs/systems/painter.md "Trees"), split from PainterTrees: the
-## LISTING of the scatters' tree rows a sync draws (wanted(), whole or one landed cell at a time,
-## card painter-edit-hitch2) and the TABLES of the drawn trees (the row map's role rows and eight
+## LISTING of the scatters' tree rows a sync draws (wanted(), whole or one landed cell at a time)
+## and the TABLES of the drawn trees (the row map's role rows and eight
 ## nearest crowns, and the occluder table). Nothing here holds state; PainterTrees uploads.
 
 
@@ -21,7 +21,7 @@ static func wanted(scatters: Array, doc: MapDocument, glb := {}) -> Dictionary:
 
 
 ## The rows `scatter` draws in `cell` (asset id -> flat rows): an AuthoredScatter's less those it
-## hides where new water stands (ScatterHide.shown_rows; card terraform-p3-arrival), else its rows.
+## hides where new water stands (ScatterHide.shown_rows), else its rows.
 static func drawn_rows(scatter: Node, cell: Vector2i) -> Dictionary:
 	var hidden: ScatterHide = scatter.get(&"hidden") as ScatterHide
 	return hidden.shown_rows(scatter, cell) if hidden != null else scatter.cell_rows(cell)
@@ -86,7 +86,7 @@ static func keys_of(by_asset: Dictionary) -> Array:
 
 
 ## True when wanted() rows `was` and `now` (the same XZ) are one tree at two heights: the same
-## species, asset, age and bush box, so the drawn tree is moved, not regrown (card W2f). Pure.
+## species, asset, age and bush box, so the drawn tree is moved, not regrown. Pure.
 static func same_tree(was: Dictionary, now: Dictionary) -> bool:
 	return (
 		str(was.get("species", "")) == str(now.get("species", ""))
@@ -131,7 +131,7 @@ static func tables(trees: Dictionary, lines: int, map_w: int, near_m: float) -> 
 		if not grid.has(gc):
 			grid[gc] = []
 		grid[gc].append(t)
-	# Each conifer's needle variant (painter-look-taiga): its seed's pick, none shared by near trees.
+	# Each conifer's needle variant: its seed's pick, none shared by near trees.
 	var variants := PainterConiferVariants.assign(conifers)
 	for key: Vector3i in trees:
 		var t: Dictionary = trees[key]

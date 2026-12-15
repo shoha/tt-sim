@@ -1,7 +1,7 @@
 extends GutTest
 
-## The painted ground's three materials (PainterSurfaces.siblings(), card
-## painter-terrain-dabs-split): the chunks', the skirt's and the small stones' dabs'. The dabs are
+## The painted ground's three materials (PainterSurfaces.siblings()): the chunks', the skirt's and
+## the small stones' dabs'. The dabs are
 ## drawn with their own shader (the ground's body with PAINTER_DAB), so the ground's has none of
 ## their code, and a dab's pixel is the ground at that place only while the dabs' material holds
 ## every parameter the ground's does.

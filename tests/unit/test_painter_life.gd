@@ -1,6 +1,6 @@
 extends GutTest
 
-## Painted's life in the air (PainterLife, card look-atmosphere life round 1): the sheet's
+## Painted's life in the air (PainterLife): the sheet's
 ## mote-amount, mist-amount and dusk-mist-amount by the hour, a mist color that is a light and
 ## never a gray, and a node that draws only under Painted (LevelEnvironmentManager).
 
@@ -87,7 +87,7 @@ func test_water_boxes_and_mote_count() -> void:
 	assert_eq(PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(900, 1, 900))), PainterLife.MOTE_MAX)
 
 
-## The mist's grid follows the map's own bounds (life round 8): on the probe's 88 m map centered on
+## The mist's grid follows the map's own bounds: on the probe's 88 m map centered on
 ## the world origin it is the probe's grid; on a 100 x 60 m map whose corner is the origin a pond
 ## near the far corner gets every ribbon (the probe's square about the origin never reached it).
 func test_mist_follows_the_map_bounds() -> void:

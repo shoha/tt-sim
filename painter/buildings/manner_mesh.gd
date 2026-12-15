@@ -1,7 +1,7 @@
 class_name PainterMannerMesh
 extends RefCounted
 
-## The hand-drawn manner's mesh (card painter-manner's choice B, PainterMannerHost): a built
+## The hand-drawn manner's mesh (PainterMannerHost drives it): a built
 ## structure's recipe mesh redrawn with procgen's manner data (procgen docs/manner_data.md) for a
 ## stroke pass that costs about what the recipe costs.
 ##
@@ -38,7 +38,8 @@ const CODE_FRINGE := 7
 const CODE_FLAT := 8
 ## A record kind's code in CUSTOM0.z (a wall face's course in meters rides in its fraction). A
 ## piece of a kind not listed (or with no record: round and profile roofs, a Taper's pieces,
-## ornaments) draws the A3b patterns on the same wandered mesh, so it meets its neighbors.
+## ornaments) draws the A3b patterns (docs/systems/painter.md) on the same wandered mesh, so it
+## meets its neighbors.
 const CODES: Dictionary = {
 	"wall_face": CODE_WALL,
 	"coping": CODE_WALL,
@@ -64,7 +65,7 @@ const CODES: Dictionary = {
 }
 ## Codes whose triangles are cut so the wander bends them.
 ## (Walls are not cut: their openings' corners already give the lean enough vertices, and cutting
-## them more than doubled the recipe's triangles in round 1.)
+## them more than doubles the recipe's triangles.)
 const CUT_CODES: Array[int] = [CODE_ROOF, CODE_GABLE, CODE_RIDGE]
 ## A wall's trim (a piece with `side` and `proud`, procgen's stand-off) stands at least this far
 ## off the face plane: the uncut wall between its vertices strays up to a few centimeters from the
@@ -78,19 +79,18 @@ const TOOTH_LEN_M := 0.22
 ## A beam's cut along its axis, meters (a 3 m post in two, a 6 m plate in four; its back face,
 ## in the wall, is not cut; a finer cut tripled a post's triangles), and its brush: each long
 ## side moves out by BEAM_WIDEN_M plus up to BEAM_WANDER_M of a smooth wander along the beam, and
-## the whole beam bows across itself by up to BEAM_BOW_M between its ends (card
-## painter-buildings-fix: straight timbers read as a second, ruled hand beside the thatch
-## cottage's). A window frame or door case widens by FRAME_BRUSH of a beam's brush (its edges a
-## little soft), uncut.
+## the whole beam bows across itself by up to BEAM_BOW_M between its ends (straight timbers read as
+## a second, ruled hand beside the thatch). A window frame or door case widens by FRAME_BRUSH of a
+## beam's brush (its edges a little soft), uncut.
 const BEAM_SEG_M := 1.6
 const BEAM_WIDEN_M := 0.016
 const BEAM_WANDER_M := 0.04
 const BEAM_BOW_M := 0.09
 const FRAME_BRUSH := 0.6
 const FRAME_KINDS: Array[String] = ["frame", "door_case"]
-## A chimney's plan grows by CHIMNEY_SCALE plus up to CHIMNEY_VARY by building (card
-## painter-look-houses3: small pale boxes on every house, too small to be an accent at tabletop
-## zoom): its stack, cap and pots about one axis, the height unchanged.
+## A chimney's plan grows by CHIMNEY_SCALE plus up to CHIMNEY_VARY by building (at the recipe's
+## size a chimney is a small pale box, too small to be an accent at tabletop zoom): its stack, cap
+## and pots about one axis, the height unchanged.
 const CHIMNEY_SCALE := 1.35
 const CHIMNEY_VARY := 0.4
 ## A door leaf's lean: meters along the wall per meter above the wall foot.
@@ -100,7 +100,7 @@ const DOOR_LEAN := 0.045
 const COLLIDER_CUT_ABOVE := 0.6
 ## CUSTOM0 the piece's [u_len, v_len, code, accent]; CUSTOM1 (one float) a narrow level face's
 ## width in meters, the source's UV2.y (StructureGeometry.with_ledges; 0 wide or not level), which
-## the snow law reads as the structure shader does (card snow-one-law round 4).
+## the snow law reads as the structure shader does.
 const FORMAT := (
 	(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	| (Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
@@ -108,10 +108,10 @@ const FORMAT := (
 ## The shortest wall edge searched for a T (_wall_ts): the wander's bend across a shorter edge opens
 ## under a millimeter or two, and the short reveals and sills are most of a wall's edges.
 const T_EDGE_M := 0.5
-## The mason's hand (hand_at; card painter-buildings-fix4) on a building whose wall faces are
-## mostly of these materials: its walls are cut every WALL_SEG_M (in space, so a wall bends up its
-## height too), its eave and ridge sag HAND_EAVE_SAG_M and HAND_SAG_M in the middle, its walls
-## bow out HAND_BULGE_M at mid-height and its ends lean HAND_LEAN_M a 3 m of height their own ways.
+## The mason's hand (hand_at) on a building whose wall faces are mostly of these materials: its
+## walls are cut every WALL_SEG_M (in space, so a wall bends up its height too), its eave and ridge
+## sag HAND_EAVE_SAG_M and HAND_SAG_M in the middle, its walls bow out HAND_BULGE_M at mid-height
+## and its ends lean HAND_LEAN_M a 3 m of height their own ways.
 const STONE_WALLS: Array[String] = ["masonry", "stone", "rubble"]
 const WALL_SEG_M := 1.1
 const HAND_EAVE_SAG_M := 0.09
@@ -123,8 +123,8 @@ const HAND_TRIM_SINK_M := 0.08
 const TRIM_SINK_BAND_M := 1.0
 ## The shadow caster of a cut piece (the recipe's uncut triangles, wandered) moved this far in
 ## along its normals: between its vertices the drawn, cut surface strays a few centimeters from
-## the caster's chords, and where it fell behind them the piece shadowed itself (card
-## painter-buildings-fix4: dark scalloped blots on the stone house's slate roof).
+## the caster's chords, and where it fell behind them the piece shadowed itself (dark scalloped
+## blots on a slate roof).
 const SHADOW_INSET_M := 0.04
 
 
@@ -168,8 +168,8 @@ static func wander_at(p: Vector3, field: Dictionary) -> Vector3:
 	return out
 
 
-## The mason's hand on a stone-walled building (card painter-buildings-fix4: the stone house read
-## as a ruled box beside the timber and thatch houses), three terms in the building's own frame
+## The mason's hand on a stone-walled building (without it a stone house reads as a ruled box
+## beside timber and thatch ones), three terms in the building's own frame
 ## (`field` from hand_frame: "center", "axis" along its long side, "half" its half extents, "top"
 ## the ridge's height, "foot", "eave", "phase"):
 ##   sag    down, HAND_EAVE_SAG_M at the middle of the eave and HAND_SAG_M of the ridge, none at
@@ -212,7 +212,7 @@ static func hand_at(p: Vector3, field: Dictionary) -> Vector3:
 
 
 ## The mason's hand's frame for `records` (hand_at's keys, merged into the field): "hand" 1 when
-## most wall faces are stone (STONE_WALLS), else {} (no hand: the field as before). Pure.
+## most wall faces are stone (STONE_WALLS), else {} (no hand: the field alone). Pure.
 static func hand_frame(records: Dictionary, eave: float) -> Dictionary:
 	var walls: Array[Dictionary] = []
 	var stone := 0
@@ -425,8 +425,7 @@ static func build(
 		elif hand_walls:
 			# A hand's walls and roof sag in the middle (hand_at), so a long piece along them (a
 			# cornice, a string course, a plinth) is cut as the walls are; left whole, its straight
-			# middle stood out of the sagging roof above the eave as a pale sliver (card
-			# painter-roof-round3, owner: "is some geometry poking out of the roof?").
+			# middle would stand out of the sagging roof above the eave as a pale sliver.
 			_cut(m, tri, mids, cut_idx, WALL_SEG_M, Vector3.ZERO)
 		else:
 			cut_idx.append_array(PackedInt32Array(tri))
@@ -575,12 +574,12 @@ static func _is_beam(rec: Variant) -> bool:
 ## The Ts of a mesh's wall triangles: [vertex, edge end a, edge end b, share along a-b] for every
 ## vertex that lies inside another wall triangle's edge (an opening's corner on the long edge
 ## beside it). The wander bends such an edge's two ends but not the vertex's place on it, and the
-## gap, a few millimeters, drew a hairline down the plaster (card painter-buildings-fix3: gaps up
-## to 17 mm on the half-timber house; the T's vertex is often another wall record's, a pier's
-## beside the opening). Only upright edges, which drew the hairlines: searching the level ones
-## too (Ts under sills and at the eave, gaps up to 23 mm on the half-timber house, many under
-## beams and the roof) cost a house about 30 ms of its 100 ms build. An upright edge looks for
-## its Ts among the vertices in the 5 cm plan cells it passes over. Pure.
+## gap, a few millimeters (up to 17 mm measured on a half-timber house), draws a hairline down the
+## plaster; the T's vertex is often another wall record's, a pier's beside the opening. Only upright
+## edges are searched, since they draw the hairlines: searching the level ones too (Ts under sills
+## and at the eave, gaps up to 23 mm, many under beams and the roof) costs a house about 30 ms of
+## its 100 ms build. An upright edge looks for its Ts among the vertices in the 5 cm plan cells it
+## passes over. Pure.
 static func _wall_ts(m: Grow, idx: PackedInt32Array) -> Array:
 	var pos := m.pos
 	var by_xz := {}
@@ -663,12 +662,10 @@ static func door_dir(records: Dictionary) -> Vector3:
 
 ## A hand's pieces at its eave other than its walls, roof, gables, ridges and chimneys (a cornice,
 ## the trim under the eave) sunk up to HAND_TRIM_SINK_M, in a band from TRIM_SINK_BAND_M below the
-## eave to as far above it (card painter-roof-round5, owner on the townhouse's slate roof: "it's
-## still there a bit through the roof"). The recipe sets the cornice snug under the roof, and the
-## roof moves a centimeter or two more than the cornice below it (the wander's bow grows above the
-## eave; the probable cause, read from the frames: a painted mesh does not build headless), so the
-## cornice's middle showed through the roof near the eave as a pale hairline on both slopes.
-## Sunk, it stays under the roof, where it is hidden.
+## eave to as far above it. The recipe sets the cornice snug under the roof, and the roof moves a
+## centimeter or two more than the cornice below it (the wander's bow grows above the eave), so an
+## unsunk cornice's middle would show through the roof near the eave as a pale hairline on both
+## slopes. Sunk, it stays under the roof, where it is hidden.
 static func _sink_trim(m: Grow, field: Dictionary) -> void:
 	var eave := float(field.get("eave", 0.0))
 	for k in m.pos.size():
@@ -706,8 +703,8 @@ static func _stand_off(m: Grow, walls: Dictionary) -> void:
 
 
 ## How much a building's chimneys grow in plan (CHIMNEY_SCALE plus up to CHIMNEY_VARY by the
-## structure's field phase `phase`); the snow's cushion on a cap takes the same (card
-## painter-look-roofs-winter: a plate of the recipe's size sat on a grown cap). Pure.
+## structure's field phase `phase`); the snow's cushion on a cap takes the same (a plate of the
+## recipe's size would sit on a grown cap). Pure.
 static func chimney_growth(phase: Vector3) -> float:
 	return CHIMNEY_SCALE + CHIMNEY_VARY * phase.y / TAU
 

@@ -1,14 +1,14 @@
 class_name PainterMannerBlanket
 extends RefCounted
 
-## Winter's snow blanket on one roof slope of a hand-drawn building (card painter-buildings-fix2):
+## Winter's snow blanket on one roof slope of a hand-drawn building:
 ## one continuous mesh over the slope, built by PainterMannerSnow for every slope whose edges are an
 ## eave, two sides (verge or hip) and a ridge or an apex (a dormer's or a porch's roof piece gets
 ## those edges from its frame, PainterMannerSnow.source).
 ##
 ## The model. Snow lies on a roof as one blanket: thickest and most rounded in the middle of the
 ## slope and toward the ridge, where it piles, thinning to a soft edge at the verges and the eave
-## (card painter-buildings-fix2: thick lips and caps round a thin flat field read as a tray). Over
+## (thick lips and caps round a thin flat field would read as a tray). Over
 ## the slope a grid takes that thickness: MID_T_M at full hold (less on a steep slope) times a
 ## taper at each verge and at the eave (an ease from a few centimeters at the edge to the whole a
 ## VERGE_R_M or EAVE_R_M in), a pile toward the top and a slow sag keyed to the world. Its normals
@@ -32,9 +32,9 @@ const MID_T_M := 0.3
 const PILE := 0.3
 ## The thickness at a verge's edge and at the top of the eave's lip (at full hold), and how far in
 ## each taper reaches its whole.
-## The eave's is most of the middle's (card painter-buildings-fix4: at eye level a thin eave read
-## as a knife-straight edge; the snow rolls over the eave as thick as it lies, only the verges
-## thin, so no rim stands round a thinner field).
+## The eave's is most of the middle's (at eye level a thin eave reads as a knife-straight edge;
+## the snow rolls over the eave as thick as it lies, only the verges thin, so no rim stands round
+## a thinner field).
 const VERGE_T_M := 0.035
 const EAVE_T_M := 0.22
 const VERGE_R_M := 1.3
@@ -47,17 +47,17 @@ const DROOP_M := 0.1
 ## so the middle reads the thickest.
 const THIN_SHADE := 0.22
 ## How far a thin edge's normal leans back to the slope's (at its thinnest) and how far a verge's
-## roll turns outward (card painter-buildings-fix3): the taper and the roll read by their shape and
-## their cooling, not as a band of their own light.
+## roll turns outward: the taper and the roll read by their shape and their cooling, not as a band
+## of their own light.
 const THIN_FLAT := 0.5
 const ROLL_TURN := 0.5
 const VERGE_OVER_M := 0.05
 ## The sag's share of the thickness, and the heap on a crest (full hold).
 const SAG := 0.4
 const CREST_M := 0.05
-## The crown (card painter-buildings-fix4: a big roof's blanket read as a flat white rectangle):
-## the blanket domes toward the middle of its run along the eave by DOME and lies up to LEE / 2
-## heavier toward the lee (a slow swell keyed to the world).
+## The crown (without it a big roof's blanket reads as a flat white rectangle): the blanket domes
+## toward the middle of its run along the eave by DOME and lies up to LEE / 2 heavier toward the
+## lee (a slow swell keyed to the world).
 const DOME := 0.18
 const LEE := 0.3
 ## Grid steps in from an edge where a taper is drawn (meters); between them the field's step, up
@@ -370,7 +370,7 @@ static func lay_into(
 					at += o_eave * over * 0.3 - n * he * 1.5 - Vector3.UP * droop
 					dn += -n * 0.8 + o_eave * 0.2
 					sh = maxf(sh, 0.85)
-				# The lip never hangs over a window's top (card snow-tops-builder).
+				# The lip never hangs over a window's top.
 				at = PainterSnowForms.above_windows(windows, at)
 				bent = true
 			elif rk == 4:

@@ -224,8 +224,8 @@ func test_plants_take_a_kind_and_trees_stay_classic() -> void:
 	assert_eq(bush["kind"], PainterPlantRoles.KIND_CROWN)
 	assert_eq(bush["role"], "leaf")
 	assert_eq(PainterPlantRoles.of("x/Shrub_Box", "grass")["kind"], PainterPlantRoles.KIND_CROWN)
-	# painter-trees-fix: a fern is a low leaf mass in the crowns' hand too (as a plain leaf mass its
-	# frond cards read as streaky shards); ivy and moss stay plain leaf masses.
+	# A fern is a low leaf mass in the crowns' hand too (as a plain leaf mass its frond cards read
+	# as streaky shards); ivy and moss stay plain leaf masses.
 	var fern := BIOME + "/Fern_Fern_v0_temperate_forest"
 	assert_eq(PainterPlantRoles.of(fern, "grass")["kind"], PainterPlantRoles.KIND_CROWN)
 	assert_eq(PainterPlantRoles.of("x/Ivy_Wall", "grass")["kind"], PainterPlantRoles.KIND_MASS)
@@ -430,8 +430,8 @@ func test_the_zone_map_reads_the_document() -> void:
 
 
 func test_the_zone_map_matches_the_plain_loop_on_a_painted_document() -> void:
-	# painter-perf-cpu: zone_image reads the document's arrays once, skips the blur of a channel
-	# nothing touched and blurs radius 1 in three-tap passes; the bytes are the plain loop's.
+	# zone_image reads the document's arrays once, skips the blur of a channel nothing touched and
+	# blurs radius 1 in three-tap passes; the bytes are the plain loop's.
 	var doc := MapDocument.create_flat(Vector2i(14, 11), "grass_meadow", "test", 7)
 	var n := doc.samples_x() * doc.samples_z()
 	var rng := RandomNumberGenerator.new()

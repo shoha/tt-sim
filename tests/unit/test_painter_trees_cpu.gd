@@ -1,9 +1,9 @@
 extends GutTest
 
-## The painted trees' MultiMeshes keep their instance data readable on the CPU (MultiMeshCpu, card
-## painter-mm-readback; docs/PERFORMANCE.md "Never read a MultiMesh back on the main thread"): the
-## first avatar shade ray after a load walks every node (AvatarShadeCache), and a buffer-only
-## MultiMesh answered it with a GPU readback, 11 to 19 ms in one frame in a window. That the reads
+## The painted trees' MultiMeshes keep their instance data readable on the CPU (MultiMeshCpu,
+## docs/PERFORMANCE.md "Never read a MultiMesh back on the main thread"): the first avatar shade
+## ray after a load walks every node (AvatarShadeCache), and a buffer-only MultiMesh answers it
+## with a GPU readback, 11 to 19 ms in one frame in a window. That the reads
 ## cost no readback only a window can show; what holds everywhere is tested here: every node of a
 ## first paint and of a restroke holds exactly the rows its builder assembled
 ## (PainterTreePack.add_instances). In a window (this script through gut_cmdln.gd without

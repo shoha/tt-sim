@@ -1,23 +1,22 @@
 class_name PainterFallLanding
 extends Node
 
-## How a held river's new waterfall lands on screen: the pour (card fall-pour, the owner's
-## pick on board 185 from the fall-land options). The derive lands the whole fall (the carve,
-## the curtain and the foot pool) in one frame (PainterWaterField.follow, _land_now); this
-## eases the PICTURE of the water only. The painted water shader (fl_* uniforms of
+## How a held river's new waterfall lands on screen: the pour. The derive lands the whole fall
+## (the carve, the curtain and the foot pool) in one frame (PainterWaterField.follow, _land_now);
+## this eases the PICTURE of the water only. The painted water shader (fl_* uniforms of
 ## painter_water.gdshader) draws nothing of the curtain below a front that runs down the face
 ## from the lip over `pour_s`, with white at its ragged leading edge, so the fall reads as
 ## water pouring over the brink onto the bare carved face rather than as a glassy sheet that
 ## whitens later. The foot pool's water and its foam ring open out from the foot over BLOOM_S
-## as the front arrives (card fall-form: water shown at once stood detached below the bare
-## face). One node per landing, freed when done.
+## as the front arrives (water shown at once would stand detached below the bare face). One node
+## per landing, freed when done.
 ##
 ## The water field's fall bookkeeping lives here too (records, new_fall): the field keeps the
 ## last records and calls landed().
 
 ## The front falls slower at the lip and faster at the foot (front_y): its speed at the lip
-## as a share of the mean. Card fall-form raised it from 0.5: the slow start held the white front
-## at the lip as a band over the bare face for a third of the pour.
+## as a share of the mean. At 0.5 the slow start holds the white front at the lip as a band over
+## the bare face for a third of the pour.
 const LIP_SPEED := 0.75
 ## Meters under the fall's top the front starts from.
 const LIP_M := 0.2
@@ -29,27 +28,26 @@ const BLOOM_LEAD := 0.15
 const CLEAR_M := 0.7
 ## Meters around a fall's record its region reaches beyond the drop (lip to foot pool).
 const MARGIN_M := 2.5
-## Card river-snap: a snapped fall's pour, gravity-like (it starts slow from the river's own surface
-## and gathers speed down the face) and a little quicker than the reach model's.
+## A snapped fall's pour, gravity-like (it starts slow from the river's own surface and gathers
+## speed down the face) and a little quicker than the reach model's.
 const SNAP_POUR_S := 0.35
 const SNAP_LIP_SPEED := 0.6
 const SNAP_MIN_DROP_M := 0.45
-## Card river-snapground: a snapped fall's region beyond the drop (MARGIN_M for the reach model).
+## A snapped fall's region beyond the drop (MARGIN_M for the reach model).
 const SNAP_MARGIN_M := 4.5
-## Card river-snap3: what rule SNAP_EXIT adds to that region (its straight exit, native
-## SNAP_EXIT_HW half widths of a 1.4 m river, plus its bank).
+## What rule SNAP_EXIT adds to that region (its straight exit, native SNAP_EXIT_HW half widths of
+## a 1.4 m river, plus its bank).
 const SNAP_EXIT_M := 3.5
 
-## Seconds from the landing until the front reaches the fall's foot (owner, board 185: "slow
-## down the pour a bit so it actually reads"; fall-land had 0.18). A static var so a film can
-## compare durations.
+## Seconds from the landing until the front reaches the fall's foot (slow enough that the pour
+## reads as a pour). A static var so a film can compare durations.
 static var pour_s := 0.45
 ## The front's speed at the lip in use (LIP_SPEED, or SNAP_LIP_SPEED for a snapped fall).
 static var lip_speed := LIP_SPEED
 
 var _t0_usec := 0
 var _material: ShaderMaterial = null
-## Card river-snapground: a snapped fall's ground grid, whose carve is revealed with the pour (the
+## A snapped fall's ground grid, whose carve is revealed with the pour (the
 ## gr_* uniforms, GroundGrid.reveal: a carved sample shows its new ground only where the pour's
 ## water is drawn), so no bare notch or basin shows before the water. Null when not snapped.
 var _grid: GroundGrid = null

@@ -1,12 +1,12 @@
 extends GutTest
 
-## The painted flowers' blooms (PainterFlowerHue, card painter-flowers): each core flower's bloom
-## surface takes the accent of its own color, its stems and leaves none, its cards' centers are
-## found for the growth, the sheet carries the six accents in every mood, and the hand-placed props'
-## layer is marked so it is never thinned.
+## The painted flowers' blooms (PainterFlowerHue): each core flower's bloom surface takes the
+## accent of its own color, its stems and leaves none, its cards' centers are found for the
+## growth, the sheet carries the six accents in every mood, and the hand-placed props' layer is
+## marked so it is never thinned.
 
 const DIR := "res://libraries/core/assets/flower/"
-## Core flower GLBs and the accent their blooms take (the colors measured on 2026-11-18: poppy
+## Core flower GLBs and the accent their blooms take (the colors as measured: poppy
 ## bf452f, bloom mound c3668f and c7a42c, daisy ceccbf, buttercup cead35, bluebell 405ab8 and
 ## 566cbf, bellflower 7d61b8, lavender 8555c5).
 const EXPECTED := {
@@ -92,7 +92,7 @@ func test_a_bloom_mound_is_a_carpet_and_a_single_head_is_not() -> void:
 
 
 ## A head's crossed cards are flagged twins of its first, a mound's overlapping cards never are, and
-## the centers texture holds the flags in the rows after the centers (card painter-flower-marks).
+## the centers texture holds the flags in the rows after the centers.
 func test_crossed_twins_are_flagged_and_a_carpet_has_none() -> void:
 	var sums := {
 		0: Vector4(0.0, 4.0, 0.0, 4.0),

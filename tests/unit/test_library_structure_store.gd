@@ -1,8 +1,8 @@
 extends GutTest
 
-## Structures served by libraries (card S3): the registry reads a library's `structures/` kind into
+## Structures served by libraries: the registry reads a library's `structures/` kind into
 ## LibraryStructureStore (rows, recipe texts and digests by `<library>:<id>` reference), a map's
-## structure references count as library use (MapLibraries), the S2 resolver seam
+## structure references count as library use (MapLibraries), the resolver seam
 ## (StructureRecipes) reads the registry first, a reference nobody serves builds a placeholder
 ## plot instead of a hole, a hostile library loses only its bad structures, and Verify builds each
 ## recipe at its default footprint. The shipped core library holds the five starter structures

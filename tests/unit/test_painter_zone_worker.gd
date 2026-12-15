@@ -1,7 +1,7 @@
 extends GutTest
 
-## The zone maps' worker build (PainterZoneMaps.build_async, card painter-edit-hitch4;
-## docs/systems/painter.md "Zone maps"): a worker build lands the bytes a synchronous build gives;
+## The zone maps' worker build (PainterZoneMaps.build_async; docs/systems/painter.md "Zone
+## maps"): a worker build lands the bytes a synchronous build gives;
 ## an edit made while it runs never reaches its snapshot and is applied after the landing, so the
 ## settled maps equal a whole build of the edited document; PainterSurfaces sends a plan change to
 ## the worker, keeps drawing the maps it has until the landing and lands it on a later frame by
@@ -214,9 +214,9 @@ func test_the_surfaces_build_a_first_water_on_the_worker_and_land_it_by_themselv
 
 
 ## A water swap re-adds the skirt for the river exits (AuthoredTerrain.apply_river_exits), which
-## made the surfaces rebuild the zone maps whole on the swap frame: 144.5 ms on the attrib bench
-## (card painter-river-release). On the document the maps already show, that build runs on the
-## worker and lands the same bytes.
+## makes the surfaces rebuild the zone maps whole on the swap frame (144.5 ms on the attrib
+## bench) unless that build runs on the worker. On the document the maps already show, it does
+## and lands the same bytes.
 func test_a_skirt_re_add_never_builds_the_zone_maps_on_the_main_thread() -> void:
 	var doc := MapDocument.create_flat(Vector2i(12, 12), "grass_meadow", "test", 7)
 	var pair := _painted(doc)
@@ -266,8 +266,8 @@ func test_a_map_closed_while_a_build_runs_drops_it() -> void:
 	await _reaped()
 
 
-## A pool with every thread taken (card painter-edit-hitch4b: CI's unit tests hung for 12 minutes
-## with a zone build in flight when the first-water test closed its map). Blockers hold every pool
+## A pool with every thread taken (with a zone build in flight when a test closes its map, CI's
+## unit tests would hang for 12 minutes). Blockers hold every pool
 ## thread, so no band task can run; landing, dropping and closing must not wait for them. Each
 ## blocker lets go by itself after HOLD_MS, so a regression fails on the elapsed time instead of
 ## hanging the run.
