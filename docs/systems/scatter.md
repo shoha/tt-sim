@@ -41,7 +41,7 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
 | File | Class | Role |
 |------|-------|------|
 | `utils/scatter_generator.gd` | `ScatterGenerator` | Pure statics. `generate()` turns a palette biome plus density, height and normal Callables into document rows for a set of 10 m chunk cells; `document_fields()` and `generate_for_document()` adapt a `MapDocument` |
-| `utils/scatter_plan.gd` | `ScatterPlan` | The sampling plan and the density calibration models: `DENSITY_RESPONSE`, `additive_clumps`, `CLUMP_SATURATION` |
+| `utils/scatter_plan.gd` | `ScatterPlan` | The sampling plan and the density calibration models: `DENSITY_RESPONSE`, `CLUMP_SATURATION` |
 | `utils/authored_scatter.gd` | `AuthoredScatter` | Node3D under `LevelMap` that builds an authored map's palette scatter: `build_all(rows)`, `set_cells(rows_by_cell)`, `attach_document()`, `request_region(rect)`, `species_added` |
 | `utils/scatter_regen.gd` | `ScatterRegen` | Regenerates the touched cells on `WorkerThreadPool` |
 | `utils/scatter_native.gd` | `ScatterNative` | The one door to the native generator (`native/`, GDExtension class `TTScatterNative`): packs a job's biome once, runs it natively when the library is built, counts outcomes; see "Native path" |
@@ -61,7 +61,7 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
   density thins even a saturated packing.
 - Paint enters through a per-size-class response (`ScatterPlan.DENSITY_RESPONSE`): trees lead,
   ground cover lags, and all are exactly 1 at full paint so the palette calibration holds.
-- Overlapping clumps add up (`ScatterPlan.additive_clumps`, capped at `CLUMP_SATURATION`
+- Overlapping clumps add up (capped at `ScatterPlan.CLUMP_SATURATION`
   overlaps), so dense ground cover forms drifts.
 - Terrain response (content library step S12a, 2026-10-24; fields in
   [library.md](library.md) "Terrain response"): a rule may carry `slope_min_deg` and
@@ -266,9 +266,8 @@ motion, the user's pick "STAGED + LIFE" from the brushland feel probe, 2026-10-2
   not the main include, and neither changed: it keeps `VERTEX *= grow` and gains no uniform, so a
   tree growing in under a burn material shows at full size at once, as before
   (`test_scatter_arrival.gd` pins that its expanded source never reads the new uniforms).
-- Each peer animates its own rebuilds from its own landings; nothing is synced.
-  `ScatterArrival.classic` restores the earlier grow-in (all at once, cubic over
-  `grow_seconds`, rocks rising) for measurement and side-by-side films only. Numbers in
+- Each peer animates its own rebuilds from its own landings; nothing is synced. `grow_seconds` 0
+  builds and removes rows in place, with no motion. Numbers in
   [PERFORMANCE.md](../PERFORMANCE.md) "Arrival motion".
 
 ## Designer regeneration

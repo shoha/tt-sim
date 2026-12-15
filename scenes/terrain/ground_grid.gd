@@ -2,8 +2,8 @@ class_name GroundGrid
 extends Node3D
 
 ## The authored ground drawn as a displaced grid (docs/systems/authored_terrain.md "Current
-## path"). Under the terraforming
-## core's switch, on a map with a terrain section, AuthoredTerrain draws its ground with this node
+## path"). On a map with a terrain
+## section and a terraforming session, AuthoredTerrain draws its ground with this node
 ## instead of CPU-built chunk meshes (AuthoredTerrain.use_grid): one static grid mesh per derive
 ## tile (64 x 64 derive samples, a vertex at every second one, so the document's resolution), whose
 ## UV holds each vertex's global derive sample. The vertex shader (shaders/ground_grid.gdshaderinc,
@@ -52,9 +52,6 @@ const SHORE_TAP := 0.816
 const FLAT_M := 0.02
 const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
 
-## False draws the switch-on ground with chunks as before the grid (MapSourceLoader reads it at
-## the load): only for A/B looks and benches (tools/render_jobs), never set by the game.
-static var enabled := true
 ## The layers the global live_wet_tex was last set to (_bind_plant_wet).
 static var _plant_wet: Texture2DArray = null
 

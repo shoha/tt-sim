@@ -36,9 +36,12 @@ const CLUMP_PARENT_SPACING := 0.5
 ## gain = BASE + SLOPE * x runs through both ends.
 const CLUMP_COVERAGE_GAIN_BASE := 1.05
 const CLUMP_COVERAGE_GAIN_SLOPE := 0.1
-## Additive clumps (see additive_clumps): a child's keep is the summed membership of every
-## clump over it divided by this, capped at 1, so up to this many overlapping clumps add
-## density the way Geoscatter's per-parent children do.
+## Clumps add up where they overlap (a child keeps min(1, summed membership / this)) instead of
+## the union of clump discs keeping everything they cover: up to this many overlapping clumps add
+## density the way Geoscatter's per-parent children do. The union made dense ground cover such as
+## alpine flowers (0.35 parents per m2 of 1.2 m clumps cover about 97 % of the ground) an even
+## speckle; summed overlaps vary from one clump to four or five, which reads as drifts. A mass
+## species keeps the union.
 const CLUMP_SATURATION := 3.0
 ## Grass masses (contract: docs/ASSET_PIPELINE.md section 9, "Species clump, mass fields";
 ## ScatterMass). Optional clump fields, read only with `mass` 1, so every other rule plans and
@@ -202,14 +205,6 @@ const PACKING_COVERAGE := [
 ]
 
 const _MASK32 := 0xFFFFFFFF
-
-## Clumps add up where they overlap (a child keeps min(1, summed membership /
-## CLUMP_SATURATION)) instead of the union of clump discs keeping everything they cover.
-## The union made dense ground cover such as alpine flowers (0.35 parents per m2 of 1.2 m
-## clumps cover about 97 % of the ground) an even speckle; summed overlaps vary from one
-## clump to four or five, which reads as drifts. A static switch so a probe can render both
-## in one run; the generator reads it on worker threads, so change it only between jobs.
-static var additive_clumps: bool = true
 
 
 ## The plan for one biome: {"species": [...], "fields": [...]}. Each species entry carries
@@ -527,7 +522,7 @@ static func _clump_coverage(clump: Dictionary, parent_keep: float) -> float:
 	var reach: float = radius + clump.transition_m * 0.5
 	var disc := PI * (reach * reach + pow(CLUMP_RADIUS_JITTER * radius, 2.0) / 3.0)
 	var x: float = clump.parents_per_m2 * parent_keep * disc
-	if additive_clumps and float(clump.get("mass", 0.0)) < 0.5:
+	if float(clump.get("mass", 0.0)) < 0.5:
 		return additive_coverage(x)
 	return 1.0 - exp(-(CLUMP_COVERAGE_GAIN_BASE + CLUMP_COVERAGE_GAIN_SLOPE * x) * x)
 

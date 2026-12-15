@@ -76,7 +76,6 @@ const ROCK_GROW_SHARE := 0.8
 const ROCK_SINK_SECONDS := 0.6
 const WAVE_UNIFORM := &"grow_wave"
 const CLOCK_UNIFORM := &"grow_clock"
-const GROW_UNIFORM := &"grow"
 ## A re-seat (card release-rock-wet round 2): an instance that stays (same row key) but whose row a
 ## landing changed, a tree or bush the settled landing moved onto the carved ground, or a rock the
 ## keeper turns into a prop bedded lower (RockKeeper), eases from its old transform to its new one
@@ -90,9 +89,6 @@ const RESEAT_MAX := 256
 const _SIZE_CLASSES := ["large", "medium", "small", "ground"]
 const _HIDDEN := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
-## For measurement and side-by-side films only: today's motion before this one (everything at
-## once, a cubic ease over AuthoredScatter.grow_seconds, rocks rising out of the ground).
-static var classic: bool = false
 ## True while a released Water stroke's give-way holds the plants (WaterGrid.plants_on, which sets
 ## it): the shrinks started then are a settle's (SETTLE_SHRINK_SECONDS). Set from WaterGrid so this
 ## class names nothing beyond utils (the start-up script graph).
@@ -113,7 +109,7 @@ static func stage_for(asset_id: String, root: String) -> int:
 
 ## Seconds a species of `stage` waits on a brush landing before it starts.
 static func stage_delay(stage: int) -> float:
-	return 0.0 if classic else float(maxi(stage, 0)) * STAGE_STEP
+	return float(maxi(stage, 0)) * STAGE_STEP
 
 
 ## The re-seat's pairs: for each instance i of a settled node (`order`: instance -> row index of
@@ -127,7 +123,7 @@ static func reseat_pairs(
 	skip: Callable = Callable()
 ) -> Array:
 	var pairs: Array = []
-	if classic or from_rows.size() < MapDocument.ROW_STRIDE:
+	if from_rows.size() < MapDocument.ROW_STRIDE:
 		return pairs
 	var from_at := {}
 	var from_keys := ScatterRows.row_keys(from_rows.to_byte_array().to_int32_array())
@@ -280,27 +276,16 @@ static func origin_of(parent: Node3D, transforms: Array[Transform3D], center: Va
 ## Builds the grow-in of `entry` (AuthoredScatter's growing entry: "node" and an empty "tween")
 ## for `species` (its record: "mesh", "height", "stage"), whose new instances are `transforms`
 ## (instance order, local to the node's parent). `center`: the landing's brush center (Vector2)
-## or null for a direct rebuild, which is not staged. `seconds`: the classic grow-in's length.
+## or null for a direct rebuild, which is not staged.
 static func grow_in(
 	entry: Dictionary,
 	species: Dictionary,
 	transforms: Array[Transform3D],
-	center: Variant,
-	seconds: float
+	center: Variant
 ) -> void:
 	var node: MultiMeshInstance3D = entry.node
 	var tween: Tween = entry.tween
 	var by_shader: bool = species.get("by_shader", ScatterShrink.shrinks_by_shader(species.mesh))
-	if classic:
-		var tallest := 0.0
-		for xform in transforms:
-			tallest = maxf(tallest, xform.basis.get_scale().y)
-		var rise := _rise.bind(node, by_shader, maxf(float(species.height) * tallest, 0.05))
-		rise.call(0.0)
-		tween.tween_method(rise, 0.0, 1.0, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(
-			Tween.EASE_OUT
-		)
-		return
 	var delay := stage_delay(int(species.get("stage", 1))) if center != null else 0.0
 	var parent := node.get_parent() as Node3D
 	var at := origin_of(parent, transforms, center)
@@ -451,16 +436,6 @@ static func _wave(at: Vector3) -> Vector4:
 static func _clock(clock: float, node: MultiMeshInstance3D, seconds: float) -> void:
 	if is_instance_valid(node):
 		node.set_instance_shader_parameter(CLOCK_UNIFORM, Vector2(clock, seconds))
-
-
-## The classic grow-in at `value` (0..1): the grow uniform, or a rise of `lift` meters.
-static func _rise(value: float, node: MultiMeshInstance3D, by_shader: bool, lift: float) -> void:
-	if not is_instance_valid(node):
-		return
-	if by_shader:
-		node.set_instance_shader_parameter(GROW_UNIFORM, value)
-	else:
-		node.position.y = -lift * (1.0 - value)
 
 
 static func _sink(value: float, node: MultiMeshInstance3D, depth: float) -> void:

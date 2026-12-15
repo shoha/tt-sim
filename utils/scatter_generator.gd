@@ -770,7 +770,7 @@ static func _higher_neighbors(
 ## Clump membership at a point (ScatterMass.membership; the parent goes to ctx.anchor): x = 0..1
 ## (1 inside a kept parent's radius, smoothly to 0 across the transition), y = the distance to
 ## that parent over its reach (0 at the center, 1 at the outer edge), for the clump scale
-## falloff. With additive clumps (ScatterPlan.additive_clumps) x is the summed membership of
+## falloff. For a species that is not a mass, x is the summed membership of
 ## every clump over the point over ScatterPlan.CLUMP_SATURATION, capped at 1, y the nearest's.
 ## `refine` false leaves out a mass's zone and shoulder keeps (ScatterMass.refined). The kept
 ## parents near the child's bucket come from ScatterClumps, memoized per bucket.

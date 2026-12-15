@@ -38,9 +38,6 @@ const POP_IN_BEAT_S := 0.2
 ## before or after its beat's time, so a beat reads as a soft wave and not a hard stroke.
 const POP_IN_RIPPLE := 0.3
 
-## The ripple in use (POP_IN_RIPPLE; 0 is the hard beat, for the A/B).
-static var pop_in_ripple := POP_IN_RIPPLE
-
 static var _shared: TokenSpawnQueue = null
 
 var _jobs: Array[Callable] = []
@@ -64,7 +61,7 @@ static func pop_in_delay(index: int, total: int) -> float:
 	var beat_s := pop_in_beat_s(total)
 	if beat == 0:
 		return 0.0
-	return (beat + pop_in_ripple * pop_in_jitter(index)) * beat_s
+	return (beat + POP_IN_RIPPLE * pop_in_jitter(index)) * beat_s
 
 
 ## The time between doubling beats for `total` tokens: POP_IN_BEAT_S, or less when the beats and
@@ -73,7 +70,7 @@ static func pop_in_beat_s(total: int) -> float:
 	var beats := pop_in_beat_count(total)
 	if beats <= 1:
 		return 0.0
-	return minf(POP_IN_BEAT_S, POP_IN_SPAN_S / (float(beats - 1) + pop_in_ripple))
+	return minf(POP_IN_BEAT_S, POP_IN_SPAN_S / (float(beats - 1) + POP_IN_RIPPLE))
 
 
 ## The ripple of token `index`, in [-1, 1]: an integer hash of the index alone, so every peer and
