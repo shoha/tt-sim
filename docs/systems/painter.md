@@ -346,8 +346,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 
 | Switch | Default | When off (or the other value) |
 |--------|---------|-------------------------------|
-| `PainterScene.valley_air_on` | true | No valley air |
-| `PainterScene.ground_ease_on` | true | The valley air's ground range is not eased after an edit |
 | `PainterLife.clock_override` | -1.0 | A value of 0 or more pins the life's clock (films) |
 | `PainterWarmup.lite_title` | true | The title's run is a full run with samples |
 | `PainterWarmup.worker_count` | 0 | 0 picks from the processor count; probes set a count |

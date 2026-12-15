@@ -125,11 +125,6 @@ const RELIEF_PEAK_FULL := 12.0
 const AIR_MIN_DEPTH := 1.75
 const AIR_BASE_SHARE := 0.5
 
-## Valley air on (the default) or off: a debug switch for side-by-side looks (render jobs).
-static var valley_air_on := true
-## The eased ground range on (the default) or off: the in-run A/B's switch (render jobs, tests).
-static var ground_ease_on := true
-
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
 ## The map's ground height range (lowest, highest; world meters) the valley air settles in.
@@ -270,7 +265,7 @@ func set_ground(span: Vector2, eased := false, relief_to := 1.0) -> void:
 		return
 	var tree := Engine.get_main_loop() as SceneTree
 	var to := Vector3(span.x, span.y, relief_to)
-	if not eased or not ground_ease_on or not _drawn() or tree == null:
+	if not eased or not _drawn() or tree == null:
 		_draw_air(to)
 		return
 	_ease = tree.create_tween()
@@ -328,7 +323,7 @@ func _apply_valley(
 	env: Environment, sheet: Dictionary, mood: String, elevation: float, haze: Color
 ) -> void:
 	env.fog_light_color = haze
-	var amount := valley_air_amount(sheet, mood, elevation) if valley_air_on else 0.0
+	var amount := valley_air_amount(sheet, mood, elevation)
 	var authored := not is_zero_approx(env.fog_height_density)
 	var fog := Vector2.ZERO if authored else valley_fog(amount, ground)
 	_apply_air(sheet, mood, elevation, fog)
@@ -345,12 +340,9 @@ static func air_share(map_relief: float) -> float:
 
 # The air pass (PainterAir): the valley air on the height profile [param fog] (valley_fog();
 # Vector2.ZERO: none) in the sheet's valley-air tone, and the far darks toward the sky's hue by the
-# sheet's far-air-amount, both while the air is on. The painted water draws after the pass, so it
-# takes none of either.
+# sheet's far-air-amount. The painted water draws after the pass, so it takes none of either.
 func _apply_air(sheet: Dictionary, mood: String, elevation: float, fog: Vector2) -> void:
 	if air == null:
-		if not valley_air_on:
-			return
 		air = PainterAir.new()
 	air.air = lab_of_lch(PainterSheet.lch_of_color(valley_air_color(sheet, mood, elevation)))
 	air.top = fog.x
@@ -358,7 +350,7 @@ func _apply_air(sheet: Dictionary, mood: String, elevation: float, fog: Vector2)
 	air.share = 1.0 - exp(-(fog.x - ground.x) * fog.y) if fog.y > 0.0 else 0.0
 	var sky := PainterSheet.lch_of_color(PainterSheet.tone(sheet, mood, "sky", elevation))
 	air.dark = lab_of_lch(Vector3(DARKS_L, maxf(sky.y, DARKS_MIN_CHROMA), sky.z))
-	air.darks = far_air_amount(sheet, mood, elevation) if valley_air_on else 0.0
+	air.darks = far_air_amount(sheet, mood, elevation)
 	air.knee = DARKS_KNEE
 	air.far_from = DARKS_FROM
 	air.ground_mid = (ground.x + ground.y) * 0.5

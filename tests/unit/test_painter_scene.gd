@@ -295,11 +295,6 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 		assert_lt(PainterScene.far_air_amount(sheet, "summer", 3.8), noon * 0.5, "a hint at dusk")
 		assert_almost_eq(air.knee, PainterScene.DARKS_KNEE, 1e-6)
 		assert_almost_eq(air.ground_mid, 3.0, 1e-6)
-		PainterScene.valley_air_on = false
-		manager.apply_render_style()
-		assert_false(air.is_drawing(), "switched off: the pass draws nothing")
-		PainterScene.valley_air_on = true
-		manager.apply_render_style()
 		assert_true(air.is_drawing())
 	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	manager.apply_render_style()
@@ -336,10 +331,6 @@ func test_an_edit_eases_the_valley_air_to_its_new_ground() -> void:
 		manager.set_valley_ground(Vector2(-2.0, 8.0))
 		assert_false(painter.easing_ground(), "a fit is not eased")
 		assert_almost_eq(air.top, old_top, 1e-4, "a fit sets the range at once")
-		PainterScene.ground_ease_on = false
-		manager.set_valley_ground(Vector2(-4.0, 8.0), AABB(), true)
-		PainterScene.ground_ease_on = true
-		assert_almost_eq(air.top, new_top, 1e-4, "the A/B switch off: at once")
 		# The ease's per-frame cost: one valley-air redraw (the only work it adds to a frame).
 		var t0 := Time.get_ticks_usec()
 		for i in 200:
