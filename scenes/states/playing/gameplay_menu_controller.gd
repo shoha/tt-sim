@@ -1,3 +1,4 @@
+class_name GameplayMenuController
 extends Control
 
 ## Controller for the GameplayMenu UI.
@@ -37,7 +38,7 @@ var _pictures: TokenPictures
 ## The measure tool whose toggles the Measure pebble follows (the map's, per level).
 var _measure_tool: Node = null
 ## The Add token browser the Tokens pebble opens (set in _build_hud).
-var _browser: Control = null
+var _browser: AssetBrowserContainer = null
 
 @onready var level_edit_panel: LevelEditPanel = %LevelEditPanel
 @onready var room_drawer: RoomDrawer = %RoomDrawer
@@ -117,7 +118,7 @@ func _build_hud() -> void:
 	level_edit_panel.drawer_closed.connect(_on_visuals_closed)
 	level_edit_panel.pane_requested.connect(_sync_picked)
 	hud.add_sections(LevelEditPanel.RAIL_ITEMS.filter(_is_hud_section), _on_section_pressed)
-	_browser = get_node("AssetBrowserContainer") as Control
+	_browser = get_node("AssetBrowserContainer") as AssetBrowserContainer
 	_browser.visibility_changed.connect(_sync_picked)
 	# The plates rebuild on what changes them, never per frame. Bound methods only (never
 	# lambdas): a connection to a freed menu's lambda outlives it on the autoloads, and the next
@@ -258,16 +259,16 @@ func _on_visuals_closed() -> void:
 
 
 func _on_tokens_pressed() -> void:
-	_browser.call(&"set_open", not _browser.visible)
+	_browser.set_open(not _browser.visible)
 
 
 func _on_measure_pressed() -> void:
 	var tool := _game_measure_tool()
 	if tool != null:
-		tool.call(&"toggle")
+		tool.toggle()
 
 
-func _game_measure_tool() -> Node:
+func _game_measure_tool() -> MeasureTool:
 	if not _level_play_controller:
 		return null
 	var game_map := _level_play_controller.get_game_map()
@@ -288,7 +289,7 @@ func _sync_picked(_arg: Variant = null) -> void:
 	hud.fade_plates(room_drawer.is_open)
 	hud.set_picked(hud.tokens_pebble, _browser.visible)
 	var tool := _game_measure_tool()
-	hud.set_picked(hud.measure_pebble, tool != null and bool(tool.call(&"is_active")))
+	hud.set_picked(hud.measure_pebble, tool != null and tool.is_active())
 
 
 ## The HUD shows while a map is on the table; its words follow the map and the role.
@@ -363,7 +364,7 @@ func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
 		return
 	var game_map := _level_play_controller.get_game_map()
 	if game_map:
-		game_map.call(&"_on_token_context_menu_requested", token, at)
+		game_map._on_token_context_menu_requested(token, at)
 
 
 func _exit_tree() -> void:
@@ -481,7 +482,7 @@ func _on_level_cleared() -> void:
 	_update_hud()
 	# The browser closes with the map.
 	if _browser.visible:
-		_browser.call(&"set_open", false)
+		_browser.set_open(false)
 	# Close the edit drawer if open. The unsaved edits belonged to the level that
 	# just went away, so there is nothing left to prompt about.
 	if level_edit_panel:

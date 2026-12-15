@@ -1,5 +1,5 @@
 class_name GameMap
-extends Node3D
+extends GameMapBase
 
 ## Main game map controller for the playing state.
 ## Manages camera movement/zoom, the lo-fi visual effect, and token context menus.
@@ -168,13 +168,13 @@ func setup(level_play_controller: LevelPlayController) -> void:
 
 	# Pass the controller to the gameplay menu
 	if gameplay_menu:
-		var menu_controller = gameplay_menu.get_node_or_null("GameplayMenu")
-		if menu_controller and menu_controller.has_method("setup"):
+		var menu_controller := (
+			gameplay_menu.get_node_or_null("GameplayMenu") as GameplayMenuController
+		)
+		if menu_controller:
 			menu_controller.setup(level_play_controller)
-			if menu_controller.has_signal("drag_place_started"):
-				menu_controller.drag_place_started.connect(_drag_place._on_drag_place_started)
-			if menu_controller.has_signal("avatar_drag_place_started"):
-				menu_controller.avatar_drag_place_started.connect(_drag_place.begin_drag)
+			menu_controller.drag_place_started.connect(_drag_place._on_drag_place_started)
+			menu_controller.avatar_drag_place_started.connect(_drag_place.begin_drag)
 
 
 ## Authoring mode's counterpart of setup(): there is no LevelPlayController, so the
@@ -549,6 +549,14 @@ func setup_brush_tool() -> BrushTool:
 ## Return the BrushTool instance (null until authoring or the Events pane made it).
 func get_brush_tool() -> BrushTool:
 	return _brush_tool
+
+
+## A brush with two shapes out (Water, Fire) switches its shape on Tab (BrushTool.takes_tab); a
+## measurement in progress keeps Tab as well.
+func board_takes_tab() -> bool:
+	if _brush_tool != null and _brush_tool.takes_tab():
+		return true
+	return _measure_tool != null and _measure_tool.is_active()
 
 
 func _on_brush_tool_toggled(active: bool) -> void:

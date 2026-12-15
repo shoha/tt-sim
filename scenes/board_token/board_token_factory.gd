@@ -262,12 +262,12 @@ static func _build_token_controller(
 
 ## Build the SelectionGlowRenderer component
 static func _build_selection_glow(collision_shape: CollisionShape3D) -> SelectionGlowRenderer:
-	var glow = SelectionGlowRenderer.new()
+	var glow := SelectionGlowRenderer.new()
 	glow.name = "SelectionGlow"
 	# Size will be updated in _ready after collision shape is available
 	# We defer the size update since the collision shape may not be in the tree yet
 	if collision_shape:
-		glow.call_deferred("update_size_from_collision", collision_shape)
+		glow.update_size_from_collision.call_deferred(collision_shape)
 	return glow
 
 
@@ -570,7 +570,7 @@ static func apply_model_upgrade(token: BoardToken, model: Node3D) -> void:
 
 	# Find and remove placeholder model
 	for child in rb.get_children():
-		if child.has_method("set_placeholder_color") or child.name == "PlaceholderModel":
+		if child is PlaceholderToken or child.name == "PlaceholderModel":
 			child.queue_free()
 
 	# Add real model to rigid body
