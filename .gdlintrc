@@ -22,8 +22,11 @@ disable: []
 duplicated-load: null
 enum-element-name: '[A-Z][A-Z0-9]*(_[A-Z0-9]+)*'
 enum-name: ([A-Z][a-z0-9]*)+
+# gdlint matches these by folder name. `local` is tools/render_jobs/local, which git ignores: one
+# checkout's scratch jobs must not fail the gate (tests/unit/test_code_lines.gd skips it too).
 excluded_directories: !!set
   .git: null
+  local: null
 expression-not-assigned: null
 function-argument-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
 function-arguments-number: 10
