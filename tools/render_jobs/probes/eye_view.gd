@@ -45,12 +45,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			return _pose(cc, step) + " | " + _state(gm, cc)
 		"state":
 			return _state(gm, cc)
-		"sky":
-			# {on: bool}: the painted sky and edge fog (EyeSky.enabled), off for before stills.
-			EyeSky.enabled = bool(step.get("on", true))
-			if not EyeSky.enabled:
-				cc.eye.sky.leave()
-			return "painted sky %s" % ("on" if EyeSky.enabled else "off")
 		"skystate":
 			var env := cc.eye.level_environment()
 			return (

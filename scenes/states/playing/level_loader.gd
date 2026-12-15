@@ -200,14 +200,10 @@ func _play_level_async(level_data: LevelData) -> void:
 	# frame (a pack token costs about 4.4 ms): the jobs run in placement order, so GameState
 	# and every peer register the tokens in that order. This coroutine reports progress once a
 	# frame until they have all run.
-	var spawn := {"done": 0, "cascade_start": -1.0, "held": []}
+	var spawn := {"done": 0, "held": []}
 	var queue := TokenSpawnQueue.shared()
-	for index in total_tokens:
-		queue.enqueue(
-			_spawn_placement.bind(
-				level_data.token_placements[index], index, total_tokens, generation, cast_top, spawn
-			)
-		)
+	for placement in level_data.token_placements:
+		queue.enqueue(_spawn_placement.bind(placement, generation, cast_top, spawn))
 	while int(spawn.done) < total_tokens:
 		if _should_abort_load(generation):
 			return
@@ -250,15 +246,12 @@ func _play_level_async(level_data: LevelData) -> void:
 	_process_queued_level()
 
 
-## One spawn-queue job of a level load: builds the token for `placement` (number `index` of
-## `total`), sets it on the ground below the `cast_top` ray start, tracks it and starts its
-## pop-in, the cascade timed from the first token so the last pops in at most
-## TokenSpawnQueue.POP_IN_SPAN_S after it. Does nothing once load `generation` is superseded or
-## the board is gone. `spawn` is the load's shared count ("done") and cascade start.
+## One spawn-queue job of a level load: builds the token for `placement`, sets it on the ground
+## below the `cast_top` ray start, tracks it and holds it at near-zero scale for the pop-in beats
+## (_pop_in_beats). Does nothing once load `generation` is superseded or the board is gone.
+## `spawn` is the load's shared count ("done") and the tokens "held" for the beats.
 func _spawn_placement(
 	placement: TokenPlacement,
-	index: int,
-	total: int,
 	generation: int,
 	cast_top: float,
 	spawn: Dictionary,
@@ -276,15 +269,8 @@ func _spawn_placement(
 	TokenGrounding.reground(token, cast_top)
 	_level_play_controller._token_spawner._track_token(token, placement)
 	_level_play_controller._connect_token_context_menu(token)
-	if TokenSpawnQueue.pop_in_doubling:
-		token.hold_for_pop_in()
-		(spawn.held as Array).append(token)
-	else:
-		var now := Time.get_ticks_msec() / 1000.0
-		if float(spawn.cascade_start) < 0.0:
-			spawn.cascade_start = now
-		var due := float(spawn.cascade_start) + TokenSpawnQueue.pop_in_delay(index, total)
-		token.play_spawn_animation(maxf(0.0, due - now))
+	token.hold_for_pop_in()
+	(spawn.held as Array).append(token)
 	token_spawned.emit(token, placement)
 
 

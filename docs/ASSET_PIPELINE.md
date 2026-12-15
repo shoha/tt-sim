@@ -2000,7 +2000,7 @@ because they constrain the producer:
   body region (about 18). Nothing here changes for the producer: the bake reads the same
   position, normal, UV, UV2 and COLOR_0, and a part's region surfaces still name its regions
   (the hides rule runs before the bake). A kit change that animates bones on the board would
-  need the skinned figure back (`AvatarTokenView.bake_figures`).
+  need the skinned figure kept in the tree instead of baked.
 
 ### Round trip
 

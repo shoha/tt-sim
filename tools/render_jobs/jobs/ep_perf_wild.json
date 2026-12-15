@@ -17,7 +17,7 @@
   {"op": "call", "script": "res://tools/render_jobs/probes/eye_perf.gd", "action": "await"},
   {"op": "call", "script": "res://tools/render_jobs/probes/eye_perf.gd", "action": "await"},
   {"op": "call", "script": "res://tools/render_jobs/probes/perf.gd", "action": "gpu_state", "name": "mid"},
-  {"op": "call", "script": "res://tools/render_jobs/probes/eye_perf.gd", "action": "perf", "name": "ab", "dir": "D:/dev/tabletop/tt-sim/docs/plans/2026-11-02-camera/clips/ef_wild", "at": [10, 10], "yaws": [45], "pitches": [0, 10], "rounds": 4, "frames": 90, "settle": 30, "variants": [{"name": "ship"}, {"name": "nosky", "sky": false}, {"name": "nofade", "fade": false}, {"name": "noaa", "aa": false}, {"name": "shadow100", "shadow": 100}, {"name": "alloff", "sky": false, "fade": false, "aa": false, "shadow": 100}]},
+  {"op": "call", "script": "res://tools/render_jobs/probes/eye_perf.gd", "action": "perf", "name": "ab", "dir": "D:/dev/tabletop/tt-sim/docs/plans/2026-11-02-camera/clips/ef_wild", "at": [10, 10], "yaws": [45], "pitches": [0, 10], "rounds": 4, "frames": 90, "settle": 30, "variants": [{"name": "ship"}, {"name": "nofade", "fade": false}, {"name": "noaa", "aa": false}, {"name": "shadow100", "shadow": 100}, {"name": "alloff","fade": false, "aa": false, "shadow": 100}]},
   {"op": "call", "script": "res://tools/render_jobs/probes/eye_perf.gd", "action": "await"},
   {"op": "call", "script": "res://tools/render_jobs/probes/eye_perf.gd", "action": "await"},
   {"op": "call", "script": "res://tools/render_jobs/probes/eye_perf.gd", "action": "await"},

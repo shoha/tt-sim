@@ -2,7 +2,7 @@ extends GutTest
 
 ## TokenAnimationLod (perf audit F-tokens-3): managed mixers go manual, idle on-screen ones step
 ## at IDLE_HZ with the time conserved, off-screen ones hold, a touched one runs every frame, and
-## turning the level of detail off hands the mixers back their own processing.
+## unregistering hands a mixer back its own processing.
 
 const FRAME := 1.0 / 60.0
 
@@ -19,10 +19,6 @@ func before_each() -> void:
 	_camera = Camera3D.new()
 	_root.add_child(_camera)
 	_camera.look_at_from_position(Vector3(0, 10, 10), Vector3.ZERO)
-
-
-func after_each() -> void:
-	TokenAnimationLod.enabled = true
 
 
 ## An AnimationPlayer playing a 4 s clip (Target's x from `x0` to 4) on a Node3D at `at` (under
@@ -60,12 +56,9 @@ func _run(frames: int) -> int:
 func test_register_makes_the_mixer_manual_and_disabling_restores_it() -> void:
 	var player := _mixer(Vector3.ZERO)
 	assert_eq(player.callback_mode_process, AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL)
-	TokenAnimationLod.set_enabled(false, get_tree())
-	# set_enabled walks the viewports' managers; this one is not registered on a viewport.
-	_lod._set_manual(0, false)
-	assert_eq(player.callback_mode_process, AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE)
 	_lod.unregister(player)
 	assert_eq(_lod.count(), 0)
+	assert_eq(player.callback_mode_process, AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE)
 
 
 func test_an_idle_token_on_screen_steps_at_idle_rate_in_real_time() -> void:

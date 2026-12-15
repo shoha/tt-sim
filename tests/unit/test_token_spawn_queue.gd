@@ -70,7 +70,6 @@ func test_a_freed_objects_job_is_skipped_and_drained_fires() -> void:
 
 
 func test_the_doubling_beats_are_1_2_4_8_and_fit_the_span() -> void:
-	assert_true(TokenSpawnQueue.pop_in_doubling, "the doubling beats are the default")
 	assert_eq(TokenSpawnQueue.pop_in_batch(0, 100), Vector2i(0, 1))
 	assert_eq(TokenSpawnQueue.pop_in_batch(1, 100), Vector2i(1, 2))
 	assert_eq(TokenSpawnQueue.pop_in_batch(2, 100), Vector2i(3, 4))
@@ -135,19 +134,6 @@ func test_the_ripple_is_a_deterministic_small_offset_inside_each_beat() -> void:
 	for i in 2000:
 		mean += TokenSpawnQueue.pop_in_jitter(i)
 	assert_almost_eq(mean / 2000.0, 0.0, 0.05, "the ripple has no bias toward early or late")
-
-
-func test_the_pop_in_cascade_fits_its_span_whatever_the_count() -> void:
-	TokenSpawnQueue.pop_in_doubling = false
-	assert_eq(TokenSpawnQueue.pop_in_delay(0, 1), 0.0)
-	assert_almost_eq(TokenSpawnQueue.pop_in_delay(9, 10), 9 * TokenSpawnQueue.POP_IN_STEP_S, 1e-6)
-	for total in [31, 100, 500, 2000]:
-		var last := TokenSpawnQueue.pop_in_delay(total - 1, total)
-		assert_almost_eq(last, TokenSpawnQueue.POP_IN_SPAN_S, 1e-4, "%d tokens" % total)
-		assert_lt(
-			TokenSpawnQueue.pop_in_delay(total / 2, total), last, "still a cascade at %d" % total
-		)
-	TokenSpawnQueue.pop_in_doubling = true
 
 
 func test_a_removed_token_leaves_the_board_then_is_freed_by_the_queue() -> void:

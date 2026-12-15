@@ -146,12 +146,6 @@ func test_headless_is_ready_and_starts_nothing() -> void:
 	assert_true(PainterWarmup.is_ready(true))
 
 
-func test_the_title_run_is_lite_by_default() -> void:
-	# Measured (header): a full run at the title left a level's first draws compiling on the main
-	# thread; the title makes no samples, the level's world gets the one full run.
-	assert_true(PainterWarmup.lite_title)
-
-
 ## painter-errors-fix: the engine's sun shadow tier setter clears every 3D shader's pipelines even
 ## for the tier already set, and each map load re-applied it while the warm-up's workers built the
 ## new world's pipelines ("Invalid Task ID" at the workers' mesh_create_from_surfaces). The tier is

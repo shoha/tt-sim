@@ -347,7 +347,6 @@ fire and token flags, `RenderStyle.choice` and the other process-wide state befo
 | Switch | Default | When off (or the other value) |
 |--------|---------|-------------------------------|
 | `PainterLife.clock_override` | -1.0 | A value of 0 or more pins the life's clock (films) |
-| `PainterWarmup.lite_title` | true | The title's run is a full run with samples |
 | `PainterWarmup.worker_count` | 0 | 0 picks from the processor count; probes set a count |
 | `PainterOcclusion.ground_on`, `base_on` (instance) | true | No contact pools and seams; no darker base on trunks, rocks and logs |
 | `PainterWaterPack.verify` | false | True compares every band with a whole pack (`checked`, `mismatches`) |
@@ -1701,7 +1700,7 @@ compiles none.
 
 - Who starts it: Root behind the title when the Look choice can paint (`_start_painter_warmup`,
   after the precompile and the first-launch warm-up; with Painted the default, every launch); Settings Apply (`RenderStyle.start_warmup`).
-  The title's run is LITE (`PainterWarmup.lite_title`, phase `LITE_DONE`, not ready): it loads the
+  The title's run is LITE (phase `LITE_DONE`, not ready): it loads the
   scripts and the default sheet and compiles every covered shader (`GraphicsWarmup.compile_shaders`),
   and makes no sample meshes. The one FULL run (one tiny mesh per shader and vertex layout, 6 threads)
   is made once per world, BEFORE the Painted apply: `LevelEnvironmentManager.apply_level_environment`
