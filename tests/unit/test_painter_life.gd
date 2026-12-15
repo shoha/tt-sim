@@ -148,14 +148,15 @@ func test_life_draws_only_under_painted() -> void:
 	manager.apply_level_environment(level, _root)
 	manager.set_valley_ground(Vector2(0.0, 6.0), AABB(Vector3(-20, 0, -20), Vector3(40, 6, 40)))
 	manager.apply_render_style()
-	assert_null(manager.get("_life"), "no life under Classic")
+	assert_null(manager.get_painter(), "no painted look, so no life, under Classic")
 	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 	manager.apply_render_style()
-	var life: PainterLife = manager.get("_life")
+	var look := manager.get_painter() as PaintedLook
+	var life: PainterLife = look.life if look != null else null
 	assert_not_null(life, "Painted makes the life")
 	if life == null:
 		return
-	var applied: Dictionary = manager.get("_painter").get("applied")
+	var applied: Dictionary = look.scene.applied
 	var sheet := PainterSheet.load_sheet(String(applied["sheet"]))
 	var want := PainterLife.life_amounts(
 		sheet, String(applied["mood"]), float(applied["elevation"]), true

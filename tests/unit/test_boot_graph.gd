@@ -109,6 +109,26 @@ func test_seam_bases_add_only_themselves() -> void:
 	assert_eq(doc.get_base_script().resource_path, SEAM_BASES[0], "TerraDoc extends its base")
 
 
+## LevelEnvironmentManager loads with every level, Classic ones included, and reaches the painted
+## look only through PaintedLookBase and PaintedWarmupBase, made by path on the first Painted check:
+## nothing it names reaches the look's own scripts, the life or the warm-up. It does reach much of
+## painter/ through AuthoredTerrain, PainterScene and PainterSurfaces included (TerraSession names
+## TerraCore, which names PainterZoneMaps, which names PainterSurfaces; the ground bake names
+## PainterTrees), so that part compiles with every level that has authored terrain.
+func test_the_level_environment_names_no_painted_look_script() -> void:
+	var manager := "res://scenes/states/playing/level_environment_manager.gd"
+	var reached := _closure([manager], "")
+	assert_true(reached.has("res://scenes/states/playing/painted_look_base.gd"), "the look's base")
+	assert_true(reached.has("res://scenes/states/playing/painted_warmup_base.gd"), "the warm-up's")
+	for path: String in [
+		LevelEnvironmentManager.PAINTED_LOOK,
+		LevelEnvironmentManager.PAINTED_WARMUP,
+		"res://painter/painter_life.gd",
+		"res://painter/painter_warmup.gd",
+	]:
+		assert_false(reached.has(path), "the level environment does not reach %s" % path)
+
+
 ## BootPrecompile's roots exist and are listed once: a renamed script would make the worker skip
 ## its door silently, and the first map would compile it instead.
 func test_the_precompile_roots_are_current() -> void:
@@ -227,15 +247,20 @@ func test_settlement_kind_names_follow_procgen() -> void:
 ## The scripts and resources reached from the autoloads and the main scene; the edges out of
 ## `cut` (a path, or "" for none) are not followed, though `cut` itself is reached.
 func _walk(cut: String) -> Dictionary:
-	if _classes.is_empty():
-		for entry: Dictionary in ProjectSettings.get_global_class_list():
-			_classes[String(entry["class"])] = String(entry["path"])
 	var roots: Array[String] = []
 	for prop: Dictionary in ProjectSettings.get_property_list():
 		var key := String(prop["name"])
 		if key.begins_with("autoload/"):
 			roots.append(_path(String(ProjectSettings.get_setting(key)).trim_prefix("*")))
 	roots.append(_path(String(ProjectSettings.get_setting("application/run/main_scene"))))
+	return _closure(roots, cut)
+
+
+## The scripts and resources reached from `roots`, not following the edges out of `cut`.
+func _closure(roots: Array[String], cut: String) -> Dictionary:
+	if _classes.is_empty():
+		for entry: Dictionary in ProjectSettings.get_global_class_list():
+			_classes[String(entry["class"])] = String(entry["path"])
 	var seen := {}
 	var stack: Array[String] = roots
 	while not stack.is_empty():

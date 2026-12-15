@@ -102,14 +102,12 @@ const PROBE_MIN_HEIGHT: float = 4.0
 ## map's own scatter stays on layer 1, which its probe captures at load.
 const SCATTER_RENDER_LAYER: int = 1 << 1
 const PROBE_CULL_MASK: int = 0xFFFFF & ~SCATTER_RENDER_LAYER
-## The painted look's scene host (PainterScene), loaded on the first Painted level.
-const PAINTER_SCENE := "res://painter/painter_scene.gd"
-## The painted air's life (PainterLife: sunlit motes, mist on the water), loaded on first use.
-const PAINTER_LIFE := "res://painter/painter_life.gd"
-## The painted look's surfaces (PainterSurfaces), loaded on the first Painted state.
-const PAINTER_SURFACES := "res://painter/painter_surfaces.gd"
-## The painted look's shader and pipeline warm-up (PainterWarmup), loaded when Painted is asked for.
-const PAINTER_WARMUP := "res://painter/painter_warmup.gd"
+## The painted look (PaintedLook: the scene host, the life in the air and the surfaces), made on
+## the first Painted draw.
+const PAINTED_LOOK := "res://painter/painted_look.gd"
+## The painted look's shader and pipeline warm-up (PainterWarmupFace over PainterWarmup), made when
+## Painted is first asked for.
+const PAINTED_WARMUP := "res://painter/painter_warmup_face.gd"
 
 var _world_environment: WorldEnvironment = null
 var _sun_light: DirectionalLight3D = null
@@ -125,24 +123,25 @@ var _current_sky_key: String = ""  # sky_preset of the last resolved environment
 var _sun_azimuth_deg: float = 0.0  # azimuth of the last applied SunSettings
 var _reflection_probe: ReflectionProbe = null
 ## The painted look (docs/systems/painter.md): the level's look field, preset and sun as last
-## applied, and the PainterScene that owns the light while the effective style is Painted
-## (loaded by path on first use, so neither the start-up nor a Classic level compiles it). The
-## painter objects here (_painter, _life, _surfaces, PainterWarmup) are called by name for the same
-## reason: naming their classes would compile the painter with every level.
+## applied, and the painted look that owns the light while the effective style is Painted. The
+## painter side is made by path on first use and held through its seam bases (PaintedLookBase,
+## PaintedWarmupBase), so neither the start-up nor a Classic level compiles it
+## (docs/systems/lazy_loading.md).
 var _look: Dictionary = {}
 var _preset: String = ""
 var _sun_settings: SunSettings = null
-var _painter: RefCounted = null
+## The painted look (scene host, life, surfaces), null until the first Painted draw.
+var _painted: PaintedLookBase = null
+## The warm-up's face, null until the first Painted check.
+var _warmup: PaintedWarmupBase = null
 ## The map's ground range the painted valley air settles in (set_valley_ground).
 var _valley_ground := Vector2.ZERO
 ## The valley air's relief (0 to 1, PainterScene.air_relief) MapViewFit sends with the ground.
 var _valley_relief := 1.0
-## The map's world bounds (set_valley_ground) and Painted's life over them (_draw_life).
+## The map's world bounds (set_valley_ground), which Painted's life is placed over (_draw_life).
 var _map_bounds := AABB()
-var _life: Node3D = null
-## The last painted_look_changed state, and the PainterSurfaces that follows it.
+## The last painted_look_changed state, which the painted look's surfaces follow.
 var _painted_state: Dictionary = {}
-var _surfaces: RefCounted = null
 ## True while an interactive switch to Painted waits for PainterWarmup (_hold_for_warmup).
 var _warmup_held := false
 ## True from a level's environment apply until the first Painted check of that world asks
@@ -494,8 +493,8 @@ func apply_level_environment(level_data: LevelData, world_viewport: Node) -> voi
 		ShadowCascades.apply_to(_sun_light, ShadowCascades.current)
 		world_viewport.add_child(_sun_light)
 	# The rendering toggles above may have taken the sun for Painted: Classic writes it first.
-	if _painter != null:
-		_painter.call("release_sun")
+	if _painted != null:
+		_painted.release_sun()
 	_configure_sun_light(level_data.visual_settings.sun)
 	_sun_azimuth_deg = level_data.visual_settings.sun.azimuth_degrees
 	_sync_sky_view()
@@ -553,8 +552,8 @@ func apply_sun_settings(settings: SunSettings) -> void:
 	if not is_instance_valid(_sun_light):
 		push_warning("LevelEnvironmentManager: sun light is null")
 		return
-	if _painter != null:
-		_painter.call("release_sun")
+	if _painted != null:
+		_painted.release_sun()
 	_sun_settings = settings
 	_configure_sun_light(settings)
 	_sun_azimuth_deg = settings.azimuth_degrees
@@ -745,9 +744,9 @@ func get_render_style() -> Dictionary:
 	return RenderStyle.resolve(_look, _preset)
 
 
-## The painted look's scene host (a PainterScene), null until the first Painted level.
-func get_painter() -> RefCounted:
-	return _painter
+## The painted look (a PaintedLook), null until the first Painted level.
+func get_painter() -> PaintedLookBase:
+	return _painted
 
 
 ## MapViewFit's ground range (world), [param relief] (0 to 1) for the valley air (eased after an
@@ -756,34 +755,31 @@ func set_valley_ground(ground: Vector2, bounds := AABB(), eased := false, relief
 	_valley_ground = ground
 	_valley_relief = relief
 	_map_bounds = bounds if bounds.size.x > 0.0 else _map_bounds
-	if _painter != null:
-		_painter.call("set_ground", ground, eased, relief)
+	if _painted != null:
+		_painted.set_ground(ground, eased, relief)
 		_attach_air()
-	if is_instance_valid(_life):
-		_life.call("place", _map_bounds, _valley_ground)
+		_painted.place_life(_map_bounds, _valley_ground)
 
 
 ## Draws Painted's life in the air (PainterLife) for the [param style] and sun [param elevation]
 ## taken (hidden when not [param taken]): made beside the WorldEnvironment on first use and placed
-## over the map; the mist is a morning's while the level's time of day is before noon.
+## over the map; the mist is a morning's while the level's time of day is before noon. The look is
+## made by then whenever [param taken] is true.
 func _draw_life(style: Dictionary, elevation: float, taken: bool) -> void:
 	if not taken or not is_instance_valid(_world_environment):
-		if is_instance_valid(_life):
-			_life.visible = false
+		if _painted != null:
+			_painted.hide_life()
 		return
-	if not is_instance_valid(_life) and _world_environment.get_parent() != null:
-		_life = (load(PAINTER_LIFE) as GDScript).new()
-		_world_environment.get_parent().add_child(_life)
-		_life.call("place", _map_bounds, _valley_ground)
+	if not _painted.has_life() and _world_environment.get_parent() != null:
+		_painted.make_life(_world_environment.get_parent(), _map_bounds, _valley_ground)
 	var morning := _sun_settings == null or _sun_settings.time_of_day < 12.0
-	if is_instance_valid(_life):
-		_life.call("draw", style["sheet"], style["mood"], elevation, morning)
+	_painted.draw_life(style["sheet"], style["mood"], elevation, morning)
 
 
 ## Puts Painted's air pass (PainterAir) in the WorldEnvironment's compositor once the painter has
 ## made it. It stays there: outside Painted its amounts are 0 and it draws nothing.
 func _attach_air() -> void:
-	var effect: CompositorEffect = _painter.get("air") if _painter != null else null
+	var effect: CompositorEffect = _painted.air() if _painted != null else null
 	if effect == null or not is_instance_valid(_world_environment):
 		return
 	effect.set(&"viewport", _world_environment.get_viewport())
@@ -803,7 +799,7 @@ func _apply_render_style() -> void:
 	if style["style"] != RenderStyle.PAINTED:
 		_cancel_warmup_hold()
 		_draw_life(style, 0.0, false)
-		if _painter != null and _painter.call("is_active"):
+		if _painted != null and _painted.is_active():
 			_release_painter()
 			_after_style_change()
 		_publish_painted({})
@@ -814,16 +810,15 @@ func _apply_render_style() -> void:
 		_hold_for_warmup()
 		return
 	_cancel_warmup_hold()
-	if _painter == null:
-		_painter = (load(PAINTER_SCENE) as GDScript).new()
-	_painter.set("ground", _valley_ground)
-	_painter.set("relief", _valley_relief)
+	if _painted == null:
+		_painted = (load(PAINTED_LOOK) as GDScript).new()
+	_painted.hold_ground(_valley_ground, _valley_relief)
 	var env: Environment = (
 		_world_environment.environment if is_instance_valid(_world_environment) else null
 	)
 	var sun: DirectionalLight3D = _sun_light if is_instance_valid(_sun_light) else null
 	var elevation := _sun_settings.elevation_degrees if _sun_settings != null else 45.0
-	var taken: bool = _painter.call("take", env, sun, style["sheet"], style["mood"], elevation)
+	var taken := _painted.take(env, sun, style["sheet"], style["mood"], elevation)
 	_attach_air()
 	_draw_life(style, elevation, taken)
 	_after_style_change()
@@ -839,18 +834,19 @@ func _apply_render_style() -> void:
 ## measured with the caches off, three frames of 1.0 to 1.8 s), and nothing is taken until it
 ## is done: the look is applied only over a world whose pipelines exist.
 func _painter_warm(style: Dictionary) -> bool:
-	var warmup := load(PAINTER_WARMUP) as GDScript
-	if not bool(warmup.call("available")):
+	if _warmup == null:
+		_warmup = (load(PAINTED_WARMUP) as GDScript).new()
+	if not _warmup.available():
 		return true
 	var again := _world_stale
 	_world_stale = false
-	warmup.call("request", again)
+	_warmup.request(again)
 	# The sheet is read only once the worker is done with it (PainterWarmup parses the default one).
-	if not bool(warmup.call("is_ready", false)):
+	if not _warmup.is_ready(false):
 		return false
 	var elevation := _sun_settings.elevation_degrees if _sun_settings != null else 45.0
-	var bare: bool = warmup.call("needs_bare", style["sheet"], style["mood"], elevation)
-	return bool(warmup.call("is_ready", bare))
+	var bare := _warmup.needs_bare(style["sheet"], style["mood"], elevation)
+	return _warmup.is_ready(bare)
 
 
 ## True while a switch to Painted waits for PainterWarmup: a level load keeps its loading overlay
@@ -888,10 +884,10 @@ func _cancel_warmup_hold() -> void:
 
 
 ## Emits painted_look_changed when `state` differs from the last one (see the signal). A Painted
-## state first points the PainterSurfaces that follows it (made on the first one) at this table's
-## map container: this manager lives on while every entry into play makes a new GameMap, so a
-## surfaces host attached once followed the first table's freed container and never painted a
-## second level (painter-trees-fix).
+## state first points the painted look's surfaces (made on the first one) at this table's map
+## container, every time: this manager lives on while every entry into play makes a new GameMap,
+## and surfaces attached only once would follow the first table's freed container and never paint
+## a second level. A Painted state comes only after a take, so the look exists by then.
 func _publish_painted(state: Dictionary) -> void:
 	# Before the unchanged-state return: the flag is static and outlives the manager that set it.
 	TokenGhost.set_painted(not state.is_empty(), Engine.get_main_loop() as SceneTree)
@@ -902,9 +898,7 @@ func _publish_painted(state: Dictionary) -> void:
 	if not state.is_empty() and is_instance_valid(_game_map):
 		var container: Variant = _game_map.get("map_container")
 		if container is Node3D:
-			if _surfaces == null:
-				_surfaces = (load(PAINTER_SURFACES) as GDScript).new()
-			_surfaces.call("attach", self, container)
+			_painted.attach_surfaces(self, container)
 	painted_look_changed.emit(state)
 
 
@@ -913,18 +907,18 @@ func _after_style_change() -> void:
 	_push_water_ambient_reflection_uniform()
 	if is_instance_valid(_sun_light) and _sun_light.visible:
 		FoliageLight.publish_sun(_sun_light)
-		if _painter != null and float(_painter.get("key_weight")) >= 0.0:
-			FoliageLight.publish_weight(float(_painter.get("key_weight")))
+		if _painted != null and _painted.key_weight() >= 0.0:
+			FoliageLight.publish_weight(_painted.key_weight())
 
 
 func _release_painter() -> void:
-	if _painter != null:
-		_painter.call("release")
+	if _painted != null:
+		_painted.release()
 
 
 func _release_painter_env() -> void:
-	if _painter != null:
-		_painter.call("release_env")
+	if _painted != null:
+		_painted.release_env()
 
 
 ## Push the level's actual ambient/sky color to the water shader's

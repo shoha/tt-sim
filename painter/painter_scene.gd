@@ -3,10 +3,10 @@ extends RefCounted
 
 ## The painted look's scene host: while a level is drawn in the Painted style it owns the light of
 ## the level's Environment and sun, from the sheet's tones for the level's mood at the sun's
-## elevation (docs/systems/painter.md). LevelEnvironmentManager owns one and drives it from its
-## apply paths (level load, preset, sun, rendering toggles, the Settings Look row): events, never a
-## per-frame poll. It loads by path on first use (LevelEnvironmentManager.PAINTER_SCENE), so the
-## start-up compiles none of the painter.
+## elevation (docs/systems/painter.md). LevelEnvironmentManager owns one, through the PaintedLook it
+## makes by path on first use (LevelEnvironmentManager.PAINTED_LOOK, held as PaintedLookBase), and
+## drives it from its apply paths (level load, preset, sun, rendering toggles, the Settings Look
+## row): events, never a per-frame poll. The start-up compiles none of the painter.
 ##
 ## The sky's eye backdrop (far hills and clouds) takes its colors from PainterBackdrop at every
 ## take; EyeSky switches it on at the eye and sets the map's skyline.

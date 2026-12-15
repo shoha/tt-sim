@@ -133,7 +133,8 @@ static func painter_water(base: Node) -> RefCounted:
 	if lpc == null or (lpc as Object) == null:
 		return null
 	var env: Variant = lpc.get_environment_manager()
-	var surfaces: Variant = env.get("_surfaces") if env != null else null
+	var look: PaintedLook = env.get_painter() as PaintedLook if env != null else null
+	var surfaces: Variant = look.surfaces if look != null else null
 	if surfaces == null:
 		return null
 	return surfaces.call("water") as RefCounted
