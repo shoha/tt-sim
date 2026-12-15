@@ -34,7 +34,9 @@ branch, not a shipped system. The design and its measured rules are
 | `garment_convert.py` | The converter: intake (`prepare`), binding, family envelope, correctives, loose and skirt weights, visibility masks |
 | `authoring.py` | The template an artist models on (`-- template`) and the intake of the drop folder |
 | `authored.py` | The scripted garments (trews, wraps, smock, habit) and their outfits |
-| `test_body.py` | The scripted test base mesh (head, hands, seams) the garments target |
+| `base_mesh.py` | The base the garments target: the author's base file (`base/base.blend`) when there is one, else the scripted base; its contract check |
+| `test_body.py` | The scripted test base mesh (head, hands, seams), used when there is no base file |
+| `base/` | `base.blend`, the author's base mesh, when there is one (the build reads it; see "The base mesh") |
 | `register.py` | The two-way fit of a garment's source body onto the base (cached in `.cache/`, gitignored) |
 | `lib/` | The spike library: driver and families (`cd`), geometry, MakeHuman garments, retargeting |
 | `garments/` | The drop folder: one `.blend` per file of garments (`capelet.blend`; `src/` holds scripts that make test garments) |
@@ -123,6 +125,65 @@ With Blender 5.3, and Godot on PATH (or `GODOT` set, or the add-on's preference)
   for the export, 1.5 for QA.
 - **Template:** `blender -b --factory-startup --python tools/character_pipeline/authoring.py -- template`.
 
+## The base mesh
+
+The garments target one base mesh: `tools/character_pipeline/base/base.blend` when it exists,
+else the scripted test base (`test_body.py`). `BASE_FILE` in the environment names another file
+(empty: the scripted base). The contract is `base_mesh.py`'s docstring; in short:
+
+- Blender's frame (meters, Z up, facing -Y, feet on the floor), the neutral body at rest over the
+  driver, as the template shows it. A mesh `base` in a collection `base` is the skin: one closed
+  surface, head and hands included. Shape keys `style:<name>` are head styles (the basis is the
+  style named by the object's `style` property, default `round`); other shape keys are ignored.
+- Every other mesh in the collection is a feature (eyes, brows, ears, hair, a thumb): `color`
+  skin, hair or eye; optional `style`. Features are bound to the skin's own surface.
+- Nothing else: no weights, regions or proxies. The build binds each skin vertex to the visible
+  driver body (the nearest point whose surface faces its way), takes that body's weights there,
+  and smooths them over the skin only where neighbors are bound far apart over the body's surface
+  (a mitten over separate fingers, an armpit). It fits the contact proxies (head per style, fists)
+  to the skin around the head and hand bones.
+
+In Blender, the Garments tab shows a Base section for a base file: *New Base File* starts one from
+the scripted base, *Check Base* runs the contract check, *Use as the Build's Base* saves it as
+`base/base.blend`. From a console: `base_mesh.py -- check [<file>]` and `-- write-scripted <out>`.
+The check stops the build on a skin that is not one surface (an edge with three faces), points
+inward, is not the driver's height, stands more than 15 cm off the driver body, or has no skin
+weighted to the head or a hand; it warns of open edges, faces with no area, and skin more than
+6 cm off the driver body (it keeps that offset on every family instead of scaling with it).
+
+How it is drawn: a base file's skin has no visible-body vertices of its own (`test_base.n_vis`
+0, `tb_keep` all off); its vertices are bound to the visible body (`test_base.host` `visible`,
+`DriverSliceShape.bound_on` over `op` and `body_F`), not to the coarse driver as the scripted
+base's head and hands are, so a vertex lying on the visible body follows it exactly on every
+family. Its features carry `on_base` and the garment-on-base arrays (`_b*`). The export records
+the base it was made on (`test_base.base_stamp`, the file's hash); the live watcher refuses start
+data made on another base, because the garments there were converted for that one: after a change
+of base, run the build first.
+
+The clips' corrections (ground lock, foot IK, the arm swing's trunk ellipsoids and forearm
+samples) sample the figure's drawn skin on a test-base figure, not the driver
+(`DriverSliceClips._sample`; recipe `contact_source: "driver"` for the old behavior), at the
+driver's density.
+
+Measured 2026-12-15 (QA over 7 families and 5 poses; "over" counts the figures over the budget):
+
+| Base | Over budget | Outside the store robe |
+|---|---|---|
+| Scripted, before this work | 43 | 0 |
+| Scripted, contacts from the skin | 41 | 0 |
+| The scripted base saved as a base file and read back | 54 | 0 |
+| That file with a 12% larger head and a trunk 1 cm thicker (blended by weight) | 32 | 0 |
+
+The round trip reproduces the scripted body exactly on every family (0.00 mm). The mitten hands
+move up to 2 cm differently on Hulking (bound to the visible hand, not the driver's), and the
+store robe, carried from MakeHuman through a fit onto the base, gets worse (pokes 407 to 592): on
+the scripted base that fit also reached the hidden head and hand vertices of the visible body,
+which a base file does not have. The robe was over the budget before (DESIGN.md rule 25). The
+garments modeled for the old base (the capelet) and the scripted ones regenerated on the new base
+stay within the budget on the edited base, with more show-through than on the scripted base
+(authored 20 to 45 places, capelet 22 to 31), most of it at the punching arm and the thickened
+trunk.
+
 ## Verification
 
 - `tests/unit/test_driver_slice.gd`: a family blend lands on its height, the pelvis where the Python
@@ -130,6 +191,10 @@ With Blender 5.3, and Godot on PATH (or `GODOT` set, or the add-on's preference)
 - `test_driver_slice.gd` `test_rigid_piece_is_carried_by_its_bone`: a rigid piece injected into a
   private copy of the slice is drawn at its bone's carry on Willow and Hulking, unbent, skinned to
   the head alone, and hides no skin.
+- `test_driver_slice.gd` `test_base_bound_to_the_visible_body_draws_where_the_body_is`: the test
+  base's body re-expressed as a base file's (bound to the visible body, `n_vis` 0) is drawn where
+  the scripted base draws it on Hulking, with the same bones.
+- `base_mesh.py -- check`: the base contract; the export runs it and stops on an error.
 - `tools/driver_slice_qa.gd`: the garment QA, run by the build on every export.
 - `tools/garment_preview.gd` with `shot=<png>`: a smoke test of the live loop (`live.py --shot ...`).
 
@@ -145,3 +210,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   skirts weighted to both legs, the live preview (`45fec1e4` to `0a3296a6`).
 - 2026-12-14: the pipeline moved from the research folder into `tools/character_pipeline/`
   (`a705b268`); the Blender add-on, and live previews of work in progress outside the drop folder.
+- 2026-12-15: the base mesh from a file (`base_mesh.py`, `base/base.blend`), bound to the visible
+  body; clip corrections sample the drawn skin.

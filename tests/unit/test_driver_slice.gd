@@ -386,6 +386,79 @@ func test_robe_covers_the_body_under_it() -> void:
 	robe.free()
 
 
+## A base file's skin (base_mesh.py) is bound to the visible body (test_base "host" "visible",
+## n_vis 0): the test base's kept body re-expressed that way, each vertex bound at its own corner
+## of a visible-body face with no offset, lands where the scripted base draws it, on Hulking, with
+## its skin weights.
+func test_base_bound_to_the_visible_body_draws_where_the_body_is() -> void:
+	var slice := DriverSliceData.new()
+	assert_true(slice.read(DriverSliceData.DEFAULT_ROOT), "the slice reads")
+	var body_f := slice.ints("body_F")
+	var keep := slice.raw("tb_keep")
+	var body_bi := slice.ints("body_bi")
+	var body_bw := slice.floats("body_bw")
+	var remap := {}
+	var faces := PackedInt32Array()
+	for t in keep.size():
+		if keep[t] == 1:
+			for k in 3:
+				var v := body_f[3 * t + k]
+				if not remap.has(v):
+					remap[v] = remap.size()
+				faces.append(remap[v])
+	var tri := PackedInt32Array()
+	var bary := PackedVector3Array()
+	var bi := PackedInt32Array()
+	var bw := PackedFloat32Array()
+	tri.resize(remap.size())
+	bary.resize(remap.size())
+	var corner := [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
+	for t in body_f.size() / 3:
+		for k in 3:
+			var v := body_f[3 * t + k]
+			if remap.has(v):
+				tri[remap[v]] = t
+				bary[remap[v]] = corner[k]
+	var order := remap.keys()
+	for v in order:
+		bi.append_array(body_bi.slice(4 * v, 4 * v + 4))
+		bw.append_array(body_bw.slice(4 * v, 4 * v + 4))
+	var off := PackedVector3Array()
+	off.resize(remap.size())
+	var none := PackedByteArray()
+	none.resize(keep.size())
+	slice._cache["b:tb_keep"] = none
+	slice._cache["i:tb_F"] = faces
+	slice._cache["i:tb_round_tri"] = tri
+	slice._cache["v:tb_round_bary"] = bary
+	slice._cache["v:tb_round_off"] = off
+	slice._cache["i:tb_round_bi"] = bi
+	slice._cache["f:tb_round_bw"] = bw
+	var tb: Dictionary = slice.index["test_base"]
+	tb.merge({"n_vis": 0, "host": "visible", "styles": ["round"], "features": []}, true)
+	var recipe := {"families": {"Hulking": 1.0}, "base": "test", "outfit": ""}
+	var scripted := DriverSliceFigure.build(_slice, recipe)
+	var hosted := DriverSliceFigure.build(slice, recipe)
+	var a := scripted.mesh_instance.mesh.surface_get_arrays(0)
+	var b := hosted.mesh_instance.mesh.surface_get_arrays(0)
+	var a_v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var b_v: PackedVector3Array = b[Mesh.ARRAY_VERTEX]
+	var a_bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var b_bones: PackedInt32Array = b[Mesh.ARRAY_BONES]
+	var worst := 0.0
+	var bones_differ := 0
+	for v in order:
+		var i: int = remap[v]
+		worst = maxf(worst, a_v[v].distance_to(b_v[i]))
+		if a_bones.slice(4 * v, 4 * v + 4) != b_bones.slice(4 * i, 4 * i + 4):
+			bones_differ += 1
+	assert_lt(worst, 1e-5, "drawn where the visible body is (worst %.7f m)" % worst)
+	assert_eq(bones_differ, 0, "skinned as the visible body")
+	assert_eq(hosted.part_record[0].drawn.size(), faces.size(), "every face drawn")
+	scripted.free()
+	hosted.free()
+
+
 ## A rigid piece (garment_convert.py "rigid pieces", the "rigid" index entry) is drawn as modeled,
 ## carried by its bone's map on each family (no bending: every distance in it scales by one
 ## factor), skinned to that bone alone, and hides none of the skin. The piece is injected into a

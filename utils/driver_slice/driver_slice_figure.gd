@@ -73,6 +73,9 @@ var _clips: DriverSliceClips = null
 ## to the base evaluate on.
 var _base_v := PackedVector3Array()
 var _base_f := PackedInt32Array()
+## Its skin weights (4 bones a vertex), for the clips' contact samples (DriverSliceClips._sample).
+var _base_bi := PackedInt32Array()
+var _base_bw := PackedFloat32Array()
 var _library: AnimationLibrary = null
 
 
@@ -115,7 +118,7 @@ func _build(slice: DriverSliceData) -> void:
 	mesh_instance.skeleton = NodePath("..")
 	triangles = parts.indices.size() / 3
 	var t4 := Time.get_ticks_usec()
-	_clips = DriverSliceClips.make(shape, recipe)
+	_clips = DriverSliceClips.make(shape, recipe, _contact_skin())
 	_library = AnimationLibrary.new()
 	player = AnimationPlayer.new()
 	player.name = "AnimationPlayer"
@@ -422,6 +425,14 @@ static func _slot_v(part_name: String) -> float:
 	return 0.5
 
 
+## What the clips' corrections sample: the test base's drawn skin, unless the recipe asks for the
+## driver ("contact_source": "driver", probes); a driver-base figure samples the driver.
+func _contact_skin() -> Dictionary:
+	if not _test_base() or String(recipe.get("contact_source", "skin")) == "driver":
+		return {}
+	return {"v": _base_v, "bi": _base_bi, "bw": _base_bw, "faces": _base_f}
+
+
 func _test_base() -> bool:
 	return String(recipe.get("base", "driver")) == "test"
 
@@ -445,14 +456,19 @@ func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteA
 	var style := String(recipe.get("head_style", "round"))
 	if not style in tb["styles"]:
 		style = "round"
-	var verts := DriverSliceData.apply(slice.sparse("op"), shape.v, n_vis)
-	verts.append_array(
-		shape.bound(
-			slice.ints("tb_%s_tri" % style),
-			slice.vec3("tb_%s_bary" % style),
-			slice.vec3("tb_%s_off" % style)
-		)
-	)
+	# The visible body's vertices: the first n_vis drawn as they are (all of them on the scripted
+	# base, none on a base file); the base's own vertices bound to the driver, or with host
+	# "visible" (a base file, base_mesh.py) to the visible body.
+	var body_bi := slice.ints("body_bi")
+	var visible := DriverSliceData.apply(slice.sparse("op"), shape.v, body_bi.size() / 4)
+	var verts := visible.slice(0, n_vis)
+	var tri := slice.ints("tb_%s_tri" % style)
+	var bary := slice.vec3("tb_%s_bary" % style)
+	var off := slice.vec3("tb_%s_off" % style)
+	if String(tb.get("host", "driver")) == "visible":
+		verts.append_array(DriverSliceShape.bound_on(visible, faces, tri, bary, off))
+	else:
+		verts.append_array(shape.bound(tri, bary, off))
 	var extra_faces := slice.ints("tb_F")
 	var all_faces := PackedInt32Array()
 	var drawn := PackedInt32Array()
@@ -476,19 +492,23 @@ func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteA
 			hidden = cover[parents[t]] == 1
 		if not hidden:
 			drawn.append_array([all_faces[3 * t], all_faces[3 * t + 1], all_faces[3 * t + 2]])
-	var bi := slice.ints("body_bi").duplicate()
+	var bi := body_bi.slice(0, 4 * n_vis)
 	bi.append_array(slice.ints("tb_%s_bi" % style))
-	var bw := slice.floats("body_bw").duplicate()
+	var bw := slice.floats("body_bw").slice(0, 4 * n_vis)
 	bw.append_array(slice.floats("tb_%s_bw" % style))
 	_base_v = verts
 	_base_f = all_faces
+	_base_bi = bi
+	_base_bw = bw
 	var base := parts.positions.size()
 	for k in range(0, all_faces.size(), 3):
 		skin_faces.append_array([base + all_faces[k], base + all_faces[k + 2], base + all_faces[k + 1]])
 	parts.add(verts, all_faces, drawn, bi, bw, "skin", 0.5, "skin", 0)
+	# A base file's features are bound to the skin's own surface (on_base), the scripted base's to
+	# the driver.
 	for feature in tb["features"]:
 		if not feature.has("style") or String(feature["style"]) == style:
-			_add_garment(slice, parts, feature)
+			_add_garment(slice, parts, feature, feature.get("on_base", false))
 
 
 func _add_accent(slice: DriverSliceData, parts: MeshParts, a: Dictionary) -> void:

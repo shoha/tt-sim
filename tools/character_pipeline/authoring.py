@@ -219,11 +219,11 @@ def main(argv):
     if not argv or argv[0] != 'template':
         raise SystemExit('usage: authoring.py -- template [<out .blend>]')
     import export_slice as ex
-    from export_slice import cd, outfits, garment_convert, test_body
+    from export_slice import cd, outfits, garment_convert, base_mesh
     import authored
     drv = cd.Driver()
     kit = outfits.Kit(drv, garments=False)
-    tb = test_body.test_base(drv, kit.F1, kit.OP)
+    tb = base_mesh.load(drv, kit)
     base = garment_convert.BaseMesh(drv, kit, tb)
     fams = {name: base.family(name) for name in cd.FAMILIES}
     del ex

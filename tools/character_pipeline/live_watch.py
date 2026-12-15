@@ -60,9 +60,16 @@ class Watcher:
                       'log': [], 'qa': None, 'seconds': 0.0}
         self.write_state()
         t = time.time()
-        self.drv, self.kit, self.tb, self.base, self.fams, self.poses = ex.setup()
         self.folder = start
         self.index = json.load(open(os.path.join(start, 'slice.json')))
+        made_on = self.index['test_base'].get('base_stamp', 'scripted')
+        if made_on != ex.base_mesh.stamp():
+            # its garments were converted on another base, and fit this one only by chance
+            now = ex.base_mesh.active_file() or 'the scripted base'
+            self.write_state(status='error', log=[f'{start} was built on another base than {now}: run the '
+                                                  'build (build_slice.py) first'])
+            raise SystemExit(f'watch: {start} was built on another base than {now}: run build_slice.py first')
+        self.drv, self.kit, self.tb, self.base, self.fams, self.poses = ex.setup()
         self.converted = {g['key']: ex.read_base(start, g, self.index['files']) for g in self.index['garments']}
         print(f'watch: ready in {time.time() - t:.1f} s, {len(self.converted)} garments from {start}')
         self.seen = {}

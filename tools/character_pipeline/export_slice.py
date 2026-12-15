@@ -32,6 +32,7 @@ import accents as accents_lib  # noqa: E402
 import retarget as rt  # noqa: E402
 sys.path.insert(0, HERE)
 import test_body  # noqa: E402
+import base_mesh  # noqa: E402
 import garment_convert  # noqa: E402
 import authored  # noqa: E402
 import authoring  # noqa: E402
@@ -234,7 +235,7 @@ def setup():
     every family, and the pose bank."""
     drv = cd.Driver()
     kit = outfits.Kit(drv, garments=False)
-    tb = test_body.test_base(drv, kit.F1, kit.OP)
+    tb = base_mesh.load(drv, kit)
     base = garment_convert.BaseMesh(drv, kit, tb)
     fams = {'Neutral': base.V}
     for name in cd.FAMILIES:
@@ -290,9 +291,11 @@ def main(out):
     put('neck_V', V, '<f4'); put('neck_F', F, '<i4'); put('neck_w', w, '<f4')
     accents.append({'name': 'neck', 'slot': 'skin', 'bone': 'head', 'bone2': 'neck_01', 'key': 'neck'})
 
-    # The scripted test base (test_body/build.py): body faces it keeps, its head and hands (extra vertices
-    # numbered after the visible body's, bound per head style), features, and the contact proxies it ships.
-    tb = test_body.test_base(drv, kit.F1, kit.OP)
+    # The base (base_mesh.load): the scripted test base (test_body.py: body faces it keeps, its head and
+    # hands as extra vertices numbered after the visible body's, bound to the driver per head style), or an
+    # author's base file (no visible body vertices drawn, the whole skin bound to the visible body:
+    # 'host'); features, and the contact proxies it ships.
+    tb = base_mesh.load(drv, kit)
     put('tb_keep', tb['body_keep'].astype(np.uint8), 'u1')
     put('tb_F', tb['F_extra'], '<i4')
     for st, d in tb['styles'].items():
@@ -301,14 +304,22 @@ def main(out):
     tb_feats = []
     for k, d in enumerate(tb['features']):
         key = f'tbf{k}'
+        # a feature bound to the driver (the scripted base's) or to the base's own surface (on_base:
+        # the runtime's garment-on-base arrays, _b*)
+        b = '_b' if d.get('on_base') else '_'
         for f in ('tri', 'bary', 'off', 'bi', 'bw', 'F'):
-            put(f'{key}_{f}', d[f], '<i4' if f in ('tri', 'bi', 'F') else '<f4')
+            put(f'{key}{b}{f}', d[f], '<i4' if f in ('tri', 'bi', 'F') else '<f4')
         rec = {'name': d['name'], 'slot': SLOT.get(d['role'], 'skin'), 'key': key}
         if d['style']:
             rec['style'] = d['style']
+        if d.get('on_base'):
+            rec['on_base'] = True
         tb_feats.append(rec)
     test_base = {'n_vis': int(tb['n_vis']), 'styles': list(tb['styles']), 'features': tb_feats,
                  'proxies': tb['proxies'], 'view_dirs': garment_convert.VIEW_DIRS}
+    if tb['host'] != 'driver':
+        test_base['host'], test_base['source'] = tb['host'], tb['source']
+        test_base['base_stamp'] = base_mesh.stamp()
 
     # Garments bound to the test base too (recipe garment_bind "base"): the rest surface the runtime draws for
     # the round head (the kept body faces, then the extra faces, in its order), each garment pushed out of it
@@ -407,7 +418,7 @@ def main(out):
     index = {
         'format': 'driver-slice 1', 'frame': 'meters, Y up, +Z front, +X the figure\'s left, floor y = 0',
         'bones': drv.bones, 'parents': drv.parents, 'groups': [cd.group_of(b) for b in drv.bones],
-        'regions': regions, 'families': cd.FAMILIES, 'neutral': {k: v for k, v in cd.NEUTRAL.items() if k != 'height'},
+        'regions': regions, 'bone_regions': list(drv.regions), 'families': cd.FAMILIES, 'neutral': {k: v for k, v in cd.NEUTRAL.items() if k != 'height'},
         'neutral_height': float(np.ptp(drv.V[:, 1])),
         'smooth_passes': garment_convert.SMOOTH_PASSES, 'fit_mu': garment_convert.FIT_MU,
         'src_pelvis_height': src.pelvis_height(),

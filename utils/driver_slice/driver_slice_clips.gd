@@ -73,19 +73,78 @@ var _chain := {}
 var _leg := {}
 var _foot_samples := {}
 var _foot_reach := {}
+## The surface the corrections sample (ground, feet, forearms, trunk ellipsoids): the figure's
+## drawn skin when make() is given it, else the driver. Rest positions on this figure, _k bones
+## and weights per vertex, and each vertex's region. Contacts are between the figure's own
+## volumes (DESIGN.md rule 4): a base thicker than the driver keeps the arms out of its own trunk,
+## and feet bigger than the driver's stand on the floor.
+var _rest := PackedVector3Array()
+var _wi := PackedInt32Array()
+var _ww := PackedFloat32Array()
+var _k := 6
+var _regions := PackedStringArray()
 
 
 ## `opts` is the figure's recipe (head_style, mitten_scale pick the parts the fist and head
 ## proxies are fitted to) or, for probes, `proxy_source: "driver"`: proxies fitted to the
 ## driver's own head and hand regions under the family's shape, independent of the placeholder
-## accents.
-static func make(fig_shape: DriverSliceShape, opts: Dictionary = {}) -> DriverSliceClips:
+## accents. `skin`: the figure's drawn skin ({"v": rest vertices on this figure, "bi", "bw": 4
+## bones and weights per vertex, "faces": the faces drawing it}); empty, the driver is sampled.
+static func make(
+	fig_shape: DriverSliceShape, opts: Dictionary = {}, skin: Dictionary = {}
+) -> DriverSliceClips:
 	var clips := DriverSliceClips.new()
 	clips.shape = fig_shape
 	clips.data = fig_shape.data
 	clips.opts = opts
+	clips._sample(skin)
 	clips._prepare()
 	return clips
+
+
+## Sets the sampled surface (_rest, _wi, _ww, _k, _regions): `skin`'s vertices that its faces
+## use, each in the region of its most weighted bone; else the driver's, in its dominant region.
+func _sample(skin: Dictionary) -> void:
+	if skin.is_empty():
+		_rest = shape.v
+		_wi = data.drv_wi
+		_ww = data.drv_ww
+		_k = 6
+		_regions.resize(_rest.size())
+		for vi in _rest.size():
+			_regions[vi] = data.region_name(data.drv_dom_region[vi])
+		return
+	_rest = skin["v"]
+	_wi = skin["bi"]
+	_ww = skin["bw"]
+	_k = 4
+	var bone_regions: Array = data.index.get("bone_regions", [])
+	if bone_regions.is_empty():
+		# an export from before 2026-12-15: each bone in the region of the driver vertices it
+		# weights most (drv_dom_region is the region of a vertex's most weighted bone)
+		bone_regions.resize(data.bones.size())
+		bone_regions.fill("")
+		for vi in data.drv_v.size():
+			var best := 0
+			for k in 6:
+				if data.drv_ww[6 * vi + k] > data.drv_ww[6 * vi + best]:
+					best = k
+			bone_regions[data.drv_wi[6 * vi + best]] = data.region_name(data.drv_dom_region[vi])
+	var used := PackedByteArray()
+	used.resize(_rest.size())
+	for f in PackedInt32Array(skin["faces"]):
+		used[f] = 1
+	_regions.resize(_rest.size())
+	for vi in _rest.size():
+		if used[vi] == 0:
+			_regions[vi] = ""  # not drawn (the visible body's hidden head and hands)
+			continue
+		var best := 0
+		for k in 4:
+			if _ww[4 * vi + k] > _ww[4 * vi + best]:
+				best = k
+		var j := _wi[4 * vi + best]
+		_regions[vi] = String(bone_regions[j]) if j < bone_regions.size() else ""
 
 
 func _prepare() -> void:
@@ -121,17 +180,27 @@ func _prepare() -> void:
 	var right := PackedInt32Array()
 	var foot_l := PackedInt32Array()
 	var foot_r := PackedInt32Array()
-	for vi in shape.v.size():
-		var region := data.region_name(data.drv_dom_region[vi])
+	# A skin denser than the driver is sampled at the driver's density: every thin-th vertex (the
+	# scripted base's skin has 3.3 times the driver's vertices; sampled whole, a Toy figure's
+	# spawn clip baked in 45 ms instead of 16 to 26).
+	var drawn := 0
+	for region in _regions:
+		if region != "":
+			drawn += 1
+	var thin := maxi(1, roundi(float(drawn) / data.drv_v.size()))
+	for vi in _rest.size():
+		var region := _regions[vi]
+		if region == "" or vi % thin != 0:
+			continue
 		if region == "foot_l":
 			foot_l.append(vi)
 		elif region == "foot_r":
 			foot_r.append(vi)
-		elif vi % SAMPLE_STRIDE == 0 or region == "head":
+		elif vi % (SAMPLE_STRIDE * thin) == 0 or region == "head":
 			_ground_samples.append(vi)
 		if trunk_pts.has(region):
-			(trunk_pts[region] as Array).append(shape.v[vi])
-		if vi % ARM_STRIDE != 0:
+			(trunk_pts[region] as Array).append(_rest[vi])
+		if vi % (ARM_STRIDE * thin) != 0:
 			continue
 		if region == "lowerarm_l":
 			left.append(vi)
@@ -175,8 +244,8 @@ func _prepare() -> void:
 		var reach := 0.0
 		var under := PackedInt32Array()
 		for vi in _foot_samples[side]:
-			reach = maxf(reach, shape.v[vi].distance_to(ankle))
-			if shape.v[vi].y < 0.5 * ankle.y:
+			reach = maxf(reach, _rest[vi].distance_to(ankle))
+			if _rest[vi].y < 0.5 * ankle.y:
 				under.append(vi)
 		_foot_reach[side] = reach
 		_foot_samples[side] = under
@@ -322,13 +391,14 @@ func posed_heads(rw: Array[Basis], pelvis_t: Vector3) -> PackedVector3Array:
 	return hp
 
 
+## Sampled vertex `vi` (_rest) skinned into a pose.
 func posed_vertex(vi: int, rw: Array[Basis], hp: PackedVector3Array) -> Vector3:
 	var acc := Vector3.ZERO
-	for k in 6:
-		var w := data.drv_ww[6 * vi + k]
+	for k in _k:
+		var w := _ww[_k * vi + k]
 		if w > 0.0:
-			var j := data.drv_wi[6 * vi + k]
-			acc += (hp[j] + rw[j] * (shape.v[vi] - shape.h[j])) * w
+			var j := _wi[_k * vi + k]
+			acc += (hp[j] + rw[j] * (_rest[vi] - shape.h[j])) * w
 	return acc
 
 

@@ -51,7 +51,8 @@ def clearance(layer: int) -> float:
 
 
 class BaseMesh:
-    """The test base's surface (round head) in the runtime's vertex and face order, on any family."""
+    """The base's surface (round head) in the runtime's vertex and face order, on any family: the base
+    dict of base_mesh.load (the scripted test base, or an author's base file)."""
 
     def __init__(self, drv: cd.Driver, kit, tb: dict, style: str = 'round'):
         self.drv, self.kit, self.tb = drv, kit, tb
@@ -59,19 +60,25 @@ class BaseMesh:
         self.tri, self.bary, self.off = st['tri'], st['bary'], st['off']
         self.F = np.concatenate([kit.F1[tb['body_keep']], tb['F_extra']])
         self.n_body_faces = int(tb['body_keep'].sum())
-        bi = np.argsort(-kit.W1, 1)[:, :4]
-        bw = np.take_along_axis(kit.W1, bi, 1)
+        # the visible body's vertices drawn as they are (all of them for the scripted base, none for a
+        # base file); the rest are bound, to the driver ('host' driver) or to the visible body ('visible')
+        self.n_vis = int(tb['n_vis'])
+        self.host = tb.get('host', 'driver')
+        bi = np.argsort(-kit.W1, 1)[:self.n_vis, :4]
+        bw = np.take_along_axis(kit.W1[:self.n_vis], bi, 1)
         self.wi = np.concatenate([bi, st['bi']])
         self.ww = np.concatenate([bw / bw.sum(1, keepdims=True), st['bw']])
         self.V = self.on(drv.V)
 
     def on(self, drv_V: np.ndarray) -> np.ndarray:
-        """The base's vertices on a deformed driver: the visible body by its operator, the head and hand
-        vertices by their driver binding."""
-        fr = cd.tri_frames(drv_V, self.drv.F)[self.tri]
-        tv = drv_V[self.drv.F[self.tri]]
+        """The base's vertices on a deformed driver: the visible body's by its operator, the others by their
+        binding to the driver or to the visible body."""
+        vis = self.kit.OP(drv_V)
+        host_V, host_F = (vis, self.kit.F1) if self.host == 'visible' else (drv_V, self.drv.F)
+        fr = cd.tri_frames(host_V, host_F)[self.tri]
+        tv = host_V[host_F[self.tri]]
         extra = np.einsum('nk,nka->na', self.bary, tv) + np.einsum('nab,nb->na', fr, self.off)
-        return np.concatenate([self.kit.OP(drv_V), extra])
+        return np.concatenate([vis[:self.n_vis], extra])
 
     def shape(self, name: str) -> 'cd.Shape':
         """The driver deformed into family `name` (its bones' maps carry rigid pieces: RigidPiece)."""

@@ -88,6 +88,32 @@ def live_module():
     return mod
 
 
+def base_file() -> str:
+    """Where the build reads the author's base mesh (base_mesh.BASE_FILE); the scripted base when absent."""
+    return os.path.join(pipeline_dir(), 'base', 'base.blend')
+
+
+def is_base_file() -> bool:
+    """The open file is a base file: a mesh 'base' in a collection 'base', and no 'garments' collection (a
+    garment file holds the base too, as the template's)."""
+    coll = bpy.data.collections.get('base')
+    ob = coll.all_objects.get('base') if coll else None
+    return ob is not None and ob.type == 'MESH' and garments_collection() is None
+
+
+def run_base_tool(*args) -> tuple:
+    """base_mesh.py in a background Blender (this one's executable): (exit code, its output lines)."""
+    import subprocess
+    r = subprocess.run([bpy.app.binary_path, '-b', '--factory-startup', '--python',
+                        os.path.join(pipeline_dir(), 'base_mesh.py'), '--', *args],
+                       capture_output=True, text=True, timeout=300)
+    keep = ('error:', 'warn:', 'skin ', 'the contract', 'wrote', 'Traceback', 'ValueError')
+    return r.returncode, [ln for ln in r.stdout.splitlines() + r.stderr.splitlines() if ln.startswith(keep)]
+
+
+_base_report = {}  # base file -> the last check's lines
+
+
 def same_file(a: str, b: str) -> bool:
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
@@ -317,6 +343,75 @@ class TTG_OT_new_file(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class TTG_OT_new_base(bpy.types.Operator):
+    """Start a base mesh file from the scripted test base (its skin, head styles and features, in the format
+    the build reads: base_mesh.py), saved where you choose and opened"""
+    bl_idname = 'ttg.new_base'
+    bl_label = 'New Base File'
+
+    filepath: StringProperty(subtype='FILE_PATH')
+    filter_glob: StringProperty(default='*.blend', options={'HIDDEN'})
+
+    def invoke(self, context, _event):
+        if bpy.data.is_dirty:
+            self.report({'ERROR'}, 'Save or revert this file first')
+            return {'CANCELLED'}
+        self.filepath = os.path.join(pipeline_dir(), 'base', 'my_base.blend')
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, _context):
+        path = bpy.path.ensure_ext(bpy.path.abspath(self.filepath), '.blend')
+        if os.path.exists(path):
+            self.report({'ERROR'}, f'{os.path.basename(path)} exists already: choose another name')
+            return {'CANCELLED'}
+        code, lines = run_base_tool('write-scripted', path)
+        if code != 0 or not os.path.exists(path):
+            self.report({'ERROR'}, 'Writing the base failed: ' + ' '.join(lines[-2:]))
+            return {'CANCELLED'}
+        bpy.ops.wm.open_mainfile(filepath=path)
+        return {'FINISHED'}
+
+
+class TTG_OT_check_base(bpy.types.Operator):
+    """Check the saved base file against the base contract (base_mesh.py): what the build would make of it,
+    and everything it would refuse or warn about"""
+    bl_idname = 'ttg.check_base'
+    bl_label = 'Check Base'
+
+    @classmethod
+    def poll(cls, _context):
+        return bool(open_file()) and is_base_file()
+
+    def execute(self, _context):
+        if bpy.data.is_dirty:
+            bpy.ops.wm.save_mainfile()
+        _, lines = run_base_tool('check', open_file())
+        _base_report[open_file()] = lines or ['The check printed nothing: see the system console']
+        return {'FINISHED'}
+
+
+class TTG_OT_use_base(bpy.types.Operator):
+    """Save this file as the build's base (tools/character_pipeline/base/base.blend). The next build
+    converts every garment onto it; the live preview needs that build first"""
+    bl_idname = 'ttg.use_base'
+    bl_label = "Use as the Build's Base"
+
+    @classmethod
+    def poll(cls, _context):
+        return bool(open_file()) and is_base_file() and not same_file(open_file(), base_file())
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_confirm(self, event)
+
+    def execute(self, _context):
+        os.makedirs(os.path.dirname(base_file()), exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=base_file())
+        self.report({'INFO'}, 'Saved as base/base.blend: run the build (build_slice.py) to convert every '
+                              'garment onto it')
+        return {'FINISHED'}
+
+
 class TTG_OT_add_to_build(bpy.types.Operator):
     """Save this file into the build's drop folder (tools/character_pipeline/garments) and keep working on
     that copy; the build converts every file there"""
@@ -503,11 +598,34 @@ class TTG_PT_garments(bpy.types.Panel):
         # about 7 pixels a character at 1x, less the box margins
         _chars = max(16, int(context.region.width / (7.2 * context.preferences.system.ui_scale)) - 4)
         layout = self.layout
+        if is_base_file():
+            self.draw_base(layout.box())
+            return
         self.draw_file(layout.box())
         self.draw_garment(layout.box(), context)
         if is_garment(context.active_object):
             self.draw_outfits(layout.box(), context.active_object)
         self.draw_preview(layout.box())
+
+    def draw_base(self, box):
+        box.label(text='Base mesh', icon='OUTLINER_OB_ARMATURE')
+        path = open_file()
+        active = os.path.exists(base_file())
+        if path and same_file(path, base_file()):
+            wrapped(box, "This is the build's base: the next build converts every garment onto it", 'CHECKMARK')
+        else:
+            wrapped(box, 'The build uses ' + ('base/base.blend' if active else 'the scripted base') +
+                    (f', not {os.path.basename(path)}' if path else ''), 'INFO')
+        wrapped(box, "The skin is the mesh 'base' (head styles: shape keys 'style:<name>'); every other "
+                     "mesh in the collection 'base' is a feature, with a 'color' of skin, hair or eye.")
+        box.operator(TTG_OT_check_base.bl_idname, icon='CHECKMARK')
+        col = box.column(align=True)
+        for line in _base_report.get(path, []):
+            icon = 'ERROR' if line.startswith(('error', 'Traceback', 'ValueError')) else (
+                'INFO' if line.startswith('warn') else 'BLANK1')
+            wrapped(col, line, icon)
+        box.operator(TTG_OT_use_base.bl_idname, icon='EXPORT')
+        box.operator(TTG_OT_new_file.bl_idname, icon='FILE_NEW')
 
     def draw_file(self, box):
         box.label(text='File', icon='FILE_BLEND')
@@ -526,6 +644,7 @@ class TTG_PT_garments(bpy.types.Panel):
         if garments_collection() is None:
             wrapped(box, "No 'garments' collection here: start from a new garment file", 'ERROR')
         box.operator(TTG_OT_new_file.bl_idname, icon='FILE_NEW')
+        box.operator(TTG_OT_new_base.bl_idname, icon='OUTLINER_OB_ARMATURE')
 
     def draw_garment(self, box, context):
         box.label(text='Garment', icon='MOD_CLOTH')
@@ -637,8 +756,8 @@ class TTG_Preferences(bpy.types.AddonPreferences):
         self.layout.prop(self, 'godot_path')
 
 
-CLASSES = (TTG_OT_new_file, TTG_OT_add_to_build, TTG_OT_make_garment, TTG_OT_toggle_outfit, TTG_OT_new_outfit,
-           TTG_OT_preview, TTG_OT_open_log, TTG_PT_garments, TTG_Preferences)
+CLASSES = (TTG_OT_new_file, TTG_OT_new_base, TTG_OT_check_base, TTG_OT_use_base, TTG_OT_add_to_build,
+           TTG_OT_make_garment, TTG_OT_toggle_outfit, TTG_OT_new_outfit, TTG_OT_preview, TTG_OT_open_log, TTG_PT_garments, TTG_Preferences)
 
 
 def register():
