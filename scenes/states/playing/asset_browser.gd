@@ -169,8 +169,7 @@ func focus_current_search() -> void:
 		current_tab.focus_search()
 		return
 	# A tab with no search (Avatar): the sheet's first stop is still its content, the picked tab,
-	# never the header's "Add a pack" (UI mix card 2 round 4, ruling 9: Enter there started an
-	# import).
+	# never the header's "Add a pack" (Enter there would start an import).
 	var bar := tab_container.get_tab_bar()
 	if bar and bar.is_visible_in_tree():
 		bar.focus_mode = Control.FOCUS_ALL

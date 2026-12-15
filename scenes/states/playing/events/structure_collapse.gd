@@ -1,8 +1,8 @@
 class_name StructureCollapse
 extends RefCounted
 
-## How a burnt building comes down (card painter-fire-polish; StructureBurn plays it): broken into
-## rigid charred pieces that sag, fall and settle, never squashed or cut open.
+## How a burnt building comes down (StructureBurn plays it): broken into rigid charred pieces
+## that sag, fall and settle, never squashed or cut open.
 ##
 ## The pieces. A building's parts (its `<role>_<kind>` meshes, as AuthoredStructures built them) are
 ## cut by a few planes in its own frame (frame_of: the footprint's long axis and half sizes): one
@@ -42,8 +42,8 @@ const LAND_TURN := Vector2(0.9, 1.12)
 const SLAB_FACE := 0.8
 ## How far a wall piece bows before it goes, and the least and most it topples (radians); the share
 ## that falls outward. It topples until its top end comes down: outward to REST_M over the ground
-## (a gable end and its chimney lie out on the grass), inward onto the stump. A fixed topple left a
-## tall end wall standing 5 m into the air at 60 degrees (card painter-fire-polish2).
+## (a gable end and its chimney lie out on the grass), inward onto the stump. A fixed topple would
+## leave a tall end wall standing 5 m into the air at 60 degrees.
 const BOW := Vector2(0.03, 0.07)
 const TOPPLE := Vector2(1.0, 1.95)
 const OUTWARD := 0.7
@@ -185,8 +185,8 @@ static func piece_of(c: Vector3, roof: bool, planes: Array[Plane], frame: Dictio
 	var rel := c - (frame.center as Vector3)
 	var u := rel.dot(axis)
 	# Over the eave and clear of the end walls (a ridge trim, a dormer, a chimney in the middle): it
-	# rides the roof slab under it. On a wall piece it stood up as tall as it was deep when the wall
-	# toppled (card painter-fire-polish2).
+	# rides the roof slab under it. On a wall piece it would stand up as tall as it is deep when
+	# the wall toppled.
 	if roof or (c.y > float(frame.get("eave", INF)) and absf(u) < half.x - END_BAND_M):
 		return 1 + side * count + segment
 	var w := rel.dot(Vector3.UP.cross(axis))
@@ -272,8 +272,8 @@ static func pose(piece: Dictionary, x: float) -> Transform3D:
 ## `materials[part]` (the part's stand-in, or its own) as its material_override and casting as
 ## `casts[part]` says (a GeometryInstance3D.ShadowCastingSetting; ON when it is short), as the part
 ## it came from does. That matters: a hand-drawn part's shadow caster (PainterMannerHost's
-## MannerShadow child, its Classic material, shadows only) is cut too, and drawn it hid the charred
-## pieces under an uncharred Classic copy (card painter-fire-polish2). Returns them.
+## MannerShadow child, its Classic material, shadows only) is cut too, and drawn it would hide the
+## charred pieces under an uncharred Classic copy. Returns them.
 static func install(
 	node: Node3D,
 	pieces: Array[Dictionary],
@@ -456,8 +456,8 @@ static func _motion(piece: Dictionary, frame: Dictionary, count: int) -> void:
 ## by area, each turned to face up (so the slab's two faces agree), summed once for a rough
 ## direction and again over only the triangles within SLAB_FACE of it, so a thick eave's edge and
 ## the ends do not tip it (they would make a 0.9 rad slab 0.5 m thick read 0.73). The extents (rise
-## over reach) misjudge a thick thatch (card painter-fire-polish2: the cottage's slabs landed
-## standing). -1 for a piece with no area. Pure.
+## over reach) misjudge a thick thatch (a cottage's slabs would land standing). -1 for a piece
+## with no area. Pure.
 static func slab_pitch(piece: Dictionary) -> float:
 	var normals := PackedVector3Array()
 	var rough := Vector3.ZERO

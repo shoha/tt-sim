@@ -9,10 +9,10 @@ extends RefCounted
 ## largest foliage cost per instance (a card is a lit fragment, and a filled map draws three or
 ## four layers of them per pixel), that its cost follows the drawn instances almost linearly, and
 ## that zoomed out the canopy hides most of the ground the cards lie on while each card is
-## smaller on screen. Thinning to two thirds at the far end (it was half; measured numbers in
-## PERFORMANCE.md) costs less GPU there and nothing at the zoom the table is played at, where
-## the ground cover is all visible at 1:1. The triangle budget this replaced counted triangles,
-## which are not what foliage costs, and never engaged on a reference map.
+## smaller on screen. Thinning to two thirds at the far end (measured numbers in PERFORMANCE.md)
+## costs less GPU there and nothing at the zoom the table is played at, where the ground cover
+## is all visible at 1:1. A triangle budget would count triangles, which are not what foliage
+## costs, and never engages on a reference map.
 ##
 ## No instance moves or fades: every chunk is shuffled at build (ScatterGlbUtils for a GLB's
 ## scatter, ScatterRows.instance_order for an authored map's, both deterministic and seeded by the
@@ -31,7 +31,7 @@ extends RefCounted
 ## load). The view's eye mode, a perspective camera at the ground, never thins.
 
 ## Camera size (Camera3D.size, the orthographic height in meters) up to which every instance
-## is drawn: the home zoom of a 100 ft map is 13.85, and half the ground cover missing there is
+## is drawn: the home zoom of a 100 ft map is 13.85, and ground cover missing there would be
 ## visible at 1:1. A map whose home zoom is larger keeps its own home (keep_fraction's
 ## `full_until`).
 const FULL_UNTIL_SIZE := 14.0
@@ -40,8 +40,8 @@ const FULL_UNTIL_SIZE := 14.0
 ## the default far end of the orbit zoom range.
 const FLOOR_AT_SIZE := 20.0
 ## The share of ground cover still drawn at the far end of the ramp and beyond.
-## Two thirds (user board perf-look-thin, "gentler", 2026-11-09; look-pending; it was one half),
-## which the 1 / STEPS quantization makes 21 / 32 = 0.656 at the far end.
+## Two thirds, a gentle thinning, which the 1 / STEPS quantization makes 21 / 32 = 0.656 at the
+## far end.
 const GROUND_KEEP := 2.0 / 3.0
 ## The fraction moves in steps of 1 / STEPS (1.0, 0.969, ... 0.656), so a zoom does not rewrite
 ## every chunk each frame.

@@ -1,7 +1,7 @@
 class_name FirePath
 extends RefCounted
 
-## A fire along a path (Start a fire's Path shape, TerrainEvent.path; design 3d): the line's
+## A fire along a path (Start a fire's Path shape, TerrainEvent.path): the line's
 ## geometry in one place for the motion (FireSweep), the change (TerrainEvents._burn) and the
 ## cursor (IgniteMode), so the three agree on which trees burn and where snags will stand.
 ##
@@ -15,8 +15,8 @@ extends RefCounted
 ##
 ## The forest spans (forest_spans()) are the arc ranges within reach of a tree found there
 ## (its arc, a half-width either way) widened by SPAN_WIDEN half-widths more: the burnt biome
-## is painted over them only, so snags stand only where trees stood (design 7, Q3: a path
-## crosses meadow far more often than a ring does), and the ash lies along the whole path.
+## is painted over them only, so snags stand only where trees stood (a path crosses meadow far
+## more often than a ring does), and the ash lies along the whole path.
 ## runs() splits a line into its forest and open stretches, which the cursor draws apart.
 ## Pure but for trees_along's scatter search.
 

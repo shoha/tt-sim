@@ -2,19 +2,16 @@ class_name DebugRenderToggles
 extends Node
 
 ## Discoverable, clickable performance-diagnostic toggles shown alongside the F3
-## PerformanceOverlay -- deliberately not raw hotkeys, replacing the old
-## undiscoverable F4 foliage-visibility keycode outright. See
-## docs/superpowers/specs/2026-08-10-performance-debug-toggles-design.md.
+## PerformanceOverlay -- deliberately not raw hotkeys, so they are discoverable.
 ##
 ## The four visibility/shadow toggles reset to their default (current shipped
 ## behavior) on every map reload -- state is never persisted across a map switch. Three
 ## of the four default pressed=on ("Foliage visible", "Tree shadows", "Map shadows");
-## "Grass shadows" defaults unchecked/off, since grass no longer casts real shadows by
+## "Grass shadows" defaults unchecked/off, since grass does not cast real shadows by
 ## default (a measured perf fix -- see _DEFAULT_OFF_CHECKBOX_KEYS' docstring). Checking
 ## any shadow checkbox restores real shadow casting for that category, for diagnosis.
-## Foliage antialiasing used to be a fifth toggle here but is now a real,
-## persisted graphics setting -- see VisualEffectsController.set_foliage_antialiasing_level()
-## and docs/superpowers/specs/2026-08-10-foliage-antialiasing-setting-design.md.
+## Foliage antialiasing is not a toggle here: it is a persisted graphics setting -- see
+## VisualEffectsController.set_foliage_antialiasing_level().
 ##
 ## "Trivial foliage shader", "Unshaded foliage (full textures)", and "Cheap lighting
 ## foliage" are three further, differently-defaulted (pressed=off), mutually exclusive
@@ -27,21 +24,21 @@ extends Node
 ##   ALSO recovers the framerate, the cost is the lighting/BRDF evaluation, not the
 ##   texture reads; if it stays slow like the real shader, the cost is the texture
 ##   reads themselves.
-## Both of the above confirmed the cost is the lighting/BRDF evaluation (Godot's
-## diffuse_burley + specular_schlick_ggx), not texture bandwidth -- see an M1 Xcode/
-## Instruments GPU capture, which also showed the fragment stage dominating by ~10x
+## Both of the above showed the cost is the lighting evaluation (Godot's
+## diffuse_burley + specular_schlick_ggx), not texture bandwidth: an M1 Xcode/
+## Instruments GPU capture also showed the fragment stage dominating by ~10x
 ## any other stage.
-## - Cheap lighting: a candidate real fix, not another isolation shader -- identical
+## - Cheap lighting: a candidate fix, not another isolation shader -- identical
 ##   PBR texture sampling and wind sway to the real shader, but
 ##   diffuse_lambert + specular_disabled instead of diffuse_burley +
-##   specular_schlick_ggx. Exists as a toggle rather than the shipped default so the
-##   visual difference can be judged in-game before committing to it.
+##   specular_schlick_ggx. It is a toggle rather than the shipped default so the
+##   visual difference can be judged in-game.
 ## See WindFoliage.get_shader_debug_trivial()/get_shader_debug_unshaded()/
 ## get_shader_debug_cheap_lighting() and shaders/wind_foliage_debug_trivial.gdshader /
 ## wind_foliage_debug_unshaded.gdshader / wind_foliage_debug_cheap_lighting.gdshader.
 ##
-## Surprise finding: "Cheap lighting" alone did NOT recover the framerate on the M1,
-## even though "Unshaded (full textures)" -- with identical texture sampling -- did.
+## "Cheap lighting" alone does NOT recover the framerate on the M1, even though
+## "Unshaded (full textures)" -- with identical texture sampling -- does.
 ## The difference between those two is that unshaded skips Godot's ENTIRE lighting
 ## pipeline (direct BRDF, shadow-map sampling, and ambient/GI lookups), while cheap
 ## lighting only swaps the direct BRDF term and still pays for whatever else "shaded"
@@ -54,14 +51,13 @@ extends Node
 ## this off recovers the framerate with the real (unmodified) foliage shader, the cost
 ## is shadow-map sampling, not the BRDF math cheap lighting targeted.
 ##
-## It was: disabling "Grass shadows" (grass no longer a shadow CASTER) only recovered
-## 2-3 FPS, far short of disabling "Sun shadows" entirely -- ruling out caster instance
-## count as the driver. project.godot then had
-## rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality=5
-## (SHADOW_QUALITY_SOFT_ULTRA), the most expensive PCF filter setting, applied
+## The cost is the filter, not the casters: with "Grass shadows" off (grass is not a shadow
+## CASTER) the framerate recovers only 2-3 FPS, far short of disabling "Sun shadows" entirely,
+## which rules out caster instance count as the driver. A soft_shadow_filter_quality of 5
+## (SHADOW_QUALITY_SOFT_ULTRA) is the most expensive PCF filter setting, applied
 ## per-fragment to every shaded pixel regardless of which geometry it belongs to --
-## consistent with both of the above results (the default is High since shadowtier,
-## 2026-11-08; the tiers' measured cost is in docs/PERFORMANCE.md "Shadow quality tiers").
+## consistent with both of the above results (the project default is High; the tiers'
+## measured cost is in docs/PERFORMANCE.md "Shadow quality tiers").
 ## "Hard sun shadows" tests this directly via
 ## RenderingServer.directional_soft_shadow_filter_set_quality(), swapping to
 ## SHADOW_QUALITY_HARD (no filtering) without touching the light's shadow_enabled or
@@ -82,8 +78,8 @@ const _DEBUG_SHADER_CHECKBOX_KEYS := [
 ## Value the "Baked foliage AO" checkbox writes to every foliage material's
 ## baked_ao_strength uniform when checked -- the full baked ORM occlusion channel,
 ## for A/B against WindFoliage.BAKED_AO_STRENGTH (the shipped default, which ignores
-## it). Exists to compare an old export (self-occluded, near-black AO) against a
-## re-export from a terrain-paint that writes white AO.
+## it). Exists to compare an export with self-occluded, near-black AO against one that
+## writes white AO.
 const DEBUG_BAKED_AO_STRENGTH: float = 1.0
 
 ## Checkbox keys refresh() should default to UNPRESSED (unlike the remaining
@@ -91,7 +87,7 @@ const DEBUG_BAKED_AO_STRENGTH: float = 1.0
 ## behavior). Derived from _DEBUG_SHADER_CHECKBOX_KEYS (all three of those toggles
 ## also default off) plus "hard_sun_shadows" (not part of that mutual-exclusion
 ## group but also off-by-default) and "grass_shadows": grass-category
-## MultiMeshInstance3D nodes are now built with cast_shadow already OFF (see
+## MultiMeshInstance3D nodes are built with cast_shadow already OFF (see
 ## ScatterGlbUtils._build_multimesh_from_transforms) as a measured perf fix, so the shipped
 ## baseline is grass-not-casting. refresh() below applies this default via
 ## set_pressed_no_signal, which does NOT fire _on_grass_shadows_toggled -- so it never
@@ -209,20 +205,19 @@ func get_toggle_states() -> Dictionary:
 ## handler (including the mutual-exclusion logic between the three foliage debug
 ## shaders) runs unchanged -- this is only an alternative way to reach them.
 ##
-## Added when the checkbox panel was believed unclickable through the validation
-## bridge. That belief was wrong and the cause is no longer unexplained: the panel was
-## always hit-testable, but `controls` reports a Control's center in CANVAS space while
-## a raw `click` takes WINDOW pixels, so a click sent at the reported center landed
-## somewhere else entirely -- on the 3D map, per `hovered_control` -- while still
-## answering ok. `click_control` converts between the two spaces itself (see
+## The checkbox panel is clickable through the validation bridge: it is hit-testable, but
+## `controls` reports a Control's center in CANVAS space while a raw `click` takes WINDOW
+## pixels, so a raw click sent at the reported center lands somewhere else entirely -- on the 3D
+## map, per `hovered_control` -- while still answering ok. `click_control` converts between the
+## two spaces itself (see
 ## ValidationBridge._canvas_to_injected_point) and drives these checkboxes reliably;
 ## measured 8/8 on "Baked foliage AO" at a 1278x1360 window over a 1920x2043 viewport,
 ## both frozen and running. Neither the perf-overlay CanvasLayer nor its
 ## MOUSE_FILTER_IGNORE container blocks anything: Godot still hit-tests the children of
 ## an IGNORE Control, and only skips the IGNORE Control itself.
 ##
-## The digit keys stay because sweeping ten switches by keystroke is faster and needs no
-## Control lookup, not because clicking is unavailable.
+## The digit keys exist because sweeping ten switches by keystroke is faster and needs no
+## Control lookup.
 func toggle_by_index(index: int) -> void:
 	if index < 0 or index >= PANEL_ORDER_KEYS.size():
 		return

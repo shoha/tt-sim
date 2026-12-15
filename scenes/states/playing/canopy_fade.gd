@@ -1,14 +1,12 @@
 class_name CanopyFade
 extends RefCounted
 
-## The canopy fades that remain: the brush window and the cut (authoring tools) and the eye
-## view's near fade. The view-center window (the crowns standing in front of the ground at the
-## view center dissolving over a soft round window in the middle of the screen; Settings > Canopy
-## fade, default off) was removed on 2026-11-16 (owner decision, review board d_canopy): the token
-## ghost and the map pins carry the find-a-covered-token job, and the window was a discard that kept
-## the painted crown masses off their discard-free shader whenever it was on. The camera's global
-## shader parameters (canopy_fade_view, the brush, the cut, the eye) are written here once a frame
-## by publish() and reach every tree material at once.
+## The canopy fades: the brush window and the cut (authoring tools) and the eye view's near fade.
+## There is no view-center window dissolving the crowns in the middle of the screen: the token
+## ghost and the map pins carry the find-a-covered-token job, and such a window would be a
+## discard that keeps the painted crown masses off their discard-free shader whenever it is on.
+## The camera's global shader parameters (canopy_fade_view, the brush, the cut, the eye) are
+## written here once a frame by publish() and reach every tree material at once.
 ##
 ## The eye view (a perspective camera, EyeView): publish() takes the eye (EyeCanopy has the
 ## maths): a near fade thins every crown within a few meters of the eye, and the same global
@@ -22,16 +20,16 @@ extends RefCounted
 ## the canopy over its ring by the same law, card by card with the trunks kept, in a soft
 ## round window of the ring's reach (set_brush; the shader's canopy_brush). It grows from
 ## the ring's center over BRUSH_OPEN_S and, once let go (clear_brush), closes back in from
-## its edge over BRUSH_CLOSE_S, so the crowns grow back rather than pop. It used to be a
-## token entry of a per-token occlusion fade (removed 2026-11-15), whose per-pixel screen door
-## dithered whole trees, trunks included, so a cleared ring's neighbors read as half erased.
+## its edge over BRUSH_CLOSE_S, so the crowns grow back rather than pop. It is not a per-pixel
+## screen door per token: that would dither whole trees, trunks included, and a cleared ring's
+## neighbors would read as half erased.
 ##
 ## The cut (set_cut; the shader's canopy_cut): one authoring piece (the Village tool's picked
 ## piece) clears every tree part, trunks and stems included, round it: a soft disc on the ground
 ## round the piece and the soft column between it and the camera. The brush window keeps a
-## bush's stems by design, which left a picked barrel standing among bare stems
-## (villages5b, 2026-11-03). It opens and closes over the brush window's times. Off while no
-## mode asks for it (BrushMode.fade_cut), so play never sees it.
+## bush's stems by design, which would leave a picked barrel standing among bare stems. The cut
+## opens and closes over the brush window's times. Off while no mode asks for it
+## (BrushMode.fade_cut), so play never sees it.
 
 ## Global shader parameters (project.godot [shader_globals]).
 ## xyz the camera's back axis (the shaders' mark of the camera's own pass).
@@ -49,8 +47,8 @@ const BRUSH_CLOSE_S := 0.4
 ## the hop's whole ease is this and BRUSH_OPEN_S, about 0.4 s, never a one-frame jump.
 const BRUSH_HOP_S := 0.25
 ## The most the steady window's ease moves in one frame (step_steady), so it spans at least 14
-## frames however long a frame takes: the press costs two or three long frames (30, 60 and 41 ms in
-## round 16's b_pond film), which fed whole into the ease opened the cutaway half way in one frame.
+## frames however long a frame takes: the press costs two or three long frames (30, 60 and 41 ms
+## measured), which fed whole into the ease would open the cutaway half way in one frame.
 const STEADY_MAX_STEP := 1.0 / 14.0
 ## The cut's shape, as the shader's CANOPY_CUT_* (tests pin the pair): leaf cards are full inside
 ## CUT_INNER of the radius, bark is full out to the radius and gone by CUT_BARK times it, and the
@@ -59,8 +57,8 @@ const STEADY_MAX_STEP := 1.0 / 14.0
 const CUT_INNER := 0.6
 const CUT_BARK := 1.5
 const CUT_BEHIND_M := 0.5
-## canopy-rest: the trail starts thinning past this many points (of the shaders' 32), and a
-## thinned point slides onto its neighbors' chord over TRAIL_SLIDE_S before it goes.
+## The trail starts thinning past this many points (of the shaders' 32), and a thinned point
+## slides onto its neighbors' chord over TRAIL_SLIDE_S before it goes.
 const TRAIL_SOFT_CAP := 24
 const TRAIL_SLIDE_S := 0.5
 
@@ -70,11 +68,11 @@ static var eye_fade_enabled := true
 ## False holds the eye view's near grass off (EyeCanopy GRASS_*: thinned, softened tufts near the
 ## eye); on by default. A switch for render probes (before and after stills, the cost A/B).
 static var eye_grass_enabled := true
-## False lets the brush window jump to a far new center in one frame, as before card tree-settle (a
-## switch for the films' before half).
+## False lets the brush window jump to a far new center in one frame (a switch for before and
+## after films).
 static var hop_ease := true
-## True: a brush opens its window only while a press is held, never on hover (card tree-settle
-## round 16, every window mode); false is the window before it (the films' "today" half).
+## True: a brush opens its window only while a press is held, never on hover (every window mode);
+## false opens it on hover too (a switch for before and after films).
 static var held_only := true
 
 static var _last_view := Vector4(INF, INF, INF, INF)
@@ -99,25 +97,22 @@ static var _cut_open := 0.0
 static var _shown := Vector4.ZERO
 static var _shown_open := 0.0
 
-## Card canopy-water. A river or pond drawn through a forest vanished under the canopy once the pen
-## lifted, because the cutaway closed about 0.45 s after the release (water audit 1203). A, linger
-## (ON by default; the owner approved it on 2026-12-03, board 169: "Good"): while a Water stroke
-## is held the cutaway opens along its TRAIL (the centers the pressed brush passed, `trail_step_m`
-## apart, its current center last; the shaders' trail_across measures to the trail's segments,
-## same soft oval), stays open
-## `linger_hold_s` after the release, then closes over `linger_close_s`. Every opening eases at the
-## close's rate: the window's envelope (`_trail_open`) and each point's own open share (the trail's
-## w), so a point the pen jumps to opens over linger_close_s, never in one frame (critic r1 P1-1). A
-## close starts only once the window has been unwanted for `linger_debounce_s`, and a press within
-## the linger goes on the same trail, as a new piece (P1-2's blink). Each point keeps the ring
-## radius it was drawn with. painter_trees pushes the trail whenever `water_version` moves
-## (water_params).
-## The lantern (card canopy-rest D; the owner chose it on 2026-12-08, board 179, over C's resting
-## window, which cleared crowns over the settled water): while the Water tool is active
-## (`water_tool`, set by the brush tool each frame) the soft cutaway window follows the cursor on
-## hover, without a press (the steady window, drawn as one more trail piece while a trail shows), so
-## the author sees the water wherever they point; it eases shut when the tool is put away. Nothing
-## clears at rest: the trail closes after its hold.
+## Linger (on by default). A river or pond drawn through a forest would vanish under the canopy
+## once the pen lifted, if the cutaway closed (about 0.45 s) after the release. So while a Water
+## stroke is held the cutaway opens along its TRAIL (the centers the pressed brush passed,
+## `trail_step_m` apart, its current center last; the shaders' trail_across measures to the
+## trail's segments, same soft oval), stays open `linger_hold_s` after the release, then closes
+## over `linger_close_s`. Every opening eases at the close's rate: the window's envelope
+## (`_trail_open`) and each point's own open share (the trail's w), so a point the pen jumps to
+## opens over linger_close_s, never in one frame. A close starts only once the window has been
+## unwanted for `linger_debounce_s`, and a press within the linger goes on the same trail, as a
+## new piece (so the window does not blink). Each point keeps the ring radius it was drawn with.
+## painter_trees pushes the trail whenever `water_version` moves (water_params).
+## The lantern: while the Water tool is active (`water_tool`, set by the brush tool each frame)
+## the soft cutaway window follows the cursor on hover, without a press (the steady window, drawn
+## as one more trail piece while a trail shows), so the author sees the water wherever they
+## point; it eases shut when the tool is put away. Nothing clears at rest: the trail closes after
+## its hold.
 static var linger := true
 static var trail_step_m := 1.5
 static var linger_hold_s := 3.0
@@ -272,8 +267,8 @@ static func steady_strength() -> float:
 
 ## How far out the cutaway's disc edge stands at strength `strength`, as a share of its full radius:
 ## sqrt, so the open area (front squared) grows and shrinks with the eased strength and each frame
-## opens or closes a thin band at the edge (card tree-settle round 18; the shader's tree_cutaway
-## computes `front = r * sqrt(s)`, a test pins the pair). Pure.
+## opens or closes a thin band at the edge (the shader's tree_cutaway computes
+## `front = r * sqrt(s)`, a test pins the pair). Pure.
 static func cutaway_front(strength: float) -> float:
 	return sqrt(clampf(strength, 0.0, 1.0))
 
@@ -293,8 +288,7 @@ static func clear_cut() -> void:
 
 ## Whether any tree fade shows now: the brush or the cut last published with a w above 0
 ## (nothing published yet is not live). Only authoring raises either, so play never does. The
-## painted trees' discard-free crown masses read it, because only the full shader fades
-## (painter-perf-blockin).
+## painted trees' discard-free crown masses read it, because only the full shader fades.
 static func live() -> bool:
 	for window: Vector4 in [_last_brush, _last_cut]:
 		if is_finite(window.w) and window.w > 0.0:
@@ -347,7 +341,7 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 		_lamp = Vector4.ZERO
 		_trail_k = 1.0
 		if linger and _trail.size() > 0:
-			# A: the trail's own envelope, at the ring's radius at its head, replaces the steady window.
+			# The trail's own envelope, at the ring's radius at its head, replaces the steady window.
 			step_trail(seconds)
 			if _trail.size() > 0:
 				var head := _trail[_trail.size() - 1]
@@ -389,8 +383,8 @@ static func _light_trail(brush: Vector4, trail_s: float, lamp: Vector4, lit: flo
 	return Vector4(brush.x, brush.y, brush.z, r)
 
 
-## The probe's tree uniforms (card canopy-water): A's trail as drawn (trail_points) while
-## linger is on, padded to the shaders' 32.
+## The probe's tree uniforms: the trail as drawn (trail_points) while linger is on, padded to
+## the shaders' 32.
 static func water_params() -> Dictionary:
 	var trail := trail_points() if linger else PackedVector4Array()
 	var trail_n := trail.size()
@@ -398,7 +392,7 @@ static func water_params() -> Dictionary:
 	return {&"canopy_trail": trail, &"canopy_trail_n": float(trail_n)}
 
 
-## A's envelope, 0 to 1 (linear). For tests.
+## The linger trail's envelope, 0 to 1 (linear). For tests.
 static func trail_open() -> float:
 	return _trail_open
 
@@ -516,11 +510,11 @@ static func _halve_trail() -> void:
 		_trail_meta.remove_at(0)
 
 
-## Card canopy-rest (round 8): the trail thins BEFORE it fills. Past TRAIL_SOFT_CAP points (and with
-## none already leaving) every other interior point is marked to leave (meta z -1 - progress).
-## _slide then moves each onto the chord between its neighbors over TRAIL_SLIDE_S and drops it
-## there, where it no longer changes the window. The old halving dropped them in one frame, and
-## every chord cut the outside of a curved stroke's window (critic r7's crown steps).
+## The trail thins BEFORE it fills. Past TRAIL_SOFT_CAP points (and with none already leaving)
+## every other interior point is marked to leave (meta z -1 - progress). _slide then moves each
+## onto the chord between its neighbors over TRAIL_SLIDE_S and drops it there, where it no longer
+## changes the window. Dropping the points in one frame would cut the outside of a curved
+## stroke's window along every chord and show as steps in the crowns.
 static func _mark_leaving() -> void:
 	if _trail.size() <= TRAIL_SOFT_CAP:
 		return

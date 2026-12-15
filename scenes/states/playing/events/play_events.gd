@@ -160,7 +160,7 @@ static func hints_for(
 				rows = [["Left-drag", "Draw a line of fire"], [tab, "Area"]]
 			else:
 				rows = [["Left-drag", "Lay fire"], [tab, "Line"]]
-			# The line tool's keys read alike for Fire and Water (card F5e): the drag says
+			# The line tool's keys read alike for Fire and Water: the drag says
 			# "Draw a ..." as its Line tile's tooltip begins, and the size key is Width.
 			size = "Width"
 		WaterTool.ID:
@@ -387,9 +387,8 @@ func put_away() -> void:
 
 
 ## Undoes the GM's newest live edit (a gesture in progress is finished first; behind a water
-## edit still computing or landing it waits for it over frames, GroundPresses.defer, card
-## noblock3), with a toast naming it ("Raise undone"). Returns its label, or "" (also when it
-## waits).
+## edit still computing or landing it waits for it over frames, GroundPresses.defer), with a
+## toast naming it ("Raise undone"). Returns its label, or "" (also when it waits).
 func undo() -> String:
 	if not _finish_for_history(undo):
 		return ""

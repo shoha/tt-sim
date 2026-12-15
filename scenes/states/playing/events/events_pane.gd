@@ -7,7 +7,7 @@ extends VBoxContainer
 ## (ToolRegistry.tools(ToolDescriptor.PLAY)). PlayEvents arms and puts away the brush and tells
 ## the pane what to show; the pane owns no map state.
 ##
-## Brushes are the building rail's hubs, by their names and icons (ui-play-polish P2-e): Biome,
+## Brushes are the building rail's hubs, by their names and icons: Biome,
 ## Place, Sculpt, Paint, Water and Build, each a tile that arms the hub's first play tool (Place
 ## arms Thin / Clear, Build arms Walls). A hub with two play tools (Water and Bridge, Walls and
 ## Buildings) shows a kind switch at the top of its controls (hub_switches). Fire, the rail's
@@ -29,8 +29,8 @@ extends VBoxContainer
 ## own field (show_tool moves them), so a picked preset's gesture line, and Topple's and the
 ## fire's Advanced size, sit under the preset tiles rather
 ## than two rows away under the Brushes grid. While the map takes events but has no bridge, a
-## caption under the preset tiles says so (NO_BRIDGE): a disabled tile alone read as one at
-## rest.
+## caption under the preset tiles says so (NO_BRIDGE): a disabled tile alone would read as one
+## at rest.
 ##
 ## The preset and Brushes tiles toggle: pressing the armed one's tile again puts it away, so
 ## they are multi-select TileRows kept to one pressed tile across both by hand. A preset put
@@ -192,17 +192,17 @@ func _ready() -> void:
 	notice.visible = false
 	add_child(notice)
 	preset_field = _tiles_field("EventsPresetField", EventPresets.HEADING, EventPresets.all())
-	# Each Happenings name stands at least 12 px from its rim ("Topple trees" stood about 5 px
-	# from it, critic r3 P2), on two lines, so the three stand as three equal tiles in one row (a
-	# one-line fit took two columns and left an empty cell, critic r6 P3).
+	# Each Happenings name stands at least 12 px from its rim ("Topple trees" would stand about
+	# 5 px from it), on two lines, so the three stand as three equal tiles in one row (a
+	# one-line fit takes two columns and leaves an empty cell).
 	preset_field.tiles.label_side_pad = 12.0
 	preset_field.tiles.wrap_labels = true
 	preset_field.tiles.tile_min_size = PRESET_TILE_SIZE
 	preset_field.tiles.columns = EventPresets.all().size()
 	add_child(preset_field)
 	preset_note = _caption("EventsPresetNote", NO_BRIDGE)
-	# A status, not a heading: a step quieter than "Happenings" and "Brushes" (critic r3 P3). It is
-	# Drop bridge's own reason, under its tile and as wide (critic r6 P3: it read as the row's).
+	# A status, not a heading: a step quieter than "Happenings" and "Brushes". It is Drop
+	# bridge's own reason, under its tile and as wide (else it reads as the row's).
 	preset_note.theme_type_variation = &"CaptionQuiet"
 	preset_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	preset_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -213,8 +213,8 @@ func _ready() -> void:
 	preset_note_row.add_child(preset_note)
 	add_child(preset_note_row)
 	_show_preset_note(false)
-	# Placed from the Drop bridge tile itself, not from a row position (critic r8: under the last
-	# tile it read as Start a fire's): any move or resize of the tile, its row or the note's row.
+	# Placed from the Drop bridge tile itself, not from a row position (under the last tile it
+	# would read as Start a fire's): any move or resize of the tile, its row or the note's row.
 	var drop := preset_field.tiles.get_node_or_null(NodePath(String(EventPresets.COLLAPSE)))
 	if drop is Control:
 		(drop as Control).item_rect_changed.connect(_place_preset_note, CONNECT_DEFERRED)
@@ -320,8 +320,8 @@ func show_tool(tool_id: StringName, pressed: bool = true) -> void:
 	_set_size_row(path)
 	if tool_id == PaintTool.ID:
 		ensure_paint_tiles()
-	# An empty holder still takes the pane's gap: the card's foot stood about 10 px deeper than its
-	# sides with no brush armed (critic r6 P3).
+	# An empty holder would still take the pane's gap, leaving the card's foot about 10 px deeper
+	# than its sides with no brush armed.
 	_options_holder.visible = _options_holder.get_children().any(
 		func(child: Node) -> bool: return child is Control and (child as Control).visible
 	)

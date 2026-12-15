@@ -7,7 +7,7 @@ extends Node
 ## everything that depends on how the picture is made (the projection, pan, zoom, the pan bounds,
 ## the near plane, edge pan, WASD) is a ViewMode behind a small interface. OrbitView is the shipped
 ## one (orthographic, today's behavior unchanged); a second mode is swapped in with
-## set_view_mode() and needs no edit to the orbit file (card streetseam, 2026-11-02).
+## set_view_mode() and needs no edit to the orbit file.
 ##
 ## Created as a child Node of GameMap in _ready() (mirrors the AssetManager
 ## facade/sub-component pattern). Reads node references (camera_node,
@@ -38,7 +38,7 @@ extends Node
 ## The pitch (CameraPitch; 21.6 degrees home to straight down) tilts the camera child the same way,
 ## by Alt + left drag, O (top-down toggle) or the compass; CameraView owns both orientations.
 ##
-## The underscore names near the end (_target_zoom, _update_camera_offset, ...) are the old private
+## The underscore names near the end (_target_zoom, _update_camera_offset, ...) are a private
 ## surface that tests and render-job probes reach with call / get / set; they forward to the orbit
 ## view and can go when those callers move to the view's own names.
 
@@ -53,11 +53,10 @@ const RMB_PAN_MOVE_THRESHOLD_PX: float = 5.0  # Min movement to count as drag
 
 ## The near plane is pulled back until the bottom corners' ray origins stand this far above
 ## the highest ground, over the tallest canopy: see OrbitView.update_camera_offset. From the
-## data (painter-a2a3, measured 2026-11-12): the core palette's GLB trees reach 16 m and the
-## painted trees grown at their oldest 16.74 m (poplar; lime 16.0, spruce 14.6, oak 14.3), plus
-## the 2.5 m their strokes and sway may stand past the grown bounds (PainterTrees.BOUND_GROW).
-## test_painter_trees_draw grows every species and fails if one outgrows it. (Was 24 m, with a
-## margin for the archived Blender maps' taller trees.)
+## data: the core palette's GLB trees reach 16 m and the painted trees grown at their oldest
+## 16.74 m (poplar; lime 16.0, spruce 14.6, oak 14.3), plus the 2.5 m their strokes and sway may
+## stand past the grown bounds (PainterTrees.BOUND_GROW). test_painter_trees_draw grows every
+## species and fails if one outgrows it.
 const CANOPY_CLEARANCE := 20.0
 
 # Camera shake
@@ -191,7 +190,7 @@ func set_view_mode(mode: ViewMode) -> void:
 
 ## Leave the eye view for the orbit rig (its pose restored, EyeView.deactivate), or do nothing
 ## when another view is active. Authoring is an orbit-only tool (its brushes and rings assume a
-## steep orthographic view), so GameMap.setup_authoring calls this (decision SL2, 2026-11-02).
+## steep orthographic view), so GameMap.setup_authoring calls this.
 func leave_eye() -> void:
 	if eye != null and _active == eye:
 		set_view_mode(_orbit)

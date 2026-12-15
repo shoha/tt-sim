@@ -38,8 +38,8 @@ const SPRAY_GRAVITY := 9.0
 ## A splash, a few bold shapes sized to the piece that makes it (SPLASH_M, meters): a crown, a
 ## column of water shooting up where it fell and falling back; TONGUES leaning out round it;
 ## DROPS flung out on arcs; and a ring of foam spreading on the water and lingering. Eight
-## tongues of spray a fifth of a plank wide read as confetti at tabletop zoom (the round 3
-## verdict). A splash takes 1 + TONGUES + DROPS + 1 puffs: MAX_PIECES of them fit the pool.
+## tongues of spray a fifth of a plank wide read as confetti at tabletop zoom, hence three. A
+## splash takes 1 + TONGUES + DROPS + 1 puffs: MAX_PIECES of them fit the pool.
 const SPLASH_M := Vector2(1.1, 1.8)
 const TONGUES := 3
 const DROPS := 3

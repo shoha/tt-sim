@@ -16,8 +16,7 @@ extends Node
 ##
 ## GameMap._input() calls handle_input() explicitly instead of relying on
 ## this Node's own automatic _input() dispatch, so the drag-place branch
-## keeps running at the exact same point in GameMap's input handling order
-## as it did before the extraction.
+## runs at a fixed point in GameMap's input handling order.
 
 const TERRAIN_RAY_LENGTH: float = 1000.0
 const TERRAIN_COLLISION_LAYER: int = 1  # Terrain/board physics layer, matches draggable_token.gd

@@ -1,7 +1,7 @@
 class_name StructureBurn
 extends RefCounted
 
-## The buildings a fire event burns (card painter-structure-fire), played beside FireSweep's
+## The buildings a fire event burns, played beside FireSweep's
 ## trees on one board. A fire that starts in a forest also takes every building whose footprint
 ## lies within its circle or along its path (find; at most MAX_STRUCTURES, nearest the start
 ## first). Per building:
@@ -12,8 +12,8 @@ extends RefCounted
 ##   climbing from the foot of each part in flat steps, an ember band at its edge
 ##   (painter_building_burn.gdshaderinc), roofs darkening with the walls. Flames stand on it as
 ##   the burn climbs and smoke billows over it.
-## - Collapse (card painter-fire-polish). COLLAPSE_AT of the way through its burn it comes down
-##   over COLLAPSE_S seconds in rigid charred pieces (StructureCollapse: its parts cut into roof
+## - Collapse. COLLAPSE_AT of the way through its burn it comes down over COLLAPSE_S seconds in
+##   rigid charred pieces (StructureCollapse: its parts cut into roof
 ##   slabs, stretches of wall and a standing stump on a worker from setup on, made as hidden nodes
 ##   under it when that is done, and shown in its parts' place as the collapse starts): the roof
 ##   sags, breaks and falls in, the walls topple, every piece drops with gathering speed and
@@ -33,8 +33,7 @@ extends RefCounted
 ## (PainterBuildings.take, set_burn, drop; found by the structures node's meta, never by naming
 ## a painter class: the start-up graph holds none). Under Classic there is no host and nothing
 ## here plays: the building stands through the fire and becomes its ruin when the change lands
-## (the owner's call, 2026-11-18: no more work on Classic), so a Classic board and a Painted one
-## still hold the same map.
+## so a Classic board and a Painted one still hold the same map.
 ##
 ## Bounded: a fixed set of at most MAX_STRUCTURES, every random draw made in setup, a frame only
 ## compares the step index (a tick sets uniforms and a transform per building and per piece and

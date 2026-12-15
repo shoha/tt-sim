@@ -8,7 +8,7 @@ extends ViewMode
 ## snap turn about the holder, which is the foot, so the eye turns in place) and so is the pitch,
 ## with the range widened to look up as well as down (CameraPitch.set_range).
 ##
-## What the player does here (owner verdicts SL3 to SL6, 2026-11-02):
+## What the player does here:
 ## - WASD walks relative to the facing at EyeRig.WALK_SPEED (Shift runs), eased in and out.
 ## - Left drag on the ground grabs it: the ground point under the cursor stays under it
 ##   (EyeRig.grab_pan_foot); MMB and RMB drag do the same. A cursor ray flatter than 6 degrees
@@ -18,7 +18,7 @@ extends ViewMode
 ## - The wheel is the lens: the vertical field of view, 40 to 75 degrees, eased.
 ## - The foot stays 1.5 m inside the map (the map document's whole extent when it has one, else
 ##   the orbit view's bounds); the eye follows the ground's height, eased.
-## - Walls and doors stop the eye (owner verdict SL6): every move of the foot is swept by a
+## - Walls and doors stop the eye: every move of the foot is swept by a
 ##   sphere against the map's collision and slides along what it meets (EyeCollider). Tokens,
 ##   grass, scatter and tree crowns have no collision and do not block.
 ## - A camera shake (token drops) is added on top of the pose, in the holder.
@@ -34,7 +34,7 @@ extends ViewMode
 
 ## The camera's far plane at the eye, meters (fog and the sky band hide the rest).
 const FAR_PLANE := 600.0
-## The near plane at the eye, meters (eyeprobe: nothing slices at 0.05).
+## The near plane at the eye, meters (nothing slices at 0.05).
 const NEAR_PLANE := 0.05
 
 ## The painted sky and edge fog installed in the level's environment while the eye is on

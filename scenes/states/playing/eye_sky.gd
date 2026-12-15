@@ -1,8 +1,8 @@
 class_name EyeSky
 extends RefCounted
 
-## The painted sky and edge fog of the eye view (cards eyesky SR0b and SR6). While the eye view
-## is the camera, the level's Environment gets the shader sky (shaders/street_sky.gdshader: a
+## The painted sky and edge fog of the eye view. While the eye view is the camera, the level's
+## Environment gets the shader sky (shaders/street_sky.gdshader: a
 ## painted gradient, clouds and layered ridges that hide where the map ends) and a depth fog
 ## scaled to the map (it ramps up toward the map's far side and never nearer than 25 to 85 m:
 ## StreetSkyLook.fog_range) whose color is the biome's foot color; leaving puts every field back
@@ -24,14 +24,14 @@ extends RefCounted
 ## dominant biome and seed. The ground skirt and the water backdrop read the shader's foot_on
 ## and foot_color (SkirtBackdrop), so they fade to the same color as the fog and the ridge foot.
 ##
-## Under the painted look (card painter-eye-backdrop) the Environment's sky is the painter's
+## Under the painted look the Environment's sky is the painter's
 ## (a ShaderMaterial with the `painter_sky` meta, PainterScene's) and this object installs nothing:
 ## it switches that sky's own eye backdrop on (eye_on) and gives it the map's skyline (the biome's
 ## silhouette numbers from StreetSkyLook and the map's seed), and switches it off on leaving. The
 ## backdrop's colors are the mood's, which PainterScene sets. The fog stays the preset's, but its
 ## hold on the sky is capped at PAINTER_SKY_FOG while the eye looks: a preset fog with the default
-## fog_sky_affect of 1 paints the whole sky the haze color (round 2: winter, dusk, grimdark and
-## autumn showed a flat sky), and at the cap the hills and clouds stand in the mist as pale shapes.
+## fog_sky_affect of 1 paints the whole sky the haze color (winter, dusk, grimdark and
+## autumn show a flat sky), and at the cap the hills and clouds stand in the mist as pale shapes.
 ## The manager never writes fog_sky_affect, so it is read once on entering and put back on leaving.
 ## No painter script is named here: this file is in the start-up graph (test_boot_graph.gd).
 
