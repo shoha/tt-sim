@@ -352,8 +352,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 | `PainterLife.clock_override` | -1.0 | A value of 0 or more pins the life's clock (films) |
 | `PainterWarmup.lite_title` | true | The title's run is a full run with samples |
 | `PainterWarmup.worker_count` | 0 | 0 picks from the processor count; probes set a count |
-| `PainterGrassMarks.enabled` (R) | true | Wide grass tufts keep the shipped cards |
-| `PainterFields.enabled` (R) | true | Fields paint as meadow: no field map, crops as grass, hedges in the bush tone |
 | `PainterOcclusion.ground_on`, `base_on` (instance) | true | No contact pools and seams; no darker base on trunks, rocks and logs |
 | `PainterWaterPack.bands` | true | Every follow packs the whole grid |
 | `PainterWaterPack.verify` | false | True compares every band with a whole pack (`checked`, `mismatches`) |

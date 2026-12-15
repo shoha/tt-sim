@@ -62,10 +62,8 @@ static func classic() -> void:
 	PainterMannerSnow.blanket = true
 	PainterMannerBlanket.step_s = PainterMannerBlanket.FIELD_STEP_S_M
 	PainterTreeBush.clump_roots = PainterTreeBush.ROOTS_PAD
-	PainterGrassMarks.enabled = true
 	PainterSheet.clear_cache()
 	PainterFields.reset()
-	PainterFields.enabled = true
 	SunShadowQuality.reset()
 
 
@@ -102,8 +100,6 @@ static func dirty() -> PackedStringArray:
 			or not PainterSnowTops.enabled
 			or PainterMannerBlanket.step_s != PainterMannerBlanket.FIELD_STEP_S_M
 			or PainterTreeBush.clump_roots != PainterTreeBush.ROOTS_PAD
-			or not PainterFields.enabled
-			or not PainterGrassMarks.enabled
 		)
 	)
 	return out

@@ -60,10 +60,6 @@ const GREEN_SPAN := 55.0
 ## The samples a texture is read at, per side.
 const SAMPLES := 24
 
-## The A/B switch for measurement and before frames: false paints fields as before the card (no
-## field map, crops as meadow grass, hedges in the bush tone). Read at paint time, so release and
-## paint again (PainterStateReset puts it back).
-static var enabled := true
 ## asset id -> its measured color (OKLCH; x -1 when it has none).
 static var _own: Dictionary = {}
 
@@ -72,8 +68,6 @@ static var _own: Dictionary = {}
 ## "style", "crop"} (crop a VillageCrops.TONES index, -1 for a garden). Orchards paint nothing here.
 static func fields_of(doc: MapDocument) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if not enabled:
-		return out
 	for settlement in doc.settlements:
 		for field in settlement.fields:
 			var kind := str(field["kind"])
@@ -311,7 +305,7 @@ static func own_of_material(material: Material) -> Vector3:
 ## field plants' resolved_species entry): a field's crop (`crop` in the record) carries `crop` and
 ## its measured color `own`, read from `mesh`'s surfaces; any other entry is returned as it is.
 static func plant_entry(entry: Dictionary, record: Dictionary) -> Dictionary:
-	if entry.is_empty() or not enabled or not bool(record.get("crop", false)):
+	if entry.is_empty() or not bool(record.get("crop", false)):
 		return entry
 	var out := entry.duplicate()
 	out["crop"] = true
