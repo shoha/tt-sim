@@ -62,18 +62,10 @@ const CUT_BEHIND_M := 0.5
 const TRAIL_SOFT_CAP := 24
 const TRAIL_SLIDE_S := 0.5
 
-## False holds the eye view's near fade and the ghost's range fade off (EyeCanopy), the way the
-## orbit view has them; on by default. A switch for render probes (before and after stills).
-static var eye_fade_enabled := true
-## False holds the eye view's near grass off (EyeCanopy GRASS_*: thinned, softened tufts near the
-## eye); on by default. A switch for render probes (before and after stills, the cost A/B).
-static var eye_grass_enabled := true
-## False lets the brush window jump to a far new center in one frame (a switch for before and
-## after films).
-static var hop_ease := true
-## True: a brush opens its window only while a press is held, never on hover (every window mode);
-## false opens it on hover too (a switch for before and after films).
-static var held_only := true
+## The steady window's strength eases in over this many seconds and out over the other
+## (step_steady).
+const STEADY_IN_S := 0.3
+const STEADY_OUT_S := 0.45
 
 static var _last_view := Vector4(INF, INF, INF, INF)
 static var _last_brush := Vector4(INF, INF, INF, INF)
@@ -92,12 +84,12 @@ static var _last_cut := Vector4(INF, INF, INF, INF)
 static var _cut_asked := Vector4.ZERO
 static var _cut_window := Vector4.ZERO
 static var _cut_open := 0.0
-## The steady window of the cutaway and parting modes (step_steady): where it shows (center, full
-## radius) and how far it has eased in, 0 to 1.
+## The steady window of the cutaway (step_steady): where it shows (center, full radius) and how far
+## it has eased in, 0 to 1.
 static var _shown := Vector4.ZERO
 static var _shown_open := 0.0
 
-## Linger (on by default). A river or pond drawn through a forest would vanish under the canopy
+## Linger. A river or pond drawn through a forest would vanish under the canopy
 ## once the pen lifted, if the cutaway closed (about 0.45 s) after the release. So while a Water
 ## stroke is held the cutaway opens along its TRAIL (the centers the pressed brush passed,
 ## `trail_step_m` apart, its current center last; the shaders' trail_across measures to the
@@ -113,7 +105,6 @@ static var _shown_open := 0.0
 ## as one more trail piece while a trail shows), so the author sees the water wherever they
 ## point; it eases shut when the tool is put away. Nothing clears at rest: the trail closes after
 ## its hold.
-static var linger := true
 static var trail_step_m := 1.5
 static var linger_hold_s := 3.0
 static var linger_close_s := 1.5
@@ -149,7 +140,7 @@ static var _trail_k := 1.0
 ## the window but never draws the trail, and ends a held stroke as a release does.
 static func set_brush(center: Vector3, radius: float, press: bool = true) -> void:
 	var now := radius > 0.0 and press
-	if now and linger and water_tool:
+	if now and water_tool:
 		_trail_add(center, radius)
 	elif _press and _trail.size() > 0:
 		_release_trail()
@@ -157,7 +148,7 @@ static func set_brush(center: Vector3, radius: float, press: bool = true) -> voi
 	_brush_asked = Vector4(center.x, center.y, center.z, maxf(radius, 0.0))
 	if _brush_asked.w <= 0.0:
 		return
-	if hop_ease and _brush_open > 0.0 and hops(_brush_window, _brush_asked):
+	if _brush_open > 0.0 and hops(_brush_window, _brush_asked):
 		_brush_hop = _brush_asked
 		return
 	_brush_hop = Vector4.ZERO
@@ -216,17 +207,9 @@ static func hops(from: Vector4, to: Vector4) -> bool:
 	return d > maxf(from.w, to.w)
 
 
-## Whether the brush window is asked for (it may still be opening); the painted trees' duck
-## (PainterTreeSettle.brush) reads it each frame.
+## Whether the brush window is asked for (it may still be opening). For tests.
 static func brush_asked() -> Vector4:
 	return _brush_asked
-
-
-## The camera's back axis as last published (the brush window's column), zero before any.
-static func view_back() -> Vector3:
-	if not is_finite(_last_view.x):
-		return Vector3.ZERO
-	return Vector3(_last_view.x, _last_view.y, _last_view.z)
 
 
 ## The brush window after `seconds` more of opening or closing: (center, radius scaled by how
@@ -243,7 +226,7 @@ static func step_brush(seconds: float) -> Vector4:
 	return scaled(_brush_window, _brush_open)
 
 
-## The steady window (PainterTreeSettle.window_mode cutaway and parting) after `seconds` more:
+## The steady window (the cutaway) after `seconds` more:
 ## (center, full radius) while it shows, zero once shut. Its strength (steady_strength) eases in
 ## over `in_s` and out over `out_s`, never more than STEADY_MAX_STEP a frame; it follows a gliding
 ## brush, and at a far new place (a hop) it eases out where it stands before it opens there, so it
@@ -327,31 +310,27 @@ static func scaled(window: Vector4, open: float) -> Vector4:
 ## view's globals. Only pushes values that changed.
 static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 	var brush := step_brush(seconds)
-	var ease := PainterTreeSettle.window_ease(PainterTreeSettle.window_mode)
-	var strength := 0.0
-	if ease != Vector2.ZERO:
-		# The cutaway and the parting canopy: the window at its full radius, its strength eased
-		# (canopy_fade_view.w).
-		brush = step_steady(seconds, ease.x, ease.y)
-		strength = steady_strength()
-		# The lantern: the steady window, which follows the Water tool's hover.
-		var lamp := brush
-		var lamp_s := strength
-		var was_lamp := _lamp
-		_lamp = Vector4.ZERO
-		_trail_k = 1.0
-		if linger and _trail.size() > 0:
-			# The trail's own envelope, at the ring's radius at its head, replaces the steady window.
-			step_trail(seconds)
-			if _trail.size() > 0:
-				var head := _trail[_trail.size() - 1]
-				brush = Vector4(head.x, head.y, head.z, _trail_r)
-				strength = smoothstep(0.0, 1.0, _trail_open)
-				if lamp.w > 0.0 and lamp_s > 0.0:
-					brush = _light_trail(brush, strength, lamp, lamp_s)
-					strength = maxf(strength, lamp_s)
-		if _lamp != was_lamp:
-			water_version += 1
+	# The window at its full radius, its strength eased (canopy_fade_view.w).
+	brush = step_steady(seconds, STEADY_IN_S, STEADY_OUT_S)
+	var strength := steady_strength()
+	# The lantern: the steady window, which follows the Water tool's hover.
+	var lamp := brush
+	var lamp_s := strength
+	var was_lamp := _lamp
+	_lamp = Vector4.ZERO
+	_trail_k = 1.0
+	if _trail.size() > 0:
+		# The trail's own envelope, at the ring's radius at its head, replaces the steady window.
+		step_trail(seconds)
+		if _trail.size() > 0:
+			var head := _trail[_trail.size() - 1]
+			brush = Vector4(head.x, head.y, head.z, _trail_r)
+			strength = smoothstep(0.0, 1.0, _trail_open)
+			if lamp.w > 0.0 and lamp_s > 0.0:
+				brush = _light_trail(brush, strength, lamp, lamp_s)
+				strength = maxf(strength, lamp_s)
+	if _lamp != was_lamp:
+		water_version += 1
 	if brush != _last_brush:
 		_last_brush = brush
 		RenderingServer.global_shader_parameter_set(GLOBAL_BRUSH, brush)
@@ -365,7 +344,7 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 	else:
 		_push_eye(Vector4.ZERO)
 		_push_eye_grass(0.0)
-	# w: the steady window's strength (0 in the other modes).
+	# w: the steady window's strength.
 	_push_view(Vector4(back.x, back.y, back.z, strength))
 
 
@@ -383,10 +362,9 @@ static func _light_trail(brush: Vector4, trail_s: float, lamp: Vector4, lit: flo
 	return Vector4(brush.x, brush.y, brush.z, r)
 
 
-## The probe's tree uniforms: the trail as drawn (trail_points) while linger is on, padded to
-## the shaders' 32.
+## The tree materials' trail uniforms: the trail as drawn (trail_points), padded to the shaders' 32.
 static func water_params() -> Dictionary:
-	var trail := trail_points() if linger else PackedVector4Array()
+	var trail := trail_points()
 	var trail_n := trail.size()
 	trail.resize(32)
 	return {&"canopy_trail": trail, &"canopy_trail_n": float(trail_n)}
@@ -604,8 +582,8 @@ static func step_trail(seconds: float) -> void:
 static func _publish_eye(camera: Camera3D) -> void:
 	var scale := map_scale(camera)
 	var eye := camera.global_position
-	_push_eye(Vector4(eye.x, eye.y, eye.z, scale if eye_fade_enabled else 0.0))
-	_push_eye_grass(scale if eye_grass_enabled else 0.0)
+	_push_eye(Vector4(eye.x, eye.y, eye.z, scale))
+	_push_eye_grass(scale)
 
 
 ## The map's scale (world meters per map meter) as the eye sees it: the "LevelMap" under the

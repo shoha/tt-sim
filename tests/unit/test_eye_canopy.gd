@@ -362,23 +362,11 @@ func test_the_near_grass_global_is_the_map_scale_at_the_eye_and_off_in_orbit() -
 	var eye_camera := _camera(Vector3(2.0, 1.6, 3.0), true)
 	CanopyFade.publish(eye_camera, 0.0)
 	assert_eq(CanopyFade._last_eye_grass, 1.0, "on at the eye, at the map scale")
-	CanopyFade.eye_grass_enabled = false
-	CanopyFade.publish(eye_camera, 0.0)
-	CanopyFade.eye_grass_enabled = true
-	assert_eq(CanopyFade._last_eye_grass, 0.0, "the probe switch holds it off")
-	assert_eq(CanopyFade._last_eye.w, 1.0, "the canopy near fade is a separate switch")
+	assert_eq(CanopyFade._last_eye.w, 1.0, "the canopy near fade carries the same scale")
 	var orbit := _camera(Vector3(10.0, 20.0, 10.0), false)
 	orbit.look_at(Vector3.ZERO)
 	CanopyFade.publish(orbit, 0.0)
 	assert_eq(CanopyFade._last_eye_grass, 0.0, "the orbit view's grass is untouched")
-
-
-func test_the_probe_switch_holds_the_eye_fade_off() -> void:
-	var camera := _camera(Vector3(2.0, 1.6, 3.0), true)
-	CanopyFade.eye_fade_enabled = false
-	CanopyFade.publish(camera, 0.0)
-	CanopyFade.eye_fade_enabled = true
-	assert_eq(CanopyFade._last_eye, Vector4(2.0, 1.6, 3.0, 0.0), "scale 0: no near fade, no range")
 
 
 func test_the_map_scale_is_read_from_the_level_map_beside_the_camera() -> void:

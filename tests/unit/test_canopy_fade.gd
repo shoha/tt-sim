@@ -63,9 +63,8 @@ func test_the_brush_window_opens_from_its_center_and_closes_back_in() -> void:
 	assert_eq(CanopyFade.step_brush(CanopyFade.BRUSH_CLOSE_S), Vector4.ZERO, "shut")
 
 
-## Card canopy-water-ship: the linger (A) is the game's behavior.
-func test_the_linger_is_on_by_default() -> void:
-	assert_true(CanopyFade.linger, "the linger is on (owner approved, board 169)")
+## The linger's hold and close times.
+func test_the_linger_times() -> void:
 	assert_almost_eq(CanopyFade.linger_hold_s, 3.0, 0.0001, "3 s open after the release")
 	assert_almost_eq(CanopyFade.linger_close_s, 1.5, 0.0001, "then 1.5 s closing")
 
@@ -74,8 +73,7 @@ func test_the_linger_is_on_by_default() -> void:
 ## pen hops to starts shut, a press again within the debounce goes on as one piece, and a close
 ## starts only once the window has been unwanted for linger_debounce_s.
 func test_the_water_trail_eases_and_debounces() -> void:
-	var saved := [CanopyFade.linger, CanopyFade.water_tool]
-	CanopyFade.linger = true
+	var saved := CanopyFade.water_tool
 	CanopyFade.water_tool = true
 	CanopyFade.reset_windows()
 	CanopyFade.set_brush(Vector3.ZERO, 4.0)
@@ -101,16 +99,14 @@ func test_the_water_trail_eases_and_debounces() -> void:
 	CanopyFade.step_trail(0.2)
 	assert_lt(CanopyFade.trail_open(), held, "unwanted past the debounce: closing")
 	CanopyFade.reset_windows()
-	CanopyFade.linger = saved[0]
-	CanopyFade.water_tool = saved[1]
+	CanopyFade.water_tool = saved
 
 
 ## Card canopy-water C round 4: each stroke keeps the ring radius it was drawn with, so a new
 ## stroke with a larger ring (published as the trail's radius) leaves the earlier window's width
 ## in meters as it was.
 func test_a_new_stroke_resizes_no_earlier_window() -> void:
-	var saved := [CanopyFade.linger, CanopyFade.water_tool]
-	CanopyFade.linger = true
+	var saved := CanopyFade.water_tool
 	CanopyFade.water_tool = true
 	CanopyFade.reset_windows()
 	CanopyFade.set_brush(Vector3.ZERO, 4.0)
@@ -127,8 +123,7 @@ func test_a_new_stroke_resizes_no_earlier_window() -> void:
 	assert_almost_eq(kept, width, 0.0001, "the earlier window keeps its width")
 	assert_true(CanopyFade.is_start(points[points.size() - 1]), "the new stroke is its own piece")
 	CanopyFade.reset_windows()
-	CanopyFade.linger = saved[0]
-	CanopyFade.water_tool = saved[1]
+	CanopyFade.water_tool = saved
 
 
 ## Card canopy-rest, the lantern (owner board 179): with the Water tool up a hover opens the window
@@ -136,8 +131,7 @@ func test_a_new_stroke_resizes_no_earlier_window() -> void:
 ## as a release does (its linger starts), and once the tool is put away (the brush let go) the
 ## window eases shut rather than closing in one frame.
 func test_the_lantern_follows_the_hover_and_eases_shut_when_the_tool_is_put_away() -> void:
-	var saved := [CanopyFade.linger, CanopyFade.water_tool]
-	CanopyFade.linger = true
+	var saved := CanopyFade.water_tool
 	CanopyFade.water_tool = true
 	CanopyFade.reset_windows()
 	CanopyFade.set_brush(Vector3.ZERO, 2.0, false)
@@ -166,8 +160,7 @@ func test_the_lantern_follows_the_hover_and_eases_shut_when_the_tool_is_put_away
 		CanopyFade.step_steady(1.0 / 60.0, 0.3, 0.3)
 	assert_eq(CanopyFade.steady_strength(), 0.0, "shut")
 	CanopyFade.reset_windows()
-	CanopyFade.linger = saved[0]
-	CanopyFade.water_tool = saved[1]
+	CanopyFade.water_tool = saved
 
 
 func test_the_resting_window_is_gone() -> void:

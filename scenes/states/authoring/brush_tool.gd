@@ -774,8 +774,8 @@ func _structure_ray() -> Dictionary:
 
 ## A mode that `fades` makes the cursor the canopy fade's brush window (BrushMode.fade_focus),
 ## so the canopy over it opens up; any other mode, no ground under the pointer, or no press
-## held under `fade_held_only` or CanopyFade.held_only (card tree-settle round 16: no window
-## before the press), lets it close.
+## held (the window opens only under a press, except the Water tool's hover lantern; the play
+## brush, `fade_held_only`, has no lantern either), lets it close.
 func _update_fade() -> void:
 	# Card canopy-water: the trail and the lantern belong to the Water tool alone.
 	if _live_water():
@@ -783,7 +783,7 @@ func _update_fade() -> void:
 	CanopyFade.water_tool = _active and editor != null and mode == _water_mode
 	# The lantern (card canopy-rest, owner board 179): the Water tool's window follows the cursor
 	# on hover; a press draws the trail.
-	var held := fade_held_only or (CanopyFade.held_only and not CanopyFade.water_tool)
+	var held := fade_held_only or not CanopyFade.water_tool
 	if _active and mode.fades and hit != Vector3.INF and (pressed or not held):
 		var focus := mode.fade_focus(self)
 		var at := Vector3(focus.x, focus.y, focus.z)

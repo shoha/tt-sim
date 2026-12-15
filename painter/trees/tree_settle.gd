@@ -1,7 +1,6 @@
 class_name PainterTreeSettle
 extends RefCounted
-## The painted trees' eased changes (cards tree-giveway-ease and tree-settle;
-## docs/systems/painter.md "Trees settle"):
+## The painted trees' eased changes (docs/systems/painter.md "Trees settle"):
 ## no tree swaps, appears or vanishes in one frame. Each tree's row in the tree
 ## table carries one stamp (texel 7 w, PainterTrees.WATER_TEXEL) that the shaders' live_tree_keep
 ## reads on the trees' own clock (the materials' water_clock, set each frame while a stamp stands, 0
@@ -10,10 +9,9 @@ extends RefCounted
 ## PainterTrees.WATER_EASE_S (keep(): a soft start and a long soft tail, the last part of the height
 ## moving the least).
 ##
-## Four things stamp a tree:
+## Three things stamp a tree:
 ## - the held water reaching it (water_reached: deepest first), a shrink that grows back once the
 ##   give-way lets go (the release's fade, an undo, a cancel: WaterGrid.plants_on drops);
-## - the brush window reaching it (brush: a brush whose mode fades the canopy), a ghost stamp;
 ## - a landing that drops its row (leave(): the finished scatter over a released stroke, an erase
 ##   brush, a swap's old tree), a shrink after which the tree is erased;
 ## - a landing that brings a new row (arrive(): the finished scatter's new trees, a paint brush, a
@@ -22,40 +20,14 @@ extends RefCounted
 ## brings back while it leaves, or that leaves while it grows, never jumps. A tree whose row is in
 ## both states is not touched: a kept tree finishes its own grow-back.
 ##
-## The brush window (card tree-settle) shows the author the ground under the brush as a ghost: it
-## leaves every tree where it stands, and a tree the window reaches fades in place, trunk and crown
-## together, to a faint pale wash of itself over GHOST_EASE_S, on its own ghost stamp (texel 6 w,
-## PainterTrees.GHOST_TEXEL, signed as the shrink's: above 0 fading since that second, below 0
-## coming back since minus it), and comes back the same way once the window leaves it. Nothing
-## moves, so the window reads as a calm veil rather than trees dying (rounds 2 and 3 ducked trees
-## into their feet instead: a hidden tree flashed into view as the one before it went). The wash is
-## true translucency (glass, round 5): a next pass draws it once, an even TREE_GLASS_ALPHA (0.5) of
-## itself, each screen pixel claiming stencil value 2 (GLASS_STENCIL) so overlapping strokes and
-## crowns take one wash. Round 14 cross-fades the passes by one ordered dither (tree_glass_pixel):
-## over the ease the camera pass dithers a ghosted tree out pixel by pixel, instead of dropping it
-## whole, and the wash draws exactly the pixels it gave up. A material with no glass variant (bare,
-## burning) keeps round 3's screen dither.
+## The ghost stamp (texel 6 w, PainterTrees.GHOST_TEXEL, signed as the shrink's: above 0 fading
+## since that second, below 0 coming back since minus it) fades a tree in place, trunk and crown
+## together, to a pale wash of itself over GHOST_EASE_S. The shaders draw the wash as translucent
+## glass passes (glass): an even TREE_GLASS_ALPHA (0.5) of the tree, each screen pixel claiming
+## stencil value 2 (GLASS_STENCIL) so overlapping crowns take one wash, cross-faded with the camera
+## pass by one ordered dither (tree_glass_pixel). The brush window itself is the shaders' cutaway
+## (tree_cutaway, eased by CanopyFade.publish), which stamps nothing.
 
-## Round 16 (a probe, the owner picks; docs/systems/terraform.md "The brush window's modes"): which
-## brush window the trees show while a press is held (window_mode). HOLE is the window before card
-## tree-settle (crowns open by pieces over kept trunks; brush_duck off), GHOST the ghost wash above
-## with A's crown selection (crown_depth), CUTAWAY (B) every tree part fading per pixel in a soft
-## screen disc round the brush (the shaders' tree_cutaway), PARTING (C) the trees leaning out of the
-## camera's line to the brush (tree_part). B and C ease a strength the CPU publishes (window_ease).
-enum WindowMode { HOLE, GHOST, CUTAWAY, PARTING }
-
-## The brush window's law (brush, duck_depth): a tree ducks once its depth reaches DUCK_IN and grows
-## back once it falls under DUCK_OUT (no flicker at the ring's edge). Its foot inside the ring's
-## disc, or a point DUCK_UP meters up its stem in the column from the ring to the camera (from
-## DUCK_AHEAD_M ahead of the ring, full DUCK_FULL_M on), full inside DUCK_INNER of the radius; trees
-## up to DUCK_REACH_M beyond the radius are tested (a stem point 6 m up, seen from a low camera).
-const DUCK_IN := 0.5
-const DUCK_OUT := 0.25
-const DUCK_UP: Array[float] = [1.5, 3.5, 6.0]
-const DUCK_AHEAD_M := 0.3
-const DUCK_FULL_M := 1.2
-const DUCK_INNER := 0.25
-const DUCK_REACH_M := 11.0
 ## The ghost's fade, in and out (the shaders' TREE_GHOST_EASE_S, which a test pins).
 const GHOST_EASE_S := 0.2
 ## The held water's regrow (round 19, _regrow): once the give-way lets go, the trees it shrank grow
@@ -69,7 +41,7 @@ const REGROW_STAGGER_S := 0.35
 ## outside the held water, so they stand through the hold and go once the scatter lands; round 20's
 ## film showed two such crowns on the held water's 0.45 s shrink as one 20k px bell). From the size
 ## it has, keep()'s curve stretched over LEAVE_EASE_S (no speed at either end), each leave starting
-## LEAVE_STAGGER_S after the last, nearest the brush window's last center first, so two crowns never
+## LEAVE_STAGGER_S after the last, nearest the map's origin first, so two crowns never
 ## shrink together. The CPU re-stamps such a row every frame (leave_keep, stamp_for, tick); a row
 ## already shrinking in the held water keeps its own shrink. The stagger puts the next crown's
 ## fastest fall (a third of the ease in) past the last one's (tree-swap, 2026-12-03: at 0.3 s two
@@ -94,19 +66,6 @@ const GLASS_STROKE_SHADER := "res://painter/shaders/painter_tree_stroke_glass.gd
 const GLASS_BLOCK := preload("res://painter/shaders/painter_tree_blockin_glass.gdshader")
 const GLASS_STROKE := preload("res://painter/shaders/painter_tree_stroke_glass.gdshader")
 
-## Off: rows go and come in one frame as before (the films' before half; the water give-way keeps
-## its own switch, PainterTrees.water_ease).
-static var settle_ease := true
-## Prints each eased landing's kept, left and arrived trees (the films' diagnosis).
-static var log_settle := false
-## The ghost drawn as true translucency (glass, round 5); off keeps round 3's screen dither.
-static var ghost_glass := true
-## The brush window the trees show (round 17: the cutaway, the critic's pick; the ghost and the
-## parting stay behind this switch until the owner answers).
-static var window_mode := WindowMode.CUTAWAY
-## A's selection: a tree joins the ghost when its crown covers the ring on screen (crown_depth), not
-## only by its foot and stem (duck_depth); off is round 15's selection.
-static var crown_select := true
 ## Base material instance id -> its glass wash pass: built at the material's first ghost and
 ## kept, so a later ghost start copies no material (_glass_pass).
 static var _glass_cache: Dictionary = {}
@@ -118,20 +77,14 @@ var ghosts: Dictionary = {}
 ## row -> the seconds its held-water shrink waited behind the deepest trees (0 deepest,
 ## PainterTrees.WATER_STAGGER_S shallowest): it grows back once the give-way lets go (_regrow).
 var _water: Dictionary = {}
-## row -> tree key: reached by the brush window (it comes back once the window leaves it).
-var _duck: Dictionary = {}
 ## tree key -> true: shrinking out, erased once its shrink has run.
 var _leaving: Dictionary = {}
-## The window's last ground center (its regrow order after it is let go).
-var _center := Vector3.ZERO
 ## tree key -> [start second (INF while queued), size at the leave]: a slow leave (LEAVE_EASE_S).
 var _exit: Dictionary = {}
 ## Slow leaves waiting for their start (_assign, at the next tick).
 var _queue: Array[Vector3i] = []
 ## The earliest second the next slow leave may start.
 var _next_leave := 0.0
-## The last logged count of trees the window reaches by foot, by crown, by crown only (log_settle).
-var _census := Vector3i.ZERO
 var _ticking := false
 var _dirty := false
 var _host: WeakRef = null
@@ -211,37 +164,6 @@ static func ghost_since(g: float) -> float:
 		else:
 			hi = mid
 	return (lo + hi) * 0.5 * GHOST_EASE_S
-
-
-
-## One landing's trees as a log line: of the rows its cells held (`old` keys) and hold now (`fresh`
-## key -> row), how many are kept, how many leave and how many arrive, and the species and place of
-## each that leaves or arrives (`trees`: the host's drawn trees), so a release's swap can be read.
-static func describe(old: Array, fresh: Dictionary, trees: Dictionary) -> String:
-	var kept := 0
-	var left := PackedStringArray()
-	for key: Vector3i in old:
-		if fresh.has(key):
-			kept += 1
-		elif trees.has(key):
-			var p: Vector3 = trees[key]["pos"]
-			left.append("%s@%.1f,%.1f" % [trees[key]["species"], p.x, p.z])
-	var came := PackedStringArray()
-	for key: Vector3i in fresh:
-		if not old.has(key):
-			var p: Vector3 = fresh[key]["pos"]
-			came.append("%s@%.1f,%.1f" % [fresh[key]["species"], p.x, p.z])
-	return (
-		"PainterTreeSettle: f%d kept %d, left %d [%s], arrived %d [%s]"
-		% [
-			Engine.get_process_frames(),
-			kept,
-			left.size(),
-			" ".join(left),
-			came.size(),
-			" ".join(came),
-		]
-	)
 
 
 ## The trees' clock: seconds since the engine started.
@@ -348,7 +270,6 @@ func leave(key: Vector3i) -> void:
 		return
 	var row: int = host.trees[key]["row"]
 	_water.erase(row)
-	_duck.erase(row)
 	_leaving[key] = true
 	if not shrinking(row):
 		var now := clock()
@@ -371,11 +292,9 @@ func stay(key: Vector3i) -> void:
 		_grow_from(host.trees[key]["row"], clock())
 
 
-## A new tree in row `row` grows out of its foot from now (as drawn: the brush window ghosts it
-## again on the next frame if it stands inside).
+## A new tree in row `row` grows out of its foot from now.
 func arrive(row: int) -> void:
 	_water.erase(row)
-	_duck.erase(row)
 	_put_ghost(row, 0.0)
 	_stamp(row, -clock())
 	_start()
@@ -386,7 +305,6 @@ func forget(key: Vector3i, row: int) -> void:
 	stamps.erase(row)
 	ghosts.erase(row)
 	_water.erase(row)
-	_duck.erase(row)
 	_leaving.erase(key)
 	_exit.erase(key)
 
@@ -396,123 +314,9 @@ func clear() -> void:
 	stamps.clear()
 	ghosts.clear()
 	_water.clear()
-	_duck.clear()
 	_leaving.clear()
 	_exit.clear()
 	_queue.clear()
-
-
-## How deep the brush window `window` (ground center, radius; CanopyFade.brush_asked) reaches a tree
-## whose foot is world `origin`, 0 to 1, for a camera whose back axis is `back` (the header's law,
-## DUCK_*). Pure.
-static func duck_depth(origin: Vector3, window: Vector4, back: Vector3) -> float:
-	var r := window.w
-	if r <= 0.0:
-		return 0.0
-	var o := origin - Vector3(window.x, window.y, window.z)
-	var d := 1.0 - smoothstep(r * DUCK_INNER, r, Vector2(o.x, o.z).length())
-	for up: float in DUCK_UP:
-		var p := o + Vector3(0.0, up, 0.0)
-		var ahead := p.dot(back)
-		var across := (p - back * ahead).length()
-		var column := smoothstep(DUCK_AHEAD_M, DUCK_AHEAD_M + DUCK_FULL_M, ahead)
-		d = maxf(d, column * (1.0 - smoothstep(r * DUCK_INNER, r, across)))
-	return d
-
-
-## How deep the brush window `window` reaches a tree by its crown (round 16, A): the crown's sphere
-## (world center `crown`, radius `crown_r`) against the column from the ring to the camera whose
-## back axis is `back`: full once the sphere covers the ring's middle, 0 once it clears the ring or
-## stands behind it. Pure.
-static func crown_depth(crown: Vector3, crown_r: float, window: Vector4, back: Vector3) -> float:
-	var r := window.w
-	if r <= 0.0 or crown_r <= 0.0:
-		return 0.0
-	var o := crown - Vector3(window.x, window.y, window.z)
-	var ahead := o.dot(back)
-	var across := (o - back * ahead).length()
-	var front := smoothstep(-r, 0.0, ahead)
-	return front * (1.0 - smoothstep(crown_r + r * DUCK_INNER, crown_r + r, across))
-
-
-## The strength ease (in, out seconds) of a mode with a steady window (CanopyFade.step_steady):
-## the cutaway in 0.3 s and out 0.45 s, the parting 0.3 s each way; zero for the others.
-static func window_ease(mode: WindowMode) -> Vector2:
-	match mode:
-		WindowMode.CUTAWAY:
-			return Vector2(0.3, 0.45)
-		WindowMode.PARTING:
-			return Vector2(0.3, 0.3)
-	return Vector2.ZERO
-
-
-## Each frame (the host's _on_frame): every tree the brush window `window`
-## (CanopyFade.brush_asked, w 0 when let go) reaches fades to its ghost on its own stamp, and each
-## it leaves comes back the same way, so neither the
-## ring's sweep nor a hop to a new stroke changes a tree in one frame (a tree the held water or a
-## landing holds keeps that). `to_world`: the trees' map frame; `back`: the camera's back axis.
-func brush(to_world: Transform3D, window: Vector4, back: Vector3) -> void:
-	var host := _host.get_ref() as PainterTrees
-	if host == null or (window.w <= 0.0 and _duck.is_empty() and ghosts.is_empty()):
-		return
-	var now := clock()
-	var inside := {}
-	# The other modes walk the trees only to log the census (the diagnosis of round 16).
-	if window.w > 0.0 and (window_mode == WindowMode.GHOST or log_settle):
-		_center = Vector3(window.x, window.y, window.z)
-		var reach := window.w + DUCK_REACH_M
-		var c := to_world.affine_inverse() * _center
-		var census := Vector3i.ZERO
-		for bush: bool in [false, true]:
-			var store: Dictionary = host.bush_cells if bush else host.cells
-			var m: float = PainterTrees.BUSH_CELL_M if bush else PainterTrees.CELL_M
-			for cx in range(floori((c.x - reach) / m), floori((c.x + reach) / m) + 1):
-				for cz in range(floori((c.z - reach) / m), floori((c.z + reach) / m) + 1):
-					var cell: Dictionary = store.get(Vector2i(cx, cz), {})
-					for key: Vector3i in cell.get("keys", {}):
-						var tree: Dictionary = host.trees[key]
-						var row: int = tree["row"]
-						var pos: Vector3 = tree["pos"]
-						var need := DUCK_OUT if _duck.has(row) else DUCK_IN
-						var foot := duck_depth(to_world * pos, window, back) >= need
-						var d: Dictionary = tree.get("d", {})
-						var cr: Vector3 = d.get("crown_r", Vector3.ZERO)
-						var crown_at: Vector3 = to_world * (pos + d.get("crown_c", Vector3.ZERO))
-						var wide := maxf(cr.x, cr.z) * to_world.basis.get_scale().x
-						var crowned := crown_depth(crown_at, wide, window, back) >= need
-						census += Vector3i(int(foot), int(crowned), int(crowned and not foot))
-						if foot or (crown_select and crowned):
-							inside[row] = key
-		if log_settle and census != _census:
-			_census = census
-			print("brush window: foot law %d, crown law %d, crown only %d" % [census.x, census.y, census.z])
-	elif _census != Vector3i.ZERO:
-		_census = Vector3i.ZERO
-	if window_mode != WindowMode.GHOST:
-		inside.clear()
-	_brush_ghost(inside, now)
-	flush()
-
-
-## The ghost window's frame (brush): the rows `inside` fade to their ghost, every other ghost comes
-## back (a row a landing took off the window's list too).
-func _brush_ghost(inside: Dictionary, now: float) -> void:
-	for row: int in _duck.keys():
-		if not inside.has(row):
-			_duck.erase(row)
-	for row: int in ghosts.keys():
-		if ghosting(row) and not inside.has(row):
-			var g := ghost_at(ghosts[row], now)
-			_put_ghost(row, -(now - ghost_since(1.0 - g)))
-	for row: int in inside:
-		_duck[row] = inside[row]
-		if not ghosting(row):
-			_put_ghost(row, now - ghost_since(ghost_at(ghosts.get(row, 0.0), now)))
-
-
-## How many trees the brush window reaches now (tests).
-func ducked_count() -> int:
-	return _duck.size()
 
 
 ## How many trees are leaving now (tests).
@@ -584,12 +388,12 @@ static func regrow_wait(press_delay: float) -> float:
 	return REGROW_STAGGER_S * (1.0 - clampf(press_delay / PainterTrees.WATER_STAGGER_S, 0.0, 1.0))
 
 
-## Gives each queued slow leave its start: nearest the brush window's last center first, each
-## LEAVE_STAGGER_S after the one before (and never before `now`).
+## Gives each queued slow leave its start: nearest the map's origin first, each LEAVE_STAGGER_S
+## after the one before (and never before `now`).
 func _assign(host: PainterTrees, now: float) -> void:
 	if _queue.is_empty():
 		return
-	var at := Vector2(_center.x, _center.z)
+	var at := Vector2.ZERO
 	var keys: Array = _queue.filter(
 		func(k: Vector3i) -> bool: return _exit.has(k) and host.trees.has(k)
 	)
@@ -627,7 +431,7 @@ func tick() -> void:
 	var now := clock()
 	if not _water.is_empty() and (not WaterGrid.plants_on or WaterGrid.strength() < 1.0):
 		for row: int in _water:
-			if stamps.has(row) and not _duck.has(row):
+			if stamps.has(row):
 				_regrow(row, now, _water[row])
 		_water.clear()
 	var dirty := {}
@@ -663,6 +467,4 @@ func tick() -> void:
 		_dirty = false
 		host.upload_table()
 	host.set_clock(now if not (stamps.is_empty() and ghosts.is_empty()) else 0.0)
-	if log_settle and not dirty.is_empty():
-		print("PainterTreeSettle: erased left trees, %d stamps stand" % stamps.size())
 	_start()

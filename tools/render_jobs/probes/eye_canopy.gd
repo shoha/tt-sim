@@ -2,13 +2,12 @@ extends RefCounted
 
 ## Render-job probe for the eye view's foliage fade (card eyecanopy). It stands the real EyeView
 ## where a still needs it; the job takes the capture. Steps (`op: call`, script this file);
-## `fade` (default true) is CanopyFade.eye_fade_enabled for that still, so a before and an after
-## come from one run. `at` ([x, z]) is the eye spot of the map, given with the first step:
-##   {action: "tree", d, pitch, fade}   the tree nearest `at`: the eye `d` meters from its trunk
+## `at` ([x, z]) is the eye spot of the map, given with the first step:
+##   {action: "tree", d, pitch}         the tree nearest `at`: the eye `d` meters from its trunk
 ##                                      (diagonal), looking at it, at `pitch`
-##   {action: "forest", yaw, pitch, fade}  the spot of the map with the most tall trees within
+##   {action: "forest", yaw, pitch}     the spot of the map with the most tall trees within
 ##                                      7 m, looking along `yaw` (the camera controller's)
-##   {action: "ghost", ahead, behind, width, toward, off, occl, fade}  a plank `width` meters wide
+##   {action: "ghost", ahead, behind, width, toward, off, occl}  a plank `width` meters wide
 ##                                      and 14 m tall stands `ahead` meters from `at` (toward the
 ##                                      world point `toward`, default the map center), a token
 ##                                      `behind` it; the eye looks `off` degrees to the side of the
@@ -27,7 +26,6 @@ static var _blocker: Node3D = null
 static func run(base: Node, step: Dictionary) -> String:
 	var gm: GameMap = base.get("_game_map")
 	var cc := gm.get_camera_controller()
-	CanopyFade.eye_fade_enabled = bool(step.get("fade", true))
 	if cc.view_mode() != cc.eye:
 		cc.set_view_mode(cc.eye)
 	var at: Array = step.get("at", [])
@@ -107,7 +105,7 @@ static func _tree_still(gm: GameMap, cc: CameraController, step: Dictionary) -> 
 	var side := Vector2(1, 1).normalized()
 	var xz := Vector2(tp.x, tp.z) + side * d
 	_stand(cc, xz, _yaw_for(-side), float(step.get("pitch", 0.0)))
-	return "tree %s eye %s d %.2f fade %s" % [str(tp), str(xz), d, str(CanopyFade.eye_fade_enabled)]
+	return "tree %s eye %s d %.2f" % [str(tp), str(xz), d]
 
 
 static func _forest_still(gm: GameMap, cc: CameraController, step: Dictionary) -> String:
@@ -127,10 +125,7 @@ static func _forest_still(gm: GameMap, cc: CameraController, step: Dictionary) -
 		_tree["forest_n"] = best_n
 	var xz: Vector2 = _tree.forest
 	_stand(cc, xz, float(step.get("yaw", 0.0)), float(step.get("pitch", 3.0)))
-	return (
-		"forest eye %s trees within 7 m %d fade %s"
-		% [str(xz), _tree.forest_n, str(CanopyFade.eye_fade_enabled)]
-	)
+	return "forest eye %s trees within 7 m %d" % [str(xz), _tree.forest_n]
 
 
 static func _ghost_still(base: Node, gm: GameMap, cc: CameraController, step: Dictionary) -> String:
@@ -166,10 +161,10 @@ static func _ghost_still(base: Node, gm: GameMap, cc: CameraController, step: Di
 	cc.set_pitch_now(rad_to_deg(atan2(eye_y - aim.y, flat)))
 	cc.finish_zoom()
 	return (
-		"ghost: eye %s plank %s (%.1f m) token %s (%.1f m from the eye) off %.0f occl %s fade %s"
+		"ghost: eye %s plank %s (%.1f m) token %s (%.1f m from the eye) off %.0f occl %s"
 		% [str(_spot), str(tree_xz), tree_xz.distance_to(_spot), str(token_xz),
 			token_xz.distance_to(_spot), float(step.get("off", 0.0)),
-			str(bool(step.get("occl", false))), str(CanopyFade.eye_fade_enabled)]
+			str(bool(step.get("occl", false)))]
 	)
 
 
@@ -196,7 +191,7 @@ static func _plank(
 static func _report(gm: GameMap) -> String:
 	var cam := gm.camera_node
 	return (
-		"report: camera %s fov %.1f eye global %s near_fade %s"
+		"report: camera %s fov %.1f eye global %s"
 		% [str(cam.global_position.snapped(Vector3.ONE * 0.01)), cam.fov,
-			str(CanopyFade._last_eye), str(CanopyFade.eye_fade_enabled)]
+			str(CanopyFade._last_eye)]
 	)

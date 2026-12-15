@@ -942,17 +942,12 @@ the value is the whole stencil byte. The only other user is `TokenGhost.GROUND_S
 the ground in the opaque pass, read by the token ghost's line pass at render priority 8, before the
 glass passes overwrite it); `test_tree_settle` checks nothing else uses 2. Where ghosted crowns
 overlap, the farthest tree's wash wins (transparent passes draw back to front; the greens are close).
-The brush window's modes (round 16, a probe; round 17 makes CUTAWAY, B, the default, the critic's pick,
-and keeps A and C behind the switch until the owner answers):
-`PainterTreeSettle.window_mode` (`WindowMode`), pushed to every tree material as `window_mode` (the
-shaders' uniform default is 2, B, too). Every mode
-opens only while a press is held (`CanopyFade.held_only`, never on hover) and eases each entry and exit
-over 14 frames or more, no frame over a fifth of the change. HOLE is the window before card tree-settle
-(crowns open by pieces over kept trunks). GHOST (A) is the wash below; a tree joins it by its crown's
-sphere meeting the column from the ring to the camera (`crown_depth`) as well as by its foot and stem
-(`duck_depth`): round 15's foot law missed the crowns of trees standing nearer the camera, which hid the
-river in a_river (the census logged 3 to 6 crown-only trees per frame while the ring was held). The wash's
-tint is never darker than the tree as drawn. CUTAWAY (B, `tree_cutaway`) fades every tree part, trunks
+The brush window is the cutaway (round 16 probed it against a crown-open window, the ghost wash and a
+parting canopy; the owner picked the cutaway, and the other windows' code is deleted). It
+opens only while a press is held (or, for the Water tool, on hover: the lantern) and eases each entry and
+exit over 14 frames or more, no frame over a fifth of the change. The ghost wash above stays as the
+shaders' stamp-driven fade, which nothing stamps now. The wash's
+tint is never darker than the tree as drawn. CUTAWAY (`tree_cutaway`) fades every tree part, trunks
 included, inside a soft oval: a disc of 1.3 times the ring (outer 30% soft) round the camera's line
 through the brush, the owner's pick ("B, the soft cutaway", 2026-12-03). Its rim thins by one threshold
 per screen pixel that every layer on the pixel shares (`cutaway_ign`, interleaved gradient noise, fixed
@@ -960,11 +955,9 @@ on the screen), so a pixel opens through the whole crown at once. Round 16 used 
 there, which read as a fine dotted grid at full size; round 17's leaf-clump keys (0.25 m world noise
 clumps nudged by each card's stroke key, rim 15%) were dropped on the owner's word ("extra busy visually
 and the softer edge is better", card tree-window-soft). It runs in the camera pass only, so the trees'
-shadows stay in the window. PARTING (C, `tree_part`) uses no transparency: each tree
-in front of the brush whose crown point (6 m up its stem) stands within the window's reach of that line
-leans out of it in the screen plane, the most at the crown and none at the foot. B and C read one eased
-strength (`CanopyFade.step_steady`, published in `canopy_fade_view.w`: B in 0.3 s and out 0.45 s, C 0.3 s
-each way) over a window at its full radius, which closes where it stands before it opens at a far new
+shadows stay in the window. The cutaway reads one eased
+strength (`CanopyFade.step_steady`, published in `canopy_fade_view.w`: in 0.3 s and out 0.45 s,
+`STEADY_IN_S`, `STEADY_OUT_S`) over a window at its full radius, which closes where it stands before it opens at a far new
 place. The ease moves at most `CanopyFade.STEADY_MAX_STEP` (1/14) a frame: the press costs two or three
 long frames (30, 60 and 41 ms in round 16's b_pond film), and fed whole into the ease they opened B half
 way in one frame (18.7k px; round 17: at most 5.5k, spread over about 20 frames). Round 18 moves B's

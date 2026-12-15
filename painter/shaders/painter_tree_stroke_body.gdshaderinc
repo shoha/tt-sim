@@ -1065,8 +1065,6 @@ void vertex() {
 			}
 			vec3 center = wp + bx * shift * len;
 			wp = center + bx * (UV.x - 0.5) * len + by * (UV.y - 0.5) * wid;
-			// Round 16 C: the parting canopy's lean, one shift per card (zero unless window_mode 3).
-			wp += tree_part(center, MODEL_MATRIX[3].xyz);
 			VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 			v_brush = brush;
 			bool flip = fract(rnd * 5.3) > 0.5;
@@ -1214,8 +1212,7 @@ void vertex() {
 	v_key = stem18 ? -1.0 : fract(rnd * 7.31 + 0.13);
 	// A tree standing in a held live Water stroke's water gives way into its foot, crown and stems
 	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
-	// so does a tree a landing drops or brings and one the brush's window ducks (its stamp, card
-	// tree-settle).
+	// so does a tree a landing drops or brings (its stamp, PainterTreeSettle).
 	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, int(INSTANCE_CUSTOM.x + 0.5)), 0).w) : 0.0;
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w);

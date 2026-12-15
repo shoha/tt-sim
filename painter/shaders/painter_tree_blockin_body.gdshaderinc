@@ -513,8 +513,6 @@ void vertex() {
 		wp += mass_sway(wphase, ww_v);
 		wp += edge_push(v_wp, ww_v * (0.25 + 0.75 * rho_v * rho_v));
 	}
-	// Round 16 C: the parting canopy's lean (zero unless window_mode 3 is open).
-	wp += tree_part(v_wp, MODEL_MATRIX[3].xyz);
 	// The fragment stage's VERTEX and NORMAL are this point and its normal, in view space
 	// (skip_vertex_transform): the token fade, the canopy fades, the haze and the sun's shadow
 	// lookup all read VERTEX. (painter-a2a5: with POSITION alone, Godot's VERTEX was the mesh's own
@@ -531,8 +529,7 @@ void vertex() {
 #endif
 	// A tree standing in a held live Water stroke's water gives way into its foot, masses and limbs
 	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
-	// so does a tree a landing drops or brings and one the brush's window ducks (its stamp, card
-	// tree-settle).
+	// so does a tree a landing drops or brings (its stamp, PainterTreeSettle).
 	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, trow), 0).w) : 0.0;
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, trow), 0).w);

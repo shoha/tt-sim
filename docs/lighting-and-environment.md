@@ -371,8 +371,7 @@ The `eye_grass` global (project.godot) is the map scale while the eye view is on
 (`CanopyFade` publishes it beside `canopy_eye`); the term also requires the eye's own pass (the
 camera within `CANOPY_EYE_PASS` of the eye), so the orbit and top-down views and every shadow pass
 are untouched. `EyeCanopy` mirrors the constants and maths (`GRASS_*`, `grass_near`, `grass_keep`,
-`grass_albedo`; `test_eye_canopy.gd` holds the two together). `CanopyFade.eye_grass_enabled` is the
-probe switch (`eye_perf.gd` variant key `grass`).
+`grass_albedo`; `test_eye_canopy.gd` holds the two together).
 
 Flowers stay (card eyeflowers, 2026-11-03). A library asset of category `flower` has the wind
 category `grass` (same sway and blade gradient), so the term first thinned and grayed it with the
