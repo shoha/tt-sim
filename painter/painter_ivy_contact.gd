@@ -1,8 +1,7 @@
 class_name PainterIvyContact
 extends RefCounted
 
-## The painted ivy's contact shade (card painter-walls-round3; owner on the ivy, 2026-11-19: "any
-## kind of AO or similar we could add or fake to make them feel more grounded on the building?").
+## The painted ivy's contact shade: a faked ambient occlusion that grounds the ivy on the building.
 ## A structure's baked wall leaves (PainterVillage's decor stand-ins, kind wall leaf) get a second
 ## pass (painter/shaders/painter_ivy_contact.gdshader) hung on the stand-in's next_pass: the leaf
 ## cards drawn again, multiplied over the wall behind them, so a soft cool shade falls just under

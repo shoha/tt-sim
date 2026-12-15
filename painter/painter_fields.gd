@@ -1,12 +1,12 @@
 class_name PainterFields
 extends RefCounted
 
-## The painted village fields (card painter-fields; docs/systems/painter.md "Fields"). Under
-## Classic a crop field is its earth surfaces and rows of real crop plants (VillageCrops) ringed
-## by a hedge of meadow bushes; under Painted the earth's surface (`dirt_opening`) sorted into the
-## forest floor's moss green, the crops were thinned and toned as the meadow's grass and drawn as
-## its round dab mounds, and the hedge bushes took the light bush green, so every field but a
-## flowering one melted into the meadow. This gives a field its own painted form:
+## The painted village fields (docs/systems/painter.md "Fields"). Under Classic a crop field is
+## its earth surfaces and rows of real crop plants (VillageCrops) ringed by a hedge of meadow
+## bushes. Painted without this, the earth's surface (`dirt_opening`) would sort into the forest
+## floor's moss green, the crops be thinned and toned as the meadow's grass and drawn as its round
+## dab mounds, and the hedge bushes take the light bush green, so every field but a flowering one
+## would melt into the meadow. This gives a field its own painted form:
 ##
 ## - The ground (painter_field.gdshaderinc, in the painted ground's block-in): a tilled soil bed in
 ##   a warm earth tone derived from the mood's path (`soil-hue`, `-chroma`, `-lift`), and over it
@@ -210,7 +210,7 @@ static func crop_lch(sheet: Dictionary, mood: String, elevation: float, own: Vec
 	if own.x >= 0.0:
 		var share := float(num.call("crop-own"))
 		# The hue moves only as far as the mood's grass is still the meadow's green: winter's straw
-		# grass is every crop's straw (round 1: a full move turned ripe wheat salmon over snow).
+		# grass is every crop's straw (a full move turns ripe wheat salmon over snow).
 		var off_green := absf(fposmod(base.z - GREEN_HUE + 180.0, 360.0) - 180.0)
 		var green := 1.0 - clampf(off_green / GREEN_SPAN, 0.0, 1.0)
 		var hue_k := clampf((own.y - 0.01) / 0.03, 0.0, 1.0) * green

@@ -1,12 +1,12 @@
 class_name PainterGrassMarks
 extends RefCounted
 
-## The painted look's meadow grass as MARKS (card painter-grass-mark; docs/systems/painter.md "Plant
-## roles"): every wide grass tuft of the authored scatter is drawn as broad blade strokes made of
-## GEOMETRY (card painter-grass-mark-geo: tapered ribbons placed by painter_grass_mark.gdshader's
-## vertex stage, no discard, so the depth test and prepass see opaque triangles), in place of core's
-## three crossed cards (which collapse to thin spikes seen from above). Painted only: Classic keeps
-## the cards, and so does a crop (PainterFields) or a narrow tuft (reeds, rushes).
+## The painted look's meadow grass as MARKS (docs/systems/painter.md "Plant roles"): every wide
+## grass tuft of the authored scatter is drawn as broad blade strokes made of GEOMETRY (tapered
+## ribbons placed by painter_grass_mark.gdshader's vertex stage, no discard, so the depth test and
+## prepass see opaque triangles), in place of core's three crossed cards (which collapse to thin
+## spikes seen from above). Painted only: Classic keeps the cards, and so does a crop
+## (PainterFields) or a narrow tuft (reeds, rushes).
 ##
 ## How it swaps. A tuft species' card mesh is shared by every cell; its painted stand-in (the
 ## painter_plant material PainterSurfaces put on it) stays where it is. This host makes, once per

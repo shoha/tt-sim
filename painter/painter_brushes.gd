@@ -4,8 +4,8 @@ extends RefCounted
 ## The painted ground's brush shapes (painter_ground.gdshader `brushes`): three procedural masks
 ## in one Texture2DArray, alpha in the red channel with the cut at 0.5. Layer 0 a soft round dab,
 ## 1 a dry ragged dab (bristles reach along x by a noise of y, dry gaps toward the ends), 2 a long
-## flat stroke. The prototype's own generator (the painter spike's PStyle.make_brushes), made
-## once per session on the first Painted level (about 0.1 s) and shared by every ground material.
+## flat stroke. Made once per session on the first Painted level (about 0.1 s) and shared by every
+## ground material.
 
 const SIZE := 128
 const LAYERS := 3

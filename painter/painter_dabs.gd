@@ -1,8 +1,8 @@
 class_name PainterDabs
 extends RefCounted
-## The meshes of the dabs of the bodies that stand on the ground: small stones (card
-## painter-terrain-dabs) and, on an authored terrain, every boulder, rock group and log (card
-## painter-terrain-contact). PainterSites has the model, the outline and the geometry of one dab.
+## The meshes of the dabs of the bodies that stand on the ground: small stones and, on an authored
+## terrain, every boulder, rock group and log. PainterSites has the model, the outline and the
+## geometry of one dab.
 ##
 ## PainterOcclusion finds the bodies (the sites) with its footprints and hands them here
 ## after every rebuild of its field. This host keeps one mesh per CELL_M square of the map that
@@ -27,7 +27,7 @@ extends RefCounted
 ## A cell one of the built or dropped stones lies in is put together again from its sites' kept
 ## arrays and uploaded; every other cell is left as it is. A stone built again keeps its turn in its
 ## cell, so the patches after it keep their first vertex and their indices are appended as they
-## are (adding an offset to every index of a cell was half the cost of an edit under a stroke).
+## are (adding an offset to every index of a cell costs half of an edit under a stroke).
 ## A stone's outline is not in its patch: each held site has a slot in one texture of the dab's
 ## shader (LOBES_PARAM, ROW slots a row), written when a slot's outline changes, and its patch's
 ## vertices carry the slot. A kept dab keeps its slot; a new one takes a freed slot first. So a
@@ -35,7 +35,7 @@ extends RefCounted
 ## Nothing here reads the sun: the mark's reach away from it is the shader's (a uniform), so the
 ## hour changing builds nothing (`built` counts the sites built, for the tests and the proof).
 ## A map without an authored terrain (a GLB map) has no heights to lay a dab on and gets none.
-## The cost (card painter-terrain-dabcost) is the patches: a large body's covers a few hundred
+## The cost is the patches: a large body's covers a few hundred
 ## cells. So a sync that builds PARALLEL_MIN sites or more (a level load, an edit under several
 ## bodies) builds them on the WorkerThreadPool, and several changed cells put their arrays
 ## together there too: each job reads only its own arguments and writes only its own Array, the

@@ -1,8 +1,8 @@
 class_name PainterLife
 extends Node3D
 
-## Life in the painted air (card look-atmosphere, life round 1; board item 115): motes that catch
-## the sun and a morning mist lying on the water, drawn only under Painted in the table view.
+## Life in the painted air: motes that catch the sun and a morning mist lying on the water, drawn
+## only under Painted in the table view.
 ## LevelEnvironmentManager makes one beside the WorldEnvironment on the first Painted draw
 ## (loaded by path, like the PainterScene), places it over the map at each fit (place()) and
 ## draws the hour's amounts at each take (draw()); outside Painted it hides the node.
@@ -15,14 +15,14 @@ extends Node3D
 ## several seconds, fading in and out, and a slow large noise gathers the shown ones into patches,
 ## so the air never holds an even field. The sheet's mote-amount is the share of them that show.
 ##
-## Mist. The spike's ribbons exactly (probes/atmo.gd "life", the look the owner liked; life round
-## 10 kept it over three other designs, removed at merge prep): MIST_MAX broad flat ribbons over the
-## lowest ground samples of the map (a MIST_GRID ray grid over the map's own bounds, mist_grid(),
-## its MIST_LOWS lowest hits, the probe's own random draws), PROBE_HEIGHT over whatever a downward
-## ray first meets, in the hour's haze lifted toward a warm cream (mist_color(),
-## painter_mist_probe.gdshader), raised EDGE_RISE and feathered onto the banks (EDGE_FEATHER). They
-## draw after the water (MIST_PRIORITY). The sheet's mist-amount sets their opacity while the sun
-## stands east of noon, dusk-mist-amount after, so the mist fades with the hour.
+## Mist. The probe's ribbons exactly (tools/render_jobs/probes/atmo.gd "life"): MIST_MAX broad
+## flat ribbons over the lowest ground samples of the map (a MIST_GRID ray grid over the map's own
+## bounds, mist_grid(), its MIST_LOWS lowest hits, the probe's own random draws), PROBE_HEIGHT over
+## whatever a downward ray first meets, in the hour's haze lifted toward a warm cream
+## (mist_color(), painter_mist_probe.gdshader), raised EDGE_RISE and feathered onto the banks
+## (EDGE_FEATHER). They draw after the water (MIST_PRIORITY). The sheet's mist-amount sets their
+## opacity while the sun stands east of noon, dusk-mist-amount after, so the mist fades with the
+## hour.
 ##
 ## Both draw nothing under a perspective camera (the eye view). Motion runs on [member clock],
 ## advanced each frame or pinned by a render job's film (clock_override).
@@ -30,17 +30,17 @@ extends Node3D
 const MOTE_SHADER := "res://painter/shaders/painter_mote.gdshader"
 const MIST_SHADER := "res://painter/shaders/painter_mist_probe.gdshader"
 const NODE_NAME := "PainterLife"
-## Motes per square meter of the map, and the fewest and most laid. Life round 3: a fixed 360
-## over an 88 m map left one or two in the home view (about 400 m2 of ground); the probe's 0.12
-## per m2, all shown, read as "a bit intense" (owner, 2026-12-01). 0.13 thinned by the sheet's
-## share and the patches shows about half the probe's.
+## Motes per square meter of the map, and the fewest and most laid. A fixed 360 over an 88 m map
+## leaves one or two in the home view (about 400 m2 of ground); the probe's 0.12 per m2, all
+## shown, reads as a bit intense. 0.13 thinned by the sheet's share and the patches shows about
+## half the probe's.
 const MOTE_DENSITY := 0.13
 const MOTE_MIN := 200
 const MOTE_MAX := 6000
 ## A mote's height band above the ground, meters.
 const MOTE_LOW := 0.2
 const MOTE_HIGH := 2.2
-## The spike's mist: the most ribbons, the ray grid over the map (cells per side), how many of its
+## The probe's mist: the most ribbons, the ray grid over the map (cells per side), how many of its
 ## lowest hits the ribbons spread over, their height over a ray's first hit (meters) and the
 ## ray's reach above and below the low sample.
 const MIST_MAX := 18
@@ -56,26 +56,26 @@ const MIST_CULL_MARGIN := 200.0
 const PROBE_HEIGHT := 0.35
 const MIST_RAY_UP := 4.0
 const MIST_RAY_DOWN := 0.5
-## How far the mist's color is mixed from the hour's haze toward white (the spike's 0.55), the
-## opacity per unit of the sheet's amount (the spike's 0.5 at the morning's 0.64), and the most of
+## How far the mist's color is mixed from the hour's haze toward white (the probe's 0.55), the
+## opacity per unit of the sheet's amount (the probe's 0.5 at the morning's 0.64), and the most of
 ## the amount the sheet can ask for.
 const MIST_LIFT := 0.55
 const MIST_OPACITY := 0.5 / 0.64
 const MIST_MAX_AMOUNT := 0.8
-## Life round 11 (the critic: a faint lilac cast at 7:00): the lifted haze taken MIST_WARM of the
-## way on to a cream white, so the mist stays luminous and warm and never leans lilac or gray.
+## The lifted haze is taken MIST_WARM of the way on to a cream white (the haze alone casts a faint
+## lilac at 7:00), so the mist stays luminous and warm and never leans lilac or gray.
 const MIST_CREAM := Color(1.0, 0.97, 0.86)
 const MIST_WARM := 0.6
-## The ribbons' edge on the banks (life round 11's B, the owner's pick on board item 124: "feathers
-## onto the bank"): EDGE_RISE meters higher, faded out over EDGE_FEATHER meters of depth as the
-## ground behind them comes up to meet them, so the mist spills a meter or three onto the banks and
-## thins where they rise. Flat and unfeathered, the bank cut each ribbon in a hard line.
+## The ribbons' edge on the banks (feathered onto the bank): EDGE_RISE meters higher, faded out
+## over EDGE_FEATHER meters of depth as the ground behind them comes up to meet them, so the mist
+## spills a meter or three onto the banks and thins where they rise. Flat and unfeathered, the
+## bank would cut each ribbon in a hard line.
 const EDGE_RISE := 0.5
 const EDGE_FEATHER := 1.4
 ## The mist's render priority: after the water (priority 0). The water is drawn per 32-cell tile,
 ## each its own transparent instance sorted against the one ribbon MultiMesh, so at priority 0 every
-## tile nearer the camera than the ribbons' center drew over them and cut the mist in a straight
-## line at the tile's seam (look-atmosphere-2, the owner's "sharp edges" in board item 123).
+## tile nearer the camera than the ribbons' center would draw over them and cut the mist in a
+## straight line at the tile's seam.
 const MIST_PRIORITY := 1
 ## The clock wraps here (seconds), so the shaders' float time keeps its precision.
 const CLOCK_WRAP := 3600.0
@@ -213,7 +213,7 @@ func _place_now() -> bool:
 	motes.instance_count = count
 	var hits := 0
 	# The ground rays pass through the water (a zone is on no layer), so a mote over a pond is
-	# lifted onto its surface: under it, it would never show (life round 9).
+	# lifted onto its surface: under it, it would never show.
 	var waters := water_boxes(get_tree().current_scene)
 	for i in count:
 		var x := rng.randf_range(bounds.position.x, bounds.end.x)
@@ -278,7 +278,7 @@ static func _water_top(waters: Array[AABB], x: float, z: float, y: float) -> flo
 ## row by row along x, over SPAN of the map's half-extent about its center. Pure.
 static func mist_grid(map_bounds: AABB) -> PackedVector2Array:
 	# The probe's 44 m half-square on its 91.44 m (300 ft) map, kept as a share of any map's
-	# half-extent so the probe's look stays (life round 8: its map's bounds are +-45.72, not +-44).
+	# half-extent so the probe's look stays (its map's bounds are +-45.72, not +-44).
 	# Center and half are snapped to a millimeter, so on the probe's map the grid is its grid,
 	# value for value, and each t stays in double precision as the probe took it.
 	const SPAN := 44.0 / 45.72
@@ -298,7 +298,7 @@ static func mist_grid(map_bounds: AABB) -> PackedVector2Array:
 
 
 # The probe's mist ribbons, its code as it is (tools/render_jobs/probes/atmo.gd Rig
-# _sample_ground() and _build_life(), life round 7) on the map's own grid (mist_grid(), round 8):
+# _sample_ground() and _build_life()) on the map's own grid (mist_grid()):
 # rays from 400 m down to -400 m on layer 1, their MIST_LOWS lowest hits, MIST_MAX ribbons spread
 # evenly over them (neighbors a grid cell apart, so they overlap), each PROBE_HEIGHT over the
 # first thing a short downward ray meets there (bodies and areas of every layer). The random draws

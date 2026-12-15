@@ -2,10 +2,10 @@ class_name PainterPathPresence
 extends RefCounted
 
 ## Which painted surfaces of a map document are painted anywhere, kept up to date without a pass
-## over every sample (card painter-wall-path): PainterGroundPaths.bind needs the slot weight planes
-## only when two or more path slots are painted; with one or none it binds `path_only` alone, and
-## learning which slots those are cost a GDScript pass over every sample's four entries on every
-## frame of a path stroke (42 ms at 320 ft).
+## over every sample: PainterGroundPaths.bind needs the slot weight planes only when two or more
+## path slots are painted; with one or none it binds `path_only` alone, and learning which slots
+## those are would cost a GDScript pass over every sample's four entries on every frame of a path
+## stroke (42 ms at 320 ft).
 ##
 ## The model. `counts[j]` is the number of (sample, entry) pairs whose index byte is j and whose
 ## weight byte is above 0 (index bytes 0..255; an index past the document's slots counts but maps
@@ -16,7 +16,7 @@ extends RefCounted
 ## copy, so a map with little paint counts little. The answer equals the pass it replaces exactly:
 ## the same pairs counted, by any writer, since every byte that changed is in a span.
 ##
-## The spans an update found are handed on (card painter-path-many): the path slot map
+## The spans an update found are handed on: the path slot map
 ## (PainterPathSlotMap, `slot_map` here) redoes its weight planes, blur and slot bytes over those
 ## rows alone. `updates` counts the updates, so the slot map knows whether it saw every one.
 

@@ -1,11 +1,11 @@
 class_name PainterOcclusion
 extends RefCounted
 
-## The painted ground's contact occlusion (card painter-grounding; painter.md "Grounding").
+## The painted ground's contact occlusion (painter.md "Grounding").
 ##
 ## The sun's shadow darkens the ground only along the sun's direction, so under a crown, round a
-## trunk, a rock, a wall or a token's feet the ground stayed as bright as the open meadow and
-## everything read as set on top of the landscape. This host writes the footprints of what
+## trunk, a rock, a wall or a token's feet the ground would stay as bright as the open meadow and
+## everything would read as set on top of the landscape. This host writes the footprints of what
 ## stands on the ground into a small field the painted ground shader reads with one fetch:
 ##   r  POOL, the broad shade under and round a crown, a bush, a rock, a house;
 ##   g  CORE, the tight seam at a trunk's foot, a rock's or a wall's base (a soil tone).
@@ -15,31 +15,30 @@ extends RefCounted
 ## footprint's nominal edge (`cover`), the texels take the maximum. The shader thresholds it
 ## through the ground's own brush noise, so a pool is a flat stroke-edged shape in the ground's
 ## deeper shade, not a blur (the painter's ground is flat shapes with firm wandering edges).
-## The pool shows ONLY where the ground is in shade (card painter-tree-ground): what stands on the
-## ground shuts out the sky, not the sun, so the pool deepens each cast shadow at its root and the
-## sunlit ground beside a trunk stays lit (a pool there, centered on the trunk while the shadow ran
-## away from the sun, read as a second light). The seam stays in the sun too, lighter, and the
-## shader reads the field a little toward the sun so the seam leans to the shadow's side.
-## Every pool follows its thing's own shape (card painter-pool-shapes): a crown's disc, also for the
+## The pool shows ONLY where the ground is in shade: what stands on the ground shuts out the sky,
+## not the sun, so the pool deepens each cast shadow at its root and the sunlit ground beside a
+## trunk stays lit (a pool there, centered on the trunk while the shadow runs away from the sun,
+## reads as a second light). The seam stays in the sun too, lighter, and the shader reads the field
+## a little toward the sun so the seam leans to the shadow's side.
+## Every pool follows its thing's own shape: a crown's disc, also for the
 ## trees the painter does not grow (acacia, palm, dead tree: scatter solids by their bark); a rock's
 ## or a log's rounded box; a building's own plan (PainterFootprint: its walls' feet, never its yard
 ## or its roof's overhang) as a rounded rectangle whose reach grows with its size and height. The
 ## yard's skirt and path (painter_yard_ground) read the field too, so the shade at a wall's foot
 ## shows through the wash laid over it.
-## A scatter solid's footprint is each of its BODIES' own (card painter-rocks-forms): a mesh of
-## three stones is three islands (`islands`: stones side by side stay apart though their boxes
-## overlap, only a body mostly inside another is part of it, `nested`), each with a seam and a
-## pool no wider than itself (`solid_reach`), so a scatter of stones is small marks at the
-## stones, not one oval three times the stones' size. A solid's
-## footprint also carries the height of its foot (b, a: the foot's height times a weight, and the
-## weight, one over its vertical reach), and the ground shows the mark only within that reach of the
-## foot: the field is a plan view, and under stones at a cliff's edge the mark ran down the wall. A
-## footprint too small for the field to hold (under half a texel) is not drawn at all: its cast
-## shadow and its darker foot ground it.
+## A scatter solid's footprint is each of its BODIES' own: a mesh of three stones is three islands
+## (`islands`: stones side by side stay apart though their boxes overlap, only a body mostly inside
+## another is part of it, `nested`), each with a seam and a pool no wider than itself
+## (`solid_reach`), so a scatter of stones is small marks at the stones, not one oval three times
+## the stones' size. A solid's footprint also carries the height of its foot (b, a: the foot's
+## height times a weight, and the weight, one over its vertical reach), and the ground shows the
+## mark only within that reach of the foot: the field is a plan view, and under stones at a
+## cliff's edge the mark would run down the wall. A footprint too small for the field to hold
+## (under half a texel) is not drawn at all: its cast shadow and its darker foot ground it.
 ## On an authored terrain only structures and tokens write into the field: every scatter body and
 ## a tree's trunk is a site (PainterSites, a dab of its own foot), and a crown and a bush leave
-## nothing, grounded by their cast shadows (cards painter-terrain-contact, painter-trunk-contact,
-## painter-bush-contact). The pools and seams of trees, bushes and larger bodies are a GLB map's.
+## nothing, grounded by their cast shadows. The pools and seams of trees, bushes and larger bodies
+## are a GLB map's.
 ## Tokens are the only moving things: their feet discs go in a small uniform array refreshed
 ## when one moved (one pass over the token group a frame, no field rebuild).
 ## Base gradients (the second half of the look): a trunk, a rock or a log is a step darker over
@@ -48,8 +47,8 @@ extends RefCounted
 ##
 ## MANAGED BY: PainterSurfaces (painter/painter_surfaces.gd). Classic never loads this file.
 
-## Meters a field texel covers (0.5 until card painter-rocks-forms: a stone's own mark is about
-## half a meter across, which a half-meter texel cannot place or keep apart from its neighbor's).
+## Meters a field texel covers (a stone's own mark is about half a meter across, which a
+## half-meter texel cannot place or keep apart from its neighbor's).
 const TEXEL_M := 0.25
 ## The field's channels: the pool, the seam, the foot's height times its weight, the weight.
 const CHANNELS := 4
@@ -70,7 +69,7 @@ const FULL_SHARE := 0.3
 ## A footprint (a mark) is an Array of floats, sorted as such: its shape (DISC or BOX), a disc's
 ## channel, world x and z, a box's turn and half extents, the pool's reach (a disc's radius), the
 ## seam's reach, the corners' rounding and the foot (its height times its weight, the weight).
-## A small stone is no footprint (card painter-terrain-dabs; PainterSites has the model): a mark
+## A small stone is no footprint (PainterSites has the model): a mark
 ## its size is a texel or two of this field, so it is a SITE instead, a few flat triangles on the
 ## ground under it (PainterDabs, synced after every rebuild of the field).
 const DISC := 0.0
@@ -78,19 +77,19 @@ const BOX := 1.0
 const MAX_TOKENS := 32
 ## Meters of empty field kept round the map's extent. The shader samples the field with a clamped
 ## edge, so a footprint cut by the field's last row (a tree near the map's edge) would be repeated
-## outward as a thin dark streak running off the map (card painter-trunk-streak); the margin holds
+## outward as a thin dark streak running off the map; the margin holds
 ## every footprint whole (a big crown's disc reaches about 4 m) and leaves the edge row empty.
 const EDGE_PAD_M := 8.0
 ## A scatter solid taller than this (meters) and than TREE_SLENDER of its crown's half width is a
 ## tree (a dead tree carries no leaf surface to tell it by): a crown's disc, not a box.
 const TREE_M := 2.0
 const TREE_SLENDER := 1.6
-## The seam at a building's walls (meters past them): 0.3 read as nothing at zoom 16 through the
-## yard's wash (card painter-tree-ground).
+## The seam at a building's walls (meters past them): 0.3 reads as nothing at zoom 16 through the
+## yard's wash.
 const WALL_SEAM_M := 0.45
 ## A trunk's seam: TRUNK_SEAM_M plus TRUNK_SEAM_K of the tree's height (meters, its nominal
-## radius). It shows in the sun too, so it is a small dab at the foot; at 0.55 m + 5 % it was a
-## meter-wide disc that read as a gray plate beside the trunk (card painter-tree-ground).
+## radius). It shows in the sun too, so it is a small dab at the foot; at 0.55 m + 5 % it is a
+## meter-wide disc that reads as a gray plate beside the trunk.
 const TRUNK_SEAM_M := 0.3
 const TRUNK_SEAM_K := 0.025
 ## A tree whose trunk is not known (PainterTreePack's "foot", PainterBodies.trunk_of) takes
@@ -660,7 +659,7 @@ func _solid(
 		return
 	# The ground a bedded stone stands on lies between its underside and about its middle: the
 	# mark shows within half the body's height and its seam's reach of that. (With the body's
-	# width added it still ran half a meter down the wall under stones on a ledge.)
+	# width added it would still run half a meter down the wall under stones on a ledge.)
 	var up := 0.5 * half3.y + reach.x
 	var foot := Vector2((c.y - 0.5 * half3.y) / up, 1.0 / up)
 	marks.append(box(c.x, c.z, yaw, half, Vector2(reach.y, reach.x), corner, foot))
@@ -679,11 +678,11 @@ static func solid_reach(half: Vector2) -> Vector2:
 ## A tree, as the painted trees' (_add_trees), its trunk's foot at `foot` of radius `trunk_r`
 ## (meters; 0 when unknown), its crown's middle at `crown`. On an authored terrain the foot is a
 ## site under the one contact rule (PainterSites.trunk: the trunk's disc grown by a sliver, a third
-## of it away from the sun) and the tree writes NOTHING into the field: the crown's pool is gone
-## (card painter-trunk-contact: the cast shadow grounds the tree, and the pool showed only as a
-## deeper oval inside the shade, detached from the trunk under a low sun). On a GLB map, which has
-## no heightfield to lay a dab on, it keeps the field's pool (a disc under the crown's projection,
-## centered halfway from the foot to the crown's middle) and the seam disc at the foot.
+## of it away from the sun) and the tree writes NOTHING into the field: the cast shadow grounds
+## the tree, and a crown pool would show only as a deeper oval inside the shade, detached from the
+## trunk under a low sun. On a GLB map, which has no heightfield to lay a dab on, it keeps the
+## field's pool (a disc under the crown's projection, centered halfway from the foot to the
+## crown's middle) and the seam disc at the foot.
 func _tree(
 	marks: Array,
 	sites: Array,
@@ -704,9 +703,9 @@ func _tree(
 
 
 ## A painted bush whose plan's middle is at world (x, z), `half` meters across its wider half. On an
-## authored terrain it writes NOTHING into the field and is no site (card painter-bush-contact: the
-## pool, its own disc grown a third, read as a ring round the bush in its shade, and the bush has
-## no stem to mark; its own cast shadow grounds it, as a boulder's and a tree's do). On a GLB map
+## authored terrain it writes NOTHING into the field and is no site (a pool, its own disc grown a
+## third, would read as a ring round the bush in its shade, and the bush has no stem to mark; its
+## own cast shadow grounds it, as a boulder's and a tree's do). On a GLB map
 ## it keeps that pool and a seam disc just inside its plan.
 func _bush(marks: Array, x: float, z: float, half: float) -> void:
 	if all_sites:

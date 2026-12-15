@@ -1,11 +1,11 @@
 class_name PainterGlbMap
 extends RefCounted
 
-## The painted look's host for a Blender-made map.glb (docs/systems/painter.md "GLB maps"; card
-## painter-glb-parity): the ground meshes, scatter, trees and props that PainterSurfaces does not
-## reach through AuthoredTerrain and AuthoredScatter. PainterSurfaces owns one (made by path on the
-## first painted map, so a Classic start-up never compiles it) and calls paint() with every painted
-## map and look change, retone() with a new mood or sun, and release() when the look leaves Painted.
+## The painted look's host for a Blender-made map.glb (docs/systems/painter.md "GLB maps"): the
+## ground meshes, scatter, trees and props that PainterSurfaces does not reach through
+## AuthoredTerrain and AuthoredScatter. PainterSurfaces owns one (made by path on the first painted
+## map, so a Classic start-up never compiles it) and calls paint() with every painted map and look
+## change, retone() with a new mood or sun, and release() when the look leaves Painted.
 ##
 ## What it does, by what a node is (an explicit tt_paint_role or tt_ground extra first,
 ## ASSET_PIPELINE.md "Painter roles"; else by name, meta and shape):

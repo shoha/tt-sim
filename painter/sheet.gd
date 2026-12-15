@@ -3,9 +3,9 @@ extends RefCounted
 
 ## The painted look's sheet: the tones of every mood, keyed by the sun's height (docs/systems/
 ## painter.md). Pure functions over plain data, no scene tree; the scene host (PainterScene) and
-## the tests read it, later cards' ground, plant and building painters will too.
+## the tests read it, and so do the ground, plant and building painters.
 ##
-## The model. A sheet is text in the painter spike's dialect (comments /* */, `name: value;`
+## The model. A sheet is text in the painter's own dialect (comments /* */, `name: value;`
 ## declarations, colors as `oklch(L C H)` or `#rrggbb`, `var(--token)` references):
 ##   sheet := ( ":world" "{" decl* "}" | "@mood" name "{" world? key* "}" )*
 ##   key   := "@key" (high | low | night) elevation-degrees "{" decl* "}"
@@ -14,11 +14,11 @@ extends RefCounted
 ## blends the two keyframes either side of the level's sun elevation (smoothstep in elevation,
 ## then OKLCH by the short way round the hue circle), and holds the end keyframes past their
 ## elevations. The sun's DIRECTION is never in the sheet: the level's time of day or manual sun
-## sets it, and the painter only reads its elevation (owner, 2026-11-12).
+## sets it, and the painter only reads its elevation.
 ##
-## Tones were tuned for one sun per mood in the spike and broke at other suns (cold front walls,
-## magenta roofs at a low sun), so a mood needs all three keyframes; a mood in HIGH_ONLY would be
-## allowed one `high` keyframe and hold it at every sun (none is, since card A1b).
+## Tones tuned for one sun per mood break at other suns (cold front walls, magenta roofs at a low
+## sun), so a mood needs all three keyframes; a mood in HIGH_ONLY would be allowed one `high`
+## keyframe and hold it at every sun (none is).
 ##
 ## Defaults. A keyframe must set every COLOR_ROLES and NUMBER_PROPS entry. The DEFAULT_ROLES and
 ## DEFAULT_NUMBERS (the ground's and the plants' extra tones, the tone ramp, the thinning) may
@@ -27,11 +27,10 @@ extends RefCounted
 
 ## The moods a sheet must define (RenderStyle maps the environment presets onto them).
 const MOODS: Array[String] = ["summer", "dusk", "grimdark", "winter", "autumn"]
-## Moods allowed a single `high` keyframe until their own look card (the lint's allow-list).
+## Moods allowed a single `high` keyframe (the lint's allow-list; empty).
 const HIGH_ONLY: Array[String] = []
 ## Keyframe names, lowest sun first. `blue` (the blue hour at the horizon) and `dusk` (the last of
-## the sun, held from the low key) are optional (card look-dusk-night): a mood without them blends
-## low into night.
+## the sun, held from the low key) are optional: a mood without them blends low into night.
 const KEYS: Array[String] = ["night", "blue", "dusk", "low", "high"]
 ## The keyframes every mood must set.
 const REQUIRED_KEYS: Array[String] = ["night", "low", "high"]
@@ -39,7 +38,7 @@ const REQUIRED_KEYS: Array[String] = ["night", "low", "high"]
 ## dusk key holds the low key's grade, the blue key is the night's palette before the moon).
 const INHERITS: Dictionary = {"dusk": "low", "blue": "night"}
 ## Color roles every keyframe sets. The environment uses sun, sky, horizon, ambient and haze;
-## the rest are the tones later cards paint the ground, plants, trees and roofs with.
+## the rest are the tones the ground, plants, trees and roofs are painted with.
 const COLOR_ROLES: Array[String] = [
 	"sun",
 	"sky",
@@ -134,19 +133,18 @@ const DEFAULT_ROLES: Array[String] = [
 ## shade goes the short way through red to maroon); and the share of the mood's lit-lift and
 ## lit-pull every building role takes (building-lit: a pale wall under the full lift is white);
 ## and how much of a roof lies under snow (roof-snow, 0 to 1, in the drift role's color).
-## The biome tones derived from a keyframed role (PainterGroundRoles.DERIVED, card
-## painter-coverage): per name a target hue (degrees), a chroma factor and a lightness shift, so
-## a dry biome's straw, an ash ground and a baked earth follow the mood and the sun the role they
-## come from follows: dry- from `ground`, drygrass- from `grass`, ash- from `stone`, earth- from
-## `path`.
+## The biome tones derived from a keyframed role (PainterGroundRoles.DERIVED): per name a target
+## hue (degrees), a chroma factor and a lightness shift, so a dry biome's straw, an ash ground and
+## a baked earth follow the mood and the sun the role they come from follows: dry- from `ground`,
+## drygrass- from `grass`, ash- from `stone`, earth- from `path`.
 ## The ground's path surfaces and cliff stone (PainterGroundPaths): how far a path surface's own
 ## measured color moves the path tone (path-own, 0 to 1); the cliff stone's hue turn from
 ## `stone` (cliff-turn, degrees), chroma factor and lightness shift (cliff-chroma, cliff-lift), the
 ## share of the ground's shade pull its shade takes and how much less deep it is (cliff-pull,
 ## cliff-shade-lift), the light on a cliff's top edge and the dark at its foot (cliff-edge, a
-## value step) and the faces' bands (cliff-strata, 0 to 1). The polish (painter-ground-polish):
-## the share of the bare rock's own chroma and hue a mood's cliff takes over its stone's (cliff-own,
-## 0 to 1: winter's, whose blue stone painted a badlands tier blue), the snow cap on a cliff's lip
+## value step) and the faces' bands (cliff-strata, 0 to 1). The polish: the share of the bare
+## rock's own chroma and hue a mood's cliff takes over its stone's (cliff-own, 0 to 1: winter's,
+## whose blue stone would paint a badlands tier blue), the snow cap on a cliff's lip
 ## (cliff-snow, 0 to 1), how far its foot and its lit face go to its shade color (cliff-foot,
 ## cliff-face) and the lip's gold tint (cliff-warm); a path under snow lifted toward the snow and
 ## dusted at its edge (path-dust, 0 to 1). The meadow's swathes (PainterMeadowSwathes): the share

@@ -1,15 +1,15 @@
 class_name PainterBankMap
 extends RefCounted
 
-## Where a graded path moved the ground, for the painted ground's earth banks (card look-banks,
-## round 3; docs/systems/painter.md "Earth banks"): an R8 texture on the zone map's grid (the
+## Where a graded path moved the ground, for the painted ground's earth banks
+## (docs/systems/painter.md "Earth banks"): an R8 texture on the zone map's grid (the
 ## document's samples), 1 over a path's grade (its tread and its shoulder: the half width plus
 ## SHOULDER_M, the derive's PATH_SHOULDER, and MARGIN_M more for the shading field's blur), fading
 ## to 0 past it. painter_ground.gdshader paints ground that would be rock as earth only where it
 ## reads past a half: the cut and the fill a path made, never a riser, a cliff or a gorge wall that
-## a painted road merely runs beside. (Round 2 inferred the bank from its steepness and a path share
-## nearby; a dirt road painted along a tier's foot defeated that, and no threshold of the steepness
-## kept both the riser rock and the path's cut earth.)
+## a painted road merely runs beside. (Inferring the bank from its steepness and a path share
+## nearby fails: a dirt road painted along a tier's foot defeats it, and no threshold of the
+## steepness keeps both the riser rock and the path's cut earth.)
 ##
 ## The paths are the terrain document's unmuted path primitives (kind 6, TerraDoc), so only the
 ## terrain core makes banks: with it off a drawn path is a Paint stroke and grades nothing. The mask
@@ -35,8 +35,8 @@ const FADE_M := 0.6
 const STAMP_M := 0.25
 const STAMP_PAINT := 0.3
 ## The sun's elevations (degrees) between which the banks' warm color comes in (bank_warm): under
-## the first the dusk takes the earth's own shade (main's mauve-taupe sat in the light; the kept
-## warm hue was a wine-red, the most saturated mass in frame), by the second the day's.
+## the first the dusk takes the earth's own shade (the warm hue would be a wine-red, the most
+## saturated mass in frame), by the second the day's.
 const WARM_FROM := 2.0
 const WARM_TO := 14.0
 

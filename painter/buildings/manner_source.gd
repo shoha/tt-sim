@@ -5,11 +5,11 @@ extends RefCounted
 ## (PainterMannerHost): the meshes by `<role>_<kind>`, the tag table, the records by tag path and
 ## the building record.
 ##
-## One evaluation (card painter-manner-c). While the painted look is on, StructureGeometry.build_one
-## records them in its own evaluation (`manner_records`) and AuthoredStructures keeps them in its
-## cached parts: of_parts() reads them there, worker-safe, with no second evaluation. A structure
-## built before the look was on (or whose parts left the cache) has none, and evaluate() asks
-## procgen again on a worker (about 65 ms a house), the fallback.
+## One evaluation. While the painted look is on, StructureGeometry.build_one records them in its
+## own evaluation (`manner_records`) and AuthoredStructures keeps them in its cached parts:
+## of_parts() reads them there, worker-safe, with no second evaluation. A structure built before
+## the look was on (or whose parts left the cache) has none, and evaluate() asks procgen again on a
+## worker (about 65 ms a house), the fallback.
 
 
 ## The map document the structures of the running game stand in (the authoring document, else the
@@ -84,7 +84,7 @@ static func of_parts(parts: Dictionary) -> Dictionary:
 
 ## Whether `feed` holds records the hand-drawn manner dresses a mesh by: any kind but the snow tops
 ## (PainterMannerSnow.TOP_KINDS) and the building record. A round hut whose only records are its
-## cone keeps the A3b look and gets only its snow body. Pure.
+## cone keeps the A3b look (docs/systems/painter.md) and gets only its snow body. Pure.
 static func dressable(feed: Dictionary) -> bool:
 	for rec: Dictionary in (feed.get("records", {}) as Dictionary).values():
 		if not PainterMannerSnow.TOP_KINDS.has(str(rec["kind"])):

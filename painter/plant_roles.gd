@@ -5,26 +5,24 @@ extends RefCounted
 ## "Surfaces"): a selector KIND (painter_selector.gdshaderinc) and the sheet role whose ramp it
 ## paints in, or nothing for an asset the Painted look leaves Classic. Pure functions.
 ##
-## The model (the painter spike's rules): the asset's name words say what it is; the palette's
-## flower flag and wind category break ties. Trees stay Classic until the painter grows them
-## (card A2). Grass and flowers are ground cover: thinned in groups (the sheet's keep-*) and
-## casting no shadow of their own. Like the ground's roles this reads names, a first pass: the
-## real data is a catalog category per asset (the plan's "by catalog category").
+## The model: the asset's name words say what it is; the palette's flower flag and wind category
+## break ties. Trees are not drawn here: the painted trees (PainterTrees) draw them. Grass and
+## flowers are ground cover: thinned in groups (the sheet's keep-*) and casting no shadow of their
+## own. Like the ground's roles this reads names; real data would be a catalog category per asset.
 
 const KIND_MASS := 0
 const KIND_GRASS := 1
 const KIND_SOLID := 2
 const KIND_FLOWER := 3
-## A bush, shrub, hedge or fern: a leaf mass painted in the crowns' hand (painter-trees-polish2):
-## lobed domes over a rounded form with a broken outline, toned by the trees' crown ramp
-## (CROWN_TONES). painter-trees-fix: the ferns joined; as a plain leaf mass each frond card kept a
-## quarter of its own normal and read as splayed streaky shards with hard edges, gray-lilac in
-## winter.
+## A bush, shrub, hedge or fern: a leaf mass painted in the crowns' hand: lobed domes over a
+## rounded form with a broken outline, toned by the trees' crown ramp (CROWN_TONES). A fern is one
+## too: as a plain leaf mass each frond card keeps a quarter of its own normal and reads as splayed
+## streaky shards with hard edges, gray-lilac in winter.
 const KIND_CROWN := 4
 ## A structure's baked wall plant (ivy, a window box's leaves; PainterVillage's decor): leaf dabs
 ## laid on the card's own plane, each turned as a small dome so its sunward rim takes the lit step
-## and it tucks darker under its neighbors, in the crowns' ramp (card painter-roofs-ivy: as a
-## solid the ivy read as flat mid-green cut-outs at eye level).
+## and it tucks darker under its neighbors, in the crowns' ramp (as a solid the ivy reads as flat
+## mid-green cut-outs at eye level).
 const KIND_WALL_LEAF := 5
 ## The script whose bush_ramp() tones a KIND_CROWN plant (loaded by path, as PainterSurfaces loads
 ## the painted trees, so a Classic start-up never compiles the trees' code).
@@ -35,7 +33,7 @@ const DRY_GRASS_ROLE := "dry-grass"
 const CACTUS_ROLE := "cactus"
 ## The tone role of wood in a burnt forest (a snag, a log, a stump, a stick): the bark role derived
 ## darker and nearly neutral, so the dead trees read as char against the ash ground, not as honey
-## wood (PainterGroundRoles.DERIVED; painter-loose-ends).
+## wood (PainterGroundRoles.DERIVED).
 const CHARCOAL_ROLE := "charcoal"
 ## [kind, sheet role, words], first match wins (substrings of the asset id, lower case).
 const RULES: Array = [
@@ -69,21 +67,21 @@ const RULES: Array = [
 	[KIND_MASS, "leaf", ["ivy", "moss"]],
 ]
 ## Words of a tree-category asset that is a bush the plant shader paints, not a tree
-## (painter-trees-polish: the core forest's bushes sway as trees, stayed Classic and read summer
-## green in winter and black in grimdark).
+## (the core forest's bushes sway as trees: left Classic they read summer green in winter and
+## black in grimdark).
 const TREE_MASS_WORDS: Array[String] = ["bush", "shrub", "hedge"]
 
 
 ## {"kind", "role", "ground_cover"} for asset `asset_id` of wind category `wind_category`
 ## (WindFoliage: "tree", "grass" or "" for still) and the palette's `flower` flag, or {} when the
 ## Painted look leaves it Classic or the painted trees draw it (trees; a bush is a leaf mass).
-## The words are read in the asset's own name, never its biome's (painter-trees-fix2: every
-## "grassland_meadow_summer_s1/..." asset matched "grass", so a meadow's stones were painted as
-## grass tufts).
+## The words are read in the asset's own name, never its biome's (every
+## "grassland_meadow_summer_s1/..." asset would match "grass", so a meadow's stones would be
+## painted as grass tufts).
 static func of(asset_id: String, wind_category: String, flower: bool = false) -> Dictionary:
 	var id := asset_id.get_file().to_lower()
-	# The desert plants (painter-coverage): a cactus is a solid in a blue green, an agave a rosette
-	# of the same, a dead shrub a mass of sticks; none is a green leaf crown.
+	# The desert plants: a cactus is a solid in a blue green, an agave a rosette of the same, a
+	# dead shrub a mass of sticks; none is a green leaf crown.
 	if id.contains("cactus"):
 		return _entry(KIND_SOLID, CACTUS_ROLE)
 	if id.contains("agave"):

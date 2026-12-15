@@ -1,13 +1,12 @@
 class_name PainterBodies
 extends RefCounted
 
-## What PainterOcclusion reads off a scatter mesh, once per mesh (split out of it, card
-## painter-trunk-contact): its separate BODIES (`islands`: a mesh of three stones is three
-## boxes, stones side by side stay apart though their boxes overlap, only a body mostly inside
-## another is part of it, `nested`), its triangles (`soup`, which PainterSites.feet cuts into a
-## body's plan sections) and, for a scatter tree, its trunk's lowest ring (`trunk_of`: the foot
-## the trunk's contact mark is made from). Pure functions of the mesh; the host keeps the results
-## by the mesh's instance id.
+## What PainterOcclusion reads off a scatter mesh, once per mesh: its separate BODIES (`islands`: a
+## mesh of three stones is three boxes, stones side by side stay apart though their boxes overlap,
+## only a body mostly inside another is part of it, `nested`), its triangles (`soup`, which
+## PainterSites.feet cuts into a body's plan sections) and, for a scatter tree, its trunk's lowest
+## ring (`trunk_of`: the foot the trunk's contact mark is made from). Pure functions of the mesh;
+## the host keeps the results by the mesh's instance id.
 ##
 ## MANAGED BY: PainterOcclusion (painter/painter_occlusion.gd). Classic never loads this file.
 
@@ -97,8 +96,7 @@ static func islands(mesh: Mesh) -> Array[AABB]:
 		return whole
 	# A body that lies mostly inside another's plan is part of it. Stones set side by side stay
 	# apart: their boxes overlap at the corners, and joined on any overlap the core library's
-	# cluster of five was one box again, its mark an oval a meter wide (card
-	# painter-rocks-forms-finish).
+	# cluster of five would be one box, its mark an oval a meter wide.
 	var merged := true
 	while merged:
 		merged = false
