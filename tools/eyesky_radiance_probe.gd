@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Lighting-equivalence probe for the painted eye sky.
 ## Run windowed:
-##   godot --path D:/dev/tabletop/tt-sim --windowed --resolution 960x540 --script res://tools/eyesky_radiance_probe.gd
+##   godot --path D:/dev/tabletop/tt-sim --windowed --resolution 960x540
+##       --script res://tools/eyesky_radiance_probe.gd
 ## Three spheres (diffuse white, rough metal, mirror) with ambient light and reflections coming
 ## only from the sky or background, no lights. For two bases (the shipped clear_day HDRI, and the
 ## default level's flat background color) it renders the plain environment, then the same

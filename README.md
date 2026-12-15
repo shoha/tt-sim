@@ -89,7 +89,7 @@ The full gate, the same checks CI runs, from the repo root (`gdlint` reads `.gdl
 the current directory):
 
 ```
-gdlint autoloads/ scenes/ utils/ resources/ tests/unit/
+gdlint autoloads/ scenes/ utils/ resources/ painter/ themes/ tools/ tests/unit/
 godot --headless --path <repo> --quit-after 1
 godot --headless --path <repo> --script res://tools/gut_shards.gd
 ```

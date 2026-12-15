@@ -3,9 +3,10 @@ extends RefCounted
 ## Render-job probe for the eye rim: stand the eye inside the map edge in front of a real
 ## EyeRim cluster and face it, and report the rim's census.
 ##   {action: "face", nth: 0, dist: 12, pitch: 0, fov: 60}
-##       Enters the eye view, finds the `nth` densest cluster of rim instances (clusters at least 15 m
-##       apart), stands `dist` m inside the edge in front of it and looks at it. Logs the rim's
-##       instance count per asset, the cluster's center and the eye's forward vector (to check the yaw).
+##       Enters the eye view, finds the `nth` densest cluster of rim instances (clusters at least
+##       15 m apart), stands `dist` m inside the edge in front of it and looks at it. Logs the
+##       rim's instance count per asset, the cluster's center and the eye's forward vector (to
+##       check the yaw).
 
 
 static func run(base: Node, step: Dictionary) -> String:
@@ -63,7 +64,10 @@ static func run(base: Node, step: Dictionary) -> String:
 	cc.finish_zoom()
 	var fwd := -gm.camera_node.global_transform.basis.z
 	return (
-		"rim %d instances (%s); cluster at %s y %.2f, stand %s yaw %.0f, camera forward xz (%.2f, %.2f) wanted (%.2f, %.2f)"
+		(
+			"rim %d instances (%s); cluster at %s y %.2f, stand %s yaw %.0f,"
+			+ " camera forward xz (%.2f, %.2f) wanted (%.2f, %.2f)"
+		)
 		% [
 			points.size(), ", ".join(census), str(out), best.y, str(stand), yaw, fwd.x, fwd.z,
 			normal.x, normal.y

@@ -23,8 +23,12 @@ const ROOTS := [
 	"res://resources",
 	"res://painter",
 	"res://themes",
+	"res://tools",
 	"res://tests/unit",
 ]
+## Folders under a root the cap leaves out: git ignores them, so they hold one checkout's own
+## scratch scripts and a file there must not fail another checkout's run.
+const UNTRACKED := ["res://tools/render_jobs/local"]
 ## How many of the largest files the headroom report prints.
 const REPORT_COUNT := 5
 
@@ -44,6 +48,8 @@ static func count_code_lines(text: String) -> int:
 
 ## Every .gd path under a folder, recursively.
 func _collect(dir_path: String, into: PackedStringArray) -> void:
+	if dir_path in UNTRACKED:
+		return
 	var dir := DirAccess.open(dir_path)
 	if dir == null:
 		return
@@ -80,6 +86,16 @@ func test_counts_code_and_not_comments_or_blanks() -> void:
 
 func test_scan_finds_scripts() -> void:
 	assert_gt(_rows.size(), 100, "the scan found the project's scripts")
+
+
+func test_scan_leaves_out_untracked_folders() -> void:
+	var found := PackedStringArray()
+	for row in _rows:
+		var path: String = row[0]
+		for folder: String in UNTRACKED:
+			if path.begins_with(folder + "/"):
+				found.append(path)
+	assert_eq(found.size(), 0, "scanned under an untracked folder: %s" % ", ".join(found))
 
 
 func test_no_script_exceeds_the_code_line_limit() -> void:

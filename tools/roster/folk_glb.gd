@@ -70,7 +70,12 @@ static func encode(
 			}
 		)
 	var document := {
-		"asset": {"version": "2.0", "generator": "tt-sim tools/roster/build_folk.gd", "copyright": copyright},
+		"asset":
+		{
+			"version": "2.0",
+			"generator": "tt-sim tools/roster/build_folk.gd",
+			"copyright": copyright
+		},
 		"extensionsUsed": ["EXT_texture_webp"],
 		"extensionsRequired": ["EXT_texture_webp"],
 		"scene": 0,
@@ -134,7 +139,12 @@ static func _push(bin: PackedByteArray, views: Array, data: PackedByteArray, tar
 
 ## A float accessor over `floats` (3 or 2 per element); returns its accessor index.
 static func _accessor(
-	bin: PackedByteArray, views: Array, accessors: Array, floats: PackedFloat32Array, type: String, bounds: bool
+	bin: PackedByteArray,
+	views: Array,
+	accessors: Array,
+	floats: PackedFloat32Array,
+	type: String,
+	bounds: bool
 ) -> int:
 	var width := 3 if type == "VEC3" else 2
 	var accessor := {

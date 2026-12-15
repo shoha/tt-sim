@@ -224,7 +224,10 @@ func _height_proto(doc: MapDocument, entries: Dictionary) -> void:
 	)
 	print(
 		(
-			"MS| height f32 raw %d zstd %d deflate %d | u16 zstd %d | u16 dx zstd %d deflate %d | u16 dz(row) zstd %d deflate %d"
+			(
+				"MS| height f32 raw %d zstd %d deflate %d | u16 zstd %d | u16 dx zstd %d deflate %d"
+				+ " | u16 dz(row) zstd %d deflate %d"
+			)
 			% [
 				f32.size(),
 				_z(f32),
@@ -445,7 +448,10 @@ func _scatter_proto(map_name: String, doc: MapDocument, entries: Dictionary) -> 
 	var nl := leans.size()
 	print(
 		(
-			"MS| proto %s rows %d | lean <= 30 deg %d (%.1f%%), in range %d (%.1f%%) lean p50 %.2f p99 %.2f max %.2f deg | uniform scale %d (%.1f%%)"
+			(
+				"MS| proto %s rows %d | lean <= 30 deg %d (%.1f%%), in range %d (%.1f%%)"
+				+ " lean p50 %.2f p99 %.2f max %.2f deg | uniform scale %d (%.1f%%)"
+			)
 			% [
 				map_name,
 				rows_total,
@@ -504,7 +510,13 @@ func _alt_archives(
 	map_name: String, entries: Dictionary, col_blobs: Array, json_less: PackedByteArray
 ) -> void:
 	var variants := {
-		"bin scatter": {"scatter.json": null, "props.json": null, "scatter.bin": col_blobs[0], "props.bin": col_blobs[1]},
+		"bin scatter":
+		{
+			"scatter.json": null,
+			"props.json": null,
+			"scatter.bin": col_blobs[0],
+			"props.bin": col_blobs[1]
+		},
 		"bin scatter + u16 height": {
 			"scatter.json": null,
 			"props.json": null,

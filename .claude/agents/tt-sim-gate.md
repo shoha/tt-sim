@@ -20,7 +20,7 @@ Steps, in order, stopping at the first failure:
    directory, and your shell's directory resets between calls, so run exactly this one command
    (it sets the directory itself and works from anywhere; its first word `env` is the one
    command here that is not pre-approved, which is fine):
-   `env -C D:/dev/tabletop/tt-sim gdlint autoloads/ scenes/ utils/ resources/ tests/unit/`
+   `env -C D:/dev/tabletop/tt-sim gdlint autoloads/ scenes/ utils/ resources/ painter/ themes/ tools/ tests/unit/`
    (for a worktree, use its path after `-C`). Never lint by absolute path instead: the repo's
    relaxed limits do not apply then and it reports false failures (2026-11-04: 116).
 2. The lane: the brief names the tree. In the main checkout `D:/dev/tabletop/tt-sim`, or in any

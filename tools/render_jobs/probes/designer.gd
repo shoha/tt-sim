@@ -3,24 +3,28 @@ extends RefCounted
 ## Render-job probe (`call` op) for the biome designer (step S8a in
 ## docs/systems/biome_designer.md).
 ## step.action:
-##   open {library, biome}        opens the designer on that biome (EventBus.biome_designer_requested,
-##                                as the title's picker does); follow it with `wait_ready`.
-##   report                       logs the designer's state: the rules, the selection, what the scatter
-##                                holds, the last regeneration's stats and the budget meter.
+##   open {library, biome}        opens the designer on that biome
+##                                (EventBus.biome_designer_requested, as the title's picker
+##                                does); follow it with `wait_ready`.
+##   report                       logs the designer's state: the rules, the selection, what the
+##                                scatter holds, the last regeneration's stats and the budget
+##                                meter.
 ##   select {rule}                selects a rule ("" for none).
 ##   set {rule, field, value}     one numeric field of a rule through the model (null clears it).
 ##   curve {rule, axis, preset | points}   sets a response curve (a preset name or [[x, y]...]).
 ##   slope_min {rule, degrees}    the band edge.
-##   ground {field, surface}      a ground surface of the biome (the map is rebuilt from its document).
+##   ground {field, surface}      a ground surface of the biome (the map is rebuilt from its
+##                                document).
 ##   add_ref {rule, ref}, remove_rule {rule}, add_rule {role}, undo, redo.
 ##   debounce {seconds}           the session's debounce (0 to time an edit without it).
 ##   edit_timed {rule, field, value}   `set` that also notes the time, so `stats` reports it.
-##   stats                        logs the last edit's timing (compile, serve, request, regen, total).
+##   stats                        logs the last edit's timing (compile, serve, request, regen,
+##                                total).
 ##   full                         regenerates every rule of the biome (the cost to compare against).
 ##   cancel                       cancels the regeneration under way.
 ##   pick {at: [x, z]}            logs the rule of the plant nearest that ground point.
-##   click_rule {rule}            clicks (the host's pick_at) the middle of the first plant of that rule
-##                                on the map, and logs the rule it selected.
+##   click_rule {rule}            clicks (the host's pick_at) the middle of the first plant of
+##                                that rule on the map, and logs the rule it selected.
 ##   save_check                   logs what Save would do (writable, dirty, errors).
 ##   picker                       shows the title's "Design a biome" sheet over the game.
 ##   press {name, under}          presses the button called `name` (inside the node `under`).
@@ -111,7 +115,9 @@ static func run(base: Node, step: Dictionary) -> String:
 					model.folder.path_join("biomes").path_join(model.biome_id + ".json")
 				)
 			)
-			var relative := String((on_disk as Dictionary).get("thumbnail", "")) if on_disk is Dictionary else ""
+			var relative := ""
+			if on_disk is Dictionary:
+				relative = String((on_disk as Dictionary).get("thumbnail", ""))
 			var bytes := FileAccess.get_file_as_bytes(model.folder.path_join(relative))
 			return (
 				"thumbnail the biome-def on disk names '%s': %d bytes, verdict '%s', dirty %s"

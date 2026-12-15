@@ -3,19 +3,24 @@ extends RefCounted
 ## Render-job probe (`call` op) for build hitches (docs/PERFORMANCE.md "Build hitches, round 1").
 ## It measures what a player feels: the worst frames while an edit lands, not the mean.
 ## step.action:
-##   rec {mode: begin|end, name}   a frame recorder (every frame's wall time, vsync off): `end` logs the
-##                                 frame count, total, the worst six frames, how many exceed 33 ms and the
-##                                 "jank" (the sum of the milliseconds past 16.7 ms)
+##   rec {mode: begin|end, name}   a frame recorder (every frame's wall time, vsync off): `end`
+##                                 logs the frame count, total, the worst six frames, how many
+##                                 exceed 33 ms and the "jank" (the sum of the milliseconds past
+##                                 16.7 ms)
 ##   place {count, per_frame, lots}  adds `count` structures through the editor, `per_frame` a frame
 ##                                 (the way a player places them, never flushed), and logs each add
-##   split                         the cost of making a structure node from the cached builds, by part
-##   dress {id, kit, wealth, density, ground}  one Dress call, timed; no flush (the layer bakes in its
-##                                 own frames, as in play)
+##   split                         the cost of making a structure node from the cached builds, by
+##                                 part
+##   dress {id, kit, wealth, density, ground}  one Dress call, timed; no flush (the layer bakes
+##                                 in its own frames, as in play)
 ##   redress / clear {id}          the Re-dress and Clear buttons, timed the same way
-##   paint_split {id}              the phases of laying and taking back settlement `id`'s ground strokes
-##                                 (dab, finish, apply, ground update, scatter), put back afterwards
-##   info                          the decor info a structure refresh reads, by part (old and new count)
-##   save / cleanup                writes the open map as the test level `_hitches_load` / deletes it
+##   paint_split {id}              the phases of laying and taking back settlement `id`'s ground
+##                                 strokes (dab, finish, apply, ground update, scatter), put back
+##                                 afterwards
+##   info                          the decor info a structure refresh reads, by part (old and new
+##                                 count)
+##   save / cleanup                writes the open map as the test level `_hitches_load` /
+##                                 deletes it
 ## Every action returns the line the job log prints.
 
 const STRUCT := preload("res://tools/render_jobs/probes/structures.gd")
@@ -71,7 +76,10 @@ class Rec:
 		if not late.is_empty():
 			worst.append("at " + " ".join(late))
 		return (
-			"hitch %s (from f%d) | frames %d total %.0f ms | median %.1f | worst [%s] | over 25 ms: %d | over 33 ms: %d | jank %.0f ms"
+			(
+				"hitch %s (from f%d) | frames %d total %.0f ms | median %.1f | worst [%s]"
+				+ " | over 25 ms: %d | over 33 ms: %d | jank %.0f ms"
+			)
 			% [
 				label,
 				first_frame,
@@ -433,7 +441,14 @@ static func _paint_split(editor: AuthoringEditor, step: Dictionary) -> String:
 		if not diffs[k].is_empty():
 			editor.apply_surface_diff(diffs[k], false)
 	# Taking back.
-	var un := {"replay": 0, "capture": 0, "remove_total": 0, "apply_diff": 0, "update_ground": 0, "scatter": 0}
+	var un := {
+		"replay": 0,
+		"capture": 0,
+		"remove_total": 0,
+		"apply_diff": 0,
+		"update_ground": 0,
+		"scatter": 0
+	}
 	t = Time.get_ticks_usec()
 	SettlementUnpaint._replay(doc, strokes)
 	un.replay = Time.get_ticks_usec() - t

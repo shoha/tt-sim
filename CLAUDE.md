@@ -76,7 +76,7 @@ not just files touched in the current change — a lint regression can live in a
 an earlier session and will still fail CI and block a release:
 
 ```
-gdlint autoloads/ scenes/ utils/ resources/ tests/unit/
+gdlint autoloads/ scenes/ utils/ resources/ painter/ themes/ tools/ tests/unit/
 godot --headless --path D:/dev/tabletop/tt-sim --quit-after 1
 godot --headless --path D:/dev/tabletop/tt-sim --script res://tools/gut_shards.gd
 ```

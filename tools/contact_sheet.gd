@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Contact-sheet maker for render-job captures. Headless:
-##   godot --headless --path D:/dev/tabletop/tt-sim --script res://tools/contact_sheet.gd -- <out.png> <cols> <tile_width> <in1.png> <in2.png> ...
+##   godot --headless --path D:/dev/tabletop/tt-sim --script res://tools/contact_sheet.gd --
+##       <out.png> <cols> <tile_width> <in1.png> <in2.png> ...
 ## Tiles the inputs left to right, top to bottom, each scaled to tile_width, 4 px apart.
 
 
@@ -37,5 +38,10 @@ func _initialize() -> void:
 		var at := Vector2i((i % cols) * (tile_w + 4), (i / cols) * (tile_h + 4))
 		sheet.blit_rect(images[i], Rect2i(0, 0, tile_w, tile_h), at)
 	sheet.save_png(out)
-	print("SHEET| %s %dx%d from %d tiles" % [out, sheet.get_width(), sheet.get_height(), images.size()])
+	print(
+		(
+			"SHEET| %s %dx%d from %d tiles"
+			% [out, sheet.get_width(), sheet.get_height(), images.size()]
+		)
+	)
 	quit(0)

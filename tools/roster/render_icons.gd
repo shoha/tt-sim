@@ -118,7 +118,8 @@ func _fit(camera: Camera3D, model: Node3D) -> void:
 	var half_up := 0.0
 	var half_right := 0.0
 	for corner in 8:
-		var offset := (low + (high - low) * Vector3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1)) - center
+		var unit := Vector3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1)
+		var offset := (low + (high - low) * unit) - center
 		half_up = maxf(half_up, absf(offset.dot(up)))
 		half_right = maxf(half_right, absf(offset.dot(right)))
 	camera.size = maxf(half_up, half_right) * 2.0 * MARGIN

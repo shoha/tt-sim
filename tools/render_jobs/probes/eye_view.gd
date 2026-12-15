@@ -2,19 +2,22 @@ extends RefCounted
 
 ## Render-job probe for the eye view. Steps (`op: call`, script this file):
 ##   {action: "enter", at: [x, z], yaw, pitch, fov, via_key}
-##                             step into the eye view (CameraController.set_view_mode, or the F9 key
-##                             handler with `via_key`), optionally standing at world XZ `at`, at once,
-##                             with yaw / pitch / lens (fov) set and the lens eased onto its target
+##                             step into the eye view (CameraController.set_view_mode, or the F9
+##                             key handler with `via_key`), optionally standing at world XZ `at`,
+##                             at once, with yaw / pitch / lens (fov) set and the lens eased onto
+##                             its target
 ##   {action: "leave"}         back to the orbit view
 ##   {action: "pose", yaw, pitch, fov}   the same pose arguments, without a mode change
 ##   {action: "state"}         one line: mode, foot, eye position, yaw, pitch, fov, camera near/far
 ##   {action: "walk", name, dir, seconds, fps, every, width, events: [...]}
-##                             a fixed-rate scripted walk: the events below run on their frames, and the
-##                             foot, eye height, speed and grab error are written per frame to
-##                             <dir>/<name>_report.txt (a frame is saved every `every` frames, `width`
-##                             px wide, default 0: none). The job must `wait` seconds + 0.5 afterwards.
+##                             a fixed-rate scripted walk: the events below run on their frames,
+##                             and the foot, eye height, speed and grab error are written per
+##                             frame to <dir>/<name>_report.txt (a frame is saved every `every`
+##                             frames, `width` px wide, default 0: none). The job must `wait`
+##                             seconds + 0.5 afterwards.
 ##                             Events {at: frame, do: ...}: "walk" (v: [right, forward], run),
-##                             "turn" (dir), "yaw" (deg), "face" (to: [dx, dz]), "place" (at: [x, z]), "grab" (px: [x, y] screen fractions),
+##                             "turn" (dir), "yaw" (deg), "face" (to: [dx, dz]), "place"
+##                             (at: [x, z]), "grab" (px: [x, y] screen fractions),
 ##                             "drag" (to: frame, dx, dy: cursor pixels over the frames), "release",
 ##                             "glide" (xz: [x, z])
 ## Run walk jobs with `--fixed-fps 30` (before `--script`) so every step is exactly 1/30 s.
@@ -207,13 +210,24 @@ class WalkRig:
 		if _grabbed != null:
 			var under: Variant = eye._pointer_ground(_cursor)
 			if under != null:
-				err = Vector2((under as Vector3).x - (_grabbed as Vector3).x, (under as Vector3).z - (_grabbed as Vector3).z).length()
+				var delta := (under as Vector3) - (_grabbed as Vector3)
+				err = Vector2(delta.x, delta.z).length()
 		var speed := foot.distance_to(_prev_foot) * float(fps)
 		_prev_foot = foot
 		var eye_pos := eye.eye_position()
 		_log.append(
 			"%d t %.3f foot %.3f %.3f eye_y %.3f speed %.3f yaw %.1f pitch %.1f grab_err %.5f"
-			% [_frame, float(_frame) / float(fps), foot.x, foot.y, eye_pos.y, speed, cc.current_yaw(), cc.current_pitch(), err]
+			% [
+				_frame,
+				float(_frame) / float(fps),
+				foot.x,
+				foot.y,
+				eye_pos.y,
+				speed,
+				cc.current_yaw(),
+				cc.current_pitch(),
+				err
+			]
 		)
 		if every > 0 and width > 0 and _frame % every == 0:
 			var image := get_viewport().get_texture().get_image()
@@ -228,7 +242,15 @@ class WalkRig:
 		Wind.clear_clock_override()
 		var summary := (
 			"walk %s: %d frames, foot range x %.3f..%.3f z %.3f..%.3f, final %s"
-			% [rig_name, frames, _min.x, _max.x, _min.y, _max.y, str(eye.foot().snapped(Vector2.ONE * 0.001))]
+			% [
+				rig_name,
+				frames,
+				_min.x,
+				_max.x,
+				_min.y,
+				_max.y,
+				str(eye.foot().snapped(Vector2.ONE * 0.001))
+			]
 		)
 		print("RJ| " + summary)
 		var f := FileAccess.open(dir.path_join("%s_report.txt" % rig_name), FileAccess.WRITE)

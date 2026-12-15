@@ -88,7 +88,8 @@ static func _view(base: Node, step: Dictionary) -> String:
 	cc.set_pitch_now(TOP_PITCH if top else OBLIQUE_PITCH)
 	(cc.view_mode() as OrbitView).target_zoom = float(step.get("zoom", ZOOM))
 	var at: Vector2 = layout.at
-	return "%s %s: %s" % [layout.name, step.get("kind", "top"), WATER.run(base, {"action": "look", "at": [at.x, at.y]})]
+	var looked: Variant = WATER.run(base, {"action": "look", "at": [at.x, at.y]})
+	return "%s %s: %s" % [layout.name, step.get("kind", "top"), looked]
 
 
 static func _aux(base: Node, step: Dictionary) -> String:
@@ -105,7 +106,10 @@ static func _aux(base: Node, step: Dictionary) -> String:
 	var layout := Corpus.layout_named(String(step.get("name", "")))
 	var at: Vector2 = layout.get("at", Vector2.ZERO)
 	var center := Vector3(at.x, 0.0, at.y)
-	var px_per_m := cam.unproject_position(center).distance_to(cam.unproject_position(center + Vector3.RIGHT)) * scale
+	var px_per_m := (
+		cam.unproject_position(center).distance_to(cam.unproject_position(center + Vector3.RIGHT))
+		* scale
+	)
 	var half := int(ceil(px_per_m * f.step.x * 0.5)) + 1
 	var sx := f.size.x
 	var no_u := WaterField.NO_FLOW_U * 0.5
@@ -144,9 +148,15 @@ static func _aux(base: Node, step: Dictionary) -> String:
 			img.fill_rect(Rect2i(int(s.x) - half, int(s.y) - half, 2 * half + 1, 2 * half + 1), col)
 			wet += 1
 	var dir := String(step.get("dir", "user://"))
-	var stem := "%s_%s" % [step.get("name", "view"), "t" if String(step.get("kind", "top")) == "top" else "o"]
+	var kind_letter := "t" if String(step.get("kind", "top")) == "top" else "o"
+	var stem := "%s_%s" % [step.get("name", "view"), kind_letter]
 	img.save_png(dir.path_join(stem + "_aux.png"))
-	var meta := {"px_per_m": px_per_m, "layout": layout.get("name", ""), "map": layout.get("map", ""), "kind": step.get("kind", "top")}
+	var meta := {
+		"px_per_m": px_per_m,
+		"layout": layout.get("name", ""),
+		"map": layout.get("map", ""),
+		"kind": step.get("kind", "top")
+	}
 	var file := FileAccess.open(dir.path_join(stem + "_meta.json"), FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(meta))

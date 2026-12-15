@@ -11,7 +11,8 @@ extends RefCounted
 ##   {action: "rays", at: [x, z], count, reach, out}
 ##                                horizontal rays at eye height from a point: distance and the hit
 ##                                body per direction (to find a wall's facing)
-##   {action: "aa", on}           GameMap.eye_view_antialiasing: MSAA 4x (on) or the saved setting (off)
+##   {action: "aa", on}           GameMap.eye_view_antialiasing: MSAA 4x (on) or the saved setting
+##                                (off)
 ##   {action: "sweep", at, motions, out}   EyeCollider moves from a point, with cast and rest info
 ##   {action: "bounds"}           the eye's walking area, the document's and the fallback
 ## Walks and their foot logs are eye_view.gd's `walk` action (events face / place / walk).
@@ -33,7 +34,10 @@ static func run(base: Node, step: Dictionary) -> String:
 		"sweep":
 			return _sweep(gm, cc, step)
 		"bounds":
-			return "bounds walk %s document %s fallback %s" % [str(cc.eye._bounds), str(cc.eye._document_bounds), str(cc.eye._fallback_bounds)]
+			return (
+				"bounds walk %s document %s fallback %s"
+				% [str(cc.eye._bounds), str(cc.eye._document_bounds), str(cc.eye._fallback_bounds)]
+			)
 	return "unknown action"
 
 
@@ -62,7 +66,13 @@ static func _bodies(gm: GameMap, out: String) -> String:
 			layer_one += 1
 		lines.append(
 			"%s layer %d mask %d shapes %s meta %s"
-			% [str(gm.map_container.get_path_to(body)), body.collision_layer, body.collision_mask, str(shapes), str(body.get_meta_list())]
+			% [
+				str(gm.map_container.get_path_to(body)),
+				body.collision_layer,
+				body.collision_mask,
+				str(shapes),
+				str(body.get_meta_list())
+			]
 		)
 	_write(out, lines)
 	return "bodies %d (layer 1: %d) -> %s" % [lines.size(), layer_one, out]
@@ -84,7 +94,10 @@ static func _occupancy(gm: GameMap, cc: CameraController, step: Dictionary) -> S
 		y = float(step.y)
 	var marks := {}
 	for m: Array in step.get("mark", []):
-		marks[Vector2i(roundi((float(m[0]) - float(at[0])) / cell), roundi((float(m[1]) - float(at[1])) / cell))] = String(m[2])
+		var mark_cell := Vector2i(
+			roundi((float(m[0]) - float(at[0])) / cell), roundi((float(m[1]) - float(at[1])) / cell)
+		)
+		marks[mark_cell] = String(m[2])
 	var n := int(half / cell)
 	var lines: Array[String] = []
 	var blocked := 0
@@ -94,7 +107,8 @@ static func _occupancy(gm: GameMap, cc: CameraController, step: Dictionary) -> S
 			if marks.has(Vector2i(i, j)):
 				row += marks[Vector2i(i, j)]
 				continue
-			query.transform = Transform3D(Basis.IDENTITY, Vector3(float(at[0]) + i * cell, y, float(at[1]) + j * cell))
+			var probe_at := Vector3(float(at[0]) + i * cell, y, float(at[1]) + j * cell)
+			query.transform = Transform3D(Basis.IDENTITY, probe_at)
 			if space.intersect_shape(query, 1).is_empty():
 				row += "."
 			else:
@@ -131,14 +145,24 @@ static func _rays(gm: GameMap, cc: CameraController, step: Dictionary) -> String
 			var collider: Node = hit.collider
 			lines.append(
 				"dir (%.2f, %.2f) dist %.2f at (%.2f, %.2f) normal (%.2f, %.2f) %s"
-				% [dir.x, dir.z, from.distance_to(hit.position), hit.position.x, hit.position.z, hit.normal.x, hit.normal.z, collider.get_parent().name]
+				% [
+					dir.x,
+					dir.z,
+					from.distance_to(hit.position),
+					hit.position.x,
+					hit.position.z,
+					hit.normal.x,
+					hit.normal.z,
+					collider.get_parent().name
+				]
 			)
 	_write(String(step.out), lines)
 	return "rays %d -> %s" % [count, step.out]
 
 
-## {action: "sweep", at: [x, z], motions: [[dx, dz], ...], out}: EyeCollider moves from a point, with
-## the cast fractions and the rest info of the sphere at the start (a stuck foot, debugging).
+## {action: "sweep", at: [x, z], motions: [[dx, dz], ...], out}: EyeCollider moves from a point,
+## with the cast fractions and the rest info of the sphere at the start (a stuck foot,
+## debugging).
 static func _sweep(gm: GameMap, cc: CameraController, step: Dictionary) -> String:
 	var at: Array = step.at
 	var space := gm.map_container.get_world_3d().direct_space_state
@@ -163,7 +187,14 @@ static func _sweep(gm: GameMap, cc: CameraController, step: Dictionary) -> Strin
 		var end := collider.move(from, motion, y)
 		lines.append(
 			"motion %s -> end %s hits %d cast %s rest point %s normal %s"
-			% [str(motion), str(end.snapped(Vector2.ONE * 0.001)), collider.last_hits, str(cast), str(rest.get("point", "-")), str(rest.get("normal", "-"))]
+			% [
+				str(motion),
+				str(end.snapped(Vector2.ONE * 0.001)),
+				collider.last_hits,
+				str(cast),
+				str(rest.get("point", "-")),
+				str(rest.get("normal", "-"))
+			]
 		)
 	_write(String(step.out), lines)
 	return "sweep %d motions -> %s" % [lines.size(), step.out]

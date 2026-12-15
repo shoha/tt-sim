@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## The water corpus's frame detectors (docs/systems/water.md "The water corpus"). Headless:
-##   godot --headless --path <project> --script res://tools/render_jobs/water_corpus_detect.gd -- <dir> [--selftest <stem>]
+##   godot --headless --path <project> --script res://tools/render_jobs/water_corpus_detect.gd --
+##       <dir> [--selftest <stem>]
 ## `<dir>` holds a corpus render (jobs/water_corpus.json): per layout view `<name>_t_sub.png` (wet),
 ## `<name>_td_sub.png` (the same view with the water hidden), `<name>_t_aux.png` and
 ## `<name>_t_meta.json` (probes/water_corpus.gd `aux`: the field projected through the camera), and
@@ -63,7 +64,8 @@ func _score_all(dir: String) -> void:
 	var flagged := PackedStringArray()
 	var tiles: Array[Dictionary] = []
 	for stem in stems:
-		var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(stem + "_meta.json")))
+		var meta_text := FileAccess.get_file_as_string(dir.path_join(stem + "_meta.json"))
+		var meta: Dictionary = JSON.parse_string(meta_text)
 		var variants := [""]
 		for extra: String in ["_nolap", "_nowhite", "_noedge", "_p2", "_old"]:
 			if FileAccess.file_exists(dir.path_join(stem + extra + "_sub.png")):
@@ -293,7 +295,9 @@ func _whites(out: Dictionary, white: PackedByteArray, ad: PackedByteArray, px_pe
 
 ## A pond's foam ring by sector: the white share of its shore band (0.05 to 0.45 m from the
 ## waterline) in 24 sectors about the pond pixels' centroid.
-func _ring(out: Dictionary, white: PackedByteArray, mask: PackedByteArray, ad: PackedByteArray) -> void:
+func _ring(
+	out: Dictionary, white: PackedByteArray, mask: PackedByteArray, ad: PackedByteArray
+) -> void:
 	var sx := 0.0
 	var sy := 0.0
 	var cnt := 0
@@ -343,7 +347,11 @@ func _ring(out: Dictionary, white: PackedByteArray, mask: PackedByteArray, ad: P
 
 ## A step of the blurred lightness along the flow, standing across a river's channel.
 func _seams(
-	out: Dictionary, lum: PackedFloat32Array, mask: PackedByteArray, ad: PackedByteArray, px_per_m: float
+	out: Dictionary,
+	lum: PackedFloat32Array,
+	mask: PackedByteArray,
+	ad: PackedByteArray,
+	px_per_m: float
 ) -> void:
 	# Box blur by an integral image, radius 0.15 m.
 	var rb := maxi(1, roundi(0.15 * px_per_m))
@@ -373,7 +381,14 @@ func _seams(
 		for x in range(0, _w, 2):
 			var i := y * _w + x
 			var a := i * 4
-			if mask[i] == 0 or ad[a + 3] == 0 or ad[a] == 0 or ad[a + 2] < 150 or ad[a + 2] > 215 or ad[a + 1] < 25:
+			if (
+				mask[i] == 0
+				or ad[a + 3] == 0
+				or ad[a] == 0
+				or ad[a + 2] < 150
+				or ad[a + 2] > 215
+				or ad[a + 1] < 25
+			):
 				continue
 			var flow := (ad[a] - 1.0) / 254.0 * PI
 			var fx := cos(flow) * d
@@ -411,7 +426,12 @@ func _seams(
 
 ## Holes (or, on the wood map, occluders and the white along their silhouettes).
 func _occluders(
-	out: Dictionary, occl: PackedByteArray, mask: PackedByteArray, white: PackedByteArray, px_per_m: float, map: String
+	out: Dictionary,
+	occl: PackedByteArray,
+	mask: PackedByteArray,
+	white: PackedByteArray,
+	px_per_m: float,
+	map: String
 ) -> void:
 	var band := 0
 	var lit := 0
@@ -447,7 +467,13 @@ func _occluders(
 
 
 ## Slivers, and each body's color and marks.
-func _bodies(out: Dictionary, mask: PackedByteArray, white: PackedByteArray, wd: PackedByteArray, px_per_m: float) -> void:
+func _bodies(
+	out: Dictionary,
+	mask: PackedByteArray,
+	white: PackedByteArray,
+	wd: PackedByteArray,
+	px_per_m: float
+) -> void:
 	var found := _components(mask)
 	var labels: PackedInt32Array = found.labels
 	var count: int = found.comps.size()
@@ -537,7 +563,9 @@ func _sheets(dir: String, tiles: Array[Dictionary]) -> void:
 			top.convert(Image.FORMAT_RGB8)
 			top.resize(tile.x, tile.y, Image.INTERPOLATE_BILINEAR)
 			for box: Rect2i in t.boxes:
-				_frame(top, Rect2i(Vector2i(Vector2(box.position) * scale) - Vector2i(3, 3), Vector2i(Vector2(box.size) * scale) + Vector2i(6, 6)))
+				var box_pos := Vector2i(Vector2(box.position) * scale) - Vector2i(3, 3)
+				var box_size := Vector2i(Vector2(box.size) * scale) + Vector2i(6, 6)
+				_frame(top, Rect2i(box_pos, box_size))
 			_number(top, s + k)
 			sheet.blit_rect(top, Rect2i(Vector2i.ZERO, tile), at)
 			if obl != null:
@@ -548,7 +576,12 @@ func _sheets(dir: String, tiles: Array[Dictionary]) -> void:
 			for other in tiles:
 				if other.stem == name + "_o":
 					obl_flags = other.flags
-			notes.append("- %d `%s` (%s): top [%s] oblique [%s]" % [s + k, name, t.map, ", ".join(t.flags), ", ".join(obl_flags)])
+			notes.append(
+				(
+					"- %d `%s` (%s): top [%s] oblique [%s]"
+					% [s + k, name, t.map, ", ".join(t.flags), ", ".join(obl_flags)]
+				)
+			)
 		sheet.save_png(dir.path_join("sheet_%d.png" % (s / per)))
 		notes.append("")
 	_store(dir.path_join("sheets.md"), "\n".join(notes))
@@ -578,7 +611,8 @@ func _number(img: Image, value: int) -> void:
 ## Plants each defect in the (good) view `stem` and checks its detector: returns true when the
 ## clean view raises none of them and every planted one is found.
 func _selftest(dir: String, stem: String) -> bool:
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(stem + "_meta.json")))
+	var meta_text := FileAccess.get_file_as_string(dir.path_join(stem + "_meta.json"))
+	var meta: Dictionary = JSON.parse_string(meta_text)
 	var ppm := float(meta.px_per_m)
 	var dry := Image.load_from_file(dir.path_join(stem + "d_sub.png"))
 	var aux := Image.load_from_file(dir.path_join(stem + "_aux.png"))
@@ -639,9 +673,11 @@ func _selftest(dir: String, stem: String) -> bool:
 			if (Vector2(x, y) - Vector2(best)).dot(along) > 0.0:
 				step_img.set_pixel(x, y, Color(c.r - 0.13, c.g - 0.13, c.b - 0.13))
 			var gray := (c.r + c.g + c.b) / 3.0
-			pale_img.set_pixel(x, y, Color(lerpf(c.r, gray, 0.9), lerpf(c.g, gray, 0.9), lerpf(c.b, gray, 0.9)))
+			var pale := Color(lerpf(c.r, gray, 0.9), lerpf(c.g, gray, 0.9), lerpf(c.b, gray, 0.9))
+			pale_img.set_pixel(x, y, pale)
 			flat_img.set_pixel(x, y, Color(0.2, 0.5, 0.7))
-	ok = _expect(analyze(step_img, dry, aux, ppm, "flat"), "tone_seam", "tone step across the flow") and ok
+	var tone_report := analyze(step_img, dry, aux, ppm, "flat")
+	ok = _expect(tone_report, "tone_seam", "tone step across the flow") and ok
 	ok = _expect(analyze(pale_img, dry, aux, ppm, "flat"), "pale", "pale body") and ok
 	ok = _expect(analyze(flat_img, dry, aux, ppm, "flat"), "flat", "flat body") and ok
 	for f: String in ["xflow_white", "tone_seam", "holes", "pale", "flat"]:

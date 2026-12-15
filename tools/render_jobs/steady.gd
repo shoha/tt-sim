@@ -131,9 +131,9 @@ static func frames_view(script: GDScript, step: Dictionary) -> bool:
 ## One frame of a framing step (driver.gd's `look_at`, a `call` whose probe frames_view): "hold"
 ## while it waits, "" once done, or a line for the job log when it gave up waiting. It ends the
 ## zoom ease on its target, waits for any other camera motion (a home tween, a pan) to stop, calls
-## `place` once, then holds until the camera has stood still, the holder, the camera's transform and its
-## size unchanged, for VIEW_REST_FRAMES frames in a row. Each wait gives up at VIEW_HOLD_S seconds
-## and says so in the returned line ("" when nothing gave up).
+## `place` once, then holds until the camera has stood still, the holder, the camera's transform
+## and its size unchanged, for VIEW_REST_FRAMES frames in a row. Each wait gives up at
+## VIEW_HOLD_S seconds and says so in the returned line ("" when nothing gave up).
 ## Why: a view placed while the zoom still eases moves with the ease's zoom toward the cursor
 ## afterwards, so a capture after it shows the requested view only when the view before it had
 ## the same zoom (the view comes out meters off otherwise).

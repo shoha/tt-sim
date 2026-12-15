@@ -103,7 +103,9 @@ static func _world() -> String:
 	_write_alien(work.path_join("alienworld"), "0.4.0")
 	Zip.write(INBOX.path_join("alienworld_new.ttlib"), Zip.entries_of(work.path_join("alienworld")))
 	_write_beta(work.path_join("betaworld"))
-	Zip.write(INBOX.path_join("betaworld.ttlib"), Zip.entries_of(work.path_join("betaworld"), "betaworld/"))
+	Zip.write(
+		INBOX.path_join("betaworld.ttlib"), Zip.entries_of(work.path_join("betaworld"), "betaworld/")
+	)
 	var broken := Zip.entries_of(work.path_join("betaworld"))
 	broken.append({"name": "scripts/start.gd", "data": "extends Node"})
 	broken.append({"name": "../escape.json", "data": "{}"})
@@ -158,8 +160,18 @@ static func _write_beta(folder: String) -> void:
 		"ground": {"surface": SURFACE, "paths": []},
 		"rules":
 		[
-			{"key": "willows", "role": "canopy_tree", "density_per_m2": 0.01, "query": {"match": [{"ref": "Willow_Low_v0"}]}},
-			{"key": "stones", "role": "stones", "density_per_m2": 0.05, "query": {"match": [{"ref": "Stone_Flat_v0"}]}},
+			{
+				"key": "willows",
+				"role": "canopy_tree",
+				"density_per_m2": 0.01,
+				"query": {"match": [{"ref": "Willow_Low_v0"}]}
+			},
+			{
+				"key": "stones",
+				"role": "stones",
+				"density_per_m2": 0.05,
+				"query": {"match": [{"ref": "Stone_Flat_v0"}]}
+			},
 		],
 	}
 	World.write_library(folder, library, assets, biome)

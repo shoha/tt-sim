@@ -36,7 +36,7 @@ All on `main`, working tree clean, nothing unpushed, no sharded gates running at
 
 - [ ] tt-sim gate, from `D:/dev/tabletop/tt-sim` (gdlint reads `.gdlintrc` from the current
       directory only):
-      `gdlint autoloads/ scenes/ utils/ resources/ tests/unit/`
+      `gdlint autoloads/ scenes/ utils/ resources/ painter/ themes/ tools/ tests/unit/`
       `godot --headless --path D:/dev/tabletop/tt-sim --quit-after 1`
       `godot --headless --path D:/dev/tabletop/tt-sim --script res://tools/gut_shards.gd`
 - [ ] procgen module: `pwsh D:/dev/tabletop/procgen/tools/procgen.ps1 test`, and its pins in

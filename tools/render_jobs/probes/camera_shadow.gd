@@ -18,7 +18,8 @@ extends RefCounted
 ##   no_push             set the foliage shadow push to 0 for the run (global shader parameter)
 ##   no_wind             nothing (wind is frozen by the job)
 ##   hide_scatter        hide every MultiMeshInstance3D (control: shadows of the rest only)
-##   cull_off            every GeometryInstance3D gets ignore_occlusion_culling and a huge extra_cull_margin
+##   cull_off            every GeometryInstance3D gets ignore_occlusion_culling and a huge
+##                       extra_cull_margin
 ##   unlit_probe         nothing; reserved
 
 const BLOCK := 30
@@ -50,7 +51,8 @@ static func run(base: Node, step: Dictionary) -> String:
 	rig.gm = gm
 	rig.cc = gm.get_camera_controller()
 	rig.sweep_name = String(step.get("name", "sweep"))
-	rig.dir = ProjectSettings.globalize_path(String(step.get("dir", "user://render_jobs/camera_shadow")))
+	var rig_dir := String(step.get("dir", "user://render_jobs/camera_shadow"))
+	rig.dir = ProjectSettings.globalize_path(rig_dir)
 	rig.pitches = step.get("pitches", [21.6, 90.0])
 	rig.settle = int(step.get("settle", 4))
 	rig.tweak = step.get("tweak", {})
@@ -251,7 +253,11 @@ class SweepRig:
 		var cam := gm.camera_node
 		_lines.append(
 			(
-				"pitch %.2f meanS %.3f litfrac %.4f dMean %.3f changeAbs %.3f worstBlock %.2f at %s maxdist %.0f mode %d cam_y %.1f near %.1f far %.0f size %.2f"
+				(
+					"pitch %.2f meanS %.3f litfrac %.4f dMean %.3f changeAbs %.3f"
+					+ " worstBlock %.2f at %s maxdist %.0f mode %d"
+					+ " cam_y %.1f near %.1f far %.0f size %.2f"
+				)
 				% [
 					pitch,
 					mean,
@@ -301,7 +307,8 @@ class SweepRig:
 			f.store_line("sweep %s tweak %s" % [sweep_name, str(tweak)])
 			for l in _lines:
 				f.store_line(l)
-		print("RJ| sweep %s done, %d pitches, report %s" % [sweep_name, _lines.size(), dir.path_join("report.txt")])
+		var report_path := dir.path_join("report.txt")
+		print("RJ| sweep %s done, %d pitches, report %s" % [sweep_name, _lines.size(), report_path])
 		queue_free()
 
 
@@ -346,7 +353,10 @@ class PerfRig:
 			if _window >= rounds * 2:
 				sun.directional_shadow_blend_splits = false
 				print(
-					"RJ| gpu blend A/B pitch %.1f blend off gpu %.3f ms cpu-frame %.3f ms | blend on gpu %.3f ms cpu-frame %.3f ms (medians, %d frames each)"
+					(
+						"RJ| gpu blend A/B pitch %.1f blend off gpu %.3f ms cpu-frame %.3f ms"
+						+ " | blend on gpu %.3f ms cpu-frame %.3f ms (medians, %d frames each)"
+					)
 					% [
 						pitch,
 						_median(_gpu[false]),

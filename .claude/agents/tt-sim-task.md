@@ -85,7 +85,7 @@ main checkout. Set it up once, in this order:
 1. `gdlint` each touched `.gd` by absolute path. Do not run `gdformat`: a hook formats
    every `.gd` edit. Before a commit that will merge, the WHOLE tree, with the worktree as the
    working directory (gdlint reads `.gdlintrc` only from there), in PowerShell exactly:
-   `pwsh -NoProfile -WorkingDirectory <worktree> -Command "gdlint autoloads/ scenes/ utils/ resources/ tests/unit/"` (CI's list)
+   `pwsh -NoProfile -WorkingDirectory <worktree> -Command "gdlint autoloads/ scenes/ utils/ resources/ painter/ themes/ tools/ tests/unit/"` (CI's list)
    (this sets the child's directory; it is not a `cd`). It must print "Success: no problems found".
 2. `godot --headless --path D:/dev/tabletop/tt-sim --quit-after 1` (compile and shader errors).
    It does NOT compile shaders for the GPU: a shader over Godot's 32-varying limit passes it and fails only in

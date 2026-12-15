@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Labeled contact sheet of PNG tiles (needs a window, so not --headless):
-##   godot --path <tt-sim> --script res://tools/eyepin_sheets.gd -- <out.png> <columns> <tile_width> <item>...
+##   godot --path <tt-sim> --script res://tools/eyepin_sheets.gd --
+##       <out.png> <columns> <tile_width> <item>...
 ## Each item is `label|path` (a PNG; user:// paths work) or `-` for an empty cell. Cells run row by
 ## row; each tile is `tile_width` wide with its label on a bar above it.
 
@@ -34,7 +35,9 @@ func _run() -> void:
 		if items[i] == "-":
 			continue
 		var parts := String(items[i]).split("|")
-		var at := Vector2(GAP + (i % columns) * (tile_w + GAP), GAP + (i / columns) * (tile_h + BAR + GAP))
+		var at := Vector2(
+			GAP + (i % columns) * (tile_w + GAP), GAP + (i / columns) * (tile_h + BAR + GAP)
+		)
 		# A bar of its own under the label, so the text is light on a dark ground whatever the sheet's
 		# background does, with a dark outline besides.
 		var bar := ColorRect.new()
