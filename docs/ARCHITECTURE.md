@@ -1914,7 +1914,7 @@ models, clearance); the generator only evaluates candidates.
   target; `tests/unit/test_scatter_generator_calibration.gd` prints the per-species table.
 - **Additive clumps (T7):** a clumped child keeps `min(1, summed membership /
   CLUMP_SATURATION)` (3), so overlapping clumps add density as Geoscatter's per-parent
-  children do (`ScatterPlan.additive_clumps`, a static switch kept for A/B renders). The
+  children do (mass species keep the union). The
   union of clump discs it replaced kept everything any clump covered; dense ground cover
   (alpine daisies: 0.35 parents per m2 of 1.2 m clumps, about 2.5 overlaps on average)
   covered about 97 % of the ground and read as an even speckle, where summed overlaps read

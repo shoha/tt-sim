@@ -523,7 +523,6 @@ func test_cells_in_bounds_covers_the_200ft_map_with_64_chunks() -> void:
 
 
 func test_additive_clump_coverage_grows_with_overlap_and_saturates() -> void:
-	assert_true(ScatterPlan.additive_clumps, "clumps add up by default")
 	assert_almost_eq(ScatterPlan.additive_coverage(0.0), 0.0, 1e-9, "no clumps, no keep")
 	var previous := 0.0
 	for step in range(1, 40):
