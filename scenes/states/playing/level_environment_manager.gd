@@ -20,16 +20,16 @@ signal painted_look_changed(state: Dictionary)
 ##
 ## Swept 100.0 / 50.0 / 30.0 on the dense forest map at 1920x1080 with vsync off and a
 ## deterministic camera pose, normalizing each run against a "foliage hidden" reference
-## sample to cancel the GPU clock drift that makes cross-run absolute times unusable
-## (see docs/superpowers/specs for the measurement method). Normalized foliage cost came
-## out at 2.47 / 2.44 / 2.46 -- identical within noise -- and shadow-pass primitives were
-## byte-identical at 15,586,440 for all three values. Every shadow caster on that map is
-## already inside 30 units, so a shorter cascade distance excludes nothing.
+## sample to cancel the GPU clock drift that makes cross-run absolute times unusable.
+## Normalized foliage cost came out at 2.47 / 2.44 / 2.46 -- identical within noise -- and
+## shadow-pass primitives were byte-identical at 15,586,440 for all three values. Every
+## shadow caster on that map is already inside 30 units, so a shorter cascade distance
+## excludes nothing.
 ##
-## Kept as an explicit named constant rather than reverted to an implicit engine default
-## so the next person does not re-investigate this. It is the floor: past the view the old
-## max zoom of 20 showed, the distance follows the view every frame
-## (fit_shadow_distance_to_view, called by MapViewFit in play and authoring alike).
+## Kept as an explicit named constant rather than an implicit engine default so nobody
+## re-investigates this. It is the floor: past the view a zoom of 20 shows, the distance
+## follows the view every frame (fit_shadow_distance_to_view, called by MapViewFit in play and
+## authoring alike).
 const SUN_SHADOW_MAX_DISTANCE: float = 100.0
 ## DirectionalLight3D.directional_shadow_fade_start (Godot's default, left unchanged):
 ## shadows fade out over the last fifth of the max distance.
@@ -38,17 +38,17 @@ const SUN_SHADOW_FADE_START: float = 0.8
 const SUN_SHADOW_VIEW_MARGIN: float = 5.0
 ## DirectionalLight3D.directional_shadow_blend_splits. ON because the engine's default (off)
 ## drops a large share of the far trees' shadows at a low camera pitch and brings them back as the
-## camera tilts, so tilting the view popped tree shadows in and out (camerarig-3, 2026-11-02:
-## on the wild valley the shadowed share of the frame went 5.2 % at pitch 21.6 to 9.3 % at 25,
-## with block changes 3 to 5 times a pan step's; with blending it is 9.3 to 9.8 % and smooth).
+## camera tilts, so tilting the view popped tree shadows in and out (on the wild valley the
+## shadowed share of the frame went 5.2 % at pitch 21.6 to 9.3 % at 25, with block changes 3 to
+## 5 times a pan step's; with blending it is 9.3 to 9.8 % and smooth).
 ## Costs about 0.1 ms of GPU at 1920x1080 (indicative, in-run A/B).
 const SUN_SHADOW_BLEND_SPLITS: bool = true
 ## DirectionalLight3D.shadow_bias. Godot's default (0.1) is tuned for building-scale geometry;
 ## 0.02 kept small props' shadows attached but let the soft-shadow filter's outer taps (the
 ## kernel shadow_blur 2.0 widens) fall behind flat lit ground, which drew a fine stripe across
 ## every lit flat area: period about 7 cm, along the sun's azimuth, fixed to the world
-## (groundband, 2026-11-08: 1 to 2 levels at shadow quality 2, gone with hard shadows, with
-## shadows off and at bias 0.05 or 0.1; normal bias up to 1.0 removed only 13 %).
+## (1 to 2 levels at shadow quality 2, gone with hard shadows, with shadows off and at bias
+## 0.05 or 0.1; normal bias up to 1.0 removed only 13 %).
 const SUN_SHADOW_BIAS: float = 0.05
 ## DirectionalLight3D.shadow_normal_bias. Godot's default (2.0) pushes the lookup far enough off
 ## a small token that its shadow detaches ("peter-panning"); raising this does not clear the
@@ -58,12 +58,11 @@ const SUN_SHADOW_NORMAL_BIAS: float = 0.1
 ## Field of view Godot uses to draw the sky behind the map. The map camera is
 ## orthographic, and Godot draws any sky behind an orthographic camera as if the
 ## camera were a wide-angle perspective one, so a panorama shows up as a stretched
-## fisheye horizon beyond the map edge (the old gradients had the same geometry but
-## no features to reveal it). Every pixel of an orthographic camera shares one view
+## fisheye horizon beyond the map edge. Every pixel of an orthographic camera shares one view
 ## direction, so the honest background is the sky sampled in that direction: a
 ## near-zero field of view gives exactly that, a flat tone from the sky's ground
 ## band. Lighting and reflections come from the baked radiance map and are
-## unaffected. Checked live on 2026-09-16: 2 degrees reads as a soft flat backdrop.
+## unaffected. Checked live: 2 degrees reads as a soft flat backdrop.
 const SKY_ORTHO_FOV_DEG: float = 2.0
 
 ## Fraction of the map's own extent added on each side of the reflection probe box, so
@@ -75,8 +74,8 @@ const PROBE_MARGIN_FACTOR: float = 0.1
 ## On the deciduous map this floor is what actually sets the height: the terrain's own
 ## relief is under ~3.3 units across 50x50, so the box comes out 60 x 4 x 60 -- the
 ## terrain sits inside it, the canopy does not. That is the conservative choice, kept
-## deliberately. The alternatives were measured on 2026-09-21 (deciduous, 1920x1080,
-## vsync off, sun off, camera at the default pose); don't re-derive them:
+## deliberately. The alternatives were measured (deciduous, 1920x1080, vsync off, sun off,
+## camera at the default pose); don't re-derive them:
 ##
 ## - No probe at all: 206/206/204 fps.
 ## - This shallow box:  196/196/200 fps.
@@ -103,11 +102,11 @@ const PROBE_MIN_HEIGHT: float = 4.0
 ## that, while a reopened level's (and a peer's, which rebuilds it through the same load)
 ## is built before it, so a probe that saw the scatter captured a fresh map bare and the
 ## same map reopened from inside its grass: the ground and grass, inside the shallow box,
-## drew 3-6 levels darker reopened, the canopy above the box not at all (2026-10-15).
+## drew 3-6 levels darker reopened, the canopy above the box not at all.
 ## Without the scatter the capture is the sky and the ground, as PROBE_MIN_HEIGHT intends,
 ## however the map was opened and whatever is painted after. Every camera and light still
 ## sees the layer, so the scatter draws, is lit and casts shadows as before; a Blender
-## map's own scatter stays on layer 1, which its probe has always captured at load.
+## map's own scatter stays on layer 1, which its probe captures at load.
 const SCATTER_RENDER_LAYER: int = 1 << 1
 const PROBE_CULL_MASK: int = 0xFFFFF & ~SCATTER_RENDER_LAYER
 ## The painted look's scene host (PainterScene), loaded on the first Painted level.
@@ -308,7 +307,7 @@ func _tune_wind_materials(materials: Array, category: String, overrides: Diction
 ## (Constants.BOUNDS_EXEMPT_META, the authored ground skirt) does not count.
 ##
 ## Scattered foliage (MultiMeshInstance3D) is deliberately NOT included. Headless stores
-## no MultiMesh instance data at all -- verified 2026-09-21: `buffer` is empty and
+## no MultiMesh instance data at all -- verified: `buffer` is empty and
 ## `get_instance_transform()` reads back identity, so both the node's `get_aabb()` and
 ## any transform-derived box are unavailable in CI, and bounds built from them would
 ## differ silently between headless and a real renderer. Excluding the canopy costs
@@ -349,7 +348,7 @@ static func _mesh_instances(
 ## The world-space box a reflection probe should cover for a map with these bounds:
 ## the map's own bounds plus a proportional margin, floored to PROBE_MIN_HEIGHT so a
 ## flat map still encloses a volume. `skirt_m` widens it in X and Z by that much more on
-## each side: an authored map's ground skirt, where its rivers run on past the edge (P6-1),
+## each side: an authored map's ground skirt, where its rivers run on past the edge,
 ## so their water reflects what the map's does, not the open sky's radiance (under a low sun
 ## that glittered white past the edge beside the in-map river). Kept separate from the node
 ## so it can be reasoned about (and tested) without a scene.
@@ -476,16 +475,9 @@ func apply_level_environment(level_data: LevelData, world_viewport: Node) -> voi
 		_sun_light.name = "LevelSunLight"
 		_sun_light.shadow_blur = 2.0
 		# Leave directional_shadow_mode at its engine default (cascaded
-		# PARALLEL_4_SPLITS). Explicitly forcing SHADOW_ORTHOGONAL (the
-		# simplest, single-frustum mode) produced no visible shadows at all
-		# in this project's camera setup -- confirmed by visual A/B test:
-		# switching away from SHADOW_ORTHOGONAL is what made shadows appear,
-		# most likely because the single-frustum fit degenerates against this
-		# project's orthogonal Camera3D (see the "Near-plane culling fix" note
-		# in game_map.gd for its unusual near=0.001/far=1000 range). That no longer holds
-		# with today's camera rig: the Shadow cascades setting's Single choice
-		# (ShadowCascades.SINGLE) uses SHADOW_ORTHOGONAL and draws shadows at the home view
-		# and zoom 20 (card gpuoptions, 2026-11-09), only softer and fainter far away.
+		# PARALLEL_4_SPLITS). The Shadow cascades setting's Single choice
+		# (ShadowCascades.SINGLE) uses SHADOW_ORTHOGONAL (the simplest, single-frustum mode),
+		# which draws shadows at the home view and zoom 20, only softer and fainter far away.
 		#
 		# Godot's engine defaults for the biases (shadow_bias=0.1,
 		# shadow_normal_bias=2.0) are tuned for room/building-scale geometry.
@@ -643,8 +635,8 @@ func get_sun_light() -> DirectionalLight3D:
 ## ground), so the top edge of the screen is about 2.5 x camera.size from the camera. A zoom
 ## of 20 is about 57 m to the top of a 16:9 screen, inside the fixed 100 m, but the
 ## whole-map zoom (MapViewFit; 52.4 for a 200 ft map) puts the map's far corner 106 m away
-## (measured 2026-09-26), past the fade band that starts at 80 m: with the fixed distance the
-## whole far half of the map lost its shadows.
+## (measured), past the fade band that starts at 80 m: with the fixed distance the whole far
+## half of the map would lose its shadows.
 static func shadow_distance_for_depth(far_depth: float) -> float:
 	var needed := far_depth / SUN_SHADOW_FADE_START + SUN_SHADOW_VIEW_MARGIN
 	return maxf(SUN_SHADOW_MAX_DISTANCE, ceilf(needed))
@@ -682,7 +674,7 @@ static func far_bounds_depth(camera: Camera3D, bounds: AABB) -> float:
 ## shadow_distance_for_depth): the nearer of the screen's top edge and the farthest corner
 ## of `map_bounds` (world space; an empty AABB means the screen alone). The screen edge
 ## meets the ground at `ground_y`, the lowest ground (authoring passes the sculpted
-## terrain's). Never below SUN_SHADOW_MAX_DISTANCE, so a view within the old zoom of 20 is
+## terrain's). Never below SUN_SHADOW_MAX_DISTANCE, so a view within a zoom of 20 is
 ## unchanged. Returns the distance in effect. MapViewFit.follow() calls it every frame, in
 ## play and authoring.
 func fit_shadow_distance_to_view(
@@ -849,9 +841,9 @@ func _apply_render_style() -> void:
 ## Whether the painter's shaders are compiled for `style` (PainterWarmup, which it starts). The
 ## first check after a level's environment apply asks for a new run even after an earlier one
 ## finished, so the pipelines are made for this level's world (a run made at the title, or for
-## the last level, left the level's own first draws to compile on the main thread: measured with
-## the caches off, three frames of 1.0 to 1.8 s), and nothing is taken until it is done: the
-## look is applied only over a world whose pipelines exist.
+## the last level would leave the level's own first draws to compile on the main thread:
+## measured with the caches off, three frames of 1.0 to 1.8 s), and nothing is taken until it
+## is done: the look is applied only over a world whose pipelines exist.
 func _painter_warm(style: Dictionary) -> bool:
 	var warmup := load(PAINTER_WARMUP) as GDScript
 	if not bool(warmup.call("available")):
@@ -868,7 +860,7 @@ func _painter_warm(style: Dictionary) -> bool:
 
 
 ## True while a switch to Painted waits for PainterWarmup: a level load keeps its loading overlay
-## up until this is false (LevelLoader).
+## up until this is false (LevelPlayLoader).
 func painter_pending() -> bool:
 	return _warmup_held
 

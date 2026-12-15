@@ -11,8 +11,8 @@ extends LevelEditPane
 ## Layout: Time of day on its own line with the hour (17:45, the 24 h form the game uses) at
 ## its end, the slider the pane's full width under it with Dawn, Noon and Dusk at their
 ## hours; the Sunlight mode tiles with a whole sentence under them saying what the picked mode
-## does, placed as the Sky pane places its captions (2026-10-10 round 2: a note at the end of
-## the caption's line sat just under Dawn, Noon and Dusk and read as one paragraph with them).
+## does, placed as the Sky pane places its captions (a note at the end of the caption's line
+## would sit just under Dawn, Noon and Dusk and read as one paragraph with them).
 
 signal sun_changed(settings: SunSettings)
 signal aim_toggled(active: bool)
@@ -21,7 +21,7 @@ signal aim_toggled(active: bool)
 ## the Settings cog at 720p.
 const MODES := [["auto", "Auto", "circle-letter-a"], ["on", "On", "sun"], ["off", "Off", "sun-off"]]
 ## The mode field's caption: whether the game's sunlight shines (LevelEnvironmentManager
-## _configure_sun_light). Daylight Auto / On / Off did not say what it switched (W1).
+## _configure_sun_light). A bare Auto / On / Off would not say what it switches (UI_TASTE W1).
 const MODE_CAPTION := "Sunlight"
 ## What each mode does (LevelEnvironmentManager._configure_sun_light), under the tiles for the
 ## picked one and as its tile's tooltip. Each fits one line of the drawer: "unless the map has
@@ -81,8 +81,8 @@ func _build() -> void:
 	_add_heading("Sun")
 
 	# The label on its own line with the hour at its end, the slider the pane's width under
-	# it, and three words at their hours under that (2026-10-10: the label, a 200 px slider,
-	# Dawn and Dusk at its ends and three icons between them crowded one line).
+	# it, and three words at their hours under that (the label, a 200 px slider, Dawn and Dusk
+	# at its ends and three icons between them would crowd one line).
 	_time_row = _add_row(
 		"Time of day",
 		0.0,
@@ -121,7 +121,7 @@ func _build() -> void:
 	aim_row.add_child(_aim_label)
 	_aim_button = IconButton.new()
 	_aim_button.icon_name = "target"
-	# On a pebble disc like every icon-only action (UI mix card 2 round 4: a bare target glyph).
+	# On a pebble disc like every icon-only action, not a bare target glyph.
 	_aim_button.pebble = true
 	_aim_button.toggle_mode = true
 	_aim_button.tooltip_text = AIM_TIP

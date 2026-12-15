@@ -95,7 +95,7 @@ static func create(
 	service.editor.water.use_worker = true
 	if gm_side:
 		# The side that plans a stroke compiles the water conditioner now, not in the first
-		# river's release frame (WaterWarm; card painter-edit-hitch3).
+		# river's release frame (WaterWarm).
 		WaterWarm.warm()
 	# And a fire op's re-plan (FireField).
 	if is_instance_valid(service.editor.fire_field):

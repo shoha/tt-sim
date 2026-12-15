@@ -19,7 +19,7 @@ const PULSE_S := 1.6
 
 ## The GM's live brushes: the Visuals drawer's Events pane (made in setup()).
 var play_events: PlayEvents = null
-## The play screen's pebbles and plates (PlayHud, UI mix card 5), made in _ready.
+## The play screen's pebbles and plates (PlayHud), made in _ready.
 var hud: PlayHud
 ## Rings the token a plate row picked or points at, under the HUD and the drawers.
 var focus_marker: TokenFocusMarker
@@ -88,8 +88,7 @@ func _ready() -> void:
 
 
 ## The play HUD (PlayHud): the marker first, so the HUD and the drawers lie over it; the plates
-## read the board and rebuild on its events, the pebbles open what the drawers, rail and bottom
-## buttons opened before (UI mix card 5).
+## read the board and rebuild on its events, the pebbles open the drawers and cards.
 func _build_hud() -> void:
 	focus_marker = TokenFocusMarker.new()
 	add_child(focus_marker)
@@ -170,11 +169,11 @@ func _on_time_pressed() -> void:
 	_on_section_pressed(&"sun")
 
 
-## One card at a time (ui-play-polish round 6): the Visuals card, the Events card and the room card
-## hang from the HUD over the same board, and two open at once overlapped (the World card covered
-## the Events card's right edge). Opening one closes the others; `keep` names the one opening
-## (&"visuals", &"events" or &"room"). The Visuals conceal, as their own close ends, since a close
-## waits out a slide that is still running and conceal does not.
+## One card at a time: the Visuals card, the Events card and the room card hang from the HUD over
+## the same board, and two open at once would overlap (the World card would cover the Events
+## card's right edge). Opening one closes the others; `keep` names the one opening (&"visuals",
+## &"events" or &"room"). The Visuals conceal, as their own close ends, since a close waits out a
+## slide that is still running and conceal does not.
 func _close_other_cards(keep: StringName) -> void:
 	if keep != &"visuals":
 		level_edit_panel.conceal()
@@ -192,12 +191,12 @@ func _on_name_pressed() -> void:
 	room_drawer.toggle()
 
 
-## A section pebble (board item 112, "C"): opens the Visuals card on that one section, hung under
-## the pebble, or closes it when it shows that section already. Opening it closes the other cards.
+## A section pebble: opens the Visuals card on that one section, hung under the pebble, or
+## closes it when it shows that section already. Opening it closes the other cards.
 func _on_section_pressed(id: StringName) -> void:
-	# The Events have their own card over their own pebble (round 5): asked for by section id, they
-	# open there, never inside the Visuals card, which left the last section's pebble wearing the
-	# open fill over the Events (critic r3 P1; owner 2026-12-01: the open card's button carries it).
+	# The Events have their own card over their own pebble: asked for by section id, they open
+	# there, never inside the Visuals card, which would leave the last section's pebble wearing the
+	# open fill over the Events (the open card's own button carries the open fill).
 	if id == LevelEditPanel.EVENTS_ID:
 		_on_events_pressed()
 		return
@@ -232,7 +231,7 @@ func _sync_sections() -> void:
 
 
 ## The Events pebble (the GM's): its card rises from it (HUD's events_card), the pane made and
-## handed to the brushes on the first open (round 5: Events no longer share the Visuals' drawer).
+## handed to the brushes on the first open (the Events do not share the Visuals' drawer).
 func _on_events_pressed() -> void:
 	var card := hud.events_card
 	if not card.visible:
@@ -245,7 +244,7 @@ func _on_events_pressed() -> void:
 	card.visible = not card.visible
 	_sync_picked()
 	# Opened from the keyboard (the pebble holds focus): focus goes on into the card, to the first
-	# tile that can act (a disabled Drop bridge takes none; ui-play-polish P2-d).
+	# tile that can act (a disabled Drop bridge takes none).
 	if card.visible and hud.events_pebble.has_focus():
 		var opened := hud.events_body.get_child(0) as EventsPane
 		if opened != null:
@@ -403,7 +402,7 @@ func setup(level_play_controller: LevelPlayController) -> void:
 		play_events = PlayEvents.new()
 		play_events.name = "PlayEvents"
 		add_child(play_events)
-		# The pane is made on the drawer's first show of it, and wired then (perfaudit F-system-8).
+		# The pane is made on the drawer's first show of it, and wired then.
 		play_events.setup(level_play_controller)
 		if level_edit_panel.is_pane_built(LevelEditPanel.EVENTS_ID):
 			play_events.attach_pane(level_edit_panel.events_pane)
@@ -677,7 +676,7 @@ func _on_token_added(_token: BoardToken) -> void:
 
 
 ## The Visuals drawer is the GM's (local play, or the host): it waits off the edge, its rail too,
-## until the time pebble or the Events pebble opens it (UI mix card 5: no belt of drawer tabs).
+## until the time pebble or the Events pebble opens it (there is no belt of drawer tabs).
 func _update_edit_mode_drawer() -> void:
 	if not level_edit_panel:
 		return
@@ -721,7 +720,7 @@ func _enter_edit_mode() -> void:
 	var level_data = _level_play_controller.active_level_data
 
 	# Snapshot original values for cancel/revert, but never over a snapshot that
-	# still has unsaved edits standing against it. The tab now vetoes a dirty
+	# still has unsaved edits standing against it. The tab vetoes a dirty
 	# close, so this guards the routes that bypass the prompt: conceal() when GM
 	# access is lost mid-edit (the drawer hides without reverting), and any
 	# programmatic reopen while dirty. In both cases Cancel must still return to
@@ -914,7 +913,7 @@ func _on_edit_save_requested(state: LevelVisualState) -> void:
 			LevelManager.save_thumbnail(level_data, thumbnail)
 		UIManager.show_success("Map's look saved")
 
-		# The drawer no longer closes on Save, so the revert snapshot has to
+		# The drawer does not close on Save, so the revert snapshot has to
 		# advance with it -- otherwise a later Cancel would undo work already
 		# written to disk.
 		_original_state = state.copy()
@@ -960,8 +959,8 @@ func clear_level() -> void:
 	_update_save_level_button_visibility()
 
 
-## Play shows no default hint bar (UI mix card 5, the owner: "just clutter"): the camera's keys
-## are on the compass's tooltips, the measure tool's on the Measure pebble's. A tool that wants
-## hints sets its own while it is out.
+## Play shows no default hint bar, which would be clutter: the camera's keys are on the
+## compass's tooltips, the measure tool's on the Measure pebble's. A tool that wants hints sets
+## its own while it is out.
 func _set_default_hints() -> void:
 	UIManager.clear_hints()

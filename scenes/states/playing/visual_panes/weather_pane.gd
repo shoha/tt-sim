@@ -1,15 +1,15 @@
 class_name WeatherPane
 extends LevelEditPane
 
-## Four independent weather kinds as toggle tiles. A tile that is on reveals
+## Three independent weather kinds as toggle tiles. A tile that is on reveals
 ## its intensity row; turning it off zeroes the intensity and remembers the
 ## previous value for the session so the next turn-on restores it.
 
 signal weather_changed(overrides: Dictionary)
 
 ## [kind, label, icon]. WeatherSettings field is "<kind>_intensity". No Fog tile: its fog_intensity
-## only thickened the Environment fog that Sky's Fog row sets, so the one fog lives in Sky (critic
-## r3 P2, two fogs) and WeatherRenderer ignores a saved fog_intensity.
+## only thickened the Environment fog that Sky's Fog row sets, so the one fog lives in Sky (two
+## fogs would compete) and WeatherRenderer ignores a saved fog_intensity.
 const KINDS := [
 	["rain", "Rain", "cloud-rain"],
 	["snow", "Snow", "snowflake"],
@@ -45,7 +45,7 @@ var _rng := RandomNumberGenerator.new()
 
 func _build() -> void:
 	_add_heading("Weather")
-	# The first row's caption, as every card's first row has one (critic r9 P3).
+	# The first row's caption, as every card's first row has one.
 	_add_caption(KINDS_CAPTION)
 	_tiles = TileRow.new()
 	_tiles.multi_select = true

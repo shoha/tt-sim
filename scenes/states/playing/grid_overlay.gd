@@ -17,18 +17,18 @@ extends MeshInstance3D
 ## GROUND_TOLERANCE_M of the ground under it, interpolated on the field's triangles, so every
 ## tier top and slope gets the grid while tokens and plants standing on it do not; the
 ## existing steep-face normal filter keeps cliff faces clean. The fade center follows the
-## ground too (look_center()). Where the field is a water surface (GroundHeightField, phase 4)
-## the grid lies on the water, not on the bed under it; on a bridge deck (the field's deck
-## texture, phase 4b) it lies on the planks.
+## ground too (look_center()). Where the field is a water surface (GroundHeightField) the grid
+## lies on the water, not on the bed under it; on a bridge deck (the field's deck texture) it
+## lies on the planks.
 
 const FADE_DURATION := 0.2
 ## Height above or below the ground (meters, world) a pixel may be and still get the grid.
 ## On authored terrain the shader's ground height matches the terrain mesh exactly (same
 ## triangles), so this only has to absorb depth reconstruction error and the grid's own line
 ## width; it is kept below a token base's rim and the bulk of grass and flowers. Judged in
-## the P3-3b renders (tier tops, slopes, tokens and meadow plants at the game camera). A
-## Blender map's sampled ground is within a few centimeters of its collision
-## (GroundHeightField.SPACING_M), which leaves most of this margin.
+## renders of tier tops, slopes, tokens and meadow plants at the game camera. A Blender map's
+## sampled ground is within a few centimeters of its collision (GroundHeightField.SPACING_M),
+## which leaves most of this margin.
 const GROUND_TOLERANCE_M := 0.2
 ## Fixed-point steps projecting the view center onto the terrain (look_center()).
 const CENTER_ITERATIONS := 4

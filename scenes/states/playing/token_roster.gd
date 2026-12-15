@@ -118,8 +118,8 @@ func _build_content() -> void:
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
-	# The scroll bar is the handle alone, visible while the pointer is over the list (UI_TASTE
-	# 2026-10-10), as in every other content list.
+	# The scroll bar is the handle alone, visible while the pointer is over the list, as in
+	# every other content list (UI_TASTE).
 	ScrollBarFade.attach(_scroll)
 	_scroll.get_v_scroll_bar().value_changed.connect(func(_value: float) -> void: _update_cue())
 	_scroll.get_v_scroll_bar().changed.connect(_update_cue)

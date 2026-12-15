@@ -113,7 +113,7 @@ func apply_grid_visual_settings(
 
 ## The saved Token ghost setting, on by default. Loaded once at setup; the Settings menu calls
 ## the setter below to apply a change at once. (graphics/occlusion_fade_enabled and
-## graphics/canopy_fade_enabled in an old settings file are never read: both fades were removed.)
+## graphics/canopy_fade_enabled in a settings file are never read.)
 func _load_see_through_settings() -> void:
 	var config := ConfigFile.new()
 	config.load(Paths.SETTINGS_PATH)
@@ -183,7 +183,7 @@ func apply_foliage_antialiasing() -> void:
 
 ## The Antialiasing level in effect: the saved setting, raised to MSAA 4x while the eye view is
 ## on (a perspective view at eye height stair-steps fences, roof edges and thin foliage with MSAA
-## off, card eyeprobe 2026-11-02; the orthographic view does not). A setting above 4x is kept.
+## off; the orthographic view does not). A setting above 4x is kept.
 ## Eye view smoothing off (FoliageEdges.eye_smoothing, Settings > Graphics) keeps the setting.
 func effective_antialiasing_level() -> int:
 	if _eye_view_active and FoliageEdges.eye_smoothing:
