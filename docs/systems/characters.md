@@ -241,6 +241,16 @@ Over the area budget, outside the store robe (figure poses; the robe 36 to 60 on
 | Sparse, cloth before its fix | 18 | show-through on Hulking, Stout and Toy, to 674 cm2 (viking, punching) |
 | Sparse | 0 | |
 
+Looked at in the preview (lineups punching; Toy punching and Hulking casting up close; the viking,
+authored and capelet outfits): the authored and modeled garments look alike on all four bases, and
+the mittens close into fists without tearing (the clips curl index, middle and ring alike and the
+pinky within 6 degrees, so mitten weights split between finger chains do not show; the split is
+there on every base: 51 to 83 mitten edges whose two ends follow different fingers). On the
+sparse base the store viking boots show what its QA counts pass: skin at the front of an ankle
+(Hulking casting, 39 cm2 of the 170 allowed) and laces turned jagged, both from the store
+garments' fit through MakeHuman's body onto a coarse surface. Specks a few pixels across near the
+fists show on every base.
+
 What the stand-ins do not cover: a base with modeled fingers (every one here has mittens), one
 far from the driver's shape (the contract stops at 15 cm), and the store robe, over the budget on
 every base (DESIGN.md rule 25).
