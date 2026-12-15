@@ -772,7 +772,6 @@ func _start_source_job(
 		"arrival": arrival.clone(),
 		"settled": settled,
 		"instant": at_once,
-		"timed": TerraRiverProfile.snap_rule(TerraRiverProfile.SNAP_TIMED),
 		"now": _clock(),
 		"sample": sample,
 		"seq": TerraBridgeLive.land_seq,
@@ -802,8 +801,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		var moved := arr.playing(now)
 		if job.get("instant", false):
 			moved = arr.at_once(src.field.size, changed) or moved
-		elif job.get("settled", false) or job.get("timed", false):
-			# Rule SNAP_TIMED (TerraRiverProfile): a held frame's new water arrives on the timer too.
+		elif job.get("settled", false):
 			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
 		else:
 			moved = arr.hold(old_depth, old_ew, src.field, changed, now) or moved

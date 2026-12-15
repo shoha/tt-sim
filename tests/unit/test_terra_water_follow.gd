@@ -24,7 +24,6 @@ const INPUT_KEYS := [
 	"settled",
 	"snap",
 	"source",
-	"timed",
 ]
 const KEYS: Array[String] = [
 	"w", "ew", "depth", "energy", "steep", "shore", "lateral", "flow_u", "foot", "owner"

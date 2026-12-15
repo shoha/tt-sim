@@ -89,7 +89,7 @@ func _press(rig: TerraRig, kind: String) -> void:
 		"crossing":
 			# Upstream of the flank's fall: the ground drops about 1.9 m between corpus x 37.5
 			# and 33, so the river model may record a fall there, and a crossing keeps clear of
-			# it (CrossingPlacement.fall_near refuses x 35 to 41 with TT_RIVER_PROFILE on).
+			# it (CrossingPlacement.fall_near refuses x 35 to 41).
 			assert_true(
 				e.crossings.place(Crossing.Kind.PLANK, _world(rig, 43, 8), _world(rig, 43, 13)) >= 0,
 				"the plank bridge is placed (or queued)"

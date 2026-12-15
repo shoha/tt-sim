@@ -14,8 +14,7 @@ extends RefCounted
 ##
 ## The face holds the native object and nothing else: no state, no caching, no defaults of its own,
 ## so a call through it behaves exactly as the native call does, on whichever thread makes it.
-## Every method the derive gains in C++ gets a method here. The process-wide river switches
-## (TerraRiverProfile) reach the native class on their own and are not part of the face.
+## Every method the derive gains in C++ gets a method here.
 
 ## The native TerraDerive.
 var _d: Object = null
@@ -28,12 +27,6 @@ func _init(native: Object) -> void:
 ## The native library's version string (TerraCore.NATIVE_VERSION when the library is current).
 func version() -> String:
 	return _d.call(&"version")
-
-
-## Arms or disarms (and clears) the held stroke's memory: a held fall's bottom level and flow front
-## never reverse between sends.
-func set_hold(on: bool) -> void:
-	_d.call(&"set_hold", on)
 
 
 ## Allocates a `w` by `h` sample grid over a map of `extent` meters, centered on the origin, and

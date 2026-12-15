@@ -119,10 +119,10 @@ func test_an_8_m_gap_is_not_filled() -> void:
 	assert_lt(got.bank, 0.5, "the gap's ground is left low (%.2f)" % got.bank)
 
 
-## A held frame's look-ahead: with the pen in the Sculpt Tier outline's gap, before its far rim is
-## on the line, a line that falls into the gap would show the film's first-ledge drop; with the
-## held tag (TerraWaterLive.AHEAD_TAG) the gap is bridged at the finished river's level. Once the
-## line crosses the gap, and at the real fall, the tag changes nothing.
+## A held tip in a gap: with the pen in the Sculpt Tier outline's gap, before its far rim is on the
+## line, a line that falls into the gap would show the film's first-ledge drop; the continuous
+## profile bridges the gap at the finished river's level, and the held frame's tag
+## (TerraWaterLive.AHEAD_TAG, read by nothing) changes nothing anywhere along the stroke.
 func test_a_held_tip_in_the_outline_s_gap_looks_ahead_to_its_far_rim() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -149,14 +149,12 @@ func test_a_held_tip_in_the_outline_s_gap_looks_ahead_to_its_far_rim() -> void:
 		assert_eq(int(held["falls"]), int(plain["falls"]), "n %d: the real fall as without it" % n)
 	var whole := _record(_built_data(_sculpt_tier(), full, true).derive)
 	assert_eq(whole["level"], finished["level"], "the whole line: the same levels")
-	assert_false(bool(whole["ahead_used"]), "the whole line: nothing decided by the look-ahead")
 
 
 ## The held fall's foot (the brush stays at terrain level). With the pen walking down the soft face
 ## of the outline's front band, a line that fell to each in-between bottom on the face would carve
-## and show a foot pool there, then remove it; held, the line ends at the face's lip (face_held)
-## and its water stays at the upper level until the pen is at the foot, where the fall lands once
-## at the finished river's bottom.
+## and show a foot pool there, then remove it; the held water stays at the upper level until the
+## pen is at the foot, where the fall lands once at the finished river's bottom.
 func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -166,7 +164,6 @@ func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
 	var finished: PackedFloat32Array = settled["level"]
 	var upper := finished[0]
 	var bottom := finished[finished.size() - 1]
-	var cut := 0
 	var between := 0
 	for n in range(6, 18):
 		var line := full.slice(0, n)
@@ -176,18 +173,10 @@ func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
 		var low := lv[lv.size() - 1]
 		gut.p(
 			(
-				"n %d tip z %.1f: plain low %.2f, held low %.2f falls %d face_held %s"
-				% [
-					n,
-					line[n - 1].y,
-					plain[plain.size() - 1],
-					low,
-					int(held["falls"]),
-					held["face_held"]
-				]
+				"n %d tip z %.1f: plain low %.2f, held low %.2f falls %d"
+				% [n, line[n - 1].y, plain[plain.size() - 1], low, int(held["falls"])]
 			)
 		)
-		cut += 1 if bool(held["face_held"]) or bool(held["flow_extended"]) else 0
 		var plain_low := plain[plain.size() - 1]
 		if plain_low < upper - FALL_MIN and plain_low > bottom + 0.1:
 			between += 1
@@ -195,12 +184,11 @@ func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
 			assert_almost_eq(low, bottom, 0.1, "n %d: held, a fall lands only at the foot" % n)
 		else:
 			assert_eq(int(held["falls"]), 0, "n %d: held, no fall on the face" % n)
-	# Under the continuous profile the line alone does not fall to an in-between bottom, so neither
-	# that nor a held cut to prevent it happens; held or not, a fall lands only at the foot.
-	gut.p("between %d, cut %d" % [between, cut])
+	# Under the continuous profile the line alone does not fall to an in-between bottom; held or
+	# not, a fall lands only at the foot.
+	gut.p("between %d" % between)
 	assert_eq(between, 0, "the line alone never falls to an in-between bottom on the face")
 	var whole := _record(_built_data(_sculpt_tier(), full, true).derive)
-	assert_false(bool(whole["face_held"]), "the whole line ends on the meadow: no cut")
 	assert_eq(whole["level"], _record(_built_data(_sculpt_tier(), full, false).derive)["level"])
 
 

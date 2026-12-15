@@ -35,9 +35,6 @@ const SNAP_LIP_SPEED := 0.6
 const SNAP_MIN_DROP_M := 0.45
 ## A snapped fall's region beyond the drop (MARGIN_M for the reach model).
 const SNAP_MARGIN_M := 4.5
-## What rule SNAP_EXIT adds to that region (its straight exit, native SNAP_EXIT_HW half widths of
-## a 1.4 m river, plus its bank).
-const SNAP_EXIT_M := 3.5
 
 ## Seconds from the landing until the front reaches the fall's foot (slow enough that the pour
 ## reads as a pour). A static var so a film can compare durations.
@@ -72,28 +69,21 @@ static func landed(
 ) -> void:
 	if map == null or not map.is_inside_tree() or not material is ShaderMaterial:
 		return
-	# Spike river-sketch3: a profile river's fall grows down its face with the pen (its front,
-	# TerraWaterField.front); a timed pour over it would bare the carved face behind it.
-	# Card river-snap: a snapped fall lands whole in one derive, so it pours like the reach model's.
-	if TerraRiverProfile.enabled() and not TerraRiverProfile.snap():
-		return
-	if TerraRiverProfile.snap():
+	# A snapped fall lands whole in one derive, so it pours like the reach model's.
+	var snapped := TerraRiverProfile.active()
+	if snapped:
 		pour_s = SNAP_POUR_S
 		lip_speed = SNAP_LIP_SPEED
 	var fall := new_fall(now, before)
 	if fall.is_empty():
 		return
 	# A profile river's weightless step record (a 0.24 m step on wig) is no fall to pour.
-	if TerraRiverProfile.snap() and float(fall["top"]) - float(fall["bot"]) < SNAP_MIN_DROP_M:
+	if snapped and float(fall["top"]) - float(fall["bot"]) < SNAP_MIN_DROP_M:
 		return
-	# Card river-snapground: a snapped fall's pool spills past MARGIN_M (a sliver of pool and its
-	# basin showed ahead of the curtain on c and wig), so its pour and carve reveal reach further.
-	if TerraRiverProfile.snap():
+	# A snapped fall's pool spills past MARGIN_M (a sliver of pool and its basin showed ahead of the
+	# curtain on c and wig), so its pour and carve reveal reach further.
+	if snapped:
 		fall["r"] = SNAP_MARGIN_M + float(fall["top"]) - float(fall["bot"])
-		# Card river-snap3: rule SNAP_EXIT's straight exit leaves the pool beyond that; its water and
-		# trench showed ahead of the curtain as a detached block, so they bloom with the pool.
-		if TerraRiverProfile.snap_rule(TerraRiverProfile.SNAP_EXIT):
-			fall["r"] = float(fall["r"]) + SNAP_EXIT_M
 	for old in map.get_children():
 		if old is PainterFallLanding:
 			# The new pour takes over the uniforms; the old one must not switch them off.
@@ -105,7 +95,7 @@ static func landed(
 	node.name = "FallLanding"
 	node._fall = fall
 	node._material = material as ShaderMaterial
-	if TerraRiverProfile.snap():
+	if snapped:
 		node._grid = ground_grid(map)
 	map.add_child(node)
 	node._begin()

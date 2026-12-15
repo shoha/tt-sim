@@ -1,11 +1,10 @@
 extends GutTest
-## The snapped fall (cards river-snap, river-snap2; native terra_river_profile.cpp snap_line): a
-## drawn river whose pen comes within the look-ahead of a ledge it heads for is a fall decided from
-## the stroke's settled prefix, its brink B on the ledge's edge, its run straight down the cliff's
+## The snapped fall (native terra_river_profile.cpp snap_line): a drawn river whose pen comes
+## within the look-ahead of a ledge it heads for is a fall decided from the stroke's settled prefix,
+## its brink B on the ledge's edge nearest the deciding pen point, its run straight down the cliff's
 ## own downhill F. These read TerraDerive.snap_preview (the snapped line and its falls for pen
-## points over a derive's ground) with the switch set from the test (TerraRiverProfile.set_snap),
-## over the c film's Sculpt Tier (test_terra_river_direction's: a 1.5 m tier whose south face
-## falls to +z).
+## points over a derive's ground) over the c film's Sculpt Tier (test_terra_river_direction's: a
+## 1.5 m tier whose south face falls to +z).
 
 const CELLS := Vector2i(64, 64)
 const TIER_Y := 1.5
@@ -22,15 +21,11 @@ const WEDGE_FIXTURE := "res://tests/fixtures/held_wedge_walk.bin"
 const AHEAD_CLEAR_M := 2.9
 
 var _derive: Object = null
-## The process's switches before this script (SNAP_DEFAULT since card river-ship), restored after
-## each test so later scripts in the shard run the game's model.
-var _snap_was := 0
 
 
 func before_all() -> void:
 	if not TerraCore.native_available():
 		return
-	_snap_was = TerraRiverProfile.snap_flags()
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	var terra := TerraDoc.new()
 	terra.add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
@@ -38,28 +33,13 @@ func before_all() -> void:
 	_derive = TerraCache.derive_for(terra, doc)
 
 
-func after_each() -> void:
-	TerraRiverProfile.set_snap(_snap_was)
-
-
-## The switch is the test's: off gives no snapped fall; on, the c stroke snaps one fall, and a
-## rule turns the snapped fall on with it.
-func test_the_switch_is_set_from_a_test() -> void:
+## The c stroke straight down the tier snaps one fall.
+func test_the_c_stroke_snaps_one_fall() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	var pen := _pen([Vector2(0, -34), Vector2(0, -15)])
-	TerraRiverProfile.set_snap(0)
-	assert_eq(TerraRiverProfile.snap_flags(), 0, "off")
-	assert_eq(_falls(pen).size(), 0, "off: no snapped fall")
-	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
-	assert_eq(_falls(pen).size(), 1, "on: the c stroke snaps one fall")
-	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_EXIT)
-	assert_eq(
-		TerraRiverProfile.snap_flags(),
-		TerraRiverProfile.SNAP_ON | TerraRiverProfile.SNAP_EXIT,
-		"a rule turns the snapped fall on with it"
-	)
+	assert_eq(_falls(pen).size(), 1, "the c stroke snaps one fall")
 
 
 ## The same pen points over the same ground give the same line and fall, bit for bit.
@@ -67,7 +47,6 @@ func test_the_snapped_line_is_deterministic() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
 	var pen := _pen([Vector2(-3, -34), Vector2(1, -22), Vector2(0, -12)])
 	var a: Dictionary = _derive.call("snap_preview", pen, HW)
 	var b: Dictionary = _derive.call("snap_preview", pen.duplicate(), HW)
@@ -83,7 +62,6 @@ func test_the_fall_is_decided_ahead_of_the_pen_and_stays() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
 	var full := _pen([Vector2(0, -34), Vector2(0, -12)])
 	var decided := -1
 	var first := {}
@@ -114,7 +92,6 @@ func test_an_oblique_stroke_arrives_square_to_the_ledge() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
 	var pen := _pen([Vector2(-6, -34), Vector2(5, -15)])
 	var out: Dictionary = _derive.call("snap_preview", pen, HW)
 	var falls: Array = out["falls"]
@@ -133,38 +110,14 @@ func test_an_oblique_stroke_arrives_square_to_the_ledge() -> void:
 	assert_gt(run.normalized().dot(fdir), 0.99, "the line runs down F from B")
 
 
-## Rule SNAP_EDGE (pinned, card river-snap3): an oblique stroke's brink is the edge point nearest
-## the deciding pen point, on the edge line (its ground at the face's top less the brink drop),
-## straight across the edge from it rather than where the heading met the edge.
-func test_the_edge_rule_puts_the_brink_across_from_the_deciding_point() -> void:
-	if _derive == null:
-		pending(TerraCorpus.NO_LIBRARY)
-		return
-	var pen := _pen([Vector2(-6, -34), Vector2(5, -15)])
-	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
-	var base: Array = _falls(pen)
-	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_EDGE)
-	var edge: Array = _falls(pen)
-	assert_eq(edge.size(), 1, "one fall")
-	if edge.is_empty() or base.is_empty():
-		return
-	var f: Dictionary = edge[0]
-	var b := Vector2(f["bx"], f["bz"])
-	var b0 := Vector2(base[0]["bx"], base[0]["bz"])
-	gut.p("edge brink %s, heading brink %s" % [b, b0])
-	assert_almost_eq(_ground(b), float(f["top"]) - BRINK_DROP, 0.03, "B stands on the edge line")
-	assert_almost_eq(b.y, b0.y, 0.2, "both on the straight edge line")
-	assert_lt(b.x, b0.x - 0.3, "the brink sits back toward the pen, across from where it decided")
-
-
-## Rule SNAP_EDGE is pinned (card river-snap3): the pen decides heading for the face, then walks
-## west along the tier's top and comes down 3 m west. Every send from the decision on keeps the
-## same brink and facing, bit for bit (river-snap2's edge followed the walk, 0.33 m on perp).
+## The edge rule pins the brink: the pen decides heading for the face, then walks west along the
+## tier's top and comes down 3 m west. Every send from the decision on keeps the same brink and
+## facing, bit for bit, and the brink stands on the edge line (its ground at the face's top less
+## the brink drop).
 func test_the_edge_brink_never_moves_while_held() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON | TerraRiverProfile.SNAP_EDGE)
 	var full := _pen([Vector2(0, -34), Vector2(0, -28.5), Vector2(-3, -28.5), Vector2(-3, -15)])
 	var first := {}
 	for n in range(4, full.size() / 2 + 1):
@@ -196,21 +149,14 @@ func test_the_start_beside_a_narrow_trough_leaves_no_open_water_edge() -> void:
 	var f := FileAccess.open(START_FIXTURE, FileAccess.READ)
 	var walk: Dictionary = f.get_var()
 	f.close()
-	var was := TerraRiverProfile.enabled()
-	TerraRiverProfile.set_enabled(true)
-	TerraCore.set_held_hold(true)
-	for snap in [0, TerraRiverProfile.SNAP_DEFAULT]:
-		TerraRiverProfile.set_snap(snap)
-		for i in (walk["sends"] as Array).size():
-			var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
-			for p: Dictionary in walk["prims"]:
-				d.call("set_prim", p["id"], p["kind"], p["data"])
-			d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, walk["sends"][i])
-			d.call("derive_full")
-			var open := _open_edges(d)
-			assert_eq(open.x, 0.0, "snap %d send %d: open edges (worst %.2f m)" % [snap, i, open.y])
-	TerraCore.set_held_hold(false)
-	TerraRiverProfile.set_enabled(was)
+	for i in (walk["sends"] as Array).size():
+		var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
+		for p: Dictionary in walk["prims"]:
+			d.call("set_prim", p["id"], p["kind"], p["data"])
+		d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, walk["sends"][i])
+		d.call("derive_full")
+		var open := _open_edges(d)
+		assert_eq(open.x, 0.0, "send %d: open edges (worst %.2f m)" % [i, open.y])
 
 
 ## Card river-wedge2: the c film's held sends 23..27, the pen 3.5 m short of the ledge's face and no
@@ -225,24 +171,16 @@ func test_the_carve_raises_no_ground_ahead_of_the_tip() -> void:
 	var f := FileAccess.open(WEDGE_FIXTURE, FileAccess.READ)
 	var walk: Dictionary = f.get_var()
 	f.close()
-	var was := TerraRiverProfile.enabled()
-	TerraRiverProfile.set_enabled(true)
-	TerraCore.set_held_hold(true)
-	for snap in [0, TerraRiverProfile.SNAP_DEFAULT]:
-		TerraRiverProfile.set_snap(snap)
-		for i in (walk["sends"] as Array).size():
-			var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
-			for p: Dictionary in walk["prims"]:
-				d.call("set_prim", p["id"], p["kind"], p["data"])
-			var pen: PackedFloat32Array = walk["sends"][i]
-			d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, pen)
-			d.call("derive_full")
-			var line: PackedFloat32Array = d.call("river_course", TerraCore.RIVER_DRAWN, pen)
-			var raise := _raise_ahead(d, line, walk["grid"]["extent"])
-			var msg := "snap %d send %d: ground raised ahead of the tip (%.2f m)" % [snap, i, raise]
-			assert_lt(raise, 0.01, msg)
-	TerraCore.set_held_hold(false)
-	TerraRiverProfile.set_enabled(was)
+	for i in (walk["sends"] as Array).size():
+		var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
+		for p: Dictionary in walk["prims"]:
+			d.call("set_prim", p["id"], p["kind"], p["data"])
+		var pen: PackedFloat32Array = walk["sends"][i]
+		d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, pen)
+		d.call("derive_full")
+		var line: PackedFloat32Array = d.call("river_course", TerraCore.RIVER_DRAWN, pen)
+		var raise := _raise_ahead(d, line, walk["grid"]["extent"])
+		assert_lt(raise, 0.01, "send %d: ground raised ahead of the tip (%.2f m)" % [i, raise])
 
 
 ## The most the carve (H1 over H0) raises any sample within 8 m of the course's tip that lies more
