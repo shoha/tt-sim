@@ -332,10 +332,24 @@ def edge_lengths(P, F):
     return np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1)
 
 
-# The garment's density follows the base's: target edge TARGET_EDGE x the base's median edge, never a new
-# edge past MAX_EDGE x it.
-TARGET_EDGE = 2.0
-MAX_EDGE = 3.5
+# The garment's density: its target edge, and no new edge past the longest. Cloth resolves the skin it
+# follows (BASE_TARGET and BASE_MAX times the base's median edge), and never coarser than TARGET_EDGE and
+# MAX_EDGE (meters: those multiples of the scripted base's median edge, 0.0223 m, written out so its
+# garments come out as before). Until 2026-12-15 only the base-relative ones applied, so a coarse base got
+# coarse cloth: on a 2007-vertex base (median edge 0.032 m) the viking pants kept 197 vertices (411 on the
+# scripted base), and the skin showed through their chords on the heavier families even at rest (Hulking
+# 179 cm2, QA budget 170; 18 figure poses over outside the robe, none now). The absolute ones alone made a
+# 9168-vertex base's cloth coarser than its skin (pokes to 125 cm2 where the base-relative ones leave none).
+BASE_TARGET = 2.0
+BASE_MAX = 3.5
+TARGET_EDGE = 0.044628829749157564
+MAX_EDGE = 0.07810045206102574
+
+
+def garment_edges(Vb: np.ndarray, Fb: np.ndarray) -> tuple:
+    """(target edge, longest edge) in meters for garments on base (Vb, Fb)."""
+    med = float(np.median(edge_lengths(Vb, Fb)))
+    return min(TARGET_EDGE, BASE_TARGET * med), min(MAX_EDGE, BASE_MAX * med)
 
 
 def _envelope(tri, bary, off, Fb, families, L, deficits, neutral=None):
@@ -688,11 +702,11 @@ def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print
     Fg, turned = face_out(P, Fg, Vb, Fb)
     if turned:
         log('  turned: modeled facing the skin')
-    med = float(np.median(edge_lengths(Vb, Fb)))
     P, _, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)
     n_src = len(Fg)
-    P, Fg = convert.decimate_iso(P, Fg, TARGET_EDGE * med, MAX_EDGE * med)
-    log(f'  simplified {n_src} -> {len(Fg)} triangles (target edge {TARGET_EDGE * med:.3f} m)')
+    target, longest = garment_edges(Vb, Fb)
+    P, Fg = convert.decimate_iso(P, Fg, target, longest)
+    log(f'  simplified {n_src} -> {len(Fg)} triangles (target edge {target:.3f} m)')
     for _ in range(3):
         P, before, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)
         P, out0, out1 = convert.push_over(P, Fg, Vb, Fb, cmin)

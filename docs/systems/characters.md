@@ -213,7 +213,7 @@ trunk.
 was remade three ways (the head styles carried by projection onto the new surface): `dense`, a voxel
 remesh (9168 vertices of even quads, 2.3 times the faces); `sparse`, decimated (2007 vertices of
 uneven triangles, 11% with an angle under 10 degrees); `stylized`, the same topology with a head 25%
-larger, hands 20% larger and a waist 1.5 cm slimmer. Two density faults came out and were fixed:
+larger, hands 20% larger and a waist 1.5 cm slimmer. Three density faults came out and were fixed:
 
 - The weight smoothing marked 2568 of the dense base's 9168 vertices (limbs and trunk) where the
   scripted base has 108 (hands, wrists, neck). Its surface distance, measured corner to corner over
@@ -223,6 +223,11 @@ larger, hands 20% larger and a waist 1.5 cm slimmer. Two density faults came out
 - The QA counted vertices and faces, so a denser base showed more defects for the same garments
   (the dense base's holes about twice the scripted base's). It measures area now, with the budget
   recalibrated the way it was set (`driver_slice_qa.gd` BUDGET).
+- The converter simplified garments to twice the base's median edge, so the sparse base got cloth
+  half as fine (viking pants 197 vertices against 411), and the skin showed through its chords on
+  the heavier families even at rest (Hulking viking 179 cm2). Cloth now follows the base where the
+  base is finer, but is never coarser than on the scripted base (`garment_convert.garment_edges`);
+  that floor alone made the dense base's cloth coarser than its skin (pokes to 125 cm2).
 
 Over the area budget, outside the store robe (figure poses; the robe 36 to 60 on every base):
 
@@ -230,14 +235,15 @@ Over the area budget, outside the store robe (figure poses; the robe 36 to 60 on
 |---|---|---|
 | Scripted | 0 | |
 | Scripted, as a base file | 1 | Hulking viking casting, hole 46 cm2 |
-| Dense, smoothing before the fix | 1 | Stout viking, poke 94 cm2 |
+| Dense, smoothing before its fix | 1 | Stout viking, poke 94 cm2 |
 | Dense | 0 | |
 | Stylized | 0 | |
-| Sparse | 18 | show-through on Hulking, Stout and Toy, up to 674 cm2 (viking, punching) |
+| Sparse, cloth before its fix | 18 | show-through on Hulking, Stout and Toy, to 674 cm2 (viking, punching) |
+| Sparse | 0 | |
 
-Open: the sparse base. Its show-through is there at rest on the heavier families (Hulking viking
-179 cm2), so it is the family fit, not the posing: the frame each garment offset is carried in
-swings no more on it than on the others.
+What the stand-ins do not cover: a base with modeled fingers (every one here has mittens), one
+far from the driver's shape (the contract stops at 15 cm), and the store robe, over the budget on
+every base (DESIGN.md rule 25).
 
 ## Verification
 
