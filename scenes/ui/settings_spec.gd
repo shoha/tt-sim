@@ -3,8 +3,8 @@ extends RefCounted
 
 ## The Settings menu's information architecture as data: which tab each setting sits in, in what
 ## order, and the one plain sentence on its card. SettingsLayout reads this when the menu opens
-## and lays one SettingCard per row (UI mix card 3, the owner's "Good: build it" on the mix's
-## Settings: tabs across the top, one card per setting, changes apply at once).
+## and lays one SettingCard per row: tabs across the top, one card per setting, changes apply
+## at once.
 ##
 ## To add a row (a card that brings a new setting):
 ## 1. Declare the row in settings_menu.tscn as the existing rows are: an HBoxContainer with a
@@ -209,7 +209,7 @@ const LIVE_DEFAULTS := {
 	"InputDeviceOption": 0,
 }
 
-## Every change applies at once and is saved (UI mix card 3, "Changes apply at once"). The rows
+## Every change applies at once and is saved ("Changes apply at once"). The rows
 ## the board previews cheaply apply through SettingsApply.preview; these go through the whole of
 ## SettingsApply.all instead (a window mode, a renderer, a resize or a shader warm-up), once per
 ## change and never per slider tick.

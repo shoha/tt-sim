@@ -1,11 +1,11 @@
 class_name PlaceholderPicture
 extends Texture2D
 
-## The picture of a picture tile that has none (docs/THEME_GUIDE.md "UI Primitives"; UI mix card 2
-## round 4, ruling 3): the map placeholder's two-tone gradient (MapPlaceholder.look_for, the sky of
-## a mood a step deeper, its top over its horizon) with the name's initial over it in the Title
-## face, in the ink MapPlaceholder.ink_on keeps 4.5:1 on it. A glyph in a picture tile's shape read
-## as a segment picked the wrong way; a picture tile always shows a picture.
+## The picture of a picture tile that has none (docs/THEME_GUIDE.md "UI Primitives"): the map
+## placeholder's two-tone gradient (MapPlaceholder.look_for, the sky of a mood a step deeper, its
+## top over its horizon) with the name's initial over it in the Title face, in the ink
+## MapPlaceholder.ink_on keeps 4.5:1 on it. A glyph in a picture tile's shape would read as a
+## segment picked the wrong way; a picture tile always shows a picture.
 ##
 ## A Texture2D that draws itself, so a Button lays it out, caps it (icon_max_width) and fades it
 ## (its icon colors) like any picture, at whatever size it is given.

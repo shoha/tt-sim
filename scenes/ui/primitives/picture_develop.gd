@@ -1,9 +1,9 @@
 class_name PictureDevelop
 extends RefCounted
 
-## A map picture that lands IN PLACE over its placeholder develops in like a photograph (board
-## item 113): the background baker has just made it while the screen is open. A picture the
-## screen opened with, and any later re-show of it, shows at once. One reveal for the three
+## A map picture that lands IN PLACE over its placeholder develops in like a photograph: the
+## background baker has just made it while the screen is open. A picture the screen opened
+## with, and any later re-show of it, shows at once. One reveal for the three
 ## swaps: the title's level cards (LevelCard.show_picture), the title's detail panel
 ## (MapPanel.show_picture) and the room's shelf and stage (RoomRows.set_map_well with develop).
 ##

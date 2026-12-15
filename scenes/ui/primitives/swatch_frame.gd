@@ -1,12 +1,12 @@
 class_name SwatchFrame
 extends Control
 
-## The mix's round swatch frame over a picture tile (UI mix card 4, the Paint choices): the tile's
-## square picture (today's albedo crop, SwatchTextures.palette_thumbnail) shows as a disc, its
-## corners laid over in the card's own surface, with a thin rim round it and, while the tile is
-## picked, the ink ring a step outside the rim (the mix's pick for a choice, about 3 px clear of
-## the disc). The tile draws no box of its own: the disc and the ring are the whole tile but its
-## word. The mock's flat color dabs are not built (the owner: "aren't super indicative").
+## The mix's round swatch frame over a picture tile (the Paint choices): the tile's square
+## picture (the albedo crop, SwatchTextures.palette_thumbnail) shows as a disc, its corners laid
+## over in the card's own surface, with a thin rim round it and, while the tile is picked, the
+## ink ring a step outside the rim (the mix's pick for a choice, about 3 px clear of the disc).
+## The tile draws no box of its own: the disc and the ring are the whole tile but its word. The
+## disc shows the surface's picture, not a flat color dab, which says too little about a surface.
 ##
 ## Model. attach() empties the tile's styleboxes (keeping TOP px above the picture for the ring)
 ## and adds this as its last child; it redraws whenever the tile does (pressed, hover, disabled).
@@ -74,7 +74,7 @@ func _draw() -> void:
 			half.y * (-1.0 if quarter < 2 else 1.0)
 		)
 		# The corner point a little past the picture's, so a picture the button draws a pixel off
-		# its center leaves no edge showing (round 2: a dark line by each disc's left side).
+		# its center leaves no edge showing (else a dark line shows by each disc's left side).
 		corner += (corner - center).sign() * MASK_SPILL
 		var points := PackedVector2Array([corner])
 		for i in ARC_POINTS + 1:

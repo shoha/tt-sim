@@ -35,7 +35,7 @@ const NOTE_UNMEASURED := "Not measured yet."
 const NOTE_MEASURING := "Measuring this computer..."
 const NOTE_FAILED := "Could not measure this computer; nothing was changed."
 ## Custom's item id on the option (QualityPreset.CUSTOM is -1, which add_item reads as "use the
-## index", so a row change selected nothing and the pills kept showing High; ui-mix-settings r3).
+## index", so a row change would select nothing and the pills would keep showing High).
 const CUSTOM_ITEM := 99
 
 var _menu: SettingsMenu = null
@@ -57,7 +57,7 @@ func _init(menu: SettingsMenu) -> void:
 	# The spacing scale's 8 between the note's words and Re-detect (S1; the default 4 crowded it).
 	_note_row.theme_type_variation = &"TabRow"
 	_option.clear()
-	# Low to high, left to right, like Shadow quality's pills beside it (ui-mix-settings r4); Custom
+	# Low to high, left to right, like Shadow quality's pills beside it; Custom
 	# stands apart at the end (SegmentPills.set_apart).
 	var low_first := QualityPreset.CHOICES.duplicate()
 	low_first.reverse()
@@ -174,11 +174,11 @@ func _on_measured(result: Dictionary) -> void:
 	refresh()
 
 
-## The note's line always shows, since Re-detect stands on it (ui-mix-settings r3: "Chosen for this
+## The note's line always shows, since Re-detect stands on it ("Chosen for this
 ## computer. Re-detect"), so a change that makes the row read Custom leaves the Quality card's
 ## height and the cards below keep their places. The note keeps at least the width of "Chosen for
 ## this computer.", the longest of the short notes, so Re-detect stands in one place in every state
-## but measuring (P3-5: it jumped to the start of the line), 8 px after the words (TabRow's gap).
+## but measuring (else it jumps to the start of the line), 8 px after the words (TabRow's gap).
 func _set_note(text: String) -> void:
 	_note.text = text
 	_note.visible = true

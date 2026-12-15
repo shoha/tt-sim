@@ -1,9 +1,9 @@
 class_name SettingsMirrors
 extends RefCounted
 
-## The mix's faces for the Settings menu's OptionButtons (UI mix card 3). The OptionButton stays
+## The mix's faces for the Settings menu's OptionButtons. The OptionButton stays
 ## the setting's model: every table (SettingsValues, SettingsSession, SettingsApply, the tests)
-## reads and writes it as before. It is hidden on its card and a mirror stands in its place:
+## reads and writes it. It is hidden on its card and a mirror stands in its place:
 ## - pills: a choice of at most PILL_MAX items with short words shows as SegmentPills, the picked
 ##   one the ink fill (the mock's Window, Shadows, Frame limit cards);
 ## - steps: an option the spec marks `"steps"` (Text size, Render scale) shows as a stepped slider
@@ -30,7 +30,7 @@ const STEP_WORDS := 56.0
 const AUTO_ID := 0
 ## An option's meta naming the item id whose pill stands apart (add_pills).
 const APART_META := &"pills_apart"
-## A setting's value word: the numeric role (Inter 600, tabular) in ink (ui-mix-settings r3).
+## A setting's value word: the numeric role (Inter 600, tabular) in ink.
 const VALUE_WORDS := &"SettingValue"
 ## Marks a mirror's own slider, so SettingsSession does not count it as a setting.
 const META := &"settings_mirror"

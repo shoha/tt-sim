@@ -1,7 +1,7 @@
 class_name SeatColors
 extends RefCounted
 
-## A stable color per seat (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): a player's disc
+## A stable color per seat (docs/THEME_GUIDE.md "UI Primitives"): a player's disc
 ## and initial. Six colors (ThemeColors.SEATS: brick, slate blue, plum, moss, violet, teal),
 ## each at least MIN_APART in OKLab from the sunflower (the one bright fill) and from ink (words
 ## and picks), so a seat never reads as an action or a selection. Seat n takes color n mod 6.

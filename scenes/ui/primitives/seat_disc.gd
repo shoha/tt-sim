@@ -1,7 +1,7 @@
 class_name SeatDisc
 extends Control
 
-## A player's disc (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): their seat's color
+## A player's disc (docs/THEME_GUIDE.md "UI Primitives"): their seat's color
 ## (SeatColors) with their initial in ink or cream by contrast (4.5:1 or more), centered by
 ## Urbanist's cap height, inside the pebble's thin rim. Drawn from roles and the seat table; a
 ## plate's head row and the room's people show it.
@@ -60,7 +60,7 @@ func _draw() -> void:
 	draw_circle(center, radius - 1.5, fill_color(), true, -1.0, true)
 	if seat < 0:
 		# No player's: a pawn (the Tokens pebble's glyph) in the initial's color, not a letter
-		# (round 7, ruling 9: the "U" read as a person).
+		# (a "U" would read as a person).
 		var pawn := IconButton.load_icon(PAWN_ICON)
 		if pawn != null:
 			var side := radius * 1.1

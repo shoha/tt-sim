@@ -1,8 +1,8 @@
 class_name TabPebbles
 extends HBoxContainer
 
-## A row of pebble tabs (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): the browser's Add
-## token tabs, Settings' sections. Every tab is a Pebble (never bare words, round 4); the picked
+## A row of pebble tabs (docs/THEME_GUIDE.md "UI Primitives"): the browser's Add
+## token tabs, Settings' sections. Every tab is a Pebble (never bare words); the picked
 ## one is PebblePicked, the ink fill with cream words, as every pick among small controls is.
 ## tab_selected fires only for a click; select() is silent. Each tab is named for its id.
 

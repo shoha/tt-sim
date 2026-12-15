@@ -1,11 +1,11 @@
 class_name SettingsMenu
 extends AnimatedCanvasLayerPanel
 
-## The Settings sheet (UI mix card 3, the owner's "Good: build it" on the mix): a 960 x 688 sheet
-## on the scrim, "Settings" over "Changes apply at once." with the search field at the right, the
-## six sections across the top (Display, Sound, Controls, Interface, Network, About), one card per
-## setting (SettingsLayout, SettingsSpec), and a footer of More below, Reset this section and
-## Done. Every change applies and saves at once (SettingsSession); there is no Apply.
+## The Settings sheet: a 960 x 688 sheet on the scrim, "Settings" over "Changes apply at once."
+## with the search field at the right, the six sections across the top (Display, Sound,
+## Controls, Interface, Network, About), one card per setting (SettingsLayout, SettingsSpec),
+## and a footer of More below, Reset this section and Done. Every change applies and saves at
+## once (SettingsSession); there is no Apply.
 ##
 ## Integrates with UIManager for proper overlay handling.
 ## Settings are saved to user://settings.cfg
@@ -60,9 +60,8 @@ const PAGES_SCRIPT := "res://scenes/ui/settings_pages.gd"
 ## Very Low and Low read as a fine diagonal hatch in every penumbra and on shaded grass cards.
 ## High is the cheapest tier that removes most of it (the shadow term's dither at about 45 % of
 ## Low's, Ultra 32-51 %, Medium 60-72 %), for about 0.45 ms more GPU than Low at 1080p on an
-## RTX 3080; Ultra costs another 0.5-0.65 ms for no visible gain (shadowtier, 2026-11-08;
-## docs/PERFORMANCE.md "Shadow quality tiers"). Every tier stays selectable and a saved choice
-## is always honored.
+## RTX 3080; Ultra costs another 0.5-0.65 ms for no visible gain (docs/PERFORMANCE.md "Shadow
+## quality tiers"). Every tier stays selectable and a saved choice is always honored.
 const DEFAULT_SHADOW_QUALITY := RenderingServer.SHADOW_QUALITY_SOFT_HIGH
 
 ## [tab node name, Tabler icon], in the order the strip shows them (the mix's six; SettingsLayout
@@ -451,13 +450,13 @@ func _on_panel_ready() -> void:
 	section_rail.show_labels = _canvas().y >= COMPACT_HEIGHT
 	section_rail.focusable = true
 	section_rail.one_stop = true
-	# The picked section is the ink pill (board item 103, "A: ink pill"), its first pill on the
-	# cards' left edge (SectionRailMargin); the header's faint rule under the title closes the
-	# header above the strip.
+	# The picked section is the ink pill, its first pill on the cards' left edge
+	# (SectionRailMargin); the header's faint rule under the title closes the header above the
+	# strip.
 	_populate_section_rail()
 	# The header's rule stands in a 4 px box (SettingsHeaderRule: 2 px of air each side of its line,
 	# not 6), and the list runs down through the box's gap to the footer's top (SettingsListBleed),
-	# so the rows keep the 16 px the pill's rule would take from them (ui-mix-polish r2). Where the
+	# so the rows keep the 16 px the pill's rule would take from them. Where the
 	# list's foot falls between two cards, SettingsChrome.fit_foot lifts it into the card above.
 	header.rule.theme_type_variation = &"SettingsHeaderRule"
 	_build_search()
@@ -482,8 +481,8 @@ func _on_panel_ready() -> void:
 
 ## The sheet's keyboard entry: focus on the selected section, once the menu has opened. From here
 ## Tab walks the search box, the section strip (one stop), each card's control, then Reset this
-## section and Done. A sheet opened with the pointer takes the focus without its ring (P3-6: a
-## double outline before any key was pressed); the first key or pad press shows it (_input).
+## section and Done. A sheet opened with the pointer takes the focus without its ring (a double
+## outline would show before any key was pressed); the first key or pad press shows it (_input).
 func _on_after_animate_in() -> void:
 	session.live = true
 	_focus_hidden = UIManager.last_press_pointer
@@ -529,12 +528,12 @@ func _canvas() -> Vector2:
 
 
 ## The sheet takes the canvas less a margin on each side, up to the mix's 960 x 688, and nothing
-## else sets its height: the same window gives the same sheet whichever section it opens on (the
-## critic's P2-2: snapping the sheet to Display's cards read them before a sheet opened onto Sound
-## had laid Display out, and that sheet came out 47 px taller at 720p). The cards scroll inside it,
-## and the list always reaches down to the footer: a card its foot cuts shows its top under the
-## chrome's MoreBelowFade band, on every section alike (polish-b: the list snapped short to whole
-## cards left about 60 px of empty sheet beside More below on Display at 720p).
+## else sets its height: the same window gives the same sheet whichever section it opens on
+## (snapping the sheet to Display's cards would read them before a sheet opened onto Sound had
+## laid Display out, and that sheet would come out 47 px taller at 720p). The cards scroll inside
+## it, and the list always reaches down to the footer: a card its foot cuts shows its top under
+## the chrome's MoreBelowFade band, on every section alike (a list snapped short to whole cards
+## would leave about 60 px of empty sheet beside More below on Display at 720p).
 func _fit_panel() -> void:
 	var canvas := _canvas()
 	var panel := $CenterContainer/PanelContainer as Control

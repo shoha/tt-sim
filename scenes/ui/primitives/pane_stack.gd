@@ -51,8 +51,8 @@ func _ready() -> void:
 
 ## Registers pane `id` to be built by `builder` (func() -> Control) the first time it is shown or
 ## asked for (show_pane, get_pane), not now: a drawer with many tools builds only the one on
-## screen when it opens (perfaudit F-system-2: the authoring drawer built 19 panes, 2398 Controls
-## for 73 visible, in the open's first frame). pane_built is emitted when it is made.
+## screen when it opens (building every pane of the authoring drawer costs 19 panes, 2398
+## Controls for 73 visible, in the open's first frame). pane_built is emitted when it is made.
 func add_pane_builder(id: StringName, builder: Callable) -> void:
 	_builders[id] = builder
 

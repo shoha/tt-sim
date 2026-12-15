@@ -26,7 +26,7 @@ const OVERRIDE_TOOLTIP := "Overridden. Right-click to reset to the preset value.
 		_refresh_override()
 
 ## The caption's variation while not overridden: Caption, or CaptionStrong where a soft word must
-## reach 4.5:1 at 720 (the authoring Paint groups, ui-mix-build r5).
+## reach 4.5:1 at 720 (the authoring Paint groups).
 @export var caption_variation: StringName = &"Caption":
 	set(value):
 		caption_variation = value
@@ -79,7 +79,7 @@ func _ready() -> void:
 ## The row and the note are made before the field enters the tree and only become children in
 ## _ready, so a field freed without ever being shown (the title's new-map card frees its
 ## never-opened Advanced popover with the size field inside) must free them itself: they
-## leaked as six orphan nodes per title visit (perfaudit, 2026-11-08).
+## would leak as six orphan nodes per title visit.
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_PREDELETE:
 		return

@@ -1,7 +1,7 @@
 class_name SegmentPills
 extends HBoxContainer
 
-## A segmented choice (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): a short row of sheet
+## A segmented choice (docs/THEME_GUIDE.md "UI Primitives"): a short row of sheet
 ## pills with 2 px track rims (3:1), the picked one the ink fill with cream words, as every pick
 ## among small controls is. A settings card's Quality or Text size. Single-select through one
 ## ButtonGroup; segment_selected fires only for a click, select() is silent. Each segment is a

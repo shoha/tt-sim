@@ -7,7 +7,7 @@ extends ProgrammaticTheme
 ## glass_theme.gd) only pick a role map from ThemeColors and a save path. Sizes are 1080p
 ## virtual px (docs/UI_TASTE.md T1, S1, S6).
 ##
-## The type (card ui-type-urbanist, 2026-12-01; owner, board items 107 and 108): Urbanist as one
+## The type: Urbanist as one
 ## family, a variable font with one axis (wght 100-900), at four sizes: heading 32, title 22,
 ## body 16, caption 14. Titles are the lighter set: the wordmark 700, a screen's title 650, a
 ## section heading 600. Urbanist's strokes are thin, so the body is 500 (not 400), a control's
@@ -16,8 +16,8 @@ extends ProgrammaticTheme
 ## a 0 10 px), so anything whose digits tick or must align takes the numeric roles: Inter with
 ## tnum (font_numeric, font_count, font_code).
 ##
-## Every figure in an Urbanist role is Inter's (card ui-type-digits, 2026-12-01): Urbanist's 1 is
-## a bare stem that read as an l at caption size ("F11" read "Fll"), so the roles are built on
+## Every figure in an Urbanist role is Inter's: Urbanist's 1 is
+## a bare stem that reads as an l at caption size ("F11" reads "Fll"), so the roles are built on
 ## Urbanist-Text.ttf, Urbanist with 0-9 taken out of its character map
 ## (tools/fonts/urbanist_text_font.gd), and each carries Inter one weight step lighter as its
 ## fallback (DIGIT_WGHT_STEP), whose 1 has a flag. The fallback's line box is trimmed to the
@@ -57,12 +57,12 @@ const RADIUS_PILL := 64
 ## The ink ring that marks a picked card or row, on its own edge (inside it, so it moves
 ## nothing; focus is the double ring 4 px outside).
 const PICK_RING := 3
-## How far a picture tile's or a card's pick ring stands inside its edge (UI mix card 2 round 4,
-## ruling 2): the 1 px rim, then a band of the fill 3 px wide, so the band holds 3 real px down to
-## Interface size 1.0; the ring lies over the picture's frame (PickRingOverlay).
+## How far a picture tile's or a card's pick ring stands inside its edge: the 1 px rim, then a
+## band of the fill 3 px wide, so the band holds 3 real px down to Interface size 1.0; the ring
+## lies over the picture's frame (PickRingOverlay).
 const PICK_BAND_INSET := 4
 
-# Type scale (T1): the mix's four sizes. The earlier roles keep their names and take a step:
+# Type scale (T1): the mix's four sizes. The role names stay and each takes a size step:
 # the wordmark and a screen's title the heading size, a section heading the title size, a
 # control's words the body size.
 const SIZE_HEADING_MIX := 32
@@ -226,8 +226,8 @@ func rim() -> Dictionary:
 	return edge(2, c(ThemeColors.EDGE))
 
 
-## A pebble control's small contact shadow (mock round 10b's quiet button): the board's shade
-## at 0.25, 3 px, 1 px down, on either leaf. The mock's 5 px, 2 down reached past the focus
+## A pebble control's small contact shadow (the mock's quiet button): the board's shade
+## at 0.25, 3 px, 1 px down, on either leaf. A 5 px shadow, 2 down, would reach past the focus
 ## ring's 4 px, the room every ring-only scroll keeps (ShadowGutter RING and GLASS_RING), so it
 ## stays inside it: 3 to each side, 2 above, 4 below.
 func contact() -> Dictionary:
@@ -255,8 +255,8 @@ func lift(lifted := false) -> Dictionary:
 ## The focus ring (I1): the offset double ring (FocusRingStyle), a 1 px cream gap then 3 px
 ## of ink, 4 px outside a control of `radius` in all. The cream gap holds it apart from an ink
 ## selection and lights it over a dark board; the ink reads on the sheet and on light grass.
-## UI mix card 2: 3 px of ink (it was 2), so the ring holds 3:1 on a 1:1 crop at 720, where the
-## round 4 critic read a 2 px ring as a slightly heavier rim; the reach stays 4 (ShadowGutter).
+## The ink is 3 px, so the ring holds 3:1 on a 1:1 crop at 720, where a 2 px ring reads as a
+## slightly heavier rim; the reach is 4 (ShadowGutter).
 func ring(radius: int = RADIUS_CONTROL) -> Dictionary:
 	return {
 		type = "stylebox_script",
@@ -297,7 +297,7 @@ func picked_inside(
 	return style
 
 
-## The one disabled form (UI mix card 2 round 3, the coordinator's ruling): flat, no fill, no
+## The one disabled form: flat, no fill, no
 ## shadow or lift, only the control's rim on the surface it sits on, so a control that cannot act
 ## reads as hollow on the sheet, the parchment and the desk alike; its words take the soft role.
 ## The rim is the pebble's faint one (EDGE, 2 px) on every kind, so a live control with a firm

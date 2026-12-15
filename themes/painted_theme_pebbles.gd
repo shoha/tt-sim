@@ -1,14 +1,14 @@
 @tool
 extends "res://themes/painted_theme_base.gd"
 
-## The UI mix's primitives (docs/THEME_GUIDE.md "UI Primitives"; plan 2026-11-30-ui-mix-build
-## card 2): the pebble and its variations, the inset field, the key chip's words, the seat
-## initial, the plate, the segment pills, the setting card, the sheet panel, the picture tile's
-## ring and the toast glyph discs. The scripts under scenes/ui/primitives/ only pick these by
-## name, so every look lives here, in roles.
+## The UI mix's primitives (docs/THEME_GUIDE.md "UI Primitives"): the pebble and its
+## variations, the inset field, the key chip's words, the seat initial, the plate, the segment
+## pills, the setting card, the sheet panel, the picture tile's ring and the toast glyph discs.
+## The scripts under scenes/ui/primitives/ only pick these by name, so every look lives here, in
+## roles.
 ##
-## The pick rule (UI mix round 4): a pick among small controls (a pebble tab, a segment, a rail
-## tool) is the ink fill with cream words; a pick of a card or tile, picture tiles included, is
+## The pick rule: a pick among small controls (a pebble tab, a segment, a rail tool) is the ink
+## fill with cream words; a pick of a card or tile, picture tiles included, is
 ## an ink ring on the control's own edge with its words staying ink. A control at rest (off,
 ## idle, disabled) stays a pebble with softened ink, never bare words.
 
@@ -23,16 +23,16 @@ const PLATE_RADIUS := 16
 const CARD_RADIUS := 20
 ## A sheet's padding and the gap under its header (the mock's settings sheet: 32 and 14).
 const SHEET_PAD := 32
-## A toast's glyph discs all stand at this OKLab lightness (round 3: info read gray and warning
-## barely amber at one lerp share each): each disc leans from the cream toward its hue as far as
+## A toast's glyph discs all stand at this OKLab lightness (at one lerp share each, info reads
+## gray and warning barely amber): each disc leans from the cream toward its hue as far as
 ## this lightness, so the four differ by hue alone.
 const GLYPH_DISC_L := 0.87
 ## How far a picture tile's pick ring stands inside its edge (picked_inside): just inside the
 ## 1 px rim, so the ring (1 to 4 px in) clears the picture in the tile's 4 px pads and no tile
-## row grows (round 3 tried 2 in with 6 px pads: the village rows grew 4 px past their budget).
+## row grows (2 in with 6 px pads grows the village rows 4 px past their budget).
 const PICK_INSET := 1
-## A disabled picture's opacity over the paper behind its hollow tile (ruling 4: 40-50% faded
-## toward the surface).
+## A disabled picture's opacity over the paper behind its hollow tile (40-50% faded toward the
+## surface).
 const PICTURE_OFF_ALPHA := 0.55
 
 
@@ -69,8 +69,8 @@ func _pebble(
 
 
 func _define_pebble_buttons() -> void:
-	# Hover a clear step (the press role), press a step past it (round 3: the hover's 6 levels
-	# read as none).
+	# Hover a clear step (the press role), press a step past it (a hover of 6 levels reads as
+	# none).
 	var quiet := _pebble(
 		ThemeColors.SURFACE_RAISED,
 		ThemeColors.SURFACE_PRESS,
@@ -80,7 +80,7 @@ func _define_pebble_buttons() -> void:
 	)
 	define_variant_style("Pebble", "Button", quiet)
 	# A control at rest that still acts (Settings' Reset all with nothing changed): the pebble
-	# with its words in the soft role, ink under the pointer; never bare words (round 4).
+	# with its words in the soft role, ink under the pointer; never bare words.
 	var soft := quiet.duplicate()
 	soft.merge(_on_colors(ThemeColors.TEXT_SOFT), true)
 	for state: String in ["hover_", "pressed_", "hover_pressed_"]:
@@ -109,9 +109,9 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("PebblePicked", "Button", picked)
 	# The quiet control ("Got it", a close X, Leave): an outline in the track role (3:1 on the
 	# sheet and the parchment), ink words and icon and no fill or shadow at rest, so the control
-	# is seen as one (round 4: bare words were not) but weighs less than a pebble; the pointer
-	# fills it. Disabled it is hollow() like every kind: the faint rim and soft words, so it reads
-	# off by its outline too (round 3: 6.4 against 8.8 words alone read live). Never on the desk.
+	# is seen as one (bare words are not) but weighs less than a pebble; the pointer fills it.
+	# Disabled it is hollow() like every kind: the faint rim and soft words, so it reads off by
+	# its outline too (6.4 against 8.8 for words alone reads live). Never on the desk.
 	var clear_fill := Color(c(ThemeColors.SURFACE), 0.0)
 	var outline := box(
 		clear_fill, PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, edge(2, c(ThemeColors.TRACK))
@@ -132,15 +132,15 @@ func _define_pebble_buttons() -> void:
 		ThemeColors.PANE, ThemeColors.SURFACE_HOVER, ThemeColors.SURFACE_PRESS, ThemeColors.TEXT, true
 	)
 	define_variant_style("PebbleQuiet", "Button", desk)
-	# A pebble that cannot act ON THE DESK's wood (ruling 1, round 4): hollow showed the grain
-	# through it (its soft words 2.9:1 on lit wood, about 1:1 on the darkest grain), so there it
-	# keeps a flat plate: the pebble's shape in the live pebble's rest fill, never brighter (round
-	# 4c: the sheet's paper made it the brightest pill on the desk), no shadow or lift, the faint
-	# rim, and its words and glyph in the sheet's one off ink (PebbleWordsOffDesk, Pebble), about
-	# 6.4:1 on it against the live words' 10. Each kind the desk allows has its <kind>OnDesk twin,
-	# which Pebble.on_desk picks.
-	# The plate a step deeper than the live pebble's rest (ui-mix-build r4: the same parchment as a
-	# live pebble, the off Undo read live), so off reads at a glance by fill, no shadow and words.
+	# A pebble that cannot act ON THE DESK's wood: hollow shows the grain through it (its soft
+	# words 2.9:1 on lit wood, about 1:1 on the darkest grain), so there it keeps a flat plate:
+	# the pebble's shape in the live pebble's rest fill, never brighter (the sheet's paper makes
+	# it the brightest pill on the desk), no shadow or lift, the faint rim, and its words and
+	# glyph in the sheet's one off ink (PebbleWordsOffDesk, Pebble), about 6.4:1 on it against the
+	# live words' 10. Each kind the desk allows has its <kind>OnDesk twin, which Pebble.on_desk
+	# picks.
+	# The plate is a step deeper than the live pebble's rest (the same parchment as a live pebble
+	# makes the off Undo read live), so off reads at a glance by fill, no shadow and words.
 	var plate := box(c(ThemeColors.SURFACE_HOVER), PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, rim())
 	var on_desk := {Pebble = quiet, PebblePrimary = primary, PebblePicked = picked, PebbleQuiet = desk}
 	for kind: String in on_desk:
@@ -163,7 +163,7 @@ func _define_pebble_buttons() -> void:
 	segment.hover_pressed = seg_on_hover
 	segment.disabled = hollow(seg)
 	# A pill that cannot be picked (Quality's Custom while the rows name a preset) keeps ink words:
-	# the hollow outline alone says it is unavailable. The off role read 4.51:1 at 720 (r4, P3-7).
+	# the hollow outline alone says it is unavailable. The off role reads 4.51:1 at 720.
 	segment.font_disabled_color = c(ThemeColors.TEXT)
 	segment.focus = ring(SEGMENT_RADIUS)
 	segment.font = font_strong
@@ -184,12 +184,12 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("PlateHead", "Button", row)
 	define_variant_style("PlateRow", "Button", inherit(row, {font = font_body}))
 	# The play HUD's token rows: a face (30 px disc, PlayPlates) where the icon stands, the name in
-	# the control words' face (Urbanist 700) and full ink (the body face read 4.50:1 at 720; round 5).
+	# the control words' face (Urbanist 700) and full ink (the body face reads 4.50:1 at 720).
 	define_variant_style(
 		"PlateRowFace", "Button", inherit(row, {font = font_label, icon_max_width = 30})
 	)
 	# The play HUD's plates column: 8 px between plates (the mock's 41 px pitch at 720), 3 past
-	# eight players (the closed plates compress to their head rows; UI mix card 5).
+	# eight players (the closed plates compress to their head rows).
 	define_variant_style("PlatesColumn", "BoxContainer", {separation = 8})
 	define_variant_style("PlatesColumnTight", "BoxContainer", {separation = 3})
 	# A plate's own column (head, rows): no gap, the rows one row height apart (the mock's 32 px).
@@ -198,8 +198,8 @@ func _define_pebble_buttons() -> void:
 	# strong face so it reads as the way to the rest.
 	define_variant_style("PlateMore", "Button", inherit(row, {font = font_strong}))
 	# The Settings sections' row: the first tab's chip (IconRail.LABEL_CHIP_PAD past its word) starts
-	# on the cards' left edge, no room above or below (ruling 13: centered, the picked tab aligned
-	# to nothing; UI mix card 3: the cards start on the sheet's content column).
+	# on the cards' left edge, no room above or below (the cards start on the sheet's content
+	# column; a centered row would leave the picked tab aligned to nothing).
 	define_variant_style(
 		"SectionRailMargin",
 		"MarginContainer",
@@ -214,16 +214,16 @@ func _define_pebble_buttons() -> void:
 	)
 	# The tabs' frame reaches into the sheet's right padding by that lane and the scroll bar (6: the
 	# lane box's 3 + 3), so the cards end on the content column's right edge with the search field,
-	# the header's rule and Done, and the handle stands in the padding (ui-mix-settings r2). Its foot
+	# the header's rule and Done, and the handle stands in the padding. Its foot
 	# runs down through the sheet's 12 px row gap to the footer's top, so the list takes that room
-	# for the card its foot cuts (ui-mix-polish r2).
+	# for the card its foot cuts.
 	define_variant_style(
 		"SettingsListBleed",
 		"MarginContainer",
 		{margin_left = 0, margin_right = -(SPACE_3 + 6), margin_top = 0, margin_bottom = -SPACE_3}
 	)
 	# The Settings header's soft rule under the title: its line in a 4 px box, 2 px of air each side
-	# (ui-mix-polish r2: the pill strip keeps the rule the folder tab hid, and 12 px cost the list).
+	# (the pill strip keeps the rule the folder tab hid, and a 12 px box would cost the list).
 	define_variant_style("SettingsHeaderRule", "HSeparator", {separation = SPACE_1})
 	# The rows the pills and pebble tabs stand in: segments 4 px apart, tabs 8.
 	define_variant_style("SegmentRow", "HBoxContainer", {separation = SPACE_1})
@@ -233,9 +233,8 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("SettingLines", "VBoxContainer", {separation = SPACE_1})
 	# A setting's sentence (and the Settings sheet's caption): the caption's face and size in full
 	# ink. Soft ink measured 3.76-4.05:1 at 720p (Auto 1.40 draws it at 13 px, and a line that lands
-	# between pixel rows never reaches its color; the same line one half pixel lower read 5.0-5.3),
-	# so the sentences take ink, as the mock's own soft words did where they fell short at 720
-	# (ui-mix-settings r2).
+	# between pixel rows never reaches its color; the same line one half pixel lower reads 5.0-5.3),
+	# so the sentences take ink, as the mock's own soft words fall short at 720 too.
 	define_variant_style(
 		"SettingSentence",
 		"Label",
@@ -243,8 +242,7 @@ func _define_pebble_buttons() -> void:
 	)
 	# A setting's value word (a slider's 90%, a stepped slider's Auto): the numeric role (Inter
 	# 600, tabular figures, so a dragged value keeps its width) in ink at the body size, as the
-	# mock's "90%". The body face read 4.39-4.46:1 at 720p, thin strokes on fractional pixel rows
-	# (ui-mix-settings r3).
+	# mock's "90%". The body face reads 4.39-4.46:1 at 720p, thin strokes on fractional pixel rows.
 	define_variant_style(
 		"SettingValue",
 		"Label",
@@ -274,14 +272,14 @@ func _define_pebble_words() -> void:
 	define_variant_style(
 		"PebbleWordsSoft", "Label", inherit(words, {font_color = c(ThemeColors.TEXT_SOFT)})
 	)
-	# A pebble that cannot act: the one warm soft ink of what is off (round 4).
+	# A pebble that cannot act: the one warm soft ink of what is off.
 	define_variant_style(
 		"PebbleWordsOff", "Label", inherit(words, {font_color = c(ThemeColors.TEXT_OFF)})
 	)
 	# The same on the desk's plate: the sheet's off ink on either leaf (the glass leaf's deeper one
-	# read as strong as live words there; round 4c).
-	# Half way from the off ink to the ink (ui-mix-build r4): on the plate a step deeper, the off ink
-	# alone measured 3.93:1 at 720 Auto; softer than live words, still 4.5:1 there.
+	# reads as strong as live words there).
+	# Half way from the off ink to the ink: on the plate a step deeper, the off ink
+	# alone measures 3.93:1 at 720 Auto; softer than live words, still 4.5:1 there.
 	var off_desk := (ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF] as Color).lerp(ThemeColors.INK, 0.5)
 	define_variant_style("PebbleWordsOffDesk", "Label", inherit(words, {font_color = off_desk}))
 	# The picked map tool's word under its ink disc (IconRail.discs): in ink.
@@ -320,7 +318,7 @@ func _define_pebble_panels() -> void:
 		}
 	)
 	# A play panel (the room, the Visuals, Events): the plate's paper, rim and contact shadow, so
-	# the play screen has one paper (UI mix card 5, round 5).
+	# the play screen has one paper.
 	define_variant_style(
 		"PlayCard",
 		"PanelContainer",
@@ -361,8 +359,8 @@ func _define_inset_field() -> void:
 	var rimmed: Dictionary = edge(2, c(ThemeColors.TEXT_SOFT))
 	var fill := c(ThemeColors.SURFACE_INSET)
 	var well := box(fill, PEBBLE_RADIUS, CONTROL_PAD_H + 2, CONTROL_PAD_V, rimmed)
-	# A field that cannot be edited is hollow like every kind (ruling 5, round 4: with its fill a
-	# value in soft words read as a live field's placeholder), its words the warm soft ink;
+	# A field that cannot be edited is hollow like every kind (with its fill a value in soft
+	# words would read as a live field's placeholder), its words the warm soft ink;
 	# InsetField hides its inner shade then.
 	var field := {
 		normal = well,
@@ -401,7 +399,7 @@ func _define_inset_field() -> void:
 
 ## A picture tile (the biome tiles, a paint's crop): a card's pick, so an ink ring INSIDE its edge,
 ## the words staying ink, never the small controls' ink fill; focus stays outside with its cream
-## gap. Round 4 (ruling 2): the ring stands PICK_BAND_INSET in (the 1 px rim, then 3 px of the
+## gap. The ring stands PICK_BAND_INSET in (the 1 px rim, then 3 px of the
 ## tile's fill) and lies over the picture's frame (PickRingOverlay draws it after the picture), so
 ## the tile keeps its size and its 4 px pads. The picture is never tinted (white in every state)
 ## and, disabled, fades toward the paper behind the hollow tile (PICTURE_OFF_ALPHA), never darker
@@ -429,11 +427,11 @@ func _define_picture_tile() -> void:
 	define_variant_style("PictureTile", "Tile", style)
 
 
-## A toast's kind glyph sits on a disc tinted with its kind's hue (round 4: the tints rode on thin
-## strokes alone): info a lake tint, success pine, warning a clear ochre, danger brick, each the
+## A toast's kind glyph sits on a disc tinted with its kind's hue (a tint on thin strokes alone
+## reads faint): info a lake tint, success pine, warning a clear ochre, danger brick, each the
 ## sheet's cream leaning toward the hue until it reaches GLYPH_DISC_L, so the four sit at one
 ## lightness step and the glyph keeps its contrast on each. No gray: info's glyph is ink, its disc
-## a clear lake (round 4: leaned from the cream toward the deep LAKE it read gray; LAKE_DISC is
+## a clear lake (leaned from the cream toward the deep LAKE it reads gray; LAKE_DISC is
 ## already at the discs' lightness, so it is taken as it is, b* -20).
 func _define_glyph_discs() -> void:
 	var hues := {

@@ -2,14 +2,14 @@
 class_name PickRingStyle
 extends StyleBox
 
-## The pick of a tile or a card (docs/THEME_GUIDE.md "UI Primitives"; UI mix card 2 round 3, the
-## coordinator's ruling: pick and focus look different): the control's own box, then an ink ring
+## The pick of a tile or a card (docs/THEME_GUIDE.md "UI Primitives"; pick and focus look
+## different): the control's own box, then an ink ring
 ## INSIDE its edge, a band of the fill between them. Focus stays OUTSIDE with its cream gap
 ## (FocusRingStyle), so a picked tile, a focused one and one both picked and focused each read by
 ## shape. The themes build it from a dictionary (painted_theme_kit.gd picked_inside(), type
 ## "stylebox_script"): `base` is the box at rest (fill, rim, shadow) the ring is laid in.
 ##
-## Round 4: a picture tile's or a card's ring stands 4 px in (its 1 px rim, then 3 px of the fill)
+## A picture tile's or a card's ring stands 4 px in (its 1 px rim, then 3 px of the fill)
 ## and lies OVER the picture's frame, so the tile keeps its size and the band of fill shows. A
 ## stylebox draws under the control's content, so with `over_content` the style draws the base
 ## alone and PickRingOverlay, a child drawn after the picture, lays the ring (draw_ring()).

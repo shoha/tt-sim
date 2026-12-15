@@ -1,8 +1,8 @@
 class_name SliderFocus
 extends Control
 
-## The focus ring of a slider (docs/THEME_GUIDE.md "UI Primitives"; UI mix card 2 round 3: hover
-## is never focus). Godot's Slider has no focus style: it draws its `grabber_highlight` knob and
+## The focus ring of a slider (docs/THEME_GUIDE.md "UI Primitives"; hover is never focus).
+## Godot's Slider has no focus style: it draws its `grabber_highlight` knob and
 ## `grabber_area_highlight` fill for the pointer and for keyboard focus alike. The theme makes
 ## that highlight the pointer's answer (a larger, deeper knob), and this overlay draws the theme's
 ## focus ring (the SliderFocusRing variation's panel, the double ring) outside the whole slider
@@ -12,7 +12,7 @@ extends Control
 ## focus; it stays as the slider's child, drawing only while the slider has focus.
 
 const NODE_NAME := "SliderFocus"
-## How much taller than the slider the ring stands, each way (round 4: it nearly touched the lit
+## How much taller than the slider the ring stands, each way (less, and it nearly touches the lit
 ## knob's rim).
 const GROW_Y := 2.0
 
@@ -57,7 +57,7 @@ func _draw() -> void:
 ## The rect the ring is laid round: GROW_Y taller than the slider each way, and as long as makes
 ## its round ends concentric with the lit knob at either end of the track (the knob's center
 ## stands half its width in from the slider's end), so at 0 and at 1 the knob sits in the ring's
-## end and never crosses it (round 4).
+## end and never crosses it.
 func ring_rect() -> Rect2:
 	return rect_for(get_parent() as Control, size)
 

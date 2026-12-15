@@ -2,11 +2,11 @@ class_name SettingsApply
 extends RefCounted
 
 ## What a change on the Settings menu's controls does (SettingsSession applies every change at
-## once, UI mix card 3): the cheap preview set, or everything for the rows in
-## SettingsSpec.FULL_APPLY. Split out of settings_menu.gd to keep that file under the lint
-## budget. Every function reads the menu's controls and acts on the renderer, the open map or an
-## autoload; none saves. A renderer change takes effect on the next start
-## (SettingsMenu.apply_startup_rendering_method relaunches onto it then).
+## once): the cheap preview set, or everything for the rows in SettingsSpec.FULL_APPLY. Split
+## out of settings_menu.gd to keep that file under the lint budget. Every function reads the
+## menu's controls and acts on the renderer, the open map or an autoload; none saves. A renderer
+## change takes effect on the next start (SettingsMenu.apply_startup_rendering_method relaunches
+## onto it then).
 
 
 ## Everything: audio, window, look, shadows, water, grid and network.

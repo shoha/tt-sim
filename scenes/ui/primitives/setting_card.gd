@@ -1,14 +1,13 @@
 class_name SettingCard
 extends PanelContainer
 
-## One setting on its own card (docs/THEME_GUIDE.md "UI Primitives"; plan card 2, the owner's
-## note of 2026-11-30: "make sure that the controls are aligned vertically in their cards
-## properly and that there is a proper amount of padding to the cards"). The inset card, at
+## One setting on its own card (docs/THEME_GUIDE.md "UI Primitives"): the controls are aligned
+## vertically in their cards, with a proper amount of padding to the cards. The inset card, at
 ## least HEIGHT (72) tall and 24 px in from each side (the SettingCard variation); at the left
 ## the setting's name (H3) over its sentence (SettingSentence: the caption in ink), at the right
-## its control, centered
-## on the card's middle. The alignment probe (tools/render_jobs/probes/ui_align.gd) measures
-## every visible SettingCard from the window's pixels.
+## its control, centered on the card's middle. The alignment probe
+## (tools/render_jobs/probes/ui_align.gd) measures every visible SettingCard from the window's
+## pixels.
 
 const HEIGHT := 72.0
 ## The narrowest the sentence's column gets: a wrapping label asks for no width of its own, so
@@ -47,8 +46,8 @@ func _init() -> void:
 	sentence_label = Label.new()
 	sentence_label.name = "Sentence"
 	sentence_label.theme_type_variation = &"SettingSentence"
-	# The sentence wraps between words and the card grows with it, never cut by an ellipsis (UI
-	# mix card 2 round 3, T6): a sentence is written to fit two lines; one line keeps the card at
+	# The sentence wraps between words and the card grows with it, never cut by an ellipsis (T6
+	# in docs/UI_TASTE.md): a sentence is written to fit two lines; one line keeps the card at
 	# its 72 px, and the control stays centered on the card's middle either way.
 	sentence_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sentence_label.custom_minimum_size = Vector2(MIN_WORDS_W, 0)

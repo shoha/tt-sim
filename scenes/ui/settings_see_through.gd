@@ -5,9 +5,8 @@ extends RefCounted
 ## that file under the lint budget:
 ## - Token ghost (graphics/token_ghost_enabled, default on): the translucent silhouette of a
 ##   token that foliage, a trunk, a rock or a wall covers (TokenGhost).
-## (The per-token Occlusion fade, graphics/occlusion_fade_enabled, was removed on 2026-11-15 and
-## the Canopy fade window, graphics/canopy_fade_enabled, on 2026-11-16; a settings file that
-## still holds either key loads fine, since nothing reads it.)
+## (A settings file saved by an older build may still hold graphics/occlusion_fade_enabled or
+## graphics/canopy_fade_enabled; it loads fine, since nothing reads either key.)
 
 const KEY_GHOST := "token_ghost_enabled"
 ## TokenGhost, loaded by path so the title does not compile it (perf audit boot2).
