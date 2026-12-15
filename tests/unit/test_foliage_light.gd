@@ -179,7 +179,7 @@ func test_tree_leaf_cutouts_take_the_leaf_shadow_push_and_blended_cards_do_not()
 func test_the_core_palette_flags_every_crown_and_no_ground_litter() -> void:
 	# docs/ASSET_PIPELINE.md section 6 (tt_foliage_light "painted"): plantgen writes the extra on
 	# the leaf material of every tree, bush, fern and flower crown; grass tufts, litter, logs and
-	# stumps carry none. (Until 2026-10-25 this pinned treecube's installed palette.)
+	# stumps carry none.
 	var painted := PackedStringArray()
 	var pines := 0
 	var acacias := 0
@@ -221,8 +221,8 @@ func test_the_core_palette_flags_every_crown_and_no_ground_litter() -> void:
 func test_the_core_palette_carries_the_tone_shade_floors() -> void:
 	# plantgen writes each leaf material's tt_foliage_shade (PlantMaterials.foliage_shade_floor,
 	# translated in linear light from the shade color); the game profile tones one stem
-	# differently per biome, so the floors differ between biomes. Recorded 2026-10-25 from the
-	# shipped core (three decimals).
+	# differently per biome, so the floors differ between biomes. Recorded from the shipped core
+	# (three decimals).
 	var expected := {
 		"temperate_forest_summer_s1/Tree_Oak_v0": Vector3(0.022, 0.049, 0.677),
 		"temperate_forest_summer_s1/Tree_Birch_v0": Vector3(0.08, 0.141, 0.264),
@@ -280,9 +280,9 @@ func _function_body(text: String, signature: String) -> String:
 	return text.substr(start, end - start) if start >= 0 and end > start else ""
 
 
-# The edge-on cut (treewind, 2026-11-08): taken from the swayed position, a card whose facing sat at
-# the band popped in and out with the wind; taken with the perspective ray under the orthographic
-# orbit camera, whose origin moves in with the zoom, it cut whole pine wedges when zoomed in.
+# The edge-on cut: taken from the swayed position, a card whose facing sits at the band would pop
+# in and out with the wind; taken with the perspective ray under the orthographic orbit camera,
+# whose origin moves in with the zoom, it would cut whole pine wedges when zoomed in.
 func test_the_edge_on_cut_reads_the_rest_pose_and_the_projections_own_ray() -> void:
 	var text := FileAccess.get_file_as_string(INCLUDE_PATH)
 	var facing := _function_body(text, "float card_facing(")

@@ -1,6 +1,6 @@
 extends GutTest
 
-## The drag ruler's "In fire" cue (card F7; design section 5): DragRuler.in_fire is a pure lookup
+## The drag ruler's "In fire" cue: DragRuler.in_fire is a pure lookup
 ## of the drop point in the document's fire mask at the flames band or above. Inside a fire it
 ## says so, outside or in the ember band it does not, the map's edge reads the edge sample and
 ## past it nothing burns, and a map with no fire or no document is never in fire. The label adds

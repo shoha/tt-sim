@@ -12,9 +12,9 @@ extends GutTest
 ##
 ## These tests deliberately anchor azimuth to WORLD directions and, in
 ## test_the_handle_direction_matches_the_applied_lights_ground_travel(), close
-## the loop through the real DefaultSun.apply(). An earlier screen-space
-## implementation passed a round-trip-only suite while aiming the sun 70 to 200
-## degrees away from the handle, because nothing tied either function to the
+## the loop through the real DefaultSun.apply(). A screen-space implementation
+## would pass a round-trip-only suite while aiming the sun 70 to 200
+## degrees away from the handle, because nothing would tie either function to the
 ## world.
 ##
 ## Input dispatch and the overlay drawing are validated manually in the running

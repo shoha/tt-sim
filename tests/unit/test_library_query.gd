@@ -1,6 +1,6 @@
 extends GutTest
 
-## LibraryQuery and the compiler's use of it (design doc 2.6.3, step S8a): filter clauses over
+## LibraryQuery and the compiler's use of it (design doc 2.6.3): filter clauses over
 ## category, subtype, group, ids, role and library; the shared tag, size class and season
 ## filters; hash, id and explicit group order; count; pins; the 64-asset cap; lock files;
 ## dependencies; and the guarantee that a query of `ref` clauses alone compiles as it always did.

@@ -1,6 +1,6 @@
 extends GutTest
 
-## The decor plants baked into one mesh per structure (topic polish3): StructureDecor.bake's
+## The decor plants baked into one mesh per structure: StructureDecor.bake's
 ## counts and positions, the color scaling that stands in for each asset's mesh_height, and the
 ## structure node a build makes. docs/systems/structures.md "Decor plants".
 

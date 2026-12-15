@@ -397,7 +397,7 @@ func _run_op() -> void:
 
 ## FIRE_AT moved onto the nearest standing tree within FIRE_SEARCH_M (FIRE_AT itself when there
 ## is none): the forest this level grows has no tree within FIRE_RADIUS of FIRE_AT, and the
-## event refused with "Only a forest burns" (found 2026-10-16, on the base commit as well).
+## event would be refused with "Only a forest burns".
 func _fire_center() -> Vector2:
 	var scatter := _edits().editor.scatter
 	var trees := FireSweep.burnable(scatter, FIRE_AT, FIRE_SEARCH_M, PaletteLibrary.DEFAULT_ROOT, 1)

@@ -1,11 +1,11 @@
 extends GutTest
 
 ## The room card over a table (RoomDrawer, the plates' width) holds everything it shows inside
-## its own rect, and the closed card shows nothing. Round 8 found the play form's code row (a
-## Steam code's chip, Copy and Invite: 288 canvas units in a 180 column) stretching the panel's
-## anchored layout past the card, so Add a map, the shelf names and the move ran past its right
-## edge, and the closed card, parked one card's width left of the canvas, showed them at the
-## canvas's left edge with a focus ring. Each case opens the card in a SubViewport of the canvas.
+## its own rect, and the closed card shows nothing. The play form's code row (a Steam code's chip,
+## Copy and Invite: 288 canvas units in a 180 column) would stretch the panel's anchored layout
+## past the card, so Add a map, the shelf names and the move would run past its right edge, and
+## the closed card, parked one card's width left of the canvas, would show them at the canvas's
+## left edge with a focus ring. Each case opens the card in a SubViewport of the canvas.
 
 ## The canvas of 720p at Auto (1.40), and 1080p.
 const CANVASES: Array[Vector2i] = [Vector2i(1371, 771), Vector2i(1920, 1080)]

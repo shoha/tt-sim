@@ -1,6 +1,6 @@
 extends GutTest
 
-## GroundClipmapPlan (card clipmap1): the pure geometry of the ground clipmap's levels, blocks
+## GroundClipmapPlan: the pure geometry of the ground clipmap's levels, blocks
 ## and strips. The shader and the bake are checked in a render job (docs/systems/ground_clipmap.md).
 
 const Plan := preload("res://utils/ground_clipmap_plan.gd")
@@ -184,7 +184,7 @@ func test_the_clipmap_follows_its_default_and_the_ground_detail_setting() -> voi
 
 ## A map in authoring (an owner with setup_authoring and authoring_mode, as GameMap) frees the
 ## clipmap its terrain's build attached on the first frame, before it makes a window or binds its
-## shader (clipmap3: a check every 30 frames let it make both first).
+## shader (a check made only every 30 frames would let it make both first).
 func test_an_authoring_map_frees_its_clipmap_on_the_first_frame() -> void:
 	var owner_script := GDScript.new()
 	owner_script.source_code = (

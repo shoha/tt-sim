@@ -272,7 +272,7 @@ func test_chunks_are_named_by_cell() -> void:
 	assert_eq(terrain.get_chunk(Vector2i(-1, 0)).name, &"TerrainChunk_c-1_0")
 
 
-## Card gpuprepass: the ground and the skirt sort after the foliage (render priority above 0), and
+## The ground and the skirt sort after the foliage (render priority above 0), and
 ## no shipped ground shader opts back into the full pre-pass (GROUND_PREPASS_FULL is probe-only).
 func test_ground_draws_after_foliage_with_the_cheap_prepass() -> void:
 	var terrain := AuthoredTerrain.create(_flat(20))
@@ -294,8 +294,8 @@ func test_ground_draws_after_foliage_with_the_cheap_prepass() -> void:
 	assert_true(inc.contains("void light()"), "the include shades through light()")
 
 
-## Card groundskirt: the skirt shaders receive no shadows (the shadow filter was half the skirt's
-## cost at full zoom-out); the map's own ground still does.
+## The skirt shaders receive no shadows (the shadow filter was half the skirt's cost at full
+## zoom-out); the map's own ground does.
 func test_skirt_receives_no_shadows_and_the_ground_does() -> void:
 	for shader: Shader in [AuthoredTerrain.SKIRT_SHADER, AuthoredTerrain.SKIRT_LOOKED_SHADER]:
 		assert_true(_render_mode(shader).has("shadows_disabled"), shader.resource_path)
@@ -309,8 +309,8 @@ func test_skirt_receives_no_shadows_and_the_ground_does() -> void:
 		assert_true(_render_mode(skirt_mat.shader).has("shadows_disabled"), "the bound skirt")
 
 
-## Card skirtring: the skirt's inner rings are a second surface on the ring shaders, which receive
-## shadows (an edge caster shadows the ground just beyond the edge); the rest of the skirt does not.
+## The skirt's inner rings are a second surface on the ring shaders, which receive shadows (an
+## edge caster shadows the ground just beyond the edge); the rest of the skirt does not.
 func test_skirt_has_a_shadow_receiving_inner_ring_surface() -> void:
 	for shader: Shader in [
 		AuthoredTerrain.SKIRT_RING_SHADER, AuthoredTerrain.SKIRT_RING_LOOKED_SHADER
@@ -470,9 +470,9 @@ func test_skirt_is_decoration_outside_the_map_bounds() -> void:
 	assert_eq(skirt.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var material := skirt.mesh.surface_get_material(0) as ShaderMaterial
 	assert_eq(material.shader, AuthoredTerrain.SKIRT_SHADER)
-	# Round 3 (2026-10-09): the skirt draws no accent patches (they shrink away inside the map's
-	# edge band) and, with nothing painted over the edge, continues the base alone: no slot is
-	# sampled (it carried the grass base's accents, and every slot for them, until then).
+	# The skirt draws no accent patches (they shrink away inside the map's edge band) and, with
+	# nothing painted over the edge, continues the base alone: no slot is sampled, so it carries
+	# neither the grass base's accents nor a slot for them.
 	assert_eq(material.get_shader_parameter("accent_present"), 0, "no accents")
 	assert_eq(material.get_shader_parameter("skirt_ground_layer"), 0, "the base alone")
 	assert_eq(

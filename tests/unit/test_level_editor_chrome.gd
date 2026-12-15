@@ -4,7 +4,7 @@ extends GutTest
 ## (Play), every other header Button is Secondary or IconButton, no Button
 ## anywhere in the scene uses Success/Danger/Warning, the placement footer
 ## is end-aligned, and the title reads "Set up tokens", the name the title screen, a card's
-## menu and the pause menu open it by (W5: a level is a map to the player).
+## menu and the pause menu open it by (UI_TASTE W5: a level is a map to the player).
 
 const SCENE := preload("res://scenes/level_editor/level_editor.tscn")
 

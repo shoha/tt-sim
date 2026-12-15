@@ -1,6 +1,6 @@
 extends GutTest
 
-## Per-season overrides of a biome-def (step S9, BiomeSeasons and the compiler): a biome without
+## Per-season overrides of a biome-def (BiomeSeasons and the compiler): a biome without
 ## overrides compiles byte for byte as before, a season with overrides compiles to its own runtime
 ## biome (`<lib>__<biome>_<season>_s<seed>`) with the ground, the ground look, the density scale
 ## and per-rule fields changed, the rule-level `seasons` (`only` and per-season overrides) apply,

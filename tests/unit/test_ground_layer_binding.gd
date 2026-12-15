@@ -1,6 +1,6 @@
 extends GutTest
 
-## The index ground's binding (ground layers card G3): GroundLayerArrays' stable appends and
+## The index ground's binding: GroundLayerArrays' stable appends and
 ## capacity steps, GroundLayerBinding's pure packing (the shader's routing rows, broad tints,
 ## padded tiles) and its parity rules, and a crowded real map (three biomes and a burnt forest
 ## patch with ash) on which every accent is drawn.
@@ -234,7 +234,7 @@ func test_a_reserve_fills_only_the_capacity_step() -> void:
 	assert_eq(full.layers.size(), 16, "a full step takes none")
 
 
-## A fire's op reaches every peer with nothing armed (card F4b-2): the burnt forest's surfaces
+## A fire's op reaches every peer with nothing armed: the burnt forest's surfaces
 ## and the ash are bound when the map loads, so the first burn appends no layer and reads no
 ## texture back.
 func test_the_first_burn_binds_no_new_layer() -> void:

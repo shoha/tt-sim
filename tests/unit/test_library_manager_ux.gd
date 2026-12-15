@@ -1,6 +1,6 @@
 extends GutTest
 
-## The collections manager after the owner's review of 2026-10-25 (docs/systems/library.md
+## The collections manager's behavior (docs/systems/library.md
 ## "Collections manager"): the "Needs attention" pill and the aligned chip column, plain reasons,
 ## duplicate rows, the install card's relations (newer, same, older) and its FAILURE paths (the
 ## error stays on the card with Retry, the footer shows it, toasts draw above scrims), the layers
@@ -394,7 +394,7 @@ func test_a_newer_file_names_both_versions_and_what_changes() -> void:
 	assert_eq(LibraryInstall.change_line(synthetic), "")
 
 
-# ---- the install fails (S24, UX-2) ----
+# ---- the install fails ----
 
 
 func test_install_codes_and_retry_flags_name_each_failure() -> void:

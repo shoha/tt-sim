@@ -1,6 +1,6 @@
 extends GutTest
 
-## Gameplay on relief (phase 3, P3-3b): the drag target's ground re-resolve after the grid
+## Gameplay on relief: the drag target's ground re-resolve after the grid
 ## snap, the grid overlay's terrain height texture and fade center, and the drag ruler's
 ## elevation label.
 
@@ -57,7 +57,7 @@ func test_free_move_keeps_the_hit_xz_and_still_resolves_the_height() -> void:
 
 
 func test_without_a_resolver_the_snap_keeps_the_hit_height() -> void:
-	# Blender maps: no resolver, exactly ScaleUtils.snap_to_grid as before.
+	# Blender maps: no resolver, exactly ScaleUtils.snap_to_grid.
 	var hit := Vector3(-0.1, 0.37, 0.3)
 	var target := DragMath.resolve_target_ground(hit, true, CELL, Vector2.ZERO, Callable())
 	assert_eq(target, ScaleUtils.snap_to_grid(hit, CELL, Vector2.ZERO))

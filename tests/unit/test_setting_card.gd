@@ -1,16 +1,16 @@
 extends GutTest
 
 ## SettingCard (scenes/ui/primitives/setting_card.gd): 72 px tall at least, 24 px in from each
-## side, the name over the sentence, and the control centered on the card's middle (the owner's
-## note of 2026-11-30).
+## side, the name over the sentence, and the control centered on the card's middle.
 
 
 func test_the_control_sits_on_the_cards_middle_with_the_padding() -> void:
 	var toggle := CheckButton.new()
 	var card := SettingCard.make("Show grid", "Lines over the board every five feet.", toggle)
-	# In a column, as a screen lays its cards out. Round 1 sized a bare card before it entered
-	# the tree: off the tree the theme has not reached the children, so the minimum it latched
-	# (94, the engine's default CheckButton and panel) never shrank back to the themed 72.
+	# In a column, as a screen lays its cards out. A bare card sized before it enters the tree
+	# would latch a wrong minimum: off the tree the theme has not reached the children, so the
+	# minimum (94, the engine's default CheckButton and panel) would never shrink back to the
+	# themed 72.
 	var column := VBoxContainer.new()
 	column.theme = ThemeColors.paper_theme()
 	column.size = Vector2(896, 0)

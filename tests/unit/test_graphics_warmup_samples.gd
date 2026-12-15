@@ -53,7 +53,8 @@ func test_terrain_samples_match_the_real_ground_and_skirt() -> void:
 		(samples[5].material as ShaderMaterial).shader, AuthoredTerrain.SKIRT_RING_LOOKED_SHADER
 	)
 	assert_eq(samples[2].arrays, samples[0].arrays, "on the same chunk")
-	# The ground clipmap's read, on by default in play (clipmap3: it was left to the first map).
+	# The ground clipmap's read, on by default in play, so the warm-up covers it rather than
+	# leaving it to the first map.
 	assert_eq((samples[6].material as ShaderMaterial).shader, GroundClipmap.CLIP_SHADER)
 	assert_eq((samples[7].material as ShaderMaterial).shader, GroundClipmap.CLIP_LOOKED_SHADER)
 	assert_eq(samples[6].arrays, samples[0].arrays, "the clip read on the same chunk")

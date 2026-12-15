@@ -1,6 +1,6 @@
 extends GutTest
 
-## The A/B view's model (step S9): DesignerSplit paints one map with the draft on one side of a
+## The A/B view's model: DesignerSplit paints one map with the draft on one side of a
 ## divider and the reference on the other (only the samples the divider crossed are written),
 ## DesignerReference lists what the draft can be compared with and compiles the saved version of
 ## the biome under a runtime id of its own, and DesignerFocus says which assets a "show only this

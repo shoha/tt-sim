@@ -1,9 +1,9 @@
 extends GutTest
 
-## BiomeDesignerModel (step S8a): the draft biome-def, its commands and undo, validation per
-## field, compile-on-edit, dirty tracking, save and lock files, and "Duplicate as new
-## collection". The library is built from strings in the test, so nothing depends on a library
-## on disk except the scratch folder the save tests write.
+## BiomeDesignerModel (docs/systems/biome_designer.md): the draft biome-def, its commands and
+## undo, validation per field, compile-on-edit, dirty tracking, save and lock files, and
+## "Duplicate as new collection". The library is built from strings in the test, so nothing
+## depends on a library on disk except the scratch folder the save tests write.
 
 const Fixture := preload("res://tests/unit/designer_fixture.gd")
 const ROOT := "user://test_biome_designer"

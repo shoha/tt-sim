@@ -2,12 +2,12 @@ extends GutTest
 
 ## AssetPackTab decodes icons on WorkerThreadPool tasks and applies them back on the main
 ## thread through a deferred call. The table can be torn down at any moment while those are
-## queued or running (the host left the table 30 ms after it loaded in the probe that found
-## this), and a task that is mid-run on a worker logs a SCRIPT ERROR at its next use of the
-## tab ("Invalid access ... on a previously freed object"); is_instance_valid() inside the
-## tab cannot help. The pipeline must therefore hold no reference to the tab beyond its
-## instance id. GUT fails a test on any unhandled engine error, from any thread, so freeing
-## the tab and letting the pool drain is the assertion.
+## queued or running (a host can leave the table 30 ms after it loaded), and a task that is
+## mid-run on a worker logs a SCRIPT ERROR at its next use of the tab ("Invalid access ... on a
+## previously freed object"); is_instance_valid() inside the tab cannot help. The pipeline must
+## therefore hold no reference to the tab beyond its instance id. GUT fails a test on any
+## unhandled engine error, from any thread, so freeing the tab and letting the pool drain is
+## the assertion.
 
 const SCENE := preload("res://scenes/states/playing/asset_pack_tab.tscn")
 const ICON_DIR := "user://_icon_task_race_/"

@@ -1,6 +1,6 @@
 extends GutTest
 
-## What a map says about its content libraries and what this install makes of it (step S4):
+## What a map says about its content libraries and what this install makes of it:
 ## MapLibraries (the libraries a document uses, the record and format number written, check()
 ## against the served libraries, "Open without those plants", aliases) and MapLibraryGate (the
 ## step between reading a document and building it: a missing or incompatible library is asked
@@ -238,7 +238,7 @@ func test_open_without_those_plants_drops_them_and_says_so() -> void:
 	var read: MapDocument = MapDocumentIO.read(made[0])["document"]
 	LibraryRegistry.clear()
 	PaletteLibrary.clear_cache()
-	# Core is a folder like any library (step S10): the game with only its own core installed.
+	# Core is a folder like any library: the game with only its own core installed.
 	LibraryRegistry.user_root = ROOT + "/nowhere"
 	LibraryRegistry.apply(_paths["base"])
 	var accept := func(_report: Dictionary) -> bool: return true

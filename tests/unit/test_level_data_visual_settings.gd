@@ -1,8 +1,8 @@
 extends GutTest
 
 ## Serialization and migration tests for LevelData.visual_settings -- the typed
-## sun schema that replaced the flat sun_overrides dictionary in format version
-## 1. See docs/superpowers/specs/2026-09-11-sun-shadow-visual-settings-design.md.
+## sun schema (format version 1). Levels saved before it keep the sun in a flat sun_overrides
+## dictionary, and from_dict() migrates them.
 
 
 func test_to_dict_stamps_the_current_format_version() -> void:

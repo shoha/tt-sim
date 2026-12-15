@@ -1,19 +1,19 @@
 extends GutTest
 
-## The game's one glow (EnvironmentGlow, cards fire-prod-c5b to c5d): every preset gets the
-## round 6 blend, scale and levels, and the round 6 threshold unless it carries its own
-## glow_hdr_threshold (outdoor_sunset); a preset at its own Glow value glows at INTENSITY
-## (round 6 parity by day and at night); the wash keeps bloom x intensity times the preset's
-## glow_bloom_scale and grows with the square root of the Glow slider; a strength keeps its old
-## relative effect; Mobile gains x2; a level's Glow, strength and bloom overrides land.
+## The game's one glow (EnvironmentGlow): every preset gets the one blend, scale and levels, and
+## the one threshold unless it carries its own glow_hdr_threshold (outdoor_sunset); a preset at
+## its own Glow value glows at INTENSITY (the same by day and at night); the wash keeps bloom x
+## intensity times the preset's glow_bloom_scale and grows with the square root of the Glow
+## slider; a strength keeps its relative effect; Mobile gains x2; a level's Glow, strength and
+## bloom overrides land.
 
 ## Preset -> [intensity, bloom share, strength] at its own Glow value on Forward+.
 const PARITY := {
 	"": [0.5, 0.03, 1.0],
 	"outdoor_night": [0.5, 0.03, 1.0],
 }
-## Preset -> [intensity, bloom, strength, threshold] on Forward+ before card C5d added the
-## per-preset threshold: these presets must not move.
+## Preset -> [intensity, bloom, strength, threshold] on Forward+ for the presets that carry no
+## threshold of their own: these must not move.
 const BEFORE_C5D := {
 	"": [0.5, 0.03, 1.0, 1.05],
 	"outdoor_night": [0.5, 0.03, 1.0, 1.05],
@@ -87,8 +87,8 @@ func test_the_other_presets_glow_exactly_as_before_the_sunset_threshold() -> voi
 
 
 func test_sunset_is_the_wash_calibrated_to_the_old_glow_with_a_lower_threshold() -> void:
-	# Card fire-prod-c5d's t08: strength 1.1 (the old preset's, mapping to about 1.054), the wash
-	# scaled to a bloom share of 0.040 and an HDR threshold of 0.8.
+	# Strength 1.1 (the preset's, mapping to about 1.054), the wash scaled to a bloom share of
+	# 0.040 and an HDR threshold of 0.8.
 	var preset: Dictionary = EnvironmentPresets.PRESETS["outdoor_sunset"]
 	assert_almost_eq(float(preset["glow_strength"]), 1.1, 0.0001)
 	assert_almost_eq(float(preset["glow_bloom"]), 0.1, 0.0001)
@@ -188,9 +188,8 @@ func test_a_preset_glow_of_zero_reads_against_the_default() -> void:
 
 
 func test_strong_wash_presets_keep_their_bloom_and_scale_the_wash() -> void:
-	# Hell, ethereal and outdoor_sunset keep the bloom they always had; their scale matches the old
-	# glow's wash on a map without fire (cards fire-prod-c5c and c5d): bloom shares 0.0684, 0.0868
-	# and 0.040 at 0.5.
+	# Hell, ethereal and outdoor_sunset keep their own bloom; their scale gives the wash a map
+	# without fire gets: bloom shares 0.0684, 0.0868 and 0.040 at 0.5.
 	var rows: Array = [
 		["hell", 0.15, 0.38, 0.0684], ["ethereal", 0.2, 0.31, 0.0868], ["outdoor_sunset", 0.1, 0.4, 0.04]
 	]

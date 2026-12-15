@@ -1,11 +1,12 @@
 extends GutTest
 
-## The way into the biome designer and the live session on a real map (step S8a), over the small
-## multi-library world of tests/unit/library_world.gd (`core` official, `alienworld` the player's):
-## which biomes the picker offers and which of them can be saved, preparing a session (the draft
-## compiled and laid over the palette before the proving ground is built), "New biome from a core
-## biome" (a user collection that depends on core), and an edit going all the way to the plants on
-## a proving ground built from the library's own biome: compile, lay over, partial regeneration.
+## The way into the biome designer and the live session on a real map
+## (docs/systems/biome_designer.md), over the small multi-library world of
+## tests/unit/library_world.gd (`core` official, `alienworld` the player's): which biomes the
+## picker offers and which of them can be saved, preparing a session (the draft compiled and
+## laid over the palette before the proving ground is built), "New biome from a core biome" (a
+## user collection that depends on core), and an edit going all the way to the plants on a
+## proving ground built from the library's own biome: compile, lay over, partial regeneration.
 
 const World := preload("res://tests/unit/library_world.gd")
 const ROOT := "user://test_biome_designer_entry"

@@ -36,7 +36,7 @@ func test_showing_a_token_restores_pickability_for_an_interactive_token() -> voi
 
 ## A client (a player in a session, no GM access) that receives the GM's hide (TokenState.apply
 ## calls set_visible_to_players) draws neither the figure nor its pin: the board hides it, as the
-## plates do (2026-11-02 verdict: a pin is never a way to learn where a hidden token stands).
+## plates do: a pin is never a way to learn where a hidden token stands.
 func test_a_client_board_hides_a_token_the_gm_hid_and_its_pin() -> void:
 	var token := _make_token()
 	var was: NetworkManager.ConnectionState = NetworkManager._connection_state

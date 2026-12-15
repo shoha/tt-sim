@@ -352,7 +352,7 @@ func test_regenerating_a_dab_with_its_halo_matches_regenerating_the_whole_map() 
 	# Filling a hole in painted forest changes relation-driven instances in the next cell
 	# over (checked below), so the halo is exercised, not just the painted cells.
 	# The dab fills nearly its whole cell so relation reaches cross into the neighbors (with
-	# the stable palette, 2026-10-11, a 5 m dab at 1..6 m or 4.5..9.5 m changed no neighbor).
+	# the stable palette, a 5 m dab at 1..6 m or 4.5..9.5 m changed no neighbor).
 	var dab := Rect2(0.5, 0.5, 9.1, 9.1)
 	var after := _flat_doc(Vector2i(20, 20))
 	_paint(after, Rect2(-16.0, -16.0, 32.0, 32.0))
@@ -767,8 +767,8 @@ func test_brush_regeneration_runs_on_workers_and_matches_the_generator() -> void
 	assert_gt(scatter.last_worker_usec, 0)
 
 
-## The render jobs' save probe refuses while a regeneration is in flight: saving then kept the
-## rows from before a Dress, so its cleared road reloaded overgrown (widestreets, 2026-11-01).
+## The render jobs' save probe refuses while a regeneration is in flight: saving then would keep
+## the rows from before a Dress, so its cleared road would reload overgrown.
 func test_job_save_waits_for_the_regeneration() -> void:
 	var probe := load("res://tools/render_jobs/probes/water.gd") as GDScript
 	var doc := _flat_doc(Vector2i(20, 20))

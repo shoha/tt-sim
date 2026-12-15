@@ -1,6 +1,6 @@
 extends GutTest
 
-## Sculpting the height grid (phase 3, P3-3a): HeightBrush's pure operations, HeightStroke's
+## Sculpting the height grid: HeightBrush's pure operations, HeightStroke's
 ## dabs, diffs, undo and cancel, the terrain's in-place vertex updates (checked against the
 ## engine's own vertex encoding), the triangle-matched ground the scatter stands on, and
 ## GroundSnap moving plants and props with the ground.

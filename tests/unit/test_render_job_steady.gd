@@ -2,9 +2,9 @@ extends GutTest
 
 ## The render jobs' `wind freeze` (tools/render_jobs/steady.gd): it zeroes the sway and flutter
 ## speeds of the plant materials AND the painted trees' `wind_strength`, so two frames of one state
-## are pixel-identical outside animated tokens (card painter-perf-cold; the painted trees have no
-## speeds, they read TIME times the global wind times wind_strength, and used to move under a
-## frozen wind). And the lo-fi grain's clock every capture pins (card painter-pixel-noise).
+## are pixel-identical outside animated tokens (the painted trees have no speeds, they read TIME
+## times the global wind times wind_strength, so they would move under a frozen wind). And the
+## lo-fi grain's clock every capture pins.
 
 const Steady := preload("res://tools/render_jobs/steady.gd")
 const TREE_SHADERS: Array[String] = [

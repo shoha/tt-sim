@@ -24,7 +24,7 @@ func test_backdrop_has_a_role_on_both_themes() -> void:
 
 ## The one face (Urbanist, OFL, beside its license) is every leaf's default font and every role's
 ## but the numeric ones, which take Inter for its tabular figures. The roles are built on
-## Urbanist-Text.ttf, the same font with its digits taken out (card ui-type-digits).
+## Urbanist-Text.ttf, the same font with its digits taken out.
 func test_both_themes_speak_urbanist() -> void:
 	var urbanist := load("res://assets/fonts/urbanist/Urbanist-Text.ttf") as FontFile
 	var inter := load("res://assets/fonts/Inter-VariableFont_opsz,wght.ttf") as FontFile

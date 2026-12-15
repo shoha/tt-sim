@@ -126,7 +126,7 @@ func test_glass_reaches_controls_and_popups_under_a_root() -> void:
 		popup.get_theme_color("font_color"), ThemeColors.GLASS_ROLES[ThemeColors.TEXT], "glass too"
 	)
 	var popup_panel := popup.get_theme_stylebox("panel") as StyleBoxFlat
-	# The pebble's raised fill (a step lighter than the parchment since UI mix card 2 round 4).
+	# The pebble's raised fill (a step lighter than the parchment).
 	assert_eq(
 		popup_panel.bg_color,
 		ThemeColors.GLASS_ROLES[ThemeColors.SURFACE_RAISED],

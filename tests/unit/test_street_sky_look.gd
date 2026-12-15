@@ -1,7 +1,7 @@
 extends GutTest
 
 ## StreetSkyLook: the per-biome numbers of the eye view's painted sky and the pure maths around
-## them (card eyesky). Every biome carries every required value, in range, and its own skyline.
+## them. Every biome carries every required value, in range, and its own skyline.
 
 const CORE_BIOMES: Array[String] = [
 	"alpine_meadow",
@@ -68,8 +68,8 @@ func test_every_value_is_a_uniform_of_the_shader() -> void:
 
 
 func test_cloudlets_never_start_below_the_banks_highest_base() -> void:
-	# Card eyeclouds: a cloudlet based under a bank's flat base showed as a thin white ribbon below
-	# the bank, so the layers' base ranges must not overlap that way.
+	# A cloudlet based under a bank's flat base would show as a thin white ribbon below the bank,
+	# so the layers' base ranges must not overlap that way.
 	assert_gte(
 		StreetSkyLook.CLOUD2_MIN_DEG, StreetSkyLook.CLOUD_MIN_DEG + StreetSkyLook.CLOUD_SPAN_DEG
 	)
@@ -94,8 +94,8 @@ func test_the_shader_defaults_match_the_cloud_base_constants() -> void:
 
 
 func test_the_horizon_haze_is_blue_not_cream() -> void:
-	# The probe's cream horizon was paler than a Ghibli blue: blue stays the largest channel of
-	# the haze in every biome that has a blue sky.
+	# A cream horizon is paler than a Ghibli blue: blue stays the largest channel of the haze in
+	# every biome that has a blue sky.
 	for biome in ["default", "temperate_forest", "grassland_meadow", "alpine_meadow", "boreal_taiga"]:
 		var haze: Color = StreetSkyLook.look_for(biome)["horizon_color"]
 		assert_gt(haze.b, haze.r, "%s haze is bluer than red" % biome)
@@ -171,7 +171,7 @@ func test_the_reach_is_the_farthest_corner_at_every_yaw() -> void:
 
 
 func test_the_fog_keeps_a_small_valley_clear_and_scales_with_the_map() -> void:
-	# No map: the owner's 25 to 85 m.
+	# No map: the default 25 to 85 m.
 	assert_eq(StreetSkyLook.fog_range(0.0), Vector2(25.0, 85.0))
 	# The 150 ft valley from (10, 10): the fog begins past the middle of the far side, so the
 	# ground across the valley (30 to 45 m) is nearly clear.
@@ -188,7 +188,7 @@ func test_the_fog_keeps_a_small_valley_clear_and_scales_with_the_map() -> void:
 	assert_almost_eq(big.y, 215.0 * StreetSkyLook.FOG_END_REACH, 0.001, "end follows the reach")
 	# A short reach changes nothing: the floors (25 and 85 m) stand until the map outgrows them.
 	assert_eq(StreetSkyLook.fog_range(10.0), StreetSkyLook.fog_range(0.0))
-	# Never nearer than the verdict, and the ramp never shorter than its 60 m.
+	# Never nearer than the default floors, and the ramp never shorter than its 60 m.
 	for reach in [0.0, 5.0, 20.0, 46.0, 80.0, 300.0]:
 		var fog := StreetSkyLook.fog_range(reach)
 		assert_true(fog.x >= 25.0 and fog.y >= 85.0, "floors at reach %s" % reach)

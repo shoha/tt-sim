@@ -1,6 +1,6 @@
 extends GutTest
 
-## The designer's season edits (step S9, DesignerSeasonEdits over BiomeDesignerModel): adding and
+## The designer's season edits (DesignerSeasonEdits over BiomeDesignerModel): adding and
 ## removing seasons, what a season changes of the ground, the look, the density scale and a rule,
 ## the rule's presence in a season, clearing, the counts the panels show, undo of every one of
 ## them, the compile of each season to its own runtime biome, and the queries and locks that read

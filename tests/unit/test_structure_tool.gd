@@ -1,10 +1,10 @@
 extends GutTest
 
-## The Structure tool (card S4): StructurePlacement (plans, size clamps, the ground a lot may
-## stand on, the nearest legal spot), the editor's lot, re-roll and pick calls, StructureBrush's
-## state machine (the eased ghost, a click, a drag, the turn, the re-roll, the removal, the
-## cancel), the palette pane, the registration, the live edit a peer applies, and a save and
-## reload of what the gesture laid. Summary: docs/systems/structures.md "The tool".
+## The Structure tool: StructurePlacement (plans, size clamps, the ground a lot may stand on, the
+## nearest legal spot), the editor's lot, re-roll and pick calls, StructureBrush's state machine
+## (the eased ghost, a click, a drag, the turn, the re-roll, the removal, the cancel), the palette
+## pane, the registration, the live edit a peer applies, and a save and reload of what the gesture
+## laid. Summary: docs/systems/structures.md "The tool".
 
 const SAVE_PATH := "user://test_structure_tool.ttmap"
 const COTTAGE := "core:cottage"
@@ -462,9 +462,9 @@ func test_the_pane_lists_the_librarys_buildings_by_family_with_pictures() -> voi
 	assert_signal_emitted(pane, "reroll_requested")
 
 
-## The tool's first open decodes no picture (card structopen): the pictures an authoring open warms
-## on workers (StructureTool.warm_ahead, collected before its sheet drops) are every one the pane's
-## first build shows, and a worker's picture is the main thread's, pixel for pixel.
+## The tool's first open decodes no picture: the pictures an authoring open warms on workers
+## (StructureTool.warm_ahead, collected before its sheet drops) are every one the pane's first
+## build shows, and a worker's picture is the main thread's, pixel for pixel.
 func test_warmed_pictures_cover_the_panes_first_build() -> void:
 	StructureThumbnail._cache.clear()
 	StructureTool.warm_ahead()

@@ -1,5 +1,5 @@
 extends GutTest
-## The displaced grid (GroundGrid; card terraform-p3-grid; docs/systems/authored_terrain.md "The
+## The displaced grid (GroundGrid; docs/systems/authored_terrain.md "The
 ## displaced grid"). The grid law: with the switch on, on a map with a terrain section, the load
 ## draws the ground with the grid and builds no chunk, and after the build, on every frame of a
 ## held raise across both corpus rivers (TerraBridge.held) and after its release, every tile's
@@ -7,7 +7,7 @@ extends GutTest
 ## and every tile's AABB spans the derive's tile_range over its vertices. Both looks draw the
 ## tiles: the Classic ground material and the painted one (PainterSurfaces) carry the grid's
 ## uniforms, and the painted back-face casters displace with the grid's own caster material.
-## The valley air's range (GroundGrid.air_span; card valley-air-range): a carved water bed leaves
+## The valley air's range (GroundGrid.air_span): a carved water bed leaves
 ## the low where the dry ground had it, a raised hill and a dry dig still move it.
 
 const CELLS := Vector2i(24, 24)
@@ -135,10 +135,10 @@ func _finished_shore(zone: Image, s: Vector2) -> float:
 	return lerpf(a0, a1, f.y)
 
 
-## The held shore law (card water-ring): at a held pond whose wet dressing is the document's (a bed
+## The held shore law: at a held pond whose wet dressing is the document's (a bed
 ## disc and a hard-edged sand ring), the ground's held shore read (held_shore, the CPU twin of
 ## zone_shore while the wet layers are on) matches the finished zone map's shore within 0.12 at
-## every quarter sample, where the raw read it replaced misses by more than twice as much: the zone
+## every quarter sample, where the raw read misses by more than twice as much: the zone
 ## rebuild after the release moves no sand edge.
 func test_the_held_shore_matches_the_finished_zone_map() -> void:
 	var doc := MapDocument.create_flat(Vector2i(12, 12), "grass_meadow", "test", 7)
@@ -228,7 +228,7 @@ func test_wet_reach_marks_the_eight_neighbors_of_water() -> void:
 
 
 func test_the_air_leaves_a_carved_bank_shoulder_out() -> void:
-	# The river stands in tile 1; its carve dips the dry tile 4 beside it 0.34 m (measured, v2 film).
+	# The river stands in tile 1; its carve dips the dry tile 4 beside it 0.34 m (measured).
 	var ranges := _grid_ranges()
 	ranges[1] = Vector2(-1.65, 1.0)
 	ranges[4] = Vector2(-0.34, 1.0)

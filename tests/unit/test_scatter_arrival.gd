@@ -1,10 +1,10 @@
 extends GutTest
 
-## The arrival motion (utils/scatter_arrival.gd; card motion, 2026-10-20): species wait by size
-## class, plants overshoot and ripple out from the brush center a job carries, rocks drop and
-## rebound, a row kept across landings never starts over, and every real wind shader variant
-## reads the new uniforms while the burn variant stays as it was. The re-seat (card release-rock-wet
-## round 2): a staying tree, bush or kept rock whose row a landing changed eases there.
+## The arrival motion (utils/scatter_arrival.gd): species wait by size class, plants overshoot and
+## ripple out from the brush center a job carries, rocks drop and rebound, a row kept across
+## landings never starts over, and every real wind shader variant reads the arrival uniforms while
+## the burn variant does not. The re-seat: a staying tree, bush or kept rock whose row a landing
+## changed eases there.
 
 const BIOME := "temperate_forest_summer_s1"
 const OAK := BIOME + "/Tree_Oak_v0"
@@ -142,10 +142,10 @@ func test_plants_overshoot_and_settle() -> void:
 	assert_between(peak, 1.08, 1.12, "about 10 percent over full size")
 
 
-## Card water-ring round 4: the tufts a released Water stroke's finished scatter drops while the
-## give-way still holds the plants (a settle) inherit the size the held rule gave them and ease out
-## from it: no swell, the drawn area (size squared) falling by a smoothstep so the last frames take
-## the least (the back ease's collapse put the whole fold in its last two frames).
+## The tufts a released Water stroke's finished scatter drops while the give-way still holds the
+## plants (a settle) inherit the size the held rule gave them and ease out from it: no swell, the
+## drawn area (size squared) falling by a smoothstep so the last frames take the least (a back ease
+## would collapse the whole fold into its last two frames).
 func test_a_settle_shrink_starts_at_the_held_size_and_eases_out() -> void:
 	assert_almost_eq(ScatterArrival.settle_out(0.0), 1.0, 1e-6, "starts at the held size")
 	assert_almost_eq(ScatterArrival.settle_out(1.0), 0.0, 1e-6, "ends gone")
@@ -185,11 +185,11 @@ func test_a_settle_shrink_starts_at_the_held_size_and_eases_out() -> void:
 		tween.kill()
 
 
-## Card water-ring-recede: a settle's dropped band recedes from the water outward. Over a fixture
-## edge (the bed weight 1 below z 0, easing to 0 over 0.4 m), tufts further from the water wait
-## longer, nearest first, the reach found within a quarter meter and the waits spread over the
-## stagger; shrink_out hands the shader the stagger's wave and a span that covers it; the shader
-## mirrors the march and its constants, and the grass marks sink into their own roots.
+## A settle's dropped band recedes from the water outward. Over a fixture edge (the bed weight 1
+## below z 0, easing to 0 over 0.4 m), tufts further from the water wait longer, nearest first, the
+## reach found within a quarter meter and the waits spread over the stagger; shrink_out hands the
+## shader the stagger's wave and a span that covers it; the shader mirrors the march and its
+## constants, and the grass marks sink into their own roots.
 func test_a_settle_recedes_from_the_water_outward() -> void:
 	var bed_at := func(p: Vector2) -> float: return clampf(1.0 - p.y / 0.4, 0.0, 1.0)
 	var crossing := 0.7 * 0.4  # bed weight SETTLE_REACH_BED 0.3 at z 0.28
@@ -223,8 +223,8 @@ func test_a_settle_recedes_from_the_water_outward() -> void:
 	assert_eq(wave, ScatterArrival.settle_wave(), "a settle's wave is the stagger's")
 	tween.kill()
 	var span := ScatterArrival.SETTLE_SHRINK_SECONDS + ScatterArrival.SETTLE_STAGGER_SECONDS
-	# Card release-rock-wet lengthened each instance's ease to 0.55 s (no tuft goes in a few
-	# frames); the stagger still ends the whole settle within a second.
+	# Each instance's ease lasts 0.55 s (no tuft goes in a few frames); the stagger still ends
+	# the whole settle within a second.
 	assert_lt(span, 1.0, "the settle ends within a second")
 	var code := _expanded("res://shaders/wind_foliage_grow.gdshaderinc")
 	var step := ScatterArrival.SETTLE_REACH_STEP
@@ -329,8 +329,8 @@ func test_a_row_leaving_mid_arrival_leaves_from_its_size() -> void:
 	tween.kill()
 
 
-# Card release-rock-wet: everything a released stroke changes settles over at least half a
-# second, and a rock grows from a speck while it drops rather than showing whole in one frame.
+# Everything a released stroke changes settles over at least half a second, and a rock grows from
+# a speck while it drops rather than showing whole in one frame.
 func test_arrivals_and_leaves_take_at_least_half_a_second() -> void:
 	for seconds: float in [
 		ScatterArrival.LIFE_GROW_SECONDS,

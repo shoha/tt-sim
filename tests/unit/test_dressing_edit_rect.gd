@@ -1,7 +1,7 @@
 extends GutTest
 
-## What a water dressing refresh marks as edited (card painter-edit-hitch; docs/systems/painter.md
-## "Zone maps"): WaterDressing.changed_rect bounds exactly the samples whose dressing bytes changed,
+## What a water dressing refresh marks as edited (docs/systems/painter.md "Zone maps"):
+## WaterDressing.changed_rect bounds exactly the samples whose dressing bytes changed,
 ## AuthoredTerrain.refresh_water_dressing emits that rect (nothing when the dressing is unchanged,
 ## the whole grid when the layers re-table), and after each kind of edit the painted ground's zone
 ## maps and the water field, kept by rects, hold the bytes a whole rebuild gives: a new river, an
@@ -146,11 +146,11 @@ func _settle() -> void:
 		_water().finish_refresh()
 	for i in 3:
 		await get_tree().process_frame
-	# A whole zone build after an edit runs on a worker (card painter-edit-hitch4) and may not have
-	# landed in three frames on a slow machine: land it, and the edits that waited for it, now
-	# (bounded: a landing's follow-up may start one more).
-	# A water field flush over PainterWaterField.ASYNC_SAMPLES runs on a worker too (card
-	# painter-river-landing): landed here, it must equal the synchronous update.
+	# A whole zone build after an edit runs on a worker and may not have landed in three frames on
+	# a slow machine: land it, and the edits that waited for it, here (bounded: a landing's
+	# follow-up may start one more).
+	# A water field flush over PainterWaterField.ASYNC_SAMPLES runs on a worker too: landed here,
+	# it must equal the synchronous update.
 	for k in 4:
 		var landed := _field != null and _field.finish_update()
 		var zoned := _surfaces != null and _surfaces.finish_zones()

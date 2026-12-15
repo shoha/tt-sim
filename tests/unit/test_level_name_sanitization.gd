@@ -2,8 +2,8 @@ extends GutTest
 
 ## Regression tests for Paths.sanitize_level_name(), the defense used by
 ## AssetStreamer._rpc_request_asset() to stop a client-supplied level name from
-## escaping user://levels/ via path traversal (see the path-traversal fix in
-## autoloads/asset_streamer.gd). sanitize_level_name() uses a character
+## escaping user://levels/ via path traversal (see autoloads/asset_streamer.gd).
+## sanitize_level_name() uses a character
 ## whitelist (letters, digits, underscore, hyphen), so traversal sequences are
 ## not normalized -- they're stripped outright.
 

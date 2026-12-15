@@ -1,10 +1,10 @@
 extends GutTest
 
-## The UI mix card 2 round 4 rulings on picks and what cannot act: a picture tile's and a card's
-## pick ring stands 4 px in and lies over the picture (PickRingOverlay), a tile with no picture
-## shows PlaceholderPicture, the Settings sections' three picks (IconRail.PickLook) and their
-## alignment with the content column, the focused slider's ring at the track's ends, a field that
-## cannot be edited goes hollow, an open plate's chevron points down, and the info disc is a lake.
+## Picks and what cannot act: a picture tile's and a card's pick ring stands 4 px in and lies
+## over the picture (PickRingOverlay), a tile with no picture shows PlaceholderPicture, the
+## Settings sections' one pick (the ink pill of IconRail) and their alignment with the content
+## column, the focused slider's ring at the track's ends, a field that cannot be edited goes
+## hollow, an open plate's chevron points down, and the info disc is a lake.
 
 var _host: Control
 
@@ -63,7 +63,7 @@ func test_a_picture_tile_with_no_picture_shows_the_placeholder() -> void:
 	)
 
 
-## Board item 103, "A: ink pill": the picked section is the ink pill round icon and word, the word
+## The ink pill: the picked section is the ink pill round icon and word, the word
 ## cream on it at 4.5:1 or better, and nothing else (no folder tab, no well).
 func test_the_section_rail_marks_its_pick_with_the_ink_pill() -> void:
 	var rail := IconRail.new()
@@ -93,7 +93,7 @@ func test_settings_puts_its_sections_on_the_content_column() -> void:
 	var rail := menu.section_rail
 	assert_true(menu.header.rule.visible, "the faint rule under the title closes the header")
 	assert_eq(rail.alignment, BoxContainer.ALIGNMENT_BEGIN, "not centered in the sheet")
-	# The first chip (LABEL_CHIP_PAD past its word) starts on the cards' left edge (UI mix card 3).
+	# The first chip (LABEL_CHIP_PAD past its word) starts on the cards' left edge.
 	var margin := rail.get_parent() as MarginContainer
 	var cards := margin.get_theme_constant(&"margin_left", SettingsLayout.CARDS_MARGIN)
 	assert_eq(

@@ -1,10 +1,9 @@
 extends GutTest
 
-## The habit of a species rule (step S2 of the content library): a palette rule's own `habit`
-## decides in ScatterGround.plan_role, a rule without one has NO habit (neutral; the key and kind
-## lists of the retired treecube palette went in step S10), and every rule of every shipped core
-## biome carries an explicit habit that gives the plan role the retired key lists gave (the
-## reference below keeps those lists, as test data). Also the palette validator's whitelist for
+## The habit of a species rule: a palette rule's own `habit` decides in ScatterGround.plan_role,
+## a rule without one has NO habit (neutral), and every rule of every shipped core biome carries
+## an explicit habit that gives the plan role the retired key lists gave (the reference below
+## keeps those lists, as test data). Also the palette validator's whitelist for
 ## `role`, `habit` and `weight`: a bad value warns, an absent one never does, and a rule without
 ## them gains no field.
 
@@ -12,7 +11,7 @@ const BIOME := "b_summer_s1"
 const TREE := BIOME + "/Tree"
 
 
-## The plan_role algorithm as it was before S2 (key lists inline), the reference for identity:
+## The plan_role algorithm with its key lists inline, the reference for identity:
 ## what the retired LegacyHabit lists said, kept here as data so core's explicit habits stay pinned.
 func _reference_role(rule: Dictionary) -> int:
 	var role := ScatterGround.role_of(rule)

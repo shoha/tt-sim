@@ -264,7 +264,7 @@ func test_unsupported_features_warn_instead_of_failing() -> void:
 	assert_false(_has(read["warnings"], "only {ref} clauses"), "filter clauses compile (S8a)")
 
 
-# ---- step S4: dependencies, refs into a dependency, catalog integrity fields ----
+# ---- dependencies, refs into a dependency, catalog integrity fields ----
 
 
 func test_dependencies_are_checked_for_shape_and_range() -> void:

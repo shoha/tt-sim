@@ -196,8 +196,8 @@ func test_a_named_picture_that_did_not_arrive_is_a_warning_and_the_icon_draws() 
 ## cold runs must encode all 61 pictures on workers and none on the main thread, and the quote must
 ## wait at least one frame (a quote that blocked until the workers finished would wait none). The
 ## timed bounds take each measure's best run, since on a loaded runner the scheduler can take the
-## main thread for a tick inside any one stretch (CI, 2026-12-02 and 12-04: 4.2 ms twice where the
-## work is under 1 ms). Tuned on the dev machine (2026-12-03): the longest frame while the workers
+## main thread for a tick inside any one stretch (CI measured 4.2 ms twice where the work is
+## under 1 ms). Tuned on the dev machine: the longest frame while the workers
 ## encode is the headless frame pacing, about 6.9 ms (the sixty encodes in one frame would be 50 to
 ## 300 ms), and the most any frame spends in the pictures' code 0.6 to 1.1 ms (the sixty files'
 ## modified times read there would add about 1.6 ms). The quote's own two passes, about 55 ms each
@@ -328,7 +328,7 @@ func _three_requests(partial: Dictionary, host: Dictionary) -> Dictionary:
 
 
 ## The served table with alienworld's folder spelled so the registry's scan does not match it:
-## the quote reads the folder from disk, as every quote did before card quote-perf.
+## the quote reads the folder from disk instead of taking the registry's scan.
 func _unscanned(host: Dictionary) -> Dictionary:
 	var out := host.duplicate(true)
 	var folder := String(host["alienworld"]["folder"])

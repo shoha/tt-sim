@@ -1,6 +1,6 @@
 extends GutTest
 
-## IdleThrottle (utils/idle_throttle.gd, perf audit sysidle S4): the cap policy, the settings key,
+## IdleThrottle (utils/idle_throttle.gd): the cap policy, the settings key,
 ## the focus notifications, and the two things it must never undo: a load behind the sheet
 ## (LoadPacing) and the player's own frame cap.
 
@@ -84,7 +84,7 @@ func test_focus_out_caps_and_focus_in_restores_the_cap_that_stood() -> void:
 	assert_eq(Engine.max_fps, 144, "the player's own cap is put back")
 
 
-## The launch case (card arrivalchop): Root installs the throttle before the window's activation is
+## The launch case: Root installs the throttle before the window's activation is
 ## handled, so the install reads no focus, and the activation sends no application focus-in. The
 ## next frame's read of the window lifts the cap; losing the window's focus later caps again.
 func test_a_window_focused_after_the_install_is_uncapped_without_a_notification() -> void:

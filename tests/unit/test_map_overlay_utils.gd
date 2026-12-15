@@ -35,10 +35,10 @@ func test_panel_starts_hidden() -> void:
 
 
 ## The panel itself accepting mouse input (above) is not enough -- the checkbox that
-## actually gets clicked has to consume the event too. Asserted separately because the
-## F3 debug panel was recorded for weeks as unclickable through the validation bridge,
-## and this is the property that claim would have needed in order to be true. It never
-## was: the real cause was a caller-side canvas/window coordinate mismatch.
+## actually gets clicked has to consume the event too. Asserted separately because an F3
+## debug panel that looks unclickable through the validation bridge would need this
+## property to be false. It holds: a missed click is a caller-side canvas/window
+## coordinate mismatch.
 func test_checkboxes_stop_mouse_input() -> void:
 	var result := MapOverlayUtils.create_checkbox_panel(["Foliage visible", "Tree shadows"])
 	var checkboxes: Array[CheckBox] = result.checkboxes

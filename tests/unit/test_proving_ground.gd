@@ -1,6 +1,6 @@
 extends GutTest
 
-## ProvingGround (step S8a): the designer's test map is built from the authoring document API
+## ProvingGround: the designer's test map is built from the authoring document API
 ## and carries every feature a rule's fields answer to: a dome whose slope grows from 0 to 60
 ## degrees, a ridge, a path band, a river with banks and a meadow in three density zones. It is
 ## deterministic, and the real scatter solver places plants on it.

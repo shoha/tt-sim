@@ -3,10 +3,10 @@ extends GutTest
 ## No drawer pane is wider than its pane, at the 1280x720 window's Auto canvas (1371x771):
 ## every Visuals pane and every authoring tool pane, Advanced foldouts open, ends on the edge
 ## the drawer's margin sets, the same edge as the rows pinned above or below the panes (the
-## authoring map name). Round 1 of the 2026-10-10 UI fixes found the Sky pane 11 px past the
-## edge its neighbors keep (its Look dropdown's longest preset widened everything), and the
-## authoring panes 7 px short of the name field above them (a gutter kept for the scroll bar,
-## which now lies over the content's margin instead).
+## authoring map name). The Sky pane must not run past the edge its neighbors keep (its Look
+## dropdown's longest preset would widen everything), and the authoring panes must not stop short
+## of the name field above them (the scroll bar lies over the content's margin and keeps no
+## gutter of its own).
 
 const CANVAS := Vector2i(1371, 771)
 const PLAY_SCENE := preload("res://scenes/states/playing/gameplay_menu.tscn")
@@ -49,7 +49,7 @@ func test_every_visuals_pane_ends_on_the_drawer_edge() -> void:
 		_open_foldouts(pane)
 		await _settle()
 		_assert_inside("visuals %s" % id, pane, drawer.content_container)
-		# The card is as tall as its pane (round 6: the Sun card cut its Advanced row by the
+		# The card is as tall as its pane (else the Sun card cuts its Advanced row by the
 		# card's own pads): every visible control ends above the card's content edge, unless the
 		# window caps the card and the pane scrolls.
 		var room := minf(
@@ -58,7 +58,7 @@ func test_every_visuals_pane_ends_on_the_drawer_edge() -> void:
 		if drawer._panel.size.y < room - 1.0:
 			_assert_above("visuals %s" % id, pane, drawer.content_container)
 	drawer.close()
-	# The Events rise in their own card over the Events pebble (round 5): the pane fills the
+	# The Events rise in their own card over the Events pebble: the pane fills the
 	# card inside its pads, as the controller builds it on the first press.
 	var hud := menu.get("hud") as PlayHud
 	hud.show()  # As at a table: the HUD shows once a map is out.
@@ -74,8 +74,8 @@ func test_every_visuals_pane_ends_on_the_drawer_edge() -> void:
 	_assert_inside_edge("events", events, edge)
 
 
-## One card at a time (ui-play-polish round 6): the World card covered the Events card's right
-## edge when both were open. Opening the Visuals, the Events or the room closes the others.
+## One card at a time: the World card would cover the Events card's right edge when both were
+## open. Opening the Visuals, the Events or the room closes the others.
 func test_one_play_card_open_at_a_time() -> void:
 	var play := PLAY_SCENE.instantiate()
 	_host.add_child(play)
@@ -106,9 +106,9 @@ func test_one_play_card_open_at_a_time() -> void:
 	assert_true(hud.events_card.visible, "the Events card opens over no other card")
 
 
-## Exactly one pebble wears the open fill, the open card's (critic r3 P1; owner 2026-12-01: the open
-## card's button carries the fill): Water then Events leaves Water at rest, by the Events pebble and
-## by the Events section id alike.
+## Exactly one pebble wears the open fill, the open card's (the open card's button carries the
+## fill): Water then Events leaves Water at rest, by the Events pebble and by the Events section id
+## alike.
 func test_only_the_open_cards_pebble_reads_picked() -> void:
 	var play := PLAY_SCENE.instantiate()
 	_host.add_child(play)
@@ -137,8 +137,8 @@ func test_only_the_open_cards_pebble_reads_picked() -> void:
 		assert_false(hud.events_card.visible, "%s: the Events card closes" % route)
 
 
-## Keyboard focus never reflows the section row (critic r6 P3: Tab widened the focused pebble with
-## its word and shifted the row about 80 px): the word stands in a chip under the pebble.
+## Keyboard focus never reflows the section row (a focused pebble that took its word would widen
+## and shift the row about 80 px): the word stands in a chip under the pebble.
 func test_section_focus_word_never_moves_the_row() -> void:
 	var play := PLAY_SCENE.instantiate()
 	_host.add_child(play)
@@ -164,14 +164,14 @@ func test_section_focus_word_never_moves_the_row() -> void:
 	assert_false(hud.focus_word.visible, "gone with the focus")
 
 
-## The Sky card with its foot showing, on a canvas with room for the whole card (critic r9 P2): the
-## first change brings Revert look and Save look in, and the card grows by them, so every row keeps
-## its height and the Advanced foldout stays on the card. Unfitted, the foot took its room from the
-## pane, whose scroll cut Fog's Thin and Thick to a sliver and hid the foldout (Show values moved up
-## about 50 px).
+## The Sky card with its foot showing, on a canvas with room for the whole card: the first change
+## brings Revert look and Save look in, and the card grows by them, so every row keeps its height
+## and the Advanced foldout stays on the card. Unfitted, the foot would take its room from the
+## pane, whose scroll would cut Fog's Thin and Thick to a sliver and hide the foldout (Show values
+## moves up about 50 px).
 func test_the_look_foot_grows_a_card_with_room_and_keeps_every_row() -> void:
-	# The 720p canvas's width, taller: the card with its foot (657 px since the title row moved to
-	# the pinned TitleSlot, r5) fits the window's limit with room to spare.
+	# The 720p canvas's width, taller: the card with its foot (657 px, its title row in the pinned
+	# TitleSlot) fits the window's limit with room to spare.
 	const TALL_CANVAS := Vector2i(1371, 900)
 	_host.size = TALL_CANVAS
 	var drawer: LevelEditPanel = await _open_sky()
@@ -192,10 +192,9 @@ func test_the_look_foot_grows_a_card_with_room_and_keeps_every_row() -> void:
 
 
 ## The same card on the 720p canvas, where the card with its foot wants 14 px more than the
-## window's limit (643 px of room against a 657 px fit, since the r5 TitleSlot): the card stops
-## exactly at the limit and the pane's scroll takes the difference. Every row keeps its height, the
-## scroll reaches
-## the pane's last row, and Show values stays whole on the card under the scroll.
+## window's limit (643 px of room against a 657 px fit): the card stops exactly at the limit and
+## the pane's scroll takes the difference. Every row keeps its height, the scroll reaches the
+## pane's last row, and Show values stays whole on the card under the scroll.
 func test_the_look_foot_stops_at_the_window_and_the_pane_scrolls() -> void:
 	var drawer: LevelEditPanel = await _open_sky()
 	var pane := drawer._stack.get_pane(&"sky")
@@ -239,8 +238,8 @@ func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
 		_open_foldouts(pane)
 		await _settle()
 		_assert_inside("authoring %s" % tool.id, pane, panel.content_container)
-		# The map's name left the card for the name pebble (UI mix card 4): every pane fills the
-		# card's content width, so all of them end on one edge.
+		# The map's name is on the name pebble, not the card: every pane fills the card's
+		# content width, so all of them end on one edge.
 		assert_almost_eq(
 			pane.get_global_rect().end.x,
 			panel.content_container.get_global_rect().end.x,

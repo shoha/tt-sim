@@ -1,12 +1,12 @@
 extends GutTest
 
 ## Optional part slots and hats over hair (docs/ASSET_PIPELINE.md section 10 "Slots" and
-## "Hats and hair", card B1): the kit's `slots` block, recipe resolution (an optional slot
+## "Hats and hair"): the kit's `slots` block, recipe resolution (an optional slot
 ## omitted, null or unknown is empty; a required one falls back), a hat's `hair_mode` applied
 ## to the hair, Surprise me leaving optional slots empty part of the time, the builder's
 ## "None" tile, and recipes saved before the change still loading.
 
-## A recipe as clients wrote it before card B1 (every slot the kit had, no nulls).
+## A recipe as clients wrote it before slots could be optional (every slot the kit had, no nulls).
 const OLD_RECIPE := {
 	"format": 1,
 	"kit_version": "0.1.0+1b25d19",
@@ -83,10 +83,9 @@ func _regions(mesh: Mesh) -> PackedStringArray:
 
 
 func test_the_kit_marks_top_hat_cloak_and_gear_optional() -> void:
-	# top went optional with the kit's first top (figurine card B2a): a figure without one
-	# wears the body's own tee. bottom went optional with the skater skirt (figurine card B2b):
-	# a figure without one wears the body's own shorts. The skirt is held out of the shipped
-	# kit since 2026-10-07 (the bottoms-family card redesigns it), so the slot has no part.
+	# top is optional: a figure without one wears the body's own tee. bottom is optional: a
+	# figure without one wears the body's own shorts. The skater skirt is held out of the
+	# shipped kit, so the bottom slot has no part.
 	assert_eq(_kit.optional_slots(), ["bottom", "cloak", "gear", "hat", "top"] as Array[String])
 	assert_true(_kit.is_optional("hat"))
 	assert_true(_kit.is_optional("top"))
@@ -204,7 +203,7 @@ func test_surprise_leaves_optional_slots_empty_part_of_the_time() -> void:
 
 
 func test_surprise_draws_the_required_slots_and_only_the_kits_optional_parts() -> void:
-	# The shipped kit has a top and a hat in optional slots (figurine card B2a): a seeded
+	# The shipped kit has a top and a hat in optional slots: a seeded
 	# draw always wears body, head and hair, and anything else is a kit part in an optional slot.
 	var a := RandomNumberGenerator.new()
 	a.seed = 5

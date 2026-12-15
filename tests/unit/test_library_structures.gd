@@ -1,10 +1,11 @@
 extends GutTest
 
-## The `structures/` kind of a content library, pure half (card S3, LibraryStructures through
+## The `structures/` kind of a content library, pure half (LibraryStructures through
 ## LibraryReader): a good index reads; every hostile or broken part is a WARNING and leaves out
 ## the structure it belongs to, never the library; recipe documents are bounded before they are
 ## built (bytes, nodes, connections, node types, nested tables); the hash of a library without
-## structures is what it was; the thumbnail render job and the index merge are plain data.
+## structures is unaffected by the kind; the thumbnail render job and the index merge are plain
+## data.
 
 const SW := preload("res://tests/unit/library_structure_world.gd")
 const World := preload("res://tests/unit/library_world.gd")

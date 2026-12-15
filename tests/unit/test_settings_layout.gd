@@ -1,8 +1,8 @@
 extends GutTest
 
-## The Settings menu's cards (SettingsSpec, SettingsLayout; UI mix card 3): the six tabs, every row
-## on its own card, Reset this section, the search, the keyboard reach and the sheet's fit at a
-## small window (docs/UI_SYSTEMS.md "Settings Menu").
+## The Settings menu's cards (SettingsSpec, SettingsLayout): the six tabs, every row on its own
+## card, Reset this section, the search, the keyboard reach and the sheet's fit at a small window
+## (docs/UI_SYSTEMS.md "Settings Menu").
 
 const MENU_SCENE := preload("res://scenes/ui/settings_menu.tscn")
 const TMP_SETTINGS := "user://_ui_settings_test.cfg"
@@ -304,9 +304,9 @@ func test_display_says_more_below_until_the_scroll_reaches_the_end() -> void:
 	assert_almost_eq(hint.modulate.a, 0.0, 0.01, "a short tab has nothing below")
 
 
-## A sheet opened straight onto Sound (the job's board shots): Sound's cards take their places a
-## sort after the first read, which saw them stacked on the first guess. The pebble must follow the
-## settled layout (r4b: it faded in and stayed, with nothing below).
+## A sheet opened straight onto Sound: Sound's cards take their places a sort after the first
+## read, which sees them stacked on the first guess. The pebble must follow the settled layout, or
+## it fades in and stays, with nothing below.
 func test_a_sheet_opened_onto_a_short_tab_hides_more_below() -> void:
 	for look in [0]:
 		var viewport := SubViewport.new()
@@ -324,9 +324,9 @@ func test_a_sheet_opened_onto_a_short_tab_hides_more_below() -> void:
 		await wait_process_frames(2)
 
 
-## The sheet sizes from the canvas alone (ui-mix-settings-polish P2-2): a sheet opened onto Display
-## and then moved to Sound, and one opened straight onto Sound, stand on the same top and bottom
-## edges (r4: 593 against 640 px tall at 720p); the footer keeps the sheet's foot.
+## The sheet sizes from the canvas alone: a sheet opened onto Display and then moved to Sound, and
+## one opened straight onto Sound, stand on the same top and bottom edges (a size that follows the
+## content differs: 593 against 640 px tall at 720p); the footer keeps the sheet's foot.
 func test_the_sheet_keeps_its_edges_whichever_section_it_opens_on() -> void:
 	for look in [0]:
 		var rects: Array[Rect2] = []
@@ -354,12 +354,12 @@ func test_the_sheet_keeps_its_edges_whichever_section_it_opens_on() -> void:
 		assert_almost_eq(feet[1], feet[0], 0.5, "look %d: the footer's foot" % look)
 
 
-## Never empty sheet beside More below (polish-b: Display's list, snapped short to whole cards,
-## left about 60 px of bare sheet over the footer at 720p and 25 at 1080p). On every section whose
+## Never empty sheet beside More below (Display's list, snapped short to whole cards, would leave
+## about 60 px of bare sheet over the footer at 720p and 25 at 1080p). On every section whose
 ## cards pass the list's foot, at every window height from 720p to 1440p in 24 px steps and at
 ## Interface 100% and 140% (Auto on a 720p window), the list reaches down near the footer and its
 ## foot cuts a card with at least SettingsChrome.FOOT_MIN_SHOWN of its top showing, under the
-## MoreBelowFade band (ui-mix-polish r3: r2's fixed geometry held at 720p and 1080p only).
+## MoreBelowFade band (a geometry fixed for 720p and 1080p would miss the other heights).
 func test_more_below_always_shows_the_next_card_under_the_band() -> void:
 	for scale in [1.0, 1.4]:
 		var viewport := SubViewport.new()
@@ -372,8 +372,9 @@ func test_more_below_always_shows_the_next_card_under_the_band() -> void:
 		var chrome: Object = menu.session.get("_chrome")
 		var fade := menu.find_child("MoreBelowFade", true, false) as MoreBelowFade
 		# The list runs to the footer's top, or stops short where SettingsChrome.foot_trim lifts its
-		# foot into the card above: under polish-b's 60 px of bare sheet (in Urbanist a short About
-		# line was walked past to the card above, 61 px at 984p, 140%, until foot_trim cut such lines).
+		# foot into the card above: under 60 px of bare sheet (in Urbanist a short About line would
+		# be walked past to the card above, 61 px at 984p, 140%, if foot_trim did not cut such
+		# lines).
 		var room := 56.0
 		var tabs := menu.tab_container
 		var checked := 0

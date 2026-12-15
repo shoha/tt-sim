@@ -1,11 +1,10 @@
 extends GutTest
 
 ## Unit tests for LevelEnvironmentManager's default sun light lifecycle
-## (apply_level_environment's sun-light setup, apply_sun_settings, clear()) --
-## see docs/superpowers/specs/2026-08-08-lighting-rendering-defaults-design.md
-## for the auto/on/off mode semantics.
+## (apply_level_environment's sun-light setup, apply_sun_settings, clear()); the sun's
+## modes are auto, on and off.
 ## The Look is pinned to Classic: the painted sheet owns the sun's energy these read back
-## (painter-default-flip made Painted the default).
+## (Painted is the default look).
 
 var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
 
@@ -125,7 +124,7 @@ func test_apply_level_environment_uses_small_shadow_biases_so_small_tokens_keep_
 
 
 func test_apply_level_environment_biases_the_sun_past_the_soft_shadow_stripes() -> void:
-	# Regression test (groundband, 2026-11-08): at shadow_bias 0.02 the soft-shadow filter's
+	# At shadow_bias 0.02 the soft-shadow filter's
 	# outer taps fell behind flat lit ground and drew a fine world-fixed stripe (about 7 cm,
 	# along the sun's azimuth) over every lit flat area; 0.05 cleared it in captures, and the
 	# normal bias does not (1.0 removed 13 %), so the floor is on shadow_bias.
@@ -195,8 +194,8 @@ func test_apply_sun_settings_can_disable_shadows() -> void:
 
 
 func test_apply_sun_settings_reapplies_on_a_second_call() -> void:
-	# The shadow properties used to be written once at light-creation time. They
-	# now live in the applier, so a live edit must take effect immediately.
+	# The shadow properties live in the applier, not only in light creation, so a live edit
+	# must take effect immediately.
 	var manager := _make_manager_with_loaded_level()
 	var first := SunSettings.default()
 	first.mode = "on"

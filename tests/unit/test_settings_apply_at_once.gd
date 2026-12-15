@@ -1,8 +1,8 @@
 extends GutTest
 
-## Settings applies every change at once (UI mix card 3, "Changes apply at once."): a change
-## reaches the setting and the settings file without an Apply, a dragged slider saves on its
-## release, and the display rows that can strand a player offer Undo (SettingsSession).
+## Settings applies every change at once ("Changes apply at once."): a change reaches the setting
+## and the settings file without an Apply, a dragged slider saves on its release, and the display
+## rows that can strand a player offer Undo (SettingsSession).
 ## The real settings file is kept aside and put back after each test.
 
 const MENU_SCENE := preload("res://scenes/ui/settings_menu.tscn")
@@ -101,8 +101,8 @@ func test_other_rows_offer_no_undo() -> void:
 
 
 func test_render_scale_is_a_stepped_slider_with_an_auto_pill() -> void:
-	# The mock's Render scale (ui-mix-settings r3, ruling 6): the value word in the control face, a
-	# dot at each fixed step, Auto a pill rather than the slider's smallest stop.
+	# Render scale: the value word in the control face, a dot at each fixed step, Auto a pill
+	# rather than the slider's smallest stop.
 	var steps := _menu.find_child("RenderScaleOptionSteps", true, false) as HBoxContainer
 	assert_not_null(steps)
 	var slider := steps.get_node("Slider") as HSlider
@@ -121,7 +121,7 @@ func test_render_scale_is_a_stepped_slider_with_an_auto_pill() -> void:
 	assert_true(auto.button_pressed)
 	assert_eq(words.text, "Native", "Auto names the screen's own pixels, not a lowered percent")
 	# The slider is measured in the window's own pixels, so Auto's knob stands at the right end at
-	# every window size (ui-mix-settings-polish P2-1; r4 put it on the 67 % stop at 720p).
+	# every window size (a percent-based Auto would sit on the 67 % stop at 720p).
 	assert_eq(int(slider.value), int(slider.max_value), "Native at the right end")
 	var stop := 0
 	slider.value = stop
@@ -132,8 +132,8 @@ func test_render_scale_is_a_stepped_slider_with_an_auto_pill() -> void:
 
 
 func test_a_toast_never_overlaps_the_sheet() -> void:
-	# ui-mix-settings r3, ruling 3: under the sheet when the gap under it holds the toast and 8 px,
-	# else over it. Settings itself raises no toast for a change (r4: the footer's Undo).
+	# A toast goes under the sheet when the gap under it holds the toast and 8 px, else over it.
+	# Settings itself raises no toast for a change (the footer's Undo says it).
 	var sheet := _menu.get_node("CenterContainer/PanelContainer") as Control
 	assert_true(sheet.is_in_group(ToastContainer.KEEP_CLEAR_GROUP), "the whole sheet is kept clear")
 	var gap := ToastContainer.KEEP_GAP_PX
@@ -151,7 +151,7 @@ func test_a_toast_never_overlaps_the_sheet() -> void:
 
 
 func test_undo_has_one_home_in_the_footer_and_names_the_newest_change() -> void:
-	# ui-mix-settings r4, ruling 4: the footer's free middle, at every size, moving nothing.
+	# Undo lives in the footer's free middle, at every size, moving nothing.
 	var spacer := _menu.done_button.get_parent().get_node("Spacer") as Control
 	await wait_process_frames(3)
 	var done_at := _menu.done_button.position
@@ -176,8 +176,8 @@ func test_undo_has_one_home_in_the_footer_and_names_the_newest_change() -> void:
 
 
 func test_a_fresh_install_is_the_defaults_and_reset_keeps_it() -> void:
-	# ui-mix-settings r4, ruling 3: a fresh install (no settings file) shows the defaults table,
-	# Reset is quiet on every tab, and Reset on every tab leaves the fresh values unchanged.
+	# A fresh install (no settings file) shows the defaults table, Reset is quiet on every tab,
+	# and Reset on every tab leaves the fresh values unchanged.
 	if FileAccess.file_exists(Paths.SETTINGS_PATH):
 		DirAccess.remove_absolute(Paths.SETTINGS_PATH)
 	var fresh: SettingsMenu = MENU_SCENE.instantiate()
@@ -218,7 +218,7 @@ func test_the_quality_note_keeps_its_line_once_shown() -> void:
 	assert_true(row.visible, "the card keeps its height when the row turns Custom")
 	var note: Label = _menu.get_node("%QualityNote")
 	assert_false(note.text.is_empty(), "words stand before Re-detect under Custom too")
-	# P3-5: Re-detect keeps one place in both states, 8 px after the words.
+	# Re-detect keeps one place in both states, 8 px after the words.
 	assert_almost_eq(redetect.position.x, shown, 1.0, "Re-detect stays put")
 	assert_eq(row.theme_type_variation, &"TabRow", "the spacing scale's 8 between them")
 

@@ -1,14 +1,14 @@
 extends GutTest
 
-## Every brush's ring is one stroke (card F5h): its tint over the ink on a glow of the tint, at
-## the same weights at rest and in erase, the stroke every line tool's edge takes; and the one
-## erase salmon (BrushCursor.CLEAR_TINT) holds 3:1 with that ink over every ground an erase is
-## drawn on, by day and in a ribbon's night light. The lay ring at rest was a 2 px hairline on a
-## faint shadow (persimmon over bright grass about 2.4:1), and the old salmon read brown over
-## flames and brick over ash.
+## Every brush's ring is one stroke: its tint over the ink on a glow of the tint, at the same
+## weights at rest and in erase, the stroke every line tool's edge takes; and the one erase salmon
+## (BrushCursor.CLEAR_TINT) holds 3:1 with that ink over every ground an erase is drawn on, by day
+## and in a ribbon's night light. A 2 px hairline on a faint shadow would fail that bar (persimmon
+## over bright grass is about 2.4:1), as would a salmon that reads brown over flames or brick over
+## ash.
 
-## The grounds an erase is drawn on, as read off the captures (card F5h): flame yellow, a flame's
-## core, ash, the river at night and bright grass.
+## The grounds an erase is drawn on, as read off captures: flame yellow, a flame's core, ash, the
+## river at night and bright grass.
 const GROUNDS := {
 	"flame": Color8(255, 220, 116),
 	"core": Color8(255, 244, 216),

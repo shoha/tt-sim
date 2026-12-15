@@ -97,8 +97,8 @@ func test_one_clear_in_the_heading() -> void:
 	assert_eq(pane._clear_button.theme_type_variation, &"GhostEnd", "a Ghost flush right")
 	assert_ne(pane._sky_field.caption, "Sky", "the field does not repeat the heading")
 	assert_eq(pane._clear_button.icon, IconButton.load_icon(LevelEditPane.LOOK_CLEAR_ICON))
-	# Shown but disabled at the Look's defaults (T-S3), so the first edit moves nothing (critic
-	# r2: the row was 8 px taller once Defaults appeared); the heading's row is one height.
+	# Shown but disabled at the Look's defaults (T-S3), so the first edit moves nothing (a button
+	# that appears with the first edit makes the row 8 px taller); the heading's row is one height.
 	await wait_process_frames(1)
 	var line := header.size.y
 	assert_true(pane._clear_button.visible, "shown at defaults")
@@ -217,7 +217,7 @@ func test_sky_tiles_are_ten_in_order_five_per_row_with_thumbnails() -> void:
 	)
 	assert_eq(pane._sky_tiles.columns, 3)
 	assert_eq(pane._sky_tiles.tile_min_size, SkyPane.SKY_TILE_SIZE)
-	# The rounded picture, nested inside the tile's corners (UI_TASTE 2026-12-02).
+	# The rounded picture, nested inside the tile's corners (docs/UI_TASTE.md).
 	assert_same(pane._sky_tiles._tiles[&"storm"].icon, SwatchTextures.sky_tile("storm"))
 	var corner := (SwatchTextures.sky_tile("storm").get_image() as Image).get_pixel(0, 0)
 	assert_almost_eq(corner.a, 0.0, 0.01, "the picture's corner is cut round")

@@ -1,7 +1,7 @@
 extends GutTest
 
-## Build hitches round 3 (topic hitches3, docs/PERFORMANCE.md "Build hitches, round 3"): the
-## structure warm-up's per-frame schedule (a material and its first draw never share a frame, a
+## Build hitches (docs/PERFORMANCE.md "Build hitches, round 3"): the structure warm-up's
+## per-frame schedule (a material and its first draw never share a frame, a
 ## frame stops at its budget, a draw ends it, pause and resume, a map closed mid-way), and the
 ## ground's broad tint kept in place when a map's last painted surface slots are trimmed (clearing
 ## its last dressing), with the same bytes a full rebuild makes.

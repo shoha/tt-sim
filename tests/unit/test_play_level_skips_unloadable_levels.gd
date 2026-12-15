@@ -1,11 +1,9 @@
 extends GutTest
 
-## Regression tests for tests/test_play_level.gd's auto-play graceful-failure
-## path. Before this fix, _ready() called _play_level_at_index(0) (newest by
-## modified_at) unconditionally; if that entry had no map assigned (e.g. the
-## "_autosave" scratch slot -- see .superpowers/sdd/autosave-load-diagnosis.md)
-## the scene sat on a bare push_error from LevelPlayLoader instead of trying
-## another candidate or telling the user anything.
+## Tests for tests/test_play_level.gd's auto-play graceful-failure path. _ready() must not call
+## _play_level_at_index(0) (newest by modified_at) unconditionally: if that entry had no map
+## assigned (e.g. the "_autosave" scratch slot) the scene would sit on a bare push_error from
+## LevelPlayLoader instead of trying another candidate or telling the user anything.
 ##
 ## These tests drive the real script directly (not the .tscn) with auto_play
 ## disabled and a hand-built _saved_levels list, so they can exercise the
@@ -86,9 +84,9 @@ func _fixture_levels() -> Array[Dictionary]:
 	return levels
 
 
-## The fix under test deliberately push_warning()s when it skips an unloadable
-## candidate or runs out of candidates -- that is the graceful-failure signal
-## replacing the old bare push_error(). Mark it handled so GUT doesn't fail the
+## The guard under test deliberately push_warning()s when it skips an unloadable
+## candidate or runs out of candidates -- that is the graceful-failure signal, in place
+## of a bare push_error(). Mark it handled so GUT doesn't fail the
 ## test on an "unexpected" engine warning.
 func _mark_expected_warnings_handled() -> void:
 	for err in get_errors():

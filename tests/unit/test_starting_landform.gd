@@ -1,9 +1,10 @@
 extends GutTest
 
-## StartingLandform and the Valley recipe (P5-1): the same seed draws the same map, seeds
-## differ, the trough has its depth with the rim at the base height, every draw is a
-## writable document, rivers run downhill in reaches, crossings stand on the water, the
-## stage is dry and near the center, and NewMap centers the glade on it.
+## StartingLandform and the Valley recipe (P5-1; the P5-x ids are defined in
+## docs/systems/landforms.md): the same seed draws the same map, seeds differ, the trough has its
+## depth with the rim at the base height, every draw is a writable document, rivers run downhill
+## in reaches, crossings stand on the water, the stage is dry and near the center, and NewMap
+## centers the glade on it.
 
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
@@ -259,7 +260,7 @@ func test_dry_draw_paints_a_wash_of_the_scree_surface() -> void:
 
 func test_new_map_centers_the_glade_on_the_stage() -> void:
 	# The round glade, which every recipe but the Valley keeps (P5-7: the Valley's glade is its
-	# floor; the next test). Was run on the Valley before P5-7.
+	# floor; the next test).
 	if PaletteLibrary.biome(BIOME).is_empty():
 		pass_test("palette without %s" % BIOME)
 		return
@@ -296,8 +297,8 @@ func test_new_map_centers_the_glade_on_the_stage() -> void:
 			if (world + stage).length() / half.x < 0.3:
 				opposite += density
 				opposite_n += 1
-	# Round 3 (2026-10-09): 0.75, was 0.5. The Hilltop's wood thins this seed's groves to 0.41
-	# of their density over the glade's, and the edge band is a quarter of the half extent.
+	# The limit is 0.75: the Hilltop's wood thins this seed's groves to 0.41 of their density
+	# over the glade's, and the edge band is a quarter of the half extent.
 	assert_lt(glade / glade_n, 0.75 * edge / edge_n, "open at the stage, denser toward the edges")
 	assert_lt(glade / glade_n, opposite / opposite_n, "the glade moved with the stage")
 	assert_eq(MapDocumentIO.serialize(doc).error, "")

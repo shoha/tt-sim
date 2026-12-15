@@ -1,11 +1,10 @@
 extends GutTest
 
-## FoliageLibrary (utils/foliage_library.gd) since step S10: it serves the content libraries into
-## the palette (the treecube palette and the plantgen-package switch are gone) and keeps a map in
-## step with them. apply() clears the palette and wind caches and serves the libraries again,
-## refresh_libraries() announces it, a developer override that cannot be served is reported while
-## the others stay served, the retired `[foliage]` settings are ignored, and a map saved under
-## another asset set has its scatter regenerated from the biome painting.
+## FoliageLibrary (utils/foliage_library.gd): it serves the content libraries into the palette
+## and keeps a map in step with them. apply() clears the palette and wind caches and serves the
+## libraries again, refresh_libraries() announces it, a developer override that cannot be served
+## is reported while the others stay served, the retired `[foliage]` settings are ignored, and a
+## map saved under another asset set has its scatter regenerated from the biome painting.
 ##
 ## Fixture: tests/unit/library_world.gd (a palette root `base` with a forest and a meadow, an
 ## official root holding the miniature `core` with biome `forest` and assets Tree_Oak_v0 and
@@ -15,7 +14,7 @@ const World := preload("res://tests/unit/library_world.gd")
 const ROOT := "user://test_foliage_library"
 const FOREST := World.CORE_RUNTIME
 const OAK := FOREST + "/Tree_Oak_v0"
-## An asset of the retired treecube palette: no served library has it.
+## An asset id of the retired treecube palette: no served library has it.
 const OLD := FOREST + "/Tree_Oak_summer_01"
 
 var _paths: Dictionary = {}
@@ -190,7 +189,7 @@ func test_a_document_that_resolves_is_left_alone() -> void:
 	assert_eq(doc.scatter[OAK], before)
 
 
-## The documented behavior for a map saved under the retired treecube asset ids (step S10): no
+## The documented behavior for a map saved under the retired treecube asset ids: no
 ## compatibility work. A painting that names a biome core still serves regenerates; one that names
 ## a biome no library serves regenerates nothing and the build skips the unknown rows.
 func test_rows_with_no_painting_to_regenerate_from_are_left_alone() -> void:

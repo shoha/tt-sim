@@ -1,8 +1,8 @@
 extends "res://tests/net/enet_late_joiner.gd"
 
-## The perfaudit net harness (docs/plans/2026-11-09-perfaudit, stream net): what hosting a
-## level costs on the wire and in time, by message. Every peer's ENet peer is wrapped in a
-## CountingPeer (tests/net/counting_peer.gd), which counts each packet by RPC name and can play
+## The perfaudit net harness: what hosting a level costs on the wire and in time, by message.
+## Every peer's ENet peer is wrapped in a CountingPeer (tests/net/counting_peer.gd), which
+## counts each packet by RPC name and can play
 ## a slow link on the receive side; the host cuts one counting window per scenario step and
 ## logs each as NETW (totals) and NETM (one line per message) lines.
 ##

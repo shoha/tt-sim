@@ -35,7 +35,7 @@ extends Node
 ## log STARTUP_S after the start. Every test root of the run, the launcher's own included, is
 ## deleted at the end, pass or fail.
 ##
-## Every engine log of the run is read for the errors a peer's teardown used to log (a send to
+## Every engine log of the run is read for the errors a peer's teardown can log (a send to
 ## a closed peer from script, a closed peer asked for its id; net_log_check.gd), and one fails
 ## the run although every peer passed; `teardown_errors` lists the logs that have any.
 

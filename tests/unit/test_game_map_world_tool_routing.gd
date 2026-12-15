@@ -6,13 +6,13 @@ extends GutTest
 ## gizmo, measure tool) before the GUI sees it, so the tool has to be told to
 ## keep its hands off input that belongs to a UI control.
 ##
-## The regression these guard: the bypass used to test `event.pressed`, so only
-## presses over the UI were spared. A mouse *release* over the Visuals drawer
-## went to SunGizmoTool.handle_input(), which consumes every left-button event,
-## and GameMap then marked it handled. Godot's Slider clears its drag grab only
+## The regression these guard: a bypass that tested `event.pressed` would spare only
+## presses over the UI. A mouse *release* over the Visuals drawer would go to
+## SunGizmoTool.handle_input(), which consumes every left-button event,
+## and GameMap would then mark it handled. Godot's Slider clears its drag grab only
 ## when its own gui_input() sees the button-up (scene/gui/slider.cpp), so the
-## slider stayed glued to the pointer after the button came up -- right-clicking
-## it was the only way to shake it loose.
+## slider would stay glued to the pointer after the button came up -- right-clicking
+## it would be the only way to shake it loose.
 
 
 func _button(pressed: bool) -> InputEventMouseButton:

@@ -1,9 +1,9 @@
 extends GutTest
 
-## The map tools' rail of seven and its three hubs (card ui-authoring3, docs/UI_TASTE.md "2026-11-16
-## map building 3"): the registry's order, groups and keys, a tab routing to the tool it was a rail
-## item of (so every brush mode, pane and id still answers), the keys that open a hub on its last
-## tab and step through its tabs, the actions pill, and the layout at 1280x720 and 1920x1080.
+## The map tools' rail of seven and its three hubs (docs/UI_TASTE.md "map building 3"): the
+## registry's order, groups and keys, a tab routing to the tool it was a rail item of (so every
+## brush mode, pane and id still answers), the keys that open a hub on its last tab and step
+## through its tabs, the actions pill, and the layout at 1280x720 and 1920x1080.
 
 const TEMP_PATH := "user://test_authoring_hubs.cfg"
 ## The 1280x720 window at Auto interface size: its canvas is 1371 x 771 virtual px.
@@ -98,8 +98,7 @@ func test_the_hubs_hold_the_tabs_the_owner_asked_for() -> void:
 	assert_eq(labels.call(PlaceTool.ID), ["Add", "Thin / Clear"])
 	assert_eq(labels.call(WaterTool.ID), ["River", "Pond", "Crossing"])
 	assert_eq(labels.call(BuildTool.ID), ["Walls", "Buildings", "Villages"])
-	# The Path tool joined Paint as its tab (card terraform-p2-paint-path); the first tab never
-	# repeats the title (ui-mix-build r4).
+	# The Path tool is a tab of Paint; the first tab never repeats the title.
 	assert_eq(labels.call(PaintTool.ID), ["Surface", "Path"])
 	for rail_id in [BiomeTool.ID, SculptTool.ID, FireTool.ID]:
 		assert_true(ToolRegistry.find(rail_id).tabs.is_empty(), "%s has no tabs" % rail_id)
@@ -193,7 +192,7 @@ func test_the_rail_corner_shows_the_letter_only_and_the_welcome_card_names_the_l
 
 
 func test_selecting_a_tab_leaves_only_that_tab_pressed() -> void:
-	# Round 1 of the captures showed two tabs drawn pressed: select() did not unpress the others.
+	# select() must unpress the others: two tabs drawn pressed is a defect.
 	var strip := SegmentedTabs.new()
 	add_child_autofree(strip)
 	strip.add_tab(&"a", "A")
@@ -451,7 +450,7 @@ func test_the_pill_buttons_emit_the_same_signals_and_hold_the_same_states() -> v
 
 
 func test_a_digit_picks_no_tool_in_authoring() -> void:
-	# Owner, 2026-11-16: "just keep the letters". The digits stay the play state's F3 toggles.
+	# The letters pick tools; the digits stay the play state's F3 toggles.
 	assert_eq(ToolRegistry.rail_tools(ToolDescriptor.AUTHORING).size(), 7)
 	for i in 8:
 		for context in [ToolDescriptor.AUTHORING, ToolDescriptor.PLAY]:
@@ -556,7 +555,7 @@ func test_the_pebbles_stand_in_the_top_right_corner_with_the_card_shut_or_open()
 
 ## The camera compass stands SHELF_GAP under the action pebbles, right-aligned to their edge, and
 ## the welcome card under the compass: none of them overlaps another at 1280x720 and 1920x1080,
-## at the Interface sizes Auto, 100 and 150 (the coordinator's ruling on round 1, 2026-12-01).
+## at the Interface sizes Auto, 100 and 150.
 func test_the_compass_and_welcome_card_stand_under_the_pebbles_at_every_size() -> void:
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
 		for choice: int in [InterfaceSize.AUTO, 100, 150]:
@@ -599,11 +598,11 @@ func _assert_corner_clear(canvas: Vector2, choice: int) -> void:
 	assert_gte((rects["welcome"] as Rect2).position.y, dial.end.y, "the card under the compass")
 
 
-## The critic's P0 on round 3 (2026-12-01): no card at Interface 150 at 720. The capture's job had
-## pressed Paint while Paint was open, which closes the card (the rail's toggle). At 1280x720 and
-## 1920x1080, Interface Auto, 100, 125 and 150, the Paint, Place and Water cards show, tall enough
-## for their choices, inside the window and clear of the rail, the action pebbles and the compass,
-## and the board's free span (where the hint chip centers) starts past them.
+## A card must show at Interface 150 at 720 (pressing Paint while Paint is open closes the card,
+## the rail's toggle). At 1280x720 and 1920x1080, Interface Auto, 100, 125 and 150, the Paint,
+## Place and Water cards show, tall enough for their choices, inside the window and clear of the
+## rail, the action pebbles and the compass, and the board's free span (where the hint chip
+## centers) starts past them.
 func test_the_card_shows_at_every_interface_size() -> void:
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
 		for choice: int in [InterfaceSize.AUTO, 100, 125, 150]:
@@ -637,11 +636,11 @@ func test_the_card_shows_at_every_interface_size() -> void:
 				assert_gte(free.x, card.end.x, "the hint chip's span starts past the card, %s" % at)
 
 
-## Round 2's captures at 1280x720: every word on the rail stood right of its disc (the drawer fills
-## its rail before the rail enters the tree), and Redo seemed covered by Save. At 1280x720 and
-## 1920x1080 and the Interface sizes Auto, 100 and 150, with Save saved and unsaved: each word is
-## centered under its disc within 1 px and inside the rail, and no action pebble overlaps another or
-## is narrower than its words and padding.
+## A rail word must not stand right of its disc (the drawer fills its rail before the rail enters
+## the tree), and Redo must not seem covered by Save. At 1280x720 and 1920x1080 and the Interface
+## sizes Auto, 100 and 150, with Save saved and unsaved: each word is centered under its disc
+## within 1 px and inside the rail, and no action pebble overlaps another or is narrower than its
+## words and padding.
 func test_the_rail_words_and_action_pebbles_fit_at_every_size() -> void:
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
 		for choice: int in [InterfaceSize.AUTO, 100, 150]:
@@ -660,9 +659,9 @@ func test_the_rail_words_and_action_pebbles_fit_at_every_size() -> void:
 				_assert_pebbles_fit(panel.actions(), "%s, unsaved %s" % [at, dirty])
 
 
-## The action pebbles lie on the map (round 2's 720 capture: the hollow Redo's words and rim were
-## lost on a dark tree, and it read "Red"): Undo and Redo, off, are the desk's parchment plate,
-## their words 4.5:1 and more on it.
+## The action pebbles lie on the map (a hollow Redo's words and rim are lost on a dark tree, and
+## it reads "Red"): Undo and Redo, off, are the desk's parchment plate, their words 4.5:1 and
+## more on it.
 func test_the_off_undo_and_redo_lie_on_a_parchment_plate() -> void:
 	var panel := await _open_panel()
 	for id: StringName in [AuthoringChrome.ACTION_UNDO, AuthoringChrome.ACTION_REDO]:
@@ -677,7 +676,7 @@ func test_the_off_undo_and_redo_lie_on_a_parchment_plate() -> void:
 		assert_gte(ratio, 4.5, "%s: its words on the plate" % id)
 
 
-## Round 3: the first edit widened Save and pushed Undo 81 px left at 720. Save keeps the unsaved
+## A first edit that widened Save would push Undo 81 px left at 720. Save keeps the unsaved
 ## width from the start, so the row never moves, and the off plate is a step deeper than a live
 ## pebble with its words still 4.5:1 and clearly softer than live words.
 func test_save_keeps_its_width_and_off_reads_quieter() -> void:
@@ -775,10 +774,10 @@ func _basics_bottom(pane: Control) -> float:
 	return bottom
 
 
-## The critic's P1-1 and P1-2 on round 4 (2026-12-01): the swatch window cut its third row's names,
-## and the picked surface stood out of view. At 1280x720 and 1920x1080, Interface Auto and 150, the
-## window shows whole rows over its band: every swatch in it is whole above the band, or in the
-## sliver under it with its name wholly below the foot; the lead ground is picked, first and whole.
+## The swatch window must not cut a row's names, and the picked surface must stay in view. At
+## 1280x720 and 1920x1080, Interface Auto and 150, the window shows whole rows over its band:
+## every swatch in it is whole above the band, or in the sliver under it with its name wholly
+## below the foot; the lead ground is picked, first and whole.
 func test_the_swatch_window_shows_whole_rows_and_the_pick() -> void:
 	var biome := "temperate_forest_summer_s1"
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:

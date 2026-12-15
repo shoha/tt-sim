@@ -1,10 +1,10 @@
 extends GutTest
 
-## Library plants on ornament anchors (card plant_decor, 2026-10-30): StructureDecor's pure rules
-## (rows from a catalog, size classes, the transform of an anchor, tiling, openings), the climber
-## wind category, the decor opt-out of the scatter, the build (anchors in the parts, the blobs left
-## out, the fallback when the library lacks the assets, the pinned digests untouched) and a built
-## cottage whose plants sit on its wall.
+## Library plants on ornament anchors: StructureDecor's pure rules (rows from a catalog, size
+## classes, the transform of an anchor, tiling, openings), the climber wind category, the decor
+## opt-out of the scatter, the build (anchors in the parts, the blobs left out, the fallback when
+## the library lacks the assets, the pinned digests untouched) and a built cottage whose plants sit
+## on its wall.
 ## Summary: docs/systems/structures.md "Decor plants".
 
 const COTTAGE := "core:cottage"
@@ -190,8 +190,8 @@ func test_free_rects_are_the_patch_minus_the_grown_openings() -> void:
 
 
 func test_the_margin_lets_a_leaf_cross_a_frame_slightly() -> void:
-	# The baked leaves overhang their patch by about 0.1 m: the owner asked for leaves that cross
-	# a frame slightly (2026-10-30), so the margin is a few centimeters.
+	# The baked leaves overhang their patch by about 0.1 m, and leaves may cross a frame
+	# slightly, so the margin is a few centimeters.
 	assert_between(StructureDecor.OPENING_MARGIN, 0.02, 0.05, "about 0.03 m")
 	assert_almost_eq(StructureDecor.FIT_MIN_SCALE, 0.6, 0.0001, "no plant is shrunk to a scrap")
 
@@ -707,7 +707,7 @@ func test_anchors_are_in_the_parts_but_not_in_the_digest() -> void:
 	assert_true(soft.decor)
 	assert_gt((soft.anchors as Array).size(), 0, "the cottage has room for ivy")
 	# Anchors mode (procgen 657a90f) has no blob budget, so the decor switch's enlarged ivy options
-	# (StructureOrnaments.DECOR_IVY) now make more patches than the plain build's (6 against 10).
+	# (StructureOrnaments.DECOR_IVY) make more patches than the plain build's (6 against 10).
 	assert_gt((plain.anchors as Array).size(), 0, "anchors either way")
 	assert_gte((soft.anchors as Array).size(), (plain.anchors as Array).size(), "decor adds patches")
 	assert_lt(int(soft.triangles), int(plain.triangles), "the blobs are left out")
@@ -715,7 +715,7 @@ func test_anchors_are_in_the_parts_but_not_in_the_digest() -> void:
 	assert_true((plain.placed_kinds as Array).has("ivy"))
 	var again := _built(COTTAGE, _dressed(), false)
 	assert_eq(StructureGeometry.digest_of(plain), StructureGeometry.digest_of(again))
-	# Without decor the build is what it always was: the digest of a bare building is unchanged.
+	# Without decor the build is unchanged: the digest of a bare building is the same either way.
 	var bare := _built(COTTAGE, {}, true)
 	assert_eq(
 		StructureGeometry.digest_of(bare), StructureGeometry.digest_of(_built(COTTAGE, {}, false))

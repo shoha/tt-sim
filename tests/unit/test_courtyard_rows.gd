@@ -1,6 +1,6 @@
 extends GutTest
 
-## The courtyard structures (courtyard_rows, 2026-10-29): coaching_inn, siheyuan and hof_farm, the
+## The courtyard structures: coaching_inn, siheyuan and hof_farm, the
 ## core rows built from procgen's courtyard styles. Large size limits (least side 9 m, default
 ## about 14 by 12 m), `regional` so no street picks one, pinned at their default rectangle.
 ## Summary: docs/systems/structures.md "Courtyards".

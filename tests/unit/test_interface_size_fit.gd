@@ -89,11 +89,11 @@ func test_title_screen_fits() -> void:
 	_assert_library_shows("title screen", title)
 
 
-## On Godot 4.7.0 (CI's engine, and the shipped game's) this title once never settled: the map
-## panel's picture, read from its column's width, shortened when the scroll bar took its lane,
-## which ended the overflow that showed the bar, and the panel resized without end until the
-## message queue ran out and the run crashed (MapPanel.picture_width). Opened on the canvas that
-## looped, it settles in a few passes; past SETTLE_PASSES the bar's lane is fixed, so a loop
+## On Godot 4.7.0 (CI's engine, and the shipped game's) this title could fail to settle: the map
+## panel's picture, read from its column's width, shortens when the scroll bar takes its lane,
+## which ends the overflow that showed the bar, and the panel resizes without end until the
+## message queue runs out and the run crashes (MapPanel.picture_width). Opened on the canvas that
+## loops, it settles in a few passes; past SETTLE_PASSES the bar's lane is fixed, so a loop
 ## fails here rather than taking the run down.
 func test_the_title_settles_in_a_few_layout_passes() -> void:
 	var title := _title()
@@ -175,8 +175,8 @@ func test_a_second_row_selection_shows_in_the_panel() -> void:
 
 ## Measured where the cards lie, not computed: on every canvas the game gives, New map needs no
 ## more than a column, so the first line holds it and per_line() - 1 maps on its y, and the next
-## map starts the second line. (Its buttons once needed 272 px of a 269 px column at 1280x720,
-## and the third item wrapped while per_line() still said 3.)
+## map starts the second line. (The hazard: at 1280x720 its buttons need 272 px of a 269 px
+## column, and the third item wraps while per_line() still says 3.)
 func test_new_map_keeps_to_one_column_of_the_first_line() -> void:
 	for canvas in [Vector2i(CANVAS), CANVAS_720P_AUTO, CANVAS_768P_AUTO, Vector2i(1920, 1080)]:
 		_host.size = canvas
@@ -514,8 +514,8 @@ func test_room_fits_with_a_changed_map_selected() -> void:
 
 ## On a tall canvas the drawer's column holds the whole shelf with a changed map's line, the
 ## action right under it: no row clipped under the action. Opened a second time on another
-## changed map, the layout once kept the column a row short (488 of 540 px, Fen Crossing
-## under the action) until RoomPanel._fit_drawer() sorted it again.
+## changed map, the layout can keep the column a row short (488 of 540 px, Fen Crossing
+## under the action) until RoomPanel._fit_drawer() sorts it again.
 func test_room_drawer_column_holds_its_changes_line() -> void:
 	_host.size = Vector2i(1920, 1080)
 	var layer := CanvasLayer.new()
@@ -544,7 +544,7 @@ func test_room_drawer_column_holds_its_changes_line() -> void:
 	assert_gte(action.position.y, fen.get_global_rect().end.y, "the action under the shelf")
 
 
-## Over a table at 720 (Auto) the room is a card as wide as the plates (round 7), and with four
+## Over a table at 720 (Auto) the room is a card as wide as the plates, and with four
 ## players and the shelf it holds the code, Copy, the shelf and Save map without scrolling.
 func test_room_card_is_plate_wide_and_does_not_scroll_at_720() -> void:
 	_host.size = CANVAS_720P_AUTO
@@ -639,7 +639,7 @@ func test_play_hud_visuals_drawer_and_asset_browser_fit() -> void:
 	# A change standing, so every pane is measured with the foot (Revert look, Save look).
 	drawer._mark_dirty()
 	var hints := _play_hints()
-	# The time pebble opens the Visuals on a pane (UI mix card 5); the Tokens pebble the browser.
+	# The time pebble opens the Visuals on a pane; the Tokens pebble the browser.
 	for pane in LevelEditPanel.PANE_IDS:
 		drawer.open_pane(pane)
 		await _assert_fits("play HUD, visuals drawer on %s" % pane, drawer)

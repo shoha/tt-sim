@@ -736,7 +736,7 @@ func test_the_shelf_caption_leaves_the_resume_note_to_its_line() -> void:
 	assert_eq(RoomModel.note_text(&""), "")
 
 
-## A selected row wears the ink ring of a row's pick (round 4: never a dark fill), and its words
+## A selected row wears the ink ring of a row's pick (never a dark fill), and its words
 ## keep 4.5:1 on the cream pane under it on both leaves: name, note and caption stay ink.
 func test_selected_row_wears_the_ink_ring_and_keeps_its_words() -> void:
 	for path: String in [ThemeColors.PAPER_THEME_PATH, ThemeColors.GLASS_THEME_PATH]:

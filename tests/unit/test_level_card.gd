@@ -133,16 +133,16 @@ func test_the_placeholder_is_a_gradient_with_the_maps_initial() -> void:
 	assert_eq(paint.get_shader_parameter(&"low_lch"), golden.low_lch)
 
 
-## A selected card wears the ink ring on its own edge (round 4: a card's pick is a ring, never a
-## dark caption band): its strip stays clear and its name and caption stay ink, 4.5:1 on the
-## card's paper (C6), read from the colors the card draws with.
+## A selected card wears the ink ring on its own edge (a card's pick is a ring, never a dark
+## caption band): its strip stays clear and its name and caption stay ink, 4.5:1 on the
+## card's paper (UI_TASTE C6), read from the colors the card draws with.
 func test_the_selected_card_wears_a_ring_and_keeps_its_words() -> void:
 	var card := LevelCard.new()
 	add_child_autofree(card)
 	card.setup({"name": "Alpha", "path": "user://x/a/", "played_at": 0, "modified_at": 1})
 	card.set_selected(true)
 	assert_true(card.button_pressed)
-	# The ring stands inside the card's edge over its rest box (round 3: pick and focus differ).
+	# The ring stands inside the card's edge over its rest box (pick and focus differ).
 	var picked := card.get_theme_stylebox(&"pressed") as PickRingStyle
 	assert_eq(picked.ring_color, ThemeColors.of(card, ThemeColors.SELECTED), "an ink ring")
 	var face := picked.base

@@ -14,14 +14,14 @@ const FOREST_AT := Vector3(-5, 0, 0)
 const MEADOW_AT := Vector3(5, 0, 0)
 
 
-## Two biomes, their accents, the burnt forest and ash: the index ground (G3) draws every
-## surface, so no test here expects a layer warning (the eight-slot table warned on each).
+## Two biomes, their accents, the burnt forest and ash: the index ground draws every
+## surface, so no test here expects a layer warning (an eight-slot table would warn on each).
 func _no_layer_warnings() -> void:
 	assert_engine_error(0, "every ground surface and accent drawn")
 
 
 func _editor() -> AuthoringEditor:
-	# Birch's ground (treecube 1c05fb0): a base whose rules and accents the forest shares.
+	# Birch's ground: a base whose rules and accents the forest shares.
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11)
 	var root := MapSourceLoader.create_authored_root(doc)
 	MapSourceLoader.add_fire_field(root, doc)

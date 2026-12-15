@@ -36,7 +36,7 @@ func test_two_motion_events_same_frame_defer_preview_raycast_to_process() -> voi
 	tool._state = MeasureTool.State.PLACING_START
 
 	# Two motion events injected in the same frame must not each raycast synchronously --
-	# only the flag should end up set; handle_input() itself no longer calls _update_preview().
+	# only the flag should end up set; handle_input() itself never calls _update_preview().
 	var first_move := InputEventMouseMotion.new()
 	first_move.position = Vector2(100, 100)
 	tool.handle_input(first_move)

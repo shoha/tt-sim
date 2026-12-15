@@ -1,11 +1,11 @@
 extends GutTest
 
-## A local edit stays local in the scatter (card first-water-swap; docs/systems/authored_scatter.md
-## "Regions"): over a forest map with a terrain section and its session's Painted stages on (the
-## derive writes the wet dressing), the plants and props outside an edit's footprint (its brush
-## plus MARGIN_M) are the same assets at the same places before and after it lands, for the map's
-## first water (which re-tables the ground's layers and marks the whole grid edited), a second
-## water, and a raised hill. The scatter regenerates only what request_region() names; the
+## A local edit stays local in the scatter (docs/systems/authored_scatter.md "Regions"): over a
+## forest map with a terrain section and its session's Painted stages on (the derive writes the
+## wet dressing), the plants and props outside an edit's footprint (its brush plus MARGIN_M) are
+## the same assets at the same places before and after it lands, for the map's first water (which
+## re-tables the ground's layers and marks the whole grid edited), a second water, and a raised
+## hill. The scatter regenerates only what request_region() names; the
 ## whole-grid ground_edited reaches the ground's followers, never the scatter.
 
 const FOREST := "temperate_forest_summer_s1"

@@ -1,6 +1,6 @@
 extends GutTest
 
-## The performance budget (topic perfguard): every counter of tools/perf_budget_counters.gd is
+## The performance budget: every counter of tools/perf_budget_counters.gd is
 ## within its limit. The counters are deterministic (bytes, surfaces, nodes, tiles, what a shader
 ## writes or fetches, settings), so a failure is a real change in the code, never a slow machine:
 ## the message names the counter, its value, its budget, the value it read when the guard was set

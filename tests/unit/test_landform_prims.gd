@@ -1,6 +1,6 @@
 extends GutTest
 
-## LandformPrims (card terraform-p2-landforms): every starting landform on primitives, at seeds
+## LandformPrims: every starting landform on primitives, at seeds
 ## 1234, 7 and 99 on a 150 ft map, against the switch-off recipe on the same flat document: a
 ## valid terrain section whose derive wrote the heights, the same shape features (the report's
 ## bluff, crown, ledge, second hill, islet, knoll, tarn and wash each made as primitives), the

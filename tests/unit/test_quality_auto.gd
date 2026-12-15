@@ -1,9 +1,9 @@
 extends GutTest
 
-## Graphics quality presets and the first-run pick (card autoquality, 2026-11-10): QualityPreset's
-## rows and matching, QualityAuto's decision table (a pure function of the measured frame and the
-## adapter type, with its hysteresis), the once-per-install rule and record, QualityBench's pure
-## parts and its headless end, the pick's flag, and the Settings row.
+## Graphics quality presets and the first-run pick: QualityPreset's rows and matching,
+## QualityAuto's decision table (a pure function of the measured frame and the adapter type, with
+## its hysteresis), the once-per-install rule and record, QualityBench's pure parts and its
+## headless end, the pick's flag, and the Settings row.
 
 const TMP_SETTINGS := "user://test_quality_auto_settings.cfg"
 const MENU_SCENE := preload("res://scenes/ui/settings_menu.tscn")

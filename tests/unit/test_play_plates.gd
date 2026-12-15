@@ -1,6 +1,6 @@
 extends GutTest
 
-## The play HUD's plates (PlayPlatesModel, PlayPlates, UI mix card 5): tokens grouped by owner
+## The play HUD's plates (PlayPlatesModel, PlayPlates): tokens grouped by owner
 ## through the CONTROL grants, Unowned last, your own plate first and open, the cap with "and N
 ## more", a player never sees a hidden token, seat colors stable across a rejoin, and the column
 ## fitting six players and a GM with 20 tokens on the 1280x720 logical canvas.
@@ -144,7 +144,7 @@ func test_six_players_and_a_gm_with_20_tokens_fit_720() -> void:
 
 
 ## The GM's twenty tokens opened whole ("and N more"): the list scrolls inside a capped plate, and
-## that plate and every closed plate under it stay whole above the bottom row (round 7, G9).
+## that plate and every closed plate under it stay whole above the bottom row (G9, UI_TASTE.md).
 func test_the_gm_plate_opened_whole_scrolls_and_the_closed_plates_stay_in_view() -> void:
 	var hud := await _gm_with_20_tokens()
 	var plate_nodes := hud.plates.plate_nodes()
@@ -170,7 +170,7 @@ func test_a_token_row_reserves_the_whole_face() -> void:
 
 
 ## Under the play HUD the compass is one disc whose N and needle turn with the view; a click on
-## the disc opens the turn and tilt card under it and the disc stays put (round 7, ruling 8).
+## the disc opens the turn and tilt card under it and the disc stays put.
 func test_the_play_compass_is_one_disc_that_turns_with_the_view() -> void:
 	var hud := await _gm_with_20_tokens()
 	var compass := CameraCompass.new()

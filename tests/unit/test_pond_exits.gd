@@ -1,6 +1,6 @@
 extends GutTest
 
-## Ponds and lakes past the map edge (phase 6, P6-4): PondExits (which ponds reach the edge and
+## Ponds and lakes past the map edge: PondExits (which ponds reach the edge and
 ## the lobe their basin runs on in) and its part in RiverExitMesh (the skirt's patch, the water,
 ## the cache, a pond and a river leaving together).
 

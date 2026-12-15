@@ -1,8 +1,8 @@
 extends RefCounted
 
-## A multi-asset Blender-style map GLB for the painter's GLB parity tests and render jobs
-## (card painter-glb-parity), written with GLTFDocument and the scene extras the way terrain-paint
-## writes them: two terrain tiles with a baked albedo texture (planar UVs) and their `-colonly`
+## A multi-asset Blender-style map GLB for the painter's GLB parity tests and render jobs,
+## written with GLTFDocument and the scene extras the way terrain-paint writes them: two terrain
+## tiles with a baked albedo texture (planar UVs) and their `-colonly`
 ## twins, a water plane (`-water`), a house (two materials in one mesh), three barrels, a row of
 ## duplicate fence posts (collapsed to a MultiMesh on load), and the scatter sources named in
 ## tt_scatter_instances (two trees, grass, flowers, a bush, a rock) with their instances on the

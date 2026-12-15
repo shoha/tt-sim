@@ -1,7 +1,7 @@
 extends GutTest
 
-## FireSmokeBook (the persistent fire's shipped smoke book, res://assets/fire/fire_smoke_book.res;
-## card fire-prod-c5a): the file is in the checkout and is the book, not a Git LFS pointer (a
+## FireSmokeBook (the persistent fire's shipped smoke book, res://assets/fire/fire_smoke_book.res):
+## the file is in the checkout and is the book, not a Git LFS pointer (a
 ## clone without `git lfs pull` fails here loudly); it holds 2 seeds of 24 RGBA8 128x160 frames,
 ## 48 layers, baked at the column's own rise and width over the draw's domain; each seed's loop
 ## closes (its last frame runs into its first as any frame runs into the next); the GPU array

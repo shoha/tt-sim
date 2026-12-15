@@ -2,8 +2,8 @@ extends GutTest
 
 ## The water probe's timings line (tools/render_jobs/probes/water.gd parts_text): WaterEditor's
 ## timings hold microsecond numbers and one dictionary (`compute_parts`, the compute's own parts),
-## and float() of the dictionary was a SCRIPT ERROR on every carve and pond a render job made (card
-## water-painted-body). The line keeps the numbers and skips anything else.
+## and float() of the dictionary is a SCRIPT ERROR on every carve and pond a render job makes. The
+## line keeps the numbers and skips anything else.
 
 const WATER_PROBE := preload("res://tools/render_jobs/probes/water.gd")
 

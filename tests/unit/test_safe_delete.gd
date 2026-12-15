@@ -1,12 +1,12 @@
 extends GutTest
 
 ## Destructive operations of the library code (docs/systems/library.md "Destructive operations").
-## On 2026-10-24 a recursive delete given a root that was empty or relative emptied a whole
-## worktree, because the file system reads "" and "." as the working directory. These tests feed
-## every destructive entry point the hostile roots, ids, names and trees listed there and assert
-## that nothing outside the intended folder is touched. Everything happens under a scratch
-## folder in the user data folder; a canary file (with an ownership marker, the worst case) sits
-## beside the libraries and must survive every case, and so must the project (res://).
+## A recursive delete given a root that is empty or relative would empty a whole worktree,
+## because the file system reads "" and "." as the working directory. These tests feed every
+## destructive entry point the hostile roots, ids, names and trees listed there and assert that
+## nothing outside the intended folder is touched. Everything happens under a scratch folder in
+## the user data folder; a canary file (with an ownership marker, the worst case) sits beside the
+## libraries and must survive every case, and so must the project (res://).
 
 const World := preload("res://tests/unit/library_world.gd")
 const Zip := preload("res://tests/unit/zip_builder.gd")

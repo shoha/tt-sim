@@ -1,6 +1,6 @@
 extends GutTest
 
-## The ground look editor's model (step S9): DesignerLookFields (the rows the editor builds, each
+## The ground look editor's model: DesignerLookFields (the rows the editor builds, each
 ## inside the contract's ranges), DesignerLookEdits (reading and writing a field of the biome's
 ## look or of one season's override, the library's value of a field, reset, zone colors in
 ## linear light, the words about a field and the draft) and the session's look refresh through

@@ -143,7 +143,7 @@ func _shown(pane: EventsPane) -> Array:
 func test_the_pane_lists_the_play_brushes_only() -> void:
 	var pane := EventsPane.new()
 	add_child_autofree(pane)
-	# Brushes are the rail's hubs by name and icon (P2-e), each tile its hub's first play tool;
+	# Brushes are the rail's hubs by name and icon, each tile its hub's first play tool;
 	# Fire's one entry is the Start a fire preset, so it has no Brushes tile.
 	var labels: Array[String] = []
 	for tile: Button in pane.tool_field.tiles.get_children():
@@ -368,7 +368,7 @@ func test_the_presets_stand_above_the_brushes_and_lead_their_hints() -> void:
 	assert_eq(path[1], {"key": "Tab", "action": "Circle"})
 	assert_eq(path[2], {"key": PlayEvents.SIZE_KEY, "action": "Width"}, "a path has a width")
 	assert_eq(path[-1], {"key": "Esc", "action": "Put away"})
-	# Every preset's Esc reads alike, Start a fire's in both shapes (card F6c): the first key
+	# Every preset's Esc reads alike, Start a fire's in both shapes: the first key
 	# names the preset; a brush's Esc names the brush.
 	for preset in EventPresets.all():
 		var esc := {"key": "Esc", "action": "Put away"}

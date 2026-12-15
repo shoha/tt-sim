@@ -224,8 +224,8 @@ func test_a_wrapped_row_balances_its_lines() -> void:
 
 
 ## The key caps stand centered in the backdrop: the gap above the topmost cap equals the gap below
-## the lowest (2026-11-02: the bar was a fixed 52 px tall and its flow row sat at the top, 4 px
-## under the edge and 9 px above the foot). Held for a single line and for a wrapped row.
+## the lowest (a bar of fixed 52 px height with its flow row at the top would sit 4 px under the
+## edge and 9 px above the foot). Held for a single line and for a wrapped row.
 func test_key_caps_are_centered_in_the_backdrop() -> void:
 	_hints.set_hints([{"key": "WASD", "action": "Pan"}, {"key": "Scroll", "action": "Zoom"}])
 	await wait_seconds(SETTLE_S)

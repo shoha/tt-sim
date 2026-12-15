@@ -1,14 +1,13 @@
 class_name TerraCorpus
 extends RefCounted
-## The terraforming test corpus (from spike terraform-s2-cpu, card terraform-p1-native): hills, a
-## valley river with a bend and a tributary that falls off a hill and joins it, a pond, a path
-## over a hill, a wall the river crosses, a few paint coats and a sculpt stroke. Laid out on a
-## 61 m square drawn from (0, 0) and placed on a map document's centered frame (scaled to its
-## extent), so the same corpus serves every map size.
+## The terraforming test corpus: hills, a valley river with a bend and a tributary that falls
+## off a hill and joins it, a pond, a path over a hill, a wall the river crosses, a few paint
+## coats and a sculpt stroke. Laid out on a 61 m square drawn from (0, 0) and placed on a map
+## document's centered frame (scaled to its extent), so the same corpus serves every map size.
 ##
-## The primitives are a TerraDoc (`terra`, card terraform-p1-document), so the corpus is also a
-## real terrain document: the map document IO tests save it and read it back. add, append,
-## replace, remove and find are the TerraDoc's; make_derive skips muted primitives.
+## The primitives are a TerraDoc (`terra`), so the corpus is also a real terrain document: the
+## map document IO tests save it and read it back. add, append, replace, remove and find are
+## the TerraDoc's; make_derive skips muted primitives.
 
 ## The 200 ft map the layout was drawn on (40 cells of 5 ft).
 const CELLS := 40
@@ -87,11 +86,10 @@ static func build_terraced(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 	return c
 
 
-## The terraced corpus with the sculpt kinds (card terraform-p2-sculpt-kinds): a flatten stroke
-## over the west hill, a tier stroke and a tier cut on the north-west hill, a smooth stroke over
-## the plane's slope and a folded sculpt raster (a bump, made here so the case does not depend on
-## consolidate), and the drawn water kinds (add_drawn_water), so every registered kind is in a
-## corpus.
+## The terraced corpus with the sculpt kinds: a flatten stroke over the west hill, a tier stroke
+## and a tier cut on the north-west hill, a smooth stroke over the plane's slope and a folded
+## sculpt raster (a bump, made here so the case does not depend on consolidate), and the drawn
+## water kinds (add_drawn_water), so every registered kind is in a corpus.
 static func build_sculpted(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 	var c := build_terraced(cells)
 	var flat := PackedFloat32Array()
@@ -111,9 +109,9 @@ static func build_sculpted(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 	return c
 
 
-## The Water tool's kinds (card water-data-model): a river drawn downhill with a pointer curl (flow
-## +1), one drawn uphill (flow -1, so it runs against its drawn order), both as dense as a pointer
-## records them, and a dabbed pond scribbled in two rows with a dry stroke across it.
+## The Water tool's kinds: a river drawn downhill with a pointer curl (flow +1), one drawn
+## uphill (flow -1, so it runs against its drawn order), both as dense as a pointer records
+## them, and a dabbed pond scribbled in two rows with a dry stroke across it.
 func add_drawn_water() -> void:
 	var curl := [56, 2, 56, 9, 56.8, 10, 57.8, 9.8, 58, 8.6, 57.2, 7.6, 55.4, 7.4]
 	curl.append_array([54.8, 8.4, 55, 10, 55.4, 11.5, 56, 13, 56, 16])

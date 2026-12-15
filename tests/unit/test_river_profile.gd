@@ -1,11 +1,10 @@
 extends GutTest
 
-## The river profile (card painter-river-profile): one profile per stroke (RiverProfile) with
-## the falls as entries of their own, read by the carve. The sill runs through the lip, so the
-## channel keeps its wetted width there (before: the first row past the lip of a short ankle
-## fall was 2 of 4 samples wet, the C2 pinch); a pond dug beside a stream's head yields to the
-## stream's bed and banks (before: the tall ankle fall's upper reach held 1 of 9 stations, C7);
-## stations flag water whose ground was dug away.
+## The river profile: one profile per stroke (RiverProfile) with the falls as entries of their
+## own, read by the carve. The sill runs through the lip, so the channel keeps its wetted width
+## there (else the first row past the lip of a short ankle fall is 2 of 4 samples wet, a pinch);
+## a pond dug beside a stream's head yields to the stream's bed and banks (else the tall ankle
+## fall's upper reach holds 1 of 9 stations); stations flag water whose ground was dug away.
 
 const GRASS := "grass"
 const Fixtures := preload("res://tests/unit/water_fixtures.gd")
@@ -113,7 +112,7 @@ func test_the_sill_runs_through_the_lip_and_down_the_face() -> void:
 	var tail := WaterCarve.step_shape(float(fall.upper), float(fall.lower), profile.depth, true).y
 	assert_eq(profile.at(lip - tail - 0.5).w, 0.0, "the flat reach above the pool tail")
 	assert_almost_eq(profile.at(lip).w, 1.0, 1e-6, "the sill at the lip")
-	# The row past the lip took the lower reach's rounded section before (the C2 pinch).
+	# The row past the lip must not take the lower reach's rounded section (a pinch).
 	assert_almost_eq(profile.at(lip + 0.1).w, 1.0, 1e-6, "the sill just past the lip")
 	assert_almost_eq(profile.at(lip + 0.25).w, 1.0, 1e-6, "the sill a sample past the lip")
 	assert_eq(profile.at(float(fall.foot) + 0.2).w, 0.0, "no sill in the plunge pool")
@@ -168,8 +167,8 @@ func test_a_diagonal_fall_keeps_its_width_through_the_lip() -> void:
 func test_a_pond_dug_beside_a_stream_head_leaves_the_stream_its_water() -> void:
 	# A tier whose south brink is at z -12, an ankle stream from (0, -9) over its north brink,
 	# then a deep pond painted at the tier's south foot, its edge 1.5 m from the stream's head
-	# (the fall spike's map, F4). Its banks reached 6 m into the plateau and took the stream's
-	# bed and banks away.
+	# (a fall's map). Its banks reach 6 m into the plateau and would take the stream's bed and
+	# banks away.
 	var doc := _doc()
 	Fixtures.tier(doc, Vector2(-30, -6), Vector2(30, -6), 6.0, doc.tier_height_m)
 	var bodies := Fixtures.river(doc, Vector2(0, -9), Vector2(0, 12), 0.55, WaterBody.Depth.ANKLE)

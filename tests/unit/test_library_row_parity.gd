@@ -1,6 +1,6 @@
 extends GutTest
 
-## The library route against the package route (design doc 6.1, step S5), kept alive by step S10.
+## The library route against the package route (design doc 6.1).
 ##
 ## Two proofs. (1) The miniature: a core-shaped library and the package it was built from, in a
 ## scratch folder, with renamed ids and surfaces by name, must give byte-identical rows, the same
@@ -9,9 +9,9 @@ extends GutTest
 ## (res://libraries/core, served as the palette) must reproduce the plantgen package route it was
 ## built from: tests/fixtures/library_core_golden.json freezes, per biome of the nine, the package
 ## route's biome fields, rules, plan roles, scatter rows at seed 1234 over a fixed square and
-## assets table, computed on 2026-10-25 from plantgen's out/lib_core_pkg2 laid over the retired
-## treecube palette by the retired overlay code, BEFORE that code was deleted (byte-identical to
-## the library route then: 2074 assertions). No plantgen folder is needed any more. The technique
+## assets table, computed from plantgen's out/lib_core_pkg2 laid over the retired
+## treecube palette by the retired overlay code, before that code was deleted (byte-identical to
+## the library route then: 2074 assertions). No plantgen folder is needed. The technique
 ## is scatter_golden.gd's (a varying painted density, flat ground); the digests are Windows' bytes.
 ## Re-freeze the fixture only for a deliberate rebuild of core, after comparing it with the new
 ## package it came from.

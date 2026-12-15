@@ -1,5 +1,5 @@
 extends GutTest
-## GroundFormMap (card look-relief): the landform map the painted ground's aspect light reads. Its
+## GroundFormMap: the landform map the painted ground's aspect light reads. Its
 ## size follows the map's extent at about TEXEL_M per texel, its two slopes keep a hill's side and
 ## lose a bump a bush wide, a worker's build is the synchronous one's bytes, and PainterGroundField
 ## builds it off the main thread while the ground is edited and binds it beside the shading field.

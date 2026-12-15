@@ -1,8 +1,8 @@
 extends GutTest
 
-## Card exportbake: an exported game has no image compressor, so (1) SurfaceBake bakes the
-## uncompressed fallback there without calling one, and the cache keeps it (it used to reject
-## every export bake and re-bake it on every open), while an editor run re-bakes such a file to BC;
+## An exported game has no image compressor, so (1) SurfaceBake bakes the
+## uncompressed fallback there without calling one, and the cache keeps it (a cache that rejected
+## it would re-bake it on every open), while an editor run re-bakes such a file to BC;
 ## (2) the export plugin's half (addons/surface_bake_export/surface_ship.gd) lists every official
 ## library map it ships, under the cache's key, and bakes it to the compressed format; and (3)
 ## SurfaceStore.load_map takes a shipped bake before the cache and writes nothing for it. A scratch

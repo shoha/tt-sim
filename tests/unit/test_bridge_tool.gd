@@ -1,6 +1,6 @@
 extends GutTest
 
-## The Bridge tool (P4b-2): BridgeBrush's gesture (a line planned live, placed on release,
+## The Bridge tool: BridgeBrush's gesture (a line planned live, placed on release,
 ## refused with a reason in plain words, Ctrl erase), BrushTool's Bridge mode, and the rule
 ## crossings follow when a later edit changes their banks or water (CrossingEditor.follow):
 ## re-anchored keeping the id, or removed when their water is gone, inside the history entry
@@ -9,7 +9,7 @@ extends GutTest
 const RIVER_LEVEL := -0.2
 const BED := -1.0
 const A := BrushTool.Action
-## Ground shapes shared with the water tests (the tier band, P4c-5).
+## Ground shapes shared with the water tests (the tier band).
 const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 
 var _map: Node3D = null
@@ -97,7 +97,7 @@ func test_readout_names_the_kind_and_its_span_or_width() -> void:
 
 
 func test_labels_and_widths_cover_every_kind() -> void:
-	# P4d-3: a Ctrl hover over an arch or a ford indexes the labels by the crossing's kind.
+	# A Ctrl hover over an arch or a ford indexes the labels by the crossing's kind.
 	assert_eq(BridgeBrush.KIND_LABELS.size(), Crossing.Kind.size())
 	var brush := BridgeBrush.new()
 	assert_eq(brush.widths.size(), Crossing.Kind.size())
@@ -214,7 +214,7 @@ func test_stones_take_the_picked_kind_and_width() -> void:
 
 
 func test_an_arch_and_a_ford_take_the_picked_kind() -> void:
-	# P4d-3: the two new tiles place through the same line as planks.
+	# The arch and ford tiles place through the same line as planks.
 	var editor := _editor()
 	var brush := BridgeBrush.new()
 	brush.kind = Crossing.Kind.ARCH
@@ -241,7 +241,7 @@ func test_an_arch_and_a_ford_take_the_picked_kind() -> void:
 
 
 func test_ctrl_hover_over_a_ford_names_it() -> void:
-	# P4d-3: before the labels covered every kind this hover indexed past the end.
+	# Labels that missed a kind would be indexed past their end by this hover.
 	var editor := _editor()
 	var id := editor.crossings.place(Crossing.Kind.FORD, Vector3(0, 0, -1), Vector3(0, 0, 1))
 	assert_gt(id, 0)
@@ -305,8 +305,8 @@ func test_follow_keeps_a_crossing_nothing_changed_under() -> void:
 	var node := _map.get_node(AuthoredCrossings.NODE_NAME) as AuthoredCrossings
 	var builds := node.builds
 	watch_signals(editor.crossings)
-	# The edit reached it, so the record keeps the same list on both sides (P4d-5c: restore
-	# refreshes it over undone ground); nothing changed under it, so nothing rebuilds now.
+	# The edit reached it, so the record keeps the same list on both sides (restore refreshes it
+	# over undone ground); nothing changed under it, so nothing rebuilds.
 	var record := editor.crossings.follow(Rect2())
 	assert_same(record.before, record.after, "the same list on both sides")
 	assert_same(record.before[0], before)
@@ -383,10 +383,10 @@ func test_a_sculpt_that_fills_the_river_removes_the_crossing_in_its_entry() -> v
 
 
 func test_a_river_falling_under_a_bridge_removes_it_in_the_carve_s_entry() -> void:
-	# P4c-5: a tier north of a calm river, a bridge across the river just east of where a
-	# tributary will come down. The tributary drawn off the tier into the river falls there,
-	# and the bridge, snapped again from its own anchors, now stands too close to the fall: it
-	# goes in the carve's entry (the follow rule, with the fall refusal) and undo brings the
+	# A tier north of a calm river, a bridge across the river just east of where a tributary
+	# will come down. The tributary drawn off the tier into the river falls there, and the
+	# bridge, snapped again from its own anchors, then stands too close to the fall: it goes in
+	# the carve's entry (the follow rule, with the fall refusal) and undo brings the
 	# ground, the water and the bridge back together.
 	_doc = MapDocument.create_flat(Vector2i(30, 30), "grass", "v", 9)
 	Fixtures.tier_band(_doc)

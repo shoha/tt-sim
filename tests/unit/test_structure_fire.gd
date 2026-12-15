@@ -1,11 +1,11 @@
 extends GutTest
 
-## A fire over a house in a forest, end to end without a network (card painter-structure-fire;
-## test_fire_event's harness): the GM's board and a client's play it painted, the house stands
-## collapsing on both until the change, then the GM's change is one history entry of three parts
-## (the burnt biome, the ash, the structures) and the client's copy gets the ruin as ops; the maps
-## match, an undo brings the house back on both, and a late joiner gets only the ops. Under Classic
-## (no painted host) nothing of the house plays and the same change still lands.
+## A fire over a house in a forest, end to end without a network (test_fire_event's harness): the
+## GM's board and a client's play it painted, the house stands collapsing on both until the change,
+## then the GM's change is one history entry of three parts (the burnt biome, the ash, the
+## structures) and the client's copy gets the ruin as ops; the maps match, an undo brings the house
+## back on both, and a late joiner gets only the ops. Under Classic (no painted host) nothing of
+## the house plays and the same change still lands.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 60.0}
 const DIR := "user://_painter-structure-fire_test/"

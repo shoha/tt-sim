@@ -1,12 +1,13 @@
 extends GutTest
 
-## The A/B view and the season switch on a real map and a real scatter (step S9), over the small
-## multi-library world of tests/unit/library_world.gd (`core` official with biome `forest`,
-## `alienworld` the player's with `crystal_basin`): turning the view on paints two biomes on one
-## proving ground and grows both, moving the divider moves the plants with it, turning it off
-## gives the map back to the draft; edits keep regenerating the draft's side; the season switch
-## moves the map to that season's own plants. The camera and the ground are not part of this
-## (the render job designer_s9_ab judges them).
+## The A/B view and the season switch on a real map and a real scatter
+## (docs/systems/biome_designer.md), over the small multi-library world of
+## tests/unit/library_world.gd (`core` official with biome `forest`, `alienworld` the player's
+## with `crystal_basin`): turning the view on paints two biomes on one proving ground and grows
+## both, moving the divider moves the plants with it, turning it off gives the map back to the
+## draft; edits keep regenerating the draft's side; the season switch moves the map to that
+## season's own plants. The camera and the ground are not part of this (the render job
+## designer_s9_ab judges them).
 
 const World := preload("res://tests/unit/library_world.gd")
 const ROOT := "user://test_biome_designer_ab"

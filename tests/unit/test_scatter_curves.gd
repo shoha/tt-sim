@@ -1,10 +1,10 @@
 extends GutTest
 
-## The terrain response of a rule (step S12a): `slope_min_deg` and the `response` curves on the
-## slope, height and wet axes, in the GDScript generator. Analytic ramps give exact expectations;
-## the identity and region-independence tests run on real palette biomes. The library chain
-## (reader, compiler, validator) is test_library_response.gd; the water_dist axis (S12c, its
-## distance grid) is test_water_distance.gd.
+## The terrain response of a rule (S12a, defined in docs/systems/scatter.md): `slope_min_deg` and
+## the `response` curves on the slope, height and wet axes, in the GDScript generator. Analytic
+## ramps give exact expectations; the identity and region-independence tests run on real palette
+## biomes. The library chain (reader, compiler, validator) is test_library_response.gd; the
+## water_dist axis (S12c, its distance grid) is test_water_distance.gd.
 
 const ALPINE := "alpine_meadow_summer_s1"
 const BOREAL := "boreal_taiga_summer_s1"

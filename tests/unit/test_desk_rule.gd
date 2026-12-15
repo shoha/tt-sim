@@ -1,7 +1,7 @@
 extends GutTest
 
 ## DeskRule (scenes/ui/primitives/desk_rule.gd): only Desk, Primary, Pebble, picked pebbles,
-## KeyChip and SeatDisc may sit on the desk's wood (docs/UI_TASTE.md, 2026-11-30). A desk laid
+## KeyChip and SeatDisc may sit on the desk's wood (docs/UI_TASTE.md). A desk laid
 ## with any other kind fails here.
 
 var _desk: Control
@@ -49,10 +49,10 @@ func test_every_other_kind_on_the_wood_breaks_it() -> void:
 	assert_eq(DeskRule.violations(_desk).size(), 5, str(DeskRule.violations(_desk)))
 
 
-## Ruling 1 (round 4): a pebble on the wood that cannot act keeps a flat paper plate (no shadow),
-## not the hollow form whose grain showed through its words; off the desk it stays hollow. Round
-## 4c: the plate takes the live pebble's rest fill (never the brightest pill on the desk) and its
-## words the sheet's one warm off ink on either leaf, 4.5:1 and more on the plate.
+## A pebble on the wood that cannot act keeps a flat paper plate (no shadow), not the hollow form
+## whose grain would show through its words; off the desk it stays hollow. The plate takes the
+## live pebble's rest fill (never the brightest pill on the desk) and its words the sheet's one
+## warm off ink on either leaf, 4.5:1 and more on the plate.
 func test_a_disabled_pebble_on_the_wood_keeps_a_paper_plate() -> void:
 	var on_wood := Pebble.make("Start play", "", Pebble.Kind.PRIMARY)
 	_row().add_child(on_wood)
@@ -66,7 +66,7 @@ func test_a_disabled_pebble_on_the_wood_keeps_a_paper_plate() -> void:
 	var plate := on_wood.get_theme_stylebox(&"disabled") as StyleBoxFlat
 	assert_true(on_wood.on_desk)
 	assert_true(plate.draw_center, "a filled plate")
-	# A step deeper than the live pebble's rest fill, so off reads at a glance (ui-mix-build r4).
+	# A step deeper than the live pebble's rest fill, so off reads at a glance.
 	var step := ThemeColors.of(on_wood, ThemeColors.SURFACE_HOVER)
 	assert_eq(plate.bg_color, step, "the hover step of the live pebble's fill")
 	assert_eq(plate.shadow_size, 0, "no lift")

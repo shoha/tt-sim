@@ -19,7 +19,7 @@ func test_the_picture_is_painted_landscape_not_studio_gray() -> void:
 	var image := texture.get_image()
 	assert_eq(image.get_size(), Vector2i(64, 64))
 	# The picture is rendered from the game (docs/systems/library.md "Biome thumbnails"):
-	# ground and plants fill the frame, so no corner is the old studio gray.
+	# ground and plants fill the frame, so no corner is studio gray.
 	for corner: Vector2i in [Vector2i(2, 2), Vector2i(61, 2), Vector2i(2, 61), Vector2i(61, 61)]:
 		assert_gt(_chroma(image.get_pixel(corner.x, corner.y)), 0.1, "%s is not gray" % corner)
 

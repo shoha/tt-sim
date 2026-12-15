@@ -1,6 +1,6 @@
 extends GutTest
 
-## The Hilltop recipe (P5-2): the same seed draws the same map, seeds turn the heading, the
+## The Hilltop recipe: the same seed draws the same map, seeds turn the heading, the
 ## summit stands at its height and a crown is a flat tier top with a rock face, forty seeds
 ## draw the stream and the stones near their chances and never break the map, a stream off
 ## the crown falls, the stones stand on the water, the stage is dry and near the center.
@@ -155,7 +155,7 @@ func test_forty_seeds_draw_streams_near_their_chances_and_never_break_the_map() 
 
 
 func test_no_crown_is_never_a_bare_mound() -> void:
-	# P5-4: a hill without a crown carries the second hill or the stream.
+	# A hill without a crown carries the second hill or the stream.
 	var bare := 0
 	for seed_value in range(1, SEEDS + 1):
 		var report: String = _hilltop(100, seed_value).report
@@ -170,7 +170,7 @@ func test_no_crown_is_never_a_bare_mound() -> void:
 
 
 func test_no_crown_has_a_flank_ledge_toward_the_camera() -> void:
-	# P5-4b: a crownless hill has a one-tier bench on its camera-facing flank, its face a cliff.
+	# A crownless hill has a one-tier bench on its camera-facing flank, its face a cliff.
 	var near := StartingLandform.NEAR
 	var found := 0
 	for seed_value in range(1, 4 * SEEDS + 1):
@@ -224,7 +224,7 @@ func test_no_crown_has_a_flank_ledge_toward_the_camera() -> void:
 
 
 func test_a_stream_never_crosses_the_flank_ledge() -> void:
-	# P5-7: the ledge's arc is 90-130 degrees; a stream on a ledged hill draws its azimuth from
+	# The ledge's arc is 90-130 degrees; a stream on a ledged hill draws its azimuth from
 	# stream_azimuth_window, clear of the bench. Over 40 crownless seeds with a stream (found by
 	# peeking at the feature stream, sizes in turn), no point of the stream's channel lies
 	# where the bench raises the ground.
@@ -251,7 +251,7 @@ func test_a_stream_never_crosses_the_flank_ledge() -> void:
 		var half := StartingLandform.half_extent(doc)
 		var radius := half * LandformHilltop.HILL_RADIUS_SHARE
 		var height := LandformHilltop.HILL_HEIGHT_M * StartingLandform.size_scale(doc)
-		# Where the recipe stood the hill (round 3: a wide map places it by its setting).
+		# Where the recipe stood the hill (a wide map places it by its setting).
 		var center: Vector2 = LandformHilltop.setting_of(doc, seed_value).center
 		var ledge := LandformHilltop.ledge_of(height, doc.tier_height_m, radius)
 		var line_r: float = ledge.line_r
@@ -288,7 +288,7 @@ func test_a_stream_never_crosses_the_flank_ledge() -> void:
 
 
 func test_crown_pool_spills_over_the_face_in_a_fall() -> void:
-	# P5-4: with a crown the spring is a pool on the crown's top that falls off its face.
+	# With a crown the spring is a pool on the crown's top that falls off its face.
 	var found := 0
 	for seed_value in range(1, SEEDS + 1):
 		var shaped := _hilltop(150, seed_value)

@@ -28,8 +28,8 @@ func _disc_rail(side: float) -> IconRail:
 	return rail
 
 
-## The owner's note on board item 80: every key chip sits inside the rail with clear space, 4 px or
-## more on screen at every item size and every Interface size, beside its disc and never on it.
+## Every key chip sits inside the rail with clear space, 4 px or more on screen at every item size
+## and every Interface size, beside its disc and never on it.
 func test_disc_keys_stand_inside_the_rail_at_every_size() -> void:
 	var least_real := INF
 	for side: float in [40.0, 44.0, 48.0, 52.0, 56.0]:
@@ -65,7 +65,7 @@ func test_disc_rail_picks_with_an_ink_disc_and_an_ink_word() -> void:
 	assert_almost_eq(rail.chip_rect().get_center(), disc.get_center(), Vector2.ONE * 0.5)
 	var word := (rail._items[&"k"] as Control).get_node("Word") as Label
 	assert_eq(word.theme_type_variation, &"RailLabelPicked", "the picked word stays ink")
-	# Round 1: a word set after a long first text kept that text's width and stood right of the
+	# A word set after a long first text must not keep that text's width and stand right of the
 	# disc, out of the rail. It is centered under its disc, inside the cell, whatever came first.
 	rail.set_item_word(&"k", "A long tooltip line that is wider than the whole rail")
 	await wait_process_frames(1)
@@ -76,9 +76,10 @@ func test_disc_rail_picks_with_an_ink_disc_and_an_ink_word() -> void:
 	assert_lte(word.get_rect().end.x, rail.disc_cell_width(48.0), "inside its cell")
 
 
-## Round 2's capture: the drawer fills its rail before the rail enters the tree, each word set after
-## a long tooltip, and every word stood right of its disc ("Fire" under the card). In the tree after
-## layout each word's center is within 1 px of its disc's and the word lies inside the rail.
+## The drawer fills its rail before the rail enters the tree, each word set after a long tooltip;
+## a word then stands right of its disc ("Fire" under the card) unless layout recenters it. In the
+## tree after layout each word's center is within 1 px of its disc's and the word lies inside the
+## rail.
 func test_disc_words_filled_out_of_the_tree_stand_under_their_discs() -> void:
 	var rail := IconRail.new()
 	rail.vertical = true

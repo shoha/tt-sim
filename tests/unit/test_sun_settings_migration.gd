@@ -1,14 +1,12 @@
 extends GutTest
 
-## Migration oracle for the sun schema (see
-## docs/superpowers/specs/2026-09-11-sun-shadow-visual-settings-design.md).
+## Migration oracle for the sun schema: levels saved before the schema keep the sun in a flat
+## dictionary, and SunSettings.from_legacy() migrates them.
 ##
-## _reference_configure() below is a FROZEN, verbatim copy of the algorithm
-## DefaultSun.configure_directional_light() used before the sun schema was
-## introduced. It exists so that "the migration is appearance-preserving" is a
-## verified property rather than a claim: Task 1 asserts the live pre-migration
-## implementation agrees with this copy, and Task 4 asserts the post-migration
-## code path agrees with it too.
+## _reference_configure() below is a FROZEN, verbatim copy of the algorithm that lit a sun before
+## the sun schema existed (DefaultSun.configure_directional_light()). It exists so that "the
+## migration is appearance-preserving" is a verified property rather than a claim: the migrated
+## code path must agree with it at every hour.
 ##
 ## DO NOT EDIT _reference_configure(). If a future change legitimately alters
 ## the sun ramp, add new tests alongside these -- do not update the frozen copy,
@@ -65,17 +63,15 @@ func _assert_lights_match(
 	assert_almost_eq(actual.light_energy, expected.light_energy, 0.0001, "energy at %f" % hour)
 
 
-# The test that proved _reference_configure() faithful against the live
-# pre-schema DefaultSun.configure_directional_light() lived here. That function
-# no longer exists, so the check cannot be re-run; it passed in the commit that
-# introduced this file, which is what makes the frozen copy trustworthy.
-# Task 4's migration tests are the ongoing consumers of the oracle.
+# The pre-schema DefaultSun.configure_directional_light() is not in the code base, so nothing
+# can cross-check the frozen copy against live code. The migration tests below are the
+# consumers of the oracle.
 
 
 func test_migrated_legacy_sun_renders_identically_across_the_day() -> void:
 	# The load-bearing migration guarantee: for every time_of_day a pre-schema
 	# level could have stored, migrating and applying must put the light in
-	# exactly the state the old code would have.
+	# exactly the state the frozen reference gives.
 	for hour in _SWEEP:
 		var migrated_light := DirectionalLight3D.new()
 		var frozen_light := DirectionalLight3D.new()
@@ -105,8 +101,8 @@ func test_migrated_legacy_sun_with_no_time_of_day_uses_the_default_hour() -> voi
 
 
 func test_migration_preserves_the_shadow_state_that_was_in_effect_before() -> void:
-	# Before the schema, shadow_enabled was hardcoded true, and
-	# light_angular_distance / shadow_opacity were never touched, so they sat at
+	# A level saved before the schema had shadow_enabled hardcoded true, and
+	# light_angular_distance / shadow_opacity never touched, so they sat at
 	# their engine defaults of 0.0 and 1.0. Migration must reproduce that or
 	# existing levels change appearance.
 	#

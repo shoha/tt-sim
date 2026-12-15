@@ -191,7 +191,7 @@ func test_the_page_lists_pack_entries_between_the_shipped_items_and_the_engine()
 
 
 func test_every_shipped_builtin_pack_declares_its_provenance_and_keeps_its_files() -> void:
-	# BuiltinPacks.ROOT does not exist until the first real pack lands: then nothing to check.
+	# BuiltinPacks.ROOT exists only once a built-in pack ships; with none there is nothing to check.
 	if not DirAccess.dir_exists_absolute(BuiltinPacks.ROOT):
 		pass_test("no built-in packs ship yet")
 		return

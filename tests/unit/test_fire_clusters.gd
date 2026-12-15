@@ -1,6 +1,6 @@
 extends GutTest
 
-## FireClusters (where the persistent fire's lights and smoke stand; card F4b-1): clusters are
+## FireClusters (where the persistent fire's lights and smoke stand): clusters are
 ## deterministic whatever order the blocks were planned in, the four largest take the lights
 ## with ties in row order, a cluster keeps its light across a re-plan, the smoke rises over the
 ## blaze only and over at most eight, re-planning one block leaves far clusters exactly as they
@@ -231,7 +231,7 @@ func test_the_lights_show_only_while_the_sun_is_low() -> void:
 			assert_eq(light.omni_range, FireLights.RANGE_M)
 			assert_almost_eq(light.omni_attenuation, FireLights.DECAY, 1e-6)
 	assert_eq(shown, lights.count(), "every placed light shows at dusk")
-	# Round 6's short lights: the warmth stays under and round each fire, the char between dark.
+	# The lights are short: the warmth stays under and round each fire, the char between dark.
 	assert_eq(FireLights.RANGE_M, 8.0)
 	assert_almost_eq(FireLights.DECAY, 1.4, 1e-6)
 

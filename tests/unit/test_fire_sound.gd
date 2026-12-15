@@ -1,6 +1,6 @@
 extends GutTest
 
-## The persistent fire's sound (cards F7, F7b and F7c; FireSound): the manifest declares the roar
+## The persistent fire's sound (FireSound): the manifest declares the roar
 ## a loop on the SFX bus, AudioManager hands out its stream and refuses to play it as a one-shot,
 ## the file imports looping (QOA) and its last sample runs into its first without a click; a
 ## field's players exist only while flames do, stand at the strongest clusters, fade in and out
@@ -166,8 +166,8 @@ func test_pick_fades_a_cluster_across_the_view_edge() -> void:
 
 
 func test_pick_at_the_closest_zoom_hears_a_cluster_over_its_flames_off_its_centroid() -> void:
-	# Card F7c's report: at zoom 2 a cluster counted by its centroid alone fell silent 3 m from
-	# it, with the view full of its flames.
+	# At zoom 2 a cluster counted by its centroid alone would fall silent 3 m from it, with the
+	# view full of its flames.
 	var centroid := Vector3(1.5, 0.0, 0.2)
 	var cluster := _cluster(Vector2i.ZERO, centroid, 12.0)
 	cluster["spots"] = PackedVector3Array(

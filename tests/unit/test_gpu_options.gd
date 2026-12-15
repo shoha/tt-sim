@@ -1,7 +1,7 @@
 extends GutTest
 
-## The two GPU-cost options of card gpuoptions (2026-11-09): Shadow cascades (ShadowCascades) and
-## Foliage edges (FoliageEdges). Both default to the game as it shipped before them, persist in
+## The two GPU-cost options: Shadow cascades (ShadowCascades) and Foliage edges (FoliageEdges).
+## Both default to the shipped look (blended cascades, smooth foliage edges), persist in
 ## settings.cfg's [graphics] section, and apply to the sun and the foliage materials.
 
 const TMP_SETTINGS := "user://test_gpu_options_settings.cfg"
@@ -132,8 +132,8 @@ func test_settings_menu_offers_saves_and_shows_both_choices() -> void:
 	assert_eq(FoliageEdges.current, FoliageEdges.FAST)
 
 
-## Eye view smoothing (card autoquality, 2026-11-10): on by default, saved and shown by the menu,
-## and off keeps the eye view at the saved Antialiasing level instead of raising it to 4x.
+## Eye view smoothing: on by default, saved and shown by the menu, and off keeps the eye view at
+## the saved Antialiasing level instead of raising it to 4x.
 func test_eye_smoothing_is_saved_and_off_keeps_the_saved_level() -> void:
 	assert_true(FoliageEdges.EYE_DEFAULT, "the eye view raised MSAA before the setting")
 	assert_true(FoliageEdges.stored_eye_smoothing(ConfigFile.new()))

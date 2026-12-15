@@ -1,11 +1,12 @@
 extends "res://tests/net/enet_late_joiner.gd"
 
-## ENet checks that a client ends with exactly the host's tokens, in the three cases the
-## netspawn token wire left unverified (topic netverify): a lost reconciliation healed by the
-## full-state heartbeat, a join in the middle of a placement burst, and a leave and rejoin in
-## the middle of a session. Each is a mode (--opts=mode=heal|burst|reconnect), two peers, on
-## enet_late_joiner's shipped res:// table (no download). Every peer's ENet peer is wrapped in
-## the CountingPeer (tests/net/counting_peer.gd), whose loss play drops one message in heal.
+## ENet checks that a client ends with exactly the host's tokens, in three cases of the netspawn
+## token wire: a lost reconciliation healed by the full-state heartbeat, a join in the middle
+## of a placement burst, and a leave and rejoin in the middle of a session. A client that
+## drifts from the host in any of them would pass every single-process test. Each is a mode
+## (--opts=mode=heal|burst|reconnect), two peers, on enet_late_joiner's shipped res:// table
+## (no download). Every peer's ENet peer is wrapped in the CountingPeer
+## (tests/net/counting_peer.gd), whose loss play drops one message in heal.
 ##
 ## The host publishes its tokens in its rendezvous file (network_id -> board position) when it
 ## asks for a check; the client compares its own board (the BoardTokens under the map's drag

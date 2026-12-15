@@ -2,7 +2,8 @@ extends GutTest
 
 ## Grass masses (ScatterMass), the zone record they read (GroundLook, GroundZones), the saved
 ## anchors (MapAnchorsIO) and the golden rows of every built-in biome (scatter_golden.gd): the
-## biomes without mass fields grow exactly main's rows, the zoned ones their pinned masses.
+## biomes without mass fields grow exactly their pinned plain rows, the zoned ones their pinned
+## masses.
 
 const Golden := preload("res://tests/unit/scatter_golden.gd")
 const GRASS := "test_biome/Grass_Tuft"
@@ -134,7 +135,7 @@ func test_zone_weights_sum_to_one_and_hold_their_values() -> void:
 	for i in 200:
 		var w := GroundZones.zone_weights(zones, i * 0.37 - 30.0, i * 0.53 - 40.0)
 		assert_almost_eq(w[0] + w[1] + w[2] + w[3], 1.0, 1e-9)
-	# Pinned 2026-10-15 from the port: the CPU twin of the ground's zones must not drift.
+	# Pinned values: the CPU twin of the ground's zones must not drift.
 	var pinned := {
 		Vector2(0.0, 0.0): [0.0, 0.0, 0.0, 1.0],
 		Vector2(3.5, -7.25): [0.0, 0.02372569904767, 0.97627430095233, 0.0],
@@ -364,8 +365,7 @@ func test_avoid_bare_adds_to_the_clump_openings_of_grass() -> void:
 func test_golden_rows_equal_pinned() -> void:
 	# The digest hashes raw float bytes, and the platforms' maths libraries differ in the last
 	# bit: CI on Linux generated other bytes for six of nine biomes (boreal_taiga included, which
-	# has no mass fields) on 2026-10-16. The fixture holds Windows' rows, where the pre-push
-	# gate runs it.
+	# has no mass fields). The fixture holds Windows' rows, where the pre-push gate runs it.
 	if OS.get_name() != "Windows":
 		pending("golden rows are pinned on Windows (float bytes differ by platform)")
 		return

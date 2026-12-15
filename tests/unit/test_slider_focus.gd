@@ -1,8 +1,8 @@
 extends GutTest
 
-## SliderFocus (scenes/ui/primitives/slider_focus.gd) and the slider's and switch's states (UI mix
-## card 2 round 3): hover is never focus. The pointer's answer is in the theme (a larger knob, a
-## pill round the switch), and a focused slider gets the double ring outside it from SliderFocus.
+## SliderFocus (scenes/ui/primitives/slider_focus.gd) and the slider's and switch's states: hover
+## is never focus. The pointer's answer is in the theme (a larger knob, a pill round the switch),
+## and a focused slider gets the double ring outside it from SliderFocus.
 
 var _root: Control
 

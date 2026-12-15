@@ -1,13 +1,13 @@
 extends GutTest
 
-## The Fire tool's Line shape (FireBrush, card F5): a drawn line laid on release as even capsule
-## dabs through AuthoringEditor.begin_fire_stroke. The same line captured at two spacings (a
-## slow hand and a fast one) lays the same mask along its center; a Ctrl line puts fire out
-## along it and keeps the ash; a lay is one "Lay fire" entry whose one undo puts every layer
-## back byte for byte; a release under 2 m lays nothing; and the brush's own press, frames and
-## release draw and lay a line, Esc dropping it. Card F5b: a Ctrl line's chip names its length;
-## the Line's ring and ribbon are the band its fire stands in (line_reach). The ribbon and the
-## gesture the Line shares with the river are test_line_tool.gd's (card F5e).
+## The Fire tool's Line shape (FireBrush): a drawn line laid on release as even capsule dabs
+## through AuthoringEditor.begin_fire_stroke. The same line captured at two spacings (a slow hand
+## and a fast one) lays the same mask along its center; a Ctrl line puts fire out along it and
+## keeps the ash; a lay is one "Lay fire" entry whose one undo puts every layer back byte for
+## byte; a release under 2 m lays nothing; and the brush's own press, frames and release draw and
+## lay a line, Esc dropping it. A Ctrl line's chip names its length; the Line's ring and ribbon
+## are the band its fire stands in (line_reach). The ribbon and the gesture the Line shares with
+## the river are test_line_tool.gd's.
 
 const MEADOW := "grassland_meadow_summer_s1"
 const RADIUS := 2.0

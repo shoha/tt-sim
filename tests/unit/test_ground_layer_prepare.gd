@@ -1,10 +1,10 @@
 extends GutTest
 
-## Ground layers bound ahead of their first use (GroundLayerBinding.prepare, perfaudit card
-## authfirst): a picked Paint tile, biome, Water tool or Dress kit uploads its surfaces' maps one
-## per step into the slot the next append takes, so the edit's retable appends nothing and reads
-## no image; nothing routes to a prepared layer, so the ground's tables stay as they were; a
-## retable in the middle restarts the slot; the capacity step is never crossed.
+## Ground layers bound ahead of their first use (GroundLayerBinding.prepare): a picked Paint
+## tile, biome, Water tool or Dress kit uploads its surfaces' maps one per step into the slot the
+## next append takes, so the edit's retable appends nothing and reads no image; nothing routes to
+## a prepared layer, so the ground's tables stay as they were; a retable in the middle restarts
+## the slot; the capacity step is never crossed.
 
 const FOREST := "temperate_forest_summer_s1"
 const MEADOW := "grassland_meadow_summer_s1"

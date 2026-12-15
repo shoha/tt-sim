@@ -308,7 +308,7 @@ func test_grass_category_multimesh_has_shadow_casting_disabled() -> void:
 	# Measured perf fix (see ScatterGlbUtils._build_multimesh_from_transforms' inline comment):
 	# Godot runs the same fragment() code (with discard) in the shadow pass as the color
 	# pass for an alpha-cutout shader, disabling early-Z there -- dense overlapping grass
-	# pays full fragment cost per covered shadow-pass sample. Grass no longer casts.
+	# pays full fragment cost per covered shadow-pass sample. Grass does not cast.
 	var built := _make_scene_with_template("GrassBlade")
 	var scene: Node3D = built.scene
 	scene.set_meta(
@@ -418,9 +418,9 @@ func test_a_single_cell_species_keeps_its_unsuffixed_name() -> void:
 
 
 func test_chunking_frees_the_template_exactly_once() -> void:
-	# The builder used to free the template as its last statement. Called once per chunk that
-	# would free the same node repeatedly, which is an intermittent crash rather than a red
-	# test, so this is the regression guard for hoisting the free out.
+	# Freeing the template as the builder's last statement would run once per chunk and free the
+	# same node repeatedly, which is an intermittent crash rather than a red test, so this
+	# guards the free staying outside the builder.
 	var scene := _scatter_scene({"GrassBlade": 25})
 	var template := scene.get_node_or_null("GrassBlade") as MeshInstance3D
 	assert_not_null(template)
@@ -510,7 +510,7 @@ func test_pipeline_chunks_along_both_axes_across_the_origin() -> void:
 
 
 func test_import_builds_every_instance_regardless_of_size() -> void:
-	# Import no longer thins. The density dial is applied at runtime over the full set, so
+	# Import does not thin. The density dial is applied at runtime over the full set, so
 	# everything must be present in the MultiMesh for the slider to be able to raise.
 	var scene := _scatter_scene({"GrassBlade": 100})
 	ScatterGlbUtils.process_scatter_instances(scene, {}, 10.0)
@@ -521,8 +521,8 @@ func test_import_builds_every_instance_regardless_of_size() -> void:
 
 func test_import_frees_the_template_of_a_single_instance_species() -> void:
 	# The builder returns early on an empty transform list, before it frees the template,
-	# so a species reduced to nothing used to strand a MeshInstance3D rendering standalone
-	# at an arbitrary Blender transform. Nothing is reduced at import any more, but the
+	# so a species reduced to nothing would strand a MeshInstance3D rendering standalone
+	# at an arbitrary Blender transform. Nothing is reduced at import, but the
 	# guard is cheap to keep honest.
 	var scene := _scatter_scene({"GrassBlade": 1000, "HeroTree": 1})
 	var template := scene.get_node_or_null("HeroTree") as MeshInstance3D

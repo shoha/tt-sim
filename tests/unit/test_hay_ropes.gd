@@ -4,11 +4,11 @@ extends GutTest
 ## mound's tiers, straps over each bale) keeps its own dark brown through every stage of the village
 ## dress path: StructureGeometry.build_one (merge by kind, split by role, StructurePaint), then
 ## AuthoredSettlements' variant and SettlementBake.bake (one surface per look kind, vertex colors
-## carried). Card hayrope (2026-11-04) chased "the ropes do not show" and found them intact: the
-## mint band at the foot of the drums in the old street frames was a barrel trio's hoop.
-## This pins the invariant the chase relied on: a PROP-role surface is never repainted from the
-## style's accent, whatever its kind ("wood", "accent" or "trim", the kind StructurePaint repaints
-## from the style on a building).
+## carried). A rope that goes missing from a street render is not a lost surface: a mint band at
+## the foot of a drum is a barrel trio's hoop, not a repainted rope.
+## This pins the invariant that tells the two apart: a PROP-role surface is never repainted from
+## the style's accent, whatever its kind ("wood", "accent" or "trim", the kind StructurePaint
+## repaints from the style on a building).
 
 const ROPE_LUMA_MAX := 0.3
 const HAY_LUMA_MIN := 0.55

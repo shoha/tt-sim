@@ -1,6 +1,6 @@
 extends GutTest
 
-## Settlements, the scene half (card settlement): SettlementEditor (one history entry per action,
+## Settlements, the scene half: SettlementEditor (one history entry per action,
 ## undo, redo), the derived layer AuthoredSettlements (cells, keys, ground, no collision, one
 ## surface per material), a street split into buildings, a saved map and the baked surfaces.
 ## Summary: docs/systems/settlements.md.

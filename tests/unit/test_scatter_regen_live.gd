@@ -1,9 +1,9 @@
 extends GutTest
 
-## ScatterRegen's live cells (utils/scatter_regen.gd, "Live cells"; card brush-latency): a
-## stroke's stale jobs show as provisional results while the brush is down, throttled per cell,
-## and the rows a stroke settles on are exactly what latest-wins alone gives. Also the shrink-out
-## of rows a later apply removes while they are still growing in (AuthoredScatter).
+## ScatterRegen's live cells (utils/scatter_regen.gd, "Live cells"): a stroke's stale jobs show as
+## provisional results while the brush is down, throttled per cell, and the rows a stroke settles
+## on are exactly what latest-wins alone gives. Also the shrink-out of rows a later apply removes
+## while they are still growing in (AuthoredScatter).
 
 const BIOME := "temperate_forest_summer_s1"
 const OAK := BIOME + "/Tree_Oak_v0"
@@ -152,8 +152,8 @@ func test_a_live_stroke_settles_on_the_rows_latest_wins_gives() -> void:
 		assert_eq(live.cells.get(cell, {}), expected.get(cell, {}), "cell %s as generated" % cell)
 
 
-## Whole leads (the native path, card native-cover): the stroke shows provisional rows ground
-## cover included, and still settles on exactly latest-wins' rows and the generator's.
+## Whole leads (the native path): the stroke shows provisional rows ground cover included, and
+## still settles on exactly latest-wins' rows and the generator's.
 func test_a_live_stroke_with_whole_leads_settles_on_the_rows_latest_wins_gives() -> void:
 	var today := _simulate(false, 10)
 	var live := _simulate(true, 10, true)

@@ -1,9 +1,9 @@
 extends GutTest
 
-## WebP surface maps (card texwebp, 2026-11-09): a library surface's maps may be lossless (or
+## WebP surface maps: a library surface's maps may be lossless (or
 ## lossy) WebP as well as PNG, and core ships lossless WebP. A map served as WebP must bake to the
 ## same decompressed pixels as the same map served as PNG (within the BC7 bake's own 0 to 2 level
-## run-to-run noise, card bakedet; height exactly), a set may mix the two, a folder holding both
+## run-to-run noise; height exactly), a set may mix the two, a folder holding both
 ## for one kind uses the WebP, and a corrupt, truncated or mislabeled WebP is refused the way a
 ## corrupt PNG is: by the header before anything is decoded, or by the decode.
 ##
@@ -13,7 +13,7 @@ extends GutTest
 const FIXTURE := "res://tests/fixtures/library_surfaces/surfaces/lilac"
 const ROOT := "user://test_surface_webp"
 const CACHE := ROOT + "/cache"
-## The bakedet tolerance: two BC7 bakes of one input differ by 0 to 2 levels in a few blocks.
+## The BC7 bake tolerance: two BC7 bakes of one input differ by 0 to 2 levels in a few blocks.
 const BC_TOLERANCE := 4
 ## The first byte after a lossless WebP's 5-byte VP8L header (RIFF 12 + chunk 8 + 5).
 const WEBP_PAYLOAD_START := 25
