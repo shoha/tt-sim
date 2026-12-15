@@ -669,6 +669,14 @@ the manager's install card (`TitleScreen.library_flow`).
 
 ### The library
 
+`LevelGrid.provider` (default `LevelManager.get_saved_levels`) supplies the `level_info`
+Dictionaries behind every card. Picking one and pressing Host, Join or Play Solo emits
+`host_game_requested` / `play_solo_requested(level_info)`; `Root` (Host: its `SessionFlow`,
+`scenes/session_flow.gd`) loads it with `LevelManager.load_level()` into `Root.pending_level`
+through `SessionFlow.host_session(level)` (ROOM once hosting) or before `change_state(PLAYING)`.
+`LevelManager.save_thumbnail(level_data, image)` writes a 320x180 PNG beside `level.json` (fit by
+`LevelThumbnail.fit()`); `rename_level()` and `duplicate_level()` back the card's overflow menu.
+
 `grid` is a `LevelGrid` that fills its width (a column added rather than a card past
 `max_card_width` 400; never fewer than `GRID_COLUMNS` 3, which a 1280x720 canvas keeps beside the
 panel). Its scroll area runs to the window's left and bottom edges and its room is inside it

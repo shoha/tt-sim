@@ -3,8 +3,9 @@
 ## Start Here
 
 `AGENTS.md` is the authoritative quick reference for conventions, key APIs, architecture and
-"where to add things". It is over 50k characters, so never read it whole: read only the
-section your task needs, found with this index or Grep.
+"where to add things": each rule in a sentence or two with a pointer to the page that holds the
+detail. It is about 40k characters, so read the section your task needs, found with this index
+or Grep, and follow its pointer rather than reading the file whole.
 
 | `AGENTS.md` section | What it holds |
 |---------------------|---------------|

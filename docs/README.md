@@ -22,6 +22,9 @@ the [GLOSSARY.md](GLOSSARY.md) open for the project's vocabulary.
 | [lighting-and-environment.md](lighting-and-environment.md) | Environment presets, map defaults, sky, weather, in-game editing |
 | [SOUND_EFFECTS.md](SOUND_EFFECTS.md) | Audio files, wiring, normalization, adding sounds |
 | [PERFORMANCE.md](PERFORMANCE.md) | Measured renderer findings and the procedure for valid measurements; read before rendering work |
+| [TESTING.md](TESTING.md) | GUT runs and subsets, test data isolation, the import step, warnings, the native library build, what headless runs cannot verify |
+| [VALIDATION_BRIDGE.md](VALIDATION_BRIDGE.md) | The MCP bridge that drives the running game: tools, response shapes, troubleshooting |
+| [CI.md](CI.md) | Workflows, build tiers, native jobs, caches, determinism, CI-only failures, what ships |
 | [painter-coverage-audit.md](painter-coverage-audit.md) | Which asset classes have no Painted form, read from code |
 | [painter-coverage-sweep.md](painter-coverage-sweep.md) | The rendered follow-up to the audit: a ranked worklist |
 | [CODE_SIGNING.md](CODE_SIGNING.md) | Windows and macOS signing of release builds |

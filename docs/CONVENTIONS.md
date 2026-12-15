@@ -15,6 +15,41 @@ This document covers coding patterns, conventions, and non-obvious gotchas that 
 - [Settings Persistence](#settings-persistence)
 - [RootNetworkHandler vs NetworkManager](#rootnetworkhandler-vs-networkmanager)
 - [Level Folder Format](#level-folder-format)
+- [Project-wide Rules](#project-wide-rules)
+
+---
+
+## Project-wide Rules
+
+### American English
+
+Code, comments, docs and UI text are in American English (color, center, meter, gray, license,
+-ize); the repo was converted on 2026-12-14. These keep their original spelling: content IDs and
+data vocabulary that saved maps and libraries refer to (`labourer_man`, `paving_kerb`,
+`harbour_town`, `foot_centre`, `id_greyscale`, the stone tone `"grey"`, the ground role `"kerb"`,
+the rule slot `plaza.centre`), names shared with the procgen submodule, verbatim third-party
+license texts and third-party add-ons. Keys from saved files that were renamed are still read under
+their old spelling: an avatar recipe's `colours` (`AvatarRecipe.with_current_keys`), a biome rule's
+`keep_colour` (`LibraryReader.with_current_keys`), a tree species' `vigour`, and a garment's
+`colour` property.
+
+### Modal map tools
+
+`MeasureTool`, `SunGizmoTool` and authoring's `BrushTool` share a contract: `is_active()`,
+`activate()`, `deactivate()`, `toggle()`, `handle_input()` and a `toggled` signal (the brush also
+takes the GUI guard's drag exception and keeps RMB for itself). The measure tool and sun gizmo are
+created and owned by `GameMap` (`setup_measure_tool()` / `setup_sun_gizmo()`), dispatched from the
+same branch structure in `GameMap._input()`, and wired into `CameraController`
+(`set_measure_tool()` / `set_sun_gizmo()`) to suppress right-mouse-button pan while either is
+active. `GameMap` keeps them mutually exclusive by connecting each tool's `toggled` signal and
+deactivating the other on activation, so neither tool needs to know the other exists.
+
+### Deferred pointer raycasts
+
+Pointer raycasts for token drag-and-drop (`DragController`) and the measure tool are deferred to
+`_process`, which runs the raycast at most once per frame however many motion or wheel events
+arrived that frame; input handlers (`_input` / `_unhandled_input`) only record the latest pointer
+position and never raycast synchronously.
 
 ---
 
@@ -651,7 +686,9 @@ func _load_icons_worker():
 
 6. **No background resource loads under `--headless`**: Godot 4.7.1's dummy renderer (what `--headless` runs: GUT, CI, CLI tools) keeps textures and materials in RID owners that are not thread-safe, so a texture or material created on a worker thread races every other one being created (on another worker or the main thread): "Parameter "t" is null" in `texture_2d_initialize`, "Parameter "material" is null" in `material_set_shader`, and a segfault in a stress probe (2026-09-27; the real renderers were clean). It made GUT runs flaky ("Unexpected Errors" in whichever test was loading). Any threaded load of a GLB, scene or texture (`ResourceLoader.load_threaded_request`, GLTF generation on `WorkerThreadPool`) checks `GlbUtils.threaded_loads_safe()` and loads in place when it is false. Pure data work (scatter generation, rock keeping, document parsing) stays on workers everywhere.
 
-7. **A crash with no backtrace is off the main thread**: Godot's Windows crash handler wraps only the main thread, so a segfault on a worker (pipeline compilation, a loader thread, a driver thread) exits 139 with nothing in the log or `user://logs/`, at a different script line each run. Bisect and A/B the suspect instead of chasing the last printed line. The case that taught it (2026-10-13): `out_metallic = has_orm_texture ? orm.b : 0.0;` in `shaders/wind_foliage_include.gdshaderinc` (0fe3d41) crashed every opening of a saved authored map in authoring (the render jobs' `dress`) on Godot 4.7.2 / Vulkan, while a new map drew fine; `orm.b * float(has_orm_texture)` does not, and `test_wind_foliage_orm.gd` keeps the ternary out.
+7. **Pool tasks never wait for low-priority work**: the pool runs low-priority tasks on only `clamp(0.3 * threads, 1, threads - 1)` threads (one on CI's 4-thread runners, seven on 24), so a low-priority task that waits for a low-priority task or group holds the slot its work queues for and hangs for good (structure loads 2026-10-31, `docs/systems/structure_performance.md`; rock keeping 2026-11-29, `RockKeep.start_removed`). Dispatch the group from the main thread and poll `is_group_task_completed`, let its last item finish the work, or make the waited-for group high priority. Tests hold every low-priority slot but one (`test_rocks_survive.gd`, `test_structure_pool.gd`); reproduce a CI leg with `threading/worker_pool/max_threads=4`.
+
+8. **A crash with no backtrace is off the main thread**: Godot's Windows crash handler wraps only the main thread, so a segfault on a worker (pipeline compilation, a loader thread, a driver thread) exits 139 with nothing in the log or `user://logs/`, at a different script line each run. Bisect and A/B the suspect instead of chasing the last printed line. The case that taught it (2026-10-13): `out_metallic = has_orm_texture ? orm.b : 0.0;` in `shaders/wind_foliage_include.gdshaderinc` (0fe3d41) crashed every opening of a saved authored map in authoring (the render jobs' `dress`) on Godot 4.7.2 / Vulkan, while a new map drew fine; `orm.b * float(has_orm_texture)` does not, and `test_wind_foliage_orm.gd` keeps the ternary out.
 
 ---
 

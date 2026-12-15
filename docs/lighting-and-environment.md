@@ -1338,6 +1338,27 @@ A standalone test scene is available at `tests/test_glb_lights.tscn` for:
 - Experimenting with overrides
 - Copying settings as JSON for `level.json`
 
+## Water Look
+
+Per-level water tuning is a typed `WaterSettings` (`resources/water_settings.gd`; keys are
+`shaders/water.gdshader` uniform names, colors serialized as hex strings), stored on
+`LevelData.water` under the `water_overrides` JSON key next to the legacy `water_style` (written as
+the matching Look, or `custom`; a level without `water_overrides` is seeded from its style).
+`WaterPresets` holds three independent groups (`LOOKS`, `PALETTES`, `MOTIONS`) that partition the
+keys; the Water pane derives each tile row by value matching (`WaterSettings.matching_*`). Live
+apply is `WaterGlbUtils.apply_water_settings()` via `LevelPlayController.apply_water_settings()`,
+broadcast under `water_overrides`.
+
+A flow map baked by terrain-paint arrives as the water plane's `emission_texture`;
+`WaterGlbUtils.process_water_meshes()` sets it as the shared material's `water_flow_map` and flags
+the largest-footprint plane with the `water_flow_present` instance uniform.
+
+`WaterRippleRegistry` (`utils/water_ripple_registry.gd`) is the only writer of the shared water
+material's `water_disturbance_points` uniform, through `flush_disturbances()`, which every live
+`WaterZone._process()` calls but which pushes at most once per frame. `WaterZone._process()` never
+pushes the uniform itself: it only registers and unregisters submerged tokens and calls
+`flush_disturbances()`.
+
 ## Weather Effects
 
 The weather system adds combinable visual atmosphere effects to maps. All effects are purely cosmetic with no gameplay mechanics.
