@@ -237,12 +237,12 @@ static func terrace_dabs(count: int, from: int) -> Array:
 
 ## A TerraDerive on this corpus's grid with every primitive set, not yet derived (null without
 ## the library).
-func make_derive() -> RefCounted:
+func make_derive() -> TerraDeriveFace:
 	var n := TerraCore.make_derive(map_doc)
 	if n != null:
 		for p in terra.prims:
 			if not TerraDoc.is_muted(p):
-				n.call("set_prim", p["id"], p["kind"], p["data"])
+				n.set_prim(p["id"], p["kind"], p["data"])
 	return n
 
 
@@ -258,8 +258,8 @@ func at(x: float, z: float) -> Vector2:
 ## {"wet", "ramp" (wet samples on a line), "stray" (neither), "worst" (the largest line error of a
 ## sample off every level), "climbs" (chute line points that rise downstream), "on_line" (per
 ## derive-grid sample, 1 where it is wet on a chute's line)}.
-static func water_law(d: Object, doc: MapDocument, tol: float) -> Dictionary:
-	var records: Dictionary = d.call("water_records")
+static func water_law(d: TerraDeriveFace, doc: MapDocument, tol: float) -> Dictionary:
+	var records := d.water_records()
 	var levels := {}
 	var ramps: Array[Dictionary] = []
 	var climbs := 0
@@ -276,8 +276,8 @@ static func water_law(d: Object, doc: MapDocument, tol: float) -> Dictionary:
 			ramps.append(r)
 	for p: Dictionary in records["ponds"]:
 		levels[float(p["level"])] = true
-	var wl: PackedFloat32Array = (d.call("array_bytes", "WL") as PackedByteArray).to_float32_array()
-	var h2: PackedFloat32Array = (d.call("array_bytes", "H2") as PackedByteArray).to_float32_array()
+	var wl := d.array_bytes("WL").to_float32_array()
+	var h2 := d.array_bytes("H2").to_float32_array()
 	var w := 2 * (doc.samples_x() - 1) + 1
 	var ext := doc.extent_m()
 	var step := Vector2(ext.x / (w - 1), ext.y / (2 * (doc.samples_z() - 1)))

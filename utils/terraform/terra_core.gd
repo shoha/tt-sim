@@ -7,7 +7,8 @@ extends RefCounted
 ## turns an ordered list of typed primitives (the terrain document) into every derived array of
 ## the map, by a fixed chain of stages over dirty tiles. GDScript never names the class as an
 ## identifier: it is found through ClassDB, so every script parses where the library is absent
-## and every terra test shows as pending there.
+## and every terra test shows as pending there. make_derive_grid() hands the instance out behind
+## TerraDeriveFace, the one script that calls it by name; everything else holds the face.
 ##
 ## The derive grid is the map document's own frame, doubled: 2 (n - 1) + 1 samples per axis of
 ## the document's n, corner-aligned and centered, so every second derive sample is a document
@@ -125,19 +126,20 @@ static func grid_for(doc: MapDocument) -> Dictionary:
 
 ## A TerraDerive on the grid of `doc` with the ground rules set and no primitives, or null when
 ## the library is not built.
-static func make_derive(doc: MapDocument) -> RefCounted:
+static func make_derive(doc: MapDocument) -> TerraDeriveFace:
 	var gd := grid_for(doc)
 	return make_derive_grid(gd["size"], gd["extent"])
 
 
-## A TerraDerive on a `size` grid over a map of `extent` meters (tests and probes), or null.
-static func make_derive_grid(size: Vector2i, extent: Vector2) -> RefCounted:
+## A TerraDerive on a `size` grid over a map of `extent` meters (tests and probes), behind its
+## typed face, or null.
+static func make_derive_grid(size: Vector2i, extent: Vector2) -> TerraDeriveFace:
 	if not native_available():
 		return null
-	var n: RefCounted = ClassDB.instantiate(CLASS_NAME)
+	var n := TerraDeriveFace.new(ClassDB.instantiate(CLASS_NAME))
 	derives_made += 1
-	n.call("setup", size.x, size.y, extent)
-	n.call("set_rules", load_rules())
+	n.setup(size.x, size.y, extent)
+	n.set_rules(load_rules())
 	return n
 
 
@@ -185,8 +187,8 @@ static func painted_plan(doc: MapDocument) -> Dictionary:
 
 ## Turns on the Painted stages of `derive` for `doc` (its plan). The next derive runs them over the
 ## whole map, the wet dressing among them; false when the derive refuses the plan.
-static func set_painted(derive: RefCounted, doc: MapDocument) -> bool:
-	return derive.call("set_painted_plan", painted_plan(doc))
+static func set_painted(derive: TerraDeriveFace, doc: MapDocument) -> bool:
+	return derive.set_painted_plan(painted_plan(doc))
 
 
 ## The ground table from ground_rules.json, packed as TerraDerive.set_rules reads it: per row

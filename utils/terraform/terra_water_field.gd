@@ -100,19 +100,19 @@ func clone() -> TerraWaterField:
 ## What moved in `derive` (main thread, the derive idle) since the last take() over `doc`'s grid:
 ## {"snap": snapshot()'s form, its arrays copies of the kept ones; "rect": the document samples
 ## to redo (the whole grid on the first take), empty when nothing moved; "usec"}.
-func take(derive: Object, doc: MapDocument) -> Dictionary:
+func take(derive: TerraDeriveFace, doc: MapDocument) -> Dictionary:
 	var started := Time.get_ticks_usec()
 	var grid := Rect2i(Vector2i.ZERO, Vector2i(doc.samples_x(), doc.samples_z()))
-	var records: Dictionary = derive.call("water_records")
-	var falls: PackedFloat32Array = derive.call("falls")
+	var records: Dictionary = derive.water_records()
+	var falls: PackedFloat32Array = derive.falls()
 	var rect := Rect2i()
 	if _h.size() != grid.get_area() or _wl.size() != grid.get_area():
-		_h = derive.call("doc_heights")
-		_wl = derive.call("doc_water")
+		_h = derive.doc_heights()
+		_wl = derive.doc_water()
 		rect = grid
 	else:
-		var moved_h: Rect2i = derive.call("write_doc", "H2", Rect2i(), _h)
-		var moved_wl: Rect2i = derive.call("write_doc", "WL", Rect2i(), _wl)
+		var moved_h: Rect2i = derive.write_doc("H2", Rect2i(), _h)
+		var moved_wl: Rect2i = derive.write_doc("WL", Rect2i(), _wl)
 		rect = MaskBrush.merge_rect(moved_h, moved_wl)
 		if records != _records or falls != _falls:
 			var moved := _moved_rivers(_records, records, _falls, falls, field)
@@ -301,7 +301,7 @@ static func _cells_of(lo: Vector2, hi: Vector2, reach: float, f: WaterField) -> 
 
 
 ## The field of `derive`'s water over `doc`'s grid (a full build on this thread).
-static func build(derive: Object, doc: MapDocument) -> TerraWaterField:
+static func build(derive: TerraDeriveFace, doc: MapDocument) -> TerraWaterField:
 	var t := TerraWaterField.new()
 	var took := t.take(derive, doc)
 	t.update_from(took["snap"], doc, took["rect"])
@@ -310,12 +310,12 @@ static func build(derive: Object, doc: MapDocument) -> TerraWaterField:
 
 ## What update_from() reads of `derive` (main thread, the derive idle): {"h", "wl" (the document
 ## grid's ground and water level), "records" (water_records()), "falls" (falls()), "derive"}.
-static func snapshot(derive: Object) -> Dictionary:
+static func snapshot(derive: TerraDeriveFace) -> Dictionary:
 	return {
-		"h": derive.call("doc_heights"),
-		"wl": derive.call("doc_water"),
-		"records": derive.call("water_records"),
-		"falls": derive.call("falls"),
+		"h": derive.doc_heights(),
+		"wl": derive.doc_water(),
+		"records": derive.water_records(),
+		"falls": derive.falls(),
 		"derive": derive,
 	}
 
@@ -370,7 +370,7 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 		for key: String in ["level", "energy", "core", "foot"]:
 			ras[key] = table[key]
 		list.append(ras)
-	var out: Dictionary = (snap["derive"] as Object).call("water_fill", rect, list, _fill_args(h, wl))
+	var out: Dictionary = (snap["derive"] as TerraDeriveFace).water_fill(rect, list, _fill_args(h, wl))
 	if out.has("error"):
 		push_warning("TerraWaterField: " + String(out["error"]))
 		return Rect2i()

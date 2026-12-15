@@ -179,7 +179,7 @@ func swap_heights() -> bool:
 	var derive := session.settled_derive() if session != null else null
 	if derive == null:
 		return false
-	session.doc.heights = derive.call("doc_heights")
+	session.doc.heights = derive.doc_heights()
 	session.take_changed()
 	swap_surfaces(session.doc, derive)
 	session.take_paint_changed()
@@ -189,7 +189,7 @@ func swap_heights() -> bool:
 ## Replaces `doc`'s painted surfaces with `derive`'s paint planes at the document samples and its
 ## surface table (card terraform-p2-paint-path): surface_ids is the terrain document's table,
 ## surface_weights the planes (empty while the table is). Only before the terrain is built.
-static func swap_surfaces(doc: MapDocument, derive: RefCounted) -> void:
+static func swap_surfaces(doc: MapDocument, derive: TerraDeriveFace) -> void:
 	var terra := doc.terra as TerraDoc
 	if terra == null:
 		return
@@ -197,7 +197,7 @@ static func swap_surfaces(doc: MapDocument, derive: RefCounted) -> void:
 	if terra.surfaces.is_empty():
 		doc.surface_weights = PackedByteArray()
 	else:
-		doc.surface_weights = derive.call("doc_surfaces", Rect2i())
+		doc.surface_weights = derive.doc_surfaces(Rect2i())
 
 
 ## Writes the settled derive's water into the document (bodies and pond mask, water_of) with no
@@ -369,7 +369,7 @@ func heights_only() -> Rect2i:
 	# The tight rect whose bits differ, written in place natively (TerraDerive.write_doc; packed
 	# arrays are shared by reference, so the document's own array and every holder of it).
 	var started := Time.get_ticks_usec()
-	var rect: Rect2i = derive.call("write_doc", "H2", TerraBridge.doc_rect(changed), doc.heights)
+	var rect: Rect2i = derive.write_doc("H2", TerraBridge.doc_rect(changed), doc.heights)
 	last_write_usec = Time.get_ticks_usec() - started
 	if not rect.has_area():
 		return rect
@@ -417,7 +417,7 @@ func land_held(rect: Rect2i) -> bool:
 	if derive == null:
 		return false
 	var started := Time.get_ticks_usec()
-	var written: Rect2i = derive.call("write_doc", "H2", rect, session.doc.heights)
+	var written: Rect2i = derive.write_doc("H2", rect, session.doc.heights)
 	last_land_usec = Time.get_ticks_usec() - started
 	if written.has_area():
 		landings += 1
@@ -450,11 +450,11 @@ func land_wet() -> Rect2i:
 	var started := Time.get_ticks_usec()
 	var doc := session.doc
 	var size := doc.samples_x() * doc.samples_z() * WaterDressing.CHANNELS
-	var block: PackedByteArray = derive.call("painted_bytes", "WD", rect)
+	var block: PackedByteArray = derive.painted_bytes("WD", rect)
 	var dry := block.count(0) == block.size()
 	if doc.water_dressing.size() != size and dry:
 		return Rect2i()
-	var whole: PackedByteArray = derive.call("painted_bytes", "WD", Rect2i())
+	var whole: PackedByteArray = derive.painted_bytes("WD", Rect2i())
 	if dry and whole.count(0) == whole.size():
 		whole = PackedByteArray()
 	doc.water_dressing = whole
@@ -509,12 +509,12 @@ func surfaces_only() -> Rect2i:
 		# Only the changed rect is handed on: every other sample is unpainted, as before. Handing on
 		# the whole grid redid the broad tint over every sample, 60-90 ms of GDScript at 320 ft (card
 		# terraform-p3-surfaces: the held paint's 72-99 ms frames).
-		doc.surface_weights = derive.call("doc_surfaces", Rect2i())
+		doc.surface_weights = derive.doc_surfaces(Rect2i())
 		return changed
 	if not changed.has_area():
 		return Rect2i()
 	var started := Time.get_ticks_usec()
-	var bytes: PackedByteArray = derive.call("doc_surfaces", changed)
+	var bytes: PackedByteArray = derive.doc_surfaces(changed)
 	var before := SurfaceStroke.read_block(doc, doc.surface_weights, changed)
 	if bytes == before:
 		return Rect2i()
@@ -526,8 +526,8 @@ func surfaces_only() -> Rect2i:
 
 ## The document's water as `derive` solves it on `doc`'s grid (TerraWaterBridge.bodies):
 ## {"bodies", "pond_mask"}, or {"error"} past a cap.
-static func water_of(derive: RefCounted, doc: MapDocument) -> Dictionary:
-	return TerraWaterBridge.bodies(derive.call("water_records"), derive.call("falls"), doc)
+static func water_of(derive: TerraDeriveFace, doc: MapDocument) -> Dictionary:
+	return TerraWaterBridge.bodies(derive.water_records(), derive.falls(), doc)
 
 
 ## The document samples (a, b) whose derive samples (2a, 2b) lie in `derive_rect`.
@@ -556,7 +556,7 @@ static func seed_new_map(doc: MapDocument) -> bool:
 	var derive := TerraCache.derive_for(terra, doc)
 	if derive == null:
 		return false
-	doc.heights = derive.call("doc_heights")
+	doc.heights = derive.doc_heights()
 	terra.derived = TerraCache.make_record(terra, doc, derive)
 	doc.terra = terra
 	swap_surfaces(doc, derive)
@@ -712,8 +712,8 @@ func _moved_water() -> Dictionary:
 	if derive == null:
 		return {}
 	var doc := session.doc
-	var records: Dictionary = derive.call("water_records")
-	var falls: PackedFloat32Array = derive.call("falls")
+	var records: Dictionary = derive.water_records()
+	var falls: PackedFloat32Array = derive.falls()
 	var sig := TerraWaterBridge.signature(records, falls, doc.terra as TerraDoc)
 	if sig == _water_sig:
 		return {}
@@ -928,10 +928,10 @@ func _land_held_paint() -> bool:
 	if not changed.has_area():
 		return true
 	var started := Time.get_ticks_usec()
-	var block: PackedByteArray = derive.call("doc_surfaces", changed)
+	var block: PackedByteArray = derive.doc_surfaces(changed)
 	var tight := terrain.layer_binding().paint_changed(changed, block)
 	if tight != changed and tight.has_area():
-		block = derive.call("doc_surfaces", tight)
+		block = derive.doc_surfaces(tight)
 	changed = tight
 	last_paint_usec = Time.get_ticks_usec() - started
 	if not changed.has_area():
@@ -977,7 +977,7 @@ func _held_block(rect: Rect2i) -> PackedByteArray:
 	if session == null or not is_instance_valid(session):
 		return PackedByteArray()
 	var derive := session.settled_derive()
-	return derive.call("doc_surfaces", rect) if derive != null else PackedByteArray()
+	return derive.doc_surfaces(rect) if derive != null else PackedByteArray()
 
 
 ## The settled write has the held frames' planes: the terrain's followers read the document again.

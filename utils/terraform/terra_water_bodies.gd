@@ -99,7 +99,7 @@ func _notification(what: int) -> void:
 ## A landing of `derive` (main thread, the derive idle) over `doc`'s grid: what moved in H2 or WL
 ## since the last follow is cut on a worker (see the header). Returns the sample rect that moved
 ## (the whole grid on the first follow), empty when nothing did.
-func follow(derive: Object, doc: MapDocument) -> Rect2i:
+func follow(derive: TerraDeriveFace, doc: MapDocument) -> Rect2i:
 	var grid := Vector2i(doc.samples_x(), doc.samples_z())
 	var rect := Rect2i()
 	if grid != _grid or _h.size() != grid.x * grid.y or _wl.size() != _h.size():
@@ -107,12 +107,12 @@ func follow(derive: Object, doc: MapDocument) -> Rect2i:
 		_grid = grid
 		_origin = doc.sample_to_world(Vector2.ZERO)
 		_step = doc.sample_step()
-		_h = derive.call("doc_heights")
-		_wl = derive.call("doc_water")
+		_h = derive.doc_heights()
+		_wl = derive.doc_water()
 		rect = Rect2i(Vector2i.ZERO, grid)
 	else:
-		var moved_h: Rect2i = derive.call("write_doc", "H2", Rect2i(), _h)
-		var moved_wl: Rect2i = derive.call("write_doc", "WL", Rect2i(), _wl)
+		var moved_h: Rect2i = derive.write_doc("H2", Rect2i(), _h)
+		var moved_wl: Rect2i = derive.write_doc("WL", Rect2i(), _wl)
 		rect = MaskBrush.merge_rect(moved_h, moved_wl)
 	if not rect.has_area():
 		return rect

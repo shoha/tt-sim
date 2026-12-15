@@ -29,7 +29,7 @@ extends Node3D
 ## shadows). The textures are shared by reference, so a layer upload reaches every one of them.
 
 ## The derive's shade texels changed over a document rect (shade(); read `derive` only in the call).
-signal shade_changed(rect: Rect2i, derive: RefCounted)
+signal shade_changed(rect: Rect2i, derive: TerraDeriveFace)
 ## A pouring fall's carve reveal began (reveal() with gr_on true: `xz` its record, `r` its region)
 ## or ended (`on` false). PainterGroundField lights the unrevealed ground from its form before the
 ## carve (card river-snap3).
@@ -99,7 +99,7 @@ var _origin := Vector2.ZERO
 
 ## A grid for `derive` (a TerraDerive whose Painted stages are on: the rule fields), every tile
 ## drawn with `material` (the terrain's ground material, which bind() points at the grid).
-static func create(derive: RefCounted, material: ShaderMaterial) -> GroundGrid:
+static func create(derive: TerraDeriveFace, material: ShaderMaterial) -> GroundGrid:
 	var grid := GroundGrid.new()
 	grid.name = NAME
 	grid._build(derive, material)
@@ -109,7 +109,7 @@ static func create(derive: RefCounted, material: ShaderMaterial) -> GroundGrid:
 ## Draws `terrain`'s ground (built without chunks: AuthoredTerrain.build's with_chunks false) with a
 ## grid on `derive`, bound to the terrain's material, added as its child and set as
 ## terrain.ground_grid (an earlier grid is freed). The terrain keeps collision, skirt and layers.
-static func attach(terrain: AuthoredTerrain, derive: RefCounted) -> GroundGrid:
+static func attach(terrain: AuthoredTerrain, derive: TerraDeriveFace) -> GroundGrid:
 	if terrain.ground_grid != null:
 		terrain.ground_grid.free()
 	var grid := create(derive, terrain.get_material())
@@ -170,7 +170,7 @@ func reveal(values: Dictionary) -> void:
 ## touches from `derive` (made whole on the first call). Once made, every landing keeps them up to
 ## date (TerraBridgeLive._follow_tiles, has_wet), so a press uploads only what changed since the
 ## last landing. Returns the layers uploaded.
-func upload_wet(rect: Rect2i, derive: RefCounted) -> int:
+func upload_wet(rect: Rect2i, derive: TerraDeriveFace) -> int:
 	if _wet == null:
 		var images: Array[Image] = []
 		for t in _tx * _ty:
@@ -194,7 +194,7 @@ func has_wet() -> bool:
 
 ## The wet dressing's layers made from `derive` at map load (PainterWaterWarm) and the plants'
 ## global pointed at them, so the first press makes no array and sets no global texture.
-func prime_wet(derive: RefCounted) -> void:
+func prime_wet(derive: TerraDeriveFace) -> void:
 	if _wet == null and derive != null:
 		upload_wet(Rect2i(), derive)
 
@@ -259,8 +259,8 @@ static func _shore_bilinear(wet: PackedByteArray, sx: int, sz: int, s: Vector2) 
 	return lerpf(lerpf(v[0], v[1], f.x), lerpf(v[2], v[3], f.x), f.y)
 
 
-func _wet_image(derive: RefCounted, t: int) -> Image:
-	var bytes: PackedByteArray = derive.call("tile_bytes", t, KIND_WET)
+func _wet_image(derive: TerraDeriveFace, t: int) -> Image:
+	var bytes: PackedByteArray = derive.tile_bytes(t, KIND_WET)
 	return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGBA8, bytes)
 
 
@@ -406,10 +406,10 @@ static func air_span(
 
 ## The lowest standing water surface in [param derive]'s water records (map frame; INF for none):
 ## every pond's level and every river's lowest level along its line.
-static func lowest_water(derive: RefCounted) -> float:
-	if derive == null or not derive.has_method(&"water_records"):
+static func lowest_water(derive: TerraDeriveFace) -> float:
+	if derive == null:
 		return INF
-	var records: Dictionary = derive.call("water_records")
+	var records: Dictionary = derive.water_records()
 	var low := INF
 	for pond: Dictionary in records.get("ponds", []):
 		var level := float(pond.get("level", INF))
@@ -443,7 +443,7 @@ func set_back_caster(on: bool) -> void:
 ## A landing: re-uploads the height layer of every tile `h2_rect` (derive samples) touches and the
 ## rule-field layer of every tile `fields_rect` (document samples) touches, from `derive`, and
 ## bounds the tiles whose heights moved. Returns the layers uploaded.
-func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted) -> int:
+func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: TerraDeriveFace) -> int:
 	var started := Time.get_ticks_usec()
 	var layers := 0
 	# Grown by the apron: a sample on a tile's border is also in its neighbor's layer.
@@ -465,19 +465,19 @@ func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted) -> int:
 ## A landing's shade texels (card terraform-p3-held): the derive's SHD changed over document rect
 ## `rect`; the painted ground's shade field copies them now (PainterGroundField, connected to
 ## shade_changed), while `derive` is free to read.
-func shade(rect: Rect2i, derive: RefCounted) -> void:
+func shade(rect: Rect2i, derive: TerraDeriveFace) -> void:
 	if rect.has_area():
 		shade_changed.emit(rect, derive)
 
 
-func _build(derive: RefCounted, material: ShaderMaterial) -> void:
-	var g: Dictionary = derive.call("grid")
+func _build(derive: TerraDeriveFace, material: ShaderMaterial) -> void:
+	var g: Dictionary = derive.grid()
 	_w = int(g.w)
 	_h = int(g.h)
 	_step = g.step
 	_origin = g.origin
-	_tx = int(derive.call("tiles_x"))
-	_ty = int(derive.call("tiles_y"))
+	_tx = derive.tiles_x()
+	_ty = derive.tiles_y()
 	_ranges.resize(_tx * _ty)
 	_wet_tiles.resize(_tx * _ty)
 	_water_low = lowest_water(derive)
@@ -499,14 +499,14 @@ func _build(derive: RefCounted, material: ShaderMaterial) -> void:
 			_bound(t, derive)
 
 
-func _image(derive: RefCounted, t: int, kind: int) -> Image:
-	var bytes: PackedByteArray = derive.call("tile_bytes", t, kind)
+func _image(derive: TerraDeriveFace, t: int, kind: int) -> Image:
+	var bytes: PackedByteArray = derive.tile_bytes(t, kind)
 	if kind == KIND_HEIGHTS:
 		return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RGBAF, bytes)
 	return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGF, bytes)
 
 
-func _set_layer(derive: RefCounted, t: int, kind: int) -> void:
+func _set_layer(derive: TerraDeriveFace, t: int, kind: int) -> void:
 	var image := _image(derive, t, kind)
 	if kind == KIND_HEIGHTS:
 		_height_images[t] = image
@@ -595,13 +595,13 @@ func _make_tile(t: int, material: ShaderMaterial) -> MeshInstance3D:
 
 
 ## The tile's custom AABB from the derive's min and max over its vertices, and its casting.
-func _bound(t: int, derive: RefCounted) -> void:
+func _bound(t: int, derive: TerraDeriveFace) -> void:
 	var node: MeshInstance3D = _tiles.get(t, null)
 	if node == null:
 		return
-	var span: Vector2 = derive.call("tile_range", t, 2)
+	var span := derive.tile_range(t, 2)
 	_ranges[t] = span
-	_wet_tiles[t] = 1 if derive.call("tile_has_water", t) else 0
+	_wet_tiles[t] = 1 if derive.tile_has_water(t) else 0
 	var flat := node.mesh.get_aabb()
 	(node.mesh as ArrayMesh).custom_aabb = AABB(
 		Vector3(flat.position.x, span.x, flat.position.z),

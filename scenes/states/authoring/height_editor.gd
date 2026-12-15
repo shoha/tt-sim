@@ -116,7 +116,7 @@ var _external_land := Callable()
 ## The heights each sample of a fed stroke was last queued for snapping at (snap_eps_m), and the
 ## derive whose doc_moved compares them (it reads nothing of the derive's own state).
 var _external_snapped := PackedFloat32Array()
-var _external_derive: RefCounted = null
+var _external_derive: TerraDeriveFace = null
 ## True from ending_external() to end_external(): the release's own landings queue their snap only.
 var _ending := false
 ## A release whose snap still drains (end_external): {"record", "start", "rect", "wet"}, the
@@ -350,7 +350,7 @@ func external_rect(rect: Rect2i) -> void:
 ## derive themselves, the brush reads the live heights. `land` (a Callable(rect: Rect2i) -> bool)
 ## writes the document's heights over the stroke's rect at end_external(). Returns the document
 ## rect whose heights changed.
-func external_derived(rect: Rect2i, derive: RefCounted, land: Callable) -> Rect2i:
+func external_derived(rect: Rect2i, derive: TerraDeriveFace, land: Callable) -> Rect2i:
 	if not _external or not rect.has_area():
 		return Rect2i()
 	var e := _editor()
@@ -359,7 +359,7 @@ func external_derived(rect: Rect2i, derive: RefCounted, land: Callable) -> Rect2
 		_external_snapped = e.document.heights.duplicate()
 		if is_instance_valid(e.terrain) and e.terrain.ground_grid != null:
 			e.terrain.ground_grid.live_heights = _external_live
-	var written: Rect2i = derive.call("write_doc", "H2", rect, _external_live)
+	var written := derive.write_doc("H2", rect, _external_live)
 	_external_land = land
 	_external_derive = derive
 	if not written.has_area():
@@ -367,9 +367,7 @@ func external_derived(rect: Rect2i, derive: RefCounted, land: Callable) -> Rect2
 	_external_fed = written if not _external_fed.has_area() else _external_fed.merge(written)
 	_external_rect = written if not _external_rect.has_area() else _external_rect.merge(written)
 	var columns := e.document.samples_x()
-	var moved: Rect2i = derive.call(
-		"doc_moved", written, columns, _external_live, _external_snapped, snap_eps_m
-	)
+	var moved := derive.doc_moved(written, columns, _external_live, _external_snapped, snap_eps_m)
 	last_held_written = written
 	last_held_queued = moved
 	_queue_snap(moved)
@@ -421,8 +419,8 @@ func end_external() -> Dictionary:
 		if _external_derive != null:
 			var columns := e.document.samples_x()
 			var heights := e.document.heights
-			last_release_queued = _external_derive.call(
-				"doc_moved", fed, columns, heights, _external_snapped, -1.0
+			last_release_queued = _external_derive.doc_moved(
+				fed, columns, heights, _external_snapped, -1.0
 			)
 			_queue_snap(last_release_queued)
 		t = _lap("moved", t)

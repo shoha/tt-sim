@@ -215,14 +215,14 @@ static func update_in_place(
 ## sculpt dab, with no document read. The terrain's own mirror is left: the stroke's end refreshes
 ## the skirt over the whole stroke from the document then written. The river exits' channel patch
 ## follows at that end only. Returns the loop ranges rewritten (0 off the boundary).
-static func follow_derive(terrain: AuthoredTerrain, rect: Rect2i, derive: RefCounted) -> int:
+static func follow_derive(terrain: AuthoredTerrain, rect: Rect2i, derive: TerraDeriveFace) -> int:
 	var doc := terrain.document
 	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	var grown := rect.grow(TerrainMeshBuilder.NORMAL_RADIUS).intersection(grid)
 	var skirt := terrain.get_skirt()
 	if not grown.has_area() or skirt == null or grid.grow(-1).encloses(grown):
 		return 0
-	var derived: Dictionary = derive.call("painted_skirt")
+	var derived := derive.painted_skirt()
 	# TerrainMeshBuilder.boundary_samples(doc).size(), without walking the loop.
 	if int(derived.count) != 2 * (grid.size.x - 1) + 2 * (grid.size.y - 1):
 		return 0
