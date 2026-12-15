@@ -17,9 +17,6 @@ extends RefCounted
 ## pack of the field, texel for texel (`verify` checks it on every band). The upload itself stays
 ## whole (ImageTexture has no partial update in Godot 4.7; about 0.7 ms on the 320 ft grid).
 
-## True: a follow whose images hold a whole pack of the field's size packs a band (the game).
-## False: every follow packs the whole grid, as before (the A/B).
-static var bands := true
 ## True: every band taken is compared with the whole pack of the same field (the measuring job,
 ## tests); `checked` counts them and `mismatches` those that differed.
 static var verify := false
@@ -34,7 +31,7 @@ var _img_b: Image = null
 
 ## Whether a follow of a field of `size` may pack a band: the images hold a whole pack of that size.
 func can_band(size: Vector2i) -> bool:
-	return bands and _img_a != null and _img_a.get_width() == size.x and _img_a.get_height() == size.y
+	return _img_a != null and _img_a.get_width() == size.x and _img_a.get_height() == size.y
 
 
 ## Forgets the images (a rebuild, the detach): the next pack is whole.

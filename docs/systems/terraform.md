@@ -454,8 +454,7 @@ of steep ground: 416 of the corpus's 440 scree samples lie within 2 m of ground 
 copies it into `MapDocument.water_dressing` at a settled landing, at a stroke's end
 (`finish_held`, so the plants its release regrows read the new shore) and at the load, and while it
 does the water editor's jobs leave the dressing alone (`WaterEditor.derived_dressing`). A session
-without the Painted stages, or `TerraBridge.derive_wet` false (an A/B switch), keeps the GDScript
-dressing. Cost on the 200 ft corpus: 0.47 ms whole map, 0.09 ms a derive of the 41-dab held raise.
+without the Painted stages keeps the GDScript dressing. Cost on the 200 ft corpus: 0.47 ms whole map, 0.09 ms a derive of the 41-dab held raise.
 
 `derive()` returns `usec` and `work` (tiles run) per stage name, `work.water_solved` (bodies
 solved), and the changed tiles per layer. Card 2 kept every body as it was; the regions follow the
@@ -631,7 +630,7 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   anything to follow mid-stroke (`compare/p3_followers/notes.md` in the suite's research folder).
   Card terraform-p3-release: the release's snap (the residual `doc_moved` queues and whatever the
   held frames had not drained, 4.8 to 6.9 ms of one frame at 320 ft) drains on the frames after it
-  within `SNAP_BUDGET_USEC` (`HeightEditor.spread_release`; the release's own last landings queue
+  within `SNAP_BUDGET_USEC` (`HeightEditor.end_external`; the release's own last landings queue
   without snapping, `ending_external`), and the ground record `end_external` returned (props rows,
   followers, the water refresh, kept rocks, the regeneration) is filled in place on the frame the
   snap has drained (`releasing()` meanwhile; `has_work()` holds, so the gesture's landing waits and
@@ -842,8 +841,7 @@ it showed vanished in one frame with no word (river-explore's extend film). Now
 what stays, a small pool or spring, and an undo takes it back. A click with no drag leaves the same
 small pool.
 
-Redraw merge (card river-gesture's spike, the default since card river-merge; `TerraRiverMerge.on`
-is the A/B switch). A river drawn along a drawn river already there edits that river instead of
+Redraw merge (`TerraRiverMerge`). A river drawn along a drawn river already there edits that river instead of
 laying a second one over it, as edits of the stroke's own gesture, so undo takes it back whole, the
 derive stays a pure function of the document and a peer applies the same edits:
 - Pressed inside a river (`TerraRiverMerge.river_at`: within the two half-widths of its line), the
@@ -1106,8 +1104,7 @@ air's range exactly where it was (8 wet tiles, 24 near water of 169): the upper-
 dry map's air the plain range, so a dig moves it unless it lies within one tile of water. A
 chunk-drawn map (terra off) keeps the plain range. Sculpting dry ground still moves the air over the
 0.8 s ease (a 13.6 m hill: +5.7 luma over 1 s). In-run A/B switches: static
-`MapViewFit.air_skips_water` (false: main's rule), `GroundGrid.air_skips_shoulders` (false: the wet
-tiles alone), `air_follows` (false: the air holds its range) and `log_range` (prints each refit's two
+`MapViewFit.air_skips_water` (false: main's rule), `air_follows` (false: the air holds its range) and `log_range` (prints each refit's two
 range reads, 17 to 73 us together, and `GroundGrid.air_report()`: the plain, dry, away-from-water
 and 5th-percentile lows).
 

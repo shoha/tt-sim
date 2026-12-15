@@ -53,12 +53,10 @@ const LABELS := {
 ## sample whose bits changed, as before (tests compare the two).
 static var snap_eps_m := 0.001
 ## A fed external stroke's release leaves its snap (the release's residual and what the held frames
-## had not drained: 4.8 to 6.9 ms of one frame at 320 ft, card terraform-p3-release) to the frames
-## after it, within SNAP_BUDGET_USEC, and fills the stroke's ground record (the props rows, the
-## followers, the water refresh, kept rocks and the regeneration) on the frame it has drained, so
-## each reads the plants exactly as a one-frame drain left them. False: drained in the release's
-## frame, as before (tests compare the two).
-static var spread_release := true
+## had not drained: 4.8 to 6.9 ms of one frame at 320 ft) to the frames after it, within
+## SNAP_BUDGET_USEC, and fills the stroke's ground record (the props rows, the followers, the water
+## refresh, kept rocks and the regeneration) on the frame it has drained, so each reads the plants
+## exactly as a one-frame drain left them (end_external).
 
 ## Microseconds of the last frame of height work, by part, and rows moved, for measurement.
 ## last_held_written / last_held_queued: a fed held frame's changed rect and the part of it queued
@@ -121,7 +119,7 @@ var _external_snapped := PackedFloat32Array()
 var _external_derive: RefCounted = null
 ## True from ending_external() to end_external(): the release's own landings queue their snap only.
 var _ending := false
-## A release whose snap still drains (spread_release): {"record", "start", "rect", "wet"}, the
+## A release whose snap still drains (end_external): {"record", "start", "rect", "wet"}, the
 ## record end_external() returned, filled by _end_release(); else {}.
 var _release: Dictionary = {}
 ## A filled release's water refresh waiting for the water edit in flight to land on its own frames
@@ -395,8 +393,8 @@ func live_heights() -> PackedFloat32Array:
 ## started from). A fed stroke's heights are written into the document first (its `land`, else
 ## from the live heights) and queued as one edit, its collision tiles built on a worker
 ## (TerrainCollision.flush_async: they land on the next frames; finish_work() lands them at once).
-## With spread_release its snap drains on the frames after and the record returned is filled then,
-## in place (releasing() meanwhile; has_work() holds, finish_work() fills it at once).
+## Its snap drains on the frames after (unless a landing waits) and the record returned is filled
+## then, in place (releasing() meanwhile; has_work() holds, finish_work() fills it at once).
 func end_external() -> Dictionary:
 	if not _external:
 		return {}
@@ -438,9 +436,9 @@ func end_external() -> Dictionary:
 	_external = false
 	_ending = false
 	_set_held(false)
-	# The snap left drains on the frames after, within the snap budget (see the header), unless a
-	# landing already waits (it keeps its order: everything at once, as before).
-	var spread := spread_release and not _landing.is_valid()
+	# The snap left drains on the frames after, within SNAP_BUDGET_USEC, unless a
+	# landing already waits (it keeps its order: everything at once).
+	var spread := not _landing.is_valid()
 	work(true, not spread)
 	last_end_usec["terrain"] = last_terrain_usec
 	last_end_usec["snap"] = last_snap_usec if not spread else 0
