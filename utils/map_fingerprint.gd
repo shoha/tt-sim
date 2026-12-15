@@ -170,12 +170,10 @@ static func _fire(doc: MapDocument) -> String:
 
 
 static func _terra(doc: MapDocument) -> String:
-	# A TerraDoc, untyped as MapDocument.terra is (kept out of the start-up script graph).
-	var terra: Variant = doc.terra
-	if terra == null:
+	if doc.terra == null:
 		return ""
-	var digest: String = terra.digest_for(doc)
-	return "%d %s" % [(terra.prims as Array).size(), digest.substr(0, HASH_CHARS)]
+	var digest := doc.terra.digest_for(doc)
+	return "%d %s" % [doc.terra.prims.size(), digest.substr(0, HASH_CHARS)]
 
 
 static func _water(doc: MapDocument) -> Array:

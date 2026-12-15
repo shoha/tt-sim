@@ -298,7 +298,7 @@ static func join(bridge: TerraBridge, wait := false) -> int:
 	if session == null or not session.held_pending():
 		return -1
 	var t0 := Time.get_ticks_usec()
-	var busy := bool(session._derive.call("is_busy"))
+	var busy := session.derive_busy()
 	if busy and not wait:
 		return -2
 	if not session.take_held(true):

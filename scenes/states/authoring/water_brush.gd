@@ -340,8 +340,7 @@ func holding(editor: AuthoringEditor) -> bool:
 func bed_share(editor: AuthoringEditor, fade_s: float = POND_FADE_S) -> float:
 	if editor == null or not editor.terra.active() or not _bed_drawn(editor):
 		return 1.0
-	var bridge: Object = editor.terra.session().bridge
-	var since := (Time.get_ticks_msec() - int(bridge.get("bed_msec"))) / 1000.0
+	var since := (Time.get_ticks_msec() - editor.terra.session().bridge.bed_msec) / 1000.0
 	return clampf(1.0 - since / fade_s, 0.0, 1.0)
 
 
@@ -350,8 +349,8 @@ func _bed_drawn(editor: AuthoringEditor) -> bool:
 	var s := editor.terra.session()
 	if s == null or s.bridge == null:
 		return false
-	var settled := int(s.bridge.get("settled_frame"))
-	return settled >= released_frame and int(s.bridge.get("bed_frame")) >= settled
+	var settled := s.bridge.settled_frame
+	return settled >= released_frame and s.bridge.bed_frame >= settled
 
 
 ## True while the stroke released on `released_frame` has not drawn its water: on terrain

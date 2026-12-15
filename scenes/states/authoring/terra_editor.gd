@@ -120,8 +120,8 @@ static func create(editor: AuthoringEditor) -> TerraEditor:
 	if s != null:
 		s.settled.connect(terra._on_settled)
 		if s.bridge != null:
-			s.bridge.call("set_editor", editor)
-			terra._water_seen = int(s.bridge.get("water_landings"))
+			s.bridge.set_editor(editor)
+			terra._water_seen = s.bridge.water_landings
 	return terra
 
 
@@ -441,7 +441,7 @@ func edit(change: Dictionary, held := false, lag := false) -> int:
 			_open.restored[terra.next_id] = true
 		elif op == "append" or op == "replace":
 			_open.restored[id] = true
-	var out: int = s.bridge.call("held", change, lag) if held and s.bridge != null else s.apply(change)
+	var out := s.bridge.held(change, lag) if held and s.bridge != null else s.apply(change)
 	if out < 0 or not is_open():
 		return out
 	var edits: Array = _open.edits
@@ -483,7 +483,7 @@ static func _fold_append(edits: Array, change: Dictionary) -> bool:
 func finish_held() -> void:
 	var s := session()
 	if s != null and s.bridge != null:
-		s.bridge.call("finish_held")
+		s.bridge.finish_held()
 
 
 ## Closes the gesture and records it (record_gesture()); with `land` its do side lands as an undo
@@ -614,7 +614,7 @@ func has_work() -> bool:
 	if sculpt.is_ending() or water_live.is_ending():
 		return true
 	var s := session()
-	return s != null and s.bridge != null and bool(s.bridge.call("water_pending"))
+	return s != null and s.bridge != null and s.bridge.water_pending()
 
 
 ## True while the water of an edit released on process frame `since` is not drawn yet: its derive
@@ -625,11 +625,11 @@ func water_waiting(since: int) -> bool:
 	var s := session()
 	if s == null or s.bridge == null:
 		return false
-	if s.bridge.call("water_view") == null:
-		return has_work() or bool(s.bridge.call("water_waiting"))
-	if int(s.bridge.get("settled_frame")) < since:
+	if s.bridge.water_view() == null:
+		return has_work() or s.bridge.water_waiting()
+	if s.bridge.settled_frame < since:
 		return has_work()
-	return bool(s.bridge.call("water_waiting"))
+	return s.bridge.water_waiting()
 
 
 ## One frame: opens a traced release's gesture once its worker is done (TerraWaterTools.step), runs
@@ -641,7 +641,7 @@ func step() -> void:
 	sculpt.step()
 	var s := session()
 	if s != null and s.bridge != null:
-		s.bridge.call("step")
+		s.bridge.step()
 	_land_due()
 
 
@@ -673,7 +673,7 @@ func finish_work() -> void:
 		if _ground_busy():
 			# The ground work of the landings before (not a derive): done at once, here only.
 			if s.bridge != null:
-				s.bridge.call("finish_water")
+				s.bridge.finish_water()
 			_editor().heights.finish_work()
 			continue
 		if not waited:
@@ -880,7 +880,7 @@ func _land_due() -> void:
 func _ground_busy() -> bool:
 	var e := _editor()
 	var s := session()
-	var busy := s != null and s.bridge != null and bool(s.bridge.call("water_pending"))
+	var busy := s != null and s.bridge != null and s.bridge.water_pending()
 	busy = busy or e.water.is_working() or (e.heights.has_work() and not e.heights.is_external())
 	if busy:
 		_busy_frame = Engine.get_process_frames()
@@ -905,13 +905,13 @@ func _land(l: Dictionary) -> void:
 			rect = diff.get("rect", Rect2i())
 		last_land_usec["diff"] = Time.get_ticks_usec() - t
 		var g: Dictionary = l.gesture
-		var bridge: Object = s.bridge
-		var water_moved := bridge != null and int(bridge.get("water_landings")) != _water_seen
+		var bridge := s.bridge
+		var water_moved := bridge != null and bridge.water_landings != _water_seen
 		if bridge != null:
-			_water_seen = int(bridge.get("water_landings"))
+			_water_seen = bridge.water_landings
 		if water_moved and l.redo and not g.is_empty() and not g.has("water"):
 			# The bridge landed this stage's water before this landing (it connects first).
-			g["water"] = bridge.get("last_water_record")
+			g["water"] = bridge.last_water_record
 		var ground: Dictionary = l.ground
 		if water_moved:
 			# The bridge's water landing dressed this ground already: no second dressing refresh.

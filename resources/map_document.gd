@@ -223,10 +223,10 @@ var fire_mask: PackedByteArray = PackedByteArray()
 var mass_anchors: Dictionary[String, PackedFloat32Array] = {}
 ## The terrain document (a TerraDoc, the primitive list the terraforming core derives the ground
 ## from; docs/systems/terraform.md), saved as terrain/prims.bin in format 6; null when the map
-## has none. Nothing in the game makes one yet (phase 1). Typed RefCounted so the start-up
-## script graph (test_boot_graph.gd) does not compile the terraform scripts: cast it
-## (`doc.terra as TerraDoc`) where it is used.
-var terra: RefCounted = null
+## has none. Typed with its start-up face, TerraDocBase (the fields, digest_for and duplicate), so
+## the start-up script graph does not compile the terraform scripts (docs/systems/lazy_loading.md);
+## code outside that graph casts it (`doc.terra as TerraDoc`) for the rest of TerraDoc.
+var terra: TerraDocBase = null
 ## A terrain section this build refused on read (made by a newer version, or damaged), kept as
 ## read: {entry name: its bytes}, terrain/prims.bin and terrain/derived.bin when present; empty
 ## otherwise. While `terra` is null a save writes these bytes back untouched in format 6, so

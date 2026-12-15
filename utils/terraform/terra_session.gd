@@ -79,7 +79,7 @@ var derives_landed := 0
 var last_held_stages: Dictionary = {}
 ## The TerraBridge writing this session's ground into the document (MapSourceLoader sets it), or
 ## null.
-var bridge: RefCounted = null
+var bridge: TerraBridge = null
 
 var _derive: RefCounted = null
 ## The attach task's id while it runs, else -1, and its job (the task writes "result").
@@ -313,6 +313,12 @@ func apply_held(edit: Dictionary, lag := false) -> int:
 ## True while a pipelined held frame's derive runs (apply_held(edit, true)) or waits to be taken.
 func held_pending() -> bool:
 	return _held_async
+
+
+## True while the derive runs a derive on its own thread (TerraDerive.is_busy); false without one.
+## The native class is called by name here, so callers stay typed (docs/systems/lazy_loading.md).
+func derive_busy() -> bool:
+	return _derive != null and bool(_derive.call("is_busy"))
 
 
 ## Takes the pipelined held frame's derive once it is done (`wait`: waits for it; it started a frame

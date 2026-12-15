@@ -1,5 +1,5 @@
 class_name TerraDoc
-extends RefCounted
+extends TerraDocBase
 ## The terrain document (docs/systems/terraform.md, map_document.md "Terrain section"): only
 ## what the author made, as an ordered list of typed primitives. Everything the map shows is
 ## derived from this list by TerraDerive's stages, so erase is "remove (or mute) the primitive"
@@ -30,6 +30,9 @@ extends RefCounted
 ## `derived` is the derived record read with the map (TerraCache, terrain/derived.bin): the
 ## digests of the derived arrays keyed by derive_key(), or {} for none. It is not part of the
 ## document (no digest covers it) and is written only while its key matches the document.
+##
+## The fields (prims, surfaces, next_id, derived, before_save) are declared in TerraDocBase, the
+## start-up face MapDocument.terra is typed with (docs/systems/lazy_loading.md).
 
 ## Flag bit 0: the primitive is kept but not derived.
 const MUTED := 1
@@ -41,22 +44,6 @@ const MAX_ID := 0x7FFFFFFF
 ## Surface names a document may list (MapDocument.PAINT_SURFACE_LIMIT), and the longest name.
 const MAX_SURFACES := 64
 const MAX_SURFACE_NAME := 64
-
-## The primitives in document order (see the header for the form).
-var prims: Array[Dictionary] = []
-## The surface table (card terraform-p2-paint-path): palette surface names, which paint coats and
-## paths name by index. Append only while editing (a surface keeps its index), at most
-## MAX_SURFACES; the bridge writes it as MapDocument.surface_ids, so an index is also the planes'.
-var surfaces := PackedStringArray()
-## The id the next add() takes; always above every id in the list.
-var next_id := 1
-## The derived record (see the header; TerraCache.make_record's form), or {}.
-var derived: Dictionary = {}
-## Called by MapDocumentSnapshot.capture() before it copies this document, on the main thread:
-## the attached TerraSession refreshes `derived` there (TerraSession.capture_for_save). Not part
-## of the document: duplicate() leaves the copy's empty, and a callable whose session was freed
-## is no longer valid.
-var before_save := Callable()
 
 
 ## Adds a primitive at the end of the document and returns its id, or -1 when the document
