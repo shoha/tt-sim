@@ -1,8 +1,7 @@
 extends RefCounted
 
-## Render-job probe for the eyepin round (docs/plans/2026-11-02-camera, card eyepin): two
-## questions about tokens at the street-level eye view, a token standing on or against hay and
-## crates, and a far token with nothing marking it. Steps (`op: call`, script this file):
+## Render-job probe for tokens at the street-level eye view: a token standing on or against hay
+## and crates, and a far token with nothing marking it. Steps (`op: call`, script this file):
 ##   {action: "scan", pattern}
 ##       One line per node under the map whose name matches the regex `pattern`: its class, path
 ##       and world position (to find the hay and crates).

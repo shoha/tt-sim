@@ -1,10 +1,10 @@
 extends GutTest
 
-## The Water tool (phase 4, P4-4): the drawn line's capture and smoothing, width clamps per
+## The Water tool: the drawn line's capture and smoothing, width clamps per
 ## depth class, the confluence rule, pond extension, erasing whole reaches, the tool on a
 ## dressed map, one history entry per gesture, the worker carve landing exactly what the
-## synchronous one does (a flat stroke and, P4c-2, one with falls), the soft pond shore, the
-## rounded river ends, and the falls at the tools (P4c-5): a tributary drawn into a fall's
+## synchronous one does (a flat stroke and one with falls), the soft pond shore, the
+## rounded river ends, and the falls at the tools: a tributary drawn into a fall's
 ## face ends in its pool, an erase keeps the carved notch, tokens land on the lip and in the
 ## plunge pool, smoothing a face turns the fall back into a draped sheet, and the ribbon
 ## preview of an uphill stroke points downhill.
@@ -283,10 +283,10 @@ func test_a_second_stroke_from_inside_a_pond_extends_it() -> void:
 
 
 func test_an_extended_pond_keeps_its_level_and_is_one_basin() -> void:
-	# Two strokes against one stroke painting the same area on flat ground (P4-5): the second
-	# stroke read its rim from the first basin's carve and sank the pond by the freeboard, and
-	# the old basin, carved again only as far as the eased bank top allowed, stood as a ledge
-	# under the new water.
+	# Two strokes against one stroke painting the same area on flat ground: the second
+	# stroke must not read its rim from the first basin's carve and sink the pond by the
+	# freeboard, and the first basin, carved again only as far as the eased bank top allowed,
+	# must not stand as a ledge under the new water.
 	var first := [Vector2(-5, -1), Vector2(-2, -1)]
 	var second := [Vector2(-3, -1), Vector2(0, 2), Vector2(3, 4)]
 	var two := _new_doc()
@@ -327,8 +327,8 @@ func test_a_pond_meets_its_shore_softly() -> void:
 	var pond := doc.water_bodies[0]
 	var level := pond.level_m
 	# Along eight directions: where the ground crosses the level, it stays within a hand's
-	# breadth of the water for 0.4 m either side (a beach; P4-3's bank rose 0.15 m and its
-	# shore fell 0.16 m over that).
+	# breadth of the water for 0.4 m either side (a beach; a bank that rose 0.15 m with a
+	# shore that fell 0.16 m over that would fail).
 	for k in 8:
 		var dir := Vector2.RIGHT.rotated(TAU * k / 8.0)
 		var crossing := -1.0
@@ -499,7 +499,7 @@ func test_the_worker_carve_lands_exactly_what_the_synchronous_one_does() -> void
 
 
 func test_a_fall_stroke_lands_the_same_from_the_worker_and_undoes_exactly() -> void:
-	# P4c-2: a waist river down a 35 degree ramp (two falls) carved on a worker and on this
+	# A waist river down a 35 degree ramp (two falls) carved on a worker and on this
 	# thread: the same ground, dressing and water; one history entry; undo exact; and the falls
 	# exist only once the carve has steepened the faces (WaterFalls.is_fall).
 	var results := []
@@ -539,7 +539,7 @@ func test_a_fall_stroke_lands_the_same_from_the_worker_and_undoes_exactly() -> v
 
 
 func test_a_sculpt_stroke_by_water_refreshes_its_dressing_on_a_worker() -> void:
-	# P4-5: the dressing after a sculpt stroke on a map with water is computed on a worker and
+	# The dressing after a sculpt stroke on a map with water is computed on a worker and
 	# lands later, with the stroke's regeneration after it; the result is the synchronous one.
 	var results := []
 	for worker in [false, true]:
@@ -601,7 +601,7 @@ func test_a_river_ends_in_a_rounded_head() -> void:
 	assert_gt(wet_half_width.call(9.7), 0.05, "the downstream end is rounded too")
 
 
-# --- waterfalls (P4c-5) ------------------------------------------------------------------------
+# --- waterfalls -----------------------------------------------------------------------------
 
 
 ## A 150 ft document with the tier band (its top covers z < 0) and, through `editor`'s water
@@ -688,7 +688,7 @@ func test_erasing_a_river_with_falls_keeps_the_notch_and_undo_brings_them_back()
 
 
 func test_tokens_land_in_the_plunge_pool_and_on_the_lip() -> void:
-	# Tokens land by a downward ray (WaterSurface.landing_below, P4c-0 probe e), so a drop
+	# Tokens land by a downward ray (WaterSurface.landing_below), so a drop
 	# over a fall lands on the lip, on the face or in the plunge pool exactly where it is
 	# dropped; nothing slides. The pool is the lower body's water: a wading token stands on its
 	# deeper plunge bed.
@@ -796,7 +796,7 @@ func test_an_uphill_stroke_previews_its_flow_downhill() -> void:
 	assert_eq(uphill[0], Vector2(6, -8), "a stroke up the tier runs down it")
 
 
-## The Water tool aims at what the author sees (W1f): over water the pointer's ray stops at the
+## The Water tool aims at what the author sees: over water the pointer's ray stops at the
 ## water surface, not at the bed under it (a Ctrl bite aimed at a 2 m deep pond landed 2.4 to 3.6 m
 ## along the view); over dry ground, or a bank inside a river's reach, it keeps the ground.
 func test_the_water_tool_aims_at_the_water_surface_not_the_bed() -> void:
@@ -833,7 +833,7 @@ func test_the_water_tool_aims_at_the_water_surface_not_the_bed() -> void:
 	assert_eq(BrushMode.new().hit_surface(editor, eye, ray, bed), bed, "other tools keep the ground")
 
 
-## The editor's batch readers (card painter-release-frame) answer as their per-point originals:
+## The editor's batch readers answer as their per-point originals:
 ## LineRibbon.height_reader as ground_height_at (the ribbon's ground), the brush's ground_reader as
 ## WaterEdit.water_ground_at at the map point, over the tier, the river and the pool below it.
 func test_the_editor_readers_answer_as_the_per_point_calls() -> void:

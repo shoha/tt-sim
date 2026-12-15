@@ -1,8 +1,8 @@
 extends GutTest
 
 ## Accessibility of the Painted Table themes beyond test_painted_theme.gd's role pairs
-## (docs/UI_TASTE.md C6, C7 and the 2026-11-15 section): the text and fill of every button
-## state, the focus ring against what it rings, state distinctness (rest, hover, pressed,
+## (docs/UI_TASTE.md C6, C7 and its "foundation pass" section): the text and fill of every
+## button state, the focus ring against what it rings, state distinctness (rest, hover, pressed,
 ## disabled), and the semantic colors (success, warning, danger, info) under the three common
 ## color-vision deficiencies, where each must also carry its own icon (C7).
 

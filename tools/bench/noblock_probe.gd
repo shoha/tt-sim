@@ -1,5 +1,5 @@
 extends RefCounted
-## The press bench (cards noblock2 to noblock4; docs/systems/terraform.md "Never blocking"): how
+## The press bench (docs/systems/terraform.md "Never blocking"): how
 ## long a press made right after a river release or a held raise holds the frame, the core off and
 ## on. Driven by `tools/bench/noblock_bench.json` through the render-job runner (a real window,
 ## vsync off; README.md beside this file). One `call` step per action:
@@ -117,7 +117,7 @@ static func busy(ctrl: AuthoringController) -> bool:
 	)
 
 
-## Which of the editor's height work holds a frame (card noblock6: what a press after a river waits
+## Which of the editor's height work holds a frame (what a press after a river waits
 ## behind): "+"-joined codes, "" when none.
 static func work_codes(e: AuthoringEditor) -> String:
 	var h := e.heights

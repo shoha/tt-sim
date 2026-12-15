@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## Render-job probe (`call` op): the contrast of the UI mix's primitives, read from the window's
-## own pixels (plan 2026-11-30-ui-mix-build card 2; the port of the Table mock's measure,
-## mid_mix_check.gd and table_measure.gd). A regression probe: jobs/ui_primitives_look.json runs it
+## own pixels (a port of the Table mock's measure, mid_mix_check.gd and table_measure.gd).
+## A regression probe: jobs/ui_primitives_look.json runs it
 ## over the gallery (probes/ui_gallery.gd) on the sheet, the parchment and two wood tones.
 ##
 ## Model. While a page is built, each control registers what it shows: `fg`, the part that says
@@ -11,12 +11,12 @@ extends RefCounted
 ## its laid-out size). measure() reads the last drawn frame and, per entry, the WCAG luminance of
 ## every pixel of `fg` against the median of `bg`:
 ## - `peak`: the pixel farthest from the background (a rim or a ring probed with a strip across
-##   its edge: the mock's `darkest`, round 10b).
+##   its edge: the mock's `darkest`).
 ## - `top`: the inked pixel a tenth of the way from the farthest (text: the glyphs' cores, not
 ##   their anti-aliased edges nor the label's empty room).
 ## - `stroke`: the median of the inked pixels (those past a fifth of the peak's distance).
 ## - `solid`: the farthest mean of a 2x2 block, which a hairline (or an aliased glyph whose pixels
-##   hit or miss) cannot reach and a stroke of two pixels does (round 2: the 20 px rail glyphs'
+##   hit or miss) cannot reach and a stroke of two pixels does (the 20 px rail glyphs'
 ##   `stroke` read 12.7:1 while they looked broken).
 ## - `fill`: the median of the whole rect (a switch's or a slider's track body).
 ## - `mass`: the mean HSV value of the rect (a pebble's weight over the board), no ratio.
@@ -28,7 +28,7 @@ extends RefCounted
 ## - `measure` (`tag`, `dir`): append one line per entry to `<dir>/contrast.txt`; return the
 ##   count, the failures and the three worst ratios for the job log.
 
-## `ring45`: a pick's ink ring held to the words' bar (the picked swatch's, ui-mix-build r4).
+## `ring45`: a pick's ink ring held to the words' bar (the picked swatch's).
 const TARGETS := {"text": 4.5, "rim": 3.0, "ring": 3.0, "ring45": 4.5, "icon": 3.0, "track": 3.0}
 const FILE := "contrast.txt"
 
@@ -60,7 +60,7 @@ static func run(base: Node, step: Dictionary) -> String:
 static func add(
 	owner: Control, name: String, kind: String, fg: Callable, bg: Callable, judged := true
 ) -> void:
-	# Words are held to 4.5:1 on every ground in every state (round 4, ruling 1): a text row is
+	# Words are held to 4.5:1 on every ground in every state: a text row is
 	# never info.
 	var held := judged or kind == "text"
 	entries.append({"name": name, "kind": kind, "fg": fg, "bg": bg, "owner": owner, "judged": held})
@@ -81,7 +81,7 @@ static func measure(base: Node, tag: String, dir: String) -> String:
 	for e: Dictionary in entries:
 		# A part whose owner was freed (a screen rebuilt since it registered: the title's cards, the
 		# Settings sheet's pages) is skipped before the cast, since casting a freed object is an
-		# error that ended the whole measure (card ui-type-digits).
+		# error that ends the whole measure.
 		var held: Variant = e["owner"]
 		if not is_instance_valid(held):
 			continue
@@ -143,7 +143,7 @@ static func measure(base: Node, tag: String, dir: String) -> String:
 
 
 ## Whether `owner` is faded out (its or an ancestor's modulate under half): hidden to the eye
-## though visible to the tree, as the Settings footer's More below at rest (ui-mix-settings r3).
+## though visible to the tree, as the Settings footer's More below at rest.
 static func _faded(owner: Control) -> bool:
 	var alpha := 1.0
 	var up: Node = owner
@@ -168,7 +168,7 @@ static func _judged_by(kind: String) -> String:
 ## down from the farthest, so a short word in a wide label is read by its glyphs, not its room.
 static func _measures(lums: Array[float], bg: float) -> Dictionary:
 	# Ordered by contrast, not by distance: a two-tone focus ring (cream gap, ink ring) on wood has
-	# its farthest pixel in the cream and its strongest in the ink (round 2).
+	# its farthest pixel in the cream and its strongest in the ink.
 	var by_distance := lums.duplicate()
 	by_distance.sort_custom(func(a: float, b: float) -> bool: return ratio(a, bg) > ratio(b, bg))
 	var peak: float = by_distance[0]
@@ -221,8 +221,8 @@ static func _lin(v: float) -> float:
 	return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
 
 
-## A canvas rect in window pixels, at least one pixel each way (round 10b: at 720 a 1 px probe
-## scaled to 0.93 px and was dropped).
+## A canvas rect in window pixels, at least one pixel each way (at 720 a 1 px probe
+## would scale to 0.93 px and be dropped).
 static func _px(r: Rect2, k: Vector2) -> Rect2i:
 	var s := (r.size * k).round().max(Vector2.ONE)
 	return Rect2i(Vector2i((r.position * k).floor()), Vector2i(s))

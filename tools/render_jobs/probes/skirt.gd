@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for water drawn over the ground skirt (phase 6, P6-0): can a
+## Render-job probe (`call` op) for water drawn over the ground skirt: can a
 ## river that reaches the map edge continue into the skirt (TerrainSkirt) as scenery? Works
 ## on the open authored map (authoring, or play). Positions are map XZ meters; a line's
 ## `from` is moved along the line onto the map edge, so it may be any point inside the map on
@@ -527,7 +527,7 @@ static func _ribbon(base: Node, step: Dictionary) -> String:
 	if material == null:
 		return "no water material"
 	# At equal priority the skirt (one transparent mesh, origin at the map center like the
-	# ribbon's) drew over the ribbon in the first captures; above it, the ribbon draws last.
+	# ribbon's) draws over the ribbon; above it, the ribbon draws last.
 	material.render_priority = int(step.get("priority", skirt_material.render_priority + 1))
 	var instance := MeshInstance3D.new()
 	instance.name = RIBBON_PREFIX + label

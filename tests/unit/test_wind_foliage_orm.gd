@@ -1,10 +1,10 @@
 extends GutTest
 
 ## Unit tests for the wind shaders' ORM fallback (WindFoliage.orm_texture_of and the
-## has_orm_texture flag): an asset without a packed ORM texture used to render black under
-## the wind shaders, because the ORM sampler's white default read as metallic 1.0 (found by
-## treecube's kit probe, 2026-10-12). Now WindFoliage flags a harvested ORM and the shaders
-## take metallic 0 without one; an asset with an ORM (every treecube asset) reads it as before.
+## has_orm_texture flag): an asset without a packed ORM texture would render black under
+## the wind shaders, because the ORM sampler's white default reads as metallic 1.0.
+## WindFoliage flags a harvested ORM and the shaders take metallic 0 without one; an asset
+## with an ORM (every treecube asset) reads it.
 
 const INCLUDE_PATH := "res://shaders/wind_foliage_include.gdshaderinc"
 
@@ -77,9 +77,9 @@ func test_every_wind_shader_gates_its_metallic_on_the_flag() -> void:
 
 
 func test_the_flag_is_never_read_through_a_ternary() -> void:
-	# `has_orm_texture ? orm.b : 0.0` (0fe3d41) segfaulted the game from a background thread,
+	# `has_orm_texture ? orm.b : 0.0` segfaulted the game from a background thread,
 	# with no backtrace, every time a saved authored map was opened in authoring on
-	# Godot 4.7.2 / Vulkan; the product form does not (bisected and A/B-tested 2026-10-13).
+	# Godot 4.7.2 / Vulkan; the product form does not (bisected and A/B-tested).
 	var include := FileAccess.get_file_as_string(INCLUDE_PATH)
 	var ternary := RegEx.create_from_string("has_orm_texture\\s*\\?")
 	assert_null(ternary.search(include), "has_orm_texture must not drive a ternary")

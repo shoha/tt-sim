@@ -1,8 +1,8 @@
 extends GutTest
 
 ## The board has one fog, Sky's: the Environment fog its Fog row sets. WeatherRenderer draws
-## none, so a level saved with a weather fog_intensity (Weather's old Fog tile) renders with
-## Sky's fog value only (critic r3 P2, two fogs; ui-play-polish round 5).
+## none, so a level saved with a weather fog_intensity (the value of a Fog tile in Weather)
+## renders with Sky's fog value only: two fogs would stack.
 
 
 func _level_with_weather_fog(fog: float) -> LevelData:
@@ -43,7 +43,8 @@ func test_saved_weather_fog_keeps_sky_fog_density() -> void:
 	var renderer := _renderer_for(manager)
 
 	renderer.apply_weather(level.weather.to_dict())
-	# The old fog tweened the density up over the transition; any part of it would show here.
+	# A weather fog would tween the density up over the transition; any part of it would show
+	# here.
 	await wait_seconds(0.3)
 	renderer.clear()
 

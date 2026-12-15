@@ -160,7 +160,7 @@ func test_load_shows_a_saved_wind_on_the_controls() -> void:
 	assert_eq(out.weather.wind_direction_deg, 180.0)
 
 
-## One word, one thing (critic r9 P3): the strongest wind reads Gale, as Storm is a sky picture,
+## One word, one thing: the strongest wind reads Gale, as Storm is a sky picture,
 ## and the first row (Rain, Snow, Wind) has a caption like every card's first row.
 func test_the_strongest_wind_reads_gale_and_the_kinds_have_a_caption() -> void:
 	var pane := _pane()

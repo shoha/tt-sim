@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op): the gallery of the UI mix's primitives (plan
-## 2026-11-30-ui-mix-build card 2; jobs/ui_primitives_look.json, a regression job). One page
+## Render-job probe (`call` op): the gallery of the UI mix's primitives
+## (jobs/ui_primitives_look.json, a regression job). One page
 ## covers the window over whatever screen is up, so every primitive in every state (rest, hover,
 ## press, picked, focus, disabled) is seen at the window's size on one backdrop. Each control
 ## registers the parts probes/ui_contrast.gd measures; probes/ui_align.gd finds the pebbles,
@@ -69,7 +69,7 @@ static func run(base: Node, step: Dictionary) -> String:
 # --- pages -----------------------------------------------------------------------------------
 
 
-## On the desk's wood the page shows only the kinds DeskRule allows (round 3), and checks it.
+## On the desk's wood the page shows only the kinds DeskRule allows, and checks it.
 static func _page(base: Node, backdrop: String) -> String:
 	var rows := _start(base, backdrop)
 	var tag := backdrop
@@ -81,7 +81,7 @@ static func _page(base: Node, backdrop: String) -> String:
 	_extras_row(rows, tag)
 	if _on_desk():
 		_desk_extras_row(rows, tag)
-		# The desk's pebbles keep a paper plate when they cannot act (ruling 1, round 4).
+		# The desk's pebbles keep a paper plate when they cannot act.
 		DeskRule.mark(rows)
 		var faults := DeskRule.violations(rows)
 		return (
@@ -124,7 +124,7 @@ static func _cards(base: Node, backdrop: String) -> String:
 	field.text = "Rowan"
 	field.custom_minimum_size = Vector2(200, 0)
 	sheet.body.add_child(SettingCard.make("Name", "", field))
-	# Real copy long enough to wrap: the sentence takes two lines and the card grows (round 3).
+	# Real copy long enough to wrap: the sentence takes two lines and the card grows.
 	var long_words := (
 		"Hints for every tool you pick, the keys that change it and the gestures that undo it,"
 		+ " shown under the board while you work."
@@ -162,9 +162,8 @@ static func _cards(base: Node, backdrop: String) -> String:
 	return "gallery cards on %s" % backdrop
 
 
-## The sheet's extras (round 4): the Settings sections' pick, the ink pill (board item 103, "A:
-## ink pill"), on a SheetPanel as wide as the real sheet's column, and the focused slider at its
-## two ends and its middle.
+## The sheet's extras: the Settings sections' pick, the ink pill, on a SheetPanel as wide as the
+## real sheet's column, and the focused slider at its two ends and its middle.
 static func _extras(base: Node) -> String:
 	var rows := _start(base, "sheet")
 	var picks := _row(rows, "Section pick")
@@ -180,7 +179,7 @@ static func _extras(base: Node) -> String:
 		body.add_theme_constant_override(&"separation", 12)
 		sheet.add_child(body)
 		# The rail in the real sheet's SectionRailMargin, so the rule's ends and the pill's reach
-		# follow the same layout as Settings (round 4c).
+		# follow the same layout as Settings.
 		var margin := MarginContainer.new()
 		margin.theme_type_variation = &"SectionRailMargin"
 		body.add_child(margin)
@@ -249,7 +248,7 @@ static func _stage_slider_focus(slider: HSlider) -> void:
 
 
 ## Cards (the level and avatar cards' variation): at rest, picked (the ink ring inside the edge),
-## focused (the double ring outside) and both (round 3).
+## focused (the double ring outside) and both.
 static func _card_picks(parent: Control) -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 18)
@@ -275,7 +274,7 @@ static func _chip_boxes(parent: Control) -> void:
 	boxes.add_theme_constant_override(&"separation", 14)
 	parent.add_child(boxes)
 	# Odd sizes that fit at 8 px, and two (36 x 32, 52.7 x 35.5) that only fit nearer the floor;
-	# none too small (place_inside reports that as a fault now, round 3).
+	# none too small (place_inside reports that as a fault).
 	var sizes := [
 		Vector2(44.5, 40.3),
 		Vector2(61.2, 41.7),
@@ -349,7 +348,7 @@ static func _extras_row(rows: VBoxContainer, tag: String) -> void:
 	_seat_discs(row, tag)
 
 
-## Seat discs, each initial registered as words on its disc (4.5:1, round 3).
+## Seat discs, each initial registered as words on its disc (4.5:1).
 static func _seat_discs(row: HBoxContainer, tag: String) -> void:
 	var players := ["Ann", "Bo", "Cy", "Dee", "Eli", "Fay"]
 	for i in players.size():
@@ -378,7 +377,7 @@ static func _desk_extras_row(rows: VBoxContainer, tag: String) -> void:
 
 static func _choice_row(rows: VBoxContainer, tag: String) -> void:
 	var row := _row(rows, "Tabs, segments")
-	# Labeled in order (round 4): tabs rest, picked, press; segments picked, hover, focus, press.
+	# Labeled in order: tabs rest, picked, press; segments picked, hover, focus, press.
 	_caption(row, "rest picked press")
 	var tabs := TabPebbles.new()
 	row.add_child(tabs)
@@ -424,7 +423,7 @@ static func _toggle_row(rows: VBoxContainer, tag: String) -> void:
 		elif state == "focus" or state == "hover":
 			_stage(toggle, state)
 		# The switch's track body clear of the knob: the knob stands at the off end or the on end.
-		# The switch sits flush right in its box (4 px pads above and below, round 3).
+		# The switch sits flush right in its box (4 px pads above and below).
 		var body := (
 			Rect2(32, 15, 10, 6) if not toggle.button_pressed else Rect2(8, 15, 10, 6)
 		)
@@ -488,7 +487,7 @@ static func _field_row(rows: VBoxContainer, tag: String) -> void:
 			field.text = "KQ4X 7MRD"
 		row.add_child(field)
 		_stage(field, state)
-		# A disabled field's faint rim is exempt from 3:1 (C6 as amended 2026-11-30); its words
+		# A disabled field's faint rim is exempt from 3:1 (C6 in docs/UI_TASTE.md); its words
 		# are not.
 		Contrast.add(
 			field,
@@ -529,7 +528,7 @@ static func _register_key(chip: KeyChip, tag: String, key: String) -> void:
 
 
 ## Icon-over-word choice tiles (the Sun pane's Sunlight and Shadows): segments, so the Tile
-## variation, picked by the ink fill with a cream glyph (round 3's one pick rule).
+## variation, picked by the ink fill with a cream glyph (the one pick rule).
 static func _segment_tile_row(rows: VBoxContainer, tag: String) -> void:
 	var row := _row(rows, "Segment tiles")
 	for state in TILE_STATES:
@@ -541,7 +540,7 @@ static func _segment_tile_row(rows: VBoxContainer, tag: String) -> void:
 
 ## Picture tiles (a biome's thumbnail, a paint's crop): picked by the ink ring inside the edge,
 ## focus the double ring outside, both together on one; and one glyph tile picked, whose glyph
-## stays ink under a ring pick (round 3 P1).
+## stays ink under a ring pick.
 static func _tile_row(rows: VBoxContainer, tag: String) -> void:
 	var row := _row(rows, "Picture tiles")
 	var picture := _picture()
@@ -549,13 +548,13 @@ static func _tile_row(rows: VBoxContainer, tag: String) -> void:
 		var tile := _tile(&"PictureTile", "Meadow", picture, state)
 		row.add_child(tile)
 		_stage_tile(tile, state)
-		# A picked tile's outer edge is its rest rim (round 4: a band of fill stands between it and
+		# A picked tile's outer edge is its rest rim (a band of fill stands between it and
 		# the ring); its pick is the inner ring below.
 		if state in ["focus", "picked focus"]:
 			_register_ring(tile, "%s tile %s" % [tag, state], true, true)
 		if state == "picked":
 			_register_inner_ring(tile, "%s tile picked inner ring" % tag)
-	# A tile with no picture shows the placeholder picture (round 4, ruling 3), picked.
+	# A tile with no picture shows the placeholder picture, picked.
 	var placeholder := PlaceholderPicture.make("Plant", PICTURE_SIZE)
 	var plant := _tile(&"PictureTile", "Plant", placeholder, "picked")
 	row.add_child(plant)
@@ -577,7 +576,7 @@ static func _tile(
 	if variation == &"PictureTile" and picture and picture.get_width() > 40:
 		tile.add_theme_constant_override(&"icon_max_width", picture.get_width())
 	if variation == &"PictureTile":
-		# The ring over the picture's frame, as TileRow lays it (round 4, ruling 2).
+		# The ring over the picture's frame, as TileRow lays it.
 		PickRingOverlay.attach(tile)
 	return tile
 
@@ -633,8 +632,8 @@ static func _register_inner_ring(tile: Button, name: String) -> void:
 
 
 ## The Visuals rail's glyphs as IconRail draws them (RailGlyph, 24 px, no chip), one active, the
-## footer's gauge last; then the tool rail's RailIcon (26 px) beside them. No rail draws at 20 px
-## any more (round 2 moved the bare rails to 24), so the old 20 px reference row is gone.
+## footer's gauge last; then the tool rail's RailIcon (26 px) beside them. No rail draws at 20 px,
+## so there is no 20 px reference row.
 static func _rail_row(rows: VBoxContainer, tag: String) -> void:
 	var row := _row(rows, "Rail glyphs")
 	for i in VISUAL_ICONS.size():
@@ -782,7 +781,7 @@ static func _stage(control: Control, state: String) -> void:
 ## A pebble's words, rim (or focus ring), icon and mass.
 static func _register_pebble(pebble: Pebble, name: String, state: String) -> void:
 	var words := pebble.words_label()
-	# Words are judged on every ground in every state (round 4, ruling 1: no text row is ever
+	# Words are judged on every ground in every state (no text row is ever
 	# info); on the desk a disabled pebble keeps its paper plate, so its words sit on paper.
 	var live := true
 	if not pebble.words.is_empty():

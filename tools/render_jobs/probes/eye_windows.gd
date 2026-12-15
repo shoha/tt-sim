@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe for the eye-level windows (card eyewindows). Same probe camera as
-## eye_probe.gd (controller process off, perspective fov 60, KEEP_HEIGHT, eye 1.6 m above the
-## terrain, near 0.05). Pitch and yaw come from looking at the window's center.
+## Render-job probe for the eye-level windows. Same probe camera as eye_probe.gd (controller
+## process off, perspective fov 60, KEEP_HEIGHT, eye 1.6 m above the terrain, near 0.05). Pitch
+## and yaw come from looking at the window's center.
 ##   list {dir, street_x, z0}    logs the window panes west of the street line x = street_x
 ##                               (facing +x) nearest z0: center, normal, size. Reports to
 ##                               report_list.txt.

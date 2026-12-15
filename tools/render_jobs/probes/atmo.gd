@@ -1,16 +1,16 @@
 extends RefCounted
 
-## Spike probe (card look-atmosphere, 2026-12-01): five ways to give the table view atmosphere,
-## each a switchable set of Environment overrides, a screen pass or a few nodes, so one render
-## job can show today's look against each on the same map. Not game code; nothing here merges.
+## Spike probe, a one-off comparison: five ways to give the table view atmosphere, each a
+## switchable set of Environment overrides, a screen pass or a few nodes, so one render job can
+## show today's look against each on the same map. Not game code; nothing here merges.
 ##
 ## A Rig node in the world viewport holds the switched-on directions and re-applies their
 ## Environment overrides every frame (after the painter's own writes), restoring what it changed
 ## on the next switch:
 ##   air     the game's air pass (PainterAir: valley air and far darks); proofs dbgair (the
 ##           valley amount) and dbgairdist (the far darks' distance).
-##   valley_probe  Godot's height fog alone (density 0), the round 1 spike.
-##   bands   a full-screen pass keyed on view depth: far planes lighter, cooler, softer (A).
+##   valley_probe  Godot's height fog alone (density 0).
+##   bands   a full-screen pass keyed on view depth: far planes lighter, cooler, softer.
 ##   body   glow on bright highlights, the darks lifted toward the sky, a warm wash sunward.
 ##   agx     the AgX tonemap at an exposure matched to today's mean luminance (luma match).
 ##   life    drifting sunlit motes and low mist ribbons over the low ground, on the rig's clock.
@@ -54,8 +54,8 @@ static func run(base: Node, step: Dictionary) -> String:
 				dirs = Array(raw)
 			# The air is the game's own (PainterScene, PainterAir): "air" switches it on; its
 			# proofs are "dbgair" (the valley amount) and "dbgairdist" (the far darks' distance).
-			# Round 8: "airA", "airB", "airC" switch it on in PainterAir.mode 1, 2, 3, "airBC" in
-			# mode 4 (B and C together); the step's "strength" sets PainterAir.strength (1 if absent).
+			# "airA", "airB", "airC" switch it on in PainterAir.mode 1, 2, 3, "airBC" in mode 4
+			# (B and C together); the step's "strength" sets PainterAir.strength (1 if absent).
 			var proof := 1 if dirs.has("dbgair") else (2 if dirs.has("dbgairdist") else 0)
 			var look := ["air", "airA", "airB", "airC", "airBC"].find(
 				dirs.filter(func(d: Variant) -> bool: return String(d).begins_with("air")).front()
@@ -63,8 +63,8 @@ static func run(base: Node, step: Dictionary) -> String:
 				else ""
 			)
 			PainterScene.valley_air_on = look >= 0 or proof != 0
-			# Life round 1: the game's own life (PainterLife) shows only with "glife"; "life" is the
-			# probe's round 1 motes and mist.
+			# The game's own life (PainterLife) shows only with "glife"; "life" is the probe's
+			# motes and mist.
 			PainterLife.enabled = dirs.has("glife")
 			_manager(base).apply_render_style()
 			_life_main(_manager(base).get("_life"), dirs.has("main"))
@@ -101,8 +101,8 @@ static func run(base: Node, step: Dictionary) -> String:
 					shut += 1
 			return "hint: %d button(s) pressed" % shut
 		"clock":
-			# Life round 7: pins the rig's clock and the game's life clock to one value (t), or
-			# frees both (t < 0), so the probe's and the game's mist draw the same noise.
+			# Pins the rig's clock and the game's life clock to one value (t), or frees both
+			# (t < 0), so the probe's and the game's mist draw the same noise.
 			var pinned := _rig(base)
 			var t := float(step.get("t", -1.0))
 			if pinned != null:
@@ -251,10 +251,10 @@ static func _film(base: Node, step: Dictionary) -> String:
 	return "filming %d frames into %s" % [filmer.frames, dir]
 
 
-# Round 4: the mean OKLCH of one fixed set of pixels in each named capture of {dir}: the pixels of
-# capture {mask} (below the top 15 %, every third) whose hue lies in {hue: [lo, hi]} at chroma
-# {chroma} or more (the pond: blue in today's look; the greens). Logs per capture the mean
-# lightness, the mean chroma and the hue of the mean OKLab a, b.
+# The mean OKLCH of one fixed set of pixels in each named capture of {dir}: the pixels of capture
+# {mask} (below the top 15 %, every third) whose hue lies in {hue: [lo, hi]} at chroma {chroma}
+# or more (the pond: blue in today's look; the greens). Logs per capture the mean lightness, the
+# mean chroma and the hue of the mean OKLab a, b.
 static func _measure(step: Dictionary) -> String:
 	var dir := String(step["dir"])
 	var mask := Image.load_from_file(ProjectSettings.globalize_path("%s/%s.png" % [dir, step["mask"]]))
@@ -262,8 +262,8 @@ static func _measure(step: Dictionary) -> String:
 		return "measure: no mask capture"
 	var hue: Array = step.get("hue", [200.0, 270.0])
 	var cmin := float(step.get("chroma", 0.05))
-	# Round 6: {rect: [x0, y0, x1, y1]} (shares of the frame) and {lmax} (the shade: lightness at
-	# or under it in the mask capture) narrow the pixels to one fixed patch.
+	# {rect: [x0, y0, x1, y1]} (shares of the frame) and {lmax} (the shade: lightness at or under
+	# it in the mask capture) narrow the pixels to one fixed patch.
 	var rect: Array = step.get("rect", [0.0, 0.15, 1.0, 1.0])
 	var lmax := float(step.get("lmax", 2.0))
 	var w := mask.get_width()
@@ -319,7 +319,7 @@ static func _sheet(step: Dictionary) -> String:
 			var size := img.get_size()
 			img = img.get_region(Rect2i(size.x / 4, 0, size.x / 2, size.y / 2))
 		elif step.has("crop"):
-			# {crop: [x, y]}: a w x h region at true size from that pixel (round 7's close look).
+			# {crop: [x, y]}: a w x h region at true size from that pixel (a close look).
 			var at: Array = step["crop"]
 			img = img.get_region(Rect2i(int(at[0]), int(at[1]), w, h))
 		img.convert(Image.FORMAT_RGB8)
@@ -331,9 +331,9 @@ static func _sheet(step: Dictionary) -> String:
 	return "sheet %s (%dx%d) err %d missing %s" % [file, w * cols, h * rows, err, missing]
 
 
-## Life round 10: each ribbon's turn (radians), length and depth (its basis's x and z), noise phase
-## and drift (custom r, g) and height in the game's [param game] and the probe's [param probe], one
-## line per ribbon, then the first ribbon whose numbers differ (-1 for none).
+## Each ribbon's turn (radians), length and depth (its basis's x and z), noise phase and drift
+## (custom r, g) and height in the game's [param game] and the probe's [param probe], one line per
+## ribbon, then the first ribbon whose numbers differ (-1 for none).
 static func _ribbon_rows(game: MultiMesh, probe: MultiMesh) -> Array[String]:
 	var out: Array[String] = []
 	var first := -1
@@ -363,8 +363,8 @@ static func _ribbon_row(mm: MultiMesh, i: int) -> String:
 	)
 
 
-## Life round 8: how many of the game's ribbons [param game] match the probe's [param probe],
-## transform and custom data alike, and the largest gap between two origins (meters).
+## How many of the game's ribbons [param game] match the probe's [param probe], transform and
+## custom data alike, and the largest gap between two origins (meters).
 static func _ribbon_match(game: MultiMesh, probe: MultiMesh) -> String:
 	var same := 0
 	var gap := 0.0
@@ -385,7 +385,7 @@ static func _ribbon_match(game: MultiMesh, probe: MultiMesh) -> String:
 	)
 
 
-## Life round 7: where the game's and the probe's mist ribbons sit against the water's surface
+## Where the game's and the probe's mist ribbons sit against the water's surface
 ## (PainterLife.water_boxes(), the zones' tops) and how the mist and the water draw (render
 ## priority, the shader's render_mode, the drawn water's height).
 static func _mist_info(base: Node) -> String:
@@ -609,8 +609,8 @@ class Rig:
 			_put("volumetric_fog_anisotropy", float(params.get("vol_aniso", 0.6)))
 			_put("volumetric_fog_length", far_d + 40.0)
 			_put("volumetric_fog_detail_spread", 2.0)
-			# Round 1 at 0.2 only darkened the board: the sun scatters little toward a camera
-			# looking down and away from it, so the air needs the sky's light injected.
+			# Ambient injection at 0.2 only darkens the board: the sun scatters little toward a
+			# camera looking down and away from it, so the air needs the sky's light injected.
 			_put("volumetric_fog_ambient_inject", float(params.get("vol_ambient", 1.0)))
 			_put("volumetric_fog_emission", haze * float(params.get("vol_glow", 0.03)))
 			_put("volumetric_fog_sky_affect", 0.0)
@@ -639,7 +639,7 @@ class Rig:
 		_put("fog_sun_scatter", 0.0)
 		_put("fog_aerial_perspective", 0.0)
 		_put("fog_light_energy", 1.0)
-		# Round 2: lighter and nearer the sky than round 1 (0.3, 0.2), which read gray-teal.
+		# Lighter and nearer the sky than blend factors of 0.3 and 0.2, which read gray-teal.
 		_put("fog_light_color", haze.lerp(sky, 0.4).lerp(Color.WHITE, 0.35))
 
 	func _screen_uniforms(sky: Color, horizon: Color, sun_tone: Color) -> void:
@@ -647,8 +647,8 @@ class Rig:
 		var body := "body" in dirs
 		_screen.set_shader_parameter(&"near_d", near_d)
 		_screen.set_shader_parameter(&"far_d", far_d)
-		# Round 3 (quiet bands): toward the sky's hue at the horizon's lightness, chroma kept at
-		# the sky's or more (round 2's pale air at 0.45 grayed the top of the frame).
+		# Quiet bands: toward the sky's hue at the horizon's lightness, chroma kept at the sky's
+		# or more (a pale air at 0.45 grays the top of the frame).
 		var sky_lch := PainterSheet.lch_of_color(sky)
 		var horizon_lch := PainterSheet.lch_of_color(horizon)
 		var air_lch := Vector3(horizon_lch.x, maxf(sky_lch.y, 0.08), sky_lch.z)
@@ -742,7 +742,7 @@ class Rig:
 		_motes.shader = load(MOTE_SHADER)
 		_motes.set_shader_parameter(&"box_min", Vector3(-half, 0.0, -half))
 		_motes.set_shader_parameter(&"box_size", Vector3(half * 2.0, 0.0, half * 2.0))
-		# Round 1's 0.07 m motes were two pixels at half size: too small to read at table zoom.
+		# 0.07 m motes are two pixels at half size: too small to read at table zoom.
 		_motes.set_shader_parameter(&"size", float(params.get("mote_size", 0.13)))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -773,7 +773,7 @@ class Rig:
 			var basis := Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)).scaled(
 				Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.2, 3.4))
 			)
-			# Round 1 hung the ribbons from the riverbed, under the water. A ray that also hits
+			# A ray from the riverbed would hang the ribbons under the water. A ray that also hits
 			# areas finds the water's surface (its wading zone) where there is one.
 			var space := camera.get_world_3d().direct_space_state
 			var probe := PhysicsRayQueryParameters3D.create(

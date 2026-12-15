@@ -1,6 +1,6 @@
 extends RefCounted
 
-## The water corpus (card painter-water-robust; not a test file itself: GUT only collects
+## The water corpus (not a test file itself: GUT only collects
 ## test_*.gd). Preload it as a const.
 ##
 ## A set of drawn water layouts built from DATA, the same every run: the situations an author draws
@@ -41,7 +41,7 @@ static func maps() -> Array[Dictionary]:
 	# The flat layouts fill two maps: one map of all 22 reached the document's body cap, and its
 	# last strokes (the widths, the loop, the long stroke) were refused.
 	#
-	# Layouts must not touch each other (card painter-water-paths): a stroke end joins water
+	# Layouts must not touch each other: a stroke end joins water
 	# within 1.5 of its half-widths (WaterPorts.snap_reach), so cells stand CELL_PITCH apart
 	# (strokes reach 8 m from a cell's center: 8 m between neighbors, three widths of a waist
 	# stroke), and the widest brush (10 m half-width, a 15 m reach) is drawn first on its map
@@ -579,9 +579,9 @@ static func field_report(doc: MapDocument) -> Dictionary:
 
 
 ## The foot coordinate WaterFieldStroke.foot_seams makes from `raw` over a whole grid of `size`, by
-## its definition and the way the pass first did it (card painter-water-climb-2): every sample
+## its definition, the straightforward way: every sample
 ## with a foot and an 8-neighbor of the other sign more than FOOT_SEAM_JUMP away is cleared. The
-## oracle of the faster pass (card painter-water-editcost), which must clear exactly these.
+## oracle of the faster pass, which must clear exactly these.
 static func seam_rule(raw: PackedFloat32Array, size: Vector2i) -> PackedFloat32Array:
 	var none := WaterFieldStroke.NO_FOOT * 0.5
 	var out := raw.duplicate()

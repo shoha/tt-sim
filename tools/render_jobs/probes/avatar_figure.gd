@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Avatar token probe (2026-10-05): the stand-in figure for probes/avatar.gd. A chunky,
+## Avatar token probe: the stand-in figure for probes/avatar.gd. A chunky,
 ## angular-leaning humanoid about 1.6 m tall (head and hair a third of the height), built in
 ## code as one flat-shaded ArrayMesh skinned to a 19-bone humanoid skeleton named as Godot's
 ## SkeletonProfileHumanoid names its bones. Every part is a closed shell (tubes, faceted

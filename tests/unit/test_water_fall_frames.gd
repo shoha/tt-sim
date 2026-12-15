@@ -1,6 +1,6 @@
 extends GutTest
 
-## The fall frames (WaterFallFrames, card painter-fall-frame-foam): one frame per fall with the
+## The fall frames (WaterFallFrames): one frame per fall with the
 ## curtain's own numbers, a pseudo-arc continuous over the lip and over the foot, the window a
 ## vertex takes its frame from, and the two meshes that carry the frames in CUSTOM0 and CUSTOM1.
 

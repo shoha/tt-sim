@@ -1,8 +1,7 @@
 extends RefCounted
 
 ## Render-job probe (`call` op). Sets the brush's canopy fade radius factor (step.factor; 0 turns
-## the brush fade off). (It also set the per-token occlusion fade's uniforms on the tree materials
-## until that fade was removed, 2026-11-15; step.params is now ignored.)
+## the brush fade off). step.params is ignored.
 
 
 static func run(base: Node, step: Dictionary) -> String:

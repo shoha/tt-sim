@@ -1,19 +1,18 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the ground shader's automatic dressing (phase 3, P3-4):
+## Render-job probe (`call` op) for the ground shader's automatic dressing:
 ## writes terrain shapes straight into the document heights and paints surfaces straight
 ## into its surface weights (exact, repeatable shapes for judging the dressing; the Sculpt
-## tool's own tiers are HeightBrush.tier_goal, see jobs/sculpt_look.json, and there is no
-## Paint tool yet), then refreshes the terrain, collision, plants and ground the way an edit
-## does.
+## tool's own tiers are HeightBrush.tier_goal, see jobs/sculpt_look.json), then refreshes the
+## terrain, collision, plants and ground the way an edit does.
 ## step.action picks what it does (positions are map XZ meters):
 ##   plateau {at, size, tiers, tier_m, inset, corner, lip, lip_width}  stacked flat tiers
 ##                         with sharp faces (a one-sample step): tier k is the rectangle
 ##                         `size` centered on `at`, shrunk by inset * (k - 1) each side,
 ##                         corners rounded by `corner`, at height k * tier_m (default 1.524,
 ##                         the 5 ft tier); its top edge rounds down by `lip` meters over
-##                         `lip_width` (default 0: a square edge), the user's "slightly
-##                         rounded top lip" (the Sculpt tool's tiers have their own).
+##                         `lip_width` (default 0: a square edge), a slightly
+##                         rounded top lip (the Sculpt tool's tiers have their own).
 ##   hill {at, height, radius}   a round cosine hill added to the heights.
 ##   hollow {at, radius, depth}  a round pit with a sharp wall, `depth` below the ground.
 ##   path {surface, points, width, soft}  paints `surface` along the polyline, full weight

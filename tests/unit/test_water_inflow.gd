@@ -1,9 +1,10 @@
 extends GutTest
 
-## A river that runs into a lower pond (card painter-fall-continuity): WaterGeometry.fed_ponds(),
+## A river that runs into a lower pond: WaterGeometry.fed_ponds(),
 ## the pond owning its mask in WaterGeometry.levels() and WaterMeshBuilder.sample_owners(), and
-## the sheet WaterMeshBuilder.cascades() lays where the river falls to the pond's level (before,
-## the river's flat surface stood over the pond and the bed showed under its edge as a tan band).
+## the sheet WaterMeshBuilder.cascades() lays where the river falls to the pond's level (without
+## it, the river's flat surface would stand over the pond and the bed would show under its edge
+## as a tan band).
 
 const RIVER_LEVEL := -0.2
 const POND_LEVEL := -1.0
@@ -89,7 +90,7 @@ func test_the_surface_falls_from_the_river_to_the_pond() -> void:
 	)
 
 
-## Perched water (card painter-fall-round2): an ankle river at level 0 over ground at -0.2 for
+## Perched water: an ankle river at level 0 over ground at -0.2 for
 ## z < 0 (held: its bed within hold_depth()) and dug away to -2 past it, as a pond dug later took
 ## the tall ankle fall's plateau. The held part stays a flat; past it the surface falls at
 ## PERCHED_SLOPE to a film over the ground, is not wet, and no flat hangs at the level there.

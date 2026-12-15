@@ -126,9 +126,9 @@ func test_apply_material_extracts_the_shared_orm_texture_from_a_standard_materia
 	# real headless probe against the actual exported GLB (terrain-paint's all.glb,
 	# used as map.glb in the "River" level). It instead produces a plain
 	# StandardMaterial3D with ao_texture/metallic_texture/roughness_texture all pointing
-	# at the SAME shared packed ImageTexture. The old `source is ORMMaterial3D` check
-	# never fired for this real-world shape, so orm_texture was never set and the
-	# shader fell back to its solid-white default -- forcing METALLIC to 1.0 for every
+	# at the SAME shared packed ImageTexture. A `source is ORMMaterial3D` check
+	# never fires for this real-world shape, so orm_texture would never be set and the
+	# shader would fall back to its solid-white default -- forcing METALLIC to 1.0 for every
 	# scattered grass/fern/leaf and killing their diffuse lighting response.
 	var albedo := _make_test_texture(Color.GREEN)
 	var shared_orm := _make_test_texture(Color.WHITE)
@@ -357,9 +357,9 @@ func test_apply_material_sets_a_finite_zero_blade_height_for_a_flat_grass_mesh()
 
 
 func test_apply_material_disables_baked_ao_for_every_category() -> void:
-	# terrain-paint's per-asset bake used to ray-trace a foliage asset against its own
-	# intersecting cards and write ~0 into the ORM red channel; Godot multiplies all
-	# ambient/sky light by AO, so every already-exported map rendered its foliage as a
+	# A per-asset bake (terrain-paint's) that ray-traces a foliage asset against its own
+	# intersecting cards writes ~0 into the ORM red channel; Godot multiplies all
+	# ambient/sky light by AO, so a map exported that way renders its foliage as a
 	# black silhouette. The shader ignores that channel unless told otherwise, and
 	# apply_material pins the value explicitly so DebugRenderToggles can restore it.
 	for category in ["grass", "tree"]:

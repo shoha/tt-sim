@@ -1,7 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the eye view's collision (docs/plans/2026-11-02-camera, card eyecollide).
-## Steps (`op: call`, script this file):
+## Render-job probe for the eye view's collision. Steps (`op: call`, script this file):
 ##   {action: "bodies", out}      the collision bodies under the map container: path, layer, mask,
 ##                                shape class, world AABB; written to <out> (a file path)
 ##   {action: "occupancy", at: [x, z], half, cell, out, mark: [[x, z, "A"], ...]}

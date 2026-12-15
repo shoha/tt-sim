@@ -1,6 +1,6 @@
 extends GutTest
 
-## The pond conditioner (card painter-water-pond; WaterPondFit through WaterEditor.compute()): a
+## The pond conditioner (WaterPondFit through WaterEditor.compute()): a
 ## pond dug after the streams beside it keeps its outline and never rises, a stream end within
 ## reach of it that can meet it at a riffle is joined by a short connector reach, what cannot be
 ## joined is said and left as drawn, the result is deterministic, and over random maps conditioning

@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for rivers past the map edge (phase 6, P6-1). Works on the open
+## Render-job probe (`call` op) for rivers past the map edge. Works on the open
 ## authored map (authoring, or play). Positions are map XZ meters. step.action:
 ##   bodies                  every river body's ends: id, depth class, level, each end's point
 ##                           and its distance inside the map edge, the drawn course sizes.

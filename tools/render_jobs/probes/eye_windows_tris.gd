@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Triangle budget of the dressed windows (card eyewindows). Headless:
+## Triangle budget of the dressed windows. Headless:
 ##   godot --headless --path <tt-sim worktree> --script <this file>
 ## Builds a few styled houses with procgen's own recipes (whichever procgen is mounted at
 ## res://procgen/) and prints, per house, the whole triangle count, the window count, and the

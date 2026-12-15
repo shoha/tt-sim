@@ -1,7 +1,7 @@
 extends GutTest
 
 ## WeatherRenderer's rain collision heightfield exists only while rain or snow falls, and goes in
-## a few drawn frames after they start (card firstview): kept on with no weather, its render
+## a few drawn frames after they start: kept on with no weather, its render
 ## compiled 3 to 7 pipelines on the main thread in a map's first view.
 
 

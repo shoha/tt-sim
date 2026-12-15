@@ -15,9 +15,8 @@ extends SceneTree
 ## manifest's sources): a 2:1 strip of sky from about 45 degrees up down to the horizon, no
 ## ground, a 100 degree window with the sun's glow near its left edge, exposed as in play
 ## (one exposure for every sky times its energy, set so Clear's middle tone is a bright day
-## blue) and tone-mapped with a soft shoulder. No sky's middle tone passes Clear's: the
-## tiles were exposed one by one before (ui-play-polish r7), which made the sun-lit clear
-## day the dullest of them.
+## blue) and tone-mapped with a soft shoulder. No sky's middle tone passes Clear's: exposing
+## the tiles one by one would make the sun-lit clear day the dullest of them.
 
 const MANIFEST_PATH := "res://tools/skies_manifest.json"
 const OUT_DIR := "res://assets/skies/"

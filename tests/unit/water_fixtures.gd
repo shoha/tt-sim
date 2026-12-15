@@ -58,7 +58,7 @@ static func river(
 	return bodies
 
 
-## tier_band() with a river over it along Z (one fall at the brink, P4c): river() from
+## tier_band() with a river over it along Z (one fall at the brink): river() from
 ## (0, -12) to (0, 12).
 static func tier_fall(
 	doc: MapDocument, half: float = 1.0, depth: WaterBody.Depth = WaterBody.Depth.WAIST
@@ -67,7 +67,7 @@ static func tier_fall(
 	return river(doc, Vector2(0, -12), Vector2(0, 12), half, depth)
 
 
-## ramp() with a river down it along X (two falls once carved, P4c): river() from (-14, 0)
+## ramp() with a river down it along X (two falls once carved): river() from (-14, 0)
 ## to (14, 0).
 static func ramp_falls(
 	doc: MapDocument, half: float = 0.55, depth: WaterBody.Depth = WaterBody.Depth.ANKLE

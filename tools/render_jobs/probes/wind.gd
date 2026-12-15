@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the global wind (card wind_a, docs/systems/wind.md).
+## Render-job probe (`call` op) for the global wind (docs/systems/wind.md).
 ## `action`:
 ## - `set`: puts the Wind autoload in a known state. `preset` (calm, breezy, windy, storm) or
 ##   `strength` (0..1); `dir_deg` (below 0 = the default, toward (0.707, 0, -0.707)); `seed`; `clock` (pins the wind
@@ -27,7 +27,7 @@ static func run(base: Node, step: Dictionary) -> String:
 	return _report(wind)
 
 
-## `weather` (card wind_b): rain, snow (0..1) and `preset` or `strength` (the wind dial, which is
+## `weather`: rain, snow (0..1) and `preset` or `strength` (the wind dial, which is
 ## also the Wind tile's intensity) through GameMap.apply_weather_overrides, setting the weather
 ## renderer up first when the open map has none. The wind is snapped (and the clock pinned at
 ## `clock` when given) so a capture is repeatable; the renderer's smoothing needs about 1.5 s.

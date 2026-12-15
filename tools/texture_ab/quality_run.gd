@@ -5,7 +5,7 @@ extends SceneTree
 ##   floor     bake(PNG) against a second bake(PNG): the encoder's own run-to-run noise
 ##   bc_src    bake(PNG) against the decoded PNG: what BC compression already costs
 ##   <cand>.raw   the candidate's decoded image against the decoded PNG (codec loss only)
-##   <cand>.png   bake(candidate) against bake(PNG): the number the card asks for
+##   <cand>.png   bake(candidate) against bake(PNG): the number that decides a candidate
 ##   <cand>.src   bake(candidate) against the decoded PNG
 ## Writes the JSON to --out=<file>.
 ##

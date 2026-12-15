@@ -1,9 +1,9 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the phase 6 pinned performance pass (P6-2, rivers past the
-## map edge). Works on the open authored map, in play or authoring. step.action:
+## Render-job probe (`call` op) for the pinned performance of rivers past the map edge. Works on
+## the open authored map, in play or authoring. step.action:
 ##   shader {mode, zip}      the skirt material's shader (the patch shares it): "opaque" (the
-##                           game's, res://), "transparent" (the skirt before phase 6: the
+##                           game's, res://), "transparent" (the earlier transparent skirt: the
 ##                           wrapper and ground include from `zip`, made with `git archive
 ##                           --format=zip --output=<zip> 7bde99a shaders/authored_ground.gdshaderinc
 ##                           shaders/authored_ground_skirt.gdshader`, the include inlined),
@@ -16,7 +16,7 @@ extends RefCounted
 ##   exits_build {runs}      times RiverExitMesh.skirt_parts on the open map's document (the
 ##                           load and refresh workers' skirt job, run here on the main thread)
 ##                           `runs` times; logs the median, the range, the same with the
-##                           skirt's current exits lent to the cache (P6-3: a refresh whose edit
+##                           skirt's current exits lent to the cache (a refresh whose edit
 ##                           touched no exit) and how many pieces that built, the exits and the
 ##                           vertex counts of the skirt, the patch and the ribbon.
 ##   apply_bench {runs}      times AuthoredTerrain.apply_river_exits (the main thread's part of a
@@ -28,9 +28,9 @@ extends RefCounted
 ##                           current exits (built on the refresh worker), builds again: 0 when
 ##                           the cache keys agree across threads.
 ##   mirror_bench {runs}     times the skirt's vertex mirror made from the document
-##                           (TerrainMeshBuilder.skirt_vertex_mirror, the main thread's first
-##                           in-place edge update after a rebuild before P6-3) against read off
-##                           the built arrays (skirt_mirror_of, on the worker since P6-3).
+##                           (TerrainMeshBuilder.skirt_vertex_mirror, as the main thread's first
+##                           in-place edge update after a rebuild would build it) against read
+##                           off the built arrays (skirt_mirror_of, made on the worker).
 
 const BACKDROP := "SkirtBackdrop"
 const WRAPPER := "shaders/authored_ground_skirt.gdshader"

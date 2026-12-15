@@ -12,8 +12,8 @@ const CALL_HOLD_S := 60.0
 const FIRST_LOAD_NOTE_MS := 5.0
 ## The authoring autosave slot a render job owns, and the folder SafeDelete must find it in.
 ## A job never reads or writes user://levels/_autosave/ (README "Levels, hangs and the process
-## check"): an autosave left there by the author raised "Recover an unsaved map?" on the job's
-## first `new_map` or `dress`, and the job never opened a map.
+## check"): an autosave left there by the author would raise "Recover an unsaved map?" on the
+## job's first `new_map` or `dress`, and the job would never open a map.
 const AUTOSAVE_SLOT := "user://render_jobs/_autosave_slot/"
 const AUTOSAVE_SLOT_BASE := "user://render_jobs"
 
@@ -21,8 +21,9 @@ var steps: Array = []
 var out_dir: String = ""
 var root_node: Node = null
 var frames: PackedFloat64Array = []
-## Build / look split (README "Build once, look many"). `saved` is the job's top-level "saved"
-## ({folder, load}), replaced by a `saved` step; the flags come from run.gd's arguments.
+## Build / look split (README "Build once, look many"). `saved` is the job's saved-level
+## declaration ({folder, load}), set by a `saved` step or the job's top-level "saved" key; the
+## flags come from run.gd's arguments.
 ## `full` (`--full`) keeps captures at the window's size; without it they are halved.
 var saved: Dictionary = {}
 var saved_mode: bool = false
@@ -439,9 +440,9 @@ func _process(delta: float) -> void:
 
 ## Runs a `call` step and logs its result. A probe script loaded for the first time compiles in
 ## its step's frame (tools/render_jobs/probes/walls.gd: 107 ms with an authoring map open), which a
-## recording around the step counts as the game's: the line says so past FIRST_LOAD_NOTE_MS (card
-## perf-first-wall: a "first wall" frame of 122-133 ms was 107 ms of this). Call the probe once
-## before the recording starts (any action loads it).
+## recording around the step counts as the game's: the line says so past FIRST_LOAD_NOTE_MS (a
+## "first wall" frame of 122-133 ms was 107 ms of this). Call the probe once before the recording
+## starts (any action loads it).
 func _run_call(script: GDScript, step: Dictionary) -> void:
 	var note := ""
 	if _first_load_ms >= FIRST_LOAD_NOTE_MS:
@@ -564,8 +565,8 @@ func _library_dev(step: Dictionary) -> void:
 
 ## `foliage_library`: serves the libraries again (FoliageLibrary.refresh_libraries) and, when a
 ## map is open, rebuilds it from the document in memory (Root's handler of
-## EventBus.foliage_library_changed); follow it with `wait_ready`. A failure stops the job, since every capture after it would show the wrong
-## plants. (Until 2026-10-25 it switched between the treecube palette and a plantgen package.)
+## EventBus.foliage_library_changed); follow it with `wait_ready`. A failure stops the job, since
+## every capture after it would show the wrong plants.
 func _foliage_library(step: Dictionary) -> void:
 	var result := FoliageLibrary.refresh_libraries()
 	if not result["ok"]:
@@ -618,9 +619,9 @@ func _stroke(step: Dictionary) -> bool:
 			c.call("_on_paint_selected", String(step.get("surface", "")))
 			_state.ctrl = bool(step.get("ctrl", false))
 		elif mode == "path":
-			# The Paint hub's Path tab (card terraform-p2-paint-path): the line is drawn along the
-			# points and lands on release, `width` meters wide (default 1.6), of `surface` (picked as
-			# its Paint tile is; absent: the Paint tab's pick). Ctrl at the press erases paths.
+			# The Paint hub's Path tab: the line is drawn along the points and lands on release,
+			# `width` meters wide (default 1.6), of `surface` (picked as its Paint tile is; absent:
+			# the Paint tab's pick). Ctrl at the press erases paths.
 			if step.has("surface"):
 				c.call("_on_paint_selected", String(step.surface))
 			c.call("_select_tool", PathTool.ID)
@@ -695,11 +696,11 @@ func _stroke(step: Dictionary) -> bool:
 ## aims at that map point on the ground the brush's pointer meets there (_set_pointer). With
 ## `"driver": "screen"` it moves as a hand does: the points lie on the flat plane of the press's
 ## ground, so the screen pointer runs on along the stroke at a steady pace and never back up the
-## screen where the line climbs a wall the camera cannot see (spike fall-driver: the world driver's
-## pointer moved back up while its target climbed a bank's hidden inner wall). With `"plane":
-## "last"` a screen stroke lies on the previous screen stroke's plane, so a stroke drawn over an
-## earlier one runs where the hand ran on screen (card river-merge: pressed in a river the first
-## stroke carved, the press's ground is the bed, and the stroke landed 2-3 m off the first).
+## screen where the line climbs a wall the camera cannot see (the world driver's pointer moves
+## back up while its target climbs a bank's hidden inner wall). With `"plane": "last"` a screen
+## stroke lies on the previous screen stroke's plane, so a stroke drawn over an earlier one runs
+## where the hand ran on screen (pressed in a river the first stroke carved, the press's ground is
+## the bed, and the stroke lands 2-3 m off the first).
 func _aim(brush: BrushTool, step: Dictionary, points: Array, dist: float) -> void:
 	var world := _point_at(points, dist)
 	if String(step.get("driver", "world")) != "screen":
@@ -753,7 +754,7 @@ func _set_pointer(brush: BrushTool, world: Vector3) -> void:
 ## ray on layer 1: the ground, a bridge deck or a stone; the document's ground when the ray
 ## misses): where a real pointer over what is drawn at that point would be. A third number in
 ## `at` is the height to aim at instead (0: the flat ground itself, not the top of whatever
-## stands there: a handle drawn on the ground under a roof, card S5).
+## stands there: a handle drawn on the ground under a roof).
 func _screen_of(at: Variant) -> Vector2:
 	if at is Dictionary:
 		var aimed := Vector2.INF

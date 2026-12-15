@@ -166,8 +166,8 @@ static func run(base: Node, step: Dictionary) -> String:
 
 ## Presses the visible tile named `id` (a TileRow tile: "fire_line", "fire_blaze", ...) as a
 ## click does: its toggle fires, so the pane's selection_changed reaches the brush and the hint
-## bar, where setting the brush's field from an eval leaves the pane and the bar behind (card
-## F6c). Authoring's panel and play's Events pane alike.
+## bar, where setting the brush's field from an eval leaves the pane and the bar behind.
+## Authoring's panel and play's Events pane alike.
 static func _click_tile(base: Node, id: StringName) -> String:
 	var found := base.find_children(String(id), "Button", true, false)
 	for node in found:

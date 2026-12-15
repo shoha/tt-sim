@@ -1,18 +1,17 @@
 extends RefCounted
 
-## Render-job probe (`call` op) that bakes the persistent fire's smoke book once, offline (card
-## fire-prod-c5a; job fire_smoke_book, tools/fire_sim/README.md): BAKE is drawn into one
-## SubViewport atlas of GRID tiles (FireSmokeBook.SEEDS x FRAMES) in the real window, since the
-## bake needs the GPU and a headless run draws nothing, then read back, sliced into the book's
-## layers and saved as FireSmokeBook.PATH. The steps are round 6's runtime bake (spike-flipbook
-## de7f3d16, FireFlipbook._bake and _build_smoke): the same atlas, uniforms, viewport settings
-## and readback after the frame that draws it, so the saved frames are the ones the spike baked
-## at load. Actions:
+## Render-job probe (`call` op) that bakes the persistent fire's smoke book once, offline (job
+## fire_smoke_book, tools/fire_sim/README.md): BAKE is drawn into one SubViewport atlas of GRID
+## tiles (FireSmokeBook.SEEDS x FRAMES) in the real window, since the bake needs the GPU and a
+## headless run draws nothing, then read back, sliced into the book's layers and saved as
+## FireSmokeBook.PATH. The atlas, uniforms, viewport settings and readback after the frame that
+## draws it follow a runtime bake of the smoke book, so the saved frames are the ones a bake at
+## load would give. Actions:
 ##   bake {save, reference}  sets the atlas up to draw on the next frame and returns; the
 ##                     readback runs after that frame (wait a second or two, then `report`).
 ##                     `save` (default true) writes the book with ResourceSaver.FLAG_COMPRESS
 ##                     and reloads it from disk to check that it round-trips. `reference` (a
-##                     shader's path: the spike's own bake shader, for the reproduction check; a
+##                     shader's path: a runtime bake's own shader, for the reproduction check; a
 ##                     scratch job passes it, no absolute path is committed) is baked the same
 ##                     way in a second atlas and compared with the book layer by layer
 ##   report            the last bake's result: the book's problem() ("whole" when none), the
@@ -57,8 +56,7 @@ static func _bake(base: Node, step: Dictionary) -> String:
 	return "baking %d atlas(es) of %s texels" % [atlases.size(), GRID * FireSmokeBook.TILE]
 
 
-## A one-shot atlas drawing `shader` over its whole rect with the book's uniforms (round 6's
-## SmokeBake viewport).
+## A one-shot atlas drawing `shader` over its whole rect with the book's uniforms.
 static func _atlas(base: Node, shader: Shader, label: String) -> SubViewport:
 	var viewport := SubViewport.new()
 	viewport.name = label

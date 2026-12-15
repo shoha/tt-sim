@@ -1,7 +1,7 @@
 class_name TextureAb
 extends RefCounted
 
-## The A/B harness for how a surface map is SHIPPED (perf audit 2026-11, card textures): the
+## The A/B harness for how a surface map is SHIPPED: the
 ## candidate formats, how each is encoded and decoded, how it reaches the in-memory baked map the
 ## player sees, and the numbers that compare two such maps. Pure helpers; the runners
 ## (bytes_run.gd, quality_run.gd, install_arm.gd) do the I/O. README.md in this folder has the

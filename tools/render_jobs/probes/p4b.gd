@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the phase 4b follow-ups (P4b-0). step.action:
+## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
 ##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
 ##                                `from` to `to` (map XZ): ground, water level, depth, the wet
 ##                                dressing's bed / shore / wet line, and the painted weight of
@@ -137,7 +137,7 @@ static func _load_profile(folder: String, runs: int) -> String:
 	)
 	doc.water_bodies.assign(bodies)
 	WaterDressing.refresh(doc)
-	# P4b-0: the workers' share, and the main thread's with their output.
+	# The workers' share, and the main thread's with their output.
 	var prepared := {}
 	out.append(
 		(
@@ -252,7 +252,7 @@ static func _load_profile(folder: String, runs: int) -> String:
 		"grid fields": func() -> void: TerrainMeshBuilder.grid_fields(doc),
 		"collision heights": func() -> void: TerrainMeshBuilder.collision_heights(doc),
 		"skirt arrays":
-		## Render-job probe (`call` op) for the phase 4b follow-ups (P4b-0). step.action:
+		## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
 		##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
 		##                                `from` to `to` (map XZ): ground, water level, depth, the wet
 		##                                dressing's bed / shore / wet line, and the painted weight of
@@ -273,7 +273,7 @@ static func _load_profile(folder: String, runs: int) -> String:
 		## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
 		# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
 		func() -> void:
-## Render-job probe (`call` op) for the phase 4b follow-ups (P4b-0). step.action:
+## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
 ##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
 ##                                `from` to `to` (map XZ): ground, water level, depth, the wet
 ##                                dressing's bed / shore / wet line, and the painted weight of
@@ -295,11 +295,11 @@ static func _load_profile(folder: String, runs: int) -> String:
 
 ## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
 
-			# P4b-0: the workers' share, and the main thread's with their output.
+			# The workers' share, and the main thread's with their output.
 
 			# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
 
-## Render-job probe (`call` op) for the phase 4b follow-ups (P4b-0). step.action:
+## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
 ##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
 ##                                `from` to `to` (map XZ): ground, water level, depth, the wet
 ##                                dressing's bed / shore / wet line, and the painted weight of
@@ -328,7 +328,7 @@ static func _load_profile(folder: String, runs: int) -> String:
 			),
 		"height image": func() -> void: TerrainMeshBuilder.height_image(doc),
 		"material":
-		## Render-job probe (`call` op) for the phase 4b follow-ups (P4b-0). step.action:
+		## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
 		##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
 		##                                `from` to `to` (map XZ): ground, water level, depth, the wet
 		##                                dressing's bed / shore / wet line, and the painted weight of
@@ -349,7 +349,7 @@ static func _load_profile(folder: String, runs: int) -> String:
 		## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
 		# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
 		func() -> void:
-## Render-job probe (`call` op) for the phase 4b follow-ups (P4b-0). step.action:
+## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
 ##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
 ##                                `from` to `to` (map XZ): ground, water level, depth, the wet
 ##                                dressing's bed / shore / wet line, and the painted weight of
@@ -371,11 +371,11 @@ static func _load_profile(folder: String, runs: int) -> String:
 
 ## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
 
-			# P4b-0: the workers' share, and the main thread's with their output.
+			# The workers' share, and the main thread's with their output.
 
 			# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
 
-## Render-job probe (`call` op) for the phase 4b follow-ups (P4b-0). step.action:
+## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
 ##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
 ##                                `from` to `to` (map XZ): ground, water level, depth, the wet
 ##                                dressing's bed / shore / wet line, and the painted weight of
@@ -399,7 +399,7 @@ static func _load_profile(folder: String, runs: int) -> String:
 
 			# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
 
-## Render-job probe (`call` op) for the phase 4b follow-ups (P4b-0). step.action:
+## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
 ##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
 ##                                `from` to `to` (map XZ): ground, water level, depth, the wet
 ##                                dressing's bed / shore / wet line, and the painted weight of

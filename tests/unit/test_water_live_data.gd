@@ -1,10 +1,10 @@
 extends GutTest
-## The live-water data model's laws (card water-data-model; docs/systems/terraform.md "Drawn
-## water"), on the native derive with no switch: a drawn river (kind 18) held while its tip grows
+## The live-water data model's laws (docs/systems/terraform.md "Drawn water"), on the native
+## derive with no switch: a drawn river (kind 18) held while its tip grows
 ## never moves a level more than FAR_M behind the tip, drawn downhill or uphill, and its release
 ## (the same primitive, the hold off) lands nothing; the windowed conditioner cuts a pointer curl
 ## out and holds the course within half a half-width of the drawn line; the drawn order is the flow
-## (card river-direction: no flip, the old flow slot ignored); a dabbed pond (kind 19)
+## (no flip, the stored flow slot ignored); a dabbed pond (kind 19)
 ## built by appends, wet and dry, equals a whole build bit for bit, and so does its undo (the
 ## replace with the dabs from before, a truncate the kept raster rebuilds whole).
 
@@ -161,7 +161,7 @@ func test_a_curl_is_cut_and_the_course_holds_the_cap() -> void:
 
 func test_the_drawn_order_is_the_flow_whatever_the_ground_or_the_stored_sign() -> void:
 	# A river drawn toward -z (uphill on a -z slope), 0.4 m and 1.2 m of climb, with every value of
-	# the old flow slot: never flipped, its levels never rise in drawn order, and its source reach
+	# the stored flow slot: never flipped, its levels never rise in drawn order, and its source reach
 	# stands at the press's ground (less the freeboard): it is carved through the rise.
 	for climb: float in [0.4, 1.2]:
 		for flow: float in [1.0, 0.0, -1.0]:
@@ -248,7 +248,7 @@ func test_an_appended_pond_equals_a_whole_build() -> void:
 	assert_eq(str(n.call("digests")), _whole(before), "the truncate = a whole build")
 
 
-## W2c: a held pond's frame replaces the pond with its last capsule rewritten (with_capsule);
+## A held pond's frame replaces the pond with its last capsule rewritten (with_capsule);
 ## the derive keeps the dabs both share, finds the rest again and seeds only them. A loop that comes
 ## back over its first dabs, then a dry capsule growing across it, = a whole build bit for bit.
 func test_a_held_pond_rewriting_its_last_capsule_equals_a_whole_build() -> void:

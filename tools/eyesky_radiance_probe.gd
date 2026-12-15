@@ -1,11 +1,11 @@
 extends SceneTree
 
-## Lighting-equivalence probe for the painted eye sky (card eyesky; ported from the streetsky probe).
+## Lighting-equivalence probe for the painted eye sky.
 ## Run windowed:
 ##   godot --path D:/dev/tabletop/tt-sim --windowed --resolution 960x540 --script res://tools/eyesky_radiance_probe.gd
 ## Three spheres (diffuse white, rough metal, mirror) with ambient light and reflections coming
 ## only from the sky or background, no lights. For two bases (the shipped clear_day HDRI, and the
-## default level's flat background color) it renders the old environment, then the same
+## default level's flat background color) it renders the plain environment, then the same
 ## environment after EyeSky.sync (the real product path: painted sky and edge fog), then a LOUD
 ## painted sky (red ridges, energy 4) to prove the probe can see a difference. The spheres'
 ## pixels must be identical in all of them: the painted sky is drawn in the visible pass only.

@@ -1,7 +1,6 @@
 extends RefCounted
 
-## Authoring performance audit probe (topic perfaudit, stream authoring, 2026-11-09; plan in
-## docs/plans/2026-11-09-perfaudit/PLAN.md, findings in its findings/authoring.md). One harness
+## Authoring performance audit probe. One harness
 ## for every in-game editing tool: it records each frame of a stroke or an action with the main
 ## thread's parts, says what was rebuilt, and times the map-proportional pieces (whole-map
 ## uploads, collision, autosave, save and open) on the open map, so a stroke on a 320 ft map can

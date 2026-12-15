@@ -7,12 +7,11 @@ extends RefCounted
 ## prebuilt), then the shipped path split into its steps (row keys, instance order, rows to
 ## transforms, the MultiMesh build), and the play-time load itself as MapSourceLoader spreads it
 ## (begin_build, one build_cells per cell within the loader's 8 ms frame budget, end_build): the
-## total, the frames it takes and the longest frame. Where the native chunk call is loaded (card
-## scatterload) also: the chunk path natively and in GDScript (ScatterRows.chunk, then
-## multimesh_from_chunk) among the build methods, the native call alone, the spread load with
-## the chunks forced into GDScript (`spread_gd`), and `parity`: every chunk's native buffer
-## against the buffer the per-instance path leaves in a MultiMesh on the real renderer, byte for
-## byte.
+## total, the frames it takes and the longest frame. Where the native chunk call is loaded also:
+## the chunk path natively and in GDScript (ScatterRows.chunk, then multimesh_from_chunk) among
+## the build methods, the native call alone, the spread load with the chunks forced into
+## GDScript (`spread_gd`), and `parity`: every chunk's native buffer against the buffer the
+## per-instance path leaves in a MultiMesh on the real renderer, byte for byte.
 ## Writes <dir>/<name>_load.txt.
 
 ## MapSourceLoader.FRAME_BUDGET_USEC: the cells one frame of the spread load builds.

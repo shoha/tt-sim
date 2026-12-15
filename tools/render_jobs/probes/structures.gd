@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for structures (card S2; there is no Structure tool yet, so they
-## are laid through the editor API). step.action:
+## Render-job probe (`call` op) for structures (laid through the editor API, not the
+## Structure tool's gestures). step.action:
 ##   town              lays the test town: a chimneyed cottage, a trimmed townhouse, a townhouse
 ##                     on an L plan and a stone house (turned), through AuthoringEditor.structures,
 ##                     then waits for their builds. step.set picks the layout: "basic" (default).
@@ -9,15 +9,15 @@ extends RefCounted
 ##   flush             waits for every building in flight (AuthoredStructures.flush).
 ##   report            the structure nodes of the open map: triangles, meshes per role, top, notes.
 ##   remove_all        removes every structure (one history entry each), for a clean run.
-##   tile {ref, width, depth, yaw, seed}  (card S3, tools/render_structure_thumbnails.gd) removes
+##   tile {ref, width, depth, yaw, seed}  (tools/render_structure_thumbnails.gd) removes
 ##                     every structure and lays this one alone at the map's center.
-##   styles            (architecture styles card 1) lays the ten style starters in two rows of five
+##   styles            lays the ten style starters in two rows of five
 ##                     (STYLE_LOTS), then waits for their builds.
-##   styles2           (styles integration 2) lays tudor, pueblo, two adobe kits, a round hut and the
+##   styles2           lays tudor, pueblo, two adobe kits, a round hut and the
 ##                     five ruins (STYLES2_LOTS), then waits for their builds.
-##   styles3           (styles integration 3) lays the thirteen profile-roof, tower, battlement and
+##   styles3           lays the thirteen profile-roof, tower, battlement and
 ##                     arched styles (STYLES3_LOTS), then waits for their builds.
-##   rounds            (styles integration card) lays the five round starters as a hamlet
+##   rounds            lays the five round starters as a hamlet
 ##                     (ROUND_LOTS), then waits for their builds. tile also takes {sides}.
 
 const CLOTH_AIM := preload("res://tools/render_jobs/probes/cloth_aim.gd")
@@ -52,7 +52,7 @@ const STYLES2_LOTS: Array = [
 
 const STYLES3_LOTS: Array = [
 	# recipe, center x, center z, width, depth, yaw degrees, seed: the profile-roof, tower, battlement,
-	# stepped-gable and arched styles of styles integration 3 (2026-10-28), in two rows
+	# stepped-gable and arched styles, in two rows
 	["core:gambrel_barn", -40.0, -24.0, 10.0, 7.0, 0.0, 101],
 	["core:mansard_townhouse", -20.0, -24.0, 6.0, 8.0, 0.0, 102],
 	["core:dutch_canal_house", 0.0, -24.0, 5.0, 8.0, 0.0, 103],
@@ -128,9 +128,9 @@ static func run(base: Node, step: Dictionary) -> String:
 	return "unknown action %s" % step.get("action", "")
 
 
-## `count` structures on a grid around the map's center (card S6 perf pass): the four recipes of
-## BASIC_LOTS in turn, 14 m apart, each with its own seed, then waits for the builds. Returns the
-## triangles they add up to.
+## `count` structures on a grid around the map's center (for the performance pass): the four
+## recipes of BASIC_LOTS in turn, 14 m apart, each with its own seed, then waits for the builds.
+## Returns the triangles they add up to.
 static func _many(base: Node, step: Dictionary) -> String:
 	var editor := _editor(base)
 	if editor == null:
@@ -608,7 +608,7 @@ static func _styles2(base: Node, step: Dictionary) -> String:
 	return "laid: " + "; ".join(lines)
 
 
-## The round structures (styles integration card): the five round starters as a small hamlet
+## The round structures: the five round starters as a small hamlet
 ## (ROUND_LOTS), laid through the editor with the polygon plans the Structure tool makes.
 static func _rounds(base: Node, lots: Array = ROUND_LOTS) -> String:
 	var editor := _editor(base)

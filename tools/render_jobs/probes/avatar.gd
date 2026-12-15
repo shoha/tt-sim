@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for player avatar tokens (2026-10-05): a stand-in figure
+## Render-job probe (`call` op) for player avatar tokens: a stand-in figure
 ## (probes/avatar_figure.gd: about 1.4K triangles, 19 humanoid bones) drawn with the probe
 ## toon shader (avatar_toon.gdshader, outline hull avatar_hull.gdshader as its next_pass),
 ## skinned to a Skeleton3D or baked to a static mesh, to decide whether avatars stay skinned

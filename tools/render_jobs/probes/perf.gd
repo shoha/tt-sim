@@ -9,13 +9,13 @@ extends RefCounted
 ##   mem {ws}              engine memory monitors; ws = true adds the process working set,
 ##                         peak working set and private bytes (one powershell call, ~0.5 s)
 ##   gpu_state {name}      one nvidia-smi query: GPU utilization, temperature, P-state, clock
-##                         (the pinned procedure's idle check, logged in the run; P4b-3)
+##                         (the pinned procedure's idle check, logged in the run)
 ##   play {folder}         play a level and time its load (logged when it lands)
 ##   author {biome, size, seed, landform}  open a new map in authoring (landform: a
 ##                         StartingLandform.KINDS id, default flat) and time the loading
 ##                         screen, the whole palette resolve and the starting-cover regeneration
 ##   recipe {biome, size, seed, landform, runs}  time NewMap.create with the landform against
-##                         Flat on the main thread, `runs` each (P5-5: the recipe's own cost)
+##                         Flat on the main thread, `runs` each (the recipe's own cost)
 ##   dress {folder}        open an existing level in authoring, timed like author
 ##   scatter {visible}     show or hide every scatter MultiMesh under the map
 ##   ground_std {on}       draw every terrain chunk with a StandardMaterial3D made from the
@@ -492,10 +492,10 @@ static func _ground_std(gm: GameMap, on: bool) -> String:
 
 
 ## The reference StandardMaterial3D: the base surface (layer 0 of the ground's layer arrays, read
-## back once) at its tile size. Built whole before it is kept: the old build read the
-## single-surface uniforms the layer arrays replaced (tile_m), threw on its first call and left a
-## half-built, untextured material that every later call applied (the ground timing card,
-## 2026-10-15, voided each run's first std window).
+## back once) at its tile size. Built whole before it is kept: a build that threw midway (for
+## example on a single-surface uniform such as tile_m, which the layer arrays do not have) would
+## leave a half-built, untextured material that every later call applied and void each run's first
+## std window.
 static func _std_from(mat: ShaderMaterial) -> StandardMaterial3D:
 	var std := StandardMaterial3D.new()
 	std.albedo_texture = _layer_zero(mat, "layer_albedo_array")

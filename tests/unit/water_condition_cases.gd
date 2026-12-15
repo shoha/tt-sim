@@ -1,9 +1,9 @@
 extends RefCounted
 
-## The synthetic cases and the metrics of the water-conditioning spike (test_water_conditioner.gd;
+## The synthetic cases and the metrics of the water-conditioning tests (test_water_conditioner.gd;
 ## not a test file itself: GUT only collects test_*.gd). Preload it as a const.
 ##
-## make(name, conditioned) builds one 30 m map for an edge case of the research's list (jittery
+## make(name, conditioned) builds one 30 m map for an edge case (jittery
 ## stroke, non-monotone profile, stream over a hill, a stream end and a stream head 1.5 m from a
 ## pond 3.9 m below, a river into a square pond corner, a confluence, a tiny-kink profile, a very
 ## tall fall, a short ankle fall), the way the editor builds it: ponds first, then each stroke
@@ -145,7 +145,7 @@ static func make(name: String, conditioned: bool) -> MapDocument:
 			doc = world(func(p: Vector2) -> float: return -0.05 * p.x + 2.5 * exp(-pow(p.x / 2.5, 2.0)))
 			add_stroke(doc, _line([Vector2(-13, 0), Vector2(13, 0)]), 0.9, WAIST, conditioned)
 		"head_near_pond":
-			# The fall spike's F4: a tier, a deep pond at its south foot, an ankle stream whose
+			# The plateau: a tier, a deep pond at its south foot, an ankle stream whose
 			# head stands 1.5 m from the pond's edge, 3.9 m above it.
 			doc = _plateau(flat)
 			add_stroke(doc, _line([Vector2(0, -9), Vector2(0, 12)]), 1.2, ANKLE, conditioned)
@@ -185,7 +185,7 @@ static func _rolling(p: Vector2) -> float:
 	return -0.07 * p.x + 0.18 * sin(p.x * 2.1) + 0.12 * sin(p.y * 1.7 + p.x)
 
 
-## The F4 plateau: a tier whose south brink is at z -12 and a deep pond at its south foot.
+## The plateau: a tier whose south brink is at z -12 and a deep pond at its south foot.
 static func _plateau(flat: Callable) -> MapDocument:
 	var doc := world(flat)
 	Fixtures.tier(doc, Vector2(-30, -6), Vector2(30, -6), 6.0, 4.0)

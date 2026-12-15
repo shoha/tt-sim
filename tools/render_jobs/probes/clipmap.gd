@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the ground clipmap (card clipmap1, 2026-11-09; GroundClipmap).
+## Render-job probe for the ground clipmap (GroundClipmap).
 ##
 ##   {action: "on"}          GroundClipmap on (AuthoredTerrain.set_clipmap), shaders and windows.
 ##   {action: "off"}         off: the plain shaders, the windows freed.

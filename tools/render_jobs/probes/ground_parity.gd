@@ -1,13 +1,12 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the ground ship's parity check (card 3c,
-## jobs/ground_parity.json): view controls only. Nothing here sets a ground or grass uniform;
-## the look comes from the palette through the game's own code. `action`:
-## - `nocursor`: hides the authoring brush cursor and drops its pointer, so no capture shows it
-##   (round 20's ground1.gd `nocursor` and ground2b.gd `nopointer` together).
+## Render-job probe (`call` op) for the ground's parity check (jobs/ground_parity.json): view
+## controls only. Nothing here sets a ground or grass uniform; the look comes from the palette
+## through the game's own code. `action`:
+## - `nocursor`: hides the authoring brush cursor and drops its pointer, so no capture shows it.
 ## - `only` (`prefix`): shows only the scatter MultiMeshInstance3D nodes whose name, mesh path
 ##   or mesh name contains `prefix` ("Grass_" for the grass alone, "NOSCATTER_" for none);
-##   `all` shows every one again. Round 20's `only` / `all`.
+##   `all` shows every one again.
 ## - `freeze`: stops the shader clock and sets it to (near) 0: Engine.time_scale 0 and, for the
 ##   frames until `thaw`, a time rollover of 1e-6 s, so the next frame's TIME is under 1e-6 in
 ##   every run. Swaying blades then hold the same pose in two runs, and the lo-fi grain the same
@@ -15,16 +14,16 @@ extends RefCounted
 ## - `thaw`: restores the rollover and time scale 1.
 ## - `save` (`folder`, must start with one of PREFIXES): writes the open map as that test level,
 ##   replacing an earlier one (the authoring save path, mass anchors included).
-## - `cleanup`: deletes every level folder starting with one of PREFIXES (and the card 4 level
+## - `cleanup`: deletes every level folder starting with one of PREFIXES (and the level
 ##   main's build saved under MAIN_SAVED, when `adopt` never ran), and nothing else.
 ## - `report`: the scatter's MultiMesh nodes, how many carry custom data (the massed grass, its
 ##   anchors), and whether the terrain material has a ground look.
-## - `adopt` (`from`, `to`; card 4): renames a level main's build saved through its own
+## - `adopt` (`from`, `to`): renames a level main's build saved through its own
 ##   events_pane.gd probe (whose prefix is `_gm_events_`; `from` must be MAIN_SAVED) to `to`
 ##   (a `_gship4_` folder), so this probe's cleanup owns it.
-## - `import_glb` (`path`, `name`, a `_gship4_` name; card 4): starts MapImport.import_glb, a
+## - `import_glb` (`path`, `name`, a `_gship4_` name): starts MapImport.import_glb, a
 ##   coroutine: follow it with a wait.
-## - `rows` (card 4): the open document's scatter rows (all, and the assets named Grass_) with
+## - `rows`: the open document's scatter rows (all, and the assets named Grass_) with
 ##   an MD5 of the grass rows, beside the same read back from the level's saved map.ttmap, and
 ##   the live MultiMesh rows: an older level whose open regrew nothing shows them all equal.
 
@@ -71,7 +70,7 @@ static func run(base: Node, step: Dictionary) -> String:
 	return "unknown action %s" % step.get("action", "")
 
 
-## Diagnosis: the uniforms the game set, beside a round 20 job's `field` params (`ref`: a
+## Diagnosis: the uniforms the game set, beside a job's `field` params (`ref`: a
 ## job JSON, `index`: the step holding them). Logs every bake and grass-tuft uniform whose
 ## name the job also set and whose value differs, the ground's slot-0 look vectors, and saves
 ## slot 0's bake texture to `png` when given.

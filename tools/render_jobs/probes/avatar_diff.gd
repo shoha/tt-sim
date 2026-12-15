@@ -1,8 +1,8 @@
 extends SceneTree
 
-## Avatar token probe (2026-10-05): compares two captures inside a rectangle, to tell
-## whether a skinned figure (outline hull included) renders the same pixels as its baked
-## twin. Standalone, not a `call` probe:
+## Avatar token probe: compares two captures inside a rectangle, to tell whether a skinned
+## figure (outline hull included) renders the same pixels as its baked twin. Standalone, not a
+## `call` probe:
 ##
 ##   godot --headless --path D:/dev/tabletop/tt-sim
 ##     --script res://tools/render_jobs/probes/avatar_diff.gd -- <a> <b> <x0> <y0> <x1> <y1>

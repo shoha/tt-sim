@@ -1,9 +1,9 @@
 extends GutTest
 
-## Round-trip and default tests for the typed visual sub-settings that replace the
-## untyped lofi/weather/foliage override dictionaries on LevelData. The dictionaries
-## they emit use the same keys the live apply functions already read, and from_dict()
-## must accept the sparse dictionaries older level files contain.
+## Round-trip and default tests for the typed visual sub-settings of LevelData (lofi, weather
+## and foliage). The override dictionaries they emit use the same keys the live apply
+## functions read, and from_dict() must accept the sparse dictionaries older level files
+## contain.
 
 
 func test_lofi_defaults_match_constants() -> void:

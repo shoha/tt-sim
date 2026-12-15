@@ -1,7 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the camera rig (docs/plans/2026-11-02-camera, cards camerarig-1 and -2).
-## Steps (all `op: call`, script this file):
+## Render-job probe for the camera rig. Steps (all `op: call`, script this file):
 ##   {action: "yaw", deg}      put the view at azimuth `deg` at once (CameraController.set_yaw_now)
 ##   {action: "pitch", deg}    put the view at elevation `deg` at once (set_pitch_now)
 ##   {action: "turn", dir}     start the real eased snap, +1 (E) or -1 (Q)
@@ -24,7 +23,7 @@ extends RefCounted
 ##                             pixels spread evenly over the frames).
 ## Run the job with `--fixed-fps 30` (before `--script`): the engine then steps every frame by
 ## exactly 1/30 s however long the read-back takes, and shader TIME follows. The wind clock is
-## pinned and advanced by 1/fps a frame, as camera-1 found it must be.
+## pinned and advanced by 1/fps a frame, so the wind follows the clip's rate.
 
 const TOKEN_ROW := "res://tools/render_jobs/probes/token_toon_row.gd"
 

@@ -1,9 +1,8 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the reopened-level darkening (card reopen-dark,
-## jobs/reopen_dark.json): dumps the render state that decides how the ground and grass draw,
-## so a fresh build and the same map reopened from disk can be compared key by key instead
-## of guessed at. `action`:
+## Render-job probe (`call` op) for the reopened-level darkening (jobs/reopen_dark.json): dumps the
+## render state that decides how the ground and grass draw, so a fresh build and the same map
+## reopened from disk can be compared key by key instead of guessed at. `action`:
 ## - `dump` (`path`): writes a flat JSON object {key: text} of the open level's LevelData, every
 ##   WorldEnvironment, Light3D, Camera3D and SubViewport in the tree, the global shader
 ##   parameters, the terrain's chunks, skirt and look bake (node, mesh arrays, materials) and

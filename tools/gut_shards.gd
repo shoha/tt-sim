@@ -30,7 +30,7 @@ extends SceneTree
 ##
 ## Two runners must not overlap: every worktree without its own user folder shares user://, so a
 ## second run overwrites the first one's shard files and the tests' fixed scratch folders, and
-## the first reports a cluster of failures that are nobody's (2026-10-30, test_surface_store).
+## the first reports a cluster of failures that are nobody's (as in test_surface_store).
 ## A runner therefore writes LOCK_FILE with the time, refreshes it every LOCK_REFRESH_S and
 ## removes it at the end; a runner that finds one younger than LOCK_LIVE_S refuses to start
 ## (exit 2) instead of corrupting the other. A killed runner's lock goes stale by itself.
@@ -375,8 +375,8 @@ func _report(shards: Array, wall_s: float) -> bool:
 		failures.append_array(result.get("failures", PackedStringArray()))
 		var killed: bool = shard.get("killed", false)
 		var passed: bool = int(shard.exit) == 0 and not killed and result.has("tests")
-		# GUT drops a script that does not parse and still exits 0 (2026-11-09: two scripts, 14
-		# tests, ran for days unnoticed), so a dropped script fails its shard.
+		# GUT drops a script that does not parse and still exits 0 (two scripts with 14 tests
+		# went unnoticed for days), so a dropped script fails its shard.
 		var dropped := ignored_scripts(str(shard.log))
 		for dropped_line in dropped:
 			failures.append("not run (GUT ignored the script): " + dropped_line)
@@ -436,8 +436,8 @@ static func crashed(exit_code: int, killed: bool, result: Dictionary) -> bool:
 ## Keeps a failed shard's log where the next run does not delete it
 ## (user://gut_shards/failed_shard_<n>.log, overwritten by the next failure of that shard
 ## number) and, for a crash, prints its last CRASH_TAIL_LINES lines: the test GUT started last
-## and the engine's backtrace are there (an intermittent crash in test_authoring_open was lost
-## on 2026-11-09 because the next run removed the log).
+## and the engine's backtrace are there (an intermittent crash would be lost if the next run
+## removed the log).
 func _keep_failed_log(log_path: String, number: int, crash: bool) -> void:
 	if not FileAccess.file_exists(log_path):
 		return

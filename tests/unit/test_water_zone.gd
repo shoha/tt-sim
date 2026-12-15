@@ -124,8 +124,8 @@ func test_leaving_the_tree_with_a_token_inside_spawns_no_splash() -> void:
 	)
 
 
-## The other teardown order (seen on a real-Steam host, 2026-10-10): the tokens leave the tree
-## while the water zone stays. A token taken out of the water makes no splash, now or once
+## The other teardown order (seen on a real-Steam host): the tokens leave the tree
+## while the water zone stays. A token taken out of the water makes no splash, at once or once
 ## the frame's removals are done.
 func test_a_token_removed_from_the_water_spawns_no_splash() -> void:
 	var water := Node3D.new()
@@ -197,8 +197,8 @@ func test_detection_box_hangs_below_the_water_surface() -> void:
 	mesh_node.free()
 
 
-## Regression test for the river map: its banks sit 0.59 above the water plane, and the
-## old symmetric +/-2.0 band counted anything standing there as being in the water.
+## Regression test for the river map: its banks sit 0.59 above the water plane, and a
+## symmetric +/-2.0 band would count anything standing there as being in the water.
 func test_a_token_resting_on_a_bank_above_the_surface_is_outside_the_box() -> void:
 	var mesh_node := MeshInstance3D.new()
 	mesh_node.mesh = PlaneMesh.new()  # surface at local y = 0

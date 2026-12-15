@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the village-scale structure pass (card perf3, docs/systems/
+## Render-job probe (`call` op) for the village-scale structure pass (docs/systems/
 ## structure_performance.md "third round"). A village here is MapDocument.MAX_STRUCTURES (128)
 ## structures on a grid over a 97 m map: the 64 core recipes twice, each with a mix of ornaments
 ## (ivy, flower boxes, banners, vanes, awnings, signs), so decor, cloth, vanes and mills all stand.
@@ -188,7 +188,7 @@ static func _load(editor: AuthoringEditor, count: int) -> String:
 	return text
 
 
-## `load` with the nodes staged (perf4, what a play load does now): a second AuthoredStructures
+## `load` with the nodes staged (what a play load does): a second AuthoredStructures
 ## `count` lots strong is created with staged = true under the map root and a sampler records
 ## every frame until nothing is pending. Read the result with `load_staged_report`.
 static func _load_staged(

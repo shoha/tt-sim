@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe for the play tools at the eye (card eyepick, docs/plans/2026-11-02-camera). It
-## uses the real eye view (CameraController.set_view_mode, EyeView) and the real input path
-## (Input.parse_input_event). One `call` step per action; a step is held while a rig still runs.
+## Render-job probe for the play tools at the eye. It uses the real eye view
+## (CameraController.set_view_mode, EyeView) and the real input path (Input.parse_input_event).
+## One `call` step per action; a step is held while a rig still runs.
 ## Every action writes report_<action>.txt and PNGs into `dir`; `at` is the eye's ground xz and
 ## `yaw` the view yaw (CameraRig: 45 is home, 180 looks toward +z).
 ##   drag {dir, at, yaw}   a token pressed in the open and dragged: the target must be the ground

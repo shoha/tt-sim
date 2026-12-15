@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the avatar kit consumer (AvatarKit, 2026-10-06): places
+## Render-job probe (`call` op) for the avatar kit consumer (AvatarKit): places
 ## figures assembled from figurine's kit (res://assets/avatar_kit) on the open map, for the
 ## look and perf runs of jobs/avatar_kit_look.json. Positions are map XZ meters; figures
 ## stand on the layer-1 ground under them. `action`:
@@ -43,7 +43,7 @@ const PREFIX := "_avatarkit_"
 const YAWS_DEG := [8.0, -14.0, 4.0]
 ## As figurine's wardrobe home render: the first in the body's own outfit, the second in the
 ## long-sleeved top, the third in the whole outfit (top and witch hat). The skater skirt is
-## held out of the kit since 2026-10-07 (the bottoms-family card redesigns it).
+## held out of the kit.
 const RECIPES := [
 	{
 		"format": 1,
@@ -79,9 +79,9 @@ const RECIPES := [
 	},
 ]
 
-## Figure lighting look sets (`variant`): "before" restores the shader's values before the
-## world-lighting pass (2026-10-07), "after" the shipped ones. That pass also probed the sun's
-## shadow map per pixel (its dot pattern on sunlit paint ruled it out; avatar_figure.gdshader).
+## Figure lighting look sets (`variant`): "before" restores the shader's earlier values, "after"
+## the shipped ones. Sampling the sun's shadow map per pixel is ruled out: its dot pattern shows
+## on sunlit paint (avatar_figure.gdshader).
 const NEUTRAL := "after"
 const VARIANTS := {
 	"after":

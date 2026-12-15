@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Runner for tools/native_scatter_bench.gd (card native-scatter): names no project class, so it
-## compiles before the autoloads exist, then loads the bench once the tree runs. Usage:
+## Runner for tools/native_scatter_bench.gd: names no project class, so it compiles before the
+## autoloads exist, then loads the bench once the tree runs. Usage:
 ##   godot --headless --path <project> --script res://tools/native_scatter_run.gd -- --task=<task>
 ##     [--runs=N] [--warm=N]
 ## Tasks: job (the probe cell's job, native against GDScript, one thread), threads (1, 6 and 12

@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Helpers of the GPU audit probe (perfaudit_gpu.gd; card gpuprepass, 2026-11-08): shaders built
+## Helpers of the GPU audit probe (perfaudit_gpu.gd): shaders built
 ## from an include and defines, so a probe compares compile-time variants of one include without a
 ## file per variant, and the 8-bit difference of two captures.
 

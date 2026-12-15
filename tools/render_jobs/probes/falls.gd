@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for waterfalls (phase 4c, P4c-2): the falls the open document
+## Render-job probe (`call` op) for waterfalls (P4c-2): the falls the open document
 ## derives (WaterFalls.falls) and the ground the carve shaped under each, read numerically
 ## beside the captures. Positions are map XZ meters. step.action:
 ##   falls                 every fall: its reaches, lip, direction, drop, half-width, the face

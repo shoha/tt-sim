@@ -1,8 +1,9 @@
 extends GutTest
 
-## The GM's wind controls (card wind_de): the pure compass words and table, the preset and
+## The GM's wind controls: the pure compass words and table, the preset and
 ## re-roll helpers, and the weather codec carrying wind_direction_deg and wind_seed to the saved
-## level, to the visual broadcast, to a late joiner's snapshot and back from old saved levels.
+## level, to the visual broadcast, to a late joiner's snapshot and back from saved levels that
+## lack them.
 
 
 func test_every_point_round_trips_through_its_heading() -> void:

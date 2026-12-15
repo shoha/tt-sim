@@ -1,6 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the biome designer (content library step S8a).
+## Render-job probe (`call` op) for the biome designer (step S8a in
+## docs/systems/biome_designer.md).
 ## step.action:
 ##   open {library, biome}        opens the designer on that biome (EventBus.biome_designer_requested,
 ##                                as the title's picker does); follow it with `wait_ready`.

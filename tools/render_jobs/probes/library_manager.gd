@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the collections manager (content library step S6), for
+## Render-job probe (`call` op) for the collections manager, for
 ## jobs/library_manager.json. It writes a second library into the run's own `user://libraries`
 ## (the worktree's user folder, never the player's) and drives the manager like a player would.
 ## step.action:

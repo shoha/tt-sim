@@ -1,10 +1,10 @@
 extends RefCounted
 
-## Card foliagelod, part 2: the foliage mipmaps A/B (FoliageMips). Two uses:
+## The foliage mipmaps A/B (FoliageMips). Two uses:
 ##   foliage_perf.gd's `mips` variant key calls set_mips(): every scatter mesh's wind materials draw
 ##   their albedo, ORM and normal textures with the mip chain the game gives them (true) or as the
-##   level-0-only ImageTextures the glTF parse made before the change (false). The flat copy is the
-##   chain's own level 0, which FoliageMips never alters, so "false" is the old look exactly.
+##   level-0-only ImageTextures the glTF parse makes (false). The flat copy is the chain's own
+##   level 0, which FoliageMips never alters, so "false" is the look without mips exactly.
 ##   {action: "shimmer", name, dir, shifts: [pixels], settle}  at the current camera, for each of
 ##   mips off and on: the world viewport before and after a sub-pixel pan along the camera's right
 ##   axis, compared with Image.compute_image_metrics (mean and RMS difference over the frame). Wind

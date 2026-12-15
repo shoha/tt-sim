@@ -3,7 +3,7 @@ extends GutTest
 ## The shared entrance: every target starts invisible and lifted, then settles
 ## back to the position its container gave it, one after another. The box's processing is off
 ## once laid out, so the entrance's tweens move only when the test steps them (custom_step), not
-## at the pace of a loaded machine's frames (card flaky-gate-tests).
+## at the pace of a loaded machine's frames.
 
 
 func test_stagger_in_hides_then_restores_alpha_and_position() -> void:

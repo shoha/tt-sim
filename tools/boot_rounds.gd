@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Runs the game's boot N times with the boot trace on and prints the median and range of every
-## mark (perf audit boot, 2026-11-09). The trace itself is utils/boot_trace.gd; each child run
+## mark. The trace itself is utils/boot_trace.gd; each child run
 ## appends one line to user://boot_trace.jsonl, and this reads back the lines its rounds wrote.
 ##
 ##   godot --headless --path <project> --script res://tools/boot_rounds.gd -- --rounds=5

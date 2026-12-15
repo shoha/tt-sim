@@ -1,10 +1,9 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the cliffs look card (card look-cliffs): saves the open
-## authoring map as a test level, so the look rounds can load it with `--saved`, and deletes those
-## levels when the card is done. The rock role's painted planes need no switch: they are the
-## ground shader's rock look (`painter_ground_body.gdshaderinc`). Jobs: the look notes' `jobs/`
-## folder, docs/research/2026-11-09-prototypes/compare/look_cliffs/ in the suite. step.action:
+## Render-job probe (`call` op) for the cliffs look: saves the open authoring map as a test
+## level, so look captures can load it with `--saved`, and deletes those levels on cleanup. The
+## rock role's painted planes need no switch: they are the ground shader's rock look
+## (`painter_ground_body.gdshaderinc`). step.action:
 ##   save {folder, replace}   saves the open authoring map as a PREFIX test level.
 ##   cleanup                  deletes every PREFIX level.
 

@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe (card matcopy, topic perfaudit): why copies of the built wind materials draw
-## faster than the built materials on the same shader (docs/PERFORMANCE.md "Ground-cover
-## lighting", "Material copies"). One `call` step per action:
+## Render-job probe: why copies of the built wind materials draw faster than the built materials
+## on the same shader (docs/PERFORMANCE.md "Ground-cover lighting", "Material copies"). One `call`
+## step per action:
 ##   {action: "dump", name, dir}  per class of the open map's scatter: the wind materials by
 ##       shader, and for the first built material of each class beside its copy (`make` "copy"):
 ##       render priority, next pass, local-to-scene, metadata, the material and shader RIDs, and
@@ -74,7 +74,7 @@ static func dir_of(step: Dictionary) -> String:
 ## "copy_prio" the copy with src's render priority and next pass; "copy_rs" the copy with each
 ## uniform read from the RenderingServer's side of src; "lean_old" a material built on the lean
 ## ground-cover shader (WindFoliage.META_GROUND) copied onto the plain wind shader of the same
-## antialiasing, any other src itself (what the ground cover cost before card foliagelight).
+## antialiasing, any other src itself (what the ground cover costs on the plain wind shader).
 static func make(src: ShaderMaterial, mode: String) -> Material:
 	match mode:
 		"same":
@@ -96,8 +96,8 @@ static func make(src: ShaderMaterial, mode: String) -> Material:
 		if value != null:
 			copy.set_shader_parameter(u.name, value)
 	if mode == "uncapped_flower":
-		# Card foliagefix: a flower's authored shade floor and the shader's cast shadow pull, the
-		# state before FoliageLight.flower_shade.
+		# A flower's authored shade floor and the shader's cast shadow pull, as they are without
+		# FoliageLight.flower_shade.
 		copy.set_shader_parameter("foliage_paint_shade", Vector3(0.431, 0.42, 0.513))
 		copy.set_shader_parameter("foliage_paint_shadow", FoliageLight.PAINT_SHADOW_DEFAULT)
 	if mode == "copy_prio":
@@ -109,7 +109,7 @@ static func make(src: ShaderMaterial, mode: String) -> Material:
 ## What a `swap` or `remat` variant redraws: per class, source shader and target, how many
 ## distinct wind materials; "" for a variant with neither key. A class key falls back to the
 ## size class, so "ground" also takes the flowers (size class ground) and the painted ground
-## cover: the trap behind card foliagelight's copy offset (card matcopy).
+## cover: the trap behind the copy offset.
 static func census(nodes: Array[Dictionary], v: Dictionary) -> String:
 	var swap: Dictionary = v.get("swap", {})
 	var remat: Dictionary = v.get("remat", {})

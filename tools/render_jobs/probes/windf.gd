@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the global wind's phase (f) consumers (card windf,
-## docs/systems/wind.md "Phase (f) as built"). `action`:
+## Render-job probe (`call` op) for the global wind's phase (f) consumers
+## (docs/systems/wind.md "Phase (f) as built"). `action`:
 ## - `dust` {at, age, height}: a fallen tree's dust as ForestFall throws it (a billow off the
 ##   crown and a roll along the trunk, both drifting blobs of EventPuffs) at map XZ `at` on the
 ##   ground, stepped `age` seconds in and then held, so a capture shows how far the wind has

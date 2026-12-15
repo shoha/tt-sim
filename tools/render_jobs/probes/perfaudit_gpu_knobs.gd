@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Extra knobs of the GPU audit probe (perfaudit_gpu.gd) for card gpuoptions (2026-11-09), kept
+## Extra knobs of the GPU audit probe (perfaudit_gpu.gd), kept
 ## out of the rig so that file stays under the line cap. The rig owns one instance and calls
 ## apply() at the end of its own _apply(): each knob goes to the configuration's value, or back
 ## to what the game had when the knob was first touched.
@@ -12,17 +12,16 @@ extends RefCounted
 ##                       as set: the cutout without alpha-to-coverage edges, drawn opaque
 ##   a2c ("noedge")      every antialiased wind material on its include with the alpha_to_coverage
 ##                       render mode kept and the edge built-ins dropped (WIND_FOLIAGE_NO_AA)
-##   skirt ("none"|"full")  the ground skirt's shadow reception (card skirtring): "none" puts every
-##                       skirt material on the shadowless outer shader (the skirt of card
-##                       groundskirt), "full" on the include with no render mode and no ring fade
-##                       (the skirt before that card); absent = the shipped ring and shadowless rest
+##   skirt ("none"|"full")  the ground skirt's shadow reception: "none" puts every skirt material
+##                       on the shadowless outer shader, "full" on the include with no render mode
+##                       and no ring fade; absent = the shipped ring and shadowless rest
 ##   clip (bool)         the ground clipmap's read (clipmap.gd "on" made one): false = the plain
 ##                       per-pixel ground, windows kept; absent = true
-##   mipbias (float)     the world viewport's texture_mipmap_bias (card minspec2): a positive bias
+##   mipbias (float)     the world viewport's texture_mipmap_bias: a positive bias
 ##                       samples smaller mips, so a pass that speeds up with it is texture-bound
-##   nocast ([class globs])  matching instances drawn as before but casting no shadow (card
-##                       minspec2): what their shadow-map draws and the shadows they throw cost
-##   eye_aa (bool)       GameMap.eye_view_antialiasing (card autoquality): false drops the eye
+##   nocast ([class globs])  matching instances drawn as before but casting no shadow: what
+##                       their shadow-map draws and the shadows they throw cost
+##   eye_aa (bool)       GameMap.eye_view_antialiasing: false drops the eye
 ##                       view's MSAA 4x raise (and with it the foliage's antialiased twin)
 
 const Util := preload("res://tools/render_jobs/probes/perfaudit_gpu_util.gd")
@@ -78,7 +77,7 @@ func _apply_nocast(gm: GameMap, globs: Array) -> void:
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## The ground clipmap's read (card clipmap1): `clip` false draws the plain per-pixel ground while
+## The ground clipmap's read: `clip` false draws the plain per-pixel ground while
 ## the windows stay baked, true (the default) the clip shader. A map with no clipmap is untouched.
 func _apply_clip(gm: GameMap, read: bool) -> void:
 	var terrain := gm.world_viewport.find_child("AuthoredTerrain", true, false) as AuthoredTerrain

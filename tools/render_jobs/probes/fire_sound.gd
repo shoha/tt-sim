@@ -1,7 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the persistent fire's sound (FireSound, cards F7, F7b and
-## F7c), in two actions:
+## Render-job probe (`call` op) for the persistent fire's sound (FireSound), in two actions:
 ##
 ## - "log" (the default): the camera's size and place in FireSound's frame, the clusters nearest
 ##   the view's middle with each one's distance from the camera's axis (aside), the players with

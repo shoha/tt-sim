@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the avatar builder (AvatarBuilder, the builder polish
-## card), for jobs/avatar_builder_look.json. In play, `action`:
+## Render-job probe (`call` op) for the avatar builder (AvatarBuilder), for
+## jobs/avatar_builder_look.json. In play, `action`:
 ## - `window` (`size` [w, h]): resizes the game window (the builder fits itself to it).
 ## - `open` (`preset`, default 1): opens the builder for a new avatar on that AvatarPresets
 ##   recipe, as the Add Token browser's Avatar tab does.

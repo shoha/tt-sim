@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe for card verify1 (item 4): stand the eye inside the map edge in front of a real
+## Render-job probe for the eye rim: stand the eye inside the map edge in front of a real
 ## EyeRim cluster and face it, and report the rim's census.
 ##   {action: "face", nth: 0, dist: 12, pitch: 0, fov: 60}
 ##       Enters the eye view, finds the `nth` densest cluster of rim instances (clusters at least 15 m

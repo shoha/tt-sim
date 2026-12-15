@@ -1,9 +1,9 @@
 extends SceneTree
 
-## Re-encodes a library's surface maps as lossless WebP (card texwebp, 2026-11-09; the producer
-## step of the board's "webp" answer). For every `<surfaces>/<name>/<kind>.png` it decodes the PNG
-## the way the game does (SurfaceBake.decode: a 16-bit PNG becomes 8 bits), encodes the decoded
-## pixels with Godot's own lossless WebP encoder (Image.save_webp_to_buffer(false, 1.0); the
+## Re-encodes a library's surface maps as lossless WebP. For every `<surfaces>/<name>/<kind>.png`
+## it decodes the PNG the way the game does (SurfaceBake.decode: a 16-bit PNG becomes 8 bits),
+## encodes the decoded pixels with Godot's own lossless WebP encoder
+## (Image.save_webp_to_buffer(false, 1.0); the
 ## encoder pin is this Godot build's libwebp and the two webp_compression project settings,
 ## printed in the report), and checks that
 ## - exact: the WebP decodes to the same pixels as the PNG (in the PNG's decoded format),

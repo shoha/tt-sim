@@ -14,9 +14,9 @@ extends SceneTree
 ##            back faces are culled, so a view of it sees through the figure.
 ## Each counts only where a camera sees it (_seen): a view no lower than any camera's reaches the
 ## place past every drawn face. A vertex counts its share of its faces' area (a third of each), a
-## face its own, posed. Counted per vertex and face until 2026-12-15, the measure followed the
-## meshes' density: a base remeshed to 2.3 times the faces showed about twice the holes on the same
-## garments, and a garment modeled finer would show more pokes than a coarse one sunk as deep.
+## face its own, posed. A count per vertex and face would follow the meshes' density: a base
+## remeshed to 2.3 times the faces showed about twice the holes on the same garments, and a
+## garment modeled finer would show more pokes than a coarse one sunk as deep.
 ##
 ##   godot --headless --path <project> --script res://tools/driver_slice_qa.gd -- \
 ##       [outfits=robe,viking] [families=Toy,Hulking] [data=<dir>] [budget] [json=<path>]
@@ -29,10 +29,9 @@ extends SceneTree
 ## runs it on each export and installs the assets only when it passes.
 
 ## The most of each defect (cm2) one figure may show in one pose: the worst figures of the outfits
-## that render clean in close-ups on the scripted base (2026-12-15: poke 73 on Stout in the viking
+## that render clean in close-ups on the scripted base (poke 73 on Stout in the viking
 ## outfit, through 139 on Stout walking in the habit, hole 31 on Hulking in the viking outfit
-## casting), about a quarter over, as the count budget before it was (2026-12-13, places: poke 6,
-## through 16, hole 7, allowed 8, 20, 8).
+## casting), about a quarter over.
 const BUDGET := {"poke": 90, "through": 170, "hole": 40}
 
 ## Square centimeters in a square meter: the defects are measured as area (see the header).
@@ -334,7 +333,7 @@ func _measure(
 ## garment, the faces turned away from the skin they are bound over, at rest (the converter's
 ## garment_convert.lift_over keeps the same faces). A lining (turned toward the skin) lies
 ## inside: at a boot's cuff it is often the boot's nearest face to a robe point just outside,
-## which read as sunk under the boot (2026-12-13: 46 of the robe's 123 pokes under the boots).
+## which read as sunk under the boot (46 of the robe's 123 pokes were under the boots).
 static func _outward_faces(slice: DriverSliceData, fig: DriverSliceFigure, parts: Array) -> void:
 	var rest: PackedVector3Array = fig.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var skin: Dictionary = parts[0]
@@ -414,7 +413,7 @@ static func _body(
 ## Does some camera see point o on a surface facing n: a view over the cone `dirs` about n, no
 ## lower than HOLE_LOWEST, that reaches HOLE_REACH out from o past every drawn face (back faces
 ## culled)? A defect no camera sees (inside a floor-length skirt's bell, looking up) is not one:
-## 2026-12-13, most of the robe's pokes and show-through over the boots were there, and the
+## most of the robe's pokes and show-through over the boots were there, and the
 ## renders showed none.
 static func _seen(st: PhysicsDirectSpaceState3D, o: Vector3, n: Vector3, dirs: Array) -> bool:
 	var basis := _frame(n)

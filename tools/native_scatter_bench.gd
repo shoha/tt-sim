@@ -1,9 +1,9 @@
 extends RefCounted
 
-## Timing for the native scatter generator (card native-scatter, 2026-10-20), run through
-## tools/native_scatter_run.gd. Every task runs GDScript (ScatterNative.force_gdscript) and native
-## in the same run, alternating, so drift falls on both alike. Figures are headless and CPU only;
-## take them on a quiet machine (docs/PERFORMANCE.md).
+## Timing for the native scatter generator, run through tools/native_scatter_run.gd. Every task
+## runs GDScript (ScatterNative.force_gdscript) and native in the same run, alternating, so drift
+## falls on both alike. Figures are headless and CPU only; take them on a quiet machine
+## (docs/PERFORMANCE.md).
 ##   job      the gen-native probe's cell (a fresh 200 ft grassland at seed 1234, cell (0, 0) and
 ##            2 m around it painted to full density) as one ScatterRegen job, one thread: the
 ##            whole job, and for native also pack() alone and the library's own generate time.
@@ -259,8 +259,7 @@ func _counts() -> void:
 		)
 
 
-## pack()'s parts on the probe cell, one thread (card native-cover): where the GDScript of a
-## native job goes.
+## pack()'s parts on the probe cell, one thread: where the GDScript of a native job goes.
 func _pack_parts(runs: int) -> void:
 	var doc := _probe_doc()
 	var entry: Dictionary = _probe_work(doc)[BIOME]

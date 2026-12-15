@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the shadow-pop diagnosis (docs/plans/handoffs/camerarig-3.md).
+## Render-job probe for the shadow-pop diagnosis.
 ## One action, `sweep`: for each pitch in `pitches` the camera is put there at once, the frame is
 ## grabbed with the sun's shadows ON and again with them OFF; the shadow-only picture is
 ## S = max(0, luma_off - luma_on). Consecutive S pictures are compared (mean darkness, mean

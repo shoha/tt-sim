@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe for the minimum-spec capture (card minspec2, 2026-11-10; job
+## Render-job probe for the minimum-spec capture (job
 ## jobs/minspec_capture.json, docs/PERFORMANCE.md "Measuring on a real weak GPU"). The capture runs
 ## the GPU audit's in-run A/B (perfaudit_gpu.gd perf) on maps this probe saves, then bundles every
 ## table into one text file to send back. Actions:

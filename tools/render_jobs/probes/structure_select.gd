@@ -1,7 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for editing a placed building (the Building tool's selection, card
-## S5; the gestures themselves are the driver's `input` and `gesture` ops). step.action:
+## Render-job probe (`call` op) for editing a placed building (the Building tool's selection;
+## the gestures themselves are the driver's `input` and `gesture` ops). step.action:
 ##   lay {ref, at [x, z], size [w, d], seed}   lays a structure through the editor (one history
 ##                                              entry), as a click of the tool would.
 ##   bar {press, param, direction, ref}         presses a button of the selected building's bar:
@@ -85,7 +85,7 @@ static func _bar(base: Node, step: Dictionary) -> String:
 		"done":
 			pane.done_requested.emit()
 		"ornament":
-			# A click on the Decorate row's chip of kind `kind` (card ornaments_ui).
+			# A click on the Decorate row's chip of kind `kind`.
 			var chip := pane.ornaments_section.chips.get(String(step.get("kind", ""))) as Button
 			if chip == null or chip.disabled:
 				return "no chip %s" % step.get("kind", "")

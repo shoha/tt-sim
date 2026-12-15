@@ -1,7 +1,7 @@
 extends GutTest
-## Live water's tiles and pointer (card water-tiles-build, W2a; TerraWaterLive, TerraBridgeLive,
-## WaterGrid). The layer law: TerraDerive.tile_bytes kind 7 holds, at every derive sample that is a
-## document sample, the depth WL - H2 (0 where dry) and the level where wet, as write_doc writes
+## Live water's tiles and pointer (TerraWaterLive, TerraBridgeLive, WaterGrid). The layer law:
+## TerraDerive.tile_bytes kind 7 holds, at every derive sample that is a document sample, the
+## depth WL - H2 (0 where dry) and the level where wet, as write_doc writes
 ## them, and a held drawn river reports the samples it moved (wl_rect); the pool at the press (a
 ## drawn river over a stub) holds water. The grid law: through a live river held in the game's path
 ## the water grid's layers hold the derive's kind 7, bit for bit, and the release writes the bodies.
@@ -171,7 +171,7 @@ func _wl_moved(a: PackedFloat32Array, b: PackedFloat32Array, doc_w: int) -> Rect
 	return Rect2i(lo * 2, (hi - lo) * 2 + Vector2i.ONE).grow(2)
 
 
-## Card water-held-tiles: a held pond's replace that leaves the level standing but carves new
+## A held pond's replace that leaves the level standing but carves new
 ## water into the tile row next door (cells its old reach already held at the level, dry over
 ## higher ground, so WL does not move there) still names those tiles in wl_rect, and a grid that
 ## uploads the named tiles holds the derive's kind 7 after every landing.
@@ -233,13 +233,13 @@ func test_a_held_pond_landing_names_every_tile_its_layer_moved() -> void:
 	assert_gt(missed_by_wl, 0, "a landing moved a layer where WL did not move")
 
 
-## World point of map XZ `p` on the ground as drawn now.
+## World point of map XZ `p` on the ground as drawn.
 func _at(e: AuthoringEditor, p: Vector2) -> Vector3:
 	var w := e.to_world(Vector3(p.x, 0.0, p.y))
 	return Vector3(w.x, e.ground_height_at(w), w.z)
 
 
-## A map XZ point inside the water standing in `doc` now, or Vector2.INF.
+## A map XZ point inside the water standing in `doc`, or Vector2.INF.
 func _wet_point(doc: MapDocument) -> Vector2:
 	var courses := WaterGeometry.river_courses(doc)
 	var ground_of := WaterGeometry.water_ground_reader(doc)
@@ -300,9 +300,9 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	var brush := BrushTool.new()
 	brush.editor = e
 	var carved := e.ground_height_at(mid)
-	# Card river-ship: KNOWN DIVERGENCE of the continuous river (the default since then): the ground
-	# at this live stroke's middle is not carved at all (0.000 m, ground -1.475). Pending until a
-	# card finds why the profile leaves it uncut; the water layers and the pen's ground still hold.
+	# Known divergence of the continuous river: the ground at this live stroke's middle is
+	# not carved at all (0.000 m, ground -1.475), so the test is pending while the profile
+	# leaves it uncut; the water layers and the pen's ground still hold.
 	if carved > mid.y - 0.1:
 		pending("river-ship known divergence: the live stroke's middle is uncarved")
 	else:
@@ -322,7 +322,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 		var stop := water.hit_surface(e, o2, (ground - o2).normalized(), ground)
 		assert_gt(stop.y, ground.y, "the start's water stops the ray at its surface")
 	brush.free()
-	# The game's release (W2d): its ground work runs on the frames after it.
+	# The game's release: its ground work runs on the frames after it.
 	te.water_live.defer = true
 	assert_true(WaterGrid.plants_on, "the plants give way while the stroke is held")
 	# A shrink the regeneration started still standing: the finished scatter has not taken over.
@@ -335,7 +335,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	assert_true(te.water_live.last_end_usec.has("wet"), "the wet dressing landed on a later frame")
 	# The bodies are written when the bridge's water conversion lands (TerraBridge.step), and the
 	# hand-over counts the shrink only once nothing is pending: a slow runner still has the
-	# conversion pending at the drop (main's CI run 47259630435, card tiles-flake), so wait for it
+	# conversion pending at the drop, so wait for it
 	# to land and settle with the shrink standing, as the fourth release below does.
 	await _until_landed(te, true)
 	assert_gt(doc.water_bodies.size(), bodies_before, "the release wrote the river's bodies")
@@ -374,7 +374,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	await _release_river(te, e, terrain, Vector2(-6.0, -2.0), Vector2(6.0, -2.0))
 	assert_true(WaterGrid.handed(), "held after a fourth release")
 	# The regeneration's shrinks start only once the release's water conversion has landed (CI's
-	# slower runner still has it pending at the drop, card water-ci-fix): wait for that first.
+	# slower runner still has it pending at the drop): wait for that first.
 	await _until_landed(te, false)
 	for i in 3:
 		te.step()
@@ -385,11 +385,11 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	gut.p("fourth release, a shrink running: " + _bridge_state(te))
 	assert_true(WaterGrid.handed(), "the regeneration's shrinks run: still bound")
 	# CI's runner starts the release's conversion only after the idle frames: the shrink stands
-	# until it has landed, so the handover sees it (round 5, run 46889104857).
+	# until it has landed, so the handover sees it.
 	await _until_landed(te, true)
 	# The step that lands the conversion ran hand_over while it was still pending (hand_over counts
 	# shrinks only once nothing is pending): one more frame with the shrink standing lets it count
-	# (main's CI run 46898238444 lifted the shrink first and the give-way never went).
+	# (lifting the shrink first would leave the give-way never going).
 	te.step()
 	await get_tree().process_frame
 	gut.p("fourth release, the shrink seen: " + _bridge_state(te))
@@ -403,7 +403,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 
 
 ## A press made while a derive is still in flight (a gesture, undo or peer op landing just before
-## it, or any work pending ahead of the press; CI's slower runner, card water-ci-fix) finds no
+## it, or any work pending ahead of the press; a slower runner) finds no
 ## settled derive, so the press makes no grid; the stroke's first landing makes it, and the release
 ## still hands the give-way over. A stroke canceled before that landing never makes one.
 func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing() -> void:
@@ -498,14 +498,14 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 	assert_false(WaterGrid.plants_on, "and no give-way")
 
 
-## The hand-over's release fades the give-way out (card water-ring round 3): the shader's strength
+## The hand-over's release fades the give-way out: the shader's strength
 ## (live_water_b.y, which every per-vertex rule mixes toward 1 by) eases from 1 to 0 over
 ## RELEASE_FADE_S through values in between, frame by frame, never by more than half in one frame
-## (the old gate let every plant go at once at 0.5), and ends at 0 with the fade gone. Since
-## tree-settle round 19 it starts from rest (release_ease), no frame moves it by more than
+## (a gate that let every plant go at once at 0.5 would pop), and ends at 0 with the fade gone.
+## It starts from rest (release_ease), no frame moves it by more than
 ## RELEASE_MAX_STEP_S of its clock's worth, and it is timed from the fade's own start
 ## (fade_started_usec): its clock never runs ahead of the wall, so a slow runner cannot end it short
-## (the Tween before it counted the delta of the frame it was made in, 0.32 s measured under load).
+## (a Tween would count the delta of the frame it was made in, 0.32 s measured under load).
 func _assert_release_fades() -> void:
 	assert_true(WaterGrid.fading(), "the give-way fades out")
 	assert_gt(WaterGrid.strength(), 0.9, "from full strength")

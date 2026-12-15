@@ -1,14 +1,13 @@
 extends RefCounted
 
-## Profile of one ground-cover landing on the main thread (card native-cover round 2,
-## 2026-10-20): takes the authoring scatter's densest cell, makes a "previous landing" of it
-## with every eighth row of each asset missing, and times AuthoredScatter.set_cells from that
-## to the cell's rows (the landing), complete_growth after it (the grow-in merge), a landing
-## that changes nothing, and the per-row pieces of a settled node's rebuild over every asset
-## of the cell: row_keys, instance_order, transforms_from_rows, ScatterMass.custom_data,
-## ScatterGlbUtils.build_multimesh, and the packed alternative (one buffer per node). Times are
-## medians of `repeats` (5) in ms. Run it in a real window: the dummy renderer makes the
-## MultiMesh calls free.
+## Profile of one ground-cover landing on the main thread: takes the authoring scatter's densest
+## cell, makes a "previous landing" of it with every eighth row of each asset missing, and times
+## AuthoredScatter.set_cells from that to the cell's rows (the landing), complete_growth after it
+## (the grow-in merge), a landing that changes nothing, and the per-row pieces of a settled
+## node's rebuild over every asset of the cell: row_keys, instance_order, transforms_from_rows,
+## ScatterMass.custom_data, ScatterGlbUtils.build_multimesh, and the packed alternative (one
+## buffer per node). Times are medians of `repeats` (5) in ms. Run it in a real window: the
+## dummy renderer makes the MultiMesh calls free.
 
 const STRIDE := 10
 

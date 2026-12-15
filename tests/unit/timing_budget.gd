@@ -17,7 +17,7 @@ extends RefCounted
 ## "TimingBudget: ..." line with the measurement, and tools/gut_shards.gd prints it per shard.
 
 ## The workload's best time on the dev machine (24 threads) inside an 8-shard gate, in ms
-## (3.2 to 3.5 across the eight shards on 2026-11-23).
+## (3.2 to 3.5 across the eight shards of one gate run).
 const REFERENCE_MS := 3.3
 ## A factor past this is a broken measurement, not a slow machine.
 const MAX_FACTOR := 4.0

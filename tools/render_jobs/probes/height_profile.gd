@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the Sculpt tool (phase 3, P3-5): the ground height of
+## Render-job probe (`call` op) for the Sculpt tool: the ground height of
 ## the open authoring map along a line, read from the document on the terrain's triangles
 ## (AuthoringEditor.ground_height_at), so a look pass can check a stroke numerically (a tier
 ## top exactly on k * tier_height_m, a face's width, a ramp's slope, a pit's floor).
