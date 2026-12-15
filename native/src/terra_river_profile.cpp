@@ -1,7 +1,7 @@
-// Spike river-profile (2026-12-08; docs/research/2026-12-08-smooth-terraform/approaches.md A1): a
-// drawn river as a CONTINUOUS function of its stroke. Today's drawn-river derive is a chain of yes/no
-// decisions (reaches, lips, fall records, holds) remade every held send, so a small pen move can flip
-// one and the world pops (river_discontinuities.md). Here nothing is decided:
+// The drawn river: every drawn (anchored) river is a CONTINUOUS function of its stroke. The reach
+// model (terra_water.cpp), which still solves generator rivers, is a chain of yes/no decisions
+// (reaches, lips, fall records, holds) remade every held send, so under a pen a small move can flip
+// one and the world pops. Here nothing is decided:
 //
 // - The line is the pen's points smoothed by a short symmetric window along their arc (no split
 //   points, no stations), so a new pen point moves only the last PROFILE_SMOOTH_M of line.
@@ -18,7 +18,6 @@
 // or exp), so the bits are the same on every platform and the output is continuous in the stroke.
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <vector>
@@ -28,15 +27,6 @@
 namespace terra {
 
 namespace {
-// On by default (card river-ship, owner board 223: the continuous river is the game's model). The
-// environment variable TT_RIVER_PROFILE=0 turns it off from the start, an escape hatch for A/B films
-// against the 190-line reach model; any other value leaves it on.
-bool profile_env() {
-	const char *v = std::getenv("TT_RIVER_PROFILE");
-	return v == nullptr || std::atoi(v) != 0;
-}
-std::atomic<bool> g_profile{ profile_env() };
-
 // The line's smoothing half window along the pen's arc.
 constexpr double PROFILE_SMOOTH_M = 1.5;
 // The fall weight reads W's drop between s - FALL_HALF_M and s + FALL_HALF_M ...
@@ -182,14 +172,6 @@ double downhill_at(const Grid &g, const float *H0, double cx, double cz, double 
 
 } // namespace
 
-void set_river_profile(bool on) {
-	g_profile.store(on);
-}
-
-bool river_profile_on() {
-	return g_profile.load();
-}
-
 std::vector<float> profile_condition(const float *pts, int count) {
 	Line a = resample(pts, count, RIVER_DS);
 	const int n = a.n();
@@ -247,7 +229,7 @@ constexpr double SHAPE_REJOIN_M = 1.5;
 // Card river-front: the approach is on the face's run once the pen is this far past the brink.
 constexpr double SHAPE_TURN_M = 0.4;
 
-// Card river-snap (owner, board 217): the simplified fall. A river whose pen comes within SNAP_AHEAD of
+// The snapped fall. A river whose pen comes within SNAP_AHEAD of
 // a ledge it is heading for IS a fall from that send on, and the fall is a template the stroke does not
 // move afterwards: its brink B is where the heading meets the ledge's edge, its run goes straight down
 // the cliff's own downhill F (fall_facing) whatever angle the stroke crossed at, its foot is the
@@ -257,46 +239,18 @@ constexpr double SHAPE_TURN_M = 0.4;
 // the decision and the lower ground (hesitating at the brink, walking along it, down the face) shape
 // nothing. Every input is the stroke's own prefix and the ground, so a peer derives the same fall; the
 // reveal over time is the painter's (PainterFallLanding).
-// Card river-snap2: a bit mask of SNAP_* (terra_stages.h); a number adds its rules (TT_RIVER_SNAP=63
-// every rule); any other value is 1. Card river-snap3: TT_RIVER_SNAP=1 alone is the recommended set
-// SNAP_DEFAULT; SNAP_BARE (64) asks for the snapped fall with no rule, for A/B. Card river-ship: unset
-// is SNAP_DEFAULT too (the game's model), and TT_RIVER_SNAP=0 turns the snapped fall off for A/B.
-int snap_env() {
-	const char *v = std::getenv("TT_RIVER_SNAP");
-	if (v == nullptr) {
-		return SNAP_DEFAULT;
-	}
-	const int f = std::max(std::atoi(v), 0);
-	if (f == 0) {
-		return 0;
-	}
-	if (f == SNAP_ON) {
-		return SNAP_DEFAULT;
-	}
-	return (f & ~SNAP_BARE) | SNAP_ON;
-}
-std::atomic<int> g_snap{ snap_env() };
+// Four rules hold the template still: the snap itself, the edge rule (the brink on the ledge's edge
+// line nearest the deciding pen point), the pool rule (one fall per ledge, its pool sized by the drop
+// and the width) and the freeze rule (nothing of a decided fall follows the pen).
 
-void set_river_snap(int flags) {
-	g_snap.store(flags != 0 ? (flags | SNAP_ON) : 0);
-}
-
-int river_snap_flags() {
-	return g_snap.load();
-}
-
-// Rule SNAP_EDGE: the brink moves along the edge line at most this far from where the heading met it,
+// The edge rule: the brink moves along the edge line at most this far from where the heading met it,
 // and the crossing's projection onto the edge marches at most this far across it.
 constexpr double SNAP_EDGE_SLIDE_M = 4.0;
 constexpr double SNAP_EDGE_MARCH_M = 3.0;
-// Rule SNAP_POOL: a later decision whose brink is within this of an earlier snapped brink is the same
+// The pool rule: a later decision whose brink is within this of an earlier snapped brink is the same
 // ledge crossed again, not a new fall.
 constexpr double SNAP_REUSE_M = 3.0;
-// Rule SNAP_EXIT: the lower river leaves the pool straight along F for this many half widths (at
-// least SNAP_EXIT_MIN_M) before it turns to the pen.
-constexpr double SNAP_EXIT_HW = 2.0;
-constexpr double SNAP_EXIT_MIN_M = 1.5;
-// Rule SNAP_FREEZE: a face (or fall record) within this of a snapped brink is that snapped fall.
+// The freeze rule: a face (or fall record) within this of a snapped brink is that snapped fall.
 constexpr double SNAP_NEAR_M = 1.5;
 // The look-ahead: twice the half width, clamped.
 constexpr double SNAP_AHEAD_MIN_M = 1.5;
@@ -360,7 +314,7 @@ bool snap_ledge(double bx, double bz, double hx, double hz, double hw, const Gri
 	return true;
 }
 
-// Rule SNAP_EDGE: the brink moved along the ledge's edge line to the point nearest pen point (px, pz):
+// The edge rule: the brink moved along the ledge's edge line to the point nearest pen point (px, pz):
 // from it straight across the edge (along f's F) to where the ground stands at f's brink level. Keeps
 // f when the march finds no edge, the point is past SNAP_EDGE_SLIDE_M, or the ledge there is no fall.
 void snap_edge(SnapFall &f, double px, double pz, double hw, const Grid &g, const float *H0, std::vector<double> &rx,
@@ -472,10 +426,9 @@ void snap_curve(std::vector<float> &pts, double px, double pz, double tx, double
 	}
 }
 
-// Rebuilds r.l from the pen's points around every snapped fall (see g_snap). Returns whether any fell.
+// Rebuilds r.l from the pen's points around every snapped fall. Returns whether any fell.
 bool snap_line(River &r, const Grid &g, const float *H0) {
 	const int count = int(r.raw.size() / 2);
-	const int flags = g_snap.load();
 	r.snaps.clear();
 	if (count < 2) {
 		return false;
@@ -514,21 +467,20 @@ bool snap_line(River &r, const Grid &g, const float *H0) {
 			if (!snap_at(a, k, r.hw, g, H0, r.rx, r.rz, f)) {
 				continue;
 			}
-			// Rule SNAP_POOL: the same ledge crossed again (its brink near an earlier one) is no new fall.
+			// The pool rule: the same ledge crossed again (its brink near an earlier one) is no new fall.
 			bool again = false;
 			for (const SnapRec &o : r.snaps) {
-				again = again || ((flags & SNAP_POOL) && std::hypot(f.bx - o.bx, f.bz - o.bz) < SNAP_REUSE_M);
+				again = again || std::hypot(f.bx - o.bx, f.bz - o.bz) < SNAP_REUSE_M;
 			}
 			if (!again) {
 				break;
 			}
 			f = SnapFall();
 		}
-		if (f.k >= 0 && (flags & SNAP_EDGE)) {
-			// Rule SNAP_EDGE: the brink is the edge point nearest the deciding pen point, pinned there.
-			// Card river-snap3: river-snap2 followed the pen's last settled point until it crossed, so
-			// the brink slid along the edge while the pen walked the brink (0.33 m on perp); the
-			// deciding point never moves once settled, so neither does the brink.
+		if (f.k >= 0) {
+			// The edge rule: the brink is the edge point nearest the deciding pen point, pinned there.
+			// The deciding point never moves once settled, so neither does the brink; following the
+			// pen's last settled point instead slid the brink 0.33 m along the edge on the perp film.
 			snap_edge(f, a.x[f.k], a.z[f.k], r.hw, g, H0, r.rx, r.rz);
 		}
 		if (f.k < 0) {
@@ -557,28 +509,17 @@ bool snap_line(River &r, const Grid &g, const float *H0) {
 			pts.push_back(float(f.bx + f.fx * s));
 			pts.push_back(float(f.bz + f.fz * s));
 		}
-		double ex = f.bx + f.fx * f.flat, ez = f.bz + f.fz * f.flat;
-		double clear = SNAP_POOL_HW * r.hw;
-		if (flags & SNAP_EXIT) {
-			// Rule SNAP_EXIT: a fixed straight exit along F before the lower river follows the pen.
-			const double exit = std::max(SNAP_EXIT_HW * r.hw, SNAP_EXIT_MIN_M);
-			for (double s = RIVER_DS; s < exit + eps; s += RIVER_DS) {
-				pts.push_back(float(ex + f.fx * s));
-				pts.push_back(float(ez + f.fz * s));
-			}
-			ex += f.fx * exit;
-			ez += f.fz * exit;
-			clear = r.hw;
-		}
+		const double ex = f.bx + f.fx * f.flat, ez = f.bz + f.fz * f.flat;
+		const double clear = SNAP_POOL_HW * r.hw;
 		// The lower river: from the first pen point on the lower ground that stands clear of the pool
-		// out from the cliff (along F). Round 1 took the first one clear of the pool in any direction:
-		// on c the pen came down beside the fall, so the lower river ran back along the cliff's toe and
-		// its bank cut a dark gash into the face beside the curtain, with a wide pool along the base.
-		// Rule SNAP_FREEZE: only a point whose smoothed place and tangent no later pen point moves.
+		// out from the cliff (along F). The first one clear of the pool in any direction would let a pen
+		// that came down beside the fall run the lower river back along the cliff's toe, its bank
+		// cutting a dark gash into the face beside the curtain, with a wide pool along the base.
+		// The freeze rule: only a point whose smoothed place and tangent no later pen point moves.
 		int j1 = -1;
 		bool low = false;
 		for (int j = f.k + 1; j < n; j++) {
-			if ((flags & SNAP_FREEZE) && (j + 1 >= n || a.s[j + 1] + PROFILE_SMOOTH_M > settled + eps)) {
+			if (j + 1 >= n || a.s[j + 1] + PROFILE_SMOOTH_M > settled + eps) {
 				break;
 			}
 			low = low || ground(a.x[j], a.z[j]) <= f.foot + SNAP_LOWER_M;
@@ -615,10 +556,7 @@ bool snap_line(River &r, const Grid &g, const float *H0) {
 }
 
 void profile_shape(River &r, const Grid &g, const float *H0) {
-	r.snaps.clear();
-	if (g_snap.load()) {
-		snap_line(r, g, H0);
-	}
+	snap_line(r, g, H0);
 	const Line &l = r.l;
 	const int n = l.n();
 	if (n < 3) {
@@ -709,12 +647,10 @@ void profile_shape(River &r, const Grid &g, const float *H0) {
 		const double pour = std::max(smoothstep(0.0, POUR_M, l.s[n - 1] - sb),
 				l.s[n - 1] > sb ? smoothstep(0.0, POUR_DROP_SHARE * std::max(ledge, 0.1), tip_drop) : 0.0);
 		double gate = smoothstep(GATE0_M, GATE1_M, gtop - BRINK_DROP_M - low) * pour;
-		// Rule SNAP_FREEZE: a snapped fall's face is whole from its decision on (no pen gate, which moved
-		// with the pen's tip down the run while held).
-		if (g_snap.load() & SNAP_FREEZE) {
-			for (const SnapRec &sr : r.snaps) {
-				gate = std::hypot(bx - sr.bx, bz - sr.bz) < SNAP_NEAR_M ? 1.0 : gate;
-			}
+		// The freeze rule: a snapped fall's face is whole from its decision on (no pen gate, which would
+		// move with the pen's tip down the run while held).
+		for (const SnapRec &sr : r.snaps) {
+			gate = std::hypot(bx - sr.bx, bz - sr.bz) < SNAP_NEAR_M ? 1.0 : gate;
 		}
 		const double w = lw * gw * gate;
 		// Card river-front: the line past the brink runs down the face by the ledge's own weight (lw gw,
@@ -807,13 +743,9 @@ void profile_shape(River &r, const Grid &g, const float *H0) {
 void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_level) {
 	const Line &l = r.l;
 	const int n = l.n();
-	const int snap = r.snaps.empty() ? 0 : g_snap.load();
 	r.profile = true;
 	r.falls.clear();
 	r.fill.clear();
-	r.ahead_used = false;
-	r.face_held = false;
-	r.flow_extended = false;
 	// The running minimum of the ground under the line, less the freeboard (and never under a
 	// receiver's level: the river joins it).
 	// First the ground profile CLOSED over GAP_M (a max over a window, then a min over a window: a
@@ -1043,15 +975,13 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 		f.lip = l.s[b - 1] + (l.s[b] - l.s[b - 1]) * u;
 		f.weight = peak;
 		fall_level(1.0, top, bottom, r.depth, &f.run);
-		// Rule SNAP_FREEZE: a snapped fall's record stands at its template's brink, facing its F.
-		if (snap & SNAP_FREEZE) {
-			for (const SnapRec &sr : r.snaps) {
-				if (std::hypot(f.x - sr.bx, f.z - sr.bz) < SNAP_NEAR_M) {
-					f.x = sr.bx;
-					f.z = sr.bz;
-					f.tx = sr.fx;
-					f.tz = sr.fz;
-				}
+		// The freeze rule: a snapped fall's record stands at its template's brink, facing its F.
+		for (const SnapRec &sr : r.snaps) {
+			if (std::hypot(f.x - sr.bx, f.z - sr.bz) < SNAP_NEAR_M) {
+				f.x = sr.bx;
+				f.z = sr.bz;
+				f.tx = sr.fx;
+				f.tz = sr.fz;
 			}
 		}
 		r.falls.push_back(f);
@@ -1064,14 +994,12 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 		const double c = f.lip + 0.5 * f.run + POOL_FOOT_M;
 		double run = POOL_RUN_M + POOL_RUN_PER_DROP * d;
 		double weight = f.weight, wide = POOL_WIDEN * r.hw;
-		if (snap & SNAP_POOL) {
-			// Rule SNAP_POOL: a snapped fall's pool is whole and sized by its drop and the river's width.
-			for (const SnapRec &sr : r.snaps) {
-				if (std::hypot(f.x - sr.bx, f.z - sr.bz) < SNAP_NEAR_M) {
-					weight = 1.0;
-					run = std::max(POOL_RUN_M, 1.5 * r.hw) + POOL_RUN_PER_DROP * d;
-					wide = std::clamp(0.5 * r.hw + 0.25 * d, 0.5, 1.5);
-				}
+		// The pool rule: a snapped fall's pool is whole and sized by its drop and the river's width.
+		for (const SnapRec &sr : r.snaps) {
+			if (std::hypot(f.x - sr.bx, f.z - sr.bz) < SNAP_NEAR_M) {
+				weight = 1.0;
+				run = std::max(POOL_RUN_M, 1.5 * r.hw) + POOL_RUN_PER_DROP * d;
+				wide = std::clamp(0.5 * r.hw + 0.25 * d, 0.5, 1.5);
 			}
 		}
 		const double deep = std::clamp(PLUNGE_PER_DROP * d, PLUNGE_MIN_M, PLUNGE_MAX_M);
