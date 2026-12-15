@@ -41,7 +41,7 @@ const SHADE_MIN := 0.55
 const HORIZON := 0.46
 const RIDGE := 0.1
 ## The ground's least OKHSL saturation and its lightness band: a forest floor's dull tan and
-## a dark grass both lift into a luminous ground (the painterly verdict: never gray or muddy).
+## a dark grass both lift into a luminous ground (painterly: never gray or muddy).
 const GROUND_SATURATION := 0.5
 const GROUND_LIGHTNESS := Vector2(0.6, 0.7)
 ## How far the far ridge and the ground at the horizon fade into the low sky's haze, and how
@@ -66,7 +66,7 @@ static var _means := {}
 ## "ground_surface") at `size` px square. A biome whose thumbnail cannot be read falls back
 ## to the plain palette thumbnail. `deferred` paints in a later frame: the picture is a
 ## placeholder of the same size that repaints itself within that frame's budget (SurfaceWait;
-## the authoring panel's tiles, cards authbake and coldopen).
+## the authoring panel's tiles).
 static func of(
 	biome: Dictionary, size: int, root: String = PaletteLibrary.DEFAULT_ROOT, deferred := false
 ) -> Texture2D:
@@ -114,7 +114,7 @@ static func _square(biome: Dictionary, size: int, root: String) -> Image:
 ## the whole strip, the assets in its middle, the corners rounded. A biome whose thumbnail
 ## cannot be read paints its ground alone. `deferred` paints it in a later frame over a
 ## placeholder, as of() does (the new-map dialog: its ten strips took about 0.4 s of its first
-## frame, card coldopen).
+## frame).
 static func strip(
 	biome: Dictionary,
 	size: Vector2i,
@@ -168,7 +168,7 @@ static func bare_strip(
 ## The texture of the picture `paint` (func() -> Image) makes, `size` px, cached as `key`: painted
 ## now, or when `deferred` a placeholder (the low sky, the corners rounded) that SurfaceWait.later
 ## repaints, the picture cached once painted (a placeholder never is: a headless renderer drops
-## set_image, and a later caller must get the picture). A placeholder nothing shows any more (its
+## set_image, and a later caller must get the picture). A placeholder nothing shows anymore (its
 ## dialog closed first, perhaps with its library) is not painted.
 static func _painted(key: String, paint: Callable, size: Vector2i, deferred: bool) -> Texture2D:
 	if not deferred:
@@ -314,8 +314,8 @@ static func _studio(root: String, relative: String, side: int) -> Image:
 
 ## The mean color of the image at `relative` under palette `root` (alpha 0 when there is none),
 ## cached. A library surface's albedo is its decoded file (SurfaceStore.picture_image), never a
-## bake: the new-map dialog's strips baked their nine ground albedos in its first frame, about
-## 2 s on a cold cache (card coldopen).
+## bake: baking the new-map dialog's nine ground albedos in its first frame took about
+## 2 s on a cold cache.
 static func _mean(root: String, relative: String) -> Color:
 	var key := "%s|%s" % [root, relative]
 	if _means.has(key):

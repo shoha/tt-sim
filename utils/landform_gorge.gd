@@ -1,7 +1,7 @@
 class_name LandformGorge
 extends RefCounted
 
-## The Gorge starting landform (P5-2; see StartingLandform and LandformRecipes for the frame
+## The Gorge starting landform (see StartingLandform and LandformRecipes for the frame
 ## every recipe shares). A ravine one or two tiers deep (TWO_TIERS_CHANCE; two only on a map
 ## TWO_TIERS_MIN_EXTENT_M wide, 150 ft and up) winding across the map: its axis is one of the
 ## six headings off the camera's diagonal (HEADINGS: the ravine crosses the view, so its
@@ -27,12 +27,12 @@ extends RefCounted
 ## (SECOND_BEND_GROWTH). Two tiers need the shorter side TWO_TIERS_MIN_EXTENT_M wide.
 
 const TWO_TIERS_CHANCE := 0.5
-## Two tiers only on a map at least this wide on its shorter side (150 ft; P5-4): on a 100 ft
+## Two tiers only on a map at least this wide on its shorter side (150 ft): on a 100 ft
 ## map a two-tier ravine's walls and floor took half the ground.
 const TWO_TIERS_MIN_EXTENT_M := 45.0
 ## The heading indices (45 degree steps from +x) the frame draws from: every heading but
-## the two along the camera's diagonal, 45 and 225 degrees (StartingLandform.VIEW; P5-4, see
-## the header). The axis heads 0 / 90 / 180 / 270 cross the view at 45 degrees, 135 / 315
+## the two along the camera's diagonal, 45 and 225 degrees (StartingLandform.VIEW; see the
+## header). The axis heads 0 / 90 / 180 / 270 cross the view at 45 degrees, 135 / 315
 ## square on.
 const HEADINGS: Array[int] = [0, 2, 3, 4, 6, 7]
 ## A wide map's axis is the seed's own (LandformGrowth.own_axis) within this many degrees
@@ -51,7 +51,7 @@ const ARCH_CHANCE := 0.4
 ## of the half extent).
 const FLOOR_M := Vector2(6.0, 9.0)
 ## A two-tier ravine's floor is this much wider: the camera's 21.6 degree pitch hides
-## 7.6 m of floor behind the near rim of a 3 m wall (P5-2 look: a 6 m floor never showed).
+## 7.6 m of floor behind the near rim of a 3 m wall (a 6 m floor would never show).
 const TWO_TIER_FLOOR_EXTRA_M := 3.0
 const FALL_M := 1.5
 const OFFSET_SHARE := 0.15
@@ -65,9 +65,9 @@ const STREAM_SPACING_M := 3.0
 const STREAM_WOBBLE_SHARE := 0.2
 ## The stream runs this share of the floor's half-width toward the far wall (the wall on the
 ## StartingLandform.VIEW side of the axis) where the ravine runs across the view, so the
-## near rim does not hide it (see above); along the view it stays in the middle. 0.7 since
-## P5-4 (0.45 left it under the near rim's shadow in a two-tier ravine); the wobble share
-## keeps it off the wall's toe.
+## near rim does not hide it (see above); along the view it stays in the middle. 0.7: at 0.45
+## it sits under the near rim's shadow in a two-tier ravine; the wobble share keeps it off the
+## wall's toe.
 const STREAM_FAR_SHARE := 0.7
 ## The walls are put back (StartingLandform.restore_outside) beyond the stream's half-width,
 ## its bank and this much more.
@@ -230,8 +230,8 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 ## turned heading is never along the view, so it stays among HEADINGS), the second bend lies
 ## its share of the long half extent on, and the runs reach the far ends; a wide one lays the
 ## axis along `seed_value`'s own within WIDE_SPREAD_DEG, run the way the drawn heading
-## points (LandformGrowth.heading_of; 2026-10-10: the frame's draw gave seeds 4 and 5 the same
-## 315, and seeds 1 and 2 the one line, 90 and 270, at 200 and 250 ft).
+## points (LandformGrowth.heading_of; the frame's draw gave seeds 4 and 5 the same 315, and
+## seeds 1 and 2 the one line, 90 and 270, at 200 and 250 ft).
 static func gorge_frame(
 	half: float,
 	two_bends: bool,

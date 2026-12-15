@@ -11,8 +11,8 @@ extends RefCounted
 const STONE_RECIPE := "res://procgen/recipes/stone_wall.json"
 const FENCE_RECIPE := "res://procgen/recipes/wood_fence.json"
 const STREET_ROW_RECIPE := "res://procgen/recipes/street_row.json"
-## What a row's seed has counted its kind as since before the building kind was removed (S8):
-## kept so existing streets keep their buildings.
+## What a row's seed counts its kind as (the value of the former building kind): kept so
+## existing streets keep their buildings.
 const ROW_SEED_KIND := 3
 ## The ground under a wall is sampled this far apart (meters) along its line for its cache key.
 const KEY_STEP_M := 0.5
@@ -27,8 +27,8 @@ const ROOF_PART := "roof"
 ## The key of a street's other surfaces in a wall's parts: [{"kind", "roof" (bool), "arrays"}] for
 ## what the species' building styles draw beyond stone, masonry, wood and glass (plaster, adobe,
 ## brick, log and boards walls; tile, slate, shingle, thatch and turf roofs), each with its own
-## material (StructureMaterials). Without them a pueblo, canal, Tudor or minka street drew only
-## its windows and roofs (batch_c, 2026-10-30).
+## material (StructureMaterials). Without them a pueblo, canal, Tudor or minka street would draw
+## only its windows and roofs.
 const EXTRA_PART := "extra"
 ## The kinds a wall's parts hold under their own key (the others go to EXTRA_PART).
 const OWN_KINDS: Array[String] = ["stone", "masonry", "wood", "glass"]
@@ -220,7 +220,7 @@ static func snow_tops_of(manner: Array, dropped: Dictionary) -> Array:
 	return out
 
 
-## A street's surfaces in `parts`, painted like a Structure (card S6): the roofs split off the
+## A street's surfaces in `parts`, painted like a Structure: the roofs split off the
 ## planks into "roof" (found from each vertex's provenance path), and each lot given its own roof
 ## tile color and wall lean (StructurePaint), so a street and a structure wear one look. A lot
 ## that carries a `palette` (ProcgenRow.lot_palette, drawn from its species) is painted from it:
@@ -240,7 +240,7 @@ static func _row_surfaces(
 		)
 	var roles := PackedStringArray()
 	# The same with a door's pieces (StructureLook.DOOR) apart, for every kind but glass: a door in
-	# the glass kind (an older procgen) stays with the panes, as it always was.
+	# the glass kind (an older procgen) stays with the panes.
 	var door_roles := PackedStringArray()
 	var groups := PackedInt32Array()
 	var lots := {}
@@ -286,7 +286,7 @@ static func _row_surfaces(
 						flags[v].y = (ledges as PackedVector2Array)[v].y
 				arrays[Mesh.ARRAY_TEX_UV2] = flags
 		elif door:
-			# A door's painted wood and metal handle (card streetdoors), drawn as a structure's.
+			# A door's painted wood and metal handle, drawn as a structure's.
 			extra.append({"kind": kind, "roof": false, "door": true, "arrays": mesh.arrays})
 		else:
 			extra.append({"kind": kind, "roof": roof, "arrays": mesh.arrays})

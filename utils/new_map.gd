@@ -23,7 +23,7 @@ const FEET_PER_CELL := 5.0
 ## builder's whole-map view stays near the 200 ft one's cost; past it the New map screen
 ## says the map is big (it plays the same at the table, but opens, saves and shows whole
 ## more slowly while built); MAX_FT is the document format's limit (MapDocument
-## MAX_SIZE_CELLS squares), where the field stops. Size probe, 2026-10-09.
+## MAX_SIZE_CELLS squares), where the field stops.
 const RECOMMENDED_MAX_FT := 250
 const MAX_FT := MapDocument.MAX_SIZE_CELLS * 5
 const MIN_FT := MapDocument.MIN_SIZE_CELLS * 5
@@ -56,17 +56,17 @@ const COVER_FEATURE_GROWTH := 0.5
 const CLEARING_INNER := 0.55
 const CLEARING_OPEN_SHARE := 0.5
 const CLEARING_WARP := 0.25
-## The cover's feather at the map edge (2026-10-09; play shows the whole map, and a
-## grassland's tall grass stopped dead along it in a straight line): the cover thins to none
+## The cover's feather at the map edge (play shows the whole map, and a grassland's tall
+## grass would stop dead along it in a straight line): the cover thins to none
 ## over EDGE_FEATHER_SHARE of the shorter half extent inside the edge (within
 ## EDGE_FEATHER_MIN_M..EDGE_FEATHER_MAX_M), the band's depth pushed in and out by
 ## EDGE_FEATHER_WOBBLE by the cover noise read at twice its feature size (EDGE_WOBBLE_OFFSET
 ## away), so the scatter ends in a ragged fringe that runs out onto the skirt's bare ground.
 ## Trees answer the density late (ScatterPlan.DENSITY_RESPONSE), so the groves keep their
-## edge and the ground cover thins first. A quarter of the half extent (8-12 m from 200 ft)
-## since round 3: at a tenth (2-6 m) the forest ran almost to the edge and stopped on a thin
-## brown rim; the band is greened (LandformPlacement.paint_sparse) and the ground accents
-## shrink away in it (the ground shader's accent_edge_m).
+## edge and the ground cover thins first. A quarter of the half extent (8-12 m from 200 ft):
+## at a tenth (2-6 m) the forest runs almost to the edge and stops on a thin brown rim; the
+## band is greened (LandformPlacement.paint_sparse) and the ground accents shrink away in it
+## (the ground shader's accent_edge_m).
 const EDGE_FEATHER_SHARE := 0.25
 const EDGE_FEATHER_MIN_M := 3.0
 const EDGE_FEATHER_MAX_M := 12.0
@@ -164,7 +164,7 @@ static func create(
 ## The ground-layer surfaces a map made from `spec` (from_spec's keys) binds, known before its
 ## recipe runs: AuthoredTerrain.layer_surfaces of a stand-in with create()'s base surface and
 ## biome and no water (what the recipe paints or carves is asked for once it has run). An open
-## starts baking them while the recipe runs on its worker (card authbake). Empty for the biome
+## starts baking them while the recipe runs on its worker. Empty for the biome
 ## designer's proving ground.
 static func planned_surfaces(
 	spec: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT
@@ -223,7 +223,7 @@ static func opening_status(spec: Dictionary) -> String:
 ## landform's stage): the groves still grow toward the map's edges, so a stage near one
 ## side simply shifts the glade there. A landform may shape the glade instead (`glade`, the
 ## recipe's {"line": PackedVector2Array, "half_width", "rise", and optionally "near",
-## "near_open", "near_edge"}; P5-7, the Valley's floor): the glade is then the ground within
+## "near_open", "near_edge"}; the Valley's floor): the glade is then the ground within
 ## `half_width` of the line, the groves come back over the next `rise` meters, and the bank
 ## facing the camera stays thinner (glade_density). `clearings` ([{"at", "radius"}], a big
 ## or long map's meadows and tarn shores, LandformGrowth) open more ground
@@ -287,7 +287,7 @@ static func starting_density(world: Vector2, half: Vector2, noise_value: float) 
 	return _cover_value(smoothstep(COVER_GLADE_RADIUS, COVER_EDGE_RADIUS, reach), noise_value)
 
 
-## The starting cover density (0..1) of a line glade (P5-7) at `distance` meters from its
+## The starting cover density (0..1) of a line glade at `distance` meters from its
 ## line: the glade's density within `half_width`, rising over the next `rise` meters to
 ## `edge_max` of the way to the groves' density (1: the groves'), plus the cover noise
 ## (-1..1). Pure.
@@ -306,7 +306,7 @@ static func line_density(
 ## `near_edge` of their density, each in proportion to how squarely the bank
 ## faces `near` (fully from GLADE_NEAR_FULL_DOT on, so a bank 45 degrees off the camera
 ## counts whole), so trees on the camera-side slope do not stand between the camera and the
-## glade (P5-7, the Valley's near bank). Pure.
+## glade (the Valley's near bank). Pure.
 static func glade_density(world: Vector2, glade: Dictionary, noise_value: float) -> float:
 	var line: PackedVector2Array = glade.line
 	var near_at := StartingLandform.nearest_on(line, world)

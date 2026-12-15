@@ -1,8 +1,8 @@
 class_name VillageBridges
 extends RefCounted
 
-## Where a dressed street crosses water, and the bridge a village lays there (villages phase 3,
-## topic bridges; docs/systems/villages.md section 12). Pure: the document in, plain crossings out.
+## Where a dressed street crosses water, and the bridge a village lays there
+## (docs/systems/villages.md section 12). Pure: the document in, plain crossings out.
 ##
 ## The model. A street is a polyline (a row Wall). Walked every STEP_M along its arc, its samples
 ## are wet or dry (`WaterGeometry.is_wet_at`); wet samples separated by a dry gap under JOIN_GAP_M

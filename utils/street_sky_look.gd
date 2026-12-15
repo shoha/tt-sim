@@ -14,10 +14,10 @@ extends RefCounted
 ## look is found by the longest table key the id starts with. A map without a biome (or one this
 ## table does not know) gets DEFAULT.
 
-## Depth fog in the eye view, meters: the nearest it ever begins and ends (owner verdict,
-## 2026-11-02: 25 to 85 m). The fog is scaled to the map (fog_range): it begins and ends further
-## out as the map's far side does, so a small valley keeps its own detail clear and a large map is
-## hazed only toward its far edge, where the ground melts into the ridge foot.
+## Depth fog in the eye view, meters: the nearest it ever begins and ends (25 to 85 m). The fog is
+## scaled to the map (fog_range): it begins and ends further out as the map's far side does, so a
+## small valley keeps its own detail clear and a large map is hazed only toward its far edge,
+## where the ground melts into the ridge foot.
 const FOG_BEGIN_M := 25.0
 const FOG_END_M := 85.0
 const FOG_CURVE := 1.0
@@ -30,7 +30,7 @@ const FOG_END_REACH := 1.5
 ## the test that keeps them in step): banks from CLOUD_MIN_DEG up by CLOUD_SPAN_DEG, the high
 ## cloudlets from CLOUD2_MIN_DEG up by CLOUD2_SPAN_DEG. The cloudlets are drawn under the banks, so
 ## their lowest base must not lie below the banks' highest: a cloudlet based a little under a
-## bank's flat base shows only a hard thin ribbon of itself beneath the bank (card eyeclouds).
+## bank's flat base shows only a hard thin ribbon of itself beneath the bank.
 const CLOUD_MIN_DEG := 8.0
 const CLOUD_SPAN_DEG := 18.0
 const CLOUD2_MIN_DEG := 26.0
@@ -38,7 +38,7 @@ const CLOUD2_SPAN_DEG := 16.0
 
 const DEFAULT := "default"
 
-## Keys every look must carry (the card's "about 11 numbers").
+## Keys every look must carry (about 11 numbers).
 const REQUIRED_KEYS: Array[String] = [
 	"zenith_color",
 	"horizon_color",
@@ -310,7 +310,7 @@ static func map_reach(eye: Vector2, bounds: AABB) -> float:
 
 ## The depth fog's begin (x) and end (y) in meters for an eye whose reach is `reach` (map_reach):
 ## FOG_BEGIN_REACH and FOG_END_REACH of the reach, never nearer than FOG_BEGIN_M and FOG_END_M,
-## and the end always at least the old 60 m ramp past the begin.
+## and the end always at least FOG_END_M - FOG_BEGIN_M (60 m) past the begin.
 static func fog_range(reach: float) -> Vector2:
 	var begin := maxf(FOG_BEGIN_M, reach * FOG_BEGIN_REACH)
 	var end := maxf(maxf(FOG_END_M, reach * FOG_END_REACH), begin + (FOG_END_M - FOG_BEGIN_M))

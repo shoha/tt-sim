@@ -3,9 +3,8 @@ extends RefCounted
 
 ## A line drawn on the ground, captured and shaped: what a press, a drag and a release become
 ## when a brush draws a line instead of painting dabs (the Water tool's river, the Fire tool's
-## Line, Start a fire's path). Lifted out of WaterBrush (card F5), which still calls it, so
-## every line shape records, ends and smooths the same way. Pure: world XZ points in, points
-## out.
+## Line, Start a fire's path). WaterBrush calls it too, so every line shape records, ends and
+## smooths the same way. Pure: world XZ points in, points out.
 ##
 ## Capture. While the pointer drags, decimate() records its ground point once it lies a
 ## spacing from the last (DECIMATE_M for a river); with_tip() ends the line at the release
@@ -16,8 +15,7 @@ extends RefCounted
 ## Laying. resample() spaces a line evenly by arc length (at most a number of points, at least
 ## a spacing apart), so what a line lays depends on its shape, never on how fast or how
 ## finely it was drawn; capped() cuts a line at a length (Start a fire's path stops growing at
-## MAX_LENGTH_M, about a 200 ft map's width). Design:
-## docs/plans/2026-10-11-fire-features/design.md sections 2 and 3c.
+## MAX_LENGTH_M, about a 200 ft map's width).
 
 ## A point is recorded once the pointer's ground point lies this far (meters) from the last.
 const DECIMATE_M := 0.6
@@ -48,10 +46,10 @@ static func smooth_line(points: PackedVector2Array) -> PackedVector2Array:
 
 
 ## The recorded line `points` ended at the pointer's last point `tip` (Vector2.INF: none):
-## decimation records a point only `spacing` from the last, so the release point itself was
+## decimation records a point only `spacing` from the last, so the release point itself is
 ## usually dropped, up to `spacing` plus a frame's travel short of where the author let go
-## (P6-3: an ankle stream released 0.36 m inside the map edge ended over 1 m inside it and got
-## no exit). A tip closer than half the spacing replaces the last point instead of crowding
+## (an ankle stream released 0.36 m inside the map edge ends over 1 m inside it and gets no
+## exit). A tip closer than half the spacing replaces the last point instead of crowding
 ## it.
 static func with_tip(
 	points: PackedVector2Array, tip: Vector2, spacing: float

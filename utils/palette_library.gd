@@ -6,12 +6,12 @@ extends RefCounted
 ## docs/ASSET_PIPELINE.md section 9; read it before changing anything here, since the consumer
 ## owns that contract.
 ##
-## Since step S10 (2026-10-25) the palette at DEFAULT_ROOT is not a folder: it is whatever
-## LibraryRegistry serves (the official libraries under res://libraries, led by `core`, the
-## user's, the developer override), compiled and laid into this cache on first use. DEFAULT_ROOT
-## is only the name of that served palette (the cache key and the `root` parameter every caller
-## already passes); a palette.json under any other root is read from disk as before, which is how
-## tests build palettes on the fly.
+## The palette at DEFAULT_ROOT is not a folder: it is whatever LibraryRegistry serves (the
+## official libraries under res://libraries, led by `core`, the user's, the developer
+## override), compiled and laid into this cache on first use. DEFAULT_ROOT is only the name of
+## that served palette (the cache key and the `root` parameter every caller passes); a
+## palette.json under any other root is read from disk, which is how tests build palettes on
+## the fly.
 ##
 ## Everything read from palette.json is validated as untrusted input even though the
 ## palette ships with the game: the same rules will read authored map documents that
@@ -163,7 +163,7 @@ static func palette_version(root: String = DEFAULT_ROOT) -> String:
 ## WATER_SURFACE_DEFAULTS) or are "" (keep the ground). ground_accents is an Array of
 ## {surface, coverage, scale_m} in priority order (role-ground surfaces other than the
 ## biome's ground; coverage 0..1, scale_m > 0), path_surfaces an Array[String] of role-built
-## surfaces; both [] when the palette lists none (a palette from before 2026-09-27).
+## surfaces; both [] when the palette lists none (an older palette without those lists).
 static func biomes(root: String = DEFAULT_ROOT) -> Array[Dictionary]:
 	var copies: Array[Dictionary] = []
 	for entry in get_palette(root)["biomes"]:
@@ -262,7 +262,7 @@ static func asset(asset_id: String, root: String = DEFAULT_ROOT) -> Dictionary:
 ## The mesh is a fresh duplicate on every call. WindFoliage.apply_material replaces a
 ## mesh's surface materials in place, so handing out the cached source would leave the
 ## first map load's wind overrides baked into every later one. A shallow
-## Mesh.duplicate() is enough: probed on a real treecube GLB (2026-09-26), the duplicate
+## Mesh.duplicate() is enough: probed on a real library GLB, the duplicate
 ## is a separate ArrayMesh with its own RID and its own surface-material slots (initially
 ## pointing at the same StandardMaterial3D objects), and apply_material on it leaves the
 ## source's surfaces as StandardMaterial3D. Vertex data is re-uploaded per duplicate,

@@ -1,8 +1,8 @@
 class_name MultiMeshCpu
 extends RefCounted
 
-## A MultiMesh whose instance data stays readable on the CPU (cards painter-terrain-edge,
-## painter-mm-readback; docs/PERFORMANCE.md "Never read a MultiMesh back on the main thread").
+## A MultiMesh whose instance data stays readable on the CPU (docs/PERFORMANCE.md "Never read a
+## MultiMesh back on the main thread").
 ##
 ## A MultiMesh given only a buffer keeps its instances on the GPU alone, so the first later read
 ## of it on the main thread (MultiMesh.buffer, get_instance_transform, get_instance_custom_data)

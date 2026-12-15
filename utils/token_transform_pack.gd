@@ -1,13 +1,13 @@
 class_name TokenTransformPack
 extends RefCounted
 
-## Token transforms packed into one message (topic perfaudit, card netspawn), and the dirty
-## set the host's reconciliation sends from.
+## Token transforms packed into one message, and the dirty set the host's reconciliation sends
+## from.
 ##
 ## Bytes: [u8 FORMAT][u16 count, little endian], then per token [u8 id length][network_id,
 ## UTF-8][9 x f32: position xyz, rotation xyz, scale xyz]: 37 B plus the id (about 57 B for a
 ## factory id such as "1762650000.123_45678"), against 128 B for one transform RPC with its
-## Variant arrays and 180 B per token in the old Variant batch. The receiver gets the
+## Variant arrays and 180 B per token in a Variant batch. The receiver gets the
 ## transform_batch_received shape back (to_batch()), so one client path applies both a drag's
 ## batch and a reconciliation.
 ##

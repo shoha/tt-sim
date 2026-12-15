@@ -9,7 +9,7 @@ extends RefCounted
 ## The pitch here is the same scalar as the orbit rig's (CameraRig): degrees the camera looks down
 ## from the horizon, so a negative pitch looks up.
 
-## The eye above the ground, meters at map scale 1 (owner verdict SL4, 2026-11-02).
+## The eye above the ground, meters at map scale 1.
 const EYE_HEIGHT_M := 1.6
 ## Walking speed in meters per second at map scale 1, and the multiplier while Shift is held.
 const WALK_SPEED := 5.0
@@ -27,10 +27,10 @@ const PITCH_MIN := -35.0
 const PITCH_MAX := 60.0
 ## The pitch the eye starts at when it is entered.
 const PITCH_ENTRY := 6.0
-## The eye foot stays this far inside the map's edge (owner verdict SL5).
+## The eye foot stays this far inside the map's edge.
 const BOUNDS_INSET_M := 1.5
 ## A ground ray flatter than this many degrees below the horizon is refused: terrain is not
-## ray-pickable and grazing rays miss (card eyeprobe, 2026-11-02: 6 degrees reached 15 m, 3 missed).
+## ray-pickable and grazing rays miss (measured: 6 degrees reached 15 m, 3 missed).
 const MIN_GROUND_RAY_DEG := 6.0
 ## Smoothing rates (1 / seconds of the time constant): the lens, the vertical follow, the glide.
 const LENS_RATE := 12.0

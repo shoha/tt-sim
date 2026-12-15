@@ -4,19 +4,18 @@ extends RefCounted
 ## The painted foliage light: how a tree's leaf material is chosen for it and how the sun
 ## reaches it. The model and contract are docs/ASSET_PIPELINE.md section 6 "Painted foliage
 ## light": treecube writes the glTF material extra {"tt_foliage_light": "painted"} on the leaf
-## material of its round 5 clump-style broadleaf trees and bushes (each clump's cards painted
+## material of its clump-style broadleaf trees and bushes (each clump's cards painted
 ## one flat tone, the clump's light carried by its normals) and of its pines' drooping roof
-## fronds (treecube 12fee28), and Godot keeps it as the
-## material's "extras" metadata through both the palette's editor import and a runtime
-## GLTFDocument load. WindFoliage.apply_material() builds such a surface's wind material on
-## the painted variant (shaders/wind_foliage_painted.gdshader, or its no-AA twin under
-## Antialiasing None) instead of the plain one; every other surface keeps today's shader. The
-## variant's terms and defaults live in wind_foliage_include.gdshaderinc's
+## fronds, and Godot keeps it as the material's "extras" metadata through both the palette's
+## editor import and a runtime GLTFDocument load. WindFoliage.apply_material() builds such a
+## surface's wind material on the painted variant (shaders/wind_foliage_painted.gdshader, or
+## its no-AA twin under Antialiasing None) instead of the plain one; every other surface keeps
+## the plain shader. The variant's terms and defaults live in wind_foliage_include.gdshaderinc's
 ## FOLIAGE_PAINTED_LIGHT blocks; no material sets them, except the shade floor: a painted
-## material may also carry {"tt_foliage_shade": [r, g, b]} (section 6 "Painted shade floor",
-## treecube 83d9e06), which shade_floor() validates as untrusted input and the wind material
-## takes as its own foliage_paint_shade. Each source material gets its own ShaderMaterial, so
-## two species with different floors keep them apart.
+## material may also carry {"tt_foliage_shade": [r, g, b]} (section 6 "Painted shade floor"),
+## which shade_floor() validates as untrusted input and the wind material takes as its own
+## foliage_paint_shade. Each source material gets its own ShaderMaterial, so two species with
+## different floors keep them apart.
 ##
 ## The variant's albedo ramp and ambient follow the sun through one global shader parameter,
 ## foliage_sun (project.godot [shader_globals]): the direction toward the sun and its weight.
@@ -44,20 +43,19 @@ const GLOBAL_SUN := &"foliage_sun"
 ## Published when no sun lights the map (sun off and no map light): straight up, weight 0.
 const NO_SUN := Vector4(0.0, 1.0, 0.0, 0.0)
 ## shadow_caster_push (meters) on a tree's alpha-scissor leaf cards, painted or not: at the
-## shader's 0.6 the small round 5 cards and the pines' needle cards still showed a fine shadow
-## stipple over their lit sides (treecube docs/looks/soft_crowns_probe.md, round 5). Costs a
-## bush some of its ground contact shadow.
+## shader's 0.6 the small clump cards and the pines' needle cards still showed a fine shadow
+## stipple over their lit sides. Costs a bush some of its ground contact shadow.
 const LEAF_SHADOW_PUSH := 2.0
 ## The sun's height (the up component of the direction toward it, about 30 degrees) from
 ## which it weighs fully. A low sun lights a crown's tops edge-on, so its sun term gives little
 ## more than the shade floor; its weight, and with it the cut to the cards' ambient, fades to
-## nothing at the horizon so a dusk crown keeps the ambient that carries it (2026-10-12 dusk
-## capture: at weight 0.47 and 4 degrees up the crowns read dark olive and muddy).
+## nothing at the horizon so a dusk crown keeps the ambient that carries it (at weight 0.47 and
+## 4 degrees up the crowns read dark olive and muddy).
 const SUN_HIGH := 0.5
 ## How far a painted flower's authored shade floor is pulled down to the painted shade's own
 ## luminance (SHADE_DEFAULT): 0 keeps the authored floor, 1 caps it there. Change this one number
 ## to retune. The core library's flowers author floors of luminance 0.3 to 0.45, against the
-## shader's 0.15, so a flower in a cast shadow barely darkened (card foliagefix, PERFORMANCE.md).
+## shader's 0.15, so a flower in a cast shadow barely darkened (docs/PERFORMANCE.md).
 const FLOWER_SHADE_STRENGTH := 0.65
 ## The shader's default foliage_paint_shade (wind_foliage_include.gdshaderinc), the deep green.
 const SHADE_DEFAULT := Vector3(0.065, 0.19, 0.1)

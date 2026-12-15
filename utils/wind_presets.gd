@@ -3,13 +3,13 @@ extends RefCounted
 
 ## The wind preset table (docs/systems/wind.md section 2.5). Presets are named stops on the
 ## one strength dial (WeatherSettings.wind_intensity, 0..1); between stops every column
-## interpolates linearly, the ripple eased so it fades in late. Start values, tuned in the
-## wind_a render round (docs/systems/wind.md "Phase (a) as built").
+## interpolates linearly, the ripple eased so it fades in late. The values are starting points
+## (docs/systems/wind.md "Phase (a) as built").
 
 ## The direction the wind blows toward when a level sets none, the one place it is defined:
-## toward (0.707, 0, -0.707), the direction the weather particles always used (owner,
-## 2026-10-30, wind_b: a lateral component, so rain slant and gusts read against the camera and
-## the plants). Radians on (x, z), 0 = +x, 90 degrees = +z.
+## toward (0.707, 0, -0.707), the direction the weather particles use (a lateral component, so
+## rain slant and gusts read against the camera and the plants). Radians on (x, z), 0 = +x,
+## 90 degrees = +z.
 const DEFAULT_DIR_ANGLE := -PI * 0.25
 
 ## Preset name -> its strength on the dial.
@@ -18,8 +18,8 @@ const STRENGTH := {"calm": 0.0, "breezy": 0.33, "windy": 0.66, "storm": 1.0}
 ## The presets in the order the Weather pane's chips show them.
 const PRESET_ORDER: Array[String] = ["calm", "breezy", "windy", "storm"]
 ## The word a preset's chip and tooltip say where it is not its key capitalized: the strongest
-## wind reads Gale, since Storm is a sky picture on the Sky card (critic r9 P3, one word one
-## thing). The key stays "storm" (Wind.set_preset callers; a level saves the strength, not a key).
+## wind reads Gale, since Storm is a sky picture on the Sky card (one word, one thing). The key
+## stays "storm" (Wind.set_preset callers; a level saves the strength, not a key).
 const WORDS := {"storm": "Gale"}
 ## How close a strength must be to a preset's stop for the chip to show as picked.
 const PRESET_TOLERANCE := 0.02

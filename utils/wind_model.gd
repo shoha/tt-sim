@@ -15,7 +15,7 @@ const RIPPLE_SPEED := 9.0
 ## The unix time the wind clock counts from (2026-01-01 00:00 UTC).
 const EPOCH_UNIX := 1767225600.0
 ## Gust amplitude of the calm preset; the shader scales a material's gust_strength by
-## gust_amp / CALM_GUST_AMP so calm is the look before the wind existed.
+## gust_amp / CALM_GUST_AMP so calm leaves a material's gust_strength as authored.
 const CALM_GUST_AMP := 0.35
 ## Shader cross-wind term and the second front's fixed phase offset.
 const CROSS_K := 0.25

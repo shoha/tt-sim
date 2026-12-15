@@ -12,16 +12,16 @@ class_name VersionGate
 ## here as pure static functions so they can be unit-tested without Steam or a peer.
 ##
 ## The network protocol. Development builds share one version string (every build of a
-## cycle is 0.4.2 until the release bump), so the version alone let two builds with
+## cycle is 0.4.2 until the release bump), so the version alone would let two builds with
 ## different wire formats into one room, where their RPCs fail or misread each other. PROTOCOL
 ## is compared beside the version, at both checks: bump it in any change that alters what
 ## goes over the wire (an RPC added, removed, renamed or with other arguments; a message
 ## layout such as TokenStateWire or TokenTransformPack; the meaning of a field). A build from
 ## before the number published none and reads as 0, which never matches.
 
-## The wire format this build speaks (see the header). 1 was everything before it (implicit,
-## never published); 2: perfaudit netspawn's token add, TokenStateWire chunks and packed
-## reconcile, and netverify's packed single drag transform.
+## The wire format this build speaks (see the header). 1 is the format before TokenStateWire
+## (implicit, never published); 2: the token add, TokenStateWire chunks, the packed reconcile
+## and the packed single drag transform.
 const PROTOCOL := 2
 
 ## Steam lobby data key the host publishes its version under.

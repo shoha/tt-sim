@@ -1,11 +1,10 @@
 class_name VillageCrops
 extends RefCounted
 
-## How a crop field looks (topic fields, round 5; docs/systems/villages.md section 11): the paint
-## strokes and plants VillageFields lays for a field of kind "crops". Round 4's dark peat furrows
-## under pale gold rows read as "a striped chocolate desert" (the user, 2026-10-31), so round 5
-## builds three genuinely different looks over a light warm earth and compares them at home zoom
-## (`LOOKS`, `look`):
+## How a crop field looks (docs/systems/villages.md section 11): the paint strokes and plants
+## VillageFields lays for a field of kind "crops". Dark peat furrows under pale gold rows read
+## as a striped chocolate desert, so the looks lie over a light warm earth, and three genuinely
+## different looks can be compared at home zoom (`LOOKS`, `look`):
 ##
 ## - rows: broad soft crop rows over the earth with narrow furrows between, low contrast; each
 ##   field one crop tone (young green, barley gold-green, ripe gold or a fallow plowed field).
@@ -15,10 +14,10 @@ extends RefCounted
 ##   a young crop on green), golden savanna grass (ripe wheat) or daisies on green (a flowering
 ##   buckwheat field).
 ##
-## Round 5's verdict (job `fields_crops`, sheet_crops): only the plants look reads as farmland at
-## home zoom; the painted looks read as sand discs (rows) or washed-out lawn and sand (patchwork),
-## the light earth winning over thin painted rows. The plants look is the default; the painted
-## looks stay behind the switch for the comparison job.
+## Only the plants look reads as farmland at home zoom; the painted looks read as sand discs
+## (rows) or washed-out lawn and sand (patchwork), the light earth winning over thin painted
+## rows. The plants look is the default; the painted looks stay behind the switch for the
+## comparison job.
 ##
 ## Neighboring fields take different tones: a field's tone comes from the cell of a CELL_M
 ## lattice its center falls in, colored so that cells touching on a side or a corner never share

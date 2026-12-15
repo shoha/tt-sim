@@ -1,16 +1,15 @@
 class_name StreetCrowding
 extends RefCounted
 
-## Whether a street's houses would stand in another street's (card painter-roof-round4; owner on
-## the guild test level, l51: "some buildings are colliding"). A street (a row wall) lays its lots
+## Whether a street's houses would stand in another street's. A street (a row wall) lays its lots
 ## on each side of its line, its setback plus a lot's depth out (5.5 to 7 m for the test species),
 ## so two streets drawn closer than their lots reach put houses through houses. WallEditor.plan
-## nudges such a new street (nudge(), card painter-roof-round5, owner on round 4's refusal: "Nudge
-## instead of refusing"): the whole line moves straight away from the street it crowds, square to
-## that street's nearest side, just far enough that the lots only touch, and the Street tool's
-## readout says it moved. Where the nudge would leave the map, lose houses to water, meet another
-## street or move it further than MAX_NUDGE_M (a line drawn on top of a street was meant somewhere
-## else), the street is refused with the reason (WallEditor.REFUSED_CROWDED and its kin).
+## nudges such a new street (nudge()) rather than refusing it: the whole line moves straight away
+## from the street it crowds, square to that street's nearest side, just far enough that the lots
+## only touch, and the Street tool's readout says it moved. Where the nudge would leave the map,
+## lose houses to water, meet another street or move it further than MAX_NUDGE_M (a line drawn on
+## top of a street was meant somewhere else), the street is refused with the reason
+## (WallEditor.REFUSED_CROWDED and its kin).
 ##
 ## The model. Each row's lots are the ones it stands (WallGeometry.row_lots, the recipe's own
 ## plan), four corners each; two lots of different rows crowd each other when their quads overlap

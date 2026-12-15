@@ -1,8 +1,8 @@
 class_name VillagePieceHome
 extends RefCounted
 
-## Pure: where a furnishing of a dressed village belongs, so a moved piece keeps to it (topic
-## villages5, docs/systems/villages.md section 14). A plaza's piece stays inside its plaza disc, a
+## Pure: where a furnishing of a dressed village belongs, so a moved piece keeps to it
+## (docs/systems/villages.md section 14). A plaza's piece stays inside its plaza disc, a
 ## lot's piece on its own lot, a street's piece on its street; a field's piece cannot be moved, and
 ## a piece whose home is gone (a pin whose lot was rebuilt away) keeps only the village's reach.
 ##

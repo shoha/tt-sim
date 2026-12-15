@@ -1,8 +1,8 @@
 class_name LandformPlacement
 extends RefCounted
 
-## Where a big map's extras stand and how its open ground is painted (LandformGrowth, split
-## out of it on 2026-10-09 along that seam).
+## Where a big map's extras stand and how its open ground is painted (the placement half of
+## LandformGrowth).
 ##
 ## The search (find_spot) draws seeded candidate spots for an extra and refuses any whose
 ## disc comes near what it must keep clear of (the stage, a crossing, the recipe's own
@@ -15,13 +15,13 @@ extends RefCounted
 ## The paint opens ground in the biome's meadow surface (meadow_surface: its grass accent,
 ## else its moss): paint_open over one feature (a meadow, a knoll's crown, a tarn's shore, a
 ## recipe's "open" discs and bands), and paint_sparse over the thin parts of every new map's
-## starting cover and its feathered edge. The 2026-10-09 looks found that from the whole-map
-## view the trees hide a big map's relief and what reads is water and open ground, and that
-## the forest floor between thin cover (a valley's camera-side slope, the uplands between
-## groves) and round the map's edge read as brown dirt, at 200 and 250 ft as much as at 320.
-## Sunlit ground under thin cover is grass, so paint_sparse greens it in a few bold,
-## soft-edged patches that follow the cover the seed drew, which also gives every seed's map
-## its own glades, and greens the edge band so the map fades out on grass.
+## starting cover and its feathered edge. From the whole-map view the trees hide a big map's
+## relief and what reads is water and open ground, and the forest floor between thin cover (a
+## valley's camera-side slope, the uplands between groves) and round the map's edge reads as
+## brown dirt, at 200 and 250 ft as much as at 320. Sunlit ground under thin cover is grass, so
+## paint_sparse greens it in a few bold, soft-edged patches that follow the cover the seed drew,
+## which also gives every seed's map its own glades, and greens the edge band so the map fades
+## out on grass.
 
 ## The search: candidate spots drawn per feature; how far the ground under a tarn or a knoll
 ## may range (meters, over three quarters of its radius); the preferred distance from the
@@ -50,9 +50,8 @@ const OPEN_WARP := 0.25
 ## SPARSE_SOFT either side of SPARSE_THRESHOLD. In the cover's own feather at the map edge
 ## (NewMap.edge_feather) the meadow takes the ground as the cover goes: whole where the
 ## feather keeps less than EDGE_GREEN_FULL of the cover, none from EDGE_GREEN_NONE, so the
-## edge itself is all meadow and the skirt continues it (TerrainSkirt.edge_surface). Judged
-## on the 2026-10-09 whole-map captures (round 3: at every size, not only on big maps; the
-## 200 and 250 ft forests read muddy brown without it).
+## edge itself is all meadow and the skirt continues it (TerrainSkirt.edge_surface). It applies
+## at every size, not only on big maps: the 200 and 250 ft forests read muddy brown without it.
 const SPARSE_STREAM := 0x5C3E9
 const SPARSE_FULL := 0.18
 const SPARSE_NONE := 0.45

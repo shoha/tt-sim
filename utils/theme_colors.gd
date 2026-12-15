@@ -1,8 +1,8 @@
 class_name ThemeColors
 extends RefCounted
 
-## The one color role table (docs/UI_TASTE.md C1), the mix's material (the UI mix build,
-## approved 2026-11-30; docs/THEME_GUIDE.md "Color roles"). Two layers:
+## The one color role table (docs/UI_TASTE.md C1), the mix's material (docs/THEME_GUIDE.md
+## "Color roles"). Two layers:
 ##
 ## - Tokens are the raw palette below (SHEET, PARCHMENT, INK, SUNFLOWER ...; the Painted
 ##   Table's PAPER, GLASS, CHALK, LAKE and PERSIMMON stay for the 3D tints and hand-drawn
@@ -52,7 +52,7 @@ const PAPER_EDGE := Color("#CDB68C")
 ## read as muddy khaki.
 const PAPER_TRACK := Color("#887A8E")
 
-# -- The mix's tokens (mock round 10b, mid_chrome.gd role table m2) --
+# -- The mix's tokens --
 ## The sheet: what stops play (settings, dialogs, the desk's panels).
 const SHEET := Color("#FFFBEF")
 ## The pebble: every control over play or the desk, and the in-play panels. Opaque, a step
@@ -63,9 +63,9 @@ const PARCHMENT := Color("#DBD0B3")
 ## (C6) and the soft words keep 4.5:1 on both (5.1 and 4.7).
 const PARCHMENT_HOVER := Color("#D5CAAC")
 const PARCHMENT_PRESS := Color("#CEC2A3")
-## A pebble pressed (UI mix card 2 round 3): a pebble's hover takes PARCHMENT_PRESS, a clear
-## step (the hover's 6 levels read as none), and its press this one deeper; ink keeps 6.7:1 on
-## it and the pebble's soft words 4.8.
+## A pebble pressed: a pebble's hover takes PARCHMENT_PRESS, a clear step (the hover's 6 levels
+## read as none), and its press this one deeper; ink keeps 6.7:1 on it and the pebble's soft
+## words 4.8.
 const PARCHMENT_DEEP := Color("#C4B897")
 ## Fields, settings cards, the room code field.
 const CARD_INSET := Color("#F1EBD9")
@@ -79,22 +79,21 @@ const INK_PRESS := Color("#1C2319")
 const INK_SOFT := Color("#475143")
 ## Captions on the pebble: a step darker than the sheet's (6.2:1 on parchment).
 const PEBBLE_SOFT := Color("#3F483B")
-## What cannot act, its words and glyphs, on every leaf and kind (UI mix card 2 round 4: the soft
-## inks lean green, G above R, and read cool gray on the cream): a warm soft ink at INK_SOFT's
-## lightness, R above G, 8.0:1 on the sheet and 5.4 on the parchment.
+## What cannot act, its words and glyphs, on every leaf and kind (the soft inks lean green, G
+## above R, and read cool gray on the cream): a warm soft ink at INK_SOFT's lightness, R above G,
+## 8.0:1 on the sheet and 5.4 on the parchment.
 const INK_OFF := Color("#574C42")
 ## INK_OFF on the parchment (the glass leaf): a step deeper, 7.5:1 (INK is 8.5), since the hollow
 ## controls' words there measured 3.6 to 4.1:1 at 720 from 5.4 nominal, and the read-only field's
 ## 4.4 from 7.0 (the small face's antialiasing). The hollow form, not the ink, says "off" there.
 const INK_OFF_DEEP := Color("#413830")
-## The info toast's glyph disc (round 4, the critic: a lake tint leaned from the cream at the
-## discs' lightness read gray, b* +1.6): a clear lake at CIELAB L* 83, b* -20, so it sits at its
-## siblings' lightness and reads blue.
+## The info toast's glyph disc (a lake tint leaned from the cream at the discs' lightness reads
+## gray, b* +1.6): a clear lake at CIELAB L* 83, b* -20, so it sits at its siblings' lightness
+## and reads blue.
 const LAKE_DISC := Color("#B2D2F4")
-## The glass leaf's raised fill (round 4, the critic: pebbles and tiles on the parchment were the
-## ground's own color, seen by rim and shadow alone): the parchment a clear step lighter, CIELAB
-## L* 89.9 against 83.6 (delta 6.3), so a pebble stands off a parchment ground and still sits a
-## step into the board's light.
+## The glass leaf's raised fill (a pebble or tile in the ground's own color is seen by rim and
+## shadow alone): the parchment a clear step lighter, CIELAB L* 89.9 against 83.6 (delta 6.3),
+## so a pebble stands off a parchment ground and still sits a step into the board's light.
 const PARCHMENT_RAISED := Color("#EAE2CB")
 ## The one bright fill per screen (Open a room with this map, Start play, Save, Done), ink
 ## words on it. Hover and press a step deeper at sunflower's OKLCH hue (linear light 0.91 and
@@ -103,12 +102,12 @@ const SUNFLOWER := Color("#F2B53A")
 const SUNFLOWER_HOVER := Color("#E8AD37")
 const SUNFLOWER_PRESS := Color("#D8A133")
 ## Unfilled slider and switch tracks, segment rims: 3:1 or more on every mix surface (4.4 on
-## the cards, 3.4 on the parchment). The plan's TRACK token, named apart from the TRACK role.
+## the cards, 3.4 on the parchment). The track token, named apart from the TRACK role.
 const TRACK_INK := Color("#766B57")
 ## The pebble's thin rim and small contact shadow, in the board's shade.
 const PEBBLE_SHADOW := Color("#24493C", 0.35)
-## Selected text in a field: ink's hue washed nearly to the sheet, ink on it 9.6:1 (lake's
-## tint left with the blue state marks, round 9).
+## Selected text in a field: ink's hue washed nearly to the sheet, ink on it 9.6:1 (no blue
+## state marks, so no lake tint).
 const INK_TINT := Color("#D6E0C6")
 ## The semantic marks are told apart by lightness as well as hue (ink at L* 20, brick and pine
 ## about 35, the warning amber 45) and each toast kind carries its own icon, so the four stay
@@ -117,17 +116,17 @@ const INK_TINT := Color("#D6E0C6")
 ## the hovered parchment; the bluer lean keeps it apart from ink for a deuteranope (17.2).
 const PINE := Color("#125C54")
 ## Danger words and icons: madder turned a step toward brick, 5.3:1 on the hovered parchment.
-## Madder itself sat 8.7 from ink for a protanope; the warmer lean lifts it to 17.1.
+## Madder itself sits 8.7 from ink for a protanope; the warmer lean lifts it to 17.1.
 const BRICK := Color("#892C1C")
 ## The compass needle's north end (CameraCompass): a warm painterly vermilion between ember and
-## brick, the red a north needle traditionally carries, in the needle's ink outline (board 146).
+## brick, the red a north needle traditionally carries, in the needle's ink outline.
 const VERMILION := Color("#C4452B")
 ## Warning marks (the alert triangle, the amber budget mark; their words stay ink): ochre deep
-## enough to hold 3:1 on every pebble surface (3.1 on the hovered parchment; ochre was 1.4).
+## enough to hold 3:1 on every pebble surface (3.1 on the hovered parchment; plain ochre is 1.4).
 const OCHRE_INK := Color("#94651C")
 ## The seat colors: a player's disc and initial; none near sunflower or ink. Deep enough that
-## the cream initial holds 6.5:1 (UI mix card 2 round 3: at 4.8 the 9 px letter read about 3.3:1
-## at 720 once anti-aliased).
+## the cream initial holds 6.5:1 (at 4.8 the 9 px letter reads about 3.3:1 at 720 once
+## anti-aliased).
 const SEATS: Array[Color] = [
 	Color("#9F3923"),
 	Color("#2A5F89"),
@@ -147,36 +146,36 @@ const LAKE := Color("#2A6880")
 const LAKE_HOVER := Color("#266177")
 const LAKE_PRESS := Color("#22566B")
 ## Lake washed nearly to paper at lake's own hue: selected text in a field. Lake at 0.3 over
-## the cream well mixed to a muddy gray-green (user verdict 2026-10-11); this stays clear and
-## cool, with ink on it above 12:1.
+## the cream well mixes to a muddy gray-green; this stays clear and cool, with ink on it above
+## 12:1.
 const LAKE_TINT := Color("#C4E2EE")
 ## Fills only the confirming button of a danger dialog.
 const MADDER := Color("#A12F3A")
-## Madder's hover and press, each a step deeper at the same hue (the 2026-11-15 pass: the
-## danger button had one color for rest, hover and press, so it gave no feedback to the pointer).
+## Madder's hover and press, each a step deeper at the same hue, so the danger button gives
+## feedback to the pointer.
 const MADDER_HOVER := Color("#962B35")
 const MADDER_PRESS := Color("#84252E")
 ## Success text and icons; never a fill.
 const MOSS := Color("#46723A")
-## The success role on paper (2026-11-15): moss and madder collapsed to the same olive-brown for
-## a deuteranope (CIE76 dE 2.3), so success leans toward a blue-green that stays apart from
+## The success role on paper: moss and madder collapse to the same olive-brown for a
+## deuteranope (CIE76 dE 2.3), so success leans toward a blue-green that stays apart from
 ## madder under protanopia and deuteranopia (dE 17 and 19) while keeping 4.5:1 on paper. MOSS
 ## stays for the 3D tints that already read it; success text reads this.
 const SEA_GREEN := Color("#1B7653")
-## The success role on glass: a mint (moss_light read the same as madder_light to a deuteranope,
+## The success role on glass: a mint (moss_light reads the same as madder_light to a deuteranope,
 ## dE 6.6; mint is 15.7), above 10:1 on glass.
 const MINT := Color("#86E3B4")
 ## The warning chip.
 const OCHRE := Color("#E0A23A")
 ## Ochre at the depth of the line tools' tints (lake, persimmon): ochre at 1/1.36 of its value,
 ## so the line ribbon's rails, which lift their tint 1.36 to 1.53 times (LineRibbon.FILLS),
-## give back ochre itself (Start a fire's Path). Ochre lifted so clipped to lemon (card F6b).
+## give back ochre itself (Start a fire's Path). Ochre lifted so clips to lemon.
 const OCHRE_DEEP := Color("#A5772B")
-## Two more depths of the Path's tint (card F6c): ochre deeper still, so the rails land at the
-## fire line's luminance (about 0.35 by day where OCHRE_DEEP's give about 0.49; it read olive
-## by day and bronze at night), and a warmer amber-gold between the two, its blue nearly gone
-## so it keeps its chroma at the lower value. AMBER_DEEP is the Path's tint (the user's pick,
-## 2026-10-19); the two ochres stay as IgniteMode.PATH_HUES options to compare.
+## Two more depths of the Path's tint: ochre deeper still, so the rails land at the fire line's
+## luminance (about 0.35 by day where OCHRE_DEEP's give about 0.49; that reads olive by day and
+## bronze at night), and a warmer amber-gold between the two, its blue nearly gone so it keeps
+## its chroma at the lower value. AMBER_DEEP is the Path's tint; the two ochres stay as
+## IgniteMode.PATH_HUES options to compare.
 const OCHRE_DEEPER := Color("#8F6220")
 const AMBER_DEEP := Color("#A56210")
 
@@ -204,8 +203,8 @@ const LAKE_LIGHT := Color("#7CC6DD")
 const LAKE_LIGHT_HOVER := Color("#6DBAD2")
 const LAKE_LIGHT_PRESS := Color("#5CA9C2")
 ## Lake as shallow water lit by the sun: a pond stroke's preview laid on the ground at 0.75
-## (WaterBrush.POND_COLOR). Lake or lake light, thinner, over the tan bed mixed to gray or mint
-## (card arrival-preview round 7); this reads as water over grass and sand alike.
+## (WaterBrush.POND_COLOR). Lake or lake light, thinner, over the tan bed mixed to gray or mint;
+## this reads as water over grass and sand alike.
 const LAKE_SHALLOW := Color("#66BFEB")
 const MOSS_LIGHT := Color("#A6D58A")
 const MADDER_LIGHT := Color("#FF928C")
@@ -218,9 +217,9 @@ const SKY_TOP := Color("#A8D2E8")
 const SKY_LOW := Color("#F4DDB4")
 ## The stop-play scrim (C4), used with blur.
 const SCRIM := Color("#2B2140", 0.30)
-## A sheet's and a card's shadow on paper: the scrim's plum (the warm brown of the first
-## recommendation read as a beige lip over the sky; the pebble's shade green, G above R, read
-## gray on the cream, UI mix card 2 round 3). The pebble keeps its board shade (PEBBLE_SHADOW).
+## A sheet's and a card's shadow on paper: the scrim's plum (a warm brown reads as a beige lip
+## over the sky; the pebble's shade green, G above R, reads gray on the cream). The pebble keeps
+## its board shade (PEBBLE_SHADOW).
 const SHADOW_REST := Color("#2B2140", 0.20)
 const SHADOW_LIFTED := Color("#2B2140", 0.28)
 ## Under glass: a plum near-black rather than pure black (C4).
@@ -257,7 +256,7 @@ const ACCENT_HOVER := &"accent_hover"
 const ACCENT_PRESS := &"accent_press"
 const ON_ACCENT := &"on_accent"
 ## What is: on-states, the rail indicator, a value changed from default. Ink on both leaves
-## (round 10: no blue state marks anywhere); small glyphs (checks, switches) fill with it.
+## (no blue state marks anywhere); small glyphs (checks, switches) fill with it.
 const STATE := &"state"
 const STATE_HOVER := &"state_hover"
 const STATE_PRESS := &"state_press"

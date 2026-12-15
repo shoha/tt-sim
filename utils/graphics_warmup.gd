@@ -2,7 +2,7 @@ class_name GraphicsWarmup
 extends RefCounted
 
 ## The first-launch graphics warm-up's policy and helpers (GraphicsWarmupScreen runs it, behind
-## the title since 2026-11-09: Root._start_warmup).
+## the title: Root._start_warmup).
 ##
 ## On a cold shader and pipeline cache, a map's first load compiles the wind, ground and water
 ## shaders and their pipelines on the main thread: 3 to 4 s single frames on Metal, long
@@ -24,9 +24,9 @@ extends RefCounted
 const COVERED_SHADERS := [
 	"res://shaders/authored_ground.gdshader",
 	"res://shaders/authored_ground_looked.gdshader",
-	# The ground clipmap (on by default in play since clipmap2): the read on every played map, the
-	# strip bake and its copy. Excluded while it was off by default, which left the first played
-	# map to compile the clip ground on a cold cache (clipmap3).
+	# The ground clipmap (on by default in play): the read on every played map, the strip
+	# bake and its copy. Covered, else the first played map compiles the clip ground on a
+	# cold cache.
 	"res://shaders/authored_ground_clip.gdshader",
 	"res://shaders/authored_ground_clip_looked.gdshader",
 	"res://shaders/authored_ground_bake.gdshader",
@@ -151,8 +151,8 @@ static func wait_later(task: int) -> void:
 ## that does not warm. The warm-up's caches outlive the process, but each process still compiles a
 ## shader on first use, on the main thread: a map's first sight of the ground cost about 220 ms
 ## in its creation and 220 ms more in its first view (the looked twins), and the wind shaders 25
-## to 30 ms each under the loading sheet (card viewdraw, 2026-11-10, an exported build on warm
-## caches). The shaders load and are held here; the thread only compiles. Returns whether it
+## to 30 ms each under the loading sheet (measured in an exported build on warm caches). The
+## shaders load and are held here; the thread only compiles. Returns whether it
 ## started: not headless, not after stop_behind(), once a session.
 static func compile_behind() -> bool:
 	if _behind != null or _behind_stop or DisplayServer.get_name() == "headless":
@@ -403,7 +403,7 @@ static func material_for(shader: Shader) -> ShaderMaterial:
 ## between them. Called on the warm-up's worker thread.
 static func sample_sources() -> Array[Callable]:
 	# The owners' scripts are loaded by path: naming them would put the play and authoring code
-	# on the start-up graph, and this runs only on a first launch (perf audit boot2).
+	# on the start-up graph, and this runs only on a first launch.
 	var water: Variant = load("res://scenes/terrain/authored_water.gd")
 	var structures: Variant = load("res://scenes/terrain/structure_warmup.gd")
 	var toon: Variant = load("res://scenes/board_token/token_toon.gd")

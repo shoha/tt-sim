@@ -1,9 +1,9 @@
 class_name VillageBoundary
 extends RefCounted
 
-## The pure rules of a village's boundary (villages phase 3, third slice, topic bounds;
-## docs/systems/villages.md section 13): a low stone wall or a hedge drawn round the settlement's
-## edge, with gates where its streets leave, so a village reads as one place at home zoom.
+## The pure rules of a village's boundary (docs/systems/villages.md section 13): a low stone
+## wall or a hedge drawn round the settlement's edge, with gates where its streets leave, so a
+## village reads as one place at home zoom.
 ##
 ## The record holds only the kind (`Settlement.boundary`: "" for none, WALL, LOW_WALL or HEDGE),
 ## drawn by the Dress from the character and the seed (kind_for): a hill fort is always walled, a
@@ -37,7 +37,7 @@ const KIT_RULES := {
 	"farming_hamlet": {"kind": HEDGE, "skip": 2},
 }
 ## A stone kind's height and its gate piers' (meters), low and broad like the yards' walls.
-## A 0.6 m low wall was a hairline at home zoom (bounds_look round 1).
+## A 0.6 m low wall is a hairline at home zoom.
 const HEIGHT_M := {WALL: 1.0, LOW_WALL: 0.75}
 const PIER_HEIGHT_M := {WALL: 1.55, LOW_WALL: 1.2}
 const PIER_LENGTH_M := 0.7

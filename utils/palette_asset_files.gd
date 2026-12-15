@@ -1,10 +1,9 @@
 class_name PaletteAssetFiles
 extends RefCounted
 
-## Loads the Mesh of an asset GLB for PaletteLibrary (split out of it in step S2 of the
-## content library): the imported PackedScene for the built-in res:// palette, a runtime
-## GLTFDocument parse for a user:// palette or a test fixture. Stateless; the caching is
-## PaletteLibrary's.
+## Loads the Mesh of an asset GLB for PaletteLibrary: the imported PackedScene for the built-in
+## res:// palette, a runtime GLTFDocument parse for a user:// palette or a test fixture.
+## Stateless; the caching is PaletteLibrary's.
 
 const MAX_ASSET_FILE_BYTES := 64 * 1024 * 1024
 
@@ -19,7 +18,7 @@ const MAX_ASSET_FILE_BYTES := 64 * 1024 * 1024
 ## GlbUtils uses for user:// maps. Both give the same materials, vertex colors and
 ## unmipmapped textures, but not the same vertex buffers: the import compresses the vertex
 ## attributes of some surfaces and reorders every surface's vertices, while this parse
-## compresses every surface (lookbench capture probe, 2026-10-20). So the two paths draw
+## compresses every surface (measured with a capture probe). So the two paths draw
 ## alike to the eye but not bit for bit (PaletteOverlay parses with compression off, which
 ## comes closest).
 ##

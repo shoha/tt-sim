@@ -1,7 +1,7 @@
 class_name LandformLakeshore
 extends RefCounted
 
-## The Lakeshore starting landform (P5-2; see StartingLandform and LandformRecipes for the
+## The Lakeshore starting landform (see StartingLandform and LandformRecipes for the
 ## frame every recipe shares). A deep lake over one corner third of the map: a disc of
 ## LAKE_RADIUS_SHARE of the half extent centered LAKE_CENTER_SHARE of it toward a seeded
 ## corner (never the camera's own: allowed_corners(); the far one most often, a side one
@@ -18,15 +18,15 @@ extends RefCounted
 ## (STONES_CHANCE). The stage is on the shore nearest the map's center, STAGE_SHORE_M back
 ## from the waterline. The lake is the water: a dry draw has it too. On a wide or long map the
 ## lake sits at any corner or side of the map's own extent, sometimes larger (wide_frame;
-## a long map since 2026-10-10, where the far corner kept it at the back on most seeds), on a
+## on a long map the far corner alone would keep it at the back on most seeds), on a
 ## wide one toward the seed's own heading (LandformGrowth.own_heading).
-## Every size draws its wood and often a shore meadow (round 3; see WIDE_PLACES).
+## Every size draws its wood and often a shore meadow (see WIDE_PLACES).
 
 const LAKE_RADIUS_SHARE := 0.45
-## 0.5 since P5-4 (0.55 sat the lake at the home view's edge): more water in the home view.
+## 0.5: more water in the home view (0.55 sits the lake at the home view's edge).
 const LAKE_CENTER_SHARE := 0.5
-## A side corner's lake (one of the two beside the camera's own) sits inside the home frame
-## (P5-7): its center at most LAKE_SIDE_SCREEN_M across the view from the frame's center (the
+## A side corner's lake (one of the two beside the camera's own) sits inside the home frame:
+## its center at most LAKE_SIDE_SCREEN_M across the view from the frame's center (the
 ## home camera shows about 24.6 m of ground across, so 12.3 m either side; a share-based pull
 ## of 0.38 still left the center 14.2 m out), LAKE_SIDE_DEPTH_SHARE of the half extent up the
 ## view (StartingLandform.VIEW), and a smaller lake, LAKE_SIDE_RADIUS_SHARE of the half extent,
@@ -36,7 +36,7 @@ const LAKE_SIDE_DEPTH_SHARE := 0.4
 const LAKE_SIDE_RADIUS_SHARE := 0.3
 ## The direction across the home view, screen right (StartingLandform.VIEW turned a quarter).
 const ACROSS := Vector2(-StartingLandform.VIEW.y, StartingLandform.VIEW.x)
-## The corner draw's weights (P5-7): the far corner (opposite StartingLandform.NEAR), whose
+## The corner draw's weights: the far corner (opposite StartingLandform.NEAR), whose
 ## lake fills the view, most often; each side corner the rest between them.
 const FAR_CORNER_WEIGHT := 0.6
 const SIDE_CORNER_WEIGHT := 0.2
@@ -72,7 +72,7 @@ const EDGE_MARGIN_M := 0.5
 ## On a big or long map the ground within this share of the lake's radius is open shore
 ## (a clearing easing back to the forest at its outline, NewMap.clearing_density).
 const LAKE_OPEN_SHARE := 1.6
-## The setting (StartingLandform.STREAM_SETTING; round 3, where every seed read as a lake at
+## The setting (StartingLandform.STREAM_SETTING; without it every seed read as a lake at
 ## the back with forest everywhere else). On a wide or long map (LandformGrowth.is_wide or
 ## is_long: the whole map is what reads, not the home frame; a 320 x 160 ft map's shorter side
 ## is under the wide threshold) the lake takes any of WIDE_PLACES, the four corners and
@@ -256,7 +256,7 @@ static func lakeshore(doc: MapDocument, seed_value: int, biome_id: String) -> Di
 ## The Lakeshore's frame from the seed, for a map of half extent `half`: the corner (each
 ## axis +1 or -1; one of the three that are not the camera's own, the corner
 ## StartingLandform.NEAR points to, where the lake would lie at the bottom of the view cut by
-## the foreground; P5-4b), drawn by corner_weights() (the far corner most often, P5-7); the
+## the foreground), drawn by corner_weights() (the far corner most often); the
 ## lake's center and radius: for the far corner LAKE_CENTER_SHARE of `half` toward it on each
 ## axis and LAKE_RADIUS_SHARE, for a side corner inside the home frame (LAKE_SIDE_SCREEN_M
 ## across the view toward the corner's side, LAKE_SIDE_DEPTH_SHARE up it,
@@ -308,7 +308,7 @@ static func lakeshore_frame(
 ## A wide map that is not long sets the lake toward `seed_value`'s own heading instead of a
 ## place, as far out as its inset allows (any corner, side or between; "corner" the place
 ## nearest it), since the place draw gave seeds 3 and 6 the same side and size at 200 and
-## 250 ft (2026-10-10).
+## 250 ft.
 static func wide_frame(
 	doc: MapDocument, half: float, rng: RandomNumberGenerator, seed_value: int = 0
 ) -> Dictionary:
@@ -360,8 +360,8 @@ static func allowed_corners() -> Array[Vector2i]:
 	return out
 
 
-## Stepping stones where `stream` runs straightest over water (StartingLandform.straightest_wet,
-## P5-7) at least STONES_SHORE_M back from the shore (`shore`: the lake's signed inside
+## Stepping stones where `stream` runs straightest over water (StartingLandform.straightest_wet)
+## at least STONES_SHORE_M back from the shore (`shore`: the lake's signed inside
 ## distance) and STONES_EDGE_M inside the map. The report line, naming a refusal.
 static func _stones(
 	doc: MapDocument, stream: Array[WaterBody], shore: Callable, biome_id: String

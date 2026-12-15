@@ -4,9 +4,8 @@ extends RefCounted
 ## Wind-sway shader application for scattered foliage built by
 ## ScatterGlbUtils.process_scatter_instances() from terrain-paint's "tt_scatter_instances"
 ## glTF scene extras (see engine/scatter_instancing.py in the terrain-paint repo).
-## Split out of glb_utils.gd (which was pushing gdlint's max-file-lines limit) rather
-## than left inline, matching this directory's existing convention of small, focused
-## utility files (scale_utils.gd, environment_presets.gd, etc.).
+## Kept apart from glb_utils.gd (gdlint's max-file-lines limit), matching this directory's
+## convention of small, focused utility files (scale_utils.gd, environment_presets.gd, etc.).
 ##
 ## Classification and preset tuning are entirely Godot-side, mirroring the "-water"
 ## suffix feature's own precedent (a shared, hardcoded ShaderMaterial with "no
@@ -34,7 +33,7 @@ const _TREE_KEYWORDS := ["tree", "oak", "pine", "birch", "branch", "canopy"]
 # shipped at 0.0: frame-time cost was within noise (see docs/PERFORMANCE.md, "Foliage
 # backlight (2026-09-16)"), but the visual effect was not perceptible at the Home pose on
 # the reference map, so it did not clear the "reads better" half of the decision rule.
-# The uniform, shader wiring, and tests all stay -- only the shipped value changed.
+# The uniform, shader wiring, and tests stay; the shipped value is 0.0.
 # flutter_amplitude / flutter_speed / gust_strength are per-category too and, like
 # sway_frequency, not exposed for per-level tuning: the flutter is treecube's graded
 # per-card rustle (small on purpose -- 3 cm of it read as a shimmer at the home zoom),
@@ -53,8 +52,8 @@ const PRESETS := {
 		"flutter_amplitude": 0.012,
 		"flutter_speed": 3.0,
 		"gust_strength": 0.6,
-		# 0.5, not the design's 1.0: at 1.0 a storm (sway scale 3.2) sheared a crown's leaf cards
-		# off the limbs in the wind_a render round (2026-10-30); 0.5 gives 1.6 at windy, 2.1 storm.
+		# 0.5, not 1.0: at 1.0 a storm (sway scale 3.2) shears a crown's leaf cards off the
+		# limbs; 0.5 gives 1.6 at windy, 2.1 storm.
 		"wind_response": 0.5,
 	},
 	"grass":
@@ -85,9 +84,9 @@ const PRESETS := {
 
 ## Default albedo darkening at a grass blade's base (see wind_foliage_include.gdshaderinc's
 ## base_darken uniform), applied only to the "grass" category in apply_material below.
-## Grass no longer casts real shadows (see ScatterGlbUtils._build_multimesh_from_transforms'
-## SHADOW_CASTING_SETTING_OFF for why), so this cheap per-fragment gradient replaces the
-## contact-darkening a real shadow would have given the blade base. Trees still cast real
+## Grass casts no real shadows (see ScatterGlbUtils._build_multimesh_from_transforms'
+## SHADOW_CASTING_SETTING_OFF for why), so this cheap per-fragment gradient stands in for the
+## contact-darkening a real shadow would give the blade base. Trees still cast real
 ## shadows and are left at the shader's own blade_height=0.0 default, which the include
 ## treats as "no gradient" -- see apply_material's own docstring.
 const _GRASS_BASE_DARKEN: float = 0.55
@@ -453,7 +452,7 @@ static func _cap_flower_shade(material: ShaderMaterial) -> void:
 ## surface: CANOPY_CARD when its source material is a leaf-card cutout (any transparency
 ## mode), CANOPY_BARK when it is opaque (trunk and branches: the shader fades the limbs and
 ## keeps the trunk). treecube trees carry two surfaces, opaque bark and alpha-scissor leaf
-## cards (measured on every temperate forest and boreal taiga tree, 2026-10-05). A Blender
+## cards (measured on every temperate forest and boreal taiga tree). A Blender
 ## map's baked scatter imports every surface as alpha blended, so all of them count as cards.
 static func canopy_part(source: BaseMaterial3D) -> int:
 	if source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
@@ -539,7 +538,7 @@ static func reset_caches() -> void:
 
 ## The representatives among `wind_ids` (wind assets in palette order): the first, plus the
 ## first stemmed "Flower_*" unless the first is one already. A stemless "Flower_Carpet_*"
-## draws with the common layout (since treecube 20d9451), so it is not the flower to take
+## draws with the common layout, so it is not the flower to take
 ## while a stemmed one exists; with only carpets, the first carpet is taken. Pure.
 static func pick_representatives(wind_ids: Array[String]) -> Array[String]:
 	var picked: Array[String] = []

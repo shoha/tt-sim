@@ -90,7 +90,7 @@ static func resolve(
 			chosen[slot] = String(available[0])
 		elif wanted != null:
 			notes.append("no %s parts in kit; '%s' dropped" % [slot, wanted])
-	var raw: Variant = recipe.get("colors", recipe.get("colours"))  # "colours": before 2026-12-14
+	var raw: Variant = recipe.get("colors", recipe.get("colours"))  # "colours": the legacy key
 	var picks: Dictionary = raw if raw is Dictionary else {}
 	var colors := {}
 	for slot in AvatarPalette.SLOTS:
@@ -132,8 +132,7 @@ static func resolve(
 ## every color and face pick an int, every proportion a float. A recipe read back from JSON
 ## (a level file) carries floats everywhere, so two copies of one recipe compare equal only
 ## after this. Keys the recipe has that this client does not know are kept as they are. A
-## recipe saved before 2026-12-14 names its colors "colours" (the British spelling): read as
-## "colors".
+## recipe saved with the legacy key "colours" (the British spelling) is read as "colors".
 static func normalized(recipe: Dictionary) -> Dictionary:
 	var out := with_current_keys(recipe.duplicate(true))
 	if out.has("format"):
@@ -150,7 +149,7 @@ static func normalized(recipe: Dictionary) -> Dictionary:
 	return out
 
 
-## `recipe` with its pre-2026-12-14 key "colours" renamed "colors" (in place; returned). A
+## `recipe` with its legacy key "colours" renamed "colors" (in place; returned). A
 ## recipe that has both keeps "colors".
 static func with_current_keys(recipe: Dictionary) -> Dictionary:
 	if recipe.has("colours"):

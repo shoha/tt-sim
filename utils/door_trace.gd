@@ -1,10 +1,10 @@
 class_name DoorTrace
 extends RefCounted
 
-## The title's doors clicked during a first launch's graphics warm-up, as a player clicks them
-## (card firstlaunch2, 2026-11-09): real mouse events at each control's center, through the
-## window's own input path, so an overlay over the title takes the click as it would. Off unless
-## the command line asks for it (BootTrace's `--boot-trace-doors=<plan>`), loaded only then.
+## The title's doors clicked during a first launch's graphics warm-up, as a player clicks them:
+## real mouse events at each control's center, through the window's own input path, so an
+## overlay over the title takes the click as it would. Off unless the command line asks for it
+## (BootTrace's `--boot-trace-doors=<plan>`), loaded only then.
 ##
 ## A plan is steps joined by "+", each `<door>@<when>`. The doors: host (Play together's Host),
 ## join (Join, a code typed, Join), resume (the saved session's Resume), play (the first map of

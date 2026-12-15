@@ -28,8 +28,8 @@ const TOLERANCE_M := 0.01
 ## terrain chunks and crossings, plus the terrain downcast's clearance), for a buried
 ## token's cast. Walks the map's mesh instances, so call it once per pass, not per token.
 static func cast_top(game_map: Node3D) -> float:
-	# The environment manager and the drag controller are loaded by path (perf audit boot2: naming
-	# them would put the play code on the start-up graph).
+	# The environment manager and the drag controller are loaded by path: naming them would put
+	# the play code on the start-up graph.
 	var environment: Variant = load("res://scenes/states/playing/level_environment_manager.gd")
 	var drag_place: Variant = load("res://scenes/states/playing/drag_place_controller.gd")
 	var bounds: AABB = environment.compute_map_bounds(game_map.map_container)

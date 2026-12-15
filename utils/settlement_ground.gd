@@ -1,8 +1,8 @@
 class_name SettlementGround
 extends RefCounted
 
-## Pure: the ground a Dress lays under a street (villages phase 2, docs/systems/settlements.md
-## "Ground"). From a Settlement, its street and the kit's `ground` block ({"road", "door_path",
+## Pure: the ground a Dress lays under a street (docs/systems/settlements.md "Ground").
+## From a Settlement, its street and the kit's `ground` block ({"road", "door_path",
 ## "plaza"}: palette surface ids, ProcgenSettlement.ground_of) it plans Paint strokes: capsules
 ## {"role", "surface", "from", "to", "radius", "seconds"} in document meters that SettlementPaint
 ## writes through SurfaceStroke, so roads and paths are ordinary painted surfaces (they undo with

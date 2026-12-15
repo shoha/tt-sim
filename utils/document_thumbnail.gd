@@ -159,10 +159,10 @@ static func _stage() -> SubViewport:
 	return viewport
 
 
-## Play's opening view exactly, as read from a running table (round 4): the camera at
+## Play's opening view exactly, as read from a running table: the camera at
 ## PLAY_CAMERA with PLAY_ZOOM, and the near plane pulled back (OrbitView.near_plane_hold) until
 ## the frame's bottom edge stands CameraController.CANOPY_CLEARANCE over the highest ground
-## `ground_top`, so no canopy is cut. Backing the camera off instead (rounds 2 and 3) moved what
+## `ground_top`, so no canopy is cut. Backing the camera off instead would move what
 ## measures from the camera, the sun's shadow cascades among it.
 static func _pose(camera: Camera3D, ground_top: float) -> void:
 	var axes := PLAY_CAMERA.basis

@@ -12,22 +12,21 @@ extends RefCounted
 ## - the NEAR FADE: a leaf card or a limb inside NEAR_FULL_M of the eye is gone and one inside
 ##   NEAR_NONE_M is thinned, card by card (the same per-card key as the brush window), so a
 ##   crown a step away never becomes a solid green wall; a trunk is kept, and a crown further
-##   away stays whole. (The eye view's focus window, a Settings switch, was removed 2026-11-16
-##   with the view-center canopy window.)
+##   away stays whole. (The eye view has no focus window.)
 ## - the GHOST RANGE: a token ghost further than GHOST_START_M fades out, gone by GHOST_END_M.
 ## - the EYE LIGHT: at street level the camera sees a crown's underside and its far side against
 ##   the sun, which the orbit view looking down never shows, and the painted ramp's shade end
-##   left them near black (eyelook, 2026-11-02). In the eye's own pass a tree's painted card
-##   lifts its shade end to SHADE_FLOOR of its lit tone (eye_shade), keeps all of its ambient,
-##   and glows warm where the sun shines through it toward the eye (back_glow); bark and plain
-##   cards gain BARK_LIFT of their albedo. Grass and the orbit view are untouched.
+##   left them near black. In the eye's own pass a tree's painted card lifts its shade end to
+##   SHADE_FLOOR of its lit tone (eye_shade), keeps all of its ambient, and glows warm where the
+##   sun shines through it toward the eye (back_glow); bark and plain cards gain BARK_LIFT of
+##   their albedo. Grass and the orbit view are untouched.
 ## - the NEAR GRASS: a grass tuft seen from street level fills the lower third of the frame as one
 ##   flat, full-sun slab (neon lime on the meadow, mustard cut-outs on the savanna). Within
 ##   GRASS_NONE_M of the eye the tufts thin out tuft by tuft (the dropped ones shrink into their
 ##   foot), take GRASS_DESAT of their own gray, deepen from a cool dark foot (GRASS_FOOT) to a
 ##   tip a little under their own value (a darker foreground frames the view, the way a painted
-##   one does; a paler one read as frost, eyegrass round 1), taper at the tip and step their value
-##   per tuft, all of it in full inside GRASS_FULL_M. Flowers (library category "flower", the
+##   one does; a paler one reads as frost), taper at the tip and step their value per tuft, all
+##   of it in full inside GRASS_FULL_M. Flowers (library category "flower", the
 ##   shader's `eye_flower` material flag) are exempt: they stay whole and keep their color.
 ##   wind_foliage_main.gdshaderinc carries it, keyed on the `eye_grass` global (the map scale in
 ##   the eye view, CanopyFade.eye_grass_enabled); the orbit view's grass is untouched.

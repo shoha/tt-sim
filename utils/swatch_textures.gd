@@ -20,10 +20,10 @@ const WATER_SWATCH_SIZE := 24
 const FALLBACK := Color(0.3, 0.3, 0.3)
 ## Each water palette's tile, top to bottom: the water as it reads on the table in daylight over
 ## the shallows, then a little deeper. Tile only, the in-play palette is unchanged: drawn from the
-## palette's deep and shallows colors, five of the six tiles read near-black (Lake ran 1,6,8 to
-## 8,24,21 under the Tile's ink tint, ui-play-polish r10), and River's olive shallows did not read
-## as a river. Each matches its word: Lagoon bright turquoise, Lake blue, River clear blue-green,
-## Swamp murky olive, Ocean deep saturated blue, Glacial pale icy teal.
+## palette's deep and shallows colors, five of the six tiles read near-black (Lake runs 1,6,8 to
+## 8,24,21 under the Tile's ink tint), and River's olive shallows do not read as a river. Each
+## matches its word: Lagoon bright turquoise, Lake blue, River clear blue-green, Swamp murky
+## olive, Ocean deep saturated blue, Glacial pale icy teal.
 const WATER_TILE_COLORS := {
 	"lagoon": [Color(0.38, 0.78, 0.72), Color(0.20, 0.60, 0.64)],
 	"lake": [Color(0.34, 0.56, 0.80), Color(0.20, 0.42, 0.68)],
@@ -34,12 +34,12 @@ const WATER_TILE_COLORS := {
 }
 ## A picture tile's corner radius in texture pixels: the tile's radius less its picture inset is
 ## 4 px on screen (PaintedThemeKit.PICTURE_INSET), and the 128 px pictures draw about 52 px wide in
-## the Sky and Water tiles. No square corner inside a rounded tile (UI_TASTE 2026-12-02).
+## the Sky and Water tiles. No square corner inside a rounded tile (docs/UI_TASTE.md).
 const TILE_PICTURE_RADIUS := 10.0
-## The Water card's colorway pictures' sandy bank (board item 121, the shore treatment): a warm
-## ochre a step deeper than the card's paper, so the rounded corner it fills keeps its edge (the
-## paler 224,204,158 melted into the paper, ui-play-polish-3 r2 P3-a). The pond-on-paper
-## treatment is gone: its ovals read as eyes (UI_TASTE 2026-12-02, no faces).
+## The Water card's colorway pictures' sandy bank (the shore treatment): a warm ochre a step
+## deeper than the card's paper, so the rounded corner it fills keeps its edge (a paler
+## 224,204,158 melts into the paper). The picture is a bank, not a pond on paper: a pond's ovals
+## read as eyes (docs/UI_TASTE.md, no faces).
 const SAND := Color(0.80, 0.67, 0.45)
 const FOAM := Color(0.96, 0.97, 0.94)
 
@@ -68,7 +68,7 @@ static func sky_preview(preset_name: String) -> Texture2D:
 
 
 ## The Sky card's preview strip (sky_preview) with its corners rounded (TILE_PICTURE_RADIUS), cached
-## per name: a square picture inside the rounded card read wrong (UI_TASTE 2026-12-02).
+## per name: a square picture inside the rounded card reads wrong (docs/UI_TASTE.md).
 static func sky_preview_picture(preset_name: String) -> Texture2D:
 	var key := "skypreview:" + preset_name
 	if not _cache.has(key):
@@ -128,7 +128,7 @@ static func sky_tile(preset_name: String) -> Texture2D:
 
 
 ## A water colorway's tile picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT, corners rounded), cached per
-## name: the water itself in that colorway, never a glyph for water (board item 121). The lit
+## name: the water itself in that colorway, never a glyph for water. The lit
 ## shallows at a sandy bank in the lower left with a line of foam along it, deepening away from
 ## it, and one soft glint of sky.
 static func water_tile(palette_name: String) -> ImageTexture:
@@ -218,7 +218,7 @@ static func water_tile_colors(palette_name: String) -> Array[Color]:
 ## albedo for "bare ground" and the Paint swatches), `relative_path` being relative to the
 ## palette root, center-cropped square and scaled down once. A library surface's map is its
 ## decoded file (SurfaceStore.picture_image), never a bake: a swatch neither waits for nor
-## queues the 200 ms compression a cold albedo costs (card coldopen). A missing image paints the
+## queues the 200 ms compression a cold albedo costs. A missing image paints the
 ## neutral gray.
 static func palette_thumbnail(
 	relative_path: String, size: int, root: String = PaletteLibrary.DEFAULT_ROOT
@@ -276,7 +276,7 @@ static func warm_async(
 
 
 ## Starts warming the swatches of `albedos` at `size` under `root`: the library maps' files are
-## decoded and scaled down on worker threads, all at once (about 10 ms a swatch, card coldopen),
+## decoded and scaled down on worker threads, all at once (about 10 ms a swatch),
 ## so an open starts them as it begins and only collects them later. Returns the job for
 ## warm_finish_async(). Main thread.
 static func warm_start(albedos: PackedStringArray, size: int, root: String) -> Dictionary:

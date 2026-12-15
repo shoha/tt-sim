@@ -6,7 +6,7 @@ extends RefCounted
 ## The orthographic views fit the distance to the top edge of the screen (far_ground_depth). A
 ## perspective eye at 1.6 m sees to the horizon, so that fit finds no ground at most pitches and
 ## leaves the floor (100 m), which loses the shadows of everything past it: the farthest ground
-## seen from a spot on a map is 105 m (150 m map) to 180 m (250 m map) (shadow sweep, 2026-11-02).
+## seen from a spot on a map is 105 m (150 m map) to 180 m (250 m map).
 ## So the eye fits to how far the map reaches from where it stands instead: the farthest corner of
 ## the map's box, in the horizontal, whatever way it faces. It must not depend on the yaw: turning
 ## would then move the cascade splits and slide every shadow edge. Walking changes it by steps
