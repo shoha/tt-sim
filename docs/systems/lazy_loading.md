@@ -55,9 +55,9 @@ is the answer.
    its own. `TerraCore.make_derive_grid()` makes it after the availability check, `TerraSession`
    and every consumer (`GroundGrid`, `WaterGrid`, `TerraBridge`, `TerraWaterField`, ...) hold and
    take a `TerraDeriveFace`, and the only by-string calls on the derive are the face's own. A new
-   native method gets a method there in the same change. The process-wide river switches
-   (`TerraRiverProfile`) and `TerraCore`'s class-level probes (`version()`, `set_hold`) stay
-   outside it, since they use a throwaway instance rather than a session's derive.
+   native method gets a method there in the same change. `TerraCore`'s class-level probes
+   (`version()`) and `TerraRiverProfile.active()` (a class check) stay outside it, since they use a
+   throwaway instance or none rather than a session's derive.
 
 ## The seam base pattern
 

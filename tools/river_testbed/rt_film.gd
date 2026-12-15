@@ -1,9 +1,9 @@
 extends RefCounted
 ## The river test bed's film recorder (card river-testbed), a render-job `call` script. Each case of
 ## tools/river_testbed/cases/ is one job, run once per arm by run_suite.ps1, which sets two
-## environment variables: RT_ARM ("off": TerraRiverProfile off, the 190 line; "on": the continuous
-## river) and RT_FILMS (the folder the films go to, `user://` allowed).
-##   arm                  sets TerraRiverProfile from RT_ARM (before new_map and again after it)
+## environment variables: RT_ARM (a label that names the film's folder, <arm>_<case>, so two
+## builds can be filmed side by side) and RT_FILMS (the folder the films go to, `user://` allowed).
+##   arm                  reports the arm's label (the river model itself has no switch)
 ##   film_start {case}    films every frame into <RT_FILMS>/<arm>_<case>/f_NNNNN.jpg (1280 x 720)
 ##   film_stop            writes the film's logs (below) and reports frames, press and release
 ##   undo, redo           the authoring controller's undo or redo (Ctrl+Z / Ctrl+Y); the film counts
@@ -267,8 +267,7 @@ static func run(base: Node, step: Dictionary) -> String:
 	var ctrl: Variant = base.get("_authoring_controller")
 	match String(step.get("action", "")):
 		"arm":
-			TerraRiverProfile.set_enabled(arm() == "on")
-			return "river testbed arm %s, profile %s" % [arm(), TerraRiverProfile.enabled()]
+			return "river testbed arm %s" % arm()
 		"film_start":
 			var film := Film.new()
 			film.name = "RiverTestbedFilm"

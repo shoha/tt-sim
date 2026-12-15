@@ -4404,15 +4404,15 @@ take the same share, so the unreached carve keeps dry, unwalled ground. When the
 off and the heights are the derive's (settled frames unchanged); the document, the derive and the water
 field are untouched, so peers are unaffected.
 
-Since card river-ship (2026-12-10) the continuous river and the snapped fall (mask 15: snap, pinned edge,
-one pool per ledge, freeze) are the game's default, not a switch; the model and its rules are
+The continuous river and the snapped fall (snap, pinned edge, one pool per ledge, freeze) are the
+drawn river wherever the native library runs, with no switch; the model and its rules are
 terraform.md "Drawn water". On the painter's side that means: a profile river's falls are weighted
 records the field's arc table draws (`TerraRiverProfile.paint_table`, the pool foam), a held landing
 that forms or moves a fall draws in its own frame on the main thread (`PainterWaterField.follow`,
 `_land_now`), and every decided fall pours in through `PainterFallLanding` with its carve hidden by
-the reveal above (the shade field held to the ground before the stroke, `shade_pre`, card river-snap3).
-`PainterFallLanding`'s unsnapped profile path (profile on, snap off) stays only for the A/B escape hatch
-`TT_RIVER_SNAP=0`.
+the reveal above (the shade field held to the ground before the stroke, `shade_pre`).
+`TerraRiverProfile.active()` (the native derive present) picks the snapped pour; without the library
+the reach model's falls pour with the default timing.
 
 ## Earth banks (card look-banks, 2026-11-30; look-pending)
 
