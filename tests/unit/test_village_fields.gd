@@ -1,15 +1,15 @@
 extends GutTest
 
-## Village fields (topic fields, docs/systems/villages.md section 11): the pure rules
+## Village fields (docs/systems/villages.md section 11): the pure rules
 ## (VillageFields: kinds per kit, strokes, the strokes a field laid, props and plants, the pick of
 ## plazas and fields), the record's `fields` (MapSettlementIO round trip and hostile input), the
 ## editor's add_field, resize_field and remove_field as one history entry each with the paint taken
 ## back byte for byte and a live-edit peer ending level, the brush laying a field, the plants layer
 ## and the pane's Lay and kind rows.
 
-## The pane's rail width at 1280x720, and the height it may take there (round 4, P2-4, measured in
-## fields_look's f_720_pane: content scale 1.4 makes the canvas 771 px tall, the pane starts at 122
-## under the map-name block), less 60 px of slack.
+## The pane's rail width at 1280x720, and the height it may take there (measured in fields_look's
+## f_720_pane: content scale 1.4 makes the canvas 771 px tall, the pane starts at 122 under the
+## map-name block), less 60 px of slack.
 const PANE_WIDTH_PX := 364.0
 const PANE_BUDGET_PX := 771.0 - 122.0 - 60.0
 
@@ -573,7 +573,7 @@ func test_a_grayed_kind_reads_in_the_solid_disabled_role() -> void:
 	assert_eq(crops.self_modulate, Color.WHITE)
 	var words := crops.get_theme_color(&"font_disabled_color")
 	assert_eq(words.a, 1.0, "a solid role")
-	# The disabled tile is hollow (UI mix card 2 round 3): its words sit on the drawer's pane.
+	# The disabled tile is hollow: its words sit on the drawer's pane.
 	var under := Color.WHITE
 	var tile := crops.get_theme_stylebox(&"disabled") as StyleBoxFlat
 	for layer: Color in [ThemeColors.of(crops, ThemeColors.PANE), tile.bg_color]:

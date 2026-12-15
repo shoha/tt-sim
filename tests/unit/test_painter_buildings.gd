@@ -8,7 +8,7 @@ extends GutTest
 ## touched; a tile roof chooses among the sheet's roof tones and every tone is the sheet's.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 60.0}
-## The snow law every painted family's faces with no record ask (card snow-one-law).
+## The snow law every painted family's faces with no record ask.
 const LAW := "res://painter/shaders/painter_snow_law.gdshaderinc"
 const HOUSES: Array[String] = [
 	"core:thatched_cottage", "core:stone_house", "core:half_timber_house"
@@ -97,10 +97,9 @@ func test_painting_swaps_the_parts_and_release_restores_them_exactly() -> void:
 
 
 func test_every_roof_and_prop_shares_one_snow_layer() -> void:
-	# One snow implementation (card painter-roof-snow, owner: "why don't these share an
-	# implementation for snow coverage?"): the hand-drawn houses' blanket and their roofs with no
-	# record, the street lots' A3b roofs and the props all paint painter_snow.gdshaderinc's layer;
-	# none keeps a coverage of its own (snow_cover's patches, roof_snow_body, the scalloped cap).
+	# One snow implementation: the hand-drawn houses' blanket and their roofs with no record, the
+	# street lots' A3b roofs and the props all paint painter_snow.gdshaderinc's layer; none keeps a
+	# coverage of its own (snow_cover's patches, roof_snow_body, the scalloped cap).
 	var include := "res://painter/shaders/painter_snow.gdshaderinc"
 	var snow := FileAccess.get_file_as_string(include)
 	for fn in ["vec4 snow_paint(", "vec3 snow_roll(", "vec4 snow_frame("]:
@@ -318,9 +317,9 @@ func test_the_shader_loads_with_its_uniforms() -> void:
 
 
 func test_a_dark_roofs_variants_swing_its_light_no_more_than_summers() -> void:
-	# Card painter-roofs-ivy (owner, grimdark street roofs: "why is everything so splotchy?"): the
-	# variant spread is a lightness step, held to a share of a dark roof's lightness, so grimdark's
-	# patches swing the light by about as much as summer's and not a third either way.
+	# The variant spread is a lightness step, held to a share of a dark roof's lightness, so
+	# grimdark's patches swing the light by about as much as summer's and not a third either way
+	# (a dark roof's patches would otherwise read as splotchy).
 	assert_eq(PainterBuildings.roof_spread(0.6), 1.0)
 	assert_almost_eq(PainterBuildings.roof_spread(0.32), 0.64, 0.001)
 	assert_eq(PainterBuildings.roof_spread(0.1), PainterBuildings.ROOF_SPREAD_MIN)
@@ -344,8 +343,8 @@ func test_a_dark_roofs_variants_swing_its_light_no_more_than_summers() -> void:
 
 
 func test_a_roof_with_no_record_turns_its_ramp_to_its_paint() -> void:
-	# Card painter-roofs-ivy: round and Taper roofs (no manner record) read one blue-gray; a manner
-	# roof material carries each ramp's reference tone, and the shader turns the ramp to the paint.
+	# Round and Taper roofs (no manner record) would read one blue-gray; a manner roof material
+	# carries each ramp's reference tone, and the shader turns the ramp to the paint.
 	var sheet := PainterSheet.load_sheet("core")
 	var buildings := PainterBuildings.new()
 	buildings.applied = {"sheet": "core", "mood": "grimdark", "elevation": 27.0}
@@ -370,10 +369,10 @@ func test_a_roof_with_no_record_turns_its_ramp_to_its_paint() -> void:
 
 
 func test_a_street_lot_roof_follows_its_paint() -> void:
-	# Card painter-roof-clay: a street lot's roof (the wall node's `Roof`, procgen's wood kind) was a
-	# wooden roof that never took the clay, so its red tiles read mud-brown and its green ones slate.
-	# It is now a picked tile roof, and the A3b material carries the four roles' reference tones
-	# (summer's, whatever the mood) that the shader turns the chosen ramp from to the paint.
+	# A street lot's roof (the wall node's `Roof`, procgen's wood kind) is a picked tile roof, not a
+	# wooden one: a wooden roof would never take the clay, so its red tiles would read mud-brown
+	# and its green ones slate. The A3b material carries the four roles' reference tones (summer's,
+	# whatever the mood) that the shader turns the chosen ramp from to the paint.
 	var key := PainterBuildings.wall_part_key("Roof")
 	assert_eq(key, "roof_tile")
 	var kind := PainterBuildings.kind_of(key)
@@ -405,9 +404,9 @@ func test_a_street_lot_roof_follows_its_paint() -> void:
 
 
 func test_a_slate_or_shingle_street_roof_follows_its_paint() -> void:
-	# Card painter-roof-polish: a street's fixed-kind roofs (an alpine lot's `Roof_shingle`, a
-	# modern row's `Roof_slate`) kept their role's color, so a blue-gray shingle drew brown and
-	# peach and teal slates blue-gray. They keep their kind's ramp and turn it from the kind's own
+	# A street's fixed-kind roofs (an alpine lot's `Roof_shingle`, a modern row's `Roof_slate`)
+	# would keep their role's color, so a blue-gray shingle would draw brown and peach and teal
+	# slates blue-gray. They keep their kind's ramp and turn it from the kind's own
 	# summer middle to the paint, from a lower chroma than a picked roof's gray.
 	var sheet := PainterSheet.load_sheet("core")
 	var buildings := PainterBuildings.new()
@@ -447,9 +446,9 @@ func test_a_slate_or_shingle_street_roof_follows_its_paint() -> void:
 
 
 func test_a_pale_paint_lands_on_its_own_lightness() -> void:
-	# Card painter-roof-polish: the crystal spire's pale aqua (L 0.84, 1.45 times its role's) was
-	# held to 1.22 and drew a darker, more saturated azure. The range takes it, and a lifted tone
-	# rolls off toward white instead of clipping.
+	# The crystal spire's pale aqua (L 0.84, 1.45 times its role's) must not be held to 1.22: that
+	# draws a darker, more saturated azure. The range takes it, and a lifted tone rolls off toward
+	# white instead of clipping.
 	var common := FileAccess.get_file_as_string(
 		"res://painter/shaders/painter_structure_common.gdshaderinc"
 	)
@@ -462,11 +461,9 @@ func test_a_pale_paint_lands_on_its_own_lightness() -> void:
 
 
 func test_a_steep_roof_sheds_its_snow() -> void:
-	# Card snow-steep-roofs (owner, 2026-11-22: "we should remove the smudgy painted texture on them
-	# and leave them clear of snow entirely, or incorporate them into the new snow system"): the
-	# painted cap a spire wore down from its tip (snow_cap_edge, cards painter-roof-round3 to
-	# snow-one-law) is gone. A roof asks the same law with its own steepness response (snow_shed):
-	# none steeper than 60 degrees, the number procgen declares no snow body for a cone above
+	# A spire has no separate painted cap worn down from its tip (snow_cap_edge): a roof asks the
+	# same law as every other face, with its own steepness response (snow_shed): none steeper than
+	# 60 degrees, the number procgen declares no snow body for a cone above
 	# (ProcgenSnowTops.CONE_UP_MIN), all of it at a cottage's steepest pitch (50 degrees); every
 	# other face keeps the props' curve.
 	var snow := FileAccess.get_file_as_string("res://painter/shaders/painter_snow.gdshaderinc")
@@ -501,10 +498,9 @@ func _law_const(law: String, const_name: String) -> float:
 
 
 func test_one_snow_law_for_every_painted_family() -> void:
-	# Card snow-one-law (owner: "a unifying system for determining coverage and accumulation for
-	# snow"): one include says which faces hold snow and how the cover's edge looks, on a switch,
-	# not an amount; every painted family's faces with no record ask it, and the per-family rules
-	# it replaced are gone (frost_up's binary frost line, the props' and roofs' own holds).
+	# One include says which faces hold snow and how the cover's edge looks, on a switch, not an
+	# amount; every painted family's faces with no record ask it, and no per-family rule remains
+	# (frost_up's binary frost line, the props' and roofs' own holds).
 	var law := FileAccess.get_file_as_string(LAW)
 	assert_string_contains(law, "#ifndef PAINTER_SNOW_LAW")
 	assert_string_contains(law, "vec3 snow_law(float on, float up, vec3 wp, bool roof)")
@@ -562,9 +558,8 @@ func test_one_snow_law_for_every_painted_family() -> void:
 
 
 func test_round5_caps_drift_by_facet_and_gables_stay_bare() -> void:
-	# Card painter-roof-round5. The owner on round 4's snowed street gables: "would the gables
-	# actually have snow on them?": an upright face keeps its tile, cooler, with a drift at its foot.
-	# On round 3's steep cap: "Rework": one shared cap of uneven drifts by facet, thin toward the sun.
+	# An upright face (a gable) keeps its tile, cooler, with a drift at its foot; a steep cap is one
+	# shared cap of uneven drifts by facet, thin toward the sun.
 	# The street roofs keep no crest gaps under their blankets (`scour` 0 on the part too).
 	var snow := FileAccess.get_file_as_string("res://painter/shaders/painter_snow.gdshaderinc")
 	assert_false(snow.contains("snow_gable"), "no snow on a gable")
@@ -581,14 +576,14 @@ func test_round5_caps_drift_by_facet_and_gables_stay_bare() -> void:
 
 
 func test_a_hand_sinks_its_eave_trim_under_the_roof() -> void:
-	# Card painter-roof-round5, owner on the townhouse: "it's still there a bit through the roof".
+	# An eave trim not sunk under the roof would show a bit through it.
 	assert_gt(PainterMannerMesh.HAND_TRIM_SINK_M, 0.05, "deeper than the hairline it hid")
 	assert_lt(PainterMannerMesh.HAND_TRIM_SINK_M, 0.15, "and still hidden under the eave")
 
 
 func test_a3b_tiles_band_by_course_without_a_patchwork() -> void:
-	# Card painter-roof-polish: each tile's own variant read as a patchwork of lighter and rosier
-	# tiles at zoom 16, and the broken dashes as busy ticks on a hip face: soft bands by course.
+	# Soft bands by course: each tile's own variant would read as a patchwork of lighter and rosier
+	# tiles at zoom 16, and broken dashes as busy ticks on a hip face.
 	var code := FileAccess.get_file_as_string(PainterBuildings.SHADER)
 	assert_false(code.contains("float piece = p_hash"), "no variant per tile")
 	assert_false(code.contains("float dash = step("), "no broken dashes")

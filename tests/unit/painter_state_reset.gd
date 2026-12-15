@@ -1,15 +1,15 @@
 class_name PainterStateReset
 extends RefCounted
 
-## Puts every piece of painter-related process-wide state back to what a fresh process holds (cards
-## painter-default-flip and painter-test-reset). Painted is the default look, so any script that
-## applies a level environment without clearing it leaves the two shared water materials on the
-## painter's shaders, a painted ground in FireLook.glow_mirrors and the painted flags of the fire
-## variants and the token ghost set; which scripts ran before another depends on the shard count
-## (CI runs 2 shards, the local gate 8) and on the order. The guarantee is structural: the GUT
-## pre-run hook (tests/gut_pre_run.gd, named by every tests/.gutconfig*.json) calls classic() before
-## every test script, so a new or reordered script starts from the fresh state whatever ran before
-## it. A test that wants Painted sets it itself; one that wants Classic needs nothing.
+## Puts every piece of painter-related process-wide state back to what a fresh process holds.
+## Painted is the default look, so any script that applies a level environment without clearing it
+## leaves the two shared water materials on the painter's shaders, a painted ground in
+## FireLook.glow_mirrors and the painted flags of the fire variants and the token ghost set; which
+## scripts ran before another depends on the shard count (CI runs 2 shards, the local gate 8) and
+## on the order. The guarantee is structural: the GUT pre-run hook (tests/gut_pre_run.gd, named by
+## every tests/.gutconfig*.json) calls classic() before every test script, so a new or reordered
+## script starts from the fresh state whatever ran before it. A test that wants Painted sets it
+## itself; one that wants Classic needs nothing.
 ##
 ## The inventory (what a test can leave behind that the painter reads or writes), each with its
 ## fresh value:

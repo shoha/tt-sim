@@ -9,8 +9,8 @@ const BACK_Y := 0.36812454
 
 
 func test_a_long_trail_thins_by_sliding_points_onto_their_chords() -> void:
-	# canopy-rest: past TRAIL_SOFT_CAP the trail marks every other point to leave and slides it
-	# onto its neighbors' chord over TRAIL_SLIDE_S; nothing leaves in one frame.
+	# Past TRAIL_SOFT_CAP the trail marks every other point to leave and slides it onto its
+	# neighbors' chord over TRAIL_SLIDE_S; nothing leaves in one frame.
 	CanopyFade.reset_windows()
 	CanopyFade.water_tool = true
 	CanopyFade.set_brush(Vector3.ZERO, 1.0)
@@ -28,8 +28,8 @@ func test_a_long_trail_thins_by_sliding_points_onto_their_chords() -> void:
 
 
 func test_the_shader_params_never_pad_the_trail_itself() -> void:
-	# Packed arrays pass by reference: water_params once padded an empty trail to 32 points in
-	# place, so the next stroke's trail ran past its meta (out-of-bounds errors in a render job).
+	# Packed arrays pass by reference: a water_params that padded an empty trail to 32 points in
+	# place would let the next stroke's trail run past its meta (out-of-bounds errors).
 	CanopyFade.reset_windows()
 	var params := CanopyFade.water_params()
 	assert_eq((params[&"canopy_trail"] as PackedVector4Array).size(), 32, "padded for the shaders")
@@ -37,7 +37,7 @@ func test_the_shader_params_never_pad_the_trail_itself() -> void:
 
 
 func test_the_view_center_window_is_gone() -> void:
-	# Removed 2026-11-16 (review board d_canopy): no setting, no globals, no per-frame ray.
+	# The view-center window does not exist: no setting, no globals, no per-frame ray.
 	var source := FileAccess.get_file_as_string("res://scenes/states/playing/canopy_fade.gd")
 	for gone: String in ["static var enabled", "func strength(", "func shape(", "view_centre_ground"]:
 		assert_false(source.contains(gone), gone)
@@ -69,9 +69,9 @@ func test_the_linger_times() -> void:
 	assert_almost_eq(CanopyFade.linger_close_s, 1.5, 0.0001, "then 1.5 s closing")
 
 
-## Card canopy-water A: a held Water stroke's window eases open at the close's rate, a point the
-## pen hops to starts shut, a press again within the debounce goes on as one piece, and a close
-## starts only once the window has been unwanted for linger_debounce_s.
+## A held Water stroke's window eases open at the close's rate, a point the pen hops to starts
+## shut, a press again within the debounce goes on as one piece, and a close starts only once the
+## window has been unwanted for linger_debounce_s.
 func test_the_water_trail_eases_and_debounces() -> void:
 	var saved := CanopyFade.water_tool
 	CanopyFade.water_tool = true
@@ -102,9 +102,8 @@ func test_the_water_trail_eases_and_debounces() -> void:
 	CanopyFade.water_tool = saved
 
 
-## Card canopy-water C round 4: each stroke keeps the ring radius it was drawn with, so a new
-## stroke with a larger ring (published as the trail's radius) leaves the earlier window's width
-## in meters as it was.
+## Each stroke keeps the ring radius it was drawn with, so a new stroke with a larger ring
+## (published as the trail's radius) leaves the earlier window's width in meters as it was.
 func test_a_new_stroke_resizes_no_earlier_window() -> void:
 	var saved := CanopyFade.water_tool
 	CanopyFade.water_tool = true
@@ -126,10 +125,10 @@ func test_a_new_stroke_resizes_no_earlier_window() -> void:
 	CanopyFade.water_tool = saved
 
 
-## Card canopy-rest, the lantern (owner board 179): with the Water tool up a hover opens the window
-## where the cursor is but draws no trail, a press draws it, a hover after a press ends that stroke
-## as a release does (its linger starts), and once the tool is put away (the brush let go) the
-## window eases shut rather than closing in one frame.
+## The lantern: with the Water tool up a hover opens the window where the cursor is but draws no
+## trail, a press draws it, a hover after a press ends that stroke as a release does (its linger
+## starts), and once the tool is put away (the brush let go) the window eases shut rather than
+## closing in one frame.
 func test_the_lantern_follows_the_hover_and_eases_shut_when_the_tool_is_put_away() -> void:
 	var saved := CanopyFade.water_tool
 	CanopyFade.water_tool = true
@@ -164,8 +163,7 @@ func test_the_lantern_follows_the_hover_and_eases_shut_when_the_tool_is_put_away
 
 
 func test_the_resting_window_is_gone() -> void:
-	# Card canopy-rest: C and C' (crowns cleared over settled water) were dropped on the owner's
-	# word (board 179); the lantern needs no switch.
+	# There is no resting window (crowns cleared over settled water); the lantern needs no switch.
 	var source := FileAccess.get_file_as_string("res://scenes/states/playing/canopy_fade.gd")
 	for gone: String in ["probe_rest", "rest_mode", "rest_gate", "rest_points", "func lantern("]:
 		assert_false(source.contains(gone), gone)

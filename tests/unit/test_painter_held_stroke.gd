@@ -1,12 +1,12 @@
 extends GutTest
 
-## A held sculpt stroke on the painted look (card painter-held-stroke; docs/systems/painter.md
-## "Water", "Zone maps"): the water field's flushes run on a worker over a snapshot and land a few
-## frames later, the zone maps follow every few frames, and what lands equals the synchronous
-## result: the landed field mid-stroke equals a whole build of the document as it is, the stroke's
-## end while a job runs lands the same, and closing the map mid-task drops the task unwaited. A
-## water landing (card painter-river-landing): its ground flush also redoes the new bodies, so the
-## swap's refreshed signal redoes nothing, and a large flush runs on the same worker path.
+## A held sculpt stroke on the painted look (docs/systems/painter.md "Water", "Zone maps"): the
+## water field's flushes run on a worker over a snapshot and land a few frames later, the zone
+## maps follow every few frames, and what lands equals the synchronous result: the landed field
+## mid-stroke equals a whole build of the document as it is, the stroke's end while a job runs
+## lands the same, and closing the map mid-task drops the task unwaited. A water landing: its
+## ground flush also redoes the new bodies, so the swap's refreshed signal redoes nothing, and a
+## large flush runs on the same worker path.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 const FIELD_ARRAYS := [
@@ -103,8 +103,8 @@ func _settle() -> void:
 		_water().finish_refresh()
 	for i in 3:
 		await get_tree().process_frame
-	# A flush over ASYNC_SAMPLES runs on a worker even when not held (card painter-river-landing):
-	# land it and the zone maps' worker build now (bounded: a landing may start one more).
+	# A flush over ASYNC_SAMPLES runs on a worker even when not held: land it and the zone maps'
+	# worker build now (bounded: a landing may start one more).
 	for k in 4:
 		var landed := _field != null and _field.finish_update()
 		var zoned := _surfaces != null and _surfaces.finish_zones()

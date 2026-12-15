@@ -1,8 +1,8 @@
 extends GutTest
-## The held fall's consistent landing (card water-draw round 2, PainterWaterField._land_now): a held
-## follow whose derive holds more falls than the follow before it is updated on the main thread in
-## its own frame. PainterFallLanding.falls_in() is the count it compares: TerraDerive.falls() holds
-## 7 floats per fall.
+## The held fall's consistent landing (PainterWaterField._land_now): a held follow whose derive
+## holds more falls than the follow before it is updated on the main thread in its own frame.
+## PainterFallLanding.falls_in() is the count it compares: TerraDerive.falls() holds 7 floats per
+## fall.
 
 
 func _took(floats: int) -> Dictionary:

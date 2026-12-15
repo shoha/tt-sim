@@ -1,7 +1,7 @@
 extends GutTest
 
-## Houses and props kept on dry ground and off a village's bridges (villages phase 3, topic
-## bridges round 2; docs/systems/villages.md section 12): the lot filter (pure, over wet flags and
+## Houses and props kept on dry ground and off a village's bridges (docs/systems/villages.md
+## section 12): the lot filter (pure, over wet flags and
 ## corridors: a dropped lot leaves a gap, the others stay as drawn), a lot's sample grid meets a
 ## narrow stream, the corridors reach past the banks, a dry map's street is exactly the plan, and a
 ## street over a river builds nothing on the water.
@@ -162,7 +162,7 @@ func test_a_dry_map_street_is_exactly_its_plan() -> void:
 	var geometry := PlantGeometry.new()
 	assert_true(is_same(VillageDryGround.without_lots(geometry, {}), geometry), "nothing rebuilt")
 	assert_eq(VillageDryGround.street_corridors(doc, wall).size(), 0, "no water, no corridor")
-	# The key is the one it was before water mattered: the same fields, nothing appended.
+	# On a dry map the key is the plain key: the same fields, nothing appended.
 	var samples := PackedFloat32Array()
 	var a := wall.points[0]
 	var b := wall.points[1]

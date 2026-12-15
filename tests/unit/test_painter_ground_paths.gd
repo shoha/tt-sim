@@ -1,10 +1,9 @@
 extends GutTest
 
-## The painted ground's path surfaces and cliff stone (PainterGroundPaths, card
-## painter-ground-surfaces): every core path surface has a pattern, a map's path surfaces take
-## slots with their own tones, the slot map marks where each lies, and the cliff stone is warmer
-## than the stone and follows the map's own cliff surface; the rock's painted planes (card
-## look-cliffs) meet in a luminous value step.
+## The painted ground's path surfaces and cliff stone (PainterGroundPaths): every core path
+## surface has a pattern, a map's path surfaces take slots with their own tones, the slot map
+## marks where each lies, and the cliff stone is warmer than the stone and follows the map's own
+## cliff surface; the rock's painted planes meet in a luminous value step.
 
 const BIOMES_DIR := "res://libraries/core/biomes"
 const GROUND_BODY := "res://painter/shaders/painter_ground_body.gdshaderinc"
@@ -210,11 +209,10 @@ func test_a_cliff_shade_keeps_its_hue_instead_of_swinging_violet() -> void:
 
 
 func test_the_rock_planes_meet_in_a_warm_value_step() -> void:
-	# Card look-cliffs (owner, board item 55: "Round 2's colors with round 3's soft edges"): the
-	# rock's planes are the rock look, not a probe switch, and a plane turned from the sun's side is
-	# a warm sienna of its own color, its value varied per plane. Mixed toward the violet and ringed
-	# by dark seams it read as "dark facets with the outlines"; one value for every turned plane
-	# merged a third of a gorge wall into one flat cell.
+	# The rock's planes are the rock look, not a probe switch, and a plane turned from the sun's
+	# side is a warm sienna of its own color, its value varied per plane. Mixed toward the violet
+	# and ringed by dark seams it reads as dark facets with outlines; one value for every turned
+	# plane merges a third of a gorge wall into one flat cell.
 	var src := FileAccess.get_file_as_string(GROUND_BODY)
 	assert_false(src.contains("cliff_arm"), "no probe switch on the ground")
 	assert_false(src.contains("FACET_SEAM"), "no seam drawn round a plane")

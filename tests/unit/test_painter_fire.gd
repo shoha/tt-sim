@@ -1,8 +1,8 @@
 extends GutTest
 
-## Fire and the events under the Painted look (card painter-fire; docs/systems/painter.md "Fire and
-## events"): an event takes a painted tree out of its cell for a pivot it moves and burns, and
-## gives it back; the painted ground draws the persistent fire's bake and the burnt ground as its
+## Fire and the events under the Painted look (docs/systems/painter.md "Fire and events"):
+## an event takes a painted tree out of its cell for a pivot it moves and burns, and gives it
+## back; the painted ground draws the persistent fire's bake and the burnt ground as its
 ## own role; Classic holds none of it.
 
 const OAK := "temperate_forest_summer_s1/Tree_Oak_v0"

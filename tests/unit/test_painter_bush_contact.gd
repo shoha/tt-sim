@@ -1,7 +1,7 @@
 extends GutTest
-## PainterOcclusion's painted bushes (card painter-bush-contact): a bush's pool (its own disc
-## grown a third) and seam read as a ring round it on the ground, so on an authored terrain a bush
-## writes nothing into the contact field and its cast shadow grounds it; a GLB map keeps both.
+## PainterOcclusion's painted bushes: a bush's pool (its own disc grown a third) and seam read as
+## a ring round it on the ground, so on an authored terrain a bush writes nothing into the contact
+## field and its cast shadow grounds it; a GLB map keeps both.
 
 const POOL := PainterOcclusion.POOL_CH
 const CORE := PainterOcclusion.CORE_CH

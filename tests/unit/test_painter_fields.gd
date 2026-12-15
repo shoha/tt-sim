@@ -1,8 +1,7 @@
 extends GutTest
 
-## The painted village fields (PainterFields, card painter-fields): the fields the ground paints and
-## their map, the soil's and the crops' tones in two moods, the crop plants' entry, the hedges'
-## species and the A/B switch.
+## The painted village fields (PainterFields): the fields the ground paints and their map, the
+## soil's and the crops' tones in two moods, the crop plants' entry and the hedges' species.
 
 const HEDGE := "grassland_meadow_summer_s1/Bush_Bush_v0_grassland_meadow"
 

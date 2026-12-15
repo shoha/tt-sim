@@ -351,7 +351,7 @@ func test_decor_roles_read_the_material_name() -> void:
 	assert_eq(PainterVillage.decor_entry(bark)["role"], "bark")
 	assert_eq(PainterVillage.decor_entry(leaf)["role"], "leaf")
 	assert_eq(PainterVillage.decor_entry(null)["role"], "leaf")
-	# Card painter-roofs-ivy: ivy is leaf dabs on its wall (as a solid it read flat), bark a solid.
+	# Ivy is leaf dabs on its wall (as a solid it would read flat), bark a solid.
 	assert_eq(PainterVillage.decor_entry(leaf)["kind"], PainterPlantRoles.KIND_WALL_LEAF)
 	assert_eq(PainterVillage.decor_entry(bark)["kind"], PainterPlantRoles.KIND_SOLID)
 	var code := FileAccess.get_file_as_string("res://painter/shaders/painter_selector.gdshaderinc")

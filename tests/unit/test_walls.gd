@@ -346,7 +346,7 @@ func test_a_sculpt_under_a_wall_refreshes_it() -> void:
 	assert_true(editor.walls.follow(Rect2(8, 8, 1, 1)).is_empty(), "a far edit reaches none")
 
 
-# --- the removed building kind (card S8) -------------------------------------------------
+# --- the removed building kind ------------------------------------------------------------
 
 
 ## A walls.json an older build wrote: a fence, a building (a closed square, style 4) and a street.
@@ -604,7 +604,7 @@ func _parts_digest(parts: Dictionary) -> int:
 	)
 
 
-## Phase 0 of the villages plan (batch_c): every one of procgen's street species is reachable. For
+## Every one of procgen's street species is reachable. For
 ## each: a 24 m street builds, its shell is closed under procgen's mesh check at the default
 ## settings, and the same buildings come back from a saved map and from a live edit.
 func test_every_street_species_builds_closes_saves_and_survives_the_live_edit() -> void:

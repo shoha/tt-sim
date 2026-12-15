@@ -1,8 +1,8 @@
 extends GutTest
 
-## The guarantee that painter state does not leak between test scripts (card painter-test-reset):
-## PainterStateReset names and restores every item, and the GUT pre-run hook runs it before each
-## script. The second half is proven for real, not by reading the hook: a child GUT process runs
+## The guarantee that painter state does not leak between test scripts: PainterStateReset names
+## and restores every item, and the GUT pre-run hook runs it before each script. The second half
+## is proven for real, not by reading the hook: a child GUT process runs
 ## fixtures/state_isolation/leaker.gd (which leaves the state painted) and then checker.gd (which
 ## assumes it fresh), once with the repo's pre-run hook, where it passes, and once without, where
 ## it must fail (else the leaker would prove nothing). A script written later is covered by the

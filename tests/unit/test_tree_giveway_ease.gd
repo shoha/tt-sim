@@ -1,8 +1,8 @@
 extends GutTest
-## Card tree-giveway-ease: a painted tree the held water reaches gives way over
-## PainterTrees.WATER_EASE_S instead of in one frame, its start staggered by the water's depth at
-## its foot, and its masses, limbs, crown strokes and stems shrink by the one keep (both tree
-## shaders read live_tree_keep and shrink every point into the foot).
+## A painted tree the held water reaches gives way over PainterTrees.WATER_EASE_S instead of in
+## one frame, its start staggered by the water's depth at its foot, and its masses, limbs, crown
+## strokes and stems shrink by the one keep (both tree shaders read live_tree_keep and shrink
+## every point into the foot).
 
 const TREE_INC := "res://painter/shaders/painter_tree.gdshaderinc"
 const STROKE_BODY := "res://painter/shaders/painter_tree_stroke_body.gdshaderinc"
@@ -29,8 +29,8 @@ func test_ease_runs_over_its_seconds_with_no_pop() -> void:
 	assert_lt(late, 0.05, "the last frames move the least")
 
 
-# Card tree-swap: two staggered leaves never fall fast together. At the old 0.3 s two pond-shore
-# oaks overlapped into one 11k px peak; two crowns' summed per-frame step stays near one crown's.
+# Two staggered leaves never fall fast together. At a 0.3 s leave two pond-shore oaks overlap
+# into one 11k px peak; two crowns' summed per-frame step stays near one crown's.
 func test_two_staggered_leaves_never_fall_fast_together() -> void:
 	var lv := PainterTreeSettle.LEAVE_EASE_S
 	var gap := PainterTreeSettle.LEAVE_STAGGER_S
@@ -54,8 +54,8 @@ func test_two_staggered_leaves_never_fall_fast_together() -> void:
 	assert_lt(both, one * 1.3, "two leaves' summed step %.4f against one's %.4f" % [both, one])
 
 
-# Round 21: a row the finished scatter drops on the new shore leaves on its own slower ease, from
-# the size it has, and the stamp the CPU writes each frame draws exactly that size in the shaders.
+# A row the finished scatter drops on the new shore leaves on its own slower ease, from the size
+# it has, and the stamp the CPU writes each frame draws exactly that size in the shaders.
 func test_a_dropped_row_leaves_slowly_from_rest_and_the_stamp_draws_its_size() -> void:
 	var lv := PainterTreeSettle.LEAVE_EASE_S
 	assert_between(lv, 0.9, 1.0, "the card's 0.9 to 1.0 s")
@@ -101,7 +101,7 @@ func test_stagger_takes_the_deepest_first() -> void:
 		prev = wait
 
 
-## Round 19 (tree-settle): the release's trees grow back by depth, the deepest last, so a stroke's
+## The release's trees grow back by depth, the deepest last, so a stroke's
 ## trees spread over about 0.8 s instead of starting in one frame; over trees of every depth the
 ## share that rises each 60 fps frame starts small, never jumps by more than 1.5x the frame before
 ## once it shows, stays under a tenth, and the rise takes at least 30 frames.
@@ -138,8 +138,8 @@ func test_the_release_regrows_the_deepest_last_over_half_a_second() -> void:
 	assert_gt(frames, 30, "the regrow takes at least 30 frames (%d)" % frames)
 
 
-## Round 19: the give-way's release fade on the plants eases from rest and settles
-## (WaterGrid.release_ease, (1 - u)^3 (1 + 3 u)), no longer a quad ease-out at full speed.
+## The give-way's release fade on the plants eases from rest and settles (WaterGrid.release_ease,
+## (1 - u)^3 (1 + 3 u)), rather than a quad ease-out at full speed.
 func test_the_release_fade_starts_and_ends_at_rest() -> void:
 	assert_eq(WaterGrid.release_ease(0.0), 1.0, "full strength at the start")
 	assert_eq(WaterGrid.release_ease(1.0), 0.0, "none at the end")

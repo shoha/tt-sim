@@ -3,10 +3,10 @@ extends RefCounted
 ## The implementation of tools/export_core_structures.gd, which loads this script only once the
 ## autoloads exist (a `--script` main script compiles before they do, and every script that names
 ## one, `Wind` for instance, then fails to compile, StructureGeometry among them, with its static
-## initializers never run: `textured` read false and nine houses pinned at ten times the triangles;
-## docs/systems/structures.md "Determinism"). `run` takes the SceneTree to quit.
+## initializers never run: `textured` would read false and nine houses pin at ten times the
+## triangles; docs/systems/structures.md "Determinism"). `run` takes the SceneTree to quit.
 ##
-## Headless: writes the `structures/` kind of the core library (card S3): the starter recipes as
+## Headless: writes the `structures/` kind of the core library: the starter recipes as
 ## `structures/<id>.structure.json` (procgen's ProcgenRecipes documents, unmodified), the index
 ## `structures/index.json` and `structures/pins.txt` (one line per structure, the digest of what
 ## tt-sim's pipeline builds at the fixed footprint and seed). The files are DATA committed in the
@@ -123,8 +123,8 @@ const STARTERS: Array[Dictionary] = [
 		"max_area_m2": 150.0,
 		"expose": ["height", "floors", "roof_pitch", "ridge"],
 	},
-	# The street-split card's widening (2026-10-28): the roofs, walls and chimneys a street's
-	# species draw that the five above cannot show.
+	# The street split's widening: the roofs, walls and chimneys a street's species draw that the
+	# five above cannot show.
 	{
 		"id": "townhouse_timber",
 		"recipe":
@@ -283,7 +283,7 @@ const STARTERS: Array[Dictionary] = [
 		"max_area_m2": 100.0,
 		"expose": ["height", "window_width"],
 	},
-	# Architecture styles (card 1, 2026-10-29): each starter is one seeded draw of a procgen building
+	# Architecture styles: each starter is one seeded draw of a procgen building
 	# style (`procgen/recipes/building_styles/<bundle>.json`, ProcgenBuildingStyles.draw with `seed`,
 	# `overrides` over the draw). The style supplies the default size, the tags (culture among them),
 	# the exposed controls and the palette hints (written on the recipe's Output node); a starter
@@ -368,7 +368,7 @@ const STARTERS: Array[Dictionary] = [
 		"family": "farm",
 		"variant": "Barn",
 	},
-	# Styles integration 2 (2026-10-28): the stacked, jettied and flat-roof-kit styles. A starter may
+	# The stacked, jettied and flat-roof-kit styles. A starter may
 	# also name `style_patch` (a dictionary deep-merged over the style file's, arrays replaced),
 	# `kit_index` (the style's kit patch number, always drawn) and `tags_add` / `expose_add`.
 	{
@@ -408,9 +408,9 @@ const STARTERS: Array[Dictionary] = [
 		"variant": "Adobe, vigas",
 		"tags_add": ["parapet", "vigas", "rounded"],
 	},
-	# Styles integration 3 (2026-10-28): procgen's architecture-styles cards 4 and 5 (profile roofs,
-	# towers, battlements, stepped gables, arched openings). The footprint is the main building's;
-	# a tower attached to a corner or side stands outside it (docs/systems/structures.md "Styles 3").
+	# Profile roofs, towers, battlements, stepped gables and arched openings. The footprint is the
+	# main building's; a tower attached to a corner or side stands outside it
+	# (docs/systems/structures.md "Styles 3").
 	{
 		"id": "gambrel_barn",
 		"bundle": "gambrel_barn",
@@ -520,7 +520,7 @@ const STARTERS: Array[Dictionary] = [
 		"family": "castle",
 		"variant": "Twin towers, arched gate",
 	},
-	# Half-timber framing (architecture-styles card 7, 2026-10-29): the Framing node's four looks.
+	# Half-timber framing: the Framing node's four looks.
 	# Each is a draw of `half_timber` or `tudor_framed` with the framing pattern pinned in a
 	# `style_patch` (arrays replace), so the four differ by pattern, stud spacing and plaster tone.
 	{
@@ -576,7 +576,7 @@ const STARTERS: Array[Dictionary] = [
 			"palette": {"wall": ["#F5E8B8", "#F2E2AE"]},
 		},
 	},
-	# Porches, galleries and dormers (architecture-styles cards 9a, 9b, 2026-10-29): the Gallery and
+	# Porches, galleries and dormers: the Gallery and
 	# Dormer nodes' looks, each pinned in a `style_patch` so the draw always has the feature.
 	{
 		"id": "porch_cottage",
@@ -630,7 +630,7 @@ const STARTERS: Array[Dictionary] = [
 			"palette": {"wall": ["#EEDDB4", "#E9D4A6", "#F0E2BC"]},
 		},
 	},
-	# Houses on stilts (architecture-styles card 10, 2026-10-29): a raised floor on piles or
+	# Houses on stilts: a raised floor on piles or
 	# staddles with a stair or ladder to the door. Each is `regional` (the styles' own culture
 	# tags are none of a street's region tags, and the stabbur is also `farm`), so a street split
 	# never picks one; the Building tool offers them.
@@ -658,7 +658,7 @@ const STARTERS: Array[Dictionary] = [
 		"family": "granary",
 		"variant": "Log granary on stone staddles",
 	},
-	# Courtyards (architecture-styles card 11, courtyard_rows 2026-10-29): wings round a paved yard,
+	# Courtyards (courtyard_rows): wings round a paved yard,
 	# from the styles' own size (default 14 by 12 m, least side 9 m, since procgen shows the plain
 	# building under 9 by 8 m). Each is `regional` (a street's lots never pick one; the Building
 	# tool does), the style's tags give `inn` and `farm`. The pin is the default rectangle
@@ -687,7 +687,7 @@ const STARTERS: Array[Dictionary] = [
 		"family": "courtyard",
 		"variant": "Barns round a yard",
 	},
-	# The bright toon town (topic toon_look, 2026-10-30; procgen docs/toon_styles.md): eight
+	# The bright toon town (procgen docs/toon_styles.md): eight
 	# styles, each `regional` (a street's lots never pick one; the Building tool does). The lab
 	# and the lighthouse are round styles: `_round_style_spec` reads their polygon from
 	# ProcgenRecipesToon.footprint, so they are listed with the plan kind "round" and `sides`.
@@ -755,7 +755,7 @@ const STARTERS: Array[Dictionary] = [
 		"family": "toon",
 		"variant": "Hip roof, corner dome tower",
 	},
-	# The style range (topic range_look, 2026-10-30; procgen docs/style_range.md and
+	# The style range (procgen docs/style_range.md and
 	# architecture_styles.md section 8), all `regional`. The windmills are round styles (their polygon
 	# comes from ProcgenRecipesToon.footprint, `sides` 12 and 8); StructureSails turns their sails.
 	{
@@ -845,12 +845,12 @@ const STARTERS: Array[Dictionary] = [
 		"name": "Bartizan keep",
 		"family": "castle",
 		"variant": "Crenellated, corner turrets, banners",
-		# The "keep" facade style written out with arrow slits (bartizan2, 2026-11-03; a symbol's
-		# `slit: true` makes a dark recess in a pale stone surround, ProcgenGlazing and
-		# ProcgenOpeningTrim): one rhythm for every face (owner verdict BK3, 2026-11-03): a slit in
-		# each bay, low ones (`slit_low`) on the ground floor and taller ones (`slit`) above, evenly
-		# spaced and centered on the bays; the door has a low slit each side, and the front's dressed
-		# arched windows keep their bays (the bays between them are slits instead of blank wall).
+		# The "keep" facade style written out with arrow slits (a symbol's `slit: true` makes a
+		# dark recess in a pale stone surround, ProcgenGlazing and ProcgenOpeningTrim): one rhythm
+		# for every face: a slit in each bay, low ones (`slit_low`) on the ground floor and taller
+		# ones (`slit`) above, evenly spaced and centered on the bays; the door has a low slit each
+		# side, and the front's dressed arched windows keep their bays (the bays between them are
+		# slits instead of blank wall).
 		"style_patch":
 		{
 			"facade":
@@ -913,7 +913,7 @@ const STARTERS: Array[Dictionary] = [
 		"family": "hall",
 		"variant": "Buttresses, rose window, finials",
 	},
-	# The world and fantasy styles (topic world_look, 2026-10-30; procgen docs/world_styles.md), all
+	# The world and fantasy styles (procgen docs/world_styles.md), all
 	# `regional`. Round ones (yurt, tulou, trullo, wizard_tower, mushroom_cottage, crystal_spire) read
 	# their polygon through `_round_style_spec`; the fantasy family holds the six invented ones.
 	{
@@ -932,7 +932,7 @@ const STARTERS: Array[Dictionary] = [
 		"family": "roundhouse",
 		"variant": "Rammed-earth ring, tiled roof",
 		# The style's browns (#6B5646 ...) made the roof ring one more brown on the brown wall; a
-		# dark gray-blue tile (the Hakka roofs) separates it (world_pins, 2026-10-30).
+		# dark gray-blue tile (the Hakka roofs) separates it.
 		"style_patch": {"palette": {"roof": ["#7E858C", "#6E767E", "#8D9298"]}},
 	},
 	{
@@ -1025,12 +1025,12 @@ const STARTERS: Array[Dictionary] = [
 		"family": "fantasy",
 		"variant": "Dark stone, fat towers, bronze bands",
 		# The style's blue-grays (#585D68 to #767A80) render near black under the game's light; one
-		# step lighter keeps the bronze bands and the gate reading (look round 1, world_look).
+		# step lighter keeps the bronze bands and the gate reading.
 		"style_patch":
 		{
 			"stone_tone": "grey",
 			# The flat roof, deck and merlons are kind `stone` (modeled stone, drawn near black); as
-			# slate they take the roof palette and the style roof light (world_pins, 2026-10-30).
+			# slate they take the roof palette and the style roof light.
 			"roof_kind": "slate",
 			"palette":
 			{
@@ -1059,7 +1059,7 @@ const STARTERS: Array[Dictionary] = [
 		"variant": "Rose chapel, moss and ivy",
 		"expose_add": ["ruin"],
 	},
-	# Two more world styles (topic world_pins, 2026-10-30; procgen docs/world_styles.md section 5),
+	# Two more world styles (procgen docs/world_styles.md section 5),
 	# both regional rectangles: a long street house with a porch canopy and a pale hip-roofed lodge.
 	{
 		"id": "moorish_souk",
@@ -1080,7 +1080,7 @@ const STARTERS: Array[Dictionary] = [
 		# a brown timber; plaster takes them as painted, a cool pale wall under the blue roof.
 		"style_patch": {"wall_kind": "plaster"},
 	},
-	# Round and polygonal plans (styles integration card, 2026-10-28): each is a regular polygon
+	# Round and polygonal plans: each is a regular polygon
 	# (plan kind "round", the index entry's `sides` key), built by ProcgenRecipesRound. `round` says how:
 	# {"kind": a ProcgenRecipesRound kind, "shape": a tower's roof shape} or {"make": the options
 	# of ProcgenRecipesRound.make, with "sides", "radius", "radius_min" and "radius_max"}; a kind's
@@ -1473,8 +1473,8 @@ static func _serve_props(files: Dictionary, warnings: Array[String]) -> void:
 
 ## The ProcgenRecipes document of starter recipe `spec` (see STARTERS), with glazing, the ridge
 ## choice and the handmade look on (ProcgenRecipes.building's last three arguments; the named
-## builders do not pass them). The handmade look is the starter set's default (2026-10-28 look
-## integration): `wonk` (default 0.7) for every starter, `fringe` (the ragged thatch edge, meters)
+## builders do not pass them). The handmade look is the starter set's default:
+## `wonk` (default 0.7) for every starter, `fringe` (the ragged thatch edge, meters)
 ## only where the recipe names it, on the timber gable cottages.
 func _document_of(spec: Dictionary) -> PlantGraphDocument:
 	var trim: Array = []

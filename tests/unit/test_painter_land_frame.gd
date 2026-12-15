@@ -1,6 +1,6 @@
 extends GutTest
 
-## A river landing off its frame (card painter-land-frame; docs/PERFORMANCE.md "River release"):
+## A river landing off its frame (docs/PERFORMANCE.md "River release"):
 ## the zone maps' update of a large rect runs on a worker (PainterZoneMaps.update_async) and the
 ## shading field's too (PainterGroundField), each landing the bytes the synchronous update gives,
 ## with a finish mid-task giving them too and a drop mid-task never waiting; the terrain's settle

@@ -614,8 +614,8 @@ func test_the_view_changes_when_the_document_does() -> void:
 	assert_signal_emitted(mode, "view_changed")
 
 
-## The round 1 critic saw the pane name the first village while the ghost's hint named the other
-## (the pane followed the mode's first pick, the ghost the village a press would join).
+## The pane and the ghost's hint name one village, not two (the pane follows the mode's first
+## pick, the ghost the village a press would join).
 func test_the_pane_and_the_ghost_name_one_village_and_a_pick_stays() -> void:
 	_doc = MapDocument.create_flat(Vector2i(64, 64), "grass", "v", 9)
 	var editor := _editor()

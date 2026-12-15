@@ -4,7 +4,7 @@ extends GutTest
 ## docs/systems/painter.md "Plant roles"): painting points every wide grass cell's MultiMesh at its
 ## species' stroke-geometry mark mesh (PainterGrassMarks.strokes: counts, ranges and determinism are
 ## tested here) and release puts the very same card mesh back, the shared card mesh is never edited,
-## the A/B switch keeps the cards, a cell built later is caught, the marks take their stand-in's
+## a cell built later is caught, the marks take their stand-in's
 ## tones, and the sheet's grass-mark-pitch (core: 0, marks at every pitch) puts the cards beside the
 ## mark when a pitch is set, with the pitch on both materials. Uses the built-in palette's temperate
 ## forest grass.
