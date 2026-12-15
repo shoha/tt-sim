@@ -21,5 +21,4 @@ func test_the_fire_and_token_flags_are_off_and_the_mirrors_empty() -> void:
 func test_the_settings_statics_hold_their_defaults() -> void:
 	assert_eq(RenderStyle.choice, RenderStyle.DEFAULT_CHOICE)
 	assert_eq(FoliageLight.last_sun, Vector4(0.0, 1.0, 0.0, 1.0))
-	assert_true(PainterBuildings.hand_drawn)
 	assert_eq(FoliageDensityController.fraction, 1.0)

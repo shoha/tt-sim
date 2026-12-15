@@ -305,9 +305,6 @@ func test_mesh_names_map_to_painted_kinds() -> void:
 	assert_eq(props[3], PainterBuildings.PICK_YARD, "a yard's props are painted")
 	var ground := PainterBuildings.kind_of("dressing_ground")
 	assert_eq(ground[3], PainterBuildings.PICK_YARD_GROUND, "a yard's ground is painted")
-	PainterBuildings.paint_yard = false
-	assert_true(PainterBuildings.kind_of("dressing_props").is_empty(), "the yard switch off")
-	PainterBuildings.paint_yard = true
 
 
 func test_the_shader_loads_with_its_uniforms() -> void:

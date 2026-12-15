@@ -1,10 +1,9 @@
 extends GutTest
 
-## The hand-drawn manner (PainterBuildings.hand_drawn; docs/systems/painter.md "Buildings"):
-## switched off nothing changes; build_one records procgen's manner data in its own evaluation
-## without changing the parts (card painter-manner-c); the mesh build is deterministic, cuts only
-## what wanders, keeps the recipe topology for the shadow and adds a thatch eave's teeth; an
-## install is put back exactly.
+## The hand-drawn manner (PainterMannerHost; docs/systems/painter.md "Buildings"): build_one
+## records procgen's manner data in its own evaluation without changing the parts; the mesh build
+## is deterministic, cuts only what wanders, keeps the recipe topology for the shadow and adds a
+## thatch eave's teeth; an install is put back exactly.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 60.0}
 
@@ -64,35 +63,6 @@ func _build() -> Dictionary:
 	return PainterMannerMesh.build(
 		_quad(), PackedInt32Array([0, 0, 0, 0]), table, {"roof/slope0": _roof()}, _opts()
 	)
-
-
-func test_the_manner_is_the_default_and_switched_off_no_mesh_changes() -> void:
-	assert_true(PainterBuildings.hand_drawn, "the hand-drawn manner is the Painted default")
-	PainterBuildings.hand_drawn = false
-	StructureRecipes.ensure_served()
-	var map := Node3D.new()
-	map.name = "LevelMap"
-	_container.add_child(map)
-	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 9)
-	var plan := PackedVector2Array(
-		[Vector2(-3, -2.5), Vector2(3, -2.5), Vector2(3, 2.5), Vector2(-3, 2.5)]
-	)
-	doc.structures.append(Structure.make(1, "core:thatched_cottage", plan, 5))
-	var structures := AuthoredStructures.create(doc)
-	map.add_child(structures)
-	var before := {}
-	for node: Node in structures.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		before[node] = [mi.mesh, mi.cast_shadow, node.get_child_count()]
-	var buildings := PainterBuildings.new()
-	assert_true(buildings.paint(map, STATE))
-	assert_null(buildings.manner, "no manner host while the switch is off")
-	for node: MeshInstance3D in before:
-		assert_eq(node.mesh, before[node][0], "%s keeps its mesh" % node.name)
-		assert_eq(node.cast_shadow, before[node][1])
-		assert_eq(node.get_child_count(), before[node][2])
-	buildings.release()
-	PainterBuildings.hand_drawn = true
 
 
 func test_the_mesh_build_is_deterministic_cut_and_keeps_the_shadow_topology() -> void:
