@@ -558,14 +558,9 @@ func _board_busy() -> bool:
 	if focused is LineEdit or focused is TextEdit:
 		return true
 	var node := get_parent()
-	while node != null and not node.has_method(&"get_brush_tool"):
+	while node != null and not node is GameMap:
 		node = node.get_parent()
-	if node == null:
-		return false
-	var map := node
-	if map.get_brush_tool() != null and map.get_brush_tool().takes_tab():
-		return true
-	return map.get_measure_tool() != null and map.get_measure_tool().is_active()
+	return node != null and (node as GameMap).board_takes_tab()
 
 
 func _exit_tree() -> void:

@@ -57,7 +57,7 @@ const RETURN_TO_EDITOR := &"editor"
 var pending_level: LevelData = null
 
 var _state_stack: Array[State] = []
-var _title_screen: CanvasLayer = null
+var _title_screen: TitleScreen = null
 var _app_menu: CanvasLayer = null
 var _game_map: Node3D = null
 var _pause_overlay: CanvasLayer = null
@@ -229,6 +229,7 @@ func _when_warm(action: Callable) -> void:
 		return
 	_warmup_action = action
 	if _warmup_screen:
+		# By name: the screen (GraphicsWarmupScreen) is made by OnDemand, off the start-up graph.
 		_warmup_screen.call("show_progress")
 	# A door passed on the way here (the new-map dialog) stopped the precompile; the wait is long
 	# enough to finish it on its worker, so the map's entry does not compile the rest on the main
@@ -328,6 +329,7 @@ func _ensure_table() -> void:
 		return
 	GraphicsWarmup.stop_behind()
 	if is_instance_valid(_quality_pick):
+		# By name: the pick (QualityPick) is made by OnDemand, off the start-up graph.
 		_quality_pick.call("abort")
 	_quality_pick = null
 	BootPrecompile.finish_current()
@@ -357,7 +359,7 @@ func _setup_session_flow() -> void:
 	# A join from the title's card: its progress and failure show on the card.
 	_session_flow.join_status.connect(
 		func(state: StringName, message: String) -> void:
-			if _title_screen and _title_screen.has_method("show_join_status"):
+			if _title_screen:
 				_title_screen.show_join_status(state, message)
 	)
 
@@ -488,30 +490,22 @@ func _enter_state(state: State) -> void:
 			add_child(_title_screen)
 			# Connect title screen signals
 			# A session's doors wait for a first launch's warm-up here (waits_for_warmup).
-			if _title_screen.has_signal("host_game_requested"):
-				_title_screen.host_game_requested.connect(
-					func(info: Dictionary) -> void:
-						_when_warm(_session_flow.host_from_title.bind(info))
-				)
-			if _title_screen.has_signal("join_requested"):
-				_title_screen.join_requested.connect(
-					func(code: String) -> void: _when_warm(_session_flow.join_session.bind(code))
-				)
-				_title_screen.join_cancel_requested.connect(_session_flow.cancel_join)
-			if _title_screen.has_signal("resume_requested"):
-				_title_screen.resume_requested.connect(_on_resume_requested)
-			if _title_screen.has_signal("play_solo_requested"):
-				_title_screen.play_solo_requested.connect(_on_play_solo_requested)
-			if _title_screen.has_signal("build_map_requested"):
-				_title_screen.build_map_requested.connect(
-					func(preset: Dictionary) -> void: request_authoring(null, RETURN_TO_TITLE, preset)
-				)
-			if _title_screen.has_signal("design_biome_requested"):
-				_title_screen.design_biome_requested.connect(
-					func() -> void: OnDemand.show_biome_designer_picker(self)
-				)
-			if _title_screen.has_signal("edit_map_requested"):
-				_title_screen.edit_map_requested.connect(_on_edit_map_requested)
+			_title_screen.host_game_requested.connect(
+				func(info: Dictionary) -> void: _when_warm(_session_flow.host_from_title.bind(info))
+			)
+			_title_screen.join_requested.connect(
+				func(code: String) -> void: _when_warm(_session_flow.join_session.bind(code))
+			)
+			_title_screen.join_cancel_requested.connect(_session_flow.cancel_join)
+			_title_screen.resume_requested.connect(_on_resume_requested)
+			_title_screen.play_solo_requested.connect(_on_play_solo_requested)
+			_title_screen.build_map_requested.connect(
+				func(preset: Dictionary) -> void: request_authoring(null, RETURN_TO_TITLE, preset)
+			)
+			_title_screen.design_biome_requested.connect(
+				func() -> void: OnDemand.show_biome_designer_picker(self)
+			)
+			_title_screen.edit_map_requested.connect(_on_edit_map_requested)
 			var title_app_ctrl = _app_menu.get_node_or_null("AppMenu") if _app_menu else null
 			if title_app_ctrl:
 				title_app_ctrl.hide_editor_button()

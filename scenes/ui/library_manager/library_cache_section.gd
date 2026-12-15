@@ -28,17 +28,14 @@ var cap_option: OptionButton
 
 ## Adds a section to `body` (the manager's column) for `manager` and keeps it current: it reads
 ## the cache again whenever the manager reports a change, and a clear makes the manager scan.
-static func attach(manager: Node, body: Control) -> LibraryCacheSection:
+static func attach(manager: LibraryManager, body: Control) -> LibraryCacheSection:
 	var section := LibraryCacheSection.new()
 	body.add_child(section)
-	if manager.has_signal("libraries_changed"):
-		manager.connect("libraries_changed", section.refresh)
+	manager.libraries_changed.connect(section.refresh)
 	section.cleared.connect(
 		func() -> void:
-			if manager.has_method("refresh_list"):
-				manager.call("refresh_list")
-			if manager.has_signal("libraries_changed"):
-				manager.emit_signal("libraries_changed")
+			manager.refresh_list()
+			manager.libraries_changed.emit()
 	)
 	return section
 

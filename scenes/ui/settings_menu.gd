@@ -114,7 +114,7 @@ var _resetting := false
 ## tween's end clears _resetting, so the first tween ending cannot let the second tick.
 var _reset_tween: Tween
 ## The Quality row's helper (SettingsQuality, made in _on_panel_ready).
-var _quality: RefCounted = null
+var _quality: SettingsQualityBase = null
 
 # Audio controls
 @onready var master_slider: HSlider = %MasterVolumeSlider
@@ -618,7 +618,7 @@ func _update_value_labels() -> void:
 ## The Quality row shows the preset the four rows it covers make (after a reset or revert).
 func _refresh_quality() -> void:
 	if _quality:
-		_quality.call("refresh")
+		_quality.refresh()
 
 
 ## Puts the saved slider and toggle values in `config` on the controls, without signals
@@ -805,7 +805,7 @@ func _on_clear_cache_pressed() -> void:
 	AssetManager.downloader.clear_all_caches()
 	_update_cache_info()
 
-	UIManager.show_toast("Asset cache cleared", 1)  # SUCCESS type
+	UIManager.show_toast("Asset cache cleared", UIManager.TOAST_SUCCESS)
 
 
 func _update_cache_info() -> void:

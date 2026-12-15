@@ -249,7 +249,7 @@ static func node_pose(x: float, sink: float = 0.0) -> Transform3D:
 ## `structures`, takes the painted host's actors, draws every random number and sets up the puffs.
 ## `drift` is the smoke's drift. Returns how many it holds.
 func setup(
-	structures: Node,
+	structures: AuthoredStructures,
 	found: Array[Dictionary],
 	flames: EventPuffs,
 	smoke: SmokePuffs,
@@ -316,12 +316,10 @@ func setup(
 ## into pieces on a worker (StructureCollapse.split). Each part's arrays come from the structures'
 ## built parts (no read back from the GPU) when they are there.
 func _start_split(
-	entry: Dictionary, structures: Node, item: Dictionary, box: AABB, seed_value: int
+	entry: Dictionary, structures: AuthoredStructures, item: Dictionary, box: AABB, seed_value: int
 ) -> void:
 	var node: Node3D = entry.node
-	var built: Dictionary = {}
-	if structures.has_method("built_parts"):
-		built = structures.call("built_parts", int(item.id))
+	var built: Dictionary = structures.built_parts(int(item.id))
 	var by_name: Dictionary = {}
 	for mesh: Dictionary in built.get("meshes", []):
 		by_name["%s_%s" % [mesh.role, mesh.kind]] = mesh.arrays

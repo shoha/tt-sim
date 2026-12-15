@@ -30,11 +30,11 @@ const INPUT_HINTS_SCENE := preload("res://scenes/ui/input_hints.tscn")
 const DOWNLOAD_QUEUE_SCENE := preload("res://scenes/ui/download_queue.tscn")
 const HELP_OVERLAY_SCENE := preload("res://scenes/ui/help_overlay.tscn")
 
-## Toast type constants (must match ToastContainer.ToastType)
-const TOAST_INFO := 0
-const TOAST_SUCCESS := 1
-const TOAST_WARNING := 2
-const TOAST_ERROR := 3
+## The toast kinds, named after ToastContainer.ToastType, which owns their meaning.
+const TOAST_INFO := ToastContainer.ToastType.INFO
+const TOAST_SUCCESS := ToastContainer.ToastType.SUCCESS
+const TOAST_WARNING := ToastContainer.ToastType.WARNING
+const TOAST_ERROR := ToastContainer.ToastType.ERROR
 
 ## Whether the last press came from a pointer (a mouse button or a touch) rather than a key or a
 ## pad (_input). A sheet opened by a pointer press takes its keyboard focus without the ring, which
@@ -49,11 +49,11 @@ var _overlay_stack: Array[Control] = []
 var _current_state: int = -1
 
 # Persistent UI components
-var _toast_container: Node = null
+var _toast_container: ToastContainer = null
 var _transition_overlay: Node = null
 var _input_hints: Node = null
 var _download_queue: Node = null
-var _help_overlay: Node = null
+var _help_overlay: AnimatedCanvasLayerPanel = null
 var _help_closing: bool = false
 
 ## The player's Interface size: InterfaceSize.AUTO or a fixed percent (UiPreferences).
@@ -138,7 +138,9 @@ func _close_top_overlay() -> void:
 		if not is_instance_valid(overlay):
 			return
 		# request_close() first: overlays that may need to prompt (unsaved changes)
-		# own the decision. Then animate_out, then close, then just hide.
+		# own the decision. Then animate_out, then close, then just hide. Duck-typed on
+		# purpose: any Control registers (panels, dialogs, a bare backdrop), so no one
+		# base class names these methods.
 		if overlay.has_method("request_close"):
 			overlay.request_close()
 		elif overlay.has_method("animate_out"):
@@ -253,9 +255,12 @@ func show_danger_confirmation(
 ## Show a toast notification. `icon` (a Tabler icon name) stands in for the kind's own, in
 ## the kind's tint: a table event's toast wears the event's icon.
 func show_toast(
-	message: String, type: int = TOAST_INFO, duration: float = 3.0, icon: String = ""
+	message: String,
+	type: ToastContainer.ToastType = TOAST_INFO,
+	duration: float = 3.0,
+	icon: String = ""
 ) -> void:
-	if _toast_container and _toast_container.has_method("show_toast"):
+	if is_instance_valid(_toast_container):
 		_toast_container.show_toast(message, type, duration, "", Callable(), "", icon)
 
 
@@ -263,7 +268,7 @@ func show_toast(
 ## first (UI_TASTE I4: a removed token). Pressing Undo calls `undo` and dismisses the toast.
 ## `icon` as for show_toast.
 func show_undo_toast(message: String, undo: Callable, icon: String = "") -> void:
-	if _toast_container and _toast_container.has_method("show_toast"):
+	if is_instance_valid(_toast_container):
 		_toast_container.show_toast(
 			message,
 			TOAST_INFO,
@@ -285,7 +290,7 @@ func show_action_toast(
 	duration: float = 12.0,
 	tag: StringName = &""
 ) -> void:
-	if _toast_container and _toast_container.has_method("show_toast"):
+	if is_instance_valid(_toast_container):
 		_toast_container.show_toast(
 			message, TOAST_INFO, duration, action_label, action, "", "", tag
 		)
@@ -293,7 +298,7 @@ func show_action_toast(
 
 ## Fades out the toasts shown with `tag` (show_action_toast).
 func dismiss_toasts(tag: StringName) -> void:
-	if _toast_container and _toast_container.has_method("dismiss_tag"):
+	if is_instance_valid(_toast_container):
 		_toast_container.dismiss_tag(tag)
 
 
@@ -455,11 +460,7 @@ func close_help() -> void:
 		return
 	if _help_overlay and is_instance_valid(_help_overlay):
 		_help_closing = true
-		if _help_overlay.has_method("animate_out"):
-			_help_overlay.animate_out()
-		else:
-			_help_overlay.queue_free()
-			on_help_overlay_closed()
+		_help_overlay.animate_out()
 
 
 ## Called by the help overlay itself once its close animation finishes

@@ -204,21 +204,16 @@ func _board_busy() -> bool:
 	if focused is LineEdit or focused is TextEdit:
 		return true
 	var map := _game_map()
-	if map == null:
-		return false
-	# A brush with two shapes out (Water, Fire) switches its shape on Tab (BrushTool.takes_tab).
-	if map.get_brush_tool() != null and map.get_brush_tool().takes_tab():
-		return true
-	return map.get_measure_tool() != null and map.get_measure_tool().is_active()
+	return map != null and map.board_takes_tab()
 
 
-## The GameMap this drawer sits under, found by its get_brush_tool() (the class is not named so
-## the map's script stays off the start-up graph).
-func _game_map() -> Node:
+## The GameMap this drawer sits under, as its start-up face (GameMapBase: GameMap's own script
+## stays off the start-up graph).
+func _game_map() -> GameMapBase:
 	var node := get_parent()
-	while node != null and not node.has_method(&"get_brush_tool"):
+	while node != null and not node is GameMapBase:
 		node = node.get_parent()
-	return node
+	return node as GameMapBase
 
 
 func _on_move_table_requested(key: String) -> void:
