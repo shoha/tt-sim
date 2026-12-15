@@ -1,7 +1,7 @@
 class_name ProcgenCrossing
 extends RefCounted
 
-## A crossing built by the shared procgen module instead of CrossingGeometry's own code: the
+## A crossing built by the shared procgen module, the only builder of crossing geometry: the
 ## adapter between a Crossing and a structure recipe (procgen/, docs/systems/procgen.md). Pure
 ## and safe on any thread, like CrossingGeometry: it makes the guide, the environment and the
 ## inputs from the crossing and the document's ground, evaluates the recipe, and returns the
@@ -16,27 +16,13 @@ const PLANK_RECIPE := "res://procgen/recipes/plank_bridge.json"
 const STONES_RECIPE := "res://procgen/recipes/stepping_stones.json"
 const ARCH_RECIPE := "res://procgen/recipes/stone_arch.json"
 const FORD_RECIPE := "res://procgen/recipes/ford.json"
-## The recipe of each crossing kind the module builds (a kind absent here is built by
-## CrossingGeometry's own code).
+## The recipe of each crossing kind (a kind absent here builds no geometry).
 const RECIPES := {
 	Crossing.Kind.PLANK: PLANK_RECIPE,
 	Crossing.Kind.STONES: STONES_RECIPE,
 	Crossing.Kind.ARCH: ARCH_RECIPE,
 	Crossing.Kind.FORD: FORD_RECIPE,
 }
-
-## The switch: plank bridges are built by the module (CrossingGeometry.build_one) while this is
-## true. Off by default. It changes geometry only (collision, top and the walking surface are
-## the same), but every peer builds its own copy, so a rollout makes it a map or library fact,
-## not a per-machine setting.
-static var enabled := false
-
-
-## True when `doc`'s crossings are built by the module: the document says so (a map fact, saved in
-## its manifest, so every peer builds the same one; new maps say yes, older ones keep the look
-## they were laid with) or the static `enabled` override is on (tests, render jobs).
-static func active(doc: MapDocument) -> bool:
-	return enabled or (doc != null and doc.procgen_crossings)
 
 
 ## The ground a structure asks about, in the crossing's local (u, v).
@@ -55,9 +41,39 @@ class Ground:
 		return WaterGeometry.level_at(doc, at, -1, courses)
 
 	func flow_at(u: float, v: float) -> Vector2:
-		var flow := CrossingFord.flow_at(doc, ProcgenCrossing.map_xz(crossing, u, v), courses)
+		var flow := ProcgenCrossing.river_flow_at(
+			doc, ProcgenCrossing.map_xz(crossing, u, v), courses
+		)
 		var d := crossing.direction()
 		return Vector2(flow.dot(d), flow.dot(Vector2(-d.y, d.x)))
+
+
+## The unit direction the water flows at map point `p`: the course direction of the river
+## whose area holds `p` (the highest level among them), Vector2.ZERO over a pond or dry
+## ground. `courses` as WaterGeometry.level_at. The ford recipe reads it to put its marker
+## stones on the downstream edge. Pure.
+static func river_flow_at(doc: MapDocument, p: Vector2, courses: Dictionary = {}) -> Vector2:
+	var best := WaterGeometry.DRY
+	var flow := Vector2.ZERO
+	for body in doc.water_bodies:
+		if not body.is_river() or body.level_m <= best:
+			continue
+		var course: Array = (
+			courses[body.id] if courses.has(body.id) else WaterGeometry.river_course(body)
+		)
+		if course.is_empty():
+			continue
+		var points: PackedVector2Array = course[0]
+		var near := WaterGeometry.nearest_on_polyline(points, p)
+		if near.y < 0:
+			continue
+		if (
+			near.x
+			<= WaterGeometry.width_at(course[1], int(near.y), near.z) + WaterGeometry.RIVER_BANK_M
+		):
+			best = body.level_m
+			flow = (points[int(near.y) + 1] - points[int(near.y)]).normalized()
+	return flow
 
 
 ## Map XZ of the local point (u along, v across).
@@ -89,7 +105,7 @@ static func load_recipe(path: String = PLANK_RECIPE) -> PlantGraphDocument:
 
 ## The inputs a crossing gives its recipe: the span guide from its length and three levels, its
 ## width as the `width` parameter, the document's ground, and a seed from the map seed, the
-## crossing's id and kind (as CrossingGeometry.rng_for does).
+## crossing's id and kind (every peer draws the same).
 static func inputs_for(doc: MapDocument, crossing: Crossing) -> ProcgenStructureInputs:
 	var inputs := ProcgenStructureInputs.new()
 	inputs.guide = ProcgenGuide.span(crossing.span_m(), crossing.levels)
@@ -130,12 +146,15 @@ static func build(doc: MapDocument, crossing: Crossing, recipe: PlantGraphDocume
 
 ## A crossing's parts in CrossingGeometry's shape ({"wood" | "stone" | "paving" | "gravel": mesh
 ## arrays, "collision", "top"}), or {} when the kind has no recipe, the recipe is missing or it
-## fails, so the caller falls back to its own code.
+## fails (the crossing then has no geometry; the errors are pushed as warnings).
 static func parts_of(doc: MapDocument, crossing: Crossing) -> Dictionary:
 	if not RECIPES.has(crossing.kind):
 		return {}
 	var built := build(doc, crossing, load_recipe(RECIPES[crossing.kind]))
-	if built.surfaces.is_empty() or not built.errors.is_empty():
+	if not built.errors.is_empty():
+		push_warning("crossing %d: recipe errors %s" % [crossing.id, built.errors])
+		return {}
+	if built.surfaces.is_empty():
 		return {}
 	var parts := {"collision": built.collision, "top": built.top}
 	parts.merge(built.surfaces)
@@ -143,7 +162,7 @@ static func parts_of(doc: MapDocument, crossing: Crossing) -> Dictionary:
 
 
 ## Tangents for quads of four vertices in order (a box face), pointing along +U with the
-## binormal sign in w, as CrossingGeometry's _Mesh.quad writes them for the normal-mapped wood.
+## binormal sign in w, as mikktspace would give for these planar quads (the normal-mapped wood).
 static func quad_tangents(
 	vertices: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array
 ) -> PackedFloat32Array:
@@ -188,7 +207,7 @@ static func _arrays_in_map(crossing: Crossing, surface: PlantSurface) -> Array:
 	var uvs := surface.uvs
 	if surface.kind == "stone":
 		# A non-zero UV on masonry is a moss key in the structure's local (u, v): the moss field
-		# reads it in the map frame (CrossingArch's coping stones and caps), so map it there.
+		# reads it in the map frame (an arch's coping stones and caps), so map it there.
 		uvs = surface.uvs.duplicate()
 		for k in uvs.size():
 			if uvs[k] != Vector2.ZERO:
@@ -196,11 +215,10 @@ static func _arrays_in_map(crossing: Crossing, surface: PlantSurface) -> Array:
 	if surface.kind == "wood" or surface.kind == "paving":
 		arrays[Mesh.ARRAY_TANGENT] = quad_tangents(vertices, normals, uvs)
 	else:
-		# Triplanar masonry and gravel (no UVs): +X with a positive binormal sign, as
-		# CrossingGeometry's _Mesh.triangle writes.
+		# Triplanar masonry and gravel (no UVs): +X with a positive binormal sign.
 		var tangents := PackedFloat32Array()
 		tangents.resize(vertices.size() * 4)
-		# The ford's gravel runs its tangent along the span (CrossingFord._bar).
+		# The ford's gravel runs its tangent along the span.
 		var along := (
 			dir_to_map(crossing, Vector3.RIGHT) if surface.kind == "gravel" else Vector3.RIGHT
 		)

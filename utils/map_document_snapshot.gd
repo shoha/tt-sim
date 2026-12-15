@@ -74,7 +74,6 @@ static func copy_document(doc: MapDocument) -> MapDocument:
 	copy.tier_height_m = doc.tier_height_m
 	copy.base_surface = doc.base_surface
 	copy.has_base_map = doc.has_base_map
-	copy.procgen_crossings = doc.procgen_crossings
 	copy.heights = doc.heights.duplicate()
 	copy.scatter = doc.scatter.duplicate(true)
 	copy.props = doc.props.duplicate(true)

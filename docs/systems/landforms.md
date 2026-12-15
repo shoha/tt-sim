@@ -52,8 +52,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   runs once per recipe, at the end.
 - **The seeded frame.** Every draw comes from a `RandomNumberGenerator` seeded from the map
   seed xor one constant per feature (`stream(seed, feature)`: `STREAM_FRAME`,
-  `STREAM_FEATURES`, `STREAM_RIVER`, `STREAM_TRIBUTARY`, `STREAM_CROSSING`), as
-  `CrossingFord` does for its stones, so the frame, the feature draws, a river's wobble, the
+  `STREAM_FEATURES`, `STREAM_RIVER`, `STREAM_TRIBUTARY`, `STREAM_CROSSING`), so the frame, the feature draws, a river's wobble, the
   tributary and the crossing each have their own stream and a change in one feature's draw
   does not shuffle the others (a new feature draw is appended last to its stream, as the
   Valley's bluff was in P5-4). Meters are written for a 150 ft map (`REFERENCE_EXTENT_M`

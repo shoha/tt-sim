@@ -20,6 +20,32 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
 (authoring drawer, Bridge; "Brushes and gestures"). The water a crossing reads is
 [water.md](water.md); the waterfall it refuses is [waterfalls.md](waterfalls.md).
 
+## Current path
+
+**What runs** (every map, every kind):
+
+1. `CrossingGeometry.build(doc)` (on the load worker, `AuthoredLoadPrep`) or `build_one(doc,
+   crossing)` (an edit, through `CrossingCache`) hands each crossing to
+   `ProcgenCrossing.parts_of`.
+2. `ProcgenCrossing` evaluates the kind's structure recipe in the shared procgen module
+   (`procgen/recipes/plank_bridge.json`, `stepping_stones.json`, `stone_arch.json`,
+   `ford.json`; [procgen.md](procgen.md)) over the crossing's span guide, width and the
+   document's ground and water, and returns its surfaces (wood, stone, paving, gravel),
+   collision and top in the map frame.
+3. `AuthoredCrossings` makes the nodes, materials and bodies from those parts.
+
+**Fallbacks**
+
+- None. A recipe that is missing or fails leaves its crossing without geometry and pushes a
+  warning with the recipe's errors.
+
+**Switches that stay:** none. A manifest that still carries the retired `procgen_crossings`
+key loads without a warning and the key is ignored; a save never writes it.
+
+**Not current:** the Arch and Ford bullets under Runtime describe the rules the recipes build
+to, with the names their parameters had in tt-sim's own builders; the History section's
+classes (`CrossingArch`, `CrossingFord`, CrossingGeometry's plank and stone builders) are gone.
+
 ## Map
 
 | File | Class | Role |
@@ -28,9 +54,8 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
 | `resources/map_document.gd` | `MapDocument` | `crossings` (at most 64) |
 | `utils/map_crossing_io.gd` | `MapCrossingIO` | Writes and validates `crossings.json` for `MapDocumentIO` |
 | `utils/crossing_placement.gd` | `CrossingPlacement` | Pure: snaps a drawn line to the banks, levels, refusals (`fall_near()` among them), `style_at` |
-| `utils/crossing_geometry.gd` | `CrossingGeometry` | Pure, worker-safe: planks, stringers, posts, stones, collision strips, `deck_field`, `clearance`; `build_one` dispatches by kind |
-| `utils/crossing_arch.gd` | `CrossingArch` | Pure, worker-safe: the stone arch (abutments, barrel, spandrels, pier, parapets, paving slab); `layout`, `intrados_at`, `has_pier` |
-| `utils/crossing_ford.gd` | `CrossingFord` | Pure, worker-safe: the ford's gravel bar, landings and marker stones; `flow_at`, `downstream_side`, `stone_layout` |
+| `utils/crossing_geometry.gd` | `CrossingGeometry` | Pure, worker-safe: `build` / `build_one` (through `ProcgenCrossing`), `deck_y`, `point`, `local_of`, `deck_field`, `clearance`, the stepping stones' `stone_layout` the Bridge tool previews |
+| `utils/procgen_crossing.gd` | `ProcgenCrossing` | Pure, worker-safe: the adapter to the procgen module's crossing recipes (guide, environment, inputs, local to map frame); `river_flow_at` for the ford's downstream edge |
 | `utils/crossing_cache.gd` | `CrossingCache` | Pure: per-crossing rebuild keys over the fields, the ground and the water under a crossing; `plan`, `key_of` |
 | `scenes/terrain/authored_crossings.gd` | `AuthoredCrossings` | The node under the map root: per-crossing meshes, collision, materials per style (wood, stone, moss, paving, gravel), `warm_materials`, `world_top`, `exclude_of` |
 | `scenes/states/authoring/crossing_editor.gd` | `CrossingEditor` | `AuthoringEditor.crossings`: plan, place, replace, remove, `follow(area)` and `restore` |
@@ -97,10 +122,9 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   camera). The ends stand `ARCH_DECK_ABOVE_BANK_M` 0.35 m over the bank ground (the abutment
   cap plus the deck slab); the middle rises `ARCH_RISE_PER_M` 10 % of the span, clamped
   `ARCH_MIN_RISE_M`..`ARCH_MAX_RISE_M` 0.3..1.5 m, over the mean of the ends, and never less
-  than the highest water crossed plus `ARCH_CLEAR_M` 0.5 m plus `CrossingArch.BARREL_THICK_M`
-  0.35 m, so the barrel's underside at mid-span keeps 0.5 m clear of the water. A span over
-  `CrossingArch.PIER_MIN_SPAN_M` 9 m gets two arches on a mid-stream pier. The planks' old
-  `ARCH_RISE_PER_M` was renamed `DECK_RISE_PER_M` for this.
+  than the highest water crossed plus `ARCH_CLEAR_M` 0.5 m plus `ARCH_BARREL_THICK_M`
+  0.35 m (the arch module's `barrel_thick`), so the barrel's underside at mid-span keeps 0.5 m
+  clear of the water. A span over 9 m gets two arches on a mid-stream pier.
 - **Ford levels and the `deep` refusal (phase 4d, P4d-2):** a ford is derived geometry over
   the document's own bed, no height edit. Its ends are the bank ground itself (no deck) and
   its middle is the lowest water level the run crosses minus `FORD_DEPTH_M` 0.15 m: the
@@ -118,13 +142,13 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
 
 - **Geometry** (`CrossingGeometry`, `utils/crossing_geometry.gd`, pure, worker-safe):
   `build(doc) -> {crossings: [{id, kind, style, wood, stone, paving, gravel, collision, top}],
-  deck}`; `build_one(doc, crossing)` branches on kind and hands the arch to `CrossingArch` and
-  the ford to `CrossingFord`, keeping the shared pieces (`point`, `deck_y`, `rng_for`,
-  `stone`, the mesh builder, `deck_collision`, `faces_of`). A plank bridge is boxes: planks across the span on the quadratic arch (`deck_y`), one 0.27 m pitch
+  deck}`; `build_one(doc, crossing)` builds every kind with its procgen recipe
+  (`ProcgenCrossing`, "Current path" above), and the recipes build to these rules. A plank
+  bridge is boxes: planks across the span on the quadratic arch (`deck_y`), one 0.27 m pitch
   apart with jitter in length, offset, yaw, drop and shade; two stringers along the arch
   onto a sill beam bedded in each bank; posts along both edges (2.2 m apart at most) under
   one top rail; pile bents to the bed on a span over 5.5 m where the ground is well below.
-  Each wood box maps into one clean board of the palette's `planks` albedo (`WOOD_SWATCHES`),
+  Each wood box maps into one clean board of the palette's `planks` albedo (`ProcgenBox`'s swatches),
   grain along its length, so a modeled plank never shows a painted seam. Stepping stones:
   one stride apart (the document's cell, one 5 ft square per step), centered on the span, each
   a flat-topped nine-sided stone (top, chamfer, rounded shoulder near the waterline, a flared
@@ -135,8 +159,7 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   walking surface on the sample grid (0.3 m past the edges) for every deck kind
   (`is_deck()`: plank and arch), `clearance(crossings, p)` is what plants keep beside a
   crossing (the plank clearances for an arch, the stones' for a ford).
-- **Arch** (`CrossingArch`, `utils/crossing_arch.gd`, phase 4d, P4d-1 and P4d-4; pure,
-  worker-safe): a masonry arch bridge in a few bold flat-shaded parts, never fussy masonry. An
+- **Arch** (`procgen/recipes/stone_arch.json`): a masonry arch bridge in a few bold flat-shaded parts, never fussy masonry. An
   abutment at each end, a block from `ABUTMENT_BACK_M` 0.35 m behind the anchor to
   `ABUTMENT_FACE_M` 0.6 m toward the water, bedded `ABUTMENT_BURY_M` 0.4 m under the lowest
   ground beneath it, its cap `DECK_THICK_M` 0.12 m under the deck. Between the abutment faces
@@ -166,8 +189,7 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   node's mesh: stone, moss, paving. Collision is the deck strip alone (`deck_collision`; a
   token dropped on a parapet lands on the deck, as on a plank bridge's rail). The 5.4 m arch
   is 1,696 vertices of stone, the 14.8 m pier arch 3,604.
-- **Ford** (`CrossingFord`, `utils/crossing_ford.gd`, phase 4d, P4d-2 and P4d-4; pure,
-  worker-safe): a gravel bar across the channel, no height edit. One smooth grid of `ACROSS` 7
+- **Ford** (`procgen/recipes/ford.json`): a gravel bar across the channel, no height edit. One smooth grid of `ACROSS` 7
   rows sampled every `STEP_M` 0.25 m along the span from `LANDING_M` 1.2 m before the start
   anchor to 1.2 m past the end. Wet samples (ground under the water) take the crest, the water
   level minus `FORD_DEPTH_M` with `NOISE_M` 0.03 m of height noise, falling to the bed over the
@@ -186,12 +208,12 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   gravel never read through the 0.15 m over it), with a damp
   tide-line `DAMP_M` 0.12 m over the water (`DAMP_SHARE` 0.7), `END_SHADE` 0.85 at a landing's
   far end and `SIDE_SHADE` 0.8 at its rims. Marker stones along the downstream edge
-  (`downstream_side`: the side the river flows to at mid-span by `flow_at`, the left over a
-  pond), `STONE_EDGE_M` 0.1 m inside it: `STONES_MIN`..`STONES_MAX` 3..5 by the width (one per
+  (the side the river flows to at mid-span, by `ProcgenCrossing.river_flow_at`; the left over
+  a pond), `STONE_EDGE_M` 0.1 m inside it: `STONES_MIN`..`STONES_MAX` 3..5 by the width (one per
   `STONE_PER_M` 0.8 m), `STONE_M` 0.62-0.78 m across, one stride apart but never under
   `STONE_MIN_PITCH_M` 0.7 m, fewer where the wet run has no room (`STONES_NARROW` 2 on a
-  narrow stream), tops `STONE_ABOVE_M` 0.12 m over the water, built by `CrossingGeometry.stone`
-  so they match the stepping stones and take the moss; each one breaking the surface takes
+  narrow stream), tops `STONE_ABOVE_M` 0.12 m over the water, built as the stepping stones are
+  so they match them and take the moss; each one breaking the surface takes
   the shader's edge foam by itself. Winding is `PlaneMesh`'s, clockwise seen from above (the
   probe's first bar was culled from above while its collision still landed tokens). Collision
   is the bar's own triangles (crest and landings) plus the stones', so a wading token walks on
@@ -259,7 +281,7 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   `moss_split` decides the facets inline with no center for a facet too steep for moss
   (0.52 -> 0.16 ms, 1.06 -> 0.34). The ford's build was its 280 samples' `level_at` (10 us
   each against the river course) and `ground_at` (3 us, the grid through the document's
-  methods): `CrossingFord._bar` now lays out its samples first and reads them in two batches,
+  methods): the ford's bar builder lays out its samples first and reads them in two batches,
   `WaterGeometry.grounds_at` and `levels_along` (each run of four rows asks the river cut to
   the segments near its own box, `_course_near`, so the values are level_at's), and the
   stones' wet-run walk does the same: a 2.5 m waist ford 4.46 -> 1.93 ms, the ankle ford 3.04

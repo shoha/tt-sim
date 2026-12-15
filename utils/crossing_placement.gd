@@ -24,10 +24,10 @@ extends RefCounted
 ## A stone arch's ends stand ARCH_DECK_ABOVE_BANK_M over the bank ground (abutment cap plus
 ## deck slab), its middle rises ARCH_RISE_PER_M of the span (ARCH_MIN_RISE_M..ARCH_MAX_RISE_M:
 ## segmental, never a semicircle, which would hide its own water from the camera), and the
-## barrel's underside at mid-span (CrossingArch.BARREL_THICK_M below the deck) keeps
-## ARCH_CLEAR_M over the highest water crossed. A ford (P4d-2) has no deck: its ends are the
+## barrel's underside at mid-span (ARCH_BARREL_THICK_M below the deck) keeps
+## ARCH_CLEAR_M over the highest water crossed. A ford has no deck: its ends are the
 ## bank ground itself and its middle is the lowest water level it crosses minus FORD_DEPTH_M,
-## the crest of the gravel bar a token wades over (CrossingFord).
+## the crest of the gravel bar a token wades over.
 ##
 ## Refusals (the tool's message): the line is too short, crosses no water, has no dry bank
 ## within reach on a side (or runs off the map), a ford crosses deep water (any body under
@@ -66,8 +66,10 @@ const DECK_RISE_PER_M := 0.06
 const MIN_RISE_M := 0.12
 const MAX_RISE_M := 0.8
 const DECK_CLEAR_M := 0.45
-## A stone arch's levels (P4d-1, see the header).
+## A stone arch's levels (see the header). The barrel's thickness under the deck is the stone
+## arch module's default (`barrel_thick` in procgen/gen/arch_layout.gd).
 const ARCH_DECK_ABOVE_BANK_M := 0.35
+const ARCH_BARREL_THICK_M := 0.35
 const ARCH_RISE_PER_M := 0.10
 const ARCH_MIN_RISE_M := 0.3
 const ARCH_MAX_RISE_M := 1.5
@@ -203,7 +205,7 @@ static func levels_for(
 		a += ARCH_DECK_ABOVE_BANK_M
 		b += ARCH_DECK_ABOVE_BANK_M
 		var rise := clampf(span * ARCH_RISE_PER_M, ARCH_MIN_RISE_M, ARCH_MAX_RISE_M)
-		middle = maxf((a + b) * 0.5 + rise, water + ARCH_CLEAR_M + CrossingArch.BARREL_THICK_M)
+		middle = maxf((a + b) * 0.5 + rise, water + ARCH_CLEAR_M + ARCH_BARREL_THICK_M)
 	var mean := (a + b) * 0.5
 	middle = clampf(middle, mean - Crossing.MAX_RISE_M, mean + Crossing.MAX_RISE_M)
 	return Vector3(a, middle, b)

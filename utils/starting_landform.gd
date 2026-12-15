@@ -22,7 +22,7 @@ extends RefCounted
 ## recipes turn and widen their shapes on it, and apply() adds the extras it draws.
 ##
 ## Seeds. Every draw comes from a RandomNumberGenerator seeded from the map seed xor one
-## constant per feature (stream()), as CrossingFord does for its stones, so the frame, the
+## constant per feature (stream()), so the frame, the
 ## feature draws, the river's wobble, the tributary and the crossing each have their own
 ## stream and a change in one feature's draw does not shuffle the others.
 

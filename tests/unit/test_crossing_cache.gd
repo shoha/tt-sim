@@ -147,7 +147,7 @@ func test_key_follows_the_fields_the_ground_and_the_water_under_the_crossing() -
 	assert_ne(CrossingCache.key_of(_doc, crossing), key, "the river under it is")
 	_doc.water_bodies[0].level_m = RIVER_LEVEL
 	_doc.map_seed = 4
-	assert_ne(CrossingCache.key_of(_doc, crossing), key, "the seed (rng_for)")
+	assert_ne(CrossingCache.key_of(_doc, crossing), key, "the seed (the recipe's draws)")
 
 
 func test_key_sees_a_pond_through_its_mask() -> void:

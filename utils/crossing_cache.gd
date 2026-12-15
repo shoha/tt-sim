@@ -1,19 +1,19 @@
 class_name CrossingCache
 extends RefCounted
 
-## Which crossings of a document need their geometry built again (P4d-5b). A crossing's
+## Which crossings of a document need their geometry built again. A crossing's
 ## geometry (CrossingGeometry.build_one) is a pure function of the crossing's fields, the
 ## document's seed and sample grid, the ground within CrossingGeometry.clear_bounds(crossing)
 ## (bilinear, so one sample past the bounds' rectangle on every side) and the water there
-## (WaterGeometry.level_at and CrossingFord.flow_at: the rivers whose course comes within their
-## widest half-width plus the bank of the bounds, the pond mask over the bounds and the ponds
-## marked in it). key_of() hashes exactly that, so AuthoredCrossings.refresh() keeps the node of
-## every crossing whose key is the one its geometry was built with and rebuilds the rest: a
-## placement builds one crossing, a sculpt stroke rebuilds the crossings whose ground it
-## touched, a water edit the crossings over the bodies it changed. Before the cache every edit
-## rebuilt every crossing on the main thread (PERFORMANCE.md "Phase 4d (arch and ford)": 5.6 ms
-## per crossing, 33.8 ms with six). A key is a 32-bit hash: two inputs that collide would keep
-## a stale crossing, about one edit in four billion. Pure; safe on any thread. Summary:
+## (WaterGeometry.level_at and ProcgenCrossing.river_flow_at: the rivers whose course comes
+## within their widest half-width plus the bank of the bounds, the pond mask over the bounds and
+## the ponds marked in it). key_of() hashes exactly that, so AuthoredCrossings.refresh() keeps
+## the node of every crossing whose key is the one its geometry was built with and rebuilds the
+## rest: a placement builds one crossing, a sculpt stroke rebuilds the crossings whose ground it
+## touched, a water edit the crossings over the bodies it changed. A full rebuild costs about
+## 5.6 ms per crossing on the main thread (PERFORMANCE.md "Phase 4d (arch and ford)"). A key is
+## a 32-bit hash: two inputs that collide would keep a stale crossing, about one edit in four
+## billion. Pure; safe on any thread. Summary:
 ## docs/systems/crossings.md.
 
 ## The ground read for a crossing reaches this many samples past its bounds' rectangle on every
@@ -58,7 +58,6 @@ static func key_of(doc: MapDocument, crossing: Crossing) -> int:
 			crossing.levels,
 			crossing.width_m,
 			crossing.style,
-			ProcgenCrossing.active(doc) and ProcgenCrossing.RECIPES.has(crossing.kind),
 			doc.map_seed,
 			doc.cell_size_m,
 			doc.sample_spacing_m,

@@ -86,12 +86,12 @@ const PAVING_SURFACES: Array[String] = [
 const DEFAULT_PAVING_SURFACE := "flagstone"
 const PAVING_TINT := Color(1.0, 1.0, 1.0)
 const PAVING_NORMAL_SCALE := 0.7
-## A ford's gravel bar (P4d-2): the biome's gravel surface, gravel_sandstone where its cliff is
+## A ford's gravel bar: the biome's gravel surface, gravel_sandstone where its cliff is
 ## cliff_sandstone (the badlands' scree), else gravel; triplanar like the stones, at
 ## GRAVEL_TILE_SCALE of its tile. GRAVEL_TINT is a touch below the albedo so the dry landings
-## read as gravel on the bank (at 0.72 they read as mud patches, first ford_look pass); the
-## bar under the water is darkened by the geometry's vertex shade (CrossingFord.WET_SHADE),
-## not the tint, so it never reads as the pale slab the P4d-0 probe saw at full albedo.
+## read as gravel on the bank (at 0.72 they read as mud patches); the bar under the water is
+## darkened by the ford recipe's wet vertex shade, not the tint, so it never reads as a pale
+## slab, as bare gravel at full albedo does under 0.2 m of water.
 const DEFAULT_GRAVEL_SURFACE := "gravel"
 const SANDSTONE_GRAVEL_SURFACE := "gravel_sandstone"
 const SANDSTONE_CLIFF_SURFACE := "cliff_sandstone"
@@ -404,9 +404,9 @@ static func moss_amount(style: String, root: String = PaletteLibrary.DEFAULT_ROO
 ## True when a stone facet facing `up` (its normal's Y) with its center at `center` (map frame)
 ## is moss for `amount` (0..1): the more a facet faces up and the higher a fixed field of its
 ## position there, the likelier; so patches, the same on every peer. Pure. (A facet that
-## carries a moss key in its UVs, CrossingArch's coping stones and caps, is read at the key
-## instead of its center, moss_split: the field varies slowly along a level line, so the
-## copings' facets were decided alike and the moss came as a stripe, P4d-4.)
+## carries a moss key in its UVs, an arch's coping stones and caps, is read at the key
+## instead of its center, moss_split: the field varies slowly along a level line, so facets
+## decided at their centers would come out alike and the moss would form a stripe.)
 static func is_moss(up: float, center: Vector3, amount: float) -> bool:
 	if amount <= 0.0 or up < MOSS_MIN_UP:
 		return false

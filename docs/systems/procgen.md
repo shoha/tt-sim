@@ -34,16 +34,17 @@ document into the recipe's inputs (a span guide from the length and three levels
 returns the module's geometry in the map frame. The recipe is `procgen/recipes/plank_bridge.json`
 (planks, stringers, sills, posts and rail, piles, deck collision).
 
-`tests/unit/test_procgen_bridge_parity.gd` compares it with `CrossingGeometry.build_one` on
-`test_crossings.gd`'s rivers (narrow, wide, a diagonal with a 2.6 m deck): the deck collision is the
-same faces in the same order to 0.1 mm, `top` is equal, the number of boxes (boards, beams, sills,
-posts, rails, piles) is equal, the wood bounds agree within a hand's width (the jitter streams
-differ), every triangle is clockwise, and the build repeats on four worker threads. Nothing in the
-game calls `ProcgenCrossing` yet: `CrossingGeometry` still builds every crossing itself.
+The module is the only builder of crossing geometry: `CrossingGeometry.build_one` hands every
+crossing of every map to `ProcgenCrossing.parts_of` ([crossings.md](crossings.md) "Current path").
+`tests/unit/test_procgen_crossing.gd` holds the module's output on its own, on rivers like
+`test_crossings.gd`'s (narrow, wide, a diagonal with a 2.6 m deck), for all four kinds: the recipe
+evaluates cleanly, a deck's collision lies on `deck_y` and `top` is its highest point, the box and
+stone counts (a stepping stone per `stone_layout` entry), moss keys in the map frame, unit tangents,
+clockwise winding, and a build that repeats on four worker threads. `test_crossings.gd` holds the
+placement, deck field, nodes and the house rules (parapets, ford crest and pads) against it.
 
-Not covered by the parity test: tangents (the module writes none), the moss split, the wood UVs
-(the module uses the copied swatch table, see procgen `README.md`), `deck_field`, collapse, the
-cache key.
+The two dated sections below record the switch that chose between the module and tt-sim's own
+builders while they were compared; the switch, the map flag and the old builders are gone.
 
 ## The switch is a map fact (2026-10-27)
 
@@ -74,7 +75,7 @@ stand on the deck and at its end in play after a save and reload. Not compared p
 the code-built bridge: the jitter streams differ and the first capture of the old bridge was behind
 a tree.
 
-Cleanup later: `ProcgenBox` copies this project's `planks` UV swatch numbers (`CrossingGeometry.WOOD_SWATCHES`); they belong in the surface's `surface.json` so the module takes them from the surface (procgen `README.md`, "Cleanup list").
+Cleanup later: `ProcgenBox` holds a copy of this project's `planks` UV swatch numbers; they belong in the surface's `surface.json` so the module takes them from the surface (procgen `README.md`, "Cleanup list").
 
 ## The other spans (2026-10-26)
 

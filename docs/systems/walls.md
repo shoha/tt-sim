@@ -209,9 +209,7 @@ with the `wall_play` render job (pane, two sides laid, the toasts).
 - The look: the module's courses and blocks (procgen look pass, 2026-10-27) with a wall tint
   (`AuthoredWalls.WALL_STONE_TINT`, per-surface `WALL_SURFACE_TINTS` for basalt and sandstone)
   judged beside the palette boulders on alpine, badlands and forest (`wall_color` render job). The
-  wood UVs are the copied swatch table (see procgen's README cleanup list).
-- The procgen switch (`ProcgenCrossing.enabled`) does not affect walls: they always use the module.
-- Next (2026-10-27): door and window parts, street species that pick building styles, more roofs
+  wood UVs are the copied swatch table (see procgen's README cleanup list).- Next (2026-10-27): door and window parts, street species that pick building styles, more roofs
   and walls, interiors (deferred), wall events (the break-a-street-into-buildings action is built,
   card S8). The design
   notes and the see-through check that guards every recipe are in plantgen

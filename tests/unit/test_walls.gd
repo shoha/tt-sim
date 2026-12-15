@@ -121,20 +121,21 @@ func test_ids_are_free_ones_and_the_document_is_capped() -> void:
 	assert_eq(_doc.next_wall_id(), -1, "full")
 
 
-func test_the_procgen_crossings_flag_is_a_map_fact() -> void:
-	assert_false(_doc.procgen_crossings, "an older map keeps the code-built crossings")
-	assert_false(ProcgenCrossing.active(_doc))
-	assert_eq(MapDocumentIO.write(_doc, SAVE_PATH), OK)
-	var plain: MapDocument = MapDocumentIO.read(SAVE_PATH)["document"]
-	assert_false(plain.procgen_crossings, "no key in the manifest reads as false")
-	_doc.procgen_crossings = true
-	assert_true(ProcgenCrossing.active(_doc))
-	assert_eq(MapDocumentIO.write(_doc, SAVE_PATH), OK)
-	var read: MapDocument = MapDocumentIO.read(SAVE_PATH)["document"]
-	assert_true(read.procgen_crossings, "the flag survives a save")
-	assert_true(ProcgenCrossing.active(read))
-	var made := NewMap.create(50, NewMap.BARE_BIOME, 7)
-	assert_true(made.procgen_crossings, "a new map says yes")
+func test_a_manifest_crossings_key_is_ignored_and_never_written() -> void:
+	var serialized := MapDocumentIO.serialize(_doc)
+	assert_eq(serialized.error, "")
+	var entries: Dictionary = serialized.entries
+	var manifest: Dictionary = JSON.parse_string(
+		(entries["manifest.json"] as PackedByteArray).get_string_from_utf8()
+	)
+	assert_false(manifest.has("procgen_crossings"), "a save writes no crossings builder key")
+	# A map saved with the key still loads, without a warning: every map's crossings are the
+	# procgen module's.
+	manifest["procgen_crossings"] = false
+	entries["manifest.json"] = JSON.stringify(manifest).to_utf8_buffer()
+	var parsed := MapDocumentIO.parse(entries)
+	assert_not_null(parsed.document)
+	assert_true(parsed.warnings.is_empty(), "the key is ignored: %s" % [parsed.warnings])
 
 
 # --- the geometry ------------------------------------------------------------------------
