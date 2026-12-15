@@ -158,7 +158,7 @@ other committed home.
 | Carving and wet dressing (channel and basin profiles, reach steps and riffles, confluences, erase, bed and shore surfaces, plants, rocks, the worker) | `utils/water_carve.gd`, `utils/water_edit.gd`, `utils/water_dressing.gd`, `scenes/states/authoring/water_editor.gd` | `systems/water.md` (Authoring) |
 | Waterfalls (the fall-or-riffle rule, lips and plunge points in the plan, the fall profile and gorge walls in the carve, the curtain / foam ring / mist mesh and shader, the shared fall material, the crossing refusal) | `utils/water_falls.gd`, `utils/water_fall_plan.gd`, `utils/water_fall_mesh.gd`, `shaders/waterfall.gdshader`, and the fall parts of `water_edit.gd`, `water_geometry.gd`, `water_carve.gd`, `water_mesh_builder.gd`, `authored_water.gd`, `water_glb_utils.gd`, `crossing_placement.gd` | `systems/waterfalls.md` |
 | Water tool (River and Pond tiles, depth tiles, ribbon preview, Ctrl erase) | `scenes/states/authoring/water_brush.gd`, `water_tool_pane.gd`, `brush_tool.gd` | `UI_SYSTEMS.md` authoring drawer (Water) and "Brushes and gestures" |
-| Crossings (plank bridges, stepping stones, stone arches, fords: model, snapping to banks, geometry, collision, grid on the deck, editor API, following later edits, the per-crossing rebuild cache) | `resources/crossing.gd`, `utils/crossing_placement.gd`, `utils/crossing_geometry.gd`, `utils/crossing_arch.gd`, `utils/crossing_ford.gd`, `utils/crossing_cache.gd`, `utils/map_crossing_io.gd`, `scenes/terrain/authored_crossings.gd`, `scenes/states/authoring/crossing_editor.gd` | `systems/crossings.md`, `ARCHITECTURE.md` "Map document (map.ttmap)" |
+| Crossings (plank bridges, stepping stones, stone arches, fords: model, snapping to banks, geometry, collision, grid on the deck, editor API, following later edits, the per-crossing rebuild cache) | `resources/crossing.gd`, `utils/crossing_placement.gd`, `utils/crossing_geometry.gd`, `utils/procgen_crossing.gd` (the one builder: procgen's crossing recipes), `utils/crossing_cache.gd`, `utils/map_crossing_io.gd`, `scenes/terrain/authored_crossings.gd`, `scenes/states/authoring/crossing_editor.gd` | `systems/crossings.md`, `ARCHITECTURE.md` "Map document (map.ttmap)" |
 | Bridge tool (Planks, Stones, Arch and Ford tiles, live preview, refusal hint, Ctrl erase) | `scenes/states/authoring/bridge_brush.gd`, `bridge_tool_pane.gd`, `brush_tool.gd` | `UI_SYSTEMS.md` authoring drawer (Bridge) and "Brushes and gestures" |
 | Walls, fences and streets (Wall tool: Stone, Fence and Street tiles, the street's species, click a street to pick it and Split into buildings; `Wall.Kind` is STONE, FENCE, ROW since card S8 removed BUILDING, old maps' building walls are skipped with a warning) | `resources/wall.gd`, `utils/map_wall_io.gd`, `utils/wall_geometry.gd`, `scenes/states/authoring/wall_brush.gd`, `wall_editor.gd`, `wall_tool_pane.gd` | `systems/walls.md` |
 | Villages (Dress this street on the Wall tool's picked street; the Village tool, 2026-10-31: click or drag the ground to open a plaza, drag its edge to size it, Delete removes it, four character tiles with a swatch of their road and plaza ground; since 2026-11-02 its furnishings are touchable too: click a stall, barrel or bench to pick it, drag to move it, Q/E to turn, R to re-roll, Swap, Delete, "Put back" (`VillageProps`, `VillageFurnishings`; villages.md section 14); `Settlement`, `SettlementEditor`, `VillageBrush`) | `resources/settlement.gd`, `utils/village_plazas.gd`, `utils/village_swatch.gd`, `scenes/states/authoring/settlement_editor.gd`, `village_brush.gd`, `village_tool_pane.gd`, `scenes/states/authoring/tools/village_tool.gd` | `systems/villages.md` section 10, `systems/settlements.md` |
@@ -622,7 +622,7 @@ Waterfall follow-ups (phase 4c, P4c-1 to P4c-5, 2026-10-04; none blocking):
 Crossing follow-ups (after P4b-3, 2026-09-27, and phase 4d, 2026-10-04; later work, none
 blocking). Closed 2026-10-05: the ford's gravel through the water (clear shallows in
 `water.gdshader`: under 0.3 m the bed shows as itself, `systems/water.md` "Clear shallows";
-then the bar's crest shade lifted, `CrossingFord.WET_SHADE` 0.58 -> 0.78, so the gravel reads
+then the bar's crest shade lifted, the ford's wet shade 0.58 -> 0.78, so the gravel reads
 as gravel rather than a pale band), and the arch and ford placement cost (a swap 0.35-1.5 ms,
 a ford's build 1.8 ms in game: `PERFORMANCE.md` "Swap and ford build (2026-10-05)"):
 - Crossings on a dressed Blender map's own water (deferred to a terrain-paint integration
@@ -881,10 +881,9 @@ Follow-ups:
   a waterfall's lip, crossings on a Blender map's own water, a ford that moves the bed, rails
   or lanterns, water animated through the arch. The system doc is `systems/crossings.md`.
   P4d-0 (done): the ford bar probe (`FORD_DEPTH_M` 0.15; a bare submerged bar reads as one
-  pale wash, so the ford needs its own cues). P4d-1 (done): the arch kind (`CrossingArch`:
-  abutments, a parabolic barrel, spandrels, a pier over 9 m, parapets, a paved deck in the
-  biome's first paved path surface). P4d-2 (done): the ford kind (`CrossingFord`: the bar,
-  landings and marker stones, the biome's gravel, the `deep` refusal). P4d-3 (done): the Arch
+  pale wash, so the ford needs its own cues). P4d-1 (done): the arch kind (abutments, a parabolic
+  barrel, spandrels, a pier over 9 m, parapets, a paved deck in the biome's first paved path
+  surface). P4d-2 (done): the ford kind (the bar, landings and marker stones, the biome's gravel, the `deep` refusal). P4d-3 (done): the Arch
   and Ford tiles, hints and F1 rows. P4d-4 (done): the judgment set in all eight biomes
   (coping stones keyed for moss, the ford's crest profile and rounded landings, larger marker
   stones, voussoirs and graded spandrels, a cutwater pier, a darker sandstone gravel;
