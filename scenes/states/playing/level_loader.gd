@@ -24,8 +24,8 @@ class_name LevelPlayLoader
 ## get_tree(), is_inside_tree(), or await a process_frame), so it borrows those from the
 ## level_play_controller back-reference too.
 ##
-## Named LevelPlayLoader because the global class_name LevelLoader belongs to the legacy scene at
-## scenes/level_loader/level_loader.gd, which nothing instances; class_name values must be unique.
+## The class is named LevelPlayLoader and the file level_loader.gd; LevelPlayController holds it
+## as `_level_loader`.
 
 signal level_loaded(level_data: LevelData)
 signal level_cleared

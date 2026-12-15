@@ -545,7 +545,7 @@ The bridge only activates when Godot is launched with `-- --validation-bridge`. 
 ```
 autoloads/                  # Singletons, static class_name scripts, and facade sub-components
 resources/                  # Custom Resource classes (LevelData, TokenState, TokenPlacement, TokenConfig, AssetPack)
-scenes/                     # States (incl. states/authoring), board_token, effects, level_editor, level_loader, terrain, ui
+scenes/                     # States (incl. states/authoring), board_token, effects, level_editor, terrain, ui
 utils/                      # GlbUtils, SerializationUtils, EnvironmentPresets, TabUtils; map document, palette, scatter generator
 native/                     # C++ GDExtension: the native scatter generator (SConstruct, src/, thirdparty/, godot-cpp submodule; bin/ and the .gdextension are built, gitignored)
 libraries/core/             # The shipped core content library (plantgen's output, Git LFS; keep-importer sidecars; docs/systems/library.md)

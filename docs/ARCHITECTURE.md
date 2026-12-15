@@ -80,12 +80,11 @@ completes or fails. While it is set, the `level_cleared` that the load's own cle
 of the load; a `level_cleared` with no pending level sends Root to the title
 (`LevelFlow._on_level_cleared()`).
 
-Four signals are named `level_loaded`. `LevelPlayLoader.level_loaded` fires when a table's load
+Three signals are named `level_loaded`. `LevelPlayLoader.level_loaded` fires when a table's load
 finishes; `LevelPlayController.level_loaded` re-emits it and is the one to listen to (LevelFlow,
 TableMover, GameplayMenuController and PlayEvents do). `LevelManager.level_loaded` fires when a
 level file is read with `notify` true; Root answers it by changing to `PLAYING`, and every live
-caller passes `notify` false. `LevelLoader.level_loaded` belongs to `scenes/level_loader/`, a
-legacy scene nothing instances.
+caller passes `notify` false.
 
 **Flow 2: a player drags a token and every peer sees it move** (host dragging):
 
@@ -2450,7 +2449,6 @@ tt-sim/
 │   ├── terrain/         # Authored map nodes: terrain, water, crossings, walls, structures, fire
 │   ├── effects/         # Weather and particle effects, fire look
 │   ├── level_editor/    # The Level Editor overlay
-│   ├── level_loader/    # Legacy level loading scene; nothing instances it
 │   └── ui/              # Shared UI: app menu, settings, dialogs, loading overlay, toasts
 ├── resources/           # Resource classes: LevelData, MapDocument, TokenState, TokenPlacement,
 │                        #   map parts (water bodies, crossings, walls, structures, settlements)
