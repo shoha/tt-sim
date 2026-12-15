@@ -805,7 +805,7 @@ func _on_clear_cache_pressed() -> void:
 	AssetManager.downloader.clear_all_caches()
 	_update_cache_info()
 
-	UIManager.show_toast("Asset cache cleared", 1)  # SUCCESS type
+	UIManager.show_toast("Asset cache cleared", UIManager.TOAST_SUCCESS)
 
 
 func _update_cache_info() -> void:
