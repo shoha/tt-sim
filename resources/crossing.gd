@@ -1,8 +1,8 @@
 class_name Crossing
 extends RefCounted
 
-## One authored way over water in a MapDocument (`MapDocument.crossings`, phase 4b): a plank
-## footbridge, a line of stepping stones, a stone arch bridge or a ford (phase 4d) laid
+## One authored way over water in a MapDocument (`MapDocument.crossings`): a plank
+## footbridge, a line of stepping stones, a stone arch bridge or a ford laid
 ## between two bank anchors. The geometry is built from these fields alone
 ## (CrossingGeometry), so a crossing ships as data in the document and every peer builds the
 ## same one. Summary: docs/systems/crossings.md.
@@ -33,7 +33,7 @@ const MAX_ID := 255
 ## Deck width (plank, arch), stone size (stones) or bar width (ford) range, meters, per Kind.
 const MIN_WIDTH_M: Array[float] = [0.8, 0.4, 1.2, 1.5]
 const MAX_WIDTH_M: Array[float] = [3.0, 1.2, 3.0, 4.0]
-## Stones default near their largest: at 1.05 m they read small at the home zoom (P4b-2).
+## Stones default near their largest: at 1.05 m they read small at the home zoom.
 const DEFAULT_WIDTH_M: Array[float] = [1.5, 1.15, 2.0, 2.5]
 ## Anchor to anchor, meters. Shorter is not a crossing; longer needs piers nobody drew.
 const MIN_SPAN_M := 0.5

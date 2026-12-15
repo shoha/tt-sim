@@ -22,7 +22,7 @@ extends RefCounted
 ## address bodies by it. `depth` is the per-stroke depth class the author picked; the
 ## carve reads the channel or basin depth below the level from depth_m().
 ##
-## Past the map edge (phase 6, P6-1; RiverExits): a river end at the map edge carries on into
+## Past the map edge (RiverExits): a river end at the map edge carries on into
 ## the ground skirt as scenery. Where the author drew it on past the edge, the course is kept
 ## here, ordered outward from the river's end: `beyond` past its last point (downstream) and
 ## `beyond_up` past its first (upstream), map XZ, at most MAX_BEYOND_POINTS each. Empty, the

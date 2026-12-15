@@ -3,7 +3,7 @@ extends Node
 
 ## Keeps the hosted session in its session file (SessionFile) and resumes it: the GM can end a
 ## session tonight and resume it tomorrow with the same shelf, each map's kept state, the
-## party and its grants, and the live terrain edits (user decision 2026-10-09). A child of
+## party and its grants, and the live terrain edits. A child of
 ## Root's TableMover (`TableMover.keeper`), whose kept states it writes; host only, a client
 ## keeps nothing.
 ##
@@ -44,7 +44,7 @@ signal host_requested
 
 ## Seconds between saves while hosting.
 const SAVE_EVERY_S := 120.0
-## Resume could not read the session (W3: what failed, then how to recover).
+## Resume could not read the session (UI_TASTE.md W3: what failed, then how to recover).
 const RESUME_FAILED := "Could not resume that session: its file is missing or damaged."
 
 var _mover: TableMover = null
@@ -259,7 +259,7 @@ func _flush() -> void:
 ## Resume the saved session `id` from the title: its file is read now, then host_requested
 ## asks Root to start hosting, and the room opens with the session once it has (restore()).
 ## False, with the reason shown, when the file does not read; false while connected. The
-## title's Resume entry is a later card; tests and the net scenarios call this.
+## title's Resume entry reaches it through Root; tests and the net scenarios call it directly.
 func resume(id: String) -> bool:
 	if NetworkManager.connection_state != NetworkManager.ConnectionState.OFFLINE:
 		return false

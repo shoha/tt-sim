@@ -4,10 +4,10 @@ extends Node
 ## Session sub-component of NetworkManager: who is in the session, the maps the GM has set
 ## out, and whether one is on the table now.
 ##
-## A session is a room of connected people that can exist with no map (Room first, user
-## decision 2026-10-09). It begins when hosting starts and ends when the host leaves; nobody
-## reconnects in between, so the connection, the players and the Steam lobby outlive every
-## map. The host's session is in one of two phases:
+## A session is a room of connected people that can exist with no map (the room comes
+## first, the map is chosen inside it). It begins when hosting starts and ends when the host
+## leaves; nobody reconnects in between, so the connection, the players and the Steam lobby
+## outlive every map. The host's session is in one of two phases:
 ##
 ## - Room (open, no table): open() clears the late-joiner level snapshot, so nothing is
 ##   served or synced, and tells every client to leave the table for the room (room_opened).

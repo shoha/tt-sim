@@ -17,9 +17,9 @@ extends RefCounted
 
 enum Kind { STONE, FENCE, ROW }
 
-## The names Kind takes in walls.json. (A "building" kind existed until card S8 of the structures
-## topic; single buildings are Structure records now, and a walls.json entry of that kind is
-## skipped with a warning, MapWallIO.REMOVED_KINDS.)
+## The names Kind takes in walls.json. (Single buildings are Structure records, not a wall
+## kind: a walls.json entry of the old "building" kind is skipped with a warning,
+## MapWallIO.REMOVED_KINDS.)
 const KIND_NAMES: Array[String] = ["stone", "fence", "row"]
 const MAX_ID := 255
 const MIN_POINTS := 2

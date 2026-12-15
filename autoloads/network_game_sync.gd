@@ -347,12 +347,13 @@ func _rpc_receive_reconcile(bytes: PackedByteArray) -> void:
 
 
 ## Takes a transform the host sent (a drag's update, a batch, a reconciliation, every one a
-## TokenTransformPack message since the Variant transform RPC went) into this
+## TokenTransformPack message) into this
 ## client's GameState copy of the token, quietly: the board token takes it as its interpolation
-## target, so no token_state_changed. Without it a client's GameState kept each token where its
-## add or the last full state left it until the next heartbeat (netverify: 41 of 100 tokens
+## target, so no token_state_changed. Without it a client's GameState keeps each token where its
+## add or the last full state left it until the next heartbeat (measured: 41 of 100 tokens
 ## placed in a burst, up to 30 s), and anything built from GameState meanwhile (a table load's
-## apply_game_state_to_tokens) used those positions. A token GameState does not hold is ignored.
+## apply_game_state_to_tokens) would use those positions. A token GameState does not hold is
+## ignored.
 func _mirror_transform(network_id: String, pos: Vector3, rot: Vector3, scl: Vector3) -> void:
 	var state := GameState.get_token_state(network_id)
 	if state == null:
