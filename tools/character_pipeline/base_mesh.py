@@ -327,11 +327,17 @@ def jumps(V: np.ndarray, F: np.ndarray, H: np.ndarray, tri: np.ndarray, Vh: np.n
     finger to finger under a mitten, from arm to trunk in an armpit. Neighbors bound to triangles that
     touch are never apart; the straight distance alone cannot tell (fingers lie 1.5 to 2 cm apart, a
     mitten's edges are about 1 cm, and the visible body's own weights change by up to 0.54 across one edge
-    in the fingers)."""
+    in the fingers).
+    The way is measured over the visible body's edges, from a corner of one triangle to a corner of the
+    other, which is longer than the way over its surface by up to the longest edge of each: that much is
+    allowed on top. Without it the measure depended on the skin's density: a skin with edges shorter than
+    the visible body's (1.5 cm against its 2.5 cm median, 6 cm on the trunk) had 2568 of its 9168 vertices
+    marked, all over the limbs and trunk, where the scripted base's 4013 had 108 (2026-12-15)."""
     E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
     L = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
     Lh = np.linalg.norm(H[E[:, 0]] - H[E[:, 1]], axis=1)
     corners = [set(int(c) for c in f) for f in Fh]
+    longest = np.linalg.norm(Vh[Fh] - Vh[np.roll(Fh, 1, 1)], axis=2).max(1)
     graph = None
     mark = np.zeros(len(V), bool)
     for (a, b), l, lh in zip(E, L, Lh):
@@ -339,7 +345,8 @@ def jumps(V: np.ndarray, F: np.ndarray, H: np.ndarray, tri: np.ndarray, Vh: np.n
         if ta == tb or corners[ta] & corners[tb]:
             continue
         graph = graph or _host_graph(Vh, Fh)
-        if _surface_farther(graph, Vh, Fh, ta, H[a], tb, H[b], JUMP * max(lh, l) + 0.005):
+        limit = JUMP * max(lh, l) + 0.005 + longest[ta] + longest[tb]
+        if _surface_farther(graph, Vh, Fh, ta, H[a], tb, H[b], limit):
             mark[a] = mark[b] = True
     for _ in range(JUMP_RINGS):
         grow = mark.copy()
@@ -360,7 +367,9 @@ def _bound(drv, kit, V, F) -> dict:
     the thighs and pelvis, all families and poses, were 45 that way and 16 now (9 on the scripted base). One
     ring round the jumps, not two: two changed the weights of 26 forearm vertices past the wrists, and Toy in
     the authored outfit showed 10 holes in spell01, most on the left forearm (the scripted base 7, the
-    budget 8); with one ring it is within the budget."""
+    budget 8); with one ring it is within the budget. (Those counts are from before jumps allowed for its
+    corner-to-corner routing, which leaves 46 marked on the scripted base, all on the hands, and the QA
+    over the budget unchanged.)"""
     import test_body
     vis = kit.OP(drv.V)
     hb = HostBinding(vis, kit.F1, V, geom.vertex_normals(V, F))

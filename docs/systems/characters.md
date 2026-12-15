@@ -71,8 +71,10 @@ regenerated only by rerunning those spikes.
   quadsphere helmet converted as cloth (2026-12-14), passing through the face and below the jaw,
   had vertices bound 0.37 m from their triangle and bent 4 to 10 cm on the other families.
 - The build installs an export only when no figure in any pose goes over the QA budget; `--force`
-  installs anyway. The store robe has been over budget in 43 places since before the move
-  (DESIGN.md rule 25), so today's build needs `--force`.
+  installs anyway. The QA measures each defect as an area in cm2 (since 2026-12-15; before, a
+  count of vertices and faces, which followed the meshes' density). The store robe has been over
+  budget since before the move (DESIGN.md rule 25: 43 figure poses by count, 42 by area on the
+  scripted base), so today's build needs `--force`.
 - The pipeline is deterministic: the export from `tools/character_pipeline/` was byte-identical to
   the installed assets on 2026-12-14 (376 files), with the MakeHuman fit recomputed into an empty cache.
 
@@ -206,6 +208,36 @@ garments modeled for the old base (the capelet) and the scripted ones regenerate
 stay within the budget on the edited base, with more show-through than on the scripted base
 (authored 20 to 45 places, capelet 22 to 31), most of it at the punching arm and the thickened
 trunk.
+
+**Stand-in bases (2026-12-15).** To see what a base modeled by hand would meet, the scripted base
+was remade three ways (the head styles carried by projection onto the new surface): `dense`, a voxel
+remesh (9168 vertices of even quads, 2.3 times the faces); `sparse`, decimated (2007 vertices of
+uneven triangles, 11% with an angle under 10 degrees); `stylized`, the same topology with a head 25%
+larger, hands 20% larger and a waist 1.5 cm slimmer. Two density faults came out and were fixed:
+
+- The weight smoothing marked 2568 of the dense base's 9168 vertices (limbs and trunk) where the
+  scripted base has 108 (hands, wrists, neck). Its surface distance, measured corner to corner over
+  the visible body's edges, overstated short ways by up to a triangle at each end; that much is now
+  allowed (`base_mesh.jumps`). Marked now: 46 scripted, 14 dense, 31 sparse, 50 stylized, all on the
+  hands.
+- The QA counted vertices and faces, so a denser base showed more defects for the same garments
+  (the dense base's holes about twice the scripted base's). It measures area now, with the budget
+  recalibrated the way it was set (`driver_slice_qa.gd` BUDGET).
+
+Over the area budget, outside the store robe (figure poses; the robe 36 to 60 on every base):
+
+| Base | Over | Where |
+|---|---|---|
+| Scripted | 0 | |
+| Scripted, as a base file | 1 | Hulking viking casting, hole 46 cm2 |
+| Dense, smoothing before the fix | 1 | Stout viking, poke 94 cm2 |
+| Dense | 0 | |
+| Stylized | 0 | |
+| Sparse | 18 | show-through on Hulking, Stout and Toy, up to 674 cm2 (viking, punching) |
+
+Open: the sparse base. Its show-through is there at rest on the heavier families (Hulking viking
+179 cm2), so it is the family fit, not the posing: the frame each garment offset is carried in
+swings no more on it than on the others.
 
 ## Verification
 

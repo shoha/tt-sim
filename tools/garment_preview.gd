@@ -466,7 +466,7 @@ class View:
 		var over: Array = qa.get("over", [])
 		lines.append(
 			(
-				"QA (poke through hole per pose; budget %d/%d/%d): %s"
+				"QA (poke through hole cm2 per pose; budget %d/%d/%d): %s"
 				% [
 					int(budget.get("poke", 0)),
 					int(budget.get("through", 0)),

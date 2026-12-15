@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Garment QA for the driver slice (docs/research/2026-12-12-character-design/DESIGN.md): every
 ## outfit on every family on the test base, at rest and held in POSES, each figure skinned on the
-## CPU from its own baked clips (the keys the GPU plays). Three defects, each a count of places:
+## CPU from its own baked clips (the keys the GPU plays). Three defects, each an area in cm2:
 ##
 ##   poke     a garment vertex under a drawn surface it should sit over (the skin, or the outward
 ##            faces of a garment it is worn over: _worn_over, _outward_faces) by more than TIE:
@@ -13,7 +13,10 @@ extends SceneTree
 ##   hole     a face hidden as enclosed (skin under the outfit, an inner garment under outer ones):
 ##            back faces are culled, so a view of it sees through the figure.
 ## Each counts only where a camera sees it (_seen): a view no lower than any camera's reaches the
-## place past every drawn face.
+## place past every drawn face. A vertex counts its share of its faces' area (a third of each), a
+## face its own, posed. Counted per vertex and face until 2026-12-15, the measure followed the
+## meshes' density: a base remeshed to 2.3 times the faces showed about twice the holes on the same
+## garments, and a garment modeled finer would show more pokes than a coarse one sunk as deep.
 ##
 ##   godot --headless --path <project> --script res://tools/driver_slice_qa.gd -- \
 ##       [outfits=robe,viking] [families=Toy,Hulking] [data=<dir>] [budget] [json=<path>]
@@ -21,15 +24,19 @@ extends SceneTree
 ## One line per family and outfit (each pose's poke/through/hole), the three worst bones, then per
 ## outfit and pose the totals. `data=`: an export folder to check instead of the installed assets.
 ## `budget`: exit 1 when any one figure in any pose has more of a defect than BUDGET allows
-## (`budget=poke:8,through:20,hole:8` sets its own), so an export stops on an asset that needs
-## work. `json=`: the counts as a file. The slice's build (slice/build_slice.py) runs it on each
-## export and installs the assets only when it passes.
+## (`budget=poke:90,through:170,hole:40` sets its own), so an export stops on an asset that needs
+## work. `json=`: the areas as a file. The slice's build (tools/character_pipeline/build_slice.py)
+## runs it on each export and installs the assets only when it passes.
 
-## The most of each defect one figure may show in one pose: the worst figures of the two outfits
-## that render clean in close-ups (viking, authored; 2026-12-13, places a camera sees: poke 6 on
-## Stout, through 16 on Toy punching, hole 7 on Hulking and Toy), rounded up.
-const BUDGET := {"poke": 8, "through": 20, "hole": 8}
+## The most of each defect (cm2) one figure may show in one pose: the worst figures of the outfits
+## that render clean in close-ups on the scripted base (2026-12-15: poke 73 on Stout in the viking
+## outfit, through 139 on Stout walking in the habit, hole 31 on Hulking in the viking outfit
+## casting), about a quarter over, as the count budget before it was (2026-12-13, places: poke 6,
+## through 16, hole 7, allowed 8, 20, 8).
+const BUDGET := {"poke": 90, "through": 170, "hole": 40}
 
+## Square centimeters in a square meter: the defects are measured as area (see the header).
+const CM2 := 10000.0
 const REACH := 0.04
 const EPS := 0.002
 ## The depth the draw settles in favor of the outer layer (one step of the figure's cloth lead,
@@ -202,6 +209,9 @@ func _measure(
 	# and smooth normals over its every face.
 	var vn := PackedVector3Array()
 	vn.resize(posed.size())
+	# each vertex's share of its faces' area (a third of each), in cm2
+	var va := PackedFloat32Array()
+	va.resize(posed.size())
 	var parts := []
 	for rec in fig.part_record:
 		var base := int(rec.base)
@@ -212,6 +222,7 @@ func _measure(
 			var fn := (posed[faces[k + 1]] - a).cross(posed[faces[k + 2]] - a)
 			for m in 3:
 				vn[faces[k + m]] += fn
+				va[faces[k + m]] += fn.length() * CM2 / 6.0
 		var drawn_v := {}
 		for f in drawn:
 			drawn_v[f] = true
@@ -239,9 +250,9 @@ func _measure(
 	assert(bit < FEATURE_BIT, "more parts than collision bits")
 	var st := PhysicsServer3D.space_get_direct_state(space)
 	var bone_hits := {}
-	var poke := 0
-	var through := 0
-	var hole := 0
+	var poke := 0.0
+	var through := 0.0
+	var hole := 0.0
 	for p in parts:
 		if p.layer < 0:
 			continue
@@ -273,8 +284,8 @@ func _measure(
 					)
 					if not _seen(st, posed[vi] + fn * (0.002 - float(hit[0])), fn, dirs):
 						continue
-					poke += 1
-					_count(bone_hits, slice.bones[bones[4 * vi]])
+					poke += va[vi]
+					_count(bone_hits, slice.bones[bones[4 * vi]], va[vi])
 		# through: this surface's drawn vertices in front of a higher garment's cloth
 		if above != 0:
 			var front := above >> TWO_SIDED
@@ -285,8 +296,8 @@ func _measure(
 				if outward:
 					continue  # between layers: the outer cloth covers it
 				if _ray(st, s - n * TIE, s - n * RAY, front) and _seen(st, s + n * 0.002, n, dirs):
-					through += 1
-					_count(bone_hits, slice.bones[bones[4 * vi]])
+					through += va[vi]
+					_count(bone_hits, slice.bones[bones[4 * vi]], va[vi])
 		# hole: hidden faces some view reaches
 		var shown := {}
 		for k in range(0, p.drawn.size(), 3):
@@ -303,15 +314,20 @@ func _measure(
 			var nn := (b - a).cross(c - a)
 			if nn.length_squared() < 1e-14:
 				continue
+			var area := nn.length() * CM2 / 2.0
 			nn = nn.normalized()
 			var center := (a + b + c) / 3.0
 			if _seen(st, center + nn * 0.002, nn, dirs):
-				hole += 1
-				_count(bone_hits, slice.bones[bones[4 * f.x]])
+				hole += area
+				_count(bone_hits, slice.bones[bones[4 * f.x]], area)
 	for i in range(1, rids.size()):
 		PhysicsServer3D.free_rid(rids[i])  # bodies before their shapes, and both before the space
 	PhysicsServer3D.free_rid(space)
-	return {"poke": poke, "through": through, "hole": hole, "bones": bone_hits}
+	for b in bone_hits:
+		bone_hits[b] = roundi(bone_hits[b])
+	return {
+		"poke": roundi(poke), "through": roundi(through), "hole": roundi(hole), "bones": bone_hits
+	}
 
 
 ## Per part its faces a garment worn over it must clear (`outward`): the skin's every face; of a
@@ -360,8 +376,8 @@ static func _worn_over(garments: Dictionary, a: Dictionary, b: Dictionary) -> bo
 	return a.layer >= b.layer
 
 
-static func _count(d: Dictionary, key: String) -> void:
-	d[key] = int(d.get(key, 0)) + 1
+static func _count(d: Dictionary, key: String, area: float) -> void:
+	d[key] = float(d.get(key, 0.0)) + area
 
 
 static func _shifted(faces: PackedInt32Array, base: int) -> PackedInt32Array:
