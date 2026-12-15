@@ -3,8 +3,8 @@ extends RefCounted
 ## The painted trees' brush shapes (painter_tree_stroke.gdshader `brushes`): LAYERS procedural
 ## R8 masks with mips, alpha in red, cut at 0.5; x runs along the stroke, y across, directional
 ## marks point toward +x. Generator code only, no image files, built from Images so it works
-## headless. Ported from the painterspike branch: layers 0..2 are the ground's (PainterBrushes:
-## round, dry, flat), 3..12 PBrush6's marks, 13 round 11's needle spray:
+## headless. Layers 0..2 are the ground's (PainterBrushes: round, dry, flat), 3..12 the trees'
+## marks, 13 the needle spray:
 ##   3 lobed (oak)  4 scale (lime)  5 flick (birch, poplar, rowan)  6 spray (spruce)  7 tuft
 ##   8 strand (willow)  9 bloom  10 edge  11 block  12 thatch  13 needle
 ## The stroke shader draws brushes 14 (a twig spray) and 15 (the far twig mass) procedurally in

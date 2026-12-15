@@ -1,9 +1,8 @@
 class_name PainterTreeCrown
 extends PainterTreeSkeleton
 ## The painted trees' crown: the foliage masses hung on a grown skeleton (_crown8) and the
-## polyline walk it samples limbs with. PainterTreeGrowth extends it with 	ree(). Pure static
-## functions, safe on a worker thread. Ported from the painterspike branch's
-## spike/painter/family14.gd (_walk, _crown8), split out of the generator for the file cap.
+## polyline walk it samples limbs with. PainterTreeGrowth extends it with tree(). Pure static
+## functions, safe on a worker thread.
 
 
 ## Points along a polyline from fraction `f0` of its length to its end, about a step apart, the
@@ -62,14 +61,14 @@ static func _crown8(
 	var billow: float = clampf(float(sp["billow"]), 0.0, 1.0)
 	var juv: float = c["juv"]
 	if juv > 0.0 and not plates:
-		# Round 14: a young tree's clumps are in scale with it (a few big blobs were no species).
+		# A young tree's clumps are in scale with it (a few big blobs would be no species).
 		cr = maxf(cr * lerpf(1.0, 0.7, juv), 0.2)
 	if boughs:
 		# A bough is a main dome with smaller ones beside it: fewer, further apart.
 		sep = lerpf(1.5, 1.0, juv)
 	var f_in: float = lerpf(0.62, 0.2, fill)
 	if boughs and juv > 0.0:
-		# Round 14: a young pine is clothed in to the stem (separate balls on bare limbs: pom-poms).
+		# A young pine is clothed in to the stem (separate balls on bare limbs: pom-poms).
 		f_in = lerpf(f_in, 0.08, juv)
 	if float(sp["clothe"]) > 0.5:
 		f_in = 0.04
@@ -133,7 +132,7 @@ static func _crown8(
 		var tip_dir: Vector3 = (tip - p[p.size() - 2]).normalized()
 		var hanging: bool = weep > 0.3 and ord >= 1 and tip_dir.y < -0.45
 		if flute:
-			# Round 14 (poplar): narrow upright masses along each limb's own length, the end first.
+			# Poplar: narrow upright masses along each limb's own length, the end first.
 			if i != 0 and (ord >= 3 or (ord == 2 and sk.length[i] < 1.1)):
 				continue
 			var fw: Array = _walk(p, 0.84 if i == 0 else (0.14 if ord <= 1 else 0.45), 0.85)
@@ -164,7 +163,7 @@ static func _crown8(
 					flutes_b.append(fs14)
 			continue
 		if sprays:
-			# Round 14 (birch): points for small leaf tufts along the fine twigs, the end first.
+			# Birch: points for small leaf tufts along the fine twigs, the end first.
 			var f14: float = 0.86 if i == 0 else (0.5 if ord <= 1 else (0.2 if ord == 2 else 0.0))
 			var sw14: Array = _walk(p, f14, 0.42)
 			for k: int in sw14.size():
@@ -175,7 +174,7 @@ static func _crown8(
 		if strands:
 			# No clump anywhere: points for the curtain along the outer length, the end first.
 			if i == 0 and float(sp["curve"]) > 0.0:
-				# Round 13: the leader's own top carries twigs too (round 12 left it bare).
+				# The leader's own top carries twigs too.
 				var cw0: Array = _walk(p, 0.8, 0.36)
 				for k: int in cw0.size():
 					curtain.append([cw0[k][0], g, k, k, 0, cw0[k][1]])
@@ -184,10 +183,10 @@ static func _crown8(
 					0.3 if sk.order[i] == 0 else (0.25 if ord == 1 else (0.1 if ord == 2 else 0.0))
 				)
 				if float(sp["curve"]) > 0.0 and strand_k > 0.99:
-					# Round 13: the forks are clothed from near the crotch (it stood bare on top).
+					# The forks are clothed from near the crotch (else the top stands bare).
 					fs = 0.1 if ord <= 1 else fs
-				# Round 13: a longer step, so the count reaches in along the limbs to the top of
-				# the crown (round 12's ran out at the cap and left the upper limbs bare).
+				# A longer step, so the count reaches in along the limbs to the top of the crown (a
+				# shorter one runs out at the cap and leaves the upper limbs bare).
 				var cw: Array = _walk(
 					p,
 					fs,
@@ -197,9 +196,9 @@ static func _crown8(
 						else 0.36
 					)
 				)
-				# Round 13: the forks and limbs are clothed first, whole, then the twigs from their
-				# ends (counted: of 469 points 298 were twigs', they came first and took 101 of the
-				# 190 masses; the forks got 11 of their 27 and stood bare).
+				# The forks and limbs are clothed first, whole, then the twigs from their ends
+				# (counted: of 469 points 298 are twigs'; taken first they would use 101 of the 190
+				# masses and leave the forks 11 of their 27, bare).
 				var first13: bool = float(sp["curve"]) > 0.0 and strand_k > 0.99
 				for k: int in cw.size():
 					curtain.append(
@@ -335,7 +334,7 @@ static func _crown8(
 					break
 			if ok:
 				acc.append(s)
-	# Round 12: the highest bough of each limb (an old pine's plates are leveled to it).
+	# The highest bough of each limb (an old pine's plates are leveled to it).
 	var gtop: Dictionary = {}
 	if boughs and plate > 0.0:
 		for s: Array in acc:
@@ -562,8 +561,8 @@ static func _crown8(
 						* (1.0 + 0.5 * curve)
 					)
 				if curve > 0.0:
-					# A twig that already hangs below the hem carries nothing (round 12 gave it a
-					# strand to the ground, which closed the curtain over the stem).
+					# A twig that already hangs below the hem carries nothing (a strand to the ground
+					# would close the curtain over the stem).
 					if strand_k > 0.99 and ps.y - hem < 0.45:
 						continue
 					# Strand to strand: one in five is a short one.
@@ -624,7 +623,7 @@ static func _crown8(
 				)
 				m.xform = Transform3D(Basis(td, Vector3.UP, rd), m.xform.origin)
 				if curve > 0.0:
-					# Round 13: the strand hangs FROM the twig (its top is the twig), leans a little
+					# The strand hangs FROM the twig (its top is the twig), leans a little
 					# (out from the stem near the top of the crown: a mop, not a cap) and bows out
 					# before it falls; the shaders draw the bend and taper both ends to points.
 					var wd13: float = (
@@ -647,8 +646,8 @@ static func _crown8(
 						. normalized()
 					)
 					var xa: Vector3 = (td + dn * td.dot(-dn)).normalized()
-					# Round 14: on the upper limbs a strand springs from above the limb and is broader
-					# there, so the limb lies under its own foliage (it lay on top like a loose stick).
+					# On the upper limbs a strand springs from above the limb and is broader there, so
+					# the limb lies under its own foliage (else it lies on top like a loose stick).
 					var up14: bool = (
 						over > 0.0 and strand_k > 0.99 and int(s[4]) <= 1 and ps.y > 0.45 * h
 					)
@@ -666,8 +665,8 @@ static func _crown8(
 					m.params["bend"] = rd13 * bow + td * (_h(seed_v, id, 62) - 0.5) * 0.5 * bow
 					if up14 and count < cap - 1:
 						# Its twin falls to the other side of the limb, shorter: the limb is thatched
-						# from both sides. (Tried and dropped: low mounds over the limb, another tone
-						# than the strands; a sleeve of leaves lying along the limb, a spiky fan.)
+						# from both sides. (Low mounds over the limb read in another tone
+						# than the strands; a sleeve of leaves lying along the limb reads as a spiky fan.)
 						var dn2: Vector3 = (
 							(
 								Vector3.DOWN
@@ -702,9 +701,9 @@ static func _crown8(
 					and rho < 0.85
 					and ps.y > 0.45 * h
 				):
-					# Round 14, tried and switched off (over: 2 brings it back): a low mound over the
-					# limb. It hid the limb but read as a cap of round dabs in another tone than the
-					# strands (teal lumps at dusk), so the strands themselves cover the limb instead.
+					# A low mound over the limb, switched off (`over` is clamped to 1, under this
+					# branch's 1.5). It hides the limb but reads as a cap of round dabs in another tone
+					# than the strands (teal lumps at dusk), so the strands themselves cover the limb.
 					var mr: float = (
 						clampf(0.1 * rc + 0.35, 0.45, 0.95) * (0.8 + 0.4 * _h(seed_v, id, 71))
 					)

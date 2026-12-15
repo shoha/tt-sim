@@ -1,6 +1,6 @@
 class_name PainterTreeFast
 extends RefCounted
-## The painted trees' crown masses as the camera draws them (card painter-perf-blockin).
+## The painted trees' crown masses as the camera draws them.
 ##
 ## The block-in shader discards in many places (a disabled role, the thinning and rim dissolves, the
 ## sun pass's erosion, the canopy fade). Any discard makes a shader's depth pre-pass run every

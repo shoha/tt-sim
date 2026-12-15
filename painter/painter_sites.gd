@@ -1,13 +1,13 @@
 class_name PainterSites
 extends RefCounted
-## The small stones' dabs (card painter-terrain-dabs): which body is one, the outline of its mark
+## The small stones' dabs: which body is one, the outline of its mark
 ## and the flat geometry the mark is drawn with. PainterDabs keeps the meshes; painter_ground_body
 ## draws them (under PAINTER_DAB).
 ##
 ## A small stone is a body whose longer half is under HALF_M, no longer than ASPECT times its
 ## narrower one and at least MIN_M in radius. A mark its size (0.2 to 0.9 m) is one or two texels
-## of the contact field (PainterOcclusion, 0.25 m): baked there it was an angular patch that joined
-## three stones into one, and a second texture read per ground pixel cost 0.03 to 0.09 ms a frame.
+## of the contact field (PainterOcclusion, 0.25 m): baked there it is an angular patch that joins
+## three stones into one, and a second texture read per ground pixel costs 0.03 to 0.09 ms a frame.
 ## So a small stone leaves the field alone and its dab is GEOMETRY: a patch of the terrain's own
 ## surface under it, drawn with the ground's shader body. A pixel of a patch is therefore the
 ## ground at that place (the same biome paint, strata, zone maps, cast shadow and contact field)
@@ -15,13 +15,13 @@ extends RefCounted
 ## pool's), as a boulder's foot does. The seam is a tone the ground is set to, not a darkening, so
 ## a dab inside a boulder's seam or another dab is no darker than either.
 ##
-## THE RULE the outline is built to (owner, card painter-terrain-dabs-finish): about a third of a
+## THE RULE the outline is built to: about a third of a
 ## stone shows on the side away from the sun, and elsewhere a sliver no wider than about a tenth of
-## the stone's radius, for every stone, on every slope, at every size. The first model (three round
-## lobes sized by the body's BOX, two of them standing off in hashed directions, and a brush wobble
-## of 0.045 m whatever the stone's size) broke it by construction: a lobe reached 1.26 box radii
-## toward the sun, the wobble was half the radius of a 0.2 m stone, and a stone's box is wider than
-## where it meets the ground. So the outline now starts from the stone's FOOT, measured:
+## the stone's radius, for every stone, on every slope, at every size. An outline of round lobes
+## sized by the body's BOX (standing off in hashed directions, with a fixed brush wobble) would
+## break it by construction: a lobe reaches 1.26 box radii toward the sun, a wobble of 0.045 m is
+## half the radius of a 0.2 m stone, and a stone's box is wider than where it meets the ground. So
+## the outline starts from the stone's FOOT, measured:
 ## - feet(): a body's plan sections at SLICES heights, each a center and a radius round it as a
 ##   Fourier series (3 harmonics, fitted to DIRECTIONS rays), in the mesh's own frame. Made once
 ##   per body of a mesh (PainterOcclusion keeps them).
@@ -35,18 +35,16 @@ extends RefCounted
 ##   line nothing passes the sliver; the brush's wobble of the edge is EDGE * 0.15 of the stone's
 ##   radius, not a fixed length. The sun is a uniform: nothing is rebuilt when it turns.
 ##
-## EVERY BODY that stands on an authored terrain is a site by the same rule (card
-## painter-terrain-contact): a boulder, a rock of a group, a log (body_radius()). A boulder of
-## 0.9 m and over used to keep an all-round ring from the contact field while the stone beside it
-## got this mark; now neither writes into the field. A long body (a log) is told by its SECTIONS,
-## not its box (a log may lie askew in its mesh): its foot is a strip round a line (the outline's
-## last two floats: half that line), its radius is its half width, so its mark shows a third of its
-## width away from the sun whatever its length. A body wholly in shade, whose mark's away part
-## hides behind it, has no mark of its own: the owner judged "the cast shadow grounds them" (a
-## contact line in shade, tried as a switch, drew nothing visible and was removed, card
-## painter-terrain-dabcost). Only a GLB map (no heightfield to lay a dab on) keeps radius()'s
-## limit: a larger body there keeps its box in the field. A tree's trunk is a site too (card
-## painter-trunk-contact, trunk()): its foot the trunk's own disc, its radius the trunk's.
+## EVERY BODY that stands on an authored terrain is a site by the same rule: a boulder, a rock of
+## a group, a log (body_radius()). None of them writes into the contact field, so a boulder of
+## 0.9 m and over gets the same mark as the stone beside it. A long body (a log) is told by its
+## SECTIONS, not its box (a log may lie askew in its mesh): its foot is a strip round a line (the
+## outline's last two floats: half that line), its radius is its half width, so its mark shows a
+## third of its width away from the sun whatever its length. A body wholly in shade, whose mark's
+## away part hides behind it, has no mark of its own: the cast shadow grounds it (a contact line
+## in shade draws nothing visible). Only a GLB map (no heightfield to lay a dab on) keeps radius()'s
+## limit: a larger body there keeps its box in the field. A tree's trunk is a site too (trunk()):
+## its foot the trunk's own disc, its radius the trunk's.
 ##
 ## The patch (append_dab) is the terrain's surface inside the rectangle the mark can reach
 ## whatever the sun (round_reach() of the foot's line; cells further from it are left out), cut
@@ -116,7 +114,7 @@ const OUTLINE_FLOATS := 12
 ## is too small for one: a long body's (longer than ASPECT times its narrower half: a log) is its
 ## narrower half, so its mark shows a third of its WIDTH away from the sun whatever its length; a
 ## round one's is the geometric mean of the two. Every body on an authored terrain is a site by
-## this radius (card painter-terrain-contact); radius() and holds() are a GLB map's rule.
+## this radius; radius() and holds() are a GLB map's rule.
 static func body_radius(half: Vector2) -> float:
 	var narrow := minf(half.x, half.y)
 	var r := narrow if maxf(half.x, half.y) > ASPECT * narrow else sqrt(half.x * half.y)
@@ -166,11 +164,11 @@ static func measured(
 	return out
 
 
-## A tree's trunk as a site (card painter-trunk-contact): round and upright, its foot a disc of
-## the trunk's radius `r` (meters, the stem's at the ground) at world (x, z), standing at height
-## `at`. Its sections are that disc at every height, so outline() gives the trunk's own foot (not
-## FOOT_SHARE of it) and its mark is a boulder's rule at the trunk's size: the sliver round the
-## foot and SHOW of the radius away from the sun. TRUNK_UP_M is how far up and down it reaches.
+## A tree's trunk as a site: round and upright, its foot a disc of the trunk's radius `r`
+## (meters, the stem's at the ground) at world (x, z), standing at height `at`. Its sections are
+## that disc at every height, so outline() gives the trunk's own foot (not FOOT_SHARE of it) and
+## its mark is a boulder's rule at the trunk's size: the sliver round the foot and SHOW of the
+## radius away from the sun. TRUNK_UP_M is how far up and down it reaches.
 static func trunk(x: float, z: float, r: float, at: float) -> Array:
 	var rr := maxf(r, MIN_M)
 	var sections := PackedFloat32Array()

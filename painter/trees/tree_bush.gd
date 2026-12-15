@@ -1,18 +1,18 @@
 class_name PainterTreeBush
 extends RefCounted
-## A bush drawn by the painted trees' host as a crown with no skeleton (painter-bushes;
-## docs/systems/painter.md "Trees"). Core's card-built bushes (Bush_Bush_: long arching leaf
-## straps) never read in the crowns' hand on their own cards: three shader rounds left them as
-## splayed shards, then faceted artichokes. Here a bush is four leaf pads (leaf ellipsoids, the
-## crowns' own masses) laid in the asset's mesh box at the row's scale; the host packs, tones and
-## strokes them as a tree's crown, so a bush takes the crowns' scalloped dabs, block-in, light, snow
-## and moods with nothing of its own in the shaders.
+## A bush drawn by the painted trees' host as a crown with no skeleton
+## (docs/systems/painter.md "Trees"). Core's card-built bushes (Bush_Bush_: long arching leaf
+## straps) do not read in the crowns' hand when their own cards are drawn with the crown shaders:
+## the straps come out as splayed shards, then faceted artichokes. Here a bush is four leaf pads
+## (leaf ellipsoids, the crowns' own masses) laid in the asset's mesh box at the row's scale; the
+## host packs, tones and strokes them as a tree's crown, so a bush takes the crowns' scalloped
+## dabs, block-in, light, snow and moods with nothing of its own in the shaders.
 ##
-## ONE ORGANIC MASS (painter-look-bushes 3; the owner: bushes read as "ice cream scoops in a cone"):
-## the earlier layouts stood three equal balls round the foot and a fourth on top of them, each its
-## own form, so every ball took its own lit cap and the seams between them read as stacked spheres.
-## Now the four pads are one form group (the light turns over the whole bush as over one mound, and
-## the lit plane runs across the seams) and are unequal and overlapping:
+## ONE ORGANIC MASS: three equal balls round the foot and a fourth on top of them, each its own
+## form, would take each its own lit cap, and the seams between them would read as stacked spheres
+## (ice cream scoops in a cone). So the four pads are one form group (the light turns over the
+## whole bush as over one mound, and the lit plane runs across the seams) and are unequal and
+## overlapping:
 ##   body      a wide, low, rotated ellipsoid (longer one way than the other) that carries the bush
 ##   two lobes unequal ellipsoids at the body's flanks, tilted outward, one low and wide, one
 ##             higher and smaller, so the outline is lumpy and no horizontal seam runs round it
@@ -25,10 +25,10 @@ extends RefCounted
 ## Every value is the row's: the box (the shipped mesh's AABB times the row's scale) and the seed,
 ## so a peer lays the same bush. Pure static functions, safe on a worker thread.
 ##
-## Cost: the pads, not the strokes (painter-plants-fix4: a pad's block-in, drawn in the camera's and
-## the sun's passes, cost about 0.001 ms at the village's home view and a level-1 stroke almost
-## nothing). Four pads (one block instance) of ROOTS_PAD roots, 20 roots, 80 strokes at stroke
-## level 1, against a tree's thousands. Its pads are the block-in's ellipsoids (they cast the sun's
+## Cost: the pads, not the strokes (a pad's block-in, drawn in the camera's and the sun's passes,
+## costs about 0.001 ms at the village's home view and a level-1 stroke almost nothing). Four pads
+## (one block instance) of ROOTS_PAD roots, 20 roots, 80 strokes at stroke level 1, against a
+## tree's thousands. Its pads are the block-in's ellipsoids (they cast the sun's
 ## shadow, as a crown's do), its strokes cast none.
 
 ## The share of the mesh box the pads fill (a card bush's straps splay past its leafy mass).

@@ -4,26 +4,24 @@ extends RefCounted
 ## hangs on (docs/systems/painter.md "Trees"). PainterTreeGrowth extends it with the crown.
 ## Pure static functions, safe on a worker thread: masses out, no color, no mesh, no node.
 ##
-## Ported from the painterspike branch's spike/painter/family14.gd (the research painter's round
-## 14 form, the generator the spike drew in tt-sim), split in two at the crown; the code is the
-## spike's, so a seed, age and openness grow the same tree (test_painter_trees.gd checks the
-## spike's digests). The notes below are the research rounds' own.
+## The generator is split in two at the crown: this file grows the skeleton, PainterTreeCrown
+## hangs the foliage on it. A seed, age and openness grow the same tree every time
+## (test_painter_trees.gd pins golden digests of the grown trees). The notes below list the
+## species keys by the part of the form they shape; a key at 0 leaves its feature off.
 ##
-## Round 14 FORM: family13.gd with these keys (all 0 = round 13's tree exactly):
+## Foliage form keys:
 ##   sprays   (birch) no strand masses: small leaf tufts scattered along the fine twigs with sky
 ##            between, and a short thin tassel under the outermost twig ends only
 ##   flute    (poplar) no hull: each upswept limb is clothed by narrow upright masses along its
 ##            own length, lit limb by limb, so the column is fluted, slit and ragged at the top
 ##   over     (willow) on the upper limbs a strand springs from above the limb and is broader, so
 ##            the limb lies under its foliage; one parting only, a lifted hem facing the home
-##            view (+z), not a notch in the crown; young trees have no parting (2 = also mounds
-##            over the limbs: tried and dropped)
+##            view (+z), not a notch in the crown; young trees have no parting
 ##   hem      (willow) the height of the curtain's hem at the outside, as a share of the height
 ##   juv      a young tree's foliage is in scale with it: smaller, more clumps (broadleaves);
 ##            whorls closer together and a broad-based spire (spruce); boughs in to the stem and
 ##            touching (Scots pine)
 ##   shoots   (lime) the basal shoots are a ring of many thin upright sprays against the foot
-## Round 13 FORM: family12.gd with these keys (all 0, and dieback 1 = round 12's tree exactly):
 ##   curve    (willow, birch) a strand mass HANGS FROM its twig (its top is the twig, not a cap
 ##            above it), leans a little off the vertical, differs in length and width strand to
 ##            strand, and carries a bend (params "bend": out from the stem first, then down) that
@@ -37,9 +35,8 @@ extends RefCounted
 ##   spire    (spruce) the leader is a fine point that continues the top whorls, in their light
 ##   irreg    (conifers) whorls unevenly spaced and unequal in reach
 ##   sway     the stem wanders gently (birch)
-##   dieback  1 = an old tree's top stands bare (round 12); 0 = never (rowan, birch)
+##   dieback  1 = an old tree's top stands bare; 0 = never (rowan, birch)
 ##   flame    (poplar) the low limbs stop lower, so the column is widest below the middle
-## Round 12 FORM: family11.gd with four keys (all 0 = round 11's tree exactly):
 ##   strands  (willow) no clump at a branch end. The foliage is the CURTAIN: narrow hanging masses
 ##            (params "strands", thin toward the stem, tapered to a hem by the shaders) started
 ##            every third of a meter along the outer length of each arching limb and twig, longer
@@ -47,16 +44,14 @@ extends RefCounted
 ##   plate    (Scots pine) an old tree's boughs are leveled per limb into broad flat-topped plates
 ##   boughvar (Scots pine) boughs of unequal size, some without a satellite dome
 ##   clothe   (poplar) foliage from the limb's base, so the stem is clothed from low down
-## Round 11 FORM: family8.gd with
 ##   boughs   (Scots pine) 1 = foliage as BOUGHS: along each upswept limb a few domed clouds, each a
 ##            main dome and one or two smaller ones beside it, flat beneath, lit as one mass per
-##            limb; flatter and broader on a tree that has lost its leader. 0 = round 8's plates.
+##            limb; flatter and broader on a tree that has lost its leader. 0 = plates.
 ##   billow   (lime) 0..1: the crown's hull stands in and out in a few large billows round the
 ##            stem and in tiers up it, and is left open in the notches between them.
-## and the stem's strand marked "stem" (only it keeps a root flare in round 11's block-in).
-## Round 8's notes follow.
-## Round 8 FORM: round 7's skeleton (kept below, with three added architecture keys) and a crown
-## that is DISTRIBUTED ALONG it instead of hung at its ends.
+## The stem's strand is marked "stem" (only it keeps a root flare in the block-in).
+##
+## The crown is DISTRIBUTED ALONG the skeleton instead of hung at its ends; architecture keys:
 ##   arch        a limb leaves ascending and then arches over and down toward its end (lime)
 ##   fastigiate  a limb runs up beside the stem to near the top, whatever its place (poplar)
 ##   lobes       how many masses the crown's light is gathered into: 1 = one dome (lime, poplar),
@@ -68,15 +63,14 @@ extends RefCounted
 ## stands within `sep` of it (dense species overlap, airy ones leave sky), so the crown's
 ## envelope is the hull of the branch system and its inside is as full as the species says.
 ##
-## Round 7's notes follow.
-## Round 7 FORM: a tree is a SKELETON grown by botanical rules, and the crown hangs on it.
-## One generator for every species (broadleaf and conifer); a species is an ARCHITECTURE, a few
-## sheet values. Pure functions: masses out, no color, no mesh.
+## A tree is a SKELETON grown by botanical rules, and the crown hangs on it. One generator for
+## every species (broadleaf and conifer); a species is an ARCHITECTURE, a few sheet values. Pure
+## functions: masses out, no color, no mesh.
 ##
 ## The vocabulary is procgen's BranchGen (levels, attachment span, angle, length ratio, tip
-## shrink, radius ratio, droop, spiral or whorled arrangement), which could not be loaded from
-## this scratch project and has no age or openness. Added here: growth along age, apical
-## dominance, self-pruning, sag and upturn, weeping twigs, the pipe model, a lost leader.
+## shrink, radius ratio, droop, spiral or whorled arrangement), which has no age or openness.
+## Added here: growth along age, apical dominance, self-pruning, sag and upturn, weeping twigs,
+## the pipe model, a lost leader.
 ##
 ## Architecture keys (sheet, kind `tree`, overridden per species):
 ##   apical      0 decurrent (the stem dissolves into `forks` co-dominant limbs at the fork: oak,
@@ -94,7 +88,7 @@ extends RefCounted
 ##   pipe        pipe-model exponent: parent radius^pipe = sum of child radius^pipe
 ##   flat-top    age at which the leader is lost and the top limbs spread (Scots pine); 0 never
 ##   forks       how many co-dominant limbs a decurrent stem divides into
-## Kept from rounds 5 and 6: height, spread, girth, limbs (limbs in a full crown), tiers (whorls
+## Further keys: height, spread, girth, limbs (limbs in a full crown), tiers (whorls
 ## in a full crown), crook (zig-zag at each node), bole (self-pruning: how high the clean stem
 ## goes), widest and top (which limbs are longest: the vigor profile up the crown), clump,
 ## clump-flat, dense, plates, skirt, vigor.
@@ -109,27 +103,26 @@ extends RefCounted
 const GOLDEN: float = 2.39996323
 const W_STEM: float = 0.12
 const W_PAD: float = 0.6
-## painter-look-wood: radius continuity. A strand narrows by at most this share of its width from
-## one node to the next (the pipe model's step where a heavy limb leaves the trunk was a cone: the
-## trunk above a fork stood a third of the width below it, under a limb thicker than itself).
+## Radius continuity: a strand narrows by at most this share of its width from one node to the
+## next (the pipe model's step where a heavy limb leaves the trunk would make a cone: the trunk
+## above a fork would stand a third of the width below it, under a limb thicker than itself).
 const NARROW_MIN: float = 0.62
-## painter-look-wood2: the stem's own floor (the trunk's width at one node is at least this share of
-## the node below).
+## The stem's own floor (the trunk's width at one node is at least this share of the node below).
 const NARROW_STEM: float = 0.8
 ## A limb's base flares to this many times its own width where it leaves its parent (no pegs), but
-## never past FLARE_MAX of the parent's width there: the shader used to swell every limb 1.6 times
-## on top of the pack's own collar, so a limb began up to 1.47 times as wide as its parent.
+## never past FLARE_MAX of the parent's width there: a shader swelling every limb 1.6 times on top
+## of the pack's own collar would begin a limb up to 1.47 times as wide as its parent.
 const FLARE: float = 1.6
 const FLARE_MAX: float = 0.92
 ## Limbs thinner than this are not flared (a few millimeters on a twig, and a node per twig).
 const FLARE_MIN_R: float = 0.05
-## painter-look-wood2: the straight fork's share of the stem's width where the stem divides, and
-## the share of its base a fork has left at its tip (see `_forks`).
+## The straight fork's share of the stem's width where the stem divides, and the share of its
+## base a fork has left at its tip (see `_forks`).
 const FORK_LEAD: float = 0.72
 ## The thinnest a stick on a thin parent is made (meters of radius).
 const LEAST_STICK: float = 0.011
 const FORK_TIP: float = 0.2
-## painter-look-wood3: the widest fork's share of the stem's width where they meet (`_shoulder`).
+## The widest fork's share of the stem's width where they meet (`_shoulder`).
 const FORK_JOIN: float = 0.9
 ## The stem's area (to the power of the pipe exponent) that the forks after the lead share.
 const FORK_REST: float = 0.9
@@ -261,10 +254,10 @@ static func _limb_len(c: Dictionary, p: Vector3, dir: Vector3, theta: float, id:
 	)
 	# A lost leader: the top limbs take over and spread.
 	reach *= 1.0 + 0.9 * float(c["ft"]) * smoothstep(0.55, 1.0, v)
-	# Round 13: one whorl is stronger than the next.
+	# One whorl is stronger than the next.
 	if float(c["irreg"]) > 0.0 and id >= 1000:
 		reach *= lerpf(1.0, 0.7 + 0.6 * _h(c["seed"], (id - 1000) / 8, 61), float(c["irreg"]))
-	# Round 13: a parting is a notch in the crown itself: the limbs on that side are short, so
+	# A parting is a notch in the crown itself: the limbs on that side are short, so
 	# the curtain stands close to the stem there and the trunk and the ground show beside it.
 	for pk: int in int(c["part"]):
 		var pa: float = (
@@ -291,8 +284,8 @@ static func _limb_len(c: Dictionary, p: Vector3, dir: Vector3, theta: float, id:
 	if fast > 0.01:
 		var up_k: float = 0.62 + 0.3 * _h(c["seed"], id, 17)
 		if float(c["flame"]) > 0.0:
-			# Round 13: a low limb stops lower, so the column is widest below its middle and
-			# narrows to the tip (round 12's limbs all ended near the top: a torch).
+			# A low limb stops lower, so the column is widest below its middle and narrows
+			# to the tip (limbs all ending near the top would make a torch).
 			up_k = lerpf(
 				up_k, lerpf(0.36, 0.8, v) * (0.88 + 0.24 * _h(c["seed"], id, 17)), float(c["flame"])
 			)
@@ -376,7 +369,7 @@ static func _grow(
 		d = d.normalized()
 		var br: float = c["browse"]
 		if br > 0.0 and order >= 1:
-			# Round 13: a browse line. A limb coming down levels out above it.
+			# A browse line. A limb coming down levels out above it.
 			if d.y < 0.0:
 				d.y *= smoothstep(br, br + 1.3, pos.y)
 				d = d.normalized()
@@ -490,9 +483,9 @@ static func _radii(sk: Sk, c: Dictionary) -> void:
 	for i: int in n:
 		var r: PackedFloat32Array = sk.rad[i]
 		var k: float = s
-		# painter-look-wood2: the least width is a stem's own 0.012 (a sapling's leader runs up to a
-		# fine tip, not a 4 cm pole), and a limb's is 0.75 of its parent's width at the joint when
-		# that is less (a stick on a thin stem began as thick as the stem: 0.019 on 0.019).
+		# The least width is a stem's own 0.012 (a sapling's leader runs up to a fine tip, not a
+		# 4 cm pole), and a limb's is 0.75 of its parent's width at the joint when that is less (a
+		# stick on a thin stem would begin as thick as the stem: 0.019 on 0.019).
 		var least: float = 0.012 if i == 0 else (0.016 if sk.order[i] >= 3 else 0.019)
 		if sk.parent[i] >= 0:
 			var pr: float = sk.rad[sk.parent[i]][sk.at[i]]
@@ -511,17 +504,17 @@ static func _radii(sk: Sk, c: Dictionary) -> void:
 	sk.rad[0] = t
 
 
-## painter-look-wood: no strand narrows by more than 1 - NARROW_MIN from one node to the next. The
-## pipe model takes a limb's whole area off the trunk at the node it leaves from, so the trunk
-## above a heavy limb could stand at a third of the width below it. Raised from the base to the tip
-## (a dead stub keeps its own taper), so a child only ever stands under a thicker parent: the
-## children were fitted to their parent's radius at the joint, which this never lowers.
+## No strand narrows by more than 1 - NARROW_MIN from one node to the next. The pipe model takes a
+## limb's whole area off the trunk at the node it leaves from, so the trunk above a heavy limb
+## could stand at a third of the width below it. Raised from the base to the tip (a dead stub
+## keeps its own taper), so a child only ever stands under a thicker parent: the children are
+## fitted to their parent's radius at the joint, which this never lowers.
 static func _steady(sk: Sk) -> void:
 	for i: int in sk.pts.size():
 		if sk.state[i] == 2:
 			continue
 		var r: PackedFloat32Array = sk.rad[i]
-		# (the stem narrows by less at a node: a drop of a third at one node read as a horizontal
+		# (the stem narrows by less at a node: a drop of a third at one node reads as a horizontal
 		# seam across the trunk under the crown)
 		var keep: float = NARROW_STEM if i == 0 else NARROW_MIN
 		for j: int in range(r.size() - 1):
@@ -552,7 +545,7 @@ static func skeleton(
 			* (1.0 + 0.22 * old)
 		)
 	)
-	# Round 13: a stout species is short and thick while young, and forks early.
+	# A stout species is short and thick while young, and forks early.
 	var stout_y: float = float(sp["stout"]) * (1.0 - smoothstep(0.2, 0.7, age))
 	h *= 1.0 - 0.2 * stout_y
 	g *= 1.0 + 0.75 * stout_y
@@ -597,7 +590,7 @@ static func skeleton(
 	c["lean"] = cx.get("lean", Vector2.ZERO)
 	c["wob"] = Vector2(_h(rng_seed, 1, 1) * TAU, _h(rng_seed, 2, 1) * TAU)
 	c["amp"] = (0.2 * g + 0.03 * h * crook) * (0.6 + 0.6 * old) + float(sp["sway"]) * 0.02 * h
-	# painter-look-wood3: a sapling is not a ruled pole: it bends a little, to a side and by an
+	# A sapling is not a ruled pole: it bends a little, to a side and by an
 	# amount each seed draws (a third of that on a whorled conifer, which stands straight).
 	var bend: float = young * h * (0.03 + 0.04 * _h(rng_seed, 6, 1))
 	c["amp"] = float(c["amp"]) + bend * (1.0 if whorl == 0 else 0.35)
@@ -611,10 +604,10 @@ static func skeleton(
 	)
 	c["irreg"] = clampf(float(sp["irreg"]), 0.0, 1.0)
 	c["part"] = clampi(int(sp["part"]), 0, 4) if float(sp["curve"]) > 0.0 else 0
-	# Round 14: a young weeper is one small fountain (a parting split it into two tufts).
+	# A young weeper is one small fountain (a parting would split it into two tufts).
 	if float(sp["over"]) > 0.0 and age < 0.5:
 		c["part"] = 0
-	# Round 14: with `over` the parting is only a lifted hem (shorter limbs there made the crown
+	# With `over` the parting is only a lifted hem (shorter limbs there would make the crown
 	# two-humped), and it faces the home view (+z), so the trunk shows where the table is seen from.
 	c["part_az"] = (PI * 0.5 - 0.2) if float(sp["over"]) > 0.0 else (float(c["phi0"]) + 1.3)
 	c["part_k"] = 0.9 if float(sp["over"]) > 0.0 else 0.55
@@ -684,7 +677,7 @@ static func skeleton(
 			)
 		)
 		if whorl >= 2:
-			# Round 14: a young conifer's whorls stand closer together (they stood apart as discs).
+			# A young conifer's whorls stand closer together (else they stand apart as discs).
 			y *= lerpf(1.0, 0.62, float(c["juv"]))
 		if y > h_lead - 0.03 * h or y < 0.25:
 			continue
@@ -766,8 +759,8 @@ static func skeleton(
 	# straighter; each carries limbs as the stem did.
 	var top: Vector3 = tp[tp.size() - 1]
 	if h - h_lead > 0.05 * h:
-		# (painter-look-wood3: one more or one fewer than the species' count, by seed, and each fork's
-		# spread and length drawn too: the flat-topped trees all stood as one umbrella)
+		# (one more or one fewer than the species' count, by seed, and each fork's spread and
+		# length drawn too: the flat-topped trees would all stand as one umbrella)
 		var nf: int = clampi(int(sp["forks"]) + int(_h(rng_seed, 4, 2) * 3.0) - 1, 2, 5)
 		var phi_s: float = _h(rng_seed, 4, 1) * TAU
 		for k: int in nf:
@@ -794,13 +787,14 @@ static func skeleton(
 	return sk
 
 
-## painter-look-wood2: where the leader gives out, the stem divides into co-dominant limbs, and the
-## pipe model's radii left them thin: each carries only its own crown (a few thin twigs) while the
-## stem below stood at least 0.6 of the girth up to its last node (the floor `_radii` keeps), so the
-## trunk ended in a flat shoulder with limbs half its width pushed into it like a sleeve. The forks
-## now share the stem's width at the top as the pipe model says: the straight one (the first) takes
-## FORK_LEAD of it, the rest share what is left (their areas to the power `e` sum to the stem's),
-## and each tapers from there to FORK_TIP of that at its own tip. Only ever raised, never lowered.
+## Where the leader gives out, the stem divides into co-dominant limbs. The pipe model's radii
+## would leave them thin (each carries only its own crown, a few thin twigs) while the stem below
+## stands at least 0.6 of the girth up to its last node (the floor `_radii` keeps), so the trunk
+## would end in a flat shoulder with limbs half its width pushed into it like a sleeve. So the
+## forks share the stem's width at the top as the pipe model says: the straight one (the first)
+## takes FORK_LEAD of it, the rest share what is left (their areas to the power `e` sum to the
+## stem's), and each tapers from there to FORK_TIP of that at its own tip. Only ever raised,
+## never lowered.
 static func _forks(sk: Sk, e: float) -> void:
 	var top: int = sk.pts[0].size() - 1
 	var forks := PackedInt32Array()
@@ -810,9 +804,9 @@ static func _forks(sk: Sk, e: float) -> void:
 	if forks.size() < 2:
 		return
 	var big: float = sk.rad[0][top]
-	# (painter-look-wood3: the rest take FORK_REST of the stem's area between them, not what the
-	# lead leaves: a mature oak's crown forks are wider than the pipe law's slender ones, which left
-	# the trunk's top a shoulder.)
+	# (the rest take FORK_REST of the stem's area between them, not what the lead leaves: a
+	# mature oak's crown forks are wider than the pipe law's slender ones, which would leave the
+	# trunk's top a shoulder.)
 	var share: float = clampf(pow(FORK_REST / float(forks.size() - 1), 1.0 / e), 0.3, FORK_LEAD)
 	for f: int in forks.size():
 		var i: int = forks[f]
@@ -824,12 +818,12 @@ static func _forks(sk: Sk, e: float) -> void:
 		sk.rad[i] = r
 
 
-## painter-look-wood3: the trunk narrows into its forks. Where the stem divides it stood at full
-## girth to its last node, a flat shoulder with the widest fork at 0.72 of its width (the others at
-## half) pushed into it: seen from the side the trunk ended in a horizontal edge (the "ring" under
-## the crown, critic item 1). The stem's top now comes down to the widest fork over its last nodes
-## (FORK_JOIN: the fork is that share of the stem where they meet), never by more than
-## NARROW_STEM per node, and the limbs that leave the stem there are kept thinner than it as before.
+## The trunk narrows into its forks. A stem that stood at full girth to its last node, with the
+## widest fork at 0.72 of its width (the others at half) pushed into it, would end in a flat
+## shoulder: seen from the side, a horizontal edge (a "ring" under the crown). So the stem's top
+## comes down to the widest fork over its last nodes (FORK_JOIN: the fork is that share of the
+## stem where they meet), never by more than NARROW_STEM per node, and the limbs that leave the
+## stem there are kept thinner than it.
 ## Only ever narrows, and only where the stem divides (two forks or more at its last node).
 static func _shoulder(sk: Sk) -> void:
 	var top: int = sk.pts[0].size() - 1
@@ -870,7 +864,7 @@ static func _shoulder(sk: Sk) -> void:
 			touched[i] = true
 
 
-## Round 13: a limb leaving the stem tapers along its whole length (the pipe model alone leaves
+## A limb leaving the stem tapers along its whole length (the pipe model alone leaves
 ## an unbranched limb the same width from end to end: a plank) and swells where it joins: a
 ## point is added a little way out, and the radius at the joint is raised toward the stem's.
 static func _collars(sk: Sk, col: float) -> void:
@@ -892,10 +886,10 @@ static func _collars(sk: Sk, col: float) -> void:
 				r[j] = maxf(r[j] * k, minf(0.016, least))
 		sk.rad[i] = r
 	_steady(sk)
-	# The flare: on every limb of any order wide enough to show one (the shader used to swell all
-	# of them 1.6 times at the base, on top of this: a limb began wider than its parent). Baked
-	# here it is capped at FLARE_MAX of the parent's width at the joint, so a limb never starts
-	# wider than what it leaves.
+	# The flare: on every limb of any order wide enough to show one (a shader swelling all of
+	# them 1.6 times at the base, on top of this, would begin a limb wider than its parent).
+	# Baked here it is capped at FLARE_MAX of the parent's width at the joint, so a limb never
+	# starts wider than what it leaves.
 	for i: int in range(1, n):
 		if sk.state[i] != 0:
 			continue

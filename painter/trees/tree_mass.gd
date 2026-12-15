@@ -11,7 +11,7 @@ extends RefCounted
 ##   PRISM      a roof on a size.x by size.z base, ridge along X at height size.y;
 ##              params.hip (0..1) shortens the ridge from both ends (0 = gable, >0 = hipped)
 
-##   STRAND     (round 2) a tapered tube along params.pts (PackedVector3Array, asset space) with
+##   STRAND     a tapered tube along params.pts (PackedVector3Array, asset space) with
 ##              params.radii (PackedFloat32Array); xform is ignored. PainterTreePack packs it.
 
 enum Shape { ELLIPSOID, CAPSULE, BOX, PRISM, STRAND }

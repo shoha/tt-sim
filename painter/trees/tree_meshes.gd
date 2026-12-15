@@ -2,9 +2,8 @@ class_name PainterTreeMeshes
 extends RefCounted
 ## The painted trees' shared meshes (docs/systems/painter.md "Trees"). No mesh belongs to a tree:
 ## every tree's MultiMesh instances one of these blocks, and the shaders build each piece in the
-## vertex stage from the tree's packed masses (PainterTreePack). Ported from the painterspike
-## branch's PPainter12 (sphere, stroke and quad blocks, with PPainter9's ellipsoid soup) and
-## round 19's limb ribbon, which replaced round 10's tube:
+## vertex stage from the tree's packed masses (PainterTreePack). The blocks are a sphere block, a
+## limb ribbon and the stroke blocks:
 ##   block()      PainterTreePack.ELL_PER_INST unit spheres (ELL_SEGS x ELL_RINGS); VERTEX the
 ##                unit point, UV2.x which sphere of the instance (painter_tree_blockin kind10 0)
 ##   ribbon()     PainterTreePack.SEG_PER_INST limb ribbons of RIBBON_SUB pieces each; UV (which
@@ -15,11 +14,11 @@ extends RefCounted
 ## Made once per session and shared by every cell; positions are zero or unit, so each carries a
 ## wide custom AABB (the cells set their own).
 
-## Pieces a limb ribbon has along one segment (the spike's SUB19).
+## Pieces a limb ribbon has along one segment.
 const RIBBON_SUB := 4
 ## Children a level 2 root draws, of the 16 (4 x 4) its two levels name: the first three quarters
 ## of each level 1 child's footprint (the stroke shader's `L2_CHILDREN`, pinned by a test;
-## painter-perf-veg: 0.036 ms a child at the forest tokens view). Level 0 draws 1, level 1 draws 4.
+## 0.036 ms a child at the forest tokens view). Level 0 draws 1, level 1 draws 4.
 const L2_CHILDREN := 12
 ## A bush pad's sphere (block(count, true)).
 const BUSH_SEGS := 16
@@ -32,8 +31,8 @@ static var _cache: Dictionary = {}
 ## The block-in's sphere block of `count` spheres (cached; the tree's sphere is ELL_SEGS x ELL_RINGS
 ## and its x and z are inflated by ELL_FIT, see PainterTreePack). A bush's cell instances fewer and
 ## rounder ones (PainterTrees.BUSH_ELL_PER_INST, BUSH_SEGS x BUSH_RINGS): one pad of a bush spans a
-## meter or two, and the tree's 8 x 5 sphere showed its faces there as straight-edged lit bands
-## (painter-bushes verdict, tokens_20).
+## meter or two, and the tree's 8 x 5 sphere would show its faces there as straight-edged lit
+## bands.
 static func block(count: int = PainterTreePack.ELL_PER_INST, bush: bool = false) -> ArrayMesh:
 	var key := "block%d%s" % [count, "b" if bush else ""]
 	if not _cache.has(key):
@@ -56,8 +55,8 @@ static func ribbon() -> ArrayMesh:
 ## Stroke level `level`'s block of `slots` slots (cached; a bush's cell instances fewer,
 ## PainterTrees.BUSH_SLOT_PER_INST): ONE triangle a stroke, UV (0,0) (2,0) (0,2). The stroke's unit
 ## square lies inside it and the fragment discards what is outside, so the vertex stage runs three
-## times a stroke, not four (painter-perf-strokes: -0.2 ms at the forest tokens view, where the
-## vertex stage is the cost).
+## times a stroke, not four (saves 0.2 ms at the forest tokens view, where the vertex stage is
+## the cost).
 static func strokes(level: int, slots: int = PainterTreePack.SLOT_PER_INST) -> ArrayMesh:
 	var per_root := L2_CHILDREN if level == 2 else int(pow(4.0, float(level)))
 	var key := "strokes%d_%d_%d" % [level, slots, per_root]

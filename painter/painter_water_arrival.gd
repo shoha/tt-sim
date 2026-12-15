@@ -1,21 +1,20 @@
 class_name PainterWaterArrival
 extends RefCounted
 
-## New water arriving (card terraform-p3-arrival; the owner's choice, phase 3 Q2, 2026-11-29: "Fill
-## from upstream"). When a settled landing of the derive brings water where there was none, or
-## raises a level, the painted field does not pop to it: each such sample's level rises to its new
-## one over RISE_S, starting at a time of its own, from the level it showed before (its old water's)
-## or, where the bed was dry, from SINK_M under the bed, so a new sample shows no water at all until
-## its rising level passes its bed: the water's edge itself travels across the carved bed with the
-## front (round 4; a film over the whole extent at once read as "appears, then deepens"). Along a
-## river the start follows the flow coordinate (WaterField.flow_u, per owner): the upstream end of
-## the new water first, the rest down from it. Water without a flow coordinate (a pond, a bank's
-## spill) fills outward from where it is fed (a river sample of the landing, or water already
-## there) or, with neither, as its level rises: its deepest bed first, the front following the bed's
-## contours, its deepest half within a frame or two (FILL_FIRST_SHARE). The front crosses a
-## landing's new water in
-## at most SPREAD_S (a small patch at MIN_SPEED_MPS, so it still reads as flowing in), and no rise
-## starts later than MAX_DELAY_S.
+## New water arriving, filling from upstream. When a settled landing of the derive brings water
+## where there was none, or raises a level, the painted field does not pop to it: each such
+## sample's level rises to its new one over RISE_S, starting at a time of its own, from the level
+## it showed before (its old water's) or, where the bed was dry, from SINK_M under the bed, so a
+## new sample shows no water at all until its rising level passes its bed: the water's edge itself
+## travels across the carved bed with the front (a film over the whole extent at once would read
+## as "appears, then deepens"). Along a river the start follows the flow coordinate
+## (WaterField.flow_u, per owner): the upstream end of the new water first, the rest down from it.
+## Water without a flow coordinate (a pond, a bank's spill) fills outward from where it is fed (a
+## river sample of the landing, or water already there) or, with neither, as its level rises: its
+## deepest bed first, the front following the bed's contours, its deepest half within a frame or
+## two (FILL_FIRST_SHARE). The front crosses a landing's new water in at most SPREAD_S (a small
+## patch at MIN_SPEED_MPS, so it still reads as flowing in), and no rise starts later than
+## MAX_DELAY_S.
 ##
 ## Look only: the field, and the water to play on, is final at once. This holds per sample the rise
 ## still to come when its rise starts (m) and the clock it starts at (PainterWater's one water
@@ -23,7 +22,7 @@ extends RefCounted
 ## shader reads it per fragment (the four samples round it, each's rise left on p_clock as left_of()
 ## gives it, blended bilinearly) and lowers the depth it draws by what is still to come, so the
 ## shore of the arriving water is drawn per pixel from that depth (EDGE_M under the bed it fades
-## in), not where the mesh's triangles meet the ground (round 3's zigzag along every bank). Only
+## in), not where the mesh's triangles meet the ground (which would zigzag along every bank). Only
 ## water that stood there before rises as a surface (the vertex stage lowers a sample whose rise is
 ## under its depth); new water's surface stands at its level and draws nothing until it comes. A
 ## held frame never starts an arrival: what it changes shows its new level at once (hold()), so the
@@ -55,13 +54,13 @@ const EDGE_M := 0.03
 const RISE_MIN_M := 0.02
 ## How many even shares of an unfed body's area its fill is timed through (_fill_by_depth).
 const FILL_KNOTS := 8
-## The share of an unfed body's area, its deepest, whose rise starts at once (card water-data-model
-## W1e): from its first frame a new pond shows a pool over half its basin, as main's first landed
-## frame did, not a bare carved basin with a sliver of water in its deepest corner (W1d's film: the
-## carve now lands with the water, and grown from its deepest sample the pool showed a sliver while
-## the preview's 0.2 s dissolve had already bared the sand round it). It fills at FILL_FIRST_PACE of
-## the rest's time per share, still deepest first, so the front stays on the bed's contours (all of
-## it at once, the edge bent where the rise handed over to the front: 0.0625 m off round).
+## The share of an unfed body's area, its deepest, whose rise starts at once: from its first frame
+## a new pond shows a pool over half its basin, not a bare carved basin with a sliver of water in
+## its deepest corner (the carve lands with the water, and a pool grown from its deepest sample
+## alone would show a sliver while the preview's 0.2 s dissolve had already bared the sand round
+## it). It fills at FILL_FIRST_PACE of the rest's time per share, still deepest first, so the
+## front stays on the bed's contours (all of it at once would bend the edge where the rise handed
+## over to the front: 0.0625 m off round).
 const FILL_FIRST_SHARE := 0.5
 const FILL_FIRST_PACE := 0.2
 
@@ -92,10 +91,10 @@ var end_t := NONE_T
 var first_t := NONE_T
 ## The samples the last arrive() timed (tests, benches).
 var count := 0
-## Water going out (card fall-recede): per sample that went dry while easing was on, the level its
-## drawn surface sinks to (SINK_M under its bed). Its drop is an arrival entry like a held one, from
-## the level it showed to that one, and patch() keeps it in the drawn field until the drop is done,
-## so receding water sinks into the bed over RISE_S instead of leaving the mesh at once.
+## Water going out: per sample that went dry while easing was on, the level its drawn surface
+## sinks to (SINK_M under its bed). Its drop is an arrival entry like a held one, from the level it
+## showed to that one, and patch() keeps it in the drawn field until the drop is done, so receding
+## water sinks into the bed over RISE_S instead of leaving the mesh at once.
 var ghosts := {}
 ## The samples prune() let go, as a grid rect (their tiles are rebuilt without them).
 var pruned := Rect2i()
@@ -293,8 +292,8 @@ func arrive(
 		for x in range(r.position.x, r.end.x):
 			var i := row + x
 			var y: float = ew[i]
-			# A ghost (water sinking out, card fall-recede) sinks on while dry, and where water comes
-			# back eases on from the level it shows; water going out sinks as a held frame's does.
+			# A ghost (water sinking out) sinks on while dry, and where water comes back eases on from
+			# the level it shows; water going out sinks as a held frame's does.
 			if ghosts.has(i):
 				if depth[i] <= 0.0:
 					continue
@@ -375,11 +374,11 @@ func arrive(
 	return count
 
 
-## A history step's landing (any thread; card river-gesture: an undo or a redo): every sample of
-## `rect` (grown by one for the buried ring) shows its level at once, a rise or a sink under way
-## there included, and the ghosts there go. The fill from upstream belongs to drawing a river; a
-## redo that replayed it showed the bare carved channel for half a second before the water. True
-## when the texture changed.
+## A history step's landing (any thread; an undo or a redo): every sample of `rect` (grown by one
+## for the buried ring) shows its level at once, a rise or a sink under way there included, and
+## the ghosts there go. The fill from upstream belongs to drawing a river; a redo that replayed it
+## would show the bare carved channel for half a second before the water. True when the texture
+## changed.
 @warning_ignore("integer_division")
 func at_once(grid: Vector2i, rect: Rect2i) -> bool:
 	_fit(grid)
@@ -404,9 +403,9 @@ func at_once(grid: Vector2i, rect: Rect2i) -> bool:
 
 ## A held frame (any thread; `f` after its update over `rect`, `old_depth` and `old_ew` its depth
 ## and drawn surface before). Each moved sample that was wet and still is eases from the level it
-## shows now to its new one (_ease_held): shown at once, the foot of a held fall grew and shrank in
-## cycles. New water shows its level at once. A rise under way elsewhere goes on. False when the
-## texture did not change.
+## shows now to its new one (_ease_held): shown at once, the foot of a held fall would grow and
+## shrink in cycles. New water shows its level at once. A rise under way elsewhere goes on. False
+## when the texture did not change.
 func hold(
 	old_depth: PackedFloat32Array,
 	old_ew: PackedFloat32Array,
@@ -441,16 +440,16 @@ func _ease_held(
 	var ew := f.ew
 	var depth := f.depth
 	var steep := f.steep
-	# Card river-drape2: each ease starts at `clock`, where its gap was measured, so the level shown
-	# is continuous from one held landing to the next. From clock + LEAD_S a rise (started part way
-	# in) showed 1.25 times its gap under the level at `clock`, and with a landing every frame that
-	# offset compounded: a forming curtain sank under its bed for half a second (river-drape's lost
-	# curtain); a drop held its old level until LEAD_S, so a drop moved again every frame never began.
+	# Each ease starts at `clock`, where its gap was measured, so the level shown is continuous
+	# from one held landing to the next. From clock + LEAD_S a rise (started part way in) would
+	# show 1.25 times its gap under the level at `clock`, and with a landing every frame that
+	# offset would compound: a forming curtain would sink under its bed for half a second; a drop
+	# would hold its old level until LEAD_S, so a drop moved again every frame never began.
 	var t := clock
 	for z in range(r.position.y, r.end.y):
 		var row := z * size.x
-		# Card river-speed: a row whose surface and depth did not move holds no sample to ease (the
-		# loop below skips each of them), found by two native compares instead of a GDScript pass.
+		# A row whose surface and depth did not move holds no sample to ease (the loop below skips
+		# each of them), found by two native compares instead of a GDScript pass.
 		var a := row + r.position.x
 		var b := row + r.end.x
 		if ew.slice(a, b) == old_ew.slice(a, b) and depth.slice(a, b) == old_depth.slice(a, b):
@@ -462,9 +461,9 @@ func _ease_held(
 			var was := old_depth[i] > 0.0
 			if y == old_ew[i] and wet == was:
 				continue
-			# Card river-drape2: a fall's curtain (any curtain share of its surface) follows the hand
-			# at once. Eased, the curtain moved every send while it formed, each send restarted its
-			# ease, and the pool-level sheet it replaced hung over the face for 0.3 to 0.4 s.
+			# A fall's curtain (any curtain share of its surface) follows the hand at once. Eased, the
+			# curtain would move every send while it formed, each send would restart its ease, and
+			# the pool-level sheet it replaced would hang over the face for 0.3 to 0.4 s.
 			if wet and steep.size() == ew.size() and steep[i] > 0.0:
 				ghosts.erase(i)
 				if data[2 * i + 1] != NONE_T:
@@ -479,13 +478,13 @@ func _ease_held(
 				ghosts.erase(i)
 				any = _ease_to(i, y - from, t) or any
 				continue
-			# Water going out sinks into its bed from the level it shows (card fall-recede).
+			# Water going out sinks into its bed from the level it shows.
 			if was and not wet:
 				var shown := old_ew[i] - left(i, clock)
 				any = _sink(i, shown, f.ground[i], t) or any
 				continue
 			# New water (a dry bed's) shows at once: eased up from under the bed, a forming fall's
-			# curtain restarted with every send and stayed hidden for 0.4 s (round 1 of fall-ease2).
+			# curtain would restart with every send and stay hidden for 0.4 s.
 			if not wet or not was:
 				if data[2 * i + 1] != NONE_T:
 					data[2 * i + 1] = NONE_T
@@ -552,7 +551,7 @@ func _fit(grid: Vector2i) -> void:
 ## taking SPREAD_S (at least MIN_SPEED_MPS). A body fed by nothing fills by depth (_fill_by_depth).
 ## The distance is straight-line to that source, carried through the body: a count of grid steps
 ## (the rings of a breadth-first walk) draws its front as a diamond, whose straight sides the
-## 45-degree camera shows as a rectangle growing in the pond (card terraform-p3-arrival part 3).
+## 45-degree camera shows as a rectangle growing in the pond.
 @warning_ignore("integer_division")
 func _spread_still(
 	f: WaterField, old_depth: PackedFloat32Array, arriving: PackedInt32Array, delay: PackedFloat32Array
@@ -609,10 +608,10 @@ func _spread_still(
 
 ## The delays of a body of new water fed by nothing (`body`, its samples): it fills as its level
 ## rises, the deepest sample first and each when about the share of the body deeper than it has
-## filled, so the front follows the bed's contours and the pool's area grows evenly (card
-## arrival-preview: timed by the distance from its lowest sample, a pond's first pool was a regular
-## ellipse cutting across the basin; timed by its depth's share of the deepest, a flat-bottomed
-## basin showed half its pool in two frames and then stalled). The share is the body's depths at
+## filled, so the front follows the bed's contours and the pool's area grows evenly (timed by the
+## distance from its lowest sample, a pond's first pool would be a regular ellipse cutting across
+## the basin; timed by its depth's share of the deepest, a flat-bottomed basin would show half its
+## pool in two frames and then stall). The share is the body's depths at
 ## FILL_KNOTS even shares, joined by straight lines in depth: a smooth function of the depth, so
 ## the drawn edge stays on a contour (each sample's own rank is a staircase whose uneven steps,
 ## the grid's samples per ring, bent a round pond's edge by 0.09 m; knots at single ranks, by
