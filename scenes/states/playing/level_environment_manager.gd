@@ -126,7 +126,9 @@ var _sun_azimuth_deg: float = 0.0  # azimuth of the last applied SunSettings
 var _reflection_probe: ReflectionProbe = null
 ## The painted look (docs/systems/painter.md): the level's look field, preset and sun as last
 ## applied, and the PainterScene that owns the light while the effective style is Painted
-## (loaded by path on first use, so neither the start-up nor a Classic level compiles it).
+## (loaded by path on first use, so neither the start-up nor a Classic level compiles it). The
+## painter objects here (_painter, _life, _surfaces, PainterWarmup) are called by name for the same
+## reason: naming their classes would compile the painter with every level.
 var _look: Dictionary = {}
 var _preset: String = ""
 var _sun_settings: SunSettings = null
