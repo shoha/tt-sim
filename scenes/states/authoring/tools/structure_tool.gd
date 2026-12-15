@@ -63,13 +63,11 @@ func works_on(editor: AuthoringEditor) -> bool:
 ## Warms, as an authoring open begins, what the tool's first open made in its own frames: the
 ## pane's pictures on workers (StructureToolPane.warm_pictures: 100 decodes, a 700 ms frame) and
 ## the planks of its first building material on the prebake lane (StructureWarmup.prebake_surfaces:
-## a 267 ms MAKE unit), card structopen. The open collects the pictures before its sheet drops
-## (collect_ahead_async). StructureWarmup.ahead_enabled false skips both.
+## a 267 ms MAKE unit). The open collects the pictures before its sheet drops
+## (collect_ahead_async).
 static func warm_ahead() -> void:
 	StructureThumbnail.drop(_ahead)
 	_ahead = {}
-	if not StructureWarmup.ahead_enabled:
-		return
 	_ahead = StructureToolPane.warm_pictures()
 	StructureWarmup.prebake_surfaces()
 

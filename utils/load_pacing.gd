@@ -28,9 +28,6 @@ const COVERED_BUDGET_USEC := 12000
 ## this cap a wait frame takes about 4 ms and a working frame is unaffected.
 const COVERED_MAX_FPS := 240
 
-## False turns the policy off (covers are ignored, budgets stand): the performance harness's
-## in-run A/B switch (tools/render_jobs/probes/perfaudit_system.gd `pacing`).
-static var enabled := true
 ## Instance ids of the owners covering the screen now.
 static var _owners: Dictionary = {}
 ## The vsync mode in force before the first cover, put back by the last uncover; -1 when uncovered.
@@ -41,7 +38,7 @@ static var _saved_max_fps := 0
 
 ## Marks the screen covered by `owner` (a LoadingOverlay showing a map load).
 static func cover(owner: Object) -> void:
-	if owner == null or not enabled:
+	if owner == null:
 		return
 	var was_covered := is_covered()
 	_owners[owner.get_instance_id()] = true

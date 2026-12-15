@@ -790,8 +790,8 @@ callback mode and calls `advance()` with the time since the last step: every fra
 highlighted (selected or hovered), dragged, or within 2 s of a health reaction (`touch`); at 30 Hz,
 staggered, while it is idle and on screen; never while it is off screen (perf audit F-tokens-3,
 2026-11-09: 15-20 us per token per frame before). Code that plays a clip on a token outside the state
-machine must `touch` the tree, or it will step at the idle rate. `TokenAnimationLod.set_enabled(false,
-tree)` hands every mixer back its own per-frame processing.
+machine must `touch` the tree, or it will step at the idle rate. `unregister` hands a mixer back its
+own per-frame processing.
 
 ### Adding New Animations
 

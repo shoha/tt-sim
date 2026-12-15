@@ -35,14 +35,9 @@ extends RefCounted
 ##   key                  time GraphicsWarmup.cache_key()
 ##   drop_caches          at the title: clear the static caches one by one, logging what each frees
 ##   await                does nothing; its blocker holds the job while a node above runs
-##   pacing {on}          LoadPacing.enabled (vsync off and the raised budgets under a map load's
-##                        sheet), for an in-run A/B of load pacing
 ##   throttle {on}        installs (true) or frees (false) the IdleThrottle node (off when scripted)
 ##   vsync {on}           the window's vsync mode
 ##   tokens {folder, count}  give a saved probe level `count` Beasts pack tokens on a grid
-##   prebake {on}         SurfaceStore.prebake_enabled, MapSourceLoader.early_prebake and
-##                        SurfaceWait.enabled, for an in-run A/B of the bake lane ("off", "late",
-##                        "early", "..._nopanel")
 ##   pictures             the authoring drawer's biome pictures read back: painted or placeholder
 ##   cold_surfaces {tag}  a new empty surface cache folder (`user://library_cache__sysbake_<tag>`)
 ##                        and the store's memory and swatches dropped: the next load bakes cold
@@ -128,10 +123,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "warm-up cache_key %s in %.1f ms" % [key.left(8), (Time.get_ticks_usec() - t0) / 1000.0]
 		"drop_caches":
 			return _add(base, DROP_CACHES.new(), "drop_caches")
-		"pacing":
-			# An expand template substitutes "true" / "false" as strings.
-			LoadPacing.enabled = str(step.get("on", true)).to_lower() == "true"
-			return "load pacing %s" % ("on" if LoadPacing.enabled else "off")
 		"vsync":
 			var vsync_on := bool(step.get("on", true))
 			DisplayServer.window_set_vsync_mode(
@@ -152,19 +143,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "idle throttle %s" % str(step.get("on", true))
 		"tokens":
 			return _tokens(String(step.get("folder", "")), int(step.get("count", 100)))
-		"prebake":
-			# An expand template substitutes a string such as "early_panel_<tag>": "off..." or
-			# "false..." turns the lane off; "late..." starts the loads' prebake where sysbake did
-			# (MapSourceLoader.early_prebake off), anything else where authbake does; "nopanel"
-			# anywhere leaves the panels' pictures baking in place (SurfaceWait.enabled off).
-			var mode := str(step.get("on", true)).to_lower()
-			SurfaceStore.prebake_enabled = not (mode.begins_with("off") or mode.begins_with("false"))
-			MapSourceLoader.early_prebake = not mode.begins_with("late")
-			SurfaceWait.enabled = not "nopanel" in mode
-			return (
-				"surface prebake %s, early %s, panel pictures on the lane %s"
-				% [SurfaceStore.prebake_enabled, MapSourceLoader.early_prebake, SurfaceWait.enabled]
-			)
 		"pictures":
 			return _pictures(base)
 		"cold_surfaces":

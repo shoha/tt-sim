@@ -79,18 +79,6 @@
   {"op": "call", "script": "res://tools/render_jobs/probes/avatar_kit.gd", "action": "sun", "visible": true},
   {"op": "call", "script": "res://tools/render_jobs/probes/p6.gd", "action": "preset", "name": ""},
 
-  {"op": "call", "script": "res://tools/render_jobs/probes/avatar_kit.gd", "action": "mipmaps", "on": false, "phase": "look", "for": "*_nomips"},
-  {"op": "call", "script": "res://tools/render_jobs/probes/avatar_kit.gd", "action": "place", "at": [-5.0, -0.5], "phase": "look", "for": "*_nomips"},
-  {"op": "home", "phase": "look", "for": "home_nomips"},
-  {"op": "wait", "s": 1.5, "phase": "look", "for": "home_nomips"},
-  {"op": "capture", "name": "home_nomips", "desc": "Home zoom with the detail textures as imported (embedded uncompressed, no mipmaps): the A/B for AvatarKit's mipmaps"},
-  {"op": "zoom", "size": 3.5, "phase": "look", "for": "close_nomips"},
-  {"op": "wait", "s": 1.5, "phase": "look", "for": "close_nomips"},
-  {"op": "call", "script": "res://tools/render_jobs/probes/avatar_kit.gd", "action": "look", "index": 1, "height": 0.78, "phase": "look", "for": "close_nomips"},
-  {"op": "wait", "s": 1.0, "phase": "look", "for": "close_nomips"},
-  {"op": "capture", "name": "close_nomips", "desc": "Close zoom with the detail textures unmipmapped"},
-  {"op": "call", "script": "res://tools/render_jobs/probes/avatar_kit.gd", "action": "mipmaps", "on": true},
-
   {"op": "vsync_off", "phase": "look", "for": "perf"},
   {"op": "home", "phase": "look", "for": "perf"},
   {"op": "wait", "s": 1.5, "phase": "look", "for": "perf"},

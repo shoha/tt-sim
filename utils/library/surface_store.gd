@@ -73,9 +73,6 @@ static var _prebake: Variant = null  # a SurfacePrebake, loaded on first use (st
 ## the bytes reproducible: see SurfaceBake.bake. Lives here, not in SurfacePrebake, so start-up
 ## never loads that script.
 static var compress_lock := Mutex.new()
-## False turns prebake() into a no-op (every map bakes where it is first asked for): the
-## performance harness's in-run A/B switch (perfaudit_system.gd `prebake`).
-static var prebake_enabled: bool = true
 ## The open trace's step timers (OpenTrace), off by default: while on, every map
 ## load reports the microseconds of its steps (read: a cache hit; decode; bake: the compression;
 ## write: the cache file; hash: the SHA-256 of the surface's files) and timings sums them per
@@ -208,8 +205,6 @@ static func prebake(
 	priority: int = PRIORITY_LOAD,
 	kinds: PackedStringArray = PackedStringArray()
 ) -> void:
-	if not prebake_enabled:
-		return
 	for ref in names:
 		var runtime := runtime_name(ref)
 		var found: Dictionary = _surfaces.get(runtime, {})
