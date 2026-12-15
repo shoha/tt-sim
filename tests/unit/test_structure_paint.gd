@@ -1,6 +1,6 @@
 extends GutTest
 
-## The painterly look of structures and street lots (card S6): the palette drawn from a record's
+## The painterly look of structures and street lots: the palette drawn from a record's
 ## seed and id, the colors and heights baked into the mesh arrays (StructurePaint), the roles found
 ## in a street's provenance paths, and the shared materials. Summary: docs/systems/structures.md
 ## "Look".
@@ -263,7 +263,7 @@ func test_panes_keep_their_procgen_colors() -> void:
 			continue
 		for c: Color in mesh.arrays[Mesh.ARRAY_COLOR]:
 			if mesh.kind == StructureLook.GLASS_KIND and c.a < 0.9:
-				# A window pane's vertex alpha is its room flag (0.3 to 0.8, card eyewindows):
+				# A window pane's vertex alpha is its room flag (0.3 to 0.8):
 				# structure_pane.gdshader draws the room behind it.
 				assert_between(c.a, 0.3, 0.8, "a window's room flag")
 				flagged += 1
@@ -362,7 +362,7 @@ func test_a_fence_and_a_wall_keep_their_old_materials() -> void:
 	assert_null(walls.get_wall_node(1).get_node_or_null("Roof"))
 
 
-# --- architecture styles (card 1): kinds, palette hints -----------------------------------------
+# --- architecture styles: kinds, palette hints --------------------------------------------------
 
 
 func test_a_roofing_kind_is_a_roof_and_a_gable_end_in_plaster_is_a_wall() -> void:

@@ -22,12 +22,12 @@ const MAX_TIER_AREA := 160000.0
 ## Spacing slack: the rows sit on MapDocumentIO.ROW_STEP's grid (up to 0.7 mm of drift between a
 ## pair), so a pair the generator placed exactly a spacing apart may measure that much under.
 const EPSILON := MapDocumentIO.ROW_STEP
-## The ship palette (treecube 020bbdc, ground ship card 4): in the grassland and the savanna the
-## massed grass delivers about a third to a half of its palette density, because the zones drop
-## whole swathes of it (zone_keep) and the bare openings keep none, and the sprig and short
-## grass between the masses about 0.7 (their density was retuned with the masses). The other
-## zoned biomes stay inside the audit bands. These are pinned to the ratio measured at the
-## install on this test's flat, fully painted 200 ft map, +-MASS_PIN.
+## The shipped palette: in the grassland and the savanna the massed grass delivers about a third
+## to a half of its palette density, because the zones drop whole swathes of it (zone_keep) and
+## the bare openings keep none, and the sprig and short grass between the masses about 0.7 (their
+## density is tuned together with the masses). The other zoned biomes stay inside the audit
+## bands. These are pinned to the ratio measured on this test's flat, fully painted 200 ft map,
+## +-MASS_PIN.
 const MASS_DELIVERED := {
 	"grassland_meadow_summer_s1 grass": 0.472,
 	"grassland_meadow_summer_s1 tall_grass": 0.462,
@@ -35,23 +35,23 @@ const MASS_DELIVERED := {
 	"savanna_summer_s1 dry_grass": 0.308,
 	"savanna_summer_s1 seed_grass": 0.330,
 	"savanna_summer_s1 short_grass": 0.683,
-	# The wetland bromeliad (treecube 1931dac, installed 2026-10-22): it keeps off the drawn mud
-	# (avoid_bare 0.01) and out from under the canopy (willow 4.1 m, poplar 2.1, palm 2.4, bush
-	# 1.5), and shares the small spaced field with the log, so it delivers about 0.6 of its
-	# palette density here (0.67 on the 200 ft map; treecube's bench measured 0.75 at full paint
-	# over 200 seeds). The user approved that placement (P2 "more", 2026-10-22); the density was
-	# raised for the mud, not to meet this band, so the ratio is pinned rather than the density.
+	# The wetland bromeliad: it keeps off the drawn mud (avoid_bare 0.01) and out from under
+	# the canopy (willow 4.1 m, poplar 2.1, palm 2.4, bush 1.5), and shares the small spaced
+	# field with the log, so it delivers about 0.6 of its palette density here (0.67 on the
+	# 200 ft map; treecube's bench measured 0.75 at full paint over 200 seeds). The density is
+	# raised for the mud, not to meet this band, so the ratio is pinned rather than the
+	# density.
 	"wetland_riparian_summer_s1 bromeliad": 0.578,
 }
 const MASS_PIN := 0.15
 ## A regression guard on each biome's whole 200 ft map, not a budget, as a multiple of SPIN_COUNT
 ## iterations of arithmetic timed on the same machine at the same moment (_spin_ms). The densest,
-## the savanna, measured about 9 s on 2026-10-22; an absolute 15 s guard then failed a loaded
-## machine at 14.7 s with nothing wrong (2026-11-02, 20 shards on 24 threads), while a ratio to the
-## spin stays put when the whole machine slows. Quiet, the spin takes 11.5 ms and the biomes run
-## 16 to 763 times that (the savanna 8.7 s); the guard is 2000, so a generator 2.6x slower than
-## the savanna's today trips it on any machine. The density test's one generation per biome is the
-## whole-map timing; the timing test no longer generates the map again.
+## the savanna, measures about 9 s; an absolute 15 s guard failed a loaded machine at 14.7 s with
+## nothing wrong (20 shards on 24 threads), while a ratio to the spin stays put when the whole
+## machine slows. Quiet, the spin takes 11.5 ms and the biomes run 16 to 763 times that (the
+## savanna 8.7 s); the guard is 2000, so a generator 2.6x slower than the savanna's trips it on
+## any machine. The density test's one generation per biome is the whole-map timing; the timing
+## test does not generate the map again.
 const WHOLE_MAP_GUARD_RATIO := 2000.0
 const SPIN_COUNT := 400000
 

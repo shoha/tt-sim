@@ -1,11 +1,11 @@
 extends GutTest
 
 ## ScatterGlbUtils.multimesh_from_chunk() keeps a settled node's instance data readable on the
-## CPU (card painter-terrain-edge: no GPU readback on an edit). That it costs no readback only a
-## window can show (docs/systems/painter.md "Grounding"); what holds everywhere is tested here:
-## the multimesh holds exactly the buffer it was given, instance by instance, and the contact
-## field baked from it (PainterOcclusion) equals, bit for bit, the one baked from a multimesh
-## built the old way, from the buffer alone.
+## CPU (so an edit needs no GPU readback). That it costs no readback only a window can show
+## (docs/systems/painter.md "Grounding"); what holds everywhere is tested here: the multimesh
+## holds exactly the buffer it was given, instance by instance, and the contact field baked from
+## it (PainterOcclusion) equals, bit for bit, the one baked from a multimesh built from the
+## buffer alone.
 ## The headless RenderingServer stores a multimesh's buffer but no per-instance write and answers
 ## get_instance_transform() with the identity, so there the per-instance asserts compare what the
 ## server holds, and the later-write test passes without asserting; run in a window (this script

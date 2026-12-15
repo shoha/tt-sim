@@ -1,8 +1,8 @@
 extends GutTest
 
-## The windmill's turning parts (topic range_look, 2026-10-30; procgen docs/style_range.md "Host
-## contract"): StructureMill cuts the `sails/...` pieces and the cap out of a build's meshes, the
-## digest and triangle count still cover everything, and MillMotion turns the pivots.
+## The windmill's turning parts (procgen docs/style_range.md "Host contract"): StructureMill cuts
+## the `sails/...` pieces and the cap out of a build's meshes, the digest and triangle count still
+## cover everything, and MillMotion turns the pivots.
 ## Summary: docs/systems/structures.md "Windmills".
 
 const WINDMILLS: Array[String] = ["windmill_tower", "windmill_dutch"]

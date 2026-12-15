@@ -1,6 +1,6 @@
 extends GutTest
 
-## A token walks onto a stilt house's deck and its stair, and off again (check G1, 2026-10-31). The
+## A token walks onto a stilt house's deck and its stair, and off again. The
 ## structure's walk-on collision (StructureWalkable, docs/systems/structures.md "Collision") is the
 ## only thing that holds a token up there, so this builds a real stilt house over a ground slab and
 ## asks a real avatar token where it would rest (TokenGrounding.resting_position, the drop's own

@@ -1,6 +1,6 @@
 extends GutTest
 
-## Settlements, the pure half (card settlement, villages phase 1 host step B): the frontage of a
+## Settlements, the pure half: the frontage of a
 ## street from its lots (SettlementFrontage, golden digests for all 12 species), the plan
 ## (SettlementPlan: determinism, the overrides), the record (Settlement, MapSettlementIO: round
 ## trip, old maps, hostile input, caps) and the live-edit codec. Digests:

@@ -1,6 +1,6 @@
 extends GutTest
 
-## Settlement ground (villages phase 2, docs/systems/settlements.md "Ground"): SettlementGround's
+## Settlement ground (docs/systems/settlements.md "Ground"): SettlementGround's
 ## pure plan (the road along the center line at a width from the setback, door paths joining each
 ## door, plaza discs, the slot budget, refusals for water, slope and buildings, determinism),
 ## SettlementEditor's one-undo Dress with its paint, the plazas of the record (round trip,

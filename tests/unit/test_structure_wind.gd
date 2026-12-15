@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The pure parts of how buildings follow the wind (utils/structure_wind.gd) and the windmill node
-## that uses them (scenes/terrain/mill_motion.gd). Topic wind_c; docs/systems/wind.md "Phase (c)".
+## that uses them (scenes/terrain/mill_motion.gd); docs/systems/wind.md "Phase (c)".
 
 const CENTER := Vector3(0.2, 0.0, 1.0)
 
@@ -118,7 +118,7 @@ func test_mill_eases_and_stills() -> void:
 
 
 func test_cost_of_ten_mills_and_thirty_vanes_per_frame() -> void:
-	# The card's budget is 0.05 ms for the three consumers (the cloth costs the CPU nothing). The
+	# The budget is 0.05 ms for the three consumers (the cloth costs the CPU nothing). The
 	# assert is loose (a loaded machine runs this); the printed numbers are the measurement.
 	var mills: Array[MillMotion] = []
 	for i in 10:

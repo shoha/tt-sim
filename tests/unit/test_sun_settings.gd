@@ -1,8 +1,8 @@
 extends GutTest
 
 ## Unit tests for SunSettings (resources/sun_settings.gd) -- the typed sun and
-## shadow configuration that replaced the untyped LevelData.sun_overrides
-## dictionary in schema version 1.
+## shadow configuration of a level (schema version 1; a legacy untyped
+## LevelData.sun_overrides dictionary migrates into it).
 
 
 func test_new_instance_has_neutral_defaults() -> void:

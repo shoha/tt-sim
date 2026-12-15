@@ -1,10 +1,10 @@
 extends GutTest
 
-## Streets whose houses would stand in each other's (StreetCrowding, card painter-roof-round4;
-## docs/systems/walls.md): two lots of different rows that overlap crowd each other; a new row
-## drawn that close is nudged clear (StreetCrowding.nudge, card painter-roof-round5: square to the
-## other street, away from it, no further than it must, the same every time), and refused with the
-## Street tool's words where the nudge would meet another street, leave the map or carry it too far.
+## Streets whose houses would stand in each other's (StreetCrowding; docs/systems/walls.md): two
+## lots of different rows that overlap crowd each other; a new row drawn that close is nudged clear
+## (StreetCrowding.nudge: square to the other street, away from it, no further than it must, the
+## same every time), and refused with the Street tool's words where the nudge would meet another
+## street, leave the map or carry it too far.
 
 
 func _row(id: int, x: float) -> Wall:
@@ -65,7 +65,7 @@ func test_the_street_tool_says_why() -> void:
 	assert_eq(WallEditor.crowded_refusal(StreetCrowding.BLOCKED_STREET), WallEditor.REFUSED_CROWDED)
 
 
-# --- the nudge (card painter-roof-round5) ------------------------------------------------
+# --- the nudge ---------------------------------------------------------------------------
 
 
 func test_a_crowded_street_is_nudged_just_clear_and_away() -> void:

@@ -1,9 +1,9 @@
 extends GutTest
 
-## Ornaments on a placed building (card ornaments_ui): StructureOrnaments' pure rules (the mask in
-## the record's params, the ivy amount, the entries, Surprise me, the chip states), the build (more
-## triangles, the ornament role and kinds, a ruin left plain), the edit (one history entry, undo,
-## a restyle and a copy keep them, save and the live edit carry them) and the Decorate row.
+## Ornaments on a placed building: StructureOrnaments' pure rules (the mask in the record's
+## params, the ivy amount, the entries, Surprise me, the chip states), the build (more triangles,
+## the ornament role and kinds, a ruin left plain), the edit (one history entry, undo, a restyle
+## and a copy keep them, save and the live edit carry them) and the Decorate row.
 ## Summary: docs/systems/structures.md "Ornaments".
 
 const COTTAGE := "core:cottage"
@@ -396,7 +396,7 @@ func test_the_tool_turns_a_click_into_an_edit_and_the_bar_shows_it() -> void:
 
 
 ## The thirteen chips at the rail's 720 width (364 px, test_village_fields) wrap to whole chips on
-## at most five lines (146 px; topic moderntown). The picked building's bar as a whole scrolls
+## at most five lines (146 px). The picked building's bar as a whole scrolls
 ## (about 1260 px at 720 with every section), so no height budget applies to it; the chips must
 ## only stay whole and compact.
 func test_the_thirteen_chips_wrap_whole_at_720() -> void:

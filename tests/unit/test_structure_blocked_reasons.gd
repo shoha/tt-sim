@@ -1,10 +1,10 @@
 extends GutTest
 
-## The Buildings tool's live reason for a spot that will not take a building (check G3, 2026-10-31).
-## Each crafted bad spot is hovered or dragged through the real StructureBrush, the ghost's note is
-## worked out as the draw does (StructureBrush.refresh_note), and the note's words are compared
-## with the brush's own constants: water, steep ground, off the map, a building already there, a
-## full map, an unknown building, an unwritable plan, and the size stops. A good spot has no note.
+## The Buildings tool's live reason for a spot that will not take a building. Each crafted bad
+## spot is hovered or dragged through the real StructureBrush, the ghost's note is worked out as
+## the draw does (StructureBrush.refresh_note), and the note's words are compared with the brush's
+## own constants: water, steep ground, off the map, a building already there, a full map, an
+## unknown building, an unwritable plan, and the size stops. A good spot has no note.
 
 const COTTAGE := "core:cottage"
 const UNITS: Array = [1.0, 3.0, "ft"]

@@ -1,9 +1,9 @@
 extends GutTest
 
-## Village-scale structure performance (topic perf3, docs/systems/structure_performance.md "third
-## round"): the neighbor grid that replaced the all-pairs search in every key, the decor plan a
-## build worker makes (placement, triangle cap and grouping, StructureDecor.plan) against the old
-## main-thread path, and the install queue that spreads node making over frames.
+## Village-scale structure performance (docs/systems/structure_performance.md "third round"): the
+## neighbor grid, which must give the all-pairs search's answer in every key, the decor plan a
+## build worker makes (placement, triangle cap and grouping, StructureDecor.plan) against the
+## main-thread path it must equal, and the install queue that spreads node making over frames.
 
 const KINDS: Array = ["ivy", "flower_boxes", "banner", "vane"]
 
@@ -27,7 +27,7 @@ func _structure(ref: String, structure_id: int, at: Vector2, kinds: Array = KIND
 	return Structure.make(structure_id, ref, plan, 5 + structure_id, params)
 
 
-## The decor path as it was before perf3: placements, plant costs, the cap, the groups.
+## The main-thread decor path, kept as the reference: placements, plant costs, the cap, the groups.
 func _legacy_groups(anchors: Array[Dictionary], info: Dictionary) -> Dictionary:
 	var rows: Array[Dictionary] = info.rows
 	var placed := StructureDecor.placements(anchors, rows, true)

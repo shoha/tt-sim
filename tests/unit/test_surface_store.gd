@@ -1,6 +1,6 @@
 extends GutTest
 
-## Content-library surfaces (step S3): SurfaceBake / SurfaceReader / SurfaceCache / SurfaceStore
+## Content-library surfaces: SurfaceBake / SurfaceReader / SurfaceCache / SurfaceStore
 ## and the library bindings (utils/library/). A surface set that comes from PNG files with no
 ## editor import must give the textures the import gives the installed palette's surfaces (same
 ## format, size and mip chain; normal, ORM and height byte for byte, albedo the same colors), a
@@ -438,9 +438,9 @@ func test_a_cache_from_another_engine_is_ignored_and_replaced() -> void:
 	assert_not_null(SurfaceCache.read(path), "and the file now carries this engine")
 
 
-## Card painter-surface-cache: a windowed run compressed normal and ORM maps on the GPU, a headless
-## one on the CPU, to different bytes, and the cache served whichever baked first. The project now
-## turns the GPU encoder off, so every run bakes the same maps.
+## A windowed run would compress normal and ORM maps on the GPU and a headless one on the CPU, to
+## different bytes, and the cache would serve whichever baked first. The project turns the GPU
+## encoder off, so every run bakes the same maps.
 func test_every_run_bakes_with_the_cpu_encoder() -> void:
 	assert_false(
 		bool(ProjectSettings.get_setting(SurfaceBake.GPU_SETTING, true)),

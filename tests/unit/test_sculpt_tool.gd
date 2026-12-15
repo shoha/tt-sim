@@ -1,12 +1,12 @@
 extends GutTest
 
-## The Sculpt tool (phase 3, P3-5): the tier profile (HeightBrush.tier_goal: face, rounded
-## lip, flat top exactly on a whole tier), how a Tier press picks its tier (up, down,
-## continue, extend), tier strokes through HeightStroke and AuthoringEditor (exact tops, no
-## climbing, undo and redo), the face being steep enough for the automatic cliff rule at the
-## default sample spacing, the tool's pure input rules (tiles, Ctrl and Shift, readout), the
-## Sculpt rail item disabled on a dressed map, and the brush ring's fill that never needs
-## triangulating.
+## The Sculpt tool (P3-5, defined in docs/ARCHITECTURE.md): the tier profile
+## (HeightBrush.tier_goal: face, rounded lip, flat top exactly on a whole tier), how a Tier press
+## picks its tier (up, down, continue, extend), tier strokes through HeightStroke and
+## AuthoringEditor (exact tops, no climbing, undo and redo), the face being steep enough for the
+## automatic cliff rule at the default sample spacing, the tool's pure input rules (tiles, Ctrl and
+## Shift, readout), the Sculpt rail item disabled on a dressed map, and the brush ring's fill that
+## never needs triangulating.
 
 const GRASS := "grass"
 const EPSILON := 1e-5

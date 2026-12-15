@@ -1,9 +1,9 @@
 extends GutTest
 
-## Splitting a street into buildings (card S8; StreetSplit, WallEditor.split_street, the Wall
-## tool's picked street): the count and places of the records, their recipes matched to what the
-## street drew, one history entry with undo and redo, determinism, the refusals, and the pick and
-## the Split button. Summary: docs/systems/structures.md "Splitting a street".
+## Splitting a street into buildings (StreetSplit, WallEditor.split_street, the Wall tool's picked
+## street): the count and places of the records, their recipes matched to what the street drew,
+## one history entry with undo and redo, determinism, the refusals, and the pick and the Split
+## button. Summary: docs/systems/structures.md "Splitting a street".
 
 var _map: Node3D = null
 var _doc: MapDocument = null

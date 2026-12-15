@@ -3,9 +3,9 @@ extends GutTest
 ## The group build waited on from inside a low-priority pool task (what AuthoredLoadPrep does) must
 ## not need a low-priority thread. The pool gives low-priority tasks only a share of its threads
 ## (clamp(0.3 * threads, 1, threads - 1): one on a 4-core CI runner), and the waiting task holds
-## one: a low-priority group then sat queued behind the task that waited for it, and every test
-## that loaded structures through the prep hung for 900 s in CI (2026-10-31; seven low-priority
-## threads on the 24-thread dev machine hid it). Here the caller waits at a gate while blockers
+## one: a low-priority group would sit queued behind the task that waits for it, and every test
+## that loads structures through the prep would hang for 900 s in CI (the seven low-priority
+## threads of the 24-thread dev machine hide it). Here the caller waits at a gate while blockers
 ## take every other low-priority thread, so it fails on any core count.
 ## Summary: docs/systems/structure_performance.md.
 

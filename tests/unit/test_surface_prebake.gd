@@ -1,8 +1,8 @@
 extends GutTest
 
-## SurfaceStore.prebake (SurfacePrebake, card sysbake): maps baked on the worker lane are the
+## SurfaceStore.prebake (SurfacePrebake): maps baked on the worker lane are the
 ## same maps as main-thread bakes (same format, size and mips, the same pixels once decompressed:
-## the BC7 compressor is not bit-reproducible, card bakedet), and so are the cache files they
+## the BC7 compressor is not bit-reproducible), and so are the cache files they
 ## write, which read back valid; a map asked for while the lane holds it is taken over or
 ## waited for, never baked twice; forgetting drops the lane's results. Real core surfaces, each
 ## run with its own scratch cache so every bake is cold.
@@ -10,10 +10,10 @@ extends GutTest
 const ROOT := "user://test_surface_prebake"
 const KINDS: Array[String] = ["albedo", "normal", "orm", "height"]
 ## The most one channel of a decompressed block may move between two bakes of the same map.
-## Measured on ash albedo: 0 to 2 on an idle machine (card bakedet), 5 in 2 of 8 runs with 20 busy
-## processes competing for the cores (card gateflakes; the encoder's thread use changes with the
-## load). There is no derived bound, so this leaves headroom over what was seen; the share below
-## is what catches a bake that is wrong across a region.
+## Measured on ash albedo: 0 to 2 on an idle machine, 5 in 2 of 8 runs with 20 busy processes
+## competing for the cores (the encoder's thread use changes with the load). There is no derived
+## bound, so this leaves headroom over what was seen; the share below is what catches a bake that
+## is wrong across a region.
 const MAX_LEVEL_DIFF := 8
 ## The share of a map's decompressed bytes that may differ at all: a few blocks flip between modes
 ## (2 to 5 blocks of 65,536 on an idle machine), never a whole region.
@@ -27,8 +27,8 @@ var _names: PackedStringArray = PackedStringArray()
 ## (test_structure_tool's events pane queues the biome tiles' ground albedos; the lane is still
 ## baking them when the next script starts). Cleared memory makes that waiting work ready, and it
 ## then bakes on the main thread inside a test here, counted in its stats and writing cache files
-## into its scratch cache (measured 2026-11-09: five strays after test_structure_tool, every run
-## of the pair). So the lane and the waiting work are let finish first.
+## into its scratch cache (measured: five strays after test_structure_tool, every run of the
+## pair). So the lane and the waiting work are let finish first.
 func _let_other_scripts_finish() -> void:
 	var frames := 0
 	while (SurfaceStore.is_prebaking() or SurfaceWait.waiting() > 0) and frames < 1200:
@@ -105,7 +105,7 @@ func _collect(base: String, path: String, out: Dictionary) -> void:
 
 ## {key: why} of every key where `got` and `expected` (dictionaries of key -> Image) are not the
 ## same map; empty when they match. Same key set, format, size and mip count are exact. The BC7
-## compressor is not bit-reproducible (card bakedet): a flat block that two modes encode equally
+## compressor is not bit-reproducible: a flat block that two modes encode equally
 ## well is sometimes written in one mode and sometimes in the other, from run to run and thread to
 ## thread, so a compressed map is compared by its decompressed pixels, within MAX_LEVEL_DIFF per
 ## channel (the differences measured were 0 to 2). An uncompressed map is compared exactly.
@@ -230,8 +230,8 @@ func _wait_panels() -> void:
 		frames += 1
 
 
-## Card authbake: a load's maps pass the pictures queued before them, a queued map moves up when
-## a load asks for it, and the bytes and cache files stay the main thread's.
+## A load's maps pass the pictures queued before them, a queued map moves up when a load asks for
+## it, and the bytes and cache files stay the main thread's.
 func test_loads_pass_pictures_and_the_bytes_stay_the_same() -> void:
 	_cold("main")
 	var main := _maps()
@@ -259,8 +259,8 @@ func test_loads_pass_pictures_and_the_bytes_stay_the_same() -> void:
 	assert_eq(_differences(_cache_maps("order"), main_files), {}, "the same valid cache files")
 
 
-## Card authbake: a panel's work on a cold map waits for the lane instead of baking in its frame,
-## and runs at once on a map in memory.
+## A panel's work on a cold map waits for the lane instead of baking in its frame, and runs at
+## once on a map in memory.
 func test_panel_work_waits_for_the_lane() -> void:
 	_cold("wait")
 	var root := PaletteLibrary.DEFAULT_ROOT
@@ -287,9 +287,9 @@ func test_panel_work_waits_for_the_lane() -> void:
 	assert_eq(ran.size(), 2)
 
 
-## Card authbake: a deferred biome picture is a placeholder that repaints itself to exactly the
-## picture of() paints at once. Card coldopen: in a later frame, from the ground albedo's file,
-## with nothing baked or queued on the lane.
+## A deferred biome picture is a placeholder that repaints itself to exactly the picture of()
+## paints at once: in a later frame, from the ground albedo's file, with nothing baked or queued on
+## the lane.
 func test_a_deferred_biome_picture_repaints_to_the_same_pixels() -> void:
 	_cold("thumb")
 	BiomeThumbnail._cache.clear()

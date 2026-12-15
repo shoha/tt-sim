@@ -3,7 +3,8 @@ extends GutTest
 ## ScatterGenerator.document_fields and the ground's automatic dressing (TerrainRules):
 ## plants thin on automatic rock and under painted built surfaces, a hand-painted ground
 ## surface yields to the rock on a face (P3-6), rock species gather on the scree at a
-## cliff's foot, and trees keep back from tier faces (P3-7).
+## cliff's foot, and trees keep back from tier faces (P3-7). The ids P3-x and P4-x are
+## defined in docs/ARCHITECTURE.md.
 
 const FOREST := "temperate_forest_summer_s1"
 const DENSITY := 128
@@ -63,7 +64,7 @@ func test_plants_thin_on_rock_and_under_built_paint() -> void:
 
 
 func test_painted_ground_yields_to_the_rock_on_faces() -> void:
-	# The user's cliff-face decision (2026-09-27): ground paint covers walkable ground only.
+	# Ground paint covers walkable ground only; a cliff face stays bare rock.
 	var doc := _doc()
 	_paint(doc, "grass", Vector2(STEP_X - 2.0, -4), Vector2(STEP_X + 2.0, 4))
 	var fields := ScatterGenerator.document_fields(
@@ -182,7 +183,7 @@ func test_a_prop_at_a_rim_beds_on_the_lowest_ground_under_its_base() -> void:
 
 
 func test_tall_cover_and_shrubs_thin_beside_paths_and_short_cover_stays() -> void:
-	# P3-7: tall grass on a path's shoulder hid a narrow path from the game camera.
+	# Tall grass on a path's shoulder would hide a narrow path from the game camera.
 	var doc := _doc()
 	_paint(doc, "cobblestone", Vector2(-12, -0.5), Vector2(-4, 0.5))
 	var fields := ScatterGenerator.document_fields(
@@ -197,10 +198,9 @@ func test_tall_cover_and_shrubs_thin_beside_paths_and_short_cover_stays() -> voi
 	assert_almost_eq(at.call(shoulder, ScatterGround.ROLE_COVER), base, 1e-6, "short cover")
 	assert_almost_eq(at.call(shoulder, ScatterGround.ROLE_TREE), base, 1e-6, "trees stay")
 	assert_almost_eq(at.call(clear, ScatterGround.ROLE_TALL_COVER), base, 1e-6, "3 m out")
-	# The real meadow. Since treecube 20d9451 (the grass rework) its grass stands 0.35 to 0.58 m,
-	# under TALL_COVER_M, so grass clumps have their own line (GRASS_TALL_COVER_M, user
-	# 2026-10-14): the clumps, the tall grass and the gold drift thin beside paths again, the
-	# sprig (0.25 m) stays.
+	# The real meadow. Its grass stands 0.35 to 0.58 m, under TALL_COVER_M, so grass clumps have
+	# their own line (GRASS_TALL_COVER_M): the clumps, the tall grass and the gold drift thin
+	# beside paths, the sprig (0.25 m) stays.
 	var tall := ScatterGround.ROLE_TALL_COVER
 	var cover := ScatterGround.ROLE_COVER
 	var flower := ScatterGround.FLOWER_BIT
@@ -210,9 +210,9 @@ func test_tall_cover_and_shrubs_thin_beside_paths_and_short_cover_stays() -> voi
 	assert_eq(meadow.get("dry_drift"), tall, "meadow gold drift")
 	assert_eq(meadow.get("sprig"), cover, "meadow sprig")
 	# Flowers carry the water rules' flower bit (P4-3) on top of their ground role, and are
-	# never tall cover (flowered verges, user 2026-10-14): the daisy, poppy and lavender (0.75 to
-	# 0.82 m) stay beside a path with the buttercups and carpets, while the grass thins (and
-	# gather there: test_flowers_gather_on_a_paths_verge).
+	# never tall cover (flowered verges): the daisy, poppy and lavender (0.75 to 0.82 m) stay
+	# beside a path with the buttercups and carpets, while the grass thins (and flowers gather
+	# there: test_flowers_gather_on_a_paths_verge).
 	for key in ["buttercup", "carpet", "daisy", "poppy", "lavender"]:
 		assert_eq(meadow.get(key), cover | flower, "meadow %s" % key)
 	assert_gt(at.call(shoulder, meadow.lavender), base, "lavender on the verge")
@@ -227,28 +227,27 @@ func test_tall_cover_and_shrubs_thin_beside_paths_and_short_cover_stays() -> voi
 				var role: int = ScatterPlan.build("g", [rule], 1).species[0].ground_role
 				assert_eq(role, cover | flower, "%s %s" % [entry.id, rule.key])
 	assert_gt(flowers, 10, "the palette's flowers (18 in seven biomes)")
-	# Temperate forest: the tall grass thins again and, with the core library's tufts (step S10:
-	# plantgen's grass stands taller than treecube's clumps did), so do the clumps; the sprig
-	# stays and the fern stays a bank species.
+	# Temperate forest: the tall grass thins and, with the core library's tufts (plantgen's grass
+	# stands tall), so do the clumps; the sprig stays and the fern stays a bank species.
 	var forest := _roles(FOREST)
 	assert_eq(forest.get("tall_grass"), tall, "forest tall grass")
 	assert_eq(forest.get("grass"), tall, "forest clumps")
 	assert_eq(forest.get("sprig"), cover, "forest sprig")
 	assert_eq(forest.get("fern"), cover | ScatterGround.EDGE_BANK, "fern")
-	# Wetland: the sedge thins again, and the grass too (the core library's tufts); the sprig stays.
+	# Wetland: the sedge thins, and the grass too (the core library's tufts); the sprig stays.
 	var wetland := _roles("wetland_riparian_summer_s1")
 	assert_eq(wetland.get("sedge"), tall | ScatterGround.EDGE_EMERGENT, "sedge")
 	assert_eq(wetland.get("reeds"), tall | ScatterGround.EDGE_EMERGENT, "reeds")
 	assert_eq(wetland.get("grass"), tall, "wetland grass")
 	assert_eq(wetland.get("sprig"), cover, "wetland sprig")
-	# Savanna and badlands: their tall grass as before, and now their short grass too.
+	# Savanna and badlands: their tall grass thins, and their short grass too.
 	var savanna := _roles("savanna_summer_s1")
 	for key in ["dry_grass", "seed_grass", "short_grass", "rust_grass"]:
 		assert_eq(savanna.get(key), tall, "savanna %s" % key)
 	var badlands := _roles("rocky_badlands_summer_s1")
 	assert_eq(badlands.get("dry_grass"), tall, "badlands dry grass")
 	assert_eq(badlands.get("dry_tall"), tall, "badlands tall grass")
-	# The low grass of the woodland, alpine and burnt biomes stays, as before.
+	# The low grass of the woodland, alpine and burnt biomes stays.
 	var low := {
 		"alpine_meadow_summer_s1": ["turf", "tundra_sprig"],
 		"burnt_forest_summer_s1": ["burnt_stubble"],
@@ -277,7 +276,7 @@ func test_tall_cover_and_shrubs_thin_beside_paths_and_short_cover_stays() -> voi
 
 
 func test_flowers_gather_on_a_paths_verge() -> void:
-	# Flowered verges (user 2026-10-14): where the grass thins beside built paint, flowers read
+	# Flowered verges: where the grass thins beside built paint, flowers read
 	# their density times 1 + FLOWER_VERGE_GATHER, the excess over 1 kept up to
 	# FLOWER_VERGE_FILL, so a clumped flower also grows between its beds there.
 	var doc := _doc()
@@ -306,7 +305,7 @@ func test_flowers_gather_on_a_paths_verge() -> void:
 
 
 func test_density_ceiling_bounds_the_sampler_on_painted_wet_and_tiered_ground() -> void:
-	# ground-opt-cpu2: generation rejects a candidate against density_ceiling_at before it asks
+	# Generation rejects a candidate against density_ceiling_at before it asks
 	# species_density_at, which is only the same as asking it while the ceiling bounds it
 	# everywhere: on the tier face and its scree, a path's verge, and wet dressing of every kind
 	# (random bytes in every channel), for every role and water bit.
@@ -374,7 +373,7 @@ func test_trees_keep_back_from_tier_faces_and_ground_cover_does_not() -> void:
 		var lip := Vector2(face_x + side * 1.0, 0.0)
 		var clear := Vector2(face_x + side * 5.0, 0.0)
 		assert_lt(at.call(lip, ScatterGround.ROLE_TREE), 0.01, "no tree a meter from the face")
-		# (Below the face the scree thins it a little, as before P3-7.)
+		# (Below the face the scree thins it a little.)
 		assert_gt(at.call(lip, ScatterGround.ROLE_COVER), base * 0.9, "cover stays")
 		assert_almost_eq(at.call(clear, ScatterGround.ROLE_TREE), base, 1e-6, "trees 5 m out")
 		assert_almost_eq(at.call(clear, ScatterGround.ROLE_SHRUB), base, 1e-6, "shrubs 5 m out")
@@ -401,8 +400,8 @@ func test_trees_keep_back_from_tier_faces_and_ground_cover_does_not() -> void:
 	)
 
 
-# water-giveway-2 round 6 (critic P1): a held Water stroke's give-way hides on the sand ring only
-# what the finished scatter takes off it, so nothing pops back at the release.
+# A held Water stroke's give-way hides on the sand ring only what the finished scatter takes off
+# it, so nothing pops back at the release.
 func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void:
 	var kept_roles := [
 		ScatterGround.ROLE_COVER,
@@ -417,7 +416,7 @@ func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void
 				ScatterGround.held_wet_keep(role, 0.0, shore), 1.0, "held keeps role %d" % role
 			)
 		assert_eq(ScatterGround.held_wet_keep(role, 1.0, 1.0), 0.0, "the bed still clears it")
-	# Card river-sketch6: rocks clear off the ring as tall cover does.
+	# Rocks clear off the ring as tall cover does.
 	for role: int in [
 		ScatterGround.ROLE_TALL_COVER, ScatterGround.ROLE_SHRUB, ScatterGround.ROLE_ROCK
 	]:
@@ -434,9 +433,9 @@ func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void
 	assert_string_contains(shrink, "ScatterGround.set_live_rules(node, species)")
 
 
-# Card water-solid-hide: a rock, log or litter piece the finished scatter drops from the water sinks
-# while the stroke is held, as the water reaches it; one it keeps (the bank, a film) stands; and its
-# dab (the ground patch round its foot) goes with it.
+# A rock, log or litter piece the finished scatter drops from the water sinks while the stroke is
+# held, as the water reaches it; one it keeps (the bank, a film) stands; and its dab (the ground
+# patch round its foot) goes with it.
 func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 	var rock := ScatterGround.ROLE_ROCK
 	var deep := 0.3
@@ -445,8 +444,8 @@ func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 	assert_eq(ScatterGround.held_solid_keep(rock, 1.0, 0.0, 0.0), 1.0, "stands until water comes")
 	var half := ScatterGround.held_solid_keep(rock, 1.0, 0.0, 0.03)
 	assert_true(half > 0.0 and half < 1.0, "eases as the water deepens: %f" % half)
-	# Card river-sketch6: a rock on the sand ring goes (a boulder rooted there stood half in the
-	# water), held as finished, as the ring arrives whether or not the water stands at its origin.
+	# A rock on the sand ring goes (a boulder rooted there would stand half in the water), held
+	# as finished, as the ring arrives whether or not the water stands at its origin.
 	assert_lt(ScatterGround.wet_factor(rock, Vector3(0.0, 1.0, 0.0)), 0.01, "finished drops it")
 	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 1.0, 0.0), 0.0, "held sinks the ring's rock")
 	assert_gt(ScatterGround.wet_factor(rock, Vector3(0.0, 0.1, 0.0)), 0.99, "finished keeps the bank")
@@ -466,9 +465,10 @@ func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 
 
 func test_a_held_rock_prop_sinks_by_the_finished_rock_rule() -> void:
-	# Card river-sketch8: a rock prop (a sculpt's kept rock) skipped the held sink and stood cut flat
-	# by the pool's surface until the release dropped it (WaterWetRocks). The shader's rule carries
-	# WaterCarve.keeps_rock's numbers, and the size it reads is the one WaterWetRocks passes.
+	# A rock prop (a sculpt's kept rock) sinks while held, as the finished rule drops it; without
+	# that it would stand cut flat by the pool's surface until the release (WaterWetRocks). The
+	# shader's rule carries WaterCarve.keeps_rock's numbers, and the size it reads is the one
+	# WaterWetRocks passes.
 	var hide := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
 	assert_string_contains(hide, "LIVE_ROCK_SUBMERGED = %s;" % WaterCarve.SUBMERGED_MARGIN_M)
 	assert_string_contains(hide, "LIVE_ROCK_BLOCKING = %s;" % WaterCarve.BLOCKING_SHARE)
@@ -487,9 +487,9 @@ func test_a_held_rock_prop_sinks_by_the_finished_rock_rule() -> void:
 
 
 func test_the_held_mass_shoulder_matches_the_finished_one() -> void:
-	# Card water-ring round 2: a grass mass's tufts stand back clump shoulder_m from where their
-	# ground thins (ScatterMass.shoulder_keep), so the finished scatter drops a band beyond the ring
-	# that the held give-way's own rule kept standing until the settle's shrinks folded it, about
+	# A grass mass's tufts stand back clump shoulder_m from where their ground thins
+	# (ScatterMass.shoulder_keep), so the finished scatter drops a band beyond the ring that the
+	# held give-way's own rule would keep standing until the settle's shrinks folded it, about
 	# 1.2 s after the release. The held twin over the held keep gives the finished keep.
 	var role := ScatterGround.ROLE_COVER
 	var shoulder := 1.2
@@ -522,18 +522,17 @@ func test_the_held_mass_shoulder_matches_the_finished_one() -> void:
 	# The release's fade: both per-vertex rules mix toward 1 by the strength (no 0.5 gate).
 	assert_string_contains(src, "return mix(1.0, live_wet_held(p), s);")
 	assert_string_contains(src, "LIVE_WATER_GIVE_DEPTH, depth), strength);")
-	# Round 4: the grass mark decides its fold at full strength and scales the fold by the strength,
-	# so the fade unfolds each tuft in proportion instead of crossing the fold's ease at once.
+	# The grass mark decides its fold at full strength and scales the fold by the strength, so the
+	# fade unfolds each tuft in proportion instead of crossing the fold's ease at once.
 	var mark := FileAccess.get_file_as_string("res://painter/shaders/painter_grass_mark.gdshader")
 	assert_string_contains(mark, "float fold = (1.0 - smoothstep(0.35, 0.65, foot)) * give;")
 	assert_false(mark.contains("live_wet_keep(root"), "no strength-mixed keep under the fold's ease")
 
 
-## Card water-ring round 4: the held keep and the finished keep agree along a fixture river's bank
-## (a straight channel 2 m wide with a sand ring to 4 m, the finished density thinning only by the
-## water as in a fresh map), for a mass tuft every 0.1 m: the held twin over the held dressing
-## equals the finished shoulder keep within 1e-5, so nothing the finished scatter keeps is held
-## folded.
+## The held keep and the finished keep agree along a fixture river's bank (a straight channel 2 m
+## wide with a sand ring to 4 m, the finished density thinning only by the water as in a fresh
+## map), for a mass tuft every 0.1 m: the held twin over the held dressing equals the finished
+## shoulder keep within 1e-5, so nothing the finished scatter keeps is held folded.
 func test_the_held_keep_agrees_with_the_finished_one_along_a_river() -> void:
 	var shoulder := 1.2
 	for role: int in [ScatterGround.ROLE_COVER, ScatterGround.ROLE_TALL_COVER]:

@@ -1,9 +1,9 @@
 extends GutTest
 
-## Placing over a selection (card place_flow): with a pick armed the ghost lot follows over bare
-## ground even while a building is selected, a click there lays and selects the new building, a
-## drag sizes a lot, handles and the body still win, Escape and Done keep the pick, and an undo
-## gives the earlier selection back. docs/systems/structures.md "Placing flows on over a selection".
+## Placing over a selection: with a pick armed the ghost lot follows over bare ground even while a
+## building is selected, a click there lays and selects the new building, a drag sizes a lot,
+## handles and the body still win, Escape and Done keep the pick, and an undo gives the earlier
+## selection back. docs/systems/structures.md "Placing flows on over a selection".
 
 const COTTAGE := "core:cottage"
 const CHIMNEYED := "core:cottage_chimneyed"

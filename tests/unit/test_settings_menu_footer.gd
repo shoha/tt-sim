@@ -1,8 +1,8 @@
 extends GutTest
 
-## The Settings chrome follows the mix (UI mix card 3): the header says changes apply at once and
-## holds the search field, with no close X; the footer is More below at the left, then Reset this
-## section as a ghost pebble and Done, the sheet's one sunflower pebble, at the right.
+## The Settings chrome: the header says changes apply at once and holds the search field, with no
+## close X; the footer is More below at the left, then Reset this section as a ghost pebble and
+## Done, the sheet's one sunflower pebble, at the right.
 
 const MENU_SCENE := preload("res://scenes/ui/settings_menu.tscn")
 

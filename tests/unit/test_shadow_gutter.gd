@@ -1,9 +1,9 @@
 extends GutTest
 
 ## ShadowGutter (scenes/ui/primitives/shadow_gutter.gd): the root cause of the clipped button
-## shadows and the audit that finds every place it happens. The owner (2026-10-25) saw Verify in
-## the collections card lose its shadow at the left edge of the panel and said it happens in
-## other places too. A raised button's StyleBoxFlat shadow lies outside the button's rect; a
+## shadows and the audit that finds every place it happens: a button such as Verify in the
+## collections card loses its shadow at the left edge of the panel, and the same happens in other
+## places. A raised button's StyleBoxFlat shadow lies outside the button's rect; a
 ## ScrollContainer (or any clip_contents or clip_children control) cuts it off when the button
 ## sits flush with its edge.
 ##
@@ -397,9 +397,9 @@ func test_the_play_hud_drawers_and_the_room_keep_every_shadow() -> void:
 	var drawer := menu.get("level_edit_panel") as LevelEditPanel
 	drawer.initialize(LevelData.new())
 	drawer._mark_dirty()
-	# The time pebble opens the Visuals card on a pane (UI mix card 5); the Events rise in their
-	# own card over the Events pebble (round 5), the room hangs under the name pebble, and the
-	# Tokens pebble opens the browser: every play card keeps its shadow inside the gutter.
+	# The time pebble opens the Visuals card on a pane; the Events rise in their own card over
+	# the Events pebble, the room hangs under the name pebble, and the Tokens pebble opens the
+	# browser: every play card keeps its shadow inside the gutter.
 	for pane in LevelEditPanel.PANE_IDS:
 		drawer.open_pane(pane)
 		await _audit("visuals card on %s" % pane, drawer)

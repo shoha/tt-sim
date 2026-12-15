@@ -1,8 +1,8 @@
 extends GutTest
 
 ## ScrollBarFade: a content list's scroll bar is the handle alone, clear at rest, fading in
-## while the pointer is over the list and for a moment after a scroll, then out (user verdict
-## 2026-10-10). The drawers' panes, the Settings tabs and the room share it.
+## while the pointer is over the list and for a moment after a scroll, then out. The drawers'
+## panes, the Settings tabs and the room share it.
 
 
 func _scroll() -> ScrollContainer:

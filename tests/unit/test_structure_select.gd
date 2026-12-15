@@ -1,10 +1,10 @@
 extends GutTest
 
-## Editing a placed building by direct gestures (card S5): StructureEdit's pure rules (handles, a
-## corner or side dragged with its clamps, the door edge, a move, a turn, the stepped recipe
-## parameters, the variants), StructureEditor's edits (each one history entry, undo, live edit),
-## StructureBrush's selection (a click selects, a drag on a handle or the body, an abort), the
-## pane's bar and the input table. Summary: docs/systems/structures.md "Editing a building".
+## Editing a placed building by direct gestures: StructureEdit's pure rules (handles, a corner or
+## side dragged with its clamps, the door edge, a move, a turn, the stepped recipe parameters, the
+## variants), StructureEditor's edits (each one history entry, undo, live edit), StructureBrush's
+## selection (a click selects, a drag on a handle or the body, an abort), the pane's bar and the
+## input table. Summary: docs/systems/structures.md "Editing a building".
 
 const COTTAGE := "core:cottage"
 const CHIMNEYED := "core:cottage_chimneyed"

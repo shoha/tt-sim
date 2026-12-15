@@ -1,10 +1,10 @@
 extends GutTest
 
-## The buildings a fire burns (card painter-structure-fire; StructureBurn, StructureRuin,
-## StructureEditor.burn_down, docs/systems/painter.md "Fire and events"): which buildings a fire
-## reaches, the burn and collapse timeline and pose, the painted host's `burn` uniform on a
-## building's parts, that Classic (no host) plays nothing, the ruin the change leaves as one history
-## entry that travels to a peer, its undo, and a ruin that does not burn again.
+## The buildings a fire burns (StructureBurn, StructureRuin, StructureEditor.burn_down,
+## docs/systems/painter.md "Fire and events"): which buildings a fire reaches, the burn and
+## collapse timeline and pose, the painted host's `burn` uniform on a building's parts, that
+## Classic (no host) plays nothing, the ruin the change leaves as one history entry that travels to
+## a peer, its undo, and a ruin that does not burn again.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 60.0}
 const HOUSES: Array[String] = [
@@ -240,8 +240,8 @@ func test_the_dust_is_a_rich_ochre_ring_outside_the_footprint() -> void:
 
 
 func test_a_ruins_roof_remnant_is_painted_as_its_roof_kind_not_charred() -> void:
-	# Card painter-roofs-ivy: held charred (painter-structure-fire), a placed ruin's remnant read as a
-	# flat black plane where Classic draws it blue or brown; it is painted as the roof kind it is.
+	# A placed ruin's remnant held charred would read as a flat black plane where Classic draws
+	# it blue or brown; it is painted as the roof kind it is.
 	var refs: Array[String] = ["core:ruin_cottage", "core:ruin_barn"]
 	for i in refs.size():
 		_doc.structures.append(Structure.make(4 + i, refs[i], _plan(Vector2(i * 12.0, 0)), 5))
@@ -289,7 +289,7 @@ func test_the_burn_runs_on_into_the_break_up_and_the_flames_are_out_first() -> v
 		shader.contains("const float BURN_CHARRED = %.1f;" % StructureBurn.BURN_RATE),
 		"the shader's charred value is the burn's"
 	)
-	# The owner's "weird hole in the ceiling" (look23): the collapse never cuts a part open.
+	# The collapse never cuts a part open (a cut would show as a hole in the ceiling).
 	var cut := shader.get_slice("bool building_break(vec3 wp, float h) {", 1).get_slice("}", 0)
 	assert_eq(cut.strip_edges(), "return false;", "no chunk of a roof is cut away")
 
@@ -493,8 +493,8 @@ func test_pieces_made_early_are_hidden_and_follow_the_burn() -> void:
 
 func test_a_piece_casts_as_its_part_so_a_shadow_caster_stays_unseen() -> void:
 	# The hand-drawn manner gives a painted part a shadows-only child (PainterMannerHost.SHADOW)
-	# wearing the part's Classic material; cut and drawn, its pieces hid the charred ones under an
-	# uncharred copy (card painter-fire-polish2).
+	# wearing the part's Classic material; cut and drawn like a part, its pieces would hide the
+	# charred ones under an uncharred copy.
 	var structures := _built()
 	var buildings := _painted(structures)
 	var node := structures.get_structure_node(2)
@@ -534,7 +534,7 @@ func test_a_piece_casts_as_its_part_so_a_shadow_caster_stays_unseen() -> void:
 
 
 func test_a_part_over_the_eave_rides_a_slab_unless_it_is_on_an_end() -> void:
-	# A ridge trim on a wall piece stood up as tall as it was deep when the wall toppled.
+	# A ridge trim on a wall piece would stand up as tall as it is deep when the wall topples.
 	var frame := {
 		"center": Vector3.ZERO,
 		"axis": Vector3.RIGHT,

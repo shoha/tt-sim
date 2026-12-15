@@ -124,8 +124,8 @@ func test_active_rendering_method_is_a_known_nonempty_value() -> void:
 
 
 func test_default_shadow_quality_is_high_and_matches_the_boot_setting() -> void:
-	# shadowtier (2026-11-08): High is the cheapest tier without Low's tap hatch. A fresh install
-	# never reaches the settings code, so project.godot's boot value must say the same.
+	# High is the cheapest tier without Low's tap hatch. A fresh install never reaches the
+	# settings code, so project.godot's boot value must say the same.
 	assert_eq(SettingsMenu.DEFAULT_SHADOW_QUALITY, RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	assert_eq(
 		ProjectSettings.get_setting(
@@ -152,9 +152,9 @@ func test_saved_shadow_quality_honors_every_saved_tier() -> void:
 
 
 func test_shadow_quality_menu_offers_low_medium_high_as_pills() -> void:
-	# The mix's mock (ui-mix-settings r3): three pills, the soft tiers the presets sit among. A
-	# saved tier outside them (Hard, Very Low, Ultra) is still what the board draws at start-up
-	# (above); the menu shows the nearest pill.
+	# Three pills, the soft tiers the presets sit among. A saved tier outside them (Hard, Very
+	# Low, Ultra) is still what the board draws at start-up (above); the menu shows the nearest
+	# pill.
 	var menu: SettingsMenu = preload("res://scenes/ui/settings_menu.tscn").instantiate()
 	add_child_autofree(menu)
 	var option := menu.shadow_quality_option
