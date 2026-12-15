@@ -202,9 +202,9 @@ func _on_token_spawner_token_added(token: BoardToken) -> void:
 	token_added.emit(token)
 
 
-## Relay LevelPlayLoader's signals through this facade's own same-named signals so
-## external listeners connected to LevelPlayController (scenes/root.gd,
-## gameplay_menu_controller.gd, tests/test_play_level.gd) are unaffected by the extraction.
+## Relays LevelPlayLoader's signals through this facade's own same-named signals: listeners
+## (LevelFlow, TableMover, GameplayMenuController, PlayEvents and tests) connect to
+## LevelPlayController and never to the loader.
 func _on_level_loader_level_loaded(level_data: LevelData) -> void:
 	_saved_tokens = TokenSaveState.of_placements(level_data.token_placements)
 	level_loaded.emit(level_data)
