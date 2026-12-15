@@ -356,14 +356,7 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 | `PainterFields.enabled` (R) | true | Fields paint as meadow: no field map, crops as grass, hedges in the bush tone |
 | `PainterOcclusion.ground_on`, `base_on` (instance) | true | No contact pools and seams; no darker base on trunks, rocks and logs |
 | `PainterWater.field_enabled` (instance) | true | The older water meshes draw instead of the field surface |
-| `PainterWaterPack.bands` | true | Every follow packs the whole grid |
 | `PainterWaterPack.verify` | false | True compares every band with a whole pack (`checked`, `mismatches`) |
-| `PainterWaterLockstep.on` | true | A held follow lands on a later frame than its ground |
-| `PainterWaterLockstep.early` | true | A held derive done by the end of a frame's draw waits for the next frame's send |
-| `PainterWaterLockstep.forming_on_worker` | true | The held follow's job runs on the main thread at the landing |
-| `PainterWaterLockstep.record` | false | True records each landing's stage timings |
-| `PainterWaterArrival.held_ease` | true | A held frame shows moved levels at once |
-| `PainterWaterArrival.trace` | false | True prints what each held landing dried and moved |
 | `PainterFallLanding.pour_s` | 0.45 | Seconds from a fall's landing to the front reaching its foot |
 | `PainterFallLanding.lip_speed` | `LIP_SPEED` (0.75) | The pour front's speed at the lip |
 | `PainterTrees.water_ease` | true | Trees give way to water in one frame |

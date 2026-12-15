@@ -15,15 +15,15 @@ extends RefCounted
 ## of the brush's width at the press (a drawn river over a stub), so water shows at once, and a
 ## release before then keeps that pool (card river-gesture: what the held stroke showed stays).
 ##
-## Redraw (card river-merge, TerraRiverMerge). A river pressed inside a drawn river edits that river
-## instead: each held frame replaces it with the line so far spliced in (`_merged`), so a stroke
-## along a river never draws a second river over it, held or settled.
+## Redraw (TerraRiverMerge). A river pressed inside a drawn river edits that river instead: each
+## held frame replaces it with the line so far spliced in (`_merged`), so a stroke along a river
+## never draws a second river over it, held or settled.
 ##
-## Look-ahead (card held-today, the owner's board 174 note: the held river never drops at a ledge
-## the finished river bridges). A gap narrower than GAP_M between two raised grounds (a Sculpt Tier
-## outline's) is bridged by the derive, but while the pen is in it its far rim is not on the line
-## yet, so the held solve saw a lone step and showed a fall the finished river does not have. Each
-## held frame's data therefore asks the derive (the flow slot, AHEAD_TAG) to read the ground
+## Look-ahead: the held river never drops at a ledge the finished river bridges. A gap narrower
+## than GAP_M between two raised grounds (a Sculpt Tier outline's) is bridged by the derive, but
+## while the pen is in it its far rim is not on the line yet, so a held solve of the line alone sees
+## a lone step and shows a fall the finished river does not have. Each held frame's data therefore
+## asks the derive (the flow slot, AHEAD_TAG) to read the ground
 ## AHEAD_M past the pen along the line's end direction for the gap fill only: the reach is never
 ## carved, never a level, and moves with the pen. With no rim ahead nothing changes, so a real
 ## fall appears exactly when it did. The release sends the line as drawn, without the tag.
@@ -38,8 +38,9 @@ extends RefCounted
 ## the carve (GroundGrid), the water (WaterGrid, kind 7, in the painted water's own material) and
 ## the bed (GroundGrid's wet layers, kind 6). The painted water (PainterWaterField) follows the held
 ## landings as for any held stroke; where it has drawn a sample the grid steps aside, so the water
-## is one painted water before, during and after the release. With `join` the derive the brush
-## started this frame lands in the same frame (a late Joiner node); without it, on the next.
+## is one painted water before, during and after the release. The derive the brush started this
+## frame lands in the same frame when it is cheap and done by then (a late Joiner node, which never
+## waits for it), else on the next.
 ##
 ## Release. The last line goes out, the pipelined derive is taken, and the derive's water is
 ## converted to bodies on a worker over a snapshot with the external stroke still open. With
@@ -63,7 +64,8 @@ const DROP_FRAMES := 2
 ## The pool's stub (map meters) before the pointer has moved.
 const POOL_STUB_M := 0.1
 
-## The held derive cost past which the Joiner lets it land on the next frame (W2b, at the Joiner).
+## The held derive cost past which the Joiner lets it land on the next frame (see Joiner
+## _land_derive).
 const JOIN_MAX_USEC := 5000
 ## The look-ahead's reach past the pen (map meters, see the header): GAP_M (terra_stages.h) and
 ## half a meter, so the far rim of any gap the derive bridges is in view from the gap's near edge.
@@ -74,16 +76,6 @@ const AHEAD_TAG := -100.0
 ## The least pen travel (map meters) from the press that gives the pool's line a direction to look
 ## ahead along.
 const AHEAD_DIR_M := 0.5
-
-## True: held frames ask for the look-ahead (the game); false: today's held line (the film's A/B).
-static var look_ahead := true
-
-## The same-frame landing (see the header), taken only while the last held derive cost at most
-## JOIN_MAX_USEC, and only when the derive is done by the Joiner's turn (TerraBridgeLive.join).
-static var join := true
-## True: the Joiner waits for a busy derive (W2b's join, the measuring job's A/B); false: it never
-## waits (the game, card perf-held-river).
-static var join_wait := false
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
@@ -107,8 +99,8 @@ var _ending := false
 var _id := -1
 var _depth := 1
 var _sent := PackedFloat32Array()
-## River pressed inside a drawn river (card river-merge): that river's data before the stroke, the
-## stroke editing it (`_id`) while it runs along it; empty for a new river.
+## River pressed inside a drawn river: that river's data before the stroke, the stroke editing it
+## (`_id`) while it runs along it; empty for a new river.
 var _into := PackedFloat32Array()
 ## Pond: the stroke's capsules, their merge run, the data before the stroke (the depth, and the
 ## capsules of the dabbed pond pressed inside) and whether the capsules grew since the last send.
@@ -178,9 +170,9 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 		return false
 	_kind = kind
 	_depth = depth
-	# Card river-merge: a river pressed inside a drawn river edits that river (see `_into`).
+	# A river pressed inside a drawn river edits that river (see `_into`).
 	_into = PackedFloat32Array()
-	if kind == "river" and TerraRiverMerge.on:
+	if kind == "river":
 		# (The brush's width is not known at the press: the least river's half-width stands in.)
 		var target := TerraRiverMerge.river_at(
 			te.session().terra, _press, WaterBody.MIN_HALF_WIDTH_M
@@ -206,7 +198,7 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	join_usec = PackedInt32Array()
 	join_skips = 0
 	TerraBridgeLive.prepare(te.session().bridge as TerraBridge)
-	if join and (_joiner == null or not is_instance_valid(_joiner)):
+	if _joiner == null or not is_instance_valid(_joiner):
 		_joiner = Joiner.new()
 		_joiner.name = "WaterLiveJoiner"
 		_joiner.set("live", self)
@@ -215,8 +207,8 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	return true
 
 
-## The same-frame landing's late node (see `join`): after every other node's process, it takes the
-## held derive the brush started this frame if it is done, and lands it before the draw.
+## The same-frame landing's late node (see the header): after every other node's process, it takes
+## the held derive the brush started this frame if it is done, and lands it before the draw.
 class Joiner:
 	extends Node
 	var live: TerraWaterLive = null
@@ -229,25 +221,25 @@ class Joiner:
 		if RenderingServer.frame_post_draw.is_connected(_after_draw):
 			RenderingServer.frame_post_draw.disconnect(_after_draw)
 
-	## Card river-perf: once the frame is drawn, a held derive that is done lands now (never
-	## waited for), so the painted water's job for it runs through the next frame's process and
-	## the lockstep join finds it done or nearly. It shows in the same frame as before: the next.
+	## Once the frame is drawn, a held derive that is done lands now (never waited for), so the
+	## painted water's job for it runs through the next frame's process and the lockstep join finds
+	## it done or nearly. It shows in the next frame, as a landing at that frame's join would.
 	func _after_draw() -> void:
-		if live == null or not TerraWaterLive.join or not PainterWaterLockstep.early:
+		if live == null:
 			return
 		if not (live.is_drawing() or live.is_stroking()):
 			return
 		var s := live._terra().session() if live._terra() != null else null
 		if s != null and s.bridge != null:
-			TerraBridgeLive.join(s.bridge as TerraBridge, false)
+			TerraBridgeLive.join(s.bridge as TerraBridge)
 
 	func _process(_delta: float) -> void:
-		if live == null or not TerraWaterLive.join:
+		if live == null:
 			return
 		if not (live.is_drawing() or live.is_stroking()):
 			return
 		_land_derive()
-		# Lockstep (card river-lockstep): the painted water of the landing the ground shows lands
+		# Lockstep: the painted water of the landing the ground shows lands
 		# in this frame too, whichever frame's call landed it (this join or the brush's held send).
 		var s := live._terra().session() if live._terra() != null else null
 		var bridge := s.bridge as TerraBridge if s != null else null
@@ -256,10 +248,10 @@ class Joiner:
 			PainterWaterLockstep.join(view as PainterWaterField)
 
 	func _land_derive() -> void:
-		# W2b's decision: the join's wait is the derive's time on the frame's critical path, so it
-		# joins only while the stroke's derive is cheap (a river's 3 ms: 9.6 ms frames against 6.7 a
-		# frame later, and one frame less to the pixel); a dearer one (a pond's 9 ms: 19.0 ms frames
-		# against 5.7) lands on the next frame, as with `join` off.
+		# The derive on the frame's critical path costs the frame its time, so the join takes it
+		# only while the stroke's derive is cheap (a river's 3 ms: 9.6 ms frames against 6.7 a frame
+		# later, and one frame less to the pixel); a dearer one (a pond's 9 ms: 19.0 ms frames
+		# against 5.7) lands on the next frame.
 		if not live.frames.is_empty():
 			var stages: Dictionary = live.frames[live.frames.size() - 1].get("derive", {})
 			if int(stages.get("total", 0)) > JOIN_MAX_USEC:
@@ -267,9 +259,9 @@ class Joiner:
 		var s := live._terra().session() if live._terra() != null else null
 		if s == null or s.bridge == null:
 			return
-		# A derive still busy lands on the next frame instead of waiting (card perf-held-river).
+		# A derive still busy lands on the next frame instead of waiting.
 		var t0 := Time.get_ticks_usec()
-		var waited := TerraBridgeLive.join(s.bridge as TerraBridge, TerraWaterLive.join_wait)
+		var waited := TerraBridgeLive.join(s.bridge as TerraBridge)
 		if waited == -2:
 			live.join_skips += 1
 		elif waited >= 0:
@@ -285,7 +277,7 @@ func river_frame(line: PackedVector2Array, half_width: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	# A merging stroke's data is the merge alone (card river-speed: the plain line was built too).
 	var data := (
-		river_data(line, half_width, look_ahead) if _into.is_empty() else _merged(line, half_width)
+		river_data(line, half_width, true) if _into.is_empty() else _merged(line, half_width)
 	)
 	if data.is_empty() or data == _sent:
 		return
@@ -310,7 +302,7 @@ func _merged(line: PackedVector2Array, half_width: float) -> PackedFloat32Array:
 	_id = -1
 	_sent = PackedFloat32Array()
 	TerraCore.set_held_hold(true)
-	return river_data(line, half_width, look_ahead)
+	return river_data(line, half_width, true)
 
 
 ## One frame's capsule of a live pond (world points, world radius).
@@ -376,11 +368,11 @@ func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	return _release()
 
 
-## With TerraRiverMerge.on, a released river that runs along a drawn river merges into it (see
-## TerraRiverMerge): the stroke's primitive removed and the old river's line replaced, as held
-## edits of the stroke's own gesture, so the release lands the merged river.
+## A released river that runs along a drawn river merges into it (see TerraRiverMerge): the
+## stroke's primitive removed and the old river's line replaced, as held edits of the stroke's own
+## gesture, so the release lands the merged river.
 func _merge() -> void:
-	if not TerraRiverMerge.on or _id < 0 or _sent.size() < 7:
+	if _id < 0 or _sent.size() < 7:
 		return
 	var te := _terra()
 	var points := TerraRiverMerge.points_of(_sent)
@@ -439,8 +431,8 @@ func step() -> void:
 
 ## The drawn river's data (kind 18) for `line` (world XZ) `half_width` wide: the line as drawn,
 ## or the pool at the press while it is shorter than StrokePath.MIN_LENGTH_M (see the header). The
-## drawn order is the flow (card river-direction): the press is the source, held or settled. With
-## `ahead` (a held frame, `look_ahead`) a line past the pool asks the derive for the look-ahead.
+## drawn order is the flow: the press is the source, held or settled. With `ahead` (a held frame)
+## a line past the pool asks the derive for the look-ahead.
 func river_data(line: PackedVector2Array, half_width: float, ahead := false) -> PackedFloat32Array:
 	var e := _terra()._editor()
 	var w := clampf(

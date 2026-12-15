@@ -10,10 +10,9 @@ extends GutTest
 ## sample's rise left; PainterWaterArrival.left_at): on a round pond it is round at an eighth of a
 ## sample and only moves outward, and no new water's surface is lowered (its edge never comes from
 ## where the mesh's triangles meet the ground: round 3's zigzag). Through the bridge: a settled
-## landing of a new river times its rise on the worker and turns the shader's arrival on, a held
-## stroke's frames start nothing (a start never moves later; what a held frame changes shows its
-## new level at once), and from a river's release every frame draws its preview or its water, the
-## plants in it going only once the water draws (round 3's blink).
+## landing of a new river times its rise on the worker and turns the shader's arrival on, and from a
+## river's release every frame draws its preview or its water, the plants in it going only once the
+## water draws. A held frame eases the levels it moves (the bowl tests).
 
 const CELLS := Vector2i(24, 24)
 const MEADOW := "grassland_meadow_summer_s1"
@@ -513,7 +512,7 @@ func test_the_arriving_edge_is_drawn_per_pixel_and_round() -> void:
 	assert_eq(back, 0, "and only moves outward")
 
 
-func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
+func test_a_landing_arrives() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
@@ -521,7 +520,6 @@ func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 	var root: Node3D = m[0]
 	var s: TerraSession = m[1]
 	var c: TerraCorpus = m[2]
-	var bridge := s.bridge as TerraBridge
 	var wf := PainterWaterField.new()
 	var mat := _material()
 	assert_true(wf.attach(root, mat), "the field draws the map")
@@ -537,59 +535,6 @@ func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 	assert_true(wf.arrival.playing(NOW), "its rise is under way on the clock it was taken at")
 	assert_true(bool(mat.get_shader_parameter(&"arr_on")), "the shader's arrival is on")
 	assert_not_null(mat.get_shader_parameter(&"fld_arr"), "with its texture")
-	# A held raise across the new river, frame by frame, the clock held still.
-	var dab := func(k: int) -> PackedFloat32Array:
-		return c.dabs([[44.0, 24.0 + k * 0.3, 2.5, 0.25, 0]])
-	var id := s.apply({"op": "add", "kind": TerraCore.STROKE, "data": dab.call(0)})
-	assert_true(await _settle(s, wf), "the press lands")
-	# The snap law (held_ease off; the eased law starts a drop or rise on purpose, card fall-ease2).
-	var eased := PainterWaterArrival.held_ease
-	PainterWaterArrival.held_ease = false
-	wf.finish_update()
-	var before := wf.arrival.data.duplicate()
-	var timed := 0
-	for i in before.size() / 2:
-		timed += 0 if before[2 * i + 1] == PainterWaterArrival.NONE_T else 1
-	var later := 0
-	var cleared := 0
-	var stale := 0
-	var moved := 0
-	for k in range(1, 12):
-		var ew_before := wf.field.ew.duplicate()
-		var depth_before := wf.field.depth.duplicate()
-		assert_eq(bridge.held({"op": "append", "id": id, "data": dab.call(k)}), id)
-		for i in 100:
-			await get_tree().process_frame
-			if not wf.updating():
-				break
-		wf.finish_update()
-		moved += 0 if wf.field.depth == depth_before else 1
-		var now_data := wf.arrival.data
-		for i in now_data.size() / 2:
-			var t0: float = before[2 * i + 1]
-			var t1: float = now_data[2 * i + 1]
-			if t1 != PainterWaterArrival.NONE_T and t1 > t0 + EPS:
-				later += 1
-			if t0 != PainterWaterArrival.NONE_T and wf.field.ew[i] != ew_before[i]:
-				cleared += 1 if t1 == PainterWaterArrival.NONE_T else 0
-				stale += 0 if t1 == PainterWaterArrival.NONE_T else 1
-		before = now_data.duplicate()
-	PainterWaterArrival.held_ease = eased
-	var left := 0
-	for i in before.size() / 2:
-		left += 0 if before[2 * i + 1] == PainterWaterArrival.NONE_T else 1
-	gut.p(
-		(
-			"held: %d timed after the press, the water moved on %d frames, %d starts cleared, "
-			+ "%d moved later, %d left timed"
-		)
-		% [timed, moved, cleared, later, left]
-	)
-	assert_gt(moved, 0, "the held raise moves the water")
-	assert_eq(later, 0, "a held frame never starts or restarts a rise")
-	assert_eq(stale, 0, "what a held frame moves shows its new level at once")
-	assert_gt(left, 0, "the rise elsewhere goes on")
-	assert_true(wf.arrival.playing(NOW), "and is still under way")
 	wf.detach()
 	assert_false(bool(mat.get_shader_parameter(&"arr_on")), "the detach turns the arrival off")
 	root.free()
@@ -850,8 +795,6 @@ func _bowl_at(level: float) -> WaterField:
 ## LEAD_S showed under the level it had, and each landing compounded that, so a forming curtain sank
 ## under its bed), and it gets most of the way within RISE_S of the last landing.
 func test_held_landings_every_frame_ease_on_without_sinking() -> void:
-	var eased := PainterWaterArrival.held_ease
-	PainterWaterArrival.held_ease = true
 	for dir in [1.0, -1.0]:
 		var a := PainterWaterArrival.new()
 		var center := BOWL_C * _bowl_at(0.0).size.x + BOWL_C
@@ -872,7 +815,6 @@ func test_held_landings_every_frame_ease_on_without_sinking() -> void:
 			prev = next
 		var end := a.shown(center, prev.ew[center], clock + PainterWaterArrival.RISE_S)
 		assert_almost_eq(end, prev.ew[center], 0.01, "and settles on its level")
-	PainterWaterArrival.held_ease = eased
 
 
 ## The eased held path (cards fall-ease2, fall-recede): a held landing that lowers a pond eases its
@@ -880,8 +822,6 @@ func test_held_landings_every_frame_ease_on_without_sinking() -> void:
 ## sinking into their beds over RISE_S (patch() puts them in the drawn field, restore() takes them
 ## out exactly), lets them go once sunk, and a settled landing converges to the derive's levels.
 func test_a_held_drop_eases_and_water_going_out_sinks_before_it_goes() -> void:
-	var eased := PainterWaterArrival.held_ease
-	PainterWaterArrival.held_ease = true
 	var high := _bowl_at(0.0)
 	var low := _bowl_at(-0.4)
 	var whole := Rect2i(Vector2i.ZERO, high.size)
@@ -931,4 +871,3 @@ func test_a_held_drop_eases_and_water_going_out_sinks_before_it_goes() -> void:
 		if low.depth[i] > 0.0 and absf(a.shown(i, low.ew[i], t1 + 1.0) - low.ew[i]) > EPS:
 			fail_test("sample %d settled off its level" % i)
 			break
-	PainterWaterArrival.held_ease = eased

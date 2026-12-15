@@ -80,12 +80,6 @@ const _DZ: Array[int] = [0, 0, 1, -1, 1, 1, -1, -1]
 ## surface stands under the bed (SINK_M), so the depth the shader reads is under 0.
 const GHOST_DEPTH := 1.0e-4
 
-## True: a held frame eases the levels it moves (hold(), the game); false: it shows them at once
-## (the film's A/B switch, set before a stroke).
-static var held_ease := true
-## True: hold() prints what each held landing dried and how far the water still wet moved (films).
-static var trace := false
-
 ## The sample grid's size (the field's).
 var size := Vector2i.ZERO
 ## Per sample, interleaved: data[2 i] the rise it starts with (m), data[2 i + 1] the clock its rise
@@ -308,7 +302,7 @@ func arrive(
 				ghosts.erase(i)
 				_ease_to(i, y - from, now + LEAD_S)
 				continue
-			if held_ease and depth[i] <= 0.0 and old_depth[i] > 0.0:
+			if depth[i] <= 0.0 and old_depth[i] > 0.0:
 				_sink(i, old_ew[i] - left(i, now), ground[i], now + LEAD_S)
 				continue
 			# A sample whose surface did not move keeps a rise under way; one that moved and does not
@@ -409,10 +403,9 @@ func at_once(grid: Vector2i, rect: Rect2i) -> bool:
 
 
 ## A held frame (any thread; `f` after its update over `rect`, `old_depth` and `old_ew` its depth
-## and drawn surface before). With `held_ease` (card fall-ease2: the owner's board 190 note, the
-## foot of a held fall grew and shrank in cycles) each moved sample that was wet and still is
-## eases from the level it shows now to its new one (_ease_held); without it, or for new water,
-## every moved sample shows its level at once. A rise under way elsewhere goes on. False when the
+## and drawn surface before). Each moved sample that was wet and still is eases from the level it
+## shows now to its new one (_ease_held): shown at once, the foot of a held fall grew and shrank in
+## cycles. New water shows its level at once. A rise under way elsewhere goes on. False when the
 ## texture did not change.
 func hold(
 	old_depth: PackedFloat32Array,
@@ -424,22 +417,8 @@ func hold(
 	var n := f.size.x * f.size.y
 	if old_ew.size() != n or old_depth.size() != n:
 		return false
-	if held_ease:
-		_fit(f.size)
-		return _ease_held(old_depth, old_ew, f, rect, clock)
-	if not playing(clock) or size != f.size:
-		return false
-	var r := rect.intersection(Rect2i(Vector2i.ZERO, size))
-	var any := false
-	var ew := f.ew
-	for z in range(r.position.y, r.end.y):
-		var row := z * size.x
-		for x in range(r.position.x, r.end.x):
-			var i := row + x
-			if data[2 * i + 1] != NONE_T and ew[i] != old_ew[i]:
-				data[2 * i + 1] = NONE_T
-				any = true
-	return any
+	_fit(f.size)
+	return _ease_held(old_depth, old_ew, f, rect, clock)
 
 
 ## The held easing (see hold()): per moved sample of `rect` wet before and after, the gap between
@@ -468,10 +447,6 @@ func _ease_held(
 	# offset compounded: a forming curtain sank under its bed for half a second (river-drape's lost
 	# curtain); a drop held its old level until LEAD_S, so a drop moved again every frame never began.
 	var t := clock
-	var dried := 0
-	var dried_m := 0.0
-	var wet_n := 0
-	var wet_m := 0.0
 	for z in range(r.position.y, r.end.y):
 		var row := z * size.x
 		# Card river-speed: a row whose surface and depth did not move holds no sample to ease (the
@@ -507,8 +482,6 @@ func _ease_held(
 			# Water going out sinks into its bed from the level it shows (card fall-recede).
 			if was and not wet:
 				var shown := old_ew[i] - left(i, clock)
-				dried += 1
-				dried_m += shown - f.ground[i]
 				any = _sink(i, shown, f.ground[i], t) or any
 				continue
 			# New water (a dry bed's) shows at once: eased up from under the bed, a forming fall's
@@ -518,16 +491,7 @@ func _ease_held(
 					data[2 * i + 1] = NONE_T
 					any = true
 				continue
-			wet_n += 1
-			wet_m += y - old_ew[i]
 			any = _ease_to(i, y - (old_ew[i] - left(i, clock)), t) or any
-	if trace:
-		print(
-			(
-				"recede t %.2f dried %d (mean depth %.3f) wet moved %d (mean %+.4f) ghosts %d"
-				% [clock, dried, dried_m / maxi(dried, 1), wet_n, wet_m / maxi(wet_n, 1), ghosts.size()]
-			)
-		)
 	return any
 
 

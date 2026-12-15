@@ -75,7 +75,7 @@ func _start(defer: TerraRig, once: TerraRig) -> void:
 	for rig: TerraRig in [defer, once]:
 		assert_false(rig.doc.water_bodies.is_empty(), "the map has water")
 		assert_true(await _raise(rig, PATH_A, 12, true), "Raise A")
-		# The refresh starts once A's release snap has drained (HeightEditor.spread_release).
+		# The refresh starts once A's release snap has drained (HeightEditor.end_external).
 		for i in 120:
 			if rig.editor.water.is_working():
 				break

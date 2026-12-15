@@ -55,9 +55,6 @@ const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
 ## False draws the switch-on ground with chunks as before the grid (MapSourceLoader reads it at
 ## the load): only for A/B looks and benches (tools/render_jobs), never set by the game.
 static var enabled := true
-## True leaves the tiles next to water out of air_range()'s low with the wet ones (wet_reach);
-## false leaves out only the tiles water stands in. A switch for A/B looks, never set by the game.
-static var air_skips_shoulders := true
 ## The layers the global live_wet_tex was last set to (_bind_plant_wet).
 static var _plant_wet: Texture2DArray = null
 
@@ -195,17 +192,17 @@ func has_wet() -> bool:
 	return _wet != null
 
 
-## The wet dressing's layers made from `derive` at map load (PainterWaterWarm, card river-press) and
-## the plants' global pointed at them, so the first press makes no array and sets no global texture.
+## The wet dressing's layers made from `derive` at map load (PainterWaterWarm) and the plants'
+## global pointed at them, so the first press makes no array and sets no global texture.
 func prime_wet(derive: RefCounted) -> void:
-	if _wet == null and derive != null and WaterGrid.reuse:
+	if _wet == null and derive != null:
 		upload_wet(Rect2i(), derive)
 
 
 ## The bound materials read the wet dressing from upload_wet()'s layers (`on`) or from their
 ## whole-map texture.
 func set_wet_tiles(on: bool) -> void:
-	if on == _wet_on and WaterGrid.reuse:
+	if on == _wet_on:
 		return  # every press asks again; a set parameter rebuilds the material's uniform set
 	_wet_on = on
 	for m in _wet_bound:
@@ -213,14 +210,13 @@ func set_wet_tiles(on: bool) -> void:
 	_bind_plant_wet()
 
 
-## The plants' held give-way reads the same layers (probe water-giveway-2, the global live_wet_tex
-## in shaders/live_water_hide.gdshaderinc, read only while the live water's grid is on): bound once
+## The plants' held give-way reads the same layers (the global live_wet_tex in
+## shaders/live_water_hide.gdshaderinc, read only while the live water's grid is on): bound once
 ## at the press or when the layers are first made, refilled in place by upload_wet.
-## Set only when the layers change (card river-press): setting a global texture, even to the same
-## array, marks every plant material that reads it dirty (WaterGrid.reuse).
+## Set only when the layers change: setting a global texture, even to the same array, marks every
+## plant material that reads it dirty (WaterGrid._shared).
 func _bind_plant_wet() -> void:
-	var on := _wet_on or WaterGrid.reuse  # the plants read it only while live_water_b.y is on
-	if on and _wet != null and (_wet != _plant_wet or not WaterGrid.reuse):
+	if _wet != null and _wet != _plant_wet:
 		RenderingServer.global_shader_parameter_set(&"live_wet_tex", _wet)
 		_plant_wet = _wet
 
@@ -302,20 +298,18 @@ func height_range() -> Vector2:
 	return span
 
 
-## The ground range the painted valley air settles in (map frame; card valley-air-range):
-## height_range() with the tiles where water stands left out of the low. A carved pond or river bed
-## then leaves the whole map's air where it was, while a sculpt of the dry ground still moves it.
-## Vector2.ZERO for no tiles.
+## The ground range the painted valley air settles in (map frame): height_range() with the tiles
+## where water stands and the tiles next to them (wet_reach) left out of the low. A carved pond or
+## river bed then leaves the whole map's air where it was, while a sculpt of the dry ground still
+## moves it. Vector2.ZERO for no tiles.
 func air_range() -> Vector2:
-	var wet := wet_reach(_wet_tiles, _tx) if air_skips_shoulders else _wet_tiles
-	return air_span(_ranges, PackedInt32Array(_tiles.keys()), wet, _water_low)
+	return air_span(_ranges, PackedInt32Array(_tiles.keys()), wet_reach(_wet_tiles, _tx), _water_low)
 
 
-## The lows behind the valley air's relief (map frame; card valley-air-calm): air_lows() over every
-## tile with air_range()'s wet flags. Read at each refit (an edit's settle), never per frame.
+## The lows behind the valley air's relief (map frame): air_lows() over every tile with
+## air_range()'s wet flags. Read at each refit (an edit's settle), never per frame.
 func relief_lows() -> Vector2:
-	var wet := wet_reach(_wet_tiles, _tx) if air_skips_shoulders else _wet_tiles
-	return air_lows(_ranges, PackedInt32Array(_tiles.keys()), wet)
+	return air_lows(_ranges, PackedInt32Array(_tiles.keys()), wet_reach(_wet_tiles, _tx))
 
 
 ## Vector2(the lowest dry tile's low; the median of the dry tiles' lows) over tiles [param tiles]

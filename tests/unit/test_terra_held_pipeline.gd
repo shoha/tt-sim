@@ -1,17 +1,15 @@
 extends GutTest
-## The held frame off the main thread (card terraform-p3-held-path round 2). Three changes, each
-## pinned here as landing the same bits as what it replaced:
+## The held frame off the main thread, each part pinned here as landing the same bits as the
+## simpler path it stands for:
 ## - Pipelined held frames (TerraSession "Pipelined held frames"): a held frame's derive starts on
 ##   the derive's thread and is taken a frame later, so after each take the session answers exactly
 ##   as a synchronous held derive did a frame before, and the last take equals it and a fresh
 ##   derive. A pipelined frame no held frame takes lands from the session's own poll.
 ## - The held snap's filter (TerraDerive.doc_moved; HeightEditor.snap_eps_m): a held frame queues
 ##   the snap only where a sample moved more than the eps since it was last queued, and the release
-##   queues every sample whose bits still differ, landing as the unfiltered, synchronous stroke
-##   does.
-## - The release's snap spread over the frames after it (HeightEditor.spread_release; card
-##   terraform-p3-release): drained within DRAIN_FRAMES, the plants where a one-frame drain leaves
-##   them, the record filled once drained; and compact()'s appends folded in place.
+##   queues every sample whose bits still differ, landing as the unfiltered stroke does.
+## - The release's snap spread over the frames after it (HeightEditor.end_external): drained
+##   within DRAIN_FRAMES, the record filled once drained; and compact()'s appends folded in place.
 ## - The smooth stage's passes once over the region's bounding rect: a region of two far-apart blobs
 ##   (the rect holds tiles outside it) derives the bits of a whole derive. The golden digests
 ##   (test_terra_golden, a smooth stroke in the corpus) pin the whole derive to the per-tile passes.
@@ -22,8 +20,8 @@ const SECONDS := 1.0 / 30.0
 const CELLS := Vector2i(12, 12)
 const MAX_FRAMES := 600
 const FRAMES := 14
-## A release's spread snap drains within this many frames (HeightEditor.spread_release; about three
-## at 320 ft, card terraform-p3-release).
+## A release's spread snap drains within this many frames (HeightEditor.end_external; about three
+## at 320 ft).
 const DRAIN_FRAMES := 30
 const MEADOW := "grassland_meadow_summer_s1"
 
@@ -32,9 +30,7 @@ var _rigs: Array[TerraRig] = []
 
 func after_each() -> void:
 	TerraCore.switch_override = null
-	TerraSession.pipeline_held = true
 	HeightEditor.snap_eps_m = 0.001
-	HeightEditor.spread_release = true
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -227,7 +223,6 @@ func test_a_filtered_pipelined_held_smooth_lands_as_the_whole_one() -> void:
 	assert_gt(smaller, 0, "a held Smooth frame queued less than it changed")
 	var residual := fast.editor.heights.last_release_queued
 	assert_true(residual.has_area(), "the release queued the samples left under the eps")
-	TerraSession.pipeline_held = false
 	HeightEditor.snap_eps_m = -1.0
 	assert_eq(await _held_smooth(whole, a, b), 0, "unfiltered: every changed sample queued")
 	assert_eq(fast.doc.heights, whole.doc.heights, "the release writes the same heights")
@@ -271,17 +266,14 @@ func _rows(rig: TerraRig) -> PackedFloat32Array:
 	return out
 
 
-## The release's snap spread over the frames after it (HeightEditor.spread_release, card
-## terraform-p3-release) leaves every plant where a drain in the release's own frame does, fills the
-## record only then, and settles to the same map.
-func test_a_spread_release_snaps_the_plants_as_a_one_frame_drain() -> void:
+## The release's snap spread over the frames after it (HeightEditor.end_external) drains within
+## DRAIN_FRAMES, fills the record only then, and settles.
+func test_a_spread_release_drains_within_the_frames_allowed() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	var spread := await _planted_rig()
-	var whole := await _planted_rig()
 	assert_gt(_rows(spread).size(), 1000, "the meadow's plants")
-	assert_eq(_rows(spread), _rows(whole), "the twins start alike")
 	var a := Vector2(-6, -5)
 	var b := Vector2(6, 5)
 	await _held_smooth(spread, a, b, false)
@@ -292,18 +284,8 @@ func test_a_spread_release_snaps_the_plants_as_a_one_frame_drain() -> void:
 	gut.p("the release's snap drained in %d frames" % frames)
 	assert_false(e.heights.releasing(), "drained, the record filled")
 	assert_lt(frames, DRAIN_FRAMES, "within the frames allowed")
-	var spread_rows := _rows(spread)
-	HeightEditor.spread_release = false
-	await _held_smooth(whole, a, b, false)
-	assert_false(whole.editor.heights.releasing(), "off: nothing left to the frames after")
-	assert_false(whole.editor.heights.snapping(), "off: drained in the release's frame")
-	assert_eq(spread_rows, _rows(whole), "the rows a one-frame drain leaves")
-	assert_true(await TerraRig.settle(get_tree(), [spread, whole]), "both settle")
-	assert_eq(_rows(spread), _rows(whole), "and the same plants once regrown")
-	assert_eq(spread.doc.heights, whole.doc.heights, "the same heights")
-	assert_eq(spread.digests(), whole.digests(), "the same derive")
-	for rig: TerraRig in [spread, whole]:
-		(rig.get_meta("surfaces") as PainterSurfaces).release()
+	assert_true(await TerraRig.settle(get_tree(), [spread]), "it settles")
+	(spread.get_meta("surfaces") as PainterSurfaces).release()
 
 
 ## A released stroke's record is filled at once while a water edit still lands, and its water
@@ -342,9 +324,8 @@ func test_a_release_record_fills_while_the_water_lands() -> void:
 	assert_false(e.water.is_working(), "and its dressing landed")
 
 
-## The same-frame join never waits (card perf-held-river): TerraBridgeLive.join takes the held
-## derive only when it is done, else leaves it pending for the next frame's held send (-2); with
-## `wait` it takes a busy one (W2b's join, the measuring job's A/B).
+## The same-frame join never waits: TerraBridgeLive.join takes the held derive only when it is
+## done, else leaves it pending for the next frame's held send (-2).
 func test_the_join_takes_only_a_done_derive() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -377,12 +358,6 @@ func test_the_join_takes_only_a_done_derive() -> void:
 		await get_tree().process_frame
 	gut.p("the join took %d done derives and left %d busy ones" % [taken, skipped])
 	assert_gt(taken + skipped, 0, "the held frames sent derives")
-	var w := _ground(e, b + Vector2(2.0, 0.0))
-	line.append(Vector2(w.x, w.z))
-	te.water_live.river_frame(line, 1.5 * e.map_scale())
-	if te.session().held_pending():
-		assert_gt(TerraBridgeLive.join(bridge, true), -1, "waiting, the join takes a busy derive")
-		assert_false(te.session().held_pending(), "and nothing stays pending")
 	te.water_live.cancel()
 
 

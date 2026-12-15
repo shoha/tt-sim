@@ -3361,7 +3361,7 @@ ms; `TerraBridge.step` and `TerraWaterLive.step`, see above). Neither is `_end_r
 a later card.
 
 **The join no longer waits** (`TerraBridgeLive.join`: a derive still busy at the Joiner's turn stays
-for the next frame's held send; `TerraWaterLive.join_wait` keeps W2b's waiting join for this A/B).
+for the next frame's held send).
 Pressed cpu ms, median / p95, in one run (W waiting join, N the new join, B join off):
 
 | | W: join waits | N: join, no wait | B: no join |
@@ -3392,8 +3392,7 @@ remained, and it was two CPU passes over the scatter in one frame.** Timers insi
   all of it `_show_hidden`'s `ScatterHide.drop_all` (the cells rebuilt without those rows). These were
   round 1's "`TerraBridge.step` 10.2-10.5, `TerraWaterLive.step` 12.7-14.3".
 
-The fix (`ScatterHide.hid_now`, `hid_frame`; `ScatterHide.show_next_frame` false is the old way, for
-A/B): `TerraBridge._show_hidden` never runs in the frame a `hide_wet` hid rows, so the drop's rows leave the scatter one frame later. They are collapsed
+The fix (`ScatterHide.hid_now`, `hid_frame`): `TerraBridge._show_hidden` never runs in the frame a `hide_wet` hid rows, so the drop's rows leave the scatter one frame later. They are collapsed
 meanwhile (and the painted trees left them on the hide's frame), so nothing changes on screen; the
 order is the same; an undo between the two waits as before (`_show_hidden` waits for any landing or
 regeneration). In-run A/B, interleaved per map (A same frame, B next frame; A B A B), game ms of the
@@ -3434,7 +3433,7 @@ comparable), held frames, ms median / p95, case c (perp, wig and long alike):
   whole upload: pack 1.74 to 0.56 ms. Bit-identical: with `PainterWaterPack.verify` the film compared
   153 merged images with the worker's whole pack of the same field, 0 differed;
   `test_terra_water_follow` checks it on every follow.
-- **Early landing** (`PainterWaterLockstep.early`, TerraWaterLive.Joiner `_after_draw`): a held derive done
+- **Early landing** (TerraWaterLive.Joiner `_after_draw`): a held derive done
   by the frame's post-draw lands then, not at the next held send; its job starts about 0.45 ms earlier and
   the join is about 0.4 ms shorter. Same frame on screen as before.
 - Held frames against the 190 line in the same run (median / p95): c 18.1/22.3 vs 17.9/22.7, perp
@@ -9184,7 +9183,7 @@ The gesture's landing (`doc_heights_diff` 0.15-0.4, `checked_digests` 5.4-5.6) w
 on a later frame, as before.
 
 Fixes: the release's snap drains on the frames after within `SNAP_BUDGET_USEC` and the ground record is
-filled once it has (`HeightEditor.spread_release`); the release's own landings queue without a snap share
+filled once it has (`HeightEditor.end_external`); the release's own landings queue without a snap share
 (`ending_external`); a gesture folds a held stroke's appends into one edit as they come
 (`TerraEditor._fold_append`). Same bits: the plants land where a one-frame drain left them and the derive
 is untouched (`test_terra_held_pipeline.gd`).

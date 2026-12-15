@@ -49,7 +49,8 @@ enum Shape { RIVER, POND }
 const TINT := ThemeColors.LAKE_LIGHT
 ## A river point is recorded once the pointer's ground point is this far (meters) from the
 ## last; the shortest line a release carves (StrokePath's, which every line shape shares).
-## The brush's process priority while a live stroke lands in its own frame (TerraWaterLive.join).
+## The brush's process priority while a live stroke lands in its own frame (TerraWaterLive's
+## Joiner).
 const LIVE_PRIORITY := -100
 const RIVER_DECIMATE_M := StrokePath.DECIMATE_M
 const RIVER_MIN_LENGTH_M := StrokePath.MIN_LENGTH_M
@@ -783,9 +784,9 @@ func took_press() -> bool:
 func frame(brush: BrushTool) -> void:
 	track(brush.editor, brush.hit, radius(brush.get_radius()))
 	if drawing and _live(brush.editor):
-		# The early brush: with the same-frame landing it resolves the pointer and starts the
-		# derive before every other node, so the late Joiner can land it before the draw.
-		brush.process_priority = LIVE_PRIORITY if TerraWaterLive.join else 1
+		# The early brush: it resolves the pointer and starts the derive before every other node,
+		# so the late Joiner can land it before the draw.
+		brush.process_priority = LIVE_PRIORITY
 		var live := brush.editor.terra.water_live
 		if live.is_stroking():
 			if brush.hit != Vector3.INF:

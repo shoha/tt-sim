@@ -1,9 +1,8 @@
 class_name TerraRiverMerge
 extends RefCounted
-## A river drawn along a river already there merges into it (card river-gesture item 3, made the
-## default by card river-merge). Drawn twice along one line, the document held two drawn rivers
-## (kind 18) over each other: the derive solved both, the upper pool swelled, the fall doubled in
-## width and a dark carved patch stayed at its foot.
+## A river drawn along a river already there merges into it. Drawn twice along one line without
+## the merge, the document holds two drawn rivers (kind 18) over each other: the derive solves both,
+## the upper pool swells, the fall doubles in width and a dark carved patch stays at its foot.
 ##
 ## Where it happens: in the document, as edits of the stroke's own gesture, so the merge is one
 ## history entry with the stroke (undo takes it back) and a peer applies the same edits as the host
@@ -14,10 +13,8 @@ extends RefCounted
 ##   goes on as a river of its own (a branch drawn out of a river).
 ## - pressed outside and run along a river (merge_of, at the release, TerraWaterLive._merge): the
 ##   stroke's primitive is removed and the old river's line replaced by the merged line.
-## Card river-merge found why the spike's film still showed two falls: its merge ran only at the
-## release, so the held stroke was a second river all the way down, and the testbed's screen
-## driver drew the second stroke 2-3 m off the first (it lays the stroke on the plane of the
-## press's ground, which the first river had carved), so the reversed redraw was never merged.
+## Both ways are needed: a merge only at the release leaves the held stroke a second river all the
+## way down.
 ##
 ## The rule (pure, map XZ): the new line merges into the drawn river it runs along, the one with the
 ## largest share of its points within reach (reach_of: the two half-widths, the bands overlap), at
@@ -36,8 +33,6 @@ const SHARE_MIN := 0.6
 ## The most projections _project remembers before it starts over.
 const MEMO_MAX := 8192
 
-## The switch (the film's A/B; off: a stroke along a river adds a second river, as before).
-static var on := true
 ## _project's memo: the line it was made for and its projections by point. Main thread only (the
 ## live stroke and the release).
 static var _memo_line := PackedVector2Array()

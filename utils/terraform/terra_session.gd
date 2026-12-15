@@ -37,13 +37,13 @@ extends Node
 ## Polling. _process runs only while a derive is in flight (set_process), and it never waits: a
 ## task or derive is landed only once it has completed (is_task_completed, is_busy).
 ##
-## Pipelined held frames (card terraform-p3-held-path). apply_held(edit, true) tells the edit and
+## Pipelined held frames. apply_held(edit, true) tells the edit and
 ## starts the held derive on the derive's own thread instead of running it on the caller's: the
 ## result is taken one frame later by take_held() (the bridge's next held frame, or _poll), whose
 ## caller lands it as a held frame (TerraBridge.land(true), never `settled`). Edits that arrive
 ## while it runs queue as usual; take_held() tells them, and the next held frame's derive (or
 ## derive_told()) runs them. The ground drawn in a frame then carries the dabs up to the frame
-## before. pipeline_held false makes every held frame synchronous again.
+## before. apply_held(edit) without `lag` stays synchronous.
 ##
 ## Closing. A session freed with a derive in flight never waits for it (TerraDerive's destructor
 ## joins its thread, and a WorkerThreadPool task must be waited for once): the task or the busy
@@ -64,8 +64,6 @@ const NODE_NAME := "TerraSession"
 ## Attach tasks and busy derives of sessions freed before they completed (see the header):
 ## [{"task": task id}, or {"derive": TerraDerive}], process wide, since the session is gone.
 static var _parked: Array[Dictionary] = []
-## apply_held(edit, true) pipelines (see the header); false: held frames derive at once (benches).
-static var pipeline_held := true
 
 ## The map document attached (null before attach()), and its terrain document.
 var doc: MapDocument = null
@@ -299,11 +297,11 @@ func splice(remove: Array, insert: Array, at: int, next_id := -1) -> bool:
 ## derive is told and runs derive() synchronously on the calling thread (0.4 to 2 ms for a held
 ## brush at 320 ft, design.md 6), so is_ready() holds on return and the bridge can write at once;
 ## else the edit queues exactly as apply() does and lands with the next async derive. With `lag`
-## (and pipeline_held) the free derive starts on its thread instead, taken by take_held() (see the
-## header). Returns as apply().
+## the free derive starts on its thread instead, taken by take_held() (see the header). Returns as
+## apply().
 func apply_held(edit: Dictionary, lag := false) -> int:
 	_held = true
-	_lag = lag and pipeline_held
+	_lag = lag
 	var id := apply(edit)
 	_held = false
 	_lag = false
@@ -351,7 +349,7 @@ func take_held(wait := false) -> bool:
 func derive_told(lag := false) -> bool:
 	if not _told or not is_ready():
 		return false
-	if lag and pipeline_held:
+	if lag:
 		_start_held()
 		return false
 	_derive_held()

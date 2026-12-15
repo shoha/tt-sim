@@ -79,11 +79,6 @@ extends RefCounted
 ## ScatterHide, by path: AuthoredScatter is on the start-up graph and holds it untyped.
 const SCATTER_HIDE := "res://utils/scatter_hide.gd"
 
-## The wet dressing from the derive's wet stage on a session that runs the Painted stages (land_wet;
-## card terraform-p3-shore-and-rock). False is the GDScript WaterDressing as before (an A/B switch
-## for looks and benches).
-static var derive_wet := true
-
 ## Microseconds and samples of the last land(), by part (the held-stroke budget's timers): the
 ## native diff, the row writes, the queue, and the samples written.
 var last_diff_usec := 0
@@ -674,10 +669,9 @@ func _scatter() -> AuthoredScatter:
 	return scatter as AuthoredScatter if is_instance_valid(scatter) else null
 
 
-## True when this session's derive writes the wet dressing (land_wet): its Painted stages run and
-## derive_wet is on.
+## True when this session's derive writes the wet dressing (land_wet): its Painted stages run.
 func wet_derived() -> bool:
-	return derive_wet and session != null and is_instance_valid(session) and session.painted_on()
+	return session != null and is_instance_valid(session) and session.painted_on()
 
 
 ## A settled landing's wet dressing: the derive's (land_wet) while wet_derived().

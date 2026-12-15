@@ -80,14 +80,12 @@ static var _fade_usec := 0
 static var _fade_gen := 0
 ## The handed layers a release's fade still reads, kept alive until it ends.
 static var _fading_layers: Texture2DArray = null
-## One layer array kept from grid to grid (card river-press). live_water_tex is a global texture,
-## and setting a global texture (a new array, or the same one again) marks every material that
-## reads it dirty: every scatter plant's (live_water_hide), whose uniform sets were then rebuilt in
-## the two frames after each press (frame setup 2.5 and 13.6 ms, draws 18 and 29 ms, card
-## river-hitch). A new grid with the same tile count refills this array in place (only the layers
-## whose bytes differ) and the global is set only when the array itself changes (a new map).
-## `reuse` false restores the old way (a new array per grid; the measuring job's A/B).
-static var reuse := true
+## One layer array kept from grid to grid. live_water_tex is a global texture, and setting a
+## global texture (a new array, or the same one again) marks every material that reads it dirty:
+## every scatter plant's (live_water_hide), whose uniform sets a new array per grid rebuilt in the
+## two frames after each press (frame setup 2.5 and 13.6 ms, draws 18 and 29 ms). A new grid with
+## the same tile count refills this array in place (only the layers whose bytes differ) and the
+## global is set only when the array itself changes (a new map).
 static var _shared: Texture2DArray = null
 ## The image each shared layer holds (the grid standing on the array writes it through _images).
 static var _shared_images: Array[Image] = []
@@ -214,23 +212,16 @@ func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
 			_show(t, true, derive)
 
 
-## The layers from `derive` (`reuse`: the shared array, as the landings have kept it, or refilled
-## when it follows another derive), else a new array.
+## The layers from `derive`: the shared array, as the landings have kept it, or refilled when it
+## follows another derive.
 func _build_layers(derive: RefCounted) -> void:
-	if reuse:
-		if not follows(derive):
-			_fill_shared(derive)
-		_layers = _shared
-		_images = _shared_images
-		return
-	_images.clear()
-	for t in _tx * _ty:
-		_images.append(_image(derive, t))
-	_layers = Texture2DArray.new()
-	_layers.create_from_images(_images)
+	if not follows(derive):
+		_fill_shared(derive)
+	_layers = _shared
+	_images = _shared_images
 
 
-## Makes the shared layers hold `derive`'s water (see `reuse`): refilled in place where a layer's
+## Makes the shared layers hold `derive`'s water (see `_shared`): refilled in place where a layer's
 ## bytes changed when the tile count matches, else made new. Returns the layers written.
 static func _fill_shared(derive: RefCounted) -> int:
 	var n := int(derive.call("tiles_x")) * int(derive.call("tiles_y"))
@@ -257,8 +248,7 @@ static func _fill_shared(derive: RefCounted) -> int:
 ## kept up by every landing since (follow_shared). A session keeps one derive for its life.
 static func follows(derive: RefCounted) -> bool:
 	return (
-		reuse
-		and _shared != null
+		_shared != null
 		and derive != null
 		and _shared_owner == derive.get_instance_id()
 		and _shared_images.size() == int(derive.call("tiles_x")) * int(derive.call("tiles_y"))
@@ -288,11 +278,11 @@ static func follow_shared(wl_rect: Rect2i, derive: RefCounted) -> int:
 	return n
 
 
-## The water's layers made at map load from `derive` (PainterWaterWarm, card river-press) and the
-## plants' global pointed at them while the give-way is off, so the first press refills them in
-## place and sets no global texture.
+## The water's layers made at map load from `derive` (PainterWaterWarm) and the plants' global
+## pointed at them while the give-way is off, so the first press refills them in place and sets no
+## global texture.
 static func prime(derive: RefCounted, painted: Material = null) -> void:
-	if not reuse or derive == null:
+	if derive == null:
 		return
 	_fill_shared(derive)
 	var mat := painted as ShaderMaterial
@@ -429,7 +419,7 @@ func _set_plant_hide(on: bool) -> void:
 	var o := to_world * Vector3(_origin.x, 0.0, _origin.y)
 	var scale := to_world.basis.get_scale()
 	var per_m := Vector2(1.0 / (_step.x * scale.x), 1.0 / (_step.y * scale.z))
-	if _layers != _global_layers or not reuse:
+	if _layers != _global_layers:
 		RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _layers)
 		_global_layers = _layers
 	RenderingServer.global_shader_parameter_set(PLANT_HIDE,Vector4(o.x, o.z, per_m.x, per_m.y))

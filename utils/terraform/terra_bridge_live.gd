@@ -288,24 +288,20 @@ static func prime(bridge: TerraBridge) -> void:
 		ground.prime_wet(derive)
 
 
-## The same-frame landing (TerraWaterLive.join): takes the held derive the brush started earlier in
-## this frame and lands it before the draw, only if it is done; a derive still busy stays for the
-## next frame's held send, as without the join (-2). `wait` waits for it instead (W2b's join, kept
-## for the measuring job's A/B: it cost the held frame 3.4-5.3 ms of waiting, card perf-held-river).
-## Returns the microseconds waited (-1: none in flight).
-static func join(bridge: TerraBridge, wait := false) -> int:
+## The same-frame landing (TerraWaterLive's Joiner): takes the held derive the brush started
+## earlier in this frame and lands it before the draw, only if it is done; a derive still busy stays
+## for the next frame's held send (-2). It never waits: waiting cost the held frame 3.4-5.3 ms.
+## Returns 0 when it landed, -1 when none is in flight.
+static func join(bridge: TerraBridge) -> int:
 	var session := bridge.session
 	if session == null or not session.held_pending():
 		return -1
-	var t0 := Time.get_ticks_usec()
-	var busy := session.derive_busy()
-	if busy and not wait:
+	if session.derive_busy():
 		return -2
 	if not session.take_held(true):
 		return -1
-	var waited := Time.get_ticks_usec() - t0 if busy else 0
 	bridge.land(true)
-	return waited
+	return 0
 
 
 ## Starts the release's conversion of the settled derive's water on a worker: {"task", "result"},

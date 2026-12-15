@@ -361,8 +361,8 @@ func follow(derive: Object, held := false, at_once := false) -> void:
 	# A held landing that brings a new fall (or moves a forming one) draws in its own frame.
 	if held and (_falls.size() > seen.size() or source.get("fall_forming") == true):
 		PainterFallLanding.landed(_map, _material, _falls, seen)
-		# Card river-speed: with lockstep the Joiner installs the worker's job in the same frame, so
-		# the main thread no longer runs it whole (PainterWaterLockstep.forming_joined).
+		# A live stroke's landing: the Joiner installs the worker's job in the same frame, so the
+		# main thread does not run it whole (PainterWaterLockstep.forming_joined).
 		if not PainterWaterLockstep.forming_joined():
 			_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
 			return
