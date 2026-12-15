@@ -116,7 +116,7 @@ harmless `SCRIPT ERROR` from `addons/gut/gut_loader.gd`. A sixth config,
 |---|---|---|
 | `autoloads/` | The 13 autoloads (services) plus static helpers and their sub-components | `docs/ARCHITECTURE.md` |
 | `resources/` | Saved data classes: `LevelData`, `MapDocument`, token, water, weather and wall records | `docs/systems/map_document.md` |
-| `scenes/` | `root.gd` and its flows; `states/` (title_screen, room, playing, paused, authoring, warmup), `board_token/`, `terrain/`, `ui/`, `effects/`, `level_editor/`, `level_loader/` | `docs/ARCHITECTURE.md`, `docs/UI_SYSTEMS.md` |
+| `scenes/` | `root.gd` and its flows; `states/` (title_screen, room, playing, paused, authoring, warmup), `board_token/`, `terrain/`, `ui/`, `effects/`, `level_editor/` | `docs/ARCHITECTURE.md`, `docs/UI_SYSTEMS.md` |
 | `scenes/states/authoring/` | Authoring mode: the controller, the editor API, brushes and tool panes | `docs/MAP_AUTHORING.md`, `docs/systems/authoring.md` |
 | `utils/` | Mostly pure, static helpers: map document IO, scatter, water, crossings, structures, villages, landforms | the matching page in `docs/systems/` |
 | `utils/library/` | Content libraries: reader, compiler, registry, importer, safe deletes | `docs/systems/library.md` |

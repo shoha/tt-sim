@@ -148,7 +148,7 @@ worker thread once their data is loaded.
 | `tree_skeleton.gd` | `PainterTreeSkeleton` | Pure: the species architecture and branch system |
 | `tree_crown.gd` | `PainterTreeCrown` | Pure, extends the skeleton: the foliage masses hung on it |
 | `tree_growth.gd` | `PainterTreeGrowth` | Pure, extends the crown: `tree(species, context, seed, conifer)`, the generator entry |
-| `tree_base.gd` | `PainterTreeBase` | Pure: the leaf-pad and tier mass helpers and wind weights the crown and bushes build with; also holds `broadleaf()` and `conifer()` form generators |
+| `tree_base.gd` | `PainterTreeBase` | Pure: the species dictionary, the stem line, and the strand, leaf-pad and tier mass helpers and wind weights the crown and bushes build with |
 | `tree_mass.gd` | `PainterTreeMass` | One semantic mass (shape, transform, role); no color |
 | `tree_pack.gd` | `PainterTreePack` | Pure: a tree's masses as texels of a data texture the tree shaders read |
 | `tree_meshes.gd` | `PainterTreeMeshes` | The shared instanced blocks (spheres, stroke and quad blocks, limb ribbon); no mesh belongs to one tree |

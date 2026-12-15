@@ -701,21 +701,6 @@ func _on_delete_confirm_close_requested() -> void:
 	AudioManager.play(&"close")
 
 
-func _load_level_from_path(path: String) -> void:
-	# Loads with notify at its default (true), so LevelManager emits level_loaded; the async
-	# loader below passes false to stay quiet while editing.
-	var level = LevelManager.load_level(path)
-	if level:
-		current_level = level
-		_pending_map_source_path = ""  # Clear pending map when loading existing level
-		_history.clear()
-		_history.set_saved_snapshot(current_level.to_dict())
-		_update_ui_from_level()
-		_set_status("Level loaded: " + level.level_name)
-	else:
-		_set_status("Failed to load level")
-
-
 ## Load a level asynchronously (does not block the main thread)
 ## This allows UI animations to run smoothly while loading
 func _load_level_async(path: String) -> void:

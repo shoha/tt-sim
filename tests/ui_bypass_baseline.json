@@ -151,9 +151,6 @@
 		"res://scenes/ui/confirmation_dialog.tscn": {
 			"override": 1
 		},
-		"res://scenes/ui/disconnect_indicator.tscn": {
-			"override": 1
-		},
 		"res://scenes/ui/download_queue.gd": {
 			"override": 5
 		},
