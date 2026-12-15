@@ -7,7 +7,7 @@ extends RefCounted
 ## terraform scripts. TerraDoc extends it and implements the abstract methods; every document is a
 ## TerraDoc.
 ##
-## This script names no class outside the start-up graph (test_lazy_seams.gd checks it): a type
+## This script names no class outside the start-up graph (test_boot_graph.gd checks it): a type
 ## added here, in a hint or a call, would bring its whole web into every launch. A method whose
 ## body needs the terraform scripts is declared @abstract here and written in TerraDoc.
 
