@@ -1,7 +1,7 @@
 class_name SettingsValues
 extends RefCounted
 
-## The Settings menu's value tables, split out of settings_menu.gd (UI build plan M0): what each
+## The Settings menu's value tables, split out of settings_menu.gd: what each
 ## control reads from the settings file, what it writes there, and its default. The menu keeps the
 ## entry points its callers and tests use (_load_settings, _show_saved_values, _save_settings,
 ## _write_values, _show_defaults), which call these. Loaded by path like SettingsApply, so it stays
@@ -145,7 +145,8 @@ static func write(menu: SettingsMenu, config: ConfigFile) -> void:
 	config.set_value(
 		"graphics", "rendering_method", SettingsMenu._RENDERING_METHOD_VALUES[method_id]
 	)
-	# The foliage triangle budget was retired; a file written by an older build still holds its key.
+	# No setting holds a foliage triangle budget; a file written by an older build may still have its
+	# key, which is erased here.
 	if config.has_section_key("graphics", "foliage_budget"):
 		config.erase_section_key("graphics", "foliage_budget")
 	config.set_value("network", "p2p_enabled", menu.p2p_enabled_check.button_pressed)

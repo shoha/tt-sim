@@ -1,12 +1,11 @@
 class_name FoliageLibrary
 extends RefCounted
 
-## Serves the content libraries into the palette and keeps the open map in step with them. Since
-## step S10 (2026-10-25) there is one foliage set: the libraries LibraryRegistry serves (`core`,
-## which ships as the folder res://libraries/core, then the user's libraries and the developer
-## override). The treecube palette and the plantgen-package A/B switch it used to run are gone; the
-## developer A/B is now "core against a dev folder" (LibraryRegistry.set_dev_override or settings
-## `[library] dev_path`, whose biomes replace core's of the same runtime id).
+## Serves the content libraries into the palette and keeps the open map in step with them. There
+## is one foliage set: the libraries LibraryRegistry serves (`core`, which ships as the folder
+## res://libraries/core, then the user's libraries and the developer override). The developer A/B
+## is "core against a dev folder" (LibraryRegistry.set_dev_override or settings `[library]
+## dev_path`, whose biomes replace core's of the same runtime id).
 ##
 ## apply() clears the palette caches and the wind guard's representative caches, then serves the
 ## libraries again (LibraryRegistry.apply). refresh_libraries() is apply() plus
@@ -17,14 +16,14 @@ extends RefCounted
 ## Saved maps hold scatter rows keyed by asset id. Rows are derived data (the document keeps the
 ## biome painting and the seed they came from), so adapt_async() regenerates them from the painting
 ## under the served libraries whenever a row's asset is missing: the documented behavior for a map
-## saved under another asset set (the retired treecube palette: step S10 kept core's biome ids, so
-## such a map's painting still resolves and its plants are drawn from core's assets). A painting
+## saved under another asset set (an older palette: core keeps its biome ids, so such a map's
+## painting still resolves and its plants are drawn from core's assets). A painting
 ## that names a biome no library serves regenerates nothing and the map draws no plants there.
 ## Hand-placed props are not derived: the ones no library supplies are counted and skipped by the
 ## build, as for any asset a build lacks. No compatibility work is done for old ids.
 ##
-## settings.cfg section "foliage" (keys "library", "package_path") belonged to the retired switch;
-## nothing reads it any more and the file is left alone.
+## A settings.cfg section "foliage" (keys "library", "package_path") is read by nothing; the
+## file is left alone.
 
 ## Cells one regeneration job covers; the whole map is a few hundred cells.
 const JOB_CELLS := 16

@@ -36,7 +36,7 @@ const EYE_SMOOTHING_TOOLTIP := (
 	+ "show small steps."
 )
 ## The Look row (graphics/look, RenderStyle, beside Shadow quality): which look the board is drawn
-## in on this computer. Painted is the default (since card painter-default-flip): the painter's
+## in on this computer. Painted is the default: the painter's
 ## sheet owns the sun's color, the sky, the ambient light and the tonemap. Classic is the game's
 ## earlier look and stays selectable; Map's choice follows the map. Applies at once. The quality
 ## presets leave it alone (docs/systems/painter.md).

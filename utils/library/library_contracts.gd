@@ -21,7 +21,7 @@ const FORMAT_STRUCTURES := "ttsim-structures"
 const FORMAT_VERSION := 1
 
 const SIZE_CLASSES: Array[String] = ["large", "medium", "small", "ground"]
-## "climber" (2026-10-30): a plant held by a wall or a box (ivy, window planters); the structure
+## "climber": a plant held by a wall or a box (ivy, window planters); the structure
 ## builder places those on procgen's ornament anchors (docs/systems/structures.md "Decor plants").
 const WIND_CATEGORIES: Array[String] = ["tree", "grass", "climber", ""]
 const CATEGORIES: Array[String] = [
@@ -30,7 +30,7 @@ const CATEGORIES: Array[String] = [
 const ALIGNS: Array[String] = ["upright", "normal"]
 ## habit.water values: "" none, a bank plant, an emergent (in the water), an arid plant.
 const HABIT_WATER: Array[String] = ["", "bank", "emergent", "arid"]
-## The file types a library may hold (.webp since card texwebp: surface maps only).
+## The file types a library may hold (.webp: surface maps only).
 const EXTENSIONS: Array[String] = [".json", ".glb", ".png", ".webp", ".jpg", ".txt", ".md"]
 ## Library ids tt-sim keeps for itself; `core` is the official library and is allowed.
 const RESERVED_LIBRARY_IDS: Array[String] = ["legacy", "draft", "dev"]
@@ -116,10 +116,10 @@ const CLASS_DEFAULTS := {
 	},
 }
 
-## The axes of a rule's `response` curves (step S12) and the range of each axis' x values:
+## The axes of a rule's `response` curves and the range of each axis' x values:
 ## slope in degrees, height in world meters (the ground's y), wet the shore weight 0..1 (the
 ## stored wet dressing, which reaches 2.4 m from the waterline) and water_dist meters to the
-## nearest water (S12c: 0 on water, capped at 64 m, ScatterTerrain.water_distance_grid). A curve is
+## nearest water (0 on water, capped at 64 m, ScatterTerrain.water_distance_grid). A curve is
 ## RESPONSE_MIN_POINTS to RESPONSE_MAX_POINTS [x, y] points, x strictly ascending, y 0..1,
 ## piecewise linear and flat beyond its ends; axes multiply and only ever lower a rule's density.
 const RESPONSE_AXES := {
@@ -129,7 +129,7 @@ const RESPONSE_AXES := {
 	"water_dist": [0.0, 64.0],
 }
 ## Axes the contract names that this build's scatter does not evaluate (they warn and act as 1):
-## none since S12c. Kept so a future axis can be named before its engine half lands.
+## none. Kept so a future axis can be named before its engine half lands.
 const RESPONSE_UNSUPPORTED: Array[String] = []
 const RESPONSE_MIN_POINTS := 2
 const RESPONSE_MAX_POINTS := 8
@@ -292,7 +292,7 @@ const QUERY_SEASON_MODES: Array[String] = ["auto", "any"]
 ## ids and pins a query may list.
 const QUERY_MAX_ASSETS := 64
 const QUERY_MAX_LIST := 64
-## Season overrides (step S9, BiomeSeasons): the keys of a season's `overrides` (a ground field
+## Season overrides (BiomeSeasons): the keys of a season's `overrides` (a ground field
 ## by field, the ground look deep-merged, the density scale per class, rule overrides by rule
 ## key) and the fields a rule's override (in a season's `overrides.rules` or the rule's own
 ## `seasons`) may change; `enabled` false drops the rule from that season and `density_factor`

@@ -2,8 +2,7 @@ class_name BootTrace
 extends RefCounted
 
 ## A timeline of the game's start, from the process start to the title screen taking input
-## (perf audit boot, 2026-11-09). Off unless the command line asks for it, so a normal launch pays
-## one bool check per mark.
+## Off unless the command line asks for it, so a normal launch pays one bool check per mark.
 ##
 ## Turn it on with `--boot-trace` after `--` (or the TTSIM_BOOT_TRACE environment variable):
 ##   godot --path <project> -- --boot-trace [--boot-trace-quit]
@@ -36,7 +35,7 @@ const SETTLE_S := 3.0
 const HITCH_MS := 100.0
 const LOG_PATH := "user://boot_trace.jsonl"
 const MAP_TIMEOUT_S := 120
-## The level --boot-trace-prep saves and --boot-trace-play plays (a topic-named test level).
+## The level --boot-trace-prep saves and --boot-trace-play plays (a test level).
 const PLAY_FOLDER := "_boot2_play"
 ## The cold-open driver (--boot-trace-cold), loaded only when asked for (the start-up graph).
 const OPEN_TRACE := "res://utils/open_trace.gd"
@@ -348,7 +347,7 @@ static func _maps(tree: SceneTree) -> Dictionary:
 
 
 ## `--boot-trace-prep`: makes the level `--boot-trace-play` plays: opens a new map as _maps() does
-## and saves it as PLAY_FOLDER in the user levels (delete that folder when the topic closes).
+## and saves it as PLAY_FOLDER in the user levels (delete that folder when the trace work is done).
 static func _prep(tree: SceneTree) -> void:
 	var root: Node = tree.current_scene
 	var dialog: Node = OnDemand.new_map_dialog({"seed": 7}, func(_spec: Dictionary) -> void: pass)

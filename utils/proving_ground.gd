@@ -1,7 +1,7 @@
 class_name ProvingGround
 extends RefCounted
 
-## The map the biome designer judges a biome on (design doc 4.2, step S8a): a fixed 150 ft map
+## The map the biome designer judges a biome on (docs/systems/biome_designer.md): a fixed 150 ft map
 ## built from the authoring document API, so the real scatter solver, the real ground look and
 ## the native extension run on it exactly as on an author's map. Every feature a rule's fields
 ## answer to has a place on it, painted at full density with one fixed seed:

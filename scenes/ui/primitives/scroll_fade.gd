@@ -21,7 +21,7 @@ extends Node
 ##
 ## Never over content that clips with clip_children itself (a LevelCard's picture well): a
 ## clip_children child inside this mask draws blank in a real render (the library grid's
-## pictures all went blank, 2026-10-10; headless runs cannot show it).
+## pictures all go blank; headless runs cannot show it).
 
 ## The fade's height in virtual px at most: about half a row.
 const HEIGHT := 24.0

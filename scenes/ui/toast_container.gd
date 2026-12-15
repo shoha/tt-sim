@@ -26,7 +26,7 @@ const CLOSE_PX := 40.0
 const ERROR_KEPT_S := 12.0
 ## The column's resting distance from the bottom edge (the scene's margin_bottom).
 const REST_MARGIN_PX := 80.0
-## The clear space between the toast column and the hint bar (16: at 1080 the 8 px it was read
+## The clear space between the toast column and the hint bar (16: at 1080 an 8 px gap reads
 ## as touching).
 const BAR_GAP_PX := 16.0
 ## Controls a toast never covers (an open sheet): the column moves below or above them
@@ -34,7 +34,7 @@ const BAR_GAP_PX := 16.0
 ## show, and asks room_beside() first: where neither side has room, it offers its action itself.
 const KEEP_CLEAR_GROUP := &"toast_keep_clear"
 const KEEP_GAP_PX := 8.0
-## A one-line toast with an action (the Settings Undo): 57 px measured at 720p (ui-mix-settings r2).
+## A one-line toast with an action (the Settings Undo): 57 px measured at 720p.
 const ACTION_TOAST_PX := 58.0
 ## The meta a toast carries its tag in (dismiss_tag).
 const TAG_META := &"tt_toast_tag"
@@ -49,8 +49,8 @@ const HOVER_GRACE_S := 1.0
 const SLIDE_PX := 10.0
 ## A toast hugs its one line up to this width and wraps past it: room for a two-line warning
 ## ("Maps are built offline. Leave the session to build or edit a map.") rather than three,
-## and a short one ("Raise undone") is no wider than its words (the 2a critic: a 360 px chip
-## around two words read as an empty box).
+## and a short one ("Raise undone") is no wider than its words (a 360 px chip around two
+## words would read as an empty box).
 const WIDTH := 360.0
 ## An error says what failed, why and how to recover (W3), so it wraps at the narrow sheet's
 ## width token (UI_TASTE S5) instead: three lines rather than five.
@@ -116,7 +116,7 @@ func _keep_clear() -> Array[Rect2]:
 ## Where the column's foot stands (canvas y), given its resting `foot`, its `column` rect and the
 ## `keep` rects it must not cover on a canvas whose bottom is `bottom`: a column over a kept rect
 ## drops below it when the room under its bottom edge holds the column and KEEP_GAP_PX, else
-## rises above its top edge (ui-mix-settings r3). Pure.
+## rises above its top edge. Pure.
 static func clear_foot(foot: float, column: Rect2, keep: Array[Rect2], bottom: float) -> float:
 	var tall := column.size.y
 	for r in keep:
@@ -308,8 +308,8 @@ static func kind_icon(type: ToastType, themed: Control, icon_name: String = "") 
 	icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.self_modulate = ThemeColors.of(themed, kind[1])
-	# The glyph on a disc tinted with its kind's role (UI mix round 4: the tints rode on thin
-	# strokes alone), drawn behind it and GLYPH_DISC_REACH px past it on every side.
+	# The glyph on a disc tinted with its kind's role (a tint on thin strokes alone reads faint),
+	# drawn behind it and GLYPH_DISC_REACH px past it on every side.
 	var disc := Panel.new()
 	disc.name = "Disc"
 	disc.theme_type_variation = StringName("GlyphDisc" + String(kind[1]).capitalize())

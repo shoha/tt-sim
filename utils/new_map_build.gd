@@ -1,7 +1,7 @@
 class_name NewMapBuild
 extends RefCounted
 
-## NewMap.from_spec on a worker thread while the loading screen shows (P5-8). The recipe and
+## NewMap.from_spec on a worker thread while the loading screen shows. The recipe and
 ## the starting cover are pure document work: a 200 ft gorge took one 1.2 s frame when it ran
 ## on the main thread in the frame that started the open (docs/PERFORMANCE.md "Phase 5
 ## (starting landforms)"). AuthoringController starts a build once the loading screen is up
@@ -40,7 +40,7 @@ static func start(
 	var out := build._out
 	var bridge := NewMapBuild._terra_bridge()
 	if bridge != null:
-		# The landform on primitives (card terraform-p2-landforms), loaded here, not on the worker.
+		# The landform on primitives, loaded here, not on the worker.
 		seeded["prims"] = load(LANDFORM_PRIMS)
 	if not threaded:
 		out["doc"] = NewMapBuild._build(seeded, root, bridge)

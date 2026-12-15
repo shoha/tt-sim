@@ -7,13 +7,12 @@ extends ColorRect
 ## moods (morning, midday, golden hour, dusk, overcast, night), chosen by the selected map's
 ## environment preset through one table (mood_of) that the placeholders read too. With no map
 ## selected it is morning. The mood sets only the backdrop: controls and semantic colors never
-## change with it (UI_TASTE verdict 2026-10-09).
+## change with it (docs/UI_TASTE.md).
 ##
-## It paints no scenery. The painted sun, clouds, hills and poplars, and the layout that moved
-## them clear of a screen's paper, were retired by the UI_TASTE verdict of 2026-10-10 (solid
-## colors and subtle gradients until the UI's painterly side is revisited). fit_around(),
-## refit() and hold_drift() stay so the screens that call them need not change; with nothing to
-## place and nothing moving they do nothing.
+## It paints no scenery (no sun, clouds, hills or poplars): the screens outside play stand on
+## solid colors and subtle gradients. fit_around(), refit() and hold_drift() are kept so the
+## screens that call them need not change; with nothing to place and nothing moving they do
+## nothing.
 ##
 ## A change of map is one gradient changing, not two cross-fading: BackdropPaint mixes the
 ## stops in OKLCH over FADE_S, and the shader paints each frame's single look. A change part

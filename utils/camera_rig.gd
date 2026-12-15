@@ -9,7 +9,7 @@ extends RefCounted
 ## are 45, 135, 225 and 315. The CameraHolder carries the yaw as a turn about +Y of
 ## `yaw - HOME_YAW` from the scene's own pose, so everything the holder's local axes mean (the
 ## WASD pan, the edge pan) follows the view with no further work. World north is -Z; the sun
-## stays where it is in the world (the owner's decision, 2026-11-02), only the camera moves.
+## stays where it is in the world, only the camera moves.
 ##
 ## Unwrapped yaws are kept while a turn runs (a state may read 495), so an eased turn never
 ## runs backwards over the wrap; wrap_deg() gives the 0 to 360 reading for display.
@@ -20,7 +20,7 @@ enum Orbit { NONE, BEGIN, MOVE, END }
 ## The yaw of the scene's own camera pose, and of Home.
 const HOME_YAW := 45.0
 ## The home view's elevation above the ground in degrees (the scene's own camera pose), and the
-## flattest the rig allows: no flatter than home, which the owner has not judged (2026-11-02).
+## flattest the rig allows: no flatter than home.
 const HOME_PITCH := 21.6
 const MIN_PITCH := 21.6
 ## Straight down.

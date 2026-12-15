@@ -65,7 +65,7 @@ static func write_sample(
 
 ## True when some entry of slot `slot` carries weight in the samples of `rect` (a grid
 ## `samples_x` wide of `count` samples): a stroke's own area, read before the whole map
-## (SurfaceStroke.finish; card noblock5). Walks entries as used_slots() does.
+## (SurfaceStroke.finish). Walks entries as used_slots() does.
 static func slot_used_in(
 	planes: PackedByteArray, count: int, samples_x: int, rect: Rect2i, slot: int
 ) -> bool:

@@ -14,8 +14,8 @@ extends Node3D
 ## wind weights (vertex COLOR: R sway, G flutter), and calm_weight() takes both to 0 over the
 ## first part of its fall. That stops its sway and flutter, and the canopy fade, which always
 ## keeps a trunk (flutter under CANOPY_LIMB_FLUTTER), keeps the whole tree: a crown lying in
-## front of the view center stays whole instead of dissolving card by card, which left bare
-## logs. A tree waiting for the ripple keeps color 1, so it matches the tree it replaced.
+## front of the view center stays whole instead of dissolving card by card, which would leave
+## bare logs. A tree waiting for the ripple keeps color 1, so it matches the tree it replaced.
 ##
 ## The map change follows as a Clear over the area (TerrainEvents), and its rebuild drops the
 ## hidden instances; ScatterShrink holds their origins meanwhile, so that rebuild lets them go
@@ -52,8 +52,8 @@ const SWAY_DEG := 16.0
 ## The share of its fall over which a tree's wind weights go to 0 (calm_weight).
 const CALM := 0.4
 ## Warm sunlit dust: golden ochre, see-through enough that overlapping puffs stay dust rather
-## than the cream mass that read as cotton in the third look, firm enough to read over a crown
-## (at 0.4, three small puffs under each crown all but vanished in the round 3 verdict).
+## than a cream mass that reads as cotton, firm enough to read over a crown (at 0.4, three
+## small puffs under each crown all but vanish).
 const DUST := Color(0.98, 0.82, 0.55, 0.5)
 ## A tree's dust, against its height: the billow where its crown lands (across) and the roll
 ## along its trunk (across, and its length over that).
@@ -382,8 +382,8 @@ func _tree_entry(tree: Dictionary, event: TerrainEvent, box: AABB, height: float
 ## The angle from upright a tree of mesh bounds `box` at `inst_scale` comes to rest at:
 ## propped on its crown, whose underside meets the ground (a crown of radius r centered d up
 ## the trunk rests the trunk at acos(r / d) from upright, eased by CROWN_PROP since a crown
-## gives a little), within REST_DEG. Lying flat at 90 degrees, a broad crown sank half into the
-## ground and left a bare log (the first full-size look). Pure.
+## gives a little), within REST_DEG. Lying flat at 90 degrees, a broad crown would sink half into
+## the ground and leave a bare log. Pure.
 static func rest_angle(box: AABB, inst_scale: Vector3) -> float:
 	var radius := maxf(box.size.x, box.size.z) * 0.5 * maxf(inst_scale.x, inst_scale.z)
 	var reach := (box.position.y + box.size.y * 0.6) * inst_scale.y

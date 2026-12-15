@@ -5,14 +5,11 @@ extends RefCounted
 ## the deterministic shuffled order a chunk's instances are written in. Pure statics only -- no
 ## node access and no side effects, so both are unit-testable without a scene tree or a renderer.
 ##
-## History: this class used to hold the player's foliage primitive budget (PRIMITIVE_BUDGET, 8M
-## triangles, a Settings slider from 2M to 24M) and the allocator that thinned each species to
-## it. The performance audit of 2026-11 found that the budget counted triangles, which are not
-## what foliage costs (a lit ground-cover card is a fragment cost; halving every class's
-## triangles saved 0.06 ms), and that it never engaged on a reference map (the largest has 7.05M
-## against 8M). It was replaced by zoom-keyed thinning of ground cover only
-## (FoliageDensityController, docs/PERFORMANCE.md "Zoom-keyed ground thinning"); the name stays
-## because the shuffled order is the same ordering that thinning draws a prefix of.
+## No triangle budget thins the scatter: triangles are not what foliage costs (a lit ground-cover
+## card is a fragment cost; halving every class's triangles saves 0.06 ms). Ground cover alone is
+## thinned, keyed to the zoom (FoliageDensityController, docs/PERFORMANCE.md "Zoom-keyed ground
+## thinning"); the class name stays because the shuffled order is the same ordering that thinning
+## draws a prefix of.
 
 # FNV-1a 32-bit parameters. GDScript ints are 64-bit, so every step masks back to 32.
 const _FNV_OFFSET_BASIS: int = 0x811c9dc5

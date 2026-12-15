@@ -1,7 +1,7 @@
 class_name DesignerLookEdits
 extends RefCounted
 
-## The model side of the ground look editor (step S9): reading and editing the biome's
+## The model side of the ground look editor: reading and editing the biome's
 ## `ground_look` block field by field (GroundLook is the contract: BASE holds every key, RANGES
 ## the limits, validate() the consumer's lenient rules). A TARGET says where an edit lands:
 ## `season` "" is the biome's own look (every season), a season id is that season's override

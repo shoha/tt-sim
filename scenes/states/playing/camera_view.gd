@@ -82,7 +82,7 @@ func tilt_by(degrees: float) -> void:
 ## 1.3 s), or at once when `smooth` is false, the system asks for reduced motion or the setting is
 ## off. The last orbit frame is held as a veil first and the switch comes the frame after (advance),
 ## once the veil has been drawn; a headless run has no veil and switches at once. No-op unless the
-## orbit view is the view (owner verdict SL1, 2026-11-03).
+## orbit view is the view.
 func enter_street(smooth: bool = true) -> void:
 	var eye := _c.eye
 	if _c.view_mode() != _c.orbit_view() or _enter_after_frame >= 0:
@@ -117,7 +117,7 @@ func toggle_street() -> void:
 
 
 ## Whether a flatter tilt from here goes past home: the orbit view is at (or easing to) its
-## flattest, so the next flatter step goes down to the street (owner verdict SL1, 2026-11-03).
+## flattest, so the next flatter step goes down to the street.
 func _tilts_past_home() -> bool:
 	return (
 		_c.view_mode() == _c.orbit_view()

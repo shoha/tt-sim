@@ -1,13 +1,13 @@
 class_name StartingLandform
 extends RefCounted
 
-## The landform a new map opens with (phase 5). A recipe is a pure function run on the
+## The landform a new map opens with. A recipe is a pure function run on the
 ## document right after NewMap makes it flat and before the map is shown: it writes heights,
 ## carved water, a crossing and the stage (where the glade goes) as the ordinary data the
 ## tools edit, through the same pure functions the tools use (WaterEdit, WaterCarve,
 ## CrossingPlacement). No history entry: a new map starts clean.
 ##
-## No sameness (decided 2026-10-04). A landform is a shape plus a small palette of features,
+## No sameness. A landform is a shape plus a small palette of features,
 ## and the seed draws from the palette: not every valley has a river, not every river a
 ## crossing, and a dry draw is a complete map on its own. The shape varies too (heading,
 ## offset, bend) within bounds that keep the recipe recognisable, so siblings read as the
@@ -60,8 +60,8 @@ const STREAM_FEATURES := 0x2B7E1
 const STREAM_RIVER := 0x3C9D7
 const STREAM_TRIBUTARY := 0x4D1E3
 const STREAM_CROSSING := 0x5E2F9
-## The Hilltop's and the Lakeshore's setting (round 3, 2026-10-09: their seeds read alike):
-## the wood (LandformPlacement.wood) and, on a wide map, where the hill or lake stands.
+## The Hilltop's and the Lakeshore's setting (a stream of its own, so their seeds do not read
+## alike): the wood (LandformPlacement.wood) and, on a wide map, where the hill or lake stands.
 const STREAM_SETTING := 0x6F4A3
 
 ## The extent the recipes' meters are written for (150 ft); size_scale() is 0.8 / 1.0 / 1.2
@@ -71,8 +71,8 @@ const REFERENCE_EXTENT_M := 45.72
 ## at +x, +z and looks along (-1, -1) at a 45 degree yaw, pitched 21.6 degrees down), and the
 ## direction from a feature toward the camera. A recipe that puts a stage "facing the
 ## camera" or a wall "where the camera sees it" composes with these, never with +z alone
-## (P5-4: the P5-2 recipes assumed the camera looked along -z, so a hill's "camera" shoulder
-## sat half round its side and a gorge heading of 45 degrees ran straight along the view).
+## (a recipe that assumed the camera looked along -z would put a hill's "camera" shoulder half
+## round its side and run a gorge heading of 45 degrees straight along the view).
 const VIEW := Vector2(-0.70710678, -0.70710678)
 const NEAR := Vector2(0.70710678, 0.70710678)
 ## A clipped line is walked this finely to find where it meets the map edge.
@@ -130,9 +130,9 @@ static func half_extent(doc: MapDocument) -> float:
 
 
 ## How the recipes' depths and falls scale with the map: 0.8 at 100 ft, 1.0 at 150, 1.2 at
-## 200, about 1.68 at 320 (NewMap.MAX_FT; the cap was 1.5, reached at 275 ft, until big maps
-## grew, LandformGrowth), so a landform keeps its proportions without a small map becoming a
-## pit. A map that is not square scales by its smaller side, the one half_extent() composes on.
+## 200, about 1.68 at 320 (NewMap.MAX_FT; big maps grow through LandformGrowth), so a landform
+## keeps its proportions without a small map becoming a pit. A map that is not square scales by
+## its smaller side, the one half_extent() composes on.
 static func size_scale(doc: MapDocument) -> float:
 	return clampf(0.4 + 0.6 * 2.0 * half_extent(doc) / REFERENCE_EXTENT_M, 0.5, 1.7)
 
@@ -246,7 +246,7 @@ static func write_heights(doc: MapDocument, height_of: Callable) -> void:
 	var limit := MapDocument.MAX_ABS_HEIGHT_M
 	var heights := doc.heights
 	# The grid read once, not per sample (sample_to_world and sample_index, same arithmetic):
-	# the accessors were most of a big map's recipe (perfaudit sysopen).
+	# the accessors were most of a big map's recipe.
 	var sx := doc.samples_x()
 	var step := doc.sample_step()
 	var origin := doc.extent_m() * 0.5
@@ -359,8 +359,8 @@ static func carve_river(
 	var widths := PackedFloat32Array()
 	widths.resize(line.size())
 	widths.fill(half_width)
-	# Unconditioned: the recipes draw their own lines and their digests are frozen; conditioning
-	# the generated streams is its own look card.
+	# Unconditioned: the recipes draw their own lines and their digests are frozen;
+	# conditioning the generated streams would change every landform's look.
 	var bodies := WaterEdit.plan_river(doc, line, widths, depth, speed, false)
 	if bodies.is_empty():
 		return bodies
@@ -434,7 +434,7 @@ static func carve_pond(doc: MapDocument, contains: Callable, depth: WaterBody.De
 
 
 ## WaterEditor's script, loaded by path: naming it would put the authoring code on the start-up
-## graph (perf audit boot2).
+## graph.
 static func _water_editor() -> Variant:
 	return load("res://scenes/states/authoring/water_editor.gd")
 
@@ -507,8 +507,8 @@ static func straightest(course: PackedVector2Array, candidates: PackedInt32Array
 
 ## straightest() among the `candidates` of `course` that lie under water in `doc`
 ## (WaterGeometry.is_wet_at, the test CrossingPlacement walks a crossing's line with), so a
-## crossing is never drawn where the carve left the course dry (P5-7: the lake's stones
-## refused `no_water` on seed 14). -1 when no candidate is wet.
+## crossing is never drawn where the carve left the course dry (the crossing would refuse
+## `no_water`). -1 when no candidate is wet.
 static func straightest_wet(
 	doc: MapDocument, course: PackedVector2Array, candidates: PackedInt32Array
 ) -> int:

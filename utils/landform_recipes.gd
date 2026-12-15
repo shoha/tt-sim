@@ -1,12 +1,12 @@
 class_name LandformRecipes
 extends RefCounted
 
-## The starting landform recipes StartingLandform.apply runs (phase 5): each a shape written
+## The starting landform recipes StartingLandform.apply runs: each a shape written
 ## into the heights plus the features the seed draws, composed from StartingLandform's shared
 ## steps. Meters are written for a 150 ft map and scaled by StartingLandform.size_scale();
 ## shares are of the map's half extent so the stage keeps its proportions at every size.
 ##
-## Valley (P5-1). A broad trough across the whole map: its axis is one of eight headings (a
+## Valley. A broad trough across the whole map: its axis is one of eight headings (a
 ## wide map's own, valley_frame) through a point offset from the center, bent once by
 ## VALLEY_BEND_DEG downstream of the center, and the ground follows the polyline's distance
 ## field (so the bend is smooth):
@@ -17,7 +17,7 @@ extends RefCounted
 ## river, an ankle tributary off the outer slope (VALLEY_TRIBUTARY_CHANCE) and a crossing
 ## where the river runs straightest (VALLEY_CROSSING_CHANCE; a ford, or stepping stones at
 ## VALLEY_STONES_CHANCE); without one, a dry wash of the biome's scree surface along the
-## floor (VALLEY_WASH_CHANCE); and a bluff (VALLEY_BLUFF_CHANCE, P5-4): one bank stands one
+## floor (VALLEY_WASH_CHANCE); and a bluff (VALLEY_BLUFF_CHANCE): one bank stands one
 ## tier over the slope behind a rock face cut with HeightBrush.tier_goal along the rim line,
 ## wobbled by the seed (BLUFF_WOBBLE_M), its toe on the rim so the slope below keeps its
 ## width; the other bank keeps the cosine slope, so the valley reads as a place without
@@ -34,9 +34,9 @@ extends RefCounted
 ## half-width and the rim's distance from the axis as shares of the half extent (a floor a
 ## third of the map wide); how far the axis may sit from the center (an eighth of the map,
 ## which keeps the stage within a quarter of it); the bend's range and how far downstream
-## of the center's foot it may lie. P5-2 deepened the trough from 2.5 m to 3.5 m and moved
-## the rim in from 0.72 to 0.6 (a 6 m slope in place of 8.8 m): the P5-1 look found the
-## shallower trough read only as a sunken channel from the home camera.
+## of the center's foot it may lie. The trough is 3.5 m deep with the rim at 0.6 (a 6 m slope):
+## a 2.5 m trough with the rim at 0.72 (an 8.8 m slope) reads only as a sunken channel from the
+## home camera.
 const VALLEY_DEPTH_M := 3.5
 const VALLEY_FALL_M := 1.0
 const VALLEY_FLOOR_SHARE := 1.0 / 3.0
@@ -90,7 +90,7 @@ const CROSSING_EDGE_M := 4.0
 ## The dry wash's width as a share of the floor's width and its soft edge.
 const WASH_WIDTH_SHARE := 0.35
 const WASH_SOFT_M := 1.5
-## The glade on the camera-side bank (P5-7, NewMap.glade_density): open this share of the
+## The glade on the camera-side bank (NewMap.glade_density): open this share of the
 ## slope's width further than the floor (1: to the rim; 2.5 reaches about 9 m past it at
 ## 150 ft, since a 10 m tree hides about 25 m of ground behind it from the 21.6 degree home
 ## camera: at 1.5 seed 3's rim trees still covered its floor), and the groves beyond it come
@@ -129,7 +129,7 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 	var tier := doc.tier_height_m
 	var turn: float = frame.turn
 	# Every chance is drawn from one stream whatever the earlier draws, so the features stay
-	# put when a chance is tuned; the bluff (P5-4) was appended last for the same reason.
+	# put when a chance is tuned; the bluff is drawn last for the same reason.
 	var draws := StartingLandform.stream(seed_value, StartingLandform.STREAM_FEATURES)
 	var wants_river := draws.randf() < VALLEY_RIVER_CHANCE
 	var wants_tributary := draws.randf() < VALLEY_TRIBUTARY_CHANCE
@@ -222,7 +222,7 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 	else:
 		report.append("dry")
 	report.append("stage (%.1f, %.1f)" % [stage.x, stage.y])
-	# The glade is the floor (P5-7): under a forest's canopy a round glade on the stage left
+	# The glade is the floor: under a forest's canopy a round glade on the stage left
 	# the valley a dark dip; the floor and its river stay open, the far slope keeps its
 	# groves, and the slope toward the camera stays open to the rim and thin beyond it, so its
 	# trees do not stand between the home camera and the floor.
@@ -286,8 +286,8 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 ## and the bend along the axis, and the numbers the report quotes. On `doc` (when given) a long
 ## map turns a heading across it to run along it and the runs reach its far ends; a wide one
 ## lays the axis along `seed_value`'s own (LandformGrowth.own_axis, any line), run the way the
-## drawn heading points (heading_of; 2026-10-10: the frame's eight gave seeds 1, 4 and 7 the
-## same 315 at 200 and 250 ft).
+## drawn heading points (heading_of; the frame's eight gave seeds 1, 4 and 7 the same 315 at
+## 200 and 250 ft).
 static func valley_frame(
 	half: float, rng: RandomNumberGenerator, doc: MapDocument = null, seed_value: int = 0
 ) -> Dictionary:
@@ -391,7 +391,7 @@ static func _bank_point(axis: PackedVector2Array, s: float, turn: float, bank: f
 ## stage's), -1 the outer. A valley crossing the view (its heading more than BLUFF_ALONG_DEG
 ## off the camera's diagonal, StartingLandform.VIEW) puts the bluff on the far bank,
 ## whichever that is, so its face looks at the camera (a face on the near bank is
-## back-facing to it and shows only as a lip line, P5-4 look); a valley running along the
+## back-facing to it and shows only as a lip line); a valley running along the
 ## view puts it on the outer bank, away from the stage, where both faces show in profile.
 static func bluff_side_of(frame: Dictionary) -> float:
 	var dir: Vector2 = frame.dir

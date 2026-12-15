@@ -155,7 +155,7 @@ func stop_reconciliation_timer() -> void:
 
 ## Disconnect all client transform signals and clear throttle state. Call
 ## from LevelPlayController.clear_level_tokens() -- _client_connected_tokens
-## and _client_transform_throttle live here now.
+## and _client_transform_throttle live here.
 func reset() -> void:
 	for network_id in _client_connected_tokens.keys():
 		_disconnect_client_transform_signals(network_id)
@@ -226,7 +226,7 @@ func broadcast_token_positions() -> void:
 
 ## Host: send now, outside the tick count, what a reconciliation tick would: the tokens that
 ## moved since the last one, in one packed reliable message, and nothing when none did. A
-## level save calls it (LevelPlayLoader.save_level), so a save no longer re-sends the whole
+## level save calls it (LevelPlayLoader.save_level), so a save does not re-send the whole
 ## table: adds, removals and property changes reach clients by their own messages, and the
 ## heartbeat heals anything lost.
 func reconcile_now() -> void:

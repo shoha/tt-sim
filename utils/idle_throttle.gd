@@ -1,10 +1,10 @@
 class_name IdleThrottle
 extends Node
 
-## Caps the frame rate while the game is in the background (perf audit sysidle, finding S4).
+## Caps the frame rate while the game is in the background.
 ##
-## An idle game ran at full rate, and a minimized one drew nothing yet still spent 0.18 to 0.23 of
-## a core on its main loop (measured 2026-11, perfaudit). While the window has lost the focus the
+## An idle game runs at full rate, and a minimized one draws nothing yet still spends 0.18 to
+## 0.23 of a core on its main loop (measured). While the window has lost the focus the
 ## frame cap (Engine.max_fps) drops to UNFOCUSED_FPS, and while it is minimized to MINIMIZED_FPS;
 ## focus back restores the cap that stood before. Settings > Graphics > "Idle throttle" turns it
 ## off (a second monitor showing the table while another window has the focus).
@@ -25,18 +25,18 @@ extends Node
 ## the focus, the minimized state and whether a host has peers; the node feeds it once a frame,
 ## and on every focus notification, from the windows' own focus and mode and the peer list (a few
 ## microseconds: there is no notification for a minimize, and a window minimized by a script
-## reports no focus change, measured 2026-11-09: focused stayed true while minimized, so the
-## minimized cap does not wait for the focus to go).
+## reports no focus change, measured: focused stayed true while minimized, so the minimized cap
+## does not wait for the focus to go).
 ##
-## The focus is read from the windows every frame, never kept from a notification alone (card
-## arrivalchop, 2026-11-10). Root installs the node before the first main-loop iteration has
-## handled the window's activation, so the install reads "not focused"; the activation that follows
-## sends the window a focus-in but the application no NOTIFICATION_APPLICATION_FOCUS_IN (measured:
-## a real launch logged window_focus_in at 6.8 s and no application focus event at all). Trusting
-## the notifications left a focused window capped at 15 fps from the title on: invisible on the
-## still title, the first map ran at 66.7 ms frames (process 0.5 ms, GPU 4 ms, the rest the cap's
-## sleep) until an alt-tab sent the application pair. The application notifications still set the
-## focus where no window can be read (a headless display: the unit tests).
+## The focus is read from the windows every frame, never kept from a notification alone. Root
+## installs the node before the first main-loop iteration has handled the window's activation, so
+## the install reads "not focused"; the activation that follows sends the window a focus-in but
+## the application no NOTIFICATION_APPLICATION_FOCUS_IN (measured: a real launch logged
+## window_focus_in at 6.8 s and no application focus event at all). Trusting the notifications
+## alone would leave a focused window capped at 15 fps from the title on: invisible on the still
+## title, the first map ran at 66.7 ms frames (process 0.5 ms, GPU 4 ms, the rest the cap's
+## sleep) until an alt-tab sent the application pair. The application notifications still set
+## the focus where no window can be read (a headless display: the unit tests).
 
 ## The frame cap while the window is unfocused but visible.
 const UNFOCUSED_FPS := 15

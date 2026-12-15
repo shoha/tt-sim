@@ -1,7 +1,7 @@
 class_name Plate
 extends PanelContainer
 
-## A player's plate (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): a parchment pebble slab
+## A player's plate (docs/THEME_GUIDE.md "UI Primitives"): a parchment pebble slab
 ## one fixed width (WIDTH, 220), a 36 px head row (the seat disc, the name cut with an ellipsis,
 ## a count chip and a chevron) and, while open, one 34 px row per token below an 8 px gap.
 ##
@@ -22,7 +22,7 @@ const WIDTH := 220.0
 ## plates still end well left of the board's middle. Past it the role shortens, then leaves for
 ## the tooltip, and the plate stays WIDTH.
 const WIDTH_MAX := 288.0
-## The mock's closed plate (30 px at 720 with the plate's pads) and its rows 32 px apart (round 5).
+## The mock's closed plate (30 px at 720 with the plate's pads) and its rows 32 px apart.
 const HEAD_H := 28.0
 const ROW_H := 34.0
 const GAP := 6.0
@@ -46,8 +46,8 @@ var show_all := false:
 		_rebuild()
 
 ## The tallest the token list may stand (0: no cap). Past it the list scrolls inside the plate,
-## which keeps its rounded foot, and a fade over the cut row says more waits below (round 7, G9:
-## the GM's twenty tokens pushed every other plate off the screen). PlayPlates sets it.
+## which keeps its rounded foot, and a fade over the cut row says more waits below (docs/UI_TASTE.md
+## G9: a GM's twenty tokens would push every other plate off the screen). PlayPlates sets it.
 var max_list_height := 0.0:
 	set(value):
 		if is_equal_approx(value, max_list_height):
@@ -146,7 +146,7 @@ func _build_list() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rows.add_child(gap)
 	# A plain Control as tall as the scroll (_fit_list), the scroll and the fade anchored over it:
-	# a MarginContainer here took the theme's margins (16 px over and under the rows, round 7).
+	# a MarginContainer here would take the theme's margins (16 px over and under the rows).
 	_frame = Control.new()
 	_frame.name = "List"
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -320,7 +320,7 @@ func _rebuild() -> void:
 	if _rows == null:
 		return
 	# Its own glyph per state: a container resets a child's rotation when it lays it out, so the
-	# turned chevron-right pointed right again (round 4, the critic: an open plate's chevron).
+	# turned chevron-right pointed right again on an open plate.
 	_chevron.texture = IconButton.load_icon("chevron-down" if open else "chevron-right")
 	# Open, the rows are the count; closed, the chip says it.
 	_count.visible = not open or tokens.is_empty()
@@ -339,8 +339,8 @@ func _rebuild() -> void:
 	var more := more_count()
 	if more > 0:
 		var row := _row("MoreButton", "and %d more" % more)
-		# PlateMore: the names' own pads, so its words start where theirs do (round 4: the link's
-		# pads put it 4 px left of them).
+		# PlateMore: the names' own pads, so its words start where theirs do (the link's
+		# default pads would put it 4 px left of them).
 		row.theme_type_variation = &"PlateMore"
 		row.pressed.connect(_on_more_pressed)
 

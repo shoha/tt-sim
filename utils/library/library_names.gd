@@ -7,10 +7,9 @@ extends RefCounted
 ## the data-only folder of plants and ground this module manages. Change TITLE_SINGULAR and
 ## TITLE_PLURAL below and every label, caption, tooltip, toast and dialog follows (the
 ## manager, the install card, the New map dialog's link, the title's tool, the mismatch and the
-## transfer dialogs); nothing else names the word. User decision 2026-10-24: the final name is
-## undecided. User decision 2026-10-25: no dialog says "plants" (a collection also holds rocks and
-## ground): they say the collection word, through the helpers below, and "Built in" is the one
-## term for what the game ships.
+## transfer dialogs); nothing else names the word. The final name is undecided. No dialog says
+## "plants" (a collection also holds rocks and ground): they say the collection word, through the
+## helpers below, and "Built in" is the one term for what the game ships.
 
 const TITLE_SINGULAR := "Collection"
 const TITLE_PLURAL := "Collections"
@@ -18,8 +17,8 @@ const TITLE_PLURAL := "Collections"
 const BUILT_IN := "Built in"
 ## What the placeholder license of the game's own collection reads as to a player.
 const LICENSE_INCLUDED := "Included with the game"
-## The link of the "Find collections" button in the manager. Empty hides the button: the owner has
-## not named a catalog yet (2026-10-25); set the URL here and the link appears.
+## The link of the "Find collections" button in the manager. Empty hides the button: no
+## catalog is named; set the URL here and the link appears.
 const CATALOG_URL := ""
 ## The states a row and a card can be in, as the words a player reads (a state is never color
 ## alone: each also has an icon).
@@ -85,8 +84,8 @@ static func attention_summary(count: int) -> String:
 	return "%s %s attention" % [counted(count), "needs" if count == 1 else "need"]
 
 
-## The license as a player reads it: the game's own placeholder ("TBD (...)", the owner chooses
-## later) reads "Included with the game"; an empty one stays empty.
+## The license as a player reads it: the game's own placeholder ("TBD (...)", until a license is
+## chosen) reads "Included with the game"; an empty one stays empty.
 static func license_text(raw: String) -> String:
 	if raw.strip_edges().to_upper().begins_with("TBD"):
 		return LICENSE_INCLUDED

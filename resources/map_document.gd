@@ -5,8 +5,7 @@ extends RefCounted
 ## ZIP document that sits beside `level.json` (and the optional Blender-made `map.glb`)
 ## in the level folder. MapDocumentIO reads and writes it and owns the file format and
 ## its caps; this class owns the map geometry and the domain limits the reader enforces.
-## Design: docs/superpowers/specs/2026-09-26-in-game-map-authoring-design.md (local,
-## gitignored), "The map document"; summary in docs/ARCHITECTURE.md.
+## Summary: docs/ARCHITECTURE.md.
 ##
 ## Geometry. The map is size_cells.x * cell_size_m by size_cells.y * cell_size_m meters,
 ## centered on the world origin (X from -W/2 to W/2, Z from -H/2 to H/2), floor at Y = 0.
@@ -49,7 +48,7 @@ extends RefCounted
 ## it in proportion to its weight. set_surface_weight() keeps all of that; painting a fifth
 ## surface over a sample drops its weakest entry, whose weight returns to the ground.
 ## Format 1 stored one channel per slot (8 slots); the reader migrates it
-## (entries_from_slots()). The index ground shader (ground layers G3) uploads the two planes
+## (entries_from_slots()). The index ground shader uploads the two planes
 ## as they are, so the authoring tools claim up to PAINT_SURFACE_LIMIT (= MAX_SURFACES) slots.
 ##
 ## Water. water_bodies holds the rivers and ponds (WaterBody, flat water per body, stable
@@ -76,7 +75,7 @@ extends RefCounted
 ## written when the map uses a library other than core: its ids are prefixed
 ## `<library>__...`, which a build that does not know libraries would take for unknown plants
 ## and drop on its next save, so an older build refuses the document instead. 4 and 5 are 2 and 3
-## with the rows in binary (MapRowsCodec, topic mapformat): the reader accepts only MIN_FORMAT = 4
+## with the rows in binary (MapRowsCodec): the reader accepts only MIN_FORMAT = 4
 ## up (MapDocumentIO.read refuses an older document with a warning), the old builds refuse 4.
 ## 6 (FORMAT_TERRAIN) is written only when the document has a terrain section (terra), with
 ## or without other libraries: a build that knows no terrain refuses it instead of dropping the
@@ -118,7 +117,7 @@ const SURFACE_INDEX_PLANE := 0
 const SURFACE_WEIGHT_PLANE := 1
 const SURFACE_BYTES := SURFACE_CHANNELS * 2
 ## Slots the authoring tools claim (ensure_surface): every surface a document can list, since
-## the index ground shader (ground layers G3) draws them all.
+## the index ground shader draws them all.
 const PAINT_SURFACE_LIMIT := MAX_SURFACES
 ## Water bodies per document, rivers among them, and control points per river. The flow
 ## bake's cost grows with the rivers and their length.
@@ -223,9 +222,10 @@ var fire_mask: PackedByteArray = PackedByteArray()
 var mass_anchors: Dictionary[String, PackedFloat32Array] = {}
 ## The terrain document (a TerraDoc, the primitive list the terraforming core derives the ground
 ## from; docs/systems/terraform.md), saved as terrain/prims.bin in format 6; null when the map
-## has none. Typed with its start-up face, TerraDocBase (the fields, digest_for and duplicate), so
-## the start-up script graph does not compile the terraform scripts (docs/systems/lazy_loading.md);
-## code outside that graph casts it (`doc.terra as TerraDoc`) for the rest of TerraDoc.
+## has none. A starting landform makes one (LandformPrims). Typed with its start-up face,
+## TerraDocBase (the fields, digest_for and duplicate), so the start-up script graph does not
+## compile the terraform scripts (docs/systems/lazy_loading.md); code outside that graph casts it
+## (`doc.terra as TerraDoc`) for the rest of TerraDoc.
 var terra: TerraDocBase = null
 ## A terrain section this build refused on read (made by a newer version, or damaged), kept as
 ## read: {entry name: its bytes}, terrain/prims.bin and terrain/derived.bin when present; empty

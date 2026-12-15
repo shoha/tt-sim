@@ -1,7 +1,7 @@
 class_name SurfaceCache
 extends RefCounted
 
-## The raw cache of baked surface maps (design doc 2.7.2, S0 probe P2): the baked Image's bytes
+## The raw cache of baked surface maps (design doc 2.7.2): the baked Image's bytes
 ## behind a small header, one file per map under `user://library_cache/<library id>/<hash>/`.
 ## It is never a Godot resource: nothing here is loaded with ResourceLoader (a .res can carry a
 ## script), the file is read with FileAccess and rebuilt with Image.create_from_data, and a file
@@ -13,15 +13,15 @@ extends RefCounted
 ## Layout (little endian): "TTIMG" | u8 version | u16 engine length | engine | u32 format |
 ## u32 width | u32 height | u8 mip flag | u32 data length | 32 bytes SHA-256 of the data | data.
 ##
-## The shipped bakes (card exportbake): an exported game cannot compress (SurfaceBake), so the
+## The shipped bakes: an exported game cannot compress (SurfaceBake), so the
 ## export plugin (addons/surface_bake_export) bakes every official library's BC maps in the editor
 ## and adds them to the pack under shipped_root, laid out as the cache is. SurfaceStore reads
 ## them first and never writes them; they are pack content, so any engine string is accepted
 ## (read_shipped) while the format, size and digest still check. A developer run has none.
 
 const MAGIC := "TTIMG"
-## 2 since card painter-surface-cache: a version 1 file may hold a GPU encoder's normal or ORM
-## bytes (SurfaceBake's class doc), so it is ignored and baked again with the one encoder.
+## A version 1 file may hold a GPU encoder's normal or ORM bytes (SurfaceBake's class doc), so
+## only version 2 is read and an older file is baked again with the one encoder.
 const VERSION := 2
 const FILE_EXTENSION := "ttimg"
 const HASH_LENGTH := 16

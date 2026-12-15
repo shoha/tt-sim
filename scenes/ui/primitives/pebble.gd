@@ -1,9 +1,9 @@
 class_name Pebble
 extends Button
 
-## The mix's one control form (docs/THEME_GUIDE.md "UI Primitives"; plan 2026-11-30-ui-mix-build
-## card 2): a 40 px pill with an optional 20 px icon, its words, an optional count chip and an
-## optional chevron. Every screen composes these rather than drawing its own control.
+## The mix's one control form (docs/THEME_GUIDE.md "UI Primitives"): a 40 px pill with an
+## optional 20 px icon, its words, an optional count chip and an optional chevron. Every screen
+## composes these rather than drawing its own control.
 ##
 ## Model. The pill is the Button's own stylebox, picked by `kind` (Pebble, PebblePrimary,
 ## PebblePicked, PebbleGhost, PebbleQuiet in themes/painted_theme_pebbles.gd), so hover, press,
@@ -100,7 +100,7 @@ const CAP := 0.70
 
 ## The pebble lies on the desk's wood (DeskRule.mark sets it): disabled, it keeps a flat plate of
 ## the sheet's paper (its kind's <kind>OnDesk variation) instead of the hollow form, whose grain
-## showed through its words (ruling 1, round 4). On the sheet and the parchment it stays hollow.
+## would show through its words. On the sheet and the parchment it stays hollow.
 @export var on_desk: bool = false:
 	set(value):
 		on_desk = value
@@ -151,10 +151,9 @@ func _init() -> void:
 	resized.connect(_layout)
 	# The words and the count are measured with their own theme, which reaches them after the
 	# pebble's ENTER_TREE and changes again when _draw picks the words' variation: refit on each,
-	# or the pebble keeps the width of the engine's default font and cuts its words (UI mix
-	# card 2 round 2: "Settin...", "Start pl...", a 60 px count chip). Deferred: a Control emits
-	# theme_changed before it refreshes its own font cache, so a refit in the signal measures
-	# the font it had.
+	# or the pebble keeps the width of the engine's default font and cuts its words ("Settin...",
+	# "Start pl...", a 60 px count chip). Deferred: a Control emits theme_changed before it
+	# refreshes its own font cache, so a refit in the signal measures the font it had.
 	_words.theme_changed.connect(_refit, CONNECT_DEFERRED)
 	_count_label.theme_changed.connect(_refit, CONNECT_DEFERRED)
 

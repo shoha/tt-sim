@@ -91,7 +91,7 @@ static func categories_in(all: Array[Dictionary]) -> Array[String]:
 	return out
 
 
-## What to relax when `filter` finds nothing (the picker's empty state, step S9): for each
+## What to relax when `filter` finds nothing (the picker's empty state): for each
 ## condition that is on (a picked tag, a picked category, the search text, the role filter) the
 ## number of groups the filter would find without it, the ones that would find some first, most
 ## first. [{kind ("tag", "category", "search", "role"), value, count}]. Pure; no network.

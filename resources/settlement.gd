@@ -20,8 +20,8 @@ extends RefCounted
 ##
 ## `plazas` are up to MAX_PLAZAS discs {"at": Vector2 (map XZ, 1 cm), "radius": meters (0.1)} the
 ## street opens into: the kit's plaza rules furnish them (the first frontage carries them to
-## ProcgenSettlement) and the Dress paves them with the kit's plaza surface. Discs only for now
-## (polygons wait for the Village tool). They are saved with the record and round trip byte for
+## ProcgenSettlement) and the Dress paves them with the kit's plaza surface. A plaza is always
+## a disc; there is no polygon form. They are saved with the record and round trip byte for
 ## byte; the paint itself is the map's (SettlementGround).
 ##
 ## `ground` lists the paint strokes the last Dress laid for this settlement (SettlementGroundIO:
@@ -30,19 +30,19 @@ extends RefCounted
 ## with the record, left out when empty.
 ##
 ## `fields` are up to MAX_FIELDS discs {"at": Vector2 (map XZ, 1 cm), "radius": meters (1 cm),
-## "kind": a FIELD_KINDS entry} laid round the village's edge with the Village tool (villages
-## phase 3, topic fields): crop rows, an orchard or a garden. Their paint goes into `ground` like a
+## "kind": a FIELD_KINDS entry} laid round the village's edge with the Village tool:
+## crop rows, an orchard or a garden. Their paint goes into `ground` like a
 ## plaza's; their furnishings (a scarecrow, fruit trees, shrubs) are derived by VillageFields, never
 ## stored. Saved like plazas, left out when empty.
 ##
 ## `bridges` are the ids of the crossings (MapDocument.crossings) the last Dress laid where the
-## street crosses water (VillageBridges; topic bridges): ordinary Crossing records, so they draw,
+## street crosses water (VillageBridges): ordinary Crossing records, so they draw,
 ## follow sculpts and reach peers as any bridge does, and this list is how Clear and a re-dress
 ## take back exactly those and never a bridge the author placed by hand. Up to MAX_BRIDGES ids in
 ## 1..Crossing.MAX_ID, saved as a list, left out when empty.
 ##
 ## `boundary` is the kind of line round the village's edge (VillageBoundary.KINDS: a stone wall, a
-## low stone wall or a hedge; "" for none; topic bounds), drawn by the Dress from the character and
+## low stone wall or a hedge; "" for none), drawn by the Dress from the character and
 ## the seed. The line itself, its gates and its piers are derived (VillageBoundary.plan), never
 ## stored. Saved as a name, left out when "".
 ##

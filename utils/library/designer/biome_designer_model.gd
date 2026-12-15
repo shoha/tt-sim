@@ -1,7 +1,7 @@
 class_name BiomeDesignerModel
 extends RefCounted
 
-## The editable draft of one biome-def (design doc 4, step S8a): the in-memory biome the
+## The editable draft of one biome-def (design doc 4): the in-memory biome the
 ## designer's panels edit, with every operation a command that can be undone and redone, the
 ## validators' verdict on every edit, the compile to the palette form the scatter solver reads,
 ## dirty tracking and the save to the library folder. Pure model: no nodes, no scene tree; the

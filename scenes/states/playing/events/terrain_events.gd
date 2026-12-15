@@ -298,7 +298,7 @@ func _apply(event: TerrainEvent) -> void:
 ## Along a path the same two strokes are capsules along its segments (a capsule's exposure on
 ## its axis is a dab's at its center, so the center line ends as a circle's center does): the
 ## burnt biome (or the Clear) only over its forest spans (FirePath.forest_spans of every tree
-## within its half-width, design 7 Q3: snags only where trees stood), the ash along the whole
+## within its half-width: snags only where trees stood), the ash along the whole
 ## path.
 func _burn(event: TerrainEvent) -> void:
 	var editor := edits.editor

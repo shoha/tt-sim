@@ -1,12 +1,12 @@
 class_name DesignerResponseSection
 extends Foldout
 
-## The Terrain response section of the rule inspector (design doc 2.6, step S12 in the editor):
-## the rule's density as a function of the slope of the ground, its height, the shore wetness
-## and (S12c) the distance to water, each a curve of 2 to 8 points drawn and dragged in a
-## CurveEditor, with the preset shapes (flat, ramp up, ramp down, bell, band) one click away. A
-## curve only ever lowers the density (the rule's density is the density at curve value 1); no
-## curve is the same as flat.
+## The Terrain response section of the rule inspector (design doc 2.6): the rule's
+## density as a function of the slope of the ground, its height, the shore wetness and the
+## distance to water, each a curve of 2 to 8 points drawn and dragged in a CurveEditor, with the
+## preset shapes (flat, ramp up, ramp down, bell, band) one click away. A curve only ever lowers
+## the density (the rule's density is the density at curve value 1); no curve is the same as
+## flat.
 
 const HOW_TO := (
 	"Density only goes down from the Placement density. Drag points; double-click to add one; "

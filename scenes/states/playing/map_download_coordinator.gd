@@ -86,8 +86,8 @@ func disconnect_asset_streamer() -> void:
 
 ## Handle a map file download completing. The handlers take AssetStreamer's trailing
 ## file_type argument: Godot 4 does not drop extra signal arguments, it refuses the call
-## ("Method expected 4 argument(s), but called with 5"), which is how every map download
-## was silently lost before this took five.
+## ("Method expected 4 argument(s), but called with 5"), so a handler taking only four would
+## silently lose every map download.
 func _on_map_received(
 	pack_id: String, asset_id: String, variant_id: String, local_path: String, _file_type := ""
 ) -> void:

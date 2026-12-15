@@ -3,14 +3,13 @@ extends DrawerContainer
 
 ## The play screen's Visuals card for real-time visual tuning. Seven sections (sun, sky, color,
 ## weather, water, film, world) show one at a time in a PaneStack, each opened by its own pebble
-## on the play HUD (the time pebble for Sun; board item 112, "C"), so the card holds one section
-## and no navigation: its rail is built for the selection only and never shown (rail_hidden). The
-## card hangs under the pebble that opened it (hang_at). Under the section, the Show values check,
-## then the foot (Revert look, Save look). Each pane owns the
-## fields it edits (see LevelEditPane); the Sky and Color panes share an
-## EnvironmentEditModel. The panel relays pane signals under the names
-## GameplayMenuController has always listened to, tracks dirty state per pane
-## (rail badges) and as a whole, and owns the discard-changes prompt.
+## on the play HUD (the time pebble for Sun), so the card holds one section and no navigation: its
+## rail is built for the selection only and never shown (rail_hidden). The card hangs under the
+## pebble that opened it (hang_at). Under the section, the Show values check, then the foot
+## (Revert look, Save look). Each pane owns the fields it edits (see LevelEditPane); the Sky and
+## Color panes share an EnvironmentEditModel. The panel relays pane signals under the names
+## GameplayMenuController listens to, tracks dirty state per pane (rail badges) and as a whole,
+## and owns the discard-changes prompt.
 ##
 ## The foot shows only while the look has a change standing (docs/UI_TASTE.md C5: the one
 ## fill is for an action that can happen): with nothing to save there is nothing to revert
@@ -24,9 +23,9 @@ extends DrawerContainer
 ##
 ## Every pane is made the first time it is shown or read (PaneStack builders, the pane
 ## properties below): the drawer is part of the game map, which play builds on every load and
-## authoring builds without ever showing it, and its panes were about 1500 Controls (perfaudit
-## F-system-8). A pane made later loads the state the drawer was last initialized with, and Save
-## starts from that state, so a pane never opened saves what it would have shown.
+## authoring builds without ever showing it, and its panes come to about 1500 Controls. A pane
+## made later loads the state the drawer was last initialized with, and Save starts from that
+## state, so a pane never opened saves what it would have shown.
 
 signal save_requested(state: LevelVisualState)
 signal cancel_requested
@@ -66,20 +65,20 @@ const RAIL_ITEMS: Array[Dictionary] = [
 	{"id": &"sun", "icon": "sun", "tooltip": "Sun"},
 	# The section-* icons are drawn for the play row, where the icon alone names its card: a sky
 	# window (no sun, which is the time pebble's), a palette, a film strip, a tree on a measured
-	# ground line (ui-play-polish r7).
+	# ground line.
 	{"id": &"sky", "icon": "section-sky", "tooltip": "Sky"},
 	{"id": &"color", "icon": "section-color", "tooltip": "Color"},
-	# Weather is a cloud with no rain, so it shares no motif with Water's drop beside it (board item
-	# 119, option A, ui-play-polish-3; ROW_ICON_OPTIONS holds the three options on the board).
+	# Weather is a cloud with no rain, so it shares no motif with Water's drop beside it
+	# (ROW_ICON_OPTIONS option A).
 	{"id": &"weather", "icon": "cloud", "tooltip": "Weather"},
 	{"id": &"water", "icon": "droplet", "tooltip": "Water"},
 	{"id": &"film", "icon": "section-film", "tooltip": "Film"},
 	{"id": &"world", "icon": "section-world", "tooltip": "World"},
 	{"id": EVENTS_ID, "icon": "wand", "tooltip": "Events: change the map for everyone"},
 ]
-## TEMPORARY (ui-play-polish-3, until the owner picks on board item 119): the row's Weather and
-## Water icons for each option, so a render job can show all three on one build
-## (apply_row_icon_option). A: rain dropped, the drop kept; B: rain kept, a pond for Water; C: both.
+## The row's Weather and Water icons for each option, so a render job can show all three on one
+## build (apply_row_icon_option, which has no caller in the tree). A: rain dropped, the drop
+## kept; B: rain kept, a pond for Water; C: both.
 const ROW_ICON_OPTIONS := {
 	"A": {&"weather": "cloud", &"water": "droplet"},
 	"B": {&"weather": "cloud-rain", &"water": "section-water"},
@@ -158,12 +157,12 @@ func _on_ready() -> void:
 	edge = DrawerEdge.RIGHT
 	drawer_width = 350.0
 	tab_width = 0.0
-	# Under the play HUD's section pebbles, which open it one section at a time (board item 112,
-	# "C"): the rail keeps the selection and is never shown.
+	# Under the play HUD's section pebbles, which open it one section at a time: the rail keeps
+	# the selection and is never shown.
 	tab_top_margin = RoomDrawer.TOP
 	rail_hidden = true
-	# As tall as the pane on show, on the plates' paper, 16 px in from the edge (round 5 of card 5:
-	# no full-height drawer, one paper).
+	# As tall as the pane on show, on the plates' paper, 16 px in from the edge: no full-height
+	# drawer, one paper.
 	fit_height = true
 	panel_variation = &"PlayCard"
 	edge_inset = PlayHud.EDGE
@@ -192,8 +191,8 @@ func _on_ready() -> void:
 	_stack.slide_from_right = true
 	_stack.bar_in_margin = true
 	# A card the window cuts (Sky or Water with Advanced open at 720p) shows the band's chevron
-	# under its fade, as the authoring drawer does, so the foot says more waits below (critic r3).
-	# The chevron stands under the stack, clear of the last slider's knob (critic r4 P3).
+	# under its fade, as the authoring drawer does, so the foot says more waits below.
+	# The chevron stands under the stack, clear of the last slider's knob.
 	_stack.more_below_fade = true
 	_stack.fade_chevron_below = true
 	content_container.add_child(_stack)
@@ -207,8 +206,8 @@ func _on_ready() -> void:
 	)
 	pane_requested.connect(_queue_fit.unbind(1))
 
-	# Show values lives at the card's foot, under every section (the rail's gauge went with the
-	# rail): one quiet check, always there, never a fill.
+	# Show values lives at the card's foot, under every section (the card has no rail to carry
+	# it): one quiet check, always there, never a fill.
 	values_toggle = CheckBox.new()
 	values_toggle.name = "ValuesToggle"
 	values_toggle.text = VALUES_WORDS
@@ -290,9 +289,9 @@ func _on_pane_built(id: StringName, pane: Control) -> void:
 	(pane as LevelEditPane).load_state(_state)
 
 
-## Moves look pane `id`'s title row out of its scroll into the slot above the stack (critic r4 P2:
-## the card named no section once Advanced scrolled). The card's fit still counts it: it is the
-## margin's now, not the pane's.
+## Moves look pane `id`'s title row out of its scroll into the slot above the stack, so the card
+## names its section while Advanced scrolls. The card's fit still counts it: it belongs to the
+## margin, not the pane.
 func _pin_title(id: StringName, pane: LevelEditPane) -> void:
 	var title := pane.title_row()
 	if title == null or title.get_parent() == _title_slot:
@@ -380,8 +379,9 @@ func _update_foot() -> void:
 		_foot_tween.kill()
 	_foot.visible = shown
 	_foot.modulate.a = 1.0
-	# The card grows by the foot (and shrinks back): unfitted, the foot took its rows from the pane,
-	# whose scroll hid the Sky card's Advanced foldout and cut Fog's words to a sliver (critic r9).
+	# The card grows by the foot (and shrinks back): unfitted, the foot would take its rows from
+	# the pane, whose scroll would hide the Sky card's Advanced foldout and cut Fog's words to a
+	# sliver.
 	_queue_fit()
 	if shown and is_inside_tree():
 		_foot.modulate.a = 0.0
@@ -398,9 +398,8 @@ func toggle_values() -> void:
 ## Stands the open card's left edge at canvas x `left` (the pebble that opened it), kept
 ## PlayHud.EDGE inside the canvas on both sides; a card that would pass the right edge stands
 ## right-aligned. A card whose rows would run under the camera compass stands left of it instead
-## (CameraCompass.keep_clear_rect), so the compass still shows while the card is open (the World
-## card covered it at 1280x720, ui-play-polish-2). An open card glides there, a closed one opens
-## there.
+## (CameraCompass.keep_clear_rect), so the compass still shows while the card is open (at
+## 1280x720 the World card would cover it). An open card glides there, a closed one opens there.
 func hang_at(left: float) -> void:
 	var local := left - get_global_rect().position.x
 	var low := maxf(PlayHud.EDGE, _compass_inset())
@@ -428,8 +427,8 @@ func _compass_inset() -> float:
 	return get_global_rect().end.x - compass.keep_clear_rect().position.x
 
 
-## TEMPORARY (board item 119): puts option `option` of ROW_ICON_OPTIONS ("A", "B" or "C") on
-## `hud`'s Weather and Water pebbles, for the render job that shows the three side by side.
+## Puts option `option` of ROW_ICON_OPTIONS ("A", "B" or "C") on `hud`'s Weather and Water
+## pebbles, for a render job that shows the three side by side.
 static func apply_row_icon_option(hud: PlayHud, option: String) -> void:
 	var icons: Dictionary = ROW_ICON_OPTIONS.get(option, {})
 	for id: StringName in icons:

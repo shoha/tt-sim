@@ -1,7 +1,7 @@
 @tool
 extends "res://themes/painted_theme_controls.gd"
 
-## The Painted Table theme (docs/UI_TASTE.md; the 2026-10-09 theme recommendation): menus
+## The Painted Table theme (docs/UI_TASTE.md): menus
 ## are paper cards on a sunlit table, and in play the table is the picture, so overlays step
 ## back as dark glass. One rule decides which: if it stops play it is paper, if play continues
 ## under it it is glass. This script defines every control once from color roles; the two
@@ -96,7 +96,7 @@ func _define_labels() -> void:
 		"BodyOff", "Label", {font = font_caption, font_size = SIZE_BODY, font_color = soft}
 	)
 	define_variant_style("Caption", "Label", caption)
-	# Soft words on a tool card (Paint's groups, More, slider ends): 700 reads 4.5:1 at 720 (r5).
+	# Soft words on a tool card (Paint's groups, More, slider ends): 700 reads 4.5:1 at 720.
 	define_variant_style("CaptionStrong", "Label", inherit(caption, {font = font_label}))
 	# A foldout title that heads a group of choices (the Place pane's biomes): the caption's size
 	# in ink, since the soft role on paper is gray for a row the eye must find (C6).
@@ -123,7 +123,7 @@ func _define_labels() -> void:
 	# tabular ones and the words around a ticking number never shift.
 	define_variant_style("Numeric", "Label", {font = font_numeric, font_size = SIZE_BODY})
 	define_variant_style("CaptionNumeric", "Label", inherit(caption, {font = font_numeric}))
-	# Names the earlier scenes use, kept as aliases of the roles above.
+	# Aliases of the roles above, under the names the scenes use.
 	define_variant_style("H1", "Label", title)
 	define_variant_style("H2", "Label", heading)
 	define_variant_style("H3", "Label", {font = font_strong, font_size = SIZE_BODY})
@@ -133,10 +133,10 @@ func _define_labels() -> void:
 	define_variant_style("PanelHeader", "Label", heading)
 	# One word under a rail icon (Unsaved under Save) or a rail item's key: caption size (T2).
 	define_variant_style("RailNote", "Label", inherit(caption, {font_size = SIZE_CAPTION}))
-	# A rail item's key and word: ink, not the soft role (a key 2.8:1 on a picked wash in round 3; a
-	# tab word 3.8:1 at 720, ui-mix-settings r4), cream on the picked item's ink pebble.
+	# A rail item's key and word: ink, not the soft role (a key measures 2.8:1 on a picked wash; a
+	# tab word 3.8:1 at 720), cream on the picked item's ink pebble.
 	var on_state := {font_color = c(ThemeColors.ON_STATE)}
-	var rail_word: Dictionary = inherit(caption, {font = font_label})  # 700: 600 was 4.21:1 at 720
+	var rail_word: Dictionary = inherit(caption, {font = font_label})  # 700: 600 gives 4.21:1 at 720
 	define_variant_style("RailLabel", "Label", inherit(rail_word, {font_color = text}))
 	define_variant_style("RailKey", "Label", inherit(caption, {font_color = text}))
 	define_variant_style("RailKeyActive", "Label", inherit(caption, on_state))
@@ -267,8 +267,8 @@ func _define_buttons() -> void:
 	inline_style.h_separation = SPACE_1
 	define_variant_style("InlineAction", "Button", inline_style)
 	# A labeled tool standing on the sky (the title's Avatars, Collections, Design, Settings and
-	# Quit game): a pebble like every other control (the round 3 critic: bare text links were the
-	# last controls outside the material), ink words and icon on parchment, the same pads.
+	# Quit game): a pebble like every other control (bare text links would be the last controls
+	# outside the material), ink words and icon on parchment, the same pads.
 	define_variant_style("SkyButton", "Button", secondary)
 
 
@@ -324,13 +324,13 @@ func _define_flat_buttons() -> void:
 	define_variant_style("RailPebble", "IconPebble", {icon_max_width = 26})
 	define_variant_style("RailIconActive", "IconButtonActive", {icon_max_width = 26})
 	# A bare rail's glyph (the drawers' and the Settings rails): 24 px, so Tabler's 2/24 stroke
-	# lands near 2 px at 720 (20 px drew 1.55 px hairlines, UI mix card 2), and with the flat
+	# lands near 2 px at 720 (20 px draws 1.55 px hairlines), and with the flat
 	# pads it fills IconRail's 36 px item exactly.
 	define_variant_style("RailGlyph", "IconButton", {icon_max_width = 24})
 	define_variant_style("RailGlyphActive", "IconButtonActive", {icon_max_width = 24})
-	# A labeled rail item's glyph (the Settings tabs): no focus ring of its own, which drew inside
-	# the item's ink chip as a cream square round the icon (UI mix card 2 round 3); the rail draws
-	# the ring outside the whole tab instead (IconRail).
+	# A labeled rail item's glyph (the Settings tabs): no focus ring of its own, which would draw
+	# inside the item's ink chip as a cream square round the icon; the rail draws the ring
+	# outside the whole tab instead (IconRail).
 	var no_ring := {focus = {type = "stylebox_empty"}}
 	define_variant_style("RailTabGlyph", "RailGlyph", no_ring)
 	define_variant_style("RailTabGlyphActive", "RailGlyphActive", no_ring)
@@ -361,8 +361,8 @@ func _define_flat_buttons() -> void:
 	var picked: Dictionary = inherit(
 		tile, {bg_color = c(ThemeColors.SELECTED), border_color = c(ThemeColors.SELECTED)}
 	)
-	# Hover the pebble's own step (SURFACE_PRESS, UI mix card 2 round 4: the tiles' lighter hover
-	# step read as none beside the pebbles').
+	# Hover the pebble's own step (SURFACE_PRESS: a lighter hover step on tiles reads as none
+	# beside the pebbles').
 	var tile_style := _button(
 		tile, inherit(tile, {bg_color = c(ThemeColors.SURFACE_PRESS)}), picked, ThemeColors.TEXT
 	)
@@ -378,13 +378,12 @@ func _define_flat_buttons() -> void:
 	tile_style.font_size = SIZE_CAPTION
 	tile_style.icon_max_width = 24
 	tile_style.h_separation = SPACE_1
-	# A tile that cannot act (ui-play-polish P2-d, after Drop bridge read live with no bridge on
-	# the map): no rim at all, never more outlined than a live tile (the hollow form's 2 px rim
-	# read as the one live, ringed tile on a card). On the pebble leaf its fill is the parchment a
-	# step below the card's raised parchment, a surface of its own (the half wash was the card's
-	# own color there, so the tile read as a caption, critic r3 P3); on paper the half wash. Its
-	# words and glyph take the sheet's off ink on either leaf (the pebble leaf's deeper off ink
-	# read as full ink on a tile).
+	# A tile that cannot act (Drop bridge with no bridge on the map): no rim at all, never more
+	# outlined than a live tile (the hollow form's 2 px rim reads as the one live, ringed tile on
+	# a card). On the pebble leaf its fill is the parchment a step below the card's raised
+	# parchment, a surface of its own (the half wash is the card's own color there, so the tile
+	# would read as a caption); on paper the half wash. Its words and glyph take the sheet's off
+	# ink on either leaf (the pebble leaf's deeper off ink reads as full ink on a tile).
 	var quiet := edge(0, Color(c(ThemeColors.EDGE), 0.0))
 	quiet.bg_color = (
 		c(ThemeColors.SURFACE) if on_glass else Color(c(ThemeColors.SURFACE_RAISED), 0.5)
@@ -397,7 +396,7 @@ func _define_flat_buttons() -> void:
 	# A tile whose picture is the choice (the Sky card's skies, the Water card's colorways): no glyph
 	# cap, it fills the tile, set PICTURE_INSET in from the rim (a glyph's 4 px left the picture's
 	# corners crowding the tile's) so the picture's rounded corners, the tile's radius less this
-	# inset (SwatchTextures.TILE_PICTURE_RADIUS), nest inside the tile's (UI_TASTE 2026-12-02).
+	# inset (SwatchTextures.TILE_PICTURE_RADIUS), nest inside the tile's (UI_TASTE).
 	var inset := {
 		content_margin_left = PICTURE_INSET,
 		content_margin_right = PICTURE_INSET,
@@ -409,7 +408,7 @@ func _define_flat_buttons() -> void:
 	picture_tile.icon_max_width = 0
 	define_variant_style("SkyTile", "Tile", picture_tile)
 	# A status line under a card's tiles (the Events card's "No bridge on this map"): a caption a
-	# warm step quieter than the field headings over it, which are captions too (critic r3 P3):
+	# warm step quieter than the field headings over it, which are captions too:
 	# the off ink a little toward the raised parchment, 5.6:1 on the card, 4.7 on the pebble.
 	define_variant_style(
 		"CaptionQuiet",
@@ -444,7 +443,7 @@ func _define_flat_buttons() -> void:
 	# pressed state) wears an ink ring INSIDE its edge (picked_inside: 2 px of ink 2 px in, inside
 	# the card's 4 px pad, so a thumbnail never covers it), never a dark fill (the one rule for a
 	# pick of a card or row); focus is the double ring outside it, so a selected card with focus
-	# shows both, apart by their place (UI mix card 2 round 3).
+	# shows both, apart by their place.
 	var card := box(
 		c(ThemeColors.SURFACE),
 		RADIUS_CARD,
@@ -506,8 +505,8 @@ func _define_flat_buttons() -> void:
 
 ## Panels: the default PanelContainer is a sheet (paper: radius 20, padding 24, the rest
 ## shadow; glass: radius 16, the top rim, padding 16). Sheets hold rows, never sheets (S2).
-## A sheet is cream (PANE) on both leaves: a big parchment slab read as khaki, and its own
-## parchment pebbles vanished on it (round 3 critic).
+## A sheet is cream (PANE) on both leaves: a big parchment slab reads as khaki, and its own
+## parchment pebbles vanish on it.
 func _define_panels() -> void:
 	var sheet := box(
 		c(ThemeColors.PANE),
@@ -675,10 +674,10 @@ func _define_drawer() -> void:
 		)
 
 
-## The map tools' floating chrome (card, rail, actions pill, segmented tabs; the 2026-11-16 map
-## building 3 card): three separate paper shapes with the same RADIUS_CARD on every corner, the same
-## pencil edge and the same rest shadow, so no flat edge ever meets a curve. The tabs are a sunken
-## pill track with a SELECTED pill sliding behind the chosen word, as a picked tile reads.
+## The map tools' floating chrome (card, rail, actions pill, segmented tabs): three separate
+## paper shapes with the same RADIUS_CARD on every corner, the same pencil edge and the same
+## rest shadow, so no flat edge ever meets a curve. The tabs are a sunken pill track with a
+## SELECTED pill sliding behind the chosen word, as a picked tile reads.
 func _define_floating_chrome() -> void:
 	var trim: Dictionary = inherit(edge(1, c(ThemeColors.EDGE)), lift())
 	if on_glass:
@@ -873,8 +872,8 @@ func _define_status() -> void:
 		# shadow, so it never reads as a pebble that presses.
 		chip = box(c(ThemeColors.SURFACE_INSET), RADIUS_CHIP, SPACE_3, SPACE_1)
 	define_variant_style("Chip", "PanelContainer", {panel = chip})
-	# The input hint bar's backdrop: the chip with air above and below its key caps (8 px, owner
-	# 2026-11-02: the chip's 4 px read snug on a bar of caps).
+	# The input hint bar's backdrop: the chip with air above and below its key caps (8 px: the
+	# chip's 4 px reads snug on a bar of caps).
 	var hint_backdrop := box(c(ThemeColors.SURFACE), RADIUS_CHIP, SPACE_3, SPACE_2, rim())
 	if not on_glass:
 		var pencil := edge(1, c(ThemeColors.EDGE))

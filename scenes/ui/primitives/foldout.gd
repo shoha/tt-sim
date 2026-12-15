@@ -216,8 +216,8 @@ func _on_animation_finished() -> void:
 
 ## Opened inside a scroll whose view the body runs past, the heading glides to the top of the
 ## view, so the rows it opened show whole rather than the first of them cut by the foot's fade
-## (critic r3 P2: the Sky card's Advanced at 720p showed only Background). A body that fits is
-## left where it is; the scroll's own range stops a heading near the end short of the top.
+## (the Sky card's Advanced at 720p would show only Background). A body that fits is left where
+## it is; the scroll's own range stops a heading near the end short of the top.
 func _bring_into_view() -> void:
 	var scroll := _scroll_parent()
 	if scroll == null or not expanded or not is_visible_in_tree():

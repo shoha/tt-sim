@@ -20,10 +20,10 @@ extends CanvasLayer
 ##   opacity instead.
 ##
 ## The glide is the only loop and stops when the overlay hides (M6). A map load's bar has
-## none: a faint glide over the rest of a determinate bar was tried (2026-10-09) and read as
-## a muddy gray-teal second segment beside the real fill, so a long step shows as a still bar
-## under its caption. The bar's inset track alone is 1.17:1 on the sheet, so the track also
-## carries a 1 px edge in the TRACK role (3:1, C6), drawn over it with the glide.
+## none: a faint glide over the rest of a determinate bar reads as a muddy gray-teal second
+## segment beside the real fill, so a long step shows as a still bar under its caption. The
+## bar's inset track alone is 1.17:1 on the sheet, so the track also carries a 1 px edge in the
+## TRACK role (3:1, C6), drawn over it with the glide.
 ##
 ## A cancelable wait (show_indeterminate(title, true), Root's "Opening a room...") offers a
 ## quiet Cancel after CANCEL_AFTER_S, when the wait has stopped feeling instant; its band is

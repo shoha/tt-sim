@@ -1,7 +1,7 @@
 class_name LandformTerraces
 extends RefCounted
 
-## The Terraces starting landform (P5-2; see StartingLandform and LandformRecipes for the
+## The Terraces starting landform (see StartingLandform and LandformRecipes for the
 ## frame every recipe shares). Two or three tiers (THREE_CHANCE) stepping down across the map
 ## along one of eight headings (a wide map's own axis: terraces_frame): the lowest
 ## terrace is the base ground, each higher one a rounded-corner plateau (corners CORNER_M,
@@ -161,8 +161,8 @@ static func terraces(doc: MapDocument, seed_value: int, biome_id: String) -> Dic
 ## every fall) it jogs JOG_SHARE of `half` (at least JOG_MIN_M) across the heading at every
 ## other step, always away from the axis where the stage stands, and crosses each step square
 ## on within JOG_SQUARE_M of its edge, so its falls step aside down the map instead of
-## standing in one line (round 3, 2026-10-09: seed 5 at 320 ft ran straight up the map over
-## three falls; 2026-10-10: over two at 200 and 250 ft, the bridge in the same line).
+## standing in one line (seed 5 at 320 ft ran straight up the map over three falls, and over
+## two at 200 and 250 ft, the bridge in the same line).
 static func river_line(
 	plateaus: Array[Dictionary],
 	frame: Dictionary,
@@ -205,8 +205,8 @@ static func _wants_extra_step(doc: MapDocument, seed_value: int) -> bool:
 ## along it, and a wide one steps down along `seed_value`'s own axis (LandformGrowth.own_axis:
 ## the river down the steps is what reads from the whole map, so a line, not a heading; a full
 ## turn put seeds 1 and 5's rivers in one line) the way the drawn heading points (heading_of;
-## 2026-10-10: the frame's eight gave seeds 1 and 4 the same 315 at 200 and 250 ft, and their
-## terraces read alike).
+## the frame's eight gave seeds 1 and 4 the same 315 at 200 and 250 ft, and their terraces
+## read alike).
 static func terraces_frame(
 	half: float, rng: RandomNumberGenerator, doc: MapDocument = null, seed_value: int = 0
 ) -> Dictionary:

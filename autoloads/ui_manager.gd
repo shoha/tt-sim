@@ -38,7 +38,7 @@ const TOAST_ERROR := 3
 
 ## Whether the last press came from a pointer (a mouse button or a touch) rather than a key or a
 ## pad (_input). A sheet opened by a pointer press takes its keyboard focus without the ring, which
-## shows on the first key or pad press (SettingsMenu; ui-mix-settings-polish P3-6). True at start:
+## shows on the first key or pad press (SettingsMenu). True at start:
 ## the title is met with the pointer.
 var last_press_pointer := true
 
@@ -80,7 +80,7 @@ func _ready() -> void:
 
 
 ## Pad A accepts and pad B goes back, as Enter and Esc do: Godot's default ui_accept and
-## ui_cancel carry no pad button (theme probe, the Play together card). Added once at start,
+## ui_cancel carry no pad button. Added once at start,
 ## for every device, so every control's Accept and Back take them. Safe to call again.
 static func add_pad_accept_and_back() -> void:
 	for pair: Array in [[&"ui_accept", JOY_BUTTON_A], [&"ui_cancel", JOY_BUTTON_B]]:

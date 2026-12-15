@@ -2,10 +2,9 @@ class_name SessionFile
 extends RefCounted
 
 ## The session file on disk: one folder per hosted session under Paths.SESSIONS_DIR, so the GM
-## can end a session tonight and resume it tomorrow (user decision 2026-10-09; the sketch is
-## docs/plans/2026-10-09-v0.2-evaluation/probes/session_probe.md "Session file sketch").
-## SessionKeeper decides what goes in and when; this class is the files themselves: their
-## shape, the atomic write, and reading them back as files anyone could have edited.
+## can end a session tonight and resume it tomorrow. SessionKeeper decides what goes in and
+## when; this class is the files themselves: their shape, the atomic write, and reading them
+## back as files anyone could have edited.
 ##
 ##   <id>/session.json         the session: its name and times, the GM, the shelf, the table
 ##                             pointer, the players, the party and its grants, and the index

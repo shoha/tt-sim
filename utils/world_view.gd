@@ -5,20 +5,20 @@ extends RefCounted
 ##
 ## The project stretches canvas_items on a 1920x1080 base canvas (aspect expand), so the window
 ## holds a canvas of V = window / (window_scale x Interface size factor) units, 1920x1080 on any
-## 16:9 window at factor 1. The viewport used to be sized in those canvas units (a stretched
-## SubViewportContainer), so the board rendered at 1920x1080 on a 1440p or 4K screen and the canvas
-## enlarged it. Now the viewport is P = V x density pixels, where density is the render pixels per
+## 16:9 window at factor 1. The viewport is not sized in those canvas units (a stretched
+## SubViewportContainer would render the board at 1920x1080 on a 1440p or 4K screen and let the
+## canvas enlarge it). It is P = V x density pixels, where density is the render pixels per
 ## canvas unit: the window's own pixels per unit (window_scale x factor), but never less than the
-## 1080p-class render (a window under 1080p keeps supersampling, as before) and never more than
+## 1080p-class render (a window under 1080p keeps supersampling) and never more than
 ## MAX_OUTPUT_SCALE x factor (a 5K or 8K window renders at 4K and is upscaled by the canvas).
 ##
 ## Everything that reads positions keeps working in canvas units. The viewport's 2D size override
 ## (size_2d_override, with the stretch flag) is V, so Viewport.get_visible_rect(), the mouse
 ## position, Camera3D.unproject_position and project_ray_*, physics picking and the events the
 ## container forwards all stay in canvas units whatever P is (checked by a probe on a 2560x1440
-## window, rendersize 2026-11-09). The one thing that is no longer canvas units is Viewport.size
-## itself: code that wants the screen extent in the units of mouse and unprojected positions must
-## read [method canvas_size], not viewport.size.
+## window). The one thing that is not in canvas units is Viewport.size itself: code that wants
+## the screen extent in the units of mouse and unprojected positions must read
+## [method canvas_size], not viewport.size.
 ##
 ## The container is not stretched: it is P units wide and scaled by V / P so that it covers the
 ## canvas exactly and draws the viewport texture at the window's own pixels.
@@ -56,8 +56,8 @@ static func px_scale_for(pixel_height: float) -> float:
 
 
 ## The screen extent of [param viewport] in the units of mouse and unprojected positions (canvas
-## units): its visible rect, which the 2D size override sets. Use this where code once read
-## viewport.size.
+## units): its visible rect, which the 2D size override sets. Use this where code would
+## otherwise read viewport.size.
 static func canvas_size(viewport: Viewport) -> Vector2:
 	return viewport.get_visible_rect().size
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## (library id, asset id). LibraryRegistry.apply registers each served library's assets (where
 ## the GLB lives, its node, the catalog's sha256 and byte count, whether the library is
 ## official); PaletteLibrary._source_mesh asks for the mesh of any asset the store serves and
-## otherwise loads the built-in palette as it always did.
+## otherwise loads the mesh from the built-in palette.
 ##
 ## Lazy: nothing is read until a mesh is asked for, then the GLB's bytes are read once and
 ## checked (size cap, GlbGuard: container, no external uri, texture sizes from the image headers

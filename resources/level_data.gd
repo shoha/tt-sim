@@ -70,8 +70,8 @@ const DEFAULT_DISPLAY_UNIT_PER_CELL := 5.0
 ## A Look id (or "custom") derived from water.matching_look() every time
 ## to_dict() saves. Kept for older builds that only understand style names,
 ## and to seed water on levels saved before water_overrides existed
-## (see seed_water_from_legacy_style()). Nothing applies this field directly
-## any more -- live water always goes through the full `water` resource via
+## (see seed_water_from_legacy_style()). Nothing applies this field directly:
+## live water always goes through the full `water` resource via
 ## WaterGlbUtils.apply_water_settings(). See WaterPresets.
 @export var water_style: String = "stylized"
 
@@ -96,9 +96,9 @@ const DEFAULT_DISPLAY_UNIT_PER_CELL := 5.0
 ## "foliage_overrides". See resources/foliage_settings.gd.
 @export var foliage: FoliageSettings = FoliageSettings.default()
 
-## Typed visual configuration (sun and shadow today). Replaced the flat
-## sun_overrides dictionary in format version 1; pre-version levels are migrated
-## on load by from_dict(). See resources/visual_settings.gd.
+## Typed visual configuration (sun and shadow). Levels saved before format version 1
+## kept the sun in a flat sun_overrides dictionary; from_dict() migrates them
+## on load. See resources/visual_settings.gd.
 @export var visual_settings: VisualSettings = VisualSettings.default()
 
 ## Scale & Measurement
@@ -453,7 +453,7 @@ static func from_dict(data: Dictionary) -> LevelData:
 	level.foliage = FoliageSettings.from_dict(data.get("foliage_overrides", {}))
 	# Schema migration. A missing format_version means the level predates
 	# versioning, so its sun lives in the legacy flat sun_overrides dictionary.
-	# SunSettings.from_legacy() reproduces the exact light state the old runtime
+	# SunSettings.from_legacy() reproduces the exact light state the pre-versioning runtime
 	# produced -- see tests/unit/test_sun_settings_migration.gd.
 	level.format_version = FORMAT_VERSION
 	if int(data.get("format_version", 0)) >= 1:

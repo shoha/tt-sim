@@ -1,11 +1,10 @@
 class_name VillageFields
 extends RefCounted
 
-## The pure rules of a village's fields (villages phase 3, first slice, topic fields;
-## docs/systems/villages.md section 11). A field is a disc in `Settlement.fields`
-## ({"at": Vector2, "radius", "kind"}) that the Village tool lays round a village's edge, as it lays
-## a plaza. Three kinds, each a few bold painted shapes and a few confident furnishings rather than
-## fine detail:
+## The pure rules of a village's fields (docs/systems/villages.md section 11). A field is a disc
+## in `Settlement.fields` ({"at": Vector2, "radius", "kind"}) that the Village tool lays round a
+## village's edge, as it lays a plaza. Three kinds, each a few bold painted shapes and a few
+## confident furnishings rather than fine detail:
 ##
 ## - crops: a disc of light earth standing rows of real crop plants (VillageCrops: wheat, barley, a
 ##   young crop or a flowering one, neighboring fields in different tones), and a scarecrow
@@ -49,19 +48,19 @@ const KIND_TINTS := {
 	"garden": Color(0.93, 0.6, 0.74),
 }
 ## A click lays a field this wide; the tool's floor and ceiling per kind.
-## A garden of 4.5 m was a speck at home zoom (round 4); 5.5 holds three broad beds.
+## A garden of 4.5 m is a speck at home zoom; 5.5 holds three broad beds.
 const DEFAULT_RADIUS_M := {"crops": 8.0, "orchard": 8.0, "garden": 5.5}
 const MIN_RADIUS_M := {"crops": 4.0, "orchard": 4.0, "garden": 2.5}
 const MAX_RADIUS_M := {"crops": 18.0, "orchard": 16.0, "garden": 8.0}
 
 ## The surfaces each kind paints (palette ids): the ground disc, and the rows or beds over it. A
-## crop field's earth and rows are VillageCrops' (round 5); a garden's beds are the dark peat.
+## crop field's earth and rows are VillageCrops'; a garden's beds are the dark peat.
 const EARTH := "dirt_peat"
 const MEADOW := "grass_meadow"
 ## The ground disc is this much wider than the field (its soft edge is the rest).
 const DISC_FACTOR := 1.05
-## Garden beds: broad (round 4: 0.75 m beds 2.2 m apart with one line of flowers read as thin dark
-## stripes with a few dots, c2_close_garden), each planted in two staggered lines this far apart.
+## Garden beds: broad (0.75 m beds 2.2 m apart with one line of flowers read as thin dark
+## stripes with a few dots), each planted in two staggered lines this far apart.
 const BED_PITCH_M := 2.8
 const BED_RADIUS_M := 1.0
 const FLOWER_LINE_M := 0.8
@@ -69,13 +68,13 @@ const FLOWER_SCALE := Vector2(1.2, 1.5)
 const SECONDS := 1.2
 ## Orchard trees (core library ids): this far apart, nudged by up to this, at this scale.
 ## Palette ids of the core library's grassland meadow biome (every one served by the default
-## palette root; probed 2026-10-31).
+## palette root).
 const ORCHARD_TREES: Array[String] = [
 	"grassland_meadow_summer_s1/Tree_Broadleaf_v0",
 	"grassland_meadow_summer_s1/Tree_Oak_v0",
 	"grassland_meadow_summer_s1/Tree_Oak_v1",
 ]
-## 3.4 m: at 4.6 an orchard of 6 m held one tree (fields round 3, c_close_orchard); now seven.
+## 3.4 m: at 4.6 an orchard of 6 m holds one tree; at 3.4 it holds seven.
 const TREE_PITCH_M := 3.4
 const TREE_JITTER_M := 0.5
 const TREE_SCALE := Vector2(0.42, 0.55)
@@ -102,10 +101,9 @@ const HEDGE_STEP_M := 1.25
 const HEDGE_OUT_M := 0.4
 const HEDGE_SCALE := Vector2(0.7, 0.95)
 const HEDGE_GATE := 0.5
-## The kinds a hedgerow encloses. Round 4 probed two ways to make a field read at home zoom: this
-## hedge (a1_home_hedge: an enclosed parcel, the boldest shape on the board) and a calm cleared
-## margin past the rim (a2_home_fringe: no visible change, the meadow's yellow is paint). The hedge
-## won; the margin was dropped.
+## The kinds a hedgerow encloses. A hedge makes a field read at home zoom as an enclosed parcel,
+## the boldest shape on the board; a cleared margin past the rim shows no visible change, since
+## the meadow's yellow is paint.
 const HEDGE_KINDS: Array[String] = ["crops"]
 ## Orchard alleys: mown green strips between the tree rows (this brush radius), and blossom
 ## mounds round each trunk (this many, this far out), so the kind reads as tended rows of fruit
@@ -116,7 +114,7 @@ const BLOSSOM: Array[String] = [
 	"grassland_meadow_summer_s1/Flower_BloomMound_v0_grassland_meadow",
 	"grassland_meadow_summer_s1/Flower_BloomMound_v1_grassland_meadow",
 ]
-## Past the canopy's edge: at 0.9 m the canopies hid it from the board's camera (round 4).
+## Past the canopy's edge: at 0.9 m the canopies hide it from the board's camera.
 const BLOSSOM_COUNT := 4
 const BLOSSOM_OUT_M := 1.6
 

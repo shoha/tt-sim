@@ -100,7 +100,7 @@ static func is_quarantined(path: String) -> bool:
 ## True when `path` is a place this class may write to: absolute, inside the user data folder,
 ## no `..`, not empty (LibraryPaths.resolve). A relative or empty path resolves against the
 ## working directory, which in a developer run is the project itself: a recursive delete of one
-## emptied a whole worktree (2026-10-24; docs/systems/library.md "Destructive operations").
+## emptied a whole worktree (docs/systems/library.md "Destructive operations").
 static func is_safe_path(path: String) -> bool:
 	return LibraryPaths.verify(path) == ""
 

@@ -1,7 +1,7 @@
 class_name DesignerSeasonEdits
 extends RefCounted
 
-## The season edits of the biome designer (step S9, design doc 2.6.5 and 4.4): which seasons the
+## The season edits of the biome designer (design doc 2.6.5 and 4.4): which seasons the
 ## biome has, and what each one changes (BiomeSeasons says how the compiler reads them). Commands
 ## on a BiomeDesignerModel, static over it like DesignerBiomeEdits, each one undoable step:
 ##

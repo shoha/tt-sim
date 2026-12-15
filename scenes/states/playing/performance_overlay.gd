@@ -203,20 +203,17 @@ func _get_render_cpu_ms() -> float:
 	return RenderingServer.viewport_get_measured_render_time_cpu(viewport_rid)
 
 
-## Render-thread GPU time for the 3D game-world SubViewport. A prior version
-## of this file deliberately skipped this query, citing a known Godot
-## limitation that it always returns 0.0 on Metal (the M1 Air's backend)
-## because Metal's tile-based renderer reorders GPU commands in a way that
-## breaks Godot's timestamp-based measurement -- see
-## https://github.com/godotengine/godot/issues/102968. That bug report is
-## Metal-specific, so it is now logged on the assumption it works correctly
-## on this rig's Windows/Vulkan backend. NOT yet empirically confirmed
-## nonzero here: --headless does not run a real render pass at all (a
-## synthetic-scene probe showed VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME == 0
-## and even the already-trusted CPU counterpart,
-## viewport_get_measured_render_time_cpu(), also reads 0.0 headlessly), so
-## this can only be confirmed in a real windowed session -- verify the first
-## few logged rows are nonzero once this is run outside --headless.
+## Render-thread GPU time for the 3D game-world SubViewport. Godot has a known limitation
+## that this query always returns 0.0 on Metal (the M1 Air's backend), because Metal's
+## tile-based renderer reorders GPU commands in a way that breaks Godot's timestamp-based
+## measurement -- see https://github.com/godotengine/godot/issues/102968. That bug report is
+## Metal-specific, so the value is logged on the assumption it works correctly on this
+## rig's Windows/Vulkan backend. NOT empirically confirmed nonzero here: --headless does not
+## run a real render pass at all (a synthetic-scene probe showed
+## VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME == 0 and even the already-trusted CPU counterpart,
+## viewport_get_measured_render_time_cpu(), also reads 0.0 headlessly), so this can only be
+## confirmed in a real windowed session -- verify the first few logged rows are nonzero
+## outside --headless.
 func _get_render_gpu_ms() -> float:
 	var viewport_rid := _game_map.world_viewport.get_viewport_rid()
 	return RenderingServer.viewport_get_measured_render_time_gpu(viewport_rid)

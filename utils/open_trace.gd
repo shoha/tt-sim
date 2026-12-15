@@ -1,7 +1,7 @@
 class_name OpenTrace
 extends RefCounted
 
-## The first open of a new map as a player makes it, timed (card coldopen, 2026-11-09): the
+## The first open of a new map as a player makes it, timed: the
 ## title's New map opens the dialog, the player looks for DIALOG_S and presses Create with a given
 ## spec, and the trace records BootTrace marks (the open path marks its stages: "dialog: ...",
 ## "authoring: ...", "open: ...", "load: ...") and every frame until the loading sheet drops, the

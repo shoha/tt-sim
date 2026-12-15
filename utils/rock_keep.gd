@@ -1,14 +1,13 @@
 class_name RockKeep
 extends RefCounted
 
-## Rocks survive terrain changes (P3-7, the user's decision of 2026-09-27). While a sculpt
-## stroke runs, the per-frame snap tilts rocks with the moving ground; the regeneration at
-## the stroke's end used to remove every rock the new ground's rules no longer allow there
-## (slope, cliff, scree, footing, relations). Tilted rocks breaking up the edge of a height
-## jump read well, so rocks are no longer removed by a terrain change: every rock-role
-## instance (ScatterGround.ROLE_ROCK: boulders, rocks, stones; not logs, which are deadwood
-## and would bridge a drop) drawn when the stroke ends that the regeneration would remove
-## becomes a placed prop in the same history entry. Nothing is added: an instance the new
+## Rocks survive terrain changes. While a sculpt stroke runs, the per-frame snap tilts rocks
+## with the moving ground; the regeneration at the stroke's end would remove every rock the new
+## ground's rules no longer allow there (slope, cliff, scree, footing, relations). Tilted rocks
+## breaking up the edge of a height jump read well, so a terrain change removes no rock: every
+## rock-role instance (ScatterGround.ROLE_ROCK: boulders, rocks, stones; not logs, which are
+## deadwood and would bridge a drop) drawn when the stroke ends that the regeneration would
+## remove becomes a placed prop in the same history entry. Nothing is added: an instance the new
 ## ground newly allows follows the normal rules, and only survivors are kept.
 ##
 ## Why props. Generation is a pure function of the document, so a kept rock has to be stored
@@ -29,7 +28,7 @@ extends RefCounted
 ## sticks straight out of a sheer face; bedded with the footing rule on its own tilted base
 ## (GroundSnap.bed_under over its footprint), so none floats and none is buried in a face.
 ##
-## Duplicates (blockers). A later regeneration must not grow a generated instance inside a
+## Duplicates (blockers). A subsequent regeneration must not grow a generated instance inside a
 ## kept rock (a second stroke that brings the ground back would otherwise recreate the
 ## boulder beside its kept copy). blockers() lists every rock-role prop as (x, z, footprint
 ## radius), and ScatterGenerator skips rock, tree and shrub candidates inside one. A
@@ -38,7 +37,7 @@ extends RefCounted
 ## The steepest a kept (or snapped) rock stands, radians off vertical: 55 degrees. Tier
 ## faces read about 63 to 66 degrees; rocks leaning back 10 degrees from them sit on the face
 ## instead of pointing out of it, and a hill flank (under 45) keeps its full tilt. Judged by
-## eye at the game camera (P3-7 rocks-survive renders).
+## eye at the game camera.
 const MAX_TILT_RAD := 0.9599310885968813
 ## A prop's footprint: this share of its widest dimension (also what props are picked by,
 ## PropRows.pick_radius).
@@ -165,7 +164,7 @@ static func removed_keys(
 	return removed_join(jobs, sides)
 
 
-## removed_keys() as a group task that waits for nothing (card noblock6-fix): item 2k generates
+## removed_keys() as a group task that waits for nothing: item 2k generates
 ## job k's biome on `before`, 2k + 1 on `after`, and the item that finishes last joins them, so
 ## the group is complete only once the answer is in. Returns {"group": the group id, or -1 when
 ## no biome has a rock species, "result": {}}; once the group is complete, result holds
@@ -176,10 +175,10 @@ static func removed_keys(
 ## Why no item waits. The items are low priority, and a pool has few low-priority slots (one on
 ## a 4-thread pool, CI's runners; 7 on 24 threads, at the default ratio 0.3): a pool task that
 ## waited for this group would hold a slot the group's items queue for, and on one slot it never
-## returns (noblock6 did that and hung CI's live tests, measured with
-## threading/worker_pool/max_threads=4). On one slot the items run one after another, as the
-## serial loop did; with more they overlap (the rock wait after a river on the 320 ft hilltop,
-## 24 threads: about 100 frames serial, 60 in the group; noblock6's bench).
+## returns (such a wait hangs a live test run with threading/worker_pool/max_threads=4). On one
+## slot the items run one after another, as the serial loop does; with more they overlap (the
+## rock wait after a river on the 320 ft hilltop, 24 threads: about 100 frames serial, 60 in the
+## group).
 static func start_removed(
 	before: MapDocument,
 	after: MapDocument,

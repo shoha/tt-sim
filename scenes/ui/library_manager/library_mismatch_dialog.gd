@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The question a map asks when it names a collection this game lacks or has at another major
 ## version (MapLibraryGate.ask_dialog). A UIManager choice dialog, dressed for the player who has
-## to fix it (owner decisions 2026-10-25, review UX-7):
+## to fix it (UX-7, docs/systems/library.md):
 ##
 ##   - one plain sentence per collection (MapLibraries.describe), and its link when the map's
 ##     record or the installed copy has one (a button that opens it, so the player does not copy
@@ -12,8 +12,8 @@ extends RefCounted
 ##     as the manager (LibraryImportFlow); a successful install ends the dialog with
 ##     MapLibraryGate.RETRY and the gate checks the map again;
 ##   - Manage collections, which opens the manager OVER THE SCRIM (after this dialog has left:
-##     opened while it was still on screen, the manager borrowed its scrim and lost it when the
-##     dialog faded, and showed over a live title);
+##     opened while it was still on screen, the manager would borrow its scrim and lose it when
+##     the dialog faded, and show over a live title);
 ##   - Open without those collections, and Cancel (also Escape).
 ##
 ## ask() is a coroutine: it returns when the dialog is gone.

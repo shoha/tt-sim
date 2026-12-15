@@ -30,7 +30,7 @@ const IDLE_POLL_S := 0.25
 ## Seconds after start() before the first bake, so a screen's entrance animation runs alone.
 var start_delay_s: float = 1.5
 ## Seconds with no input (mouse, keys, pads) before each bake starts. A bake still holds the main
-## thread for up to about half a second at two points (measured 2026-12-01 on the title: the
+## thread for up to about half a second at two points (measured on the title: the
 ## map joining its stage, one synchronous block of up to 457 ms, and a first dressed frame of up
 ## to 429 ms), so it runs while nobody is moving the pointer or typing, when a held frame on a
 ## still screen cannot be seen.

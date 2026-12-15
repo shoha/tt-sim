@@ -7,7 +7,7 @@ class_name SteamNetConfig
 ## map took 51 s to reach a client. Global config values do reach SteamMultiplayerPeer
 ## connections, and in practice SendRateMin is the rate Steam sends at: raising only
 ## SendRateMax to 4 MB/s changed nothing (51 s), raising both to 4 MB/s brought the map
-## in 3.4 s (tests/net/steam_map_download.gd, two accounts on one machine, 2026-10-09).
+## in 3.4 s (tests/net/steam_map_download.gd, two accounts on one machine).
 ## A rate above a player's real uplink makes Steam overrun it and lose packets, so the
 ## floor stays at a rate most home uplinks carry (8 Mbit/s) and the ceiling leaves room
 ## should Steam's estimate ever grow past it.

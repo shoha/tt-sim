@@ -1,11 +1,11 @@
 class_name UiMotion
 extends RefCounted
 
-## The one place UI motion is decided (docs/UI_TASTE.md M1-M6, 2026-11-15 section): the
-## duration bands, the easing, the stagger, the Reduce motion switch, and shared tween helpers
-## for the UI primitives. Constants.ANIM_* are aliases of the tokens here, so a number is
-## defined once. Every caller owns one Tween member and passes it in, so a new animation always
-## replaces the previous one and nothing accumulates.
+## The one place UI motion is decided (docs/UI_TASTE.md M1-M6): the duration bands, the easing,
+## the stagger, the Reduce motion switch, and shared tween helpers for the UI primitives.
+## Constants.ANIM_* are aliases of the tokens here, so a number is defined once. Every caller
+## owns one Tween member and passes it in, so a new animation always replaces the previous one
+## and nothing accumulates.
 ##
 ## The principles, which tests/unit/test_ui_motion.gd holds:
 ## - Duration bands: feedback (hover, press) 90 to 120 ms, panels and menus 160 to 240 ms,

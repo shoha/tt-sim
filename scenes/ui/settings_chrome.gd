@@ -61,8 +61,8 @@ func _build_foot_room() -> void:
 	box.move_child(_foot_room, footer.get_index())
 
 
-## Keeps a card's top under the band at every window height (ui-mix-polish r3: the fixed geometry
-## of r2 held at 720p and 1080p only). Where the foot of the full list, at the top of its scroll,
+## Keeps a card's top under the band at every window height (a fixed geometry would hold at 720p
+## and 1080p only). Where the foot of the full list, at the top of its scroll,
 ## would fall in the gap between two cards or less than FOOT_MIN_SHOWN into a card, the list ends
 ## FOOT_CUT into the card above instead (foot_trim). It reads local places that the room under the
 ## list never moves (the footer's, the list's top), so a read never sees its own change.
@@ -148,8 +148,8 @@ func refresh() -> void:
 
 ## Whether a shown card of the visible tab ends below the list's foot: the content's height from its
 ## cards' own places in the list, less the scroll, against the list's height. Local places, not
-## global rects or the scroll bar: those lag a layout or follow the sheet's open animation (r2
-## showed More below on Interface's three cards, r3 on Sound under the pill strip, look A).
+## global rects or the scroll bar: those lag a layout or follow the sheet's open animation, and
+## would show More below on Interface's three cards, or on Sound under the pill strip.
 func more_below() -> bool:
 	return content_below(_current())
 
@@ -235,14 +235,14 @@ func _update_more() -> void:
 	_more.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 	var wanted := 1.0 if on else 0.0
 	# A fade already heading there runs on: the list redraws every frame while the sheet opens, and
-	# a tween restarted each frame never takes a step (r4).
+	# a tween restarted each frame never takes a step.
 	var fading := _tween != null and _tween.is_running()
 	if fading and is_equal_approx(_more_goal, wanted):
 		return
 	# A fade heading the other way stops, even when the pebble still stands where it is wanted: a
 	# sheet opened onto Sound reads "below" while its list is 0 px tall, starts the fade in, then
-	# reads "nothing below" in the same frame at alpha 0. Skipping that read left the fade running to
-	# 1 with nothing below (r4b; the board shots' "more below false, alpha 1.00").
+	# reads "nothing below" in the same frame at alpha 0. Skipping that read would leave the fade
+	# running to 1 with nothing below.
 	if fading:
 		_tween.kill()
 	_more_goal = wanted

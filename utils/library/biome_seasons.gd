@@ -1,7 +1,7 @@
 class_name BiomeSeasons
 extends RefCounted
 
-## Per-season overrides of a biome-def (design doc 2.6.5, step S9). A season is one palette
+## Per-season overrides of a biome-def (design doc 2.6.5). A season is one palette
 ## biome (`<biome>_<season>_s<seed>`); this module turns the biome-def into the def of ONE season
 ## before the compiler reads it, so BiomeCompiler needs no season code of its own.
 ##
@@ -23,8 +23,8 @@ extends RefCounted
 ## the season's) multiplies every rule of the class the same way (a class budget multiplier).
 ##
 ## effective() returns the very `def` it was given when nothing applies to the season, so a biome
-## without seasons' overrides, rule seasons or density scale compiles byte for byte as before.
-## Pure: no files, no scene tree.
+## without seasons' overrides, rule seasons or density scale compiles byte for byte from its own
+## def. Pure: no files, no scene tree.
 
 
 ## The biome-def as season `season_id` sees it (`def` itself when nothing applies).

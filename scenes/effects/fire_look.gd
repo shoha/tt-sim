@@ -1,8 +1,7 @@
 class_name FireLook
 extends RefCounted
 
-## The look of persistent ground fire (design: docs/plans/2026-10-11-fire-features/design.md
-## section 4; the production port: production.md): FireField owns placement, chunks and the
+## The look of persistent ground fire: FireField owns placement, chunks and the
 ## budget; this owns the meshes and the materials, the fire book's loading and binding, how a
 ## block's plan becomes MultiMesh instances, and the ground's glow binding.
 ##
@@ -77,18 +76,17 @@ const SPARK_RISE_M := 1.8
 const SPARK_DRIFT_M := 0.45
 const SPARK_WOBBLE_M := 0.08
 ## The lights' color: the flames' gold body as a light (sRGB), a little softer, so it warms
-## the ground and the trees round the fire without dyeing them orange (painted tongues' light, as
-## the owner saw it in card look-fire's films).
+## the ground and the trees round the fire without dyeing them orange (painted tongues' light).
 const LIGHT_COLOR := Color(1.0, 0.6, 0.26)
 ## A light's energy over the largest clusters, and the share it keeps over the smallest (by
-## the cluster's size against LIGHT_FULL_SIZE square meters of flame, FireClusters). (The F3
-## probe found energy 3 invisible against the dusk ambient; 2 read as nothing and 6 as very
-## little at the home zoom in this card's first rounds, since most of it falls on dark char.
-## With FireLights' broad flat falloff, 6 washed the burn warm in the dark probe. Under the
-## game's outdoor_night preset, 8 warmed the ash and logs only a little and 14 warms the ash,
-## logs and stumps across the burn with no blown patch; the burnt bark itself, linear albedo
-## about 0.035, stays dark either way. Round 5's steeper falloff, FireLights.DECAY 0.75, takes
-## 18 for the same light within 4 m; round 6's short lights, range 8 and decay 1.4, keep 18.)
+## the cluster's size against LIGHT_FULL_SIZE square meters of flame, FireClusters). (Measured
+## in the dusk and dark probes: energy 3 is invisible against the dusk ambient; 2 reads as
+## nothing and 6 as very little at the home zoom, since most of it falls on dark char. With
+## FireLights' broad flat falloff, 6 washes the burn warm in the dark probe. Under the game's
+## outdoor_night preset, 8 warms the ash and logs only a little and 14 warms the ash, logs and
+## stumps across the burn with no blown patch; the burnt bark itself, linear albedo about
+## 0.035, stays dark either way. With FireLights.DECAY 0.75 the steeper falloff takes 18 for
+## the same light within 4 m, and the short lights, range 8 and decay 1.4, keep 18.)
 const LIGHT_ENERGY := 18.0
 const LIGHT_SMALL := 0.6
 const LIGHT_FULL_SIZE := 60.0

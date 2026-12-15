@@ -1,15 +1,15 @@
 class_name PlayHud
 extends Control
 
-## The play screen's chrome in the UI mix (card 5, board item 78 "Good: build it"): single
-## parchment pebbles at the edges and the players' plates, no belt, no sunflower at rest.
+## The play screen's chrome: single parchment pebbles at the edges and the players' plates, no
+## belt, no sunflower at rest.
 ##
 ## Model. Top left, the map name pebble (it opens the in-play room under it; Tab does too) and
 ## under it the PlayPlates column. Top right, the time pebble ("Afternoon, clear sky"): the GM's
 ## opens the Visuals under it (its chevron says so); a player's is state, its tooltip says who set
-## it. Left of the GM's time pebble, the Visuals' other sections as small pebbles (board item 112,
-## "C": icons at rest, the open or focused one wears its word; the time pebble is Sun); the time
-## words give way before that row meets the map's name. The camera compass stands under the time
+## it. Left of the GM's time pebble, the Visuals' other sections as small pebbles (icons at rest,
+## the open or focused one wears its word; the time pebble is Sun); the time words give way
+## before that row meets the map's name. The camera compass stands under the time
 ## pebble (CameraCompass.SHELF_GROUP). Bottom center,
 ## Tokens (the GM adds a token), Measure, Settings and, for the GM, Events (fire and collapse);
 ## bottom right, Leave (the pause sheet). The HUD only lays out and reports presses; the gameplay
@@ -24,7 +24,7 @@ signal settings_pressed
 signal events_pressed
 signal leave_pressed
 
-## The mix's edge room and the gap between pebbles (plan section 0).
+## The edge room and the gap between pebbles.
 const EDGE := 16.0
 const GAP := 8.0
 const NAME_MAX := 320.0
@@ -33,7 +33,7 @@ const TIME_MAX := 300.0
 const TIME_MIN := 120.0
 ## The bottom row's pebbles share one width, the widest word's.
 const ACTION_MIN := 120.0
-## The Events card's width (the pane's own room in the old drawer, 318, and the card's pads).
+## The Events card's width (the pane's own room, 318, and the card's pads).
 const EVENTS_W := 334.0
 
 var plates: PlayPlates
@@ -50,13 +50,13 @@ var events_card: PanelContainer
 ## The Events card's padded body, where the gameplay menu puts the pane.
 var events_body: MarginContainer
 ## The keyboard-focused section's word, a chip under its pebble and outside the row's layout, so
-## Tab never moves the row (critic r6 P3: the focused pebble widened and the row shifted 80 px).
+## Tab never moves the row (a focused pebble that widened would shift the row 80 px).
 var focus_word: PanelContainer
 
 var _left: VBoxContainer
 var _actions: HBoxContainer
 var _can_set_time := false
-## The Visuals' sections as small pebbles left of the time pebble (board item 112, "C"), by id.
+## The Visuals' sections as small pebbles left of the time pebble, by id.
 var _sections: HBoxContainer
 var _section_pebbles: Dictionary = {}
 var _picked_section: StringName = &""
@@ -86,7 +86,7 @@ func _init() -> void:
 	time_pebble = _pebble("TimePebble", "", "sun", time_pressed)
 	time_pebble.max_width = TIME_MAX
 	time_pebble.chevron = true
-	# Down at rest too: the Visuals hang under the pebble (round 7, ruling 9).
+	# Down at rest too: the Visuals hang under the pebble.
 	time_pebble.chevron_down = true
 	add_child(time_pebble)
 	_actions = HBoxContainer.new()
@@ -111,7 +111,7 @@ func _init() -> void:
 	events_card.visible = false
 	add_child(events_card)
 	# The PlayCard's own 16 px pad, as the room and Visuals cards stand their content in (the
-	# critic's P2-b: the tiles ran 4 px from the card's edge).
+	# tiles would otherwise run 4 px from the card's edge).
 	events_body = MarginContainer.new()
 	events_body.name = "EventsBody"
 	events_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,8 +167,8 @@ func set_picked(pebble: Pebble, picked: bool) -> void:
 	pebble.kind = Pebble.Kind.PICKED if picked else Pebble.Kind.QUIET
 
 
-## The plate column steps out while the room card stands over it (the critic's P2-c: the card's
-## foot cut a plate through its name), and back when the card goes. Idempotent.
+## The plate column steps out while the room card stands over it (the card's foot would cut a
+## plate through its name), and back when the card goes. Idempotent.
 func fade_plates(out: bool) -> void:
 	var target := 0.0 if out else 1.0
 	if is_equal_approx(plates.modulate.a, target) and _plates_fade == null:
@@ -245,10 +245,10 @@ func settle() -> void:
 
 
 ## A section pebble is its icon alone: open, it reads picked and the card's heading under it names
-## the section, so a click never widens it (critic r3 P2, the clicked icon jumped about 80 px).
-## Under keyboard focus its word stands in a chip under it (focus_word), never in the pebble, so
-## Tab never moves the row either (r6 P3). A click's focus is hidden focus, which has_focus(true)
-## does not count.
+## the section, so a click never widens it (a clicked icon would jump about 80 px). Under
+## keyboard focus its word stands in a chip under it (focus_word), never in the pebble, so Tab
+## never moves the row either. A click's focus is hidden focus, which has_focus(true) does not
+## count.
 func _word_section(_id: StringName) -> void:
 	_focused_section = null
 	for key: StringName in _section_pebbles:

@@ -3,16 +3,15 @@ extends RefCounted
 
 ## Room for the shadow and the focus ring of a button inside a container that clips.
 ##
-## ROOT CAUSE of the clipped button shadows (owner, 2026-10-25: Verify in the collections
-## detail panel lost its shadow on the left; "it happens in other places too"): the theme draws a
-## raised button with a StyleBoxFlat shadow (paper: size 10, offset 0,4; a Card lifts to 18, 8)
-## and a focus ring 4 px outside it (8 on glass, with its halo), and all of that lies OUTSIDE the
-## button's rect. A ScrollContainer (also any control with clip_contents or clip_children, which
-## ScrollFade sets) clips its children to its own rect, and a container with no margin puts its
-## first and last row, and every row at its left and right edge, flush with that rect, so the
-## part of the shadow that falls outside is cut. The theme already did it for two grids (the
-## CardGrid and LibraryGrid variants carry margins); every other scroll that hosts buttons did
-## not. This class is the cure in ONE place, and the audit that finds the rest:
+## Why button shadows clip: the theme draws a raised button with a StyleBoxFlat shadow (paper:
+## size 10, offset 0,4; a Card lifts to 18, 8) and a focus ring 4 px outside it, and all of
+## that lies OUTSIDE the button's rect. A ScrollContainer (also any control with clip_contents
+## or clip_children, which ScrollFade sets) clips its children to its own rect, and a container
+## with no margin puts its first and last row, and every row at its left and right edge, flush
+## with that rect, so the part of the shadow that falls outside is cut. The theme gives two
+## grids margins of their own (the CardGrid and LibraryGrid variants); every other scroll that
+## hosts buttons needs them from here. This class is the cure in ONE place, and the audit that
+## finds the rest:
 ##
 ##   ShadowGutter.wrap(scroll, kind)   gives a ScrollContainer content margins of the kind's room
 ##                                     (RING for rows whose only overhang is the focus ring,
@@ -32,8 +31,8 @@ extends RefCounted
 enum Kind { RING, GLASS_RING, BUTTON, CARD }
 
 ## The focus ring: the mix's offset double ring (FocusRingStyle) reaches 4 px outside a button
-## on both leaves (the glass halo that made it 8 went with the plum glass). The GLASS_RING kind
-## stays so the glass callers keep their own room should the leaves part again.
+## on both leaves. The GLASS_RING kind is kept apart so the glass callers keep their own room
+## should the leaves part.
 const RING_PX := 4
 const GLASS_RING_PX := 4
 ## A raised button (Secondary, Primary, Danger, Framed): shadow size 10, dropped 4. Left and

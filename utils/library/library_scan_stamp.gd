@@ -2,8 +2,8 @@ class_name LibraryScanStamp
 extends RefCounted
 
 ## What LibraryRegistry keeps of a scanned folder beside its read, so a later reader can use the
-## scan instead of reading the folder again (LibraryRegistry.scanned; card quote-perf: the host's
-## transfer quote read core-sized text again for about 150 ms of main-thread time a pass).
+## scan instead of reading the folder again (LibraryRegistry.scanned: reading core-sized text
+## again costs about 150 ms of main-thread time a pass).
 ##
 ## A scan records each file's size and a stamp: the modified times of the files a library is
 ## edited through (library.json, the catalog and the biome-defs, a stat each, about 27 us on

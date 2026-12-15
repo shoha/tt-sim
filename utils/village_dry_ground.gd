@@ -1,8 +1,8 @@
 class_name VillageDryGround
 extends RefCounted
 
-## Keeps a village's houses and props on dry ground and off its bridges (villages phase 3, topic
-## bridges round 2; docs/systems/villages.md section 12). Pure: the document in, filtered lists out.
+## Keeps a village's houses and props on dry ground and off its bridges
+## (docs/systems/villages.md section 12). Pure: the document in, filtered lists out.
 ##
 ## The model. A street's lots come from procgen's row plan (`ProcgenRow.plan`, through
 ## `WallGeometry.row_plan`), which knows nothing of water, so a street drawn over a river put houses
@@ -37,8 +37,8 @@ const CORRIDOR_SIDE_M := 0.5
 ## landings.
 const CORRIDOR_END_M := 2.0
 ## A prop keeps further off a crossing than a house front does (meters, each side and past each
-## anchor): a crate stack beside a landing still crowded the deck's end at CORRIDOR_SIDE_M and
-## CORRIDOR_END_M (bridges_look2 f_town_open).
+## anchor): a crate stack beside a landing crowds the deck's end at CORRIDOR_SIDE_M and
+## CORRIDOR_END_M.
 const PROP_SIDE_M := 1.0
 const PROP_END_M := 3.0
 ## A prop is tested for water at its center and a ring of points this far past its drawn radius

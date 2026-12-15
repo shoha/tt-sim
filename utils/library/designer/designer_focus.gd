@@ -1,7 +1,7 @@
 class_name DesignerFocus
 extends RefCounted
 
-## "Show only this rule" in the biome designer (step S9): hides the scatter nodes of every asset
+## "Show only this rule" in the biome designer: hides the scatter nodes of every asset
 ## the chosen rule does not place, so one rule's plants can be judged alone on the proving ground.
 ## It only toggles `visible` of the scatter's MultiMesh nodes (settled and growing); no row, no
 ## cell and no picking changes, and clearing the focus shows everything again. Nodes made by a

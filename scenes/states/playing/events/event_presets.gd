@@ -26,7 +26,7 @@ const IGNITE_LABEL := IgniteMode.IGNITE_TEXT
 ## The Drop bridge tile's tooltip while the map has no bridge to drop.
 const NO_BRIDGE_TOOLTIP := "No bridge stands on this map. Lay one with the Bridge brush first."
 ## The Drop bridge glyph, on its tile and in its toasts: two arch-bridge blocks split at the
-## crown, the right one tipped down (the owner's pick, board item 147).
+## crown, the right one tipped down.
 const DROP_BRIDGE_ICON := "bridge-broken-a"
 
 static var _presets: Array[ToolDescriptor] = []

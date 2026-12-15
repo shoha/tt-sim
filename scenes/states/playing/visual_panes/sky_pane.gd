@@ -71,15 +71,15 @@ func _build() -> void:
 	# Not "Sky" again under the heading: the tiles pick the picture overhead.
 	_sky_field = _add_tile_field(SKY_FIELD, [])
 	# Nine shown tiles as three even rows of three, tall enough that each sky's picture fills the top
-	# half: with the picture inset (PaintedThemeKit.PICTURE_INSET, ui-play-polish-3) five no longer
-	# fit their words and the row fell to four, Night alone on a third line.
+	# half: with the picture inset (PaintedThemeKit.PICTURE_INSET) five would not fit their words
+	# and the row would fall to four, Night alone on a third line.
 	_sky_field.tiles.tile_min_size = SKY_TILE_SIZE
 	_sky_field.tiles.columns = 3
 	for spec in SKY_TILES:
 		var key: String = spec[0]
 		var painted: Texture2D = null
 		if EnvironmentPresets.SKY_PRESETS.has(key):
-			# Rounded, nested inside the tile's own corners (UI_TASTE 2026-12-02).
+			# Rounded, nested inside the tile's own corners (UI_TASTE).
 			painted = SwatchTextures.sky_tile(key)
 		var tile := _sky_field.tiles.add_tile(
 			StringName(key),
@@ -89,7 +89,7 @@ func _build() -> void:
 			painted
 		)
 		# The sky is its own picture: the Tile's ink tint turned every one near-black. It fills the
-		# tile above its word at its own 2:1 aspect, not the Tile's 24 px glyph cap (r6 P2): the
+		# tile above its word at its own 2:1 aspect, not the Tile's 24 px glyph cap: the
 		# SkyTile variation lifts the cap.
 		if painted:
 			TileRow.untint(tile)
@@ -116,7 +116,7 @@ func _build() -> void:
 	_preset_row = _add_row("Look", 0.0, 1.0, 1.0, 0.0, {"show_slider": false})
 	_preset_dropdown = OptionButton.new()
 	# Sized to the pane, not to its longest preset: fitted, "Outdoor Day" and its swatch
-	# widened the whole pane 14 px past the drawer's margin at 720p (2026-10-10 round 2).
+	# widened the whole pane 14 px past the drawer's margin at 720p.
 	_preset_dropdown.fit_to_longest_item = false
 	_preset_dropdown.clip_text = true
 	_preset_dropdown.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

@@ -165,7 +165,7 @@ const SKY_PRESETS = {
 ## own azimuth is ADDED to the sun's and this half turn closes the gap. The sun
 ## light's toward-sun vector was read back as (sin az, sin el, cos az) in world
 ## space, so azimuth az means "the sun sits at +Z rotated az about Y".
-## Calibrated live on 2026-09-16 in two steps: clear_day (sky azimuth 179.3, sun at
+## Calibrated live in two steps: clear_day (sky azimuth 179.3, sun at
 ## 143 and 323 degrees) fixed the half turn, then sunset (sky azimuth 270.7, where
 ## adding and subtracting the sky azimuth differ by 181 degrees) fixed the sign:
 ## with the sun off, the boulder's sky-lit side matched its sun-lit side at sun
@@ -175,7 +175,7 @@ const SKY_YAW_OFFSET_DEG := 180.0
 
 ## Built-in environment presets
 ## Each preset overrides only the properties it needs to change from defaults.
-## Presets now use the full range of properties including sky, fog details,
+## Presets use the full range of properties including sky, fog details,
 ## tonemap, glow, and post-processing effects where appropriate.
 const PRESETS = {
 	# ========== OUTDOOR PRESETS ==========
@@ -228,9 +228,9 @@ const PRESETS = {
 		"glow_intensity": 0.5,
 		"glow_strength": 1.1,
 		"glow_bloom": 0.1,
-		# The wash scaled as hell's, to the old glow's on a map without fire, and a lower HDR
-		# threshold so the fire-lit ground blooms round the flames as in round 6's look: the
-		# burning sunset keeps round 6's one blooming mass (card fire-prod-c5d).
+		# The wash scaled as hell's, to Godot's glow on a map without fire, and a lower HDR
+		# threshold so the fire-lit ground blooms round the flames: the burning sunset keeps
+		# one blooming mass.
 		"glow_bloom_scale": 0.4,
 		"glow_hdr_threshold": 0.8,
 	},
@@ -409,7 +409,7 @@ const PRESETS = {
 		"glow_strength": 1.2,
 		"glow_bloom": 0.15,
 		# The wide, additive glow's wash is stronger and grayer per unit of bloom (EnvironmentGlow):
-		# 0.38 matches the old glow's red wash on a map without fire (card fire-prod-c5c).
+		# 0.38 matches the red wash of Godot's own glow on a map without fire.
 		"glow_bloom_scale": 0.38,
 	},
 	"ethereal":
@@ -430,7 +430,7 @@ const PRESETS = {
 		"glow_strength": 1.3,
 		"glow_bloom": 0.2,
 		# Scaled as hell's (else the wash turns the frame milky gray-green, the pond loses its
-		# blue): 0.31 matches the old glow on a map without fire (card fire-prod-c5c).
+		# blue): 0.31 matches Godot's glow on a map without fire.
 		"glow_bloom_scale": 0.31,
 	},
 	"arctic":

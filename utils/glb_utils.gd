@@ -42,12 +42,12 @@ const COLLISION_SUFFIXES := [
 # Matching Godot's own importer: only the "*only" variants strip the mesh, while
 # -col/-convcol/-trimesh add collision to a mesh that STAYS VISIBLE.
 #
-# Listed explicitly rather than sniffed via suffix.contains("only"), which was wrong in
+# Listed explicitly rather than sniffed via suffix.contains("only"), which is wrong in
 # both directions: "-convco" is our own short form for "-convcolonly" and contains no
-# "only", so it was treated as keeps-visual; and -col/-convcol/-trimesh were hidden even
-# though they are the convention's keep-the-mesh variants. That second half silently
-# blanked any map whose terrain object simply happened to be named "<something>-col" --
-# it exported fine and then rendered as nothing.
+# "only", so it would be treated as keeps-visual; and -col/-convcol/-trimesh would be hidden
+# even though they are the convention's keep-the-mesh variants. That second half would
+# silently blank any map whose terrain object simply happened to be named "<something>-col"
+# -- it exports fine and then renders as nothing.
 const COLLISION_ONLY_SUFFIXES := ["-convcolonly", "-convco", "-colonly"]
 
 # Suffixes that build a convex shape rather than a trimesh one.

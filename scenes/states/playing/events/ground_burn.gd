@@ -49,8 +49,8 @@ const CHAR_OUT_S := Vector2(-0.2, 0.6)
 ## Held past the event's end until the change lands (FireSweep.end_at), the char drifts toward
 ## the landed ash's warm gray: this share of the way at most, over ASHEN_S from the end, so a
 ## long path's board is not a still dark strip for seconds and the char hands over to a near
-## color (card F6c; at 0.5 a 50 m path's char went from 63,56,50 to 84,75,65 by the end of its
-## hold against the landed ash's 143,119,101, too little to read as change).
+## color (at 0.5 a 50 m path's char goes from 63,56,50 to 84,75,65 by the end of its hold
+## against the landed ash's 143,119,101, too little to read as change).
 const ASHEN := 0.7
 const ASHEN_S := 3.0
 const SHADER := preload("res://shaders/ground_burn.gdshader")

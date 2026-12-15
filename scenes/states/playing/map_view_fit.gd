@@ -29,8 +29,8 @@ const ZOOM_FIT_MARGIN := 1.08
 ## Height the zoom-out fit leaves room for above the ground: the tallest palette trees.
 const CONTENT_HEIGHT_M := 12.0
 
-## A/B switch (render jobs; ships true): false gives the valley air the whole ground range again,
-## carved water beds included (the rule before card valley-air-range).
+## A/B switch (render jobs; ships true): false gives the valley air the whole ground range,
+## carved water beds included.
 static var air_skips_water := true
 ## Debug switch (render jobs; ships true): false holds the valley air at the range it last took,
 ## so a film can tell the air's retint from the ground's own change.
@@ -136,7 +136,7 @@ func refit(eased := false) -> void:
 	)
 
 
-## The valley air's relief (0 to 1; PainterScene.air_relief, card valley-air-calm) over the air
+## The valley air's relief (0 to 1; PainterScene.air_relief) over the air
 ## range [param air] (world): how far the typical dry ground sits above the lowest ground, from the
 ## authored terrain's grid (GroundGrid.relief_lows). 1 (the full air) for a map without a grid.
 func air_relief(air: Vector2) -> float:

@@ -5,8 +5,8 @@ extends HFlowContainer
 ## the ground, cliff, scree, water bed and shore surfaces (the palette's surfaces by role, "the
 ## game's choice" for none), the accents as chips with a "+" to add one, the path surfaces the
 ## same way, and the ground look, which opens in the ground look editor (DesignerLookEditor).
-## "Applies to" says where an edit lands (step S9): every season, or one season only, in which case
-## the pickers show that season's ground and write its overrides (DesignerSeasonEdits), and a
+## "Applies to" says where an edit lands: every season, or one season only, in which case the
+## pickers show that season's ground and write its overrides (DesignerSeasonEdits), and a
 ## picker left at "Same as every season" has none. Ground edits rebuild the proving ground's
 ## terrain (the session reopens the map), so they are slower than a rule edit.
 

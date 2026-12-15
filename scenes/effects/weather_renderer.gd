@@ -141,7 +141,7 @@ func is_falling() -> bool:
 ## It renders the meshes under it from above whenever it moves (it follows the camera); in the
 ## frame a map first draws, that render compiled pipelines on the main thread, at draw time: 3 in
 ## a new map's first view, 7 in a played map's. The same heightfield added seconds later compiled
-## none, so it met surfaces whose pipelines were not compiled yet (inferred: card firstview,
+## none, so it met surfaces whose pipelines were not compiled yet (inferred;
 ## docs/PERFORMANCE.md "The first view's draw-time compiles").
 func _sync_rain_collision() -> void:
 	if is_falling():

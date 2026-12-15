@@ -33,7 +33,7 @@ const ENCLOSED_KEEP_RINGS_GARMENT := 1
 const COVER_KEEP_RINGS := 1
 ## Meters per step of the layer stack a part is drawn toward the camera (avatar_figure.gdshaderinc
 ## cloth_lead; the step is _rank, 0 the skin): an outer layer wins depth ties with what a pose
-## pushes a few millimeters through it. In close-ups of punch poses (2026-12-12) it took the boot
+## pushes a few millimeters through it. In close-ups of punch poses it takes the boot
 ## specks behind a striding robe's calves, trews specks at the smock's hem and a boot toe, with
 ## no cloth drawn over a forearm across the chest. A recipe's "cloth_lead" overrides it (probes).
 const CLOTH_LEAD := 0.006

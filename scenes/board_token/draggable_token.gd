@@ -5,7 +5,8 @@ extends Draggable3D
 
 ## Adds drag-and-drop functionality to a token's RigidBody3D
 ## Handles visual feedback during dragging (drop indicators, lean effects, settle animations)
-## This is a pure interaction component - it has no knowledge of game entity data
+## It holds no game entity data. It depends on the UIManager (input hints), the AudioManager
+## (pickup, drop and whoosh sounds) and the NetworkManager (drag locks and synced movement).
 ##
 ## Expected hierarchy:
 ## DraggableToken (this)

@@ -1,12 +1,12 @@
 class_name PlayPlatesModel
 extends RefCounted
 
-## The play HUD's plates as plain data (UI mix card 5): one plate per player at the table, each
+## The play HUD's plates as plain data: one plate per player at the table, each
 ## holding the tokens that player controls by a CONTROL grant, then one Unowned plate for the tokens
 ## no player controls. Pure functions over the roster's rows, so the grouping is unit-tested.
 ##
 ## Model. The rows are TokenRosterModel.rows() as this peer sees them (a player's rows already
-## leave out what the GM hid, G14; the GM's rows carry "hidden"). The players are
+## leave out what the GM hid, docs/UI_TASTE.md G14; the GM's rows carry "hidden"). The players are
 ## RoomModel.players() ({"id", "name", "gm", "you"}, session ids). `owners` maps a token's network
 ## id to the session ids that control it (GameState's CONTROL grants read through the session's
 ## peer ids, on any peer);

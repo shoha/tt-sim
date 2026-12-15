@@ -1,7 +1,7 @@
 class_name SettingsLayout
 extends RefCounted
 
-## Lays the Settings menu out as the mix's cards (UI mix card 3), per SettingsSpec, around the
+## Lays the Settings menu out as the mix's cards, per SettingsSpec, around the
 ## rows settings_menu.tscn declares. The scene's eight tabs become the mix's six: Audio is Sound,
 ## Graphics is Display and takes the Grid rows, Updates joins About, and the Interface tab is made
 ## from three Graphics rows. Each row then stands on its own SettingCard: the row's label is the
@@ -18,7 +18,7 @@ extends RefCounted
 ## mention the words in their sentence.
 
 const NO_RESULTS := "No settings match. Try fewer or different words."
-## Names of the scene's old captions and rules, replaced by the cards' sentences.
+## Names of the scene's captions and rules, which the cards' sentences replace.
 const RETIRED := [
 	"GridInfo", "NetworkInfo", "P2PDescription", "PrereleasesDescription", "HSeparator",
 	"HSeparator2", "HSeparator2a",
@@ -214,8 +214,8 @@ func _sync_block(entry: Dictionary) -> void:
 	(entry.block as Control).visible = bool(entry.match) and (entry.row as Control).visible
 
 
-## Frees the scene's old captions and rules in `content` (before any merge, whose name clashes
-## would rename them).
+## Frees the scene's captions and rules (RETIRED) in `content` (before any merge, whose name
+## clashes would rename them).
 static func _retire(content: Node) -> void:
 	if content == null:
 		return
@@ -434,7 +434,7 @@ func _auto_at(option: OptionButton) -> Callable:
 
 ## The value word while Auto is the choice, or "" for the knob's percent. Render scale's Auto draws
 ## the screen's own pixels (the full render from 1080p up, the window's size below it), so its
-## word is "Native": a percent under 100 would read as a lowered setting (ui-mix-settings r4).
+## word is "Native": a percent under 100 would read as a lowered setting.
 static func _auto_word(option: OptionButton) -> String:
 	return "Native" if String(option.name) == "RenderScaleOption" else ""
 

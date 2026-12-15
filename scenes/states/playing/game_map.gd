@@ -102,8 +102,8 @@ static func compute_aspect_corrected_size(
 ## every bit as much as the press. Godot's Slider clears its drag grab only when
 ## its own gui_input() sees the button-up (scene/gui/slider.cpp), so a release
 ## consumed out here leaves the slider tracking the pointer with the button up,
-## until something else happens to drop the viewport's mouse focus. That was the
-## Visuals drawer's stuck sliders while Aim Sun was on.
+## until something else happens to drop the viewport's mouse focus: the Visuals drawer's
+## sliders would stick while Aim Sun is on.
 ##
 ## [param tool_is_dragging] is the one exception: a drag that began out on the
 ## 3D view owns the whole gesture and still needs its release, even if the
@@ -284,9 +284,9 @@ func _input(event: InputEvent) -> void:
 			# panel it mirrors is on screen. Deliberately unmodified rather than
 			# Shift+digit: a bare digit is the fastest thing to hit while watching the
 			# overlay, and gating on the overlay already keeps it out of the way the rest
-			# of the time. (The validation bridge's _inject_key() does parse chords such
-			# as "Shift+1", so a modifier combo would be drivable -- that is no longer the
-			# reason.) A convenience, not a workaround: these checkboxes are also clickable
+			# of the time. (The validation bridge's _inject_key() parses chords such
+			# as "Shift+1", so a modifier combo would be drivable too.) A convenience, not a
+			# workaround: these checkboxes are also clickable
 			# through the validation bridge's click_control -- see
 			# DebugRenderToggles.toggle_by_index().
 			if (
@@ -664,7 +664,6 @@ func get_level_play_controller() -> LevelPlayController:
 
 ## Create and configure DebugRenderToggles (the F3 overlay's checkbox panel:
 ## foliage visibility and per-category (tree/grass/map) shadow toggles).
-## Replaces the old undiscoverable F4 foliage-visibility hotkey outright.
 func setup_debug_render_toggles() -> void:
 	if _debug_render_toggles:
 		return
@@ -720,7 +719,7 @@ func reset_grid_state() -> void:
 ## Water (`has_water`: the map has water surfaces, WaterSurface): the drag cursor also hits
 ## water surfaces (the pointer over a river is on its surface), and the resolver applies
 ## the float rule (WaterSurface.landing_below). On a Blender map with water the resolver
-## only answers over water and leaves the cursor-hit height everywhere else, as before.
+## only answers over water and leaves the cursor-hit height everywhere else.
 func set_ground_terrain(terrain: AuthoredTerrain, has_water: bool = false) -> void:
 	_ground_terrain = terrain
 	_has_water = has_water

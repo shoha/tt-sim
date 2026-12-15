@@ -9,8 +9,7 @@ extends RefCounted
 ## (MOODS), or a mix of two while the light changes. Two looks mix in OKLCH (mix_looks): the
 ## lightness and the chroma run straight across, so no mix grays, and every stop's hue turns
 ## round the circle the same way (hue_route), so the top and the horizon never pass through
-## opposite hues. The painted scenery (a sun, clouds, hills, poplars) was retired by the
-## UI_TASTE verdict of 2026-10-10: until the UI's painterly side is revisited, the screens
+## opposite hues. There is no painted scenery (a sun, clouds, hills, poplars): the screens
 ## outside play stand on solid color and subtle gradients.
 
 ## A mood: its sky's three stops (sRGB paint values as the shader's vec3, not theme roles: the
@@ -20,9 +19,8 @@ extends RefCounted
 ## the three on one smooth curve in OKLCH (uniforms, color_at), so the middle stop shapes the
 ## gradient without a seam at it. Every mood is light enough all the way down for ink words
 ## (the title's wordmark, its labeled tools and its section headings stand on the sky) to keep
-## 4.5:1 (ink_reads_on; the darkest, dusk's top and night's, about 4.9 and 4.7:1). The mix's ink
-## (2026-11-30) is a step lighter than the plum ink these moods were tuned for, so dusk's and
-## night's tops rose a step to keep it.
+## 4.5:1 (ink_reads_on; the darkest, dusk's top and night's, about 4.9 and 4.7:1). The ink is a
+## step lighter than plum, so dusk's and night's tops are lifted a step to keep it.
 const MOODS: Array[Dictionary] = [
 	{  # Morning: clear blue through a lavender blush to a warm cream horizon.
 		"sky_top": Vector3(0.55, 0.79, 0.94),

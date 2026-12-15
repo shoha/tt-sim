@@ -9,8 +9,7 @@ extends ViewMode
 ## back over the canopies, and the keys and edge pan in the holder's turned frame.
 ##
 ## CameraController owns one and forwards to it; CameraView (yaw and pitch) reaches it through the
-## controller. Moved out of CameraController unchanged (card streetseam, 2026-11-02): see
-## docs/CONVENTIONS.md "Camera System" for the model.
+## controller. See docs/CONVENTIONS.md "Camera System" for the model.
 
 ## Extra margin as a fraction of the map size on each side of the pan bounds.
 const MAP_BOUNDS_MARGIN_FACTOR := 0.15
@@ -213,12 +212,11 @@ func update_camera_offset() -> void:
 ## Pull the near plane back behind the camera (a negative near; the camera itself stays
 ## put) until the bottom corners' ray origins, which lie on it, stand CANOPY_CLEARANCE above
 ## the highest ground. Every canopy on screen then lies in front of it at every zoom, so none
-## is sliced or culled: the scene-near plane used to cut the trees at the bottom of the frame
-## flat (at the home zoom a 15 m pine there vanished whole) and, closer in, slice canopies
-## open. Unlike backing the camera off, this leaves everything that measures from the camera
-## as it was: exponential fog, the sun's shadow distance and cascades, measured unchanged at
-## the home zoom (Polish, 2026-10-05). Below the home zoom the canopy fade (CanopyFade)
-## reveals the ground instead.
+## is sliced or culled: a scene-near plane cuts the trees at the bottom of the frame flat (at
+## the home zoom a 15 m pine there vanishes whole) and, closer in, slices canopies open.
+## Unlike backing the camera off, this leaves everything that measures from the camera as it
+## is: exponential fog, the sun's shadow distance and cascades, measured unchanged at the home
+## zoom. Below the home zoom the canopy fade (CanopyFade) reveals the ground instead.
 func _hold_near_plane_over_canopies(camera_node: Camera3D, vp_size: Vector2) -> void:
 	var back := camera_node.global_basis.z.normalized()
 	var hold := near_plane_hold(

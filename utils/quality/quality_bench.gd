@@ -349,7 +349,7 @@ func _assemble() -> void:
 		_covered = true
 		# Uncapped as well: the cover's 240 fps cap sleeps between frames, and on Windows a window
 		# that is not in front sleeps in 15.6 ms steps, so the GPU idled at 200 to 600 MHz and read
-		# 35 % slow (exported first launch, card autoquality). Put back in _restore().
+		# 35 % slow (measured on an exported first launch). Put back in _restore().
 		_saved_max_fps = Engine.max_fps
 		Engine.max_fps = 0
 

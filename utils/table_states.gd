@@ -2,9 +2,9 @@ class_name TableStates
 extends RefCounted
 
 ## Per-map session state: what a session did to each map it set out, kept so that returning
-## to a map restores it (docs/plans/2026-10-09-v0.2-evaluation/design/flow_recommendation_v2.md,
-## "The model"). A map is a template, a level folder nothing in a session changes unless the GM
-## picks Save into map; this is the session's side of it, by shelf key (SessionChannel.ref_key()).
+## to a map restores it. A map is a template, a level folder nothing in a session changes unless
+## the GM picks Save into map; this is the session's side of it, by shelf key
+## (SessionChannel.ref_key()).
 ## Host only (TableMover owns one). The session file keeps each entry as plain data
 ## (to_data(), from_data(); SessionKeeper writes it), so a resumed session has it again.
 ##

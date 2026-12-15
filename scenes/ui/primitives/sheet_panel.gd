@@ -1,7 +1,7 @@
 class_name SheetPanel
 extends PanelContainer
 
-## The sheet that stops play (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): settings,
+## The sheet that stops play (docs/THEME_GUIDE.md "UI Primitives"): settings,
 ## dialogs, the desk's panels. Cream on both leaves, 32 px in (the SheetPanel variation), its
 ## header a 32 px heading (Title) over an optional 14 px caption, and an optional close X at the
 ## right, a PebbleGhost (the quiet control, never bare). The body below takes the screen's rows.

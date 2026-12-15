@@ -6,10 +6,9 @@ extends RefCounted
 ## including the client download path) and authoring mode (AuthoringController), so the
 ## author sees exactly the nodes a player's load builds.
 ##
-## Extracted from LevelPlayLoader, which used to own all of this through its
-## LevelPlayController back-reference. The context a load needs (the SceneTree to wait
-## frames on, the level's light scale and foliage overrides, a "was this load superseded"
-## check) is plain fields here, so an owner without a LevelPlayController can use it.
+## The context a load needs (the SceneTree to wait frames on, the level's light scale and
+## foliage overrides, a "was this load superseded" check) is plain fields here, not a
+## LevelPlayController back-reference, so an owner without a LevelPlayController can use it.
 ##
 ## One instance per load: set the fields, await load_async() or build_async(), read
 ## `document` afterwards. install() is static and does the scene-side half.
@@ -25,11 +24,11 @@ const FRAME_BUDGET_USEC: int = 8000
 ## Blender world to take ambient light from, and with the bare PROPERTY_DEFAULTS they read
 ## darker and more olive than a Blender-made map. A sky-tinted fill, a little stronger than
 ## the default, lifts shadows toward blue and freshens the palette greens; a brighter
-## neutral fill was tried and made the ground flatter and more khaki. Judged at the game
-## camera beside the river level (2026-09-26). The backdrop past the map (where the ground
-## skirt fades out) is a soft blue-gray haze in the same family as that fill: chosen over the
-## default 0.3 gray, a warm paper, a dark slate and a moss green from zoomed-out renders
-## (T7); it reads as mist around a diorama instead of a void.
+## neutral fill makes the ground flatter and more khaki. Judged at the game camera beside the
+## river level. The backdrop past the map (where the ground skirt fades out) is a soft
+## blue-gray haze in the same family as that fill: chosen over the default 0.3 gray, a warm
+## paper, a dark slate and a moss green from zoomed-out renders; it reads as mist around a
+## diorama instead of a void.
 const AUTHORED_MAP_LIGHTING := {
 	"tt_ambient_light_color": [0.5, 0.58, 0.72],
 	"tt_ambient_light_energy": 0.75,
@@ -46,9 +45,9 @@ const TERRA_SESSION := "res://utils/terraform/terra_session.gd"
 const TERRA_BRIDGE := "res://utils/terraform/terra_bridge.gd"
 const TERRA_WALL_SYNC := "res://utils/terraform/terra_wall_sync.gd"
 
-## False starts a load's ground-layer prebake where the terrain is built (as card sysbake did)
-## instead of as soon as the document is read, and a new map's at the build instead of before its
-## recipe: the performance harness's in-run A/B switch (perfaudit_system.gd `prebake`).
+## False starts a load's ground-layer prebake where the terrain is built instead of as soon as
+## the document is read, and a new map's at the build instead of before its recipe: the
+## performance harness's in-run A/B switch (perfaudit_system.gd `prebake`).
 static var early_prebake: bool = true
 
 var tree: SceneTree = null
@@ -144,8 +143,7 @@ func load_async(glb_path: String, document_path: String) -> Node3D:
 		else:
 			if glb_path == "" and early_prebake:
 				# The ground layers' maps start baking now, ahead of the library gate and the
-				# adaptation (card authbake); _create_authored_root_async asks again for a document
-				# they changed.
+				# adaptation; _create_authored_root_async asks again for a document they changed.
 				SurfaceStore.prebake(AuthoredTerrain.layer_surfaces(document))
 			# The libraries the map names against the ones served (MapLibraryGate): renamed
 			# ids, a missing library asked about, never a quiet substitution.
@@ -352,7 +350,7 @@ static func add_fire_field(root: Node3D, doc: MapDocument) -> FireField:
 ## found by path (TERRA_CORE, TERRA_SESSION) to keep them out of the start-up script graph.
 ## Before the attach the walls' pads are mirrored into the section (TerraWallSync.mirror, outside
 ## any history): a map whose walls were made with the switch off opens on the pads a wall edit
-## makes (card terraform-p2-gaps), here and on a late joiner alike.
+## makes, here and on a late joiner alike.
 static func add_terra_session(root: Node3D, doc: MapDocument) -> Node:
 	if doc == null or doc.terra == null:
 		return null
@@ -406,7 +404,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# (GlbUtils.threaded_loads_safe).
 	var threaded := GlbUtils.threaded_loads_safe()
 	# The ground layers' library surface maps bake on the prebake lane meanwhile (a cold cache
-	# baked them in AuthoredTerrain.create's frame: 2.4 to 2.9 s, perfaudit sysopen); the load
+	# baked them in AuthoredTerrain.create's frame: 2.4 to 2.9 s); the load
 	# waits for them, and only for them (pictures a panel queued behind them bake on).
 	var layers := AuthoredTerrain.layer_surfaces(doc)
 	SurfaceStore.prebake(layers)
@@ -459,14 +457,14 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	BootTrace.mark("load: ground created")
 	var chunk_cells := TerrainMeshBuilder.chunk_cells(doc)
 	# Under the core's switch the displaced grid draws the ground from the settled derive's tiles
-	# (GroundGrid; card terraform-p3-grid) once its Painted stages are on (the rule fields): no
-	# chunk is built. Without them (a refused plan) the chunks build as they do with the switch off.
+	# (GroundGrid) once its Painted stages are on (the rule fields): no chunk is built. Without
+	# them (a refused plan) the chunks build as they do with the switch off.
 	if session != null and GroundGrid.enabled and session.call("set_painted"):
 		GroundGrid.attach(terrain, session.call("settled_derive"))
 		session.call("take_fields_changed")
 		chunk_cells.clear()
-		# The wet dressing from the derive's wet stage from now on (TerraBridge.land_wet; card
-		# terraform-p3-shore-and-rock): the load's GDScript dressing gives way to the ground table's.
+		# The wet dressing comes from the derive's wet stage (TerraBridge.land_wet): the load's
+		# GDScript dressing gives way to the ground table's.
 		bridge.call("land_wet")
 	var next := 0
 	while next < chunk_cells.size():
@@ -782,7 +780,7 @@ static func install(
 	# Foliage AA, camera bounds, debug toggles.
 	game_map.notify_map_loaded()
 	# An authored map's ground may rise above Y = 0 (sculpted): keep the camera's near plane
-	# above it. A Blender map leaves the camera as it always was.
+	# above it. A Blender map leaves the camera as it is.
 	var terrain := map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
 	if terrain:
 		game_map.set_ground_top(terrain.world_height_range().y)

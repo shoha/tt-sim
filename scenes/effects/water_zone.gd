@@ -9,8 +9,7 @@ extends Area3D
 ##
 ## Detects tokens (RigidBody3D on collision layer 2, see board_token_factory.gd)
 ## entering/exiting the water's footprint and drives the splash/ripple/submersion
-## interactions -- see the design spec
-## (docs/superpowers/specs/2026-08-15-water-token-interaction-design.md).
+## interactions.
 
 const TOKEN_COLLISION_LAYER_MASK := 2
 const SUBMERSION_DEPTH := 4.0  # how far below the surface the detection box reaches
@@ -33,9 +32,9 @@ var _leaving_tree := false
 ## `-water` mesh is a single plane spanning the map's whole footprint -- the visible
 ## river or lake is simply wherever the terrain dips under that plane. A box centered
 ## on the surface therefore also swallows the dry banks standing above it: on the river
-## map (banks at y = 0, water plane at y = -0.59) the earlier symmetric +/-2.0 band put
-## every token inside the zone from the moment the level loaded, so no token ever
-## crossed the boundary and neither the splash nor the ripple ever fired. Anything
+## map (banks at y = 0, water plane at y = -0.59) a symmetric +/-2.0 band would put
+## every token inside the zone from the moment the level loaded, so no token would ever
+## cross the boundary and neither the splash nor the ripple would fire. Anything
 ## below the surface within the footprint is under water; anything above it is on dry
 ## land. SUBMERSION_DEPTH bounds how far down that claim reaches, so a water plane
 ## suspended over a valley does not claim tokens on the valley floor far beneath it.
@@ -152,7 +151,7 @@ func release_bodies() -> void:
 
 
 ## Sinks or raises the visuals of the DraggableToken that owns `body`, if it has one. Named by
-## method, not by class: the token's script stays off the start-up graph (perf audit boot2).
+## method, not by class: the token's script stays off the start-up graph.
 func _set_submerged(body: Node3D, submerged: bool) -> void:
 	var token := body.get_parent()
 	if token != null and token.has_method(&"set_submerged"):

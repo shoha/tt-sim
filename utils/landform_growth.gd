@@ -1,7 +1,7 @@
 class_name LandformGrowth
 extends RefCounted
 
-## Big and long maps (2026-10-09). The recipes compose one place on the square of a map's
+## Big and long maps. The recipes compose one place on the square of a map's
 ## shorter side, sized for maps up to 250 ft (NewMap.RECOMMENDED_MAX_FT). A map past that, or
 ## one longer than it is wide, has room for more, and without more it reads as that one
 ## composition padded with plain forest, the same features at every size. room() says how
@@ -21,9 +21,9 @@ extends RefCounted
 ## (a small pond with an open shore), a meadow (a clearing in the forest) or a knoll (a
 ## rounded hill, wooded round its foot, its crown open). Open ground, theirs and the recipe's
 ## own ("open": a hill's upper slopes, a lake's shore, a valley's floor), is opened in the
-## cover and painted with the biome's meadow surface: the 2026-10-09 look found that from the
-## whole-map view the trees hide a big map's relief, so what reads is water and bright open
-## ground, which is why tarns and meadows are drawn far more often than knolls. Each is
+## cover and painted with the biome's meadow surface: from the whole-map view the trees hide a
+## big map's relief, so what reads is water and bright open ground, which is why tarns and
+## meadows are drawn far more often than knolls. Each is
 ## placed by a seeded search (LandformPlacement.find_spot) that keeps it clear of the stage,
 ## the water, the crossings, the recipe's own features ("keepout") and the other extras, on
 ## ground flat enough to stand on, and scores the rest so the feature belongs to the place
@@ -44,7 +44,7 @@ const LONG_FULL_ASPECT := 2.0
 ## A map at least this much longer than wide is long: its linear landforms run along it.
 const LONG_ASPECT := 1.2
 ## At full room the first extra always comes and a second this often (both scaled by the room
-## below it; 0.7 until the 2026-10-09 round 2 look, where one extra often read as none).
+## below it; a lower chance made one extra often read as none).
 const SECOND_EXTRA_CHANCE := 0.85
 const TARN := "tarn"
 const KNOLL := "knoll"
@@ -52,7 +52,7 @@ const MEADOW := "meadow"
 ## Each landform's palette of extras and their draw weights: a lake's map wants a meadow or a
 ## hill more than another pond, a hill's map a tarn at its foot. Knolls are drawn least: under
 ## the forest a knoll reads only by its open crown, and two hills on a hilltop map read as the
-## same map again (round 2 look, 2026-10-09).
+## same map again.
 const PALETTES := {
 	"valley": {TARN: 0.4, MEADOW: 0.4, KNOLL: 0.2},
 	"hilltop": {TARN: 0.5, MEADOW: 0.42, KNOLL: 0.08},
@@ -81,8 +81,8 @@ const TARN_OPEN_SHARE := 1.8
 const KNOLL_HEIGHT_M := 3.0
 const KNOLL_WARP := 0.2
 ## A knoll's crown stays open (and painted, LandformPlacement.paint_open) over this share of
-## its radius, so the hill reads as a green dome above the trees round its foot (0.6 until
-## the round 2 look, where the trees closed over it).
+## its radius, so the hill reads as a green dome above the trees round its foot (a smaller
+## share lets the trees close over it).
 const KNOLL_OPEN_SHARE := 0.95
 ## A map whose shorter side is at least this (meters; 200 ft is 60.96) is wide (is_wide).
 const WIDE_FROM_M := 60.0
@@ -90,14 +90,14 @@ const WIDE_FROM_M := 60.0
 ## turns (the golden ratio's fraction, a low-discrepancy step) of the way round, so a random
 ## seed's heading is as even as a draw and seeds close in number stand far apart (any five in
 ## a row 52 degrees or more on a full turn, six 32), where the frame's eight headings gave
-## seeds 1, 4 and 7 the same 315 in every landform (2026-10-10).
+## seeds 1, 4 and 7 the same 315 in every landform.
 const WIDE_TURN := 0.6180339887498949
 ## The scene camera's back axis rises this much per meter (game_map.tscn, 21.6 degrees of
 ## pitch), so a line's slope on screen, measured from across the view, is this share of its
 ## slope on the ground: lines within 45 degrees of across the view all show within 20 degrees
 ## of level. own_axis spreads a line's axis evenly as the camera sees it, since spread evenly
 ## on the ground the Valley's seeds 1, 3, 4 and 6 at 250 ft all ran within 25 degrees of level
-## on screen and read alike (2026-10-10).
+## on screen and read alike.
 const VIEW_RISE := 0.36812454
 ## The clear ground the search keeps round the stage and a crossing, and between extras.
 const STAGE_CLEAR_M := 8.0

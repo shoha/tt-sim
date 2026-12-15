@@ -58,7 +58,7 @@ static func default() -> SunSettings:
 ## were "mode" and "time_of_day".
 ##
 ## Appearance-preserving by construction: direction, color, and energy come from
-## the same DefaultSun keyframe lerp the old runtime used, and the three shadow
+## the same DefaultSun keyframe lerp the pre-version-1 runtime used, and the three shadow
 ## fields keep their SunSettings defaults, which are the values that were in
 ## effect when shadows were hardcoded. See
 ## tests/unit/test_sun_settings_migration.gd for the proof.

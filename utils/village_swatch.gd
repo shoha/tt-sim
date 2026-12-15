@@ -182,7 +182,7 @@ static func _layer_color(layer: Dictionary, uv: Vector2) -> Color:
 	return layer["color"] if band % 2 == 0 else layer["alt"]
 
 
-## The picture on a field-kind tile (topic fields) at `size` pixels: the same meadow and disc as a
+## The picture on a field-kind tile at `size` pixels: the same meadow and disc as a
 ## character's vignette, the disc painted as the kind lays it: tilled earth with gold rows (crops),
 ## warm grass with round fruit trees (orchard), grass with two flowering beds (garden).
 static func field_texture(kind: String, size: int) -> Texture2D:

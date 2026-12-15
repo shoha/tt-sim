@@ -21,7 +21,7 @@ extends Node
 ##            Then it waits
 ##            for the engine's background compiles to drain (_drained): the specialized
 ##            pipelines those draws ask for compile on the WorkerThreadPool afterwards, and a map
-##            opened before they are done froze for 3.8 to 4.1 s (card firstlaunch2).
+##            opened before they are done freezes for 3.8 to 4.1 s.
 ## The bar is weighted by phase (PHASE_WEIGHTS) and the line under it says what is going on
 ## (status_for): shaders started, then the group of samples (the ground, water, plants,
 ## buildings) being gathered and compiled with a count, then the first frame.
@@ -446,7 +446,7 @@ func _start_draw() -> void:
 		push_warning("GraphicsWarmup: sample %s has no geometry; skipped" % sample_name)
 	_warmer = PipelineWarmer.new()
 	_viewport.add_child(_warmer)
-	# The ground look's 2D bakes draw in viewports of their own format (card viewdraw).
+	# The ground look's 2D bakes draw in viewports of their own format.
 	add_child(GroundLookBake.warm_viewport())
 	# The ground clipmap's strip bake draws chunks with the bake shaders in 3D viewports of their
 	# own: one viewport per shader and pass, drawn a frame apart (_process).
@@ -471,8 +471,8 @@ func _start_draw() -> void:
 ## Whether the engine's background pipeline compiles have drained. The specialized variants of
 ## the pipelines DRAW drew compile on the WorkerThreadPool after the draw (94 of them on a true
 ## first launch), and the first thing on the main thread that waits for one of the pool's tasks
-## waits behind all of them: a map opened at the hand-over froze for 3.8 to 4.1 s, and freeing
-## the samples' materials there did the same (card firstlaunch2). No monitor counts what is still
+## waits behind all of them: a map opened at the hand-over freezes for 3.8 to 4.1 s, and freeing
+## the samples' materials there does the same. No monitor counts what is still
 ## queued (the compile counters move when a compile is asked for), so a probe task is posted
 ## behind them, a frame after the last draw; the pool runs tasks in the order posted, so the
 ## probe has run once the pool has taken every compile ahead of it; DRAIN_SETTLE_MS later a second
@@ -530,10 +530,10 @@ func _finish() -> void:
 			]
 		)
 	)
-	# Freeing a sample's material here waited for the pipelines the engine was still
+	# Freeing a sample's material here would wait for the pipelines the engine is still
 	# specializing in the background: a 3.8 s frozen frame at the hand-over to the title on a
-	# cold cache (perf audit S6). The session keeps them (GraphicsWarmup.keep_materials) and
-	# Root releases them on its way out; only the geometry goes now.
+	# cold cache. The session keeps them (GraphicsWarmup.keep_materials) and
+	# Root releases them on its way out; only the geometry goes here.
 	GraphicsWarmup.keep_materials(_samples)
 	for strip in _strips:
 		if is_instance_valid(strip):

@@ -2,8 +2,7 @@ class_name TableMover
 extends Node
 
 ## Moving the table between the session's maps, and what each map keeps of the session
-## (Root's helper; docs/plans/2026-10-09-v0.2-evaluation/design/flow_recommendation_v2.md,
-## "The model" and "The flow" 4). A map is a template: nothing a session does changes its level
+## (Root's helper). A map is a template: nothing a session does changes its level
 ## folder unless the GM picks Save into map. What the session did to a map (its tokens, its
 ## look, live terrain edits) stays with the session in `states` (TableStates) and comes back
 ## when the map is set out again, from the room (set_out()) or by moving the table. The
@@ -325,7 +324,7 @@ func _leave_table(choice: Choice) -> bool:
 	var edits: Variant = _controller.live_edits
 	if is_instance_valid(edits) and edits.sends and not edits.editor.is_stroking():
 		# The editor's work lands over frames first, so changes()' send_now() finishes nothing
-		# on the main thread (card terraform-p2-noblock2).
+		# on the main thread.
 		await edits.editor.presses.settle_async(get_tree())
 		if level != _controller.active_level_data:
 			return false
@@ -520,8 +519,8 @@ func _settled_document() -> MapDocument:
 	if not is_instance_valid(edits) or not edits.sends:
 		return null
 	var editor: RefCounted = edits.editor
-	# With the core on the work lands over frames, never a main-thread wait (card
-	# terraform-p2-noblock2; GroundPresses.settle_async).
+	# With the core on the work lands over frames, never a main-thread wait
+	# (GroundPresses.settle_async).
 	await editor.presses.settle_async(get_tree())
 	while is_instance_valid(editor.scatter) and editor.scatter.is_regenerating():
 		await get_tree().process_frame

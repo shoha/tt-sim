@@ -1,7 +1,7 @@
 class_name DesignerCompareOverlay
 extends Control
 
-## The A/B view's divider (step S9), laid over the map window of the designer: a vertical line
+## The A/B view's divider, laid over the map window of the designer: a vertical line
 ## with a grip that is dragged left and right, "Draft" over the left side and the reference's name
 ## over the right. The line stands where the session's BiomeDesignerCompare says the divider is on
 ## the ground, seen through the game camera, so it follows a pan or a zoom; dragging it asks the

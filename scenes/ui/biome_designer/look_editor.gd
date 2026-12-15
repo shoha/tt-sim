@@ -1,7 +1,7 @@
 class_name DesignerLookEditor
 extends VBoxContainer
 
-## The ground look editor of the biome designer (step S9), shown in place of the rule inspector
+## The ground look editor of the biome designer, shown in place of the rule inspector
 ## when the ground strip's Look... is pressed. One row per field of DesignerLookFields, in the
 ## contract's groups: sliders for numbers, three sliders for a triple, a color picker for a
 ## color, and the zone colors as a short list. An edit goes to the model (DesignerLookEdits) and

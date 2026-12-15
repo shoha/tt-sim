@@ -49,7 +49,7 @@ func get_spawned_tokens() -> Dictionary:
 ## and that's guaranteed to be in the tree at both of this method's call sites --
 ## _track_token()/add_token_to_level() only ever run once a token has actually been
 ## added as a child under it) rather than (Engine.get_main_loop() as SceneTree).multiplayer,
-## which was found to intermittently raise "Invalid access to property or key
+## which can intermittently raise "Invalid access to property or key
 ## 'multiplayer' on a base object of type 'SceneTree'" when called from deep inside
 ## the async level-loading coroutine chain (level_loader.gd's _play_level_async,
 ## itself resumed through several await boundaries, some backed by
@@ -259,8 +259,8 @@ func _connect_token_context_menu(token: BoardToken) -> void:
 		token_controller.focus_requested.connect(_game_map.focus_camera_on)
 
 
-## Handle token landing — apply camera shake proportional to drop height and token scale.
-## NOTE: Screen shake disabled for now — uncomment the call below to re-enable.
+## Handle token landing. Camera shake proportional to drop height and token scale is not
+## applied: the handler does nothing.
 func _on_token_landed(_drop_height: float, _token: BoardToken) -> void:
 	pass
 

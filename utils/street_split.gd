@@ -2,8 +2,8 @@ class_name StreetSplit
 extends RefCounted
 
 ## Turns a street (a Wall of kind ROW) into individual Structure records: the route from a
-## generated street to buildings an author can move, restyle and remove one by one (card S8 of
-## the structures topic; docs/systems/structures.md "Splitting a street"). Pure functions of the
+## generated street to buildings an author can move, restyle and remove one by one
+## (docs/systems/structures.md "Splitting a street"). Pure functions of the
 ## document and the library's structure table; WallEditor.split_street() makes the edit.
 ##
 ## Lots. The street's lots are the ones it is built from (WallGeometry.row_lots: the same seeds

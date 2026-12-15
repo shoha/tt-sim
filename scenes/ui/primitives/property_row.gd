@@ -10,8 +10,8 @@ extends VBoxContainer
 ## [member stacked] puts the label on a line of its own with the value at that line's end
 ## (the chip, or with [member show_readout] a plain readout shown at all times) and the
 ## slider the row's full width under it: a drawer is too narrow for a label beside its
-## slider (2026-10-10 once-over: the Sun pane's time of day had about 200 px of slider and
-## its markers clumped). The Visuals drawer's slider rows are stacked. A stacked row's check
+## slider (the Sun pane's time of day had about 200 px of slider beside its label, and its
+## markers clumped). The Visuals drawer's slider rows are stacked. A stacked row's check
 ## ([member show_check], the toggle variant: Fog, Glow) and color swatch end the label's line
 ## too, so its slider starts on the same edge as its neighbors', and the row keeps
 ## STACKED_ROW_GAP under itself so rows read apart. The check there is CheckInline, no taller
@@ -34,8 +34,8 @@ const SHEET_LABEL_WIDTH := 184.0
 ## The least gap between two words under the slider (tick labels and end hints).
 const TICK_LABEL_GAP := 8.0
 ## What a stacked row adds under itself: one spacing step (UI_TASTE S1) more between rows
-## than between a row's own lines, which sit flush (2026-10-10 round 2: at a 24 px pitch a
-## hint line sat as close to the next label as to its own slider).
+## than between a row's own lines, which sit flush (at a 24 px pitch a hint line sat as close
+## to the next label as to its own slider).
 const STACKED_ROW_GAP := 8.0
 ## A color swatch's width, and the rim of the button left round its color.
 const SWATCH_WIDTH := 28.0
@@ -112,7 +112,7 @@ const SWATCH_FILL_RADIUS := 7
 		hint_high = value
 		_refresh_strip()
 ## The end words in the CaptionStrong font (Urbanist 700), set before the row enters the tree: the
-## tool cards' sliders, where the soft words must reach 4.5:1 at 720 (ui-mix-build r5).
+## tool cards' sliders, where the soft words must reach 4.5:1 at 720.
 @export var strong_hints: bool = false
 ## Show the numeric chip. Off by default: the drawer's values toggle flips
 ## every row at once. Never shows on a sliderless row.
@@ -219,7 +219,7 @@ func is_off() -> bool:
 ## The ink of the words and marks under the slider: the soft caption ink, or while the row is off
 ## the one "off" ink every card uses (TEXT_OFF's paper token, INK_OFF, as the disabled Drop bridge
 ## tile's words: 6.4:1 on the card's raised parchment, 5.4 on the parchment). A faded soft ink
-## read 2.5:1 and below at 720 (critic r9 P1; UI_TASTE C6, G7).
+## read 2.5:1 and below at 720 (UI_TASTE C6, G7).
 func strip_color() -> Color:
 	if is_off():
 		return ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF]
@@ -312,7 +312,7 @@ func _build_row() -> void:
 		_picker.color_changed.connect(_on_color_changed)
 		# The set color fills the swatch inside its rim, drawn over the button: the picker's own
 		# color rect sits inside Button's 14 px side pads, which leave it no width at 28 px, so the
-		# swatch showed an empty pill (ui-play-polish-3 r2 P1-a). The picker redraws on every color.
+		# swatch would show an empty pill. The picker redraws on every color.
 		_swatch_box = StyleBoxFlat.new()
 		_swatch_box.set_corner_radius_all(SWATCH_FILL_RADIUS)
 		_picker.draw.connect(_draw_swatch_fill)
@@ -345,7 +345,7 @@ func _build_row() -> void:
 	if not show_slider:
 		_slider.visible = false
 		# The label takes the line, so a color row's swatch ends it on the edge a stacked row's
-		# swatch ends on (Ambient's) and its words are never cut short (critic r4: "Shallows col...").
+		# swatch ends on (Ambient's) and its words are never cut short ("Shallows col...").
 		if not show_check:
 			_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_refresh_chip_visibility()

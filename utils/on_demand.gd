@@ -1,16 +1,16 @@
 class_name OnDemand
 extends RefCounted
 
-## Parts of the game the start-up does not compile (perf audit boot, 2026-11-09).
+## Parts of the game the start-up does not compile.
 ##
 ## GDScript compiles every script a script names (a class_name anywhere in its code, type hints
 ## included, or a preload) before that script can run, and the autoloads name, through each other,
 ## about 800 of the project's 1065 scripts: compiling them is nearly all of the time before the
-## first frame (docs/plans/handoffs/boot.md). A script that only a rarely opened screen needs is
-## loaded here by path on first use instead, so it and everything only it names leave the
-## start-up. The calls into it are dynamic (no static type check), so each part keeps one entry
-## point and its callers name its class in a comment. tools/boot_graph.gd shows what a cut saves
-## and what the start-up still compiles.
+## first frame. A script that only a rarely opened screen needs is loaded here by path on first
+## use instead, so it and everything only it names leave the start-up. The calls into it are
+## dynamic (no static type check), so each part keeps one entry point and its callers name its
+## class in a comment. tools/boot_graph.gd shows what a cut saves and what the start-up still
+## compiles.
 
 ## The biome designer (BiomeDesignerHost and its session, model and screen: 38 scripts).
 const BIOME_DESIGNER_HOST := "res://scenes/states/authoring/designer/biome_designer_host.gd"
@@ -26,8 +26,7 @@ const GRAPHICS_WARMUP_SCREEN := "res://scenes/states/warmup/graphics_warmup_scre
 ## The mip chain builder for a parsed library mesh (FoliageMips, called from AssetStore).
 const FOLIAGE_MIPS := "res://utils/foliage_mips.gd"
 ## The first-run quality pick (quality_pick.gd with QualityAuto, QualityBench and QualityPreset)
-## and the project setting that turns it on (QualityAuto.FLAG_SETTING; off until the board's
-## answer on the Low preset's look).
+## and the project setting that turns it on (QualityAuto.FLAG_SETTING; off by default).
 const QUALITY_PICK := "res://utils/quality/quality_pick.gd"
 const QUALITY_FLAG := "tt_sim/graphics/auto_quality"
 

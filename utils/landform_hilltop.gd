@@ -1,7 +1,7 @@
 class_name LandformHilltop
 extends RefCounted
 
-## The Hilltop starting landform (P5-2; see StartingLandform and LandformRecipes for the
+## The Hilltop starting landform (see StartingLandform and LandformRecipes for the
 ## frame every recipe shares). A rounded hill off center: a cosine bump of HILL_RADIUS_SHARE
 ## of the half extent, its center up to HILL_OFFSET_SHARE of the half extent from the map's
 ## along one of eight headings. The seed draws: a crown (CROWN_CHANCE), a flat terrace on the
@@ -13,7 +13,7 @@ extends RefCounted
 ## the far side. A spring stream (STREAM_CHANCE): with a crown, a pool on the crown (the
 ## line starts POOL_INSIDE_M inside the crown's outline, so its first reach is the pool:
 ## WaterFallPlan lets a spring's first lip stand two meters from the start) spilling over
-## the crown's face in a fall (the phase 4c tier fall) and running on down the flank; without
+## the crown's face in a fall (a tier fall) and running on down the flank; without
 ## one, an ankle stream rising STREAM_SUMMIT_SHARE of the radius from the summit. It runs
 ## STREAM_AZIMUTH_DEG off the camera's direction (StartingLandform.NEAR; further out on a
 ## ledged hill, clear of the bench: stream_azimuth_window), to the hill's side: the fall
@@ -22,8 +22,8 @@ extends RefCounted
 ## flank is steeper than the falls rule's drop slope at every map size, so it steps down in
 ## falls; stepping stones over it below the foot (STONES_CHANCE). A hill without a crown
 ## always draws at least one more feature: when the seed drew neither the second hill nor
-## the stream, it gets the second hill (never a bare mound; P5-4). A hill without a crown
-## carries a flank ledge (P5-4b): a step in the camera-facing flank, the ground above a line
+## the stream, it gets the second hill (never a bare mound). A hill without a crown
+## carries a flank ledge: a step in the camera-facing flank, the ground above a line
 ## LEDGE_HEIGHT_SHARE of the way up the hill raised to the next tier with
 ## HeightBrush.tier_goal over an arc of LEDGE_ARC_DEG about NEAR, as the Sculpt tool's Tier
 ## steps a slope; only ever raising, so the flank above the bench is the hill's own. The
@@ -32,13 +32,13 @@ extends RefCounted
 ## the ledge's face when there is a ledge (STAGE_LEDGE_TOE_M), within half the half extent
 ## of the center. On a long map (LandformGrowth) the hill sits toward one end of its length
 ## and, when it is long enough, a second hill toward the other; on a wide one it stands well
-## toward a side of its own drawing. Every size draws its wood (round 3): how dense the groves are
-## and whether they gather on one side (see HILL_WIDE_OFFSET_SHARE).
+## toward a side of its own drawing. Every size draws its wood: how dense the groves are and
+## whether they gather on one side (see HILL_WIDE_OFFSET_SHARE).
 
 const HILL_HEIGHT_M := 4.5
 const HILL_RADIUS_SHARE := 0.45
 const HILL_OFFSET_SHARE := 0.3
-## 0.38: at 0.3 the crown read as a rock knob from the home camera (P5-2 look), its flat top
+## 0.38: at 0.3 the crown read as a rock knob from the home camera, its flat top
 ## 4 m across; this gives a 5 m stage with the face still a tier high.
 const CROWN_RADIUS_SHARE := 0.38
 ## The crown's flat top is at least this wide (meters across; the face, lip and soft toe
@@ -58,7 +58,7 @@ const HILL_LONG_SHARE := 0.55
 ## on a map with room), so the hill reads over the forest from the whole-map view: a wooded
 ## hill with a bald top on one seed, a hill open to its foot on another.
 const HILL_OPEN_RANGE := Vector2(0.45, 0.95)
-## The setting (StartingLandform.STREAM_SETTING; round 3, where every seed read as a forest
+## The setting (StartingLandform.STREAM_SETTING; without it every seed read as a forest
 ## diamond round a green hill): on a wide map (LandformGrowth.is_wide) the hill stands a share
 ## of the half extent drawn within HILL_WIDE_OFFSET_SHARE toward the seed's own heading (any
 ## azimuth, LandformGrowth.own_heading; setting_of), the second hill as far toward the other;
@@ -68,8 +68,8 @@ const HILL_OPEN_RANGE := Vector2(0.45, 0.95)
 const HILL_WIDE_OFFSET_SHARE := Vector2(0.3, 0.5)
 const WOOD_DENSITY := Vector2(0.4, 1.0)
 const WOOD_LEAN_CHANCE := 0.6
-## Feature chances (the no-sameness palette). The crown 0.85 since P5-4b: a crownless hill
-## read plainer than a crowned one even with its ledge.
+## Feature chances (the no-sameness palette). The crown is likely at 0.85: a crownless hill
+## reads plainer than a crowned one even with its ledge.
 const CROWN_CHANCE := 0.85
 const SECOND_HILL_CHANCE := 0.3
 const STREAM_CHANCE := 0.5
@@ -97,7 +97,7 @@ const STAGE_CROWN_TOE_M := 1.0
 const STAGE_REACH_SHARE := 0.5
 ## The flank ledge of a crownless hill: its line stands on the tier nearest this share of the
 ## hill's height (at least one), the bench a tier above; the arc's full span about NEAR (the
-## seed draws within it; 90-130 since P5-7, the 60-100 arc read weakly at its narrow end);
+## seed draws within it, 90-130: a 60-100 arc reads weakly at its narrow end);
 ## the stage this far out past the ledge's line. A stream on a ledged hill keeps clear of the
 ## bench: its azimuth window starts LEDGE_STREAM_CLEAR_M (along the ledge's line) past the
 ## arc's half-span when that is beyond STREAM_AZIMUTH_DEG.x, and keeps at least
@@ -341,9 +341,9 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 ## hill stands from the center), "end_shift" (toward_end), "wood", "wide_share", "open_share",
 ## "wide" (placed by the setting: a wide map that is not long), "placed" (the center before a
 ## long map's shift) and "center"}. A wide map's hill takes the seed's own heading
-## (LandformGrowth.own_heading), any azimuth, not the frame's eight (2026-10-10: at 250 ft
-## seeds 1 and 4 drew the frame's same 315 and near-equal setting draws, so their hills stood
-## within half a meter; a draw from the setting stream put seeds 1, 5 and 6 within 17 degrees).
+## (LandformGrowth.own_heading), any azimuth, not the frame's eight (at 250 ft seeds 1 and 4
+## drew the frame's same 315 and near-equal setting draws, so their hills stood within half a
+## meter; a draw from the setting stream put seeds 1, 5 and 6 within 17 degrees).
 static func setting_of(doc: MapDocument, seed_value: int) -> Dictionary:
 	var half := StartingLandform.half_extent(doc)
 	var frame := hilltop_frame(
@@ -482,7 +482,7 @@ static func _stones(
 	for i in range(1, course.size() - 1):
 		if not StartingLandform.inside(doc, course[i], STONES_EDGE_M):
 			continue
-		# Over water only (P5-7, as StartingLandform.straightest_wet for the other recipes).
+		# Over water only (as StartingLandform.straightest_wet for the other recipes).
 		if not WaterGeometry.is_wet_at(doc, course[i], -1, courses):
 			continue
 		var r := course[i].distance_to(center)

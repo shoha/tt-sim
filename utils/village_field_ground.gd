@@ -1,15 +1,15 @@
 class_name VillageFieldGround
 extends RefCounted
 
-## What a village's fields do to the map round them (topic fields, round 3; docs/systems/villages.md
-## section 11). Two rules, both pure:
+## What a village's fields do to the map round them (docs/systems/villages.md section 11). Two
+## rules, both pure:
 ##
 ## - Plants. A field's surfaces are ground paint (earth, crop rows, meadow), not `built`, so the
 ##   scatter would keep growing the map's wild grass, flowers, shrubs and trees through them and
-##   hide the field (the round 3 probe: paint under the ring at full weight, plants open 1.0 over
-##   it). Each field instead clears the scatter under it as a structure's footprint does: strips
-##   across the disc as plank-like Crossings (clearance_crossings), the shape ScatterGround and the
-##   native scatter already clear by, so the native library needs nothing new. The strips stop a
+##   hide the field (paint under the ring at full weight, plants open 1.0 over it). Each field
+##   instead clears the scatter under it as a structure's footprint does: strips across the disc
+##   as plank-like Crossings (clearance_crossings), the shape ScatterGround and the native
+##   scatter already clear by, so the native library needs nothing new. The strips stop a
 ##   little inside the rim (CLEAR_INSET_M) and the clearance's own soft edge does the rest, so the
 ##   wild cover thins out over the field's painted fringe rather than stopping at a line. The
 ##   field's own plants (AuthoredFieldPlants: orchard trees, garden flowers) are not scatter and

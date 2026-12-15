@@ -1,12 +1,12 @@
 class_name TokenAnimationLod
 extends Node
 
-## Advances pack tokens' animations at a level of detail (perf audit F-tokens-3, 2026-11-09).
+## Advances pack tokens' animations at a level of detail.
 ##
 ## Every animated pack token runs an AnimationTree (BoardTokenAnimationTree) whose idle loop is
-## decoration, yet each one blended and posed its skeleton every frame: 15-20 us of main-thread
+## decoration, yet blending and posing its skeleton every frame costs 15-20 us of main-thread
 ## CPU per token per frame, 8.3 ms at 500 tokens, plus the renderer's skin update. One manager
-## per viewport (for_viewport) now owns those mixers, switched to the manual callback mode, and
+## per viewport (for_viewport) owns those mixers, switched to the manual callback mode, and
 ## advances each one by the time that has passed since its last step:
 ## - every frame while the token is highlighted (selected or hovered), being dragged, or within
 ##   FULL_HOLD_S of a state change (touch: damage, down, back up), so what a player handles or a
@@ -17,14 +17,14 @@ extends Node
 ## A mixer is posed once the moment it is registered (an advance of 0 s) and takes its first real
 ## step on its first due frame whether it is on screen or not: until a skeleton is posed the
 ## renderer skins it with identity matrices, so the mesh draws its raw bind pose, and a pack model
-## whose bind pose differs from every clip showed it (token-feet-patch, 2026-11-23: Venusaur's
-## vines run 3.9 m out of its mouth in the bind pose, and its bind-pose legs sink into a slope
-## where the token ghost outlined them as a pale patch at its feet; a token placed or loaded off
-## screen kept that pose until it came into view, and for the frames before its first step).
+## whose bind pose differs from every clip would show it (Venusaur's vines run 3.9 m out of its
+## mouth in the bind pose, and its bind-pose legs sink into a slope where the token ghost outlines
+## them as a pale patch at its feet; a token placed or loaded off screen would keep that pose
+## until it came into view, and for the frames before its first step).
 ## Time is conserved: a step carries the whole interval since the last, so a 30 Hz idle runs at
-## its real speed, only sampled less often. The rates are constants (the board left them to the
-## recommendation: 30 Hz on screen, paused off screen). The model's own AnimationPlayer (the
-## tree's animation source) and the scene's Dummy player play nothing, so they go manual too.
+## its real speed, only sampled less often. The rates are constants (30 Hz on screen, paused
+## off screen). The model's own AnimationPlayer (the tree's animation source) and the scene's
+## Dummy player play nothing, so they go manual too.
 ##
 ## `enabled` off hands every mixer back its own per-frame processing (the perf harness's A/B,
 ## perfaudit_tokens.gd `anim_full`, and a fallback).

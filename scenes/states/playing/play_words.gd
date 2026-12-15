@@ -1,11 +1,11 @@
 class_name PlayWords
 extends RefCounted
 
-## Every word the play HUD shows (UI mix card 5, plan 2026-11-30-ui-mix-build "Play"), in one
-## table of whole sentences and format strings, never built by concatenation, so a later
-## translation can reorder them ("set by %s", "and %d more"). say() reads a word through the
-## TranslationServer; fmt() fills a format string. The time pebble's words come from the sun's
-## hour and the weather (time_words), pure, so the rules are unit-tested.
+## Every word the play HUD shows, in one table of whole sentences and format strings, never
+## built by concatenation, so a later translation can reorder them ("set by %s", "and %d
+## more"). say() reads a word through the TranslationServer; fmt() fills a format string. The
+## time pebble's words come from the sun's hour and the weather (time_words), pure, so the
+## rules are unit-tested.
 
 const WORDS := {
 	&"tokens": "Tokens",

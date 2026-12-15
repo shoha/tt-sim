@@ -10,7 +10,7 @@ extends ScrollContainer
 ## and never shows fewer than `columns`. Selecting a card, by a click or select(), scrolls the
 ## grid so the card is in view. The grid clips at its own edge (a hard edge under the title's
 ## sticky heading); its scroll bar is the handle alone, shown only while the pointer is over the
-## cards or for a moment after a scroll (ScrollBarFade, user verdict 2026-10-10).
+## cards or for a moment after a scroll (ScrollBarFade).
 ##
 ## The title's library adds `lead`, the New map card, first in the flow at a card's width (null
 ## in a picker), and section headings in text on lines of their own (the heading face at the
@@ -246,10 +246,9 @@ func _place_own_heading() -> void:
 ## The heading of the section at the grid's top, for an owner that shows it over the clip
 ## (sticky_headings): the section whose content meets the clip. "Your maps" while any line of
 ## the player's own maps is still under the clip, then "Bundled with TTSim" once the last of
-## them has scrolled up past it, even with the Bundled heading's own words still in view (the
-## critic's title_bundled_menu, 2026-10-11: a revealed Bundled map filled the view under a
-## sticky "Your maps"). "" over an empty library (its one heading scrolls with the cards) and
-## in a picker.
+## them has scrolled up past it, even with the Bundled heading's own words still in view (else a
+## revealed Bundled map would fill the view under a sticky "Your maps"). "" over an empty
+## library (its one heading scrolls with the cards) and in a picker.
 func top_section() -> String:
 	if lead == null or own_card_count() == 0:
 		return ""

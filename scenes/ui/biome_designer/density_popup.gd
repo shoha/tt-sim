@@ -1,9 +1,9 @@
 class_name DesignerDensityPopup
 extends PopupPanel
 
-## The biome-wide density by size class (design doc 2.6.1 `density_scale`, step S9): one
-## multiplier for each of large, medium, small and ground, applied to the density of every rule of
-## the class (BiomeSeasons; 1 is no change, 0 empties the class). It edits where the ground strip's
+## The biome-wide density by size class (design doc 2.6.1 `density_scale`): one multiplier
+## for each of large, medium, small and ground, applied to the density of every rule of the class
+## (BiomeSeasons; 1 is no change, 0 empties the class). It edits where the ground strip's
 ## "Applies to" points: the biome (every season) or one season's own scale, which is laid over the
 ## biome's. A row that differs from the library's is marked; right-click its name to take the
 ## change away. The popup opens from the ground strip's Density... button.

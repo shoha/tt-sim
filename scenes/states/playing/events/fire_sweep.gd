@@ -23,7 +23,7 @@ extends ForestFall
 ## front runs out as a lobed line of the fire's noise (GroundBurn): the grass drying ahead of
 ## it, a broken hot band on it, char with smouldering specks behind it until the ash lands.
 ## Small tongues stand on it where it passes (FRONT_TONGUES, timed by the same line, as the
-## trees' catching is; low smoke wisps from them read as white cotton balls, fire-look-7).
+## trees' catching is; low smoke wisps from them would read as white cotton balls).
 ## Billows of smoke (SmokePuffs) rise from
 ## half the trees and in a short column over the middle: smoke crowns, each a cluster of small
 ## painted puff cards built and lit the way the trees' crowns are, born about a crown across,
@@ -32,21 +32,21 @@ extends ForestFall
 ## scatter done regenerating, the ground's grass masses restamped; at most HOLD_MAX_S), then the
 ## snags shrink away over SNAG_GO_S (snag_transform) and the char goes under the ash
 ## (GroundBurn.char_at), so the ground goes from char to ash and a burnt tree from its snag to
-## the burnt forest's with no frame between them (card F6b: the char went on the clock, 0.6 s
-## after the end, while a path's scatter took about 5 s to land: the meadow showed green and the
-## trees were gone with no snag in between; a circle's trees, about 1 s).
+## the burnt forest's with no frame between them (a char on its own clock, 0.6 s after the end,
+## would let the meadow show green and the trees go with no snag in between, since a path's
+## scatter takes about 5 s to land; a circle's trees, about 1 s).
 ##
 ## Colors are linear, as every puff's and shader constant's is: each is picked as the color
 ## it should show through the scene's filmic tonemap, which shows low values lighter still
-## than raising them to 1/2.2 does (mid values show pale; the first look's amber and lilac read
-## as cream and pink mist).
+## than raising them to 1/2.2 does (mid values show pale: an amber and a lilac picked as plain
+## values read as cream and pink mist).
 ##
 ## The map change follows (TerrainEvents): the burnt biome painted over the area, its snags
 ## and litter growing in under the smoke, then ash laid over the ground (plan_for; a palette
 ## without them gets a Clear and the peat it has). A burnt tree is gone from its chunk when
 ## that change rebuilds it, as a fallen one is.
 ##
-## Along a path (Start a fire's Path shape, TerrainEvent.path; design 3d) the same fire runs
+## Along a path (Start a fire's Path shape, TerrainEvent.path) the same fire runs
 ## along the line instead of out from a center: the trees within its half-width burn
 ## (FirePath.trees_along, at most FirePath.MAX_TREES spread evenly along it), each catching
 ## as the front reaches its arc length (front_reaches over the path's length, the front taking
@@ -91,13 +91,13 @@ const SNAG_GO_S := 0.6
 const HOLD_MAX_S := 6.0
 ## A crown's flames: CROWN_TONGUES small tongues tucked among its leaf cards (EventPuffs'
 ## crown flame), each rising once the burn has reached its height (tongue_at; a tongue on a
-## crown still green there stood as a sticker): how long it lives (a share of the tree's
+## crown still green there would stand as a sticker): how long it lives (a share of the tree's
 ## burn), where its foot stands (TONGUE_FOOT, a share of the tree's height, and up to
 ## TONGUE_SPREAD of the crown's width out from the trunk), its width (TONGUE_WIDE of the
 ## crown's, within TONGUE_BOUNDS of the tree's height) and its height over its width. One big
-## tongue on a crown's flank read as a clip-art sticker (fire-look-4). No tongue reaches past
+## tongue on a crown's flank reads as a clip-art sticker. No tongue reaches past
 ## TONGUE_TOP of the tree's height (its tip is held under it): the tongues at a crown's narrow
-## top stood against the sky as flame icons (fire-look-5); the top burns through its patches.
+## top would stand against the sky as flame icons; the top burns through its patches.
 const CROWN_TONGUES := 7
 const TONGUE_LIFE := Vector2(0.3, 0.45)
 const TONGUE_FOOT := Vector2(0.4, 0.74)
@@ -374,7 +374,7 @@ func step(elapsed: float, delta: float) -> void:
 		var t := elapsed - float(tree.start)
 		var burn := float(tree.burn)
 		if tree.has("actor"):
-			# The painted tree burns by the same progress, on its own shaders (painter-fire).
+			# The painted tree burns by the same progress, on its own shaders.
 			move_actor(tree, snag_transform(tree.base, elapsed, end))
 			_painted_host().call("set_burn", tree.actor, burn_progress(t, burn))
 			_kindle(tree, t)
@@ -439,7 +439,7 @@ func _exit_tree() -> void:
 ## Whether the change has landed on this board since the event's end: every cell a burnt tree
 ## stood in rebuilt (is_removed), the scatter done regenerating and growing (the ash's own
 ## cells, which hold no tree, rebuild in the same pass), and the ground look's masses
-## restamped from it (the meadow's green masses stood over the ash until then).
+## restamped from it (until then the meadow's green masses stand over the ash).
 func _settled() -> bool:
 	if not is_removed():
 		return false
@@ -631,7 +631,7 @@ func _kindle(tree: Dictionary, t: float) -> void:
 			)
 	if not tree.smoked and t >= SMOKE_AT * burn:
 		tree.smoked = true
-		# Bushes smoulder: a billow from one stood low as a pebble.
+		# Bushes smoulder: a billow from one would sit low as a pebble.
 		if draws[3] < SMOKE_CHANCE and height >= SMOKE_MIN_TALL:
 			_smoke.emit(
 				origin + Vector3(0.0, height * 0.85, 0.0),

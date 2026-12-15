@@ -1,7 +1,7 @@
 class_name SettlementUnpaint
 extends RefCounted
 
-## Takes back the paint a Dress laid (villages3, docs/systems/settlements.md "Ground"), leaving
+## Takes back the paint a Dress laid (docs/systems/settlements.md "Ground"), leaving
 ## the ground the author painted. The record keeps the strokes (`Settlement.ground`); this replays
 ## them, in order, on an empty scratch grid of the map's size through the very SurfaceStroke code
 ## that laid them, which gives the paint the Dress made on its own, per sample and per surface
@@ -60,7 +60,7 @@ static func remove(doc: MapDocument, strokes: Array[Dictionary]) -> Dictionary:
 	var laid := scratch.surface_weights
 	var plane := count * CHANNELS
 	# One scratch buffer for every sample's entries (see _unpaint_sample), so the walk allocates
-	# nothing per sample (hitches2: the walk was about half of a take-back).
+	# nothing per sample (the walk was about half of a take-back).
 	var work := PackedInt32Array()
 	work.resize(WORK_SIZE)
 	for stroke in strokes:

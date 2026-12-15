@@ -1,9 +1,9 @@
 class_name VillageFurnishings
 extends RefCounted
 
-## Pure rules for touching the furnishings of a dressed village (topic villages4,
-## docs/systems/villages.md section 14): which standing piece a pointer is over, what may be swapped
-## for it, where a piece may be put, and the record a change leaves. The record's three override
+## Pure rules for touching the furnishings of a dressed village (docs/systems/villages.md
+## section 14): which standing piece a pointer is over, what may be swapped for it, where a
+## piece may be put, and the record a change leaves. The record's three override
 ## lists do the saving (Settlement.removed, swapped, pinned; SettlementPlan applies them), so this
 ## adds no format: a removed piece is a slot name, a swapped one a slot and a prop, a moved, turned
 ## or re-rolled one a pin (its whole placement, so it survives a re-dress of the same character).

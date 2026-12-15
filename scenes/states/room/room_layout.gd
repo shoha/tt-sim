@@ -17,7 +17,7 @@ extends RefCounted
 ## row on its own line under it, then one column (players and shelf) and directly under the
 ## shelf its action, Move the table to the selected map (or a caption saying what moves it),
 ## then the foot. Both forms share the heading's words (RoomModel.header()), the code row
-## (captioned Room code) and the foot apart from the lists (2026-10-10 once-over: one kind of
+## (captioned Room code) and the foot apart from the lists (one kind of
 ## thing behaves one way). There is no second picture of the selected map: its shelf row
 ## already shows the picture, the name and the state. The action follows the content and pins
 ## to the foot only when the column runs past the drawer, which then scrolls
@@ -64,7 +64,7 @@ static func _build_drawer(panel: RoomPanel, layout: VBoxContainer) -> void:
 	# After the column: RoomPanel reads the column as the scroll's first child.
 	ScrollBarFade.attach(scroll)
 	# Over a table the plates already name everyone, so the card at plate width holds no players
-	# list (round 7); the rows are still built and kept current, only not shown.
+	# list; the rows are still built and kept current, only not shown.
 	var players := _build_players(panel)
 	players.visible = false
 	column.add_child(players)
@@ -151,8 +151,8 @@ static func _build_heading(panel: RoomPanel) -> VBoxContainer:
 ## its chip, Copy (a compact framed icon button, named in its tooltip) and Invite (a quiet
 ## button with its word), as a field's caption sits over its field. The caption over the row,
 ## not beside it, keeps the row inside the 396 drawer (beside it, the drawer's panel grew
-## past its width and under its rail). In the plate-wide card over a table (round 8) a Steam
-## code's chip and the two buttons beside it ran 288 wide in a 180 column, so there the caption
+## past its width and under its rail). In the plate-wide card over a table a Steam
+## code's chip and the two buttons beside it run 288 wide in a 180 column, so there the caption
 ## and the two icon buttons share the row and the code has its own line under them, the chip
 ## as wide as the card, its words ellipsized only if a larger interface size runs them past it.
 static func _build_code_row(panel: RoomPanel) -> VBoxContainer:
@@ -224,7 +224,7 @@ static func _build_shelf(panel: RoomPanel) -> VBoxContainer:
 	head.add_child(label)
 	panel.add_button = _button("AddMap", "plus", "Add a map")
 	if panel.in_drawer:
-		# The plate-wide card (round 8): a small "+" beside Shelf, its words in the tooltip.
+		# The plate-wide card: a small "+" beside Shelf, its words in the tooltip.
 		panel.add_button.text = ""
 		panel.add_button.tooltip_text = "Add a map"
 		panel.add_button.accessibility_name = "Add a map"
@@ -260,7 +260,7 @@ static func _build_stage(panel: RoomPanel) -> VBoxContainer:
 	panel.action_button.name = "Action"
 	if panel.in_drawer:
 		panel.action_button.custom_minimum_size = Vector2(0, ACTION_HEIGHT)
-		# The plate-wide card (round 8): Move the table to a map wraps onto a second line rather
+		# The plate-wide card: Move the table to a map wraps onto a second line rather
 		# than lose the map's name to an ellipsis (its tooltip still holds the whole).
 		panel.action_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		panel.hint_label = Label.new()

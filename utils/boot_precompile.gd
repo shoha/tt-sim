@@ -1,15 +1,14 @@
 class_name BootPrecompile
 extends Node
 
-## Compiles the play and authoring code in the background of the title (perf audit boot2,
-## 2026-11-09).
+## Compiles the play and authoring code in the background of the title.
 ##
 ## The start-up leaves the map, the table, the authoring editors and the procgen structure doors
 ## out of its script graph (tools/boot_graph.gd, test_boot_graph.gd), which takes about 2 s off the
 ## time to the title but moves that compile to the first map. This loads those scripts on a worker
 ## thread while the title idles. Slicing the compile on the main thread does not work: the play
 ## and authoring scripts form one strongly connected web, and loading any one of them compiles the
-## whole web in one frame (measured: one 2.26 s frame, boot2 handoff).
+## whole web in one frame (measured: one 2.26 s frame).
 ##
 ## ROOTS are the doors into that code, in the order the first map needs them; each load compiles
 ## what it names, so the list stays short. They are loaded in this natural order on purpose: a
@@ -25,8 +24,8 @@ extends Node
 ## map is in, so the first wall or building does not compile them in its frame.
 ##
 ## `first` goes ahead of ROOTS: on a first launch Root puts the graphics warm-up's screen there,
-## whose scripts reach the same web (its load was a 2.1 s frame before the first one; perf audit
-## S6), and starts the warm-up behind the title on `first_loaded`.
+## whose scripts reach the same web (loaded on the main thread, they were a 2.1 s frame), and
+## starts the warm-up behind the title on `first_loaded`.
 
 ## Emitted once on the main thread: the `first` scripts are loaded, or the precompile stopped
 ## before them (the caller then loads what is left itself).
@@ -51,7 +50,7 @@ const ROOTS: PackedStringArray = [
 	"res://procgen/graph/recipes_ornaments.gd",
 	# The water conditioner's parts, which WaterEdit loads by path (WaterWarm.PATHS): left out of
 	# the web on purpose, so compiled here or by WaterWarm.warm() at the map's opening, never in a
-	# stroke's frame (card painter-edit-hitch3).
+	# stroke's frame.
 	"res://utils/water_course_fit.gd",
 	"res://utils/water_conditioner.gd",
 	"res://utils/water_ports.gd",
@@ -106,10 +105,10 @@ static func left() -> PackedStringArray:
 
 ## Goes on with what a precompile stopped at a door left, on a new worker under `parent` (deferred:
 ## the caller may be setting up its children), once the map that door opened is in: an authoring map
-## opened soon after the title left the procgen structure doors uncompiled, and the first stone wall
-## compiled them in its place frame, 0.96 to 1.42 s (card perf-first-use). A wall placed while it
-## runs waits only for the door in flight (ResourceLoader). Returns it, or null when one runs or
-## every root is loaded.
+## opened soon after the title leaves the procgen structure doors uncompiled, and the first stone
+## wall would compile them in its place frame, 0.96 to 1.42 s. A wall placed while it runs waits
+## only for the door in flight (ResourceLoader). Returns it, or null when one runs or every root
+## is loaded.
 static func resume(parent: Node) -> BootPrecompile:
 	if is_instance_valid(current) or parent == null or not parent.is_inside_tree():
 		return null

@@ -1,7 +1,7 @@
 class_name AvatarFigureBake
 extends RefCounted
 
-## An avatar token's figure as one static mesh (the perf audit's F-tokens-2, 2026-11-09).
+## An avatar token's figure as one static mesh.
 ##
 ## A figure from AvatarKit.build_figure is a Skeleton3D with a skinned MeshInstance3D per part,
 ## and each part mesh holds one surface per body region, all drawn with the part's one material:

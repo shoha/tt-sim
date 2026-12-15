@@ -1,23 +1,23 @@
 class_name TokenMarkers
 extends Node3D
 
-## The token marker: from straight above an avatar is a 20 px speck at the usual zoom
-## (camera-2, 2026-11-02), so every token gets a map pin drawn on top of the board: a round head
+## The token marker: from straight above an avatar is a 20 px speck at the usual zoom,
+## so every token gets a map pin drawn on top of the board: a round head
 ## holding the token's own picture (TokenPortraits) with a short tail whose tip touches the top
 ## edge of the token, so the token itself is never covered. The head is HEAD_PX across whatever
 ## the zoom; the tip stands on the token's edge as it looks from the camera (a large token's
 ## footprint edge, a standing figure's head), found from the token's footprint and height.
 ##
 ## When it shows is Settings > Graphics > "Token pins" (`mode`, graphics/token_pins): ALWAYS
-## (the default since painter-look-ghost2, 2026-11-15: a small token such as Eevee under foliage
-## or behind a wall is found by its pin, whatever the camera) or TOP_DOWN (the earlier rule: off
-## below 55 degrees of camera pitch, full from 70, CameraRig.marker_strength, where the model
-## reads and the token ghost shows a token under cover). In ALWAYS the pin is quiet at low pitch,
+## (the default: a small token such as Eevee under foliage or behind a wall is found by its pin,
+## whatever the camera) or TOP_DOWN (off below 55 degrees of camera pitch, full from 70,
+## CameraRig.marker_strength, where the model reads and the token ghost shows a token under
+## cover). In ALWAYS the pin is quiet at low pitch,
 ## a QUIET_HEAD_PX head at QUIET_ALPHA opacity so it does not clutter the table view, and grows
 ## to the full HEAD_PX head and opacity as the camera climbs from 55 to 70 degrees (the same
 ## smoothstep); the hovered pin is full strength at any pitch. The quiet pin is still a target.
 ##
-## Hover and click (camerarig-5): the pin is large (44 px, constant in the world viewport's own
+## Hover and click: the pin is large (44 px, constant in the world viewport's own
 ## pixels, which under the canvas_items stretch are the UI's pixels, so it grows and shrinks
 ## with the window as the UI does) and is a target. The pin whose head the pointer is over
 ## draws in front of every other (it is moved to the end of the instance order, still one draw
@@ -40,7 +40,7 @@ extends Node3D
 ## player and a dimmed one for the GM, as the token itself is drawn; one that is not drawn at
 ## all (hidden body, spawning) gets none. The pins belong to the local view: nothing is synced.
 ##
-## The eye view (a perspective camera; card eyepin) has its own rule: pins show whatever the
+## The eye view (a perspective camera) has its own rule: pins show whatever the
 ## pitch, with a distance fade (a token nearer than EYE_PIN_NEAR_M shows its model and no pin),
 ## and a token out of frame gets a chevron on the screen edge (TokenEdgeArrows). Both are on in the
 ## eye and never in the orbit view; `eye_pins` and `eye_arrows` are probe switches, as
@@ -99,8 +99,8 @@ const QUIET_ALPHA := 0.8
 ## The mode in force (a probe or the Settings menu changes it; the saved value is read at setup).
 static var mode: int = DEFAULT_MODE
 
-## The eye view shows pins for far tokens and edge arrows for tokens out of frame (card eyepin;
-## on by the owner's verdict of 2026-11-04). Switches for probes and tests.
+## The eye view shows pins for far tokens and edge arrows for tokens out of frame (both on by
+## default). Switches for probes and tests.
 var eye_pins: bool = true
 var eye_arrows: bool = true
 
@@ -628,6 +628,6 @@ func _read_look(token: BoardToken) -> Dictionary:
 
 ## The colors a mesh source (a palette texture or a material) shows, a few dozen at most. A
 ## material that takes its color from the vertices (the free "chunky" game art does, its
-## albedo is plain white) is read from the mesh's vertex colors, which was the white pin.
+## albedo is plain white) is read from the mesh's vertex colors, so its pin is not white.
 func _colors_of(source: Variant, mesh: Mesh) -> PackedColorArray:
 	return TokenColors.colors_of(source, mesh)

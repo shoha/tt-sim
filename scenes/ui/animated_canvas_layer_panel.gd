@@ -307,9 +307,9 @@ func _on_after_animate_in() -> void:
 
 ## Controls to fade and lift in one after another as the panel appears, usually
 ## UiMotion.visible_children() of the content box. Return them here rather than
-## calling UiMotion.stagger_in from _on_after_animate_in: that ordering let the rows
-## fade in with the panel and then snapped them to alpha 0 for a second entrance
-## (the pause menu's "appears, vanishes, animates in" report, 2026-09-17).
+## calling UiMotion.stagger_in from _on_after_animate_in: that ordering lets the rows
+## fade in with the panel and then snaps them to alpha 0 for a second entrance (they appear,
+## vanish, then animate in).
 func _stagger_targets() -> Array[Control]:
 	return []
 

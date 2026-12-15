@@ -2,9 +2,9 @@ class_name MeshInstancingUtils
 extends RefCounted
 
 ## Load-time draw-call optimization for maps: collapses groups of identical,
-## separately-placed MeshInstance3D nodes into MultiMeshInstance3D nodes. Extracted
-## from GlbUtils to keep both files under this repo's gdlint max-file-lines gate,
-## the same way WaterGlbUtils was. See utils/glb_utils.gd for GLB loading in general.
+## separately-placed MeshInstance3D nodes into MultiMeshInstance3D nodes. Kept apart from
+## GlbUtils so both files stay under this repo's gdlint max-file-lines gate. See
+## utils/glb_utils.gd for GLB loading in general.
 
 # Defaults for process_duplicate_mesh_instancing() -- see its docstring for why each
 # guard exists. Both are deliberately conservative: the cost of skipping a group that

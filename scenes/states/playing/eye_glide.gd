@@ -1,19 +1,18 @@
 class_name EyeGlide
 extends RefCounted
 
-## The glide between the orbit view and the eye (cards eyeentry SR-P3 and eyeglide SR3, owner
-## verdicts SL1 and EN1, 2026-11-03): EyeView owns one, runs it from its process while the eye
-## is the active mode, and the eye mode stays active for the whole glide, so EyeSky's painted sky
-## and fog are live from the first frame going in and until the last going out. EyeGlideRig has
-## the maths (a dolly zoom: a far perspective camera with a vanishing field of view dropping onto
-## the eye).
+## The glide between the orbit view and the eye: EyeView owns one, runs it from its process while
+## the eye is the active mode, and the eye mode stays active for the whole glide, so EyeSky's
+## painted sky and fog are live from the first frame going in and until the last going out.
+## EyeGlideRig has the maths (a dolly zoom: a far perspective camera with a vanishing field of
+## view dropping onto the eye).
 ##
 ## Each frame the glide writes the camera's world pose, field of view, near and far, the fog
 ## offset EyeSky adds to its begin and end (so the fog is measured from the pivot, not from a
 ## camera 974 m away). The sun's shadow distance follows by itself: MapViewFit.follow fits it to
 ## the camera as it stands, and the camera is the glide's. There is no fade to the fog color in
-## the middle (owner verdict EN2, 2026-11-03): the straight path passes through whatever stands
-## between the home camera and the pivot.
+## the middle: the straight path passes through whatever stands between the home camera and the
+## pivot.
 ##
 ## Entering ends at the eye's own pose, so EyeView takes over from the final frame with no jump;
 ## leaving ends at the orbit pose, and EyeView switches to the orbit view on that frame (the

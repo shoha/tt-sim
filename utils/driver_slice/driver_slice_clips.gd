@@ -3,14 +3,14 @@ extends RefCounted
 
 ## Retargets the exported clips onto one figure's shape and bakes them into an AnimationLibrary
 ## for its Skeleton3D (bones rest with an identity basis, so a bone's global rotation is its world
-## delta). A port of the spike's retarget.py, plus the correction layer it measured:
+## delta). A port of the Python prototype's retarget.py, plus the correction layer measured on it:
 ## - rest alignment by chain: only the upper arms and thighs are turned from the driver's A-pose
 ##   onto the source's T-pose, and their descendants inherit that turn;
 ## - Rw_b(t) = delta_b(t) * D_b, the source's world delta (exported in the kit frame) after D_b;
 ## - the pelvis translation scaled by the ratio of pelvis heights;
 ## - arm swing: an upper arm whose forearm or hand enters a trunk ellipsoid (chest, belly, hips,
 ##   sized from this figure's own driver vertices, carried by their bones) swings away along the
-##   ellipsoid's normal until 1 cm clear (the spike used mesh tests; ellipsoids are the cheap form);
+##   ellipsoid's normal until 1 cm clear (mesh tests would be exact; ellipsoids are the cheap form);
 ## - fist contact goal: each fist (the mitten accent, as a sphere fitted on this figure) is kept
 ##   FIST_CLEARANCE outside every trunk ellipsoid and the accent head's (the part that varies
 ##   most between families, and where a guard holds its fists) by a two-bone IK reach (upper
@@ -18,7 +18,7 @@ extends RefCounted
 ##   orientation). The push runs along the proxy's normal, which moves a guard's fist sideways
 ##   to the temple; keeping a clip's intent needs a push direction of its own. The swing
 ##   owns the forearm and the goal owns the fist: a swing to clear fists held at the chest
-##   (Punch_Cross) throws the arm sideways and still does not clear them (the S2 spike);
+##   (Punch_Cross) throws the arm sideways and still does not clear them (measured);
 ## - ground lock: the pelvis moves so the lowest sampled body point, or the planted foot's sole
 ##   (the foot with the lower ankle), is on the floor;
 ## - foot IK: a sole still below the floor (on short legs the source's swing does not lift a
@@ -120,7 +120,7 @@ func _sample(skin: Dictionary) -> void:
 	_k = 4
 	var bone_regions: Array = data.index.get("bone_regions", [])
 	if bone_regions.is_empty():
-		# an export from before 2026-12-15: each bone in the region of the driver vertices it
+		# an export without bone_regions: each bone in the region of the driver vertices it
 		# weights most (drv_dom_region is the region of a vertex's most weighted bone)
 		bone_regions.resize(data.bones.size())
 		bone_regions.fill("")

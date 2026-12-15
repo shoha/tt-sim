@@ -2,11 +2,11 @@ class_name PickRingOverlay
 extends Control
 
 ## The pick ring of a picture tile or a card laid OVER its picture (docs/THEME_GUIDE.md "UI
-## Primitives"; UI mix card 2 round 4, the coordinator's ruling 2): the tile's pressed stylebox
-## (PickRingStyle with `over_content`) draws only the tile's box under the picture, and this child,
-## drawn after the picture, lays the ring 4 px in, so a band of the tile's fill shows between its
-## edge and the ring and the tile does not grow. It follows the button's state (picked, picked
-## under the pointer) and draws nothing while it is not picked or cannot act.
+## Primitives"): the tile's pressed stylebox (PickRingStyle with `over_content`) draws only the
+## tile's box under the picture, and this child, drawn after the picture, lays the ring 4 px in,
+## so a band of the tile's fill shows between its edge and the ring and the tile does not grow.
+## It follows the button's state (picked, picked under the pointer) and draws nothing while it
+## is not picked or cannot act.
 
 const NODE_NAME := &"PickRing"
 

@@ -91,13 +91,13 @@ const _TAB_BADGE_MARGIN := 4.0
 ## Rail mode: a state-color chip behind the active item (IconRail.chip).
 @export var rail_chip: bool = false
 ## Rail mode: the items as discs with their words under them and their keys as chips inside the
-## rail (IconRail.discs; the map tools' rail in the mix). The rail is a disc cell wide.
+## rail (IconRail.discs; the map tools' rail). The rail is a disc cell wide.
 @export var rail_discs: bool = false
-## Detached mode (the map tools, card ui-authoring3), left edge only: the rail is a rounded capsule
-## that stands still FLOAT_MARGIN in from the screen's edge, and the panel is a separate rounded
-## card FLOAT_GAP to its right that fades and slides in from beside the rail when the drawer opens
-## and out when it closes. No flat edge of one meets a curve of the other. Needs fit_height (the
-## card is as tall as its content) and the DrawerCardFloat / DrawerRailFloat theme variations.
+## Detached mode (the map tools), left edge only: the rail is a rounded capsule that stands still
+## FLOAT_MARGIN in from the screen's edge, and the panel is a separate rounded card FLOAT_GAP to
+## its right that fades and slides in from beside the rail when the drawer opens and out when it
+## closes. No flat edge of one meets a curve of the other. Needs fit_height (the card is as tall
+## as its content) and the DrawerCardFloat / DrawerRailFloat theme variations.
 @export var rail_detached: bool = false
 ## The theme variation of the margin the content stands in: DrawerMargin (12 px) or
 ## DrawerMarginRoomy (16 px). Set in _on_ready().
@@ -113,8 +113,8 @@ const _TAB_BADGE_MARGIN := 4.0
 ## Set in _on_ready().
 @export var edge_inset: float = 0.0
 ## Rail mode, with no rail on screen: pebbles elsewhere stand for the items (the play HUD's section
-## pebbles, board item 112). The rail is built for its selection only, never shown, and takes no
-## room beside the card. Set in _on_ready().
+## pebbles). The rail is built for its selection only, never shown, and takes no room beside the
+## card. Set in _on_ready().
 @export var rail_hidden: bool = false
 
 # -- Public state ------------------------------------------------------------
@@ -294,7 +294,7 @@ func open_pane_id() -> StringName:
 
 
 ## Hides the drawer's own handle (its tab or rail): a pebble elsewhere opens it (the play HUD's
-## time and map name pebbles, UI mix card 5).
+## time and map name pebbles).
 func hide_handle() -> void:
 	if _tab_control != null:
 		_tab_control.visible = false
@@ -560,8 +560,8 @@ func _build_rail() -> void:
 	_rail.vertical = true
 	_rail.auto_select = false
 	# The indicator sits on the edge facing the panel, joining the item to the pane it opened,
-	# as the avatar builder's rail does. On the outer edge it ran to the rail's rim and read as
-	# cut there (2026-10-10 once-over).
+	# as the avatar builder's rail does. On the outer edge it would run to the rail's rim and
+	# read as cut there.
 	_rail.indicator_at_end = edge == DrawerEdge.RIGHT or rail_detached
 	_rail.item_size = rail_item_size
 	_rail.chip = rail_chip
@@ -639,15 +639,15 @@ func _edge_variation(base: String) -> StringName:
 
 ## Fit mode: tells the drawer how tall its content wants the panel (the margin, the head of the
 ## pane and the pane itself). The panel takes that plus its own style's frame (a card variation's
-## pads: the PlayCard's 8 px above and below cut the last row by 16 px before round 6), or the room
-## the window leaves, whichever is less.
+## pads: the PlayCard's 8 px above and below would cut the last row by 16 px without them), or
+## the room the window leaves, whichever is less.
 func fit_panel_height(content_px: float) -> void:
 	var frame := 0.0
 	if _panel != null and content_px > 0.0:
 		var style := _panel.get_theme_stylebox(&"panel")
 		frame = style.get_minimum_size().y if style != null else 0.0
 	# Whole pixels up: the boxes inside round their children's places, and a fractional card
-	# left the room's last shelf row a pixel past its column.
+	# would leave the room's last shelf row a pixel past its column.
 	_fit_px = ceilf(content_px + frame)
 	_apply_panel_height(true)
 

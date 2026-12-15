@@ -1,28 +1,28 @@
 class_name TokenSpawnQueue
 extends RefCounted
 
-## One queue for token work that would otherwise land in a single frame (perfaudit F-tokens-4):
-## the spawns of a level load and the frees after removal animations. A pack token costs about
-## 4.4 ms to build and add and a removed one about 0.2 ms to free, so 500 at once made a
-## one-second frame or a 100 ms one. Jobs run in the order they were queued, each frame until
-## FRAME_BUDGET_MS of it is spent (COVERED_BUDGET_MS while a level load's sheet covers the table,
-## LoadPacing), then wait for the next; at least one job runs a frame, so a job dearer than the
-## budget still progresses. A host's single spawn does not come through
+## One queue for token work that would otherwise land in a single frame (F-tokens-4 in
+## docs/PERFORMANCE.md): the spawns of a level load and the frees after removal animations. A
+## pack token costs about 4.4 ms to build and add and a removed one about 0.2 ms to free, so 500
+## at once make a one-second frame or a 100 ms one. Jobs run in the order they were queued, each
+## frame until FRAME_BUDGET_MS of it is spent (COVERED_BUDGET_MS while a level load's sheet
+## covers the table, LoadPacing), then wait for the next; at least one job runs a frame, so a
+## job dearer than the budget still progresses. A host's single spawn does not come through
 ## here: its caller gets the token back at once.
 ##
 ## One shared queue per process (shared()), driven by SceneTree.process_frame while it holds
 ## jobs. A job is a Callable; one whose object has been freed is skipped.
 ##
-## The load-time pop-in is timed here too (user board item perf-popin-cap: the 1.5 s cap stays).
-## Doubling mode (user's idea, 2026-11-09, sysidle; look-pending): the crowd lands in beats of 1, 2,
-## 4, 8, ... tokens, in placement order, a beat every POP_IN_BEAT_S, squeezed to fit POP_IN_SPAN_S
-## from the first beat to the last (pop_in_delay, pop_in_batches), each token rippled by up to
-## +-POP_IN_RIPPLE of a beat (a hash of its index). The loader builds every token
-## held at near-zero scale (BoardToken.hold_for_pop_in) and runs the beats once the load is done,
-## so they play on the revealed table and not behind the loading sheet; each pop is a job on this
-## queue, so a beat of hundreds of tokens still costs at most the frame budget a frame. Linear
-## mode (pop_in_doubling off, the 2026-11-08 behavior): pop_in_delay staggers tokens
-## POP_IN_STEP_S apart but fits the cascade in POP_IN_SPAN_S, timed from the first token built.
+## The load-time pop-in is timed here too, capped at POP_IN_SPAN_S (1.5 s). Doubling mode: the
+## crowd lands in beats of 1, 2, 4, 8, ... tokens, in placement order, a beat every
+## POP_IN_BEAT_S, squeezed to fit POP_IN_SPAN_S from the first beat to the last (pop_in_delay,
+## pop_in_batches), each token rippled by up to +-POP_IN_RIPPLE of a beat (a hash of its
+## index). The loader builds every token held at near-zero scale (BoardToken.hold_for_pop_in)
+## and runs the beats once the load is done, so they play on the revealed table and not behind
+## the loading sheet; each pop is a job on this queue, so a beat of hundreds of tokens still
+## costs at most the frame budget a frame. Linear mode (pop_in_doubling off): pop_in_delay
+## staggers tokens POP_IN_STEP_S apart but fits the cascade in POP_IN_SPAN_S, timed from the
+## first token built.
 
 ## Emitted when the last queued job has run.
 signal drained
@@ -30,17 +30,15 @@ signal drained
 const FRAME_BUDGET_MS := 4.0
 ## The budget while the loading sheet covers the table: a 20 to 25 ms frame is invisible there, and
 ## with hundreds of tokens alive each frame costs about 20 ms besides the spawn, so more tokens a
-## frame shortens the load (coordinator, 2026-11-08; 12 ms took a 500-token load from 14.9 to
-## 8.8 s).
+## frame shortens the load (12 ms took a 500-token load from 14.9 to 8.8 s).
 const COVERED_BUDGET_MS := 20.0
 const POP_IN_STEP_S := 0.05
 const POP_IN_SPAN_S := 1.5
 ## Doubling mode: the time between beats while the beats fit the span (10 tokens: 4 beats, the
 ## last at 0.6 s; 100: 7 beats, 1.2 s; 500 and more: squeezed to the span).
 const POP_IN_BEAT_S := 0.2
-## The ripple inside a beat (user board perf-look-popin, "ripple", 2026-11-09; look-pending): each
-## token after the first beat pops up to this share of a beat before or after its beat's time, so
-## a beat reads as a soft wave and not a hard stroke.
+## The ripple inside a beat: each token after the first beat pops up to this share of a beat
+## before or after its beat's time, so a beat reads as a soft wave and not a hard stroke.
 const POP_IN_RIPPLE := 0.3
 
 ## Doubling beats (true) or the linear cascade (false, kept for the A/B and as the way back).

@@ -1,7 +1,7 @@
 class_name LoadPacing
 extends RefCounted
 
-## How fast a map load may run while nobody can see the table (perfaudit F-system-3).
+## How fast a map load may run while nobody can see the table.
 ##
 ## A load does its work in slices, one slice a frame, so a frame never stalls the window. With
 ## vsync on, every slice then waits for the next refresh: at 60 Hz an 8 ms slice spent half of
@@ -24,7 +24,7 @@ extends RefCounted
 const COVERED_BUDGET_USEC := 12000
 ## The frame-rate cap while covered (Engine.max_fps, when the player's is off or higher). Without
 ## vsync a frame that only waits on a worker thread takes about 0.5 ms, so an authoring open spun
-## about 3500 frames of the backdrop (measured 2026-11-08), a core and the GPU busy for nothing; at
+## about 3500 frames of the backdrop (measured), a core and the GPU busy for nothing; at
 ## this cap a wait frame takes about 4 ms and a working frame is unaffected.
 const COVERED_MAX_FPS := 240
 

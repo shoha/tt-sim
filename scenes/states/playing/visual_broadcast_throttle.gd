@@ -3,7 +3,7 @@ extends Node
 
 ## Coalesces live visual-settings broadcasts from the Visuals drawer.
 ##
-## Every slider tick used to send one reliable RPC (and make every client re-apply
+## Without it every slider tick would send one reliable RPC (and make every client re-apply
 ## the whole environment). Callers queue() partial settings dictionaries; the
 ## throttle merges them and sends once per interval through `send`. Save and Cancel
 ## drop() whatever is pending before sending their own full snapshot, so a stale

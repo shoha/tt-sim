@@ -1,7 +1,7 @@
 class_name DesignerPickerHint
 extends VBoxContainer
 
-## The asset picker's empty state (step S9): when the filters match no group, what to relax (each
+## The asset picker's empty state: when the filters match no group, what to relax (each
 ## picked tag, category, the search text or the slot's role, with how many groups the picker would
 ## then show; DesignerCatalog.relax), and "Request asset", which puts a line describing the plant
 ## that is missing on the clipboard (the game has no network to send it with). Clicking a

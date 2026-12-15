@@ -31,11 +31,11 @@ signal state_changed(old_state: State, new_state: State)
 enum State {
 	TITLE_SCREEN = 0,
 	ROOM = 1,  ## A hosted session between maps: everyone connected, no table out
-	# 2 was LOBBY_CLIENT; ROOM replaced both lobby states on 2026-10-09.
+	# 2 is unused: the numbers are fixed (see above).
 	PLAYING = 3,
 	PAUSED = 4,
 	AUTHORING = 5,  ## Building or dressing a map in the game view (offline only)
-	# 6 was WARMING_UP; the first-launch graphics warm-up runs behind the title since 2026-11-09
+	# 6 is unused: the first-launch graphics warm-up is not a state, it runs behind the title
 	# (_start_warmup).
 }
 
@@ -141,7 +141,7 @@ func _ready() -> void:
 	BootTrace.mark("initial state entered")
 	# The play and authoring code compiles in slices while the title idles (BootPrecompile). On a
 	# first launch the warm-up's screen goes first: its scripts reach the same web, and compiling
-	# them on the main thread was a 2.1 s frame (perf audit S6).
+	# them on the main thread was a 2.1 s frame.
 	var precompile := BootPrecompile.new()
 	precompile.name = "BootPrecompile"
 	if _warmup_pending:
@@ -162,8 +162,8 @@ func _exit_tree() -> void:
 
 
 ## A launch that does not warm compiles the covered shaders behind the idle title once the
-## precompile is done, so a map's first frames do not (GraphicsWarmup.compile_behind; card
-## viewdraw). A door into a map stops it (_ensure_table).
+## precompile is done, so a map's first frames do not (GraphicsWarmup.compile_behind). A door
+## into a map stops it (_ensure_table).
 func _compile_shaders_behind() -> void:
 	if is_inside_tree() and GraphicsWarmup.compile_behind():
 		BootTrace.mark("shaders: compiling behind the title")
@@ -212,7 +212,7 @@ func _on_warmup_finished() -> void:
 	action.call()
 	BootTrace.mark("warm-up: the waiting door ran")
 	# The screen (its viewport and samples) goes a frame later, so freeing it and entering a map
-	# are not one long frame (about 100 ms apart, card firstlaunch2); its bar stays under the
+	# are not one long frame (about 100 ms apart); its bar stays under the
 	# door's own overlay meanwhile.
 	if screen and is_inside_tree():
 		get_tree().process_frame.connect(screen.queue_free, CONNECT_ONE_SHOT)
@@ -797,8 +797,8 @@ func _on_pause_room_requested() -> void:
 
 
 ## PLAYING > TITLE: leave the table (a client leaves the session, the host ends it). The
-## title comes first, so a client's own disconnect is not read as a lost connection (it
-## used to leave a "connection to the host was lost" dialog over the title).
+## title comes first, so a client's own disconnect is not read as a lost connection (which
+## would leave a "connection to the host was lost" dialog over the title).
 func _on_pause_main_menu_requested() -> void:
 	var networked := NetworkManager.is_networked()
 	if not networked:

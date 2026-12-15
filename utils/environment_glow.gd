@@ -1,35 +1,35 @@
 class_name EnvironmentGlow
 extends RefCounted
 
-## The game's glow: one tuning for every map and preset (the user's decision U2, 2026-10-18,
-## carrying the round 6 fire look's screen glow to the whole game). Only what passes the HDR
-## threshold blooms strongly (the fire's over-bright cores, sun glints on water, emissive
-## materials), added on top of the frame over a wide spread of levels; the bloom share keeps a
-## soft wash over the whole frame.
+## The game's glow: one tuning for every map and preset, the fire look's screen glow. Only what
+## passes the HDR threshold blooms strongly (the fire's over-bright cores, sun glints on water,
+## emissive materials), added on top of the frame over a wide spread of levels; the bloom share
+## keeps a soft wash over the whole frame.
 ##
-## A preset's and a level's glow keys keep the meaning they had before the re-tune, so saved
-## levels need no new numbers and no migration:
+## A preset's and a level's glow keys keep the meaning they had under Godot's own glow levels,
+## so saved levels need no new numbers and no migration:
 ## - glow_intensity is read against the preset's own value (the reference): at the reference the
-##   glow is INTENSITY, so fire blooms alike under every preset (round 6 parity by day, at sunset
-##   and at night). The Color pane's Glow slider scales the halo round bright things from there
+##   glow is INTENSITY, so fire blooms alike under every preset (by day, at sunset and at
+##   night). The Color pane's Glow slider scales the halo round bright things from there
 ##   (0 is no glow, twice the preset's value twice the halo) and the wash by the square root of
 ##   that share (twice the value, 1.41 times the wash), so a high slider blooms the highlights
 ##   more than it lifts the whole frame;
 ## - the wash at the preset's own value keeps the amount it had, glow_bloom x glow_intensity,
 ##   times the preset's optional glow_bloom_scale: the wide, additive wash lifts and grays a frame
-##   more than the old screen-blended one did, so the presets with a strong wash (hell, ethereal)
-##   carry a scale calibrated against the old glow on a map without fire (card fire-prod-c5c);
+##   more than Godot's screen-blended one does, so the presets with a strong wash (hell,
+##   ethereal) carry a scale calibrated against that glow on a map without fire;
 ## - a preset's optional glow_hdr_threshold replaces HDR_THRESHOLD: outdoor_sunset's lower one
-##   lets its fire-lit ground bloom as round 6's did once its wash is scaled to the old glow's
-##   (card fire-prod-c5d). The Color pane never writes it, and an override of it reaches the
-##   config only on a preset that carries it (get_environment_config drops a key the config lacks);
-## - glow_strength keeps its old relative effect. Godot multiplies each level by the strength once
-##   per blur pass on the way down (level k by strength^(k+1)), so over the wide LEVELS a strength
-##   above 1 compounds far more than it did over Godot's own levels (1.3 was 3.3 times the glow
-##   of a strength of 1, against 1.9 times before): strength() maps it back (1 stays 1).
+##   lets its fire-lit ground bloom, with its wash scaled to Godot's glow. The Color pane never
+##   writes it, and an override of it reaches the config only on a preset that carries it
+##   (get_environment_config drops a key the config lacks);
+## - glow_strength keeps the relative effect it has over Godot's own levels. Godot multiplies
+##   each level by the strength once per blur pass on the way down (level k by strength^(k+1)),
+##   so over the wide LEVELS a strength above 1 compounds far more (1.3 gives 3.3 times the glow
+##   of a strength of 1, against 1.9 times over Godot's own levels): strength() maps it back (1
+##   stays 1).
 ## On the Mobile renderer the intensity is MOBILE_GAIN times higher (its over-bright cores are
-## capped near the threshold, so the round 6 probe needed the gain to match Forward+'s halo) and
-## the bloom share is divided by the same, so the wash stays.
+## capped near the threshold, so it needs the gain to match Forward+'s halo) and the bloom
+## share is divided by the same, so the wash stays.
 
 const INTENSITY := 0.5
 const HDR_THRESHOLD := 1.05
@@ -37,7 +37,7 @@ const HDR_SCALE := 1.5
 const BLEND_MODE := Environment.GLOW_BLEND_MODE_ADDITIVE
 ## Environment glow levels 1 to 7 (set_glow_level 0 to 6): the middle sizes, a wide halo.
 const LEVELS: Array[float] = [0.0, 0.0, 0.6, 1.0, 1.0, 0.5, 0.0]
-## Godot's own levels, which every preset's glow_strength was tuned over before the re-tune.
+## Godot's own levels, which every preset's glow_strength is tuned over.
 const OLD_LEVELS: Array[float] = [0.0, 0.8, 0.4, 0.1, 0.0, 0.0, 0.0]
 const MOBILE_GAIN := 2.0
 ## The reference when a preset's own intensity is about zero: PROPERTY_DEFAULTS' value.

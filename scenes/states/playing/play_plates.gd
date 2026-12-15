@@ -1,15 +1,15 @@
 class_name PlayPlates
 extends ScrollContainer
 
-## The play HUD's people (UI mix card 5, plan 2026-11-30-ui-mix-build "Play"): under the map name
+## The play HUD's people: under the map name
 ## pebble, one Plate per player at the table (a seat disc with the initial, the name, "host" or
 ## "you" in soft words), then an Unowned plate for the tokens no player controls. Your own plate
 ## is open with your tokens nested, each row a face (TokenPictures, the map pins' own pictures) and
 ## the token's name; every other plate is closed to its count chip and a chevron, and opens on a
-## click. It replaces the token roster drawer and carries its behavior: a token row finds the
-## token (the host centers the camera and pulses it, and the TokenFocusMarker rings it), hovering a
-## row lights the token, a right click opens the token's own menu, a player never sees what the GM
-## hid (TokenRosterModel, G14) and the GM sees it marked, duplicate names are numbered.
+## click. A token row finds the token (the host centers the camera and pulses it, and the
+## TokenFocusMarker rings it), hovering a row lights the token, a right click opens the token's
+## own menu, a player never sees what the GM hid (TokenRosterModel; docs/UI_TASTE.md G14) and
+## the GM sees it marked, duplicate names are numbered.
 ##
 ## Model. PlayPlatesModel groups TokenRosterModel's rows by owner through the CONTROL grants read
 ## through the session's players (`party`). The plates rebuild on events only (request_refresh:
@@ -27,8 +27,8 @@ signal menu_requested(token: BoardToken, at: Vector2)
 
 ## How long a picked token stays ringed after its row was pressed.
 const MARK_S := 2.4
-## A token row's face disc: 30 canvas units, about 28 px at 720 as the mock (round 7; the
-## PlateRowFace variation's icon_max_width is 30 too, so the row reserves all of it).
+## A token row's face disc: 30 canvas units, about 28 px at 720 (the PlateRowFace variation's
+## icon_max_width is 30 too, so the row reserves all of it).
 const FACE := 30.0
 const FACE_POINTS := 28
 ## Past this many plates the gap tightens (PlatesColumn to PlatesColumnTight, the theme's).
@@ -297,7 +297,7 @@ func _fit() -> void:
 
 ## A plate showing its whole list (the GM's "and N more" opened) gets the column's room less what
 ## the rest of the column takes, so it scrolls inside itself, keeps its rounded foot, and every
-## closed plate under it stays on the screen (round 7, G9). Stable: capping shrinks the column,
+## closed plate under it stays on the screen (UI_TASTE G9). Stable: capping shrinks the column,
 ## whose resize lands here again with the same room.
 func _cap_full_lists() -> void:
 	if _max_height <= 0.0:

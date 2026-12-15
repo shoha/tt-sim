@@ -18,8 +18,8 @@ extends RefCounted
 ## Wide: a species marked `wide` is a two-lane road between pavements rather than a lane
 ## (StreetProfile: the road and the strip split the setback between them, and the Dress paves the
 ## strip). The modern row is one, standing back 8.4 m: a 4.3 m road half and a 4.1 m pavement each
-## side, the width its kit parks cars and stands street trees on (owner, 2026-11-02: "think
-## two-lane street with ample sidewalks"). Pure data in, data out.
+## side, the width its kit parks cars and stands street trees on (a two-lane street with ample
+## sidewalks). Pure data in, data out.
 
 ## Per procgen species name: the tile's id, label, icon (a Tabler name) and tooltip, and an
 ## optional `setback_m` and `wide`.

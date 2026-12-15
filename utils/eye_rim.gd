@@ -2,8 +2,8 @@ class_name EyeRim
 extends RefCounted
 
 ## The eye view's rim: a few hedgerows and copses of the map's own trees and shrubs planted just
-## past the map edge, on the ground skirt, and drawn only while the eye view is on (card eyeedge,
-## owner CQ3: every side of every map must look good).
+## past the map edge, on the ground skirt, and drawn only while the eye view is on (CQ3,
+## docs/systems/eye_view.md: every side of every map must look good).
 ##
 ## Why past the edge and why only at the eye. A new map's cover feathers out over the last 3 to
 ## 12 m inside its edge (NewMap.edge_feather), so the orbit view's map fades out on grass instead
@@ -18,7 +18,7 @@ extends RefCounted
 ## trees with shrubs at their feet, COPSE_OUT_M out). Species come from the dominant biome's rules
 ## by kind, size and role (species()): large trees, medium bush-form shrubs, and medium
 ## tree-form understory (saplings). Only bushes make hedges: saplings or snags lined up read as a
-## planted avenue or a fence (card rimbiomes, the taiga, savanna and burnt forest rims), so a
+## planted avenue or a fence (as on the taiga, savanna and burnt forest rims), so a
 ## biome without bushes makes copses in its hedge slots, and understory stands at copse feet. A
 ## biome with no large trees makes clumps of its smaller plants, one with no tree rules none.
 ## Slots by a river running out past the edge are left open (RiverExits.exits). Heights follow

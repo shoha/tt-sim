@@ -4,20 +4,20 @@ extends ToppleMode
 ## The Start a fire preset's gestures on the play brush (EventPresets), in two shapes Tab
 ## switches between (toggle_shape(); the pane's Shape field, ShapeField, line first):
 ##
-##   Circle  (the default, as before card F6) Topple's ring and gestures: a click fires over
+##   Circle  (the default) Topple's ring and gestures: a click fires over
 ##           the brush ring around it, a drag from the press widens the ring up to
 ##           TerrainEvent.MAX_RADIUS_M and fires on release; [ ] and Shift+wheel size it. The
 ##           fire (TerrainEvent.fire) spreads out from the click. The ring is the presets'
 ##           ochre with "Start a fire" under it in a glass chip, and no marks: the whole forest
 ##           in the ring burns, not a counted set of trees.
-##   Path    a drag draws the line the fire runs along (TerrainEvent.fire_path, design 3b-3d),
+##   Path    a drag draws the line the fire runs along (TerrainEvent.fire_path),
 ##           through the line tools' gesture (LineGesture: capture, the live line to the
 ##           pointer, Esc or RMB dropping it and staying armed, the minimum length) and ribbon
 ##           (LineRibbon: the river's and the fire line's look in Start a fire's own hue,
 ##           PATH_HUE, so the color says which tool and the ribbon's shape which gesture). Its
 ##           half-width is the brush size within TerrainEvent's 1-6 m (path_radius()). At rest
 ##           the ring at the half-width alone, as the River's and the Line of fire's: the chip's
-##           words tell the shapes apart (a dash across it read as a no-entry sign, card F6c);
+##           words tell the shapes apart (a dash across it would read as a no-entry sign);
 ##           while drawn one ribbon to the pointer in its stretches (Stretch, path_style(): the
 ##           forest spans, where trees catch, in the lay's full rails; the stretches between,
 ##           where only the ground burns, in the same ochre with the rails narrowed, eased in and
@@ -53,11 +53,11 @@ const DRAW_PATH := "Draw the fire's path"
 ## The Path's ribbon: Start a fire's hue over the line tools' look (LineRibbon.lay_style),
 ## deep amber with its ring's light ochre glow, as the river is lake on light lake and the fire
 ## line persimmon on ember: each tint a deep step its rails' light brings up (ochre itself,
-## lifted 1.36 to 1.53 times, clipped to lemon and white, card F6b). Amber, the user's pick of
-## card F6c's three (2026-10-19): its rails near the river's and the fire line's presence, and
-## standing off the golden meadow by hue where ochre merged with it.
+## lifted 1.36 to 1.53 times, clips to lemon and white). Amber is the pick of the three hues in
+## PATH_HUES: its rails stand near the river's and the fire line's presence, and it stands off
+## the golden meadow by hue where ochre merges with it.
 const PATH_HUE := {"tint": ThemeColors.AMBER_DEEP, "glow": ToppleMode.TINT}
-## The three hues card F6c offered, each a tint on the ring's glow, kept to compare: A deep
+## Three candidate hues, each a tint on the ring's glow, kept to compare: A deep
 ## ochre (its rails the lightest of the three line tools'), B ochre deeper still (its rails at
 ## the fire line's luminance, olive by day and bronze at night), C PATH_HUE.
 const PATH_HUES := {
@@ -68,7 +68,7 @@ const PATH_HUES := {
 const HUE := "C"
 ## A path refused whole: the refused ring's chalk_soft, its lines alone with no fill
 ## (REFUSED_FILL), so it reads as the refused ring does, an outline where nothing will happen
-## (its rails lifted read as a pure white band, the loudest thing on the board, card F6b).
+## (its rails lifted would read as a pure white band, the loudest thing on the board).
 const REFUSED_HUE := {"tint": CollapseMode.REFUSED_TINT, "glow": CollapseMode.REFUSED_TINT}
 const REFUSED_FILL := {"alpha_up": 0.0, "alpha_down": 0.0}
 ## The forest spans of the line being drawn are found again at most this often (ms), and when

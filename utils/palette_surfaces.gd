@@ -2,9 +2,9 @@ class_name PaletteSurfaces
 extends PaletteFields
 
 ## Validation of a palette's `surfaces` table and of the surface fields of a biome (cliff,
-## scree, water bed and shore, ground accents, path surfaces), split out of PaletteLibrary
-## (step S2 of the content library, docs/systems/library.md). Pure: returns values and
-## appends to the caller's warnings; see PaletteLibrary.validate_palette.
+## scree, water bed and shore, ground accents, path surfaces), kept apart from PaletteLibrary
+## (docs/systems/library.md). Pure: returns values and appends to the caller's warnings; see
+## PaletteLibrary.validate_palette.
 
 
 static func _validate_surfaces(raw: Variant, warnings: Array[String]) -> Dictionary:

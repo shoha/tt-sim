@@ -18,8 +18,8 @@ extends Node
 ##
 ## Network Considerations:
 ## - All mutating input is gated by _has_input_authority()
-## - In single-player, authority is always granted
-## - When networking is added, this will check for host/authority status
+## - The host (GameState.has_authority()) always has it; a client has it only with the CONTROL
+##   token permission, and not at all without a multiplayer peer
 
 signal context_menu_requested(token: BoardToken, position: Vector2)
 signal focus_requested(position: Vector3)  # Double-click to center camera on token
@@ -92,8 +92,8 @@ func _ready() -> void:
 ## Whether this controller has a use for an unhandled input event right now. Every branch of
 ## _unhandled_input acts only while the pointer is over the token or a rotate or scale gesture
 ## runs, so the others stay out of the viewport's dispatch: with every controller in it, each
-## event visited every token (0.42 us a token per mouse motion and 1.9 us per click, measured at
-## 500 tokens), where now it visits the hovered one and any mid-gesture.
+## event would visit every token (0.42 us a token per mouse motion and 1.9 us per click, measured
+## at 500 tokens); this way it visits the hovered one and any mid-gesture.
 func wants_input() -> bool:
 	return _mouse_over or _rotating or _scaling or _r_key_rotating or _r_key_scaling
 
@@ -423,11 +423,11 @@ func _process(delta: float) -> void:
 		_transform_update_timer += delta
 		if _transform_update_timer >= Constants.NETWORK_TRANSFORM_UPDATE_INTERVAL:
 			_transform_update_timer = 0.0
-			# _unhandled_input()'s mouse-motion branch no longer re-checks authority per
+			# _unhandled_input()'s mouse-motion branch does not re-check authority per
 			# event (it runs ahead of the authority gate so a permission lookup isn't paid
 			# on every motion frame -- see the comment there), so this throttled tick is
-			# the one place that still confirms the gesture is authorized. If CONTROL was
-			# revoked mid-gesture, end it now instead of continuing to rotate/scale and
+			# the one place that confirms the gesture is authorized. If CONTROL was
+			# revoked mid-gesture, end it here instead of continuing to rotate/scale and
 			# broadcast indefinitely.
 			if not _has_input_authority():
 				_finalize_rotate_scale()

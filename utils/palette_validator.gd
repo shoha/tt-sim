@@ -2,13 +2,13 @@ class_name PaletteValidator
 extends PaletteSurfaces
 
 ## Validation of a parsed palette.json (assets, biomes, species rules and their relations),
-## split out of PaletteLibrary (step S2 of the content library, docs/systems/library.md).
+## split out of PaletteLibrary (the content library, docs/systems/library.md).
 ## PaletteLibrary.validate_palette delegates here. Everything read is untrusted: counts and
 ## lengths are capped, wrong types rejected field by field, a malformed entry skipped with a
 ## warning, nothing raises. The rule fields the scatter code reads (including the library's
 ## `role`, `habit` and `weight`) are a WHITELIST here: a field not read in
-## _validate_species is dropped silently, so each new compiled field is added in the step that
-## makes the scatter code read it.
+## _validate_species is dropped silently, so each new compiled field is added together with
+## the scatter code that reads it.
 
 
 ## Validates a parsed palette.json document. Pure: returns {"palette": Dictionary,
@@ -224,12 +224,13 @@ static func _validate_species(
 	return rule
 
 
-## The optional content-library fields of a rule (step S2), present in the result only when the
+## The optional content-library fields of a rule, present in the result only when the
 ## rule carries them, so a legacy palette's rules are unchanged: `role` (a LibraryContracts
 ## role), `habit` ({water: "", "bank", "emergent" or "arid"; charred: bool}, the role's habit
 ## with the rule's own flags laid over it; present whenever the rule has a role or a habit) and
 ## `weight` (0 to 1000, not read by the scatter code yet). A bad value warns and is dropped,
-## an absent one never warns. ScatterGround.habit_of reads `habit`, then the legacy key lists.
+## an absent one never warns. ScatterGround.habit_of reads `habit`; a rule without one has no
+## habit.
 static func _library_fields(
 	entry: Dictionary, label: String, warnings: Array[String]
 ) -> Dictionary:
@@ -260,7 +261,7 @@ static func _library_fields(
 	return out
 
 
-## A rule's `response` (step S12): axis -> [[x, y], ...] for the axes LibraryContracts.RESPONSE_AXES
+## A rule's `response`: axis -> [[x, y], ...] for the axes LibraryContracts.RESPONSE_AXES
 ## names, each curve sorted by x. An unknown axis, a malformed curve (see
 ## LibraryContracts.response_problem) or an axis this build does not evaluate warns and is left
 ## out; a y outside 0 to 1 is clamped with a warning. {} when nothing valid remains.

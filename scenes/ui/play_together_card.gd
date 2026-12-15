@@ -4,10 +4,9 @@ extends VBoxContainer
 ## The title's Play together card: the one question "Play together?" (an italic eyebrow, the
 ## card's own question and never a category over a heading) answered on a pill where two solid
 ## color faces, each with a subtle vertical gradient, meet at a clean straight seam with a thin
-## crisp cream line along it (user direction 2026-10-10: solid colors and subtle gradients for
-## now, painterly later; shaders/ui_wash_split.gdshader on a ColorRect). The faces read roles
-## (the mix, 2026-11-30): Host is the title's one primary, the accent (sunflower) face on the
-## left, "Open a room": a room needs no map (room first, user verdict 2026-10-09), so it acts on
+## crisp cream line along it (shaders/ui_wash_split.gdshader on a ColorRect). The faces read
+## roles: Host is the title's one primary, the accent (sunflower) face on the left, "Open a
+## room": a room needs no map (the room comes first), so it acts on
 ## nothing selected. Join is the raised (parchment) face on the right, "Enter a code". Both carry
 ## ink words. Two transparent face Buttons over the wash take the mouse and carry the tooltips;
 ## the pill itself is the one focus stop. The gradient only darkens a face, at most grad_l in
@@ -16,31 +15,31 @@ extends VBoxContainer
 ##
 ## Picking a face (hover, or Left and Right on the focused pill: keys, D-pad or stick) swings
 ## the seam SWING of the width away from it over MOTION_WASH (sine out), deepens that face to
-## its hover color and lifts the card's shadow (the icons stay put: a 2 px icon lift read as
-## a twitch, user verdict 2026-10-11); with keyboard focus a thin ink ring also marks the
-## picked face inside the card's own ring. On an end face Left or Right is not consumed, so
-## focus moves on and nothing traps it. Accept (Enter, Space, pad A) presses the picked face:
-## the pill squashes to PRESS_SCALE; Host floods the card with sunflower and then asks for a
-## room (host_pressed); Join opens Join in place.
+## its hover color and lifts the card's shadow (the icons stay put: a 2 px icon lift reads as
+## a twitch); with keyboard focus a thin ink ring also marks the picked face inside the card's
+## own ring. On an end face Left or Right is not consumed, so focus moves on and nothing traps
+## it. Accept (Enter, Space, pad A) presses the picked face: the pill squashes to PRESS_SCALE;
+## Host floods the card with sunflower and then asks for a room (host_pressed); Join opens Join
+## in place.
 ##
-## Join in place (user verdict 2026-10-09: there is no join screen): the parchment widens to
-## the whole card and becomes a room-code field and a Join button, the one sunflower fill there
-## (C5), and Host's wash draws into a blot at the left and dries away under a pebble back disc
-## with an ink arrow; the disc, or Esc or pad B anywhere in the card, goes back. Join (or Enter
-## in the field) asks to join with the code (join_submitted). The join's progress and its
-## failure show in place, on a line under the pill (show_connecting(), show_joining(),
-## show_error()); going back while a join is under way drops it (join_canceled). In Join mode
-## the control with focus wears the ink focus ring, and the card's own ring is gone: one ring.
+## Join in place (there is no join screen): the parchment widens to the whole card and becomes
+## a room-code field and a Join button, the one sunflower fill there (C5, docs/UI_TASTE.md), and
+## Host's wash draws into a blot at the left and dries away under a pebble back disc with an
+## ink arrow; the disc, or Esc or pad B anywhere in the card, goes back. Join (or Enter in the
+## field) asks to join with the code (join_submitted). The join's progress and its failure show
+## in place, on a line under the pill (show_connecting(), show_joining(), show_error()); going
+## back while a join is under way drops it (join_canceled). In Join mode the control with focus
+## wears the ink focus ring, and the card's own ring is off: one ring.
 ##
 ## Under the pill is one slot (PlayTogetherSlot, set_under()): the title's Resume and the
 ## join's line trade places in it. With Resume showing, or in Join mode, it holds the taller of
 ## Resume and a three-line failure, so entering Join or a failure never moves the card or
 ## anything below it; at rest with no saved session it takes no height, and Join eases it open.
 ##
-## Discipline from the theme probe: an instant state set kills every easing still running (an
-## easing that lands after it undid it), LineEdit.grab_focus() does not start editing in 4.7
-## (edit() follows it), and pad input is ignored while the window is not focused (a controller
-## used in another game moved focus here).
+## Discipline: an instant state set kills every easing still running (an easing that lands
+## after it would undo it), LineEdit.grab_focus() does not start editing in 4.7 (edit() follows
+## it), and pad input is ignored while the window is not focused (a controller used in another
+## game would move focus here).
 
 ## Host was pressed: open a room (after the flood).
 signal host_pressed
@@ -71,10 +70,10 @@ const JOIN_ICON := "hash"
 const BACK_ICON := "arrow-left"
 const ERROR_ICON := "alert-circle"
 
-## 336 wide, not the recommendation's 304: at 304 an 8% swing put the seam over the end of a
-## 118 px text block. At 336 with a 6% swing the seam stays clear of both (theme probe section
-## 2, measured with a 5 px wander the seam no longer has: the seam reached 143 against Host's
-## text end at 127, and 193 against Join's text start at 198).
+## 336 wide, not 304: at 304 an 8% swing puts the seam over the end of a
+## 118 px text block. At 336 with a 6% swing the seam stays clear of both: even with a 5 px
+## wander added to its travel it reaches 143 against Host's text end at 127, and 193 against
+## Join's text start at 198.
 const CARD_SIZE := Vector2(336, 112)
 ## Each face's words sit in a fixed block anchored to its outer edge, so the seam's travel
 ## never reflows them; a longer caption ends in an ellipsis.

@@ -64,7 +64,7 @@ func _filled(rest: StringName, hover: StringName, press: StringName, on: StringN
 
 
 ## Font and icon colors in `role` for every state but disabled, which takes the one warm soft
-## ink of what cannot act (TEXT_OFF, UI mix card 2 round 4).
+## ink of what cannot act (TEXT_OFF).
 func _on_colors(role: StringName) -> Dictionary:
 	var color := c(role)
 	var colors := {}
@@ -78,7 +78,7 @@ func _on_colors(role: StringName) -> Dictionary:
 
 ## Fields: a rimmed inset pebble with text-color text, a soft placeholder and the focus ring.
 ## The rim is the track role (3:1 and more on the sheet, the parchment and the well itself),
-## so a field's edge is seen where the bare well (1.1:1 on cream) was not (the round 3 critic).
+## so a field's edge is seen where the bare well (1.1:1 on cream) would not be.
 func define_fields() -> void:
 	var well := box(
 		c(ThemeColors.SURFACE_INSET), RADIUS_CONTROL, 12, CONTROL_PAD_V, edge(1, c(ThemeColors.TRACK))
@@ -237,8 +237,8 @@ func define_toggles() -> void:
 	var off := _switch(false, 1.0)
 	var on_disabled := _switch_off(true)
 	var off_disabled := _switch_off(false)
-	# The switch ends flush with the button's right edge (UI mix card 2 round 3: the 4 px pad put
-	# a SettingCard's switch 28 px in where its slider and segments stand 24); the focus ring
+	# The switch ends flush with the button's right edge (a 4 px pad would put a SettingCard's
+	# switch 28 px in where its slider and segments stand 24); the focus ring
 	# overhangs the card's padding instead. Under the pointer the switch grows a step in a deeper
 	# role (SwitchHoverStyle), never a wash of the row: hover is never focus.
 	var flush := {content_margin_right = 0}
@@ -318,7 +318,7 @@ func define_ranges() -> void:
 	define_style("VSlider", _slider(true))
 	# A slider that cannot act (a toggle row with its check off: Fog, Glow; any slider set not
 	# editable takes this variation, as the engine has no disabled track): the one disabled form,
-	# so the track grays too (round 3): the rail hollow, an outline in the track role, the fill
+	# so the track grays too: the rail hollow, an outline in the track role, the fill
 	# and the knob's ring in that role, no green-gray.
 	var off_rail := box(
 		Color(c(ThemeColors.SURFACE), 0.0),
@@ -367,7 +367,7 @@ func define_ranges() -> void:
 
 
 ## Tabs: label type, the soft text role at rest, and the selected tab the ink fill with cream
-## words, as every pick among small controls is (round 4: no underline); the active tab is a
+## words, as every pick among small controls is (no underline); the active tab is a
 ## state, not an action.
 func define_tabs() -> void:
 	var selected := box(c(ThemeColors.STATE), RADIUS_CHIP, CONTROL_PAD_H, CONTROL_PAD_V)
@@ -391,7 +391,7 @@ func define_tabs() -> void:
 	}
 	define_style("TabBar", tabs)
 	var clear_panel := box(Color(c(ThemeColors.SURFACE), 0.0), 0)
-	# The game's tab strips mark their pick one way, the ink pill (board item 103, "A: ink pill"):
+	# The game's tab strips mark their pick one way, the ink pill:
 	# the asset browser's kinds take the TabContainer's own pill, as the Settings rail draws it.
 	define_style("TabContainer", inherit(tabs, {panel = clear_panel, side_margin = 0}))
 
@@ -514,7 +514,7 @@ func check_icon(checked: bool, radio: bool, alpha: float) -> ImageTexture:
 	return svg_icon(20, 20, body)
 
 
-## The 52x28 switch (the mix's, card 2), a filled pill in both states so each holds 3:1
+## The 52x28 switch (the mix's), a filled pill in both states so each holds 3:1
 ## against the surface: on is the state role with the knob at the right, off the track role
 ## with the knob at the left. The 20 px knob is the on-state color (cream) either way, 4 px in
 ## from the track's ends, so only its place and the track change.
@@ -533,9 +533,9 @@ func _switch(checked: bool, alpha: float) -> ImageTexture:
 	)
 
 
-## The disabled switch (UI mix card 2 round 3, the one disabled form): hollow, its track an
+## The disabled switch (the one disabled form): hollow, its track an
 ## outline in the track role (3:1 on the sheet and the parchment) and its knob the same role at
-## the off or on end, flat, with no green-gray (the ink at 0.45 was).
+## the off or on end, flat, with no green-gray (the ink at 0.45 would give one).
 func _switch_off(checked: bool) -> ImageTexture:
 	var track := '<rect x="1" y="1" width="50" height="26" rx="13" fill="none" %s stroke-width="2"/>'
 	var knob := '<circle cx="%d" cy="14" r="8" %s/>'
@@ -564,12 +564,12 @@ func _switch_hover(role: StringName, rest: Dictionary) -> Dictionary:
 	return style
 
 
-## A slider's items (the mix's, card 2): the 6 px track in the track role (3:1 on cards and
+## A slider's items (the mix's): the 6 px track in the track role (3:1 on cards and
 ## pebbles), the 6 px ink fill over it and the 22 px cream knob ringed in ink, laid across
 ## (`vertical` false) or up. Godot keeps the knob inside the control's rect, so its travel is
 ## inset by its radius and it never stands on the value's words. Godot draws the highlight items
 ## for the pointer and for focus alike, so they are the pointer's answer (a larger knob with a
-## heavier ring, round 3); focus is the double ring round the whole slider (the SliderFocusRing
+## heavier ring); focus is the double ring round the whole slider (the SliderFocusRing
 ## variation, as HSlider has no focus item), drawn by SliderFocus.
 func _slider(vertical: bool) -> Dictionary:
 	var across := ["top", "bottom"] if not vertical else ["left", "right"]
@@ -585,7 +585,7 @@ func _slider(vertical: bool) -> Dictionary:
 		grabber_highlight = _knob_grown(ThemeColors.STATE_HOVER),
 		grabber_disabled = _knob(ThemeColors.TRACK, 1.0),
 		# A stepped slider's stops (tick_count, drawn on the track's center under the knob): a 4 px
-		# cream dot, a notch in the track and in the fill alike (ui-mix-settings r3).
+		# cream dot, a notch in the track and in the fill alike.
 		tick = svg_icon(4, 4, '<circle cx="2" cy="2" r="2" %s/>' % paint("fill", ThemeColors.PANE, 1.0)),
 	}
 

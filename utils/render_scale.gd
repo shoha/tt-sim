@@ -7,23 +7,23 @@ extends RefCounted
 ## The model. GameMap draws the world in a SubViewport sized in output pixels (WorldView): the
 ## window's own pixels from 1080p up to 4K (1920x1080 at 1080p, 2560x1440 at 1440p, 3840x2160 at
 ## 4K), and the 1080p-class size below that, where the window shows fewer pixels than are
-## rendered (a supersample of up to 2.25x at 720p). That is the full render. Before rendersize
-## (2026-11-09) the viewport was sized in canvas units, so 1440p and 4K screens showed a
-## 1920x1080 render enlarged by the canvas. The 2D layer (menus, text, overlays) always draws at
-## the window's own resolution.
+## rendered (a supersample of up to 2.25x at 720p). That is the full render. The viewport is
+## sized in output pixels, not canvas units, so 1440p and 4K screens show a render of their own
+## size rather than a 1920x1080 render enlarged by the canvas. The 2D layer (menus, text,
+## overlays) always draws at the window's own resolution.
 ##
-## Every choice is measured in the window's own pixels (ui-mix-settings-polish, the critic's P2-1:
-## at 720p the old scale put Auto on its 67 % stop, read as lowered). The native share is what the
-## screen shows of the full render: 1 from 1080p up, the window's size below it (two thirds at
-## 720p). A fixed choice renders that percent of the native share: viewport.scaling_3d_scale is
-## percent / 100 times it, and FSR 1.0 upscales a render under the viewport's size (its RCAS pass
-## sharpens at FSR_SHARPNESS; the engine lowers the texture mip bias by log2(scale) on its own, so
-## textures keep their detail). 100 % is the screen's own pixels at every size, so no choice
-## renders more than the screen shows (the 720p supersample is gone); a player who cannot hold the
-## frame rate on a 4K screen lowers it themselves (FSR 50 % at 4K draws 1920x1080 pixels, the cost
-## the game had before rendersize).
+## Every choice is measured in the window's own pixels (a scale measured against the full
+## render would put Auto on its 67 % stop at 720p, which reads as lowered). The native share is
+## what the screen shows of the full render: 1 from 1080p up, the window's size below it (two
+## thirds at 720p). A fixed choice renders that percent of the native share:
+## viewport.scaling_3d_scale is percent / 100 times it, and FSR 1.0 upscales a render under the
+## viewport's size (its RCAS pass sharpens at FSR_SHARPNESS; the engine lowers the texture mip
+## bias by log2(scale) on its own, so textures keep their detail). 100 % is the screen's own
+## pixels at every size, so no choice renders more than the screen shows; a player who cannot
+## hold the frame rate on a 4K screen lowers it themselves (FSR 50 % at 4K draws 1920x1080
+## pixels, the cost of a 1920x1080 render).
 ##
-## Auto, the default (ui-mix-settings r4: a fresh install and a Reset agree, and every Quality
+## Auto, the default (a fresh install and a Reset agree, and every Quality
 ## preset keeps it), is the native share, so Settings names it "Native" and its knob stands at the
 ## right end at every window size. A render that lands within AUTO_SNAP of the viewport's own size
 ## renders at the viewport's size instead, since an upscale pass over a nearly equal size costs

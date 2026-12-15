@@ -1,9 +1,9 @@
 class_name LibraryLayer
 extends RefCounted
 
-## The merge rule that lays a compiled library over the palette cache (step S10 moved it here from
-## the treecube-era PaletteOverlay). `lay` takes a palette.json-shaped Dictionary (the compiler's
-## output for one library), validates it and returns the palette `base` with its biomes laid over:
+## The merge rule that lays a compiled library over the palette cache. `lay` takes a
+## palette.json-shaped Dictionary (the compiler's output for one library), validates it and
+## returns the palette `base` with its biomes laid over:
 ## each library biome replaces the base's biome of the same runtime id (or is appended), together
 ## with all of that biome's `<runtime id>/...` assets. A library also brings its own surfaces; the
 ## compiled table holds the base's too, unchanged, so the merge adds only what is new.

@@ -11,16 +11,16 @@ extends RefCounted
 ## 0.45-0.5 ms of GPU at 1920x1080 on an RTX 3080, at the home view and at the eye. A single
 ## cascade (SHADOW_ORTHOGONAL) is one lookup with no split selection and a much cheaper shadow
 ## map at the eye, but its texels cover the whole shadow distance, so far shadows go soft and
-## faint at wide zoom (docs/PERFORMANCE.md "Shadow cascades and foliage edges", card gpuoptions,
-## 2026-11-09). Two splits instead of four was measured too and buys almost nothing (0.03 ms at
-## home, 0.14 at the eye), so it is not offered.
+## faint at wide zoom (docs/PERFORMANCE.md "Shadow cascades and foliage edges"). Two splits
+## instead of four was measured too and buys almost nothing (0.03 ms at home, 0.14 at the eye),
+## so it is not offered.
 ##
-## BLENDED is the game as it shipped before this setting and stays the default: the blend keeps
-## far trees' shadows from popping as the orbit camera tilts (docs/lighting-and-environment.md).
+## BLENDED is the default: the blend keeps far trees' shadows from popping as the orbit camera
+## tilts (docs/lighting-and-environment.md).
 ## UNBLENDED drops the blend (pixel-identical at the home pose measured, but the tilt pop
 ## returns); SINGLE is the lowest tier, for slow GPUs.
 
-## Four splits, blended: the game before this setting.
+## Four splits, blended: the sun as LevelEnvironmentManager builds it.
 const BLENDED := 0
 ## Four splits, no blending between them.
 const UNBLENDED := 1

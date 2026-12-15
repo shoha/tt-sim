@@ -2,7 +2,7 @@ class_name SurfaceStroke
 extends RefCounted
 
 ## One stroke of the Paint tool on a MapDocument's painted surfaces (surface_ids /
-## surface_weights; phase 3, P3-6): paints one palette surface, or erases every painted
+## surface_weights): paints one palette surface, or erases every painted
 ## surface back toward the automatic ground, with MaskBrush's soft falloff and exposure, and
 ## records what it changed so the stroke can be undone, redone or canceled. The MaskStroke
 ## pattern, on the per-sample (index, weight) entries (MapDocument's header).
@@ -347,8 +347,8 @@ func finish() -> Dictionary:
 	doc.surface_ids = trimmed
 	# Only trailing slots without paint are dropped, so when the last slot has paint none is: look
 	# for it in this stroke's own area, then anywhere (stopping at the first), before the walk that
-	# finds every slot (it read the whole map for a slot painted only late in it: 20 to 27 ms of a
-	# fire's ash on the 320 ft hilltop; card noblock5).
+	# finds every slot (that walk reads the whole map for a slot painted only late in it: 20 to
+	# 27 ms of a fire's ash on the 320 ft hilltop).
 	var last := doc.surface_ids.size() - 1
 	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	if (
@@ -432,7 +432,7 @@ static func read_block(
 
 ## Writes read_block() output back into `weights` (in place). A row that already holds its bytes
 ## is skipped after one native compare: the redo a fresh stroke's diff gets (the document holds its
-## result already) writes nothing byte by byte (hitches2).
+## result already) writes nothing byte by byte.
 static func write_block(
 	document: MapDocument, weights: PackedByteArray, rect: Rect2i, block: PackedByteArray
 ) -> void:

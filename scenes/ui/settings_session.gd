@@ -2,8 +2,8 @@ class_name SettingsSession
 extends RefCounted
 
 ## What the open Settings menu knows about itself beyond its rows: the defaults every control would
-## take, "Reset this section", and applying every change at once (UI mix card 3, approved with the
-## mix's Settings: "Changes apply at once."). There is no Apply and nothing unsaved.
+## take, "Reset this section", and applying every change at once ("Changes apply at once"). There
+## is no Apply and nothing unsaved.
 ##
 ## Defaults are not listed twice: they are what SettingsMenu._show_defaults puts on the controls,
 ## read once into a dictionary (control name to value) when the menu opens. The four preferences
@@ -343,7 +343,7 @@ func _offer_undo(key: String, previous: Variant) -> void:
 	footer_undo(undo_words(key, control), _undo.bind(key, previous))
 
 
-## Settings' one home for Undo, at every window size (ui-mix-settings r4, ruling 4): the footer's
+## Settings' one home for Undo, at every window size: the footer's
 ## free middle reads `words` and an Undo ghost pebble for INLINE_UNDO_S, then empties. It stands
 ## inside the footer's spacer, so nothing moves when it comes or goes, and no toast is raised. A
 ## second change within the time replaces it: the footer names the newest, and Undo reverts that.
@@ -360,7 +360,7 @@ func footer_undo(words: String, undo: Callable) -> void:
 	var label := Label.new()
 	label.name = "Words"
 	label.text = words
-	# Body ink, not the caption's soft role (4.30:1 at 720 in r4's first capture).
+	# Body ink, not the caption's soft role (which measures 4.30:1 at 720).
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	note.add_child(label)
 	var pebble := Pebble.make("Undo", "arrow-back-up", Pebble.Kind.GHOST)

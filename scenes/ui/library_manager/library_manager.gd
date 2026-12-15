@@ -1,19 +1,19 @@
 class_name LibraryManager
 extends AnimatedCanvasLayerPanel
 
-## The collections the game can draw from, and the way to add more (step S6; the player-facing
-## word is LibraryNames, the internals say library). A sheet over the title screen or the New map
-## dialog: the list at the left (a LibraryRow each: name, version and author, whether it is the
-## game's own or the player's, an on switch, or for a collection that fails the "Needs attention"
-## pill in place of the switch), the selected one's card at the right (LibraryDetail: what it
-## holds and needs, its biomes, why it fails in plain words, Verify, Show in folder, Remove), and
-## the ways in below: Import file..., Import folder..., or a file dropped on the sheet, each
-## through the install card (LibraryImportFlow). `core` is always on and cannot be removed; a
-## library the game ships cannot be removed either. Every change (a switch, an install, a removal)
-## rescans the folders and serves the libraries again (LibraryImportFlow.refresh_all), which also
-## tells the open New map dialog.
+## The collections the game can draw from, and the way to add more (S6 in
+## docs/systems/library.md; the player-facing word is LibraryNames, the internals say library).
+## A sheet over the title screen or the New map dialog: the list at the left (a LibraryRow each:
+## name, version and author, whether it is the game's own or the player's, an on switch, or for a
+## collection that fails the "Needs attention" pill in place of the switch), the selected one's
+## card at the right (LibraryDetail: what it holds and needs, its biomes, why it fails in plain
+## words, Verify, Show in folder, Remove), and the ways in below: Import file..., Import
+## folder..., or a file dropped on the sheet, each through the install card (LibraryImportFlow).
+## `core` is always on and cannot be removed; a library the game ships cannot be removed either.
+## Every change (a switch, an install, a removal) rescans the folders and serves the libraries
+## again (LibraryImportFlow.refresh_all), which also tells the open New map dialog.
 ##
-## Rescanning (owner question 8, 2026-10-25: wary of file watches): NOTHING watches the disk. The
+## Rescanning (file watches are avoided): NOTHING watches the disk. The
 ## folders are read again when the sheet opens, when the game window regains focus while it is
 ## open (NOTIFICATION_APPLICATION_FOCUS_IN) and on the Refresh button, each time behind a cheap
 ## change check (LibraryRegistry.disk_signature: one directory listing per root and two stat calls
@@ -239,7 +239,7 @@ func _build_verify_all(parent: Control) -> void:
 
 
 ## The persistent hint under the list: the two ways in, and a link to find collections when the
-## owner has named a catalog (LibraryNames.CATALOG_URL, empty hides the link).
+## catalog is named (LibraryNames.CATALOG_URL, empty hides the link).
 func _build_hint(parent: Control) -> void:
 	var row := HBoxContainer.new()
 	row.name = "HintRow"

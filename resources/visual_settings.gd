@@ -3,13 +3,13 @@ extends Resource
 
 ## Schema version 1 container for a level's visual configuration.
 ##
-## Holds only `sun` today. It exists as a wrapper rather than LevelData owning a
+## Holds only `sun`. It exists as a wrapper rather than LevelData owning a
 ## SunSettings directly so that the intent-level look schema (fog, bloom, grade)
 ## can be added here additively, without another change to LevelData's shape.
 ##
-## The lo-fi, weather and foliage bags are now typed resources of their own on
+## The lo-fi, weather and foliage bags are typed resources of their own on
 ## LevelData (`lofi`, `weather`, `foliage`); they are deliberately NOT nested
-## here yet -- they move in a later sub-project, once the intent-dial vocabulary
+## here, until the intent-dial vocabulary
 ## has been validated against working UI. LevelData.environment_overrides stays
 ## an open-keyed dictionary, because its key set is
 ## EnvironmentPresets.PROPERTY_DEFAULTS rather than a fixed field list.

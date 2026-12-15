@@ -3,15 +3,14 @@ extends HBoxContainer
 
 ## One collection in the manager's list: the selectable row (name, a caption, what it holds or
 ## why it fails, the origin chip) and, at its right, the state: the on/off switch, or for a
-## collection that fails the "Needs attention" pill in place of the switch (owner decision
-## 2026-10-25).
+## collection that fails the "Needs attention" pill in place of the switch.
 ##
-## The columns are FIXED so every row lines up (review UX-4: the old alert icon sat between the
-## chip and the switch of failing rows only and pushed their chips out of line): the origin chip
-## lives in an ORIGIN_SLOT wide slot, the switch or the pill in a STATE_SLOT wide slot, both on
-## every row. A failing row is dimmed (its text and chip), never its pill. Every state has a
-## non-color cue: the switch position, "Off" in the caption, the pill's icon and words, and the
-## marker at the left of the selected row.
+## The columns are FIXED so every row lines up (UX-4, docs/systems/library.md: an alert icon
+## between the chip and the switch of failing rows only would push their chips out of line): the
+## origin chip lives in an ORIGIN_SLOT wide slot, the switch or the pill in a STATE_SLOT wide
+## slot, both on every row. A failing row is dimmed (its text and chip), never its pill. Every
+## state has a non-color cue: the switch position, "Off" in the caption, the pill's icon and
+## words, and the marker at the left of the selected row.
 
 signal chosen(key: String)
 signal switched(on: bool, key: String)

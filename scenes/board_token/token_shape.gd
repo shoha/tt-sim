@@ -9,7 +9,7 @@ extends RefCounted
 ## (`Mesh.create_convex_shape`) is in the mesh's own units and knows nothing of those nodes, and
 ## a shape node lifted out of the model for the rigid body leaves its parents behind, so either
 ## came out the size of the raw mesh data: a horse 2.3 times its model, a pig a speck
-## (measured 2026-11-02, docs/CONVENTIONS.md "Token pin").
+## (measured; docs/CONVENTIONS.md "Token pin").
 ##
 ## Everything here is expressed in the rigid body's space and baked into the shape's points, so
 ## the shape node stays at the origin: the code that reads a token's footprint, base and top

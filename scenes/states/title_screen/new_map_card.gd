@@ -5,14 +5,14 @@ extends PanelContainer
 ## name line and a caption band. The picture is a paper face in two tones (raised paper to inset
 ## paper on a gentle diagonal, the well clipping it) with one ink glyph (a map
 ## still to come, never a map's picture); the name line says New map with Advanced at its end;
-## the caption band holds Generate and Import... as siblings (user verdict 2026-10-09: no Try
-## step, "From image" never in the default view, custom dimensions under Advanced). Generate
+## the caption band holds Generate and Import... as siblings (no Try step, "From image" never
+## in the default view, custom dimensions under Advanced). Generate
 ## leads: it is the wider of the two and wears the wand, but it is paper (Framed), since Host
 ## on the Play together card is the screen's one persimmon fill (C5) in an empty library too
 ## (Room first). Import... picks a map exported from Blender (a file dropped anywhere on the
 ## library does the same; the title runs both).
 ##
-## Advanced opens a paper popover anchored under the card (coordinator decision 2026-10-10):
+## Advanced opens a paper popover anchored under the card:
 ## it lies over the cards below, so opening it, typing in it and a refusal never change the
 ## card's height or move the grid. It closes on a click outside it or Escape; its choices stay.
 ## It is added to the nearest CanvasLayer above the card (the title), so it draws over the

@@ -87,7 +87,7 @@ static func op_of(entry: Dictionary, editor: RefCounted, undo: bool = false) -> 
 	var args := action.get_bound_arguments()
 	var key := String(action.get_method())
 	# The editors are told apart by their class name, not `is`: naming them would put the whole
-	# authoring code on the start-up graph (perf audit boot2).
+	# authoring code on the start-up graph.
 	var script: Script = target.get_script() if target != null else null
 	match script.get_global_name() if script != null else &"":
 		&"HeightEditor":

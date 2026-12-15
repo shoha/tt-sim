@@ -14,7 +14,7 @@ extends Node
 ##   Cancel meanwhile), Resume (SessionKeeper.resume(), which hosts the same way), or Join in
 ##   place on the title's Play together card (join_session(): ROOM on room_opened, or PLAYING
 ##   on game_starting when a table is out; the card shows the join's progress and failure
-##   through join_status, in W3 words, join_error_text()).
+##   through join_status, in UI_TASTE.md W3 words, join_error_text()).
 ## - ROOM > PLAYING: the room's Set out this map (TableMover.set_out(), then Root hands the
 ##   level here: set_out_pending(), refused with no map).
 ## - PLAYING > ROOM: TableMover's move to the room ends in _open_room() (host); every client
@@ -222,8 +222,8 @@ static func join_error_text(reason: String) -> String:
 	return reason if reason.strip_edges() != "" else LOST
 
 
-## ROOM > PLAYING (host): set the pending map out. Refused with no map, which used to enter
-## an empty PLAYING where clients waited for a level that never came.
+## ROOM > PLAYING (host): set the pending map out. Refused with no map: entering
+## an empty PLAYING would leave clients waiting for a level that never comes.
 func set_out_pending() -> void:
 	if _root.pending_level == null:
 		UIManager.show_warning("Choose a map to set out first")

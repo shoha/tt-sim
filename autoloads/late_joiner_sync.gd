@@ -8,12 +8,12 @@ class_name LateJoinerSync
 ##
 ## The hold is what keeps the state. A client's LevelPlayLoader yields three frames and
 ## then clear_level() resets GameState, so a state that lands inside that yield is wiped.
-## The client used to ACK on mere receipt of the level data and the host sent the state on
-## that ACK, about two frames later: every late joiner lost the table, and reconciliation
-## (token positions only) never brought it back. The client now reports when its load
-## completes (LevelFlow._on_level_loading_completed -> NetworkManager.report_table_loaded),
-## after the clear; a state that lands then fills GameState, and the client applies it to
-## its tokens on arrival.
+## A state sent on mere receipt of the level data would land about two frames later, inside
+## that yield: the late joiner would lose the table, and reconciliation (token positions only)
+## would not bring it back. So the client reports when its load completes
+## (LevelFlow._on_level_loading_completed -> NetworkManager.report_table_loaded), after the
+## clear; a state that lands then fills GameState, and the client applies it to its tokens on
+## arrival.
 ##
 ## The wait tolerates a slow join: the load completes only after the client has fetched
 ## the token models it lacks, and a 20 MB map alone takes about 13 s per peer at Steam's

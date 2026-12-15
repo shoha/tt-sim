@@ -149,7 +149,7 @@ func copy() -> LevelVisualState:
 
 ## The full live-settings payload NetworkGameSync.broadcast_visual_settings()
 ## understands (it serializes environment_overrides itself). Grid scale is not
-## networked today, so it is not included.
+## networked, so it is not included.
 func to_broadcast_dict() -> Dictionary:
 	return {
 		"light_intensity": light_intensity_scale,

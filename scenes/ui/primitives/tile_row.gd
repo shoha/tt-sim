@@ -55,7 +55,7 @@ const OWN_VARIATION_META := &"tile_own_variation"
 @export var label_side_pad: float = 0.0
 ## Labels keep to one line and end in an ellipsis, the full name in the tooltip, and the picture
 ## alone sets the width a column needs, so a long name never drops a column or adds a line (the
-## Paint swatches: "Forest floor litter" wrapped to a second line the window cut, ui-mix-build r5).
+## Paint swatches: "Forest floor litter" wraps to a second line the window cuts).
 @export var one_line_labels: bool = false
 
 var selected: StringName = &""
@@ -94,7 +94,7 @@ func add_tile(
 	tile.custom_minimum_size = tile_min_size
 	tile.icon = icon_texture if icon_texture else IconButton.load_icon(icon_name)
 	if photo_icons and icon_texture == null:
-		# A picture tile always shows a picture (round 4, ruling 3): with none, the placeholder.
+		# A picture tile always shows a picture: with none, the placeholder.
 		tile.icon = PlaceholderPicture.make(label, placeholder_size(tile_min_size))
 	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -108,8 +108,8 @@ func add_tile(
 		tile.add_theme_constant_override("icon_max_width", tile.icon.get_width())
 		tile.expand_icon = photo_fill
 		untint(tile)
-		# Disabled, the picture fades toward the paper (the theme's PictureTile, ruling 4); the pick
-		# ring lies over its frame (ruling 2).
+		# Disabled, the picture fades toward the paper (the theme's PictureTile); the pick
+		# ring lies over its frame.
 		PickRingOverlay.attach(tile)
 	if not multi_select:
 		if not _group:
@@ -126,7 +126,7 @@ func add_tile(
 
 
 ## Draws `tile`'s icon in its own colors in every enabled state: a picture, not a glyph the theme
-## tints with its ink (a word tile carrying a painted sky read near-black, ui-play-polish r3 P1).
+## tints with its ink (a word tile carrying a painted sky would read near-black).
 static func untint(tile: Button) -> void:
 	for state in [
 		"icon_normal_color",

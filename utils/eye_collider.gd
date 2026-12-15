@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The eye view's walls: a sphere (the walker's head and shoulders) swept through the physics
 ## world from the foot's old to its new position, at the eye's height, against the collision the
-## map already has. Owner verdict SL6 (2026-11-02): walls and doors stop the eye, no interiors.
+## map already has. Walls and doors stop the eye, no interiors (SL6, docs/systems/eye_view.md).
 ##
 ## What blocks is the terrain layer (WaterSurface.TERRAIN_LAYER, 1), which holds the authored
 ## structures' and walls' bodies, the crossings' (bridge rails and piers) and a dressed GLB's own
@@ -22,9 +22,9 @@ extends RefCounted
 ## How many times one move may be redirected along a surface (a corner takes two).
 const MAX_SLIDES := 3
 ## The collision sphere's radius, meters at map scale 1. Wider than a shoulder on purpose: the
-## recipes' doors are open holes in the collision (measured on the dressed hamlet: 1.0 m wide,
-## 2026-11-02), and the owner wants no interiors (SL6), so the sphere's diameter (1.1 m) must not
-## fit through a standard door. A wider opening (a gate, a double door) is still passable.
+## recipes' doors are open holes in the collision (measured on the dressed hamlet: 1.0 m wide),
+## and there are no interiors (SL6), so the sphere's diameter (1.1 m) must not fit through a
+## standard door. A wider opening (a gate, a double door) is still passable.
 const RADIUS_M := 0.55
 ## A move shorter than this (meters) is done.
 const EPSILON := 0.0005

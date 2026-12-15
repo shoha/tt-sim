@@ -6,7 +6,7 @@ extends Control
 ## the view (Q / E and `[` / `]` depend on what the pointer or a brush owns), and the place the
 ## live key mapping is written out. A second row tilts it: a flatter and a steeper arrow either
 ## side of a small elevation gauge that doubles as the top-down button (O). Pebbles, as the rest
-## of the play HUD (the UI mix, 2026-11-30): each disc and button the glass leaf's surface
+## of the play HUD: each disc and button the glass leaf's surface
 ## (parchment) with the edge role's rim and a small contact shadow, the north wedge and the
 ## gauge's elevation ray in the state role (ink: it shows what is), the chevrons ink, and a
 ## hovered button a step deeper (SURFACE_HOVER). No sunflower: nothing in play is a fill at
@@ -19,11 +19,10 @@ extends Control
 ## makes GameMap's pointer handling step around it (a hovered control is "over the GUI").
 ## CameraController owns it and feeds it the yaw and pitch.
 ##
-## Folded (round 7 of the UI mix, ruling 8): under a shelf that answers compass_folds() true (the
-## play HUD) the compass is one pebble disc as the approved mock draws it, an "N" over a needle
-## that turn together with the view. Clicking the disc opens the turn buttons and the tilt row as
-## a small card under it, on the play cards' paper; clicking it again closes them. The keys never
-## depend on it. Map building keeps the whole compass.
+## Folded: under a shelf that answers compass_folds() true (the play HUD) the compass is one
+## pebble disc holding a needle that turns together with the view. Clicking the disc opens the
+## turn buttons and the tilt row as a small card under it, on the play cards' paper; clicking it
+## again closes them. The keys never depend on it. Map building keeps the whole compass.
 
 ## Emitted with +1 (clockwise on the compass, the E turn) or -1 (the Q turn).
 signal turn_requested(direction: int)
@@ -38,7 +37,7 @@ enum Tilt { NONE, FLATTER, TOP_DOWN, STEEPER }
 ## The canvas layer it lives on: above the board, below the menu.
 const LAYER := 1
 const DIAL_RADIUS := 26.0
-## The buttons' radius: 40 px across, the HUD's target floor (UI_TASTE S7; they were 34 and 26).
+## The buttons' radius: 40 px across, the HUD's target floor (UI_TASTE S7).
 const BUTTON_RADIUS := 20.0
 ## Distance from the dial's center to a button's center.
 const BUTTON_REACH := 54.0
@@ -73,9 +72,6 @@ const FOLD_RADIUS := 20.0
 const FOLD_PAD := 8.0
 const FOLD_GAP := 6.0
 const FOLD_WIDTH := (TILT_REACH + TILT_BUTTON_RADIUS) * 2.0 + FOLD_PAD * 2.0
-## The disc carries no letter: the needle alone says north (UI_TASTE 2026-12-02, board item 127,
-## "let's try without any N at all"; the N on its bead riding the rim was rounds 7 to 9 of the
-## play polish).
 ## The gap a card beside the compass leaves to it (keep_clear_rect).
 const CLEAR_GAP := 8.0
 ## The two-tone needle through the disc's center: each half's reach and its half width.
@@ -190,7 +186,7 @@ func toggle_card() -> void:
 	queue_redraw()
 
 
-## The angle the needle and the "N" stand at now: the view's north (CameraRig.north_angle).
+## The angle the needle stands at: the view's north (CameraRig.north_angle).
 func needle_angle() -> float:
 	return CameraRig.north_angle(_yaw)
 
@@ -387,7 +383,7 @@ func _tilt_row_y() -> float:
 
 
 ## The folded compass: the card when it is out (the turn row, then the tilt row), then the disc
-## with its "N" and needle turned to the view's north, as the mock draws it.
+## with its needle turned to the view's north.
 func _draw_folded() -> void:
 	if _open:
 		var card := get_theme_stylebox(&"panel", &"PlayCard")
@@ -401,10 +397,10 @@ func _draw_folded() -> void:
 	_draw_pebble(center, FOLD_RADIUS, _disc_hover or _open)
 	var north := Vector2.UP.rotated(needle_angle())
 	var across := Vector2.RIGHT.rotated(needle_angle()) * NEEDLE_HALF_W
-	# A two-tone needle through the center, the only north cue now the N is gone (board 127). Both
-	# halves are one size (the hollow south of ui-play-polish-3 read as the smaller end, board
-	# 146): the north half vermilion, as a compass needle's north end is, the south half the warm
-	# soft ink washed toward the sheet. No outline stroke (board 149).
+	# A two-tone needle through the center, the only north cue: the disc carries no letter. Both
+	# halves are one size (a hollow south half reads as the smaller end): the north half
+	# vermilion, as a compass needle's north end is, the south half the warm soft ink washed
+	# toward the sheet. No outline stroke.
 	var head := center + north * NEEDLE_REACH
 	var tail := center - north * NEEDLE_REACH
 	draw_colored_polygon(

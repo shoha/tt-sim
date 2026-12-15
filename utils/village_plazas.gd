@@ -32,7 +32,7 @@ const STROKE_TOLERANCE_M := 0.02
 const MIN_RADIUS_M := Settlement.PLAZA_MIN_RADIUS_M
 ## A kit whose edge furnishings crowd a small plaza out of sight has a larger floor in the tool (the
 ## record still takes anything): the market town's stalls line a plaza's edge every 7 m, and at
-## 5 m they hide the cobble while at 6 m it reads paved (villagetool2, capture j_market_5_6_7).
+## 5 m they hide the cobble while at 6 m it reads paved.
 ## A click lays the larger of DEFAULT_RADIUS_M and this.
 const KIT_MIN_RADIUS_M := {"market_town": 6.0}
 ## The four handle dots on a plaza's rim sit at these turns from +X (a quarter apart).
@@ -270,7 +270,7 @@ static func move_problem(
 ) -> Dictionary:
 	var held := doc.settlement(from) if from > 0 else null
 	# The refusal ids are SettlementEditor's, read by path so the authoring code stays off the
-	# start-up graph (perf audit boot2).
+	# start-up graph.
 	var editor: Variant = load("res://scenes/states/authoring/settlement_editor.gd")
 	if held == null or index < 0 or index >= held.plazas.size():
 		return {"village": -1, "reason": editor.REFUSED_STREET}

@@ -1,7 +1,7 @@
 class_name TokenStateWire
 extends RefCounted
 
-## The table's token state on the wire (topic perfaudit, card netspawn): GameState's state
+## The table's token state on the wire: GameState's state
 ## dictionary (GameState.get_full_state_dict()'s shape, {"tokens": {network_id: TokenState
 ## dict}, "permissions": {...}, "drag_locks": {...}}) as one compressed message, cut into
 ## chunks for the reliable channel.

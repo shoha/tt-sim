@@ -127,8 +127,7 @@ func _wake() -> void:
 ## Nothing has changed the hints for IDLE_S: the bar has taught what it can, so it fades out
 ## and the board has the whole bottom edge. A tool's own hints never fade (they are the way
 ## to use the tool), and neither does the turn chip while a brush owns Q and E (the map tools:
-## the live mapping always shows, the 2026-11-02 verdict). The Help key and the bottom edge
-## bring it back.
+## the live mapping always shows). The Help key and the bottom edge bring it back.
 func _fade_idle() -> void:
 	if not _tool_hints.is_empty() or not _bar_shown or _shows_live_turn():
 		_idle_timer.start()
@@ -522,7 +521,7 @@ func _create_hint_widget(key: String, action: String) -> Control:
 	action_label.name = "Action"
 	action_label.text = action
 	# The caption's size in ink, not soft ink: the hint chip says how to use the board, so its
-	# words read as the key caps do (round 4).
+	# words read as the key caps do.
 	action_label.theme_type_variation = &"SkyCaption"
 	hbox.add_child(action_label)
 	return hbox

@@ -5,6 +5,5 @@ class_name DevFeatures
 
 ## Player avatars: the title screen's Avatars button, the asset browser's Avatar tab and
 ## Edit Avatar on a token's menu. Held back from releases until the look is ready for
-## testers (user, 2026-10-08). Saved levels and synced games carrying avatar tokens still
-## load and draw them.
+## testers. Saved levels and synced games carrying avatar tokens still load and draw them.
 static var avatars: bool = OS.has_feature("editor")

@@ -26,7 +26,7 @@ extends RefCounted
 ## come from the registry's last scan (LibraryRegistry.scanned, checked against the modified times
 ## of library.json, the catalog and the biome-defs), and only a folder the registry did not scan
 ## is read here, once per `memo` (quote_async's two passes share one). Reading core-sized text
-## again cost about 150 ms a pass (card quote-perf, docs/PERFORMANCE.md).
+## again cost about 150 ms a pass (docs/PERFORMANCE.md).
 
 ## What one request may ask for, in bytes of the bundle (LibraryPartial.MAX_TOTAL_BYTES).
 const MAX_REQUEST_BYTES := LibraryPartial.MAX_TOTAL_BYTES

@@ -2,8 +2,8 @@ class_name EyeGlideRig
 extends RefCounted
 
 ## The pure maths of the glide between the orbit view and the eye (EyeGlide owns the state and calls
-## these every frame; cards eyeentry SR-P3 and eyeglide SR3, owner verdicts EN1 and EN2,
-## 2026-11-03: a dolly zoom of 1.3 s, with no fog dip in the middle).
+## these every frame): a dolly zoom of 1.3 s, with no fog dip in the middle (EN1 and EN2,
+## docs/systems/eye_view.md).
 ##
 ## A dolly zoom: the glide starts as a perspective camera far back on the home view's axis with a
 ## vanishing field of view (EyeGlideRig.START_FOV), which draws the same picture as the orthographic
@@ -18,7 +18,7 @@ extends RefCounted
 ## to 85 m fog is measured from the camera, so at 974 m everything would be flat fog), the far
 ## plane follows d.
 
-## The whole glide, seconds (owner verdict EN1).
+## The whole glide, seconds (EN1).
 const SECONDS := 1.3
 ## The field of view the glide starts from (and ends on, leaving), degrees.
 const START_FOV := 2.0

@@ -133,7 +133,7 @@ func copy_settings() -> WaterSettings:
 
 ## The settings a legacy LevelData.water_style name meant, via
 ## WaterPresets.STYLE_COMPOSITION. Unknown names (including "custom") give the
-## defaults, which is what the old preset lookup did too.
+## defaults, as the preset lookup does.
 static func from_style(style: String) -> WaterSettings:
 	return WaterSettings.from_dict(WaterPresets.get_preset(style))
 

@@ -20,14 +20,14 @@ const PALETTE_TILE_SIZE := Vector2(64, 64)
 ## [tile id, label, icon]
 const LOOK_TILES := [
 	["stylized", "Stylized", "brush"],
-	# A photo, not the drop: the drop names Water on the play row (UI_TASTE 2026-12-02, one icon one
+	# A photo, not the drop: the drop names Water on the play row (UI_TASTE: one icon, one
 	# meaning).
 	["realistic", "Realistic", "photo"],
 	["custom", "Custom", "adjustments"],
 ]
 const MOTION_TILES := [
 	["still", "Still", "leaf"],
-	# One low swell: the plain cloud names Weather on the play row (UI_TASTE 2026-12-02).
+	# One low swell: the plain cloud names Weather on the play row (UI_TASTE).
 	["gentle", "Gentle", "water-gentle"],
 	["lively", "Lively", "wind"],
 	["rough", "Rough", "tornado"],
@@ -73,7 +73,7 @@ var _clear_button: Button
 
 
 func _build() -> void:
-	# Defaults always shown, as on Sky and Color (board 128; critic r4 P2): off at the default water.
+	# Defaults always shown, as on Sky and Color: off at the default water.
 	_clear_button = _add_look_heading("Water")
 	_clear_button.tooltip_text = DEFAULTS_TIP
 	_clear_button.pressed.connect(_on_defaults_pressed)
@@ -83,7 +83,7 @@ func _build() -> void:
 	_look_tiles.selection_changed.connect(_on_look_selected)
 
 	var palette_field := _add_tile_field("Color", [])
-	# Three to a line, each tile the water itself in its colorway (board item 121): a painted
+	# Three to a line, each tile the water itself in its colorway: a painted
 	# picture filling the tile above its word, rounded inside the tile's corners, as the Sky tiles.
 	palette_field.tiles.tile_min_size = PALETTE_TILE_SIZE
 	palette_field.tiles.columns = 3
@@ -95,8 +95,8 @@ func _build() -> void:
 			"",
 			SwatchTextures.water_tile(palette_name)
 		)
-		# The water is its own picture: the Tile's ink tint turned every unpicked one near-black
-		# (ui-play-polish r10 P2, as the Sky tiles in r6).
+		# The water is its own picture: the Tile's ink tint would turn every unpicked one
+		# near-black, as it would the Sky tiles.
 		TileRow.untint(tile)
 		tile.theme_type_variation = &"SkyTile"
 		tile.expand_icon = true

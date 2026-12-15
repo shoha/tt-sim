@@ -496,7 +496,7 @@ static func startup() -> Dictionary:
 		return out
 	var root := String(libraries["path"])
 	# The folders to sweep are dot folders, which Linux and macOS leave out of a listing unless
-	# hidden entries are asked for (the CI failure of 2026-10-25).
+	# hidden entries are asked for.
 	var listing := DirAccess.open(root)
 	if listing != null:
 		listing.include_hidden = true

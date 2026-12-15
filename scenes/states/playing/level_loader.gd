@@ -4,9 +4,9 @@ class_name LevelPlayLoader
 ## progress reporting), load-generation race protection, level queueing while a load is in
 ## progress, measure-tool/grid configuration from level data, and level/map clearing.
 ##
-## Extracted from LevelPlayController -- this was the largest and highest-risk of the
-## facade-splitting extractions (the async load coroutine alone spans the full progress
-## lifecycle: map load, token model preload, staggered token spawn, and completion).
+## A sub-component of the LevelPlayController facade, and its largest: the async load coroutine
+## alone spans the full progress lifecycle (map load, token model preload, staggered token spawn,
+## and completion).
 ##
 ## active_level_data, loaded_map_instance, and is_editor_preview stay on LevelPlayController
 ## rather than moving here: external code depends on reading AND writing them directly on the
@@ -24,11 +24,8 @@ class_name LevelPlayLoader
 ## get_tree(), is_inside_tree(), or await a process_frame), so it borrows those from the
 ## level_play_controller back-reference too.
 ##
-## Named LevelPlayLoader (not LevelLoader) to avoid colliding with the pre-existing, unrelated
-## global class_name LevelLoader at scenes/level_loader/level_loader.gd -- a legacy,
-## apparently-unused Node3D-based level loading scene with no references anywhere else in the
-## codebase. Godot requires globally unique class_name values, so reusing "LevelLoader" here
-## would break project import.
+## Named LevelPlayLoader because the global class_name LevelLoader belongs to the legacy scene at
+## scenes/level_loader/level_loader.gd, which nothing instances; class_name values must be unique.
 
 signal level_loaded(level_data: LevelData)
 signal level_cleared
@@ -788,8 +785,7 @@ func has_active_level() -> bool:
 	# app_menu_controller.gd hands this loader's owning LevelPlayController to the App
 	# Menu at startup (Root._setup_app_menu(), before any state transition), and the
 	# Level Editor button is reachable from the title screen specifically so a map can
-	# be tested before hosting/joining a game. Calling has_active_level() from there
-	# used to crash with "Invalid access ... on a base object of type 'Nil'" instead of
-	# just correctly reporting "no active level" -- which is exactly what's true at
-	# that point.
+	# be tested before hosting/joining a game. Calling has_active_level() from there must
+	# report "no active level", which is what is true at that point, not fail with
+	# "Invalid access ... on a base object of type 'Nil'".
 	return _level_play_controller != null and _level_play_controller.active_level_data != null

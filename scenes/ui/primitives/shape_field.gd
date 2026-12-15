@@ -6,8 +6,7 @@ extends RefCounted
 ## icon tiles at TILE_SIZE, the line shape first with the river's icon and the area shape
 ## second with the pond's, each tile's tooltip saying what its shape does. Tab switches between
 ## them (BrushMode.toggle_shape). One builder for every pane, so they cannot drift (UI_TASTE
-## "Fewer UI and UX primitives"; design: docs/plans/2026-10-11-fire-features/design.md
-## section 2, "One Shape field").
+## "Fewer UI and UX primitives").
 
 const CAPTION := "Shape"
 const TILE_SIZE := Vector2(64, 56)
