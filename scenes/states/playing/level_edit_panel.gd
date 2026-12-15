@@ -68,22 +68,13 @@ const RAIL_ITEMS: Array[Dictionary] = [
 	# ground line.
 	{"id": &"sky", "icon": "section-sky", "tooltip": "Sky"},
 	{"id": &"color", "icon": "section-color", "tooltip": "Color"},
-	# Weather is a cloud with no rain, so it shares no motif with Water's drop beside it
-	# (ROW_ICON_OPTIONS option A).
+	# Weather is a cloud with no rain, so it shares no motif with Water's drop beside it.
 	{"id": &"weather", "icon": "cloud", "tooltip": "Weather"},
 	{"id": &"water", "icon": "droplet", "tooltip": "Water"},
 	{"id": &"film", "icon": "section-film", "tooltip": "Film"},
 	{"id": &"world", "icon": "section-world", "tooltip": "World"},
 	{"id": EVENTS_ID, "icon": "wand", "tooltip": "Events: change the map for everyone"},
 ]
-## The row's Weather and Water icons for each option, so a render job can show all three on one
-## build (apply_row_icon_option, which has no caller in the tree). A: rain dropped, the drop
-## kept; B: rain kept, a pond for Water; C: both.
-const ROW_ICON_OPTIONS := {
-	"A": {&"weather": "cloud", &"water": "droplet"},
-	"B": {&"weather": "cloud-rain", &"water": "section-water"},
-	"C": {&"weather": "cloud", &"water": "section-water"},
-}
 ## The foot's check that shows every row's number.
 const VALUES_WORDS := "Show values"
 const VALUES_TIP := "Show each slider's number beside it"
@@ -425,16 +416,6 @@ func _compass_inset() -> float:
 	if compass == null or not compass.is_visible_in_tree() or compass.target == Vector2.ZERO:
 		return 0.0
 	return get_global_rect().end.x - compass.keep_clear_rect().position.x
-
-
-## Puts option `option` of ROW_ICON_OPTIONS ("A", "B" or "C") on `hud`'s Weather and Water
-## pebbles, for a render job that shows the three side by side.
-static func apply_row_icon_option(hud: PlayHud, option: String) -> void:
-	var icons: Dictionary = ROW_ICON_OPTIONS.get(option, {})
-	for id: StringName in icons:
-		var pebble := hud.section_pebble(id)
-		if pebble != null:
-			pebble.icon_name = String(icons[id])
 
 
 func _on_values_toggled(on: bool) -> void:

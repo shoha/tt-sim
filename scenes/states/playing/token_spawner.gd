@@ -250,19 +250,9 @@ func _connect_token_context_menu(token: BoardToken) -> void:
 				_game_map._on_token_context_menu_requested
 			)
 
-	# Camera shake on token drop (local drops only — signal not emitted for network tokens)
-	if _game_map:
-		token.token_landed.connect(_on_token_landed.bind(token))
-
 	# Double-click to center camera on token (any player)
 	if token_controller and _game_map:
 		token_controller.focus_requested.connect(_game_map.focus_camera_on)
-
-
-## Handle token landing. Camera shake proportional to drop height and token scale is not
-## applied: the handler does nothing.
-func _on_token_landed(_drop_height: float, _token: BoardToken) -> void:
-	pass
 
 
 ## Spawn an asset token and add it to the current level
