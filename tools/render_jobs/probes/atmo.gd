@@ -63,15 +63,15 @@ static func run(base: Node, step: Dictionary) -> String:
 				else ""
 			)
 			_manager(base).apply_render_style()
-			_life_main(_manager(base).get("_life"), dirs.has("main"))
-			var painter: Object = _manager(base).get("_painter")
+			_life_main(_painted_life(_manager(base)), dirs.has("main"))
+			var painter: Object = _painted_scene(_manager(base))
 			var air: Object = painter.get("air") if painter != null else null
 			if air != null:
 				air.set(&"debug", proof)
 				air.set(&"mode", maxi(look, 0))
 				air.set(&"strength", float(step.get("strength", 1.0)))
 			var said := rig.switch(dirs, step)
-			var life: Object = _manager(base).get("_life")
+			var life: Object = _painted_life(_manager(base))
 			if is_instance_valid(life):
 				said += (
 					" | life: motes %d, water cells %d, ribbons %d, amounts %.2f/%.2f, shown %s"
@@ -145,6 +145,18 @@ static func _manager(base: Node) -> LevelEnvironmentManager:
 	return ctrl.get("_environment") as LevelEnvironmentManager
 
 
+## The painted look's scene host (a PainterScene), null before the first Painted draw.
+static func _painted_scene(manager: LevelEnvironmentManager) -> PainterScene:
+	var look := manager.get_painter() as PaintedLook
+	return look.scene if look != null else null
+
+
+## The painted look's life in the air (a PainterLife), null until it is made and once it is freed.
+static func _painted_life(manager: LevelEnvironmentManager) -> Object:
+	var look := manager.get_painter() as PaintedLook
+	return look.life if look != null and look.has_life() else null
+
+
 static func _rig(base: Node) -> Rig:
 	var gm: Object = base.get("_game_map")
 	var manager := _manager(base)
@@ -159,7 +171,7 @@ static func _rig(base: Node) -> Rig:
 	var world_env: WorldEnvironment = manager.get("_world_environment")
 	rig.env = world_env.environment
 	rig.sun = manager.get("_sun_light")
-	rig.painter = manager.get("_painter")
+	rig.painter = _painted_scene(manager)
 	rig.camera = vp.get_camera_3d()
 	vp.add_child(rig)
 	return rig
@@ -178,7 +190,7 @@ static func _sun(base: Node, hour: float) -> String:
 	if rig != null and not dirs.is_empty():
 		rig.switch(dirs, rig.params)
 	var air := ""
-	var painter: Object = manager.get("_painter")
+	var painter: Object = _painted_scene(manager)
 	if painter != null and not Dictionary(painter.get("applied")).is_empty():
 		var applied: Dictionary = painter.get("applied")
 		var sheet := PainterSheet.load_sheet(String(applied["sheet"]))
@@ -389,7 +401,7 @@ static func _mist_info(base: Node) -> String:
 	var root := base.get_tree().current_scene
 	var boxes := PainterLife.water_boxes(root)
 	var found: Array[MultiMeshInstance3D] = []
-	var life: Object = _manager(base).get("_life")
+	var life: Object = _painted_life(_manager(base))
 	if is_instance_valid(life) and life.get("_mist") is MultiMeshInstance3D:
 		found.append(life.get("_mist"))
 	var rig := _rig(base)

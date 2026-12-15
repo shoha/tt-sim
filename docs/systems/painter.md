@@ -6,10 +6,11 @@
 
 1. Every environment apply ends in `LevelEnvironmentManager._apply_render_style()`, which takes
    `get_render_style()`: `RenderStyle.resolve(look, preset, choice)`.
-2. `_painter_warm()` waits on `PainterWarmup`; then `PainterScene.take(...)` owns the light,
+2. `_painter_warm()` waits on `PainterWarmup` (through `PaintedWarmupBase`); then the painted look
+   (`PaintedLookBase`, a `PaintedLook`) takes the light with `PainterScene.take(...)`,
    `_attach_air()` installs `PainterAir` and `_draw_life()` places `PainterLife`.
 3. `_publish_painted(state)` sets `TokenGhost` and `FireVariants` painted, attaches
-   `PainterSurfaces` and emits `painted_look_changed`.
+   `PainterSurfaces` (the look's `attach_surfaces`) and emits `painted_look_changed`.
 4. `PainterSurfaces` paints the ground and scatter and drives `PainterTrees`, `PainterBuildings`,
    `PainterVillage`, `PainterOcclusion`, `PainterGlbMap` and `PainterWater` ("Runtime").
 
@@ -266,10 +267,19 @@ worker thread once their data is loaded.
   replaced surface material per mesh, `PainterWater` swaps only the shared materials' shader and
   clears its own `p_` uniforms, and `PainterTrees` shows exactly the GLB nodes it hid.
 - **Loaded on first use.** Only `render_style.gd` of `painter/` is in the start-up script graph
-  (`test_boot_graph.gd`); everything else is loaded by path (`PAINTER_SCENE`, `PAINTER_SURFACES`,
-  `TREES`, `BUILDINGS`, ...) on the first Painted draw, so a Classic session compiles none of it.
-  `LevelEnvironmentManager` and the hosts reach each other through `Object.call` and `get`; a few
-  scripts outside the start-up graph name painter classes directly (`map_view_fit.gd`,
+  (`test_boot_graph.gd`); everything else is loaded by path (`PAINTED_LOOK`, `PAINTED_WARMUP`,
+  `TREES`, `BUILDINGS`, ...) on the first Painted draw. A Classic level still compiles part of it:
+  `LevelEnvironmentManager` names `AuthoredTerrain`, whose web reaches `PainterSurfaces`,
+  `PainterScene` and `PainterTrees` by name (`terra_core.gd` names `PainterZoneMaps`; the ground
+  bake's mass stamps name `PainterTrees`). `LevelEnvironmentManager` reaches the painter through two typed seam bases beside it
+  (`scenes/states/playing/`): `PaintedLookBase`, the look a level asks for (the scene host's take
+  and releases, the valley air's ground, the life in the air, the surfaces' attach), which
+  `PaintedLook` (`painter/painted_look.gd`) implements over `PainterScene`, `PainterLife` and
+  `PainterSurfaces`; and `PaintedWarmupBase`, the warm-up check, which `PainterWarmupFace` forwards
+  to `PainterWarmup`. The warm-up has its own face because it is process-wide (started at the title)
+  and must be ready before the look is made: making `PaintedLook` compiles the painter's scripts,
+  which the warm-up loads on its worker. The map hosts reach each other through `Object.call` and
+  `get`; a few scripts outside the start-up graph name painter classes directly (`map_view_fit.gd`,
   `canopy_fade.gd`, `terra_water_live.gd`, `terra_core.gd`, `terra_water_field.gd`).
 
 ## Runtime
@@ -428,9 +438,12 @@ came from is the local branch `painterspike` (handoff `docs/plans/handoffs/paint
 | `PainterWater` | `painter/painter_water.gd` | The water's host: swaps the shader of the shared water and fall materials and back (see "Water") |
 | painted water, fall | `painter/shaders/painter_water.gdshader`, `painter_waterfall.gdshader` | A depth-banded wash with a stroke lattice, a shore lap ribbon and token arcs; the fall's chunky streaks |
 
-`LevelEnvironmentManager` owns one `PainterScene`, loaded by path (`PAINTER_SCENE`) the first time a
-level is drawn Painted, so neither the start-up nor a Classic level compiles the painter
-(`test_boot_graph.gd` checks that only `render_style.gd` of `painter/` is in the start-up graph).
+`LevelEnvironmentManager` owns one `PaintedLook` (its `PainterScene`, `PainterLife` and
+`PainterSurfaces`), made by path (`PAINTED_LOOK`) the first time a level is drawn Painted and held
+as `PaintedLookBase`, so the start-up compiles none of the painter and a Classic level none of the
+look's own scripts (`test_boot_graph.gd` checks that only `render_style.gd` of `painter/` is in
+the start-up graph, and that the manager's names reach neither `PaintedLook`, `PainterLife` nor the
+warm-up; the terrain's reach into `painter/` is under "Loaded on first use").
 `.sheet` files ship through the export presets' `include_filter` (`painter/sheets/*.sheet`).
 
 ## The switch

@@ -313,7 +313,7 @@ func test_a_second_level_in_one_process_gets_its_painted_trees() -> void:
 		var first := _table()
 		manager.setup(first["table"])
 		manager.set_look({"style": RenderStyle.PAINTED, "mood": "summer"})
-		var surfaces := manager.get("_surfaces") as PainterSurfaces
+		var surfaces := (manager.get_painter() as PaintedLook).surfaces
 		var trees := _painted(surfaces)
 		assert_eq(trees.trees.size(), 2, "the first level painted (same table %s)" % same_table)
 		manager.clear()
@@ -339,7 +339,11 @@ func test_a_second_level_in_one_process_gets_its_painted_trees() -> void:
 			manager.setup(second["table"])
 		manager.set_look({"style": RenderStyle.PAINTED, "mood": "summer"})
 		trees = _painted(surfaces)
-		assert_eq(manager.get("_surfaces"), surfaces, "one surfaces host for the process")
+		assert_eq(
+			(manager.get_painter() as PaintedLook).surfaces,
+			surfaces,
+			"one surfaces host for the manager"
+		)
 		assert_eq(trees.trees.size(), 2, "the second level painted (same table %s)" % same_table)
 		assert_true(surfaces.is_active(), "the second level's ground and scatter painted")
 		for node: Node3D in second["glb"]:

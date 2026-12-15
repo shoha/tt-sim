@@ -277,7 +277,7 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 	var air: PainterAir = effects[0] if not effects.is_empty() else null
 	assert_not_null(air, "the air pass is in the compositor")
 	if air != null:
-		var applied: Dictionary = manager.get("_painter").get("applied")
+		var applied: Dictionary = (manager.get_painter() as PaintedLook).scene.applied
 		var sheet := PainterSheet.load_sheet(String(applied["sheet"]))
 		var mood := String(applied["mood"])
 		var el := float(applied["elevation"])
@@ -313,7 +313,8 @@ func test_an_edit_eases_the_valley_air_to_its_new_ground() -> void:
 	manager.set_valley_ground(Vector2(-2.0, 8.0))
 	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 	manager.apply_render_style()
-	var painter: PainterScene = manager.get("_painter")
+	var look := manager.get_painter() as PaintedLook
+	var painter: PainterScene = look.scene if look != null else null
 	var air: PainterAir = painter.air if painter != null else null
 	assert_not_null(air, "the air pass is made")
 	if air != null:
