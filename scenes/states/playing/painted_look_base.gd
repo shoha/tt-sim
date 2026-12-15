@@ -9,10 +9,9 @@ extends RefCounted
 ## makes the painter side (PaintedLook) by path on the first Painted draw, so it holds it as this
 ## base: every call is typed and documented here, and nothing the manager names reaches the look's
 ## own scripts (docs/systems/lazy_loading.md, the seam base pattern). The warm-up that must finish
-## before this
-## is made has its own face, PaintedWarmupBase. This script names no script of painter/: the
-## painter's own types appear as built-in ones, each with a comment naming the real one
-## (test_boot_graph.gd walks the manager's names).
+## before this is made has its own face, PaintedWarmupBase. This script names no script of
+## painter/: the painter's own types appear as built-in ones, each with a comment naming the real
+## one (test_boot_graph.gd walks the manager's names).
 
 # --- The scene host: the light, the sky and the valley air ---
 
