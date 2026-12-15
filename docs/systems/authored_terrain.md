@@ -1,5 +1,37 @@
 # Authored terrain
 
+## Current path
+
+**What runs** (a map with a terrain section, the core on; [terraform.md](terraform.md)):
+
+1. `MapSourceLoader._create_authored_root_async` makes `AuthoredTerrain.create(doc, ...)`, then,
+   with a `TerraSession` whose `set_painted()` succeeds, `GroundGrid.attach(terrain,
+   session.settled_derive())`: the ground is a displaced grid, one mesh per derive tile, moved in
+   the vertex shader from the derive's tiles. No chunk mesh is built.
+2. `TerraBridge.land_wet()` lands the wet dressing from the derive's wet stage.
+3. Each landing (`TerraBridge.heights_only`, held or settled) re-uploads only the changed tiles'
+   layers to `GroundGrid`. The grid draws under both looks: its include is in Classic's ground
+   shader and in the painted ground's body.
+
+**Fallbacks**
+
+- Chunks (`TerrainMeshBuilder`, `AuthoredTerrain.rebuild_chunks`, one mesh per 10 m cell), as
+  this page describes them: a map without a terrain section, the core switched off, no native
+  library at its version (no session: `MapSourceLoader.add_terra_session`), or a session whose
+  `set_painted()` refuses the plan. Tested in `MapSourceLoader._create_authored_root_async`. They
+  stay while the off path does, until the owner decides ([terraform.md](terraform.md)).
+
+**Switches that stay**
+
+| Name | Default | Set by | Other side |
+|---|---|---|---|
+| `GroundClipmapSetting.current` | `DEFAULT` (5 levels) | Settings > Graphics > Ground detail ([ground_clipmap.md](ground_clipmap.md)) | `OFF` draws the per-pixel ground; a lower number holds fewer clipmap levels |
+
+**Not current:** nothing below names the displaced grid. What "Map" and "Model" say of chunk
+meshes (`TerrainMeshBuilder`, per-cell builds and their settling) runs only on the fallback above;
+the ground shader and its layers serve both routes. The grid's own reference is the header of
+`scenes/terrain/ground_grid.gd`.
+
 The ground of a map built without `map.glb`, made from a `MapDocument`: chunked meshes,
 collision, and a ground shader that blends the palette's surfaces and dresses the terrain by
 its own shape. The long form is [../ARCHITECTURE.md](../ARCHITECTURE.md) "Authored terrain".

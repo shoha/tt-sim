@@ -23,22 +23,28 @@ Every system doc follows the same headings, in this order:
    list; a system doc never duplicates it.
 8. `## History`: one line per phase, with the commit hashes.
 
+A system with more than one route through the code (a live route, a fallback, a switch) opens
+with a `## Current path` block directly under its title: what runs, in call order; each fallback
+and where its condition is tested; the switches that stay, with their defaults; and what the page
+describes further down that no longer runs.
+
 Documents here:
 
 - [water.md](water.md): the water model and flow bake, authored water at runtime, carving and
   wet dressing, rivers and ponds past the map edge.
 - [water_field.md](water_field.md): the water field, one water height per 0.25 m sample derived
-  from the document (rules mode), its dirty-rect rebuild, its events for validation; the data
-  model of the staged replacement of the water geometry stack (nothing draws from it yet).
-- [wind.md](wind.md): the global wind design (design only): the WindState model, shader globals,
-  weather and structure consumers, play-together sync, phases.
+  from the document (rules mode), its dirty-rect rebuild, its events for validation. The Painted
+  look draws its water surface from it (`PainterWaterField`, [water.md](water.md) "Current path").
+- [wind.md](wind.md): the global wind every moving thing reads: the `WindState` model, shader
+  globals, weather and structure consumers, play-together sync, and the design it was built from.
 - [waterfalls.md](waterfalls.md): the fall-or-riffle rule, the plan-time lips and set-back, the
   fall carve, the curtain / foam ring / mist mesh and shader, the fall material.
 - [crossings.md](crossings.md): plank bridges, stepping stones, stone arches and fords,
   including the refusal by a waterfall and the per-crossing rebuild cache.
 - [structures.md](structures.md): buildings as a library recipe plus footprint, seed and params
-  (`Structure`, the `structures.json` entry, validation, the live edit, the fingerprint key); the
-  data layer only so far. Walls and fences are in `walls.md`.
+  (`Structure`, the `structures.json` entry, validation, the live edit, the fingerprint key), the
+  build through the procgen module, the recipes as a library kind, the Building tool and editing a
+  building. Walls and fences are in `walls.md`.
 - [villages.md](villages.md): the design for lived-in villages and streets (props, settlement kits, the
   derived `Settlement` layer, dressing gestures, phases) and, in sections 7 to 14, what is built: the
   Village tool, plazas, fields, bridges, boundary walls and gates, and touchable furnishings (piece
@@ -77,9 +83,11 @@ Documents here:
   response, clumps) and authored scatter (per-cell builds, worker regeneration, warm-up).
 - [authored_terrain.md](authored_terrain.md): the ground of a map without `map.glb`: chunks,
   collision, ground layers, the self-dressing rules, height and ground refresh calls.
-- [terraform.md](terraform.md): the terraforming core (production phase 1, not yet called by the
-  game): `TerraDerive`'s primitives, grid, stage chain over dirty tiles, portable maths and the
-  tests that hold it to update equals build and one golden on every platform.
+- [terraform.md](terraform.md): the terraforming core, the ground truth of authoring on every map
+  with a terrain section: `TerraDerive`'s primitives, grid, stage chain over dirty tiles, portable
+  maths, the session, the bridge into the document, the editor's routes, and the tests that hold
+  it to update equals build and one golden on every platform.
+- [lazy_loading.md](lazy_loading.md): how a class is loaded on first use without losing its type.
 - [authoring.md](authoring.md): authoring mode (entry, controller, new maps, save, autosave,
   undo) and the brushes (mask, Paint and Sculpt strokes, flush, history).
 - [fire.md](fire.md): the persistent ground fire: the plan (FireFires, the lattice, the per-fire

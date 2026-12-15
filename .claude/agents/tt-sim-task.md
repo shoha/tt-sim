@@ -40,10 +40,20 @@ A command off the allowlist costs a classifier check, or a user prompt outside a
 - New `.gd` files need a `.gd.uid` sidecar: run `godot --headless --import --path
   D:/dev/tabletop/tt-sim` after creating one and commit the sidecar.
 - `@onready` uses `%UniqueName`, never `$Full/Path`.
-- No emojis in code, comments or docs. Match the surrounding comment density and voice:
-  a class header that explains the model, a doc comment per public function.
-- Soft target of about 400 lines per file; split along natural seams rather than pass
-  the 1000-line lint cap.
+- No emojis in code, comments or docs. A class header explains the model, and each public
+  function has a doc comment.
+- Comments state the present: what the code does and why it must be so. Never a card name, a
+  round, a date, a quoted verdict, or what the code used to do ("was X until", "no longer",
+  "now"); that history goes in the commit message. A measurement that justifies a constant
+  stays, with its number. When you change code under a comment that breaks this rule, rewrite
+  that comment to the rule.
+- A flag or A/B path your card settles is deleted with its losing side, its tests and its docs
+  in the same commit; a switch that must stay is listed in its system doc's "Current path" block.
+- Soft target of about 400 code lines per file. The cap is 1000 code lines (not blank, not a
+  comment), held by `tests/unit/test_code_lines.gd`; comments never count, so never trim a
+  header to fit. Split a file near the cap by responsibility, into a piece that owns a part of
+  the model and is named for it, never into a satellite of static functions that take their
+  parent as an argument.
 
 ## Your worktree
 
@@ -78,6 +88,11 @@ main checkout. Set it up once, in this order:
    `pwsh -NoProfile -WorkingDirectory <worktree> -Command "gdlint autoloads/ scenes/ utils/ resources/ tests/unit/"` (CI's list)
    (this sets the child's directory; it is not a `cd`). It must print "Success: no problems found".
 2. `godot --headless --path D:/dev/tabletop/tt-sim --quit-after 1` (compile and shader errors).
+   It does NOT compile shaders for the GPU: a shader over Godot's 32-varying limit passes it and fails only in
+   a windowed run, which prints the error and draws the material broken (2026-12-02: a building shader at 33
+   varyings made a whole round's captures worthless; the tree block-in shader hit the limit the same day).
+   After any shader edit that adds a varying, check the windowed run's log for shader errors before reading
+   its captures.
 3. Full GUT, sharded: `godot --headless --path D:/dev/tabletop/tt-sim --script
    res://tools/gut_shards.gd` (in your own worktree, no lane; the serial `gut_cmdln.gd` run is only for debugging an
    order-dependent failure). If you stop it early, its shards keep running: stop them by id

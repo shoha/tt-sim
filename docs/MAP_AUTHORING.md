@@ -39,8 +39,10 @@ other committed home.
   out otherwise). See `.gitattributes` and `.github/workflows/build.yml`.
 - **Height tiers are wanted** (phase 3): terracing that snaps to whole tiers so elevation
   reads for play.
-- **Dependencies:** a GDExtension would be acceptable, but none is needed: a 200 ft
-  heightfield rebuilds a 10 m chunk in under 1 ms in GDScript.
+- **Dependencies:** the game ships one GDExtension, the native library in `native/`
+  (`TTScatterNative` and `TerraDerive`): the scatter generator's fast path and the
+  terraforming core's derive. Without it scatter runs in GDScript and a map keeps the
+  document-height tools (`systems/scatter.md` and `systems/terraform.md`, "Current path").
 - **Plants ship baked:** a saved map stores placed instances, not rules, so every peer
   loads exactly what the author saw. The painted masks are kept only for re-editing.
 - **Visual reference (2026-10-04):** painterly, Studio Ghibli; bright, lively and
@@ -146,7 +148,7 @@ other committed home.
 | Map document `map.ttmap` (format, caps, atomic write) | `resources/map_document.gd`, `utils/map_document_io.gd` | `systems/map_document.md`, `ARCHITECTURE.md` "Map document (map.ttmap)" |
 | Scatter generator (Matern III spacing, clumps, relations, density response) | `utils/scatter_generator.gd`, `utils/scatter_plan.gd` | `systems/scatter.md`, `ARCHITECTURE.md` "Scatter generator" |
 | Incremental scatter (per-cell rebuilds, worker regeneration, grow-in, shrink-out) | `utils/authored_scatter.gd`, `utils/scatter_regen.gd`, `utils/scatter_shrink.gd` | `systems/scatter.md`, `ARCHITECTURE.md` "Authored scatter", `PERFORMANCE.md` |
-| Terrain and ground (chunks, collision, mosaic anti-tiling, biome ground, broad edge, skirt) | `scenes/terrain/authored_terrain.gd`, `utils/terrain_mesh_builder.gd`, `utils/biome_ground_layers.gd`, `shaders/authored_ground*.gdshader*` | `systems/authored_terrain.md`, `ARCHITECTURE.md` "Authored terrain" |
+| Terrain and ground (the displaced grid on a terrain-section map, chunks otherwise, collision, mosaic anti-tiling, biome ground, broad edge, skirt) | `scenes/terrain/authored_terrain.gd`, `scenes/terrain/ground_grid.gd`, `utils/terrain_mesh_builder.gd`, `utils/ground_layers.gd`, `shaders/authored_ground*.gdshader*` | `systems/authored_terrain.md`, `ARCHITECTURE.md` "Authored terrain" |
 | Terraforming core (the primitive document, the native derive, the derived record, and `TerraSession` attached to a loaded map with a terrain section only when the project setting `tt_sim/terrain/core` is on, default on since card terraform-flip, 2026-11-30). With it on (phase 2), Sculpt, Paint, Path, River, Pond and Wall edit primitives, the bridge writes the derived ground, water and surfaces into the document, and new maps' landforms are primitives; on purpose, erase removes a carve, bench or pad, a pond's level re-solves after Ctrl, steps of 0.75 to 2.5 m are chutes, walls stand on pads, Terrace, Soften and the graded Path are new. Parity, bench and the owner's sheets: `D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`; the owner flipped the default on (2026-11-30); the off path stays, tested by the gate's switch-off leg, until phase 7 | `utils/terraform/`, `native/src/terra_*`, `MapSourceLoader.add_terra_session` | `systems/terraform.md` |
 | Loading and networking (glb / ttmap / both, erase filter, map hashes) | `scenes/states/playing/level_loader.gd`, `MapSourceLoader`, `utils/map_file_hash.gd` | `systems/map_document.md`, `ARCHITECTURE.md` Map Loading Flow, `NETWORKING.md` |
 | Authoring state (controller, session, save, autosave, new map) | `scenes/states/authoring/`, `utils/new_map.gd` | `systems/authoring.md`, `ARCHITECTURE.md` "Authoring Flow", `UI_SYSTEMS.md` authoring drawer |

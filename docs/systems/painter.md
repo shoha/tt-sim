@@ -1,5 +1,425 @@
 # The painted look
 
+## Current path
+
+**What runs** (the default: Settings > Graphics > Look on Painted, a preset with a mood):
+
+1. Every environment apply ends in `LevelEnvironmentManager._apply_render_style()`, which takes
+   `get_render_style()`: `RenderStyle.resolve(look, preset, choice)`.
+2. `_painter_warm()` waits on `PainterWarmup`; then `PainterScene.take(...)` owns the light,
+   `_attach_air()` installs `PainterAir` and `_draw_life()` places `PainterLife`.
+3. `_publish_painted(state)` sets `TokenGhost` and `FireVariants` painted, attaches
+   `PainterSurfaces` and emits `painted_look_changed`.
+4. `PainterSurfaces` paints the ground and scatter and drives `PainterTrees`, `PainterBuildings`,
+   `PainterVillage`, `PainterOcclusion`, `PainterGlbMap` and `PainterWater` ("Runtime").
+
+**Fallbacks**
+
+- Classic, the base renderer the painter swaps its shaders over: every host's `release()` puts
+  Classic's materials and light back. `RenderStyle.resolve` selects it when the Settings choice is
+  Classic, when Map's choice meets a level whose `look` is Classic or unset, and always on the ten
+  presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`, `cave`,
+  `tavern`, `underwater`, `hell`, `ethereal`, `none`, `bright_editor`). Classic stays until the
+  owner declares the Painted look at parity; whether those ten presets get moods is the owner's
+  decision.
+
+**Switches that stay** (the measurement and A/B flags are under "Switches" below)
+
+| Name | Default | Set by | Other side |
+|---|---|---|---|
+| `RenderStyle.choice` | `CHOICE_PAINTED` (`DEFAULT_CHOICE`) | Settings > Graphics > Look (`graphics/look`, `look_v`) | `CHOICE_CLASSIC` draws every map Classic; `CHOICE_MAP` follows `LevelData.look` |
+| `LevelData.look` | `{}` (Classic, read only under Map's choice) | the level data; a new map carries `{"style": "painted"}` | `{"style": "painted", "sheet", "mood"}` paints the level |
+| `TokenToon.painted` | Painted | Settings > Graphics > Token shading ([token_toon.md](token_toon.md)) | the tokens' original shading |
+| `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
+| `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
+
+**Not current:** "Reading the log below" and every section after it are the build log; where they
+disagree with this block or the sections above "Reading the log below", the code and those
+sections are right.
+
+The Painted look is the default renderer of a map in the table view and the eye view: it draws the
+ground, water, scatter plants and rocks, trees, structures, village props, sky and air as a
+painting rather than as lit PBR materials. Every color comes from one sheet
+(`painter/sheets/core.sheet`, read by `PainterSheet`): five moods (summer, dusk, grimdark, winter,
+autumn), each a few keyframes of tones keyed by the sun's elevation, so the light, the ground, the
+plants and the roofs are chosen together and move together with the sun. `RenderStyle` decides per
+player which look a level is drawn in; Classic, the earlier look, stays selectable in Settings >
+Graphics > Look and still draws every level whose environment preset has no mood (the indoor and
+effect presets). Painted is visual only: it changes nothing that play, collision or the network
+read, so two peers on different looks share one map. The bar it is judged against is the suite's
+painterly reference: a few bold, soft-edged shapes, luminous color, nothing gray or fussy at
+tabletop zoom.
+
+The idea is that light picks a tone and never computes a color. Each surface is lit by a selector:
+N.L and the sun's shadow only choose one of a sheet role's three steps (shade, middle, lit;
+`PainterTones`), and the tonemap is linear at exposure 1, so the sheet's colors reach the screen as
+written. What varies slowly over the map (which ground role a place paints in, where paths, rock
+and shore lie, what stands on the ground, the water's depth and flow) is baked on the CPU into
+small textures the shaders read with one fetch. What has a silhouette is geometry: trees are grown
+by the painter itself as colorless masses and drawn as a block-in (one flat solid shape per mass,
+the first pass of a painting) with brush strokes over it, both built in the vertex stage from
+packed data; meadow grass is blade-stroke ribbons; buildings are their recipe meshes re-cut from
+procgen's manner data so strokes follow each piece. Painted works as a set of swaps over Classic's
+scene: every host remembers what it replaced and puts it back exactly when the look is left.
+
+## Map
+
+All 70 scripts of `painter/`, by role. "Pure" means static functions with no scene tree, safe on a
+worker thread once their data is loaded.
+
+**Entry, sheet and orchestration**
+
+| File | Class | Role |
+|------|-------|------|
+| `render_style.gd` | `RenderStyle` | The effective style: the Settings choice, the level's `look` field, the preset-to-mood table (`MOOD_FOR_PRESET`); starts and stops `PainterWarmup`. The only painter script the start-up compiles |
+| `sheet.gd`, `sheets/core.sheet` | `PainterSheet` | Parses, lints and compiles a `.sheet`; the pure resolver `tone()`, `number()`, `tones()` that blends the keyframes either side of the sun's elevation in OKLCH |
+| `painter_tones.gd` | `PainterTones` | Pure: a role's shade, middle and lit steps and its two variants, from the sheet's numbers |
+| `painter_scene.gd` | `PainterScene` | The scene host: takes the level's Environment and sun (sky, ambient, tonemap, key light, fog color, shadow filter) and restores them exactly; makes the air pass |
+| `painter_surfaces.gd` | `PainterSurfaces` | The map host: follows `painted_look_changed`, paints the ground and the scatter, and creates and drives every other map host (trees, buildings, village, water, GLB map, contact field) |
+| `painter_warmup.gd` | `PainterWarmup` | Compiles the painter's shaders and pipelines on worker threads before the first Painted draw; names no painter script |
+| `painter_baked.gd`, `baked/*.res` | `PainterBaked` | Loads the generated brush masks and tuft layouts as saved images (`tools/bake_painter.gd` writes them) |
+
+**Sky, air and life**
+
+| File | Class | Role |
+|------|-------|------|
+| `painter_air.gd` | `PainterAir` | A `CompositorEffect` after the opaque pass: valley air (a glaze in the map's hollows) and far darks (distant shadows turned toward the sky's hue); table camera only |
+| `painter_life.gd` | `PainterLife` | Node3D of sunlit motes and a morning mist on the water, table view only |
+| `painter_backdrop.gd` | `PainterBackdrop` | Pure: the eye view's far hills, tree-line and cloud tones from the mood |
+
+**Ground and surfaces**
+
+| File | Class | Role |
+|------|-------|------|
+| `ground_roles.gd` | `PainterGroundRoles` | Pure: surface id and biome id to one of the ground roles (meadow, floor, path, rock, shore) |
+| `painter_ground_field.gd` | `PainterGroundField` | Keeps the shading field (normal, slope, convexity, nearest steep face from the document's heights) current per edit, and the terrain's back-face shadow caster |
+| `painter_ground_paths.gd` | `PainterGroundPaths` | Pure: the ground's path surfaces and cliff stone; `bind()` sets them on the ground materials |
+| `painter_path_presence.gd` | `PainterPathPresence` | Which painted surfaces appear anywhere, kept current without a pass over every sample |
+| `painter_path_slot_map.gd` | `PainterPathSlotMap` | The path slot map (which path surface wins each texel) updated over the changed rows only |
+| `painter_meadow_swathes.gd` | `PainterMeadowSwathes` | The meadow's broad gold and moss swathes in the ground's own tone |
+| `painter_bank_map.gd` | `PainterBankMap` | An R8 texture on the zone grid marking where a graded path moved the ground (earth banks) |
+| `painter_brushes.gd` | `PainterBrushes` | The ground's three brush masks (round dab, dry dab, flat stroke) in one Texture2DArray |
+| `painter_tuft_atlas.gd` | `PainterTuftAtlas` | The grass tufts' dab layouts in a texture array |
+| `painter_grass_marks.gd` | `PainterGrassMarks` | Draws every wide grass tuft of the authored scatter as blade strokes made of geometry |
+| `field_blur.gd` | `PainterFieldBlur` | Pure: the separable box blur of a float field the zone maps use |
+
+**Zone and contact fields**
+
+| File | Class | Role |
+|------|-------|------|
+| `painter_zone_maps.gd` | `PainterZoneMaps` | The zone map, the char map and the biome zone map of one document, rebuilt by dirty rect or on a worker (see Model) |
+| `painter_occlusion.gd` | `PainterOcclusion` | The contact field: the shade pool and the seam where things stand on the ground (see Model) |
+| `painter_footprint.gd` | `PainterFootprint` | The plan shapes a structure's pool is drawn from (its walls' feet, not its yard or eaves) |
+| `painter_bodies.gd` | `PainterBodies` | What the contact field reads off a scatter mesh once: its separate bodies and their triangles |
+| `painter_sites.gd` | `PainterSites` | Which body is a small stone or a site, the outline of its dab and the flat geometry it is drawn with |
+| `painter_dabs.gd` | `PainterDabs` | The meshes of those dabs, in 16 m cells |
+
+**Scatter plants, props and GLB maps**
+
+| File | Class | Role |
+|------|-------|------|
+| `plant_roles.gd` | `PainterPlantRoles` | Pure: asset id to a selector kind and a sheet role, or nothing for an asset left Classic |
+| `painter_plant_tone.gd` | `PainterPlantTone` | Pure: tones a plant stand-in (its ramp, accents and numbers) for one mood and sun |
+| `painter_flower_hue.gd` | `PainterFlowerHue` | Which surfaces of a flower asset are blooms, which of the six flower roles each takes, and the bloom's dab, read from the asset's own material |
+| `glb_roles.gd` | `PainterGlbRoles` | Pure: how the look reads a Blender-made `map.glb` (node and material names, mesh shape, the optional `tt_paint_role` and `tt_ground` extras) |
+| `painter_glb_map.gd` | `PainterGlbMap` | The host for a GLB map's ground meshes, scatter, trees and props that `PainterSurfaces` does not reach through the authored nodes |
+
+**Water**
+
+| File | Class | Role |
+|------|-------|------|
+| `painter_water.gd` | `PainterWater` | Swaps the shader of the two shared materials (water, waterfall) and back; makes the field surface |
+| `painter_water_field.gd` | `PainterWaterField` | The water surface as one `WaterField` of the document drawn as one mesh, falls included, updated by dirty rect or on a worker |
+| `painter_water_pack.gd` | `PainterWaterPack` | The field's two RGBA float textures over the sample grid, packed whole or by band |
+| `painter_water_tiles.gd` | `PainterWaterTiles` | The field surface as one mesh per 32-cell tile when the field comes from the terraforming core |
+| `painter_water_lockstep.gd` | `PainterWaterLockstep` | Lands the painted water of a held stroke in the same frame as the ground of the same derive |
+| `painter_water_arrival.gd` | `PainterWaterArrival` | New water rises from the level it showed before over a set time instead of popping in |
+| `painter_fall_landing.gd` | `PainterFallLanding` | Node that eases how a new waterfall's pour appears on screen (the picture only) |
+| `painter_water_warm.gd` | `PainterWaterWarm` | Compiles the painted water's pipelines when the field attaches to a dry map |
+
+**Trees and bushes** (`painter/trees/`)
+
+| File | Class | Role |
+|------|-------|------|
+| `painter_trees.gd` | `PainterTrees` | The host: grows, installs and draws the mapped tree and bush rows, hides their GLB chunk nodes and shows exactly those again |
+| `tree_rows.gd` | `PainterTreeRows` | Pure: which rows a sync draws (whole or one landed cell) and the tables of the drawn trees |
+| `tree_tables.gd` | `PainterTreeTables` | The row map (each tree's role rows and eight nearest crowns) and occluder table as textures, rebuilt on a worker |
+| `tree_species.gd`, `species.json` | `PainterTreeSpecies` | Pure: which scatter assets are grown, and each row's species, age, openness and seed |
+| `tree_skeleton.gd` | `PainterTreeSkeleton` | Pure: the species architecture and branch system |
+| `tree_crown.gd` | `PainterTreeCrown` | Pure, extends the skeleton: the foliage masses hung on it |
+| `tree_growth.gd` | `PainterTreeGrowth` | Pure, extends the crown: `tree(species, context, seed, conifer)`, the generator entry |
+| `tree_base.gd` | `PainterTreeBase` | Pure: the leaf-pad and tier mass helpers and wind weights the crown and bushes build with; also holds `broadleaf()` and `conifer()` form generators |
+| `tree_mass.gd` | `PainterTreeMass` | One semantic mass (shape, transform, role); no color |
+| `tree_pack.gd` | `PainterTreePack` | Pure: a tree's masses as texels of a data texture the tree shaders read |
+| `tree_meshes.gd` | `PainterTreeMeshes` | The shared instanced blocks (spheres, stroke and quad blocks, limb ribbon); no mesh belongs to one tree |
+| `tree_tones.gd`, `tree_roles.json` | `PainterTreeTones` | Pure: the trees' colors and stroke manner as the two textures the tree shaders read |
+| `tree_brushes.gd` | `PainterTreeBrushes` | The trees' 14 brush mask layers |
+| `tree_burial.gd` | `PainterTreeBurial` | Pure: the stroke roots buried inside neighboring clumps, which the stroke shader drops |
+| `tree_bush.gd` | `PainterTreeBush` | A card-built bush drawn as a crown with no skeleton (a few leaf pads in the asset's box) |
+| `tree_fast.gd` | `PainterTreeFast` | The discard-free block-in the camera draws, with a shadow-only twin on the full shader |
+| `tree_settle.gd` | `PainterTreeSettle` | Eased changes: no tree swaps, appears or vanishes in one frame; the brush window's ghost and cutaway |
+| `tree_actors.gd` | `PainterTreeActors` | What a terrain event (fire, a move) does to one painted tree |
+| `conifer_variants.gd` | `PainterConiferVariants` | A conifer's needle color families and the neighbor-aware pick of one per tree |
+| `tree_uniforms.json` | | The tree materials' uniform sets: in leaf (block and stroke) and what a bare season sets |
+
+**Structures, villages and snow**
+
+| File | Class | Role |
+|------|-------|------|
+| `painter_buildings.gd` | `PainterBuildings` | The buildings' host: walls, roofs, timber and stone get a sheet-toned stand-in (`material_override`, restored), the yard its own two shaders |
+| `buildings/manner_host.gd` | `PainterMannerHost` | Puts the hand-drawn manner on a structure procgen gives manner records for |
+| `buildings/manner_mesh.gd` | `PainterMannerMesh` | The recipe mesh redrawn from procgen's manner data for the stroke pass |
+| `buildings/manner_source.gd` | `PainterMannerSource` | procgen's manner records for one built structure, as the manner's feed |
+| `buildings/manner_snow.gd` | `PainterMannerSnow` | The body of a winter roof's snow: thin strips with a visible edge |
+| `buildings/manner_blanket.gd` | `PainterMannerBlanket` | Winter's continuous snow blanket over one roof slope |
+| `snow/snow_tops.gd` | `PainterSnowTops` | The snow bodies of wall layers and settlement cells in a mood with roof snow |
+| `snow/snow_forms.gd` | `PainterSnowForms` | The snow forms for snow-top records that are not roof planes |
+| `painter_village.gd` | `PainterVillage` | The dressed streets' props and the decor plants baked onto structures, in painted materials |
+| `painter_fields.gd` | `PainterFields` | The village crop fields: soil bed and rows in the ground, the crops' own tone, hedge species |
+| `painter_ivy_contact.gd` | `PainterIvyContact` | A second pass on a structure's baked ivy that shades it where it meets the wall |
+
+**Shaders** (`painter/shaders/`)
+
+| Files | Drawn for |
+|-------|-----------|
+| `painter_ground.gdshader`, `painter_ground_body.gdshaderinc`, `painter_ground_dab.gdshader`, `painter_field.gdshaderinc` | The authored ground (chunks and skirt), the small stones' dabs, the crop fields |
+| `painter_terrain_caster.gdshader` | The terrain's shadow caster while painted (named by `GroundGrid`) |
+| `painter_plant.gdshader`, `painter_solid.gdshader`, `painter_selector.gdshaderinc`, `painter_flower_marks.gdshaderinc`, `painter_grass_mark.gdshader` | Scatter stand-ins (swaying and still), flower blooms, grass marks |
+| `painter_noise.gdshaderinc`, `painter_snow.gdshaderinc`, `painter_snow_law.gdshaderinc` | Shared noises; the shared snow layer and the snow rule for faces with no record |
+| `painter_tree.gdshaderinc`, `painter_tree_{stroke,blockin}*.gdshader`, `painter_tree_{stroke,blockin}_body.gdshaderinc`, `painter_tree_burn.gdshaderinc` | Trees: the stroke and block-in passes, with `_bare` (leaf drop), `_burn` (an event burns it), `_glass` (the ghost) and the block-in's `_fast` variants |
+| `painter_structure.gdshader`, `painter_structure_manner.gdshader`, `painter_structure_common.gdshaderinc`, `painter_building_burn.gdshaderinc`, `painter_yard.gdshader`, `painter_yard_ground.gdshader` | Buildings (plain stand-in and hand-drawn manner), a burning building, the yard's planting and ground skirt |
+| `painter_prop.gdshader`, `painter_glow.gdshader`, `painter_ivy_contact.gdshader` | Village props, lantern halos, the ivy's contact shade |
+| `painter_water.gdshader`, `painter_waterfall.gdshader` | The water (field branch and depth-buffer branch) and the fall's mist |
+| `painter_sky.gdshader`, `painter_mote.gdshader`, `painter_mist_probe.gdshader` | The sky and eye backdrop; the life's motes and mist |
+
+**Outside `painter/`**
+
+| File | Class | Role |
+|------|-------|------|
+| `scenes/states/playing/level_environment_manager.gd` | `LevelEnvironmentManager` | The driver: resolves the style on every environment apply, owns `PainterScene`, `PainterLife` and `PainterSurfaces` (all loaded by path), installs `PainterAir`, emits `painted_look_changed`, holds the draw for `PainterWarmup` |
+| `scenes/root.gd` | | Starts the title's warm-up (`RenderStyle.start_warmup`) unless the choice is Classic |
+| `scenes/ui/settings_gpu_options.gd` | | The Look row: `RenderStyle.stored`, `sanitize`, `choice`, and the warm-up on Apply |
+| `resources/level_data.gd` | `LevelData` | Carries the level's `look` field |
+| `scenes/states/playing/level_loader.gd` | | Keeps the loading overlay up while `painter_pending()` |
+| `scenes/states/playing/map_view_fit.gd`, `eye_sky.gd` | `MapViewFit`, `EyeSky` | The ground range for the valley air (`set_valley_ground`); the eye backdrop's switch |
+| `scenes/terrain/authored_terrain.gd` | `AuthoredTerrain` | Holds the `MapDocument` every map host reads; `ground_edited(rect)` and `child_entered_tree` drive the ground's updates |
+| `utils/authored_scatter.gd` | `AuthoredScatter` | `cells_applied` and `species_added` drive the stand-ins and the trees |
+| `scenes/terrain/authored_water.gd`, `scenes/terrain/authored_structures.gd` | `AuthoredWater`, `AuthoredStructures` | `refreshed` drives the water field; a new structure node is dressed on arrival |
+| `utils/terraform/terra_bridge.gd` | `TerraBridge` | On a terraforming-core map, calls `PainterWaterField.follow` on every landing, held or settled |
+| `tools/bake_painter.gd` | | Rebakes `painter/baked/*.res` |
+| `tests/unit/painter_state_reset.gd`, `tests/gut_pre_run.gd` | `PainterStateReset` | Puts painter process-wide state (the shared water materials, painted flags, most A/B switches) back before every test script |
+
+## Model
+
+- **The sheet.** A mood holds keyframes `night`, `low` and `high` (required) and `blue`, `dusk`
+  (optional), each a complete set of color roles and numbers for one sun height. The resolver
+  blends the two keyframes either side of the level's sun elevation; the sun's direction is never
+  in the sheet. `RenderStyle.MOOD_FOR_PRESET` maps each environment preset to a mood or to "",
+  which draws Classic; a look's own mood wins over the preset's.
+- **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
+  (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
+  tone are measured from the asset's own material. A new mood or sun elevation re-tones the same
+  materials; nothing is rebuilt.
+- **Zone maps.** A zone map is a texture on the document's height-sample grid (one texel per
+  sample, blurred one sample) that tells the ground shader which role a place paints in:
+  `PainterZoneMaps` keeps the zone map (RGBA8: meadow share, path, rock, shore), the char map (R8,
+  only when the document has an ash surface) and the biome zone map (RGBA8: dry, ash, earth, only
+  when a biome paints in those roles). One `ImageTexture` per map is shared by the chunks, the
+  skirt and the dabs.
+- **Partial updates equal whole builds, bit for bit.** A zone texel is a pure function of the
+  whole-map plan and the samples within the blur radius, so `update(rect)` recomputes the rect
+  grown by the blur with the same functions `build()` uses; a changed plan (a new surface or biome,
+  a new size) rebuilds whole. The same rule holds for the path slot map, the shading field
+  (`GroundShadeField`) and the water field (`WaterField.update`).
+- **Worker results equal synchronous ones.** Large rects (`ASYNC_SAMPLES` = 4096 samples or more)
+  and whole builds after an edit run on `WorkerThreadPool` over a snapshot of the document; edits
+  that arrive meanwhile wait in the dirty rect and follow at the landing, so the settled result is
+  the synchronous one. The tree tables patch new trees at once and converge to a whole build.
+- **The main thread never waits on an unfinished task.** A host that must finish now redoes the
+  job itself (`finish()`); one that lets go abandons the task, and each class's `_abandoned` list
+  is waited on only once the task has completed.
+- **The contact field.** The contact field is the texture of what stands on the ground,
+  `PainterOcclusion`, at 0.25 m a texel over the map: r is the pool (broad shade under and around
+  a crown, rock or house, shown only where the ground is already in shade), g the core (the tight
+  seam at a foot). It is rebuilt on the CPU per change (trees installed, cells applied, a structure
+  added or removed, a ground edit), never per frame. On an authored terrain only structures and
+  tokens write into it; every scatter body and trunk is a site drawn as a dab of its own foot
+  (`PainterSites`, `PainterDabs`). Tokens' feet go in a small uniform array instead.
+- **The shading field.** `PainterGroundField` gives the ground shader a normal, slope, convexity and
+  nearest steep face baked from the document's heights, so the painted ground's form is lit from
+  the heights, not from the chunk mesh's normals.
+- **Trees are data.** `PainterTreeGrowth.tree()` turns a row's species, age (0 whip to 1 old),
+  openness (0 forest-grown to 1 open-grown) and seed into `PainterTreeMass` lists; the same
+  arguments always give the same masses, so every peer grows the same tree. `PainterTreePack`
+  writes them into a mass texture (256 x 256 RGBA float layers, one tree a layer). Trees are
+  grouped in 5 m cells; each cell has five `MultiMeshInstance3D` nodes over the shared blocks of
+  `PainterTreeMeshes`: the block-in's ellipsoids and limb ribbons (they cast the sun's shadow) and
+  three stroke levels chosen by camera size.
+- **The water field.** The water field is the painted water surface: one `WaterField` of the
+  document (a water height per 0.25 m sample, `water_field.md`) drawn as one mesh, or one mesh per
+  32-cell tile on a terraforming-core map, with two RGBA float textures (`fld_a`: depth, energy,
+  shore, steep; `fld_b`: flow) sampled bicubic per fragment. The field only draws: play reads
+  `AuthoredWater`'s data, or the derive's (`TerraWaterBodies`) on a terraforming-core map.
+- **Exact restore.** `PainterScene.take` records each Environment and sun property it writes and
+  `release_env` / `release_sun` put them back; the manager releases before each Classic write and
+  takes again after it. The map hosts keep each replaced `material_override` per node or each
+  replaced surface material per mesh, `PainterWater` swaps only the shared materials' shader and
+  clears its own `p_` uniforms, and `PainterTrees` shows exactly the GLB nodes it hid.
+- **Loaded on first use.** Only `render_style.gd` of `painter/` is in the start-up script graph
+  (`test_boot_graph.gd`); everything else is loaded by path (`PAINTER_SCENE`, `PAINTER_SURFACES`,
+  `TREES`, `BUILDINGS`, ...) on the first Painted draw, so a Classic session compiles none of it.
+  `LevelEnvironmentManager` and the hosts reach each other through `Object.call` and `get`; a few
+  scripts outside the start-up graph name painter classes directly (`map_view_fit.gd`,
+  `canopy_fade.gd`, `terra_water_live.gd`, `terra_core.gd`, `terra_water_field.gd`).
+
+## Runtime
+
+**Start-up.** `Root` calls `RenderStyle.start_warmup()` behind the title unless the Settings choice
+is Classic. `PainterWarmup.start()` runs a lite pass on one coordinator thread: it loads the painter
+scripts and the default sheet and compiles the shaders, with no sample meshes. Headless runs skip it
+(`available()` is false).
+
+**A level loads with the Painted style.** Every environment apply (level load, preset, sun,
+rendering toggles, the Settings Look row) ends in `LevelEnvironmentManager._apply_render_style()`:
+
+1. `get_render_style()` calls `RenderStyle.resolve(look, preset)` and gets `{"style", "sheet",
+   "mood"}`. Under Classic it releases anything painted and publishes `{}`.
+2. `_painter_warm()` asks `PainterWarmup.request()` for a full run over the level's world: one tiny
+   mesh per shader and vertex layout, built on worker threads so the pipelines compile there. Until
+   `is_ready()`, `_hold_for_warmup()` polls once a frame and `painter_pending()` keeps the level
+   loader's overlay up; the look does not change meanwhile.
+3. `PainterScene.take(env, sun, sheet, mood, elevation)` takes the light; `_attach_air()` installs
+   `PainterAir` in the WorldEnvironment's compositor; `_draw_life()` places `PainterLife`.
+4. `_publish_painted({"sheet", "mood", "elevation"})` sets the painted flags of `TokenGhost` and
+   `FireVariants`, points `PainterSurfaces.attach()` at the current map container and emits
+   `painted_look_changed`.
+5. `PainterSurfaces._on_look_changed` calls `paint(LevelMap, state)`. On a new map it binds the
+   terrain's and the scatters' signals and builds the zone maps whole; then, every time, it swaps the
+   scatter's materials for stand-ins (`_paint_species`), re-tones (`_retone`), paints the trees
+   (`PainterTrees`), syncs the grass marks, and calls `paint` on `PainterGlbMap`, `PainterBuildings`,
+   `PainterVillage`, the contact field (`PainterOcclusion.bind`, `retone`) and `PainterWater`.
+6. `PainterTrees` lists the wanted rows (`PainterTreeRows`), grows them on `WorkerThreadPool` in
+   chunks of 12 nearest the camera first, and installs them on the main thread about 2 ms a frame.
+   The tree tables follow on a worker; the contact field is rebuilt once the trees report `changed`.
+
+A new sun elevation or mood takes the same path: the state changes, `paint()` finds the map already
+painted and re-tones. Leaving Painted publishes `{}`: `PainterSurfaces.release()` releases every host
+and restores every material, and `PainterScene.release()` restores the light.
+
+**The author edits the terrain.** `AuthoredTerrain.ground_edited(rect)` merges the rect into a dirty
+rect and queues one `_rebuild_zone()` a frame (every third frame while a stroke is held,
+`ZONE_HELD_EVERY`). That call:
+
+- syncs the shading field (`PainterGroundField.sync`) and the bank map;
+- updates the zone maps: the rect at once when small, on a worker when it reaches
+  `ASYNC_SAMPLES`, a whole build on a worker when the plan changed or the rect covers half the grid;
+  a held paint stroke on the terraforming core reads the derive's held surfaces;
+- rebinds the path surfaces and slot map (`PainterGroundPaths.bind`) only when the painted surfaces
+  changed, and re-tones the ground when the path or cliff surfaces did.
+
+The same signal tells the contact field and, within 8 samples of water, `PainterWaterField`, which
+merges a burst of edits and redoes its rect once the burst pauses (at most every four frames). A
+chunk or skirt built later is dressed on `child_entered_tree`.
+
+**The author edits water.** On a document map `AuthoredWater.refreshed` makes `PainterWaterField`
+compare each body's signature and redo the rects of changed bodies, then rebuild its mesh; rects of
+4096 samples or more, and every flush during a held stroke, run on a worker and land a few frames
+later. On a terraforming-core map `TerraBridge.land` calls `PainterWaterField.follow()` instead:
+the moved tiles are redone on a worker; a held landing lands in its own frame with the ground
+(`PainterWaterLockstep`); new water rises over time (`PainterWaterArrival`) and a new fall's pour
+is eased on screen (`PainterFallLanding`).
+
+**Scatter and structures change.** `AuthoredScatter.cells_applied` re-runs the stand-in and grass
+passes only when the resolved species changed, and hands the landed cells to
+`PainterTrees.sync_cells`; a moved tree keeps its old drawing until its replacement has grown
+(`PainterTreeSettle` eases the change). A structure node added under `AuthoredStructures` is dressed
+by `PainterBuildings` (with `PainterMannerHost` when procgen has manner records for it) and queues
+the contact field.
+
+## Switches
+
+Static flags (process-wide) and instance flags in `painter/` that render jobs, measurements and
+tests set; nothing in a shipped build sets them. The look's own switches, which stay, are in
+"Current path" at the top. A host reads these when it dresses or makes a material, so change one,
+then `release()` and `paint()` again. `PainterStateReset` restores the ones marked R (and
+`RenderStyle.choice`) before every test script.
+
+| Switch | Default | When off (or the other value) |
+|--------|---------|-------------------------------|
+| `PainterScene.valley_air_on` | true | No valley air |
+| `PainterScene.ground_ease_on` | true | The valley air's ground range is not eased after an edit |
+| `PainterLife.enabled` | true | No motes or mist |
+| `PainterLife.clock_override` | -1.0 | A value of 0 or more pins the life's clock (films) |
+| `PainterWarmup.lite_title` | true | The title's run is a full run with samples |
+| `PainterWarmup.worker_count` | 0 | 0 picks from the processor count; probes set a count |
+| `PainterGrassMarks.enabled` (R) | true | Wide grass tufts keep the shipped cards |
+| `PainterFields.enabled` (R) | true | Fields paint as meadow: no field map, crops as grass, hedges in the bush tone |
+| `PainterOcclusion.ground_on`, `base_on` (instance) | true | No contact pools and seams; no darker base on trunks, rocks and logs |
+| `PainterWater.field_enabled` (instance) | true | The older water meshes draw instead of the field surface |
+| `PainterWaterPack.bands` | true | Every follow packs the whole grid |
+| `PainterWaterPack.verify` | false | True compares every band with a whole pack (`checked`, `mismatches`) |
+| `PainterWaterLockstep.on` | true | A held follow lands on a later frame than its ground |
+| `PainterWaterLockstep.early` | true | A held derive done by the end of a frame's draw waits for the next frame's send |
+| `PainterWaterLockstep.forming_on_worker` | true | The held follow's job runs on the main thread at the landing |
+| `PainterWaterLockstep.record` | false | True records each landing's stage timings |
+| `PainterWaterArrival.held_ease` | true | A held frame shows moved levels at once |
+| `PainterWaterArrival.trace` | false | True prints what each held landing dried and moved |
+| `PainterFallLanding.pour_s` | 0.45 | Seconds from a fall's landing to the front reaching its foot |
+| `PainterFallLanding.lip_speed` | `LIP_SPEED` (0.75) | The pour front's speed at the lip |
+| `PainterTrees.water_ease` | true | Trees give way to water in one frame |
+| `PainterTrees.brush_duck` | true | A brush's window opens crowns and keeps trunks instead of shrinking whole trees |
+| `PainterTreeSettle.settle_ease` | true | Rows go and come in one frame |
+| `PainterTreeSettle.log_settle` | false | True prints each eased landing's trees |
+| `PainterTreeSettle.ghost_glass` | true | The ghost uses a screen dither instead of translucency |
+| `PainterTreeSettle.window_mode` | `CUTAWAY` | `HOLE`, `GHOST` or `PARTING`: other brush windows |
+| `PainterTreeSettle.crown_select` | true | A tree joins the ghost only by its foot and stem |
+| `PainterTreeBush.clump_roots` (R) | `ROOTS_PAD` (4) | Roots per bush pad |
+| `PainterBuildings.hand_drawn` (R) | true | Every structure keeps the plain stand-in instead of the hand-drawn manner |
+| `PainterBuildings.paint_yard` (R) | true | The yard's dressing stays Classic |
+| `PainterMannerHost.snow_body` (R) | true | Winter roofs have no snow body |
+| `PainterMannerHost.hand` (R) | true | Stone walls are built without the mason's hand |
+| `PainterMannerHost.wood_manner` | 0 | 0 one dark line per board; 1 boards drawn like stones; 4 painted wood |
+| `PainterMannerHost.bend` | 2 | 0 a fixed wander and full hand; 1 the wander follows the recipe's `wonk`; 2 a calmer share of 1 |
+| `PainterMannerSnow.blanket` (R) | true | Roofs get lips and caps instead of the blanket |
+| `PainterMannerBlanket.step_s` (R) | `FIELD_STEP_S_M` (0.5) | `FIELD_STEP_M` (1.2): the coarser step along the eave |
+| `PainterSnowTops.enabled` (R) | true | No snow bodies on wall layers and settlement cells |
+| `PainterVillage.furnishings`, `decor_plants`, `field_plants` (R) | true | Props, decor plants or field plants stay Classic |
+| `PainterIvyContact.enabled` (R) | true | Ivy has no contact shade |
+
+## Verification
+
+- **Unit tests** (`tests/unit/`). Look and light: `test_render_style.gd`, `test_painter_sheet.gd`,
+  `test_painter_scene.gd`, `test_painter_life.gd`, `test_painter_warmup.gd`, `test_painter_baked.gd`,
+  `test_painter_test_isolation.gd`, `test_boot_graph.gd`.
+- Ground and surfaces: `test_painter_surfaces.gd`, `test_painter_ground_siblings.gd`,
+  `test_painter_ground_paths.gd`, `test_painter_path_first.gd`, `test_painter_wall_path.gd`,
+  `test_painter_zone_maps.gd` (partial equals whole), `test_painter_zone_worker.gd`,
+  `test_painter_bank_map.gd`, `test_painter_grass_marks.gd`, `test_painter_flowers.gd`,
+  `test_painter_fields.gd`, `test_painter_coverage.gd`, `test_painter_edit_hitch2.gd`,
+  `test_painter_land_frame.gd`.
+- Contact field: `test_painter_occlusion.gd`, `test_painter_dabs.gd`, `test_painter_bush_contact.gd`.
+- Trees: `test_painter_trees.gd`, `test_painter_trees_cpu.gd`, `test_painter_trees_cull.gd`,
+  `test_painter_trees_draw.gd`, `test_painter_tree_fast.gd`, `test_painter_tree_wood.gd`,
+  `test_painter_conifer_variants.gd`, `test_painter_fire.gd` (terrain events).
+- Structures and villages: `test_painter_buildings.gd`, `test_painter_manner.gd`,
+  `test_painter_snow_tops.gd`, `test_painter_village.gd`.
+- Water: `test_painter_water.gd`, `test_painter_water_landing.gd`, `test_painter_held_stroke.gd`,
+  with `test_water_tiles.gd`, `test_terra_water_follow.gd` and `test_terra_water_arrival.gd` for the
+  terraforming-core path. GLB maps: `test_painter_glb_map.gd`, `test_painter_glb_roles.gd`.
+- **Render jobs and probes** (`tools/render_jobs/`): `jobs/water_field_falls.json` (the field
+  surface at five falls, with a seam metric; `JOBS.md`); the probes `probes/water_field.gd` and
+  `probes/water.gd` (painted water), `probes/atmo.gd` (the air pass against other atmospheres).
+- **Numbers:** [../PERFORMANCE.md](../PERFORMANCE.md) "Painted vs Classic after the 2026-11-15 night
+  merges", "Painted forest cost", "Painted water" and "The painted look after a water or height edit".
+- **Lint:** `painter/` is not in the gate's `gdlint` line (`autoloads/ scenes/ utils/ resources/
+  tests/unit/`), so lint its files by path when changing them.
+
+## Reading the log below
+
+The sections below are the build log of the Painted look, in the order they were written.
+A section whose title names a card records that round of work, including choices later replaced.
+Where the log and the sections above disagree, the code and the sections above are right.
+
 The painted look draws a level in the painter's style: one sheet of tones, chosen together, owns
 the light, and later the ground, plants, trees and buildings. It is the default look (owner,
 2026-11-16, card painter-default-flip, for everyone); Classic, the game's earlier look, stays

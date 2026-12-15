@@ -1,5 +1,44 @@
 # Terraforming core
 
+## Current path
+
+**What runs** (a map with a terrain section, the switch on, the native library built):
+
+1. `MapSourceLoader.add_terra_session(root, doc)` makes a `TerraSession` and calls `attach(doc)`;
+   the session owns the native `TerraDerive`.
+2. `AuthoringEditor.create` builds `TerraEditor` (`editor.terra`). Every ground tool asks
+   `TerraEditor.active()` and edits primitives: `TerraSculpt`, `TerraPaint`, and for water
+   `TerraWaterLive` (the game: the river or pond is carved and filled under the pen each frame).
+3. `TerraSession.apply` / `apply_held` derive on the derive's thread; `TerraBridge.land` writes the
+   ground, water (`TerraWaterBridge.bodies`) and surfaces into `MapDocument`, and `TerraBridgeLive`
+   draws held landings on `GroundGrid` and `WaterGrid`.
+4. A new map's landform is primitives: `NewMapBuild` passes `LandformPrims` to `NewMap.create`.
+
+**Fallbacks**
+
+- Release route for water strokes (`TerraWaterTools`): built on release, not under the pen. Taken
+  when `AuthoringEditor.create` is called with `spread_presses` false, which sets
+  `TerraWaterLive.on` false: the play side's editor (`LiveEdits`) and most tests.
+- Off path (today's document-height tools: `WaterEditor`, `HeightStroke`, `StartingLandform`,
+  chunks): a map without a terrain section, or no native library at its version. Tested in
+  `MapSourceLoader.add_terra_session` (`TerraCore.enabled()`, `TerraCore.native_available()`)
+  and at each tool in `TerraEditor.active()`. It stays until the owner decides.
+- A map that has a section while the switch is off (or the core is not built) is not edited the
+  old way: every ground tool refuses (`TerraEditor.refusal()`: `SWITCH_OFF`, `NO_CORE`).
+
+**Switches that stay**
+
+| Name | Default | Set by | Other side |
+|---|---|---|---|
+| `TerraCore.enabled()` (project setting `tt_sim/terrain/core`, `SWITCH_DEFAULT`) | on | the project setting; tests through `switch_override` | the off path above; stays until the owner decides |
+| `AuthoringEditor.create(..., spread_presses)` (sets `TerraWaterLive.on`, `defer`, `TerraWaterTools.use_worker`, `TerraSculpt.defer_end`) | true from `AuthoringController` | the caller | the release route, all work in the release frame |
+
+The GUT config `tests/.gutconfig_terra_off.json` (pre-run hook `tests/gut_pre_run_terra_off.gd`)
+runs the suite with the core off ("Tests").
+
+**Not current:** the opening paragraphs below ("Phase 1 lands the core beside today's path";
+"nothing in the game calls it yet") describe the first phase; the core runs in the game as above.
+
 The terrain redesign's core (approved 2026-11-22; design and plan:
 `D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/design.md` and `phase1_plan.md`). A map's
 terrain becomes an ordered list of typed primitives (a plane, hills, a ridge, sculpt strokes,
@@ -1280,7 +1319,9 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 21 digests` (card terraform-digests:
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 51 the river runs whole`
+(`test_terra_golden` checks it). The log below lists the strings from `terra 21` back; the later
+ones are not listed here. `terra 21 digests` (card terraform-digests:
 `checked_digests()`, the CHECKED six a gesture side carries and a peer compares, hashed on the derive's
 own thread as it settles, so a press, a landing, a peer's check and the wall sync read a cached copy
 instead of hashing every array on the main thread, 5.4 ms at 320 ft; the same bits, the "water" digest's

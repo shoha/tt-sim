@@ -1,5 +1,34 @@
 # Scatter
 
+## Current path
+
+**What runs** (the native library built, as in every export):
+
+1. An authoring edit asks `AuthoredScatter.request_region(rect)`; `ScatterRegen` queues the
+   touched cells and runs `ScatterRegen.run` on `WorkerThreadPool`. (A load builds the saved rows.)
+2. `ScatterRegen.run` hands each biome to `ScatterNative.run_biome`, which packs the job and calls
+   the native `TTScatterNative` (`native/`): the same rows as the GDScript, about fifty times faster.
+3. The rows land through `AuthoredScatter.set_cells`; a settled chunk node's instance buffer is
+   built natively too (`ScatterRows.chunk` through `ScatterNative.chunk`).
+
+**Fallbacks**
+
+- The GDScript generator (`ScatterGenerator`, through `ScatterRegen._generate`), the reference the
+  native rows are tested against: when `run_biome` returns null. `ScatterNative._refusal` decides:
+  the library missing, or a job that needs a capability the loaded library's `version()` does not
+  report (a stale library). A biome runs whole in one or the other, never mixed.
+- `ScatterRows.chunk_gdscript` when `ScatterNative.chunk_active()` is false (no library, or one
+  without the `chunk` capability); the water field's passes run in GDScript when
+  `ScatterNative.wfield_instance()` is null.
+
+**Switches that stay**
+
+| Name | Default | Set by | Other side |
+|---|---|---|---|
+| `ScatterNative.force_gdscript`, `force_gdscript_chunks`, `force_gdscript_fields`, `force_gdscript_wfield` | false | tests and benches (`test_scatter_native`, `test_terrain_fields_native`, `test_water_field_native`, the native benches) | that part runs in GDScript, so the parity tests can compare the two |
+
+**Not current:** nothing below describes a route that no longer runs.
+
 The plants and rocks of an authored map: the generator that turns a palette biome and painted
 density into document rows, and the node that builds those rows into instanced meshes and
 rebuilds them cell by cell as an author paints. The long form is
