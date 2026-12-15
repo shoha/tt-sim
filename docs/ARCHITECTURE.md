@@ -2,8 +2,133 @@
 
 This document provides an overview of the project's architecture, core systems, and how they interact.
 
+## Start here
+
+Read this section first; the rest of the document is reference. Terms are defined in
+[GLOSSARY.md](GLOSSARY.md); building and running the game are in the root [README.md](../README.md).
+
+**The state stack.** `scenes/root.gd` (the main scene's script) holds the `State` enum and the
+stack: `change_state()` replaces the whole stack, `push_state()` lays an overlay on top and
+`pop_state()` removes it. The states and where their scenes live:
+
+| State | Lives in | What the player sees |
+|-------|----------|----------------------|
+| `TITLE_SCREEN` | `scenes/states/title_screen/` | The title and level library (Join happens on its card) |
+| `ROOM` | `scenes/states/room/` | A hosted session with no map out (`RoomScreen`, opened by `SessionFlow.enter_room()`) |
+| `PLAYING` | `scenes/states/playing/` | A table: `GameMap` and the table's `LevelPlayController` |
+| `PAUSED` | `scenes/states/paused/` | The pause overlay, pushed over `PLAYING` |
+| `AUTHORING` | `scenes/states/authoring/` | Map building: `GameMap` plus an `AuthoringController` |
+
+`scenes/states/warmup/` is not a state: the first-launch graphics warm-up runs behind the title.
+
+**The services.** The 13 autoloads registered in `project.godot`:
+
+| Autoload | One line |
+|----------|----------|
+| `LevelManager` | Level files: save, load, list, delete, thumbnails |
+| `InputProfile` | Mouse or trackpad input profile and key labels |
+| `UIManager` | Overlay stack and Escape, dialogs, toasts, input hints |
+| `AudioManager` | Sound playback and buses |
+| `GameState` | Token states, permissions and drag locks (see "Where state lives" below) |
+| `NetworkManager` | Steam lobby and peer, players, level start; children `game_sync`, `permissions`, `session` |
+| `NetworkStateSync` | Decides what token state the host sends and when (throttling, batching) |
+| `UpdateManager` | GitHub release checks and in-app updates |
+| `EventBus` | The few signals that cross systems (pause, state, open editor, library change) |
+| `AssetManager` | Asset packs, resolution, download and peer streaming, model cache |
+| `ValidationBridge` | Loader that starts the agent validation bridge on `--validation-bridge` |
+| `PerformanceMonitor` | Timers for the F3 performance overlay |
+| `Wind` | The global wind and its shader globals |
+
+The dependency rule: an autoload's own script names at most two other autoloads, and only
+toward the lower layer. `UpdateManager` uses `UIManager`; `UIManager` uses `EventBus` and
+`AudioManager`; `NetworkStateSync` uses `NetworkManager` and `GameState`; `GameState` and
+`AssetManager` use `NetworkManager` (for `is_host()` and `is_networked()`); `NetworkManager`,
+`EventBus`, `LevelManager`, `AudioManager`, `InputProfile`, `PerformanceMonitor`, `Wind` and
+`ValidationBridge` use none, so the graph has no cycle. (The rule covers each autoload's main
+script; `NetworkManager`'s child nodes also use `GameState`.)
+
+**Flow 1: boot to a playing level** (solo play from the title):
+
+1. `Root._ready()` (`scenes/root.gd`) applies startup settings, builds the helpers
+   (`_setup_level_play_controller()` makes `LevelFlow` and `TableMover`, not the table;
+   `_setup_session_flow()` makes `SessionFlow`) and calls `push_state(State.TITLE_SCREEN)`.
+2. The title emits `play_solo_requested`; `Root._on_play_solo_requested()` reads the level with
+   `LevelManager.load_level(path, false)` and calls `Root._on_play_level_requested()`, which sets
+   `Root.pending_level` and calls `change_state(State.PLAYING)`.
+3. `Root._enter_playing_state()` calls `Root._ensure_table()`, which makes the table
+   (`LevelPlayController`, `scenes/states/playing/level_play_controller.gd`) on first need and
+   hands it to `LevelFlow.bind_table()` and `TableMover.bind_table()`. It then instances
+   `GameMap`, calls `LevelPlayController.setup()` and `GameMap.setup()`, and calls
+   `LevelPlayController.play_level(pending_level)`.
+4. `LevelPlayController.play_level()` forwards to `LevelPlayLoader.play_level()`
+   (`scenes/states/playing/level_loader.gd`), which runs `_play_level_async()`: clear the old
+   table, load the map, preload token models, spawn tokens on `TokenSpawnQueue`, then emit
+   `level_loading_completed` and `level_loaded`.
+5. `LevelPlayController._on_level_loader_level_loaded()` re-emits `level_loaded`;
+   `LevelFlow._on_level_play_loaded()` (`scenes/level_flow.gd`) clears `Root.pending_level` and
+   sets the session party out, and `LevelFlow._on_level_loading_completed()` hides the overlay.
+
+A host takes the same path from `ROOM` (Set out), and also calls
+`NetworkManager.broadcast_level_data()`. A client's `_enter_playing_state()` calls
+`LevelFlow.start_client_table()` instead; the level arrives as
+`NetworkManager.level_data_received`, and `LevelFlow._on_level_data_received()` sets
+`pending_level` and calls `play_level()`.
+
+The `pending_level` protocol: every path into play (host, client, solo, a table move) puts its
+level in `Root.pending_level` before the load starts, and `LevelFlow` clears it when the load
+completes or fails. While it is set, the `level_cleared` that the load's own clear emits is part
+of the load; a `level_cleared` with no pending level sends Root to the title
+(`LevelFlow._on_level_cleared()`).
+
+Four signals are named `level_loaded`. `LevelPlayLoader.level_loaded` fires when a table's load
+finishes; `LevelPlayController.level_loaded` re-emits it and is the one to listen to (LevelFlow,
+TableMover, GameplayMenuController and PlayEvents do). `LevelManager.level_loaded` fires when a
+level file is read with `notify` true; Root answers it by changing to `PLAYING`, and every live
+caller passes `notify` false. `LevelLoader.level_loaded` belongs to `scenes/level_loader/`, a
+legacy scene nothing instances.
+
+**Flow 2: a player drags a token and every peer sees it move** (host dragging):
+
+1. `DraggableToken._process()` (`scenes/board_token/draggable_token.gd`) emits the token's
+   `transform_updated` every `Constants.NETWORK_TRANSFORM_UPDATE_INTERVAL` during a drag;
+   `_sync_parent_position()` emits `transform_changed` on the drop.
+2. `TokenSpawner._on_token_transform_changed()` (`scenes/states/playing/token_spawner.gd`,
+   connected in `_connect_token_state_signals()`) calls `NetworkStateSync.broadcast_token_transform()`.
+3. `NetworkStateSync` (`autoloads/network_state_sync.gd`) copies the node into `GameState`
+   (`GameState.sync_from_board_token()`) and sends at most 20 updates a second per token
+   (`_send_transform_update()`), queueing the rest for `_flush_pending_transforms()`.
+4. `NetworkGameSync.broadcast_token_transform()` or `broadcast_transform_batch()`
+   (`autoloads/network_game_sync.gd`) packs the transforms (`TokenTransformPack`) into the
+   unreliable `_rpc_receive_transform_batch` RPC. On each client the RPC runs
+   `_emit_transform_pack()`, which writes the client's `GameState` copy and emits the typed
+   signal `transform_batch_received`.
+5. `LevelFlow._on_transform_batch_received()` (connected by
+   `RootNetworkHandler.connect_client_signals()`) calls
+   `RootNetworkHandler.on_transform_batch_received()` (`scenes/root_network_handler.gd`), which
+   calls `BoardToken.set_interpolation_target()` and so `DraggableToken.set_network_target()`;
+   the token eases to the pose in `DraggableToken._process()`.
+
+A client dragging a token it has CONTROL on goes through the host:
+`NetworkTokenSync._on_client_token_transform_changed()`
+(`scenes/states/playing/network_token_sync.gd`) calls
+`NetworkGameSync.send_client_token_transform()` (the `_rpc_client_token_transform` RPC to the
+host, rate-limited per token). On the host, `client_token_transform_received` reaches
+`NetworkTokenSync._on_client_transform_received()`, which drops the move unless the sender
+holds CONTROL and every value is finite, then applies it to the host's token and `GameState`
+and relays it to the other clients (`NetworkStateSync.broadcast_client_token_transform()`).
+
+**Where state lives.** A token's transform lives on its `BoardToken` node; on the host (or
+offline) `GameState` is pulled from the node by `GameState.sync_from_board_token()`, and on a
+client `GameState` is written from the host's messages. Only the authority
+(`GameState.has_authority()`: the host, or any offline game) changes `GameState`, levels and the
+session (`NetworkManager.session`); a client changes nothing shared directly, and asks the host,
+which checks the client's permissions (`TokenPermissions`) first. The level being played is
+`LevelPlayController.active_level_data`, and in AUTHORING the map's source of truth is its
+`MapDocument`.
+
 ## Table of Contents
 
+- [Start here](#start-here)
 - [Overview](#overview)
 - [Scene Hierarchy](#scene-hierarchy)
 - [Autoloads (Singletons)](#autoloads-singletons)
@@ -33,7 +158,8 @@ The project follows a hierarchical scene structure with centralized state manage
 
 ```
 Root (Node3D)
-├── LevelPlayController (Node) - manages active level gameplay
+├── [Lazy] LevelPlayController (Node) - the table; made by Root._ensure_table() when a
+│                                       session or a map first needs it, then kept
 ├── LevelFlow (Node) - a table's load; the level and state stream a client receives
 │   └── LoadingOverlay (CanvasLayer, LAYER_LOADING) - every map load and the room's wait
 ├── TableMover (Node) - table moves and each map's session state
@@ -81,6 +207,7 @@ Root (Node3D)
 | Scene        | Lifecycle          | Managed By                   |
 | ------------ | ------------------ | ---------------------------- |
 | AppMenu      | Always present     | Root.\_setup_app_menu()      |
+| LevelPlayController | From the first session or map on | Root.\_ensure_table() |
 | LoadingOverlay | Always present   | LevelFlow.setup()            |
 | TitleScreen  | TITLE_SCREEN state | Root.\_enter_state()         |
 | RoomScreen   | ROOM state         | SessionFlow.enter_room()     |
@@ -115,7 +242,7 @@ Autoloads are registered in `project.godot` and available globally.
 
 | Autoload       | File                         | Purpose                              |
 | -------------- | ---------------------------- | ------------------------------------ |
-| `EventBus`     | `autoloads/event_bus.gd`     | Cross-system signals (pause, state, level lifecycle) |
+| `EventBus`     | `autoloads/event_bus.gd`     | Cross-system signals (pause, resume, state changes, open the level editor, library change, biome designer) |
 | `LevelManager` | `autoloads/level_manager.gd` | Level save/load operations           |
 | `UIManager`    | `autoloads/ui_manager.gd`    | UI systems (dialogs, toasts, etc.)   |
 | `AudioManager` | `autoloads/audio_manager.gd` | Audio playback and bus control       |
@@ -125,9 +252,9 @@ Autoloads are registered in `project.godot` and available globally.
 
 | Autoload           | File                              | Purpose                           |
 | ------------------ | --------------------------------- | --------------------------------- |
-| `NetworkManager`   | `autoloads/network_manager.gd`    | Connection lifecycle, RPC routing |
+| `NetworkManager`   | `autoloads/network_manager.gd`    | Connection lifecycle, players, level start; owns `game_sync`, `permissions` and `session` |
 | `NetworkStateSync` | `autoloads/network_state_sync.gd` | State broadcasting and batching   |
-| `GameState`        | `autoloads/game_state.gd`         | Authoritative game state storage  |
+| `GameState`        | `autoloads/game_state.gd`         | Token states, permissions and drag locks (written by the authority) |
 
 ### Asset Management
 
@@ -182,6 +309,7 @@ with a new peer id gets its grants back and its avatar travels between maps with
 | `UpdateManager`       | `autoloads/update_manager.gd`       | GitHub release checking and in-app updates     |
 | `PerformanceMonitor`  | `autoloads/performance_monitor.gd`  | Custom timer registration for the F3 performance overlay |
 | `Wind`                | `autoloads/wind.gd`                 | The one global wind: eases a `WindState`, publishes the `wind_dir`/`wind_phase`/`wind_gust` shader globals (docs/systems/wind.md) |
+| `ValidationBridge`    | `autoloads/validation_bridge_loader.gd` | Adds the agent validation bridge (`addons/validation_bridge/`) when launched with `--validation-bridge`; an inert node in exports |
 
 ### UIManager Responsibilities
 
@@ -203,19 +331,18 @@ with a new peer id gets its grants back and its avatar travels between maps with
 
 ### NetworkManager Responsibilities
 
-- Host/join game connections via Noray
-- Player tracking and role management
-- RPC routing for state synchronization
-- Late joiner handling (signal-driven, no polling)
-- Automatic reconnection with exponential backoff (clients only, via `NetworkReconnection`)
+- Host and join over Steam: a Steam lobby whose id is the room code (`LobbyCode`, base 36) and
+  a `SteamMultiplayerPeer` (Valve's relay network; `SteamNetConfig` raises Steam's send-rate
+  defaults). The net scenarios and GUT run the same game over `ENetMultiplayerPeer` on
+  127.0.0.1 instead (`tests/net/`)
+- Player tracking, roles and the same-version gate (`VersionGate`)
+- The level start and the level snapshot served to late joiners (`LateJoinerSync`)
+- The rest of the RPCs on three children: `game_sync` (`NetworkGameSync`), `permissions`
+  (`NetworkPermissions`) and `session` (`SessionChannel`)
 
-#### NetworkReconnection
-
-`NetworkReconnection` (`autoloads/network_reconnection.gd`) is a `RefCounted` helper class (not an autoload) that encapsulates the exponential-backoff reconnection state machine. `NetworkManager` creates it internally and delegates client reconnection to it.
-
-- Up to 5 retries with exponential backoff (`min(1.0 * 2^attempt, 16.0)` seconds)
-- Emits `reconnecting(attempt, max_attempts)` for UI feedback
-- Emits `reconnection_failed(reason)` when all attempts exhausted
+There is no automatic reconnection. When a client's connection drops, `SessionFlow` shows a
+"Disconnected" dialog and returns to the title; the player joins again, and the session gives a
+player who rejoins its grants and avatar back by Steam id (`SessionParty`).
 
 See [NETWORKING.md](NETWORKING.md) for detailed documentation.
 
@@ -269,11 +396,11 @@ The `Root` node implements a state stack for flexible state management.
 enum State {
     TITLE_SCREEN = 0,  # Main menu (Join happens in place on its card)
     ROOM = 1,          # A hosted session between maps: everyone connected, no table out
-    # 2 was LOBBY_CLIENT; ROOM replaced both lobby states on 2026-10-09
+    # 2 is unused
     PLAYING = 3,       # Active gameplay
     PAUSED = 4,        # Game paused (overlay state)
     AUTHORING = 5,     # Building or dressing a map in the game view (offline only)
-    # 6 was WARMING_UP; the first-launch graphics warm-up runs behind the title since 2026-11-09
+    # 6 is unused; the first-launch graphics warm-up runs behind the title
 }
 ```
 
@@ -298,7 +425,7 @@ and the shelf rows' Save into map and Discard changes. The table of transitions 
 [NETWORKING.md](NETWORKING.md#sessions-the-room-and-the-table).
 
 Root is the state machine and the wiring; three helpers, each a child Root sets up once in
-`_ready()`, carry the flows (split out of `root.gd` on 2026-10-10, behavior unchanged):
+`_ready()`, carry the flows:
 
 | Helper | File | What it owns |
 |--------|------|--------------|
@@ -693,7 +820,12 @@ The project uses a **host-authoritative architecture** for multiplayer.
 
 - **Host** acts as the server, clients connect via room codes or Steam invite
 - **Steam Networking** provides relay transport via Valve's SDR network (no server infrastructure)
-- **GameState** is the single source of truth (host-authoritative)
+- **Who owns what:** a token's transform lives on its `BoardToken` node, and on the host
+  `GameState` is pulled from the node (`GameState.sync_from_board_token()`, called by
+  `TokenSpawner` and `NetworkStateSync`). Token properties, permissions and drag locks are
+  written into `GameState` by the host and sent from it. A client's `GameState` is a copy the
+  host's messages write; a client changes shared state only by asking the host
+  (`NetworkTokenSync`, `NetworkPermissions`)
 - **NetworkStateSync** handles rate-limited state broadcasting
 
 ### Connection Flow
@@ -702,23 +834,24 @@ The project uses a **host-authoritative architecture** for multiplayer.
 Host Flow:
 1. Initialize Steam → Create Steam lobby
 2. Start SteamMultiplayerPeer host → Emit room code (base-36 lobby ID)
-3. Clients connect → Send level data and game state
+3. The session opens in ROOM; a client that connects lands in the room, or, while a map
+   is out, gets the level and then the game state (LateJoinerSync)
 
 Client Flow:
-1. Enter room code (or accept Steam invite) → Join Steam lobby
+1. Enter room code on the title's card (or accept Steam invite) → Join Steam lobby
 2. Create SteamMultiplayerPeer client → Connect to host
-3. Receive level data → Receive game state → Play
+3. ROOM, or at a table: receive level data → load it → receive game state → Play
 ```
 
 ### State Synchronization
 
-- **Transform updates**: Unreliable, rate-limited (20/sec), batched
+- **Transform updates**: Unreliable, at most 20 a second per token (`TRANSFORM_SEND_INTERVAL`), the rest batched every 33 ms
 - **Property updates**: Reliable, immediate
 - **Full state sync**: Sent to late joiners
 
 ### RootNetworkHandler
 
-`RootNetworkHandler` (`scenes/root_network_handler.gd`) provides static helpers for client-side token state mapping. It bridges `NetworkManager` transport signals to token visuals during the PLAYING state.
+`RootNetworkHandler` (`scenes/root_network_handler.gd`) provides static helpers for client-side token state mapping. It bridges the `NetworkStateSync` and `NetworkManager.game_sync` signals to token visuals during the PLAYING state; `LevelFlow` holds the handlers it connects.
 
 | Component | Role |
 |-----------|------|
@@ -1613,8 +1746,8 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   samples, 3.5 m per texel at 0.25 m; natively, via `Image.resize` trilinear), bound as
   `layer_broad_a` / `_b` and read with a cubic B-spline for GROUND slots and, since P3-6,
   painted built slots at a lower strength (`layer_trample_mask`, `paint_broad_strength`
-  0.35: a faint trodden fringe that seats a path in the grass, judged by an in-run A/B in
-  `jobs/paint_look.json`; other painted surfaces get no halo), so each painted biome's mean
+  0.35: a faint trodden fringe that seats a path in the grass; other painted surfaces get no
+  halo), so each painted biome's mean
   color (last
   albedo mip) recolors the ground around it in a gradient about 7 m wide
   (`biome_broad_strength` 0.8, full at broad weight `biome_broad_full` 0.4), fading out where
@@ -1646,7 +1779,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   2 broad maps, 8 slots x 4 maps as sampler arrays, the accent noise lattice), plus Godot's scene textures (shadow
   atlases, decal atlas, reflection atlas, radiance, lightmap array, screen and depth
   buffers, roughly 15-25). Verified: the shader compiles and draws under
-  `--rendering-method mobile` (Vulkan, `jobs/mobile_check.json`). Inferred, not verified on
+  `--rendering-method mobile` (Vulkan). Inferred, not verified on
   a Mac: Metal allows 128 texture argument-table entries per stage on Mac GPU families
   (Apple Silicon also runs Godot's Metal driver through argument buffers, with far higher
   limits); the 31-entry limit the survey worried about is the old iOS A7-A10 one, so about
@@ -2229,27 +2362,38 @@ var max_health: int = 100
 
 ### Network Synchronization
 
-```gdscript
-# Host creates token
-var token = BoardTokenFactory.create_from_asset(pack_id, asset_id, variant_id)
-GameState.register_token(token.get_state())
-NetworkStateSync.broadcast_token_properties(token)
+All of it goes through `TokenSpawner` (reached through `LevelPlayController`), which keeps the
+board, the level's placements and `GameState` together:
 
-# Token moves
+```gdscript
+# Host (or offline) places a token: TokenSpawner.spawn_asset() calls
+# BoardTokenFactory.create_from_asset_async(), adds the token to the board, and
+# add_token_to_level() runs GameState.register_token_from_board_token(token) and
+# NetworkStateSync.broadcast_token_added(token.network_id)
+var token := level_play_controller.spawn_asset(pack_id, asset_id, variant_id, position)
+
+# Token moves: TokenSpawner._on_token_transform_changed() (see "Start here", Flow 2)
 NetworkStateSync.broadcast_token_transform(token)
 
-# Token removed
-GameState.remove_token(network_id)
-NetworkStateSync.broadcast_token_removed(network_id)
+# Token removed: TokenSpawner.remove_token() runs GameState.remove_token(network_id)
+# and NetworkStateSync.broadcast_token_removed(network_id)
+level_play_controller.remove_token(token)
 ```
 
 ### Token Signals
 
 ```gdscript
+# BoardToken
+signal transform_changed   # a discrete change (drop, rotate, scale complete)
+signal transform_updated   # continuous, during a drag, rotate or scale
+signal health_changed(new_health: int, max_health: int, old_health: int)
+signal token_visibility_changed(is_visible: bool)
+signal status_effect_added(effect: String)
+signal status_effect_removed(effect: String)
+
+# LevelPlayController (relayed from TokenSpawner and LevelPlayLoader)
 signal token_added(token: BoardToken)
-signal token_spawned(token: BoardToken)
-signal transform_changed(token: BoardToken)
-signal properties_changed(token: BoardToken)
+signal token_spawned(token: BoardToken, placement: TokenPlacement)
 ```
 
 ---
@@ -2277,75 +2421,64 @@ LevelManager.save_level(data)
 
 ### For Cross-System Signals: EventBus
 
-`EventBus` is a small autoload with signals that span system boundaries (e.g. `pause_requested`, `play_level_requested`, `state_changed`). Use it sparingly -- only for signals where the emitter and listener are in unrelated systems. Prefer direct signal connections for parent-child communication and autoload method calls for global operations.
+`EventBus` is a small autoload with signals that span system boundaries (`pause_requested`, `resume_requested`, `state_changed`, `open_editor_requested`, `foliage_library_changed`, `biome_designer_requested`). Use it sparingly -- only for signals where the emitter and listener are in unrelated systems. Prefer direct signal connections for parent-child communication and autoload method calls for global operations.
 
 ---
 
 ## File Organization
 
+Top-level folders and their main subfolders (the autoload and static-class scripts are listed
+in "Autoloads" and "Static Classes" above):
+
 ```
-project/
-├── autoloads/           # Singleton services and static class_name scripts
-│   ├── constants.gd         # Static class: shared constants (layers, lo-fi, network)
-│   ├── paths.gd             # Static class: path constants and utilities
-│   ├── node_utils.gd        # Static class: node manipulation utilities
-│   ├── token_permissions.gd # Static class: per-token, per-player permissions
-│   ├── event_bus.gd         # Autoload: cross-system signals
-│   ├── ui_manager.gd        # Autoload: UI systems
-│   ├── audio_manager.gd     # Autoload: sound playback and buses
-│   ├── level_manager.gd     # Autoload: level file I/O
-│   ├── network_manager.gd   # Autoload: multiplayer connections
-│   ├── network_state_sync.gd # Autoload: state broadcasting
-│   ├── network_reconnection.gd # RefCounted: exponential-backoff reconnection helper
-│   ├── game_state.gd        # Autoload: authoritative game state
-│   ├── asset_manager.gd     # Autoload: facade for asset pipeline (includes pack discovery)
-│   ├── asset_cache_manager.gd # Sub-component: disk cache (child of AssetManager)
-│   ├── asset_downloader.gd    # Sub-component: HTTP downloads
-│   ├── asset_streamer.gd      # Sub-component: P2P streaming
-│   ├── asset_resolver.gd      # Sub-component: resolution pipeline
-│   ├── library_transfer_channel.gd # Sub-component: content-library plants sent by the host (docs/NETWORKING.md)
-│   ├── asset_model_cache.gd   # RefCounted: memory model cache (owned by AssetManager)
-│   └── update_manager.gd    # Autoload: GitHub release checks
-├── resources/           # Custom Resource classes
-│   ├── level_data.gd        # Level metadata, environment, token placements
-│   ├── token_state.gd       # Runtime network-sync token state
-│   ├── token_placement.gd   # Design-time token placement in levels
-│   ├── token_config.gd      # Token creation configuration
-│   └── asset_pack.gd        # Asset pack metadata and entries
+tt-sim/
+├── autoloads/           # The 13 autoloads, their child sub-components (NetworkGameSync,
+│                        #   NetworkPermissions, SessionChannel, SessionPrefetch, LateJoinerSync,
+│                        #   LibraryTransferChannel, the asset sub-components) and static classes
 ├── scenes/
-│   ├── root.gd / root.tscn  # Root controller, state stack
-│   ├── session_flow.gd      # Root's helper: Host, Join, the room, leaving
-│   ├── level_flow.gd        # Root's helper: a table's load, the loading overlay
-│   ├── table_mover.gd       # Root's helper: table moves, each map's session state
-│   ├── board_token/     # Token system (BoardToken, Factory, animations, drag)
-│   ├── effects/         # Visual effects (WeatherRenderer)
-│   ├── states/          # Application states
-│   │   ├── title_screen/  # Main menu
-│   │   ├── lobby/         # Host/client lobby
-│   │   ├── playing/       # Gameplay (GameMap, camera, menus, asset browser)
-│   │   └── paused/        # Pause overlay
-│   ├── level_editor/    # Level editor with undo/redo
-│   ├── level_loader/    # Level loading UI
-│   ├── maps/            # Map scenes
-│   └── ui/              # Reusable UI components
-├── utils/               # Utility classes
-│   ├── glb_utils.gd         # GLB/GLTF loading, map post-processing
-│   ├── serialization_utils.gd # Vector3/Color serialization helpers
-│   ├── environment_presets.gd  # Environment preset definitions and application
-│   ├── tab_utils.gd         # TabContainer animation helpers
-│   ├── update_version.gd    # Version string parsing
-│   └── update_installer.gd  # Update installation
-├── shaders/             # GLSL shaders (lo-fi, token ghost, selection)
-├── themes/              # Theme definitions (dark_theme.gd → dark_theme.tres)
-├── tests/               # GUT unit tests and runnable test scenes
-├── tools/               # Python scripts (audio normalization, hooks)
-├── docs/                # Authoritative documentation
-├── assets/
-│   ├── audio/           # UI and SFX sound files
-│   ├── icons/ui/        # SVG/PNG UI icons
-│   └── models/maps/     # Built-in map scenes and textures
-├── addons/              # Third-party addons (netfox, etc.)
-└── .github/workflows/   # CI/CD (Godot build, export, releases)
+│   ├── root.gd / .tscn  # Root: the state stack; its helpers session_flow.gd, level_flow.gd,
+│   │                    #   table_mover.gd (with session_keeper.gd), root_network_handler.gd
+│   ├── states/
+│   │   ├── title_screen/  # TITLE_SCREEN: title, level library, Join card
+│   │   ├── room/          # ROOM: the room screen, and the room drawer used at the table
+│   │   ├── playing/       # PLAYING: GameMap, LevelPlayController and its parts, camera, menus
+│   │   ├── paused/        # PAUSED: pause overlay
+│   │   ├── authoring/     # AUTHORING: AuthoringController, brushes, editors, biome designer
+│   │   └── warmup/        # The first-launch graphics warm-up screen (runs behind the title)
+│   ├── board_token/     # BoardToken, its factories, controller, drag and look parts
+│   ├── drag/            # The drag system (Draggable3D, DragController)
+│   ├── terrain/         # Authored map nodes: terrain, water, crossings, walls, structures, fire
+│   ├── effects/         # Weather and particle effects, fire look
+│   ├── level_editor/    # The Level Editor overlay
+│   ├── level_loader/    # Legacy level loading scene; nothing instances it
+│   └── ui/              # Shared UI: app menu, settings, dialogs, loading overlay, toasts
+├── resources/           # Resource classes: LevelData, MapDocument, TokenState, TokenPlacement,
+│                        #   map parts (water bodies, crossings, walls, structures, settlements)
+├── utils/               # Classes without a scene: loaders, codecs, generators, pure rules
+│   ├── library/         # Content libraries: registry, reader, install, transfer, SafeDelete
+│   ├── terraform/       # The terrain document and its kinds (TerraDerive bridge)
+│   ├── terrain/         # Ground form and shade fields
+│   ├── quality/         # Graphics quality presets and the first-run quality pick
+│   └── driver_slice/    # Character driver-slice data and figures (docs/systems/characters.md)
+├── painter/             # The Painted look: sheets, roles, baked maps and painter shaders
+│                        #   (docs/systems/painter.md)
+├── shaders/             # Shaders for ground, water, foliage, tokens, overlays, post-process
+├── native/              # The ttscatter GDExtension (C++): scatter and terrain derivation;
+│                        #   src/, godot-cpp/, thirdparty/
+├── procgen/             # The shared procedural-generation module (git submodule)
+├── libraries/core/      # The shipped core content library (Git LFS)
+├── builtin_packs/       # Built-in token packs (beasts, folk)
+├── assets/              # Audio, fonts, icons, models, skies, textures, the avatar kit, fire
+├── themes/              # Theme scripts; generated/ holds the .tres they produce
+├── addons/              # godotsteam, gut, validation_bridge, theme_gen, theme_gen_save_sync,
+│                        #   surface_bake_export, icon_explorer
+├── tests/               # unit/ (GUT), net/ (multi-peer scenarios), fixtures/
+├── tools/               # CLI scripts: gut_shards.gd, render_jobs/, benches, MCP server, hooks
+├── scripts/             # PowerShell: cut-release.ps1, launch-test-peer.ps1
+├── data/licenses/       # License texts shipped with the game
+├── build/macos/         # macOS entitlements
+├── docs/                # Documentation; systems/ holds one doc per system
+└── .github/workflows/   # CI: build.yml (lint, tests, export, release), native, determinism
 ```
 
 ---

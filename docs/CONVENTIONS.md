@@ -20,57 +20,79 @@ This document covers coding patterns, conventions, and non-obvious gotchas that 
 
 ## RPC Patterns
 
-RPCs live on `NetworkManager` and `AssetStreamer`. Follow these conventions when adding new RPCs.
+The 43 `@rpc` functions live in seven scripts, all under `autoloads/`, each on a node with the
+same path on every peer:
+
+| Script | Node | Carries |
+|--------|------|---------|
+| `network_manager.gd` | `NetworkManager` | Player info and the version gate, the player list, game starting, level data, the game state in chunks, a client's table-loaded report |
+| `network_game_sync.gd` | `NetworkManager.game_sync` (`NetworkGameSync`) | Token transforms, state and removal, drag locks, visual settings, live map edits, terrain events |
+| `network_permissions.gd` | `NetworkManager.permissions` (`NetworkPermissions`) | Token permission requests, responses and syncs; avatar recipe edits |
+| `session_channel.gd` | `NetworkManager.session` (`SessionChannel`) | The room, table moves, the session summary, clients' map holdings |
+| `session_prefetch.gd` | `NetworkManager.session.prefetch` (`SessionPrefetch`) | Progress of the clients' background fetch of shelf maps |
+| `asset_streamer.gd` | `AssetManager.streamer` | Peer-to-peer asset requests, headers, chunks, acks and redirects |
+| `library_transfer_channel.gd` | `LibraryTransferChannel`, a child of `AssetManager` | Content-library quotes and hints between host and clients |
+
+Follow these conventions when adding new RPCs. Callers use each node's `send_*` /
+`broadcast_*` methods, never the `_rpc_*` functions.
 
 ### Naming
 
 All RPC methods are private and prefixed with `_rpc_`:
 
 ```gdscript
-@rpc("authority", "call_remote", "reliable")
-func _rpc_send_level_data(level_dict: Dictionary) -> void:
+@rpc("authority", "reliable")
+func _rpc_receive_level_data(level_dict: Dictionary) -> void:
     level_data_received.emit(level_dict)
 ```
 
 ### Authority & Reliability
 
+`call_remote` is Godot's default and the code leaves it out:
+
 | Direction | Annotation | Use Case |
 |-----------|------------|----------|
-| Host → Client | `@rpc("authority", "call_remote", "reliable")` | State updates, level data, game state |
-| Host → Client | `@rpc("authority", "call_remote", "unreliable")` | Transform updates (rate-limited) |
-| Client → Host | `@rpc("any_peer", "call_remote", "reliable")` | Client requests, P2P asset requests |
+| Host → Client | `@rpc("authority", "reliable")` | State updates, level data, game state |
+| Host → Client | `@rpc("authority", "unreliable")` | Transform updates (rate-limited) |
+| Client → Host | `@rpc("any_peer", "reliable")` | Client requests, P2P asset requests |
+| Client → Host | `@rpc("any_peer", "unreliable")` | A controlled token's transform |
 
-### Vector3 Serialization in RPCs
+### Engine Types in RPCs
 
-**Godot RPCs do not serialize `Vector3` directly.** Convert to `Array` for transport:
+The convention is to send `Vector3` and other engine types as `Array` (or `Dictionary`)
+arguments and rebuild them on arrival (`SerializationUtils.array_to_vec3`):
 
 ```gdscript
 # Sending (client)
 _rpc_client_token_transform.rpc_id(1, network_id, [pos.x, pos.y, pos.z], rot_arr, scale_arr)
 
 # Receiving (host)
-@rpc("any_peer", "call_remote", "unreliable")
-func _rpc_client_token_transform(net_id: String, pos_arr: Array, rot_arr: Array, scale_arr: Array) -> void:
-    var pos := Vector3(pos_arr[0], pos_arr[1], pos_arr[2])
-    client_token_transform_received.emit(sender_id, net_id, pos, rot, scale)
+@rpc("any_peer", "unreliable")
+func _rpc_client_token_transform(network_id: String, pos_arr: Array, rot_arr: Array, scale_arr: Array) -> void:
+    var sender_id = multiplayer.get_remote_sender_id()
+    var pos := SerializationUtils.array_to_vec3(pos_arr)
+    # rot and scl are rebuilt the same way
+    client_token_transform_received.emit(sender_id, network_id, pos, rot, scl)
 ```
 
-This applies to `Vector3`, `Color`, and other engine types. Use `Array` or `Dictionary` for RPC arguments. A high-rate or bulk message goes as one `PackedByteArray` argument instead (SceneMultiplayer copies it raw): the host's token transforms are `TokenTransformPack` messages, half the bytes of the Array form.
+A high-rate or bulk message goes as one `PackedByteArray` argument instead (SceneMultiplayer copies it raw): the host's token transforms are `TokenTransformPack` messages, half the bytes of the Array form.
 
 ### Signal Emission Pattern
 
 RPC methods should emit signals rather than performing logic directly. This keeps the RPC layer thin and testable:
 
 ```gdscript
-# RPC method (thin - just emit)
-@rpc("authority", "call_remote", "reliable")
-func _rpc_receive_token_state(net_id: String, token_dict: Dictionary) -> void:
-    token_state_received.emit(net_id, token_dict)
+# NetworkGameSync: the RPC method (thin - just emit)
+@rpc("authority", "reliable")
+func _rpc_receive_token_state(network_id: String, token_dict: Dictionary) -> void:
+    token_state_received.emit(network_id, token_dict)
 
-# Caller (sends)
-func broadcast_token_properties(token: BoardToken) -> void:
-    var state = TokenState.from_board_token(token)
-    _rpc_receive_token_state.rpc(state.network_id, state.to_dict())
+# NetworkGameSync: the typed send method callers use
+func broadcast_token_state(network_id: String, token_dict: Dictionary) -> void:
+    _rpc_receive_token_state.rpc(network_id, token_dict)
+
+# NetworkStateSync.broadcast_token_properties() (the caller) decides what to send
+NetworkManager.game_sync.broadcast_token_state(token.network_id, state.to_dict())
 ```
 
 ---
@@ -116,13 +138,13 @@ func _on_before_animate_out() -> void:
 
 ### State-Based Variant
 
-For nodes that persist across states (like `Root`), disconnect when exiting the relevant state rather than in `_exit_tree()`:
+For nodes that persist across states (like Root's `LevelFlow`), disconnect when exiting the relevant state rather than in `_exit_tree()`. `Root._exit_playing_state()` calls `LevelFlow.stop_client_table()`:
 
 ```gdscript
-func _exit_playing_state() -> void:
-    # Disconnect signals that were connected in _enter_playing_state()
-    if NetworkManager.game_sync.transform_batch_received.is_connected(_on_transform_batch):
-        NetworkManager.game_sync.transform_batch_received.disconnect(_on_transform_batch)
+func stop_client_table() -> void:
+    if NetworkManager.level_data_received.is_connected(_on_level_data_received):
+        NetworkManager.level_data_received.disconnect(_on_level_data_received)
+    RootNetworkHandler.disconnect_client_signals(self)
 ```
 
 `RootNetworkHandler` provides static helpers `connect_client_signals()` / `disconnect_client_signals()` for this pattern.
@@ -421,12 +443,12 @@ Settings use a single `user://settings.cfg` (ConfigFile) but are **decentralized
 | `audio` | `master`, `music`, `sfx`, `ui` | `SettingsMenu` |
 | `graphics` | `fullscreen`, `vsync`, `lofi_enabled`, `token_shading` (0 Painted, the default, or 1 Original), `token_ghost_enabled` (default true), `token_pins` (0 Always, the default, or 1 Top-down only), `canopy_fade_enabled` (default false), `antialiasing`, `rendering_method`, `shadow_quality`, `render_scale` (0 Auto or a percent, default 100), `idle_throttle` (default true: 15 fps unfocused, 5 minimized), `water_quality`, `ssao_enabled`, `ssr_enabled`, `sdfgi_enabled` | `SettingsMenu`, `GameMap` |
 | `grid_visuals` | `cell_tint_opacity`, `line_thickness`, `fade_radius` | `SettingsMenu`, `GameMap` |
-| `network` | `noray_server`, `noray_port`, `debug_logging`, `p2p_enabled` | `NetworkManager`, `SettingsMenu` |
+| `network` | `p2p_enabled` | `AssetStreamer`, `SettingsMenu` |
 | `player` | `name` | `NetworkManager` |
 | `updates` | `check_prereleases` | `UpdateManager`, `SettingsMenu` |
 | `controls` | `input_profile` | `InputProfile` |
 | `ui` | `show_values`, `interface_size` | `UiPreferences` |
-| `foliage` | `library` (`treecube` default, `plantgen`), `package_path` (a plantgen package folder, empty by default; dev setting, no menu row) | `FoliageLibrary`, the F3 debug panel |
+| `library` | `disabled` (library ids turned off), `dev_path` (a developer library folder; no menu row), `cache_cap_mb` (the cap on libraries received from hosts, 1024 by default) | `LibraryRegistry`, `LibraryFromHost` |
 
 ### Adding New Settings
 
@@ -465,10 +487,10 @@ Settings use a single `user://settings.cfg` (ConfigFile) but are **decentralized
 ### Usage Pattern
 
 ```gdscript
-# In Root._enter_playing_state()
-RootNetworkHandler.connect_client_signals(self)
+# LevelFlow.start_client_table(), called by Root._enter_playing_state() on a client
+RootNetworkHandler.connect_client_signals(self)  # self: the LevelFlow
 
-# In Root._exit_playing_state()
+# LevelFlow.stop_client_table(), called by Root._exit_playing_state()
 RootNetworkHandler.disconnect_client_signals(self)
 ```
 

@@ -101,7 +101,7 @@ Token, drag-lock and visual-settings signals live on `NetworkManager.game_sync`
 
 ### Steam Initialization
 
-Steam is initialized **lazily** on the first `host_game()` or `join_game()` call via `_ensure_steam_initialized()`. This calls `Steam.steamInitEx()` which reads the App ID from `steam_appid.txt`. If Steam is not running, a dialog prompts the user to launch Steam and quit.
+Steam is initialized **lazily** on the first `host_game()` or `join_game()` call via `_ensure_steam_initialized()`. This calls `Steam.steamInitEx()` which reads the App ID from `steam_appid.txt`, retrying once after 1 s when Steam's pipe fails. If Steam is not running, it emits `connection_failed("Steam is not running. Please start Steam and try again.")`, which the title shows (see [Where `connection_failed` reaches the player](#where-connection_failed-reaches-the-player)). Once initialized it applies `SteamNetConfig`'s send-rate settings.
 
 `Steam.run_callbacks()` is called every frame in `_process()` once initialized.
 
@@ -128,7 +128,7 @@ NetworkManager.room_code_received.connect(func(code):
 
 ### Joining a Game
 
-Players can join via **room code** (typed in lobby UI) or **Steam invite** (overlay).
+Players can join via **room code** (typed on the title's Play together card) or **Steam invite** (overlay).
 
 ```gdscript
 # Join with room code
@@ -253,7 +253,9 @@ must wait for the receiver's acks before sending more.
 
 ### Authority Model
 
-The host has **full authority** over game state. Clients receive updates only.
+The host has **full authority** over game state: only it (or an offline game) writes `GameState`
+and sends state. A client sends requests only (a controlled token's transform, drag-lock claims,
+permission requests, avatar edits), which the host checks before applying and sending them on.
 
 ```gdscript
 # Check if current instance can modify state
@@ -268,7 +270,7 @@ if GameState.has_authority():
 GameState.register_token(token_state)
 
 # Update a property
-GameState.update_token_property(network_id, "display_name", "Dragon")
+GameState.update_token_property(network_id, "token_name", "Dragon")
 
 # Remove a token
 GameState.remove_token(network_id)
@@ -289,7 +291,7 @@ For multiple state changes, use batch mode to suppress signals until complete:
 ```gdscript
 GameState.begin_batch_update()
 for token in tokens:
-    GameState.register_token(token.get_state())
+    GameState.register_token(TokenState.from_board_token(token))
 GameState.end_batch_update()
 # Emits state_batch_complete signal
 ```
@@ -641,18 +643,16 @@ NetworkManager.late_joiner_connected.connect(func(peer_id):
 ### Client-Side Handling
 
 ```gdscript
-# Level data arrives first
-NetworkManager.level_data_received.connect(func(level_dict):
-    load_level_from_dict(level_dict)
-)
+# Level data arrives first: LevelFlow._on_level_data_received() sets Root.pending_level
+# and calls LevelPlayController.play_level(LevelData.from_dict(level_dict))
 
-# When the load completes, report it; the host then sends the full state
+# When the load completes, LevelFlow._on_level_loading_completed() reports it;
+# the host then sends the full state
 NetworkManager.report_table_loaded()
 
-# Then full game state
-NetworkManager.game_state_received.connect(func(state_dict):
-    apply_game_state(state_dict)
-)
+# Then the full game state: NetworkStateSync._on_game_state_received() applies
+# NetworkManager.game_state_received to GameState and emits full_state_received, which
+# LevelFlow._on_full_state_received() applies to the tokens (RootNetworkHandler)
 ```
 
 ---
@@ -1329,7 +1329,8 @@ func disconnect_game() -> void
 func is_host() -> bool           # Is this instance the host?
 func is_client() -> bool         # Is this instance a client?
 func is_networked() -> bool      # Is connected to a network game?
-func get_connection_state() -> ConnectionState
+func has_gm_access() -> bool     # GM, or not networked
+var connection_state: ConnectionState  # read-only property
 ```
 
 #### Player Methods
@@ -1748,7 +1749,7 @@ NetworkManager.connection_timeout.connect(func():
 
 ### Server Disconnection
 
-When the host disconnects, clients receive a `connection_failed("Host disconnected")` signal and transition to `OFFLINE`. A disconnect dialog is shown automatically.
+When the host disconnects, clients receive a `connection_failed("Host disconnected")` signal and transition to `OFFLINE`. `SessionFlow` then shows the "Disconnected" dialog, whose button returns to the title. There is no automatic reconnection.
 
 ### Where `connection_failed` reaches the player
 
@@ -1757,10 +1758,10 @@ words (`join_error_text()`: "Invalid room code" and a Steam lobby that cannot be
 "No room has that code. Check it with your host.", a timeout "The room did not answer. Check
 your connection, then try again.", Steam not running "Steam is not running. Start Steam, then
 try again."; the version gate's messages pass through) and the title's card shows it under the
-code field. While hosting is starting from the title, `Root` shows the reason as an
-error toast (`UIManager.show_error`) and stays on the title. Once in `ROOM` or `PLAYING`, a
-client's drop shows `Root`'s generic "Disconnected" dialog instead, which does not include the
-reason.
+code field. While hosting is starting from the title, `SessionFlow` shows the reason as an
+error toast (`UIManager.show_error`) and the title stays. Once in `ROOM` or `PLAYING`, a
+client's drop shows `SessionFlow`'s generic "Disconnected" dialog instead, which does not
+include the reason.
 
 ---
 
@@ -1789,7 +1790,7 @@ var lobby_id = LobbyCode.decode("1ABC2D")  # same result
 
 ### Steam Invite
 
-The host lobby includes an **Invite** button that opens the Steam overlay invite dialog:
+The room panel (`scenes/states/room/room_panel.gd`) has an **Invite** button that opens the Steam overlay invite dialog:
 
 ```gdscript
 NetworkManager.open_invite_overlay()
