@@ -28,7 +28,6 @@ var _cap := TerraBridgeLive.handover_cap_usec
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	TerraBridgeLive.handover_cap_usec = _cap
 	_free()
 
@@ -44,7 +43,6 @@ func test_a_river_drawn_any_way_keeps_the_same_rocks_and_scatter() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	TerraBridgeLive.handover_cap_usec = 60000000
 	var results := {}
 	for way: String in WAYS:

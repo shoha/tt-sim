@@ -22,7 +22,7 @@ extends Node3D
 ## place within a per-frame budget (surface_update_vertex_region over a CPU copy of the chunk's
 ## vertex stream, TerrainMeshBuilder.chunk_vertex_mirror; docs/PERFORMANCE.md "Sculpting"); after
 ## settle_heights() (stroke end, undo) it rebuilds each edited chunk once more so the mesh's own
-## AABB, which the bounds walks read, is exact again. Under the core's switch `ground_grid`
+## AABB, which the bounds walks read, is exact again. On a map with a session `ground_grid`
 ## (GroundGrid) draws the ground from the derive's tiles instead, and no chunk is built or queued.
 ## update_collision_region() pushes an edit's heights into the collision tiles it touched
 ## (update_collision() into all); refresh_skirt() follows an edit on the map edge.

@@ -185,9 +185,10 @@ static func reach_bound(points: PackedVector2Array, ground: PackedFloat32Array) 
 ## WaterHints.plan_hints) at the two ends in flow order (a line drawn uphill is turned round,
 ## WaterFallPlan.is_uphill, as the derive turns it), the head's level its ground and the tail's the
 ## lowest ground along the line (water is only lowered). So a head kept above a lower pond, or an
-## end kept short of other water, is said as with the switch off. An end past the map edge says
-## nothing (it runs on into the haze). The off plan's quiet note rise_removed is not raised: the
-## derive's cut through a rise is silent by design (WaterHints: a cut is not said). Pure.
+## end kept short of other water, is said as the document planner says it. An end past the map
+## edge says nothing (it runs on into the haze). The off plan's quiet note rise_removed is not
+## raised: the derive's cut through a rise is silent by design (WaterHints: a cut is not said).
+## Pure.
 static func end_hints(
 	doc: MapDocument,
 	points: PackedVector2Array,

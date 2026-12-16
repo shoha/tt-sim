@@ -185,7 +185,7 @@ static func planned_surfaces(
 ## create() from the new-map spec NewMapDialog emits and AuthoringController opens:
 ## {"size_ft" (the width), "depth_ft", "biome_id", "seed", "landform"}, each optional
 ## (DEFAULT_SIZE_FT, the width, BARE_BIOME, a fresh random_seed(), StartingLandform.FLAT), and
-## "prims" (create()'s `prims`; NewMapBuild sets it with the switch on).
+## "prims" (create()'s `prims`; NewMapBuild sets it while the core's library is built).
 static func from_spec(spec: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT) -> MapDocument:
 	# The biome designer's map (ProvingGround): "proving_ground" is the palette biome id.
 	if String(spec.get("proving_ground", "")) != "":

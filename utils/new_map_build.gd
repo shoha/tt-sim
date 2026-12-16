@@ -53,8 +53,8 @@ static func start(
 	return build
 
 
-## The recipe (switch on: on primitives, LandformPrims, its heights and water the derive's
-## before any terrain is built), then, for a document still without a terrain section (the
+## The recipe (with the library built: on primitives, LandformPrims, its heights and water the
+## derive's before any terrain is built), then, for a document still without a terrain section (the
 ## biome designer's proving ground), the one plane TerraBridge.seed_new_map gives it.
 static func _build(spec: Dictionary, root: String, bridge: GDScript) -> MapDocument:
 	var doc := NewMap.from_spec(spec, root)
@@ -63,12 +63,12 @@ static func _build(spec: Dictionary, root: String, bridge: GDScript) -> MapDocum
 	return doc
 
 
-## The bridge script when the terraforming core's switch is on and its library is built, else
-## null (loaded by path on the main thread, as MapSourceLoader does, so the start-up script graph
-## and the switch-off build are unchanged).
+## The bridge script when the terraforming core's native library is built, else null (loaded by
+## path on the main thread, as MapSourceLoader does, so the start-up script graph and the
+## no-library build are unchanged).
 static func _terra_bridge() -> GDScript:
 	var core: GDScript = load(TERRA_CORE)
-	if not core.call("enabled") or not core.call("native_available"):
+	if not core.call("native_available"):
 		return null
 	return load(TERRA_BRIDGE)
 

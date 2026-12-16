@@ -73,8 +73,6 @@ godot --headless --path D:/dev/tabletop/tt-sim --script res://addons/gut/gut_cmd
   download and hashing, lobby, state sync, token network tracking, version gate; under a second.
 - `ui` (`tests/.gutconfig_ui.json`): menu and panel controls, the Visuals drawer panes, level cards
   and pickers, title screen, lobby screens, dialogs; about ten seconds.
-- `tests/.gutconfig_terra_off.json` is not an inner-loop subset: it runs the suite with the
-  terraforming core off (`tests/gut_pre_run_terra_off.gd`; `docs/systems/terraform.md` "Tests").
 
 Add a new test script to every subset it belongs to when you create it.
 `tests/unit/test_gut_subsets.gd` fails the full run if any subset lists a script that no longer

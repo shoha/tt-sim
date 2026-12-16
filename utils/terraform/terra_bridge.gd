@@ -4,7 +4,7 @@ extends RefCounted
 ## docs/systems/terraform.md "The bridge"): whenever a TerraSession's derive lands, the derived
 ## ground H2 is written into MapDocument.heights at the document's samples (every second derive
 ## sample), so the game's own consumers (chunks, collision, skirt, shade field, scatter, tokens)
-## build from the derive unchanged. With the switch on, on a map with a terrain section, nothing
+## build from the derive unchanged. On a map with a terrain section and a session, nothing
 ## else writes those heights (the bridge law, test_terra_bridge_law.gd).
 ##
 ## How. The session says where its derives changed H2 (take_changed(), derive samples); the

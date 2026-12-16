@@ -1,7 +1,7 @@
 class_name TerraWallSync
 extends RefCounted
-## The wall sync of the terraforming core (card terraform-p2-walls; docs/systems/terraform.md
-## "Tools"): with the core on, the map's stone walls and fences stand on pads, and a pad is a wall
+## The wall sync of the terraforming core (docs/systems/terraform.md "Tools"): on a map with a
+## session, the map's stone walls and fences stand on pads, and a pad is a wall
 ## primitive (kind 7, [height, thickness, x0, z0, ...]) of the map's TerraDoc. The wall
 ## primitives mirror the document's wall list: one per stone wall or fence, in list order, its
 ## points the wall's (a closed wall repeats its first point), its thickness WallGeometry's. A
@@ -14,10 +14,10 @@ extends RefCounted
 ## (at the end of the document when there was none), so the derive re-sets as little as it can.
 ## TerraEditor.sync_walls applies it inside the wall edit's history group.
 ##
-## At load (card terraform-p2-gaps, GAP-B1): mirror(doc) applies the same splice to the document
+## At load: mirror(doc) applies the same splice to the document
 ## itself, outside any history, before the session's first derive
 ## (MapSourceLoader.add_terra_session, so the host's open and a late joiner's load alike). A map
-## whose walls were made with the switch off, or a landform village, opens on the pads the next
+## whose section lacks its walls' pads, or a landform village, opens on the pads the next
 ## wall edit would have made: update equals build.
 
 

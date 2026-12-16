@@ -1,7 +1,7 @@
 class_name ScatterHide
 extends RefCounted
-## Scatter rows hidden where new water stands (card terraform-p3-arrival, part 2;
-## docs/systems/terraform.md "Water arriving"). Under the terrain core's switch a river or pond
+## Scatter rows hidden where new water stands (docs/systems/terraform.md "Water arriving"). On a
+## map with a terrain session a river or pond
 ## lands in the derive's water level WL about 0.1 s after its release, but the scatter keeps its
 ## plants out of water only through the document's water (bodies, pond mask, wet dressing), which
 ## the water editor writes and the scatter regenerates from 0.5 to 1.5 s later; meanwhile the
@@ -13,7 +13,7 @@ extends RefCounted
 ## rows less the hidden ones (shown_rows), go on the same frame. The rows stay the document's
 ## (saved as they are). Once the water has landed and the scatter's regeneration with it,
 ## TerraBridge calls show_all(), which draws the rows the regeneration kept as they were (it takes
-## the others out itself). Nothing here runs with the switch off.
+## the others out itself). Nothing here runs on a map without a session.
 ##
 ## The state is one per AuthoredScatter (its `hidden`), keyed by the rows' identities (row_keys),
 ## so a rebuilt node collapses its hidden rows again (reapply), a height edit's move_rows keeps

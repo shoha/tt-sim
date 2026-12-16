@@ -27,7 +27,6 @@ var _e: AuthoringEditor = null
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	if is_instance_valid(_root):
 		_root.free()
 	_root = null
@@ -35,7 +34,6 @@ func after_each() -> void:
 
 
 func _map() -> void:
-	TerraCore.switch_override = true
 	var doc := MapDocument.create_flat(Vector2i(MAP_CELLS, MAP_CELLS), "grass", "fw", SEED)
 	doc.terra = TerraDoc.new()
 	doc.biome_ids = PackedStringArray([FOREST])

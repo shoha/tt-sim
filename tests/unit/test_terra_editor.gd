@@ -2,8 +2,8 @@ extends GutTest
 ## TerraEditor (docs/systems/terraform.md "The editor"): one gesture of
 ## terrain session edits is one history entry whose undo and redo put the document and every
 ## derived array back bit for bit; a redo pressed before its undo has landed waits for it; the
-## inverse builder and the splice restore ids, order and next_id; with the switch off a map with a
-## terrain section refuses every ground tool, naming the switch, and nothing changes; a map without
+## inverse builder and the splice restore ids, order and next_id; without the native library a map
+## with a terrain section refuses every ground tool (NO_CORE), and nothing changes; a map without
 ## one is read-only for its ground and water (NO_SECTION), and a Blender map's dressing has no
 ## ground or water tool at all.
 
@@ -20,15 +20,16 @@ func before_each() -> void:
 
 func after_each() -> void:
 	TerraEditor.sectionless_edits_for_tests = _sectionless_edits
-	TerraCore.switch_override = null
+	TerraCore.native_missing_for_tests = false
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
 	_rigs.clear()
 
 
-func _rig(switch_on: bool, with_section := true) -> TerraRig:
-	TerraCore.switch_override = switch_on
+## The corpus rig, with the native library (`library`) or as where it is missing.
+func _rig(library: bool, with_section := true) -> TerraRig:
+	TerraCore.native_missing_for_tests = not library
 	var rig := await TerraRig.build(self, with_section)
 	_rigs.append(rig)
 	return rig
@@ -151,30 +152,29 @@ func _apply(t: TerraDoc, change: Dictionary) -> bool:
 	return true
 
 
-func test_switch_off_refuses_every_ground_tool_and_changes_nothing() -> void:
+func test_without_the_library_every_ground_tool_is_refused_and_nothing_changes() -> void:
 	var made := TerraCore.derives_made
 	var rig := await _rig(false)
 	assert_true(await TerraRig.settle(get_tree(), [rig]))
 	var e := rig.editor
 	var print_before := MapFingerprint.of(rig.root, rig.doc)
-	assert_null(rig.session(), "no session with the switch off")
+	assert_null(rig.session(), "no session without the library")
 	assert_false(e.terra.active())
-	assert_eq(e.terra.refusal(), TerraEditor.SWITCH_OFF)
-	assert_string_contains(TerraEditor.SWITCH_OFF, TerraCore.SWITCH_SETTING, "the toast names it")
+	assert_eq(e.terra.refusal(), TerraEditor.NO_CORE)
 	assert_false(e.begin_height_stroke(HeightBrush.RAISE), "Sculpt refused")
-	assert_eq(e.terra.last_refusal, TerraEditor.SWITCH_OFF)
+	assert_eq(e.terra.last_refusal, TerraEditor.NO_CORE)
 	assert_false(e.is_sculpting(), "no HeightStroke began")
-	assert_eq(e.surface_refusal("dirt"), TerraEditor.SWITCH_OFF, "Paint's reason")
+	assert_eq(e.surface_refusal("dirt"), TerraEditor.NO_CORE, "Paint's reason")
 	assert_false(e.begin_surface_stroke("dirt", false), "Paint refused")
 	var line := PackedVector2Array([Vector2(-5, 0), Vector2(5, 0)])
 	assert_eq(e.terra.carve_river(line, PackedFloat32Array([1.0]), 1), -1, "River refused")
 	assert_false(e.terra.paint_pond_begin(1, Vector3.ZERO), "Pond refused")
 	assert_false(e.terra.erase_water_begin(), "Water erase refused")
 	assert_false(e.terra.begin_wall_edit(), "Wall refused")
-	assert_eq(e.terra.last_refusal, TerraEditor.SWITCH_OFF)
+	assert_eq(e.terra.last_refusal, TerraEditor.NO_CORE)
 	var water := WaterBrush.new()
 	assert_false(water.begin(e, false, Vector3.ZERO), "the Water press")
-	assert_eq(water.refusal(), TerraEditor.SWITCH_OFF, "names the switch")
+	assert_eq(water.refusal(), TerraEditor.NO_CORE, "says why")
 	assert_true(await TerraRig.settle(get_tree(), [rig]))
 	var drift := MapFingerprint.diff(print_before, MapFingerprint.of(rig.root, rig.doc))
 	assert_eq(drift, [] as Array[String], "nothing changed")
@@ -183,13 +183,13 @@ func test_switch_off_refuses_every_ground_tool_and_changes_nothing() -> void:
 
 
 func test_without_a_section_the_ground_and_water_are_read_only() -> void:
-	for switch_on in [false, true]:
-		var rig := await _rig(switch_on, false)
+	for library in [false, true]:
+		var rig := await _rig(library, false)
 		var e := rig.editor
 		var print_before := MapFingerprint.of(rig.root, rig.doc)
 		var why := TerraEditor.NO_SECTION
 		assert_false(e.terra.active())
-		assert_eq(e.terra.refusal(), why, "switch %s: the map's reason" % switch_on)
+		assert_eq(e.terra.refusal(), why, "library %s: the map's reason" % library)
 		assert_false(e.begin_height_stroke(HeightBrush.RAISE), "Sculpt refused")
 		assert_eq(e.terra.last_refusal, why)
 		assert_false(e.is_sculpting(), "no HeightStroke began")

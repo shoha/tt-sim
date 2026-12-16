@@ -90,10 +90,10 @@ func fed() -> bool:
 
 
 ## Follows `grid`'s shade texels (the derive's shade stage) instead of the document's heights, or
-## stops (null): the switch-on ground. Then only a whole bake or update reads the document (a new
-## terrain or rebuild, where the document equals the derive); every edit after that copies the
-## stage's texels by region (copy_texels), so the stages' intermediates are never mixed with
-## copied texels.
+## stops (null): the ground of a map with a session. Then only a whole bake or update reads the
+## document (a new terrain or rebuild, where the document equals the derive); every edit after
+## that copies the stage's texels by region (copy_texels), so the stages' intermediates are never
+## mixed with copied texels.
 func _feed(grid: GroundGrid) -> void:
 	if grid == _grid and (grid == null or is_instance_valid(grid)):
 		return

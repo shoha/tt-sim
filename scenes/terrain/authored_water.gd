@@ -37,12 +37,12 @@ extends Node3D
 ## is written into the document, which ships it). A request while one runs is queued; only
 ## the newest queued one runs. Summary: docs/systems/water.md (Authored water at runtime).
 ##
-## A section map under the terrain core's switch (card terraform-p3-water; a TerraSession beside
-## this node, `derived`): the water to play on is the derive's WL (TerraWaterBodies, beside it), so
-## apply() makes no per-body surface collision and no zone, in either look. While the painted field
-## draws the derive's water (PainterWaterField's source, which sets `drawn` false) no surface or
-## falls mesh is made either; Classic (`drawn` true) keeps both, so its look does not change. The
-## levels, the flow map and the river exits are made in both.
+## A section map with a session (a TerraSession beside this node, `derived`): the water to play
+## on is the derive's WL (TerraWaterBodies, beside it), so apply() makes no per-body surface
+## collision and no zone, in either look. While the painted field draws the derive's water
+## (PainterWaterField's source, which sets `drawn` false) no surface or falls mesh is made either;
+## Classic (`drawn` true) keeps both, so its look does not change. The levels, the flow map and the
+## river exits are made in both.
 
 signal refreshed
 
@@ -74,7 +74,7 @@ var last_swap_usec: int = 0
 ## The last swap's parts in microseconds: "free", "mesh", "bodies" (the surfaces' concave
 ## shapes), "zones", "materials" (process_water_meshes), "exits" (apply_river_exits).
 var last_swap_parts: Dictionary = {}
-## True on a section map under the switch: no per-body collision or zone (see the header).
+## True on a section map with a session: no per-body collision or zone (see the header).
 var derived: bool = false
 ## False while the painted field draws this map's water from the derive: no surface or falls mesh
 ## (set_drawn).
@@ -91,7 +91,7 @@ var _pending_bake: bool = true
 ## (WaterMeshBuilder.build(doc), which a loader's worker ran: AuthoredLoadPrep, whose FLOW part
 ## also rebaked a missing or stale flow) or, when that is empty, from a build on the calling
 ## thread, which also rebakes a missing or stale flow there (WaterFlowBaker.ensure). `is_derived`:
-## a section map under the switch (see the header).
+## a section map with a session (see the header).
 static func create(
 	doc: MapDocument, built: Dictionary = {}, is_derived: bool = false
 ) -> AuthoredWater:

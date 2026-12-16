@@ -14,13 +14,8 @@ const POND_DEPTH := 1.9
 const TOLERANCE := 0.02
 
 
-func after_each() -> void:
-	TerraCore.switch_override = null
-
-
-## The corpus map under the switch, its pond deep: [root, session, corpus, doc].
+## The corpus map, its pond deep: [root, session, corpus, doc].
 func _map() -> Array:
-	TerraCore.switch_override = true
 	var c := TerraCorpus.build(CELLS)
 	for p: Dictionary in c.terra.prims:
 		if int(p["kind"]) == TerraCore.POND:

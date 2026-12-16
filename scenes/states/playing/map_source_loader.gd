@@ -39,7 +39,7 @@ const AUTHORED_MAP_LIGHTING := {
 const SCATTER_NODE := "AuthoredScatter"
 ## The AuthoredScatter holding hand-placed props, when separate_props is on.
 const PROPS_NODE := "AuthoredProps"
-## The terraforming core's switch and session scripts (add_terra_session), by path.
+## The terraforming core's entry and session scripts (add_terra_session), by path.
 const TERRA_CORE := "res://utils/terraform/terra_core.gd"
 const TERRA_SESSION := "res://utils/terraform/terra_session.gd"
 const TERRA_BRIDGE := "res://utils/terraform/terra_bridge.gd"
@@ -338,19 +338,18 @@ static func add_fire_field(root: Node3D, doc: MapDocument) -> FireField:
 
 
 ## Adds a TerraSession (the terraforming core on this map; docs/systems/terraform.md "The
-## session") to a map root and attaches it to `doc`, only when the switch is on
-## (TerraCore.enabled(), the project setting tt_sim/terrain/core, default on), the document has
-## a terrain section and the native library is built. Returns the node or null. With the switch
-## off nothing of the core runs: a map without a section never even loads its scripts, which are
-## found by path (TERRA_CORE, TERRA_SESSION) to keep them out of the start-up script graph.
-## Before the attach the walls' pads are mirrored into the section (TerraWallSync.mirror, outside
-## any history): a map whose walls were made with the switch off opens on the pads a wall edit
-## makes, here and on a late joiner alike.
+## session") to a map root and attaches it to `doc`, only when the document has a terrain
+## section and the native library is built (TerraCore.native_available()). Returns the node or
+## null. Without a session nothing of the core runs: a map without a section never even loads its
+## scripts, which are found by path (TERRA_CORE, TERRA_SESSION) to keep them out of the start-up
+## script graph. Before the attach the walls' pads are mirrored into the section
+## (TerraWallSync.mirror, outside any history): a map whose section lacks its walls' pads opens
+## on the pads a wall edit makes, here and on a late joiner alike.
 static func add_terra_session(root: Node3D, doc: MapDocument) -> Node:
 	if doc == null or doc.terra == null:
 		return null
 	var core: GDScript = load(TERRA_CORE)
-	if not core.call("enabled") or not core.call("native_available"):
+	if not core.call("native_available"):
 		return null
 	(load(TERRA_WALL_SYNC) as GDScript).call("mirror", doc)
 	var session: Node = (load(TERRA_SESSION) as GDScript).new()
@@ -376,10 +375,10 @@ static func authored_root_shell() -> Node3D:
 ## per-frame budget. Returns null when superseded.
 func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	var root := authored_root_shell()
-	# Behind its switch, on a map with a terrain section: the core's load-time derive runs on a
-	# worker, and its ground and water replace the document's heights, water bodies and pond mask
-	# before anything is built from them (the bridge's whole swap, TerraBridge; about 40 ms at
-	# 320 ft, waited a frame at a time).
+	# On a map with a terrain section and the native library built: the core's load-time derive
+	# runs on a worker, and its ground and water replace the document's heights, water bodies and
+	# pond mask before anything is built from them (the bridge's whole swap, TerraBridge; about
+	# 40 ms at 320 ft, waited a frame at a time).
 	var session := add_terra_session(root, doc)
 	var bridge: RefCounted = null
 	if session != null:

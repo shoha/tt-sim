@@ -35,7 +35,8 @@
   has water to cross, and is disabled when it has none.
 
 **Switches that stay:** none of the water's own. The look is `RenderStyle.choice`
-([painter.md](painter.md)) and the core is `TerraCore.enabled()` ([terraform.md](terraform.md)).
+([painter.md](painter.md)); the core runs wherever a map has a terrain section and the native
+library is built ([terraform.md](terraform.md)).
 `TerraWaterBridge` is a seam, not a switch: it feeds the readers of `MapDocument.water_bodies`
 (`AuthoredWater`, the flow bake, the wet dressing, crossings) and stays until the owner decides.
 

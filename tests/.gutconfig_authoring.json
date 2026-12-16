@@ -235,8 +235,6 @@
 		"res://tests/unit/test_terra_live_edits.gd",
 		"res://tests/unit/test_terra_noblock.gd",
 		"res://tests/unit/test_terra_noblock_presses.gd",
-		"res://tests/unit/test_noblock_presses_off.gd",
-		"res://tests/unit/test_noblock_presses_peer.gd",
 		"res://tests/unit/test_terra_paint.gd",
 		"res://tests/unit/test_terra_surface_law.gd",
 		"res://tests/unit/test_terra_path.gd",

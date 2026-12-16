@@ -32,7 +32,6 @@ const KEYS: Array[String] = [
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	PainterWaterPack.verify = false
 
 
@@ -68,7 +67,6 @@ func _material() -> ShaderMaterial:
 
 ## The corpus map under the switch: [root, session, corpus].
 func _map() -> Array:
-	TerraCore.switch_override = true
 	var c := TerraCorpus.build(CELLS)
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	doc.terra = c.terra

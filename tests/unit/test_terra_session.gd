@@ -1,7 +1,8 @@
 extends GutTest
-## The terraforming core in the game (TerraSession). The switch-off
-## contract: a load through MapSourceLoader makes no session and no TerraDerive, and the built map's
-## fingerprint is that of the same map without its section. Switch on: the session's digests equal
+## The terraforming core in the game (TerraSession). Without the native library
+## (TerraCore.native_missing_for_tests) a load through MapSourceLoader makes no session and no
+## TerraDerive, and the built map's fingerprint is that of the same map without its section. With
+## it: the session's digests equal
 ## a fresh full derive, survive a save and a reload through the real load path (the record is
 ## written and matches), and edits (every op, some while a derive runs) land equal to a fresh
 ## derive of the edited document. Closing a map mid-derive never waits. A refused terrain section
@@ -20,7 +21,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
+	TerraCore.native_missing_for_tests = false
 	for file_name in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + file_name)
 	DirAccess.remove_absolute(DIR.trim_suffix("/"))
@@ -73,11 +74,11 @@ func _fingerprint_without_terra(root: Node, doc: MapDocument) -> Dictionary:
 	return out
 
 
-# --- switch off -------------------------------------------------------------------------
+# --- no session -------------------------------------------------------------------------
 
 
-func test_switch_off_makes_no_session_and_no_derive_and_the_same_map() -> void:
-	TerraCore.switch_override = false
+func test_without_the_library_no_session_and_no_derive_and_the_same_map() -> void:
+	TerraCore.native_missing_for_tests = true
 	var doc := _map()
 	var made := TerraCore.derives_made
 	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)
@@ -96,8 +97,7 @@ func test_switch_off_makes_no_session_and_no_derive_and_the_same_map() -> void:
 	plain.free()
 
 
-func test_switch_on_without_a_section_makes_no_session() -> void:
-	TerraCore.switch_override = true
+func test_a_map_without_a_section_makes_no_session() -> void:
 	var made := TerraCore.derives_made
 	var root := await MapSourceLoader.new(get_tree()).build_async("", _map(false))
 	assert_null(_session(root))
@@ -105,31 +105,13 @@ func test_switch_on_without_a_section_makes_no_session() -> void:
 	root.free()
 
 
-func test_the_switch_reads_the_project_setting() -> void:
-	TerraCore.switch_override = null
-	# The switch-off gate leg (tests/gut_pre_run_terra_off.gd) sets the setting false in memory and
-	# marks the run: there the switch reads off; in every other run the default is on.
-	var on_run := not Engine.has_meta(&"gut_terra_off")
-	assert_true(TerraCore.SWITCH_DEFAULT, "the core defaults on")
-	var setting := bool(
-		ProjectSettings.get_setting(TerraCore.SWITCH_SETTING, TerraCore.SWITCH_DEFAULT)
-	)
-	assert_eq(setting, on_run, "default on, or off for the switch-off run")
-	assert_eq(TerraCore.enabled(), on_run)
-	TerraCore.switch_override = true
-	assert_true(TerraCore.enabled())
-	TerraCore.switch_override = false
-	assert_false(TerraCore.enabled())
-
-
-# --- switch on --------------------------------------------------------------------------
+# --- the session ------------------------------------------------------------------------
 
 
 func test_digests_equal_a_fresh_derive_and_survive_save_and_reload() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var doc := _map()
 	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)
 	var s := _session(root)
@@ -166,7 +148,6 @@ func test_edits_land_equal_to_a_fresh_derive() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var doc := _map()
 	var c := TerraCorpus.build(CELLS)
 	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)

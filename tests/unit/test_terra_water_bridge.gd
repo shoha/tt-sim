@@ -16,7 +16,6 @@ const SCRATCH := "user://_terraform-p2-bridge-water_ids.ttmap"
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	if FileAccess.file_exists(SCRATCH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
 
@@ -239,7 +238,6 @@ func test_ids_are_stable_across_a_reload_and_a_late_join() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	doc.terra = TerraCorpus.build(CELLS).terra
 	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)

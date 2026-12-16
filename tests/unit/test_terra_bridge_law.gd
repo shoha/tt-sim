@@ -14,10 +14,6 @@ const MAX_FRAMES := 600
 const DABS := 40
 
 
-func after_each() -> void:
-	TerraCore.switch_override = null
-
-
 func _settle(s: TerraSession) -> bool:
 	for i in MAX_FRAMES:
 		if s.is_ready():
@@ -58,7 +54,6 @@ func test_a_held_raise_keeps_the_law_every_frame() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var c := TerraCorpus.build(CELLS)
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	doc.terra = c.terra
@@ -115,7 +110,6 @@ func test_a_pond_lands_through_the_water_editor() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var c := TerraCorpus.build(CELLS)
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	doc.terra = c.terra

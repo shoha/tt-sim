@@ -1,11 +1,11 @@
 class_name TerraEditor
 extends RefCounted
 
-## AuthoringEditor's edits of the terrain document (`AuthoringEditor.terra`; card
-## terraform-p2-editor, docs/systems/terraform.md "The editor"): with the terraforming core on, on a
-## map with a terrain section, every gesture that shapes the ground is a list of edits of the map's
-## TerraSession, and one gesture is one AuthoringHistory entry. Part of the editor like
-## HeightEditor, split out to keep one class a readable size.
+## AuthoringEditor's edits of the terrain document (`AuthoringEditor.terra`;
+## docs/systems/terraform.md "The editor"): on a map with a terrain section and a session, every
+## gesture that shapes the ground is a list of edits of the map's TerraSession, and one gesture
+## is one AuthoringHistory entry. Part of the editor like HeightEditor, split out to keep one class
+## a readable size.
 ##
 ## Gestures. begin_gesture(), then edit() per change (applied at once; its inverse is built from
 ## the document as it stood, inverse_of()), then end_gesture(); a caller that applied its own edits
@@ -49,14 +49,7 @@ extends RefCounted
 ## Emitted after each landing (do and redo: `redo` true; undo false), once its ground is applied.
 signal landed(redo: bool)
 
-## The toast of a ground tool on a map whose ground is primitives while the core is switched off
-## (the switch defaults on since terraform-flip; only a project that sets it false gets here).
-const SWITCH_OFF := (
-	"This map's ground is made of terrain primitives and the terrain core is switched off:"
-	+ " turn it back on (project setting tt_sim/terrain/core) to edit it"
-)
-## The toast while the core is on but its native library is not built (a map with a terrain
-## section).
+## The toast while the core's native library is not built (a map with a terrain section).
 const NO_CORE := (
 	"The terrain core's native library is not built: this map's ground cannot be edited"
 )
@@ -153,16 +146,16 @@ func session() -> TerraSession:
 	return e.map_root.get_node_or_null(TerraSession.NODE_NAME) as TerraSession
 
 
-## True when the ground is the core's: the switch is on, the document has a terrain section and
-## the map has a session. The ground tools route here then.
+## True when the ground is the core's: the document has a terrain section and the map has a
+## session. The ground tools route here then.
 func active() -> bool:
 	var e := _editor()
-	return e != null and e.document.terra != null and TerraCore.enabled() and session() != null
+	return e != null and e.document.terra != null and session() != null
 
 
 ## Why a ground or water tool (Sculpt, Paint, Path, River, Pond, water erase, a wall's pad, a
 ## village's paving) cannot take a press on this map, or "". A map with a terrain section is
-## refused while the core is off (SWITCH_OFF) or not built (NO_CORE). A map without one is
+## refused while the core's library is not built (NO_CORE). A map without one is
 ## read-only for its ground and water whatever the core's state: NO_SECTION. A Blender map's
 ## dressing (has_base_map) answers "": its ground is the GLB's, so those tools are unavailable
 ## there before any press (AuthoringEditor.can_sculpt, WaterTool.works_on).
@@ -174,8 +167,6 @@ func refusal() -> String:
 		if e.document.has_base_map or sectionless_edits_for_tests:
 			return ""
 		return NO_SECTION
-	if not TerraCore.enabled():
-		return SWITCH_OFF
 	return "" if session() != null else NO_CORE
 
 

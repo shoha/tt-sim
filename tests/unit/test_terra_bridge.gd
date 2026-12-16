@@ -2,8 +2,8 @@ extends GutTest
 ## The bridge from the terraforming core to the map document (TerraBridge;
 ## docs/systems/terraform.md "The bridge"): the native strided diff and copy, the derive-to-document
 ## rect, the load's whole swap (the document's heights and the terrain's collision are the
-## derive's ground), a new map made with the switch on (a terrain section, its heights the
-## derive's, its record matching), and the switch off (a new map exactly as before).
+## derive's ground), a new map made with the native library (a terrain section, its heights the
+## derive's, its record matching), and without it (TerraCore.native_missing_for_tests: no section).
 
 ## A small map (120 ft): the corpus scales to any extent, and the load stays quick.
 const CELLS := Vector2i(24, 24)
@@ -11,7 +11,7 @@ const MAX_FRAMES := 600
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
+	TerraCore.native_missing_for_tests = false
 
 
 func _map() -> MapDocument:
@@ -82,7 +82,6 @@ func test_the_load_swaps_in_the_derived_ground_and_its_collision() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var doc := _map()
 	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)
 	var s := root.get_node_or_null("TerraSession") as TerraSession
@@ -109,17 +108,17 @@ func test_the_load_swaps_in_the_derived_ground_and_its_collision() -> void:
 	root.free()
 
 
-func test_a_new_map_with_the_switch_on_has_a_section() -> void:
+func test_a_new_map_has_a_section_only_with_the_library() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	var spec := {"size_ft": 100, "seed": 1234, "landform": StartingLandform.FLAT}
-	TerraCore.switch_override = false
+	TerraCore.native_missing_for_tests = true
 	var off := NewMapBuild.start(spec, PaletteLibrary.DEFAULT_ROOT, false).finish()
-	assert_null(off.terra, "switch off: no section")
-	TerraCore.switch_override = true
+	assert_null(off.terra, "no library: no section")
+	TerraCore.native_missing_for_tests = false
 	var on := NewMapBuild.start(spec, PaletteLibrary.DEFAULT_ROOT, false).finish()
-	assert_not_null(on.terra, "switch on: a section")
+	assert_not_null(on.terra, "with the library: a section")
 	if on.terra == null:
 		return
 	var terra := on.terra as TerraDoc
