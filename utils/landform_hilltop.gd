@@ -167,35 +167,6 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 	var second_radius := half * SECOND_HILL_RADIUS_SHARE
 	var second_height := height * SECOND_HILL_HEIGHT_SHARE if wants_second else 0.0
 	var target: float = crown.target
-	StartingLandform.write_heights(
-		doc,
-		func(p: Vector2, h: float) -> float:
-			var natural := height * StartingLandform.bump(p.distance_to(center) / radius)
-			if second_height > 0.0:
-				natural += (
-					second_height
-					* StartingLandform.bump(p.distance_to(second_center) / second_radius)
-				)
-			if wants_ledge:
-				# Inside the band: above the ledge's line and within the arc (meters along the
-				# line from the arc's nearer end). Only raising: uphill the hill stands above
-				# the bench and keeps its own slope.
-				var offset := p - center
-				var inside := minf(
-					ledge_r - offset.length(),
-					(ledge_arc * 0.5 - absf(StartingLandform.NEAR.angle_to(offset))) * ledge_r
-				)
-				var goal := HeightBrush.tier_goal(
-					natural, ledge_target, StartingLandform.tier_inset(inside)
-				)
-				return h + maxf(natural, goal)
-			if not wants_crown:
-				return h + natural
-			var distance := StartingLandform.disc_distance(
-				p, center, crown_radius, crown_noise, CROWN_WARP
-			)
-			return h + HeightBrush.tier_goal(natural, target, StartingLandform.tier_inset(distance))
-	)
 	var shoulder_out := radius * STAGE_SHOULDER_SHARE
 	if wants_crown:
 		shoulder_out = maxf(
@@ -229,6 +200,8 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 		report.append(
 			"second hill %.2f m at (%.1f, %.1f)" % [second_height, second_center.x, second_center.y]
 		)
+	var rivers: Array = []
+	var crossings: Array = []
 	if wants_stream:
 		# With a crown the line starts on the crown, POOL_INSIDE_M inside its warped outline
 		# along the azimuth (never past the center), so the first reach is a pool on the top.
@@ -263,26 +236,16 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 			STREAM_WOBBLE_M,
 			StartingLandform.stream(seed_value, StartingLandform.STREAM_RIVER)
 		)
-		var stream := StartingLandform.carve_river(
-			doc, course, STREAM_HALF_WIDTH_M, WaterBody.Depth.ANKLE
+		course = StartingLandform.fine(course)
+		rivers.append(StartingLandform.river(course, STREAM_HALF_WIDTH_M, WaterBody.Depth.ANKLE))
+		report.append(
+			"%sstream: %d points" % ["crown pool, " if wants_crown else "", course.size()]
 		)
-		if stream.is_empty():
-			report.append("stream: nothing could be planned")
-		else:
-			report.append(
-				(
-					"%sstream: %d reaches, %d falls"
-					% [
-						"crown pool, " if wants_crown else "",
-						stream.size(),
-						WaterFalls.falls(doc).size()
-					]
-				)
+		if wants_stones:
+			crossings.append(
+				func(derived: MapDocument) -> String:
+					return _stones(derived, course, center, radius, biome_id)
 			)
-			if wants_stones:
-				report.append(_stones(doc, stream, center, radius, biome_id))
-		if not doc.water_bodies.is_empty():
-			doc.water_dressing = WaterDressing.refresh(doc)
 	else:
 		report.append("dry")
 	report.append("stage (%.1f, %.1f)" % [stage.x, stage.y])
@@ -292,7 +255,7 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 	if wants_second:
 		keepout.append({"at": second_center, "radius": second_radius})
 		open.append({"at": second_center, "radius": second_radius * open_share})
-	# The shape for the primitives path (LandformPrims, switch on): read, never drawn again.
+	# The shape, as LandformPrims makes it primitives.
 	var form: Array = [{"type": "hill", "at": center, "radius": radius, "height": height}]
 	if wants_second:
 		form.append(
@@ -333,6 +296,8 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 		"open": open,
 		"wood": wood,
 		"form": form,
+		"rivers": rivers,
+		"crossings": crossings,
 	}
 
 
@@ -467,13 +432,12 @@ static func shoulder_stage(center: Vector2, out: float, half: float) -> Vector2:
 	return center + toward * out
 
 
-## Stepping stones over `stream` below the hill's foot: at the course point past
-## `radius` + STONES_PAST_FOOT_M from `center` nearest the foot, STONES_EDGE_M inside the
-## map; else the lowest point on the flank that fits. The report line.
+## Stepping stones on `doc` (the derived document) over the stream's `course` below the hill's
+## foot: at the course point past `radius` + STONES_PAST_FOOT_M from `center` nearest the foot,
+## STONES_EDGE_M inside the map; else the lowest point on the flank that fits. The report line.
 static func _stones(
-	doc: MapDocument, stream: Array[WaterBody], center: Vector2, radius: float, biome_id: String
+	doc: MapDocument, course: PackedVector2Array, center: Vector2, radius: float, biome_id: String
 ) -> String:
-	var course: PackedVector2Array = WaterCarve.joined_course(stream).points
 	var best := -1
 	var best_r := INF
 	var fallback := -1

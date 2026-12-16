@@ -6,15 +6,15 @@ extends RefCounted
 ## LAKE_RADIUS_SHARE of the half extent centered LAKE_CENTER_SHARE of it toward a seeded
 ## corner (never the camera's own: allowed_corners(); the far one most often, a side one
 ## smaller and inside the home frame: lakeshore_frame()), its shore warped by low-frequency
-## noise up to LAKE_WARP of the radius, carved as a pond through the Water tool's pure path
-## (StartingLandform.carve_pond: the level is the lowest rim ground less the freeboard).
+## noise up to LAKE_WARP of the radius, a pond primitive on that outline (LandformPrims; the
+## derive sets its level from the rim).
 ## The ground rises away from the shore by LAKE_RISE_M over LAKE_RISE_RUN_SHARE of the half
 ## extent, so the lake sits in the map's low corner and a stream runs down to it.
-## The seed draws: an islet (ISLET_CHANCE), a small hill shaped before the pond is stamped
-## so the mask leaves it dry, its top ISLET_TOP_OVER_M above the water, on the far side of
+## The seed draws: an islet (ISLET_CHANCE), a small hill the pond's outline goes round, its
+## top ISLET_TOP_OVER_M above the water, on the far side of
 ## the stage's line from the stream; a feeding ankle stream (STREAM_CHANCE) from the far side
 ## of the map, approaching off the stage's line by STREAM_AZIMUTH_DEG, ending just inside the
-## shore (plan_river joins it at the waterline); stepping stones over the stream
+## shore (the derive joins it to the lake); stepping stones over the stream
 ## (STONES_CHANCE). The stage is on the shore nearest the map's center, STAGE_SHORE_M back
 ## from the waterline. The lake is the water: a dry draw has it too. On a wide or long map the
 ## lake sits at any corner or side of the map's own extent, sometimes larger (wide_frame;
@@ -55,14 +55,13 @@ const ISLET_RADIUS_M := 5.0
 const ISLET_TOP_OVER_M := 0.5
 const ISLET_GAP_M := 2.0
 const ISLET_AZIMUTH_DEG := 60.0
-const ISLET_WET_M := 0.1
 ## The stream: ankle half-width, control points, wobble, how far off the stage's line it
 ## comes in.
 const STREAM_HALF_WIDTH_M := 0.55
 const STREAM_SPACING_M := 3.0
 const STREAM_WOBBLE_M := 1.0
 const STREAM_AZIMUTH_DEG := Vector2(35.0, 70.0)
-## The stream's line ends this far inside the shore (plan_river joins it at the waterline).
+## The stream's line ends this far inside the shore (the derive joins it to the lake).
 const STREAM_IN_M := 1.0
 ## The stones: at least this far back from the shore and this far inside the map.
 const STONES_SHORE_M := 5.0
@@ -149,19 +148,6 @@ static func lakeshore(doc: MapDocument, seed_value: int, biome_id: String) -> Di
 	var islet_height := ISLET_TOP_OVER_M - WaterGeometry.FREEBOARD_M if wants_islet else 0.0
 	var shore := func(p: Vector2) -> float:
 		return StartingLandform.disc_distance(p, center, radius, shore_noise, LAKE_WARP)
-	var islet := func(p: Vector2) -> float:
-		return islet_height * StartingLandform.bump(p.distance_to(islet_center) / islet_radius)
-	StartingLandform.write_heights(
-		doc,
-		func(p: Vector2, h: float) -> float:
-			var outside: float = -shore.call(p)
-			return h + rise * smoothstep(0.0, run, outside) + islet.call(p)
-	)
-	var lake := StartingLandform.carve_pond(
-		doc,
-		func(p: Vector2) -> bool: return shore.call(p) > 0.0 and islet.call(p) <= ISLET_WET_M,
-		WaterBody.Depth.DEEP
-	)
 	var stage: Vector2 = (
 		center + toward * (radius + shore.call(center + toward * radius) + STAGE_SHORE_M)
 	)
@@ -171,22 +157,18 @@ static func lakeshore(doc: MapDocument, seed_value: int, biome_id: String) -> Di
 				"lakeshore corner (%d, %d), center (%.1f, %.1f), radius %.1f m"
 				% [frame.corner.x, frame.corner.y, center.x, center.y, radius]
 			),
-			(
-				"lake level %.2f m, %d samples" % [lake.level_m, doc.pond_mask.count(lake.id)]
-				if lake != null
-				else "lake: no room, none carved"
-			),
 		]
 	)
 	if wants_islet:
 		report.append("islet at (%.1f, %.1f)" % [islet_center.x, islet_center.y])
-	if wants_stream and lake != null:
+	var rivers: Array = []
+	var crossings: Array = []
+	if wants_stream:
 		var far := StartingLandform.clamped(
 			doc, center + stream_azimuth * 4.0 * half, EDGE_MARGIN_M
 		)
-		# The line ends just inside the shore, not at the lake's center: a line that runs on
-		# across the water to a dry islet would end there (WaterEdit.join_line keeps the
-		# first wet point only after the last dry one) and carve through the lake and it.
+		# The line ends just inside the shore, not at the lake's center: a river primitive that
+		# ran on across the water would cut its bed through the lake and the islet.
 		var mouth := far
 		var steps := ceili(far.distance_to(center) / StartingLandform.CLIP_STEP_M)
 		for n in steps + 1:
@@ -202,19 +184,16 @@ static func lakeshore(doc: MapDocument, seed_value: int, biome_id: String) -> Di
 			STREAM_WOBBLE_M,
 			StartingLandform.stream(seed_value, StartingLandform.STREAM_RIVER)
 		)
-		var stream := StartingLandform.carve_river(
-			doc, course, STREAM_HALF_WIDTH_M, WaterBody.Depth.ANKLE
-		)
-		if stream.is_empty():
-			report.append("stream: nothing could be planned")
-		else:
-			report.append("stream: %d reaches" % stream.size())
-			if wants_stones:
-				report.append(_stones(doc, stream, shore, biome_id))
+		course = StartingLandform.fine(course)
+		rivers.append(StartingLandform.river(course, STREAM_HALF_WIDTH_M, WaterBody.Depth.ANKLE))
+		report.append("stream: %d points" % course.size())
+		if wants_stones:
+			crossings.append(
+				func(derived: MapDocument) -> String:
+					return _stones(derived, course, shore, biome_id)
+			)
 	else:
 		report.append("no stream")
-	if not doc.water_bodies.is_empty():
-		doc.water_dressing = WaterDressing.refresh(doc)
 	report.append("stage (%.1f, %.1f)" % [stage.x, stage.y])
 	var clearings: Array = []
 	if wants_meadow:
@@ -232,7 +211,9 @@ static func lakeshore(doc: MapDocument, seed_value: int, biome_id: String) -> Di
 		"open": [{"at": center, "radius": radius * LAKE_OPEN_SHARE}],
 		"clearings": clearings,
 		"wood": wood,
-		# The shape for the primitives path (LandformPrims, switch on): read, never drawn again.
+		"rivers": rivers,
+		"crossings": crossings,
+		# The shape, as LandformPrims makes it primitives.
 		"form":
 		[
 			{
@@ -243,7 +224,6 @@ static func lakeshore(doc: MapDocument, seed_value: int, biome_id: String) -> Di
 				"warp": LAKE_WARP,
 				"rise": rise,
 				"run": run,
-				"carved": lake != null,
 				"islet": wants_islet,
 				"islet_at": islet_center,
 				"islet_radius": islet_radius,
@@ -360,13 +340,13 @@ static func allowed_corners() -> Array[Vector2i]:
 	return out
 
 
-## Stepping stones where `stream` runs straightest over water (StartingLandform.straightest_wet)
-## at least STONES_SHORE_M back from the shore (`shore`: the lake's signed inside
-## distance) and STONES_EDGE_M inside the map. The report line, naming a refusal.
+## Stepping stones on `doc` (the derived document) where the stream's `course` runs
+## straightest over water (StartingLandform.straightest_wet) at least STONES_SHORE_M back from
+## the shore (`shore`: the lake's signed inside distance) and STONES_EDGE_M inside the map. The
+## report line, naming a refusal.
 static func _stones(
-	doc: MapDocument, stream: Array[WaterBody], shore: Callable, biome_id: String
+	doc: MapDocument, course: PackedVector2Array, shore: Callable, biome_id: String
 ) -> String:
-	var course: PackedVector2Array = WaterCarve.joined_course(stream).points
 	var candidates := PackedInt32Array()
 	for i in range(2, course.size() - 2):
 		if (

@@ -1,16 +1,16 @@
 class_name LandformRecipes
 extends RefCounted
 
-## The starting landform recipes StartingLandform.apply runs: each a shape written
-## into the heights plus the features the seed draws, composed from StartingLandform's shared
+## The starting landform recipes StartingLandform.apply runs: each a shape described as form
+## hints plus the features the seed draws, composed from StartingLandform's shared
 ## steps. Meters are written for a 150 ft map and scaled by StartingLandform.size_scale();
 ## shares are of the map's half extent so the stage keeps its proportions at every size.
 ##
 ## Valley. A broad trough across the whole map: its axis is one of eight headings (a
 ## wide map's own, valley_frame) through a point offset from the center, bent once by
-## VALLEY_BEND_DEG downstream of the center, and the ground follows the polyline's distance
-## field (so the bend is smooth):
-## flat on the floor, a cosine rise to the rim, the base height from the rim to the map edge,
+## VALLEY_BEND_DEG downstream of the center, the ground following the polyline's distance
+## (LandformPrims makes it a negative ridge along the axis, so the bend is smooth):
+## flat on the floor, a rise to the rim, the base height from the rim to the map edge,
 ## so the trough reads as ground falling away. The floor tilts VALLEY_FALL_M along the axis
 ## so a river down it has reaches and riffles. The seed then draws: a waist river down the
 ## floor (VALLEY_RIVER_CHANCE) wobbling within a tenth of the floor's width; given the
@@ -142,19 +142,6 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 	# and the cosine slope below it keeps its full width for the depth that remains.
 	var bluff_rim := rim + HeightBrush.tier_span(tier) - HeightBrush.TIER_SOFTEN_M
 	var bluff_side := bluff_side_of(frame)
-	StartingLandform.write_heights(
-		doc,
-		func(p: Vector2, h: float) -> float:
-			var near := StartingLandform.nearest_on(axis, p)
-			var along := clampf((near.y - s0) / maxf(s1 - s0, 1e-3), 0.0, 1.0)
-			var drop := depth + fall * along
-			var slope := StartingLandform.trough_shape(near.x, floor_half, rim)
-			if wants_bluff and _on_bank(axis, near, p, turn * bluff_side):
-				var wobble := BLUFF_WOBBLE_M * bluff_noise.get_noise_2d(p.x, p.y)
-				var inset := StartingLandform.tier_inset(bluff_rim + wobble - near.x)
-				return HeightBrush.tier_goal(h, h - tier, inset) - (drop - tier) * slope
-			return h - drop * slope
-	)
 	var stage := valley_stage(frame, floor_half, half)
 	var report := PackedStringArray(
 		[
@@ -185,31 +172,30 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 		RIVER_WOBBLE_SHARE * 2.0 * floor_half,
 		StartingLandform.stream(seed_value, StartingLandform.STREAM_RIVER)
 	)
+	var rivers: Array = []
+	var crossings: Array = []
 	if wants_river:
-		var river := StartingLandform.carve_river(
-			doc, course, river_half_width, WaterBody.Depth.WAIST
-		)
-		if river.is_empty():
-			report.append("river: nothing could be planned")
-		else:
-			report.append("river: %d reaches" % river.size())
-			if wants_tributary:
-				report.append(
-					_valley_tributary(
-						doc,
-						frame,
-						river,
-						floor_half,
-						rim,
-						half,
-						StartingLandform.stream(seed_value, StartingLandform.STREAM_TRIBUTARY)
-					)
-				)
-			if wants_crossing:
-				var kind := Crossing.Kind.STONES if wants_stones else Crossing.Kind.FORD
-				report.append(_valley_crossing(doc, river, stage, half, kind, biome_id))
-		if not doc.water_bodies.is_empty():
-			doc.water_dressing = WaterDressing.refresh(doc)
+		course = StartingLandform.fine(course)
+		rivers.append(StartingLandform.river(course, river_half_width, WaterBody.Depth.WAIST))
+		report.append("river: %d points" % course.size())
+		if wants_tributary:
+			var tributary := _valley_tributary(
+				doc,
+				frame,
+				course,
+				floor_half,
+				rim,
+				half,
+				StartingLandform.stream(seed_value, StartingLandform.STREAM_TRIBUTARY)
+			)
+			rivers.append(tributary.river)
+			report.append(tributary.line)
+		if wants_crossing:
+			var kind := Crossing.Kind.STONES if wants_stones else Crossing.Kind.FORD
+			crossings.append(
+				func(derived: MapDocument) -> String:
+					return _valley_crossing(derived, course, stage, half, kind, biome_id)
+			)
 	elif wants_wash:
 		var surface := wash_surface(biome_id, root)
 		if surface == "":
@@ -247,7 +233,9 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 			if wants_river or not wants_wash
 			else []
 		),
-		# The shape for the primitives path (LandformPrims, switch on): read, never drawn again.
+		"rivers": rivers,
+		"crossings": crossings,
+		# The shape, as LandformPrims makes it primitives.
 		"form":
 		[
 			{
@@ -402,30 +390,20 @@ static func bluff_side_of(frame: Dictionary) -> float:
 	return 1.0 if inner.dot(StartingLandform.VIEW) > 0.0 else -1.0
 
 
-## True when `p` lies on the bank of `axis` on the side `dir.rotated(side * PI / 2)` of its
-## nearest segment (`near` is StartingLandform.nearest_on(axis, p)): +turn the inner bank,
-## -turn the outer. Decided per segment with one sign, so the bend keeps the bank whole.
-static func _on_bank(axis: PackedVector2Array, near: Vector3, p: Vector2, side: float) -> bool:
-	var k := int(near.z)
-	var dir := (axis[k + 1] - axis[k]).normalized()
-	var q := Geometry2D.get_closest_point_to_segment(p, axis[k], axis[k + 1])
-	return (p - q).dot(dir.rotated(side * PI / 2.0)) > 0.0
-
-
 ## An ankle tributary off the outer slope: it rises TRIBUTARY_SLOPE_SHARE of the way up the
 ## slope, TRIBUTARY_RUN_SHARE of the half extent upstream of its mouth, bows outward a
-## little and ends on the river's course (plan_river joins it). The report line.
+## little and ends on the river's `course` (the derive joins it there). {"river": the line
+## (StartingLandform.river), "line": the report line}.
 static func _valley_tributary(
 	doc: MapDocument,
 	frame: Dictionary,
-	river: Array[WaterBody],
+	course: PackedVector2Array,
 	floor_half: float,
 	rim: float,
 	half: float,
 	rng: RandomNumberGenerator
-) -> String:
+) -> Dictionary:
 	var axis: PackedVector2Array = frame.axis
-	var course: PackedVector2Array = WaterCarve.joined_course(river).points
 	var mouth_index := rng.randi_range(int(course.size() * 0.35), int(course.size() * 0.85))
 	var mouth := course[mouth_index]
 	var mouth_arc := StartingLandform.nearest_on(axis, mouth).y
@@ -442,26 +420,26 @@ static func _valley_tributary(
 	var line: PackedVector2Array = (
 		WaterEdit.resample(PackedVector2Array([start, mid, mouth]), widths, TRIBUTARY_SPACING_M)[0]
 	)
-	var bodies := StartingLandform.carve_river(
-		doc, line, TRIBUTARY_HALF_WIDTH_M, WaterBody.Depth.ANKLE
-	)
-	if bodies.is_empty():
-		return "tributary: nothing could be planned"
-	return "tributary: %d reaches from (%.1f, %.1f)" % [bodies.size(), start.x, start.y]
+	return {
+		"river":
+		StartingLandform.river(
+			StartingLandform.fine(line), TRIBUTARY_HALF_WIDTH_M, WaterBody.Depth.ANKLE
+		),
+		"line": "tributary from (%.1f, %.1f)" % [start.x, start.y],
+	}
 
 
-## A crossing of `kind` where the river runs straightest over water near the stage (see the
-## header; StartingLandform.straightest_wet).
+## A crossing of `kind` on `doc` (the derived document) where the river's `course` runs
+## straightest over water near the stage (see the header; StartingLandform.straightest_wet).
 ## The report line, naming a refusal.
 static func _valley_crossing(
 	doc: MapDocument,
-	river: Array[WaterBody],
+	course: PackedVector2Array,
 	stage: Vector2,
 	half: float,
 	kind: Crossing.Kind,
 	biome_id: String
 ) -> String:
-	var course: PackedVector2Array = WaterCarve.joined_course(river).points
 	var near := PackedInt32Array()
 	var anywhere := PackedInt32Array()
 	for i in range(2, course.size() - 2):

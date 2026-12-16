@@ -24,8 +24,10 @@ extends RefCounted
 ## cover and painted with the biome's meadow surface: from the whole-map view the trees hide a
 ## big map's relief, so what reads is water and bright open ground, which is why tarns and
 ## meadows are drawn far more often than knolls. Each is
-## placed by a seeded search (LandformPlacement.find_spot) that keeps it clear of the stage,
-## the water, the crossings, the recipe's own features ("keepout") and the other extras, on
+## placed by a seeded search (LandformPlacement.find_spot) over the recipe's derived ground and
+## water (LandformPrims derives the recipe's primitives first, runs grow() on that document and
+## adds the extras' primitives after), which keeps it clear of the stage, the water, the
+## recipe's own features ("keepout") and the other extras, on
 ## ground flat enough to stand on, and scores the rest so the feature belongs to the place
 ## (a tarn beside the river or at the hill's foot, a knoll rising behind the lake) rather
 ## than filling a corner. LandformPlacement also greens the thin parts of a big map's
@@ -75,11 +77,10 @@ const SEARCH := {
 }
 ## The tarn's shore warps by TARN_WARP of its radius; the cover stays open over
 ## TARN_OPEN_SHARE of its radius so the trees do not hide it. The knoll's height at 150 ft
-## (scaled by StartingLandform.size_scale) and outline warp.
+## (scaled by StartingLandform.size_scale).
 const TARN_WARP := 0.2
 const TARN_OPEN_SHARE := 1.8
 const KNOLL_HEIGHT_M := 3.0
-const KNOLL_WARP := 0.2
 ## A knoll's crown stays open (and painted, LandformPlacement.paint_open) over this share of
 ## its radius, so the hill reads as a green dome above the trees round its foot (a smaller
 ## share lets the trees close over it).
@@ -99,9 +100,8 @@ const WIDE_TURN := 0.6180339887498949
 ## on the ground the Valley's seeds 1, 3, 4 and 6 at 250 ft all ran within 25 degrees of level
 ## on screen and read alike.
 const VIEW_RISE := 0.36812454
-## The clear ground the search keeps round the stage and a crossing, and between extras.
+## The clear ground the search keeps round the stage, and between extras.
 const STAGE_CLEAR_M := 8.0
-const CROSSING_CLEAR_M := 5.0
 const EXTRA_GAP_M := 6.0
 
 
@@ -204,9 +204,11 @@ static func _share(seed_value: int) -> float:
 	return fposmod(float(seed_value) * WIDE_TURN, 1.0)
 
 
-## Adds the extras a map with room draws (see the header) to `doc`, after `kind`'s recipe
-## shaped it into `shaped` (its "stage", optionally "keepout": the recipe's own features as
-## discs {"at", "radius"} or bands {"line", "radius"}). Appends a line per extra to shaped's
+## Draws the extras a map with room has (see the header) on `doc`, the derive of `kind`'s
+## recipe `shaped` (its "stage", optionally "keepout": the recipe's own features as discs
+## {"at", "radius"} or bands {"line", "radius"}), and appends their shapes to shaped's "form"
+## (a knoll a hill, a tarn a pond; nothing is written into the heights or the water). The
+## crossings are placed after, so they are not avoided here. Appends a line per extra to shaped's
 ## "report" and sets its "clearings" ([{"at", "radius"}], the meadows and the tarns' open
 ## shores, for NewMap.paint_starting_cover). Open ground (a meadow, a knoll's crown, a tarn's
 ## shore, and the recipe's own "open" discs: a hill's top) is painted with the biome's meadow
@@ -239,8 +241,6 @@ static func grow(
 	var keepout: Array = shaped.get("keepout", [])
 	var avoid: Array = [{"at": stage, "radius": STAGE_CLEAR_M}]
 	avoid.append_array(keepout)
-	for crossing in doc.crossings:
-		avoid.append({"at": (crossing.start + crossing.end) * 0.5, "radius": CROSSING_CLEAR_M})
 	var ties: Array = keepout.duplicate()
 	for body in doc.water_bodies:
 		if body.is_river():
@@ -249,8 +249,7 @@ static func grow(
 	# The extras' shapes for the primitives path (LandformPrims), after the recipe's own.
 	var form: Array = shaped.get("form", [])
 	shaped["form"] = form
-	var wet := false
-	# Knolls before tarns: a tarn's level is read from its rim as it finally stands.
+	# Knolls before tarns, so the draws keep their order.
 	picks.sort_custom(func(a: String, b: String) -> bool: return _order(a) < _order(b))
 	for pick in picks:
 		var want: Dictionary = SEARCH[pick].duplicate()
@@ -264,7 +263,8 @@ static func grow(
 		match pick:
 			KNOLL:
 				var height := KNOLL_HEIGHT_M * StartingLandform.size_scale(doc)
-				knoll(doc, at, radius, height, rng)
+				# The knoll's warp noise draws from the stream, as the draws after it expect.
+				StartingLandform.warp_noise(rng, radius)
 				form.append(
 					{"type": "hill", "at": at, "radius": radius, "height": height, "feature": "knoll"}
 				)
@@ -278,32 +278,20 @@ static func grow(
 				LandformPlacement.paint_open(doc, surface, meadow, rng)
 				report.append("meadow at (%.1f, %.1f)" % [at.x, at.y])
 			TARN:
-				# The shore's noise as tarn() draws it, for the primitives path (a copy of the
-				# stream at this point; the stream itself moves on as before).
-				var shore_rng := RandomNumberGenerator.new()
-				shore_rng.seed = rng.seed
-				shore_rng.state = rng.state
-				var body := tarn(doc, at, radius, rng)
-				if body == null:
-					report.append("tarn: no room for the water")
-					continue
 				form.append(
 					{
 						"type": "tarn",
 						"at": at,
 						"radius": radius,
-						"noise": StartingLandform.warp_noise(shore_rng, radius),
+						"noise": StartingLandform.warp_noise(rng, radius),
 						"warp": TARN_WARP,
 					}
 				)
-				wet = true
 				var shore := {"at": at, "radius": radius * TARN_OPEN_SHARE}
 				clearings.append(shore)
 				LandformPlacement.paint_open(doc, surface, shore, rng)
-				report.append("tarn at (%.1f, %.1f), level %.2f m" % [at.x, at.y, body.level_m])
+				report.append("tarn at (%.1f, %.1f)" % [at.x, at.y])
 		avoid.append({"at": at, "radius": radius + EXTRA_GAP_M})
-	if wet:
-		doc.water_dressing = WaterDressing.refresh(doc)
 	shaped["report"] = "; ".join(report)
 	shaped["clearings"] = clearings
 
@@ -332,43 +320,6 @@ static func extras(palette: Dictionary, r: float, rng: RandomNumberGenerator) ->
 		out.append(chosen)
 		left.erase(chosen)
 	return out
-
-
-## Raises a knoll on `doc`: a rounded hill of `height` and `radius` about `at` (its outline
-## warped by KNOLL_WARP, the warp noise from `rng`), added to the ground as it stands.
-static func knoll(
-	doc: MapDocument, at: Vector2, radius: float, height: float, rng: RandomNumberGenerator
-) -> void:
-	var noise := StartingLandform.warp_noise(rng, radius)
-	var outer := radius * (1.0 + KNOLL_WARP)
-	StartingLandform.write_heights(
-		doc,
-		func(p: Vector2, h: float) -> float:
-			var d := p.distance_to(at)
-			if d >= outer:
-				return h
-			var warped := StartingLandform.disc_distance(p, at, radius, noise, KNOLL_WARP) + d
-			return h + height * StartingLandform.bump(d / maxf(warped, 1e-3))
-	)
-
-
-## Carves a tarn into `doc`: a waist-deep pond over a disc of `radius` about `at`, its shore
-## warped by TARN_WARP (the warp noise from `rng`), through StartingLandform.carve_pond (the
-## level from its rim as it stands). The body, or null when it could not be carved.
-static func tarn(
-	doc: MapDocument, at: Vector2, radius: float, rng: RandomNumberGenerator
-) -> WaterBody:
-	var noise := StartingLandform.warp_noise(rng, radius)
-	var outer := radius * (1.0 + TARN_WARP)
-	return StartingLandform.carve_pond(
-		doc,
-		func(p: Vector2) -> bool:
-			return (
-				p.distance_to(at) < outer
-				and StartingLandform.disc_distance(p, at, radius, noise, TARN_WARP) > 0.0
-			),
-		WaterBody.Depth.WAIST
-	)
 
 
 ## Knolls first, then meadows, then tarns (see grow()).

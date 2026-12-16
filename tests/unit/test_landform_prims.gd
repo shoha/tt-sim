@@ -1,11 +1,12 @@
 extends GutTest
 
-## LandformPrims: every starting landform on primitives, at seeds
-## 1234, 7 and 99 on a 150 ft map, against the switch-off recipe on the same flat document: a
-## valid terrain section whose derive wrote the heights, the same shape features (the report's
+## LandformPrims: every starting landform on primitives, at seeds 1234, 7 and 99 on a 150 ft
+## map, against what the recipe returns on its own flat document (which it leaves without water):
+## a valid terrain section whose derive wrote the heights, the same shape features (the report's
 ## bluff, crown, ledge, second hill, islet, knoll, tarn and wash each made as primitives), the
-## same stage within a quarter of the map, water only where the recipe drew it, and the
-## recipe's crossings placed again on the derived water. Plus a big map's extras and Flat.
+## recipe's stage within a quarter of the map, a river exactly where the recipe drew a line, a
+## pond for each lake and tarn, and each crossing placer setting its crossing on the derived
+## water. Plus a big map's extras (grown on the derived ground) and Flat.
 
 const PRIMS := preload("res://utils/terraform/landform_prims.gd")
 const BIOME := "temperate_forest_summer_s1"
@@ -57,14 +58,6 @@ func _water(doc: MapDocument) -> Vector2i:
 	return Vector2i(rivers, ponds)
 
 
-func _kinds(doc: MapDocument) -> Array:
-	var out: Array = []
-	for crossing: Crossing in doc.crossings:
-		out.append(Crossing.KIND_NAMES[crossing.kind])
-	out.sort()
-	return out
-
-
 func test_each_landform_is_a_valid_derived_section() -> void:
 	if not TerraCore.native_available():
 		pass_test("no terraforming library")
@@ -106,20 +99,32 @@ func test_the_stage_is_the_recipes_within_a_quarter_of_the_map() -> void:
 		assert_lte(stage.length(), half * 0.5 + 1e-3, pair.label + " within a quarter")
 
 
-func test_water_only_when_drawn_and_crossings_placed_again() -> void:
+## The ponds the recipe's shape asks for: a lake and each tarn.
+func _drawn_ponds(shaped: Dictionary) -> int:
+	var ponds := 0
+	for hint: Dictionary in shaped.get("form", []):
+		ponds += 1 if String(hint.get("type", "")) in ["lake", "tarn"] else 0
+	return ponds
+
+
+func test_water_only_where_drawn_and_crossings_placed_on_it() -> void:
 	if not TerraCore.native_available():
 		pass_test("no terraforming library")
 		return
 	var wet := 0
 	var crossed := 0
 	for pair: Dictionary in _pairs:
-		var off := _water(pair.off)
+		var shaped: Dictionary = pair.shaped
 		var on := _water(pair.on)
-		assert_eq(on.x > 0, off.x > 0, pair.label + " rivers")
-		assert_eq(on.y, off.y, pair.label + " ponds")
-		assert_eq(_kinds(pair.on), _kinds(pair.off), pair.label + " crossings")
-		wet += 1 if off.x > 0 else 0
-		crossed += 1 if not pair.off.crossings.is_empty() else 0
+		var drawn: Array = shaped.get("rivers", [])
+		assert_true(_water(pair.off) == Vector2i.ZERO, pair.label + " the recipe writes no water")
+		assert_eq(on.x > 0, not drawn.is_empty(), pair.label + " rivers")
+		assert_eq(on.y, _drawn_ponds(shaped), pair.label + " ponds")
+		var placers: Array = shaped.get("crossings", [])
+		# A placer may refuse (no straight wet run, no room): never more crossings than placers.
+		assert_lte(pair.on.crossings.size(), placers.size(), pair.label + " crossings")
+		wet += 1 if not drawn.is_empty() else 0
+		crossed += 1 if not pair.on.crossings.is_empty() else 0
 	assert_gt(wet, 0, "a seed draws a river, so the water is compared")
 	assert_gt(crossed, 0, "a seed draws a crossing, so the crossings are compared")
 
@@ -144,10 +149,11 @@ func test_a_big_maps_extras_are_primitives() -> void:
 	var extras := 0
 	for seed_value in [1, 2, 3, 4]:
 		var pair := _pair(StartingLandform.HILLTOP, seed_value, 320)
-		var off_features := PRIMS.report_features(String(pair.shaped.get("report", "")))
+		var features := PRIMS.report_features(String(pair.made.get("report", "")))
 		var made: PackedStringArray = pair.made.get("made", PackedStringArray())
-		assert_eq(PRIMS.made_features(made), off_features, pair.label + " features")
-		assert_eq(_water(pair.on).y, _water(pair.off).y, pair.label + " ponds")
-		extras += off_features.count("knoll") + off_features.count("tarn")
+		assert_eq(PRIMS.made_features(made), features, pair.label + " features")
+		var tarns := features.count("tarn")
+		assert_eq(_water(pair.on).y, _drawn_ponds(pair.shaped) + tarns, pair.label + " ponds")
+		extras += features.count("knoll") + tarns
 		gut.p("%s: %s" % [pair.label, pair.made.get("report", "")])
 	assert_gt(extras, 0, "a seed draws a knoll or a tarn")

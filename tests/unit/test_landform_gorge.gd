@@ -9,8 +9,18 @@ extends GutTest
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
 const CLIFF_SLOPE := tan(deg_to_rad(TerrainRules.CLIFF_START_DEG))
+const PRIMS := preload("res://utils/terraform/landform_prims.gd")
+## How far the derived rim may sit under the base height near the cut: the tier-cut dabs'
+## soft lip reaches past the wall's top (0.15 m at most over forty 100 ft seeds).
+const RIM_SAG_M := 0.2
 
 
+## The recipe's ground and water are the derive's, which needs the terraforming library.
+func should_skip_script():
+	return false if TerraCore.native_available() else "no terraforming library"
+
+
+## The map New map builds: the recipe's primitives derived, its crossings placed.
 func _gorge(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictionary:
 	var doc := MapDocument.create_flat(
 		Vector2i(NewMap.cells_for_feet(size_ft), NewMap.cells_for_feet(size_ft)),
@@ -18,7 +28,7 @@ func _gorge(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictionary:
 		"",
 		seed_value
 	)
-	var shaped := StartingLandform.apply(doc, StartingLandform.GORGE, seed_value, biome)
+	var shaped: Dictionary = PRIMS.apply(StartingLandform.GORGE, doc, seed_value, biome)
 	shaped["doc"] = doc
 	return shaped
 
@@ -135,7 +145,7 @@ func test_forty_seeds_draw_streams_near_their_chance_and_never_break_the_map() -
 		var stage: Vector2 = shaped.stage
 		assert_lte(stage.length(), half * 0.5 + 0.01, "%s stage within reach" % label)
 		assert_false(WaterGeometry.is_wet_at(doc, stage), "%s stage is dry" % label)
-		assert_gte(WaterGeometry.ground_at(doc, stage), -0.05, "%s stage on the rim" % label)
+		assert_gte(WaterGeometry.ground_at(doc, stage), -RIM_SAG_M, "%s stage on the rim" % label)
 		# P5-4: a 100 ft map is always one tier deep.
 		var depth := float(shaped.report.split(" m deep")[0].split(", ")[-1])
 		assert_almost_eq(depth, doc.tier_height_m, 0.01, "%s one tier on a 100 ft map" % label)
@@ -161,10 +171,10 @@ func test_forty_seeds_draw_streams_near_their_chance_and_never_break_the_map() -
 			assert_false(WaterGeometry.is_wet_at(doc, crossing.start), "%s rim a" % label)
 			assert_false(WaterGeometry.is_wet_at(doc, crossing.end), "%s rim b" % label)
 			assert_gte(
-				WaterGeometry.ground_at(doc, crossing.start), -0.05, "%s foot a on the rim" % label
+				WaterGeometry.ground_at(doc, crossing.start), -RIM_SAG_M, "%s foot a on the rim" % label
 			)
 			assert_gte(
-				WaterGeometry.ground_at(doc, crossing.end), -0.05, "%s foot b on the rim" % label
+				WaterGeometry.ground_at(doc, crossing.end), -RIM_SAG_M, "%s foot b on the rim" % label
 			)
 			assert_lte(crossing.span_m(), Crossing.MAX_SPAN_M, "%s span" % label)
 	assert_between(

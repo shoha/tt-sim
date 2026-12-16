@@ -8,8 +8,15 @@ extends GutTest
 
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
+const PRIMS := preload("res://utils/terraform/landform_prims.gd")
 
 
+## The recipe's ground and water are the derive's, which needs the terraforming library.
+func should_skip_script():
+	return false if TerraCore.native_available() else "no terraforming library"
+
+
+## The map New map builds: the recipe's primitives derived, its crossings placed.
 func _valley(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictionary:
 	var doc := MapDocument.create_flat(
 		Vector2i(NewMap.cells_for_feet(size_ft), NewMap.cells_for_feet(size_ft)),
@@ -17,7 +24,7 @@ func _valley(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictionary
 		"",
 		seed_value
 	)
-	var shaped := StartingLandform.apply(doc, StartingLandform.VALLEY, seed_value, biome)
+	var shaped: Dictionary = PRIMS.apply(StartingLandform.VALLEY, doc, seed_value, biome)
 	shaped["doc"] = doc
 	return shaped
 
@@ -204,15 +211,12 @@ func test_bluff_is_one_tier_on_one_bank_only() -> void:
 		var probe := rim - 1.0
 		var plain_h := WaterGeometry.ground_at(doc, foot.point - bluff * probe)
 		var bluff_h := WaterGeometry.ground_at(doc, foot.point + bluff * probe)
-		var cosine := (
-			-(LandformRecipes.VALLEY_DEPTH_M * scale + LandformRecipes.VALLEY_FALL_M * scale * 0.5)
-			* StartingLandform.trough_shape(probe, half * LandformRecipes.VALLEY_FLOOR_SHARE, rim)
+		var deepest := (
+			LandformRecipes.VALLEY_DEPTH_M * scale + LandformRecipes.VALLEY_FALL_M * scale
 		)
-		assert_almost_eq(plain_h, cosine, 0.35, "%s the other bank keeps the cosine slope" % label)
+		assert_lt(plain_h, 0.0, "%s the other bank slopes down into the trough" % label)
 		assert_lt(bluff_h, plain_h - 0.1, "%s the bluff bank is cut below the other" % label)
-		assert_gt(
-			bluff_h, cosine - tier - 0.35, "%s the bluff bank is cut one tier at most" % label
-		)
+		assert_gt(bluff_h, -deepest - tier - 0.35, "%s the bluff bank is cut one tier at most" % label)
 		var beyond := rim + HeightBrush.tier_span(tier) + LandformRecipes.BLUFF_WOBBLE_M + 1.0
 		assert_almost_eq(
 			WaterGeometry.ground_at(doc, foot.point + bluff * beyond),

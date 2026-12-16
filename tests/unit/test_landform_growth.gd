@@ -12,6 +12,7 @@ extends GutTest
 const BIOME := "temperate_forest_summer_s1"
 const LONG := Vector2i(40, 20)
 const SEEDS := 6
+const PRIMS := preload("res://utils/terraform/landform_prims.gd")
 
 ## Valley builds on the long map by seed, shared by the tests that read them.
 var _valleys: Dictionary = {}
@@ -25,7 +26,7 @@ func _shaped(kind: String, seed_value: int) -> Dictionary:
 	var key := "%s_%d" % [kind, seed_value]
 	if not _valleys.has(key):
 		var doc := _doc(LONG, seed_value)
-		var shaped := StartingLandform.apply(doc, kind, seed_value, BIOME)
+		var shaped: Dictionary = PRIMS.apply(kind, doc, seed_value, BIOME)
 		shaped["doc"] = doc
 		_valleys[key] = shaped
 	return _valleys[key]
@@ -147,6 +148,9 @@ func test_a_spot_keeps_clear_and_inside() -> void:
 
 
 func test_long_valleys_grow_extras_that_stand_on_their_own() -> void:
+	if not TerraCore.native_available():
+		pass_test("no terraforming library")
+		return
 	var drawn := {}
 	for seed_value in range(1, SEEDS + 1):
 		var shaped := _shaped(StartingLandform.VALLEY, seed_value)
@@ -165,17 +169,29 @@ func test_long_valleys_grow_extras_that_stand_on_their_own() -> void:
 	assert_gt(drawn.size(), 1, "the seeds draw different extras")
 
 
+## Grown tarns are wet and grown knolls stand up on the derived map: each extra's form hint is
+## at a spot the derive made a pond at (a tarn) or raised (a knoll).
 func test_a_tarn_is_wet_and_a_knoll_stands_up() -> void:
-	var doc := _doc(LONG)
-	var rng := StartingLandform.stream(3, LandformGrowth.STREAM_EXTRAS)
-	var before := WaterGeometry.ground_at(doc, Vector2(-12.0, 0.0))
-	LandformGrowth.knoll(doc, Vector2(-12.0, 0.0), 6.0, 3.0, rng)
-	assert_almost_eq(WaterGeometry.ground_at(doc, Vector2(-12.0, 0.0)) - before, 3.0, 0.05)
-	assert_almost_eq(WaterGeometry.ground_at(doc, Vector2(-12.0, 9.0)), before, 0.001)
-	var body := LandformGrowth.tarn(doc, Vector2(12.0, 0.0), 5.0, rng)
-	assert_not_null(body)
-	assert_true(WaterGeometry.is_wet_at(doc, Vector2(12.0, 0.0)))
-	assert_false(WaterGeometry.is_wet_at(doc, Vector2(12.0, 9.0)))
+	if not TerraCore.native_available():
+		pass_test("no terraforming library")
+		return
+	var seen := {}
+	for seed_value in range(1, SEEDS + 1):
+		var shaped := _shaped(StartingLandform.VALLEY, seed_value)
+		var doc: MapDocument = shaped.doc
+		for hint: Dictionary in shaped.get("form", []):
+			var at: Vector2 = hint.get("at", Vector2.INF)
+			match String(hint.get("type", "")):
+				"tarn":
+					seen["tarn"] = true
+					assert_true(WaterGeometry.is_wet_at(doc, at), "seed %d tarn wet" % seed_value)
+				"hill" when String(hint.get("feature", "")) == "knoll":
+					seen["knoll"] = true
+					var radius := float(hint.radius)
+					var foot := WaterGeometry.ground_at(doc, at + Vector2(radius, 0.0))
+					var top := WaterGeometry.ground_at(doc, at)
+					assert_gt(top - foot, 0.5, "seed %d knoll stands up" % seed_value)
+	assert_gt(seen.size(), 0, "some seed grew a tarn or a knoll")
 
 
 func test_open_ground_is_painted_with_the_biomes_meadow_surface() -> void:
