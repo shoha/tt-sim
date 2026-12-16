@@ -16,7 +16,10 @@ extends SceneTree
 ## place past every drawn face. A vertex counts its share of its faces' area (a third of each), a
 ## face its own, posed. A count per vertex and face would follow the meshes' density: a base
 ## remeshed to 2.3 times the faces showed about twice the holes on the same garments, and a
-## garment modeled finer would show more pokes than a coarse one sunk as deep.
+## garment modeled finer would show more pokes than a coarse one sunk as deep. A poke counts the
+## area of the garment's drawn faces under the surface, its depth taken as linear over each face
+## (_sunk_share): a vertex's share overstated it where its faces are long (2026-12-16: the store
+## robe's panels run 19 cm, and 6 robe points sunk at their ends read as 559 cm2).
 ##
 ##   godot --headless --path <project> --script res://tools/driver_slice_qa.gd -- \
 ##       [outfits=robe,viking] [families=Toy,Hulking] [data=<dir>] [budget] [json=<path>]
@@ -274,10 +277,16 @@ func _measure(
 		if not below_faces.is_empty():
 			var grid := _grid(posed, below_faces)
 			var bn := _normals(posed, below_faces)
+			# each drawn vertex's depth past TIE under the lower surface: positive where it is sunk and
+			# seen, zero where sunk but unseen or under an undrawn face, negative by its clearance
+			var depth := {}
 			for vi in p.drawn_v:
 				var hit := _signed(posed[vi], posed, bn, below_faces, grid)
-				if hit[0] >= -TIE:
+				var s: float = hit[0]
+				depth[vi] = -minf(s, REACH) - TIE
+				if s >= -TIE:
 					continue
+				depth[vi] = 0.0
 				var k: int = hit[1]
 				if below_drawn.has(Vector3i(below_faces[k], below_faces[k + 1], below_faces[k + 2])):
 					# the lower surface just off its nearest point to the sunk vertex: seen from some
@@ -287,10 +296,24 @@ func _measure(
 					var fn := (
 						(posed[below_faces[k + 1]] - fa).cross(posed[below_faces[k + 2]] - fa).normalized()
 					)
-					if not _seen(st, hit[2] + fn * 0.002, fn, dirs):
-						continue
-					poke += va[vi]
-					_count(bone_hits, slice.bones[bones[4 * vi]], va[vi])
+					if _seen(st, hit[2] + fn * 0.002, fn, dirs):
+						depth[vi] = -s - TIE
+			# the area of the drawn faces under the surface, the depth taken linear over each face
+			for k in range(0, p.drawn.size(), 3):
+				var f := [p.drawn[k], p.drawn[k + 1], p.drawn[k + 2]]
+				var d := [float(depth.get(f[0], -REACH)), float(depth.get(f[1], -REACH)),
+					float(depth.get(f[2], -REACH))]
+				var share := _sunk_share(d[0], d[1], d[2])
+				if share <= 0.0:
+					continue
+				var a := posed[f[0]]
+				var area := (posed[f[1]] - a).cross(posed[f[2]] - a).length() * CM2 / 2.0 * share
+				var deepest: int = f[0]
+				for m in 3:
+					if d[m] > float(depth.get(deepest, -REACH)):
+						deepest = f[m]
+				poke += area
+				_count(bone_hits, slice.bones[bones[4 * deepest]], area)
 		# through: this surface's drawn vertices in front of a higher garment's cloth, each along its
 		# normal over the surface's outward faces (over every face, a boot's rim takes its lining's
 		# too and points anywhere: 2026-12-15, Hulking's boots read as through the robe at the rim)
@@ -471,6 +494,24 @@ static func _cone(n: int, cone: float) -> Array:
 static func _frame(n: Vector3) -> Basis:
 	var e1 := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
 	return Basis(e1, n.cross(e1), n)
+
+
+## The share of a triangle where a value linear over it (`a`, `b`, `c` at its corners) is positive.
+static func _sunk_share(a: float, b: float, c: float) -> float:
+	var v := [a, b, c]
+	v.sort()
+	var lo: float = v[0]
+	var mid: float = v[1]
+	var hi: float = v[2]
+	if hi <= 0.0:
+		return 0.0
+	if lo > 0.0:
+		return 1.0
+	if mid <= 0.0:
+		# one corner up: the corner triangle cut where each edge from it crosses zero
+		return hi * hi / ((hi - lo) * (hi - mid))
+	# two corners up: all but the corner triangle at the one down
+	return 1.0 - lo * lo / ((hi - lo) * (mid - lo))
 
 
 func _grid(p: PackedVector3Array, faces: PackedInt32Array) -> Dictionary:
