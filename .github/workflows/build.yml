@@ -169,8 +169,19 @@ jobs:
 
       - name: Install tools
         run: |
-          apt-get update -qq
-          apt-get install -y -qq binutils python3-pip
+          # Ubuntu's mirrors sometimes serve an index that lists a package version they no
+          # longer hold (a 404 at install: eight of ten runs in one day). A fresh update a
+          # little later gets a consistent index, so the pair is tried up to three times.
+          attempt=1
+          until apt-get update -qq && apt-get install -y -qq binutils python3-pip; do
+            if [ "$attempt" -ge 3 ]; then
+              echo "apt-get failed $attempt times" >&2
+              exit 1
+            fi
+            echo "apt-get failed (attempt $attempt); retrying in 30 s" >&2
+            attempt=$((attempt + 1))
+            sleep 30
+          done
           # Pinned to the version the pre-push gate and the format hook run on the development
           # machine, so CI and the gate judge the same rules. A newer gdtoolkit adds checks
           # (4.8.0: unused-variable) that the local gate cannot see; move both together.

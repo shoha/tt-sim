@@ -699,3 +699,11 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   does not compete with Water) and the drop for Water.
 - **2026-12-02** Card pictures (owner, board items 144 and 145): card thumbnails have rounded corners and padding, and
   the Water color tiles are small shore pictures (water as water, not a drop symbol).
+- **2026-12-16** A map saved before the terrain system, opened for editing (owner, the legible board, items 1 to 4):
+  "ship it". Sculpt, Paint and Water are off on the rail (hollow disc, soft word, no key chip), a card says so on
+  every open until Got it, and Biome, Place, Build and Fire work. The tooltip's wording is right ("This older
+  map's ground and water are fixed. You can still change its biome, place things, build and start fires."), as the
+  engine's ordinary tooltip. What such a map loses (a fire lays no ash, a cleared village keeps its paving) is
+  acceptable.
+- **2026-12-16** Two looks for "off" stay (owner, the legible board, item 3): "keep both: rail discs go hollow,
+  pills go tan". A rail tool that is off is a hollow disc; Undo and Redo show off as the darker filled pill.
