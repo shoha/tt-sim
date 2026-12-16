@@ -48,6 +48,10 @@ var _visual_children: Array[Node3D] = []
 var _drop_indicator: DropIndicatorRenderer
 var _is_currently_dragging: bool = false
 var _is_settling: bool = false  # True during settle/cancel animation
+## The base row's caption on the Scroll key before the drag relabeled it Height ("" for none).
+var _scroll_caption: String = ""
+## Whether the drag's keys are in the hint bar now (_add_drag_hints, _remove_drag_hints).
+var _drag_hints_on: bool = false
 var _drag_start_position: Vector3 = Vector3.ZERO  # Position when drag started (for cancel)
 var _transform_update_timer: float = 0.0
 var _last_drop_height: float = 0.0  # Stored during settle for token_landed signal
@@ -174,9 +178,35 @@ func _exit_tree() -> void:
 
 	# Clean up input hints if the token is freed mid-drag (e.g. level clear)
 	if _is_currently_dragging or _is_settling:
-		UIManager.remove_hint(InputProfile.label(&"cancel_drag"))
-		UIManager.remove_hint(InputProfile.label(&"drag_height"))
-		UIManager.add_hint(InputProfile.label(&"measure"), "Measure")
+		_remove_drag_hints()
+
+
+## The drag's keys join the base row while it lasts: Cancel and Free move are added at its end,
+## and the height key shares Scroll with the camera's zoom (or the street's lens), so its chip is
+## relabeled Height in place and gets its own caption back after (_scroll_caption).
+func _add_drag_hints() -> void:
+	var scroll := InputProfile.label(&"drag_height")
+	if not _drag_hints_on:
+		_scroll_caption = UIManager.hint_action(scroll)
+	_drag_hints_on = true
+	UIManager.add_hint(InputProfile.label(&"cancel_drag"), "Cancel")
+	UIManager.add_hint(scroll, "Height")
+
+
+## The drag's own keys leave the hint bar and the Scroll chip gets its caption back, so the base
+## row stands as it was, in its order.
+func _remove_drag_hints() -> void:
+	if not _drag_hints_on:
+		return
+	_drag_hints_on = false
+	UIManager.remove_hint(InputProfile.label(&"cancel_drag"))
+	UIManager.remove_hint(InputProfile.label(&"free_move"))
+	var scroll := InputProfile.label(&"drag_height")
+	if _scroll_caption.is_empty():
+		UIManager.remove_hint(scroll)
+	else:
+		UIManager.add_hint(scroll, _scroll_caption)
+	_scroll_caption = ""
 
 
 func _on_dragging_started() -> void:
@@ -224,11 +254,7 @@ func _on_dragging_started() -> void:
 	# Sound
 	AudioManager.play(&"token_pickup")
 
-	# Contextual input hints for dragging
-	UIManager.remove_hint(InputProfile.label(&"measure"))
-	UIManager.remove_hint(InputProfile.label(&"grid"))
-	UIManager.add_hint(InputProfile.label(&"cancel_drag"), "Cancel")
-	UIManager.add_hint(InputProfile.label(&"drag_height"), "Height")
+	_add_drag_hints()
 
 	# Claim drag lock so other clients cannot start dragging this token
 	var board_token := get_parent() as BoardToken
@@ -241,12 +267,7 @@ func _on_dragging_stopped() -> void:
 	if not _network_interpolating:
 		set_process(false)
 
-	# Remove drag-specific input hints and restore defaults
-	UIManager.remove_hint(InputProfile.label(&"cancel_drag"))
-	UIManager.remove_hint(InputProfile.label(&"drag_height"))
-	UIManager.remove_hint(InputProfile.label(&"free_move"))
-	UIManager.add_hint(InputProfile.label(&"measure"), "Measure")
-	UIManager.add_hint(InputProfile.label(&"grid"), "Grid")
+	_remove_drag_hints()
 
 	# Reset lean
 	_reset_lean()
@@ -280,12 +301,7 @@ func _on_dragging_canceled() -> void:
 	if not _network_interpolating:
 		set_process(false)
 
-	# Remove drag-specific input hints and restore defaults
-	UIManager.remove_hint(InputProfile.label(&"cancel_drag"))
-	UIManager.remove_hint(InputProfile.label(&"drag_height"))
-	UIManager.remove_hint(InputProfile.label(&"free_move"))
-	UIManager.add_hint(InputProfile.label(&"measure"), "Measure")
-	UIManager.add_hint(InputProfile.label(&"grid"), "Grid")
+	_remove_drag_hints()
 
 	# Reset lean
 	_reset_lean()

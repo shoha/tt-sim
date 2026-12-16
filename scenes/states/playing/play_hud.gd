@@ -12,7 +12,10 @@ extends Control
 ## before that row meets the map's name. The camera compass stands under the time
 ## pebble (CameraCompass.SHELF_GROUP). Bottom center,
 ## Tokens (the GM adds a token), Measure, Settings and, for the GM, Events (fire and collapse);
-## bottom right, Leave (the pause sheet). The HUD only lays out and reports presses; the gameplay
+## bottom right, Leave (the pause sheet). The key hint bar (InputHints) rests in its own band
+## directly above the bottom row: the row, Leave and the Events card are its floors, the plates
+## column an obstacle it keeps beside, so the HUD reports where the bar may stand by showing them
+## and never places the bar itself. The HUD only lays out and reports presses; the gameplay
 ## menu wires them. Every pebble keeps one width in every state, so nothing beside it moves.
 ## Nothing here runs per frame: words and states change through the setters, the plates on events.
 
@@ -117,6 +120,11 @@ func _init() -> void:
 	events_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	events_body.theme_type_variation = &"DrawerMarginRoomy"
 	events_card.add_child(events_body)
+	# The hint bar rests above the bottom row and Leave, steps out under the Events card, and
+	# keeps sideways clear of the plates column where it reaches down (InputHints).
+	for floor_control: Control in [_actions, leave_pebble, events_card]:
+		floor_control.add_to_group(InputHints.FLOORS)
+	plates.add_to_group(InputHints.OBSTACLES)
 	events_card.minimum_size_changed.connect(_layout)
 	events_card.visibility_changed.connect(_layout)
 	resized.connect(_layout)

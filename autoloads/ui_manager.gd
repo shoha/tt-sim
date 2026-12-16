@@ -372,6 +372,11 @@ func replace_hint(old_key: String, new_key: String, action: String) -> void:
 		_input_hints.replace_hint(old_key, new_key, action)
 
 
+## The caption of the base hint on `key`, "" when there is none (InputHints.action_for).
+func hint_action(key: String) -> String:
+	return _input_hints.action_for(key) if _input_hints else ""
+
+
 ## Remove an input hint
 func remove_hint(key: String) -> void:
 	if _input_hints:

@@ -806,23 +806,24 @@ func _update_hints() -> void:
 	UIManager.set_tool_hints(hints_for(_mode, _state))
 
 
-## The measure tool's hints for `mode` and `state`, in order: place, snap (line only), what
-## Right-click takes back, the next mode, and how measuring stops (M; Right-click with nothing
-## left to take back stops it too). Keys read as Settings > Controls names them.
+## The measure tool's hints for `mode` and `state`, in order, one or two plain words a chip: snap
+## (line only), the click that locks a sphere's or cylinder's radius, what Right-click takes back,
+## Tab changing the shape (Shape in every mode: the tool shows the shape in hand), and Done (M;
+## Right-click with nothing left to take back stops it too). A bare click that places a point
+## teaches nothing and has no chip. Keys read as Settings > Controls names them.
 static func hints_for(mode: Mode, state: State) -> Array[Dictionary]:
 	var hints: Array[Dictionary] = []
 	if mode == Mode.LINE:
-		hints.append(_hint(&"place_point", "Place point"))
-		hints.append(_hint(&"snap_token", "Snap to token"))
-		hints.append(_hint(&"undo_cancel", "Undo last point"))
-		hints.append(_hint(&"cycle_mode", "Measure a sphere"))
+		hints.append(_hint(&"snap_token", "Snap"))
+		hints.append(_hint(&"undo_cancel", "Undo"))
+		hints.append(_hint(&"cycle_mode", "Shape"))
 	else:
 		var centering := state == State.PLACING_VOLUME_CENTER
-		hints.append(_hint(&"place_point", "Place center" if centering else "Lock radius"))
-		hints.append(_hint(&"undo_cancel", "Clear shape" if centering else "Move center"))
-		var next := "Measure a cylinder" if mode == Mode.SPHERE else "Measure a line"
-		hints.append(_hint(&"cycle_mode", next))
-	hints.append(_hint(&"done", "Stop measuring"))
+		if not centering:
+			hints.append(_hint(&"place_point", "Lock radius"))
+		hints.append(_hint(&"undo_cancel", "Clear" if centering else "Move center"))
+		hints.append(_hint(&"cycle_mode", "Shape"))
+	hints.append(_hint(&"done", "Done"))
 	return hints
 
 

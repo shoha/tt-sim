@@ -258,14 +258,14 @@ func _coverage(profile: Array, t: float) -> float:
 	return float(profile[-1][1])
 
 
-## The hint bar's keys read alike for the two line tools: "Draw a ...", Tab naming the other
-## shape, the size key named Width.
+## The hint bar's keys read alike for the two line tools: the drag names the line, Tab naming the
+## other shape, the size key named Width.
 func test_the_hint_bar_reads_alike() -> void:
 	var river := PlayEvents.hints_for(WaterTool.ID, HeightBrush.RAISE, WaterBrush.Shape.RIVER)
 	var fire := PlayEvents.hints_for(FireTool.ID, HeightBrush.RAISE, FireBrush.Shape.LINE)
 	assert_eq(river.size(), fire.size())
-	assert_eq(river[0].action, "Draw a river")
-	assert_eq(fire[0].action, "Draw a line of fire")
+	assert_eq(river[0].action, "River")
+	assert_eq(fire[0].action, "Fire line")
 	assert_eq(river[1].key, fire[1].key, "Tab in the same slot")
 	assert_eq([river[1].action, fire[1].action], ["Pond", "Area"])
 	assert_eq(river[2], fire[2], "the same size key")
@@ -415,7 +415,7 @@ func test_start_a_fire_path_is_the_third_line_tool() -> void:
 	var line := PlayEvents.hints_for(FireTool.ID, HeightBrush.RAISE, FireBrush.Shape.LINE)
 	var hints := PlayEvents.hints_for(EventPresets.IGNITE, HeightBrush.RAISE, IgniteMode.Shape.PATH)
 	assert_eq(hints.size(), line.size())
-	assert_eq(hints[0], {"key": line[0].key, "action": "Draw a fire path"}, "the drag: Draw a ...")
+	assert_eq(hints[0], {"key": line[0].key, "action": "Fire path"}, "the drag names the line")
 	assert_eq(hints[1], {"key": line[1].key, "action": "Circle"}, "Tab names the other shape")
 	assert_eq(hints[2], line[2], "the same size key, Width")
 	# Only its two own ends are round: a stretch cut at a span's edge joins with no edge across.
