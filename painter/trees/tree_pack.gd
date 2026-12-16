@@ -619,8 +619,7 @@ static func tree_row(
 	hue: float,
 	value: float,
 	thin: float,
-	moss: float,
-	live: bool = true
+	moss: float
 ) -> PackedFloat32Array:
 	var c: Vector3 = d["crown_c"]
 	var r: Vector3 = d["crown_r"]
@@ -667,8 +666,8 @@ static func tree_row(
 	out[28] = float(d["sh_base"])
 	out[29] = float(d["n_shadow"])
 	# Texel 7 z: the slots a leaf draw runs (the plain stroke shaders' bound; the bare variants use
-	# texel 1 z, every slot). `live` false gives every slot.
-	out[30] = float(d["n_live"] if live else d["n_slots"])
+	# texel 1 z, every slot).
+	out[30] = float(d["n_live"])
 	return out
 
 

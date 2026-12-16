@@ -38,8 +38,9 @@ const PUT_BACK_WORDS := "Put back"
 ## window once the interface scales down (it falls to 13).
 const PILL_PX := 16
 
-## False leaves every piece untouchable: the plaza and field tests, whose
-## coordinates are chosen on bare ground, set it so a stall there does not take the press.
+## Test seam: the plaza and field tests, whose coordinates are chosen on bare ground, set it false
+## so a stall there does not take the press. False leaves every piece untouchable; the game keeps
+## it true.
 static var touchable: bool = true
 
 ## The picked piece (a village and a slot name), the one under the pointer, and the held gesture.

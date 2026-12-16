@@ -42,7 +42,9 @@ const BLEND_META := &"token_toon_blend"
 const HIDDEN_ALPHA := 0.4
 const FADE_PARAM := &"fade"
 
-## Whether pack tokens are painted (the setting). The factories read it for tokens made later.
+## Setting mirror: whether pack tokens are painted, from Settings > Graphics > Token shading
+## (SettingsTokenShading; VisualEffectsController reads it from the saved settings at start-up).
+## The factories read it for tokens made later.
 static var painted := DEFAULT_PAINTED
 ## Variant key (see key_of) -> Shader; immutable after load, so safe to read from any thread.
 static var _shaders: Dictionary = _build_shaders()

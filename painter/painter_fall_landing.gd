@@ -37,9 +37,11 @@ const SNAP_MIN_DROP_M := 0.45
 const SNAP_MARGIN_M := 4.5
 
 ## Seconds from the landing until the front reaches the fall's foot (slow enough that the pour
-## reads as a pour). A static var so a film can compare durations.
+## reads as a pour). Not a switch: landed() sets it to SNAP_POUR_S for a snapped fall (every fall
+## while the native derive is loaded) and leaves it there for the process; test_fall_pour pins it.
 static var pour_s := 0.45
-## The front's speed at the lip in use (LIP_SPEED, or SNAP_LIP_SPEED for a snapped fall).
+## The front's speed at the lip in use (LIP_SPEED, or SNAP_LIP_SPEED once landed() has poured a
+## snapped fall, as pour_s).
 static var lip_speed := LIP_SPEED
 
 var _t0_usec := 0

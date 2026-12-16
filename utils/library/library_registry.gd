@@ -54,16 +54,18 @@ const HASH_LENGTH := 8
 ## library under res://) are import metadata, not library files; the pack does not hold them.
 const SIDECAR_SUFFIX := ".import"
 
-## The settings file; tests point it elsewhere. The three configuration variables below make
-## PaletteLibrary compare the configuration again on its next read (a CI run on Linux served a
-## scratch world's palette to the next test script, which began in the same process frame).
+## Test seam: tests put a scratch settings file here; the game keeps Paths.SETTINGS_PATH. Setting
+## any of the three configuration variables makes PaletteLibrary compare the configuration again
+## on its next read (a CI run on Linux served a scratch world's palette to the next test script,
+## which began in the same process frame).
 static var settings_path: String = Paths.SETTINGS_PATH:
 	set(value):
 		settings_path = value
 		PaletteLibrary.recheck_configuration()
-## The folders scanned for official and user libraries; tests point them at scratch folders. The
-## user root is the data root's own (Paths.LIBRARIES_DIR: `user://libraries/` in the shipped game,
-## a disposable folder in a GUT run, so a test never sees the real user's libraries).
+## Test seam: tests put scratch folders here. The folders scanned for official and user libraries;
+## the game keeps OFFICIAL_ROOT and the data root's own user root (Paths.LIBRARIES_DIR:
+## `user://libraries/` in the shipped game, a disposable folder in a GUT run, so a test never sees
+## the real user's libraries).
 static var official_root: String = OFFICIAL_ROOT:
 	set(value):
 		official_root = value

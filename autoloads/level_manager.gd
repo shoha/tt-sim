@@ -22,13 +22,12 @@ const AUTOSAVE_FOLDER := "_autosave"
 ## The fields update_meta() edits: change key -> LevelData property.
 const META_FIELDS := {"name": "level_name", "description": "level_description", "author": "author"}
 
-## Root of the saved-level folders: the data root's levels folder (Paths.LEVELS_DIR), read
-## live rather than copied when this script loads. A copy can read Paths before Paths has
-## set its stores (when scripts fail to compile and compile again mid-run), giving "" and
-## making every level path relative: Godot resolves that against the working directory, which
-## --path makes the repo root, so a test level would be written there. Tests point this at a
-## temp directory so no real save
-## is touched (the same pattern as UiPreferences.settings_path).
+## Test seam: tests put a temp directory here so no real save is touched (the same pattern as
+## UiPreferences.settings_path); the game never sets it. Root of the saved-level folders: the data
+## root's levels folder (Paths.LEVELS_DIR), read live rather than copied when this script loads. A
+## copy can read Paths before Paths has set its stores (when scripts fail to compile and compile
+## again mid-run), giving "" and making every level path relative: Godot resolves that against the
+## working directory, which --path makes the repo root, so a test level would be written there.
 static var levels_dir: String:
 	get:
 		return _levels_dir if _levels_dir != "" else Paths.LEVELS_DIR

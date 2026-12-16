@@ -26,7 +26,8 @@ signal busy_changed(busy: bool)
 
 const BUSY_TEXT := "Finish the import that is open first."
 
-## When false, refresh_all() only rescans the folders and leaves the palette alone (tests).
+## Test seam: tests set it false so refresh_all() only rescans the folders and leaves the palette
+## alone. The game keeps it true.
 static var serve_palette: bool = true
 
 ## The open card, or null.

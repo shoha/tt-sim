@@ -83,7 +83,8 @@ const EDITS: Dictionary = {
 	BURN: [["CHAR_TINT = vec3(0.3, 0.24, 0.21);", "CHAR_TINT = vec3(0.36, 0.24, 0.17);"]],
 }
 
-## Whether the Painted look is on (set by LevelEnvironmentManager).
+## Setting mirror: whether the Painted look is on. LevelEnvironmentManager._publish_painted sets it
+## from the effective render style on every environment apply and clears it when a level unloads.
 static var painted := false
 static var _cache: Dictionary = {}
 

@@ -10,7 +10,8 @@ extends RefCounted
 
 const KEY_PLAYED_AT := "played_at"
 
-## The index file. Tests point this at their own file (the ImportSources pattern).
+## Test seam: tests put their own index file here (the ImportSources pattern); the game keeps the
+## one under the data root.
 static var path: String = Paths.library_plays_path()
 
 

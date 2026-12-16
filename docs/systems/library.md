@@ -68,6 +68,12 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
 
 ## Model
 
+- **Switches that stay.** `SurfaceBake.compressor`, default 0 (ask `SurfaceBake.can_compress()`,
+  the `editor` feature): a fallback switch. An exported game has no image compressor and bakes the
+  uncompressed fallback (`fallback_format_of`); tests force compression (1) or the fallback (-1).
+  The library's test seams (`LibraryRegistry` roots and settings path, `LibraryImporter.limits`,
+  `SafeDelete.max_entries`, `SurfaceCache` roots and the like) say so in their doc comments; the
+  game never changes them.
 - **Folder.** `library.json` (format `ttsim-library` 1: id, name, version, contract, ...),
   `assets/catalog.json` (format `ttsim-catalog`: one entry per GLB with id, category, size_class,
   wind_category, dimensions_m, file, node), `biomes/<id>.json` (format `ttsim-biome`: seasons,

@@ -49,7 +49,8 @@ var last_refusal: StringName = &""
 ## What the last paving did: SettlementGround.plan's result without its strokes ({} when nothing
 ## was planned): for the bar's note, the probes and the tests.
 var last_ground: Dictionary = {}
-## False dresses without painting (the A/B switch of the performance probe and of tests).
+## Test seam: the hitches and settlements render probes set it false to time a dressing without
+## its paving (it neither paints nor takes back); the game keeps it true.
 var lays_ground: bool = true
 ## What the last laying of bridges did: VillageBridges.plan's result without its crossings, plus
 ## "laid" (ids) and "taken" (ids taken back); {} when the edit laid none.

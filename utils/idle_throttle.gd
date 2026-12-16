@@ -61,7 +61,8 @@ static var allow_scripted := false
 ## graphics warm-up behind the title, whose threads hand their RenderingServer calls to the main
 ## thread once a frame: at 15 fps its gathering took 8.7 s against 3.4 s uncapped). No cap then.
 static var busy := false
-## For tests: a func() -> bool read in place of the windows' focus (a headless display has none).
+## Test seam: a func() -> bool read in place of the windows' focus (a headless display has none).
+## The game never sets it.
 static var focus_source: Callable = Callable()
 ## Engine.max_fps before the throttle lowered it; -1 while the throttle holds no cap.
 static var _base_fps := -1

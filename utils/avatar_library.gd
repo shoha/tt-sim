@@ -26,8 +26,8 @@ const FORMAT := 1
 const ID_PREFIX := "av_"
 const DEFAULT_NAME := "Avatar"
 
-## Where avatars live; tests point it at a directory of their own and put back
-## Paths.AVATARS_DIR.
+## Test seam: tests put a directory of their own here and put back Paths.AVATARS_DIR, where the
+## game keeps its avatars.
 static var directory: String = Paths.AVATARS_DIR
 static var _events: AvatarLibrary = null
 static var _last_ms := 0

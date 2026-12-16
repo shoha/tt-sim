@@ -63,9 +63,9 @@ const SCULPT := 9
 const RIVER_DRAWN := 18
 const POND_DABS := 19
 
-## The only way a test simulates a missing native library: while true, native_available() is
-## false, so a load takes the read-only fallback and New map is refused. Production never sets
-## it; each test that sets it restores it to false.
+## Fallback switch: the game takes the other side when the native library is missing; tests force
+## it. While true, native_available() is false, so a load takes the read-only fallback and New map
+## is refused. Production never sets it; each test that sets it restores it to false.
 static var native_missing_for_tests := false
 ## TerraDerive instances made by make_derive_grid() since start-up (tests: the missing-library
 ## contract is that a load makes none).

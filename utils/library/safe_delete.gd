@@ -21,7 +21,7 @@ const MARKER := LibraryPaths.MARKER
 const MAX_ENTRIES := 200000
 const MAX_DEPTH := 24
 
-## The entry cap; tests lower it.
+## Test seam: tests lower the entry cap; the game keeps MAX_ENTRIES.
 static var max_entries: int = MAX_ENTRIES
 ## How many entries the delete helpers have removed in this process (for logs and tests).
 static var total_deleted: int = 0

@@ -18,8 +18,8 @@ extends RefCounted
 ## itself stays whole (ImageTexture has no partial update in Godot 4.7; about 0.7 ms on the
 ## 320 ft grid).
 
-## True: every band taken is compared with the whole pack of the same field (the measuring job,
-## tests); `checked` counts them and `mismatches` those that differed.
+## Test seam: tests set it true so every band taken is compared with the whole pack of the same
+## field; `checked` counts them and `mismatches` those that differed. The game leaves it false.
 static var verify := false
 static var checked := 0
 static var mismatches := 0

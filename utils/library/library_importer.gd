@@ -37,9 +37,10 @@ const JUNK_FOLDERS: Array[String] = ["__macosx", ".git", ".github", ".svn", ".hg
 ## The most error lines one answer carries (the rest are counted).
 const MAX_LINES := 12
 
-## The limits, overridable by a test (reset with default_limits()).
+## Test seam: tests lower the limits and reset them with default_limits(), which the game keeps.
 static var limits: Dictionary = default_limits()
-## The incoming folder; empty means under LibraryRegistry.user_root.
+## Test seam: tests put a scratch incoming folder here. Empty (the game) means under
+## LibraryRegistry.user_root.
 static var incoming_override: String = ""
 ## How many quarantine folders the last sweep left because they carry no ownership marker.
 static var last_sweep_skipped: int = 0

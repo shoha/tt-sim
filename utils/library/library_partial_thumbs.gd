@@ -65,7 +65,8 @@ static var stats: Dictionary = {
 ## While an Array: attach() collects the source files it would read here and encodes nothing
 ## (quote_async's first pass).
 static var _collecting: Variant = null
-## The host's budgets (MAX_BYTES and LIBRARY_BYTES; a test lowers them, clear() restores them).
+## Test seam: a test lowers the host's budgets and clear() restores them; the game keeps
+## MAX_BYTES and LIBRARY_BYTES.
 static var byte_cap: int = MAX_BYTES
 static var library_cap: int = LIBRARY_BYTES
 

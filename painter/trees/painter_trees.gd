@@ -151,8 +151,6 @@ var _lod := -99.0
 ## Whether the last retone chose a bare season's shader variants (every slot of a tree is drawn
 ## then; in leaf only its live prefix, d "n_live": PainterTreeBurial).
 var _bare := false
-## False draws every slot in leaf too (the A/B switch of set_live_counts).
-var _live_counts := true
 ## key -> {"key", "pivot", "nodes", "burning", "burn"}: the trees an event holds (take): out of
 ## their cell's nodes, drawn by their own under a pivot the event moves.
 var _held: Dictionary = {}
@@ -953,7 +951,7 @@ func _layer_image(l: int) -> Image:
 func _write_row(row: int) -> void:
 	var e := _rows[row]
 	var r := PainterTreePack.tree_row(
-		e["d"], e["layer"], e["base"], row, e["hue"], e["value"], 0.0, e["moss"], _live_counts
+		e["d"], e["layer"], e["base"], row, e["hue"], e["value"], 0.0, e["moss"]
 	)
 	var w := row * PainterTreePack.TREE_W * 4
 	for k in r.size():
@@ -1013,23 +1011,10 @@ func _bind_tables(row_map: ImageTexture, occ_tex: ImageTexture) -> void:
 	_set_all(&"occ_tex", occ_tex)
 
 
-## The slots of tree data `d` a stroke node runs now: every slot in a bare season (or with
-## live counts off), else the live prefix (the rest are roots the shader's burial test kills).
+## The slots of tree data `d` a stroke node runs now: every slot in a bare season, else the live
+## prefix (the rest are roots the shader's burial test kills).
 func _slot_units(d: Dictionary) -> int:
-	return int(d["n_live"]) if _live_counts and not _bare else int(d["n_slots"])
-
-
-## Draws every slot in leaf too (false), or only the live prefix (true, the shipped state), to
-## compare the two in one run. Rewrites the tree rows' bound and the stroke instances.
-func set_live_counts(on: bool) -> void:
-	if on == _live_counts:
-		return
-	_live_counts = on
-	for row in _rows.size():
-		if int(_rows[row]["layer"]) >= 0:
-			_write_row(row)
-	_flush()
-	_restroke()
+	return int(d["n_slots"]) if _bare else int(d["n_live"])
 
 
 ## Makes the stroke levels' instances of every cell again (the slot counts changed, not the trees).
