@@ -268,7 +268,7 @@ Detail for everything below: [docs/CI.md](docs/CI.md).
 
 ```
 autoloads/                  # Singletons, static class_name scripts, and facade sub-components
-resources/                  # Custom Resource classes (LevelData, TokenState, TokenPlacement, TokenConfig, AssetPack, settings)
+resources/                  # Custom Resource classes (LevelData, TokenState, TokenPlacement, AssetPack, settings)
 scenes/                     # States (incl. states/authoring), board_token, effects, level_editor, terrain, ui
 utils/                      # GlbUtils, SerializationUtils, EnvironmentPresets; map document, library, palette, scatter, terraform
 painter/                    # The painted look: PainterScene, the sheets, painter shaders and baked data (docs/systems/painter.md)

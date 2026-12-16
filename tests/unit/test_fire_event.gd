@@ -545,7 +545,6 @@ func test_a_fire_fits_its_pools() -> void:
 	puffs.emit_flame(Vector3.ZERO, Vector3.UP, 1.0, 2.0, 0.8, FireSweep.FLAME)
 	puffs.emit_ember(Vector3.ZERO, Vector3(0.2, 1.5, 0.0), 0.3, 1.2, FireSweep.EMBER)
 	puffs.emit_crown_flame(Vector3.UP, Vector3.UP * 0.1, 0.4, 0.5, 0.6, FireSweep.FLAME_LATE)
-	puffs.band_flames(true)
 	puffs.step(0.3)
 	assert_false(puffs.is_idle())
 	puffs.step(1.5)
@@ -715,20 +714,3 @@ func test_the_ground_fire() -> void:
 	var here := GroundBurn.lobe_at(Vector2(0.3, 0.7))
 	assert_almost_eq(here, GroundBurn.lobe_at(Vector2(1.3, -0.3)), 0.001)
 	assert_between(here, 0.0, 1.0)
-
-
-func test_the_painted_flame() -> void:
-	var image := FlameAtlas.paint()
-	assert_eq(image.get_size(), Vector2i(FlameAtlas.SIZE.x * FlameAtlas.FRAMES, FlameAtlas.SIZE.y))
-	for frame in FlameAtlas.FRAMES:
-		var x0 := frame * FlameAtlas.SIZE.x
-		var middle := x0 + int(FlameAtlas.SIZE.x * 0.5)
-		# The foot of the middle tongue is covered and hot; the frame's corners are bare.
-		var foot := image.get_pixel(middle, FlameAtlas.SIZE.y - int(FlameAtlas.SIZE.y / 6.0))
-		assert_gt(foot.g, 0.9, "the flame covers its foot (frame %d)" % frame)
-		assert_gt(foot.r, 0.9, "its core burns there")
-		assert_lt(image.get_pixel(x0, 0).g, 0.05, "the top corner is bare")
-		assert_lt(image.get_pixel(x0, FlameAtlas.SIZE.y - 1).g, 0.05, "the foot's corner is bare")
-		# Three bands: near the rim's edge the heat is the rim's alone.
-		var edge_heat := image.get_pixel(middle, 4).r
-		assert_lt(edge_heat, 0.6, "a tip burns at the rim's or amber's heat, not the core's")

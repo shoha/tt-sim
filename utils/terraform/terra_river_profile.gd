@@ -9,16 +9,19 @@ extends RefCounted
 ##
 ## Every drawn river the native derive solves is this model, and every fall it finds is a snapped
 ## fall (decided whole in one derive: its brink, run and pool are a template the later stroke does
-## not move), on every peer alike since both are the native library's. The GDScript fallback,
-## used only where the library is missing, solves drawn rivers by the reach model.
+## not move), on every peer alike since both are the native library's. There is no GDScript
+## derive: without the native library a map has no terrain session and no drawn river is solved
+## (TerraCore.native_available()). The reach model (native/src/terra_water.cpp) solves only the
+## generators' rivers (kind 4).
 
 ## The foam a full pool carries at its center (the field's energy, 0..1).
 const POOL_WHITE := 0.95
 
 
-## Whether drawn rivers take this model and its snapped falls: wherever the native derive is
-## present. A snapped fall is decided whole in the derive, so its picture pours in over time
-## (PainterFallLanding) as the reach model's does.
+## Whether drawn rivers take this model and its snapped falls: true wherever the native class
+## exists, so true wherever a terrain session can run; false only where the library is missing
+## and no derive runs at all. A snapped fall is decided whole in the derive, so its picture pours
+## in over time (PainterFallLanding) as a reach model fall does.
 static func active() -> bool:
 	return ClassDB.class_exists(TerraCore.CLASS_NAME)
 

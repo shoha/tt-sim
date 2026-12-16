@@ -3,8 +3,10 @@ extends RefCounted
 
 ## The pure rules behind authoring's sculpt operations on MapDocument.heights: how far one
 ## exposure raises or lowers a sample, how smoothing and flattening pull it toward a goal,
-## and the steep profile a tier step uses. HeightStroke applies them over a brush capsule;
-## the Sculpt tool picks the operation and its target. Every function is pure.
+## and the steep profile a tier step uses. The terrain core's sculpt kinds apply them over a
+## brush capsule, held to the test oracle HeightStroke (tests/unit/height_stroke.gd), which
+## applies them the same way; the Sculpt tool picks the operation and its target. Every
+## function is pure.
 ##
 ## Weights. A sample's weight is MaskBrush.falloff(distance / radius), (1 - t^2)^2, the same
 ## soft profile the mask brushes use, so a raised hill has no crease at its rim.
@@ -43,7 +45,7 @@ extends RefCounted
 ## flatten and tier approach their goal by MaskBrush.amount() = 1 - exp(-rate * weight *
 ## seconds) of the remaining way: frame-rate independent, and they never overshoot (a tier
 ## at full weight, so it rises in a fraction of a second and snaps onto its goal within
-## TIER_SNAP_M; HeightStroke.complete() finishes it when the stroke ends).
+## TIER_SNAP_M; the oracle's HeightStroke.complete() finishes it when its stroke ends).
 ##
 ## Limits. Every result is clamped to +-MapDocument.MAX_ABS_HEIGHT_M, the range the
 ## document reader accepts, so a sculpted map always saves and loads.

@@ -397,16 +397,8 @@ clear sky", `PlayWords.time_words`): the GM's opens the Visuals drawer under it 
 goes with it), a player's is state ("Set by Hana" on its tooltip); the compass stands under it
 (`CameraCompass.SHELF_GROUP`). Bottom center Tokens (GM: the Add token browser), Measure (its keys
 on its tooltip), Settings and Events (GM: the Visuals drawer on its Events pane); bottom right
-Leave (the pause sheet). Words live in `PlayWords` (format strings, no concatenation). The section
-below describes the retired drawer, whose file stays until its tests move to the plates.
-
-`TokenRoster` (`scenes/states/playing/token_roster.gd`, a `DrawerContainer` in rail mode on the
-left edge, 304 px wide: a list, not a pane, so with its 60 px rail it ends left of the board
-center of a 914 px canvas) is the HUD's way to find a token. The rail item (a chess piece, a 44 px
-target, the word "Tokens" under it, tooltip "Tokens (T)") shows while a map is on the table, for
-the GM and for players; T opens and closes it when nothing else takes the key (the room drawer's
-rules; the hint bar's `T Tokens` chip says so). The room drawer's handle moved down to 112 px to
-make room, and opening one of the two closes the other.
+Leave (the pause sheet). Words live in `PlayWords` (format strings, no concatenation). The rules
+the plates' rows follow and the board marker are below.
 
 - Rows come from `TokenRosterModel.rows()` (pure, tested): a player sees only tokens the GM has
   not hidden (G14) and finds the ones they control first under a "Yours" label; the GM sees every
@@ -415,39 +407,24 @@ make room, and opening one of the two closes the other.
   the second ("Goblin", "Goblin 2": the row's `display_name`; a number a token already wears is
   skipped) so a GM with three of one monster can tell the rows apart; the number is by the stable
   name-then-id order, and a player's numbering counts only the tokens they may see.
-- A row is 64 px: a selection strip (`CardStrip`, `CardStripSelected` with the on-selected text
-  roles), a transparent Ghost button over it for hover, focus and the press, and over both the
-  token's portrait (40 px, the picture its map pin wears, `TokenPictures`: the HUD's own
-  `TokenPortraits` atlas made by the same rules, the `chess` icon until it is ready), its name,
-  its health in words ("HP 12/40", "Down") and a 4 px bar. The bar's variants
-  (`ProgressSuccess`, `ProgressDanger`) carry a `background`: a solid inset pill rimmed 1 px in
-  the soft text role (3.7:1 on the picked row's lake, 9:1 on the plum glass; the first
-  translucent track measured 1.2:1 on the lake), content margins 0 so the fill covers the rim.
-  A test holds both contrasts. The bar turns to the danger role at 40% of the maximum or
-  under, and the words say it (C7). The HUD's portrait is the middle `TokenPictures.CROP` (78%)
-  of the pin's picture, and the board marker's pin fills its inner disc with it (a textured
-  circle).
-- A press selects the row, centers the camera on the token (`GameMap.focus_camera_on`, the double
-  click's path), pulses its glow for `PULSE_S` and scrolls the list to the row. The foot card
-  holds only Find on map (center and pulse again) and Actions (opens the token's own menu beside
-  the drawer): the name and health are in the row, not repeated under it. With nothing picked
-  both stand disabled under "Pick a token"; with no tokens the card and its divider are hidden.
-  The list's scroll bar is a `ScrollBarFade` (the handle alone, on hover; UI_TASTE 2026-10-10). A list longer than the
-  drawer shows "More below" (an arrow and a caption) until it is scrolled to its end.
-- **The board marker** (`TokenFocusMarker`, a full-rect `Control` under the drawer, drawn in
+- Health in words ("HP 12/40", "Down", `TokenRosterModel.status_text`) turns to the danger
+  role at 40% of the maximum or under (C7). The `ProgressSuccess` and `ProgressDanger` bar
+  variations carry a `background`: a solid inset pill rimmed 1 px in the soft text role (3.7:1 on
+  a picked row's lake, 9:1 on the plum glass; a translucent track measured 1.2:1 on the lake),
+  content margins 0 so the fill covers the rim; a test holds both contrasts. The HUD's portrait
+  is the middle `TokenPictures.CROP` (78%) of the pin's picture, and the board marker's pin
+  fills its inner disc with it (a textured circle).
+- **The board marker** (`TokenFocusMarker`, a full-rect `Control` over the board, drawn in
   canvas units from the world camera's projection): the picked token, and a token whose row is
   hovered or focused, get a chalk ring on the ground (an ink band 8 px under a 3.5 px chalk line,
   3:1 against any board) and a pin (a 44 px ink-outlined chalk disc holding the portrait, a tail
   to the token's top). It is drawn in front of the world, so a tree or a wall cannot hide it, and
   whatever the Token pins setting says, because the player just asked where the token is; a token
   off screen keeps its pin held at the nearest edge. A new pick adds a 0.7 s ping (a widening
-  ring; Reduce motion drops it); closing the drawer clears the pick. It lies beside the amber
+  ring; Reduce motion drops it). It lies beside the amber
   glow of `add_highlight`, which stays. `TokenMarkers` and `scenes/board_token/` are untouched:
   the pin is the HUD's own drawing, not the map pin held on (the marker host has no pinned-id
   API; that would be a smaller change there if the owner prefers one pin).
-- The list is read again every `REFRESH_S` while the drawer is open and not while closed. The
-  GM's Add token is the one button at the bottom right (the drawer header's copy was dropped).
-- Probe handles: `pick_row(index)`, `row_count()`, `row_node(id)`, `focus_marker`.
 
 ## Input Hints
 

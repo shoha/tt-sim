@@ -62,7 +62,7 @@ func _init() -> void:
 	summary = "Shape the ground."
 	icon = "mountain"
 	brush_mode = SculptBrush
-	shortcut = KEY_T  # T for terrain (the token roster's T is the play state's)
+	shortcut = KEY_T  # T for terrain
 	contexts = AUTHORING | PLAY
 	unavailable_tooltip = UNAVAILABLE_TOOLTIP
 	edits_ground = true

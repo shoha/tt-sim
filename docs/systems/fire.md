@@ -377,8 +377,8 @@ document; nothing is synced. [../ARCHITECTURE.md](../ARCHITECTURE.md) "Drag Rule
   and the scatter runs out of shader instance variables. Compatibility is not a supported fire
   renderer yet (docs/MAP_AUTHORING.md open work); card fire-prod-c7 takes the verdict captures.
 - **The event fire** (Start a fire: `IgniteMode`, `TerrainEvents._burn`, `FireSweep`) is
-  untouched by the port and keeps its own look: `EventPuffs`' banded tongues (`band_flames`, the
-  `FlameAtlas` flipbook its other branch) on the ground ring and the crowns,
+  untouched by the port and keeps its own look: `EventPuffs`' banded tongues on the ground ring and
+  the crowns,
   `event_puff.gdshader`, `GroundBurn` (`ground_burn.gdshader`, on `fire_glow_noise.gdshaderinc`'s
   noise), `SmokePuffs` (`fire_smoke.gdshader`) and `wind_foliage_burn`, the rest on
   `fire_noise.gdshaderinc`. It writes the burnt biome and the ash, never `fire_mask`, so it shares

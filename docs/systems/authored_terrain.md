@@ -60,7 +60,7 @@ Conventions on 2026-10-09).
 | `utils/terrain_rules.gd` | `TerrainRules` | The self-dressing rules; `compose_paint`, `PAINT_CLIFF_YIELD` |
 | `utils/ground_accents.gd` | `GroundAccents` | Broad patches of each biome's `ground_accents` |
 | `utils/scatter_ground.gd` | `ScatterGround` | The same rules for the plants |
-| `utils/height_stroke.gd`, `utils/height_brush.gd` | `HeightStroke`, `HeightBrush` | The sculpt rules (`HeightBrush`, read by the core's sculpt kinds); `HeightStroke` is the reference stroke the core's kinds are tested against |
+| `utils/height_brush.gd`, `tests/unit/height_stroke.gd` | `HeightBrush`, `HeightStroke` | The sculpt rules (`HeightBrush`, read by the core's sculpt kinds); `HeightStroke` is the test oracle, the reference stroke the core's kinds are tested against (tests only) |
 | `utils/ground_snap.gd` | `GroundSnap` | Plants and props follow the ground |
 | `utils/scatter_rows.gd` | `ScatterRows` | `row_keys` |
 | `scenes/terrain/ground_look_bake.gd` | `GroundLookBake` | The ground look's owner (child of `AuthoredTerrain`, made only when a biome of the map carries a `ground_look`): one bake per looked biome, the ground's and skirt's look tables, the grass's tuft uniforms, the sun |

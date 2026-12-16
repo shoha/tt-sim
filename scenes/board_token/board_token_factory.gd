@@ -43,7 +43,8 @@ class ModelComponents:
 
 ## Create a BoardToken from a model scene (Node3D)
 ## This is the main entry point for runtime token creation
-## @param config: Optional TokenConfig resource for customization
+## @param config: Optional Resource with the token's fields (animation_tree_scene, token_name,
+## is_player_controlled, max_health); every caller passes none
 static func create_from_scene(model_scene: Node3D, config: Resource = null) -> BoardToken:
 	var components = _extract_model_components(model_scene)
 	if not components:
@@ -271,7 +272,7 @@ static func _build_selection_glow(collision_shape: CollisionShape3D) -> Selectio
 	return glow
 
 
-## Apply TokenConfig properties to a BoardToken instance
+## Apply a config Resource's token fields to a BoardToken instance
 static func _apply_config(token: BoardToken, config: Resource) -> void:
 	if config.token_name:
 		token.token_name = config.token_name

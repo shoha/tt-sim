@@ -532,7 +532,7 @@ now automated: `tests/net/steam_authored_parity.tscn` (two accounts on one machi
 plank bridge, an arch, a ford, a deep pond, the river past both edges; job
 `nettest_parity_build`, into the host's test data root, never the real library), downloads
 its `map.ttmap` to the client over real Steam, and compares `MapFingerprint`
-(`utils/map_fingerprint.gd`) on both peers: every key matched in three runs, a deck token and
+(`tests/unit/map_fingerprint.gd`) on both peers: every key matched in three runs, a deck token and
 a wading token matched to the millimeter, and the wading token showed the submerged ring on
 the client. (A ford is 0.17 m deep, so a token on it is correctly not submerged.) Host and
 client captures matched. Since 2026-10-10 the tokens are avatars, whose ring follows the
@@ -542,8 +542,8 @@ Fire after the production port (round 6 of the reference fit, branch fire-sim, c
 fire-prod-c1 to c7; `systems/fire.md`). Busyness is fine for now (user, 2026-10-17); open for
 later passes, none blocking the port:
 
-- The event fire (Start a fire) still has today's look: EventPuffs' banded tongues and
-  `FlameAtlas` cards, the smoke crowns and the scorch, beside the new persistent fire. A
+- The event fire (Start a fire) still has today's look: EventPuffs' banded tongues, the
+  smoke crowns and the scorch, beside the new persistent fire. A
   follow-up card would bring it into the book's family.
 - Broad-lobe drawings and a calmer default zoom: the far form still reads busy at home.
 - Dimmer pool-edge arcs: a few thin red crescents at pool rims (round 6's crack and lobe fringe,

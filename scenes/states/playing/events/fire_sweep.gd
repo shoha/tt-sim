@@ -467,14 +467,13 @@ func _burns() -> bool:
 	return true
 
 
-## The fire's two pools (see the header), its flames banded; a path's sized for its trees.
+## The fire's two pools (see the header); a path's sized for its trees.
 func _make_puffs() -> void:
 	var on_path := not _path.is_empty()
 	_smoke = SmokePuffs.new(PATH_SMOKE_POOL if on_path else SMOKE_POOL)
 	_flames = EventPuffs.new(PATH_FLAME_POOL if on_path else FLAME_POOL, FLAME_PRIORITY)
 	add_child(_smoke)
 	add_child(_flames)
-	_flames.band_flames(true)
 	_puffs = _flames
 
 
