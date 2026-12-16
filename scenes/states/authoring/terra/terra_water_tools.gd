@@ -1,27 +1,28 @@
 class_name TerraWaterTools
 extends RefCounted
 ## The Water tool on terrain primitives (docs/systems/terraform.md "Tools"): with the
-## terraforming core active, a river release, a pond stroke and a water erase
-## are each one TerraEditor gesture of river (kind 4) and pond (kind 5) edits, and the derive does
-## the rest: levels found from the press (the drawn order is the flow: drawn up into high ground the
-## bed is carved through it, drawn down off it the river falls), ends joined at the receiver's
-## level, falls of FALL_MIN or more and riffles under it, a gap under GAP_M between two raised
-## grounds filled. The bridge writes the derived water and WaterEditor.land_external dresses it (wet
+## terraforming core active, a river release, a pond stroke and a water erase are each one
+## TerraEditor gesture of water primitive edits: a river is one `add` of a drawn river (kind 18),
+## a pond adds or extends a dabbed pond (kind 19) or extends a generator's outline pond (kind 5),
+## and an erase trims or removes any water primitive (TerraCore.is_water). The derive does the
+## rest, and the bridge writes the derived water and WaterEditor.land_external dresses it (wet
 ## dressing, AuthoredWater, wet rocks, the crossing follow, regrowth); its record becomes the
 ## gesture's water side (TerraEditor._land keeps it, undo and redo apply its props rows).
 ## Part of TerraEditor (`TerraEditor.water_tools`), split out by tool.
 ##
 ## River. The drawn line (WaterBrush: smoothed, through_rises) in map XZ, one `add` of a drawn
 ## river (kind 18: [width, depth, flow, x, z...], drawn_river_data(); the drawn order is the flow)
-## with the brush's width and the tile's depth (WaterBody.DEPTH_M): the derive
-## conditions the line itself (within half a half-width) and builds its reaches from the pressed end
-## by the generators' grammar (kind 4's falls, chutes and riffles), so a live build can hold
-## it. Points past the map edge are kept: the bridge makes them
-## the course into the haze (`beyond`). Before the add, the caps: the reaches the derive could make
-## of it (reach_bound()) must fit MapDocument.MAX_RIVERS beside the document's rivers, since the
-## bridge refuses a whole set over a cap and would leave the water as it was. The release's hints
-## (last_hints, which the Water tool toasts) are WaterPorts' end decisions at its ends
-## (end_hints()).
+## with the brush's width and the tile's depth (WaterBody.DEPTH_M). The native derive solves it as
+## one continuous profile of its stroke (native/src/terra_river_profile.cpp, TerraRiverProfile on
+## the painted side): the line smoothed along its arc, the water level the running minimum of the
+## ground under it (drawn up into high ground the bed is carved through it, drawn down off it the
+## river falls), and falls that grow in by weight with their plunge pools, so a held stroke changes
+## the water continuously and a live build can hold it. Points past the map edge are kept: the
+## bridge makes them the course into the haze (`beyond`). Before the add, the caps: an upper bound
+## on the river records the line could make (reach_bound(), by the flat-reach rule) must fit
+## MapDocument.MAX_RIVERS beside the document's rivers, since the bridge refuses a whole set
+## over a cap and would leave the water as it was. The release's hints (last_hints, which the
+## Water tool toasts) are WaterPorts' end decisions at its ends (end_hints()).
 ##
 ## Pond. The stroke's capsules are the pond: a press inside a dabbed pond
 ## (kind 19), or a stroke that touches one, appends its dabs to it (it keeps its depth); else one
