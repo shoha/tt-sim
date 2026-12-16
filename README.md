@@ -97,9 +97,7 @@ godot --headless --path <repo> --script res://tools/gut_shards.gd
 The second line is a compile check of every script. The third runs the whole suite split across
 processes (`tools/gut_shards.gd`, several minutes); it prints one line per shard, every failure and
 the totals, and keeps each shard's log under `user://gut_shards/`. Every GUT run prints one
-harmless `SCRIPT ERROR` from `addons/gut/gut_loader.gd`. A sixth config,
-`tests/.gutconfig_terra_off.json`, runs the suite with the terraforming core switched off
-(`docs/systems/terraform.md` "Tests").
+harmless `SCRIPT ERROR` from `addons/gut/gut_loader.gd`.
 
 ## Check the running game
 

@@ -19,14 +19,13 @@
 - Release route for water strokes (`TerraWaterTools`): built on release, not under the pen. Taken
   when `AuthoringEditor.create` is called with `spread_presses` false, which sets
   `TerraWaterLive.on` false: the play side's editor (`LiveEdits`) and most tests.
-- No session (a map without a terrain section, or no native library at its version; tested in
-  `MapSourceLoader.add_terra_session` with `TerraCore.enabled()` and
-  `TerraCore.native_available()`): the map loads, draws (chunks, `AuthoredWater` from the
+- No session, for exactly two reasons: a map saved without a terrain section, or no native
+  library at its version (`TerraCore.native_available()`, tested in
+  `MapSourceLoader.add_terra_session`): the map loads, draws (chunks, `AuthoredWater` from the
   document's bodies) and plays from its saved arrays, read-only for its ground and water. Every
   ground and water press is refused by `TerraEditor.refusal()`: Sculpt, Paint, Path, River, Pond,
   water erase, wall pads and a village's paving. Its reasons: `NO_SECTION` (a map saved without a
-  section, whatever the core's state), `NO_CORE` (a section map whose library is missing),
-  `SWITCH_OFF` (a section map with the switch off). Biome, Place, Fire and the Build tools still
+  section, whatever the core's state), `NO_CORE` (a section map whose library is missing). Biome, Place, Fire and the Build tools still
   work; a wall on a map without a section stands without a pad. A Blender map's dressing
   (`has_base_map`) has no ground or water tool at all (`can_sculpt()`, `WaterTool.works_on`), so
   `refusal()` answers "" there.
@@ -45,19 +44,16 @@
 - The document-editing branches behind `TerraEditor.active()` (`WaterEditor`, `HeightStroke`,
   `SurfaceStroke` writes) are unreachable from a tool press; their code stays until it is removed.
 - New map needs the core: the New map card refuses Generate with `NewMapCard.NO_CORE` while the
-  library is missing or the switch is off. The biome designer's proving ground is still built
+  library is missing. The biome designer's proving ground is still built
   without a section (`ProvingGround.build`, `StartingLandform`) and edits no ground.
 
 **Switches that stay**
 
 | Name | Default | Set by | Other side |
 |---|---|---|---|
-| `TerraCore.enabled()` (project setting `tt_sim/terrain/core`, `SWITCH_DEFAULT`) | on | the project setting; tests through `switch_override` | no session: the read-only fallback above, and no new map |
+| `TerraCore.native_missing_for_tests` (test seam) | false; production never sets it | a test that simulates a missing native library, restored by that test | `native_available()` is false: the no-session fallback above, and no new map |
 | `TerraEditor.sectionless_edits_for_tests` | false in the game; true in every GUT script (`tests/gut_pre_run.gd`) | the GUT pre-run hook; `test_terra_editor.gd` and `test_old_map_tools.gd` clear it | a map without a section takes the document-editing routes, so their tests run while that code exists; it goes with that code |
 | `AuthoringEditor.create(..., spread_presses)` (sets `TerraWaterLive.on`, `defer`, `TerraWaterTools.use_worker`, `TerraSculpt.defer_end`) | true from `AuthoringController` | the caller | the release route, all work in the release frame |
-
-The GUT config `tests/.gutconfig_terra_off.json` (pre-run hook `tests/gut_pre_run_terra_off.gd`)
-runs the suite with the core off ("Tests").
 
 **Not current:** the opening paragraphs below ("Phase 1 lands the core beside today's path";
 "nothing in the game calls it yet") describe the first phase; the core runs in the game as above.
@@ -109,7 +105,7 @@ a pond's level re-solves after Ctrl; Terrace, Soften and the graded Path are new
 | `native/src/terra_fields.cpp` | stages 5 and 6: slope, capped distances, the look field, the ground rules |
 | `native/src/terra_consolidate.cpp` | `TerraDerive.consolidate(ids)`: a run of sculpt primitives folded into sculpt rasters (see "Sculpt kinds and folding") |
 | `native/src/terra_derive.{h,cpp}` | the GDCLASS `TerraDerive`: setup, primitives and their seeds, rules, the stage loop, the three solves and the rect bodies' dispatch, queries, digests |
-| `utils/terraform/terra_core.gd` | `TerraCore`: `native_available()`, `NATIVE_VERSION`, the built-in kind ids, `grid_for(doc)`, `make_derive(doc)`, `load_rules()`, `enabled()` (the switch: `tt_sim/terrain/core`, default on, `SWITCH_DEFAULT`; `switch_override` for tests) |
+| `utils/terraform/terra_core.gd` | `TerraCore`: `native_available()`, `NATIVE_VERSION`, the built-in kind ids, `grid_for(doc)`, `make_derive(doc)`, `load_rules()`, `native_missing_for_tests` (the test seam that simulates a missing library) |
 | `utils/terraform/terra_cache.gd` | `TerraCache`: the derived record (`terrain/derived.bin`, digests only): `make_record`, `prepare`, `derive_for`, `check`, `derive_and_check`, `encode` / `decode` |
 | `utils/terraform/terra_session.gd` | `TerraSession`, a Node: the core attached to a loaded map (see "The session") |
 | `utils/terraform/terra_bridge.gd` | `TerraBridge`: the session's derived ground and water written into `MapDocument.heights`, `water_bodies` and `pond_mask` (see "The bridge"); `seed_new_map` |
@@ -566,11 +562,9 @@ Card terraform-p1-session (2026-11-22). `TerraSession` (`utils/terraform/terra_s
 named `TerraSession` under the map root) is the core attached to a loaded map. Nothing reads it in
 phase 1; phase 2's first card writes its derived heights into `MapDocument` (the S4 bridge).
 
-- **The switch.** `TerraCore.enabled()` reads the project setting `tt_sim/terrain/core` (default
-  true, `TerraCore.SWITCH_DEFAULT`, since card terraform-flip, 2026-11-30; false until then; a project
-  that sets it false runs the off path; `TerraCore.switch_override` forces it in tests). `MapSourceLoader.add_terra_session(root,
+- **The attach.** `MapSourceLoader.add_terra_session(root,
   doc)` is called from `_create_authored_root_async` right after the root shell is made, and adds a
-  session only when the document has a terrain section, the switch is on and the library is built.
+  session only when the document has a terrain section and the library is built.
   Play and authoring open authored maps through that one function (`AuthoringController` and
   `LevelPlayLoader` both call `build_async` / `load_async`). The loader finds the terraform scripts by
   path, so a map without a section never loads them and the start-up script graph is unchanged.
@@ -1246,10 +1240,8 @@ rects go to the editor's height queue.
   (`settle_async`). A structure build reads `StructureGeometry.ground_snapshot`, whose heights and
   pond mask are duplicated: a packed array assigned in GDScript is the same array, and
   `TerraBridge.land` writes `doc.heights` in place (the out-of-bounds read in `WaterGeometry.ground_at`
-  that kept structures waiting). Tests: `test_terra_noblock_presses` (on), `test_noblock_presses_off`
-  (off, plus the snapshot race). Still waiting while off: the Wall tool's edits and a street split
-  (`WallEditor._change` through `prepare_gesture`), a water edit pressed while the previous one computes
-  (`WaterEditor` 480, 920), and a peer's late-join catch-up (`LiveEditCodec.Queue.drain`, deliberate).
+  that kept structures waiting). Test: `test_terra_noblock_presses`. A peer's late-join catch-up still waits
+  (`LiveEditCodec.Queue.drain`, deliberate).
 - **Peers.** `LiveEditCodec` kind `"terra"`: `args = [the side's edits (its edits, or for an undo its
   inverse), the ground record's side, TerraDoc.digest after it, its CHECKED digests]`, from
   `op_of` on `TerraEditor.redo_gesture` / `undo_gesture`. The host's digests ride in the op itself:
@@ -1260,9 +1252,9 @@ rects go to the editor's height queue.
   ops only, ids in 1..`MAX_ID`, finite floats within the caps, each added or inserted primitive against
   `TerraKinds.problem` (loaded by path: the reader is on the start-up graph), no reserved flag, digests
   as 64 hex digits and a short name table; a map without a terrain section refuses both kinds.
-- **The refusal.** With the switch off on a map with a terrain section (or the core on but not built),
-  `refusal()` refuses Sculpt, River, Pond, Paint and Wall with a toast naming the switch
-  (`SWITCH_OFF`), and nothing changes (`test_switch_off_refuses_every_ground_tool_and_changes_nothing`:
+- **The refusal.** On a map with a terrain section whose native library is missing,
+  `refusal()` refuses Sculpt, River, Pond, Paint and Wall with `NO_CORE`, and nothing changes
+  (`test_without_the_library_every_ground_tool_is_refused_and_nothing_changes`:
   the fingerprint before and after are equal, no entry, no derive). A map without a section refuses
   the same presses with `NO_SECTION`, lets a wall stand without a pad, and lays no paving
   (`test_without_a_section_the_ground_and_water_are_read_only`); before any press its rail offers no
@@ -1462,13 +1454,8 @@ treats as a failure.
 
 `tests/unit/terra_corpus.gd` (`TerraCorpus`) is the spike's test scene placed on a map document's
 frame; `tests/unit/terra_rig.gd` (`TerraRig`) loads it through `MapSourceLoader` with an editor over it.
-The gate's default run has the core on (the switch's default since terraform-flip, and CI's). Every
-card that touches the terrain path also runs the gate once with the switch off, until phase 7 removes
-the off path: `godot --headless --path <checkout> --script res://tools/gut_shards.gd --
--gconfig=tests/.gutconfig_terra_off.json` (its pre-run hook, `tests/gut_pre_run_terra_off.gd`, sets
-`tt_sim/terrain/core` false in memory and the engine meta `gut_terra_off`, so every test that leaves
-`switch_override` null runs on the off path; until the flip this leg was `.gutconfig_terra_on.json`,
-the switch on). CI runs only the default. `.github/native/parity.sh` runs `test_terra_golden` on every platform CI builds, debug and
+The core has no off switch: every test runs with it, and a test of the missing-library fallback
+sets `TerraCore.native_missing_for_tests` and restores it. `.github/native/parity.sh` runs `test_terra_golden` on every platform CI builds, debug and
 release, and fails if it is pending or does not report its matched digests. A platform that
 disagrees is a bug in `terra_math.h`, never in the fixture. A deliberate change to the derive (a
 stage, a constant, the ground rules) regenerates the fixture: the failing test prints the new
