@@ -2,7 +2,7 @@
 
 Kept for re-measuring map size limits, not live tooling: nothing in the game or the test suite
 uses it. Findings are recorded in `docs/ARCHITECTURE.md`, "Map document (map.ttmap)", the
-**Size** bullet (measured 2026-10-09), and in `docs/PERFORMANCE.md`, "Map size sweep
+**Size** bullet (measured 2026-10-09), and in `docs/history/performance_log.md`, "Map size sweep
 (2026-10-09)". The 2026-10-09 jobs and `measure.gd` were written for map format 1 to 3, whose
 rows were JSON (`scatter.json`, `props.json`); format 4 (2026-11-09, card mapformat) stores them
 as the binary `scatter.bin` and `props.bin` (`MapRowsCodec`), which replaced the prototype layout

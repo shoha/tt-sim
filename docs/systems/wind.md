@@ -568,7 +568,7 @@ Deviations and what was learned:
    share vertex positions but not normals, and a normal-driven flutter splits them. Directions
    come from the wind and the up axis only.
 6. **Wind sampling is every 0.1 s**, not every frame: per frame it cost 5.5 us a mill and 7.4 us a
-   vane, sampled it costs 2.8 and 2.7 us (see PERFORMANCE.md "Wind").
+   vane, sampled it costs 2.8 and 2.7 us (see docs/history/performance_log.md "Wind").
 7. The structure's transform is the identity (`AuthoredStructures` sits at the map origin), so the
    cloth shader moves vertices in object space with a world-space wind; a rotated host would need the
    model matrix's inverse.

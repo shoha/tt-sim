@@ -70,7 +70,7 @@ drawer, Water; "Brushes and gestures").
 | `utils/water_mesh_builder.gd` | `WaterMeshBuilder` | Pure: the merged surface mesh, `sample_owners`, cascades, zone tiles, `snapshot` |
 | `scenes/terrain/authored_water.gd` | `AuthoredWater` | The node under the map root: mesh, surface bodies, zones, `refresh_map()`, the shared fall material |
 | `utils/water_field.gd` | `WaterField` | One water height per sample derived from the document's bodies ([water_field.md](water_field.md)) |
-| `painter/painter_water_field.gd` | `PainterWaterField` | The Painted look's water surface: one field drawn as one mesh, from a `WaterField` or the derive's `TerraWaterField` ([painter.md](painter.md) "Water") |
+| `painter/painter_water_field.gd` | `PainterWaterField` | The Painted look's water surface: one field drawn as one mesh, from a `WaterField` or the derive's `TerraWaterField` ([painter_log.md](../history/painter_log.md) "Water") |
 | `scenes/terrain/water_grid.gd` | `WaterGrid` | A live Water stroke's water, drawn from the derive's tiles while the painted field catches up |
 | `utils/terraform/terra_water_bodies.gd` | `TerraWaterBodies` | The water to play on (collision and zones) from the derive's water level, on a terrain-section map |
 | `utils/water_ports.gd` | `WaterPorts` | Pure: a stroke end's snap or flag near other water, the river and pond graph, the document's hydrology audit, the dig-aware re-fit |
@@ -231,7 +231,7 @@ maps.
   freeing the old carrier freed the generated shader the carriers share, and the new one built
   it again. One carrier is kept for the session and warmed as the Water tool opens
   (`warm_flow_carrier`, 2026-10-05), and the swap is 5-10 ms on the `_p6_perf_` map
-  (`last_swap_parts` splits it; `PERFORMANCE.md` "Erase frame and the stroke's patch").
+  (`last_swap_parts` splits it; `docs/history/performance_log.md` "Erase frame and the stroke's patch").
 - **Dressed maps (GLB plus a document with water):** both kinds of mesh share the one water
   material. The flow map comes from the authored mesh whenever it carries one (the document
   has a river), whatever its size; the GLB's planes then render still water. The author drew
@@ -374,7 +374,7 @@ water under it, `WaterBrush.FULL` for a map at its water cap).
   later frame (the field, the ground's texture, the surface's refresh), and the stroke's rock
   keeping and regeneration, which read the dressing, run as `then` once it lands;
   `finish_height_work()` lands it at once. In the running game a sculpt release by a river went
-  from 118-119 ms to 28-30 ms worst frame (`docs/PERFORMANCE.md` "Water tool").
+  from 118-119 ms to 28-30 ms worst frame (`docs/history/performance_log.md` "Water tool").
 - **Rivers** are planned by the terrain core ("Planning a drawn river"): flat reaches, each a
   river body with its own id; no channel is narrower than `WaterCarve.min_half_width()` of its
   depth class (ankle 0.44 m, waist 1.33 m, deep 2.96 m).
@@ -684,7 +684,7 @@ tokens past the edge. The probe that chose the rendering is P6-0
   probe `probes/p6.gd`: every exit at home, zoom 20 and zoom 8, fog and sky backdrops, the
   patch, ribbon and skirt hidden in turn); captures and verdicts are indexed in
   [../MAP_AUTHORING.md](../MAP_AUTHORING.md) "Verification status".
-- **Performance** ([../PERFORMANCE.md](../PERFORMANCE.md)): "Water flow map (2026-09-23)",
+- **Performance** ([../history/performance_log.md](../history/performance_log.md)): "Water flow map (2026-09-23)",
   "Authored water surface (2026-09-27, P4-2)", "Water tool: carve on a worker (2026-09-27,
   P4-4)", "In-game authoring phase 4 (water): pinned performance pass (2026-09-27)" and "Phase
   6 (rivers past the map edge): pinned performance pass (2026-10-05)" (jobs `p6_perf_build`,
@@ -754,7 +754,7 @@ on still water) instead of `shaders/water.gdshader`; `PainterWater` swaps the sh
 Classic's back. Everything above (the surface, the flow map, the disturbance points, the skirt, the
 Motion keys) keeps its names and its meaning: the painted shader declares the same uniforms, and the
 shared material keeps its parameters across the swap. Classic's shader is unchanged. Details and cost:
-[painter.md](painter.md) "Water".
+[painter_log.md](../history/painter_log.md) "Water".
 
 **The painted body** (card water-painted-body, 2026-11-29; owner, board item 51: "Round 3 is better:
 use it"). Still water on the field reads as a painted body sitting in the ground, not a sheet with a
@@ -856,7 +856,7 @@ differ, the bullets below are the second card's.
   was read on `atan(to_point.y, to_point.x)`, which wraps on the token's -x axis, so every arc
   crossing that line ended square on it. The noise is now read round a circle (the direction
   times 1.7). Since card painter-water-rings the arcs of nearby tokens are drawn once, on the
-  smooth minimum of their distances (`ABL_RINGSTACK` puts each token's own rings back; painter.md
+  smooth minimum of their distances (`ABL_RINGSTACK` puts each token's own rings back; docs/history/painter_log.md
   Water "Tokens"), and the gap noise reads the weighted mean direction, unnormalized, so it stays
   continuous through the saddle between two tokens.
 - *The pool floor's rim* (`ABL_POOLRULED`). The mark the first card's item 2 meant: on a straight

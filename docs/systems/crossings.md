@@ -267,7 +267,7 @@ classes (`CrossingArch`, `CrossingFord`, CrossingGeometry's plank and stone buil
   document the load's worker built from. A placement thus builds one crossing (a ford 5-7 ms,
   the pier arch 13, planks or stones 3-4; 33.8 ms for a sixth placement before), a sculpt
   rebuilds the crossings whose ground rectangle it touched, a water edit the crossings its
-  bodies reach (`PERFORMANCE.md` "Per-crossing rebuild cache (P4d-5b)"; `builds`,
+  bodies reach (`docs/history/performance_log.md` "Per-crossing rebuild cache (P4d-5b)"; `builds`,
   `last_rebuilt` and `keys()` on the node are for tests and the probe).
   The swap and the ford's build were profiled on 2026-10-05 (headless, the `_p4d_` forest
   level): most of an arch or ford placement's swap was the deck field, re-rasterized over
@@ -288,11 +288,11 @@ classes (`CrossingArch`, `CrossingFord`, CrossingGeometry's plank and stone buil
   -> 1.26 (then 1.60 and 1.05 with the facet, face and quad loops written without per-item
   arrays). In game (`jobs/p4d_perf_build.json`): every placement's swap 0.35-1.5 ms (was
   1.8-6.3), a ford's build 1.84 ms, a ford placement's refresh 2.8-3.0 ms (was 6.9 and 9.8), an
-  undo 1.2-1.4 ms (was 4.4); `PERFORMANCE.md` "Swap and ford build (2026-10-05)". The geometry
+  undo 1.2-1.4 ms (was 4.4); `docs/history/performance_log.md` "Swap and ford build (2026-10-05)". The geometry
   is byte-identical (the parts' and moss split's digests before and
   after; `test_crossing_cache.gd` compares the batches with the per-point calls and the
   incremental deck field with a full build). In play the crossings
-  cost nothing measurable and add about 50 ms to a load with four (`PERFORMANCE.md` "Phase 4b
+  cost nothing measurable and add about 50 ms to a load with four (`docs/history/performance_log.md` "Phase 4b
   (crossings): pinned performance pass").
 - **Walkable:** tokens land on a deck, a stone or a ford's bar like the ground (layer-1 rays;
   on the bar the float rule stands a token ankle deep with no submerged ring); the drag's
@@ -402,7 +402,7 @@ classes (`CrossingArch`, `CrossingFord`, CrossingGeometry's plank and stone buil
   pass `p4d_perf_build.json` / `p4d_perf_play.json`. Captures and verdicts are indexed in
   [../MAP_AUTHORING.md](../MAP_AUTHORING.md) "Verification status"; the jobs are described in
   [../../tools/render_jobs/JOBS.md](../../tools/render_jobs/JOBS.md).
-- **Performance** ([../PERFORMANCE.md](../PERFORMANCE.md)): "Phase 4b (crossings): pinned
+- **Performance** ([../history/performance_log.md](../history/performance_log.md)): "Phase 4b (crossings): pinned
   performance pass (2026-09-27)", with "Play: crossings shown and hidden in one run", and
   "Phase 4d (arch and ford): pinned performance pass (2026-10-04)" (crossings shown are
   0.05-0.13 ms cheaper than hidden at every view; six crossings add about 20 ms to a warm

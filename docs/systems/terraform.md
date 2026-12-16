@@ -208,7 +208,7 @@ low-falls tests pin.
   edge line across from the deciding pen point, the run square down the cliff's own downhill whatever
   the stroke's angle, one fall per ledge (a redraw over the same ledge reuses it) with a pool sized by
   its drop, and nothing of a decided fall follows the pen afterwards. The painter reveals it over time
-  (`PainterFallLanding`; the carve hidden until its water reaches it, painter.md "A snapped fall's
+  (`PainterFallLanding`; the carve hidden until its water reaches it, docs/history/painter_log.md "A snapped fall's
   carve arrives with its water"). The model lives in the native library, so every peer runs the same
   one; `TerraRiverProfile.active()` (true wherever the native class is registered) tells the
   painter so. Known open items (river-ship): a press at a tier's foot drawn up stands at the tier's

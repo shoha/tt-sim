@@ -884,7 +884,7 @@ for a pack token, 730 B for an avatar with a full distinct recipe); the full sta
 4.6 to 19 KB (identical avatars to distinct full recipes; 154 to 302 KB as a Variant before).
 `TokenStateWire.SEND_BUDGET_BYTES` (192 KB: the 512 KB queue less AssetStreamer's 256 KB window and
 one 64 KB live edit chunk) logs a warning past it; at 40 to 97 B per token compressed that is
-2,000 to 4,900 tokens. `docs/PERFORMANCE.md` "Token sync bytes" has the before and after table.
+2,000 to 4,900 tokens. `docs/history/performance_log.md` "Token sync bytes" has the before and after table.
 
 ### Periodic Reconciliation
 

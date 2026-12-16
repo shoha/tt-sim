@@ -85,7 +85,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   tier stub and an edge raise, each followed by its regeneration; the rebuild / in-place
   comparison; continuous 4 m and 12 m strokes for frame times; `check` after the edits; the
   hill at the bottom edge of the screen at zoom 13.85 and 8 (near plane); 10 captures and
-  `INDEX.md`. Numbers for `docs/PERFORMANCE.md` "Sculpting".
+  `INDEX.md`. Numbers for `docs/history/performance_log.md` "Sculpting".
 - `jobs/sculpt_look.json`: the Sculpt tool look pass (P3-5, about 2.5 minutes): human-speed
   strokes through the real tool on a new 150 ft temperate forest map (a raised hill, a tier
   from the ground, a second tier from its top, the first tier extended from its edge, a
@@ -142,7 +142,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   temperate forest map, the Blender levels `deciduous_clusters` and `river` in play, and
   `river` opened for dressing, one capture each. Run it with `--rendering-method mobile`
   after any change to foliage, scatter or pipeline warm-up; its first map open is where
-  the one hang seen under Mobile stopped (docs/PERFORMANCE.md "Mobile renderer hang").
+  the one hang seen under Mobile stopped (docs/history/performance_log.md "Mobile renderer hang").
 - `jobs/water_look.json`: carving and dressing water (P4-3, about 2.5 minutes): for
   temperate forest, grassland meadow and rocky badlands, a new 200 ft map tilted 2.5 %
   with a painted track, a winding waist-deep river in three reaches, a deep river and a
@@ -184,7 +184,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   the badlands map saved before (`_p4b_dry`) and after its water (`_p4b_wet`), `p4b.gd
   load_profile` on the wet one, then warm play loads (`perf.gd play`) wet first, then wet /
   dry interleaved three times. Both levels are deleted at the end. Numbers in
-  `docs/PERFORMANCE.md` "P4b-0: authored map load on workers".
+  `docs/history/performance_log.md` "P4b-0: authored map load on workers".
 - `jobs/crossing_look.json`: crossings (P4b-1, about 100 s): for temperate forest and rocky
   badlands, a new 150 ft map with a waist-deep river, a plank bridge and stepping stones
   placed with `probes/crossing.gd` (a short line on the water each), captured at home and
@@ -220,7 +220,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   the bridge (`height_profile.gd`) logged after each: how far a re-anchor moves on a gentle
   underwater bank. Saves nothing.
 - `jobs/p4b3_perf_build.json` and `jobs/p4b3_perf_play.json`: the phase 4b pinned performance
-  pass (`PERFORMANCE.md` "Phase 4b (crossings): pinned performance pass"). The build job makes a
+  pass (`docs/history/performance_log.md` "Phase 4b (crossings): pinned performance pass"). The build job makes a
   150 ft forest map with a river, a pond and a path (saved as `_p4b3_perf_water`), then places
   four crossings with the real tool recording frame times around each drag and release, benches
   `plan()` and a place / undo, times a Raise by a bridge, and saves `_p4b3_perf_cross`. The play
@@ -229,7 +229,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   zoom 20 and zoom 8 on a bridge, then each level at home and zoom 20 with tokens, and deletes
   both levels. `perf.gd gpu_state` logs `nvidia-smi` at the start and end of each.
 - `jobs/p4c_perf_build.json` and `jobs/p4c_perf_play.json`: the phase 4c pinned performance
-  pass (`PERFORMANCE.md` "Phase 4c (waterfalls): pinned performance pass"). The build job makes
+  pass (`docs/history/performance_log.md` "Phase 4c (waterfalls): pinned performance pass"). The build job makes
   the judgment set's forest map (two-tier step, 13 m hill) with six falls (a waist river over
   the step, an ankle tributary, two ankle streams down the hill flank with `record` windows
   around the strokes and an erase, a deep river off the far edge through `water.gd carve`) and
@@ -242,7 +242,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   then each level at home and zoom 20. The levels are kept (`cleanup_levels.json` deletes
   them).
 - `jobs/p4d_perf_build.json` and `jobs/p4d_perf_play.json`: the phase 4d pinned performance
-  pass (`PERFORMANCE.md` "Phase 4d (arch and ford): pinned performance pass"). The build job
+  pass (`docs/history/performance_log.md` "Phase 4d (arch and ford): pinned performance pass"). The build job
   makes the P4b-3 map (a curved waist river, a deep pond, a path; saved as `_p4d_perf_water`),
   draws an arch and a ford through the real tool with `record` windows around each drag and
   release, places a plank bridge, stepping stones, a 14.8 m pier arch along the pond and a
@@ -254,7 +254,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   home and zoom 20 with tokens and `mem`. The levels are kept (`cleanup_levels.json` deletes
   them).
 - `jobs/p5_perf_open.json`, `jobs/p5_perf_strokes.json` and `jobs/p5_perf_play.json`: the
-  phase 5 (starting landforms) pinned performance pass (`PERFORMANCE.md` "Phase 5 (starting
+  phase 5 (starting landforms) pinned performance pass (`docs/history/performance_log.md` "Phase 5 (starting
   landforms): pinned performance pass"). Open: `perf.gd author` with each landform in the
   forest at 150 ft (seed 7, three interleaved rounds, flat first) and flat, valley and gorge
   at 100 and 200 ft, `mem` after each, `perf.gd recipe` (the recipe's own ms) at the title;
@@ -409,7 +409,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   rivers' plus `ponds_e*_z8_noribbon` and `ponds_sunset_*` (outdoor_sunset). `probes/p6.gd`
   (`info`, `look` at an exit, `preset`, `show`) does the exits' parts.
 - `jobs/p6_perf_build.json`, `jobs/p6_perf_play.json` and `jobs/p6_perf_band.json`: the phase
-  6 pinned performance pass (`PERFORMANCE.md` "Phase 6 (rivers past the map edge): pinned
+  6 pinned performance pass (`docs/history/performance_log.md` "Phase 6 (rivers past the map edge): pinned
   performance pass"), with `probes/p6_perf.gd`. Build (about 85 s): a 150 ft forest map with a
   waist river drawn past the near edge and an ankle stream past the right edge, saved as
   `_p6_perf_exits` (two exits), `exits_build` and `apply_bench` timed, then `record` windows
@@ -741,7 +741,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   then bisect by swapping one differing piece.
 - `jobs/ground_timing_build.json`, `jobs/ground_timing_play.json` and
   `jobs/ground_timing_cleanup.json`: the ground ship's timing card (2026-10-15,
-  `PERFORMANCE.md` "Ground look and grass masses (ground ship, 2026-10-15)"), with
+  `docs/history/performance_log.md` "Ground look and grass masses (ground ship, 2026-10-15)"), with
   `probes/ground_timing.gd`. Each runs on main before the ship too (pass the job's absolute path
   with `--path` at that checkout, the probe copied in): the probe names its levels
   `_timing_head_` or `_timing_base_` by whether `GroundLookBake` exists and skips the look
@@ -761,7 +761,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   base surface from layer 0 of the layer arrays, whole, on its first call. Cleanup deletes every
   `_timing_` level.
 - `jobs/ground_opt_build.json`, `jobs/ground_opt_parity.json`, `jobs/ground_opt_parity_bare.json`
-  and `jobs/ground_opt_timing.json`: the ground optimization card (2026-10-15, `PERFORMANCE.md`
+  and `jobs/ground_opt_timing.json`: the ground optimization card (2026-10-15, `docs/history/performance_log.md`
   "Ground look and grass masses", "Optimizations"). Build (about 55 s): `_timing_head_` grassland,
   road (grassland plus round 20's road), savanna, taiga and mixed (taiga with a grassland stroke)
   levels. Parity: each level opened, each view captured at full size with the clock frozen, with
@@ -956,7 +956,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   own) is baked the same way and compared layer by layer: on 2026-10-17 all 3,932,160 bytes
   equaled the spike's. It overwrites the shipped asset, so run it only to re-bake.
 - `jobs/fire_perf_play.json`: the persistent fire's pinned performance pass (card F4b-2;
-  docs/PERFORMANCE.md "Fire (F4): pinned performance pass"; `probes/fire_perf.gd`). Drop the
+  docs/history/performance_log.md "Fire (F4): pinned performance pass"; `probes/fire_perf.gd`). Drop the
   pinned `override.cfg` in first (the job removes it at startup) and run on a quiet machine.
   Build (tagged `build`, about 100 s): a new 200 ft temperate forest (seed 1234), three
   `flames` passes of radius 4 across about a third of the map and a curved `blaze` line across
@@ -975,13 +975,13 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   Since F4b-4 the `refresh` line gives the dab at once on the main thread (`FireField.use_worker`
   off: the whole refresh, its re-plan and heat re-splat) and on the worker (the main thread's
   launch and landing, and the worker's own time). Its numbers so far measured the fire before
-  the production port (PERFORMANCE.md "Fire (F4)"). Since card fire-prod-c7b it takes zoom 20
+  the production port (docs/history/performance_log.md "Fire (F4)"). Since card fire-prod-c7b it takes zoom 20
   straight after home and zoom 8 after zoom 20: a view's camera pose depends on the view before it
-  (PERFORMANCE.md "Fire, production port (C7, 2026-10-18)"), so its zoom 20 and zoom 8 poses
+  (docs/history/performance_log.md "Fire, production port (C7, 2026-10-18)"), so its zoom 20 and zoom 8 poses
   differ from the F4 runs'.
 - `jobs/fire_c7a_aba.json`, `jobs/fire_c7a_parts.json`, `jobs/fire_c7a_parts2.json`: the
   production fire's pinned timing (cards fire-prod-c7a and c7b; `probes/fire_perf.gd`;
-  PERFORMANCE.md "Fire, production port (C7, 2026-10-18)"). Each builds fire_perf_play's map
+  docs/history/performance_log.md "Fire, production port (C7, 2026-10-18)"). Each builds fire_perf_play's map
   without saving it (no level to delete); drop the pinned `override.cfg` in first. `fire_c7a_aba`
   (about 450 s): third and whole, day and night, home and zoom 20, the fire on / off / off / on,
   memory at no fire, third and whole, `cpu`, four on | off pdiff rows and `sheet_onoff`; it ran
@@ -1016,7 +1016,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   writes no blob). The fragment shader rejects `return`, so a variant cannot cut fragment()
   short that way. Card F4b-4's two bake actions (a "before" broad noise bake, and a re-bake at
   other densities) went with the static and fine bakes in card fire-prod-c4; they are in the
-  probe's history up to f4ac41b9, and PERFORMANCE.md "Bakes and a worker (F4b-4)" holds what
+  probe's history up to f4ac41b9, and docs/history/performance_log.md "Bakes and a worker (F4b-4)" holds what
   they measured.
 - `jobs/fire_first_burn.json`: the first burnt-forest op on a fresh map (card F4b-2;
   `probes/fire_perf.gd first_burn`): a new 200 ft temperate map, the palette's burnt biome
@@ -1049,7 +1049,7 @@ Timeouts are the jobs' own `timeout_s`, not measured run times.
 - `jobs/el_tokens.json` (timeout 600 s): `probes/eye_look.gd` `tokens` on `_camera_el_street`: avatar tokens in the eye view with the hint bar filled, composited window saved per view. `jobs/el_clip_wild.json`, `jobs/el_clip_street.json` (timeout 400 s): the 30 fps turn clips (frames only; no capture ops) on `_camera_el_wild` and `_camera_el_street`. `tools/eyelook_sheets.gd` (`<job>:<map>` arguments) turns an `el_*` run's PNGs into pitch-by-yaw contact sheets.
 - `jobs/el_cleanup.json` (timeout 60 s): deletes every `_camera_el_` level.
 - `jobs/eyeedge_look.json` (timeout 1800 s, topic eyeedge, keeps `_camera_eyeedge_hamlet` and one level per biome): the eye at the map edge with EyeRim and the held skirt fade, 7 captures including `eyeedge_hamlet_orbit_before`; `jobs/eyeedge_diag.json` (timeout 600 s, needs `_camera_eyeedge_savanna`): `diag_y315` with the high cloudlet layer and the clouds switched off (the white-streak diagnosis); `jobs/eyeedge_sheets.json` (timeout 120 s): contact sheets over `render_jobs/eyeedge_look`; `jobs/eyeedge_cleanup.json` (timeout 60 s): deletes `_camera_eyeedge_` levels.
-- `jobs/eyefoliage_look.json` (timeout 1800 s, topic eyefoliage, keeps `_eyefoliage_<biome>` levels): the eye light on tree crowns, before and after, with `contact_sheet.gd` sheets; `jobs/eyefoliage_perf.json` (timeout 900 s): `probes/eye_perf.gd` variant `light` A/B, the numbers in PERFORMANCE.md "Eye foliage light"; `jobs/eyefoliage_cleanup.json` (timeout 120 s): deletes `_eyefoliage_` levels (the prefix is outside the `_camera_` family, so `water.gd cleanup {prefix:_camera_}` does not remove them).
+- `jobs/eyefoliage_look.json` (timeout 1800 s, topic eyefoliage, keeps `_eyefoliage_<biome>` levels): the eye light on tree crowns, before and after, with `contact_sheet.gd` sheets; `jobs/eyefoliage_perf.json` (timeout 900 s): `probes/eye_perf.gd` variant `light` A/B, the numbers in docs/history/performance_log.md "Eye foliage light"; `jobs/eyefoliage_cleanup.json` (timeout 120 s): deletes `_eyefoliage_` levels (the prefix is outside the `_camera_` family, so `water.gd cleanup {prefix:_camera_}` does not remove them).
 - `jobs/eyegrass_hamlet.json` (timeout 1200 s, topic eyegrass, keeps `_camera_eyegrass_hamlet`): the near-grass thinning on the hamlet at the eye, 9 captures `eyegrass_hamlet_*`; `jobs/eyegrass_biomes.json` (timeout 2400 s, keeps `_camera_eyegrass_<biome>` levels for temperate_forest, savanna and wetland_riparian): the same on the biomes; `jobs/eyegrass_perf.json` (timeout 420 s, needs `_camera_eyegrass_hamlet` and `_camera_eyegrass_savanna`): `eye_perf.gd` variant `grass` A/B; `jobs/eyegrass_sheets.json`, `jobs/eyegrass2_sheets.json` (timeout 120 s each): contact sheets of round one and round two; `jobs/eyegrass_cleanup.json` (timeout 60 s): deletes `_camera_eyegrass_` levels.
 - `jobs/eyehints_look.json` (timeout 600 s, topic eyehints, keeps no level: saves `_hintbar_eyehints` and its last op removes it with `ui_primitives.gd cleanup`; an aborted run leaves it until the next run replaces it or `jobs/eyehints_cleanup.json` (timeout 60 s) removes it): the hint bar in the orbit view, at the eye (street row) and back, at 1280x720 with and without the Visuals drawer and at 1920x1080, 5 captures `eyehints_*`.
 - `jobs/streetdoors_look.json` (timeout 900 s, topic streetdoors, keeps `_camera_sd_street`): painted wood door leaves from home, orbit close and the eye at four yaws, 6 captures `streetdoors_*`; `jobs/streetdoors_cleanup.json` (timeout 60 s): deletes `_camera_sd_` levels.
@@ -1058,7 +1058,7 @@ Timeouts are the jobs' own `timeout_s`, not measured run times.
 - `jobs/verify1_rim_perf.json` (timeout 1200 s, needs `_verify1_boreal_taiga` and `_verify1_temperate_forest`): `probes/verify1_rim_perf.gd` `perf` (poses, rounds, frames, settle) is the `eye_perf.gd` rig with the EyeRim visible versus hidden at three poses (edge, corner, inner), vsync off, medians, order rotated and reversed per round, drift from the orbit home pose; writes `<name>_report.txt`. Measured 2026-11-03 (indicative, drift up to 10 %): the rim costs 0.1 to 0.45 ms GPU when in frame at the edge or a corner (about 100 extra draw calls) and under 0.2 ms facing inward.
 - `jobs/verify1_village.json` (timeout 900 s, topic verify1, saves `_verify1_village`: a 250 ft meadow with two dressed streets): the Villages tool's Swap / Back / Remove pills on a picked street lamp (pinned or not, dragged off the street and along it) and a barrel; `probes/verify1_village.gd` (`list` prints pieces by settlement, home kind and rule; any other call logs the pills' visibility and rects under a `tag`). `jobs/verify1_villagesheet.json` (timeout 120 s): a contact sheet of the lamp captures. `jobs/verify1_hamlet.json` (timeout 300 s, needs `_verify1_village`): the eye on the hamlet at pitch 12 and -15, four captures and a sheet. `jobs/verify1_cleanup.json` (timeout 120 s): deletes `_verify1_` levels.
 
-- `jobs/eyepin_build.json` (timeout 1200 s, topic eyepin, saves `_eyepin_street`: the 250 ft hamlet, seed 1234, farming_hamlet street): builds the street map the eyepin jobs share and lists the bulky props (`probes/eyepin.gd` `scan @props`). `jobs/eyepin_markers.json` (timeout 600 s, needs `_eyepin_street`): `probes/eyepin.gd` `shoot` stands three avatars 13 to 29 m away and takes ahead / away / east frames, `*_before` (pins and arrows off) and `*_after` (shipped), plus `east_win720` in a 1280x720 window; `jobs/eyepin2_crowd.json` (timeout 600 s, needs `_eyepin_street`): five tokens in two directions for the arrow stacking, a hover frame and a click frame (the yaw before and after is logged); `jobs/eyepin2_savanna.json` (timeout 900 s, saves `_eyepin_savanna`): the same three rows on a savanna valley; `jobs/eyepin2_perf.json` (timeout 600 s, needs `_eyepin_street`): `eye_perf.gd` with `tokens` and the variant key `markers`, the numbers in PERFORMANCE.md "Eye token pins and arrows". `tools/eyepin_sheets.gd` (needs a window) builds the labeled contact sheets; `jobs/eyepin_cleanup.json` (timeout 60 s): deletes `_eyepin_` levels.
+- `jobs/eyepin_build.json` (timeout 1200 s, topic eyepin, saves `_eyepin_street`: the 250 ft hamlet, seed 1234, farming_hamlet street): builds the street map the eyepin jobs share and lists the bulky props (`probes/eyepin.gd` `scan @props`). `jobs/eyepin_markers.json` (timeout 600 s, needs `_eyepin_street`): `probes/eyepin.gd` `shoot` stands three avatars 13 to 29 m away and takes ahead / away / east frames, `*_before` (pins and arrows off) and `*_after` (shipped), plus `east_win720` in a 1280x720 window; `jobs/eyepin2_crowd.json` (timeout 600 s, needs `_eyepin_street`): five tokens in two directions for the arrow stacking, a hover frame and a click frame (the yaw before and after is logged); `jobs/eyepin2_savanna.json` (timeout 900 s, saves `_eyepin_savanna`): the same three rows on a savanna valley; `jobs/eyepin2_perf.json` (timeout 600 s, needs `_eyepin_street`): `eye_perf.gd` with `tokens` and the variant key `markers`, the numbers in docs/history/performance_log.md "Eye token pins and arrows". `tools/eyepin_sheets.gd` (needs a window) builds the labeled contact sheets; `jobs/eyepin_cleanup.json` (timeout 60 s): deletes `_eyepin_` levels.
 
 - Performance audit, system stream (topic perfaudit, 2026-11; no captures, everything is `RJ|` log lines, so run with `--log-file <user folder>/x.log` and grep it, since the output hook filters and the shared `.godot/last_godot_output.txt` is overwritten by other runs). Probe `probes/perfaudit_system.gd` (actions `boot`, `census`, `frames`, `load`, `save`, `serve`, `cpu`, `window`, `soak`, `profiler`, `orphans`, `drop_caches`, `key`, `await`, `cleanup`; its header documents each and why `Performance.TIME_PROCESS` is not a per-frame number). Every job saves only `_perfaudit_sys_` levels and its last step removes them. `jobs/perfaudit_system.json` (timeout 1500 s): new flat maps at 100, 200 and 320 ft authored, saved and played twice each, census (RSS, VRAM by kind, objects, orphans, caches) after each, idle CPU windowed, minimized and at the title. `jobs/perfaudit_system_window.json` (timeout 900 s, a real window): the first authoring open of a 200 ft valley, the first 30 s of play (hitch frames with pipeline compiles), census with the texture table, minimized CPU. `jobs/perfaudit_system_hot.json` (timeout 600 s): the GDScript profiler over a play load and 6 s of idle play; needs `-d` on the command line (the profiler table is accumulated self time, total and calls). `jobs/perfaudit_system_retain.json` (timeout 400 s, keeps nothing): what the title keeps after an authoring visit, and what `drop_caches` frees. `jobs/perfaudit_system_soak.json` (timeout 1800 s, headless works): 6 minutes of map, title and token cycles with a census each minute, then orphans. Start-up: run any job with `--script res://tools/render_jobs/probes/perfaudit_boot.gd` in place of `run.gd` for the boot timeline (`RJ| boot`, read back by the `boot` action), and `probes/perfaudit_compile.gd` headless for the per-script parse and compile cost. Numbers: `docs/plans/2026-11-09-perfaudit/findings/system.md` (gitignored plan space).
 
@@ -1114,7 +1114,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
 - `jobs/token_ghost_perf.json` (about 80 s): the same two maps with 32 avatar tokens on screen
   (the token cap), vsync off, GPU median and draw calls for `none`, `full` (ghost, no budget),
   `capped` (ghost at the 16-token budget), repeated to show drift. Numbers in
-  `docs/PERFORMANCE.md` "Token ghost".
+  `docs/history/performance_log.md` "Token ghost".
 - `jobs/perfaudit_tokens.json` (about 170 s windowed, 55 s headless; the performance audit's tokens
   stream, 2026-11-09): a 100 ft temperate forest built and played, then `probes/perfaudit_tokens.gd`
   sweeps pack tokens (the shipped Beasts pack) and avatar tokens at 10, 50, 100, 250 and 500 on a
@@ -1131,7 +1131,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   three avatars. Captures `big_none` (no ghost), `big_ghost_only` (the fix) and `big_before_fix`
   (`bound_extent` zeroed through `ghost_params`: the old behavior in the same run); taiga also has
   `avatars_*` and `home_*` pairs. The ghost must not draw on the token itself in the open and must
-  draw on the legs a bush or trunk covers. Docs: `docs/PERFORMANCE.md` "Token ghost: self-occlusion".
+  draw on the legs a bush or trunk covers. Docs: `docs/history/performance_log.md` "Token ghost: self-occlusion".
 - `jobs/structure_basic.json` (about 25 s, keeps no level): the structures topic's build card (S2)
   in a new unsaved 150 ft temperate forest (seed 1234): a village street (a Wall row), a chimneyed
   cottage, a trimmed townhouse, a townhouse on an L plan and a stone house, laid through
@@ -1164,7 +1164,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   300 ft temperate forest, home zoom 60, vsync off; GPU and CPU frame time over 8 s windows with no
   structures, with 20 (probe `structures.gd` `many`), with every structure mesh in one plain
   StandardMaterial3D (`plain`, the shader-free control), with the painterly materials again and with
-  none again. `docs/PERFORMANCE.md` "Structures: the painterly look".
+  none again. `docs/history/performance_log.md` "Structures: the painterly look".
 - `jobs/street_split.json` (about 25 s, keeps no level): the structures topic's card S8 in a new
   unsaved 150 ft temperate forest (seed 1234): a terrace street and a village street laid as Wall
   rows (probe `structures.gd` `street`), a capture, both split into Structure records (probe
@@ -1213,7 +1213,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   (`after_home`, `after_market_close`, `after_hamlet_close`, `after_market_plaza`, `after_hamlet_doors`), then an undo of the
   last plaza. `jobs/villages2_lane.json`: the same with one-sided streets (the row on the far side) so the road is not hidden
   behind the near houses. `jobs/villages2_perf.json` (about 50 s): three streets on a forest map dressed bare and with ground,
-  twice, with `record` and `gpu` windows (`docs/PERFORMANCE.md` "Settlement ground"). Probe `probes/settlements.gd`: `plaza`,
+  twice, with `record` and `gpu` windows (`docs/history/performance_log.md` "Settlement ground"). Probe `probes/settlements.gd`: `plaza`,
   and `dress` with `ground` false.
 - `jobs/villages3_clear.json` (about 45 s, keeps no level; topic villages3): the two dressed streets (hamlet left, market
   right) with their ground (`dressed_market`), then Clear of the market (`cleared_market`, `cleared_home`: only the paint the
@@ -1222,7 +1222,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   entries and milliseconds.
 - `jobs/hitches_profile.json` (about 90 s, keeps no level; topic hitches): the frame-time record of building on a 300 ft
   forest map with vsync off: idle, one building cold and warm, 32 placed one per frame and in one frame, three streets,
-  Dress twice, re-dress twice, Clear, then idle again (`docs/PERFORMANCE.md` "Build hitches, round 1"). Probe
+  Dress twice, re-dress twice, Clear, then idle again (`docs/history/performance_log.md` "Build hitches, round 1"). Probe
   `probes/hitches.gd`: `rec` (`mode` begin or end, prints worst frames with their index), `place` (`count`, `per_frame`,
   `seed`), `split`, `info`, `dress`, `redress`, `clear`, `save`, `cleanup`. `jobs/hitches_load.json`:
   saves a map with 44 structures as `_hitches_load`, opens it with the record running and removes it afterwards.

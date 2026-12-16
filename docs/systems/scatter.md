@@ -123,7 +123,7 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
   a job with evaluated terrain response to GDScript (fallback reason `curves`; `water` for a
   `water_dist` curve and a library without that word) and
   `test_scatter_native.gd` fails (it does not pend) until the library is rebuilt. Cost
-  (`PERFORMANCE.md` "Terrain response"): under 1 percent of the library's time, about 20 ns a
+  (`docs/history/performance_log.md` "Terrain response"): under 1 percent of the library's time, about 20 ns a
   candidate that reaches the block; a curved probe-cell job is 20.7 ms native against 768 ms in
   GDScript. Parity: `test_scatter_native.gd` (curves on terraces and rolling ground, dry and with
   a shore weight and beside a lake, each kind alone water_dist included, region independence)
@@ -170,7 +170,7 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
 - Never rebuild authored cells through `build_scatter()`.
 - Authoring prepares every palette biome as a map opens (the first palette mesh load compiles
   the pipelines all species share, under the loading screen), and each resolved species is
-  drawn once invisibly by `PipelineWarmer`; see [../PERFORMANCE.md](../PERFORMANCE.md)
+  drawn once invisibly by `PipelineWarmer`; see [../history/performance_log.md](../history/performance_log.md)
   "First-use pipeline compilation in authoring".
 
 ## Authoring
@@ -201,7 +201,7 @@ and the cell's full job still lands under latest-wins, so the final rows are unc
 shrubs and rocks appear about 0.2-0.4 s after the press; the ground cover follows with the full
 job after the brush lifts or moves on. Other callers (undo, live edits, sculpt, crossings, fire)
 send ordinary requests and keep latest-wins alone. `AuthoredScatter.live_applies` turns it off
-for measurement. Card brush-latency, numbers in [PERFORMANCE.md](../PERFORMANCE.md) "Brush
+for measurement. Card brush-latency, numbers in [performance_log.md](../history/performance_log.md) "Brush
 latency".
 
 Where jobs run natively (below), a painted cell's whole job costs about 20 ms, so lead jobs are
@@ -226,7 +226,7 @@ stroke), which is where round 1's frame cost went. The rebuild itself (`Authored
 `lean_rebuild`) leaves an asset whose rows are unchanged alone, keeps each asset's row keys
 with its rows instead of recomputing them, and merges finished grow-ins of one asset into the
 cell's node together (`MERGE_BATCH` 3, or when none is still growing) rather than one rebuild
-each. Numbers in [PERFORMANCE.md](../PERFORMANCE.md) "Ground cover under the brush".
+each. Numbers in [performance_log.md](../history/performance_log.md) "Ground cover under the brush".
 
 ### Arrival motion
 
@@ -268,7 +268,7 @@ motion, the user's pick "STAGED + LIFE" from the brushland feel probe, 2026-10-2
   (`test_scatter_arrival.gd` pins that its expanded source never reads the new uniforms).
 - Each peer animates its own rebuilds from its own landings; nothing is synced. `grow_seconds` 0
   builds and removes rows in place, with no motion. Numbers in
-  [PERFORMANCE.md](../PERFORMANCE.md) "Arrival motion".
+  [performance_log.md](../history/performance_log.md) "Arrival motion".
 
 ## Designer regeneration
 
@@ -319,7 +319,7 @@ library for every export platform, checks it on each, and ships it in every expo
   read back on the real renderer. Without the word `chunk` in `version()`, or with
   `ScatterNative.force_gdscript_chunks`, the GDScript path is the old one (row_keys,
   instance_order, transforms, `build_multimesh`). A filled 320 ft map loads in 165 ms instead of
-  426 ms (`PERFORMANCE.md` "Scatter load: native instance buffers").
+  426 ms (`docs/history/performance_log.md` "Scatter load: native instance buffers").
 - **No class identifier.** No script names `TTScatterNative`: a missing library would make it
   fail to parse. `ScatterNative` finds it through `ClassDB.class_exists` and `instantiate`.
 - **Reentrant.** Each call builds its own context (memos, the edge and anchor slots, the noise

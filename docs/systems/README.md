@@ -102,7 +102,7 @@ Documents here:
 - [painter.md](painter.md): the painted look (`RenderStyle`, Settings > Graphics > Look, the
   level's `look` field): the sheet and its moods keyed by sun elevation (`PainterSheet`), the
   scene host that owns the light under Painted (`PainterScene`), the preset-to-mood table, how to
-  add a mood.
+  add a mood. Its build log, history only, is [../history/painter_log.md](../history/painter_log.md).
 
 The last five were moved out of `AGENTS.md` Key Conventions on 2026-10-09 and are first cuts:
 they hold the map and the rules, use only the headings they have content for, and leave the

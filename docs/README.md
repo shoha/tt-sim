@@ -22,6 +22,7 @@ the [GLOSSARY.md](GLOSSARY.md) open for the project's vocabulary.
 | [lighting-and-environment.md](lighting-and-environment.md) | Environment presets, map defaults, sky, weather, in-game editing |
 | [SOUND_EFFECTS.md](SOUND_EFFECTS.md) | Audio files, wiring, normalization, adding sounds |
 | [PERFORMANCE.md](PERFORMANCE.md) | Measured renderer findings and the procedure for valid measurements; read before rendering work |
+| [history/performance_log.md](history/performance_log.md) | The performance build log, in the order it was written (history; PERFORMANCE.md is the reference) |
 | [TESTING.md](TESTING.md) | GUT runs and subsets, test data isolation, the import step, warnings, the native library build, what headless runs cannot verify |
 | [VALIDATION_BRIDGE.md](VALIDATION_BRIDGE.md) | The MCP bridge that drives the running game: tools, response shapes, troubleshooting |
 | [CI.md](CI.md) | Workflows, build tiers, native jobs, caches, determinism, CI-only failures, what ships |
@@ -59,6 +60,7 @@ Authoring, Verification).
 | [library.md](systems/library.md) | Content libraries: ids, reader, compiler, registry, importer, the shipped `core` library |
 | [map_document.md](systems/map_document.md) | `map.ttmap` (`MapDocument`, `MapDocumentIO`), levels with `map.glb`, `map.ttmap` or both, map downloads |
 | [painter.md](systems/painter.md) | The Painted look: `RenderStyle`, sheets and moods, the scene host that owns the light |
+| [history/painter_log.md](history/painter_log.md) | The Painted look's build log, in the order it was written (history; painter.md is the reference) |
 | [palette.md](systems/palette.md) | The palette the libraries serve (`PaletteLibrary`): validation, read access, `resolve()` |
 | [procgen.md](systems/procgen.md) | The shared procgen submodule (graphs, evaluator, generator nodes, meshers) and how tt-sim uses it |
 | [scatter.md](systems/scatter.md) | The scatter generator, its native path, and authored scatter (per-cell builds, regeneration, warm-up) |

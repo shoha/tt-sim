@@ -110,7 +110,7 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
   both fields into the compiled rule only when present. Scatter: [scatter.md](scatter.md)
   "Terrain response"; the native library evaluates it too since S12b (`version()` carries
   `curves`, and `water` since S12c; a stale library is refused to GDScript,
-  `../PERFORMANCE.md` "Terrain response").
+  `docs/history/performance_log.md` "Terrain response").
 - **Runtime ids (S0 P4).** Core keeps today's ids (`savanna_summer_s1`, assets
   `savanna_summer_s1/Tree_Acacia_v0`); another library `<lib>__<biome>_<season>_s<seed>`, and
   its palette `biome` field is `<lib>__<biome>`. No `/` in a library id, biome name or local
@@ -297,7 +297,7 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
   as `res://library_bake/<library>/<hash>/<surface>_<kind>.ttimg`; `SurfaceStore.load_map` reads
   that shipped bake first (`SurfaceCache.read_shipped`: any engine string, format, size and digest
   still checked) and writes nothing for it. The export grows by 136 MB (39 sets x 3.49 MB);
-  numbers and the A/B in `docs/PERFORMANCE.md` "Exported games and the surface bake". A user
+  numbers and the A/B in `docs/history/performance_log.md` "Exported games and the surface bake". A user
   library's maps in an export stay uncompressed (no runtime compressor exists in a template; a
   map mixing them with core's BC layers draws that kind's array uncompressed, GroundLayerArrays'
   fallback). A dev run never has `res://library_bake` and bakes as before.
@@ -738,7 +738,7 @@ only the assets a given map uses. The messages and the network rules are in
   the catalog and the biome-defs match, `LibraryScanStamp`; a rescan, `LibraryRegistry.refresh`,
   replaces it), and an unscanned folder is read once for both passes. A map's quote_async costs
   about 5 ms of main thread on core-sized text (was 330 ms), a whole collection 38 ms
-  (docs/PERFORMANCE.md "Library transfer quote on the host"). Measured: on core's 293 pictures every worker
+  (docs/history/performance_log.md "Library transfer quote on the host"). Measured: on core's 293 pictures every worker
   encode is byte-identical to a main-thread one (306 ms wall over 45 frames on 24 threads, at most
   0.24 ms of main-thread time in a frame); `test_library_partial_thumbs` prepares a 60-picture
   library through the channel's path and asserts at most 2 ms (`TimingBudget`) of main-thread

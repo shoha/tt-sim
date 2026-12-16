@@ -404,7 +404,7 @@ fire and token flags, `RenderStyle.choice` and the other process-wide state befo
 - **Render jobs and probes** (`tools/render_jobs/`): `jobs/water_field_falls.json` (the field
   surface at five falls, with a seam metric; `JOBS.md`); the probes `probes/water_field.gd` and
   `probes/water.gd` (painted water), `probes/atmo.gd` (the air pass against other atmospheres).
-- **Numbers:** [../PERFORMANCE.md](../PERFORMANCE.md) "Painted vs Classic after the 2026-11-15 night
+- **Numbers:** [../history/performance_log.md](../history/performance_log.md) "Painted vs Classic after the 2026-11-15 night
   merges", "Painted forest cost", "Painted water" and "The painted look after a water or height edit".
 - **Lint:** `painter/` is in the gate's `gdlint` line (`autoloads/ scenes/ utils/ resources/
   painter/ themes/ tools/ tests/unit/`), and `painter/` is under the 1000-code-line cap.

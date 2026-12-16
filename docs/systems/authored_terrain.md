@@ -79,7 +79,7 @@ Conventions on 2026-10-09).
   heightfield only for a square shape. A height edit marks the tiles holding its changed samples
   (`HeightEditor.queue_heights` -> `mark_collision`); `HeightEditor.work()` refills only those once
   the stroke has ended (0.3-0.95 ms at any map size, against 0.7 / 2.9 / 6.9 ms for the whole grid
-  at 100 / 200 / 320 ft: `docs/PERFORMANCE.md` "Collision tiles"). Code that excludes the ground
+  at 100 / 200 / 320 ft: `docs/history/performance_log.md` "Collision tiles"). Code that excludes the ground
   from a query takes every tile body (`get_collision_bodies()`; the eye view reads the node's
   children).
 - Scatter row identity is X, Z and scale, never Y (`ScatterRows.row_keys`), and the generator
@@ -117,7 +117,7 @@ Conventions on 2026-10-09).
   ground, rule and accent layers; a biome on the base surface draws as the base, and the base
   row takes the most covered such biome's rules and accents (the slot table's rule, kept for
   parity). `update_ground_region` replaces the index maps whole (native copies) and appends
-  layers for a new biome or surface. Cost: `PERFORMANCE.md` "Ground shader: index layers".
+  layers for a new biome or surface. Cost: `docs/history/performance_log.md` "Ground shader: index layers".
 - Broad edge (one tint map since ground layers G4, `GroundBroadTint`): the soft few-meter
   recoloring that fades a biome's ground into the base beside it and seats a trampled path.
   The tinted components are the biome grounds (weight 1; not a biome drawn as the base) and
@@ -176,7 +176,7 @@ ground of grassland and savanna at seed 1234 renders bit-identical to main's).
   stamp and kept; a restamp clears and refills their canvas items. A restamp that freed them and
   added new ones drew none of its masses in the bake's next render every other time (a
   re-render showed them), so the first dab on a reopened level darkened the whole frame by 0.49
-  level until the second dab (fixed 2026-10-16; `docs/PERFORMANCE.md` "Optimizations
+  level until the second dab (fixed 2026-10-16; `docs/history/performance_log.md` "Optimizations
   (2026-10-15)").
 - **Several biomes.** Each biome is baked whole and on its own; the ground blends them by its
   own biome weights. Per pixel, the share of its biome components that carry a look mixes
@@ -248,7 +248,7 @@ Unit tests in `tests/unit/`: `test_authored_terrain.gd`, `test_terrain_rules.gd`
 `test_authoring_sculpt.gd`, `test_ground_look.gd` (the round 20 uniforms, gates off without a
 look, two biomes' slots, the mass stamps kept across restamps). Headless draws no frame, so the
 stamps' pixels are checked by render job: `ground_timing.gd` `bake_bytes` / `stamp_info` /
-`restamp_remade` beside captures (`docs/PERFORMANCE.md` "Optimizations (2026-10-15)").
+`restamp_remade` beside captures (`docs/history/performance_log.md` "Optimizations (2026-10-15)").
 
 ## Open work
 

@@ -227,7 +227,7 @@ the gain to match Forward+'s halo. `extract_from_environment` reads a map's own 
 WorldEnvironment as it is; it is not an inverse of this mapping. The avatar
 builder's preview environment turns its glow off. Cost (pinned, in run, 1920x1080, RTX 3080):
 about 0.2 ms GPU a frame whatever the frame holds, 0.01-0.05 ms more than the old values
-([PERFORMANCE.md](PERFORMANCE.md) "Fire, production port (C7, 2026-10-18)", the glow table).
+([docs/history/performance_log.md](history/performance_log.md) "Fire, production port (C7, 2026-10-18)", the glow table).
 
 **Adjustments:**
 - `adjustment_enabled` — Master toggle for brightness/contrast/saturation
@@ -809,7 +809,7 @@ independent layers.
   no visible gain in a 1:1 crop sheet (shadowtier, 2026-11-08; the default had
   been Ultra since the setting was added). The tier changes only the per-pixel
   filter in the opaque pass, so its cost scales with the resolution, not the
-  casters; the table is in `docs/PERFORMANCE.md` "Shadow quality tiers". The
+  casters; the table is in `docs/history/performance_log.md` "Shadow quality tiers". The
   Shadow quality tooltip says that Low shows the hatch.
 - Render scale (Settings > Graphics, `RenderScale`, default 100 %) sets the
   world viewport's `scaling_3d_scale` and FSR 1.0: Auto or 100, 85, 75, 67, 50 %
@@ -821,12 +821,12 @@ independent layers.
   screen shows (the full render at 1080p and up, the window's size below). Effects
   authored in render pixels (Bayer dither cells, grid line widths, the submerged
   marker's pixel floors) multiply by the `world_px_scale` global (viewport height /
-  1080). Costs, look and the picking check: `docs/PERFORMANCE.md` "Render scale
+  1080). Costs, look and the picking check: `docs/history/performance_log.md` "Render scale
   (topic perfaudit, card renderscale)" and "Output-sized world viewport".
 - Shadow cascades (`ShadowCascades`, default Blended, the sun described below) and Foliage edges
   (`FoliageEdges`, default Smooth) are two lower tiers for slow GPUs: Unblended drops the cascade
   blend, Single uses one cascade, and Fast keeps the foliage's plain cutout under MSAA. Costs and
-  look: `docs/PERFORMANCE.md` "Shadow cascades and foliage edges".
+  look: `docs/history/performance_log.md` "Shadow cascades and foliage edges".
 - Quality (the first Graphics row, `QualityPreset`) sets four of the rows above at once: High is the
   defaults, Low turns Blended cascades and ambient occlusion off (Soft High shadows kept), Lowest
   adds render scale 75 %; any other mix reads Custom. A first-run pick behind the title can choose
