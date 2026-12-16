@@ -40,7 +40,6 @@ const MAX_MAP_BYTES := 48 * 1024 * 1024
 ## (larger ones are shrunk to the side).
 const MAX_THUMB_BYTES := 4 * 1024 * 1024
 const MAX_THUMB_PX := 1024
-const SCHEME := LibraryIds.SURFACE_SCHEME
 ## The prebake lane's priorities, first to last: the maps a load waits for under its sheet, the
 ## pictures a panel shows (a biome tile), the ones it warms ahead of their first show (the Paint
 ## swatches).

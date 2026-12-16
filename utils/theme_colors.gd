@@ -41,15 +41,9 @@ const GLASS_THEME_PATH := "res://themes/generated/glass_theme.tres"
 # -- Paper tokens (menus, dialogs, pause, confirms) --
 const PAPER := Color("#FAF3E3")
 const PAPER_RAISED := Color("#FFFBF2")
-const PAPER_INSET := Color("#F0E5CC")
-## Between paper and paper_inset: a raised control's hover, which only deepens (C6).
-const PAPER_HOVER := Color("#F5ECD7")
-## Decorative pencil borders only (1.78:1 on paper); it never carries meaning.
-const PAPER_EDGE := Color("#CDB68C")
-## The pencil edge pressed harder: an unfilled slider or switch track, 3:1 on every paper
-## surface it sits on (C6: 3.6 on paper, 3.9 raised, 3.2 inset), where the edge itself would
-## vanish. A lavender graphite leaning toward ink, not the edge's tan: tan pressed this dark
-## read as muddy khaki.
+## An unfilled slider or switch track, 3:1 on every paper surface it sits on (C6: 3.6 on paper,
+## 3.9 raised, 3.2 inset). A lavender graphite leaning toward ink, not a tan: tan pressed this
+## dark read as muddy khaki.
 const PAPER_TRACK := Color("#887A8E")
 
 # -- The mix's tokens --
@@ -135,16 +129,9 @@ const SEATS: Array[Color] = [
 	Color("#6B4C99"),
 	Color("#1C646C"),
 ]
-## Persimmon and lake ramps (C8): hover and press each a step deeper at the same OKLCH hue,
-## hover 0.4 of the way from rest to press in lightness and chroma (persimmon L 0.537, 0.511,
-## 0.470; lake 0.488, 0.464, 0.428), so a hover only deepens (C6) and paper text on every step
-## keeps 4.5:1 (persimmon 4.97, 5.55, 6.58; lake 5.60, 6.22, 7.27).
+## Persimmon and lake (C8): paper text on each keeps 4.5:1 (persimmon 4.97, lake 5.60).
 const PERSIMMON := Color("#B4452A")
-const PERSIMMON_HOVER := Color("#A93F25")
-const PERSIMMON_PRESS := Color("#983621")
 const LAKE := Color("#2A6880")
-const LAKE_HOVER := Color("#266177")
-const LAKE_PRESS := Color("#22566B")
 ## Lake washed nearly to paper at lake's own hue: selected text in a field. Lake at 0.3 over
 ## the cream well mixes to a muddy gray-green; this stays clear and cool, with ink on it above
 ## 12:1.
@@ -184,30 +171,19 @@ const AMBER_DEEP := Color("#A56210")
 ## sunlit green board pull it to a neutral charcoal (43, 43, 46); this reads plum over a
 ## green board (45, 39, 56) and over dusk (38, 30, 50), chalk above 12:1 on both.
 const GLASS := Color("#251B35", 0.90)
-const GLASS_RAISED := Color("#332C40", 0.92)
-## The top rim and dividers on glass.
-const GLASS_RIM := Color("#FAF3E3", 0.14)
 const CHALK := Color("#FAF3E3")
 const CHALK_SOFT := Color("#CFC5D6")
-## An unfilled track on glass: 3:1 on glass over a white or a black board.
-const GLASS_TRACK := Color("#958DA0")
 ## Ember at its lightest: the place cursor's 3D tint. Too bright for a fill on glass: at dusk
 ## it outshone the board (G12), so the glass primary takes EMBER_FILL, one OKLCH step deeper.
 const EMBER := Color("#F08C5C")
-## The glass primary fill (ink text on it) and inline action, then its hover and press, each
-## a step deeper at the same hue: ink on them stays above 4.5:1 (5.5, 5.1 and 4.6).
+## The glass primary fill (ink text on it) and inline action: ink on it stays above 4.5:1 (5.5).
 const EMBER_FILL := Color("#E8814F")
-const EMBER_HOVER := Color("#E07A4A")
-const EMBER_PRESS := Color("#D9733F")
 const LAKE_LIGHT := Color("#7CC6DD")
-const LAKE_LIGHT_HOVER := Color("#6DBAD2")
-const LAKE_LIGHT_PRESS := Color("#5CA9C2")
 ## Lake as shallow water lit by the sun: a pond stroke's preview laid on the ground at 0.75
 ## (WaterBrush.POND_COLOR). Lake or lake light, thinner, over the tan bed mixed to gray or mint;
 ## this reads as water over grass and sand alike.
 const LAKE_SHALLOW := Color("#66BFEB")
 const MOSS_LIGHT := Color("#A6D58A")
-const MADDER_LIGHT := Color("#FF928C")
 const OCHRE_LIGHT := Color("#F5C766")
 
 # -- Shared --
@@ -222,8 +198,6 @@ const SCRIM := Color("#2B2140", 0.30)
 ## its board shade (PEBBLE_SHADOW).
 const SHADOW_REST := Color("#2B2140", 0.20)
 const SHADOW_LIFTED := Color("#2B2140", 0.28)
-## Under glass: a plum near-black rather than pure black (C4).
-const SHADOW_GLASS := Color("#0E0B14", 0.25)
 ## A map picture developing in (PictureDevelop): the blank print paper it rises from (the
 ## develop shader's `paper`), and the cream a placeholder turns to before it lifts off, the
 ## paper a shade warmer so the lift never reads paler or grayer than either.

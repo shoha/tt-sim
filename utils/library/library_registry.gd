@@ -83,13 +83,6 @@ static var _scanned: bool = false
 static var _seen_signature: String = ""
 
 
-## Where a session-only cache of libraries received from a host was kept: a dot folder of the
-## user root that no scan reads. Only LibraryFromHost.migrate_received looks at it, once, to
-## adopt what a session left there; a collection a host sends is an ordinary user library.
-static func legacy_received_root() -> String:
-	return user_root.path_join(".received")
-
-
 # ---- the developer override ----
 
 

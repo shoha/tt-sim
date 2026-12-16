@@ -17,7 +17,6 @@ const KIND_IVY := "ivy"
 const KIND_PLANTER := "planter"
 ## placement.mount -> the kind of decor, and the anchor kind it goes on.
 const MOUNT_KINDS := {"wall": KIND_IVY, "sill": KIND_PLANTER}
-const ANCHOR_KINDS := {"ivy": KIND_IVY, "box": KIND_PLANTER}
 ## A patch smaller than the smallest ivy class scales a plant down, but never below this (uniform).
 const MIN_SCALE := 0.75
 ## A planter is scaled by at most this much either way (uniform). A planter is drawn
