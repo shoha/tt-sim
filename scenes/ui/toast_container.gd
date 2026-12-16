@@ -31,7 +31,7 @@ const REST_MARGIN_PX := 80.0
 const BAR_GAP_PX := 16.0
 ## Controls a toast never covers (an open sheet): the column moves below or above them
 ## (clear_foot), KEEP_GAP_PX clear of them. A host adds the control to this group while it is on
-## show, and asks room_beside() first: where neither side has room, it offers its action itself.
+## show.
 const KEEP_CLEAR_GROUP := &"toast_keep_clear"
 const KEEP_GAP_PX := 8.0
 ## The meta a toast carries its tag in (dismiss_tag).
@@ -125,12 +125,6 @@ static func clear_foot(foot: float, column: Rect2, keep: Array[Rect2], bottom: f
 		var below := r.end.y + KEEP_GAP_PX + tall
 		foot = below if below <= bottom else r.position.y - KEEP_GAP_PX
 	return foot
-
-
-## Whether a toast `tall` px high fits beside the kept rect `keep` on a canvas from `top` to
-## `bottom`: under it, or else over it, KEEP_GAP_PX clear (where clear_foot would put it). Pure.
-static func room_beside(keep: Rect2, tall: float, top: float, bottom: float) -> bool:
-	return keep.end.y + KEEP_GAP_PX + tall <= bottom or keep.position.y - KEEP_GAP_PX - tall >= top
 
 
 ## Show a toast for `duration` seconds, or as long as its words take to read when that is

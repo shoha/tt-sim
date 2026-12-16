@@ -1685,9 +1685,7 @@ short of the map name field (2026-10-10 round 2).
 | `LevelEditPanel` | RIGHT | rail of seven icons | Real-time level editing during gameplay (see below) |
 | `AuthoringPanel` | LEFT | rail of three tools + four footer actions | Authoring mode's tools, save and leave (see [Authoring Mode](#authoring-mode)) |
 
-Rail-mode helpers beyond badges: `set_rail_item_enabled(id, on)` (a tool not available yet),
-`set_footer_item_enabled(id, on)` (Undo with nothing to undo) and `set_footer_badge(id, on)`
-(Save with unsaved changes).
+Rail-mode helpers beyond badges: `set_rail_item_enabled(id, on)` (a tool not available yet).
 
 See `THEME_GUIDE.md` for styling details.
 
@@ -1748,8 +1746,8 @@ nothing to offer; Save (`device-floppy`, badged while there are unsaved changes)
 `thin_clear`, `place`, `sculpt`, `paint`, `water`, `bridge`, `undo`, `redo`, `save_map`,
 `leave_authoring`. On a
 dressed Blender map Sculpt and Paint are disabled and their tooltips say why ("Sculpt: not on
-a Blender map, whose ground is the map file's"; `set_sculpt_available`,
-`set_paint_available`, `DrawerContainer.set_rail_item_tooltip`), since the ground there is
+a Blender map, whose ground is the map file's"; `AuthoringPanel.set_tool_available`,
+`DrawerContainer.set_rail_item_tooltip`), since the ground there is
 the GLB's own (`AuthoringEditor.can_sculpt()` / `can_paint()`). Water there is disabled the
 same way unless the document already has water painted over the GLB, which it can still
 erase: then the rail item stays enabled with a tooltip saying so, and the River, Pond and
@@ -1967,11 +1965,11 @@ neither a pane nor the controller: the material, the footer actions and their wo
   first edit and then never again (`UiPreferences` `authoring_welcome_done`). It fades in
   (`UiMotion.fade_s`), never moves.
 - **Round 2 (2026-11-16, the critic's fixes).** `IconRail` gained `item_size` (46 px here),
-  `chip` (a state-color wash behind the selected and held-active item, `chip_rect()`) and
-  `set_item_caption(id, word)`; `DrawerContainer` gained `rail_item_size`, `rail_group_gap`,
-  `rail_chip` and `rail_footer_beside` (the footer items stand in an `ActionColumn` beside the
-  tools, bottom-aligned; tab width follows), and `set_footer_badge(id, on, word)` (the "Unsaved"
-  word under Save, `AuthoringChrome.UNSAVED_WORD`, `RailNote`). The drawer is 364 px
+  `chip` (a state-color wash behind the selected and held-active item, `chip_rect()`);
+  `DrawerContainer` gained `rail_item_size`, `rail_group_gap`, `rail_chip` and
+  `rail_footer_beside` (the footer items stand in an `ActionColumn` beside the tools,
+  bottom-aligned; tab width follows), and the "Unsaved" word under Save
+  (`AuthoringChrome.UNSAVED_WORD`, `RailNote`). The drawer is 364 px
   (`AuthoringPanel.DRAWER_WIDTH`); the card eases its height over `UiMotion.STATE_S`
   (`fit_panel_height`, a cut under Reduce motion) and is square at the rail. `CardDimmer` (a node
   the panel adds) steps the card back to `AuthoringChrome.STROKE_DIM` while the left button is
@@ -2170,7 +2168,7 @@ Style tiles set several fields at once and show `Custom` when the values match n
 
 Every slider row is stacked (`PropertyRow.stacked`, set by `LevelEditPane._add_row()`): the label on a line of its own with the value (the chip, with the values toggle) at that line's end, and the slider the pane's full width under it, its hints and worded ticks under that, each word kept at least `PropertyRow.TICK_LABEL_GAP` (8 px) from the next (`PropertyRow.strip_words()`). A label beside its slider left the slider about 200 px at 720p, and the Sun pane's Time of day crowded its label, a short slider, Dawn and Dusk at the ends and three icons between them (2026-10-10 once-over). Time of day also shows its hour at all times (`show_readout`). A row with a check (the toggle variant: Fog, Glow) or a color swatch puts it at the end of the label's line, where other rows show their value, so its slider starts and ends on the same edges as its neighbors' (it sat at the slider's left, which started 32 px in). A stacked row keeps `PropertyRow.STACKED_ROW_GAP` (8 px) under itself, one spacing step more between rows than between a row's own lines, which sit flush: at the old 24 px pitch a hint line sat as close to the next label as to its own slider (2026-10-10 round 2). Sunlight (was Daylight, which did not say what it switched) is whether the game's sun shines (`LevelEnvironmentManager._configure_sun_light()`): a whole sentence under the tiles says what the picked mode does (`SunPane.MODE_NOTES`: "Auto: the sun shines if the map has no lights", "On: the sun shines with the map's own lights", "Off: no sun, only the map's own lights", each one line of the drawer, so the rows under it hold still as the mode changes), as the Sky pane captions its tiles and Look, and each tile's tooltip says the same. Such a sentence is `LevelEditPane._add_note()`: a wrapping caption with the stacked row's gap under it, so it reads with its control and not the next one; at the end of the caption's line, the Sunlight note sat 6 px under Dawn, Noon and Dusk and read as one paragraph with them. The Look dropdown does not fit its longest preset (`fit_to_longest_item` off, the text ellipsized): fitted, it widened the Sky pane 14 px past the drawer's margin at 720p. `test_drawer_pane_width` holds every Visuals and authoring pane, Advanced open, to the drawer's content column at the 1280x720 window's Auto canvas. Hovering a sky tile previews it in the strip without touching the model; HDRI skies rotate with the sun (see lighting-and-environment.md).
 
-The Sky and Color panes share an `EnvironmentEditModel` (preset + overrides + map defaults); its `changed` signal is the single `environment_changed` broadcast. Every pane emits `changed` on a user edit, which marks the drawer dirty and badges that rail item; `mark_clean()` clears both. Override rows tint their label accent and reset on right-click via `PropertyRow.reset_requested`. Public signals and controller-facing methods (`initialize`, `apply_environment_state`, `set_sun_direction_from_gizmo`, `set_aim_sun_pressed`, `mark_clean`, `is_dirty`, `request_close`) are unchanged. A `Foldout`'s clip re-measures a wrapping body mid-animation, so its first expand is never clipped short.
+The Sky and Color panes share an `EnvironmentEditModel` (preset + overrides + map defaults); its `changed` signal is the single `environment_changed` broadcast. Every pane emits `changed` on a user edit, which marks the drawer dirty and badges that rail item; `mark_clean()` clears both. Override rows tint their label accent and reset on right-click via `PropertyRow.reset_requested`. Public signals and controller-facing methods (`initialize`, `set_sun_direction_from_gizmo`, `set_aim_sun_pressed`, `mark_clean`, `is_dirty`, `request_close`) are unchanged. A `Foldout`'s clip re-measures a wrapping body mid-animation, so its first expand is never clipped short.
 
 ### Signal Architecture
 

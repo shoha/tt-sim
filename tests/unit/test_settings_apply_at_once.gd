@@ -145,9 +145,6 @@ func test_a_toast_never_overlaps_the_sheet() -> void:
 	assert_eq(foot, 700.0 + gap + 58.0, "drops under the sheet when the gap holds it")
 	var high: Array[Rect2] = [Rect2(480, 100, 960, 650)]
 	assert_eq(ToastContainer.clear_foot(740.0, column, high, 780.0), 100.0 - gap, "else over it")
-	assert_true(ToastContainer.room_beside(keep[0], 58.0, 0.0, 1080.0), "1080: room")
-	var at_720 := Rect2(342, 41, 688, 688)
-	assert_false(ToastContainer.room_beside(at_720, 58.0, 0.0, 771.0), "720: no room")
 
 
 func test_undo_has_one_home_in_the_footer_and_names_the_newest_change() -> void:

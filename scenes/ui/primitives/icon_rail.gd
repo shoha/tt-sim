@@ -382,32 +382,6 @@ func set_item_active(id: StringName, on: bool) -> void:
 		_paint_word(id)
 
 
-## A word under an item's icon ("Unsaved" on Save): empty text takes it away. The word is
-## the cue, so it does not rest on color alone (UI_TASTE C7).
-func set_item_caption(id: StringName, text: String) -> void:
-	var button: Button = _buttons.get(id)
-	if button == null:
-		return
-	var label := button.get_node_or_null("ItemCaption") as Label
-	if label == null:
-		if text.is_empty():
-			return
-		label = Label.new()
-		label.name = "ItemCaption"
-		label.theme_type_variation = &"RailNote"
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		label.offset_top = -18.0
-		# A pixel of room each side, so the word does not touch the rail's edge.
-		label.offset_left = 1.0
-		label.offset_right = -1.0
-		label.offset_bottom = 0.0
-		button.add_child(label)
-	label.text = text
-	label.visible = not text.is_empty()
-
-
 ## Update an item's tooltip in place (e.g. a footer toggle whose meaning
 ## flips with its state).
 func set_item_tooltip(id: StringName, text: String) -> void:
