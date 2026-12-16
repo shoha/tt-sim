@@ -140,6 +140,9 @@ step (at most 60 s, then runs it and logs the reason). `water.gd` uses it so `sa
 a scatter regeneration in flight: saved straight after a Dress, a map kept its rows from before
 the Dress and reloaded with plants on the cleared road (widestreets, 2026-11-01).
 
+The gate compiles every script here and in `probes/` (`tests/unit/test_probes_compile.gd`), so a
+probe that names a renamed or deleted member fails the gate; it does not run them.
+
 | Script | Fields | Effect |
 |---|---|---|
 | `token_ghost.gd` | `action`: `spawn`, `spawn_screen`, `spawn_box`, `look`, `clear`, `mode` (`reset`, `ghost`, `occlusion`, `canopy`, `budget`, `ghost_params`), `info` (draw calls), `report`, `lofi`, `aa`, `msaa` | The token ghost and the see-through settings (jobs `token_ghost.json`, `token_ghost_perf.json`). |
