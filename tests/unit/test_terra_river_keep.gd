@@ -21,12 +21,12 @@ const STATIONS := 7
 const STOPS: Array[float] = [-30.0, -32.0, -34.0, -35.5]
 
 var _rig: TerraRig = null
-var _cap := TerraBridgeLive.handover_cap_usec
+var _cap := TerraBridge.handover_cap_usec
 var _log := PackedStringArray()
 
 
 func after_each() -> void:
-	TerraBridgeLive.handover_cap_usec = _cap
+	TerraBridge.handover_cap_usec = _cap
 	if _rig != null and is_instance_valid(_rig.root):
 		_rig.root.free()
 	_rig = null
@@ -36,7 +36,7 @@ func test_a_river_drawn_up_onto_a_tier_is_carved_through_it_held_and_settled() -
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraBridgeLive.handover_cap_usec = 60000000
+	TerraBridge.handover_cap_usec = 60000000
 	_rig = await _tier_rig(_corpus_tier())
 	assert_true(await TerraRig.settle(get_tree(), [_rig]), "the load settles")
 	var e := _rig.editor
@@ -90,7 +90,7 @@ func test_a_river_off_a_sculpted_tier_keeps_its_fall_wherever_it_is_pressed() ->
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraBridgeLive.handover_cap_usec = 60000000
+	TerraBridge.handover_cap_usec = 60000000
 	var failed := PackedStringArray()
 	for stop: float in STOPS:
 		_rig = await _tier_rig(_sculpt_tier())

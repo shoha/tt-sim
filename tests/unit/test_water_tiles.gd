@@ -1,5 +1,5 @@
 extends GutTest
-## Live water's tiles and pointer (TerraWaterLive, TerraBridgeLive, WaterGrid). The layer law:
+## Live water's tiles and pointer (TerraWaterLive, TerraBridge, WaterGrid). The layer law:
 ## TerraDerive.tile_bytes kind 7 holds, at every derive sample that is a document sample, the
 ## depth WL - H2 (0 where dry) and the level where wet, as write_doc writes
 ## them, and a held drawn river reports the samples it moved (wl_rect); the pool at the press (a
@@ -13,11 +13,11 @@ const RIVER_ID := 1
 
 var _rigs: Array[TerraRig] = []
 ## The handover's wall-clock cap as the game sets it, restored after each test.
-var _cap := TerraBridgeLive.handover_cap_usec
+var _cap := TerraBridge.handover_cap_usec
 
 
 func after_each() -> void:
-	TerraBridgeLive.handover_cap_usec = _cap
+	TerraBridge.handover_cap_usec = _cap
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -105,7 +105,7 @@ func test_the_water_layer_is_the_derive_levels() -> void:
 
 
 ## Card river-jag: a grid given `behind` draws only on a frame it says the painted water is behind
-## the ground (the pairing log's stamps; TerraBridgeLive.painted_behind), yet its layers land on
+## the ground (the pairing log's stamps; TerraBridge.painted_behind), yet its layers land on
 ## every landing, so the plants' give-way and depth_at read the held water as before.
 func test_a_grid_draws_only_while_the_painted_water_is_behind() -> void:
 	if not TerraCore.native_available():
@@ -261,7 +261,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 		return
 	# The hand-over's asserts count frames, not wall-clock time: a slow runner's stepped frames must
 	# not reach the cap and release the give-way early (CI on 4b63fe52).
-	TerraBridgeLive.handover_cap_usec = 60000000
+	TerraBridge.handover_cap_usec = 60000000
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
@@ -391,7 +391,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	te.step()
 	await get_tree().process_frame
 	gut.p("fourth release, the shrink seen: " + _bridge_state(te))
-	assert_true(TerraBridgeLive._handover_seen, "the hand-over saw the regeneration's shrink")
+	assert_true(TerraBridge._handover_seen, "the hand-over saw the regeneration's shrink")
 	ScatterShrink.running -= 1
 	await _until_landed(te, true)
 	te.step()
@@ -408,7 +408,7 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraBridgeLive.handover_cap_usec = 60000000
+	TerraBridge.handover_cap_usec = 60000000
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
@@ -474,7 +474,7 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 	te.step()
 	await get_tree().process_frame
 	gut.p("press behind a derive, a shrink running: " + _bridge_state(te))
-	assert_true(TerraBridgeLive._handover_seen, "the hand-over saw the regeneration's shrink")
+	assert_true(TerraBridge._handover_seen, "the hand-over saw the regeneration's shrink")
 	ScatterShrink.running -= 1
 	te.step()
 	gut.p("press behind a derive, the shrinks over: " + _bridge_state(te))
@@ -547,7 +547,7 @@ func _until_landed(te: Object, settled: bool) -> void:
 	var bridge := te.session().bridge as TerraBridge
 	var frames := 0
 	while frames < 600:
-		if not bridge.water_pending() and not (settled and TerraBridgeLive.settling(bridge)):
+		if not bridge.water_pending() and not (settled and bridge.settling()):
 			break
 		te.step()
 		await get_tree().process_frame
@@ -556,16 +556,16 @@ func _until_landed(te: Object, settled: bool) -> void:
 	assert_lt(frames, 600, "the bridge's water conversion landed")
 
 
-## The state the give-way's handover reads (TerraBridgeLive.hand_over), for the test log.
+## The state the give-way's handover reads (TerraBridge.hand_over), for the test log.
 func _bridge_state(te: Object) -> String:
 	var bridge := te.session().bridge as TerraBridge
 	return (
 		"water_pending %s, settling %s, live_hold %s, handover_seen %s, shrinks %d, handed %s"
 		% [
 			bridge.water_pending(),
-			TerraBridgeLive.settling(bridge),
+			bridge.settling(),
 			bridge.live_hold,
-			TerraBridgeLive._handover_seen,
+			TerraBridge._handover_seen,
 			ScatterShrink.running,
 			WaterGrid.handed(),
 		]

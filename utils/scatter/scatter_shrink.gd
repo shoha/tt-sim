@@ -26,7 +26,7 @@ static var _serial: int = 0
 ## at once instead of standing them up again to shrink.
 static var _held: Dictionary = {}
 ## Shrinking nodes standing now (a node counts from its start until it leaves the tree): a live
-## water stroke's plants keep giving way until none is left (TerraBridgeLive.hand_over).
+## water stroke's plants keep giving way until none is left (TerraBridge.hand_over).
 static var running: int = 0
 
 

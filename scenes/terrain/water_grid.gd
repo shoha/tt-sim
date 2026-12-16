@@ -27,7 +27,7 @@ extends Node3D
 ## gone once the stroke settles and the grid goes. Hidden, its layers still land (the plants'
 ## give-way and depth_at read them).
 ## Without a painted material (Classic) the tiles take shaders/water_grid.gdshader's flat wash.
-## TerraBridgeLive drives it.
+## TerraBridge drives it.
 
 const NAME := "WaterGrid"
 const TILE_PREFIX := "WaterTile"
@@ -98,7 +98,7 @@ static var _global_layers: Texture2DArray = null
 var layers_uploaded := 0
 var last_upload_usec := 0
 var last_layers := 0
-## When set, the grid draws only on a frame this returns true for (TerraBridgeLive._attach: the
+## When set, the grid draws only on a frame this returns true for (TerraBridge._attach: the
 ## painted water is behind the ground; see the header). Empty: always.
 var behind := Callable()
 
@@ -255,7 +255,7 @@ static func follows(derive: TerraDeriveFace) -> bool:
 	)
 
 
-## A landing while no grid stands (TerraBridgeLive._follow_tiles, prepare): re-uploads the shared
+## A landing while no grid stands (TerraBridge._follow_tiles, prepare): re-uploads the shared
 ## layers of every tile `wl_rect` (derive samples) touches, as upload() does for a standing grid.
 ## Nothing when they follow another derive. Returns the layers uploaded.
 static func follow_shared(wl_rect: Rect2i, derive: TerraDeriveFace) -> int:
@@ -299,7 +299,7 @@ func _notification(what: int) -> void:
 		_set_plant_hide(false)
 
 
-## Hands the plants' give-way over (TerraBridgeLive.drop): the globals stay on this grid's layers,
+## Hands the plants' give-way over (TerraBridge.drop): the globals stay on this grid's layers,
 ## as they are now, after the grid is freed, until release_plants() or the next grid's attach.
 func hand_plants() -> void:
 	_handed = true
@@ -311,7 +311,7 @@ static func handed() -> bool:
 	return _handed_layers != null
 
 
-## Turns the plants' give-way off: the finished scatter has taken over (TerraBridgeLive.hand_over,
+## Turns the plants' give-way off: the finished scatter has taken over (TerraBridge.hand_over,
 ## which fades it out over `seconds`, RELEASE_FADE_S), an undo, or the map closing (at once). The
 ## flags drop at once; the shader's strength (live_water_b.y, which every per-vertex rule mixes
 ## toward 1 by) eases to 0, one global set per frame, and the handed layers stay bound until it is
@@ -429,7 +429,7 @@ func _set_plant_hide(on: bool) -> void:
 
 ## Whether the layers as uploaded hold water at least ScatterHide.DEPTH_M deep at the derive sample
 ## nearest map point `at`: the plants' collapse rule (live_water_hide), asked on the CPU at the
-## release (TerraBridgeLive.drop).
+## release (TerraBridge.drop).
 func deep_at(at: Vector2) -> bool:
 	return depth_at(at) >= ScatterHide.DEPTH_M
 

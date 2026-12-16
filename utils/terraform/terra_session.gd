@@ -659,8 +659,8 @@ func _note(result: Dictionary) -> void:
 		_live_wl = wl if not _live_wl.has_area() else _live_wl.merge(wl)
 
 
-## Live water (TerraBridgeLive): the WL rect (derive samples) and WD rect (document samples) every
-## derive changed since the last call, {"wl", "wd"}, then forgets them; what the
+## Live water (TerraBridge.follow): the WL rect (derive samples) and WD rect (document samples)
+## every derive changed since the last call, {"wl", "wd"}, then forgets them; what the
 ## water grid and the ground's wet tiles re-upload on each landing (held ones too).
 func take_live_water() -> Dictionary:
 	var out := {"wl": _live_wl, "wd": _live_wd}

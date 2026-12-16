@@ -107,8 +107,8 @@ The terrain model reaches the water it draws by the same pattern, the other way 
 calls the view and the view registers itself with the model. `TerraWaterView`
 (`utils/terraform/terra_water_view.gd`) declares what the model asks of a water view (`follow`,
 `waiting`, `updating`, `join`, `grid_material`); `PainterWaterField` extends it, sets itself on the
-session's bridge when it attaches (`TerraBridge.set_water_view`), and `TerraBridge`,
-`TerraBridgeLive` and `TerraWaterLive` type the view as the base. The manager names
+session's bridge when it attaches (`TerraBridge.set_water_view`), and `TerraBridge` and
+`TerraWaterLive` type the view as the base. The manager names
 `AuthoredTerrain`, whose web reaches the bridge and the authoring editors; through the seam that
 web names no painter class, so a cold load of `authored_terrain.gd` or `terra_bridge.gd` compiles
 `render_style.gd` alone of `painter/` (compiled at start-up anyway). The terrain model (`TerraCore`,
@@ -121,7 +121,7 @@ rather than registered with a model object:
 - `PaintedTreesView` (`utils/painted_trees_view.gd`): what the terrain model and the terrain events
   ask of the painted trees (`take`, `set_burn`, `drop_all`, `water_reached`). `PainterTrees` extends
   it and marks each plant source it draws with `HOST_META`; `PaintedTreesView.of(source)` finds it.
-  `TerraBridgeLive` (the held water reaching trees) and `ForestFall` and `FireSweep` (trees toppled
+  `TerraBridge` (the held water reaching trees) and `ForestFall` and `FireSweep` (trees toppled
   and burnt) type the view as the base.
 - `PaintedBuildingsView` (`scenes/states/playing/events/painted_buildings_view.gd`): what a fire's
   buildings ask (`take`, `set_burn`, `drop`). `PainterBuildings` extends it and marks the

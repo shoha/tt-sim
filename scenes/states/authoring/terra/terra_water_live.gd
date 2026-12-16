@@ -34,8 +34,8 @@ extends RefCounted
 ## the stroke's). A press inside a generator's outline pond (kind 5) is not live: the release path
 ## traces and merges it.
 ##
-## Landing. TerraBridgeLive draws each held landing from the derive's tiles in the frame it lands:
-## the carve (GroundGrid), the water (WaterGrid, kind 7, in the water view's own material,
+## Landing. TerraBridge.follow draws each held landing from the derive's tiles in the frame it
+## lands: the carve (GroundGrid), the water (WaterGrid, kind 7, in the water view's own material,
 ## TerraWaterView.grid_material) and the bed (GroundGrid's wet layers, kind 6). The water view
 ## (TerraWaterView) follows the held landings as for any held stroke; where it has drawn a sample
 ## the grid steps aside, so the water is one surface before, during and after the release. The
@@ -121,7 +121,7 @@ var _press := Vector2.ZERO
 ## Frames left before the release drops the water grid (-1: none), and the Joiner node.
 var _drop_frames := -1
 ## True when the drop to come ends a release (the plants keep giving way until the finished scatter
-## takes over, TerraBridgeLive.drop), false when it ends a canceled stroke.
+## takes over, TerraBridge.drop), false when it ends a canceled stroke.
 var _released := false
 var _joiner: Joiner = null
 
@@ -195,7 +195,9 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	join_waits = PackedInt32Array()
 	join_usec = PackedInt32Array()
 	join_skips = 0
-	TerraBridgeLive.prepare(te.session().bridge as TerraBridge)
+	var bridge := te.session().bridge as TerraBridge
+	if bridge != null:
+		bridge.prepare()
 	if _joiner == null or not is_instance_valid(_joiner):
 		_joiner = Joiner.new()
 		_joiner.name = "WaterLiveJoiner"
@@ -229,7 +231,7 @@ class Joiner:
 			return
 		var s := live._terra().session() if live._terra() != null else null
 		if s != null and s.bridge != null:
-			TerraBridgeLive.join(s.bridge as TerraBridge)
+			(s.bridge as TerraBridge).join()
 
 	func _process(_delta: float) -> void:
 		if live == null:
@@ -259,7 +261,7 @@ class Joiner:
 			return
 		# A derive still busy lands on the next frame instead of waiting.
 		var t0 := Time.get_ticks_usec()
-		var waited := TerraBridgeLive.join(s.bridge as TerraBridge)
+		var waited := (s.bridge as TerraBridge).join()
 		if waited == -2:
 			live.join_skips += 1
 		elif waited >= 0:
@@ -529,7 +531,7 @@ func _release() -> bool:
 		_drop_frames = DROP_FRAMES
 		return false
 	_ending = true
-	_convert = TerraBridgeLive.convert_start(te.session().bridge as TerraBridge)
+	_convert = (te.session().bridge as TerraBridge).convert_start()
 	last_end_usec["convert_start"] = Time.get_ticks_usec() - t1
 	if _convert.is_empty():
 		_finish()
@@ -562,7 +564,7 @@ func _release_frame() -> void:
 	if bridge != null:
 		bridge.land_wet()
 		last_end_usec["wet"] = Time.get_ticks_usec() - t0
-		_convert = TerraBridgeLive.convert_start(bridge)
+		_convert = bridge.convert_start()
 	last_end_usec["convert_start"] = Time.get_ticks_usec() - t0
 	if _convert.is_empty():
 		_finish()
@@ -577,7 +579,7 @@ func _finish() -> void:
 	var t0 := Time.get_ticks_usec()
 	var bridge := te.session().bridge as TerraBridge
 	if not _convert.is_empty():
-		TerraBridgeLive.convert_land(bridge, _convert)
+		bridge.convert_land(_convert)
 		last_end_usec["convert_worker"] = int((_convert.result as Dictionary).get("usec", 0))
 	_convert = {}
 	bridge._follow_water(true)
@@ -611,7 +613,7 @@ func _end_gesture(record: Dictionary) -> void:
 func _drop_step() -> void:
 	if _drop_frames < 0:
 		if WaterGrid.handed() and _terra() != null and _terra().session() != null:
-			TerraBridgeLive.hand_over(_terra().session().bridge as TerraBridge)
+			(_terra().session().bridge as TerraBridge).hand_over()
 		return
 	var te := _terra()
 	var s := te.session() if te != null else null
@@ -624,14 +626,14 @@ func _drop_step() -> void:
 	# The grid (and the plants' shader collapse with it) also outlives the scatter's
 	# regeneration after the release, which takes the drowned plants out itself, so the drop's CPU
 	# hide finds none and the painted trees are not regathered a second time.
-	if busy or TerraBridgeLive.settling(bridge):
+	if busy or bridge.settling():
 		_drop_frames = DROP_FRAMES
 		return
 	_drop_frames -= 1
 	if _drop_frames > 0:
 		return
 	_drop_frames = -1
-	TerraBridgeLive.drop(bridge, _released)
+	bridge.drop(_released)
 
 
 func _bridge_set(key: String, value: Variant) -> void:
