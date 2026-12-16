@@ -1,7 +1,7 @@
 class_name StructureDressing
 extends RefCounted
 
-## What settles a building into its place (probe B, 2026-10-28): a soft patch of worn ground around
+## What settles a building into its place: a soft patch of worn ground around
 ## the foundation, a path or step from the door, and a few bold painted shapes along the walls
 ## (shrubs, flower beds, tufts, rocks, planters, a woodpile). A pure function of the record, the
 ## recipe's door and the ground, built beside the building's meshes and carried in its parts, so
@@ -40,8 +40,8 @@ const PATH_MAX_SLOPE := 0.6
 const NEIGHBOR_CLEAR_M := 1.0
 ## Other structures nearer than this to a building (their footprints' bounds) are considered. It
 ## must reach REACH_MAX_M + NEIGHBOR_CLEAR_M (7.5 m), the farthest a yard tests another footprint;
-## it was 14 m (perf3: an add rebuilt the 19 buildings round it, now the 8 round it; the pinned
-## digests did not move).
+## a range of 14 m would make an add rebuild the 19 buildings round it instead of 8, with the same
+## pinned digests.
 const NEIGHBOR_RANGE_M := 8.0
 ## The cell size of neighbor_grid.
 const GRID_CELL_M := 8.0
@@ -120,7 +120,7 @@ static func ground_samples(doc: MapDocument, plan: PackedVector2Array) -> Packed
 ## `boxes` (structure id -> bounds_of its footprint) saves measuring every footprint again for every
 ## structure when a caller asks about all of them (StructureGeometry.keys_of); empty: measured here.
 ## `grid` (neighbor_grid) limits the test to the structures in the cells the range reaches
-## (perf3: the all-pairs loop was 90 ms for 126 structures, and every add, edit and removal ran it
+## (the all-pairs loop costs 90 ms for 126 structures, and every add, edit and removal runs it
 ## again); the result is the same list in the same (document) order.
 static func neighbors(
 	doc: MapDocument, structure: Structure, boxes: Dictionary = {}, grid: Dictionary = {}

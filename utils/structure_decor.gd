@@ -1,7 +1,7 @@
 class_name StructureDecor
 extends RefCounted
 
-## Library plants on a structure's ornaments (card plant_decor, 2026-10-30). procgen's ornaments
+## Library plants on a structure's ornaments. procgen's ornaments
 ## emit anchor records for ivy blankets and flower boxes (ProcgenOrnaments.anchors); a library that
 ## carries decor assets (catalog entries with `placement.scatter` false and a `mount`: plantgen's
 ## `Bush_IvyWall_S/M/L` wall climbers and `Flower_WindowPlanter_W08/W12/W16` planters) gets a plant
@@ -20,28 +20,27 @@ const MOUNT_KINDS := {"wall": KIND_IVY, "sill": KIND_PLANTER}
 const ANCHOR_KINDS := {"ivy": KIND_IVY, "box": KIND_PLANTER}
 ## A patch smaller than the smallest ivy class scales a plant down, but never below this (uniform).
 const MIN_SCALE := 0.75
-## A planter is scaled by at most this much either way (uniform). plant_decor4: a planter is drawn
+## A planter is scaled by at most this much either way (uniform). A planter is drawn
 ## PLANTER_BOOST times its asset size (the class chosen is the one nearest the box width over the
 ## boost), but never wider than the box plus PLANTER_OVERHANG.
 const PLANTER_SCALE_MIN := 0.8
 const PLANTER_SCALE_MAX := 1.5
 const PLANTER_BOOST := 1.5
 const PLANTER_OVERHANG := 0.10
-## Ivy dressing (plant_decor4): scale variation either way (uniform), the most a plant turns about
+## Ivy dressing: scale variation either way (uniform), the most a plant turns about
 ## the wall normal, and the most it moves off its slot as a share of its own size.
 const SCALE_VARIATION := 0.15
 const MAX_TURN_DEGREES := 8.0
 const JITTER := 0.15
 ## Tolerance when a patch is compared with a class: a patch 1 cm over still fits.
 const FIT_EPS := 0.01
-## Ivy keeps this far from every opening (plant_decor2 set 0.2 m, plant_decor3 0.10, plant_decor4
-## 0.03 on the owner's word, 2026-10-30): the baked leaves overhang their patch by about 0.1 m a
+## Ivy keeps this far from every opening: the baked leaves overhang their patch by about 0.1 m a
 ## side, so a leaf may cross a frame slightly, the way real ivy does; the render check keeps the
 ## glass clear.
 const OPENING_MARGIN := 0.03
 ## Beside an opening a plant may shrink this far (uniform) to fit the free rectangle; below it the
-## plant is left out (plant_decor3: 0.6, was 0.4, so no plant is shrunk to a scrap; a smaller gap is
-## filled by a narrower or flatter asset, or stays bare).
+## plant is left out (so no plant is shrunk to a scrap; a smaller gap is filled by a narrower or
+## flatter asset, or stays bare).
 const FIT_MIN_SCALE := 0.6
 ## Plants in one free rectangle beside an opening, at most, per row and per column, and the cover a
 ## layout with more plants must have over one with fewer to be taken.
@@ -61,7 +60,7 @@ const SHAPE_SQUARE := "square"
 ## The most triangles of plants one structure draws (ivy and planters together). Past it the lowest
 ## value anchors go first (cap_triangles).
 const MAX_TRIANGLES := 4500
-## The under-layer (batch_c, 2026-10-30): behind every ivy plant of a free rectangle that has room,
+## The under-layer: behind every ivy plant of a free rectangle that has room,
 ## a plant UNDER_SCALE as big, shifted by up to UNDER_SHIFT of the plant's extent along the wall and
 ## sunk UNDER_DEPTH_MIN to UNDER_DEPTH_MAX meters into it, its normals turned UNDER_SHADE of the way
 ## to straight down so the painted light reads it darker. Gaps in the main layer then show leaves
@@ -531,7 +530,7 @@ static func turned_box(size: Vector2, scale: float, angle: float) -> Vector2:
 	return Vector2(w * c + h * s, w * s + h * c)
 
 
-## One ivy plant of a tier dressed so a wall does not read as a grid (plant_decor4, 2026-10-30):
+## One ivy plant of a tier dressed so a wall does not read as a grid:
 ## `cell` {seed, salt, run [x0, y0, x1, y1], size (class), scale (fit), bounded, center_x, foot_y
 ## (the grid slot), pitch_x, pitch_y, row, col, cols, rows}. Returns {origin (Vector2: foot center,
 ## anchor frame, after the plant is turned about its own center), scale, angle}. The scale varies
@@ -607,7 +606,7 @@ static func dress(cell: Dictionary) -> Dictionary:
 
 ## The layout of a `run_w` by `run_h` rectangle: {chosen (class), scale, cols, rows}. Free
 ## (`bounded` false): tiles of the largest class's size, the smallest class that covers a tile,
-## scaled down to it (MIN_SCALE floor), as a plain wall always was. `bounded` (beside an opening):
+## scaled down to it (MIN_SCALE floor), as for a plain wall. `bounded` (beside an opening):
 ## the extent of every plant lies inside the rectangle. Columns as the largest class needs, then
 ## the class and a stack of up to MAX_STACK plants (each shrunk uniformly to fit, at least
 ## FIT_MIN_SCALE) that cover the most wall; a taller stack must beat a shorter one by FIT_GAIN,
@@ -762,7 +761,7 @@ static func _planter_placements(
 	anchor: Dictionary, index: int, classes: Array[Dictionary]
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	# plant_decor4 (owner, 2026-10-30): planters read small at tabletop zoom, so a smaller class is
+	# Planters read small at tabletop zoom, so a smaller class is
 	# drawn PLANTER_BOOST times larger (uniform, about its foot, so it still sits on the sill), never
 	# wider than the box plus PLANTER_OVERHANG.
 	var chosen := planter_class(classes, float(anchor.width) / PLANTER_BOOST)

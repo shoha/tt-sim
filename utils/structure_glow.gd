@@ -1,15 +1,15 @@
 class_name StructureGlow
 extends RefCounted
 
-## The soft warm halo round a lantern (topic looks3, 2026-10-31; docs/systems/structures.md "Lantern
-## glow"). A prop's lantern is a small box of `glass` (procgen's lamp_post, the wayside shrine's
-## light): lit and unshaded it was a flat cream box with no glow in daylight, because the
+## The soft warm halo round a lantern (docs/systems/structures.md "Lantern glow"). A prop's
+## lantern is a small box of `glass` (procgen's lamp_post, the wayside shrine's
+## light): lit and unshaded it would be a flat cream box with no glow in daylight, because the
 ## environment's glow threshold only lifts what is very bright against a dark sky. The halo is drawn
 ## instead: one quad per lantern, four vertices at the pane's center, its corner in the UV (-1 or 1
 ## each way) and its half-size in meters in the second UV set's x, which structure_glow.gdshader
 ## turns into a camera-facing, alpha-soft disc. No light node, no extra texture; two triangles per
 ## lamp. The quads are NOT in StructureGeometry's `meshes` (so digests, budgets and every test of a
-## mesh list stay as they were) but in `parts.glow`, and AuthoredStructures and AuthoredSettlements
+## mesh list stay unchanged) but in `parts.glow`, and AuthoredStructures and AuthoredSettlements
 ## draw them beside the meshes.
 ##
 ## Pure and thread-safe (StructureGeometry.build_one calls it on a worker).

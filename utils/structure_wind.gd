@@ -1,15 +1,15 @@
 class_name StructureWind
 extends RefCounted
 
-## The pure parts of how a building's moving pieces follow the global wind (topic wind_c,
-## 2026-10-30; docs/systems/wind.md "Phase (c) as built"): a windmill's cap yaw (clamped to a cone
+## The pure parts of how a building's moving pieces follow the global wind
+## (docs/systems/wind.md "Phase (c) as built"): a windmill's cap yaw (clamped to a cone
 ## about a camera-friendly bearing), its sail speed, a weathervane's spring, and the easing both
 ## use. Nodes (MillMotion, VaneMotion) read the Wind autoload and call these; nothing here touches
 ## the scene tree or allocates beyond a Vector2.
 
 ## The cap may turn this far (radians, 30 degrees) from the camera-friendly bearing, so the sails
-## never go edge-on to the default camera however the wind blows. The brief said 50 degrees; the
-## first render round showed the default diagonal wind pinning the cap 50 degrees round, 84 degrees
+## never go edge-on to the default camera however the wind blows. A 50 degree cone lets the
+## default diagonal wind pin the cap 50 degrees round, 84 degrees
 ## off face-on to the camera (the sails a hairline). At 30 degrees the worst case is 64 degrees off
 ## face-on, a sail still about half its width.
 const MILL_CONE_RAD := 0.5235988

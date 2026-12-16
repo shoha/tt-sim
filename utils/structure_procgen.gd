@@ -2,11 +2,11 @@ class_name StructureProcgen
 extends RefCounted
 
 ## The one door from the game into procgen's structure generators that the start-up does not
-## compile (perf audit boot, 2026-11-09).
+## compile.
 ##
 ## ProcgenStructureRegistry builds every structure node type (57 of them), so naming it compiles
-## about 90 procgen scripts, and ProcgenRow and RowNode reach it; until this door the library
-## serve, walls and streets named them and the start-up compiled all of it before the first frame.
+## about 90 procgen scripts, and ProcgenRow and RowNode reach it; a caller that named them (the
+## library serve, walls, streets) would have the start-up compile all of it before the first frame.
 ## This file loads them by path on first use, behind typed functions, so its callers stay typed:
 ## - new_registry(): the real registry, for evaluating a structure graph (a build).
 ## - type_names(): a registry that only knows the type ids, for checking a recipe's node types

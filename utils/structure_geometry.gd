@@ -56,8 +56,8 @@ const NONE := -INF
 ## digest_of rounds vertices and collision to this many meters (0.1 mm), as procgen's digests do.
 const DIGEST_SNAP_M := 0.0001
 ## digest_of also rounds normals and UVs to this step (a thousandth of a unit: 0.06 degrees, a
-## thousandth of a tile). Raw, one float bit moved the whole digest on macOS arm64 (2026-10-31,
-## docs/systems/structures.md "Determinism"), while every part rounded to a millimeter agreed.
+## thousandth of a tile). Raw, one float bit moved the whole digest on macOS arm64
+## (docs/systems/structures.md "Determinism"), while every part rounded to a millimeter agreed.
 const DIGEST_SNAP_UNIT := 0.001
 ## Scatter clearance: strips this wide (at most CLEAR_MAX_STRIPS per structure) cover the footprint;
 ## each strip is shortened at both ends because a Crossing clears past its anchors.
@@ -88,7 +88,7 @@ static var manner_records := false
 ## A document that holds only the ground of `doc` (size, spacing and a copy of the height array),
 ## its water and its structures' footprints, safe to read on a worker while the real document is
 ## edited. The arrays are duplicated: a packed array assigned in GDScript is the same array, not a
-## copy-on-write one (measured, card noblock3), and a landing writes the document's heights in place
+## copy-on-write one (measured), and a landing writes the document's heights in place
 ## (TerraBridge.land: a structure build read them mid-write, an out-of-bounds read in
 ## WaterGeometry.ground_at).
 static func ground_snapshot(doc: MapDocument) -> MapDocument:
@@ -240,12 +240,12 @@ static func build_one(
 ## on at most AuthoredStructures.load_threads() threads, and the result keeps the document's order
 ## (each task writes its own slot). Builds read the document and write nothing shared, so the
 ## output is the same either way (the pinned digests).
-## The group is HIGH priority on purpose (2026-10-31, CI hang): AuthoredLoadPrep calls this from
+## The group is HIGH priority on purpose: AuthoredLoadPrep calls this from
 ## one of its own low-priority pool tasks and waits for the group there. The pool lets low-priority
 ## tasks use only `clamp(0.3 * threads, 1, threads - 1)` threads, which is 1 on a 4-core runner:
-## the waiting task held that one thread, the group's low-priority tasks never got a thread, and
-## the load never finished (every test that loads structures through the prep hung for 900 s in
-## CI, where a 24-core dev machine has 7 low-priority threads and never showed it).
+## the waiting task holds that one thread, a low-priority group never gets a thread, and
+## the load never finishes (every test that loads structures through the prep hung for 900 s in
+## CI, where a 24-core dev machine has 7 low-priority threads and never shows it).
 ## tests/unit/test_structure_pool.gd keeps every low-priority thread busy to prove it.
 static func build(
 	doc: MapDocument, parallel: bool = true, decor: bool = false, info: Dictionary = {}
@@ -852,7 +852,7 @@ static func surface_arrays(
 	return arrays
 
 
-## A structure's narrow ledges, for the painted snow law (card snow-one-law round 3). The law lays
+## A structure's narrow ledges, for the painted snow law. The law lays
 ## snow on every level face, right for a sill, a lintel, a coping or a step and wrong for a
 ## shutter's batten tops, a casing's jamb end or a thin timber's top: a strip a few centimeters wide
 ## reads as a white ladder bar or a hard white line at tabletop zoom, never as snow. So every

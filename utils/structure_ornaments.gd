@@ -1,7 +1,7 @@
 class_name StructureOrnaments
 extends RefCounted
 
-## The ornaments a player puts on a placed building (card ornaments_ui): ivy, a corner turret,
+## The ornaments a player puts on a placed building: ivy, a corner turret,
 ## buttresses, a rose window, a weathervane, a hanging sign, flower boxes, an awning, banners, and
 ## the modern town's shop board, water tank, clock and bay windows. They are procgen's thirteen
 ## ornament kinds (ProcgenOrnaments), added to the building's recipe document
@@ -33,7 +33,7 @@ const KIND_BITS: Array[String] = [
 	"flower_boxes",
 	"awning",
 	"banner",
-	# Procgen's modern town kinds (topic moderntown), appended in procgen's order.
+	# Procgen's modern town kinds, appended in procgen's order.
 	"fascia",
 	"tank",
 	"clock",
@@ -109,8 +109,8 @@ const CHIPS: Array[Dictionary] = [
 ]
 const IVY_MIN := 0.2
 const IVY_MAX := 1.0
-## The ivy amount the Decorate slider starts at (batch_c: 0.85, was procgen's own 0.55: the plants
-## on the anchors cover less than the blobs did).
+## The ivy amount the Decorate slider starts at (0.85 against procgen's own 0.55: the plants
+## on the anchors cover less than the blobs do).
 const IVY_DEFAULT := 0.85
 ## procgen's own ivy options (ProcgenOrnaments.NUMBERS.ivy): key -> [default, min, max].
 const IVY_OWN := {
@@ -271,10 +271,10 @@ static func soften(recipe: PlantGraphDocument) -> int:
 	return changed
 
 
-## Asks an ivy node of `recipe` for broader, taller, more numerous blankets than it was made with
-## (batch_c): library plants cover less than procgen's blobs did, so the anchors they stand on are
+## Asks an ivy node of `recipe` for broader, taller, more numerous blankets than it was made with:
+## library plants cover less than procgen's blobs do, so the anchors they stand on are
 ## made bigger. Multiplies `amount`, `coverage` and `height` by DECOR_IVY (an unset 0 is procgen's
-## own default, IVY_OWN) within procgen's limits. Measured (batch_c): procgen's 270 triangle budget
+## own default, IVY_OWN) within procgen's limits. Measured: procgen's 270 triangle budget
 ## per ivy node, spent on blobs that are not drawn in anchors mode, caps the patches, so these
 ## multipliers add little on a wall with many windows; a second ivy node or `face: "all"` only
 ## moved the patches to walls the camera does not see.

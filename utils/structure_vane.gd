@@ -1,7 +1,7 @@
 class_name StructureVane
 extends RefCounted
 
-## The turning parts of a weathervane (topic wind_c, 2026-10-30; procgen docs/architecture_styles.md
+## The turning parts of a weathervane (procgen docs/architecture_styles.md
 ## section 8). procgen draws the vane in one fixed pose, tagged `ornament/vane/{base, pole, cross0,
 ## cross1, shaft, arrow, tail, ball_top, ball_bottom}`; the host cuts the shaft, arrow and tail
 ## out of the structure's meshes so a node (VaneMotion) can yaw them about the pole in the wind.

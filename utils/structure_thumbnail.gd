@@ -7,8 +7,8 @@ extends RefCounted
 ## is never a hole.
 ##
 ## The pane builds on the tool's first show and lists every served structure (100 in core), and
-## decoding their pictures there was the tool's first open: one frame of about 700 ms (card
-## structopen; 650 ms of it the JPG decodes and the Lanczos scale). So an authoring open starts
+## decoding their pictures there makes the tool's first open one frame of about 700 ms (650 ms of
+## it the JPG decodes and the Lanczos scale). So an authoring open starts
 ## them on workers as it begins (warm_start) and collects them before its sheet drops
 ## (warm_finish_async), as the Paint swatches are (SwatchTextures); the pane then finds every
 ## picture cached. picture() is the one maker of the image, on either thread, so a warmed

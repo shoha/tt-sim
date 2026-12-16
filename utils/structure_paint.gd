@@ -1,7 +1,7 @@
 class_name StructurePaint
 extends RefCounted
 
-## Bakes a building's painterly color into its mesh arrays (card S6): the tile color of its roof
+## Bakes a building's painterly color into its mesh arrays: the tile color of its roof
 ## and the lean of its walls, from a palette drawn deterministically from the record's seed and id,
 ## and in the alpha the height the shaders grade by (structure_roof.gdshader: 0 at the eave to 1 at
 ## the ridge; structure_wall.gdshader: height above the building's foot in sixteenths of a meter).

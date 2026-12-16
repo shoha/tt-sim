@@ -2,9 +2,9 @@ class_name StructureLoadInfo
 extends RefCounted
 
 ## What the structures of a map need from the decor library and from the document before their
-## nodes can be made, as pure data a loader's worker computes (staged_load2, docs/systems/
-## structure_performance.md "Fifth round"). Before it the main thread did all of it inside
-## AuthoredStructures.create, the one frame of a staged load that still cost 130 to 160 ms for 128
+## nodes can be made, as pure data a loader's worker computes (docs/systems/
+## structure_performance.md "Fifth round"). Left to the main thread inside
+## AuthoredStructures.create, it is the one frame of a staged load that costs 130 to 160 ms for 128
 ## structures: the first read of the decor library's meshes (108 ms), the plant plans a worker
 ## could not make without it (44 ms) and the structures' keys (25 ms).
 ##
