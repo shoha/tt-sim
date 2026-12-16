@@ -860,15 +860,15 @@
     enclosed: 1;  key-el: 50;  key-az: 215;  key-min: 0;  moon-el: 0;
     /* A paved floor keeps little of its surface's own value, so a pale flagstone stays dim under
        the key and the pools read on it. */
-    path-own: 0.25;  cliff-own: 0.3;
-    floor: oklch(0.27 0.055 275);  shore: oklch(0.33 0.045 270);  grass: oklch(0.31 0.055 250);
-    drift: oklch(0.38 0.045 270);  litter: oklch(0.34 0.050 55);
+    path-own: 0.15;  cliff-own: 0.25;
+    floor: oklch(0.32 0.070 278);  shore: oklch(0.36 0.060 275);  grass: oklch(0.34 0.060 255);
+    drift: oklch(0.40 0.055 275);  litter: oklch(0.36 0.055 55);
     flower-gold: oklch(0.58 0.100 75);  flower-white: oklch(0.66 0.030 80);
-    tone-lo: 0.10;  tone-hi: 0.70;  shade-hue: 275;  shade-pull: 0.6;  shade-depth: 0.6;
-    lit-hue: 275;  lit-lift: 0.08;  lit-pull: 0.3;  ground-lit-lift: 0.06;
-    ground-shade-pull: 0.6;  ground-lit-pull: 0.4;  grass-lit-lift: 0.05;
-    crown-shade-hue: 275;  crown-lit-lift: 0.06;  crown-lit-pull: 0.3;
-    plaster: oklch(0.50 0.040 70);  wall-stone: oklch(0.38 0.055 272);
+    tone-lo: 0.10;  tone-hi: 0.70;  shade-hue: 278;  shade-pull: 0.65;  shade-depth: 0.6;
+    lit-hue: 278;  lit-lift: 0.07;  lit-pull: 0.35;  ground-lit-lift: 0.05;
+    ground-shade-pull: 0.65;  ground-lit-pull: 0.45;  grass-lit-lift: 0.05;
+    crown-shade-hue: 278;  crown-lit-lift: 0.06;  crown-lit-pull: 0.3;
+    plaster: oklch(0.50 0.045 70);  wall-stone: oklch(0.40 0.065 276);
     wall-log: oklch(0.31 0.045 45);  wall-boards: oklch(0.34 0.045 55);  timber: oklch(0.24 0.030 40);
     water-shallow: oklch(0.36 0.070 255);  water-mid: oklch(0.29 0.070 262);
     water-deep: oklch(0.22 0.065 270);  water-lit: oklch(0.38 0.060 262);
@@ -877,12 +877,12 @@
     mote-amount: 0;  mist-amount: 0;  valley-air-amount: 0;  far-air-amount: 0;
   }
   @key high 50 {
-    sun: oklch(0.80 0.040 280);  sun-energy: 0.45;
-    sky: oklch(0.14 0.040 275);  horizon: oklch(0.18 0.045 275);
-    ambient: oklch(0.40 0.080 275);  ambient-energy: 0.35;
-    haze: oklch(0.22 0.050 275);
-    ground: oklch(0.30 0.055 272);  leaf: oklch(0.33 0.055 215);  bark: oklch(0.26 0.030 40);
-    stone: oklch(0.34 0.060 270);  path: oklch(0.33 0.050 268);
+    sun: oklch(0.78 0.060 280);  sun-energy: 0.5;
+    sky: oklch(0.14 0.050 278);  horizon: oklch(0.18 0.055 278);
+    ambient: oklch(0.40 0.085 278);  ambient-energy: 0.35;
+    haze: oklch(0.20 0.060 278);
+    ground: oklch(0.34 0.065 276);  leaf: oklch(0.33 0.060 215);  bark: oklch(0.26 0.035 40);
+    stone: oklch(0.38 0.065 274);  path: oklch(0.36 0.065 276);
     roof-clay: oklch(0.30 0.070 30);  roof-slate: oklch(0.28 0.050 270);  roof-shingle: oklch(0.27 0.040 290);
     roof-turf: oklch(0.28 0.050 220);  roof-thatch: oklch(0.36 0.060 70);
   }

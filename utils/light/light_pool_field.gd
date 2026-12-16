@@ -41,6 +41,11 @@ const MAX_SIDE := 1024
 const BINS := 256
 ## The band (meters) over which a pool fades out behind an occluder's edge.
 const WALL_SOFT_M := 0.2
+## The bins on each side whose cuts a texel averages (4: about 5.6 degrees, 0.5 m at 5 m out), so
+## a shadow beside a wall's end is a soft wedge, not a straight notch.
+const CUT_SPREAD := 4
+## How far the field's noise moves an occluder's edge, as a share of its distance.
+const CUT_WANDER := 0.05
 ## An occluder edge nearer a source than this (meters) does not stop it: a torch hung on a wall's
 ## face lights the room in front of the face.
 const NEAR_M := 0.3
@@ -356,9 +361,25 @@ static func weight(light: Dictionary, p: Vector2, depth: PackedFloat32Array, wob
 	var firm: float = kind["firm"]
 	var w := lerpf(u, smoothstep(0.0, 0.3, u), firm)
 	if not depth.is_empty():
-		var bin := int(fposmod(th / TAU, 1.0) * BINS) % BINS
-		w *= 1.0 - smoothstep(depth[bin] - WALL_SOFT_M, depth[bin] + WALL_SOFT_M, d)
+		w *= 1.0 - cut(depth, th, d, wob)
 	return w * float(light["strength"])
+
+
+## How much of a source's light an occluder takes at angle `th` and distance `d` (0 to 1): the
+## cut of the bins within CUT_SPREAD of `th`, tent-weighted, each soft over WALL_SOFT_M, its edge
+## moved by `wob` (CUT_WANDER). Along a wall's face the bins agree and the cut is as sharp as one
+## bin's; at a wall's end they differ, and the shadow's side is a soft, wandering edge, not a
+## straight notch. Pure.
+static func cut(depth: PackedFloat32Array, th: float, d: float, wob: float) -> float:
+	var centre := int(fposmod(th / TAU, 1.0) * BINS)
+	var total := 0.0
+	var weights := 0.0
+	for k in range(-CUT_SPREAD, CUT_SPREAD + 1):
+		var edge: float = depth[(centre + k + BINS) % BINS] * (1.0 + CUT_WANDER * wob)
+		var tent := float(CUT_SPREAD + 1 - absi(k))
+		total += tent * smoothstep(edge - WALL_SOFT_M, edge + WALL_SOFT_M, d)
+		weights += tent
+	return total / weights
 
 
 ## The source's occluder depth map: per angular bin the distance to the nearest outline edge

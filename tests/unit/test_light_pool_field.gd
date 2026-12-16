@@ -67,6 +67,23 @@ func test_a_wall_stops_a_pool() -> void:
 	assert_gt(field.sample(Vector2(-2.5, 0.0)).a, 0.3, "lit on the open side")
 
 
+## Beside a wall's end the cut turns over several bins, not at one: a soft wedge, not a notch.
+func test_a_walls_end_casts_a_soft_edge() -> void:
+	var depth := PackedFloat32Array()
+	depth.resize(LightPoolField.BINS)
+	depth.fill(20.0)
+	for b in 64:
+		depth[b] = 2.0
+	var at := func(bin: float) -> float:
+		return LightPoolField.cut(depth, bin / LightPoolField.BINS * TAU, 4.0, 0.0)
+	assert_almost_eq(at.call(30.5), 1.0, 1e-4, "behind the wall: dark")
+	assert_almost_eq(at.call(120.5), 0.0, 1e-4, "clear of it: lit")
+	var edge: float = at.call(64.5)
+	assert_between(edge, 0.1, 0.9, "at the wall's end the cut is part way")
+	assert_gt(at.call(62.5), edge, "and it turns over several bins")
+	assert_lt(at.call(66.5), edge)
+
+
 func test_a_light_inside_an_outline_is_not_stopped_by_it() -> void:
 	var field := _field()
 	var pillar := PackedVector2Array(

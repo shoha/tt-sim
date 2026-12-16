@@ -313,28 +313,39 @@ source's weight, a cone from the source to a wandering edge, shaped by its kind:
 daylight is a firm patch), rgb the pools' colour mixed by squared weight. `LightPoolOccluders`
 gives what stops a pool: each upright face of a drawn wall's collision as a segment, and each
 building's plan as a closed rectangle; per source a depth map of 256 angles cuts the pool behind
-them, and an outline that holds the source (a lamp in a hall) or an edge within 0.3 m of it (a
-torch on a wall's face) does not. `PainterOcclusion` points the field at each map's rect and
+them (each texel averages the cuts of the nine bins around its angle, so the shadow beside a
+wall's end is a soft, wandering wedge, not a straight notch), and an outline that holds the source
+(a lamp in a hall) or an edge within 0.3 m of it (a torch on a wall's face) does not. `PainterOcclusion` points the field at each map's rect and
 occluders at every rebuild; the occluders are collected only once there are sources. A set, moved
 or removed source re-rasters only its rect at the next frame (`flush`), and the field is published
 as shader globals (`light_pool_tex`, `light_pool_rect`, `light_pool_on`). With no source, or while
 the board is Classic, `light_pool_on` is 0 and every reader skips the pools on one uniform branch.
-Measured: outdoor day, no sources, main 2.565/2.796/2.830 ms against the branch 2.580/2.809/2.846 ms
-(GPU medians, three painted samples interleaved with Classic in one run each; 4 of 129600 sampled
-pixels differ); the stand-in room 2.79 to 3.04 ms with the fire's pool alone, 2.94 to 3.06 with five
-sources, 3.01 to 3.09 with seventeen. A raster of five sources takes about 50 ms, seventeen
-overlapping ones 430 to 860 ms (GDScript; only on a change).
+Measured: outdoor day, no sources, main 2.565/2.796/2.830 ms against the branch 2.571/2.801/2.824 ms
+(GPU medians, three painted samples interleaved with Classic in one run each; 2 of 129600 sampled
+pixels differ); the stand-in room 2.89 to 3.12 ms with the fire's pool alone, 3.07 to 3.19 with five
+sources (a and b samples; the drift between them is about 0.2 ms). A raster of five sources takes
+about 60 ms, seventeen overlapping ones 430 to 860 ms (GDScript; only on a change).
 
 `painter/shaders/light_pool.gdshaderinc` turns the field into the painted step. Inside a pool a
-surface steps from the colour its key gave it to its own middle tone, its lit tone and a small
-core, each a soft edge on the strength that a two-scale noise makes wander; each step is the
-surface's tone re-hued toward the pool's colour and held a ratio above the key (so a pool reads as
-light on a dim key and a moonlit night alike), with a least and a most value. A side face reads the
-field a meter in front of itself, so a wall's face toward a torch catches it. Readers: the ground
-and its dabs, both structure shaders, the yard and yard ground, props, plants and rocks
-(`painter_selector`), grass marks, the tree block-in and strokes, water (a faint sheen and small
-sparse glints, no steps) and TokenToon (a pool is a light of its colour in the token's bands; the
-brighter of it and the key wins). Under Painted the fire's clusters are pools of kind `fire` and
+surface steps from the colour its key gave it to a middle tone, a lit tone and a core, each a soft
+edge on the strength that slow warped sine waves make wander (a value noise's square cells
+printed a stair into the outline). The steps are a painter's ramp from the pool's colour and the
+key's hue, not the surface's own tones: the middle is the key's hue mixed toward the pool's colour
+squared (violet-rose under a warm light on indigo, never brown), the lit step the pool's colour
+more saturated (orange), the core about the pool's own colour (gold, never white: no channel past
+0.95, a brighter step scaled down whole). Each step has its own value (on the stand-in room under a
+warm torch: unlit #262854, middle #6c546d, lit #de7936, core #ffc64a), held a ratio above the key
+so a pool reads as light on a moonlit night too; the surface's lit value scales the ramp a little
+and lends it a twentieth of its hue, so a flagstone's joints show through. The field is read by
+hand, four texels eased by a smoothstep, so outlines curve at every zoom. A side face reads the
+field a meter in front of itself, and a face that leans is scaled by how it turns to the pool's
+source (the field's gradient points at it): toward it lit, across it middle, away the key, so a
+rock shows planes. Readers: the ground and its dabs, both structure shaders, the yard and yard
+ground, props, plants and rocks (`painter_selector`), grass marks, the tree block-in and strokes
+(a soft warm lift, no steps: rings on a crown read as blotches), water (a faint sheen of the middle
+tone and sparse gold glints gathering toward the source, no steps) and TokenToon (a pool is a light
+in the ramp's hues by the token's bands, replacing most of the key, with a warm glaze over the
+albedo so a cool token reads warm). Under Painted the fire's clusters are pools of kind `fire` and
 their omni lights stay hidden; the fire's ember glow on the ground stays its own.
 
 An enclosed mood (`enclosed: 1` in the mood's `:world`) has no sun and no clock: the lint requires

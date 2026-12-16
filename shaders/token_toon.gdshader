@@ -73,8 +73,12 @@ uniform float rim_power : hint_range(0.5, 8.0) = 3.0;
 uniform float rim_strength : hint_range(0.0, 1.5) = 0.24;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-// The light a pool stands for, in LIGHT_COLOR / PI units (a key of colour white and energy 1).
-const float POOL_ENERGY = 1.0;
+// The light a pool stands for, as a scale of its ramp's hues (light_pool.gdshaderinc): at 1 the
+// lit band's light has a luminance of about 0.37, above a white key of energy 1's lit band (0.29).
+// 1.4: at 1 a token in a torch's pool barely warmed against the floor around it.
+const float POOL_ENERGY = 1.4;
+// The warm glaze a pool adds over a token's albedo, as a share of the lit band's light.
+const float POOL_GLAZE = 0.2;
 
 varying vec4 v_color;
 // The fragment's world position, for the light pools.
@@ -134,13 +138,21 @@ void light() {
 	vec3 key = light_energy * (shade_gain * w_shade + mid_gain * w_mid + lit_gain * b2);
 	if (LIGHT_IS_DIRECTIONAL) {
 		// A light pool (light_pool.gdshaderinc) lights the token as a light of the pool's colour in
-		// the same bands, each face by the pool in front of it; the brighter of it and the key wins.
+		// the ramp's hues (violet-rose, orange, gold) by the pool's bands, each face by the pool in
+		// front of it and turned to its source.
 		vec4 lp = lp_read(f_lpw, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		if (lp.a > 0.0) {
 			vec3 pb = lp_bands(lp.a);
-			vec3 pe = mix(vec3(1.0), lp.rgb, 0.75) * POOL_ENERGY;
-			vec3 pool = pe * (mid_gain * pb.x * (1.0 - pb.y) + lit_gain * pb.y + 0.35 * pb.z);
-			key = max(key, pool);
+			vec3 mid_c = lp_mid_hue(lp.rgb, key) * 0.3;
+			vec3 lit_c = lp_lit_hue(lp.rgb) * 0.4;
+			vec3 core_c = lp_core_hue(lp.rgb) * 0.55;
+			vec3 band = mix(mix(mid_c * mid_gain, lit_c * lit_gain, pb.y), core_c * lit_gain, pb.z);
+			vec3 pool = band * pb.x * POOL_ENERGY;
+			// The pool's light replaces most of the key's where it is strong, so a token in a pool
+			// reads in the pool's colour, and a warm glaze over the albedo (POOL_GLAZE) keeps a cool
+			// token (a teal body) from reading only darker under an orange light.
+			key = key * (1.0 - 0.7 * pb.x) + pool;
+			SPECULAR_LIGHT += lit_c * POOL_GLAZE * (0.4 * pb.x + 0.6 * pb.y);
 		}
 	}
 	DIFFUSE_LIGHT += key;
