@@ -1,8 +1,9 @@
 extends GutTest
 
-## The gameplay HUD: the token roster (what it lists, who sees what, select and
-## focus), the toast stack (a repeat joins its toast, the pointer pauses the clock, Reduce
-## motion drops the slide), the idle fade of the hint bar, and the HUD's hit targets at 720p.
+## The gameplay HUD: the token roster's model (what it lists, who sees what; the play plates
+## draw its rows), the focus marker's rules, the toast stack (a repeat joins its toast, the
+## pointer pauses the clock, Reduce motion drops the slide), the idle fade of the hint bar, and
+## the HUD's hit targets at 720p.
 
 const TOAST_SCENE := preload("res://scenes/ui/toast_container.tscn")
 const HINTS_SCENE := preload("res://scenes/ui/input_hints.tscn")
@@ -82,62 +83,6 @@ func test_status_text_carries_health_in_words() -> void:
 	assert_eq(TokenRosterModel.count_text(8), "8 tokens")
 
 
-# -- The roster's drawer ------------------------------------------------------------------------
-
-
-func _roster(tokens: Array) -> TokenRoster:
-	var host := Control.new()
-	host.set_anchors_preset(Control.PRESET_FULL_RECT)
-	host.theme = ThemeColors.glass_theme()
-	add_child_autofree(host)
-	var roster := TokenRoster.new()
-	roster.set_anchors_preset(Control.PRESET_FULL_RECT)
-	host.add_child(roster)
-	roster.setup(func() -> Array: return tokens, Callable(), func() -> bool: return true)
-	return roster
-
-
-## One row per token, a press selects it, the card shows it, and the host hears about it.
-func test_pressing_a_row_selects_the_token_and_reports_it() -> void:
-	var a := _token("Wren", "a")
-	var b := _token("Brindle", "b", 5, 40)
-	var roster := _roster([a, b])
-	await wait_frames(1)
-	assert_eq(roster.row_count(), 2)
-	watch_signals(roster)
-	var picked := roster.pick_row(0)
-	assert_eq(picked, "Brindle", "rows are in name order")
-	assert_eq(roster.selected_id, "b")
-	assert_signal_emitted_with_parameters(roster, "token_chosen", [b])
-	assert_true(roster.find_child("SelectedCard", true, false).visible, "the card shows")
-	assert_eq(roster.pick_row(9), "", "out of range picks nothing")
-
-
-## The card goes when its token leaves the table.
-func test_the_card_clears_when_the_token_is_gone() -> void:
-	var a := _token("Wren", "a")
-	var tokens: Array = [a]
-	var roster := _roster(tokens)
-	await wait_frames(1)
-	roster.pick_row(0)
-	tokens.clear()
-	roster.refresh()
-	assert_eq(roster.row_count(), 0)
-	assert_eq(roster.selected_id, "")
-	assert_false(roster.find_child("SelectedCard", true, false).visible)
-
-
-## Every row is at least a 40 px target (UI_TASTE S6 asks about 44) and its press carries a name.
-func test_rows_are_large_targets_with_names() -> void:
-	var roster := _roster([_token("Wren", "a")])
-	await wait_frames(1)
-	var row := roster.row_node("a")
-	assert_gte(row.custom_minimum_size.y, 44.0)
-	var press := row.get_node("Press") as Button
-	assert_ne(press.accessibility_name, "", "an accessible name")
-	assert_eq(press.tooltip_text, "Wren", "the tooltip carries a long name whole")
-
-
 ## Identical names are numbered from the second ("Bramble", "Bramble 2"), in a stable order, and a
 ## number a token already wears is skipped.
 func test_identical_names_are_numbered() -> void:
@@ -157,23 +102,6 @@ func test_identical_names_are_numbered() -> void:
 	assert_eq(shown, ["Bramble", "bramble 2", "Bramble 3", "Goblin", "Goblin 3", "Goblin 2"])
 	var ids: Array = rows.map(func(r: Dictionary) -> String: return r["id"])
 	assert_eq(ids, ["a", "b", "c", "g1", "g3", "g2"], "equal names keep the id order")
-
-
-## A row carries the token's portrait (40 px) and a 4 px health bar whose track shows.
-func test_a_row_has_a_portrait_and_a_health_bar_with_a_track() -> void:
-	var roster := _roster([_token("Wren", "a", 10, 40)])
-	await wait_frames(2)
-	var content := roster.row_node("a").get_node("Content")
-	var portrait := content.get_node("Portrait") as TextureRect
-	assert_eq(portrait.custom_minimum_size, Vector2(40, 40))
-	assert_not_null(portrait.texture, "a placeholder shows until the picture is made")
-	var bar := content.get_node("Words/Bar") as ProgressBar
-	assert_eq(bar.custom_minimum_size.y, 4.0)
-	assert_eq(bar.max_value, 40.0)
-	assert_eq(bar.value, 10.0)
-	var track := bar.get_theme_stylebox("background") as StyleBoxFlat
-	assert_not_null(track)
-	assert_eq(track.bg_color.a, 1.0, "the track is solid, not a translucent wash")
 
 
 ## The bar's track keeps 3:1 against both fills it lies on, in both outcome variants: its rim
@@ -197,46 +125,6 @@ func test_the_bar_track_reads_on_the_pebble_and_on_the_picked_row() -> void:
 		assert_eq(track.content_margin_top, 0.0, "the fill keeps the bar's whole height")
 
 
-## With no row picked the foot shows both actions, disabled, under "Pick a token"; with an empty
-## table it shows neither them nor the divider; a pick enables them and hides the caption.
-func test_the_foot_is_never_an_empty_strip() -> void:
-	var tokens: Array = []
-	var roster := _roster(tokens)
-	await wait_frames(1)
-	var card := roster.find_child("SelectedCard", true, false) as Control
-	assert_false(card.visible, "no tokens, no card")
-	tokens.append(_token("Wren", "a"))
-	roster.refresh()
-	assert_true(card.visible)
-	assert_true((card.find_child("FindButton", true, false) as Button).disabled)
-	assert_true((card.find_child("ActionsButton", true, false) as Button).disabled)
-	assert_true((card.find_child("PickHint", true, false) as Label).visible)
-	roster.pick_row(0)
-	assert_false((card.find_child("FindButton", true, false) as Button).disabled)
-	assert_false((card.find_child("PickHint", true, false) as Label).visible)
-
-
-## The card repeats nothing the row says, and the header has no second Add token.
-func test_the_card_holds_actions_only_and_the_header_has_no_add_button() -> void:
-	var roster := _roster([_token("Wren", "a")])
-	await wait_frames(1)
-	roster.pick_row(0)
-	var card := roster.find_child("SelectedCard", true, false) as Control
-	assert_not_null(card.find_child("FindButton", true, false))
-	assert_not_null(card.find_child("ActionsButton", true, false))
-	for label in card.find_children("*", "Label", true, false):
-		assert_false((label as Label).visible, "no name or health words once a token is picked")
-	assert_null(roster.find_child("AddTokenButton", true, false))
-
-
-## The roster's scroll bar is the handle alone, shown on hover (docs/UI_TASTE.md).
-func test_the_roster_scroll_bar_is_the_fading_handle() -> void:
-	var roster := _roster([_token("Wren", "a")])
-	await wait_frames(1)
-	var found := roster.find_children("ScrollBarFade", "", true, false)
-	assert_eq(found.size(), 1, "one ScrollBarFade on the list")
-
-
 ## The HUD's portrait crop is inside the pin's picture, tighter than it, and the same square for
 ## every cell.
 func test_the_portrait_crop_is_tight_and_inside_the_picture() -> void:
@@ -250,17 +138,6 @@ func test_the_portrait_crop_is_tight_and_inside_the_picture() -> void:
 	assert_true(whole.encloses(crop), "the crop lies inside the picture")
 	assert_almost_eq(crop.size.x / whole.size.x, TokenPictures.CROP, 0.001)
 	assert_eq(crop.size.x, crop.size.y)
-
-
-## Picking a row marks the token on the board whatever the pin setting says (the marker holds it).
-func test_picking_a_row_marks_the_token_and_closing_clears_it() -> void:
-	var a := _token("Wren", "a")
-	var roster := _roster([a])
-	await wait_frames(1)
-	roster.pick_row(0)
-	assert_true(roster.focus_marker.is_marking(a))
-	roster.focus_marker.set_selected(null)
-	assert_false(roster.focus_marker.is_marking(a))
 
 
 ## The marker's pure rules: the ring is wider than the token, and the pin head stays on screen.
@@ -308,35 +185,6 @@ func _contrast(a: Color, b: Color) -> float:
 	var ya := 0.2126 * la.r + 0.7152 * la.g + 0.0722 * la.b
 	var yb := 0.2126 * lb.r + 0.7152 * lb.g + 0.0722 * lb.b
 	return (maxf(ya, yb) + 0.05) / (minf(ya, yb) + 0.05)
-
-
-## The drawer is a list narrower than the 396 drawer token, so it stays left of the board
-## center of a 1280x720 canvas at Auto (914 px wide): its panel and rail end before 457.
-func test_the_roster_stays_left_of_the_board_center_at_720p() -> void:
-	assert_lt(TokenRoster.WIDTH + TokenRoster.TAB_WIDTH, 914.0 / 2.0)
-
-
-## Thirty tokens scroll inside the drawer and its card stays on screen: the panel never grows
-## past the height it was given (a wrapping label's transient minimum would push the card off
-## the bottom edge).
-func test_thirty_tokens_scroll_and_the_card_stays_in_the_drawer() -> void:
-	var tokens: Array = []
-	for i in 30:
-		tokens.append(_token("Token %d" % i, "id%d" % i))
-	var host := Control.new()
-	host.theme = ThemeColors.glass_theme()
-	add_child_autofree(host)
-	var roster := TokenRoster.new()
-	host.add_child(roster)
-	roster.size = Vector2(1920, 1080)
-	roster.setup(func() -> Array: return tokens, Callable(), func() -> bool: return true)
-	roster.reveal()
-	roster.open()
-	roster.pick_row(2)
-	await wait_frames(30)
-	var card := roster.find_child("SelectedCard", true, false) as Control
-	assert_true(card.visible)
-	assert_lte(card.get_global_rect().end.y, 1080.0, "the card ends inside the drawer's height")
 
 
 # -- Toasts --------------------------------------------------------------------------------------

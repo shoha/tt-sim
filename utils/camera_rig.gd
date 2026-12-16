@@ -276,7 +276,7 @@ static func play_hints(street: bool, brush_owns_keys: bool = false) -> Array[Dic
 	var pause := {"key": InputProfile.label(&"pause"), "action": "Pause"}
 	var help := {"key": "F1", "action": "Help"}
 	var measure := {"key": InputProfile.label(&"measure"), "action": "Measure"}
-	# The token roster drawer (TokenRoster), the list that finds a token.
+	# The Tokens chip. No play handler reads T: the play plates that find a token have no key.
 	var tokens := {"key": "T", "action": "Tokens"}
 	if street:
 		return [
