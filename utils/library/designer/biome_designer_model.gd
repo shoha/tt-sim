@@ -273,16 +273,6 @@ func duplicate_rule(key: String) -> String:
 	return String(copy["key"])
 
 
-## Moves rule `key` to position `index` (the order is the palette order within a class).
-func move_rule(key: String, index: int) -> bool:
-	var at := rule_index(key)
-	var last: int = def.get("rules", []).size() - 1
-	if at < 0 or index == at:
-		return false
-	var op := DesignerPatch.move_op(["rules"], at, clampi(index, 0, last))
-	return apply_edit("Move rule %s" % key, [op])
-
-
 ## Renames rule `key` (kept unique); near/avoid entries that named it follow. Returns the key.
 func rename_rule(key: String, wanted: String) -> String:
 	var at := rule_index(key)
@@ -341,7 +331,7 @@ func set_size_class(key: String, size_class: String) -> bool:
 # ---- queries ----
 
 
-## Replaces rule `key`'s query.
+## Replaces rule `key`'s query. Called by tests: sets up a rule's query in one step.
 func set_query(key: String, query: Dictionary) -> bool:
 	var at := rule_index(key)
 	if at < 0 or DesignerPatch.get_at(def, ["rules", at, "query"]) == query:

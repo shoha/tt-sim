@@ -60,7 +60,8 @@ static func has_look(model: BiomeDesignerModel, season: String) -> bool:
 	return not raw(model, season).is_empty()
 
 
-## Whether the target holds an explicit value for (`group`, `key`).
+## Whether the target holds an explicit value for (`group`, `key`). Read by tests: what an edit
+## wrote.
 static func is_set(model: BiomeDesignerModel, season: String, group: String, key: String) -> bool:
 	var target := _target(model, season)
 	return target.get(group) is Dictionary and (target[group] as Dictionary).has(key)

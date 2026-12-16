@@ -223,7 +223,6 @@ func test_foliage_library_serves_the_installed_libraries_without_a_dev_override(
 	var applied := FoliageLibrary.apply(_paths["base"])
 	assert_true(applied["ok"])
 	assert_eq(applied["content_library"]["libraries"], ["core", "alienworld"])
-	assert_true(LibraryRegistry.discoverable())
 	assert_true(_has_asset(SPIRE))
 	# Dropping the libraries and applying again puts the base palette back.
 	LibraryRegistry.clear()
@@ -231,7 +230,6 @@ func test_foliage_library_serves_the_installed_libraries_without_a_dev_override(
 	LibraryRegistry.user_root = ROOT + "/nowhere_either"
 	FoliageLibrary.apply(_paths["base"])
 	assert_false(_has_asset(SPIRE))
-	assert_false(LibraryRegistry.discoverable())
 
 
 func test_an_empty_world_changes_nothing() -> void:

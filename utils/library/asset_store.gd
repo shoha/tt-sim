@@ -171,7 +171,8 @@ static func library_of(asset_id: String, root: String = PaletteLibrary.DEFAULT_R
 	return String(_entry(root, asset_id).get("library", ""))
 
 
-## The absolute GLB file of `asset_id`, "" when the store does not serve it.
+## The absolute GLB file of `asset_id`, "" when the store does not serve it. Read by tests: which
+## library's file is served.
 static func path_of(asset_id: String, root: String = PaletteLibrary.DEFAULT_ROOT) -> String:
 	return String(_entry(root, asset_id).get("path", ""))
 
@@ -191,7 +192,8 @@ static func assets_of(
 	return out
 
 
-## Why the last load of `asset_id` failed, "" when it did not.
+## Why the last load of `asset_id` failed, "" when it did not. Read by tests: the guard's refusal
+## reason.
 static func error_of(asset_id: String, root: String = PaletteLibrary.DEFAULT_ROOT) -> String:
 	_lock.lock()
 	var text := String(_errors.get(_key(root, asset_id), ""))
