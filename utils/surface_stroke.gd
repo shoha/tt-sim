@@ -1,11 +1,16 @@
 class_name SurfaceStroke
 extends RefCounted
 
-## One stroke of the Paint tool on a MapDocument's painted surfaces (surface_ids /
-## surface_weights): paints one palette surface, or erases every painted
-## surface back toward the automatic ground, with MaskBrush's soft falloff and exposure, and
-## records what it changed so the stroke can be undone, redone or canceled. The MaskStroke
-## pattern, on the per-sample (index, weight) entries (MapDocument's header).
+## One paint stroke written straight into a MapDocument's painted surfaces (surface_ids /
+## surface_weights): paints one palette surface, or erases every painted surface back toward the
+## automatic ground, with MaskBrush's soft falloff and exposure, and records what it changed so the
+## stroke can be undone, redone or canceled. The MaskStroke pattern, on the per-sample (index,
+## weight) entries (MapDocument's header).
+##
+## The Paint tool paints through the terrain core (TerraPaint's coats), whose paint kernel
+## (PaintKind) reads as this stroke; tests compare the two. What the game uses of this class: the
+## block reads and writes TerraBridge lands paint with (read_block, write_block), changes_plants
+## (TerraPaint), and apply_diff for a live "surface" op (AuthoringEditor.apply_surface_diff).
 ##
 ## Paint. The painted slot's coverage v (0..1, a float per touched sample, started from its
 ## entry's weight) approaches 1 by MaskBrush.amount() each dab, faster than a biome by
@@ -47,10 +52,6 @@ const BYTES := MapDocument.SURFACE_BYTES
 const SURFACE_GAIN := 1.5
 ## Erase moves this much faster than paint, so one pass clears the core of a stroke.
 const ERASE_GAIN := 2.0
-## Why a surface cannot be painted when every slot holds paint (slot_refusal()).
-const FULL_REASON := (
-	"All 64 paint slots hold paint. Erase one surface completely" + " (Ctrl+drag) to free a slot."
-)
 ## Surface roles whose paint changes what grows (ScatterGround): built and painted rock.
 const PLANT_ROLES := ["built", "cliff"]
 ## How many exposure tables _amount_table keeps before it starts over.
@@ -113,18 +114,6 @@ static func begin(document: MapDocument, surface: String, erase: bool) -> Surfac
 	stroke._blocks_x = ceili(float(document.samples_x()) / BLOCK)
 	stroke._captured.resize(stroke._blocks_x * ceili(float(document.samples_z()) / BLOCK))
 	return stroke
-
-
-## "" when `surface` can take a slot on `document` (it has one, a slot is free, or a slot's
-## paint was fully erased), else FULL_REASON. The walk over each slot's weights
-## (MapDocument.used_surface_slots) only runs when all PAINT_SURFACE_LIMIT slots are taken.
-static func slot_refusal(document: MapDocument, surface: String) -> String:
-	var ids := document.surface_ids
-	if surface in ids or ids.size() < MapDocument.PAINT_SURFACE_LIMIT:
-		return ""
-	if document.used_surface_slots().has(0):
-		return ""
-	return FULL_REASON
 
 
 ## True when a finish() diff involves a surface whose paint changes what grows (a built or

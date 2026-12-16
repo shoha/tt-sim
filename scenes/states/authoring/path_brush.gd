@@ -7,14 +7,13 @@ extends BrushMode
 ## drops it, a line under StrokePath.MIN_LENGTH_M makes nothing, the chip reads "Path  Dirt track
 ## 40 ft"). Nothing lands while the line is drawn, so no press ever waits.
 ##
-## The release. With the terrain core on (AuthoringEditor.terra.active()), the line becomes one
-## path primitive (TerraPaint.add_path: kind 6, `width` and the surface, one history entry): its
-## landing benches and grades the ground, steps where it climbs, a ford where it meets water, and
-## lays the surface as a coat. Ctrl at the press erases instead: every path the line touches is
-## removed (TerraPaint.erase_paths). Where the ground cannot be edited (TerraEditor.refusal: a map
-## without a terrain section, or the core off) the press is refused with that reason. lay()'s other
-## branch paints the surface along the line as one Paint stroke (capsules of half the width plus a
-## soft edge; Ctrl erases paint), with no grading; no tool press reaches it.
+## The release. The line becomes one path primitive of the terrain core (TerraPaint.add_path:
+## kind 6, `width` and the surface, one history entry): its landing benches and grades the ground,
+## steps where it climbs, a ford where it meets water, and lays the surface as a coat. Ctrl at the
+## press erases instead: every path the line touches is removed (TerraPaint.erase_paths). Where
+## the ground cannot be edited (TerraEditor.refusal: a map without a terrain section, or the core's
+## library not built) the press is refused with that reason; on a Blender map's dressing the tool
+## is not offered (PathTool.works_on).
 ##
 ## The surface is the Paint tab's pick (PaintBrush.surface: the map's biome path surface until the
 ## author picks another), so the two tabs paint one thing. The width is the pane's (PathToolPane)
@@ -28,12 +27,6 @@ const MIN_WIDTH := 0.6
 const MAX_WIDTH := 6.0
 ## Shift+wheel's step (meters a notch).
 const WIDTH_STEP := 0.2
-## The switch-off lay: capsules of half the width plus SOFT_EDGE_M, LAY_SECONDS of exposure each
-## per LAY_SPACING meters (the landform wash's 1.5 s covers fully).
-const SOFT_EDGE_M := 0.5
-const LAY_SECONDS := 1.5
-const LAY_SPACING := 0.5
-const MAX_LAY_DABS := 4096
 
 ## The path's width (world meters).
 var width: float = 1.6
@@ -62,9 +55,9 @@ static func stepped_width(from: float, steps: int) -> float:
 	return clampf(snappedf(from + WIDTH_STEP * steps, 0.1), MIN_WIDTH, MAX_WIDTH)
 
 
-## Lays `line` (world XZ) on `editor` and returns true when anything changed: a path primitive
-## with the core on (or with `erase` the paths it touches removed), else a Paint stroke along it
-## (see the header). `width` is world meters.
+## Lays `line` (world XZ) on `editor` and returns true when anything changed: a path primitive (or
+## with `erase` the paths it touches removed; see the header). `width` is world meters. False
+## where the ground is not the core's (TerraEditor.active).
 static func lay(
 	editor: AuthoringEditor,
 	line: PackedVector2Array,
@@ -72,25 +65,15 @@ static func lay(
 	surface: String,
 	erase: bool
 ) -> bool:
-	if not LineGesture.long_enough(line):
+	if not LineGesture.long_enough(line) or not editor.terra.active():
 		return false
-	if editor.terra.active():
-		var map_line := PackedVector2Array()
-		for p in line:
-			map_line.append(editor.to_map_xz(Vector3(p.x, 0.0, p.y)))
-		var map_width := width / editor.map_scale()
-		if erase:
-			return editor.terra.paint.erase_paths(map_line, map_width * 0.5) > 0
-		return editor.terra.paint.add_path(map_line, map_width, surface) >= 0
-	if not editor.begin_surface_stroke(surface, erase):
-		return false
-	var points := StrokePath.resample(line, MAX_LAY_DABS + 1, LAY_SPACING)
-	var dabs := PathLay.dabs_of(points, width * 0.5 + SOFT_EDGE_M, LAY_SECONDS, LAY_SPACING)
-	# Spread over frames (PathLay): this frame lays what fits its budget, the editor's frames the
-	# rest, and the stroke ends with the last dab.
-	editor.path_lay = PathLay.create(editor, dabs)
-	PathLay.frame(editor)
-	return true
+	var map_line := PackedVector2Array()
+	for p in line:
+		map_line.append(editor.to_map_xz(Vector3(p.x, 0.0, p.y)))
+	var map_width := width / editor.map_scale()
+	if erase:
+		return editor.terra.paint.erase_paths(map_line, map_width * 0.5) > 0
+	return editor.terra.paint.add_path(map_line, map_width, surface) >= 0
 
 
 ## Begins the line (the release lays it); refused while there is no surface to paint.

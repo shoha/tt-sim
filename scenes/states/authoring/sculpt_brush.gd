@@ -2,11 +2,10 @@ class_name SculptBrush
 extends BrushMode
 
 ## The Sculpt tool's mode (SculptTool): an LMB drag runs the picked tile's operation
-## (sculpt_op(): Raise, Smooth, Flatten, Tier, and with the terrain core Terrace and Soften) on the
-## document's heights (AuthoringEditor.begin_height_stroke; on a primitives map TerraSculpt). Ctrl
-## at the press lowers (Raise) or cuts a tier down
-## (Tier); Shift at the press smooths whichever tile is picked. Flatten holds the ground height
-## under the press; Tier builds toward the tier AuthoringEditor.tier_target() picks at the
+## (sculpt_op(): Raise, Smooth, Flatten, Tier, Terrace and Soften) as a stroke of the terrain core
+## (AuthoringEditor.begin_height_stroke, TerraSculpt). Ctrl at the press lowers (Raise) or cuts a
+## tier down (Tier); Shift at the press smooths whichever tile is picked. Flatten holds the ground
+## height under the press; Tier builds toward the tier AuthoringEditor.tier_target() picks at the
 ## press.
 ##
 ## Cursor. The ring follows the document's own heights every frame (the ground under a still
@@ -91,12 +90,6 @@ func press(brush: BrushTool) -> bool:
 		var tier := editor.tier_target(brush.hit, brush.get_radius(), op == HeightBrush.TIER_CUT)
 		target_y = tier.y
 		_stroke_level = tier.level
-	elif op >= TerraSculpt.TERRACE and not editor.terra.active():
-		# Terrace and Soften shape terrain primitives only (TerraSculpt); a map whose ground
-		# cannot be edited says that instead.
-		var why := editor.terra.refusal()
-		brush.refused.emit(why if why != "" else SculptTool.TERRA_ONLY % TerraSculpt.LABELS[op])
-		return false
 	if not editor.begin_height_stroke(op, target_y):
 		# Ground that cannot be edited here (TerraEditor.refusal).
 		if editor.terra.last_refusal != "":

@@ -21,25 +21,21 @@ extends RefCounted
 ## HeightEditor.apply_diff, WaterEditor.apply_edit, CrossingEditor.apply_list): a live edit
 ## during play (LiveEditCodec) is one entry's after side, applied through them on a peer.
 ##
-## Height strokes (Sculpt): `heights` (HeightEditor) runs them and owns the height work
-## (terrain chunks, collision, plant and prop snapping within per-frame budgets) that sculpt
-## strokes, water edits and live edits share; the stroke entry points here forward to it.
+## The ground (Sculpt, Paint, Path, a village's paving, a wall's pad) is the terrain core's
+## (docs/systems/terraform.md "The editor"): the ground tools' entry points (begin_height_stroke,
+## height_dab, begin_surface_stroke, stroke_dab, flush, end_stroke, cancel_stroke; the water and
+## wall hooks are TerraEditor's carve_river, paint_pond_begin, erase_water_begin and
+## begin_wall_edit) ask terra.refusal() first and route to the ops of `terra` (TerraEditor). A map
+## without a terrain section, and a section map whose core's library is not built, is refused
+## there: its ground only draws and plays. On a Blender map's dressing (has_base_map) the ground is
+## the GLB's, so can_sculpt() and can_paint() are false and the ground tools are not offered.
+## `heights` (HeightEditor) owns the height work the core's landings, water edits and live edits
+## share (terrain chunks, collision, plant and prop snapping within per-frame budgets).
 ##
-## Surface strokes (Paint; SurfaceStroke) paint or erase surfaces on an AuthoredTerrain; flush()
-## blits the weight texels; scatter follows at the end only for surfaces that clear plants.
-##
-## Water (P4-3, P4-4): `water` (WaterEditor) carves, paints and erases water (stroke_dab etc.);
-## crossings (P4b-1): `crossings` (CrossingEditor), following sculpt and water edits (P4b-2).
-## Fire: `fire` (FireEditor) lays and puts out persistent ground fire (begin_fire_stroke, then
-## stroke_dab etc.), drawn by the map's FireField (refresh_fire).
-##
-## Terrain primitives (docs/systems/terraform.md "The editor"): on a map with a terrain section the
-## ground tools' entry points (begin_height_stroke, height_dab, begin_surface_stroke, stroke_dab,
-## flush, end_stroke, cancel_stroke; the water and wall hooks are TerraEditor's carve_river,
-## paint_pond_begin, erase_water_begin and begin_wall_edit) ask terra.refusal() first and, while
-## `terra` (TerraEditor) is active(), route to its ops. A map without a section, and a section map
-## whose core is off or not built, is refused there (its ground and water only draw and play), so
-## no press reaches the document-editing branches below.
+## Water: `water` (WaterEditor) carves, paints and erases water (stroke_dab etc.); crossings:
+## `crossings` (CrossingEditor), following ground and water edits. Fire: `fire` (FireEditor) lays
+## and puts out persistent ground fire (begin_fire_stroke, then stroke_dab etc.), drawn by the
+## map's FireField (refresh_fire).
 
 ## Emitted after every change to the map (strokes, props, undo, redo), for dirty tracking.
 signal edited
@@ -60,9 +56,6 @@ var last_flush_usec: int = 0
 var last_dab_usec: int = 0
 ## How many ground weight-map updates paint diffs made (tests count what a hold saved).
 var ground_updates: int = 0
-## The switch-off Path release still laying its dabs over frames (PathLay), or null. Its surface
-## stroke is open meanwhile; ending that stroke drains the rest first.
-var path_lay: PathLay = null
 ## Rocks survive terrain changes: the rocks a sculpt stroke keeps (made by create()).
 var rock_keeper: RockKeeper = null
 ## The height (P3), water (P4-3) and crossing (P4b-1) edits, made by create().
@@ -80,15 +73,11 @@ var fire: FireEditor = null
 var fire_field: FireField = null
 ## The terrain document's edits (the terraforming core's routes; see the header), made by create().
 var terra: TerraEditor = null
-## The presses that wait for the core's work to land (GroundPresses; card terraform-p2-noblock2).
+## The presses that wait for the core's work to land (GroundPresses).
 var presses: GroundPresses = null
-## The last Paint stroke's end by part (microseconds: ground, finish, regenerate, record,
-## edited), for measurement (the press bench, card noblock5).
-var last_end_usec := {}
 
 var _stroke: MaskStroke = null
 var _stroke_label: String = ""
-var _surface: SurfaceStroke = null
 ## An in-progress prop gesture: {"cell", "before": cell rows, "label", "handle"}.
 var _prop_edit: Dictionary = {}
 var _prop_edit_age: float = 0.0
@@ -102,11 +91,10 @@ var _held_plants := Rect2i()
 var _ground_later := false
 
 
-## `spread_presses`: the caller's frame loop steps the editor (AuthoringController), so a heavy
-## press may spread over frames (GroundPresses.spread, card noblock6), a pond or erase release
-## traces its outline on a worker (TerraWaterTools.use_worker, card perf-pond-release) and a sculpt
-## release that finds the ground still busy ends on a later frame (TerraSculpt.defer_end, card
-## perf-stroke-waits).
+## `spread_presses`: the caller's frame loop steps the editor (AuthoringController), so a pond or
+## erase release traces its outline on a worker (TerraWaterTools.use_worker), a sculpt release that
+## finds the ground still busy ends on a later frame (TerraSculpt.defer_end) and the Water tool's
+## strokes are live (TerraWaterLive).
 static func create(
 	doc: MapDocument,
 	root: Node3D,
@@ -145,7 +133,6 @@ static func create(
 	editor.terra.water_live.on = spread_presses
 	editor.terra.water_live.defer = spread_presses
 	editor.presses = GroundPresses.create(editor)
-	editor.presses.spread = spread_presses
 	editor._rng.randomize()
 	return editor
 
@@ -168,8 +155,6 @@ func prepare_biome(biome_id: String) -> void:
 ## Starts a stroke (MaskBrush.PAINT with `biome_id`, THIN or CLEAR). False when there is
 ## nothing it could change.
 func begin_stroke(mode: int, biome_id: String = "") -> bool:
-	# A spread press's steps first (GroundPresses.finish_steps): a stroke must not fall between them.
-	presses.finish_steps()
 	commit_prop_edit()
 	if is_stroking():
 		end_stroke()
@@ -191,16 +176,14 @@ func is_stroking() -> bool:
 	return (
 		_stroke != null
 		or terra.is_stroking()
-		or heights.is_sculpting()
-		or _surface != null
 		or water.is_stroking()
 		or fire.is_stroking()
 	)
 
 
 ## Exposes the capsule from `from` to `to` (world space) of world radius `radius` for
-## `seconds`, for whichever stroke is in progress (mask, height, surface, or water's pond or
-## erase). Call flush() once after the frame's dabs.
+## `seconds`, for whichever stroke is in progress (mask, the core's sculpt, paint or water,
+## water's pond or erase, fire). Call flush() once after the frame's dabs.
 func stroke_dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> void:
 	if terra.is_stroking():
 		terra.dab(from, to, radius, seconds)
@@ -211,14 +194,6 @@ func stroke_dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> vo
 	if fire.is_stroking():
 		fire.dab(from, to, radius, seconds)
 		return
-	if heights.is_sculpting():
-		heights.dab(from, to, radius, seconds)
-		return
-	if _surface != null:
-		var began := Time.get_ticks_usec()
-		_surface.dab(to_map_xz(from), to_map_xz(to), radius / map_scale(), seconds)
-		last_dab_usec = Time.get_ticks_usec() - began
-		return
 	if _stroke == null:
 		return
 	var started := Time.get_ticks_usec()
@@ -227,19 +202,13 @@ func stroke_dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> vo
 
 
 ## Pushes this frame's changes to their consumers: mask changes to the ground, the scatter
-## and the Blender scatter; height changes to the terrain, collision, plants and props.
+## and the Blender scatter; a core stroke's held edits to the ground (TerraEditor.flush).
 func flush() -> void:
 	if terra.is_stroking():
 		terra.flush()
 		return
 	if fire.is_stroking():
 		fire.flush()
-		return
-	if heights.is_sculpting():
-		heights.flush()
-		return
-	if _surface != null:
-		_refresh_ground(_surface.take_pending())
 		return
 	if _stroke == null:
 		return
@@ -254,10 +223,6 @@ func end_stroke() -> bool:
 		return water.end_stroke()
 	if fire.is_stroking():
 		return fire.end()
-	if heights.is_sculpting():
-		return heights.end_stroke()
-	if _surface != null:
-		return _end_surface_stroke()
 	if _stroke == null:
 		return false
 	flush()
@@ -291,18 +256,6 @@ func cancel_stroke() -> void:
 	if fire.is_stroking():
 		fire.cancel()
 		return
-	if heights.is_sculpting():
-		heights.cancel_stroke()
-		return
-	if _surface != null:
-		if path_lay != null:
-			# A released path is never taken back by a cancel: it lands whole.
-			_end_surface_stroke()
-			return
-		var reverted := _surface.revert()
-		_surface = null
-		_refresh_ground(reverted)
-		return
 	if _stroke == null:
 		return
 	var rect := _stroke.revert()
@@ -325,13 +278,11 @@ func apply_mask_diff(diff: Dictionary, redo: bool) -> void:
 ## Starts a Fire stroke (FireEditor): laying fire toward `target` (0..1 of the mask's 255), or
 ## with `erase` putting it out. False when the map's ground is not the document's.
 func begin_fire_stroke(target: float, erase: bool) -> bool:
-	presses.finish_steps()
 	commit_prop_edit()
 	if is_stroking():
 		end_stroke()
 	# The fire mask needs no landed ground, and the release's entry, burnt biome and ash are a
-	# press of their own (FireEditor.end, GroundPresses): nothing waits, the core on or off (cards
-	# terraform-p2-noblock2, noblock3).
+	# press of their own (FireEditor.end, GroundPresses): nothing waits.
 	return fire.begin(target, erase)
 
 
@@ -372,86 +323,31 @@ func can_paint() -> bool:
 
 
 ## "" when palette surface `surface` can be painted now, else why not (the Paint tile's
-## tooltip and the toast a refused press shows): the map cannot be painted, or every slot
-## holds paint (SurfaceStroke.slot_refusal).
+## tooltip and the toast a refused press shows): the ground cannot be edited (terra.refusal), the
+## map cannot be painted, or its surface table is full (TerraEditor.paint_refusal).
 func surface_refusal(surface: String) -> String:
 	var why := terra.refusal()
 	if why != "":
 		return why
 	if not can_paint():
 		return AuthoringPanel.PAINT_UNAVAILABLE_TOOLTIP
-	if terra.active():
-		return terra.paint_refusal(surface)
-	return SurfaceStroke.slot_refusal(document, surface)
+	return terra.paint_refusal(surface)
 
 
-## Starts a Paint stroke: painting palette surface `surface`, or with `erase` fading every
-## painted surface back to the automatic ground. False when the map cannot be painted, there
-## is no paint to erase, or every slot holds paint (surface_refusal() says which).
+## Starts a Paint stroke: a paint coat of palette surface `surface`, or with `erase` one fading
+## every painted surface back to the automatic ground (TerraEditor.begin_paint). False when the
+## map cannot be painted or the press is refused (surface_refusal() says why).
 func begin_surface_stroke(surface: String, erase: bool) -> bool:
-	presses.finish_steps()
 	commit_prop_edit()
 	if is_stroking():
 		end_stroke()
 	if not _terra_allows() or not can_paint():
 		return false
 	terra.prepare_gesture()
-	if terra.active():
-		return terra.begin_paint(surface, erase)
-	_surface = SurfaceStroke.begin(document, surface, erase)
-	if _surface == null:
-		return false
-	var label := AuthoringPanel.surface_label(surface).to_lower()
-	_stroke_label = "Erase paint" if erase else "Paint " + label
-	return true
+	return terra.begin_paint(surface, erase)
 
 
-func _end_surface_stroke() -> bool:
-	if path_lay != null:
-		var lay := path_lay
-		path_lay = null
-		lay.drain()
-	var stroke := _surface
-	_surface = null
-	var t0 := Time.get_ticks_usec()
-	_refresh_ground(stroke.take_pending())
-	var t1 := Time.get_ticks_usec()
-	var diff := stroke.finish()
-	last_end_usec = {"ground": t1 - t0, "finish": Time.get_ticks_usec() - t1}
-	if diff.is_empty():
-		# Nothing painted; a slot the stroke claimed is given back (the list changed).
-		_refresh_ground(Rect2i(0, 0, 1, 1))
-		return false
-	# Each frame's flush refreshed the samples its dabs changed (the take_pending() above was the
-	# last), so only the slot list finish() may have trimmed is left: re-plan the tables over no
-	# samples (a drawn tint that changed still rebuilds the broad map whole). Refreshing the whole
-	# stroke's rectangle again cost 8-9 ms of GDScript tint at a 320 ft release (authcollide).
-	if is_instance_valid(terrain) and _ground_holds == 0:
-		# (Inside hold_ground() the held update re-plans them.)
-		terrain.update_ground_region(Rect2i())
-	t0 = Time.get_ticks_usec()
-	_regenerate_paint(diff)
-	t1 = Time.get_ticks_usec()
-	last_end_usec["regenerate"] = t1 - t0
-	(
-		history
-		. record(
-			{
-				"label": _stroke_label,
-				"undo": apply_surface_diff.bind(diff, false),
-				"redo": apply_surface_diff.bind(diff, true),
-				"bytes": int(diff.bytes),
-			}
-		)
-	)
-	t0 = Time.get_ticks_usec()
-	last_end_usec["record"] = t0 - t1
-	edited.emit()
-	last_end_usec["edited"] = Time.get_ticks_usec() - t0
-	return true
-
-
-## Undo (`redo` false) or redo of a Paint stroke (its SurfaceStroke diff), and a live paint edit.
+## A live "surface" op (LiveEditCodec; `redo` false: its undo side): a SurfaceStroke diff.
 ## Between hold_ground() and release_ground() the bytes land at once but the ground and scatter
 ## updates wait, and are made once over the union of the areas.
 func apply_surface_diff(diff: Dictionary, redo: bool) -> void:
@@ -568,26 +464,22 @@ func can_sculpt() -> bool:
 
 ## Starts a sculpt stroke of HeightBrush operation `op`. `target_y` (world height) is the
 ## goal of FLATTEN and TIER (the height under the press, or a tier height; see
-## ground_height_at and HeightBrush.tier_height). False when the map cannot be sculpted.
+## ground_height_at and HeightBrush.tier_height). The stroke is the core's
+## (TerraEditor.begin_sculpt). False when the map cannot be sculpted or the press is refused.
 func begin_height_stroke(op: int, target_y: float = 0.0) -> bool:
-	presses.finish_steps()
 	commit_prop_edit()
 	if is_stroking():
 		end_stroke()
 	if not _terra_allows():
 		return false
-	if terra.active():
-		return terra.begin_sculpt(op, target_y)
-	return heights.begin(op, target_y)
+	return terra.begin_sculpt(op, target_y)
 
 
-## One frame's exposure of the sculpt stroke (as stroke_dab(), which forwards here while a
-## height stroke is in progress). Call flush() once after the frame's dabs.
+## One frame's exposure of the sculpt stroke (as stroke_dab()). Call flush() once after the
+## frame's dabs.
 func height_dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> void:
 	if terra.is_stroking():
 		terra.dab(from, to, radius, seconds)
-		return
-	heights.dab(from, to, radius, seconds)
 
 
 # ============================================================================
@@ -605,14 +497,13 @@ func _terra_allows() -> bool:
 	return terra.allows()
 
 
-## True while a sculpt (height) stroke is in progress: today's HeightStroke or a core stroke
-## whose heights the derive puts in (HeightEditor.is_external). Both change the ground before
-## the collision follows, so the brush finds its ground with raycast_ground() over the live
-## heights while either runs: on the stale collision a core stroke's brush walked away from the
-## camera as the mound grew (card terraform-p3-smooth round 2: a held Raise put its mound up to
-## 3.5 m off HeightStroke's).
+## True while a sculpt (height) stroke is in progress: a core stroke whose heights the derive puts
+## in (HeightEditor.is_external). It changes the ground before the collision follows, so the brush
+## finds its ground with raycast_ground() over the live heights while it runs: on the stale
+## collision the brush walks away from the camera as the mound grows (a held Raise put its mound
+## up to 3.5 m off).
 func is_sculpting() -> bool:
-	return heights.is_sculpting() or heights.is_external()
+	return heights.is_external()
 
 
 ## Where a ray (world space) meets the ground of the document as it is now: {"position",
@@ -631,12 +522,8 @@ func raycast_ground(
 		else Transform3D.IDENTITY
 	)
 	var span := terrain.height_range() if is_instance_valid(terrain) else Vector2.ZERO
-	if heights.is_sculpting():
-		# Chunks the terrain has not caught up with yet are not in its range.
-		var written := heights.written_span()
-		span = Vector2(minf(span.x, written.x), maxf(span.y, written.y))
 	# A held core stroke's ground is the derive's (HeightEditor.live_heights): the document's heights
-	# are written once, at its release (card terraform-p3-held). Its span is the terrain's: the
+	# are written once, at its release. Its span is the terrain's: the
 	# displaced grid moves each changed tile's range on every held landing (GroundGrid.upload).
 	var hit := TerrainMeshBuilder.raycast(
 		document,
@@ -704,15 +591,12 @@ func step_height_work() -> void:
 	var had_work := terra.has_work() or heights.has_work()
 	terra.step()
 	heights.step()
-	PathLay.frame(self)
 	presses.drain(had_work)
 
 
 ## Does every piece of height work still waiting at once (TerraEditor.finish_work, which waits for
 ## the core's derives, then HeightEditor.finish_work), then the presses that waited for it.
 func finish_height_work() -> void:
-	if path_lay != null:
-		_end_surface_stroke()
 	terra.finish_work()
 	heights.finish_work()
 	presses.finish()
@@ -953,7 +837,6 @@ func _edit_prop(handle: Dictionary, row: PackedFloat32Array, label: String) -> D
 func _begin_prop_edit(cell: Vector2i, label: String) -> void:
 	if not _prop_edit.is_empty() and _prop_edit.cell == cell:
 		return
-	presses.finish_steps()
 	commit_prop_edit()
 	_prop_edit = {"cell": cell, "before": _cell_rows(cell), "label": label}
 	_prop_edit_age = 0.0

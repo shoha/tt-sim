@@ -199,12 +199,11 @@ surroundings with the trampled broad edge, show in the Paint tool, and reach eve
 - **The slot budget** (`SettlementGround.affordable`): roles are served road, door path, plaza; a surface the
   map already paints costs no slot, each new one takes one of the 64 (`MapDocument.PAINT_SURFACE_LIMIT`); a
   role with no slot left is skipped and counted (`refused.slots`), and the street is still dressed.
-- **One history entry.** `SettlementEditor` opens a history group, `SettlementPaint.lay` writes each run of
-  strokes on one surface as a `SurfaceStroke` (one `surface` entry each, applied through
-  `AuthoringEditor.apply_surface_diff`), then the record change is recorded, and the group ends: one Ctrl+Z
-  takes back the props, the record, the paint and the slots. A peer receives `LiveEditCodec.ops_of(entry)`:
-  the surface ops, then the `settlements` op (`test_a_peer_receives_the_paint_as_surface_ops_...` applies
-  them to a second document and compares the weights byte for byte, and an undo the same way).
+- **One history entry.** `SettlementEditor` opens a history group, `SettlementPaint.lay` lays the strokes as
+  paint coats of the terrain core (`TerraPaint.lay_coats`, one gesture), then the record change is recorded,
+  and the group ends: one Ctrl+Z takes back the props, the record and the paint. A peer receives
+  `LiveEditCodec.ops_of(entry)`: the `terra` op, then the `settlements` op. On a map without a terrain section
+  (its ground refused, `TerraEditor.refusal`) the village is placed and cleared without paving.
 - **When it paints.** `dress` (a new settlement, or a re-dress), `redress`, `set_kit` and `pave(id)` take back
   the strokes the record lists and then lay the new plan, in the same history group, so a re-dress after the
   street was moved or bent lays the road where the street is now; `add_plaza(id, at, radius)` adds just that
@@ -213,21 +212,10 @@ surroundings with the trampled broad edge, show in the Paint tool, and reach eve
   `last_ground` holds the last plan's counts and the plan, paint, take-back and entry numbers; `lays_ground`
   false is the A/B switch (it neither paints nor takes back). If the list would pass 256 strokes the tail (door
   paths) is not painted.
-- **Taking the paint back** (villages3, `SettlementUnpaint`, `utils/settlement_unpaint.gd`; tests
-  `tests/unit/test_settlement_unpaint.gd`). Paint blends (the newest wins a sample and scales the rest down), so
-  a stroke cannot be subtracted from the map alone. The record's list is replayed on an empty scratch grid
-  through the same `SurfaceStroke` code, which gives what the dressing left on its own, per sample and per
-  surface; the map loses that much weight on the surfaces the dressing laid (never below 0), and where the
-  dressing's paint is still whole on a full sample the author's paint of other surfaces, which it squeezed, is
-  scaled back up by the room it gave. Where nothing of the dressing remains (the author painted over it, or
-  erased it) the sample is left as it is. The result is an ordinary `SurfaceStroke` diff recorded by
-  `SettlementPaint.unlay` as one `surface` entry in the caller's group, so undo and a peer's `surface` op need
-  nothing new. A clean Dress then Clear (or re-dress) restores the weights and the slot list byte for byte
-  (tests); ground painted by hand is untouched away from the dressing and comes back under it to within a few
-  of 255. Limits: two dressed streets that cross share one surface there, so taking one back thins the other
-  a little at the crossing (re-dress it); a sliver of author paint that a stroke squeezed to almost nothing
-  comes back as that sliver (the weight it had is not recorded); a settlement dressed before villages3 has no
-  list, so its first re-dress lays the new ground over the old and only the new strokes are remembered.
+- **Taking the paint back** (`SettlementPaint.unlay`, `TerraPaint.unlay_coats`): the coats equal to the
+  record's strokes are removed as one gesture in the caller's group; paint the author laid by hand is another
+  coat and stays. A settlement with no stroke list takes nothing back, so its first re-dress lays the new
+  ground over the old and only the new strokes are remembered.
 - **Plazas are made in the Village tool** (topic villagetool, 2026-10-31; `docs/systems/villages.md` section
   10): `add_plaza`, `resize_plaza` and `remove_plaza` are the editor calls under its gestures (the probe action
   `plaza` still calls the first). Discs only (the design allowed polygons); a hand-placed building inside a

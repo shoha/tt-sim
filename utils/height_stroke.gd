@@ -6,11 +6,16 @@ extends RefCounted
 ## be undone, redone or canceled. The height counterpart of MaskStroke, with the same shape:
 ## begin(), dab(), take_pending(), finish(), revert(), apply_diff().
 ##
+## The Sculpt tool sculpts through the terrain core (TerraSculpt's stroke and level kinds, which
+## sweep a held frame's capsule as dab() does; tests compare the two). What uses this class:
+## WaterEditor's carve (lower_to and apply_diff), the live "height" op
+## (HeightEditor.apply_diff), and tests that shape ground with it.
+##
 ## Stroke start. begin() keeps a copy of the whole height grid as it was (start_heights;
 ## 4 bytes per sample, 240 KB and about 0.05 ms for a 200 ft map). It is what the "before"
 ## side of the diff is cut from (every 40 x 40 block the stroke writes, before its first
-## write), and what AuthoringEditor snaps plants and props against: a row's ground at the
-## start of the stroke against its ground now.
+## write), and what a caller snaps plants and props against: a row's ground at the start of
+## the stroke against its ground now.
 ##
 ## Changed rectangles. Every dab grows `pending` by the samples whose height actually
 ## changed; the owner takes it once per frame (take_pending()) to update the terrain,

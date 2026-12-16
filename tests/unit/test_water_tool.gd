@@ -536,42 +536,6 @@ func test_a_fall_stroke_lands_the_same_from_the_worker_and_undoes_exactly() -> v
 	assert_eq(results[1][2], results[0][2], "the same water")
 
 
-func test_a_sculpt_stroke_by_water_refreshes_its_dressing_on_a_worker() -> void:
-	# The dressing after a sculpt stroke on a map with water is computed on a worker and
-	# lands later, with the stroke's regeneration after it; the result is the synchronous one.
-	var results := []
-	for worker in [false, true]:
-		var doc := _new_doc()
-		var history := AuthoringHistory.new()
-		var editor := _editor(doc, history)
-		editor.water.use_worker = worker
-		editor.water.carve_river(_line([[-12, 0], [12, 0]]), _w(1.5), WaterBody.Depth.WAIST)
-		_settle(editor)
-		var before := doc.water_dressing.duplicate()
-		# HeightEditor directly: the Sculpt press refuses on a map without a terrain section.
-		assert_true(editor.heights.begin(HeightBrush.RAISE, 0.0))
-		for k in 10:
-			editor.stroke_dab(
-				Vector3(-2 + k * 0.3, 0, 1.0), Vector3(-2 + k * 0.3, 0, 2.0), 2.0, 0.1
-			)
-			editor.flush()
-		assert_true(editor.end_stroke())
-		if worker:
-			assert_true(editor.water.is_working(), "the dressing computes on a worker")
-			assert_true(editor.has_height_work(), "so saves wait for it")
-			assert_eq(doc.water_dressing, before, "the document keeps its dressing until it lands")
-		_settle(editor)
-		assert_false(editor.water.is_working())
-		assert_ne(doc.water_dressing, before, "the raised bank changed the dressing")
-		assert_eq(history.undo_count(), 2, "the stroke is one entry")
-		results.append([doc.heights, doc.water_dressing])
-		history.undo()
-		_settle(editor)
-		assert_eq(doc.water_dressing, before, "undo lands the dressing before the stroke")
-	assert_eq(results[1][0], results[0][0], "the same ground")
-	assert_eq(results[1][1], results[0][1], "the same dressing")
-
-
 # --- rounded ends -------------------------------------------------------------------------------
 
 
@@ -727,44 +691,6 @@ func test_tokens_land_in_the_plunge_pool_and_on_the_lip() -> void:
 	assert_almost_eq(on_face.y, ground_of.call(face), 0.02, "on the face where it is dropped")
 	assert_gt(on_face.y, lower.level_m, "above the pool")
 	assert_lt(on_face.y, on_lip.y, "below the lip")
-
-
-func test_smoothing_a_fall_s_face_turns_it_back_into_a_draped_sheet() -> void:
-	var made := _tier_fall_edited()
-	var doc: MapDocument = made[0]
-	var editor: AuthoringEditor = made[1]
-	var fall: Dictionary = made[2]
-	var lip: Vector2 = fall.lip
-	var dir: Vector2 = fall.dir
-	var lower: WaterBody = doc.water_bodies[fall.lower_index]
-	var course: PackedVector2Array = WaterGeometry.river_course(lower)[0]
-	var search := WaterFalls.face_search(float(fall.top) - float(fall.bottom), fall.half_width)
-	assert_gte(WaterFalls.steepest_within(doc, course, search), WaterFalls.FALL_FACE_SLOPE)
-	var step := lip + dir * 1.0
-	assert_eq(_sheets_near(doc, step, 1.5), 0, "a fall drapes no sheet over its face")
-	# Smooth the face and the pool below it (Sculpt's Smooth along the course, as the author
-	# would: a stroke across the face alone leaves its own shoulder at the brush's edge, over
-	# the plunge bed) until the step lies below the cliff rule; the bodies do not change, so
-	# the step is still a drop by the levels.
-	assert_true(editor.heights.begin(HeightBrush.SMOOTH, 0.0))
-	var from := lip - dir * 2.0
-	var to := lip + dir * (search + 2.0)
-	for _dab in 30:
-		editor.stroke_dab(Vector3(from.x, 0, from.y), Vector3(to.x, 0, to.y), 3.5, 0.25)
-		editor.flush()
-	assert_true(editor.end_stroke())
-	_settle(editor)
-	assert_lt(
-		WaterFalls.steepest_within(doc, course, search),
-		WaterFalls.FALL_FACE_SLOPE,
-		"the face lies below the cliff rule"
-	)
-	assert_eq(WaterFalls.drops(doc.water_bodies).size(), 1, "still a drop by the levels")
-	assert_true(WaterFalls.falls(doc).is_empty(), "but no fall on this ground")
-	assert_gt(_sheets_near(doc, step, 1.5), 0, "the step drapes a cascade sheet again")
-	assert_true((WaterMeshBuilder.build(doc).falls as Array).is_empty(), "no curtain")
-	var water := editor.map_root.get_node(AuthoredWater.NODE_NAME) as AuthoredWater
-	assert_null(water.get_falls_instance(), "the refreshed surface has no falls node")
 
 
 func test_an_uphill_stroke_previews_its_flow_downhill() -> void:

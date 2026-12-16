@@ -1226,7 +1226,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   forest map with vsync off: idle, one building cold and warm, 32 placed one per frame and in one frame, three streets,
   Dress twice, re-dress twice, Clear, then idle again (`docs/PERFORMANCE.md` "Build hitches, round 1"). Probe
   `probes/hitches.gd`: `rec` (`mode` begin or end, prints worst frames with their index), `place` (`count`, `per_frame`,
-  `seed`), `split`, `info`, `dress`, `redress`, `clear`, `paint_split`, `save`, `cleanup`. `jobs/hitches_load.json`:
+  `seed`), `split`, `info`, `dress`, `redress`, `clear`, `save`, `cleanup`. `jobs/hitches_load.json`:
   saves a map with 44 structures as `_hitches_load`, opens it with the record running and removes it afterwards.
 - `jobs/villagetool_look.json` (about 70 s, keeps no level; topic villagetool, round 2 writes `villagetool2_look`): two
   dressed streets, then the Village tool through real input (`gesture`, `input`): home zoom with both villages' number

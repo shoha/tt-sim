@@ -133,7 +133,6 @@
 	"res://tests/unit/test_settlement_ground.gd": 5.6,
 	"res://tests/unit/test_settlement_layer.gd": 4.3,
 	"res://tests/unit/test_settlement_plan.gd": 1.1,
-	"res://tests/unit/test_settlement_unpaint.gd": 3.7,
 	"res://tests/unit/test_shadow_gutter.gd": 4.1,
 	"res://tests/unit/test_sound_call_sites.gd": 1.5,
 	"res://tests/unit/test_starting_landform.gd": 17.9,

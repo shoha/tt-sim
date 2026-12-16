@@ -1,11 +1,11 @@
 extends GutTest
 
 ## The Paint tool: SurfaceStroke's slot claim, reuse and limit, painting
-## and erasing with the newest paint winning, stroke-level undo and redo through
-## AuthoringEditor, the cliff-face rule on the CPU (TerrainRules.compose_paint, ScatterGround:
-## ground and built paint yield to the automatic rock, painted rock does not), built paint
-## clearing plants, and Paint being unavailable on a dressed Blender map. Uses the built-in
-## palette's surfaces and temperate forest.
+## and erasing with the newest paint winning (the stroke the core's paint kernel reads as; the
+## editor's strokes are TerraPaint's, test_terra_paint), the cliff-face rule on the CPU
+## (TerrainRules.compose_paint, ScatterGround: ground and built paint yield to the automatic rock,
+## painted rock does not), built paint clearing plants, and Paint being unavailable on a dressed
+## Blender map. Uses the built-in palette's surfaces and temperate forest.
 
 const FOREST := "temperate_forest_summer_s1"
 const DENSITY := 128
@@ -157,142 +157,6 @@ func test_erase_fades_every_slot_toward_the_automatic_ground() -> void:
 func test_erase_without_paint_does_nothing() -> void:
 	assert_null(SurfaceStroke.begin(_doc, "", true))
 	assert_null(SurfaceStroke.begin(_doc, "", false), "paint needs a surface")
-
-
-# --- Editor: the switch-off Path release spread over frames (PathLay) -------------------
-
-
-## The release's dabs along a bent line across the map (world XZ).
-func _lay_dabs() -> PackedFloat32Array:
-	var line := PackedVector2Array([Vector2(-8, -7), Vector2(-1, 0), Vector2(7, 6)])
-	var points := StrokePath.resample(line, PathBrush.MAX_LAY_DABS + 1, PathBrush.LAY_SPACING)
-	return PathLay.dabs_of(
-		points, 1.0 + PathBrush.SOFT_EDGE_M, PathBrush.LAY_SECONDS, PathBrush.LAY_SPACING
-	)
-
-
-func test_a_path_laid_over_frames_equals_the_path_laid_at_once() -> void:
-	var editor := _editor()
-	var empty := _snapshot()
-	var dabs := _lay_dabs()
-	assert_gt(dabs.size() / 6, 20, "a line of many dabs")
-	# At once: every dab in one frame, then the end (the release before PathLay).
-	assert_true(editor.begin_surface_stroke("gravel", false))
-	var whole := PathLay.create(editor, dabs)
-	whole.drain()
-	editor.flush()
-	assert_true(editor.end_stroke())
-	var at_once := _snapshot()
-	assert_ne(at_once, empty, "the path painted")
-	_history.undo()
-	assert_eq(_snapshot(), empty, "undo: as before")
-	# Spread: one dab a frame (budget 0), the ground flushed each frame, then the end.
-	var updates := editor.ground_updates
-	assert_true(editor.begin_surface_stroke("gravel", false))
-	editor.path_lay = PathLay.create(editor, dabs)
-	var frames := 0
-	while editor.path_lay.remaining() > 0:
-		editor.path_lay.step(0)
-		frames += 1
-	assert_true(editor.is_stroking(), "the stroke stays open while the lay runs")
-	editor.path_lay = null
-	assert_true(editor.end_stroke())
-	assert_eq(frames, dabs.size() / 6, "one dab a frame")
-	assert_gt(editor.ground_updates - updates, frames - 1, "the ground followed every frame")
-	assert_eq(_snapshot(), at_once, "spread over frames: the same bytes and slots")
-	assert_eq(_history.undo_count(), 1, "one entry")
-	_history.undo()
-	assert_eq(_snapshot(), empty, "and its undo is exact")
-
-
-func test_a_path_still_laying_lands_whole_before_the_next_stroke() -> void:
-	var editor := _editor()
-	var dabs := _lay_dabs()
-	assert_true(editor.begin_surface_stroke("gravel", false))
-	PathLay.create(editor, dabs).drain()
-	editor.end_stroke()
-	var at_once := _snapshot()
-	_history.undo()
-	# The release lays a frame's share; a press before the rest lands drains it and ends it first.
-	assert_true(editor.begin_surface_stroke("gravel", false))
-	editor.path_lay = PathLay.create(editor, dabs)
-	editor.path_lay.step(0)
-	assert_gt(editor.path_lay.remaining(), 0, "dabs left after the first frame")
-	assert_true(editor.begin_surface_stroke("moss", false), "a new press")
-	assert_null(editor.path_lay, "the lay is done")
-	assert_eq(_history.undo_count(), 1, "the path is its own entry")
-	editor.cancel_stroke()
-	assert_eq(_snapshot(), at_once, "the path landed whole")
-	# A cancel while laying keeps the path (it was released), as an undo's drain does.
-	_history.undo()
-	assert_true(editor.begin_surface_stroke("gravel", false))
-	editor.path_lay = PathLay.create(editor, dabs)
-	editor.path_lay.step(0)
-	editor.cancel_stroke()
-	assert_null(editor.path_lay)
-	assert_eq(_snapshot(), at_once, "a cancel lands it whole")
-
-
-# --- Editor: undo, redo, cancel ---------------------------------------------------------
-
-
-func test_paint_and_erase_strokes_undo_and_redo_exactly() -> void:
-	var editor := _editor()
-	var edits := [0]
-	editor.edited.connect(func() -> void: edits[0] += 1)
-	var empty := _snapshot()
-	assert_true(editor.begin_surface_stroke("cobblestone", false))
-	editor.stroke_dab(Vector3(-4, 0, 0), Vector3(4, 0, 1), 2.0, 1.0)
-	editor.flush()
-	assert_true(editor.end_stroke())
-	var painted := _snapshot()
-	assert_true(editor.begin_surface_stroke("moss", false))
-	editor.stroke_dab(Vector3(0, 0, -3), Vector3(0, 0, 3), 2.0, 0.5)
-	editor.flush()
-	editor.end_stroke()
-	var mossy := _snapshot()
-	assert_true(editor.begin_surface_stroke("", true))
-	editor.stroke_dab(Vector3(-7, 0, 0), Vector3(7, 0, 0), 8.0, 10.0)
-	editor.end_stroke()
-	var erased := _snapshot()
-	assert_eq(edits[0], 3)
-	assert_eq(_history.undo_count(), 3, "one entry per stroke")
-	assert_true(erased.ids.is_empty(), "everything erased: the slots are freed")
-	_history.undo()
-	assert_eq(_snapshot(), mossy)
-	_history.undo()
-	assert_eq(_snapshot(), painted)
-	_history.undo()
-	assert_eq(_snapshot(), empty)
-	_history.redo()
-	assert_eq(_snapshot(), painted)
-	_history.redo()
-	_history.redo()
-	assert_eq(_snapshot(), erased)
-	var terrain := _map.get_node("AuthoredTerrain") as AuthoredTerrain
-	assert_false(terrain.ground_layers().is_empty(), "the ground drew the paint")
-
-
-func test_a_canceled_paint_stroke_leaves_no_trace() -> void:
-	var editor := _editor()
-	var before := _snapshot()
-	assert_true(editor.begin_surface_stroke("flagstone", false))
-	editor.stroke_dab(Vector3.ZERO, Vector3(3, 0, 0), 2.0, 1.0)
-	editor.flush()
-	editor.cancel_stroke()
-	assert_eq(_snapshot(), before, "the slot and the weights are given back")
-	assert_eq(_history.undo_count(), 0)
-	assert_true(editor.begin_surface_stroke("flagstone", false))
-	assert_false(editor.end_stroke(), "a stroke with no dab records nothing")
-	assert_eq(_snapshot(), before)
-
-
-func test_the_refusal_says_why_when_every_slot_holds_paint() -> void:
-	var editor := _editor()
-	_fill_slots()
-	assert_eq(editor.surface_refusal("mud"), SurfaceStroke.FULL_REASON)
-	assert_eq(editor.surface_refusal("moss"), "", "a surface already painted can be painted")
-	assert_false(editor.begin_surface_stroke("mud", false))
 
 
 # --- Dressed maps -----------------------------------------------------------------------
