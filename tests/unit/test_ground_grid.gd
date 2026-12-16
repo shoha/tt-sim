@@ -150,7 +150,7 @@ func test_the_held_shore_matches_the_finished_zone_map() -> void:
 			wet[i + 1] = 255 if d >= 6.0 and d < 9.0 else 0
 			wet[i + 3] = 255 if d < 7.0 else 0
 	doc.water_dressing = wet
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	var held_err := 0.0
 	var raw_err := 0.0

@@ -146,7 +146,7 @@
   roof-pull: 0.45;  roof-shade-lift: 0.03;  timber-shade-turn: -50;  timber-pull: 0.15;
   building-lit: 0.5;  roof-snow: 0;
 
-  /* The dry biomes' tones, derived from the role each comes from (PainterGroundRoles.DERIVED:
+  /* The dry biomes' tones, derived from the role each comes from (GroundRoles.DERIVED:
      hue in degrees, a chroma factor, a lightness shift), so they follow every mood and sun: the
      savanna's straw from the ground and its tufts from the grass, a burnt forest's ash from the
      stone and the badlands' baked earth from the path (painter-coverage: all four biomes read as

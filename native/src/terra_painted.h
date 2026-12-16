@@ -13,7 +13,7 @@
 //   rule fields  TerrainRules.sample_fields (curvature, steepness nearby) over each tile's document
 //                block: its sliding sums start at the rect's corner, so a fixed partition is what
 //                makes a sample's bits independent of the region (the row snaps the region to tiles);
-//   zone         PainterZoneMaps.zone_region and char_region for a map without biomes (the surface
+//   zone         GroundZoneMaps.zone_region and char_region for a map without biomes (the surface
 //                weights, the wet dressing's shore), three-tap box blurred, as RGBA8 and R8;
 //   skirt        TerrainMeshBuilder.write_skirt_region: per boundary sample and ring the skirt vertex
 //                mirror's position and its octahedral normal and tangent (skirt_vertex_mirror()).
@@ -40,7 +40,7 @@ struct PaintedPlan {
 	// TerrainRules.radius_samples, cliff_start_cos, cliff_end_cos.
 	int rule_r = 6;
 	double start_cos = 0.0, end_cos = 1.0;
-	// PainterZoneMaps.plan: the zone map runs only for a map without biomes.
+	// GroundZoneMaps.plan: the zone map runs only for a map without biomes.
 	bool zone = false;
 	float base[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	std::vector<int> channel; // per surface slot, -1 none

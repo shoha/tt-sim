@@ -199,7 +199,7 @@ func test_the_stroke_ending_mid_task_lands_the_synchronous_result() -> void:
 	assert_false(_field.updating(), "nothing in flight after the stroke")
 	assert_eq(_field_differs(), PackedStringArray(), "after the stroke: equal to a whole build")
 	var zones := _surfaces.zones()
-	assert_eq(zones.zone.get_data(), PainterZoneMaps.zone_image(_doc).get_data(), "zone maps whole")
+	assert_eq(zones.zone.get_data(), GroundZoneMaps.zone_image(_doc).get_data(), "zone maps whole")
 
 
 func test_closing_the_map_mid_task_never_waits() -> void:
@@ -245,7 +245,7 @@ func test_held_zone_rebuilds_wait_and_the_release_lands_them_exactly() -> void:
 	assert_lte(rects.size(), 4, "a zone update every few held frames, not every frame: %s" % [rects])
 	assert_true(_editor.end_stroke())
 	await _settle()
-	assert_eq(zones.zone.get_data(), PainterZoneMaps.zone_image(_doc).get_data(), "zone maps whole")
+	assert_eq(zones.zone.get_data(), GroundZoneMaps.zone_image(_doc).get_data(), "zone maps whole")
 	assert_eq(_field_differs(), PackedStringArray(), "water field whole")
 
 

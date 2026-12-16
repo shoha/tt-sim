@@ -1,11 +1,11 @@
-class_name PainterGroundRoles
+class_name GroundRoles
 extends RefCounted
 
-## The painted ground's roles: which of five tones a ground surface or a biome paints in (docs/
+## The ground's roles: which of five tones a ground surface or a biome paints in (docs/
 ## systems/painter.md "Ground roles"). Pure functions, no scene tree.
 ##
 ## The model. The painted ground does not draw tt-sim's PBR surface sets; it draws one of ROLES,
-## each a sheet role (TONE_ROLE) with its own tone ramp (PainterTones.ramp):
+## each a sheet role (TONE_ROLE) with its own tone ramp:
 ##   meadow  open grass, the default            -> sheet `ground`
 ##   floor   forest floor, litter, moss, ash    -> sheet `floor`
 ##   path    roads, tracks, paving, gravel      -> sheet `path`
@@ -54,7 +54,7 @@ const CHAR_MAX := 0.1
 ## sheet role it is derived from, the prefix of its three sheet numbers `<prefix>-hue` (degrees),
 ## `<prefix>-chroma` (a factor) and `<prefix>-lift`]. dry, ash and earth are ground roles (the
 ## savanna's straw, a burnt forest's ash, the badlands' baked earth, the third texel group of the
-## zone map); dry-grass is the tufts of a dry biome (PainterPlantRoles).
+## zone map); dry-grass is the tufts of a dry biome.
 const DERIVED: Dictionary = {
 	"dry": ["ground", "dry"],
 	"ash": ["stone", "ash"],
@@ -151,22 +151,6 @@ static func surface_rule(surface_id: String) -> int:
 ## The index in BIOME_RULES that resolves `biome_id`, or -1 when it falls to DEFAULT_ROLE.
 static func biome_rule(biome_id: String) -> int:
 	return _rule(BIOME_RULES, biome_id)
-
-
-## The middle tone (OKLCH) of derived role `role` (a key of DERIVED) in `mood` at `elevation`: its
-## base role's tone with the hue turned to `<prefix>-hue`, the chroma times `<prefix>-chroma` and
-## the lightness moved by `<prefix>-lift`. Pure.
-static func derived(sheet: Dictionary, mood: String, role: String, elevation: float) -> Vector3:
-	var spec: Array = DERIVED[role]
-	var base := PainterSheet.tone_lch(sheet, mood, str(spec[0]), elevation)
-	var p := str(spec[1])
-	var num := func(suffix: String) -> float:
-		return PainterSheet.number(sheet, mood, "%s-%s" % [p, suffix], elevation)
-	return Vector3(
-		clampf(base.x + float(num.call("lift")), 0.05, 0.98),
-		base.y * float(num.call("chroma")),
-		float(num.call("hue"))
-	)
 
 
 ## The index of `role` in ROLES (the ground shader's role number), DEFAULT_ROLE's for an unknown.

@@ -93,7 +93,7 @@ const _CLONED := (
 	+ " _raw _stroke_energy _foot_raw _base"
 )
 
-## Tasks of dropped jobs, waited for (at once) once they have completed (PainterZoneMaps' rule:
+## Tasks of dropped jobs, waited for (at once) once they have completed (GroundZoneMaps' rule:
 ## the main thread never waits on an unfinished task).
 static var _abandoned: PackedInt64Array = PackedInt64Array()
 

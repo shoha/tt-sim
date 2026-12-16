@@ -5,7 +5,7 @@ extends GutTest
 ## then a second on the same surface), the ground's paint index and weight maps hold the derive's
 ## planes (TerraDerive.doc_surfaces) and its broad tint mirror is the tint of those planes; after
 ## the release the document's planes are the derive's again (the bridge law). The zone maps fed a
-## block of the derive's planes (PainterZoneMaps.update_from) equal a whole build of a document
+## block of the derive's planes (GroundZoneMaps.update_from) equal a whole build of a document
 ## holding them.
 
 const CHANNELS := MapDocument.SURFACE_CHANNELS
@@ -106,7 +106,7 @@ func test_zone_maps_from_a_block_equal_a_whole_build() -> void:
 	var planes := PackedByteArray()
 	planes.resize(n * MapDocument.SURFACE_BYTES)
 	doc.surface_weights = planes.duplicate()
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	# The derive's planes after a dab: two surfaces over a patch.
 	var sx := doc.samples_x()
@@ -127,7 +127,7 @@ func test_zone_maps_from_a_block_equal_a_whole_build() -> void:
 	want.heights = doc.heights
 	want.surface_ids = doc.surface_ids
 	want.surface_weights = planes
-	var fresh := PainterZoneMaps.new()
+	var fresh := GroundZoneMaps.new()
 	fresh.build(want)
 	assert_true(maps.zone.get_data() == fresh.zone.get_data(), "the zone map equals a whole build")
 	assert_eq(doc.surface_weights.count(0), doc.surface_weights.size(), "the document is not read")

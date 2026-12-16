@@ -196,7 +196,7 @@ static func _drawn_at(trees: PainterTrees, at: Vector2i) -> bool:
 	return false
 
 
-## A pool with every thread taken (the PainterZoneMaps rule, test_painter_zone_worker): a tables
+## A pool with every thread taken (the GroundZoneMaps rule, test_ground_zone_worker): a tables
 ## pass that cannot start is let go when the map closes, and reaped once it has run. Each blocker
 ## lets go by itself after HOLD_MS, so a regression fails on the elapsed time instead of hanging
 ## the run.

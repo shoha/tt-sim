@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## The model. It keeps what slot_image() builds on the way: each slot's weight plane
 ## (PainterGroundPaths._planes), its horizontal blur pass and its blurred plane
-## (PainterFieldBlur.box at radius 1, the zone blur), and the slot bytes; one flat float array
+## (FieldBlur.box at radius 1, the zone blur), and the slot bytes; one flat float array
 ## per stage, a slot's plane at slot * samples. A sample's planes depend on that sample's four
 ## entries alone, a blurred texel on the 3 x 3 samples about it, and a slot byte on the blurred
 ## texels under it, so the rows an update
@@ -39,7 +39,7 @@ extends RefCounted
 ## snapshot, so they are the planes of the presence's weights, bit for bit. A follow() under
 ## another surface list, base or grid starts it again; a texture() that needs the planes before it
 ## lands builds them itself; either lets the task go. A task let go before it completed
-## (cancel(), the predelete) is waited for only once it has (_reap(), as PainterZoneMaps does).
+## (cancel(), the predelete) is waited for only once it has (_reap(), as GroundZoneMaps does).
 const NONE := 255
 ## A start from zero whose painted spans cover more than 1 / WHOLE_SHARE of the samples builds
 ## the planes whole instead (_build_whole: the full pass's planes, then each stage over the grid):
@@ -83,9 +83,9 @@ var _dirty := PackedByteArray()
 
 
 ## Whether the region form holds for `doc`: the radius-1 zone blur on a grid at least 2 x 2 (the
-## three-tap form of PainterFieldBlur.box).
+## three-tap form of FieldBlur.box).
 static func supports(doc: MapDocument) -> bool:
-	return PainterSurfaces.ZONE_BLUR == 1 and doc.samples_x() >= 2 and doc.samples_z() >= 2
+	return GroundZoneMaps.ZONE_BLUR == 1 and doc.samples_x() >= 2 and doc.samples_z() >= 2
 
 
 ## Drops the kept planes (the next texture() starts from zero) and lets any worker build go.
@@ -206,7 +206,7 @@ func build_async(doc: MapDocument, ids: PackedStringArray, presence: PainterPath
 		return
 	cancel()
 	# Copies: a packed array is shared by assignment, so a kept reference would see, mid-read, an
-	# edit made meanwhile (PainterZoneMaps._start).
+	# edit made meanwhile (GroundZoneMaps._start).
 	var snapshot := MapDocument.new()
 	snapshot.size_cells = doc.size_cells
 	snapshot.cell_size_m = doc.cell_size_m
@@ -551,7 +551,7 @@ func _sample(weights: PackedByteArray, n4: int, i: int) -> void:
 
 
 ## The horizontal pass of the plane at `off` over row `r`, columns `x0` to `x1`
-## (PainterFieldBlur.box).
+## (FieldBlur.box).
 func _pass_x(off: int, r: int, x0: int, x1: int) -> void:
 	var row := off + r * _sx
 	for x in range(x0, x1 + 1):
@@ -565,7 +565,7 @@ func _pass_x(off: int, r: int, x0: int, x1: int) -> void:
 
 
 ## The vertical pass of the plane at `off` over row `r`, columns `x0` to `x1`
-## (PainterFieldBlur.box).
+## (FieldBlur.box).
 func _pass_y(off: int, r: int, x0: int, x1: int) -> void:
 	var above := off + maxi(r - 1, 0) * _sx
 	var here := off + r * _sx

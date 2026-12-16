@@ -15,7 +15,7 @@ extends RefCounted
 ## draws toned from its first frame and gains its neighbors' shading a few frames later. A change
 ## of the table's size (more rows than lines) builds whole on the main thread, as does finish().
 ##
-## The main thread never waits for a pass that has not run (the PainterZoneMaps rule): a pass
+## The main thread never waits for a pass that has not run (the GroundZoneMaps rule): a pass
 ## lands only once is_task_completed says so; finish() builds the same tables here instead, and
 ## release() lets the pass go. An abandoned task is waited for, as Godot needs once per task, only
 ## after it has completed (_reap, polled on process_frame until none is left).

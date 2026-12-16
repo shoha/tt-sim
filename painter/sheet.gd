@@ -133,7 +133,7 @@ const DEFAULT_ROLES: Array[String] = [
 ## shade goes the short way through red to maroon); and the share of the mood's lit-lift and
 ## lit-pull every building role takes (building-lit: a pale wall under the full lift is white);
 ## and how much of a roof lies under snow (roof-snow, 0 to 1, in the drift role's color).
-## The biome tones derived from a keyframed role (PainterGroundRoles.DERIVED): per name a target
+## The biome tones derived from a keyframed role (GroundRoles.DERIVED): per name a target
 ## hue (degrees), a chroma factor and a lightness shift, so a dry biome's straw, an ash ground and
 ## a baked earth follow the mood and the sun the role they come from follows: dry- from `ground`,
 ## drygrass- from `grass`, ash- from `stone`, earth- from `path`.

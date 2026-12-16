@@ -232,7 +232,7 @@ func wet_tiles() -> bool:
 ## painter_ground_body.gdshaderinc), as its CPU twin: max(r, g) of the wet dressing `wet` (RGBA8
 ## per document sample, `sx` by `sz`) read bilinearly at four taps (+-SHORE_TAP, +-SHORE_TAP)
 ## samples about the continuous sample `s` (centers at integers), averaged. The taps have the
-## variance of the zone map's 3 x 3 box (PainterZoneMaps.zone_region, ZONE_BLUR 1), so the held
+## variance of the zone map's 3 x 3 box (GroundZoneMaps.zone_region, ZONE_BLUR 1), so the held
 ## sand lands where the finished sand will and the zone rebuild after the release moves no edge
 ## (card water-ring).
 static func held_shore(wet: PackedByteArray, sx: int, sz: int, s: Vector2) -> float:

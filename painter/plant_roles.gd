@@ -24,13 +24,13 @@ const KIND_CROWN := 4
 ## and it tucks darker under its neighbors, in the crowns' ramp (as a solid the ivy reads as flat
 ## mid-green cut-outs at eye level).
 const KIND_WALL_LEAF := 5
-## The tone role of a dry biome's grass (PainterGroundRoles.DERIVED).
+## The tone role of a dry biome's grass (GroundRoles.DERIVED).
 const DRY_GRASS_ROLE := "dry-grass"
-## The tone role of a cactus and an agave (PainterGroundRoles.DERIVED).
+## The tone role of a cactus and an agave (GroundRoles.DERIVED).
 const CACTUS_ROLE := "cactus"
 ## The tone role of wood in a burnt forest (a snag, a log, a stump, a stick): the bark role derived
 ## darker and nearly neutral, so the dead trees read as char against the ash ground, not as honey
-## wood (PainterGroundRoles.DERIVED).
+## wood (GroundRoles.DERIVED).
 const CHARCOAL_ROLE := "charcoal"
 ## [kind, sheet role, words], first match wins (substrings of the asset id, lower case).
 const RULES: Array = [
@@ -147,7 +147,7 @@ static func _dry_biome(asset_id: String) -> bool:
 	var folder := asset_id.get_base_dir()
 	if folder.is_empty():
 		return false
-	var role := PainterGroundRoles.biome_role(folder.get_file())
+	var role := GroundRoles.biome_role(folder.get_file())
 	return role == "dry" or role == "earth" or role == "ash"
 
 
@@ -157,7 +157,7 @@ static func _burnt_biome(asset_id: String) -> bool:
 	var folder := asset_id.get_base_dir()
 	if folder.is_empty():
 		return false
-	return PainterGroundRoles.biome_role(folder.get_file()) == "ash"
+	return GroundRoles.biome_role(folder.get_file()) == "ash"
 
 
 static func _entry(kind: int, role: String) -> Dictionary:

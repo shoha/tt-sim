@@ -1,7 +1,7 @@
 extends GutTest
 
 ## A river landing off its frame (docs/PERFORMANCE.md "River release"):
-## the zone maps' update of a large rect runs on a worker (PainterZoneMaps.update_async) and the
+## the zone maps' update of a large rect runs on a worker (GroundZoneMaps.update_async) and the
 ## shading field's too (PainterGroundField), each landing the bytes the synchronous update gives,
 ## with a finish mid-task giving them too and a drop mid-task never waiting; the terrain's settle
 ## rebuilds the chunks still queued for an in-place update; and a water edit landed frame by frame
@@ -66,7 +66,7 @@ func _scramble(doc: MapDocument, area: Rect2i, seed: int) -> void:
 	doc.surface_weights = weights
 
 
-func _kept(maps: PainterZoneMaps) -> Array:
+func _kept(maps: GroundZoneMaps) -> Array:
 	return [
 		maps.zone.get_data(),
 		maps.char_map.get_data() if maps.char_map != null else null,
@@ -104,8 +104,8 @@ func _hold_pool() -> int:
 
 func test_a_worker_zone_update_lands_the_bytes_of_update() -> void:
 	var doc := _doc(20, 1)
-	var sync := PainterZoneMaps.new()
-	var worker := PainterZoneMaps.new()
+	var sync := GroundZoneMaps.new()
+	var worker := GroundZoneMaps.new()
 	sync.build(doc)
 	worker.build(doc)
 	var rect := Rect2i(10, 7, 70, 64)
@@ -128,15 +128,15 @@ func test_a_worker_zone_update_lands_the_bytes_of_update() -> void:
 	sync.update(doc, later)
 	worker.update(doc, later)
 	assert_eq(_kept(worker), _kept(sync))
-	var whole := PainterZoneMaps.new()
+	var whole := GroundZoneMaps.new()
 	whole.build(doc)
 	assert_eq(_kept(worker), _kept(whole), "and a whole build of the document")
 
 
 func test_a_finish_mid_update_gives_the_same_bytes_and_a_drop_never_waits() -> void:
 	var doc := _doc(20, 4)
-	var sync := PainterZoneMaps.new()
-	var worker := PainterZoneMaps.new()
+	var sync := GroundZoneMaps.new()
+	var worker := GroundZoneMaps.new()
 	sync.build(doc)
 	worker.build(doc)
 	var rect := Rect2i(0, 20, 120, 50)
@@ -153,8 +153,8 @@ func test_a_finish_mid_update_gives_the_same_bytes_and_a_drop_never_waits() -> v
 	worker = null  # Freed mid-task: the predelete abandons it.
 	assert_lt(Time.get_ticks_msec() - t0, BOUND_MS, "the drop never waited")
 	WorkerThreadPool.wait_for_group_task_completion(blockers)
-	await _reaped(PainterZoneMaps.abandoned_count)
-	assert_eq(PainterZoneMaps.abandoned_count(), 0, "reaped once it completed")
+	await _reaped(GroundZoneMaps.abandoned_count)
+	assert_eq(GroundZoneMaps.abandoned_count(), 0, "reaped once it completed")
 
 
 # ---------------------------------------------------------------- the shading field
