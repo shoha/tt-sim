@@ -274,6 +274,7 @@
 		"res://tests/unit/test_village_piece_home.gd",
 		"res://tests/unit/test_village_plaza_move.gd",
 		"res://tests/unit/test_village_tool.gd",
+		"res://tests/unit/test_settlement_quick_presses.gd",
 		"res://tests/unit/test_water_carve.gd",
 		"res://tests/unit/test_water_distance.gd",
 		"res://tests/unit/test_water_end_rules.gd",

@@ -1228,12 +1228,16 @@ rects go to the editor's height queue.
   nothing (its landing finishes the water editor's work first, and a sculpt release's wet dressing refresh
   takes about 390 ms at 320 ft), so the first sculpt release that moved a forest map's water no longer
   waits 174-389 ms for it in one frame (`test_terra_release_spread`).
-- **The other tools' presses** (cards terraform-p2-noblock2, noblock3). `GroundPresses`
+- **The other tools' presses.** `GroundPresses`
   (`AuthoringEditor.presses`) queues a press made while ground work is in flight and runs it on the
   first frame after the work lands (and no stroke is held), exactly `finish_height_work()` then the
   press, the switch on or off: every public edit of `StructureEditor`, the crossing and settlement
   presses, and a fire's release (its entry, burnt biome and ash; the fire mask itself needs nothing
-  landed). Off, the work is a river or pond computing on the Water tool's worker and landing over
+  landed). A queued press is the edit call bound to its arguments, never a record copied at the
+  press: every settlement edit queues itself (`SettlementEditor._waits`, after its refusals are
+  checked against the document as it stands) and reads its settlement when it lands, so two quick
+  plaza presses, or a change of character behind a plaza, each build on the edit before
+  (`test_settlement_quick_presses`). Off, the work is a river or pond computing on the Water tool's worker and landing over
   frames (whose history entry is recorded only when it lands), a sculpt's spread ground and its rock
   keeping. An undo or redo waits behind waiting presses (`defer`), and with the switch off behind the
   work itself (authoring and `PlayEvents`). A press inside an open history group (a street split, a
