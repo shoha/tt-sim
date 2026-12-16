@@ -59,8 +59,8 @@ func _make_level() -> bool:
 				density[doc.sample_index(x, z)] = 200
 	doc.biome_slots = slots
 	doc.biome_density = density
-	# The river, planned and carved into the document before the map is built (a map without a
-	# terrain section takes no Water edits).
+	# The river, made by the terrain core before the map is built (the document gets its terrain
+	# section with it).
 	var river := Fixtures.river(doc, RIVER[0], RIVER[-1], 1.4, WaterBody.Depth.WAIST)
 	assert_false(river.is_empty(), "the river is carved")
 	var loader := MapSourceLoader.new(get_tree())
@@ -146,6 +146,9 @@ func _crossing_node(copy: Copy, id: int) -> Node3D:
 
 
 func test_a_bridge_collapse_and_a_forest_fall_play_on_every_board_then_change_the_map() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var made: bool = await _make_level()
 	if not made:
 		return

@@ -2,11 +2,11 @@ extends GutTest
 
 ## The Water tool: the drawn line's capture and smoothing, width clamps per depth class, the pane,
 ## the tool on a dressed map (unavailable, and every Water press refused), and the falls at the
-## tools on a map loaded with water (Fixtures.tier_fall: the bodies and their carve written
-## directly): tokens land on the lip and in the plunge pool, the ribbon preview of an uphill
-## stroke points downhill, the pointer aims at the water surface, and the editor's batch readers
-## answer as their per-point calls. River, Pond
-## and erase edits themselves are the terrain core's (test_terra_water_tools and the terra tests).
+## tools on a map with a fall the terrain core made (Fixtures.tier_fall, which needs the native
+## library): tokens land on the lip and in the plunge pool, the ribbon preview of an uphill stroke
+## points downhill, the pointer aims at the water surface, and the editor's batch readers answer as
+## their per-point calls. River, Pond and erase edits themselves are the terrain core's
+## (test_terra_water_tools and the terra tests).
 
 const DEPTHS: Array[WaterBody.Depth] = [
 	WaterBody.Depth.ANKLE, WaterBody.Depth.WAIST, WaterBody.Depth.DEEP
@@ -203,8 +203,8 @@ func test_on_a_dressed_map_water_is_unavailable() -> void:
 
 
 ## A 150 ft document with the tier band (its top covers z < 0) and a waist river over it along Z,
-## written and carved as a loaded map holds it (Fixtures.tier_fall: one fall at the brink), opened
-## in an editor with its wet dressing and surface: [doc, editor, the fall].
+## made and carved by the terrain core (Fixtures.tier_fall: one fall at the brink), opened in an
+## editor with its wet dressing and surface: [doc, editor, the fall]. Needs the native library.
 func _tier_fall_edited(history: AuthoringHistory = null) -> Array:
 	var doc := MapDocument.create_flat(Vector2i(30, 30), "grass", "v", 9)
 	Fixtures.tier_fall(doc)
@@ -221,6 +221,9 @@ func test_tokens_land_in_the_plunge_pool_and_on_the_lip() -> void:
 	# over a fall lands on the lip, on the face or in the plunge pool exactly where it is
 	# dropped; nothing slides. The pool is the lower body's water: a wading token stands on its
 	# deeper plunge bed.
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := MapDocument.create_flat(Vector2i(30, 30), "grass", "v", 9)
 	Fixtures.tier_fall(doc)
 	var falls := WaterFalls.falls(doc)
@@ -235,13 +238,20 @@ func test_tokens_land_in_the_plunge_pool_and_on_the_lip() -> void:
 	var space := root.get_world_3d().direct_space_state
 	var lip: Vector2 = fall.lip
 	var dir: Vector2 = fall.dir
-	var drop := float(fall.top) - float(fall.bottom)
 	var ground_of := func(p: Vector2) -> float:
 		return ScatterGenerator.triangle_height(
 			doc.heights, doc.samples_x(), doc.samples_z(), doc.world_to_sample(p)
 		)
-	var pool := lip + dir * (WaterCarve.fall_foot(drop, lower.depth_m()) + 0.3)
-	var bed: float = ground_of.call(pool)
+	# The pool: the deepest bed on the course from the face's foot to the plunge pool's end.
+	var pool := lip
+	var bed := INF
+	var along := float(fall.face_run)
+	while along <= float(fall.face_run) + float(fall.plunge):
+		var p := lip + dir * along
+		if float(ground_of.call(p)) < bed:
+			bed = ground_of.call(p)
+			pool = p
+		along += 0.1
 	assert_lt(bed, lower.level_m - lower.depth_m(), "the plunge bed is deeper than the channel")
 	var in_pool := WaterSurface.landing_below(space, Vector3(pool.x, 0, pool.y), 5.0)
 	assert_ne(in_pool, Vector3.INF, "a landing in the pool")
@@ -275,6 +285,9 @@ func test_an_uphill_stroke_previews_its_flow_downhill() -> void:
 	assert_eq(WaterBrush.flow_line(drawn, gentle), drawn, "a gentle rise keeps its direction")
 	assert_eq(WaterBrush.flow_line(_line([[1, 1]]), rising), _line([[1, 1]]), "a point")
 	# The editor's reader is the plan's: under existing water it reads that water's level.
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var made := _tier_fall_edited()
 	var doc: MapDocument = made[0]
 	var editor: AuthoringEditor = made[1]
@@ -309,6 +322,9 @@ func test_the_water_tool_aims_at_the_water_surface_not_the_bed() -> void:
 	var level := WaterBrush.surface_hit(origin, Vector3(0, -1, 0), Vector3(-10, -2, 0), pond)
 	assert_eq(level, Vector3(-10, -2, 0), "dry straight down")
 	# The editor's hook reads the document's water: a ray into the tier fall's pool stops on it.
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var made := _tier_fall_edited()
 	var doc: MapDocument = made[0]
 	var editor: AuthoringEditor = made[1]
@@ -329,6 +345,9 @@ func test_the_water_tool_aims_at_the_water_surface_not_the_bed() -> void:
 ## the per-point water ground (water_fixtures.gd water_ground_at) at the map point, over the tier,
 ## the river and the pool below it.
 func test_the_editor_readers_answer_as_the_per_point_calls() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var made := _tier_fall_edited()
 	var doc: MapDocument = made[0]
 	var editor: AuthoringEditor = made[1]

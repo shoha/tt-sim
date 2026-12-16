@@ -4,6 +4,7 @@ extends GutTest
 
 const HALF := Vector2(38.1, 38.1)
 const BIOME := "grassland_meadow_summer_s1"
+const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 
 var _kinds := {
 	"trees": PackedStringArray(["oak_a", "oak_b"]), "shrubs": PackedStringArray(["bush_a"])
@@ -163,34 +164,16 @@ func test_a_blocked_edge_stays_open() -> void:
 
 # --- plan_for and show: the rim of a real map document ---------------------------------------
 
-## A flat 20 x 20 cell map (30.48 m) in `BIOME`, with a waist river from the middle to the +z edge
-## (planned and carved as the Water tool does) when `with_river`.
+## A flat 20 x 20 cell map (30.48 m) in `BIOME`, with a waist river from the middle drawn on past
+## the +z edge (made by the terrain core as the Water tool's River stroke is, water_fixtures.river:
+## it runs on into the skirt) when `with_river`, which needs the native library.
 func _doc(seed_value: int, with_river: bool = false) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", seed_value)
 	doc.biome_ids = PackedStringArray([BIOME])
 	if not with_river:
 		return doc
-	var start := doc.heights.duplicate()
 	var half := doc.extent_m() * 0.5
-	var from := Vector2(0.0, -4.0)
-	var to := Vector2(0.0, half.y - 0.2)
-	var bodies := WaterEdit.plan_river(
-		doc,
-		PackedVector2Array([from, (from + to) * 0.5, to]),
-		PackedFloat32Array([1.5]),
-		WaterBody.Depth.WAIST
-	)
-	var goals := WaterCarve.river_goals(doc, bodies, start)
-	var rect: Rect2i = goals.rect
-	var carved := doc.heights.duplicate()
-	for j in rect.size.y:
-		for i in rect.size.x:
-			var goal: float = goals.goals[j * rect.size.x + i]
-			var at := (rect.position.y + j) * doc.samples_x() + rect.position.x + i
-			if not is_inf(goal):
-				carved[at] = minf(carved[at], goal)
-	doc.heights = carved
-	doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
+	Fixtures.river(doc, Vector2(0.0, -4.0), Vector2(0.0, half.y + 4.0), 1.5, WaterBody.Depth.WAIST)
 	return doc
 
 
@@ -241,6 +224,9 @@ func test_plan_for_samples_the_edge_height_of_the_document() -> void:
 
 
 func test_plan_for_keeps_a_rivers_mouth_open() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var half := _doc(1).extent_m() * 0.5
 	var biome_species := EyeRim.species(PaletteLibrary.biome(BIOME))
 	assert_false((biome_species.trees as PackedStringArray).is_empty(), "the rim has species")

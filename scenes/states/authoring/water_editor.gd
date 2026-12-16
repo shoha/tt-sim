@@ -187,32 +187,6 @@ static func compute(snapshot: MapDocument, spec: Dictionary, out: Dictionary) ->
 	out["usec"] = Time.get_ticks_usec() - started
 
 
-## `doc`'s heights lowered to `goals` (WaterCarve goals: {"rect", "goals"}): each sample to
-## min(its height, its goal), INF leaving it alone; never raises ground. WaterRefit carves with it.
-static func lower(doc: MapDocument, goals: Dictionary) -> void:
-	var rect: Rect2i = goals.get("rect", Rect2i())
-	var values: PackedFloat32Array = goals.get("goals", PackedFloat32Array())
-	if not rect.has_area() or values.size() != rect.size.x * rect.size.y:
-		return
-	var heights := doc.heights
-	var width := doc.samples_x()
-	var limit := MapDocument.MAX_ABS_HEIGHT_M
-	for j in rect.size.y:
-		var z := rect.position.y + j
-		if z < 0 or z >= doc.samples_z():
-			continue
-		for i in rect.size.x:
-			var x := rect.position.x + i
-			if x < 0 or x >= width:
-				continue
-			var goal := values[j * rect.size.x + i]
-			var at := z * width + x
-			if is_inf(goal) or goal >= heights[at]:
-				continue
-			heights[at] = minf(heights[at], maxf(goal, -limit))
-	doc.heights = heights
-
-
 ## Starts a landing (compute() on a snapshot; see the header). `before` is the water model the
 ## gesture's undo returns to; `prior` the dressing it returns to (null: the document's now).
 func _start(spec: Dictionary, before: Dictionary, prior: Variant = null) -> void:

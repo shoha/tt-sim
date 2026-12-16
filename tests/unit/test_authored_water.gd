@@ -433,7 +433,8 @@ func test_a_dropped_token_lands_afloat_or_on_the_bed() -> void:
 # --- Waterfalls ---------------------------------------------------------
 
 
-## A 20 x 20 cell map with a tier band and a waist river carved over it: one fall.
+## A 20 x 20 cell map with a tier band and a waist river the terrain core carved over it: one
+## fall. Needs the native library.
 func _fall_doc() -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", 5)
 	Fixtures.tier_fall(doc)
@@ -449,6 +450,9 @@ func _fall_frame(fall: Dictionary, p: Vector2) -> Vector2:
 
 @warning_ignore("integer_division")
 func test_no_cascade_sheet_drapes_a_fall_face() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _fall_doc()
 	var falls := WaterFalls.falls(doc)
 	assert_eq(falls.size(), 1)
@@ -466,6 +470,9 @@ func test_no_cascade_sheet_drapes_a_fall_face() -> void:
 
 @warning_ignore("integer_division")
 func test_lip_cells_are_tucked_under_the_face() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _fall_doc()
 	var fall: Dictionary = WaterFalls.falls(doc)[0]
 	var top: float = fall.top
@@ -510,6 +517,9 @@ func test_lip_cells_are_tucked_under_the_face() -> void:
 
 
 func test_the_falls_node_is_built_and_left_alone_by_the_water_pass() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _flowing(_fall_doc())
 	var water := AuthoredWater.create(doc)
 	_root = Node3D.new()
@@ -566,6 +576,9 @@ func test_the_water_tool_warm_makes_the_fall_material_once() -> void:
 
 
 func test_refresh_rebuilds_the_falls_on_the_worker_and_drops_them_with_the_water() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _fall_doc()
 	_root = Node3D.new()
 	add_child(_root)

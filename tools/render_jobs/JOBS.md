@@ -306,11 +306,9 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   over any brink nearer than 4 m); captured in authoring at home and at zoom 8 on the tier fall (grid off and on), the
   tributary, the hill steps and the away-facing lip, then saved as a `_p4c_` test level and
   played with tokens in the tier fall's plunge pool, on its lip, in the tributary's pool and in
-  the away-facing pool, grid on (home and zoom 8). Last, a v0.1.29-style document (`falls.gd
-  ramp` and `old_river`: a river over a Tier cliff and one down a 39 degree ramp) captured as
-  built and after a save and load in play. 78 captures and `INDEX.md`; the verdict is
+  the away-facing pool, grid on (home and zoom 8). 72 captures and `INDEX.md`; the verdict is
   written beside them as `VERDICT.md`. Split into build and look: each biome's template
-  starts with `saved` `_p4c_{biome}` (the old document's section with `_p4c_old`), the
+  starts with `saved` `_p4c_{biome}`, the
   build steps save that level (`replace: true`) and the play section is `for:
   "{biome}_*_play_*"`. The levels are kept after the run for look mode, for example
   `phase4c_judgment_set --saved --only "*_2_tier_z8"` (every biome's tier fall at

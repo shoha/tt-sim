@@ -8,6 +8,8 @@ extends GutTest
 ## it is the same after an update as after a build.
 
 const FIXTURE := "res://tests/fixtures/water_field_canonical.ttmap"
+## The corpus maps are built on the terrain core; the tests that read them are pending without
+## the native library.
 const Corpus := preload("res://tests/unit/water_corpus_cases.gd")
 ## The widest the lap ribbon and its outer dashes reach from the waterline (m): the shader's
 ## p_foam_w * 1.6 + 0.14 at its default, with the wobble. A walk through a mouth must stay
@@ -77,13 +79,17 @@ func test_the_marks_are_in_range_and_deterministic() -> void:
 	assert_eq(_marks_difference(a, b), "", "two builds of one document hold the same marks")
 	var counts := _check_ranges(a, "canonical")
 	assert_gt(int(counts.banks), 100, "the canonical map has bank spill")
-	_check_ranges(_corpus_field("flat"), "corpus flat")
+	if TerraCore.native_available():
+		_check_ranges(_corpus_field("flat"), "corpus flat")
 
 
 func test_no_shore_crosses_a_mouth_a_join_or_a_crossing() -> void:
 	# Each walk follows a stream's center line through the place it meets other water. A shore
 	# across the mouth (a pond's ring closed over it, a sill between two beds) would bring the
 	# distance to 0 on the way; the lap ribbon reaches LAP_REACH_M from a shore.
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var walks := [
 		["flat", "f_into_pond", Vector2(-5, 0), Vector2(2, 0), "a stream into a pond"],
 		["flat", "f_cross", Vector2(-4, 0), Vector2(4, 0), "a crossing, the first stroke"],
@@ -104,6 +110,9 @@ func test_no_shore_crosses_a_mouth_a_join_or_a_crossing() -> void:
 
 
 func test_the_shore_distance_is_continuous_in_range_and_deterministic() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	for map: String in ["flat", "steps"]:
 		var f := _corpus_field(map)
 		var far := WaterField.SHORE_FAR

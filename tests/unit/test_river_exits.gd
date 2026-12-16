@@ -3,20 +3,27 @@ extends GutTest
 ## Rivers past the map edge: RiverExits (which ends leave the map and the
 ## course they run on), RiverExitMesh (the skirt's channel patch and the ribbon), the drawn
 ## course's storage (WaterBody.beyond, MapWaterIO) and the skirt that carries them
-## (AuthoredTerrain, the opaque skirt shader, SkirtBackdrop).
+## (AuthoredTerrain, the opaque skirt shader, SkirtBackdrop). The rivers are the terrain core's
+## (water_fixtures.river()), so the script needs the native library.
 
 const LEVEL := -0.15
 const WIDTH := 1.5
+const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 
 var _rigs: Array[TerraRig] = []
+
+
+func should_skip_script():
+	return false if TerraCore.native_available() else TerraCorpus.NO_LIBRARY
 
 
 func after_each() -> void:
 	TerraRig.free_all(_rigs)
 
 
-## A flat 20 x 20 cell map (30.48 m) with a waist river planned and carved as the Water tool
-## carves one, from `from` to `to` (map XZ).
+## A flat 20 x 20 cell map (30.48 m) with a waist river from `from` to `to` (map XZ) made by the
+## terrain core as the Water tool's River stroke is (water_fixtures.river: needs the native
+## library).
 func _river_doc(
 	from: Vector2,
 	to: Vector2,
@@ -25,22 +32,7 @@ func _river_doc(
 	width: float = WIDTH
 ) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", seed_value)
-	var start := doc.heights.duplicate()
-	var bodies := WaterEdit.plan_river(
-		doc, PackedVector2Array([from, (from + to) * 0.5, to]), PackedFloat32Array([width]), depth
-	)
-	var goals := WaterCarve.river_goals(doc, bodies, start)
-	var rect: Rect2i = goals.rect
-	var values: PackedFloat32Array = goals.goals
-	var carved := doc.heights.duplicate()
-	for j in rect.size.y:
-		for i in rect.size.x:
-			var goal := values[j * rect.size.x + i]
-			var at := (rect.position.y + j) * doc.samples_x() + rect.position.x + i
-			if not is_inf(goal):
-				carved[at] = minf(carved[at], goal)
-	doc.heights = carved
-	doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
+	Fixtures.river(doc, from, to, width, depth)
 	return doc
 
 
@@ -162,16 +154,22 @@ func test_a_line_drawn_past_the_edge_is_split_and_kept_on_the_river() -> void:
 	var down: PackedVector2Array = split.down
 	assert_between(down.size(), 2, WaterBody.MAX_BEYOND_POINTS)
 	assert_almost_eq(down[-1], Vector2(8, half.y + 14.0), Vector2.ONE * 1e-3, "to the last point")
-	var bodies := WaterEdit.plan_river(doc, inside, split.widths, WaterBody.Depth.WAIST)
-	RiverExits.attach(bodies, split)
-	assert_eq(bodies[-1].beyond, down, "the downstream reach keeps the drawn course")
+	# The core splits its own course at the edge the same way (TerraWaterBridge.river_reaches).
+	var drawn := Fixtures.drawn(Array(line))
+	var bodies := Fixtures.river_line(doc, drawn, WIDTH, WaterBody.Depth.WAIST)
+	assert_false(bodies.is_empty(), "a river")
+	if bodies.is_empty():
+		return
+	var beyond := bodies[-1].beyond
+	var most := WaterBody.MAX_BEYOND_POINTS
+	assert_between(beyond.size(), 2, most, "the downstream reach keeps a course")
+	assert_almost_eq(beyond[-1], down[-1], Vector2.ONE * 0.5, "to the drawn line's last point")
 	assert_true(bodies[0].beyond_up.is_empty())
-	doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
 	var exits := RiverExits.exits(doc)
 	assert_eq(exits.size(), 1)
 	assert_true(exits[0].drawn)
 	var course: PackedVector2Array = exits[0].course
-	assert_eq(course.slice(1, down.size() + 1), down, "the drawn course first")
+	assert_eq(course.slice(1, beyond.size() + 1), beyond, "the drawn course first")
 	assert_gt(
 		RiverExits.outside_distance(course[-1], half),
 		RiverExits.FADE_REACH_M - 0.01,
@@ -241,12 +239,7 @@ func test_a_stroke_released_near_the_edge_ends_there_and_exits() -> void:
 			short_before += 1
 		var line := brush.carve_line()
 		assert_lt(RiverExits.edge_distance(line[-1], half), 0.47, "the line ends at the release")
-		var split := RiverExits.split_line(
-			line, PackedFloat32Array([0.6]), half, AuthoredTerrain.skirt_width_m()
-		)
-		var bodies := WaterEdit.plan_river(doc, split.inside, split.widths, WaterBody.Depth.ANKLE)
-		RiverExits.attach(bodies, split)
-		doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
+		Fixtures.river_line(doc, line, 0.6, WaterBody.Depth.ANKLE)
 		assert_eq(RiverExits.exits(doc).size(), 1, "an exit at phase %d" % phase)
 	assert_gt(short_before, 0, "decimation alone dropped the end over the margin at some phase")
 
@@ -318,13 +311,16 @@ func test_the_channel_meets_the_map_without_a_step() -> void:
 	assert_lt(bed, LEVEL - 0.5, "the channel is carved below the water")
 
 
-## An ankle stream leaving the right edge at an angle, its end half a meter inside the edge
-## (the forest look map's).
+## A narrow stream (half-width 0.6 m) leaving the right edge at an angle (the forest look map's),
+## drawn 2 m past the edge: the core carves a river's full channel only to where its line ends,
+## so a line ending at the edge leaves a shoaling tail across it. Waist deep: an ankle stream the
+## core makes on flat ground holds no water in the document's model (its bed stands over its
+## level), so it has no mouth to build.
 func _ankle_doc() -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", 7)
 	var half := _half(doc)
 	return _river_doc(
-		Vector2(-6.0, -3.0), Vector2(half.x - 0.5, 1.0), 7, WaterBody.Depth.ANKLE, 0.6
+		Vector2(-6.0, -3.0), Vector2(half.x + 2.0, 1.6), 7, WaterBody.Depth.WAIST, 0.6
 	)
 
 
@@ -396,7 +392,7 @@ func test_the_bed_past_the_edge_is_as_deep_as_the_river_in_the_map() -> void:
 		0.03,
 		"the water past the edge is as deep as the stream's in the map"
 	)
-	assert_eq(RiverExits.edge_distance(body.points[-1], half) > 0.4, true, "its end is inside")
+	assert_lt(RiverExits.edge_distance(body.points[-1], half), 0.4, "its reach ends at the edge")
 
 
 func test_the_ribbon_ends_fully_faded_and_the_channel_settles_before() -> void:

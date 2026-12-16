@@ -8,11 +8,11 @@ extends RefCounted
 ## falls, crossings, short and long strokes, both ends of the width range, strokes far from the
 ## map origin and beside its edge) and the ones that broke before (a pond's mouths, a fall into a
 ## pond, a stream ending short). maps() lists four maps, each a ground shape and its layouts; a
-## layout is a cell of the map with its strokes in drawing order. build() draws one map with the
-## document water planners, without a pointer, a frame or a worker (so two builds are identical:
-## digest()): a river is the pointer path sampled every 5 cm, decimated, ended at the tip and
-## smoothed (LineGesture's steps), planned by WaterEdit.plan_river and carved; a pond is its dabs'
-## mask dug by hand at its rim's level (water_fixtures.gd pond()). Conditioning is on.
+## layout is a cell of the map with its strokes in drawing order. build() draws one map on the
+## terrain core, without a pointer, a frame or a worker (so two builds are identical: digest()): a
+## river is the pointer path sampled every 5 cm, decimated, ended at the tip and smoothed
+## (LineGesture's steps) and added as a drawn river primitive; a pond is its dabs added as a pond
+## primitive; the core derives them all at once. Without the native library the maps hold no water.
 ##
 ## Readers: the field tests (test_water_field_marks.gd, test_water_field_native.gd) build its maps
 ## for the painted field's invariants and native parity, and the render job
@@ -335,8 +335,13 @@ static func ground_at(ground: String, p: Vector2) -> float:
 	return 0.0
 
 
-## Builds corpus map `m` (an entry of maps()). Returns {"doc", "strokes" (per river stroke: the
-## plan's report with "layout" added), "ponds" (per pond: compute()'s output with "layout")}.
+## Builds corpus map `m` (an entry of maps()) on the terrain core: its ground becomes the map's
+## terrain section (water_fixtures.gd ground_section()), every river stroke a drawn river primitive
+## (TerraWaterTools.drawn_river_data, as the Water tool's River stroke adds one) and every pond a
+## dabbed pond primitive (POND_DABS, as its Pond brush lays one), in drawing order, and the section
+## is derived once (water_fixtures.gd core_derive()): the heights, bodies and pond mask are the
+## derive's. Returns {"doc"}; the doc has no water without the native library
+## (TerraCore.native_available()).
 static func build(m: Dictionary) -> Dictionary:
 	var doc := NewMap.create(int(m.size_ft), BIOME, 1234)
 	var heights := doc.heights.duplicate()
@@ -345,66 +350,30 @@ static func build(m: Dictionary) -> Dictionary:
 			var i := doc.sample_index(x, z)
 			heights[i] += ground_at(String(m.ground), doc.sample_to_world(Vector2(x, z)))
 	doc.heights = heights
-	var strokes: Array[Dictionary] = []
-	var ponds: Array[Dictionary] = []
+	if not TerraCore.native_available():
+		return {"doc": doc}
+	var terra := Fixtures.section_of(doc)
 	for l: Dictionary in m.layouts:
 		var at: Vector2 = l.at
 		for op: Dictionary in l.ops:
-			if op.has("pond"):
-				var out := dig(doc, _moved(op.pond, at), float(op.r), int(op.d))
-				out["layout"] = l.name
-				ponds.append(out)
-				continue
 			var depth := int(op.d) as WaterBody.Depth
+			var depth_m: float = WaterBody.DEPTH_M[depth]
+			if op.has("pond"):
+				var path := _moved(op.pond, at)
+				var dabs := PackedFloat32Array([depth_m])
+				for i in path.size():
+					var a := path[maxi(i - 1, 0)]
+					dabs.append_array([a.x, a.y, path[i].x, path[i].y, float(op.r)])
+				terra.add(TerraCore.POND_DABS, dabs)
+				continue
 			var hw := WaterBrush.radius_for(float(op.hw), depth)
 			var line := gesture_line(_moved(op.p, at), hw)
-			var report := add_stroke(doc, line, hw, depth)
-			report["layout"] = l.name
-			strokes.append(report)
-	return {"doc": doc, "strokes": strokes, "ponds": ponds}
-
-
-## Plans, carves and adds one river stroke along `line` with the document river planner (the
-## part past the map edge becomes the river's exit, RiverExits; the plan is conditioned). Returns
-## the plan's report, with "refused" when nothing was made.
-static func add_stroke(
-	doc: MapDocument, line: PackedVector2Array, hw: float, depth: WaterBody.Depth
-) -> Dictionary:
-	var widths := PackedFloat32Array()
-	widths.resize(line.size())
-	widths.fill(hw)
-	var reach := AuthoredTerrain.skirt_width_m()
-	var split := RiverExits.split_line(line, widths, doc.extent_m() * 0.5, reach)
-	var inside: PackedVector2Array = split.inside
-	var report := {}
-	if inside.size() < 2:
-		report["refused"] = "short"
-		return report
-	var start := doc.heights.duplicate()
-	var bodies := WaterEdit.plan_river(doc, inside, split.widths, depth, 1.0, true, report)
-	if bodies.is_empty():
-		# The plan's own refusal (a line too short to hold water) is kept.
-		report["refused"] = String(report.get("refused", "in water or full"))
-		return report
-	RiverExits.attach(bodies, split)
-	Fixtures.carve(doc, WaterCarve.river_goals(doc, bodies, start))
-	doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
-	# What the tests compare: the line's length as drawn and as stored, and the stroke's bodies.
-	report["drawn_m"] = line_length(inside)
-	report["stored_m"] = 0.0
-	report["ids"] = PackedInt32Array()
-	for body in bodies:
-		report.stored_m += line_length(body.points)
-		report.ids.append(body.id)
-	return report
-
-
-## The length of polyline `points` (meters).
-static func line_length(points: PackedVector2Array) -> float:
-	var total := 0.0
-	for i in points.size() - 1:
-		total += points[i].distance_to(points[i + 1])
-	return total
+			var widths := PackedFloat32Array([hw])
+			terra.add(
+				TerraCore.RIVER_DRAWN, TerraWaterTools.drawn_river_data(line, widths, depth_m)
+			)
+	Fixtures.core_derive(doc)
+	return {"doc": doc}
 
 
 static func _moved(points: Array, at: Vector2) -> PackedVector2Array:
@@ -430,31 +399,6 @@ static func gesture_line(raw: PackedVector2Array, hw: float) -> PackedVector2Arr
 	return StrokePath.smooth_line(StrokePath.with_tip(pts, raw[-1], StrokePath.DECIMATE_M))
 
 
-## Digs a pond into `doc`: the mask of dabs of `radius` along `path`, then the basin dug by hand
-## at its rim's level, a stream's water on the rim counting at its level (water_fixtures.gd
-## pond()). Returns pond()'s output with "id".
-static func dig(
-	doc: MapDocument, path: PackedVector2Array, radius: float, depth: int
-) -> Dictionary:
-	var mask := doc.pond_mask.duplicate()
-	if mask.size() != doc.sample_count():
-		mask.resize(doc.sample_count())
-	var id := doc.next_water_id()
-	for z in doc.samples_z():
-		for x in doc.samples_x():
-			var p := doc.sample_to_world(Vector2(x, z))
-			for i in path.size():
-				var near := Geometry2D.get_closest_point_to_segment(p, path[maxi(i - 1, 0)], path[i])
-				if near.distance_to(p) < radius:
-					mask[doc.sample_index(x, z)] = id
-					break
-	doc.pond_mask = mask
-	var out := Fixtures.pond(doc, id, depth, true)
-	doc.water_dressing = out.dressing
-	out["id"] = id
-	return out
-
-
 ## A hash of what the build made (heights, pond mask, every body's points, widths and level): two
 ## builds of one map give the same digest.
 static func digest(doc: MapDocument) -> String:
@@ -470,108 +414,6 @@ static func digest(doc: MapDocument) -> String:
 			ctx.update(b.points.to_byte_array())
 			ctx.update(b.half_widths.to_byte_array())
 	return ctx.finish().hex_encode().substr(0, 12)
-
-
-## The field-side checks of a built map (no render): {"wet" samples, "nan" (a NaN or infinite
-## value in a wet sample's channels), "lateral_out" (river samples whose |lateral| exceeds the
-## widest half-width plus the bank and a sample), "foot_out" (a foot coordinate outside
-## [-NO_FOOT, NO_FOOT]), "perched" (wet samples standing over 0.3 m above a dry 4-neighbor's
-## ground), "u_jumps" (4-neighbor river pairs of ONE stroke whose flow coordinate differs by
-## more than 2 m: the arc must be continuous inside a stroke), "lat_jumps" (the same for the
-## lateral coordinate, 1 m), "seam_pairs" (wet 4-neighbor pairs owned by different bodies: where
-## a stroke-keyed coordinate meets another frame; information, the shader's risk scales with it),
-## "events" (the field's own, by kind), "junctions" (WaterJunctions.find), "junction_seams" (the
-## pairs u_jumps and lat_jumps would count that lie in a junction of a stroke with itself: a
-## self-crossing, a ring's closure, a bend's inside. Two passes of one stroke meet there as two
-## strokes do, which are seam_pairs: two frames at one place, not a break inside a frame),
-## "seam_rule_diff" (samples whose foot coordinate is not seam_rule()'s of the raw one)}.
-static func field_report(doc: MapDocument) -> Dictionary:
-	var f := WaterField.build(doc)
-	var junctions := WaterJunctions.find(doc)
-	var own: Array[Dictionary] = []
-	for junction in junctions:
-		if bool(junction.own):
-			own.append(junction)
-	var widest := 0.0
-	for b in doc.water_bodies:
-		for hw in b.half_widths:
-			widest = maxf(widest, hw)
-	var lat_max := widest + WaterGeometry.RIVER_BANK_M + f.step.x
-	var no_foot: float = WaterFieldStroke.NO_FOOT
-	var r := {
-		"wet": 0, "nan": 0, "lateral_out": 0, "foot_out": 0, "perched": 0, "u_jumps": 0,
-		"lat_jumps": 0, "seam_pairs": 0, "events": {}, "foot_min": 0.0, "foot_max": 0.0,
-		"junctions": junctions, "junction_seams": 0,
-	}
-	var sx := f.size.x
-	for z in f.size.y:
-		for x in sx:
-			var i := z * sx + x
-			if f.depth[i] <= 0.0:
-				continue
-			r.wet += 1
-			var vals := [f.w[i], f.ew[i], f.depth[i], f.energy[i], f.steep[i], f.shore[i], f.lateral[i]]
-			for v: float in vals:
-				if is_nan(v) or is_inf(v):
-					r.nan += 1
-			var river := f.flow_u[i] > WaterField.NO_FLOW_U * 0.5
-			if river and absf(f.lateral[i]) > lat_max:
-				r.lateral_out += 1
-			var has_foot := river and f.foot[i] < no_foot * 0.5
-			if has_foot:
-				r.foot_min = minf(r.foot_min, f.foot[i])
-				r.foot_max = maxf(r.foot_max, f.foot[i])
-			if river and (is_nan(f.foot[i]) or (has_foot and absf(f.foot[i]) > 4.5)):
-				r.foot_out += 1
-			# A foot seam (WaterFieldStroke.foot_seams): a neighbor ahead whose coordinate has the
-			# other sign, further off than a foot's own crossing steps.
-			for ahead: int in [1, sx - 1, sx, sx + 1] if f.foot[i] < no_foot * 0.5 else []:
-				var other: float = f.foot[i + ahead] if i + ahead < f.foot.size() else no_foot
-				var jump := absf(other - f.foot[i]) > WaterFieldStroke.FOOT_SEAM_JUMP
-				if other < no_foot * 0.5 and other * f.foot[i] < 0.0 and jump:
-					r.foot_seams = int(r.get("foot_seams", 0)) + 1
-			for o: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
-				var nx := x + o.x
-				var nz := z + o.y
-				if nx < 0 or nz < 0 or nx >= sx or nz >= f.size.y:
-					continue
-				var j := nz * sx + nx
-				if f.depth[j] <= 0.0:
-					if f.depth[i] > 0.3 and f.w[i] - f.ground[j] > 0.3:
-						r.perched += 1
-					continue
-				if o.x < 0 or o.y < 0:
-					continue
-				if f.owner[i] != f.owner[j]:
-					r.seam_pairs += 1
-					continue
-				var river_j := f.flow_u[j] > WaterField.NO_FLOW_U * 0.5
-				if river and river_j:
-					var u_jump := absf(f.flow_u[i] - f.flow_u[j]) > 2.0
-					var lat_jump := absf(f.lateral[i] - f.lateral[j]) > 1.0
-					if not u_jump and not lat_jump:
-						continue
-					var p := f.origin + Vector2(x, z) * f.step
-					var in_junction := false
-					for junction in own:
-						if p.distance_to(junction.pos) <= float(junction.radius):
-							in_junction = true
-							break
-					if in_junction:
-						r.junction_seams += 1
-						continue
-					r.u_jumps += 1 if u_jump else 0
-					r.lat_jumps += 1 if lat_jump else 0
-	for e in f.events:
-		r.events[e.kind] = int(r.events.get(e.kind, 0)) + 1
-	r["event_list"] = f.events
-	var raw: PackedFloat32Array = f._foot_raw
-	var rule := seam_rule(raw, f.size)
-	var differ := 0
-	for i in rule.size():
-		differ += 1 if rule[i] != f.foot[i] else 0
-	r["seam_rule_diff"] = differ
-	return r
 
 
 ## The foot coordinate WaterFieldStroke.foot_seams makes from `raw` over a whole grid of `size`, by

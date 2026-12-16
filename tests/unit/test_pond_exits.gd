@@ -5,6 +5,7 @@ extends GutTest
 ## the cache, a pond and a river leaving together).
 
 const POND_ID := 1
+const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 
 
 ## A flat 20 x 20 cell map (30.48 m) with a waist pond painted as a disc at `center` of
@@ -32,19 +33,6 @@ func _dig_pond(doc: MapDocument, body: WaterBody) -> void:
 		if doc.pond_mask[i] == body.id:
 			heights[i] = minf(heights[i], body.level_m - body.depth_m())
 	doc.heights = heights
-
-
-func _carve(doc: MapDocument, goals: Dictionary) -> void:
-	var rect: Rect2i = goals.rect
-	var values: PackedFloat32Array = goals.goals
-	var carved := doc.heights.duplicate()
-	for j in rect.size.y:
-		for i in rect.size.x:
-			var goal := values[j * rect.size.x + i]
-			var at := (rect.position.y + j) * doc.samples_x() + rect.position.x + i
-			if not is_inf(goal):
-				carved[at] = minf(carved[at], goal)
-	doc.heights = carved
 
 
 func _half(doc: MapDocument) -> Vector2:
@@ -190,18 +178,13 @@ func test_an_edit_away_from_a_pond_exit_rebuilds_nothing() -> void:
 	assert_gt(near.built, 0, "an edit on its span rebuilds it")
 
 
-## A pond on the near edge with a river leaving through it, both wet on the edge.
+## A pond on the near edge with a river leaving through it, both wet on the edge: the river made
+## by the terrain core, drawn on past the edge (water_fixtures.river_line, so the test needs the
+## native library), the pond dug by hand after it.
 func _shared_doc() -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", 7)
-	var start := doc.heights.duplicate()
-	var bodies := WaterEdit.plan_river(
-		doc,
-		PackedVector2Array([Vector2(-1.0, -8.0), Vector2(0.0, 2.0), Vector2(0.0, 15.04)]),
-		PackedFloat32Array([1.0]),
-		WaterBody.Depth.WAIST
-	)
-	_carve(doc, WaterCarve.river_goals(doc, bodies, start))
-	doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
+	var line := Fixtures.drawn([Vector2(-1.0, -8.0), Vector2(0.0, 2.0), Vector2(0.0, 19.0)])
+	Fixtures.river_line(doc, line, 1.0, WaterBody.Depth.WAIST)
 	# The pond at the flat ground's level (its rim would be the river's channel).
 	var id := doc.next_water_id()
 	var mask := PackedByteArray()
@@ -234,6 +217,9 @@ func _covers(piece: Dictionary, p: Vector2) -> bool:
 
 
 func test_a_pond_and_a_river_sharing_an_edge_window_do_not_overlap() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _shared_doc()
 	assert_eq(RiverExits.exits(doc).size(), 1, "the river leaves the map")
 	assert_eq(PondExits.exits(doc, AuthoredTerrain.SKIRT_FADE_M).size(), 1, "and the pond")
