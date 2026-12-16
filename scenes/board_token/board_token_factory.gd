@@ -651,8 +651,3 @@ static func _on_pending_token_removed(network_id: String) -> void:
 ## Check if a token is still a placeholder waiting for download
 static func is_placeholder(token: BoardToken) -> bool:
 	return token.has_meta("is_placeholder") and token.get_meta("is_placeholder") == true
-
-
-## Get the number of tokens waiting for downloads
-static func get_pending_count() -> int:
-	return _pending_tokens.size()

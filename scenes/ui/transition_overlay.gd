@@ -43,12 +43,6 @@ func _ready() -> void:
 	color_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Set the transition type for the next transition.
-## Call before fade_out/fade_in/transition.
-func set_transition_type(type: int) -> void:
-	_current_type = type
-
-
 ## Cover the screen with fade_color using the current transition type.
 func fade_out(duration: float = -1.0) -> void:
 	if duration < 0:
@@ -126,13 +120,6 @@ func transition(
 ## Check if currently transitioning
 func is_transitioning() -> bool:
 	return _is_transitioning
-
-
-## Start with screen faded out (for initial load)
-func start_faded_out() -> void:
-	color_rect.modulate.a = 1.0
-	color_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	_is_transitioning = true
 
 
 # ---------------------------------------------------------------------------

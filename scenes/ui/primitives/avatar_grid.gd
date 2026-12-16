@@ -85,11 +85,6 @@ func refresh() -> void:
 	_fit_columns()
 
 
-## Saved avatars shown (the make card not counted).
-func avatar_count() -> int:
-	return _cards.size() - (1 if make_card else 0)
-
-
 ## The card for avatar `id`, or null.
 func card_for(id: String) -> AvatarCard:
 	for card in _cards:

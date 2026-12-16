@@ -21,8 +21,7 @@ const NODE_NAME := "AuthoredSettlements"
 const CELL_M := 48.0
 ## Wall-clock budget of the work _process does in a frame (a variant build or a cell bake each).
 const INSTALL_BUDGET_MS := 3.0
-## Sample offset for the slope test, and the steepest rise over its 2x run that holds a prop.
-const SLOPE_STEP_M := 0.6
+## The steepest rise over the slope test's run that holds a prop.
 const SLOPE_LIMIT := 0.8
 ## Props stand this far into the ground (meters).
 const SINK_M := 0.03

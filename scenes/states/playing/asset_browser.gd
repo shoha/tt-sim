@@ -174,8 +174,3 @@ func focus_current_search() -> void:
 	if bar and bar.is_visible_in_tree():
 		bar.focus_mode = Control.FOCUS_ALL
 		bar.grab_focus()
-
-
-## Get the number of loaded packs
-func get_pack_count() -> int:
-	return _tabs.size()

@@ -341,29 +341,6 @@ func _set_mesh_transparency(node: Node, alpha: float) -> void:
 		_set_mesh_transparency(child, alpha)
 
 
-# Status effect management
-func add_status_effect(effect: String) -> void:
-	if not status_effects.has(effect):
-		status_effects.append(effect)
-		status_effect_added.emit(effect)
-
-
-func remove_status_effect(effect: String) -> void:
-	if status_effects.has(effect):
-		status_effects.erase(effect)
-		status_effect_removed.emit(effect)
-
-
-func has_status_effect(effect: String) -> bool:
-	return status_effects.has(effect)
-
-
-func clear_status_effects() -> void:
-	for effect in status_effects:
-		status_effect_removed.emit(effect)
-	status_effects.clear()
-
-
 # Getters for component access
 func get_controller_component() -> Node:
 	return _token_controller

@@ -103,12 +103,6 @@ func setup(designer: BiomeDesignerSession) -> void:
 	_refilter()
 
 
-## Limits the tiles to the usual category of `role` ("" lifts it): the slot's "+" asks for it.
-func set_role_filter(role: String) -> void:
-	_role_filter = role
-	_refilter()
-
-
 ## The tile of group or asset `ref`, null when it is not drawn.
 func tile_of(ref: String) -> DesignerAssetTile:
 	return _tiles.get(ref)

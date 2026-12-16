@@ -85,12 +85,6 @@ func list() -> Array[Wall]:
 	return out
 
 
-## A copy of wall `wall_id`, or null.
-func get_wall(wall_id: int) -> Wall:
-	var wall := _editor().document.wall(wall_id)
-	return wall.copy() if wall != null else null
-
-
 ## The wall a drag from world point `from` to `to` would make or extend, of kind `kind` and
 ## (for a new wall) `height` world meters (<= 0: the kind's default); the whole wall as it
 ## would stand, with `closed` set when the drag closes it. Null with last_refusal set when the

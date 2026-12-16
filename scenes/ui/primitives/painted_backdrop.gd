@@ -107,11 +107,6 @@ func show_mood(next: Mood, instant := false) -> void:
 	_show(next, _key, instant)
 
 
-## Show the mood of the map with environment preset `preset` ("" with none selected).
-func show_mood_of(preset: String, instant := false) -> void:
-	_show(mood_of(preset), _key, instant)
-
-
 ## Show the map with key `map_key` (its folder, or its name without one; "" for none) and
 ## environment preset `preset`: its mood's sky.
 func show_map(preset: String, map_key: String, instant := false) -> void:

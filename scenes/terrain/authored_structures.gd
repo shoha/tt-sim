@@ -30,7 +30,6 @@ const NODE_NAME := "AuthoredStructures"
 const STRUCTURE_META := &"tt_structure"
 ## Set on a structure's node (its tag_table) and its mesh instances (the per vertex tag ids).
 const TAGS_META := &"tt_tags"
-const NORMAL_SCALE := 0.8
 const CACHE_LIMIT := 48
 ## A queued build's task id until a worker takes it (see max_running()).
 ## The one mesh a structure's decor plants are baked into (StructureDecor.bake), one surface per
