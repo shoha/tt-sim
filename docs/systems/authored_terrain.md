@@ -60,7 +60,7 @@ Conventions on 2026-10-09).
 | `utils/terrain_rules.gd` | `TerrainRules` | The self-dressing rules; `compose_paint`, `PAINT_CLIFF_YIELD` |
 | `utils/ground_accents.gd` | `GroundAccents` | Broad patches of each biome's `ground_accents` |
 | `utils/scatter_ground.gd` | `ScatterGround` | The same rules for the plants |
-| `utils/height_stroke.gd`, `utils/height_brush.gd` | `HeightStroke`, `HeightBrush` | Sculpt strokes and their rules |
+| `utils/height_stroke.gd`, `utils/height_brush.gd` | `HeightStroke`, `HeightBrush` | The sculpt rules (`HeightBrush`, read by the core's sculpt kinds); `HeightStroke` is the reference stroke the core's kinds are tested against and the water editor's carve |
 | `utils/ground_snap.gd` | `GroundSnap` | Plants and props follow the ground |
 | `utils/scatter_rows.gd` | `ScatterRows` | `row_keys` |
 | `scenes/terrain/ground_look_bake.gd` | `GroundLookBake` | The ground look's owner (child of `AuthoredTerrain`, made only when a biome of the map carries a `ground_look`): one bake per looked biome, the ground's and skirt's look tables, the grass's tuft uniforms, the sun |
@@ -232,8 +232,9 @@ ground of grassland and savanna at seed 1234 renders bit-identical to main's).
   edit plus `flush_collision()` once when it ends (HeightEditor does both; mid-stroke the brush
   uses `TerrainMeshBuilder.raycast` through `AuthoringEditor.raycast_ground`). `update_collision()`
   refills every tile (build, tests).
-- Sculpt strokes are `AuthoringEditor.begin_height_stroke()` (`HeightStroke`, rules in
-  `HeightBrush`); plants and props follow through `GroundSnap` + `AuthoredScatter.move_rows`.
+- Sculpt strokes are `AuthoringEditor.begin_height_stroke()`, which runs them on the terrain
+  core (`TerraSculpt`, rules in `HeightBrush`; [terraform.md](terraform.md)); plants and props
+  follow at the landing through `GroundSnap` + `AuthoredScatter.move_rows`.
   The Sculpt tool's operations are in [authoring.md](authoring.md).
 - After a mask or paint edit call `update_ground_region(sample_rect)`, which replaces the index
   maps, recomputes the broad weights of that rectangle and never rebuilds the material. The

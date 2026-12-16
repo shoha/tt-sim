@@ -1,11 +1,11 @@
 extends GutTest
 
-## A fire over a house in a forest, end to end without a network (test_fire_event's harness): the
-## GM's board and a client's play it painted, the house stands collapsing on both until the change,
-## then the GM's change is one history entry of three parts (the burnt biome, the ash, the
-## structures) and the client's copy gets the ruin as ops; the maps match, an undo brings the house
-## back on both, and a late joiner gets only the ops. Under Classic (no painted host) nothing of
-## the house plays and the same change still lands.
+## A fire over a house in a forest on a map with a terrain section, end to end without a network
+## (test_fire_event's harness): the GM's board and a client's play it painted, the house stands
+## collapsing on both until the change, then the GM's change is one history entry of three parts
+## (the burnt biome, the ash, the structures) and the client's copy gets the ruin as ops; the maps
+## match, an undo brings the house back on both, and a late joiner gets only the ops. Under
+## Classic (no painted host) nothing of the house plays and the same change still lands.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 60.0}
 const DIR := "user://_painter-structure-fire_test/"
@@ -35,7 +35,13 @@ func after_all() -> void:
 	DirAccess.remove_absolute(DIR.trim_suffix("/"))
 
 
+## Builds the forest level with the house (a map with a terrain section: the ash is painted
+## through the terrain core) and saves it once its scatter has landed; false if it never did, and
+## false (the test pending) without the native library.
 func _make_level() -> bool:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return false
 	StructureRecipes.ensure_served()
 	var doc := MapDocument.create_flat(Vector2i(MAP_CELLS, MAP_CELLS), "grass_birch", "fire", SEED)
 	doc.biome_ids = PackedStringArray([FOREST])
@@ -54,6 +60,7 @@ func _make_level() -> bool:
 		[Vector2(-12, 5.5), Vector2(-6, 5.5), Vector2(-6, 10.5), Vector2(-12, 10.5)]
 	)
 	doc.structures.append(Structure.make(1, HOUSE, plan, 5))
+	assert_true(TerraBridge.seed_new_map(doc), "the map has a terrain section")
 	var loader := MapSourceLoader.new(get_tree())
 	loader.separate_props = true
 	var root := await loader.build_async("", doc)

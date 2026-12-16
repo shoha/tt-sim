@@ -6,8 +6,10 @@ extends "res://tests/net/enet_late_joiner.gd"
 ##
 ## Three processes, one per role, reuse enet_late_joiner.gd's boot, ENet setup and rendezvous
 ## files. The table is an authored level the host builds in its own test data root before it
-## opens the room (a 120 ft map: forest west of a river, a plank bridge over it; folder
-## LEVEL_FOLDER), so both clients download its map.ttmap through the ordinary map download.
+## opens the room (a 120 ft map with a terrain section: forest west of a river the core carved,
+## a plank bridge over it; folder LEVEL_FOLDER), so both clients download its map.ttmap through
+## the ordinary map download. The GM's ground edits run on the terrain core and travel as
+## "terra" ops.
 ##
 ## host: builds and saves the level, opens the session in the room; once client is in the
 ##   room, sets the level out. Once client's table has its live edits, it stands Scout on the
@@ -19,7 +21,7 @@ extends "res://tests/net/enet_late_joiner.gd"
 ##   board plays the motion, then the host's op lands, two for the fire: the burnt biome and
 ##   the ash; client must have played all three, client2 none), a Fire brush lay (three ops:
 ##   the fire, the burnt forest, the ash) and a Ctrl stroke putting part of it out (one op),
-##   and the undo (of the lower: the before side of a height op) is
+##   and the undo (of the lower: the before side of a terra op) is
 ##   PlayEvents.undo, Ctrl+Z's path. After each it waits for its map to settle and its ground
 ##   follower (LiveEditGround) to set the tokens down, and writes its MapFingerprint (with its
 ##   fire key), log length, Scout's height, the flames its FireField draws and the field's
@@ -154,17 +156,20 @@ func _table_ready() -> bool:
 	)
 
 
-## True once the map has had nothing left to do for STILL_FRAMES frames in a row (live
-## edits sent or applied, height work, regeneration, grow-in, the water surface's refresh).
+## True once the map has had nothing left to do for STILL_FRAMES frames in a row (live edits
+## sent or applied, the terrain core's derive, height work, regeneration, grow-in, the water
+## surface's refresh).
 func _map_still() -> bool:
 	var edits := _edits()
 	var root := _lpc().loaded_map_instance
 	var water := root.get_node_or_null(AuthoredWater.NODE_NAME) as AuthoredWater
 	var ground := edits.get_node_or_null("LiveEditGround") as LiveEditGround
 	var fire := edits.editor.fire_field
+	var session := root.get_node_or_null(TerraSession.NODE_NAME) as TerraSession
 	_watch_events()
 	var busy := (
 		not edits.is_settled()
+		or (session != null and not session.is_ready())
 		or edits.events.active_count() > 0
 		or (ground != null and not ground.is_idle())
 		or edits.editor.scatter.is_regenerating()
@@ -311,34 +316,32 @@ func _build_level() -> String:
 				density[doc.sample_index(x, z)] = 200
 	doc.biome_slots = slots
 	doc.biome_density = density
-	# The river, planned and carved into the document before the map is built (a map without a
-	# terrain section takes no Water edits).
-	var fixtures: GDScript = load("res://tests/unit/water_fixtures.gd")
-	var river: Array = fixtures.river(doc, RIVER[0], RIVER[-1], 1.4, WaterBody.Depth.WAIST)
-	if river.is_empty():
-		return "the river was not carved"
-	var loader := MapSourceLoader.new(get_tree())
-	loader.separate_props = true
-	var root := await loader.build_async("", doc)
-	if root == null:
+	# A map with a terrain section, as a new map is: the GM's ground edits run on the core, and the
+	# river is carved by it as the Water tool carves one.
+	if not TerraCore.native_available():
+		return "the terrain core's native library is missing"
+	var rig := await TerraRig.over(self, doc)
+	if rig == null:
 		return "the level did not build"
-	add_child(root)
-	var scatter := root.get_node(MapSourceLoader.SCATTER_NODE) as AuthoredScatter
-	scatter.attach_document(doc)
-	var e := AuthoringEditor.create(doc, root, AuthoringHistory.new())
+	var e := rig.editor
 	e.scatter.request_region(Rect2(-doc.extent_m() * 0.5, doc.extent_m()))
-	# The river's wet dressing and surface, as an opened map with water has them.
-	e.water.refresh()
-	e.finish_height_work()
-	if e.crossings.place(Crossing.Kind.PLANK, Vector3(5, 0, 0), Vector3(13, 0, 0)) <= 0:
-		return "the bridge was not placed"
-	e.finish_height_work()
-	while e.scatter.is_regenerating() or e.scatter.is_growing():
-		await get_tree().process_frame
+	var line := PackedVector2Array(RIVER)
+	var why := ""
+	if not await TerraRig.settle(get_tree(), [rig]):
+		why = "the level's load did not settle"
+	elif e.terra.carve_river(line, PackedFloat32Array([1.4]), WaterBody.Depth.WAIST) <= 0:
+		why = "the river was not carved"
+	elif not await TerraRig.settle(get_tree(), [rig]):
+		why = "the river did not land"
+	elif e.crossings.place(Crossing.Kind.PLANK, Vector3(5, 0, 0), Vector3(13, 0, 0)) <= 0:
+		why = "the bridge was not placed"
+	elif not await TerraRig.settle(get_tree(), [rig]):
+		why = "the level's scatter did not settle"
 	doc.scatter = e.scatter.rows_by_asset()
 	doc.props = e.props.rows_by_asset()
-	remove_child(root)
-	root.free()
+	TerraRig.free_all([rig])
+	if why != "":
+		return why
 	DirAccess.make_dir_recursive_absolute(LevelManager.folder_path(LEVEL_FOLDER))
 	if MapDocumentIO.write(doc, LevelManager.map_document_path(LEVEL_FOLDER)) != OK:
 		return "the map document was not written"

@@ -1,49 +1,37 @@
 class_name HeightEditor
 extends RefCounted
 
-## AuthoringEditor's height edits (`AuthoringEditor.heights`): sculpt strokes (HeightStroke,
-## rules in HeightBrush) on a map with an AuthoredTerrain, their undo and redo, and the ground
-## machinery sculpt strokes, water edits (WaterEditor) and live edits (LiveEditCodec) share:
-## the height queue, the per-frame snap of plants and props onto changed ground, rock keeping
-## and the scatter regeneration. It is part of the editor, split out only to keep one class a
-## readable size, and reaches into the editor for the document, the nodes and the history.
-## Frames: world in, document inside, as the editor.
+## AuthoringEditor's ground machinery after a height change (`AuthoringEditor.heights`): the
+## height queue, the per-frame snap of plants and props onto changed ground, rock keeping and the
+## scatter regeneration, shared by the terrain core's sculpt strokes and landings (TerraBridge),
+## water edits (WaterEditor) and live edits (LiveEditCodec). It is part of the editor, split out
+## only to keep one class a readable size, and reaches into the editor for the document, the nodes
+## and the history. Frames: world in, document inside, as the editor.
 ##
-## Per frame of a stroke, flush() updates the terrain's chunks in place within
-## TERRAIN_BUDGET_USEC and snaps the plants and props on the changed ground (GroundSnap,
-## AuthoredScatter.move_rows) within SNAP_BUDGET_USEC, carrying leftovers through step(); the
-## collision waits for the stroke's end (AuthoringEditor.raycast_ground() marches the
-## document's triangles meanwhile). end_stroke() finishes the work, updates the collision,
-## settles the chunks and regenerates the scatter over the stroke grown by what the slope,
-## cliff and face rules read (regenerated_area); one history entry holds the heights diff and
-## the props rows moved, and the rocks the regeneration would remove become props in it
-## (RockKeeper).
+## The heights are written by the terrain core (docs/systems/terraform.md "The bridge"): an
+## external stroke (begin_external, external_rect or external_derived per frame, end_external) runs
+## the ground machinery while the core's derive writes them. Per frame the terrain's chunks update
+## in place within TERRAIN_BUDGET_USEC and the plants and props on the changed ground snap
+## (GroundSnap, AuthoredScatter.move_rows) within SNAP_BUDGET_USEC, carrying leftovers through
+## step(); the collision waits for the stroke's end (AuthoringEditor.raycast_ground() marches the
+## live heights meanwhile). end_external() finishes the work, updates the collision, settles the
+## chunks and returns the ground record for the caller's gesture entry: the props rows moved, the
+## followers, and the rocks the regeneration would remove, kept as props (RockKeeper); the scatter
+## regenerates over the change grown by what the slope, cliff and face rules read
+## (regenerated_area).
 ##
-## Undo and redo (apply_diff) put one side back. From history they do all of the work at once.
-## A live edit passes `spread`: the heights go into the document and the queue, and the call
-## returns; step() then drains the chunks and the snap within the same budgets, gives the
-## collision a frame of its own and, on the frame after, lands the rest (after_work: props,
-## kept rocks, the terrain's settle, the wet dressing, the regeneration). Anything that must see
-## an edit whole calls finish_work() first; every edit and undo does.
-##
-## With the terraforming core on (docs/systems/terraform.md "The bridge"), another writer puts
-## the heights into the document: an external stroke (begin_external, external_rect,
-## end_external) runs a stroke's ground machinery and returns its record for the caller's
-## gesture entry, and apply_ground() is apply_diff() without the heights diff.
+## Undo and redo land through apply_ground() (the core wrote the heights) or apply_diff() (a live
+## "height" op carrying a HeightStroke diff). From history they do all of the work at once. A live
+## edit passes `spread`: the heights go into the document and the queue, and the call returns;
+## step() then drains the chunks and the snap within the same budgets, gives the collision a frame
+## of its own and, on the frame after, lands the rest (after_work: props, kept rocks, the terrain's
+## settle, the wet dressing, the regeneration). Anything that must see an edit whole calls
+## finish_work() first; every edit and undo does.
 
 ## Per-frame main-thread budgets of height work: terrain chunk updates, and snapping plants
 ## and props to the new ground (docs/PERFORMANCE.md "Sculpting").
 const TERRAIN_BUDGET_USEC := 4000
 const SNAP_BUDGET_USEC := 2500
-## History labels of the sculpt operations.
-const LABELS := {
-	HeightBrush.RAISE: "Raise",
-	HeightBrush.LOWER: "Lower",
-	HeightBrush.SMOOTH: "Smooth",
-	HeightBrush.FLATTEN: "Flatten",
-	HeightBrush.TIER: "Tier",
-	HeightBrush.TIER_CUT: "Cut tier",
-}
 
 ## A fed external stroke's held frames queue the snap only where the live height moved more than
 ## this (meters) since it was last queued (external_derived; about one saved row step, so no plant
@@ -75,8 +63,6 @@ var last_snap_rows: int = 0
 ## record; benches).
 var last_end_usec: Dictionary = {}
 
-var _stroke: HeightStroke = null
-var _label: String = ""
 ## Heights the snap start rows stood on (the stroke's start heights; kept after the stroke
 ## until its snap work is done).
 var _snap_before: PackedFloat32Array = PackedFloat32Array()
@@ -92,7 +78,7 @@ var _rocks: Dictionary = {}
 ## Props asset id -> _prop_bedding() (cached).
 var _prop_rules: Dictionary = {}
 ## True when heights changed since the collision was last updated (it is updated once no
-## sculpt stroke is in progress; see AuthoringEditor.raycast_ground). The terrain keeps which
+## external stroke is in progress; see AuthoringEditor.raycast_ground). The terrain keeps which
 ## tiles changed (AuthoredTerrain.mark_collision).
 var _collision_dirty: bool = false
 ## False while an undo, a redo or a live edit sets props from its record instead of snapping.
@@ -138,28 +124,6 @@ func _editor() -> AuthoringEditor:
 	return _owner.get_ref() as AuthoringEditor
 
 
-# ============================================================================
-# Strokes
-# ============================================================================
-
-
-## Starts a sculpt stroke of HeightBrush operation `op` toward map height `target_y` (FLATTEN
-## and TIER; world height, as AuthoringEditor.begin_height_stroke, which ends any other stroke
-## first). False when the map cannot be sculpted.
-func begin(op: int, target_y: float = 0.0) -> bool:
-	var e := _editor()
-	if not e.can_sculpt():
-		return false
-	finish_work()
-	_stroke = HeightStroke.begin(e.document, op, e.to_map(Vector3(0.0, target_y, 0.0)).y)
-	if _stroke == null:
-		return false
-	_label = LABELS.get(op, "Sculpt")
-	begin_snap(_stroke.start_heights, true)
-	_set_held(true)
-	return true
-
-
 ## Tells the terrain whether a stroke is held (AuthoredTerrain.stroke_held): cleared before the
 ## stroke's last edits, so its followers take those, and the settle, exactly.
 func _set_held(held: bool) -> void:
@@ -168,85 +132,15 @@ func _set_held(held: bool) -> void:
 		e.terrain.stroke_held = held
 
 
-## True while a sculpt stroke is in progress.
-func is_sculpting() -> bool:
-	return _stroke != null
-
-
-## The stroke's written height range (Vector2(min, max), map frame): chunks the terrain has
-## not caught up with yet are not in its own range. Call only while is_sculpting().
-func written_span() -> Vector2:
-	return _stroke.written_span
-
-
-## One frame's exposure of the stroke (world points and radius).
-func dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> void:
-	if _stroke == null:
-		return
-	var e := _editor()
-	var started := Time.get_ticks_usec()
-	_stroke.dab(e.to_map_xz(from), e.to_map_xz(to), radius / e.map_scale(), seconds)
-	e.last_dab_usec = Time.get_ticks_usec() - started
-
-
-## Pushes this frame's height changes to the terrain, plants and props within the budgets.
-func flush() -> void:
-	var e := _editor()
-	var started := Time.get_ticks_usec()
-	queue_heights(_stroke.take_pending())
-	work()
-	e.last_flush_usec = Time.get_ticks_usec() - started
-
-
-## Ends the stroke and records it (see the header). True when it changed anything.
-func end_stroke() -> bool:
-	var e := _editor()
-	var stroke := _stroke
-	_stroke = null
-	_set_held(false)
-	# A tier finishes rising onto its goal (a quick stroke leaves a whole tier).
-	stroke.complete()
-	# The last frame's changes, then everything left, the collision included (no stroke now).
-	queue_heights(stroke.take_pending())
-	work(true)
-	var diff := stroke.finish()
-	if is_instance_valid(e.terrain):
-		e.terrain.settle_heights()
-	if diff.is_empty():
-		return false
-	var record := _ground_record(stroke.start_heights, stroke.changed)
-	(
-		e
-		. history
-		. record(
-			{
-				"label": _label,
-				"undo": apply_diff.bind(diff, false, record),
-				"redo": apply_diff.bind(diff, true, record),
-				"bytes": int(diff.bytes) + int(record["props_bytes"]),
-			}
-		)
-	)
-	e.edited.emit()
-	return true
-
-
-## The ground side of a finished height edit over sample rect `changed` from heights `start`
-## (end_stroke, end_external): the props rows before and after, the crossings, walls and
-## structures that followed the ground, and "props_bytes"; kept rocks (RockKeeper) join it when
-## their worker lands, before anything can read it (finish_work), and the regeneration waits for
-## them, after the water has followed the ground (P4-3).
-func _ground_record(start: PackedFloat32Array, changed: Rect2i) -> Dictionary:
-	var record := {}
-	_fill_record(record, start, changed, _editor().document.water_dressing)
-	return record
-
-
-## _ground_record() into `record`, in place (a released external stroke's, once its snap has
-## drained), with `wet` the wet dressing as the stroke left it. With `defer` (_end_release) the
+## The ground side of a finished height edit over sample rect `changed` from heights `start`, into
+## `record` in place (end_external, or a released external stroke's once its snap has drained):
+## the props rows before and after, the crossings, walls and structures that followed the ground,
+## and "props_bytes"; kept rocks (RockKeeper) join it when their worker lands, before anything can
+## read it (finish_work), and the regeneration waits for them, after the water has followed the
+## ground. `wet` is the wet dressing as the stroke left it. With `defer` (_end_release) the
 ## water's refresh waits while a water edit is in flight (the release's own landing, whose worker
 ## has just started): WaterEditor.refresh() would wait for that worker and land it whole in this
-## frame (57-70 ms of a 60-86 ms frame after a river's release, card perf-held-river). work() starts
+## frame (57-70 ms of a 60-86 ms frame after a river's release). work() starts
 ## the refresh once the edit has landed on its own frames, so the landings keep their order.
 func _fill_record(
 	record: Dictionary, start: PackedFloat32Array, changed: Rect2i, wet: Variant, defer := false
@@ -306,7 +200,7 @@ func _props_bytes() -> int:
 ## nothing, for the caller to try again on a later frame.
 func begin_external(wait := true) -> bool:
 	var e := _editor()
-	if not e.can_sculpt() or _stroke != null or _external:
+	if not e.can_sculpt() or _external:
 		return false
 	if wait:
 		finish_work()
@@ -387,7 +281,7 @@ func live_heights() -> PackedFloat32Array:
 
 ## Ends an external stroke: everything left, the collision included, the terrain settled, the
 ## water and the followers updated, and the ground record returned ({} when nothing changed):
-## _ground_record()'s keys plus "rect" (document samples) and "before" (the heights the stroke
+## _fill_record()'s keys plus "rect" (document samples) and "before" (the heights the stroke
 ## started from). A fed stroke's heights are written into the document first (its `land`, else
 ## from the live heights) and queued as one edit, its collision tiles built on a worker
 ## (TerrainCollision.flush_async: they land on the next frames; finish_work() lands them at once).
@@ -489,44 +383,17 @@ func _lap(part: String, since: int) -> int:
 	return now
 
 
-## Abandons the stroke, putting every sample, plant and prop back exactly.
-func cancel_stroke() -> void:
-	var e := _editor()
-	var stroke := _stroke
-	_stroke = null
-	_set_held(false)
-	_snap_windows.clear()
-	var rect := stroke.revert()
-	for cell in _snap_start:
-		var start: Dictionary = _snap_start[cell]
-		var current: Dictionary = e.scatter.cell_rows(cell) if is_instance_valid(e.scatter) else {}
-		for asset_id in start:
-			var rows: PackedFloat32Array = current.get(asset_id, PackedFloat32Array())
-			if rows.size() == (start[asset_id] as PackedFloat32Array).size():
-				e.scatter.move_rows(cell, asset_id, start[asset_id], PropRows.all_rows(rows))
-	for cell in _prop_start:
-		e.set_prop_cell(cell, _prop_start[cell])
-	_snap_start.clear()
-	_prop_start.clear()
-	# The collision was never updated during the stroke; the tiles it marked are refilled with
-	# the reverted heights (cheap, and right even when tiles were waiting from before the stroke).
-	if rect.has_area() and is_instance_valid(e.terrain):
-		e.terrain.queue_heights(rect)
-	work(true)
-	if is_instance_valid(e.terrain):
-		e.terrain.settle_heights()
-
-
 # ============================================================================
 # Undo, redo and live edits
 # ============================================================================
 
 
-## Undo (`redo` false) or redo of a sculpt stroke: the heights side, the terrain and collision,
-## generated plants snapped to the restored ground and their area regenerated, props set to the
-## rows recorded for that side (`record`: {"props_before", "props_after": {cell: props rows},
-## "kept": {cell: {asset id: scatter rows at the stroke's start}}, "crossings": a
-## CrossingEditor.follow() record}). The rocks the stroke kept go back into the scatter on undo
+## A live "height" op (LiveEditCodec; `redo` false: its undo side): a HeightStroke diff's side,
+## the terrain and collision, generated plants snapped to the restored ground and their area
+## regenerated, props set to the rows recorded for that side (`record`: {"props_before",
+## "props_after": {cell: props rows}, "kept": {cell: {asset id: scatter rows at the stroke's
+## start}}, "crossings": a CrossingEditor.follow() record}). The rocks the stroke kept go back
+## into the scatter on undo
 ## and leave it again on redo, without animation, as the props swap. All at once, or with
 ## `spread` queued for step() (see the header).
 func apply_diff(diff: Dictionary, redo: bool, record: Dictionary, spread: bool = false) -> void:
@@ -640,7 +507,7 @@ func rocks() -> Dictionary:
 # ============================================================================
 
 
-## True while terrain, collision, snapping or a landing from a sculpt stroke, an undo or a live
+## True while terrain, collision, snapping or a landing from an external stroke, an undo or a live
 ## edit is still being spread over frames, a stroke's rock keeping is still running, or a water
 ## edit is computing or landing.
 func has_work() -> bool:
@@ -649,7 +516,7 @@ func has_work() -> bool:
 		not _snap_windows.is_empty()
 		or not _release.is_empty()
 		or not _release_water.is_empty()
-		or (_collision_dirty and _stroke == null and not _external)
+		or (_collision_dirty and not _external)
 		or (is_instance_valid(e.terrain) and e.terrain.has_height_work())
 		or e.rock_keeper.is_running()
 		or e.water.is_working()
@@ -745,7 +612,6 @@ func work(everything: bool = false, snap: bool = true) -> void:
 	# Not mid-stroke: the brush reads the document meanwhile (raycast_ground).
 	var collide := (
 		_collision_dirty
-		and _stroke == null
 		and not _external
 		and is_instance_valid(e.terrain)
 		and (everything or not busy)

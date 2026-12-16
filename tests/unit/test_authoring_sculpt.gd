@@ -1,38 +1,46 @@
 extends GutTest
 
-## AuthoringEditor's height strokes: a sculpt stroke changes the document's heights, the terrain
-## and collision follow it, generated plants and placed props stay on the ground, and one
-## history entry undoes and redoes all of it; a canceled stroke leaves no trace. Uses the
-## built-in palette (temperate forest), like test_authoring_editor.gd. MultiMesh transforms read
-## back as identity headless, so rows are checked, not nodes.
+## AuthoringEditor's height strokes on a map with a terrain section (the terrain core's route,
+## docs/systems/terraform.md "The editor"): a sculpt stroke changes the document's heights, the
+## terrain and collision follow it, generated plants and placed props stay on the ground, and one
+## history entry undoes and redoes all of it; a canceled stroke leaves no trace. Uses the built-in
+## palette (temperate forest), like test_authoring_editor.gd. MultiMesh transforms read back as
+## identity headless, so rows are checked, not nodes. Every test but the dressed map's needs the
+## native library and is pending without it.
 
 const BIOME := "temperate_forest_summer_s1"
 const GRASS := BIOME + "/Grass_Grass_v0_temperate_forest"
 
-var _map: Node3D = null
-var _history: AuthoringHistory = null
+var _rigs: Array[TerraRig] = []
 var _doc: MapDocument = null
 
 
 func before_each() -> void:
-	_map = Node3D.new()
-	_map.name = "LevelMap"
-	add_child_autofree(_map)
-	_history = AuthoringHistory.new()
 	_doc = MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
 
 
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
+
+
+## The editor over `_doc` given a terrain section, settled; null (the test pending) without the
+## native library.
 func _editor() -> AuthoringEditor:
-	_map.add_child(AuthoredTerrain.create(_doc))
-	for node_name in [MapSourceLoader.SCATTER_NODE, MapSourceLoader.PROPS_NODE]:
-		var node := AuthoredScatter.create()
-		node.name = node_name
-		node.budget = 1_000_000_000
-		node.grow_seconds = 0.0
-		_map.add_child(node)
-	var editor := AuthoringEditor.create(_doc, _map, _history)
-	editor.scatter.attach_document(_doc)
-	return editor
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	var rig := await TerraRig.over(self, _doc)
+	_rigs.append(rig)
+	assert_true(await _settle(), "the load settles")
+	return rig.editor
+
+
+func _settle() -> bool:
+	return await TerraRig.settle(get_tree(), [_rigs.back()])
+
+
+func _history() -> AuthoringHistory:
+	return (_rigs.back() as TerraRig).history
 
 
 func _ground(p: Vector2) -> float:
@@ -46,16 +54,21 @@ func _rows(points: Array) -> PackedFloat32Array:
 	return rows
 
 
-## A raise of a 4 m brush: 0.4 m per second at the center (HeightBrush.raise_speed), so the
-## default six seconds make a hill about 2.4 m high.
+## A held raise of a 4 m brush at `at` for `seconds`, in frames of 1/30 s as SculptBrush feeds it
+## (HeightBrush.raise_speed: 0.4 m per second at the center, so six seconds make a hill about
+## 2.4 m high).
 func _raise(editor: AuthoringEditor, at: Vector3, seconds: float = 6.0) -> void:
 	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
-	editor.stroke_dab(at, at + Vector3(1, 0, 0), 4.0, seconds)
-	editor.flush()
+	for _frame in int(seconds * 30.0):
+		editor.stroke_dab(at, at + Vector3(0.01, 0, 0), 4.0, 1.0 / 30.0)
+		editor.flush()
 
 
 func test_a_sculpt_stroke_moves_plants_and_props_and_undoes_as_one() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
+	var history := _history()
 	var rule := editor.species_rule(BIOME, "boulder")
 	var handle := editor.place_prop(rule, Vector3(1, 0, 1), Vector3.UP)
 	editor.commit_prop_edit()
@@ -66,7 +79,8 @@ func test_a_sculpt_stroke_moves_plants_and_props_and_undoes_as_one() -> void:
 	var start_props := editor.props.rows_by_asset()
 	_raise(editor, Vector3.ZERO)
 	assert_true(editor.end_stroke())
-	assert_eq(_history.undo_count(), 2, "the placement and the stroke")
+	assert_true(await _settle(), "the stroke lands")
+	assert_eq(history.undo_count(), 2, "the placement and the stroke")
 	assert_ne(_doc.heights, start_heights)
 	var raised_heights := _doc.heights.duplicate()
 	var rows: PackedFloat32Array = editor.scatter.cell_rows(Vector2i.ZERO)[GRASS]
@@ -74,106 +88,108 @@ func test_a_sculpt_stroke_moves_plants_and_props_and_undoes_as_one() -> void:
 	# Rows are on the saved grid (MapDocumentIO.ROW_STEP).
 	var step := MapDocumentIO.ROW_STEP
 	assert_almost_eq(rows[1], _ground(near), step, "onto the ground")
-	assert_almost_eq(rows[11], 0.0, 1e-6, "the plant off the hill did not move")
+	assert_almost_eq(rows[11], _ground(far), step, "the plant off the hill stays on its ground")
 	var prop: PackedFloat32Array = editor.props.rows_by_asset()[handle.asset_id]
 	# A rock prop stands on the flank's normal and is re-bedded on its tilted base
 	# (GroundSnap.bed_under over GroundSnap.footing_radius), so no part of the boulder floats.
 	var base := GroundSnap.footing_radius(rule) * prop[7]
-	# The bed is taken from the flank's exact normal, as GroundSnap.rebed_props does, not from the
-	# row's own up axis: the row's quaternion is on the ROW_STEP grid, which turns its up axis by up
-	# to about a milliradian (by how much depends on the random yaw), and over a footing of up to a
-	# meter that moves the bed by more than one step (measured: 23 of 300 yaws).
-	var grid := GroundSnap.grid_of(_doc)
-	var at: Vector2 = (Vector2(1, 1) + grid.half) / grid.step
-	var flank := ScatterGenerator.triangle_normal(_doc.heights, grid.columns, grid.rows, at, grid.step)
-	var bed := GroundSnap.bed_under(
-		_doc.heights,
-		grid,
-		Vector2(1, 1),
-		base,
-		RockKeep.capped_up(flank, RockKeep.MAX_TILT_RAD)
-	)
 	assert_gt(base, 0.0)
 	assert_gt(PropRows.row_up(prop).angle_to(Vector3.UP), 0.1, "tilted with the flank")
-	# The row's height is that bed rounded to the grid: half a step at most (plus float slack).
-	assert_almost_eq(prop[1], bed, step * 0.5 + 1e-6, "the prop is re-bedded")
+	assert_almost_eq(prop[1], _bed(rule, prop), step * 0.5 + 1e-6, "the prop is re-bedded")
 	assert_lt(prop[1], _ground(Vector2(1, 1)), "below its origin's ground on the slope")
 	var raised_props := editor.props.rows_by_asset()
-	editor.finish_height_work()
-	assert_false(editor.has_height_work())
-	_history.undo()
+	history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_doc.heights, start_heights, "undo restores the heights")
 	assert_eq(editor.props.rows_by_asset(), start_props, "and the prop")
 	rows = editor.scatter.cell_rows(Vector2i.ZERO)[GRASS]
-	assert_almost_eq(rows[1], 0.0, 1e-6, "and puts the plant back on the ground")
-	_history.redo()
+	assert_almost_eq(rows[1], _ground(near), step, "and puts the plant back on the ground")
+	history.redo()
+	assert_true(await _settle(), "the redo lands")
 	assert_eq(_doc.heights, raised_heights, "redo")
 	assert_eq(editor.props.rows_by_asset(), raised_props)
 	rows = editor.scatter.cell_rows(Vector2i.ZERO)[GRASS]
 	assert_almost_eq(rows[1], _ground(near), step)
 
 
+## The exact bed of a prop row at (1, 1) of `rule` on the flank: taken from the flank's exact
+## normal, as GroundSnap.rebed_props does, not from the row's own up axis, which is on the ROW_STEP
+## grid and turns by up to about a milliradian (by how much depends on the random yaw); over a
+## footing of up to a meter that moves the bed by more than one step (measured: 23 of 300 yaws).
+func _bed(rule: Dictionary, prop: PackedFloat32Array) -> float:
+	var grid := GroundSnap.grid_of(_doc)
+	var at: Vector2 = (Vector2(1, 1) + grid.half) / grid.step
+	var flank := ScatterGenerator.triangle_normal(_doc.heights, grid.columns, grid.rows, at, grid.step)
+	return GroundSnap.bed_under(
+		_doc.heights,
+		grid,
+		Vector2(1, 1),
+		GroundSnap.footing_radius(rule) * prop[7],
+		RockKeep.capped_up(flank, RockKeep.MAX_TILT_RAD)
+	)
+
+
 func test_a_rebedded_prop_sits_on_its_exact_bed_whatever_its_yaw() -> void:
+	var editor := await _editor()
+	if editor == null:
+		return
+	var history := _history()
 	var step := MapDocumentIO.ROW_STEP
 	for seed_value in 16:
-		# A fresh map each time, so every yaw is bedded from the same ground.
-		before_each()
-		var editor := _editor()
+		# The same ground for every yaw: each placement and its stroke are undone after.
 		editor.seed_placement(seed_value)
 		var rule := editor.species_rule(BIOME, "boulder")
 		var handle := editor.place_prop(rule, Vector3(1, 0, 1), Vector3.UP)
 		editor.commit_prop_edit()
 		_raise(editor, Vector3.ZERO)
 		editor.end_stroke()
+		assert_true(await _settle(), "lands with yaw seed %d" % seed_value)
 		var prop: PackedFloat32Array = editor.props.rows_by_asset()[handle.asset_id]
-		var grid := GroundSnap.grid_of(_doc)
-		var at: Vector2 = (Vector2(1, 1) + grid.half) / grid.step
-		var flank := ScatterGenerator.triangle_normal(
-			_doc.heights, grid.columns, grid.rows, at, grid.step
-		)
-		var bed := GroundSnap.bed_under(
-			_doc.heights,
-			grid,
-			Vector2(1, 1),
-			GroundSnap.footing_radius(rule) * prop[7],
-			RockKeep.capped_up(flank, RockKeep.MAX_TILT_RAD)
-		)
+		var bed := _bed(rule, prop)
 		assert_almost_eq(prop[1], bed, step * 0.5 + 1e-6, "re-bedded with yaw seed %d" % seed_value)
-		_map.free()
+		history.undo()
+		history.undo()
+		assert_true(await _settle(), "the undo lands with yaw seed %d" % seed_value)
 
 
 func test_a_canceled_sculpt_leaves_no_trace() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	var rows := _rows([Vector2(1.0, 1.0)])
 	editor.scatter.set_cells({Vector2i.ZERO: {GRASS: rows}}, false)
 	var start := _doc.heights.duplicate()
 	_raise(editor, Vector3.ZERO)
-	assert_gt((editor.scatter.cell_rows(Vector2i.ZERO)[GRASS] as PackedFloat32Array)[1], 0.5)
 	editor.cancel_stroke()
+	assert_true(await _settle(), "the cancel lands")
 	assert_eq(_doc.heights, start)
 	assert_eq(editor.scatter.cell_rows(Vector2i.ZERO)[GRASS], rows, "the plant is back")
-	assert_eq(_history.undo_count(), 0)
+	assert_eq(_history().undo_count(), 0)
 	assert_false(editor.is_stroking())
 
 
 func test_the_brush_finds_the_new_ground_mid_stroke_and_the_collision_at_the_end() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	await wait_physics_frames(2)
 	_raise(editor, Vector3.ZERO)
 	assert_true(editor.is_sculpting())
+	assert_true(await _settle(), "the held stroke's ground lands")
 	var down := Vector3(0.4, -1.0, 0.3).normalized()
 	var ground := editor.raycast_ground(Vector3(0.3, 0, 0.2) - down * 40.0, down)
 	assert_false(ground.is_empty(), "the march finds the ground")
 	var at: Vector3 = ground.get("position", Vector3.ZERO)
-	assert_almost_eq(at.y, _ground(Vector2(at.x, at.z)), 0.001, "on the surface")
+	# The held derive's ground, which the editor reads; the document's heights take it at the end.
+	assert_almost_eq(at.y, editor.ground_height_at(at), 0.001, "on the surface")
 	assert_gt(at.y, 1.0, "the raised surface")
-	var space := _map.get_world_3d().direct_space_state
+	editor.end_stroke()
+	assert_true(await _settle(), "the stroke lands")
+	await wait_physics_frames(2)
+	var space := (_rigs.back() as TerraRig).root.get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(
 		Vector3(0.3, 50, 0.2), Vector3(0.3, -50, 0.2), 1
 	)
-	var stale := space.intersect_ray(query)
-	assert_almost_eq(float(stale.get("position", Vector3.ONE).y), 0.0, 0.001, "not mid-stroke")
-	editor.end_stroke()
 	var hit := space.intersect_ray(query)
 	assert_false(hit.is_empty())
 	if not hit.is_empty():
@@ -182,38 +198,44 @@ func test_the_brush_finds_the_new_ground_mid_stroke_and_the_collision_at_the_end
 
 func test_sculpting_is_refused_on_a_dressed_map() -> void:
 	_doc.has_base_map = true
-	var editor := _editor()
+	var map := Node3D.new()
+	add_child_autofree(map)
+	map.add_child(AuthoredTerrain.create(_doc))
+	var editor := AuthoringEditor.create(_doc, map, AuthoringHistory.new())
 	assert_false(editor.can_sculpt())
 	assert_false(editor.begin_height_stroke(HeightBrush.RAISE))
 	assert_false(editor.is_stroking())
 
 
 func test_flatten_holds_the_height_under_the_press() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	_raise(editor, Vector3.ZERO, 6.0)
 	editor.end_stroke()
+	assert_true(await _settle(), "the raise lands")
 	var target := editor.ground_height_at(Vector3(0.5, 0, 0.0))
 	assert_gt(target, 1.0)
 	assert_true(editor.begin_height_stroke(HeightBrush.FLATTEN, target))
 	for _frame in 40:
 		editor.stroke_dab(Vector3(3, 0, 0), Vector3(3, 0, 0), 3.0, 0.1)
-	editor.flush()
+		editor.flush()
 	editor.end_stroke()
+	assert_true(await _settle(), "the flatten lands")
 	assert_almost_eq(editor.ground_height_at(Vector3(3, 0, 0)), target, 0.02)
-	assert_eq(_history.undo_count(), 2)
+	assert_eq(_history().undo_count(), 2)
 
 
-func test_leftover_work_drains_over_frames() -> void:
-	var editor := _editor()
-	_raise(editor, Vector3(-10, 0, -10))
+func test_a_wide_stroke_settles_every_chunk() -> void:
+	var editor := await _editor()
+	if editor == null:
+		return
+	_raise(editor, Vector3(-10, 0, -10), 1.0)
 	editor.stroke_dab(Vector3(-10, 0, -10), Vector3(12, 0, 12), 8.0, 1.0)
 	editor.flush()
 	editor.end_stroke()
-	var frames := 0
-	while editor.has_height_work() and frames < 200:
-		await wait_process_frames(1)
-		editor.step_height_work()
-		frames += 1
-	assert_false(editor.has_height_work(), "drained in %d frames" % frames)
-	var terrain := _map.get_node("AuthoredTerrain") as AuthoredTerrain
+	assert_true(await _settle(), "the stroke lands")
+	assert_false(editor.has_height_work(), "no height work left")
+	var root := (_rigs.back() as TerraRig).root
+	var terrain := root.get_node("AuthoredTerrain") as AuthoredTerrain
 	assert_false(terrain.has_unsettled_chunks(), "every edited chunk settled")

@@ -1,12 +1,9 @@
 extends GutTest
 
-## A held sculpt stroke on the painted look (docs/systems/painter.md "Water", "Zone maps"): the
-## water field's flushes run on a worker over a snapshot and land a few frames later, the zone
-## maps follow every few frames, and what lands equals the synchronous result: the landed field
-## mid-stroke equals a whole build of the document as it is, the stroke's end while a job runs
-## lands the same, and closing the map mid-task drops the task unwaited. A water landing: its
-## ground flush also redoes the new bodies, so the swap's refreshed signal redoes nothing, and a
-## large flush runs on the same worker path.
+## The painted look's water field over a document source (docs/systems/painter.md "Water"): a clone
+## of the field shares nothing writable, and a water landing's ground flush also redoes the new
+## bodies, so the swap's refreshed signal redoes nothing; a large flush runs on a worker over a
+## snapshot and lands the synchronous result, and closing the map mid-task drops the task unwaited.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 const FIELD_ARRAYS := [
@@ -26,8 +23,6 @@ const FIELD_ARRAYS := [
 ]
 const BED := -1.0
 const LEVEL := -0.2
-## Beside the river along z = 0 (its bank reaches z = 1.5 plus the bank margin).
-const BESIDE := Vector3(-2, 0, 2.5)
 
 var _map: Node3D = null
 var _doc: MapDocument = null
@@ -37,8 +32,6 @@ var _field: PainterWaterField = null
 
 
 func after_each() -> void:
-	if _editor != null and _editor.heights.is_sculpting():
-		_editor.end_stroke()
 	if _field != null:
 		_field.detach()
 	if _surfaces != null:
@@ -112,12 +105,6 @@ func _settle() -> void:
 			break
 
 
-## One held frame of the stroke: a dab beside the water and its flush.
-func _dab(at: Vector3) -> void:
-	_editor.stroke_dab(at, at + Vector3(0.2, 0, 0), 1.5, 0.2)
-	_editor.flush()
-
-
 ## Waits (bounded) for the field's worker update to start; true when it did.
 func _until_updating() -> bool:
 	for i in 60:
@@ -151,102 +138,6 @@ func test_a_clone_shares_nothing_writable() -> void:
 	c.marks.film[0] = 9.0
 	assert_eq(f.w[0], w0, "a write to the clone never reaches the field")
 	assert_ne(f.marks.film[0], 9.0, "nor to its marks")
-
-
-func test_a_held_raise_lands_the_synchronous_field_from_a_worker() -> void:
-	await _editor_on()
-	assert_true(_editor.begin_height_stroke(HeightBrush.RAISE))
-	assert_true(_editor.terrain.stroke_held, "the terrain knows the stroke is held")
-	_dab(BESIDE)
-	assert_true(await _until_updating(), "the held flush runs on a worker")
-	for i in 600:
-		if not _field.updating():
-			break
-		await get_tree().process_frame
-	assert_false(_field.updating(), "the update landed")
-	assert_eq(_field_differs(), PackedStringArray(), "landed mid-stroke: equal to a whole build")
-	assert_not_null(_field.node, "the mesh is drawn")
-	assert_true(_editor.end_stroke())
-	assert_false(_editor.terrain.stroke_held, "released")
-	await _settle()
-	assert_eq(_field_differs(), PackedStringArray(), "after the stroke")
-
-
-func test_finish_update_lands_the_same_field() -> void:
-	await _editor_on()
-	assert_true(_editor.begin_height_stroke(HeightBrush.RAISE))
-	_dab(BESIDE)
-	assert_true(await _until_updating(), "a worker update in flight")
-	assert_true(_field.finish_update(), "landed now")
-	assert_false(_field.updating())
-	assert_eq(_field_differs(), PackedStringArray(), "equal to a whole build")
-
-
-func test_the_stroke_ending_mid_task_lands_the_synchronous_result() -> void:
-	await _editor_on()
-	assert_true(_editor.begin_height_stroke(HeightBrush.RAISE))
-	_dab(BESIDE)
-	assert_true(await _until_updating(), "a worker update in flight")
-	# More ground while it runs, then the release before it lands.
-	_dab(BESIDE + Vector3(1.0, 0, 0))
-	assert_true(_editor.end_stroke())
-	# The stroke's last flush waits for the job to land, then runs on this thread.
-	for i in 300:
-		if not _field.updating():
-			break
-		await get_tree().process_frame
-	await _settle()
-	assert_false(_field.updating(), "nothing in flight after the stroke")
-	assert_eq(_field_differs(), PackedStringArray(), "after the stroke: equal to a whole build")
-	var zones := _surfaces.zones()
-	assert_eq(zones.zone.get_data(), GroundZoneMaps.zone_image(_doc).get_data(), "zone maps whole")
-
-
-func test_closing_the_map_mid_task_never_waits() -> void:
-	await _editor_on()
-	assert_true(_editor.begin_height_stroke(HeightBrush.RAISE))
-	_dab(BESIDE)
-	assert_true(await _until_updating(), "a worker update in flight")
-	_field.detach()
-	assert_false(_field.updating(), "dropped")
-	assert_null(_field.field, "detached")
-	# A frame on: whatever the task does now lands nowhere.
-	await get_tree().process_frame
-	assert_null(_field.field, "still detached")
-	_editor.end_stroke()
-
-
-func test_freeing_the_field_mid_task_drops_it() -> void:
-	await _editor_on()
-	assert_true(_editor.begin_height_stroke(HeightBrush.RAISE))
-	_dab(BESIDE)
-	assert_true(await _until_updating(), "a worker update in flight")
-	var ref: WeakRef = weakref(_field)
-	_field = null  # The last reference: the predelete drops the task.
-	assert_null(ref.get_ref(), "freed")
-	for i in 300:
-		if PainterWaterField.abandoned_count() == 0:
-			break
-		await get_tree().process_frame
-	assert_eq(PainterWaterField.abandoned_count(), 0, "reaped once it completed")
-	_editor.end_stroke()
-
-
-func test_held_zone_rebuilds_wait_and_the_release_lands_them_exactly() -> void:
-	await _editor_on()
-	assert_true(_editor.begin_height_stroke(HeightBrush.RAISE))
-	var rects: Array[Rect2i] = []
-	var zones := _surfaces.zones()
-	for i in PainterSurfaces.ZONE_HELD_EVERY * 3:
-		_dab(BESIDE + Vector3(0.1 * i, 0, 0))
-		await get_tree().process_frame
-		if not rects.has(zones.last_rect):
-			rects.append(zones.last_rect)
-	assert_lte(rects.size(), 4, "a zone update every few held frames, not every frame: %s" % [rects])
-	assert_true(_editor.end_stroke())
-	await _settle()
-	assert_eq(zones.zone.get_data(), GroundZoneMaps.zone_image(_doc).get_data(), "zone maps whole")
-	assert_eq(_field_differs(), PackedStringArray(), "water field whole")
 
 
 # ---------------------------------------------------------------- a water landing

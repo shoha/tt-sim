@@ -14,9 +14,6 @@ extends RefCounted
 ##   dress {id, kit, wealth, density, ground}  one Dress call, timed; no flush (the layer bakes
 ##                                 in its own frames, as in play)
 ##   redress / clear {id}          the Re-dress and Clear buttons, timed the same way
-##   paint_split {id}              the phases of laying and taking back settlement `id`'s ground
-##                                 strokes (dab, finish, apply, ground update, scatter), put back
-##                                 afterwards
 ##   info                          the decor info a structure refresh reads, by part (old and new
 ##                                 count)
 ##   save / cleanup                writes the open map as the test level `_hitches_load` /
@@ -172,8 +169,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			return _warm_report()
 		"dress":
 			return _dress(ctrl.editor, step)
-		"paint_split":
-			return _paint_split(ctrl.editor, step)
 		"redress":
 			var started := Time.get_ticks_usec()
 			var ok := ctrl.editor.settlements.redress(int(step.get("id", 1)))
@@ -393,107 +388,6 @@ static func _split(ctrl: AuthoringController) -> String:
 			% [pass_index, count, triangles, ", ".join(parts_text), worst]
 		)
 	return "\n".join(lines)
-
-
-## The phases of laying and of taking back a settlement's recorded ground strokes, timed on the
-## open document and put back afterwards (the paint is undone through its own diffs).
-static func _paint_split(editor: AuthoringEditor, step: Dictionary) -> String:
-	var doc := editor.document
-	var held := doc.settlement(int(step.get("id", 1)))
-	if held == null or held.ground.is_empty():
-		return "no ground strokes"
-	var strokes: Array[Dictionary] = []
-	strokes.assign(held.ground)
-	var us := {"begin": 0, "dab": 0, "finish": 0, "apply_diff": 0, "update_ground": 0, "scatter": 0}
-	var diffs: Array[Dictionary] = []
-	var run: SurfaceStroke = null
-	var surface := ""
-	for stroke in strokes:
-		if run == null or str(stroke["surface"]) != surface:
-			if run != null:
-				var t := Time.get_ticks_usec()
-				diffs.append(run.finish())
-				us.finish += Time.get_ticks_usec() - t
-			surface = str(stroke["surface"])
-			var t := Time.get_ticks_usec()
-			run = SurfaceStroke.begin(doc, surface, false)
-			us.begin += Time.get_ticks_usec() - t
-		var t := Time.get_ticks_usec()
-		run.dab(stroke["from"], stroke["to"], stroke["radius"], stroke["seconds"])
-		us.dab += Time.get_ticks_usec() - t
-	var t := Time.get_ticks_usec()
-	diffs.append(run.finish())
-	us.finish += Time.get_ticks_usec() - t
-	for diff in diffs:
-		if diff.is_empty():
-			continue
-		t = Time.get_ticks_usec()
-		var rect := SurfaceStroke.apply_diff(doc, diff, true)
-		us.apply_diff += Time.get_ticks_usec() - t
-		t = Time.get_ticks_usec()
-		editor._refresh_ground(rect)
-		us.update_ground += Time.get_ticks_usec() - t
-		t = Time.get_ticks_usec()
-		editor._regenerate_paint(diff)
-		us.scatter += Time.get_ticks_usec() - t
-	var lay_text := _ms(us)
-	for k in range(diffs.size() - 1, -1, -1):
-		if not diffs[k].is_empty():
-			editor.apply_surface_diff(diffs[k], false)
-	# Taking back.
-	var un := {
-		"replay": 0,
-		"capture": 0,
-		"remove_total": 0,
-		"apply_diff": 0,
-		"update_ground": 0,
-		"scatter": 0
-	}
-	t = Time.get_ticks_usec()
-	SettlementUnpaint._replay(doc, strokes)
-	un.replay = Time.get_ticks_usec() - t
-	t = Time.get_ticks_usec()
-	SettlementUnpaint._capture(doc, strokes)
-	un.capture = Time.get_ticks_usec() - t
-	t = Time.get_ticks_usec()
-	var diff := SettlementUnpaint.remove(doc, strokes)
-	un.remove_total = Time.get_ticks_usec() - t
-	var extra := ""
-	if not diff.is_empty():
-		t = Time.get_ticks_usec()
-		var rect := SurfaceStroke.apply_diff(doc, diff, true)
-		un.apply_diff = Time.get_ticks_usec() - t
-		var terrain: AuthoredTerrain = editor.terrain
-		var retable := terrain._layers.needs_retable(terrain._has_water())
-		t = Time.get_ticks_usec()
-		editor._refresh_ground(rect)
-		un.update_ground = Time.get_ticks_usec() - t
-		extra = (
-			"retable %s, ids %s -> %s, weights %d bytes, broad %.1f ms, rect %s"
-			% [
-				str(retable),
-				str(diff.get("ids_before", [])),
-				str(diff.get("ids_after", [])),
-				doc.surface_weights.size(),
-				terrain.last_broad_update_usec / 1000.0,
-				str(rect)
-			]
-		)
-		t = Time.get_ticks_usec()
-		editor._regenerate_paint(diff)
-		un.scatter = Time.get_ticks_usec() - t
-		editor.apply_surface_diff(diff, false)
-	return (
-		"lay ms %s; unpaint ms %s (diff blocks %d; %s)"
-		% [lay_text, _ms(un), (diff.get("blocks", []) as Array).size(), extra]
-	)
-
-
-static func _ms(values: Dictionary) -> String:
-	var parts := PackedStringArray()
-	for key: String in values:
-		parts.append("%s %.1f" % [key, float(values[key]) / 1000.0])
-	return "{" + ", ".join(parts) + "}"
 
 
 static func _dress(editor: AuthoringEditor, step: Dictionary) -> String:

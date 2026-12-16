@@ -5,17 +5,20 @@ extends GutTest
 ## stroke, the pane's state; VillageSwatch), the editor's new edits (resize_plaza, remove_plaza
 ## that takes the paving back) as one history entry each with a live-edit peer ending level, the
 ## brush's gestures (VillageBrush on a BrushTool), the pane (VillageToolPane) and the tool's place
-## in the registry.
+## in the registry. The paving tests run on a map with a terrain section (the paving goes through
+## the terrain core) and are pending without the native library.
 
 const A := BrushTool.Action
 
 var _map: Node3D = null
 var _doc: MapDocument = null
 var _history: AuthoringHistory = null
+var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
 	VillageProps.touchable = true
+	TerraRig.free_all(_rigs)
 
 
 func before_each() -> void:
@@ -44,6 +47,24 @@ func _editor(doc: MapDocument = null, history: AuthoringHistory = null) -> Autho
 	var editor := AuthoringEditor.create(use, root, history if history != null else _history)
 	editor.scatter.attach_document(use)
 	return editor
+
+
+## The editor over `_doc` given a terrain section, where the paving is painted (through the
+## terrain core); null (the test pending) without the native library.
+func _section_editor() -> AuthoringEditor:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	var rig := await TerraRig.over(self, _doc)
+	_rigs.append(rig)
+	_history = rig.history
+	assert_true(await _settle(), "the load settles")
+	return rig.editor
+
+
+## Frames until the edits have landed.
+func _settle() -> bool:
+	return await TerraRig.settle(get_tree(), _rigs)
 
 
 func _street(editor: AuthoringEditor) -> int:
@@ -279,13 +300,17 @@ func test_a_villages_number_sits_on_its_street_and_the_preview_reads_live() -> v
 
 
 func test_resizing_a_plaza_repaves_it_as_one_entry_and_undoes() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var id := editor.settlements.dress(_street(editor), "market_town", 0.7, 1.0)
 	assert_true(editor.settlements.add_plaza(id, Vector2(0, 10), 3.0))
+	assert_true(await _settle(), "the plaza lands")
 	var small := _paint_state(_doc)
 	var strokes := _doc.settlement(id).ground.size()
 	var entries := _history.undo_count()
 	assert_true(editor.settlements.resize_plaza(id, 0, 5.5))
+	assert_true(await _settle(), "the resize lands")
 	assert_eq(_history.undo_count(), entries + 1, "the paving and the record are one entry")
 	assert_eq(_doc.settlement(id).plazas[0]["radius"], 5.5)
 	var ground := _doc.settlement(id).ground
@@ -295,18 +320,24 @@ func test_resizing_a_plaza_repaves_it_as_one_entry_and_undoes() -> void:
 	var wide := {"at": Vector2(0, 10), "radius": 5.5}
 	assert_eq(VillagePlazas.stroke_index(ground, wide), strokes - 1)
 	_history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_paint_state(_doc), small)
 	assert_eq(_doc.settlement(id).plazas[0]["radius"], 3.0)
 	_history.redo()
+	assert_true(await _settle(), "the redo lands")
 	assert_eq(_doc.settlement(id).plazas[0]["radius"], 5.5)
 
 
 func test_a_smaller_plaza_gives_its_ground_back() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var id := editor.settlements.dress(_street(editor), "market_town")
 	assert_true(editor.settlements.add_plaza(id, Vector2(0, 10), 5.5))
+	assert_true(await _settle(), "the plaza lands")
 	assert_gt(_weight_at(Vector2(0, 14.8), "cobblestone"), 100)
 	assert_true(editor.settlements.resize_plaza(id, 0, 3.0))
+	assert_true(await _settle(), "the resize lands")
 	assert_eq(_weight_at(Vector2(0, 14.8), "cobblestone"), 0, "bare again beyond the new rim")
 	assert_gt(_weight_at(Vector2(0, 10), "cobblestone"), 200, "paved inside it")
 
@@ -327,35 +358,54 @@ func test_resize_refuses_what_the_record_refuses_or_changes_nothing() -> void:
 
 
 func test_removing_a_plaza_takes_its_paving_back_in_one_entry() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var id := editor.settlements.dress(_street(editor), "market_town")
-	var before := _paint_state(_doc)
+	assert_true(await _settle(), "the paving lands")
+	var before := _doc.surface_weights.duplicate()
 	var strokes := _doc.settlement(id).ground.size()
 	assert_true(editor.settlements.add_plaza(id, Vector2(0, 10), 3.0))
+	assert_true(await _settle(), "the plaza lands")
 	var paved := _paint_state(_doc)
-	assert_ne(paved, before)
+	assert_ne(_doc.surface_weights, before)
 	assert_true(_doc.surface_ids.has("cobblestone"))
 	var entries := _history.undo_count()
 	assert_true(editor.settlements.remove_plaza(id, 0))
+	assert_true(await _settle(), "the removal lands")
 	assert_eq(_history.undo_count(), entries + 1)
 	assert_eq(_doc.settlement(id).plazas.size(), 0)
 	assert_eq(_doc.settlement(id).ground.size(), strokes, "its stroke left the record's list")
-	assert_eq(_paint_state(_doc), before, "the ground is as it was before the plaza, slot included")
+	# The surface table keeps the plaza's name (the terrain core keeps a name once taken), and the
+	# name is last, so the planes compare byte for byte.
+	assert_eq(_doc.surface_weights, before, "the ground is as it was before the plaza")
 	_history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_paint_state(_doc), paved, "undo brings the plaza and its ground back")
 	assert_eq(_doc.settlement(id).plazas.size(), 1)
 
 
 func test_removing_a_plaza_leaves_the_others_paved_and_hand_paint_alone() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var id := editor.settlements.dress(_street(editor), "market_town")
 	assert_true(editor.settlements.add_plaza(id, Vector2(-7, 10), 3.0))
+	assert_true(await _settle(), "the first plaza lands")
 	assert_true(editor.settlements.add_plaza(id, Vector2(7, 10), 3.0))
-	var hand := SurfaceStroke.begin(_doc, "dirt_road_packed", false)
-	hand.dab(Vector2(0, -11), Vector2(0, -11), 2.0, 3.0)
-	assert_false(hand.finish().is_empty())
+	assert_true(await _settle(), "the plazas land")
+	assert_eq(_doc.settlement(id).plazas.size(), 2, "two plazas")
+	assert_true(editor.begin_surface_stroke("dirt_road_packed", false), "a hand Paint stroke")
+	var at := editor.to_world(Vector3(0, 0, -11))
+	for _frame in 30:
+		editor.stroke_dab(at, at, 2.0, 0.1)
+		editor.flush()
+	assert_true(editor.end_stroke())
+	assert_true(await _settle(), "the paving and the paint land")
 	var handed := _weight_at(Vector2(0, -11), "dirt_road_packed")
+	assert_gt(handed, 0, "the hand paint is down")
 	assert_true(editor.settlements.remove_plaza(id, 0))
+	assert_true(await _settle(), "the removal lands")
 	assert_eq(_weight_at(Vector2(-7, 10), "cobblestone"), 0, "the first plaza is bare")
 	assert_gt(_weight_at(Vector2(7, 10), "cobblestone"), 200, "the second stays paved")
 	assert_eq(_weight_at(Vector2(0, -11), "dirt_road_packed"), handed, "hand paint is untouched")

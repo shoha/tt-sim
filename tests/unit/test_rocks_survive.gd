@@ -5,7 +5,9 @@ extends GutTest
 ## regeneration would remove becomes a placed prop in the stroke's history entry, tilted
 ## (capped) and bedded; everything else follows the rules; nothing is added; a second stroke
 ## never grows a twin inside a kept rock; undo, redo and a save round trip restore exactly.
-## Uses the installed palette's alpine meadow (boulders, rocks, stones, dwarf pines).
+## Uses the installed palette's alpine meadow (boulders, rocks, stones, dwarf pines). The strokes
+## run on a map with a terrain section (the terrain core's route) and need the native library:
+## those tests are pending without it.
 ## MultiMesh transforms read back as identity headless, so rows are checked, not nodes.
 
 const BIOME := "alpine_meadow_summer_s1"
@@ -24,6 +26,7 @@ var _doc: MapDocument = null
 var _rocks: Dictionary = {}
 ## The held low-priority slots of the small-pool test, or {}.
 var _seats: Dictionary = {}
+var _rigs: Array[TerraRig] = []
 
 
 func before_each() -> void:
@@ -49,9 +52,25 @@ func before_each() -> void:
 
 func after_each() -> void:
 	_let_go()
+	TerraRig.free_all(_rigs)
 
 
+## The editor over `_doc` given a terrain section (the ground tools run on the terrain core), its
+## scatter the whole map's generation; null (the test pending) without the native library.
 func _editor() -> AuthoringEditor:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	var rig := await TerraRig.over(self, _doc)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	_history = rig.history
+	rig.editor.scatter.set_cells(_generated(PackedFloat32Array()), false)
+	return rig.editor
+
+
+## An editor over `_doc` as a plain authored map, for a test that edits no ground.
+func _plain_editor() -> AuthoringEditor:
 	_map.add_child(AuthoredTerrain.create(_doc))
 	for node_name in [MapSourceLoader.SCATTER_NODE, MapSourceLoader.PROPS_NODE]:
 		var node := AuthoredScatter.create()
@@ -106,7 +125,10 @@ func _tier(editor: AuthoringEditor) -> void:
 
 ## Waits for the regeneration to land (bounded).
 func _settle(editor: AuthoringEditor) -> void:
-	editor.finish_height_work()
+	if _rigs.is_empty():
+		editor.finish_height_work()
+	else:
+		assert_true(await TerraRig.settle(get_tree(), [_rigs.back()]), "the edit lands")
 	var waited := 0
 	while editor.scatter.is_regenerating() and waited < 900:
 		await get_tree().process_frame
@@ -268,7 +290,9 @@ func test_generation_skips_rocks_and_trees_inside_a_blocker_only() -> void:
 
 
 func test_rocks_the_stroke_would_remove_become_bedded_tilted_props() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	var before := _cells_of(editor.scatter)
 	var before_rocks := _rock_keys(before)
 	var start_heights := _doc.heights.duplicate()
@@ -323,10 +347,24 @@ func test_rocks_the_stroke_would_remove_become_bedded_tilted_props() -> void:
 	assert_ne(_doc.heights, start_heights)
 
 
+## Frames until the stroke's keeping is out on the pool: it starts when the release's derive has
+## landed. False past SMALL_POOL_BOUND_MS.
+func _keeping_started(editor: AuthoringEditor) -> bool:
+	var begin := Time.get_ticks_msec()
+	while not editor.rock_keeper.is_running():
+		if Time.get_ticks_msec() - begin > SMALL_POOL_BOUND_MS:
+			return false
+		await wait_process_frames(1)
+		editor.step_height_work()
+	return true
+
+
 func test_the_keeping_lands_over_frames_and_holds_the_regeneration_until_then() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	_tier(editor)
-	assert_true(editor.rock_keeper.is_running(), "worked out on a worker")
+	assert_true(await _keeping_started(editor), "worked out on a worker")
 	assert_true(editor.has_height_work())
 	assert_false(editor.scatter.is_regenerating(), "nothing regenerates before it lands")
 	var frames := 0
@@ -347,10 +385,13 @@ func test_the_keeping_lands_over_frames_and_holds_the_regeneration_until_then() 
 ## Every low-priority slot but one is held here, so a wait like that fails on any core count, on
 ## the bound rather than by hanging (the seats let go before any assert).
 func test_the_keeping_lands_with_one_free_low_priority_slot() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	_seats = _hold_all_low_priority_slots_but_one()
 	_tier(editor)
-	assert_true(editor.rock_keeper.is_running(), "worked out on the pool")
+	var started := await _keeping_started(editor)
+	assert_true(started, "worked out on the pool")
 	var begin := Time.get_ticks_msec()
 	var frames := 0
 	while editor.has_height_work() and Time.get_ticks_msec() - begin < SMALL_POOL_BOUND_MS:
@@ -370,7 +411,9 @@ func test_the_keeping_lands_with_one_free_low_priority_slot() -> void:
 ## The group form (RockKeep.start_removed, the keeper's) answers what the serial removed_keys
 ## does, key for key.
 func test_the_group_keeping_answers_as_the_serial_one() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	var start_heights := _doc.heights.duplicate()
 	_tier(editor)
 	await _settle(editor)
@@ -437,7 +480,9 @@ static func _seat(state: Dictionary) -> void:
 
 
 func test_non_rock_species_still_follow_the_rules() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	var before := _cells_of(editor.scatter)
 	_tier(editor)
 	await _settle(editor)
@@ -459,7 +504,9 @@ func test_non_rock_species_still_follow_the_rules() -> void:
 
 
 func test_undo_and_redo_restore_exactly() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	var start_cells := _cells_of(editor.scatter)
 	var start_heights := _doc.heights.duplicate()
 	_tier(editor)
@@ -468,28 +515,31 @@ func test_undo_and_redo_restore_exactly() -> void:
 	var stroke_props := editor.props.rows_by_asset()
 	var stroke_heights := _doc.heights.duplicate()
 	assert_gt(_count(stroke_props), 0)
+	# The undo's and the redo's followers land with their derive.
 	_history.undo()
-	assert_eq(_count(editor.props.rows_by_asset()), 0, "the kept rocks leave the props at once")
+	await _settle(editor)
+	assert_eq(_count(editor.props.rows_by_asset()), 0, "the kept rocks leave the props")
 	var back := _rock_keys(_cells_of(editor.scatter))
 	var missing := 0
 	for asset_id in stroke_props:
 		for key in _keys(stroke_props[asset_id]):
 			if not back.get(asset_id, {}).has(key):
 				missing += 1
-	assert_eq(missing, 0, "and are back in the scatter at once")
-	await _settle(editor)
+	assert_eq(missing, 0, "and are back in the scatter")
 	assert_eq(_doc.heights, start_heights)
 	assert_eq(_mismatches(editor.scatter, start_cells), 0, "the regeneration agrees")
 	_history.redo()
-	assert_eq(editor.props.rows_by_asset(), stroke_props, "redo makes them props again")
 	await _settle(editor)
+	assert_eq(editor.props.rows_by_asset(), stroke_props, "redo makes them props again")
 	assert_eq(_doc.heights, stroke_heights)
 	assert_eq(editor.props.rows_by_asset(), stroke_props)
 	assert_eq(_mismatches(editor.scatter, stroke_cells), 0, "and the scatter as it was")
 
 
 func test_a_second_stroke_never_grows_a_twin_inside_a_kept_rock() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	_tier(editor)
 	await _settle(editor)
 	var kept_count := _count(editor.props.rows_by_asset())
@@ -531,7 +581,7 @@ func test_a_regeneration_reads_the_blockers_of_its_request_whatever_the_dispatch
 	var outcomes: Array[Dictionary] = []
 	for limit in [64, 0]:
 		before_each()
-		var editor := _editor()
+		var editor := _plain_editor()
 		var target := _first_rock(_cells_of(editor.scatter))
 		assert_false(target.is_empty(), "the band has a drawn rock")
 		if target.is_empty():
@@ -572,7 +622,9 @@ func _first_rock(by_cell: Dictionary) -> Dictionary:
 
 
 func test_kept_rocks_survive_a_save_round_trip() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	_tier(editor)
 	await _settle(editor)
 	_doc.scatter = editor.scatter.rows_by_asset()

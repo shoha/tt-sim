@@ -1,18 +1,18 @@
 extends GutTest
 
 ## Live map edits (LiveEditCodec): the GM's edits during play reach every peer as their recorded
-## after states and come out identical. A saved authored level (forest, a river leaving both
-## edges with a plank bridge over it, two boulders placed by hand) is loaded twice
-## through MapSourceLoader with props kept apart, as a play-side editor needs: the host's copy
-## and a peer's. Each op runs on the host through the
+## after states and come out identical. A saved authored level with a terrain section (forest, a
+## river leaving both edges with a plank bridge over it, two boulders placed by hand) is loaded
+## twice through MapSourceLoader with props kept apart, as a play-side editor needs: the host's
+## copy and a peer's. Each op runs on the host through the
 ## editor's own code paths; the redo side of every history entry it records crosses as bytes
 ## (LiveEditCodec.op_of, encode) into the peer's LiveEditCodec.Queue, which applies one op a
 ## frame once the last one's height work has drained. The host's document is then saved and
 ## loaded a third time. After every op the three MapFingerprints match exactly (generated rows
 ## snap to the saved precision, so a reloaded cell and a regenerated one are bit-equal) and so
 ## do the documents (masks, the fire's among them, heights, water, crossings, flow), and the
-## three draw as many flames. A sculpt's apply returns with its chunks queued and the peer's
-## per-frame step drains them over several frames. A Fire lay is one entry of three parts that
+## three draw as many flames. A sculpt crosses as a "terra" op whose derive lands on the peer
+## over several frames. A Fire lay is one entry of three parts that
 ## crosses as three ops (the fire, the burnt forest, the ash that clears the small plants under
 ## it: the peer's scatter is the host's); putting part of it out is one.
 ##
@@ -33,8 +33,6 @@ const SEED := 4242
 ## The forest covers the map west of this (map X, meters); the river runs east of it.
 const FOREST_EDGE_X := 6.0
 const RIVER: Array[Vector2] = [Vector2(12, -34), Vector2(13, 0), Vector2(14, 34)]
-## Ground and water shapes shared with the carve tests.
-const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 const CRATER := Vector3(-6, 0, 22)
 ## The longest a copy may take to settle, in wall time. Not a frame count: a headless frame
 ## lasts about 7 ms here and on CI alike, while the scatter regenerates on WorkerThreadPool
@@ -81,31 +79,34 @@ func _forest(doc: MapDocument) -> void:
 	doc.biome_density = density
 
 
-## Builds the level with the editor (forest, river, pond, bridge, boulders) and saves it once
-## its scatter has landed, as authoring's save waits for it; false if it never settled. A level
+## Builds the level with the editor on a map with a terrain section (forest, a river carved by the
+## core, bridge, boulders) and saves it once its scatter has landed, as authoring's save waits for
+## it; false if it never settled, and false (the test pending) without the native library. A level
 ## saved early holds rows its own masks would not grow, so a peer regenerating a cell the host
 ## did not regenerate (a stroke's bounds against its dabs) would differ for that reason alone.
 func _make_level() -> bool:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return false
 	# Birch's ground (treecube 1c05fb0): a base whose rules and accents the forest shares.
 	var doc := MapDocument.create_flat(Vector2i(MAP_CELLS, MAP_CELLS), "grass_birch", "probe", SEED)
 	_forest(doc)
-	# The river, planned and carved into the document before the map is built (a map without a
-	# terrain section takes no Water edits).
-	var river := Fixtures.river(doc, RIVER[0], RIVER[-1], 1.6, WaterBody.Depth.WAIST)
-	assert_false(river.is_empty(), "the river is carved")
-	var loader := MapSourceLoader.new(get_tree())
-	loader.separate_props = true
+	var rig := await TerraRig.over(self, doc)
+	assert_not_null(rig, "the map loads with a terrain section")
+	if rig == null:
+		return false
 	var setup := Copy.new()
-	setup.root = await loader.build_async("", doc)
+	setup.root = rig.root
 	setup.doc = doc
-	add_child(setup.root)
-	_editable(setup)
+	setup.editor = rig.editor
+	setup.history = rig.history
 	var e := setup.editor
-	e.water.use_worker = false
 	e.scatter.request_region(Rect2(-doc.extent_m() * 0.5, doc.extent_m()))
-	# The river's wet dressing and surface, as an opened map with water has them.
-	e.water.refresh()
-	e.finish_height_work()
+	var line := PackedVector2Array(RIVER)
+	var river := e.terra.carve_river(line, PackedFloat32Array([1.6]), WaterBody.Depth.WAIST)
+	assert_gt(river, 0, "the river is carved")
+	if not (await _settle(setup, "the river")).settled:
+		return false
 	var bridge := e.crossings.place(Crossing.Kind.PLANK, Vector3(9, 0, 0), Vector3(17, 0, 0))
 	assert_gt(bridge, 0, "a plank bridge spans the river")
 	var boulder := e.species_rule(FOREST, "boulder")
@@ -116,8 +117,7 @@ func _make_level() -> bool:
 	doc.scatter = e.scatter.rows_by_asset()
 	doc.props = e.props.rows_by_asset()
 	assert_eq(MapDocumentIO.write(doc, LEVEL), OK)
-	remove_child(setup.root)
-	setup.root.free()
+	TerraRig.free_all([rig])
 	return settled
 
 
@@ -151,8 +151,10 @@ func _editable(copy: Copy) -> Copy:
 func _busy(copy: Copy) -> bool:
 	var e := copy.editor
 	var water := copy.root.get_node_or_null(AuthoredWater.NODE_NAME) as AuthoredWater
+	var session := copy.root.get_node_or_null(TerraSession.NODE_NAME) as TerraSession
 	return (
 		e.has_height_work()
+		or (session != null and not session.is_ready())
 		or e.scatter.is_regenerating()
 		or e.scatter.is_growing()
 		or e.props.is_growing()
@@ -499,7 +501,7 @@ func test_live_ops_reach_a_peer_identical_to_the_host_and_a_reload() -> void:
 			record_bytes += int(entry.get("bytes", 0))
 		match label:
 			"fire lay":
-				assert_eq(kinds, ["mask", "mask", "surface"], "the fire, the burnt forest, the ash")
+				assert_eq(kinds, ["mask", "mask", "terra"], "the fire, the burnt forest, the ash")
 			"fire put out":
 				assert_eq(kinds, ["mask"], "the fire alone: the ash and snags stay")
 		var started := Time.get_ticks_usec()
@@ -513,10 +515,9 @@ func test_live_ops_reach_a_peer_identical_to_the_host_and_a_reload() -> void:
 		if not settled.settled:
 			return
 		if label.begins_with("sculpt"):
-			assert_true(settled.queued, label + ": the apply returned with its chunks queued")
-			var spread := "chunks, the collision and the settling on frames of their own"
+			# The "terra" op derives on a worker and lands over the frames after its apply.
+			var spread := "the snapping and the collision on frames of their own"
 			assert_gt(settled.trace.size(), 2, "%s: %s" % [label, spread])
-			assert_lt(settled.chunks_max, settled.chunks, label + ": no frame took every chunk")
 			# A budget lets the first chunk or cell of a frame finish past it (one cell of this
 			# raise holds 616 rows and takes 7 ms against a 2.5 ms budget), and a slow frame on a
 			# shared machine adds more, so the worst frame is no fair judge (7.8 ms against a

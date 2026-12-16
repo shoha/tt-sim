@@ -43,8 +43,6 @@ const SOFTEN_TILE := {
 	"icon": "eraser",
 	"tooltip": "Soften or take away what was sculpted, and lower hills, under the brush",
 }
-## Why Terrace or Soften refused a press: a map whose ground is not terrain primitives.
-const TERRA_ONLY := "%s needs a map made with the terrain core"
 
 const TerraceTool := preload("res://utils/terraform/kinds/terrace/terrace_tool.gd")
 

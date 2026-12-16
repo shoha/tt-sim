@@ -606,9 +606,6 @@ func _finish_brush_gesture() -> void:
 		brush.finish_gesture()
 	elif editor:
 		editor.commit_prop_edit()
-	if editor and editor.path_lay != null:
-		# A switch-off path still laying over frames (PathLay) lands whole as its own entry.
-		editor.end_stroke()
 	if editor:
 		# A water edit still in flight records first, so undo takes it back (not the one before);
 		# with the core on its derive stays queued and nothing waits but a trace (finish_water).

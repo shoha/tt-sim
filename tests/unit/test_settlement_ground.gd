@@ -4,7 +4,9 @@ extends GutTest
 ## pure plan (the road along the center line at a width from the setback, door paths joining each
 ## door, plaza discs, the slot budget, refusals for water, slope and buildings, determinism),
 ## SettlementEditor's one-undo Dress with its paint, the plazas of the record (round trip,
-## hostile input, live edit) and the paint reaching a live-edit peer.
+## hostile input, live edit) and the paint reaching a live-edit peer. The paving is painted only on
+## a map with a terrain section (the terrain core's route): those tests need the native library
+## and are pending without it.
 
 ## Every kit procgen ships (the modern town's asphalt, curb paving and concrete plaza included).
 const KITS := Settlement.KIND_NAMES
@@ -14,6 +16,11 @@ const POND_LEVEL := -0.25
 var _map: Node3D = null
 var _doc: MapDocument = null
 var _history: AuthoringHistory = null
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
 
 
 func before_each() -> void:
@@ -40,6 +47,25 @@ func _editor(doc: MapDocument = null, history: AuthoringHistory = null) -> Autho
 	var editor := AuthoringEditor.create(use, root, history if history != null else _history)
 	editor.scatter.attach_document(use)
 	return editor
+
+
+## The editor over `_doc` given a terrain section, where the paving is painted (through the
+## terrain core); null (the test pending) without the native library.
+func _section_editor(doc: MapDocument = null) -> AuthoringEditor:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	var rig := await TerraRig.over(self, doc if doc != null else _doc)
+	_rigs.append(rig)
+	if doc == null:
+		_history = rig.history
+	assert_true(await _settle(), "the load settles")
+	return rig.editor
+
+
+## Frames until every rig's edits have landed.
+func _settle() -> bool:
+	return await TerraRig.settle(get_tree(), _rigs)
 
 
 func _street(editor: AuthoringEditor, preset: int = 3, seed_value: int = 5) -> int:
@@ -92,7 +118,11 @@ func _strokes(result: Dictionary, role: String) -> Array[Dictionary]:
 	return out
 
 
+## The painted surfaces of `doc` as a string to compare; no paint at all reads the same whether the
+## planes are empty or all zero (the terrain core writes zeroed planes where nothing is painted).
 func _paint_state(doc: MapDocument) -> String:
+	if doc.surface_weights.count(0) == doc.surface_weights.size():
+		return ",".join(doc.surface_ids) + "|none"
 	return "%s|%s" % [
 		",".join(doc.surface_ids), doc.surface_weights.compress(FileAccess.COMPRESSION_ZSTD).size()
 	] + str(hash(doc.surface_weights))
@@ -321,33 +351,63 @@ func test_plaza_discs_are_filled_and_refused_in_water() -> void:
 
 
 func test_dress_paints_the_ground_and_one_undo_takes_back_everything() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var street := _street(editor)
+	assert_true(await _settle(), "the street lands")
 	var painted_before := _paint_state(_doc)
+	var ids_before := _doc.surface_ids.duplicate()
 	var undo_before := _history.undo_count()
 	var id := editor.settlements.dress(street, "farming_hamlet")
 	assert_gt(id, 0)
+	assert_true(await _settle(), "the paving lands")
 	assert_eq(_history.undo_count(), undo_before + 1, "Dress is one history entry")
 	assert_ne(_paint_state(_doc), painted_before, "the ground is painted")
 	assert_true(_doc.surface_ids.has("dirt_road_packed"), "the hamlet's road surface took a slot")
-	assert_eq(_doc.surface_ids.size(), 1, "road and door paths share a slot; no plaza, no slot")
+	assert_eq(
+		_doc.surface_ids.size(),
+		ids_before.size() + 1,
+		"road and door paths share a slot; no plaza, no slot"
+	)
 	var summary: Dictionary = editor.settlements.last_ground
 	assert_gt(int(summary["doors"]), 3)
 	assert_eq(_doc.settlements.size(), 1)
 	var painted_after := _paint_state(_doc)
 	_history.undo()
-	assert_eq(_paint_state(_doc), painted_before, "the paint is back to nothing")
+	assert_true(await _settle(), "the undo lands")
+	assert_eq(_paint_state(_doc), painted_before, "the paint is back as it was")
 	assert_eq(_doc.settlements.size(), 0, "and the record with it")
-	assert_eq(_doc.surface_ids.size(), 0, "the slots are given back")
+	assert_eq(_doc.surface_ids, ids_before, "the slot is given back")
 	_history.redo()
+	assert_true(await _settle(), "the redo lands")
 	assert_eq(_paint_state(_doc), painted_after, "redo repaves the same ground")
 	assert_eq(_doc.settlements.size(), 1)
 
 
+## The name of the surface with the most weight at map point `p` of `_doc`, or "".
+func _top_surface_at(p: Vector2) -> String:
+	var sample := _doc.world_to_sample(p).round()
+	var at := _doc.sample_index(int(sample.x), int(sample.y)) * MapDocument.SURFACE_CHANNELS
+	var plane := _doc.sample_count() * MapDocument.SURFACE_CHANNELS
+	var best := 0
+	var name := ""
+	for e in MapDocument.SURFACE_ENTRIES:
+		var weight := _doc.surface_weights[plane + at + e]
+		var slot := _doc.surface_weights[at + e]
+		if weight > best and slot < _doc.surface_ids.size():
+			best = weight
+			name = _doc.surface_ids[slot]
+	return name
+
+
 func test_painted_cells_under_the_road_hold_the_road_surface() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var street := _street(editor)
 	editor.settlements.dress(street, "farming_hamlet")
+	assert_true(await _settle(), "the paving lands")
 	var slot := _doc.surface_ids.find("dirt_road_packed")
 	assert_gte(slot, 0)
 	var center := _doc.world_to_sample(Vector2(0, 0)).round()
@@ -363,32 +423,44 @@ func test_painted_cells_under_the_road_hold_the_road_surface() -> void:
 
 
 func test_a_redress_repaints_the_same_ground_and_a_feel_change_paints_nothing() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var street := _street(editor)
 	var id := editor.settlements.dress(street, "farming_hamlet")
+	assert_true(await _settle(), "the paving lands")
 	var painted := _paint_state(_doc)
 	var laid := _doc.settlement(id).ground.duplicate(true)
 	var entries := _history.undo_count()
 	assert_true(editor.settlements.redress(id))
+	assert_true(await _settle(), "the re-dress lands")
 	assert_eq(_history.undo_count(), entries + 1, "a re-dress is one entry")
 	assert_eq(_paint_state(_doc), painted, "taken back and laid again: byte for byte the same ground")
 	assert_eq(_doc.settlement(id).ground, laid, "the record lists the same strokes")
 	assert_true(editor.settlements.set_feel(id, 0.2, 1.0))
+	assert_true(await _settle(), "the feel change lands")
 	assert_eq(_paint_state(_doc), painted)
 	assert_eq(_history.undo_count(), entries + 2)
 
 
 func test_a_new_character_paves_its_own_ground_in_the_same_entry() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var street := _street(editor)
 	var id := editor.settlements.dress(street, "farming_hamlet")
+	assert_true(await _settle(), "the paving lands")
 	var painted := _paint_state(_doc)
 	var entries := _history.undo_count()
 	assert_true(editor.settlements.set_kit(id, "market_town"))
+	assert_true(await _settle(), "the new paving lands")
 	assert_eq(_history.undo_count(), entries + 1)
 	assert_true(_doc.surface_ids.has("flagstone_sandstone"), "the market town's road")
-	assert_false(_doc.surface_ids.has("dirt_road_packed"), "the hamlet's road was taken back")
+	# The hamlet's coats are taken back; its name stays in the surface table (the terrain core
+	# keeps a name once taken, TerraPaint), so the road's center is checked, not the table.
+	assert_eq(_top_surface_at(Vector2.ZERO), "flagstone_sandstone", "the new road on the center line")
 	_history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_paint_state(_doc), painted)
 	assert_eq(_doc.settlement(id).kit, "farming_hamlet")
 
@@ -408,13 +480,17 @@ func test_dressing_a_map_with_no_free_slot_still_dresses_the_street() -> void:
 
 
 func test_a_plaza_is_added_paved_furnished_and_undone_as_one_entry() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var street := _street(editor)
 	var id := editor.settlements.dress(street, "market_town", 0.7, 1.0)
+	assert_true(await _settle(), "the paving lands")
 	var entries := _history.undo_count()
 	var before := _paint_state(_doc)
 	var placed_before := SettlementPlan.placements(_doc, _doc.settlement(id)).size()
 	assert_true(editor.settlements.add_plaza(id, Vector2(0, 8.123), 5.0))
+	assert_true(await _settle(), "the plaza lands")
 	assert_eq(_history.undo_count(), entries + 1)
 	var record := _doc.settlement(id)
 	assert_eq(record.plazas.size(), 1)
@@ -425,6 +501,7 @@ func test_a_plaza_is_added_paved_furnished_and_undone_as_one_entry() -> void:
 		SettlementPlan.placements(_doc, record).size(), placed_before, "the plaza rules furnish it"
 	)
 	_history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_paint_state(_doc), before)
 	assert_eq(_doc.settlement(id).plazas.size(), 0)
 
@@ -521,37 +598,42 @@ func test_hostile_plazas_skip_the_settlement_with_a_warning() -> void:
 # --- a live-edit peer ----------------------------------------------------------------------------
 
 
-func test_a_peer_receives_the_paint_as_surface_ops_and_ends_with_the_same_ground() -> void:
-	var host := _editor()
+## The peer opens the host's map as a late joiner does (the saved document read back), then takes
+## the Dress entry and its undo as bytes through its LiveEditCodec.Queue.
+func test_a_peer_receives_the_paint_and_ends_with_the_same_ground() -> void:
+	var host := await _section_editor()
+	if host == null:
+		return
 	var street := _street(host)
+	assert_true(await _settle(), "the street lands")
+	var packed := MapDocumentIO.serialize(_doc)
+	assert_eq(packed.error, "")
+	var peer_doc: MapDocument = MapDocumentIO.parse(packed.entries).document
+	var peer := await _section_editor(peer_doc)
 	var entries: Array[Dictionary] = []
 	_history.recorded.connect(func(entry: Dictionary) -> void: entries.append(entry))
-	var peer_doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
-	peer_doc.walls = _doc.walls.duplicate()
-	var peer_history := AuthoringHistory.new()
-	var peer := _editor(peer_doc, peer_history)
+	var queue := LiveEditCodec.Queue.new(peer)
 	host.settlements.dress(street, "farming_hamlet")
+	assert_true(await _settle(), "the host lands")
 	assert_eq(entries.size(), 1)
 	var ops := LiveEditCodec.ops_of(entries[0], host)
 	var kinds: Array[String] = []
 	for op in ops:
 		kinds.append(str(op["kind"]))
-	assert_true(kinds.has("surface"), "the paint crosses as surface ops")
-	assert_eq(kinds[kinds.size() - 1], "settlements", "then the record")
-	for op in ops:
-		var decoded := LiveEditCodec.decode(LiveEditCodec.encode(op), peer_doc)
-		assert_eq(decoded["problem"], "")
-		LiveEditCodec.apply(decoded["op"], peer)
+		assert_eq(queue.push(LiveEditCodec.encode(op)), "", "the peer reads %s" % op["kind"])
+	assert_true(kinds.has("terra"), "the paint crosses as the terrain's edits")
+	assert_true(kinds.has("settlements"), "and the record")
+	assert_true(await TerraRig.settle(get_tree(), _rigs, queue), "the peer lands")
 	assert_eq(peer_doc.surface_ids, _doc.surface_ids)
 	assert_eq(peer_doc.surface_weights, _doc.surface_weights, "the same ground byte for byte")
 	assert_eq(peer_doc.settlements.size(), 1)
-	assert_eq(peer_doc.settlements[0].fingerprint(), _doc.settlements[0].fingerprint())
+	if peer_doc.settlements.size() == 1:
+		assert_eq(peer_doc.settlements[0].fingerprint(), _doc.settlements[0].fingerprint())
 	# And an undo travels back the same way.
 	_history.undo()
-	var undo_ops := LiveEditCodec.ops_of(entries[0], host, true)
-	for op in undo_ops:
-		var decoded := LiveEditCodec.decode(LiveEditCodec.encode(op), peer_doc)
-		assert_eq(decoded["problem"], "")
-		LiveEditCodec.apply(decoded["op"], peer)
-	assert_eq(peer_doc.surface_ids.size(), 0)
+	assert_true(await _settle(), "the host's undo lands")
+	for op in LiveEditCodec.ops_of(entries[0], host, true):
+		assert_eq(queue.push(LiveEditCodec.encode(op)), "")
+	assert_true(await TerraRig.settle(get_tree(), _rigs, queue), "the peer's undo lands")
+	assert_eq(peer_doc.surface_weights, _doc.surface_weights, "the ground back on both")
 	assert_eq(peer_doc.settlements.size(), 0)

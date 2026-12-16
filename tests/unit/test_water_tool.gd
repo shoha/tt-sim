@@ -3,9 +3,9 @@ extends GutTest
 ## The Water tool: the drawn line's capture and smoothing, width clamps per depth class, the pane,
 ## the tool on a dressed map (unavailable, and every Water press refused), and the falls at the
 ## tools on a map loaded with water (Fixtures.tier_fall: the bodies and their carve written
-## directly): tokens land on the lip and in the plunge pool, smoothing a face turns the fall back
-## into a draped sheet, the ribbon preview of an uphill stroke points downhill, the pointer aims at
-## the water surface, and the editor's batch readers answer as their per-point calls. River, Pond
+## directly): tokens land on the lip and in the plunge pool, the ribbon preview of an uphill
+## stroke points downhill, the pointer aims at the water surface, and the editor's batch readers
+## answer as their per-point calls. River, Pond
 ## and erase edits themselves are the terrain core's (test_terra_water_tools and the terra tests).
 
 const DEPTHS: Array[WaterBody.Depth] = [
@@ -216,17 +216,6 @@ func _tier_fall_edited(history: AuthoringHistory = null) -> Array:
 	return [doc, editor, falls[0] if not falls.is_empty() else {}]
 
 
-## The cascade (draped sheet) samples of `doc` within `reach` meters of `at`.
-func _sheets_near(doc: MapDocument, at: Vector2, reach: float) -> int:
-	var count := 0
-	var columns := doc.samples_x()
-	for i: int in WaterMeshBuilder.cascades(doc):
-		var p := doc.sample_to_world(Vector2(i % columns, floori(float(i) / columns)))
-		if p.distance_to(at) <= reach:
-			count += 1
-	return count
-
-
 func test_tokens_land_in_the_plunge_pool_and_on_the_lip() -> void:
 	# Tokens land by a downward ray (WaterSurface.landing_below), so a drop
 	# over a fall lands on the lip, on the face or in the plunge pool exactly where it is
@@ -268,44 +257,6 @@ func test_tokens_land_in_the_plunge_pool_and_on_the_lip() -> void:
 	assert_almost_eq(on_face.y, ground_of.call(face), 0.02, "on the face where it is dropped")
 	assert_gt(on_face.y, lower.level_m, "above the pool")
 	assert_lt(on_face.y, on_lip.y, "below the lip")
-
-
-func test_smoothing_a_fall_s_face_turns_it_back_into_a_draped_sheet() -> void:
-	var made := _tier_fall_edited()
-	var doc: MapDocument = made[0]
-	var editor: AuthoringEditor = made[1]
-	var fall: Dictionary = made[2]
-	var lip: Vector2 = fall.lip
-	var dir: Vector2 = fall.dir
-	var lower: WaterBody = doc.water_bodies[fall.lower_index]
-	var course: PackedVector2Array = WaterGeometry.river_course(lower)[0]
-	var search := WaterFalls.face_search(float(fall.top) - float(fall.bottom), fall.half_width)
-	assert_gte(WaterFalls.steepest_within(doc, course, search), WaterFalls.FALL_FACE_SLOPE)
-	var step := lip + dir * 1.0
-	assert_eq(_sheets_near(doc, step, 1.5), 0, "a fall drapes no sheet over its face")
-	# Smooth the face and the pool below it (Sculpt's Smooth along the course, as the author
-	# would: a stroke across the face alone leaves its own shoulder at the brush's edge, over
-	# the plunge bed) until the step lies below the cliff rule; the bodies do not change, so
-	# the step is still a drop by the levels.
-	assert_true(editor.heights.begin(HeightBrush.SMOOTH, 0.0))
-	var from := lip - dir * 2.0
-	var to := lip + dir * (search + 2.0)
-	for _dab in 30:
-		editor.stroke_dab(Vector3(from.x, 0, from.y), Vector3(to.x, 0, to.y), 3.5, 0.25)
-		editor.flush()
-	assert_true(editor.end_stroke())
-	_settle(editor)
-	assert_lt(
-		WaterFalls.steepest_within(doc, course, search),
-		WaterFalls.FALL_FACE_SLOPE,
-		"the face lies below the cliff rule"
-	)
-	assert_eq(WaterFalls.drops(doc.water_bodies).size(), 1, "still a drop by the levels")
-	assert_true(WaterFalls.falls(doc).is_empty(), "but no fall on this ground")
-	assert_gt(_sheets_near(doc, step, 1.5), 0, "the step drapes a cascade sheet again")
-	assert_true((WaterMeshBuilder.build(doc).falls as Array).is_empty(), "no curtain")
-	var water := editor.map_root.get_node(AuthoredWater.NODE_NAME) as AuthoredWater
-	assert_null(water.get_falls_instance(), "the refreshed surface has no falls node")
 
 
 func test_an_uphill_stroke_previews_its_flow_downhill() -> void:

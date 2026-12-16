@@ -65,9 +65,12 @@ func _with_scene(add: Callable) -> void:
 	stand_in.free()
 
 
-## A flat authored level of `cells` a side played on the table, with its live edits started.
-func _play(cells: int = MAP_CELLS) -> void:
+## A flat authored level of `cells` a side played on the table, with its live edits started; with
+## `section` the level has a terrain section, as a new map has (the ground tools run on the core).
+func _play(cells: int = MAP_CELLS, section := false) -> void:
 	var doc := MapDocument.create_flat(Vector2i(cells, cells), "grass", "gm", 5)
+	if section:
+		assert_true(TerraBridge.seed_new_map(doc), "the level has a terrain section")
 	assert_eq(MapDocumentIO.write(doc, Paths.get_level_map_document_path(FOLDER)), OK)
 	var level := LevelData.new()
 	level.level_name = FOLDER
@@ -281,7 +284,10 @@ func test_a_pick_arms_the_board_brush_and_esc_or_the_tile_puts_it_away() -> void
 
 
 func test_a_live_raise_undoes_through_the_live_history_and_regrounds_a_token() -> void:
-	await _play()
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	await _play(MAP_CELLS, true)
 	var token := AvatarTokenFactory.create(RECIPE, "Scout")
 	_with_scene(func() -> void: _game_map.drag_and_drop_node.add_child(token))
 	token.rigid_body.global_position = RAISE_AT + Vector3(0.0, 3.0, 0.0)
@@ -578,7 +584,10 @@ func test_a_preset_arms_the_board_and_a_map_without_a_bridge_refuses_collapse() 
 
 
 func test_a_quick_click_in_play_shows_on_the_board() -> void:
-	await _play()
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	await _play(MAP_CELLS, true)
 	_events.pick(SculptTool.ID)
 	var brush := _game_map.get_brush_tool()
 	brush.set_radius(BrushTool.DEFAULT_RADIUS)

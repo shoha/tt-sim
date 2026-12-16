@@ -253,7 +253,6 @@ func test_switch_on_routes_refuse_until_their_cards_land() -> void:
 	assert_true(e.begin_height_stroke(HeightBrush.RAISE))
 	assert_eq(e.terra.last_refusal, "")
 	assert_true(e.terra.is_stroking(), "the core's stroke")
-	assert_false(e.heights.is_sculpting(), "never today's stroke on a primitives map")
 	e.cancel_stroke()
 	# Paint is on primitives: its stroke is TerraPaint's coat.
 	assert_true(e.begin_surface_stroke("dirt", false))

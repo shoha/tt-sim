@@ -5,13 +5,17 @@ extends GutTest
 ## stood, the ash), one undo puts every layer back and redo brings it again; a lay over a
 ## meadow leaves the meadow's biome alone; putting fire out is one plain entry that keeps the
 ## ash and the snags; ash refused (every paint slot holds paint) still lays the fire; a
-## canceled stroke leaves nothing. Uses the built-in palette (v7: burnt forest and ash).
+## canceled stroke leaves nothing. Uses the built-in palette (v7: burnt forest and ash). The maps
+## have a terrain section (the ash is a paint coat of the terrain core), so the editor tests need
+## the native library and are pending without it; a map without one gets no ash.
 
 const FOREST := "temperate_forest_summer_s1"
 const MEADOW := "grassland_meadow_summer_s1"
 ## The forest is painted over x < 0, the meadow over x > 0 (world meters).
 const FOREST_AT := Vector3(-5, 0, 0)
 const MEADOW_AT := Vector3(5, 0, 0)
+
+var _rigs: Array[TerraRig] = []
 
 
 ## Two biomes, their accents, the burnt forest and ash: the index ground draws every
@@ -20,16 +24,39 @@ func _no_layer_warnings() -> void:
 	assert_engine_error(0, "every ground surface and accent drawn")
 
 
-func _editor() -> AuthoringEditor:
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
+
+
+## The forest and the meadow on a map with a terrain section (the ash is painted through the
+## terrain core); `surfaces` fills its surface table first. Null (the test pending) without the
+## native library.
+func _editor(surfaces := PackedStringArray()) -> AuthoringEditor:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
 	# Birch's ground: a base whose rules and accents the forest shares.
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11)
-	var root := MapSourceLoader.create_authored_root(doc)
-	MapSourceLoader.add_fire_field(root, doc)
-	add_child_autofree(root)
-	var editor := AuthoringEditor.create(doc, root, AuthoringHistory.new())
+	if not surfaces.is_empty():
+		TerraBridge.seed_new_map(doc)
+		(doc.terra as TerraDoc).surfaces = surfaces
+	var editor := await _rig(doc)
 	_paint_biome(editor, FOREST, Vector3(-8, 0, -4), Vector3(-2, 0, 4))
 	_paint_biome(editor, MEADOW, Vector3(2, 0, -4), Vector3(8, 0, 4))
 	return editor
+
+
+## `doc` loaded with a terrain section, settled; its editor.
+func _rig(doc: MapDocument) -> AuthoringEditor:
+	var rig := await TerraRig.over(self, doc)
+	_rigs.append(rig)
+	assert_true(await _landed(), "the load settles")
+	return rig.editor
+
+
+## Frames until the edits (the ash's coats among them) have landed.
+func _landed() -> bool:
+	return await TerraRig.settle(get_tree(), _rigs)
 
 
 func _paint_biome(editor: AuthoringEditor, biome: String, from: Vector3, to: Vector3) -> void:
@@ -61,24 +88,32 @@ func _biome_at(editor: AuthoringEditor, world: Vector3) -> String:
 	return doc.biome_ids[slot - 1] if slot > 0 else ""
 
 
+## Every layer a lay writes; painted planes with no paint read as empty whether they are empty or
+## all zero (the terrain core writes zeroed planes where nothing is painted).
 func _layers(doc: MapDocument) -> Array:
+	var weights := doc.surface_weights.duplicate()
+	if weights.count(0) == weights.size():
+		weights = PackedByteArray()
 	return [
 		doc.fire_mask.duplicate(),
 		doc.biome_slots.duplicate(),
 		doc.biome_density.duplicate(),
 		doc.surface_ids.duplicate(),
-		doc.surface_weights.duplicate(),
+		weights,
 	]
 
 
 func test_a_lay_is_one_entry_of_three_strokes_and_one_undo_takes_it_back() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	var doc := editor.document
 	var burnt := FireSweep.burnt_biome(editor.palette_root)
 	assert_ne(burnt, "", "the palette has the burnt forest")
 	var before := _layers(doc)
 	var count := editor.history.undo_count()
 	assert_true(_lay(editor, FOREST_AT, MEADOW_AT))
+	assert_true(await _landed(), "the lay lands")
 	assert_eq(editor.history.undo_count(), count + 1, "one entry")
 	var entry: Dictionary = editor.history.get("_undo").back()
 	assert_eq(entry.label, FireEditor.LAY_LABEL)
@@ -91,15 +126,20 @@ func test_a_lay_is_one_entry_of_three_strokes_and_one_undo_takes_it_back() -> vo
 	assert_gt(ash, -1, "ash laid")
 	var after := _layers(doc)
 	assert_eq(editor.history.undo(), FireEditor.LAY_LABEL)
+	assert_true(await _landed(), "the undo lands")
 	assert_eq(_layers(doc), before, "one undo restores every layer")
 	editor.history.redo()
+	assert_true(await _landed(), "the redo lands")
 	assert_eq(_layers(doc), after, "redo lays it all again")
 	_no_layer_warnings()
 
 
 func test_a_lay_over_a_meadow_only_is_fire_and_ash() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	assert_true(_lay(editor, MEADOW_AT, MEADOW_AT + Vector3(1, 0, 0)))
+	assert_true(await _landed(), "the lay lands")
 	var entry: Dictionary = editor.history.get("_undo").back()
 	assert_eq((entry.parts as Array).size(), 2, "no forest to burn")
 	assert_eq(_biome_at(editor, MEADOW_AT), MEADOW)
@@ -107,14 +147,19 @@ func test_a_lay_over_a_meadow_only_is_fire_and_ash() -> void:
 
 
 func test_putting_fire_out_keeps_the_ash_and_the_snags() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	var doc := editor.document
 	assert_true(_lay(editor, FOREST_AT, MEADOW_AT))
+	assert_true(await _landed(), "the lay lands")
+	assert_true("ash" in doc.surface_ids, "ash laid")
 	var slots := doc.biome_slots.duplicate()
 	var density := doc.biome_density.duplicate()
 	var weights := doc.surface_weights.duplicate()
 	var hot := _fire_at(editor, FOREST_AT)
 	assert_true(_lay(editor, FOREST_AT, FOREST_AT, true))
+	assert_true(await _landed(), "the put-out lands")
 	var entry: Dictionary = editor.history.get("_undo").back()
 	assert_eq(entry.label, FireEditor.PUT_OUT_LABEL)
 	assert_false(entry.has("parts"), "a plain entry")
@@ -129,24 +174,21 @@ func test_putting_fire_out_keeps_the_ash_and_the_snags() -> void:
 
 
 func test_ash_refused_still_lays_the_fire() -> void:
-	var editor := _editor()
-	var doc := editor.document
-	# Every paint slot (64) taken: the palette's surfaces but ash, then names it does not have
-	# (listed and painted, drawn as nothing).
-	var names: Array = []
-	for surface in PaletteLibrary.surfaces(editor.palette_root):
-		if not surface in ["ash", "dirt_peat"]:
+	# Every surface slot taken: the palette's surfaces but ash, then names it does not have
+	# (listed, drawn as nothing).
+	var names := PackedStringArray()
+	for surface in PaletteLibrary.surfaces(PaletteLibrary.DEFAULT_ROOT):
+		if not surface in ["ash", "dirt_peat"] and names.size() < TerraDoc.MAX_SURFACES:
 			names.append(surface)
-	while names.size() < MapDocument.PAINT_SURFACE_LIMIT:
+	while names.size() < TerraDoc.MAX_SURFACES:
 		names.append("filler_%d" % names.size())
-	doc.surface_ids = PackedStringArray(names)
-	var weights := PackedByteArray()
-	weights.resize(doc.sample_count() * MapDocument.SURFACE_BYTES)
-	doc.surface_weights = weights
-	for slot in names.size():
-		doc.set_surface_weight(slot, slot, 40)
-	assert_ne(editor.surface_refusal("ash"), "", "every slot holds paint")
+	var editor := await _editor(names)
+	if editor == null:
+		return
+	var doc := editor.document
+	assert_ne(editor.surface_refusal("ash"), "", "the surface table is full")
 	assert_true(_lay(editor, FOREST_AT, MEADOW_AT))
+	assert_true(await _landed(), "the lay lands")
 	var entry: Dictionary = editor.history.get("_undo").back()
 	assert_eq((entry.parts as Array).size(), 2, "fire and burnt forest, no ash")
 	assert_gt(_fire_at(editor, MEADOW_AT), 200, "the fire is laid")
@@ -155,7 +197,9 @@ func test_ash_refused_still_lays_the_fire() -> void:
 
 
 func test_a_canceled_stroke_leaves_nothing() -> void:
-	var editor := _editor()
+	var editor := await _editor()
+	if editor == null:
+		return
 	var doc := editor.document
 	var count := editor.history.undo_count()
 	assert_true(editor.begin_fire_stroke(1.0, false))
@@ -187,6 +231,7 @@ func _count(editor: AuthoringEditor, from: Vector2, to: Vector2, radius: float) 
 
 
 func _settle(editor: AuthoringEditor) -> void:
+	assert_true(await _landed(), "the edits land")
 	var frames := 0
 	while editor.scatter.is_regenerating() and frames < 600:
 		await get_tree().process_frame
@@ -195,17 +240,11 @@ func _settle(editor: AuthoringEditor) -> void:
 
 
 func test_a_lay_burns_away_the_plants_under_it_and_undo_brings_them_back() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 11)
-	var root := MapSourceLoader.create_authored_root(doc)
-	var scatter := AuthoredScatter.create()
-	scatter.name = MapSourceLoader.SCATTER_NODE
-	scatter.budget = 1_000_000_000
-	scatter.grow_seconds = 0.0
-	root.add_child(scatter)
-	MapSourceLoader.add_fire_field(root, doc)
-	add_child_autofree(root)
-	var editor := AuthoringEditor.create(doc, root, AuthoringHistory.new())
-	editor.scatter.attach_document(doc)
+	var editor := await _rig(doc)
 	_paint_biome(editor, MEADOW, Vector3(-8, 0, -6), Vector3(8, 0, 6))
 	await _settle(editor)
 	var from := Vector2(-5, 0)

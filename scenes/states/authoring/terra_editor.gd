@@ -69,10 +69,10 @@ const CHECKED: Array[String] = ["H2", "WL", "CT", "falls", "walls", "water"]
 ## Longest finish_work() waits for a derive (microseconds) before it gives up and warns.
 const FINISH_TIMEOUT_USEC := 10000000
 
-## Tests only: true lets a map without a terrain section take the document-editing routes, so the
-## tests of that code (HeightStroke, SurfaceStroke and the systems they drive) keep
-## running while the code exists. The GUT pre-run hook sets it for every script; the refusal's own
-## tests clear it. The game never sets it, and it goes with those routes.
+## Tests only: true lets a map without a terrain section past refusal(). No ground or water tool
+## edits the document of such a map (on it they find no core and change nothing), so the flag only
+## lets a test reach the presses that read refusal() without a section. The GUT pre-run hook sets it
+## for every script; the refusal's own tests clear it. The game never sets it.
 static var sectionless_edits_for_tests := false
 
 ## Why the last refused route refused, or "".
@@ -263,11 +263,11 @@ func begin_wall_edit() -> bool:
 	return begin_wall() if active() else true
 
 
-## Before a ground tool's edit begins (WallEditor's edits, the Paint press; the sculpt, river and
-## pond presses once their cards land): today's editors edit the ground as it has landed, so the
-## height work is finished first (AuthoringEditor.finish_height_work); while active() nothing
+## Before a ground tool's edit begins (WallEditor's edits, the Paint press): while active() nothing
 ## waits, since the derives and landings in flight stay queued and this gesture's edits derive and
-## land after them, in order (see the header).
+## land after them, in order (see the header). On a map whose ground is not the core's (a wall
+## without a pad on a map without a terrain section) the height work is finished first
+## (AuthoringEditor.finish_height_work), so the edit reads the ground as it has landed.
 func prepare_gesture() -> void:
 	# A sculpt release whose end is deferred, and a pond or erase release still tracing, open their
 	# gestures first (a press inside the new pond finds it).
@@ -329,10 +329,10 @@ func cancel_stroke() -> void:
 
 ## Sculpt (card terraform-p2-sculpt, TerraSculpt): a stroke of Sculpt op `op` (HeightBrush's, or
 ## TerraSculpt.TERRACE / SOFTEN) toward world height `target_y`. False with last_refusal set when
-## refused.
+## refused, and false where the ground is not the core's (no session).
 func begin_sculpt(op: int, target_y: float) -> bool:
 	last_refusal = ""
-	return sculpt.begin(op, target_y)
+	return active() and sculpt.begin(op, target_y)
 
 
 ## Paint (card terraform-p2-paint-path, TerraPaint): why `surface` cannot be painted now, or ""

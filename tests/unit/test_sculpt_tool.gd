@@ -311,32 +311,40 @@ func test_tier_face_is_rock_at_the_default_spacing() -> void:
 	assert_almost_eq(top.y, 1.0, EPSILON, "a flat top")
 
 
+## The stroke runs on the terrain core: the map has a terrain section, and the test needs the
+## native library (pending without it).
 func test_an_editor_tier_stroke_is_one_undoable_step_on_a_whole_tier() -> void:
-	var map := Node3D.new()
-	map.name = "LevelMap"
-	add_child_autofree(map)
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _doc()
-	map.add_child(AuthoredTerrain.create(doc))
-	var history := AuthoringHistory.new()
-	var editor := AuthoringEditor.create(doc, map, history)
+	var rig := await TerraRig.over(self, doc)
+	var editor := rig.editor
+	var history := rig.history
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
 	var start := doc.heights.duplicate()
 	var target := editor.tier_target(Vector3.ZERO, 4.0, false)
 	assert_eq(int(target.level), 1, "the first stroke on flat ground is tier 1")
 	assert_true(editor.begin_height_stroke(HeightBrush.TIER, float(target.y)))
-	editor.stroke_dab(Vector3(-3, 0, 0), Vector3(3, 0, 0), 4.0, 0.05)
-	editor.flush()
+	for _frame in 20:
+		editor.stroke_dab(Vector3(-3, 0, 0), Vector3(3, 0, 0), 4.0, 0.05)
+		editor.flush()
 	assert_true(editor.end_stroke())
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the stroke lands")
 	var built := doc.heights.duplicate()
-	assert_eq(_height(doc, Vector2.ZERO), _f32(doc.tier_height_m))
+	assert_almost_eq(_height(doc, Vector2.ZERO), _f32(doc.tier_height_m), 0.01, "on the tier")
 	assert_eq(history.undo_count(), 1)
 	# On the new top, a small brush steps up; at its edge it extends the level.
 	assert_eq(int(editor.tier_target(Vector3(0, 0, 0), 1.0, false).level), 2)
 	assert_eq(int(editor.tier_target(Vector3(5, 0, 0), 2.5, false).level), 1, "extend")
 	assert_eq(int(editor.tier_target(Vector3(0, 0, 0), 1.0, true).level), 0, "Ctrl steps down")
 	history.undo()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the undo lands")
 	assert_true(doc.heights == start, "undo")
 	history.redo()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the redo lands")
 	assert_true(doc.heights == built, "redo")
+	rig.root.free()
 
 
 # --- The tool's input rules ----------------------------------------------------------

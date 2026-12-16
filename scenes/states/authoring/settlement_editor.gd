@@ -10,14 +10,14 @@ extends RefCounted
 ##
 ## Ground (villages phases 2 and 3). A Dress, a re-dress, a change of character, `pave` and
 ## `add_plaza` also paint the kit's road, door paths and plaza into the map's painted surfaces
-## (SettlementGround plans, SettlementPaint writes through SurfaceStroke), and the record keeps the
-## strokes it laid (`Settlement.ground`). The paint and the record change are ONE history group, so
-## a single undo takes back the dressing and its ground, and a peer receives the paint as ordinary
-## `surface` ops and the record as a `settlements` op. A re-dress, a change of character and `pave`
-## first take back the record's own strokes (SettlementUnpaint) and then lay the new plan, so the
-## road follows street edits made since; Clear takes the record's strokes back with the record.
-## Paint the author laid by hand is never named by the record and so is left alone. A feel change
-## paints nothing.
+## (SettlementGround plans, SettlementPaint lays them as the terrain core's paint coats), and the
+## record keeps the strokes it laid (`Settlement.ground`). The paint and the record change are ONE
+## history group, so a single undo takes back the dressing and its ground, and a peer receives the
+## paint as a `terra` op and the record as a `settlements` op. A re-dress, a change of character and
+## `pave` first take back the record's own coats (SettlementPaint.unlay) and then lay the new plan,
+## so the road follows street edits made since; Clear takes the record's strokes back with the
+## record. Paint the author laid by hand is never named by the record and so is left alone. A feel
+## change paints nothing.
 ##
 ## Bridges (villages phase 3, topic bridges). A Dress, a re-dress, a change of character and `pave`
 ## also lay a crossing over each stretch of water the street runs through (VillageBridges plans,
@@ -504,7 +504,7 @@ func _override(settlement_id: int, label: String, change: Callable) -> bool:
 
 
 ## Removes settlement `settlement_id` (and with it every furnishing and the paint its Dress laid,
-## SettlementUnpaint) as one history entry; ground painted by hand stays.
+## SettlementPaint.unlay) as one history entry; ground painted by hand stays.
 func clear(settlement_id: int) -> bool:
 	if not _editor().presses.is_running():
 		return _editor().presses.run(clear.bind(settlement_id), true)
@@ -694,8 +694,6 @@ func _replace(
 	var strokes: Array[Dictionary] = []
 	# An edit made inside a group of its own caller's (move_plaza between villages) joins it.
 	var owns_group := not e.history.is_grouping()
-	# (Asked before the group below opens: a press inside a caller's group runs whole.)
-	var spreading := owns_group and not e.terra.active() and e.presses.can_spread()
 	if laying:
 		_settle()
 		if owns_group:
@@ -756,15 +754,8 @@ func _replace(
 		return changed.id
 	last_ground["bridge_plan_ms"] = bridge_plan_ms
 	last_ground["strokes"] = strokes.size()
-	var record := _record.bind(changed, label, after, bridge_plan, owns_group)
-	if spreading:
-		# Card noblock6: the paint on the next frame, the record on the one after (GroundPresses
-		# .then), each in this group, closed between them; the same map and history as at once.
-		var parts := e.history.take_group()
-		e.presses.then(_paint_later.bind(parts, strokes, record))
-		return changed.id
 	_paint(strokes)
-	record.call()
+	_record(changed, label, after, bridge_plan, owns_group)
 	return changed.id
 
 
@@ -773,19 +764,6 @@ func _paint(strokes: Array[Dictionary]) -> void:
 	var painting := Time.get_ticks_usec()
 	last_ground["entries"] = SettlementPaint.lay(_editor(), strokes)
 	last_ground["paint_ms"] = (Time.get_ticks_usec() - painting) / 1000.0
-
-
-## A spread Dress's second frame: the paving into the reopened group, then the record next frame.
-func _paint_later(parts: Array, strokes: Array[Dictionary], record: Callable) -> void:
-	var e := _editor()
-	e.history.reopen_group(parts)
-	_paint(strokes)
-	var painted := e.history.take_group()
-	e.presses.then(
-		func() -> void:
-			e.history.reopen_group(painted)
-			record.call()
-	)
 
 
 ## The end of a laying _replace: the bridges, the record (_change), the held ground released for
@@ -806,8 +784,7 @@ func _record(
 	_change(label, after, [])
 	last_ground["change_ms"] = (Time.get_ticks_usec() - t) / 1000.0
 	# The paving's ground update (with the bridges' approaches) is drawn on the next frame, once
-	# (card noblock5: 13 to 45 ms of the dress's frame on the 320 ft hilltop). After _change, whose
-	# settle (the core off) would draw it at once.
+	# (13 to 45 ms of the dress's frame on the 320 ft hilltop when drawn at once).
 	t = Time.get_ticks_usec()
 	e.release_ground(true)
 	last_ground["release_ms"] = (Time.get_ticks_usec() - t) / 1000.0

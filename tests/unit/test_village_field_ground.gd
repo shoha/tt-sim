@@ -63,10 +63,19 @@ func _sampler() -> Callable:
 	)
 
 
+## The paint goes through the terrain core: the map has a terrain section, and the test needs the
+## native library (pending without it).
 func test_the_paint_lands_under_the_ring_not_mirrored() -> void:
-	var editor := _editor()
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var rig := await TerraRig.over(self, _doc)
+	var editor := rig.editor
 	var id := _hamlet(editor)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the village lands")
 	assert_true(editor.settlements.add_field(id, AT, RADIUS, "crops"))
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the field lands")
+	rig.root.free()
 	var field := _doc.settlement(id).fields[0]
 	var surfaces := VillageFields.surfaces_of(field, _doc.settlement(id).seed_value)
 	var inside: Array[Vector2] = [

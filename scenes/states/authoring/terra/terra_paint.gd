@@ -50,6 +50,10 @@ var _id := -1
 var _pending := PackedFloat32Array()
 var _rect := Rect2i()
 var _label := ""
+## Every surface name the table has held at a regrow: an undo that takes a name out of the table
+## (a fire's ash, a village's paving) lands on a table without it, and the plants that surface
+## cleared must still grow back.
+var _held_names := PackedStringArray()
 
 
 static func create(editor: AuthoringEditor, terra: TerraEditor) -> TerraPaint:
@@ -375,14 +379,18 @@ func land_held(rect: Rect2i, block: PackedByteArray) -> bool:
 	return true
 
 
-## Requests the scatter over document rect `rect` when a surface of the table changes what grows
-## (AuthoringEditor._request_paint_rect's reach: the painted edge warp and the path fringe).
+## Requests the scatter over document rect `rect` when a surface the table holds or has held
+## changes what grows (AuthoringEditor._request_paint_rect's reach: the painted edge warp and the
+## path fringe).
 func _regrow(rect: Rect2i) -> void:
 	var e := _editor()
 	var s := _terra().session()
 	if e == null or s == null or not rect.has_area() or not is_instance_valid(e.scatter):
 		return
-	var diff := {"ids_before": s.terra.surfaces, "ids_after": PackedStringArray()}
+	for name in s.terra.surfaces:
+		if not name in _held_names:
+			_held_names.append(name)
+	var diff := {"ids_before": _held_names, "ids_after": PackedStringArray()}
 	if not SurfaceStroke.changes_plants(diff, PaletteLibrary.surfaces(e.palette_root)):
 		return
 	var doc := e.document
