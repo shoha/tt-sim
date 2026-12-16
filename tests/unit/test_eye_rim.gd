@@ -1,6 +1,6 @@
 extends GutTest
 
-## EyeRim: the eye view's hedgerows and copses past the map edge (card eyeedge).
+## EyeRim: the eye view's hedgerows and copses past the map edge.
 
 const HALF := Vector2(38.1, 38.1)
 const BIOME := "grassland_meadow_summer_s1"

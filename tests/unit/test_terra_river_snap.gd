@@ -13,9 +13,9 @@ const HW := 1.4
 ## The look-ahead's longest reach (native SNAP_AHEAD_MAX_M) and the brink's drop under the top.
 const AHEAD_MAX := 2.5
 const BRINK_DROP := 0.1
-## Card river-gap: the c film's walk (river-snap3's, snap 15) cut to four held sends at its start.
+## The c film's walk cut to four held sends at its start.
 const START_FIXTURE := "res://tests/fixtures/held_start_walk.bin"
-## Card river-wedge2: the same walk's held sends 23..27, the pen nearing the ledge before its fall.
+## The same walk's held sends 23..27, the pen nearing the ledge before its fall.
 const WEDGE_FIXTURE := "res://tests/fixtures/held_wedge_walk.bin"
 ## Past the tip, the round end's rim: the half width (HW) plus native GAP_SHOULDER_M (1.5 m).
 const AHEAD_CLEAR_M := 2.9
@@ -136,12 +136,12 @@ func test_the_edge_brink_never_moves_while_held() -> void:
 	assert_almost_eq(_ground(b), float(first["top"]) - BRINK_DROP, 0.03, "B stands on the edge line")
 
 
-## Card river-gap (board 220): the c film's start, the pen pressed on the upper tier strip's rim and
-## walking down the slope into the 2 m trough between the two strips (sends 4, 10, 16, 24 of the
-## film's walk; the line a stub shorter than its half width). The closing bridges the trough at the
-## source's level, so the round end past the tip is an ordinary river end: no water stands over dry
-## ground more than 0.3 m under it (before the fix 4 to 20 such edges per send, up to 1.37 m: the
-## source's water over the bare slope, drawn as a white curtain into the trough).
+## The c film's start, the pen pressed on the upper tier strip's rim and walking down the slope
+## into the 2 m trough between the two strips (sends 4, 10, 16, 24 of the film's walk; the line a
+## stub shorter than its half width). The closing bridges the trough at the source's level, so the
+## round end past the tip is an ordinary river end: no water stands over dry ground more than
+## 0.3 m under it (without the bridge, 4 to 20 such edges per send, up to 1.37 m: the source's
+## water over the bare slope, drawn as a white curtain into the trough).
 func test_the_start_beside_a_narrow_trough_leaves_no_open_water_edge() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -159,11 +159,11 @@ func test_the_start_beside_a_narrow_trough_leaves_no_open_water_edge() -> void:
 		assert_eq(open.x, 0.0, "send %d: open edges (worst %.2f m)" % [i, open.y])
 
 
-## Card river-wedge2: the c film's held sends 23..27, the pen 3.5 m short of the ledge's face and no
-## fall record yet. The carve builds no ground ahead of the river's tip: past the round end's rim
-## (a half width plus GAP_SHOULDER_M, 2.9 m) no sample stands over its uncarved ground. Before the
-## fix the end's bank fill fanned out down the face, +0.1 m a send (0.47 m by send 27), and
-## the painted ground shaded it as a dark wedge until the fall's carve arrived.
+## The c film's held sends 23..27, the pen 3.5 m short of the ledge's face and no fall record
+## yet. The carve builds no ground ahead of the river's tip: past the round end's rim (a half
+## width plus GAP_SHOULDER_M, 2.9 m) no sample stands over its uncarved ground. Otherwise the end's
+## bank fill fans out down the face, +0.1 m a send (0.47 m by send 27), and the painted ground
+## shades it as a dark wedge until the fall's carve arrives.
 func test_the_carve_raises_no_ground_ahead_of_the_tip() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

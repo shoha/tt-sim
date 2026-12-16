@@ -1,14 +1,13 @@
 extends GutTest
-## The other tools' presses and the saves never wait for the ground (card terraform-p2-noblock2;
-## docs/systems/terraform.md "The editor"): over the corpus map (TerraRig) with the switch on, a
-## structure, a crossing, a settlement, a fire laid and a fire put out, each pressed while a
-## river's derive and landing are still in flight, return without finishing any work (the editor
-## still has height work, TerraEditor.waits unchanged), and once everything lands the map equals
-## the one where the work was finished first and the press made after (GroundPresses queues the
-## presses that read the ground, structures too since card noblock3; the rest need nothing
-## landed). A save's settle
-## (GroundPresses.settle_async) lets the work land over frames: a save taken
-## mid-derive writes the same document as one taken after finish_height_work().
+## The other tools' presses and the saves never wait for the ground (docs/systems/terraform.md
+## "The editor"): over the corpus map (TerraRig) with the switch on, a structure, a crossing, a
+## settlement, a fire laid and a fire put out, each pressed while a river's derive and landing are
+## still in flight, return without finishing any work (the editor still has height work,
+## TerraEditor.waits unchanged), and once everything lands the map equals the one where the work
+## was finished first and the press made after (GroundPresses queues the presses that read the
+## ground, structures too; the rest need nothing landed). A save's settle
+## (GroundPresses.settle_async) lets the work land over frames: a save taken mid-derive writes the
+## same document as one taken after finish_height_work().
 
 const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
 const OVER_RISE := [Vector2(9, 41), Vector2(15, 40), Vector2(21, 40), Vector2(27, 40.5)]
@@ -136,7 +135,7 @@ func _check_press(kind: String) -> void:
 	assert_eq(drift, [] as Array[String], "the fingerprints")
 
 
-## A structure press waits too (card noblock3): it runs once the ground lands, and its build reads
+## A structure press waits too: it runs once the ground lands, and its build reads
 ## a snapshot of the ground no landing writes (StructureGeometry.ground_snapshot).
 func test_structure_press_waits_for_nothing() -> void:
 	await _check_press("structure")

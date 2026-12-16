@@ -287,7 +287,7 @@ func test_a_spread_release_drains_within_the_frames_allowed() -> void:
 
 ## A released stroke's record is filled at once while a water edit still lands, and its water
 ## refresh (the dressing, then the rock keeping or the regeneration) waits until that landing is
-## done instead of landing it whole in the frame (HeightEditor._fill_record; card perf-held-river).
+## done instead of landing it whole in the frame (HeightEditor._fill_record).
 func test_a_release_record_fills_while_the_water_lands() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

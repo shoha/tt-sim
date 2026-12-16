@@ -1,6 +1,6 @@
 extends GutTest
 
-## The New map dialog's biome picker with content libraries (step S4): core's biomes keep their
+## The New map dialog's biome picker with content libraries: core's biomes keep their
 ## field, every other library that supplies a biome gets a field of its own headed by its name
 ## (alphabetical, its default biome first), one pick spans all the fields, and the dialog is
 ## unchanged while core is the only library.

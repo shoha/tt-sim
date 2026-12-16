@@ -1,12 +1,11 @@
 extends GutTest
 
-## The data the Painted shader's edge rules read from the water field (cards painter-water-mouths
-## and painter-water-shoreline). The marks (WaterFieldMarks: the film and bank shares that replace
-## the old enum): in range, deterministic, an update equal to a build, the mesh carrying them the
-## same on both paths. And the one shoreline: `WaterField.shore` is the distance to the waterline
-## of all the water together, so it has no shore across a mouth, a join or a crossing (the lap
-## reads nothing else there), it never steps between neighbors, and it is the same after an
-## update as after a build.
+## The data the Painted shader's edge rules read from the water field. The marks
+## (WaterFieldMarks: the film and bank shares): in range, deterministic, an update equal to a
+## build, the mesh carrying them the same on both paths. And the one shoreline: `WaterField.shore`
+## is the distance to the waterline of all the water together, so it has no shore across a mouth,
+## a join or a crossing (the lap reads nothing else there), it never steps between neighbors, and
+## it is the same after an update as after a build.
 
 const FIXTURE := "res://tests/fixtures/water_field_canonical.ttmap"
 const Corpus := preload("res://tests/unit/water_corpus_cases.gd")
@@ -130,9 +129,9 @@ func test_the_shore_distance_is_continuous_in_range_and_deterministic() -> void:
 		# A true distance changes by at most a sample's step between neighbors. The pass measures
 		# each sample to the crossing (and the contour piece) of its NEAREST BOUNDARY SAMPLE only,
 		# and where two boundary samples tie it can take the one whose crossing lies further: the
-		# distance then reads up to 0.18 m long on the second row from a bank (measured 2026-11-20:
-		# steps of 0.33 m on corpus "flat" and 0.43 m on "steps" between neighbors 0.25 m apart,
-		# 71 and 23 pairs, at notches of the bank). Two steps is what holds today; one step is the
+		# distance then reads up to 0.18 m long on the second row from a bank (measured: steps of
+		# 0.33 m on corpus "flat" and 0.43 m on "steps" between neighbors 0.25 m apart, 71 and 23
+		# pairs, at notches of the bank). Two steps is what holds; one step is the
 		# target once the pass compares the crossings of every boundary sample round the nearest
 		# (a native change: docs/systems/water_field.md "Marks and the one shoreline").
 		assert_lt(near_jump, f.step.x * 2.0, "%s: two steps at most in the exact range" % map)

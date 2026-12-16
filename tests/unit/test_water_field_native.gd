@@ -1,7 +1,7 @@
 extends GutTest
 
-## The native passes of the water field (WaterFieldNative, native/src/water_field.cpp; card
-## painter-water-latency) against the GDScript they port, bit for bit, on the canonical map
+## The native passes of the water field (WaterFieldNative, native/src/water_field.cpp)
+## against the GDScript they port, bit for bit, on the canonical map
 ## (tests/fixtures/water_field_canonical.ttmap): a full build, a native update of several kinds of
 ## edit against a GDScript full build, and RiverProfile.field's raster with and without a clip.
 ## Pending without the library; its absence is the GDScript path test_water_field checks.
@@ -153,9 +153,9 @@ func test_the_native_raster_equals_the_gdscript_raster() -> void:
 
 
 func test_the_native_seam_pass_equals_the_gdscript_and_the_rule() -> void:
-	# Card painter-water-editcost: a grid of coordinates of both signs and jumps of every size
-	# inside three overlapping areas (none outside, as the strokes write them), over the whole grid
-	# and over dirty rects at the grid's edges and inside it.
+	# A grid of coordinates of both signs and jumps of every size inside three overlapping areas
+	# (none outside, as the strokes write them), over the whole grid and over dirty rects at the
+	# grid's edges and inside it.
 	if _skip_without_library():
 		return
 	var size := Vector2i(41, 33)

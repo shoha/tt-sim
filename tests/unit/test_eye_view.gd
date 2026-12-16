@@ -357,9 +357,9 @@ func _hud() -> Control:
 	return hud
 
 
-## Play shows no default hint bar (UI mix card 5: the camera's keys are on the compass's
-## tooltips): a default hints reset leaves the bar empty in the orbit view and at the eye alike,
-## and the street flag still follows the eye.
+## Play shows no default hint bar (the camera's keys are on the compass's tooltips): a default
+## hints reset leaves the bar empty in the orbit view and at the eye alike, and the street flag
+## still follows the eye.
 func test_a_default_hints_reset_leaves_play_without_a_bar_at_the_eye_and_back() -> void:
 	var hud := _hud()
 	UIManager.set_hints(CameraRig.play_hints(false))

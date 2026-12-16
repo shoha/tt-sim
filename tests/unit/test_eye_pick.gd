@@ -1,6 +1,6 @@
 extends GutTest
 
-## The play tools at the eye (card eyepick): the places that need a ground point under the view
+## The play tools at the eye: the places that need a ground point under the view
 ## center have a defined answer when the center ray never meets the ground, the weather box
 ## surrounds the eye instead of reading the stale orthographic size, and entering authoring leaves
 ## the eye. The pure ray maths is in test_view_ground.gd and the drag target in
