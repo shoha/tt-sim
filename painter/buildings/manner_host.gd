@@ -109,11 +109,9 @@ func dress(structure: Node) -> void:
 	var cs := structure.get_node_or_null(COLLISION) as CollisionShape3D
 	if cs != null and cs.shape is ConcavePolygonShape3D:
 		faces = (cs.shape as ConcavePolygonShape3D).get_faces()
-	var authored := structure.get_parent()
-	var decor := bool(authored.call("_decor")) if authored.has_method("_decor") else false
-	var built: Dictionary = (
-		authored.call("built_parts", id) if authored.has_method("built_parts") else {}
-	)
+	var authored := structure.get_parent() as AuthoredStructures
+	var decor := authored._decor() if authored != null else false
+	var built: Dictionary = authored.built_parts(id) if authored != null else {}
 	_dressed[structure.get_instance_id()] = true
 	_snow_on = _snow_wanted()
 	var job := {

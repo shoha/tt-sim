@@ -145,7 +145,7 @@ var _job_takes: Rect2i = Rect2i()
 ## The source's per-tile meshes, the session, and a follow taken while a job was in flight
 ## ({"snap", "rect"}, started when that job lands).
 var _tiles: PainterWaterTiles = null
-var _session: Node = null
+var _session: TerraSession = null
 var _next: Dictionary = {}
 ## The derive's fall records at the last follow (lands_now; PainterFallLanding.records).
 var _falls := PackedFloat32Array()
@@ -178,12 +178,12 @@ func attach(map: Node3D, material: Material) -> bool:
 ## Takes the map's TerraSession as the field's source when its bridge can be followed
 ## (TerraBridge.set_water_view; see the header).
 func _bind_session(map: Node3D) -> void:
-	var session := map.get_node_or_null(^"TerraSession")
-	var bridge: Object = session.get("bridge") if session != null else null
-	if bridge == null or not bridge.has_method("set_water_view"):
+	var session := map.get_node_or_null(^"TerraSession") as TerraSession
+	var bridge := session.bridge if session != null else null
+	if bridge == null:
 		return
 	_session = session
-	bridge.call("set_water_view", self)
+	bridge.set_water_view(self)
 
 
 func _bind_water(water: AuthoredWater) -> void:
@@ -221,10 +221,10 @@ func detach() -> void:
 			_terrain.ground_edited.disconnect(_on_ground_edited)
 	_free_node()
 	_arrival_off()
-	if _session != null and is_instance_valid(_session) and _session.get("bridge") != null:
-		var bridge: Object = _session.get("bridge")
-		if bridge.call("water_view") == self:
-			bridge.call("set_water_view", null)
+	if _session != null and is_instance_valid(_session) and _session.bridge != null:
+		var bridge := _session.bridge
+		if bridge.water_view() == self:
+			bridge.set_water_view(null)
 	_session = null
 	source = null
 	_tiles = null
@@ -744,7 +744,7 @@ func _rebuild_source() -> void:
 	if _tiles == null:
 		_tiles = PainterWaterTiles.new()
 	var derive: TerraDeriveFace = (
-		_session.call("settled_derive") if is_instance_valid(_session) else null
+		_session.settled_derive() if is_instance_valid(_session) else null
 	)
 	if derive == null:
 		return
