@@ -69,7 +69,7 @@ static var switches: Array = [
 	[ScatterNative, "force_gdscript_chunks"],
 	[ScatterNative, "force_gdscript_fields"],
 	[ScatterNative, "force_gdscript_wfield"],
-	[TerraCore, "switch_override"],
+	[TerraCore, "native_missing_for_tests"],
 	[TerraEditor, "sectionless_edits_for_tests"],
 	[TerraBridgeLive, "handover_cap_usec"],
 	[PainterWaterPack, "verify"],
