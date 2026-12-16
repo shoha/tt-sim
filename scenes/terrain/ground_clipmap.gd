@@ -1,8 +1,8 @@
 class_name GroundClipmap
 extends Node
 
-## The ground clipmap on an authored map (card clipmap1, behind a flag; design and numbers:
-## docs/systems/ground_clipmap.md and docs/plans/handoffs/clipmap1.md). AuthoredTerrain owns one,
+## The ground clipmap on an authored map (behind a flag; design and numbers:
+## docs/systems/ground_clipmap.md). AuthoredTerrain owns one,
 ## as a child, while AuthoredTerrain.set_clipmap(true) is on. The geometry (levels, tiles, the
 ## next strip) is GroundClipmapPlan; the shader's read is CLIPMAP in authored_ground.gdshaderinc.
 ##
@@ -276,9 +276,9 @@ func is_settled() -> bool:
 
 
 func _process(delta: float) -> void:
-	# Every frame until anything is made (an authoring map's terrain attaches one on build: it
-	# goes before it binds its shader or makes a window, where a check every 30 frames let it
-	# make both first; clipmap3), then every 30 (the Ground detail setting turned Off).
+	# Every frame until anything is made (an authoring map's terrain attaches one on build: the
+	# check must go before it binds its shader or makes a window, which a check every 30 frames
+	# would let it do first), then every 30 (the Ground detail setting turned Off).
 	var check := not _allocated() or Engine.get_process_frames() % 30 == 0
 	if check and _suppressed():
 		queue_free()

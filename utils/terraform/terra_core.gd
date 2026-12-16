@@ -40,8 +40,8 @@ const FIELDS := {
 	"rise": 10,
 	"bank": 11,
 }
-## A class's "wet" key: the wet dressing channel its rows paint (the derive's wet stage, card
-## terraform-p3-shore-and-rock), as TerraDerive.set_rules reads it after a row's terms.
+## A class's "wet" key: the wet dressing channel its rows paint (the derive's wet stage), as
+## TerraDerive.set_rules reads it after a row's terms.
 const WET_CHANNELS := {"bed": 1, "shore": 2}
 
 ## The built-in kinds' ids, for code that names one. Each kind's script in the registry
@@ -49,7 +49,7 @@ const WET_CHANNELS := {"bed": 1, "shore": 2}
 ## checks that each of these equals its script's ID. 9 is the folded sculpt raster (SCULPT), 10 to
 ## 15 are reserved; new kinds start at 16. RIVER and POND are the shapes a generator writes (a
 ## finished course, a closed outline), RIVER_DRAWN and POND_DABS the shapes the Water tool draws
-## (card water-data-model: the line as drawn with its flow sign, the brush's dabs).
+## (the line as drawn with its flow sign, the brush's dabs).
 const PLANE := 0
 const HILL := 1
 const RIDGE := 2
@@ -123,8 +123,8 @@ static func make_derive_grid(size: Vector2i, extent: Vector2) -> TerraDeriveFace
 	return n
 
 
-## The whole-map inputs of the derive's Painted stages for `doc` (card terraform-p3-painted-native;
-## docs/systems/terraform.md "The stage chain"), as TerraDerive.set_painted_plan reads them: the
+## The whole-map inputs of the derive's Painted stages for `doc`
+## (docs/systems/terraform.md "The stage chain"), as TerraDerive.set_painted_plan reads them: the
 ## document grid's step and extent, the rule fields' constants (TerrainRules), the zone map's plan
 ## (GroundZoneMaps.plan; the zone stage runs only for a map without biomes) and the skirt's fall
 ## and ring distances (TerrainMeshBuilder.skirt_vertex's, with AuthoredTerrain's width and fade).

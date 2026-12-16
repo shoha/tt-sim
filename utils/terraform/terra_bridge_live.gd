@@ -1,7 +1,7 @@
 class_name TerraBridgeLive
 extends RefCounted
-## The bridge's side of live water (card water-tiles-build, W2a; TerraWaterLive), split out of
-## TerraBridge, which is at its line cap; every function takes the bridge.
+## The bridge's side of live water (TerraWaterLive), split out of TerraBridge, which is at its
+## line cap; every function takes the bridge.
 ##
 ## A held landing of a live stroke (follow()) draws the carve, the water and the bed from the
 ## derive's tiles in the frame it lands, with no whole-map work: the ground's heights as for any
@@ -47,9 +47,9 @@ static var log_events := false
 static var events: Array[Dictionary] = []
 ## The handover's wait (hand_over): true once the finished scatter's work (a regeneration or its
 ## shrinks) has been seen since the drop, and the drop's microseconds. The regeneration that takes
-## the stroke's plants out starts a few frames AFTER the drop (measured 2026-12-01, card
-## water-giveway-2: drop at R+0.07 s, nothing settling, the first shrinks at R+0.19 s), so a
-## handover that only waited for "nothing running" let the grass back for a second.
+## the stroke's plants out starts a few frames AFTER the drop (measured: drop at R+0.07 s,
+## nothing settling, the first shrinks at R+0.19 s), so a handover that only waited for "nothing
+## running" would let the grass back for a second.
 static var _handover_seen := false
 static var _handover_usec := 0
 ## True from a press that found no settled derive (prepare) until a landing while the stroke is held
@@ -66,7 +66,7 @@ static func landed(sample: int) -> void:
 
 
 ## Whether the painted water draws an older landing than the ground does (the pairing log): the
-## live WaterGrid under the painted look draws only then (card river-jag, WaterGrid's header).
+## live WaterGrid under the painted look draws only then (WaterGrid's header).
 static func painted_behind() -> bool:
 	return water_seq < ground_seq
 
@@ -95,7 +95,7 @@ static func prepare(bridge: TerraBridge) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	# What landed since the last landing was followed (held frames of another tool) goes into the
-	# kept layers first, so the attach finds them up to date (card river-press).
+	# kept layers first, so the attach finds them up to date.
 	var live := bridge.session.take_live_water()
 	WaterGrid.follow_shared(live.wl, derive)
 	var ground := terrain.ground_grid
@@ -170,10 +170,10 @@ static func drop(bridge: TerraBridge, keep_plants := false) -> void:
 ## off once the finished scatter's regeneration over the stroke has replaced its rows: the shrinks
 ## it starts for the plants it takes out (ScatterShrink.running) have been seen since the drop and
 ## are over, and no landing or regeneration is under way (settling). The old rows stand at full
-## size in those shrink nodes until they end (measured 2026-12-01, card water-giveway-2 round 4:
-## drop at R+0.06 s, a few frames with nothing running, the regeneration's shrinks from R+0.16 s
-## to about R+1.2 s), so a handover that took any regeneration for the takeover released in that
-## gap and let the grass back over the water for a second. If no shrink starts within
+## size in those shrink nodes until they end (measured: drop at R+0.06 s, a few frames with
+## nothing running, the regeneration's shrinks from R+0.16 s to about R+1.2 s), so a handover
+## that took any regeneration for the takeover would release in that gap and let the grass back
+## over the water for a second. If no shrink starts within
 ## handover_cap_usec (a stroke through no plants), the give-way goes then, and says so.
 static func hand_over(bridge: TerraBridge) -> void:
 	if not WaterGrid.handed() or bridge.live_hold or bridge.water_pending():
@@ -232,7 +232,7 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 		note("water", sample)
 		_trees_reached(bridge, water, wl)
 	elif water == null:
-		layers += WaterGrid.follow_shared(wl, derive)  # the kept layers follow (card river-press)
+		layers += WaterGrid.follow_shared(wl, derive)  # the kept layers follow
 	var t1 := Time.get_ticks_usec()
 	var ground := terrain.ground_grid
 	if not fresh and wd.has_area() and ground != null and (held or ground.has_wet()):
@@ -268,10 +268,10 @@ static func _attach(
 	return grid
 
 
-## The press's textures made at map load (card river-press, PainterWaterWarm): the water grid's
+## The press's textures made at map load (PainterWaterWarm): the water grid's
 ## layers and the ground's wet layers from the settled derive, with the plants' two global textures
 ## pointed at them. A global texture set marks every plant material dirty (two frames of uniform
-## set rebuilds after each press, card river-hitch); made here, the press refills them in place.
+## set rebuilds after each press); made here, the press refills them in place.
 static func prime(bridge: TerraBridge) -> void:
 	if bridge == null or bridge.session == null:
 		return
@@ -319,10 +319,9 @@ static func convert_start(bridge: TerraBridge) -> Dictionary:
 ## Writes a landing's bed (`bed`: {"rect", "bytes": WaterDressing.block, "wet"}, the conversion's)
 ## into the document's wet dressing and the ground's texture (AuthoredTerrain
 ## .refresh_water_dressing), so the carved bed and its shore draw from this frame, under water that
-## is still on its way (card terraform-p3-arrival round 5); the water editor's dressing replaces it
+## is still on its way; the water editor's dressing replaces it
 ## with the same bytes when it lands. Nothing when the block is empty, or holds no wet sample on a
-## map without a dressing. TerraBridge._draw_bed's body, moved here to keep the bridge under its
-## line cap until its split (W2b).
+## map without a dressing. Lives here to keep TerraBridge under its line cap.
 static func draw_bed(bridge: TerraBridge, bed: Dictionary) -> void:
 	var block: PackedByteArray = bed.get("bytes", PackedByteArray())
 	var rect: Rect2i = bed.get("rect", Rect2i())

@@ -327,7 +327,7 @@ func test_central_directory_parser_rejects_truncation() -> void:
 	assert_eq(ZipEntrySizes.parse_central_directory(PackedByteArray(), 0), {})
 
 
-# --- libraries (step S4) -------------------------------------------------------------
+# --- libraries (S4, docs/systems/library.md) -----------------------------------------
 
 
 func _manifest_of(doc: MapDocument) -> Dictionary:

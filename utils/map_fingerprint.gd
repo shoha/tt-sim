@@ -304,8 +304,7 @@ static func _walls(root: Node) -> Array:
 
 ## The structures key: one "record <id> <recipe> <sha prefix>" per document record (the
 ## record's JSON form, so a footprint, seed, param or style change moves it before any geometry
-## exists), then one "node <name> <verts> <aabb>" per child of AuthoredStructures once the build
-## card adds them, sorted.
+## exists), then one "node <name> <verts> <aabb>" per child of AuthoredStructures, sorted.
 static func _structures(root: Node, doc: MapDocument) -> Array:
 	var out: Array = []
 	if doc != null:
