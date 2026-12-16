@@ -508,9 +508,8 @@ Probe and numbers:
   as the persistent fire's smoke book is baked, because `fire_hash`'s float rounding broke its
   thresholds into straight-edged cells) and one palette
   (stepped flame bands, the ember glow, warm charcoal smoke going pale as it rises). A banded
-  tongue (EventPuffs' flame with `band_flames`: three tongues swaying on the noise, cut into
-  flat rim, amber, gold and core bands, eroded from 45 % of its life; the `FlameAtlas`
-  flipbook stays as the other branch) rises on the ground ring. On a crown (fire-look-5) seven
+  tongue (EventPuffs' flame: three tongues swaying on the noise, cut into flat rim, amber,
+  gold and core bands, eroded from 45 % of its life) rises on the ground ring. On a crown (fire-look-5) seven
   small ones (`CROWN_TONGUES`, EventPuffs' crown flame) rise among the leaf cards as the burn
   climbs it (up 0.4-0.74 of the height, its tip held under 0.84, `TONGUE_TOP`: tongues at a
   crown's narrow top stood against the sky as flame icons, fire-look-6; out to 0.38 of the

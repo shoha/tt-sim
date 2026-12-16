@@ -22,11 +22,9 @@ shader_type spatial;
 //
 // Fire's flames and embers are luminous, not lit: no shade underneath, their color running
 // from the instance color at the rim through amber to a pale gold core. A flame stands on its
-// base as a plume does: three tongues in flat bands, either banded tongues (flame_banded: the
-// fire's noise sways them and cuts them into crisp stepped bands, and erodes them as they age,
-// the rule the fire's smoke breaks up by, fire_noise.gdshaderinc) or the painted flipbook
-// (FlameAtlas), its frames cross-faded on the shader's clock. Both are seeded, so neighbors
-// never lick together. A crown flame is the same tongues tucked into a burning crown: barely
+// base as a plume does: three tongues in flat bands (the fire's noise sways them and cuts them
+// into crisp stepped bands, and erodes them as they age, the rule the fire's smoke breaks up by,
+// fire_noise.gdshaderinc), seeded so neighbors never lick together. A crown flame is the same tongues tucked into a burning crown: barely
 // drawn toward the camera, so the leaf cards in front of it hide part of it, melting into them
 // over a shorter depth, and banded red, orange and a narrow amber heart with no pale core, so
 // nothing on a crown burns brighter than the ground ring's hot band. An ember is a small spark
@@ -70,16 +68,10 @@ const float CROWN_MELT = 0.4;
 const vec2 CROWN_BANDS = vec2(0.1, 0.5);
 const vec3 CROWN_ORANGE = vec3(0.92, 0.14, 0.008);
 const vec3 CROWN_AMBER = vec3(1.0, 0.25, 0.012);
-// The painted flame flipbook (FlameAtlas, set by EventPuffs.paint_flames): FLAME_FRAMES frames
-// side by side, red the heat, green the coverage, row 0 the tips. Cross-faded at FLAME_FPS.
-uniform sampler2D flame_atlas : filter_linear, repeat_disable;
-const float FLAME_FRAMES = 4.0;
-const float FLAME_FPS = 7.0;
-// The banded flame instead of the flipbook: three tongues (center x, height, width as shares of
-// the quad), swaying on the fire's noise, cut into flat stepped bands (the rim color, amber,
-// gold, a pale core) at FLAME_BANDS of their depth, eroded by the shared rule from
-// FLAME_ERODE_FROM of their life (a flame's age rides in INSTANCE_CUSTOM.w).
-uniform bool flame_banded = false;
+// The flame: three tongues (center x, height, width as shares of the quad), swaying on the
+// fire's noise, cut into flat stepped bands (the rim color, amber, gold, a pale core) at
+// FLAME_BANDS of their depth, eroded by the shared rule from FLAME_ERODE_FROM of their life (a
+// flame's age rides in INSTANCE_CUSTOM.w).
 const vec3 FLAME_TONGUES[3] = {
 	vec3(0.0, 1.0, 0.56),
 	vec3(-0.44, 0.62, 0.36),
@@ -170,27 +162,16 @@ void fragment() {
 	bool crown = is_kind(puff_kind, CROWN_FLAME);
 	// A crown flame's color, when it is one (its bands are its own, not heat's).
 	vec3 crown_fire = vec3(-1.0);
-	if (crown && flame_banded) {
+	if (crown) {
 		float inside = banded_flame(UV, puff_seed, puff_bold);
 		shape = fire_cut(inside);
 		crown_fire = mix(COLOR.rgb, CROWN_ORANGE, fire_cut(inside - CROWN_BANDS.x));
 		crown_fire = mix(crown_fire, CROWN_AMBER, fire_cut(inside - CROWN_BANDS.y));
 		heat = 0.0;
-	} else if (is_kind(puff_kind, FLAME) && flame_banded) {
+	} else if (is_kind(puff_kind, FLAME)) {
 		float inside = banded_flame(UV, puff_seed, puff_bold);
 		shape = fire_cut(inside);
 		heat = 0.45 * fire_cut(inside - FLAME_BANDS.x) + 0.35 * fire_cut(inside - FLAME_BANDS.y) + 0.2 * fire_cut(inside - FLAME_BANDS.z);
-	} else if (is_kind(puff_kind, FLAME) || crown) {
-		// The painted flame: the flipbook's frames cross-faded on the clock (a quick blend
-		// between held frames, so a band's edge licks rather than smears).
-		float clock = TIME * FLAME_FPS + puff_seed * FLAME_FRAMES;
-		float f0 = mod(floor(clock), FLAME_FRAMES);
-		float f1 = mod(f0 + 1.0, FLAME_FRAMES);
-		vec2 a0 = texture(flame_atlas, vec2((UV.x + f0) / FLAME_FRAMES, UV.y)).rg;
-		vec2 a1 = texture(flame_atlas, vec2((UV.x + f1) / FLAME_FRAMES, UV.y)).rg;
-		vec2 paint = mix(a0, a1, smoothstep(0.2, 0.8, fract(clock)));
-		shape = paint.g;
-		heat = paint.r;
 	} else if (is_kind(puff_kind, EMBER)) {
 		float r = length(p) / edge;
 		shape = (1.0 - smoothstep(0.15, 1.0, r)) * (0.75 + 0.25 * sin(TIME * 14.0 + puff_seed * 30.0));

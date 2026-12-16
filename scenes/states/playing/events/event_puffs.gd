@@ -23,10 +23,9 @@ extends MultiMeshInstance3D
 ## And three for fire (FireSweep; its smoke is SmokePuffs'):
 ##
 ## - A flame (emit_flame) stands on its base, swelling in fast and narrowing as it rises and
-##   dies: three tongues in a red rim, an amber body and a pale gold core, either the painted
-##   flipbook (FlameAtlas, set on the pool by paint_flames) licking on the shader's clock, or
-##   banded tongues (band_flames) swaying on the fire's noise, cut into flat stepped bands and
-##   eroded by it as they age (the flame's age rides in its custom data), as the smoke is.
+##   dies: three tongues in a red rim, an amber body and a pale gold core, swaying on the fire's
+##   noise, cut into flat stepped bands and eroded by it as they age (the flame's age rides in
+##   its custom data), as the smoke is.
 ## - A crown tongue (emit_crown_flame) is a flame tucked into a burning crown: the same banded
 ##   tongues, drawn small and among the leaf cards (barely drawn toward the camera, so the cards
 ##   in front of it hide part of it) in red, orange and amber only, no pale core, so a crown
@@ -209,20 +208,6 @@ func emit_crown_flame(
 ## meters across, living `life` seconds, its halo `color`.
 func emit_ember(at: Vector3, velocity: Vector3, size: float, life: float, color: Color) -> void:
 	_take(Kind.EMBER, at, velocity, Vector3.ZERO, size, ROUND, life, color, 0.0)
-
-
-## Draws this pool's flames with the painted flipbook (FlameAtlas), set on its material (shared
-## by every pool of its render priority). Paints the flipbook on the first call.
-func paint_flames() -> void:
-	var material := (multimesh.mesh as QuadMesh).material as ShaderMaterial
-	material.set_shader_parameter("flame_atlas", FlameAtlas.texture())
-
-
-## Draws this pool's flames as banded tongues eroded by age (`on`) instead of the flipbook; set
-## on its material, shared by every pool of its render priority.
-func band_flames(on: bool) -> void:
-	var material := (multimesh.mesh as QuadMesh).material as ShaderMaterial
-	material.set_shader_parameter("flame_banded", on)
 
 
 ## Advances every live puff `delta` seconds.
