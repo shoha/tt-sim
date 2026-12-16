@@ -215,7 +215,6 @@ func test_accents_come_after_everything_else_and_route_per_component() -> void:
 	assert_eq(accents[GroundLayerTable.MAX_LAYERS].size(), 1, "the base's default accents")
 	assert_eq(accents[GroundLayerTable.MAX_LAYERS][0].slot, 5)
 	assert_eq(the_plan.dropped_accents, PackedStringArray())
-	assert_eq(GroundLayerTable.shader_masks(the_plan).layer_ground_mask, 1 << 3)
 
 
 func test_an_accent_reuses_a_slot_drawing_it_or_the_base() -> void:

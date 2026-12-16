@@ -1589,8 +1589,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   1.0) and what it gives up goes to the automatic rock, so a road painted across a ledge
   stops at the edge and resumes on top (the lip rule keeps a tier's rounded shoulder ground,
   so the road runs right up to it). Scree applies to the unpainted ground only. Painted
-  cliff-role surfaces (`layer_cliff_paint_mask`, from `GroundLayerTable.painted_role_mask`)
-  never yield: painting Basalt restyles a face, or bares rock on flat ground. The formula is
+  cliff-role surfaces never yield: painting Basalt restyles a face, or bares rock on flat ground. The formula is
   written once more on the CPU (`TerrainRules.compose_paint`, used by `ScatterGround`), and
   `test_terrain_rules.gd` checks the shader's lines and the constant. **Which rock:** each ground component (every GROUND slot and
   the base) carries a rule pair (`rule_cliff_layer` / `rule_scree_layer`, from `cliff_of`

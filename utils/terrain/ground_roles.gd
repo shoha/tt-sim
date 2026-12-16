@@ -144,11 +144,13 @@ static func char_of(color: Vector3) -> Vector3:
 
 
 ## The index in SURFACE_RULES that resolves `surface_id`, or -1 when it falls to DEFAULT_ROLE.
+## Read by tests: that every shipped surface has a rule.
 static func surface_rule(surface_id: String) -> int:
 	return _rule(SURFACE_RULES, surface_id)
 
 
-## The index in BIOME_RULES that resolves `biome_id`, or -1 when it falls to DEFAULT_ROLE.
+## The index in BIOME_RULES that resolves `biome_id`, or -1 when it falls to DEFAULT_ROLE. Read
+## by tests: that every shipped biome has a rule.
 static func biome_rule(biome_id: String) -> int:
 	return _rule(BIOME_RULES, biome_id)
 

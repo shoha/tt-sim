@@ -118,7 +118,6 @@ func test_atlas_size_and_bytes() -> void:
 	var cell := GroundSteepZones.cell_px(rect)
 	assert_eq(cell, Vector2i(393, 393))
 	assert_eq(GroundSteepZones.atlas_px(cell, 1), Vector2i(1179, 786))
-	assert_eq(GroundSteepZones.atlas_bytes(rect, 1), 1179 * 786 * 4)
 	# The cell is capped, so four slots on the largest map stay within 16384 px.
 	var huge := Vector4(-200.0, -200.0, 400.0, 400.0)
 	var px := GroundSteepZones.atlas_px(GroundSteepZones.cell_px(huge), 4)

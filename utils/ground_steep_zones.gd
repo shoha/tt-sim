@@ -109,12 +109,6 @@ static func atlas_px(cell: Vector2i, slots: int) -> Vector2i:
 	return Vector2i(cell.x * LAYERS, cell.y * ROWS * maxi(slots, 1))
 
 
-## The steep bake's bytes (RGBA8) over `rect` for `slots` slots.
-static func atlas_bytes(rect: Vector4, slots: int) -> int:
-	var px := atlas_px(cell_px(rect), slots)
-	return px.x * px.y * 4
-
-
 ## The ground's steep uniforms: look_steep (`texture`, the bake), look_steep_atlas and
 ## look_steep_params for the merged looks of the slots (`looks`, slot order) with their light
 ## references (`refs`, linear), over `rect`.

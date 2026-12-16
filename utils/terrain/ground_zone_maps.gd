@@ -534,7 +534,8 @@ static func _dominant_channel(targets: PackedInt32Array, slots: PackedByteArray)
 
 
 ## Whether `doc`'s ground is painted by one dry biome throughout (_dominant_channel): the zone map
-## then drops the base surface's shore (a savanna or badlands map's base is sand).
+## then drops the base surface's shore (a savanna or badlands map's base is sand). Read by tests:
+## the plan's dominant biome.
 static func has_dominant_dry(doc: MapDocument) -> bool:
 	return doc.biome_slots.size() > 0 and int(plan(doc)["dominant"]) >= 0
 
@@ -582,6 +583,7 @@ static func _mix_role(v: Vector4, role: String, w: float) -> Vector4:
 
 
 # ---------------------------------------------------------------- the whole maps (pure)
+# Read by tests: the whole-map reference the region, worker and edit paths are compared with.
 
 
 ## The zone map of `doc` as an RGBA8 image (pure).

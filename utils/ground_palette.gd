@@ -182,7 +182,7 @@ static func load_texture(root: String, relative_path: String) -> Texture2D:
 	return SurfaceStore.texture(root, relative_path)
 
 
-## A 1 x 1 texture of `color`.
+## A 1 x 1 texture of `color`. Called by tests: a plain sky for a lit scene.
 static func solid_texture(color: Color) -> ImageTexture:
 	var image := Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
 	image.fill(color)
