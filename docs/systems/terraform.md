@@ -742,7 +742,8 @@ Card terraform-p3-water. On a section map under the switch the water that draws 
 plays both come from the derive's WL; the bridged bodies and pond mask (`TerraWaterBridge`) stay the
 document's record (crossings, structures, walls and the save read them).
 
-- **Look.** Painted: `PainterWaterField` draws `TerraWaterField` (below), falls included, and
+- **Look.** Painted: `PainterWaterField`, the bridge's `TerraWaterView`, draws `TerraWaterField`
+  (below), falls included, and
   `AuthoredWater` makes no surface or falls mesh (`set_drawn(false)`; true again when the field lets
   the map go, so Classic draws its own). Classic: `AuthoredWater`'s meshes from the bridged bodies,
   as with the switch off.
@@ -1138,8 +1139,11 @@ re-lands different trees far from the pond (the path from the re-table to the sc
 the air held (`air_follows` false) it stays, as the bank's own color; main's air retint only washed
 it out by +1 s.
 
-On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
-(settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
+On a section map `PainterWaterField` takes a `TerraWaterField` as its source and sets itself as the
+bridge's water view. The model addresses it only through the seam base `TerraWaterView`
+(`utils/terraform/terra_water_view.gd`: `follow`, `waiting`, `updating`, `join`, `grid_material`;
+docs/systems/lazy_loading.md), so the bridge and the live water name no painter class.
+`TerraBridge.land()` (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
 a worker with the meshes of the 32-cell tiles it reaches (`PainterWaterTiles`,
 `water_mesh_tiles`), so the water follows a held stroke. `TerraWaterField`

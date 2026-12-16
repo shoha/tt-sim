@@ -130,10 +130,9 @@ worker thread once their data is loaded.
 | File | Class | Role |
 |------|-------|------|
 | `painter_water.gd` | `PainterWater` | Swaps the shader of the two shared materials (water, waterfall) and back; makes the field surface |
-| `painter_water_field.gd` | `PainterWaterField` | The water surface as one `WaterField` of the document drawn as one mesh, falls included, updated by dirty rect or on a worker |
+| `painter_water_field.gd` | `PainterWaterField` | The water surface as one `WaterField` of the document drawn as one mesh, falls included, updated by dirty rect or on a worker; on a terraforming-core map the session's `TerraWaterView`, with the lockstep that lands a held stroke's water in the same frame as the ground of the same derive |
 | `painter_water_pack.gd` | `PainterWaterPack` | The field's two RGBA float textures over the sample grid, packed whole or by band |
 | `painter_water_tiles.gd` | `PainterWaterTiles` | The field surface as one mesh per 32-cell tile when the field comes from the terraforming core |
-| `painter_water_lockstep.gd` | `PainterWaterLockstep` | Lands the painted water of a held stroke in the same frame as the ground of the same derive |
 | `painter_water_arrival.gd` | `PainterWaterArrival` | New water rises from the level it showed before over a set time instead of popping in |
 | `painter_fall_landing.gd` | `PainterFallLanding` | Node that eases how a new waterfall's pour appears on screen (the picture only) |
 | `painter_water_warm.gd` | `PainterWaterWarm` | Compiles the painted water's pipelines when the field attaches to a dry map |
@@ -206,7 +205,8 @@ worker thread once their data is loaded.
 | `scenes/terrain/authored_terrain.gd` | `AuthoredTerrain` | Holds the `MapDocument` every map host reads; `ground_edited(rect)` and `child_entered_tree` drive the ground's updates |
 | `utils/authored_scatter.gd` | `AuthoredScatter` | `cells_applied` and `species_added` drive the stand-ins and the trees |
 | `scenes/terrain/authored_water.gd`, `scenes/terrain/authored_structures.gd` | `AuthoredWater`, `AuthoredStructures` | `refreshed` drives the water field; a new structure node is dressed on arrival |
-| `utils/terraform/terra_bridge.gd` | `TerraBridge` | On a terraforming-core map, calls `PainterWaterField.follow` on every landing, held or settled |
+| `utils/terraform/terra_bridge.gd` | `TerraBridge` | On a terraforming-core map, calls its water view's `follow` on every landing, held or settled |
+| `utils/terraform/terra_water_view.gd` | `TerraWaterView` | The seam base `PainterWaterField` implements: what the terrain model asks of its water view (`follow`, `waiting`, `updating`, `join`, `grid_material`) |
 | `tools/bake_painter.gd` | | Rebakes `painter/baked/*.res` |
 | `tests/unit/painter_state_reset.gd`, `tests/gut_pre_run.gd` | `PainterStateReset` | Puts painter process-wide state (the shared water materials, painted flags, most A/B switches) back before every test script |
 
@@ -268,10 +268,11 @@ worker thread once their data is loaded.
   clears its own `p_` uniforms, and `PainterTrees` shows exactly the GLB nodes it hid.
 - **Loaded on first use.** Only `render_style.gd` of `painter/` is in the start-up script graph
   (`test_boot_graph.gd`); everything else is loaded by path (`PAINTED_LOOK`, `PAINTED_WARMUP`,
-  `TREES`, `BUILDINGS`, ...) on the first Painted draw. A Classic level still compiles part of it:
-  `LevelEnvironmentManager` names `AuthoredTerrain`, whose web reaches the water painter
-  (`TerraWaterLive` names `PainterWaterField` and `PainterWaterLockstep`); the terrain model
-  (`TerraCore`, `GroundZoneMaps`, the ground bake's `GroundMassStamps`) names no painter class, and
+  `TREES`, `BUILDINGS`, ...) on the first Painted draw. The terrain model (`TerraCore`,
+  `GroundZoneMaps`, the ground bake's `GroundMassStamps`, the bridge and the live water) names no
+  painter class: it reaches the water surface through the seam base `TerraWaterView`
+  (`utils/terraform/terra_water_view.gd`), which `PainterWaterField` implements, so a cold load of
+  `terra_bridge.gd` or `authored_terrain.gd` compiles no painter script but `render_style.gd`.
   `PainterScene` is named by `map_view_fit.gd` alone. `LevelEnvironmentManager` reaches the painter through two typed seam bases beside it
   (`scenes/states/playing/`): `PaintedLookBase`, the look a level asks for (the scene host's take
   and releases, the valley air's ground, the life in the air, the surfaces' attach), which
@@ -280,8 +281,8 @@ worker thread once their data is loaded.
   to `PainterWarmup`. The warm-up has its own face because it is process-wide (started at the title)
   and must be ready before the look is made: making `PaintedLook` compiles the painter's scripts,
   which the warm-up loads on its worker. The map hosts reach each other through `Object.call` and
-  `get`; a few scripts outside the start-up graph name painter classes directly (`map_view_fit.gd`,
-  `canopy_fade.gd`, `terra_water_live.gd`, `terra_core.gd`, `terra_water_field.gd`).
+  `get`; two scripts outside `painter/` name painter classes in code (`map_view_fit.gd`,
+  `structure_burn.gd`).
 
 ## Runtime
 
@@ -335,9 +336,10 @@ chunk or skirt built later is dressed on `child_entered_tree`.
 **The author edits water.** On a document map `AuthoredWater.refreshed` makes `PainterWaterField`
 compare each body's signature and redo the rects of changed bodies, then rebuild its mesh; rects of
 4096 samples or more, and every flush during a held stroke, run on a worker and land a few frames
-later. On a terraforming-core map `TerraBridge.land` calls `PainterWaterField.follow()` instead:
-the moved tiles are redone on a worker; a held landing lands in its own frame with the ground
-(`PainterWaterLockstep`); new water rises over time (`PainterWaterArrival`) and a new fall's pour
+later. On a terraforming-core map `TerraBridge.land` calls `follow()` on its water view instead
+(`TerraWaterView`, which `PainterWaterField` implements): the moved tiles are redone on a worker; a
+held landing lands in its own frame with the ground (the lockstep: `TerraWaterLive`'s Joiner calls
+the view's `join()`); new water rises over time (`PainterWaterArrival`) and a new fall's pour
 is eased on screen (`PainterFallLanding`).
 
 **Scatter and structures change.** `AuthoredScatter.cells_applied` re-runs the stand-in and grass

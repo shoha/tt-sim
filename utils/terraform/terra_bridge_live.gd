@@ -36,10 +36,10 @@ static var handover_cap_usec := 3000000
 ## The pointer frame of the held derive landing now (TerraBridge.land), read by the painted water's
 ## follow for its log; -1 outside a live landing.
 static var landing_sample := -1
-## The pairing log (card river-lockstep, PainterWaterLockstep): every land() is numbered
-## (`land_seq`), the ground shows the newest (`ground_seq`: every landing writes it in its frame)
-## and the painted water notes the landing its drawn field equals (`water_seq`). A frame whose two
-## differ draws ground and water of different derives.
+## The pairing log (the lockstep, TerraWaterView.join): every land() is numbered (`land_seq`), the
+## ground shows the newest (`ground_seq`: every landing writes it in its frame) and the water view
+## notes the landing its drawn field equals (`water_seq`). A frame whose two differ draws ground
+## and water of different derives.
 static var land_seq := 0
 static var ground_seq := 0
 static var water_seq := 0
@@ -118,12 +118,11 @@ static func follow(bridge: TerraBridge, heights: Rect2i) -> void:
 
 
 ## A settled landing: the water grid (while it stands) and the ground's wet layers follow it too.
-## The landing of an undo or a redo (the stage TerraEditor noted in the bridge's HISTORY_META, card
-## river-gesture) hands its derive to the painted water now, at once (PainterWaterField.follow
-## at_once): its water draws in the frame its carve does, with no arrival. The bridge's own follow
-## waits for the water's conversion (the bed) and then replays the fill from upstream, so a redo
-## showed the bare channel for about 0.5 s and then filled for 0.6 s; that later follow now finds
-## nothing moved.
+## The landing of an undo or a redo (the stage TerraEditor noted in the bridge's HISTORY_META) hands
+## its derive to the water view now, at once (TerraWaterView.follow at_once): its water draws in the
+## frame its carve does, with no arrival. The bridge's own follow waits for the water's conversion
+## (the bed) and then replays the fill from upstream (about 0.5 s of bare channel, then 0.6 s of
+## filling, for a redo followed only that way); that later follow finds nothing moved.
 static func settle(bridge: TerraBridge) -> void:
 	_follow_tiles(bridge, -1, false)
 	var stage := int(bridge.get_meta(HISTORY_META, -1))
@@ -259,7 +258,7 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 ## A give-way still handed over from the last stroke passes to the new grid (WaterGrid.attach).
 static func _attach(bridge: TerraBridge, derive: TerraDeriveFace, terrain: Node3D) -> WaterGrid:
 	var view := bridge.water_view()
-	var painted: Material = view.get("_material") if view != null else null
+	var painted: Material = view.grid_material() if view != null else null
 	# The painted water draws the water of every frame it has caught up with (WaterGrid header).
 	var behind := Callable() if painted == null else painted_behind
 	var grid := WaterGrid.attach(terrain, derive, painted, behind)
@@ -282,7 +281,7 @@ static func prime(bridge: TerraBridge) -> void:
 	if derive == null or terrain == null:
 		return
 	var view := bridge.water_view()
-	WaterGrid.prime(derive, view.get("_material") if view != null else null)
+	WaterGrid.prime(derive, view.grid_material() if view != null else null)
 	var ground: GroundGrid = terrain.get("ground_grid")
 	if ground != null:
 		ground.prime_wet(derive)

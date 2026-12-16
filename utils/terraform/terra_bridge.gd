@@ -34,8 +34,8 @@ extends RefCounted
 ## the map's dressing and AuthoredWater itself. A body list past a cap is refused (warned, the
 ## document's water left as it was), never truncated. The bodies are the document's record (the
 ## crossings, structures and the save read them); what draws and plays is the derive's WL itself
-## (card terraform-p3-water): every land() hands the derive to the painted field
-## (PainterWaterField.follow, held frames too) and every settled one, and the load's swap_water,
+## itself: every land() hands the derive to the water view (TerraWaterView.follow, held frames
+## too) and every settled one, and the load's swap_water,
 ## to the water to play on (TerraWaterBodies: collision and zones per tile, in both looks), so
 ## AuthoredWater builds no per-body collision on such a map.
 ##
@@ -149,8 +149,7 @@ var _ids_moved := false
 ## planes meanwhile (GroundLayerBinding.held_surfaces).
 var _held_paint := Rect2i()
 var _held_terrain: WeakRef = null
-## The painted water drawn from this session's derive (PainterWaterField.follow; card
-## terraform-p3-water), held weakly, or null.
+## The water view drawn from this session's derive (TerraWaterView.follow), held weakly, or null.
 var _water_view: WeakRef = null
 ## True when a settled landing's painted water waits for its bed (_land_job follows it).
 var _follow_due := false
@@ -569,19 +568,19 @@ static func seed_new_map(doc: MapDocument) -> bool:
 	return true
 
 
-## The painted water that follows this session's derive (PainterWaterField, which sets itself on
-## attach; null to let go): every land(), settled or held, hands it the derive (_follow_water).
-func set_water_view(view: PainterWaterField) -> void:
+## The water view that follows this session's derive (a TerraWaterView, which sets itself on attach;
+## null to let go): every land(), settled or held, hands it the derive (_follow_water).
+func set_water_view(view: TerraWaterView) -> void:
 	_water_view = weakref(view) if view != null else null
 
 
-## The painted water set_water_view() holds, or null.
-func water_view() -> PainterWaterField:
-	return _water_view.get_ref() as PainterWaterField if _water_view != null else null
+## The water view set_water_view() holds, or null.
+func water_view() -> TerraWaterView:
+	return _water_view.get_ref() as TerraWaterView if _water_view != null else null
 
 
-## Hands the landed derive to the painted water (PainterWaterField.follow: what moved is redone on
-## a worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
+## Hands the landed derive to the water view (TerraWaterView.follow: what moved is redone on a
+## worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
 ## settled landing's new water arrives (terraform-p3-arrival); `at_once`: an undo's or redo's.
 func _follow_water(is_held: bool, at_once := false) -> void:
 	var view := water_view()
@@ -625,7 +624,7 @@ func _hide_wet(rect: Rect2i, levels: Dictionary = {}) -> void:
 
 
 ## True while a landing's new water is not drawn yet: its bed not drawn (the conversion in flight,
-## _land_job) or the painted water's first new sample not yet shown (PainterWaterField.waiting), or
+## _land_job) or the water view's first new sample not yet shown (TerraWaterView.waiting), or
 ## without painted water while the water editor lands it. A released stroke's preview stays until
 ## then (WaterBrush.landing).
 func water_waiting() -> bool:

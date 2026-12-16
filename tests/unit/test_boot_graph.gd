@@ -106,10 +106,7 @@ func test_seam_bases_add_only_themselves() -> void:
 
 ## LevelEnvironmentManager loads with every level, Classic ones included, and reaches the painted
 ## look only through PaintedLookBase and PaintedWarmupBase, made by path on the first Painted check:
-## nothing it names reaches the look's own scripts, the life or the warm-up. It does reach the
-## water painter through AuthoredTerrain (TerraBridge names the authoring editors, whose web names
-## TerraWaterLive, which names PainterWaterField and PainterWaterLockstep), so that part compiles
-## with every level that has authored terrain.
+## nothing it names reaches the look's own scripts, the life or the warm-up.
 func test_the_level_environment_names_no_painted_look_script() -> void:
 	var manager := "res://scenes/states/playing/level_environment_manager.gd"
 	var reached := _closure([manager], "")
@@ -122,6 +119,36 @@ func test_the_level_environment_names_no_painted_look_script() -> void:
 		"res://painter/painter_warmup.gd",
 	]:
 		assert_false(reached.has(path), "the level environment does not reach %s" % path)
+
+
+## The model (utils/) and the authoring code that drives it reach the water they draw only through
+## TerraWaterView: no script there names a painter class in code but RenderStyle, the look setting.
+## A name in a comment is not an edge (_deps strips comments).
+func test_the_model_and_authoring_name_no_painter_class() -> void:
+	_closure([] as Array[String], "")  # fills the class table _deps reads
+	var scripts: Array[String] = []
+	_scripts_under("res://utils", scripts)
+	_scripts_under("res://scenes/states/authoring", scripts)
+	var named: Array[String] = []
+	for path in scripts:
+		for dep in _deps(path):
+			if dep.begins_with("res://painter/") and dep != "res://painter/render_style.gd":
+				named.append("%s -> %s" % [path, dep])
+	assert_gt(scripts.size(), 100, "the walk found the scripts")
+	assert_eq(named, [] as Array[String], "no model or authoring script names a painter class")
+	var bridge := _deps("res://utils/terraform/terra_bridge.gd")
+	assert_true(bridge.has("res://utils/terraform/terra_water_view.gd"), "the bridge names the seam")
+
+
+func _scripts_under(dir_path: String, into: Array[String]) -> void:
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return
+	for sub in dir.get_directories():
+		_scripts_under(dir_path.path_join(sub), into)
+	for file_name in dir.get_files():
+		if file_name.ends_with(".gd"):
+			into.append(dir_path.path_join(file_name))
 
 
 ## BootPrecompile's roots exist and are listed once: a renamed script would make the worker skip

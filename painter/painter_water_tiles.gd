@@ -10,8 +10,9 @@ extends RefCounted
 ## WaterFieldMesh.MESH_NAME, which hides and shows them together).
 ## A tile whose cells hold no water has no node.
 
-## Cells per tile side.
-const TILE := 32
+## Cells per tile side: the model's water tile (TerraWaterBodies.TILE), so the surface's tiles are
+## the cells of the water to play on's.
+const TILE := TerraWaterBodies.TILE
 
 ## The holder node (a MeshInstance3D without a mesh, so PainterWaterField.node keeps its type).
 var holder: MeshInstance3D = null
