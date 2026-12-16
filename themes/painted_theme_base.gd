@@ -320,13 +320,20 @@ func _define_flat_buttons() -> void:
 	define_variant_style("IconPrimary", "Button", icon_primary)
 	# A map tool's glyph: the same buttons with a larger glyph (26 px, over Button's 20 px cap),
 	# bare (the card's title icon), on a pebble (the tool rail) or the picked ink pebble.
-	define_variant_style("RailIcon", "IconButton", {icon_max_width = 26})
+	# A rail tool the open map cannot take draws its glyph in the soft text, as its word does
+	# (IconRail._paint_off), so the item reads not available rather than merely not picked.
+	var rail_off := c(ThemeColors.TEXT_SOFT)
+	define_variant_style(
+		"RailIcon", "IconButton", {icon_max_width = 26, icon_disabled_color = rail_off}
+	)
 	define_variant_style("RailPebble", "IconPebble", {icon_max_width = 26})
 	define_variant_style("RailIconActive", "IconButtonActive", {icon_max_width = 26})
 	# A bare rail's glyph (the drawers' and the Settings rails): 24 px, so Tabler's 2/24 stroke
 	# lands near 2 px at 720 (20 px draws 1.55 px hairlines), and with the flat
 	# pads it fills IconRail's 36 px item exactly.
-	define_variant_style("RailGlyph", "IconButton", {icon_max_width = 24})
+	define_variant_style(
+		"RailGlyph", "IconButton", {icon_max_width = 24, icon_disabled_color = rail_off}
+	)
 	define_variant_style("RailGlyphActive", "IconButtonActive", {icon_max_width = 24})
 	# A labeled rail item's glyph (the Settings tabs): no focus ring of its own, which would draw
 	# inside the item's ink chip as a cream square round the icon; the rail draws the ring

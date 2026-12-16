@@ -87,6 +87,12 @@ func test_on_an_older_map_the_ground_tools_are_disabled_and_say_why() -> void:
 		assert_true(item.disabled, "%s is disabled on the rail" % id)
 		assert_eq(item.tooltip_text, TerraEditor.NO_SECTION, "%s says why" % id)
 		assert_false(panel.is_tool_available(id))
+		var rail: IconRail = panel.get("_rail")
+		assert_false(rail.item_key_chip(id).visible, "%s shows no key: it does nothing" % id)
+		var soft := ThemeColors.of(rail, ThemeColors.TEXT_SOFT)
+		var word := item.get_parent().get_node(^"Word") as Label
+		assert_eq(word.get_theme_color(&"font_color"), soft, "%s's word is soft" % id)
+		assert_eq(item.get_theme_color(&"icon_disabled_color"), soft, "%s's glyph is soft" % id)
 	var paint_tabs := panel.hub_tabs(PaintTool.ID)
 	assert_true(paint_tabs.tab(PathTool.ID).disabled, "Paint's Path tab is off too")
 	for id: StringName in [&"biome", &"place", &"build", &"fire"]:
@@ -106,6 +112,15 @@ func test_on_a_section_map_the_ground_tools_are_enabled() -> void:
 	for id in GROUND_TOOLS:
 		assert_false(_item(panel, id).disabled, "%s is enabled" % id)
 		assert_eq(_item(panel, id).tooltip_text, ToolRegistry.find(id).rail_tip())
+		var rail: IconRail = panel.get("_rail")
+		assert_true(rail.item_key_chip(id).visible, "%s shows its key" % id)
+
+
+func test_the_soft_ink_clears_4_5_to_1_on_the_rail_paper() -> void:
+	var soft: Color = ThemeColors.GLASS_ROLES[ThemeColors.TEXT_SOFT]
+	var ratio := BackdropPaint.contrast(soft, ThemeColors.PARCHMENT)
+	gut.p("TEXT_SOFT on the parchment: %.2f:1" % ratio)
+	assert_gt(ratio, 4.5)
 
 
 func test_the_keys_of_a_disabled_tool_pick_nothing() -> void:

@@ -337,7 +337,8 @@ func _paint_word(id: StringName) -> void:
 		var on := id == selected or _held_active.has(id)
 		# A disc's word stays ink (the pick is the disc, not the word's box).
 		var picked := &"RailLabelPicked" if discs else &"RailLabelActive"
-		word.theme_type_variation = picked if on else &"RailLabel"
+		var rest := &"CaptionStrong" if _is_off(id) else &"RailLabel"
+		word.theme_type_variation = picked if on else rest
 
 
 func deselect() -> void:
@@ -352,7 +353,26 @@ func set_badge(id: StringName, on: bool) -> void:
 func set_enabled(id: StringName, on: bool) -> void:
 	if _buttons.has(id):
 		_buttons[id].disabled = not on
+		_paint_off(id, not on)
 		queue_redraw()
+
+
+## A disabled item reads as not available, not merely not picked: its word and glyph take the
+## leaf's soft text (TEXT_SOFT: PEBBLE_SOFT on the parchment, 6.2:1, above C6's 4.5:1 for words;
+## the word through CaptionStrong, RailLabel's face and size in that ink, the glyph through the
+## rail glyph variations' icon_disabled_color), and its key chip is hidden, since the key does
+## nothing while the item is disabled. The hollow disc is _draw_rest_discs'.
+func _paint_off(id: StringName, off: bool) -> void:
+	var item := _items[id] as Control
+	var chip := item.get_node_or_null(^"ItemKey") as KeyChip
+	if chip != null:
+		chip.visible = not off
+	_paint_word(id)
+
+
+## Whether item `id` is disabled (its word goes soft in _paint_word).
+func _is_off(id: StringName) -> bool:
+	return _buttons.has(id) and (_buttons[id] as Button).disabled
 
 
 ## Whether item `id` is enabled (set_enabled); false for an unknown id.
