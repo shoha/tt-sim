@@ -14,20 +14,6 @@ extends GutTest
 const COUNT := 9
 
 
-## The stand-in for PainterSurfaces that PainterOcclusion._add_solids() asks.
-class Surfaces:
-	extends RefCounted
-
-	var meshes := {}
-	var nodes: Array = []
-
-	func solid_meshes() -> Dictionary:
-		return meshes
-
-	func scatters() -> Array:
-		return nodes
-
-
 ## COUNT instances turned, scaled and spread, as a TRANSFORM_3D buffer (rows of the 3 x 4 matrix).
 func _buffer() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -67,9 +53,13 @@ func _field(multimesh: MultiMesh) -> Array:
 	node.multimesh = multimesh
 	node.position = Vector3(0.4, 0.0, -0.9)
 	scatter.add_child(node)
-	var surfaces := Surfaces.new()
-	surfaces.meshes = {multimesh.mesh.get_instance_id(): false}
-	surfaces.nodes = [scatter]
+	# One stone-role swap record ([mesh, surface, original, stand-in, entry]) makes the mesh a solid
+	# (PainterSurfaces.solid_meshes), and the scatter is the one source PainterOcclusion walks.
+	var surfaces := PainterSurfaces.new()
+	surfaces._swapped = [
+		[multimesh.mesh, 0, null, null, {"kind": PainterPlantRoles.KIND_SOLID, "role": "stone"}]
+	]
+	surfaces._scatters = [scatter]
 	var occlusion := PainterOcclusion.new()
 	occlusion._surfaces = surfaces
 	var marks: Array = []

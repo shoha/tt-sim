@@ -5,7 +5,7 @@ extends RefCounted
 ## shared waterfall material draw with the painter's shaders (painter/shaders/painter_water.gdshader
 ## and painter_waterfall.gdshader; docs/systems/painter.md "Water"), colored from the sheet.
 ##
-## PainterSurfaces makes one (loaded by path on the first painted map, as PainterBuildings) and
+## PainterSurfaces makes one (on the first painted map, as it makes PainterBuildings) and
 ## drives it from LevelEnvironmentManager.painted_look_changed: paint() swaps or re-tones, release()
 ## puts everything back.
 ##

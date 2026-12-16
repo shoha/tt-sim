@@ -4,10 +4,10 @@ extends RefCounted
 ## The painted look's surfaces: while a level is drawn Painted, the authored ground and the
 ## scatter tt-sim builds from GLBs (bushes, ferns, grass, flowers, rocks, logs) wear painted
 ## materials colored from the sheet (docs/systems/painter.md "Surfaces"). The scatter's mapped
-## trees are drawn by PainterTrees (painter/trees/painter_trees.gd, loaded by path here), which
-## hides their GLB nodes, and the built structures' walls, roofs and timber by PainterBuildings
-## (painter/painter_buildings.gd, loaded by path here too), the water and the falls by PainterWater
-## (painter/painter_water.gd, loaded by path here too: the shader of the two shared materials);
+## trees are drawn by PainterTrees (painter/trees/painter_trees.gd), which hides their GLB nodes,
+## and the built structures' walls, roofs and timber by PainterBuildings
+## (painter/painter_buildings.gd), the water and the falls by PainterWater
+## (painter/painter_water.gd: the shader of the two shared materials);
 ## tokens keep their own materials (TokenToon shades them, docs/systems/token_toon.md).
 ##
 ## Events, never a poll. LevelEnvironmentManager owns one (made by path on the first Painted
@@ -50,19 +50,6 @@ const GROUND_SHADER := "res://painter/shaders/painter_ground.gdshader"
 const DAB_SHADER := "res://painter/shaders/painter_ground_dab.gdshader"
 const PLANT_SHADER := "res://painter/shaders/painter_plant.gdshader"
 const SOLID_SHADER := "res://painter/shaders/painter_solid.gdshader"
-## The painted trees' host (PainterTrees), loaded by path on the first painted map.
-const TREES := "res://painter/trees/painter_trees.gd"
-## The painted buildings' host (PainterBuildings), loaded by path on the first painted map.
-const BUILDINGS := "res://painter/painter_buildings.gd"
-## The ground's contact occlusion host (PainterOcclusion), loaded by path on the first painted map.
-const OCCLUSION := "res://painter/painter_occlusion.gd"
-## The painted water's host (PainterWater), loaded by path on the first painted map.
-const WATER := "res://painter/painter_water.gd"
-## The GLB map's host (PainterGlbMap: the ground, scatter, trees and props of a Blender-made
-## map.glb), loaded by path on the first painted map.
-const GLB_MAP := "res://painter/painter_glb_map.gd"
-## The village furnishings' host (PainterVillage), loaded by path on the first painted map.
-const VILLAGE := "res://painter/painter_village.gd"
 ## Metadata on every material this paints with.
 const META := &"painter_surface"
 ## The map root's name under the map container (MapSourceLoader.install).
@@ -110,19 +97,19 @@ var _zone_queued := false
 var _zone_held_frame := -1000
 var _zone_waiting := false
 ## The painted trees (a PainterTrees), made on the first paint().
-var _trees: RefCounted = null
-## The painted buildings (a PainterBuildings), made on the first paint().
-var _buildings: RefCounted = null
-## The contact occlusion host (a PainterOcclusion), made on the first paint().
-var _occlusion: RefCounted = null
-## The painted water (a PainterWater), made on the first paint().
-var _water: RefCounted = null
-## The GLB map's host (a PainterGlbMap), made on the first paint().
-var _glb: RefCounted = null
+var _trees: PainterTrees = null
+## The painted buildings, made on the first paint().
+var _buildings: PainterBuildings = null
+## The contact occlusion host, made on the first paint().
+var _occlusion: PainterOcclusion = null
+## The painted water, made on the first paint().
+var _water: PainterWater = null
+## The GLB map's host, made on the first paint().
+var _glb: PainterGlbMap = null
 ## The ground materials the GLB host made for a map.glb's own terrain meshes (toned with the rest).
 var _glb_ground: Array[ShaderMaterial] = []
-## The painted village furnishings (a PainterVillage), made on the first paint().
-var _village: RefCounted = null
+## The painted village furnishings, made on the first paint().
+var _village: PainterVillage = null
 ## The meadow grass drawn as painted marks (PainterGrassMarks).
 var _marks := PainterGrassMarks.new()
 var _field := PainterGroundField.new()  ## The ground's shading field and back-face caster.
@@ -185,35 +172,35 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	_paint_trees()
 	_marks.sync(self)
 	if _glb == null:
-		_glb = (load(GLB_MAP) as GDScript).new()
-	_glb.call("paint", _map, applied, self)
+		_glb = PainterGlbMap.new()
+	_glb.paint(_map, applied, self)
 	if _buildings == null:
-		_buildings = (load(BUILDINGS) as GDScript).new()
-	_buildings.call("paint", _map, applied)
+		_buildings = PainterBuildings.new()
+	_buildings.paint(_map, applied)
 	if _village == null:
-		_village = (load(VILLAGE) as GDScript).new()
-	_village.call("paint", _map, applied)
+		_village = PainterVillage.new()
+	_village.paint(_map, applied)
 	_ground_occlusion()
 	if _water == null:
-		_water = (load(WATER) as GDScript).new()
-	_water.call("paint", _map, applied)
+		_water = PainterWater.new()
+	_water.paint(_map, applied)
 	return true
 
 
 ## Puts every material back as it was before the first paint() and stops following the map.
 func release() -> void:
 	if _occlusion != null:
-		_occlusion.call("release")
+		_occlusion.release()
 	if _trees != null:
-		_trees.call("release")
+		_trees.release()
 	if _buildings != null:
-		_buildings.call("release")
+		_buildings.release()
 	if _village != null:
-		_village.call("release")
+		_village.release()
 	if _water != null:
-		_water.call("release")
+		_water.release()
 	if _glb != null:
-		_glb.call("release")
+		_glb.release()
 	_glb_ground.clear()
 	_marks.release()
 	_unwatch_zone_build()
@@ -319,7 +306,7 @@ func _on_map_child(node: Node) -> void:
 ## A scatter shown or hidden (the eye view's rim): its painted trees come or go with it.
 func _on_scatter_shown() -> void:
 	if _trees != null:
-		_trees.call("sync")
+		_trees.sync()
 
 
 func _unbind() -> void:
@@ -349,7 +336,7 @@ func _on_terrain_child(node: Node) -> void:
 		# The skirt is built last by every AuthoredTerrain.build(): the document may be new. A water
 		# swap re-adds it too (apply_river_exits), on the document the maps show: _rebuild_zone.
 		if _occlusion != null:
-			_occlusion.call("ground_edited", Rect2i())
+			_occlusion.ground_edited(Rect2i())
 		_zone_skirt = true
 		_queue_zone()
 
@@ -359,7 +346,7 @@ func _on_ground_edited(rect: Rect2i) -> void:
 	_zone_dirty = _zone_dirty.merge(rect) if _zone_dirty.has_area() else rect
 	_queue_zone()
 	if _occlusion != null:
-		_occlusion.call("ground_edited", rect)
+		_occlusion.ground_edited(rect)
 	_queue_occlusion()
 
 
@@ -377,7 +364,7 @@ func _on_cells_applied(cells: Array[Vector2i], scatter: Node) -> void:
 	elif str(scatter.name) == MapSourceLoader.PROPS_NODE:
 		PainterPlantTone.mark_placed([scatter])
 	if _trees != null:
-		_trees.call("sync_cells", scatter, cells)
+		_trees.sync_cells(scatter, cells)
 	_queue_occlusion()
 
 
@@ -386,7 +373,7 @@ func _on_species_added(_materials: Array[ShaderMaterial]) -> void:
 	_tone_new(_paint_species())
 	_marks.sync(self)
 	if _trees != null:
-		_trees.call("sync")
+		_trees.sync()
 	_queue_occlusion()
 
 
@@ -397,13 +384,13 @@ func _on_species_added(_materials: Array[ShaderMaterial]) -> void:
 ## footprints: the painted trees' installs, the structures coming and going.
 func _ground_occlusion() -> void:
 	if _occlusion == null:
-		_occlusion = (load(OCCLUSION) as GDScript).new()
-	_occlusion.call("bind", self, _map)
+		_occlusion = PainterOcclusion.new()
+	_occlusion.bind(self, _map)
 	var sheet := PainterSheet.load_sheet(applied["sheet"])
-	_occlusion.call("retone", sheet, applied["mood"], applied["elevation"])
-	if _trees != null and not _trees.is_connected(&"changed", _queue_occlusion):
-		_trees.connect(&"changed", _queue_occlusion)
-	var structures: Node = _buildings.get("_structures") if _buildings != null else null
+	_occlusion.retone(sheet, applied["mood"], applied["elevation"])
+	if _trees != null and not _trees.changed.is_connected(_queue_occlusion):
+		_trees.changed.connect(_queue_occlusion)
+	var structures: Node = _buildings._structures if _buildings != null else null
 	if structures != null and not structures.child_entered_tree.is_connected(_on_structures_changed):
 		structures.child_entered_tree.connect(_on_structures_changed)
 		structures.child_exiting_tree.connect(_on_structures_changed)
@@ -415,11 +402,11 @@ func _on_structures_changed(_node: Node) -> void:
 
 func _queue_occlusion() -> void:
 	if _occlusion != null and not applied.is_empty():
-		_occlusion.call("queue")
+		_occlusion.queue()
 
 
-## The contact occlusion host (a PainterOcclusion), null before the first paint().
-func occlusion() -> RefCounted:
+## The contact occlusion host, null before the first paint().
+func occlusion() -> PainterOcclusion:
 	return _occlusion
 
 
@@ -479,12 +466,11 @@ func base_materials() -> Array[ShaderMaterial]:
 		if int(entry[4]["kind"]) == PainterPlantRoles.KIND_SOLID:
 			out.append(entry[3])
 	if _glb != null:
-		out.append_array(_glb.call("base_materials"))
+		out.append_array(_glb.base_materials())
 	if _trees != null:
-		out.append_array(_trees.call("materials"))
-		var fast: Variant = _trees.get("fast_material")
-		if fast != null:
-			out.append(fast as ShaderMaterial)
+		out.append_array(_trees.materials())
+		if _trees.fast_material != null:
+			out.append(_trees.fast_material)
 	return out
 
 
@@ -521,28 +507,28 @@ func map_extent() -> Vector2:
 ## Draws the scatter's mapped trees painted (PainterTrees), or re-tones and re-syncs them.
 func _paint_trees() -> void:
 	if _trees == null:
-		_trees = (load(TREES) as GDScript).new()
+		_trees = PainterTrees.new()
 	var doc: MapDocument = _terrain.document if is_instance_valid(_terrain) else null
-	_trees.call("paint", _map, _scatters, doc, applied)
+	_trees.paint(_map, _scatters, doc, applied)
 
 
-## The painted trees (a PainterTrees), null before the first paint().
-func trees() -> RefCounted:
+## The painted trees, null before the first paint().
+func trees() -> PainterTrees:
 	return _trees
 
 
-## The painted buildings (a PainterBuildings), null before the first paint().
-func buildings() -> RefCounted:
+## The painted buildings, null before the first paint().
+func buildings() -> PainterBuildings:
 	return _buildings
 
 
-## The painted water (a PainterWater), null before the first paint().
-func water() -> RefCounted:
+## The painted water, null before the first paint().
+func water() -> PainterWater:
 	return _water
 
 
-## The GLB map's host (a PainterGlbMap), null before the first paint().
-func glb_map() -> RefCounted:
+## The GLB map's host, null before the first paint().
+func glb_map() -> PainterGlbMap:
 	return _glb
 
 
@@ -836,10 +822,10 @@ func _species_count() -> int:
 	for scatter in _scatters:
 		if not is_instance_valid(scatter):
 			continue
-		if scatter.has_method("resolved_species_count"):
-			count += int(scatter.call("resolved_species_count"))
+		if scatter is AuthoredScatter:
+			count += (scatter as AuthoredScatter).resolved_species_count()
 		else:
-			count += (scatter.call("resolved_species") as Dictionary).size()
+			count += (scatter as AuthoredFieldPlants).resolved_species().size()
 	return count
 
 
@@ -945,7 +931,7 @@ func _retone() -> void:
 	for swap: Array in _swapped:
 		PainterPlantTone.tone(swap[3], swap[4], sheet, mood, elevation)
 	if _glb != null:
-		_glb.call("retone", sheet, mood, elevation)
+		_glb.retone(sheet, mood, elevation)
 
 
 func _tone_new(added: Array) -> void:

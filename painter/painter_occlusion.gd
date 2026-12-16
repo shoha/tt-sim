@@ -113,7 +113,7 @@ var all_sites := false
 var ground_on := true
 var base_on := true
 
-var _surfaces: RefCounted = null
+var _surfaces: PainterSurfaces = null
 var _map: Node3D = null
 var _origin := Vector2.ZERO
 var _size := Vector2i.ZERO
@@ -147,7 +147,7 @@ var _last: Dictionary = {}
 
 
 ## Starts following `map` for `surfaces` (a PainterSurfaces); `numbers` is read by retone().
-func bind(surfaces: RefCounted, map: Node3D) -> void:
+func bind(surfaces: PainterSurfaces, map: Node3D) -> void:
 	_surfaces = surfaces
 	_map = map
 	_watch()
@@ -230,7 +230,7 @@ func _apply() -> void:
 	var k := Vector4(
 		float(_numbers[POOL]) * gk, float(_numbers[CORE]) * gk, _numbers[DARK], _numbers[SOIL]
 	)
-	for material: ShaderMaterial in _surfaces.call("ground_materials"):
+	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"occ_k", k)
 		material.set_shader_parameter(&"occ_tint", tint)
 		var ring := Vector2(float(_numbers[CORE]), float(_numbers[POOL])) * tk
@@ -240,7 +240,7 @@ func _apply() -> void:
 		yard.set_shader_parameter(&"occ_k", k)
 		yard.set_shader_parameter(&"occ_tint", tint)
 	var base := float(_numbers[BASE]) * (1.0 if base_on else 0.0)
-	for material: ShaderMaterial in _surfaces.call("base_materials"):
+	for material: ShaderMaterial in _surfaces.base_materials():
 		material.set_shader_parameter(&"base_dark", base)
 
 
@@ -249,23 +249,23 @@ func _clear_ground() -> void:
 		return
 	var zero := PackedVector4Array()
 	zero.resize(MAX_TOKENS)
-	for material: ShaderMaterial in _surfaces.call("ground_materials"):
+	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"occ_present", false)
 		material.set_shader_parameter(&"tok_n", 0)
 		material.set_shader_parameter(&"tok", zero)
 	var yard := _yard_material()
 	if yard != null:
 		yard.set_shader_parameter(&"occ_present", false)
-	for material: ShaderMaterial in _surfaces.call("base_materials"):
+	for material: ShaderMaterial in _surfaces.base_materials():
 		material.set_shader_parameter(&"base_dark", 0.0)
 
 
 ## The yard ground's stand-in (one shared by every structure), null before a yard was painted.
 func _yard_material() -> ShaderMaterial:
-	var holder: Object = _surfaces.call("buildings") if _surfaces != null else null
+	var holder: PainterBuildings = _surfaces.buildings() if _surfaces != null else null
 	if holder == null:
 		return null
-	return holder.call("material_of", YARD_KEY) as ShaderMaterial
+	return holder.material_of(YARD_KEY)
 
 
 # ---------------------------------------------------------------- the field
@@ -283,7 +283,7 @@ func rebuild() -> void:
 	_queued = false
 	if _map == null or _surfaces == null:
 		return
-	var extent: Vector2 = _surfaces.call("map_extent")
+	var extent := _surfaces.map_extent()
 	if extent.x <= 0.0 or extent.y <= 0.0:
 		return
 	var t0 := Time.get_ticks_usec()
@@ -308,7 +308,7 @@ func rebuild() -> void:
 	_apply()
 	var t3 := Time.get_ticks_usec()
 	_site_count = sites.size()
-	var built := _dabs.sync(_map, terrain, _surfaces.call("dab_material"), sites)
+	var built := _dabs.sync(_map, terrain, _surfaces.dab_material(), sites)
 	_last = {
 		"run": int(_last.get("run", 0)) + 1,
 		"texels": texels,
@@ -479,7 +479,7 @@ func _upload() -> void:
 
 ## Hands the field to the ground's materials and the yard's (also one made since the last bake).
 func _hand_over() -> void:
-	var targets: Array[ShaderMaterial] = _surfaces.call("ground_materials")
+	var targets := _surfaces.ground_materials()
 	var yard := _yard_material()
 	if yard != null:
 		targets.append(yard)
@@ -502,10 +502,10 @@ static func field_layout(extent: Vector2) -> Rect2:
 ## trunk to the crown's middle), and the trunk's foot (a site on an authored terrain, `_tree`).
 ## A bush is `_bush`: nothing on an authored terrain.
 func _add_trees(marks: Array, sites: Array) -> void:
-	var host: Object = _surfaces.call("trees")
+	var host := _surfaces.trees()
 	if host == null:
 		return
-	var trees: Dictionary = host.get("trees")
+	var trees: Dictionary = host.trees
 	for key: Vector3i in trees:
 		var t: Dictionary = trees[key]
 		var p: Vector3 = t["pos"]
@@ -535,10 +535,10 @@ func _add_trees(marks: Array, sites: Array) -> void:
 ## does not grow (its mesh carries a leaf surface beside its bark, or it is tall and slender:
 ## TREE_M) gets a crown's disc.
 func _add_solids(marks: Array, sites: Array) -> void:
-	var meshes: Dictionary = _surfaces.call("solid_meshes")
+	var meshes := _surfaces.solid_meshes()
 	var held := {}
 	if not meshes.is_empty():
-		for scatter: Node in _surfaces.call("scatters"):
+		for scatter: Node in _surfaces.scatters():
 			if not is_instance_valid(scatter):
 				continue
 			for node: Node in scatter.find_children("*", "MultiMeshInstance3D", true, false):
@@ -722,10 +722,10 @@ static func trunk_seam(height: float) -> float:
 ## Structures: each one's own plan (PainterFootprint: its walls' feet, a rounded rectangle), a pool
 ## reaching a little past its walls (more for a larger, taller one) and a seam at them.
 func _add_structures(marks: Array) -> void:
-	var holder: Object = _surfaces.call("buildings")
+	var holder := _surfaces.buildings()
 	if holder == null:
 		return
-	var structures: Node = holder.get("_structures")
+	var structures := holder._structures
 	if structures == null or not is_instance_valid(structures):
 		return
 	for child: Node in structures.get_children():
@@ -912,7 +912,7 @@ func _on_frame() -> void:
 	_tokens = now
 	var padded := now.duplicate()
 	padded.resize(MAX_TOKENS)
-	for material: ShaderMaterial in _surfaces.call("ground_materials"):
+	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"tok", padded)
 		material.set_shader_parameter(&"tok_n", now.size())
 

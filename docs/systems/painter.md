@@ -1314,8 +1314,8 @@ free (a compile-level cost), so it is not in. Cost, interleaved painted minus cl
 vsync off, GPU medians: forest tokens summer +0.45 against +0.45 on main in the same sitting, home
 summer +0.07 to +0.12 against +0.06.
 
-- The host, `PainterTrees` (`painter/trees/painter_trees.gd`), is made by PainterSurfaces (by
-  path) and driven by its events: paint() on a Painted state, sync_cells() on the scatter's
+- The host, `PainterTrees` (`painter/trees/painter_trees.gd`), is made by PainterSurfaces
+  and driven by its events: paint() on a Painted state, sync_cells() on the scatter's
   `cells_applied` (the landed cells only; "Surfaces" above), sync() on `species_added`, release()
   on leaving. It hides the mapped species' GLB chunk
   nodes (and any built later, by `child_entered_tree`) and shows exactly those again. New rows grow
@@ -1784,7 +1784,7 @@ records: wobble, lean, strokes along each piece) is drawn over that by default, 
 below is the fallback for a structure without records. The aim is the spike's route A: broad
 colored masses, a few accents, shadow-lit by the sheet's sun.
 
-- **The host.** `PainterSurfaces` makes one `PainterBuildings`, loaded by path (`BUILDINGS`) the
+- **The host.** `PainterSurfaces` makes one `PainterBuildings` the
   first time it paints, and hands it every painted state; `buildings()` returns it (null until
   then, so a level never drawn Painted never builds one). It follows events, never polls: the
   map's `child_entered_tree` finds a later `AuthoredStructures`, and that node's
@@ -2401,7 +2401,7 @@ landing's frames until its job lands. Its layers land on every landing (the plan
 
 Under Painted the water and the falls draw with the painter's shaders (card painter-water,
 2026-11-15; the research is `docs/research/2026-11-15-painted-water/report.md`, candidate C1).
-`PainterWater` (`painter/painter_water.gd`, loaded by path from `PainterSurfaces` like
+`PainterWater` (`painter/painter_water.gd`, made by `PainterSurfaces` like
 `PainterBuildings`) swaps the `shader` of the two SHARED materials, `WaterGlbUtils.water_material()`
 and `AuthoredWater.fall_material()`, not a per-mesh override: the shared material reaches every
 water mesh, every later rebuild and the river ribbon past the edge, and `process_water_meshes()`
@@ -2559,7 +2559,7 @@ calls.
 
 A Blender-made `map.glb` loads as plain nodes (MeshInstance3D terrain, props, ScatterGlbUtils
 chunks, MeshInstancingUtils MultiMeshes); `PainterGlbMap` (painter/painter_glb_map.gd, made by
-path by PainterSurfaces on the first painted map) reads what is there, and `PainterGlbRoles`
+PainterSurfaces on the first painted map) reads what is there, and `PainterGlbRoles`
 (painter/glb_roles.gd, pure) holds the rules. The contract names two OPTIONAL extras
 (ASSET_PIPELINE.md "Painter roles", card painter-glb-roles, 2026-11-19): `tt_paint_role`
 (`ground-meadow`, `ground-path`, `ground-rock`, `roof`, `bark`, `stone`, `leaf`, `keep`) and

@@ -70,8 +70,7 @@ static func tone(
 	if int(entry["kind"]) in [PainterPlantRoles.KIND_CROWN, PainterPlantRoles.KIND_WALL_LEAF]:
 		# A bush takes the crowns' ramp, and so does a wall's ivy, so it is the same green as the
 		# bushes at its foot.
-		var tones := load(PainterPlantRoles.CROWN_TONES) as GDScript
-		colors.assign(tones.call("bush_ramp", sheet, mood, elevation))
+		colors.assign(PainterTreeTones.bush_ramp(sheet, mood, elevation))
 	var ramp := PainterTones.linear_ramp(colors)
 	var names := [&"c_shade0", &"c_mid0", &"c_lit0", &"c_shade1", &"c_mid1", &"c_lit1"]
 	for i in names.size():

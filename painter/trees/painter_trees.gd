@@ -3,8 +3,8 @@ extends RefCounted
 ## The painted trees (docs/systems/painter.md "Trees"): while a level is drawn Painted, every
 ## scatter tree row of a mapped species (PainterTreeSpecies) is drawn as a tree the painted look
 ## grows itself, and that species' GLB chunk nodes are hidden; release() frees every painted
-## node and shows exactly the GLB nodes it hid. PainterSurfaces owns one (made by path on the
-## first painted map, so neither the start-up nor a Classic level compiles it) and drives it from
+## node and shows exactly the GLB nodes it hid. PainterSurfaces owns one (made on the first
+## painted map; the start-up graph never reaches it) and drives it from
 ## the events it already follows: paint() with the map, sync() on the scatter's cells_applied and
 ## species_added, retone() on a new mood or sun, release() when the look leaves Painted. It never
 ## polls the rows.
@@ -273,6 +273,7 @@ func sync() -> void:
 	# The index of the rows as they are now: a later landing's sync_cells reads what its cells held
 	# before it (an index listed after the landing would hold the new rows and erase nothing).
 	_cell_keys.clear()
+	# The sources are scatters, field plants and test doubles: only some list their cells.
 	for scatter in _scatters:
 		if is_instance_valid(scatter) and scatter.has_method("cell_keys"):
 			_cell_index(scatter)
@@ -464,7 +465,7 @@ static func of(scatter: Node) -> PainterTrees:
 ## A held water landing (TerraBridgeLive._trees_reached): every tree and bush in the world x, z
 ## box `box` that `grid` (a WaterGrid: depth_world) now holds in water, and that has no stamp yet,
 ## starts its give-way (WATER_EASE_S, the header's). Returns the trees stamped.
-func water_reached(grid: Object, box: Rect2) -> int:
+func water_reached(grid: WaterGrid, box: Rect2) -> int:
 	if grid == null or not is_instance_valid(_root) or not _root.is_inside_tree():
 		return 0
 	var now := PainterTreeSettle.clock()
@@ -485,7 +486,7 @@ func water_reached(grid: Object, box: Rect2) -> int:
 					var row: int = t["row"]
 					if _settle.shrinking(row):
 						continue
-					var depth: float = grid.call(&"depth_world", to_world * (t["pos"] as Vector3))
+					var depth: float = grid.depth_world(to_world * (t["pos"] as Vector3))
 					if depth < ScatterHide.DEPTH_M:
 						continue
 					_settle.water(row, now + water_delay(depth))

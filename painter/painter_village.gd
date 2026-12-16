@@ -9,7 +9,7 @@ extends RefCounted
 ## (orchards, gardens, hedges) are not here: they are drawn by the same hosts as the scatter's
 ## plants (AuthoredFieldPlants answers PainterSurfaces and PainterTrees like a scatter).
 ##
-## PainterSurfaces makes one (loaded by path on the first painted map, as PainterBuildings) and
+## PainterSurfaces makes one (on the first painted map, as it makes PainterBuildings) and
 ## drives it with paint() and release(). Events, never a poll: the map's child_entered_tree finds
 ## the layers made after the first paint, each layer's child_entered_tree dresses a cell or a
 ## structure built later (a refresh's re-bake, an edit's rebuild, a load's staged install).

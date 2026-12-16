@@ -7,21 +7,6 @@ const POOL := PainterOcclusion.POOL_CH
 const CORE := PainterOcclusion.CORE_CH
 
 
-## The painted trees' host as PainterOcclusion reads it: `trees` by key.
-class FakeTrees:
-	extends RefCounted
-	var trees := {}
-
-
-## PainterSurfaces as _add_trees reads it: trees().
-class FakeSurfaces:
-	extends RefCounted
-	var host := FakeTrees.new()
-
-	func trees() -> Object:
-		return host
-
-
 ## A field 32 texels square whose first corner is at (-4, -4), with `marks` drawn into it.
 func _field(host: PainterOcclusion, marks: Array) -> PackedFloat32Array:
 	host.lay_out(Vector2(-4.0, -4.0), Vector2i(32, 32))
@@ -42,9 +27,10 @@ func _at(host: PainterOcclusion, field: PackedFloat32Array, x: float, z: float, 
 ## A host whose only tree is one bush 1.6 by 1.2 m standing at (1, -1).
 func _host() -> PainterOcclusion:
 	var host := PainterOcclusion.new()
-	var surfaces := FakeSurfaces.new()
+	var surfaces := PainterSurfaces.new()
+	surfaces._trees = PainterTrees.new()
 	var box := AABB(Vector3(-0.8, 0.0, -0.6), Vector3(1.6, 1.1, 1.2))
-	surfaces.host.trees[Vector3i(1, 0, 1)] = {
+	surfaces._trees.trees[Vector3i(1, 0, 1)] = {
 		"pos": Vector3(1.0, 5.0, -1.0), "d": {"aabb": box}, "bush": true
 	}
 	host._surfaces = surfaces
