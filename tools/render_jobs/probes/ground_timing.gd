@@ -60,7 +60,7 @@ const SELF := "res://tools/render_jobs/probes/ground_timing.gd"
 const PERF := "res://tools/render_jobs/probes/perf.gd"
 const BAKE_NODE := "GroundLookBake"
 const BAKE_SHADER := "res://shaders/ground_light_field_bake.gdshader"
-const UNIFORMS := "res://utils/ground_look_uniforms.gd"
+const UNIFORMS := "res://utils/terrain/ground_look_uniforms.gd"
 const FOLIAGE_SHADERS := [
 	"res://shaders/wind_foliage.gdshader",
 	"res://shaders/wind_foliage_no_aa.gdshader",
@@ -74,7 +74,7 @@ const GROUND_SHADERS := [
 	"res://shaders/authored_ground_looked.gdshader",
 	"res://shaders/authored_ground_skirt_looked.gdshader",
 ]
-const STAMPS := "res://utils/ground_mass_stamps.gd"
+const STAMPS := "res://utils/terrain/ground_mass_stamps.gd"
 const GROUND_INCLUDE := "shaders/authored_ground.gdshaderinc"
 const PLAIN_SHAPE := Vector4(1.0, 0.0, 0.0, 1.0)
 const WATCH := "TimingWatch"

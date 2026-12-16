@@ -77,7 +77,7 @@ extends RefCounted
 ## frame the same way) and the water editor's jobs leave the dressing alone.
 
 ## ScatterHide, by path: AuthoredScatter is on the start-up graph and holds it untyped.
-const SCATTER_HIDE := "res://utils/scatter_hide.gd"
+const SCATTER_HIDE := "res://utils/scatter/scatter_hide.gd"
 
 ## Microseconds and samples of the last land(), by part (the held-stroke budget's timers): the
 ## native diff, the row writes, the queue, and the samples written.

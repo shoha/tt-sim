@@ -6,7 +6,7 @@ extends GutTest
 
 const WEATHER_FILES: Array[String] = [
 	"res://scenes/effects/weather_renderer.gd",
-	"res://utils/wind_particles.gd",
+	"res://utils/wind/wind_particles.gd",
 	"res://resources/weather_settings.gd",
 ]
 

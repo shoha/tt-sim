@@ -400,7 +400,7 @@ func test_shader_composes_paint_like_compose_water() -> void:
 	var text := FileAccess.get_file_as_string(SHADER_PATH).replace(" ", "")
 	var cpu := (
 		FileAccess
-		. get_file_as_string("res://utils/terrain_rules.gd")
+		. get_file_as_string("res://utils/terrain/terrain_rules.gd")
 		. replace(" ", "")
 		. replace(":=", "=")
 	)
