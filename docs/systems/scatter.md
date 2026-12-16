@@ -49,7 +49,7 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
 | `utils/scatter_mass.gd` | `ScatterMass` | Grass masses (a clump with `mass` 1, `ScatterPlan.MASS_FIELDS`): ellipse membership, core growth, zone keeps, bare openings, shoulders, and the mass anchors (collect, custom data, the level's anchors entry) |
 | `utils/ground_look.gd` | `GroundLook` | A biome's `ground_look`: `BASE` (every contract key) and the lenient merge `PaletteLibrary` keeps on the biome |
 | `utils/ground_zones.gd` | `GroundZones` | The per-biome, per-seed zone record (read-only, carried on each mass plan entry) and the CPU twin of the ground shader's zone functions |
-| `utils/map_anchors_io.gd` | `MapAnchorsIO` | The optional `mass_anchors.bin` entry of `map.ttmap` |
+| `utils/map/map_anchors_io.gd` | `MapAnchorsIO` | The optional `mass_anchors.bin` entry of `map.ttmap` |
 
 ## Model
 

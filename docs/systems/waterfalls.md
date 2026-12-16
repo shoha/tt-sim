@@ -18,17 +18,17 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
 
 | File | Class | Role |
 |------|-------|------|
-| `utils/water_falls.gd` | `WaterFalls` | Pure: the rule and the runtime derivation: `is_drop`, `is_fall`, `falls`, `drops`, `fall_flags`, `footprint`, `footprint_of`, `face_foot`, `steepest_within`, `face_search`, `plunge_length`, `plunge_depth`; `FALL_MIN_DROP_M`, `FALL_FACE_SLOPE`, the `PLUNGE_*` depth and length constants |
-| `utils/water_fall_plan.gd` | `WaterFallPlan` | Pure: the ground profile along a line: `is_uphill`, `orient` (a line drawn uphill is turned round), `fine_profile`, `slope`, `arcs`, `point_at` |
-| `utils/water_carve.gd` | `WaterCarve` | `step_shape(..., full)`, `fall_crest_depth`, `fall_shape`, `fall_profile`, `fall_foot`, `fall_gorge`; `CREST_M`, `FALL_LIP_M`, `FALL_LIP_WIDTH_M` (the core's carve ports `fall_profile` and `fall_shape`) |
-| `utils/river_profile.gd` | `RiverProfile` | The along-river profile the field and the meshes read: `for_doc`, `build`, `at(s)` (bank, bed, gorge and sill shares at arc length s), `fall_at`, `field`, `stations` |
-| `utils/water_fall_mesh.gd` | `WaterFallMesh` | Pure: every fall's curtain, foam ring and mist in one mesh: `from_frames`, `crest_widths`, `trajectory`, `width_code`, `ring_radius`, `ring_center`, `MESH_NAME`; the vertex contract is its header |
-| `utils/water_fall_frames.gd` | `WaterFallFrames` | Pure: one frame per fall (lip, direction, crest widths, `x_pool`, drop, and the traced columns the curtain is built from): `frames`, `frame`, `channels`, `window_distance`, `vertex_frame`, `vertex_channels`, `FORMAT`; the CUSTOM0/CUSTOM1 vertex contract is its header |
-| `utils/water_mesh_builder.gd` | `WaterMeshBuilder` | `cascades()` skips a fall, `fall_cells()` tucks the lip cells, `build()`'s `"falls"` and `"falls_aabb"` keys |
+| `utils/water/water_falls.gd` | `WaterFalls` | Pure: the rule and the runtime derivation: `is_drop`, `is_fall`, `falls`, `drops`, `fall_flags`, `footprint`, `footprint_of`, `face_foot`, `steepest_within`, `face_search`, `plunge_length`, `plunge_depth`; `FALL_MIN_DROP_M`, `FALL_FACE_SLOPE`, the `PLUNGE_*` depth and length constants |
+| `utils/water/water_fall_plan.gd` | `WaterFallPlan` | Pure: the ground profile along a line: `is_uphill`, `orient` (a line drawn uphill is turned round), `fine_profile`, `slope`, `arcs`, `point_at` |
+| `utils/water/water_carve.gd` | `WaterCarve` | `step_shape(..., full)`, `fall_crest_depth`, `fall_shape`, `fall_profile`, `fall_foot`, `fall_gorge`; `CREST_M`, `FALL_LIP_M`, `FALL_LIP_WIDTH_M` (the core's carve ports `fall_profile` and `fall_shape`) |
+| `utils/water/river_profile.gd` | `RiverProfile` | The along-river profile the field and the meshes read: `for_doc`, `build`, `at(s)` (bank, bed, gorge and sill shares at arc length s), `fall_at`, `field`, `stations` |
+| `utils/water/water_fall_mesh.gd` | `WaterFallMesh` | Pure: every fall's curtain, foam ring and mist in one mesh: `from_frames`, `crest_widths`, `trajectory`, `width_code`, `ring_radius`, `ring_center`, `MESH_NAME`; the vertex contract is its header |
+| `utils/water/water_fall_frames.gd` | `WaterFallFrames` | Pure: one frame per fall (lip, direction, crest widths, `x_pool`, drop, and the traced columns the curtain is built from): `frames`, `frame`, `channels`, `window_distance`, `vertex_frame`, `vertex_channels`, `FORMAT`; the CUSTOM0/CUSTOM1 vertex contract is its header |
+| `utils/water/water_mesh_builder.gd` | `WaterMeshBuilder` | `cascades()` skips a fall, `fall_cells()` tucks the lip cells, `build()`'s `"falls"` and `"falls_aabb"` keys |
 | `scenes/terrain/authored_water.gd` | `AuthoredWater` | The `AuthoredWater-falls` instance, `fall_material()`, `warm_fall_material()`, `get_falls_instance()`, `FALLS_RENDER_PRIORITY`, `warmup_falls_document()`, `warmup_samples()` |
 | `shaders/waterfall.gdshader` | | The curtain / ring / mist shader, branching on COLOR.g |
-| `utils/water_glb_utils.gd` | `WaterGlbUtils` | `apply_water_settings()` forwards `FALL_SETTINGS_KEYS` onto the fall material |
-| `utils/water_dressing.gd`, `utils/water_flow_baker.gd` | `WaterDressing`, `WaterFlowBaker` | The face footprint as channel and wet samples |
+| `utils/water/water_glb_utils.gd` | `WaterGlbUtils` | `apply_water_settings()` forwards `FALL_SETTINGS_KEYS` onto the fall material |
+| `utils/water/water_dressing.gd`, `utils/water/water_flow_baker.gd` | `WaterDressing`, `WaterFlowBaker` | The face footprint as channel and wet samples |
 | `utils/crossing_placement.gd` | `CrossingPlacement` | `REFUSED_FALL`, `fall_near()` ([crossings.md](crossings.md)) |
 | `utils/graphics_warmup.gd` | `GraphicsWarmup` | The fall shader is in `COVERED_SHADERS` (the `"falls"` warm-up sample itself is `AuthoredWater.warmup_samples()`) |
 
@@ -93,7 +93,7 @@ geometry with its own shader and one shared material.
   samples within `LIP_TUCK_SAMPLES` 1.5 samples downstream of the lip line sink
   `CASCADE_TUCK_M` 5 cm under the ground (`fall_cells()`; the curtain's lip roll hides the
   tucked quad).
-- **Curtain, foam ring and mist geometry:** `WaterFallMesh` (`utils/water_fall_mesh.gd`, pure)
+- **Curtain, foam ring and mist geometry:** `WaterFallMesh` (`utils/water/water_fall_mesh.gd`, pure)
   builds every fall's curtain, foam ring and mist into one mesh at the map origin
   (`WaterMeshBuilder.build()`'s `"falls"` and `"falls_aabb"` keys, on the same refresh worker
   and covered on load by `AuthoredLoadPrep`'s WATER part). Layout, in brief: one ribbon per
@@ -121,7 +121,7 @@ geometry with its own shader and one shared material.
   UV2, COLOR.r edge fade, COLOR.g kind 0 curtain / 0.5 ring / 1 mist, COLOR.b puff seed,
   CUSTOM0/CUSTOM1 the curtain's fall frame, outward normals, clockwise from the front) is the
   class header.
-- **Fall frames** (card painter-fall-frame-foam): `WaterFallFrames` (`utils/water_fall_frames.gd`,
+- **Fall frames** (card painter-fall-frame-foam): `WaterFallFrames` (`utils/water/water_fall_frames.gd`,
   pure) derives one frame per fall once per build (lip, direction, the crest's wetted half-widths,
   `x_pool` where the curtain's middle column meets the pool, the drop; plus the traced columns,
   so `WaterFallMesh.from_frames` traces nothing again). Both meshes carry it as two RGBA float

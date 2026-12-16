@@ -1,6 +1,6 @@
 # The water field
 
-`WaterField` (`utils/water_field.gd`, with `utils/water_field_stroke.gd`) is the production form of
+`WaterField` (`utils/water/water_field.gd`, with `utils/water/water_field_stroke.gd`) is the production form of
 the painter-water-field-spike's recommended architecture: the water of a document as ONE set of
 per-sample fields, from which one surface mesh and one shader draw rivers, ponds, riffles and
 falls alike. The Painted look draws from the field ("Drawing it" below), and the field's per-edit
@@ -81,7 +81,7 @@ a 60 x 40 update 52 ms; with the library (`ScatterNative.CAPABILITY_WFIELD`) a f
 the two texture buffers 25 -> 0.2 ms. Nothing changes in the output: the goldens, update equals build
 and native equals GDScript (`tests/unit/test_water_field_native.gd`) all hold bit for bit.
 
-- Native (`native/src/water_field.cpp`, `water_field_mesh.cpp`; `utils/water_field_native.gd` packs the
+- Native (`native/src/water_field.cpp`, `water_field_mesh.cpp`; `utils/water/water_field_native.gd` packs the
   arrays and constants by name, so they stay in WaterField): `_spill_pass`, `_derive`, `_shore`
   (distance transform and marching-triangles contour included), `RiverProfile.field`'s raster,
   `WaterFieldStroke.foot_seams` (`water_foot_seams`, through `WaterFieldNative.foot_seams`),
@@ -127,7 +127,7 @@ and native equals GDScript (`tests/unit/test_water_field_native.gd`) all hold bi
 - Rules for the native path: nothing in a native pass may differ from its GDScript twin by a bit
   (`tests/unit/test_water_field_native.gd` is the arbiter and covers the foot, `ew` and exact
   waterline arrays); a pass that gains an array adds it to the packed dictionary in
-  `utils/water_field_native.gd` and to the test; `RiverProfile.field` calls `ScatterNative` directly
+  `utils/water/water_field_native.gd` and to the test; `RiverProfile.field` calls `ScatterNative` directly
   and must not name `WaterFieldNative` (`test_boot_graph` stays at 349). The foot coordinate is
   computed in GDScript (`WaterFieldStroke.table`, with the drop scale); native only copies it.
 
@@ -148,7 +148,7 @@ authoring markers; the renderer never guesses.
 
 ## Drawing it
 
-`WaterFieldMesh` (`utils/water_field_mesh.gd`) turns a field into one indexed grid mesh (one vertex
+`WaterFieldMesh` (`utils/water/water_field_mesh.gd`) turns a field into one indexed grid mesh (one vertex
 per sample, shared by every cell, a ring of buried cells at the edge); `PainterWaterField`
 (`painter/painter_water_field.gd`, owned by `PainterWater`) hosts it per painted map and redoes a
 dirty rect per edit (`ground_edited`, `AuthoredWater.refreshed`, `rect_of_bodies`; the mesh is
@@ -303,7 +303,7 @@ contour (`WaterFieldContour`), so a ribbon would draw the same line and add a me
 edit and its sorting against the surface, for an arc coordinate the lap does not use today. B won
 by look and by count: it removes two rules, one channel and the mouth finder, and adds none.
 
-`WaterFieldMarks` (`utils/water_field_marks.gd`, `WaterField.marks`) keeps the two continuous
+`WaterFieldMarks` (`utils/water/water_field_marks.gd`, `WaterField.marks`) keeps the two continuous
 channels the wash still reads, on CUSTOM2 of the mesh (x repeats the depth and w the film, unread):
 
 - `film` (y): 1 on a stroke's film, else 0. `bank` (z): the thin water a bank sheds, rising from 0 at

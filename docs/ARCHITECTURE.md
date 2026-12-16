@@ -228,7 +228,7 @@ These are `class_name` scripts (not autoloads) that provide globally accessible 
 | `SerializationUtils` | `utils/serialization_utils.gd`   | Vector3/Color/Dictionary conversion helpers for network and file I/O |
 | `EnvironmentPresets` | `utils/environment_presets.gd`   | Environment preset definitions, layered config application, sky presets |
 | `ScaleUtils`         | `utils/scale_utils.gd`           | World-to-display distance conversion, formatting, scale presets, grid snapping |
-| `MapOverlayUtils`    | `utils/map_overlay_utils.gd`     | Shared CanvasLayer/Control/label panel factory for 2D map overlays |
+| `MapOverlayUtils`    | `utils/map/map_overlay_utils.gd` | Shared CanvasLayer/Control/label panel factory for 2D map overlays |
 
 ---
 
@@ -1281,7 +1281,7 @@ Blender map. The format is tt-sim-internal, not a producer contract, so it lives
 rather than in `ASSET_PIPELINE.md`.
 
 - **Classes:** `MapDocument` (`resources/map_document.gd`) is the in-memory form and owns
-  the geometry and domain limits; `MapDocumentIO` (`utils/map_document_io.gd`) reads and
+  the geometry and domain limits; `MapDocumentIO` (`utils/map/map_document_io.gd`) reads and
   writes the file: `write(doc, path) -> Error`, `read(path) -> {document, warnings}`,
   and the pure `parse(entries)` / `serialize(doc)` pair the tests drive.
 - **Container:** one ZIP (`ZIPPacker`/`ZIPReader`), format 4 or 5 (since 2026-11-09; formats
@@ -1330,7 +1330,7 @@ rather than in `ASSET_PIPELINE.md`.
   map without it. In memory: `MapDocument.water_bodies` (`WaterBody`), `pond_mask`,
   `water_flow`, `water_flow_size` and `water_flow_stamp` (the flow is derived data: a load
   whose stamp no longer matches the document bakes it again, `WaterFlowBaker.refreshed`, in
-  `AuthoredLoadPrep`'s `flow` part); `MapWaterIO` (`utils/map_water_io.gd`) writes and
+  `AuthoredLoadPrep`'s `flow` part); `MapWaterIO` (`utils/map/map_water_io.gd`) writes and
   validates the entries for `MapDocumentIO`. The model is below ("Water model and flow
   bake").
 - **Crossings (phases 4b and 4d):** `crossings.json` (`{"version": 1, "crossings": [...]}`): each
@@ -1343,7 +1343,7 @@ rather than in `ASSET_PIPELINE.md`.
   256 KB. A malformed crossing (bad id or kind, NaN / Inf, an anchor off the map, a span,
   level or width out of range, a repeated id, over the cap) is skipped with a warning; a
   wrong version or no list drops them all. The writer refuses any of these
-  (`MapCrossingIO.problem`, `utils/map_crossing_io.gd`). An older build loads a map with
+  (`MapCrossingIO.problem`, `utils/map/map_crossing_io.gd`). An older build loads a map with
   crossings as a map without them. The model is in
   [docs/systems/crossings.md](systems/crossings.md) (Model).
 - **Painted surfaces (format 2, 2026-10-13):** `surfaces.json` (`{"surfaces": [palette
@@ -1386,9 +1386,9 @@ rather than in `ASSET_PIPELINE.md`.
 Authored water (phase 4) as data: rivers are control polylines with a half-width per point, a
 speed and a depth class, ponds are areas painted on the sample grid, and every body is flat at
 one `level_m` (`WaterBody`, `resources/water_body.gd`). `WaterGeometry`
-(`utils/water_geometry.gd`) derives courses, areas and wet samples from the bodies, which
+(`utils/water/water_geometry.gd`) derives courses, areas and wet samples from the bodies, which
 `TerraWaterBridge` writes from the terrain core's solved water (one body per run of equal
-levels); `WaterFlowBaker` (`utils/water_flow_baker.gd`) bakes the one map-wide flow
+levels); `WaterFlowBaker` (`utils/water/water_flow_baker.gd`) bakes the one map-wide flow
 map the water shader reads, in the frame `water.gdshader`'s `water_flow()` expects; `MapWaterIO`
 writes the entries listed under "Map document (map.ttmap)" above. The fall-or-riffle rule
 between reaches is a system of its own. See [docs/systems/water.md](systems/water.md) and
@@ -1398,10 +1398,10 @@ between reaches is a system of its own. See [docs/systems/water.md](systems/wate
 
 Phase 4, P4-2: the document's water as a surface in play and in authoring, and water as ground
 for tokens, the grid, the measure tool and the drag ruler, on authored and Blender maps.
-`WaterMeshBuilder` (`utils/water_mesh_builder.gd`, pure) builds every body into one merged mesh;
+`WaterMeshBuilder` (`utils/water/water_mesh_builder.gd`, pure) builds every body into one merged mesh;
 `AuthoredWater` (`scenes/terrain/authored_water.gd`) owns it under the map root with a
 `WaterZone` and a surface body per body and `refresh_map()` for the tools; `WaterSurface`
-(`utils/water_surface.gd`) is water as ground (its own collision layer, the float rule, the
+(`utils/water/water_surface.gd`) is water as ground (its own collision layer, the float rule, the
 submerged test); `WaterGlbUtils` shares the one water material with a dressed map's Blender
 planes. Waterfall curtains are the sibling `AuthoredWater-falls` mesh. See
 [docs/systems/water.md](systems/water.md) (Runtime) and
@@ -1415,9 +1415,9 @@ What a river or pond does to the ground, the plants and the rocks. The Water too
 pond mask and the heights. `AuthoringEditor.water` (`WaterEditor`,
 `scenes/states/authoring/water_editor.gd`) lands that water (the wet dressing and owners on a
 worker, then the surface, the ground's layers, the wet rocks and the regrowth). `WaterEdit`
-(`utils/water_edit.gd`) holds the model snapshots and the pure document river planner (reaches,
-confluences) that tests and probes build rivers with, `WaterCarve` (`utils/water_carve.gd`) the
-river ground goals (cross-section, reach steps and riffles, the fall profile), and `WaterDressing` (`utils/water_dressing.gd`)
+(`utils/water/water_edit.gd`) holds the model snapshots and the pure document river planner (reaches,
+confluences) that tests and probes build rivers with, `WaterCarve` (`utils/water/water_carve.gd`) the
+river ground goals (cross-section, reach steps and riffles, the fall profile), and `WaterDressing` (`utils/water/water_dressing.gd`)
 the wet dressing the ground shader draws and the scatter reads. See
 [docs/systems/water.md](systems/water.md) (Authoring) and, for the fall carve,
 [docs/systems/waterfalls.md](systems/waterfalls.md).
@@ -2152,7 +2152,7 @@ On release, `DragController.stop_drag()` (the placement is `DragMath.landing`) w
 
 ### Shared Overlay Infrastructure (MapOverlayUtils)
 
-`MapOverlayUtils` (`utils/map_overlay_utils.gd`) provides factory methods for creating `CanvasLayer` + `Control` overlays and styled `PanelContainer` + `Label` panels. Both `MeasureTool` and `DragRuler` use these helpers to avoid duplicating boilerplate.
+`MapOverlayUtils` (`utils/map/map_overlay_utils.gd`) provides factory methods for creating `CanvasLayer` + `Control` overlays and styled `PanelContainer` + `Label` panels. Both `MeasureTool` and `DragRuler` use these helpers to avoid duplicating boilerplate.
 
 ### Measure Tool
 
@@ -2212,7 +2212,7 @@ The tool renders entirely in 2D to avoid the lo-fi post-processing shader applie
 | `utils/ground_height_field.gd` | The grid overlay's ground: authored terrain heights or a GLB map's sampled collision, as a height texture + sample grid + map transform |
 | `shaders/grid_overlay.gdshader` | Depth-projected procedural grid shader |
 | `scenes/states/playing/drag_ruler.gd` | Movement distance display during token drags |
-| `utils/map_overlay_utils.gd` | Shared CanvasLayer/label factory for 2D overlays |
+| `utils/map/map_overlay_utils.gd` | Shared CanvasLayer/label factory for 2D overlays |
 | `scenes/states/playing/game_map.gd` | Input routing, tool setup, grid/ruler lifecycle, G key toggle |
 | `scenes/states/playing/level_play_controller.gd` | Lifecycle (deactivation on level clear, grid configuration) |
 | `scenes/states/playing/gameplay_menu_controller.gd` | Scale config routing |

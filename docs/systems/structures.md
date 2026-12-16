@@ -59,7 +59,7 @@ from the document's ground when built (the Build card), exactly as a wall's is.
 
 ## The map entry
 
-`MapStructureIO` (`utils/map_structure_io.gd`) owns `structures.json`, in the way `MapWallIO` owns
+`MapStructureIO` (`utils/map/map_structure_io.gd`) owns `structures.json`, in the way `MapWallIO` owns
 `walls.json`; `MapDocumentIO` owns the archive, the 1 MB entry cap and the warning log:
 
 ```
@@ -110,7 +110,7 @@ into the terrain gesture's history entry) beside the walls' and crossings', and 
 
 ## Recipes
 
-`StructureRecipes` (`utils/structure_recipes.gd`) turns a reference into a recipe document. Since S3
+`StructureRecipes` (`utils/structure/structure_recipes.gd`) turns a reference into a recipe document. Since S3
 the recipes are a library kind ([library.md](library.md) "Structures"): `LibraryStructureStore`
 (filled by `LibraryRegistry.apply`) holds each served library's structures by `<library>:<id>`, and
 `StructureRecipes` asks it. The `core` library ships the starter set as data (`libraries/core/
@@ -141,7 +141,7 @@ digest is in the key, so the plot becomes the building when the recipe arrives.
 
 ## Geometry
 
-`StructureGeometry` (`utils/structure_geometry.gd`) is pure and safe on a worker: record, recipe and
+`StructureGeometry` (`utils/structure/structure_geometry.gd`) is pure and safe on a worker: record, recipe and
 the document's ground go into `evaluate_structure(doc, inputs, true)` and come back as parts in the
 map frame. The footprint is the closed plan guide (`ProcgenPlan.to_guide`), the stored seed is the
 evaluation seed (no engine hash), the params are the record's clamped, plus `textured` = 1 where
@@ -206,7 +206,7 @@ procgen's `collision` is the walls' hull and roof only; its Stilts and Gallery n
 collision", so a stilt house's deck, stair and platform, a stabbur's raised floor and a porch,
 balcony or gallery deck let a dropped token fall to the ground, and the piles did not block. A token
 lands by a downcast from its top on the terrain layer (`WaterSurface.landing_below`), so anything
-solid on that layer is standable. `StructureWalkable` (`utils/structure_walkable.gd`, pure) reads
+solid on that layer is standable. `StructureWalkable` (`utils/structure/structure_walkable.gd`, pure) reads
 the per-vertex tags every build already carries and adds the pieces to the same `Collision` body
 (`parts.walkable`, merged in `AuthoredStructures._structure_node`), so the ground tools and the
 Building tool skip them as they skip the walls (`exclude_of`):
@@ -893,7 +893,7 @@ from the thatch), moorish_souk weak to fair (a plain flat box with a porch).
 ## Dressing
 
 Probe B (2026-10-28, branch `probe-b`): a building is settled into its place by a yard,
-`StructureDressing` (`utils/structure_dressing.gd`: the yard's layout; the props it plants are
+`StructureDressing` (`utils/structure/structure_dressing.gd`: the yard's layout; the props it plants are
 `StructureDressingProps` in `structure_dressing_props.gd`, drawn from the shape primitives, mesh soup
 and hash stream of `StructureDressingShapes` in `structure_dressing_shapes.gd`), built beside the building's meshes in
 `StructureGeometry.build_one` and carried in `parts.dressing` (not in `digest_of`, so no pin moved, and
@@ -953,7 +953,7 @@ registered after the Wall tool in map building and, as a live brush, in the GM's
 replaced the Wall tool's Building tile (`Wall.Kind.BUILDING` and its code were deleted in card S8,
 "Splitting a street" below). Like the other tools it is a descriptor (`scenes/states/authoring/tools/structure_tool.gd`), a brush
 mode (`structure_brush.gd`), a pane (`structure_tool_pane.gd`) and a test; its placement rules are
-pure (`utils/structure_placement.gd`).
+pure (`utils/structure/structure_placement.gd`).
 
 - **Palette strip.** `StructureToolPane`: a tile per structure the served libraries offer
   (`LibraryStructureStore.structures()`), grouped by family under the family's name, each tile the
@@ -1053,7 +1053,7 @@ pure (`utils/structure_placement.gd`).
 ## Editing a building
 
 Card S5 (2026-10-28): a building laid is edited by direct gestures with the same tool. The rules
-are pure (`utils/structure_edit.gd`, `StructureEdit`), the gesture state is `StructureBrush`, the
+are pure (`utils/structure/structure_edit.gd`, `StructureEdit`), the gesture state is `StructureBrush`, the
 drawing is `StructureSelectionView`, the edits are `StructureEditor`, and the bar is
 `StructureToolPane`.
 

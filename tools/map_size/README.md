@@ -69,7 +69,7 @@ found" compile errors; they are noise, the scripts still run to completion.
 ## Prototype layout (binary scatter, superseded)
 
 This offline prototype (smallest-three quaternion, uint16 positions) is not the shipped layout:
-format 4 chose a lossless integer-column form on a 2^-10 m grid (`utils/map_rows_codec.gd`)
+format 4 chose a lossless integer-column form on a 2^-10 m grid (`utils/map/map_rows_codec.gd`)
 because the session and the reload must hold identical rows. Per asset: u8 id length, the id, u32 row count, a mode byte, then column-wise: z as uint16
 deltas (rows sorted by z, x), x as uint16 over the extent plus 1 m, y as an int16 mm offset
 from the height field (bilinear at the decoded x, z), rotation as a u32 smallest-three

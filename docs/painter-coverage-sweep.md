@@ -71,7 +71,7 @@ two, L more.
    confirm the particles, and judge the stepped, brush-edged forms from the audit's gap 5.
 
 Smaller items found on the way, not ranked: the `chinese_hall` recipe is refused at its own default lot
-("invalid"; `utils/structure_placement.gd` `default_size` against its limits), the dead shrub and the
+("invalid"; `utils/structure/structure_placement.gd` `default_size` against its limits), the dead shrub and the
 mushroom cap are a different hue in Painted (tone only), the painted meadow lacks Classic's gold and moss
 patches (more uniform, reads calm).
 

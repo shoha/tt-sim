@@ -56,7 +56,7 @@ Versions this contract was last verified against: Blender 5.2 (terrain-paint req
 
 ## 3. Node-name conventions (case-insensitive)
 
-Consumer: `utils/glb_utils.gd` (`COLLISION_SUFFIXES`), `utils/water_glb_utils.gd`.
+Consumer: `utils/glb_utils.gd` (`COLLISION_SUFFIXES`), `utils/water/water_glb_utils.gd`.
 
 | Suffix | Meaning in tt-sim | Producer |
 |--------|-------------------|----------|
@@ -2013,7 +2013,7 @@ zoom.
 
 How a terrain-paint export (or any glTF Binary map) enters a player's library, decided for
 the v0.2 map flow on 2026-10-09. Consumer: `utils/glb_check.gd` (`GlbCheck`, the check),
-`utils/map_import.gd` (`MapImport`, import and replace), `utils/import_sources.gd`
+`utils/map/map_import.gd` (`MapImport`, import and replace), `utils/import_sources.gd`
 (`ImportSources`, the source index), `utils/dressing_reconcile.gd` (`DressingReconcile`,
 Keep dressing). Tests: `tests/unit/test_glb_check.gd`, `tests/unit/test_map_import.gd`.
 
