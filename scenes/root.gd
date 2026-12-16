@@ -191,6 +191,7 @@ func _start_quality_pick() -> void:
 func _start_warmup() -> void:
 	BootTrace.mark("warm-up: starting behind the title")
 	_warmup_screen = OnDemand.graphics_warmup_screen(_on_warmup_finished)
+	# By name: the screen (GraphicsWarmupScreen) is made by OnDemand, off the start-up graph.
 	_warmup_screen.set("background", not _warmup_action.is_valid())
 	add_child(_warmup_screen)
 
@@ -566,6 +567,7 @@ func _enter_playing_state() -> void:
 ## Discard changes (TableMover), and Leave or End session.
 func _connect_room_drawer() -> void:
 	var menu = _game_map.gameplay_menu.get_node_or_null("GameplayMenu")
+	# By name: naming GameplayMenuController here would load the play web at start-up.
 	var drawer: RoomDrawer = menu.get("room_drawer") if menu else null
 	if drawer:
 		drawer.move_table_requested.connect(_table_mover.request_move)

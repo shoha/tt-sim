@@ -145,6 +145,7 @@ static func has_picture(level: LevelData, level_path: String = "") -> bool:
 ## wait that keeps play's loading sheet up), then SETTLE_FRAMES frames. False when `gone`
 ## (func() -> bool) turns true meanwhile.
 static func dressed_async(tree: SceneTree, environment: Object, gone: Callable) -> bool:
+	# By name: LevelEnvironmentManager is loaded by path here and stays off the start-up graph.
 	while environment != null and bool(environment.call("painter_pending")):
 		await tree.process_frame
 		if gone.call():

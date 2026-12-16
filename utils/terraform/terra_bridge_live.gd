@@ -98,7 +98,7 @@ static func prepare(bridge: TerraBridge) -> void:
 	# kept layers first, so the attach finds them up to date (card river-press).
 	var live := bridge.session.take_live_water()
 	WaterGrid.follow_shared(live.wl, derive)
-	var ground: GroundGrid = terrain.get("ground_grid")
+	var ground := terrain.ground_grid
 	if ground != null and ground.has_wet():
 		ground.upload_wet(live.wd, derive)
 	_attach(bridge, derive, terrain)
@@ -253,13 +253,15 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 ## The water grid (in the painted water's material when it draws) and the ground's wet layers, made
 ## whole from `derive`: the press's (prepare) or a late press's first held landing (_follow_tiles).
 ## A give-way still handed over from the last stroke passes to the new grid (WaterGrid.attach).
-static func _attach(bridge: TerraBridge, derive: TerraDeriveFace, terrain: Node3D) -> WaterGrid:
+static func _attach(
+	bridge: TerraBridge, derive: TerraDeriveFace, terrain: AuthoredTerrain
+) -> WaterGrid:
 	var view := bridge.water_view()
 	var painted: Material = view.grid_material() if view != null else null
 	# The painted water draws the water of every frame it has caught up with (WaterGrid header).
 	var behind := Callable() if painted == null else painted_behind
 	var grid := WaterGrid.attach(terrain, derive, painted, behind)
-	var ground: GroundGrid = terrain.get("ground_grid")
+	var ground := terrain.ground_grid
 	if ground != null:
 		ground.upload_wet(Rect2i(), derive)
 		ground.set_wet_tiles(true)
@@ -279,7 +281,7 @@ static func prime(bridge: TerraBridge) -> void:
 		return
 	var view := bridge.water_view()
 	WaterGrid.prime(derive, view.grid_material() if view != null else null)
-	var ground: GroundGrid = terrain.get("ground_grid")
+	var ground := terrain.ground_grid
 	if ground != null:
 		ground.prime_wet(derive)
 

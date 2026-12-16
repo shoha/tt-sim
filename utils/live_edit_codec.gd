@@ -137,6 +137,8 @@ static func _terra_side(gesture: Dictionary, redo: bool) -> Array:
 ## The host's settled terrain digests alone, as a "terra_check" op (`editor` the host's
 ## AuthoringEditor), or {} when its terrain is not active or not settled.
 static func terra_check_op(editor: RefCounted) -> Dictionary:
+	# By name: AuthoringEditor and TerraEditor are loaded lazily, so naming them here would pull
+	# the authoring web into the start-up graph (this script is on it).
 	editor.finish_height_work()
 	var terra: RefCounted = editor.get("terra")
 	if terra == null or not terra.call("active"):

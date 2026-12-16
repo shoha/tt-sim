@@ -88,6 +88,7 @@ static func build(biome_id: String, options: Dictionary = {}) -> MapDocument:
 		rivers.append(
 			StartingLandform.river(course, float(river["half_width"]), WaterBody.Depth.WAIST)
 		)
+	# By name: LandformPrims is loaded by path to keep the terraform scripts off the start-up graph.
 	var prims: GDScript = load(LANDFORM_PRIMS)
 	prims.call("shape", doc, form, rivers, _rasters(doc, regions))
 	_paint_biome(doc, biome_id, regions)

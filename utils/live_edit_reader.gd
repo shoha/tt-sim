@@ -483,6 +483,7 @@ func _terra_prim(value: Variant, kinds: GDScript, with_id: bool) -> Dictionary:
 	if not kind is int or not flags is int or int(flags) & ~TERRA_KNOWN_FLAGS != 0:
 		_fail("a terrain primitive's kind or flags are not valid")
 		return {}
+	# By name: TerraKinds is loaded by path (TERRA_KINDS) to stay off the start-up graph.
 	if problem == "" and String(kinds.call("problem", kind, data)) != "":
 		_fail("a terrain primitive its kind refuses")
 		return {}

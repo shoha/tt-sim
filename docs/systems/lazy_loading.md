@@ -127,7 +127,7 @@ rather than registered with a model object:
   buildings ask (`take`, `set_burn`, `drop`). `PainterBuildings` extends it and marks the
   `AuthoredStructures` node; `StructureBurn` finds it with `PaintedBuildingsView.of`.
 
-Neither is on the start-up graph, so neither is in `SEAM_BASES`. Under Classic no node is marked and
+Neither view is on the start-up graph, so neither is in `SEAM_BASES`. Under Classic no node is marked and
 `of()` returns null. The painted look's sky is marked the same way, with one key,
 `EyeSky.PAINTED_LOOK_SKY_META`, which `PainterScene` sets and `EyeSky` and `SkirtBackdrop` read.
 `test_the_model_and_play_code_name_no_painter_class` holds the rule: no script under `utils/`,
@@ -135,12 +135,21 @@ Neither is on the start-up graph, so neither is in `SEAM_BASES`. Under Classic n
 `RenderStyle`, apart from the look's entry points it lists (`LevelEnvironmentManager` and the two
 look bases).
 
+A base also serves where no start-up graph is involved and the caller only needs one typed handle on
+several classes: `TerrainEffect` (`scenes/states/playing/events/terrain_effect.gd`, a `Node3D`)
+declares the four methods `TerrainEvents` drives on the node it plays for an event (`step`,
+`is_played`, `is_removed`, `release`); `BridgeCollapse` and `ForestFall` (and `FireSweep`, a
+`ForestFall`) extend it. It is not on the start-up graph either.
+
 Keep a base thin: fields, constants the start-up side reads, and abstract methods. A method that
 needs no other class may live in the base; one that needs the lazy web is declared abstract. Add
 each new base to `SEAM_BASES` in `test_boot_graph.gd` and raise `LIMIT_SCRIPTS` by one with a
 line saying what the base types.
 
 ## What stays by string
+
+A call or property read that stays by string has a one-line comment at the site starting "By name:"
+or "By method:" that says why (`grep -rn "By name:" scenes utils`).
 
 - Calls into a native class that may be absent (rule 3), confined to its owner.
 - `OnDemand` and `StructureProcgen`: start-up code that opens a whole lazily loaded feature (the

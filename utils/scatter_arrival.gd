@@ -171,27 +171,28 @@ static func reseat_row(
 ## as they are, so an undo lands exactly). Not for the scatter's own staying rows: tree_settle eases
 ## those, and a second writer slid a birch for 0.6 s (round 3 film). Returns the instances eased.
 static func reseat(
-	scatter: Node, cell: Vector2i, asset_id: String, from_rows: PackedFloat32Array
+	scatter: AuthoredScatter, cell: Vector2i, asset_id: String, from_rows: PackedFloat32Array
 ) -> int:
 	if from_rows.is_empty() or not scatter.is_inside_tree():
 		return 0
-	var nodes: Dictionary = scatter.get("_nodes")
+	var nodes: Dictionary = scatter._nodes
 	var node: MultiMeshInstance3D = nodes.get(cell, {}).get(asset_id)
-	var cells: Dictionary = scatter.get("_cells")
+	var cells: Dictionary = scatter._cells
 	var rows: PackedFloat32Array = cells.get(cell, {}).get(asset_id, PackedFloat32Array())
-	var orders: Dictionary = scatter.get("_orders")
+	var orders: Dictionary = scatter._orders
 	var order: PackedInt32Array = orders.get(cell, {}).get(asset_id, PackedInt32Array())
 	if node == null or node.multimesh == null or rows.is_empty():
 		return 0
 	if order.size() != node.multimesh.instance_count:
 		return 0
-	if stage_for(asset_id, String(scatter.get("palette_root"))) > RESEAT_MAX_STAGE:
+	if stage_for(asset_id, scatter.palette_root) > RESEAT_MAX_STAGE:
 		return 0
 	var keys := ScatterRows.row_keys(rows.to_byte_array().to_int32_array())
-	var hidden: Object = scatter.get("hidden")
+	# A ScatterHide or null; AuthoredScatter holds it untyped (it is made by path).
+	var hidden: Variant = scatter.hidden
 	var skip := Callable()
 	if hidden != null:
-		skip = func(key: int) -> bool: return hidden.call("has_key", cell, asset_id, key)
+		skip = func(key: int) -> bool: return hidden.has_key(cell, asset_id, key)
 	var pairs := reseat_pairs(order, keys, rows, from_rows, skip)
 	if pairs.is_empty():
 		return 0

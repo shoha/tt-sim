@@ -545,6 +545,7 @@ func _fit_panel() -> void:
 
 func _build_search() -> void:
 	search_box = (load(SEARCH_SCRIPT) as GDScript).new() as LineEdit
+	# By name: the search box's class is loaded by path and stays off the start-up graph.
 	search_box.set(&"search", true)
 	search_box.name = "SearchBox"
 	search_box.placeholder_text = "Search settings"
@@ -639,12 +640,14 @@ func _write_values(config: ConfigFile) -> void:
 	_values().call("write", self, config)
 
 
-## The value tables (SettingsValues), loaded on first use.
+## The value tables (SettingsValues), loaded on first use. Its static functions are called by name
+## (`_values().call("show_saved", ...)`): naming SettingsValues here would load it at start-up.
 func _values() -> GDScript:
 	return load(VALUES_SCRIPT) as GDScript
 
 
 ## Everything a change applies, or the cheap preview set (SettingsApply; SettingsSession picks).
+## By name: naming SettingsApply here would load it at start-up.
 func _apply_settings() -> void:
 	(load(APPLY_SCRIPT) as GDScript).call("all", self)
 
@@ -726,7 +729,7 @@ func _update_grid_labels() -> void:
 	fade_distance_label.text = "%d" % int(fade_distance_slider.value)
 
 
-## The open GameMap, found by method, not class (keeps the map off the start-up graph, boot2).
+## The open GameMap, found by method, not class: naming GameMap here would load it at start-up.
 func _find_game_map() -> Node3D:
 	var root = get_tree().root
 	for child in root.get_children():

@@ -208,6 +208,7 @@ func _suppressed() -> bool:
 		return true
 	var node: Node = self  # the terrain's parents are this node's
 	while node != null:
+		# By method: GameMap is found without naming it (it would pull the play web into this script).
 		if node.has_method("setup_authoring"):
 			return bool(node.get("authoring_mode"))
 		node = node.get_parent()

@@ -69,7 +69,7 @@ const TREE_KINDS: Array[int] = [TerrainEvent.Kind.FOREST_FALL, TerrainEvent.Kind
 var edits: LiveEdits = null
 
 var _clock := 0.0
-## {"event": TerrainEvent, "begin": clock time it starts, "node": effect or null, "owns_op":
+## {"event": TerrainEvent, "begin": clock time it starts, "node": TerrainEffect or null, "owns_op":
 ## the GM's side makes its change, "applied": bool}
 var _active: Array[Dictionary] = []
 ## The event whose change is being recorded now (labels the history entry), or null.
@@ -219,9 +219,9 @@ func advance(delta: float) -> void:
 		if entry.node == null and not entry.get("failed", false):
 			entry.node = _make_effect(event)
 			entry.failed = entry.node == null
-		var node: Node3D = entry.node
+		var node: TerrainEffect = entry.node
 		if node != null:
-			node.call(&"step", elapsed, delta)
+			node.step(elapsed, delta)
 		var due := event.duration_s
 		if node is FireSweep:
 			# A fire's buildings may still be collapsing: the change waits for them.
@@ -231,8 +231,8 @@ func advance(delta: float) -> void:
 				continue
 			entry.applied = true
 			_apply(event)
-		var played: bool = node == null or node.call(&"is_played", elapsed)
-		var landed: bool = node == null or node.call(&"is_removed")
+		var played: bool = node == null or node.is_played(elapsed)
+		var landed: bool = node == null or node.is_removed()
 		var waited := elapsed >= event.duration_s + RELEASE_AFTER_S
 		var applied_or_client: bool = not entry.owns_op or entry.get("applied", false)
 		if played and applied_or_client and (landed or waited):
@@ -240,11 +240,11 @@ func advance(delta: float) -> void:
 			_active.erase(entry)
 
 
-func _make_effect(event: TerrainEvent) -> Node3D:
+func _make_effect(event: TerrainEvent) -> TerrainEffect:
 	var editor := edits.editor
 	if not is_instance_valid(editor.map_root):
 		return null
-	var node: Node3D = null
+	var node: TerrainEffect = null
 	var ready := false
 	match event.kind:
 		TerrainEvent.Kind.BRIDGE_COLLAPSE:
@@ -269,10 +269,10 @@ func _make_effect(event: TerrainEvent) -> Node3D:
 
 
 func _free_effect(entry: Dictionary) -> void:
-	var node: Node3D = entry.get("node")
+	var node: TerrainEffect = entry.get("node")
 	if node == null or not is_instance_valid(node):
 		return
-	node.call(&"release")
+	node.release()
 	node.queue_free()
 	entry.node = null
 

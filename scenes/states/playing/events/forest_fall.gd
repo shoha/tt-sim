@@ -1,5 +1,5 @@
 class_name ForestFall
-extends Node3D
+extends TerrainEffect
 
 ## A stand of trees falling (TerrainEvent.Kind.FOREST_FALL), played on one board. The trees
 ## are the map's own scatter instances: the drawn tree instances (wind category "tree", within

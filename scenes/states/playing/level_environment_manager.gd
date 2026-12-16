@@ -784,6 +784,7 @@ func _attach_air() -> void:
 	var effect: CompositorEffect = _painted.air() if _painted != null else null
 	if effect == null or not is_instance_valid(_world_environment):
 		return
+	# By name: PainterAir is a painter class, which the manager does not name.
 	effect.set(&"viewport", _world_environment.get_viewport())
 	var compositor := _world_environment.compositor
 	if compositor != null and compositor.compositor_effects.has(effect):

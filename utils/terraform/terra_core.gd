@@ -78,6 +78,7 @@ static func native_available() -> bool:
 	if native_missing_for_tests or not ClassDB.class_exists(CLASS_NAME):
 		return false
 	var probe: RefCounted = ClassDB.instantiate(CLASS_NAME)
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
 	return probe.call("version") == NATIVE_VERSION
 
 

@@ -30,6 +30,6 @@ func target_fraction() -> float:
 	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		return 1.0
 	var controller := _game_map.get_camera_controller()
-	# CameraController forwards its orbit view's Home zoom under the old private name.
-	var home := float(controller.get("_home_zoom")) if controller != null else 0.0
+	# CameraController forwards its orbit view's Home zoom as _home_zoom.
+	var home := controller._home_zoom if controller != null else 0.0
 	return FoliageDensityController.keep_fraction(camera.size, home)

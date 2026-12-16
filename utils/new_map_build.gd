@@ -62,6 +62,7 @@ static func _build(spec: Dictionary, root: String) -> MapDocument:
 ## by path, as MapSourceLoader loads the core, so the start-up script graph and the no-library
 ## build are unchanged).
 static func landform_prims() -> GDScript:
+	# By name: TerraCore is loaded by path to keep the terraform scripts off the start-up graph.
 	var core: GDScript = load(TERRA_CORE)
 	if not core.call("native_available"):
 		return null
