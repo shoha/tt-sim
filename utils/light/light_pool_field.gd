@@ -24,8 +24,9 @@ extends RefCounted
 ## and publishes it as global shader parameters (light_pool_tex, light_pool_rect, light_pool_on;
 ## project.godot's shader globals). Changes in one frame are gathered into one flush. With no
 ## sources nothing is allocated and light_pool_on is 0, so every painted shader skips the pools on
-## one uniform branch. light_pool_on is also 0 while the board is not Painted (set_active), so a
-## Classic map's tokens keep their own lights.
+## one uniform branch. The pools are read only under an enclosed mood: light_pool_on is 0, and
+## nothing is rastered, while the board is Classic or Painted under an open-sky mood (set_active,
+## _publish), so those boards draw as without pools.
 ##
 ## The painted shaders turn the field into the painted step
 ## (painter/shaders/light_pool.gdshaderinc).
@@ -201,12 +202,23 @@ func count() -> int:
 	return _lights.size()
 
 
-## Whether the board is Painted (the pools show only then).
+## Whether the pools are read: true only while the board is Painted under an enclosed mood
+## (PaintedLook.take). Switched off, the field drops its image and rasters nothing until it is
+## switched on again, when it rasters every source once.
 func set_active(on: bool) -> void:
 	if on == _active:
 		return
 	_active = on
+	_data = PackedByteArray()
+	_tex = null
+	if on:
+		_queue()
 	_publish()
+
+
+## Whether the pools are read (set_active): FireLights lays its clusters as pools only then.
+func is_active() -> bool:
+	return _active
 
 
 ## The last flush: `texels` rastered, `lights` and `ms` (tests and the probes).
@@ -233,6 +245,12 @@ func flush() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and tree.process_frame.is_connected(flush):
 		tree.process_frame.disconnect(flush)
+	if not _active:
+		# Off: the dirty rects wait, and switching on rasters everything anyway.
+		_dirty.clear()
+		_last = {"texels": 0, "lights": _lights.size(), "ms": 0.0}
+		_publish()
+		return
 	var t0 := Time.get_ticks_usec()
 	var texels := 0
 	if _stale and not _lights.is_empty() and _source.is_valid():
@@ -434,6 +452,10 @@ func _upload() -> void:
 		_tex.update(image)
 
 
+## The one rule for whether a painted surface reads the pools: light_pool_on is 1 only while the
+## field is active (Painted under an enclosed mood) and holds a rastered source. Under an open-sky
+## mood it is 0 whatever sources exist, so every reader skips the pools and the board draws as
+## without them: open-sky fires and lanterns light by their own omni lights and glow.
 func _publish() -> void:
 	var on := _active and _tex != null and not _lights.is_empty()
 	var extent := Vector2(size) * texel_m

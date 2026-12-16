@@ -135,12 +135,63 @@ func test_an_empty_list_publishes_a_zero_field() -> void:
 	assert_eq(field.sample(Vector2.ZERO), Color(0, 0, 0, 0), "and the field is zero")
 
 
-func test_the_pools_are_off_while_the_board_is_not_painted() -> void:
+func test_the_pools_are_off_while_the_field_is_not_active() -> void:
 	var field := _field()
 	field.set_light("a", TORCH)
 	field.flush()
 	field.set_active(false)
 	assert_false(field.published["on"])
+
+
+## The pools are read under an enclosed mood only: every open-sky mood, and Classic, draw as
+## without them.
+func test_pools_are_read_under_an_enclosed_mood_only() -> void:
+	var core := PainterSheet.load_sheet("core")
+	for mood: String in PainterSheet.MOODS:
+		var enclosed := PainterSheet.is_enclosed(core, mood)
+		assert_eq(PaintedLook.pools_read(true, "core", mood), enclosed, mood)
+		assert_false(PaintedLook.pools_read(false, "core", mood), "%s under Classic" % mood)
+	assert_true(PaintedLook.pools_read(true, "core", "enclosed_provisional"))
+
+
+## Off (an open-sky mood), a field holding a fire's and a lamp's sources rasters nothing and
+## publishes light_pool_on 0; switched on it rasters them.
+func test_an_open_sky_field_rasters_nothing() -> void:
+	var field := LightPoolField.new()
+	field.set_bounds(ROOM)
+	field.set_light("fire:0", _torch(Vector2(-3.0, 0.0)))
+	field.set_light("doc:lamp", _torch(Vector2(4.0, 2.0)))
+	field.flush()
+	assert_eq(int(field.stats()["texels"]), 0, "no raster work")
+	assert_false(field.published["on"], "light_pool_on 0")
+	assert_eq(field.sample(Vector2(-3.0, 0.0)), Color(0, 0, 0, 0), "no field")
+	field.set_active(true)
+	field.flush()
+	assert_gt(int(field.stats()["texels"]), 0, "on: rastered")
+	assert_true(field.published["on"])
+
+
+## Under Painted and an open-sky mood the fire keeps its omni lights and lays no pool.
+func test_an_open_sky_fire_keeps_its_omni_lights() -> void:
+	var shared := LightPoolField.shared()
+	var was_active := shared.is_active()
+	var was_painted := FireVariants.painted
+	var was_sun := FoliageLight.last_sun
+	shared.set_active(false)
+	FireVariants.painted = true
+	FoliageLight.last_sun = Vector4(0.0, 1.0, 0.0, 0.0)
+	var fire := FireLights.new()
+	add_child_autofree(fire)
+	var cluster := {"cell": Vector2i(0, 0), "at": Vector3.ZERO, "top": 1.0, "size": 4.0}
+	fire.place([cluster] as Array[Dictionary])
+	fire._process(0.1)
+	assert_true(fire.lights()[0].visible, "the omni light burns as in Classic")
+	assert_false(FireLights.pools_wanted())
+	for id: String in ["fire:0", "fire:1"]:
+		assert_false(shared._lights.has(id), "no fire pool laid")
+	FireVariants.painted = was_painted
+	FoliageLight.last_sun = was_sun
+	shared.set_active(was_active)
 
 
 func test_an_owner_replaces_only_its_own_lights() -> void:

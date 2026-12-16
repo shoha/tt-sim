@@ -34,7 +34,7 @@
 | `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
 | `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
-| `LightPoolField` `light_pool_on` | 0 (no source, or not Painted) | `LightPoolField` (sources set, `PaintedLook` take/release) | 1: the painted shaders and TokenToon read the pool field |
+| `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
 
 **Who may name the painter.** Code outside `painter/` reaches the look through seam bases
 ([lazy_loading.md](lazy_loading.md) "The seam base pattern"): `PaintedLookBase` and
@@ -318,8 +318,10 @@ wall's end is a soft, wandering wedge, not a straight notch), and an outline tha
 (a lamp in a hall) or an edge within 0.3 m of it (a torch on a wall's face) does not. `PainterOcclusion` points the field at each map's rect and
 occluders at every rebuild; the occluders are collected only once there are sources. A set, moved
 or removed source re-rasters only its rect at the next frame (`flush`), and the field is published
-as shader globals (`light_pool_tex`, `light_pool_rect`, `light_pool_on`). With no source, or while
-the board is Classic, `light_pool_on` is 0 and every reader skips the pools on one uniform branch.
+as shader globals (`light_pool_tex`, `light_pool_rect`, `light_pool_on`). The pools are read under an
+enclosed mood only (`PaintedLook.pools_read`, the field's `set_active`): with no source, while the
+board is Classic, or under any open-sky mood, `light_pool_on` is 0, the field rasters nothing, and
+every reader skips the pools on one uniform branch, so an open-sky board draws as without pools.
 Measured: outdoor day, no sources, main 2.565/2.796/2.830 ms against the branch 2.571/2.801/2.824 ms
 (GPU medians, three painted samples interleaved with Classic in one run each; 2 of 129600 sampled
 pixels differ); the stand-in room 2.89 to 3.12 ms with the fire's pool alone, 3.07 to 3.19 with five
@@ -345,8 +347,10 @@ ground, props, plants and rocks (`painter_selector`), grass marks, the tree bloc
 (a soft warm lift, no steps: rings on a crown read as blotches), water (a faint sheen of the middle
 tone and sparse gold glints gathering toward the source, no steps) and TokenToon (a pool is a light
 in the ramp's hues by the token's bands, replacing most of the key, with a warm glaze over the
-albedo so a cool token reads warm). Under Painted the fire's clusters are pools of kind `fire` and
-their omni lights stay hidden; the fire's ember glow on the ground stays its own.
+albedo so a cool token reads warm). Under Painted and an enclosed mood the fire's clusters are pools of
+kind `fire` and their omni lights stay hidden; under an open-sky mood the omni lights burn as in
+Classic and no pool is laid (`FireLights.pools_wanted`). The fire's ember glow on the ground stays
+its own either way.
 
 An enclosed mood (`enclosed: 1` in the mood's `:world`) has no sun and no clock: the lint requires
 exactly one `high` keyframe, `PainterSheet.clock_elevation` gives every reader its `key-el`,

@@ -17,10 +17,11 @@ extends Node3D
 ## KHR_lights_punctual lamps can), so these four fit the Mobile renderer's eight omni lights per
 ## mesh beside up to four of a map's.
 ##
-## Under the Painted look (FireVariants.painted) the painted surfaces ignore omni lights, so each
-## lit cluster is a light pool instead (LightPoolField, ids POOL_PREFIX and the slot, kind "fire",
-## POOL_RADIUS_M), its strength the light's energy share times the gate, and the omni lights stay
-## hidden: the pool lights the ground, walls, rocks, plants and tokens in the board's one language.
+## Under the Painted look and an enclosed mood (pools_wanted) each lit cluster is a light pool
+## instead (LightPoolField, ids POOL_PREFIX and the slot, kind "fire", POOL_RADIUS_M), its strength
+## the light's energy share times the gate, and the omni lights stay hidden: the pool lights the
+## ground, walls, rocks, plants and tokens in the board's one language. Under an open-sky mood the
+## omni lights burn as in Classic and no pool is laid.
 ## The gate is taken in steps of POOL_GATE_STEP, so a sunset re-rasters the pools a few times, not
 ## every frame.
 
@@ -106,11 +107,18 @@ func place(clusters: Array[Dictionary]) -> void:
 	_pool_gate = -1.0
 
 
-## Lays the lit clusters as light pools at gate `gate` (none while not Painted or not in a tree).
+## Whether the clusters are pools rather than omni lights: Painted under an enclosed mood only
+## (LightPoolField.is_active).
+static func pools_wanted() -> bool:
+	return FireVariants.painted and LightPoolField.shared().is_active()
+
+
+## Lays the lit clusters as light pools at gate `gate` (none while pools are not wanted or not in
+## a tree).
 func _lay_pools(gate: float) -> void:
 	_pool_gate = gate
 	var records := {}
-	if FireVariants.painted and is_inside_tree() and gate > 0.0:
+	if pools_wanted() and is_inside_tree() and gate > 0.0:
 		for slot in _lights.size():
 			if _cells[slot] == NONE:
 				continue
@@ -142,10 +150,11 @@ func lights() -> Array[OmniLight3D]:
 func _process(delta: float) -> void:
 	_clock += delta
 	var gate := FireLook.light_gate(FoliageLight.last_sun)
-	var stepped := snappedf(gate, POOL_GATE_STEP) if FireVariants.painted else 0.0
+	var pooled := pools_wanted()
+	var stepped := snappedf(gate, POOL_GATE_STEP) if pooled else 0.0
 	if stepped != _pool_gate:
 		_lay_pools(stepped)
-	var shown := gate > 0.0 and not FireVariants.painted
+	var shown := gate > 0.0 and not pooled
 	if shown != _shown:
 		_shown = shown
 		for slot in _lights.size():

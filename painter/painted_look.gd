@@ -9,7 +9,8 @@ extends PaintedLookBase
 ## that world, so every life call checks it is still there); the surfaces on the first attach.
 ## Each method forwards to one of them and adds no state or defaults of its own; the ground's two
 ## turn the map's dry depth into the valley air's relief by the scene host's rule (relief_of), and
-## take and release switch the shared light pools (LightPoolField) on and off with the look.
+## take and release switch the shared light pools (LightPoolField) on and off with the look, on
+## only under an enclosed mood (pools_read).
 
 ## The scene host, made with this face.
 var scene := PainterScene.new()
@@ -23,8 +24,13 @@ func take(
 	env: Environment, sun: DirectionalLight3D, sheet_id: String, mood: String, elevation: float
 ) -> bool:
 	var taken := scene.take(env, sun, sheet_id, mood, elevation)
-	LightPoolField.shared().set_active(scene.is_active())
+	LightPoolField.shared().set_active(pools_read(scene.is_active(), sheet_id, mood))
 	return taken
+
+
+## Whether a painted board reads the light pools: only under an enclosed mood. Pure.
+static func pools_read(painted: bool, sheet_id: String, mood: String) -> bool:
+	return painted and PainterSheet.is_enclosed(PainterSheet.load_sheet(sheet_id), mood)
 
 
 func release() -> void:
