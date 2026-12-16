@@ -209,6 +209,18 @@ world_px_scale={
 "type": "float",
 "value": 1.0
 }
+light_pool_tex={
+"type": "sampler2D",
+"value": ""
+}
+light_pool_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+light_pool_on={
+"type": "float",
+"value": 0.0
+}
 
 [steam]
 

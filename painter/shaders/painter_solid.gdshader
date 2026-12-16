@@ -84,6 +84,7 @@ void fragment() {
 	snow = frost > 0.0 ? snow_on(n, v_wp) : 0.0;
 	f_n = n;
 	f_plane = plane;
+	f_lpw = v_wp;
 	f_variant = variant;
 	f_mul = mul;
 	f_wob = wob;

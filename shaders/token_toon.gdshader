@@ -29,6 +29,7 @@ shader_type spatial;
 #ifdef CULL_OFF
 render_mode cull_disabled;
 #endif
+#include "res://painter/shaders/light_pool.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_tex = false;
@@ -72,14 +73,19 @@ uniform float rim_power : hint_range(0.5, 8.0) = 3.0;
 uniform float rim_strength : hint_range(0.0, 1.5) = 0.24;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+// The light a pool stands for, in LIGHT_COLOR / PI units (a key of colour white and energy 1).
+const float POOL_ENERGY = 1.0;
 
 varying vec4 v_color;
+// The fragment's world position, for the light pools.
+varying vec3 f_lpw;
 
 void vertex() {
 	v_color = COLOR;
 }
 
 void fragment() {
+	f_lpw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec4 c = albedo_color;
 	if (use_tex) {
 		c *= texture(albedo_tex, UV * uv1_scale.xy + uv1_offset.xy);
@@ -125,7 +131,19 @@ void light() {
 	float w_shade = 1.0 - b1;
 	float w_mid = b1 * (1.0 - b2);
 	vec3 light_energy = LIGHT_COLOR / PI;
-	DIFFUSE_LIGHT += light_energy * (shade_gain * w_shade + mid_gain * w_mid + lit_gain * b2);
+	vec3 key = light_energy * (shade_gain * w_shade + mid_gain * w_mid + lit_gain * b2);
+	if (LIGHT_IS_DIRECTIONAL) {
+		// A light pool (light_pool.gdshaderinc) lights the token as a light of the pool's colour in
+		// the same bands, each face by the pool in front of it; the brighter of it and the key wins.
+		vec4 lp = lp_read(f_lpw, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		if (lp.a > 0.0) {
+			vec3 pb = lp_bands(lp.a);
+			vec3 pe = mix(vec3(1.0), lp.rgb, 0.75) * POOL_ENERGY;
+			vec3 pool = pe * (mid_gain * pb.x * (1.0 - pb.y) + lit_gain * pb.y + 0.35 * pb.z);
+			key = max(key, pool);
+		}
+	}
+	DIFFUSE_LIGHT += key;
 
 	// The shade tint from the albedo under this fragment: violet for warm, indigo for cool, as
 	// strong as the albedo is saturated (a floor keeps a near-white one from going gray).

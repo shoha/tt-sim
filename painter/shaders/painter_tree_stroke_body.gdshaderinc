@@ -19,6 +19,7 @@
 //   radius; tree_in_view) 7 (shadow table, shadow entries).
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #ifdef TREE_BURN
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 varying flat float v_heat;
@@ -1301,8 +1302,15 @@ void fragment() {
 
 // The color is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool
 // shade where its cast shadow falls (tree_cast). Strokes cast no shadow (their nodes do not).
+// A light pool (light_pool.gdshaderinc) steps the stroke's colour up, read where it stands.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
+		vec3 k = mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
+		vec4 lp = lp_read(v_wp_light, vec3(0.0, 1.0, 0.0));
+		if (lp.a > 0.0) {
+			vec3 a = max(ALBEDO, vec3(1e-3));
+			k = lp_paint(a * k, lp, a * 1.15, a * 1.5) / a;
+		}
+		DIFFUSE_LIGHT += k;
 	}
 }

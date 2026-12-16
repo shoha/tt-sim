@@ -8,7 +8,8 @@ extends PaintedLookBase
 ## made with it; the life is made beside the WorldEnvironment when the manager asks (and freed with
 ## that world, so every life call checks it is still there); the surfaces on the first attach.
 ## Each method forwards to one of them and adds no state or defaults of its own; the ground's two
-## turn the map's dry depth into the valley air's relief by the scene host's rule (relief_of).
+## turn the map's dry depth into the valley air's relief by the scene host's rule (relief_of), and
+## take and release switch the shared light pools (LightPoolField) on and off with the look.
 
 ## The scene host, made with this face.
 var scene := PainterScene.new()
@@ -21,11 +22,14 @@ var surfaces: PainterSurfaces = null
 func take(
 	env: Environment, sun: DirectionalLight3D, sheet_id: String, mood: String, elevation: float
 ) -> bool:
-	return scene.take(env, sun, sheet_id, mood, elevation)
+	var taken := scene.take(env, sun, sheet_id, mood, elevation)
+	LightPoolField.shared().set_active(scene.is_active())
+	return taken
 
 
 func release() -> void:
 	scene.release()
+	LightPoolField.shared().set_active(false)
 
 
 func release_env() -> void:

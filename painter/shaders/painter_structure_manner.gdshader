@@ -43,6 +43,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
  */
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/painter_structure_common.gdshaderinc"
 #include "res://painter/shaders/painter_snow.gdshaderinc"
 #include "res://painter/shaders/painter_building_burn.gdshaderinc"
@@ -1313,6 +1314,7 @@ void light() {
 		col = mix(col, f_lit, smoothstep(tone_hi - f_tune.x, tone_hi + f_tune.x, x));
 		// (A roof's cast tint is also patchy inside: the brush wobble thins it in places.)
 		float dapple = f_cast.y < 0.9 ? mix(0.6, 1.0, smoothstep(0.2, 0.8, f_wob)) : 1.0;
-		DIFFUSE_LIGHT += mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
+		col = mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
+		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), f_mid, f_lit);
 	}
 }

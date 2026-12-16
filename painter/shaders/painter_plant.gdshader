@@ -178,6 +178,7 @@ void fragment() {
 		petal = v_card.x;
 	}
 	f_n = n;
+	f_lpw = v_wp;
 	f_variant = variant;
 	f_mul = mul;
 	f_wob = wob;

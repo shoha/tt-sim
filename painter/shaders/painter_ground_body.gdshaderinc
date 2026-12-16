@@ -36,6 +36,7 @@
  */
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 // The persistent ground fire's bake and constants (fire.md "The ground"): the terrain's fire_present,
 // fire_sim_map and fire_sim_rect are mirrored onto this material (FireLook.mirror_glow).
 #include "res://shaders/fire_glow.gdshaderinc"
@@ -1981,6 +1982,9 @@ void light() {
 			col = mix(col, mix(soil, soil_shd, shade), f_core * mix(SEAM_LIT, 1.0, shade));
 			col *= mix(vec3(1.0), vec3(0.74, 0.84, 0.8), f_tok);
 		}
+		// The light pools (light_pool.gdshaderinc): the ground's middle is halfway up its ramp.
+		vec4 lp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
+		col = lp_paint(col, lp, mix(f_shd, f_lit, 0.5), f_lit);
 		DIFFUSE_LIGHT += col;
 	}
 }

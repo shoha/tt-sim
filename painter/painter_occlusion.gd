@@ -294,6 +294,7 @@ func rebuild() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	var layout := field_layout(extent)
+	_follow_pools(layout)
 	_count = 0
 	var marks: Array = []
 	var sites: Array = []
@@ -333,6 +334,21 @@ func rebuild() -> void:
 	# ground), so the next, REBUILD_DELAY_S on, reads it again, until nothing moves.
 	if _scatter_moving():
 		queue()
+
+
+## Points the shared light pools (LightPoolField) at this map: the contact field's rect, and its
+## walls and structures as what stops a pool (collected only when the pools have sources).
+func _follow_pools(layout: Rect2) -> void:
+	var map := _map
+	var holder := _surfaces.buildings()
+	var structures: Node = holder._structures if holder != null else null
+	LightPoolField.shared().set_map(
+		Rect2(layout.position, layout.size * TEXEL_M),
+		func() -> Array[PackedVector2Array]:
+			if not is_instance_valid(map):
+				return [] as Array[PackedVector2Array]
+			return LightPoolOccluders.of_map(map, structures if is_instance_valid(structures) else null)
+	)
 
 
 ## Whether any scatter instance is in a grow-in or a shrink-out (ScatterShrink) now.
