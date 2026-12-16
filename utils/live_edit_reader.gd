@@ -10,12 +10,11 @@ extends RefCounted
 ## writes (MaskStroke.apply_diff sets the property a diff names, so an unchecked name could
 ## overwrite any document field); every compressed block decompressing to exactly its
 ## rectangle's size (the size comes from the rectangle, never from the payload); slot bytes
-## naming a biome in the op's own list; finite heights within MapDocument.MAX_ABS_HEIGHT_M;
-## crossings through MapCrossingIO's own reader and rules; rows MapDocumentIO.row_ok() accepts, in
-## the cell they are filed under, that cell on the map, at most MAX_OP_ROWS an op; biome, surface
-## and asset ids the palette has; terrain edits against the session's ops, the id range, finite
-## floats, the caps and each added primitive's kind (_terra_edits), on a map with terrain
-## primitives only.
+## naming a biome in the op's own list; crossings through MapCrossingIO's own reader and rules;
+## rows MapDocumentIO.row_ok() accepts, in the cell they are filed under, that cell on the map, at
+## most MAX_OP_ROWS an op; biome and asset ids the palette has; terrain edits against the
+## session's ops, the id range, finite floats, the caps and each added primitive's kind
+## (_terra_edits), on a map with terrain primitives only.
 ## The palette's id tables are built once per palette and cached
 ## (palette_ids(); rebuilding them was most of the probe's 1.1 to 2.6 ms per decode).
 
@@ -26,15 +25,10 @@ const MAX_OP_ROWS := 200000
 const MASKS: Array[StringName] = [
 	MaskStroke.SLOTS, MaskStroke.DENSITY, MaskStroke.ERASE, MaskStroke.FIRE
 ]
-## Bytes per sample of a surface diff block (two RGBA8 planes) and a heights block (float32).
-const SURFACE_BYTES := 8
-const HEIGHT_BYTES := 4
 const COMPRESSION := FileAccess.COMPRESSION_ZSTD
 ## Arguments of each op kind (LiveEditCodec.KINDS).
 const ARITY := {
 	"mask": 1,
-	"surface": 1,
-	"height": 2,
 	"crossings": 2,
 	"walls": 2,
 	"structures": 2,
@@ -63,7 +57,7 @@ const MAX_TERRA_DIGESTS := 32
 const MAX_DIGEST_NAME := 32
 
 ## palette root -> {"palette": the PaletteLibrary dictionary the tables were built from,
-## "biomes", "surfaces", "assets": id -> true}.
+## "biomes", "assets": id -> true}.
 static var _tables: Dictionary = {}
 
 ## Why the read refused the op, or "".
@@ -91,8 +85,8 @@ func _init(doc: MapDocument, palette_root: String = PaletteLibrary.DEFAULT_ROOT)
 	_ids = palette_ids(palette_root)
 
 
-## The biome, surface and placed asset ids of the palette under `root` ({"biomes", "surfaces",
-## "assets"}: id -> true), cached until PaletteLibrary loads that palette again. An asset counts
+## The biome and placed asset ids of the palette under `root` ({"biomes", "assets"}: id ->
+## true), cached until PaletteLibrary loads that palette again. An asset counts
 ## when a species of its own biome (the id's first path segment, as
 ## AuthoringEditor.rule_for_asset finds it) places it.
 static func palette_ids(root: String) -> Dictionary:
@@ -109,10 +103,7 @@ static func palette_ids(root: String) -> Dictionary:
 			for asset_id: Variant in rule.get("assets", []):
 				if String(asset_id).get_slice("/", 0) == biome_id:
 					assets[String(asset_id)] = true
-	var surfaces := {}
-	for surface_id: Variant in palette.get("surfaces", {}):
-		surfaces[String(surface_id)] = true
-	cached = {"palette": palette, "biomes": biomes, "surfaces": surfaces, "assets": assets}
+	cached = {"palette": palette, "biomes": biomes, "assets": assets}
 	_tables[root] = cached
 	return cached
 
@@ -128,10 +119,6 @@ func read(kind: String, args: Array, redo: bool = true) -> Array:
 	match kind:
 		"mask":
 			out = [_mask_diff(args[0], redo)]
-		"surface":
-			out = [_surface_diff(args[0])]
-		"height":
-			out = [_height_diff(args[0]), _record(args[1])]
 		"crossings":
 			out = [_crossing_list(args[0]), _area(args[1])]
 		"walls":
@@ -225,10 +212,6 @@ func _mask_name(value: Variant) -> StringName:
 	return &""
 
 
-static func _flag(value: Variant) -> bool:
-	return value is bool and value
-
-
 ## A mask diff; `redo` false: its before side, whose slots name biomes of ids_before.
 func _mask_diff(value: Variant, redo: bool) -> Dictionary:
 	var biomes: Dictionary = _ids.biomes
@@ -270,41 +253,7 @@ func _mask_diff(value: Variant, redo: bool) -> Dictionary:
 	return out if problem == "" else {}
 
 
-func _surface_diff(value: Variant) -> Dictionary:
-	var surfaces: Dictionary = _ids.surfaces
-	var read_after := func(rect: Rect2i, after: Variant) -> PackedByteArray:
-		_unpack(after, rect.size.x * rect.size.y * SURFACE_BYTES)
-		return after if after is PackedByteArray else PackedByteArray()
-	var out := _blocks(value, read_after)
-	if problem != "":
-		return {}
-	out["ids_after"] = _id_list(value.get("ids_after"), surfaces, MapDocument.MAX_SURFACES)
-	out["ids_before"] = _id_list(value.get("ids_before"), surfaces, MapDocument.MAX_SURFACES)
-	out["has_after"] = _flag(value.get("has_after"))
-	out["had_before"] = _flag(value.get("had_before"))
-	return out if problem == "" else {}
-
-
-## A heights diff.
-func _height_diff(value: Variant) -> Dictionary:
-	var read_after := func(rect: Rect2i, after: Variant) -> PackedByteArray:
-		var raw := _unpack(after, rect.size.x * rect.size.y * HEIGHT_BYTES)
-		for h in raw.to_float32_array():
-			if is_nan(h) or is_inf(h) or absf(h) > MapDocument.MAX_ABS_HEIGHT_M:
-				_fail("a height is not finite or out of range")
-				break
-		return after if after is PackedByteArray else PackedByteArray()
-	var out := _blocks(value, read_after)
-	if problem == "" and (value as Dictionary).has("changed"):
-		# The samples the stroke changed (HeightStroke.finish), inside its blocks.
-		var changed := _rect(value.changed)
-		if problem == "" and not (out.rect as Rect2i).encloses(changed):
-			_fail("the changed samples lie outside the blocks")
-		out["changed"] = changed
-	return out if problem == "" else {}
-
-
-## A sculpt record's or a terrain gesture's ground record's side the op carries (its *_after
+## A terrain gesture's ground record's side the op carries (its *_after
 ## fields, or *_before for an undo). A ground record's water model and dressing are not read: the
 ## peer's own derive makes them.
 func _record(value: Variant) -> Dictionary:

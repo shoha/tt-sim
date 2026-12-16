@@ -8,9 +8,10 @@ extends RefCounted
 ## weight) entries (MapDocument's header).
 ##
 ## The Paint tool paints through the terrain core (TerraPaint's coats), whose paint kernel
-## (PaintKind) reads as this stroke; tests compare the two. What the game uses of this class: the
-## block reads and writes TerraBridge lands paint with (read_block, write_block), changes_plants
-## (TerraPaint), and apply_diff for a live "surface" op (AuthoringEditor.apply_surface_diff).
+## (PaintKind) reads as this stroke; tests compare the two, so the stroke (begin, dab, finish,
+## revert) is the reference the kernel is held to. What the game uses of this class: the block
+## reads and writes TerraBridge lands paint with (read_block, write_block) and changes_plants
+## (TerraPaint).
 ##
 ## Paint. The painted slot's coverage v (0..1, a float per touched sample, started from its
 ## entry's weight) approaches 1 by MaskBrush.amount() each dab, faster than a biome by
@@ -37,8 +38,8 @@ extends RefCounted
 ##
 ## Diffs. Before a stroke first writes a sample of a BLOCK x BLOCK block it copies that
 ## block's weights (both planes, 8 bytes a sample); finish() pairs the copies with the final
-## bytes, ZSTD-compressed, so history holds only touched blocks. apply_diff() puts either side
-## back. pending / changed are sample rectangles, as in MaskStroke.
+## bytes, ZSTD-compressed, so a diff holds only touched blocks. pending / changed are sample
+## rectangles, as in MaskStroke.
 
 const BLOCK := MaskStroke.BLOCK
 const COMPRESSION := FileAccess.COMPRESSION_ZSTD
@@ -384,26 +385,6 @@ func _restore_list() -> void:
 		doc.surface_weights = PackedByteArray()
 
 
-## Puts one side of a finish() diff back into `document` (`redo` true: the stroke's result;
-## false: the state before it). Returns the sample rectangle it touched.
-static func apply_diff(document: MapDocument, diff: Dictionary, redo: bool) -> Rect2i:
-	var keep: bool = diff.get("has_after" if redo else "had_before", true)
-	if document.surface_weights.is_empty():
-		var fresh := PackedByteArray()
-		fresh.resize(document.sample_count() * CHANNELS * 2)
-		document.surface_weights = fresh
-	var side := "after" if redo else "before"
-	for block in diff.get("blocks", []):
-		var rect: Rect2i = block.rect
-		var packed: PackedByteArray = block[side]
-		var raw := packed.decompress(rect.size.x * rect.size.y * CHANNELS * 2, COMPRESSION)
-		write_block(document, document.surface_weights, rect, raw)
-	document.surface_ids = (diff.ids_after if redo else diff.ids_before).duplicate()
-	if not keep:
-		document.surface_weights = PackedByteArray()
-	return diff.get("rect", Rect2i())
-
-
 ## Both weight planes' bytes of `rect` (plane A's rows, then plane B's; 4 bytes a sample).
 static func read_block(
 	document: MapDocument, weights: PackedByteArray, rect: Rect2i
@@ -420,8 +401,8 @@ static func read_block(
 
 
 ## Writes read_block() output back into `weights` (in place). A row that already holds its bytes
-## is skipped after one native compare: the redo a fresh stroke's diff gets (the document holds its
-## result already) writes nothing byte by byte.
+## is skipped after one native compare, so the rows of a paint landing (TerraBridge.surfaces_only)
+## that the document already holds cost no byte-by-byte writes.
 static func write_block(
 	document: MapDocument, weights: PackedByteArray, rect: Rect2i, block: PackedByteArray
 ) -> void:

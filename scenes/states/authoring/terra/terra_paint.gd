@@ -380,8 +380,8 @@ func land_held(rect: Rect2i, block: PackedByteArray) -> bool:
 
 
 ## Requests the scatter over document rect `rect` when a surface the table holds or has held
-## changes what grows (AuthoringEditor._request_paint_rect's reach: the painted edge warp and the
-## path fringe).
+## changes what grows, grown by the painted edge warp and the path fringe (ScatterGround reads the
+## weights that far off).
 func _regrow(rect: Rect2i) -> void:
 	var e := _editor()
 	var s := _terra().session()
