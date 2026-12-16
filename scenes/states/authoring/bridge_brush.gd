@@ -15,7 +15,8 @@ extends BrushMode
 ## and a stone arch alike), the stones' outlines, or a ford's bar as a band at its crest, and
 ## a dot at each bank anchor. A line that makes no crossing is drawn red
 ## with the reason in plain words beside the cursor (refusal_text()). The release places the
-## last plan as one history entry; a refused release says why in a toast. Ctrl at the press
+## last plan as one history entry; a refused release says why in a toast, and so does one queued
+## behind ground work in flight that the landed banks refuse (finish()). Ctrl at the press
 ## erases the crossing under the pointer (hovering with Ctrl held outlines it in red first).
 ## RMB or Escape drops a line being drawn.
 
@@ -215,8 +216,16 @@ func _plan(editor: AuthoringEditor) -> void:
 ## waits for the ground, or -1 with message() saying why in plain words. Plans once more first
 ## unless the preview is of the final pointer. A release that waits queues the placement call
 ## (CrossingEditor.place), never the preview: the ground landing ahead of it can move the banks,
-## so the crossing is planned when it lands, on the banks as they stand then.
-func finish(editor: AuthoringEditor, cell_m: float, per_cell: float, label: String) -> int:
+## so the crossing is planned when it lands, on the banks as they stand then. When those banks
+## refuse it, message() says why in the words an at-once refusal uses and `on_refused` (the tool's
+## toast: BrushTool.refused) is called with them, since the release itself returned QUEUED.
+func finish(
+	editor: AuthoringEditor,
+	cell_m: float,
+	per_cell: float,
+	label: String,
+	on_refused: Callable = Callable()
+) -> int:
 	_message = ""
 	if not drawing:
 		return -1
@@ -225,7 +234,11 @@ func finish(editor: AuthoringEditor, cell_m: float, per_cell: float, label: Stri
 		_plan(editor)
 	var placed := -1
 	if preview != null and editor.presses.would_wait():
-		placed = editor.crossings.place(kind as Crossing.Kind, from, to, width())
+		var units := [cell_m, per_cell, label]
+		# Bound with the brush as an argument: a method Callable does not keep its RefCounted
+		# alive, and the brush a test or a tool drops must still say why when the press lands.
+		var land := _land.bind(self, editor, kind, from, to, width(), units, on_refused)
+		placed = editor.presses.run(land, CrossingEditor.QUEUED)
 	elif preview != null:
 		placed = editor.crossings.add(preview)
 		if placed < 0:
@@ -233,6 +246,29 @@ func finish(editor: AuthoringEditor, cell_m: float, per_cell: float, label: Stri
 	if placed < 0:
 		_message = refusal_text(refusal, cell_m, per_cell, label)
 	preview = null
+	return placed
+
+
+## A queued release as it lands (finish()): the crossing placed on the banks as they stand now, or
+## -1 with `brush`'s message() set and `on_refused` told why (`units`: cell_m, per_cell and the
+## unit label of the release). It leaves `refusal` alone, which belongs to the line being drawn
+## now, if any.
+static func _land(
+	brush: BridgeBrush,
+	editor: AuthoringEditor,
+	crossing_kind: int,
+	a: Vector3,
+	b: Vector3,
+	w: float,
+	units: Array,
+	on_refused: Callable
+) -> int:
+	var placed := editor.crossings.place(crossing_kind as Crossing.Kind, a, b, w)
+	if placed >= 0:
+		return placed
+	brush._message = refusal_text(editor.crossings.last_refusal, units[0], units[1], units[2])
+	if on_refused.is_valid():
+		on_refused.call(brush._message)
 	return placed
 
 
@@ -285,10 +321,16 @@ func frame(brush: BrushTool) -> void:
 	track(brush.editor, brush.hit, brush.ctrl and not brush.pressed)
 
 
-## Places the line being drawn (a line that makes nothing says why).
+## Places the line being drawn (a line that makes nothing says why, at once or when its queued
+## placement is refused as it lands).
 func end(brush: BrushTool) -> void:
 	if drawing and brush.editor != null:
-		var placed := finish(brush.editor, brush.unit_cell_m, brush.unit_per_cell, brush.unit_label)
+		var toast := func(text: String) -> void:
+			if is_instance_valid(brush):
+				brush.refused.emit(text)
+		var placed := finish(
+			brush.editor, brush.unit_cell_m, brush.unit_per_cell, brush.unit_label, toast
+		)
 		if placed < 0:
 			brush.refused.emit(message())
 	reset()

@@ -303,6 +303,40 @@ func test_a_bridge_drawn_while_its_bank_lands_is_planned_on_the_landed_bank() ->
 	assert_eq(_crossing_rows(queued.doc), _crossing_rows(at_once.doc), "as if drawn after")
 
 
+## A bridge drawn over a river whose undo is still landing waits, and the river is gone when it
+## lands: no crossing, no history entry, and the brush says why in the words an at-once refusal
+## uses (BridgeBrush.finish).
+func test_a_queued_bridge_refused_as_it_lands_says_why() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var rig := await _rig()
+	assert_gt(_river(rig, EAST_FLANK), 0, "the river")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the river stands")
+	var crossings := rig.doc.crossings.size()
+	_step(rig, false)
+	assert_true(rig.editor.has_height_work(), "the river's undo is landing")
+	var undos := rig.history.undo_count()
+	var brush := BridgeBrush.new()
+	brush.kind = Crossing.Kind.PLANK
+	brush.begin(_world(rig, 43, 8))
+	brush.track(rig.editor, _world(rig, 43, 13), false)
+	assert_not_null(brush.preview, "planned over the river as it still stands")
+	var toasts: Array[String] = []
+	var toast := func(text: String) -> void: toasts.append(text)
+	assert_eq(
+		brush.finish(rig.editor, 1.0, 1.0, "m", toast), CrossingEditor.QUEUED, "the bridge waits"
+	)
+	assert_eq(brush.message(), "", "nothing to say yet")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "idle")
+	assert_eq(rig.doc.crossings.size(), crossings, "no crossing")
+	assert_eq(rig.history.undo_count(), undos, "no history entry")
+	var words := BridgeBrush.refusal_text(rig.editor.crossings.last_refusal, 1.0, 1.0, "m")
+	assert_ne(words, "", "a refusal with words")
+	assert_eq(brush.message(), words, "the brush says why")
+	assert_eq(toasts, [words] as Array[String], "the tool's toast says it once")
+
+
 ## A save mid-derive (settle_async, frames only) writes the document a save after
 ## finish_height_work() writes, byte for byte.
 func test_save_mid_derive_equals_a_settled_save() -> void:
