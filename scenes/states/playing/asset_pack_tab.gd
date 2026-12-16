@@ -117,7 +117,7 @@ func _items_thread_function() -> void:
 ## Build filtered items from snapshot data. Called with _items_mutex locked;
 ## returns with it locked (but unlocks in the middle for the filtering work).
 func _populate_items() -> void:
-	call_deferred("_clear_list")
+	_clear_list.call_deferred()
 
 	# Copy snapshot data under mutex (already locked by caller)
 	var filter := _current_filter
@@ -151,10 +151,10 @@ func _populate_items() -> void:
 	_items = items_to_add
 
 	if _items.is_empty():
-		call_deferred("_show_empty_state", filter)
+		_show_empty_state.call_deferred(filter)
 	else:
 		for item in _items:
-			call_deferred("_add_item_to_list", item)
+			_add_item_to_list.call_deferred(item)
 
 
 func _clear_list() -> void:

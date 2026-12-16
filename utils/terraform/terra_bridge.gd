@@ -158,7 +158,7 @@ var _follow_due := false
 
 ## Attaches the bridge to `p_session` (session.bridge is set) and, when given, the authoring
 ## editor whose height queue takes the written rects (an AuthoringEditor; set_editor() later).
-func attach(p_session: TerraSession, editor: Object = null) -> void:
+func attach(p_session: TerraSession, editor: AuthoringEditor = null) -> void:
 	session = p_session
 	session.bridge = self
 	set_editor(editor)
@@ -167,7 +167,7 @@ func attach(p_session: TerraSession, editor: Object = null) -> void:
 
 
 ## The authoring editor the written rects go to (an AuthoringEditor), or null for the terrain.
-func set_editor(editor: Object) -> void:
+func set_editor(editor: AuthoringEditor) -> void:
 	_editor = weakref(editor) if editor != null else null
 	_tell_water_editor()
 
@@ -328,7 +328,7 @@ func step() -> void:
 ## water made one frame of 174-389 ms, all of it that wait).
 func _water_computing() -> bool:
 	var editor := _editor_now()
-	var water: WaterEditor = editor.get("water") if editor != null else null
+	var water: WaterEditor = editor.water if editor != null else null
 	return water != null and water.is_computing()
 
 
@@ -477,7 +477,7 @@ func _fed_heights() -> HeightEditor:
 	var terrain := _terrain()
 	if editor == null or terrain == null or terrain.ground_grid == null or not session.painted_on():
 		return null
-	var heights: HeightEditor = editor.get("heights")
+	var heights: HeightEditor = editor.heights
 	return heights if heights != null and heights.is_external() else null
 
 
@@ -571,13 +571,13 @@ static func seed_new_map(doc: MapDocument) -> bool:
 
 ## The painted water that follows this session's derive (PainterWaterField, which sets itself on
 ## attach; null to let go): every land(), settled or held, hands it the derive (_follow_water).
-func set_water_view(view: Object) -> void:
+func set_water_view(view: PainterWaterField) -> void:
 	_water_view = weakref(view) if view != null else null
 
 
 ## The painted water set_water_view() holds, or null.
-func water_view() -> Object:
-	return _water_view.get_ref() if _water_view != null else null
+func water_view() -> PainterWaterField:
+	return _water_view.get_ref() as PainterWaterField if _water_view != null else null
 
 
 ## Hands the landed derive to the painted water (PainterWaterField.follow: what moved is redone on
@@ -587,7 +587,7 @@ func _follow_water(is_held: bool, at_once := false) -> void:
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null
 	if view != null and derive != null:
-		view.call("follow", derive, is_held, at_once)
+		view.follow(derive, is_held, at_once)
 
 
 ## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,
@@ -631,9 +631,9 @@ func _hide_wet(rect: Rect2i, levels: Dictionary = {}) -> void:
 func water_waiting() -> bool:
 	var view := water_view()
 	if view != null:
-		return water_pending() or bool(view.call("waiting"))
+		return water_pending() or view.waiting()
 	var editor := _editor_now()
-	var water: WaterEditor = editor.get("water") if editor != null else null
+	var water: WaterEditor = editor.water if editor != null else null
 	return water != null and water.is_working()
 
 
@@ -648,7 +648,7 @@ func _show_hidden() -> void:
 	if not hiding or water_pending() or live_hold or ScatterHide.hid_now(_scatter()):
 		return
 	var editor := _editor_now()
-	var water: WaterEditor = editor.get("water") if editor != null else null
+	var water: WaterEditor = editor.water if editor != null else null
 	var scatter := _scatter()
 	if (water != null and water.is_working()) or (scatter != null and scatter.is_regenerating()):
 		return
@@ -665,7 +665,8 @@ func _show_hidden() -> void:
 ## The authoring editor's scatter, or null.
 func _scatter() -> AuthoredScatter:
 	var editor := _editor_now()
-	var scatter: Variant = editor.get("scatter") if editor != null else null
+	# A Variant: the editor's scatter may be a freed node, which a typed local would refuse.
+	var scatter: Variant = editor.scatter if editor != null else null
 	return scatter as AuthoredScatter if is_instance_valid(scatter) else null
 
 
@@ -686,9 +687,9 @@ func _derive_dressing() -> void:
 ## landing and every land_wet.
 func _tell_water_editor() -> void:
 	var editor := _editor_now()
-	var water: Variant = editor.get("water") if editor != null else null
-	if water is WaterEditor:
-		(water as WaterEditor).derived_dressing = wet_derived()
+	var water: WaterEditor = editor.water if editor != null else null
+	if water != null:
+		water.derived_dressing = wet_derived()
 
 
 func _on_settled() -> void:
@@ -701,8 +702,8 @@ func _notification(what: int) -> void:
 		TerraSession.park_task(int(_water_job.task))
 
 
-func _editor_now() -> Object:
-	return _editor.get_ref() if _editor != null else null
+func _editor_now() -> AuthoringEditor:
+	return _editor.get_ref() as AuthoringEditor if _editor != null else null
 
 
 ## The settled derive's water records and falls, with their signature, when it moved since the
@@ -841,10 +842,10 @@ func _apply_water(result: Dictionary, usec: int) -> Dictionary:
 ## Lands water _write_water() wrote: the authoring editor's WaterEditor.land_external (its
 ## record is last_water_record), else the map's dressing, ground layers and AuthoredWater.
 func _land_water(water: Dictionary) -> void:
-	var editor: Object = _editor.get_ref() if _editor != null else null
+	var editor := _editor_now()
 	var region: Rect2i = water["region"]
 	if editor != null:
-		var water_editor: WaterEditor = editor.get("water")
+		var water_editor: WaterEditor = editor.water
 		# An earlier landing's dressing lands first (as land_external would), so it does not write
 		# over this one's bed; the edit's record keeps the dressing from before the bed.
 		water_editor.finish_work()
@@ -870,9 +871,9 @@ func _land_water(water: Dictionary) -> void:
 ## is held), else the map's AuthoredTerrain directly (chunks now, collision at the release).
 func _queue(rect: Rect2i, is_held: bool) -> void:
 	var started := Time.get_ticks_usec()
-	var editor: Object = _editor.get_ref() if _editor != null else null
+	var editor := _editor_now()
 	if editor != null:
-		var heights: HeightEditor = editor.get("heights")
+		var heights: HeightEditor = editor.heights
 		if heights.is_external():
 			heights.external_rect(rect)
 		else:
@@ -896,10 +897,10 @@ func _queue(rect: Rect2i, is_held: bool) -> void:
 ## Hands a paint landing on: the authoring editor's Paint tool (TerraPaint.land: the ground's weight
 ## maps, and the scatter once released), else the map's AuthoredTerrain's weight maps.
 func _land_paint(rect: Rect2i, is_held: bool) -> void:
-	var editor: Object = _editor_now()
-	var terra: Object = editor.get("terra") if editor != null else null
-	if terra != null and terra.get("paint") != null:
-		terra.get("paint").call("land", rect, is_held)
+	var editor := _editor_now()
+	var terra: TerraEditor = editor.terra if editor != null else null
+	if terra != null and terra.paint != null:
+		terra.paint.land(rect, is_held)
 		return
 	var terrain := _terrain()
 	if terrain != null:
@@ -915,10 +916,10 @@ func _land_paint(rect: Rect2i, is_held: bool) -> void:
 ## yet, a map painted nowhere yet, or a ground that cannot take the block.
 func _land_held_paint() -> bool:
 	var derive := session.settled_derive() if session != null else null
-	var editor: Object = _editor_now()
-	var terra: Object = editor.get("terra") if editor != null else null
-	var paint: Object = terra.get("paint") if terra != null else null
-	var terrain: AuthoredTerrain = editor.get("terrain") if editor != null else null
+	var editor := _editor_now()
+	var terra: TerraEditor = editor.terra if editor != null else null
+	var paint: TerraPaint = terra.paint if terra != null else null
+	var terrain: AuthoredTerrain = editor.terrain if editor != null else null
 	if derive == null or paint == null or session.terra == null or not is_instance_valid(terrain):
 		return false
 	var doc := session.doc
@@ -939,7 +940,7 @@ func _land_held_paint() -> bool:
 	_held_paint = MaskBrush.merge_rect(_held_paint, changed)
 	terrain.layer_binding().held_surfaces = _held_block
 	_held_terrain = weakref(terrain)
-	if not paint.call("land_held", changed, block):
+	if not paint.land_held(changed, block):
 		return false
 	paint_landings += 1
 	return true

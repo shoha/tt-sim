@@ -30,8 +30,8 @@ extends RefCounted
 ##   removed.
 ##
 ## The painted `burn` instance uniform comes from the painter's buildings host
-## (PainterBuildings.take, set_burn, drop; found by the structures node's meta, never by naming
-## a painter class: the start-up graph holds none). Under Classic there is no host and nothing
+## (PainterBuildings.take, set_burn, drop; found by the structures node's meta, which the host
+## sets on itself). Under Classic there is no host and nothing
 ## here plays: the building stands through the fire and becomes its ruin when the change lands
 ## so a Classic board and a Painted one still hold the same map.
 ##
@@ -109,7 +109,7 @@ const DRAWS := DRAW_LEAN + 1
 ## pieces stand in for), "pieces" (StructureCollapse.split's), "piece_nodes", "fallen" (shown)}.
 var entries: Array[Dictionary] = []
 
-var _host: Object = null
+var _host: PainterBuildings = null
 var _flames: EventPuffs = null
 var _smoke: SmokePuffs = null
 var _tick := -1
@@ -118,11 +118,11 @@ var _drift := Vector3.ZERO
 
 ## The painted buildings' host of `structures` (an AuthoredStructures node), null under Classic
 ## (where no building plays a burn).
-static func host_of(structures: Node) -> Object:
+static func host_of(structures: Node) -> PainterBuildings:
 	if structures == null or not structures.has_meta(HOST_META):
 		return null
 	var ref: Variant = structures.get_meta(HOST_META)
-	return (ref as WeakRef).get_ref() if ref is WeakRef else null
+	return (ref as WeakRef).get_ref() as PainterBuildings if ref is WeakRef else null
 
 
 ## The buildings `event` burns in `doc`: [{"id", "center": the footprint's middle (map XZ),
@@ -270,7 +270,7 @@ func setup(
 		var box := bounds_of(node)
 		if box.size.y <= 0.0:
 			continue
-		var actor: Dictionary = _host.call("take", node, true)
+		var actor: Dictionary = _host.take(node, true)
 		if actor.is_empty():
 			continue
 		var center: Vector2 = item.center
@@ -512,7 +512,7 @@ func release() -> void:
 		if is_instance_valid(entry.node):
 			(entry.node as Node3D).transform = entry.base
 			if is_instance_valid(_host):
-				_host.call("drop", entry.actor)
+				_host.drop(entry.actor)
 		entry.actor = {}
 	entries.clear()
 
@@ -525,7 +525,7 @@ func _advance(entry: Dictionary, t: float) -> void:
 	var value := burn_value(t, burn) + break_value(x)
 	if value != float(entry.value) and is_instance_valid(_host):
 		entry.value = value
-		_host.call("set_burn", entry.actor, value)
+		_host.set_burn(entry.actor, value)
 	var draws: PackedFloat32Array = entry.draws
 	while int(entry.flames) < FLAMES:
 		var at := int(entry.flames) * DRAWS_PER_FLAME

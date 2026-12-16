@@ -130,11 +130,7 @@ func on_drawers_moved() -> void:
 	var closed := is_equal_approx(span.y, viewport.get_visible_rect().end.x)
 	var edge := span.y - MARGIN - (RAIL_WIDTH if closed else 0.0)
 	var shelf_node := _shelf_node()
-	_set_folds(
-		shelf_node != null
-		and shelf_node.has_method(&"compass_folds")
-		and bool(shelf_node.call(&"compass_folds"))
-	)
+	_set_folds(shelf_node is PlayHud and (shelf_node as PlayHud).compass_folds())
 	target = Vector2(edge - size.x, MARGIN)
 	var shelf := shelf_rect()
 	if shelf.has_area():
@@ -196,8 +192,8 @@ func disc_at(point: Vector2) -> bool:
 	return _folds and point.distance_to(_dial_center()) <= FOLD_RADIUS
 
 
-## The shelf is found by group and called by name: the play HUD and the authoring row both join
-## SHELF_GROUP but share no base class, and only the HUD answers compass_folds().
+## The shelf is found by group and asked for its rect by name: the play HUD and the authoring row
+## both join SHELF_GROUP but share no base class (only the HUD folds the compass).
 func _shelf_node() -> Node:
 	if not is_inside_tree():
 		return null
