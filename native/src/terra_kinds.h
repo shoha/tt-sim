@@ -31,9 +31,8 @@ constexpr int STAGE_PAINT = S_PAINT;
 
 // The water kinds' ids: the water stage tells them apart (river and pond solve differently). Kinds 4
 // and 5 are the shapes a generator writes (a finished course, a closed outline); kinds 18 and 19 the
-// shapes a hand draws (card water-data-model): a river stored as DRAWN, [width, depth, flow, x, z
-// ...], conditioned natively by the windowed smoother (condition_window) with its flow sign saved,
-// and a pond stored as capsule dabs, [depth, ax, az, bx, bz, r ...] (a negative r is a dry dab),
+// shapes a hand draws: a river stored as DRAWN, [width, depth, flow, x, z ...] (the flow slot read
+// by nothing: the drawn order is the flow), smoothed natively by profile_condition, and a pond stored as capsule dabs, [depth, ax, az, bx, bz, r ...] (a negative r is a dry dab),
 // grown by append_dabs.
 constexpr int KIND_RIVER = 4;
 constexpr int KIND_POND = 5;

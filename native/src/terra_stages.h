@@ -31,12 +31,8 @@ constexpr double FALL_MIN = 0.75; // a step of at least this between reaches is 
 // reach's water under its bed's freeboard line). A short reach then merges across any step but a
 // section's bound, so where the slope steepens two riffles become a small fall and two falls a
 // taller one. On a uniform slope s the steps are about max(0.5, min(0.7, 8 s)) m apart by s, at
-// least MIN_REACH_M (tests/unit/test_terra_reaches.gd).
-// Card water-data-model: a drawn river's (kind 18) reaches are built from the end the author pressed
-// on (terra_water.cpp anchored_down and anchored_up), each set once from the points on the pressed
-// side of it, so a held river growing at its tip never moves a level behind it; the bands and the
-// short-reach merge above keep their numbers, read on the pressed side. The generators' course
-// (kind 4) keeps the outlet sweep.
+// least MIN_REACH_M (tests/unit/test_terra_reaches.gd). These reaches solve the generators' course
+// (kind 4); a drawn river (kind 18) is the continuous profile (terra_river_profile.cpp).
 // The spike's sloped rapids (round 3) can return once the water field reads WL (phase 3).
 constexpr double LEVEL_QUANTUM_M = 0.05;
 constexpr double REACH_DEAD_BAND_M = 0.5;
@@ -50,27 +46,12 @@ constexpr double MIN_REACH_M = 6.0;
 // the gap). A wider valley keeps the drawn order's rule: drawn down into it, a fall; drawn up out of
 // it, a carve at the level the river started at. Start: 4 m, fall-release's NOTCH_M.
 constexpr double GAP_M = 4.0;
-// A held river's look-ahead (card held-today): the held frame's data asks the gap fill to read the
-// ground a reach past the pen (TerraWaterLive.AHEAD_M, GAP_M + 0.5) along the line's direction over
-// its last AHEAD_BACK_M, so a gap whose far rim the pen has not reached yet is bridged while held as
-// the finished river bridges it, instead of showing a fall there until the pen crosses it.
-constexpr double AHEAD_BACK_M = 1.5;
-// The drawn river's flow slot (d[2]) at or under this tags a held frame's look-ahead: its reach is
-// AHEAD_TAG - d[2] map meters (a saved map's slot is 1, 0 or -1, never a look-ahead).
-constexpr float AHEAD_TAG = -100.0f;
-// A held river whose pen is on a falling face (held_face, round 2 of card held-today, board 174: the
-// brush stays at the terrain's level): the line's last points lie down a face that started within
-// FACE_MAX_M behind the tip, falling FACE_SLOPE or more per meter, FACE_MIN_DROP_M or more already,
-// and either the ground FACE_PEEK_M on past the tip still falls at FACE_SLOPE or the tip is less than
-// FACE_FOOT_M past the face's foot. The held solve then ends the line at the face's top (its lip), so
-// no fall foot and no pool is carved or shown at an in-between bottom on the face, nor a shallow foot
-// the next frames deepen (a reach under FACE_FOOT_M below the fall solves to another level: -0.15
-// then -0.80 m on the film's c line); once the pen is FACE_FOOT_M past the foot the fall lands once
-// at its full height. Settled rivers never cut (River::ahead is 0).
+// A drawn river's face (profile_shape, snap_line): a run of the line falling FACE_SLOPE or more per
+// meter, FACE_MIN_DROP_M or more in all, at most FACE_MAX_M long (twice that down the ledge); its
+// foot is the first point past which FACE_FOOT_M more of it falls less than FACE_MIN_DROP_M.
 constexpr double FACE_SLOPE = 0.3;
 constexpr double FACE_MIN_DROP_M = 0.1;
 constexpr double FACE_MAX_M = 4.0;
-constexpr double FACE_PEEK_M = 1.0;
 constexpr double FACE_FOOT_M = 1.5;
 // River::fill where the course crosses no filled gap.
 constexpr float NO_GAP_FILL = -1e30f;
@@ -166,7 +147,7 @@ struct Fall {
 	}
 };
 
-/// Card river-snap2: one snapped fall's template (terra_river_profile.cpp snap_line): the brink B, the
+/// One snapped fall's template (terra_river_profile.cpp snap_line): the brink B, the
 /// cliff's downhill F, the ground at the face's top and foot, the straight run's length, and the
 /// deciding pen point k (resampled pen index).
 struct SnapRec {
@@ -177,7 +158,7 @@ struct SnapRec {
 struct River {
 	int id = 0;
 	Line drawn; // the author's line, resampled, as drawn
-	std::vector<float> raw; // kind 18: the pen's points before the conditioner (xz pairs; split_at_lip)
+	std::vector<float> raw; // kind 18: the pen's points before the smoothing (xz pairs; snap_line)
 	Line l; // the line downstream (a kind 4 course flipped when drawn uphill; kind 18 as drawn)
 	double hw = 1.0, depth = 0.5;
 	std::vector<float> level; // per point of l
@@ -191,18 +172,8 @@ struct River {
 	// freeboard), or -1e30 where the course crosses no filled gap. Empty when it crosses none.
 	std::vector<float> fill;
 	bool flipped = false; // l runs against the drawn order (a kind 4 course only)
-	bool anchored = false; // kind 18: reaches built from the pressed end (solve_river)
-	// A held frame's look-ahead (card held-today): the reach (map meters) the gap fill reads past the
-	// line's end along its end direction, 0 for none (every settled river); see AHEAD_BACK_M.
-	double ahead = 0.0;
-	// Whether the look-ahead changed this solve (a gap at the tip filled that the line alone leaves).
-	bool ahead_used = false;
-	// Whether a held frame's line was ended at the lip of the face its pen is on (FACE_*).
-	bool face_held = false;
-	// Card fall-flow: whether a held frame's line was carried on past the pen down a face it found
-	// ahead (fall_flow_extend).
-	bool flow_extended = false;
-	// Spike river-profile (terra_river_profile.cpp): solved by the continuous profile model. Per point
+	bool anchored = false; // kind 18: a drawn river, solved by the continuous profile (solve_river)
+	// Solved by the continuous profile model (terra_river_profile.cpp). Per point
 	// of l: the fall weight in [0, 1], the half width and the bed depth of the cross-section (the
 	// plunge pool widens and deepens both at a fall's foot), and the pool weight in [0, 1].
 	bool profile = false;
@@ -214,34 +185,13 @@ struct River {
 	// Spike river-sketch2: per point of l, the weight of the face profile_shape found there (its run
 	// from SHARPEN_FAR_M above the brink to its end), -1 off every face; caps the solve's fall weight.
 	std::vector<float> face_w;
-	// Card river-snap2: the snapped falls snap_line rebuilt l around (empty when none or the switch is
-	// off). A snapped line leaves the drawn one, so a change marks the whole river (solve_water).
+	// The snapped falls snap_line rebuilt l around (empty when none). A snapped line leaves the drawn
+	// one, so a change marks the whole river (solve_water).
 	std::vector<SnapRec> snaps;
 };
 
-// Spike river-profile: the continuous river model's switch (process-wide, on by default since card
-// river-ship; TT_RIVER_PROFILE=0 turns it off for A/B) and its entry points (terra_river_profile.cpp).
-void set_river_profile(bool on);
-bool river_profile_on();
-// Card river-snap2: the snapped fall's switches, a bit mask (0 off; acts on profile rivers only).
-// SNAP_ON the snapped fall (card river-snap); each rule below adds to it, for A/B films:
-// SNAP_EDGE the brink on the ledge's edge line nearest the deciding pen point; SNAP_POOL one fall per
-// ledge, its pool from the drop and width; SNAP_FREEZE nothing of a decided fall follows the pen;
-// SNAP_EXIT the lower river leaves the pool straight along the fall; SNAP_TIMED every arriving water
-// reveals on a timer (the painter's, TerraRiverProfile.snap_rule).
-constexpr int SNAP_ON = 1;
-constexpr int SNAP_EDGE = 2;
-constexpr int SNAP_POOL = 4;
-constexpr int SNAP_FREEZE = 8;
-constexpr int SNAP_EXIT = 16;
-constexpr int SNAP_TIMED = 32;
-// Card river-snap3: TT_RIVER_SNAP=1 alone gives the recommended set; SNAP_BARE in it (TT_RIVER_SNAP=64)
-// gives the snapped fall with no rule. set_river_snap takes its mask as given. Card river-ship: the
-// recommended set SNAP_DEFAULT is the default with the variable unset; TT_RIVER_SNAP=0 turns it off.
-constexpr int SNAP_BARE = 64;
-constexpr int SNAP_DEFAULT = SNAP_ON | SNAP_EDGE | SNAP_POOL | SNAP_FREEZE;
-void set_river_snap(int flags);
-int river_snap_flags();
+// The drawn river's entry points (terra_river_profile.cpp): every anchored river is solved by the
+// continuous profile model, and its falls by the snapped fall with its edge, pool and freeze rules.
 /// Rebuilds r.l from the pen's points r.raw around every snapped fall, filling r.snaps; whether any.
 bool snap_line(River &r, const Grid &g, const float *H0);
 /// Spike river-sketch3: how much of a forming fall stands at arc `s` (0..1): a front that runs from
@@ -273,22 +223,10 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 // The bridge's bodies read a profile river's level floored to this (terra_derive.cpp water_records).
 constexpr double PROFILE_BODY_M = 0.5;
 
-// Card fall-flow (board 181, the "inertia" at the ledge; picked on board 182, card fall-final): a
-// held river meeting a falling face is carried on along the look-ahead ground to FACE_FOOT_M past
-// the face's foot as soon as the pen is within hw of the lip or on the face, so the fall lands as
-// the pen crosses the lip instead of once the pen is past the foot.
-// The look-ahead fall_flow_extend reads past a held pen (and the held solve samples): the c film's
-// face is 2.1 m of arc, so the gap fill's 4.5 m reach saw its foot's run only with the pen 0.6 m
-// past the lip (measured, card fall-flow).
-constexpr double FLOW_AHEAD_M = 7.0;
 // The line's crossing direction at a lip is its chord this far either side of the lip (card
 // fall-steady2: the one segment at a held lip swung 37 deg in one send, the 1.5 m chord 4 deg). A
 // fall faces down the ledge (fall_facing, card fall-face); the chord only steers an oblique crossing.
 constexpr double FALL_FACING_M = 1.5;
-
-// Arms (true) or disarms the held stroke's memory (terra_water.cpp, card fall-combine) and clears it:
-// the live sender arms it on a river's press and disarms it on the release or a cancel.
-void set_held_hold(bool on);
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).
 struct Buckets {
@@ -344,15 +282,6 @@ struct Water {
 /// capsule pond takes its kept raster from `old` (which gives it up).
 void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std::vector<const Prim *> &ponds,
 		const Grid &g, Water *old = nullptr);
-/// A drawn line (count xz pairs, kind 18) conditioned by the windowed smoother: points closer than
-/// 0.1 m dropped, pointer curls cut out (trim_curls), resampled every 0.5 m from the start, each fit
-/// point the center of a local penalized least squares over COND_WIN samples either side (only the
-/// line's true ends pinned), a bend pass raising the weight where the fit bends tighter than 1.5
-/// widths, every point held within half a half-width of the drawn line, then stations every
-/// COND_STATION_M from the start with every chord held within that cap (hold_chords). A station
-/// depends only on the drawn points within a few window lengths of it, so the prefix beyond the
-/// tip's window is the same bits whatever the tip does.
-std::vector<float> condition_window(const float *pts, int count, double hw);
 /// The river course (the drawn Line the derive builds, before any flip) of a river primitive.
 Line river_course(const Prim &p);
 /// Sets each river's downstream line, finds receivers and the solve order. A drawn river (kind 18)
@@ -382,7 +311,7 @@ double fall_level(double x, double top, double bottom, double depth, double *run
 /// The facing (unit XZ) of a fall at (cx, cz) whose line crosses the lip along unit (lx, lz): the
 /// ground's own downhill over a disc (terra_water.cpp). Returns the summed drop it was read from.
 double fall_facing(const Grid &g, const float *H0, double cx, double cz, double hw, double lx, double lz,
-		double &fx, double &fz, bool oblique = true);
+		double &fx, double &fz);
 /// Stage 3 carve over a rect: H1 = H0 cut by every body's channel or basin, banks
 /// filled to hold the level; WL = the controlling body's level where wet or on ground above it,
 /// else H1 - 1; LN = the controlling body's level wherever a bank reaches, else NO_LEVEL (card

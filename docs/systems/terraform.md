@@ -201,14 +201,14 @@ lakes); kinds 18 and 19 are the shapes a hand draws. New ids rather than 4 and 5
 as dabs would be lossy, and the generators' rivers keep the outlet sweep whose falls and chutes the
 low-falls tests pin.
 
-- **Drawn river (18, `river_drawn`): [width, depth, flow, x, z ...]**, the line as recorded. The
-  derive conditions it (`condition_window`: curls cut within 4 half-widths, a windowed smoother, 2 m
-  stations, every chord held within half a half-width), and its reaches are built from the pressed
-  end (`anchored_down`), so a tip that grows never moves a level more than 12 m behind it and the
-  release lands 0 m2. (The reach grammar below is the generators' since card river-ship; a drawn
-  river takes the continuous profile, next bullet.)
-- **The continuous river and the snapped fall are the default** (card river-ship, owner board 223,
-  2026-12-10: "Merge it into the main game, snap on by default"; `terra 51 the river runs whole`).
+- **Drawn river (18, `river_drawn`): [width, depth, flow, x, z ...]**, the line as recorded (the flow
+  slot is read by nothing). The derive smooths it with a short symmetric window
+  (`profile_condition`) and solves it as the continuous profile (next bullet), so a new pen point
+  moves only the last 1.5 m of line. The reach grammar below solves the generators' courses (kind 4)
+  only.
+- **The continuous river and the snapped fall are the drawn river** (owner board 223, 2026-12-10:
+  "Merge it into the main game, snap on by default"; one model with no switch since `terra 52 one
+  river one snap`).
   A drawn river (18) is solved by `native/src/terra_river_profile.cpp`: its level is the ground under
   the line less the freeboard, closed over gaps under `GAP_M` by a 1D morphological closing (so a
   narrow trough is bridged at the LOWER rim's level, and a source beside one is an ordinary river end,
@@ -216,18 +216,15 @@ low-falls tests pin.
   slope it eases down in small steps with no fall record (up to 0.15; on 0.30 light records form),
   and stands about 0.5 m under flat ground. A fall is a weighted record (`fall_w`, 0 at a 0.45 m drop
   over the fall window, 1 at 1.05 m) with a plunge pool (`POOL_*`, `PLUNGE_PER_DROP` 0.3 of the drop).
-  The snapped fall (`SNAP_DEFAULT` = 15: `SNAP_ON | SNAP_EDGE | SNAP_POOL | SNAP_FREEZE`) decides a
-  fall as soon as the pen comes within the look-ahead of a ledge it heads for, from the stroke's
+  The snapped fall (the snap with its edge, pool and freeze rules) decides a fall as soon as the pen comes within the look-ahead of a ledge it heads for, from the stroke's
   settled prefix and the ground only (peers derive the same fall): the brink pinned on the ledge's
   edge line across from the deciding pen point, the run square down the cliff's own downhill whatever
   the stroke's angle, one fall per ledge (a redraw over the same ledge reuses it) with a pool sized by
   its drop, and nothing of a decided fall follows the pen afterwards. The painter reveals it over time
   (`PainterFallLanding`; the carve hidden until its water reaches it, painter.md "A snapped fall's
-  carve arrives with its water"). The 190-line reach model is kept behind an escape hatch for A/B films
-  only: the environment variables `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` turn the profile and the
-  snapped fall off at process start (`TT_RIVER_SNAP=<mask>` picks rules; `TerraRiverProfile.set_enabled`
-  and `set_snap` from a test or a job). Both switches live in the native library, so every peer runs
-  the same model. Known open items (river-ship): a press at a tier's foot drawn up stands at the tier's
+  carve arrives with its water"). The model lives in the native library, so every peer runs the same
+  one; the GDScript fallback (no library) solves drawn rivers by the reach model, and
+  `TerraRiverProfile.active()` tells the painter which it is. Known open items (river-ship): a press at a tier's foot drawn up stands at the tier's
   level (rule 1 below not met; `test_a_press_at_the_tier_s_foot_drawn_up_carves_too` pending), and on
   the corpus east flank the painted field draws water at samples the derive holds dry
   (`test_a_release_draws_its_preview_or_its_water_on_every_frame`'s lawn check and
@@ -250,8 +247,12 @@ low-falls tests pin.
   not (rule 1 carves it). A wider gap follows rule 1. `water_records` gives each river's
   `gap_fill`; `tests/unit/test_terra_river_direction.gd` holds the rules (the c and l strokes, the
   tier's foot, 2 m and 8 m gaps).
-- **A held river looks ahead for the gap fill** (card held-today, the owner's board 174 note: the held
-  brush never drops at a ledge the finished river bridges; `terra 32 held looks ahead`). While the pen is
+- **History: the reach model's held drawn river** (`terra 32` to `terra 34`; the native code went with
+  `terra 52`, when the continuous profile became the only drawn river: it bridges a gap from the line
+  itself and needs no look-ahead, no face cut and no held memory, and the held frame's `AHEAD_TAG` in
+  the flow slot is read by nothing). What it did: a held river looked ahead for the gap fill (card
+  held-today, the owner's board 174 note: the held brush never drops at a ledge the finished river
+  bridges). While the pen is
   in such a gap its far rim is not on the line yet, so the held solve saw a lone step: a fall at +0.46 s,
   and in the pool phase (line under 2 m) the pool's level sank 1.30 to 0.65 m frame by frame. Each held
   frame's kind 18 data now carries `AHEAD_TAG` (-100) less a reach (`TerraWaterLive.AHEAD_M`, 4.5 m) in
@@ -1327,11 +1328,18 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 51 the river runs whole`
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 52 one river one snap`
 (`test_terra_golden` checks it). The log below lists the strings newest first.
 
-`terra 51 the river runs whole` (card river-ship): the continuous river and the snapped fall
-(mask 15) are the default; `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` turn them off for A/B. Before
+`terra 52 one river one snap` (card legible X7): the drawn river's A/B switches are deleted. Every
+drawn river is the continuous profile with the snapped fall's edge, pool and freeze rules; the
+environment variables `TT_RIVER_PROFILE` and `TT_RIVER_SNAP`, the `set_river_profile`,
+`set_river_snap` and `set_hold` methods, the extra snap rules (`SNAP_EXIT`, `SNAP_TIMED`,
+`SNAP_BARE`) and the reach model's drawn-river code (the windowed conditioner, the lip split, the
+held face cut and flow extension, the held memory, the look-ahead, `straighten_faces` and
+`anchored_down`) went with them. No derive output on the default side moved. Before it, `terra 51
+the river runs whole` (card river-ship): the continuous river and the snapped fall (mask 15) became
+the default, with `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` to turn them off for A/B. Before
 it, `terra 50 the forming face pours` (card river-pour), `terra 49 the water ends at the brink` (card
 river-lip), `terra 48 the drape leaves its white to the face` (card river-box), `terra 41 the pool
 holds` (card fall-pool: the held front stops carrying a held line on once the pen is down on the

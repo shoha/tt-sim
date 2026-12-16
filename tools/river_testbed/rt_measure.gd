@@ -83,7 +83,7 @@ func _init() -> void:
 			if not FileAccess.file_exists(dir.path_join("times.txt")):
 				print("RT missing %s" % dir)
 				continue
-			var m := _measure(dir, a, not opts.has("no-replay"))
+			var m := _measure(dir, not opts.has("no-replay"))
 			m["case"] = c
 			m["arm"] = a
 			films.append(m)
@@ -150,7 +150,7 @@ func _row(m: Dictionary) -> String:
 	)
 
 
-func _measure(dir: String, arm: String, replay: bool) -> Dictionary:
+func _measure(dir: String, replay: bool) -> Dictionary:
 	var m := {}
 	var t := _times(dir)
 	m["t"] = t
@@ -161,7 +161,7 @@ func _measure(dir: String, arm: String, replay: bool) -> Dictionary:
 	m["pops"] = "-"
 	m["shift"] = "-"
 	if replay and FileAccess.file_exists(dir.path_join("walk.bin")):
-		_replay(dir, arm, m)
+		_replay(dir, m)
 	return m
 
 
@@ -369,17 +369,14 @@ func _derive(dir: String) -> String:
 	return "%.1f/%.1f/%.1f" % [_q(ms, 0.5), _q(ms, 0.95), _q(ms, 1.0)]
 
 
-## The river audit's replay of the film's held sends (see the header), under the film's arm.
-func _replay(dir: String, arm: String, m: Dictionary) -> void:
+## The river audit's replay of the film's held sends (see the header).
+func _replay(dir: String, m: Dictionary) -> void:
 	var f := FileAccess.open(dir.path_join("walk.bin"), FileAccess.READ)
 	var walk: Dictionary = f.get_var()
 	f.close()
 	var sends: Array = walk.get("sends", [])
 	if sends.size() < 2:
 		return
-	var was := TerraRiverProfile.enabled()
-	TerraRiverProfile.set_enabled(arm == "on")
-	TerraCore.set_held_hold(true)
 	var box := _box(sends[sends.size() - 1])
 	var prev_field := {}
 	var prev_line := PackedVector2Array()
@@ -411,8 +408,6 @@ func _replay(dir: String, arm: String, m: Dictionary) -> void:
 			shifted += 1 if s > 0.05 else 0
 		prev_field = field
 		prev_line = line
-	TerraCore.set_held_hold(false)
-	TerraRiverProfile.set_enabled(was)
 	m["pops"] = "%d" % pops
 	m["shift"] = "%d / %.2f" % [shifted, max_shift]
 

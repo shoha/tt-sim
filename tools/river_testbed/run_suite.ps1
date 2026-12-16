@@ -1,5 +1,5 @@
-# The river test bed (card river-testbed): films every stroke case in cases/ once per arm
-# (off = TerraRiverProfile off, the 190 line; on = the continuous river), each case the first map
+# The river test bed: films every stroke case in cases/ once per arm (an arm is only a label that
+# names the film's folder, so the films of two builds can sit side by side), each case the first map
 # of its own run, then measures them all (rt_measure.gd: the table and the every-3-frames sheets).
 #
 #   pwsh -NoProfile -File <tt-sim>/tools/river_testbed/run_suite.ps1 -Worktree <worktree>
@@ -12,7 +12,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Worktree,
     [string[]]$Cases = @(),
-    [string[]]$Arms = @("off", "on"),
+    [string[]]$Arms = @("on"),
     [switch]$SkipFilm,
     [switch]$SkipReplay,
     [string]$Lane = "river-testbed"
