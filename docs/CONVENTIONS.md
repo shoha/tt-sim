@@ -51,6 +51,34 @@ Pointer raycasts for token drag-and-drop (`DragController`) and the measure tool
 arrived that frame; input handlers (`_input` / `_unhandled_input`) only record the latest pointer
 position and never raycast synchronously.
 
+### Lint exceptions
+
+The limits in `.gdlintrc` hold for every script except the ones listed here; gdlint counts `static`
+functions toward the public-method, argument and return limits. A class exception is a
+`# gdlint:disable=max-public-methods` first line of the file; a function or group exception is a `# gdlint: disable=<rule>` line above the function's doc
+block and a `# gdlint: enable=<rule>` line after its end.
+
+| File | Rule | What is over |
+|------|------|--------------|
+| `scenes/states/authoring/authoring_panel.gd` | max-public-methods | public methods, statics included |
+| `scenes/states/authoring/structure_brush.gd` | max-public-methods | public methods, statics included |
+| `scenes/states/playing/camera_controller.gd` | max-public-methods | public methods, statics included |
+| `scenes/terrain/authored_terrain.gd` | max-public-methods | public methods, statics included |
+| `utils/library/designer/biome_designer_model.gd` | max-public-methods | public methods, statics included |
+| `utils/terraform/terra_derive_face.gd` | max-public-methods | public methods, statics included |
+| `utils/scatter/scatter_generator.gd` | function-arguments-number | `generate_species_cells`, 15 arguments |
+| `utils/scatter/scatter_shrink.gd` | function-arguments-number | `start`, 11 arguments |
+| `utils/structure/structure_decor.gd` | function-arguments-number | `_under_placement`, 11 arguments |
+| `painter/painter_sites.gd` | function-arguments-number | `append_dab`, 12 arguments |
+| `painter/trees/tree_skeleton.gd` | function-arguments-number | `_grow`, 11 arguments |
+| `tools/render_jobs/probes/designer.gd` | max-returns | `run`, one return per probe operation |
+| `tools/render_jobs/probes/designer_s9.gd` | max-returns | `run`, one return per probe operation |
+| `tools/render_jobs/probes/events_pane.gd` | max-returns | `run`, one return per probe operation |
+| `tools/render_jobs/probes/ui_primitives.gd` | max-returns | `run`, one return per probe operation |
+| `autoloads/paths.gd` | class-variable-name | the per-user store `static var` names, upper case like the constants they replace |
+
+A new exception is added to this table in the same commit that makes it.
+
 ---
 
 ## RPC Patterns

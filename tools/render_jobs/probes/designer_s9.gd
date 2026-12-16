@@ -24,6 +24,7 @@ extends RefCounted
 ##   share {rules}                     logs how many instances each painted biome holds.
 
 
+# gdlint: disable=max-returns
 static func run(base: Node, step: Dictionary) -> String:
 	var controller: AuthoringController = base.get("_authoring_controller")
 	if controller == null or controller.designer == null:
@@ -127,6 +128,7 @@ static func run(base: Node, step: Dictionary) -> String:
 	return "unknown action"
 
 
+# gdlint: enable=max-returns
 static func _look(model: BiomeDesignerModel, step: Dictionary) -> String:
 	var value: Variant = step.get("value")
 	if value is String and String(value).begins_with("["):

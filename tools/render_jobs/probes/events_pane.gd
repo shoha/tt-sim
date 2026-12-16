@@ -41,6 +41,7 @@ extends RefCounted
 const PREFIX := "_gm_events_"
 
 
+# gdlint: disable=max-returns
 static func run(base: Node, step: Dictionary) -> String:
 	match String(step.get("action", "")):
 		"save":
@@ -164,6 +165,7 @@ static func run(base: Node, step: Dictionary) -> String:
 	return "unknown action"
 
 
+# gdlint: enable=max-returns
 ## Presses the visible tile named `id` (a TileRow tile: "fire_line", "fire_blaze", ...) as a
 ## click does: its toggle fires, so the pane's selection_changed reaches the brush and the hint
 ## bar, where setting the brush's field from an eval leaves the pane and the bar behind.

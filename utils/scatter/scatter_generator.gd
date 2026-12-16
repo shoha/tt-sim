@@ -110,6 +110,7 @@ static func generate(
 	)
 
 
+# gdlint: disable=function-arguments-number
 ## generate() with its own cell list per species: `cells_by_species[s]` (an
 ## Array[Vector2i], possibly empty) lists the cells species s is generated for. A brush
 ## regenerates every species in the cells its dab touches but only the relation-driven
@@ -168,6 +169,7 @@ static func generate_species_cells(
 	return result
 
 
+# gdlint: enable=function-arguments-number
 ## True once `cancel` (a job's, or null) has been posted. Thread-safe; the post is put back, so
 ## every later check, here or in the caller, sees it too.
 static func canceled(cancel: Semaphore) -> bool:

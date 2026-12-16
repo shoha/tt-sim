@@ -294,6 +294,7 @@ static func _limb_len(c: Dictionary, p: Vector3, dir: Vector3, theta: float, id:
 	return std
 
 
+# gdlint: disable=function-arguments-number
 static func _grow(
 	sk: Sk,
 	c: Dictionary,
@@ -459,6 +460,7 @@ static func _grow(
 		_grow(sk, c, me, kid_at[k], pts[kid_at[k]], kid_dir[k], kl, order + 1, kgrp, kid, kstate)
 
 
+# gdlint: enable=function-arguments-number
 ## The pipe model, from the twigs down: a parent's radius^e is the sum of what it carries.
 static func _radii(sk: Sk, c: Dictionary) -> void:
 	var e: float = clampf(float(c["pipe"]), 1.6, 3.2)
