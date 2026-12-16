@@ -4,7 +4,9 @@ extends GutTest
 ## pure rules (VillagePlazas: interior against rim and handle, the grab offset, the click
 ## threshold, the village a moved plaza belongs to and the places it is refused), the editor's
 ## move_plaza (one history group, the paving following, a peer ending level, a move between
-## villages) and the brush's gesture (VillageBrush on a BrushTool).
+## villages) and the brush's gesture (VillageBrush on a BrushTool). The paving tests run on a map
+## with a terrain section (the paving goes through the terrain core) and are pending without the
+## native library.
 
 const POND_BED := -1.25
 const POND_LEVEL := -0.25
@@ -12,10 +14,30 @@ const POND_LEVEL := -0.25
 var _map: Node3D = null
 var _doc: MapDocument = null
 var _history: AuthoringHistory = null
+var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
 	VillageProps.touchable = true
+	TerraRig.free_all(_rigs)
+
+
+## The editor over `_doc` given a terrain section, where the paving is painted (through the
+## terrain core); null (the test pending) without the native library.
+func _section_editor() -> AuthoringEditor:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	var rig := await TerraRig.over(self, _doc)
+	_rigs.append(rig)
+	_history = rig.history
+	assert_true(await _settle(), "the load settles")
+	return rig.editor
+
+
+## Frames until the edits have landed.
+func _settle() -> bool:
+	return await TerraRig.settle(get_tree(), _rigs)
 
 
 func before_each() -> void:
@@ -175,13 +197,18 @@ func test_a_place_is_refused_for_water_steep_ground_a_building_and_distance() ->
 
 
 func test_moving_a_plaza_takes_the_old_paving_back_and_lays_the_new_in_one_entry() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var id := editor.settlements.dress(_row(editor, 0.0), "market_town")
+	assert_true(await _settle(), "the paving lands")
 	assert_true(editor.settlements.add_plaza(id, Vector2(-7, 10), 3.0))
+	assert_true(await _settle(), "the plaza lands")
 	var before := _paint_state(_doc)
 	var strokes := _doc.settlement(id).ground.size()
 	var entries := _history.undo_count()
 	assert_true(editor.settlements.move_plaza(id, 0, Vector2(7.04, 10)))
+	assert_true(await _settle(), "the move lands")
 	assert_eq(_history.undo_count(), entries + 1, "the paving and the record are one entry")
 	assert_eq(_doc.settlement(id).plazas[0]["at"], Vector2(7.04, 10), "to a hundredth")
 	assert_eq(_doc.settlement(id).plazas[0]["radius"], 3.0)
@@ -190,9 +217,11 @@ func test_moving_a_plaza_takes_the_old_paving_back_and_lays_the_new_in_one_entry
 	assert_gt(_weight_at(_doc, Vector2(7, 10), "cobblestone"), 200, "paved where it is")
 	var moved := _paint_state(_doc)
 	_history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_paint_state(_doc), before, "undo restores both places")
 	assert_eq(_doc.settlement(id).plazas[0]["at"], Vector2(-7, 10))
 	_history.redo()
+	assert_true(await _settle(), "the redo lands")
 	assert_eq(_paint_state(_doc), moved)
 	assert_eq(_doc.settlement(id).plazas[0]["at"], Vector2(7.04, 10))
 
@@ -215,19 +244,26 @@ func test_a_move_that_changes_nothing_or_is_refused_records_nothing() -> void:
 
 func test_a_plaza_dropped_nearer_another_village_joins_it_in_one_entry() -> void:
 	_doc = MapDocument.create_flat(Vector2i(64, 64), "grass", "v", 9)
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var a := editor.settlements.dress(_row(editor, -32.0), "farming_hamlet")
+	assert_true(await _settle(), "the first village lands")
 	var b := editor.settlements.dress(_row(editor, 32.0, 6), "market_town")
+	assert_true(await _settle(), "the second village lands")
 	assert_true(editor.settlements.add_plaza(a, Vector2(0, -22), 4.0))
+	assert_true(await _settle(), "the plaza lands")
 	var before := _paint_state(_doc)
 	var entries := _history.undo_count()
 	assert_true(editor.settlements.move_plaza(a, 0, Vector2(30, 24)))
+	assert_true(await _settle(), "the move lands")
 	assert_eq(_history.undo_count(), entries + 1, "a removal and an addition, one group")
 	assert_eq(_doc.settlement(a).plazas.size(), 0)
 	assert_eq(_doc.settlement(b).plazas.size(), 1)
 	assert_eq(_doc.settlement(b).plazas[0]["at"], Vector2(30, 24))
 	assert_ne(_paint_state(_doc), before)
 	_history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_paint_state(_doc), before)
 	assert_eq(_doc.settlement(a).plazas.size(), 1)
 	assert_eq(_doc.settlement(b).plazas.size(), 0)

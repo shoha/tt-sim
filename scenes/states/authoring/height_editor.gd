@@ -391,8 +391,9 @@ func _lap(part: String, since: int) -> int:
 ## A live "height" op (LiveEditCodec; `redo` false: its undo side): a HeightStroke diff's side,
 ## the terrain and collision, generated plants snapped to the restored ground and their area
 ## regenerated, props set to the rows recorded for that side (`record`: {"props_before",
-## "props_after": {cell: props rows}, "kept": {cell: {asset id: scatter rows at the stroke's start}}, "crossings": a
-## CrossingEditor.follow() record}). The rocks the stroke kept go back into the scatter on undo
+## "props_after": {cell: props rows}, "kept": {cell: {asset id: scatter rows at the stroke's
+## start}}, "crossings": a CrossingEditor.follow() record}). The rocks the stroke kept go back
+## into the scatter on undo
 ## and leave it again on redo, without animation, as the props swap. All at once, or with
 ## `spread` queued for step() (see the header).
 func apply_diff(diff: Dictionary, redo: bool, record: Dictionary, spread: bool = false) -> void:

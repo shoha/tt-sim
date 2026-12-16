@@ -1,8 +1,10 @@
 class_name TerraRig
 extends RefCounted
 ## A map with the terrain corpus loaded through MapSourceLoader and an authoring editor over it, as
-## authoring and the play side make one (test_terra_editor, test_terra_live_edits). With the
-## native library the map has a TerraSession and its bridge, whose editor is this rig's.
+## authoring and the play side make one (test_terra_editor, test_terra_live_edits), or any flat test
+## document given a terrain section (over()), the fixture of every test that sculpts, paints or
+## paves: the ground tools run only on a map with a section. With the native library the map has a
+## TerraSession and its bridge, whose editor is this rig's.
 
 const CELLS := Vector2i(24, 24)
 const MAX_FRAMES := 900
@@ -32,6 +34,39 @@ static func build(parent: Node, with_section := true, with_scatter := false) -> 
 		rig.root.add_child(scatter)
 	rig._edit_under(parent)
 	return rig
+
+
+## `doc` loaded as authoring loads a map under `parent` (in the tree), with an authoring editor
+## over it: a document without a terrain section first gets the one plane a new map gets
+## (TerraBridge.seed_new_map), so any flat test document becomes a map whose ground tools run on the
+## core. Both scatter nodes exist (MapSourceLoader.separate_props), each with no budget cap and no
+## grow-in, so a test's rows show at once. Null without the native library: a caller marks its
+## test pending first (TerraCore.native_available()). Its `corpus` is null.
+static func over(parent: Node, doc: MapDocument) -> TerraRig:
+	if doc.terra == null and not TerraBridge.seed_new_map(doc):
+		return null
+	var rig := TerraRig.new()
+	rig.doc = doc
+	var loader := MapSourceLoader.new(parent.get_tree())
+	loader.separate_props = true
+	rig.root = await loader.build_async("", doc)
+	if rig.root == null:
+		return null
+	for node_name in [MapSourceLoader.SCATTER_NODE, MapSourceLoader.PROPS_NODE]:
+		var scatter := rig.root.get_node_or_null(NodePath(node_name)) as AuthoredScatter
+		if scatter != null:
+			scatter.budget = 1_000_000_000
+			scatter.grow_seconds = 0.0
+	rig._edit_under(parent)
+	return rig
+
+
+## Frees the map of every rig in `rigs` still alive and empties the list (a test's after_each).
+static func free_all(rigs: Array) -> void:
+	for rig: TerraRig in rigs:
+		if is_instance_valid(rig.root):
+			rig.root.free()
+	rigs.clear()
 
 
 ## The map saved at `path` reopened through the real load path (MapSourceLoader.load_async) under

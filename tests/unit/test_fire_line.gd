@@ -72,13 +72,18 @@ func _center(editor: AuthoringEditor) -> PackedInt32Array:
 	return out
 
 
+## Every layer a lay writes; painted planes with no paint read as empty whether they are empty or
+## all zero (the terrain core writes zeroed planes where nothing is painted).
 func _layers(doc: MapDocument) -> Array:
+	var weights := doc.surface_weights.duplicate()
+	if weights.count(0) == weights.size():
+		weights = PackedByteArray()
 	return [
 		doc.fire_mask.duplicate(),
 		doc.biome_slots.duplicate(),
 		doc.biome_density.duplicate(),
 		doc.surface_ids.duplicate(),
-		doc.surface_weights.duplicate(),
+		weights,
 		doc.erase_mask.duplicate(),
 	]
 
@@ -117,21 +122,37 @@ func test_a_ctrl_line_puts_fire_out_along_it_and_keeps_the_ash() -> void:
 	assert_eq(doc.surface_weights, weights, "the ash stays")
 
 
+## The ash is a paint coat of the terrain core: the map has a terrain section, and the test needs
+## the native library (pending without it).
 func test_one_undo_takes_a_line_back_byte_for_byte() -> void:
-	var editor := _editor(true)
-	var doc := editor.document
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11)
+	var rig := await TerraRig.over(self, doc)
+	var editor := rig.editor
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	assert_true(editor.begin_stroke(MaskBrush.PAINT, MEADOW))
+	for z in range(-8, 9):
+		editor.stroke_dab(Vector3(-9, 0, z), Vector3(9, 0, z), 2.0, 3.0)
+	editor.end_stroke()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the meadow lands")
 	var before := _layers(doc)
 	var count := editor.history.undo_count()
 	assert_true(FireBrush.lay_line(editor, _captured(0.3), RADIUS, FireBrush.BLAZE / 255.0, false))
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the lay lands")
 	assert_eq(editor.history.undo_count(), count + 1, "one entry")
 	var entry: Dictionary = editor.history.get("_undo").back()
 	assert_eq(entry.label, FireEditor.LAY_LABEL)
 	assert_gt(doc.surface_ids.find("ash"), -1, "ash laid with it")
 	var after := _layers(doc)
 	assert_eq(editor.history.undo(), FireEditor.LAY_LABEL)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the undo lands")
 	assert_eq(_layers(doc), before, "one undo restores every layer")
 	editor.history.redo()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the redo lands")
 	assert_eq(_layers(doc), after, "redo lays it all again")
+	rig.root.free()
 
 
 func test_a_release_under_two_meters_lays_nothing() -> void:

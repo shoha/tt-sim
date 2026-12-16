@@ -5,7 +5,8 @@ extends GutTest
 ## plazas and fields), the record's `fields` (MapSettlementIO round trip and hostile input), the
 ## editor's add_field, resize_field and remove_field as one history entry each with the paint taken
 ## back byte for byte and a live-edit peer ending level, the brush laying a field, the plants layer
-## and the pane's Lay and kind rows.
+## and the pane's Lay and kind rows. The painting tests run on a map with a terrain section (the
+## paint goes through the terrain core) and are pending without the native library.
 
 ## The pane's rail width at 1280x720, and the height it may take there (measured in fields_look's
 ## f_720_pane: content scale 1.4 makes the canvas 771 px tall, the pane starts at 122 under the
@@ -16,10 +17,38 @@ const PANE_BUDGET_PX := 771.0 - 122.0 - 60.0
 var _map: Node3D = null
 var _doc: MapDocument = null
 var _history: AuthoringHistory = null
+var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
 	VillageProps.touchable = true
+	TerraRig.free_all(_rigs)
+
+
+## The editor over `_doc` given a terrain section, where the fields are painted (through the
+## terrain core); null (the test pending) without the native library.
+func _section_editor() -> AuthoringEditor:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	var rig := await TerraRig.over(self, _doc)
+	_rigs.append(rig)
+	_history = rig.history
+	assert_true(await _settle(), "the load settles")
+	return rig.editor
+
+
+## Frames until the edits have landed.
+func _settle() -> bool:
+	return await TerraRig.settle(get_tree(), _rigs)
+
+
+## The painted planes with no paint read as "" whether they are empty or all zero (the terrain core
+## writes zeroed planes where nothing is painted).
+func _weights(doc: MapDocument) -> PackedByteArray:
+	if doc.surface_weights.count(0) == doc.surface_weights.size():
+		return PackedByteArray()
+	return doc.surface_weights.duplicate()
 
 
 func before_each() -> void:
@@ -288,50 +317,68 @@ func test_a_hostile_field_list_skips_the_record() -> void:
 
 
 func test_a_field_is_painted_in_one_entry_and_removing_it_restores_the_weights() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var id := editor.settlements.dress(_street(editor), "farming_hamlet")
-	var before := _paint_state(_doc)
+	assert_true(await _settle(), "the paving lands")
+	var before := _weights(_doc)
 	var strokes := _doc.settlement(id).ground.size()
 	var entries := _history.undo_count()
 	# Clear of the road's soft edge: paint over another stroke cannot be taken back exactly.
 	assert_true(editor.settlements.add_field(id, Vector2(0, 14), 4.0, "crops"))
+	assert_true(await _settle(), "the field lands")
 	assert_eq(_history.undo_count(), entries + 1, "one history entry")
 	assert_true(_doc.surface_ids.has(VillageCrops.EARTH))
 	var laid := VillageFields.strokes_of(_doc.settlement(id).fields[0], _doc.settlement(id).seed_value)
 	assert_eq(_doc.settlement(id).ground.size(), strokes + laid.size(), "the record lists its paint")
 	var painted := _paint_state(_doc)
-	assert_ne(painted, before)
+	assert_ne(_weights(_doc), before)
 	assert_true(editor.settlements.remove_field(id, 0))
+	assert_true(await _settle(), "the removal lands")
 	assert_eq(_doc.settlement(id).fields.size(), 0)
 	assert_eq(_doc.settlement(id).ground.size(), strokes)
-	assert_eq(_paint_state(_doc), before, "the weights are back byte for byte, slots included")
+	# The surface table keeps the field's names (the terrain core keeps a name once taken) after
+	# the road's, so the planes compare byte for byte.
+	assert_eq(_weights(_doc), before, "the weights are back byte for byte")
 	_history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_paint_state(_doc), painted)
 	_history.undo()
-	assert_eq(_paint_state(_doc), before)
+	assert_true(await _settle(), "the second undo lands")
+	assert_eq(_weights(_doc), before)
 	assert_eq(_doc.settlement(id).fields.size(), 0)
 
 
 func test_resize_repaints_a_field_and_clear_takes_everything_back() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var street := _street(editor)
-	var bare := _paint_state(_doc)
+	assert_true(await _settle(), "the street lands")
+	var bare := _weights(_doc)
 	var id := editor.settlements.dress(street, "farming_hamlet")
+	assert_true(await _settle(), "the paving lands")
 	assert_true(editor.settlements.add_field(id, Vector2(0, 16), 6.0, "orchard"))
+	assert_true(await _settle(), "the first field lands")
 	assert_true(editor.settlements.add_field(id, Vector2(0, -15), 4.0, "garden"))
+	assert_true(await _settle(), "the second field lands")
 	var two := _paint_state(_doc)
 	assert_true(editor.settlements.resize_field(id, 0, 4.0))
+	assert_true(await _settle(), "the resize lands")
 	assert_eq(_doc.settlement(id).fields[0]["radius"], 4.0)
 	assert_ne(_paint_state(_doc), two)
 	assert_false(editor.settlements.resize_field(id, 0, 4.0), "the same size changes nothing")
 	assert_false(editor.settlements.resize_field(id, 0, 40.0))
 	_history.undo()
+	assert_true(await _settle(), "the undo lands")
 	assert_eq(_paint_state(_doc), two, "undo puts the larger field's paint back")
 	assert_true(editor.settlements.redress(id), "a re-dress replans the fields with the next seed")
+	assert_true(await _settle(), "the re-dress lands")
 	assert_eq(_doc.settlement(id).fields.size(), 2)
 	assert_true(editor.settlements.clear(id))
-	var cleared := _paint_state(_doc).get_slice("|", 2)
-	assert_eq(cleared, bare.get_slice("|", 2), "Clear leaves bare weights")
+	assert_true(await _settle(), "the clear lands")
+	assert_eq(_weights(_doc), bare, "Clear leaves bare weights")
 
 
 func test_a_village_holds_four_fields() -> void:

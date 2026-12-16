@@ -26,8 +26,8 @@ extends RefCounted
 ##
 ## `ground` lists the paint strokes the last Dress laid for this settlement (SettlementGroundIO:
 ## up to MAX_STROKES capsules in paint order, held to a hundredth). It is how Clear and a re-dress
-## take back exactly that paint (SettlementPaint.unlay) and nothing the author painted by hand. Saved
-## with the record, left out when empty.
+## take back exactly that paint (SettlementPaint.unlay) and nothing the author painted by hand.
+## Saved with the record, left out when empty.
 ##
 ## `fields` are up to MAX_FIELDS discs {"at": Vector2 (map XZ, 1 cm), "radius": meters (1 cm),
 ## "kind": a FIELD_KINDS entry} laid round the village's edge with the Village tool:

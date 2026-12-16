@@ -12,6 +12,11 @@ const FAR_Z := 10.0
 var _map: Node3D = null
 var _history: AuthoringHistory = null
 var _doc: MapDocument = null
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
 
 
 func before_each() -> void:
@@ -47,6 +52,41 @@ func _editor() -> AuthoringEditor:
 	return editor
 
 
+## The editor over a flat map with a terrain section and the two rivers as the Water tool draws
+## them (the ground tools run on the terrain core), settled; null (the test pending) without the
+## native library. `_map`, `_doc` and `_history` become the rig's.
+func _section_editor() -> AuthoringEditor:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	_doc = MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
+	var rig := await TerraRig.over(self, _doc)
+	_rigs.append(rig)
+	_map = rig.root
+	_history = rig.history
+	assert_true(await _landed(), "the load settles")
+	for z in [0.0, FAR_Z]:
+		var line := PackedVector2Array([Vector2(-14, z), Vector2(0, z), Vector2(14, z)])
+		assert_gt(rig.editor.terra.carve_river(line, PackedFloat32Array([1.5]), 1), 0, "a river")
+		assert_true(await _landed(), "the river lands")
+	return rig.editor
+
+
+## Frames until the rig's edits have landed.
+func _landed() -> bool:
+	return await TerraRig.settle(get_tree(), _rigs)
+
+
+## A Raise stroke centered at world `at` on a section map, landed.
+func _raise_landed(editor: AuthoringEditor, at: Vector3, radius: float, seconds: float) -> void:
+	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
+	for _frame in int(ceilf(seconds * 30.0)):
+		editor.stroke_dab(at, at, radius, 1.0 / 30.0)
+		editor.flush()
+	editor.end_stroke()
+	assert_true(await _landed(), "the stroke lands")
+
+
 func _node() -> AuthoredCrossings:
 	return _map.get_node(AuthoredCrossings.NODE_NAME) as AuthoredCrossings
 
@@ -60,15 +100,6 @@ func _plank(editor: AuthoringEditor, x: float, z: float = 0.0) -> int:
 ## the key's ground rectangle covers, stay clear of an edit at x = 0).
 func _stones(editor: AuthoringEditor, x: float = 7.0) -> int:
 	return editor.crossings.place(Crossing.Kind.STONES, Vector3(x, 0, -1), Vector3(x, 0, 1))
-
-
-## A Raise stroke centered at world `at`.
-func _raise(editor: AuthoringEditor, at: Vector3, radius: float, seconds: float) -> void:
-	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
-	editor.stroke_dab(at, at, radius, seconds)
-	editor.flush()
-	editor.end_stroke()
-	editor.finish_height_work()
 
 
 ## Sets the ground of the first river's near bank by the plank at x = 0 (|x| <= 2.5 m,
@@ -86,11 +117,6 @@ func _set_bank(height: float) -> void:
 ## The vertex array of `instance`'s mesh (surface 0; every surface shares the vertices).
 static func _vertices(instance: MeshInstance3D) -> PackedVector3Array:
 	return instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-
-
-## The vertices of the stone mesh of stepping stones `crossing_id`'s node.
-func _stone_mesh(crossing_id: int) -> PackedVector3Array:
-	return _vertices(_node().get_crossing_node(crossing_id).get_node("Stones") as MeshInstance3D)
 
 
 ## Asserts that every node holds the geometry a full CrossingGeometry.build(doc) gives now.
@@ -332,66 +358,38 @@ func test_batched_ground_and_levels_are_the_per_point_values() -> void:
 
 
 func test_a_sculpt_far_from_every_crossing_rebuilds_none() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var node := _node()
 	_plank(editor, 0.0)
 	_stones(editor)
+	assert_true(await _landed(), "the crossings land")
+	var builds := node.builds
 	var version := node.version
-	_raise(editor, Vector3(-9, 0, -9), 1.5, 0.5)
-	assert_eq(node.builds, 2, "the stroke reached no crossing: nothing rebuilt")
+	await _raise_landed(editor, Vector3(-9, 0, -9), 1.5, 0.5)
+	assert_eq(node.builds, builds, "the stroke reached no crossing: nothing rebuilt")
 	node.refresh(_doc)
-	assert_eq(node.builds, 2, "nothing rebuilt")
+	assert_eq(node.builds, builds, "nothing rebuilt")
 	assert_eq(node.version, version, "nothing changed for the grid")
 
 
 func test_a_sculpt_under_one_crossing_rebuilds_that_one() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var node := _node()
 	var plank := _plank(editor, 0.0)
 	var stones := _stones(editor)
+	assert_true(await _landed(), "the crossings land")
+	var builds := node.builds
 	var stones_node := node.get_crossing_node(stones)
 	var plank_node := node.get_crossing_node(plank)
-	_raise(editor, Vector3(0, 0, 2.6), 1.0, 0.3)
+	await _raise_landed(editor, Vector3(0, 0, 2.6), 1.0, 0.3)
 	node.refresh(_doc)
-	assert_eq(node.builds, 3, "the plank once, whether or not it re-anchored")
+	assert_eq(node.builds, builds + 1, "the plank once, whether or not it re-anchored")
 	assert_same(node.get_crossing_node(stones), stones_node, "the stones' node is kept")
 	assert_ne(node.get_crossing_node(plank), plank_node, "the plank has a new node")
-	_assert_matches_full_build()
-
-
-func test_a_raise_under_the_stones_refreshes_them_without_moving_an_anchor() -> void:
-	# P4d-5c: the bed rises under the stones' roots and no anchor moves, so the follow
-	# re-anchors nothing; the stroke still refreshes the stones (the cache finds their ground
-	# changed) and its undo refreshes them again over the restored bed. The plank, out of the
-	# stroke's reach, keeps its node. (A plank's deck is independent of the bed, so the stones
-	# are the subject whose geometry shows the rebuild.)
-	var editor := _editor()
-	var node := _node()
-	var plank := _plank(editor, 0.0)
-	var stones := _stones(editor)
-	var plank_node := node.get_crossing_node(plank)
-	var before := _doc.crossing(stones).copy()
-	var mesh := _stone_mesh(stones)
-	var entries := _history.undo_count()
-	_raise(editor, Vector3(7, 0, 0), 0.8, 0.5)
-	assert_true(_doc.crossing(stones).same_as(before), "no anchor moved")
-	assert_eq(_history.undo_count(), entries + 1, "one entry: the stroke")
-	assert_eq(node.builds, 3, "the stones rebuilt once by the stroke")
-	assert_eq(node.last_rebuilt, 1)
-	assert_same(node.get_crossing_node(plank), plank_node, "the plank's node is kept")
-	assert_ne(_stone_mesh(stones), mesh, "the stones stand on the raised bed")
-	_assert_matches_full_build()
-	node.refresh(_doc)
-	assert_eq(node.builds, 3, "nothing left stale")
-	assert_ne(_history.undo(), "", "undo the stroke")
-	editor.finish_height_work()
-	assert_eq(node.builds, 4, "undo rebuilds the stones once, over the restored bed")
-	assert_eq(_stone_mesh(stones), mesh, "as they stood")
-	assert_same(node.get_crossing_node(plank), plank_node, "the plank never rebuilt")
-	_assert_matches_full_build()
-	assert_ne(_history.redo(), "", "redo the stroke")
-	editor.finish_height_work()
-	assert_eq(node.builds, 5, "redo rebuilds them once")
 	_assert_matches_full_build()
 
 

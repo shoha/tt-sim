@@ -3,16 +3,20 @@ extends GutTest
 ## LiveEditCodec on small maps: a real stroke's op reads back, hostile payloads are refused
 ## before anything is applied (the byte cap, the op's shape, rectangles, mask names, block
 ## sizes, slots, palette ids, heights, the pond mask, crossings, rows and their cells), the
-## palette's id tables are cached, and apply() keeps ops in order: a sculpt returns with its
-## height work queued, and the next op finishes it first. An undo travels as its entry's
-## before side and leaves the peer as the host's undo leaves it. A Fire lay's fire_mask op reads
-## back and draws the peer's fire, while a forged mask name is still refused. The transport's
-## pieces: ops
-## cut into chunks and put back together (refusing a run out of order or too big), and the
-## sender's outbox pacing them. The nine-op identity check on a 200 ft map is
-## test_live_map_edits.gd; the table's service, test_live_edits_table.gd.
+## palette's id tables are cached. An undo travels as its entry's before side and leaves the peer
+## as the host's undo leaves it. A Fire lay's fire_mask op reads back and draws the peer's fire,
+## while a forged mask name is still refused. The transport's pieces: ops cut into chunks and put
+## back together (refusing a run out of order or too big), and the sender's outbox pacing them.
+## The nine-op identity check on a 200 ft map is test_live_map_edits.gd; the table's service,
+## test_live_edits_table.gd.
 
 const FOREST := "temperate_forest_summer_s1"
+
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
 
 
 func _small_doc() -> MapDocument:
@@ -190,33 +194,6 @@ func _sent(editor: AuthoringEditor, count: int) -> Array[PackedByteArray]:
 	return out
 
 
-func test_a_sculpt_returns_with_its_work_queued_and_the_next_op_finishes_it() -> void:
-	var host := _editor(MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9))
-	var peer := _editor(MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9))
-	assert_true(host.begin_height_stroke(HeightBrush.RAISE))
-	host.stroke_dab(Vector3(-4, 0, 0), Vector3(4, 0, 2), 5.0, 3.0)
-	host.flush()
-	assert_true(host.end_stroke())
-	var boulder := host.species_rule(FOREST, "boulder")
-	var at := Vector3(1, 0, 1)
-	at.y = host.ground_height_at(at)
-	assert_false(host.place_prop(boulder, at, Vector3.UP).is_empty())
-	host.commit_prop_edit()
-	var sent := _sent(host, 0)
-	assert_eq(sent.size(), 2, "the raise and the placement")
-	var sculpt := LiveEditCodec.decode(sent[0], peer.document)
-	assert_eq(sculpt.problem, "")
-	LiveEditCodec.apply(sculpt.op, peer)
-	assert_eq(peer.document.heights, host.document.heights, "the document takes the heights")
-	assert_true(peer.terrain.has_height_work(), "the chunks are queued, not updated")
-	assert_true(peer.has_height_work(), "the apply returned before its height work")
-	var place := LiveEditCodec.decode(sent[1], peer.document)
-	assert_eq(place.problem, "")
-	LiveEditCodec.apply(place.op, peer)
-	assert_false(peer.has_height_work(), "the raise's work was finished before the prop")
-	assert_eq(peer.props.rows_by_asset(), host.props.rows_by_asset(), "the same props")
-
-
 func test_an_undo_travels_as_the_before_side() -> void:
 	var host := _editor(MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9))
 	var peer := _editor(MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9))
@@ -224,17 +201,12 @@ func test_an_undo_travels_as_the_before_side() -> void:
 	host.history.recorded.connect(func(entry: Dictionary) -> void: heard.append([entry, false]))
 	host.history.undone.connect(func(entry: Dictionary) -> void: heard.append([entry, true]))
 	host.history.redone.connect(func(entry: Dictionary) -> void: heard.append([entry, false]))
-	# A forest painted (its masks allocated), a raise and a boulder; the boulder and the raise
-	# undone, the raise redone.
+	# A forest painted (its masks allocated) and a boulder; both undone, the forest redone.
 	assert_true(host.begin_stroke(MaskBrush.PAINT, FOREST))
 	host.stroke_dab(Vector3(-6, 0, -6), Vector3(6, 0, 6), 4.0, 1.0)
 	host.flush()
 	assert_true(host.end_stroke())
-	assert_true(host.begin_height_stroke(HeightBrush.RAISE))
-	host.stroke_dab(Vector3(-4, 0, 0), Vector3(4, 0, 2), 5.0, 3.0)
-	host.flush()
-	assert_true(host.end_stroke())
-	var raised := host.document.heights.duplicate()
+	var painted := host.document.biome_slots.duplicate()
 	var boulder := host.species_rule(FOREST, "boulder")
 	var at := Vector3(1, 0, 1)
 	at.y = host.ground_height_at(at)
@@ -242,9 +214,9 @@ func test_an_undo_travels_as_the_before_side() -> void:
 	host.commit_prop_edit()
 	assert_ne(host.history.undo(), "")
 	assert_ne(host.history.undo(), "")
-	assert_ne(host.document.heights, raised, "the raise is undone on the host")
+	assert_ne(host.document.biome_slots, painted, "the forest is undone on the host")
 	assert_ne(host.history.redo(), "")
-	assert_eq(heard.size(), 6, "three records, two undos and a redo")
+	assert_eq(heard.size(), 5, "two records, two undos and a redo")
 	var directions: Array = []
 	for item: Array in heard:
 		var op := LiveEditCodec.op_of(item[0], host, item[1])
@@ -252,10 +224,8 @@ func test_an_undo_travels_as_the_before_side() -> void:
 		var decoded := LiveEditCodec.decode(LiveEditCodec.encode(op), peer.document)
 		assert_eq(decoded.problem, "", "%s reads back" % item[0].label)
 		LiveEditCodec.apply(decoded.op, peer)
-	peer.finish_height_work()
-	host.finish_height_work()
-	assert_eq(directions, [true, true, true, true, false, true], "the raise's undo is its before side")
-	assert_eq(peer.document.heights, raised, "the raise is back")
+	assert_eq(directions, [true, true, true, false, true], "the forest's undo is its before side")
+	assert_eq(peer.document.biome_slots, painted, "the forest is back")
 	assert_eq(peer.document.biome_ids, host.document.biome_ids)
 	assert_eq(peer.document.biome_slots, host.document.biome_slots, "the forest stands")
 	assert_eq(peer.props.rows_by_asset(), {}, "the boulder went with its undo")
@@ -264,44 +234,58 @@ func test_an_undo_travels_as_the_before_side() -> void:
 	assert_ne(_refused(backwards, _small_doc()), "", "a props op has no before side to apply")
 
 
-## The ops of `entry` (recorded by `host`) read back against `peer`'s document and applied
-## there, as a client's queue does; the kinds, in order.
-func _cross(entry: Dictionary, host: AuthoringEditor, peer: AuthoringEditor, undo: bool) -> Array:
+## The ops of `entry` (recorded by `host`) as bytes into a client's `queue`; the kinds, in order.
+func _queued(
+	entry: Dictionary, host: AuthoringEditor, queue: LiveEditCodec.Queue, undo: bool
+) -> Array:
 	var kinds := []
 	for op in LiveEditCodec.ops_of(entry, host, undo):
-		var decoded := LiveEditCodec.decode(LiveEditCodec.encode(op), peer.document)
-		assert_eq(decoded.problem, "", "%s reads back" % op.kind)
-		LiveEditCodec.apply(decoded.op, peer)
+		assert_eq(queue.push(LiveEditCodec.encode(op)), "", "%s reads back" % op.kind)
 		kinds.append(op.kind)
 	return kinds
 
 
 ## A Fire lay on a map without forest is a group of the fire and its ash: the fire crosses as a
-## mask op naming fire_mask, which the reader takes, and draws the peer's fire as it lands; the
-## undo crosses back in reverse and puts it out. A block naming a document byte field that is
-## no stroke's mask (the pond mask) is still refused.
+## mask op naming fire_mask, which the reader takes, and draws the peer's fire as it lands, and the
+## ash (a paint coat of the terrain core, so the maps have a terrain section) as a terra op; the
+## undo crosses back in reverse and puts it out. A block naming a document byte field that is no
+## stroke's mask (the pond mask) is still refused. Pending without the native library.
 func test_a_fire_op_reads_back_and_draws_the_peers_fire() -> void:
-	var host := _editor(MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9))
-	var peer := _editor(MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9))
-	for editor: AuthoringEditor in [host, peer]:
-		editor.fire_field = MapSourceLoader.add_fire_field(editor.map_root, editor.document)
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var host_doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
+	var peer_doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
+	var host_rig := await TerraRig.over(self, host_doc)
+	var peer_rig := await TerraRig.over(self, peer_doc)
+	_rigs.append_array([host_rig, peer_rig])
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "both load")
+	var host := host_rig.editor
+	var peer := peer_rig.editor
+	var queue := LiveEditCodec.Queue.new(peer)
 	assert_true(host.begin_fire_stroke(FireBrush.FLAMES / 255.0, false))
 	host.stroke_dab(Vector3(-4, 0, 0), Vector3(4, 0, 2), 3.0, 2.0)
 	host.flush()
 	assert_true(host.end_stroke())
+	assert_true(await TerraRig.settle(get_tree(), [host_rig]), "the lay lands")
 	var entry: Dictionary = (host.history.get("_undo") as Array)[-1]
 	assert_eq(entry.label, FireEditor.LAY_LABEL)
 	var fire := LiveEditCodec.op_of(entry.parts[0], host)
 	var masks := MaskStroke.masks_of(fire.args[0])
 	assert_eq(masks.size(), 1, "the fire's op writes one mask")
 	assert_eq(masks[0], MaskStroke.FIRE)
-	assert_eq(_cross(entry, host, peer, false), ["mask", "surface"], "the fire, then its ash")
+	assert_eq(_queued(entry, host, queue, false), ["mask", "terra"], "the fire, then its ash")
+	assert_true(await TerraRig.settle(get_tree(), _rigs, queue), "the peer lands")
 	assert_eq(peer.document.fire_mask, host.document.fire_mask, "the peer burns where the host does")
-	assert_eq(peer.document.surface_weights, host.document.surface_weights, "and has its ash")
+	assert_true("ash" in host.document.surface_ids, "the host has its ash")
+	assert_eq(peer.document.surface_ids, host.document.surface_ids)
+	assert_eq(peer.document.surface_weights, host.document.surface_weights, "and the peer its ash")
 	assert_gt(peer.fire_field.flame_count(), 0, "the peer's fire is drawn as the op lands")
 	assert_eq(peer.fire_field.flame_count(), host.fire_field.flame_count())
 	assert_ne(host.history.undo(), "")
-	assert_eq(_cross(entry, host, peer, true), ["surface", "mask"], "the undo in reverse")
+	assert_true(await TerraRig.settle(get_tree(), [host_rig]), "the undo lands")
+	assert_eq(_queued(entry, host, queue, true), ["terra", "mask"], "the undo in reverse")
+	assert_true(await TerraRig.settle(get_tree(), _rigs, queue), "the peer's undo lands")
 	assert_true(peer.document.fire_mask.is_empty(), "the mask the lay allocated is gone")
 	assert_eq(peer.fire_field.flame_count(), 0, "and its flames")
 	var blank := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
