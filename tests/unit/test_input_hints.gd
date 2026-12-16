@@ -94,17 +94,17 @@ func test_street_row_lists_only_working_keys() -> void:
 	var labels := {}
 	for hint in CameraRig.play_hints(true):
 		labels[hint["key"]] = hint["action"]
-	assert_eq(labels["F9 or V"], "Table view", "not Leave: the Leave pebble ends the session")
-	assert_eq(labels["Scroll"], "Lens")
+	assert_eq(labels["V"], "Table view", "not Leave: the Leave pebble ends the session")
+	assert_false(labels.has("F9 or V"), "one key a chip: F1 lists F9")
+	assert_eq(labels["Scroll"], "Zoom", "the table's word for the wheel")
 	assert_false(labels.has("Home"), "the orbit's reset is not the street's")
 	assert_false(labels.has("G"), "the grid is not adapted to the eye yet")
 	assert_false(labels.has("Alt + drag"))
-	for key in ["Pan", "Zoom"]:
-		assert_false(labels.values().has(key), "%s is the orbit view's caption" % key)
+	assert_false(labels.values().has("Pan"), "Pan is the orbit view's caption")
 
 
 ## The play rows are the few keys a newcomer needs, one or two words a chip: the table's Pan, Zoom,
-## Turn view, Grid and Help, the street's Walk, Lens, Table view and Help.
+## Turn view, Grid and Help, the street's Walk, Zoom, Table view and Help.
 func test_play_rows_are_short() -> void:
 	var table := []
 	for hint in CameraRig.play_hints(false):
@@ -113,7 +113,7 @@ func test_play_rows_are_short() -> void:
 	var street := []
 	for hint in CameraRig.play_hints(true):
 		street.append(hint["action"])
-	assert_eq(street, ["Walk", "Lens", "Table view", "Help"])
+	assert_eq(street, ["Walk", "Zoom", "Table view", "Help"])
 	for hint in CameraRig.play_hints(false) + CameraRig.play_hints(true):
 		assert_lte(String(hint["action"]).split(" ").size(), 2, "%s: two words at most" % hint)
 

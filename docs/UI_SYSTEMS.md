@@ -492,8 +492,9 @@ Contextual keybinding hints in a bar at the bottom center of the screen (`InputH
   Click, Ctrl + click, Right-click, Middle-drag, Scroll, never LMB or RMB. Captions are one or
   two plain words, never an instruction phrase, and a key that teaches nothing (a bare click that
   places a point) has no chip. The measure tool's line row is Ctrl + click Snap, Right-click
-  Undo, Tab Sphere, M Done; a sphere or cylinder shows Right-click Clear (placing the center) or
-  Click Lock radius and Right-click Move center, then Tab naming the next shape and M Done
+  Undo, Tab Shape, M Done; a sphere or cylinder shows Right-click Clear (placing the center) or
+  Click Lock radius and Right-click Move center, then Tab Shape and M Done (Tab says Shape in
+  every mode: the tool itself shows the shape in hand)
   (`MeasureTool.hints_for`; Right-click with no point left stops it too). The GM's armed play
   event names what its drag makes (River, Wall, Fire path; `PlayEvents.hints_for`).
 - **Diffing**: hint changes are diffed by key, never rebuilt. A kept key's chip stays the same
@@ -502,8 +503,10 @@ Contextual keybinding hints in a bar at the bottom center of the screen (`InputH
   takes that chip back. So a hint toggled mid-drag (Shift: Free Move) moves nothing else.
   `remove_hint` on a key that is not shown does nothing.
 - **The street row**: while the camera is at the eye (street) view, the base hints are
-  `CameraRig.play_hints(true)` instead of the orbit view's: WASD Walk, Scroll Lens, F9 or V
-  Table view (not "Leave", which would read as the Leave pebble that ends the session), F1 Help.
+  `CameraRig.play_hints(true)` instead of the orbit view's: WASD Walk, Scroll Zoom (the
+  table row's word for the wheel), V Table view (one key a chip: F1 lists F9 too; not "Leave",
+  which would read as the Leave pebble that ends the session), F1 Help. A token drag relabels the
+  Scroll chip Height while it lasts and gives its caption back after (`DraggableToken`).
   `EyeView` tells `UIManager.set_street_hints(on, brush_owns_keys)`
   as it activates and deactivates, which forwards to `InputHints.set_street`: when the bar holds
   base hints it swaps them for the new view's (the diff keeps the chips whose key stays, so WASD,
@@ -2334,7 +2337,7 @@ The measure tool provides distance measurement for players during gameplay. It r
 
 Toggle with the **M** key. The tool uses a three-state machine: `INACTIVE` -> `PLACING_START` -> `PLACING_WAYPOINT`. Press M again, Escape, or right-click to deactivate.
 
-Volume mode is activated by pressing **Tab** while the tool is open. Tab cycles through Line → Sphere → Cylinder → Line. The current mode is communicated by the active 3D shape and the Tab hint (which shows the next mode in the cycle).
+Volume mode is activated by pressing **Tab** while the tool is open. Tab cycles through Line → Sphere → Cylinder → Line. The current mode is communicated by the active 3D shape; the Tab hint reads Shape in every mode.
 
 ### Visuals
 
@@ -2351,7 +2354,7 @@ All rendering is 2D, driven by `Control._draw()`:
 ### Input Hints Integration
 
 The tool lays its own keys over the play row while it is active (`UIManager.set_tool_hints` with
-`MeasureTool.hints_for(mode, state)`): one or two plain words a chip (Snap, Undo, Sphere, Done;
+`MeasureTool.hints_for(mode, state)`): one or two plain words a chip (Snap, Undo, Shape, Done;
 see Input Hints "Words"), with the turn keys and Help kept beside them. The play row has no
 Measure chip: the Measure pebble names the tool.
 

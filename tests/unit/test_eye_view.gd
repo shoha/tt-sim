@@ -341,7 +341,7 @@ func test_the_hint_bar_follows_the_eye_in_and_out() -> void:
 	assert_has(orbit_keys, "Q E", "the orbit row tells the turn keys")
 	_controller.set_view_mode(_controller.eye)
 	var street_keys := _hint_keys()
-	assert_has(street_keys, "F9 or V", "the way back to the table view")
+	assert_has(street_keys, "V", "the way back to the table view")
 	assert_does_not_have(street_keys, "Q E")
 	assert_eq(UIManager._input_hints.shown_hints()[0]["action"], "Walk")
 	_controller.set_view_mode(_controller.orbit_view())

@@ -808,21 +808,21 @@ func _update_hints() -> void:
 
 ## The measure tool's hints for `mode` and `state`, in order, one or two plain words a chip: snap
 ## (line only), the click that locks a sphere's or cylinder's radius, what Right-click takes back,
-## the shape Tab switches to, and Done (M; Right-click with nothing left to take back stops it
-## too). A bare click that places a point teaches nothing and has no chip. Keys read as Settings >
-## Controls names them.
+## Tab changing the shape (Shape in every mode: the tool shows the shape in hand), and Done (M;
+## Right-click with nothing left to take back stops it too). A bare click that places a point
+## teaches nothing and has no chip. Keys read as Settings > Controls names them.
 static func hints_for(mode: Mode, state: State) -> Array[Dictionary]:
 	var hints: Array[Dictionary] = []
 	if mode == Mode.LINE:
 		hints.append(_hint(&"snap_token", "Snap"))
 		hints.append(_hint(&"undo_cancel", "Undo"))
-		hints.append(_hint(&"cycle_mode", "Sphere"))
+		hints.append(_hint(&"cycle_mode", "Shape"))
 	else:
 		var centering := state == State.PLACING_VOLUME_CENTER
 		if not centering:
 			hints.append(_hint(&"place_point", "Lock radius"))
 		hints.append(_hint(&"undo_cancel", "Clear" if centering else "Move center"))
-		hints.append(_hint(&"cycle_mode", "Cylinder" if mode == Mode.SPHERE else "Line"))
+		hints.append(_hint(&"cycle_mode", "Shape"))
 	hints.append(_hint(&"done", "Done"))
 	return hints
 

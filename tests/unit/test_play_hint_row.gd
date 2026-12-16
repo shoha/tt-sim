@@ -276,22 +276,47 @@ func test_a_tool_row_rests_above_the_pebbles() -> void:
 		_hints.free()
 
 
+## A token drag lays its keys over the play row and gives the row back as it was: during the drag
+## the Scroll chip reads Height and Cancel and Free move join; after the drop the row is the one
+## from before, in its order, Zoom back, with no Measure or Grid chip appended (DraggableToken's
+## drag hints, the ones its drag start, stop and cancel set and clear).
+func test_a_token_drag_gives_the_row_back() -> void:
+	UIManager.set_hints(CameraRig.play_hints(false))
+	var bar := UIManager._input_hints as InputHints
+	var before := bar.shown_hints().duplicate(true)
+	var token: DraggableToken = autofree(DraggableToken.new())
+	token.call(&"_add_drag_hints")
+	UIManager.add_hint(InputProfile.label(&"free_move"), "Free move")
+	var scroll := InputProfile.label(&"drag_height")
+	assert_eq(bar.action_for(scroll), "Height", "the Scroll chip reads Height during the drag")
+	assert_eq(bar.action_for(InputProfile.label(&"cancel_drag")), "Cancel")
+	token.call(&"_remove_drag_hints")
+	assert_eq(bar.shown_hints(), before, "the row from before, in its order, Zoom back")
+	token.call(&"_remove_drag_hints")
+	assert_eq(bar.shown_hints(), before, "a second clear (freed while settling) changes nothing")
+	UIManager.set_street_hints(true)
+	var street := bar.shown_hints().duplicate(true)
+	token.call(&"_add_drag_hints")
+	token.call(&"_remove_drag_hints")
+	assert_eq(bar.shown_hints(), street, "the street row too")
+
+
 ## The measure tool's chips say one or two plain words each, and a bare click that places a point
 ## has no chip; Done ends every mode's row.
 func test_the_measure_row_is_plain_words() -> void:
 	var line := MeasureTool.hints_for(MeasureTool.Mode.LINE, MeasureTool.State.PLACING_START)
 	var words := line.map(func(hint: Dictionary) -> String: return hint["action"])
-	assert_eq(words, ["Snap", "Undo", "Sphere", "Done"])
+	assert_eq(words, ["Snap", "Undo", "Shape", "Done"])
 	var center := MeasureTool.hints_for(
 		MeasureTool.Mode.SPHERE, MeasureTool.State.PLACING_VOLUME_CENTER
 	)
 	words = center.map(func(hint: Dictionary) -> String: return hint["action"])
-	assert_eq(words, ["Clear", "Cylinder", "Done"])
+	assert_eq(words, ["Clear", "Shape", "Done"])
 	var radius := MeasureTool.hints_for(
 		MeasureTool.Mode.CYLINDER, MeasureTool.State.PLACING_VOLUME_RADIUS
 	)
 	words = radius.map(func(hint: Dictionary) -> String: return hint["action"])
-	assert_eq(words, ["Lock radius", "Move center", "Line", "Done"])
+	assert_eq(words, ["Lock radius", "Move center", "Shape", "Done"])
 	for hint in line + center + radius:
 		assert_lte(String(hint["action"]).split(" ").size(), 2, "%s: two words at most" % hint)
 

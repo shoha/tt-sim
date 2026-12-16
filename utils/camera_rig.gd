@@ -260,17 +260,18 @@ static func event_turn(event: InputEvent, brush_owns_keys: bool) -> int:
 ## The hint bar's base hints while playing: the orbit view's, or the eye's (the street) with
 ## `street` set. Each row is the few keys a newcomer needs, one or two words a chip, so it comes
 ## out about as wide as the play HUD's pebble group it rests on; Help (F1) lists the rest (tilt,
-## reset, run, pause), and the Measure pebble names its own tool. The table: Pan, Zoom, Turn view,
-## Grid, Help. The street: Walk, Lens, back to the Table view (F9 or V; "Leave" would read as the
-## Leave pebble, which ends the session), Help. `brush_owns_keys`: the turn chip names the live
+## reset, run, pause, F9 beside V), and the Measure pebble names its own tool. The table: Pan,
+## Zoom, Turn view, Grid, Help. The street: Walk, Zoom (the wheel is the lens there, named in the
+## table's word), back to the Table view (V; "Leave" would read as the Leave pebble, which ends
+## the session), Help. `brush_owns_keys`: the turn chip names the live
 ## mapping (turn_hint). Pure but for InputProfile's labels.
 static func play_hints(street: bool, brush_owns_keys: bool = false) -> Array[Dictionary]:
 	var help := {"key": "F1", "action": "Help"}
 	if street:
 		return [
 			{"key": InputProfile.label(&"wasd"), "action": "Walk"},
-			{"key": InputProfile.label(&"zoom"), "action": "Lens"},
-			{"key": "F9 or V", "action": "Table view"},
+			{"key": InputProfile.label(&"zoom"), "action": "Zoom"},
+			{"key": "V", "action": "Table view"},
 			help,
 		]
 	return [
