@@ -42,9 +42,11 @@
   refused at the press (`SettlementPaint.lay` returns 0): the Villages tab stays, since its
   plazas and fields work.
 - Sculpt, Paint, Path, Water, a village's paving and a wall's pad have one route, the core's: they
-  write no height or surface array of the document themselves. The remaining document writers
-  (`HeightStroke`, `SurfaceStroke`) are unreachable from a tool press and stay until they are
-  removed; the live-edit codec's "height" and "surface" ops have no producer left. A test that
+  write no height or surface array of the document themselves, and a peer receives every ground
+  edit as a `terra` live op (the codec has no "height" or "surface" kind). `HeightStroke` and
+  `SurfaceStroke` are unreachable from a tool press: they are the reference strokes the core's
+  sculpt and paint kinds are tested against, and `SurfaceStroke`'s block reads and writes are
+  what `TerraBridge` lands paint with. A test that
   edits a map without a section sets `TerraEditor.sectionless_edits_for_tests`; tests that need
   the ground tools build their map with `TerraRig.over` (a flat document given a section).
 - New map needs the core: the New map card refuses Generate with `NewMapCard.NO_CORE` while the
@@ -686,9 +688,10 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   200 ft: 80 of 4677 derive-wet samples differ from today's wet set, all on the shoreline; the
   fall's lip, top and bottom equal the record's. A switch-on new map's water is its landform's
   rivers and ponds as primitives (see "New maps").
-- **HeightEditor hooks** for later cards: `begin_external` / `external_rect` / `end_external` (a
-  stroke whose heights another writer puts in; returns the ground record instead of recording)
-  and `apply_ground(rect, before, record, redo, spread)` (`apply_diff` without the heights diff).
+- **HeightEditor hooks**: `begin_external` / `external_rect` / `end_external` (a stroke whose
+  heights another writer puts in; returns the ground record instead of recording) and
+  `apply_ground(rect, before, record, redo, spread)` (the landing of an undo, redo or live `terra`
+  op whose heights the core wrote).
 - **New maps** (`NewMapBuild`): the starting landform is described once, as primitives.
   `LandformPrims.apply(kind, doc, seed, biome)` (`utils/terraform/landform_prims.gd`, called by
   `NewMap.create` through the spec's `prims` or `NewMapBuild.landform_prims()`, the script loaded

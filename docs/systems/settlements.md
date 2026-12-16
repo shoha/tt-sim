@@ -162,10 +162,10 @@ Undo restores the street and the link.
 ## Ground (topic villages2, 2026-10-31; villages phase 2, first slice)
 
 A Dress gives the street a ground: a road along its center line, a path from every door, and paving in
-plazas. They are ordinary painted surfaces (the Paint tool's `SurfaceStroke` on the map's surface weights),
+plazas. They are ordinary painted surfaces (paint coats of the terrain core, as the Paint tool lays),
 laid at Dress time, so they clear plants under them (the kits name `built`-role surfaces), tint their
-surroundings with the trampled broad edge, show in the Paint tool, and reach every peer as the existing
-`surface` live edit. There is no new live-edit kind.
+surroundings with the trampled broad edge, show in the Paint tool, and reach every peer as the terrain
+core's `terra` live edit. There is no live-edit kind of their own.
 
 - **The kit names the surfaces.** Each kit JSON carries `"ground": {"road", "door_path", "plaza"}`
   (procgen `ProcgenSettlement.ground_of`; at most 3 different surfaces, so at most 3 of the map's 64 painted
@@ -224,7 +224,7 @@ surroundings with the trampled broad edge, show in the Paint tool, and reach eve
   `from == to == at`, radius 1.12 times the plaza's, that `add_plaza` appended to `Settlement.ground`
   (`VillagePlazas.stroke_index` finds it). `resize_plaza(id, index, radius)` takes that stroke back
   (`SettlementPaint.unlay` of the one stroke, as for Clear), lays the new disc and forgets
-  the old stroke in the record, all in one history group: one Ctrl+Z, one `surface` op plus one `settlements`
+  the old stroke in the record, all in one history group: one Ctrl+Z, one `terra` op plus one `settlements`
   op per peer entry. `remove_plaza` takes the stroke back with the plaza (it used to leave the paving until the
   next re-dress). A plaza with no listed stroke (paving off, or refused for wet or steep ground) changes the
   record only. Paint laid over the disc afterwards by the door paths or by hand is handled as Clear handles it

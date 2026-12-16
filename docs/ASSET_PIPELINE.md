@@ -710,7 +710,7 @@ Field notes:
   surface named `moss` on their upward facets (a palette without it gives bare stones).
   Still no new field.
 - Fire (added 2026-10-10 for terrain events in play; no new field, same format 1). A GM's
-  fire is a surface op (scorched ground), a mask op (a clear, or the burnt biome) and a
+  fire is a paint coat (scorched ground, a `terra` op), a mask op (a clear, or the burnt biome) and a
   parametric effect; the palette supplies the first two:
   - **`ash`**, a surface with kind `ash` and role `ground`: scorched ground, warm gray-umber
     ash with soft charcoal patches. Being `ground` it keeps the plants under it like any

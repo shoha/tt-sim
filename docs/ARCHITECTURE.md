@@ -624,10 +624,10 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   meter of radius, so a hill keeps its proportions at any brush size) x falloff x exposure;
   smooth and flatten approach their goal by `MaskBrush.amount()` (smooth toward a box mean
   over a window 35 % of the radius, `box_mean`); tiers build a shape (`tier_goal`, below);
-  results clamp to +-`MapDocument.MAX_ABS_HEIGHT_M`. `HeightStroke` mirrors
-  `MaskStroke`: a copy of the heights at the start (`start_heights`), per-frame
-  `take_pending()` rectangles, 40 x 40 blocks diffed as ZSTD float bytes by `finish()`,
-  `revert()`, `apply_diff()`. Per frame the editor sends the changed samples to
+  results clamp to +-`MapDocument.MAX_ABS_HEIGHT_M`. The strokes run through the terrain
+  core (docs/systems/terraform.md); `HeightStroke` is the reference stroke its sculpt kinds are
+  tested against: a copy of the heights at the start (`start_heights`), per-frame
+  `take_pending()` rectangles, `revert()`. Per frame the editor sends the changed samples to
   `AuthoredTerrain.queue_heights()` / `process_heights()` within `TERRAIN_BUDGET_USEC`
   (4 ms) and snaps the plants and props standing on them within `SNAP_BUDGET_USEC`
   (2.5 ms): `GroundSnap.snap_rows()` (Y from the triangle height, normal-aligned species
@@ -643,11 +643,11 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   the collision once, queues the settling chunk rebuilds, asks the scatter to regenerate
   the stroke's area grown by one more sample step than `request_region()` adds (normals
   read a sample either side; reach + 2 steps in all), so slope rules add and remove plants
-  with the grow / shrink animation, and records one history entry: the heights diff plus
-  the props rows the stroke moved. Generated rows are not stored: undo and redo snap them
-  to the restored ground at once and regenerate the area, and generation is a pure
-  function of the document. `ground_height_at(point)` gives the Flatten target and the
-  height a Tier press reads.
+  with the grow / shrink animation, and records one history entry: the terrain core's gesture
+  (its edits and their inverse) plus the ground record, the props rows the stroke moved.
+  Generated rows are not stored: undo and redo snap them to the restored ground at once and
+  regenerate the area, and generation is a pure function of the document.
+  `ground_height_at(point)` gives the Flatten target and the height a Tier press reads.
 - **Rocks survive terrain changes (P3-7, the user's decision of 2026-09-27):** a sculpt
   stroke never removes the rocks under it; rocks tilted by the moving ground break up the
   edges of height jumps and the flanks of hills. At the stroke's end `RockKeeper`
@@ -730,9 +730,9 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   one, or a fully erased one renamed; the list and a first weights array are replaced by
   new arrays, never resized in place) and `finish()` drops trailing slots left without paint
   (`trim_unused_surfaces()`), so erasing a surface completely frees its slot; the slot list
-  before and after and whether the weights existed are part of the diff. History: per 40 x
-  40 block, both planes' bytes before and after, ZSTD-compressed; `apply_diff()` and
-  `revert()` as for masks. Per frame `flush()` only calls
+  before and after and whether the weights existed are part of the diff. The Paint tool lays
+  these rules as the terrain core's paint coats (`PaintKind`, held to `SurfaceStroke` by
+  `test_terra_paint.gd`), and history holds the core's gesture. Per frame `flush()` only calls
   `AuthoredTerrain.update_ground_region()` for the changed samples (a partial blit; the
   layer table re-plans only when a surface enters or leaves the list). Scatter follows at
   stroke end, undo and redo, and only when a built or cliff-role surface is in the diff's
