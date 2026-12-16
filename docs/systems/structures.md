@@ -1326,7 +1326,7 @@ is gone"; an old map's `"building"` wall is skipped with a warning), and a gener
 editable buildings through **Split into buildings**: click a street with the Wall tool, press the
 pane's button. `WallEditor.split_street` lays one Structure record per lot (`StructureEditor.lay_all`)
 and removes the street, as one history group (one undo restores the street and removes the records).
-The planning is pure (`utils/street_split.gd`, `StreetSplit.plan`):
+The planning is pure (`utils/street/street_split.gd`, `StreetSplit.plan`):
 
 - **Where.** The lots are `WallGeometry.row_lots` (the street's own recipe seed and parameters), so a
   record stands where its building did. The footprint is the lot's rectangle, its front (edge 0) the

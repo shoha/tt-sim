@@ -14,20 +14,20 @@ pin tools work there, and authoring is an orbit-only tool (SL2). The decisions a
 | File | Class | Role |
 |------|-------|------|
 | `scenes/states/playing/eye_view.gd` | `EyeView` | The view mode (`ViewMode`): takes over the single Camera3D and the CameraHolder, walks, grabs, glides, sweeps against collision, owns the sky, the glide and the rim switch |
-| `utils/eye_rig.gd` | `EyeRig` | Pure maths: eye height, walk velocity and step, lens clamp and notch, bounds clamp, ground hit, grab pan, glide step, collision slide helpers |
-| `utils/eye_collider.gd` | `EyeCollider` | A sphere swept in segments against the map's terrain-layer bodies; slides along what it meets |
+| `utils/eye/eye_rig.gd` | `EyeRig` | Pure maths: eye height, walk velocity and step, lens clamp and notch, bounds clamp, ground hit, grab pan, glide step, collision slide helpers |
+| `utils/eye/eye_collider.gd` | `EyeCollider` | A sphere swept in segments against the map's terrain-layer bodies; slides along what it meets |
 | `scenes/states/playing/eye_sky.gd` | `EyeSky` | Installs the painted sky and the depth fog in the level's Environment while the eye is on, restores every field on leaving |
-| `utils/street_sky_look.gd` | `StreetSkyLook` | The per-biome look table, `fog_range`, `map_reach`, `sun_angles`, `dominant_biome` |
+| `utils/street/street_sky_look.gd` | `StreetSkyLook` | The per-biome look table, `fog_range`, `map_reach`, `sun_angles`, `dominant_biome` |
 | `shaders/street_sky.gdshader` | | The sky shader: gradient, warm band, cumulus banks and cloudlets, up to four ridge layers |
-| `utils/eye_canopy.gd` | `EyeCanopy` | Pure foliage maths of the eye: near fade, ghost range, eye light, near grass; mirrored in `shaders/wind_foliage_include.gdshaderinc` and `wind_foliage_main.gdshaderinc` |
+| `utils/eye/eye_canopy.gd` | `EyeCanopy` | Pure foliage maths of the eye: near fade, ghost range, eye light, near grass; mirrored in `shaders/wind_foliage_include.gdshaderinc` and `wind_foliage_main.gdshaderinc` |
 | `scenes/states/playing/canopy_fade.gd` | `CanopyFade` | Publishes `canopy_eye` and `eye_grass` (perspective camera) beside the orbit view's fade globals |
-| `utils/eye_rim.gd` | `EyeRim` | Hedgerows and copses past the map edge: the pure plan and the `EyeRim` node |
+| `utils/eye/eye_rim.gd` | `EyeRim` | Hedgerows and copses past the map edge: the pure plan and the `EyeRim` node |
 | `scenes/terrain/skirt_backdrop.gd` | `SkirtBackdrop` | Fades the skirt and the water to the sky's foot color; `EYE_HOLD_M` holds the fade at the eye |
-| `scenes/states/playing/eye_glide.gd`, `utils/eye_glide_rig.gd` | `EyeGlide`, `EyeGlideRig` | The glide between the orbit view and the eye: state, frozen-frame veil, and the dolly-zoom maths |
+| `scenes/states/playing/eye_glide.gd`, `utils/eye/eye_glide_rig.gd` | `EyeGlide`, `EyeGlideRig` | The glide between the orbit view and the eye: state, frozen-frame veil, and the dolly-zoom maths |
 | `scenes/states/playing/camera_view.gd`, `camera_controller.gd` | `CameraView`, `CameraController` | `enter_street`, `leave_street`, `toggle_street` (V, F9, tilt past home); `leave_eye`; `set_view_mode` |
 | `utils/camera_rig.gd` | `CameraRig` | `is_street_key`, `STREET_PULL_DEG`, `play_hints(street)` (the two hint rows) |
 | `utils/view_ground.gd` | `ViewGround` | Play tools at the eye: the ground under the cursor, the point ahead of the eye |
-| `utils/eye_shadow.gd` | `EyeShadow` | The sun's shadow max distance fitted to the map from where the eye stands |
+| `utils/eye/eye_shadow.gd` | `EyeShadow` | The sun's shadow max distance fitted to the map from where the eye stands |
 | `scenes/states/playing/map_view_fit.gd` | `MapViewFit` | Tells the eye the map's dominant biome and seed (`_set_eye_sky`) and the document bounds |
 | `autoloads/ui_manager.gd`, `scenes/ui/input_hints.gd` | `UIManager.set_street_hints`, `InputHints.set_street` | The street hint row |
 

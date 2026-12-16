@@ -40,7 +40,7 @@ stays in `AGENTS.md` "Adding Features" ("New authoring tool").
 | `utils/height_brush.gd` | `HeightBrush` | Sculpt rules: `tier_target_level`, `tier_goal()` |
 | `utils/base_scatter_eraser.gd` | `BaseScatterEraser` | A dressed GLB's own scatter, re-filtered live |
 | `utils/prop_rows.gd` | `PropRows` | Prop rows in `AuthoredProps` |
-| `utils/scatter_shrink.gd` | `ScatterShrink` | Removed scatter shrinks out |
+| `utils/scatter/scatter_shrink.gd` | `ScatterShrink` | Removed scatter shrinks out |
 
 ## Model
 
@@ -404,7 +404,7 @@ Probe and numbers:
   `TerrainEvents.start`;
   the drawer steps aside as it starts (`stroke_started`) and the preset stays armed for the
   next one, until Drop bridge has no bridge left and puts itself away.
-- **Terrain events** (`TerrainEvent`, `utils/terrain_event.gd`; `TerrainEvents`,
+- **Terrain events** (`TerrainEvent`, `utils/terrain/terrain_event.gd`; `TerrainEvents`,
   `scenes/states/playing/events/terrain_events.gd`, a child of `LiveEdits` made in
   `LiveEdits.create`, `LiveEdits.events`): an event is a few parameters (kind, table key,
   center, radius or crossing id, duration, the host's lead, a seed; 32 bytes, and a fire along

@@ -46,26 +46,26 @@ Conventions on 2026-10-09).
 |------|-------|------|
 | `scenes/terrain/authored_terrain.gd` | `AuthoredTerrain` | `create(doc)`: one `MeshInstance3D` per 10 m `ScatterChunker` cell, the collision and the ground material; `queue_heights`, `process_heights`, `settle_heights`, `update_collision`, `mark_collision` / `flush_collision`, `update_ground_region`, `update_biome_region` |
 | `scenes/terrain/terrain_collision.gd` | `TerrainCollision` | The collision: square `HeightMapShape3D` tiles of 32 quads, one `StaticBody3D` each; `mark(rect)` and `flush(doc)` refill only the tiles an edit touched |
-| `utils/terrain_mesh_builder.gd` | `TerrainMeshBuilder` | Pure geometry; `raycast` |
-| `utils/scatter_chunker.gd` | `ScatterChunker` | The 10 m cells |
+| `utils/terrain/terrain_mesh_builder.gd` | `TerrainMeshBuilder` | Pure geometry; `raycast` |
+| `utils/scatter/scatter_chunker.gd` | `ScatterChunker` | The 10 m cells |
 | `shaders/authored_ground.gdshader` | | The opaque ground: tiles the palette `base_surface` with triangle-grid anti-tiling |
 | `shaders/authored_ground.gdshaderinc` | | The shader body, shared by the opaque ground and the skirt |
 | `shaders/authored_ground_skirt.gdshader`, `scenes/terrain/terrain_skirt.gd` | `TerrainSkirt` | The transparent skirt that fades the map into the backdrop |
 | `shaders/authored_ground_looked.gdshader`, `shaders/authored_ground_skirt_looked.gdshader` | | The ground and skirt with the GROUND LOOK path compiled in (`GROUND_LOOK`); `AuthoredTerrain.set_looked` binds them while a biome on the map carries a ground look, the plain pair otherwise |
-| `utils/ground_layers.gd` | `GroundLayers` | Pure rules of the index ground: the per-map layer list (stable append, compaction, overflow past 64), the routing table by biome slot, per-layer flags and tiles |
+| `utils/terrain/ground_layers.gd` | `GroundLayers` | Pure rules of the index ground: the per-map layer list (stable append, compaction, overflow past 64), the routing table by biome slot, per-layer flags and tiles |
 | `scenes/terrain/ground_layer_binding.gd` | `GroundLayerBinding` | Binds the layer arrays, the routing rows, the four index maps and the broad edge on the ground material (`AuthoredTerrain.layer_binding()`) |
-| `utils/ground_layer_arrays.gd` | `GroundLayerArrays` | The four `Texture2DArray`s (albedo, normal, ORM, height) of a map's layers, capacity 16 / 32 / 64 |
-| `utils/ground_broad_tint.gd` | `GroundBroadTint` | The broad edge's one tint map (ground layers G4): the premultiplied tint plane, its filtered map, and the shader's CPU twin |
-| `utils/ground_layer_table.gd` | `GroundLayerTable` | The old 8-slot table; nothing draws from it since G4 (its overflow and coverage helpers are still used; removed in ground layers card G5) |
-| `utils/terrain_rules.gd` | `TerrainRules` | The self-dressing rules; `compose_paint`, `PAINT_CLIFF_YIELD` |
-| `utils/ground_accents.gd` | `GroundAccents` | Broad patches of each biome's `ground_accents` |
-| `utils/scatter_ground.gd` | `ScatterGround` | The same rules for the plants |
+| `utils/terrain/ground_layer_arrays.gd` | `GroundLayerArrays` | The four `Texture2DArray`s (albedo, normal, ORM, height) of a map's layers, capacity 16 / 32 / 64 |
+| `utils/terrain/ground_broad_tint.gd` | `GroundBroadTint` | The broad edge's one tint map (ground layers G4): the premultiplied tint plane, its filtered map, and the shader's CPU twin |
+| `utils/terrain/ground_layer_table.gd` | `GroundLayerTable` | The old 8-slot table; nothing draws from it since G4 (its overflow and coverage helpers are still used; removed in ground layers card G5) |
+| `utils/terrain/terrain_rules.gd` | `TerrainRules` | The self-dressing rules; `compose_paint`, `PAINT_CLIFF_YIELD` |
+| `utils/terrain/ground_accents.gd` | `GroundAccents` | Broad patches of each biome's `ground_accents` |
+| `utils/scatter/scatter_ground.gd` | `ScatterGround` | The same rules for the plants |
 | `utils/height_brush.gd`, `tests/unit/height_stroke.gd` | `HeightBrush`, `HeightStroke` | The sculpt rules (`HeightBrush`, read by the core's sculpt kinds); `HeightStroke` is the test oracle, the reference stroke the core's kinds are tested against (tests only) |
-| `utils/ground_snap.gd` | `GroundSnap` | Plants and props follow the ground |
-| `utils/scatter_rows.gd` | `ScatterRows` | `row_keys` |
+| `utils/terrain/ground_snap.gd` | `GroundSnap` | Plants and props follow the ground |
+| `utils/scatter/scatter_rows.gd` | `ScatterRows` | `row_keys` |
 | `scenes/terrain/ground_look_bake.gd` | `GroundLookBake` | The ground look's owner (child of `AuthoredTerrain`, made only when a biome of the map carries a `ground_look`): one bake per looked biome, the ground's and skirt's look tables, the grass's tuft uniforms, the sun |
-| `utils/ground_look_uniforms.gd` | `GroundLookUniforms` | A merged look as uniforms: `NAMES` (the contract's r20 names), `bake_params`, `tuft_params`, `plan` (slots per biome row and layer), `ground_tables`, `ref_linear`, `opaque_mean_linear` |
-| `utils/ground_mass_stamps.gd` | `GroundMassStamps` | The grass masses' shade and lift stamped into the bake |
+| `utils/terrain/ground_look_uniforms.gd` | `GroundLookUniforms` | A merged look as uniforms: `NAMES` (the contract's r20 names), `bake_params`, `tuft_params`, `plan` (slots per biome row and layer), `ground_tables`, `ref_linear`, `opaque_mean_linear` |
+| `utils/terrain/ground_mass_stamps.gd` | `GroundMassStamps` | The grass masses' shade and lift stamped into the bake |
 | `shaders/ground_light_field.gdshaderinc`, `shaders/ground_light_field_bake.gdshader` | | The zones and painted light (bake only), the decode and cap (ground), the tuft shading (grass, `wind_foliage_main`) |
 
 ## Model

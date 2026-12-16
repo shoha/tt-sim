@@ -471,7 +471,7 @@ same-run, same-camera A/B in one batch instead. Used for the water shader rework
   above) -- is a separate mechanism, frustum culling of whole chunk AABBs out of the
   cascades, and must not be conflated with the distance knob; that reduction happens with
   `directional_shadow_max_distance` untouched. Caveat: the old 15,586,440 figure predates
-  the foliage primitive budget (`utils/foliage_budget.gd`), which roughly halved foliage
+  the foliage primitive budget (`utils/foliage/foliage_budget.gd`), which roughly halved foliage
   primitives in between, so it is NOT directly comparable to the 6,591,594 unchunked figure
   measured here. Recorded in `level_environment_manager.gd`.
 - **`alpha_to_coverage` for the shadow pass.** Does not help (godotengine/godot#84242).

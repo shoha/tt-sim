@@ -308,7 +308,7 @@ doc is [systems/eye_view.md](systems/eye_view.md).
   level has one difference: its global reflection source, black under `BG_COLOR` in a bare scene, is
   the flat color under the shader sky (diffuse within 1 LSB). A level's own ReflectionProbe is not
   re-rendered. Gradient skies (`ProceduralSkyMaterial`) are not swapped.
-- `StreetSkyLook` (`utils/street_sky_look.gd`) holds the per-biome table (zenith, horizon haze,
+- `StreetSkyLook` (`utils/street/street_sky_look.gd`) holds the per-biome table (zenith, horizon haze,
   far, near and foot colors, ridge height, noise seed and period, tree-crown height, count and
   shape, and a few extras); a biome id such as `temperate_forest_summer_s1` finds its look by
   prefix, `default` covers the rest, and the map seed shifts the lattice seed. `MapViewFit` names
@@ -318,7 +318,7 @@ doc is [systems/eye_view.md](systems/eye_view.md).
   (14 m, the shader's `skirt_hold_m`) past the edge and still ends at `skirt_fade_m` (24 m), so the
   ground runs on past the edge and fades near the ridge foot instead of laying a teal veil whose
   straight boundary followed the edge line (card eyeedge; the orbit view's fade is unchanged).
-- `EyeRim` (`utils/eye_rim.gd`): hedgerows and copses of the dominant biome's trees and shrubs
+- `EyeRim` (`utils/eye/eye_rim.gd`): hedgerows and copses of the dominant biome's trees and shrubs
   planted 2 to 14 m past the map edge on the skirt, an `AuthoredScatter` named `EyeRim` under the
   map root that `EyeView` shows on entering and hides on leaving (rebuilt from the document each
   time), so a view toward the edge has a middle ground and the orbit view's feathered edge is
@@ -889,7 +889,7 @@ its pines' frond crowns; `docs/ASSET_PIPELINE.md` section 6) follows the sun thr
 light while the level's sun is off, on every load and every live or networked sun change, so
 all painted crowns turn at once. Its `w` is the sun's energy clamped to 0..1 times how high
 the sun stands (0 at the horizon, full from about 30 degrees), so a dusk sun leaves the crowns
-their ambient. `utils/foliage_light.gd` has the model.
+their ambient. `utils/foliage/foliage_light.gd` has the model.
 
 ### Key Files
 
@@ -1420,7 +1420,7 @@ While the drawer is open, live edits are applied to the local viewport immediate
 ### Wind-driven particles
 
 Phase (b) of [systems/wind.md](systems/wind.md). The weather renderer holds no wind vector of its own:
-every number comes from the `Wind` autoload through the pure functions of `utils/wind_particles.gd`
+every number comes from the `Wind` autoload through the pure functions of `utils/wind/wind_particles.gd`
 (`WindParticles`), and rain and snow follow it whether or not the Wind tile is on.
 
 - **Sampling.** At most every 0.1 s (`WindParticles.UPDATE_INTERVAL`) `WeatherRenderer._process` samples
@@ -1466,14 +1466,14 @@ All intensity changes animate smoothly over 1 second via tweens on `amount_ratio
 | File | Purpose |
 |------|---------|
 | `scenes/effects/weather_renderer.gd` | Core renderer class (emitters, fog, camera tracking, transitions, the rate-limited wind write) |
-| `utils/wind_particles.gd` | Pure slant, drift, turbulence, streak and smoothing functions the renderer applies |
+| `utils/wind/wind_particles.gd` | Pure slant, drift, turbulence, streak and smoothing functions the renderer applies |
 | `resources/level_data.gd` | `weather` field (typed `WeatherSettings`; serialization, duplication) |
 | `scenes/states/playing/level_edit_panel.gd` | Weather UI section (sliders, signals) |
 | `scenes/states/playing/gameplay_menu_controller.gd` | Signal routing, snapshot/revert, network broadcast |
 | `scenes/states/playing/level_play_controller.gd` | Lifecycle (setup, network sync, teardown) |
 | `scenes/states/playing/game_map.gd` | `setup_weather()`, `apply_weather_overrides()`, `clear_weather()` |
-| `utils/wind_foliage.gd` | `PRESETS`, `get_effective_preset()` — foliage wind-sway classification and per-category preset merging (`wind_response` = how far a category follows the global sway scale) |
-| `autoloads/wind.gd`, `utils/wind_model.gd`, `utils/wind_presets.gd`, `utils/wind_state.gd` | The global wind the foliage shaders read through the `wind_dir`, `wind_phase` and `wind_gust` global uniforms (direction, gust fronts and their clock are no longer per-material or per-peer): [systems/wind.md](systems/wind.md) |
+| `utils/wind/wind_foliage.gd` | `PRESETS`, `get_effective_preset()` — foliage wind-sway classification and per-category preset merging (`wind_response` = how far a category follows the global sway scale) |
+| `autoloads/wind.gd`, `utils/wind/wind_model.gd`, `utils/wind/wind_presets.gd`, `utils/wind/wind_state.gd` | The global wind the foliage shaders read through the `wind_dir`, `wind_phase` and `wind_gust` global uniforms (direction, gust fronts and their clock are no longer per-material or per-peer): [systems/wind.md](systems/wind.md) |
 | `utils/glb_utils.gd` | Bakes `foliage_overrides` into wind `ShaderMaterial`s at map-load time (`process_scatter_instances()`) |
 | `resources/level_data.gd` | `foliage` field (typed `FoliageSettings`; serialization, duplication) |
 | `scenes/states/playing/level_environment_manager.gd` | `store_wind_materials()`, `apply_foliage_overrides()` — live re-tuning of already-loaded materials |

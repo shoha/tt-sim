@@ -61,8 +61,8 @@ classes (`CrossingArch`, `CrossingFord`, CrossingGeometry's plank and stone buil
 | `scenes/states/authoring/crossing_editor.gd` | `CrossingEditor` | `AuthoringEditor.crossings`: plan, place, replace, remove, `follow(area)` and `restore` |
 | `scenes/states/authoring/bridge_brush.gd` | `BridgeBrush` | The Bridge tool's `BrushMode`: live re-plan, refusal text |
 | `scenes/states/authoring/bridge_tool_pane.gd` | | The Bridge pane (`UI_SYSTEMS.md`) |
-| `utils/ground_height_field.gd` | `GroundHeightField` | The deck texture the grid shader reads (`get_deck_texture()`), `world_height_at()` with decks |
-| `utils/scatter_ground.gd` | `ScatterGround` | Nothing grows under a deck, its stones or the landings (`sampler` times `clearance`) |
+| `utils/terrain/ground_height_field.gd` | `GroundHeightField` | The deck texture the grid shader reads (`get_deck_texture()`), `world_height_at()` with decks |
+| `utils/scatter/scatter_ground.gd` | `ScatterGround` | Nothing grows under a deck, its stones or the landings (`sampler` times `clearance`) |
 | `utils/authored_load_prep.gd` | `AuthoredLoadPrep` | The `CROSSINGS` part built on the load worker |
 
 ## Model

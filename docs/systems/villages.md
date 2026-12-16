@@ -86,7 +86,7 @@ There is no separate Street tool. A street is `Wall.Kind.ROW`, one of the Wall t
   (0.7 m) round the plot with a 1.4 m gate gap in front (`row_gen.gd:48-55`, `_yard` at :222). Species
   "village" uses the fence, "cottages" the wall; others none. There is no garden, tree, path or prop inside
   a yard ("Not yet: ... a yard that is not fence or low wall (gardens, trees)", `walls.md`).
-- **Regions.** `StreetSplit.region_of` (`utils/street_split.gd:66-90`) names a street's region tags from the
+- **Regions.** `StreetSplit.region_of` (`utils/street/street_split.gd:66-90`) names a street's region tags from the
   biome under its middle and its species; exclusive regions (desert, mediterranean, alpine, nordic) replace
   the generic structure set, flavor regions (english, dutch) join it with `W_REGION` 4. `regional` is a tag
   on 85 of 100 core structures (the Building palette dropped the chip because it filtered nothing).
@@ -141,8 +141,8 @@ ids 1..255 (`map_document.gd:129`, `structures.md` "Data"). Smallest default siz
 ### 1.4 Ground and paths
 
 - **Paint tool** ("Lay paths, yards and rock", `paint_tool.gd:18`): a palette surface painted into the
-  document's weights, up to `GroundLayers.MAX_PAINTED` = 64 surfaces (`utils/ground_layers.gd:46`). Surfaces
-  with role `built` clear plants under them and thin a fringe beside them (`utils/scatter_ground.gd:8, 48`)
+  document's weights, up to `GroundLayers.MAX_PAINTED` = 64 surfaces (`utils/terrain/ground_layers.gd:46`). Surfaces
+  with role `built` clear plants under them and thin a fringe beside them (`utils/scatter/scatter_ground.gd:8, 48`)
   and tint the surrounding ground with a trampled edge (`authored_terrain.md` "Broad edge",
   `TRAMPLE_WEIGHT` 0.55). Core carries road and paving sets (`cobblestone`, `dirt_road_packed`,
   `dirt_road_caliche`, `flagstone`, `gravel`, `planks`, `stone_tiles`; `core-library/surfaces/`).
@@ -677,7 +677,7 @@ bar keeps "Dress this street"; the Village tool is where a village is edited onc
 favored a rail item over growing the street bar: a plaza is not a property of one street, the street bar only
 shows while a street is picked, and the Wall pane is already the longest.
 
-**Gestures** (`VillageBrush`, a `BrushMode`; pure rules in `VillagePlazas`, `utils/village_plazas.gd`):
+**Gestures** (`VillageBrush`, a `BrushMode`; pure rules in `VillagePlazas`, `utils/village/village_plazas.gd`):
 
 - Click bare ground: a plaza of `DEFAULT_RADIUS_M` (5 m) opens there. Drag from bare ground: the radius is how far
   the pointer goes from the center (2 to 16 m, tenths; a drag under 1.5 m is a click). The release is the edit.
@@ -790,7 +790,7 @@ away): discs, up to 4 per village, three kinds, no polygons, no move, no bridges
 
 - **Record:** `Settlement.fields`, discs `{at, radius 2.5..18 m, kind}`; saved, validated and round-tripped like
   plazas (settlements.md "The record"), left out when empty, so a map without fields saves byte for byte as before.
-- **Kinds** (`VillageFields`, `utils/village_fields.gd`, pure): crops (round 5, `VillageCrops`: a disc of light warm
+- **Kinds** (`VillageFields`, `utils/village/village_fields.gd`, pure): crops (round 5, `VillageCrops`: a disc of light warm
   earth, `dirt_opening`, standing rows of real plants from the core library in one of four tones, see "Round 5"
   below; a scarecrow, a haystack on two fields in three, a hedgerow); orchard (warm `grass_meadow` with fruit trees, the grassland meadow's broadleaf and oaks at
   0.42..0.55 scale, on a loose quincunx 3.4 m apart turned by the seed, bee skeps by some); garden (a small `grass_meadow`
@@ -832,7 +832,7 @@ away): discs, up to 4 per village, three kinds, no polygons, no move, no bridges
   document snapshot (`ScatterRegen.snapshot`, `RockKeep.snapshot`) that copied walls and structures but not
   settlements. The "garden beside its ring" was the ring drawn over a market roof standing in front of it (a
   roof hides the ground behind it; the footprint test finds no overlap).
-- **Plants** (`VillageFieldGround`, `utils/village_field_ground.gd`, pure): each field clears the scatter under it
+- **Plants** (`VillageFieldGround`, `utils/village/village_field_ground.gd`, pure): each field clears the scatter under it
   as a structure's footprint does, as strips across the disc 2 m apart given to ScatterGround and the native
   scatter as plank-like Crossings (no native change). They stop 0.5 m inside the rim and the clearance's soft edge
   does the rest. Every kind clears all wild roles, rocks included: crops are bare tilled earth and rows, a garden's
@@ -909,7 +909,7 @@ the props, the record and the road paint, not offered as a suggestion chip. A ch
 miss, leaving a street that runs into a river; in Dress's own entry one Undo or Clear takes the bridge back with the
 rest, and a peer receives it as the ordinary `crossings` op inside the group (no new op kind, no new record type).
 
-- **Detection** (`VillageBridges.wet_runs`, `utils/village_bridges.gd`, pure over a wet predicate): the street
+- **Detection** (`VillageBridges.wet_runs`, `utils/village/village_bridges.gd`, pure over a wet predicate): the street
   polyline is sampled every 0.25 m along its arc against `WaterGeometry.is_wet_at`; wet samples across a dry gap under
   0.8 m join one run (a sandbar), a run needs at least 1 m of wet street (a puddle gets nothing) and dry street on both
   sides (a street that ends in a pond gets nothing). One bridge per run.
@@ -937,7 +937,7 @@ rest, and a peer receives it as the ordinary `crossings` op inside the group (no
   stream, the corridors, a prop's ring at the water's edge, a dry map's street is exactly its plan and keeps its key,
   a street over a river stands lots on both banks and builds nothing on the water). Render job
   `jobs/bridges_look.json` (before: dressed with `bridges: false`; after: `pave` with the same seeds).
-- **Houses stand on dry ground** (`utils/village_dry_ground.gd`, `VillageDryGround`, round 2). procgen's
+- **Houses stand on dry ground** (`utils/village/village_dry_ground.gd`, `VillageDryGround`, round 2). procgen's
   `ProcgenRow.plan` knows nothing of water, so tt-sim filters its lots: `WallGeometry.row_plan` is every lot the
   recipe builds, and `WallGeometry.row_lots` (the preview, the scatter clearing, the frontages and so the props, the
   fields' refusal, Split) is the ones that stand. A lot is dropped when any sample of its building (a grid at most
@@ -993,7 +993,7 @@ pane switch, so the author can override it per village (see "The pane switch" be
   carries `boundary`, `boundary_manual` and `boundary_auto` for the pane. The row fits the 720p budget
   (`test_the_pane_fits_720_with_three_villages_and_a_wrapped_note`; 533 px tall at full size with three villages,
   `bounds_pane`); `test_the_boundary_tiles_share_one_row_with_their_labels_whole` keeps the five on one line.
-- **The line** (`VillageBoundary`, `utils/village_boundary.gd`, pure): the convex hull of the street's standing lots
+- **The line** (`VillageBoundary`, `utils/village/village_boundary.gd`, pure): the convex hull of the street's standing lots
   (yards included), the street widened 1 m past its road (so a one-sided street still has a line beyond its road)
   and the plazas, grown 2 m with rounded corners and sampled every 0.5 m. Fields are not in the hull.
 - **The gaps:** a sample within a street's road plus 0.8 m a side is a GATE (the village's own street is taken 14 m
@@ -1041,7 +1041,7 @@ No format change and no new live-edit op: the record's `removed`, `swapped` and 
 record") were saved, validated and applied by `SettlementPlan` since phase 1 and had no gesture.
 
 - **Pick** (`VillageProps`, `scenes/states/authoring/village_props.gd`, owned by `VillageBrush.props`; pure rules in
-  `VillageFurnishings`, `utils/village_furnishings.gd`). The pick table is the layer's own standing rows
+  `VillageFurnishings`, `utils/village/village_furnishings.gd`). The pick table is the layer's own standing rows
   (`AuthoredSettlements.standing`, ground applied), so a piece the layer skipped (wet, steep) cannot be picked. A pointer
   is over a piece by where it is DRAWN (the critic's P1, 2026-11-02): the screen distance from the pointer to the piece's
   drawn center (0.8 of its radius above its foot) within 0.9 of its drawn radius (floor 0.45 m) plus a 10 px pad, the

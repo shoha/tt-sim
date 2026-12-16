@@ -42,11 +42,11 @@ same method. A late joiner gets the settlements with the map document (they are 
 
 ## Pure code
 
-- `SettlementFrontage` (`utils/settlement_frontage.gd`): the `ProcgenFrontage` of each street side from
+- `SettlementFrontage` (`utils/settlement/settlement_frontage.gd`): the `ProcgenFrontage` of each street side from
   `WallGeometry.row_lots`. The facade line is the center line pushed out by the setback (mitred corners); a
   lot is the arc range of its front edge, its door the middle of the front (1.1 m), the strip to the curb
   the street profile's (below); neighboring `Structure`s within 14 m become obstacle discs.
-- `StreetProfile` (`utils/street_profile.gd`, tests `tests/unit/test_street_profile.gd`): the one place a
+- `StreetProfile` (`utils/street/street_profile.gd`, tests `tests/unit/test_street_profile.gd`): the one place a
   street's cross-section comes from, `{setback, strip, road_half, pavement}` from its species (`Wall.preset`)
   and setback (`Wall.height_m`). The frontage strip, the road paint, the boundary's gates and the bridges
   and dry ground of a crossing all read it. A lane street (every species but the wide ones) keeps the old
@@ -59,9 +59,9 @@ same method. A late joiner gets the settlements with the map document (they are 
   "think two-lane street with ample sidewalks"). An author who moves the setback keeps the shape: both
   parts scale. Two modern streets side by side need about 40 m between center lines (each street's
   buildings reach about 11 m past its facade line).
-- `SettlementPlan` (`utils/settlement_plan.gd`): `ProcgenSettlement.place` per side, then the overrides.
+- `SettlementPlan` (`utils/settlement/settlement_plan.gd`): `ProcgenSettlement.place` per side, then the overrides.
   Golden digests: `tests/fixtures/settlement_digests.txt` (11 species, frontage digest, plan digest, count).
-- `SettlementBake` (`utils/settlement_bake.gd`): the placements of a cell merged into one surface per
+- `SettlementBake` (`utils/settlement/settlement_bake.gd`): the placements of a cell merged into one surface per
   material, vertex colors and the cloth wind weights (UV2) kept.
 
 ## The layer
@@ -175,7 +175,7 @@ core's `terra` live edit. There is no live-edit kind of their own.
   dirt_road_caliche road and door paths, flagstone_sandstone plaza. Chosen by eye: the dark cobblestone and
   stone_tiles sets read as a gray band as a road at game light, the warm sandstone and caliche read lit and
   painterly; cobblestone stays as a plaza accent. A surface missing from the palette is skipped (`unknown`).
-- **The plan** (`SettlementGround`, `utils/settlement_ground.gd`, pure, tests in
+- **The plan** (`SettlementGround`, `utils/settlement/settlement_ground.gd`, pure, tests in
   `tests/unit/test_settlement_ground.gd`): capsule strokes `{role, surface, from, to, radius, seconds}` in map
   meters (each held to a hundredth, so the record and the paint agree). Road: the center line resampled every
   1.5 m (corners kept), half width the street profile's road half: for a lane street `0.77 x setback` clamped
