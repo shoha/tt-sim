@@ -10,8 +10,8 @@ extends RefCounted
 ## native stage's name), SHAPE ("stamp", "line" or "water"), HEADER, STRIDE and MIN_ITEMS (its
 ## float layout: the header, then at least MIN_ITEMS whole items of STRIDE floats), LABEL and
 ## DEFAULTS for the tool, and static validate(data) -> bool, bounds(data) -> Rect2 (the world box
-## it can change; empty for the whole map) and describe() -> String. A kind's tool, when it has
-## one, sits in the kind's folder.
+## it can change; empty for the whole map) and describe() -> String. A kind's folder holds only
+## that script; the tools that place kinds are authoring tools (scenes/states/authoring).
 ##
 ## A new kind is its folder, its native kernel file and one line in KINDS. Every lookup goes by
 ## id, so the order of KINDS means nothing.
