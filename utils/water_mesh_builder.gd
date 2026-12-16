@@ -24,7 +24,7 @@ extends RefCounted
 ## the air). The sample grid is the resolution because coverage is decided per sample; a
 ## coarser mesh would need a wider margin, which cannot stay under a narrow bank.
 ##
-## Cascades (P4-3). Between two reaches of one river (the upper one's last point is the
+## Cascades. Between two reaches of one river (the upper one's last point is the
 ## lower one's first, the upper level higher) the carve leaves a riffle (WaterCarve); the
 ## flat surfaces cannot cover it, so the mesh adds a sheet that follows the riffle's ground
 ## CASCADE_FILM_M above it, clamped between the two levels, and never below a surface
@@ -46,7 +46,7 @@ extends RefCounted
 ## instead of stopping a level above the pond with the bed showing under its edge; past the
 ## channel it falls away to the sides as a perched surface does (below).
 ##
-## Perched water (card painter-fall-round2). A river's flat surface is held by its carved
+## Perched water. A river's flat surface is held by its carved
 ## channel; where later digging took the ground away (a pond dug beside or under it), the flat
 ## hung in the air as a slab cut square along the river's area. A wet sample the river owns
 ## alone is perched when it has lost its bank (more than BANK_MARGIN_M past the half-width and
@@ -56,7 +56,7 @@ extends RefCounted
 ## from the nearest held water of the river at PERCHED_SLOPE and trickles on over the ground as
 ## a film, as a run-out does (_perched()); it is not wet (no collision, no zone).
 ##
-## Falls (phase 4c, P4c-3). A step that is a waterfall (WaterFalls.is_fall) gets no sheet: a
+## Falls. A step that is a waterfall (WaterFalls.is_fall) gets no sheet: a
 ## height field cannot stand forward of a face, so cascades() skips the pair and the curtain
 ## is separate geometry (WaterFallMesh, the "falls" key of build(), its own node). The flat
 ## cells straddling the lip line would still stick one sample out over the face at the upper
@@ -65,12 +65,12 @@ extends RefCounted
 ## Every vertex of the surface carries the fall frame whose window holds it in CUSTOM0 and
 ## CUSTOM1 (WaterFallFrames.vertex_channels; zeros away from a fall), the frames the curtains
 ## are built from, so the painted water and the painted curtain draw one white over the brink and
-## the foot (card painter-fall-frame-foam).
+## the foot.
 
 const MESH_NAME := "AuthoredWater-water"
 ## Rings of tucked cells added past the covered cells (see the header).
 const MARGIN_CELLS := 1
-## Reach steps (P4-3, cascades()): the sheet of water over a riffle stands this far above
+## Reach steps (cascades()): the sheet of water over a riffle stands this far above
 ## its bed, from this far above the shared point to the riffle's foot; its edge on the banks
 ## is tucked this far under the ground. Vertex keys of the sheet and of its tucked edge.
 const CASCADE_FILM_M := 0.06
@@ -84,7 +84,7 @@ const CASCADE_SLOPE := 0.3
 const RUN_OUT_SLOPE := 1.2
 const RUN_OUT_FILM_M := 1.5
 const CASCADE_TUCK_M := 0.05
-## Across its banks (P4-5) a sheet thins by this much per meter toward the carve's waterline,
+## Across its banks a sheet thins by this much per meter toward the carve's waterline,
 ## where it meets the ground, and sinks under the bank past it, down to CASCADE_TUCK_M
 ## below. The thinning spans more than a sample each side (0.3 m in, 0.25 m out), so the
 ## triangles, which are the ground's own, put the waterline on a smooth curve: cutting the
@@ -173,7 +173,7 @@ static func build(doc: MapDocument) -> Dictionary:
 ## sheet stands over the ground. `buried`, when given, receives the sheet's height where it
 ## has sunk under the bank past the waterline (CASCADE_EDGE_SLOPE): the mesh's corners there,
 ## so the sheet's edge is where the ground cuts it, not the edge of its samples. A step that
-## is a waterfall (WaterFalls.is_fall) gets no sheet (P4c-3: the curtain is WaterFallMesh's).
+## is a waterfall (WaterFalls.is_fall) gets no sheet (the curtain is WaterFallMesh's).
 ## Then the perched water (_perched()); `perched`, when given, receives its samples (index ->
 ## true), each in the result or in `buried`.
 static func cascades(
@@ -294,7 +294,7 @@ static func _run_out(
 	var slope := RUN_OUT_SLOPE
 	var gap := RiverExits.edge_distance(end, doc.extent_m() * 0.5)
 	if gap <= WaterCarve.EDGE_MARGIN_M:
-		# A river leaving the map (P6-1, RiverExits): it runs on past the edge at its level
+		# A river leaving the map (RiverExits): it runs on past the edge at its level
 		# (the skirt's ribbon), so the surface stays flat out to the edge instead of falling.
 		slope = 0.0
 		reach = gap + maxf(doc.sample_step().x, doc.sample_step().y) * 2.0
@@ -389,18 +389,18 @@ static func _cascade(
 
 
 ## The sheet where `river` runs into a lower `pond` it feeds (WaterGeometry.fed_ponds(): the
-## pond owns its mask, so the river's flat surface stops at the pond's water a level above
-## it, and the camera saw the bed under its edge as a tan band, card painter-fall-continuity).
+## pond owns its mask, so the river's flat surface would stop at the pond's water a level above
+## it, and the camera would see the bed under its edge as a tan band).
 ## Over every sample of the river's area from where that area first meets the pond's water
 ## (arc length along the course, past the end along its direction), the surface falls from
 ## the river's level to the pond's at CASCADE_SLOPE and stays at the pond's past that, as a
 ## film over a bed that stands higher (a riffle's, _cascade()); where the pond's own flat
 ## surface would draw the same, the pond's cells are kept. Past the channel (BANK_MARGIN_M
 ## beyond its half-width) the surface also falls to the sides at RUN_OUT_SLOPE, so it meets the
-## pond's bank on a curve instead of standing over it to the edge of the river's area (card
-## painter-fall-round2: square shoulders). A pond sample just upstream of where the ramp
-## starts, which the river no longer owns, takes the river's level (it was a hole: a tan notch
-## and a white triangle). Merged into `out`.
+## pond's bank on a curve instead of standing over it to the edge of the river's area (which
+## would leave square shoulders). A pond sample just upstream of where the ramp starts, which
+## the river does not own, takes the river's level (else it is a hole: a tan notch and a white
+## triangle). Merged into `out`.
 @warning_ignore("integer_division")
 static func _inflow(
 	doc: MapDocument, river: WaterBody, pond: WaterBody, out: Dictionary, buried: Dictionary

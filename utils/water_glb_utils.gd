@@ -35,7 +35,7 @@ static var _water_material: ShaderMaterial = null
 
 ## Get the shared water ShaderMaterial, building it once on first use. Every "-water"
 ## suffixed mesh across every loaded map shares this single instance -- there's no
-## per-map tuning yet, matching the naming-convention-only water feature (see
+## per-map tuning, matching the naming-convention-only water feature (see
 ## terrain-paint's README "Water" section for the Blender-side naming convention).
 static func _get_water_material() -> ShaderMaterial:
 	if _water_material == null:
@@ -45,7 +45,7 @@ static func _get_water_material() -> ShaderMaterial:
 
 
 ## The shared water ShaderMaterial (see _get_water_material), for water drawn outside a
-## "-water" mesh: a river's ribbon past the map edge (AuthoredTerrain, P6-1).
+## "-water" mesh: a river's ribbon past the map edge (AuthoredTerrain).
 static func water_material() -> ShaderMaterial:
 	return _get_water_material()
 
@@ -66,11 +66,10 @@ static func _get_fall_material() -> ShaderMaterial:
 ## zero-setup convention.
 ##
 ## Flow map: terrain-paint bakes the level's river direction into the water preview
-## material's emission texture (see docs/superpowers/specs/2026-09-23-water-flow-design.md).
-## That texture is lifted onto the shared material here and the plane it belongs to is
-## flagged with a per-instance uniform; every other plane renders still water. A level
-## whose water planes carry no map clears the sampler so the previous level's rivers
-## cannot leak into it.
+## material's emission texture. That texture is lifted onto the shared material here and
+## the plane it belongs to is flagged with a per-instance uniform; every other plane renders
+## still water. A level whose water planes carry no map clears the sampler so the previous
+## level's rivers cannot leak into it.
 ##
 ## A scene with no "-water" mesh at all must NOT touch the sampler: every GLB comes
 ## through here, including token models loaded after the level (AssetModelCache ->

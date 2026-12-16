@@ -18,30 +18,30 @@ const STATION_STEP := 0.25
 const RIFFLE_SLOPE := Vector2(0.05, 0.3)
 const RIFFLE_CARRY_M := 1.4
 const RIFFLE_WHITE := 0.6
-## Fall white (card painter-water-lip): how far above the lip the brink line starts and how white it
-## is (a thin soft line at the edge: the water above it is still glass), the white the face's top
-## holds (a few bright columns) and the share of the face over which it builds to the full white of
-## the face's lower part, and the foot foam's decay length (base plus per meter of drop).
+## Fall white: how far above the lip the brink line starts and how white it is (a thin soft line
+## at the edge: the water above it is still glass), the white the face's top holds (a few bright
+## columns) and the share of the face over which it builds to the full white of the face's lower
+## part, and the foot foam's decay length (base plus per meter of drop).
 const BRINK_M := 0.5
 const BRINK_PEAK := 0.4
 const FACE_TOP := 0.3
 const FACE_RAMP := 0.65
 const FOOT_DECAY_M := 0.4
 const FOOT_DECAY_PER_DROP := 0.2
-## Chute white (card terraform-p2-chutes): a chute (RiverProfile.chute_runs, the terraforming
+## Chute white: a chute (RiverProfile.chute_runs, the terraforming
 ## core's ramp of fast water) is livelier than a riffle. Along its run the energy is a few bold soft
 ## lumps (smooth value noise of the arc, CHUTE_LUMP_M a lump, sharpened) between CHUTE_WHITE_LO and
 ## CHUTE_WHITE_HI, easing in over CHUTE_IN_M from the shared point and carried past the ramp's end
 ## over CHUTE_CARRY_M: broken white standing in the rapid, not an even sheet or stripes. The
-## level's own slope gave it about RIFFLE_WHITE everywhere, which read calm (spike
-## terraform-low-falls-probe). Each chute draws its own lump length (CHUTE_LUMP_M times
-## CHUTE_LUMP_VARY) and peak (CHUTE_WHITE_HI times CHUTE_PEAK_VARY) from a hash of the stroke and
-## its index, so chutes back to back do not repeat. Round 2 lowered the peak from 1.0 and the carry
-## from 2 m: at full white the lumps merged into one opaque oval running into the join.
+## level's own slope would give it about RIFFLE_WHITE everywhere, which reads calm. Each chute
+## draws its own lump length (CHUTE_LUMP_M times CHUTE_LUMP_VARY) and peak (CHUTE_WHITE_HI times
+## CHUTE_PEAK_VARY) from a hash of the stroke and its index, so chutes back to back do not
+## repeat. The peak stays under 1.0 and the carry under 2 m: at full white the lumps merge into
+## one opaque oval running into the join.
 const CHUTE_LUMP_M := 1.1
 const CHUTE_LUMP_VARY := Vector2(0.75, 1.3)
-## The lumps' soft edge: the noise is eased from x to y (round 1's 0.3..0.7 put most of each lump
-## at its peak, so the lumps read as solid sheets).
+## The lumps' soft edge: the noise is eased from x to y (an edge of 0.3..0.7 would put most of
+## each lump at its peak, so the lumps would read as solid sheets).
 const CHUTE_LUMP_EDGE := Vector2(0.25, 0.9)
 const CHUTE_WHITE_LO := 0.3
 const CHUTE_WHITE_HI := 0.8
@@ -106,16 +106,16 @@ static func table(profile: RiverProfile, chain: Array[WaterBody]) -> Dictionary:
 	# The foot coordinate: the signed arc distance to the nearest fall's foot (the face's end, where
 	# the surface reaches the lower level), negative on the face, positive in the plunge pool;
 	# NO_FOOT beyond FOOT_RANGE_M. One smooth function of the arc, so the shader's face and pool
-	# rules can meet on it (card painter-water-foot-spike).
+	# rules can meet on it.
 	var foot := PackedFloat32Array()
 	foot.resize(count)
 	foot.fill(NO_FOOT)
 	for fall in profile.falls:
 		var foot_s := float(fall.foot)
-		# The coordinate is stretched by the fall's own height (card painter-water-foot3): the shader's
-		# rules (the white floor above the foot, the tongues and the veil below it) are fixed lengths in
-		# the coordinate, so a low fall's get shorter in meters and a pool of calm blue shows at its foot
-		# at every size, where a tall fall keeps the full rules.
+		# The coordinate is stretched by the fall's own height: the shader's rules (the white
+		# floor above the foot, the tongues and the veil below it) are fixed lengths in the
+		# coordinate, so a low fall's get shorter in meters and a pool of calm blue shows at its
+		# foot at every size, where a tall fall keeps the full rules.
 		var k := clampf(float(fall.drop) / FOOT_DROP_REF, FOOT_SCALE_MIN, 1.0)
 		for t in count:
 			var real := t * TABLE_STEP - foot_s

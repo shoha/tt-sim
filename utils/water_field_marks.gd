@@ -1,12 +1,11 @@
 class_name WaterFieldMarks
 extends RefCounted
 
-## The continuous marks of a WaterField (cards painter-water-mouths and painter-water-shoreline;
-## docs/systems/water_field.md "Marks and the one shoreline"): what the Painted shader used to
-## read from one enum per vertex (CUSTOM1.w: 0, film 0.125, bank spill 0.5, pond ramp 1).
-## Interpolated across a triangle between a 0 and a 1 vertex that float passed through the film
-## and bank-spill values, so every rule keyed to them drew a band along the border. Here each
-## quantity is its own channel:
+## The continuous marks of a WaterField (docs/systems/water_field.md "Marks and the one
+## shoreline"): the Painted shader reads them instead of one enum per vertex (CUSTOM1.w: 0, film
+## 0.125, bank spill 0.5, pond ramp 1), which interpolated across a triangle between a 0 and a 1
+## vertex passes through the film and bank-spill values, so every rule keyed to them draws a
+## band along the border. Here each quantity is its own channel:
 ##
 ## - `film` (0 or 1 per sample): a stroke's water the dug bed no longer holds (WaterField's film).
 ##   The shader draws it as mid-depth water.
@@ -16,14 +15,13 @@ extends RefCounted
 ##
 ## Neither is read by the white at the water's edge. That white (the lap) is a function of
 ## `WaterField.shore` alone, the distance to the waterline of all the water together, so it needs
-## no mark where water meets water: a mouth has no shore across it. The `mouth` distance and the
-## per-sample stroke id this class held for one card (a fade of the lap towards the line between
-## a mouth's two land corners) removed the lap from a pond's neck and from every land corner, and
-## are gone.
+## no mark where water meets water: a mouth has no shore across it. A `mouth` distance or a
+## per-sample stroke id (a fade of the lap towards the line between a mouth's two land corners)
+## would remove the lap from a pond's neck and from every land corner, so neither is kept.
 ##
 ## They ride CUSTOM2 of the field's mesh (WaterFieldMesh), interpolated per vertex: no texture
 ## fetch. Both are written in GDScript (the stroke's per-sample write is); the native mesh builder
-## copies them into CUSTOM2 in its one call (card painter-water-editcost; it was a second call).
+## copies them into CUSTOM2 in its one call.
 
 ## The bank share reaches 1 this far beyond the channel's edge.
 const BANK_SHARE_M := 0.25

@@ -1,11 +1,11 @@
 class_name RiverExits
 extends RefCounted
 
-## Where a map's rivers leave it, and the course each one runs on past the edge (phase 6,
-## P6-1). A river that reaches the map edge carries on into the ground skirt as scenery: a
-## channel carved into the skirt along its continued course with the real water in it, both
-## dissolving into the backdrop with the skirt (RiverExitMesh builds the geometry). Decoration
-## only, like the skirt: no collision, no grid, no tokens. Pure; map XZ throughout.
+## Where a map's rivers leave it, and the course each one runs on past the edge. A river that
+## reaches the map edge carries on into the ground skirt as scenery: a channel carved into the
+## skirt along its continued course with the real water in it, both dissolving into the
+## backdrop with the skirt (RiverExitMesh builds the geometry). Decoration only, like the
+## skirt: no collision, no grid, no tokens. Pure; map XZ throughout.
 ##
 ## An exit is a river body's end (its first point, upstream, or its last, downstream) within
 ## WaterCarve.EDGE_MARGIN_M (1 m) of the map edge, which the carve already leaves open and
@@ -25,9 +25,9 @@ const BEYOND_SPACING_M := 2.0
 ## AUTO_BEND_RAD (at least AUTO_MIN_BEND_RAD) over its first half, then back the other way by
 ## AUTO_SECOND_BEND (a share, picked between its two values, of the first bend) over the
 ## second, as a hand-drawn river meanders instead of running on as a straight canal. The
-## least bend swings the course about 3.5 m off its heading: at 0.2 rad (P6-1) a seed near the
-## minimum drew under 2 m over 18 m, and the Valley's upper-left exit read straight between
-## its long walls (P6-3).
+## least bend swings the course about 3.5 m off its heading: at 0.2 rad a seed near the
+## minimum would draw under 2 m over 18 m, and an exit between long walls (the Valley's
+## upper-left) would read straight.
 const AUTO_LENGTH_M := 36.0
 const AUTO_STEP_M := 3.0
 const AUTO_BEND_RAD := 0.7

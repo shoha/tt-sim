@@ -22,8 +22,8 @@ extends RefCounted
 ## up to twice that), from the top of the pool tail above a lip, over the lip and down the face
 ## until the bank meets the lower level, the cross-section is a flat sill to the profile's edge
 ## (the sill share of at()), so the channel keeps its full width through the lip: a rounded
-## section there lifted the middle of a short ankle fall's channel to 4 cm under the level, and
-## only 2 of 4 samples were wet at the brink.
+## section there would lift the middle of a short ankle fall's channel to 4 cm under the level,
+## with only 2 of 4 samples wet at the brink.
 ##
 ## Stations (stations()): the profile sampled along the course at a spacing over a document's
 ## ground, each with an undermined flag where the ground no longer holds the water (its banks or
@@ -137,11 +137,11 @@ static func build(
 
 ## build() with the ends decided on `doc`: an end inside the map (WaterCarve.EDGE_MARGIN_M from
 ## the edge) tapers, one at the edge runs off it, and an end that runs into existing water (a
-## confluence) does neither: full depth and width into that water. An end
-## at the map edge (P6-3) carries the channel's own cross-section straight on past its end
-## point out to the edge (field()): the round cap past the end left the bed on the edge up to
-## 0.1 m shallower than the river's, and the exit past the edge carries the edge's
-## (RiverExitMesh), so the stream read deeper past the edge than in the map.
+## confluence) does neither: full depth and width into that water. An end at the map edge
+## carries the channel's own cross-section straight on past its end point out to the edge
+## (field()): a round cap past the end would leave the bed on the edge up to 0.1 m shallower
+## than the river's, and the exit past the edge carries the edge's (RiverExitMesh), so the
+## stream would read deeper past the edge than in the map.
 static func for_doc(
 	doc: MapDocument, bodies: Array[WaterBody], fall_flags: PackedByteArray = PackedByteArray()
 ) -> RiverProfile:

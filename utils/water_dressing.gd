@@ -1,7 +1,7 @@
 class_name WaterDressing
 extends RefCounted
 
-## The automatic wet dressing of an authored map's ground (phase 4, P4-3), pure: per sample
+## The automatic wet dressing of an authored map's ground, pure: per sample
 ## how much of the ground is the biome's water bed (under the water) and its wet shore (just
 ## above it, fading into the biome ground), and the water's depth, from the document's
 ## heights and water levels. A rule layer like the cliff and scree (TerrainRules), not paint:
@@ -111,10 +111,10 @@ static func compute(
 ## a sample is wet where its wl is over its ground, as the terrain core's derived WL): what
 ## compute() gives there for levels holding the same water, since the distance field runs over
 ## `inner` grown by the shore's reach, so every wet sample a sample of `inner` can see is in it.
-## Card terraform-p3-arrival round 5: the bed and shore drawn under new water on the frame its
-## conversion lands (TerraBridge), before the water editor's whole-map dressing (0.3 to 0.5 s
-## later) replaces it with the same bytes. Riffles under cascade sheets (compute()'s `channel`) are
-## not known here and come with that dressing.
+## It draws the bed and shore under new water on the frame its conversion lands (TerraBridge),
+## before the water editor's whole-map dressing (0.3 to 0.5 s later) replaces it with the same
+## bytes. Riffles under cascade sheets (compute()'s `channel`) are not known here and come with
+## that dressing.
 static func block(
 	doc: MapDocument, heights: PackedFloat32Array, wl: PackedFloat32Array, inner: Rect2i
 ) -> PackedByteArray:
@@ -267,8 +267,8 @@ static func unpack(packed: Dictionary) -> PackedByteArray:
 ## `columns` x `rows` samples: the bounds of every changed sample, empty when the bytes are equal,
 ## the whole grid when the fields' sizes differ (water appeared or went). The rows are compared as
 ## slices and a changed row's ends found by halving, so the cost stays well under a millisecond
-## per hundred changed rows rather than a GDScript loop over the bytes (card painter-edit-hitch:
-## what a dressing refresh marks as edited).
+## per hundred changed rows rather than a GDScript loop over the bytes. It is what a dressing
+## refresh marks as edited.
 static func changed_rect(
 	before: PackedByteArray, after: PackedByteArray, columns: int, rows: int
 ) -> Rect2i:
@@ -341,7 +341,7 @@ static func field_of(doc: MapDocument) -> PackedByteArray:
 	channel.resize(doc.sample_count())
 	for i: int in WaterMeshBuilder.cascades(doc):
 		channel[i] = 1
-	# A fall's face (P4c-3): bed under the curtain (the cliff rule wins on the face itself,
+	# A fall's face: bed under the curtain (the cliff rule wins on the face itself,
 	# TerrainRules.compose_water) and wet, so the rock reads wet from the lip to the pool.
 	for i in WaterFalls.footprint(doc):
 		channel[i] = 1

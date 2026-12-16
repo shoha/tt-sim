@@ -129,7 +129,7 @@ static func bounds(points: PackedVector2Array, pad: float) -> Rect2:
 ## `flush` (x: the start, y: the end; 1 = flush) cuts the course's area square at that end:
 ## a cell near the end (within twice the reach) on the far side of the line through it
 ## square to the course is not reached at all, so a reach that continues into the next one
-## stops at their shared point instead of reaching round it (P4-3).
+## stops at their shared point instead of reaching round it.
 static func nearest_field(
 	course: PackedVector2Array,
 	widths: PackedFloat32Array,
@@ -361,8 +361,8 @@ static func river_courses(doc: MapDocument, near: Rect2 = Rect2()) -> Dictionary
 
 ## level_at(doc, p, exclude_id, courses) as a Callable(p: Vector2) -> float, the same value for
 ## every point at a fraction of the cost, for a caller asking many points of one document (a
-## stroke's line, its fall profile; card painter-release-frame: the release asked every river's
-## whole course, smoothed again, per point). `courses` (river_courses(), possibly cut; empty:
+## stroke's line, its fall profile: level_at() takes every river's whole course, smoothed again,
+## per point). `courses` (river_courses(), possibly cut; empty:
 ## every river of `doc`, smoothed once here) is cut once per READER_TILE_M tile a point falls in
 ## to the run of each course near that tile (_course_near(): a point of the tile is nearer one of
 ## the segments kept than any left out, or in none of that river's area, whatever the course, so

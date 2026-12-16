@@ -2,8 +2,8 @@ class_name WaterFlowBaker
 extends RefCounted
 
 ## Bakes the map-wide flow map of a MapDocument's rivers: a port of terrain-paint's
-## engine/flow_bake.py field (the formulas are in its module and in the phase 4 survey),
-## with the wet mask read from the document's heights instead of ray casts. Pure and
+## engine/flow_bake.py field (the formulas are in that module of the archived terrain-paint
+## repo), with the wet mask read from the document's heights instead of ray casts. Pure and
 ## deterministic; the result ships in the document (MapDocument.water_flow), so a peer bakes
 ## only a flow that arrives missing or stale (below). Summary: docs/systems/water.md (Water
 ## model and flow bake).
@@ -31,8 +31,8 @@ extends RefCounted
 ## wet when its bilinear ground is below the water level of its nearest sample
 ## (WaterGeometry.levels()), so ponds are wet but add no flow: still water. The cascade
 ## sheets over the steps between reaches and at run-out ends are wet too
-## (WaterMeshBuilder.cascades(), P4-3), so a rapid runs downstream, and so are the faces of
-## the waterfalls (WaterFalls.footprint(), P4c-3), so the bank fade does not cut the flow at
+## (WaterMeshBuilder.cascades()), so a rapid runs downstream, and so are the faces of
+## the waterfalls (WaterFalls.footprint()), so the bank fade does not cut the flow at
 ## a lip: the pool above runs into the pool below. The curtain itself never reads the map.
 
 ##
@@ -43,7 +43,7 @@ extends RefCounted
 ## missing or no longer matches: a level written without a flow, one saved from an older build or
 ## edited outside the editor never draws its rivers as still water. A fresh flow costs only the
 ## stamp (about 1 ms on a 200 ft map, 3 to 4 ms on a 320 ft one); a rebake about 0.45 s on a
-## 200 ft map and 1 s on a 320 ft one with 27 bodies (2026-11-21).
+## 200 ft map and 1 s on a 320 ft one with 27 bodies.
 
 ## Bump whenever bake() gives a different flow for the same document: every stored flow then goes
 ## stale and is rebaked at its next load.
@@ -303,8 +303,8 @@ static func _box_mean(
 
 ## Clamp |F| to 1, apply the bank fade, pack (x, -z). A border texel takes the flow of the texel
 ## just inside it (EDGE_INSET_TEXELS), so a river that leaves the map keeps its flow out to the
-## edge: with the border forced still, the last quarter meter of the in-map water read as still
-## water (ice in winter, a pale hairline across the river at the mouth, card painter-water-edge3).
+## edge: with the border forced still, the last quarter meter of the in-map water would read as
+## still water (ice in winter, a pale hairline across the river at the mouth).
 static func _encode(
 	flow_x: PackedFloat32Array,
 	flow_z: PackedFloat32Array,

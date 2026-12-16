@@ -14,15 +14,15 @@ extends Node3D
 ##   float rule find the surface there; the terrain layer still sees the bed) and a
 ##   WaterZone with the body's level and footprint (WaterZone.create_for_footprint), so
 ##   bodies at different levels detect tokens under their own surface;
-## - the waterfalls (phase 4c, P4c-3): one MeshInstance3D, WaterFallMesh.MESH_NAME
+## - the waterfalls: one MeshInstance3D, WaterFallMesh.MESH_NAME
 ##   (`AuthoredWater-falls`, a name that deliberately does not end in `-water`, so
 ##   process_water_meshes() leaves it alone), holding every fall's curtain, foam ring and
 ##   mist (WaterFallMesh, built with the surface by WaterMeshBuilder.build). No shadow, no
 ##   collision (tokens land on the face or in the pool as on a Tier face), bounds-exempt, its
 ##   custom_aabb grown for the packed mist quads. Its material is the one shared
-##   fall_material() on shaders/waterfall.gdshader (P4c-4) at FALLS_RENDER_PRIORITY:
+##   fall_material() on shaders/waterfall.gdshader at FALLS_RENDER_PRIORITY:
 ##   strictly above the water material's and below GridOverlay.RENDER_PRIORITY, because at
-##   an equal priority the water (alpha 1) paints over the curtain entirely (P4c-0 probe a).
+##   an equal priority the water (alpha 1) paints over the curtain entirely.
 ##   WaterGlbUtils.apply_water_settings() forwards the palette and motion keys the falls
 ##   shader shares with the water's onto it, so the Water pane restyles falls live; the Water
 ##   tool warms it as it opens (warm_fall_material(), as the Bridge tool warms the crossing
@@ -31,7 +31,7 @@ extends Node3D
 ## `levels` and `wet` (per document sample) are what the grid's ground field raises to
 ## (GroundHeightField); `version` changes with every rebuild.
 ##
-## Authoring edits (P4-3 carve, P4-4 water tool) call request_refresh(document): the mesh
+## Authoring edits (the carve, the water tool) call request_refresh(document): the mesh
 ## geometry and the flow bake (about 0.3 s on a 200 ft map) run on a worker thread from a
 ## snapshot of the document, and the result is swapped in on the main thread (the baked flow
 ## is written into the document, which ships it). A request while one runs is queued; only
@@ -131,7 +131,8 @@ static func warmup_document() -> MapDocument:
 ## brink stands far steeper than WaterFalls.FALL_FACE_SLOPE, with a channel cut along Z
 ## (|x| <= WARMUP_CHANNEL_HALF_M) and two waist reaches in it joined at the brink, each at its
 ## ground's channel level: one fall, so WaterMeshBuilder.build() makes a curtain, a ring and mist
-## with the real vertex layout. Built by hand: the warm-up needs only a fall's mesh, not a planner.
+## with the real vertex layout. Built by hand: the warm-up needs only a fall's mesh, not a whole
+## river's course.
 static func warmup_falls_document() -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "", "", 0)
 	var high := doc.tier_height_m
@@ -272,10 +273,10 @@ static func _surface_mesh(
 
 ## Keeps one carrier material with a flow texture alive for the session, its shader built. A
 ## BaseMaterial3D's generated shader is shared by every material with its feature set and
-## freed with the last of them, so each refresh freed the old carrier with its shader and the
-## new carrier built it again in surface_set_material: 14 ms of the swap's main-thread frame on
-## a new map, every refresh (the P6-3 erase's 29-30 ms frame; a level loaded from disk had a
-## carrier kept alive by its load and paid 0.3 ms).
+## freed with the last of them, so without a keeper each refresh frees the old carrier with its
+## shader and the new carrier builds it again in surface_set_material: 14 ms of the swap's
+## main-thread frame on a new map, every refresh (an erase's frame costs 29-30 ms; a level
+## loaded from disk has a carrier kept alive by its load and pays 0.3 ms).
 static func _keep_carrier_shader(texture: Texture2D) -> void:
 	if _carrier_keeper != null:
 		return
@@ -328,7 +329,7 @@ static func warm_fall_material() -> ShaderMaterial:
 
 
 ## The refresh entry for authoring tools after an edit to the document's water or to the
-## ground under it (P4-3 carve, P4-4 water tool): the AuthoredWater under map root `root`
+## ground under it (the carve, the water tool): the AuthoredWater under map root `root`
 ## (AuthoringEditor.map_root; created there if missing) rebuilds from `doc`
 ## (request_refresh()). Returns the node.
 static func refresh_map(root: Node3D, doc: MapDocument, bake: bool = true) -> AuthoredWater:
@@ -408,10 +409,10 @@ func _terrain() -> AuthoredTerrain:
 
 
 ## Worker half of a refresh: WaterMeshBuilder.build(), the ground skirt with the rivers and
-## ponds that leave the map (RiverExitMesh.skirt_parts, P6-1, P6-4, reusing the pieces of
+## ponds that leave the map (RiverExitMesh.skirt_parts, reusing the pieces of
 ## `previous`, the skirt's exits before the edit) and, with `bake`, the flow map (none when
-## there is no river). The skirt is built when water leaves the map now or did before the edit
-## (the plain skirt that replaces the last exits: built in the swap, it held the main thread
+## there is no river). The skirt is built when water leaves the map or did before the edit
+## (the plain skirt that replaces the last exits: built in the swap, it holds the main thread
 ## 60 to 90 ms on a 200 ft map); {} when neither. Touches no Node; results go into `out`.
 static func refresh_work(
 	snapshot: MapDocument, bake: bool, out: Dictionary, previous: Dictionary = {}
@@ -459,7 +460,7 @@ func _finish_task() -> void:
 		WaterGlbUtils.process_water_meshes(parent if parent != null else self)
 	last_swap_parts["materials"] = Time.get_ticks_usec() - t
 	t = Time.get_ticks_usec()
-	# The ground skirt follows the rivers that leave the map (P6-1).
+	# The ground skirt follows the rivers that leave the map.
 	var terrain := _terrain()
 	if terrain != null:
 		terrain.apply_river_exits(work.get("exits", {}))
