@@ -72,9 +72,9 @@ extends TerraWaterView
 ## its update on the worker like any held follow (on the main thread, the whole job and two clones
 ## of the field made the held frame's p95, 10 to 13 ms of a landing).
 ##
-## The pairing log. TerraBridgeLive stamps every land() with a sequence number (land_seq) and notes
+## The pairing log. TerraBridge stamps every land() with a sequence number (land_seq) and notes
 ## the ground's (ground_seq, every landing writes the ground); this field notes the landing its
-## drawn field equals (TerraBridgeLive.water_seq): a job's own landing, or the newest landing when
+## drawn field equals (TerraBridge.water_seq): a job's own landing, or the newest landing when
 ## nothing more is queued behind it (a landing that moved no water leaves the field equal to it).
 ## A frame whose two stamps differ drew ground and water of different derives.
 ##
@@ -376,7 +376,7 @@ func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
 	var rect: Rect2i = took["rect"]
 	var seen := _falls
 	_falls = PainterFallLanding.records(took)
-	_lock_followed(TerraBridgeLive.land_seq, rect.has_area())
+	_lock_followed(TerraBridge.land_seq, rect.has_area())
 	if not rect.has_area():
 		return
 	if at_once:
@@ -398,11 +398,11 @@ func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
 			"snap": took["snap"],
 			"rect": _merge(rect, _next.get("rect", Rect2i())),
 			"settled": not held or bool(_next.get("settled", false)),
-			"sample": TerraBridgeLive.landing_sample,
+			"sample": TerraBridge.landing_sample,
 		}
 		return
-	# Live water: the pointer frame this water shows (TerraBridgeLive's pen-to-pixel log).
-	_start_source_job(took["snap"], rect, not held, TerraBridgeLive.landing_sample)
+	# Live water: the pointer frame this water shows (TerraBridge's pen-to-pixel log).
+	_start_source_job(took["snap"], rect, not held, TerraBridge.landing_sample)
 
 
 ## The held follow whose derive brings a new fall: updated on this thread,
@@ -414,7 +414,7 @@ func _land_now(snap: Dictionary, rect: Rect2i, at_once := false) -> void:
 	_next = {}
 	if _task >= 0:
 		_land_job()
-	_start_source_job(snap, rect, false, TerraBridgeLive.landing_sample, at_once)
+	_start_source_job(snap, rect, false, TerraBridge.landing_sample, at_once)
 	finish_update()
 
 
@@ -798,7 +798,7 @@ func _rebuild_source() -> void:
 ## Starts the update of `rect` from `snap` (TerraWaterField.take) on a worker over a clone of the
 ## source and of the arrival, polled once a frame until it lands (_install_source_job). `settled`:
 ## a settled landing's (its new water arrives), else a held frame's. `sample`: the pointer frame
-## this water shows (TerraBridgeLive.note at the landing), in the input before the launch.
+## this water shows (TerraBridge.note at the landing), in the input before the launch.
 func _start_source_job(
 	snap: Dictionary, rect: Rect2i, settled: bool, sample: int, at_once := false
 ) -> void:
@@ -812,7 +812,7 @@ func _start_source_job(
 		"instant": at_once,
 		"now": _clock(),
 		"sample": sample,
-		"seq": TerraBridgeLive.land_seq,
+		"seq": TerraBridge.land_seq,
 		"band": _pack.can_band(source.field.size),
 	}
 	_job_takes = Rect2i()
@@ -900,7 +900,7 @@ func _install_source_job(job: Dictionary) -> void:
 				_upload_arrival(job["arrival_image"])
 		timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
-	TerraBridgeLive.note("water", int(job.get("sample", -1)))
+	TerraBridge.note("water", int(job.get("sample", -1)))
 	if not _next.is_empty() and _task < 0:
 		var next := _next
 		_next = {}
@@ -962,14 +962,14 @@ static func _abandon(task: int) -> void:
 ## True when a held forming fall's follow goes to the worker and is joined (a live stroke's
 ## landing: only those are joined): its job lands in the frame its carve does.
 static func _forming_joined() -> bool:
-	return TerraBridgeLive.landing_sample >= 0
+	return TerraBridge.landing_sample >= 0
 
 
 ## The lockstep's note that a follow of landing `seq` begins; `moved` false when it redoes nothing.
 func _lock_followed(seq: int, moved: bool) -> void:
 	_lock_tail = seq
 	if not moved and _task < 0 and _next.is_empty():
-		TerraBridgeLive.water_seq = seq
+		TerraBridge.water_seq = seq
 
 
 ## A held follow that moved water, before it starts its job: the job in flight (an earlier
@@ -986,7 +986,7 @@ func _lock_installed(seq: int) -> void:
 	if _next.is_empty() and _task < 0:
 		seq = maxi(seq, _lock_tail)
 	if seq >= 0:
-		TerraBridgeLive.water_seq = seq
+		TerraBridge.water_seq = seq
 
 
 ## How many dropped tasks wait to be reaped (tests).

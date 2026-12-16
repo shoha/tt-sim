@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Reads the packs a player installed: every folder of `user://user_assets/` (Paths.USER_ASSETS_DIR)
 ## that has a `manifest.json`, or, without one, a `models/` folder of GLBs
-## (AssetPack.from_directory). The reading half of AssetManager's discovery, split out so
-## AssetManager stays under the file-size cap; the built-in packs are BuiltinPacks'.
+## (AssetPack.from_directory). The reading half of AssetManager's discovery; the built-in packs
+## are BuiltinPacks'.
 
 
 ## The packs under `dir_path` (ends in "/"), in folder order. A manifest that cannot be read is

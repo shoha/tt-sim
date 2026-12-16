@@ -5,7 +5,7 @@ extends RefCounted
 ## and the water of the rivers and ponds that leave the map (RiverExitMesh builds their
 ## geometry, PondExits the ponds' part), and
 ## the SkirtBackdrop that keeps the opaque skirt's fade color and fog in step with the
-## environment. It lives apart from AuthoredTerrain to keep that class a readable size.
+## environment. AuthoredTerrain's skirt drives it.
 ##
 ## The channel patch draws with the skirt's own material. The ribbon draws with the shared
 ## water material (WaterGlbUtils.water_material(), the one every map's water uses, so the

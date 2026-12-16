@@ -1,9 +1,9 @@
 class_name PaletteValidator
 extends PaletteSurfaces
 
-## Validation of a parsed palette.json (assets, biomes, species rules and their relations),
-## split out of PaletteLibrary (the content library, docs/systems/library.md).
-## PaletteLibrary.validate_palette delegates here. Everything read is untrusted: counts and
+## Validation of a parsed palette.json (assets, biomes, species rules and their relations) for
+## PaletteLibrary (the content library, docs/systems/library.md), whose validate_palette
+## delegates here. Everything read is untrusted: counts and
 ## lengths are capped, wrong types rejected field by field, a malformed entry skipped with a
 ## warning, nothing raises. The rule fields the scatter code reads (including the library's
 ## `role`, `habit` and `weight`) are a WHITELIST here: a field not read in

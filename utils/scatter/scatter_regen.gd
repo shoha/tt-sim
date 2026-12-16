@@ -535,8 +535,7 @@ static func _now(now_msec: int) -> int:
 ## A copy of what generation reads of `doc` (wet dressing and crossings too), for a worker:
 ## packed arrays are shared by reference (4.7), so without the copy a worker would read masks
 ## while the brush writes them or lose a buffer an append reallocates (crossings are replaced
-## whole, never edited in place). About 0.1 ms for a 200 ft map. (Moved here from
-## AuthoredScatter, which the mass anchors put over the line cap.)
+## whole, never edited in place). About 0.1 ms for a 200 ft map.
 static func snapshot(doc: MapDocument) -> MapDocument:
 	var copy := MapDocument.new()
 	copy.map_seed = doc.map_seed

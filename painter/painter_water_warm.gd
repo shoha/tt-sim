@@ -12,7 +12,7 @@ extends RefCounted
 ## On a map being authored (one with a TerraSession) the first water's ground layers (bed and
 ## shore, AuthoredTerrain.prepare_water) are queued here too, so their uploads (5 to 15 ms a frame
 ## for about six frames) do not meet a press made soon after the Water pick. So are the press's
-## textures (TerraBridgeLive.prime): the plants' global textures set at the press would mark every
+## textures (TerraBridge.prime): the plants' global textures set at the press would mark every
 ## plant material dirty, two slow frames after every press. And the Water tool's falls material
 ## and flow carrier, which its first pick would build (17 ms).
 
@@ -28,7 +28,9 @@ static func warm(map: Node3D, material: Material) -> void:
 	var session := map.get_node_or_null(^"TerraSession")
 	if terrain != null and session != null:
 		terrain.prepare_water()
-		TerraBridgeLive.prime(session.get("bridge") as TerraBridge)
+		var bridge := session.get("bridge") as TerraBridge
+		if bridge != null:
+			bridge.prime()
 	if not PipelineWarmer.available(map):
 		return
 	if terrain != null and session != null:

@@ -24,11 +24,11 @@ const WAYS := {"release": 0, "held 1/frame": 1, "held 2/frame": 2, "held 1/2 fra
 
 var _root: Node3D = null
 var _e: AuthoringEditor = null
-var _cap := TerraBridgeLive.handover_cap_usec
+var _cap := TerraBridge.handover_cap_usec
 
 
 func after_each() -> void:
-	TerraBridgeLive.handover_cap_usec = _cap
+	TerraBridge.handover_cap_usec = _cap
 	_free()
 
 
@@ -43,7 +43,7 @@ func test_a_river_drawn_any_way_keeps_the_same_rocks_and_scatter() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraBridgeLive.handover_cap_usec = 60000000
+	TerraBridge.handover_cap_usec = 60000000
 	var results := {}
 	for way: String in WAYS:
 		await _map()

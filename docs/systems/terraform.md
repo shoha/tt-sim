@@ -11,7 +11,7 @@ player draws is planned and carved by the terrain core; there is no other water 
    `TerraEditor.active()` and edits primitives: `TerraSculpt`, `TerraPaint`, and for water
    `TerraWaterLive` (the game: the river or pond is carved and filled under the pen each frame).
 3. `TerraSession.apply` / `apply_held` derive on the derive's thread; `TerraBridge.land` writes the
-   ground, water (`TerraWaterBridge.bodies`) and surfaces into `MapDocument`, and `TerraBridgeLive`
+   ground, water (`TerraWaterBridge.bodies`) and surfaces into `MapDocument`, and `TerraBridge.follow`
    draws held landings on `GroundGrid` and `WaterGrid`.
 4. A new map's landform is primitives: `NewMapBuild` passes `LandformPrims` to `NewMap.create`.
 
@@ -751,7 +751,7 @@ document's record (crossings, structures, walls and the save read them).
   exits. `WaterEditor.land_external` keeps the wet dressing, the followers, the wet rocks and the
   regrowth (`test_terra_water_play`).
 - **History steps land at once** (card river-gesture). An undo or a redo (TerraEditor notes its
-  stage in the bridge's `TerraBridgeLive.HISTORY_META`; `TerraBridgeLive.settle` reads it in the
+  stage in the bridge's `TerraBridge.HISTORY_META`; `TerraBridge.settle` reads it in the
   bridge's land()) hands the derive to the painted water in its own landing frame with `at_once`
   (`PainterWaterField.follow`: updated on the main thread, `PainterWaterArrival.at_once` ends every
   rise and ghost in the changed rect, no fall pour), so a redo's water comes with its carve and an
@@ -875,13 +875,13 @@ stroke on the plateau, so the merged fall moved 1.9 m and the reversed redraw di
 The reach is the two half-widths added for the same reason a hand gives: the pointer meets the bed
 under the water, a meter off the surface it traces.
 
-A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
+A held live water stroke (`TerraWaterLive`, `TerraBridge`'s "Live water") hides plants in
 the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass
 marks collapse every instance on the water grid's water and wet layers (`live_water_give` and
 `live_wet_keep` in `shaders/live_water_hide.gdshaderinc`, global `live_water_tex` and `live_wet_tex`).
 On a release the grid's drawing goes once the painted water has drawn it all
-(`TerraBridgeLive.drop(keep_plants)`), but its layers stay bound to the plants
-(`WaterGrid.hand_plants`, `handed()`) until `TerraBridgeLive.hand_over` sees the finished scatter take
+(`TerraBridge.drop(keep_plants)`), but its layers stay bound to the plants
+(`WaterGrid.hand_plants`, `handed()`) until `TerraBridge.hand_over` sees the finished scatter take
 over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back to 0, and nothing
 landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, the release fade.
 

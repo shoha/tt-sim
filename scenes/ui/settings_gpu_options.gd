@@ -1,8 +1,8 @@
 class_name SettingsGpuOptions
 extends RefCounted
 
-## The Graphics tab's three cost options, split out of settings_menu.gd to keep that file under
-## the lint budget: "Foliage edges" (graphics/foliage_edges, FoliageEdges, beside Antialiasing),
+## The Graphics tab's GPU cost options, which SettingsMenu builds and SettingsApply applies:
+## "Foliage edges" (graphics/foliage_edges, FoliageEdges, beside Antialiasing),
 ## "Shadow cascades" (graphics/shadow_cascades, ShadowCascades, beside Shadow quality) and "Idle
 ## throttle" (graphics/idle_throttle, IdleThrottle, beside VSync: a checkbox, on by default, that
 ## caps the frame rate while the window is in the background), and "Eye view smoothing"

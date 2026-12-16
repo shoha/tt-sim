@@ -1,8 +1,8 @@
 class_name SettingsCacheInfo
 extends RefCounted
 
-## The Network tab's "Cache size: ..." line: how much the downloaded-asset cache holds, split out
-## of settings_menu.gd to keep that file under the lint budget.
+## The Network tab's "Cache size: ..." line: how much the downloaded-asset cache holds, measured on
+## disk and written as the caption SettingsMenu shows.
 
 
 ## The two-line text of the cache caption: the cache's size, then what clearing does.

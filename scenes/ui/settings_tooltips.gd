@@ -1,8 +1,8 @@
 class_name SettingsTooltips
 extends RefCounted
 
-## Tooltip text for every Settings control. Split out of settings_menu.gd to
-## keep that file under the project's max-file-lines lint budget.
+## Tooltip text for every Settings control: the menu's copy in one table, which SettingsMenu sets
+## on its controls when it opens (apply).
 
 
 static func apply(menu: SettingsMenu) -> void:

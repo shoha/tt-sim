@@ -127,7 +127,7 @@ func _row_count(scatter: AuthoredScatter) -> int:
 	return n
 
 
-## A live stroke's drop (TerraBridgeLive.drop) over the meadow's western half, every row deep.
+## A live stroke's drop (TerraBridge.drop) over the meadow's western half, every row deep.
 func _live_hide(rig: TerraRig) -> int:
 	var bridge := rig.session().bridge as TerraBridge
 	var doc := rig.editor.document

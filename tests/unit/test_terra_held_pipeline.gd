@@ -320,7 +320,7 @@ func test_a_release_record_fills_while_the_water_lands() -> void:
 	assert_false(e.water.is_working(), "and its dressing landed")
 
 
-## The same-frame join never waits: TerraBridgeLive.join takes the held derive only when it is
+## The same-frame join never waits: TerraBridge.join takes the held derive only when it is
 ## done, else leaves it pending for the next frame's held send (-2).
 func test_the_join_takes_only_a_done_derive() -> void:
 	if not TerraCore.native_available():
@@ -343,7 +343,7 @@ func test_the_join_takes_only_a_done_derive() -> void:
 		var w := _ground(e, a.lerp(b, k / 24.0))
 		line.append(Vector2(w.x, w.z))
 		te.water_live.river_frame(line, 1.5 * e.map_scale())
-		var got := TerraBridgeLive.join(bridge)
+		var got := bridge.join()
 		if got == -2:
 			skipped += 1
 			assert_true(te.session().held_pending(), "a busy derive stays for the next frame")

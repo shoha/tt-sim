@@ -43,6 +43,16 @@ extends PaintedTreesView
 ## texel 3 w is 2). Bushes sit in cells of their own, BUSH_CELL_M wide, whose nodes instance
 ## smaller blocks (BUSH_ELL_PER_INST spheres, BUSH_SLOT_PER_INST stroke slots), so a bush does not
 ## pay for a tree's 64 slots; and no tree lists a bush among its neighboring forms.
+##
+## Event actors (docs/history/painter_log.md "Fire and events"). A painted tree is a few instances
+## in its cell's five MultiMeshInstance3D nodes, so an event cannot move or burn it in place without
+## rebuilding the pack. take() lifts the one tree out: the cell is rebuilt without it (one cell,
+## five small buffers) and the tree is drawn by its own five nodes under a pivot Node3D the event
+## moves, which is how ForestFall topples a tree and FireSweep burns one. A burning actor draws
+## with the burn variants of the tree shaders (an `instance uniform float burn`), so the cell's own
+## materials never carry the burn code. Held keys are remembered (_held): sync() leaves them alone
+## while an event plays and drop_all() settles them (a tree whose row left the scatter meanwhile is
+## erased then, else it stands in its cell again).
 
 ## Emitted when trees were installed or erased (the ground's contact occlusion follows it).
 signal changed
@@ -102,7 +112,7 @@ const GHOST_TEXEL := 27
 ## every tree and bush drawn ("seed" the one it grew from: a moved tree keeps its first).
 var trees: Dictionary = {}
 ## cell -> {"keys": {key: true}, "nodes": [5 MultiMeshInstance3D, then the masses' shadow caster]};
-## "nodes" is empty while an event holds all its trees (PainterTreeActors.show_levels).
+## "nodes" is empty while an event holds all its trees (_show_levels).
 var cells: Dictionary = {}
 ## The bushes' cells (BUSH_CELL_M), as `cells`.
 var bush_cells: Dictionary = {}
@@ -442,7 +452,7 @@ func materials() -> Array[ShaderMaterial]:
 # ---------------------------------------------------------------- events
 
 
-## A held water landing (TerraBridgeLive._trees_reached, through PaintedTreesView): every tree
+## A held water landing (TerraBridge._trees_reached, through PaintedTreesView): every tree
 ## and bush in the world x, z box `box` that `grid` (a WaterGrid: depth_world) now holds in water,
 ## and that has no stamp yet, starts its give-way (WATER_EASE_S, the header's). Returns the trees
 ## stamped.
@@ -548,6 +558,9 @@ func _leave(key: Vector3i, dirty: Dictionary) -> void:
 		_erase_tree(key, dirty)
 
 
+# Event actors: the trees a terrain event takes, burns and lets go (the header's "Event actors").
+
+
 ## Hands the painted tree standing at `position` (a scatter row's place, map frame) to an event:
 ## the tree leaves its cell's nodes and is drawn by its own five under a pivot added to `parent`
 ## (a node in the map frame) that the event moves, so no pack is rebuilt and the other trees of the
@@ -555,13 +568,37 @@ func _leave(key: Vector3i, dirty: Dictionary) -> void:
 ## {"key", "pivot", "nodes", "burning"}, or {} when no painted tree stands there (not grown yet, a
 ## species the look leaves as a GLB, a level not painted): the event then keeps its own stand-in.
 func take(position: Vector3, parent: Node3D, burning: bool) -> Dictionary:
-	return PainterTreeActors.take(self, position, parent, burning)
+	var key := PainterTreeSpecies.key_of(position)
+	if _map == null or _root == null or not trees.has(key) or _held.has(key):
+		return {}
+	var t: Dictionary = trees[key]
+	var set_of := _materials
+	if burning:
+		if _burn_materials.is_empty():
+			_make_burn_materials()
+		set_of = _burn_materials
+	var pivot := Node3D.new()
+	pivot.name = "PainterEventTree"
+	pivot.position = t["pos"]
+	var nodes := _make_nodes([key], t["bush"], true, set_of, "PainterEvent")
+	for node: Node in nodes:
+		if node != null:
+			pivot.add_child(node)
+	var actor := {"key": key, "pivot": pivot, "nodes": nodes, "burning": burning}
+	_held[key] = actor
+	parent.add_child(pivot)
+	_rebuild_cell(bush_cells if t["bush"] else cells, t["cell"], t["bush"])
+	return actor
 
 
 ## Sets the burn of a burning actor (take): 0 green, the leaves catch from the foot up as it
 ## rises, gone by about 1.4 and the wood charred, FireSweep.burn_progress's scale.
 func set_burn(actor: Dictionary, value: float) -> void:
-	PainterTreeActors.set_burn(actor, value)
+	if not actor.get("burning", false):
+		return
+	for node: Node in actor["nodes"]:
+		if node != null and is_instance_valid(node):
+			(node as GeometryInstance3D).set_instance_shader_parameter(&"burn", value)
 
 
 ## Lets an event's tree go: its pivot is freed and, when its row left the scatter meanwhile (the
@@ -574,7 +611,46 @@ func drop(actor: Dictionary) -> void:
 ## drop() for every actor of `actors` with one rebuild of the tables (an event lets go of all its
 ## trees at once).
 func drop_all(actors: Array) -> void:
-	PainterTreeActors.drop_all(self, actors)
+	var dirty := {}
+	for actor: Dictionary in actors:
+		var key: Vector3i = actor["key"]
+		if not _held.has(key):
+			continue
+		_held.erase(key)
+		var pivot: Node = actor["pivot"]
+		if is_instance_valid(pivot):
+			if pivot.get_parent() != null:
+				pivot.get_parent().remove_child(pivot)
+			pivot.queue_free()
+		if not trees.has(key):
+			continue
+		var t: Dictionary = trees[key]
+		if _map != null and not _want.has(key) and not _pending.has(key):
+			_erase_tree(key, dirty)
+		else:
+			dirty[PainterTrees._dirty_key(t["cell"], t["bush"])] = true
+	if not dirty.is_empty():
+		_rebuild(dirty)
+
+
+## The burn material set: a copy of each of the five materials with the burn variant of the shader.
+func _make_burn_materials() -> void:
+	for k in _materials.size():
+		var source := _materials[k]
+		var m := source.duplicate() as ShaderMaterial
+		m.shader = load(PainterTrees.shader_path(k < 2, _bare, true)) as Shader
+		for meta: StringName in source.get_meta_list():
+			m.set_meta(meta, source.get_meta(meta))
+		_burn_materials.append(m)
+
+
+## Shows the stroke levels of `nodes` (a cell's or an actor's five, see _make_nodes) that `lod`
+## draws. A cell whose every tree an event holds keeps its entry with no nodes (take rebuilds it
+## empty until drop_all), so a zoom change mid-event finds fewer than five.
+static func _show_levels(nodes: Array, lod: float) -> void:
+	for k in range(2, mini(nodes.size(), 5)):
+		if is_instance_valid(nodes[k]):
+			(nodes[k] as Node3D).visible = PainterTrees.level_shown(lod, k - 2)
 
 
 ## How many trees events hold now. Read by tests.
@@ -1200,6 +1276,6 @@ func _on_frame() -> void:
 		PainterTreeSettle.set_param(fast_material, &"lod_level", lod)
 	for store: Dictionary in [cells, bush_cells]:
 		for cell: Vector2i in store:
-			PainterTreeActors.show_levels(store[cell]["nodes"], lod)
+			_show_levels(store[cell]["nodes"], lod)
 	for key: Vector3i in _held:
-		PainterTreeActors.show_levels(_held[key]["nodes"], lod)
+		_show_levels(_held[key]["nodes"], lod)

@@ -422,7 +422,7 @@ static func _shuffled(transforms: Array[Transform3D], seed_source: String) -> Ar
 
 
 ## Converts a flat array of [lx, ly, lz, qx, qy, qz, qw, sx, sy, sz] rows to Transform3D,
-## dropping any row _row_to_transform rejects. Split out of
+## dropping any row _row_to_transform rejects. A function apart from
 ## _build_multimesh_from_transforms so the row -> Transform3D conversion can be tested
 ## directly: MultiMesh.get_instance_transform() reads back identity under Godot's
 ## headless/dummy rendering driver regardless of what was set, so MultiMesh itself is a

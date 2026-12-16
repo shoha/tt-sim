@@ -8,7 +8,7 @@ extends RefCounted
 ## rest, and the bridge writes the derived water and WaterEditor.land_external dresses it (wet
 ## dressing, AuthoredWater, wet rocks, the crossing follow, regrowth); its record becomes the
 ## gesture's water side (TerraEditor._land keeps it, undo and redo apply its props rows).
-## Part of TerraEditor (`TerraEditor.water_tools`), split out by tool.
+## TerraEditor owns one (`TerraEditor.water_tools`), one part per tool.
 ##
 ## River. The drawn line (WaterBrush: smoothed, through_rises) in map XZ, one `add` of a drawn
 ## river (kind 18: [width, depth, flow, x, z...], drawn_river_data(); the drawn order is the flow)

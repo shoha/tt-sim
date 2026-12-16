@@ -165,7 +165,7 @@ func reveal(values: Dictionary) -> void:
 
 ## Re-uploads the wet dressing's layer of every tile document rect `rect`
 ## touches from `derive` (made whole on the first call). Once made, every landing keeps them up to
-## date (TerraBridgeLive._follow_tiles, has_wet), so a press uploads only what changed since the
+## date (TerraBridge._follow_tiles, has_wet), so a press uploads only what changed since the
 ## last landing. Returns the layers uploaded.
 func upload_wet(rect: Rect2i, derive: TerraDeriveFace) -> int:
 	if _wet == null:

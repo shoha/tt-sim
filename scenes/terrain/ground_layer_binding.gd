@@ -2,8 +2,8 @@ class_name GroundLayerBinding
 extends RefCounted
 
 ## The index ground's binding (docs/systems/authored_terrain.md): what
-## AuthoredTerrain's ground material reads, kept in step with its MapDocument. Split out of
-## AuthoredTerrain so that class keeps its nodes; the rules are GroundLayers' (the layer list
+## AuthoredTerrain's ground material reads, kept in step with its MapDocument. AuthoredTerrain
+## owns one (layer_binding()) and keeps its nodes; the rules are GroundLayers' (the layer list
 ## and the routing table), the textures GroundLayerArrays', the shader's LAYERS section says
 ## how they are read.
 ##

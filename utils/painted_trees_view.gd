@@ -2,7 +2,7 @@
 class_name PaintedTreesView
 extends RefCounted
 ## The seam between the code that changes a map's trees (the terrain model's held water,
-## TerraBridgeLive; the terrain events that topple and burn them, ForestFall and FireSweep) and the
+## TerraBridge; the terrain events that topple and burn them, ForestFall and FireSweep) and the
 ## view that draws them as painted trees (the Painted look's trees, painter/trees/painter_trees.gd).
 ## Those callers name this base and never the look that implements it, so none of them compiles the
 ## tree painter (docs/systems/lazy_loading.md "The seam base pattern").
@@ -43,7 +43,7 @@ static func of(source: Object) -> PaintedTreesView:
 @abstract func drop_all(actors: Array) -> void
 
 
-## A held water landing (TerraBridgeLive, in the frame the landing draws, after the water grid has
+## A held water landing (TerraBridge, in the frame the landing draws, after the water grid has
 ## taken it): every tree in the world x, z box `box` that `grid` now holds in water starts its eased
 ## give-way. Returns the trees it started.
 @abstract func water_reached(grid: WaterGrid, box: Rect2) -> int

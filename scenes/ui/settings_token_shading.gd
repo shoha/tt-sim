@@ -2,9 +2,9 @@ class_name SettingsTokenShading
 extends RefCounted
 
 ## The Graphics tab's "Token shading" choice (Painted or Original; graphics/token_shading, default
-## Painted): the painted look of pack tokens (TokenToon). Split out of settings_menu.gd to keep
-## that file under the lint budget. Like the other graphics options it is applied by Apply, with
-## no restart: TokenToon.set_painted swaps every pack token's materials at once.
+## Painted): the painted look of pack tokens (TokenToon). SettingsMenu shows it and SettingsApply
+## applies it, like the other graphics options, with no restart: TokenToon.set_painted swaps every
+## pack token's materials at once.
 
 
 ## The saved choice's item id (SHADING_PAINTED when the key is missing).

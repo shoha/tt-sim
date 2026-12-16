@@ -2,8 +2,8 @@ class_name SettingsRenderScale
 extends RefCounted
 
 ## The Graphics tab's "Render scale" choice (graphics/render_scale: Auto or a percent, default
-## 100, the full render), split out of settings_menu.gd to keep that file under the lint
-## budget. RenderScale holds the model and the Auto rule. Like the other graphics options it
+## 100, the full render): its labels, its saved value and its apply, for SettingsMenu and
+## SettingsApply. RenderScale holds the model and the Auto rule. Like the other graphics options it
 ## applies on Apply, with no restart: GameMap re-sizes its world render at once. The labels name
 ## the render size on this window, so the option refills when the window resizes.
 

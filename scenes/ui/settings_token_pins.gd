@@ -2,8 +2,8 @@ class_name SettingsTokenPins
 extends RefCounted
 
 ## The Graphics tab's "Token pins" choice (Always or Top-down only; graphics/token_pins, default
-## Always): when the map pin over each token shows (TokenMarkers.mode). Split out of
-## settings_menu.gd to keep that file under the lint budget. Applied by Apply, with no restart:
+## Always): when the map pin over each token shows (TokenMarkers.mode). SettingsMenu shows it and
+## SettingsApply applies it, with no restart:
 ## the markers read the mode every frame.
 
 const TOKEN_MARKERS := "res://scenes/board_token/token_markers.gd"

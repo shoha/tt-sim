@@ -5,7 +5,7 @@
 **What runs** (a map with a terrain section, the core on; [terraform.md](terraform.md)):
 
 1. A Water press: `WaterBrush.begin` calls `TerraWaterLive.begin`, so the river or pond is carved
-   and filled under the pen each frame; `TerraBridgeLive` draws each held landing's water on
+   and filled under the pen each frame; `TerraBridge.follow` draws each held landing's water on
    `WaterGrid` (in the painted water's material) where the painted field has not caught up.
 2. A settled landing: `TerraBridge.land` writes the derive's water into `MapDocument.water_bodies`
    and `pond_mask` through `TerraWaterBridge.bodies`; `TerraWaterBodies` builds the collision

@@ -4,8 +4,7 @@ extends RefCounted
 ## AuthoringEditor's edits of the terrain document (`AuthoringEditor.terra`;
 ## docs/systems/terraform.md "The editor"): on a map with a terrain section and a session, every
 ## gesture that shapes the ground is a list of edits of the map's TerraSession, and one gesture
-## is one AuthoringHistory entry. Part of the editor like HeightEditor, split out to keep one class
-## a readable size.
+## is one AuthoringHistory entry. The editor owns one, as it does a HeightEditor.
 ##
 ## Gestures. begin_gesture(), then edit() per change (applied at once; its inverse is built from
 ## the document as it stood, inverse_of()), then end_gesture(); a caller that applied its own edits
@@ -679,7 +678,7 @@ static func ground_of(g: Dictionary) -> Dictionary:
 ## Applies one side of a gesture (`edits`, and the ground record `ground` for side `redo`) and
 ## lands it (see the header): the host's undo and redo, and a peer's live op (`spread` true: its
 ## water arrives as a live edit's does; without it the host's undo or redo of `gesture` draws its
-## water in the frame its carve lands, TerraBridgeLive.settle; `check`: {"doc_digest", "digests"}
+## water in the frame its carve lands, TerraBridge.settle; `check`: {"doc_digest", "digests"}
 ## compared once landed). The ground work of every landing drains over frames either way
 ## (_land()). Queued behind a pending landing. False when refused (not active, or an edit the
 ## session refused; the edits before it stay applied and land).
@@ -924,8 +923,8 @@ func _apply_now(
 	)
 	if ok and not spread and not g.is_empty() and not edits.is_empty() and s.bridge != null:
 		# The host's undo or redo: its landing draws its water with its carve, no arrival
-		# (TerraBridgeLive.settle).
-		s.bridge.set_meta(TerraBridgeLive.HISTORY_META, s.stage())
+		# (TerraBridge.settle).
+		s.bridge.set_meta(TerraBridge.HISTORY_META, s.stage())
 	_arm(landing)
 	return ok
 

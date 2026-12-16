@@ -152,7 +152,7 @@ worker thread once their data is loaded.
 
 | File | Class | Role |
 |------|-------|------|
-| `painter_trees.gd` | `PainterTrees` | The host: grows, installs and draws the mapped tree and bush rows, hides their GLB chunk nodes and shows exactly those again |
+| `painter_trees.gd` | `PainterTrees` | The host: grows, installs and draws the mapped tree and bush rows, hides their GLB chunk nodes and shows exactly those again; lends a tree to a terrain event (fire, a fall) as an actor |
 | `tree_rows.gd` | `PainterTreeRows` | Pure: which rows a sync draws (whole or one landed cell) and the tables of the drawn trees |
 | `tree_tables.gd` | `PainterTreeTables` | The row map (each tree's role rows and eight nearest crowns) and occluder table as textures, rebuilt on a worker |
 | `tree_species.gd`, `species.json` | `PainterTreeSpecies` | Pure: which scatter assets are grown, and each row's species, age, openness and seed |
@@ -169,7 +169,6 @@ worker thread once their data is loaded.
 | `tree_bush.gd` | `PainterTreeBush` | A card-built bush drawn as a crown with no skeleton (a few leaf pads in the asset's box) |
 | `tree_fast.gd` | `PainterTreeFast` | The discard-free block-in the camera draws, with a shadow-only twin on the full shader |
 | `tree_settle.gd` | `PainterTreeSettle` | Eased changes: no tree swaps, appears or vanishes in one frame; the brush window's ghost and cutaway |
-| `tree_actors.gd` | `PainterTreeActors` | What a terrain event (fire, a move) does to one painted tree |
 | `conifer_variants.gd` | `PainterConiferVariants` | A conifer's needle color families and the neighbor-aware pick of one per tree |
 | `tree_uniforms.json` | | The tree materials' uniform sets: in leaf (block and stroke) and what a bare season sets |
 

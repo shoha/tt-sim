@@ -2,7 +2,7 @@
 class_name TerraWaterView
 extends RefCounted
 ## The seam between the terrain model and the water view that draws a session's derive water: what
-## the model (TerraBridge, TerraBridgeLive, TerraWaterLive) asks of whatever draws its water, so the
+## the model (TerraBridge, TerraWaterLive) asks of whatever draws its water, so the
 ## model names this base and never the look that implements it (the Painted look's field surface,
 ## painter/painter_water_field.gd). A model file that held the view's class would compile the whole
 ## water painter with it (docs/systems/lazy_loading.md "The seam base pattern").
@@ -16,7 +16,7 @@ extends RefCounted
 ##   (updating(), TerraWaterLive's drop);
 ## - each frame of a held live stroke joins the view's update in flight before the draw (join()), so
 ##   the ground and the water of one derive draw in the same frame (the pairing log,
-##   TerraBridgeLive.water_seq, which the view writes);
+##   TerraBridge.water_seq, which the view writes);
 ## - the live water grid of a held stroke (WaterGrid) draws in the view's material
 ##   (grid_material()), so the grid's water and the view's read as one surface.
 ## Every method is called on the main thread.
