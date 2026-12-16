@@ -265,12 +265,13 @@ func tiles() -> Dictionary[int, MeshInstance3D]:
 	return _tiles
 
 
-## The derive's tiles per axis.
+## The derive's tiles per axis. Read by tests.
 func tile_counts() -> Vector2i:
 	return Vector2i(_tx, _ty)
 
 
 ## The bytes layer `tile` of `kind` (KIND_HEIGHTS or KIND_FIELDS) holds now; empty for none.
+## Read by tests: they compare it with the derive's own tile bytes.
 func layer_bytes(tile: int, kind: int) -> PackedByteArray:
 	var images := _height_images if kind == KIND_HEIGHTS else _field_images
 	if tile < 0 or tile >= images.size():
@@ -279,6 +280,7 @@ func layer_bytes(tile: int, kind: int) -> PackedByteArray:
 
 
 ## Vector2(min, max) of tile `tile`'s vertex heights (map frame), as its AABB holds them.
+## Read by tests.
 func tile_span(tile: int) -> Vector2:
 	return _ranges[tile] if tile >= 0 and tile < _ranges.size() else Vector2.ZERO
 
@@ -573,7 +575,7 @@ func _make_tile(t: int, material: ShaderMaterial) -> MeshInstance3D:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	# Zeros the shader replaces: the chunks' vertex layout (GroundClipmapStrips.WARM_LAYOUT), so the
+	# Zeros the shader replaces: the chunks' vertex layout (PainterWarmup.LAYOUT_GROUND), so the
 	# tiles draw on the pipelines PainterWarmup compiled for them.
 	var fields := PackedVector2Array()
 	fields.resize(uvs.size())

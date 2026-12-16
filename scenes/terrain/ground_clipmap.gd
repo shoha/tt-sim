@@ -221,6 +221,7 @@ func _allocated() -> bool:
 
 
 ## How many strip viewports exist now (4 while strips are drawn, 0 once idle), for measurement.
+## Read by tests.
 func strip_viewport_count() -> int:
 	return _strips.viewports.size() * 2
 

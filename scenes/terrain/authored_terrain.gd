@@ -97,11 +97,8 @@ const LAYER_MAPS := GroundLayerArrays.UNIFORMS
 ## Main-thread time a frame gives prepared layers' uploads (prepare_surfaces) before it stops;
 ## one map (a raw-cache read and one layer upload) always goes.
 const PREP_BUDGET_USEC := 4000
-## Albedo and ORM for a map whose surface is missing from the palette: a neutral earth so
-## the map still reads as ground, fully rough, never metallic.
-const FALLBACK_ALBEDO := Color(0.36, 0.33, 0.26)
-const FALLBACK_ORM := Color(1.0, 0.9, 0.0)
-## Set on a ground material built without palette textures.
+## Set on a ground material built without palette textures (its layers take the neutral earth
+## of GroundLayerArrays.DEFAULTS).
 const FALLBACK_META := &"authored_ground_fallback"
 
 var document: MapDocument = null

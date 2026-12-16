@@ -404,11 +404,9 @@ func test_missing_surface_falls_back_to_a_plain_ground() -> void:
 	assert_eq(terrain.ground_layers()[0], "no_such_surface", "still layer 0")
 	# The arrays go uncompressed with a solid stand-in of the fallback earth for it.
 	assert_eq(albedo.get_format(), Image.FORMAT_RGBA8)
-	assert_eq(GroundLayerArrays.DEFAULTS.albedo, AuthoredTerrain.FALLBACK_ALBEDO)
-	assert_eq(GroundLayerArrays.DEFAULTS.orm, AuthoredTerrain.FALLBACK_ORM)
 	var stand_in := GroundLayerArrays.stand_in(Vector2i(4, 4), "albedo")
 	var pixel := stand_in.get_pixel(0, 0)
-	var expected := AuthoredTerrain.FALLBACK_ALBEDO
+	var expected: Color = GroundLayerArrays.DEFAULTS.albedo
 	# One 8-bit step of slack for the byte round-trip.
 	for channel in 3:
 		assert_almost_eq(pixel[channel], expected[channel], 1.0 / 255.0, "channel %d" % channel)
