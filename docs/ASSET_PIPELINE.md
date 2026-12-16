@@ -1203,7 +1203,7 @@ clumps (`grass`) now stand about 1 m, past `ScatterGround.TALL_COVER_M`, so they
 and thin beside paths like its seed grass; `test_scatter_ground_rules.gd` now expects that and
 takes the `sprig` as the meadow's short cover. Home captures at seed 1234
 (canopy fade off) match the maker's frames in mean color and darkest and brightest tenth within
-about 2 of 255 (PERFORMANCE.md "Grass variety"). No saved map was migrated.
+about 2 of 255. No saved map was migrated.
 Refreshed 2026-10-12 with treecube e30c00a (looks refinement 6, flowers: painted flower heads on
 crossed cards and the stemless `flower_carpet` ground cover placed in drifts; `palette_version`
 `cca5604-dirty`, 201 assets, 26 surfaces byte-identical; treecube `docs/looks/flowers.md`). 11

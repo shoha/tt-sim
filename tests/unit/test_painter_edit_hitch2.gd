@@ -1,6 +1,6 @@
 extends GutTest
 
-## Authoring edits (docs/PERFORMANCE.md "Authoring edits"): the first water on a map
+## Authoring edits (docs/PERFORMANCE.md "Authoring hitches"): the first water on a map
 ## builds the painted zone maps whole once, not once at the carve and again at the dressing
 ## refresh, and the bytes are a whole build's; the painted trees' per-landing listing
 ## (PainterTrees.sync_cells) lists only the landed cells' rows, and the union of every cell's
