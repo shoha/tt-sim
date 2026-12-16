@@ -1,6 +1,6 @@
 class_name PondOutline
 extends RefCounted
-## A pond stroke's painted area as an outline (card terraform-p2-water; docs/systems/terraform.md
+## A pond stroke's painted area as an outline (docs/systems/terraform.md
 ## "Tools"): the Pond tool's dabs are capsules in a scratch mask, traced on release into the pond
 ## primitive's outline. Pure: no Node, safe on any thread.
 ##

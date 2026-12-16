@@ -1,5 +1,5 @@
 extends RefCounted
-## The paint coat (built-in kind 8; card terraform-p2-paint-path): [surface, then per dab ax, az,
+## The paint coat (built-in kind 8): [surface, then per dab ax, az,
 ## bx, bz, radius, seconds], one Paint stroke as a stamp of the paint stage. `surface` indexes the
 ## document's surface table (TerraDoc.surfaces); ERASE_SURFACE is an erase coat. The rule is
 ## SurfaceStroke.dab's (four entries a sample, the newest wins, a fifth surface drops the weakest),

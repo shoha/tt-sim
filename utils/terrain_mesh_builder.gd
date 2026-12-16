@@ -6,7 +6,7 @@ extends RefCounted
 ## placement. No nodes and no side effects, so every seam rule is unit-testable headless.
 ##
 ## Chunks are ScatterChunker cells (CHUNK_SIZE_WORLD_UNITS on X and Z, cell = floor(p /
-## size)), so a sculpt brush and scatter regeneration in phase 3 share one set of keys.
+## size)), so a sculpt brush and scatter regeneration share one set of keys.
 ## The document's sample grid is not aligned to those cells (200 ft at 0.25 m nominal is a
 ## 0.24984 m step starting at -30.48 m), so a chunk cannot own "the samples from x0 to
 ## x0 + 40". Instead a chunk owns the sample columns from the first sample at or past its
@@ -19,12 +19,12 @@ extends RefCounted
 ## Normals are smoothed central differences on the whole document grid, not the chunk, so the
 ## border vertices two chunks share get the same normal from both and lighting has no
 ## seam. At the map edge the difference is one-sided. Smoothed: NORMAL_SPAN samples each side,
-## weighted [1 2 1] across (shade_normal); the plain one-sample difference (sample_normal) made
-## the ground shader's slope contours zigzag on the mesh's 0.25 m triangles (card
-## painter-ground-artifacts), and a height edit moves a normal NORMAL_RADIUS samples out.
+## weighted [1 2 1] across (shade_normal); the plain one-sample difference (sample_normal) makes
+## the ground shader's slope contours zigzag on the mesh's 0.25 m triangles, and a height edit
+## moves a normal NORMAL_RADIUS samples out.
 ##
 ## UVs are world XZ in meters; the ground shader divides by each surface's tile size.
-## UV2 carries the automatic dressing's per-vertex fields (phase 3, P3-4): x the curvature
+## UV2 carries the automatic dressing's per-vertex fields: x the curvature
 ## and y the steepness nearby of TerrainRules.sample_fields(), which read heights up to
 ## TerrainRules.CURVATURE_RADIUS_M away, so a height edit changes them that far out.
 
@@ -41,7 +41,7 @@ const EDGE_EPSILON_SAMPLES := 1e-4
 const SKIRT_RINGS := 8
 const SKIRT_RING_SPACING_POWER := 1.5
 ## The first this many ring steps of the skirt (10.4 m on the shipped width) are its shadow
-## receiving inner ring, a second surface (TerrainSkirt, card skirtring); the rest receives none.
+## receiving inner ring, a second surface (TerrainSkirt); the rest receives none.
 ## 3, not 4 (16.1 m) or 2 (5.7 m): the ring's cost grows with its width at full zoom-out (+0.16,
 ## +0.29, +0.42 ms over the shadowless skirt for 2, 3, 4 rings) and the shadow it keeps reaches
 ## about 7 m of visible ground past the edge (PERFORMANCE.md "Inner ring").
@@ -666,7 +666,7 @@ static func skirt_vertex_mirror(doc: MapDocument, width_m: float, fall_m: float)
 ## skirt_vertex_mirror() of a skirt already built (`arrays` from build_skirt_arrays(), `count`
 ## boundary samples), read off its vertices and normals instead of recomputing them: built on
 ## the worker with the skirt (RiverExitMesh.skirt_parts), so the first in-place edge update
-## after a rebuild does not spend about 30 ms making it on the main thread (P6-3).
+## after a rebuild does not spend about 30 ms making it on the main thread.
 static func skirt_mirror_of(arrays: Array, count: int) -> Dictionary:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals_in: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]

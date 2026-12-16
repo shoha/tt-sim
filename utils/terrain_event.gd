@@ -65,8 +65,8 @@ const MAX_LEAD_S := 0.5
 ## Map frame coordinates beyond this are no map's.
 const MAX_COORD_M := 4096.0
 ## How long each kind plays: a bridge's fall reads in about two seconds, a stand of trees
-## toppling in a ripple in under three (the card: 1.5-2.5 s and 2-3 s), a fire spreading out
-## from the click and burning down in four (the card: 3-5 s; its smoke hangs on after).
+## toppling in a ripple in under three (the aimed ranges: 1.5-2.5 s and 2-3 s), a fire spreading
+## out from the click and burning down in four (3-5 s; its smoke hangs on after).
 const DURATIONS := {Kind.BRIDGE_COLLAPSE: 2.2, Kind.FOREST_FALL: 2.8, Kind.FIRE: 4.0}
 const KINDS: Array[int] = [Kind.BRIDGE_COLLAPSE, Kind.FOREST_FALL, Kind.FIRE]
 

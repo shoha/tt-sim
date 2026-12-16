@@ -2,7 +2,7 @@ extends RefCounted
 ## The path (built-in kind 6): [width, surface, x0, z0, ...], a line of the paths stage. It is
 ## benched into the carved ground, graded to a walkable slope, with stairs where a bench would cut
 ## or fill too far and a ford where it meets water. Its surface (an index of TerraDoc.surfaces, or
-## NO_SURFACE) is a paint coat at the path's place in document order (card terraform-p2-paint-path).
+## NO_SURFACE) is a paint coat at the path's place in document order.
 ## Kernel: native/src/kinds/terra_kind_path.cpp.
 
 const Layout := preload("res://utils/terraform/kinds/kind_layout.gd")

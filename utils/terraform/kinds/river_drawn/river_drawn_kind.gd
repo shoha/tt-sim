@@ -1,5 +1,5 @@
 extends RefCounted
-## The drawn river (built-in kind 18, card water-data-model): [width, depth, flow, x0, z0, ...], the
+## The drawn river (built-in kind 18): [width, depth, flow, x0, z0, ...], the
 ## pointer's line as the Water tool recorded it, with the flow sign the tool decided once (+1: the
 ## drawn order runs downstream, -1: against it, 0: from the ground at its ends). The derive
 ## conditions the line natively (a windowed smoother whose prefix is pinned, curls cut out, chords

@@ -471,7 +471,7 @@ static func _outline(
 	return out
 
 
-## A dry wash as one paint coat of its surface (card terraform-p2-paint-path: the surface table's
+## A dry wash as one paint coat of its surface (the surface table's
 ## index) along its line: capsule dabs out to the recipe's soft edge, exposed WASH_SECONDS so the
 ## core reads as full cover. False without a surface or a free table entry.
 static func _wash(terra: TerraDoc, _doc: MapDocument, hint: Dictionary) -> bool:

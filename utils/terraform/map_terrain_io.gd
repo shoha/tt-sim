@@ -7,8 +7,8 @@ extends RefCounted
 ##              TerraCore.NATIVE_VERSION), u32 primitive count, u32 next_id, u16 kind count,
 ##              then per kind used (ascending id) u16 id, u8 length, ASCII name, then u8 surface
 ##              count and per surface (TerraDoc.surfaces, in order) u8 length, ASCII name
-##              (version 2, card terraform-p2-paint-path; version 1 is refused: map data made
-##              before it is expendable)
+##              (since version 2; version 1 is refused: map data made before the surface
+##              table is expendable)
 ##     per primitive, in document order (the order compose applies): u32 id, u16 kind, u16 flags,
 ##              u32 float count, then that many float32
 ## The bytes are canonical: one document encodes to one byte string (kinds ascending, nothing
@@ -18,7 +18,7 @@ extends RefCounted
 ##
 ## A document with a section is format 6 (MapDocument.FORMAT_TERRAIN), so a build that knows no
 ## terrain refuses it rather than dropping the section on its next save; one without a section
-## writes 4 or 5 as before, byte for byte.
+## writes 4 or 5, byte for byte as a build that knows no terrain does.
 ##
 ## The section is untrusted input, read in MapDocumentIO's style: every count is checked against
 ## its cap and every size against the bytes left before anything is read or allocated, NaN and
@@ -32,7 +32,7 @@ extends RefCounted
 ##   dropped, with one warning counting the dropped primitives and naming the first cause.
 ## A refused section is kept as read (MapDocument.terra_kept, with its derived record), and a save
 ## of the map writes those bytes back untouched in format 6: opening a newer map in this build and
-## saving it never drops its terrain (card terraform-p1-session).
+## saving it never drops its terrain.
 
 ## The entry's name, owned by MapDocumentIO (which reads this script by path, on first use).
 const ENTRY := MapDocumentIO.TERRAIN_ENTRY

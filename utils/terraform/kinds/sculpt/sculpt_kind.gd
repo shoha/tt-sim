@@ -1,5 +1,5 @@
 extends RefCounted
-## The consolidated sculpt raster (kind 9, the id phase 1 reserved for it): old sculpt strokes
+## The consolidated sculpt raster (kind 9): old sculpt strokes
 ## folded into data by TerraDerive.consolidate. A header [x0, z0, sx, sz, nx, nz, layers], the world
 ## position of its first derive sample, the grid's steps, its size in samples (at most a 64-sample
 ## tile) and 1 or 2 layers; then nx * nz height deltas, row-major, and with 2 layers as many

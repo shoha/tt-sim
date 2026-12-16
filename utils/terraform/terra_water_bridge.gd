@@ -1,24 +1,24 @@
 class_name TerraWaterBridge
 extends RefCounted
-## The water half of the bridge (card terraform-p2-bridge-water; docs/systems/terraform.md "The
+## The water half of the bridge (docs/systems/terraform.md "The
 ## bridge", water.md "Water model"): the core's derived water (TerraDerive.water_records() and
 ## falls()) turned into today's water model, MapDocument.water_bodies and pond_mask, so the game's
 ## water consumers (WaterGeometry, AuthoredWater, the wet dressing, the flow bake, the Painted water
 ## field, zones and tokens) build from the derive unchanged. Pure: no Node, safe on any thread.
 ##
-## Rivers. The derive solves each river primitive as flat reaches (card terraform-p2-bridge): its
+## Rivers. The derive solves each river primitive as flat reaches: its
 ## record holds the downstream line (0.25 m apart, already smoothed and flipped when drawn uphill)
 ## and one level per point. Every run of equal levels is one WaterBody.river at that level.
 ## Consecutive reaches share the midpoint of the segment their levels step across, where the
 ## derive's water changes level (the carve's water takes the nearer point's reach), and where a
-## step of CHUTE_MAX_M or more, or a steep one of FALL_MIN or more (card straight-falls,
-## terra_stages.h STEEP_STEP_*), puts its fall record; WaterGeometry's flush end cuts each reach
+## step of CHUTE_MAX_M or more, or a steep one of FALL_MIN or more (terra_stages.h
+## STEEP_STEP_*), puts its fall record; WaterGeometry's flush end cuts each reach
 ## there. Every body is marked WaterBody.chutes: a step of FALL_MIN up to CHUTE_MAX_M is a chute
-## the derive carves as a ramp (card terraform-p2-chutes), drawn as a riffle (WaterFalls.is_chute),
+## the derive carves as a ramp, drawn as a riffle (WaterFalls.is_chute),
 ## but a reach whose step down has a fall record is not: that step is a fall (WaterFalls.is_drop).
-## Within a reach the line keeps every LINE_STRIDE-th point (about 1 m; today's control lines are
-## 2 m apart), since WaterGeometry smooths and rasterizes the control line itself. Every point
-## has the record's half width; the depth class the nearest to the primitive's depth (ties
+## Within a reach the line keeps every LINE_STRIDE-th point (about 1 m; the document's control
+## lines are 2 m apart), since WaterGeometry smooths and rasterizes the control line itself. Every
+## point has the record's half width; the depth class the nearest to the primitive's depth (ties
 ## deeper, so the carved bed is never deeper than the class holds: WaterMeshBuilder.hold_depth).
 ## Points past the map edge become the course into the skirt: the first reach's `beyond_up` and
 ## the last reach's `beyond` (RiverExits.split_line's rule, the crossing points kept just inside
@@ -30,7 +30,7 @@ extends RefCounted
 ## Ids are a pure function of the document: rivers in document order, each one's reaches
 ## downstream, then ponds, numbered from 1, so a reload or a late joiner derives the host's ids.
 ## Caps (MapDocument.MAX_WATER_BODIES, MAX_RIVERS) are refused, never truncated: the tools check
-## them before an add (card terraform-p2-water), and bodies() returns an error past them.
+## them before an add, and bodies() returns an error past them.
 
 ## Every this-many points of a record's 0.25 m line are kept in a reach's control line.
 const LINE_STRIDE := 4
@@ -210,11 +210,11 @@ static func rasterize(
 ## az, bx, bz, r, ...]) holds water at, its dabs in order: a wet dab sets the samples it covers, a
 ## dry dab (negative r) clears the ones this pond set, so an erased bite is a hole in the mask (the
 ## derive's rule: the last dab over a point decides it).
-## Row by row (card water-data-model W1d): a capsule crosses a row in one span (it is convex), found
+## Row by row: a capsule crosses a row in one span (it is convex), found
 ## from its two end discs and its side edges, and only the two samples at each end of the span are
 ## tested against the capsule; the ones between are inside by a sample's margin. The same samples
-## as a test of every sample in the capsule's box, at about a tenth of the cost (it ran on the
-## water conversion's worker for 0.3 s and more on a 190-dab stroke, so the water landed late).
+## as a test of every sample in the capsule's box, at about a tenth of the cost (that test runs on
+## the water conversion's worker for 0.3 s and more on a 190-dab stroke, so the water lands late).
 static func rasterize_dabs(
 	data: PackedFloat32Array, doc: MapDocument, id: int, mask: PackedByteArray
 ) -> void:
