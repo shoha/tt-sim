@@ -73,7 +73,8 @@ static func slots(doc: MapDocument) -> PackedStringArray:
 
 ## The slot map of `doc` for slots `ids` (slots()) as an R8 image, or null when at most one slot is
 ## painted anywhere (`path_only` then names it; see used()). Each slot's weight is blurred as the
-## zone map's path share is, so every texel the share reaches holds a slot. Pure.
+## zone map's path share is, so every texel the share reaches holds a slot. Pure. Read by tests:
+## the whole-map form of what the live path builds from its planes.
 static func slot_image(doc: MapDocument, ids: PackedStringArray) -> Image:
 	return _slot_image_of(doc, _planes(doc, ids))
 
@@ -106,7 +107,8 @@ static func _slot_image_of(doc: MapDocument, planes: Array[PackedFloat32Array]) 
 	return Image.create_from_data(sx, sz, false, Image.FORMAT_R8, bytes)
 
 
-## The one slot painted on `doc` (index in `ids`), -1 when none is or more than one is.
+## The one slot painted on `doc` (index in `ids`), -1 when none is or more than one is. Read by
+## tests.
 static func only_slot(doc: MapDocument, ids: PackedStringArray) -> int:
 	return _only_of(_planes(doc, ids))
 

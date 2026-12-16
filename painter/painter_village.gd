@@ -125,12 +125,12 @@ func is_active() -> bool:
 	return not applied.is_empty()
 
 
-## The prop stand-ins now made ("free", "stone", "thatch").
+## The prop stand-ins now made ("free", "stone", "thatch"). Read by tests.
 func prop_materials() -> Dictionary:
 	return _props
 
 
-## The decor stand-ins now made.
+## The decor stand-ins now made. Read by tests.
 func decor_materials() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	for stand_in: ShaderMaterial in _decor.values():
@@ -138,7 +138,7 @@ func decor_materials() -> Array[ShaderMaterial]:
 	return out
 
 
-## How many surfaces are painted now: props (decor false) or decor plants (true).
+## How many surfaces are painted now: props (decor false) or decor plants (true). Read by tests.
 func painted_count(decor: bool) -> int:
 	_prune()
 	var n := 0

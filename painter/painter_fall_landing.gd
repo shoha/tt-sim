@@ -52,6 +52,7 @@ var _fall := {}
 
 
 ## How many falls the derive of `took` (TerraWaterField.take) holds (7 floats each in falls()).
+## Read by tests.
 static func falls_in(took: Dictionary) -> int:
 	var snap: Dictionary = took.get("snap", {})
 	return (snap.get("falls", PackedFloat32Array()) as PackedFloat32Array).size() / 7

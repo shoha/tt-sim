@@ -579,7 +579,7 @@ func drop_all(actors: Array) -> void:
 	PainterTreeActors.drop_all(self, actors)
 
 
-## How many trees events hold now.
+## How many trees events hold now. Read by tests.
 func held_count() -> int:
 	return _held.size()
 

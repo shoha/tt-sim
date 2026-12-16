@@ -197,6 +197,7 @@ func stats() -> Dictionary:
 
 
 ## Whether a rebuild is asked for and has not run yet (the field and the dabs may lag the map).
+## Read by tests and the net scenarios.
 func is_queued() -> bool:
 	return _queued
 
