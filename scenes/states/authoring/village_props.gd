@@ -35,11 +35,11 @@ const PICK_PAD_PX := 10.0
 const REMOVED_TOAST := "Removed %s"
 const PUT_BACK_WORDS := "Put back"
 ## The pill's text size: the body size, since the caption's 14 falls under the floor on a 720p
-## window once the interface scales down (the UI critic measured 13).
+## window once the interface scales down (it falls to 13).
 const PILL_PX := 16
 
-## False leaves every piece untouchable: the plaza and field tests of the older slices, whose
-## coordinates were chosen on bare ground, set it so a stall there does not take the press.
+## False leaves every piece untouchable: the plaza and field tests, whose
+## coordinates are chosen on bare ground, set it so a stall there does not take the press.
 static var touchable: bool = true
 
 ## The picked piece (a village and a slot name), the one under the pointer, and the held gesture.

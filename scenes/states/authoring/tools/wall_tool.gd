@@ -65,7 +65,7 @@ func prepare(controller: AuthoringController) -> void:
 
 ## The rail item (ToolDescriptor.refresh) and, on a map's first refresh (AuthoringController's
 ## install, under the loading screen), warm(): a first wall laid without opening the tool (a render
-## job, a script) or soon after it then finds its materials made (card perf-wall-river). Later
+## job, a script) or soon after it then finds its materials made. Later
 ## refreshes (after each edit) find the warm-up started and do nothing more.
 func refresh(controller: AuthoringController) -> void:
 	super.refresh(controller)
@@ -75,7 +75,7 @@ func refresh(controller: AuthoringController) -> void:
 
 ## Once per map: the first wall's masonry (on a worker) and materials (one a frame) warm up now
 ## (WallWarmup), not in the frame it lands: 32 of a 45-50 ms place frame on the 320 ft bench was
-## the materials' shaders, which every map builds again (card perf-wall-river), and the procgen
+## the materials' shaders, which every map builds again, and the procgen
 ## doors a stopped precompile left (BootPrecompile.resume). Returns the warm-up started, or null
 ## (no map, or this map's already ran).
 static func warm(controller: AuthoringController) -> WallWarmup:
@@ -86,7 +86,7 @@ static func warm(controller: AuthoringController) -> WallWarmup:
 		return null
 	walls.set_meta(WARM_META, true)
 	# The procgen structure doors a precompile stopped at this map's door left, on a worker behind
-	# the open map, not in the first wall's place frame (about 1.2 s; card perf-first-use). Not
+	# the open map, not in the first wall's place frame (about 1.2 s). Not
 	# headless (tests, tools): no frame to spare there, and no compile left running at their quit.
 	if DisplayServer.get_name() != "headless":
 		BootPrecompile.resume(controller.get_tree().root)
@@ -127,7 +127,7 @@ func connect_pane(controller: AuthoringController, pane: Control) -> void:
 	_connect_selection(controller, wall_pane)
 
 
-## The picked street's bar (card S8): the brush says which street is picked and the bar shows it;
+## The picked street's bar: the brush says which street is picked and the bar shows it;
 ## Split is one call on the brush (one history entry). The brush's mode outlives the pane, so the
 ## old connections (to a pane that is gone) are dropped first.
 func _connect_selection(controller: AuthoringController, pane: WallToolPane) -> void:

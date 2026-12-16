@@ -1,11 +1,11 @@
 class_name SkirtExits
 extends RefCounted
 
-## The nodes AuthoredTerrain hangs under its ground skirt (phase 6, P6-1): the channel patch
+## The nodes AuthoredTerrain hangs under its ground skirt: the channel patch
 ## and the water of the rivers and ponds that leave the map (RiverExitMesh builds their
 ## geometry, PondExits the ponds' part), and
 ## the SkirtBackdrop that keeps the opaque skirt's fade color and fog in step with the
-## environment. Split out of AuthoredTerrain to keep that class a readable size.
+## environment. It lives apart from AuthoredTerrain to keep that class a readable size.
 ##
 ## The channel patch draws with the skirt's own material. The ribbon draws with the shared
 ## water material (WaterGlbUtils.water_material(), the one every map's water uses, so the
@@ -83,7 +83,7 @@ static func channel_mirror(exits: Dictionary, doc: MapDocument) -> Dictionary:
 ## Moves the channel patch's columns over the boundary samples in `rect` (grid coordinates) to
 ## their current heights in `doc` (RiverExitMesh.move_column) and uploads just those columns
 ## (surface_update_vertex_region on `channel`, the patch's mesh), so during a sculpt stroke on
-## the edge the patch follows the skirt's in-place update (P6-3 follow-up: it kept the stroke's
+## the edge the patch follows the skirt's in-place update (else it would keep the stroke's
 ## start heights until the stroke's water refresh). `mirror` from channel_mirror(), updated.
 ## `width`, `fall`: the skirt's. Returns how many columns moved.
 static func update_channel_in_place(

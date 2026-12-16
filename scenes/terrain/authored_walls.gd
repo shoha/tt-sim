@@ -31,7 +31,7 @@ const MASONRY_SCALE_UP := 1.5
 ## A wall's masonry is lifted and warmed over a stepping stone's tint: its flat-shaded faces, the
 ## block shade and the dark foot average well under the palette boulders' value, and the cliff
 ## surfaces read blue-gray beside their warm rocks (judged on alpine, badlands and forest, side by
-## side with the boulders, 2026-10-27).
+## side with the boulders).
 const WALL_STONE_TINT := Color(1.2, 1.2, 1.17)
 ## The cold biomes' basalt cliff is near black and blue; their boulders are olive gray. The
 ## badlands' sandstone reads pink beside their golden boulders.

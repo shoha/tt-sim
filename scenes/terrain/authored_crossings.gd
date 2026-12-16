@@ -42,7 +42,7 @@ const DEFAULT_STONE_SURFACE := "cliff"
 ## Wood albedo tint by the style biome's climate (PaletteLibrary biome "climate"): sun-bleached
 ## (paler and less orange: the tint lifts blue more than red) in dry country, silvered in the
 ## cold, warm oak elsewhere. Judged on red badlands sand, where the untinted planks read as the
-## ground's own orange (P4b-1 renders).
+## ground's own orange.
 const WOOD_TINTS := {
 	"temperate": Color(1.0, 0.97, 0.92),
 	"cold": Color(0.9, 0.95, 1.08),
@@ -54,10 +54,10 @@ const DEFAULT_WOOD_TINT := Color(1.0, 0.97, 0.92)
 const STONE_TINT := Color(1.0, 0.99, 0.96)
 ## Per rock surface, a tint that brings a stepping stone near the palette boulders beside it:
 ## the cold biomes' basalt cliff is near black, their boulders light gray, and dark slabs read
-## as holes in the water (P4b-3 judgment set, alpine and boreal).
+## as holes in the water (alpine and boreal).
 const STONE_SURFACE_TINTS := {"cliff_basalt": Color(1.6, 1.58, 1.5)}
 ## Stones sample their rock this many times its tile size: the cliff textures are strata, and
-## at their own scale a stone's top showed three or four stripes and read as a cut log.
+## at their own scale a stone's top shows three or four stripes and reads as a cut log.
 const STONE_TILE_SCALE := 1.4
 ## Wood roughness is the texture's ORM; this scales its normal map (a board's grain, gentle).
 const WOOD_NORMAL_SCALE := 0.6
@@ -65,9 +65,9 @@ const STONE_NORMAL_SCALE := 0.8
 ## Stepping stones in a damp climate grow moss on their tops, like the palette's boulders
 ## there: facets that face up take the palette's `moss` surface, decided per facet in patches
 ## (moss_split), the way treecube's rocks give each face rock or moss. How much moss by the
-## style biome's climate; dry country's stones stay bare. (P4b-2 tinted the rock's vertex
-## colors instead; 8-bit colors can only darken, so the tops read dull olive beside the
-## boulders' bright moss, P4b-3.)
+## style biome's climate; dry country's stones stay bare. (Tinting the rock's vertex colors
+## instead cannot do it: 8-bit colors can only darken, so the tops would read dull olive beside
+## the boulders' bright moss.)
 const MOSS_SURFACE := "moss"
 const MOSS_AMOUNTS := {"temperate": 0.6, "cold": 0.45}
 const MOSS_TINT := Color(1.0, 1.0, 1.0)
@@ -77,7 +77,7 @@ const MOSS_FIELD_FREQ := Vector4(5.3, 3.1, 4.7, 2.3)
 const MOSS_FIELD_REACH := 1.1
 ## Steeper facets (the shoulder at the waterline, the wet root) never take moss.
 const MOSS_MIN_UP := 0.6
-## A stone arch's deck slab (P4d-1): the first of these among the style biome's path_surfaces,
+## A stone arch's deck slab: the first of these among the style biome's path_surfaces,
 ## in the biome's own order (every shipped biome has one); a style without one, or no style,
 ## takes DEFAULT_PAVING_SURFACE when the palette has it, else the stone material.
 const PAVING_SURFACES: Array[String] = [
@@ -98,7 +98,7 @@ const SANDSTONE_CLIFF_SURFACE := "cliff_sandstone"
 const GRAVEL_TINT := Color(0.9, 0.88, 0.84)
 ## Per gravel surface, a tint over GRAVEL_TINT's place: the sandstone gravel at full tint is
 ## the badlands sand's own orange (the landings vanish on it) and a red-orange splat on the
-## savanna's yellow grass (P4d-4 judgment set); darker and duller it reads as trodden ground
+## savanna's yellow grass; darker and duller it reads as trodden ground
 ## on both.
 const GRAVEL_SURFACE_TINTS := {"gravel_sandstone": Color(0.76, 0.7, 0.64)}
 const GRAVEL_TILE_SCALE := 1.0
@@ -165,8 +165,7 @@ static func of_map(root: Node3D) -> AuthoredCrossings:
 
 ## Makes the wood, stone, paving and gravel materials of every style in `styles` (biome ids;
 ## none: the defaults) now, their textures bound and their shaders built, so the first
-## crossing of a style costs its geometry alone (the Bridge tool warms them as it opens,
-## P4b-2).
+## crossing of a style costs its geometry alone (the Bridge tool warms them as it opens).
 func warm_materials(styles: PackedStringArray) -> void:
 	var all := styles.duplicate()
 	if all.is_empty():
@@ -220,8 +219,8 @@ func refresh(doc: MapDocument) -> void:
 	var planned_keys: Dictionary = plan.keys
 	var changed := false
 	# The deck field changes only with a deck: re-rasterized when a deck left or was rebuilt,
-	# a new deck added onto it, untouched when only fords and stones changed (it was about 3
-	# ms of a placement's swap on a map with five crossings).
+	# a new deck added onto it, untouched when only fords and stones changed (a full redraw is
+	# about 3 ms of a placement's swap on a map with five crossings).
 	var decks_redrawn := false
 	var decks_added: Array[Crossing] = []
 	for child in get_children():
@@ -429,7 +428,7 @@ static func moss_split(arrays: Array, amount: float) -> Array:
 	var rock := PackedInt32Array()
 	var moss := PackedInt32Array()
 	# is_moss() inline (the same arithmetic), and no facet center for a facet too steep for moss:
-	# this walk was most of an arch's node swap (P4d follow-up).
+	# the walk is most of an arch's node swap.
 	var uv_count := uvs.size()
 	var f := MOSS_FIELD_FREQ
 	var threshold := 1.45 - amount

@@ -1,7 +1,7 @@
 class_name MillMotion
 extends Node3D
 
-## A windmill's cap pivot (topic range_look, 2026-10-30; wind_c, 2026-10-30): this node stands at
+## A windmill's cap pivot: this node stands at
 ## the tower's center and carries the cap meshes; its child `wheel` stands at the hub and carries
 ## the sails. The cap turns to face into the global wind (the Wind autoload), clamped to a cone of
 ## 50 degrees about WIND_FROM, and the wheel turns about the axis from the center to the hub at a
@@ -10,7 +10,7 @@ extends Node3D
 ## parts.
 ##
 ## The cone: the weather's own direction would put the sails edge-on to the default camera, where
-## they vanish (the first render round, 2026-10-30), so the cap follows the wind only within
+## they vanish, so the cap follows the wind only within
 ## StructureWind.MILL_CONE_RAD of WIND_FROM. The yaw and the speed ease toward the wind with a time
 ## constant of StructureWind.EASE_SECONDS, so a change of weather never pops. The player's wind
 ## motion scale (Wind.motion_scale(), 0 under the operating system's reduce-animation setting)

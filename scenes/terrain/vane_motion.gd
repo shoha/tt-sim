@@ -1,7 +1,7 @@
 class_name VaneMotion
 extends Node3D
 
-## A weathervane's pivot (topic wind_c, 2026-10-30): this node stands at the vane's pole and
+## A weathervane's pivot: this node stands at the vane's pole and
 ## carries the shaft, arrow and tail meshes (StructureVane cuts them out;
 ## AuthoredStructures.vane_node builds this). The arrow turns to point into the global wind (the
 ## Wind autoload), as a damped spring: a change of wind direction overshoots a little and settles,

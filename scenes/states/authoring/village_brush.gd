@@ -29,7 +29,7 @@ extends BrushMode
 ## the ghost and its hint always name the same village. Once picked it stays until the author
 ## picks again.
 ##
-## Fields (topic fields, villages.md section 11). With the pane's "Field" picked (`lay_field`), a
+## Fields (villages.md section 11). With the pane's "Field" picked (`lay_field`), a
 ## press on bare ground lays a field of `field_kind` (or the village's default kind,
 ## VillageFields.kind_for) instead of a plaza, through SettlementEditor.add_field. A field is
 ## picked, sized and removed exactly as a plaza: the pick names its disc list (`selected_group`,
@@ -49,7 +49,7 @@ const GESTURE_PICK := &"pick"
 const GESTURE_MOVE := &"move"
 
 ## The pixels a rim grab reaches each side of the edge, and round a handle dot (the dots are the
-## S6 target, 44 px across).
+## UI_TASTE S6 target, 44 px across).
 const RIM_PX := 12.0
 const HANDLE_HIT_PX := 22.0
 ## The pixels a pointer reaches past a piece's drawn radius (a barrel is small on screen).
@@ -728,7 +728,7 @@ func step(brush: BrushTool, steps: int) -> void:
 ## The picked piece clears the bush it stands in, stems and all (VillageFurnishings.cut_radius),
 ## at its standing place or, while carried, at the place it would go. None while no piece is
 ## picked. The cut, not the brush window, keeps the piece clear while the pointer is on its
-## buttons: a window held open there stripped the leaves round the piece and left bare stems.
+## buttons: a window held open there would strip the leaves round the piece and leave bare stems.
 func fade_cut(brush: BrushTool) -> Vector4:
 	if brush.editor == null or not props.has_picked():
 		return Vector4.ZERO

@@ -1,8 +1,8 @@
 class_name FireField
 extends Node3D
 
-## The persistent ground fire of a map document, drawn (MapDocument.fire_mask; design:
-## docs/plans/2026-10-11-fire-features/design.md section 4). One per map with a document, a
+## The persistent ground fire of a map document, drawn (MapDocument.fire_mask;
+## docs/systems/fire.md "Model"). One per map with a document, a
 ## child of the map root (MapSourceLoader adds it), so its frame is the document's. It owns
 ## placement, chunks and the budget; FireLook owns the meshes, the materials and the fire book.
 ##
@@ -27,13 +27,13 @@ extends Node3D
 ## the clump range), shrunk and widened so they merge into one mass. Each plan is emitted
 ## shuffled (ordered by its points' seeds), so any prefix of it is an even thinning.
 ##
-## A base fire unifies the flames (the user's 2026-10-16 verdict): the flames' heat raster
+## A base fire unifies the flames: the flames' heat raster
 ## (HEAT_STEP_M) sums each planned flame's height under a soft kernel, re-splatted around the
 ## region a refresh re-plans. The ground burns as a bed on that summed heat
 ## (fire_glow.gdshaderinc), and each drawn flame carries the heat at its foot, so a fire on a hot,
 ## merged bed takes its shape jitter whole, shifts its color bands and keeps its core's bloom by
 ## day (fire_flames.gdshader): a crowded clump reads as one hotter body. A second raster on
-## the same grid, the feet's pools (POOL_REACH, round 4), marks where flames stand, so the
+## the same grid, the feet's pools (POOL_REACH), marks where flames stand, so the
 ## ground glows under every foot and stays dark crust between. The rasters come
 ## from the whole plans (not the budget's prefix), so thinning does not dim the bed. A peer
 ## that refreshed stroke by stroke and one that rebuilt hold the same plans and the same raster
@@ -53,7 +53,7 @@ extends Node3D
 ## first fire (request_book), polls its threaded load each frame until it is bound, and is
 ## counted while it is in the tree, so the last field to leave lets the book go.
 ##
-## Lights, smoke and sound (look card F4b-1, cards F7 and F7b): each re-planned block's flames are
+## Lights, smoke and sound: each re-planned block's flames are
 ## summed on the clusters' grid (FireClusters.cells_of, kept per block), and every refresh finds
 ## the hot spots from those sums: FireLights stands up to four warm lights over the largest burning
 ## clusters (shown only while the sun is low), FireFieldSmoke raises a leaning plume from the smoke
@@ -61,11 +61,10 @@ extends Node3D
 ## the two strongest clusters near the view. All three are children, made with the first fire and
 ## freed with the map; their per-frame work is the lights' flicker and the sound's fades (the smoke
 ## moves in its shader). The field is in GROUP, so the drag ruler finds the document's fire under
-## a drop (DragRuler.in_fire, through mask_at, card F7a). The ground's fire term reads everything
-## of it that does not change with time from the sim bake (FireNoiseBake, cards F4b-4 and
-## ground-cost), also a child, made with the first fire mask and bound once drawn; each refresh
-## redraws it over the region it re-planned, and the field's leaving the tree lets the ground go
-## of it.
+## a drop (DragRuler.in_fire, through mask_at). The ground's fire term reads everything
+## of it that does not change with time from the sim bake (FireNoiseBake), also a child, made
+## with the first fire mask and bound once drawn; each refresh redraws it over the region it
+## re-planned, and the field's leaving the tree lets the ground go of it.
 ##
 ## A refresh's pure half (FirePlanJob: the re-plan, the cluster sums, the rasters) runs on a
 ## WorkerThreadPool task with `use_worker` (the authoring and play-time editors set it, as they
@@ -112,8 +111,8 @@ const WIDTH_SHARE := Vector2(0.35, 0.75)
 const BLAZE_WIDTH_FROM := 0.55
 ## The clump noise: its cell, how it scales a flame, below what value a flame point drops (at
 ## the flames band's start and end), and below what a blaze point does.
-## (Round 4: 3 m clumps of small flames over the whole burn shimmered like wallpaper at the home
-## zoom; fewer, larger clumps with wider gaps read as separate fires.)
+## (3 m clumps of small flames over the whole burn shimmer like wallpaper at the home zoom;
+## fewer, larger clumps with wider gaps read as separate fires.)
 const CLUMP_CELL_M := 4.2
 ## The clump noise's warp: the broad noise's cell and how far (meters) it moves a point; and
 ## the turns of its two octaves' lattices off the map's axes (CLUMP_TURN, radians), each held
@@ -140,15 +139,15 @@ const LICK_SCALE := Vector2(0.45, 0.7)
 ## zoom 8).
 const SPARK_EVERY := 6
 const SPARK_SIZE_M := 0.16
-## The flames' heat raster (the ground's bed, fire_glow.gdshaderinc; the user's 2026-10-16
-## verdict: a base fire unifies the flames): a texel every HEAT_STEP_M from the document's first
+## The flames' heat raster (the ground's bed, fire_glow.gdshaderinc; a base fire unifies the
+## flames): a texel every HEAT_STEP_M from the document's first
 ## sample; each flame adds its height (meters) times a soft kernel reaching HEAT_REACH.x plus
 ## HEAT_REACH.y of its width, so a clump sums to a hot plateau and a lone flame to a dim pool; a
 ## texel's sum over HEAT_FULL_M is the bed's temperature (0..1).
 const HEAT_STEP_M := 0.5
 const HEAT_FULL_M := 4.5
 const HEAT_REACH := Vector2(1.0, 1.0)
-## The feet's pools, a second raster on the same grid (round 4: where the ground glows under the
+## The feet's pools, a second raster on the same grid (where the ground glows under the
 ## flames, so every flame's foot stands in glow whatever its size): each flame adds 1 under a
 ## narrow kernel reaching POOL_REACH.x plus POOL_REACH.y of its width (a pool of light about
 ## twice a fire's width); uploaded clamped to 1.

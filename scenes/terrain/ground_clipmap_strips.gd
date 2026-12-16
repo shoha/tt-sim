@@ -1,7 +1,7 @@
 class_name GroundClipmapStrips
 extends RefCounted
 
-## The ground clipmap's strip viewports (split from GroundClipmap, card clipmap4): a column and a
+## The ground clipmap's strip viewports (GroundClipmap's bake): a column and a
 ## row viewport per bake pass, each TILE_PX by GroundClipmapPlan.PART_TILES tiles, holding a copy
 ## of every chunk mesh on a copy of the map's ground material with the bake shader
 ## (authored_ground_bake*.gdshader, the ground include with GROUND_BAKE_OUT; pass 0 lit albedo and
@@ -166,7 +166,7 @@ func gpu_ms(kind: int) -> float:
 ## compiles a large shader and four in one frame froze the warm-up's bar for 1.2 s. The
 ## first-launch graphics warm-up adds them, so the pipelines compile there: a level's first strip
 ## draw, a third of a second after the painted look landed, compiled them in one frame of 0.7 to
-## 1.2 s on a cold driver cache, after the loading cover had lifted (card painter-level-entry).
+## 1.2 s on a cold driver cache, after the loading cover had lifted.
 ## Pixels: none of a map's (their own worlds, freed with the warm-up).
 static func warm_viewports() -> Array[SubViewport]:
 	var mesh := ArrayMesh.new()

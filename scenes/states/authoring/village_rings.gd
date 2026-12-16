@@ -26,8 +26,8 @@ const GHOST_FILL_ALPHA := 0.2
 const PREVIEW_FILL_ALPHA := 0.24
 ## A disc the author carries or aims is a warm wash, not the paving's own gray: the kit's paving
 ## color is pulled this far toward WASH_TINT (warm paper gold), so a faint fill lights the grass
-## instead of turning it chalky olive (plazamove critic: the gray-khaki haze over bright grass,
-## blue doubling while red and green stayed).
+## instead of turning it chalky olive (a gray-khaki haze over bright grass, blue doubling while
+## red and green stayed).
 const WASH_TINT := WallBrush.READOUT_COLOR
 const WASH_PULL := 0.7
 ## A refused place is washed in the one erase salmon at this alpha (the ring is the erase ring's
@@ -39,7 +39,7 @@ const PIECE_FADE := 0.35
 const DOT_INK_PX := 2.5
 ## Line weights (times the brush cursor's widths) and handle dot radii, in pixels. The ghost and a
 ## calm ring take the brush ring's full stroke (an ink outline under the tint): at 0.55 and 0.9 with
-## the ink thinned they were a pale 1-2 px hairline, about 1.2:1 over bright grass (fields round 4).
+## the ink thinned they are a pale 1-2 px hairline, about 1.2:1 over bright grass.
 const WEIGHT_GHOST := 1.0
 const WEIGHT_CALM := 1.0
 const WEIGHT_PICKED := 1.35

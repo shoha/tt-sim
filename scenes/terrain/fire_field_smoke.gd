@@ -1,25 +1,23 @@
 class_name FireFieldSmoke
 extends MultiMeshInstance3D
 
-## The persistent fire's smoke (FireField; design section 4 "Smoke"): one tall leaning plume over
-## each of up to MOST sites among the largest blaze clusters (FireClusters.smoke). Each column is
-## one quad (PER_SITE instance) standing on its source and turning about the world's up axis to
-## face the camera, drawn by shaders/fire_smoke_book.gdshader from the smoke book (FireSmokeBook,
+## The persistent fire's smoke (FireField; docs/systems/fire.md "The smoke"): one tall
+## leaning plume over each of up to MOST sites among the largest blaze clusters
+## (FireClusters.smoke). Each column is one quad (PER_SITE instance) standing on its source and
+## turning about the world's up axis to face the camera, drawn by
+## shaders/fire_smoke_book.gdshader from the smoke book (FireSmokeBook,
 ## assets/fire/fire_smoke_book.res): a closed loop of held frames of the whole column's
-## silhouette per seed, baked once offline from the plume the game used to work out per pixel
-## (round 6 of the reference fit; git history holds that shader, fire_field_smoke.gdshader, and
-## the structures earlier rounds tried). The draw cross-fades the loop's frames on the column's
-## own clock (a lobe climbs in about LIFE_S), from inside the tallest flame to about four flame
-## heights, leaning down the global wind (further in a storm and as each gust front passes; down
-## the map's own wind with the motion scale at 0, wind.md phase f), and tones them live by the
-## sun and the night.
+## silhouette per seed, baked once offline from a per-pixel plume model. The draw cross-fades
+## the loop's frames on the column's own clock (a lobe climbs in about LIFE_S), from inside the
+## tallest flame to about four flame heights, leaning down the global wind (further in a storm
+## and as each gust front passes; down the map's own wind with the motion scale at 0, wind.md
+## phase f), and tones them live by the sun and the night.
 ##
-## The look is card look-smoke's "careful" (owner, 2026-12-01: "Careful: make it the smoke"; the
-## options it was picked from, a re-tuned "today" and a "pall" cloud bank, are in git history):
-## neighboring clusters within MERGE_M fold into one column, each column is born BORN_AT of its
-## cluster's tallest blaze flame (FireClusters' "peak") up inside that flame rather than over the
-## hot spot's centroid, and the shader draws an opaque narrow foot, rows of lobes of uneven size,
-## luminous white by day and lobed fire-lit undersides under a lavender body at night.
+## The look: neighboring clusters within MERGE_M fold into one column, each column is born
+## BORN_AT of its cluster's tallest blaze flame (FireClusters' "peak") up inside that flame
+## rather than over the hot spot's centroid, and the shader draws an opaque narrow foot, rows of
+## lobes of uneven size, luminous white by day and lobed fire-lit undersides under a lavender
+## body at night.
 ##
 ## A column's size is its site's: the unit (column_unit) is the cluster's tallest flame, scaled
 ## down for a smaller cluster and up to GROW times for a merged site, so the biggest fire is the
@@ -34,8 +32,8 @@ extends MultiMeshInstance3D
 
 const NODE_NAME := "FireSmoke"
 const SHADER := preload("res://shaders/fire_smoke_book.gdshader")
-## Instances a column (the whole column is one quad since round 4: rounds 1-3's separate billow
-## quads read as crowns, a haze, then a chain of discs) and the column's clock: a lobe climbs it
+## Instances a column (the whole column is one quad: separate billow quads read as crowns, a
+## haze, or a chain of discs) and the column's clock: a lobe climbs it
 ## in about LIFE_S seconds (each column's own within LIFE_VARY of it).
 const PER_SITE := 1
 const LIFE_S := 11.0

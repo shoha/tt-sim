@@ -11,7 +11,7 @@ extends Node3D
 ## vertex to its height and normal from the derive's tiles, held in two Texture2DArrays with a
 ## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 66 x 66 RGBAF: H2, then the level
 ## of the water that carved the sample and the ground before the carve, which the painted ground's
-## gorge walls read, card river-walls) and the rule fields the chunks carried in UV2 (kind 5,
+## gorge walls read) and the rule fields the chunks carried in UV2 (kind 5,
 ## 34 x 34 RGF on the document grid).
 ##
 ## A landing (TerraBridge.heights_only: a held frame or a settle) re-uploads only the layers of the
@@ -32,7 +32,7 @@ extends Node3D
 signal shade_changed(rect: Rect2i, derive: TerraDeriveFace)
 ## A pouring fall's carve reveal began (reveal() with gr_on true: `xz` its record, `r` its region)
 ## or ended (`on` false). PainterGroundField lights the unrevealed ground from its form before the
-## carve (card river-snap3).
+## carve.
 signal pour_changed(on: bool, xz: Vector2, r: float)
 
 const NAME := "GroundGrid"
@@ -44,7 +44,7 @@ const APRON := TILE + 2
 const FIELDS_APRON := TILE / 2 + 2
 const KIND_HEIGHTS := 4
 const KIND_FIELDS := 5
-## The wet dressing per tile (34 x 34 RGBA8, document grid; live water, card water-tiles-build).
+## The wet dressing per tile (34 x 34 RGBA8, document grid; live water).
 const KIND_WET := 6
 ## The held shore's tap offset in samples (held_shore): sqrt(2 / 3), the 3 x 3 box's deviation.
 const SHORE_TAP := 0.816
@@ -233,8 +233,7 @@ func wet_tiles() -> bool:
 ## per document sample, `sx` by `sz`) read bilinearly at four taps (+-SHORE_TAP, +-SHORE_TAP)
 ## samples about the continuous sample `s` (centers at integers), averaged. The taps have the
 ## variance of the zone map's 3 x 3 box (GroundZoneMaps.zone_region, ZONE_BLUR 1), so the held
-## sand lands where the finished sand will and the zone rebuild after the release moves no edge
-## (card water-ring).
+## sand lands where the finished sand will and the zone rebuild after the release moves no edge.
 static func held_shore(wet: PackedByteArray, sx: int, sz: int, s: Vector2) -> float:
 	var sum := 0.0
 	for k in 4:
@@ -314,7 +313,7 @@ func relief_lows() -> Vector2:
 ## wet_reach, their shoulders count in neither). How far the second sits above the first says
 ## whether the dry land is a valley (the typical ground well above its floor) or a flat meadow
 ## beside a raised landform (the median on the floor). A painted river never makes a flat meadow a
-## valley (card valley-air-calm round 4: a carved bed armed the full air for the next raised hill).
+## valley (a carved bed would arm the full air for the next raised hill).
 ## Vector2.ZERO for no dry tiles. Pure.
 static func air_lows(
 	ranges: PackedVector2Array, tiles: PackedInt32Array, wet: PackedByteArray
@@ -459,7 +458,7 @@ func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: TerraDeriveFace) -> in
 	return layers
 
 
-## A landing's shade texels (card terraform-p3-held): the derive's SHD changed over document rect
+## A landing's shade texels: the derive's SHD changed over document rect
 ## `rect`; the painted ground's shade field copies them now (PainterGroundField, connected to
 ## shade_changed), while `derive` is free to read.
 func shade(rect: Rect2i, derive: TerraDeriveFace) -> void:

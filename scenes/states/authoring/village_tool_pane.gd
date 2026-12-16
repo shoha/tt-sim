@@ -13,7 +13,7 @@ extends VBoxContainer
 ## teaches the rest. No state beyond what show_state was last given: the document is the truth
 ## (VillagePlazas.state_of). Built in code; every interactive Control is named.
 ##
-## Fields (topic fields): one "Lay out" row of four picture tiles says what a press on bare ground
+## Fields: one "Lay out" row of four picture tiles says what a press on bare ground
 ## lays: Plaza (the village's own plaza vignette, VillageSwatch.kit_texture) or a field of one
 ## kind, Crops, Orchard or Garden (VillageSwatch.field_texture). It is the most used row, so it
 ## stands above the character, in the pane's largest tiles, and the character row is compact. A
@@ -22,7 +22,7 @@ extends VBoxContainer
 ## no fields at all). The hint line under the header says the gesture for what is picked. The size
 ## row and Remove serve a picked field as they serve a plaza (VillageFields.with_fields).
 ##
-## Boundary (topic bounds): one row of five text tiles under the character tiles, Auto (the
+## Boundary: one row of five text tiles under the character tiles, Auto (the
 ## character's own pick, the default; the caption line says what it gives: "Auto: hedge"), None,
 ## Hedge, Low wall or Wall. It is the picked village's own (Settlement.boundary_manual); Auto
 ## gives back what the kit draws.
@@ -77,7 +77,7 @@ const FIELD_PICK_NOTE := "Click a field on the board to size or remove it."
 const LAY_PLAZA_TIP := "A click on the ground beside the street opens a plaza"
 const NO_FIELDS_TIP := "%s keeps no fields"
 const REMOVE_FIELD_TIP := "Remove the picked field and its paint (Delete)"
-## The Lay out tiles are the pane's largest (round 4: the most used row was the smallest); the
+## The Lay out tiles are the pane's largest (the most used row is the biggest); the
 ## character row below them is compact, a small picture above each name.
 const KIND_TILE_SIZE := Vector2(76, 92)
 const KIND_THUMB_PX := 54
@@ -127,7 +127,7 @@ var size_row: HBoxContainer
 var size_slider: HSlider
 var size_value: Label
 var remove_button: Button
-## The picked piece's name and buttons, and the village's Put back (topic villages4).
+## The picked piece's name and buttons, and the village's Put back.
 var furnish_box: VillageFurnishBox
 
 var _palette_root: String = PaletteLibrary.DEFAULT_ROOT

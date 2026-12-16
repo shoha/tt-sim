@@ -1,10 +1,10 @@
 class_name StructureWarmup
 extends Node
 
-## Pays the first-use costs of a building before the first one is put down (hitches2 and hitches3,
-## docs/PERFORMANCE.md "Build hitches, round 2" and "round 3"): opening the Structure or Village
-## tool starts it, so a cold first place no longer parses the decor GLBs (about 70 ms), decodes the
-## baked masonry (about 55 ms) and compiles each structure shader in the frame it lands.
+## Pays the first-use costs of a building before the first one is put down (docs/PERFORMANCE.md
+## "Build hitches, round 2" and "round 3"): opening the Structure or Village tool starts it, so a
+## cold first place does not parse the decor GLBs (about 70 ms), decode the baked masonry (about
+## 55 ms) and compile each structure shader in the frame it lands.
 ##
 ## Model. One node under the map's AuthoredStructures, made once per map (warm() is idempotent). A
 ## worker task (never waited on from inside the pool) parses the decor library
@@ -13,14 +13,14 @@ extends Node
 ## order (the surfaces a first building draws first): MAKE, one material through AuthoredStructures'
 ## own cache (so an install takes the same objects) and its RID (the shader compiles here, 6 to 30
 ## ms), and DRAW, that material drawn once, invisibly, through a PipelineWarmer (its pipelines
-## compile in that frame's render, about 20 ms more). The two never share a frame: round 2 made and
-## drew one a frame, 45 to 50 ms (and read its mesh back from the GPU each time through
-## ArrayMesh.duplicate, about 5 ms). Per frame it takes units until BUDGET_MS of its own time has
-## gone, a DRAW ending the frame; and it takes none in a frame that follows a slow one (over
-## IDLE_FRAME_MS, at most MAX_WAIT_FRAMES in a row), so the compiles spread over idle frames instead
-## of stacking on a stroke. Closing the tool pauses it (pause()); opening it again resumes where it
-## stopped. Nothing it makes changes what a build looks like: the materials are the ones an install
-## would make, made earlier.
+## compile in that frame's render, about 20 ms more). The two never share a frame: making and
+## drawing one in a frame costs 45 to 50 ms (and reading its mesh back from the GPU each time
+## through ArrayMesh.duplicate, about 5 ms). Per frame it takes units until BUDGET_MS of its own
+## time has gone, a DRAW ending the frame; and it takes none in a frame that follows a slow one
+## (over IDLE_FRAME_MS, at most MAX_WAIT_FRAMES in a row), so the compiles spread over idle
+## frames instead of stacking on a stroke. Closing the tool pauses it (pause()); opening it
+## again resumes where it stopped. Nothing it makes changes what a build looks like: the
+## materials are the ones an install would make, made earlier.
 ##
 ## The first-launch graphics warm-up (GraphicsWarmupScreen) takes the heavy part of this off the
 ## tool open: warmup_samples() hands it one triangle per structure shader, on the layout of a
@@ -128,7 +128,7 @@ static func warm(
 ## Starts the library maps a MAKE unit would bake in its own frame on the prebake lane, behind any
 ## map a load waits for (SurfaceStore.PRIORITY_AHEAD): the planks of `boards:wall`
 ## (StructureMaterials._timber), whose three maps baked in that unit, a 267 ms frame of the tool's
-## first open in a fresh user folder (card structopen). An authoring open calls it as it begins;
+## first open in a fresh user folder. An authoring open calls it as it begins;
 ## maps already baked or queued are left alone.
 static func prebake_surfaces() -> void:
 	SurfaceStore.prebake(

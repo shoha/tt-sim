@@ -22,7 +22,7 @@ extends Node3D
 ## many shapes: Jolt rebuilds a body's compound shape on every shape change, which made four tile
 ## updates in a 49-tile body cost twice as much as in four bodies.
 ##
-## The worker build (card terraform-p3-followers). A held core stroke's release refills its tiles
+## The worker build. A held core stroke's release refills its tiles
 ## through flush_async(): a worker cuts the marked tiles' heights from a snapshot of the document's
 ## (the derive's ground, which TerraBridge.land_held has just written), and the tiles land on later
 ## frames within LAND_BUDGET_USEC, each tile's old shape kept, and answering rays, until its new

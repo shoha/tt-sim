@@ -18,9 +18,9 @@ extends RefCounted
 ## water edit; the record puts the refresh in the undo too.
 ##
 ## With the core off, every edit (place, add, reroll, split_street, remove) is a press
-## (GroundPresses, card noblock4): while a water edit or a sculpt's spread ground is still landing,
-## it waits and runs on the first frame after, exactly as finishing that work first and pressing
-## then would, so no Wall press waits on the main thread. With the core on it never waited.
+## (GroundPresses): while a water edit or a sculpt's spread ground is still landing, it waits and
+## runs on the first frame after, exactly as finishing that work first and pressing then would, so
+## no Wall press waits on the main thread. With the core on it never waits.
 
 ## What place() and add() return for a press that waits for the ground: not an id yet, not a
 ## refusal (as StructureEditor.QUEUED).
@@ -149,10 +149,9 @@ func plan(
 	if problem != "":
 		last_refusal = _refusal_for(wall)
 		return null
-	# A street drawn closer to another than their houses reach would put houses through houses
-	# (card painter-roof-round4): a new one is nudged clear (StreetCrowding.nudge, card
-	# painter-roof-round5), or refused with the reason; an extension of a street is refused, since
-	# nudging it would move the part already laid.
+	# A street drawn closer to another than their houses reach would put houses through houses: a
+	# new one is nudged clear (StreetCrowding.nudge), or refused with the reason; an extension of
+	# a street is refused, since nudging it would move the part already laid.
 	if wall.is_row() and target != null and StreetCrowding.crowded_by(doc, wall) >= 0:
 		last_refusal = REFUSED_CROWDED
 		return null
