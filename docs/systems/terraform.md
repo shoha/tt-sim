@@ -41,8 +41,12 @@
   carries the first-strokes lines with only the keys that work. A village's paving is still
   refused at the press (`SettlementPaint.lay` returns 0): the Villages tab stays, since its
   plazas and fields work.
-- The document-editing branches behind `TerraEditor.active()` (`WaterEditor`, `HeightStroke`,
-  `SurfaceStroke` writes) are unreachable from a tool press; their code stays until it is removed.
+- Sculpt, Paint, Path, a village's paving and a wall's pad have one route, the core's: they write
+  no height or surface array of the document themselves. `WaterEditor`'s document branch (with
+  `HeightStroke.lower_to`) is unreachable from a tool press and stays until it is removed; the
+  live-edit codec's "height" and "surface" ops have no producer left. A test that edits a map
+  without a section sets `TerraEditor.sectionless_edits_for_tests`; tests that need the ground
+  tools build their map with `TerraRig.over` (a flat document given a section).
 - New map needs the core: the New map card refuses Generate with `NewMapCard.NO_CORE` while the
   library is missing. The biome designer's proving ground is still built
   without a section (`ProvingGround.build`, `StartingLandform`) and edits no ground.

@@ -223,7 +223,7 @@ surroundings with the trampled broad edge, show in the Paint tool, and reach eve
 - **Resize and remove take the plaza's paving back** (villagetool). A plaza's paving is the one disc stroke
   `from == to == at`, radius 1.12 times the plaza's, that `add_plaza` appended to `Settlement.ground`
   (`VillagePlazas.stroke_index` finds it). `resize_plaza(id, index, radius)` takes that stroke back
-  (`SettlementPaint.unlay` of the one stroke, `SettlementUnpaint` as for Clear), lays the new disc and forgets
+  (`SettlementPaint.unlay` of the one stroke, as for Clear), lays the new disc and forgets
   the old stroke in the record, all in one history group: one Ctrl+Z, one `surface` op plus one `settlements`
   op per peer entry. `remove_plaza` takes the stroke back with the plaza (it used to leave the paving until the
   next re-dress). A plaza with no listed stroke (paving off, or refused for wet or steep ground) changes the
