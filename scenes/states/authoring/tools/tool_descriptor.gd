@@ -68,6 +68,9 @@ var hub: StringName = &""
 ## runs), "tip": String, optionally "shape": int (Water's River and Pond are two tabs of the one
 ## tool, told apart by the brush's shape)}. Empty for a tool without tabs.
 var tabs: Array[Dictionary] = []
+## A tool that edits the ground or the water (Sculpt, Paint, Path, Water): unavailable, with the
+## map's reason as its tooltip, on a map whose ground and water are fixed (ground_editable).
+var edits_ground: bool = false
 
 
 ## Whether the tool exists in `context` (AUTHORING or PLAY).
@@ -97,9 +100,11 @@ func rail_tip() -> String:
 	return head if summary == "" else "%s\n%s" % [head, summary]
 
 
-## The tooltip while the open map cannot take the tool: why, else the usual tip (never empty).
-func rail_tip_for(available: bool) -> String:
-	return rail_tip() if available or unavailable_tooltip == "" else unavailable_tooltip
+## The tooltip while the open map cannot take the tool: why (`why`, else unavailable_tooltip),
+## else the usual tip (never empty).
+func rail_tip_for(available: bool, why: String = "") -> String:
+	var reason := why if why != "" else unavailable_tooltip
+	return rail_tip() if available or reason == "" else reason
 
 
 ## The tool's entry in DrawerContainer.rail_items; in the authoring rail (`authoring`) the entry
@@ -157,6 +162,24 @@ func works_on(_editor: AuthoringEditor) -> bool:
 	return true
 
 
+## Why the map `editor` edits cannot take the tool, for the rail tooltip and a refused pick's
+## toast: a map whose ground and water are fixed says so (TerraEditor.fixed_reason) for a tool
+## that edits them (edits_ground), else unavailable_tooltip.
+func unavailable_reason(editor: AuthoringEditor) -> String:
+	if edits_ground and editor != null and editor.terra != null:
+		var why := editor.terra.fixed_reason()
+		if why != "":
+			return why
+	return unavailable_tooltip
+
+
+## Whether the ground and water of the map `editor` edits can be edited at all: false on a map
+## saved without a terrain section (TerraEditor.fixed_reason). The works_on() of every tool that
+## edits them (edits_ground) asks it.
+static func ground_editable(editor: AuthoringEditor) -> bool:
+	return editor.terra == null or editor.terra.fixed_reason() == ""
+
+
 ## Whether the brush has what it needs once switched to this tool; false switches it but
 ## leaves it put down. Default: always.
 func armed(_controller: AuthoringController) -> bool:
@@ -169,9 +192,11 @@ func prepare(_controller: AuthoringController) -> void:
 
 
 ## Shows on the rail whether the open map can take the tool. Default: enabled while
-## can_select() holds, else disabled with unavailable_tooltip.
+## can_select() holds, else disabled with unavailable_reason() as its tooltip.
 func refresh(controller: AuthoringController) -> void:
-	controller.panel.set_tool_available(id, can_select(controller))
+	controller.panel.set_tool_available(
+		id, can_select(controller), unavailable_reason(controller.editor)
+	)
 
 
 ## The tool's pane, or null for a pane AuthoringPanel builds itself (the seven tools that

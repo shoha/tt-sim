@@ -408,11 +408,20 @@ func test_on_a_dressed_map_water_is_unavailable() -> void:
 	var rail: IconRail = panel.get("_rail")
 	var item: Button = (rail.get("_buttons") as Dictionary)[AuthoringPanel.TOOL_WATER]
 	assert_false(item.disabled, "available by default")
-	panel.set_water_available(false)
-	assert_true(item.disabled, "nothing to carve")
+	panel.set_water_available(false, false)
+	assert_true(item.disabled, "nothing to carve or cross")
 	assert_eq(item.tooltip_text, AuthoringPanel.WATER_UNAVAILABLE_TOOLTIP, "and says why")
-	panel.set_water_available(true)
+	# Water painted over it: the hub stays open for Crossing, River and Pond say why they are off.
+	assert_true(WaterTool.has_water_work_on(editor), "a crossing over that water works")
+	panel.set_water_available(false, true)
+	assert_false(item.disabled, "the hub opens for its Crossing tab")
+	var strip := panel.hub_tabs(AuthoringPanel.TOOL_WATER)
+	assert_true(strip.tab(&"river").disabled, "River is off")
+	assert_true(strip.tab(&"pond").disabled, "Pond is off")
+	assert_eq(strip.tab(&"river").tooltip_text, AuthoringPanel.WATER_UNAVAILABLE_TOOLTIP)
+	panel.set_water_available(true, true)
 	assert_false(item.disabled)
+	assert_false(strip.tab(&"river").disabled)
 	var depth: Button = panel.water_pane.depth_field.tiles.get_node("water_waist")
 	assert_false(depth.disabled)
 

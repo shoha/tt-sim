@@ -22,6 +22,7 @@ func _init() -> void:
 	hub = PaintTool.ID
 	contexts = AUTHORING
 	unavailable_tooltip = UNAVAILABLE_TOOLTIP
+	edits_ground = true
 	help = [
 		[
 			"Left Drag (Path)",
@@ -42,7 +43,7 @@ func can_select(controller: AuthoringController) -> bool:
 
 
 func works_on(editor: AuthoringEditor) -> bool:
-	return editor.can_paint()
+	return editor.can_paint() and ground_editable(editor)
 
 
 ## The pane names the surface the path will paint (the Paint tab's pick).

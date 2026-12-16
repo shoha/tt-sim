@@ -25,10 +25,23 @@
   document's bodies) and plays from its saved arrays, read-only for its ground and water. Every
   ground and water press is refused by `TerraEditor.refusal()`: Sculpt, Paint, Path, River, Pond,
   water erase, wall pads and a village's paving. Its reasons: `NO_SECTION` (a map saved without a
-  section), `NO_CORE` (the library missing, with or without a section), `SWITCH_OFF` (a section map
-  with the switch off). Biome, Place and the Build tools still work; a wall on a map without a
-  section stands without a pad. A Blender map's dressing (`has_base_map`) has no ground or water
-  tool at all (`can_sculpt()`, `WaterTool.works_on`), so `refusal()` answers "" there.
+  section, whatever the core's state), `NO_CORE` (a section map whose library is missing),
+  `SWITCH_OFF` (a section map with the switch off). Biome, Place, Fire and the Build tools still
+  work; a wall on a map without a section stands without a pad. A Blender map's dressing
+  (`has_base_map`) has no ground or water tool at all (`can_sculpt()`, `WaterTool.works_on`), so
+  `refusal()` answers "" there.
+- An older map (no section) never offers a tool that cannot work: `TerraEditor.fixed_reason()`
+  (refusal() on a sectionless map, else "") is asked by the `works_on()` of every tool with
+  `ToolDescriptor.edits_ground` (Sculpt, Paint, Path, Water) through `ground_editable()`. The rail
+  disables Sculpt, Paint and Water (a hollow disc) with `NO_SECTION` as the tooltip
+  (`ToolDescriptor.unavailable_reason`), their keys pick nothing (`AuthoringHubs.pick_rail_tool`
+  ignores a disabled item), and the GM's Events pane disables the same play brushes with that
+  reason. Water's hub stays open for its Crossing tab while the map has water to cross (River and
+  Pond disabled with the reason), on an older map and on a Blender map alike. The map's note
+  (`AuthoringWelcome.show_for`, title "An older map") shows on every open; for a newcomer it
+  carries the first-strokes lines with only the keys that work. A village's paving is still
+  refused at the press (`SettlementPaint.lay` returns 0): the Villages tab stays, since its
+  plazas and fields work.
 - The document-editing branches behind `TerraEditor.active()` (`WaterEditor`, `HeightStroke`,
   `SurfaceStroke` writes) are unreachable from a tool press; their code stays until it is removed.
 - New map needs the core: the New map card refuses Generate with `NewMapCard.NO_CORE` while the
@@ -40,7 +53,7 @@
 | Name | Default | Set by | Other side |
 |---|---|---|---|
 | `TerraCore.enabled()` (project setting `tt_sim/terrain/core`, `SWITCH_DEFAULT`) | on | the project setting; tests through `switch_override` | no session: the read-only fallback above, and no new map |
-| `TerraEditor.sectionless_edits_for_tests` | false in the game; true in every GUT script (`tests/gut_pre_run.gd`) | the GUT pre-run hook; `test_terra_editor.gd` clears it | a map without a section takes the document-editing routes, so their tests run while that code exists; it goes with that code |
+| `TerraEditor.sectionless_edits_for_tests` | false in the game; true in every GUT script (`tests/gut_pre_run.gd`) | the GUT pre-run hook; `test_terra_editor.gd` and `test_old_map_tools.gd` clear it | a map without a section takes the document-editing routes, so their tests run while that code exists; it goes with that code |
 | `AuthoringEditor.create(..., spread_presses)` (sets `TerraWaterLive.on`, `defer`, `TerraWaterTools.use_worker`, `TerraSculpt.defer_end`) | true from `AuthoringController` | the caller | the release route, all work in the release frame |
 
 The GUT config `tests/.gutconfig_terra_off.json` (pre-run hook `tests/gut_pre_run_terra_off.gd`)
@@ -1251,9 +1264,9 @@ rects go to the editor's height queue.
   `refusal()` refuses Sculpt, River, Pond, Paint and Wall with a toast naming the switch
   (`SWITCH_OFF`), and nothing changes (`test_switch_off_refuses_every_ground_tool_and_changes_nothing`:
   the fingerprint before and after are equal, no entry, no derive). A map without a section refuses
-  the same presses with `NO_SECTION` (`NO_CORE` when the library is missing too), lets a wall stand
-  without a pad, and lays no paving
-  (`test_without_a_section_the_ground_and_water_are_read_only`).
+  the same presses with `NO_SECTION`, lets a wall stand without a pad, and lays no paving
+  (`test_without_a_section_the_ground_and_water_are_read_only`); before any press its rail offers no
+  ground or water tool (`fixed_reason()`, `tests/unit/test_old_map_tools.gd`).
 
 ### Tools
 

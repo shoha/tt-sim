@@ -166,6 +166,7 @@
 		"res://tests/unit/test_new_map_digest.gd",
 		"res://tests/unit/test_new_map_build.gd",
 		"res://tests/unit/test_new_map_dialog_libraries.gd",
+		"res://tests/unit/test_old_map_tools.gd",
 		"res://tests/unit/test_paint_tool.gd",
 		"res://tests/unit/test_play_events.gd",
 		"res://tests/unit/test_palette_builtin.gd",

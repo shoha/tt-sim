@@ -304,6 +304,18 @@ func available() -> Dictionary:
 	return out
 
 
+## Why each play brush cannot work on the table's map (tool id -> its unavailable_reason, which
+## names an older map's fixed ground), for the tiles' tooltips; empty while the map takes no edits
+## at all (the notice says why).
+func _reasons() -> Dictionary:
+	var out := {}
+	if refusal() != "":
+		return out
+	for tool in ToolRegistry.tools(ToolDescriptor.PLAY):
+		out[tool.id] = tool.unavailable_reason(_lpc.live_edits.editor)
+	return out
+
+
 ## Whether `doc` has a bridge (a deck crossing) to collapse. Pure.
 static func has_bridge(doc: MapDocument) -> bool:
 	for crossing in doc.crossings:
@@ -325,7 +337,7 @@ func refresh() -> void:
 		return
 	# A table still being set out is no reason to explain; a map that never takes edits is.
 	pane.set_notice("" if why == NOT_READY else why)
-	pane.set_available(open)
+	pane.set_available(open, _reasons())
 	# A picked brush waiting on a pick in its controls (a biome) keeps its tile pressed.
 	var waiting := picked != &"" and _brush != null and not _has_work(picked)
 	pane.show_tool(picked, picked != &"" and (armed == picked or waiting))
@@ -339,7 +351,7 @@ func pick(tool_id: StringName) -> void:
 		return
 	var why := refusal()
 	if why == "" and not tool.works_on(_lpc.live_edits.editor):
-		why = tool.unavailable_tooltip
+		why = tool.unavailable_reason(_lpc.live_edits.editor)
 	if why == "" and tool_id == EventPresets.COLLAPSE:
 		why = "" if has_bridge(_lpc.live_edits.editor.document) else NO_BRIDGE
 	if why != "":

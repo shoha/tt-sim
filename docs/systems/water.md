@@ -29,8 +29,10 @@
   source is a `WaterField` of them (tested in `PainterWaterField._bind_session`: no `TerraSession`
   on the map). River, Pond and Ctrl's erase refuse their presses (`TerraEditor.refusal()`,
   [terraform.md](terraform.md) "Current path"); `WaterEditor`'s planning and carving
-  (`WaterEdit`, `WaterCarve`) is still in the tree but no tool press reaches it. On a dressed
-  Blender map the Water tool is disabled.
+  (`WaterEdit`, `WaterCarve`) is still in the tree but no tool press reaches it. On a map saved
+  without a section and on a dressed Blender map, River and Pond are disabled with the reason as
+  their tooltip (`WaterTool.works_on`); the Water hub stays open for its Crossing tab while the map
+  has water to cross, and is disabled when it has none.
 
 **Switches that stay:** none of the water's own. The look is `RenderStyle.choice`
 ([painter.md](painter.md)) and the core is `TerraCore.enabled()` ([terraform.md](terraform.md)).

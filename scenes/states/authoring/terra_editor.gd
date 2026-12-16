@@ -55,16 +55,19 @@ const SWITCH_OFF := (
 	"This map's ground is made of terrain primitives and the terrain core is switched off:"
 	+ " turn it back on (project setting tt_sim/terrain/core) to edit it"
 )
-## The toast while the core is on but its native library is not built (any map that is not a
-## Blender map's dressing, with or without a terrain section).
+## The toast while the core is on but its native library is not built (a map with a terrain
+## section).
 const NO_CORE := (
 	"The terrain core's native library is not built: this map's ground cannot be edited"
 )
-## The toast of a ground or water tool on a map saved without a terrain section: its ground and
-## water load, draw and play from the document's own arrays, and nothing edits them.
+## Why a ground or water tool cannot work on a map saved without a terrain section: its ground and
+## water load, draw and play from the document's own arrays, and nothing edits them. The rail's
+## tooltip of Sculpt, Paint and Water there, and the toast of a press that still reaches the editor
+## (the GM's live brushes). Players read it, so it names no engine part; the line break keeps the
+## rail tooltip two short lines, as the rail's other tips are.
 const NO_SECTION := (
-	"This map was made before the terrain core, so its ground and water can't be changed."
-	+ " Biome, Place and Build still work."
+	"This older map's ground and water are fixed.\nYou can still change its biome, place things,"
+	+ " build and start fires."
 )
 ## A tool whose card has not put it on primitives yet (the tool's name goes in).
 const NOT_YET := "%s is not on terrain primitives yet"
@@ -160,9 +163,9 @@ func active() -> bool:
 ## Why a ground or water tool (Sculpt, Paint, Path, River, Pond, water erase, a wall's pad, a
 ## village's paving) cannot take a press on this map, or "". A map with a terrain section is
 ## refused while the core is off (SWITCH_OFF) or not built (NO_CORE). A map without one is
-## read-only for its ground and water: NO_SECTION, or NO_CORE when the library is missing too. A
-## Blender map's dressing (has_base_map) answers "": its ground is the GLB's, so those tools are
-## unavailable there before any press (AuthoringEditor.can_sculpt, WaterTool.works_on).
+## read-only for its ground and water whatever the core's state: NO_SECTION. A Blender map's
+## dressing (has_base_map) answers "": its ground is the GLB's, so those tools are unavailable
+## there before any press (AuthoringEditor.can_sculpt, WaterTool.works_on).
 func refusal() -> String:
 	var e := _editor()
 	if e == null:
@@ -170,10 +173,21 @@ func refusal() -> String:
 	if e.document.terra == null:
 		if e.document.has_base_map or sectionless_edits_for_tests:
 			return ""
-		return NO_SECTION if TerraCore.native_available() else NO_CORE
+		return NO_SECTION
 	if not TerraCore.enabled():
 		return SWITCH_OFF
 	return "" if session() != null else NO_CORE
+
+
+## Why no ground or water tool can ever work on this map, or "": refusal() on a map saved without
+## a terrain section, a state of the map itself rather than of the core or a session. Sculpt, Paint
+## and Water ask it in works_on(), so the rail disables them with this as the tooltip, their keys
+## pick nothing, and the open note (AuthoringWelcome.show_for) says it once.
+func fixed_reason() -> String:
+	var e := _editor()
+	if e == null or e.document.terra != null:
+		return ""
+	return refusal()
 
 
 ## Sets last_refusal to refusal(): true when a ground tool's press may go on.

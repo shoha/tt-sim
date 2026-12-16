@@ -47,6 +47,8 @@ const DISC_WORD_H := 20.0
 const DISC_RIM := 1.5
 const DISC_SHADOW_DROP := 2.0
 const DISC_SHADOW_ALPHA := 0.24
+## The rim's share of its alpha on a disabled item's hollow disc.
+const DISABLED_RIM_ALPHA := 0.6
 
 ## Show each item's tooltip text as a caption under its icon.
 @export var show_labels: bool = false
@@ -350,6 +352,12 @@ func set_badge(id: StringName, on: bool) -> void:
 func set_enabled(id: StringName, on: bool) -> void:
 	if _buttons.has(id):
 		_buttons[id].disabled = not on
+		queue_redraw()
+
+
+## Whether item `id` is enabled (set_enabled); false for an unknown id.
+func is_enabled(id: StringName) -> bool:
+	return _buttons.has(id) and not _buttons[id].disabled
 
 
 ## Tint an item as active without selecting it (footer toggles, the Events item while a brush
@@ -577,6 +585,14 @@ func _draw_rest_discs() -> void:
 		if not item.visible or id == selected or _held_active.has(id):
 			continue
 		var center := _chip_of(item).get_center()
+		if (_buttons[id] as Button).disabled:
+			# A tool the open map cannot take is hollow: no paper and no shadow, only a faint rim
+			# (UI_TASTE.md C6 exempts an inactive control's outline from 3:1), its glyph and word
+			# still legible, so it reads as there but not live.
+			var faint := rim
+			faint.a *= DISABLED_RIM_ALPHA
+			draw_arc(center, radius - DISC_RIM * 0.5, 0.0, TAU, 64, faint, DISC_RIM, true)
+			continue
 		draw_circle(center + Vector2(0.0, DISC_SHADOW_DROP), radius, shadow, true, -1.0, true)
 		draw_circle(center, radius, paper, true, -1.0, true)
 		draw_arc(center, radius - DISC_RIM * 0.5, 0.0, TAU, 64, rim, DISC_RIM, true)

@@ -8,6 +8,14 @@ extends PanelContainer
 ## makes an edit or presses Got it: the choice is saved in the
 ## settings file (UiPreferences.load_authoring_welcome_done), so it is never shown again, and it
 ## never blocks a click. docs/UI_TASTE.md "Re-showing dismissed onboarding" is an anti-pattern.
+##
+## The same card says once, each time such a map is opened, that an older map saved without a
+## terrain section has fixed ground and water (TerraEditor.fixed_reason; show_for): that is the
+## map's state, not a first-run hint, so it shows on every open and its Got it saves nothing.
+## Sculpt, Paint and Water are disabled on the rail there with the reason as their tooltip. When a
+## newcomer opens such a map, the one card carries both: the older-map title and note, then the
+## first-stroke line and the keys of the tools that work, and putting it away saves the
+## first-strokes choice as usual. Two cards never stack.
 
 ## The card was put away, by the button or by the author's first edit.
 signal dismissed
@@ -16,6 +24,12 @@ const TITLE := "Your first strokes"
 const BODY := "Pick Biome or Place on the left, then drag across the map to paint it."
 const KEYS := "Keys %s pick a tool; F1 lists all."
 const BUTTON := "Got it"
+## The card's title and note on an older map whose ground and water are fixed.
+const FIXED_TITLE := "An older map"
+const FIXED_BODY := (
+	"This map is from an older version, so its ground and water can't be reshaped."
+	+ " Biome, Place, Build and Fire still work."
+)
 ## The card's widest, so its wrapped lines stay short.
 const MAX_WIDTH := 340.0
 ## Its distance from the top edge of the screen until the compass places it: in the board's top
@@ -28,6 +42,12 @@ const BELOW_COMPASS_GAP := 12.0
 
 var _fade: Tween
 var _in_parchment := false
+## Whether the card on show carries the first-strokes lines, so putting it away saves that choice.
+var _first_strokes := false
+var _title: Label
+var _fixed_body: Label
+var _body: Label
+var _keys: Label
 
 
 func _init() -> void:
@@ -45,13 +65,18 @@ func _init() -> void:
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"BoxContainerSnug"
 	add_child(column)
-	var title := Label.new()
-	title.name = "WelcomeTitle"
-	title.text = TITLE
-	title.theme_type_variation = &"Heading"
-	column.add_child(title)
-	column.add_child(_line("WelcomeBody", BODY, &"Body"))
-	column.add_child(_line("WelcomeKeys", keys_line(), &"Caption"))
+	_title = Label.new()
+	_title.name = "WelcomeTitle"
+	_title.text = TITLE
+	_title.theme_type_variation = &"Heading"
+	column.add_child(_title)
+	_fixed_body = _line("WelcomeFixed", FIXED_BODY, &"Body")
+	_fixed_body.visible = false
+	column.add_child(_fixed_body)
+	_body = _line("WelcomeBody", BODY, &"Body")
+	column.add_child(_body)
+	_keys = _line("WelcomeKeys", keys_line(), &"Caption")
+	column.add_child(_keys)
 	# A quiet ghost pebble, the mix's one control form (ui-mix-build r4: it was plain words).
 	var button := Pebble.make(BUTTON, "", Pebble.Kind.GHOST)
 	button.name = "WelcomeDismiss"
@@ -79,19 +104,34 @@ func _take_parchment() -> void:
 
 
 ## The keys line: each rail tool's letter in rail order ("Keys B P T K H U F pick a tool; F1 lists
-## all."), the same keys the rail's corners, its tooltips and F1 show.
-static func keys_line() -> String:
+## all."), the same keys the rail's corners, its tooltips and F1 show. `fixed`: the map's ground
+## and water are fixed, so the tools that edit them (ToolDescriptor.edits_ground), whose rail items
+## are disabled, are left out ("Keys B P U F ...").
+static func keys_line(fixed: bool = false) -> String:
 	var letters: PackedStringArray = []
 	for tool in ToolRegistry.rail_tools(ToolDescriptor.AUTHORING):
-		if tool.shortcut_label() != "":
+		if tool.shortcut_label() != "" and not (fixed and tool.edits_ground):
 			letters.append(tool.shortcut_label())
 	return KEYS % " ".join(letters)
 
 
 ## Shows the card with a fade unless this user has put it away before. True when it is showing.
 func show_once() -> bool:
-	if UiPreferences.load_authoring_welcome_done():
+	return show_for(false)
+
+
+## Shows the card for the map just opened: on an older map whose ground and water are fixed
+## (`fixed`) its note, every time, with the first-strokes lines below it for a newcomer; on any
+## other map the first-strokes card unless this user has put it away before. True when showing.
+func show_for(fixed: bool) -> bool:
+	_first_strokes = not UiPreferences.load_authoring_welcome_done()
+	if not fixed and not _first_strokes:
 		return false
+	_title.text = FIXED_TITLE if fixed else TITLE
+	_fixed_body.visible = fixed
+	_body.visible = _first_strokes
+	_keys.visible = _first_strokes
+	_keys.text = keys_line(fixed)
 	if _fade != null and _fade.is_valid():
 		_fade.kill()
 	visible = true
@@ -110,11 +150,13 @@ func stand_below_compass(rect: Rect2) -> void:
 	offset_top = maxf(rect.end.y + BELOW_COMPASS_GAP, 0.0)
 
 
-## Puts the card away for good and saves that. Does nothing when it is not showing.
+## Puts the card away, and for good when it carried the first-strokes lines (saved). Does nothing
+## when it is not showing.
 func dismiss() -> void:
 	if not visible:
 		return
-	UiPreferences.save_authoring_welcome_done(true)
+	if _first_strokes:
+		UiPreferences.save_authoring_welcome_done(true)
 	if _fade != null and _fade.is_valid():
 		_fade.kill()
 	_fade = create_tween()

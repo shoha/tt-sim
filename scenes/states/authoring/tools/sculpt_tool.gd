@@ -3,8 +3,9 @@ extends ToolDescriptor
 
 ## The Sculpt tool: raises, smooths, flattens and tiers the document's own ground
 ## (SculptBrush; HeightEditor runs the strokes). Its pane is AuthoringPanel's four tiles. A
-## dressed Blender map's ground is the GLB's, so there the tool is disabled with a tooltip
-## saying why. It exists in play too, in the GM's Events pane (PlayEvents).
+## dressed Blender map's ground is the GLB's, and an older map saved without a terrain section has
+## fixed ground (TerraEditor.fixed_reason), so on both the tool is disabled with a tooltip saying
+## why. It exists in play too, in the GM's Events pane (PlayEvents).
 
 const ID := &"sculpt"
 const LABEL := "Sculpt"
@@ -71,6 +72,7 @@ func _init() -> void:
 	shortcut = KEY_T  # T for terrain (the token roster's T is the play state's)
 	contexts = AUTHORING | PLAY
 	unavailable_tooltip = UNAVAILABLE_TOOLTIP
+	edits_ground = true
 	help = [["Shift + Left Drag", "Smooth the ground (Sculpt, any tile)"]]
 
 
@@ -85,4 +87,4 @@ func can_select(controller: AuthoringController) -> bool:
 
 
 func works_on(editor: AuthoringEditor) -> bool:
-	return editor.can_sculpt()
+	return editor.can_sculpt() and ground_editable(editor)

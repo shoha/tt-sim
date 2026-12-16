@@ -187,7 +187,7 @@ func test_without_a_section_the_ground_and_water_are_read_only() -> void:
 		var rig := await _rig(switch_on, false)
 		var e := rig.editor
 		var print_before := MapFingerprint.of(rig.root, rig.doc)
-		var why := TerraEditor.NO_SECTION if TerraCore.native_available() else TerraEditor.NO_CORE
+		var why := TerraEditor.NO_SECTION
 		assert_false(e.terra.active())
 		assert_eq(e.terra.refusal(), why, "switch %s: the map's reason" % switch_on)
 		assert_false(e.begin_height_stroke(HeightBrush.RAISE), "Sculpt refused")
@@ -213,7 +213,10 @@ func test_without_a_section_the_ground_and_water_are_read_only() -> void:
 		var drift := MapFingerprint.diff(print_before, MapFingerprint.of(rig.root, rig.doc))
 		assert_eq(drift, [] as Array[String], "nothing changed")
 		assert_eq(rig.history.undo_count(), 0, "nothing recorded")
-		assert_true(WaterTool.new().works_on(e), "Water stays on the rail, refusing its presses")
+		assert_eq(e.terra.fixed_reason(), why, "the map's own state")
+		for tool: ToolDescriptor in [SculptTool.new(), PaintTool.new(), WaterTool.new()]:
+			assert_false(tool.works_on(e), "%s is off the rail" % tool.label)
+			assert_eq(tool.unavailable_reason(e), why, "%s says why" % tool.label)
 		after_each()
 		before_each()
 
