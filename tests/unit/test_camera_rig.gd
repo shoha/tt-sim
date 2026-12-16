@@ -68,8 +68,6 @@ func test_snap_target_between_snaps_lands_on_the_snap_in_that_direction() -> voi
 	assert_almost_eq(CameraRig.snap_target(100.0, -1), 45.0, 0.0001)
 	assert_almost_eq(CameraRig.snap_target(0.0, 1), 45.0, 0.0001)
 	assert_almost_eq(CameraRig.snap_target(359.0, -1), 315.0, 0.0001)
-	assert_almost_eq(CameraRig.nearest_snap(100.0), 135.0, 0.0001)
-	assert_almost_eq(CameraRig.nearest_snap(80.0), 45.0, 0.0001)
 
 
 func test_rotate_about_pivot_keeps_the_distance_the_height_and_the_pivot() -> void:

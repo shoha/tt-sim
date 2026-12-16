@@ -2,8 +2,8 @@ class_name DesignerBiomeEdits
 extends RefCounted
 
 ## The edits of the biome as a whole in the designer (design doc 4.3, the ground strip and the
-## header): ground surfaces, accents and paths, the ground look overrides, the density scale per
-## class, the seasons and the biome's name. Commands on a BiomeDesignerModel; static functions
+## header): ground surfaces, accents and paths, the ground look overrides and the density scale
+## per class. Commands on a BiomeDesignerModel; static functions
 ## over it (see DesignerResponseEdits for why).
 
 const GROUND_FIELDS: Array[String] = ["surface", "cliff", "scree", "water_bed", "shore"]
@@ -26,6 +26,8 @@ static func set_paths(model: BiomeDesignerModel, paths: Array) -> bool:
 	return _set_ground_value(model, "paths", paths if not paths.is_empty() else null)
 
 
+## The biome's own value of ground field `field`, null when unset. Read by tests: what an edit
+## wrote.
 static func ground_value(model: BiomeDesignerModel, field: String) -> Variant:
 	return DesignerPatch.get_at(model.def, ["ground", field])
 
@@ -59,22 +61,6 @@ static func set_density_scale(
 		else DesignerPatch.set_op(["density_scale"], scales)
 	)
 	return model.apply_edit("Edit density scale", [op])
-
-
-## The season list: [{id, seed}], 1 to LibraryContracts.MAX_SEASONS.
-static func set_seasons(model: BiomeDesignerModel, seasons: Array) -> bool:
-	if seasons.is_empty() or seasons.size() > LibraryContracts.MAX_SEASONS:
-		return false
-	return model.apply_edit("Edit seasons", [DesignerPatch.set_op(["seasons"], seasons)])
-
-
-## Sets name, description, climate or tags of the biome.
-static func set_info(model: BiomeDesignerModel, field: String, new_value: Variant) -> bool:
-	if not field in ["name", "description", "climate", "tags"]:
-		return false
-	if model.def.get(field) == new_value:
-		return false
-	return model.apply_edit("Edit %s" % field, [DesignerPatch.set_op([field], new_value)])
 
 
 static func _set_ground_value(model: BiomeDesignerModel, field: String, new_value: Variant) -> bool:

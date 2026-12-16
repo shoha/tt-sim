@@ -116,18 +116,6 @@ static func snap_to_grid(
 ## ── Preset helpers ───────────────────────────────────────────────────────────
 
 
-## Apply a named preset to a LevelData resource.
-## Returns true if the preset key was found, false otherwise.
-static func apply_preset(level_data: LevelData, preset_key: String) -> bool:
-	if not PRESETS.has(preset_key):
-		return false
-	var p: Dictionary = PRESETS[preset_key]
-	level_data.grid_cell_size = p.grid_cell_size
-	level_data.display_unit = p.display_unit
-	level_data.display_unit_per_cell = p.display_unit_per_cell
-	return true
-
-
 ## Return an array of {"key": String, "label": String} suitable for populating
 ## a preset dropdown, plus a trailing "Custom" entry.
 static func get_preset_options() -> Array[Dictionary]:

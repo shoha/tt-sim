@@ -235,7 +235,7 @@ func is_active() -> bool:
 	return not applied.is_empty()
 
 
-## Every stand-in now on a scatter surface.
+## Every stand-in now on a scatter surface. Read by tests.
 func stand_ins() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	for entry: Array in _swapped:
@@ -523,7 +523,7 @@ func water() -> PainterWater:
 	return _water
 
 
-## The GLB map's host, null before the first paint().
+## The GLB map's host, null before the first paint(). Read by tests.
 func glb_map() -> PainterGlbMap:
 	return _glb
 

@@ -289,11 +289,14 @@ static func is_library_path(root: String, relative: String) -> bool:
 
 
 ## True when the palette-relative path is a library biome's own thumbnail (registered by
-## register_thumbnails), not the installed palette's picture.
+## register_thumbnails), not the installed palette's picture. Read by tests: what registration
+## served.
 static func is_library_thumbnail(root: String, relative: String) -> bool:
 	return _thumbs.has(_key(root, relative))
 
 
+## True when `name` (a runtime name or a lib:// reference) is a registered library surface. Read
+## by tests: what registration served.
 static func is_library_surface(name: String) -> bool:
 	return _surfaces.has(runtime_name(name))
 
@@ -362,13 +365,8 @@ static func image(root: String, relative: String) -> Image:
 	return _texture_image(texture(root, relative))
 
 
-## texture() for map `kind` of the surface `ref` names (a palette name or a lib:// reference) in
+## image() for map `kind` of the surface `ref` names (a palette name or a lib:// reference) in
 ## the palette at `root`.
-static func texture_of(root: String, ref: String, kind: String) -> Texture2D:
-	return texture(root, _relative_of(root, ref, kind))
-
-
-## image() for map `kind` of the surface `ref` names in the palette at `root`.
 static func image_of(root: String, ref: String, kind: String) -> Image:
 	return image(root, _relative_of(root, ref, kind))
 
@@ -416,7 +414,8 @@ static func decode_picture(file: String, kind: String) -> Image:
 ## The surface set in `folder` (a `surfaces/<name>` folder: surface.json plus the maps), loaded
 ## and baked without registering anything: {ok, errors, warnings, info, images: {kind: Image},
 ## mean_albedo_linear (info's when given, else measured from the albedo)}. `library_id` names the
-## cache folder. A set that fails the reader's checks returns ok false and no images.
+## cache folder. A set that fails the reader's checks returns ok false and no images. Called by
+## tests: it drives the reader's checks and the bake cache on one folder.
 static func load_set(folder: String, library_id: String = "dev") -> Dictionary:
 	var out := {
 		"ok": false,
@@ -467,7 +466,8 @@ static func load_set(folder: String, library_id: String = "dev") -> Dictionary:
 
 
 ## {ok, width, height, bit_depth, color_type, interlace} of the PNG at `path`, read from its
-## first bytes; {ok: false, error} when it is missing, unreadable or not a PNG.
+## first bytes; {ok: false, error} when it is missing, unreadable or not a PNG. Read by tests: the
+## header of a written thumbnail.
 static func png_header_of(path: String) -> Dictionary:
 	return _header_of(path, "png")
 

@@ -507,7 +507,7 @@ static var _sky_cache: Dictionary = {}
 static var _warned_panoramas: Dictionary = {}
 
 
-## Get list of all available sky preset names
+## Get list of all available sky preset names. Read by tests: every sky is checked.
 static func get_sky_preset_names() -> Array[String]:
 	var names: Array[String] = []
 	for key in SKY_PRESETS.keys():
@@ -593,7 +593,7 @@ static func get_sky_for_preset(preset_name: String) -> Sky:
 	return sky
 
 
-## Get list of all available preset names
+## Get list of all available preset names. Read by tests: every preset is checked.
 static func get_preset_names() -> Array[String]:
 	var names: Array[String] = []
 	for key in PRESETS.keys():
@@ -607,13 +607,6 @@ static func get_preset_description(preset_name: String) -> String:
 	if PRESETS.has(preset_name):
 		return PRESETS[preset_name].get("description", "")
 	return ""
-
-
-static func get_preset_group(preset_name: String) -> String:
-	for group in PRESET_GROUPS:
-		if PRESET_GROUPS[group].has(preset_name):
-			return group
-	return "Other"
 
 
 ## Readable picker label: "" is the map's own lighting, otherwise the key with

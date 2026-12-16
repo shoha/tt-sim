@@ -5,7 +5,7 @@ extends RefCounted
 ## biome has, and what each one changes (BiomeSeasons says how the compiler reads them). Commands
 ## on a BiomeDesignerModel, static over it like DesignerBiomeEdits, each one undoable step:
 ##
-## - the list: `add_season`, `remove_season`, `set_seed`;
+## - the list: `add_season`, `remove_season`;
 ## - what a season changes of the biome: `set_ground`, `set_ground_look` and `set_density_scale`
 ##   (kept in the season's `overrides`), where a null value takes the override away again;
 ## - what a season changes of one rule: `set_rule_field` (kept in the rule's own `seasons`, so a
@@ -67,16 +67,6 @@ static func remove_season(model: BiomeDesignerModel, id: String) -> bool:
 	return model.apply_edit("Remove season %s" % id, ops)
 
 
-## Sets season `id`'s seed (it names the runtime biome, `<biome>_<season>_s<seed>`).
-static func set_seed(model: BiomeDesignerModel, id: String, seed_value: int) -> bool:
-	var at := model.season_ids().find(id)
-	if at < 0 or seed_value < 0 or int(model.season_list()[at].get("seed", 1)) == seed_value:
-		return false
-	return model.apply_edit(
-		"Set %s seed" % id, [DesignerPatch.set_op(["seasons", at, "seed"], seed_value)]
-	)
-
-
 ## What season `id` sees of the biome-def, as the compiler reads it.
 static func effective(model: BiomeDesignerModel, id: String) -> Dictionary:
 	return BiomeSeasons.effective(model.def, id)
@@ -86,7 +76,7 @@ static func effective(model: BiomeDesignerModel, id: String) -> Dictionary:
 
 
 ## The override of ground field `field` in season `id`: Variant (null: none, so the base value
-## shows through).
+## shows through). Read by tests: what a season edit wrote.
 static func ground_override(model: BiomeDesignerModel, id: String, field: String) -> Variant:
 	var held: Variant = _overrides(model, id).get("ground")
 	return (held as Dictionary).get(field) if held is Dictionary else null

@@ -134,9 +134,7 @@ the palette has.
   `surface_slot_unused()` and `trim_unused_surfaces()`.
 - Authoring cap. The tools claim at most `PAINT_SURFACE_LIMIT` = 8 slots (`ensure_surface()`'s
   default limit, the Paint tool's refusal) because today's ground shader draws 8 painted
-  layers. `GroundLayerTable.weight_planes()` is the CPU adapter from the entries to those slot
-  channels; a received document listing more than 8 draws the rest as nothing. G3 removes the
-  adapter and raises the cap to 64.
+  layers; a received document listing more than 8 draws the rest as nothing.
 - Format bump. Format 2 made a format 1 build refuse the document instead of reading it as
   unpainted and dropping the paint on its next save (the additive-entry route of the water,
   crossings and fire entries would do exactly that here, since the format 1 entries are no longer

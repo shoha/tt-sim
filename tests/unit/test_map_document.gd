@@ -99,12 +99,7 @@ func test_sample_step_spans_the_extent_exactly() -> void:
 	assert_almost_eq(step.x, 0.25, 0.001, "close to the nominal spacing")
 
 
-func test_scatter_groups_builds_array_rows() -> void:
+func test_row_count_counts_whole_rows() -> void:
 	var flat := PackedFloat32Array([1, 2, 3, 0, 0, 0, 1, 1, 1, 1, 4, 5, 6, 0, 0, 0, 1, 2, 2, 2])
 	var rows: Dictionary[String, PackedFloat32Array] = {"pkg/Tree": flat}
-	var groups := MapDocument.scatter_groups(rows)
-	assert_eq(groups["pkg/Tree"].size(), 2)
-	assert_eq(groups["pkg/Tree"][1], [4.0, 5.0, 6.0, 0.0, 0.0, 0.0, 1.0, 2.0, 2.0, 2.0])
-	var xform: Variant = ScatterGlbUtils._row_to_transform(groups["pkg/Tree"][1])
-	assert_true(xform is Transform3D, "the converted rows are what build_scatter reads")
 	assert_eq(MapDocument.row_count(rows), 2)

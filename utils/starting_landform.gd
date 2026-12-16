@@ -63,7 +63,6 @@ const STREAM_FRAME := 0x1F3A5
 const STREAM_FEATURES := 0x2B7E1
 const STREAM_RIVER := 0x3C9D7
 const STREAM_TRIBUTARY := 0x4D1E3
-const STREAM_CROSSING := 0x5E2F9
 ## The Hilltop's and the Lakeshore's setting (a stream of its own, so their seeds do not read
 ## alike): the wood (LandformPlacement.wood) and, on a wide map, where the hill or lake stands.
 const STREAM_SETTING := 0x6F4A3

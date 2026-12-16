@@ -9,8 +9,8 @@ extends Resource
 ##   saved/loaded with the level file.  It uses placement_id as its unique key.
 ##   TokenState is runtime network-sync data — it lives inside GameState and
 ##   tracks the live in-game state of each token (position, health, etc.).
-##   When a level loads, each TokenPlacement is converted to a TokenState via
-##   TokenState.from_placement() for network synchronization.
+##   When a level loads, each TokenPlacement spawns a BoardToken, and the token's
+##   TokenState comes from it (TokenState.from_board_token) for network synchronization.
 
 ## Asset identification (pack-based system)
 @export var pack_id: String = ""
@@ -125,20 +125,6 @@ func apply_to_token(token: Node3D) -> void:
 	token.status_effects = status_effects.duplicate()
 	# Use the setter to ensure visibility visuals are updated
 	token.set_visible_to_players(is_visible_to_players)
-
-
-## Get display name for this placement.
-## Returns token_name if set, otherwise falls back to asset_id, "Avatar" or "Unknown Token".
-## For a human-readable asset name, callers with access to AssetManager
-## should use AssetManager.get_asset_display_name(pack_id, asset_id) instead.
-func get_display_name() -> String:
-	if token_name != "":
-		return token_name
-	if asset_id != "":
-		return asset_id
-	if is_avatar():
-		return "Avatar"
-	return "Unknown Token"
 
 
 ## Convert to dictionary for network transmission (and level.json). "avatar_recipe" is

@@ -1362,9 +1362,7 @@ rather than in `ASSET_PIPELINE.md`.
   the map edges (the real step is `extent / (samples - 1)`, within half a spacing of the
   nominal one). `MapDocument.world_to_sample()` / `sample_to_world()` convert.
 - **In memory:** rows are one flat `PackedFloat32Array` per asset (10 floats a row) and
-  masks are `PackedByteArray`s on the sample grid, the forms brushes edit cheaply;
-  `MapDocument.scatter_groups()` converts rows to the Array rows
-  `ScatterGlbUtils.build_scatter()` takes.
+  masks are `PackedByteArray`s on the sample grid, the forms brushes edit cheaply.
 - **Untrusted input:** documents arrive from the host peer, so `parse()` validates like
   `PaletteLibrary`: caps before allocation (1..64 cells per axis, spacing 0.1..1.0 m, at
   most 641 samples per axis, per-entry byte caps and 64 MB in total, 200,000 rows per asset
@@ -1589,8 +1587,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   1.0) and what it gives up goes to the automatic rock, so a road painted across a ledge
   stops at the edge and resumes on top (the lip rule keeps a tier's rounded shoulder ground,
   so the road runs right up to it). Scree applies to the unpainted ground only. Painted
-  cliff-role surfaces (`layer_cliff_paint_mask`, from `GroundLayerTable.painted_role_mask`)
-  never yield: painting Basalt restyles a face, or bares rock on flat ground. The formula is
+  cliff-role surfaces never yield: painting Basalt restyles a face, or bares rock on flat ground. The formula is
   written once more on the CPU (`TerrainRules.compose_paint`, used by `ScatterGround`), and
   `test_terrain_rules.gd` checks the shader's lines and the constant. **Which rock:** each ground component (every GROUND slot and
   the base) carries a rule pair (`rule_cliff_layer` / `rule_scree_layer`, from `cliff_of`
@@ -2071,9 +2068,6 @@ ScaleUtils.format_distance(distance_m, level_data) -> String
 
 # Format with elevation delta when height difference is significant
 ScaleUtils.format_distance_with_elevation(dist_2d, dist_3d, elev_delta, level_data) -> String
-
-# Apply a named preset (e.g. "dnd_5e", "metric_1m") to a LevelData
-ScaleUtils.apply_preset(preset_key, level_data) -> void
 ```
 
 GMs configure scale in the `LevelEditPanel` via a preset dropdown and a `grid_cell_size` slider. Changes propagate through `GameplayMenuController` to `LevelPlayController`, which updates `LevelData` and reconfigures the `MeasureTool`, `GridOverlay`, and `DragRuler`.
@@ -2336,7 +2330,7 @@ var is_hidden_from_gm: bool = false
 var status_effects: Array[String] = []
 ```
 
-Key methods: `from_board_token()`, `from_placement()`, `apply_to_token()`, `to_dict()` / `from_dict()`, `diff()`, `should_sync_to_client()`.
+Key methods: `from_board_token()`, `apply_to_token()`, `to_dict()` / `from_dict()`, `diff()`.
 
 ### Token Lifecycle
 

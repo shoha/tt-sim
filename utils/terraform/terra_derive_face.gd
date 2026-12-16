@@ -36,7 +36,7 @@ func setup(w: int, h: int, extent: Vector2) -> void:
 
 
 ## Worker threads beside the caller (0: every stage runs on the caller); the bits never depend on
-## it.
+## it. Set by tests: the determinism check across thread counts.
 func set_threads(n: int) -> void:
 	_d.call(&"set_threads", n)
 
@@ -111,7 +111,7 @@ func consolidate(ids: PackedInt32Array) -> Array:
 
 
 ## A tile's collision heights over every `stride`-th sample ({"w", "d", "heights", "min", "max",
-## "step"}).
+## "step"}). Read by tests.
 func tile_collision(tile: int, stride: int) -> Dictionary:
 	return _d.call(&"tile_collision", tile, stride)
 
@@ -207,6 +207,7 @@ func arrays() -> Array:
 
 
 ## A per-sample array's whole-map bytes, row-major (empty for an input, a record or a bad name).
+## Read by tests.
 func array_bytes(name: String) -> PackedByteArray:
 	return _d.call(&"array_bytes", name)
 
@@ -216,12 +217,13 @@ func kinds() -> Array:
 	return _d.call(&"kinds")
 
 
-## Ids registered twice when the library loaded (0 in a sound build).
+## Ids registered twice when the library loaded (0 in a sound build). Read by tests.
 func kind_conflicts() -> int:
 	return _d.call(&"kind_conflicts")
 
 
-## The world box a primitive of `kind` with `data` can change; empty for the whole map.
+## The world box a primitive of `kind` with `data` can change; empty for the whole map. Read by
+## tests.
 func kind_bounds(kind: int, data: PackedFloat32Array) -> Rect2:
 	return _d.call(&"kind_bounds", kind, data)
 
@@ -280,7 +282,7 @@ func painted_bytes(name: String, rect: Rect2i) -> PackedByteArray:
 	return _d.call(&"painted_bytes", name, rect)
 
 
-## The rule fields over document rect `rect`: {"rect", "curvature", "steep"}.
+## The rule fields over document rect `rect`: {"rect", "curvature", "steep"}. Read by tests.
 func painted_fields(rect: Rect2i) -> Dictionary:
 	return _d.call(&"painted_fields", rect)
 
@@ -296,15 +298,17 @@ func river_course(kind: int, data: PackedFloat32Array) -> PackedFloat32Array:
 
 
 ## The snapped line and its falls for pen points `pts` of half width `hw` over this derive's ground.
+## Read by tests.
 func snap_preview(pts: PackedFloat32Array, hw: float) -> Dictionary:
 	return _d.call(&"snap_preview", pts, hw)
 
 
-## The dabbed ponds' rim build and kept-raster update of the last derive, in microseconds.
+## The dabbed ponds' rim build and kept-raster update of the last derive, in microseconds. Read
+## by tests.
 func dab_pond_us() -> Vector2:
 	return _d.call(&"dab_pond_us")
 
 
-## The carve's level line `x` meters past a fall's lip.
+## The carve's level line `x` meters past a fall's lip. Read by tests: the native profile.
 func fall_level(x: float, top: float, bottom: float, depth: float) -> float:
 	return _d.call(&"fall_level", x, top, bottom, depth)

@@ -92,10 +92,12 @@ static func set_dev_override(folder: String) -> void:
 	_dev_path = folder
 
 
+## The developer override for this run, "" when none. Read by tests: which override is in force.
 static func dev_override() -> String:
 	return _dev_path
 
 
+## True when a developer override is set. Read by tests: the override's state.
 static func has_override() -> bool:
 	return _dev_path != ""
 
@@ -109,17 +111,6 @@ static func saved_dev_path() -> String:
 static func use_saved_override() -> void:
 	if _dev_path == "":
 		_dev_path = saved_dev_path()
-
-
-## True when there is something to serve beyond the installed palette: a developer override or
-## a library folder under the official or user root. A cheap check (two directory listings) for
-## startup, before anything is read.
-static func discoverable() -> bool:
-	return (
-		has_override()
-		or not _library_folders(official_root).is_empty()
-		or not (_library_folders(user_root).is_empty())
-	)
 
 
 # ---- enabling ----

@@ -26,8 +26,7 @@ extends RefCounted
 ## held for the whole authoring session and edited by brushes: 40 bytes per row against
 ## several hundred for ten boxed Variants in their own Array, which matters at the
 ## 1,000,000-row cap, and a brush appends or filters a slice without allocating an object
-## per instance. ScatterGlbUtils.build_scatter() takes Array rows, so the load path
-## converts once with scatter_groups(); that conversion is transient.
+## per instance.
 ##
 ## Masks are PackedByteArrays on the sample grid (one byte per sample) rather than
 ## Images, for the same reason: a brush dab writes bytes by index. MapDocumentIO turns
@@ -281,19 +280,6 @@ static func samples_for(extent_axis_m: float, spacing_m: float) -> int:
 	return maxi(2, roundi(extent_axis_m / spacing_m) + 1)
 
 
-## Converts flat rows (ROW_STRIDE floats each) to the Array-of-Array rows
-## ScatterGlbUtils.build_scatter() takes, per asset id. A trailing partial row is dropped.
-static func scatter_groups(rows_by_asset: Dictionary[String, PackedFloat32Array]) -> Dictionary:
-	var groups := {}
-	for asset_id in rows_by_asset:
-		var flat: PackedFloat32Array = rows_by_asset[asset_id]
-		var rows: Array = []
-		for start in range(0, flat.size() - ROW_STRIDE + 1, ROW_STRIDE):
-			rows.append(Array(flat.slice(start, start + ROW_STRIDE)))
-		groups[asset_id] = rows
-	return groups
-
-
 ## Map size in meters: (width along X, depth along Z).
 func extent_m() -> Vector2:
 	return Vector2(size_cells) * cell_size_m
@@ -486,7 +472,7 @@ func ensure_surface(surface: String, limit: int = PAINT_SURFACE_LIMIT) -> int:
 	return -1
 
 
-## True when `slot` has no weight at any sample (or is not in use).
+## True when `slot` has no weight at any sample (or is not in use). Read by tests.
 func surface_slot_unused(slot: int) -> bool:
 	if slot < 0 or slot >= surface_ids.size() or not has_surface_entries():
 		return true

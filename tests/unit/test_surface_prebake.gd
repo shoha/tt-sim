@@ -259,34 +259,6 @@ func test_loads_pass_pictures_and_the_bytes_stay_the_same() -> void:
 	assert_eq(_differences(_cache_maps("order"), main_files), {}, "the same valid cache files")
 
 
-## A panel's work on a cold map waits for the lane instead of baking in its frame, and runs at
-## once on a map in memory.
-func test_panel_work_waits_for_the_lane() -> void:
-	_cold("wait")
-	var root := PaletteLibrary.DEFAULT_ROOT
-	var albedo := String(PaletteLibrary.surfaces(root)[_names[0]]["albedo"])
-	var ran: Array = []
-	var at_once := SurfaceWait.call_when_ready(
-		root,
-		PackedStringArray([albedo]),
-		SurfaceStore.PRIORITY_SHOWN,
-		func() -> void: ran.append(SurfaceStore.image(root, albedo))
-	)
-	assert_false(at_once, "a cold map waits for the lane")
-	assert_true(SurfaceStore.is_pending(root, albedo))
-	assert_eq(ran.size(), 0)
-	await _wait_panels()
-	assert_eq(ran.size(), 1, "the work ran once its map was baked")
-	assert_not_null(ran[0])
-	assert_eq(SurfaceStore.stats["bakes"], 0, "nothing baked in a panel's frame")
-	assert_eq(SurfaceStore.stats["prebakes"], 1, "the map came from the lane")
-	var again := SurfaceWait.call_when_ready(
-		root, PackedStringArray([albedo]), SurfaceStore.PRIORITY_SHOWN, func() -> void: ran.append(1)
-	)
-	assert_true(again, "a map in memory runs the work at once")
-	assert_eq(ran.size(), 2)
-
-
 ## A deferred biome picture is a placeholder that repaints itself to exactly the picture of()
 ## paints at once: in a later frame, from the ground albedo's file, with nothing baked or queued on
 ## the lane.

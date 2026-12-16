@@ -107,40 +107,6 @@ static func from_board_token(token: Node3D) -> TokenState:
 	return state
 
 
-## Create a TokenState from a TokenPlacement
-static func from_placement(placement: TokenPlacement) -> TokenState:
-	var state = TokenState.new()
-	state.network_id = placement.placement_id
-
-	# Asset info
-	state.pack_id = placement.pack_id
-	state.asset_id = placement.asset_id
-	state.variant_id = placement.variant_id
-	state.avatar_recipe = placement.avatar_recipe.duplicate(true)
-
-	# Transform
-	state.position = placement.position
-	state.rotation = Vector3(0, placement.rotation_y, 0)
-	state.scale = placement.scale
-
-	# Identity
-	state.token_name = placement.token_name
-	state.is_player_controlled = placement.is_player_controlled
-
-	# Health
-	state.max_health = placement.max_health
-	state.current_health = placement.current_health
-	state.is_alive = placement.is_alive
-
-	# Visibility
-	state.is_visible_to_players = placement.is_visible_to_players
-
-	# Status
-	state.status_effects = placement.status_effects.duplicate()
-
-	return state
-
-
 ## Apply this state to a BoardToken
 ## On clients, uses interpolation for smooth motion
 ## On host or for initial placement, applies immediately
@@ -257,20 +223,3 @@ func diff(other: TokenState) -> Dictionary:
 			changes[prop] = other.get(prop)
 	return changes
 
-
-## Create a duplicate of this state
-func duplicate_state() -> TokenState:
-	return from_dict(to_dict())
-
-
-## Check if this token should be synchronized to a specific client
-## Used for visibility filtering in network sync
-## @param _client_id: Reserved for future per-player visibility (currently unused)
-## @param is_gm: Whether the client is the GM/host
-func should_sync_to_client(_client_id: String, is_gm: bool = false) -> bool:
-	# GM always sees everything except explicitly hidden tokens
-	if is_gm:
-		return not is_hidden_from_gm
-
-	# Regular players only see visible tokens
-	return is_visible_to_players

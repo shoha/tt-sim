@@ -65,7 +65,7 @@ static func for_rule(validation: Dictionary, key: String) -> Array:
 	return (validation.get("by_rule", {}) as Dictionary).get(key, [])
 
 
-## The lines about one field of one rule.
+## The lines about one field of one rule. Read by tests: where a problem was filed.
 static func for_field(validation: Dictionary, key: String, field: String) -> Array:
 	var out: Array = []
 	for item: Dictionary in for_rule(validation, key):
@@ -74,7 +74,8 @@ static func for_field(validation: Dictionary, key: String, field: String) -> Arr
 	return out
 
 
-## Whether the report holds an error about rule `key` (any field when `field` is "").
+## Whether the report holds an error about rule `key` (any field when `field` is ""). Read by
+## tests: where a problem was filed.
 static func has_error(validation: Dictionary, key: String, field: String = "") -> bool:
 	for item: Dictionary in for_rule(validation, key):
 		if item["level"] == "error" and (field == "" or item["field"] == field):

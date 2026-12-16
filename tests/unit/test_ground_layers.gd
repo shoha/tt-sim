@@ -81,13 +81,6 @@ func test_plan_orders_painted_base_rules_ground_then_other_rules() -> void:
 	var scree_of := PackedInt32Array([NONE, NONE, NONE, 2, 2, NONE, NONE, NONE, 2])
 	assert_eq(the_plan.cliff_of, cliff_of, "forest and the base on cliff, alpine on basalt")
 	assert_eq(the_plan.scree_of, scree_of)
-	assert_eq(GroundLayerTable.source_mask(the_plan, P), 1)
-	assert_eq(GroundLayerTable.source_mask(the_plan, G), (1 << 3) | (1 << 4))
-	assert_eq(
-		GroundLayerTable.shader_routing(the_plan.cliff_of),
-		PackedInt32Array([-1, -1, -1, 1, 5, -1, -1, -1, 1]),
-		"the shader reads 8 for the base and -1 for none"
-	)
 
 
 func test_rule_pair_follows_the_most_covered_biome_on_a_surface() -> void:
@@ -235,24 +228,6 @@ func _terrain(doc: MapDocument) -> AuthoredTerrain:
 	var terrain := AuthoredTerrain.create(doc)
 	add_child_autofree(terrain)
 	return terrain
-
-
-func test_weight_planes_hold_biome_density_and_painted_weight() -> void:
-	var doc := _doc("grass", [FOREST])
-	_paint_biome(doc, Rect2i(0, 0, 10, 10), 1, 200)
-	_paint_surface(doc, "cobblestone", Rect2i(5, 0, 10, 4), 255)
-	# Route the forest to slot 1 and the painted cobblestone to slot 6 (plane B).
-	var planes := GroundLayerTable.weight_planes(
-		doc, PackedInt32Array([BASE, 1]), PackedInt32Array([6]), Rect2i(0, 0, 20, 20)
-	)
-	var at := func(plane: int, x: int, z: int) -> PackedByteArray:
-		var o := (z * 20 + x) * 4
-		return (planes[plane] as PackedByteArray).slice(o, o + 4)
-	assert_eq(at.call(0, 2, 2), PackedByteArray([0, 200, 0, 0]), "forest density")
-	assert_eq(at.call(1, 12, 2), PackedByteArray([0, 0, 255, 0]), "painted weight in plane B")
-	assert_eq(at.call(0, 7, 2), PackedByteArray([0, 200, 0, 0]), "painted over the forest")
-	assert_eq(at.call(1, 7, 2), PackedByteArray([0, 0, 255, 0]))
-	assert_eq(at.call(0, 15, 15), PackedByteArray([0, 0, 0, 0]))
 
 
 func test_terrain_binds_the_table_and_its_routing() -> void:

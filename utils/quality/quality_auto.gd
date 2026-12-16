@@ -62,7 +62,8 @@ const HYSTERESIS := 0.1
 const GAME_PER_BENCH := 2.28
 
 
-## Whether a first run picks the quality by itself (FLAG_SETTING).
+## Whether a first run picks the quality by itself (FLAG_SETTING). Read by tests: the shipped
+## project.godot keeps the flag on.
 static func applies_automatically() -> bool:
 	return bool(ProjectSettings.get_setting(FLAG_SETTING, false))
 

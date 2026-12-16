@@ -94,7 +94,6 @@ func test_add_remove_duplicate_move_rename_and_undo_all_of_it() -> void:
 		model.rule_keys(), ["oak", "birch_grove", "stones", "bushes"], "after the last of its role"
 	)
 	assert_eq(model.duplicate_rule("oak"), "oak_2")
-	assert_true(model.move_rule("oak_2", 3))
 	assert_eq(model.rename_rule("stones", "pebbles"), "pebbles")
 	assert_eq(model.value("bushes", "avoid")[0]["rule"], "pebbles", "relations follow a rename")
 	assert_true(model.remove_rule("oak"))
@@ -317,10 +316,6 @@ func test_the_biome_edits() -> void:
 	assert_true(DesignerBiomeEdits.set_ground_look(model, null))
 	assert_true(DesignerBiomeEdits.set_density_scale(model, "large", 0.5))
 	assert_eq(model.def["density_scale"], {"large": 0.5})
-	assert_true(DesignerBiomeEdits.set_seasons(model, [{"id": "summer", "seed": 1}]))
-	assert_eq(model.runtime_ids().size(), 1)
-	assert_false(DesignerBiomeEdits.set_seasons(model, []))
-	assert_true(DesignerBiomeEdits.set_info(model, "name", "Green Meadow"))
 	assert_true((model.validation()["errors"] as Array).is_empty())
 	while model.can_undo():
 		model.undo()

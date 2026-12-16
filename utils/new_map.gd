@@ -98,13 +98,6 @@ static func size_error(width_ft: int, depth_ft: int = 0) -> String:
 	return "A map side must be %d to %d ft." % [MIN_FT, MAX_FT]
 
 
-## True when a map `width_ft` by `depth_ft` (0: square) is over RECOMMENDED_MAX_FT on either
-## side, so the New map screen shows its quiet "big map" line.
-static func is_big(width_ft: int, depth_ft: int = 0) -> bool:
-	var depth := depth_ft if depth_ft > 0 else width_ft
-	return maxi(width_ft, depth) > RECOMMENDED_MAX_FT
-
-
 ## A new map `size_ft` feet wide (X) and `depth_ft` deep (Z; 0 or less: square). With a
 ## starting biome (a palette biome id), the base surface is that biome's ground surface and
 ## the starting cover is painted into its masks; with BARE_BIOME (or a biome the palette

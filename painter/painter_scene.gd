@@ -297,7 +297,7 @@ static func relief_of(span: Vector2, dry_depth: float) -> float:
 	return 1.0 if dry_depth < 0.0 else air_relief(dry_depth, span.y - span.x)
 
 
-## True while an eased set_ground() is still on its way.
+## True while an eased set_ground() is still on its way. Read by tests.
 func easing_ground() -> bool:
 	return _ease != null and _ease.is_valid() and _ease.is_running()
 

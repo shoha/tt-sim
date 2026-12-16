@@ -153,7 +153,8 @@ static func ghost_at(stamp: float, now: float) -> float:
 	return 0.0
 
 
-## The seconds into a fade at which ghost_level() is `g` (bisection; it rises monotonically).
+## The seconds into a fade at which ghost_level() is `g` (bisection; it rises monotonically). Read
+## by tests: when to look at a live fade.
 static func ghost_since(g: float) -> float:
 	var lo := 0.0
 	var hi := 1.0

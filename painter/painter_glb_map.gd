@@ -109,7 +109,7 @@ func release() -> void:
 	applied = {}
 
 
-## Whether the scan still has nodes to look at.
+## Whether the scan still has nodes to look at. Read by tests.
 func is_scanning() -> bool:
 	return not _queue.is_empty()
 
@@ -148,12 +148,12 @@ func props() -> Array:
 	return _props
 
 
-## The tree rows PainterTrees draws for this map (see rows_on).
+## The tree rows PainterTrees draws for this map (see rows_on). Read by tests.
 func tree_rows() -> Dictionary:
 	return _tree_rows
 
 
-## What was looked at and left as authored, "node: reason".
+## What was looked at and left as authored, "node: reason". Read by tests.
 func left_as_authored() -> Array[String]:
 	return _left
 

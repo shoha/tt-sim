@@ -76,13 +76,6 @@ func test_remove_season_takes_its_overrides_with_it_and_the_last_one_stays() -> 
 	assert_false(DesignerSeasonEdits.remove_season(_model, "summer"), "the last season stays")
 
 
-func test_set_seed_renames_the_runtime_biome() -> void:
-	assert_true(DesignerSeasonEdits.set_seed(_model, "autumn", 7))
-	assert_eq(_model.runtime_ids()[1], "mini__meadow_autumn_s7")
-	assert_false(DesignerSeasonEdits.set_seed(_model, "autumn", 7), "no change")
-	assert_false(DesignerSeasonEdits.set_seed(_model, "ghost", 7))
-
-
 # ---- the biome in a season ----
 
 

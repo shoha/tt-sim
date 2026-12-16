@@ -53,6 +53,7 @@ static func _trimmed(picture: Image) -> Image:
 	return picture.get_region(used)
 
 
+## How many pictures the cache holds. Read by tests: what the cache kept.
 static func cached_count() -> int:
 	return _cache.size()
 

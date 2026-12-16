@@ -321,14 +321,6 @@ func get_drag_locks_held_by(peer_id: int) -> Array[String]:
 	return held
 
 
-## Release all locks held by a specific peer, in GameState only (the host releases a
-## departed peer's locks through NetworkGameSync.release_drag_lock(), which also unlocks the
-## token copies).
-func clear_drag_locks_for_peer(peer_id: int) -> void:
-	for network_id in get_drag_locks_held_by(peer_id):
-		_drag_locks.erase(network_id)
-
-
 ## Release all drag locks (called on level clear).
 func clear_all_drag_locks() -> void:
 	_drag_locks.clear()
@@ -387,16 +379,6 @@ func sync_from_board_token(token: Node) -> bool:
 	for prop in changes:
 		update_token_property(network_id, prop, changes[prop])
 	end_batch_update()
-	return true
-
-
-## Apply state to a BoardToken (call when receiving network updates)
-func apply_to_board_token(network_id: String, token: Node) -> bool:
-	var state: TokenState = _token_states.get(network_id, null)
-	if not state:
-		return false
-
-	state.apply_to_token(token)
 	return true
 
 

@@ -54,12 +54,12 @@ the rules the code keeps. The library it edits: [library.md](library.md).
   `locks` with their saved state, so undoing to the saved state is clean again.
 - **Commands.** Rules: `add_rule(role, query, key)` (class defaults written explicitly, after the last
   rule of its role), `remove_rule` (near and avoid entries naming it go in the same edit),
-  `duplicate_rule`, `move_rule`, `rename_rule` (relations follow), `set_field` (null erases), `set_role`
+  `duplicate_rule`, `rename_rule` (relations follow), `set_field` (null erases), `set_role`
   (a size class that was the old role's default goes), `set_size_class`. Queries: `set_query`,
   `set_query_field`, `add_clause`, `add_ref`, `remove_clause`, `set_pin`. Locks: `set_locked`.
   Response: `DesignerResponseEdits.set_curve / add_point / remove_point / move_point / set_preset /
   set_slope_min`. The biome: `DesignerBiomeEdits.set_ground / set_accents / set_paths /
-  set_ground_look / set_density_scale / set_seasons / set_info`.
+  set_ground_look / set_density_scale`.
 - **Validation on every edit.** `model.validation()` runs `LibraryReader.check_biome` on the draft and
   adds the last compile's warnings (BiomeCompiler's, and `validate_palette`'s prefixed `palette:`);
   `DesignerValidation` files each line under its rule and field (`for_field`, `has_error`). A draft with
