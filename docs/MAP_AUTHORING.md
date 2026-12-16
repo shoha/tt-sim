@@ -147,7 +147,7 @@ other committed home.
 | Scatter generator (Matern III spacing, clumps, relations, density response) | `utils/scatter_generator.gd`, `utils/scatter_plan.gd` | `systems/scatter.md`, `ARCHITECTURE.md` "Scatter generator" |
 | Incremental scatter (per-cell rebuilds, worker regeneration, grow-in, shrink-out) | `utils/authored_scatter.gd`, `utils/scatter_regen.gd`, `utils/scatter_shrink.gd` | `systems/scatter.md`, `ARCHITECTURE.md` "Authored scatter", `PERFORMANCE.md` |
 | Terrain and ground (the displaced grid on a terrain-section map, chunks otherwise, collision, mosaic anti-tiling, biome ground, broad edge, skirt) | `scenes/terrain/authored_terrain.gd`, `scenes/terrain/ground_grid.gd`, `utils/terrain_mesh_builder.gd`, `utils/ground_layers.gd`, `shaders/authored_ground*.gdshader*` | `systems/authored_terrain.md`, `ARCHITECTURE.md` "Authored terrain" |
-| Terraforming core (the primitive document, the native derive, the derived record, and `TerraSession` attached to a loaded map with a terrain section only when the project setting `tt_sim/terrain/core` is on, default on since card terraform-flip, 2026-11-30). With it on (phase 2), Sculpt, Paint, Path, River, Pond and Wall edit primitives, the bridge writes the derived ground, water and surfaces into the document, and new maps' landforms are primitives; on purpose, erase removes a carve, bench or pad, a pond's level re-solves after Ctrl, steps of 0.75 to 2.5 m are chutes, walls stand on pads, Terrace, Soften and the graded Path are new. Parity, bench and the owner's sheets: `D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`; the owner flipped the default on (2026-11-30). A map without a session (saved without a terrain section, or the native library missing) opens, draws and plays, but its ground and water are read-only: Sculpt, Paint, Path, River, Pond and water erase refuse with a toast saying why, while Biome, Place, Build and Fire work. On a map saved without a section the rail does not offer them at all: Sculpt, Paint and Water are disabled (hollow discs) with the reason as their tooltip, their keys do nothing, Water stays open for Crossing while the map has water, and an "An older map" note shows on every open (`TerraEditor.fixed_reason`, `AuthoringWelcome.show_for`); a dressed Blender map has no ground or water tool (Water opens for Crossing over water painted on it); New map is refused without the library | `utils/terraform/`, `native/src/terra_*`, `MapSourceLoader.add_terra_session` | `systems/terraform.md` |
+| Terraforming core (the primitive document, the native derive, the derived record, and `TerraSession` attached to every loaded map with a terrain section while the native library is present). Sculpt, Paint, Path, River, Pond and Wall edit primitives, the bridge writes the derived ground, water and surfaces into the document, and new maps' landforms are primitives; erase removes a carve, bench or pad, a pond's level re-solves after Ctrl, steps of 0.75 to 2.5 m are chutes, walls stand on pads. Parity, bench and the owner's sheets: `D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`. A map without a session (saved without a terrain section, or the native library missing) opens, draws and plays, but its ground and water are read-only: Sculpt, Paint, Path, River, Pond and water erase refuse with a toast saying why, while Biome, Place, Build and Fire work. On a map saved without a section the rail does not offer them at all: Sculpt, Paint and Water are disabled (hollow discs) with the reason as their tooltip, their keys do nothing, Water stays open for Crossing while the map has water, and an "An older map" note shows on every open (`TerraEditor.fixed_reason`, `AuthoringWelcome.show_for`); a dressed Blender map has no ground or water tool (Water opens for Crossing over water painted on it); New map is refused without the library | `utils/terraform/`, `native/src/terra_*`, `MapSourceLoader.add_terra_session` | `systems/terraform.md` |
 | Loading and networking (glb / ttmap / both, erase filter, map hashes) | `scenes/states/playing/level_loader.gd`, `MapSourceLoader`, `utils/map_file_hash.gd` | `systems/map_document.md`, `ARCHITECTURE.md` Map Loading Flow, `NETWORKING.md` |
 | Authoring state (controller, session, save, autosave, new map) | `scenes/states/authoring/`, `utils/new_map.gd` | `systems/authoring.md`, `ARCHITECTURE.md` "Authoring Flow", `UI_SYSTEMS.md` authoring drawer |
 | Map building chrome, round 3 (seven-tool rail: Biome B, Place P with the tabs Add and Thin / Clear, Sculpt T, Paint K, Water H with River, Pond, Crossing, Build U with Walls, Buildings, Villages, Fire F, the letters the only keys; the actions pill; the hub tabs) | `scenes/states/authoring/authoring_panel.gd`, `authoring_panes.gd`, `authoring_actions.gd`, `scenes/ui/primitives/segmented_tabs.gd`, `scenes/states/authoring/tools/build_tool.gd`, `tool_registry.gd` | `UI_SYSTEMS.md` "Map building chrome", `UI_TASTE.md` "2026-11-16 map building 3" |
@@ -297,7 +297,7 @@ in the upper pool under the bridge. Unit-tested (`test_water_falls.gd`, `test_wa
 (a river drawn over a rise, a wall, a mound or a hill, is one river along the drawn line that
 CUTS THROUGH it, card painter-water-cut: water never climbs, so the carve lowers the rise to the
 water above it with sloped, uneven banks, and the tool says so once the stroke lands;
-`systems/water_field.md` "A river cuts through a rise"),
+`systems/water_field.md` "Water does not climb, and a river cuts through a rise"),
 `test_crossings.gd`, `test_bridge_tool.gd`, `test_glb_utils_water.gd`): the rule and the plan
 (a tier stroke falls once at the brink, a hill gives spaced falls of a tier each, a gentle
 slope plans as in v0.1.29, the pool widens below the face and not the face, uphill is
@@ -601,18 +601,8 @@ Water follow-ups (phase 4 judgment pass, 2026-09-27):
 Waterfall follow-ups (phase 4c, P4c-1 to P4c-5, 2026-10-04; none blocking):
 - `WaterGeometry.level_at` has no flush cut at a reach's end, so within the half-width plus
   the bank of a lip the fall's face reads the upper pool's level and `is_wet_at` is true on
-  the rock. Worked around twice (P4c-5): `CrossingPlacement` refuses a line across the face as
-  `fall`, and `WaterEdit.join_line` treats face points as dry (`WaterFalls.on_face`). If another
-  tool starts reading the face as wet, a flush cut in `level_at` is the real fix.
-- The carve's crease where a face emerges from a natural slope is grid-sampled and zigzags
-  0.10-0.14 m at 10-60 degrees off the axes (P4c-2; not seen on screen at the rendered angles).
-- Noisy ground within 0.5 m of a cliff can leave the level step just under 0.75 m, so the
-  runtime rule sees a riffle where the plan placed a fall (P4c-1; for the judgment set).
-- Narrow channels do not reach the full plunge depth: `section()`'s `MAX_SHORE_SLOPE` caps how
-  much of it the centerline reaches (ankle, half-width 0.55: about 0.5 m of the planned
-  0.9 m). Left as is (P4c-2).
-- Smoothing a fall's face alone may leave its curtain until the pool edge is smoothed too
-  (`WaterFalls.face_search` catches the brush's own shoulder; P4c-5).
+  the rock. Worked around: `CrossingPlacement` refuses a line across the face as `fall`. If
+  another tool starts reading the face as wet, a flush cut in `level_at` is the real fix.
 - The fall refusal zone for crossings is generous downstream: about 4 m below a waist river's
   lip (the footprint plus the foam ring disc plus 1 m; P4c-5).
 - Pond spills over an edge (an automatic outflow) are later work; today a river drawn out of

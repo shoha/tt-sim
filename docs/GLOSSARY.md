@@ -133,8 +133,8 @@ Terms are alphabetical inside each group. For where a whole system lives, see
 - **Terra**: short for the terraforming core, which makes a map's terrain an ordered list of
   primitives and derives everything else from it. `TerraCore` (GDScript entry,
   `utils/terraform/terra_core.gd`), `TerraDerive` (C++), `TerraSession` (attaches it to a loaded
-  map), `TerraBridge` (writes the derive into the map document). It is on by default
-  (`tt_sim/terrain/core`). `docs/systems/terraform.md`.
+  map), `TerraBridge` (writes the derive into the map document). Every map with a terrain
+  section runs on it while the native library is present. `docs/systems/terraform.md`.
 
 ## The workflow
 
