@@ -338,8 +338,8 @@ classes (`CrossingArch`, `CrossingFord`, CrossingGeometry's plank and stone buil
   span grew past 24 m), so a crossing never stands on dry ground or in mid-water. A new snap
   within 3 cm and 2 cm of the old one keeps the old object (no nudging). The change is part of
   the causing edit's history entry: `AuthoringEditor._end_height_stroke` and
-  `WaterEditor._finish` store `follow()`'s `{before, after, area}` in their record, and their
-  undo / redo call `restore(record, redo)` after the heights and water, so one undo puts ground,
+  `WaterEditor._finish` store `follow()`'s `{before, after, area}` in their record (the water
+  landing's goes into the terrain gesture's entry), and their undo / redo call `restore(record, redo)` after the heights and water, so one undo puts ground,
   water and crossing back together. `followed(moved, removed)` makes the controller toast a
   removal ("A crossing lost its water and was removed. Undo brings both back."). A river
   deepened under a ford (a deep tributary carved into it) removes the ford the same way, since

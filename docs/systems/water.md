@@ -28,20 +28,19 @@
   builds the per-body collision and zones from the document's bodies, and `PainterWaterField`'s
   source is a `WaterField` of them (tested in `PainterWaterField._bind_session`: no `TerraSession`
   on the map). River, Pond and Ctrl's erase refuse their presses (`TerraEditor.refusal()`,
-  [terraform.md](terraform.md) "Current path"); `WaterEditor`'s planning and carving
-  (`WaterEdit`, `WaterCarve`) is still in the tree but no tool press reaches it. On a map saved
-  without a section and on a dressed Blender map, River and Pond are disabled with the reason as
-  their tooltip (`WaterTool.works_on`); the Water hub stays open for its Crossing tab while the map
-  has water to cross, and is disabled when it has none.
+  [terraform.md](terraform.md) "Current path"); a Blender map's dressing refuses them with
+  `WaterBrush.NO_CARVE`. Water is made one way only, through the core
+  (`WaterBrush` -> `TerraEditor.carve_river`, `paint_pond_begin`, `erase_water_begin` ->
+  `TerraWaterTools` / `TerraWaterLive`); no other route plans or carves water into the document. On
+  a map saved without a section and on a dressed Blender map, River and Pond are disabled with the
+  reason as their tooltip (`WaterTool.works_on`); the Water hub stays open for its Crossing tab
+  while the map has water to cross, and is disabled when it has none.
 
 **Switches that stay:** none of the water's own. The look is `RenderStyle.choice`
 ([painter.md](painter.md)); the core runs wherever a map has a terrain section and the native
 library is built ([terraform.md](terraform.md)).
 `TerraWaterBridge` is a seam, not a switch: it feeds the readers of `MapDocument.water_bodies`
 (`AuthoredWater`, the flow bake, the wet dressing, crossings) and stays until the owner decides.
-
-**Not current:** "Authoring" and "Conditioning a drawn river" describe `WaterEditor` and
-`WaterEdit.plan_river`, which run only on the fallback above.
 
 Authored water (phase 4): rivers and ponds drawn in-game live in the map document as a few
 bodies, each flat at one level; the surface, the carve that shapes the ground under them, the
@@ -82,7 +81,7 @@ drawer, Water; "Brushes and gestures").
 | `utils/water_carve.gd` | `WaterCarve` | Pure: cross-section goals, `section`, `fall_shape`, reach steps, the pond basin, `keeps_rock`, `min_half_width` |
 | `utils/water_edit.gd` | `WaterEdit` | Pure model edits: `plan_river`, `join_line`, `touch_rivers`, `erased_bodies`, `model_of` |
 | `utils/water_dressing.gd` | `WaterDressing` | The wet dressing rule layer (bed, shore, depth, wet line); on a map whose terrain session runs the Painted stages the derive's wet stage writes the same layout instead (`docs/systems/terraform.md`, the wet stage) |
-| `scenes/states/authoring/water_editor.gd` | `WaterEditor` | `AuthoringEditor.water`: the editor API, the worker carve, `refresh`, one history entry per edit |
+| `scenes/states/authoring/water_editor.gd` | `WaterEditor` | `AuthoringEditor.water`: the terrain core's water landing (`land_external`, `refresh`, `step`, `finish_work`), and the pure `compute` of the wet dressing and body owners |
 | `utils/distance_field.gd` | `DistanceField` | Exact Euclidean transform for the basin carve and the dressing |
 | `utils/ground_height_field.gd` | `GroundHeightField` | The grid's ground field with the water levels composed in (`raise_to_water`) |
 | `utils/scatter_ground.gd` | `ScatterGround` | `wet_factor`: what grows in and by the water |
@@ -344,52 +343,42 @@ maps.
 
 ## Authoring
 
-Phase 4, P4-3: what a river or pond does to the ground, the plants and the rocks, as an
-editor API the Water tool (P4-4) calls.
+What a river or pond does to the ground, the plants and the rocks. Water is made one way: the
+Water tool's River, Pond and erase presses are `TerraEditor` gestures (`carve_river`,
+`paint_pond_begin`, `erase_water_begin`, then `TerraWaterTools` / `TerraWaterLive`), the derive
+writes the bodies, the pond mask and the heights, and `TerraBridge` hands the landing to
+`AuthoringEditor.water`. A refused press says why in `TerraEditor.last_refusal`
+(`WaterBrush.NO_CARVE` on a Blender map's dressing, `WaterBrush.NOTHING` for an erase with no
+water under it, `WaterBrush.FULL` for a map at its water cap).
 
-- **API** (`AuthoringEditor.water`, a `WaterEditor`, `scenes/states/authoring/
-  water_editor.gd`, part of the editor that shares its ground machinery; world frame):
-  `carve_river(points: PackedVector2Array of
-  world XZ, upstream first; half_widths (one per point, or one for all); depth_class;
-  speed) -> id of the first reach or -1`; `paint_pond_begin(depth_class, press point) ->
-  bool`, `paint_pond_dab(from, to, radius)`, `paint_pond_end() -> bool` (a press inside a
-  pond extends it); `erase_water_begin() -> bool`, `erase_water_dab(from, to, radius)`,
-  `erase_water_end() -> bool`; `cancel_stroke()`. Pond and erase strokes also answer the
-  editor's generic `stroke_dab()` / `end_stroke()` / `cancel_stroke()`. `can_carve()` is
-  `can_sculpt()` (no carving on a dressed GLB); erasing works on any map with water. A
-  refused carve or pond press says why in `last_refusal` (`REFUSED_NO_CARVE`, `_SHORT`,
-  `_FULL`, `_IN_WATER`). Each operation is one history entry: the heights diff
-  (`HeightStroke.lower_to`, a one-shot carve recorded like a dab), the water model before and
-  after (`WaterEdit.model_of`: body copies and the ZSTD pond mask), the wet dressing before and
-  after (ZSTD; undo sets it back instead of recomputing it), the props cells it changed and
-  the rocks it kept; undo and redo put both sides back exactly. The scatter then regrows over
-  the area grown by the shore band. A sculpt stroke (and its undo or redo) on a map with water
-  recomputes the dressing (`WaterEditor.refresh(then)`, P4-5): with `use_worker` on a worker
-  from a snapshot, like an edit's compute, landing on a later frame (the field, the ground's
-  texture, the surface's refresh), and the stroke's rock keeping and regeneration, which read
-  the dressing, run as `then` once it lands; `finish_height_work()` lands it at once. In the
-  running game a sculpt release by a river went from 118-119 ms to 28-30 ms worst frame.
-- **Worker carve (P4-4):** the heavy, pure half of an edit, `WaterEditor.compute(snapshot,
-  spec, out)`, runs on a snapshot of the document (`snapshot_of`: grid, heights, seed, bodies,
-  pond mask): the carve goals (`WaterCarve`), the heights lowered to them (`lower()`, exactly
-  `lower_to`'s rule), the dressing of the result (`WaterDressing.refresh`) and the owner of
-  each sample (`WaterMeshBuilder.sample_owners`, for the rock rule). With `use_worker` (set by
-  `AuthoringController` for the Water tool) it is a `WorkerThreadPool` task and the document
-  is untouched until it lands; without (tests, probes) it runs at once. `_land()` applies it
-  over three frames: the water model, `lower_to` with the computed goals, the terrain's
-  chunks, collision and plant snap, and the water surface's rebuild (on its own worker); then
-  the terrain settle (`_settle()`: its rule fields over the carve); then (`_finish()`) the
-  dressing texture (the first water on a map re-plans the ground's layers and refreshes the
-  whole ground), rocks, the regeneration request and the history entry. While an edit computes or lands `is_working()` is true, which
+- **The landing** (`AuthoringEditor.water`, a `WaterEditor`, `scenes/states/authoring/
+  water_editor.gd`; world frame in, document inside): it only dresses water another writer has
+  already put into the document, and records nothing; the landing's record goes into the
+  caller's gesture entry in the history. `land_external(rect, record, prior)` computes the wet
+  dressing and the owner of each sample (`WaterMeshBuilder.sample_owners`, for the rock rule)
+  from a snapshot (`snapshot_of`: grid, heights, seed, bodies, pond mask) in the pure
+  `WaterEditor.compute(snapshot, spec, out)`, then lands it over frames: the dressing and the
+  water surface's rebuild (on its own worker), the terrain's settle (`_settle()`: its rule
+  fields over the edit), then (`_finish()`) the dressing texture (the first water on a map
+  re-plans the ground's layers and refreshes the whole ground), the wet rocks, the followers and
+  the regeneration request. With `use_worker` (the game) the compute is a `WorkerThreadPool`
+  task and the document is untouched until it lands; without (tests, probes) it runs at once.
+  The same function computes both paths, so the worker result is identical to the synchronous
+  one. While a landing computes or lands `is_working()` is true, which
   `AuthoringEditor.has_height_work()` includes (a save or an autosave waits);
-  `AuthoringEditor.finish_height_work()` (called before any other edit, undo and save) lands
-  it at once via `finish_work()`. The same function computes both paths, so the worker result
-  is identical to the synchronous one (`test_water_tool.gd`). Measured on a 150 ft map in the
-  render job (frames recorded around the release): worst frame 21-42 ms landing a 45 m waist
-  river (42 ms only for a map's first water), 12-23 ms for a stream, 17-30 ms for ponds,
-  9-22 ms for an erase, against 0.26-0.66 s
-  of main thread per edit before (P4-3, 200 ft; `docs/PERFORMANCE.md` "Water tool").
-- **Rivers** (`WaterEdit.plan_river`): the line is resampled every 2 m (`RESAMPLE_M`), each
+  `AuthoringEditor.finish_height_work()` (called before any other edit, undo and save) lands it
+  at once via `finish_work()`, and `TerraEditor` lands its next landing only once
+  `is_computing()` is false. `derived_dressing` is true while the derive writes the wet dressing
+  itself (`TerraBridge.land_wet`): the landing then keeps the document's. `timings` holds the
+  last landing's parts.
+- **A sculpt stroke on a map with water** (and its undo or redo) recomputes the dressing
+  (`WaterEditor.refresh(then)`): with `use_worker` on a worker from a snapshot, landing on a
+  later frame (the field, the ground's texture, the surface's refresh), and the stroke's rock
+  keeping and regeneration, which read the dressing, run as `then` once it lands;
+  `finish_height_work()` lands it at once. In the running game a sculpt release by a river went
+  from 118-119 ms to 28-30 ms worst frame (`docs/PERFORMANCE.md` "Water tool").
+- **Rivers** (`WaterEdit.plan_river`, the pure document planner: starting landforms call it, a
+  Water press does not): the line is resampled every 2 m (`RESAMPLE_M`), each
   half-width clamped to at least `WaterCarve.min_half_width()` of its depth class (ankle
   0.44 m, waist 1.33 m, deep 2.96 m: a narrower channel cannot reach its depth without a
   rock-steep shore), split into flat reaches by the ground under the line (P4-1's
@@ -405,8 +394,7 @@ editor API the Water tool (P4-4) calls.
   the reach that meets it is at its level (an inflow joins flush) or below it (an outflow
   never stands above the pond it leaves), never down on its bed. The carve leaves such an end
   open (no taper, full width into the other water) and the mesh gives it no run-out sheet
-  (`WaterMeshBuilder._run_out` skips an end in other water). A line lying all in water makes
-  nothing (`REFUSED_IN_WATER`).
+  (`WaterMeshBuilder._run_out` skips an end in other water).
 - **Cross-section** (`WaterCarve`): every sample within `BANK_REACH_M` (6 m) of the
   waterline gets a goal from its edge offset e (distance to the course minus the
   half-width; a pond: its signed distance to the edge of its painted area): the waterline
@@ -514,8 +502,8 @@ editor API the Water tool (P4-4) calls.
   bob lifted it through the shore). A pond extended by a second stroke is carved again over
   its whole area as one basin (P4-5): its level is the new rim's, except that rim ground its
   own basin carved (within `BANK_REACH_M` of the old area) counts as at least the old level
-  plus the freeboard, and it never rises (`WaterEditor.extended_pond_level`; read from that
-  carved ground, every extension sank the pond by the freeboard); and under the water the
+  plus the freeboard, and it never rises (read from the carved ground, every extension would
+  sink the pond by the freeboard); and under the water the
   top-of-bank easing fades out over `POND_UNDER_EASE_M` (1.2 m) from the waterline, so the
   old basin's shore is cut away rather than left as a ledge under the new water. Extending a
   pond downhill still lowers it to the new rim.
@@ -595,8 +583,8 @@ tokens past the edge. The probe that chose the rendering is P6-0
 - **The course past the edge:** the author's when drawn, else derived. The Water tool keeps a
   river stroke going past the edge (`WaterBrush.hit_past_edge`: where the ray finds no ground,
   the pointer meets the height of the last point the line recorded), and
-  `WaterEditor.carve_river` splits the line at the map rectangle (`RiverExits.split_line`):
-  the part on the map is planned and carved as before, and the points past it (cut at the
+  `TerraWaterBridge` splits the derived river's line at the map rectangle
+  (`RiverExits.split_line`): the part on the map is the river's course, and the points past it (cut at the
   skirt's width and resampled to at most 16) go on the reach whose end met the edge
   (`RiverExits.attach`, by position, whichever way `plan_river` oriented the water), as
   `WaterBody.beyond` (after its last point) or `beyond_up` (before its first), saved in
@@ -1109,7 +1097,8 @@ the field in stage 4 of the staged plan in water_field.md. Main has only stage 1
 
 ## Conditioning a drawn river
 
-A committed river stroke is cleaned once, at plan time, before the carve, so the document stores a
+The document planner (`WaterEdit.plan_river`; starting landforms call it, a Water press goes
+through the core) cleans a river stroke once, at plan time, before the carve, so the document stores a
 legal river and Painted, Classic and every peer draw the same one (water_field.md "Conditioning"
 has the rules and numbers). `WaterEdit.plan_river` (switch `WaterEdit.conditioning_enabled`,
 default true; `condition` false plans as drawn) smooths the course within half a half-width
@@ -1123,14 +1112,13 @@ The conditioner's parts load by path (`WaterEdit.*_PATH`, kept out of the start-
 when a map opens for authoring (or for live water edits on the planning side), because their
 first compile inside the plan cost the first river's release frame about 53 ms (card
 painter-edit-hitch3; `test_boot_graph.gd` checks every path is warmed and a root).
-What it could not fix comes back as hint records (`WaterHints`: `{kind, pos, fixes, detail}`,
-`WaterEditor.last_hints`) and the Water tool toasts the first one worth saying through
-`BrushTool.refused` ("The river crosses a hill and was kept as drawn ... You can cut the ridge
-with the Sculpt tool, route the line around the hill or keep it as drawn."); a hint never blocks
-a stroke. Documents load as drawn; `WaterEdit.refit_document` (`WaterRefit`: strokes that climb
-downstream reversed by slope sign, the river and pond tree solved, the strokes carved again) and
-`WaterEditor.refit_water()` (one undoable history entry) clean a stored map. Starting landforms
-plan unconditioned (their digests are frozen).
+What it could not fix comes back as hint records (`WaterHints`: `{kind, pos, fixes, detail}`).
+A Water press does not run this planner: its river's end hints come from
+`TerraWaterTools.last_hints` (`end_hints`) and are said at the release through
+`BrushTool.refused`; a pond says none. A hint never blocks a stroke. Documents load as drawn;
+`WaterEdit.refit_document` (`WaterRefit`: strokes that climb downstream reversed by slope sign,
+the river and pond tree solved, the strokes carved again) cleans a stored map in tests. Starting
+landforms plan unconditioned (their digests are frozen).
 
 **The cap is a guarantee.** The stored course never strays further than half the stroke's
 half-width (`WaterCourseFit.MAX_DISP_PER_HALF_WIDTH`) from the line the Water tool handed
@@ -1195,9 +1183,9 @@ not climb"; since painter-water-cut only with `WaterEdit.cut_through = false` an
 `stop_at_rise = true`). A blocked stroke kept as drawn used to store levels that climb the ridge it crosses
 (the verdict map's river over three walls: 1.30 m, drawn as a wall of water in each pool). Now a
 blocked plan that climbs as drawn is split at its troughs and crests: every part lands as its own
-stream running downhill (a climbing part is turned round so it runs down from its crest), all in
-ONE history entry (card painter-water-climb-2: `WaterEditor.carve_river` plans the longest part,
-its worker lands the rest, `_compute_rest`); a part too short to hold water is dropped, no ground
+stream running downhill (a climbing part is turned round so it runs down from its crest):
+`WaterEdit.plan_river` returns the longest part and lists the others in `report.rest` for the
+caller to plan in turn; a part too short to hold water is dropped, no ground
 is cut past the conditioner's limit, and the hint `stopped_at_rise` ("Water cannot climb: the line
 was split so each part runs downhill.") replaces `over_hill`. A blocked plan that only descends is
 kept as drawn as before. `WaterEdit.stop_at_rise = false` gives the old plan for an A/B. The field
@@ -1209,10 +1197,11 @@ pools was the foot coordinate's seam between two falls, cleared in the field's d
 (`docs/systems/water_field.md` "Foot seams").
 
 **The pond tool (card painter-water-pond).** A pond is dug after the streams beside it as often as
-before them, so `WaterEditor.compute` ("pond", `spec.condition` = `WaterEdit.conditioning_enabled`,
-off is the pond as dug) calls `WaterPondFit` (`utils/water_pond_fit.gd`, loaded by path) once, on
-the authoring peer, and stores the result in the same WaterBody list (no format change, one history
-entry; the stroke's `last_hints` carry what was only said). Rules, each bounded: (1) the pond never
+before them, so a pond planned on the document (`WaterEdit.conditioning_enabled` on; off is the
+pond as dug) calls `WaterPondFit` (`utils/water_pond_fit.gd`, loaded by path) once, on the
+authoring peer, and stores the result in the same WaterBody list (no format change; the hints
+carry what was only said). A Water press paints its pond through the core, which does not call
+it. Rules, each bounded: (1) the pond never
 rises, and sinks by at most `WaterPondFit.LEVEL_BAND_M` (0.6 m) to the level of a stream tail
 standing beside it below it (the stream would have to climb); (2) a stream end within
 `WaterPorts.SEARCH_M` (2 m) of the pond and within its snap reach (2 half-widths, at least 1 m),
@@ -1302,7 +1291,7 @@ quarter of the stroke's length; the spacing is 30 m at the widest brush, so a 14
 over a cliff could host no lip, was blocked (cut 2.30 m) and kept as drawn as six reaches down the
 face. (4) `WaterEdit.min_river_length`: a line shorter than half a pool tail per tapered end
 (ankle 1.5 m, waist 2.7 m, deep 5 m with two free ends) is refused whole with the `too_short` hint
-(`WaterEditor.REFUSED_PLAN`, the brush toast) and nothing is carved; measured, a 0.9 m stroke
+and nothing is carved; measured, a 0.9 m stroke
 carved 15 to 17 samples and landed 1 or 2 wet ones. Off (`conditioning_enabled` false) stores every
 stroke as drawn. Not solved: a 2 m ankle stroke still lands about 1 m of water (every stroke's
 water is about 0.5 m shorter than its line at each tapered end; the taper would have to scale with

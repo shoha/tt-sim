@@ -1572,7 +1572,7 @@ each broadcast key onto the `LevelData.to_dict()` field it stands for (`light_in
 #### Live map edits
 
 The GM changes the map during play with the authoring brushes (sculpt, paint, biome, clear,
-water, crossings, props; a bridge collapsing, a forest falling, fire) and every peer, a late
+water through the terrain core's `terra` op, crossings, props; a bridge collapsing, a forest falling, fire) and every peer, a late
 joiner included, ends with the same map. The ops and their checks are
 [systems/authoring.md](systems/authoring.md) "Live edits"; this is their transport.
 

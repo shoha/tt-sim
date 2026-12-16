@@ -41,7 +41,7 @@
   carries the first-strokes lines with only the keys that work. A village's paving is still
   refused at the press (`SettlementPaint.lay` returns 0): the Villages tab stays, since its
   plazas and fields work.
-- The document-editing branches behind `TerraEditor.active()` (`WaterEditor`, `HeightStroke`,
+- The document-editing branches behind `TerraEditor.active()` (`HeightStroke`,
   `SurfaceStroke` writes) are unreachable from a tool press; their code stays until it is removed.
 - New map needs the core: the New map card refuses Generate with `NewMapCard.NO_CORE` while the
   library is missing. The biome designer's proving ground is still built
@@ -81,8 +81,9 @@ both arms and made the owner's on/off sheets
 (`D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`). The switch is ON by
 default since card terraform-flip (2026-11-30, the owner's "Flip it", board item 64, after sheets
 65-67 read "Same or better"). A map without a session is read-only for its ground and water
-("Current path"); the document-editing code behind it is still in the tree, tested directly and by
-the gate's switch-off leg ("Tests"). What behaves differently with the switch on,
+("Current path"); the ground's document-editing code behind it is still in the tree, tested directly
+and by the gate's switch-off leg ("Tests"), while water has no document route (a Water press without
+the core refuses). What behaves differently with the switch on,
 on purpose: erasing a river, pond, path or wall removes its carve, bench or pad (nothing is baked);
 a pond's level re-solves after Ctrl; Terrace, Soften and the graded Path are new; steps of 0.75 to
 2.5 m are chutes, not falls; walls and fences stand on a level pad; river levels are flat reaches
@@ -673,8 +674,8 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   primitives' floats) moves, never on a held frame: at load by `swap_water` before
   `AuthoredLoadPrep` (so the dressing, flow and water build from it), and on `settled`, where the
   changed region (`TerraWaterBridge.region`: changed rivers' bounds, changed mask samples) goes to
-  `WaterEditor.land_external(rect, record)`: an edit's `_land` / `_settle` / `_finish` without
-  plan and carve (dressing, AuthoredWater, wet rocks through `WaterWetRocks`, followers,
+  `WaterEditor.land_external(rect, record)`: the landing's `_land` / `_settle` / `_finish`
+  (dressing, AuthoredWater, wet rocks through `WaterWetRocks`, followers,
   regrowth), filling `record` (`TerraBridge.last_water_record`) instead of the history; without
   an editor the bridge refreshes the dressing and AuthoredWater itself. Measured on the corpus at
   200 ft: 80 of 4677 derive-wet samples differ from today's wet set, all on the shoreline; the
@@ -1205,8 +1206,8 @@ rects go to the editor's height queue.
 - **Never blocking** (card terraform-p2-noblock). No press, undo or redo waits for a derive while
   `active()`: `TerraEditor.prepare_gesture()` replaces `finish_height_work` in `WallEditor._change` and
   the Paint press (it still finishes the height work when the core is not active), and
-  `AuthoringController`'s and `PlayEvents`' undo and redo skip `WaterEditor.finish_work` (the water lands
-  with its gesture). A gesture opened while landings are pending first applies the queued undos and
+  `AuthoringController`'s and `PlayEvents`' undo and redo do not wait on the water's landing
+  (`WaterEditor.finish_work`; the water lands with its gesture). A gesture opened while landings are pending first applies the queued undos and
   redos to the document (it is built on the document as it stands; `sync_walls` opens it before
   reading the walls), and every landing's edits go behind `TerraSession.cut()`: the session holds them
   back until it has settled on the edits before, emitting `settled` once per stage with the derive
@@ -1265,7 +1266,8 @@ rects go to the editor's height queue.
 
 `AuthoringEditor`'s stroke entry points, and the water and wall hooks on `TerraEditor` itself (the
 brushes call them; `AuthoringEditor` is at its public-method cap), route each tool to a `TerraEditor`
-op while `active()` and to today's editor otherwise; each op refuses with `NOT_YET` ("... is not on
+op while `active()` and to today's editor otherwise (a Water press has no other editor: it refuses,
+with `WaterBrush.NO_CARVE` on a Blender map's dressing); each op refuses with `NOT_YET` ("... is not on
 terrain primitives yet") until its card lands, so those cards edit only their op in `terra_editor.gd`
 (and this row), never `authoring_editor.gd`.
 

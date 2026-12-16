@@ -5,8 +5,8 @@ extends RefCounted
 ## WaterConditioner are the river half). A pond is dug after the streams around it as often as
 ## before them, so the stream ends that stand beside it are met when the pond is painted, once, on
 ## the authoring peer, and what is decided is stored in the water bodies like any other stroke.
-## Pure and static; WaterEditor.compute() ("pond") calls it, loaded by path (naming it there would
-## join the start-up script graph, test_boot_graph).
+## Pure and static; callers load it by path (naming it would join the start-up script graph,
+## test_boot_graph).
 ##
 ## Three rules, each bounded and none able to make a map worse than as dug:
 ##  1. fit_level(): a pond never rises. When a stream's end stands beside it LEVEL_BAND_M or less
@@ -29,8 +29,8 @@ extends RefCounted
 ## perched samples are counted before and after (two WaterField builds, on the worker's snapshot)
 ## and the joins are dropped when any of those counts rose, or when those bodies reported an event
 ## and none was removed. So the same drawing gives the same joins wherever and whenever it is
-## drawn. Off with WaterEdit.conditioning_enabled (the editor then does not call this);
-## idempotent: once an end is inside the pond's water it has nothing to decide.
+## drawn. Callers skip it with WaterEdit.conditioning_enabled off; idempotent: once an end is
+## inside the pond's water it has nothing to decide.
 
 ## The most a pond is dug below the level its rim gives it to meet a stream end (meters).
 const LEVEL_BAND_M := 0.6
@@ -71,7 +71,7 @@ static func fit_level(doc: MapDocument, pond: WaterBody, report: Dictionary) -> 
 ## "guard" ({"before", "after"}: the guard's counts over the concerned bodies, scoped_counts();
 ## absent when nothing was joined)}. `doc`
 ## takes the connectors (new bodies; the stored ones are never touched) and the carve, so that the
-## caller reads the result from it (WaterEditor.compute() does, on its snapshot).
+## caller reads the result from it (on a snapshot of the document).
 static func join_ends(doc: MapDocument, pond: WaterBody) -> Dictionary:
 	var out := {
 		"goals": {"rect": Rect2i(), "goals": PackedFloat32Array()},

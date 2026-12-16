@@ -105,8 +105,8 @@ Every change is one history entry holding the whole list before and after. `appl
 one method the history's undo and redo and a live edit call: it sets the document's list, brings the
 map's `AuthoredStructures` up to it (below) and asks the scatter to regrow over the footprints that
 changed. `follow(area)` and `restore(record)` make the nodes follow a sculpt or water edit of the
-ground under them: `HeightEditor` and `WaterEditor` record them in their history entries beside the
-walls' and crossings', and `LiveEditCodec` and `LiveEditReader` carry the record to peers.
+ground under them: `HeightEditor` and `WaterEditor` record them (the water landing's record goes
+into the terrain gesture's history entry) beside the walls' and crossings', and `LiveEditCodec` and `LiveEditReader` carry the record to peers.
 
 ## Recipes
 
