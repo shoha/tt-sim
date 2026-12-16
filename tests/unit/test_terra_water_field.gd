@@ -1,22 +1,21 @@
 extends GutTest
-## The water field from the derive (card terraform-p3-water; TerraWaterField,
-## TerraDerive.water_fill). Over the corpus map with the switch on (TerraRig): the field filled from
-## the derive's WL, H2, water records and fall records equals WaterField built on the bridged
-## document (the bodies the bridge converted from the same records) where the look reads it: the
-## same wet samples but for a thin band at the waterline, the same surface within a few
-## centimeters on the reaches, and water where the bridged field lays a film (its profile finds the
-## derive's deeper carve undermined; found by this card: a quarter of the corpus river's samples
-## show a 3 cm film on the switch today). A fall's curtain keeps today's soft lip: the derived
-## river's surface down the face is WaterCarve.fall_shape's bank, monotone, never a step. A rect
-## update equals a whole build.
+## The water field from the derive (TerraWaterField, TerraDerive.water_fill). Over the corpus
+## map (TerraRig): the field filled from the derive's WL, H2, water records and fall records
+## equals WaterField built on the bridged document (the bodies the bridge converted from the
+## same records) where the look reads it: the same wet samples but for a thin band at the
+## waterline, the same surface within a few centimeters on the reaches, and water where the
+## bridged field lays a film (its profile finds the derive's deeper carve undermined: a quarter
+## of the corpus river's samples show a 3 cm film in the bridged field). A fall's curtain keeps
+## a soft lip: the derived river's surface down the face is WaterCarve.fall_shape's bank,
+## monotone, never a step. A rect update equals a whole build.
 
 ## Shares of the samples wet in either field that may be wet in only one (the waterline band: the
-## derive's carve and the bridged profile place the bank a sample apart in places). 0.065 since
-## card fall-release (corpus river 8 holds its source reach 0.6 m higher once the notch is
-## bridged: 165 of 2706 against main's 159 of 2711).
+## derive's carve and the bridged profile place the bank a sample apart in places). 0.065 holds
+## the corpus (river 8 holds its source reach 0.6 m higher once the notch is
+## bridged: 165 of 2706 samples differ).
 const WET_DISAGREE_MAX := 0.065
 ## The mean and 95th percentile surface difference (m) over samples wet in both and no film in the
-## bridged field (measured on the corpus 2026-11-29: mean 0.012, p95 0.100, max 0.21).
+## bridged field (measured on the corpus: mean 0.012, p95 0.100, max 0.21).
 const LEVEL_MEAN_MAX := 0.03
 const LEVEL_P95_MAX := 0.12
 ## The share of the bridged field's film samples where the derived field holds water instead
@@ -181,7 +180,7 @@ func test_a_falls_curtain_keeps_the_soft_lip() -> void:
 	assert_true(bool(table["has_fall"]), "the fall's white and foot are made")
 
 
-## The carve's level line over a fall record (card terraform-p3-falls, look study P6: the native
+## The carve's level line over a fall record (the native
 ## fall_level, WaterCarve.fall_profile and HeightBrush.soft_tier_offset ported) is the GDScript's
 ## soft lip, fall_shape's bank, to a millimeter for drops of 0.75 to 4 m and the channel depths,
 ## from before the lip to past the foot: the bed and the curtain the field draws from it agree.

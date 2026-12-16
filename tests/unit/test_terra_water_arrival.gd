@@ -1,15 +1,15 @@
 extends GutTest
-## New water arriving (card terraform-p3-arrival; PainterWaterArrival, PainterWaterField's source
-## mode). With the switch on, on the corpus map: when water first appears (every river and the pond
-## of the corpus, from nothing) no sample draws water before its own start (the front reaches it)
-## and none at the landing (no film over the whole extent: round 3's pop); when a level rises
-## (every wet sample 0.2 m lower before) no sample ever drops under its old level; nothing shows
+## New water arriving (PainterWaterArrival, PainterWaterField's source mode). On the corpus map:
+## when water first appears (every river and the pond of the corpus, from nothing) no sample
+## draws water before its own start (the front reaches it) and none at the landing (a film over
+## the whole extent would pop in); when a level rises (every wet sample 0.2 m lower before) no
+## sample ever drops under its old level; nothing shows
 ## above its new level, every sample rises monotonically and stands at its new level once the
 ## arrival is over; along a river the start grows with the flow coordinate (upstream first). The
 ## shore of arriving water is drawn per pixel from the depth (the shader's bilinear blend of each
 ## sample's rise left; PainterWaterArrival.left_at): on a round pond it is round at an eighth of a
 ## sample and only moves outward, and no new water's surface is lowered (its edge never comes from
-## where the mesh's triangles meet the ground: round 3's zigzag). Through the bridge: a settled
+## where the mesh's triangles meet the ground, which would zigzag). Through the bridge: a settled
 ## landing of a new river times its rise on the worker and turns the shader's arrival on, and from a
 ## river's release every frame draws its preview or its water, the plants in it going only once the
 ## water draws. A held frame eases the levels it moves (the bowl tests).
@@ -37,7 +37,7 @@ func _settle(s: TerraSession, wf: PainterWaterField) -> bool:
 	return s.is_ready()
 
 
-## The corpus map under the switch: [root, session, corpus, doc].
+## The corpus map: [root, session, corpus, doc].
 func _map() -> Array:
 	var c := TerraCorpus.build(CELLS)
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
@@ -55,7 +55,7 @@ func _material() -> ShaderMaterial:
 
 
 ## Every frame of the arrival `a` timed over `f` from `old_depth` / `old_ew`: the violations of the
-## card's law per kind, and the samples checked. Old water must never drop under its old level
+## arrival's law per kind, and the samples checked. Old water must never drop under its old level
 ## ("bare"); new water must draw nothing at the landing ("film") nor before its start ("early"),
 ## and its surface is never lowered ("sunk": the shader's vertex stage lowers a sample only where
 ## its rise is under its depth).
@@ -226,12 +226,12 @@ func _bowl() -> WaterField:
 
 ## A pond fed by nothing fills as its level rises: its deepest sample first, and samples as deep
 ## start together whatever their direction on the grid, so in this round bowl the front is round
-## (and in a real basin it follows the bed's contours; card arrival-preview: timed by the distance
-## from the lowest sample, the first pool was a regular ellipse cutting across the basin). Counting
-## grid steps drew the front as a diamond, which the 45-degree camera shows as a hard-edged
-## rectangle growing in the pond (part 3's defect): there a sample on the grid's axis started over
+## (and in a real basin it follows the bed's contours; timed by the distance from the lowest
+## sample, the first pool would be a regular ellipse cutting across the basin). Counting
+## grid steps would draw the front as a diamond, which the 45-degree camera shows as a
+## hard-edged rectangle growing in the pond: a sample on the grid's axis would start over
 ## 0.1 s before a sample as far away on the diagonal. Its deepest half starts at once
-## (PainterWaterArrival.FILL_FIRST_SHARE, card water-data-model W1e), so the front is checked
+## (PainterWaterArrival.FILL_FIRST_SHARE), so the front is checked
 ## beyond it, 2.5 m out on the axis and on the diagonal.
 @warning_ignore("integer_division")
 func test_still_water_fills_in_circles_not_grid_steps() -> void:
@@ -288,11 +288,11 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	assert_lt(worst, 0.02, "every band of depth starts together")
 
 
-## An unfed pond's pool grows evenly by area (card arrival-preview round 7): on a basin whose bottom
+## An unfed pond's pool grows evenly by area: on a basin whose bottom
 ## half is within 6 cm of its deepest, timed by the share of the deepest depth that half started in
 ## the first 6 % of the fill (a stamp, then a stall); by the share of the body deeper than each
 ## sample, deepest first. Its deepest half starts five times as fast (FILL_FIRST_SHARE at
-## FILL_FIRST_PACE, card water-data-model W1e: a new pond's first frames show a pool over half its
+## FILL_FIRST_PACE: a new pond's first frames show a pool over half its
 ## basin), the rest evenly by area: of a fill of 0.6 spans, 0.55 of the pool by a quarter of it,
 ## 0.7 by half and 0.85 by three quarters.
 func test_an_unfed_pond_grows_evenly_by_area() -> void:
@@ -341,8 +341,8 @@ func test_an_unfed_pond_grows_evenly_by_area() -> void:
 	assert_between(shares[2], 0.78, 0.92, "0.85 by three quarters")
 
 
-## A pond's preview dissolves from its outline in (card arrival-preview round 7: faded by alpha, the
-## water's blue over the tan bed went gray): whole at strength 1 and gone at 0, on the way most of
+## A pond's preview dissolves from its outline in (faded by alpha, the water's blue over the
+## tan bed would go gray): whole at strength 1 and gone at 0, on the way most of
 ## it stands whole or is gone (a front, not a thin veil over all of it), the outline before the
 ## middle; drawn in the shallow blue at POND_ALPHA, premultiplied.
 func test_a_pond_preview_dissolves_from_its_outline_in() -> void:
@@ -380,8 +380,8 @@ func test_a_pond_preview_dissolves_from_its_outline_in() -> void:
 
 
 ## A released river's preview is the pond's veil along its line and dissolves from its banks in
-## onto its center line (card arrival-river-preview: the old ribbon in lake, faded by alpha over
-## the new sand channel, went gray-blue): whole at 1, gone at 0, at half strength a front rather
+## onto its center line (a ribbon in lake blue faded by alpha over the new sand channel would
+## go gray-blue): whole at 1, gone at 0, at half strength a front rather
 ## than a half-faded film over the whole band, the banks before the center line, in the pond's
 ## color at POND_ALPHA; a brook's veil still reaches POND_ALPHA on its center line.
 func test_a_river_preview_dissolves_from_its_banks_in() -> void:
@@ -458,10 +458,10 @@ func _front(a: PainterWaterArrival, f: WaterField, angle: float, clock: float) -
 	return MAX_R
 
 
-## The shore of arriving water is drawn per pixel (round 3: a regular zigzag along every bank, the
-## mesh's triangles meeting the ground under a surface lowered per vertex): on the round pond, the
-## edge the shader's formula draws is round to a fraction of a sample on every frame of the fill and
-## only moves outward, and no new sample's surface is lowered.
+## The shore of arriving water is drawn per pixel (else a regular zigzag runs along every bank,
+## the mesh's triangles meeting the ground under a surface lowered per vertex): on the round
+## pond, the edge the shader's formula draws is round to a fraction of a sample on every frame
+## of the fill and only moves outward, and no new sample's surface is lowered.
 func test_the_arriving_edge_is_drawn_per_pixel_and_round() -> void:
 	var f := _bowl()
 	var n := f.size.x * f.size.y
@@ -592,12 +592,12 @@ func _bed_drawn(rig: TerraRig) -> bool:
 
 
 ## From a river's release, every frame draws its preview (WaterBrush's faint ribbon), its bed or its
-## water, the new water draws over its bed and never over lawn (round 5; the critic on round 4: "the
-## first water sits on uncut lawn", the sand bed came with the water editor's dressing 0.5 s later),
-## the preview fades over the bed from the frame the bed draws (card arrival-preview: held to the
-## first water, it read as a gray film over the new bed), and the meadow standing in it goes under
-## the held preview, its bed or its water (round 3: the preview went at the release and the plants
-## on the landing, two frames before any water: a bare bed).
+## water, the new water draws over its bed and never over lawn (the sand bed comes with the water
+## editor's dressing 0.5 s later, so water drawn without the bed would sit on uncut lawn), the
+## preview fades over the bed from the frame the bed draws (held to the first water, it would
+## read as a gray film over the new bed), and the meadow standing in it goes under the held
+## preview, its bed or its water (plants hidden on the landing, two frames before any water,
+## would leave a bare bed).
 func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -667,13 +667,13 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	)
 	assert_gt(drew, 0, "the water draws after the release")
 	assert_between(bed_frame, 0, drew, "its bed draws by the frame its water first does")
-	# Card river-ship: KNOWN DEFECT of the continuous river (on by default since then), left open for
-	# its own card. On the corpus EAST_FLANK release the painted field draws water at 73 samples
-	# (map samples about x 88-89, z 14-16 of 147, owner 17, up to 0.25 m deep) where the derive's
-	# levels are dry (wl under h by about 2.5 m) and the dressing is not wet (A 0), on every frame
-	# from the arrival on: the painted field (TerraWaterField from the profile record) draws water the
-	# derive does not have. Cause not established (a curtain over the intact face, or a pool reaching
-	# past the wet stage). Pending, not passing, until the field and the derive agree.
+	# KNOWN DEFECT of the continuous river: on the corpus EAST_FLANK release the painted field
+	# draws water at 73 samples (map samples about x 88-89, z 14-16 of 147, owner 17, up to 0.25 m
+	# deep) where the derive's levels are dry (wl under h by about 2.5 m) and the dressing is not
+	# wet (A 0), on every frame from the arrival on: the painted field (TerraWaterField from the
+	# profile record) draws water the derive does not have. Cause not established (a curtain over
+	# the intact face, or a pool reaching past the wet stage). Pending, not passing, until the
+	# field and the derive agree.
 	if lawn > 0:
 		pending("river-ship known defect: new water over %d undressed sample-frames" % lawn)
 	else:
@@ -749,7 +749,7 @@ func _assert_bed_matches_dressing(rig: TerraRig) -> void:
 	)
 	assert_eq(same, rect.get_area(), "the block is compute()'s field over its rect")
 	# With the Painted stages on (TerraRig's grid) the landed dressing is the derive's own (its wet
-	# stage, TerraBridge.land_wet; card terraform-p3-shore-and-rock), not WaterDressing's: `off` only
+	# stage, TerraBridge.land_wet), not WaterDressing's: `off` only
 	# measures how far the ground table's shore has moved from the GDScript one.
 	var wd := rig.session().settled_derive().painted_bytes("WD", Rect2i())
 	assert_true(doc.water_dressing == wd, "the landed dressing is the derive's wet stage")
@@ -784,10 +784,10 @@ func _bowl_at(level: float) -> WaterField:
 	return f
 
 
-## Card river-drape2: held landings every frame that keep raising (or lowering) the water ease it on
-## from the level it shows: the shown level never moves against the water (a rise started at clock +
-## LEAD_S showed under the level it had, and each landing compounded that, so a forming curtain sank
-## under its bed), and it gets most of the way within RISE_S of the last landing.
+## Held landings every frame that keep raising (or lowering) the water ease it on from the level
+## it shows: the shown level never moves against the water (a rise started at clock + LEAD_S
+## would show under the level it has, and each landing would compound that, so a forming curtain
+## sinks under its bed), and it gets most of the way within RISE_S of the last landing.
 func test_held_landings_every_frame_ease_on_without_sinking() -> void:
 	for dir in [1.0, -1.0]:
 		var a := PainterWaterArrival.new()
@@ -811,7 +811,7 @@ func test_held_landings_every_frame_ease_on_without_sinking() -> void:
 		assert_almost_eq(end, prev.ew[center], 0.01, "and settles on its level")
 
 
-## The eased held path (cards fall-ease2, fall-recede): a held landing that lowers a pond eases its
+## The eased held path: a held landing that lowers a pond eases its
 ## wet samples down from the level they showed, keeps the samples that went dry drawn as ghosts
 ## sinking into their beds over RISE_S (patch() puts them in the drawn field, restore() takes them
 ## out exactly), lets them go once sunk, and a settled landing converges to the derive's levels.

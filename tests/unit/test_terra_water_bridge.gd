@@ -1,9 +1,9 @@
 extends GutTest
-## The water half of the bridge (TerraWaterBridge, card terraform-p2-bridge-water;
-## docs/systems/terraform.md "The bridge"): the derive's water records and falls as today's water
-## model. On the corpus: one body per flat reach and one per pond, valid for the map writer; the
-## wet set WaterGeometry.levels() makes against the derive's WL > H2 at the document samples (only
-## shoreline samples may differ; the count is printed); the falls today's model finds against the
+## The water half of the bridge (TerraWaterBridge; docs/systems/terraform.md "The bridge"): the
+## derive's water records and falls as the document's water model. On the corpus: one body per
+## flat reach and one per pond, valid for the map writer; the wet set WaterGeometry.levels()
+## makes against the derive's WL > H2 at the document samples (only shoreline samples may
+## differ; the count is printed); the falls the document's model finds (WaterFalls) against the
 ## derive's fall records; ids stable across a reload and a late join; a river drawn past the edge
 ## keeps its course into the skirt; the caps refused, never truncated; the loaded map's
 ## AuthoredWater and Painted water field built.
@@ -34,9 +34,9 @@ func _bridged() -> Array:
 	return [doc, derive]
 
 
-## A dabbed pond's mask (rasterize_dabs, row by row, card water-data-model W1d) is exactly the
-## samples a test of every sample against every dab in order gives: wet dabs set, dry ones clear,
-## capsules at any angle, a still dab, and radii that put samples on the rim exactly.
+## A dabbed pond's mask (rasterize_dabs, row by row) is exactly the samples a test of every
+## sample against every dab in order gives: wet dabs set, dry ones clear, capsules at any angle,
+## a still dab, and radii that put samples on the rim exactly.
 func test_a_dabbed_mask_is_every_sample_inside_its_dabs() -> void:
 	var doc := MapDocument.create_flat(Vector2i(12, 12), "grass", "v", 3)
 	var rng := RandomNumberGenerator.new()
@@ -135,7 +135,7 @@ func test_the_wet_set_matches_the_derive_but_at_the_shore() -> void:
 			core[k] = 1 if wl[o] > h2[o] else 0
 			today[k] = 1 if doc.heights[k] < levels[k] else 0
 			wet += core[k]
-	# Card water-chute-dry: on a chute's ramp the derive's WL follows the chute's line, but the
+	# On a chute's ramp the derive's WL follows the chute's line, but the
 	# document's bodies are one flat level per reach (MapDocument.water_bodies, which
 	# WaterGeometry.levels rasterizes), so a ramp has no body level; the Classic look draws it as
 	# the riffle sheet between the two reaches. Wetting it here would need a sloped per-sample level
