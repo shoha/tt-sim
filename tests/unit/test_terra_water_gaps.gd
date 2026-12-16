@@ -1,7 +1,7 @@
 extends GutTest
-## The small water gaps of the switch-on path. Pure: a river released on the core says what the
-## off plan says at its ends (TerraWaterTools.end_hints against WaterEdit.plan_river's hints: a
-## head kept above a lower pond, a tail kept short of lower water). Over the corpus map (TerraRig)
+## The small water gaps of the switch-on path. Pure: a river released on the core says what its
+## ends do near other water (TerraWaterTools.end_hints: a head kept above a lower pond is said, a
+## tail far short of lower water says nothing). Over the corpus map (TerraRig)
 ## with the switch on, through the tool's own calls: a river whose meander runs past the east edge
 ## and back lands, its water stays on the map and the map equals a fresh build; a pond painted
 ## across the map edge solves a level no higher than its rim on the map, and one beside the main
@@ -72,15 +72,12 @@ func test_a_release_says_its_ends_as_the_off_plan_does() -> void:
 	var line := PackedVector2Array([Vector2(-6, 0), Vector2(0, 0.5), Vector2(6, 0)])
 	var widths := PackedFloat32Array([1.0, 1.0, 1.0])
 	var ground := PackedFloat32Array([base, base, base])
-	var report := {}
-	var waist := WaterBody.Depth.WAIST
-	WaterEdit.plan_river(doc, line, widths, waist, WaterBody.DEFAULT_SPEED, true, report)
-	var off: Array = report.get("hints", [])
 	var on := TerraWaterTools.end_hints(doc, line, widths, ground)
-	gut.p("off %s, on %s" % [str(_said(off)), str(_said(on))])
-	assert_ne(WaterHints.toast_text(off), "", "the off plan says something here")
-	assert_eq(_said(on), _said(off), "the same hints worth a toast")
-	assert_eq(WaterHints.toast_text(on), WaterHints.toast_text(off), "the same toast")
+	gut.p("said %s" % str(_said(on)))
+	# The head perched 2 m over the pond beside it is said; the tail, 3 m short of the other pond
+	# (past WaterPorts.SEARCH_M), raises nothing.
+	assert_eq(_said(on), ["perched_head"] as Array[String], "the hints worth a toast")
+	assert_ne(WaterHints.toast_text(on), "", "a toast")
 	# Drawn the other way up a slope it is turned round, and says the same of the same ends.
 	var turned := line.duplicate()
 	turned.reverse()

@@ -3,28 +3,16 @@ extends GutTest
 ## The wet term of the scatter ground rules (ScatterGround): nothing roots in
 ## the water but emergent edge species in its shallows, bank species gather on the wet
 ## shore, trees keep off the waterline, tall cover thins to short cover there, and the
-## plan's ground_role carries the water bits without changing a rock's role.
+## plan's ground_role carries the water bits without changing a rock's role. The river is dug by
+## hand (water_fixtures.dug_river()), so its waterline stands exactly 2 m off its course, where the
+## cases read the edge (1.8 m) and the wet shore (2.4 m).
+
+const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 
 
 func _river_doc(depth: WaterBody.Depth) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
-	var bodies := WaterEdit.plan_river(
-		doc,
-		PackedVector2Array([Vector2(-12, 0), Vector2(12, 0)]),
-		PackedFloat32Array([2.0, 2.0]),
-		depth
-	)
-	var goals := WaterCarve.river_goals(doc, bodies, doc.heights)
-	var rect: Rect2i = goals.rect
-	var heights := doc.heights.duplicate()
-	for j in rect.size.y:
-		for i in rect.size.x:
-			var goal: float = goals.goals[j * rect.size.x + i]
-			if not is_inf(goal):
-				var at := (rect.position.y + j) * doc.samples_x() + rect.position.x + i
-				heights[at] = minf(heights[at], goal)
-	doc.heights = heights
-	doc.water_bodies = bodies
+	Fixtures.dug_river(doc, Vector2(-12, 0), Vector2(12, 0), 2.0, depth, doc.heights[0] - 0.3)
 	WaterDressing.refresh(doc)
 	return doc
 

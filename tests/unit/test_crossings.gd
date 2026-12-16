@@ -181,7 +181,11 @@ func test_a_crossing_keeps_clear_of_a_waterfall() -> void:
 	# fall, over its plunge pool, is refused with the fall's own message; one across the face
 	# is refused too (level_at has no flush cut at the lip, so the face reads the upper pool's
 	# level and is "wet": the fall message says more than "no water" would); a line 2 m
-	# upstream of the lip and one 2 m downstream of the foam ring cross calm water.
+	# upstream of the lip and one 2 m downstream of the foam ring cross calm water. The river is
+	# the terrain core's (Fixtures.tier_fall).
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := MapDocument.create_flat(Vector2i(30, 30), "grass", "test", 5)
 	Fixtures.tier_fall(doc)
 	var falls := WaterFalls.falls(doc)

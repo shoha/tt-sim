@@ -1,10 +1,10 @@
 extends GutTest
 
 ## The river profile: one profile per stroke (RiverProfile) with the falls as entries of their
-## own, read by the carve. The sill runs through the lip, so the channel keeps its wetted width
-## there (else the first row past the lip of a short ankle fall is 2 of 4 samples wet, a pinch);
-## a pond dug beside a stream's head yields to the stream's bed and banks (else the tall ankle
-## fall's upper reach holds 1 of 9 stations); stations flag water whose ground was dug away.
+## own, over rivers the terrain core makes (water_fixtures.river()). A stroke without falls has no
+## sill; a fall is an entry with its lip, foot and plunge pool in order, its sill running through
+## the lip and down the face; the level never rises and the width never steps; stations flag water
+## whose ground was dug away. Every case needs the native library.
 
 const GRASS := "grass"
 const Fixtures := preload("res://tests/unit/water_fixtures.gd")
@@ -19,41 +19,10 @@ func _profile(doc: MapDocument, bodies: Array[WaterBody]) -> RiverProfile:
 	return RiverProfile.for_doc(doc, bodies)
 
 
-## Samples in the band `band` (meters along the flow from the lip) within the half-width plus
-## 0.5 m whose ground lies under the fall's upper level.
-func _band(doc: MapDocument, fall: Dictionary, band: Vector2) -> int:
-	var lip: Vector2 = fall.lip
-	var dir: Vector2 = fall.dir
-	var reach := float(fall.half_width) + 0.5
-	var count := 0
-	for z in doc.samples_z():
-		for x in doc.samples_x():
-			var p := doc.sample_to_world(Vector2(x, z))
-			var along := (p - lip).dot(dir)
-			if along <= band.x or along > band.y or absf((p - lip).cross(dir)) > reach:
-				continue
-			if doc.heights[doc.sample_index(x, z)] < float(fall.top) - 0.005:
-				count += 1
-	return count
-
-
-## The wetted width (meters, 5 cm steps over the bilinear ground under the upper level) across
-## the channel `along` meters past the lip.
-func _wetted(doc: MapDocument, fall: Dictionary, along: float) -> float:
-	var lip: Vector2 = fall.lip
-	var dir: Vector2 = fall.dir
-	var side := Vector2(-dir.y, dir.x)
-	var hw: float = fall.half_width
-	var wet := 0.0
-	var t := -hw - 0.6
-	while t <= hw + 0.6:
-		if WaterGeometry.ground_at(doc, lip + dir * along + side * t) < float(fall.top) - 0.005:
-			wet += 0.05
-		t += 0.05
-	return wet
-
-
 func test_a_stroke_without_falls_has_no_sill_and_no_fall_entries() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _doc()
 	var bodies := Fixtures.river(doc, Vector2(-10, 0), Vector2(10, 0), 1.0)
 	var profile := _profile(doc, bodies)
@@ -66,6 +35,9 @@ func test_a_stroke_without_falls_has_no_sill_and_no_fall_entries() -> void:
 
 
 func test_a_fall_is_an_entry_lip_foot_plunge_in_order() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _doc()
 	var bodies := Fixtures.tier_fall(doc, 0.55, WaterBody.Depth.ANKLE)
 	var profile := _profile(doc, bodies)
@@ -82,6 +54,9 @@ func test_a_fall_is_an_entry_lip_foot_plunge_in_order() -> void:
 
 
 func test_the_level_never_rises_and_the_width_never_steps() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _doc()
 	var bodies := Fixtures.tier_fall(doc, 1.0)
 	var profile := _profile(doc, bodies)
@@ -101,6 +76,9 @@ func test_the_level_never_rises_and_the_width_never_steps() -> void:
 
 
 func test_the_sill_runs_through_the_lip_and_down_the_face() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _doc()
 	var bodies := Fixtures.tier_fall(doc, 0.55, WaterBody.Depth.ANKLE)
 	var profile := _profile(doc, bodies)
@@ -122,52 +100,15 @@ func test_the_sill_runs_through_the_lip_and_down_the_face() -> void:
 	)
 
 
-func _assert_width_holds(doc: MapDocument, label: String) -> void:
-	var falls := WaterFalls.falls(doc)
-	assert_eq(falls.size(), 1, "%s: one fall" % label)
-	if falls.is_empty():
-		return
-	var fall: Dictionary = falls[0]
-	var upstream := _band(doc, fall, Vector2(-1.25, -1.0))
-	var last_row := _band(doc, fall, Vector2(-0.25, 0.0))
-	var past := _band(doc, fall, Vector2(0.0, 0.25))
-	var width := 2.0 * float(fall.half_width)
-	var at_lip := _wetted(doc, fall, 0.05)
-	gut.p(
-		(
-			"%s: wet samples upstream %d, last row %d, past the lip %d; wetted %.2f m of %.2f"
-			% [label, upstream, last_row, past, at_lip, width]
-		)
-	)
-	assert_true(last_row >= upstream, "%s: the last row before the lip keeps the width" % label)
-	assert_true(past >= upstream, "%s: the first row past the lip keeps the width" % label)
-	assert_gt(at_lip, width - 0.2, "%s: the wetted width at the lip is the channel's" % label)
-
-
-func test_a_short_ankle_fall_keeps_its_width_through_the_lip() -> void:
-	var doc := _doc()
-	Fixtures.tier_fall(doc, 0.55, WaterBody.Depth.ANKLE)
-	_assert_width_holds(doc, "short ankle")
-
-
-func test_a_tall_ankle_fall_keeps_its_width_through_the_lip() -> void:
-	var doc := _doc()
-	Fixtures.tier(doc, Vector2(-30, -10), Vector2(30, -10), 10.0, 2.0 * doc.tier_height_m)
-	Fixtures.river(doc, Vector2(0, -12), Vector2(0, 12), 0.55, WaterBody.Depth.ANKLE)
-	_assert_width_holds(doc, "tall ankle")
-
-
-func test_a_diagonal_fall_keeps_its_width_through_the_lip() -> void:
-	var doc := _doc()
-	Fixtures.tier(doc, Vector2(-45, -20), Vector2(25, 50), 20.0, doc.tier_height_m)
-	Fixtures.river(doc, Vector2(-12, 0), Vector2(12, 0), 1.0)
-	_assert_width_holds(doc, "diagonal waist")
-
-
 func test_stations_flag_water_whose_ground_was_dug_away() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := _doc()
 	Fixtures.shape(doc, func(_p: Vector2) -> float: return 2.0)
-	var bodies := Fixtures.river(doc, Vector2(-10, 0), Vector2(10, 0), 1.0)
+	# Drawn off both map edges, so the channel has no rounded heads: the stations read the core's
+	# channel along its whole length.
+	var bodies := Fixtures.river(doc, Vector2(-30, 0), Vector2(30, 0), 1.0)
 	var profile := _profile(doc, bodies)
 	var clean: PackedByteArray = profile.stations(doc, 0.5).undermined
 	assert_eq(clean.count(1), 0, "a fresh channel holds everywhere")

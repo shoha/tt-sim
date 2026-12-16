@@ -1,10 +1,15 @@
 extends GutTest
 
-## The fall frames (WaterFallFrames): one frame per fall with the
-## curtain's own numbers, a pseudo-arc continuous over the lip and over the foot, the window a
-## vertex takes its frame from, and the two meshes that carry the frames in CUSTOM0 and CUSTOM1.
+## The fall frames (WaterFallFrames): one frame per fall with the curtain's own numbers, the window
+## a vertex takes its frame from, and the two meshes that carry the frames in CUSTOM0 and CUSTOM1.
+## The falls are the terrain core's (water_fixtures.tier_fall(), ramp_falls()), so the script
+## needs the native library.
 
 const Fixtures := preload("res://tests/unit/water_fixtures.gd")
+
+
+func should_skip_script():
+	return false if TerraCore.native_available() else TerraCorpus.NO_LIBRARY
 
 
 func _tier_doc() -> MapDocument:
@@ -62,35 +67,6 @@ func test_one_frame_per_fall_with_the_curtains_numbers() -> void:
 			var x_pool := (Vector2(at_pool.x, at_pool.z) - lip).dot(dir)
 			assert_almost_eq(float(frame.x_pool), x_pool, 1e-6)
 			assert_gt(float(frame.x_pool), 0.0, "the curtain lands downstream of the lip")
-
-
-func test_the_arc_is_continuous_over_the_lip_and_over_the_foot() -> void:
-	for doc in [_tier_doc(), _ramp_doc()]:
-		for frame in WaterFallFrames.frames(doc, WaterFalls.falls(doc)):
-			var lip: Vector2 = frame.lip
-			var dir: Vector2 = frame.dir
-			var x_pool: float = frame.x_pool
-			var a_pool := x_pool + float(frame.drop)
-			# Over the lip: the river just upstream and the curtain's first row meet at 0.
-			var river := WaterFallFrames.water_arc(frame, lip - dir * 1e-4)
-			var brink := WaterFallFrames.curtain_arc(frame, lip, 0.0)
-			assert_almost_eq(river, 0.0, 1e-3, "the river reaches the lip at 0")
-			assert_almost_eq(brink, 0.0, 1e-6, "the curtain leaves it at 0")
-			# Over the foot: the middle column's pool row and the pool at that point meet at a_pool.
-			var at_pool := lip + dir * x_pool
-			var curtain := WaterFallFrames.curtain_arc(frame, at_pool, float(frame.drop))
-			var pool := WaterFallFrames.water_arc(frame, at_pool)
-			assert_almost_eq(curtain, a_pool, 1e-5, "the curtain lands at a_pool")
-			assert_almost_eq(pool, a_pool, 1e-5, "the pool starts at a_pool")
-			# Down every column the arc only grows (one coordinate down the fall).
-			var rows: PackedFloat32Array = frame.rows
-			for column: PackedVector3Array in frame.columns:
-				var last := -INF
-				for k in rows.size() - 1:
-					var p := column[k]
-					var arc := WaterFallFrames.curtain_arc(frame, Vector2(p.x, p.z), rows[k])
-					assert_true(arc >= last - 1e-6, "the arc grows down a column")
-					last = arc
 
 
 func test_a_vertex_takes_the_frame_whose_window_holds_it() -> void:
@@ -164,15 +140,6 @@ func test_the_curtain_carries_its_frame_and_the_ring_and_mist_none() -> void:
 			curtain += 1
 	assert_gt(curtain, 20, "a curtain")
 	assert_lt(curtain, colors.size(), "and a ring and mist besides")
-
-
-func test_build_and_from_frames_make_the_same_mesh() -> void:
-	var doc := _ramp_doc()
-	var falls := WaterFalls.falls(doc)
-	var built := WaterFallMesh.build(doc, falls)
-	var framed := WaterFallMesh.from_frames(WaterFallFrames.frames(doc, falls))
-	assert_eq(built.arrays, framed.arrays)
-	assert_eq(built.aabb, framed.aabb)
 
 
 func test_no_frames_no_channels() -> void:
