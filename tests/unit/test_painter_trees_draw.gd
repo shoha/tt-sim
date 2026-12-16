@@ -5,7 +5,7 @@ extends GutTest
 ## wind, sun and fade globals; a painted map's mapped tree rows become cells of five nodes and the
 ## GLB chunks hide; a paint and an erase add and remove exactly those trees; leaving Painted frees
 ## every node and shows the GLB chunks again, and coming back draws them again; the foliage AA
-## swap never reaches a tree material; the tones and levels follow the spike's rules. Uses the
+## swap never reaches a tree material; the tones and levels follow the tone rules. Uses the
 ## built-in palette's temperate forest oak.
 
 const OAK := "temperate_forest_summer_s1/Tree_Oak_v0"
@@ -377,9 +377,9 @@ func test_the_tones_keep_each_species_and_follow_the_sheet() -> void:
 	assert_true((table["spruce"] as Dictionary).has("evergreen"), "a conifer has needles")
 	assert_eq(PainterTreeTones.role_rows("spruce")[8], table["spruce"]["evergreen"])
 	assert_eq(PainterTreeTones.role_rows("oak")[6], PainterTreeTones.GROUND_ROW)
-	# Summer at a high sun: the sheet's leaf stands lighter than the spike world's, so the
-	# birch (a yellow-green: the spike's lemon was the brightest thing on the map) is lifted by as
-	# much and keeps its own hue.
+	# Summer at a high sun: the sheet's leaf stands lighter than the reference green below, so
+	# the birch (a yellow-green: a lemon at that value is the brightest thing on the map) is
+	# lifted by as much and keeps its own hue.
 	var birch_leaf: int = table["birch"]["leaf"]
 	var mid := palette.get_pixel(15, birch_leaf * PainterTreeTones.VARIANTS + 1)
 	var spike := PainterSheet.parse_color("oklch(0.68 0.118 131)")
@@ -416,12 +416,12 @@ func test_the_canopy_clearance_stands_over_the_tallest_painted_tree() -> void:
 	)
 
 
-## The spike's shade pulls swung brown bark to maroon and canceled a green crown to gray, and a
-## 0.2 pull still read red beside the lit side. Every stem's shade stays its own warm brown (or a
-## near gray) in every mood and sun: within 12 degrees of its middle tone's hue (the 0.2 pull
-## turned it 15 to 22), and never past red into maroon or violet (under 10; a pine's own
-## red-orange at dusk and night moods sits at 17 to 30); and a summer crown's shade keeps most of
-## its green, leaning teal.
+## A shade that pulls toward a fixed shadow hue swings brown bark to maroon and cancels a green
+## crown to gray, and a 0.2 pull still reads red beside the lit side. Every stem's shade stays its
+## own warm brown (or a near gray) in every mood and sun: within 12 degrees of its middle tone's
+## hue (the 0.2 pull turned it 15 to 22), and never past red into maroon or violet (under 10; a
+## pine's own red-orange at dusk and night moods sits at 17 to 30); and a summer crown's shade
+## keeps most of its green, leaning teal.
 func test_stems_shade_brown_and_crowns_shade_green() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	var table := PainterTreeTones.row_table()

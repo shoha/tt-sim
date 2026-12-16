@@ -43,15 +43,15 @@ extends RefCounted
 ##                        and the store's memory and swatches dropped: the next load bakes cold
 
 const PREFIX := "_perfaudit_sys_"
-## The levels of the load measurements (sysload) that reuse this probe.
+## The levels of the map-load measurements that reuse this probe.
 const CARD_PREFIX := "_sysload_"
-## The levels of the authoring open and new-map measurements (sysopen).
+## The levels of the authoring open and new-map measurements.
 const OPEN_CARD_PREFIX := "_sysopen_"
-## The levels of the surface-bake measurements (sysbake: bakes off the main thread).
+## The levels of the surface-bake measurements (bakes off the main thread).
 const BAKE_CARD_PREFIX := "_sysbake_"
-## The levels of the authoring open's pictures on the lane and earlier prebakes (authbake).
+## The levels of the authoring open's pictures on the lane and the prebakes.
 const AUTHBAKE_PREFIX := "_authbake_"
-## Token levels for the pop-in probe (sysidle; local/sysidle).
+## Token levels for the pop-in probe.
 const IDLE_CARD_PREFIX := "_sysidle_"
 const NODE_PREFIX := "PerfauditSys"
 const SHAPES := preload("res://tools/render_jobs/probes/terrain_shapes.gd")
@@ -131,7 +131,7 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "vsync %s" % ("on" if vsync_on else "off")
 		"throttle":
 			# The idle throttle is off in a scripted run; this installs it (on) or frees it (off),
-			# for an in-run A/B of the background frame cap (sysidle).
+			# for an in-run A/B of the background frame cap.
 			var existing := base.get_node_or_null("IdleThrottle")
 			if str(step.get("on", true)).to_lower() == "true":
 				IdleThrottle.allow_scripted = true
@@ -147,7 +147,7 @@ static func run(base: Node, step: Dictionary) -> String:
 			return _pictures(base)
 		"cold_surfaces":
 			# A surface cache of its own (empty) and nothing baked in memory: the next load bakes
-			# every map as a first run does (sysbake), the pipelines staying warm.
+			# every map as a first run does, the pipelines staying warm.
 			SurfaceCache.root = "user://library_cache_%s%s" % [BAKE_CARD_PREFIX, step.get("tag", "x")]
 			SurfaceStore.clear_memory()
 			SwatchTextures._cache.clear()
@@ -841,11 +841,11 @@ class LoadWatch:
 		var now := Time.get_ticks_usec()
 		ms.append((now - last_us) / 1000.0)
 		var c := compiles()
-		# Surface maps baked (cold) or read from the cache in the frame (sysopen: what a cold
-		# open's long frames are).
+		# Surface maps baked (cold) or read from the cache in the frame (what a cold open's long
+		# frames are).
 		var bakes := int(SurfaceStore.stats.get("bakes", 0))
 		var hits := int(SurfaceStore.stats.get("cache_hits", 0))
-		# Maps the prebake lane baked or read, handed over in the frame (sysbake).
+		# Maps the prebake lane baked or read, handed over in the frame.
 		var stats := SurfaceStore.stats
 		var lane := int(stats.get("prebakes", 0)) + int(stats.get("prebake_hits", 0))
 		var surf := ""

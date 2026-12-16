@@ -599,7 +599,7 @@ func test_a_large_bodys_whole_cells_share_their_corners() -> void:
 	var indices := PackedInt32Array()
 	PainterSites.append_dab(own, site, grid, n, n, step, half, vertices, uvs, custom, indices, 2)
 	# A whole cell is two triangles (its corners 0 1 3, then 1 2 3); the corners they use are one
-	# vertex a sample, shared with the whole cells beside it (four a cell before).
+	# vertex a sample, shared with the whole cells beside it (not four a cell).
 	var whole := 0
 	var corners := {}
 	var places := {}

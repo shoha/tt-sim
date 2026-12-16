@@ -673,8 +673,8 @@ func test_every_street_species_builds_closes_saves_and_survives_the_live_edit() 
 		)
 
 
-## Topic ivy_pins: every lot of a species' street carries its own `palette`, and the street paints
-## the lot from it, so the lots of one street differ in tone and a species keeps its own colors.
+## Every lot of a species' street carries its own `palette`, and the street paints the lot from it,
+## so the lots of one street differ in tone and a species keeps its own colors.
 func test_a_streets_lots_are_painted_from_their_own_palette() -> void:
 	for preset in [5, 6, 7, 8, 9, 10]:
 		var species: String = ProcgenStreetSpecies.NAMES[preset]
