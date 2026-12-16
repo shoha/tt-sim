@@ -149,13 +149,6 @@ func _resolve_sync(
 	return ""
 
 
-## Check if an asset is available locally (sync check only)
-func is_available_locally(
-	pack_id: String, asset_id: String, variant_id: String = "default", file_type: String = "model"
-) -> bool:
-	return _resolve_sync(pack_id, asset_id, variant_id, file_type) != ""
-
-
 # =============================================================================
 # PUBLIC API: ASYNCHRONOUS RESOLUTION
 # =============================================================================
@@ -437,8 +430,3 @@ func _emit_resolved(
 	request_id: String, pack_id: String, asset_id: String, variant_id: String, local_path: String
 ) -> void:
 	asset_resolved.emit(request_id, pack_id, asset_id, variant_id, local_path)
-
-
-## Get active request count (for debugging)
-func get_active_request_count() -> int:
-	return _active_requests.size()

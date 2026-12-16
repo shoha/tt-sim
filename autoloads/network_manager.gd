@@ -827,25 +827,6 @@ func get_player_name() -> String:
 	return _local_player_info.get("name", DEFAULT_PLAYER_NAME)
 
 
-## Save the player name to settings
-func save_player_name(player_name: String) -> void:
-	_local_player_info["name"] = player_name
-
-	# Update local player entry if we're in a game
-	var my_id := NetPeers.local_id(multiplayer)
-	if my_id > 0 and _players.has(my_id):
-		_players[my_id]["name"] = player_name
-
-	var config = ConfigFile.new()
-	var err = config.load(Paths.SETTINGS_PATH)
-	if err != OK and err != ERR_FILE_NOT_FOUND:
-		push_warning(
-			"NetworkManager: Failed to load settings (err=%d), writing player section only" % err
-		)
-	config.set_value("player", "name", player_name)
-	config.save(Paths.SETTINGS_PATH)
-
-
 ## Set the local player's role
 func set_player_role(role: PlayerRole) -> void:
 	_local_player_info["role"] = role
@@ -859,13 +840,6 @@ func get_local_role() -> PlayerRole:
 ## Check if the local player is the GM
 func is_gm() -> bool:
 	return get_local_role() == PlayerRole.GM
-
-
-## Get a player's role by peer ID
-func get_player_role(peer_id: int) -> PlayerRole:
-	if _players.has(peer_id):
-		return _players[peer_id].get("role", PlayerRole.PLAYER)
-	return PlayerRole.PLAYER
 
 
 ## Check if game is currently in progress (for late joiner detection)

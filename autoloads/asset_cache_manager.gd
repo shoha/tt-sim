@@ -264,20 +264,9 @@ func clear_cache() -> void:
 	cache_cleared.emit()
 
 
-## Get current cache size in bytes
-func get_cache_size_bytes() -> int:
-	return _total_cache_size
-
-
 ## Get current cache size in MB
 func get_cache_size_mb() -> float:
 	return float(_total_cache_size) / (1024.0 * 1024.0)
-
-
-## Get cache usage as a percentage (0.0 to 1.0)
-func get_cache_usage() -> float:
-	var max_bytes = MAX_CACHE_SIZE_MB * 1024 * 1024
-	return float(_total_cache_size) / float(max_bytes)
 
 
 # =============================================================================

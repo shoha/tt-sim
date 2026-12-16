@@ -53,14 +53,7 @@ const IMPORT_SOURCES_NAME: String = "import_sources.cfg"
 const LIBRARY_PLAYS_NAME: String = "library_plays.cfg"
 
 # Asset directories
-const ASSETS_DIR: String = "res://assets/"
-const MODELS_DIR: String = "res://assets/models/"
-const ICONS_DIR: String = "res://assets/icons/"
 const MAPS_DIR: String = "res://assets/models/maps/"
-
-# Scene directories
-const SCENES_DIR: String = "res://scenes/"
-const BOARD_TOKEN_DIR: String = "res://scenes/board_token/"
 
 # The per-user stores, each under the data root (user:// in the shipped game). Static
 # rather than const only so --data-root can move them when this class loads, and named like
