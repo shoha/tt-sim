@@ -376,18 +376,8 @@ static func _desk_extras_row(rows: VBoxContainer, tag: String) -> void:
 
 
 static func _choice_row(rows: VBoxContainer, tag: String) -> void:
-	var row := _row(rows, "Tabs, segments")
-	# Labeled in order: tabs rest, picked, press; segments picked, hover, focus, press.
-	_caption(row, "rest picked press")
-	var tabs := TabPebbles.new()
-	row.add_child(tabs)
-	for id in ["Tokens", "Props", "Mine"]:
-		tabs.add_tab(StringName(id), id)
-	tabs.select(&"Props")
-	_stage(tabs.tab(&"Mine"), "press")
-	for id in ["Tokens", "Props", "Mine"]:
-		var tab := tabs.tab(StringName(id))
-		_register_pebble(tab, "%s tab %s" % [tag, id], "rest")
+	var row := _row(rows, "Segments")
+	# Labeled in order: picked, hover, focus, press.
 	_caption(row, "picked hover focus press")
 	var segments := SegmentPills.new()
 	row.add_child(segments)

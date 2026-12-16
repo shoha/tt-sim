@@ -848,7 +848,7 @@ func notify_map_loaded() -> void:
 func notify_map_clearing() -> void:
 	AvatarShadeCache.clear()
 
-	# Clean up any in-progress shake so the offset doesn't persist into the next level
+	# The camera's soft bounds and ground top belong to the map being cleared
 	_camera_controller.notify_map_clearing()
 
 

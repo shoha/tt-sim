@@ -225,7 +225,8 @@ func _define_pebble_buttons() -> void:
 	# The Settings header's soft rule under the title: its line in a 4 px box, 2 px of air each side
 	# (the pill strip keeps the rule the folder tab hid, and a 12 px box would cost the list).
 	define_variant_style("SettingsHeaderRule", "HSeparator", {separation = SPACE_1})
-	# The rows the pills and pebble tabs stand in: segments 4 px apart, tabs 8.
+	# Rows on the spacing scale: segment pills 4 px apart (SegmentRow), and 8 (TabRow, the
+	# Settings quality note's words and its Re-detect pebble).
 	define_variant_style("SegmentRow", "HBoxContainer", {separation = SPACE_1})
 	define_variant_style("TabRow", "HBoxContainer", {separation = SPACE_2})
 	# A setting card's row (its words and its control, 16 apart) and its two lines (8 apart).
