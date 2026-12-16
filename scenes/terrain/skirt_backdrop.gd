@@ -113,9 +113,9 @@ static func _sky(env: Environment, forward: Vector3, energy: float, out: Diction
 		out.skirt_sky_panorama = panorama.panorama
 		out.skirt_sky_basis = basis
 		out.skirt_sky_energy = panorama.energy_multiplier * energy
-	elif sky_material is ShaderMaterial and sky_material.has_meta(&"painter_sky"):
-		# The painted look's sky (PainterScene): the skirt fades into its far-ground tone, the
-		# color that sky shows below the horizon.
+	elif sky_material is ShaderMaterial and sky_material.has_meta(EyeSky.PAINTED_LOOK_SKY_META):
+		# The painted look's sky: the skirt fades into its far-ground tone, the color that sky shows
+		# below the horizon.
 		var painter := sky_material as ShaderMaterial
 		out.skirt_backdrop = _linear(painter.get_shader_parameter("foot_color"), energy)
 	elif sky_material is ShaderMaterial and is_painted_sky(sky_material as ShaderMaterial):

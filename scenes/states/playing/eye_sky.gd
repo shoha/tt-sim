@@ -25,7 +25,7 @@ extends RefCounted
 ## and foot_color (SkirtBackdrop), so they fade to the same color as the fog and the ridge foot.
 ##
 ## Under the painted look the Environment's sky is the painter's
-## (a ShaderMaterial with the `painter_sky` meta, PainterScene's) and this object installs nothing:
+## (a ShaderMaterial marked with PAINTED_LOOK_SKY_META) and this object installs nothing:
 ## it switches that sky's own eye backdrop on (eye_on) and gives it the map's skyline (the biome's
 ## silhouette numbers from StreetSkyLook and the map's seed), and switches it off on leaving. The
 ## backdrop's colors are the mood's, which PainterScene sets. The fog stays the preset's, but its
@@ -36,8 +36,9 @@ extends RefCounted
 ## No painter script is named here: this file is in the start-up graph (test_boot_graph.gd).
 
 const SHADER_PATH := "res://shaders/street_sky.gdshader"
-## The meta PainterScene marks its sky material with.
-const PAINTER_SKY_META := &"painter_sky"
+## The meta the painted look marks its sky material with (painter_sky() and SkirtBackdrop read it;
+## the look's scene host sets it).
+const PAINTED_LOOK_SKY_META := &"painter_sky"
 ## Fields of the Classic eye sky's saved set that the painted look owns: when Painted takes the
 ## Environment while the Classic eye sky is installed, these are left as Painted wrote them.
 const PAINTER_OWNS: Array[String] = ["background_mode", "sky", "fog_light_color"]
@@ -148,12 +149,12 @@ func leave() -> void:
 	_restore([])
 
 
-## The painted look's sky material on `env` (PainterScene's, marked `painter_sky`), or null.
+## The painted look's sky material on `env` (marked with PAINTED_LOOK_SKY_META), or null.
 static func painter_sky(env: Environment) -> ShaderMaterial:
 	if env == null or env.background_mode != Environment.BG_SKY or env.sky == null:
 		return null
 	var material := env.sky.sky_material as ShaderMaterial
-	return material if material != null and material.has_meta(PAINTER_SKY_META) else null
+	return material if material != null and material.has_meta(PAINTED_LOOK_SKY_META) else null
 
 
 ## The painted sky's skyline uniforms for a map of `biome_id` and `seed_value`: the biome's

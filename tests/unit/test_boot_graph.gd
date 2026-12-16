@@ -55,6 +55,13 @@ const SEAM_BASES: Array[String] = [
 	"res://scenes/ui/settings_quality_base.gd",
 	"res://scenes/states/playing/game_map_base.gd",
 ]
+## The play scripts that exist to hold the painted look, path -> why it may name it
+## (test_the_model_and_play_code_name_no_painter_class).
+const LOOK_ENTRY_POINTS: Dictionary = {
+	"res://scenes/states/playing/level_environment_manager.gd": "makes the look by path and holds it",
+	"res://scenes/states/playing/painted_look_base.gd": "the look's face, which PaintedLook extends",
+	"res://scenes/states/playing/painted_warmup_base.gd": "the warm-up's face",
+}
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(
@@ -121,23 +128,33 @@ func test_the_level_environment_names_no_painted_look_script() -> void:
 		assert_false(reached.has(path), "the level environment does not reach %s" % path)
 
 
-## The model (utils/) and the authoring code that drives it reach the water they draw only through
-## TerraWaterView: no script there names a painter class in code but RenderStyle, the look setting.
-## A name in a comment is not an edge (_deps strips comments).
-func test_the_model_and_authoring_name_no_painter_class() -> void:
+## The model (utils/), the authoring code that drives it, the play code (the events, the camera, the
+## eye) and the terrain's nodes reach the painted look only through its seam bases (TerraWaterView,
+## PaintedTreesView, PaintedBuildingsView, PaintedLookBase, PaintedWarmupBase): no script there
+## names a painter class in code but RenderStyle, the look setting, and the look's own entry points
+## (LOOK_ENTRY_POINTS). A name in a comment is not an edge (_deps strips comments).
+func test_the_model_and_play_code_name_no_painter_class() -> void:
 	_closure([] as Array[String], "")  # fills the class table _deps reads
 	var scripts: Array[String] = []
 	_scripts_under("res://utils", scripts)
 	_scripts_under("res://scenes/states/authoring", scripts)
+	_scripts_under("res://scenes/states/playing", scripts)
+	_scripts_under("res://scenes/terrain", scripts)
 	var named: Array[String] = []
 	for path in scripts:
+		if LOOK_ENTRY_POINTS.has(path):
+			continue
 		for dep in _deps(path):
 			if dep.begins_with("res://painter/") and dep != "res://painter/render_style.gd":
 				named.append("%s -> %s" % [path, dep])
 	assert_gt(scripts.size(), 100, "the walk found the scripts")
-	assert_eq(named, [] as Array[String], "no model or authoring script names a painter class")
+	assert_eq(named, [] as Array[String], "no model, authoring or play script names a painter class")
 	var bridge := _deps("res://utils/terraform/terra_bridge.gd")
 	assert_true(bridge.has("res://utils/terraform/terra_water_view.gd"), "the bridge names the seam")
+	var trees: GDScript = load("res://painter/trees/painter_trees.gd")
+	assert_eq(trees.get_base_script(), PaintedTreesView, "the painted trees extend their seam")
+	var buildings: GDScript = load("res://painter/painter_buildings.gd")
+	assert_eq(buildings.get_base_script(), PaintedBuildingsView, "the buildings extend theirs")
 
 
 func _scripts_under(dir_path: String, into: Array[String]) -> void:

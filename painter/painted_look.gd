@@ -7,7 +7,8 @@ extends PaintedLookBase
 ## Painted draw, once the warm-up is ready, and keeps it for its own lifetime. The scene host is
 ## made with it; the life is made beside the WorldEnvironment when the manager asks (and freed with
 ## that world, so every life call checks it is still there); the surfaces on the first attach.
-## Each method forwards to one of them and adds no state or defaults of its own.
+## Each method forwards to one of them and adds no state or defaults of its own; the ground's two
+## turn the map's dry depth into the valley air's relief by the scene host's rule (relief_of).
 
 ## The scene host, made with this face.
 var scene := PainterScene.new()
@@ -39,13 +40,13 @@ func is_active() -> bool:
 	return scene.is_active()
 
 
-func hold_ground(ground: Vector2, relief: float) -> void:
+func hold_ground(ground: Vector2, dry_depth: float) -> void:
 	scene.ground = ground
-	scene.relief = relief
+	scene.relief = PainterScene.relief_of(ground, dry_depth)
 
 
-func set_ground(span: Vector2, eased: bool, relief_to: float) -> void:
-	scene.set_ground(span, eased, relief_to)
+func set_ground(span: Vector2, eased: bool, dry_depth: float) -> void:
+	scene.set_ground(span, eased, PainterScene.relief_of(span, dry_depth))
 
 
 func air() -> CompositorEffect:

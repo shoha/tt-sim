@@ -290,6 +290,13 @@ static func air_relief(depth: float, spread: float) -> float:
 	return maxf(typical, peak)
 
 
+## The relief (air_relief()) of a map whose air spans [param span] (world; lowest, highest) and
+## whose typical dry ground sits [param dry_depth] meters above its lowest (MapViewFit.dry_depth):
+## 1 (the full air) when there is no measure (below 0: a map without a ground grid). Pure.
+static func relief_of(span: Vector2, dry_depth: float) -> float:
+	return 1.0 if dry_depth < 0.0 else air_relief(dry_depth, span.y - span.x)
+
+
 ## True while an eased set_ground() is still on its way.
 func easing_ground() -> bool:
 	return _ease != null and _ease.is_valid() and _ease.is_running()
@@ -483,7 +490,7 @@ func _painted_sky() -> Sky:
 	if _sky == null:
 		_material = ShaderMaterial.new()
 		_material.shader = load(SKY_SHADER) as Shader
-		_material.set_meta(&"painter_sky", true)
+		_material.set_meta(EyeSky.PAINTED_LOOK_SKY_META, true)
 		_sky = Sky.new()
 		_sky.sky_material = _material
 		_sky.radiance_size = Sky.RADIANCE_SIZE_128

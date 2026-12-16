@@ -34,6 +34,17 @@
 | `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
 
+**Who may name the painter.** Code outside `painter/` reaches the look through seam bases
+([lazy_loading.md](lazy_loading.md) "The seam base pattern"): `PaintedLookBase` and
+`PaintedWarmupBase` (the level environment), `TerraWaterView` (the terrain model's water),
+`PaintedTreesView` (the model's held water and the terrain events' trees; `PainterTrees` extends it)
+and `PaintedBuildingsView` (a fire's buildings; `PainterBuildings` extends it). The painted sky is
+found by `EyeSky.PAINTED_LOOK_SKY_META`, which `PainterScene` sets. Only the look's entry points
+name a painter class: `LevelEnvironmentManager` (it makes the look by path) and the two look bases,
+plus `RenderStyle`, the player's look setting. `test_boot_graph.gd`
+(`test_the_model_and_play_code_name_no_painter_class`) holds this under `utils/`, `scenes/states/`
+`authoring/`, `scenes/states/playing/` and `scenes/terrain/`.
+
 **Not current:** "Reading the log below" and every section after it are the build log; where they
 disagree with this block or the sections above "Reading the log below", the code and those
 sections are right.
@@ -535,7 +546,7 @@ Under Painted, `PainterScene.take` writes, from the mood's tones at the level su
   probe, 2026-11-12; `SUN_SHADOW_BIAS` and `SUN_SHADOW_NORMAL_BIAS` are not touched);
 - the sky: `BG_SKY` with the painted sky (`sky` the zenith, `horizon`, the sun's color as its
   glow, the far ground below the horizon: `ground` pulled 45 % into `haze` in OKLab), which is
-  also what the ground skirt fades into (`SkirtBackdrop`, the `painter_sky` meta);
+  also what the ground skirt fades into (`SkirtBackdrop`, the `EyeSky.PAINTED_LOOK_SKY_META` mark);
 - the ambient light, from color (`ambient`, `ambient-energy`);
 - the tonemap: linear, exposure 1, white 1, so a sheet color reaches the screen as written;
   glow, SSAO and color adjustments off;
@@ -2249,8 +2260,8 @@ by event (findings: `docs/research/2026-11-09-prototypes/compare/painter_final25
   cannot move or burn it in place. `PainterTrees.take(position, parent, burning)` (the work is in
   `painter/trees/tree_actors.gd`, `PainterTreeActors`) lifts one tree out: its cell is rebuilt without
   it and the tree is drawn by its own five nodes under a pivot Node3D in the event's parent. ForestFall
-  and FireSweep find the host through the scatter's meta (`PainterTrees.of`, `HOST_META`, never by
-  naming a painter class: the boot graph allows only `render_style.gd`), take the tree where they
+  and FireSweep find it through its seam (`PaintedTreesView.of` on the scatter, which `paint()` marks
+  with `PaintedTreesView.HOST_META`; they never name a painter class), take the tree where they
   would hide a GLB tree and draw a stand-in, and move the pivot with their own transform maths. A
   burning actor draws with the burn shader variants (`painter_tree_{stroke,blockin}{,_bare}_burn`,
   the `TREE_BURN` define and `painter_tree_burn.gdshaderinc`: `instance uniform float burn`, leaves
@@ -2327,7 +2338,8 @@ by event (findings: `docs/research/2026-11-09-prototypes/compare/painter_final25
   brush-wobbled edge (`FireVariants.EDITS`); tree-fall and every other event's dust is unchanged.
   The charred heap is the stand-in for its ruin until the change lands; a ruin at 0.85 keeps no
   bare rafter (procgen `ProcgenRuin.RAFTERS_GONE_AT` 0.8). The painted `burn` comes from the buildings host
-  (`PainterBuildings.HOST_META` on the `AuthoredStructures` node, a WeakRef: `StructureBurn` never
+  through its seam (`PaintedBuildingsView.of` on the `AuthoredStructures` node, which
+  `PainterBuildings` marks with `PaintedBuildingsView.HOST_META`, a WeakRef: `StructureBurn` never
   names a painter class); **under Classic there is no host and nothing of the building plays** (the
   owner's call, 2026-11-18: no more work on Classic): it stands through the fire, the fire's
   change does not wait for it, and it pops to its ruin when the history entry applies, so a Classic
@@ -3380,7 +3392,7 @@ backdrop, drawn only at the eye:
 - **Shapes** (`EyeSky`, under Painted): the map's skyline from `StreetSkyLook` (the biome's ridge
   height, lattice period, angularity and crowns; its seed plus the map's), so maps differ
   (`EyeSky.painter_params`). `EyeSky` installs nothing under Painted: it sets `eye_on` and the skyline on
-  the painter's material (found by its `painter_sky` meta; it names no painter script, being in the
+  the painter's material (found by its `EyeSky.PAINTED_LOOK_SKY_META` mark; it names no painter script, being in the
   start-up graph), and caps `fog_sky_affect` at `PAINTER_SKY_FOG` 0.5 while the eye looks (a preset fog
   at the default 1 painted the whole eye sky flat haze: winter, dusk, grimdark, autumn), putting it
   back on leaving. If Painted takes the Environment while the Classic eye sky is installed (a Settings

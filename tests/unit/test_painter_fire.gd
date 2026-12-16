@@ -92,7 +92,7 @@ func test_a_tree_an_event_takes_leaves_its_cell_and_comes_back() -> void:
 	var scatter := _scatter([Vector2(1, 1), Vector2(2, 1)])
 	var made := _paint()
 	var trees: PainterTrees = made[1]
-	assert_eq(PainterTrees.of(scatter), trees, "the scatter names its painted host")
+	assert_eq(PaintedTreesView.of(scatter), trees, "the scatter names its painted host")
 	var whole := _instances()
 	var parent := Node3D.new()
 	_map.add_child(parent)
@@ -116,7 +116,7 @@ func test_a_tree_an_event_takes_leaves_its_cell_and_comes_back() -> void:
 	assert_eq(_instances(), whole, "back in its cell")
 	assert_true(pivot.is_queued_for_deletion())
 	made[0].release()
-	assert_null(PainterTrees.of(scatter), "Classic has no host")
+	assert_null(PaintedTreesView.of(scatter), "Classic has no host")
 
 
 func test_a_burning_tree_draws_with_the_burn_shaders_and_follows_a_retone() -> void:

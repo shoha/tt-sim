@@ -23,8 +23,6 @@ extends RefCounted
 ## bed notes the frame of the pointer sample its derive was started from (TerraBridge.live_flight)
 ## and its own frame; the painted water notes its installs.
 
-## The scatter's meta that holds a WeakRef to the painted trees' host (PainterTrees.HOST_META).
-const PAINTED_TREES_META := &"painter_trees_host"
 ## The bridge's meta that holds the session stage of a pending undo or redo (settle()).
 const HISTORY_META := &"history_stage"
 
@@ -135,7 +133,7 @@ static func settle(bridge: TerraBridge) -> void:
 ## requests included): TerraWaterLive keeps the water grid until both are done.
 static func settling(bridge: TerraBridge) -> bool:
 	var editor := bridge._editor_now()
-	var water: WaterEditor = editor.get("water") if editor != null else null
+	var water: WaterEditor = editor.water if editor != null else null
 	var scatter := bridge._scatter()
 	return (water != null and water.is_working()) or (scatter != null and scatter.is_regenerating())
 
@@ -193,17 +191,16 @@ static func hand_over(bridge: TerraBridge) -> void:
 	WaterGrid.release_plants(WaterGrid.RELEASE_FADE_S)  # unfolds over the fade, not in one frame
 
 
-## The painted trees the landing's water reached start their eased give-way (card tree-giveway-ease,
-## PainterTrees.water_reached over the derive samples `wl`, the whole grid when empty). Found by the
-## scatter's meta, so this script never names the painter's classes; nothing under Classic.
+## The painted trees the landing's water reached start their eased give-way, in this frame after the
+## grid took the landing (PaintedTreesView.water_reached over the derive samples `wl`, the whole
+## grid when empty); nothing under Classic, where no view draws the scatter's trees.
 static func _trees_reached(bridge: TerraBridge, water: WaterGrid, wl: Rect2i) -> void:
 	var scatter := bridge._scatter()
-	if water == null or scatter == null or not scatter.has_meta(PAINTED_TREES_META):
+	if water == null or scatter == null:
 		return
-	var ref: Variant = scatter.get_meta(PAINTED_TREES_META)
-	var host: Object = (ref as WeakRef).get_ref() if ref is WeakRef else null
-	if host != null:
-		host.call(&"water_reached", water, water.world_rect(wl))
+	var trees := PaintedTreesView.of(scatter)
+	if trees != null:
+		trees.water_reached(water, water.world_rect(wl))
 
 
 ## The landing (see the header); `held` also grows the stroke's wet rect (`live_wet`).
