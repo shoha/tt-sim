@@ -1,5 +1,5 @@
 extends RefCounted
-## The river test bed's film recorder (card river-testbed), a render-job `call` script. Each case of
+## The river test bed's film recorder, a render-job `call` script. Each case of
 ## tools/river_testbed/cases/ is one job, run once per arm by run_suite.ps1, which sets two
 ## environment variables: RT_ARM (a label that names the film's folder, <arm>_<case>, so two
 ## builds can be filmed side by side) and RT_FILMS (the folder the films go to, `user://` allowed).
@@ -8,15 +8,14 @@ extends RefCounted
 ##   film_stop            writes the film's logs (below) and reports frames, press and release
 ##   undo, redo           the authoring controller's undo or redo (Ctrl+Z / Ctrl+Y); the film counts
 ##                        BUSY_FRAMES frames after each as held, so the sheets and the release
-##                        window take the history step in (card river-explore)
+##                        window take the history step in
 ##   rebuild_check        the peer's view, headless: a fresh derive of the session's document (what
 ##                        a peer or a reload builds from the ops) against the live session's settled
 ##                        derive and the drawn water field; writes rebuild.txt beside the film
 ## Logs beside the frames, read by rt_measure.gd:
 ##   times.txt   "n usec pressed held" per frame
 ##   view.txt    "n pressed held" then the pen (pen x z count hit x z y), the painted field's
-##               first fall (falls n ...) and the first drawn step (w weight steps n face ...),
-##               as card river-sketch5's film
+##               first fall (falls n ...) and the first drawn step (w weight steps n face ...)
 ##   derive.txt  "ms total_usec floats" per held send (TerraWaterLive.frames, the derive's "total")
 ##   walk.bin    {"grid", "prims", "sends", "arm"}: the held sends as the derive saw them, for the
 ##               replay (the river audit's walk format, tests/fixtures/held_fall_walk.bin)

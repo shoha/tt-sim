@@ -1,7 +1,7 @@
 extends GutTest
 
 ## EyeSky: the painted sky and edge fog the eye view installs in the level's Environment and takes
-## away again (card eyesky). Plain Environment resources, no scene.
+## away again. Plain Environment resources, no scene.
 
 const SUN := Vector3(0.0, 0.64, 0.77)
 

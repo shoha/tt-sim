@@ -1,6 +1,6 @@
 extends GutTest
 
-## ScatterRows.chunk (card scatterload): a settled chunk node's row keys, instance order and
+## ScatterRows.chunk: a settled chunk node's row keys, instance order and
 ## MultiMesh buffer. The native call (TTScatterNative.chunk) against GDScript bit for bit, on a
 ## generated forest cell with its grass-mass anchors and on edge-case rows: its keys and order
 ## against chunk_gdscript's, its buffer against _reference_buffer, the per-instance path's
@@ -77,7 +77,7 @@ func test_native_chunk_equals_gdscript_on_edge_rows_and_chosen_indices() -> void
 	assert_eq(ScatterNative.chunk(rows, PackedInt32Array([40]), seed_value, {}), {}, "out of range")
 
 
-## The GDScript path gives what the per-instance path was always given: row_keys, instance_order
+## The GDScript path gives what the per-instance path is given: row_keys, instance_order
 ## by the node name, and transforms_from_rows in that order; ScatterRows.chunk takes it when
 ## forced, and the caller's keys are used as they are.
 func test_gdscript_chunk_is_the_per_instance_path() -> void:
