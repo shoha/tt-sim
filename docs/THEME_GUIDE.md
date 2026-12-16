@@ -555,11 +555,10 @@ two leaves); the scripts only pick them by name and draw from roles, so they add
 | `SeatDisc` | A player's disc and initial | `seat`, `initial`, `diameter` (24), static `make(name, seat)` |
 | `Plate` | A player's plate: one width (220), head row 36 (disc, name with ellipsis, count chip, chevron), token rows 34 below an 8 px gap, open or closed | `setup(name, seat)`, `set_tokens(names)`, `open`, `row_cap` (5: past it "and N more" opens the full list), `show_all`, `visible_rows()`, `more_count()`, `open_changed`, `token_pressed`, `more_pressed` |
 | `SegmentPills` | A segmented choice on a card: sheet pills with 2 px track rims, the pick the ink fill with cream words | `add_segment(id, label)`, `select(id)` (silent), `selected`, `segment(id)`, `segment_selected` |
-| `TabPebbles` | A row of pebble tabs (the browser's Add token tabs): every tab a Pebble, the pick PebblePicked. Settings' sections stay a labeled `IconRail`, which carries the three strip picks | `add_tab(id, label, icon)`, `select(id)` (silent), `selected`, `tab(id)`, `tab_selected` |
 | `SettingCard` | One setting: the inset card, 72 tall, 24 in from each side, name (H3) over its one-line sentence (Caption), the control centered on the card's middle | static `make(title, sentence, control)`, `setup()`, `set_control()`, `control` |
 | `SheetPanel` | The sheet that stops play: cream, 32 in, a 32 px heading over a 14 px caption, the close X a PebbleGhost | `setup(title, caption, closable)`, `body`, `close_requested` |
 
-The pick rule (one rule, round 3): among small controls (pebble tabs, segments, rail tools, and
+The pick rule (one rule): among small controls (picked pebbles, segments, rail tools, and
 the icon-over-word choice tiles such as the Sun pane's Sunlight and Shadows, which are segments:
 the `Tile` variation) a pick is the ink fill with cream words. A picture tile (`PictureTile`,
 which `TileRow` gives its tiles when `photo_icons` is on: the biome tiles; it shows a real
