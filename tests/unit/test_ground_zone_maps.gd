@@ -1,6 +1,6 @@
 extends GutTest
 
-## The painted ground's zone maps kept per edit (GroundZoneMaps; docs/systems/painter.md "Zone
+## The painted ground's zone maps kept per edit (GroundZoneMaps; docs/history/painter_log.md "Zone
 ## maps"): an update over an edited rectangle gives the bytes a whole
 ## rebuild gives, for an edit in the middle, at an edge, in each corner, two overlapping edits and a
 ## paint edit alone; a changed plan rebuilds whole; an edit keeps the texture objects, a map of

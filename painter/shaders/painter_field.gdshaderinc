@@ -1,5 +1,5 @@
 // The painted village fields (PainterFields, painter/painter_fields.gd; card painter-fields;
-// docs/systems/painter.md "Fields"). Included by painter_ground.gdshader after its zone grid
+// docs/history/painter_log.md "Fields"). Included by painter_ground.gdshader after its zone grid
 // uniforms (layer_grid_origin, layer_grid_step) and painter_noise.
 //
 // A crop field is a tilled soil bed with the crop's rows laid over it as long brush strokes, each

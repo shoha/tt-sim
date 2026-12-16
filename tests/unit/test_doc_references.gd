@@ -29,6 +29,9 @@ extends GutTest
 ## only (the line range from that heading to the next "## "), since the rest of each mixes
 ## reference text with dated logs that rightly name things since removed.
 ##
+## The build logs under docs/history/ are in neither list: a log records the work of its time and
+## may name paths and classes that no longer exist.
+##
 ## To hold another doc to this test, add its path to CHECKED_DOCS and fix what it prints; the
 ## doc's description of the system must then stay free of dated logs.
 

@@ -28,7 +28,7 @@ extends RefCounted
 ## smoothstepped fraction (the classic smooth-value-noise-from-bilinear trick), which is the
 ## same value noise TerrainRules.value_noise computes with four pcg2d hashes. Measured
 ## in-run on a bare temperate forest view with two accents (RTX 3080, idle GPU;
-## docs/PERFORMANCE.md "Ground accents"): about 0.1 ms cheaper than the hashed form.
+## docs/history/performance_log.md "Ground accents"): about 0.1 ms cheaper than the hashed form.
 ## The pattern repeats every NOISE_CELLS * scale_m (192 m at 6 m), beyond any map at the game
 ## camera. The CPU twin reads the same image the same way; the GPU's 8-bit filter weights
 ## make it differ by far less than the ramp, which only matters for coverage statistics.

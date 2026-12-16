@@ -42,7 +42,8 @@ const KEY := "render_scale"
 ## A choice renders at the viewport's own size when its scale lands in [AUTO_SNAP, 1).
 const AUTO_SNAP := 0.9
 ## The upscaler for a render under the viewport's size. FSR 1.0 costs about 0.07 ms more than
-## bilinear at 0.75 on an RTX 3080 and keeps edges crisper (docs/PERFORMANCE.md "Render scale").
+## bilinear at 0.75 on an RTX 3080 and keeps edges crisper
+## (docs/history/performance_log.md "Render scale").
 const UPSCALER := Viewport.SCALING_3D_MODE_FSR
 ## FSR 1.0's RCAS sharpening, in stops: 0 is the sharpest, 2 the softest (engine default 0.2).
 const FSR_SHARPNESS := 0.2

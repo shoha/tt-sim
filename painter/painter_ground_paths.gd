@@ -1,8 +1,9 @@
 class_name PainterGroundPaths
 extends RefCounted
 
-## The painted ground's path surfaces and its cliff stone (docs/systems/painter.md "Path surfaces
-## and cliffs"). Pure functions over a map document and a compiled sheet; bind() sets them on the
+## The painted ground's path surfaces and its cliff stone
+## (docs/history/painter_log.md "Path surfaces and cliffs"). Pure functions over a map document and
+## a compiled sheet; bind() sets them on the
 ## ground materials.
 ##
 ## The model. Every path-role surface a map paints with (GroundRoles.surface_role "path")

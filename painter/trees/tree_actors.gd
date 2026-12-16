@@ -1,6 +1,6 @@
 class_name PainterTreeActors
 extends RefCounted
-## What a terrain event does with a painted tree (docs/systems/painter.md "Fire and events"):
+## What a terrain event does with a painted tree (docs/history/painter_log.md "Fire and events"):
 ## static functions over a PainterTrees host, split out of it to keep that file small.
 ##
 ## The model. A painted tree is a few instances in its cell's five MultiMeshInstance3D nodes, so an

@@ -1,7 +1,7 @@
 class_name PainterGlbRoles
 extends RefCounted
 
-## How the painted look reads the nodes of a GLB map (docs/systems/painter.md "GLB maps"): the
+## How the painted look reads the nodes of a GLB map (docs/history/painter_log.md "GLB maps"): the
 ## pure functions behind PainterGlbMap. A Blender-made map.glb usually has no role data, so the
 ## rules read what every file carries: node and material names, the mesh's own shape and its
 ## materials' colors. The optional extras tt_paint_role and tt_ground (ASSET_PIPELINE.md "Painter

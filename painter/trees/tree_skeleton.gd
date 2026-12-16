@@ -1,7 +1,7 @@
 class_name PainterTreeSkeleton
 extends RefCounted
 ## The painted trees' skeleton: the species architecture and the branch system a tree's crown
-## hangs on (docs/systems/painter.md "Trees"). PainterTreeGrowth extends it with the crown.
+## hangs on (docs/history/painter_log.md "Trees"). PainterTreeGrowth extends it with the crown.
 ## Pure static functions, safe on a worker thread: masses out, no color, no mesh, no node.
 ##
 ## The generator is split in two at the crown: this file grows the skeleton, PainterTreeCrown

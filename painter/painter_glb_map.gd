@@ -1,7 +1,7 @@
 class_name PainterGlbMap
 extends RefCounted
 
-## The painted look's host for a Blender-made map.glb (docs/systems/painter.md "GLB maps"): the
+## The painted look's host for a Blender-made map.glb (docs/history/painter_log.md "GLB maps"): the
 ## ground meshes, scatter, trees and props that PainterSurfaces does not reach through
 ## AuthoredTerrain and AuthoredScatter. PainterSurfaces owns one (made on the first painted map)
 ## and calls paint() with every painted map and look change, retone() with a new mood or sun, and

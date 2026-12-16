@@ -1,6 +1,6 @@
 extends GutTest
 
-## The ground-cover variant (docs/PERFORMANCE.md "Ground-cover lighting"):
+## The ground-cover variant (docs/history/performance_log.md "Ground-cover lighting"):
 ## WindFoliage.apply_material builds a grass-category material that is not a flower on the lean
 ## ground shader, keeps flowers, trees and painted materials on theirs, and the antialiasing
 ## swap keeps a ground material on the ground pair.

@@ -260,7 +260,7 @@ core's carve shapes the face. Erasing the river takes its falls and their carve 
   `falls_tools.json` (the red refusal and its toast, the upstream bridge placed), and the
   judgment set `phase4c_judgment_set.json`; captures and verdicts are indexed in
   [../MAP_AUTHORING.md](../MAP_AUTHORING.md) "Verification status" (Waterfalls).
-- **Performance** ([../PERFORMANCE.md](../PERFORMANCE.md)): the P4c-4 numbers above (build,
+- **Performance** ([../history/performance_log.md](../history/performance_log.md)): the P4c-4 numbers above (build,
   bake, swap, the GPU delta of four falls) are indicative render-job readings; the pinned pass
   is "Phase 4c (waterfalls): pinned performance pass" there (`jobs/p4c_perf_build.json`,
   `jobs/p4c_perf_play.json`: the falls mesh costs at most 0.05 ms GPU at zoom 8, Low saves
@@ -287,7 +287,7 @@ curtain back its streaks by 0.8 m down, and past the foot white the same foam fa
 wash over about a meter (no edge of its own). The
 painted look draws no foam ring and no lip roll of the curtain's own (the ring's vertices
 collapse in the painter shader's `vertex()`; Classic still draws the ring, which is why the mesh
-keeps it). Details: [painter.md](painter.md) "Water".
+keeps it). Details: [painter_log.md](../history/painter_log.md) "Water".
 
 ## Open work
 

@@ -46,7 +46,7 @@ system's map and the rules the code keeps (moved from `AGENTS.md` Key Convention
   after the document; `poll()` / `wait()` hand the job back on the main thread, where
   `MapFileHash.invalidate` runs. Freeing a writer blocks on its job. Authoring's save and
   autosave use it (`AuthoringSaving`, [authoring.md](authoring.md)); every other caller still
-  writes synchronously through `write()`. Numbers: `docs/PERFORMANCE.md` "Worker saves".
+  writes synchronously through `write()`. Numbers: `docs/history/performance_log.md` "Worker saves".
 - The document is untrusted network input. Extend it by adding an entry the reader validates
   with caps before allocating, never by trusting sizes from the archive:
   `ZIPReader.read_file` allocates whatever the central directory claims, and `read()` checks

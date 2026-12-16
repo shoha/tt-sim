@@ -1,7 +1,8 @@
 extends GutTest
 
 ## The painted trees' MultiMeshes keep their instance data readable on the CPU (MultiMeshCpu,
-## docs/PERFORMANCE.md "Never read a MultiMesh back on the main thread"): the first avatar shade
+## docs/history/performance_log.md "Never read a MultiMesh back on the main thread"): the first
+## avatar shade
 ## ray after a load walks every node (AvatarShadeCache), and a buffer-only MultiMesh answers it
 ## with a GPU readback, 11 to 19 ms in one frame in a window. That the reads
 ## cost no readback only a window can show; what holds everywhere is tested here: every node of a

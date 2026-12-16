@@ -60,8 +60,9 @@ const PAGES_SCRIPT := "res://scenes/ui/settings_pages.gd"
 ## Very Low and Low read as a fine diagonal hatch in every penumbra and on shaded grass cards.
 ## High is the cheapest tier that removes most of it (the shadow term's dither at about 45 % of
 ## Low's, Ultra 32-51 %, Medium 60-72 %), for about 0.45 ms more GPU than Low at 1080p on an
-## RTX 3080; Ultra costs another 0.5-0.65 ms for no visible gain (docs/PERFORMANCE.md "Shadow
-## quality tiers"). Every tier stays selectable and a saved choice is always honored.
+## RTX 3080; Ultra costs another 0.5-0.65 ms for no visible gain
+## (docs/history/performance_log.md "Shadow quality tiers"). Every tier stays selectable and a
+## saved choice is always honored.
 const DEFAULT_SHADOW_QUALITY := RenderingServer.SHADOW_QUALITY_SOFT_HIGH
 
 ## [tab node name, Tabler icon], in the order the strip shows them (the mix's six; SettingsLayout

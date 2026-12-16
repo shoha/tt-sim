@@ -410,7 +410,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   pass `p5_perf_open.json`, `p5_perf_strokes.json`, `p5_perf_play.json`.
   `cleanup_levels.json` removes the `_p5_` and `_p5j_` levels. The verdict is summarized in
   [../MAP_AUTHORING.md](../MAP_AUTHORING.md) "Verification status".
-- **Performance** ([../PERFORMANCE.md](../PERFORMANCE.md)): "Phase 5 (starting landforms):
+- **Performance** ([../history/performance_log.md](../history/performance_log.md)): "Phase 5 (starting landforms):
   pinned performance pass (2026-10-04)", with "Opening a new map", "The first strokes on a
   shaped map" and "Play".
 

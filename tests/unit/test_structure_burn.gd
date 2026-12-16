@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The buildings a fire burns (StructureBurn, StructureRuin, StructureEditor.burn_down,
-## docs/systems/painter.md "Fire and events"): which buildings a fire reaches, the burn and
+## docs/history/painter_log.md "Fire and events"): which buildings a fire reaches, the burn and
 ## collapse timeline and pose, the painted host's `burn` uniform on a building's parts, that
 ## Classic (no host) plays nothing, the ruin the change leaves as one history entry that travels to
 ## a peer, its undo, and a ruin that does not burn again.

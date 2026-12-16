@@ -1,7 +1,8 @@
 class_name PainterTreeRows
 extends RefCounted
 
-## The painted trees' pure halves (docs/systems/painter.md "Trees"), split from PainterTrees: the
+## The painted trees' pure halves (docs/history/painter_log.md "Trees"), split from PainterTrees:
+## the
 ## LISTING of the scatters' tree rows a sync draws (wanted(), whole or one landed cell at a time)
 ## and the TABLES of the drawn trees (the row map's role rows and eight
 ## nearest crowns, and the occluder table). Nothing here holds state; PainterTrees uploads.

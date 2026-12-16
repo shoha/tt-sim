@@ -4,7 +4,8 @@ extends GutTest
 ## within its limit. The counters are deterministic (bytes, surfaces, nodes, tiles, what a shader
 ## writes or fetches, settings), so a failure is a real change in the code, never a slow machine:
 ## the message names the counter, its value, its budget, the value it read when the guard was set
-## and the audit finding and commit it holds (docs/PERFORMANCE.md "Performance audit 2026-11").
+## and the audit finding and commit it holds
+## (docs/history/performance_log.md "Performance audit 2026-11").
 ## Raising a limit is a decision: measure the cost it stands for first.
 
 const Counters := preload("res://tools/perf_budget_counters.gd")

@@ -5,7 +5,7 @@ quality, Shadow cascades, Ambient occlusion, Render scale) to a measured set, so
 GPU does not have to know which four of the tab's levers matter. Under it, behind a project setting
 that is off by default, the game can measure the computer once on the first run and pick the
 preset itself. Card autoquality (2026-11-10); the numbers and the captures are in
-`docs/PERFORMANCE.md` "Quality presets and the first-run pick".
+`docs/history/performance_log.md` "Quality presets and the first-run pick".
 
 ## Model
 

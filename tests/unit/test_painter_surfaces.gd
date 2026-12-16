@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The painted look's surfaces (PainterSurfaces, GroundRoles, PainterPlantRoles,
-## PainterTones; docs/systems/painter.md "Surfaces"): every core surface and biome has a ground
+## PainterTones; docs/history/painter_log.md "Surfaces"): every core surface and biome has a ground
 ## role, painting swaps the terrain's and the scatter's materials and releasing puts the very
 ## same ones back, chunks and species built later are painted by the events, a stand-in survives
 ## the foliage AA swap on entering and leaving the eye view, the tones and the thinning are the

@@ -326,7 +326,7 @@ color, suggestion over literal detail, nothing gray. Three parts, no new asset:
 Budget: no extra texture reads over the old materials, one noise per fragment, no uniform branches;
 the shaders use only built-ins and a custom `light()`, which the Compatibility and Mobile renderers
 take (not run on either, as with the other tt-sim shaders judged on Forward+). Measured cost is in
-PERFORMANCE.md "Structures: the painterly look". Tunables are the shader uniforms and the constants
+docs/history/performance_log.md "Structures: the painterly look". Tunables are the shader uniforms and the constants
 in `StructureMaterials` and `StructureLook`.
 
 ## Styles (architecture styles card 1, 2026-10-29)

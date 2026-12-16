@@ -2,8 +2,9 @@
 class_name PaintedWarmupBase
 extends RefCounted
 
-## What a level's environment asks of the painted look's warm-up (PainterWarmup, docs/systems/
-## painter.md "Warm-up"): whether the painter's shaders and pipelines are compiled for a look, and a
+## What a level's environment asks of the painted look's warm-up (PainterWarmup,
+## docs/history/painter_log.md "Warm-up"): whether the painter's shaders and pipelines are
+## compiled for a look, and a
 ## run over a new world. The warm-up is process-wide: Root starts it at the title, before any level,
 ## and it must be ready before the painted look itself (PaintedLookBase) is made, since making that
 ## compiles the painter's scripts, which the warm-up loads on its worker. So it is a face of its

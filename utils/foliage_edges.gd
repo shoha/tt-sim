@@ -10,7 +10,7 @@ extends RefCounted
 ## with an antialiasing edge as transparent, so that foliage leaves the opaque pass for the depth
 ## pre-pass plus the transparent pass, where it shades dearer (no opaque-pass ordering): about
 ## 0.6 ms of GPU at 1920x1080 on an RTX 3080, at the eye and at the orbit view with MSAA 4x
-## (docs/PERFORMANCE.md "Shadow cascades and foliage edges").
+## (docs/history/performance_log.md "Shadow cascades and foliage edges").
 ## FAST keeps MSAA but puts the foliage on its plain-cutout twin, drawn opaque: hard leaf edges,
 ## everything else antialiased as before. alpha_to_coverage without the edge built-ins was
 ## measured pixel-identical to that plain cutout (the engine sets alpha to 1 after the scissor), so
@@ -33,8 +33,8 @@ const KEY := "foliage_edges"
 ## to 4x (VisualEffectsController.effective_antialiasing_level). On is the default. Off saves
 ## about 0.9 ms of GPU at the eye on an RTX 3080 (a quarter of that frame; about 3 ms on a
 ## 1060-class GPU by docs/PERFORMANCE.md's pixel factor) and leaves about 2 % of the eye view's
-## pixels with stepped edges on trunks, rocks and leaves (docs/PERFORMANCE.md "Quality
-## presets").
+## pixels with stepped edges on trunks, rocks and leaves
+## (docs/history/performance_log.md "Quality presets").
 const EYE_KEY := "eye_smoothing"
 const EYE_DEFAULT := true
 

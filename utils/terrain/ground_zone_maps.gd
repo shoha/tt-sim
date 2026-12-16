@@ -2,7 +2,7 @@ class_name GroundZoneMaps
 extends RefCounted
 
 ## The ground's zone classification for one map document, kept current per edit (the native derive
-## computes the same bytes; docs/systems/painter.md "Zone maps"): the zone map (RGBA8: r meadow
+## computes the same bytes; docs/history/painter_log.md "Zone maps"): the zone map (RGBA8: r meadow
 ## share, g path, b rock, a shore), the char map (R8, the scorched ground's share; only when the
 ## document names an ash surface) and the biome zone map (RGBA8: r dry, g ash, b earth; only when
 ## a biome paints in one of those roles). One texel per height sample, each blurred ZONE_BLUR

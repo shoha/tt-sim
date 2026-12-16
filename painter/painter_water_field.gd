@@ -4,7 +4,7 @@ extends TerraWaterView
 ## The painted look's water SURFACE: one WaterField of the map's document drawn as one mesh
 ## (WaterFieldMesh, painter_water.gdshader's field branch) in place of AuthoredWater's surface mesh
 ## and the curtains of its falls. Owned by PainterWater, which makes one per painted map
-## (docs/systems/water_field.md "Drawing it", docs/systems/painter.md "Water").
+## (docs/systems/water_field.md "Drawing it", docs/history/painter_log.md "Water").
 ##
 ## Draw only. Gameplay (WaterSurface, zones, walkability, the ripple registry) keeps reading
 ## AuthoredWater's own data, so its meshes are still built; here the

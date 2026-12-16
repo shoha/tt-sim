@@ -1,6 +1,6 @@
 class_name PainterTrees
 extends PaintedTreesView
-## The painted trees (docs/systems/painter.md "Trees"): while a level is drawn Painted, every
+## The painted trees (docs/history/painter_log.md "Trees"): while a level is drawn Painted, every
 ## scatter tree row of a mapped species (PainterTreeSpecies) is drawn as a tree the painted look
 ## grows itself, and that species' GLB chunk nodes are hidden; release() frees every painted
 ## node and shows exactly the GLB nodes it hid. PainterSurfaces owns one (made on the first
@@ -54,7 +54,7 @@ const BLOCKIN_SHADER := "res://painter/shaders/painter_tree_blockin.gdshader"
 const STROKE_BARE_SHADER := "res://painter/shaders/painter_tree_stroke_bare.gdshader"
 const BLOCKIN_BARE_SHADER := "res://painter/shaders/painter_tree_blockin_bare.gdshader"
 ## The same four with TREE_BURN: a tree an event burns (take) draws with these, the burn an
-## instance uniform (docs/systems/painter.md "Fire and events").
+## instance uniform (docs/history/painter_log.md "Fire and events").
 const STROKE_BURN_SHADER := "res://painter/shaders/painter_tree_stroke_burn.gdshader"
 const BLOCKIN_BURN_SHADER := "res://painter/shaders/painter_tree_blockin_burn.gdshader"
 const STROKE_BARE_BURN_SHADER := "res://painter/shaders/painter_tree_stroke_bare_burn.gdshader"

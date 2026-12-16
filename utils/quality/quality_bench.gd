@@ -58,7 +58,8 @@ const MIN_SAMPLES := 30
 ## The longest a run may take from its first frame (a GPU so slow that 30 frames take longer
 ## ends with what it has).
 const CAP_MS := 8000
-## A developer's emulation knob (docs/PERFORMANCE.md "Quality presets"): the viewport is drawn
+## A developer's emulation knob (docs/history/performance_log.md "Quality presets"): the
+## viewport is drawn
 ## at this many times the world render's size per axis, so a fast GPU pays a slow one's frame.
 const SCALE_ARG := "--quality-bench-scale="
 ## The ground's side in meters and the foliage field's.

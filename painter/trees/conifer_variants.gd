@@ -1,6 +1,6 @@
 class_name PainterConiferVariants
 extends RefCounted
-## The painted conifers' needle colors, one family per tree (docs/systems/painter.md "Trees",
+## The painted conifers' needle colors, one family per tree (docs/history/painter_log.md "Trees",
 ## painter-look-taiga). Pure static functions, no scene tree.
 ##
 ## The model. A conifer species has ONE evergreen style row (its needles), so every spruce of a

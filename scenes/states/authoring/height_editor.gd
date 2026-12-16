@@ -29,7 +29,7 @@ extends RefCounted
 ## finish_work() first; every edit and undo does.
 
 ## Per-frame main-thread budgets of height work: terrain chunk updates, and snapping plants
-## and props to the new ground (docs/PERFORMANCE.md "Sculpting").
+## and props to the new ground (docs/history/performance_log.md "Sculpting").
 const TERRAIN_BUDGET_USEC := 4000
 const SNAP_BUDGET_USEC := 2500
 

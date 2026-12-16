@@ -10,14 +10,15 @@ extends RefCounted
 ## it works for any occluder and both foliage libraries (it reads no foliage material).
 ## The token's own parts never count as the cover (a large creature's body over its far legs):
 ## each overlay carries the body's bounding cylinder (body_bounds) and the shader ignores
-## whatever lies within it on the way to the camera (docs/PERFORMANCE.md "self-occlusion fix").
+## whatever lies within it on the way to the camera
+## (docs/history/performance_log.md "self-occlusion fix").
 ## Cover is told by what it is, not how high: the ground and the ground
 ## cover never hide a token (its feet in a hillside or in meadow grass draw no line), walls,
 ## buildings, rocks, trunks, bushes, flowers and crowns do at any height. The ground and the
 ## ground-cover foliage write GROUND_STENCIL where they are the nearest surface and the line pass
 ## skips those pixels (the shader's header says how).
 ## Settings > Graphics > "Token ghost" (graphics/token_ghost_enabled, default on).
-## The decision, captures and measurements: docs/PERFORMANCE.md "Token ghost" and
+## The decision, captures and measurements: docs/history/performance_log.md "Token ghost" and
 ## D:/dev/plantgen/docs/ttsim_token_visibility.md.
 ##
 ## Dressing follows the token's life, not a timer: BoardTokenFactory._assemble_token (every
@@ -71,7 +72,7 @@ const SELECTED_RIM := Color.GOLD
 ## (the shader's header says how the union of the token's meshes is outlined), in the token's own
 ## most vivid color, gold while it is selected or hovered. It is a double stroke: a dark outer
 ## line of LINE_PX with a light one of INNER_PX inside it (reads on pale snow and dark spruce
-## alike); docs/PERFORMANCE.md "Token ghost outline" has the captures and the reasons.
+## alike); docs/history/performance_log.md "Token ghost outline" has the captures and the reasons.
 const LINE_PX := 1.5
 const INNER_PX := 2.7
 ## A selected or hovered token's line is this much wider.

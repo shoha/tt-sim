@@ -5,7 +5,8 @@ extends Node3D
 ## color and shadow passes of that mesh and material as a MultiMesh) compile now rather than
 ## in the frame they first appear on screen. AuthoredScatter warms each species as it
 ## resolves, one per frame, which took the wind shader's draw-time compilations off the first
-## stroke of a biome (docs/PERFORMANCE.md "First-use pipeline compilation in authoring").
+## stroke of a biome
+## (docs/history/performance_log.md "First-use pipeline compilation in authoring").
 ## The first-launch graphics warm-up (GraphicsWarmupScreen) uses it too, for every sample,
 ## with warm_mesh() for the ones the game draws through a MeshInstance3D.
 ##

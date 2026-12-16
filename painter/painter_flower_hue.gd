@@ -1,7 +1,7 @@
 class_name PainterFlowerHue
 extends RefCounted
 
-## The painted flowers' blooms (docs/systems/painter.md "Flowers"): which
+## The painted flowers' blooms (docs/history/painter_log.md "Flowers"): which
 ## surfaces of a flower asset are its blooms, which of the sheet's six flower roles each takes, and
 ## the shape of the one dab the plant shader draws for each bloom. Read once per surface when the
 ## stand-in is made, from the asset's own material and mesh, never from a fixed color, so a poppy

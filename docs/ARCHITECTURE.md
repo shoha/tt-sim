@@ -991,7 +991,7 @@ budget 7 ms, finalize about 60-70 ms in one frame. Longest load frame 70-84 ms (
 cell batch + budget + finalize); warm load 0.53 s, cold 1.1 s headless, about 2 s cold
 with rendering. With the workers (P4b-0, 150 ft badlands with five water bodies, real
 renderer): the main thread's terrain build 224 -> 48 ms and the water 100 -> 14 ms, a warm
-load 855-876 -> 685-703 ms; `PERFORMANCE.md` "P4b-0: authored map load on workers".
+load 855-876 -> 685-703 ms; `docs/history/performance_log.md` "P4b-0: authored map load on workers".
 
 Scatter building is split in two. `ScatterGlbUtils.build_scatter(parent, groups,
 resolve, foliage_overrides, chunk_size)` takes rows (species key -> Y-up transform rows)
@@ -1306,7 +1306,7 @@ rather than in `ASSET_PIPELINE.md`.
   sculpted map, 250 B on a flat one. The file is sent zstd-compressed, which gains nothing
   over the ZIP's deflate. For comparison a painted Blender `map.glb` of a small interior sent 12.9 MB.
   Format 4 (2026-11-09) stores the rows binary; the before and after numbers at 100, 200 and
-  320 ft are in `docs/PERFORMANCE.md` "Map document format". uint16 row-delta heights
+  320 ft are in `docs/history/performance_log.md` "Map document format". uint16 row-delta heights
   (100 KB to 18 KB) remain a candidate for a later bump. The measurement jobs and the
   encoder prototype are kept in `tools/map_size/` (README there).
 - **Water (phase 4):** `splines.json` (`{"version": 1, "bodies": [...], "flow": {...}}`):
@@ -1514,7 +1514,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   mid-stroke the brush finds the ground it is shaping with `TerrainMeshBuilder.raycast()`, a
   CPU walk of the same triangles (see "Authoring Flow"). P3-3a had rejected per-chunk shapes
   at about 0.45 ms per chunk; the 2026-11-08 tiles measured 0.05-0.07 ms each
-  (`PERFORMANCE.md` "Sculpting" and "Collision tiles").
+  (`docs/history/performance_log.md` "Sculpting" and "Collision tiles").
 - **Shadows:** a flat chunk (height span <= `FLAT_CHUNK_M`) casts no shadow
   (`chunk_shadow_casting()`); it could only shadow itself, and that self-shadowing darkened
   flat ground about 10 % in steps along the cascade splits (a horizontal line across a
@@ -1542,7 +1542,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   shadow, and `Constants.BOUNDS_EXEMPT_META` keeps it out of the pan bounds and
   `LevelEnvironmentManager.compute_map_bounds` (reflection probe, dressing extent). Present
   in play as well as authoring. Pixels past the fade (more than half the ring) are
-  discarded before any texture work. Cost (2026-09-26, `PERFORMANCE.md` "In-game authoring:
+  discarded before any texture work. Cost (2026-09-26, `docs/history/performance_log.md` "In-game authoring:
   pinned performance pass", the transparent skirt): nothing at the home view, 0.6-0.7 ms at
   max play zoom panned to the map edge, 0.9 ms at full authoring zoom-out (1.24 ms before the
   discard). The opaque skirt measured +0.3 to 0.45 ms over the transparent one at zoom 20 on
@@ -1565,7 +1565,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
 - **Cost (measured 2026-09-26):** a 200 ft map (64 chunks) builds in about 35 ms warm,
   80-100 ms on first load with the textures. The ground pass costs 1.31-1.38x a
   StandardMaterial3D ground with the same textures (+0.43-0.56 ms at the home view,
-  1920x1080, in-run interleaved on an idle GPU; `PERFORMANCE.md` "In-game authoring: pinned
+  1920x1080, in-run interleaved on an idle GPU; `docs/history/performance_log.md` "In-game authoring: pinned
   performance pass").
 - **Ground layers (P3-4):** one table of up to 8 slots blends over the base surface
   (`GroundLayerTable`, `utils/ground_layer_table.gd`, pure; bound by AuthoredTerrain). A slot
@@ -1652,7 +1652,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   mass rule's clump `bare` keeps a biome's grass off the patches and a species'
   `avoid_bare` keeps that species off them (2026-10-22), both through
   `ScatterMass.bare_params`, the mask's CPU twin; otherwise a moss patch under a forest is
-  still forest floor, so there is no `TerrainRules` / `ScatterGround` twin. **Cost:** see `PERFORMANCE.md` "Ground accents".
+  still forest floor, so there is no `TerrainRules` / `ScatterGround` twin. **Cost:** see `docs/history/performance_log.md` "Ground accents".
 - **Automatic dressing (P3-4):** always on, no toggle; the user's decisions are tier edges
   as rock cliffs and hand paint winning, except that ground and built paint yield to the
   rock on faces (P3-6, above). Formulas and defaults live once in
@@ -1714,7 +1714,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   0.1-0.5 levels). The ground and skirt materials carry `render_priority` 1
   (`AuthoredTerrain.GROUND_RENDER_PRIORITY`) so they sort after the foliage and the pre-pass
   shades only uncovered ground. `GROUND_PREPASS_FULL` (probe-only) restores the old path.
-  Numbers: `docs/PERFORMANCE.md` "Ground pre-pass".
+  Numbers: `docs/history/performance_log.md` "Ground pre-pass".
 - **Steep faces, the ground look (steepzones 2026-11-08, look-pending):** the look's zones and
   painted light are baked top-down, so on a face a zone edge ran down the fall line as a stripe
   and the strokes smeared along it (stripe number S, strike over dip luminance gradient on the
@@ -1772,7 +1772,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   `DrawableTexture2D.blit_rect` is the partial path. A biome appended to `biome_ids` or a
   surface to `surface_ids` gets its slot on the next update by setting uniforms (a
   painted-surface re-plan rewrites every texel); the material is never rebuilt.
-- **P3-4 cost:** see `PERFORMANCE.md` "Ground shader: 8 layers, rules, steep faces".
+- **P3-4 cost:** see `docs/history/performance_log.md` "Ground shader: 8 layers, rules, steep faces".
 - **Texture bindings and the Mobile renderer (macOS: `rendering_method.macos="mobile"`):**
   the ground material binds 41 textures in the fragment stage (4 base maps, 2 weight maps,
   2 broad maps, 8 slots x 4 maps as sampler arrays, the accent noise lattice), plus Godot's scene textures (shadow
@@ -1940,7 +1940,7 @@ models, clearance); the generator only evaluates candidates.
   to this generator's, about fifty times faster; where it is not, or `force_gdscript` is set, it
   runs here. This GDScript stays the reference the native rows are tested against. Map, rules
   and building: [systems/scatter.md](systems/scatter.md) "Native path"; numbers:
-  [PERFORMANCE.md](PERFORMANCE.md) "Native scatter generator".
+  [docs/history/performance_log.md](history/performance_log.md) "Native scatter generator".
 
 ### Authored scatter
 
@@ -1966,7 +1966,7 @@ brush scheduler, so both build identical nodes.
   headless run: `<stem>_PipelineWarm` nodes without the foliage meta, so the density budget
   ignores them) so its draw-time pipelines compile then, not in the
   frame a stroke's cells first appear. `warm_pipelines = false` turns that off for
-  measurement. See `docs/PERFORMANCE.md` "First-use pipeline compilation in authoring".
+  measurement. See `docs/history/performance_log.md` "First-use pipeline compilation in authoring".
 - **Cells:** one `MultiMeshInstance3D` per (asset id, 10 m cell) named
   `<asset id made node-safe>_MultiMesh_c<x>_<z>`, always suffixed, built by
   `ScatterGlbUtils.build_chunk` (same meta, shadow and cull settings as GLB scatter).

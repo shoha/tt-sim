@@ -1,7 +1,7 @@
 class_name PainterTreeSpecies
 extends RefCounted
 ## Which scatter trees the painted look grows itself, and what each tree row becomes: a species,
-## an age, an openness and a seed (docs/systems/painter.md "Trees"). Pure static functions over
+## an age, an openness and a seed (docs/history/painter_log.md "Trees"). Pure static functions over
 ## the data in species.json (the asset table and each species' form props), safe on a worker
 ## thread once data() has been read on the main thread.
 ##

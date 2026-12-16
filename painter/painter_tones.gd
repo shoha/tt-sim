@@ -1,7 +1,7 @@
 class_name PainterTones
 extends RefCounted
 
-## The painted surfaces' tone ramps, drawn from a sheet's role colors (docs/systems/painter.md
+## The painted surfaces' tone ramps, drawn from a sheet's role colors (docs/history/painter_log.md
 ## "Surfaces"). Pure functions over a compiled sheet (PainterSheet.load_sheet), no scene tree.
 ##
 ## The model. A role's color is the MIDDLE of three steps. Its SHADE is its lightness times

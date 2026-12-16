@@ -23,8 +23,9 @@ extends RefCounted
 ## Sun pane, time of day, every live or networked apply), so all painted crowns turn at once.
 ##
 ## A burning tree swaps to wind_foliage_burn.gdshader (FireSweep), which has no painted light,
-## so a painted crown changes shading when it catches (docs/PERFORMANCE.md "Painted foliage
-## light and round 5 crowns", which also holds the cost and the low-sun weighting).
+## so a painted crown changes shading when it catches
+## (docs/history/performance_log.md "Painted foliage light and round 5 crowns", which also holds
+## the cost and the low-sun weighting).
 
 ## The material extra and its value (docs/ASSET_PIPELINE.md section 6).
 const EXTRA_KEY := "tt_foliage_light"

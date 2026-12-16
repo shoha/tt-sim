@@ -5,7 +5,8 @@ extends Node3D
 ## HeightMapShape3D tiles, one StaticBody3D each, so a height edit rebuilds only the tiles whose
 ## samples it changed. Jolt rebuilds a heightfield in time proportional to its samples: the whole
 ## 391 x 391 grid of a 320 ft map took 11.4 ms headless (6.7-7.2 ms in the running game at every
-## stroke end, carve and undo), a 33 x 33 tile 0.10 ms (docs/PERFORMANCE.md "Collision tiles").
+## stroke end, carve and undo), a 33 x 33 tile 0.10 ms
+## (docs/history/performance_log.md "Collision tiles").
 ##
 ## Layout (tile_starts). A tile is `size` x `size` quads, one sample more each way, square because
 ## Jolt builds a heightfield only for a square shape (any other falls back to a slower triangle

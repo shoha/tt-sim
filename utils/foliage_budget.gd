@@ -7,8 +7,9 @@ extends RefCounted
 ##
 ## No triangle budget thins the scatter: triangles are not what foliage costs (a lit ground-cover
 ## card is a fragment cost; halving every class's triangles saves 0.06 ms). Ground cover alone is
-## thinned, keyed to the zoom (FoliageDensityController, docs/PERFORMANCE.md "Zoom-keyed ground
-## thinning"); the class name stays because the shuffled order is the same ordering that thinning
+## thinned, keyed to the zoom (FoliageDensityController, docs/history/performance_log.md
+## "Zoom-keyed ground thinning");
+## the class name stays because the shuffled order is the same ordering that thinning
 ## draws a prefix of.
 
 # FNV-1a 32-bit parameters. GDScript ints are 64-bit, so every step masks back to 32.

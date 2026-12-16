@@ -1,7 +1,7 @@
 class_name PainterOcclusion
 extends RefCounted
 
-## The painted ground's contact occlusion (painter.md "Grounding").
+## The painted ground's contact occlusion (docs/history/painter_log.md "Grounding").
 ##
 ## The sun's shadow darkens the ground only along the sun's direction, so under a crown, round a
 ## trunk, a rock, a wall or a token's feet the ground would stay as bright as the open meadow and
@@ -284,7 +284,7 @@ func _yard_material() -> ShaderMaterial:
 ## otherwise (a level load, the trees' growth) the whole field. A changed field is uploaded. The
 ## small stones found on the way (the sites) go to their dabs (PainterDabs.sync: the new ones and
 ## those on edited ground are built). Pure CPU, GDScript, debounced (REBUILD_DELAY_S), never per
-## frame; painter.md "Grounding" has the measured cost of each kind of edit.
+## frame; docs/history/painter_log.md "Grounding" has the measured cost of each kind of edit.
 func rebuild() -> void:
 	_queued = false
 	if _map == null or _surfaces == null:

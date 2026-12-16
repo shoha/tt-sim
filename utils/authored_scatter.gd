@@ -73,7 +73,8 @@ const GROW_SECONDS := 0.35
 ## At most this many regeneration jobs at once, never over half the cores: the pool runs
 ## low-priority tasks on 0.3 of its threads (7 of 24), so 6 leaves one for GLB loads.
 const MAX_JOBS := 6
-## Species resolved per frame by _process (_warm_species; PERFORMANCE.md "Authored scatter").
+## Species resolved per frame by _process (_warm_species;
+## docs/history/performance_log.md "Authored scatter").
 const SPECIES_PER_FRAME := 1
 ## Finished grow-ins of one asset in one cell that wait to be merged into its settled node
 ## together while others are still growing (each merge rebuilds the node).

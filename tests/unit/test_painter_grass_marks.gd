@@ -1,7 +1,8 @@
 extends GutTest
 
 ## The painted meadow grass as marks (PainterGrassMarks, painter_grass_mark.gdshader;
-## docs/systems/painter.md "Plant roles"): painting points every wide grass cell's MultiMesh at its
+## docs/history/painter_log.md "Plant roles"): painting points every wide grass cell's MultiMesh
+## at its
 ## species' stroke-geometry mark mesh (PainterGrassMarks.strokes: counts, ranges and determinism are
 ## tested here) and release puts the very same card mesh back, the shared card mesh is never edited,
 ## a cell built later is caught, the marks take their stand-in's

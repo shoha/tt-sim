@@ -1,7 +1,7 @@
 class_name PainterWarmup
 extends RefCounted
 ## Compiles the painted look's shaders and pipelines before the first Painted draw, off the main
-## thread (docs/systems/painter.md "Warm-up").
+## thread (docs/history/painter_log.md "Warm-up").
 ##
 ## The cost. The first Painted level of a session (and the first switch Classic -> Painted in a
 ## running level) draws the painter shaders (covered_shaders()) in their vertex layouts for the
@@ -15,7 +15,8 @@ extends RefCounted
 ## painter draws, on a bare ShaderMaterial of the real shader (a pipeline is keyed by the shader and
 ## the layout, not by uniform values), several threads at once. A RenderingServer mesh made from a
 ## surface with a material compiles that material's surface pipelines on the calling thread
-## (GraphicsWarmup, docs/PERFORMANCE.md "First-launch graphics warm-up"), so the compiles land on
+## (GraphicsWarmup, docs/history/performance_log.md "First-launch graphics warm-up"), so the
+## compiles land on
 ## these workers and the real draw finds them. The layouts are listed below (LAYOUT_*), pure data
 ## with no palette or scene state, so the worker can run beside a level load; a test pins each of
 ## them against the format the real producer makes (and the format measured on a live level). Two

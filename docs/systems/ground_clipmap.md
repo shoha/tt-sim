@@ -4,7 +4,7 @@ The composited ground (all layer blending, accents, paths, cobble) is the most e
 frame on a typical map. `GroundClipmap` (a child of `AuthoredTerrain`) bakes it top down into a
 camera-following pyramid of textures and the ground shader reads the bake where it covers a pixel,
 keeping the layer blend everywhere else. Cards clipmap1 and clipmap2 (2026-11-09); numbers and the
-design history are in `docs/PERFORMANCE.md` "Ground clipmap".
+design history are in `docs/history/performance_log.md` "Ground clipmap".
 
 ## Model
 

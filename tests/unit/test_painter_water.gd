@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The painted look's water (PainterWater, painter_water.gdshader and painter_waterfall.gdshader;
-## docs/systems/painter.md "Water"): painting swaps the shader of the two shared materials (the
+## docs/history/painter_log.md "Water"): painting swaps the shader of the two shared materials (the
 ## water's and the fall's) and releasing puts Classic's shaders back with none of the sheet's
 ## parameters left; the parameters Classic reads (and the instance uniforms the network and
 ## Motion drive) survive the swap; a new elevation or mood re-tones the same materials; every

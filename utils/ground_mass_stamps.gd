@@ -29,7 +29,7 @@ const NOT_MASS_META := &"not_grass_mass"
 ## The stamps' materials, one per blend mode, kept for the life of the app. A CanvasItemMaterial
 ## shares one shader per blend mode only while a material of it lives, so making them anew on
 ## every restamp compiled two canvas pipelines each time: one 19 ms frame per brush stroke
-## (docs/PERFORMANCE.md "Ground look and grass masses").
+## (docs/history/performance_log.md "Ground look and grass masses").
 static var _materials: Dictionary = {}
 
 

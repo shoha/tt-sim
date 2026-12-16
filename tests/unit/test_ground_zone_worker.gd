@@ -1,6 +1,6 @@
 extends GutTest
 
-## The zone maps' worker build (GroundZoneMaps.build_async; docs/systems/painter.md "Zone
+## The zone maps' worker build (GroundZoneMaps.build_async; docs/history/painter_log.md "Zone
 ## maps"): a worker build lands the bytes a synchronous build gives;
 ## an edit made while it runs never reaches its snapshot and is applied after the landing, so the
 ## settled maps equal a whole build of the edited document; PainterSurfaces sends a plan change to

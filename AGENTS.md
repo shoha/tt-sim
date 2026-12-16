@@ -24,6 +24,7 @@ file editing rules (CRLF working copies, `.uid` sidecars), the Godot CLI forms a
 | [docs/NETWORKING.md](docs/NETWORKING.md) | Multiplayer, Steam networking, sessions, state sync, version gate |
 | [docs/lighting-and-environment.md](docs/lighting-and-environment.md) | Environment presets, map defaults, sky, sun, water look, weather, in-game editing |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | What costs what, measured wins, and how to measure without fooling yourself |
+| [docs/history/performance_log.md](docs/history/performance_log.md) | The performance build log, in the order it was written (history: the reference is `docs/PERFORMANCE.md`) |
 | [docs/SOUND_EFFECTS.md](docs/SOUND_EFFECTS.md) | Audio files, wiring, normalization, adding new sounds |
 | [docs/TESTING.md](docs/TESTING.md) | GUT runs and subsets, test data isolation, import step, warnings, native library build, headless limits |
 | [docs/VALIDATION_BRIDGE.md](docs/VALIDATION_BRIDGE.md) | The MCP bridge's tools, response shapes and troubleshooting |
@@ -94,7 +95,7 @@ file editing rules (CRLF working copies, `.uid` sidecars), the Godot CLI forms a
 - **Foliage wind sway** – per-level tree and grass sway overrides are `FoliageSettings` (`foliage_overrides`), baked at load and re-tunable live. `docs/lighting-and-environment.md` "Data Storage", `docs/systems/wind.md`
 - **Zoom-keyed ground thinning** – ground cover thins as the camera zooms out (`FoliageDensityController`, `GroundThinner`), per user and never networked; trees, rocks and decor draw in full. Instances are built in a shuffled order so any prefix is an even sample. `docs/PERFORMANCE.md`, read before any rendering optimization
 - **Spatial foliage chunking** – `ScatterChunker` splits scatter species into world-space cells at import so culling can drop off-screen foliage; a split species gets a `_c<x>_<z>` suffix. `docs/PERFORMANCE.md`
-- **Painted look** – `RenderStyle` (default Painted, Classic selectable) with the `PainterSheet` and `PainterScene` in `painter/`. Tones live in the sheet, never in code, and the sun's direction is always the level's. `docs/systems/painter.md`
+- **Painted look** – `RenderStyle` (default Painted, Classic selectable) with the `PainterSheet` and `PainterScene` in `painter/`. Tones live in the sheet, never in code, and the sun's direction is always the level's. `docs/systems/painter.md` (its build log, history only: `docs/history/painter_log.md`)
 
 ### Content libraries and palette
 
@@ -159,7 +160,7 @@ Reference docs describe the system as it is; history goes in commit messages and
 - **New RPC or network patterns** – `docs/CONVENTIONS.md` and `docs/NETWORKING.md`
 - **Measure, grid or other gameplay tool changes** – `docs/ARCHITECTURE.md` (Scale & Measurement, Measure Tool, Grid Overlay, Grid-Snapped Movement, Drag Ruler) and `docs/UI_SYSTEMS.md` (the same tools)
 - **Testing, bridge or CI changes** – `docs/TESTING.md`, `docs/VALIDATION_BRIDGE.md`, `docs/CI.md`
-- **Performance work** – start from `docs/PERFORMANCE.md` "Performance audit 2026-11" and add a measured section there.
+- **Performance work** – start from `docs/history/performance_log.md` "Performance audit 2026-11" and add a measured section there.
   Its wins are held by deterministic counters (`tests/unit/test_perf_budget.gd`, limits in `tools/perf_budget_counters.gd`; `godot --headless --path <project> --script res://tools/perf_budget.gd` prints the table): a change that trips one either undoes a win or must measure and justify a new limit
 
 ## Formatting

@@ -133,7 +133,7 @@ Scatter instances contract in full:
 ### Painter roles (optional)
 
 Consumer: `PainterGlbRoles` (`painter/glb_roles.gd`, the one reader; its host is
-`painter/painter_glb_map.gd`; `docs/systems/painter.md` "GLB maps"). Decided 2026-11-19 (owner,
+`painter/painter_glb_map.gd`; `docs/history/painter_log.md` "GLB maps"). Decided 2026-11-19 (owner,
 "Approve the extras"). Without them the painted look reads a map GLB by names, materials and
 shape, which is the behavior of every GLB that exists today; with them an author states what
 a mesh is, and the statement wins.
@@ -1145,7 +1145,7 @@ trigger a reimport on its own; delete the matching `.godot/imported/*.md5` first
 Refreshed 2026-10-11 with treecube f03e63f (the A2 broadleaf clump crowns; `palette_version`
 `0e0b6d6-dirty`), which also replaced 20 ground-cover ids in alpine meadow and birch
 woodland: new GLBs got the three settings in a minimal sidecar before the import, and the
-removed ids' sidecars were deleted (PERFORMANCE.md "Broadleaf clump crowns"). Refreshed
+removed ids' sidecars were deleted (docs/history/performance_log.md "Broadleaf clump crowns"). Refreshed
 again 2026-10-11 with treecube 1c3904c (stable garden ids, every listed species present, the
 same A2 crowns; `palette_version` `7bcc4f6-dirty`, 201 assets, 26 surfaces unchanged): every
 asset id changed once, so 131 sidecars were deleted and 133 minimal ones written before the
@@ -1220,7 +1220,7 @@ texture was extracted. No test pinned a changed id. Birch woodland's ground weig
 1, so its grass and litter densities drop slightly. The carpets take the standard wind shader
 (`wind_category` `grass`), not the painted light. Home captures at seed 1234 (canopy fade off,
 grassland also at zoom 26) match the maker's frames in mean color and darkest and brightest tenth
-within 0.5 of 255 (PERFORMANCE.md "Flowers"). No saved map was migrated.
+within 0.5 of 255 (docs/history/performance_log.md "Flowers"). No saved map was migrated.
 Refreshed 2026-10-12 with treecube f06aa49 (looks refinement 7, rocks: stacked-slab boulders,
 planar-cut medium rocks and stones with no crack lines and faint moss, warm sandstone in the
 badlands and savanna, and a thicker dead tree without twig fuzz; `palette_version`

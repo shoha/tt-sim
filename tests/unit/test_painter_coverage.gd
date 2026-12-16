@@ -1,6 +1,6 @@
 extends GutTest
 
-## Painter coverage (docs/systems/painter.md "Coverage"): the wall layers (drawn walls, wall
+## Painter coverage (docs/history/painter_log.md "Coverage"): the wall layers (drawn walls, wall
 ## rows, the streets' lots, the villages' boundaries) wear the painted structure shader and give
 ## it back exactly; the trees the painter does not grow (acacia, palm, dead tree) and the desert
 ## plants are painted by surface; the toon styles' trim has a stand-in.

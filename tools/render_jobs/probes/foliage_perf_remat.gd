@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## Render-job probe: why copies of the built wind materials draw faster than the built materials
-## on the same shader (docs/PERFORMANCE.md "Ground-cover lighting", "Material copies"). One `call`
+## on the same shader (docs/history/performance_log.md "Ground-cover lighting", "Material
+## copies"). One `call`
 ## step per action:
 ##   {action: "dump", name, dir}  per class of the open map's scatter: the wind materials by
 ##       shader, and for the first built material of each class beside its copy (`make` "copy"):

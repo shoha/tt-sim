@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The painted look's village (PainterVillage, painter_prop.gdshader, and the village's field plants
-## drawn by PainterSurfaces and PainterTrees; docs/systems/painter.md "Village furnishings"):
+## drawn by PainterSurfaces and PainterTrees; docs/history/painter_log.md "Village furnishings"):
 ## painting puts a stand-in on every prop surface of the baked settlement cells and releasing puts
 ## the very same materials back, lights and water stay Classic, a cell baked later is painted by the
 ## event, the tones are the sheet's and follow the mood and the sun, the baked decor plants of a

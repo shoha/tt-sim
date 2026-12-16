@@ -30,8 +30,8 @@ const _DENY_KEYWORDS := ["rock", "stone", "boulder"]
 const _TREE_KEYWORDS := ["tree", "oak", "pine", "birch", "branch", "canopy"]
 # "backlight" feeds the shader's BACKLIGHT term (see wind_foliage_include.gdshaderinc);
 # it is not exposed for per-level tuning, same as sway_frequency. Measured at 0.3 and
-# shipped at 0.0: frame-time cost was within noise (see docs/PERFORMANCE.md, "Foliage
-# backlight (2026-09-16)"), but the visual effect was not perceptible at the Home pose on
+# shipped at 0.0: frame-time cost was within noise (see docs/history/performance_log.md,
+# "Foliage backlight (2026-09-16)"), but the visual effect was not perceptible at the Home pose on
 # the reference map, so it did not clear the "reads better" half of the decision rule.
 # The uniform, shader wiring, and tests stay; the shipped value is 0.0.
 # flutter_amplitude / flutter_speed / gust_strength are per-category too and, like
@@ -180,7 +180,8 @@ static func get_shader_ground_no_aa() -> Shader:
 ## True for a material of the ground cover, which draws on the lean ground variant: the wind
 ## category "grass" (grass cards, sprig clumps, litter) except flowers, which keep the full
 ## shader for their petals' normal maps (moving them would save about 0.09 ms at home and 0.22 ms
-## at zoom 20 on a filled 320 ft map, a look question: docs/PERFORMANCE.md "Material copies").
+## at zoom 20 on a filled 320 ft map, a look question:
+## docs/history/performance_log.md "Material copies").
 static func is_ground_cover(category: String, flower: bool) -> bool:
 	return category == "grass" and not flower
 

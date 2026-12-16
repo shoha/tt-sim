@@ -1,6 +1,6 @@
 extends GutTest
 
-## The hand-drawn manner (PainterMannerHost; docs/systems/painter.md "Buildings"): build_one
+## The hand-drawn manner (PainterMannerHost; docs/history/painter_log.md "Buildings"): build_one
 ## records procgen's manner data in its own evaluation without changing the parts; the mesh build
 ## is deterministic, cuts only what wanders, keeps the recipe topology for the shadow and adds a
 ## thatch eave's teeth; an install is put back exactly.

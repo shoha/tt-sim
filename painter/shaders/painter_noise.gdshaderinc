@@ -1,4 +1,4 @@
-// The painted look's shared noises (docs/systems/painter.md "Surfaces"): the value noise the
+// The painted look's shared noises (docs/history/painter_log.md "Surfaces"): the value noise the
 // ground and the plant selectors vary their tones by, and the brush streak that wiggles a cast
 // shadow's step on the ground (painter_ground.gdshader `cut`). Each function has its own hash so
 // an include order cannot change a picture.

@@ -25,7 +25,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled, ambient_
  * ==========================================================================================
  *
  * Water the way a painter lays it: ONE luminous wash per body with a few bold, soft-edged accent
- * strokes on it; nothing fine, nothing gray (card painter-water, docs/systems/painter.md "Water",
+ * strokes on it; nothing fine, nothing gray (card painter-water,
+ * docs/history/painter_log.md "Water",
  * the research report docs/research/2026-11-15-painted-water/report.md, candidate C1).
  *
  *   The wash. The vertical water column over the bed (the depth buffer's world position against

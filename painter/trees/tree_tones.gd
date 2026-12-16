@@ -1,7 +1,7 @@
 class_name PainterTreeTones
 extends RefCounted
 ## The painted trees' colors and stroke manner as the two textures the tree shaders read
-## (docs/systems/painter.md "Trees"). Pure static functions over a compiled sheet
+## (docs/history/painter_log.md "Trees"). Pure static functions over a compiled sheet
 ## (PainterSheet.load_sheet) and tree_roles.json (each species' role props, and the reference
 ## world's defaults).
 ##

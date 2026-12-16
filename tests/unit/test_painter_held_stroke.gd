@@ -1,6 +1,7 @@
 extends GutTest
 
-## The painted look's water field over a document source (docs/systems/painter.md "Water"): a clone
+## The painted look's water field over a document source
+## (docs/history/painter_log.md "Water"): a clone
 ## of the field shares nothing writable, and a water landing's ground flush also redoes the new
 ## bodies, so the swap's refreshed signal redoes nothing; a large flush runs on a worker over a
 ## snapshot and lands the synchronous result, and closing the map mid-task drops the task unwaited.

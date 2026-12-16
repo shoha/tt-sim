@@ -1,7 +1,7 @@
 class_name PainterMeadowSwathes
 extends RefCounted
 
-## The painted meadow's broad gold and moss swathes (docs/systems/painter.md "Meadow swathes").
+## The painted meadow's broad gold and moss swathes (docs/history/painter_log.md "Meadow swathes").
 ## Classic's meadow carries big gold-ochre and moss-green patches from its ground textures; the
 ## painted meadow would be one calm green. This gives it a few bold soft shapes in the ground's own
 ## tone:

@@ -2,7 +2,7 @@ class_name PainterGroundField
 extends RefCounted
 
 ## PainterSurfaces' keeper of what the painted ground's FORM is lit from, for one authored
-## terrain (docs/systems/painter.md "Ground shading"):
+## terrain (docs/history/painter_log.md "Ground shading"):
 ##   the shading field (GroundShadeField): the normal, slope, convexity and nearest steep face
 ##   painter_ground.gdshader reads in place of the mesh's, baked from the document's heights and
 ##   kept current per edit: AuthoredTerrain.ground_edited marks a rectangle, and the next sync()

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The painted look's surfaces: while a level is drawn Painted, the authored ground and the
 ## scatter tt-sim builds from GLBs (bushes, ferns, grass, flowers, rocks, logs) wear painted
-## materials colored from the sheet (docs/systems/painter.md "Surfaces"). The scatter's mapped
+## materials colored from the sheet (docs/history/painter_log.md "Surfaces"). The scatter's mapped
 ## trees are drawn by PainterTrees (painter/trees/painter_trees.gd), which hides their GLB nodes,
 ## and the built structures' walls, roofs and timber by PainterBuildings
 ## (painter/painter_buildings.gd), the water and the falls by PainterWater

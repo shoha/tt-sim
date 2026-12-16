@@ -7,7 +7,7 @@ render_mode cull_front, unshaded, shadows_disabled, world_vertex_coords;
  *
  * Drawn in shadow passes only (the twin is SHADOWS_ONLY), with the front faces culled: the shadow
  * map holds the far side of each hill, so ground that faces the sun is never shadowed by its own
- * surface (docs/systems/painter.md "Ground shading field").
+ * surface (docs/history/painter_log.md "Ground shading field").
  * A back face is a surface that things stand right in front of: a waterfall's sheet centimeters
  * off the cliff behind it, water at a bank, grass on a slope turned from the sun. Such a receiver
  * is in the terrain's shadow by the width of the engine's shadow bias or less, and the bias then

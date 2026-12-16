@@ -1,7 +1,8 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the token ghost and the see-through settings (docs/
-## PERFORMANCE.md "Token ghost", jobs/token_ghost.json). Positions are map XZ meters. `action`:
+## Render-job probe (`call` op) for the token ghost and the see-through settings
+## (docs/history/performance_log.md "Token ghost", jobs/token_ghost.json). Positions are map XZ
+## meters. `action`:
 ## - `spawn` (`at` [x, z], `preset` default 0, `yaw` degrees, `select` default false): one
 ##   avatar token dropped on the terrain at the point (selected = hover glow layer added).
 ## - `look` (`at` [x, z], `height` default 0.8, `shift` [dx, dy] default [0, 0]): pans so the

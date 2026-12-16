@@ -188,7 +188,7 @@ Render jobs (`tools/render_jobs/JOBS.md`): the `el_*` eye-level look round, `eye
 performance); probes `eye_view.gd`, `eye_glide.gd`, `eye_look.gd`, `eye_perf.gd`; `tools/eyelook_sheets.gd` for contact
 sheets; `tools/eyesky_radiance_probe.gd` for the lighting equivalence.
 
-Numbers: [../PERFORMANCE.md](../PERFORMANCE.md) "Eye view frame cost", "Eye foliage light" and "Near grass at the eye".
+Numbers: [../history/performance_log.md](../history/performance_log.md) "Eye view frame cost", "Eye foliage light" and "Near grass at the eye".
 The lighting figures are in [../lighting-and-environment.md](../lighting-and-environment.md) "The eye view's painted
 sky and edge fog" and "The eye view's near grass"; the controls table in [../CONVENTIONS.md](../CONVENTIONS.md) "Camera System" > "Controls".
 

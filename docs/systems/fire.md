@@ -453,7 +453,7 @@ upload ms); `fire_perf_play`; `fire_smoke_book` (the smoke book's bake); `fire_c
 view and away from it, `probes/fire_sound.gd`); `firefeat_sound_zoom` (the sound at the home
 view, zoom 8 and zoom 2 over, beside and away from a band of flames, in authoring, nothing
 saved). Performance:
-[../PERFORMANCE.md](../PERFORMANCE.md) "Fire, production port (C7, 2026-10-18)" times this fire
+[../history/performance_log.md](../history/performance_log.md) "Fire, production port (C7, 2026-10-18)" times this fire
 (every target met by day; whole night home and third night zoom 20 at the edge, met in the latest
 run and missed in the two before; CPU 0.002 ms; a stroke 1.8-3.6 ms on the main thread); "Fire
 (F4): pinned performance pass" and its subsections measured the look before the port.
@@ -464,7 +464,7 @@ The persistent fire's ground bake and the event fire's trees work under Painted 
 2026-11-15): the painted ground mirrors the terrain's bake (`FireLook.mirror_glow`) and paints the
 char and glow in its own stepped manner, and a tree FireSweep burns is a painted tree lifted out of
 its cell (`PainterTrees.take`) and drawn with the burn shader variants. Details and gaps:
-[painter.md](painter.md) "Fire and events".
+[painter_log.md](../history/painter_log.md) "Fire and events".
 
 ## Buildings (card painter-structure-fire, 2026-11-18)
 
@@ -477,7 +477,7 @@ change replaces its record with its ruin (core's `ruin_*` recipe, `StructureRuin
 none fits) in the fire's one history entry, so peers, saves, late joiners and undo follow as for
 burnt trees. The charred scar round it is the ash surface. This plays only under Painted (it needs
 the buildings host); under Classic nothing of the building animates, it stands through the fire
-and pops to its ruin when the change lands (no more work on Classic, owner 2026-11-18). Details: [painter.md](painter.md) "Fire
+and pops to its ruin when the change lands (no more work on Classic, owner 2026-11-18). Details: [painter_log.md](../history/painter_log.md) "Fire
 and events".
 
 ## Open work

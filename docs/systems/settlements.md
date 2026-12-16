@@ -133,7 +133,7 @@ Undo restores the street and the link.
   (`AuthoredSettlements.footprint_reach`); a prop stands at the LOWEST of the five heights minus 3 cm and leans
   toward the ground's normal by at most 12 degrees (`SettlementBake.tilt_of`: identity on flat ground, never a
   flip). The slope limit (0.8 rise over run) uses the same reach. The tilt is in the cell key.
-- **Cells.** `CELL_M` 48 and one surface per material look: see `docs/PERFORMANCE.md` "Settlement furnishings".
+- **Cells.** `CELL_M` 48 and one surface per material look: see `docs/history/performance_log.md` "Settlement furnishings".
 
 ## Looks round two (topic looks2, 2026-10-31)
 
@@ -241,7 +241,7 @@ core's `terra` live edit. There is no live-edit kind of their own.
   (plan 3 to 13 ms, paint 30 to 70 ms of which the ground update and scatter request are 14 to 53 ms, the
   first of a run the dearest), a one-off click hitch; the worst CPU frame of the three dresses stayed 124 to
   148 ms either way, and the settled GPU render time was 2.60 and 2.82 ms bare against 2.86 and 2.89 ms with
-  paint (a rise inside the 0.2 ms drift of the run). `docs/PERFORMANCE.md` "Settlement ground".
+  paint (a rise inside the 0.2 ms drift of the run). `docs/history/performance_log.md` "Settlement ground".
 - **Measured, villages3** (indicative): taking a street's 23 strokes back (Clear, re-dress, change of character) costs
   113 to 119 ms on the same 52 m street, so a re-dress is about 200 ms once (take-back plus lay) and a Clear about
   115 ms; no frame cost afterwards.

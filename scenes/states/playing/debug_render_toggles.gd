@@ -57,7 +57,7 @@ extends Node
 ## (SHADOW_QUALITY_SOFT_ULTRA) is the most expensive PCF filter setting, applied
 ## per-fragment to every shaded pixel regardless of which geometry it belongs to --
 ## consistent with both of the above results (the project default is High; the tiers'
-## measured cost is in docs/PERFORMANCE.md "Shadow quality tiers").
+## measured cost is in docs/history/performance_log.md "Shadow quality tiers").
 ## "Hard sun shadows" tests this directly via
 ## RenderingServer.directional_soft_shadow_filter_set_quality(), swapping to
 ## SHADOW_QUALITY_HARD (no filtering) without touching the light's shadow_enabled or

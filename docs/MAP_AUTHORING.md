@@ -79,7 +79,7 @@ other committed home.
   +0.28 ms GPU at home on a one-biome map. G3 (2026-10-13)
   switched the ground over: per-map layer arrays, the document's index maps uploaded as they
   are, every accent drawn, the Paint tool's limit raised to 64, at today's look and +0.23 /
-  +0.28 ms on a one-biome map (`systems/authored_terrain.md` "Model", `PERFORMANCE.md` "Ground
+  +0.28 ms on a one-biome map (`systems/authored_terrain.md` "Model", `docs/history/performance_log.md` "Ground
   shader: index layers"). Next: G3b (win the cost back), G4 (one-map broad tint), G5 (cleanup).
 - **Fire as a map feature (user, 2026-10-11):** two new capabilities, both in the level
   builder and for the GM live in a session (synced to every peer, undoable):
@@ -167,9 +167,9 @@ other committed home.
 | Persistent fire (the plan: FireFires' fewer, bigger fires, the per-fire seed, the sorted splat, `plan_digest`; the stroke path and its worker; the shipped fire and smoke books and their lifecycle; the flames, the ground's sim bake, the smoke, the lights) | `scenes/terrain/fire_field.gd`, `fire_fires.gd`, `fire_plan_job.gd`, `fire_noise_bake.gd`, `fire_clusters.gd`, `fire_lights.gd`, `fire_field_smoke.gd`, `scenes/effects/fire_look.gd`, `resources/fire_book.gd`, `resources/fire_smoke_book.gd`, `assets/fire/`, `shaders/fire_flames.gdshader`, `fire_smoke_book.gdshader`, `fire_ground_bake.gdshader`, `fire_glow.gdshaderinc`, `fire_glow_noise.gdshaderinc`, `tools/fire_sim/` | `systems/fire.md`; the Fire tool in `systems/authoring.md` "Tools" |
 | Starting landforms (Valley, Hilltop, Terraces, Lakeshore, Gorge: the seeded frame, the shared steps, each recipe's shape and feature chances, the stage, the open path, the dialog's Landform row) | `utils/starting_landform.gd`, `utils/landform_recipes.gd`, `utils/landform_hilltop.gd`, `utils/landform_terraces.gd`, `utils/landform_lakeshore.gd`, `utils/landform_gorge.gd`, `utils/new_map.gd`, `scenes/states/authoring/new_map_dialog.gd` | `systems/landforms.md`, `UI_SYSTEMS.md` "New map dialog" |
 | Water past the map edge (a river's course past the edge, pond lobes, the skirt's channel patch, the opaque skirt and `SkirtBackdrop`) | `scenes/terrain/skirt_exits.gd`, `scenes/terrain/terrain_skirt.gd`, `scenes/terrain/skirt_backdrop.gd`, `utils/river_exit_mesh.gd`, `utils/pond_exits.gd` | `systems/water.md` "Past the map edge", `ARCHITECTURE.md` "Ground skirt" |
-| Trees at close and home zoom (the near plane held behind the camera; the view-center canopy window was removed 2026-11-16) | `scenes/states/playing/camera_controller.gd`, `scenes/states/playing/canopy_fade.gd`, `shaders/wind_foliage_include.gdshaderinc` | `CONVENTIONS.md` "Camera System", `PERFORMANCE.md` "Close-zoom canopy fade" |
+| Trees at close and home zoom (the near plane held behind the camera; the view-center canopy window was removed 2026-11-16) | `scenes/states/playing/camera_controller.gd`, `scenes/states/playing/canopy_fade.gd`, `shaders/wind_foliage_include.gdshaderinc` | `CONVENTIONS.md` "Camera System", `docs/history/performance_log.md` "Close-zoom canopy fade" |
 | Submerged token marker (the ring on the water over a hidden token, drag preview) | `scenes/board_token/submerged_marker.gd`, `shaders/submerged_marker.gdshader`, `utils/water_surface.gd` | `UI_SYSTEMS.md` "Submerged Token Marker" |
-| Authored map load on workers (dressing, water geometry, rule fields, chunk and skirt arrays, crossings) | `utils/authored_load_prep.gd`, `MapSourceLoader` | `ARCHITECTURE.md` Map Loading Flow, `PERFORMANCE.md` "P4b-0: authored map load on workers" |
+| Authored map load on workers (dressing, water geometry, rule fields, chunk and skirt arrays, crossings) | `utils/authored_load_prep.gd`, `MapSourceLoader` | `ARCHITECTURE.md` Map Loading Flow, `docs/history/performance_log.md` "P4b-0: authored map load on workers" |
 | First-use pipeline warm-up | `utils/pipeline_warmer.gd` | `PERFORMANCE.md` |
 | Same-version join gate | `utils/version_gate.gd` | `NETWORKING.md` "Same-version gate" |
 | Sessions (a room first: the room between maps, the shelf of maps set out, the table pointer, players by Steam id, where a joiner lands, Root's ROOM state) | `autoloads/session_channel.gd`, `autoloads/late_joiner_sync.gd`, `scenes/root.gd` | `NETWORKING.md` "Sessions: the room and the table" |
@@ -438,7 +438,7 @@ captures still show is in Open work, "Edge follow-ups". P6-3 (2026-10-05) re-ran
 mouth meet the map with no kink, the ankle stream past the edge keeps its in-map tone, the
 waist river's tail dissolves into the haze with the ground (no dark stub at full zoom-out,
 fog on or off), and both Valley exits and the forest's derived stream visibly bend.
-Performance: `PERFORMANCE.md` "Phase 6 (rivers past the map edge): pinned performance pass"
+Performance: `docs/history/performance_log.md` "Phase 6 (rivers past the map edge): pinned performance pass"
 (below) and its "Edge follow-ups (P6-3)".
 
 Unit-tested only (not yet over real Steam): the version gate's lobby-data and host
@@ -446,7 +446,7 @@ rejection paths, client download of `map.ttmap`, the map-hash cache refresh, and
 download-signal fix (pushed to `main` as a08b639). Needs a two-account test, e.g. on the
 Steam `testing` branch that every `main` push deploys to.
 
-Performance: the pinned-procedure pass is done (`PERFORMANCE.md` "In-game authoring: pinned
+Performance: the pinned-procedure pass is done (`docs/history/performance_log.md` "In-game authoring: pinned
 performance pass", 2026-09-26, idle RTX 3080, 1920x1080, vsync off, default settings). A
 fully painted 200 ft map plays at 5.1-5.5 ms GPU at home and 6.4-6.7 ms at max play zoom
 (temperate forest 31,305 instances; grassland, the densest biome, 43,433), about 2x the
@@ -458,7 +458,7 @@ fix (was 1.24 ms). Brush strokes: CPU frame median 3.8 ms on a bare map and 6.9-
 a fully painted forest, worst stroke frame 12.3 ms, worst regeneration-tail frame 18.3 ms. Opening a map: 1.15-1.37 s loading screen, then all 180 palette
 species resolve in 2.9 s with no frame over 30 ms, for about 100 MB more video memory than
 playing an authored map. Loads from the title: 1.27 s warm / 1.78 s cold for the painted
-forest, between deciduous clusters (0.74 s) and river (1.9 s). Phase 3 pass (`PERFORMANCE.md`
+forest, between deciduous clusters (0.74 s) and river (1.9 s). Phase 3 pass (`docs/history/performance_log.md`
 "In-game authoring phase 3: pinned performance pass", 2026-09-27, 150 ft forest and badlands
 maps built like the judgment set, each against a flat twin): relief costs little in play
 (badlands +0.23-0.28 ms GPU; the forest relief map is cheaper than its twin because trees
@@ -469,22 +469,22 @@ phase 2's base-only shader on flat ground and +1.26-1.78 ms where tiers fill the
 strokes run at 4.4 ms median CPU (11.6 ms with a 12 m brush); release frames are 10-23 ms,
 40-60 ms after a 12 m stroke (the rule-field pass); the skirt's 45 ms vertex copy, which hit
 the first stroke to reach the map edge, is now built under the loading screen. Phase 4 pass
-(`PERFORMANCE.md` "In-game authoring phase 4 (water): pinned performance pass", 2026-09-27,
+(`docs/history/performance_log.md` "In-game authoring phase 4 (water): pinned performance pass", 2026-09-27,
 150 ft forest and wetland maps against their twins before water): water costs about its
 pixels in play (the merged mesh 0.2-0.3 ms GPU in view; every map under 4.9 ms at max play
 zoom), every water gesture and a sculpt by the water keep medians within 0.5 ms of idle with
 worst frames of 21-29 ms, and water adds 0.23-0.26 s to a warm load and 1-15 MB of memory.
 P4b-0 moved the load's pure data work (wet dressing, water geometry, rule fields, chunk and
 skirt arrays) onto workers: water's main-thread load work 214 -> 14 ms, its share of a warm
-load 0.21-0.24 -> 0.09-0.10 s, dry authored maps 30-50 ms faster (`PERFORMANCE.md` "P4b-0:
-authored map load on workers"). Phase 4b pass (`PERFORMANCE.md` "Phase 4b (crossings): pinned
+load 0.21-0.24 -> 0.09-0.10 s, dry authored maps 30-50 ms faster (`docs/history/performance_log.md` "P4b-0:
+authored map load on workers"). Phase 4b pass (`docs/history/performance_log.md` "Phase 4b (crossings): pinned
 performance pass", 2026-09-27, a 150 ft forest map with four crossings against its twin
 without): crossings cost nothing measurable in play (shown against hidden in one run, -0.08 to
 +0.01 ms GPU: a deck covers dearer water pixels), add 45-69 ms to a warm load, and the Bridge
 tool keeps frame medians at idle (4.2-4.8 ms) with release frames of 12.7-19 ms; a crossing
-edit rebuilds only the crossings whose fields, ground or water changed (P4d-5b, `PERFORMANCE.md`
+edit rebuilds only the crossings whose fields, ground or water changed (P4d-5b, `docs/history/performance_log.md`
 "Per-crossing rebuild cache": a placement with six crossings on the map 9.8 ms of refresh
-against 33.8 before). Phase 6 pass (`PERFORMANCE.md` "Phase 6 (rivers past the map edge):
+against 33.8 before). Phase 6 pass (`docs/history/performance_log.md` "Phase 6 (rivers past the map edge):
 pinned performance pass", 2026-10-05, a 150 ft forest map with two river exits against its
 twin with the rivers stopping short): the opaque skirt costs 0.31-0.36 ms GPU over the old
 transparent one at max play zoom panned to an edge and 0.51 ms at full authoring zoom-out,
@@ -508,7 +508,7 @@ middle of the screen, leaf card by leaf card and limb by limb, keeping every tru
 dappled shadows; trees at the frame's edges stay whole. From home to zoom 20 the window is
 small (strength 0.9, 0.2 to 0.55 x size), so a dense taiga's home view opens onto its floor
 instead of a wall of pines; below home it grows to the close-zoom clearing; past zoom 20 it
-fades out, so authoring's whole-map views show none (`PERFORMANCE.md` "Close-zoom canopy
+fades out, so authoring's whole-map views show none (`docs/history/performance_log.md` "Close-zoom canopy
 fade").
 Water, the grid, the skirt, the token fade, a token drag and the Thin brush's ring fade read
 the same. Cost (indicative): the trees no longer cut away are drawn, about +0.17 ms GPU at
@@ -590,7 +590,7 @@ optional entry; a level saved before it loads with each tuft taking its zone's h
 stands and no mass shading. Open work: baking a map that holds several biomes has been checked
 on one pairing only (the install's `twobiome` capture, a savanna band painted down a
 grassland), and the frame cost (0.6-0.9 ms GPU on a looked map, a third or more of it paid by
-every authored map with the look gated off; `PERFORMANCE.md` "Ground look and grass masses") waits
+every authored map with the look gated off; `docs/history/performance_log.md` "Ground look and grass masses") waits
 on an optimization card.
 
 Water follow-ups (phase 4 judgment pass, 2026-09-27):
@@ -615,7 +615,7 @@ blocking). Closed 2026-10-05: the ford's gravel through the water (clear shallow
 `water.gdshader`: under 0.3 m the bed shows as itself, `systems/water.md` "Clear shallows";
 then the bar's crest shade lifted, the ford's wet shade 0.58 -> 0.78, so the gravel reads
 as gravel rather than a pale band), and the arch and ford placement cost (a swap 0.35-1.5 ms,
-a ford's build 1.8 ms in game: `PERFORMANCE.md` "Swap and ford build (2026-10-05)"):
+a ford's build 1.8 ms in game: `docs/history/performance_log.md` "Swap and ford build (2026-10-05)"):
 - Crossings on a dressed Blender map's own water (deferred to a terrain-paint integration
   sprint, 2026-10-04): its water plane is not a crossing target
   (the snapping reads document water; the Bridge tool is disabled there with a tooltip unless
@@ -657,7 +657,7 @@ stones' `no_water` (`straightest_wet`), the side-corner lake (placed inside the 
 smaller) and the valley under forest canopy (the floor is the glade and the camera-side bank
 stays thin). P5-8 closed the gorge's open frame: the new-map document (recipe and starting
 cover) is built on a worker under the loading screen (`NewMapBuild`); a 200 ft gorge's worst
-frame 1,183 -> 517 ms, every 150 ft landform's 500-700 -> 220-290 ms (`PERFORMANCE.md` "Phase 5
+frame 1,183 -> 517 ms, every 150 ft landform's 500-700 -> 220-290 ms (`docs/history/performance_log.md` "Phase 5
 (starting landforms)", "Opening a new map"). What remains:
 - Every new-map open, Flat included, still has one 220-290 ms frame from the load's own
   main-thread work after the document, and a 200 ft gorge one of 517 ms (most likely its water
@@ -677,7 +677,7 @@ touching the edge: they continue past it as a basin lobe with their water (`syst
 "Past the map edge", Ponds). Closed 2026-10-05: the exits' patch follows a sculpt stroke on
 the edge before the stroke ends (no hole onto the backdrop beside a raised mouth), and the
 erase's 29-30 ms frame (every water swap rebuilt the flow carrier's shader, 14 ms; now 9-13 ms
-worst frames: `PERFORMANCE.md` "Erase frame and the stroke's patch (2026-10-05)"). Still open:
+worst frames: `docs/history/performance_log.md` "Erase frame and the stroke's patch (2026-10-05)"). Still open:
 - A warm load with exits still builds every exit (about 280 ms of worker time per river exit,
   260 per pond exit, the load screen waits for it; no frame); the cache only helps refreshes.
 - A pond across a map corner gets a lobe on each side, each kept to its own side's sector of
@@ -688,11 +688,11 @@ worst frames: `PERFORMANCE.md` "Erase frame and the stroke's patch (2026-10-05)"
   course; the stroke-end refresh settles it.
 - The opaque skirt costs 0.31-0.36 ms GPU at max play zoom panned to an edge, 0.3 ms of it at
   a plain edge with no exit. The band variant (opaque only around exits) is measured and on
-  file (`PERFORMANCE.md` "Phase 6 (rivers past the map edge)", `p6_perf_band`): it gives back
+  file (`docs/history/performance_log.md` "Phase 6 (rivers past the map edge)", `p6_perf_band`): it gives back
   0.33 ms at a plain edge for a seam risk around every river. Kept opaque everywhere (P6-2).
 
 Polish follow-ups (trees at close and home zoom, 2026-10-05; none blocking;
-`PERFORMANCE.md` "Close-zoom canopy fade"):
+`docs/history/performance_log.md` "Close-zoom canopy fade"):
 - The taiga's home window is modest: strength 0.9 over 0.2 to 0.55 x size opens a soft window
   onto the floor with whole pines framing it, chosen by eye against larger windows that began
   to show a field of bare trunks. Tunable live through `probes/close_zoom.gd play` if a dense
@@ -767,7 +767,7 @@ Follow-ups:
   cliff faces; rocks are kept, never added, when sculpting changes the ground under them.
 - **Drawing a river (the continuous river with the snapped fall, the default since card river-ship,
   owner board 223, 2026-12-10).** What the River tool does as you draw (model: `systems/terraform.md`
-  "Drawn water", reveal: `systems/painter.md` "A snapped fall's carve arrives with its water"):
+  "Drawn water", reveal: `docs/history/painter_log.md` "A snapped fall's carve arrives with its water"):
   - The river follows the ground under the pen and never climbs; a narrow trough or gap under 4 m is
     bridged, so a stroke started beside one is an ordinary river end, not a spill into it.
   - A fall is decided near the ledge, before the pen reaches the brink: as the pen comes within the
@@ -808,7 +808,7 @@ Follow-ups:
   pale shards around reeds); a sculpt stroke by the water computes the wet dressing on a
   worker (worst frame 118 -> 28 ms); the harness's test token is an ordinary one (the
   "bright blobs" on the water in earlier renders were its emissive light globe). Judgment
-  set: `tools/render_jobs/jobs/phase4_judgment_set.json`; pinned pass: `PERFORMANCE.md` "In-game
+  set: `tools/render_jobs/jobs/phase4_judgment_set.json`; pinned pass: `docs/history/performance_log.md` "In-game
   authoring phase 4 (water): pinned performance pass".
 - **Phase 4b: spanning water (done, 2026-09-27).** Bridges and other crossings (plank bridges, stepping
   stones, stone arches, fords) that snap between two banks, span the gap with walkable
@@ -824,7 +824,7 @@ Follow-ups:
   and crossings following sculpt and water edits in the same undo entry. P4b-3 (done): the
   judgment set in all eight biomes (the stones' moss as the palette's moss surface, basalt
   stones lifted to the boulders' gray, trees and shrubs kept back from landings, a readable
-  drawn line), the pinned performance pass (`PERFORMANCE.md` "Phase 4b (crossings): pinned
+  drawn line), the pinned performance pass (`docs/history/performance_log.md` "Phase 4b (crossings): pinned
   performance pass") and these docs. Phase 4b is done (2026-09-27); the stone arch and fords
   followed in phase 4d (below); crossings over a Blender map's own water are later work (Open
   work above).
@@ -878,7 +878,7 @@ Follow-ups:
   and Ford tiles, hints and F1 rows. P4d-4 (done): the judgment set in all eight biomes
   (coping stones keyed for moss, the ford's crest profile and rounded landings, larger marker
   stones, voussoirs and graded spandrels, a cutwater pier, a darker sandstone gravel;
-  Verification status above). P4d-5 (done): the pinned performance pass (`PERFORMANCE.md`
+  Verification status above). P4d-5 (done): the pinned performance pass (`docs/history/performance_log.md`
   "Phase 4d (arch and ford): pinned performance pass": the kinds cost nothing in play; a
   placement rebuilt every crossing at 5.6 ms each, 33.8 ms with six), which brought the
   per-crossing rebuild cache forward: P4d-5b (done, `CrossingCache`: 9.8 ms for the same
@@ -904,7 +904,7 @@ Follow-ups:
   Lakeshore and Gorge, the Valley deepened to 3.5 m. P5-4 (done, 4bf7ea9, 2c11229, 43fbcab,
   a46b3e4, 0bcda1d, 353a6ae): the judgment set and its fixes, among them the camera fix
   (`VIEW` / `NEAR`), the hill's crown pool fall and the Valley's bluff (Verification status
-  above). P5-5 (done, 1ff484e): the pinned performance pass (`PERFORMANCE.md` "Phase 5
+  above). P5-5 (done, 1ff484e): the pinned performance pass (`docs/history/performance_log.md` "Phase 5
   (starting landforms)": a landform adds 85-325 ms to a 150 ft open; a shaped map strokes like
   a flat one). P5-4b (done, 8092d17): a flank ledge on crownless hills, the lake away from the
   camera's corner. P5-6: these docs.
@@ -920,11 +920,11 @@ Follow-ups:
   the opaque tint skirt chosen). P6-1 (done, 45890c8, e004371, a1dd6e8, 9e59c19, 6842b88,
   79e5a8a, 56c6c04, a699094): the course past the edge, the channel patch and ribbon, the
   opaque skirt and `SkirtBackdrop`, the look pass (`p6_look`) and its fixes. P6-2 (done): the
-  pinned performance pass (`PERFORMANCE.md` "Phase 6 (rivers past the map edge)": the opaque
+  pinned performance pass (`docs/history/performance_log.md` "Phase 6 (rivers past the map edge)": the opaque
   skirt +0.31-0.36 ms at an edge, kept; two exits +550 ms of worker time on a load) and these
   docs. P6-3 (done, 94b18c7, 874cd34, 31ae238, a449acb, a16c02c, 6cc5cb2, ca40325): the edge
   follow-ups (Open work, "Edge follow-ups"). P6-4 (done): ponds and lakes touching the edge
-  continue past it (`PondExits`; `p6_look` ponds section; `PERFORMANCE.md` "Ponds past the
+  continue past it (`PondExits`; `p6_look` ponds section; `docs/history/performance_log.md` "Ponds past the
   edge (P6-4)"). System doc: `docs/systems/water.md` "Past the map edge".
 - **Polish (done, 2026-10-05, v0.1.34):** trees at close zoom (the near plane held behind the
   camera, the canopy fade's clearing below home and its small window at play zooms), the

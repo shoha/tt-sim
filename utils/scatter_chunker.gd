@@ -21,7 +21,7 @@ extends RefCounted
 ## nodes and 7,957,006 primitives at EVERY zoom, since one AABB per species is always drawn.
 ##
 ## Abridged below to the two zooms the decision turns on, to stay under this file's line
-## length limit -- docs/PERFORMANCE.md's "Spatial foliage chunking" section has the
+## length limit -- docs/history/performance_log.md's "Spatial foliage chunking" section has the
 ## complete sweep, all six chunk sizes across all four zooms swept (2, 5, 10 and 20).
 ##
 ##   chunk | nodes | zoom 10 (typical play) | zoom 20 (fully zoomed out)
@@ -58,7 +58,8 @@ extends RefCounted
 ## 77% more draw calls cancel the saving, exactly as chunk 10's own extra draw calls cost
 ## nothing above). Combined with chunk 5 costing more nodes (2,747 vs. 1,335) and more
 ## time at load (see below), 10 is confirmed as the right value on measured grounds. See
-## docs/PERFORMANCE.md's "Spatial foliage chunking" section for the full rendered tables
+## docs/history/performance_log.md's "Spatial foliage chunking" section for the full rendered
+## tables
 ## and the geometric sweep that chose this value. Chunk sizes 10 and 5 are
 ## rendered; 25/15/8 are geometric-only.
 ##
@@ -70,7 +71,7 @@ extends RefCounted
 ## Map load cost IS measured: timing `ScatterGlbUtils.process_scatter_instances` headless
 ## against the reference map, chunk 10 costs +13.6 ms of scatter processing over unchunked
 ## (101.7 ms vs. 88.1 ms, minimum of three reps each) -- about 0.5% of this map's ~2,474 ms
-## GLB parse time. Negligible. See docs/PERFORMANCE.md's "Map load cost" section.
+## GLB parse time. Negligible. See docs/history/performance_log.md's "Map load cost" section.
 const CHUNK_SIZE_WORLD_UNITS: float = 10.0
 
 

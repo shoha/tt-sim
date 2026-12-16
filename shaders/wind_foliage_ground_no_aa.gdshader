@@ -5,8 +5,9 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
  * Wind Foliage Shader -- Ground Cover, No-Antialiasing Variant
  * ============================================================
  *
- * The ground cover's lean light (card foliagelight, docs/PERFORMANCE.md "Ground-cover
- * lighting"): grass cards, sprig clumps and litter (the wind category "grass", flowers
+ * The ground cover's lean light (card foliagelight,
+ * docs/history/performance_log.md "Ground-cover lighting"):
+ * grass cards, sprig clumps and litter (the wind category "grass", flowers
  * excepted) draw on this instead of wind_foliage_no_aa.gdshader. Lambert with no specular lobe,
  * no ORM or normal map fetch, no backlight and none of the canopy fades' inputs; the sun, its
  * cast shadow, the ambient, the base darkening, the ground look's tuft color and the eye

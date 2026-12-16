@@ -1,5 +1,6 @@
 // The painted look's SELECTOR light for the scatter tt-sim draws from GLBs (bushes, ferns,
-// grass, flowers, rocks, deadwood; docs/systems/painter.md "Surfaces"). The material is lit with
+// grass, flowers, rocks, deadwood; docs/history/painter_log.md "Surfaces"). The material is lit
+// with
 // the ambient off and ALBEDO white; light() takes N.L and the sun's ATTENUATION only to pick
 // the sheet role's shade, middle or lit color, so everything reads tt-sim's one directional
 // shadow map and the sheet's colors reach the screen as written. The GLB's texture gives the

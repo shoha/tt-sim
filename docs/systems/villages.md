@@ -616,7 +616,7 @@ design above:
 - Split freezes the frontage (props stay put); following later house moves is not built.
 - Cells have 4 to 5 surfaces each (opaque wood, stone, thatch, accent, cloth, glass, water), so a dressed
   52 m two-sided street is 4 to 5 cells and 21 to 25 surfaces: more than the estimate of 18 to 27 draws for
-  150 props. Measured numbers in `docs/PERFORMANCE.md` "Settlement furnishings".
+  150 props. Measured numbers in `docs/history/performance_log.md` "Settlement furnishings".
 - Addendum (topic settlement_look, 2026-10-31; `docs/systems/settlements.md` "Look pass"): the scatter now
   keeps out of every street's corridor (facade line to facade line plus 2 m, dressed or not) through the
   existing wall clearance; props are drawn 1.35 times larger (1.12 at doors), the prop role is more saturated
@@ -659,7 +659,7 @@ about a third". Details and numbers in `docs/systems/settlements.md` "Ground".
   road follows street edits made since. Ground painted by hand is never in the list and is left alone. The
   removal replays the list on a scratch grid through the Paint tool's own code and subtracts what it left,
   so a Dress then Clear restores the weights byte for byte (`SettlementUnpaint`); the cost of a take-back is
-  about that of laying (settlements.md "Ground", PERFORMANCE.md "Settlement ground").
+  about that of laying (settlements.md "Ground", docs/history/performance_log.md "Settlement ground").
 - The road is a third wider: `0.77 x setback` a side clamped to 1.2 to 3.2 m (2.31 m at the default setback,
   was 1.74 m).
 - Still open: where two dressed streets cross, taking one back thins the other at the crossing; the Village

@@ -2,7 +2,7 @@ extends GutTest
 
 ## ScatterGlbUtils.multimesh_from_chunk() keeps a settled node's instance data readable on the
 ## CPU (so an edit needs no GPU readback). That it costs no readback only a window can show
-## (docs/systems/painter.md "Grounding"); what holds everywhere is tested here: the multimesh
+## (docs/history/painter_log.md "Grounding"); what holds everywhere is tested here: the multimesh
 ## holds exactly the buffer it was given, instance by instance, and the contact field baked from
 ## it (PainterOcclusion) equals, bit for bit, the one baked from a multimesh built from the
 ## buffer alone.

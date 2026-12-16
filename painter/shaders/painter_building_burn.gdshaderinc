@@ -1,5 +1,5 @@
-// A painted building a fire burns (card painter-fire; PainterBuildings.take and set_burn; docs/
-// systems/painter.md "Fire and events"). Included by painter_structure.gdshader and
+// A painted building a fire burns (card painter-fire; PainterBuildings.take and set_burn;
+// docs/history/painter_log.md "Fire and events"). Included by painter_structure.gdshader and
 // painter_structure_manner.gdshader after painter_noise.gdshaderinc.
 //
 // The burn is one number a building, an instance uniform on each of its painted parts, on

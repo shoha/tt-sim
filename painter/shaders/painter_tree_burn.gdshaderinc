@@ -1,5 +1,6 @@
-// A painted tree an event burns (TREE_BURN; card painter-fire; docs/systems/painter.md "Fire and
-// events"). Included by the stroke and block-in bodies only in their *_burn variants, so a tree
+// A painted tree an event burns (TREE_BURN; card painter-fire;
+// docs/history/painter_log.md "Fire and events").
+// Included by the stroke and block-in bodies only in their *_burn variants, so a tree
 // that burns nothing runs none of this and costs what it did.
 //
 // The burn is one number a tree, an instance uniform on the five nodes of its pivot

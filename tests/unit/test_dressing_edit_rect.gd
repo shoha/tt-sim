@@ -1,6 +1,6 @@
 extends GutTest
 
-## What a water dressing refresh marks as edited (docs/systems/painter.md "Zone maps"):
+## What a water dressing refresh marks as edited (docs/history/painter_log.md "Zone maps"):
 ## WaterDressing.changed_rect bounds exactly the samples whose dressing bytes changed,
 ## AuthoredTerrain.refresh_water_dressing emits that rect (nothing when the dressing is unchanged,
 ## the whole grid when the layers re-table), and after each kind of edit the painted ground's zone

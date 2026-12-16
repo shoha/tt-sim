@@ -11,7 +11,8 @@ extends RefCounted
 ## 0.45-0.5 ms of GPU at 1920x1080 on an RTX 3080, at the home view and at the eye. A single
 ## cascade (SHADOW_ORTHOGONAL) is one lookup with no split selection and a much cheaper shadow
 ## map at the eye, but its texels cover the whole shadow distance, so far shadows go soft and
-## faint at wide zoom (docs/PERFORMANCE.md "Shadow cascades and foliage edges"). Two splits
+## faint at wide zoom (docs/history/performance_log.md "Shadow cascades and foliage edges").
+## Two splits
 ## instead of four was measured too and buys almost nothing (0.03 ms at home, 0.14 at the eye),
 ## so it is not offered.
 ##

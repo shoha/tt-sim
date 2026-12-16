@@ -1,7 +1,7 @@
 class_name PainterTreeBush
 extends RefCounted
 ## A bush drawn by the painted trees' host as a crown with no skeleton
-## (docs/systems/painter.md "Trees"). Core's card-built bushes (Bush_Bush_: long arching leaf
+## (docs/history/painter_log.md "Trees"). Core's card-built bushes (Bush_Bush_: long arching leaf
 ## straps) do not read in the crowns' hand when their own cards are drawn with the crown shaders:
 ## the straps come out as splayed shards, then faceted artichokes. Here a bush is four leaf pads
 ## (leaf ellipsoids, the crowns' own masses) laid in the asset's mesh box at the row's scale; the

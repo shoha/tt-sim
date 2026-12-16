@@ -1,5 +1,5 @@
 // The painted trees' shared code (painter_tree_stroke.gdshader, painter_tree_blockin.gdshader;
-// docs/systems/painter.md "Trees"): the painter spike's round 4 common and its rounds 15 to 19
+// docs/history/painter_log.md "Trees"): the painter spike's round 4 common and its rounds 15 to 19
 // additions, ported from the spike's final composed code (branch painterspike, the dump in
 // docs/plans/handoffs/painter-a2a). The rounds' own notes are kept below. What tt-sim changed:
 // the wind is tt-sim's global wind (wind_dir, wind_phase, wind_gust, as every plant reads it:
@@ -1017,7 +1017,7 @@ const float TREE_CUT_BARK = 1.5;
 const float TREE_CUT_BEHIND = 0.5;
 // (The per-token fade of painter-look-fade, painter-look-fade2 and the token window before it was
 // removed on 2026-11-15: a covered token is found through the token ghost, not a hole in the crown.
-// docs/PERFORMANCE.md "Occlusion fade removed".)
+// docs/history/performance_log.md "Occlusion fade removed".)
 
 // The canopy fades (a map brush's window, the Village tool's cut) of one
 // tree fragment; fragment() passes its built-ins in (a plain function does not see them). `key`

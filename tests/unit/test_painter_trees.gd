@@ -1,5 +1,5 @@
 extends GutTest
-## The painted trees' generator and species table (painter/trees/, docs/systems/painter.md
+## The painted trees' generator and species table (painter/trees/, docs/history/painter_log.md
 ## "Trees"): every core tree asset maps as the table says, a row's species, age, openness and
 ## seed are pure in the row, the generator grows the reference trees recorded in
 ## painter_tree_spike.json in their shape, and a golden digest per species, seed and age guards the

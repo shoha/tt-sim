@@ -1,7 +1,8 @@
 extends GutTest
 
 ## The painted conifers' needle variants (PainterConiferVariants, PainterTreeTones' extra evergreen
-## rows; docs/systems/painter.md "Trees", painter-look-taiga): a conifer paints several needle rows,
+## rows; docs/history/painter_log.md "Trees", painter-look-taiga): a conifer paints several
+## needle rows,
 ## the pack gives each tree one by its seed so near neighbors differ, the rows stay luminous and
 ## in a green family, and a mood's quiet narrows them.
 

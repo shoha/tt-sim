@@ -1,7 +1,8 @@
 class_name FirePlanJob
 extends RefCounted
 
-## The pure half of a FireField refresh (docs/PERFORMANCE.md "Fire (F4)"): a brush dab's re-plan
+## The pure half of a FireField refresh (docs/history/performance_log.md "Fire (F4)"): a brush
+## dab's re-plan
 ## on the main thread would hold it 15 ms of its 20 (GDScript per lattice point), on the host
 ## and on every peer. compute() re-plans the touched blocks (FireField.plan_block; the field
 ## picks them with FireField.blocks_to_replan, about 8.7 m round a dab, so a FireFires decision

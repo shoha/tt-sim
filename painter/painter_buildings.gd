@@ -3,7 +3,7 @@ extends PaintedBuildingsView
 
 ## The painted look's buildings: while a level is drawn Painted, the walls, roofs, timber and
 ## stone of every built structure (AuthoredStructures under the level's map) wear a sheet-driven
-## stand-in (painter/shaders/painter_structure.gdshader; docs/systems/painter.md "Buildings").
+## stand-in (painter/shaders/painter_structure.gdshader; docs/history/painter_log.md "Buildings").
 ## This paints the recipe meshes as they are (the A3b look, docs/systems/painter.md); the
 ## hand-drawn manner (edges, piece ids, wobble) is PainterMannerHost's, over every structure
 ## procgen gives manner records for.
@@ -277,7 +277,7 @@ func painted() -> Array[MeshInstance3D]:
 ## painter_building_burn.gdshaderinc), or {} when nothing of it is painted. A structure's parts
 ## are nodes already, so no pivot is needed to burn one; the structure's own transform is the
 ## event's to move. StructureBurn (a fire's buildings) calls it through PaintedBuildingsView.of
-## (docs/systems/painter.md "Fire and events").
+## (docs/history/painter_log.md "Fire and events").
 func take(structure: Node, burning: bool = true) -> Dictionary:
 	var nodes: Array[MeshInstance3D] = []
 	if is_instance_valid(structure):

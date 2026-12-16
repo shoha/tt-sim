@@ -8,7 +8,8 @@ extends RefCounted
 ## mislabeled driver string must not pin a fast card to Low): QualityBench draws a small fixed
 ## table behind the title and reports its GPU time, predicted_ms() turns that into the frame
 ## time of a filled 200 ft map at the home view with the shipped defaults (the view that decides
-## whether a 1060-class GPU holds 60 fps, docs/PERFORMANCE.md "Minimum-spec estimate"), and
+## whether a 1060-class GPU holds 60 fps, docs/history/performance_log.md "Minimum-spec
+## estimate"), and
 ## decide() reads the preset off a table: HIGH while that frame leaves DEFAULT_SHARE of the 60 fps
 ## budget spare, LOW while LOW's frame (LOW_RATIO of it) fits the budget, else LOWEST, the floor.
 ## The adapter type (integrated, discrete, software) only stands in when there is no valid
@@ -52,13 +53,14 @@ const TARGET_MS := 16.7
 ## tokens (about 3 to 5 ms for 100 on a 1060), the full zoom-out and the game's own CPU.
 const DEFAULT_SHARE := 0.8
 ## LOW's frame over HIGH's at the decision view on an RTX 3080: 3.558 against 4.541 ms in the
-## final run, 3.685 against 4.757 in the first (docs/PERFORMANCE.md "Quality presets").
+## final run, 3.685 against 4.757 in the first (docs/history/performance_log.md "Quality presets").
 const LOW_RATIO := 0.78
 ## How far a Re-detect's thresholds lean toward the preset in use (a share of each threshold).
 const HYSTERESIS := 0.1
 ## The filled 200 ft home view's GPU ms at the shipped defaults over QualityBench's, measured in
-## one run on an RTX 3080 at 1920x1080: 4.757 against 2.084 ms (docs/PERFORMANCE.md "Quality
-## presets"). The same ratio held at 3840x2160 within 10 to 15 % (14.49 against 6.99 to 7.26).
+## one run on an RTX 3080 at 1920x1080: 4.757 against 2.084 ms
+## (docs/history/performance_log.md "Quality presets"). The same ratio held at 3840x2160 within
+## 10 to 15 % (14.49 against 6.99 to 7.26).
 const GAME_PER_BENCH := 2.28
 
 
