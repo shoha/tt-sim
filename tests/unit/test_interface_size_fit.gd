@@ -759,7 +759,7 @@ func test_help_overlay_fits() -> void:
 
 
 ## The measure tool's own keys lead and the camera keys step out (MeasureTool.hints_for), so
-## its row is one line at 150%, whole and clear of the Add token button. The play row beside
+## its row is one line at 150%, whole and clear of the drawers and obstacles. The play row beside
 ## an open drawer is longer than the free board: it wraps onto a second line inside it rather
 ## than running past either edge.
 func test_a_long_hint_row_wraps_inside_the_canvas() -> void:
@@ -776,7 +776,7 @@ func test_a_long_hint_row_wraps_inside_the_canvas() -> void:
 	assert_true(Rect2(Vector2.ZERO, CANVAS).encloses(bar), "the row on the canvas: %s" % bar)
 	assert_almost_eq(_drawn_alpha(_backdrop(hints)), 1.0, 0.01, "and shown")
 	assert_eq(_chip_lines(hints), 1, "the measure row on one line")
-	_assert_uncovered("the measure hint row beside Add Token", hints)
+	_assert_uncovered("the measure hint row", hints)
 	hints.clear_tool_hints()
 	drawer._on_rail_item_pressed(&"sun")
 	await _assert_fits("the play hint row beside the drawer", drawer)
@@ -831,28 +831,12 @@ func _tiles(field: TileField) -> Array[Control]:
 	return out
 
 
-## A hint bar in the host with the play HUD's hints (GameplayMenuController's defaults), or with
-## `street` the real street row (CameraRig.play_hints).
+## A hint bar in the host with play's base row (CameraRig.play_hints, GameplayMenuController's
+## default), of the orbit view or, with `street`, the street.
 func _play_hints(street: bool = false) -> InputHints:
 	var hints := HINTS_SCENE.instantiate() as InputHints
 	_host.add_child(hints)
-	if street:
-		hints.set_hints(CameraRig.play_hints(true))
-		return hints
-	(
-		hints
-		. set_hints(
-			[
-				{"key": InputProfile.label(&"pause"), "action": "Pause"},
-				{"key": InputProfile.label(&"wasd"), "action": "Pan"},
-				{"key": InputProfile.label(&"zoom"), "action": "Zoom"},
-				{"key": InputProfile.label(&"reset_camera"), "action": "Reset camera"},
-				{"key": InputProfile.label(&"measure"), "action": "Measure"},
-				{"key": InputProfile.label(&"grid"), "action": "Grid"},
-				{"key": "F1", "action": "Help"},
-			]
-		)
-	)
+	hints.set_hints(CameraRig.play_hints(street))
 	return hints
 
 
@@ -860,7 +844,7 @@ func _backdrop(hints: InputHints) -> Control:
 	return hints.get_node("%BackdropPanel") as Control
 
 
-## No open drawer's panel or handle, and no bottom-corner button (InputHints.OBSTACLES), lies
+## No open drawer's panel or handle, no obstacle and no floor (InputHints.OBSTACLES, FLOORS) lies
 ## over the hint bar where it draws (offset transforms included); a bar that is not showing
 ## is out of the way.
 func _assert_uncovered(what: String, hints: InputHints) -> void:
@@ -874,9 +858,10 @@ func _assert_uncovered(what: String, hints: InputHints) -> void:
 		var drawer := node as DrawerContainer
 		if _host.is_ancestor_of(drawer) and drawer.is_open:
 			covers.append_array([drawer._panel, drawer._tab_control])
-	for node in get_tree().get_nodes_in_group(InputHints.OBSTACLES):
-		if _host.is_ancestor_of(node):
-			covers.append(node as Control)
+	for group in [InputHints.OBSTACLES, InputHints.FLOORS]:
+		for node in get_tree().get_nodes_in_group(group):
+			if _host.is_ancestor_of(node):
+				covers.append(node as Control)
 	var under := PackedStringArray()
 	for part in covers:
 		if part.is_visible_in_tree() and _drawn_rect(part).intersects(rect):

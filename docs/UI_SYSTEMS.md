@@ -380,8 +380,8 @@ toward its token. Owner verdict 2026-11-04: both on. The orbit view is unchanged
 
 ## Token Roster
 
-**The play HUD (UI mix card 5, 2026-12-01; look-pending).** Play no longer shows the roster
-drawer, the bottom buttons or the default hint bar. `PlayHud` (`scenes/states/playing/play_hud.gd`,
+**The play HUD.** Play shows no roster drawer and no bottom buttons; its key hint bar rests
+directly above the HUD's bottom pebbles (Input Hints below). `PlayHud` (`scenes/states/playing/play_hud.gd`,
 made by the gameplay menu) lays out single parchment pebbles at the edges: top left the map name
 pebble (it opens the in-play room under it; Tab still toggles it) and under it `PlayPlates`
 (`play_plates.gd`): one `Plate` per player (seat disc, name, "host" / "you" in soft words), your
@@ -432,33 +432,53 @@ Contextual keybinding hints in a bar at the bottom center of the screen (`InputH
 `scenes/ui/input_hints.tscn` / `.gd`, owned by `UIManager`). Each hint is a chip: the key in a
 `KeyChip` key cap (the help overlay's shortcut style) beside a `Caption` action label.
 
-- **Placement**: the bar (`%HintBar`) is anchored to the bottom edge and stays there. Its
-  entrance and exit tween its alpha and `offset_transform_position` (12 px below its place to
-  0), a draw offset that never touches anchors or offsets; tweening `position` instead rewrote
-  the offsets against the top anchor and parked the bar at the top of the screen until
-  2026-10-09. The bar slides only when it appears (first hint) or empties (last hint gone).
-- **Height**: the bar has no fixed height (`offset_top` is 0 and it grows up from the bottom
-  edge): it is as tall as its row, so the key caps stand centered in `%BackdropPanel`, a
+- **Placement**: the bar (`%HintBar`) is anchored to the bottom edge. Its entrance and exit
+  tween its alpha and `offset_transform_position` (12 px below its place to 0), a draw offset
+  that never touches anchors or offsets: tweening `position` rewrites the offsets against the
+  top anchor and parks the bar at the top of the screen. The bar slides only when it appears
+  (first hint) or empties (last hint gone).
+- **Height**: the bar has no fixed height (it grows up from its foot, `grow_vertical` BEGIN):
+  it is as tall as its row, so the key caps stand centered in `%BackdropPanel`, a
   `HintBackdrop` panel (the chip with 8 px, `space_2`, above and below its content instead of
   `Chip`'s 4; owner verdict 2026-11-02, "air"), plus the `MarginContainer` theme's 8 px between
-  the backdrop and the screen edge and around it: 56 px for one line (backdrop 40). Until
-  2026-11-02 the bar was a fixed 52 px with the flow row at the top of its box: the caps stood
-  4 px under the backdrop's top and 8 px above its foot. A wrapped row grows the bar upward with
-  the same 8 px above its first line and below its last. `tests/unit/test_input_hints.gd` pins
-  equal gaps equal to `space_2` (within 1 px), and `jobs/hintbar_look.json` with
-  `probes/hint_bar.gd` prints the rects and any bottom obstacle's overlap.
-- **Beside drawers and buttons**: the bar never lies under an open drawer or a bottom-corner
-  button. It centers in the board span the open drawers leave free
+  the backdrop and its foot and around it: 56 px for one line (backdrop 40). A wrapped row grows
+  the bar upward with the same 8 px above its first line and below its last.
+  `tests/unit/test_input_hints.gd` pins equal gaps equal to `space_2` (within 1 px), and
+  `jobs/hintbar_look.json` with `probes/hint_bar.gd` prints the rects and any obstacle's overlap.
+- **Above the floors** (vertical): shown controls in `InputHints.FLOORS` say what the bar rests
+  on. From its place at the bottom edge, each floor within the free span that stands in the bar's
+  band (or within `FLOOR_GAP`, 8 px, under it) moves the bar's foot to 8 px above the floor's
+  top, until none does (`InputHints.floor_lift`). The play HUD's bottom pebble row, Leave and the
+  Events card are floors (`PlayHud`), and so is the token browser (the gameplay menu): in play the
+  bar rests in its own band directly above the pebbles, lifted 56 px. A floor that would lift it
+  past `MAX_LIFT_PX` (120) is a card or panel standing over the pebbles: the bar steps out
+  (`is_stepped_out`; its backdrop fades as an idle bar does, `top_edge` is `INF`) rather than float
+  over the board, and steps back in when that floor goes. So the Events card steps it out; the
+  token browser, a panel centered on the board, stands clear of the band at 1280x720 and the bar
+  keeps its place under it. The lift is real layout (the bar's bottom offset, slid over
+  `SHIFT_DURATION`), so `top_edge` and the toast column follow it, and the pointer's wake band is
+  `WAKE_BAND_PX` above the bar's resting foot. With no floor shown (the map editor) the bar stands
+  at the bottom edge. A Settings sheet's blur covers the bar as it covers the rest of the HUD.
+- **Beside drawers and obstacles** (horizontal): the bar never lies under an open drawer or an
+  obstacle. It centers in the board span the open drawers leave free
   (`DrawerContainer.free_span`; every drawer is in `DrawerContainer.GROUP` and calls
   `on_drawers_moved` on `DrawerContainer.WATCHERS` when it starts to open or close), sliding
   there with the drawer by `%BackdropPanel`'s `offset_transform_position.x`. Controls in
-  `InputHints.OBSTACLES` (the play HUD's Add Token and Save Level, by scene group) end the span
-  where they stand, and the bar moves aside only as far as they need. The row (`%HintRow`, a
+  `InputHints.OBSTACLES` that reach into the bar's band (the play HUD's plates column, when it
+  runs down that far) end the span where they stand, and the bar moves aside only as far as they
+  need. Floors and obstacles refit the bar when they show, hide or move. The row (`%HintRow`, a
   centered `HFlowContainer`) is held to the clear span less 12 px each side, so a longer row
-  wraps onto a second line growing up from the bottom edge (the play row beside the room
-  drawer at 1366x768) instead of running past the canvas. A row that wraps is held to the
-  narrowest width that keeps its line count (`InputHints.balanced_width`), so its lines come
-  out even and Help is never left alone on the last line.
+  wraps onto a second line growing up from its band (the play row beside the room drawer at
+  1366x768) instead of running past the canvas. A row that wraps is held to the narrowest width
+  that keeps its line count (`InputHints.balanced_width`), so its lines come out even and Help is
+  never left alone on the last line.
+- **The play row**: `GameplayMenuController._set_default_hints` sets `CameraRig.play_hints` of
+  the view the camera is in when play starts and on a controls-profile change: Esc Pause, WASD
+  Pan, Scroll Zoom, Q E Turn view, Alt + drag Tilt, Home Reset camera, M Measure, G Grid, F1 Help
+  (key caps with one-word captions where they can be). On the 1920x1080 canvas (100% on any 16:9
+  window) it is one line; at 150% (1280x720 canvas) it is one line nearly edge to edge.
+  `tests/unit/test_play_hint_row.gd` holds it clear of every HUD control on the 1920x1080,
+  1371x771 and 1280x720 canvases, table and street.
 - **Words**: keys read as Settings > Controls and Help name them (`InputProfile.LABELS`):
   Click, Ctrl + click, Right-click, Middle-drag, Scroll, never LMB or RMB. The measure tool's
   row is Click Place point, Ctrl + click Snap to token, Right-click Undo last point, Tab Measure
@@ -477,8 +497,8 @@ Contextual keybinding hints in a bar at the bottom center of the screen (`InputH
   as it activates and deactivates, which forwards to `InputHints.set_street`: when the bar holds
   base hints it swaps them for the new view's (the diff keeps the chips whose key stays, so Pause,
   Measure and Help do not flicker); a bar with none (not playing) stays empty. The view is
-  remembered either way, so `GameplayMenuController._set_default_hints` (a controls-profile change
-  or a returning drawer) rebuilds the right row from `UIManager.is_street_hints()`, and the HUD's
+  remembered either way, so `GameplayMenuController._set_default_hints` (play starting or a
+  controls-profile change) builds the right row from `UIManager.is_street_hints()`, and the HUD's
   `_exit_tree` clears the hints and the street flag so the next map starts in the orbit view.
   Tests: `test_input_hints.gd` (the bar), `test_eye_view.gd` (the HUD's reset and exit);
   `jobs/eyehints_look.json` takes the look.

@@ -1,8 +1,9 @@
 extends GutTest
 
 ## The input hint bar stays anchored to the bottom edge (its slide is a draw
-## offset, never a position change), and hint changes are diffed by key: kept
-## chips stay the same nodes, new ones fade in, dropped ones fade out and go.
+## offset, never a position change), rests above the floors in its band or steps
+## out under one too high, and hint changes are diffed by key: kept chips stay the
+## same nodes, new ones fade in, dropped ones fade out and go.
 
 const HINTS_SCENE := preload("res://scenes/ui/input_hints.tscn")
 ## Longer than every fade and the bar's slide (0.25 s).
@@ -260,6 +261,69 @@ func _assert_caps_centered(label: String) -> void:
 	assert_almost_eq(above, below, 1.0, "%s: top gap equals bottom gap" % label)
 	var air := float(_hints._backdrop.get_theme_constant(&"space_2", &"Space"))
 	assert_almost_eq(above, air, 1.0, "%s: the air is the theme's space_2" % label)
+
+
+## A control in FLOORS, shown, `size` big, its foot `foot` px over the canvas bottom, centered.
+func _floor(size: Vector2, foot: float) -> Control:
+	var control := Control.new()
+	control.size = size
+	var canvas := get_viewport().get_visible_rect().size
+	control.position = Vector2((canvas.x - size.x) / 2.0, canvas.y - foot - size.y)
+	control.add_to_group(InputHints.FLOORS)
+	add_child_autofree(control)
+	return control
+
+
+## A floor in the bar's band lifts the bar to FLOOR_GAP above it, by real layout (top_edge and the
+## wake band follow); hiding the floor sets the bar back at the bottom edge.
+func test_a_floor_lifts_the_bar_above_it_and_back() -> void:
+	await _show_grid_and_measure()
+	var rest := _hints._backdrop.get_global_rect()
+	var pebble := _floor(Vector2(400.0, 40.0), 16.0)
+	_hints.on_drawers_moved()
+	await wait_seconds(SETTLE_S)
+	var lifted := _hints._backdrop.get_global_rect()
+	assert_almost_eq(lifted.end.y, pebble.get_global_rect().position.y - InputHints.FLOOR_GAP, 0.5)
+	assert_almost_eq(_hints.lift(), rest.end.y - lifted.end.y, 0.5, "lift() says how far")
+	assert_almost_eq(_hints.top_edge(), lifted.position.y, 0.5, "the toasts see the lifted bar")
+	assert_almost_eq(lifted.size.y, rest.size.y, 0.5, "the bar keeps its height")
+	assert_false(_hints.is_stepped_out())
+	pebble.visible = false
+	await wait_seconds(SETTLE_S)
+	assert_almost_eq(_hints._backdrop.get_global_rect().end.y, rest.end.y, 0.5, "back at the edge")
+	assert_eq(_bar().offset_bottom, 0.0)
+
+
+## A floor that would lift the bar past MAX_LIFT_PX (a card over the pebbles) steps it out: its
+## backdrop fades and top_edge is INF; the bar steps back in when the floor goes.
+func test_a_floor_too_high_steps_the_bar_out() -> void:
+	await _show_grid_and_measure()
+	var card := _floor(Vector2(334.0, 300.0), 16.0)
+	_hints.on_drawers_moved()
+	await wait_seconds(SETTLE_S)
+	assert_true(_hints.is_stepped_out())
+	assert_almost_eq(_hints._backdrop.modulate.a, 0.0, 0.01, "the backdrop has faded")
+	assert_eq(_hints.top_edge(), INF)
+	card.visible = false
+	await wait_seconds(SETTLE_S)
+	assert_false(_hints.is_stepped_out())
+	assert_almost_eq(_hints._backdrop.modulate.a, 1.0, 0.01)
+
+
+## A floor or an obstacle that stands clear of the bar's band (above it) moves nothing.
+func test_controls_above_the_band_leave_the_bar_alone() -> void:
+	await _show_grid_and_measure()
+	var rest := _hints._backdrop.get_global_rect()
+	_floor(Vector2(600.0, 200.0), 200.0)
+	var side := Control.new()
+	side.size = Vector2(500.0, 100.0)
+	side.position = Vector2(0.0, 0.0)
+	side.add_to_group(InputHints.OBSTACLES)
+	add_child_autofree(side)
+	_hints.on_drawers_moved()
+	await wait_seconds(SETTLE_S)
+	assert_eq(_hints.lift(), 0.0)
+	assert_true(_hints._backdrop.get_global_rect().is_equal_approx(rest), "the bar did not move")
 
 
 func test_hints_set_while_hidden_arrive_with_the_bar() -> void:
