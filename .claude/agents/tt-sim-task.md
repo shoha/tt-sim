@@ -98,6 +98,10 @@ main checkout. Set it up once, in this order:
    order-dependent failure). If you stop it early, its shards keep running: stop them by id
    after the process check. Report the totals verbatim. The `gut_loader.gd:35` startup SCRIPT ERROR is known GUT noise. Name any
    unrelated pre-existing failure; do not fix it.
+   A few named scripts in one process, in exactly this form (`docs/TESTING.md` "Running one script or a few"):
+   `godot --headless --path <worktree> --script res://addons/gut/gut_cmdln.gd -- -gconfig= -gtest=<res:// paths, comma separated> -gexit -gpre_run_script=res://tests/gut_pre_run.gd -gpost_run_script=res://tests/gut_post_run.gd`.
+   Never add `-gdir` or a non-empty `-gconfig` to a `-gtest` run (the whole suite runs, about ten minutes); without
+   `-gexit` the process never ends; without the pre-run hook unrelated tests fail.
 4. Commit in tt-sim with `git -C D:/dev/tabletop/tt-sim`, only the files of this task, a message
    in the repo's style (`git -C D:/dev/tabletop/tt-sim log --oneline -10` shows it), ending with
    the attribution line the card gives. A commit that changes a look says `look-pending` in its
