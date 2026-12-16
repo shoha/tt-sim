@@ -7,9 +7,10 @@ extends VBoxContainer
 ## the hub's top tabs in AuthoringPanel since ui-authoring3 (WaterTool.tabs; Tab on the board
 ## switches it too), so the authoring pane has no shape field; the Events pane (play) has no tabs
 ## and builds the pane with_shapes, adding the River and Pond tiles (ShapeField; select_shape()).
-## No numbers in the main flow: the width is Shift+wheel, and the depth a tile. On a dressed Blender
-## map (set_carves(false)) the tiles are disabled and the hint says why: the tool only erases the
-## water painted over it. Built in code; every interactive Control is named.
+## No numbers in the main flow: the width is Shift+wheel, and the depth a tile. Where water cannot
+## be made (a dressed Blender map, an older map) the hub's River and Pond tabs are disabled
+## (AuthoringPanel.set_water_available), so this pane is not shown there. Built in code; every
+## interactive Control is named.
 
 ## A tile was picked: the shape (WaterBrush.Shape, with_shapes only) or the depth (WaterBody.Depth).
 signal shape_selected(shape: int)
@@ -67,16 +68,11 @@ const HINT_MORE := (
 	+ " (Sculpt's Smooth fills a dry channel). Sculpting never makes or moves a waterfall:"
 	+ " erase the river and draw it again. Tab switches the shape."
 )
-const ERASE_ONLY_HINT := (
-	"Rivers and ponds carve the map's own ground, which a Blender map's is not."
-	+ " Ctrl+drag still erases the water painted over it."
-)
 
 var shape_field: TileField
 var depth_field: TileField
 
 var _hint: Label
-var _carves: bool = true
 var _shape: int = WaterBrush.Shape.RIVER
 ## The pond's Size row (the panel hands it in; a river has its Width row instead).
 var _pond_row: Control
@@ -163,7 +159,7 @@ func show_shape(shape: int) -> void:
 	_width_row.visible = river or _pond_row == null
 	if _pond_row != null:
 		_pond_row.visible = not river
-	_hint.text = (HINT_RIVER if river else HINT_POND) if _carves else ERASE_ONLY_HINT
+	_hint.text = HINT_RIVER if river else HINT_POND
 
 
 ## Selects a shape tile without emitting shape_selected (a pane built with_shapes).
@@ -190,32 +186,15 @@ func set_values(width: float, speed: float) -> void:
 	_speed_row.set_value_no_signal(speed)
 
 
-## Whether water can be carved here: the tiles and the hint follow (see the header).
-func set_carves(carves: bool) -> void:
-	_carves = carves
-	for field in [shape_field, depth_field]:
-		if field == null:
-			continue
-		for child in (field as TileField).tiles.get_children():
-			if child is Button:
-				(child as Button).disabled = not carves
-	show_shape(_shape)
-	_more.visible = carves
-	_place_hint()
-
-
-## In Paint's order the lead lives in More at the foot; the erase-only line (a dressed Blender map)
-## stands over the tiles instead, since it says why they are off.
+## In Paint's order the lead lives in More at the foot, first.
 func _place_hint() -> void:
 	if not _paint_order:
 		return
-	var home: Node = self
-	if _carves:
-		home = _more.body if _more.body != null else _more
+	var home: Node = _more.body if _more.body != null else _more
 	if _hint.get_parent() != home:
 		_hint.get_parent().remove_child(_hint)
 		home.add_child(_hint)
-	home.move_child(_hint, 0 if _carves else 1)
+	home.move_child(_hint, 0)
 
 
 func _tiles(node_name: String, caption: String, tiles: Array[Dictionary], tip: String) -> TileField:

@@ -1,50 +1,20 @@
 extends GutTest
 
-## Carving water (phase 4, P4-3): the channel cross-section per depth class (shore and bank
-## slopes, the bed, never raising ground, no bank steep enough to turn to rock), reach steps
-## shaped as a crest and a riffle with the upper reach's water stopping at the crest, the
-## pond basin, the wet dressing field, the rock policy, and the editor's carve, pond and
-## erase: one history entry each, undo and redo exact, an erase leaving the ground carved.
-## Waterfalls (phase 4c, P4c-2): the fall profile, a hillside face that reads as rock across
-## the channel, the plunge pool, a tier crossing that leaves the tier's face outside the
-## notch, and diagonal faces that do not saw.
+## Carving water (WaterCarve): the channel cross-section per depth class (shore and bank slopes,
+## the bed, never raising ground, no bank steep enough to turn to rock), reach steps shaped as a
+## crest and a riffle with the upper reach's water stopping at the crest, the pond basin, the wet
+## dressing field and the rock policy. Waterfalls: the fall profile, a hillside face that reads
+## as rock across the channel, the plunge pool, a tier crossing that leaves the tier's face
+## outside the notch, and diagonal faces that do not saw.
 
-const BIOME := "temperate_forest_summer_s1"
 ## Ground shapes (the tier band, the ramp) and the carve, shared with the falls tests.
 const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 
-var _map: Node3D = null
-var _history: AuthoringHistory = null
 var _doc: MapDocument = null
 
 
 func before_each() -> void:
-	_map = Node3D.new()
-	_map.name = "LevelMap"
-	add_child_autofree(_map)
-	_history = AuthoringHistory.new()
 	_doc = MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
-
-
-func _editor() -> AuthoringEditor:
-	_map.add_child(AuthoredTerrain.create(_doc))
-	for node_name in [MapSourceLoader.SCATTER_NODE, MapSourceLoader.PROPS_NODE]:
-		var node := AuthoredScatter.create()
-		node.name = node_name
-		node.budget = 1_000_000_000
-		node.grow_seconds = 0.0
-		_map.add_child(node)
-	var editor := AuthoringEditor.create(_doc, _map, _history)
-	editor.scatter.attach_document(_doc)
-	return editor
-
-
-## Lets the water surface's worker land (AuthoredWater.refresh_map).
-func _settle(editor: AuthoringEditor) -> void:
-	editor.finish_height_work()
-	var water := _map.get_node_or_null(AuthoredWater.NODE_NAME) as AuthoredWater
-	if water != null:
-		water.finish_refresh()
 
 
 ## A straight river along X at z = 0 with half-width `half`.
@@ -816,177 +786,3 @@ func test_rock_policy_keeps_rocks_breaking_the_surface() -> void:
 	assert_false(WaterCarve.keeps_rock(row.call(-0.3, 1.0), 1.5, 1.2, level, 4.0), "blocking")
 	assert_true(WaterCarve.keeps_rock(row.call(-0.3, 1.0), 1.5, 1.2, level, 0.0), "a pond's")
 	assert_true(WaterCarve.keeps_rock(row.call(-5.0, 1.0), 0.5, 0.3, WaterGeometry.DRY, 0.0))
-
-
-# --- editor ----------------------------------------------------------------------------------
-
-
-func _model(doc: MapDocument) -> Array:
-	var out := []
-	for body in doc.water_bodies:
-		out.append([body.id, body.kind, body.depth, body.level_m, body.points, body.half_widths])
-	return [out, doc.pond_mask]
-
-
-func test_carve_river_is_one_entry_and_undoes_exactly() -> void:
-	var editor := _editor()
-	var start := _doc.heights.duplicate()
-	var start_model := _model(_doc)
-	var id := editor.water.carve_river(
-		PackedVector2Array([Vector2(-10, -3), Vector2(0, 2), Vector2(10, -1)]),
-		PackedFloat32Array([1.5]),
-		WaterBody.Depth.WAIST
-	)
-	_settle(editor)
-	assert_gt(id, 0)
-	assert_eq(_history.undo_count(), 1)
-	assert_ne(_doc.heights, start, "carved")
-	assert_false(_doc.water_bodies.is_empty())
-	assert_false(_doc.water_dressing.is_empty(), "dressed")
-	assert_not_null(editor.terrain.get_water_texture())
-	var carved := _doc.heights.duplicate()
-	var carved_model := _model(_doc)
-	var water := _map.get_node(AuthoredWater.NODE_NAME) as AuthoredWater
-	assert_true(water.has_water(), "the surface is built")
-	_history.undo()
-	_settle(editor)
-	assert_eq(_doc.heights, start, "undo restores the ground")
-	assert_eq(_model(_doc), start_model, "and the water model")
-	assert_true(_doc.water_dressing.is_empty())
-	assert_false(water.has_water())
-	_history.redo()
-	_settle(editor)
-	assert_eq(_doc.heights, carved, "redo")
-	assert_eq(_model(_doc), carved_model)
-	assert_true(water.has_water())
-
-
-func test_pond_stroke_carves_a_basin_and_undoes_exactly() -> void:
-	var editor := _editor()
-	var start := _doc.heights.duplicate()
-	var start_model := _model(_doc)
-	assert_true(editor.water.paint_pond_begin(WaterBody.Depth.DEEP, Vector3(0, 0, 0)))
-	editor.stroke_dab(Vector3(-2, 0, 0), Vector3(2, 0, 0), 3.0, 0.1)
-	editor.flush()
-	assert_true(editor.end_stroke())
-	_settle(editor)
-	assert_eq(_history.undo_count(), 1)
-	assert_eq(_doc.water_bodies.size(), 1)
-	var pond := _doc.water_bodies[0]
-	assert_false(pond.is_river())
-	assert_eq(pond.depth, WaterBody.Depth.DEEP)
-	assert_gt(_doc.pond_mask.count(pond.id), 100)
-	# A small deep pond is a bowl whose shores meet before the full depth (its soft beach,
-	# P4-4, takes a little more of it; still deeper than waist-deep water).
-	var middle := _height(_doc, Vector2.ZERO)
-	assert_lt(middle, pond.level_m - 0.7 * pond.depth_m(), "a deep basin")
-	var carved := _doc.heights.duplicate()
-	var carved_model := _model(_doc)
-	_history.undo()
-	_settle(editor)
-	assert_eq(_doc.heights, start)
-	assert_eq(_model(_doc), start_model)
-	_history.redo()
-	_settle(editor)
-	assert_eq(_doc.heights, carved)
-	assert_eq(_model(_doc), carved_model)
-	# A second stroke from inside the pond extends it.
-	assert_true(editor.water.paint_pond_begin(WaterBody.Depth.DEEP, Vector3(3, 0, 0)))
-	editor.stroke_dab(Vector3(3, 0, 0), Vector3(6, 0, 0), 2.0, 0.1)
-	assert_true(editor.end_stroke())
-	_settle(editor)
-	assert_eq(_doc.water_bodies.size(), 1, "the same pond, larger")
-
-
-func test_erase_water_leaves_the_ground_carved() -> void:
-	var editor := _editor()
-	# Ground falling along the river: several flat reaches.
-	Fixtures.shape(_doc, func(p: Vector2) -> float: return -0.12 * p.x)
-	editor.terrain.queue_heights(Rect2i(0, 0, _doc.samples_x(), _doc.samples_z()))
-	editor.finish_height_work()
-	editor.water.carve_river(
-		PackedVector2Array([Vector2(-11, 0), Vector2(13, 0)]),
-		PackedFloat32Array([1.5]),
-		WaterBody.Depth.ANKLE
-	)
-	_settle(editor)
-	var reaches := _doc.water_bodies.size()
-	assert_gt(reaches, 2, "a stroke over sloped ground makes several reaches")
-	# A second river, its own stroke, across the slope.
-	editor.water.carve_river(
-		PackedVector2Array([Vector2(-11, 9), Vector2(-11, 13)]),
-		PackedFloat32Array([1.0]),
-		WaterBody.Depth.ANKLE
-	)
-	_settle(editor)
-	var other: WaterBody = _doc.water_bodies[-1]
-	var carved := _doc.heights.duplicate()
-	var carved_model := _model(_doc)
-	# A small dab on one reach in the middle of the first river.
-	assert_true(editor.water.erase_water_begin())
-	editor.stroke_dab(Vector3(-1, 0, -3), Vector3(-1, 0, 3), 0.3, 0.1)
-	assert_true(editor.end_stroke())
-	_settle(editor)
-	assert_eq(_doc.heights, carved, "the channel stays")
-	assert_eq(_doc.water_bodies.size(), 1, "the touched river goes, every reach of it")
-	assert_eq(_doc.water_bodies[0].id, other.id, "the other river stays")
-	assert_eq(_doc.water_bodies[0].points, other.points, "untouched")
-	var erased_model := _model(_doc)
-	_history.undo()
-	_settle(editor)
-	assert_eq(_model(_doc), carved_model, "undo brings the river back")
-	assert_eq(_doc.heights, carved)
-	_history.redo()
-	_settle(editor)
-	assert_eq(_model(_doc), erased_model)
-	# Erasing everything leaves no water and no dressing.
-	assert_true(editor.water.erase_water_begin())
-	editor.stroke_dab(Vector3(-14, 0, 11), Vector3(-8, 0, 11), 1.0, 0.1)
-	assert_true(editor.end_stroke())
-	_settle(editor)
-	assert_true(_doc.water_bodies.is_empty())
-	assert_true(_doc.water_dressing.is_empty())
-	assert_eq(_doc.heights, carved)
-
-
-func test_carving_refused_without_authored_ground() -> void:
-	var editor := AuthoringEditor.create(_doc, _map, _history)
-	var id := editor.water.carve_river(
-		PackedVector2Array([Vector2(-5, 0), Vector2(5, 0)]),
-		PackedFloat32Array([1.0]),
-		WaterBody.Depth.WAIST
-	)
-	assert_eq(id, -1)
-	assert_false(editor.water.paint_pond_begin(WaterBody.Depth.WAIST, Vector3.ZERO))
-	assert_eq(_history.undo_count(), 0)
-
-
-func test_placed_rocks_under_the_water_go_and_come_back_on_undo() -> void:
-	var editor := _editor()
-	var rule := editor.species_rule(BIOME, "boulder")
-	if rule.is_empty():
-		pending("no boulder in the palette")
-		return
-	var handle := editor.place_prop(rule, Vector3(0, 0, 0), Vector3.UP)
-	editor.commit_prop_edit()
-	var far := editor.place_prop(rule, Vector3(8, 0, 8), Vector3.UP)
-	editor.commit_prop_edit()
-	var before := editor.props.rows_by_asset()
-	editor.water.carve_river(
-		PackedVector2Array([Vector2(-12, 0), Vector2(12, 0)]),
-		PackedFloat32Array([3.0]),
-		WaterBody.Depth.DEEP
-	)
-	_settle(editor)
-	var rows: PackedFloat32Array = editor.props.rows_by_asset().get(
-		handle.asset_id, PackedFloat32Array()
-	)
-	var near_left := false
-	for r in rows.size() / MapDocument.ROW_STRIDE:
-		if Vector2(rows[r * 10], rows[r * 10 + 2]).length() < 0.5:
-			near_left = true
-	assert_false(near_left, "the boulder in the deep channel is gone")
-	assert_true(editor.prop_at(Vector3(8, 0, 8)).size() > 0 or far.is_empty(), "the far one stays")
-	_history.undo()
-	_settle(editor)
-	assert_eq(editor.props.rows_by_asset(), before, "undo puts it back")

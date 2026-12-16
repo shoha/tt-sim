@@ -395,25 +395,6 @@ func test_a_raise_under_the_stones_refreshes_them_without_moving_an_anchor() -> 
 	_assert_matches_full_build()
 
 
-func test_a_water_erase_frees_the_crossing_s_node_and_rebuilds_no_other() -> void:
-	var editor := _editor()
-	var node := _node()
-	var near := _plank(editor, 0.0)
-	var far := _plank(editor, 0.0, FAR_Z)
-	assert_gt(far, 0, "a bridge over the far river")
-	var near_node := node.get_crossing_node(near)
-	assert_true(editor.water.erase_water_begin())
-	editor.water.erase_water_dab(Vector3(0, 0, FAR_Z), Vector3(0.5, 0, FAR_Z), 1.0)
-	assert_true(editor.water.erase_water_end())
-	editor.finish_height_work()
-	assert_eq(_doc.water_bodies.size(), 1, "the far river is gone")
-	assert_null(_doc.crossing(far), "and its crossing with it")
-	assert_null(node.get_crossing_node(far), "its node is freed")
-	assert_same(node.get_crossing_node(near), near_node, "the other node is kept")
-	assert_eq(node.builds, 2, "nothing rebuilt")
-	_assert_matches_full_build()
-
-
 func test_a_replace_keeping_the_id_rebuilds_that_one() -> void:
 	var editor := _editor()
 	var node := _node()

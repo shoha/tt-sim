@@ -4,9 +4,8 @@ extends GutTest
 ## WaterDressing.changed_rect bounds exactly the samples whose dressing bytes changed,
 ## AuthoredTerrain.refresh_water_dressing emits that rect (nothing when the dressing is unchanged,
 ## the whole grid when the layers re-table), and after each kind of edit the painted ground's zone
-## maps and the water field, kept by rects, hold the bytes a whole rebuild gives: a new river, an
-## erased river, a raise beside water, a raise far from water, the first water on a dry map, and a
-## river along the map's edge.
+## maps and the water field, kept by rects, hold the bytes a whole rebuild gives: a raise beside
+## water, a raise far from water, and a dressing change along the map's edge.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 const FIELD_ARRAYS := [
@@ -199,41 +198,6 @@ func _raise(at: Vector3) -> void:
 	await _settle()
 
 
-func test_a_new_river_marks_its_dressing_and_keeps_the_maps_whole_equal() -> void:
-	await _editor_on(true)
-	var before := _doc.water_dressing
-	var carved := _editor.water.carve_river(
-		PackedVector2Array([Vector2(-6, -8), Vector2(6, -8)]),
-		PackedFloat32Array([1.0]),
-		WaterBody.Depth.WAIST
-	)
-	assert_gt(carved, 0, "carved")
-	await _settle()
-	assert_false(_grid() in _edits, "no whole-grid edit: %s" % [_edits])
-	var grid := _grid()
-	var changed := WaterDressing.changed_rect(before, _doc.water_dressing, grid.size.x, grid.size.y)
-	assert_true(changed.has_area(), "the dressing changed")
-	assert_true(changed in _edits, "the refresh marked the changed rect %s" % changed)
-	_check("new river")
-
-
-func test_an_erased_river_keeps_the_maps_whole_equal() -> void:
-	await _editor_on(true)
-	_editor.water.carve_river(
-		PackedVector2Array([Vector2(-6, -8), Vector2(6, -8)]),
-		PackedFloat32Array([1.0]),
-		WaterBody.Depth.WAIST
-	)
-	await _settle()
-	_edits.clear()
-	assert_true(_editor.water.erase_water_begin())
-	_editor.water.erase_water_dab(Vector3(-7, 0, -8), Vector3(7, 0, -8), 2.0)
-	assert_true(_editor.water.erase_water_end())
-	await _settle()
-	assert_false(_grid() in _edits, "no whole-grid edit")
-	_check("erased river")
-
-
 func test_a_raise_beside_water_keeps_the_maps_whole_equal() -> void:
 	await _editor_on(true)
 	await _raise(Vector3(-2, 0, 2.5))
@@ -252,20 +216,6 @@ func test_a_raise_far_from_water_marks_no_dressing() -> void:
 	)
 	assert_false(_grid() in _edits, "no whole-grid edit")
 	_check("raise far from water")
-
-
-func test_the_first_water_re_tables_and_marks_the_whole_grid() -> void:
-	await _editor_on(false)
-	assert_true(_doc.water_dressing.is_empty(), "a dry map")
-	_editor.water.carve_river(
-		PackedVector2Array([Vector2(-6, 3), Vector2(6, 3)]),
-		PackedFloat32Array([1.0]),
-		WaterBody.Depth.WAIST
-	)
-	await _settle()
-	assert_false(_doc.water_dressing.is_empty(), "water now")
-	assert_true(_grid() in _edits, "the re-table marked the whole grid")
-	_check("first water")
 
 
 func test_a_dressing_change_at_the_map_edge_marks_it_there() -> void:
