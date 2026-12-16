@@ -29,7 +29,10 @@ import geom  # noqa: E402
 
 LAYER_CLEARANCE = 0.002  # meters per layer number (Herosmith: max(o.z, 0.002 * layer))
 FAMILY_ROUNDS = 10
-BUMP_RINGS = 6  # how far a correction spreads over the garment (rings of its vertices)
+BUMP_RINGS = 6  # how far a correction spreads over the garment (rings of its vertices)...
+# ...at this median edge or coarser; on finer cloth the passes grow with the square of the ratio (a
+# Laplacian pass spreads as the square root of its count times the edge), so a bump covers the same meters
+BUMP_EDGE = 0.045
 SMOOTH_PASSES = 8  # the runtime's smooth_passes
 # The edge fit's hold on the blended shape (cd.fit_edges; exported as fit_mu, the runtime's): small, so the
 # edges' own maps decide the shape where the blend folds it (2026-12-13: 0.003 unfolds every family; 0.01
@@ -332,6 +335,12 @@ def edge_lengths(P, F):
     return np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1)
 
 
+def bump_rings(P, F) -> int:
+    """The smoothing passes a correction's bump takes on this cloth (BUMP_RINGS, BUMP_EDGE)."""
+    h = float(np.median(edge_lengths(P, F)))
+    return max(BUMP_RINGS, int(round(BUMP_RINGS * (BUMP_EDGE / max(h, 1e-6)) ** 2)))
+
+
 # The garment's density: its target edge, and no new edge past the longest. Cloth resolves the skin it
 # follows (BASE_TARGET and BASE_MAX times the base's median edge), and never coarser than TARGET_EDGE and
 # MAX_EDGE (meters: those multiples of the scripted base's median edge, 0.0223 m, written out so its
@@ -340,6 +349,10 @@ def edge_lengths(P, F):
 # scripted base), and the skin showed through their chords on the heavier families even at rest (Hulking
 # 179 cm2, QA budget 170; 18 figure poses over outside the robe, none now). The absolute ones alone made a
 # 9168-vertex base's cloth coarser than its skin (pokes to 125 cm2 where the base-relative ones leave none).
+# and where the cloth curves tightly, edges no longer than keep their sag inside the source's curve to this
+# share of the garment's clearance (convert.decimate_iso's sag): a chord sinks no deeper than the gap the
+# cloth keeps off the skin, so it cannot cut the limb it wraps
+SAG_SHARE = 1.0
 BASE_TARGET = 2.0
 BASE_MAX = 3.5
 TARGET_EDGE = 0.044628829749157564
@@ -352,7 +365,7 @@ def garment_edges(Vb: np.ndarray, Fb: np.ndarray) -> tuple:
     return min(TARGET_EDGE, BASE_TARGET * med), min(MAX_EDGE, BASE_MAX * med)
 
 
-def _envelope(tri, bary, off, Fb, families, L, deficits, neutral=None, corr=None):
+def _envelope(tri, bary, off, Fb, families, L, deficits, neutral=None, corr=None, rings=BUMP_RINGS):
     """The family envelope: raise each vertex's normal offset (its binding's off z) until no family's
     deficits(points, family base vertices, faces) ask for more, each family's points carrying its
     corrective in `corr` (family name -> offsets) when it has one. With `neutral` (the neutral base's
@@ -419,7 +432,7 @@ def _envelope(tri, bary, off, Fb, families, L, deficits, neutral=None, corr=None
         # two smoothing passes on a coarse garment, left spikes at a collar or a cuff
         held = need > 0
         sm = need
-        for _ in range(BUMP_RINGS):
+        for _ in range(rings):
             sm = np.where(held, need, L(sm[:, None])[:, 0])
         off[:, 2] += sm
         risen += sm
@@ -524,7 +537,7 @@ def self_crossings(P, F) -> list:
     return out
 
 
-def _corrective(tri, bary, off, Fb, Vf, L, deficits, init=None):
+def _corrective(tri, bary, off, Fb, Vf, L, deficits, init=None, rings=BUMP_RINGS):
     """One family's corrective: offsets added to the shared ones (in the binding's frame, so they move
     with the pose) that clear what the shared envelope leaves on this family. Each family is solved on its
     own, so the moves need not agree between families (the shared envelope's conflicts: a collar bound to
@@ -543,7 +556,7 @@ def _corrective(tri, bary, off, Fb, Vf, L, deficits, init=None):
         local = np.einsum('nba,nb->na', cd.tri_frames(Vf, Fb)[tri], d)
         held = (mag > 0)[:, None]
         sm = local
-        for _ in range(BUMP_RINGS):
+        for _ in range(rings):
             sm = np.where(held, local, L(sm))
         corr += sm
     return corr, left
@@ -706,7 +719,7 @@ def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print
     P, _, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)
     n_src = len(Fg)
     target, longest = garment_edges(Vb, Fb)
-    P, Fg = convert.decimate_iso(P, Fg, target, longest)
+    P, Fg = convert.decimate_iso(P, Fg, target, longest, sag=cmin * SAG_SHARE)
     log(f'  simplified {n_src} -> {len(Fg)} triangles (target edge {target:.3f} m)')
     for _ in range(3):
         P, before, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)
@@ -796,10 +809,12 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
         shown[Fb[~hid_f, k]] = True
     hid_v = ~shown
     L = geom.laplacian(Fg, len(P), 0.6)
+    rings = bump_rings(P, Fg)
     tri, bary, off, report = _envelope(
         bd.tri, bd.bary, bd.off, Fb, families, L,
         lambda Pf, Vf, faces: _deficits(Pf, Fg, Vf, Fb, cmin, hidden_face=hid_f, hidden_vert=hid_v, faces=faces),
-        neutral=None)  # rebinding tried 2026-12-12: neighbors then cut the skin (smock Hulking 2 -> 21)
+        # rebinding tried 2026-12-12: neighbors then cut the skin (smock Hulking 2 -> 21)
+        neutral=None, rings=rings)
     bd.tri, bd.bary = tri, bary
     corr = {}
     left = {}
@@ -811,7 +826,7 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
         c, left[name] = _corrective(
             tri, bary, off, Fb, Vf, L,
             lambda Pf, V, faces: _deficits(Pf, Fg, V, Fb, cmin, hidden_face=hid_f, hidden_vert=hid_v),
-            init=init)
+            init=init, rings=rings)
         corr[name] = c
     report['corrected'] = left
     Pn = _evaluate(Vb, Fb, bd.tri, bd.bary, off)

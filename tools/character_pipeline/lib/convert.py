@@ -94,14 +94,26 @@ def _count(stats, k):
 
 
 REF_COS = 0.0  # a changed face may turn at most this far (cosine) from the source normals at its corners
+# The sag bound's floor on the source's radius of curvature (meters): across a crease (a hem folded back,
+# normals turned 90 degrees or more over one short edge) the radius reads as millimeters, which would keep
+# every source vertex along it.
+SAG_MIN_RADIUS = 0.015
+SAG_SMOOTH = 12  # smoothing passes for the curve's normals (geom.proxy_normals)
 
 
-def decimate_iso(P, F, target: float, max_edge: float, passes: int = 60, stats=None):
+def decimate_iso(P, F, target: float, max_edge: float, passes: int = 60, stats=None, sag: float = 0.0):
     """Isotropic simplification to a target edge length: collapse edges shorter than `target` to their
     midpoint, in independent batches, unless the collapse would make an edge longer than `max_edge`, fold a
     face (normal turned past ~70 degrees), break the link condition (non-manifold) or move an open edge's
     vertex off it. Unlike collapse decimation to a ratio, no long sliver survives, so cloth cannot cut
-    chords through a limb, and the density follows the target rather than the source. Returns (P, F)."""
+    chords through a limb, and the density follows the target rather than the source. Returns (P, F).
+
+    `sag` (meters) bounds how far an edge may cut inside the source's curve: an edge c long across cloth
+    curving with radius R sags c^2 / 8R, so where the source curves tightly (a sleeve's end round a wrist)
+    no collapse makes an edge longer than sqrt(8 R sag) there, R from the angle between the normals of a
+    smoothed copy along each source edge. Without it a tunic's cuff, 28 cm round, was simplified to about
+    seven edges up to 6.8 cm long that cut through the forearm, and clearing the skin from them blew the
+    cuff out to 13 cm off the forearm's axis (2026-12-16)."""
     import bmesh
     bm = bmesh.new()
     vs = [bm.verts.new(tuple(p)) for p in P]
@@ -119,6 +131,19 @@ def decimate_iso(P, F, target: float, max_edge: float, passes: int = 60, stats=N
     refn = np.array([v.normal[:] for v in bm.verts])
     for i, v in enumerate(bm.verts):
         v[ref] = i
+    # per source vertex, the longest edge its curvature allows (the sag bound), carried through merges as
+    # the smaller of the two
+    capv = np.full(len(refn), np.inf)
+    if sag > 0:
+        # the curve of the garment's shape, not of its wrinkles: normals of a smoothed copy
+        sn = geom.proxy_normals(np.asarray(P, float), np.asarray(F), passes=SAG_SMOOTH)
+        for e in bm.edges:
+            a, b = e.verts
+            ang = float(np.arccos(np.clip(np.dot(sn[a[ref]], sn[b[ref]]), -1.0, 1.0)))
+            if ang > 1e-3:
+                c = float(np.sqrt(8.0 * max(e.calc_length() / ang, SAG_MIN_RADIUS) * sag))
+                capv[a[ref]] = min(capv[a[ref]], c)
+                capv[b[ref]] = min(capv[b[ref]], c)
     for _ in range(passes):
         edges = sorted((e for e in bm.edges if e.calc_length() < target), key=lambda e: e.calc_length())
         used = set()
@@ -140,7 +165,8 @@ def decimate_iso(P, F, target: float, max_edge: float, passes: int = 60, stats=N
             # the cap stops a collapse making an edge longer than both the cap and the longest edge
             # already there (anisotropic source panels start with long edges of their own)
             had = max(le.calc_length() for v in (a, b) for le in v.link_edges)
-            if any((x.co - pos).length > max(max_edge, had) for x in (na | nb) - {a, b}):
+            lim = min(max_edge, capv[a[ref]], capv[b[ref]])
+            if any((x.co - pos).length > max(min(lim, capv[x[ref]]), had) for x in (na | nb) - {a, b}):
                 _count(stats, 'max edge')
                 continue
             # two sheets (a boot's outer wall and its lining) meet at a rim with opposed source
@@ -171,6 +197,7 @@ def decimate_iso(P, F, target: float, max_edge: float, passes: int = 60, stats=N
             m = refn[a[ref]] + refn[b[ref]]
             m = m / (np.linalg.norm(m) + 1e-12)
             refn[a[ref]] = refn[b[ref]] = m
+            capv[a[ref]] = capv[b[ref]] = min(capv[a[ref]], capv[b[ref]])
             bmesh.ops.pointmerge(bm, verts=[a, b], merge_co=pos)
         bm.normal_update()
     bmesh.ops.triangulate(bm, faces=bm.faces[:])

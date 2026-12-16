@@ -300,7 +300,7 @@ tool, not kept; the method is all it took. What came out:
   - The result is fins from the flared rim down to one vertex on the wrist. Their faces pass the arm
     on opposite sides, so the per-family pushes that follow have nothing that can settle.
 
-  Two fixes tried (kept in no commit):
+  Fixes tried (the sag bound and distance spread are on branch `cuff`, not main):
   - Least-move weighting (corner k moved by w_k / |w|^2 of the lift), in both `push_over` and the
     chord rule of `_deficits`: the rim still ends 12.7 cm out.
   - A sag bound in `decimate_iso`. No collapse may make an edge longer than sqrt(8 R s) where the
@@ -310,8 +310,22 @@ tool, not kept; the method is all it took. What came out:
     - It costs 1.5-3 times the triangles (the tunic 1366 -> 2473, the robe 4852 -> 7436).
     - It puts the robe's hem through the feet and calves even at rest: scripted base 1 -> 3 poses
       over, 352 -> 1949 cm2 of pokes; on the file base, 518 -> 1734 cm2.
-    - The robe's cause is not traced. One suspect: the per-family corrective spreads over
-      BUMP_RINGS rings of vertices, so a denser garment gets a narrower correction in meters.
+  - With it, each correction's bump spread over a fixed distance rather than BUMP_RINGS rings
+    (`bump_rings`: the passes grow with the square of BUMP_EDGE over the median edge, as a
+    Laplacian spreads as the square root of its passes). Figure poses over budget, summed over
+    the four bases, go from 22 to 8:
+
+    | Base | Before | Sag bound and spread | Robe pokes, before -> after (cm2) |
+    |---|---|---|---|
+    | Scripted | 1 | 3 (robe 2, Stout viking 94) | 352 -> 1192 |
+    | File | 6 | 3 | 518 -> 1571 |
+    | Normal fingers | 3 | 2 | 426 -> 1248 |
+    | Close-set fingers | 12 | 0 | 553 -> 1145 |
+
+    The robe's added pokes are not skin: they are robe vertices under the boots it is worn over
+    (calves and feet, even at rest on Neutral). The same distance rule in `lift_over` (the
+    robe's rise over the boots) does not help: 8 -> 11 over budget. Why the denser robe sinks
+    into the denser boots is not traced.
 
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
