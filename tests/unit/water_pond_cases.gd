@@ -4,11 +4,10 @@ extends RefCounted
 ## GUT only collects test_*.gd). Preload it as a const.
 ##
 ## The cases are the ones the river conditioner could not meet because the pond came second: the
-## streams are drawn first (planned and carved as the editor does, WaterEdit.plan_river), then the
-## pond is dug the way the editor digs it, by running WaterEditor.compute() on a snapshot of the
-## document (the very function the Water tool's worker runs), with or without conditioning.
-## make(name, on) returns {"doc", "out" (the compute's output: "level", "extra", "hints", "joined"),
-## "mask" (the pond mask as painted)}.
+## streams are drawn first (planned and carved with WaterEdit.plan_river), then the pond is dug
+## on a snapshot of the document with the pond planners (water_fixtures.gd pond()), with or
+## without conditioning. make(name, on) returns {"doc", "out" (the dig's output: "level",
+## "extra", "hints", "joined"), "mask" (the pond mask as painted)}.
 
 const Cases := preload("res://tests/unit/water_condition_cases.gd")
 const Multi := preload("res://tests/unit/water_multi_cases.gd")
@@ -26,8 +25,8 @@ const NAMES: Array[String] = [
 
 
 ## Digs the pond of `center` and `radius` (or the rectangle `box` when it has an area) into `doc`
-## through WaterEditor.compute(), conditioned or not. Returns {"doc" (the document after the
-## edit), "out", "mask" (the painted mask), "id", "rim_level"}.
+## with the pond planners (water_fixtures.gd pond()), conditioned or not. Returns {"doc" (the
+## document after the edit), "out", "mask" (the painted mask), "id", "rim_level"}.
 static func dig(
 	doc: MapDocument,
 	center: Vector2,
@@ -53,9 +52,7 @@ static func dig(
 	# a stream takes the stream's level instead of its carved bed's or its eased bank's.
 	var water := WaterGeometry.levels(snapshot) if on else PackedFloat32Array()
 	var rim := WaterGeometry.pond_rim_level(snapshot, id, PackedByteArray(), -INF, water)
-	var out := {}
-	var spec := {"kind": "pond", "id": id, "depth": depth, "condition": on}
-	WaterEditor.compute(snapshot, spec, out)
+	var out := Fixtures.pond(snapshot, id, depth, on)
 	return {"doc": snapshot, "out": out, "mask": mask, "id": id, "rim_level": rim}
 
 

@@ -311,6 +311,12 @@ func _build_level() -> String:
 				density[doc.sample_index(x, z)] = 200
 	doc.biome_slots = slots
 	doc.biome_density = density
+	# The river, planned and carved into the document before the map is built (a map without a
+	# terrain section takes no Water edits).
+	var fixtures: GDScript = load("res://tests/unit/water_fixtures.gd")
+	var river: Array = fixtures.river(doc, RIVER[0], RIVER[-1], 1.4, WaterBody.Depth.WAIST)
+	if river.is_empty():
+		return "the river was not carved"
 	var loader := MapSourceLoader.new(get_tree())
 	loader.separate_props = true
 	var root := await loader.build_async("", doc)
@@ -321,9 +327,9 @@ func _build_level() -> String:
 	scatter.attach_document(doc)
 	var e := AuthoringEditor.create(doc, root, AuthoringHistory.new())
 	e.scatter.request_region(Rect2(-doc.extent_m() * 0.5, doc.extent_m()))
-	var widths := PackedFloat32Array([1.4])
-	if e.water.carve_river(PackedVector2Array(RIVER), widths, WaterBody.Depth.WAIST) <= 0:
-		return "the river was not carved"
+	# The river's wet dressing and surface, as an opened map with water has them.
+	e.water.refresh()
+	e.finish_height_work()
 	if e.crossings.place(Crossing.Kind.PLANK, Vector3(5, 0, 0), Vector3(13, 0, 0)) <= 0:
 		return "the bridge was not placed"
 	e.finish_height_work()

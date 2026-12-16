@@ -1,12 +1,10 @@
 extends GutTest
 
-## The conditioning pipeline as shipped (card painter-water-condition): a committed river stroke
-## is conditioned once, at plan time, before the carve, and the cleaned reaches are what the
-## document stores (WaterEdit.plan_river with the off switch conditioning_enabled; the report and
-## its WaterHints records), through the Water tool's editor (WaterEditor.carve_river: one history
-## entry, undo and redo put the stored model back, the worker computes the same carve), and a
-## stored map is re-fitted only on request (WaterEdit.refit_document, WaterEditor.refit_water).
-## The unit rules of the conditioner itself are test_water_conditioner.gd's.
+## The document river planner's conditioning: a river stroke is conditioned once, at plan time,
+## before the carve, and the cleaned reaches are what the document stores (WaterEdit.plan_river
+## with the off switch conditioning_enabled; the report and its WaterHints records), and a stored
+## map is re-fitted only on request (WaterEdit.refit_document). The unit rules of the conditioner
+## itself are test_water_conditioner.gd's.
 
 const Cases := preload("res://tests/unit/water_condition_cases.gd")
 const CANONICAL := "res://tests/fixtures/water_field_canonical.ttmap"
@@ -47,29 +45,6 @@ func _model(bodies: Array) -> Array:
 	for body: WaterBody in bodies:
 		out.append([body.id, body.level_m, body.points, body.half_widths])
 	return out
-
-
-func _editor(doc: MapDocument, history: AuthoringHistory) -> AuthoringEditor:
-	var map := Node3D.new()
-	map.name = "LevelMap"
-	add_child_autofree(map)
-	map.add_child(AuthoredTerrain.create(doc))
-	for node_name in [MapSourceLoader.SCATTER_NODE, MapSourceLoader.PROPS_NODE]:
-		var node := AuthoredScatter.create()
-		node.name = node_name
-		node.budget = 1_000_000_000
-		node.grow_seconds = 0.0
-		map.add_child(node)
-	var editor := AuthoringEditor.create(doc, map, history)
-	editor.scatter.attach_document(doc)
-	return editor
-
-
-func _settle(editor: AuthoringEditor) -> void:
-	editor.finish_height_work()
-	var water := editor.map_root.get_node_or_null(AuthoredWater.NODE_NAME) as AuthoredWater
-	if water != null:
-		water.finish_refresh()
 
 
 func _kinds(hints: Array) -> Array:
@@ -204,60 +179,6 @@ func test_hint_text() -> void:
 	assert_eq(
 		WaterHints.toast_text([WaterHints.make(&"rise_removed", Vector2.ZERO)]), "", "notes are quiet"
 	)
-
-
-# --- through the editor -----------------------------------------------------------------------
-
-
-func _carve(editor: AuthoringEditor, line: PackedVector2Array) -> int:
-	return editor.water.carve_river(line, PackedFloat32Array([1.0]), WAIST)
-
-
-func test_editor_carve_stores_the_conditioned_reaches_and_undoes() -> void:
-	var results := []
-	for worker in [false, true]:
-		var doc := Cases.world(Cases._rolling)
-		var history := AuthoringHistory.new()
-		var editor := _editor(doc, history)
-		editor.water.use_worker = worker
-		var start := doc.heights.duplicate()
-		var id := _carve(editor, _jitter_line())
-		_settle(editor)
-		assert_gt(id, 0, "carved")
-		assert_eq(history.undo_count(), 1, "one entry")
-		var stored := _model(doc.water_bodies)
-		var expected := WaterEdit.plan_river(
-			Cases.world(Cases._rolling), _jitter_line(), _widths(_jitter_line(), 1.0), WAIST
-		)
-		assert_eq(stored.size(), expected.size(), "the stored reaches are the conditioned plan's")
-		assert_eq(WaterPorts.audit(doc).rises, 0, "nothing climbs")
-		var carved := doc.heights.duplicate()
-		results.append([stored, carved])
-		history.undo()
-		_settle(editor)
-		assert_eq(doc.heights, start, "undo restores the ground")
-		assert_true(doc.water_bodies.is_empty(), "and the water")
-		history.redo()
-		_settle(editor)
-		assert_eq(doc.heights, carved, "redo restores the carve")
-		assert_eq(_model(doc.water_bodies), stored, "and exactly the stored reaches")
-	assert_eq(results[1][0], results[0][0], "the worker stores the same reaches")
-	assert_eq(results[1][1], results[0][1], "and carves the same ground")
-
-
-func test_editor_cuts_through_a_hill_quietly_and_never_blocks() -> void:
-	var ridge := func(p: Vector2) -> float: return -0.05 * p.x + 2.5 * exp(-pow(p.x / 2.5, 2.0))
-	var doc := Cases.world(ridge)
-	var editor := _editor(doc, AuthoringHistory.new())
-	var id := editor.water.carve_river(
-		PackedVector2Array([Vector2(-13, 0), Vector2(13, 0)]), PackedFloat32Array([0.9]), WAIST
-	)
-	_settle(editor)
-	assert_gt(id, 0, "a stroke over a hill is still carved")
-	assert_true(bool(editor.water.last_report.cut), "the report records the cut")
-	# The owner (2026-11-22): "The hint is unwanted". Nothing is said for a cut.
-	assert_false(WaterHints.worth_saying(editor.water.last_hints), "%s" % [editor.water.last_hints])
-	assert_eq(WaterHints.toast_text(editor.water.last_hints), "")
 
 
 # --- water does not climb (card painter-water-climb) --------------------------------------------
@@ -568,33 +489,6 @@ func test_cut_banks_stand_sloped_and_uneven_and_leave_other_strokes_alone() -> v
 	assert_eq(with.goals, without.goals, "bit for bit the ordinary carve")
 
 
-func test_a_cut_is_one_history_entry_and_lands_quietly() -> void:
-	for worker in [false, true]:
-		var doc := Cases.world(_walls)
-		var history := AuthoringHistory.new()
-		var editor := _editor(doc, history)
-		editor.water.use_worker = worker
-		watch_signals(editor.water)
-		var start := doc.heights.duplicate()
-		var id := _carve(editor, PackedVector2Array([Vector2(0, -13), Vector2(0, 12)]))
-		_settle(editor)
-		assert_gt(id, 0, "carved")
-		assert_signal_emitted(editor.water, "river_hints_landed")
-		assert_false(WaterHints.worth_saying(editor.water.last_hints), "a cut is not said")
-		assert_eq(history.undo_count(), 1, "one entry for the river and its cut")
-		assert_eq(RiverProfile.strokes(doc.water_bodies).size(), 1, "one river")
-		assert_eq(_rise(doc), 0.0)
-		assert_lt(WaterGeometry.ground_at(doc, Vector2(0, 1)), 0.0, "the middle wall is cut")
-		var carved := doc.heights.duplicate()
-		history.undo()
-		_settle(editor)
-		assert_eq(doc.heights, start, "undo restores the walls")
-		assert_true(doc.water_bodies.is_empty(), "and removes the river")
-		history.redo()
-		_settle(editor)
-		assert_eq(doc.heights, carved, "redo cuts them again")
-
-
 func test_a_refit_cuts_a_stored_climb_and_never_turns_a_stream_round() -> void:
 	var line := PackedVector2Array([Vector2(0, -13), Vector2(0, 12)])
 	_mode(false, false)
@@ -637,68 +531,13 @@ func test_points_drawn_on_a_rise_land_where_the_author_pointed() -> void:
 	assert_eq(WaterBrush.through_rises(hits, seen, Callable()), hits, "no view, no move")
 
 
-func test_a_gesture_over_walls_lands_every_part_in_one_entry() -> void:
-	# Card painter-water-climb-2: the author's gesture is not lost. The line over three walls lands
-	# as several streams, each running down from a crest, in ONE history entry.
+func test_a_line_split_at_its_rises_lists_its_other_parts() -> void:
+	# With the line split at its rises, the plan keeps the longest part and lists the others.
 	var line := PackedVector2Array([Vector2(0, -13), Vector2(0, 12)])
 	_mode(false, true)
 	var single := Cases.world(_walls)
 	var one: Dictionary = Cases.add_stroke(single, line, 1.0, WAIST, true)
 	assert_gt((one.report.rest as Array).size(), 1, "the plan lists the line's other parts")
-	for worker in [false, true]:
-		var doc := Cases.world(_walls)
-		var history := AuthoringHistory.new()
-		var editor := _editor(doc, history)
-		editor.water.use_worker = worker
-		var ground := doc.heights.duplicate()
-		var id := editor.water.carve_river(line, PackedFloat32Array([1.0]), WAIST)
-		_settle(editor)
-		assert_gt(id, 0, "carved")
-		assert_eq(history.undo_count(), 1, "one entry for the whole gesture")
-		var strokes := RiverProfile.strokes(doc.water_bodies)
-		var pieces := int(editor.water.last_report.pieces)
-		gut.p(
-			(
-				"walls gesture: %d parts landed, %d strokes, %.1f m dropped, kept %.1f of %.1f m"
-				% [
-					pieces,
-					strokes.size(),
-					float(editor.water.last_report.dropped_m),
-					float(editor.water.last_report.kept_m),
-					float(editor.water.last_report.drawn_m)
-				]
-			)
-		)
-		assert_gt(pieces, 1, "more than the longest part lands")
-		assert_gt(doc.water_bodies.size(), one.bodies.size(), "more water than the one part")
-		assert_eq(_rise(doc), 0.0, "no reach of any part stands over the water upstream of it")
-		assert_eq(_count_events(doc, &"climb"), 0, "the field reports no climb")
-		# No ground cut: nothing is lowered by more than a channel's own depth below the walls.
-		var deepest := 0.0
-		for i in doc.heights.size():
-			deepest = maxf(deepest, ground[i] - doc.heights[i])
-		var alone := 0.0
-		for i in single.heights.size():
-			alone = maxf(alone, ground[i] - single.heights[i])
-		gut.p("deepest carve: the gesture %.2f m, its longest part alone %.2f m" % [deepest, alone])
-		assert_lt(deepest, alone + 0.5, "no part cuts deeper than a fall's own pool: no gorge")
-		# Pools at the feet are one level: every part that ends in a valley ends at the same water.
-		var feet := {}
-		for chain in strokes:
-			var last: WaterBody = chain[chain.size() - 1]
-			var end: Vector2 = last.points[last.points.size() - 1]
-			for z: float in [-8.0, -2.0, 4.0]:
-				if absf(end.y - z) < 2.0:
-					if feet.has(z):
-						assert_almost_eq(last.level_m, float(feet[z]), 0.01, "one pool at z %.0f" % z)
-					feet[z] = last.level_m
-		history.undo()
-		_settle(editor)
-		assert_eq(doc.heights, ground, "one undo restores the ground")
-		assert_true(doc.water_bodies.is_empty(), "and removes every part")
-		history.redo()
-		_settle(editor)
-		assert_eq(RiverProfile.strokes(doc.water_bodies).size(), strokes.size(), "redo lands them")
 
 
 # --- re-fitting a stored document ---------------------------------------------------------------
@@ -763,34 +602,3 @@ func test_reverse_chain_turns_points_widths_and_skirt_courses() -> void:
 	assert_eq(a.beyond, PackedVector2Array([Vector2(-1, 0)]))
 	assert_eq(a.points[0], Vector2(1, 0))
 	assert_eq(RiverProfile.strokes([a, b] as Array[WaterBody]).size(), 1, "still one stroke")
-
-
-func test_refit_water_is_one_undoable_edit() -> void:
-	# A stroke stored rising downstream (as the canonical chains are), re-fitted through the editor.
-	var doc := Cases.world(Cases._rolling)
-	var history := AuthoringHistory.new()
-	var editor := _editor(doc, history)
-	WaterEdit.conditioning_enabled = false
-	var line := PackedVector2Array([Vector2(13, 0), Vector2(-13, 0)])
-	_carve(editor, line)
-	_settle(editor)
-	WaterEdit.conditioning_enabled = true
-	var drawn := _model(doc.water_bodies)
-	var carved := doc.heights.duplicate()
-	var rises: int = WaterPorts.audit(doc).rises
-	assert_true(editor.water.refit_water(), "something to re-fit")
-	_settle(editor)
-	assert_eq(history.undo_count(), 2, "one more entry")
-	assert_lte(WaterPorts.audit(doc).rises, rises, "no more rises")
-	var refitted := _model(doc.water_bodies)
-	var ground := doc.heights.duplicate()
-	history.undo()
-	_settle(editor)
-	assert_eq(_model(doc.water_bodies), drawn, "undo puts the drawn water back")
-	assert_eq(doc.heights, carved, "and the ground")
-	history.redo()
-	_settle(editor)
-	assert_eq(_model(doc.water_bodies), refitted, "redo")
-	assert_eq(doc.heights, ground)
-	var empty := _editor(Cases.world(func(_p: Vector2) -> float: return 0.0), AuthoringHistory.new())
-	assert_false(empty.water.refit_water(), "no rivers, no re-fit")

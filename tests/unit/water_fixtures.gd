@@ -1,10 +1,11 @@
 extends RefCounted
 
 ## Shared ground-building helpers for the water tests (test_water_carve.gd,
-## test_water_falls.gd, test_water_tool.gd; not a test file itself: GUT only collects
-## test_*.gd). Preload it as a const. The shapes are built with the project's own tools (the
-## tier profile through HeightStroke) or as plain functions of the map XZ, and the carve is
-## applied as the editor applies it (min with the ground).
+## test_water_falls.gd, test_water_tool.gd, the pond and corpus cases; not a test file itself:
+## GUT only collects test_*.gd). Preload it as a const. The shapes are built with the project's
+## own tools (the tier profile through HeightStroke) or as plain functions of the map XZ, the
+## carve is applied as the editor applies it (min with the ground), and rivers and ponds are
+## planned with the document water planners (WaterEdit, WaterPondFit, WaterCarve).
 
 
 ## Heights set by `shape_of` (Callable(Vector2 map XZ) -> float) at every sample of `doc`.
@@ -41,7 +42,9 @@ static func ramp(doc: MapDocument, along: Vector2 = Vector2.RIGHT) -> void:
 
 
 ## A straight river from `from` to `to` (one half-width `half`, depth class `depth`) planned
-## and carved into `doc` as the editor does, and set as its water: the stroke's reaches.
+## and carved into `doc` with the document river planner, and set as its water: the stroke's
+## reaches. A line drawn past the map edge keeps the part on the map, and the points past it
+## become the river's course into the skirt (RiverExits).
 static func river(
 	doc: MapDocument,
 	from: Vector2,
@@ -50,9 +53,29 @@ static func river(
 	depth: WaterBody.Depth = WaterBody.Depth.WAIST
 ) -> Array[WaterBody]:
 	var start := doc.heights.duplicate()
-	var bodies := WaterEdit.plan_river(
-		doc, PackedVector2Array([from, to]), PackedFloat32Array([half, half]), depth
+	# A line on the map is its two ends; one past the edge is sampled every half meter, as a drawn
+	# line is, so the split falls at the edge.
+	var half_extent := doc.extent_m() * 0.5
+	var on_map := func(p: Vector2) -> bool:
+		return absf(p.x) < half_extent.x and absf(p.y) < half_extent.y
+	var count := 2
+	if not (on_map.call(from) and on_map.call(to)):
+		count = maxi(2, ceili(from.distance_to(to) / 0.5) + 1)
+	var line := PackedVector2Array()
+	var widths := PackedFloat32Array()
+	for i in count:
+		line.append(from.lerp(to, float(i) / float(count - 1)))
+		widths.append(half)
+	var split := RiverExits.split_line(
+		line,
+		widths,
+		half_extent,
+		AuthoredTerrain.skirt_width_m()
 	)
+	var bodies := WaterEdit.plan_river(doc, split.inside, split.widths, depth)
+	if bodies.is_empty():
+		return bodies
+	RiverExits.attach(bodies, split)
 	carve(doc, WaterCarve.river_goals(doc, bodies, start))
 	doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
 	return bodies
@@ -74,6 +97,59 @@ static func ramp_falls(
 ) -> Array[WaterBody]:
 	ramp(doc)
 	return river(doc, Vector2(-14, 0), Vector2(14, 0), half, depth)
+
+
+## Digs pond `id` of depth class `depth` into `snapshot` (a WaterEditor.snapshot_of copy whose
+## pond_mask already holds the pond's samples, consumed: it ends as the document after the dig)
+## with the document pond planners: the rim level (WaterGeometry.pond_rim_level; with
+## `conditioned`, a rim sample in a stream's water counts at the stream's level), the pond
+## conditioner (WaterPondFit: the level may meet a stream end below it, and stream ends beside the
+## pond are joined to it), and the basin (WaterCarve.pond_goals) lowered into the ground. Returns
+## {"level", "goals", "bodies", "hints", "dressing"} and, conditioned, the conditioner's "moved",
+## "undone", "guard" and "joined" (with whatever fit_level adds).
+static func pond(
+	snapshot: MapDocument, id: int, depth: WaterBody.Depth, conditioned: bool
+) -> Dictionary:
+	var out := {}
+	var water := WaterGeometry.levels(snapshot) if conditioned else PackedFloat32Array()
+	var level := WaterGeometry.pond_rim_level(snapshot, id, PackedByteArray(), -INF, water)
+	var body := WaterBody.pond(id, depth, level)
+	snapshot.water_bodies = _with_pond(snapshot, body)
+	var fit: GDScript = null
+	if conditioned:
+		fit = load(WaterEdit.POND_FIT_PATH)
+		var fitted: float = fit.fit_level(snapshot, body, out)
+		if fitted != level:
+			level = fitted
+			body = WaterBody.pond(id, depth, level)
+			snapshot.water_bodies = _with_pond(snapshot, body)
+	var goals := WaterCarve.pond_goals(snapshot, body, snapshot.heights)
+	out["level"] = level
+	WaterEditor.lower(snapshot, goals)
+	var hints: Array = []
+	if fit != null:
+		var joined: Dictionary = fit.join_ends(snapshot, body)
+		out["moved"] = joined.moved
+		out["undone"] = joined.get("undone", false)
+		out["guard"] = joined.get("guard", {})
+		hints = joined.hints
+		goals = fit.merge_goals(goals, joined.goals)
+		out["joined"] = joined.joined
+	out["goals"] = goals
+	out["bodies"] = snapshot.water_bodies
+	out["hints"] = hints
+	out["dressing"] = WaterDressing.refresh(snapshot)
+	return out
+
+
+## `doc`'s bodies with pond `body` in place of any body with its id.
+static func _with_pond(doc: MapDocument, body: WaterBody) -> Array[WaterBody]:
+	var bodies: Array[WaterBody] = []
+	for other in doc.water_bodies:
+		if other.id != body.id:
+			bodies.append(other)
+	bodies.append(body)
+	return bodies
 
 
 ## Applies WaterCarve goals to `doc` (min with the ground), as the editor does.
