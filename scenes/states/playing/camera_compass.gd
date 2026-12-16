@@ -148,7 +148,7 @@ func on_drawers_moved() -> void:
 ## The rect of the shown row the compass stands under (SHELF_GROUP), or an empty Rect2.
 func shelf_rect() -> Rect2:
 	var node := _shelf_node()
-	return node.call("compass_shelf") if node != null else Rect2()
+	return _shelf_rect_of(node) if node != null else Rect2()
 
 
 ## The rect a card beside the compass keeps out of, in canvas units: where the compass is placed,
@@ -192,16 +192,25 @@ func disc_at(point: Vector2) -> bool:
 	return _folds and point.distance_to(_dial_center()) <= FOLD_RADIUS
 
 
-## The shelf is found by group and asked for its rect by name: the play HUD and the authoring row
-## both join SHELF_GROUP but share no base class (only the HUD folds the compass).
+## The shelf is found by group and asked for its rect by class: the play HUD and the authoring row
+## both join SHELF_GROUP but share no base class (they extend Control and HBoxContainer; only the
+## HUD folds the compass).
 func _shelf_node() -> Node:
 	if not is_inside_tree():
 		return null
 	for node in get_tree().get_nodes_in_group(SHELF_GROUP):
-		var rect: Rect2 = node.call("compass_shelf")
-		if rect.has_area():
+		if _shelf_rect_of(node).has_area():
 			return node
 	return null
+
+
+## The rect `node`, a member of SHELF_GROUP, answers compass_shelf() with.
+func _shelf_rect_of(node: Node) -> Rect2:
+	if node is PlayHud:
+		return (node as PlayHud).compass_shelf()
+	if node is AuthoringActions:
+		return (node as AuthoringActions).compass_shelf()
+	return Rect2()
 
 
 func _set_folds(value: bool) -> void:

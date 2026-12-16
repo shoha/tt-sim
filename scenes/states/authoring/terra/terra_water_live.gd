@@ -123,7 +123,7 @@ var _drop_frames := -1
 ## True when the drop to come ends a release (the plants keep giving way until the finished scatter
 ## takes over, TerraBridgeLive.drop), false when it ends a canceled stroke.
 var _released := false
-var _joiner: Node = null
+var _joiner: Joiner = null
 
 
 func _init(terra: TerraEditor = null) -> void:
@@ -199,7 +199,7 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	if _joiner == null or not is_instance_valid(_joiner):
 		_joiner = Joiner.new()
 		_joiner.name = "WaterLiveJoiner"
-		_joiner.set("live", self)
+		_joiner.live = self
 		_joiner.process_priority = 900
 		(Engine.get_main_loop() as SceneTree).root.add_child(_joiner)
 	return true

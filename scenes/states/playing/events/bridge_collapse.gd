@@ -1,5 +1,5 @@
 class_name BridgeCollapse
-extends Node3D
+extends TerrainEffect
 
 ## A bridge collapsing (TerrainEvent.Kind.BRIDGE_COLLAPSE), played on one board. The crossing's
 ## own meshes are cut across the span into PIECE_M pieces (at most MAX_PIECES): each piece is

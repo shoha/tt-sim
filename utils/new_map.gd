@@ -144,8 +144,9 @@ static func create(
 	if prims == null and landform != StartingLandform.FLAT:
 		prims = NewMapBuild.landform_prims()
 	if prims != null:
-		# `prims` is LandformPrims (loaded by path): the recipe's shape as terrain primitives,
-		# derived before the cover is painted.
+		# `prims` is LandformPrims (loaded by path, called by name: naming it would load the
+		# terraform scripts at start-up): the recipe's shape as terrain primitives, derived before
+		# the cover is painted.
 		var shaped: Dictionary = prims.call("apply", landform, doc, seed_value, biome_id, root)
 		stage = shaped.get("stage", Vector2.ZERO)
 		glade = shaped.get("glade", {})

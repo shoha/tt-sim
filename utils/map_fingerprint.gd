@@ -380,6 +380,7 @@ static func _scatter(root: Node) -> Array:
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
+		# By method: AuthoredScatter and AuthoredFieldPlants both answer it, and neither is named here.
 		if node != root and node.has_method("rows_by_asset"):
 			var by_asset: Dictionary = node.call("rows_by_asset")
 			for asset_id in by_asset:

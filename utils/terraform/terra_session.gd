@@ -522,7 +522,7 @@ func _poll() -> void:
 		# settle, and what queued behind it starts the next.
 		if take_held():
 			if bridge != null:
-				bridge.call("land", true)
+				bridge.land(true)
 			derive_told(true)
 		set_process(_in_flight())
 		return

@@ -525,6 +525,7 @@ func refusal() -> String:
 ## True when the terrain core can make a new map's ground: its native library is built at this
 ## version (TerraCore.native_available).
 static func core_ready() -> bool:
+	# By name: TerraCore is loaded by path to keep the terraform scripts off the start-up graph.
 	var core: GDScript = load(TERRA_CORE)
 	return bool(core.call("native_available"))
 
