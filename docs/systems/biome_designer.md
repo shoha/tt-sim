@@ -113,10 +113,12 @@ the rules the code keeps. The library it edits: [library.md](library.md).
   ring is one slope, so the slope response, `slope_min_deg` and the rock gathering at a scree foot show as
   rings); a **ridge** in the north-east (cos squared across, up to about 45 degrees on its flanks, 3.4 m);
   a **path band** across the middle (the biome's first path surface, 2.4 m); a **river** along the south
-  with banks and the wet dressing (`StartingLandform.carve_river`; the bank and emergent habits, the wet
-  curve); and a flat **meadow** between them split into three painted **density zones** (full, half, a
-  fifth). Pure document work (a worker may build it); `NewMap.from_spec` builds it for a spec carrying
-  `proving_ground`. `layout(doc)` names every region in meters.
+  with banks and the wet dressing (a river primitive; the bank and emergent habits, the wet curve); and a
+  flat **meadow** between them split into three painted **density zones** (full, half, a fifth). The
+  ground is a terrain section built by `LandformPrims.shape` (the dome and ridge as sculpt rasters, the
+  path as paint, the channel as a river) and derived once, so the designer's ground and water are the
+  derive's; without the native library it stays a flat, dry, painted document. `NewMap.from_spec` builds
+  it for a spec carrying `proving_ground`. `layout(doc)` names every region in meters.
 - **Regeneration** (`ScatterRefresh.biome`): after `LibraryRegistry.serve_draft` lays the compile over the
   palette, `ScatterRegen.replace_biome` registers the new rules and returns the species an edit can
   change: the rules that changed or are new, and every species that READS one (`needs`: a relation's

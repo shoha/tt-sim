@@ -44,8 +44,9 @@
 - The document-editing branches behind `TerraEditor.active()` (`HeightStroke`,
   `SurfaceStroke` writes) are unreachable from a tool press; their code stays until it is removed.
 - New map needs the core: the New map card refuses Generate with `NewMapCard.NO_CORE` while the
-  library is missing. The biome designer's proving ground is still built
-  without a section (`ProvingGround.build`, `StartingLandform`) and edits no ground.
+  library is missing. Every new map and the biome designer's proving ground are built on
+  primitives and open with a terrain section (`LandformPrims.apply` and `shape`); the recipes
+  return their shape, river lines and crossing placers and write no heights or water.
 
 **Switches that stay**
 
@@ -109,7 +110,7 @@ a pond's level re-solves after Ctrl; Terrace, Soften and the graded Path are new
 | `utils/terraform/terra_core.gd` | `TerraCore`: `native_available()`, `NATIVE_VERSION`, the built-in kind ids, `grid_for(doc)`, `make_derive(doc)`, `load_rules()`, `native_missing_for_tests` (the test seam that simulates a missing library) |
 | `utils/terraform/terra_cache.gd` | `TerraCache`: the derived record (`terrain/derived.bin`, digests only): `make_record`, `prepare`, `derive_for`, `check`, `derive_and_check`, `encode` / `decode` |
 | `utils/terraform/terra_session.gd` | `TerraSession`, a Node: the core attached to a loaded map (see "The session") |
-| `utils/terraform/terra_bridge.gd` | `TerraBridge`: the session's derived ground and water written into `MapDocument.heights`, `water_bodies` and `pond_mask` (see "The bridge"); `seed_new_map` |
+| `utils/terraform/terra_bridge.gd` | `TerraBridge`: the session's derived ground and water written into `MapDocument.heights`, `water_bodies` and `pond_mask` (see "The bridge") |
 | `utils/terraform/landform_prims.gd` | `LandformPrims`: a new map's starting landform as primitives (switch on; "The bridge", "New maps") |
 | `utils/terraform/terra_water_bridge.gd` | `TerraWaterBridge`: `water_records()` and `falls()` as `WaterBody` reaches and ponds and the pond mask; the signature, the changed region |
 | `scenes/states/authoring/terra_editor.gd` | `TerraEditor` (`AuthoringEditor.terra`): gestures as history entries, the inverse builder, the shared landing, the tool routes and the peers' apply (see "The editor") |
@@ -684,11 +685,12 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
 - **HeightEditor hooks** for later cards: `begin_external` / `external_rect` / `end_external` (a
   stroke whose heights another writer puts in; returns the ground record instead of recording)
   and `apply_ground(rect, before, record, redo, spread)` (`apply_diff` without the heights diff).
-- **New maps** (`NewMapBuild`, switch on; card terraform-p2-landforms): the starting landform is
-  made of primitives. `LandformPrims.apply(kind, doc, seed, biome)` (`utils/terraform/landform_prims.gd`,
-  called by `NewMap.create` through the spec's `prims`, the script loaded by path) runs the recipe
-  first (`StartingLandform.apply`: every seeded draw, chance and painted surface is the switch-off
-  map's), then reads its shape from the recipe's `form` hints and its carved rivers, and adds: a
+- **New maps** (`NewMapBuild`): the starting landform is described once, as primitives.
+  `LandformPrims.apply(kind, doc, seed, biome)` (`utils/terraform/landform_prims.gd`, called by
+  `NewMap.create` through the spec's `prims` or `NewMapBuild.landform_prims()`, the script loaded
+  by path) runs the recipe (`StartingLandform.apply`, which writes no heights and plans or carves
+  no water: it returns its seeded draws as `form` hints, the river lines it draws, `rivers`,
+  resampled at `WaterEdit.RESAMPLE_M`, and its crossings as placers, `crossings`), and adds: a
   plane; Valley a negative ridge on the bent axis (profile 2, its value at the floor's edge the
   floor's mean depth), flatten level dabs along the floor toward its fall, a bluff as one tier-cut
   run along the bank (a narrow bench under the face where the recipe had the cosine slope), a dry
@@ -698,13 +700,16 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   recipe's noise); Lakeshore the plane raised by the rise with a negative hill about the lake, the
   lake a pond on the warped shore that goes round an islet hill by a slit; Gorge tier-cut dabs along
   the axis toward the floor's falling height; LandformGrowth's knolls as hills and tarns as ponds;
-  each river run as one river (its widest width, its depth class; an end inside the map reaches 1 m
-  on so it joins a lake or the river it meets). One synchronous derive_full, the heights and water
-  swapped in, the record made, then the recipe's crossings placed again on the derived water
-  (`place_crossing`, or an arch's `span_crossing` on its anchors). Checked at seeds 1234, 7 and 99
-  per landform (`test_landform_prims`): the report's features, stage, water and crossings match the
-  switch-off recipe. `TerraBridge.seed_new_map` (one plane) remains for a document without a section
-  after the build (the proving ground).
+  each drawn river line as one river (its width, its depth class; an end inside the map reaches 1 m
+  on so it joins a lake or the river it meets). On a map with room (`LandformGrowth.room`) the
+  recipe's primitives derive first and `LandformGrowth.grow` places its extras on that ground and
+  water (the knolls' and tarns' hints join the section). One synchronous derive_full, the heights,
+  surfaces and water swapped in, the record made, then the recipe's placers set its crossings on
+  the derived water (`place_crossing` where the course runs straightest over water, or an arch's
+  `span_crossing` on its anchors). `LandformPrims.shape(doc, form, rivers, extra)` builds any other
+  document the same way: the biome designer's proving ground (`ProvingGround.build`: its dome and
+  ridge as sculpt rasters, its path as paint, its channel as a river), so every new map, the
+  proving ground included, has a terrain section.
 - **Flat reaches.** River levels start from today's conditioner (`WaterConditioner.fit_levels`),
   scaled with the slope (card terraform-p2-reaches, `native/src/terra_stages.h`): the running
   minimum on the 5 cm lattice (`LEVEL_QUANTUM_M`); a sharp drop of `FALL_MIN` (0.75 m) within
