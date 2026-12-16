@@ -1239,7 +1239,13 @@ rects go to the editor's height queue.
   plaza presses, or a change of character behind a plaza, each build on the edit before
   (`test_settlement_quick_presses`). A new building takes its id when its add lands, so two lots
   laid before either lands are two buildings, and a building drag's release replaces that one
-  building in the list as it stands when it lands (`test_structure_quick_presses`). Off, the work is a river or pond computing on the Water tool's worker and landing over
+  building in the list as it stands when it lands (`test_structure_quick_presses`). A Bridge tool
+  release that waits queues the placement call, planned on the banks as they land; when they refuse
+  it, the brush's message and the tool's toast say why in the words an at-once refusal uses
+  (`BridgeBrush.finish`, `test_a_queued_bridge_refused_as_it_lands_says_why`). A Wall edit is not a
+  press: it changes the list at once, its pad is a gesture queued behind the work (`sync_walls`), and
+  the landing ahead refreshes the walls on its ground from the list as it stands (`WallEditor.follow`),
+  so a wall laid during a sculpt stands on the landed ground. Off, the work is a river or pond computing on the Water tool's worker and landing over
   frames (whose history entry is recorded only when it lands), a sculpt's spread ground and its rock
   keeping. An undo or redo waits behind waiting presses and behind the work itself, the switch on or
   off (`defer`; authoring and `PlayEvents`): a terrain gesture's undo or redo lands its ground
