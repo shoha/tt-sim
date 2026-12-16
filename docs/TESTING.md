@@ -89,6 +89,14 @@ painter-related process-wide state goes into `PainterStateReset` (both `classic(
 `test_painter_test_isolation.gd` proves the hook in a child GUT process;
 `gut_shards.gd --order=reverse|rotated` runs each shard's scripts in a hostile order.
 
+A test that changes a static restores it itself: save it in `before_all` or `before_each`, restore
+it in `after_all` or `after_each`. The state guard proves it for the statics only tests change
+(A/B paths, test hooks, caps, scratch roots), listed in `PainterStateReset.switches`: the pre-run
+hook remembers them before the first script, and a script that leaves one changed gets a
+`[state guard]` line naming the script and the switch, the switch is put back, and the post-run hook
+fails the run (the sharded runner prints the line with the failures). When a test starts setting a
+new such static, add one row to that list.
+
 ### The import step
 
 After a fresh clone or when new `class_name` scripts are added, run the import step first:

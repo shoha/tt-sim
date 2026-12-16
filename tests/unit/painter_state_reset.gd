@@ -29,12 +29,77 @@ extends RefCounted
 ## Not here: PainterWarmup (a no-op while headless, `available()`), PainterSurfaces and
 ## PainterScene (instances a level environment manager owns, freed with it), RenderingServer's
 ## global shader parameters (no test reads them back) and the settings statics a test pins and
-## restores itself (ShadowCascades.current and the like).
+## restores itself (ShadowCascades.current and the like), which production code also writes when
+## a test applies settings.
+##
+## The inventory above is what production code leaves behind as a side effect (any test that
+## applies a level environment sets most of it), so a script that leaves it is logged and reset,
+## not failed. SWITCHES below are different: statics that only a test changes (an A/B path, a test
+## hook, a cap or a scratch root), so a script that leaves one changed has a bug. The pre-run hook
+## remembers their values before the first script, and after each script it names every switch
+## left changed with the script that left it, puts it back, and the post-run hook fails the run
+## (tests/gut_pre_run.gd, tests/gut_post_run.gd).
 
 const CLASSIC_WATER := "res://shaders/water.gdshader"
 const CLASSIC_FALL := "res://shaders/waterfall.gdshader"
 ## FoliageLight.last_sun in a process that has published no sun.
 const LAST_SUN_FRESH := Vector4(0.0, 1.0, 0.0, 1.0)
+
+## The watched switches: [class, static property]. Add a row when a test starts setting a static
+## that production code never writes (one line); the test still restores it itself (save in
+## before_all or before_each, restore in after_all or after_each), and the guard only proves it did.
+## A static that production code also writes (a setting's `current`, UiMotion.user_reduce,
+## PainterFallLanding.pour_s, which a snapped fall's landing sets) does not belong here: a test that
+## drives that code would read as a leak.
+static var switches: Array = [
+	[WaterEdit, "conditioning_enabled"],
+	[WaterEdit, "cut_through"],
+	[WaterEdit, "plan_on_cut"],
+	[WaterEdit, "stop_at_rise"],
+	[WaterCarve, "cut_banks"],
+	[StructureGeometry, "textured"],
+	[WallGeometry, "textured"],
+	[VillageProps, "touchable"],
+	[StructureRecipes, "procgen_fallback"],
+	[StructureRecipes, "resolver"],
+	[ScatterNative, "force_gdscript"],
+	[ScatterNative, "force_gdscript_chunks"],
+	[ScatterNative, "force_gdscript_fields"],
+	[ScatterNative, "force_gdscript_wfield"],
+	[TerraCore, "switch_override"],
+	[TerraBridgeLive, "handover_cap_usec"],
+	[PainterWaterPack, "verify"],
+	[PainterLife, "clock_override"],
+	[DriverSliceClips, "fist_goal"],
+	[DriverSliceClips, "foot_ik"],
+	[DevFeatures, "avatars"],
+	[AssetThumbnails, "cap"],
+	[LibraryPartialThumbs, "byte_cap"],
+	[LibraryPartialThumbs, "library_cap"],
+	[LibraryImporter, "limits"],
+	[LibraryImporter, "incoming_override"],
+	[LibraryInstall, "make_dir_override"],
+	[LibraryInstall, "rename_override"],
+	[LibraryFromHost, "auto_delta_limit"],
+	[LibraryImportFlow, "serve_palette"],
+	[LibraryPaths, "extra_anchors"],
+	[LibraryRegistry, "official_root"],
+	[LibraryRegistry, "user_root"],
+	[LibraryRegistry, "settings_path"],
+	[SafeDelete, "max_entries"],
+	[SurfaceBake, "compressor"],
+	[SurfaceCache, "root"],
+	[SurfaceCache, "shipped_root"],
+	[HeightEditor, "snap_eps_m"],
+	[AvatarLibrary, "directory"],
+	[AuthoringAutosave, "directory"],
+	[UiPreferences, "settings_path"],
+	[ImportSources, "path"],
+	[LibraryPlays, "path"],
+]
+
+## Each switch's value when remember_switches() ran, by its label ("Class.property").
+static var _remembered: Dictionary = {}
 
 
 ## Every item of the inventory back to its fresh value. Idempotent and cheap (a few property
@@ -73,6 +138,58 @@ static func dirty() -> PackedStringArray:
 		SunShadowQuality.current() != int(ProjectSettings.get_setting(SunShadowQuality.SETTING))
 	)
 	return out
+
+
+## Records every switch's current value as the one each script must leave. The pre-run hook calls
+## it once, before the first script.
+static func remember_switches() -> void:
+	_remembered.clear()
+	for row: Array in switches:
+		_remembered[switch_label(row)] = _copy((row[0] as Object).get(row[1]))
+
+
+## "Class.property: remembered -> now" for each switch that differs from its remembered value;
+## empty when none does or nothing was remembered.
+static func changed_switches() -> PackedStringArray:
+	var out := PackedStringArray()
+	for row: Array in switches:
+		var label := switch_label(row)
+		if not _remembered.has(label):
+			continue
+		var now: Variant = (row[0] as Object).get(row[1])
+		if not _same(now, _remembered[label]):
+			out.append("%s: %s -> %s" % [label, str(_remembered[label]), str(now)])
+	return out
+
+
+## Puts every switch back to its remembered value.
+static func restore_switches() -> void:
+	for row: Array in switches:
+		var label := switch_label(row)
+		if _remembered.has(label):
+			(row[0] as Object).set(row[1], _copy(_remembered[label]))
+
+
+## "Class.property" for a row of `switches`.
+static func switch_label(row: Array) -> String:
+	var owner: Object = row[0]
+	var name := str(owner)
+	if owner is Script:
+		name = String((owner as Script).get_global_name())
+	return "%s.%s" % [name, row[1]]
+
+
+## A container is held by copy, so a test that edits it in place shows as a change.
+static func _copy(value: Variant) -> Variant:
+	if value is Array or value is Dictionary:
+		return value.duplicate(true)
+	return value
+
+
+static func _same(a: Variant, b: Variant) -> bool:
+	if typeof(a) != typeof(b):
+		return false
+	return a == b
 
 
 static func _note(out: PackedStringArray, name: String, is_dirty: bool) -> void:
