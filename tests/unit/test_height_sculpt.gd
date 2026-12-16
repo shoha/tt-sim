@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Sculpting the height grid: HeightBrush's pure operations, HeightStroke's
-## dabs, diffs, undo and cancel, the terrain's in-place vertex updates (checked against the
+## dabs and cancel, the terrain's in-place vertex updates (checked against the
 ## engine's own vertex encoding), the triangle-matched ground the scatter stands on, and
 ## GroundSnap moving plants and props with the ground.
 
@@ -119,24 +119,6 @@ func test_raise_dab_builds_a_soft_hill_and_reports_its_rectangle() -> void:
 	assert_false(world.has_point(Vector2(3.5, 0.0)))
 
 
-func test_a_stroke_undoes_and_redoes_exactly() -> void:
-	var doc := _rolling()
-	var start := doc.heights.duplicate()
-	var stroke := HeightStroke.begin(doc, HeightBrush.RAISE)
-	stroke.dab(Vector2(-5, -5), Vector2(8, 3), 4.0, 0.8)
-	stroke.dab(Vector2(8, 3), Vector2(12, 12), 4.0, 0.5)
-	var after := doc.heights.duplicate()
-	var diff := stroke.finish()
-	assert_false(diff.is_empty())
-	assert_gt(int(diff.bytes), 0)
-	var whole: Rect2i = diff.rect
-	assert_true(whole.encloses(stroke.changed), "the diff covers every change")
-	HeightStroke.apply_diff(doc, diff, false)
-	assert_eq(doc.heights, start, "undo")
-	HeightStroke.apply_diff(doc, diff, true)
-	assert_eq(doc.heights, after, "redo")
-
-
 func test_cancel_puts_every_height_back() -> void:
 	var doc := _rolling()
 	var start := doc.heights.duplicate()
@@ -148,11 +130,12 @@ func test_cancel_puts_every_height_back() -> void:
 	assert_eq(doc.heights, start)
 
 
-func test_a_stroke_that_changes_nothing_leaves_no_diff() -> void:
+func test_a_stroke_that_changes_nothing_reports_no_change() -> void:
 	var doc := _flat()
 	var stroke := HeightStroke.begin(doc, HeightBrush.FLATTEN, 0.0)
 	assert_false(stroke.dab(Vector2.ZERO, Vector2(3, 0), 3.0, 1.0), "already flat at 0")
-	assert_eq(stroke.finish(), {})
+	assert_false(stroke.changed.has_area())
+	assert_false(stroke.revert().has_area())
 
 
 func test_flatten_and_smooth_pull_toward_their_goals() -> void:

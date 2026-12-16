@@ -144,9 +144,9 @@ stays in `AGENTS.md` "Adding Features" ("New authoring tool").
   height work: chunks within `TERRAIN_BUDGET_USEC` (4 ms) and plant and prop snapping within
   `SNAP_BUDGET_USEC` (2.5 ms) a frame, the collision, rock keeping, the regeneration;
   `AuthoringEditor`'s height entry points (`begin_height_stroke`, `has_height_work`,
-  `step_height_work`, `finish_height_work`) forward to it. A sculpt diff carries the samples
-  it changed (`HeightStroke.finish`, "changed"), and undo and redo redo only those, not the
-  diff's whole 40-sample blocks (a block reaching the grid's edge also refreshed the skirt).
+  `step_height_work`, `finish_height_work`) forward to it. A gesture's ground record carries the
+  document samples it changed ("rect"), and undo, redo and a live `terra` op land only those
+  (`HeightEditor.apply_ground`).
 
 ## Tools
 
@@ -615,26 +615,25 @@ Probe and numbers:
 - **Op format** (`LiveEditCodec`): `{"v": 1, "kind", "args", "redo"}`, one op per history
   entry's redo or undo, at most `MAX_BYTES` (4 MB, crossing in 64 KB chunks). The kinds
   (`LiveEditCodec.KINDS`) and the public methods they go through, which are the methods history
-  binds: `mask` `AuthoringEditor.apply_mask_diff`, `surface` `apply_surface_diff`, `props`
-  `set_prop_cell`, `height` `HeightEditor.apply_diff`, `crossings` `CrossingEditor.apply_list`,
-  `walls` `WallEditor.apply_list`, `structures` `StructureEditor.apply_list`, `settlements`
-  `SettlementEditor.apply_list`, `terra` `TerraEditor.apply_edits` and `terra_check`
-  `TerraEditor.apply_check`. There is no water kind: water is made only by the terrain core, so it
-  travels inside the `terra` op and a peer derives it; a `water` op is refused at decode as an
-  unknown kind. One side travels: a record or redo its after side, an undo its
-  before side (`"redo": false`: diffs with their before blocks, records with their `*_before`
-  fields, applied with `redo` false, so a kept rock goes back into the scatter and a mask the
-  stroke allocated is dropped as the host's undo does); both id lists of a diff travel either
-  way (`SurfaceStroke.changes_plants` reads both). A props or crossings undo is the same method
-  with the before rows or list. Crossings travel as the document's JSON
-  (`MapCrossingIO.crossing_json`). `op_of(entry, editor, undo)` reads
+  binds: `mask` `AuthoringEditor.apply_mask_diff`, `props` `set_prop_cell`, `crossings`
+  `CrossingEditor.apply_list`, `walls` `WallEditor.apply_list`, `structures`
+  `StructureEditor.apply_list`, `settlements` `SettlementEditor.apply_list`, `terra`
+  `TerraEditor.apply_edits` and `terra_check` `TerraEditor.apply_check`. Every ground edit (its
+  heights, paint and water) is made by the terrain core, so it travels inside the `terra` op and a
+  peer derives the ground itself; there is no `height`, `surface` or `water` kind, and an op naming
+  one is refused at decode as an unknown kind (`test_live_edit_codec.gd`). One side travels: a
+  record or redo its after side, an undo its before side (`"redo": false`: diffs with their before
+  blocks, records with their `*_before` fields, applied with `redo` false, so a kept rock goes back
+  into the scatter and a mask the stroke allocated is dropped as the host's undo does). A props or
+  crossings undo is the same method with the before rows or list. Crossings travel as the
+  document's JSON (`MapCrossingIO.crossing_json`). `op_of(entry, editor, undo)` reads
   the entry's redo or undo Callable; it finishes the host's height work first, since a
-  sculpt's record is complete only once its kept rocks land. Payloads on a 200 ft map: 0.1 to
-  10 KB. A Fire lay (card F2) is a group, so three ops: its fire (`mask`, `fire_mask` only,
-  which redraws the peer's `FireField`), its burnt forest (`mask`, `biome_slots`) and its ash
-  (`surface`); a put-out is one `mask` op. Measured in `test_live_map_edits.gd` (headless, one
-  run): a 3 m lay over 8 m held 8.7 KB of ops, its fire op applied in 1.2 ms (77 flames), the
-  burnt forest's in 58.6 ms and the ash's in 18.7 ms; a put-out 2.0 KB, 1.1 ms. The burnt
+  gesture's ground record is complete only once its kept rocks land. Payloads on a 200 ft map:
+  0.1 to 10 KB. A Fire lay is a group: its fire (`mask`, `fire_mask` only, which redraws the
+  peer's `FireField`), its burnt forest where forest stood (`mask`, `biome_slots`) and its ash (a
+  paint coat of the terrain core, `terra`); a put-out is one `mask` op. Measured in
+  `test_live_map_edits.gd` (headless, one run): a 3 m lay over 8 m, its fire op applied in 1.2 ms
+  (77 flames), the burnt forest's in 58.6 ms; a put-out 2.0 KB, 1.1 ms. The burnt
   forest's cost was its surfaces' first use (the ground's layer arrays appended in one frame,
   on every peer, since a peer arms nothing): since card F4b-2 every map binds the fire's
   surfaces at load (`AuthoredTerrain.fire_surfaces`, the layer binding's reserve, within the
@@ -644,19 +643,18 @@ Probe and numbers:
   before `bytes_to_var` (which refuses objects); version and kind; rectangles inside the grid;
   mask names whitelisted (`LiveEditReader.MASKS`: `biome_slots`, `biome_density`,
   `erase_mask`, `fire_mask`; `MaskStroke.apply_diff` sets the property a diff names); every block
-  decompressed to exactly its rectangle's size; slot bytes within the op's biome list; finite
-  heights within `MAX_ABS_HEIGHT_M`; a pond mask of 0 or the grid's samples whose bytes all
-  name ponds; a wet dressing of 0 or 4 bytes a sample; bodies and crossings through
-  `MapWaterIO.parse_bodies` and `MapCrossingIO.parse_list`; rows `MapDocumentIO.row_ok`
-  accepts, in their own cell, that cell on the map, at most 200k an op; palette biome, surface
-  and asset ids (tables cached per palette, `palette_ids`). A fresh op is built from the
+  decompressed to exactly its rectangle's size; slot bytes within the op's biome list;
+  crossings through `MapCrossingIO.parse_list`; rows `MapDocumentIO.row_ok`
+  accepts, in their own cell, that cell on the map, at most 200k an op; palette biome and asset
+  ids (tables cached per palette, `palette_ids`); a `terra` op's edits against the session's ops,
+  ids, caps and kinds. A fresh op is built from the
   checked values. Malformed bytes and over-inflating ZSTD are refused but print an engine
   error first, so a client's `LiveEdits` stops taking ops after the first refusal (the map is
   out of step from there; `problem` says why) and only the host sends.
 - **Order and frame cost:** `apply(op, editor)` finishes whatever height work an earlier op
   left first (a props op must see the rocks a sculpt kept; a later op's regeneration must not
-  be snapped twice), so order holds whoever calls it. A `height` op passes `spread`:
-  its heights go into the document and the queue and the call returns (about 1 ms); the
+  be snapped twice), so order holds whoever calls it. A `terra` op lands its ground with `spread`
+  (`HeightEditor.apply_ground`): its heights go into the queue and the call returns; the
   editor's `step_height_work()` drains the chunks and the snap within the budgets above, the
   collision on a frame of its own, then the rest on the next (`HeightEditor.after_work`:
   props, kept rocks, the settle, the wet dressing, the regeneration). `LiveEditCodec.Queue` is

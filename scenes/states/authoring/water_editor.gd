@@ -187,9 +187,8 @@ static func compute(snapshot: MapDocument, spec: Dictionary, out: Dictionary) ->
 	out["usec"] = Time.get_ticks_usec() - started
 
 
-## `doc`'s heights lowered to `goals` (WaterCarve goals: {"rect", "goals"}) as
-## HeightStroke.lower_to lowers them. The new-map recipes (StartingLandform, by path) and
-## WaterRefit carve with it.
+## `doc`'s heights lowered to `goals` (WaterCarve goals: {"rect", "goals"}): each sample to
+## min(its height, its goal), INF leaving it alone; never raises ground. WaterRefit carves with it.
 static func lower(doc: MapDocument, goals: Dictionary) -> void:
 	var rect: Rect2i = goals.get("rect", Rect2i())
 	var values: PackedFloat32Array = goals.get("goals", PackedFloat32Array())

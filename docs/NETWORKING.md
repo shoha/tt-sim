@@ -1237,7 +1237,7 @@ on every peer on 2026-10-10 with the card's path; the launcher flagged only anot
   Start a fire are terrain events (`TerrainEvents.start`: the event travels, both boards play
   it, then its labeled op; the fire's center moves onto the nearest tree within 6 m of its
   spot, since the level's forest has none within its radius there), and the undo of the
-  lower (a height op's before side) is `PlayEvents.undo`, Ctrl+Z's path. client's
+  lower (a `terra` op's before side) is `PlayEvents.undo`, Ctrl+Z's path. client's
   `MapFingerprint` (its fire key included), flame count and fire digest
   (`FireField.plan_digest()`: SHA-256 of the burning blocks' plans in row order and the fire
   rasters' size and bytes, so a peer that refreshed stroke by stroke must hold exactly what the
@@ -1571,8 +1571,9 @@ each broadcast key onto the `LevelData.to_dict()` field it stands for (`light_in
 
 #### Live map edits
 
-The GM changes the map during play with the authoring brushes (sculpt, paint, biome, clear,
-water through the terrain core's `terra` op, crossings, props; a bridge collapsing, a forest falling, fire) and every peer, a late
+The GM changes the map during play with the authoring brushes (sculpt, paint and water through
+the terrain core's `terra` op, biome, clear, crossings, props; a bridge collapsing, a forest
+falling, fire) and every peer, a late
 joiner included, ends with the same map. The ops and their checks are
 [systems/authoring.md](systems/authoring.md) "Live edits"; this is their transport.
 
@@ -1643,11 +1644,11 @@ joiner included, ends with the same map. The ops and their checks are
   for its own table key and
   only while its service takes ops, and drops anything else without a word. A late joiner
   never sees the motion: it gets the op in its catch-up like any other.
-- **Persistent fire** (the Fire brush, card F2). A "Lay fire" entry is one history group of
-  three parts, so it travels as three ops in order: `mask` (the `fire_mask` blocks), `mask`
-  (the burnt forest in `biome_slots`, only where forest stood) and `surface` (the ash at 1.1x
-  the radius, which clears the small plants under it on every peer, since the scatter is
-  derived from the document); its undo sends them in reverse. "Put out fire" is one `mask` op;
+- **Persistent fire** (the Fire brush). A "Lay fire" entry is one history group, so it travels
+  as one op a part, in order: `mask` (the `fire_mask` blocks), `mask` (the burnt forest in
+  `biome_slots`, only where forest stood) and `terra` (the ash at 1.1x the radius, a paint coat
+  of the terrain core, which clears the small plants under it on every peer, since the scatter
+  is derived from the document); its undo sends them in reverse. "Put out fire" is one `mask` op;
   the ash and snags stay. No new op kind: `LiveEditReader.MASKS` lists `fire_mask` beside the
   other masks, and `AuthoringEditor.apply_mask_diff` redraws the peer's `FireField` over the
   op's blocks (a diff writing only `fire_mask` regenerates no scatter), so a client's flames

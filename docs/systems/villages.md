@@ -416,7 +416,7 @@ All gestures write the `Settlement` record; none edits a prop directly unless th
   street with the kit's `door_path` surface (a few world-meter strokes), and fills plazas with `plaza`
   surface. These are `SurfaceStroke`s through the paint editor, in the same history entry, so they undo
   with the dressing, clear plants under them (role `built`), tint their surroundings and appear for every
-  peer through the existing `surface` live edit. Cost: they take painted-surface slots
+  peer through the terrain core's `terra` live edit. Cost: they take painted-surface slots
   (`MAX_PAINTED` 64, shared with the map), so a kit names at most three. The alpha skirt of
   `StructureDressing` stays for single buildings and is hidden where a path stroke already joins the door.
   Alternative considered: a derived alpha road mesh like the skirt. It is cheaper to roll back but is
@@ -638,8 +638,8 @@ The first bullet of section 3e plus the `plazas` record field; details and numbe
   centimeters, a plaza is one disc stroke; all refused on water, steep ground and buildings, counted.
 - Plazas are discs (not polygons yet), up to 4 per settlement, created through `SettlementEditor.add_plaza`
   only; the Village tool is phase 3.
-- Dress is one history group: props, record and paint undo together, and the paint reaches peers as `surface`
-  ops (no new kind). (Villages3 changed the rest of this bullet: see section 9.)
+- Dress is one history group: props, record and paint undo together, and the paint reaches peers as `terra`
+  ops (no kind of its own). (Villages3 changed the rest of this bullet: see section 9.)
 - The alpha path ribbon of a building's yard gives way where paint already runs out of its door
   (`StructureDoorPaint`); a street's lots are not structures, so it matters after a split.
 - Still to do from this section: the yard surface, bridges (3e second bullet), boundary walls and fields, the
@@ -719,7 +719,7 @@ shows while a street is picked, and the Wall pane is already the longest.
   yet (their press still only picks).
 
 **The edits** are `SettlementEditor.add_plaza`, `resize_plaza`, `remove_plaza` and `move_plaza`, each one history group (the paving
-and the record undo together), reaching peers as the ordinary `surface` ops and one `settlements` op
+and the record undo together), reaching peers as the ordinary `terra` ops and one `settlements` op
 (`test_a_peer_ends_level_through_add_resize_remove_and_their_undos`). Resize and remove take back exactly the
 plaza's own paving stroke (settlements.md "Ground"); that is the one change to the editor, plus `_replace`'s
 `drop` argument. `move_plaza` adds no op kind: inside its own village it is one `_replace` (the old stroke
@@ -807,7 +807,7 @@ away): discs, up to 4 per village, three kinds, no polygons, no move, no bridges
   through `AuthoredFieldPlants` (`scenes/terrain/authored_field_plants.gd`, the scatter's own `build_scatter`, one
   MultiMesh per species), refreshed with the settlement layer, play time included.
 - **Editor:** `SettlementEditor.add_field`, `resize_field`, `remove_field`, one history group each, peers through
-  the existing `surface` and `settlements` ops (`test_village_fields.gd`).
+  the `terra` and `settlements` ops (`test_village_fields.gd`).
 - **Tool and pane:** one "Lay out" row of four picture tiles above the character (round 2; moved up in round 4): Plaza, pictured by the
   village's own plaza vignette (`VillageSwatch.kit_texture`), then Crops, Orchard and Garden
   (`VillageSwatch.field_texture`); the kit's default kind is lit when a field is laid. A kind the character does

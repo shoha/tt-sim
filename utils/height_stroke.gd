@@ -2,20 +2,19 @@ class_name HeightStroke
 extends RefCounted
 
 ## One sculpt stroke on a MapDocument's heights: applies a HeightBrush operation over the
-## capsule each frame's brush swept, in place, and records what it changed so the stroke can
-## be undone, redone or canceled. The height counterpart of MaskStroke, with the same shape:
-## begin(), dab(), take_pending(), finish(), revert(), apply_diff().
+## capsule each frame's brush swept, in place, and keeps what it changed so the stroke can be
+## canceled. The height counterpart of MaskStroke: begin(), dab(), take_pending(), complete(),
+## revert().
 ##
 ## The Sculpt tool sculpts through the terrain core (TerraSculpt's stroke and level kinds, which
-## sweep a held frame's capsule as dab() does; tests compare the two). What uses this class:
-## WaterEditor's carve (lower_to and apply_diff), the live "height" op
-## (HeightEditor.apply_diff), and tests that shape ground with it.
+## sweep a held frame's capsule as dab() does). This stroke is the reference those kinds are held
+## to (test_terra_sculpt_kinds, test_terra_smooth_mound) and the tool tests use to shape ground
+## (water_fixtures' tiers); the game itself does not sculpt through it.
 ##
 ## Stroke start. begin() keeps a copy of the whole height grid as it was (start_heights;
-## 4 bytes per sample, 240 KB and about 0.05 ms for a 200 ft map). It is what the "before"
-## side of the diff is cut from (every 40 x 40 block the stroke writes, before its first
-## write), and what a caller snaps plants and props against: a row's ground at the start of
-## the stroke against its ground now.
+## 4 bytes per sample, 240 KB and about 0.05 ms for a 200 ft map). It is what revert() puts
+## back (every BLOCK x BLOCK block the stroke wrote), and what a caller snaps plants and props
+## against: a row's ground at the start of the stroke against its ground now.
 ##
 ## Changed rectangles. Every dab grows `pending` by the samples whose height actually
 ## changed; the owner takes it once per frame (take_pending()) to update the terrain,
@@ -30,14 +29,10 @@ extends RefCounted
 ## TIER only raises samples that began below the target and TIER_CUT only cuts samples that
 ## began above it. complete() puts every reached sample exactly on its goal; the owner calls
 ## it when the stroke ends, so a quick stroke still leaves a finished tier.
-##
-## Diffs. finish() pairs the start and final floats of every touched block and compresses
-## both (ZSTD over the float bytes; sculpted ground is smooth and compresses well), so
-## history holds only the touched blocks. apply_diff() writes either side back.
 
-## Diff block edge in samples (10 m at the default 0.25 m spacing), as MaskStroke.
+## Edge in samples of the blocks revert() restores (10 m at the default 0.25 m spacing), as
+## MaskStroke.
 const BLOCK := 40
-const COMPRESSION := FileAccess.COMPRESSION_ZSTD
 ## Weight steps of the per-dab amount table (see _amount_table).
 const AMOUNT_STEPS := 256
 
@@ -284,53 +279,6 @@ func complete() -> void:
 	changed = MaskBrush.merge_rect(changed, dirty)
 
 
-## Lowers every sample of `rect` (grid coordinates) to its goal in `goals` (row-major over
-## the rect; INF leaves a sample alone) where the goal is below the sample's height, all at
-## once: a one-shot carve (WaterCarve's channel and basin goals) recorded like a dab, so
-## finish(), revert() and apply_diff() work unchanged. Never raises ground. Returns true
-## when any height changed.
-@warning_ignore("integer_division")
-func lower_to(rect: Rect2i, goals: PackedFloat32Array) -> bool:
-	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-	if not rect.has_area() or goals.size() != rect.size.x * rect.size.y:
-		return false
-	var width := doc.samples_x()
-	var heights := doc.heights
-	var limit := MapDocument.MAX_ABS_HEIGHT_M
-	var low := Vector2i(grid.end)
-	var high := Vector2i(-1, -1)
-	var lowest := INF
-	var highest := -INF
-	for j in rect.size.y:
-		var z := rect.position.y + j
-		if z < 0 or z >= grid.size.y:
-			continue
-		for i in rect.size.x:
-			var x := rect.position.x + i
-			if x < 0 or x >= grid.size.x:
-				continue
-			var goal := goals[j * rect.size.x + i]
-			var at := z * width + x
-			if is_inf(goal) or goal >= heights[at]:
-				continue
-			var value := maxf(goal, -limit)
-			if value >= heights[at]:
-				continue
-			heights[at] = value
-			_touched[(z / BLOCK) * _blocks_x + x / BLOCK] = 1
-			low = low.min(Vector2i(x, z))
-			high = high.max(Vector2i(x, z))
-			lowest = minf(lowest, value)
-			highest = maxf(highest, value)
-	if high.x < 0:
-		return false
-	written_span = Vector2(minf(written_span.x, lowest), maxf(written_span.y, highest))
-	var dirty := Rect2i(low, high - low + Vector2i.ONE)
-	pending = MaskBrush.merge_rect(pending, dirty)
-	changed = MaskBrush.merge_rect(changed, dirty)
-	return true
-
-
 ## MaskBrush.amount() of this operation's rate for `seconds` at AMOUNT_STEPS evenly spaced
 ## weights, index 0 = weight 0 (empty for raise and lower, which are linear).
 func _amount_table(seconds: float) -> PackedFloat32Array:
@@ -356,37 +304,6 @@ func start_height(i: int) -> float:
 	return start_heights[i]
 
 
-## Ends the stroke: the diff history keeps, or {} when no height changed. A diff is
-## {"blocks": Array of {"rect", "before": PackedByteArray, "after": PackedByteArray} (ZSTD
-## float bytes), "rect": Rect2i (every block), "changed": Rect2i (the samples the stroke
-## changed, inside "rect"), "bytes": int}.
-@warning_ignore("integer_division")
-func finish() -> Dictionary:
-	if not changed.has_area():
-		return {}
-	var blocks: Array[Dictionary] = []
-	var whole := Rect2i()
-	var total := 0
-	var width := doc.samples_x()
-	for index in _touched.size():
-		if _touched[index] == 0:
-			continue
-		var block := Vector2i(index % _blocks_x, index / _blocks_x)
-		var rect := MaskStroke.block_rect(doc, block)
-		var old := read_block(start_heights, width, rect)
-		var now := read_block(doc.heights, width, rect)
-		if old == now:
-			continue
-		var before := old.to_byte_array().compress(COMPRESSION)
-		var after := now.to_byte_array().compress(COMPRESSION)
-		total += before.size() + after.size()
-		blocks.append({"rect": rect, "before": before, "after": after})
-		whole = MaskBrush.merge_rect(whole, rect)
-	if blocks.is_empty():
-		return {}
-	return {"blocks": blocks, "rect": whole, "changed": changed, "bytes": total}
-
-
 ## Puts every height the stroke wrote back (a canceled stroke). Returns the sample
 ## rectangle to refresh.
 @warning_ignore("integer_division")
@@ -401,23 +318,6 @@ func revert() -> Rect2i:
 	changed = Rect2i()
 	pending = Rect2i()
 	return rect
-
-
-## Writes one side of a finish() diff into `document` (`redo` true: the stroke's result;
-## false: the heights before it). Returns the sample rectangle whose heights changed: the
-## stroke's own ("changed"), not its whole blocks, so the terrain, the snap and the
-## regeneration redo only what the stroke did (a block reaching the grid's edge would refresh
-## the skirt too).
-static func apply_diff(document: MapDocument, diff: Dictionary, redo: bool) -> Rect2i:
-	if document.heights.size() != document.sample_count():
-		return Rect2i()
-	var side := "after" if redo else "before"
-	for block in diff.get("blocks", []):
-		var rect: Rect2i = block.rect
-		var packed: PackedByteArray = block[side]
-		var raw := packed.decompress(rect.size.x * rect.size.y * 4, COMPRESSION)
-		write_block(document.heights, document.samples_x(), rect, raw.to_float32_array())
-	return diff.get("changed", diff.get("rect", Rect2i()))
 
 
 ## The floats of `rect` of a row-major grid `width` samples wide, row by row.

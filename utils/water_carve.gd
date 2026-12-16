@@ -2,7 +2,7 @@ class_name WaterCarve
 extends RefCounted
 
 ## The ground a river or pond carves (phase 4, P4-3), pure: per-sample goal heights the
-## editor lowers the document toward (HeightStroke.lower_to: min(start, goal), so a carve
+## editor lowers the document toward (WaterEditor.lower: min(start, goal), so a carve
 ## never raises ground), plus the rule for which rocks a carve keeps. Summary:
 ## docs/systems/water.md (Carving).
 ##

@@ -20,9 +20,9 @@ extends RefCounted
 ## regenerates over the change grown by what the slope, cliff and face rules read
 ## (regenerated_area).
 ##
-## Undo and redo land through apply_ground() (the core wrote the heights) or apply_diff() (a live
-## "height" op carrying a HeightStroke diff). From history they do all of the work at once. A live
-## edit passes `spread`: the heights go into the document and the queue, and the call returns;
+## Undo, redo and a live "terra" op land through apply_ground() once the core has written the
+## heights. From history they do all of the work at once. A live
+## edit passes `spread`: the heights go into the queue, and the call returns;
 ## step() then drains the chunks and the snap within the same budgets, gives the collision a frame
 ## of its own and, on the frame after, lands the rest (after_work: props, kept rocks, the terrain's
 ## settle, the wet dressing, the regeneration). Anything that must see an edit whole calls
@@ -388,38 +388,15 @@ func _lap(part: String, since: int) -> int:
 # ============================================================================
 
 
-## A live "height" op (LiveEditCodec; `redo` false: its undo side): a HeightStroke diff's side,
-## the terrain and collision, generated plants snapped to the restored ground and their area
-## regenerated, props set to the rows recorded for that side (`record`: {"props_before",
-## "props_after": {cell: props rows}, "kept": {cell: {asset id: scatter rows at the stroke's
-## start}}, "crossings": a CrossingEditor.follow() record}). The rocks the stroke kept go back
-## into the scatter on undo
-## and leave it again on redo, without animation, as the props swap. All at once, or with
-## `spread` queued for step() (see the header).
-func apply_diff(diff: Dictionary, redo: bool, record: Dictionary, spread: bool = false) -> void:
-	finish_work()
-	var e := _editor()
-	var before := e.document.heights.duplicate()
-	var rect := HeightStroke.apply_diff(e.document, diff, redo)
-	e.crossings.restore(record.get("crossings", {}), redo)
-	e.walls.restore(record.get("walls", {}), redo)
-	e.structures.restore(record.get("structures", {}), redo)
-	if not rect.has_area():
-		return
-	# Props take their recorded rows, not a snap.
-	begin_snap(before, false)
-	queue_heights(rect)
-	var prop_rows: Dictionary = record.props_after if redo else record.props_before
-	after_work(_land_diff.bind(rect, prop_rows, record.kept, redo))
-	if not spread:
-		work(true)
-
-
-## The landing of an undo, redo or live op whose heights the core's bridge already wrote
-## (TerraBridge; card terraform-p2-bridge): apply_diff() without HeightStroke.apply_diff. `rect`
-## is the document samples written, `before` the heights before the write (the snap's start),
-## `record` the ground side end_external() returned; props take its rows for that side, kept
-## rocks swap, the terrain settles and the scatter regenerates once the water has followed.
+## The landing of an undo, redo or live "terra" op whose heights the core's bridge already wrote
+## (TerraBridge): the terrain and collision follow, generated plants snap to the restored ground
+## and their area regenerates, the crossings, walls and structures that followed the ground are
+## restored, and props take the rows `record` (the ground side end_external() returned) holds for
+## that side ({"props_before", "props_after": {cell: props rows}, "kept": {cell: {asset id:
+## scatter rows at the stroke's start}}}), not a snap. The rocks the stroke kept go back into the
+## scatter on undo and leave it again on redo, without animation, as the props swap. `rect` is the
+## document samples written, `before` the heights before the write (the snap's start). All at
+## once, or with `spread` queued for step() (see the header).
 func apply_ground(
 	rect: Rect2i, before: PackedFloat32Array, record: Dictionary, redo: bool, spread := false
 ) -> void:
@@ -438,13 +415,13 @@ func apply_ground(
 		# The core's water landing (WaterEditor.land_external) dressed this ground already.
 		after_work(_land_dry.bind(rect, prop_rows, kept, redo))
 	else:
-		after_work(_land_diff.bind(rect, prop_rows, kept, redo))
+		after_work(_land_wet.bind(rect, prop_rows, kept, redo))
 	if not spread:
 		work(true)
 
 
-## apply_diff()'s rest once the ground has caught up.
-func _land_diff(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: bool) -> void:
+## apply_ground()'s rest once the ground has caught up, the wet dressing refreshed.
+func _land_wet(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: bool) -> void:
 	var e := _editor()
 	# Unanimated: a kept rock changes hands between the scatter and the props in place.
 	for cell in prop_rows:
@@ -455,7 +432,7 @@ func _land_diff(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: boo
 	e.water.refresh(regenerate.bind(rect))
 
 
-## _land_diff() without the wet dressing refresh: apply_ground() after the core's water landing.
+## _land_wet() without the wet dressing refresh: apply_ground() after the core's water landing.
 func _land_dry(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: bool) -> void:
 	var e := _editor()
 	for cell in prop_rows:
