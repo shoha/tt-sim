@@ -2,12 +2,13 @@ class_name WaterTool
 extends ToolDescriptor
 
 ## The Water tool: rivers drawn the way they flow and ponds painted as areas, carved into the
-## document's own ground, and Ctrl to erase (WaterBrush does the gestures, WaterEditor the
-## carve). Its pane is WaterToolPane, which AuthoringPanel builds and
+## map's own ground, and Ctrl to erase (WaterBrush does the gestures, the terrain core the water:
+## TerraEditor's water hooks). Its pane is WaterToolPane, which AuthoringPanel builds and
 ## relays. On a dressed Blender map, whose ground is the GLB's, and on an older map whose ground
-## and water are fixed (TerraEditor.fixed_reason), River and Pond are disabled with a tooltip
-## saying why (AuthoringPanel.set_water_available), as the other ground tools are; the hub stays
-## open for its Crossing tab while the map has water to cross.
+## and water are fixed (TerraEditor.fixed_reason), the tool is unavailable (works_on()), River and
+## Pond are disabled with a tooltip saying why (AuthoringPanel.set_water_available), as the other
+## ground tools are, and no Water press is taken there; the hub stays open for its Crossing tab
+## while the map has water to cross (the Bridge tool, which edits crossings, not water).
 
 const ID := &"water"
 const LABEL := "Water"
@@ -71,7 +72,7 @@ func can_select(controller: AuthoringController) -> bool:
 
 
 func works_on(editor: AuthoringEditor) -> bool:
-	return editor.water.can_carve() and ground_editable(editor)
+	return editor.can_sculpt() and ground_editable(editor)
 
 
 ## The falls material and the flow carrier's build now, so the first waterfall drawn and the
@@ -101,5 +102,5 @@ static func has_water_work(controller: AuthoringController) -> bool:
 
 ## has_water_work() of the map `editor` edits.
 static func has_water_work_on(editor: AuthoringEditor) -> bool:
-	var carves := editor.water.can_carve() and ground_editable(editor)
+	var carves := editor.can_sculpt() and ground_editable(editor)
 	return carves or not editor.document.water_bodies.is_empty()

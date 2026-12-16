@@ -31,10 +31,11 @@ extends RefCounted
 ##                               and "found:across_b" (any point field takes them).
 ##   look {at}                   pans the camera so the screen center looks at `at`, the zoom
 ##                               ease ended first; a framing step (`frames_view`).
-## Through the AuthoringEditor water API (the carve, dressing and plants as an edit makes them):
+## Through the AuthoringEditor's water hooks (TerraEditor's: the core's derive, then the landing,
+## as the Water tool's press makes them; on a map with a terrain section):
 ##   tilt {slope, axis}          tilts the open map's ground (a one-shot height edit).
 ##   carve {points, half_width, depth, speed}
-##                               AuthoringEditor.carve_river; logs the reaches and timings and
+##                               TerraEditor.carve_river; logs the reaches and timings and
 ##                               names each step "c<carve>_joint<k>" for `look` / `found:`.
 ##   pond {points, radius, depth} a pond stroke along `points`.
 ##   erase {points, radius}      a water erase stroke along `points`.
@@ -585,9 +586,9 @@ static func _carve(base: Node, step: Dictionary) -> String:
 	var depth := _depth(String(step.get("depth", "waist")))
 	var started := Time.get_ticks_usec()
 	var before := ctrl.document.water_bodies.size()
-	var id := ctrl.editor.water.carve_river(points, widths, depth, float(step.get("speed", 1.0)))
-	# The editor computes on a worker in authoring; this probe lands it at once.
-	ctrl.editor.water.finish_work()
+	var id := ctrl.editor.terra.carve_river(points, widths, depth, float(step.get("speed", 1.0)))
+	# The derive and the landing run over frames in authoring; this probe lands them at once.
+	ctrl.editor.finish_height_work()
 	var usec := Time.get_ticks_usec() - started
 	var water := _water_node(ctrl)
 	if water != null:
@@ -651,21 +652,21 @@ static func _pond(base: Node, step: Dictionary) -> String:
 	var ctrl: AuthoringController = base.get("_authoring_controller")
 	if ctrl == null or ctrl.editor == null:
 		return "no authoring editor"
-	var editor := ctrl.editor.water
+	var editor := ctrl.editor
 	var points := _points_of(step.get("points", []))
 	var radius := float(step.get("radius", 3.0))
 	var depth := _depth(String(step.get("depth", "waist")))
 	if points.is_empty():
 		return "no points"
 	var started := Time.get_ticks_usec()
-	if not editor.paint_pond_begin(depth, Vector3(points[0].x, 0, points[0].y)):
-		return "pond refused"
+	if not editor.terra.paint_pond_begin(depth, Vector3(points[0].x, 0, points[0].y)):
+		return "pond refused: %s" % editor.terra.last_refusal
 	for i in points.size():
 		var a := points[maxi(i - 1, 0)]
 		var b := points[i]
-		editor.paint_pond_dab(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), radius)
-	var ok := editor.paint_pond_end()
-	editor.finish_work()
+		editor.stroke_dab(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), radius, 0.0)
+	var ok := editor.end_stroke()
+	editor.finish_height_work()
 	var usec := Time.get_ticks_usec() - started
 	var water := _water_node(ctrl)
 	if water != null:
@@ -690,19 +691,19 @@ static func _erase(base: Node, step: Dictionary) -> String:
 	var ctrl: AuthoringController = base.get("_authoring_controller")
 	if ctrl == null or ctrl.editor == null:
 		return "no authoring editor"
-	var editor := ctrl.editor.water
+	var editor := ctrl.editor
 	var points := _points_of(step.get("points", []))
 	var radius := float(step.get("radius", 2.0))
 	var before := ctrl.document.water_bodies.size()
 	var started := Time.get_ticks_usec()
-	if not editor.erase_water_begin():
+	if not editor.terra.erase_water_begin():
 		return "nothing to erase"
 	for i in points.size():
 		var a := points[maxi(i - 1, 0)]
 		var b := points[i]
-		editor.erase_water_dab(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), radius)
-	var ok := editor.erase_water_end()
-	editor.finish_work()
+		editor.stroke_dab(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), radius, 0.0)
+	var ok := editor.end_stroke()
+	editor.finish_height_work()
 	var water := _water_node(ctrl)
 	if water != null:
 		water.finish_refresh()

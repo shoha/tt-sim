@@ -70,7 +70,7 @@ const CHECKED: Array[String] = ["H2", "WL", "CT", "falls", "walls", "water"]
 const FINISH_TIMEOUT_USEC := 10000000
 
 ## Tests only: true lets a map without a terrain section take the document-editing routes, so the
-## tests of that code (HeightStroke, SurfaceStroke, WaterEditor and the systems they drive) keep
+## tests of that code (HeightStroke, SurfaceStroke and the systems they drive) keep
 ## running while the code exists. The GUT pre-run hook sets it for every script; the refusal's own
 ## tests clear it. The game never sets it, and it goes with those routes.
 static var sectionless_edits_for_tests := false
@@ -90,7 +90,7 @@ var last_begin_usec := 0
 var waits := 0
 ## The Sculpt tool's strokes (card terraform-p2-sculpt): the sculpt ops below forward to it.
 var sculpt: TerraSculpt = null
-## The Water tool's ops (card terraform-p2-water): river, pond and erase gestures.
+## The Water tool's ops: river, pond and erase gestures.
 var water_tools := TerraWaterTools.new()
 ## Live water (card water-tiles-build; TerraWaterLive.on in the game): a held river or pond made
 ## under the pen every frame.
@@ -188,60 +188,61 @@ func allows() -> bool:
 
 
 # ============================================================================
-# Water and wall hooks (the brushes call these; today's editors when not active)
+# Water and wall hooks (the brushes call these)
 # ============================================================================
 
 
-## The Water tool's river release (WaterBrush.carve): the line as a river primitive while active,
-## else WaterEditor.carve_river. The new body's id, or -1 (last_refusal says why when the core
-## refused; else WaterEditor.last_refusal).
+## The Water tool's river release (WaterBrush.carve): the line as one river primitive. The new
+## body's id, or -1 (last_refusal says why; "" for a line too short to carve). Water is made only
+## on the core: a map without a session refuses (refusal()), and a Blender map's dressing, which
+## refusal() lets through for the tools that work there, refuses with WaterBrush.NO_CARVE.
 func carve_river(
 	line: PackedVector2Array,
 	widths: PackedFloat32Array,
 	depth: int,
 	speed: float = WaterBody.DEFAULT_SPEED
 ) -> int:
-	if not allows():
+	if not _water_allowed():
 		return -1
-	if active():
-		return river(line, widths, depth, speed)
-	return _editor().water.carve_river(line, widths, depth as WaterBody.Depth, speed)
+	return river(line, widths, depth, speed)
 
 
-## The Water tool's pond press (WaterBrush.begin), routed as carve_river(). True when a pond stroke
-## began.
-func paint_pond_begin(depth: int, hit: Vector3) -> bool:
-	if not allows():
-		return false
-	if active():
-		return begin_pond(depth, hit)
-	return _editor().water.paint_pond_begin(depth as WaterBody.Depth, hit)
-
-
-## The Water tool's erase press (WaterBrush.begin), routed as carve_river(). True when an erase
+## The Water tool's pond press (WaterBrush.begin), refused as carve_river() is. True when a pond
 ## stroke began.
+func paint_pond_begin(depth: int, hit: Vector3) -> bool:
+	if not _water_allowed():
+		return false
+	return begin_pond(depth, hit)
+
+
+## The Water tool's erase press (WaterBrush.begin), refused as carve_river() is. True when an
+## erase stroke began.
 func erase_water_begin() -> bool:
+	if not _water_allowed():
+		return false
+	return begin_water_erase()
+
+
+## True when a Water press may go on: allows(), and the core active (see carve_river()).
+func _water_allowed() -> bool:
 	if not allows():
 		return false
-	if active():
-		return begin_water_erase()
-	return _editor().water.erase_water_begin()
+	if not active():
+		last_refusal = WaterBrush.NO_CARVE
+		return false
+	return true
 
 
 ## Records the Water tool's edit still in flight (AuthoringController, before an undo or a redo, so
-## it takes that one back): while active() a pond or erase release still tracing opens its gesture
-## (TerraWaterTools.finish_traced; its derive stays queued), else today's worker edit lands
-## (WaterEditor.finish_work). A sculpt release whose end is deferred records first, either way
-## (TerraSculpt.finish_end).
+## it takes that one back): a pond or erase release still tracing opens its gesture
+## (TerraWaterTools.finish_traced; its derive stays queued). A sculpt release whose end is deferred
+## records first (TerraSculpt.finish_end).
 func finish_water() -> void:
 	sculpt.finish_end()
-	if active():
-		water_tools.finish_traced()
-	else:
-		_editor().water.finish_work()
+	water_tools.finish_traced()
 
 
-## Drops the Water tool's work in flight, landed or not (the map is closing): today's edit
+## Drops the Water tool's work in flight, landed or not (the map is closing): the water landing
 ## (WaterEditor.release) and a release still tracing (TerraWaterTools.release). A sculpt release
 ## whose end is deferred records first (TerraSculpt.finish_end), as a release in its own frame did.
 func release_water() -> void:
@@ -347,8 +348,8 @@ func begin_paint(surface: String, erase: bool) -> bool:
 	return paint.begin(surface, erase)
 
 
-## River (card terraform-p2-water): the drawn line (world XZ, as WaterEditor.carve_river takes
-## it) as one river primitive (TerraWaterTools.add_river; a primitive river has no speed). Its
+## River: the drawn line (world XZ, upstream first, as carve_river() takes it) as one river
+## primitive (TerraWaterTools.add_river; a primitive river has no speed). Its
 ## id, or -1 with last_refusal set when refused ("" for a line too short to carve).
 func river(
 	line: PackedVector2Array, widths: PackedFloat32Array, depth: int, _speed: float
@@ -358,7 +359,7 @@ func river(
 	return id
 
 
-## Pond (card terraform-p2-water): a pond stroke of depth class `depth` pressed at `hit`
+## Pond: a pond stroke of depth class `depth` pressed at `hit`
 ## (TerraWaterTools.begin_pond; inside a pond it extends it).
 func begin_pond(depth: int, hit: Vector3) -> bool:
 	var ok := water_tools.begin_pond(depth, hit)
@@ -366,7 +367,7 @@ func begin_pond(depth: int, hit: Vector3) -> bool:
 	return ok
 
 
-## Water erase (card terraform-p2-water): the rivers a stroke touches go whole with their
+## Water erase: the rivers a stroke touches go whole with their
 ## tributaries, the ponds it covers shrink (TerraWaterTools.begin_erase).
 func begin_water_erase() -> bool:
 	var ok := water_tools.begin_erase()

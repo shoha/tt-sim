@@ -51,12 +51,12 @@ const HELP_TEXT := (
 	"Visuals drawer: change the map for everyone with the map-building brushes; Ctrl+Z undoes"
 )
 ## A brush stroke whose history entry holds at least this much (its compressed diff, which
-## grows with the ground it changed) offers Undo in a toast; a river, pond or crossing edit
-## always does (a whole feature at once). Measured: one mound of a 4 m Sculpt raise held
-## 0.9 s holds 3.8 KB, so a single mound gets none and a wide sweep does.
+## grows with the ground it changed) offers Undo in a toast; a crossing, wall, building or
+## village edit always does (a whole feature at once). Measured: one mound of a 4 m Sculpt raise
+## held 0.9 s holds 3.8 KB, so a single mound gets none and a wide sweep does.
 const LARGE_EDIT_BYTES := 12 * 1024
-## History methods of whole-feature edits (WaterEditor.apply_edit, CrossingEditor.apply_list).
-const WHOLE_FEATURE_METHODS: Array[StringName] = [&"apply_edit", &"apply_list"]
+## History methods of whole-feature edits (CrossingEditor.apply_list and the other list editors').
+const WHOLE_FEATURE_METHODS: Array[StringName] = [&"apply_list"]
 const NOT_GM := "Only the GM can change the map during play."
 ## Set on the Events pane's Building pane once its selection bar is wired (_wire_structure_bar).
 const BAR_WIRED_META := &"structure_bar_wired"
@@ -428,12 +428,8 @@ func _finish_for_history(again: Callable) -> bool:
 		return false
 	if _brush != null:
 		_brush.finish_gesture()
-	if _edits.editor.presses.defer(func() -> void: again.call()):
-		return false
-	# With the terrain core on the water lands with its gesture, queued: nothing waits.
-	if not _edits.editor.terra.active():
-		_edits.editor.water.finish_work()
-	return true
+	# The water lands with its gesture, queued in the terrain core: nothing waits for it here.
+	return not _edits.editor.presses.defer(func() -> void: again.call())
 
 
 func _unhandled_input(event: InputEvent) -> void:

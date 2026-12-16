@@ -20,9 +20,8 @@ extends RefCounted
 ## it. Points past the map edge are kept: the bridge makes them
 ## the course into the haze (`beyond`). Before the add, the caps: the reaches the derive could make
 ## of it (reach_bound()) must fit MapDocument.MAX_RIVERS beside today's, since the bridge refuses a
-## whole set over a cap and would leave the water as it was. The release's hints
-## (WaterEditor.last_hints, which the Water tool toasts) are the off plan's end decisions at its
-## ends (end_hints()).
+## whole set over a cap and would leave the water as it was. The release's hints (last_hints,
+## which the Water tool toasts) are WaterPorts' end decisions at its ends (end_hints()).
 ##
 ## Pond (card water-data-model). The stroke's capsules are the pond: a press inside a dabbed pond
 ## (kind 19), or a stroke that touches one, appends its dabs to it (it keeps its depth); else one
@@ -65,6 +64,8 @@ const LINK_M := 0.001
 
 ## Why the last op refused ("" when it did not, or made nothing silently).
 var last_refusal := ""
+## The last river add's end hints (WaterHints records, end_hints()), which the Water tool toasts.
+var last_hints: Array = []
 ## The last river add's {"reach_bound"}, for tests (the derive conditions a drawn river itself).
 var last_river: Dictionary = {}
 ## True: a pond or erase release traces its outline on a worker and opens its gesture on a later
@@ -100,6 +101,7 @@ func _terra() -> TerraEditor:
 func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth: int) -> int:
 	last_refusal = ""
 	last_river = {}
+	last_hints = []
 	var te := _terra()
 	var e := te._editor()
 	te.prepare_gesture()
@@ -111,7 +113,6 @@ func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth:
 		var w := half_widths[mini(i, half_widths.size() - 1)] if not half_widths.is_empty() else 1.0
 		widths.append(clampf(w / scale, WaterBody.MIN_HALF_WIDTH_M, WaterBody.MAX_HALF_WIDTH_M))
 	if points.size() < 2 or StrokePath.line_length(points) < StrokePath.MIN_LENGTH_M:
-		e.water.last_refusal = WaterEditor.REFUSED_SHORT
 		return -1
 	var ground_of := WaterBrush.ground_reader(e)
 	var ground := PackedFloat32Array()
@@ -133,8 +134,7 @@ func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth:
 		last_refusal = REFUSED
 		return -1
 	te.end_gesture(RIVER_LABEL)
-	e.water.last_refusal = &""
-	e.water.last_hints = hints
+	last_hints = hints
 	return id
 
 
