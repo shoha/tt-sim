@@ -65,7 +65,7 @@ drawer, Water; "Brushes and gestures").
 | `resources/water_body.gd` | `WaterBody` | One body: stable id, kind (river or pond), depth class, `level_m`; a river's control line, half-widths and speed |
 | `resources/map_document.gd` | `MapDocument` | `water_bodies`, `pond_mask`, `water_flow` / `water_flow_size`, `water_dressing` (a derived cache), `next_water_id()` |
 | `utils/map_water_io.gd` | `MapWaterIO` | Writes and validates the water entries for `MapDocumentIO` |
-| `utils/water_geometry.gd` | `WaterGeometry` | Pure: smoothed courses, areas, levels, wet samples, `reach_ranges`, `nearest_field`, `river_courses` |
+| `utils/water_geometry.gd` | `WaterGeometry` | Pure: smoothed courses, areas, levels, wet samples, `nearest_field`, `river_courses` |
 | `utils/water_flow_baker.gd` | `WaterFlowBaker` | The flow map bake |
 | `utils/water_mesh_builder.gd` | `WaterMeshBuilder` | Pure: the merged surface mesh, `sample_owners`, cascades, zone tiles, `snapshot` |
 | `scenes/terrain/authored_water.gd` | `AuthoredWater` | The node under the map root: mesh, surface bodies, zones, `refresh_map()`, the shared fall material |
@@ -78,8 +78,8 @@ drawer, Water; "Brushes and gestures").
 | `scenes/effects/water_zone.gd` | `WaterZone` | Per-body detection slabs for splashes, wakes and the visual sink |
 | `utils/water_glb_utils.gd` | `WaterGlbUtils` | `process_water_meshes()`, `apply_water_settings()`, the shared water material and the flow map plane |
 | `shaders/water.gdshader` | | The surface shader: `water_flow()`, shallows, foam, the waterline, the wind's chop (wind.md phase f: the ripples' slope times `WindDrift.chop_factor`, 1 at calm and at motion 0, up to 1.75 under a storm's gust front; the gust field only worked out above calm) |
-| `utils/water_carve.gd` | `WaterCarve` | Pure: cross-section goals, `section`, `fall_shape`, reach steps, `keeps_rock`, `min_half_width` |
-| `utils/water_edit.gd` | `WaterEdit` | Pure: `model_of` and `model_bytes` (history), `resample`, `rivers_bounds`, the by-path constants; `plan_river` and `join_line`, the document river planner the tests and probes build rivers with |
+| `utils/water_carve.gd` | `WaterCarve` | Pure: the channel shape the profile, the readers and the core share: reach steps, the head taper, `fall_shape`, `fall_foot`, `joined_course`, `keeps_rock`, `min_half_width` |
+| `utils/water_edit.gd` | `WaterEdit` | Pure: `model_of` and `model_bytes` (history), `resample`, `rivers_bounds`, the by-path constants |
 | `utils/water_dressing.gd` | `WaterDressing` | The wet dressing rule layer (bed, shore, depth, wet line); on a map whose terrain session runs the Painted stages the derive's wet stage writes the same layout instead (`docs/systems/terraform.md`, the wet stage) |
 | `scenes/states/authoring/water_editor.gd` | `WaterEditor` | `AuthoringEditor.water`: the terrain core's water landing (`land_external`, `refresh`, `step`, `finish_work`), and the pure `compute` of the wet dressing and body owners |
 | `utils/distance_field.gd` | `DistanceField` | Exact Euclidean transform for the basin carve and the dressing |
@@ -376,23 +376,11 @@ water under it, `WaterBrush.FULL` for a map at its water cap).
   keeping and regeneration, which read the dressing, run as `then` once it lands;
   `finish_height_work()` lands it at once. In the running game a sculpt release by a river went
   from 118-119 ms to 28-30 ms worst frame (`docs/PERFORMANCE.md` "Water tool").
-- **Rivers** (`WaterEdit.plan_river`, the pure document planner: starting landforms call it, a
-  Water press does not): the line is resampled every 2 m (`RESAMPLE_M`), each
-  half-width clamped to at least `WaterCarve.min_half_width()` of its depth class (ankle
-  0.44 m, waist 1.33 m, deep 2.96 m: a narrower channel cannot reach its depth without a
-  rock-steep shore), split into flat reaches by the ground under the line (P4-1's
-  `reach_ranges`, levels by `reach_level`), each a river body with its own id. The order in
-  `plan_river`, with the waterfall steps: join (`join_line`), resample, ground (with the
-  level-plus-freeboard override under existing water), orient, fine profile, lips, shape,
-  reach split ([waterfalls.md](waterfalls.md), Model).
-- **Confluences (P4-4, `WaterEdit.join_line`):** a line that starts or ends in existing
-  water (`WaterGeometry.is_wet_at`: ground under `level_at()`, the highest level of the
-  bodies whose area holds the point) is cut at that water's edge, found by bisection, and
-  ends `JOIN_INSET_M` (0.6 m) into it; points in water between dry stretches stay. Under
-  existing water `plan_river` reads that water's level plus the freeboard as the ground, so
-  the reach that meets it is at its level (an inflow joins flush) or below it (an outflow
-  never stands above the pond it leaves), never down on its bed. The carve leaves such an end
-  open (no taper, full width into the other water) and the mesh gives it no run-out sheet
+- **Rivers** are planned by the terrain core ("Planning a drawn river"): flat reaches, each a
+  river body with its own id; no channel is narrower than `WaterCarve.min_half_width()` of its
+  depth class (ankle 0.44 m, waist 1.33 m, deep 2.96 m).
+- **Confluences:** an end in existing water (`WaterGeometry.is_wet_at`) is left open (no taper,
+  full width into the other water) and the mesh gives it no run-out sheet
   (`WaterMeshBuilder._run_out` skips an end in other water).
 - **Cross-section** (`WaterCarve`): every sample within `BANK_REACH_M` (6 m) of the
   waterline gets a goal from its edge offset e (distance to the course minus the
@@ -1042,102 +1030,22 @@ bit for bit) and a river stroke is conditioned at plan time (next section). Game
 zones, walkability, ripples) and Classic still read the path described above, unchanged; they move to
 the field in stage 4 of the staged plan in water_field.md. Main has only stage 1 (the data model).
 
-## Conditioning a drawn river
+## Planning a drawn river
 
-The document planner (`WaterEdit.plan_river`; starting landforms call it, a Water press goes
-through the core) cleans a river stroke once, at plan time, before the carve, so the document stores a
-legal river and Painted, Classic and every peer draw the same one (water_field.md "Conditioning"
-has the rules and numbers). `WaterEdit.plan_river` (switch `WaterEdit.conditioning_enabled`,
-default true; `condition` false plans as drawn) smooths the course within half a half-width
-of the drawn line (`WaterCourseFit`, the cap below), fits the reach levels so the water never climbs and steps only by whole
-falls (`WaterConditioner`: 5 cm lattice, water only lowered, dead band 0.25 m, reaches of at least
-2 m), joins an end that stops near other water (`WaterPorts.end_decision`: join, inflow, fall
-into, outlet), and keeps the stroke as drawn when conditioning would cut deeper than 1.5 m. The
-result is the same WaterBody list: no format change, nothing recomputed on load or by peers.
-The conditioner's parts load by path (`WaterEdit.*_PATH`, kept out of the start-up script graph);
+The terrain core plans and carves every river a player draws (`docs/systems/terraform.md`
+"Current path"): it turns a line drawn uphill round, fits flat reaches that never climb and step
+only by riffles, chutes and falls, cuts through a rise the line crosses, joins a river to the water
+it meets at one level, and carves the bed. The document stores the reaches it derived as the
+WaterBody list; nothing is recomputed on load or by peers. The end decisions
+(`WaterPorts.end_decision`: join, inflow, fall into, outlet, or a flag) and their hints
+(`WaterHints`: `{kind, pos, fixes, detail}`) come from `TerraWaterTools.last_hints` (`end_hints`)
+and are said at the release through `BrushTool.refused`; a pond says none. A hint never blocks a
+stroke. Both scripts load by path (`WaterEdit.*_PATH`, kept out of the start-up script graph);
 `BootPrecompile.ROOTS` compiles them behind the title and `WaterWarm.warm()` loads what is left
-when a map opens for authoring (or for live water edits on the planning side), because their
-first compile inside the plan cost the first river's release frame about 53 ms (card
-painter-edit-hitch3; `test_boot_graph.gd` checks every path is warmed and a root).
-What it could not fix comes back as hint records (`WaterHints`: `{kind, pos, fixes, detail}`).
-A Water press does not run this planner: its river's end hints come from
-`TerraWaterTools.last_hints` (`end_hints`) and are said at the release through
-`BrushTool.refused`; a pond says none. A hint never blocks a stroke. Documents load as drawn.
-
-**The cap is a guarantee.** The stored course never strays further than half the stroke's
-half-width (`WaterCourseFit.MAX_DISP_PER_HALF_WIDTH`) from the line the Water tool handed
-`carve_river` (the pointer path after decimation and two Chaikin passes), measured one-sided as
-`WaterCourseFit.deviation()` (stored polyline to drawn polyline, sampled every 0.25 m) and
-reported as `max_disp`. Each stage can move the line (thinning, loop trimming, the smoothing
-solve, the resample to 2 m stations), so the cap is enforced last: stations are pulled back to it
-(`_clamp_to_drawn`) and then the chords between stations are held too (`hold_cap`: where a chord
-cuts a corner of the drawn line further than the cap, a station is added there, at 95 percent of
-the cap, until none does). Before this a hard zigzag (half-width 1.2 m, 5 m swings) stored 1.06 m
-against a 0.6 m cap, because the 2 m chord between two stations that each held the cap cut the
-corner between them. A hard zigzag now stays a zigzag (the swings are rounded, never straightened
-past the cap); a line that already holds is returned bit for bit. The cap is measured against the
-drawn half-width, not the carve's minimum (waist 1.33 m), so a thin stroke on a deep class is held
-tighter than the channel it digs.
-
-**Several strokes: conditioning is per stroke and never worse than off.** Each stroke is
-conditioned alone at plan time against the document as it is (the strokes before it, their
-ponds); stored levels are never revisited, so one stroke cannot make an earlier one climb. The
-rules that keep a map no worse than conditioning off: (1) a conditioned stroke's levels never
-climb downstream (`WaterConditioner.fit_levels`), so conditioning adds no audit rise
-(`WaterPorts.audit().rises`); (2) a stroke whose conditioning is blocked (it would cut a gorge,
-`WaterEdit.cut_limit_m`, 1.5 m), at the first plan or after an end was joined, is exactly the
-unconditioned plan (`_kept_as_drawn`): no smoothed course and no joined end ride along with levels
-as drawn, so its rises are the drawn ground's, equal to off; (3) end joins only snap within
-`WaterPorts.SNAP_PER_HALF_WIDTH` half-widths. Measured headless (no pixels): the verdict map of the integration run rebuilt through the same gesture
-path (new map seed 1234, the 11 tier strokes, 9 river strokes, 2 ponds, in order and reversed)
-and 20 random multi-stroke maps in both orders (tributaries that end in earlier water,
-continuations from an earlier end, runs out of and into ponds): rises 47 off, 0 on over the 40
-random maps (never more on any map), 9 and 15 on the verdict map both ways, equal to off, all on
-the one blocked stroke (a river drawn over three stacked tiers stays as drawn, flagged
-`over_hill`); bodies 354 off, 261 on. Field events are not a guarantee: over the 40 random maps
-film_run 46 -> 43, bridged_run 54 -> 60, end_near_water 3 -> 7 (a seed trades one for another, 14
-single increases, the largest bridged_run 3 -> 9), the test bounds the total within 10 percent of
-off's. A stroke noisier than its own cap can hold (hairpins and jitter at half-widths under 1 m)
-is kept as drawn, planned as with conditioning off.
-
-A river cuts through a rise (card painter-water-cut, the owner's rule of 2026-11-22;
-`docs/systems/water_field.md` "A river cuts through a rise"). This replaces rule (2) above and the
-split described in the next paragraph, which remain only behind switches: with
-`WaterEdit.cut_through` (on in every build) no plan is blocked. A line over a wall, a mound or a
-hill is ONE river along the drawn line whose levels are the conditioner's running minimum (flat
-through the rise at the level of the water above it, the ground's own drops after it still steps
-and falls), and the carve cuts the rise down to it with a cut's banks (`WaterCarve.cut_stations`:
-the bank slope rises from the class's to 1.1 with the depth of the cut, the reach grows with it up
-to 16 m so no bank ends in a slot wall, and the banks wander by the map's value noise so no edge is
-ruled). A stroke that crosses no rise over 0.75 m is carved exactly as before, and one with no
-rise over 0.25 m is planned exactly as before; over a higher rise the falls and the reach
-boundaries are planned on the ground the cut leaves (`WaterEdit.plan_on_cut`, card
-painter-water-cutband: no fall on a rise's face, so no pale crest bar and no plunge widening
-below it; `water_field.md`). A cut is not said (the owner found the hint unwanted, 2026-11-22);
-`report.cut` records it. An end is not joined to
-water beside it when the joined line would dig through a rise the drawn line does not cross
-(`WaterEdit.JOIN_CUT_M`: a head on a plateau beside the pond at its foot stays as drawn,
-`perched_head`).
-The Water tool moves the points the pointer met on top of a rise to where its ray meets the ground
-the cut leaves (`WaterBrush.through_rises`, `BrushTool.ray_slant`).
-
-Water does not climb (card painter-water-climb, 2026-11-21; `docs/systems/water_field.md` "Water does
-not climb"; since painter-water-cut only with `WaterEdit.cut_through = false` and
-`stop_at_rise = true`). A blocked stroke kept as drawn used to store levels that climb the ridge it crosses
-(the verdict map's river over three walls: 1.30 m, drawn as a wall of water in each pool). Now a
-blocked plan that climbs as drawn is split at its troughs and crests: every part lands as its own
-stream running downhill (a climbing part is turned round so it runs down from its crest):
-`WaterEdit.plan_river` returns the longest part and lists the others in `report.rest` for the
-caller to plan in turn; a part too short to hold water is dropped, no ground
-is cut past the conditioner's limit, and the hint `stopped_at_rise` ("Water cannot climb: the line
-was split so each part runs downhill.") replaces `over_hill`. A blocked plan that only descends is
-kept as drawn as before. `WaterEdit.stop_at_rise = false` gives the old plan for an A/B. The field
-reports a stored climb as a `climb` event. The verdict recipe keeps the line over the walls (view
-`walls_w`: it lands in parts) and has a stepped stream that is true: three filled tiers along +z
-at x = 23, a fall at each lip. The stepped-stream views `st_o`, `st_t`, `st_w` and `stpool_z3`
-frame it (the `st2_*` names of the first card are retired). The white hairline that crossed its
-pools was the foot coordinate's seam between two falls, cleared in the field's data
-(`docs/systems/water_field.md` "Foot seams").
+when a map opens (`test_boot_graph.gd` checks every path is warmed and a root). The Water tool
+moves the points the pointer met on top of a rise to where its ray meets the ground the cut leaves
+(`WaterBrush.through_rises`, `BrushTool.ray_slant`). The field reports a stored climb as a `climb`
+event (`WaterFieldStroke.climbs`).
 
 **Ponds.** The terrain core digs a pond and sets its level (a Water press paints it through the
 core); no document pond planner remains. The tests that need a pond on a document without a
@@ -1163,11 +1071,8 @@ and drew the place as a film, the pale flat slab. The model, one rule for all of
   `WaterJunctions.find(doc)` lists the places (`{pos, radius, level, bodies, own}`, runs of marked
   stations merged where their circles overlap, so three bodies meeting are one record), for
   tests, hints and the renderer's later use. An erased or edited body needs no bookkeeping.
-- One level: the plan reads crossed water as ground a freeboard over its level
-  (`WaterEdit.water_ground`), so a reach is at or below it; `WaterEdit._meet_crossed_water` raises
-  a reach that fell short by `JUNCTION_RAISE_M` (0.1 m) or less to exactly that level (crossing
-  strokes on the 5 percent tilt stood at -1.45 and -1.50). A tributary's end takes the main
-  stream's level (the existing `pin_last`).
+- One level: the terrain core joins a river to the water it meets at that water's level, and a
+  tributary's end takes the main stream's level.
 - One bed: the carve is unchanged. It only lowers, so two beds at one level are one bed.
 - A stroke end inside the stroke's own channel (a part of the course further than
   `OWN_END_SKIP_PER_HALF_WIDTH`, 4, half-widths of arc away: a drawn ring) is an open end
@@ -1194,28 +1099,11 @@ the join and says the end; the step would have to sit where the upper level's ba
 A very wide stroke's end can read as an open end because its own other reach covers it
 (`for_doc` excludes only the end's own reach): s_fall_wide lists a junction there, as before.
 
-**Path rules of card painter-water-paths (2026-11-20).** (1) `WaterPorts.snap_reach`: an end's
-reach is 1.5 of its half-widths (at least 1 m) and the search follows it; it was cut off by a
-constant 2 m search, so the widest stroke reached no further than a waist stream. Two half-widths
-was tried and put back (fuzz events 110 to 122 against 103 off: every extra join is a junction the
-field reports). (2) `WaterCourseFit.trim_loops` trims only pointer curls (a self-loop within 4
-half-widths of its crossing, which cannot enclose dry ground); a larger loop is kept, the stroke
-crosses itself as one body (a 32 m stroke with one crossing was stored as its first 8 m). Its
-crossing raises what two crossing strokes raise (film_run, bridged_run, coordinate jumps). (3)
-`WaterFallPlan.END_CLEAR_SHARE`: a lip keeps half the fall spacing from a free end, but at most a
-quarter of the stroke's length; the spacing is 30 m at the widest brush, so a 14 m wide stroke
-over a cliff could host no lip, was blocked (cut 2.30 m) and kept as drawn as six reaches down the
-face. (4) `WaterEdit.min_river_length`: a line shorter than half a pool tail per tapered end
-(ankle 1.5 m, waist 2.7 m, deep 5 m with two free ends) is refused whole with the `too_short` hint
-and nothing is carved; measured, a 0.9 m stroke
-carved 15 to 17 samples and landed 1 or 2 wet ones. Off (`conditioning_enabled` false) stores every
-stroke as drawn. Not solved: a 2 m ankle stroke still lands about 1 m of water (every stroke's
-water is about 0.5 m shorter than its line at each tapered end; the taper would have to scale with
-a short stroke), and a stream a riffle or a fall above a pond is still left as drawn and said (the
-stepped connector stands proud of its bank: t_end_short, s0_fall_pond in the corpus). The corpus
-(`water_corpus_cases.gd`) was respaced for these rules: cells 24 m apart, the widest strokes first
-on their map or alone on one (`steps_wide`), six maps. Its ponds are dug by hand
-(`water_fixtures.gd` `pond()`) and a stream drawn into a pond ends inside it.
+**The corpus** (`water_corpus_cases.gd`): cells 24 m apart, the widest strokes first on their map
+or alone on one (`steps_wide`), six maps, every river built on the terrain core
+(`water_fixtures.gd`). Its ponds are dug by hand (`water_fixtures.gd` `pond()`) and a stream drawn
+into a pond ends inside it. An end's snap reach is `WaterPorts.snap_reach` (two half-widths, at
+least 1 m).
 
 ## Open work
 
