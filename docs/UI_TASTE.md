@@ -707,3 +707,7 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   acceptable.
 - **2026-12-16** Two looks for "off" stay (owner, the legible board, item 3): "keep both: rail discs go hollow,
   pills go tan". A rail tool that is off is a hollow disc; Undo and Redo show off as the darker filled pill.
+- **2026-12-16** No "T Tokens" chip in the play hint rows (owner, the legible board, item 12: "remove the hint"):
+  the token plates open from the Tokens button on the HUD, which has no key. The pebble-shaped tab strip is
+  deleted (item 13: "delete it"): Settings keeps its labelled icon rail, and the token browser's kinds are pill
+  tabs on the ordinary tab container.

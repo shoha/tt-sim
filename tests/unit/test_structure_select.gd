@@ -389,7 +389,7 @@ func test_a_reshape_is_one_entry_and_undoes_to_the_plan_it_began_with() -> void:
 	assert_eq(_doc.structure(id).footprint, grown)
 
 
-func test_a_previewed_drag_commits_as_one_entry_from_the_list_before_it() -> void:
+func test_a_previewed_drag_commits_as_one_entry_from_the_building_before_it() -> void:
 	var editor := _editor()
 	var id := _lay(editor)
 	var original := editor.structures.list()
@@ -402,7 +402,7 @@ func test_a_previewed_drag_commits_as_one_entry_from_the_list_before_it() -> voi
 	var wider := wide.copy()
 	wider.footprint = StructurePlacement.rect_plan(Vector2.ZERO, Vector2(9, 4), 0.0)
 	assert_true(editor.structures.preview(wider))
-	assert_true(editor.structures.set_plan(id, wider.footprint, "Resize", original))
+	assert_true(editor.structures.set_plan(id, wider.footprint, "Resize"))
 	assert_eq(_history.undo_count(), base + 1, "the gesture is one entry")
 	_history.undo()
 	assert_eq(

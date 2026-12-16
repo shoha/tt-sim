@@ -6,12 +6,14 @@ extends RefCounted
 ## TerraEditor gesture and one history entry, whose undo and redo are exact.
 ##
 ## A coat. The press names the surface: an index of the document's surface table
-## (TerraDoc.surfaces; a new name is appended by a "surfaces" edit inside the gesture, so undo takes
-## it back), or PaintKind.ERASE_SURFACE for Ctrl, which fades every painted surface back to the
-## automatic ground. The first frame with dabs adds the coat, every later frame appends that
-## frame's capsule (PaintKind.dab: from, to, radius, seconds), so the coat reads as SurfaceStroke's
-## stroke: the newest paint wins, a fifth surface drops the weakest (the paint stage's kernel). A
-## map lists at most TerraDoc.MAX_SURFACES surfaces (refusal()).
+## (TerraDoc.surfaces; a new name takes a slot no primitive names, or a new one, by a "surfaces"
+## edit inside the gesture, so undo takes it back: with_surfaces()), or PaintKind.ERASE_SURFACE
+## for Ctrl, which fades every painted surface back to the automatic ground. The first frame with
+## dabs adds the coat, every later frame appends that frame's capsule (PaintKind.dab: from, to,
+## radius, seconds), so the coat reads as SurfaceStroke's stroke: the newest paint wins, a fifth
+## surface drops the weakest (the paint stage's kernel). A map lists at most TerraDoc.MAX_SURFACES
+## surfaces (refusal()); a surface taken back everywhere (its coats and paths removed) leaves its
+## slot free for the next new surface.
 ##
 ## Ground. Every frame goes through TerraEditor.edit(change, true) (TerraBridge.held: derived at
 ## once when the session is free); the bridge writes the planes into MapDocument.surface_weights
@@ -82,10 +84,67 @@ func refusal(surface: String) -> String:
 	var s := _terra().session()
 	if s == null or s.terra == null:
 		return ""
-	var table := s.terra.surfaces
-	if surface == "" or surface in table or table.size() < TerraDoc.MAX_SURFACES:
+	if surface == "" or not with_surfaces(s.terra, PackedStringArray([surface])).is_empty():
 		return ""
 	return FULL_REASON
+
+
+## The surface table of `terra` with every name of `wanted` given a slot: a name the table lists
+## keeps its slot; a new name takes the first free slot (one no primitive names: a surface whose
+## coats and paths were all taken back, a village's paving after a change of character) or else a
+## new slot at the end. Empty when the table has no room. Pure.
+##
+## A free slot carries no weight anywhere (the paint planes derive from the paint coats and the
+## paths alone, muted ones included as naming their slot), so renaming it moves no painted sample;
+## a slot that any primitive names is never renamed or renumbered. The caller sends the table as a
+## "surfaces" edit inside its gesture, so the change is part of the edit a peer receives and an
+## undo restores the table with the primitives that named it.
+static func with_surfaces(terra: TerraDoc, wanted: PackedStringArray) -> PackedStringArray:
+	var names := terra.surfaces.duplicate()
+	var named := named_slots(terra)
+	var free := 0
+	for surface in wanted:
+		if surface in names:
+			continue
+		while free < names.size() and (named.has(free) or names[free] in wanted):
+			free += 1
+		if free < names.size():
+			names[free] = surface
+			free += 1
+		elif names.size() < TerraDoc.MAX_SURFACES:
+			names.append(surface)
+			free = names.size()
+		else:
+			return PackedStringArray()
+	return names
+
+
+## Sends surface table `names` as a "surfaces" edit of the open gesture when it differs from the
+## session's. False when the session refused it.
+func _set_table(names: PackedStringArray) -> bool:
+	var terra := _terra()
+	if names == terra.session().terra.surfaces:
+		return true
+	return terra.edit({"op": "surfaces", "names": names}) >= 0
+
+
+## The surface slots the primitives of `terra` name (slot -> true): each paint coat's surface and
+## each path's surface, erase coats and paths that paint nothing aside. Pure.
+static func named_slots(terra: TerraDoc) -> Dictionary:
+	var out := {}
+	for p: Dictionary in terra.prims:
+		var data: PackedFloat32Array = p["data"]
+		var kind := int(p["kind"])
+		var slot := -1
+		if kind == TerraCore.PAINT and not data.is_empty():
+			slot = int(data[0])
+			slot = -1 if slot == PaintKind.ERASE_SURFACE else slot
+		elif kind == TerraCore.PATH and data.size() > 1:
+			slot = int(data[1])
+			slot = -1 if slot == PathKind.NO_SURFACE else slot
+		if slot >= 0:
+			out[slot] = true
+	return out
 
 
 ## Starts a coat of palette surface `surface`, or with `erase` an erase coat. False when there is
@@ -101,14 +160,14 @@ func begin(surface: String, erase: bool) -> bool:
 	if not erase and (surface == "" or refusal(surface) != ""):
 		return false
 	terra.begin_gesture()
-	_surface = PaintKind.ERASE_SURFACE if erase else table.find(surface)
-	if not erase and _surface < 0:
-		var names := table.duplicate()
-		names.append(surface)
-		if terra.edit({"op": "surfaces", "names": names}) < 0:
+	_surface = PaintKind.ERASE_SURFACE
+	if not erase:
+		# Read after begin_gesture(): the undos still queued have landed in the table by now.
+		var names := with_surfaces(s.terra, PackedStringArray([surface]))
+		if names.is_empty() or not _set_table(names):
 			terra.abandon_gesture()
 			return false
-		_surface = names.size() - 1
+		_surface = names.find(surface)
 	_active = true
 	_id = -1
 	_pending = PackedFloat32Array()
@@ -199,12 +258,11 @@ func add_path(line: PackedVector2Array, width: float, surface: String) -> int:
 	terra.begin_gesture()
 	var index := PathKind.NO_SURFACE
 	if surface != "":
-		index = s.terra.surfaces.find(surface)
-		if index < 0:
-			var names := s.terra.surfaces.duplicate()
-			names.append(surface)
-			terra.edit({"op": "surfaces", "names": names})
-			index = names.size() - 1
+		var names := with_surfaces(s.terra, PackedStringArray([surface]))
+		if names.is_empty() or not _set_table(names):
+			terra.abandon_gesture()
+			return -1
+		index = names.find(surface)
 	var data := PathKind.make(width, index, line)
 	var id := terra.edit({"op": "add", "kind": TerraCore.PATH, "data": data, "flags": 0})
 	terra.end_gesture(PATH_LABEL)
@@ -266,16 +324,15 @@ func lay_coats(strokes: Array[Dictionary], label: String) -> int:
 	var s := terra.session()
 	if s == null or s.terra == null or strokes.is_empty():
 		return 0
-	var names := s.terra.surfaces.duplicate()
-	for stroke in strokes:
-		var name := str(stroke["surface"])
-		if not name in names:
-			if names.size() >= TerraDoc.MAX_SURFACES:
-				return 0
-			names.append(name)
 	terra.begin_gesture()
-	if names != s.terra.surfaces:
-		terra.edit({"op": "surfaces", "names": names})
+	var wanted := PackedStringArray()
+	for stroke in strokes:
+		if not str(stroke["surface"]) in wanted:
+			wanted.append(str(stroke["surface"]))
+	var names := with_surfaces(s.terra, wanted)
+	if names.is_empty() or not _set_table(names):
+		terra.abandon_gesture()
+		return 0
 	var added := 0
 	var doc := _editor().document
 	var area := Rect2i()

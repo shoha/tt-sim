@@ -506,30 +506,6 @@ func test_o_at_the_eye_leaves_it_and_toggles_top_down() -> void:
 	assert_almost_eq(pitch.target, pitch_before, 0.0001, "the next O goes back")
 
 
-func test_a_shake_shows_in_the_eye_and_goes_when_it_ends() -> void:
-	_controller.set_view_mode(_controller.eye)
-	var eye := _controller.eye
-	eye.process(0.016)
-	var rest := _camera().global_position
-	_controller._apply_shake_offset(Vector3(0.04, 0.0, -0.03))
-	eye.process(0.016)
-	assert_true(_camera().global_position.is_equal_approx(rest + Vector3(0.04, 0.0, -0.03)))
-	assert_eq(eye.foot(), Vector2(rest.x, rest.z), "the foot itself is not moved by it")
-	_controller._apply_shake_offset(Vector3.ZERO)
-	eye.process(0.016)
-	assert_true(_camera().global_position.is_equal_approx(rest))
-
-
-func test_leaving_mid_shake_leaves_no_drift() -> void:
-	var holder_before := _holder().global_position
-	_controller.set_view_mode(_controller.eye)
-	_controller._apply_shake_offset(Vector3(0.04, 0.0, 0.02))
-	_controller.eye.process(0.016)
-	_controller.set_view_mode(_controller.orbit_view())
-	_controller._apply_shake_offset(Vector3.ZERO)
-	assert_true(_holder().global_position.is_equal_approx(holder_before))
-
-
 func test_the_eye_raises_antialiasing_to_4x_and_restores_the_setting() -> void:
 	var viewport := _game_map.world_viewport
 	_game_map.set_foliage_antialiasing_level(Viewport.MSAA_DISABLED)

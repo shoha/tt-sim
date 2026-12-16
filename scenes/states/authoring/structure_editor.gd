@@ -41,6 +41,11 @@ var last_refusal: StringName = &""
 
 ## The editor (weak: it owns this object).
 var _owner: WeakRef = null
+## The structures preview() shows and no edit has committed or put back yet: id -> the record as
+## it stood before the first preview. The document shows the preview, but every history entry
+## records the held record in its place, so an edit that lands while a drag is shown (a press that
+## waited for the ground) never records the drag's look as its before or after.
+var _previewed: Dictionary = {}
 
 
 static func create(editor: AuthoringEditor) -> StructureEditor:
@@ -139,10 +144,16 @@ static func next_seed(current: int) -> int:
 
 ## Lays `structure` as one history entry: a structure whose id the document holds replaces it,
 ## any other is added under a free id. Returns its id, or -1 when the document is full or the
-## writer would refuse it (last_refusal).
+## writer would refuse it (last_refusal), or QUEUED while it waits for the ground.
+## Whether it replaces or adds is decided against the document at the press; a new structure takes
+## its free id when the press lands, so two lots laid before either lands (both stamped with the
+## same next_structure_id() by lot()) stand as two structures.
 func add(structure: Structure) -> int:
 	if not _editor().presses.is_running():
-		return _editor().presses.run(add.bind(structure.copy()), QUEUED)
+		var pressed := structure.copy()
+		if _editor().document.structure(pressed.id) == null:
+			pressed.id = 0
+		return _editor().presses.run(add.bind(pressed), QUEUED)
 	var doc := _editor().document
 	last_refusal = &""
 	var existing := doc.structure(structure.id)
@@ -192,56 +203,67 @@ func lay_all(laid: Array[Structure], label: String) -> bool:
 
 
 ## Shows `changed` (a copy of a standing structure with a new plan, say) in the document and the
-## nodes without a history entry: the live look of a handle being dragged. Pair it with edit() (the
-## release, which records the whole gesture from `before`, the list taken before the first
-## preview) or apply_list(before, Rect2()) (a cancel). False when the document holds no such id.
+## nodes without a history entry: the live look of a handle being dragged. The structure's record
+## from before its first preview is held (_previewed) until edit() commits the gesture from it (the
+## release) or end_preview() puts it back (a cancel). False when the document holds no such id.
 func preview(changed: Structure) -> bool:
-	var doc := _editor().document
-	if doc.structure(changed.id) == null:
+	var held := _editor().document.structure(changed.id)
+	if held == null:
 		return false
-	var after: Array[Structure] = []
-	for entry in doc.structures:
-		after.append(changed if entry.id == changed.id else entry)
-	apply_list(after, Rect2())
+	if not _previewed.has(changed.id):
+		_previewed[changed.id] = held.copy()
+	apply_list(_replaced(_current(), changed), Rect2())
 	return true
 
 
-## Puts `changed` in place of the structure with its id as one history entry labeled `label`. With
-## `before` (the list from before a preview) the entry undoes to that list. False, with
-## last_refusal set, when the document has no such structure or the writer would refuse it.
-func edit(changed: Structure, label: String, before: Array[Structure] = []) -> bool:
+## Puts structure `structure_id` back as it stood before its preview (a dropped drag), without a
+## history entry; nothing when it has no preview.
+func end_preview(structure_id: int) -> void:
+	var held: Structure = _previewed.get(structure_id)
+	if held == null:
+		return
+	_previewed.erase(structure_id)
+	if _editor().document.structure(structure_id) != null:
+		apply_list(_replaced(_current(), held), Rect2())
+
+
+## Puts `changed` in place of the structure with its id as one history entry labeled `label`: the
+## rest of the list is the document's as it stands when the edit lands, and a previewed structure's
+## entry undoes to its record from before the preview. False, with last_refusal set (and any
+## preview put back), when the document has no such structure or the writer would refuse it.
+func edit(changed: Structure, label: String) -> bool:
 	if not _editor().presses.is_running():
-		var press := edit.bind(changed.copy(), label, before.duplicate())
-		return _editor().presses.run(press, true)
+		return _editor().presses.run(edit.bind(changed.copy(), label), true)
 	var doc := _editor().document
 	last_refusal = &""
 	if doc.structure(changed.id) == null:
 		last_refusal = REFUSED_UNKNOWN
+		_previewed.erase(changed.id)
 		return false
 	last_refusal = refusal_of(changed, doc.extent_m())
 	if last_refusal != &"":
+		end_preview(changed.id)
 		return false
-	var base: Array[Structure] = before if not before.is_empty() else _current()
-	var after: Array[Structure] = []
-	for entry in base:
-		after.append(changed if entry.id == changed.id else entry)
-	_change(label, after, base)
+	var from := _current()
+	var held: Structure = _previewed.get(changed.id)
+	if held != null:
+		_previewed.erase(changed.id)
+		from = _replaced(from, held)
+	_change(label, _replaced(_current(), changed), from)
 	return true
 
 
 ## Reshapes structure `structure_id` to `plan` (a drag of a handle, a move): one history entry.
-func set_plan(
-	structure_id: int, plan: PackedVector2Array, label: String, before: Array[Structure] = []
-) -> bool:
+func set_plan(structure_id: int, plan: PackedVector2Array, label: String) -> bool:
 	if not _editor().presses.is_running():
-		var press := set_plan.bind(structure_id, plan.duplicate(), label, before.duplicate())
+		var press := set_plan.bind(structure_id, plan.duplicate(), label)
 		return _editor().presses.run(press, true)
 	var old := _editor().document.structure(structure_id)
 	if old == null:
 		return false
 	var changed := old.copy()
 	changed.footprint = plan
-	return edit(changed, label + " " + _label(old), before)
+	return edit(changed, label + " " + _label(old))
 
 
 ## Makes edge `edge` of structure `structure_id` its front (the door side): the point order is
@@ -472,9 +494,26 @@ func _current() -> Array[Structure]:
 	return out
 
 
-## Sets the document's structures to `after` and records it. `from` is the list the entry undoes
-## to (the document's now when empty; a gesture that previewed passes the list before it).
-func _change(label: String, after: Array[Structure], from: Array[Structure] = []) -> void:
+## `structures` with the entry whose id is `record`'s replaced by `record` (a new list).
+static func _replaced(structures: Array[Structure], record: Structure) -> Array[Structure]:
+	var out: Array[Structure] = []
+	for entry in structures:
+		out.append(record if entry.id == record.id else entry)
+	return out
+
+
+## `structures` with each previewed structure replaced by its held record (a new list).
+func _held(structures: Array[Structure]) -> Array[Structure]:
+	var out: Array[Structure] = []
+	for entry in structures:
+		out.append(_previewed.get(entry.id, entry))
+	return out
+
+
+## Sets the document's structures to `shown` and records it. `from` is the list the entry undoes
+## to (the document's now when empty; edit() passes it with the previewed structure as it was).
+## A structure still previewed is recorded as its held record and shown as its preview.
+func _change(label: String, shown: Array[Structure], from: Array[Structure] = []) -> void:
 	var e := _editor()
 	e.commit_prop_edit()
 	if e.is_stroking():
@@ -482,9 +521,13 @@ func _change(label: String, after: Array[Structure], from: Array[Structure] = []
 	# Inside a press: the ground has landed, the core on or off (a call outside one, from a test or
 	# the history, finishes what is left; with the core on nothing waits, as in CrossingEditor).
 	e.terra.prepare_gesture()
-	var before: Array[Structure] = from if not from.is_empty() else _current()
+	var before := _held(from if not from.is_empty() else _current())
+	var after := _held(shown)
+	for structure_id: int in _previewed.keys():
+		if not shown.any(func(s: Structure) -> bool: return s.id == structure_id):
+			_previewed.erase(structure_id)
 	var area := _area_of(before, after)
-	apply_list(after, area)
+	apply_list(shown, area)
 	(
 		e
 		. history

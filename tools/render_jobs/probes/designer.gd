@@ -38,6 +38,7 @@ extends RefCounted
 ##   cleanup {library}            deletes the user collection `library` and serves the rest again.
 
 
+# gdlint: disable=max-returns
 static func run(base: Node, step: Dictionary) -> String:
 	var action := String(step.get("action", ""))
 	if action == "open":
@@ -137,6 +138,7 @@ static func run(base: Node, step: Dictionary) -> String:
 	return "unknown action"
 
 
+# gdlint: enable=max-returns
 static func _report(controller: AuthoringController, session: BiomeDesignerSession) -> String:
 	var model := session.model
 	var held := ScatterRefresh.counts(controller.scatter)

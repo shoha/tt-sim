@@ -20,8 +20,8 @@ extends RefCounted
 ## starts at once and may overtake a waiting press; its own edits need nothing landed (the fire
 ## mask) or queue behind the derive as gestures (TerraEditor), and the fire's release (its history
 ## entry, burnt biome and ash) is a press of its own. An undo or a redo waits behind the waiting
-## presses (defer()) and, on a map whose ground is not the core's, behind a WaterEditor edit in
-## flight, as that edit's history entry is only recorded when it lands.
+## presses and the ground work in flight (defer()), the core on or off, so it never runs before a
+## landing that would write back the lists it changes.
 
 ## settle_async() lets the work land over at most this many frames before finishing it.
 const SETTLE_MAX_FRAMES := 1200
@@ -48,28 +48,40 @@ func _editor() -> AuthoringEditor:
 
 ## Runs `press` and returns its result, or, while the core's work is in flight (or a press already
 ## waits), queues it and returns `queued` (see the header).
+## A queued press is called as it was bound: an edit that reads the document binds the call that
+## reads it, never a record copied at the press, so it acts on the document as it stands when it
+## lands (SettlementEditor._waits).
 func run(press: Callable, queued: Variant = null) -> Variant:
-	var e := _editor()
-	# Inside an open history group the press is one part of a gesture already under way (a street
-	# split into buildings, a play event's fire): it runs at once, in its place in the group.
-	if _depth > 0 or e == null or (e.history != null and e.history.is_grouping()):
+	if not would_wait():
 		return _call(press)
-	if not _waiting.is_empty() or _ground_work(e):
-		_waiting.append(press)
-		queued_count += 1
-		return queued
-	return _call(press)
+	_waiting.append(press)
+	queued_count += 1
+	return queued
 
 
-## Queues `press` (an undo or a redo) behind the presses waiting now, so it acts on them, and on a
-## map whose ground is not the core's behind the work in flight (a WaterEditor edit records its
-## entry when it lands): true when it was queued, false when nothing is ahead of it, a press runs
-## or a stroke is held (the caller runs it at once).
+## True when run() would queue a press made now rather than run it at once. Inside an open history
+## group the press is one part of a gesture already under way (a street split into buildings, a
+## play event's fire): it runs at once, in its place in the group.
+func would_wait() -> bool:
+	var e := _editor()
+	if _depth > 0 or e == null or (e.history != null and e.history.is_grouping()):
+		return false
+	return not _waiting.is_empty() or _ground_work(e)
+
+
+## Queues `press` (an undo or a redo) behind the presses waiting now, so it acts on them, and behind
+## the ground work in flight: true when it was queued, false when nothing is ahead of it, a press
+## runs or a stroke is held (the caller runs it at once).
+## It waits for the work because a step that lands later writes whole lists back: a terrain
+## gesture's undo or redo lands its ground record, which puts back the crossings, walls and prop
+## cells it reached as they stood when the gesture was made, and a WaterEditor edit records its
+## entry only when it lands. A crossing's or a prop's undo or redo run at once would be overwritten
+## by that landing while the history says it stands.
 func defer(press: Callable) -> bool:
 	var e := _editor()
 	if _depth > 0 or e == null:
 		return false
-	var behind_work := not e.terra.active() and _ground_work(e) and not e.is_stroking()
+	var behind_work := _ground_work(e) and not e.is_stroking()
 	if _waiting.is_empty() and not behind_work:
 		return false
 	_waiting.append(press)

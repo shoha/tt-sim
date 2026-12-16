@@ -116,7 +116,11 @@ index ground shader (G3) can upload the paint maps verbatim and a map can paint 
 the palette has.
 
 - Entries. `surfaces.json` lists up to `MapDocument.MAX_SURFACES` = 64 palette surfaces; a
-  slot is a position in that list. Each sample keeps up to `SURFACE_ENTRIES` = 4 (index,
+  slot is a position in that list. On a map with a terrain section the list is the terrain
+  document's table, and a slot no paint coat or path names (its surface taken back everywhere)
+  carries no weight and is given to the next new surface (`TerraPaint.with_surfaces`), so the
+  list can name a surface no sample paints until then; a slot that any primitive names is never
+  renumbered. Each sample keeps up to `SURFACE_ENTRIES` = 4 (index,
   weight) pairs: `surfaces_index.png` holds the four indices (RGBA8 on the sample grid),
   `surfaces_weight.png` their weights. In memory `MapDocument.surface_weights` is the two
   planes back to back (`sample_count() * 8` bytes: the index plane, then the weight plane),

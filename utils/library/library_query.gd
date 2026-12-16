@@ -176,7 +176,6 @@ static func select(
 	result["matched"] = matched.size()
 	var by_group := _by_group(matched)
 	var taken: Array[String] = []
-	var pinned: Array[Dictionary] = []
 	for pin in pins_of(query):
 		var group := _pinned_group(pin, by_ref, all)
 		if group == "":

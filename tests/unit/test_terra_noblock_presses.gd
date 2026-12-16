@@ -83,6 +83,17 @@ func _press(rig: TerraRig, kind: String) -> void:
 			assert_not_null(lot, "a cottage lot")
 			if lot != null:
 				assert_true(e.structures.add(lot) >= 0, "the cottage is placed (or queued)")
+		"two_structures":
+			# Two lots laid before either lands: each takes its id when it lands, so both stand.
+			for x: float in [24.0, 16.0]:
+				var c := rig.corpus.at(x, 33)
+				var plan := PackedVector2Array(
+					[c + Vector2(-2, -2), c + Vector2(2, -2), c + Vector2(2, 2), c + Vector2(-2, 2)]
+				)
+				var lot := e.structures.lot("core:cottage", plan, 100)
+				assert_not_null(lot, "a cottage lot")
+				if lot != null:
+					assert_true(e.structures.add(lot) >= 0, "the cottage is placed (or queued)")
 		"crossing":
 			# Upstream of the flank's fall: the ground drops about 1.9 m between corpus x 37.5
 			# and 33, so the river model may record a fall there, and a crossing keeps clear of
@@ -127,6 +138,7 @@ func _check_press(kind: String) -> void:
 	assert_eq(queued.editor.terra.waits, waits, "nothing waited while landing")
 	assert_eq(queued.digests(), at_once.digests(), "the digests")
 	assert_eq(queued.doc.heights, at_once.doc.heights, "the heights")
+	assert_eq(queued.doc.structures.size(), at_once.doc.structures.size(), "the structures")
 	assert_eq(queued.history.undo_count(), at_once.history.undo_count(), "the history's size")
 	assert_eq(queued.history.next_undo_label(), at_once.history.next_undo_label(), "its newest")
 	var drift := MapFingerprint.diff(
@@ -139,6 +151,12 @@ func _check_press(kind: String) -> void:
 ## a snapshot of the ground no landing writes (StructureGeometry.ground_snapshot).
 func test_structure_press_waits_for_nothing() -> void:
 	await _check_press("structure")
+
+
+## Two structure presses made before either lands both stand, each under its own id: a new
+## structure takes its id when its press lands, not when it is pressed.
+func test_two_quick_structure_presses_keep_both() -> void:
+	await _check_press("two_structures")
 
 
 func test_crossing_press_waits_for_nothing() -> void:
@@ -173,6 +191,116 @@ func test_undo_behind_a_queued_press_takes_it_back() -> void:
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "idle")
 	assert_eq(rig.doc.crossings.size(), crossings, "the crossing was placed and taken back")
 	assert_true(rig.history.can_redo(), "its redo is there")
+
+
+## An undo or a redo stepped as AuthoringController steps it: behind the presses and the ground work
+## in flight (GroundPresses.defer), else at once.
+func _step(rig: TerraRig, redo: bool) -> void:
+	var step := rig.history.redo if redo else rig.history.undo
+	if not rig.editor.presses.defer(step):
+		step.call()
+
+
+## Every crossing of `doc` as [id, kind, start, end, levels], in document order.
+static func _crossing_rows(doc: MapDocument) -> Array:
+	var out := []
+	for c in doc.crossings:
+		out.append([c.id, c.kind, c.start, c.end, c.levels])
+	return out
+
+
+## A Raise beside bridge B (corpus x 43): its terrain entry records the crossings it reached.
+func _raise_by_bridge(rig: TerraRig) -> bool:
+	var e := rig.editor
+	if not e.begin_height_stroke(HeightBrush.RAISE, 0.0):
+		return false
+	e.stroke_dab(_world(rig, 41, 15), _world(rig, 45, 15), 3.0, 1.0 / 30.0)
+	e.flush()
+	return e.end_stroke()
+
+
+## A sculpt beside bridge B, then bridge C placed; both undone; then both redone quickly: the
+## sculpt's redo is still landing when C's redo is stepped. C's redo waits behind the landing
+## (GroundPresses.defer), so the landing, which puts back the crossings its record holds, cannot
+## take C away; the map ends as it was before the undos, and a peer fed the same steps equals it.
+func test_a_crossing_redone_behind_a_landing_sculpt_redo_stands() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var rig := await _rig()
+	var peer := await _rig()
+	var entries: Array[Dictionary] = []
+	rig.history.recorded.connect(func(entry: Dictionary) -> void: entries.append(entry))
+	var queue := LiveEditCodec.Queue.new(peer.editor)
+	_ground(rig, false)
+	_press(rig, "crossing")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "bridge B stands")
+	assert_true(_raise_by_bridge(rig), "the sculpt beside it")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the sculpt lands")
+	var ground: Dictionary = (entries.back().redo as Callable).get_bound_arguments()[0].ground
+	assert_true(ground.has("crossings"), "its record holds the bridges it reached")
+	var placed := rig.editor.crossings.place(
+		Crossing.Kind.PLANK, _world(rig, 46, 9), _world(rig, 46, 14)
+	)
+	assert_gt(placed, 0, "bridge C, upstream of B")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "C stands")
+	var standing := _crossing_rows(rig.doc)
+	assert_eq(standing.size(), 2, "two bridges")
+	var sculpt := entries.size() - 2
+	var bridge := entries.size() - 1
+	_step(rig, false)
+	_step(rig, false)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "both undos land")
+	assert_eq(rig.doc.crossings.size(), 1, "C is undone")
+	_step(rig, true)
+	assert_true(rig.editor.has_height_work(), "the sculpt's redo is landing")
+	_step(rig, true)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "both redos land")
+	assert_eq(_crossing_rows(rig.doc), standing, "both bridges stand, as before the undos")
+	assert_false(rig.history.can_redo(), "and the history has both redone")
+	# The peer gets every entry, then the steps in the order they ran (op_of reads a landed side,
+	# so the ops are built once everything has landed).
+	var sent: Array[Dictionary] = []
+	for entry in entries:
+		sent.append_array(LiveEditCodec.ops_of(entry, rig.editor, false))
+	for step: Array in [[bridge, true], [sculpt, true], [sculpt, false], [bridge, false]]:
+		sent.append_array(LiveEditCodec.ops_of(entries[step[0]], rig.editor, step[1]))
+	for op in sent:
+		assert_eq(queue.push(LiveEditCodec.encode(op)), "", "the peer reads each step")
+	assert_true(await TerraRig.settle(get_tree(), [rig, peer], queue), "the peer lands")
+	assert_eq(_crossing_rows(peer.doc), standing, "the peer's bridges are the host's")
+	assert_eq(peer.doc.heights, rig.doc.heights, "and its ground")
+
+
+## A bridge drawn with the tool (BridgeBrush.finish) while a sculpt of its bank is still landing is
+## the bridge drawn once it has landed: planned on the banks as they stand when the press lands.
+func test_a_bridge_drawn_while_its_bank_lands_is_planned_on_the_landed_bank() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var queued := await _rig()
+	var at_once := await _rig()
+	for rig in [queued, at_once]:
+		_ground(rig, false)
+	assert_true(await TerraRig.settle(get_tree(), [queued, at_once]), "the ground stands")
+	for rig: TerraRig in [queued, at_once]:
+		var e := rig.editor
+		assert_true(e.begin_height_stroke(HeightBrush.RAISE, 0.0), "the bank raised")
+		for k in 60:
+			e.stroke_dab(_world(rig, 41, 14), _world(rig, 45, 14), 3.0, 1.0 / 30.0)
+			e.flush()
+		assert_true(e.end_stroke())
+	at_once.editor.finish_height_work()
+	assert_true(queued.editor.has_height_work(), "the raise is landing")
+	for rig: TerraRig in [queued, at_once]:
+		var brush := BridgeBrush.new()
+		brush.kind = Crossing.Kind.PLANK
+		brush.begin(_world(rig, 43, 8))
+		brush.track(rig.editor, _world(rig, 43, 15), false)
+		assert_true(brush.finish(rig.editor, 1.0, 1.0, "m") >= 0, "the bridge is placed (or queued)")
+	assert_true(await TerraRig.settle(get_tree(), [queued, at_once]), "both idle")
+	assert_eq(queued.doc.crossings.size(), 1, "the bridge stands")
+	assert_eq(_crossing_rows(queued.doc), _crossing_rows(at_once.doc), "as if drawn after")
 
 
 ## A save mid-derive (settle_async, frames only) writes the document a save after

@@ -60,7 +60,7 @@ The foot stays 1.5 m inside the map (the document's whole extent, else the orbit
 the ground's height, eased. Walls and doors stop the eye (SL6, `EyeCollider`: a sphere of 0.55 m times the map
 scale, swept in steps of at most its radius against the terrain-layer bodies of structures, walls and crossings,
 the authored ground's own body excluded; tokens, grass, scatter and tree crowns have no body). There are no
-interiors. A camera shake from a token drop is added on top of the pose.
+interiors.
 
 **The painted sky and the fog (`EyeSky`, `StreetSkyLook`).** While the eye is the camera the level's Environment
 gets `street_sky.gdshader` and a depth fog whose color is the biome's foot color; leaving restores every field.

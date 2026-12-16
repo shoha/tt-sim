@@ -1,8 +1,9 @@
+# gdlint:disable=max-public-methods
 class_name CameraController
 extends Node
 
 ## Owns the camera rig and routes input to the active view mode. The single Camera3D and its
-## CameraHolder, the yaw and pitch state (CameraView), camera shake, the on-screen compass, the
+## CameraHolder, the yaw and pitch state (CameraView), the on-screen compass, the
 ## tool wiring that decides whether RMB may pan, and the Home / turn / top-down keys live here;
 ## everything that depends on how the picture is made (the projection, pan, zoom, the pan bounds,
 ## the near plane, edge pan, WASD) is a ViewMode behind a small interface. OrbitView is the shipped
@@ -69,9 +70,6 @@ var ground_top_y: float = 0.0
 var compass: CameraCompass = null
 ## The eye-level view (always there, active or not); set_view_mode(eye) or F9 makes it active.
 var eye: EyeView = EyeView.new()
-## What a shake has added to the holder's position right now (read-only to others: a view that
-## rewrites the holder every frame, the eye, adds it on top).
-var shake_offset: Vector3 = Vector3.ZERO
 
 ## The orbit view's zoom range (the 16:9 reference height of the camera's size).
 var min_zoom: float:
@@ -95,9 +93,6 @@ var _active: ViewMode = null  # the view mode in charge: _orbit, or the one set_
 # RMB press (short-click vs. drag detection); the pan itself is the active view's
 var _rmb_press_time: int = 0  # Timestamp (msec) of RMB press for short-click detection
 var _rmb_press_pos: Vector2 = Vector2.ZERO  # Screen position of RMB press
-
-# Camera shake state
-var _shake_tween: Tween = null
 
 # The view's yaw, pitch and orbit (CameraView; CameraRig has the maths); made in setup()
 var _view: CameraView = null
@@ -396,14 +391,12 @@ static func near_plane_hold(bottom_origin_y: float, floor_y: float, back_y: floa
 	return OrbitView.near_plane_hold(bottom_origin_y, floor_y, back_y)
 
 
-## Whether the camera has stopped moving on its own: no turn, tilt or Home wait, no shake tween,
-## and the active view's own motion (the orbit zoom eased onto its target within handle_zoom's own
-## 0.001, no home or focus tween, no key, edge or mouse pan). Render jobs wait on it before a
-## capture (the `settle` op).
+## Whether the camera has stopped moving on its own: no turn, tilt or Home wait, and the active
+## view's own motion (the orbit zoom eased onto its target within handle_zoom's own 0.001, no home
+## or focus tween, no key, edge or mouse pan). Render jobs wait on it before a capture (the
+## `settle` op).
 func is_at_rest() -> bool:
 	if is_turning() or _view.is_waiting_to_glide():
-		return false
-	if _shake_tween != null and _shake_tween.is_valid() and _shake_tween.is_running():
 		return false
 	return _active.is_at_rest()
 
@@ -516,12 +509,6 @@ func zoom_out_step() -> void:
 	_active.zoom_notch(1)
 
 
-func _apply_shake_offset(new_offset: Vector3) -> void:
-	_game_map.cameraholder_node.global_position -= shake_offset
-	shake_offset = new_offset
-	_game_map.cameraholder_node.global_position += shake_offset
-
-
 ## Smoothly center the camera on a world position.
 ## Used by double-click-to-focus on tokens. Camera position is purely local.
 func focus_camera_on(world_position: Vector3) -> void:
@@ -612,18 +599,13 @@ static func recenter_weight(size: float, fit_size: float) -> float:
 	return OrbitView.recenter_weight(size, fit_size)
 
 
-## Reset soft-bounds and shake state. Call before loading a new map so stale
+## Reset soft-bounds and the ground top. Call before loading a new map so stale
 ## state from the previous level doesn't leak into the next one.
 func notify_map_clearing() -> void:
 	_orbit.map_clearing()
 	if _active != _orbit:
 		_active.map_clearing()
 	ground_top_y = 0.0
-	if _shake_tween and _shake_tween.is_valid():
-		_shake_tween.kill()
-	if shake_offset != Vector3.ZERO:
-		_game_map.cameraholder_node.global_position -= shake_offset
-		shake_offset = Vector3.ZERO
 
 
 # Old private names (see the class header): each forwards to the orbit view.

@@ -21,7 +21,6 @@ extends ViewMode
 ## - Walls and doors stop the eye: every move of the foot is swept by a
 ##   sphere against the map's collision and slides along what it meets (EyeCollider). Tokens,
 ##   grass, scatter and tree crowns have no collision and do not block.
-## - A camera shake (token drops) is added on top of the pose, in the holder.
 ## - The world viewport is raised to MSAA 4x while here (VisualEffectsController).
 ##
 ## Entering from the orbit view stands the foot at the ground point under the screen center and
@@ -173,10 +172,8 @@ func deactivate() -> void:
 	camera.position = _saved_position
 	camera.basis = _saved_basis
 	var turned := controller.current_yaw() - _saved_yaw
-	# A shake in flight is still in the holder's position as far as the controller knows.
-	game_map.cameraholder_node.global_position = (
-		CameraRig.rotate_about_pivot(_saved_holder, _saved_pivot, turned)
-		+ controller.shake_offset
+	game_map.cameraholder_node.global_position = CameraRig.rotate_about_pivot(
+		_saved_holder, _saved_pivot, turned
 	)
 	game_map.eye_view_antialiasing = false
 	var pitch := controller.view().pitch
@@ -486,7 +483,7 @@ func apply_pitch(pitch_deg: float) -> void:
 func view_center_offset() -> Vector2:
 	if not is_instance_valid(game_map):
 		return Vector2.ZERO
-	var holder := game_map.cameraholder_node.global_position - controller.shake_offset
+	var holder := game_map.cameraholder_node.global_position
 	return _foot - Vector2(holder.x, holder.z)
 
 
@@ -619,7 +616,7 @@ func _center_ground_xz(camera: Camera3D, viewport_px: Vector2) -> Vector2:
 func _place() -> void:
 	var holder := game_map.cameraholder_node
 	var camera := game_map.camera_node
-	var at := Vector3(_foot.x, _foot_y, _foot.y) + controller.shake_offset
+	var at := Vector3(_foot.x, _foot_y, _foot.y)
 	if not holder.global_position.is_equal_approx(at):
 		holder.global_position = at
 	camera.position = Vector3(0.0, _eye_height(), 0.0)
