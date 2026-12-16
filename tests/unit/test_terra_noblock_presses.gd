@@ -272,6 +272,37 @@ func test_a_crossing_redone_behind_a_landing_sculpt_redo_stands() -> void:
 	assert_eq(peer.doc.heights, rig.doc.heights, "and its ground")
 
 
+## A bridge drawn with the tool (BridgeBrush.finish) while a sculpt of its bank is still landing is
+## the bridge drawn once it has landed: planned on the banks as they stand when the press lands.
+func test_a_bridge_drawn_while_its_bank_lands_is_planned_on_the_landed_bank() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var queued := await _rig()
+	var at_once := await _rig()
+	for rig in [queued, at_once]:
+		_ground(rig, false)
+	assert_true(await TerraRig.settle(get_tree(), [queued, at_once]), "the ground stands")
+	for rig: TerraRig in [queued, at_once]:
+		var e := rig.editor
+		assert_true(e.begin_height_stroke(HeightBrush.RAISE, 0.0), "the bank raised")
+		for k in 60:
+			e.stroke_dab(_world(rig, 41, 14), _world(rig, 45, 14), 3.0, 1.0 / 30.0)
+			e.flush()
+		assert_true(e.end_stroke())
+	at_once.editor.finish_height_work()
+	assert_true(queued.editor.has_height_work(), "the raise is landing")
+	for rig: TerraRig in [queued, at_once]:
+		var brush := BridgeBrush.new()
+		brush.kind = Crossing.Kind.PLANK
+		brush.begin(_world(rig, 43, 8))
+		brush.track(rig.editor, _world(rig, 43, 15), false)
+		assert_true(brush.finish(rig.editor, 1.0, 1.0, "m") >= 0, "the bridge is placed (or queued)")
+	assert_true(await TerraRig.settle(get_tree(), [queued, at_once]), "both idle")
+	assert_eq(queued.doc.crossings.size(), 1, "the bridge stands")
+	assert_eq(_crossing_rows(queued.doc), _crossing_rows(at_once.doc), "as if drawn after")
+
+
 ## A save mid-derive (settle_async, frames only) writes the document a save after
 ## finish_height_work() writes, byte for byte.
 func test_save_mid_derive_equals_a_settled_save() -> void:
