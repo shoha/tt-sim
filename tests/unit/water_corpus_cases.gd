@@ -12,12 +12,12 @@ extends RefCounted
 ## document water planners, without a pointer, a frame or a worker (so two builds are identical:
 ## digest()): a river is the pointer path sampled every 5 cm, decimated, ended at the tip and
 ## smoothed (LineGesture's steps), planned by WaterEdit.plan_river and carved; a pond is its dabs'
-## mask run through the pond planners (water_fixtures.gd pond()). Conditioning is on.
+## mask dug by hand at its rim's level (water_fixtures.gd pond()). Conditioning is on.
 ##
-## Two readers: test_water_corpus.gd runs field_report() on every map in the gate (the checks that
-## need no window), and the render job tools/render_jobs/jobs/water_corpus.json plays the saved
-## maps, captures every layout and scores the frames (tools/render_jobs/water_corpus_detect.gd).
-## docs/systems/water.md "The water corpus" says how to run it before a water change merges.
+## Readers: the field tests (test_water_field_marks.gd, test_water_field_native.gd) build its maps
+## for the painted field's invariants and native parity, and the render job
+## tools/render_jobs/jobs/water_corpus.json plays the saved maps, captures every layout and scores
+## the frames (tools/render_jobs/water_corpus_detect.gd).
 
 const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 const ANKLE := WaterBody.Depth.ANKLE
@@ -118,9 +118,9 @@ static func _flat_layouts() -> Array:
 			"f_through_far",
 			c.call(0, 0),
 			[
-				_river([_v(-8, -1.5), _v(-4.4, -0.6)]),
-				_river([_v(-1.5, 8), _v(-0.6, 4.4)]),
-				_river([_v(4.4, 0.6), _v(8, 2)]),
+				_river([_v(-8, -1.5), _v(-2.6, -0.15)]),
+				_river([_v(-1.5, 8), _v(-0.15, 2.6)]),
+				_river([_v(3.0, 0.05), _v(8, 2)]),
 				_pond([_v(0, 0), _v(0.4, 0)], 3.5, DEEP),
 			]
 		),
@@ -164,7 +164,7 @@ static func _flat_layouts() -> Array:
 		_layout(
 			"f_into_pond",
 			c.call(3, 2),
-			[_river([_v(-8, 0), _v(-1.6, 0)]), _pond([_v(3, 0), _v(3.4, 0)], 3.5, DEEP)]
+			[_river([_v(-8, 0), _v(2.0, 0)]), _pond([_v(3, 0), _v(3.4, 0)], 3.5, DEEP)]
 		),
 		# Map "flat2": 10 layouts. Both ends of the brush's width range, drawn first (the widest
 		# deep river reaches 20 m for water to join, and nothing is there yet), the wide river
@@ -218,9 +218,9 @@ static func _flat_layouts() -> Array:
 			"f_through_pond",
 			c.call(2, 1),
 			[
-				_river([_v(-8, -1.5), _v(-4.4, -0.6)]),
-				_river([_v(-1.5, 8), _v(-0.6, 4.4)]),
-				_river([_v(4.4, 0.6), _v(8, 2)]),
+				_river([_v(-8, -1.5), _v(-2.6, -0.15)]),
+				_river([_v(-1.5, 8), _v(-0.15, 2.6)]),
+				_river([_v(3.0, 0.05), _v(8, 2)]),
 				_pond([_v(0, 0), _v(0.4, 0)], 3.5, DEEP),
 			]
 		),
@@ -430,9 +430,9 @@ static func gesture_line(raw: PackedVector2Array, hw: float) -> PackedVector2Arr
 	return StrokePath.smooth_line(StrokePath.with_tip(pts, raw[-1], StrokePath.DECIMATE_M))
 
 
-## Digs a pond into `doc` the way the Water tool does: the mask of dabs of `radius` along `path`,
-## then the pond planners on a snapshot (water_fixtures.gd pond(), conditioned), landed on `doc`.
-## Returns their output.
+## Digs a pond into `doc`: the mask of dabs of `radius` along `path`, then the basin dug by hand
+## at its rim's level, a stream's water on the rim counting at its level (water_fixtures.gd
+## pond()). Returns pond()'s output with "id".
 static func dig(
 	doc: MapDocument, path: PackedVector2Array, radius: float, depth: int
 ) -> Dictionary:
@@ -449,12 +449,8 @@ static func dig(
 					mask[doc.sample_index(x, z)] = id
 					break
 	doc.pond_mask = mask
-	var snapshot := WaterEditor.snapshot_of(doc)
-	var out := Fixtures.pond(snapshot, id, depth, true)
-	doc.heights = snapshot.heights
-	doc.water_bodies = snapshot.water_bodies
-	if out.has("dressing"):
-		doc.water_dressing = out.dressing
+	var out := Fixtures.pond(doc, id, depth, true)
+	doc.water_dressing = out.dressing
 	out["id"] = id
 	return out
 

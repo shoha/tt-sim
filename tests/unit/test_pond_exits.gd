@@ -8,7 +8,8 @@ const POND_ID := 1
 
 
 ## A flat 20 x 20 cell map (30.48 m) with a waist pond painted as a disc at `center` of
-## `radius` (map XZ), its level from its rim and its basin carved as the Water tool does.
+## `radius` (map XZ), at the flat ground's level less the freeboard, its basin dug flat
+## (_dig_pond).
 func _pond_doc(center: Vector2, radius: float, seed_value: int = 7) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", seed_value)
 	var mask := PackedByteArray()
@@ -18,12 +19,19 @@ func _pond_doc(center: Vector2, radius: float, seed_value: int = 7) -> MapDocume
 			if doc.sample_to_world(Vector2(x, z)).distance_to(center) <= radius:
 				mask[doc.sample_index(x, z)] = POND_ID
 	doc.pond_mask = mask
-	var body := WaterBody.pond(
-		POND_ID, WaterBody.Depth.WAIST, WaterGeometry.pond_rim_level(doc, POND_ID)
-	)
-	_carve(doc, WaterCarve.pond_goals(doc, body, doc.heights.duplicate()))
+	var body := WaterBody.pond(POND_ID, WaterBody.Depth.WAIST, -WaterGeometry.FREEBOARD_M)
+	_dig_pond(doc, body)
 	doc.water_bodies = [body] as Array[WaterBody]
 	return doc
+
+
+## Lowers every sample of pond `body`'s mask in `doc` to a flat bed its depth class under its level.
+func _dig_pond(doc: MapDocument, body: WaterBody) -> void:
+	var heights := doc.heights.duplicate()
+	for i in heights.size():
+		if doc.pond_mask[i] == body.id:
+			heights[i] = minf(heights[i], body.level_m - body.depth_m())
+	doc.heights = heights
 
 
 func _carve(doc: MapDocument, goals: Dictionary) -> void:
@@ -204,7 +212,7 @@ func _shared_doc() -> MapDocument:
 				mask[doc.sample_index(x, z)] = id
 	doc.pond_mask = mask
 	var pond := WaterBody.pond(id, WaterBody.Depth.WAIST, -WaterGeometry.FREEBOARD_M)
-	_carve(doc, WaterCarve.pond_goals(doc, pond, start))
+	_dig_pond(doc, pond)
 	var all: Array[WaterBody] = doc.water_bodies.duplicate()
 	all.append(pond)
 	doc.water_bodies = all

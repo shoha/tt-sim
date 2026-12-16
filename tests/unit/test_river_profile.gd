@@ -164,62 +164,6 @@ func test_a_diagonal_fall_keeps_its_width_through_the_lip() -> void:
 	_assert_width_holds(doc, "diagonal waist")
 
 
-func test_a_pond_dug_beside_a_stream_head_leaves_the_stream_its_water() -> void:
-	# A tier whose south brink is at z -12, an ankle stream from (0, -9) over its north brink,
-	# then a deep pond painted at the tier's south foot, its edge 1.5 m from the stream's head
-	# (a fall's map). Its banks reach 6 m into the plateau and would take the stream's bed and
-	# banks away.
-	var doc := _doc()
-	Fixtures.tier(doc, Vector2(-30, -6), Vector2(30, -6), 6.0, doc.tier_height_m)
-	var bodies := Fixtures.river(doc, Vector2(0, -9), Vector2(0, 12), 0.55, WaterBody.Depth.ANKLE)
-	var upper := bodies[0]
-	var mask := PackedByteArray()
-	mask.resize(doc.sample_count())
-	var id := doc.next_water_id()
-	for z in doc.samples_z():
-		for x in doc.samples_x():
-			if doc.sample_to_world(Vector2(x, z)).distance_to(Vector2(0, -14)) < 3.5:
-				mask[doc.sample_index(x, z)] = id
-	doc.pond_mask = mask
-	var pond := WaterBody.pond(id, WaterBody.Depth.DEEP, WaterGeometry.pond_rim_level(doc, id))
-	var waters := doc.water_bodies.duplicate()
-	waters.append(pond)
-	doc.water_bodies = waters
-	var before := doc.heights.duplicate()
-	Fixtures.carve(doc, WaterCarve.pond_goals(doc, pond, before))
-	assert_lt(
-		WaterGeometry.ground_at(doc, Vector2(0, -14)), pond.level_m - 1.0, "the pond is dug"
-	)
-	assert_lt(
-		WaterGeometry.ground_at(doc, Vector2(4, -10.5)),
-		WaterGeometry.ground_at(doc, Vector2(4, -6)) - 0.3,
-		"its bank still cuts the plateau away from the stream"
-	)
-	var profile := _profile(doc, bodies)
-	var stations := profile.stations(doc, 0.25)
-	var undermined: PackedByteArray = stations.undermined
-	var arcs: PackedFloat32Array = stations.arc
-	var lost := 0
-	for n in arcs.size():
-		if arcs[n] < profile.bounds[0] and undermined[n] != 0:
-			lost += 1
-	assert_eq(lost, 0, "no station of the upper reach undermined")
-	var held := 0
-	var probes := 0
-	var z := -8.5
-	while z < upper.points[-1].y - 0.3:
-		probes += 1
-		if WaterGeometry.ground_at(doc, Vector2(0, z)) < upper.level_m:
-			held += 1
-		z += 0.5
-	assert_eq(held, probes, "the upper reach keeps water at its center all along")
-	assert_gt(
-		WaterGeometry.ground_at(doc, Vector2(0.7, -7.5)),
-		upper.level_m,
-		"the bank beside the head still holds"
-	)
-
-
 func test_stations_flag_water_whose_ground_was_dug_away() -> void:
 	var doc := _doc()
 	Fixtures.shape(doc, func(_p: Vector2) -> float: return 2.0)

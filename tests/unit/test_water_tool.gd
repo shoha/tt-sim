@@ -326,7 +326,8 @@ func test_the_water_tool_aims_at_the_water_surface_not_the_bed() -> void:
 
 ## The editor's batch readers answer as their per-point originals:
 ## LineRibbon.height_reader as ground_height_at (the ribbon's ground), the brush's ground_reader as
-## WaterEdit.water_ground_at at the map point, over the tier, the river and the pool below it.
+## the per-point water ground (water_fixtures.gd water_ground_at) at the map point, over the tier,
+## the river and the pool below it.
 func test_the_editor_readers_answer_as_the_per_point_calls() -> void:
 	var made := _tier_fall_edited()
 	var doc: MapDocument = made[0]
@@ -340,5 +341,5 @@ func test_the_editor_readers_answer_as_the_per_point_calls() -> void:
 			differ += 0 if height_of.call(p) == editor.ground_height_at(p) else 1
 			var xz := Vector2(p.x, p.z)
 			var at := editor.to_map_xz(p)
-			differ += 0 if reader.call(xz) == WaterEdit.water_ground_at(doc, at) else 1
+			differ += 0 if reader.call(xz) == Fixtures.water_ground_at(doc, at) else 1
 	assert_eq(differ, 0, "every point the same")

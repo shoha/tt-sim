@@ -186,10 +186,6 @@
 	"res://tests/unit/test_village_tool.gd": 12.3,
 	"res://tests/unit/test_walls.gd": 19.5,
 	"res://tests/unit/test_water_carve.gd": 6.0,
-	"res://tests/unit/test_water_condition_multi.gd": 46.5,
-	"res://tests/unit/test_water_condition_pipeline.gd": 11.2,
-	"res://tests/unit/test_water_conditioner.gd": 13.4,
-	"res://tests/unit/test_water_corpus.gd": 27.9,
 	"res://tests/unit/test_water_distance.gd": 1.2,
 	"res://tests/unit/test_water_fall_frames.gd": 1.4,
 	"res://tests/unit/test_water_fall_mesh.gd": 2.8,
@@ -200,7 +196,6 @@
 	"res://tests/unit/test_water_field_native.gd": 4.3,
 	"res://tests/unit/test_water_flow_baker.gd": 2.1,
 	"res://tests/unit/test_water_flow_stamp.gd": 2.2,
-	"res://tests/unit/test_water_pond.gd": 27.6,
 	"res://tests/unit/test_water_release_readers.gd": 6.2,
 	"res://tests/unit/test_water_tool.gd": 10.9
 }
