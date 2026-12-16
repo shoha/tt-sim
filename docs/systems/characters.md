@@ -300,18 +300,46 @@ tool, not kept; the method is all it took. What came out:
   - The result is fins from the flared rim down to one vertex on the wrist. Their faces pass the arm
     on opposite sides, so the per-family pushes that follow have nothing that can settle.
 
-  Two fixes tried (kept in no commit):
-  - Least-move weighting (corner k moved by w_k / |w|^2 of the lift), in both `push_over` and the
-    chord rule of `_deficits`: the rim still ends 12.7 cm out.
-  - A sag bound in `decimate_iso`. No collapse may make an edge longer than sqrt(8 R s) where the
-    source curves with radius R (normals of a smoothed copy), with s the garment's clearance.
-    - This fixes the cuff: the rim stays 5.6 cm out, and the close-set viking goes from 11 poses
-      over to none.
-    - It costs 1.5-3 times the triangles (the tunic 1366 -> 2473, the robe 4852 -> 7436).
-    - It puts the robe's hem through the feet and calves even at rest: scripted base 1 -> 3 poses
-      over, 352 -> 1949 cm2 of pokes; on the file base, 518 -> 1734 cm2.
-    - The robe's cause is not traced. One suspect: the per-family corrective spreads over
-      BUMP_RINGS rings of vertices, so a denser garment gets a narrower correction in meters.
+  **Fixed (2026-12-16): split the faces skin shows through.** Before `push_over`, `prepare` runs
+  `convert.refine_chords` with push_out, up to REFINE_ROUNDS rounds. It splits the longest edge of
+  each face skin shows through (no shorter than REFINE_MIN of the target edge), and push_out moves
+  the new vertex on the chord, so no far corner is moved. `push_over` clears what is left.
+  - The close-set base's cuff rim ends 4.7 cm off the forearm's axis, not 13.3. That costs 2-7%
+    more triangles (the tunic 1674 -> 1796).
+  - A skirt's draped cloth, below the hips (`bridges_legs`, as `_draped`), is not refined. It
+    follows both legs, not the skin under it, and needs push_over's room over the thighs. Refined
+    there, the robe sat tight on Stout's thighs, and they poked through it battle-ready and
+    punching (6-33 -> 104-124 cm2).
+  - Restricting refinement to faces whose corners hug the skin does not separate the two cases:
+    the robe's hit faces sit 0.6 cm off the skin, as the cuff's do.
+
+  QA on the four bases (poses over the new budget, below; pokes measured by area under the surface):
+
+  | Base | Before | After |
+  |---|---|---|
+  | Scripted | 1 (Hulking robe through) | 1 (the same) |
+  | Edited file | 5 (Hulking robe through, Stout robe poke 71) | 6 (Hulking robe through; Stout robe 69) |
+  | Fingers, driver spread | 1 (Hulking robe hole) | 2 (that, and Hulking robe through 171) |
+  | Fingers, close-set | 1 (Toy viking poke 102) | 0 |
+
+  Fixes tried and dropped:
+  - Least-move weighting in `push_over` and the chord rule of `_deficits` (corner k moved by
+    w_k / |w|^2 of the lift): the rim still ends 12.7 cm out.
+  - A sag bound in `decimate_iso`: no collapse makes an edge longer than sqrt(8 R s) where the
+    source curves with radius R. It fixes the cuff, but costs 1.5-3 times the triangles, and the
+    robe sank under the boots it is worn over (with the corrective's bump spread over a fixed
+    distance as well: over budget 22 -> 8 on the four bases, robe pokes 2-3 times).
+  - Splitting every edge over the cap before `decimate_iso` (the source robe has 900 edges over
+    12 cm): over budget 8 -> 15, robe holes about four times.
+
+**Poke measured by area under the surface (2026-12-16).** QA counted a sunk garment vertex as a third
+of its faces' area. Where the faces are long, that overstated a poke: on the store robe, whose panels
+run 19 cm, 6 points sunk at their ends read as 559 of Stout's 613 cm2, and close-ups from four sides
+showed nothing. A poke now counts the area of the garment's drawn faces under the surface, the depth
+taken as linear over each face (`driver_slice_qa._sunk_share`). Main's code on the scripted base: the
+robe's pokes summed over the poses 352 -> 181 cm2, the viking's 167 -> 51. The budget was rebased the
+same way it was set: the worst figure on the scripted base, Toy punching in the robe at 49 cm2, renders
+clean from four sides, so the poke budget is 60 (was 90).
 
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
@@ -413,4 +441,7 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   density. Garments over garments: two QA faults at a boot's rim, and the converter's lift measured
   as drawn. Two rings of skin kept drawn past openings (holes nearly gone).
 - 2026-12-16: a stand-in base with modeled fingers: the contract, weights and fists hold unchanged;
-  it exposed the family corrective oscillating at the viking tunic's flared cuff (open).
+  it exposed the family corrective oscillating at the viking tunic's flared cuff.
+- 2026-12-16: the cuff's flare traced to `push_over` moving whole faces, and fixed by splitting the
+  faces skin shows through first (not a skirt's draped cloth); QA's poke measured by area under
+  the surface, budget 90 -> 60.
