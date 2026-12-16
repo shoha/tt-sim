@@ -289,9 +289,29 @@ tool, not kept; the method is all it took. What came out:
 | Keep the round with the least deficit | 1 (169, 212) | 5 | 6 (1003 cm2, Toy every pose) | 6 |
 | That, and own pushes capped at the largest asked (the envelope's rule) | 1 (427, 470) | 6 | 6 (852 cm2) | 5 (Hulking 290 every pose) |
 
-  Open: why the pushes do not converge at that cuff is not traced. The trigger is the chord rule
-  (forearm skin vertices outside the cloth, 7 of them on Heroic); a stopping rule only chooses
-  between a spike and skin left showing. QA does not count a spike, only the skin it leaves.
+  Traced (2026-12-16): the flare is made before any family's corrective, in `prepare`.
+  - The source sleeve end is a tube 4.6 cm off the forearm's axis.
+  - `decimate_iso` leaves about seven edges round it, up to 6.8 cm long (within its 7.8 cm cap),
+    and their chords cut through the forearm.
+  - `push_over` then clears the skin under them by moving whole faces. Its weighting moves every
+    corner by at least a quarter of the push, so far corners walk out round after round.
+  - Measured on the close-set base: the rim goes from 4.4 cm off the axis to 13.3 cm, and the
+    garment's longest edge from 10 to 23 cm. On the normal-spread base it goes to 6.8 cm.
+  - The result is fins from the flared rim down to one vertex on the wrist. Their faces pass the arm
+    on opposite sides, so the per-family pushes that follow have nothing that can settle.
+
+  Two fixes tried (kept in no commit):
+  - Least-move weighting (corner k moved by w_k / |w|^2 of the lift), in both `push_over` and the
+    chord rule of `_deficits`: the rim still ends 12.7 cm out.
+  - A sag bound in `decimate_iso`. No collapse may make an edge longer than sqrt(8 R s) where the
+    source curves with radius R (normals of a smoothed copy), with s the garment's clearance.
+    - This fixes the cuff: the rim stays 5.6 cm out, and the close-set viking goes from 11 poses
+      over to none.
+    - It costs 1.5-3 times the triangles (the tunic 1366 -> 2473, the robe 4852 -> 7436).
+    - It puts the robe's hem through the feet and calves even at rest: scripted base 1 -> 3 poses
+      over, 352 -> 1949 cm2 of pokes; on the file base, 518 -> 1734 cm2.
+    - The robe's cause is not traced. One suspect: the per-family corrective spreads over
+      BUMP_RINGS rings of vertices, so a denser garment gets a narrower correction in meters.
 
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
