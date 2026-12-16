@@ -4,7 +4,7 @@ extends RefCounted
 ## The Geoscatter-instance -> MultiMeshInstance3D pipeline, extracted from GlbUtils to
 ## keep both files under this repo's gdlint max-file-lines gate, the same way
 ## WaterGlbUtils and MeshInstancingUtils were. See utils/glb_utils.gd for GLB
-## loading/processing in general, and utils/foliage_budget.gd for the primitive budget
+## loading/processing in general, and utils/foliage/foliage_budget.gd for the primitive budget
 ## FoliageDensityController applies at runtime to what this pipeline builds.
 
 const _SCATTER_INSTANCES_EXTRAS_KEY := "tt_scatter_instances"

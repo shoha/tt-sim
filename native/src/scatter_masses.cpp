@@ -1,5 +1,5 @@
 // Clump parents (ScatterClumps) and grass masses (ScatterMass) on the generator context, line
-// for line with utils/scatter_clumps.gd and utils/scatter_mass.gd.
+// for line with utils/scatter/scatter_clumps.gd and utils/scatter/scatter_mass.gd.
 #include "scatter_gen.h"
 
 namespace ttscatter {

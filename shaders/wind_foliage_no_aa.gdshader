@@ -16,7 +16,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
  * difference is a plain ALPHA_SCISSOR cutout with a hard edge: no alpha_to_coverage
  * render mode, no antialiasing-edge built-ins, no MSAA dependency.
  *
- * MANAGED BY: WindFoliage.get_shader_no_aa() (utils/wind_foliage.gd) loads this once
+ * MANAGED BY: WindFoliage.get_shader_no_aa() (utils/wind/wind_foliage.gd) loads this once
  * and reuses the compiled Shader resource, mirroring get_shader()'s own caching.
  * Used for real (not only the debug toggle) when the player's Antialiasing setting is None:
  * VisualEffectsController.apply_foliage_antialiasing().

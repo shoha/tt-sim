@@ -6,7 +6,7 @@ shader_type sky;
 // cream tops) under a higher layer of small cloudlets, and up to four ridge layers (distant peaks,
 // snow-capped for alpine, rolling hills, tree-lines) that hide where the map's ground ends. The
 // nearest ridge is cut crisp; the farther ones keep soft painted edges. EyeSky installs it for the eye view only and takes it away on leaving; the
-// per-biome numbers live in utils/street_sky_look.gd.
+// per-biome numbers live in utils/street/street_sky_look.gd.
 //
 // Lighting equivalence. In the cubemap pass (AT_CUBEMAP_PASS, the pass that fills the radiance map
 // the ambient light and reflections read) this shader returns exactly what the sky it replaces

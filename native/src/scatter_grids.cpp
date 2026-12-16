@@ -1,5 +1,5 @@
 // The window's grids from the document's own arrays (card native-cover, 2026-10-20): what
-// utils/scatter_native.gd's grids_for builds in GDScript with document_fields' and the sampler's
+// utils/scatter/scatter_native.gd's grids_for builds in GDScript with document_fields' and the sampler's
 // calls, ported line for line so the values are the same bit for bit. The density decode,
 // TerrainRules.sample_fields with store_fields, ScatterGround.face_proximity with
 // HeightBrush.box_mean, ScatterGround._painted_fields and _built_fringe. GDScript keeps its

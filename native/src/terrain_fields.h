@@ -1,4 +1,4 @@
-// TerrainRules.sample_fields (utils/terrain_rules.gd) in C++ (card terrainrules, 2026-11-08): the
+// TerrainRules.sample_fields (utils/terrain/terrain_rules.gd) in C++ (card terrainrules, 2026-11-08): the
 // authored terrain's rule fields, curvature and steepness nearby, over a rectangle of the height
 // grid. AuthoredTerrain.settle_heights runs it at every sculpt stroke end, carve and undo over the
 // edit grown by the curvature radius (4.4-4.8 ms in GDScript at every map size), and the load and

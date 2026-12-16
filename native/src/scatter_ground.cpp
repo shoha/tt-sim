@@ -2,8 +2,8 @@
 // job's grids: the painted density, its ceiling, the ground sampler (ScatterGround.sampler) that
 // species_density_at multiplies in, and the terrain's height and normal; with TerrainRules'
 // weights (the cliff and scree rules with their edge noise) and the painted-surface shaping.
-// Line for line with utils/scatter_generator.gd, utils/scatter_ground.gd and
-// utils/terrain_rules.gd, with WaterDressing.sample, ScatterGround.wet_factor and
+// Line for line with utils/scatter/scatter_generator.gd, utils/scatter/scatter_ground.gd and
+// utils/terrain/terrain_rules.gd, with WaterDressing.sample, ScatterGround.wet_factor and
 // CrossingGeometry.clearance.
 #include "scatter_gen.h"
 

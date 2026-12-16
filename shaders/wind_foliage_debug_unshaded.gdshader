@@ -15,7 +15,7 @@ render_mode cull_disabled, unshaded;
  * lighting/BRDF evaluation, not texture bandwidth; if it stays slow like the real
  * shader, the cost is the texture reads themselves.
  *
- * MANAGED BY: WindFoliage.get_shader_debug_unshaded() (utils/wind_foliage.gd) loads
+ * MANAGED BY: WindFoliage.get_shader_debug_unshaded() (utils/wind/wind_foliage.gd) loads
  * this once and reuses the compiled Shader resource, mirroring get_shader_no_aa()'s
  * own caching.
  */

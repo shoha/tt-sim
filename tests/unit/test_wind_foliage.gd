@@ -1,6 +1,6 @@
 extends GutTest
 
-## Unit tests for WindFoliage (utils/wind_foliage.gd) -- the wind-sway shader
+## Unit tests for WindFoliage (utils/wind/wind_foliage.gd) -- the wind-sway shader
 ## ScatterGlbUtils applies to scattered foliage built by process_scatter_instances() (see
 ## test_glb_utils_scatter_instances.gd for that feature's own tests). Covers
 ## classify_category (pure, tested directly against real documented Geoscatter asset

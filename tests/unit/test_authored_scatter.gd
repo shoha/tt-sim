@@ -1,6 +1,6 @@
 extends GutTest
 
-## AuthoredScatter (utils/authored_scatter.gd) and ScatterRegen (utils/scatter_regen.gd):
+## AuthoredScatter (utils/authored_scatter.gd) and ScatterRegen (utils/scatter/scatter_regen.gd):
 ## per-cell scatter nodes for authored maps, rebuilt by brushes without touching other
 ## cells, creating materials, or re-growing instances that did not change. Uses the
 ## built-in palette's temperate forest assets. MultiMesh transforms read back as identity

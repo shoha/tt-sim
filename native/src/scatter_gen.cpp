@@ -1,4 +1,4 @@
-// ScatterGenerator's per-cell path (utils/scatter_generator.gd), line for line: hashed candidate
+// ScatterGenerator's per-cell path (utils/scatter/scatter_generator.gd), line for line: hashed candidate
 // buckets, _evaluate's thinning, Matern III spacing on an explicit stack, relations, clearance,
 // rock blockers and rows. See scatter_gen.h for the context.
 #include "scatter_gen.h"

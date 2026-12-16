@@ -1,6 +1,6 @@
 // Registers the extension's classes with Godot: the native scatter generator (TTScatterNative) and
 // the terraforming derive (TerraDerive). GDScript never names either class as an identifier:
-// utils/scatter_native.gd and utils/terraform/terra_core.gd find them through ClassDB, so every
+// utils/scatter/scatter_native.gd and utils/terraform/terra_core.gd find them through ClassDB, so every
 // script still parses where this library is absent.
 #include <gdextension_interface.h>
 

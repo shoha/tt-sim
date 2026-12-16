@@ -259,7 +259,7 @@ varying float eye_light;
 // direction, softly thresholded so gusts arrive as bursts with calm between them
 // rather than as a constant rocking. A little cross-wind term breaks the fronts up so
 // they are not straight lines across the map.
-// Mirrors WindModel.gust_at (utils/wind_model.gd) term for term.
+// Mirrors WindModel.gust_at (utils/wind/wind_model.gd) term for term.
 float wind_gust_field(vec2 world_xz) {
 	vec2 dir = wind_dir.xy;
 	float along = dot(world_xz, dir);

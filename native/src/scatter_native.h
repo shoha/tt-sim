@@ -1,5 +1,5 @@
 // TTScatterNative: the GDExtension face of the native scatter generator. One call per job
-// (generate): the job's inputs come packed once (utils/scatter_native.gd) and the rows go back
+// (generate): the job's inputs come packed once (utils/scatter/scatter_native.gd) and the rows go back
 // in the form ScatterGenerator.generate_species_cells returns them. Stateless: every call builds
 // its own context, so any number of WorkerThreadPool tasks may call one instance at once.
 #pragma once

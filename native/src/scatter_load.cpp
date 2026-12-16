@@ -1,4 +1,4 @@
-// Reads one job's Dictionary (utils/scatter_native.gd's pack) into the port's records: the
+// Reads one job's Dictionary (utils/scatter/scatter_native.gd's pack) into the port's records: the
 // constants, the ScatterPlan's species entries and fields as GDScript built them, each species'
 // pattern noise settings, the window's grids (held, not copied), the cells and the blockers.
 // Read once per call, before generation, on the calling worker thread.

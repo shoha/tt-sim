@@ -1,6 +1,6 @@
 // The load path's rows-to-instance-buffer step (card scatterload, 2026-11-09): one call turns a
 // chunk's saved rows into everything AuthoredScatter builds its settled node from, bit for bit
-// what the per-instance GDScript path gives (utils/scatter_rows.gd chunk_gdscript, then
+// what the per-instance GDScript path gives (utils/scatter/scatter_rows.gd chunk_gdscript, then
 // ScatterGlbUtils.build_multimesh; test_scatter_native_chunk compares them, and CI's native
 // parity runs it on every platform):
 //   keys    ScatterRows.row_keys of every row (the identity from X, Z and scale bits);

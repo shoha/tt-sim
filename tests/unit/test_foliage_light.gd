@@ -1,10 +1,10 @@
 extends GutTest
 
-## Tests for the painted foliage light (FoliageLight, utils/foliage_light.gd): a leaf material
-## carrying the glTF extra tt_foliage_light "painted" gets the painted wind shader variant and
-## one without keeps today's shader; the antialiasing swap keeps each in its form; both
-## painted variants are warmed; the edge-on cut reads the card's rest pose and the camera's own
-## view ray; and the foliage_sun global follows the level's sun.
+## Tests for the painted foliage light (FoliageLight, utils/foliage/foliage_light.gd): a leaf
+## material carrying the glTF extra tt_foliage_light "painted" gets the painted wind shader
+## variant and one without keeps today's shader; the antialiasing swap keeps each in its
+## form; both painted variants are warmed; the edge-on cut reads the card's rest pose and the
+## camera's own view ray; and the foliage_sun global follows the level's sun.
 
 const INCLUDE_PATH := "res://shaders/wind_foliage_include.gdshaderinc"
 ## Every shader that calls apply_wind_foliage_pbr, so each must write the rest_view varying.
