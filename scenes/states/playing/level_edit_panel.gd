@@ -381,7 +381,8 @@ func _update_foot() -> void:
 		_foot_tween.tween_property(_foot, "modulate:a", 1.0, FOOT_FADE_S)
 
 
-## Turns every row's numeric chip on or off (the foot's Show values check does this).
+## Turns every row's numeric chip on or off (the foot's Show values check does this). Called by
+## tests in place of a click.
 func toggle_values() -> void:
 	values_toggle.button_pressed = not _values_visible
 

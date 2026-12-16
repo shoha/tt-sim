@@ -125,7 +125,7 @@ func words_start() -> float:
 	return start + (style.get_margin(SIDE_LEFT) if style else 0.0)
 
 
-## Where the caption's words start, in the entry's pixels.
+## Where the caption's words start, in the entry's pixels. Read by tests.
 func caption_indent() -> float:
 	return _indent.custom_minimum_size.x + _caption_row.get_theme_constant(&"separation")
 
@@ -166,7 +166,7 @@ func hold(on: bool) -> void:
 	visible = not _held and not _sessions.is_empty()
 
 
-## The session ids listed, newest first.
+## The session ids listed, newest first. Read by tests.
 func session_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for session in _sessions:
