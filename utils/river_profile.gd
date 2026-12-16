@@ -1,10 +1,10 @@
 class_name RiverProfile
 extends RefCounted
 
-## One river stroke's profile along its course (card painter-river-profile), pure: the one
-## description of a carved river that WaterCarve reads, built from the stroke's reaches (one
-## WaterBody each, as WaterEdit.plan_river and WaterFallPlan.shape_line made them). Summary:
-## docs/systems/water.md ("The river profile").
+## One river stroke's profile along its course, pure: the one description of a carved river that
+## the water field, the river mesh and the stations read, built from the stroke's reaches (one
+## WaterBody each, as the terrain core planned them). Summary: docs/systems/water.md ("The river
+## profile").
 ##
 ## The course is the reaches' courses joined (WaterCarve.joined_course: the lines WaterGeometry
 ## derives their areas from), with a half-width per point and its arc length s. Along s the
@@ -20,19 +20,16 @@ extends RefCounted
 ##
 ## The sill. Where the water over the bed is a fall's crest (WaterCarve.fall_crest_depth() deep,
 ## up to twice that), from the top of the pool tail above a lip, over the lip and down the face
-## until the bank meets the lower level, the cross-section is a flat sill to the profile's edge:
-## the shore at WaterCarve.MAX_SHORE_SLOPE with the small toe rounding, and no top-of-bank easing
-## (WaterCarve.section(), blend_with_ground()). So the channel keeps its full width through the
-## lip, where before the sill stopped at the lip line, the first row past it took the lower
-## reach's rounded section (the middle lifted to 4 cm under the level) and the easing left the
-## waterline 4 cm proud on a tier standing 0.15 m over the level: 2 of 4 samples wet there on the
-## short ankle fall, a neck at every brink (card painter-water-round3 (c)).
+## until the bank meets the lower level, the cross-section is a flat sill to the profile's edge
+## (the sill share of at()), so the channel keeps its full width through the lip: a rounded
+## section there lifted the middle of a short ankle fall's channel to 4 cm under the level, and
+## only 2 of 4 samples were wet at the brink.
 ##
 ## Stations (stations()): the profile sampled along the course at a spacing over a document's
 ## ground, each with an undermined flag where the ground no longer holds the water (its banks or
 ## its bed dug away by a later edit), the per-station form of WaterMeshBuilder's perched rule.
 ##
-## Junctions (card painter-water-junctions; docs/systems/water.md "Junctions"). Where water meets
+## Junctions (docs/systems/water.md "Junctions"). Where water meets
 ## water the two are one bed: a bank or a bed that lies in other water standing at the station's
 ## level (no lower than WaterMeshBuilder.BANK_HOLD_M under it, no higher than JUNCTION_OVER_M
 ## over it) is held by that water, not lost.
@@ -51,7 +48,7 @@ const JUNCTION_OWN := 2
 ## bank's water stands at most this over its ground, WaterField.BANK_HOLD_M).
 const JUNCTION_OVER_M := 0.3
 ## An end lies in the stroke's own water when a part of the course further than this many
-## half-widths of arc from it holds it (WaterCourseFit trims nearer curls).
+## half-widths of arc from it holds it (a nearer curl is the bend itself, not a closed ring).
 const OWN_END_SKIP_PER_HALF_WIDTH := 4.0
 
 ## The stroke's joined course (see the header), the arc length of each shared point between its
@@ -140,7 +137,7 @@ static func build(
 
 ## build() with the ends decided on `doc`: an end inside the map (WaterCarve.EDGE_MARGIN_M from
 ## the edge) tapers, one at the edge runs off it, and an end that runs into existing water (a
-## confluence, WaterEdit.join_line) does neither: full depth and width into that water. An end
+## confluence) does neither: full depth and width into that water. An end
 ## at the map edge (P6-3) carries the channel's own cross-section straight on past its end
 ## point out to the edge (field()): the round cap past the end left the bed on the edge up to
 ## 0.1 m shallower than the river's, and the exit past the edge carries the edge's
@@ -207,7 +204,7 @@ static func strokes(bodies: Array[WaterBody]) -> Array:
 
 ## Vector4(bank level, bed height, gorge share, sill share) at arc length `s` (see the header).
 ## The bank level is the water's level over a flat reach and steps down a fall's face with it;
-## the gorge share (WaterCarve.section() and blend_with_ground()) is WaterCarve.fall_gorge()
+## the gorge share (the share of a fall's side walls) is WaterCarve.fall_gorge()
 ## below a fall's lip and rises with the pool tail above one, 0 elsewhere; the sill share is the
 ## pool tail's rise into a fall's lip and 1 from the lip down the face, both while the water over
 ## the bed is no deeper than twice the crest's, 0 elsewhere.

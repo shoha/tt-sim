@@ -3,7 +3,7 @@ extends GutTest
 ## The two rules a stored river obeys at its ends and along its length, pure and static:
 ##  - WaterPorts.end_decision(), the snap-or-flag table for a river end near other water, which
 ##    TerraWaterTools reads for every river the terrain core carves (its end hints);
-##  - WaterConditioner.climbs(), the test the painted field runs on every stored stroke
+##  - WaterFieldStroke.climbs(), the test the painted field runs on every stored stroke
 ##    (WaterFieldStroke.climb_events): the stretches whose levels stand over the lowest level
 ##    upstream of them by more than a band.
 ## The end table runs on a flat map with one pond dug by hand (water_fixtures.pond()), so it needs
@@ -74,17 +74,17 @@ func test_end_decision_table_beside_a_pond() -> void:
 
 func test_climbs_is_empty_for_water_that_only_descends() -> void:
 	var down := PackedFloat64Array([9.0, 9.0, 8.5, 8.5, 6.0, 5.95, 5.0])
-	assert_eq(WaterConditioner.climbs(down).size(), 0, "a descending stroke has no climb")
-	assert_eq(WaterConditioner.climbs(PackedFloat64Array()).size(), 0, "nor has an empty one")
+	assert_eq(WaterFieldStroke.climbs(down).size(), 0, "a descending stroke has no climb")
+	assert_eq(WaterFieldStroke.climbs(PackedFloat64Array()).size(), 0, "nor has an empty one")
 	var kink := PackedFloat64Array([5.0, 5.2, 4.0])
-	assert_eq(WaterConditioner.climbs(kink).size(), 0, "a rise inside the dead band is no climb")
-	assert_eq(WaterConditioner.climbs(kink, 0.1).size(), 1, "but is one over a tighter band")
+	assert_eq(WaterFieldStroke.climbs(kink).size(), 0, "a rise inside the dead band is no climb")
+	assert_eq(WaterFieldStroke.climbs(kink, 0.1).size(), 1, "but is one over a tighter band")
 
 
 func test_climbs_reports_each_stretch_over_its_low() -> void:
 	# 0..1 descend to 4.0; 2..3 stand over it (a 1.5 m climb at 3); 4 drops back; 5 climbs again.
 	var levels := PackedFloat64Array([5.0, 4.0, 5.0, 5.5, 3.0, 4.0, 2.0])
-	var got := WaterConditioner.climbs(levels)
+	var got := WaterFieldStroke.climbs(levels)
 	assert_eq(got.size(), 2, "two climbing stretches")
 	if got.size() != 2:
 		return
@@ -101,7 +101,7 @@ func test_climbs_reports_each_stretch_over_its_low() -> void:
 func test_climbs_measures_against_the_lowest_level_upstream() -> void:
 	# A stretch that falls back under its start but stays over the earlier low is still a climb.
 	var levels := PackedFloat64Array([3.0, 6.0, 4.0, 3.2])
-	var got := WaterConditioner.climbs(levels)
+	var got := WaterFieldStroke.climbs(levels)
 	assert_eq(got.size(), 1, "one stretch")
 	if got.is_empty():
 		return

@@ -16,7 +16,7 @@ extends BrushMode
 ## its water draws. The ribbon is the line tool's (LineRibbon) in the river's hue
 ## (ribbon_style(): RIBBON_HUE over the fill every line tool shares); its gradient and chevrons
 ## show the way the water will really run (flow_line(): a line drawn uphill is reversed, as the
-## plan reverses it, WaterFallPlan.orient). Pond: the press starts a pond stroke (a press
+## river add reverses it, WaterFallPlan.orient). Pond: the press starts a pond stroke (a press
 ## inside a pond extends it) whose dabs BrushTool paints like the Biome brush's, the dab growing
 ## with dwell (POND_DWELL_GROW); the painted dabs preview its area. Ctrl at the press (either
 ## tile): an erase stroke, in the erase ring's salmon, and the chip reads "Erase water".
@@ -49,6 +49,10 @@ const TINT := ThemeColors.LAKE_LIGHT
 ## The brush's process priority while a live stroke lands in its own frame (TerraWaterLive's
 ## Joiner).
 const LIVE_PRIORITY := -100
+## A drawn point on a rise moves to where the pointer meant from half this rise over the ground
+## upstream, in full from it (through_rises()): under it the ray and the carved ground meet close
+## enough that the line does not swerve.
+const CUT_FROM_M := 0.75
 const RIVER_DECIMATE_M := StrokePath.DECIMATE_M
 const RIVER_MIN_LENGTH_M := StrokePath.MIN_LENGTH_M
 ## The pond dab's growth with dwell (1 + POND_DWELL_GROW at BrushTool.DWELL_MAX).
@@ -183,8 +187,8 @@ func carve_line() -> PackedVector2Array:
 
 ## The line the ribbon previews for a river drawn along `line` (world XZ): reversed when the
 ## stroke runs uphill (WaterFallPlan.is_uphill on the ground `ground_of` reads at its two ends,
-## the plan's own reader, ground_reader()), since the water will run the other way; a flat or
-## gently rising stroke keeps its drawn direction, as the plan keeps it. Pure.
+## ground_reader()), since the water will run the other way; a flat or gently rising stroke keeps
+## its drawn direction, as the river add keeps it. Pure.
 static func flow_line(line: PackedVector2Array, ground_of: Callable) -> PackedVector2Array:
 	if line.size() < 2:
 		return line.duplicate()
@@ -192,12 +196,12 @@ static func flow_line(line: PackedVector2Array, ground_of: Callable) -> PackedVe
 	return WaterFallPlan.orient(line, PackedFloat32Array(), ends)[0]
 
 
-## The ground the preview orients by, at a world XZ point: the plan's reader
-## (WaterEdit.water_ground_at: under existing water, that water's level plus the freeboard),
-## so the ribbon and the carve agree on which way a stroke runs.
+## The ground the preview orients by, at a world XZ point: WaterGeometry.water_ground_reader
+## (under existing water, that water's level plus the freeboard), so the ribbon and the river add
+## agree on which way a stroke runs.
 static func ground_reader(editor: AuthoringEditor) -> Callable:
-	# WaterGeometry.water_ground_reader: the same values, each river smoothed once per reader, not
-	# per point (a release's through_rises() asks every point of the line).
+	# Each river is smoothed once per reader, not per point (a release's through_rises() asks every
+	# point of the line).
 	var ground_of := WaterGeometry.water_ground_reader(editor.document)
 	return func(xz: Vector2) -> float:
 		return ground_of.call(editor.to_map_xz(Vector3(xz.x, 0.0, xz.y)))
@@ -208,10 +212,10 @@ static func ground_reader(editor: AuthoringEditor) -> Callable:
 ## ground the cut leaves, so the river as carved would swerve away from the line on the screen at
 ## every wall (by the wall's height in a 45 degree view). Each point standing
 ## over the lowest ground upstream of it (in the flow's direction, flow_line(); `ground_of` the
-## plan's reader) by more than half WaterCarve.CUT_FROM_M moves along its ray's ground track
-## (`slant_of`: BrushTool.ray_slant, world XZ per meter of height at a world point) by that rise,
-## in full from CUT_FROM_M; `scale` is world meters per map meter. A line over ground that only
-## descends, or seen from above, is returned as it is. Pure.
+## water ground reader, ground_reader()) by more than half CUT_FROM_M moves along its ray's ground
+## track (`slant_of`: BrushTool.ray_slant, world XZ per meter of height at a world point) by that
+## rise, in full from CUT_FROM_M; `scale` is world meters per map meter. A line over ground that
+## only descends, or seen from above, is returned as it is. Pure.
 static func through_rises(
 	line: PackedVector2Array, ground_of: Callable, slant_of: Callable, scale: float = 1.0
 ) -> PackedVector2Array:
@@ -228,7 +232,7 @@ static func through_rises(
 		var i := count - 1 - k if uphill else k
 		low = minf(low, ground[i])
 		var rise := (ground[i] - low) * scale
-		var share := smoothstep(0.5 * WaterCarve.CUT_FROM_M, WaterCarve.CUT_FROM_M, rise)
+		var share := smoothstep(0.5 * CUT_FROM_M, CUT_FROM_M, rise)
 		if share > 0.0:
 			var slant: Vector2 = slant_of.call(Vector3(line[i].x, ground[i] * scale, line[i].y))
 			out[i] = line[i] + slant * rise * share

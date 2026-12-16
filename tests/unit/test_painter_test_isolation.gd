@@ -78,13 +78,13 @@ func test_a_switch_left_changed_is_named_and_put_back() -> void:
 	if PainterStateReset.changed_switches().size() > 0 or not _remembered():
 		pending("needs the pre-run hook's remembered switches and none changed")
 		return
-	var was := WaterCarve.cut_banks
-	WaterCarve.cut_banks = not was
+	var was := StructureGeometry.textured
+	StructureGeometry.textured = not was
 	var changed := PainterStateReset.changed_switches()
 	PainterStateReset.restore_switches()
 	assert_eq(changed.size(), 1, "one switch changed: %s" % [changed])
-	assert_true(changed[0].begins_with("WaterCarve.cut_banks: "), changed[0])
-	assert_eq(WaterCarve.cut_banks, was, "restore_switches puts it back")
+	assert_true(changed[0].begins_with("StructureGeometry.textured: "), changed[0])
+	assert_eq(StructureGeometry.textured, was, "restore_switches puts it back")
 	assert_eq(PainterStateReset.changed_switches(), PackedStringArray())
 
 
@@ -92,7 +92,7 @@ func test_a_script_that_leaves_a_switch_fails_the_run_and_is_named() -> void:
 	var run := _run_scripts([FIXTURES + "switch_leaker.gd", FIXTURES + "checker.gd"], true)
 	assert_ne(run.code, 0, "a switch left changed fails the run:\n%s" % run.output)
 	assert_true(
-		run.output.contains("[state guard] switch_leaker.gd left WaterCarve.cut_banks"),
+		run.output.contains("[state guard] switch_leaker.gd left StructureGeometry.textured"),
 		"the guard names the script and the switch:\n%s" % run.output
 	)
 

@@ -7,60 +7,35 @@ extends RefCounted
 ## so a tool can show them, a test can count them, and nothing blocks the stroke: a hint is only
 ## ever said, never required. TerraWaterTools makes them from the end decisions of a river the
 ## terrain core carved (plan_hints() with WaterPorts' decisions), and the Water tool toasts the
-## first one worth saying (toast_text()). WaterEdit.plan_river, the document river planner the
-## tests build their rivers with, reports them in its `report` ("hints").
+## first one worth saying (toast_text()). A river cut through a rise is not said: the cut is the
+## rule, not a surprise.
 ##
-## Kinds, with what the plan did:
-##  - rise_removed: the drawn levels climbed downstream and were lowered to run downhill (said
-##    quietly: a note, not worth a toast);
-##  - (a line cut through a rise is not said: the owner found the hint unwanted; the plan's report
-##    keeps `cut` and `rise_cut`);
-##  - blocked_cut, over_hill, stopped_at_rise: only with WaterEdit.cut_through off;
-##  - blocked_cut: conditioning would have cut deeper than WaterConditioner.CUT_LIMIT_M into the
-##    drawn ground, so the stroke was kept as drawn;
-##  - over_hill: the same, with the deep cut in the middle of the stroke (a stroke over a ridge);
-##  - stopped_at_rise: a blocked stroke that would climb as drawn (water standing higher than the
-##    water upstream of it) was split where it rises: each part between a crest and a trough
-##    lands as its own stream running downhill, a climbing part turned round (`detail.rise_m`,
-##    `detail.rises`). It replaces that stroke's over_hill or blocked_cut hint;
-##  - climb: a STORED stroke climbs (WaterField's `climb` event: a document whose water was never
-##    conditioned);
+## Kinds:
+##  - climb: a STORED stroke climbs (WaterField's `climb` event: a document whose water was written
+##    by hand or by another tool);
 ##  - perched_head: the stroke's head stands above a lower pond or river within snap reach; it was
 ##    kept (the water would otherwise be cut down to the pond's level);
 ##  - end_below_water, end_near_water_below: a stroke end at or short of other water at another
 ##    level, kept as drawn;
 ##  - end_snapped: a stroke end was moved into the water it stopped short of (join, inflow, fall
-##    into, outlet), by `detail.displacement` meters;
-##  - too_short: the one hint that refuses: the line is shorter than its tapered ends need for its
-##    depth (WaterEdit.min_river_length), so it would carve ground and land a sliver of water or
-##    none; nothing was made (`detail.length_m`, `detail.need_m`).
+##    into, outlet), by `detail.displacement` meters.
 ## Loaded by path (WaterEdit.HINTS_PATH: naming it would join the start-up script graph,
 ## test_boot_graph).
 
-## Kinds that are worth a toast (the author may want to act on them), the most telling first: a
-## head above a lower pond is why a stroke near it was blocked.
+## Kinds that are worth a toast (the author may want to act on them), the most telling first.
 const SAID: Array[StringName] = [
-	&"too_short",
 	&"perched_head",
-	&"stopped_at_rise",
-	&"over_hill",
-	&"blocked_cut",
 	&"end_below_water",
 	&"end_near_water_below",
 ]
 
 ## The sentence per kind.
 const KIND_TEXT := {
-	&"rise_removed": "Part of the river ran uphill; it now runs downhill.",
-	&"blocked_cut": "The river was kept as drawn: leveling it would cut a deep gorge.",
-	&"over_hill": "The river crosses a hill and was kept as drawn: leveling it would cut a gorge.",
-	&"stopped_at_rise": "Water cannot climb: the line was split so each part runs downhill.",
 	&"climb": "Part of the river stands higher than the water upstream of it.",
 	&"perched_head": "The river starts high above a lower pond and was kept as drawn.",
 	&"end_below_water": "The river ends below water of another level and was kept as drawn.",
 	&"end_near_water_below": "The river stops short of lower water and was kept as drawn.",
 	&"end_snapped": "The end of the river was joined to the water beside it.",
-	&"too_short": "That line is too short to hold water this deep, so nothing was made.",
 }
 
 ## The words of a fix action.
@@ -72,12 +47,6 @@ const FIX_TEXT := {
 	&"make_outlet": "make it the pond's outlet",
 	&"keep": "keep it as drawn",
 	&"extend_to_water": "extend the end into the water",
-	&"cut_ridge": "cut the ridge with the Sculpt tool",
-	&"draw_from_top": "draw the rest from the top of the rise",
-	&"reroute": "route the line around the hill",
-	&"draw_longer": "draw a longer line",
-	&"shallower": "pick a shallower depth",
-	&"paint_pond": "paint a pond",
 }
 
 
@@ -88,32 +57,13 @@ static func make(
 	return {"kind": kind, "pos": pos, "fixes": fixes, "detail": detail}
 
 
-## The hints a conditioned plan of a river along `course` (reach levels `fit`, from
-## WaterConditioner.condition_ranges(); `head` and `tail` the end decisions of WaterPorts) raises.
+## The hints of a river's ends: `head` and `tail` are the end decisions of WaterPorts
+## (end_decision()). `_course` and `_fit` are not read: the terrain core reports no level fit, and
+## TerraWaterTools passes them empty.
 static func plan_hints(
-	course: PackedVector2Array, fit: Dictionary, head: Dictionary, tail: Dictionary
+	_course: PackedVector2Array, _fit: Dictionary, head: Dictionary, tail: Dictionary
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var at := _at(course, int(fit.get("cut_at", 0)))
-	if bool(fit.get("blocked", false)):
-		var cut_at := int(fit.get("cut_at", 0))
-		var inside := cut_at > 1 and cut_at < course.size() - 2
-		var kind := &"over_hill" if inside else &"blocked_cut"
-		var fixes: Array[StringName] = []
-		fixes.assign(
-			[&"cut_ridge", &"reroute", &"keep"] if inside else [&"carve_fall", &"move_head", &"keep"]
-		)
-		out.append(make(kind, at, fixes, {"cut_m": float(fit.get("max_cut", 0.0))}))
-	elif int(fit.get("rises", 0)) > 0:
-		var keep: Array[StringName] = [&"keep"]
-		out.append(
-			make(
-				&"rise_removed",
-				_at(course, int(fit.get("rise_at", 0))),
-				keep,
-				{"rises": int(fit.rises), "rise_m": float(fit.rise_m)}
-			)
-		)
 	for end: Dictionary in [head, tail]:
 		var action: StringName = end.get("action", &"none")
 		if action == &"flag":
@@ -154,10 +104,6 @@ static func describe(hint: Dictionary) -> String:
 	if names.size() > 1:
 		list = ", ".join(names.slice(0, names.size() - 1)) + " or " + names[-1]
 	return "%s You can %s." % [text, list]
-
-
-static func _at(course: PackedVector2Array, i: int) -> Vector2:
-	return course[clampi(i, 0, course.size() - 1)] if not course.is_empty() else Vector2.ZERO
 
 
 static func _typed(fixes: Array) -> Array[StringName]:

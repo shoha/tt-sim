@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Pure geometry of the authored water model (MapDocument.water_bodies, WaterBody): river
 ## courses, distance to a polyline, the area and wet samples of each body, per-sample
-## water levels, and the level rules. Shared by the flow bake (WaterFlowBaker), the
-## carve and the water surface. Summary: docs/systems/water.md (Water model and flow bake).
+## water levels. Shared by the flow bake (WaterFlowBaker), the river profile and the water
+## surface. Summary: docs/systems/water.md (Water model and flow bake).
 ##
 ## Areas. A river's area is every point within its half-width plus RIVER_BANK_M of its
 ## course (the Chaikin-smoothed control line, river_course()), the half-width taken at
@@ -18,25 +18,21 @@ extends RefCounted
 ## body's level; where areas overlap, the highest level wins, with one exception: a river
 ## whose last point lies in a LOWER pond (fed_ponds(): the river runs into it, as when a
 ## pond is dug over a river's end later) gives that pond the samples of its mask, so the
-## river does not stand over the pond as a raised slab (card painter-fall-continuity: from
-## the camera, the bed showed as a tan band under the slab's edge). The water surface falls
+## river does not stand over the pond as a raised slab (from the camera, the bed would show as
+## a tan band under the slab's edge). The water surface falls
 ## from the river's level to the pond's where the river enters it (WaterMeshBuilder).
 ##
-## Level rules (every body is flat). A river's level is the lowest ground along its
-## centerline minus FREEBOARD_M (reach_level()), so the surface sits below the banks all
-## along it and the carve cuts the channel down to it. A stroke over sloped ground is split
-## into reaches (reach_ranges(): no reach spans more than REACH_DROP_M of ground height
-## along its centerline), each its own flat river body, the next reach starting at the
-## point where the previous one ends; the step between reaches is where a waterfall can go
-## later. A pond's level is the terrain core's (the derive fills its basin to the rim).
+## Levels (every body is flat). The terrain core sets every level: a river stroke over sloped
+## ground is split into flat reaches, each its own river body at its own level, the next reach
+## starting at the point where the previous one ends, so a step between reaches is a riffle, a
+## chute or a fall (WaterFalls); a pond's level fills its basin to the rim. This class reads the
+## levels it is given and never plans one.
 
 const CHAIKIN_ITERATIONS := 2
 ## Margin beyond a river's half-width that still belongs to its area (banks).
 const RIVER_BANK_M := 1.0
 ## How far a new body's surface sits below the lowest bank or rim ground.
 const FREEBOARD_M := 0.15
-## Most ground height one flat river reach spans along its centerline.
-const REACH_DROP_M := 0.5
 ## The square tiles (map meters) a level_reader() cuts the river courses to, once per tile.
 const READER_TILE_M := 8.0
 ## The level of a sample no water covers.
@@ -421,24 +417,9 @@ static func ground_reader(doc: MapDocument) -> Callable:
 		return lerpf(top, bottom, fz)
 
 
-## is_wet_at(doc, p, exclude_id, courses) as a Callable(p: Vector2) -> bool, through a
-## level_reader() and a ground_reader() (the same answers).
-static func wet_reader(
-	doc: MapDocument, exclude_id: int = -1, courses: Dictionary = {}
-) -> Callable:
-	var level_of := level_reader(doc, exclude_id, courses)
-	var ground_of := ground_reader(doc)
-	var sized := doc.heights.size() == doc.sample_count()
-	return func(p: Vector2) -> bool:
-		if not sized:
-			return false
-		var level: float = level_of.call(p)
-		return level != DRY and ground_of.call(p) < level
-
-
-## WaterEdit.water_ground_at(doc, p, courses) as a Callable(p: Vector2) -> float: the ground at
-## map point `p`, or under existing water that water's level plus FREEBOARD_M, through a
-## level_reader() and a ground_reader() (the same values).
+## The water ground as a Callable(p: Vector2) -> float: the ground at map point `p`, or under
+## existing water that water's level plus FREEBOARD_M, through a level_reader() and a
+## ground_reader().
 static func water_ground_reader(doc: MapDocument, courses: Dictionary = {}) -> Callable:
 	var level_of := level_reader(doc, -1, courses)
 	var ground_of := ground_reader(doc)
@@ -629,69 +610,6 @@ static func grounds_at(doc: MapDocument, points: PackedVector2Array) -> PackedFl
 		var bottom := lerpf(h[(z0 + 1) * width + x0], h[(z0 + 1) * width + x0 + 1], fx)
 		out[i] = lerpf(top, bottom, fz)
 	return out
-
-
-## Splits a centerline whose ground heights are `ground` into flat reaches: inclusive
-## index ranges Vector2i(first, last), each of at least two points, consecutive ranges
-## sharing their boundary point, none spanning more than `max_drop` of ground unless a
-## single step does (a cliff between two points becomes its own two-point reach).
-## Empty for fewer than two points. Waterfalls (P4c, WaterFalls): every index in `forced`
-## (a fall's lip) ends a reach and starts the next, whatever the span; a point flagged in
-## `free` (one byte per point, nonzero: on a fall's face) does not count toward its reach's
-## span, which restarts at the first point past the face, so the reach below a lip takes in
-## the whole face and the pool under it (its level, reach_level(), is still its lowest
-## ground). Without `forced` and `free` the split is as it always was.
-static func reach_ranges(
-	ground: PackedFloat32Array,
-	max_drop: float = REACH_DROP_M,
-	forced: PackedInt32Array = PackedInt32Array(),
-	free: PackedByteArray = PackedByteArray()
-) -> Array[Vector2i]:
-	var ranges: Array[Vector2i] = []
-	var n := ground.size()
-	if n < 2:
-		return ranges
-	var start := 0
-	var low := ground[0]
-	var high := ground[0]
-	for i in range(1, n):
-		var g := ground[i]
-		var on_face := (
-			(i < free.size() and free[i] != 0) or (i - 1 < free.size() and free[i - 1] != 0)
-		)
-		if on_face:
-			low = g
-			high = g
-		elif maxf(high, g) - minf(low, g) <= max_drop:
-			low = minf(low, g)
-			high = maxf(high, g)
-		elif i - 1 > start:
-			ranges.append(Vector2i(start, i - 1))
-			start = i - 1
-			low = minf(ground[start], g)
-			high = maxf(ground[start], g)
-		else:
-			ranges.append(Vector2i(start, i))
-			start = i
-			low = g
-			high = g
-		if i > start and forced.has(i):
-			ranges.append(Vector2i(start, i))
-			start = i
-			low = g
-			high = g
-	if n - 1 > start:
-		ranges.append(Vector2i(start, n - 1))
-	return ranges
-
-
-## The level of a flat reach over `ground[range.x..range.y]`: its lowest ground minus
-## FREEBOARD_M (see the header).
-static func reach_level(ground: PackedFloat32Array, reach: Vector2i) -> float:
-	var low := INF
-	for i in range(reach.x, reach.y + 1):
-		low = minf(low, ground[i])
-	return low - FREEBOARD_M
 
 
 ## nearest_field() of a river body's course over `doc`'s sample grid, flush at an end

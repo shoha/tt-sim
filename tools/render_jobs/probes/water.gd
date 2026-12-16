@@ -395,7 +395,7 @@ static func _build(base: Node, step: Dictionary) -> String:
 			heights[doc.sample_index(x, z)] -= slope * p.x
 	doc.heights = heights
 	# Three reaches of the river over the sloped ground, each flat at its lowest centerline
-	# ground less the freeboard (WaterGeometry.reach_level).
+	# ground less the freeboard (WaterGeometry.FREEBOARD_M), so the surface sits below its banks.
 	var line := PackedVector2Array()
 	for p in RIVER:
 		line.append(Vector2(p[0], p[1]))
@@ -415,7 +415,7 @@ static func _build(base: Node, step: Dictionary) -> String:
 				points,
 				widths,
 				_depth(String(depths[r])),
-				WaterGeometry.reach_level(ground, reach)
+				float(Array(ground.slice(reach.x, reach.y + 1)).min()) - WaterGeometry.FREEBOARD_M
 			)
 		)
 	var mask := PackedByteArray()

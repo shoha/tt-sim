@@ -1,10 +1,8 @@
 extends GutTest
 
-## A waterfall's crest under the carve (card painter-fall-lip): the crest is the channel's own
-## depth under the upper level, between CREST_M's 5 cm and FALL_CREST_DEPTH_M. It was always
-## CREST_M deep, which the top-of-bank easing (blend_with_ground) turned into a sill at the
-## ground's height beside the channel, so the lip was a narrow notch and the pool above ended
-## short of the curtain.
+## A waterfall's crest: the channel's own depth under the upper level, between CREST_M's 5 cm and
+## FALL_CREST_DEPTH_M, so the lip is the channel's full width and the pool above reaches the
+## curtain.
 
 
 func test_a_falls_crest_is_the_channels_depth_between_five_and_twelve_centimeters() -> void:

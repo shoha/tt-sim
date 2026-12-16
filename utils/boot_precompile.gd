@@ -50,8 +50,6 @@ const ROOTS: PackedStringArray = [
 	"res://procgen/graph/recipes_ornaments.gd",
 	# The water scripts that load by path (WaterWarm.PATHS): left out of the web on purpose, so
 	# compiled here or by WaterWarm.warm() at the map's opening, never in a stroke's frame.
-	"res://utils/water_course_fit.gd",
-	"res://utils/water_conditioner.gd",
 	"res://utils/water_ports.gd",
 	"res://utils/water_hints.gd",
 ]

@@ -293,7 +293,7 @@ static func warm_flow_carrier() -> void:
 		_keep_carrier_shader(ImageTexture.create_from_image(texel))
 
 
-## The waterfalls node (see the header): `arrays` from WaterFallMesh.build with its bounds
+## The waterfalls node (see the header): `arrays` from WaterFallMesh.from_frames with its bounds
 ## `aabb` (grown for the packed mist) as the mesh's custom AABB.
 static func _falls_mesh(arrays: Array, aabb: AABB) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()

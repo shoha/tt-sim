@@ -180,16 +180,16 @@ func test_the_precompile_roots_are_current() -> void:
 	assert_true(
 		seen.has("res://scenes/states/authoring/authoring_controller.gd"), "authoring is a root"
 	)
-	# The water conditioner's parts load by path (WaterWarm.PATHS); each is a root, so none is
-	# compiled in a stroke's frame.
+	# The water scripts that load by path (WaterWarm.PATHS) are roots each, so none is compiled in a
+	# stroke's frame.
 	for path in WaterWarm.PATHS:
 		assert_true(seen.has(path), "%s is a root" % path)
 
 
-## WaterWarm.warm() (called when a map opens) leaves every lazily loaded part of
-## the conditioner compiled and in the cache, so the first stroke's plan loads none; a second call
-## finds them all and loads nothing.
-func test_water_warm_leaves_the_conditioner_compiled() -> void:
+## WaterWarm.warm() (called when a map opens) leaves every water script that loads by path
+## compiled and in the cache, so the first river add loads none; a second call finds them all and
+## loads nothing.
+func test_water_warm_leaves_the_lazy_water_scripts_compiled() -> void:
 	WaterWarm.warm()
 	for path in WaterWarm.PATHS:
 		assert_true(ResourceLoader.has_cached(path), "%s is cached after warm()" % path)

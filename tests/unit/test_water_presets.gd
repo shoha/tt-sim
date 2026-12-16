@@ -32,13 +32,10 @@ func test_every_preset_defines_exactly_its_group_keys() -> void:
 			assert_eq(keys, expected, "%s/%s" % [group_name, preset_name])
 
 
-func test_name_lists_are_in_table_order() -> void:
-	assert_eq(WaterPresets.get_look_names(), ["stylized", "realistic"])
+func test_palette_names_are_in_table_order() -> void:
 	assert_eq(
 		WaterPresets.get_palette_names(), ["lagoon", "lake", "river", "swamp", "ocean", "glacial"]
 	)
-	assert_eq(WaterPresets.get_motion_names(), ["still", "gentle", "lively", "rough"])
-	assert_eq(WaterPresets.get_preset_names(), ["stylized", "realistic"])
 
 
 func test_legacy_stylized_preset_equals_water_settings_defaults() -> void:

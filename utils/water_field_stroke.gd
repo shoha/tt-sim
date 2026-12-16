@@ -5,6 +5,10 @@ extends RefCounted
 ## runs of undermined stations the water bridges or films, and the events a map validation can
 ## read. Pure and static: nothing here touches a grid.
 
+## A reach standing more than this over the lowest level upstream of it is a climb (climbs()): the
+## terrain core's level dead band (half the 0.5 m a flat reach may span), so a level kink under it
+## is not reported.
+const CLIMB_BAND_M := 0.25
 ## The 1D tables per stroke are sampled this finely along the arc.
 const TABLE_STEP := 0.05
 ## The stations of RiverProfile.stations() are this far apart.
@@ -354,12 +358,12 @@ static func run_events(
 
 
 ## The &"climb" events of the stroke whose reaches are `chain` (flow order): one per stretch of
-## reaches whose stored level stands over the lowest level upstream of it by more than the
-## conditioner's dead band (WaterConditioner.climbs): {"kind", "body" (the stroke's first body
-## id), "pos" (where the first climbing reach begins), "reach" (its id), "rise_m"}. Water does
-## not climb: a plan never stores one (WaterEdit.plan_river), so an event marks a map saved before
-## that rule or a document that was never conditioned; a re-fit removes it. The field draws the
-## stroke as stored (a wall of water at the foot of the rise) and says so here.
+## reaches whose stored level stands over the lowest level upstream of it by more than
+## CLIMB_BAND_M (climbs()): {"kind", "body" (the stroke's first body id), "pos" (where the first
+## climbing reach begins), "reach" (its id), "rise_m"}. Water does not climb: the terrain core's
+## river plan never stores one, so an event marks a document whose water was written by hand or by
+## another tool. The field draws the stroke as stored (a wall of water at the foot of the rise) and
+## says so here.
 static func climb_events(chain: Array[WaterBody]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if chain.size() < 2:
@@ -367,9 +371,7 @@ static func climb_events(chain: Array[WaterBody]) -> Array[Dictionary]:
 	var levels := PackedFloat64Array()
 	for body in chain:
 		levels.append(body.level_m)
-	# By path: the conditioner stays out of the start-up script graph (test_boot_graph).
-	var conditioner: GDScript = load("res://utils/water_conditioner.gd")
-	for found: Dictionary in conditioner.climbs(levels):
+	for found: Dictionary in climbs(levels):
 		var first: WaterBody = chain[int(found.from)]
 		out.append(
 			{
@@ -380,4 +382,29 @@ static func climb_events(chain: Array[WaterBody]) -> Array[Dictionary]:
 				"rise_m": float(found.rise),
 			}
 		)
+	return out
+
+
+## The climbs of a stroke's reach `levels` (flow order): every stretch whose levels stand over the
+## lowest level upstream of it by more than `band`, as {"from" (the first reach over it), "to"
+## (the last), "low" (the reach it rose from), "rise" (meters, the highest of the stretch over
+## that low)}. Empty for water that only descends: the rule every stored stroke must keep
+## (docs/systems/water_field.md "Water does not climb").
+static func climbs(levels: PackedFloat64Array, band: float = CLIMB_BAND_M) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var low := INF
+	var low_at := -1
+	var open := {}
+	for k in levels.size():
+		if levels[k] - low > band:
+			if open.is_empty():
+				open = {"from": k, "to": k, "low": low_at, "rise": 0.0}
+				out.append(open)
+			open.to = k
+			open.rise = maxf(float(open.rise), levels[k] - low)
+			continue
+		open = {}
+		if levels[k] < low:
+			low = levels[k]
+			low_at = k
 	return out
