@@ -8,18 +8,18 @@ extends RefCounted
 ## "Map building chrome").
 
 ## The rail is one column of seven tools, each a 48 px disc with its word under it and its key in a
-## chip beside it (IconRail.discs; the mix's r 24), in a parchment capsule that stands still beside
+## chip beside it (IconRail.discs; radius 24), in a parchment capsule that stands still beside
 ## the card (DrawerContainer.rail_detached). RAIL_GROUP_GAP is the extra step between its three
 ## runs (Land, Shape, Make). RAIL_RADIUS rounds the capsule only so far that the top and bottom key
 ## chips stay KeyChip.FLOOR or more inside its corners (a full capsule's curve cut them).
 const RAIL_ITEM_SIZE := 48.0
 const RAIL_GROUP_GAP := 10.0
 const RAIL_RADIUS := 28
-## The pebbles over the board stand EDGE px in from the window's edge (the mix's EDGE): the map's
-## name top left, the actions top right. The rail and the card start below the name pebble.
+## The pebbles over the board stand EDGE px in from the window's edge: the map's name top left,
+## the actions top right. The rail and the card start below the name pebble.
 const EDGE := 16.0
 const RAIL_TOP := EDGE + Pebble.HEIGHT + EDGE
-## The soft word after the map's name in its pebble (round 10b: "Building" read as the Build tool).
+## The soft word after the map's name in its pebble ("Building" would read as the Build tool).
 const NAME_MODE_WORD := "editing"
 ## The Save pebble's words, and the dot between them while there is anything to save.
 const SAVE_WORD := "Save"
@@ -109,8 +109,8 @@ static func more_foldout(foldout_name: String, text: String) -> Foldout:
 	var foldout := Foldout.new()
 	foldout.name = foldout_name
 	foldout.title = "More"
-	# A soft word on the card in the control words' weight, 700: 4.5:1 at 720 Auto where 600 read
-	# 4.36 (ui-mix-build r5, measured in the mix's earlier face).
+	# A soft word on the card in the control words' weight, 700: 4.5:1 at 720 Auto where 600
+	# reads 4.36.
 	foldout.title_variation = &"CaptionStrong"
 	foldout.add_child(help_label(foldout_name + "Text", text))
 	return foldout

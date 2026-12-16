@@ -1,7 +1,7 @@
 class_name BridgeBrush
 extends BrushMode
 
-## The Bridge tool's mode (phase 4b, P4b-2; BridgeTool): the drawn line, its live preview,
+## The Bridge tool's mode (BridgeTool): the drawn line, its live preview,
 ## the refusal hint, the Ctrl erase hover and the width a Shift+wheel sets. BrushTool routes
 ## the tool's press, frames, release and cancel to it (the BrushMode hooks below), and a
 ## release or Ctrl press that makes nothing emits the brush's `refused` with the reason. Its
@@ -25,8 +25,7 @@ const GRAVEL_TINT := Color(0.86, 0.8, 0.64)
 ## Every brush's one erase salmon.
 const ERASE_TINT := BrushCursor.CLEAR_TINT
 const SHADOW := Color(0.05, 0.04, 0.05, 0.55)
-## The readout's name per Crossing.Kind (P4d-3: one per kind, so a hover never indexes past
-## the end).
+## The readout's name per Crossing.Kind (one per kind, so a hover never indexes past the end).
 const KIND_LABELS: Array[String] = ["Plank bridge", "Stepping stones", "Stone arch", "Ford"]
 ## The pointer's ground point moves this far (meters) before the preview is planned again.
 const REPLAN_M := 0.08
@@ -479,7 +478,7 @@ static func _fill_band(
 
 ## The drawn line from `a` to `b` (world, on the ground where pressed and pointed): dashes
 ## over a solid dark keyline, in screen pixels, so it reads over dark foliage and bright sand
-## alike at any zoom (P4b-3: a 1.75 px dash alone was lost over a forest floor). A refused
+## alike at any zoom (a 1.75 px dash alone is lost over a forest floor). A refused
 ## line (`refused`) is drawn heavier still: it is the one thing on screen that says why
 ## nothing will be placed.
 static func draw_drag_line(
@@ -520,9 +519,9 @@ static func draw_pill(
 	if text == "":
 		return
 	var box := Rect2(at + Vector2(16.0, 14.0), MapOverlayUtils.chip_size(canvas, text, size_px))
-	# Kept on the board an open drawer leaves free (the 2a critic: the pill ran under the
-	# drawer's glass): flipped to the cursor's left near the free span's right edge, and held
-	# inside its left edge.
+	# Kept on the board an open drawer leaves free (else the pill runs under the drawer's
+	# glass): flipped to the cursor's left near the free span's right edge, and held inside
+	# its left edge.
 	var view := canvas.get_viewport_rect().size
 	var span := DrawerContainer.free_span(canvas.get_viewport())
 	if box.end.x > span.y - 4.0:

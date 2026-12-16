@@ -15,7 +15,7 @@ signal reroll_requested
 signal hints_requested
 ## The "Show hints" switch was turned off: every hint goes away.
 signal hints_hidden
-## The selected building's bar (card S5): a variant tile (the reference), a stepper pressed (the
+## The selected building's bar: a variant tile (the reference), a stepper pressed (the
 ## parameter and -1 or 1), the door, redraw, copy, remove and done buttons.
 signal variant_picked(ref: String)
 signal param_stepped(param: String, direction: int)
@@ -210,8 +210,8 @@ func _init() -> void:
 ## Starts the pictures the pane's first build makes on workers: every served structure's tile at
 ## the size the author's tile choice gives, and the first pick's in the place strip. An authoring
 ## open calls it as it begins and collects the job before its sheet drops
-## (StructureThumbnail.warm_finish_async), so the tool's first open decodes none (card
-## structopen). Main thread; the palette must be served.
+## (StructureThumbnail.warm_finish_async), so the tool's first open decodes none. Main thread;
+## the palette must be served.
 static func warm_pictures() -> Dictionary:
 	var rows := LibraryStructureStore.structures()
 	var small := UiPreferences.load_structure_tiles_small()

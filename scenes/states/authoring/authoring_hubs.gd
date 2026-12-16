@@ -1,13 +1,14 @@
 class_name AuthoringHubs
 extends RefCounted
 
-## The authoring rail's navigation, split out of authoring_panel.gd (UI build plan M0): which pane
-## a rail press, a tool's key or a pane's own button shows, and the hubs' top tabs.
+## The authoring rail's navigation, kept apart from authoring_panel.gd: which pane a rail press, a
+## tool's key or a pane's own button shows, and the hubs' top tabs.
 ##
 ## Four rail tools are hubs whose card has top tabs (SegmentedTabs): Place, Paint, Water and Build
 ## (ToolDescriptor.hub and tabs). A tab shows its tool's own pane and picks its brush exactly as a
-## rail item does, so every tool id, brush mode and pane is unchanged. A rail press or the tool's
-## key opens the hub's last tab, and the key pressed again steps to the next enabled one.
+## rail item does, so every tool id, brush mode and pane is the same whichever way it is reached.
+## A rail press or the tool's key opens the hub's last tab, and the key pressed again steps to the
+## next enabled one.
 ##
 ## The panel (AuthoringPanel) owns the drawer, the rail and the pane stack, and keeps the public
 ## functions its callers use (request_tool, show_tool_pane, pick_rail_tool, select_water_shape),

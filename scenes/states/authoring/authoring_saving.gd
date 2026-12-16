@@ -2,7 +2,7 @@ class_name AuthoringSaving
 extends Node
 
 ## Save and autosave for an authoring session, written so the frame that saves pays only a
-## snapshot (topic perfaudit, card authsave). AuthoringController owns one as a child and is
+## snapshot. AuthoringController owns one as a child and is
 ## its host; the host is duck-typed so tests drive this node with a stand-in: it provides
 ## `session`, `document`, `level`, is_session_open(), sync_document() (the scene's rows,
 ## tokens and name into the document and level), can_autosave() (nothing regenerating, no

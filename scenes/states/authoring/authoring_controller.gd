@@ -29,7 +29,7 @@ extends Node
 ## thumbnail of the view. Unsaved edits are counted by AuthoringSession and autosaved every
 ## AuthoringSaving.AUTOSAVE_INTERVAL seconds.
 ##
-## Brushes (phase 2 T6). GameMap's BrushTool does the gestures and the cursor, and an
+## Brushes: GameMap's BrushTool does the gestures and the cursor, and an
 ## AuthoringEditor made per opened map does the edits (masks, ground, scatter, props,
 ## history). The controller connects the two to the panel: a rail item picks the tool, a
 ## biome or Place tile picks what it paints or places (and warms it), the Advanced rows set
@@ -210,8 +210,8 @@ func _open_request(request: Dictionary) -> void:
 
 
 ## The level a new map made from the title starts as: named NewMap.DEFAULT_NAME, with the
-## default look for authored maps: Painted (card painter-default-flip), which a player on Map's
-## choice sees and Classic or Painted in Settings override.
+## default look for authored maps: Painted, which a player on Map's choice sees and Classic or
+## Painted in Settings override.
 static func new_level() -> LevelData:
 	var created := LevelData.new()
 	created.level_name = NewMap.DEFAULT_NAME
@@ -282,8 +282,8 @@ func _open_async(
 		if not _superseded(generation):
 			root = await loader.build_async(glb, document)
 	elif not spec.is_empty():
-		# The recipe runs on a worker under the loading screen (NewMapBuild, P5-8), and the
-		# ground layers it will bind bake on the prebake lane meanwhile (card authbake).
+		# The recipe runs on a worker under the loading screen (NewMapBuild), and the ground
+		# layers it will bind bake on the prebake lane meanwhile.
 		SurfaceStore.prebake(NewMap.planned_surfaces(spec))
 		var made := await NewMapBuild.start(spec).wait(get_tree())
 		BootTrace.mark("open: recipe done")
@@ -325,7 +325,7 @@ func _open_async(
 	for biome in PaletteLibrary.biomes(scatter.palette_root):
 		scatter.prepare_biome(String(biome.get("id", "")))
 	BootTrace.mark("open: biomes prepared")
-	# Paint swatches and Structure pictures decode on workers now, not on first click (structopen).
+	# Paint swatches and Structure pictures decode on workers here, not on the first click.
 	await StructureTool.collect_ahead_async(get_tree(), loader.is_superseded)
 	await panel.warm_paint_swatches_async(get_tree(), func() -> bool: return _superseded(generation))
 	if _superseded(generation):
@@ -493,7 +493,7 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 		# (docs/PERFORMANCE.md "In-game authoring phase 3: pinned performance pass").
 		editor.terrain.refresh_skirt()
 		# The water conditioner's scripts, compiled here unless BootPrecompile did behind the
-		# title, instead of in the first river's release frame (53 ms; card painter-edit-hitch3).
+		# title, instead of in the first river's release frame (53 ms).
 		WaterWarm.warm()
 
 
@@ -754,7 +754,7 @@ func _on_bridge_kind_selected(kind: int) -> void:
 ## Once per map, when the Bridge tool opens: starts loading the textures a crossing on this
 ## map would bind (the palette planks and each map biome's cliff rock) on background threads,
 ## then 0.4 s later makes the crossing materials of the map's biomes (their shaders build), so
-## the first placement pays for neither (17 ms of first use on the main thread, P4b-2).
+## the first placement pays for neither (17 ms of first use on the main thread).
 func warm_crossings() -> void:
 	if _crossings_warmed or not is_instance_valid(map_root):
 		return

@@ -22,7 +22,7 @@ func press(brush: BrushTool) -> bool:
 	if brush.editor.begin_surface_stroke(surface, brush.press_ctrl):
 		return true
 	if brush.editor.terra.last_refusal != "":
-		# The terrain core's refusal (an older map, no native library, or not yet routed).
+		# The terrain core's refusal (an older map, or no native library).
 		brush.refused.emit(brush.editor.terra.last_refusal)
 	elif not brush.press_ctrl:
 		var reason := brush.editor.surface_refusal(surface)

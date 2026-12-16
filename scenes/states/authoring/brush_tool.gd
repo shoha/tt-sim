@@ -178,7 +178,7 @@ var _stroke_exposure: float = 0.0
 ## the sound follows the pointer as a dab stroke's does.
 var _own_gesture: bool = false
 var _sound_at: Vector3 = Vector3.INF
-## The mode that last drew a live Water stroke (card canopy-water: CanopyFade.water_tool).
+## The mode that last drew a live Water stroke (CanopyFade.water_tool).
 var _water_mode: BrushMode = null
 
 
@@ -594,8 +594,9 @@ func _resolve_hit() -> void:
 		# A live Water stroke's pen stays where the hold left it until the pointer moves (a move in
 		# the release's own frame, the button's event beside the last motion, is taken as none).
 		# After the release the heights it read (the held derive's) are gone for a frame or two and
-		# the ray then meets the new water's surface, so with no move of the hand the pen jumped up
-		# and along the ray, and the canopy window over it moved two frames after the release (W2c).
+		# the ray then meets the new water's surface, so with no move of the hand the pen would
+		# jump up and along the ray, and the canopy window over it would move two frames after the
+		# release.
 		hit = previous
 		_hit_pointer = pointer
 		_pen_kept = true
@@ -643,7 +644,7 @@ func _resolve_hit() -> void:
 		query.exclude = _crossing_bodies()
 	var result := space.intersect_ray(query)
 	if result.is_empty():
-		# A mode may meet its own ground past the map edge (a river drawn on past it, P6-1).
+		# A mode may meet its own ground past the map edge (a river drawn on past it).
 		hit = mode.hit_past_edge(origin, direction)
 		if hit != Vector3.INF:
 			hit_normal = Vector3.UP
@@ -777,12 +778,12 @@ func _structure_ray() -> Dictionary:
 ## held (the window opens only under a press, except the Water tool's hover lantern; the play
 ## brush, `fade_held_only`, has no lantern either), lets it close.
 func _update_fade() -> void:
-	# Card canopy-water: the trail and the lantern belong to the Water tool alone.
+	# The trail and the lantern belong to the Water tool alone.
 	if _live_water():
 		_water_mode = mode
 	CanopyFade.water_tool = _active and editor != null and mode == _water_mode
-	# The lantern (card canopy-rest, owner board 179): the Water tool's window follows the cursor
-	# on hover; a press draws the trail.
+	# The lantern: the Water tool's window follows the cursor on hover; a press draws the
+	# trail.
 	var held := fade_held_only or not CanopyFade.water_tool
 	if _active and mode.fades and hit != Vector3.INF and (pressed or not held):
 		var focus := mode.fade_focus(self)

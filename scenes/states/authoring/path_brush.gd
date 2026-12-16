@@ -1,7 +1,7 @@
 class_name PathBrush
 extends BrushMode
 
-## The Path tool's mode (PathTool, the Paint hub's Path tab; card terraform-p2-paint-path): the
+## The Path tool's mode (PathTool, the Paint hub's Path tab): the
 ## line tool the river and the line of fire are (LineGesture: the press begins the line, every
 ## frame records the pointer, the preview is the line tool's ribbon out to the pointer, Esc or RMB
 ## drops it, a line under StrokePath.MIN_LENGTH_M makes nothing, the chip reads "Path  Dirt track

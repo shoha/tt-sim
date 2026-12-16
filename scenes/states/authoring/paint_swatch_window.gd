@@ -1,9 +1,8 @@
 class_name PaintSwatchWindow
 extends MarginContainer
 
-## The Paint pane's swatch window (ui-mix-build r5, the critic's P1-1 and P1-2 on round 4): the
-## surface groups (TileFields of picture tiles with one-line names) in a ScrollContainer that shows
-## whole rows only.
+## The Paint pane's swatch window: the surface groups (TileFields of picture tiles with one-line
+## names) in a ScrollContainer that shows whole rows only.
 ##
 ## Its height is the first group's caption and ROWS tile rows, plus SLIVER of the row under them,
 ## and a MoreBelowFade band (the Settings list's kind, shown only while a group stands cut by the
@@ -11,9 +10,9 @@ extends MarginContainer
 ## and never cuts a name.
 ## The wheel steps between stops (each group's caption and each later tile row of it), so the top
 ## edge never cuts a row either; the content gets a foot pad so the last stop can be reached. The
-## scroll handle shows only while the pointer is over the window (ScrollBarFade, the 2026-10-10
-## verdict). The picked swatch scrolls into view whenever the window is shown and when a pick is
-## made in code (reveal_soon), the least scroll that shows it whole.
+## scroll handle shows only while the pointer is over the window (ScrollBarFade). The picked
+## swatch scrolls into view whenever the window is shown and when a pick is made in code
+## (reveal_soon), the least scroll that shows it whole.
 ##
 ## Tree: PaintSwatchFrame (this) > PaintSwatches (the scroll) > Margin (a column) > Content
 ## (`groups`, the TileFields) and FootPad (the foot pad's spacer), and the band over the scroll

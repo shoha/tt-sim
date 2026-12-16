@@ -3,10 +3,10 @@ extends RefCounted
 
 ## AuthoringEditor's fire edits (the Fire tool, FireBrush, calls them through
 ## `AuthoringEditor.begin_fire_stroke` and the editor's stroke entry points): laying and
-## putting out persistent ground fire (MapDocument.fire_mask). Part of the editor, split out
-## to keep one class a readable size; it reaches into the editor for the history, the other
-## strokes and the fire field. Frames: world in, document inside, as the editor. Design:
-## docs/plans/2026-10-11-fire-features/design.md section 2; summary docs/systems/authoring.md.
+## putting out persistent ground fire (MapDocument.fire_mask). Part of the editor, kept apart
+## so one class stays a readable size; it reaches into the editor for the history, the other
+## strokes and the fire field. Frames: world in, document inside, as the editor. Summary:
+## docs/systems/authoring.md.
 ##
 ## A lay stroke is a MaskStroke in MaskBrush.FIRE mode writing fire_mask alone, its intensity
 ## approaching the pane's target. It records its dabs (world from, to, radius, seconds), and at
@@ -31,7 +31,7 @@ const PUT_OUT_LABEL := "Put out fire"
 ## The ash's reach beyond the fire's brush, and the burnt biome's.
 const ASH_REACH := 1.1
 const BURN_REACH := 1.0
-## A biome whose tree species together reach this density is a forest (palette v7: the
+## A biome whose tree species together reach this density is a forest (in the shipped palette the
 ## woodlands and forests reach 0.05 to 0.08 trees per square meter, meadows and savanna stay
 ## under 0.035).
 const FOREST_TREES_PER_M2 := 0.04
@@ -100,7 +100,7 @@ func end() -> bool:
 	if diff.is_empty():
 		return false
 	# The fire is on the map already; its entry, burnt biome and ash read and record after any
-	# ground work in flight lands (GroundPresses, card noblock3), as when it was finished first.
+	# ground work in flight lands (GroundPresses), as when it was finished first.
 	editor.presses.run(_record.bind(diff, _erase, _dabs.duplicate()), true)
 	return true
 
@@ -129,7 +129,8 @@ func _record(diff: Dictionary, erase: bool, dabs: Array) -> bool:
 	var t := Time.get_ticks_usec()
 	last_parts["plan"] = t - started
 	# The burnt biome's and the ash's ground updates are one, over both areas, drawn on the next
-	# frame (AuthoringEditor.release_ground; card noblock5): each was a whole update in this frame.
+	# frame (AuthoringEditor.release_ground): separate updates would each be a whole update in
+	# this frame.
 	editor.hold_ground()
 	_burn_forest(String(plan.biome), dabs)
 	last_parts["burn"] = Time.get_ticks_usec() - t

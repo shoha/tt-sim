@@ -1,12 +1,11 @@
 class_name AuthoringNamePebble
 extends PanelContainer
 
-## The map's name top left while building, the mix's pebble (UI mix card 4, board item 80): the
-## name in the pebble's words and the soft word "editing" after it (AuthoringChrome.NAME_MODE_WORD),
-## standing AuthoringChrome.EDGE in from the window's corner. It replaces the name field at the top
-## of the tool's card. A double click renames the map in place: the words give way to a field of the
-## same width holding the name, Enter or a click away puts the words back. The field is the panel's
-## name_edit, so the controller's name_changed and get_map_name are unchanged.
+## The map's name top left while building, as a pebble: the name in the pebble's words and the
+## soft word "editing" after it (AuthoringChrome.NAME_MODE_WORD), standing AuthoringChrome.EDGE in
+## from the window's corner. A double click renames the map in place: the words give way to a field
+## of the same width holding the name, Enter or a click away puts the words back. The field is the
+## panel's name_edit, which the controller's name_changed and get_map_name read.
 
 ## Room either side of the row inside the pebble, and between the name and the soft word.
 const PAD := 20.0

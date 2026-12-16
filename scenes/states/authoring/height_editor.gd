@@ -36,9 +36,9 @@ const SNAP_BUDGET_USEC := 2500
 ## A fed external stroke's held frames queue the snap only where the live height moved more than
 ## this (meters) since it was last queued (external_derived; about one saved row step, so no plant
 ## stands visibly off its ground), and its end queues every sample whose bits still differ
-## (end_external). A held Smooth's far tail moves thousands of samples by less each frame (card
-## terraform-p3-held-path: 96 x 108 bit-changed against 64 x 65 over 0.1 mm). Negative: every
-## sample whose bits changed, as before (tests compare the two).
+## (end_external). A held Smooth's far tail moves thousands of samples by less each frame (96 x
+## 108 bit-changed against 64 x 65 over 0.1 mm). Negative: every sample whose bits changed
+## (tests compare the two).
 static var snap_eps_m := 0.001
 ## A fed external stroke's release leaves its snap (the release's residual and what the held frames
 ## had not drained: 4.8 to 6.9 ms of one frame at 320 ft) to the frames after it, within
@@ -109,8 +109,8 @@ var _ending := false
 ## record end_external() returned, filled by _end_release(); else {}.
 var _release: Dictionary = {}
 ## A filled release's water refresh waiting for the water edit in flight to land on its own frames
-## (_end_release; card perf-held-river): _refresh_water()'s argument, run by work() once the water
-## editor is idle; else {}.
+## (_end_release): _refresh_water()'s argument, run by work() once the water editor is idle;
+## else {}.
 var _release_water: Dictionary = {}
 
 
@@ -190,14 +190,14 @@ func _props_bytes() -> int:
 
 
 ## Starts a stroke whose heights another writer puts into the document (TerraBridge, from the
-## core's derive; card terraform-p2-bridge): the snap starts from the heights as they are now,
-## and the terrain treats the stroke as held. external_rect() takes each frame's changed rect,
-## end_external() finishes and returns the ground record instead of recording it (the caller's
-## gesture entry holds it). False when the map cannot be sculpted or a stroke is in progress.
-## Without `wait` (the core's Sculpt press, card terraform-p2-sculpt) it never waits for a worker:
-## the main-thread leftovers of the edit before are done at once, and while the water's worker or
-## the rock keeper's still runs (their landing reads this snap's start) it returns false and starts
-## nothing, for the caller to try again on a later frame.
+## core's derive): the snap starts from the heights as they are now, and the terrain treats the
+## stroke as held. external_rect() takes each frame's changed rect, end_external() finishes and
+## returns the ground record instead of recording it (the caller's gesture entry holds it). False
+## when the map cannot be sculpted or a stroke is in progress. Without `wait` (the core's Sculpt
+## press) it never waits for a worker: the main-thread leftovers of the edit before are done at
+## once, and while the water's worker or the rock keeper's still runs (their landing reads this
+## snap's start) it returns false and starts nothing, for the caller to try again on a later
+## frame.
 func begin_external(wait := true) -> bool:
 	var e := _editor()
 	if not e.can_sculpt() or _external:
@@ -235,11 +235,11 @@ func external_rect(rect: Rect2i) -> void:
 	work()
 
 
-## One held frame of an external stroke whose heights stay in the derive (card terraform-p3-held:
-## the document's heights are written once, at the end): `derive`'s heights over document rect
-## `rect` go into the stroke's live heights in place (TerraDerive.write_doc; live_heights()), and
-## the plants and props follow them within the snap budget, queued only where a sample moved more
-## than snap_eps_m since it was last queued (TerraDerive.doc_moved; end_external() snaps the rest
+## One held frame of an external stroke whose heights stay in the derive (the document's heights
+## are written once, at the end): `derive`'s heights over document rect `rect` go into the
+## stroke's live heights in place (TerraDerive.write_doc; live_heights()), and the plants and
+## props follow them within the snap budget, queued only where a sample moved more than
+## snap_eps_m since it was last queued (TerraDerive.doc_moved; end_external() snaps the rest
 ## exactly). Nothing else follows mid-stroke: the displaced grid and the shade field read the
 ## derive themselves, the brush reads the live heights. `land` (a Callable(rect: Rect2i) -> bool)
 ## writes the document's heights over the stroke's rect at end_external(). Returns the document
@@ -302,7 +302,7 @@ func end_external() -> Dictionary:
 		_queue_terrain(fed)
 		t = _lap("queue", t)
 		# The stroke's collision tiles build on a worker and land on the next frames, the old tiles
-		# answering rays meanwhile (TerrainCollision.flush_async; card terraform-p3-followers).
+		# answering rays meanwhile (TerrainCollision.flush_async).
 		var collision := _collision_of(e)
 		if collision != null:
 			last_collision_tiles = collision.flush_async(e.document)
@@ -711,9 +711,8 @@ func _snap_cell(cell: Vector2i, window: Rect2) -> int:
 ## changed since `start` was taken: a row of `start` (same identity, ScatterRows.row_keys: X, Z and
 ## scale) keeps its start row, a row new since then starts as drawn (it was generated on the ground
 ## the stroke started from: the document's heights stay the start's until the stroke ends). Taking
-## the drawn rows whole re-snapped rows the stroke had already moved: a held river's release drops
-## its drowned rows, and the snap after it tilted and bedded every rock again (card
-## scatter-after-stroke). Pure.
+## the drawn rows whole would re-snap rows the stroke had already moved: a held river's release
+## drops its drowned rows, and the snap after it would tilt and bed every rock again. Pure.
 static func restarted_rows(
 	start: PackedFloat32Array, rows: PackedFloat32Array
 ) -> PackedFloat32Array:

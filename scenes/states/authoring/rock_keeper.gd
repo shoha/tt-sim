@@ -226,8 +226,8 @@ func _convert(
 			joined.append_array(gained[asset_id])
 			placed[asset_id] = joined
 		props.set_cells({cell: placed}, false)
-		# The kept rock eases from where the scatter drew it to its bedded seat (the re-seat, card
-		# release-rock-wet round 2: f_confluence's boulder dropped lower in one frame).
+		# The kept rock eases from where the scatter drew it to its bedded seat (the re-seat: else
+		# a boulder drops lower in one frame).
 		for asset_id in drawn_by_asset:
 			ScatterArrival.reseat(props, cell, asset_id, drawn_by_asset[asset_id])
 		out.scatter_start[cell] = starts

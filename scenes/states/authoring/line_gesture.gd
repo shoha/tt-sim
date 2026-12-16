@@ -1,7 +1,7 @@
 class_name LineGesture
 extends RefCounted
 
-## What every line tool does while a line is drawn (card F5e: Water's River and Fire's Line),
+## What every line tool does while a line is drawn (Water's River and Fire's Line),
 ## in one place so the two cannot drift. The press begins the line at the pointer's ground point
 ## (begin()); every frame records the pointer once it lies spacing() from the last point
 ## (StrokePath.DECIMATE_M, or WIDTH_DECIMATE half-widths for a wide line, whose wiggles finer
