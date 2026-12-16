@@ -7,9 +7,9 @@ extends CanvasLayer
 ##
 ## The bar stays anchored to the bottom edge. Its entrance and exit tween its
 ## alpha and [member Control.offset_transform_position], a draw-time offset that
-## never touches the anchors or offsets; tweening [member Control.position]
-## instead rewrote the offsets against the top anchor and parked the bar at the
-## top of the screen. The bar slides only when it appears or empties.
+## never touches the anchors or offsets: tweening [member Control.position]
+## rewrites the offsets against the top anchor and parks the bar at the top of
+## the screen. The bar slides only when it appears or empties.
 ##
 ## Hint changes are diffed by key, so a hint toggled mid-drag does not rebuild
 ## the bar: a chip whose key stays is kept (its caption updated in place), a new
@@ -22,23 +22,36 @@ extends CanvasLayer
 ## out while a tool is active and its row fits one line at 720p. The base hints are kept
 ## underneath, untouched, and come back in their own order when the tool clears its layer.
 ##
-## The bar never lies under an open drawer, under a bottom-corner button or past the canvas
-## edge. It centers in the span of the board the open drawers leave free
-## (DrawerContainer.free_span), sliding there by its backdrop's offset_transform_position.x as
-## a drawer slides. Shown controls in OBSTACLES (the play HUD's Add token and Save map) end
-## that span where they stand, and the bar moves aside only as far as they need. Its row (a
-## centered flow) is held to the span less DRAWER_CLEARANCE each side, so a row longer than the
-## span wraps onto a second line, growing up from the bottom edge: the play row beside the
-## Visuals drawer and Add token, or beside the room drawer at 150%. Drawers tell it when they
-## open or close (DrawerContainer.WATCHERS), an obstacle when it shows or hides; a window
-## resize and a change of chips refit it too.
+## The bar never lies under an open drawer, under a control along the bottom edge or past the
+## canvas edge. Two groups of controls say where it may stand, and it derives its place from
+## whichever of them are shown:
+## - FLOORS, vertically: the bar rests in a band at the bottom edge, and a shown floor that
+##   stands in that band (within the free span) lifts it to FLOOR_GAP above the floor's top, as
+##   often as another floor is then in the way. The play HUD's bottom pebble row and Leave are
+##   floors, so in play the bar rests directly above the pebbles. A floor that would lift it more
+##   than MAX_LIFT_PX (the Events card standing over its pebble, the token browser when it
+##   reaches down to the bar) makes it step out instead of floating mid-board: its backdrop fades
+##   as an idle bar does, and it comes back when that floor goes. The lift is real layout (the
+##   bar's bottom offset), so top_edge and the toast column follow it.
+## - OBSTACLES, horizontally: the bar centers in the span of the board the open drawers leave
+##   free (DrawerContainer.free_span), sliding there by its backdrop's
+##   offset_transform_position.x as a drawer slides, and a shown obstacle that reaches into the
+##   bar's band (the play HUD's plates column) ends that span where it stands, the bar moving
+##   aside only as far as it needs.
+## Its row (a centered flow) is held to the span less DRAWER_CLEARANCE each side, so a row longer
+## than the span wraps onto a second line, growing up from its band: the play row beside the
+## Visuals drawer, or beside the room drawer at 150%. Drawers tell it when they open or close
+## (DrawerContainer.WATCHERS), a floor or an obstacle when it shows, hides or moves; a window
+## resize and a change of chips refit it too. With no floor shown (the map editor) the bar stands
+## at the bottom edge.
 
 ## The group the bar is in, for the toast column to find it.
 const GROUP := &"input_hints_bar"
 ## The hints stay this long with no change, then the bar fades (it comes back when the hints
 ## change, or when the pointer goes to the bottom edge).
 const IDLE_S := 20.0
-## The bottom band (canvas px) in which the pointer wakes a faded bar.
+## The band (canvas px) under the bar's resting place in which the pointer wakes a faded bar:
+## the bottom edge's band, raised by the bar's lift.
 const WAKE_BAND_PX := 96.0
 ## How far below its resting place the bar starts its entrance, in pixels.
 const SLIDE_DISTANCE := 12.0
@@ -47,8 +60,17 @@ const BAR_IN_DURATION := 0.25
 const DRAWER_CLEARANCE := 12.0
 ## The drawer slide's length (DrawerContainer.slide_duration), so the bar moves with it.
 const SHIFT_DURATION := 0.25
-## Controls along the bottom edge the bar keeps clear of.
+## Controls the bar keeps clear of sideways, when they reach into its band (see the header).
 const OBSTACLES := &"hint_bar_obstacles"
+## Controls the bar rests above (see the header).
+const FLOORS := &"hint_bar_floors"
+## The space between the bar and the floor under it (PlayHud.GAP).
+const FLOOR_GAP := 8.0
+## The most the bar rises over its place at the bottom edge, in canvas px. The play HUD's pebble
+## row lifts it 56 (PlayHud.EDGE 16, Pebble.HEIGHT 40 and FLOOR_GAP 8, less the bar's own 8 px
+## bottom margin); a floor that would lift it past this is a card or panel over the pebbles, and
+## the bar steps out rather than float over the board.
+const MAX_LIFT_PX := 120.0
 ## Base hint keys that stay beside a tool's own: the camera's turn keys (the chip that says
 ## which mapping is live, CameraRig.turn_hint) and Help.
 const KEPT_WITH_A_TOOL: Array[String] = ["Alt + Q E", "Q E", "F1"]
@@ -74,6 +96,11 @@ var _shift: float = 0.0
 var _idle_timer: Timer
 var _idle_tween: Tween
 var _idle_faded: bool = false
+## How far a floor lifts the bar over the bottom edge (canvas px), and its running tween.
+var _lift: float = 0.0
+var _lift_tween: Tween
+## Whether a floor would lift the bar past MAX_LIFT_PX, so it has stepped out.
+var _stepped_out: bool = false
 
 @onready var hints_container: HFlowContainer = %HintRow
 @onready var _bar: MarginContainer = %HintBar
@@ -96,20 +123,32 @@ func _ready() -> void:
 	add_child(_idle_timer)
 
 
-## The y of the bar's top edge while it is on show, INF while it is hidden or faded: the toast
-## column lifts itself above it (ToastContainer._process), so the two never overlap.
+## The y of the bar's top edge while it is on show, INF while it is hidden, faded or stepped
+## out: the toast column lifts itself above it (ToastContainer._process), so the two never
+## overlap.
 func top_edge() -> float:
-	if not _bar_shown or _idle_faded:
+	if not _bar_shown or _idle_faded or _stepped_out:
 		return INF
 	return _backdrop.get_global_rect().position.y
 
 
-## The pointer going to the bottom edge, where the bar stands, brings a faded bar back.
+## How far floors lift the bar over the bottom edge now, in canvas px (0 with none shown).
+func lift() -> float:
+	return _lift
+
+
+## Whether a floor too high to rest on has made the bar step out.
+func is_stepped_out() -> bool:
+	return _stepped_out
+
+
+## The pointer going to the bottom of the screen, up to the bar's resting place, brings a faded
+## bar back.
 func _input(event: InputEvent) -> void:
 	if not _idle_faded or not event is InputEventMouseMotion:
 		return
 	var rect := get_viewport().get_visible_rect()
-	if get_viewport().get_mouse_position().y >= rect.end.y - WAKE_BAND_PX:
+	if get_viewport().get_mouse_position().y >= rect.end.y - WAKE_BAND_PX - _lift:
 		_wake()
 
 
@@ -121,7 +160,12 @@ func _wake() -> void:
 	if not _idle_faded:
 		return
 	_idle_faded = false
-	_fade_backdrop(1.0, UiMotion.fade_s(UiMotion.PANEL_IN_S))
+	_fade_backdrop(_backdrop_alpha(), UiMotion.fade_s(UiMotion.PANEL_IN_S))
+
+
+## The backdrop's alpha at rest: hidden while idle-faded or stepped out.
+func _backdrop_alpha() -> float:
+	return 0.0 if _idle_faded or _stepped_out else 1.0
 
 
 ## Nothing has changed the hints for IDLE_S: the bar has taught what it can, so it fades out
@@ -133,7 +177,8 @@ func _fade_idle() -> void:
 		_idle_timer.start()
 		return
 	_idle_faded = true
-	_fade_backdrop(0.0, UiMotion.fade_s(UiMotion.PANEL_OUT_S * 2.0))
+	if not _stepped_out:
+		_fade_backdrop(0.0, UiMotion.fade_s(UiMotion.PANEL_OUT_S * 2.0))
 
 
 ## Whether the row holds the turn chip of a brush that owns Q and E (CameraRig.turn_hint).
@@ -152,14 +197,18 @@ func _fade_backdrop(alpha: float, seconds: float) -> void:
 	_idle_tween.tween_property(_backdrop, "modulate:a", alpha, seconds)
 
 
-## Center the bar in the board span the open drawers leave free, as near that center as the
-## obstacles allow, and hold its row to the clear span. The move is animated while the bar
-## shows, so it slides beside the drawer.
+## Rest the bar above the floors in its way (or step it out past MAX_LIFT_PX), center it in the
+## board span the open drawers leave free, as near that center as the obstacles in its band
+## allow, and hold its row to the clear span. The moves are animated while the bar shows, so it
+## slides beside the drawer.
 func on_drawers_moved() -> void:
 	var viewport := get_viewport()
 	if viewport == null:
 		return
 	var span := DrawerContainer.free_span(viewport)
+	var rise := floor_lift(viewport, span)
+	_set_stepped_out(rise > MAX_LIFT_PX)
+	_set_lift(minf(rise, MAX_LIFT_PX))
 	var center := (span.x + span.y) / 2.0
 	var clear := _clear_span(viewport, span, center)
 	var half := _fit_row(clear.y - clear.x - 2.0 * DRAWER_CLEARANCE) / 2.0
@@ -178,20 +227,95 @@ func on_drawers_moved() -> void:
 	_shift_tween.tween_property(_backdrop, "offset_transform_position:x", shift, SHIFT_DURATION)
 
 
-## `span` narrowed by the shown OBSTACLES in it: one right of `center` ends it there, one left
-## of it starts it. Each obstacle refits the bar when it shows or hides.
-func _clear_span(viewport: Viewport, span: Vector2, center: float) -> Vector2:
-	var clear := span
-	for node in get_tree().get_nodes_in_group(OBSTACLES):
+## How far the shown FLOORS within `span` lift the bar over its place at the bottom edge, in
+## canvas px: from that place, each floor that stands in the bar's band (or within FLOOR_GAP
+## under it) moves the band's foot to FLOOR_GAP above the floor's top, until none does. Each
+## floor refits the bar when it shows, hides or moves.
+func floor_lift(viewport: Viewport, span: Vector2) -> float:
+	var rects: Array[Rect2] = []
+	for control in _watched(viewport, FLOORS):
+		var rect := control.get_global_rect()
+		if rect.end.x > span.x and rect.position.x < span.y:
+			rects.append(rect)
+	var height := maxf(_backdrop.size.y, _backdrop.get_combined_minimum_size().y)
+	var rest := _rest_bottom(viewport)
+	var foot := rest
+	var moved := true
+	while moved:
+		moved = false
+		for rect in rects:
+			if rect.position.y < foot + FLOOR_GAP and rect.end.y > foot - height:
+				foot = rect.position.y - FLOOR_GAP
+				moved = true
+	return rest - foot
+
+
+## The y of the backdrop's foot with no floor shown: the canvas bottom less the bar's margin.
+func _rest_bottom(viewport: Viewport) -> float:
+	return viewport.get_visible_rect().end.y - float(_bar.get_theme_constant(&"margin_bottom"))
+
+
+## The shown controls of `group` in `viewport`, each watched so that its showing, hiding or
+## moving refits the bar (deferred, after the layout that moved it).
+func _watched(viewport: Viewport, group: StringName) -> Array[Control]:
+	var shown: Array[Control] = []
+	for node in get_tree().get_nodes_in_group(group):
 		var control := node as Control
 		if control == null or control.get_viewport() != viewport:
 			continue
 		if not control.visibility_changed.is_connected(on_drawers_moved):
-			control.visibility_changed.connect(on_drawers_moved)
-		if not control.is_visible_in_tree():
-			continue
+			control.visibility_changed.connect(on_drawers_moved, CONNECT_DEFERRED)
+		if not control.item_rect_changed.is_connected(on_drawers_moved):
+			control.item_rect_changed.connect(on_drawers_moved, CONNECT_DEFERRED)
+		if control.is_visible_in_tree() and not control.is_queued_for_deletion():
+			shown.append(control)
+	return shown
+
+
+## Move the bar's foot `lift` px over the bottom edge: at once while the bar is hidden, else
+## slid. Real layout (the bar's offsets), so its rect and top_edge follow.
+func _set_lift(lift_px: float) -> void:
+	if is_equal_approx(lift_px, _lift):
+		return
+	_lift = lift_px
+	if _lift_tween and _lift_tween.is_valid():
+		_lift_tween.kill()
+	if not _bar_shown or not is_inside_tree():
+		_apply_lift(lift_px)
+		return
+	var from := -_bar.offset_bottom
+	_lift_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_lift_tween.tween_method(_apply_lift, from, lift_px, SHIFT_DURATION)
+
+
+## Both offsets at the lift: the bar grows up from its foot to its minimum height (grow_vertical
+## BEGIN), so a row that wraps or unwraps still sizes it.
+func _apply_lift(lift_px: float) -> void:
+	_bar.offset_bottom = -lift_px
+	_bar.offset_top = -lift_px
+
+
+## Step the bar out (its backdrop fades) while a floor stands too high to rest on, and back.
+func _set_stepped_out(out: bool) -> void:
+	if out == _stepped_out:
+		return
+	_stepped_out = out
+	var seconds := UiMotion.PANEL_OUT_S if out else UiMotion.PANEL_IN_S
+	_fade_backdrop(_backdrop_alpha(), UiMotion.fade_s(seconds))
+
+
+## `span` narrowed by the shown OBSTACLES that reach into the bar's band: one right of `center`
+## ends it there, one left of it starts it. Each obstacle refits the bar when it shows, hides or
+## moves.
+func _clear_span(viewport: Viewport, span: Vector2, center: float) -> Vector2:
+	var clear := span
+	var foot := _rest_bottom(viewport) - _lift
+	var height := maxf(_backdrop.size.y, _backdrop.get_combined_minimum_size().y)
+	for control in _watched(viewport, OBSTACLES):
 		var rect := control.get_global_rect()
 		if rect.end.x <= span.x or rect.position.x >= span.y:
+			continue
+		if rect.position.y >= foot or rect.end.y <= foot - height:
 			continue
 		if rect.get_center().x >= center:
 			clear.y = minf(clear.y, rect.position.x)
@@ -300,6 +424,14 @@ func replace_hint(old_key: String, new_key: String, action: String) -> void:
 			_sync()
 			return
 	add_hint(new_key, action)
+
+
+## The caption of the base hint on `key`, "" when the base hints have none.
+func action_for(key: String) -> String:
+	for hint in _current_hints:
+		if hint["key"] == key:
+			return hint["action"]
+	return ""
 
 
 ## Remove a hint by key. A key that is not shown is a no-op.

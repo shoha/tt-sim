@@ -711,3 +711,11 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   the token plates open from the Tokens button on the HUD, which has no key. The pebble-shaped tab strip is
   deleted (item 13: "delete it"): Settings keeps its labelled icon rail, and the token browser's kinds are pill
   tabs on the ordinary tab container.
+- **2026-12-16** A hint row in play (owner, the legible board, item 16: "bring a hint row back in play (a look
+  card: it must not sit under the HUD buttons)"). The row rests in its own band 8 px above the bottom pebbles and
+  never under a HUD control; it steps out while the Events card is open and fades after 20 s without input. It
+  is short: Pan, Zoom, Turn view, Grid, Help at the table and Walk, Zoom, Table view, Help in the street view,
+  one key a chip, no wider than the pebble group, so it clears Leave at the 150% interface size. A tool's row
+  is one or two words a chip (Snap, Undo, Shape, Done) and names no instruction. The 2026-11-30 note stands for
+  sentences ("Drag a token to move it"), not for key chips. Open on the board (items 17 to 19): five chips or
+  nine, the row's material against the pebbles', and the measure tool's "Right-click Undo" chip.

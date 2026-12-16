@@ -380,8 +380,8 @@ toward its token. Owner verdict 2026-11-04: both on. The orbit view is unchanged
 
 ## Token Roster
 
-**The play HUD (UI mix card 5, 2026-12-01; look-pending).** Play no longer shows the roster
-drawer, the bottom buttons or the default hint bar. `PlayHud` (`scenes/states/playing/play_hud.gd`,
+**The play HUD.** Play shows no roster drawer and no bottom buttons; its key hint bar rests
+directly above the HUD's bottom pebbles (Input Hints below). `PlayHud` (`scenes/states/playing/play_hud.gd`,
 made by the gameplay menu) lays out single parchment pebbles at the edges: top left the map name
 pebble (it opens the in-play room under it; Tab still toggles it) and under it `PlayPlates`
 (`play_plates.gd`): one `Plate` per player (seat disc, name, "host" / "you" in soft words), your
@@ -432,53 +432,87 @@ Contextual keybinding hints in a bar at the bottom center of the screen (`InputH
 `scenes/ui/input_hints.tscn` / `.gd`, owned by `UIManager`). Each hint is a chip: the key in a
 `KeyChip` key cap (the help overlay's shortcut style) beside a `Caption` action label.
 
-- **Placement**: the bar (`%HintBar`) is anchored to the bottom edge and stays there. Its
-  entrance and exit tween its alpha and `offset_transform_position` (12 px below its place to
-  0), a draw offset that never touches anchors or offsets; tweening `position` instead rewrote
-  the offsets against the top anchor and parked the bar at the top of the screen until
-  2026-10-09. The bar slides only when it appears (first hint) or empties (last hint gone).
-- **Height**: the bar has no fixed height (`offset_top` is 0 and it grows up from the bottom
-  edge): it is as tall as its row, so the key caps stand centered in `%BackdropPanel`, a
-  `HintBackdrop` panel (the chip with 8 px, `space_2`, above and below its content instead of
-  `Chip`'s 4; owner verdict 2026-11-02, "air"), plus the `MarginContainer` theme's 8 px between
-  the backdrop and the screen edge and around it: 56 px for one line (backdrop 40). Until
-  2026-11-02 the bar was a fixed 52 px with the flow row at the top of its box: the caps stood
-  4 px under the backdrop's top and 8 px above its foot. A wrapped row grows the bar upward with
-  the same 8 px above its first line and below its last. `tests/unit/test_input_hints.gd` pins
-  equal gaps equal to `space_2` (within 1 px), and `jobs/hintbar_look.json` with
-  `probes/hint_bar.gd` prints the rects and any bottom obstacle's overlap.
-- **Beside drawers and buttons**: the bar never lies under an open drawer or a bottom-corner
-  button. It centers in the board span the open drawers leave free
+- **Placement**: the bar (`%HintBar`) is anchored to the bottom edge. Its entrance and exit
+  tween its alpha and `offset_transform_position` (12 px below its place to 0), a draw offset
+  that never touches anchors or offsets: tweening `position` rewrites the offsets against the
+  top anchor and parks the bar at the top of the screen. The bar slides only when it appears
+  (first hint) or empties (last hint gone).
+- **Height**: the bar has no fixed height (it grows up from its foot, `grow_vertical` BEGIN):
+  it is as tall as its row, so the key caps stand centered in `%BackdropPanel`, a
+  `HintBackdrop` panel (8 px, `space_2`, above and below its content; owner verdict 2026-11-02,
+  "air"), plus the `MarginContainer` theme's 8 px between the backdrop and its foot and around
+  it: 56 px for one line (backdrop 39). A wrapped row grows the bar upward with the same 8 px
+  above its first line and below its last.
+- **Material**: on the glass leaf (the bar's theme, over the board in play and in the map editor)
+  `HintBackdrop` is a pebble (`themes/painted_theme_pebbles.gd`): the pebble's raised parchment
+  (`SURFACE_RAISED`, #EAE2CB), its rim and contact shadow, and `PEBBLE_RADIUS` (20), which rounds
+  the one-line bar's ends to a pill. In play the row rests on the pebble row in the same paper and
+  shape, so it reads as a second tier of the HUD; in the map editor it is one more pebble beside
+  the top cluster's. The paper leaf keeps a raised slab with a pencil edge and chip corners.
+  `tests/unit/test_input_hints.gd` pins equal gaps equal to `space_2` (within 1 px), and
+  `jobs/hintbar_look.json` with `probes/hint_bar.gd` prints the rects and any obstacle's overlap.
+- **Above the floors** (vertical): shown controls in `InputHints.FLOORS` say what the bar rests
+  on. From its place at the bottom edge, each floor within the free span that stands in the bar's
+  band (or within `FLOOR_GAP`, 8 px, under it) moves the bar's foot to 8 px above the floor's
+  top, until none does (`InputHints.floor_lift`). The play HUD's bottom pebble row, Leave and the
+  Events card are floors (`PlayHud`), and so is the token browser (the gameplay menu): in play the
+  bar rests in its own band directly above the pebbles, lifted 56 px. A floor that would lift it
+  past `MAX_LIFT_PX` (120) is a card or panel standing over the pebbles: the bar steps out
+  (`is_stepped_out`; its backdrop fades as an idle bar does, `top_edge` is `INF`) rather than float
+  over the board, and steps back in when that floor goes. So the Events card steps it out; the
+  token browser, a panel centered on the board, stands clear of the band at 1280x720 and the bar
+  keeps its place under it. The lift is real layout (the bar's bottom offset, slid over
+  `SHIFT_DURATION`), so `top_edge` and the toast column follow it, and the pointer's wake band is
+  `WAKE_BAND_PX` above the bar's resting foot. With no floor shown (the map editor) the bar stands
+  at the bottom edge. A Settings sheet's blur covers the bar as it covers the rest of the HUD.
+- **Beside drawers and obstacles** (horizontal): the bar never lies under an open drawer or an
+  obstacle. It centers in the board span the open drawers leave free
   (`DrawerContainer.free_span`; every drawer is in `DrawerContainer.GROUP` and calls
   `on_drawers_moved` on `DrawerContainer.WATCHERS` when it starts to open or close), sliding
   there with the drawer by `%BackdropPanel`'s `offset_transform_position.x`. Controls in
-  `InputHints.OBSTACLES` (the play HUD's Add Token and Save Level, by scene group) end the span
-  where they stand, and the bar moves aside only as far as they need. The row (`%HintRow`, a
+  `InputHints.OBSTACLES` that reach into the bar's band (the play HUD's plates column, when it
+  runs down that far) end the span where they stand, and the bar moves aside only as far as they
+  need. Floors and obstacles refit the bar when they show, hide or move. The row (`%HintRow`, a
   centered `HFlowContainer`) is held to the clear span less 12 px each side, so a longer row
-  wraps onto a second line growing up from the bottom edge (the play row beside the room
-  drawer at 1366x768) instead of running past the canvas. A row that wraps is held to the
-  narrowest width that keeps its line count (`InputHints.balanced_width`), so its lines come
-  out even and Help is never left alone on the last line.
+  wraps onto a second line growing up from its band (the play row beside the room drawer at
+  1366x768) instead of running past the canvas. A row that wraps is held to the narrowest width
+  that keeps its line count (`InputHints.balanced_width`), so its lines come out even and Help is
+  never left alone on the last line.
+- **The play row**: `GameplayMenuController._set_default_hints` sets `CameraRig.play_hints` of
+  the view the camera is in when play starts and on a controls-profile change. It holds only the
+  keys a newcomer needs, one or two words a chip: WASD Pan, Scroll Zoom, Q E Turn view, G Grid,
+  F1 Help. F1 lists the rest (tilt, reset, pause, run), and the Measure pebble names its own
+  tool. The row comes out about as wide as the pebble group it rests on (526 against 515 canvas
+  px on the 1920x1080 canvas, 100% on any 16:9 window), and at 150% (1280x720 canvas) it stays
+  one line over the pebble group, clear of the Leave pebble's column.
+  `tests/unit/test_play_hint_row.gd` holds it clear of every HUD control on the 1920x1080,
+  1371x771 and 1280x720 canvases, table and street, and pins its width against the pebble group
+  and Leave.
 - **Words**: keys read as Settings > Controls and Help name them (`InputProfile.LABELS`):
-  Click, Ctrl + click, Right-click, Middle-drag, Scroll, never LMB or RMB. The measure tool's
-  row is Click Place point, Ctrl + click Snap to token, Right-click Undo last point, Tab Measure
-  a sphere and M Stop measuring (`MeasureTool.hints_for`; Right-click with no point left stops
-  it too).
+  Click, Ctrl + click, Right-click, Middle-drag, Scroll, never LMB or RMB. Captions are one or
+  two plain words, never an instruction phrase, and a key that teaches nothing (a bare click that
+  places a point) has no chip. The measure tool's line row is Ctrl + click Snap, Right-click
+  Undo, Tab Shape, M Done; a sphere or cylinder shows Right-click Clear (placing the center) or
+  Click Lock radius and Right-click Move center, then Tab Shape and M Done (Tab says Shape in
+  every mode: the tool itself shows the shape in hand)
+  (`MeasureTool.hints_for`; Right-click with no point left stops it too). The GM's armed play
+  event names what its drag makes (River, Wall, Fire path; `PlayEvents.hints_for`).
 - **Diffing**: hint changes are diffed by key, never rebuilt. A kept key's chip stays the same
   node (a new action relabels it in place), a new key's chip fades in, a removed key's chip
   fades out where it stands and is freed, and a key re-added while its chip is still fading out
   takes that chip back. So a hint toggled mid-drag (Shift: Free Move) moves nothing else.
   `remove_hint` on a key that is not shown does nothing.
-- **The street row** (cards eyehints, eyeglide): while the camera is at the eye (street) view, the
-  base hints are `CameraRig.play_hints(true)` instead of the orbit view's: Esc Pause, WASD Walk,
-  Shift + WASD Run (not a plain Shift: a token drag lays a Shift "Free Move" hint on that key and
-  would take it away), Scroll Lens, Q E Turn view (Alt + Q E when a brush owns the turn keys), F9 or
-  V Leave, M Measure, F1 Help. `EyeView` tells `UIManager.set_street_hints(on, brush_owns_keys)`
+- **The street row**: while the camera is at the eye (street) view, the base hints are
+  `CameraRig.play_hints(true)` instead of the orbit view's: WASD Walk, Scroll Zoom (the
+  table row's word for the wheel), V Table view (one key a chip: F1 lists F9 too; not "Leave",
+  which would read as the Leave pebble that ends the session), F1 Help. A token drag relabels the
+  Scroll chip Height while it lasts and gives its caption back after (`DraggableToken`).
+  `EyeView` tells `UIManager.set_street_hints(on, brush_owns_keys)`
   as it activates and deactivates, which forwards to `InputHints.set_street`: when the bar holds
-  base hints it swaps them for the new view's (the diff keeps the chips whose key stays, so Pause,
-  Measure and Help do not flicker); a bar with none (not playing) stays empty. The view is
-  remembered either way, so `GameplayMenuController._set_default_hints` (a controls-profile change
-  or a returning drawer) rebuilds the right row from `UIManager.is_street_hints()`, and the HUD's
+  base hints it swaps them for the new view's (the diff keeps the chips whose key stays, so WASD,
+  Scroll and Help do not flicker); a bar with none (not playing) stays empty. The view is
+  remembered either way, so `GameplayMenuController._set_default_hints` (play starting or a
+  controls-profile change) builds the right row from `UIManager.is_street_hints()`, and the HUD's
   `_exit_tree` clears the hints and the street flag so the next map starts in the orbit view.
   Tests: `test_input_hints.gd` (the bar), `test_eye_view.gd` (the HUD's reset and exit);
   `jobs/eyehints_look.json` takes the look.
@@ -2303,7 +2337,7 @@ The measure tool provides distance measurement for players during gameplay. It r
 
 Toggle with the **M** key. The tool uses a three-state machine: `INACTIVE` -> `PLACING_START` -> `PLACING_WAYPOINT`. Press M again, Escape, or right-click to deactivate.
 
-Volume mode is activated by pressing **Tab** while the tool is open. Tab cycles through Line → Sphere → Cylinder → Line. The current mode is communicated by the active 3D shape and the Tab hint (which shows the next mode in the cycle).
+Volume mode is activated by pressing **Tab** while the tool is open. Tab cycles through Line → Sphere → Cylinder → Line. The current mode is communicated by the active 3D shape; the Tab hint reads Shape in every mode.
 
 ### Visuals
 
@@ -2319,11 +2353,10 @@ All rendering is 2D, driven by `Control._draw()`:
 
 ### Input Hints Integration
 
-The tool manages its own input hints via `UIManager`:
-
-- **PLACING_START**: Shows `LMB: Place start`, `Esc: Cancel`.
-- **PLACING_WAYPOINT**: Shows `LMB: Add point`, `RMB: Finish`, `Esc: Cancel`.
-- **M: Measure** hint is shown in the default gameplay hints and removed while dragging a token.
+The tool lays its own keys over the play row while it is active (`UIManager.set_tool_hints` with
+`MeasureTool.hints_for(mode, state)`): one or two plain words a chip (Snap, Undo, Shape, Done;
+see Input Hints "Words"), with the turn keys and Help kept beside them. The play row has no
+Measure chip: the Measure pebble names the tool.
 
 ### Scale Configuration
 
@@ -2376,9 +2409,9 @@ The grid uses a **cell tint** approach rather than traditional grid lines for re
 
 | Context              | Hints                  |
 | -------------------- | ---------------------- |
-| Default gameplay     | `G: Grid`, `M: Measure`|
-| Dragging (snap on)   | `Scroll: Height`, `Shift: Free Move` |
-| Dragging (snap off)  | `Scroll: Height`       |
+| Default gameplay     | `G: Grid` in the play row (`CameraRig.play_hints`) |
+| Dragging (snap on)   | the play row, then `Right-click: Cancel`, `Scroll: Height`, `Shift: Free move` |
+| Dragging (snap off)  | the play row, then `Right-click: Cancel`, `Scroll: Height` |
 
 ### Configuration
 

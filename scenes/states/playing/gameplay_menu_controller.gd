@@ -120,6 +120,8 @@ func _build_hud() -> void:
 	hud.add_sections(LevelEditPanel.RAIL_ITEMS.filter(_is_hud_section), _on_section_pressed)
 	_browser = get_node("AssetBrowserContainer") as AssetBrowserContainer
 	_browser.visibility_changed.connect(_sync_picked)
+	# The hint bar rests above the browser, or steps out when the browser reaches down to it.
+	_browser.add_to_group(InputHints.FLOORS)
 	# The plates rebuild on what changes them, never per frame. Bound methods only (never
 	# lambdas): a connection to a freed menu's lambda outlives it on the autoloads, and the next
 	# emit calls into the freed instance. _exit_tree() disconnects them as well.
@@ -960,8 +962,8 @@ func clear_level() -> void:
 	_update_save_level_button_visibility()
 
 
-## Play shows no default hint bar, which would be clutter: the camera's keys are on the
-## compass's tooltips, the measure tool's on the Measure pebble's. A tool that wants hints sets
-## its own while it is out.
+## Play's base hint row: the camera's keys for the view the camera is in (CameraRig.play_hints,
+## key caps with one-word captions). The bar rests above the HUD's bottom pebbles (PlayHud's
+## floors), fades after InputHints.IDLE_S, and a tool's own hints lead it while the tool is out.
 func _set_default_hints() -> void:
-	UIManager.clear_hints()
+	UIManager.set_hints(CameraRig.play_hints(UIManager.is_street_hints()))
