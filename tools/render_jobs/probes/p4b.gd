@@ -246,9 +246,7 @@ static func _load_profile(folder: String, runs: int) -> String:
 		)
 	)
 	# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
-	var whole := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	var parts := {
-		"weight planes": func() -> void: terrain.call("_weight_planes", whole),
 		"grid fields": func() -> void: TerrainMeshBuilder.grid_fields(doc),
 		"collision heights": func() -> void: TerrainMeshBuilder.collision_heights(doc),
 		"skirt arrays":
