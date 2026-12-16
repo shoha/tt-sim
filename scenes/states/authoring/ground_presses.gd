@@ -20,8 +20,8 @@ extends RefCounted
 ## starts at once and may overtake a waiting press; its own edits need nothing landed (the fire
 ## mask) or queue behind the derive as gestures (TerraEditor), and the fire's release (its history
 ## entry, burnt biome and ash) is a press of its own. An undo or a redo waits behind the waiting
-## presses (defer()) and, on a map whose ground is not the core's, behind a WaterEditor edit in
-## flight, as that edit's history entry is only recorded when it lands.
+## presses and the ground work in flight (defer()), the core on or off, so it never runs before a
+## landing that would write back the lists it changes.
 
 ## settle_async() lets the work land over at most this many frames before finishing it.
 const SETTLE_MAX_FRAMES := 1200
@@ -69,15 +69,19 @@ func would_wait() -> bool:
 	return not _waiting.is_empty() or _ground_work(e)
 
 
-## Queues `press` (an undo or a redo) behind the presses waiting now, so it acts on them, and on a
-## map whose ground is not the core's behind the work in flight (a WaterEditor edit records its
-## entry when it lands): true when it was queued, false when nothing is ahead of it, a press runs
-## or a stroke is held (the caller runs it at once).
+## Queues `press` (an undo or a redo) behind the presses waiting now, so it acts on them, and behind
+## the ground work in flight: true when it was queued, false when nothing is ahead of it, a press
+## runs or a stroke is held (the caller runs it at once).
+## It waits for the work because a step that lands later writes whole lists back: a terrain
+## gesture's undo or redo lands its ground record, which puts back the crossings, walls and prop
+## cells it reached as they stood when the gesture was made, and a WaterEditor edit records its
+## entry only when it lands. A crossing's or a prop's undo or redo run at once would be overwritten
+## by that landing while the history says it stands.
 func defer(press: Callable) -> bool:
 	var e := _editor()
 	if _depth > 0 or e == null:
 		return false
-	var behind_work := not e.terra.active() and _ground_work(e) and not e.is_stroking()
+	var behind_work := _ground_work(e) and not e.is_stroking()
 	if _waiting.is_empty() and not behind_work:
 		return false
 	_waiting.append(press)

@@ -193,6 +193,85 @@ func test_undo_behind_a_queued_press_takes_it_back() -> void:
 	assert_true(rig.history.can_redo(), "its redo is there")
 
 
+## An undo or a redo stepped as AuthoringController steps it: behind the presses and the ground work
+## in flight (GroundPresses.defer), else at once.
+func _step(rig: TerraRig, redo: bool) -> void:
+	var step := rig.history.redo if redo else rig.history.undo
+	if not rig.editor.presses.defer(step):
+		step.call()
+
+
+## Every crossing of `doc` as [id, kind, start, end, levels], in document order.
+static func _crossing_rows(doc: MapDocument) -> Array:
+	var out := []
+	for c in doc.crossings:
+		out.append([c.id, c.kind, c.start, c.end, c.levels])
+	return out
+
+
+## A Raise beside bridge B (corpus x 43): its terrain entry records the crossings it reached.
+func _raise_by_bridge(rig: TerraRig) -> bool:
+	var e := rig.editor
+	if not e.begin_height_stroke(HeightBrush.RAISE, 0.0):
+		return false
+	e.stroke_dab(_world(rig, 41, 15), _world(rig, 45, 15), 3.0, 1.0 / 30.0)
+	e.flush()
+	return e.end_stroke()
+
+
+## A sculpt beside bridge B, then bridge C placed; both undone; then both redone quickly: the
+## sculpt's redo is still landing when C's redo is stepped. C's redo waits behind the landing
+## (GroundPresses.defer), so the landing, which puts back the crossings its record holds, cannot
+## take C away; the map ends as it was before the undos, and a peer fed the same steps equals it.
+func test_a_crossing_redone_behind_a_landing_sculpt_redo_stands() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var rig := await _rig()
+	var peer := await _rig()
+	var entries: Array[Dictionary] = []
+	rig.history.recorded.connect(func(entry: Dictionary) -> void: entries.append(entry))
+	var queue := LiveEditCodec.Queue.new(peer.editor)
+	_ground(rig, false)
+	_press(rig, "crossing")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "bridge B stands")
+	assert_true(_raise_by_bridge(rig), "the sculpt beside it")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the sculpt lands")
+	var ground: Dictionary = (entries.back().redo as Callable).get_bound_arguments()[0].ground
+	assert_true(ground.has("crossings"), "its record holds the bridges it reached")
+	var placed := rig.editor.crossings.place(
+		Crossing.Kind.PLANK, _world(rig, 46, 9), _world(rig, 46, 14)
+	)
+	assert_gt(placed, 0, "bridge C, upstream of B")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "C stands")
+	var standing := _crossing_rows(rig.doc)
+	assert_eq(standing.size(), 2, "two bridges")
+	var sculpt := entries.size() - 2
+	var bridge := entries.size() - 1
+	_step(rig, false)
+	_step(rig, false)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "both undos land")
+	assert_eq(rig.doc.crossings.size(), 1, "C is undone")
+	_step(rig, true)
+	assert_true(rig.editor.has_height_work(), "the sculpt's redo is landing")
+	_step(rig, true)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "both redos land")
+	assert_eq(_crossing_rows(rig.doc), standing, "both bridges stand, as before the undos")
+	assert_false(rig.history.can_redo(), "and the history has both redone")
+	# The peer gets every entry, then the steps in the order they ran (op_of reads a landed side,
+	# so the ops are built once everything has landed).
+	var sent: Array[Dictionary] = []
+	for entry in entries:
+		sent.append_array(LiveEditCodec.ops_of(entry, rig.editor, false))
+	for step: Array in [[bridge, true], [sculpt, true], [sculpt, false], [bridge, false]]:
+		sent.append_array(LiveEditCodec.ops_of(entries[step[0]], rig.editor, step[1]))
+	for op in sent:
+		assert_eq(queue.push(LiveEditCodec.encode(op)), "", "the peer reads each step")
+	assert_true(await TerraRig.settle(get_tree(), [rig, peer], queue), "the peer lands")
+	assert_eq(_crossing_rows(peer.doc), standing, "the peer's bridges are the host's")
+	assert_eq(peer.doc.heights, rig.doc.heights, "and its ground")
+
+
 ## A save mid-derive (settle_async, frames only) writes the document a save after
 ## finish_height_work() writes, byte for byte.
 func test_save_mid_derive_equals_a_settled_save() -> void:

@@ -64,6 +64,48 @@ func _raise(editor: AuthoringEditor, at: Vector3, seconds: float = 6.0) -> void:
 		editor.flush()
 
 
+## An undo or a redo stepped as AuthoringController steps it: behind the presses and the ground work
+## in flight (GroundPresses.defer), else at once.
+func _step(editor: AuthoringEditor, redo: bool) -> void:
+	var step := _history().redo if redo else _history().undo
+	if not editor.presses.defer(step):
+		step.call()
+
+
+## A sculpt under a boulder, then a second boulder placed in its cell; both undone, then both
+## redone quickly: the sculpt's redo is still landing when the placement's redo is stepped. The
+## landing puts back the prop cells the sculpt reached as they stood after it, so the placement's
+## redo waits behind it (GroundPresses.defer) and both boulders stand.
+func test_a_prop_redone_behind_a_landing_sculpt_redo_stands() -> void:
+	var editor := await _editor()
+	if editor == null:
+		return
+	var rule := editor.species_rule(BIOME, "boulder")
+	editor.place_prop(rule, Vector3(1, 0, 1), Vector3.UP)
+	editor.commit_prop_edit()
+	_raise(editor, Vector3.ZERO, 2.0)
+	assert_true(editor.end_stroke())
+	assert_true(await _settle(), "the stroke lands")
+	assert_false(editor.place_prop(rule, Vector3(3, 0, 2), Vector3.UP).is_empty(), "the second")
+	editor.commit_prop_edit()
+	var standing := editor.props.rows_by_asset()
+	_step(editor, false)
+	_step(editor, false)
+	assert_true(await _settle(), "both undos land")
+	_step(editor, true)
+	assert_true(editor.has_height_work(), "the sculpt's redo is landing")
+	_step(editor, true)
+	assert_true(await _settle(), "both redos land")
+	var asset: String = standing.keys()[0]
+	assert_eq(
+		(editor.props.rows_by_asset().get(asset, []) as Array).size(),
+		(standing[asset] as Array).size(),
+		"both boulders stand"
+	)
+	assert_eq(editor.props.rows_by_asset(), standing, "as before the undos")
+	assert_false(_history().can_redo(), "and the history has both redone")
+
+
 func test_a_sculpt_stroke_moves_plants_and_props_and_undoes_as_one() -> void:
 	var editor := await _editor()
 	if editor == null:
