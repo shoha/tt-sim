@@ -483,7 +483,7 @@ func test_the_first_strokes_card_shows_once_and_goes_for_good() -> void:
 	var card := AuthoringWelcome.new()
 	add_child_autofree(card)
 	assert_false(card.visible, "hidden until asked")
-	assert_true(card.show_once(), "shown to a newcomer")
+	assert_true(card.show_for(false), "shown to a newcomer")
 	assert_true(card.visible)
 	watch_signals(card)
 	card.dismiss()
@@ -491,7 +491,7 @@ func test_the_first_strokes_card_shows_once_and_goes_for_good() -> void:
 	assert_true(UiPreferences.load_authoring_welcome_done(), "remembered")
 	var again := AuthoringWelcome.new()
 	add_child_autofree(again)
-	assert_false(again.show_once(), "never shown again")
+	assert_false(again.show_for(false), "never shown again")
 	assert_false(again.visible)
 
 
@@ -507,7 +507,7 @@ func test_the_card_fades_and_never_moves_under_reduce_motion() -> void:
 	var card := AuthoringWelcome.new()
 	add_child_autofree(card)
 	var rest := card.position
-	card.show_once()
+	card.show_for(false)
 	await get_tree().create_timer(UiMotion.FADE_ONLY_S + 0.1).timeout
 	assert_almost_eq(card.modulate.a, 1.0, 0.01, "faded in within the fade-only time")
 	assert_eq(card.position, rest, "no travel")
@@ -517,7 +517,7 @@ func test_the_card_fades_and_never_moves_under_reduce_motion() -> void:
 func test_the_card_stays_clear_of_the_drawer_at_720p() -> void:
 	var card := AuthoringWelcome.new()
 	_host.add_child(card)
-	card.show_once()
+	card.show_for(false)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var rect := card.get_global_rect()

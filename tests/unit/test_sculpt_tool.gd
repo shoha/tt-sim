@@ -414,12 +414,12 @@ func test_the_sculpt_rail_item_is_disabled_with_a_reason_on_a_dressed_map() -> v
 	var buttons: Dictionary = rail.get("_buttons")
 	var item: Button = buttons[AuthoringPanel.TOOL_SCULPT]
 	assert_false(item.disabled, "available by default")
-	panel.set_sculpt_available(false)
+	panel.set_tool_available(AuthoringPanel.TOOL_SCULPT, false)
 	assert_true(item.disabled)
-	assert_eq(item.tooltip_text, AuthoringPanel.SCULPT_UNAVAILABLE_TOOLTIP, "says why")
-	panel.set_sculpt_available(true)
+	assert_eq(item.tooltip_text, SculptTool.UNAVAILABLE_TOOLTIP, "says why")
+	panel.set_tool_available(AuthoringPanel.TOOL_SCULPT, true)
 	assert_false(item.disabled)
-	assert_string_starts_with(item.tooltip_text, AuthoringPanel.SCULPT_TOOLTIP)
+	assert_string_starts_with(item.tooltip_text, SculptTool.LABEL)
 	assert_eq(item.tooltip_text, ToolRegistry.find(AuthoringPanel.TOOL_SCULPT).rail_tip())
 
 

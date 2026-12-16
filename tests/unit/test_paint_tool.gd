@@ -173,10 +173,10 @@ func test_paint_is_unavailable_on_a_dressed_map() -> void:
 	var rail: IconRail = panel.get("_rail")
 	var item: Button = (rail.get("_buttons") as Dictionary)[AuthoringPanel.TOOL_PAINT]
 	assert_false(item.disabled, "available by default")
-	panel.set_paint_available(false)
+	panel.set_tool_available(AuthoringPanel.TOOL_PAINT, false)
 	assert_true(item.disabled)
 	assert_eq(item.tooltip_text, AuthoringPanel.PAINT_UNAVAILABLE_TOOLTIP)
-	panel.set_paint_available(true)
+	panel.set_tool_available(AuthoringPanel.TOOL_PAINT, true)
 	assert_false(item.disabled)
 
 

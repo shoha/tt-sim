@@ -35,7 +35,7 @@ extends DrawerContainer
 ## per brush pane has the exact size and strength rows, values hidden like the Visuals
 ## drawer's. The active tool's rail item stays tinted while the drawer is closed. Sculpt and
 ## Paint are disabled, with a tooltip saying why, on a dressed Blender map
-## (set_sculpt_available, set_paint_available).
+## (set_tool_available).
 ##
 ## Water: the River and Pond tabs, then Ankle / Waist / Deep tiles with a hint line and
 ## the Width row; disabled, with a tooltip saying why, on a dressed Blender map
@@ -114,8 +114,6 @@ const ACTION_SAVE := AuthoringChrome.ACTION_SAVE
 const ACTION_LEAVE := AuthoringChrome.ACTION_LEAVE
 
 ## Rail tooltips of the tools a map can refuse, from their descriptors.
-const SCULPT_TOOLTIP := SculptTool.LABEL
-const SCULPT_UNAVAILABLE_TOOLTIP := SculptTool.UNAVAILABLE_TOOLTIP
 const PAINT_UNAVAILABLE_TOOLTIP := PaintTool.UNAVAILABLE_TOOLTIP
 const WATER_UNAVAILABLE_TOOLTIP := WaterTool.UNAVAILABLE_TOOLTIP
 ## Paint groups in pane order: palette surface role and caption. The ground leads (the map biome's
@@ -489,11 +487,6 @@ func set_paint_limits(full_reason: String, in_use: PackedStringArray) -> void:
 	_paint.set_limits(full_reason, in_use)
 
 
-## Enables Paint, or disables it with a tooltip saying why (a dressed Blender map).
-func set_paint_available(available: bool) -> void:
-	set_tool_available(TOOL_PAINT, available)
-
-
 ## The tile id of a Sculpt tile's operation ("sculpt_raise", ...; also its node name), or
 ## &"" for an operation without a tile.
 static func sculpt_tile_id(op: int) -> StringName:
@@ -509,12 +502,6 @@ static func sculpt_tile_op(id: StringName) -> int:
 		if sculpt_tile_id(int(tile.op)) == id:
 			return int(tile.op)
 	return -1
-
-
-## Enables Sculpt, or disables it with a tooltip saying why (a dressed Blender map, whose
-## ground is the GLB's own).
-func set_sculpt_available(available: bool) -> void:
-	set_tool_available(TOOL_SCULPT, available)
 
 
 ## The species of a biome the Place picker offers (PLACE_SIZE_CLASSES), in palette order.
@@ -636,6 +623,7 @@ func current_tab(rail_id: StringName) -> StringName:
 
 
 ## The hub's top tabs (SegmentedTabs), or null for a tool without tabs.
+## Read by tests: they press its tabs and read which strip shows.
 func hub_tabs(rail_id: StringName) -> SegmentedTabs:
 	return _hubs.tabs.get(rail_id)
 
@@ -768,6 +756,7 @@ func hide_put_down() -> void:
 
 
 ## True while the put-down notice is showing.
+## Read by tests.
 func is_put_down_shown() -> bool:
 	return _put_down != null and _put_down.visible
 
