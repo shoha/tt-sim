@@ -8,18 +8,9 @@ extends GutTest
 ## ground or water tool at all.
 
 var _rigs: Array[TerraRig] = []
-## TerraEditor.sectionless_edits_for_tests as the hook left it: these tests clear it to see the
-## game's refusal, and after_each puts it back.
-var _sectionless_edits := false
-
-
-func before_each() -> void:
-	_sectionless_edits = TerraEditor.sectionless_edits_for_tests
-	TerraEditor.sectionless_edits_for_tests = false
 
 
 func after_each() -> void:
-	TerraEditor.sectionless_edits_for_tests = _sectionless_edits
 	TerraCore.native_missing_for_tests = false
 	for rig in _rigs:
 		if is_instance_valid(rig.root):

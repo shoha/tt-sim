@@ -69,12 +69,6 @@ const CHECKED: Array[String] = ["H2", "WL", "CT", "falls", "walls", "water"]
 ## Longest finish_work() waits for a derive (microseconds) before it gives up and warns.
 const FINISH_TIMEOUT_USEC := 10000000
 
-## Tests only: true lets a map without a terrain section past refusal(). No ground or water tool
-## edits the document of such a map (on it they find no core and change nothing), so the flag only
-## lets a test reach the presses that read refusal() without a section. The GUT pre-run hook sets it
-## for every script; the refusal's own tests clear it. The game never sets it.
-static var sectionless_edits_for_tests := false
-
 ## Why the last refused route refused, or "".
 var last_refusal := ""
 ## The last peer check: {"ok": bool, "arrays": names that differ ("document" for the digest)}.
@@ -164,9 +158,7 @@ func refusal() -> String:
 	if e == null:
 		return ""
 	if e.document.terra == null:
-		if e.document.has_base_map or sectionless_edits_for_tests:
-			return ""
-		return NO_SECTION
+		return "" if e.document.has_base_map else NO_SECTION
 	return "" if session() != null else NO_CORE
 
 

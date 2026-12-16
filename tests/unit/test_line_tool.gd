@@ -328,9 +328,15 @@ func test_the_gesture_records_and_ends_at_the_pointer() -> void:
 
 ## Both brushes draw their line through one gesture: the chip reads "<label>  N <unit>" while it
 ## is drawn and the label at rest, Esc drops the line and the tool stays armed, and a release
-## under the minimum length makes nothing.
+## under the minimum length makes nothing. Pending without the native library: a river is drawn
+## only on a map with a terrain section.
 func test_both_line_tools_share_the_gesture() -> void:
-	var editor := _editor()
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var rig := await TerraRig.over(self, MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11))
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	var editor := rig.editor
 	var radius_was := BrushTool.session_radius
 	for tool_id: StringName in [WaterTool.ID, FireTool.ID]:
 		var brush := BrushTool.new()
@@ -359,6 +365,7 @@ func test_both_line_tools_share_the_gesture() -> void:
 		assert_false(gesture.drawing)
 		assert_eq(editor.history.undo_count(), count, "%s: a 1 m line makes nothing" % tool_id)
 	BrushTool.session_radius = radius_was
+	TerraRig.free_all([rig])
 
 
 ## Start a fire's Path is the third line tool: where trees catch its ribbon is the

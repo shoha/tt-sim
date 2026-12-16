@@ -253,7 +253,7 @@ func test_a_large_edit_offers_undo() -> void:
 
 
 func test_a_pick_arms_the_board_brush_and_esc_or_the_tile_puts_it_away() -> void:
-	await _play()
+	await _play(MAP_CELLS, true)
 	_events.pick(SculptTool.ID)
 	var brush := _game_map.get_brush_tool()
 	assert_not_null(brush, "the play brush is made")
@@ -440,7 +440,7 @@ func test_a_picked_tools_controls_stand_under_its_own_field() -> void:
 
 
 func test_a_preset_put_away_leaves_the_pane_as_fresh() -> void:
-	await _play()
+	await _play(MAP_CELLS, true)
 	var fresh := _shown(_pane)
 	_events.pick(EventPresets.TOPPLE)
 	assert_ne(_shown(_pane), fresh, "a picked preset shows its line and size")

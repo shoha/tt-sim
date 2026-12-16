@@ -5,23 +5,17 @@ extends GutTest
 ## reason as their tooltip, their keys pick nothing, Paint's Path tab is off with them, the Water
 ## hub stays open for Crossing while the map has water, and the map's note shows on every open
 ## (AuthoringWelcome.show_for) without stacking on the first-strokes card. A map with a section
-## keeps every tool. These tests clear TerraEditor.sectionless_edits_for_tests, so they see what a
-## player gets.
+## keeps every tool.
 
 const TEMP_SETTINGS := "user://test_old_map_tools_settings.cfg"
 const GROUND_TOOLS: Array[StringName] = [&"sculpt", &"paint", &"water"]
 
-var _sectionless_edits := false
-
 
 func before_each() -> void:
-	_sectionless_edits = TerraEditor.sectionless_edits_for_tests
-	TerraEditor.sectionless_edits_for_tests = false
 	UiPreferences.settings_path = TEMP_SETTINGS
 
 
 func after_each() -> void:
-	TerraEditor.sectionless_edits_for_tests = _sectionless_edits
 	UiPreferences.settings_path = Paths.SETTINGS_PATH
 	if FileAccess.file_exists(TEMP_SETTINGS):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SETTINGS))

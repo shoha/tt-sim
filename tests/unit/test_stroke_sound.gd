@@ -8,6 +8,11 @@ const FAMILIES: Array[StringName] = [&"plant", &"prop", &"water", &"paint", &"sc
 const MOMENTS: Array[String] = ["start", "tick", "settle"]
 
 var _heard: Array[StringName] = []
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
 
 
 func _recording_sound() -> StrokeSound:
@@ -27,6 +32,15 @@ func _editor() -> AuthoringEditor:
 		root.add_child(props)
 	add_child_autofree(root)
 	return AuthoringEditor.create(doc, root, AuthoringHistory.new())
+
+
+## The same map with a terrain section, loaded and settled, which a river's line needs: its editor.
+func _section_editor() -> AuthoringEditor:
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11)
+	var rig := await TerraRig.over(self, doc)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the load settles")
+	return rig.editor
 
 
 ## A press at `at` whose ground point is known, as BrushTool's next frame starts it.
@@ -118,10 +132,13 @@ func test_fire_and_unknown_tools_are_silent() -> void:
 
 ## A gesture a mode takes itself (BrushMode.took_press) is heard as a stroke is: a Place press
 ## that places a prop knocks once (a tap), one that places nothing (no species picked) is
-## silent, and a river's line starts, ticks by distance and settles on its release. The sound
-## once began only for dab strokes, so Place, Bridge and River were silent in the game.
+## silent, and a river's line starts, ticks by distance and settles on its release. Pending without
+## the native library: a river is drawn only on a map with a terrain section.
 func test_gestures_a_mode_takes_itself_are_heard() -> void:
-	var editor := _editor()
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var editor := await _section_editor()
 	var radius_was := BrushTool.session_radius
 	var brush := BrushTool.new()
 	add_child_autofree(brush)

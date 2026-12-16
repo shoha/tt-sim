@@ -44,8 +44,7 @@
 - Sculpt, Paint, Path, Water, a village's paving and a wall's pad have one route, the core's: they
   write no height or surface array of the document themselves. The remaining document writers
   (`HeightStroke`, `SurfaceStroke`) are unreachable from a tool press and stay until they are
-  removed; the live-edit codec's "height" and "surface" ops have no producer left. A test that
-  edits a map without a section sets `TerraEditor.sectionless_edits_for_tests`; tests that need
+  removed; the live-edit codec's "height" and "surface" ops have no producer left. Tests that need
   the ground tools build their map with `TerraRig.over` (a flat document given a section).
 - New map needs the core: the New map card refuses Generate with `NewMapCard.NO_CORE` while the
   library is missing. Every new map and the biome designer's proving ground are built on
@@ -57,7 +56,6 @@
 | Name | Default | Set by | Other side |
 |---|---|---|---|
 | `TerraCore.native_missing_for_tests` (test seam) | false; production never sets it | a test that simulates a missing native library, restored by that test | `native_available()` is false: the no-session fallback above, and no new map |
-| `TerraEditor.sectionless_edits_for_tests` | false in the game; true in every GUT script (`tests/gut_pre_run.gd`) | the GUT pre-run hook; `test_terra_editor.gd` and `test_old_map_tools.gd` clear it | a map without a section takes the document-editing routes, so their tests run while that code exists; it goes with that code |
 | `AuthoringEditor.create(..., spread_presses)` (sets `TerraWaterLive.on`, `defer`, `TerraWaterTools.use_worker`, `TerraSculpt.defer_end`) | true from `AuthoringController` | the caller | the release route, all work in the release frame |
 
 **Not current:** the opening paragraphs below ("Phase 1 lands the core beside today's path";
