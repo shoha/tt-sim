@@ -14,8 +14,6 @@ extends RefCounted
 ##   mood `to` and hold the change at `at` (0 to 1) of the way, for a capture of the mix.
 ## - `settle`: end a change held part way by `fade`, the backdrop at rest in the mood it was
 ##   changing to (a held change otherwise stays held through every later select of that map).
-## - `drift` (`held`): PaintedBackdrop.hold_drift, as Reduce motion calls it (the gradient does
-##   not move, so the captures either side show the same sky).
 ## - `empty`: the title over an empty library.
 ## - `restore`: the title's grid reads the real library again, the newest map selected.
 ## - `report`: log the backdrop's mood, its map and how far its change has run.
@@ -52,9 +50,6 @@ static func run(base: Node, step: Dictionary) -> String:
 			return _select(title, String(step.get("mood", "")))
 		"fade":
 			return _fade(title, step)
-		"drift":
-			title.backdrop.hold_drift(bool(step.get("held", false)))
-			return "drift %s" % ("held" if step.get("held", false) else "free")
 		"empty":
 			return _provide(title, func() -> Array[Dictionary]: return [])
 		"restore":

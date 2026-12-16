@@ -1,6 +1,6 @@
 class_name PainterTreeSettle
 extends RefCounted
-## The painted trees' eased changes (docs/systems/painter.md "Trees settle"):
+## The painted trees' eased changes (docs/systems/painter.md "Map"):
 ## no tree swaps, appears or vanishes in one frame. Each tree's row in the tree
 ## table carries one stamp (texel 7 w, PainterTrees.WATER_TEXEL) that the shaders' live_tree_keep
 ## reads on the trees' own clock (the materials' water_clock, set each frame while a stamp stands, 0

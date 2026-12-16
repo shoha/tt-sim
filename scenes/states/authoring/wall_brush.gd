@@ -301,7 +301,8 @@ func reset() -> void:
 ## Starts a side, or with Ctrl erases the wall under the press (a miss says why).
 func press(brush: BrushTool) -> bool:
 	if not brush.editor.terra.begin_wall_edit():
-		# The terrain core's refusal (an older map, no native library, or not yet routed).
+		# The terrain core's refusal: the map has a terrain section but no core session runs, since
+		# the native library is not built (TerraEditor.NO_CORE).
 		brush.refused.emit(brush.editor.terra.last_refusal)
 		return false
 	if not brush.press_ctrl:

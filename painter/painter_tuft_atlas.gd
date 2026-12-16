@@ -4,7 +4,7 @@ extends RefCounted
 ## The painted grass tuft's dab layouts, drawn once into a texture array.
 ##
 ## A wide grass tuft's card is cut not by its texture's blades but by four round dabs laid as a
-## mound (painter_selector's tuft_dab reads it; docs/systems/painter.md "Tufts"). Laying and
+## mound (painter_selector's tuft_dab reads it; docs/systems/painter.md "Map"). Laying and
 ## testing the dabs per fragment, from flat per-card varyings, in vector arithmetic would cost the
 ## shader 0.10 to 0.12 ms more at the village's home view even with the test skipped at run time
 ## (the code's presence alone), and the varyings another 0.05 in winter. So the layouts are drawn

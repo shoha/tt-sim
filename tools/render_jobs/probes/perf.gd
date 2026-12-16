@@ -21,9 +21,9 @@ extends RefCounted
 ##   ground_std {on}       draw every terrain chunk with a StandardMaterial3D made from the
 ##                         ground material's own textures (on), or the ground shader (off)
 ##   broad {on}            ground shader with (on) or without (off) the broad edge call
-##   layers {mode}         biome ground state: "0" (layer count forced 0), "1" (whole map one
-##                         forest layer), "4" (four surfaces in quadrants), "mix" (four
-##                         surfaces in 1 m checker at half density)
+##   layers {mode}         biome ground state: "0" (the four biomes listed, no cell
+##                         assigned), "1" (whole map one forest layer), "4" (four surfaces in
+##                         quadrants), "mix" (four surfaces in 1 m checker at half density)
 ##   skirt {visible}       terrain skirt visibility
 
 const SAMPLER := "PerfSampler"
@@ -565,15 +565,10 @@ static func _layers(base: Node, mode: String) -> String:
 		if not ids.has(id) and (mode != "1" or id == FOREST):
 			ids.append(id)
 	doc.biome_ids = ids
-	var forced := -1
-	if mode == "0":
-		forced = 0
-	elif mode == "1":
+	if mode == "1":
 		slots.fill(ids.find(FOREST) + 1)
 		density.fill(255)
-		forced = 1
-	else:
-		forced = 4
+	elif mode != "0":
 		for z in doc.samples_z():
 			for x in doc.samples_x():
 				var w := doc.sample_to_world(Vector2(x, z))
@@ -588,8 +583,6 @@ static func _layers(base: Node, mode: String) -> String:
 	doc.biome_slots = slots
 	doc.biome_density = density
 	terrain.update_ground_region(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
-	if forced == 0:
-		mat.set_shader_parameter("layer_ground_mask", 0)
 	return (
 		"layers %s: ground layers %s, layer_count %s"
 		% [mode, str(terrain.ground_layers()), str(mat.get_shader_parameter("layer_count"))]

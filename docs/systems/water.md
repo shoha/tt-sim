@@ -763,8 +763,8 @@ wrap fires). On wide water (half-width over about 1.6 m, from one inward tap of 
 the sand meets the water on a crisp waterline (`BODY_EDGE_M`), then one flat light turquoise shallow
 band (`BODY_RIM_M` 0.1 m plus up to 0.3 m of noise, alpha `BODY_RIM_ALPHA`), then one step into the
 mid and deep blue body. Narrow streams and fords keep their depth bands, the bed (`p_bed`) under a
-light glaze at the waterline. The ground's wet band beside the water is a warm umber
-([painter.md](painter.md) "The wet band"). `DBG_BODY` (a compile-time define) shows what the body
+light glaze at the waterline. The ground's wet band beside the water is a warm umber.
+`DBG_BODY` (a compile-time define) shows what the body
 reads. A far-bank reflection band was tried (the bank's height from the depth buffer, its color from
 the screen) and dropped: it showed on no shore of the test maps and cost a screen copy.
 

@@ -594,8 +594,8 @@ until the UI's painterly side is revisited; the painted sun, clouds, hills and p
   turns the same way round, `hue_route`). A change part way through a fade starts from what is
   on screen. The first look a backdrop shows comes at once. `last_mood` and `last_key` carry
   the light to the next backdrop (`show_last`), so the room opens in the title's light and a
-  map load in whatever was last shown. Nothing moves at rest; `fit_around`, `refit` and
-  `hold_drift` remain for their callers and do nothing.
+  map load in whatever was last shown. Nothing moves at rest; `fit_around` and
+  `refit` remain for their callers and do nothing.
 - **Words on the backdrop.** Soft words (captions, the soft text role) go on paper; only ink
   stands on the sky. On the title the wordmark (the version a `SkyCaption` beside it), the
   labeled tools (`SkyButton`) and the section headings ("Your maps", "Bundled with TTSim", in
