@@ -369,6 +369,15 @@ class BakedPoses:
 # in its offset). Rises reached 3-5 cm and the QA tool's counts went both ways (authored punch show-through
 # 149 -> 76, robe at rest 389 -> 480, pokes up in most rows): the Python bank's frames are not the runtime's
 # corrected clips, and cloth fitted to them puffs out. Dropped; enclosure keeps the bank (PoseBank).
+# Tried again 2026-12-16 on the runtime's own poses (BakedPoses, all seven families x 7 clips x 2 samples;
+# the posed deficit mapped back through the skinning exactly, (M fr)^-1 d): the bank was not the whole cause.
+# QA summed over the four test bases, against the bake used for enclosure alone: pokes 1383 -> 11499 and
+# show-through 10766 -> 27861; a conflict-aware form (rest counted as a pose, a vertex asked to move both
+# ways left alone, a step sinking the cloth at rest not taken) 5383 and 16065, figure poses over budget
+# 5 -> 21. Hulking's robe sleeves did improve (through 201 -> 150 casting). Most new pokes sit on the upper
+# arms, at rest too: one offset per vertex cannot clear a raised arm without the sleeve's inner side sinking
+# into the torso when it hangs. Pose-dependent clearance needs a pose-dependent shape (a corrective blended
+# by joint angle at runtime, pose space deformation), not a static rise. Commit 00093bd3 has the pass.
 
 
 def visibility_all(surfaces, Fb, blockers) -> np.ndarray:
@@ -578,91 +587,6 @@ def self_crossings(P, F) -> list:
     for a, b in t.overlap(t):
         if a < b and not (set(F[a].tolist()) & set(F[b].tolist())):
             out.append((a, b))
-    return out
-
-
-POSE_ROUNDS = 3
-
-
-def _pose_clearance(tri, bary, off, corr, W, Fb, families, poses, L, deficits, log=print) -> dict:
-    """Each family's corrective raised until the cloth clears the skin in that family's baked poses too
-    (BakedPoses: the runtime's clips, the correction layer included). A posed deficit maps back exactly:
-    skinning is linear in a bound point's offset, so a frame offset change x moves the posed point by
-    M fr x (M the vertex's weighted bone rotations, fr its triangle's rest frame). Per round, every pose of
-    the family is measured and each vertex takes its largest demand, spread like the rest correctives
-    (BUMP_RINGS). `corr`: family -> corrective (updated copies returned). `deficits(P, V)`: the move per
-    garment vertex clearing it on body V."""
-    out = {f: c.copy() for f, c in corr.items()}
-    moved = {}
-    for fam, Vf in families.items():
-        items = [it for it in poses.items if it[0] == fam]
-        if not items:
-            continue
-        c = out.get(fam, np.zeros_like(off))
-        fr = cd.tri_frames(Vf, Fb)[tri]
-        start = c.copy()
-        aware = os.environ.get('POSE_CLEARANCE', '1') == '2'
-        for _ in range(POSE_ROUNDS):
-            need = np.zeros_like(off)
-            asks = []
-            if aware:
-                # the rest pose is one of the poses: a move a pose asks for must not sink the cloth at rest
-                d = deficits(_evaluate(Vf, Fb, tri, bary, off + c), Vf)
-                held = np.linalg.norm(d, axis=1) > 0
-                x = np.zeros_like(off)
-                x[held] = np.linalg.solve(fr[held], d[held][:, :, None])[:, :, 0]
-                asks.append(x)
-                need = x.copy()
-            for it in items:
-                d = deficits(poses.bound(it, tri, bary, off + c, W), poses.body(it))
-                held = np.linalg.norm(d, axis=1) > 0
-                if not held.any():
-                    continue
-                M = np.einsum('nb,bij->nij', W[held], it[2])
-                x = np.linalg.solve(M @ fr[held], d[held][:, :, None])[:, :, 0]
-                if aware:
-                    full = np.zeros_like(off)
-                    full[held] = x
-                    asks.append(full)
-                bigger = np.linalg.norm(x, axis=1) > np.linalg.norm(need[held], axis=1)
-                idx = np.nonzero(held)[0][bigger]
-                need[idx] = x[bigger]
-            if aware and asks:
-                # poses that ask for opposite moves (a sleeve's inner side: out of the arm raised, out of the
-                # torso lowered) cannot both be met by one offset: leave such a vertex as it is
-                A = np.stack(asks)
-                against = (np.einsum('pna,na->pn', A, need) < 0).any(0)
-                need[against] = 0
-            held = (np.linalg.norm(need, axis=1) > 0)[:, None]
-            if not held.any():
-                break
-            sm = need
-            for _ in range(BUMP_RINGS):
-                sm = np.where(held, need, L(sm))
-            if aware:
-                # a step that sinks cloth at rest where it was clear is not taken there
-                was = np.linalg.norm(deficits(_evaluate(Vf, Fb, tri, bary, off + c), Vf), axis=1) > 0
-                now = np.linalg.norm(deficits(_evaluate(Vf, Fb, tri, bary, off + c + sm), Vf), axis=1) > 0
-                sm[now & ~was] = 0
-            c = c + sm
-        rise = np.linalg.norm(np.einsum('nab,nb->na', fr, c - start), axis=1)
-        if os.environ.get('POSE_DEBUG'):
-            Pr = _evaluate(Vf, Fb, tri, bary, off)
-            for name, m in (('arms |x|>.25', np.abs(Pr[:, 0]) > 0.25),
-                            ('torso', (np.abs(Pr[:, 0]) <= 0.25) & (Pr[:, 1] > 0.95)),
-                            ('skirt', (np.abs(Pr[:, 0]) <= 0.25) & (Pr[:, 1] <= 0.95))):
-                if m.any():
-                    log(f'    {fam} {name}: {int(m.sum())} vertices, rise cm p50 {np.median(rise[m]) * 100:.1f} '
-                        f'p90 {np.percentile(rise[m], 90) * 100:.1f} max {rise[m].max() * 100:.1f}')
-            per = {}
-            for it in items:
-                d = deficits(poses.bound(it, tri, bary, off + start, W), poses.body(it))
-                per[it[1]] = int((np.linalg.norm(d, axis=1) > 0).sum())
-            log(f'    {fam} vertices short per pose before the pass: {per}')
-        if rise.max() > 0:
-            out[fam] = c
-            moved[fam] = (int((rise > 0.001).sum()), round(float(rise.max()) * 100, 1))
-    log(f'  pose clearance (baked poses): family -> (vertices moved over 1 mm, largest move cm) {moved}')
     return out
 
 
@@ -987,11 +911,6 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
     W = _draped(W, Pn, Fg, base, report)
     bi = np.argsort(-W, 1)[:, :4]
     bw = np.take_along_axis(W, bi, 1)
-    if isinstance(poses, BakedPoses) and os.environ.get('POSE_CLEARANCE', '1') != '0':
-        corr = _pose_clearance(
-            bd.tri, bd.bary, off, corr, dense(bi, bw / bw.sum(1, keepdims=True), len(base.drv.bones)), Fb,
-            families, poses, L,
-            lambda Pp, Vp: _deficits(Pp, Fg, Vp, Fb, cmin, hidden_face=hid_f, hidden_vert=hid_v), log)
     vis = visibility_all(families, Fb, {
         f: (_evaluate(Vf, Fb, bd.tri, bd.bary, off + corr[f] if f in corr else off), Fg)
         for f, Vf in families.items()})

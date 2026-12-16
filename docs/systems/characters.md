@@ -341,6 +341,38 @@ robe's pokes summed over the poses 352 -> 181 cm2, the viking's 167 -> 51. The b
 same way it was set: the worst figure on the scripted base, Toy punching in the robe at 49 cm2, renders
 clean from four sides, so the poke budget is 60 (was 90).
 
+**Cloth folded into the body, and poses baked by Godot (2026-12-16).** Hulking's robe showed
+forearm skin through its sleeves (263 cm2 at rest on the edited base file). The converter's
+evaluated robe matches the runtime's to a median of 0 and a p90 of 0.15 cm, so the cause was not
+the pose bank. The sleeve there is pinched into a fold that dents the forearm. The fold's near wall
+faces into the arm, and the chord rule counted only cloth facing out. `convert.chord_hits` now also
+counts cloth met inside the body whichever way it faces (beyond the body, cloth facing in is a thin
+part's far sleeve). Summed over the four test bases, against main:
+
+| Base | Through (cm2) | Pokes (cm2) | Figure poses over budget |
+|---|---|---|---|
+| edited file | 4183 -> 3117 | 408 -> 225 | 7 -> 2 |
+| fingers | 2543 -> 2408 | 293 -> 361 | 2 -> 1 |
+| tight | 2672 -> 2556 | 241 -> 320 | 0 -> 1 (Toy viking punching, poke 75) |
+| scripted | 2662 -> 2687 | 339 -> 445 | 1 -> 1 |
+
+Hulking's robe at rest went from 263 to 93 cm2. Poses now come from the runtime. The posing that
+QA did on its own moved into `DriverSliceFigure.bone_pose`, and a test pins it to the drawn
+skeleton. `tools/pose_bake.gd` holds every family's skeleton in every exported clip, the correction
+layer included. An export with `POSE_BAKE=<json>` hides skin on those poses (`BakedPoses`) in place
+of the Python bank, and refuses a bake whose rest skeleton or base is not its own. The bake depends
+on the base and clips only: export, bake from that export, export again. With it, holes on the
+tight base fell from 64 to 33 cm2, and everything else moved by a few cm2. It is opt-in until the
+export runs the bake itself.
+
+A pose clearance pass on the baked poses was tried and dropped. It raised each family's corrective
+until the cloth cleared its poses, mapped back through the skinning exactly. Summed over the bases,
+it took pokes from 1383 to 11499 cm2, and a conflict-aware form still to 5383. Most new pokes sit on
+the upper arms, at rest too: one offset per vertex cannot clear a raised arm without the sleeve
+sinking into the torso when the arm hangs. Pose-dependent clearance needs a pose-dependent shape: a
+corrective blended by joint angle at runtime, as in pose space deformation. The full numbers are in
+`garment_convert.py`, and the pass is in commit `00093bd3`.
+
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
 as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)
@@ -417,6 +449,8 @@ lag a thick arm: a weighting question, not a clearance one.
 - `test_driver_slice.gd` `test_base_bound_to_the_visible_body_draws_where_the_body_is`: the test
   base's body re-expressed as a base file's (bound to the visible body, `n_vis` 0) is drawn where
   the scripted base draws it on Hulking, with the same bones.
+- `test_driver_slice.gd` `test_bone_pose_is_the_drawn_pose`: the pose QA and the pose bake read
+  (`DriverSliceFigure.bone_pose`) is the Skeleton3D's when the AnimationPlayer holds the clip.
 - `base_mesh.py -- check`: the base contract; the export runs it and stops on an error.
 - `tools/driver_slice_qa.gd`: the garment QA, run by the build on every export.
 - `tools/garment_preview.gd` with `shot=<png>`: a smoke test of the live loop (`live.py --shot ...`);
@@ -445,3 +479,6 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
 - 2026-12-16: the cuff's flare traced to `push_over` moving whole faces, and fixed by splitting the
   faces skin shows through first (not a skirt's draped cloth); QA's poke measured by area under
   the surface, budget 90 -> 60.
+- 2026-12-16: cloth folded into the body counts as a chord (Hulking's sleeves); poses baked by
+  Godot for the converter (`tools/pose_bake.gd`, opt-in); a static pose clearance pass tried and
+  dropped.
