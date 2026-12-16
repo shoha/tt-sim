@@ -582,12 +582,6 @@ func initialize(
 		sun_pane.set_aim_pressed(false)
 
 
-## Apply new environment state from outside and refresh the Sky and Color panes without
-## re-broadcasting.
-func apply_environment_state(preset: String, overrides: Dictionary) -> void:
-	_env_model.load_from(preset, overrides, _env_model.map_defaults)
-
-
 ## Everything the drawer currently shows, as one independent LevelVisualState: the initialized
 ## state (what a pane not made yet would show), the environment model the Sky and Color panes
 ## edit, then each pane made so far.

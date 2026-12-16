@@ -473,6 +473,7 @@ func handle_pan_mouse_motion(event: InputEventMouseMotion) -> bool:
 
 
 ## Adjust the target zoom by a raw delta, clamped to the active view's zoom range.
+## Read by tests: they set a zoom before checking pan, pitch and rest behaviour.
 func adjust_zoom(delta: float) -> void:
 	_active.zoom_by(delta)
 

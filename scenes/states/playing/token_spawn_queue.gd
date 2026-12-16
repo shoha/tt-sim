@@ -88,13 +88,8 @@ static func pop_in_beat_count(total: int) -> int:
 	return _beat_of(total - 1) + 1 if total > 0 else 0
 
 
-## The tokens of doubling beat `beat` (0-based) as [first index, count]: beat 0 is token 0,
-## beat 1 tokens 1 and 2, beat 2 tokens 3 to 6, and so on, cut at `total`.
-static func pop_in_batch(beat: int, total: int) -> Vector2i:
-	var first := (1 << beat) - 1
-	return Vector2i(first, clampi(mini((1 << beat), total - first), 0, total))
-
-
+## The doubling beat (0-based) of token `index`: beat 0 is token 0, beat 1 tokens 1 and 2,
+## beat 2 tokens 3 to 6, and so on.
 static func _beat_of(index: int) -> int:
 	var beat := 0
 	var n := index + 1

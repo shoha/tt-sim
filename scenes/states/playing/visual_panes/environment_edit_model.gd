@@ -5,7 +5,7 @@ extends RefCounted
 ## preset name, user overrides and the map's extracted defaults. The Sky and
 ## Color panes both edit it. Every user edit emits [signal changed], which the
 ## panel relays as environment_changed; [signal reloaded] fires for silent
-## loads (initialize, apply_environment_state) so panes resync their controls
+## loads (the panel's initialize) so panes resync their controls
 ## without the panel re-broadcasting anything.
 
 signal changed(preset: String, overrides: Dictionary)

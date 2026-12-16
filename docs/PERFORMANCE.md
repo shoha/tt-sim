@@ -8480,7 +8480,7 @@ pattern applied to the autoloads), which is boot work, not splash work.
 
 Board perf-popin-cap: the user kept the 1.5 s cap and asked, "maybe an exponential pop-in? like 1,
 then the next 2, then 4, then 8, etc?". `TokenSpawnQueue.pop_in_doubling` (default true) pops a
-load's tokens in beats of 1, 2, 4, 8, ... tokens in placement order (`pop_in_batch`), a beat every
+load's tokens in beats of 1, 2, 4, 8, ... tokens in placement order (`_beat_of`), a beat every
 `POP_IN_BEAT_S` = 0.2 s, squeezed to fit `POP_IN_SPAN_S` = 1.5 s from first beat to last
 (`pop_in_delay`: 10 tokens 4 beats, last 0.6 s; 100 tokens 7 beats, 1.2 s; 500 tokens 9 beats at
 0.1875 s, 1.5 s). Two changes make the beats visible. (1) The loader builds every token held at

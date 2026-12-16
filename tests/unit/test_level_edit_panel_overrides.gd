@@ -107,14 +107,6 @@ func test_clear_overrides_button_state_follows_overrides() -> void:
 	assert_true(_panel.sky_pane._clear_button.disabled)
 
 
-func test_apply_environment_state_resyncs_without_broadcasting() -> void:
-	watch_signals(_panel)
-	_panel.apply_environment_state("cave", {"fog_density": 0.05})
-	assert_eq(_panel._env_model.preset, "cave")
-	assert_true(_panel.sky_pane._fog_row.overridden)
-	assert_signal_not_emitted(_panel, "environment_changed")
-
-
 func test_single_override_edit_broadcasts_environment_changed_once() -> void:
 	watch_signals(_panel)
 	_panel.sky_pane._on_override_value(2.0, "ambient_light_energy")
