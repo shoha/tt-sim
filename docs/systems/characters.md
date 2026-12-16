@@ -324,8 +324,15 @@ tool, not kept; the method is all it took. What came out:
 
     The robe's added pokes are not skin: they are robe vertices under the boots it is worn over
     (calves and feet, even at rest on Neutral). The same distance rule in `lift_over` (the
-    robe's rise over the boots) does not help: 8 -> 11 over budget. Why the denser robe sinks
-    into the denser boots is not traced.
+    robe's rise over the boots) does not help: 8 -> 11 over budget.
+
+    Traced on Stout in the robe (scripted base): about 20 robe points sink under the boots both
+    before and after. QA weighs each by a third of its faces' area, and the denser robe's sunk
+    points sit at the ends of the source's long panels: edges to 23 cm posed, 60-65 cm2 a point
+    against about 5. The source robe has 900 edges over 12 cm (to 19 cm), which `decimate_iso`
+    never splits. Splitting every edge over its cap first (to 12 of them over 8 cm, the robe
+    10513 triangles) is worse: over budget 8 -> 15 over the four bases, robe holes about four
+    times, Stout punching on the close-set base poke 432.
 
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
