@@ -108,11 +108,11 @@ A `Structure` is `recipe + footprint (3..24 points) + seed + params + style`, at
 ids 1..255 (`map_document.gd:129`, `structures.md` "Data"). Smallest default size in core: 3.2 m on a side.
 
 - **Legal ground.** No sampled point wet, slope at most 0.445, inside the map, 0.4 m clear of other
-  structures (`StructurePlacement.lot_problem`, `utils/structure_placement.gd:237`); `nearest_legal`
+  structures (`StructurePlacement.lot_problem`, `utils/structure/structure_placement.gd:237`); `nearest_legal`
   slides the ghost to the closest legal spot within 7 m (`REACH_M`, :36).
 - **The plan rules refuse small things.** `ProcgenPlan.problems` demands sides of at least 0.5 m and an area
   of at least 2 m2 (`procgen/core/procgen_plan.gd:16-19`), so a 1.2 m well cannot be a `Structure`.
-- **Yard dressing.** `StructureDressing` (`utils/structure_dressing.gd`, probe B, 2026-10-28) draws, per
+- **Yard dressing.** `StructureDressing` (`utils/structure/structure_dressing.gd`, probe B, 2026-10-28) draws, per
   building and derived from its record (nothing stored, `StructurePaint.mix(seed, id)` stream): a worn-earth
   skirt and a swaying door path (alpha mesh draped on the terrain), and at most `MAX_CLUSTERS` = 11 prop
   blobs by family (cottage: flower shrubs, stepping stones, tufts, a woodpile half the time; townhouse: paved
@@ -122,7 +122,7 @@ ids 1..255 (`map_document.gd:129`, `structures.md` "Data"). Smallest default siz
   in it knows about the street, a neighbor's door, a plaza or a village.
 - **Ornaments** (`StructureOrnaments`, nine kinds: ivy, corner turret, buttresses, rose window, weathervane,
   hanging sign, flower boxes, awning, banners) are stored as two reserved `params` entries, `ornaments` (a
-  bit mask) and `ivy_amount` (`utils/structure_ornaments.gd:22-25`; `structures.md` "Ornaments"). "Surprise
+  bit mask) and `ivy_amount` (`utils/structure/structure_ornaments.gd:22-25`; `structures.md` "Ornaments"). "Surprise
   me" picks two or three by theme. Jewel colors come from the structure's seed (`PAINT`, :86).
 - **Decor plants.** Ivy and window planters are plantgen assets mounted on procgen **anchors**
   (`StructureDecor`, `structures.md` "Decor plants"): baked into ONE node per structure, capped at
@@ -152,7 +152,7 @@ ids 1..255 (`map_document.gd:129`, `structures.md` "Data"). Smallest default siz
 ### 1.5 Scatter, clearance, plants
 
 The scatter (biome rules) clears under structures with strips along the front edge,
-`StructureGeometry.clearance_crossings` (`utils/structure_geometry.gd:419`, `CLEAR_STRIP_M` 0.75,
+`StructureGeometry.clearance_crossings` (`utils/structure/structure_geometry.gd:419`, `CLEAR_STRIP_M` 0.75,
 `CLEAR_MAX_STRIPS` 12, `CLEAR_TRIM_M` 0.55). The Place tool sets "a hero tree, rock or log" and the live
 edit kind `props` (`utils/live_edit_codec.gd:57, 93`) carries those. **Naming warning:** tt-sim already uses
 "props" for those hero scatter objects, so the new layer must not be called `props` in tt-sim code or in

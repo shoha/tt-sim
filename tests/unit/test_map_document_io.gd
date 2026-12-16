@@ -1,6 +1,6 @@
 extends GutTest
 
-## MapDocumentIO (utils/map_document_io.gd) at the file level: the map.ttmap round trip,
+## MapDocumentIO (utils/map/map_document_io.gd) at the file level: the map.ttmap round trip,
 ## atomic writes, serialize() refusals and the ZIP central-directory size guard. Entry
 ## validation is in test_map_document_validation.gd. Everything under DIR is removed in
 ## after_all.

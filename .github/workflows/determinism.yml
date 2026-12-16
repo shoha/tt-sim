@@ -46,8 +46,8 @@ on:
     paths:
       - "procgen"
       - "libraries/core/structures/**"
-      - "utils/structure_*.gd"
-      - "utils/map_structure_io.gd"
+      - "utils/structure/*.gd"
+      - "utils/map/map_structure_io.gd"
       - "resources/structure*.gd"
       - "tests/fixtures/structure_digests.txt"
       - "tools/determinism_report.gd"

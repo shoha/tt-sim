@@ -64,31 +64,31 @@ drawer, Water; "Brushes and gestures").
 |------|-------|------|
 | `resources/water_body.gd` | `WaterBody` | One body: stable id, kind (river or pond), depth class, `level_m`; a river's control line, half-widths and speed |
 | `resources/map_document.gd` | `MapDocument` | `water_bodies`, `pond_mask`, `water_flow` / `water_flow_size`, `water_dressing` (a derived cache), `next_water_id()` |
-| `utils/map_water_io.gd` | `MapWaterIO` | Writes and validates the water entries for `MapDocumentIO` |
-| `utils/water_geometry.gd` | `WaterGeometry` | Pure: smoothed courses, areas, levels, wet samples, `nearest_field`, `river_courses` |
-| `utils/water_flow_baker.gd` | `WaterFlowBaker` | The flow map bake |
-| `utils/water_mesh_builder.gd` | `WaterMeshBuilder` | Pure: the merged surface mesh, `sample_owners`, cascades, zone tiles, `snapshot` |
+| `utils/map/map_water_io.gd` | `MapWaterIO` | Writes and validates the water entries for `MapDocumentIO` |
+| `utils/water/water_geometry.gd` | `WaterGeometry` | Pure: smoothed courses, areas, levels, wet samples, `nearest_field`, `river_courses` |
+| `utils/water/water_flow_baker.gd` | `WaterFlowBaker` | The flow map bake |
+| `utils/water/water_mesh_builder.gd` | `WaterMeshBuilder` | Pure: the merged surface mesh, `sample_owners`, cascades, zone tiles, `snapshot` |
 | `scenes/terrain/authored_water.gd` | `AuthoredWater` | The node under the map root: mesh, surface bodies, zones, `refresh_map()`, the shared fall material |
-| `utils/water_field.gd` | `WaterField` | One water height per sample derived from the document's bodies ([water_field.md](water_field.md)) |
+| `utils/water/water_field.gd` | `WaterField` | One water height per sample derived from the document's bodies ([water_field.md](water_field.md)) |
 | `painter/painter_water_field.gd` | `PainterWaterField` | The Painted look's water surface: one field drawn as one mesh, from a `WaterField` or the derive's `TerraWaterField` ([painter_log.md](../history/painter_log.md) "Water") |
 | `scenes/terrain/water_grid.gd` | `WaterGrid` | A live Water stroke's water, drawn from the derive's tiles while the painted field catches up |
 | `utils/terraform/terra_water_bodies.gd` | `TerraWaterBodies` | The water to play on (collision and zones) from the derive's water level, on a terrain-section map |
-| `utils/water_ports.gd` | `WaterPorts` | Pure: a stroke end's snap or flag near other water, the river and pond graph, the document's hydrology audit, the dig-aware re-fit |
-| `utils/water_surface.gd` | `WaterSurface` | Water as ground: its collision layer, `landing_y`, `floats_at`, `is_submerged`, `surface_below` |
+| `utils/water/water_ports.gd` | `WaterPorts` | Pure: a stroke end's snap or flag near other water, the river and pond graph, the document's hydrology audit, the dig-aware re-fit |
+| `utils/water/water_surface.gd` | `WaterSurface` | Water as ground: its collision layer, `landing_y`, `floats_at`, `is_submerged`, `surface_below` |
 | `scenes/effects/water_zone.gd` | `WaterZone` | Per-body detection slabs for splashes, wakes and the visual sink |
-| `utils/water_glb_utils.gd` | `WaterGlbUtils` | `process_water_meshes()`, `apply_water_settings()`, the shared water material and the flow map plane |
+| `utils/water/water_glb_utils.gd` | `WaterGlbUtils` | `process_water_meshes()`, `apply_water_settings()`, the shared water material and the flow map plane |
 | `shaders/water.gdshader` | | The surface shader: `water_flow()`, shallows, foam, the waterline, the wind's chop (wind.md phase f: the ripples' slope times `WindDrift.chop_factor`, 1 at calm and at motion 0, up to 1.75 under a storm's gust front; the gust field only worked out above calm) |
-| `utils/water_carve.gd` | `WaterCarve` | Pure: the channel shape the profile, the readers and the core share: reach steps, the head taper, `fall_shape`, `fall_foot`, `joined_course`, `keeps_rock`, `min_half_width` |
-| `utils/water_edit.gd` | `WaterEdit` | Pure: `model_of` and `model_bytes` (history), `resample`, `rivers_bounds`, the by-path constants |
-| `utils/water_dressing.gd` | `WaterDressing` | The wet dressing rule layer (bed, shore, depth, wet line); on a map whose terrain session runs the Painted stages the derive's wet stage writes the same layout instead (`docs/systems/terraform.md`, the wet stage) |
+| `utils/water/water_carve.gd` | `WaterCarve` | Pure: the channel shape the profile, the readers and the core share: reach steps, the head taper, `fall_shape`, `fall_foot`, `joined_course`, `keeps_rock`, `min_half_width` |
+| `utils/water/water_edit.gd` | `WaterEdit` | Pure: `model_of` and `model_bytes` (history), `resample`, `rivers_bounds`, the by-path constants |
+| `utils/water/water_dressing.gd` | `WaterDressing` | The wet dressing rule layer (bed, shore, depth, wet line); on a map whose terrain session runs the Painted stages the derive's wet stage writes the same layout instead (`docs/systems/terraform.md`, the wet stage) |
 | `scenes/states/authoring/water_editor.gd` | `WaterEditor` | `AuthoringEditor.water`: the terrain core's water landing (`land_external`, `refresh`, `step`, `finish_work`), and the pure `compute` of the wet dressing and body owners |
 | `utils/distance_field.gd` | `DistanceField` | Exact Euclidean transform for the basin carve and the dressing |
 | `utils/ground_height_field.gd` | `GroundHeightField` | The grid's ground field with the water levels composed in (`raise_to_water`) |
 | `utils/scatter_ground.gd` | `ScatterGround` | `wet_factor`: what grows in and by the water |
 | `scenes/states/authoring/rock_keeper.gd` | `RockKeeper` | Rocks kept as props through a carve |
 | `scenes/states/authoring/water_brush.gd`, `water_tool_pane.gd` | `WaterBrush` | The Water tool (`UI_SYSTEMS.md`) |
-| `utils/river_exits.gd` | `RiverExits` | Pure: which river ends leave the map, their course past the edge (drawn or derived), the drawn line's split |
-| `utils/river_exit_mesh.gd` | `RiverExitMesh` | Pure: the skirt's channel patch and the water ribbon past the edge |
+| `utils/water/river_exits.gd` | `RiverExits` | Pure: which river ends leave the map, their course past the edge (drawn or derived), the drawn line's split |
+| `utils/water/river_exit_mesh.gd` | `RiverExitMesh` | Pure: the skirt's channel patch and the water ribbon past the edge |
 | `scenes/terrain/skirt_exits.gd`, `skirt_backdrop.gd` | `SkirtExits`, `SkirtBackdrop` | The skirt's channel and ribbon nodes; the opaque skirt's backdrop and fog |
 
 ## Model
@@ -105,7 +105,7 @@ Phase 4, P4-1 is data and algorithms only; the surface, carve and tool follow. P
   map to meters of water below the level (`WaterBody.DEPTH_M`: ankle 0.3, waist 0.9,
   deep 2.0); tokens stand on the bed in ankle and waist water and float in deep water.
   Ids are stable (`MapDocument.next_water_id()` never renumbers).
-- **Areas and wet samples** (`WaterGeometry`, `utils/water_geometry.gd`): everything
+- **Areas and wet samples** (`WaterGeometry`, `utils/water/water_geometry.gd`): everything
   derived from a river follows its course, the control line Chaikin-smoothed twice (as
   terrain-paint does). A river's area is within its half-width (at the nearest point of
   the course) plus `RIVER_BANK_M` (1 m) of it; a pond's is its mask samples. A sample is
@@ -149,7 +149,7 @@ Phase 4, P4-1 is data and algorithms only; the surface, carve and tool follow. P
 - **Waterfalls:** the fall-or-chute rule (`WaterFalls`, `WaterFallPlan`) and everything derived
   from a fall are in [waterfalls.md](waterfalls.md). Nothing about a fall is persisted; it derives
   from `water_bodies` and the heights.
-- **Flow bake** (`WaterFlowBaker`, `utils/water_flow_baker.gd`): terrain-paint's
+- **Flow bake** (`WaterFlowBaker`, `utils/water/water_flow_baker.gd`): terrain-paint's
   `flow_bake.py` field ported exactly (nearest-segment tangent per river, inverse-square
   weights within half-width plus bank, speed per body, not renormalized, box mean over
   0.75 m, |F| clamped to 1, then the bank fade: the wet mask box-blurred 3x3
@@ -194,7 +194,7 @@ Phase 4, P4-2: the document's water as a surface in play and in authoring, and w
 ground for tokens, the grid, the measure tool and the drag ruler, on authored and Blender
 maps.
 
-- **One merged mesh** (`WaterMeshBuilder`, `utils/water_mesh_builder.gd`, pure): every body
+- **One merged mesh** (`WaterMeshBuilder`, `utils/water/water_mesh_builder.gd`, pure): every body
   in one `MeshInstance3D` named `AuthoredWater-water`, because the water shader has one flow
   sampler per level. Identity transform at the map origin, map-normalized UVs (the flow
   map's frame, above). Coverage is on the document's sample grid: each sample belongs to
@@ -247,7 +247,7 @@ maps.
   levels (river reaches) each detect tokens under their own surface. Splashes, wakes and
   the visual sink are unchanged. A rebuild releases the tokens a replaced zone held
   (`WaterZone.release_bodies`: a freed Area3D does not report its bodies leaving).
-- **Water as ground** (`WaterSurface`, `utils/water_surface.gd`): water stays off the terrain
+- **Water as ground** (`WaterSurface`, `utils/water/water_surface.gd`): water stays off the terrain
   layer, so brushes, sculpt and paint rays and a wading token's landing see the bed. Its
   surface is collision on its own layer (`WaterSurface.LAYER`, physics layer 3, bit 4): a
   `StaticBody3D` per authored body (its triangles; `FLOATS_META` says whether it floats
@@ -390,10 +390,10 @@ water under it, `WaterBrush.FULL` for a map at its water cap).
   (`BANK_SOFT`, 0.45 m) rounds the crease, and it is zero within 0.1 m of the water, so the
   waterline never moves. Ground lower than the water beside the channel is filled to a shoulder
   0.08 m over the level out to `BANK_SHOULDER_M` (0.25 m) past the water, falling away at 0.7
-  beyond. `WaterCarve` (`utils/water_carve.gd`) keeps the GDScript shapes the readers share with
+  beyond. `WaterCarve` (`utils/water/water_carve.gd`) keeps the GDScript shapes the readers share with
   the core (the fall face, the head, `min_half_width()`: at `MAX_SHORE_SLOPE` 0.9 at least
   `BED_SHARE` of a channel's width is flat bed).
-- **The river profile** (card painter-river-profile, `RiverProfile`, `utils/river_profile.gd`,
+- **The river profile** (card painter-river-profile, `RiverProfile`, `utils/water/river_profile.gd`,
   pure): one profile per stroke, the one description of a carved river the carve reads. It
   holds the joined course (`WaterCarve.joined_course`), the reaches' levels and the steps' fall
   flags, gives along the arc length the bank level, the bed, the gorge share and the sill share

@@ -51,10 +51,10 @@ Other motion, for completeness:
 - **Sky and fog.** The sky is a static panorama (`utils/environment_presets.gd:75`, `PanoramaSkyMaterial`)
   and fog is an `Environment` density tween (`weather_renderer.gd:371-401`), so there is nothing
   that drifts. The sky is not rotated on purpose (the HDRI's lit clouds are baked to its sun).
-- **Cloth and vanes.** Weathervane, awning and banner ornaments exist (`utils/structure_ornaments.gd:26`,
+- **Cloth and vanes.** Weathervane, awning and banner ornaments exist (`utils/structure/structure_ornaments.gd:26`,
   kinds `vane`, `awning`, `banner`; at most one vane or banner per building, `:303-305`) and are static.
   Their parts use the `cloth` and `metal` surface kinds with `structure_ornament.gdshader`
-  (`utils/structure_materials.gd:98-117`, `utils/structure_look.gd:30-33`). No flags exist.
+  (`utils/structure/structure_materials.gd:98-117`, `utils/structure/structure_look.gd:30-33`). No flags exist.
 - **Lightning, puddles, rain ripples:** none exist (grep over `scenes/`, `utils/`, `shaders/`).
   The design leaves room for them and changes nothing there.
 
@@ -527,7 +527,7 @@ Windmills, cloth (banners, pennants, awnings) and the weathervane follow the glo
 
 What exists:
 
-- **`utils/structure_wind.gd` (`StructureWind`)**: the pure parts and their constants, tested by
+- **`utils/structure/structure_wind.gd` (`StructureWind`)**: the pure parts and their constants, tested by
   `tests/unit/test_structure_wind.gd`: `mill_cap_offset(wind_toward, center)` (the turn from the
   camera-friendly bearing onto the wind's source, clamped to `MILL_CONE_RAD`), `mill_speed(speed)`
   (`0.12 + 0.045 * speed`, capped at 1.1 rad/s), `ease_toward` / `ease_angle` (exponential, time

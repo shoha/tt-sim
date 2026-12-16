@@ -1,11 +1,11 @@
 // WaterField's hot passes in C++ (card painter-water-latency, 2026-11-20): the spill relaxation
 // (_spill_pass), the buried rings, depth, slope and energy pass (_derive), the exact distance to
 // the waterline with its distance transform and marching-triangles contour (_shore), and the
-// course raster of RiverProfile.field. Ported line for line from utils/water_field.gd and
-// utils/river_profile.gd, so every output array is the same bit for bit: every intermediate in
-// the type GDScript holds it in (a float is a double, a Vector2 component a float32), every stored
-// value rounded to float (test_water_field_native checks a full build and edits against the
-// GDScript). Each call takes the field's arrays by name in one Dictionary and returns the arrays it
+// course raster of RiverProfile.field. Ported line for line from utils/water/water_field.gd and
+// utils/water/river_profile.gd, so every output array is the same bit for bit: every
+// intermediate in the type GDScript holds it in (a float is a double, a Vector2 component a
+// float32), every stored value rounded to float (test_water_field_native checks a full build and
+// edits against the GDScript). Each call takes the field's arrays by name in one Dictionary and returns the arrays it
 // changed (the packed arrays are copy-on-write, so the caller's own stay as they were until it
 // assigns the results).
 #pragma once

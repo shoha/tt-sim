@@ -13,8 +13,8 @@ extends RefCounted
 const RESAMPLE_M := 2.0
 ## The end decisions and the hints of a river add load by path on first use: named as classes here
 ## they would join the start-up script graph (test_boot_graph).
-const PORTS_PATH := "res://utils/water_ports.gd"
-const HINTS_PATH := "res://utils/water_hints.gd"
+const PORTS_PATH := "res://utils/water/water_ports.gd"
+const HINTS_PATH := "res://utils/water/water_hints.gd"
 const COMPRESSION := FileAccess.COMPRESSION_ZSTD
 
 

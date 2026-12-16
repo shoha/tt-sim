@@ -2,7 +2,7 @@
  * The ground skirt's fade, shared by the skirt (authored_ground.gdshaderinc with GROUND_SKIRT)
  * and the water that runs on past the map edge in it (water.gdshader, water_skirt_fade; phase
  * 6, P6-1), so the river and the ground dissolve into the backdrop in exactly the same place.
- * RiverExits.skirt_alpha (utils/river_exits.gd) is its CPU twin.
+ * RiverExits.skirt_alpha (utils/water/river_exits.gd) is its CPU twin.
  *
  * skirt_alpha_seeded(): 1 on the map, falling to 0 skirt_fade_m past its edge, the distance to
  * the map rectangle (rounded at the corners) stretched +- skirt_wobble by two octaves of value

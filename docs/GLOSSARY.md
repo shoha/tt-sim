@@ -80,7 +80,7 @@ Terms are alphabetical inside each group. For where a whole system lives, see
   (`tests/unit/map_fingerprint.gd`, a test oracle: only tests and the net scenarios use it).
 - **Hang**: water that stands over lower ground before a fall forms there; the water field reads
   the drop from the wet surface to the neighbor's ground as a steep face. `WaterFieldHang`
-  (`utils/water_field_hang.gd`). In render jobs, HANG is a run the frame watchdog killed.
+  (`utils/water/water_field_hang.gd`). In render jobs, HANG is a run the frame watchdog killed.
 - **Held**: the state of a gesture while the mouse button is still down (a stroke, a river being
   drawn). The terraforming core derives held frames as a preview with rules of their own, and the
   release lands the final edit. `TerraBridge.held`, `docs/systems/terraform.md`.
@@ -101,7 +101,7 @@ Terms are alphabetical inside each group. For where a whole system lives, see
   `docs/systems/map_document.md`.
 - **Marks**: per-sample channels of the water field that tell the Painted water shader how to draw
   a sample (film water a dug bed no longer holds, the thin water a bank sheds). `WaterFieldMarks`
-  (`utils/water_field_marks.gd`); `docs/systems/water_field.md`.
+  (`utils/water/water_field_marks.gd`); `docs/systems/water_field.md`.
 - **Mood, sheet**: a sheet is the Painted look's set of colors and light for a map; a mood is one
   variant of a sheet keyed by sun elevation and environment preset. `PainterSheet`
   (`painter/sheet.gd`), `RenderStyle.MOOD_FOR_PRESET`; `docs/systems/painter.md`.
@@ -114,7 +114,7 @@ Terms are alphabetical inside each group. For where a whole system lives, see
   and fire read: assets, biomes and surfaces by id. `PaletteLibrary` (`utils/palette_library.gd`);
   `docs/systems/palette.md`.
 - **Ports**: the decisions at a drawn river's ends near other water (join, inflow, fall into, or a
-  flagged hint). `WaterPorts.end_decision` (`utils/water_ports.gd`).
+  flagged hint). `WaterPorts.end_decision` (`utils/water/water_ports.gd`).
 - **Primitive**: one typed item of a map's terrain list (a plane, a hill, a ridge, a sculpt
   stroke, a river, a pond, a path, a wall, a paint coat). The terrain is the ordered list; erasing
   removes the primitive. `TerraDoc`, `docs/systems/terraform.md` "Primitives".

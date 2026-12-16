@@ -1352,7 +1352,7 @@ A flow map baked by terrain-paint arrives as the water plane's `emission_texture
 `WaterGlbUtils.process_water_meshes()` sets it as the shared material's `water_flow_map` and flags
 the largest-footprint plane with the `water_flow_present` instance uniform.
 
-`WaterRippleRegistry` (`utils/water_ripple_registry.gd`) is the only writer of the shared water
+`WaterRippleRegistry` (`utils/water/water_ripple_registry.gd`) is the only writer of the shared water
 material's `water_disturbance_points` uniform, through `flush_disturbances()`, which every live
 `WaterZone._process()` calls but which pushes at most once per frame. `WaterZone._process()` never
 pushes the uniform itself: it only registers and unregisters submerged tokens and calls

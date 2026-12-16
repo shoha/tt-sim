@@ -40,7 +40,7 @@ const WORDED_FILES: Array[String] = [
 	"res://scenes/ui/library_manager/library_mismatch_dialog.gd",
 	"res://utils/library/library_reasons.gd",
 	"res://utils/library/map_libraries.gd",
-	"res://utils/map_library_gate.gd",
+	"res://utils/map/map_library_gate.gd",
 ]
 
 var _paths: Dictionary = {}

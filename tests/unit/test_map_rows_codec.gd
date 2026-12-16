@@ -1,6 +1,6 @@
 extends GutTest
 
-## MapRowsCodec (utils/map_rows_codec.gd): the binary scatter rows and mass anchor offsets of
+## MapRowsCodec (utils/map/map_rows_codec.gd): the binary scatter rows and mass anchor offsets of
 ## map.ttmap format 4. Lossless on rows that sit on the MapDocumentIO.ROW_STEP grid (every
 ## generated row does), snapped to it otherwise; hostile entries are in
 ## test_map_document_validation.gd.

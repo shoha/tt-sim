@@ -12,11 +12,11 @@ system's map and the rules the code keeps (moved from `AGENTS.md` Key Convention
 | File | Class | Role |
 |------|-------|------|
 | `resources/map_document.gd` | `MapDocument` | The document: geometry, flat `PackedFloat32Array` rows per palette asset id, `PackedByteArray` masks on the height grid; `erase_filter()` |
-| `utils/map_document_io.gd` | `MapDocumentIO` | Reads and writes `map.ttmap`: `write()`, `write_snapshot()`, `read()`, `parse()` |
-| `utils/map_document_snapshot.gd` | `MapDocumentSnapshot` | `serialize()` split in two: `capture()` (main thread, copy-on-write copies) and `encode()` (any thread) |
-| `utils/map_document_writer.gd` | `MapDocumentWriter` | One document write at a time on a `WorkerThreadPool` task; `write_atomic()` for side files |
-| `utils/map_rows_codec.gd` | `MapRowsCodec` | The binary form of the scatter and props rows (`scatter.bin`, `props.bin`) and of the mass anchors (`mass_anchors.bin`): `encode_rows()`, `decode_rows()`, `encode_offsets()`, `decode_offsets()`; reached through `MapDocumentIO.codec()` |
-| `utils/map_surfaces_io.gd` | `MapSurfacesIO` | The painted-surface entries (format 2 layout) read and write |
+| `utils/map/map_document_io.gd` | `MapDocumentIO` | Reads and writes `map.ttmap`: `write()`, `write_snapshot()`, `read()`, `parse()` |
+| `utils/map/map_document_snapshot.gd` | `MapDocumentSnapshot` | `serialize()` split in two: `capture()` (main thread, copy-on-write copies) and `encode()` (any thread) |
+| `utils/map/map_document_writer.gd` | `MapDocumentWriter` | One document write at a time on a `WorkerThreadPool` task; `write_atomic()` for side files |
+| `utils/map/map_rows_codec.gd` | `MapRowsCodec` | The binary form of the scatter and props rows (`scatter.bin`, `props.bin`) and of the mass anchors (`mass_anchors.bin`): `encode_rows()`, `decode_rows()`, `encode_offsets()`, `decode_offsets()`; reached through `MapDocumentIO.codec()` |
+| `utils/map/map_surfaces_io.gd` | `MapSurfacesIO` | The painted-surface entries (format 2 layout) read and write |
 | `utils/surface_entries.gd` | `SurfaceEntries` | The entry byte rules: `canonical()`, `read_sample()`, `write_sample()`, `used_slots()` |
 | `utils/terraform/terra_doc.gd` | `TerraDoc` | The terrain document (`MapDocument.terra`): the primitive list, its caps, `validate()`, `duplicate()`, `digest()` |
 | `utils/terraform/map_terrain_io.gd` | `MapTerrainIO` | The terrain section `terrain/prims.bin` (format 6): `encode()`, `decode()`, `parse()`, `serialize()`, `problem()`; and `terrain/derived.bin` beside it |
@@ -24,7 +24,7 @@ system's map and the rules the code keeps (moved from `AGENTS.md` Key Convention
 | `resources/level_data.gd` | `LevelData` | `map_document` (`""` or `"map.ttmap"`) beside `map_path`; `has_map()` |
 | `scenes/states/playing/level_loader.gd` | `LevelPlayLoader` | `load_map_sources_async`, the play-time load shared by the host and the client download path |
 | `utils/glb_utils.gd` | `GlbUtils` | `load_map_async(..., scatter_filter)` |
-| `utils/map_file_hash.gd` | `MapFileHash` | The SHA-256 per map file behind the host's `map_hashes` |
+| `utils/map/map_file_hash.gd` | `MapFileHash` | The SHA-256 per map file behind the host's `map_hashes` |
 
 ## Model
 
@@ -72,7 +72,7 @@ system's map and the rules the code keeps (moved from `AGENTS.md` Key Convention
 `scatter.bin` and `props.bin` replace `scatter.json` and `props.json` (and `mass_anchors.bin`
 replaces `mass_anchors.json`). The rows were 93 bytes each as JSON text, 93-99% of a filled map
 (3.6 MB at 320 ft, 2.9 MB of it scatter); they are now integer columns that deflate well.
-Layout, in `utils/map_rows_codec.gd`'s header: a header (`TTRW`, version 1, asset count), then per
+Layout, in `utils/map/map_rows_codec.gd`'s header: a header (`TTRW`, version 1, asset count), then per
 asset an id, a row count and 11 columns, each a byte-plane split (low bytes together, so the
 ZIP's deflate sees runs) of zigzag deltas.
 

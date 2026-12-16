@@ -52,7 +52,7 @@ classes (`CrossingArch`, `CrossingFord`, CrossingGeometry's plank and stone buil
 |------|-------|------|
 | `resources/crossing.gd` | `Crossing` | One crossing: id, kind, anchors, levels, width, style |
 | `resources/map_document.gd` | `MapDocument` | `crossings` (at most 64) |
-| `utils/map_crossing_io.gd` | `MapCrossingIO` | Writes and validates `crossings.json` for `MapDocumentIO` |
+| `utils/map/map_crossing_io.gd` | `MapCrossingIO` | Writes and validates `crossings.json` for `MapDocumentIO` |
 | `utils/crossing_placement.gd` | `CrossingPlacement` | Pure: snaps a drawn line to the banks, levels, refusals (`fall_near()` among them), `style_at` |
 | `utils/crossing_geometry.gd` | `CrossingGeometry` | Pure, worker-safe: `build` / `build_one` (through `ProcgenCrossing`), `deck_y`, `point`, `local_of`, `deck_field`, `clearance`, the stepping stones' `stone_layout` the Bridge tool previews |
 | `utils/procgen_crossing.gd` | `ProcgenCrossing` | Pure, worker-safe: the adapter to the procgen module's crossing recipes (guide, environment, inputs, local to map frame); `river_flow_at` for the ford's downstream edge |

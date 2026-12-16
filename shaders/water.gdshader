@@ -6,7 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
  * ============
  *
  * PURPOSE:
- * Automatically applied by WaterGlbUtils.process_water_meshes() (utils/water_glb_utils.gd) to any
+ * Automatically applied by WaterGlbUtils.process_water_meshes() (utils/water/water_glb_utils.gd) to any
  * mesh whose name ends in "-water" in a runtime-loaded GLB map. Gives terrain-paint
  * water planes (see the terrain-paint Blender addon's README "Water" section) a real
  * animated look with zero per-map setup -- the Blender-side plane only needs the right

@@ -133,7 +133,7 @@ The drag ruler (`scenes/states/playing/drag_ruler.gd`) is a `Node` child of `Gam
 
 ### Working with MapOverlayUtils
 
-`MapOverlayUtils` (`utils/map_overlay_utils.gd`) provides shared factory methods for gameplay 2D overlays:
+`MapOverlayUtils` (`utils/map/map_overlay_utils.gd`) provides shared factory methods for gameplay 2D overlays:
 
 - `create_overlay(parent, layer, draw_callback)` → creates CanvasLayer + full-rect Control with draw signal connected
 - `create_label_panel(font_size, font_color)` → creates PanelContainer + Label with dark backdrop styling
