@@ -2,7 +2,8 @@ extends GutTest
 
 ## LiveEditCodec on small maps: a real stroke's op reads back, hostile payloads are refused
 ## before anything is applied (the byte cap, the op's shape, rectangles, mask names, block
-## sizes, slots, palette ids, heights, the pond mask, crossings, rows and their cells), the
+## sizes, slots, palette ids, the pond mask, crossings, rows and their cells, and the document
+## "height" and "surface" kinds, which are the terrain core's "terra" ops), the
 ## palette's id tables are cached. An undo travels as its entry's before side and leaves the peer
 ## as the host's undo leaves it. A Fire lay's fire_mask op reads back and draws the peer's fire,
 ## while a forged mask name is still refused. The transport's pieces: ops cut into chunks and put
@@ -28,15 +29,6 @@ func _mask_op() -> Dictionary:
 	var stroke := MaskStroke.begin(_small_doc(), MaskBrush.PAINT, FOREST)
 	stroke.dab(Vector2(-1, 0), Vector2(1, 0), 1.0, 0.5)
 	return LiveEditCodec._op("mask", [LiveEditCodec._diff_side(stroke.finish(), true)])
-
-
-## A valid heights op (one block raised 0.5 m) on a small document.
-func _height_op() -> Dictionary:
-	var doc := _small_doc()
-	var stroke := HeightStroke.begin(doc, HeightBrush.RAISE)
-	stroke.dab(Vector2(-1, 0), Vector2(1, 0), 1.5, 1.0)
-	var record := {"props_after": {}, "kept": {}, "crossings": {}}
-	return LiveEditCodec._op("height", [LiveEditCodec._diff_side(stroke.finish(), true), record])
 
 
 func _refused(op: Dictionary, doc: MapDocument) -> String:
@@ -91,18 +83,33 @@ func test_the_decoder_refuses_hostile_payloads() -> void:
 	oversized.resize(LiveEditCodec.MAX_BYTES + 1)
 	assert_ne(LiveEditCodec.decode(oversized, doc).problem, "", "over the byte cap, never read")
 	assert_ne(LiveEditCodec.decode(var_to_bytes([1, 2]), doc).problem, "", "not an op")
-	var heights := _height_op()
-	assert_eq(_refused(heights, doc), "", "a raise reads back")
-	var off_grid := heights.duplicate(true)
-	off_grid.args[0].changed = Rect2i(0, 0, 100, 100)
-	assert_ne(_refused(off_grid, doc), "", "changed samples off the grid")
-	var block: Dictionary = heights.args[0].blocks[0]
-	var rect: Rect2i = block.rect
-	var bad := PackedFloat32Array()
-	bad.resize(rect.size.x * rect.size.y)
-	bad[0] = NAN
-	block.after = bad.to_byte_array().compress(LiveEditReader.COMPRESSION)
-	assert_ne(_refused(heights, doc), "", "a NaN height")
+
+
+## Heights and paint are the terrain core's ("terra" ops): a "height" or "surface" op, even one
+## shaped as a real diff, is no kind a peer reads, and a history entry whose redo is a HeightEditor
+## method gives no op at all.
+func test_document_height_and_surface_ops_are_unknown_kinds() -> void:
+	var doc := _small_doc()
+	var diff: Dictionary = _mask_op().args[0]
+	var record := {"props_after": {}, "kept": {}, "crossings": {}}
+	for kind in ["height", "surface"]:
+		assert_false(LiveEditCodec.KINDS.has(kind), "%s is not a kind" % kind)
+		var op := LiveEditCodec._op(kind, [diff, record])
+		assert_string_contains(_refused(op, doc), "unknown kind", "a %s op is refused" % kind)
+		var undo := LiveEditCodec._op(kind, [diff, record], false)
+		assert_string_contains(_refused(undo, doc), "unknown kind", "its undo too")
+	var heights := HeightEditor.new()
+	var entry := {"label": "x", "redo": heights.apply_ground.bind(Rect2i(), PackedFloat32Array())}
+	var none := LiveEditCodec.op_of(entry, _FinishedEditor.new())
+	assert_eq(none, {}, "a HeightEditor method is no op")
+
+
+## The least of an editor op_of() reads: a finish_height_work() with nothing to finish.
+class _FinishedEditor:
+	extends RefCounted
+
+	func finish_height_work() -> void:
+		pass
 
 
 func test_crossings_props_and_water_are_checked_with_the_document_rules() -> void:
