@@ -47,6 +47,9 @@ const CLASSIC_WATER := "res://shaders/water.gdshader"
 const CLASSIC_FALL := "res://shaders/waterfall.gdshader"
 ## FoliageLight.last_sun in a process that has published no sun.
 const LAST_SUN_FRESH := Vector4(0.0, 1.0, 0.0, 1.0)
+## The LevelManager autoload's script, which has no class name: its static levels_dir is watched
+## through the script, as the class rows are.
+const LEVEL_MANAGER := preload("res://autoloads/level_manager.gd")
 
 ## The watched switches: [class, static property]. Add a row when a test starts setting a static
 ## that production code never writes (one line); the test still restores it itself (save in
@@ -94,6 +97,8 @@ static var switches: Array = [
 	[UiPreferences, "settings_path"],
 	[ImportSources, "path"],
 	[LibraryPlays, "path"],
+	[LEVEL_MANAGER, "levels_dir"],
+	[IdleThrottle, "focus_source"],
 ]
 
 ## Each switch's value when remember_switches() ran, by its label ("Class.property").
@@ -176,6 +181,8 @@ static func switch_label(row: Array) -> String:
 	var name := str(owner)
 	if owner is Script:
 		name = String((owner as Script).get_global_name())
+		if name == "":
+			name = (owner as Script).resource_path.get_file().get_basename().to_pascal_case()
 	return "%s.%s" % [name, row[1]]
 
 
