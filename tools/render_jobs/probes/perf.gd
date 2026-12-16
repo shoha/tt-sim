@@ -22,8 +22,8 @@ extends RefCounted
 ##                         ground material's own textures (on), or the ground shader (off)
 ##   broad {on}            ground shader with (on) or without (off) the broad edge call
 ##   layers {mode}         biome ground state: "0" (the four biomes listed, no cell
-##                         assigned), "1" (whole map one forest layer), "4" (four surfaces in quadrants), "mix" (four
-##                         surfaces in 1 m checker at half density)
+##                         assigned), "1" (whole map one forest layer), "4" (four surfaces in
+##                         quadrants), "mix" (four surfaces in 1 m checker at half density)
 ##   skirt {visible}       terrain skirt visibility
 
 const SAMPLER := "PerfSampler"
