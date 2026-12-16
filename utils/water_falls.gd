@@ -1,35 +1,27 @@
 class_name WaterFalls
 extends RefCounted
 
-## Waterfalls (phase 4c): where a river falls rather than riffles, pure. Decided in two
-## places that agree by construction: at plan time (WaterFallPlan, run by WaterEdit.plan_river
-## from the ground profile along the stroke) and at runtime (is_fall(), from the bodies'
-## levels and the ground as it is now). This class holds the rule's constants and the
-## runtime. Summary: docs/systems/waterfalls.md.
+## Waterfalls: where a river falls rather than riffles, pure. The terrain core plans a river's
+## levels and carves its falls (and its chutes, CHUTE_*); this class holds the fall rule's
+## constants and derives, from the stored bodies' levels and the ground as it is now, which steps
+## are falls. Summary: docs/systems/waterfalls.md.
 ##
-## Runtime. Reaches joined end to end (the upper's last point is the lower's first, as
+## Reaches joined end to end (the upper's last point is the lower's first, as
 ## WaterMeshBuilder.cascades pairs them) are a fall when the upper level stands
 ## FALL_MIN_DROP_M or more over the lower (is_drop(); what the carve uses, since the ground
 ## is not carved yet) and the ground along the lower course near the joint has a stretch at
 ## FALL_FACE_SLOPE or steeper (is_fall(); the cliff rule's start, so every fall face reads
-## as rock). New carves pass both; a v0.1.29 document gets a fall only where its ground is
-## cliff-steep and keeps its draped riffle sheet elsewhere. Everything downstream (mesh,
-## dressing, flow, crossings) derives from falls() and footprint(). Nothing is persisted.
-##
-## The plan-time half (the fine profile, drop runs, lips and the shaping of the stroke's
-## control line) is WaterFallPlan.
+## as rock). A step whose ground is not cliff-steep keeps its draped riffle sheet. Everything
+## downstream (mesh, dressing, flow, crossings) derives from falls() and footprint(). Nothing is
+## persisted. The ground profile along a line it reads is WaterFallPlan's.
 
-## A drop shorter than this is a riffle: about half a 5 ft tier, clear of REACH_DROP_M.
+## A drop shorter than this is a riffle: about half a 5 ft tier, clear of a flat reach's 0.5 m
+## span.
 const FALL_MIN_DROP_M := 0.75
 ## A fall face is at least as steep as the cliff rule's start, so it reads as rock.
 const FALL_FACE_SLOPE := tan(deg_to_rad(TerrainRules.CLIFF_START_DEG))
-## One fall is about one tier high, never under this.
-const FALL_TARGET_MIN_M := 1.0
-## The shortest pool between two falls: at least this, or this many half-widths.
-const FALL_SPACING_MIN_M := 4.0
-const FALL_SPACING_PER_HALF_WIDTH := 3.0
 ## The plunge pool below a fall: its length along the course per meter of drop (clamped) and
-## its extra depth (for the carve). How much wider its point is: WaterFallPlan.PLUNGE_WIDEN.
+## its extra depth (for the carve).
 const PLUNGE_PER_DROP := 1.5
 const PLUNGE_MIN_M := 1.5
 const PLUNGE_MAX_M := 4.0
@@ -44,16 +36,6 @@ const FACE_SEARCH_M := 1.0
 ## same constants).
 const CHUTE_MAX_M := 2.5
 const CHUTE_SLOPE := 0.3
-
-
-## The drop one fall aims for on `doc`: one tier, never under FALL_TARGET_MIN_M.
-static func fall_target(doc: MapDocument) -> float:
-	return maxf(FALL_TARGET_MIN_M, doc.tier_height_m)
-
-
-## The shortest pool between two falls of a channel `half_width` wide.
-static func fall_spacing(half_width: float) -> float:
-	return maxf(FALL_SPACING_MIN_M, FALL_SPACING_PER_HALF_WIDTH * half_width)
 
 
 ## How far below the lip the plunge pool of a `drop` meter fall reaches along the course.
@@ -229,33 +211,6 @@ static func face_foot(doc: MapDocument, fall: Dictionary) -> float:
 		if profile.ground[k] <= fall.bottom:
 			return profile.arc[k]
 	return search
-
-
-## True when map point `p` lies on the face of `fall` (a falls() entry of `doc`): within the
-## channel's half-width of the lower course, from the lip down to the carved face's foot
-## (WaterCarve.fall_foot). The rock a stroke's end can land on without being wet.
-static func on_face(doc: MapDocument, fall: Dictionary, p: Vector2) -> bool:
-	var lower: WaterBody = doc.water_bodies[fall.lower_index]
-	var course: PackedVector2Array = WaterGeometry.river_course(lower)[0]
-	var near := WaterGeometry.nearest_on_polyline(course, p)
-	if near.y < 0 or near.x > float(fall.half_width):
-		return false
-	var arcs := WaterFallPlan.arcs(course)
-	var along := lerpf(arcs[int(near.y)], arcs[int(near.y) + 1], near.z)
-	var foot := WaterCarve.fall_foot(float(fall.top) - float(fall.bottom), lower.depth_m())
-	return along >= 0.0 and along <= foot
-
-
-## The point of the plunge pool of `fall` (a falls() entry of `doc`) a stroke ending on its
-## face joins: the lower course `past` meters beyond the carved face's foot
-## (WaterCarve.fall_foot), where the pool is deepest; the course's last point when it is
-## shorter.
-static func pool_point(doc: MapDocument, fall: Dictionary, past: float) -> Vector2:
-	var lower: WaterBody = doc.water_bodies[fall.lower_index]
-	var course: PackedVector2Array = WaterGeometry.river_course(lower)[0]
-	var arcs := WaterFallPlan.arcs(course)
-	var foot := WaterCarve.fall_foot(float(fall.top) - float(fall.bottom), lower.depth_m())
-	return WaterFallPlan.point_at(course, arcs, minf(foot + past, arcs[-1]))
 
 
 ## falls() entry for the step from `bodies[a]` into `bodies[b]`.

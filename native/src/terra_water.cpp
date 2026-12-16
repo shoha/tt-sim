@@ -924,11 +924,10 @@ void solve_pond(Pond &p, const Grid &g, const float *H0) {
 	p.level = p.level0;
 }
 
-// The conditioner's comparisons, as WaterConditioner (_EPS, and dead band and fall drop each
-// less it).
+// The level fit's comparison tolerance (the dead band and the fall drop are each compared less it).
 static constexpr double LEVEL_EPS = 1e-9;
 
-/// The nearest lattice level at or under x (WaterConditioner._lattice).
+/// The nearest lattice level at or under x (the epsilon keeps a value already on the lattice).
 static double level_lattice(double x) {
 	return std::floor(x / LEVEL_QUANTUM_M + 1e-6) * LEVEL_QUANTUM_M;
 }
@@ -959,7 +958,7 @@ static void section_bands(const std::vector<double> &lv, const std::vector<doubl
 	}
 }
 
-/// The dead band swept from the outlet upstream (WaterConditioner._sweep): a level within its
+/// The dead band swept from the outlet upstream: a level within its
 /// section's dead band above the final level below it drops onto it, never across a section's
 /// bound, and not so as to make a fall of the step above out of a smaller one (the band is under
 /// FALL_MIN, so the sweep makes riffles only).
@@ -979,8 +978,8 @@ static void sweep_levels(std::vector<double> &lv, const std::vector<double> &dea
 }
 
 /// Every reach shorter than MIN_REACH_M merged into the neighbor it differs from least, the
-/// upper dropping onto the lower, never across a section's bound, then the dead band swept again
-/// (WaterConditioner._merge_short, without cuts). A merge may make a fall out of riffles or a
+/// upper dropping onto the lower, never across a section's bound, then the dead band swept again.
+/// A merge may make a fall out of riffles or a
 /// taller fall out of two, so where the slope steepens the steps group into fewer, taller ones.
 static void merge_short_reaches(std::vector<double> &lv, const std::vector<double> &len,
 		const std::vector<double> &dead, const std::vector<char> &cut) {
@@ -1262,8 +1261,7 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		fall_level(1.0, top, bottom, r.depth, &f.run);
 		r.falls.push_back(f);
 	};
-	// Flat reaches (card terraform-p2-bridge, from WaterConditioner.fit_levels' rule; card
-	// terraform-p2-reaches scaled it with the slope): the running minimum on the lattice (m, above),
+	// Flat reaches, the dead band scaled with the slope: the running minimum on the lattice (m, above),
 	// the falls pinned, then per section the dead band swept from the outlet up, then short reaches
 	// merged. Every step is then 0, a riffle or a fall, and water is only ever lowered, never raised
 	// over its banks.

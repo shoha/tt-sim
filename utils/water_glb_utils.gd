@@ -216,14 +216,6 @@ static func _find_water_mesh_nodes(node: Node, result: Array[MeshInstance3D]) ->
 		_find_water_mesh_nodes(child, result)
 
 
-## Apply a legacy Water Style name (see WaterPresets.STYLE_COMPOSITION) to the
-## shared water ShaderMaterial. Kept for the loader's fallback path and for
-## callers that only know a style name; the drawer and the level-load path use
-## apply_water_settings() with a full WaterSettings dictionary.
-static func apply_water_style(style: String) -> void:
-	apply_water_settings(WaterPresets.get_preset(style))
-
-
 ## Apply a WaterSettings.to_dict() (or any subset of it) to the shared water
 ## ShaderMaterial. Called from the level editor (live, on every edit), from the
 ## runtime level-load path, and from the client receive path -- the material is

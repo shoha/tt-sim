@@ -55,11 +55,6 @@ const LAST_SUN_FRESH := Vector4(0.0, 1.0, 0.0, 1.0)
 ## PainterFallLanding.pour_s, which a snapped fall's landing sets) does not belong here: a test that
 ## drives that code would read as a leak.
 static var switches: Array = [
-	[WaterEdit, "conditioning_enabled"],
-	[WaterEdit, "cut_through"],
-	[WaterEdit, "plan_on_cut"],
-	[WaterEdit, "stop_at_rise"],
-	[WaterCarve, "cut_banks"],
 	[StructureGeometry, "textured"],
 	[WallGeometry, "textured"],
 	[VillageProps, "touchable"],

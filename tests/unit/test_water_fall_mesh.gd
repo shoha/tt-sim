@@ -116,8 +116,8 @@ func test_bottom_row_ends_three_centimeters_under_the_pool() -> void:
 		var drop := float(fall.top) - float(fall.bottom)
 		assert_almost_eq(float(deepest_v[bottom]), drop + WaterFallMesh.END_BELOW_M, EPSILON)
 		# The last row reaches the pool, but for the outermost pair of columns: the crest's
-		# bed stays flat across a narrow channel (WaterCarve.FALL_CREST_TOE_SOFT_M), so
-		# the curtain is the channel's width, and on a hillside ankle
+		# bed stays flat across a narrow channel, so the curtain is the channel's width, and on a
+		# hillside ankle
 		# stream its edge columns land on the plunge pool's bank, held over it, never under the end.
 		var held := 0
 		for i in _of_kind(arrays, WaterFallMesh.KIND_CURTAIN):
@@ -222,7 +222,7 @@ func test_curtain_alpha_encodes_the_crest_width() -> void:
 
 
 func test_curtain_never_runs_out_along_a_shaved_bank() -> void:
-	# Another river's ordinary bank cut (BANK_SLOPE over BANK_REACH_M) can shave the
+	# Another river's ordinary bank cut can shave the
 	# ground beside a fall's channel to a hair under the upper level; the curtain still stops
 	# at the channel's waterline instead of lying along that bank as a white sheet.
 	var doc := _tier_doc()

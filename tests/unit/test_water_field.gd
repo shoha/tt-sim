@@ -435,11 +435,6 @@ func test_runs_bridge_only_short_runs_between_held_stations() -> void:
 	assert_eq(kept[6], 1, "the film stays")
 
 
-func test_debug_image_is_the_grid_sized() -> void:
-	var img := _full.debug_image()
-	assert_eq(Vector2i(img.get_width(), img.get_height()), _full.size, "one pixel per sample")
-
-
 ## RiverProfile.level_at, the table's cheap level, is at(s).x exactly, along every stroke.
 func test_level_at_is_the_profiles_bank_level() -> void:
 	var checked := 0

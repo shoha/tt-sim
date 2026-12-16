@@ -174,17 +174,3 @@ static func vertex_channels(
 				custom0[i * 4 + k] = c[k]
 				custom1[i * 4 + k] = c[k + 4]
 	return [custom0, custom1]
-
-
-## The pseudo-arc (see the header) of a point of the river or the pool at map point `p`, as the
-## water shader computes it from `frame`.
-static func water_arc(frame: Dictionary, p: Vector2) -> float:
-	var along := (p - (frame.lip as Vector2)).dot(frame.dir as Vector2)
-	return along if along < 0.0 else along + float(frame.drop)
-
-
-## The pseudo-arc of a point of the curtain at map point `p`, `fallen` meters under the lip, as the
-## waterfall shader computes it from `frame`.
-static func curtain_arc(frame: Dictionary, p: Vector2, fallen: float) -> float:
-	var along := (p - (frame.lip as Vector2)).dot(frame.dir as Vector2)
-	return maxf(along, 0.0) + fallen

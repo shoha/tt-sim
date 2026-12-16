@@ -2,24 +2,23 @@ class_name WaterPorts
 extends RefCounted
 
 ## The ports of a stroke: what a river's end does near other water, pure and static, reading a
-## MapDocument and never changing it.
-##  - end_decision(): the endpoint snap or flag table of 04-input-conditioning 5.1 for one stroke
-##    end near other water (a typed transition: join, inflow, fall into, or a flagged hint with the
-##    fixes an author could take). TerraWaterTools reads it for a river the terrain core carved
-##    (its end hints, WaterHints); WaterEdit.plan_river, the document river planner the tests build
-##    their rivers with, snaps its ends by it;
-##  - water_within(): whether a point lies in or near water.
-## Loaded by path (WaterEdit.PORTS_PATH: naming it would join the start-up script graph,
-## test_boot_graph).
+## MapDocument and never changing it. end_decision() is the endpoint snap or flag table for one
+## stroke end near other water (a typed transition: join, inflow, fall into, or a flagged hint
+## with the fixes an author could take). TerraWaterTools reads it for every river the terrain core
+## carves, at both ends in flow order, and turns the decisions into the river add's end hints
+## (WaterHints). Loaded by path (WaterEdit.PORTS_PATH: naming it would join the start-up script
+## graph, test_boot_graph).
 
 ## A stroke end within this of other water is looked at (WaterField.END_NEAR_M), or within its
 ## own snap reach when that is longer.
 const SEARCH_M := WaterField.END_NEAR_M
 ## The snap reach of an end (snap_reach()): this many half-widths of its own stroke (the brush's
-## whole width), at least MIN_SNAP_M. 1.5 half-widths was used while a join still raised film and
-## bridged runs in the field; with junctions one bed, 2 is the reach.
+## whole width), at least MIN_SNAP_M. With a junction one bed, 2 half-widths reach the water a
+## stroke was meant to join.
 const SNAP_PER_HALF_WIDTH := 2.0
 const MIN_SNAP_M := 1.0
+## A snapped end lands this far past the other water's edge, inside it.
+const JOIN_INSET_M := 0.6
 
 
 ## What to do with the end `at` of a stroke (half-width `half_width`, water level `level` there)
@@ -51,7 +50,7 @@ static func end_decision(
 	}
 	var reach := snap_reach(half_width)
 	var near := _nearest_water(doc, at, own, maxf(SEARCH_M, reach))
-	# An end already inside other water (join_line put it there) has nothing to decide.
+	# An end already inside other water has nothing to decide.
 	if near.is_empty() or float(near.distance) <= 0.0 or _pond_at(doc, at) in _others(doc, own):
 		return out
 	var other: WaterBody = doc.water_body(near.id)
@@ -59,7 +58,7 @@ static func end_decision(
 	out.other_body = near.id
 	out.gap = gap
 	out.distance = near.distance
-	var inside: Vector2 = near.point + (near.point - at).normalized() * WaterEdit.JOIN_INSET_M
+	var inside: Vector2 = near.point + (near.point - at).normalized() * JOIN_INSET_M
 	var in_reach: bool = near.distance <= reach
 	if absf(gap) < WaterField.LEVEL_GAP_M:
 		if in_reach:
@@ -90,13 +89,6 @@ static func end_decision(
 ## (SNAP_PER_HALF_WIDTH half-widths), at least MIN_SNAP_M.
 static func snap_reach(half_width: float) -> float:
 	return maxf(SNAP_PER_HALF_WIDTH * half_width, MIN_SNAP_M)
-
-
-## True when `at` lies in water of `doc` or within `reach` meters of its edge.
-static func water_within(doc: MapDocument, at: Vector2, reach: float) -> bool:
-	if WaterGeometry.is_wet_at(doc, at):
-		return true
-	return not _nearest_water(doc, at, PackedInt32Array(), reach).is_empty()
 
 
 ## The ids of the ponds of `doc` that are not in `own`.

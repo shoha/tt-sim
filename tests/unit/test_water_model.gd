@@ -241,28 +241,3 @@ func test_ground_at_is_bilinear_and_clamped() -> void:
 	assert_almost_eq(WaterGeometry.ground_at(doc, Vector2(99, 99)), heights[corner], 1e-5)
 	var along := WaterGeometry.ground_along(doc, PackedVector2Array([p, Vector2(99, 99)]))
 	assert_eq(along.size(), 2)
-
-
-func test_reaches_split_a_sloped_centerline() -> void:
-	var flat := PackedFloat32Array([1.0, 1.1, 0.9, 1.0])
-	assert_eq(WaterGeometry.reach_ranges(flat, 0.5), [Vector2i(0, 3)] as Array[Vector2i])
-	var slope := PackedFloat32Array([3.0, 2.8, 2.6, 2.4, 2.2, 2.0, 1.8])
-	var ranges := WaterGeometry.reach_ranges(slope, 0.5)
-	assert_eq(ranges, [Vector2i(0, 2), Vector2i(2, 4), Vector2i(4, 6)] as Array[Vector2i])
-	for reach in ranges:
-		var low := INF
-		var high := -INF
-		for i in range(reach.x, reach.y + 1):
-			low = minf(low, slope[i])
-			high = maxf(high, slope[i])
-		assert_true(high - low <= 0.5 + 1e-6, "no reach spans more than the drop")
-	assert_almost_eq(
-		WaterGeometry.reach_level(slope, ranges[1]), 2.2 - WaterGeometry.FREEBOARD_M, 1e-6
-	)
-	var cliff := PackedFloat32Array([5.0, 5.0, 1.0, 1.0])
-	assert_eq(
-		WaterGeometry.reach_ranges(cliff, 0.5),
-		[Vector2i(0, 1), Vector2i(1, 2), Vector2i(2, 3)] as Array[Vector2i],
-		"a cliff step is its own two-point reach"
-	)
-	assert_eq(WaterGeometry.reach_ranges(PackedFloat32Array([1.0]), 0.5).size(), 0)

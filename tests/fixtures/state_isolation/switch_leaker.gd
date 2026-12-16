@@ -7,5 +7,5 @@ extends GutTest
 
 
 func test_leave_a_switch_changed() -> void:
-	WaterCarve.cut_banks = not WaterCarve.cut_banks
+	StructureGeometry.textured = not StructureGeometry.textured
 	assert_true(true, "the switch is left changed")

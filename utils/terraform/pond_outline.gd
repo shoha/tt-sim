@@ -102,11 +102,40 @@ static func simplify(loop: PackedVector2Array, eps: float) -> PackedVector2Array
 	var second := loop.slice(far)
 	second.append(loop[0])
 	var out := PackedVector2Array()
-	for k in WaterCourseFit.douglas_peucker(first, eps):
+	for k in douglas_peucker(first, eps):
 		out.append(first[k])
-	var tail := WaterCourseFit.douglas_peucker(second, eps)
+	var tail := douglas_peucker(second, eps)
 	for j in range(1, tail.size() - 1):
 		out.append(second[tail[j]])
+	return out
+
+
+## Indices of the points Douglas-Peucker keeps of the open line `points` at tolerance `eps` (both
+## ends always).
+static func douglas_peucker(points: PackedVector2Array, eps: float) -> PackedInt32Array:
+	var n := points.size()
+	var keep := PackedByteArray()
+	keep.resize(n)
+	keep[0] = 1
+	keep[n - 1] = 1
+	var stack: Array[Vector2i] = [Vector2i(0, n - 1)]
+	while not stack.is_empty():
+		var span: Vector2i = stack.pop_back()
+		var worst := -1.0
+		var at := -1
+		for i in range(span.x + 1, span.y):
+			var d := _line_distance(points[i], points[span.x], points[span.y])
+			if d > worst:
+				worst = d
+				at = i
+		if at >= 0 and worst > eps:
+			keep[at] = 1
+			stack.append(Vector2i(span.x, at))
+			stack.append(Vector2i(at, span.y))
+	var out := PackedInt32Array()
+	for i in n:
+		if keep[i] != 0:
+			out.append(i)
 	return out
 
 
@@ -124,6 +153,16 @@ static func of_data(data: PackedFloat32Array) -> PackedVector2Array:
 	for k in range(1, data.size() - 1, 2):
 		out.append(Vector2(data[k], data[k + 1]))
 	return out
+
+
+## The distance from `p` to the segment from `a` to `b`.
+static func _line_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var length_sq := ab.length_squared()
+	if length_sq < 1e-12:
+		return p.distance_to(a)
+	var t := clampf((p - a).dot(ab) / length_sq, 0.0, 1.0)
+	return p.distance_to(a + ab * t)
 
 
 static func _outer(polys: Array) -> PackedVector2Array:

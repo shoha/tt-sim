@@ -1,21 +1,19 @@
 class_name WaterJunctions
 extends RefCounted
 
-## Where water meets water (card painter-water-junctions; docs/systems/water.md "Junctions").
+## Where water meets water (docs/systems/water.md "Junctions").
 ##
 ## A junction is a place where two waters are one bed: a stroke crossing another or itself, a
 ## tributary's end in a stream, a fork, a pond dug over a stream, a stream's mouth in a pond, a
-## ring closing on itself. It is DERIVED from the document's bodies, never stored: the plan makes
-## the waters stand at one level there (WaterEdit._meet_crossed_water, WaterGeometry.
-## pond_rim_level's `water`, the end pins), the carve only lowers (two beds at one level are one
-## bed), and RiverProfile.stations() holds a bank or a bed that lies in other water at the
+## ring closing on itself. It is DERIVED from the document's bodies, never stored: the terrain
+## core makes the waters stand at one level there, its carve only lowers (two beds at one level
+## are one bed), and RiverProfile.stations() holds a bank or a bed that lies in other water at the
 ## station's level instead of calling it undermined (no film, no film_run or bridged_run event).
 ## So an edit or an erase needs no bookkeeping, and every peer finds the same junctions.
 ##
-## find() lists them for hints, tests and the renderer's later use (the lap fade at a mouth, the
-## cross-fade of two strokes' flow frames): the runs of stations a junction holds, one record per
-## place. Waters that meet at levels further apart than the hold are not a junction: the higher
-## one is not held and the field's events say so.
+## find() lists them (at() for one point, read by the clipmap probe): the runs of stations a
+## junction holds, one record per place. Waters that meet at levels further apart than the hold
+## are not a junction: the higher one is not held and the field's events say so.
 
 ## Records whose circles overlap by this share of the larger radius are one place.
 const MERGE_SHARE := 1.0

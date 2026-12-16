@@ -149,15 +149,6 @@ const KIND_MIST := 1.0
 const GOLDEN := 0.6180339887
 
 
-## The falls mesh of `doc` for its `falls` (WaterFalls.falls(doc)): from_frames() of their
-## frames (WaterFallFrames.frames).
-static func build(doc: MapDocument, falls: Array[Dictionary]) -> Dictionary:
-	var built := from_frames(WaterFallFrames.frames(doc, falls))
-	if not built.arrays.is_empty():
-		built["count"] = falls.size()
-	return built
-
-
 ## The falls mesh of the fall `frames` (WaterFallFrames.frames, which traced every curtain
 ## column): {"arrays": Mesh arrays (vertex, normal, UV, UV2, color, CUSTOM0, CUSTOM1, index; []
 ## with no fall; add them with WaterFallFrames.FORMAT), "aabb": the bounds grown by the largest

@@ -11,8 +11,8 @@ extends RefCounted
 ## WaterCarve.EDGE_MARGIN_M (1 m) of the map edge, which the carve already leaves open and
 ## untapered, and which is not shared with another river's end (the next reach of the same
 ## stroke). Its course past the edge is the body's drawn `beyond` (downstream) or `beyond_up`
-## (upstream) polyline when the author drew one: the Water tool keeps the stroke's points past
-## the edge (split_line(), attach()). Otherwise it is derived, never saved: the river's last
+## (upstream) polyline when the author drew one: the river add keeps the stroke's points past
+## the edge (split_line(), TerraWaterBridge). Otherwise it is derived, never saved: the river's last
 ## heading carried on with one gentle bend whose size and side come from the map seed and the
 ## body (continuation()), turned out of the map if the river met the edge at a glancing angle.
 
@@ -43,9 +43,6 @@ const FADE_REACH_M := 43.7
 const HEADING_CHORD_M := 1.5
 ## Two river ends closer than this are one shared point (consecutive reaches).
 const SHARED_END_M := 0.05
-## A drawn course is attached to a planned body's end within this of where the stroke met the
-## edge.
-const ATTACH_M := 1.0
 ## Points kept this far inside the map edge, so a crossing point passes MapWaterIO's check.
 const EDGE_INSET_M := 0.005
 
@@ -287,35 +284,6 @@ static func beyond_of(
 		WaterEdit.resample(line, PackedFloat32Array([1.0]), spacing)[0]
 	)
 	return resampled.slice(1, WaterBody.MAX_BEYOND_POINTS + 1)
-
-
-## Gives the planned reaches `bodies` (upstream first) the drawn courses of split_line()'s
-## `split`: the course before the stroke entered the map goes to the end the stroke entered
-## at, and the one after it left to the end it left at, whichever way plan_river oriented the
-## water (a line drawn uphill is reversed). An end that moved (it joined other water) keeps
-## none.
-static func attach(bodies: Array[WaterBody], split: Dictionary) -> void:
-	if bodies.is_empty():
-		return
-	var inside: PackedVector2Array = split.inside
-	if inside.size() < 2:
-		return
-	var entry := inside[0]
-	var leave := inside[-1]
-	var up: PackedVector2Array = split.up
-	var down: PackedVector2Array = split.down
-	var first := bodies[0]
-	var last := bodies[-1]
-	var head := first.points[0]
-	var tail := last.points[-1]
-	if head.distance_to(entry) <= ATTACH_M:
-		first.beyond_up = up.duplicate()
-	elif head.distance_to(leave) <= ATTACH_M:
-		first.beyond_up = down.duplicate()
-	if tail.distance_to(leave) <= ATTACH_M:
-		last.beyond = down.duplicate()
-	elif tail.distance_to(entry) <= ATTACH_M:
-		last.beyond = up.duplicate()
 
 
 ## The CPU twin of the skirt shader's fade (shaders/skirt_fade.gdshaderinc skirt_alpha): 1

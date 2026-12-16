@@ -312,27 +312,6 @@ func index_of(p: Vector2) -> int:
 	return int(c.y) * size.x + int(c.x)
 
 
-## A false-color image of the field for a debug view (a probe saves it as a PNG): ground in
-## browns, water in blues by depth, tinted violet by steepness, whitened by energy and along the
-## shore.
-func debug_image() -> Image:
-	var img := Image.create(maxi(size.x, 1), maxi(size.y, 1), false, Image.FORMAT_RGB8)
-	for z in size.y:
-		for x in size.x:
-			var i := z * size.x + x
-			var g := clampf((ground[i] + 3.0) / 8.0, 0.0, 1.0)
-			var c := Color(g * 0.6, g * 0.55, g * 0.45)
-			if depth[i] > 0.0:
-				var d := clampf(depth[i] / 1.5, 0.0, 1.0)
-				c = Color(0.2 * (1.0 - d), 0.5 + 0.3 * (1.0 - d), 0.6 + 0.4 * d)
-				c = c.lerp(Color(0.6, 0.35, 0.8), steep[i] * 0.6)
-				c = c.lerp(Color.WHITE, clampf(energy[i], 0.0, 1.0) * 0.7)
-				if shore[i] < 0.2:
-					c = c.lerp(Color.WHITE, 0.35)
-			img.set_pixel(x, z, c)
-	return img
-
-
 ## The bounds in samples of pond `id`'s mask (an empty rect when it has none).
 static func _mask_bounds(doc: MapDocument, id: int) -> Rect2i:
 	var mask := doc.pond_mask

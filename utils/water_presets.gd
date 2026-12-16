@@ -15,7 +15,7 @@ extends RefCounted
 ## tile id. Keys are shaders/water.gdshader uniform names, so WaterGlbUtils
 ## sets them directly as shader_parameter/<key>.
 ##
-## get_preset()/get_preset_names() are the legacy two-name API: a style name
+## get_preset() is the legacy two-name API: a style name
 ## maps through STYLE_COMPOSITION to one preset from each group, merged into a
 ## flat dictionary. LevelData keeps writing water_style so older builds get the
 ## closest look.
@@ -174,20 +174,9 @@ const STYLE_COMPOSITION := {
 }
 
 
-static func get_look_names() -> Array[String]:
-	return _names(LOOKS)
-
-
+## The palette names in table order.
 static func get_palette_names() -> Array[String]:
 	return _names(PALETTES)
-
-
-static func get_motion_names() -> Array[String]:
-	return _names(MOTIONS)
-
-
-static func get_preset_names() -> Array[String]:
-	return _names(STYLE_COMPOSITION)
 
 
 ## Flat dictionary over every WaterSettings key for a legacy style name. Falls

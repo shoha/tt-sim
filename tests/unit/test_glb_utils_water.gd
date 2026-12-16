@@ -92,26 +92,6 @@ func test_push_disturbance_points_sets_the_shared_material_parameter() -> void:
 	assert_eq(material.get_shader_parameter("water_disturbance_points"), points)
 
 
-func test_apply_water_style_sets_preset_values_on_the_shared_material() -> void:
-	WaterGlbUtils.apply_water_style("realistic")
-
-	var material := WaterGlbUtils._get_water_material()
-	var expected := WaterPresets.get_preset("realistic")
-	assert_eq(material.get_shader_parameter("water_color"), expected["water_color"])
-	assert_almost_eq(material.get_shader_parameter("ripple_scale"), expected["ripple_scale"], 0.001)
-	assert_almost_eq(
-		material.get_shader_parameter("sky_blend_strength"), expected["sky_blend_strength"], 0.001
-	)
-
-
-func test_apply_water_style_falls_back_to_stylized_for_unknown_name() -> void:
-	WaterGlbUtils.apply_water_style("not_a_real_style")
-
-	var material := WaterGlbUtils._get_water_material()
-	var expected := WaterPresets.get_preset("stylized")
-	assert_eq(material.get_shader_parameter("water_color"), expected["water_color"])
-
-
 func test_apply_water_settings_sets_floats_colors_and_hex_strings() -> void:
 	(
 		WaterGlbUtils

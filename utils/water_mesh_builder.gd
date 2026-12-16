@@ -278,7 +278,7 @@ static func _run_out(
 ) -> void:
 	var course: PackedVector2Array = WaterGeometry.river_course(body)[0]
 	var end := course[-1] if at_end else course[0]
-	# An end in other water is a confluence (WaterEdit.join_line): the water carries on there.
+	# An end in other water is a confluence: the water carries on there.
 	if WaterGeometry.is_wet_at(doc, end, body.id):
 		return
 	var level := body.level_m
