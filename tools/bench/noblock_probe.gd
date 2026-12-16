@@ -398,7 +398,7 @@ class Bench:
 					)
 					release_ms = (Time.get_ticks_usec() - carving) / 1000.0
 					if river < 0:
-						_finish("river refused: %s %s" % [e.terra.last_refusal, e.water.last_refusal])
+						_finish("river refused: %s" % e.terra.last_refusal)
 						return
 				_press(e)
 				phase = 2
@@ -479,7 +479,7 @@ class Bench:
 			"pond":
 				var q: Vector3 = probe.world(e, POND_AT)
 				if not e.terra.paint_pond_begin(WaterBody.Depth.WAIST, q):
-					note = "pond refused: %s" % e.water.last_refusal
+					note = "pond refused: %s" % e.terra.last_refusal
 				else:
 					e.stroke_dab(q, q, 3.0, 0.5)
 					e.flush()

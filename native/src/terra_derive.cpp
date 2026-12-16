@@ -326,27 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 51 the river runs whole";
-}
-
-void TerraDerive::set_hold(bool on) {
-	::set_held_hold(on);
-}
-
-void TerraDerive::set_river_profile(bool on) {
-	::set_river_profile(on);
-}
-
-bool TerraDerive::river_profile() const {
-	return ::river_profile_on();
-}
-
-void TerraDerive::set_river_snap(int64_t flags) {
-	::set_river_snap(int(flags));
-}
-
-int64_t TerraDerive::river_snap() const {
-	return ::river_snap_flags();
+	return "terra 52 one river one snap";
 }
 
 Dictionary TerraDerive::snap_preview(const PackedFloat32Array &pts, double hw) const {
@@ -356,7 +336,7 @@ Dictionary TerraDerive::snap_preview(const PackedFloat32Array &pts, double hw) c
 	r.hw = hw;
 	r.raw.assign(pts.ptr(), pts.ptr() + pts.size());
 	PackedFloat32Array line;
-	if (river_snap_flags() != 0 && !H0.empty() && pts.size() >= 4) {
+	if (!H0.empty() && pts.size() >= 4) {
 		snap_line(r, g, H0.data());
 		for (const SnapRec &s : r.snaps) {
 			Dictionary d;
@@ -1974,12 +1954,6 @@ Dictionary TerraDerive::water_records() const {
 		d["depth"] = r.depth;
 		// True when the line runs against the drawn order (a generator's course drawn uphill only).
 		d["flipped"] = r.flipped;
-		// True when a held frame's look-ahead (River::ahead) changed the solve (card held-today).
-		d["ahead_used"] = r.ahead_used;
-		// True when a held frame's line was ended at the lip of the face its pen is on (held_face).
-		d["face_held"] = r.face_held;
-		// True when a held frame's line was carried on past the pen down a face (card fall-flow).
-		d["flow_extended"] = r.flow_extended;
 		// Per point of the line: the ground top a filled gap raises it to (GAP_M), or NAN; empty when
 		// the course crosses no filled gap.
 		PackedFloat32Array gap_fill;
@@ -2038,14 +2012,9 @@ PackedFloat32Array TerraDerive::river_course(int64_t kind, const PackedFloat32Ar
 
 void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("river_course", "kind", "data"), &TerraDerive::river_course);
-	ClassDB::bind_method(D_METHOD("set_river_snap", "flags"), &TerraDerive::set_river_snap);
-	ClassDB::bind_method(D_METHOD("river_snap"), &TerraDerive::river_snap);
 	ClassDB::bind_method(D_METHOD("snap_preview", "pts", "hw"), &TerraDerive::snap_preview);
 	ClassDB::bind_method(D_METHOD("dab_pond_us"), &TerraDerive::dab_pond_us);
 	ClassDB::bind_method(D_METHOD("version"), &TerraDerive::version);
-	ClassDB::bind_method(D_METHOD("set_hold", "on"), &TerraDerive::set_hold);
-	ClassDB::bind_method(D_METHOD("set_river_profile", "on"), &TerraDerive::set_river_profile);
-	ClassDB::bind_method(D_METHOD("river_profile"), &TerraDerive::river_profile);
 	ClassDB::bind_method(D_METHOD("fall_level", "x", "top", "bottom", "depth"), &TerraDerive::fall_level);
 	ClassDB::bind_method(D_METHOD("setup", "w", "h", "extent"), &TerraDerive::setup);
 	ClassDB::bind_method(D_METHOD("set_threads", "n"), &TerraDerive::set_threads);

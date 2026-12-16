@@ -5,32 +5,29 @@ extends BrushMode
 ## a pond stroke, an erase), the width rule, and the previews drawn under the ring. BrushTool
 ## routes the tool's press, frames, release and cancel to it (the BrushMode hooks at the end of
 ## this file), and a refused press or release emits the brush's `refused` with the reason. What
-## the water does to the map is WaterEditor's.
+## the water does to the map is the terrain core's (TerraEditor's water hooks, TerraWaterTools,
+## TerraWaterLive).
 ##
 ## River: the line tool's gesture (LineGesture, shared with Fire's Line, card F5e): the press
 ## starts the line, every frame records the pointer's ground point at the gesture's spacing for
 ## the river's width, the line ends where the pointer was let go and is Chaikin-smoothed for the
 ## preview and the carve, and the chip reads "River  Waist  40 ft". The release carves it
-## (WaterEditor.carve_river, first point upstream), and the line stays, as a veil of water, until
-## the carve (on a worker) lands. The ribbon is the line tool's (LineRibbon) in the river's hue
+## (TerraEditor.carve_river, first point upstream), and the line stays, as a veil of water, until
+## its water draws. The ribbon is the line tool's (LineRibbon) in the river's hue
 ## (ribbon_style(): RIBBON_HUE over the fill every line tool shares); its gradient and chevrons
 ## show the way the water will really run (flow_line(): a line drawn uphill is reversed, as the
 ## plan reverses it, WaterFallPlan.orient, P4c-5). Pond: the press starts a pond stroke (a press
 ## inside a pond extends it) whose dabs BrushTool paints like the Biome brush's, the dab growing
 ## with dwell (POND_DWELL_GROW); the painted dabs preview its area. Ctrl at the press (either
-## tile): an erase stroke, whose touched river reaches are previewed (they go whole) as the line
-## tool's erase ribbon (LineRibbon.ERASE_STYLE: salmon edge and chevrons on ink, no wash), the
-## water it removes showing through untouched, and the chip reads "Erase water  40 ft", the
-## length of those reaches.
+## tile): an erase stroke, in the erase ring's salmon, and the chip reads "Erase water".
 ## The width is the brush size, never below the depth class's narrowest channel
 ## (radius_for()). A river may be drawn on past the map edge (P6-1): where the pointer leaves
 ## the ground there (the skirt has no collision), it meets the level of the last ground the
-## line touched (hit_past_edge()), and the carve keeps those points as the river's course into
-## the skirt (WaterEditor.carve_river).
-## With the terrain core active (TerraEditor.active()), the release goes to
-## TerraWaterTools.add_river (one river primitive) through TerraEditor.carve_river, and the pond
-## and erase dabs, through AuthoringEditor's stroke routes, into TerraWaterTools' scratch capsule
-## list, traced on release (PondOutline); the previews are the same.
+## line touched (hit_past_edge()), and the river keeps those points as its course into the skirt.
+## The release goes to TerraWaterTools.add_river (one river primitive) through
+## TerraEditor.carve_river, and the pond and erase dabs, through AuthoringEditor's stroke routes,
+## into TerraWaterTools' scratch capsule list, traced on release (PondOutline). TerraWaterLive takes
+## the stroke instead while it is on (_live()).
 ## A released stroke's preview (a river's veil, a pond's dabs) stays until its water draws
 ## (landing(): on primitives the painted water's first new sample, TerraEditor.water_waiting), so
 ## the release never shows a frame with neither (card terraform-p3-arrival round 4: a pond's dabs
@@ -63,17 +60,13 @@ const POND_DWELL_GROW := 0.35
 ## An erase is the line tool's one erase (LineRibbon.ERASE_STYLE, no wash): even a low salmon
 ## wash, the water's complement, grayed the river (F5g).
 const RIBBON_HUE := {"tint": ThemeColors.LAKE, "glow": ThemeColors.LAKE_LIGHT}
-## The erase's chip: "Erase water", with the length of the rivers it will remove while a stroke
-## touches any ("Erase water  40 ft", the line tool's erase pattern, as "Put out fire  40 ft").
+## The erase's chip: "Erase water" (readout_text(); the line tool's erase pattern, as "Put out
+## fire" with a length when one is given).
 const ERASE_TEXT := "Erase water"
 ## Refusal reasons (BrushTool.refused).
-const NO_CARVE := (
-	"Rivers and ponds carve the map's own ground: not on a Blender map."
-	+ " Ctrl+drag erases water."
-)
+const NO_CARVE := "Rivers and ponds carve the map's own ground: not on a Blender map."
 const NOTHING := "There is no water here to erase."
 const FULL := "The map holds as much water as it can. Erase some to make room."
-const IN_WATER := "That line lies in water already. Draw it from dry ground."
 const DEPTH_LABELS: Array[String] = ["Ankle", "Waist", "Deep"]
 ## A pond preview's grid (m) and the soft edge inside its outline (m); its fill, a luminous
 ## shallow-water blue (lake shallow), opaque enough that the ground barely shows through: a
@@ -276,7 +269,7 @@ func begin(editor: AuthoringEditor, erase: bool, hit: Vector3) -> bool:
 			_refusal = editor.terra.last_refusal if editor.terra.last_refusal != "" else NOTHING
 			return false
 		return true
-	if not editor.water.can_carve():
+	if not editor.can_sculpt():
 		_refusal = NO_CARVE
 		return false
 	var pond := shape == Shape.POND
@@ -323,11 +316,10 @@ func track(editor: AuthoringEditor, hit: Vector3, half_width: float) -> void:
 	held_dabs = PackedVector3Array()
 
 
-## True while the released stroke's preview is still drawn: on terrain primitives until the bed
-## its landing carved has drawn and the preview has faded over it (bed_share()), else, with no bed
-## drawn, while landing().
+## True while the released stroke's preview is still drawn: until the bed its landing carved has
+## drawn and the preview has faded over it (bed_share()), else, with no bed drawn, while landing().
 func holding(editor: AuthoringEditor) -> bool:
-	if editor != null and editor.terra.active() and _bed_drawn(editor):
+	if editor != null and _bed_drawn(editor):
 		return bed_share(editor) > 0.0
 	return landing(editor)
 
@@ -339,7 +331,7 @@ func holding(editor: AuthoringEditor) -> bool:
 ## preview read as a gray film over the new bed, and a pond's as water that drained before the real
 ## water came).
 func bed_share(editor: AuthoringEditor, fade_s: float = POND_FADE_S) -> float:
-	if editor == null or not editor.terra.active() or not _bed_drawn(editor):
+	if editor == null or not _bed_drawn(editor):
 		return 1.0
 	var since := (Time.get_ticks_msec() - editor.terra.session().bridge.bed_msec) / 1000.0
 	return clampf(1.0 - since / fade_s, 0.0, 1.0)
@@ -354,15 +346,10 @@ func _bed_drawn(editor: AuthoringEditor) -> bool:
 	return settled >= released_frame and s.bridge.bed_frame >= settled
 
 
-## True while the stroke released on `released_frame` has not drawn its water: on terrain
-## primitives until its derive has landed and its new water shows (TerraEditor.water_waiting),
-## else while the water editor computes the carve.
+## True while the stroke released on `released_frame` has not drawn its water: until its derive
+## has landed and its new water shows (TerraEditor.water_waiting; false on a map without a session).
 func landing(editor: AuthoringEditor) -> bool:
-	if editor == null:
-		return false
-	if editor.terra.active():
-		return editor.terra.water_waiting(released_frame)
-	return editor.water.is_working()
+	return editor != null and editor.terra.water_waiting(released_frame)
 
 
 ## Where the pointer ray from `origin` along `direction` (world) meets the height of the last
@@ -440,21 +427,10 @@ func carve(editor: AuthoringEditor, half_width: float, slant_of: Callable = Call
 	line = through_rises(line, ground_reader(editor), slant_of, editor.map_scale())
 	released_frame = Engine.get_process_frames()
 	var id := editor.terra.carve_river(line, PackedFloat32Array([half_width]), depth, speed)
-	if id < 0 and editor.terra.last_refusal != "":
-		_refusal = editor.terra.last_refusal
-		return false
 	if id < 0:
-		var reasons := {
-			WaterEditor.REFUSED_NO_CARVE: NO_CARVE,
-			WaterEditor.REFUSED_FULL: FULL,
-			WaterEditor.REFUSED_IN_WATER: IN_WATER,
-		}
-		_refusal = reasons.get(editor.water.last_refusal, "")
-		if editor.water.last_refusal == WaterEditor.REFUSED_PLAN:
-			# The conditioner refused the stroke whole: its hint says why and what to do.
-			_refusal = load(WaterEdit.HINTS_PATH).toast_text(editor.water.last_hints)
+		_refusal = editor.terra.last_refusal
 		return _refusal == ""
-	_hint = load(WaterEdit.HINTS_PATH).toast_text(editor.water.last_hints)
+	_hint = load(WaterEdit.HINTS_PATH).toast_text(editor.terra.water_tools.last_hints)
 	held = flow_line(line, ground_reader(editor))
 	held_radius = half_width
 	return true
@@ -478,10 +454,9 @@ func reset() -> void:
 	pond_dabs = PackedVector3Array()
 
 
-## The readout text now: when `erasing`, ERASE_TEXT with `erased_m`, the length of the rivers
-## the stroke will remove (erase_courses(); 0 at rest or with none touched: the label alone),
-## else readout() with the line's length while a river is drawn (the gesture's: the line a
-## release would carve).
+## The readout text now: when `erasing`, ERASE_TEXT with `erased_m` (0: the label alone), else
+## readout() with the line's length while a river is drawn (the gesture's: the line a release
+## would carve).
 func readout_text(
 	erasing: bool, cell_m: float, per_cell: float, label: String, erased_m: float = 0.0
 ) -> String:
@@ -490,31 +465,9 @@ func readout_text(
 	return readout(shape, depth, gesture.length(), cell_m, per_cell, label)
 
 
-## The river reaches the erase stroke in progress on `editor` will remove (they go whole), as
-## [course, half-width] pairs: each course its world XZ line, first point upstream, and its
-## half-width in meters. Empty with no erase stroke.
-static func erase_courses(editor: AuthoringEditor) -> Array:
-	var out: Array = []
-	for body in editor.water.erase_touched():
-		var course := PackedVector2Array()
-		for p: Vector2 in WaterGeometry.river_course(body)[0]:
-			var world := editor.to_world(Vector3(p.x, 0.0, p.y))
-			course.append(Vector2(world.x, world.z))
-		out.append([course, body.half_widths[0] * editor.map_scale()])
-	return out
-
-
-## The length of the rivers the erase stroke in progress on `editor` will remove (meters).
-static func erased_length(editor: AuthoringEditor) -> float:
-	var total := 0.0
-	for pair: Array in erase_courses(editor):
-		total += StrokePath.line_length(pair[0])
-	return total
-
-
 ## The previews under the ring on `cursor` (see the header): the river being drawn up to the
 ## pointer at `hit` with half-width `half_width`, or the released one's veil whose carve computes;
-## with a stroke held (`stroking`), the reaches an erase (`erasing`) will remove, or a pond's dabs;
+## with a pond stroke held (`stroking`, not `erasing`), its dabs;
 ## after a release, its veil (a river's or a pond's) until it has dissolved over its bed
 ## (holding()).
 func draw(
@@ -536,10 +489,7 @@ func draw(
 	if not stroking:
 		_draw_pond(cursor, editor, held_dabs, bed_share(editor) if not held_dabs.is_empty() else 0.0)
 		return
-	if erasing:
-		for pair: Array in erase_courses(editor):
-			LineRibbon.draw(cursor, ground, pair[0], pair[1], LineRibbon.ERASE_STYLE)
-	elif shape == Shape.POND:
+	if not erasing and shape == Shape.POND:
 		_draw_pond(cursor, editor, pond_dabs, 1.0)
 
 
@@ -831,33 +781,14 @@ func end(brush: BrushTool) -> void:
 	if drawing and brush.editor != null and not carve(brush.editor, radius(brush.get_radius()), slant):
 		brush.refused.emit(refusal())
 	elif _hint != "":
-		# The conditioner cut through a rise, kept something as drawn or could not fix it: said,
-		# never blocking, and once the stroke has landed (what it says is then true of the map).
-		_say_hints(brush, brush.editor.water.river_hints_landed)
-	elif shape == Shape.POND and not brush.press_ctrl and brush.editor != null:
-		_say_hints(brush, brush.editor.water.pond_hints_landed)
+		# The river's end hints (TerraWaterTools.end_hints): said at the release, never blocking.
+		brush.refused.emit(_hint)
 	# A pond's dabs stay drawn until its water does (track() drops them).
 	var kept := pond_dabs if shape == Shape.POND and not brush.press_ctrl else PackedVector3Array()
 	reset()
 	held_dabs = kept
 	if not kept.is_empty():
 		released_frame = Engine.get_process_frames()
-
-
-## Says what the edit just made has to say (a river: it cut through a rise, an end was kept as
-## drawn; a pond: a head above it, an end a fall above it). The edit is computed on a worker, so
-## the words come when it lands (`landed`: WaterEditor.river_hints_landed or pond_hints_landed).
-func _say_hints(brush: BrushTool, landed: Signal) -> void:
-	var water := brush.editor.water
-	var said := func(hints: Array) -> void:
-		var text: String = load(WaterEdit.HINTS_PATH).toast_text(hints)
-		if text != "":
-			brush.refused.emit(text)
-	if water.is_working():
-		if not landed.is_connected(said):
-			landed.connect(said, CONNECT_ONE_SHOT)
-	else:
-		said.call(water.last_hints)
 
 
 func cancel(brush: BrushTool) -> void:
@@ -892,15 +823,9 @@ func cursor_tint(brush: BrushTool) -> Color:
 	return BrushCursor.CLEAR_TINT if _erasing(brush) else TINT
 
 
-## The chip (readout_text()), an erase stroke's with the length of the rivers it will remove.
+## The chip (readout_text()).
 func cursor_text(brush: BrushTool) -> String:
-	var erasing := _erasing(brush)
-	var erased := 0.0
-	if erasing and brush.stroking and brush.editor != null:
-		erased = erased_length(brush.editor)
-	return readout_text(
-		erasing, brush.unit_cell_m, brush.unit_per_cell, brush.unit_label, erased
-	)
+	return readout_text(_erasing(brush), brush.unit_cell_m, brush.unit_per_cell, brush.unit_label)
 
 
 ## The previews (draw()) under the ring.

@@ -1,23 +1,22 @@
 extends RefCounted
 
-## Render-job probe for the eye view's frame cost and its near shadow sharpness (card eyeperf,
-## SR8 + SR9). It drives the real EyeView through the camera controller, so the painted sky and
-## edge fog, the near-eye canopy fade, MSAA 4x and the shadow fit are all live. One `call` step per
-## action; every action writes into `dir`.
+## Render-job probe for the eye view's frame cost and its near shadow sharpness. It drives the
+## real EyeView through the camera controller, so the painted sky and edge fog, the near-eye
+## canopy fade, MSAA 4x and the shadow fit are all live. One `call` step per action; every action
+## writes into `dir`.
 ##   {action: "perf", name, dir, at: [x, z], yaws: [..], pitches: [..], rounds: 4, frames: 90,
 ##    settle: 30, tokens?: [{x, z, preset?}],
 ##    variants: [{name, aa?, shadow?, light?, markers?}]}
 ##       `tokens` stands avatars on the map first; the variant key `markers` (false = off)
-##       switches the eye's token pins and edge arrows (TokenMarkers.eye_pins, eye_arrows; card
-##       eyepin).
+##       switches the eye's token pins and edge arrows (TokenMarkers.eye_pins, eye_arrows).
 ##       In-run A/B under the pinned procedure (vsync off, window and world viewport as the run
 ##       gives them, medians, order rotated each round): the home ortho pose first, then every
 ##       eye pose x variant (the eye stays on between them), then the home pose again for the
 ##       drift check. A variant may switch
 ##       MSAA 4x at the eye (GameMap.eye_view_antialiasing, off = the shipped setting) and the
-##       shadow distance (`shadow`: EyeShadow.forced_distance, 100 =
-##       what the eye got before the shadow fit; absent = the fit) and the foliage eye light
-##       (`light`: false sets foliage_eye_light 0 on every wind material, card eyefoliage).
+##       shadow distance (`shadow`: EyeShadow.forced_distance, 100 = a fixed 100 m without the
+##       shadow fit; absent = the fit) and the foliage eye light
+##       (`light`: false sets foliage_eye_light 0 on every wind material).
 ##       Pitch is positive looking DOWN in the game's own convention
 ##       (CameraController.set_pitch_now); a negative pitch looks up.
 ##       Writes <dir>/<name>_report.txt and <name>_table.txt.
@@ -114,7 +113,7 @@ class PerfRig:
 		_set_flowers_exempt(true)
 		_set_markers(true)
 
-	## The eye's token pins and edge arrows (card eyepin): on is shipped.
+	## The eye's token pins and edge arrows: on is shipped.
 	func _set_markers(on: bool) -> void:
 		var markers := gm.world_viewport.get_node_or_null("TokenMarkers")
 		if markers != null:
@@ -147,8 +146,8 @@ class PerfRig:
 		for material in _wind_materials:
 			material.set_shader_parameter("foliage_eye_light", value)
 
-	## The flower materials' eye_flower exemption (card eyeflowers): true is shipped, false is how
-	## the near grass behaved before it (flowers thinned and recolored with the grass).
+	## The flower materials' eye_flower exemption: true is shipped, false thins and recolors the
+	## flowers with the near grass.
 	func _set_flowers_exempt(exempt: bool) -> void:
 		if _wind_materials.is_empty():
 			_collect_wind_materials(gm)

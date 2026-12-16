@@ -791,8 +791,6 @@ Follow-ups:
   - A short stroke keeps its pool: a fall decided on a short stroke keeps its plunge pool sized by its
     drop.
   - Peers rebuild the same river from the document (the same stroke and ground give the same fall).
-  - For A/B films only, the environment variables `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` bring back
-    the older reach model and the unsnapped fall.
 - **Phase 4: water (done, 2026-09-27).** Carve rivers, streams, ponds and shores with a gesture: the stroke
   lowers a channel, paints its bed and banks, clears scatter, places the water surface and
   bakes a flow map in terrain-paint's format (`splines.json` is reserved in the document).

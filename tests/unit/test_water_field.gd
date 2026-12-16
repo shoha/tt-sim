@@ -1,9 +1,9 @@
 extends GutTest
 
-## The water field (card painter-water-field-model; WaterField, WaterFieldStroke): the per-sample
-## water surface derived from a document, in rules mode, nothing drawing from it yet. Run on the
-## spike's canonical 61 m map (tests/fixtures/water_field_canonical.ttmap: terraced falls on
-## several streams, two ponds, 31 bodies, rebuilt by the spike's build job on main's code).
+## The water field (WaterField, WaterFieldStroke): the per-sample water surface derived from a
+## document, in rules mode. Run on the canonical 61 m map
+## (tests/fixtures/water_field_canonical.ttmap: terraced falls on several streams, two ponds, 31
+## bodies).
 ##
 ## Pinned here: transect goldens (w, depth and energy along the lines of the falls f1, f2, f5 and
 ## the stream st, tests/fixtures/water_field_transects.json: regenerate with `regenerate_goldens`
@@ -167,9 +167,9 @@ func test_a_fall_is_one_steep_surface() -> void:
 
 
 func test_the_lateral_coordinate_is_signed_across_the_stroke() -> void:
-	# Card painter-water-curl: along f1 (a straight course) the stroke's lateral coordinate is the
-	# distance across it, positive on one side along the whole course, zero on the center line, and
-	# 0 on a sample no stroke wrote.
+	# Along f1 (a straight course) the stroke's lateral coordinate is the distance across it,
+	# positive on one side along the whole course, zero on the center line, and 0 on a sample no
+	# stroke wrote.
 	var from: Vector2 = TRANSECTS.f1[0]
 	var to: Vector2 = TRANSECTS.f1[1]
 	var dir := (to - from).normalized()
@@ -200,8 +200,8 @@ func test_the_lateral_coordinate_is_signed_across_the_stroke() -> void:
 
 
 func test_the_foot_coordinate_runs_through_the_fall() -> void:
-	# Foot spike: along the f1 line the signed arc distance to the fall's foot only grows (face
-	# negative, plunge pool positive) and crosses zero once; no sample is written far from a fall.
+	# Along the f1 line the signed arc distance to the fall's foot only grows (face negative,
+	# plunge pool positive) and crosses zero once; no sample is written far from a fall.
 	var from: Vector2 = TRANSECTS.f1[0]
 	var to: Vector2 = TRANSECTS.f1[1]
 	var dir := (to - from).normalized()
@@ -244,9 +244,9 @@ func _seam_blocks(foot: PackedFloat32Array, size: Vector2i) -> int:
 
 
 func test_foot_seams_are_cleared_at_any_angle() -> void:
-	# Card painter-water-climb-2: between two falls the coordinate jumps from the upper fall's pool
-	# (positive) to the lower fall's approach (negative); the texture's filter drew the foot's own
-	# white along that jump, a ruled hairline across the pool. An oblique seam and a natural foot.
+	# Between two falls the coordinate jumps from the upper fall's pool (positive) to the lower
+	# fall's approach (negative); the texture's filter would draw the foot's own white along that
+	# jump, a ruled hairline across the pool. An oblique seam and a natural foot.
 	var size := Vector2i(14, 12)
 	var seam := PackedFloat32Array()
 	var foot_line := PackedFloat32Array()
@@ -415,9 +415,9 @@ func test_events_flag_the_maps_inconsistencies() -> void:
 			&"bridged_run":
 				bridged += 1
 				assert_lt(e.length, WaterFieldStroke.BRIDGE_M + 0.01, "a bridged run is short")
-	# Three before card painter-water-junctions: two were the insides of st's hairpins, where the
-	# bank test found the stroke's own channel (the other leg of the same reach) and called the
-	# water undermined. A bank in the stroke's own water at its level is one bed (a junction).
+	# Inside st's hairpins the bank test finds the stroke's own channel (the other leg of the same
+	# reach); it must not call that water undermined. A bank in the stroke's own water at its
+	# level is one bed (a junction).
 	assert_eq(films, 1, "one film run on st")
 	assert_eq(heads, 1, "one stream head near a pond at another level (f4)")
 	assert_gt(bridged, 0, "short dips are reported as information")

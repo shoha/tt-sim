@@ -147,22 +147,9 @@ public:
 	/// "terra 21 digests": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
-	/// Arms or disarms (and clears) the held stroke's memory: a held fall's bottom level and its
-	/// flow front never reverse between sends (set_held_hold, terra_stages.h).
-	void set_hold(bool on);
-	/// Spike river-profile: drawn rivers take the continuous profile model (terra_river_profile.cpp)
-	/// instead of the 190-line reaches, lips and holds. Process-wide, on by default (card river-ship);
-	/// TT_RIVER_PROFILE=0 turns it off at start, for A/B.
-	void set_river_profile(bool on);
-	bool river_profile() const;
-	/// Card river-snap2: the snapped fall's switches (terra_stages.h SNAP_*, a bit mask; 0 is off).
-	/// Process-wide, SNAP_DEFAULT by default (card river-ship); the environment variable TT_RIVER_SNAP
-	/// overrides it at start (0 off). For tests and probes.
-	void set_river_snap(int64_t flags);
-	int64_t river_snap() const;
-	/// Card river-snap2: the snapped line and its falls for pen points `pts` (xz pairs) of half width
-	/// `hw` over this derive's ground (H0): {"line": PackedFloat32Array xz, "falls": [{bx, bz, fx,
-	/// fz, foot, top, k}]}. Empty falls when the switch is off or nothing snaps. For the unit tests.
+	/// The snapped line and its falls for pen points `pts` (xz pairs) of half width `hw` over this
+	/// derive's ground (H0): {"line": PackedFloat32Array xz, "falls": [{bx, bz, fx, fz, foot, top,
+	/// k}]}. Empty when nothing snaps. For the unit tests.
 	Dictionary snap_preview(const PackedFloat32Array &pts, double hw) const;
 	/// The carve's level line `x` meters past a fall's lip (the stage's fall_level: the soft lip,
 	/// WaterCarve.fall_shape's bank); for the tolerance test against the GDScript.

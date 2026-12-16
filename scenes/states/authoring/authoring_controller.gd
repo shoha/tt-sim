@@ -472,7 +472,7 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 	brush.unit_cell_m = level.grid_cell_size
 	brush.unit_per_cell = level.display_unit_per_cell
 	brush.unit_label = level.display_unit
-	# The Water tool's carve computes on a worker (WaterEditor), so a stroke never freezes.
+	# The water landing's dressing computes on a worker (WaterEditor), so a stroke never freezes.
 	editor.water.use_worker = true
 	# A fire dab's re-plan too (FireField), on the host as on every peer.
 	if is_instance_valid(editor.fire_field):

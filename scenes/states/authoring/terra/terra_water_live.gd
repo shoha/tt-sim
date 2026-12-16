@@ -180,10 +180,6 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 		if target >= 0:
 			_id = target
 			_into = te.session().terra.find(target).data
-	# Card fall-combine: a held river's fall level and front never reverse while held (the native
-	# memory, cleared here and on the release). Not for a merging stroke: its held river is a
-	# settled one whose fall is already there.
-	TerraCore.set_held_hold(kind == "river" and _into.is_empty())
 	_sent = PackedFloat32Array()
 	_dabs = PackedFloat32Array()
 	_run = {}
@@ -301,7 +297,6 @@ func _merged(line: PackedVector2Array, half_width: float) -> PackedFloat32Array:
 	_into = PackedFloat32Array()
 	_id = -1
 	_sent = PackedFloat32Array()
-	TerraCore.set_held_hold(true)
 	return river_data(line, half_width, true)
 
 
@@ -379,7 +374,6 @@ func _merge() -> void:
 	var merge := TerraRiverMerge.merge_of(te.session().terra, points, _sent[0] * 0.5, _id)
 	if merge.is_empty():
 		return
-	TerraCore.set_held_hold(false)
 	te.edit({"op": "remove", "id": _id}, true, false)
 	te.edit({"op": "replace", "id": int(merge.id), "data": merge.data}, true, false)
 
@@ -404,7 +398,6 @@ func cancel() -> void:
 	var te := _terra()
 	var e := te._editor()
 	_kind = ""
-	TerraCore.set_held_hold(false)
 	e.heights.ending_external()
 	te.finish_held()
 	var record := e.heights.end_external()
@@ -515,7 +508,6 @@ func _release() -> bool:
 	var te := _terra()
 	var e := te._editor()
 	var t0 := Time.get_ticks_usec()
-	TerraCore.set_held_hold(false)
 	e.heights.ending_external()
 	if defer and _id >= 0 and not _sent.is_empty():
 		_ending = true

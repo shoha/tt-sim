@@ -21,6 +21,8 @@ const MAP_CELLS := 24
 const SEED := 77
 const FOREST_EDGE_X := 2.0
 const RIVER: Array[Vector2] = [Vector2(8, -20), Vector2(9, 0), Vector2(10, 20)]
+## Ground and water shapes shared with the carve tests.
+const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 ## The longest a wait may take, in wall time. Not a frame count: the frames scatter regeneration
 ## takes (WorkerThreadPool jobs) grow with a slower, narrower machine, so a frame cap fails a
 ## slow CI runner (the measurements are at test_live_map_edits.gd's SETTLE_S).
@@ -61,6 +63,10 @@ func _make_level() -> bool:
 				density[doc.sample_index(x, z)] = 200
 	doc.biome_slots = slots
 	doc.biome_density = density
+	# The river, planned and carved into the document before the map is built (a map without a
+	# terrain section takes no Water edits).
+	var river := Fixtures.river(doc, RIVER[0], RIVER[-1], 1.4, WaterBody.Depth.WAIST)
+	assert_false(river.is_empty(), "the river is carved")
 	var loader := MapSourceLoader.new(get_tree())
 	loader.separate_props = true
 	var root := await loader.build_async("", doc)
@@ -69,11 +75,8 @@ func _make_level() -> bool:
 	scatter.attach_document(doc)
 	var e := AuthoringEditor.create(doc, root, AuthoringHistory.new())
 	e.scatter.request_region(Rect2(-doc.extent_m() * 0.5, doc.extent_m()))
-	var river := e.water.carve_river(
-		PackedVector2Array(RIVER), PackedFloat32Array([1.4]), WaterBody.Depth.WAIST
-	)
-	assert_gt(river, 0, "the river is carved")
-	# The bridge waits for the carve's spread ground (GroundPresses) unless it has landed.
+	# The river's wet dressing and surface, as an opened map with water has them.
+	e.water.refresh()
 	e.finish_height_work()
 	var bridge := e.crossings.place(Crossing.Kind.PLANK, Vector3(5, 0, 0), Vector3(13, 0, 0))
 	assert_gt(bridge, 0, "a plank bridge spans the river")

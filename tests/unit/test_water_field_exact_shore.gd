@@ -1,8 +1,8 @@
 extends GutTest
 
-## The exact waterline (field-resolution spike F1, ported by the foot-2 spike): WaterField.ew, the
-## first buried ring standing at the neighboring surface extended over the ground, and the
-## marching-triangles shore, on the canonical 61 m map test_water_field.gd uses.
+## The exact waterline: WaterField.ew, the first buried ring standing at the neighboring surface
+## extended over the ground, and the marching-triangles shore, on the canonical 61 m map
+## test_water_field.gd uses.
 
 const FIXTURE := "res://tests/fixtures/water_field_canonical.ttmap"
 
@@ -26,7 +26,7 @@ func test_the_exact_shore_extends_the_first_ring() -> void:
 
 
 func test_the_foot_coordinate_runs_across_a_pond() -> void:
-	# Foot-2 spike: a fall that lands in a pond (the pond holds the level) still has its foot
+	# A fall that lands in a pond (the pond holds the level) still has its foot
 	# coordinate on the pond's samples.
 	var in_pond := 0
 	for i in _field.foot.size():

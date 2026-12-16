@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The start-up compiles every script the autoloads and the main scene name, and everything those
-## name (perf audit boot, 2026-11-09): about 7.7 ms a script in an exported pack, nearly all of the
+## name: about 7.7 ms a script in an exported pack, nearly all of the
 ## time before the title. This walks that graph from the sources, as tools/boot_graph.gd does
 ## (class_name references with comments and strings stripped, preloads, extends paths, scene and
 ## resource ext_resources), and fails when it grows past LIMIT_SCRIPTS: a new class_name reference
@@ -9,46 +9,41 @@ extends GutTest
 ## When it fails, run tools/boot_graph.gd (--show=<script> names who brought it in) and load the
 ## new part on first use (OnDemand, StructureProcgen) instead. When it shrinks, lower the limit.
 
-## Measured 2026-11-09 after the boot cards' stages (812 at the start of the first card, 669 at
-## the start of boot2). 341 after boot2's play, authoring and procgen cut: the start-up names no
-## board token, game map, table (LevelPlayController), authoring editor or procgen evaluator,
-## settlement, prop or ornament class; Root makes the table when a session or a map first needs it
+## The limit is the graph's measured size (812 scripts before play, authoring and procgen code
+## were loaded on first use; 341 with that cut): the start-up names no board token, game map,
+## table (LevelPlayController), authoring editor or procgen evaluator, settlement, prop or
+## ornament class; Root makes the table when a session or a map first needs it
 ## (Root._ensure_table), and StructureProcgen loads the procgen parts on the first build.
-## 343 with IdleThrottle (sysidle): a 130-line Node Root adds after the title is up; LoadPacing and
-## the Settings graphics helper name it, so it is in the graph (one script, no web behind it).
-## 344 with GroundClipmapSetting (clipmap1): a 40-line constants class the Settings graphics helper
-## names, kept apart so the clipmap's own scripts are not in the start-up graph.
-## 345 with RenderStyle (painter-a1): the Look row's 140-line constants and resolver class, which
-## LevelData and the Settings graphics helper name; the rest of painter/ loads on first use.
-## 346 with SettingsTokenPins (painter-look-ghost2): the Settings row's helper, as the other
-## graphics rows have; TokenMarkers and the pin code load by path.
-## 347 with SunShadowQuality (painter-errors-fix): the shadow tier's 45-line setter, which Settings
-## names at start-up; it names nothing.
-## 348 with RiverProfile (painter-river-profile): the river's profile WaterCarve reads (WaterCarve
-## was in the graph already); it names nothing that was not.
-## 349 with WaterFallFrames (painter-fall-frame-foam): the fall frames the water build derives
-## once for the surface and the curtains; it names only WaterFallMesh and WaterCarve, which
-## WaterMeshBuilder already brought in.
-## 350 with LibraryPartialThumbs (library-partial-thumbs): the asset pictures a host-sent library
-## carries, which LibraryPartial names; it names only LibraryPartial, LibraryIds, SurfaceStore and
-## SurfaceBake, all in the graph already.
-## 351 with FocusRingStyle (ui-mix-material): the mix's offset double focus ring, a 60-line
-## StyleBox script both generated themes embed, so the project theme compiles it at start-up; it
-## names nothing.
-## 354 with PickRingStyle, SwitchHoverStyle and SliderFocus (ui-mix-primitives round 3): the pick
-## ring inside a tile's or card's edge and the switch's hover pill, two short StyleBox scripts the
-## generated themes embed, and the slider's focus ring overlay UIManager hooks to the viewport's
-## focus; none names another script.
-## 356 with PickRingOverlay and PlaceholderPicture (round 4): the pick ring drawn over a tile's or
-## card's picture, and the picture a tile with none shows; small, and each names only primitives
-## the graph already holds.
-## 357 with SwatchFrame (UI mix card 4): the Paint swatches' round frame, which names only
-## ThemeColors and PickRingOverlay.
-## 358 with LibraryScanStamp (quote-perf): the sizes and stamp LibraryRegistry keeps of a scanned
-## folder (split out to keep the registry under the line cap); it names only LibraryRegistry.
-## 359 with TerraDocBase: the terrain document's abstract start-up face, which types
-## MapDocument.terra and names only MapDocument (docs/systems/lazy_loading.md); typing the field as
-## TerraDoc instead would compile 459 more scripts.
+## Small scripts are in the graph on purpose, each naming nothing outside it or only scripts
+## already in it:
+## - IdleThrottle: a 130-line Node Root adds after the title is up; LoadPacing and the Settings
+##   graphics helper name it (one script, no web behind it).
+## - GroundClipmapSetting: a 40-line constants class the Settings graphics helper names, kept
+##   apart so the clipmap's own scripts are not in the start-up graph.
+## - RenderStyle: the Look row's 140-line constants and resolver class, which LevelData and the
+##   Settings graphics helper name; the rest of painter/ loads on first use.
+## - SettingsTokenPins: the Settings row's helper, as the other graphics rows have; TokenMarkers
+##   and the pin code load by path.
+## - SunShadowQuality: the shadow tier's 45-line setter, which Settings names at start-up.
+## - RiverProfile: the river's profile WaterCarve reads (WaterCarve is in the graph already).
+## - WaterFallFrames: the fall frames the water build derives once for the surface and the
+##   curtains; it names only WaterFallMesh and WaterCarve, which WaterMeshBuilder already brings in.
+## - LibraryPartialThumbs: the asset pictures a host-sent library carries, which LibraryPartial
+##   names; it names only LibraryPartial, LibraryIds, SurfaceStore and SurfaceBake.
+## - FocusRingStyle: the mix's offset double focus ring, a 60-line StyleBox script both generated
+##   themes embed, so the project theme compiles it at start-up.
+## - PickRingStyle, SwitchHoverStyle and SliderFocus: the pick ring inside a tile's or card's
+##   edge and the switch's hover pill (two short StyleBox scripts the generated themes embed),
+##   and the slider's focus ring overlay UIManager hooks to the viewport's focus.
+## - PickRingOverlay and PlaceholderPicture: the pick ring drawn over a tile's or card's picture,
+##   and the picture a tile with none shows; each names only primitives the graph already holds.
+## - SwatchFrame: the Paint swatches' round frame, which names only ThemeColors and
+##   PickRingOverlay.
+## - LibraryScanStamp: the sizes and stamp LibraryRegistry keeps of a scanned folder (split out to
+##   keep the registry under the line cap); it names only LibraryRegistry.
+## - TerraDocBase: the terrain document's abstract start-up face, which types MapDocument.terra
+##   and names only MapDocument (docs/systems/lazy_loading.md); typing the field as TerraDoc
+##   instead would compile 459 more scripts.
 ## SettingsQualityBase (the Settings menu's Quality row, made by path when the menu opens) and
 ## GameMapBase (the room drawer's face of the map, which asks whether a tool claims Tab) are two
 ## more bases that name nothing; the graph, 358 scripts with them, stays under the limit.
@@ -87,7 +82,7 @@ func test_the_start_up_script_graph_stays_within_its_limit() -> void:
 		)
 	)
 	gut.p("start-up script graph: %d scripts (limit %d)" % [scripts, LIMIT_SCRIPTS])
-	# The painted look (painter-a1): the Settings helper and LevelData name RenderStyle, which names
+	# The painted look: the Settings helper and LevelData name RenderStyle, which names
 	# nothing else; the sheet and the scene host load by path on the first Painted level.
 	var painter := seen.keys().filter(
 		func(p: String) -> bool: return p.begins_with("res://painter/")
@@ -142,12 +137,12 @@ func test_the_precompile_roots_are_current() -> void:
 		seen.has("res://scenes/states/authoring/authoring_controller.gd"), "authoring is a root"
 	)
 	# The water conditioner's parts load by path (WaterWarm.PATHS); each is a root, so none is
-	# compiled in a stroke's frame (card painter-edit-hitch3).
+	# compiled in a stroke's frame.
 	for path in WaterWarm.PATHS:
 		assert_true(seen.has(path), "%s is a root" % path)
 
 
-## WaterWarm.warm() (a map's opening, card painter-edit-hitch3) leaves every lazily loaded part of
+## WaterWarm.warm() (called when a map opens) leaves every lazily loaded part of
 ## the conditioner compiled and in the cache, so the first stroke's plan loads none; a second call
 ## finds them all and loads nothing.
 func test_water_warm_leaves_the_conditioner_compiled() -> void:
@@ -215,10 +210,9 @@ func test_the_worker_counts_the_paths_it_is_past() -> void:
 	assert_eq(precompile._passed, 2)
 
 
-## A precompile stopped at a door goes on behind the open map (card perf-first-use: a session's
-## first stone wall compiled the procgen structure doors in its place frame, about 1.2 s):
-## resume() takes only the roots left, one precompile at a time, and starts none once every root
-## is loaded.
+## A precompile stopped at a door goes on behind the open map (otherwise a session's first stone
+## wall compiles the procgen structure doors in its place frame, about 1.2 s): resume() takes
+## only the roots left, one precompile at a time, and starts none once every root is loaded.
 func test_resume_goes_on_with_the_roots_left() -> void:
 	var rest := BootPrecompile.left()
 	for path in rest:

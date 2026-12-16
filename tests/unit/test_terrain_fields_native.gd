@@ -1,7 +1,7 @@
 extends GutTest
 
-## The native rule fields (ScatterNative.rule_fields, native/src/terrain_fields.cpp; card
-## terrainrules) against TerrainRules.sample_fields_gdscript, bit for bit: random height grids
+## The native rule fields (ScatterNative.rule_fields, native/src/terrain_fields.cpp)
+## against TerrainRules.sample_fields_gdscript, bit for bit: random height grids
 ## (smooth hills, sculpt-like bumps, one-sample cliffs and flat ground) at the sample steps of
 ## every map size, random rectangles inside, across and past the grid, the whole grid, and what
 ## a stroke end asks for (the edit grown by the curvature radius). Pending without the library;

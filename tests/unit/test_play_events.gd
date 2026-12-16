@@ -245,8 +245,6 @@ func test_a_large_edit_toast_says_what_was_done_on_one_line() -> void:
 func test_a_large_edit_offers_undo() -> void:
 	assert_false(PlayEvents.is_large({"bytes": 100}), "a dab")
 	assert_true(PlayEvents.is_large({"bytes": PlayEvents.LARGE_EDIT_BYTES}), "a big stroke")
-	var water := WaterEditor.new()
-	assert_true(PlayEvents.is_large({"redo": water.apply_edit.bind({}, true)}), "a river")
 	var crossings := CrossingEditor.new()
 	assert_true(PlayEvents.is_large({"redo": crossings.apply_list.bind([])}), "a crossing")
 
@@ -460,10 +458,14 @@ func test_a_preset_stays_armed_after_it_fires_until_no_bridge_is_left() -> void:
 	# bridge downstream.
 	await _play(24)
 	var editor := _controller.live_edits.editor
-	var river := PackedVector2Array([Vector2(8, -20), Vector2(9, 0), Vector2(10, 20)])
-	assert_gt(editor.water.carve_river(river, PackedFloat32Array([1.4]), WaterBody.Depth.WAIST), 0)
-	# The live editor computes water off the main thread: land it before laying the bridges (else
-	# they wait for it, GroundPresses, and place() returns QUEUED).
+	# The river planned and carved into the play copy's document (this map has no terrain section,
+	# so no Water edit makes it), then dressed as an opened map's water is.
+	var fixtures: GDScript = load("res://tests/unit/water_fixtures.gd")
+	var river: Array = fixtures.river(
+		editor.document, Vector2(8, -20), Vector2(10, 20), 1.4, WaterBody.Depth.WAIST
+	)
+	assert_false(river.is_empty(), "the river is carved")
+	editor.water.refresh()
 	editor.finish_height_work()
 	for z: float in [0.0, 8.0]:
 		var at := 9.0 + z / 20.0

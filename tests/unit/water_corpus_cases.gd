@@ -8,11 +8,11 @@ extends RefCounted
 ## falls, crossings, short and long strokes, both ends of the width range, strokes far from the
 ## map origin and beside its edge) and the ones that broke before (a pond's mouths, a fall into a
 ## pond, a stream ending short). maps() lists four maps, each a ground shape and its layouts; a
-## layout is a cell of the map with its strokes in drawing order. build() draws one map the way the
-## Water tool does, without a pointer, a frame or a worker (so two builds are identical: digest()):
-## a river is the pointer path sampled every 5 cm, decimated, ended at the tip and smoothed
-## (LineGesture's steps), planned by WaterEdit.plan_river and carved; a pond is its dabs' mask run
-## through WaterEditor.compute(), the function the tool's worker runs. Conditioning is on.
+## layout is a cell of the map with its strokes in drawing order. build() draws one map with the
+## document water planners, without a pointer, a frame or a worker (so two builds are identical:
+## digest()): a river is the pointer path sampled every 5 cm, decimated, ended at the tip and
+## smoothed (LineGesture's steps), planned by WaterEdit.plan_river and carved; a pond is its dabs'
+## mask run through the pond planners (water_fixtures.gd pond()). Conditioning is on.
 ##
 ## Two readers: test_water_corpus.gd runs field_report() on every map in the gate (the checks that
 ## need no window), and the render job tools/render_jobs/jobs/water_corpus.json plays the saved
@@ -364,7 +364,7 @@ static func build(m: Dictionary) -> Dictionary:
 	return {"doc": doc, "strokes": strokes, "ponds": ponds}
 
 
-## Plans, carves and adds one river stroke along `line` the way WaterEditor.carve_river does (the
+## Plans, carves and adds one river stroke along `line` with the document river planner (the
 ## part past the map edge becomes the river's exit, RiverExits; the plan is conditioned). Returns
 ## the plan's report, with "refused" when nothing was made.
 static func add_stroke(
@@ -431,7 +431,8 @@ static func gesture_line(raw: PackedVector2Array, hw: float) -> PackedVector2Arr
 
 
 ## Digs a pond into `doc` the way the Water tool does: the mask of dabs of `radius` along `path`,
-## then WaterEditor.compute() on a snapshot (conditioned), landed on `doc`. Returns its output.
+## then the pond planners on a snapshot (water_fixtures.gd pond(), conditioned), landed on `doc`.
+## Returns their output.
 static func dig(
 	doc: MapDocument, path: PackedVector2Array, radius: float, depth: int
 ) -> Dictionary:
@@ -449,8 +450,7 @@ static func dig(
 					break
 	doc.pond_mask = mask
 	var snapshot := WaterEditor.snapshot_of(doc)
-	var out := {}
-	WaterEditor.compute(snapshot, {"kind": "pond", "id": id, "depth": depth, "condition": true}, out)
+	var out := Fixtures.pond(snapshot, id, depth, true)
 	doc.heights = snapshot.heights
 	doc.water_bodies = snapshot.water_bodies
 	if out.has("dressing"):

@@ -1,6 +1,6 @@
 extends GutTest
 
-## The glide between the orbit view and the eye (cards eyeentry and eyeglide): the pure maths in
+## The glide between the orbit view and the eye: the pure maths in
 ## EyeGlideRig (the dolly curve, the field of view, the fog and far companions) and the glide on
 ## a real GameMap camera (a dolly down onto the eye and back, interrupted by any input at the
 ## exact target pose, the V key, the tilt past home).

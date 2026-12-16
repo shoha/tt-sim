@@ -402,7 +402,6 @@ func set_water_available(carves: bool, crosses: bool, why: String = "") -> void:
 			if StringName(tab["tool"]) == TOOL_WATER:
 				var tab_id := StringName(tab["id"])
 				strip.set_tab_enabled(tab_id, carves, String(tab["tip"]) if carves else reason)
-	water_pane.set_carves(carves)
 
 
 ## Enables the Bridge tool, or disables it with a tooltip saying why (a dressed Blender map

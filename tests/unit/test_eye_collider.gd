@@ -161,7 +161,7 @@ func test_a_door_gap_wider_than_the_sphere_lets_the_eye_through() -> void:
 
 
 func test_the_shipped_radius_does_not_fit_a_standard_door() -> void:
-	# The recipes' doors are 1.0 to 1.1 m holes in the collision (no interiors, verdict SL6).
+	# The recipes' doors are 1.0 to 1.1 m holes in the collision (there are no interiors).
 	_body(
 		[
 			_quad(5.0, -10.0, 5.0, -0.5, 0.0, 4.0),

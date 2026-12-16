@@ -10,13 +10,12 @@ extends RefCounted
 ## writes (MaskStroke.apply_diff sets the property a diff names, so an unchecked name could
 ## overwrite any document field); every compressed block decompressing to exactly its
 ## rectangle's size (the size comes from the rectangle, never from the payload); slot bytes
-## naming a biome in the op's own list; finite heights within MapDocument.MAX_ABS_HEIGHT_M; a
-## pond mask of no samples or the grid's, every byte of it 0 or a pond's id; a wet dressing of
-## no samples or 4 bytes a sample; water bodies and crossings through MapWaterIO's and
-## MapCrossingIO's own readers and rules; rows MapDocumentIO.row_ok() accepts, in the cell they
-## are filed under, that cell on the map, at most MAX_OP_ROWS an op; biome, surface and asset
-## ids the palette has; terrain edits against the session's ops, the id range, finite floats, the
-## caps and each added primitive's kind (_terra_edits), on a map with terrain primitives only.
+## naming a biome in the op's own list; finite heights within MapDocument.MAX_ABS_HEIGHT_M;
+## crossings through MapCrossingIO's own reader and rules; rows MapDocumentIO.row_ok() accepts, in
+## the cell they are filed under, that cell on the map, at most MAX_OP_ROWS an op; biome, surface
+## and asset ids the palette has; terrain edits against the session's ops, the id range, finite
+## floats, the caps and each added primitive's kind (_terra_edits), on a map with terrain
+## primitives only.
 ## The palette's id tables are built once per palette and cached
 ## (palette_ids(); rebuilding them was most of the probe's 1.1 to 2.6 ms per decode).
 
@@ -27,18 +26,15 @@ const MAX_OP_ROWS := 200000
 const MASKS: Array[StringName] = [
 	MaskStroke.SLOTS, MaskStroke.DENSITY, MaskStroke.ERASE, MaskStroke.FIRE
 ]
-## Bytes per sample of a surface diff block (two RGBA8 planes), a heights block (float32)
-## and the wet dressing (RGBA8).
+## Bytes per sample of a surface diff block (two RGBA8 planes) and a heights block (float32).
 const SURFACE_BYTES := 8
 const HEIGHT_BYTES := 4
-const DRESSING_BYTES := 4
 const COMPRESSION := FileAccess.COMPRESSION_ZSTD
 ## Arguments of each op kind (LiveEditCodec.KINDS).
 const ARITY := {
 	"mask": 1,
 	"surface": 1,
 	"height": 2,
-	"water": 2,
 	"crossings": 2,
 	"walls": 2,
 	"structures": 2,
@@ -135,9 +131,7 @@ func read(kind: String, args: Array, redo: bool = true) -> Array:
 		"surface":
 			out = [_surface_diff(args[0])]
 		"height":
-			out = [_height_diff(args[0], false), _record(args[1], false)]
-		"water":
-			out = [_height_diff(args[0], true), _record(args[1], true)]
+			out = [_height_diff(args[0]), _record(args[1])]
 		"crossings":
 			out = [_crossing_list(args[0]), _area(args[1])]
 		"walls":
@@ -153,7 +147,7 @@ func read(kind: String, args: Array, redo: bool = true) -> Array:
 			var empty := ground is Dictionary and (ground as Dictionary).is_empty()
 			out = [
 				_terra_edits(args[0]),
-				{} if empty else _record(ground, false),
+				{} if empty else _record(ground),
 				_digest_text(args[2]),
 				_digest_table(args[3]),
 			]
@@ -291,10 +285,8 @@ func _surface_diff(value: Variant) -> Dictionary:
 	return out if problem == "" else {}
 
 
-## A heights diff; `may_be_empty` for a water edit that carved nothing ({}).
-func _height_diff(value: Variant, may_be_empty: bool) -> Dictionary:
-	if may_be_empty and value is Dictionary and (value as Dictionary).is_empty():
-		return {}
+## A heights diff.
+func _height_diff(value: Variant) -> Dictionary:
 	var read_after := func(rect: Rect2i, after: Variant) -> PackedByteArray:
 		var raw := _unpack(after, rect.size.x * rect.size.y * HEIGHT_BYTES)
 		for h in raw.to_float32_array():
@@ -312,9 +304,10 @@ func _height_diff(value: Variant, may_be_empty: bool) -> Dictionary:
 	return out if problem == "" else {}
 
 
-## A sculpt (`water` false) or water edit record's side the op carries (its *_after fields, or
-## *_before for an undo).
-func _record(value: Variant, water: bool) -> Dictionary:
+## A sculpt record's or a terrain gesture's ground record's side the op carries (its *_after
+## fields, or *_before for an undo). A ground record's water model and dressing are not read: the
+## peer's own derive makes them.
+func _record(value: Variant) -> Dictionary:
 	if not value is Dictionary:
 		_fail("a record is not an object")
 		return {}
@@ -342,48 +335,7 @@ func _record(value: Variant, water: bool) -> Dictionary:
 		}
 	elif not followed is Dictionary:
 		_fail("followed crossings are not an object")
-	if water:
-		out["water_" + _side] = _water_model(value.get("water_" + _side))
-		var dressing: Variant = value.get("dressing_" + _side)
-		var size: Variant = dressing.get("size") if dressing is Dictionary else null
-		if size is int and size == 0:
-			out["dressing_" + _side] = {"data": PackedByteArray(), "size": 0}
-		elif size is int and size == _doc.sample_count() * DRESSING_BYTES:
-			_unpack(dressing.get("data"), size)
-			out["dressing_" + _side] = {"data": dressing.get("data"), "size": size}
-		else:
-			_fail("the wet dressing is not the grid's size")
-		out["region"] = _rect(value.get("region"))
 	return out if problem == "" else {}
-
-
-func _water_model(value: Variant) -> Dictionary:
-	var size: Variant = value.get("pond_size") if value is Dictionary else null
-	if not size is int or (size != 0 and size != _doc.sample_count()):
-		_fail("the pond mask is not the grid's size")
-		return {}
-	var bodies_json: Variant = value.get("bodies")
-	var warn_log := MapDocumentIO._WarningLog.new()
-	var bodies := MapWaterIO.parse_bodies(
-		bodies_json if bodies_json is Array else [null], _doc.extent_m(), warn_log
-	)
-	if not warn_log.items.is_empty():
-		_fail("water: " + warn_log.items[0])
-	var mask := PackedByteArray()
-	if size > 0:
-		mask = _unpack(value.get("pond_mask"), size)
-		# Every byte is 0 or a pond's id: the counts (C++ scans) add up to the whole mask.
-		var named := mask.count(0)
-		for body in bodies:
-			if not body.is_river():
-				named += mask.count(body.id)
-		if named != mask.size():
-			_fail("the pond mask names a pond that is not there")
-	return {
-		"bodies": bodies,
-		"pond_mask": value.get("pond_mask") if size > 0 else mask,
-		"pond_size": size,
-	}
 
 
 func _crossing_list(value: Variant) -> Array[Crossing]:

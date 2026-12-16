@@ -1,6 +1,6 @@
 extends SceneTree
-## The river test bed's measurement (card river-testbed): one table over every filmed case and arm,
-## and the every-3-frames sheets, from the films rt_film.gd wrote (<films>/<arm>_<case>/).
+## The river test bed's measurement: one table over every filmed case and arm, and the
+## every-3-frames sheets, from the films rt_film.gd wrote (<films>/<arm>_<case>/).
 ## Headless, no window, no lane:
 ##   godot --headless --path <tt-sim> --script res://tools/river_testbed/rt_measure.gd --
 ##       [--films user://render_jobs/river_testbed] [--cases c,perp] [--arms off,on] [--no-replay]
@@ -20,9 +20,8 @@ extends SceneTree
 ##   jump       changed px over the release's two frames; after: the most in the 1.5 s after.
 ##   frame ms   frame time while held: median, p95, max.
 ##   derive ms  the held sends' derive (TerraWaterLive.frames "total"): median, p95, max.
-##   pops       the replay of walk.bin through the native derive, as the river audit
-##              (tools/river_audit_probe.gd in river-audit): wet/dry flips and level moves over
-##              LEVEL_MOVE_M BEHIND_M or more behind the pen, summed over the sends.
+##   pops       the replay of walk.bin through the native derive: wet/dry flips and level moves
+##              over LEVEL_MOVE_M BEHIND_M or more behind the pen, summed over the sends.
 ##   shift      the line behind the pen: sends it moved over 0.05 m, and the most (m).
 
 const FILMS := "user://render_jobs/river_testbed"
@@ -83,7 +82,7 @@ func _init() -> void:
 			if not FileAccess.file_exists(dir.path_join("times.txt")):
 				print("RT missing %s" % dir)
 				continue
-			var m := _measure(dir, a, not opts.has("no-replay"))
+			var m := _measure(dir, not opts.has("no-replay"))
 			m["case"] = c
 			m["arm"] = a
 			films.append(m)
@@ -150,7 +149,7 @@ func _row(m: Dictionary) -> String:
 	)
 
 
-func _measure(dir: String, arm: String, replay: bool) -> Dictionary:
+func _measure(dir: String, replay: bool) -> Dictionary:
 	var m := {}
 	var t := _times(dir)
 	m["t"] = t
@@ -161,7 +160,7 @@ func _measure(dir: String, arm: String, replay: bool) -> Dictionary:
 	m["pops"] = "-"
 	m["shift"] = "-"
 	if replay and FileAccess.file_exists(dir.path_join("walk.bin")):
-		_replay(dir, arm, m)
+		_replay(dir, m)
 	return m
 
 
@@ -280,12 +279,12 @@ func _is_bare(r: int, g: int, b: int) -> bool:
 	return r > b + 20 and r >= g - 5 and maxi(r, maxi(g, b)) < 230
 
 
-## Lip and curtain times and fall counts from view.txt. Card river-drape: the lip is the first held
-## frame whose pen's last recorded point stands on or past the brink (the first fall record's point,
-## along its facing); before, it was the pen hit's height dropping, which on c, perp and wig came 1
-## to 4 s before the pen reached the brink. A film with no fall record keeps the old rule. With a
-## record the fall and the full curtain count from the press, so a curtain whole before the pen's
-## recorded point crosses (the record lands on the pointer's crossing) reads negative.
+## Lip and curtain times and fall counts from view.txt. The lip is the first held frame whose
+## pen's last recorded point stands on or past the brink (the first fall record's point, along its
+## facing). A film with no fall record takes the pen hit's height dropping instead, which on c,
+## perp and wig came 1 to 4 s before the pen reached the brink. With a record the fall and the full
+## curtain count from the press, so a curtain whole before the pen's recorded point crosses (the
+## record lands on the pointer's crossing) reads negative.
 func _view(dir: String, t: Dictionary, m: Dictionary) -> void:
 	var st: PackedInt64Array = t["stamps"]
 	var lines := FileAccess.get_file_as_string(dir.path_join("view.txt")).split("\n", false)
@@ -331,9 +330,9 @@ func _view(dir: String, t: Dictionary, m: Dictionary) -> void:
 
 
 ## The first fall record's brink in view.txt's `lines`: {"at": its point, "dir": its facing, "from":
-## its first frame}, or {}. Card river-drape2: a record that holds for fewer than BRINK_HOLD frames
-## running within BRINK_NEAR_M of its first point is passed over (perp's film had a one-frame record
-## at the river's source from a stray pen point, and its lip>full read 1.2 s from it).
+## its first frame}, or {}. A record that holds for fewer than BRINK_HOLD frames running within
+## BRINK_NEAR_M of its first point is passed over (perp's film had a one-frame record at the
+## river's source from a stray pen point, and its lip>full read 1.2 s from it).
 func _brink(lines: PackedStringArray) -> Dictionary:
 	var cand := {}
 	var run := 0
@@ -369,17 +368,14 @@ func _derive(dir: String) -> String:
 	return "%.1f/%.1f/%.1f" % [_q(ms, 0.5), _q(ms, 0.95), _q(ms, 1.0)]
 
 
-## The river audit's replay of the film's held sends (see the header), under the film's arm.
-func _replay(dir: String, arm: String, m: Dictionary) -> void:
+## The river audit's replay of the film's held sends (see the header).
+func _replay(dir: String, m: Dictionary) -> void:
 	var f := FileAccess.open(dir.path_join("walk.bin"), FileAccess.READ)
 	var walk: Dictionary = f.get_var()
 	f.close()
 	var sends: Array = walk.get("sends", [])
 	if sends.size() < 2:
 		return
-	var was := TerraRiverProfile.enabled()
-	TerraRiverProfile.set_enabled(arm == "on")
-	TerraCore.set_held_hold(true)
 	var box := _box(sends[sends.size() - 1])
 	var prev_field := {}
 	var prev_line := PackedVector2Array()
@@ -411,8 +407,6 @@ func _replay(dir: String, arm: String, m: Dictionary) -> void:
 			shifted += 1 if s > 0.05 else 0
 		prev_field = field
 		prev_line = line
-	TerraCore.set_held_hold(false)
-	TerraRiverProfile.set_enabled(was)
 	m["pops"] = "%d" % pops
 	m["shift"] = "%d / %.2f" % [shifted, max_shift]
 

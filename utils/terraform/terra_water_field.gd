@@ -121,7 +121,7 @@ func take(derive: TerraDeriveFace, doc: MapDocument) -> Dictionary:
 	# turns 1, its lip settling) is drawn in its own frame too, for FORMING_HOLD takes: on the worker
 	# its larger rect landed 2 or 3 frames after the carve, a bare pit under a thin lip.
 	var forming := _forming(records)
-	if forming or (falls != _falls and TerraRiverProfile.enabled()):
+	if forming or (falls != _falls and TerraRiverProfile.active()):
 		_form_hold = FORMING_HOLD
 	elif _form_hold > 0:
 		_form_hold -= 1

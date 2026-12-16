@@ -2,7 +2,7 @@ extends GutTest
 
 ## Live map edits (LiveEditCodec): the GM's edits during play reach every peer as their recorded
 ## after states and come out identical. A saved authored level (forest, a river leaving both
-## edges with a plank bridge over it, a pond, two boulders placed by hand) is loaded twice
+## edges with a plank bridge over it, two boulders placed by hand) is loaded twice
 ## through MapSourceLoader with props kept apart, as a play-side editor needs: the host's copy
 ## and a peer's. Each op runs on the host through the
 ## editor's own code paths; the redo side of every history entry it records crosses as bytes
@@ -33,7 +33,8 @@ const SEED := 4242
 ## The forest covers the map west of this (map X, meters); the river runs east of it.
 const FOREST_EDGE_X := 6.0
 const RIVER: Array[Vector2] = [Vector2(12, -34), Vector2(13, 0), Vector2(14, 34)]
-const POND := Vector2(-13, 16)
+## Ground and water shapes shared with the carve tests.
+const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 const CRATER := Vector3(-6, 0, 22)
 ## The longest a copy may take to settle, in wall time. Not a frame count: a headless frame
 ## lasts about 7 ms here and on CI alike, while the scatter regenerates on WorkerThreadPool
@@ -88,6 +89,10 @@ func _make_level() -> bool:
 	# Birch's ground (treecube 1c05fb0): a base whose rules and accents the forest shares.
 	var doc := MapDocument.create_flat(Vector2i(MAP_CELLS, MAP_CELLS), "grass_birch", "probe", SEED)
 	_forest(doc)
+	# The river, planned and carved into the document before the map is built (a map without a
+	# terrain section takes no Water edits).
+	var river := Fixtures.river(doc, RIVER[0], RIVER[-1], 1.6, WaterBody.Depth.WAIST)
+	assert_false(river.is_empty(), "the river is carved")
 	var loader := MapSourceLoader.new(get_tree())
 	loader.separate_props = true
 	var setup := Copy.new()
@@ -98,14 +103,8 @@ func _make_level() -> bool:
 	var e := setup.editor
 	e.water.use_worker = false
 	e.scatter.request_region(Rect2(-doc.extent_m() * 0.5, doc.extent_m()))
-	var river := e.water.carve_river(
-		PackedVector2Array(RIVER), PackedFloat32Array([1.6]), WaterBody.Depth.WAIST
-	)
-	assert_gt(river, 0, "the river is carved")
-	assert_true(e.water.paint_pond_begin(WaterBody.Depth.WAIST, Vector3(POND.x, 0, POND.y)))
-	e.stroke_dab(Vector3(POND.x, 0, POND.y), Vector3(POND.x + 3, 0, POND.y), 3.5, 0.1)
-	assert_true(e.end_stroke(), "the pond is painted")
-	# The bridge waits for the ground in flight (GroundPresses) unless it has landed.
+	# The river's wet dressing and surface, as an opened map with water has them.
+	e.water.refresh()
 	e.finish_height_work()
 	var bridge := e.crossings.place(Crossing.Kind.PLANK, Vector3(9, 0, 0), Vector3(17, 0, 0))
 	assert_gt(bridge, 0, "a plank bridge spans the river")
@@ -406,20 +405,6 @@ func _remove_bridge(e: AuthoringEditor) -> void:
 	assert_true(e.crossings.remove(e.document.crossings[0].id))
 
 
-## The pond erased whole (a drained lake); the river and its wet dressing stay.
-func _drain_pond(e: AuthoringEditor) -> void:
-	assert_true(e.water.erase_water_begin())
-	e.stroke_dab(Vector3(POND.x, 0, POND.y), Vector3(POND.x + 3, 0, POND.y), 6.0, 0.1)
-	assert_true(e.end_stroke(), "the pond is erased")
-
-
-## One touch on the river erases it whole, both edge exits with it.
-func _drain_river(e: AuthoringEditor) -> void:
-	assert_true(e.water.erase_water_begin())
-	e.stroke_dab(Vector3(13, 0, -20), Vector3(13, 0, -20), 1.0, 0.1)
-	assert_true(e.end_stroke(), "the river is erased")
-
-
 ## A height stamp (one lower dab) and three boulders on its rim, placed once the stamp's own
 ## work has landed, as an event preset would.
 func _crater(e: AuthoringEditor) -> void:
@@ -455,8 +440,6 @@ func _ops() -> Array:
 		["ground surface", _road],
 		["forest clear", _clear],
 		["bridge removal", _remove_bridge],
-		["pond erase", _drain_pond],
-		["river erase", _drain_river],
 		["crater", _crater],
 		["fire lay", _lay_fire],
 		["fire put out", _put_out_fire],

@@ -1,29 +1,16 @@
 extends GutTest
 
-## A river landing off its frame (docs/PERFORMANCE.md "River release"):
+## The painted ground's updates landing off their frame (docs/PERFORMANCE.md "River release"):
 ## the zone maps' update of a large rect runs on a worker (PainterZoneMaps.update_async) and the
 ## shading field's too (PainterGroundField), each landing the bytes the synchronous update gives,
 ## with a finish mid-task giving them too and a drop mid-task never waiting; the terrain's settle
-## rebuilds the chunks still queued for an in-place update; and a water edit landed frame by frame
-## (its carve's chunks and snap within the frame budgets) leaves what one landed at once leaves.
+## rebuilds the chunks still queued for an in-place update.
 
-const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 const BIOMES := ["temperate_forest_summer_s1", "savanna_summer_s1"]
 const SURFACES := ["dirt_road_packed", "cliff_rock", "ash"]
 ## The bound a call that must not wait for a busy pool stays under (a wait takes the whole hold).
 const HOLD_MS := 4000
 const BOUND_MS := 2000
-
-var _maps: Array[Node3D] = []
-var _surfaces: Array[PainterSurfaces] = []
-
-
-func after_each() -> void:
-	for s in _surfaces:
-		s.release()
-	_surfaces.clear()
-	_maps.clear()
-
 
 ## A painted document of `cells` cells a side (biomes, densities, surfaces, rolling heights).
 func _doc(cells: int, seed: int) -> MapDocument:
@@ -259,81 +246,3 @@ func test_the_settle_rebuilds_chunks_still_queued_as_a_fresh_build() -> void:
 			differ += 1
 	assert_gt(cells, 4)
 	assert_eq(differ, 0, "every chunk as a fresh build of the document")
-
-
-# ---------------------------------------------------------------- a water edit's landing
-
-
-## A painted editor over a flat 24-cell map: [editor, map].
-func _editor() -> AuthoringEditor:
-	var map := Node3D.new()
-	map.name = "LevelMap"
-	add_child_autofree(map)
-	_maps.append(map)
-	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass_meadow", "v", 9)
-	var terrain := AuthoredTerrain.create(doc)
-	map.add_child(terrain)
-	var scatter := AuthoredScatter.create()
-	scatter.name = MapSourceLoader.SCATTER_NODE
-	scatter.budget = 1_000_000_000
-	scatter.grow_seconds = 0.0
-	map.add_child(scatter)
-	var editor := AuthoringEditor.create(doc, map, AuthoringHistory.new())
-	editor.scatter.attach_document(doc)
-	var surfaces := PainterSurfaces.new()
-	assert_true(surfaces.paint(map, STATE), "painted")
-	_surfaces.append(surfaces)
-	editor.finish_height_work()
-	return editor
-
-
-func _carve(editor: AuthoringEditor) -> void:
-	var carved := editor.water.carve_river(
-		PackedVector2Array([Vector2(-26, -6), Vector2(0, -2), Vector2(26, -6)]),
-		PackedFloat32Array([1.2]),
-		WaterBody.Depth.WAIST
-	)
-	assert_gt(carved, 0, "carved")
-
-
-func _scatter_rows(editor: AuthoringEditor) -> Array:
-	var cells: Dictionary = editor.scatter.get("_cells")
-	var keys := cells.keys()
-	keys.sort()
-	var out := []
-	for cell: Vector2i in keys:
-		out.append([cell, cells[cell]])
-	return out
-
-
-func test_a_river_landed_frame_by_frame_leaves_what_one_landed_at_once_leaves() -> void:
-	var at_once := _editor()
-	var framed := _editor()
-	_carve(at_once)
-	at_once.finish_height_work()
-	_carve(framed)
-	var frames := 0
-	while framed.has_height_work() and frames < 600:
-		await wait_process_frames(1)
-		framed.step_height_work()
-		frames += 1
-	assert_false(framed.has_height_work(), "landed in %d frames" % frames)
-	assert_gte(frames, 3, "land, settle and finish on frames of their own")
-	for s in _surfaces:
-		s.finish_zones()
-	assert_eq(framed.document.heights, at_once.document.heights, "heights")
-	assert_eq(framed.document.water_dressing, at_once.document.water_dressing, "dressing")
-	assert_eq(framed.history.undo_count(), at_once.history.undo_count(), "one history entry")
-	assert_eq(framed.history.next_undo_label(), at_once.history.next_undo_label())
-	await wait_process_frames(2)
-	framed.finish_height_work()
-	at_once.finish_height_work()
-	assert_eq(_scatter_rows(framed), _scatter_rows(at_once), "scatter rows")
-	var shade := []
-	for s in _surfaces:
-		shade.append(s.ground_field().field().bytes())
-	assert_eq(shade[1], shade[0], "shading field")
-	assert_eq(_kept(_surfaces[1].zones()), _kept(_surfaces[0].zones()), "zone maps")
-	var baked := GroundShadeField.new()
-	baked.bake(framed.document)
-	assert_eq(shade[1], baked.bytes(), "the shading field as a bake")

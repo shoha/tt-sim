@@ -291,12 +291,15 @@ func _measure(
 						continue
 					poke += va[vi]
 					_count(bone_hits, slice.bones[bones[4 * vi]], va[vi])
-		# through: this surface's drawn vertices in front of a higher garment's cloth
+		# through: this surface's drawn vertices in front of a higher garment's cloth, each along its
+		# normal over the surface's outward faces (over every face, a boot's rim takes its lining's
+		# too and points anywhere: 2026-12-15, Hulking's boots read as through the robe at the rim)
 		if above != 0:
 			var front := above >> TWO_SIDED
+			var on := _normals(posed, p.outward)
 			for vi in p.drawn_v:
 				var s := posed[vi]
-				var n := vn[vi]
+				var n := on[vi] if on[vi] != Vector3.ZERO else vn[vi]
 				var outward := _ray(st, s, s + n * RAY, above)
 				if outward:
 					continue  # between layers: the outer cloth covers it

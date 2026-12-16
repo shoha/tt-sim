@@ -1,6 +1,6 @@
 extends GutTest
 
-## The native scatter generator (utils/scatter_native.gd and native/; card native-scatter)
+## The native scatter generator (utils/scatter_native.gd and native/)
 ## against GDScript's, bit for bit: the pattern noise on every noise setting the palettes use, and
 ## the rows and mass anchors of whole painted cells. Pending, with the reason, where the library
 ## is not built: CI's tests and a fresh clone run the GDScript path only, and the rest of the
@@ -115,9 +115,9 @@ func test_force_switch_and_missing_library_send_jobs_to_gdscript() -> void:
 	assert_eq(ScatterNative.fallbacks(), {"forced": 1, reason: 1})
 
 
-## S12b: a loaded library must carry the terrain response (version() names "curves"). This FAILS,
-## it does not pend, on a stale library: one built before S12b would load, ignore the curve keys
-## and place rows GDScript would not (rebuild it: native/README.md).
+## A loaded library must carry the terrain response (version() names "curves"). This FAILS, it
+## does not pend, on a stale library: one built without it would load, ignore the curve keys and
+## place rows GDScript would not (rebuild it: native/README.md).
 func test_the_library_reports_the_curves_capability() -> void:
 	if _skip_without_library():
 		return
@@ -126,21 +126,19 @@ func test_the_library_reports_the_curves_capability() -> void:
 	assert_eq(ScatterNative._refusal(Parity.curved_species(curved)), "", "curved jobs run natively")
 
 
-## S12c: and the water_dist axis (version() names "water"). A library built before S12c fails
-## here and in every curved parity check instead of placing rows without the distance curve.
+## And the water_dist axis (version() names "water"). A library built without it fails here and
+## in every curved parity check instead of placing rows without the distance curve.
 func test_the_library_reports_the_water_capability() -> void:
 	if _skip_without_library():
 		return
 	assert_string_contains(ScatterNative.version(), ScatterNative.CAPABILITY_WATER)
-	# 6: the rule noise went 3D (rockstretch); a library built before it scatters by the
-	# sheared 2D noise and disagrees with the GDScript twin on every slope. 7: the chunk call
-	# (scatterload; generation unchanged, test_scatter_native_chunk checks the call). 8: rule_fields
-	# (TerrainRules.sample_fields, card terrainrules; test_terrain_fields_native checks it). 9: the
-	# water field's hot passes (card painter-water-latency; test_water_field_native checks them).
-	# 10 and wfield2: the foot seam pass and the marks' CUSTOM2 in the mesh call (card
-	# painter-water-editcost; test_water_field_native and test_water_field_marks check them).
-	# terra: the library holds TerraDerive (card terraform-p1-native; the terra tests check it).
-	# 11: water_derive reads the hang share's "hang" key (card river-curtain, bumped by river-box).
+	# The version string names what the library holds. The rule noise is 3D: a library with the
+	# sheared 2D noise scatters differently from the GDScript twin on every slope. The chunk call
+	# (generation is unchanged; test_scatter_native_chunk checks the call); rule_fields
+	# (TerrainRules.sample_fields; test_terrain_fields_native checks it); the water field's hot
+	# passes (test_water_field_native checks them); the foot seam pass and the marks' CUSTOM2 in
+	# the mesh call (test_water_field_native and test_water_field_marks check them); TerraDerive
+	# (the terra tests check it); water_derive reads the hang share's "hang" key.
 	assert_eq(
 		ScatterNative.version(),
 		"ttscatter 11 curves water chunk fields wfield2 terra",
@@ -238,7 +236,7 @@ func test_terrain_response_rows_do_not_depend_on_the_job_region() -> void:
 	assert_gt(checked, 20)
 
 
-## The grids the library computes from pack()'s "source" (card native-cover) against grids_for's
+## The grids the library computes from pack()'s "source" against grids_for's
 ## GDScript, byte for byte: steep landforms (curvature, steepness, face proximity), the map edge,
 ## and plain, built, cliff and ash surfaces painted in overlapping weights (painted fields and the
 ## path fringe).

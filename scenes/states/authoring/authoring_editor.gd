@@ -18,7 +18,7 @@ extends RefCounted
 ## History. A stroke records MaskStroke's per-block compressed diff, a prop gesture its 10 m
 ## cell's rows before and after; undo and redo re-apply a side and refresh exactly its area.
 ## The redo methods are public (apply_mask_diff, apply_surface_diff, set_prop_cell,
-## HeightEditor.apply_diff, WaterEditor.apply_edit, CrossingEditor.apply_list): a live edit
+## HeightEditor.apply_diff, CrossingEditor.apply_list): a live edit
 ## during play (LiveEditCodec) is one entry's after side, applied through them on a peer.
 ##
 ## The ground (Sculpt, Paint, Path, a village's paving, a wall's pad) is the terrain core's
@@ -32,10 +32,11 @@ extends RefCounted
 ## `heights` (HeightEditor) owns the height work the core's landings, water edits and live edits
 ## share (terrain chunks, collision, plant and prop snapping within per-frame budgets).
 ##
-## Water: `water` (WaterEditor) carves, paints and erases water (stroke_dab etc.); crossings:
-## `crossings` (CrossingEditor), following ground and water edits. Fire: `fire` (FireEditor) lays
-## and puts out persistent ground fire (begin_fire_stroke, then stroke_dab etc.), drawn by the
-## map's FireField (refresh_fire).
+## Water: River, Pond and water erase are TerraEditor gestures (`terra`'s water hooks); `water`
+## (WaterEditor) lands the water the core derived (wet dressing, surface, wet rocks, followers).
+## Crossings: `crossings` (CrossingEditor), following ground and water edits. Fire: `fire`
+## (FireEditor) lays and puts out persistent ground fire (begin_fire_stroke, then stroke_dab etc.),
+## drawn by the map's FireField (refresh_fire).
 
 ## Emitted after every change to the map (strokes, props, undo, redo), for dirty tracking.
 signal edited
@@ -58,7 +59,7 @@ var last_dab_usec: int = 0
 var ground_updates: int = 0
 ## Rocks survive terrain changes: the rocks a sculpt stroke keeps (made by create()).
 var rock_keeper: RockKeeper = null
-## The height (P3), water (P4-3) and crossing (P4b-1) edits, made by create().
+## The height edits, the water landing and the crossing edits, made by create().
 var heights: HeightEditor = null
 var water: WaterEditor = null
 var crossings: CrossingEditor = null
@@ -176,20 +177,16 @@ func is_stroking() -> bool:
 	return (
 		_stroke != null
 		or terra.is_stroking()
-		or water.is_stroking()
 		or fire.is_stroking()
 	)
 
 
 ## Exposes the capsule from `from` to `to` (world space) of world radius `radius` for
-## `seconds`, for whichever stroke is in progress (mask, the core's sculpt, paint or water,
-## water's pond or erase, fire). Call flush() once after the frame's dabs.
+## `seconds`, for whichever stroke is in progress (the core's sculpt, paint or water, mask, fire).
+## Call flush() once after the frame's dabs.
 func stroke_dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> void:
 	if terra.is_stroking():
 		terra.dab(from, to, radius, seconds)
-		return
-	if water.is_stroking():
-		water.dab(from, to, radius)
 		return
 	if fire.is_stroking():
 		fire.dab(from, to, radius, seconds)
@@ -219,8 +216,6 @@ func flush() -> void:
 func end_stroke() -> bool:
 	if terra.is_stroking():
 		return terra.end_stroke()
-	if water.is_stroking():
-		return water.end_stroke()
 	if fire.is_stroking():
 		return fire.end()
 	if _stroke == null:
@@ -249,9 +244,6 @@ func end_stroke() -> bool:
 func cancel_stroke() -> void:
 	if terra.is_stroking():
 		terra.cancel_stroke()
-		return
-	if water.is_stroking():
-		water.cancel_stroke()
 		return
 	if fire.is_stroking():
 		fire.cancel()

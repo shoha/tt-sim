@@ -1,7 +1,7 @@
 class_name PainterWarmup
 extends RefCounted
 ## Compiles the painted look's shaders and pipelines before the first Painted draw, off the main
-## thread (card painter-perf-warmup, docs/systems/painter.md "Warm-up").
+## thread (docs/systems/painter.md "Warm-up").
 ##
 ## The cost. The first Painted level of a session (and the first switch Classic -> Painted in a
 ## running level) draws the painter shaders (covered_shaders()) in their vertex layouts for the
@@ -31,8 +31,8 @@ extends RefCounted
 ## (painter_pending). A Classic session never starts it. Headless runs draw nothing: is_ready() is
 ## true there and start() does nothing.
 ##
-## Why the title run makes no samples (card painter-perf-cold, first Painted level, Godot caches
-## off, debug build): a full run at the title, then a second run over the level's world, left the
+## Why the title run makes no samples (measured on the first Painted level, Godot caches off,
+## debug build): a full run at the title, then a second run over the level's world, left the
 ## main thread three frames of 1.0 to 1.8 s (the level's own first draws still compiled about 57
 ## surface and 48 specialization pipelines, and the main thread stalled 1.3 s as the second run's
 ## workers started), worst covered frame 1429 to 1521 ms in six runs. With the title run lite and
@@ -76,13 +76,13 @@ const TREE_BLOCKIN_BARE := "res://painter/shaders/painter_tree_blockin_bare.gdsh
 # The discard-free camera masses (PainterTreeFast), in leaf and in a bare season.
 const TREE_BLOCKIN_FAST := "res://painter/shaders/painter_tree_blockin_fast.gdshader"
 const TREE_BLOCKIN_FAST_BARE := "res://painter/shaders/painter_tree_blockin_fast_bare.gdshader"
-# The variants a tree an event burns draws with (painter-fire), warmed with their group so the first
-# fire compiles nothing on the main thread.
+# The variants a tree an event burns draws with, warmed with their group so the first fire
+# compiles nothing on the main thread.
 const TREE_STROKE_BURN := "res://painter/shaders/painter_tree_stroke_burn.gdshader"
 const TREE_BLOCKIN_BURN := "res://painter/shaders/painter_tree_blockin_burn.gdshader"
 const TREE_STROKE_BARE_BURN := "res://painter/shaders/painter_tree_stroke_bare_burn.gdshader"
 const TREE_BLOCKIN_BARE_BURN := "res://painter/shaders/painter_tree_blockin_bare_burn.gdshader"
-## The brush window ghost's glass passes (PainterTreeSettle.glass, card tree-settle round 5).
+## The brush window ghost's glass passes (PainterTreeSettle.glass).
 const TREE_STROKE_GLASS := "res://painter/shaders/painter_tree_stroke_glass.gdshader"
 const TREE_BLOCKIN_GLASS := "res://painter/shaders/painter_tree_blockin_glass.gdshader"
 ## The water's two shaders (PainterWater.SHADER, FALL_SHADER).

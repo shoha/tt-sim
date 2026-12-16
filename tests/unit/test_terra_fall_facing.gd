@@ -4,12 +4,12 @@ extends GutTest
 ## real points replace the look-ahead and the line near the lip re-shapes. A facing that followed
 ## the line's chord there would swing about 45 deg over 0.8 s on the c film.
 ## The stroke is the c film's (held_fall_walk.bin's last send) cut to each pen prefix, as the pen
-## draws it, with the held stroke's memory armed as the live sender arms it (set_held_hold).
+## draws it.
 ## The facing measured is the DRAWN curtain's, not the fall record's: the record held 90.0 deg on
 ## every send while the curtain the painter draws (along the river's line from the lip to
 ## WaterCarve.fall_foot past it, _curtain) turned 81 -> 134 -> 120 deg with the pen, because the
 ## line ran down the face the way the pen went. The derive redraws each face as a straight run
-## down the ledge (terra_water.cpp straighten_faces).
+## down the ledge (terra_river_profile.cpp profile_shape and the snapped fall).
 
 const WALK_FIXTURE := "res://tests/fixtures/held_fall_walk.bin"
 ## Measured: the drawn curtain lands at prefix 22 at 89.5 deg and swings 2.2 deg in all, at most
@@ -28,10 +28,6 @@ const MAX_LIP_STEP_PAST_M := 0.03
 const MAX_LIP_STEP_M := 0.16
 
 var _frames: Array[Dictionary] = []
-
-
-func after_all() -> void:
-	TerraCore.set_held_hold(false)
 
 
 func test_the_held_fall_keeps_its_facing_as_the_pen_crosses_the_lip() -> void:
@@ -144,7 +140,6 @@ func _walk() -> Array[Dictionary]:
 	var arc := PackedFloat32Array([0.0])
 	for k in range(1, pts.size()):
 		arc.append(arc[k - 1] + pts[k].distance_to(pts[k - 1]))
-	TerraCore.set_held_hold(true)
 	for n in range(18, pts.size() + 1):
 		var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
 		for p in walk["prims"]:
@@ -173,7 +168,6 @@ func _walk() -> Array[Dictionary]:
 				"tip": pts[n - 1],
 			}
 		)
-	TerraCore.set_held_hold(false)
 	return _frames
 
 

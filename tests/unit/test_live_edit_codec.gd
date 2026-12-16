@@ -134,27 +134,10 @@ func test_crossings_props_and_water_are_checked_with_the_document_rules() -> voi
 	}
 	for why in cases:
 		assert_ne(_refused(LiveEditCodec._op("props", cases[why]), doc), "", why)
-	var pond_mask := PackedByteArray()
-	pond_mask.resize(doc.sample_count())
-	pond_mask[0] = 7
-	var record := {
-		"props_after": {},
-		"kept": {},
-		"crossings": {},
-		"water_after":
-		{
-			"bodies": [],
-			"pond_mask": pond_mask.compress(LiveEditReader.COMPRESSION),
-			"pond_size": doc.sample_count(),
-		},
-		"dressing_after": {"data": PackedByteArray(), "size": 0},
-		"region": Rect2i(0, 0, 4, 4),
-	}
+	# Water is the terrain core's ("terra" ops): a "water" op is no kind a peer reads.
+	var record := {"props_after": {}, "kept": {}, "crossings": {}}
 	var water := LiveEditCodec._op("water", [{}, record])
-	assert_ne(_refused(water, doc), "", "a pond mask naming a pond that is not there")
-	pond_mask[0] = 0
-	record.water_after.pond_mask = pond_mask.compress(LiveEditReader.COMPRESSION)
-	assert_eq(_refused(water, doc), "", "the emptied pond mask reads back")
+	assert_string_contains(_refused(water, doc), "unknown kind", "a water op is refused")
 
 
 func test_the_palette_tables_are_built_once() -> void:

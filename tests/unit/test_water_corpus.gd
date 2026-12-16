@@ -46,7 +46,7 @@ const KNOWN := {
 ## Per map: the coordinate jumps inside a stroke's junction with itself (a ratchet too).
 const JUNCTION_SEAMS := {"flat": 43, "flat2": 14, "tilt": 1, "steps": 0, "steps_wide": 0, "wood": 0}
 
-## The stream ends each pond of these layouts joins (WaterEditor.compute "joined"). 0: the ends
+## The stream ends each pond of these layouts joins (the pond dig's "joined"). 0: the ends
 ## are within reach but at another level, the stepped connector would stand proud of its bank
 ## (perched samples), so the guard drops the join and the end is said (not solved: the samples are
 ## proud by the corpus's own measure too, water over 0.3 m above the dry ground beside it).

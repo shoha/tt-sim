@@ -2,13 +2,12 @@ extends GutTest
 
 ## The painted look's warm-up (PainterWarmup): it covers every painter shader the painter draws, its
 ## copied shader paths are the owners' and its vertex layouts make the surface formats the real
-## producers make (and the ones measured on a live Painted level, card painter-perf-warmup).
+## producers make (and the ones measured on a live Painted level).
 
 const MEASURED_GROUND := 0x800001037
 const MEASURED_LIT := 0x80000101f
 const MEASURED_TREE := 0x800001031
-## CUSTOM1 one float (the ledge width) since card snow-one-law round 4; TEX_UV (a log end's disc)
-## since card look-wood-walls round 11.
+## CUSTOM1 is one float (the ledge width); TEX_UV carries a log end's disc.
 const MEASURED_MANNER := 0x80004f0ff
 const MEASURED_YARD := 0x80000100f
 
@@ -83,7 +82,7 @@ func test_the_layouts_make_the_measured_formats() -> void:
 	assert_eq(_format_of(_sample_named("ground_plain")), _format_of(_sample_named("solid_plain")))
 	assert_eq(_format_of(_sample_named("plant_lit")), MEASURED_LIT)
 	assert_eq(_format_of(_sample_named("solid_lit")), MEASURED_LIT)
-	# A structure surface's (StructureGeometry.surface_arrays, UV2 included since snow-one-law).
+	# A structure surface's (StructureGeometry.surface_arrays, UV2 included).
 	assert_eq(
 		_format_of(_sample_named("structure")),
 		_format_of({"arrays": StructureWarmup.quad_arrays()}),
@@ -146,10 +145,10 @@ func test_headless_is_ready_and_starts_nothing() -> void:
 	assert_true(PainterWarmup.is_ready(true))
 
 
-## painter-errors-fix: the engine's sun shadow tier setter clears every 3D shader's pipelines even
-## for the tier already set, and each map load re-applied it while the warm-up's workers built the
-## new world's pipelines ("Invalid Task ID" at the workers' mesh_create_from_surfaces). The tier is
-## set only when it changes (SunShadowQuality.set_quality).
+## The engine's sun shadow tier setter clears every 3D shader's pipelines even for the tier
+## already set, so re-applying it at each map load while the warm-up's workers build the new
+## world's pipelines fails with "Invalid Task ID" at the workers' mesh_create_from_surfaces. The
+## tier is set only when it changes (SunShadowQuality.set_quality).
 func test_the_sun_shadow_tier_is_set_only_when_it_changes() -> void:
 	SunShadowQuality.reset()
 	var fresh := SunShadowQuality.current()
@@ -165,7 +164,7 @@ func test_the_sun_shadow_tier_is_set_only_when_it_changes() -> void:
 
 
 ## Every script of the game sets the tier through SunShadowQuality, so a map load never calls the
-## engine's setter with the tier in force (DebugRenderToggles.refresh did, at every map load).
+## engine's setter with the tier in force.
 func test_nothing_calls_the_engine_tier_setter_directly() -> void:
 	var direct := "RenderingServer.directional_soft_shadow_filter_set_quality("
 	var callers: Array[String] = []
@@ -176,7 +175,7 @@ func test_nothing_calls_the_engine_tier_setter_directly() -> void:
 
 
 ## The scripts under `dir` with a code line holding `text`; a render job's gitignored `local`
-## folder (one card's probes) is left out.
+## folder (probes) is left out.
 func _scripts_calling(dir: String, text: String, out: Array[String]) -> void:
 	for sub: String in DirAccess.get_directories_at(dir):
 		if sub != "local":

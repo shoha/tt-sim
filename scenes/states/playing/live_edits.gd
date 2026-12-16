@@ -91,7 +91,7 @@ static func create(
 	if scatter != null:
 		scatter.attach_document(doc)
 	service.editor = AuthoringEditor.create(doc, root, service.history)
-	# Water edits compute on a worker, as the Water tool's do, so none freezes a frame.
+	# The water landing computes on a worker, as in authoring, so none freezes a frame.
 	service.editor.water.use_worker = true
 	if gm_side:
 		# The side that plans a stroke compiles the water conditioner now, not in the first
