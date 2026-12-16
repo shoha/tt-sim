@@ -1222,8 +1222,8 @@ summer +0.07 to +0.12 against +0.06.
   (`tree_row(..., live)`), and the stroke body's loop bound (`n_run`) reads it in leaf (texel 1 z in a bare
   season). `PainterTrees._slot_units(d)` is `n_live` in leaf and `n_slots` in a bare season: a bare
   season draws the whole table, since a kept clump has no burial test, so winter cost is unchanged by it.
-  A season flip makes the stroke instances again (`_restroke()`, about 2 ms for 127 trees);
-  `set_live_counts(false)` draws every slot (the A/B switch). Bushes are not split (`pack_bush`, their
+  A season flip makes the stroke instances again (`_restroke()`, about 2 ms for 127 trees).
+  Bushes are not split (`pack_bush`, their
   `n_live` equals `n_slots`; `BUSH_SLOT_PER_INST` 10 holds a large bush's 20 roots). `PainterTreePack.BURY_MARGIN`
   is -1 (exactly the shader's test, pixel-equal); 0 or more also lists the roots inside ANY other leaf clump
   with its axes shortened by that many meters: -0.07 ms at 0.15 and -0.14 ms at 0.0 at taiga home, but those

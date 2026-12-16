@@ -127,8 +127,8 @@ func test_every_painted_node_holds_its_builders_rows() -> void:
 func test_a_restroke_keeps_the_rows_readable() -> void:
 	var painted := _painted()
 	var trees: PainterTrees = painted[1]
-	trees.set_live_counts(not trees._live_counts)
+	trees._restroke()
 	assert_eq(_assert_cells(trees, 2), 6, "three stroke levels a cell, rewritten in place")
-	trees.set_live_counts(not trees._live_counts)
-	assert_eq(_assert_cells(trees, 2), 6, "and back")
+	trees._restroke()
+	assert_eq(_assert_cells(trees, 2), 6, "and again")
 	(painted[0] as PainterSurfaces).release()
