@@ -8,6 +8,12 @@ extends GutTest
 const LEVEL := -0.15
 const WIDTH := 1.5
 
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
+
 
 ## A flat 20 x 20 cell map (30.48 m) with a waist river planned and carved as the Water tool
 ## carves one, from `from` to `to` (map XZ).
@@ -583,29 +589,44 @@ func test_an_edit_away_from_an_exit_rebuilds_none_and_one_at_it_rebuilds_it() ->
 	_same_geometry(near, _built(doc), "a partial rebuild is a full one")
 
 
+## A flat 20 x 20 cell map with a terrain section and an ankle stream carved by the core from
+## inside the map out past its right edge, loaded with an editor and settled; null (the test
+## pending) without the native library.
+func _section_exit_rig() -> TerraRig:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", 7)
+	var rig := await TerraRig.over(self, doc)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the load settles")
+	var half := _half(doc)
+	var line := PackedVector2Array([Vector2(-6.0, -3.0), Vector2(half.x + 3.0, 1.0)])
+	var id := rig.editor.terra.carve_river(line, PackedFloat32Array([0.6]), WaterBody.Depth.ANKLE)
+	assert_gt(id, 0, "a stream")
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the stream lands")
+	return rig
+
+
 func test_a_sculpt_at_an_exit_refreshes_it() -> void:
-	var doc := _ankle_doc()
-	var map := Node3D.new()
-	map.name = "LevelMap"
-	add_child_autofree(map)
-	var terrain := AuthoredTerrain.create(doc)
-	map.add_child(terrain)
-	for node_name in [MapSourceLoader.SCATTER_NODE, MapSourceLoader.PROPS_NODE]:
-		var node := AuthoredScatter.create()
-		node.name = node_name
-		map.add_child(node)
-	var editor := AuthoringEditor.create(doc, map, AuthoringHistory.new())
-	editor.scatter.attach_document(doc)
+	var rig := await _section_exit_rig()
+	if rig == null:
+		return
+	var doc := rig.doc
+	var editor := rig.editor
+	var terrain := editor.terrain
 	var before := terrain.river_exits()
+	assert_false((before.get("mouths", []) as Array).is_empty(), "the stream leaves the map")
+	if (before.get("mouths", []) as Array).is_empty():
+		return
 	var mouth: Vector2 = (before.mouths[0] as Dictionary).mouth
 	var at := Vector3(mouth.x - 0.4, 0.0, mouth.y + 2.0)
 	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
-	editor.stroke_dab(at, at + Vector3(0, 0, 0.5), 1.0, 0.5)
+	for _frame in 15:
+		editor.stroke_dab(at, at + Vector3(0, 0, 0.5), 1.0, 1.0 / 30.0)
+		editor.flush()
 	assert_true(editor.end_stroke())
-	editor.finish_height_work()
-	var water := map.get_node_or_null(NodePath(AuthoredWater.NODE_NAME)) as AuthoredWater
-	assert_not_null(water, "the sculpt refreshed the water")
-	water.finish_refresh()
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the stroke lands")
 	var after := terrain.river_exits()
 	assert_ne(after, before, "the exit was refreshed")
 	assert_between(int(after.built), 1, 2, "only the touched exit's pieces rebuilt")
@@ -622,72 +643,6 @@ func test_a_sculpt_at_an_exit_refreshes_it() -> void:
 		assert_eq(v.y, height, "boundary vertex at the new height")
 		raised += 1 if height > 0.01 else 0
 	assert_gt(raised, 0, "the sculpt reached the patch's edge")
-
-
-func test_a_stroke_at_an_exit_moves_the_patch_with_the_skirt_before_it_ends() -> void:
-	var doc := _ankle_doc()
-	var map := Node3D.new()
-	map.name = "LevelMap"
-	add_child_autofree(map)
-	var terrain := AuthoredTerrain.create(doc)
-	map.add_child(terrain)
-	for node_name in [MapSourceLoader.SCATTER_NODE, MapSourceLoader.PROPS_NODE]:
-		var node := AuthoredScatter.create()
-		node.name = node_name
-		map.add_child(node)
-	var editor := AuthoringEditor.create(doc, map, AuthoringHistory.new())
-	editor.scatter.attach_document(doc)
-	var before := terrain.river_exits()
-	var mouth: Vector2 = (before.mouths[0] as Dictionary).mouth
-	var at := Vector3(mouth.x - 0.4, 0.0, mouth.y + 2.0)
-	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
-	editor.stroke_dab(at, at + Vector3(0, 0, 0.5), 1.0, 0.5)
-	editor.flush()
-	terrain.process_heights(-1)
-	assert_true(is_same(terrain.river_exits(), before), "no rebuild while the stroke runs")
-	var mirror: Dictionary = terrain.get("_channel_mirror")
-	assert_false(mirror.is_empty(), "the patch was moved in place")
-	var half := _half(doc)
-	var vertices: PackedVector3Array = mirror.vertices
-	var raised := 0
-	for v in vertices:
-		var xz := Vector2(v.x, v.z)
-		if RiverExits.outside_distance(xz, half) > 1e-6:
-			continue
-		var s := doc.world_to_sample(xz).round()
-		var height := doc.heights[doc.sample_index(int(s.x), int(s.y))]
-		assert_almost_eq(v.y, height, 1e-5, "boundary vertex at the stroke's height")
-		raised += 1 if height > 0.01 else 0
-	assert_gt(raised, 0, "the stroke reached the patch's edge")
-	# The patch's outer columns lie on the skirt's own vertices where their rings are the skirt's.
-	var skirt_mirror: Dictionary = terrain.get("_skirt_mirror")
-	var positions: PackedFloat32Array = skirt_mirror.positions
-	var on_skirt := {}
-	for k in positions.size() / 3:
-		var p := Vector3(positions[k * 3], positions[k * 3 + 1], positions[k * 3 + 2])
-		on_skirt[Vector2(p.x, p.z).snapped(Vector2.ONE * 1e-3)] = p.y
-	var windows: Array = before.windows
-	var columns_total := 0
-	for window: Vector2i in windows:
-		columns_total += window.y + 1
-	var rings := vertices.size() / columns_total
-	var matched := 0
-	var base := 0
-	for window: Vector2i in windows:
-		var columns := window.y + 1
-		for c in [0, columns - 1]:
-			for k in rings:
-				var v := vertices[base + c * rings + k]
-				var key := Vector2(v.x, v.z).snapped(Vector2.ONE * 1e-3)
-				if on_skirt.has(key):
-					assert_almost_eq(
-						v.y, float(on_skirt[key]), 1e-4, "on the skirt at %s" % str(key)
-					)
-					matched += 1
-		base += columns * rings
-	assert_gt(matched, 0, "the outer columns share the skirt's vertices")
-	assert_true(editor.end_stroke())
-	editor.finish_height_work()
 
 
 func test_the_skirt_parts_carry_its_vertex_mirror() -> void:

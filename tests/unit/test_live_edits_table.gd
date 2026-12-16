@@ -1,17 +1,17 @@
 extends GutTest
 
 ## LiveEdits, the table's live map edits, end to end without a network: a saved authored level
-## (forest west of a river, a plank bridge over it) is loaded three times the way play loads a
-## document's map (MapSourceLoader.keep_props_apart), as the GM's copy, a client's and a late
-## joiner's, each with its own LiveEdits. The GM's ops (a forest clear, a sculpt, the bridge
-## removed, that removal undone, a fire laid and partly put out) leave the GM's service as
-## logged bytes and reach the client's service in order, as NetworkGameSync would hand them
-## over; after each the two MapFingerprints match and the two draw as many flames. The late
-## joiner then takes the header and the whole log and has the GM's map at once, before any
-## frame passes (the catch-up is drained, so the tokens that follow land on the edited ground),
-## its fire and ash included and its FireField drawn again. The kept document a session file
-## writes holds fire.png. Ops of another table, repeated or past a gap are dropped, and a
-## refused op stops the table taking more.
+## with a terrain section (forest west of a river, a plank bridge over it) is loaded three times
+## the way play loads a document's map (MapSourceLoader.keep_props_apart), as the GM's copy, a
+## client's and a late joiner's, each with its own LiveEdits. The GM's ops (a forest clear, a
+## sculpt, the bridge removed, that removal undone, a fire laid and partly put out) leave the
+## GM's service as logged bytes and reach the client's service in order, as NetworkGameSync
+## would hand them over; after each the two MapFingerprints match and the two draw as many
+## flames. The late joiner then takes the header and the whole log and has the GM's map at
+## once, before any frame passes (the catch-up is drained, so the tokens that follow land on the
+## edited ground), its fire and ash included and its FireField drawn again. The kept document a
+## session file writes holds fire.png. Ops of another table, repeated or past a gap are dropped,
+## and a refused op stops the table taking more.
 
 const DIR := "user://_live_edits_table/"
 const LEVEL := DIR + "map.ttmap"
@@ -21,8 +21,6 @@ const MAP_CELLS := 24
 const SEED := 77
 const FOREST_EDGE_X := 2.0
 const RIVER: Array[Vector2] = [Vector2(8, -20), Vector2(9, 0), Vector2(10, 20)]
-## Ground and water shapes shared with the carve tests.
-const Fixtures := preload("res://tests/unit/water_fixtures.gd")
 ## The longest a wait may take, in wall time. Not a frame count: the frames scatter regeneration
 ## takes (WorkerThreadPool jobs) grow with a slower, narrower machine, so a frame cap fails a
 ## slow CI runner (the measurements are at test_live_map_edits.gd's SETTLE_S).
@@ -46,10 +44,14 @@ func after_all() -> void:
 	DirAccess.remove_absolute(DIR.trim_suffix("/"))
 
 
-## Builds the level with an editor (forest, river, plank bridge) and saves it once its scatter
-## has landed; false if it never did, since a level saved early holds rows its own masks would
-## not grow, and every comparison after it would be against those.
+## Builds the level with an editor (forest, a river carved by the core, plank bridge) on a map with
+## a terrain section and saves it once its scatter has landed; false if it never did, since a level
+## saved early holds rows its own masks would not grow, and every comparison after it would be
+## against those. False (the test pending) without the native library.
 func _make_level() -> bool:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return false
 	var doc := MapDocument.create_flat(Vector2i(MAP_CELLS, MAP_CELLS), "grass", "net", SEED)
 	doc.biome_ids = PackedStringArray([FOREST])
 	var slots := PackedByteArray()
@@ -63,31 +65,26 @@ func _make_level() -> bool:
 				density[doc.sample_index(x, z)] = 200
 	doc.biome_slots = slots
 	doc.biome_density = density
-	# The river, planned and carved into the document before the map is built (a map without a
-	# terrain section takes no Water edits).
-	var river := Fixtures.river(doc, RIVER[0], RIVER[-1], 1.4, WaterBody.Depth.WAIST)
-	assert_false(river.is_empty(), "the river is carved")
-	var loader := MapSourceLoader.new(get_tree())
-	loader.separate_props = true
-	var root := await loader.build_async("", doc)
-	add_child(root)
-	var scatter := root.get_node(MapSourceLoader.SCATTER_NODE) as AuthoredScatter
-	scatter.attach_document(doc)
-	var e := AuthoringEditor.create(doc, root, AuthoringHistory.new())
+	# A map with a terrain section, as a new map is: the ground and water edits run on the core.
+	var rig := await TerraRig.over(self, doc)
+	assert_not_null(rig, "the map loads with a terrain section")
+	if rig == null:
+		return false
+	var e := rig.editor
 	e.scatter.request_region(Rect2(-doc.extent_m() * 0.5, doc.extent_m()))
-	# The river's wet dressing and surface, as an opened map with water has them.
-	e.water.refresh()
-	e.finish_height_work()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	var line := PackedVector2Array(RIVER)
+	var river := e.terra.carve_river(line, PackedFloat32Array([1.4]), WaterBody.Depth.WAIST)
+	assert_gt(river, 0, "the river is carved")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the river lands")
 	var bridge := e.crossings.place(Crossing.Kind.PLANK, Vector3(5, 0, 0), Vector3(13, 0, 0))
 	assert_gt(bridge, 0, "a plank bridge spans the river")
-	e.finish_height_work()
-	var growing := func() -> bool: return e.scatter.is_regenerating() or e.scatter.is_growing()
-	var settled: bool = await _wait(growing, "the level's scatter")
+	var settled: bool = await TerraRig.settle(get_tree(), [rig])
+	assert_true(settled, "the level's scatter settles")
 	doc.scatter = e.scatter.rows_by_asset()
 	doc.props = e.props.rows_by_asset()
 	assert_eq(MapDocumentIO.write(doc, LEVEL), OK)
-	remove_child(root)
-	root.free()
+	TerraRig.free_all([rig])
 	return settled
 
 

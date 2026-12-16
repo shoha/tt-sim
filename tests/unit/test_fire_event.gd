@@ -4,13 +4,14 @@ extends GutTest
 ## whole way, and a path's ground matching a circle's of its radius on its center line.
 ##
 ## A fire (TerrainEvent.Kind.FIRE, the Events pane's Start a fire) end to end without a
-## network, on a forest level loaded as the GM's copy and a client's, each with its LiveEdits
-## and TerrainEvents (as test_terrain_events does for a collapse and a fall). The event's bytes
-## reach the client's service and both boards play the fire; only once it has burnt out does
-## the GM's side make the change, one history entry labeled "Start a fire" of two strokes,
-## which reach the client as two ops (the burnt biome's mask, then the ash surface; a Clear and
-## the peat on a palette without them). The maps then match; an undo restores the forest
-## without playing anything, and a late joiner gets only the ops.
+## network, on a forest level with a terrain section loaded as the GM's copy and a client's, each
+## with its LiveEdits and TerrainEvents (as test_terrain_events does for a collapse and a fall).
+## The event's bytes reach the client's service and both boards play the fire; only once it has
+## burnt out does the GM's side make the change, one history entry labeled "Start a fire" of two
+## strokes, which reach the client as two ops (the burnt biome's mask, then the ash painted
+## through the terrain core as a "terra" op; a Clear and the peat on a palette without them).
+## The maps then match; an undo restores the forest without playing anything, and a late joiner
+## gets only the ops.
 
 const DIR := "user://_fire_event_test/"
 const LEVEL := DIR + "map.ttmap"
@@ -74,9 +75,13 @@ func _restore_palette() -> void:
 	_palette_saved = {}
 
 
-## Builds the forest level and saves it once its scatter has landed; false if it never did,
-## since a level saved early holds rows its own masks would not grow.
+## Builds the forest level (a map with a terrain section) and saves it once its scatter has
+## landed; false if it never did, since a level saved early holds rows its own masks would not
+## grow, and false (the test pending) without the native library.
 func _make_level() -> bool:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return false
 	# Birch's ground (treecube 1c05fb0): a base whose rules and accents the forest shares.
 	var doc := MapDocument.create_flat(Vector2i(MAP_CELLS, MAP_CELLS), "grass_birch", "fire", SEED)
 	doc.biome_ids = PackedStringArray([FOREST])
@@ -91,6 +96,8 @@ func _make_level() -> bool:
 				density[doc.sample_index(x, z)] = 220
 	doc.biome_slots = slots
 	doc.biome_density = density
+	# A terrain section, as a new map has: the ash is painted through the terrain core.
+	assert_true(TerraBridge.seed_new_map(doc), "the map has a terrain section")
 	var loader := MapSourceLoader.new(get_tree())
 	loader.separate_props = true
 	var root := await loader.build_async("", doc)
@@ -165,7 +172,7 @@ func _advance(copies: Array, seconds: float) -> void:
 		copy.edits.events.advance(seconds)
 
 
-## The kinds of `copy`'s ops from `first` on ("mask", "surface").
+## The kinds of `copy`'s ops from `first` on ("mask", "terra").
 func _kinds(copy: Copy, first: int) -> Array:
 	var kinds := []
 	for index in range(first, copy.edits.op_log.size()):
@@ -240,7 +247,7 @@ func test_a_fire_burns_the_forest_on_every_board_then_changes_the_map() -> void:
 	# A palette from before the fire (no ash, no burnt biome): a Clear and the peat.
 	_old_palette()
 	await _burn(gm, client, OLD_CENTER, 5)
-	assert_eq(_kinds(gm, 0), ["mask", "surface"], "a Clear, then the peat")
+	assert_eq(_kinds(gm, 0), ["mask", "terra"], "a Clear, then the peat")
 	assert_eq(client.edits.op_log.size(), 2, "the client has both")
 	for copy: Copy in [gm, client]:
 		assert_true(copy.doc.surface_ids.has(FireSweep.ASH_FALLBACK), "peat laid")
@@ -254,7 +261,7 @@ func test_a_fire_burns_the_forest_on_every_board_then_changes_the_map() -> void:
 	assert_ne(burnt, "", "this palette has the burnt forest")
 	var entry := await _burn(gm, client, FIRE_CENTER, 9)
 	assert_eq(told, [TerrainEvent.Kind.FIRE, TerrainEvent.Kind.FIRE], "a player is told each time")
-	assert_eq(_kinds(gm, 2), ["mask", "surface"], "the burnt biome, then the ash")
+	assert_eq(_kinds(gm, 2), ["mask", "terra"], "the burnt biome, then the ash")
 	assert_eq(client.edits.op_log.size(), 4)
 	for copy: Copy in [gm, client]:
 		assert_true(copy.doc.surface_ids.has(FireSweep.ASH), "ash laid")
@@ -272,7 +279,7 @@ func test_a_fire_burns_the_forest_on_every_board_then_changes_the_map() -> void:
 	assert_eq(gm.edits.history.undo(), EventPresets.IGNITE_LABEL)
 	assert_eq(gm.edits.events.active_count(), 0, "an undo plays no effect")
 	await _settle([gm, client], "the undo")
-	assert_eq(_kinds(gm, 4), ["surface", "mask"], "the ash first, then the forest")
+	assert_eq(_kinds(gm, 4), ["terra", "mask"], "the ash first, then the forest")
 	assert_eq(_biome_at(gm.doc, FIRE_CENTER), FOREST, "the forest is back")
 	var back := FireSweep.burnable(gm.edits.editor.scatter, FIRE_CENTER, RADIUS)
 	assert_eq(back.size(), standing.size(), "every tree stands again")
@@ -382,7 +389,7 @@ func test_a_fire_along_a_path_burns_the_forest_and_ashes_the_meadow() -> void:
 	assert_eq(entry.get("preset"), TerrainEvent.Kind.FIRE)
 	assert_eq((entry.get("parts", []) as Array).size(), 2, "of two strokes")
 	await _settle([gm, client], "the path fire")
-	assert_eq(_kinds(gm, logged), ["mask", "surface"], "the burnt biome, then the ash")
+	assert_eq(_kinds(gm, logged), ["mask", "terra"], "the burnt biome, then the ash")
 	assert_eq(client.edits.op_log.size(), 2, "the client has both")
 	var burnt := FireSweep.burnt_biome()
 	for copy: Copy in [gm, client]:

@@ -31,6 +31,7 @@ var _editor: AuthoringEditor = null
 var _surfaces: PainterSurfaces = null
 var _field: PainterWaterField = null
 var _edits: Array[Rect2i] = []
+var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
@@ -42,6 +43,7 @@ func after_each() -> void:
 	_surfaces = null
 	_editor = null
 	_edits.clear()
+	TerraRig.free_all(_rigs)
 
 
 # ---------------------------------------------------------------- changed_rect, pure
@@ -161,15 +163,37 @@ func _grid() -> Rect2i:
 	return Rect2i(0, 0, _doc.samples_x(), _doc.samples_z())
 
 
-## The kept zone maps and water field against a whole rebuild of the document as it is now.
-func _check(label: String) -> void:
+## The water field a fresh PainterWaterField builds over the map as it is now: on a map with a
+## terrain section the field follows the session's derive, so its whole build is a new field
+## attached to the same map, not WaterField.build of the document.
+func _fresh_field() -> WaterField:
+	var fresh := PainterWaterField.new()
+	var material := ShaderMaterial.new()
+	material.shader = load(PainterWater.SHADER) as Shader
+	assert_true(fresh.attach(_map, material), "a fresh field attaches")
+	for k in 4:
+		await get_tree().process_frame
+		if not fresh.finish_update():
+			break
+	var whole := fresh.field
+	fresh.detach()
+	return whole
+
+
+## The kept zone maps and water field against a whole rebuild of the document as it is now
+## (`whole`, the water field's; WaterField.build of the document when null).
+func _check(label: String, whole: WaterField = null) -> void:
 	var zones := _surfaces.zones()
 	var char_map := GroundZoneMaps.char_image(_doc)
 	var biome := GroundZoneMaps.biome_zone_image(_doc)
 	assert_eq(zones.zone.get_data(), GroundZoneMaps.zone_image(_doc).get_data(), "%s: zone" % label)
 	assert_eq(zones.char_map == null, char_map == null, "%s: char map" % label)
 	assert_eq(zones.biome == null, biome == null, "%s: biome zone map" % label)
-	var whole := WaterField.build(_doc)
+	if whole == null:
+		whole = WaterField.build(_doc)
+	assert_not_null(whole, "%s: a whole build" % label)
+	if whole == null:
+		return
 	var kept := _field.field
 	var differ := PackedStringArray()
 	for name: String in FIELD_ARRAYS:
@@ -190,23 +214,56 @@ static func _count_differing(a: Variant, b: Variant) -> int:
 	return n
 
 
+## The editor over a flat 24 m map with a terrain section and a river along z = 0 carved by the
+## core, painted, with the water field drawing it, settled; false (the test pending) without the
+## native library.
+func _section_on() -> bool:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return false
+	_doc = MapDocument.create_flat(Vector2i(24, 24), "grass_meadow", "v", 9)
+	var rig := await TerraRig.over(self, _doc)
+	_rigs.append(rig)
+	_map = rig.root
+	_editor = rig.editor
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the load settles")
+	var line := PackedVector2Array([Vector2(-9, 0), Vector2(0, 0), Vector2(9, 0)])
+	var id := _editor.terra.carve_river(line, PackedFloat32Array([1.5]), WaterBody.Depth.WAIST)
+	assert_gt(id, 0, "a river")
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the river lands")
+	_surfaces = PainterSurfaces.new()
+	assert_true(_surfaces.paint(_map, STATE), "painted")
+	_field = PainterWaterField.new()
+	var material := ShaderMaterial.new()
+	material.shader = load(PainterWater.SHADER) as Shader
+	assert_true(_field.attach(_map, material))
+	await _settle()
+	_editor.terrain.ground_edited.connect(func(rect: Rect2i) -> void: _edits.append(rect))
+	return true
+
+
+## A Raise stroke at `at` on the section map, landed with the painted look's follow-ups.
 func _raise(at: Vector3) -> void:
 	assert_true(_editor.begin_height_stroke(HeightBrush.RAISE))
-	_editor.stroke_dab(at, at + Vector3(1, 0, 0), 1.5, 1.0)
-	_editor.flush()
+	for _frame in 30:
+		_editor.stroke_dab(at, at + Vector3(1, 0, 0), 1.5, 1.0 / 30.0)
+		_editor.flush()
 	assert_true(_editor.end_stroke())
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the stroke lands")
 	await _settle()
 
 
 func test_a_raise_beside_water_keeps_the_maps_whole_equal() -> void:
-	await _editor_on(true)
+	if not await _section_on():
+		return
 	await _raise(Vector3(-2, 0, 2.5))
 	assert_false(_grid() in _edits, "no whole-grid edit")
-	_check("raise beside water")
+	_check("raise beside water", await _fresh_field())
 
 
 func test_a_raise_far_from_water_marks_no_dressing() -> void:
-	await _editor_on(true)
+	if not await _section_on():
+		return
 	var before := _doc.water_dressing
 	await _raise(Vector3(-6, 0, 9))
 	assert_eq(
@@ -215,7 +272,7 @@ func test_a_raise_far_from_water_marks_no_dressing() -> void:
 		"the dressing did not change"
 	)
 	assert_false(_grid() in _edits, "no whole-grid edit")
-	_check("raise far from water")
+	_check("raise far from water", await _fresh_field())
 
 
 func test_a_dressing_change_at_the_map_edge_marks_it_there() -> void:

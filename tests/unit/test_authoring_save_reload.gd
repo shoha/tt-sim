@@ -1,12 +1,11 @@
 extends GutTest
 
-## Save equals reload: a map edited through AuthoringEditor (a sculpted hill, a Paint stroke,
-## a biome stroke whose plants generate, a fire laid over its edge, a placed prop), written
-## to map.ttmap and loaded back through MapSourceLoader the way play loads it, matches the
-## session on every MapFingerprint key. Generated rows are snapped to the saved precision
-## (MapDocumentIO.snap_rows), so a regenerated cell and the same cell read back are
-## bit-equal. Uses the built-in palette's
-## temperate forest, like test_authoring_sculpt.gd.
+## Save equals reload: a map with a terrain section edited through AuthoringEditor (a sculpted
+## hill, a Paint stroke, a biome stroke whose plants generate, a fire laid over its edge, a placed
+## prop), written to map.ttmap and loaded back through MapSourceLoader the way play loads it,
+## matches the session on every MapFingerprint key. Generated rows are snapped to the saved
+## precision (MapDocumentIO.snap_rows), so a regenerated cell and the same cell read back are
+## bit-equal. Uses the built-in palette's temperate forest, like test_authoring_sculpt.gd.
 
 const BIOME := "temperate_forest_summer_s1"
 const FOLDER := "user://_authparity_save_reload/"
@@ -18,39 +17,47 @@ const PATH := FOLDER + "map.ttmap"
 const REGEN_S := 45.0
 
 
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
+
+
 func after_all() -> void:
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(PATH)
 	DirAccess.remove_absolute(FOLDER.trim_suffix("/"))
 
 
-func _session_root(doc: MapDocument) -> Node3D:
-	var root := MapSourceLoader.create_authored_root(doc)
-	for node_name in [MapSourceLoader.SCATTER_NODE, MapSourceLoader.PROPS_NODE]:
-		var node := AuthoredScatter.create()
-		node.name = node_name
-		node.budget = 1_000_000_000
-		node.grow_seconds = 0.0
-		root.add_child(node)
-	MapSourceLoader.add_fire_field(root, doc)
-	add_child_autofree(root)
-	return root
+## A stroke from `from` to `to` held for `seconds` at 30 frames a second, then released.
+func _held(
+	editor: AuthoringEditor, from: Vector3, to: Vector3, radius: float, seconds: float
+) -> void:
+	var frames := int(ceilf(seconds * 30.0))
+	for k in frames:
+		var at := from.lerp(to, float(k + 1) / float(frames))
+		editor.stroke_dab(from.lerp(to, float(k) / float(frames)), at, radius, 1.0 / 30.0)
+		editor.flush()
+	assert_true(editor.end_stroke(), "the stroke changed the map")
 
 
 func test_a_saved_map_reloads_as_the_session_showed_it() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
-	var root := _session_root(doc)
-	var editor := AuthoringEditor.create(doc, root, AuthoringHistory.new())
-	editor.scatter.attach_document(doc)
+	var rig := await TerraRig.over(self, doc)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the load settles")
+	var root := rig.root
+	var editor := rig.editor
 	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
-	editor.stroke_dab(Vector3(-4, 0, 3), Vector3(-3, 0, 3), 4.0, 4.0)
-	editor.flush()
-	assert_true(editor.end_stroke())
-	editor.finish_height_work()
+	_held(editor, Vector3(-4, 0, 3), Vector3(-3, 0, 3), 4.0, 4.0)
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the raise lands")
 	assert_true(editor.begin_surface_stroke("cobblestone", false))
-	editor.stroke_dab(Vector3(3, 0, -4), Vector3(7, 0, -3), 2.0, 1.0)
-	editor.flush()
-	assert_true(editor.end_stroke())
+	_held(editor, Vector3(3, 0, -4), Vector3(7, 0, -3), 2.0, 1.0)
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the paint lands")
 	assert_true(editor.begin_stroke(MaskBrush.PAINT, BIOME))
 	editor.stroke_dab(Vector3(-6, 0, 0), Vector3(2, 0, 4), 5.0, 1.0)
 	editor.flush()
@@ -60,6 +67,7 @@ func test_a_saved_map_reloads_as_the_session_showed_it() -> void:
 	editor.stroke_dab(Vector3(-2, 0, 2), Vector3(6, 0, 2), 3.0, 2.0)
 	editor.flush()
 	assert_true(editor.end_stroke())
+	assert_true(await TerraRig.settle(get_tree(), _rigs), "the fire's ash lands")
 	assert_gt(editor.fire_field.flame_count(), 0, "the session draws the fire")
 	var begin := Time.get_ticks_msec()
 	var frames := 0

@@ -13,6 +13,11 @@ const A := BrushTool.Action
 var _map: Node3D = null
 var _history: AuthoringHistory = null
 var _doc: MapDocument = null
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraRig.free_all(_rigs)
 
 
 func before_each() -> void:
@@ -44,6 +49,30 @@ func _editor() -> AuthoringEditor:
 	var editor := AuthoringEditor.create(_doc, _map, _history)
 	editor.scatter.attach_document(_doc)
 	return editor
+
+
+## The editor over a flat map with a terrain section and one river along z = 0, carved as the
+## Water tool carves it (the ground and water tools run on the terrain core), settled; null (the
+## test pending) without the native library. `_map`, `_doc` and `_history` become the rig's.
+func _section_editor() -> AuthoringEditor:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return null
+	_doc = MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
+	var rig := await TerraRig.over(self, _doc)
+	_rigs.append(rig)
+	_map = rig.root
+	_history = rig.history
+	assert_true(await _landed(), "the load settles")
+	var line := PackedVector2Array([Vector2(-14, 0), Vector2(0, 0), Vector2(14, 0)])
+	assert_gt(rig.editor.terra.carve_river(line, PackedFloat32Array([1.5]), 1), 0, "a river")
+	assert_true(await _landed(), "the river lands")
+	return rig.editor
+
+
+## Frames until the rig's edits have landed.
+func _landed() -> bool:
+	return await TerraRig.settle(get_tree(), _rigs)
 
 
 func _bridge(editor: AuthoringEditor) -> int:
@@ -339,37 +368,50 @@ func test_follow_re_anchors_when_a_bank_moves_keeping_the_id() -> void:
 	assert_true(_doc.crossing(id).same_as(moved))
 
 
-func test_a_sculpt_that_fills_the_river_removes_the_crossing_in_its_entry() -> void:
-	var editor := _editor()
+func test_erasing_the_river_under_a_crossing_removes_it_in_the_erase_s_entry() -> void:
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var id := _bridge(editor)
+	assert_gte(id, 0, "a plank over the river")
+	assert_true(await _landed(), "the crossing lands")
 	var before := _doc.crossing(id).copy()
 	var entries := _history.undo_count()
-	var tier_y := HeightBrush.tier_height(1, _doc.tier_height_m)
-	assert_true(editor.begin_height_stroke(HeightBrush.TIER, tier_y))
-	editor.stroke_dab(Vector3(-2, 0, 0), Vector3(2, 0, 0), 3.5, 1.0)
+	assert_true(editor.terra.erase_water_begin(), "an erase stroke")
+	editor.stroke_dab(Vector3(-1, 0, 0), Vector3(1, 0, 0), 2.0, 0.1)
 	editor.flush()
 	assert_true(editor.end_stroke())
-	editor.finish_height_work()
-	assert_null(_doc.crossing(id), "the channel under it is filled")
-	assert_eq(_history.undo_count(), entries + 1, "one entry: the stroke")
+	editor.terra.finish_water()
+	assert_true(await _landed(), "the erase lands")
+	assert_null(_doc.crossing(id), "its water is gone: the crossing goes with it")
+	assert_eq(_history.undo_count(), entries + 1, "one entry: the erase")
 	_history.undo()
-	assert_true(_doc.crossing(id).same_as(before), "undo puts it back with the ground")
+	assert_true(await _landed(), "the undo lands")
+	assert_not_null(_doc.crossing(id), "undo puts it back with the river")
+	if _doc.crossing(id) != null:
+		assert_true(_doc.crossing(id).same_as(before), "as it was")
 	assert_not_null(
 		(_map.get_node(AuthoredCrossings.NODE_NAME) as AuthoredCrossings).get_crossing_node(id)
 	)
 
 
 func test_an_edit_away_from_a_crossing_leaves_it_alone() -> void:
-	var editor := _editor()
+	var editor := await _section_editor()
+	if editor == null:
+		return
 	var id := _bridge(editor)
+	assert_gte(id, 0, "a plank over the river")
+	assert_true(await _landed(), "the crossing lands")
 	var before := _doc.crossing(id)
+	var entries := _history.undo_count()
 	watch_signals(editor.crossings)
-	var tier_y := HeightBrush.tier_height(1, _doc.tier_height_m)
-	assert_true(editor.begin_height_stroke(HeightBrush.TIER, tier_y))
-	editor.stroke_dab(Vector3(7, 0, 7), Vector3(8, 0, 7), 1.0, 1.0)
-	editor.flush()
-	assert_true(editor.end_stroke())
-	editor.finish_height_work()
+	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
+	for _frame in 15:
+		editor.stroke_dab(Vector3(7, 0, 7), Vector3(8, 0, 7), 1.0, 1.0 / 30.0)
+		editor.flush()
+	assert_true(editor.end_stroke(), "the stroke raised the ground")
+	assert_true(await _landed(), "the stroke lands")
+	assert_eq(_history.undo_count(), entries + 1, "one entry: the stroke")
 	assert_same(_doc.crossing(id), before, "untouched")
 	assert_signal_not_emitted(editor.crossings, "followed")
 
