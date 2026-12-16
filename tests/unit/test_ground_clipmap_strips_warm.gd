@@ -67,10 +67,6 @@ func test_the_triangle_fills_a_chunks_layout_and_nothing_else() -> void:
 	for slot in Mesh.ARRAY_MAX:
 		assert_eq(
 			arrays[slot] != null,
-			GroundClipmapStrips.WARM_LAYOUT.has(slot),
+			PainterWarmup.LAYOUT_GROUND.has(slot),
 			"slot %d" % slot
 		)
-
-
-func test_the_layout_is_the_painters_ground_layout() -> void:
-	assert_eq(GroundClipmapStrips.WARM_LAYOUT, PainterWarmup.LAYOUT_GROUND)

@@ -116,11 +116,6 @@ static func keys_line(fixed: bool = false) -> String:
 	return KEYS % " ".join(letters)
 
 
-## Shows the card with a fade unless this user has put it away before. True when it is showing.
-func show_once() -> bool:
-	return show_for(false)
-
-
 ## Shows the card for the map just opened: on an older map whose ground and water are fixed
 ## (`fixed`) its note, every time, with the first-strokes lines below it for a newcomer; on any
 ## other map the first-strokes card unless this user has put it away before. True when showing.

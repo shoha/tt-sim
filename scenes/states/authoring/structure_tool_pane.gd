@@ -480,7 +480,7 @@ func _build_filters() -> void:
 	_filter_row.add_child(small_tiles_button)
 
 
-## The chips switched on (ids).
+## The chips switched on (ids). Read by tests and the building_ui2 probe.
 func active_chips() -> Array[String]:
 	return _active_chips
 
@@ -663,6 +663,8 @@ func set_browsing(on: bool) -> void:
 	_update_place_strip()
 
 
+## Whether the author is browsing the palette with a building selected (its selection box hidden
+## until a click on the board). Read by tests and the polish3 probe.
 func is_browsing() -> bool:
 	return _browsing
 

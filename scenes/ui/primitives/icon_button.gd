@@ -137,10 +137,6 @@ func _refresh_icon() -> void:
 	var key := get_node_or_null(^"ItemKey") as Label
 	if key != null:
 		key.theme_type_variation = &"RailKeyActive" if marked else &"RailKey"
-	# A word inside the button (Unsaved under Save) reads in ink on a filled pebble.
-	var word := get_node_or_null(^"ItemCaption") as Label
-	if word != null:
-		word.theme_type_variation = &"RailKey" if primary else &"RailNote"
 	var filled_path := ICON_DIR + icon_name + "-filled.svg"
 	if active and not icon_name.is_empty() and ResourceLoader.exists(filled_path):
 		icon = load(filled_path)

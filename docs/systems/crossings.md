@@ -239,7 +239,7 @@ classes (`CrossingArch`, `CrossingFord`, CrossingGeometry's plank and stone buil
   vertex colors shading all of them. In a temperate or cold
   biome a stone's upward facets take the palette's `moss` surface (a second surface of the
   stone mesh, one shared triplanar material), decided per facet in patches by a fixed field
-  of the facet's position (`is_moss`, `moss_split`, `MOSS_AMOUNTS` by climate; facets steeper
+  of the facet's position (`moss_split`, `MOSS_AMOUNTS` by climate; facets steeper
   than `MOSS_MIN_UP` never), the way treecube's rocks give each face rock or moss, so the
   stones match the palette's mossy boulders. The stone top is a fan to an inner ring plus a
   zigzag band (`STONE_INNER_INSET`), small enough facets for patches rather than pie slices.

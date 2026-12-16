@@ -69,12 +69,7 @@ func test_a_freed_objects_job_is_skipped_and_drained_fires() -> void:
 	assert_signal_emitted(_queue, "drained")
 
 
-func test_the_doubling_beats_are_1_2_4_8_and_fit_the_span() -> void:
-	assert_eq(TokenSpawnQueue.pop_in_batch(0, 100), Vector2i(0, 1))
-	assert_eq(TokenSpawnQueue.pop_in_batch(1, 100), Vector2i(1, 2))
-	assert_eq(TokenSpawnQueue.pop_in_batch(2, 100), Vector2i(3, 4))
-	assert_eq(TokenSpawnQueue.pop_in_batch(3, 100), Vector2i(7, 8))
-	assert_eq(TokenSpawnQueue.pop_in_batch(6, 100), Vector2i(63, 37), "the last beat is the rest")
+func test_the_doubling_beats_count_and_fit_the_span() -> void:
 	assert_eq(TokenSpawnQueue.pop_in_beat_count(1), 1)
 	assert_eq(TokenSpawnQueue.pop_in_beat_count(10), 4)
 	assert_eq(TokenSpawnQueue.pop_in_beat_count(100), 7)
@@ -82,13 +77,6 @@ func test_the_doubling_beats_are_1_2_4_8_and_fit_the_span() -> void:
 	assert_eq(TokenSpawnQueue.pop_in_delay(0, 1), 0.0)
 	assert_eq(TokenSpawnQueue.pop_in_delay(0, 500), 0.0, "the first token pops at once")
 	for total in [2, 3, 10, 31, 100, 500, 2000]:
-		var covered := 0
-		var beats := TokenSpawnQueue.pop_in_beat_count(total)
-		for beat in beats:
-			var batch := TokenSpawnQueue.pop_in_batch(beat, total)
-			assert_eq(batch.x, covered, "%d tokens: beat %d starts where the last ended" % [total, beat])
-			covered += batch.y
-		assert_eq(covered, total, "every token is in a beat (%d)" % total)
 		for i in total:
 			assert_lte(
 				TokenSpawnQueue.pop_in_delay(i, total),

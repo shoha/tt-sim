@@ -19,11 +19,6 @@ const BAKE_SHADER := preload("res://shaders/authored_ground_bake.gdshader")
 const BAKE_LOOKED_SHADER := preload("res://shaders/authored_ground_bake_looked.gdshader")
 ## The edge of the warm-up's strip viewport, in pixels.
 const WARM_PX := 64
-## The slots a ground chunk's vertex stream fills (the layout PainterWarmup.LAYOUT_GROUND pins):
-## vertex, normal, uv, uv2, index.
-const WARM_LAYOUT: Array[int] = [
-	Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX
-]
 
 ## [kind][pass] -> SubViewport, empty while not made.
 var viewports: Array = []
@@ -162,9 +157,10 @@ func gpu_ms(kind: int) -> float:
 
 ## The strip bake's pipelines, one small strip viewport each (a bake shader, a bake pass), in the
 ## strip's own framebuffer format (the same _viewport) with a ground chunk's vertex layout
-## (WARM_LAYOUT), not drawing yet: the caller renders them one a frame (render_warm), since each
-## compiles a large shader and four in one frame froze the warm-up's bar for 1.2 s. The
-## first-launch graphics warm-up adds them, so the pipelines compile there: a level's first strip
+## (PainterWarmup.LAYOUT_GROUND), not drawing yet: the caller renders them one a frame
+## (render_warm), since each compiles a large shader and four in one frame froze the warm-up's
+## bar for 1.2 s. The first-launch graphics warm-up adds them, so the pipelines compile there: a
+## level's first strip
 ## draw, a third of a second after the painted look landed, compiled them in one frame of 0.7 to
 ## 1.2 s on a cold driver cache, after the loading cover had lifted.
 ## Pixels: none of a map's (their own worlds, freed with the warm-up).
@@ -210,7 +206,8 @@ static func render_warm(warm: Array[SubViewport], index: int) -> void:
 		warm[index].render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## One triangle in a ground chunk's vertex layout (WARM_LAYOUT), at the origin.
+## One triangle in a ground chunk's vertex layout (PainterWarmup.LAYOUT_GROUND: vertex, normal,
+## uv, uv2, index), at the origin.
 static func _warm_arrays() -> Array:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)

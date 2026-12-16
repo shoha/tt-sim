@@ -468,7 +468,7 @@ func test_leave_is_set_apart_from_save_by_a_gap() -> void:
 	assert_gte(step, AuthoringActions.LEAVE_GAP, "a wide step, not a neighbor, before Leave")
 	assert_gt(step, plain + 1.0, "wider than the step between the other pebbles")
 	assert_not_null(pill.find_child("LeaveGap", true, false), "the step is its own spacer")
-	assert_eq((leave as Pebble).words, AuthoringChrome.LEAVE_WORD, "the word Leave")
+	assert_eq((leave as Pebble).words, "Leave", "the word Leave")
 
 
 ## Leave on an Unsaved map asks first (save and leave, discard, or cancel) and stays in the map
@@ -575,7 +575,7 @@ func _assert_corner_clear(canvas: Vector2, choice: int) -> void:
 	_host.add_child(welcome)
 	await get_tree().process_frame
 	compass.on_drawers_moved()
-	assert_true(welcome.show_once(), "the welcome card shows")
+	assert_true(welcome.show_for(false), "the welcome card shows")
 	for i in 3:
 		await get_tree().process_frame
 	var at := "%s at %d" % [canvas, choice]

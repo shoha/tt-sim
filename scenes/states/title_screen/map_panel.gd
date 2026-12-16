@@ -441,7 +441,8 @@ func _place_when() -> void:
 	target.add_child(played_label)
 
 
-## Whether the date stands on a line of its own under the chip's line (_place_when).
+## Whether the date stands on a line of its own under the chip's line (_place_when). Read by
+## tests.
 func when_on_own_line() -> bool:
 	return played_label.get_parent() == _body
 
@@ -455,6 +456,7 @@ func can_reload() -> bool:
 
 
 ## Whether the map shown can have its words edited here: a folder map that is not Bundled.
+## Read by tests.
 func is_editable() -> bool:
 	return _editable
 
@@ -504,7 +506,7 @@ func _on_hover(key: String, inside: bool) -> void:
 	_show_cue(key)
 
 
-## Whether field `key`'s well shows (the pointer over it or the focus on it).
+## Whether field `key`'s well shows (the pointer over it or the focus on it). Read by tests.
 func cue_shown(key: String) -> bool:
 	return (_cues[key] as PanelContainer).theme_type_variation == &"FieldCueLit"
 
@@ -532,7 +534,7 @@ func begin_edit(key: String) -> void:
 	edit.edit()
 
 
-## Whether field `key`'s keys hint shows (only while it is open).
+## Whether field `key`'s keys hint shows (only while it is open). Read by tests.
 func hint_shown(key: String) -> bool:
 	return (_hints[key] as Control).visible
 
@@ -690,7 +692,7 @@ func picture_width() -> float:
 	return _scroll.size.x - _scroll.get_theme_stylebox(&"panel").get_minimum_size().x
 
 
-## The picture's height as laid out.
+## The picture's height as laid out. Read by tests.
 func picture_height() -> float:
 	return _picture_box.custom_minimum_size.y
 

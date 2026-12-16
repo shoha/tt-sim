@@ -39,8 +39,6 @@ const STROKE_DIM := 0.3
 
 ## The word under Save while there is anything to save (with the dot): the cue says it in text.
 const UNSAVED_WORD := "Unsaved"
-## The word under Leave, so the door is not read as a share arrow.
-const LEAVE_WORD := "Leave"
 
 const ACTION_UNDO := &"undo"
 const ACTION_REDO := &"redo"
@@ -56,6 +54,7 @@ const ACTION_ITEMS: Array[Dictionary] = [
 	{
 		"id": ACTION_LEAVE,
 		"icon": "door-exit",
+		# The word under the door, so it is not read as a share arrow.
 		"word": "Leave",
 		"tooltip": "Leave map building (Esc)"
 	},

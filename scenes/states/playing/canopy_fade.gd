@@ -174,6 +174,7 @@ static func _release_trail() -> void:
 ## Shuts the brush, steady and cut windows at once, with no ease, and makes the next publish push
 ## them again. The windows are static, so they outlive a map and a test: a window left part open
 ## eases shut only as later frames step it (one STEADY_MAX_STEP a frame for the steady window).
+## Read by tests: each canopy and tree test starts from shut windows through it.
 static func reset_windows() -> void:
 	_brush_asked = Vector4.ZERO
 	_brush_window = Vector4.ZERO

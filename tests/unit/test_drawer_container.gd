@@ -166,8 +166,6 @@ func test_footer_items_press_without_selecting_or_opening() -> void:
 	assert_signal_emitted_with_parameters(drawer, "rail_footer_pressed", [&"values"])
 	assert_false(drawer.is_open)
 	assert_eq(drawer._rail.selected, &"")
-	drawer.set_footer_item_active(&"values", true)
-	assert_true(drawer._footer_rail._buttons[&"values"].active)
 
 
 ## Every item and the selected item's indicator lie inside the rail panel, within its padding,

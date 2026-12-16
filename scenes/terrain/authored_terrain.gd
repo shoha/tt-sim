@@ -98,11 +98,8 @@ const LAYER_MAPS := GroundLayerArrays.UNIFORMS
 ## Main-thread time a frame gives prepared layers' uploads (prepare_surfaces) before it stops;
 ## one map (a raw-cache read and one layer upload) always goes.
 const PREP_BUDGET_USEC := 4000
-## Albedo and ORM for a map whose surface is missing from the palette: a neutral earth so
-## the map still reads as ground, fully rough, never metallic.
-const FALLBACK_ALBEDO := Color(0.36, 0.33, 0.26)
-const FALLBACK_ORM := Color(1.0, 0.9, 0.0)
-## Set on a ground material built without palette textures.
+## Set on a ground material built without palette textures (its layers take the neutral earth
+## of GroundLayerArrays.DEFAULTS).
 const FALLBACK_META := &"authored_ground_fallback"
 
 var document: MapDocument = null
@@ -299,7 +296,7 @@ func get_skirt_material() -> ShaderMaterial:
 
 
 ## The inner ring's material (the skirt's second surface and the river channel patch), or null.
-## It follows the skirt's material uniform for uniform (sync_skirt_ring()).
+## It follows the skirt's material uniform for uniform (sync_skirt_ring()). Read by tests.
 func get_skirt_ring_material() -> ShaderMaterial:
 	return _skirt_ring_material
 
@@ -680,7 +677,7 @@ func replan_ground_layers() -> bool:
 	return true
 
 
-## The broad edge's tint map (see GroundBroadTint.broad_image). Do not modify.
+## The broad edge's tint map (see GroundBroadTint.broad_image). Do not modify. Read by tests.
 func get_broad_texture() -> ImageTexture:
 	return _layers.broad_texture
 
@@ -697,7 +694,7 @@ func get_chunk(cell: Vector2i) -> MeshInstance3D:
 	return _chunks.get(cell, null)
 
 
-## The collision's tile bodies (TerrainCollision), empty before build().
+## The collision's tile bodies (TerrainCollision), empty before build(). Read by tests.
 func get_collision_bodies() -> Array[StaticBody3D]:
 	return _collision.bodies() if _collision != null else [] as Array[StaticBody3D]
 

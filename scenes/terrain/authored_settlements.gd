@@ -211,7 +211,7 @@ func bake_for(budget_ms: float) -> int:
 	return made
 
 
-## The names of the baked cells, sorted.
+## The names of the baked cells, sorted. Read by tests.
 func cell_names() -> PackedStringArray:
 	var out := PackedStringArray()
 	for child in get_children():
@@ -221,7 +221,7 @@ func cell_names() -> PackedStringArray:
 	return out
 
 
-## The key of the baked cell `cell_name` ("" when none).
+## The key of the baked cell `cell_name` ("" when none). Read by tests.
 func key_of_cell(cell_name: String) -> String:
 	return String(_keys.get(cell_name, ""))
 

@@ -239,13 +239,13 @@ func progress() -> float:
 	return progress_for(phase, 0, 1)
 
 
-## The names of the samples the worker built, in order. Valid once BUILD is over.
+## The names of the samples the worker built, in order. Valid once BUILD is over. Read by tests.
 func built_names() -> PackedStringArray:
 	assert(phase >= Phase.DRAW, "GraphicsWarmupScreen: built_names() before BUILD is over")
 	return _built_names
 
 
-## The paths of the shaders COMPILE left to the worker.
+## The paths of the shaders COMPILE left to the worker. Read by tests.
 func worker_shader_paths() -> PackedStringArray:
 	var paths := PackedStringArray()
 	for shader in _worker_shaders:

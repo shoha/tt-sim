@@ -381,7 +381,8 @@ func _update_foot() -> void:
 		_foot_tween.tween_property(_foot, "modulate:a", 1.0, FOOT_FADE_S)
 
 
-## Turns every row's numeric chip on or off (the foot's Show values check does this).
+## Turns every row's numeric chip on or off (the foot's Show values check does this). Called by
+## tests in place of a click.
 func toggle_values() -> void:
 	values_toggle.button_pressed = not _values_visible
 
@@ -580,12 +581,6 @@ func initialize(
 	# The gizmo does not survive a level change, so the toggle must not either.
 	if _stack.is_built(&"sun"):
 		sun_pane.set_aim_pressed(false)
-
-
-## Apply new environment state from outside and refresh the Sky and Color panes without
-## re-broadcasting.
-func apply_environment_state(preset: String, overrides: Dictionary) -> void:
-	_env_model.load_from(preset, overrides, _env_model.map_defaults)
 
 
 ## Everything the drawer currently shows, as one independent LevelVisualState: the initialized

@@ -389,26 +389,6 @@ func set_rail_item_active(id: StringName, on: bool) -> void:
 		_rail.set_item_active(id, on)
 
 
-## Rail mode: tint a footer item as on or off.
-func set_footer_item_active(id: StringName, on: bool) -> void:
-	if _footer_rail:
-		_footer_rail.set_item_active(id, on)
-
-
-## Rail mode: enable or disable a footer item (e.g. Undo with nothing to undo).
-func set_footer_item_enabled(id: StringName, on: bool) -> void:
-	if _footer_rail:
-		_footer_rail.set_enabled(id, on)
-
-
-## Rail mode: badge a footer item (e.g. Save while there are unsaved changes), and with `word` say
-## it in a word under the icon while it is on, so the cue is not color or a dot alone.
-func set_footer_badge(id: StringName, on: bool, word: String = "") -> void:
-	if _footer_rail:
-		_footer_rail.set_badge(id, on)
-		_footer_rail.set_item_caption(id, word if on else "")
-
-
 ## Rail mode: enable or disable a pane item (a tool that is not available yet).
 func set_rail_item_enabled(id: StringName, on: bool) -> void:
 	if _rail:
