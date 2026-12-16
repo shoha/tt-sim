@@ -9,8 +9,8 @@ extends GutTest
 ## When it fails, run tools/boot_graph.gd (--show=<script> names who brought it in) and load the
 ## new part on first use (OnDemand, StructureProcgen) instead. When it shrinks, lower the limit.
 
-## The limit is the graph's measured size (812 scripts before play, authoring and procgen code
-## were loaded on first use; 341 with that cut): the start-up names no board token, game map,
+## The limit is the graph's measured size (812 scripts when play, authoring and procgen code
+## were in it; 341 with that code loaded on first use): the start-up names no board token, game map,
 ## table (LevelPlayController), authoring editor or procgen evaluator, settlement, prop or
 ## ornament class; Root makes the table when a session or a map first needs it
 ## (Root._ensure_table), and StructureProcgen loads the procgen parts on the first build.

@@ -2,9 +2,8 @@ class_name ScatterArrival
 extends RefCounted
 
 ## How scatter arrives under a brush and how it leaves: the motion of AuthoredScatter's grow-in
-## (a cell's new rows) and of ScatterShrink's shrink-out (its removed rows). The user's pick from
-## the brushland feel probe, "STAGED + LIFE" (review board item brushland-motion, 2026-10-20;
-## docs/systems/scatter.md "Arrival motion").
+## (a cell's new rows) and of ScatterShrink's shrink-out (its removed rows). The design is
+## "staged plus life" (docs/systems/scatter.md "Arrival motion").
 ##
 ## Staged. A species waits by its palette size class before it starts: large at once, then
 ## medium, small and ground cover STAGE_STEP apart, so the painted thing arrives first and the
@@ -36,21 +35,21 @@ const STAGE_STEP := 0.12
 const RIPPLE_SECONDS_PER_M := 0.06
 const RIPPLE_MAX_SECONDS := 0.35
 ## Seconds one plant instance takes to grow in (the back ease needs a little longer than a cubic
-## for its overshoot to read) and to swell and collapse. At least half a second each (card
-## release-rock-wet): what a released stroke changes settles in calmly, and at 0.42 / 0.3 s a
-## bush's first frames carried most of its change (a pop in a 70 fps film).
+## for its overshoot to read) and to swell and collapse. At least half a second each: what a
+## released stroke changes settles in calmly, and at 0.42 / 0.3 s a bush's first frames carried
+## most of its change (a pop in a 70 fps film).
 const LIFE_GROW_SECONDS := 0.6
 const LIFE_SHRINK_SECONDS := 0.55
-## A settle's shrink (card water-ring round 4): while a released Water stroke's give-way still holds
+## A settle's shrink: while a released Water stroke's give-way still holds
 ## the plants (WaterGrid.plants_on), the instances the finished scatter drops ease out over this
 ## long without the swell (shaders/wind_foliage_grow.gdshaderinc, grow_clock.y below -SETTLE_MARK),
-## so a tuft the held rule kept goes as the held ones went instead of collapsing in two frames.
+## so a tuft the held rule kept goes as the held ones go, not collapsing in two frames.
 const SETTLE_SHRINK_SECONDS := 0.55
 const SETTLE_MARK := 100.0
-## A settle's recede (card water-ring-recede): each dropped instance waits by its reach to the water
+## A settle's recede: each dropped instance waits by its reach to the water
 ## (water_reach, the held bed's edge), SETTLE_STAGGER_SECONDS over SETTLE_REACH_STEP *
-## SETTLE_REACH_STEPS meters, nearest first, instead of rippling from the brush center (whose lip
-## tufts all sat near RIPPLE_MAX_SECONDS and went together). Mirrored by GROW_REACH_* in
+## SETTLE_REACH_STEPS meters, nearest first, not rippling from the brush center (whose lip
+## tufts all sit near RIPPLE_MAX_SECONDS and would go together). Mirrored by GROW_REACH_* in
 ## wind_foliage_grow.gdshaderinc.
 const SETTLE_STAGGER_SECONDS := 0.4
 const SETTLE_REACH_STEP := 0.5
@@ -63,7 +62,7 @@ const BACK := 1.70158
 ## the last ROCK_SETTLE share of which is a rebound of ROCK_REBOUND of the drop. The rock grows
 ## from nothing to its size over the first ROCK_GROW_SHARE of the drop (rock_size), so it never
 ## shows whole in one frame: a boulder that appeared at its drop height was the largest single-
-## frame change after a water stroke's release (card release-rock-wet, f_confluence +0.32 s).
+## frame change after a water stroke's release (f_confluence +0.32 s).
 const ROCK_DROP_FRACTION := 0.6
 const ROCK_DROP_MIN_M := 0.3
 const ROCK_DROP_MAX_M := 1.2
@@ -72,13 +71,13 @@ const ROCK_SETTLE := 0.35
 const ROCK_REBOUND := 0.08
 const ROCK_GROW_SHARE := 0.8
 ## A rock's leave: it sinks into the ground over ROCK_SINK_SECONDS by a sine ease, no hop (the
-## 0.3 s back ease read as the boulder vanishing, card release-rock-wet c_river_fall).
+## 0.3 s back ease read as the boulder vanishing, c_river_fall).
 const ROCK_SINK_SECONDS := 0.6
 const WAVE_UNIFORM := &"grow_wave"
 const CLOCK_UNIFORM := &"grow_clock"
-## A re-seat (card release-rock-wet round 2): an instance that stays (same row key) but whose row a
-## landing changed, a tree or bush the settled landing moved onto the carved ground, or a rock the
-## keeper turns into a prop bedded lower (RockKeeper), eases from its old transform to its new one
+## A re-seat: an instance that stays (same row key) but whose row a landing changed, a tree or
+## bush the settled landing moved onto the carved ground, or a rock the keeper turns into a prop
+## bedded lower (RockKeeper), eases from its old transform to its new one
 ## over RESEAT_SECONDS by a smoothstep instead of jumping in one frame (f_confluence's boulder at
 ## +0.32 s and c_river_fall's crown and bushes at +0.24 s, 6 to 8k pixels in one 70 fps frame). Only
 ## the large and medium stages (trees, shrubs, boulders): ground cover is many rows a frame and a
@@ -169,7 +168,7 @@ static func reseat_row(
 ## rocks, moved from the scatter into the props at their bedded seat. Only large and medium species,
 ## only inside the tree. A rebuild or free of the node mid-ease ends it (the rebuild draws the rows
 ## as they are, so an undo lands exactly). Not for the scatter's own staying rows: tree_settle eases
-## those, and a second writer slid a birch for 0.6 s (round 3 film). Returns the instances eased.
+## those, and a second writer would slide a birch for 0.6 s. Returns the instances eased.
 static func reseat(
 	scatter: AuthoredScatter, cell: Vector2i, asset_id: String, from_rows: PackedFloat32Array
 ) -> int:

@@ -22,10 +22,10 @@ extends Node
 ## next_id put back exactly) re-sets the primitives from its insertion on, as unmute and move do;
 ## the primitives it re-sets are read from the document when the edit is applied, so a queued
 ## change tells the derive what that edit left, never what later edits did. The derive is never
-## touched while it runs: queries, digests and the record wait for is_ready() (the plan's
-## ready(): a Node already has a member of that name, its signal).
+## touched while it runs: queries, digests and the record wait for is_ready() (not ready():
+## a Node already has a member of that name, its signal).
 ##
-## Stages (card terraform-p2-noblock). cut() ends a stage while a derive is in flight: the edits
+## Stages. cut() ends a stage while a derive is in flight: the edits
 ## after it are held back until the session has settled on the ones before, so `settled` is
 ## emitted once per stage, with is_ready() true and the derive answering exactly for the edits up
 ## to that cut (the document itself is already ahead). TerraEditor cuts before each gesture, undo
@@ -185,7 +185,7 @@ func digests() -> Dictionary:
 
 
 ## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests: hashed
-## on the derive's own thread as it settled, so this read hashes nothing; card terraform-digests),
+## on the derive's own thread as it settled, so this read hashes nothing),
 ## or {} while not is_ready(). Equal to those keys of digests(), bit for bit.
 func checked_digests() -> Dictionary:
 	return _derive.checked_digests() if is_ready() else {}
@@ -273,7 +273,7 @@ func apply(edit: Dictionary) -> int:
 			_tell(_splice_derive.bind(removed.duplicate(), _rows_from(from)))
 			id = 0
 		"surfaces":
-			# The surface table (card terraform-p2-paint-path): names only, so nothing is derived.
+			# The surface table: names only, so nothing is derived.
 			var names: Variant = edit.get("names")
 			if not names is PackedStringArray or TerraDoc.surfaces_problem(names) != "":
 				return -1
@@ -366,14 +366,14 @@ func take_changed() -> Rect2i:
 
 
 ## As take_changed(), for the displaced grid's heights layer (GroundGrid.upload): the H2 rects and
-## the carve's (LN, H0, H1: the layer's gorge channels, card river-walls; the derive's grid_rect).
+## the carve's (LN, H0, H1: the layer's gorge channels; the derive's grid_rect).
 func take_grid_changed() -> Rect2i:
 	var out := _grid_changed
 	_grid_changed = Rect2i()
 	return out
 
 
-## As take_changed(), for the paint planes (PI, PW; card terraform-p2-paint-path).
+## As take_changed(), for the paint planes (PI, PW).
 func take_paint_changed() -> Rect2i:
 	var out := _paint_changed
 	_paint_changed = Rect2i()
@@ -397,11 +397,10 @@ func take_shade_changed() -> Rect2i:
 
 
 ## Turns the derive's Painted stages on with the document's plan as it is now
-## (TerraCore.set_painted: the rule fields, skirt, shade and zone stages; card terraform-p3-grid)
-## and derives them at once,
-## so they answer before the next edit. Called when the ground is built on the displaced grid and
-## again when the plan's inputs move (TerraBridge: a new surface table). False, and nothing changed,
-## while the session is not ready or when the plan is refused.
+## (TerraCore.set_painted: the rule fields, skirt, shade and zone stages) and derives them at
+## once, so they answer before the next edit. Called when the ground is built on the displaced
+## grid and again when the plan's inputs move (TerraBridge: a new surface table). False, and
+## nothing changed, while the session is not ready or when the plan is refused.
 func set_painted() -> bool:
 	if not is_ready() or not TerraCore.set_painted(_derive, doc):
 		return false
@@ -410,9 +409,9 @@ func set_painted() -> bool:
 	return true
 
 
-## As take_fields_changed(), for the wet dressing (WD, the derive's wet stage; card
-## terraform-p3-shore-and-rock): what TerraBridge copies into MapDocument.water_dressing at a
-## settled landing or a stroke's end (held frames gather it here meanwhile).
+## As take_fields_changed(), for the wet dressing (WD, the derive's wet stage): what TerraBridge
+## copies into MapDocument.water_dressing at a settled landing or a stroke's end (held frames
+## gather it here meanwhile).
 func take_wet_changed() -> Rect2i:
 	var out := _wet_changed
 	_wet_changed = Rect2i()
