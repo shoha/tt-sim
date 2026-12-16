@@ -158,7 +158,9 @@ func _table_ready() -> bool:
 
 ## True once the map has had nothing left to do for STILL_FRAMES frames in a row (live edits
 ## sent or applied, the terrain core's derive, height work, regeneration, grow-in, the water
-## surface's refresh).
+## surface's refresh, and the Painted ground's contact occlusion: its rebuild runs
+## PainterOcclusion.REBUILD_DELAY_S after a change, so until then the dabs still stand for the map
+## before it).
 func _map_still() -> bool:
 	var edits := _edits()
 	var root := _lpc().loaded_map_instance
@@ -177,6 +179,7 @@ func _map_still() -> bool:
 		or edits.editor.props.is_growing()
 		or (water != null and water.is_refreshing())
 		or (is_instance_valid(fire) and fire.is_working())
+		or (_occlusion() != null and _occlusion().is_queued())
 	)
 	_still = 0 if busy else _still + 1
 	return _still >= STILL_FRAMES
@@ -204,6 +207,14 @@ func _watch_events() -> void:
 	if playing and not _events_playing:
 		_result["events_played"] = int(_result.get("events_played", 0)) + 1
 	_events_playing = playing
+
+
+## The Painted look's contact occlusion (it builds the ground dabs, PainterDabs, a mesh the
+## fingerprint counts), null under Classic.
+func _occlusion() -> PainterOcclusion:
+	var env: Variant = _lpc().get_environment_manager()
+	var look: PaintedLook = env.get_painter() as PaintedLook if env != null else null
+	return look.surfaces.occlusion() if look != null and look.surfaces != null else null
 
 
 ## The table's Events pane controller (the GM's live brushes).

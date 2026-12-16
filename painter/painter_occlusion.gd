@@ -196,6 +196,11 @@ func stats() -> Dictionary:
 	return _last
 
 
+## Whether a rebuild is asked for and has not run yet (the field and the dabs may lag the map).
+func is_queued() -> bool:
+	return _queued
+
+
 ## Asks for a rebuild of the field after REBUILD_DELAY_S of quiet.
 func queue() -> void:
 	if _queued or _map == null:
@@ -322,6 +327,21 @@ func rebuild() -> void:
 		"dabs_ms": (Time.get_ticks_usec() - t3) / 1000.0,
 		"dabs_parts": _dabs.parts,
 	}
+	# A scatter instance growing in, shrinking or sinking away moves in its own node, and nothing
+	# asks for a rebuild when it stops: this one read it mid-motion (a rock's foot half under the
+	# ground), so the next, REBUILD_DELAY_S on, reads it again, until nothing moves.
+	if _scatter_moving():
+		queue()
+
+
+## Whether any scatter instance is in a grow-in or a shrink-out (ScatterShrink) now.
+func _scatter_moving() -> bool:
+	if ScatterShrink.running > 0:
+		return true
+	for scatter: Node in _surfaces.scatters():
+		if is_instance_valid(scatter) and scatter.has_method("is_growing") and scatter.is_growing():
+			return true
+	return false
 
 
 ## Bakes `marks` into the field laid out at `origin`, `size` texels across, and returns the texels
