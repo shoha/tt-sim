@@ -1388,8 +1388,9 @@ rather than in `ASSET_PIPELINE.md`.
 Authored water (phase 4) as data: rivers are control polylines with a half-width per point, a
 speed and a depth class, ponds are areas painted on the sample grid, and every body is flat at
 one `level_m` (`WaterBody`, `resources/water_body.gd`). `WaterGeometry`
-(`utils/water_geometry.gd`) derives courses, areas, wet samples and the flat reaches a sloped
-stroke splits into; `WaterFlowBaker` (`utils/water_flow_baker.gd`) bakes the one map-wide flow
+(`utils/water_geometry.gd`) derives courses, areas and wet samples from the bodies, which
+`TerraWaterBridge` writes from the terrain core's solved water (one body per run of equal
+levels); `WaterFlowBaker` (`utils/water_flow_baker.gd`) bakes the one map-wide flow
 map the water shader reads, in the frame `water.gdshader`'s `water_flow()` expects; `MapWaterIO`
 writes the entries listed under "Map document (map.ttmap)" above. The fall-or-riffle rule
 between reaches is a system of its own. See [docs/systems/water.md](systems/water.md) and

@@ -133,22 +133,21 @@ Phase 4, P4-1 is data and algorithms only; the surface, carve and tool follow. P
   point is this one's last, `flush_ends()`): the half-plane beyond the shared point is cut
   off, so a reach's flat water ends at the crest the carve leaves there instead of hanging
   round it over the riffle below.
-- **Level rules:** a river's level is the lowest ground along its centerline minus
-  `FREEBOARD_M` (0.15 m), so the surface stays below its banks all along. A stroke over
-  sloped ground is split into flat reaches (`reach_ranges()`: no reach spans more than
-  `REACH_DROP_M`, 0.5 m, of centerline ground; consecutive reaches share their boundary
-  point), each its own river body; a step of 0.75 m or more between reaches is a waterfall
-  ([waterfalls.md](waterfalls.md)). A pond's level is the terrain core's.
-- **From the terraforming core** (card terraform-p2-bridge-water; switch `tt_sim/terrain/core` on,
-  a map with a terrain section): the bodies and the pond mask are not authored here but derived,
-  written by `TerraBridge` from the core's solved water (`TerraWaterBridge`: one river body per
-  flat reach, reaches sharing the step's midpoint, ponds from their outlines, ids in document
-  order), so everything in this section reads them unchanged. Rules and numbers:
-  [terraform.md](terraform.md) "The bridge".
-- **Waterfalls:** the fall-or-riffle rule (`WaterFalls`, `WaterFallPlan`), the lips the plan
-  inserts as forced reach boundaries, the face points freed of the reach rule
-  (`WaterGeometry.reach_ranges(ground, max_drop, forced, free)`) and everything derived from
-  a fall are in [waterfalls.md](waterfalls.md). Nothing about a fall is persisted; it derives
+- **Level rules:** the terrain core sets every level (`native/src`; [terraform.md](terraform.md)
+  "Drawn water"). A drawn river's level is the ground under its line less `RIVER_FREEBOARD`
+  (0.15 m, `native/src/terra_stages.h`), with gaps narrower than `GAP_M` (4 m) bridged at the
+  higher rim, taken as a running minimum, so it never climbs and stays below its banks all along.
+  A generator's course is solved as flat reaches, each standing a dead band under its top
+  (`REACH_DEAD_BAND_M` 0.5 to `REACH_DEAD_BAND_MAX_M` 0.7, same file). A pond's level is the lowest
+  ground on its rim, after the rivers beside it are carved, less `POND_FREEBOARD` (0.1 m).
+- **From the terraforming core:** the bodies and the pond mask are not authored here but derived,
+  written by `TerraBridge` from the core's solved water (`TerraWaterBridge`: one river body per run
+  of equal levels, consecutive bodies sharing the midpoint of their step, ponds from their outlines,
+  ids in document order), so everything in this section reads them unchanged. A step of `FALL_MIN`
+  (0.75 m) or more between bodies is a chute or a fall ([waterfalls.md](waterfalls.md)). Rules and
+  numbers: [terraform.md](terraform.md) "The bridge".
+- **Waterfalls:** the fall-or-chute rule (`WaterFalls`, `WaterFallPlan`) and everything derived
+  from a fall are in [waterfalls.md](waterfalls.md). Nothing about a fall is persisted; it derives
   from `water_bodies` and the heights.
 - **Flow bake** (`WaterFlowBaker`, `utils/water_flow_baker.gd`): terrain-paint's
   `flow_bake.py` field ported exactly (nearest-segment tangent per river, inverse-square
@@ -382,19 +381,18 @@ water under it, `WaterBrush.FULL` for a map at its water cap).
 - **Confluences:** an end in existing water (`WaterGeometry.is_wet_at`) is left open (no taper,
   full width into the other water) and the mesh gives it no run-out sheet
   (`WaterMeshBuilder._run_out` skips an end in other water).
-- **Cross-section** (`WaterCarve`): every sample within `BANK_REACH_M` (6 m) of the
-  waterline gets a goal from its edge offset e (distance to the course minus the
-  half-width; a pond: its signed distance to the edge of its painted area): the waterline
-  at e = 0 on the level, into the water the shore slope of the depth class (ankle 1:4,
-  waist 0.4, deep 0.65; steepened for a narrow channel up to `MAX_SHORE_SLOPE` 0.9, 42
-  degrees, so at least `BED_SHARE` of the width is flat bed) down to the bed at level -
-  depth, away from it the bank slope (0.33 / 0.45 / 0.6) until it meets the ground. The
-  toe is a smooth maximum (0.25 m); the top of the bank eases the cut in over
-  `TOP_SOFT_M` (0.3 m: lowered by d^2 (2 - d / k) / k for a wanted cut d, never more than
-  asked), so a crest or waterline is never dug below its goal; the last 2 m of the reach fade
-  back to the ground. The carve only lowers (`min(start, goal)`). The steepest bank (31
-  degrees) and shore (42) stay below the cliff rule's 44, so a channel is never a rock
-  trench unless the ground was rock.
+- **Cross-section** (the terrain core's river carve, `native/src/terra_water.cpp`, constants in
+  `terra_stages.h` and `terra_stage_table.h`): inside the half-width the bed is a parabola,
+  level - depth x (1 - u^2) at u = distance / half-width; past it the bank rises at `BANK_SLOPE`
+  (0.28, plus up to `BANK_NOISE` 0.22 of noise along the course) and steepens with distance
+  (`BANK_CURVE` 0.16 per meter), out to `BANK_REACH` (5 m) past the half-width, so a bank reads as
+  a valley side, never a trench wall. Where the cut meets higher ground a smooth minimum
+  (`BANK_SOFT`, 0.45 m) rounds the crease, and it is zero within 0.1 m of the water, so the
+  waterline never moves. Ground lower than the water beside the channel is filled to a shoulder
+  0.08 m over the level out to `BANK_SHOULDER_M` (0.25 m) past the water, falling away at 0.7
+  beyond. `WaterCarve` (`utils/water_carve.gd`) keeps the GDScript shapes the readers share with
+  the core (the fall face, the head, `min_half_width()`: at `MAX_SHORE_SLOPE` 0.9 at least
+  `BED_SHARE` of a channel's width is flat bed).
 - **The river profile** (card painter-river-profile, `RiverProfile`, `utils/river_profile.gd`,
   pure): one profile per stroke, the one description of a carved river the carve reads. It
   holds the joined course (`WaterCarve.joined_course`), the reaches' levels and the steps' fall
@@ -410,7 +408,7 @@ water under it, `WaterBrush.FULL` for a map at its water cap).
   (`WaterFieldStroke.table`: arc to the foot divided by `clamp(drop / 3 m, 0.45, 1)`), so the
   shader's foot rules shrink on a low fall (docs/systems/water_field.md "The exact waterline and the
   foot rules", look-pending).
-- **Reach steps:** the stroke's reaches are carved as one course (their courses joined,
+- **Reach steps:** the readers see a stroke's reaches as one course (their courses joined,
   exactly the lines their areas come from) with a bed line along its arc length
   (`RiverProfile.at`): each reach flat at level - depth; toward a shared point the bed rises over a
   pool tail to a crest (`step_shape`: just under the upper level for a full step,
@@ -514,17 +512,16 @@ tokens past the edge. The probe that chose the rendering is P6-0
   change. A drawn line ends where the pointer was let go (`WaterBrush.with_tip`, P6-3): the
   decimation recorded a point only 0.6 m from the last, so the release point was usually
   dropped, and a stroke released 0.36 m inside the edge ended over 1 m inside it with no exit.
-  An end at the edge is carved with the river's own cross-section straight on to the edge
-  (`WaterCarve.river_goals`): the round cap past the end left the bed on the edge up to 0.1 m
-  shallower than the river's.
+  A river line that crosses the edge goes on past it in the core's record, so the core carves
+  the river's own cross-section straight through the edge, with no round cap.
 - **The course past the edge:** the author's when drawn, else derived. The Water tool keeps a
   river stroke going past the edge (`WaterBrush.hit_past_edge`: where the ray finds no ground,
   the pointer meets the height of the last point the line recorded), and
   `TerraWaterBridge` splits the derived river's line at the map rectangle
   (`RiverExits.split_line`): the part on the map is the river's course, and the points past it (cut at the
-  skirt's width and resampled to at most 16) go on the reach whose end met the edge
-  (`RiverExits.attach`, by position, whichever way `plan_river` oriented the water), as
-  `WaterBody.beyond` (after its last point) or `beyond_up` (before its first), saved in
+  skirt's width and resampled to at most 16) go on the end reaches of the record's downstream
+  line: the points past its last point on the last reach as `WaterBody.beyond`, those before
+  its first on the first reach as `beyond_up`, saved in
   `splines.json` (`MapWaterIO`; optional, older builds ignore them). An end with none gets a
   derived continuation (`RiverExits.continuation`): 36 m along the heading of the river's
   smoothed course at its end (turned out of the map to at least 0.45 of the edge's normal
@@ -1026,16 +1023,17 @@ ONE surface (`PainterWaterField`, `WaterFieldMesh`, the field branch of `painter
 the shore is the exact waterline of the field (marching triangles over the depth), a fall's foot has
 its own coordinate and shader rules (blue glass, white columns, drifting tongues, a calm pool), the
 field's per-edit passes run in the native library (`wfield`, with the GDScript twin as the fallback,
-bit for bit) and a river stroke is conditioned at plan time (next section). Gameplay (`WaterSurface`,
+bit for bit) and the terrain core plans every river before the field reads it (next section). Gameplay (`WaterSurface`,
 zones, walkability, ripples) and Classic still read the path described above, unchanged; they move to
 the field in stage 4 of the staged plan in water_field.md. Main has only stage 1 (the data model).
 
 ## Planning a drawn river
 
 The terrain core plans and carves every river a player draws (`docs/systems/terraform.md`
-"Current path"): it turns a line drawn uphill round, fits flat reaches that never climb and step
-only by riffles, chutes and falls, cuts through a rise the line crosses, joins a river to the water
-it meets at one level, and carves the bed. The document stores the reaches it derived as the
+"Current path", "Drawn water"): the drawn order is the flow, the level is the ground under the
+line less the freeboard taken as a running minimum (so it never climbs and steps down only by
+chutes and falls), a rise the line crosses is cut through, a river is joined to the water it meets
+at one level, and the bed is carved. The document stores the reaches it derived as the
 WaterBody list; nothing is recomputed on load or by peers. The end decisions
 (`WaterPorts.end_decision`: join, inflow, fall into, outlet, or a flag) and their hints
 (`WaterHints`: `{kind, pos, fixes, detail}`) come from `TerraWaterTools.last_hints` (`end_hints`)
@@ -1048,7 +1046,7 @@ moves the points the pointer met on top of a rise to where its ray meets the gro
 event (`WaterFieldStroke.climbs`).
 
 **Ponds.** The terrain core digs a pond and sets its level (a Water press paints it through the
-core); no document pond planner remains. The tests that need a pond on a document without a
+core). The tests that need a pond on a document without a
 terrain section dig one by hand (`tests/unit/water_fixtures.gd` `pond()`: the level of its rim,
 a stream's water on the rim counting at the stream's level, and a flat bed under it).
 

@@ -272,7 +272,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   stamped so the mask leaves it dry, its top `ISLET_TOP_OVER_M` 0.5 m over the water; a
   feeding ankle stream from the far side (`STREAM_CHANCE` 0.5) approaching
   `STREAM_AZIMUTH_DEG` 35-70 degrees off the stage's line and ending `STREAM_IN_M` 1 m inside
-  the shore, where `plan_river` joins it at the waterline; stepping stones over it
+  the shore, where the terrain core joins it at the lake's level; stepping stones over it
   (`STONES_CHANCE` 0.4) at least `STONES_SHORE_M` 5 m back from the shore. Stage: on the shore
   nearest the map's center, `STAGE_SHORE_M` 4 m back from the waterline. The setting (round
   3, `STREAM_SETTING`; every seed had read as a lake at the back with forest elsewhere): on a
@@ -346,9 +346,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   (`MapSourceLoader`, `AuthoredLoadPrep` on workers: water geometry, wet dressing, crossings)
   opens it as it would a saved map with sculpted ground, water and crossings; nothing at
   runtime knows a landform made it, and a saved landform map is an ordinary `map.ttmap`.
-- **Costs.** P5-0's pure timings at 150 ft: a heights pass 69 ms, `plan_river` 1.5 ms,
-  `river_goals` 56 ms, `lower` 1.5 ms, `WaterDressing.refresh` 96 ms, a crossing 3.3 ms; the
-  Valley 254 ms per apply (P5-2: 180-340 ms for every recipe). The P5-5 pinned pass: a landform adds 85-325 ms to a 150 ft
+- **Costs.** The P5-5 pinned pass: a landform adds 85-325 ms to a 150 ft
   open of about 0.7 s and the recipe accounts for all of it, because it ran on the main
   thread in the frame that starts the open (worst frame under the loading screen 500-700 ms
   against Flat's 335-448 ms); a 200 ft gorge opened in 1.5 s with one 1.2 s frame. Since P5-8
@@ -424,7 +422,9 @@ this doc does not repeat it.
 ## History
 
 - P5-0 (2026-10-04, no commit): the open path timed through the pure functions (a scratch
-  probe); the recipe's water stays before the open.
+  probe); the recipe's water stays before the open. At 150 ft: a heights pass 69 ms, the GDScript
+  river plan 1.5 ms and carve 56 ms, `WaterDressing.refresh` 96 ms, a crossing 3.3 ms; the Valley
+  254 ms per apply (P5-2: 180-340 ms for every recipe).
 - P5-1 (aaa3231): `StartingLandform`, the shared steps and the Valley; `NewMap.create`'s
   `landform`, `paint_starting_cover`'s center, `NewMap.from_spec`; `probes/landform.gd`,
   `jobs/landform_look.json`.

@@ -1,9 +1,9 @@
 # Waterfalls
 
 A river drawn across a steep drop falls there by itself, a small drop stays a riffle, and there
-is no control: that is the authoring bar, and the rule that decides it is made in two places
-that agree by construction, at plan time from the ground profile under the stroke and at runtime
-from the bodies' levels and the ground as it is. Nothing about a fall is persisted; the curtain,
+is no control: that is the authoring bar. The terrain core decides and carves every fall when it
+plans a river; the readers derive the falls again from the bodies' levels and the ground as it
+is. Nothing about a fall is persisted; the curtain,
 the plunge pool, the wet rock, the flow and the crossing refusal all derive from `WaterFalls`
 on every peer. The visual bar is a painterly fall at tabletop zoom: a white roll at the brink, a
 curtain of streaks that fall with the water, glowing froth at the foot and one soft cloud of mist
@@ -44,61 +44,21 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
   reach above a fall record `chutes = false`, so `is_drop` is true for it; past the lip the carve
   never raises the ground beside the curtain. The numbers and the before/after profiles are in
   [terraform.md](terraform.md) ("A steep step falls straight down").
-- **The rule (phase 4c, P4c-1, 2026-10-04; `WaterFalls` and `WaterFallPlan`,
-  `utils/water_falls.gd` and `utils/water_fall_plan.gd`, pure):** a river drawn across a steep
-  drop falls there by itself, a small drop stays a riffle, and there is no control. The decision
-  is made in two places that agree by construction. At plan time (`WaterEdit.plan_river`) the
-  ground along the resampled line is sampled every sample step (0.25 m: the "fine profile",
-  `WaterFallPlan.fine_profile()`). A drop run (`WaterFallPlan.drop_runs()`) is a maximal run of
-  steps falling at `WaterFallPlan.FALL_SLOPE` 0.5 or more (26.6 degrees, just above the
-  steepest a riffle can be carved, `RIFFLE_SLOPE` 0.3 x 1.5 at its smoothstep peak), grown
-  upstream over the rounded shoulder and downstream over the toe (while the step still falls
-  at 0.05 per meter and keeps easing, at most `WaterFallPlan.SHOULDER_M` 1 m, so a tier's lip
-  sits at the top edge and not 0.7 m down the shoulder), that loses `WaterFalls.FALL_MIN_DROP_M`
-  0.75 m or more in all (about half a 5 ft tier, clear of `REACH_DROP_M`). Each run becomes n
-  falls of about one tier each (`WaterFalls.fall_target()`, never under 1 m): n =
-  clamp(round(total / target), 1, min(floor(usable / spacing), floor(total / 0.75))), so lips
-  really are at least `WaterFalls.fall_spacing()` apart (4 m, or three half-widths); lip 0 is
-  the brink, lip j where the profile first crosses top - j x total / n. A lip never lies within
-  half a spacing of a free stroke end (a spring starts in its first pool; an end in other water,
-  a confluence, gets no margin, so a tributary off a tier straight into a river still falls),
-  within `WaterFallPlan.LIP_MARGIN_M` 1 m of either end, or off the map. Each lip is inserted
-  as a control point and a forced reach boundary, and the points of its drop run are "free" of
-  the reach rule (`WaterGeometry.reach_ranges(ground, max_drop, forced, free)`: a free point
-  does not count toward its reach's span), so the reach below a lip takes in the whole face and
-  the pool under it, and its level is that pool's lowest ground minus the freeboard: the carve
-  takes the slope away. Every other segment changing ground (falling or rising) by more than
-  `REACH_DROP_M` is subdivided, so no step that is not a fall reaches 0.75 m (a 0.6 m steep
-  bump is two riffle steps). With the terraforming core on (the default) none of this
-  orientation applies: the drawn order is the flow (card river-direction, board item 171; a
-  stroke drawn up into high ground is carved through it, one drawn down off it falls, and a gap
-  under 4 m between two raised grounds is filled; terraform.md "The drawn order is the flow").
-  Without the core (the legacy path): a stroke whose last point stands 0.75 m or more
-  above its first is reversed (`WaterFallPlan.is_uphill()`, `WaterFallPlan.orient()`), so water
-  always runs downhill and falls face downstream; a flat or gently rising stroke keeps its
-  drawn direction, and a hump inside a stroke is never a fall (a negative drop stays as it
-  was). The order in `plan_river`: join (`join_line`), resample, ground (with the
-  level-plus-freeboard override under existing water), orient, fine profile, lips
-  (`WaterFallPlan.plan_lips`), shape (`WaterFallPlan.shape_line`: lips, foot and plunge points,
-  subdivision), reach split. The plunge point is data, not carve: below each lip
-  `WaterFallPlan.shape_line()` inserts a point of the channel's own width at the carved face's
-  foot (`WaterCarve.fall_foot`) and a point `WaterFallPlan.PLUNGE_WIDEN` 1.35 wider (never past
-  `WaterBody.MAX_HALF_WIDTH_M`, which the document writer enforces) half the
-  plunge length past it (`WaterFalls.plunge_length()`: 1.5 m per meter of drop, clamped 1.5 to
-  4 m), neither when the widened point would run into the next lip or the end; so the face
-  keeps the stroke's width and only the pool below it widens (areas follow half-widths, so a
-  widened carve outside the area would leave a dry hole under the level). On a diagonal tier
-  crossing the lip is set back upstream until its cross-line stands clear (the set-back, under
-  "The fall carve" in Authoring). A stroke with no drop run and no 2 m segment changing by more
-  than `REACH_DROP_M` plans byte-identically to v0.1.29 (`test_water_falls.gd`). Measured: a
-  61 m map with a 35 degree hillside 56 m long and a waist stroke down it gives 14 reaches and
-  13 falls (caps 32 rivers, 64 bodies); a 7 m, 35 degree hill gives 2 falls of about 3.5 m,
-  lips 5 m apart. Falls form only between reaches of one stroke; a tributary dropping off a
-  tier into a river carries its own fall, its last reach the short stub at the main river's
-  level, so the curtain lands in the main water, which is its plunge pool. A river drawn out
-  of a pond over an edge falls by the same rule; an automatic pond spill is later work. Known
-  edge (for the judgment set): noisy ground within 0.5 m of a cliff can leave the level step
-  just under 0.75 m, so the runtime rule sees a riffle where the plan placed a fall.
+- **A drawn river's falls** (`native/src/terra_river_profile.cpp`; [terraform.md](terraform.md)
+  "Drawn water"): the drawn order is the flow and the level is a running minimum of the ground
+  under the line, so a line drawn down off a ledge falls and one drawn up into high ground is
+  carved through it. On an even slope the level eases down in small steps with no fall. A fall is
+  a weighted record: its weight reads the level's drop over `FALL_HALF_M` (0.75 m) either side, 0
+  at a drop of `FALL_W0_M` (0.45 m) and 1 at `FALL_W1_M` (1.05 m), and its plunge pool reaches
+  `POOL_RUN_M` (1.5 m) plus `POOL_RUN_PER_DROP` (0.4) of the drop past the run, deepens the bed by
+  `PLUNGE_PER_DROP` (0.3) of the drop (0.2 to 0.9 m) and widens the half-width by `POOL_WIDEN`
+  (0.6). The snapped fall decides a fall as the pen nears a ledge, from the settled line and the
+  ground only: the brink on the ledge's edge line, the run square down the cliff, one fall per
+  ledge. A tributary dropping off a tier into a river falls into the main water, which is its
+  plunge pool.
+- **Shared GDScript:** `WaterFallPlan` holds the ground profile along a line (`fine_profile`,
+  `slope`, `arcs`, `point_at`) and `is_uphill`, which the river
+  add's end hints read to put a line's ends in flow order (`TerraWaterTools.end_hints`).
 - **Falls at runtime:** reaches joined end to end (the upper's last point is the lower's
   first, as `WaterMeshBuilder.cascades()` pairs them) are a drop when the upper level stands
   0.75 m or more over the lower (`is_drop()`, from the levels alone; `fall_flags(bodies)` gives
@@ -118,13 +78,9 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
   persisted: falls derive from `water_bodies` (the inserted lip, foot and plunge points are
   ordinary points and half-widths) and the heights, so there is no `KNOWN_ENTRIES` change and
   no format bump, `map.ttmap` travels and is hashed as before, and every peer derives
-  identical falls. Erasing a river (whole, `river_chain`) takes its falls with it; the ground
-  keeps the lip notch, face and plunge basin as a dry rock step, which Smooth fills. A sculpt
-  stroke by a fall re-evaluates `is_fall` on the new ground through the post-sculpt refresh:
-  smoothing a face below the cliff slope turns the step back into a draped cascade (smoothing
-  the face alone may leave the curtain until the pool edge is smoothed too, since
-  `face_search` catches the brush's own shoulder); sculpting never creates a fall (the bodies
-  do not change): to make a new cliff fall, erase the river and draw it again.
+  identical falls. Erasing a river removes its primitive, so its carve and its falls go with
+  it. A sculpt stroke is a primitive too: the core derives the river again on the new ground,
+  and the readers re-evaluate `is_fall` on what lands.
 
 ## Runtime
 
@@ -242,114 +198,55 @@ geometry with its own shader and one shared material.
   the crossing materials, since a first RID costs about 15 ms), the shader is in
   `GraphicsWarmup.COVERED_SHADERS`, and the first-launch warm-up draws a second "falls"
   sample (`warmup_samples()`) built from `warmup_falls_document()`: a 20 x 20 map with a tier
-  one tier high across it and a waist river planned and carved down it as the Water tool
-  would, so the sample carries the real vertex layout. Measured (150 ft map, 9 bodies, 4
+  one tier high across it, a channel cut along it and two waist reaches joined at the brink,
+  built by hand, so the sample carries the real vertex layout. Measured (150 ft map, 9 bodies, 4
   falls): the second river's water build 158 ms, bake 157 ms, swap 18 ms; four falls shown
   against hidden at zoom 8, GPU deltas 0.05-0.2 ms, inside drift (indicative; the pinned pass
   is `PERFORMANCE.md`).
 - **The `level_at` leak past the lip:** `WaterGeometry.level_at` has no flush cut at a reach's
   end, so within the half-width plus the bank of a lip the face reads the upper pool's level
-  and `is_wet_at` is true on the rock. Two workarounds (P4c-5): `CrossingPlacement` refuses a
-  line across the face as `fall` instead of letting it pass as a crossing of water, and
-  `WaterEdit.join_line` treats face points as dry (`WaterFalls.on_face`: within the half-width
-  of the lower course from the lip to `WaterCarve.fall_foot`) and moves a dry end on the face
-  to the plunge pool `JOIN_INSET_M` past the carved foot (`WaterFalls.pool_point`), so a
-  tributary drawn into a fall ends in its pool, not on the rock. If other tools start reading
-  the face as wet, a flush cut in `level_at` is the real fix.
+  and `is_wet_at` is true on the rock. The workaround: `CrossingPlacement` refuses a
+  line across the face as `fall` instead of letting it pass as a crossing of water. If other
+  tools start reading the face as wet, a flush cut in `level_at` is the real fix.
 
 ## Authoring
 
-There is no fall tool: the Water tool's River stroke plans its own lips (`WaterEdit.plan_river`,
-Model above) and the carve below shapes the face. Erasing the river takes its falls with it, a
-sculpt stroke by a fall re-evaluates `is_fall` on the new ground, and sculpting never creates one
-("Falls at runtime", above).
+There is no fall tool: a River stroke's falls are the terrain core's ("Model" above) and the
+core's carve shapes the face. Erasing the river takes its falls and their carve with it.
 
-- **The fall carve (phase 4c, P4c-2 and P4c-2b, 2026-10-04):** a step `WaterFalls.fall_flags()`
-  marks (the upper reach 0.75 m or more over the lower, the drop test alone: the ground is not
-  carved yet) is carved as a waterfall, not a riffle (`WaterCarve.river_goals(..., flags)`, one
-  byte per shared point, built into the `RiverProfile` the carve reads, and run by the document
-  planner's carve, as starting landforms do). The pool tail still rises to the full
-  crest (`CREST_M` 5 cm under the upper level whatever the depth: `step_shape(..., full)`
-  skips the small-step `CREST_RISE_PER_DROP` rule, so a fall is never a low bar; since card
-  painter-fall-lip the crest is `fall_crest_depth()`, the channel's depth up to 12 cm). The
-  sill (card painter-river-profile, `RiverProfile.at()`'s sill share): from the top of the pool
-  tail over the lip and down the face, while the water over the bed is a crest's (up to twice
-  it), the cross-section is a flat sill to the profile's edge (`section()`: the shore at
-  `MAX_SHORE_SLOPE`, the toe rounding `FALL_CREST_TOE_SOFT_M`) and the top-of-bank easing is
-  off (`blend_with_ground(..., sill)`: k = `TOP_SOFT_M` (1 - sill)), so the channel keeps its
-  wetted width through the lip. Before, the flat crest stopped at the lip line, the first row
-  past it took the lower reach's rounded section (`TOE_SOFT_M` lifted the middle to 4 cm under
-  the level) and the easing left the waterline about 4 cm proud on a tier standing 0.15 m over
-  the level: on the fall spike's map the first row past the lip of the short ankle fall had 2
-  of 4 samples under the level (now 4 of 4; the tall ankle fall 2 to 4, the tall waist 10 to
-  12, the wide waist 14 to 16, the diagonal 9 to 10; wetted width 5 cm past the short fall's
-  lip 0.85 to 1.05 m of 1.1). Below the lip the bed follows
-  `fall_shape(x, upper, lower, depth)`: bed = max(crest -
-  `fall_profile`(x, rise), plunge bed + basin). `fall_profile` is the tier profile upside down
+- **The fall carve** (the core's river carve, `native/src/terra_water.cpp`; constants in
+  `terra_stages.h`): over a fall's face the carve's level line is `fall_level`, the upper level
+  at and before the lip, then down `fall_profile` to the plunge bed, never under the lower level.
+  `fall_profile` is a port of `WaterCarve.fall_profile`: the tier profile upside down
   (`HeightBrush.soft_tier_offset` with a harder lip, `FALL_LIP_M` 0.1 over `FALL_LIP_WIDTH_M`
-  0.25 against a tier's 0.25 over 0.5, the tier face angle `TIER_FACE_DEG` 74 and the same
-  `TIER_SOFTEN_M` tent, so the face reads as rock at the default spacing and does not saw on a
-  diagonal: 74 degrees in the middle of a long face, 66 after the tent on a short one); it runs
-  from the crest down to the plunge bed, `WaterFalls.plunge_depth()` (0.3 per meter of drop,
-  clamped 0.2 to 0.9 m) under the lower bed. The plunge pool is deepest at the face's foot,
-  `fall_foot(drop, depth)` = `fall_run`(drop + `CREST_M` + depth + plunge depth) along the
-  lower course from the lip (about 2.0 m for a tier-high waist fall, 2.5 m for a 3.4 m ankle
-  fall), and shallows back to the bed over `plunge_length()`; the end taper carries a plunge
-  pool past its lift (`RiverProfile.at()` scales it with the depth left) instead of filling it in. The
-  bank level follows the same profile a crest's height above the bed and is clamped at the
-  lower level, so the face runs straight across the whole cut and under the lower level runs
-  on down to the plunge bed through the channel's steepened shore (the plan's bank stepping
-  over the face run alone made `section()` shelve the channel into a V; dropped). Side walls
-  (P4c-2b): the first hillside render swept the face sideways at the ordinary bank slope out
-  to `BANK_REACH_M`, a rock wall about 8 m wide for a 1.1 m stream; now across the face
-  stretch the bank rises at `FALL_BANK_SLOPE` 1.4 (54 degrees, rock by the cliff rule, where
-  the ordinary banks are 18 to 31) and is cut no further out than `FALL_BANK_REACH_M` 4 m
-  (the fade before it still `BANK_FADE_M`), blended by `gorge` = `fall_gorge(x, drop, depth)`:
-  1 from the lip to the foot, fading to 0 over the plunge length with the basin, so the rock
-  bowl at the foot opens into the pool's ordinary banks, and above the lip rising with the
-  pool tail. `RiverProfile.at()` returns Vector4(bank, bed, gorge, sill), and `section()` and
-  `blend_with_ground()` take `gorge` (default 0: a riffle's banks are byte-identical to
-  before). Measured on the hillside notch: rock outside the water under one channel width per
-  side, two tight notches on the flank and no dome; the tier chute unchanged. Over a Tier
-  cliff the lip stands at the brink (`WaterFallPlan.plan_lips`), the profile lies along the
-  tier's own face and the carve cuts a notch `CREST_M` under the upper pool across the
-  channel, the face itself a hand's breadth deeper, then the plunge pool at its foot; outside
-  the channel and its banks the face is left as it was (test: under 5 cm of change outside the
-  notch). Reading as rock: the face is steeper than the cliff rule's 44 degrees, so
-  `TerrainRules.compose_water` gives it full rock over the bed, and the wet line darkens and
-  glosses it; the lip top under 5 cm of water stays bed. The diagonal lip set-back
-  (`WaterFallPlan._setback`, at plan time): a lip planned on a diagonal tier crossing slides
-  upstream, at most `WaterFallPlan.SETBACK_REACHES` 3 reaches (half-width plus bank) and never
-  past the lip margins, to the first arc whose whole cross-line square to the flow (the
-  half-width plus the bank either side, every sample step) stands on ground at or above the
-  level a reach ending there would take, so the notch is cut square to the flow and no
-  upper-level water hangs past a diagonal brink (the P4-3 artifact of cutting the upper area
-  square to the river rather than along the tier edge); a cross-line that can never stand
-  clear within reach, as on a hill flank, leaves the lip at the brink. Carving still only
-  lowers (`min(start, goal)`): lip heights come from the existing ground (a pool's level is
-  its reach's lowest ground minus the freeboard, and the lip is that lowest point), over a
-  tier the face is already there, on a natural slope the face comes from lowering everything
-  below the lip down to the lower pool, and gentle ground, where a proud ledge would need
-  raising, stays a riffle by the rule. Known edges: `section()`'s `MAX_SHORE_SLOPE` caps how
-  much of the plunge depth a narrow channel's centerline reaches (ankle, half-width 0.55:
-  about 0.5 m of the planned 0.9; left as is); the crease where a face emerges from a natural
-  slope is grid-sampled and zigzags 0.10-0.14 m at 10-60 degrees off the axes (not seen on
-  screen at the rendered angles). A second river drawn across a fall's face carves its own
-  channel through it by the ordinary rules.
+  0.25, the tier face angle and its `TIER_SOFTEN_M` tent), so the face reads as rock and does not
+  saw on a diagonal. The channel's own cross-section runs under that line, and the plunge pool
+  deepens and widens it below ("Model" above). A forming fall (weight under 1) shapes the line by
+  its weight, from the ground's running minimum toward the face, so no carved face stands ahead
+  of the painted curtain. Below a fall the lower reach's bank never cuts back into the ledge it
+  drops from (ground near the fall within `FALL_LEDGE_M`, 0.3 m, of the fall's top or above keeps
+  its height), and past the lip the bank's fill holds the lower reach's level, so the ground
+  beside the curtain is never raised. A river cut deep into high ground stands in a gorge: its
+  bank rises as a wall of `GORGE_SLOPE` (3.5, about 74 degrees), weighted from `GORGE0_M` (0.6 m)
+  of ground over the line to `GORGE1_M` (1.3 m). Reading as rock: the face is steeper than the
+  cliff rule's 44 degrees, so `TerrainRules.compose_water` gives it full rock over the bed, and
+  the wet line darkens and glosses it. The readers describe the same face in GDScript
+  (`RiverProfile.at()`: bank, bed, gorge and sill shares; `WaterCarve.fall_shape`, `fall_foot`,
+  `fall_gorge`) for the meshes and the field.
 - **Crossings:** a bridge or stepping-stone line within 1 m of a fall's face or foam ring is
   refused (`CrossingPlacement.REFUSED_FALL`, P4c-5); the rule and its zone are in
   [crossings.md](crossings.md) (Model, "Falls").
 
 ## Verification
 
-- **Unit tests** (`tests/unit/`): `test_water_falls.gd` (the rule and the plan; a stroke with
-  no drop run plans byte-identically to v0.1.29), `test_water_carve.gd` (the profile, the
-  walls, rock across the hillside channel, a notch not a quarry, the plunge depth, a tier face
-  changed only in the notch, no saw), `test_river_profile.gd` (the profile's fall entries,
+- **Unit tests** (`tests/unit/`): `test_water_falls.gd` (a step is a fall only over cliff-steep
+  ground; the cliff rule and the uphill test), `test_water_carve.gd` (the fall profile is the tier
+  face with a harder lip, the walls steepen down the face and relax past the pool),
+  `test_river_profile.gd` (the profile's fall entries,
   level and width continuity, the sill through the lip, the width held through the lip of a
   short, a tall and a diagonal fall, a pond dug beside a stream's head, undermined stations),
-  `test_water_tool.gd` (a fall stroke lands the same from
-  the worker and undoes exactly), `test_water_fall_mesh.gd` (the curtain, ring and mist
+  `test_water_tool.gd` (tokens land in the plunge pool and on the lip),
+  `test_terra_straight_falls.gd` (the core's fall records), `test_water_fall_mesh.gd` (the curtain, ring and mist
   geometry), `test_water_fall_frames.gd` (one frame per fall with the curtain's numbers, the
   pseudo-arc continuous over the lip and the foot, the window a vertex takes, both meshes'
   CUSTOM0/CUSTOM1), `test_authored_water.gd` (the lip tuck and the falls instance),
@@ -377,9 +274,8 @@ Under the Painted look `AuthoredWater.fall_material()` (the one shared fall mate
 tones instead of Classic's blurred cards. `PainterWater` swaps the shader and restores Classic's;
 the mesh and its instance uniforms are untouched. The fall's silhouette (the rounded cap on the
 channel above, the tube-shaped plunge pool) is the mesh's, the same under both shaders. The painted
-curtain runs 3 cm under the pool, its glass is the river's blue, and a fall's crest keeps a flat
-bed across a narrow channel (`WaterCarve.FALL_CREST_TOE_SOFT_M`), so the river joins the fall at
-both ends (card painter-fall-continuity). The white over the brink and at the foot is ONE shape
+curtain runs 3 cm under the pool and its glass is the river's blue, so the river joins the fall at
+both ends. The white over the brink and at the foot is ONE shape
 (card painter-fall-frame-foam; since card painter-water-field-painted the Painted look draws a
 fall as the steep part of the WaterField's one surface, docs/systems/water_field.md "Drawing it",
 and `painter_fall_white.gdshaderinc` and the curtain's white are gone, so this paragraph describes
@@ -416,3 +312,6 @@ decided against above).
 - P4c-7 (1c345ac): the pinned performance pass (`p4c_perf_*` jobs).
 - System docs pilot (4c68fb3, bbf842d): the plan-time half of `WaterFalls` split into
   `WaterFallPlan`; this doc.
+- p7-water-planners (9d283275): the GDScript fall plan (drop runs, `plan_lips`, the diagonal lip
+  set-back, the plunge points) and the GDScript fall carve were deleted with the document river
+  planner; the terrain core plans and carves every fall.

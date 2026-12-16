@@ -179,14 +179,14 @@ static func reach_bound(points: PackedVector2Array, ground: PackedFloat32Array) 
 
 
 ## The hints a river released along `points` (map XZ as drawn, half-widths `widths`, ground heights
-## `ground`, map meters, one per point) raises on `doc` as it stands before the add: the off
-## plan's end decisions (WaterPorts.end_decision, worded by
+## `ground`, map meters, one per point) raises on `doc` as it stands before the add: the end
+## decisions (WaterPorts.end_decision, worded by
 ## WaterHints.plan_hints) at the two ends in flow order (a line drawn uphill is turned round,
 ## WaterFallPlan.is_uphill, as the derive turns it), the head's level its ground and the tail's the
 ## lowest ground along the line (water is only lowered). So a head kept above a lower pond, or an
-## end kept short of other water, is said as the document planner says it. An end past the map
-## edge says nothing (it runs on into the haze). The off plan's quiet note rise_removed is not
-## raised: the derive's cut through a rise is silent by design (WaterHints: a cut is not said).
+## end kept short of other water, is said to the author. An end past the map
+## edge says nothing (it runs on into the haze). The derive's cut through a rise is not
+## raised: it is silent by design (WaterHints: a cut is not said).
 ## Pure.
 static func end_hints(
 	doc: MapDocument,
@@ -219,7 +219,7 @@ static func end_hints(
 		var hw := sizes[mini(i, sizes.size() - 1)]
 		var level := heights[0] if head else lowest
 		ends.append(ports.end_decision(doc, at, level, hw, head, PackedInt32Array()))
-	return load(WaterEdit.HINTS_PATH).plan_hints(PackedVector2Array(), {}, ends[0], ends[1])
+	return load(WaterEdit.HINTS_PATH).plan_hints(ends[0], ends[1])
 
 
 ## True when `doc`'s water (its bodies and the derived reaches) can take `rivers` more river

@@ -58,11 +58,8 @@ static func make(
 
 
 ## The hints of a river's ends: `head` and `tail` are the end decisions of WaterPorts
-## (end_decision()). `_course` and `_fit` are not read: the terrain core reports no level fit, and
-## TerraWaterTools passes them empty.
-static func plan_hints(
-	_course: PackedVector2Array, _fit: Dictionary, head: Dictionary, tail: Dictionary
-) -> Array[Dictionary]:
+## (end_decision()); an empty decision says nothing.
+static func plan_hints(head: Dictionary, tail: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for end: Dictionary in [head, tail]:
 		var action: StringName = end.get("action", &"none")
