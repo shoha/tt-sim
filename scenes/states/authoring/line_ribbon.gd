@@ -1,20 +1,20 @@
 class_name LineRibbon
 extends RefCounted
 
-## The ribbon every line tool previews its line with (card F5e: Water's River and Fire's Line,
-## and each one's erase): one look in two hues, so the river and the fire line read as one
-## line tool (card F5h; user, 2026-10-18: "fire should just be an orange-coded version of the
-## visuals for water and vice versa"). A band `radius` either side of the line, filled from the
-## line's start (fainter) to its end, round caps at both ends, one closed edge over an ink
-## outline on a soft glow (the brush ring's own stroke, BrushCursor.ring_strokes), and
-## chevrons every ARROW_M pointing the way the line runs (a river's, the way its water will
-## flow). It is drawn on BrushCursor's overlay with its fill on the cursor's glow layer
+## The ribbon every line tool previews its line with (Water's River and Fire's Line, and each
+## one's erase): one look in two hues, so the river and the fire line read as one line tool
+## (fire is an orange-coded version of the water visuals and the reverse). A band `radius`
+## either side of the line, filled from the line's start (fainter) to its end, round caps at
+## both ends, one closed edge over an ink outline on a soft glow (the brush ring's own stroke,
+## BrushCursor.ring_strokes), and chevrons every ARROW_M pointing the way the line runs (a
+## river's, the way its water will flow). It is drawn on BrushCursor's overlay with its fill on
+## the cursor's glow layer
 ## (BrushCursor.glow_item(), premultiplied), where a fill lit above gain 1 adds light as well as
 ## covering (lit_fill()). It takes the scene's light (scene_light()): NIGHT_LIGHT of its color
 ## under a sun well below the horizon, so at night it sits in the dark scene instead of glowing
 ## over it, and its full color from the horizon up (a dusk sun 2.5 degrees up weighs about
-## nothing while the scene is still bright, card F5d); an erase keeps its full color, as the
-## erase ring does (card F5h).
+## nothing while the scene is still bright); an erase keeps its full color, as the erase ring
+## does.
 ##
 ## What a tool changes is its style, as data: STYLE's keys, of which a tool passes only those it
 ## changes. A lay passes only its hue (TINT_KEYS: WaterBrush.RIBBON_HUE, FireBrush.LAY_HUE) over
@@ -57,7 +57,7 @@ const ARROW_M := 2.5
 ## A round cap's half circle, in segments.
 const CAP_SEGMENTS := 12
 ## The share of its color a ribbon keeps under a sun well below the horizon (0.6 lost the thin
-## lines in the dark, card F5d's first round).
+## lines in the dark).
 const NIGHT_LIGHT := 0.75
 ## The published sun's height (FoliageLight.last_sun's y) at and under which a ribbon is at its
 ## night_light: about 6 degrees below the horizon.
@@ -65,30 +65,30 @@ const DARK_HEIGHT := -0.1
 ## A chevron's width across on screen (px) at which it is drawn at its style's widths: a 1.5 m
 ## chevron at zoom 22 (the reference zoom) in a CHEVRON_VIEW_H window. A larger one scales its
 ## strokes with it, so it is one glyph at any zoom (thin strokes on a close erase's chevrons read
-## as hollow outlines, F5f).
+## as hollow outlines).
 const CHEVRON_PX := 44.0
 ## The view height CHEVRON_PX is measured in. A chevron is never drawn wider across than
 ## CHEVRON_PX times the view's height over this, its look at the reference zoom: closer in, the
-## glyph keeps that size and weight instead of growing (at zoom 8 the scaled glyph was 120 px of
-## 7 px strokes on 12 px of ink, read as road markings, F5g).
+## glyph keeps that size and weight instead of growing (at zoom 8 the scaled glyph is 120 px of
+## 7 px strokes on 12 px of ink, which reads as road markings).
 const CHEVRON_VIEW_H := 720.0
 ## A quieter stretch's coverage across the band (Start a fire's Path where only the ground
-## burns, card F6b): the rails narrowed to the band's outer edge at their full coverage and
+## burns): the rails narrowed to the band's outer edge at their full coverage and
 ## light, every line (edge, ink, glow, chevrons) the lay's, so the line still reads whole, its
 ## hue and its way plain, with less of it lit. Narrower, not fainter: at lower coverage the hue
-## mixed with the ground under it, khaki over grass and the dark wood (F5f's olive seam). As
+## mixes with the ground under it, khaki over grass and the dark wood (an olive seam). As
 ## many steps as FILLS.rails' profile, so the one eases into the other.
 const QUIET_PROFILE := [[1.0, 1.0], [0.86, 0.78], [0.78, 0.03], [0.0, 0.0]]
 ## How far along the arc (half-widths) the band takes to narrow into a quiet span and widen out
 ## of it, and the points the ease is drawn with: switched from one point to the next, the rail
-## stepped by a quarter of the half-width (a square notch, card F6c).
+## steps by a quarter of the half-width (a square notch).
 const TAPER_RADII := 1.0
 const TAPER_STEPS := 4
 ## Every line tool's look, before its own keys (the class header names them). Every line is the
 ## brush ring's stroke (BrushCursor.ring_strokes): the edge and the chevrons LINE_WIDTH over the
 ## ring's ink, the edge on the ring's glow, lay and erase alike, so the ring and the line it
-## draws read as one and an erase is as heavy as its lay (card F5h; the edge's ink was 0.55 at
-## 4.5 px and the chevrons' 0.6, the erase's 0.85 at 5.5). Its fill keys are FILLS.even's.
+## draws read as one and an erase is as heavy as its lay (the ink is the ring's, 0.85 at 5.5 px,
+## for the edge and the chevrons alike). Its fill keys are FILLS.even's.
 const STYLE := {
 	"tint": ThemeColors.CHALK,
 	"alpha_up": 0.12,
@@ -121,18 +121,17 @@ const STYLE := {
 ## `glow` (the tool's ring color), each one of the theme's paired ramps, so two tools differ in
 ## hue alone (lake and light lake, persimmon and ember).
 const TINT_KEYS: Array[String] = ["tint", "glow"]
-## The fills every tool's lay takes, one for all (card F5h): its coverage across and along the
-## band and its light.
-##   rails  a glowing tube (card F5d's variant C, the user's pick for the fire line, 2026-10-18):
-##          the coverage high at the two edges and falling steeply to nearly clear along the
-##          center line, lit by fill_gain on the glow layer, so the hue stands where it is
-##          solid and the ground and its plants show unmixed down the middle. The rails hold
-##          their weight in to 0.62 radii, then fall to clear within 0.08 radii, so the
-##          half-covered band where orange over green turns olive is a thin seam (a fall from
-##          0.78 read gray-teal over the pine's dark ground, F5d; F5e's fall to 0.12 at 0.5 radii
-##          left an olive-ochre band a quarter of the band wide each side, F5f).
+## The fills every tool's lay takes, one for all: its coverage across and along the band and its
+## light.
+##   rails  a glowing tube: the coverage high at the two edges and falling steeply to nearly
+##          clear along the center line, lit by fill_gain on the glow layer, so the hue stands
+##          where it is solid and the ground and its plants show unmixed down the middle. The
+##          rails hold their weight in to 0.62 radii, then fall to clear within 0.08 radii, so
+##          the half-covered band where orange over green turns olive is a thin seam (a fall
+##          from 0.78 reads gray-teal over the pine's dark ground; a fall to 0.12 at 0.5 radii
+##          leaves an olive-ochre band a quarter of the band wide each side).
 ##   even   the river's even translucent band, faint upstream and stronger down, a plain blend
-##          (persimmon at that coverage over green mixed to olive, card F5).
+##          (persimmon at that coverage over green mixes to olive).
 const FILLS := {
 	"rails":
 	{
@@ -156,11 +155,11 @@ const QUIET_STYLE := {"fill_profile": QUIET_PROFILE}
 ## An erase's keys over STYLE, for every tool (the river's erase and the fire's put-out alike):
 ## the erase salmon on the edge, its glow and the chevrons, every weight and the ink the lay's,
 ## and no wash inside, so what goes shows through untouched and the salmon lines alone say
-## "erase". Any wash shifted what it lay on: at about half coverage (F5e) it hid the river as a
-## flat dusty rose and grayed the flames to mud, and even at 0.08 to 0.14 the salmon, the
-## water's complement, pulled the river's blue over red from about 40 to about 20, and a light
-## lake cooled the flames (F5f, F5g). Its salmon keeps its full color at night, as the erase
-## ring's does: dimmed with the scene it fell to about 2:1 over the river at night (card F5h).
+## "erase". Any wash shifts what it lies on: at about half coverage it hides the river as a
+## flat dusty rose and grays the flames to mud, and even at 0.08 to 0.14 the salmon, the
+## water's complement, pulls the river's blue over red from about 40 to about 20, and a light
+## lake cools the flames. Its salmon keeps its full color at night, as the erase ring's does:
+## dimmed with the scene it falls to about 2:1 over the river at night.
 const ERASE_STYLE := {
 	"tint": BrushCursor.CLEAR_TINT,
 	"alpha_up": 0.0,
@@ -221,9 +220,8 @@ static func on_ground(camera: Camera3D, editor: AuthoringEditor) -> Callable:
 
 ## `editor`'s ground_height_at() as a Callable(point: Vector3) -> float, the same values, for
 ## many points asked at once (a ribbon asks a few thousand a frame, about 5 us each through the
-## editor; card painter-release-frame): the map root's transforms, the heights and the sample
-## grid are read once, not per point. The document and the map root must not change while it is
-## used.
+## editor): the map root's transforms, the heights and the sample grid are read once, not per
+## point. The document and the map root must not change while it is used.
 static func height_reader(editor: AuthoringEditor) -> Callable:
 	var root := editor.map_root
 	if not is_instance_valid(root):

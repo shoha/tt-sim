@@ -5,10 +5,9 @@ extends ToolDescriptor
 ## to ash, burns forest under it to snags, and never spreads (FireBrush does the gestures,
 ## FireEditor the edit, FireField the drawing). Its pane is FireToolPane. A dressed Blender
 ## map's ground is the GLB's, so there the tool is disabled with a tooltip saying why, as
-## Paint is. A play brush too (card F2): the GM's Events pane lists it with the intensity tiles
+## Paint is. A play brush too: the GM's Events pane lists it with the intensity tiles
 ## and Advanced (EventsPane), and its "Lay fire" group reaches every peer as three ops, the
-## fire, the burnt forest and the ash (LiveEditCodec.ops_of). Design:
-## docs/plans/2026-10-11-fire-features/design.md.
+## fire, the burnt forest and the ash (LiveEditCodec.ops_of).
 
 const ID := &"fire"
 const LABEL := "Fire"

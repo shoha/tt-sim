@@ -1,7 +1,7 @@
 class_name TerraPaint
 extends RefCounted
 
-## The Paint tool on terrain primitives (card terraform-p2-paint-path; docs/systems/terraform.md
+## The Paint tool on terrain primitives (docs/systems/terraform.md
 ## "Tools"): TerraEditor's paint ops while active(). One stroke is one paint coat (kind 8), one
 ## TerraEditor gesture and one history entry, whose undo and redo are exact.
 ##
@@ -15,8 +15,8 @@ extends RefCounted
 ##
 ## Ground. Every frame goes through TerraEditor.edit(change, true) (TerraBridge.held: derived at
 ## once when the session is free); the bridge writes the planes into MapDocument.surface_weights
-## and calls land(), which updates the ground's weight maps over the written rect, as today's
-## Paint flush does. No heights move, so no HeightEditor stroke is held. Plants follow at the end:
+## and calls land(), which updates the ground's weight maps over the written rect. No heights
+## move, so no HeightEditor stroke is held. Plants follow at the end:
 ## when a surface of the table changes what grows (built, cliff or ash;
 ## SurfaceStroke.changes_plants), the scatter is requested over the stroke's rect at the release
 ## and over each undo's or redo's landing. Never blocking: nothing here waits for a derive.
@@ -151,8 +151,8 @@ func end_stroke() -> bool:
 	var t0 := Time.get_ticks_usec()
 	flush()
 	var t1 := Time.get_ticks_usec()
-	# The held frames landed from the derive's planes: the document takes them now (card
-	# terraform-p3-surfaces), inside the stroke, so their rect joins it.
+	# The held frames landed from the derive's planes: the document takes them here, inside the
+	# stroke, so their rect joins it.
 	var s := _terra().session()
 	if s != null and s.bridge != null:
 		s.bridge.land_held_paint()
@@ -186,7 +186,7 @@ func cancel_stroke() -> void:
 		_terra().apply_edits(inverse, {}, false)
 
 
-## The Path tool's release (a line gesture; card terraform-p2-paint-path): one path primitive
+## The Path tool's release (a line gesture): one path primitive
 ## (kind 6) of `width` meters along `line` (map XZ) painting palette surface `surface` ("" paints
 ## nothing), as one gesture whose landing benches and grades the ground (the paths stage) and
 ## lays the surface as a coat at the path's place. Its id, or -1 when refused (a line under two
@@ -354,8 +354,8 @@ func land(rect: Rect2i, is_held: bool) -> void:
 		_regrow(rect)
 
 
-## A held frame's paint landing from the derive's own planes (TerraBridge, card
-## terraform-p3-surfaces): the ground's paint maps and broad tint over document rect `rect` from
+## A held frame's paint landing from the derive's own planes (TerraBridge): the ground's paint
+## maps and broad tint over document rect `rect` from
 ## `block` (TerraDerive.doc_surfaces of `rect`; GroundLayerBinding.update_paint_block), then
 ## AuthoredTerrain.ground_edited over the rect grown by one, as update_ground_region() emits (its
 ## followers read the planes from the binding's held_surfaces); the document's planes are left for

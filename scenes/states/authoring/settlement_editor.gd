@@ -8,7 +8,7 @@ extends RefCounted
 ## values, replaced whole), and refreshes the map's AuthoredSettlements. A live "settlements" edit
 ## carries the same list (LiveEditCodec). Summary: docs/systems/settlements.md.
 ##
-## Ground (villages phases 2 and 3). A Dress, a re-dress, a change of character, `pave` and
+## Ground. A Dress, a re-dress, a change of character, `pave` and
 ## `add_plaza` also paint the kit's road, door paths and plaza into the map's painted surfaces
 ## (SettlementGround plans, SettlementPaint lays them as the terrain core's paint coats), and the
 ## record keeps the strokes it laid (`Settlement.ground`). The paint and the record change are ONE
@@ -19,19 +19,17 @@ extends RefCounted
 ## record. Paint the author laid by hand is never named by the record and so is left alone. A feel
 ## change paints nothing.
 ##
-## Bridges (villages phase 3, topic bridges). A Dress, a re-dress, a change of character and `pave`
-## also lay a crossing over each stretch of water the street runs through (VillageBridges plans,
-## CrossingEditor.swap lays) in the SAME history group, after taking back the ones the record lists
-## (`Settlement.bridges`); Clear takes them back with the record. A peer receives them as the
-## ordinary `crossings` op inside the group. `last_bridges` says what the last laying did, and a
-## stretch that got no bridge is a toast for the caller (VillageBridges.refusal_text), never a
-## refused Dress.
+## Bridges. A Dress, a re-dress, a change of character and `pave` also lay a crossing over each
+## stretch of water the street runs through (VillageBridges plans, CrossingEditor.swap lays) in
+## the SAME history group, after taking back the ones the record lists (`Settlement.bridges`);
+## Clear takes them back with the record. A peer receives them as the ordinary `crossings` op
+## inside the group. `last_bridges` says what the last laying did, and a stretch that got no
+## bridge is a toast for the caller (VillageBridges.refusal_text), never a refused Dress.
 ##
-## Boundary (villages phase 3, topic bounds). A Dress, a re-dress and a change of character draw
-## the record's `boundary` from the kit and the seed (VillageBoundary.kind_for); the wall or hedge
-## is derived, so it comes and goes with the record (Clear, Undo, a peer's `settlements` op), and
-## the scatter regrows round the street of a bounded village that changed. `set_boundary` sets it
-## alone.
+## Boundary. A Dress, a re-dress and a change of character draw the record's `boundary` from the
+## kit and the seed (VillageBoundary.kind_for); the wall or hedge is derived, so it comes and
+## goes with the record (Clear, Undo, a peer's `settlements` op), and the scatter regrows round
+## the street of a bounded village that changed. `set_boundary` sets it alone.
 
 ## Why the last dress() or change made nothing (last_refusal).
 const REFUSED_STREET := &"street"
@@ -430,7 +428,7 @@ func auto_boundary(settlement_id: int) -> bool:
 	return _replace(held, changed, "Village boundary") > 0
 
 
-# --- furnishings (topic villages4, VillageFurnishings) ----------------------------------------
+# --- furnishings (VillageFurnishings) -----------------------------------------------------------
 
 
 ## Drops the overrides that named slots of the old draw: the removed and swapped pieces, and with
@@ -664,8 +662,8 @@ func _replace(
 ) -> int:
 	if not _editor().presses.is_running():
 		# Every settlement edit lands here: it plans on the ground (bridges, paving), so while the
-		# core's work is in flight it waits for it (GroundPresses; card terraform-p2-noblock2) and
-		# the record's id returns meanwhile.
+		# core's work is in flight it waits for it (GroundPresses) and the record's id returns
+		# meanwhile.
 		var bound := _replace.bind(held, changed, label, roles, paved, replaces, drops)
 		return _editor().presses.run(bound, changed.id)
 	var e := _editor()
@@ -808,8 +806,8 @@ func _settle() -> void:
 	e.commit_prop_edit()
 	if e.is_stroking():
 		e.end_stroke()
-	# Inside a press (AuthoringEditor.press, card terraform-p2-noblock2): with the core on the
-	# ground has landed, and the press's own paint derives on behind it; off, finish as before.
+	# Inside a press (AuthoringEditor.press): with the core on the ground has landed, and the
+	# press's own paint derives on behind it; off, finish the pending work first.
 	e.terra.prepare_gesture()
 
 

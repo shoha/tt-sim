@@ -25,21 +25,24 @@ extends RefCounted
 ## gesture's ground record over it. An apply that arrives while a landing is pending waits for it
 ## and runs on that landing: a redo pressed before its undo lands queues, it never interleaves.
 ##
-## Never blocking (card terraform-p2-noblock). Nothing a press, an undo or a redo calls waits for a
+## Never blocking. Nothing a press, an undo or a redo calls waits for a
 ## derive: prepare_gesture() finishes nothing while active(), a gesture opened while landings are
 ## pending first applies the queued undos and redos to the document (it is built on the document
 ## as it stands), and each landing's edits go behind a TerraSession.cut(), so the landings queue
 ## (_landings) and each lands on its own settled stage, in order, its heights before being the
 ## ones the landing before it left. Only finish_work() waits (op_of, a save, a peer's catch-up),
-## and counts it (waits). The ground work is spread too (card terraform-p2-river-release): every
+## and counts it (waits). The ground work is spread too: every
 ## landing's apply_ground drains over frames, and a landing lands only once the ground work before
 ## it has (_ground_busy: the bridge's water worker, the water landing, the height queue), so
-## `spread` no longer changes a landing; finish_work() does that ground work at once.
+## the `spread` flag does not change how a landing's ground work is applied; finish_work() does
+## that ground work at once.
 ##
 ## Routes. AuthoringEditor asks refusal() before every ground tool's press and routes here while
-## active(). Each tool's op below refuses with NOT_YET until its card puts the tool on primitives
-## (Sculpt: begin_sculpt; Paint: paint_refusal, begin_paint; Water: river, begin_pond,
-## begin_water_erase; Wall: begin_wall), so those cards edit this file's ops, not AuthoringEditor.
+## active(). Every ground and water tool runs on the terrain core (Sculpt: begin_sculpt; Paint:
+## paint_refusal, begin_paint; Water: river, begin_pond, begin_water_erase; Wall: begin_wall), so a
+## change to a tool's ground behavior edits this file's ops, not AuthoringEditor. A route refuses
+## with NO_CORE (the core's native library is not built) or NO_SECTION (a map saved without a
+## terrain section).
 ##
 ## Peers. LiveEditCodec's "terra" op carries one side's edits, its ground side, the document digest
 ## and the settled digests of that side; a peer applies it through apply_edits(), the method the
@@ -62,7 +65,8 @@ const NO_SECTION := (
 	"This older map's ground and water are fixed.\nYou can still change its biome, place things,"
 	+ " build and start fires."
 )
-## A tool whose card has not put it on primitives yet (the tool's name goes in).
+## Refusal text of a tool that is not on terrain primitives (the tool's name goes in); no route
+## uses it.
 const NOT_YET := "%s is not on terrain primitives yet"
 ## The settled digests a gesture side carries and a peer compares (TerraCache.DIGESTS subset).
 const CHECKED: Array[String] = ["H2", "WL", "CT", "falls", "walls", "water"]
@@ -82,14 +86,14 @@ var last_land_usec: Dictionary = {}
 var last_begin_usec := 0
 ## Times finish_work() had to wait for a derive (tests: a press, undo or redo never does).
 var waits := 0
-## The Sculpt tool's strokes (card terraform-p2-sculpt): the sculpt ops below forward to it.
+## The Sculpt tool's strokes: the sculpt ops below forward to it.
 var sculpt: TerraSculpt = null
 ## The Water tool's ops: river, pond and erase gestures.
 var water_tools := TerraWaterTools.new()
-## Live water (card water-tiles-build; TerraWaterLive.on in the game): a held river or pond made
-## under the pen every frame.
+## Live water (TerraWaterLive.on in the game): a held river or pond made under the pen every
+## frame.
 var water_live := TerraWaterLive.new()
-## The Paint tool's coats (card terraform-p2-paint-path); the bridge's paint landings go to it.
+## The Paint tool's coats; the bridge's paint landings go to it.
 var paint: TerraPaint = null
 
 var _owner: WeakRef = null
@@ -271,7 +275,7 @@ func prepare_gesture() -> void:
 
 
 # ============================================================================
-# Tool routes (each tool's card fills its op)
+# Tool routes (one op per tool action)
 # ============================================================================
 
 
@@ -319,7 +323,7 @@ func cancel_stroke() -> void:
 	sculpt.cancel_stroke()
 
 
-## Sculpt (card terraform-p2-sculpt, TerraSculpt): a stroke of Sculpt op `op` (HeightBrush's, or
+## Sculpt (TerraSculpt): a stroke of Sculpt op `op` (HeightBrush's, or
 ## TerraSculpt.TERRACE / SOFTEN) toward world height `target_y`. False with last_refusal set when
 ## refused, and false where the ground is not the core's (no session).
 func begin_sculpt(op: int, target_y: float) -> bool:
@@ -327,13 +331,13 @@ func begin_sculpt(op: int, target_y: float) -> bool:
 	return active() and sculpt.begin(op, target_y)
 
 
-## Paint (card terraform-p2-paint-path, TerraPaint): why `surface` cannot be painted now, or ""
+## Paint (TerraPaint): why `surface` cannot be painted now, or ""
 ## (a map lists at most 64 surfaces).
 func paint_refusal(surface: String) -> String:
 	return paint.refusal(surface)
 
 
-## Paint (card terraform-p2-paint-path): a coat of `surface`, or with `erase` an erase coat
+## Paint: a coat of `surface`, or with `erase` an erase coat
 ## (TerraPaint.begin). False with last_refusal set when refused.
 func begin_paint(surface: String, erase: bool) -> bool:
 	last_refusal = paint.refusal(surface) if not erase else ""
@@ -367,14 +371,14 @@ func begin_water_erase() -> bool:
 	return ok
 
 
-## Wall (card terraform-p2-walls): a Wall press may go on. Its WallEditor edit and the wall sync's
+## Wall: a Wall press may go on. Its WallEditor edit and the wall sync's
 ## splice (sync_walls()) then make one AuthoringHistory group.
 func begin_wall() -> bool:
 	last_refusal = ""
 	return true
 
 
-## The wall sync of a WallEditor edit labeled `label` (card terraform-p2-walls): while active(),
+## The wall sync of a WallEditor edit labeled `label`: while active(),
 ## TerraWallSync.sync's splice as one gesture whose ground record refreshes the walls once the
 ## pads land (on do, undo and redo; `area` is the edit's map rect). WallEditor calls it after
 ## recording the list change, inside the same history group. Returns the gesture, or {} when the
@@ -481,8 +485,8 @@ func edit(change: Dictionary, held := false, lag := false) -> int:
 
 ## Folds append `change` into the last of the open gesture's `edits` as compact() would (that edit
 ## adds, replaces or appends the same primitive), growing its floats in place: a held stroke keeps
-## one edit, not one per frame (card terraform-p3-release: 1500 frames of a stroke cost its release
-## about 3 ms to compact and free). True when folded.
+## one edit, not one per frame (1500 frames of a stroke would cost its release about 3 ms to
+## compact and free). True when folded.
 static func _fold_append(edits: Array, change: Dictionary) -> bool:
 	if edits.is_empty() or change.get("op") != "append":
 		return false
@@ -705,8 +709,8 @@ func finish_work() -> void:
 
 
 ## The CHECKED digests of `s`'s settled derive ({} while it is not ready): TerraSession's cached
-## copy, hashed on the derive's thread as it settled (card terraform-digests: the whole digests() it
-## replaces cost 5.4 ms on the main thread at 320 ft, at every press, landing and wall sync).
+## copy, hashed on the derive's thread as it settled (the whole digests() cost 5.4 ms on the main
+## thread at 320 ft, at every press, landing and wall sync).
 static func checked_digests(s: TerraSession) -> Dictionary:
 	return s.checked_digests()
 
@@ -766,8 +770,8 @@ static func inverse_of(terra: TerraDoc, change: Dictionary) -> Array[Dictionary]
 static func compact(edits: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	# The data of out.back() while appends fold into it, held only here so append_array grows it in
-	# place (card terraform-p3-release: `a + b` per append copied the whole stroke every frame of
-	# it, 2.5 to 4.5 ms at a long stroke's release).
+	# place (`a + b` per append would copy the whole stroke every frame of it, 2.5 to 4.5 ms at a
+	# long stroke's release).
 	var tail := PackedFloat32Array()
 	var folding := false
 	for change: Dictionary in edits:
@@ -850,7 +854,7 @@ func _apply_now(
 	}
 	if ok and not spread and not g.is_empty() and not edits.is_empty() and s.bridge != null:
 		# The host's undo or redo: its landing draws its water with its carve, no arrival
-		# (TerraBridgeLive.settle; card river-gesture).
+		# (TerraBridgeLive.settle).
 		s.bridge.set_meta(TerraBridgeLive.HISTORY_META, s.stage())
 	_arm(landing)
 	return ok
@@ -897,8 +901,8 @@ func _land_due() -> void:
 ## conversion on its worker (TerraBridge.water_pending), the water landing (WaterEditor.is_working:
 ## a wet dressing refresh takes 400+ ms at 200 ft, and land_external spreads its three frames) or
 ## the height queue (HeightEditor.has_work: the bridge's rect and the landing before's ground,
-## within the frame budgets; an external stroke's own queue does not hold a landing). Card
-## terraform-p2-river-release: landed at once, a river release made an 81 to 108 ms frame.
+## within the frame budgets; an external stroke's own queue does not hold a landing). Landed at
+## once, a river release would make an 81 to 108 ms frame.
 func _ground_busy() -> bool:
 	var e := _editor()
 	var s := session()

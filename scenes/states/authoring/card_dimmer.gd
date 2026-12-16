@@ -2,10 +2,10 @@ class_name CardDimmer
 extends Node
 
 ## Steps the map tools' open card back while a brush is down on the board, so the stroke is seen
-## over the footprint the card takes, and brings it back when the button is let go (the critic's
-## seventh fix: the Biome and Place cards take about 29% of a 720p window). A press on the card or
-## its rail does nothing here. Reduce motion cuts instead of easing. It only watches the mouse:
-## the board's brush gets every event as before.
+## over the footprint the card takes (the Biome and Place cards take about 29% of a 720p window),
+## and brings it back when the button is let go. A press on the card or its rail does nothing
+## here. Reduce motion cuts instead of easing. It only watches the mouse: the board's brush gets
+## every event.
 
 ## The card and the rail beside it: a press over either is the author using the drawer.
 var card: Control

@@ -1,7 +1,7 @@
 class_name CrossingEditor
 extends RefCounted
 
-## AuthoringEditor's crossing edits (phase 4b, P4b-1; the Bridge tool, P4b-2, calls them
+## AuthoringEditor's crossing edits (the Bridge tool calls them
 ## through `AuthoringEditor.crossings`): planning a crossing from a line drawn across water
 ## (CrossingPlacement snaps it to the banks), adding, replacing and removing crossings, and
 ## finding the one under a point. Every change is one history entry holding the crossing list
@@ -14,7 +14,7 @@ extends RefCounted
 ## A dressed Blender map keeps its own Blender scatter under a crossing (the erase mask is the
 ## author's; only the authored scatter clears).
 ##
-## Following edits (P4b-2). A crossing is data anchored to the ground and water it was snapped
+## Following edits. A crossing is data anchored to the ground and water it was snapped
 ## to, so an edit that changes either under it (a sculpt stroke, a tier, a river carved, a pond
 ## painted or extended, water erased) makes it follow: follow() snaps every crossing near the
 ## edit again from its own two anchors, as if the author had drawn that line again
@@ -28,7 +28,7 @@ extends RefCounted
 ## toast when something vanished. An edit that reaches a crossing without moving an anchor
 ## (the bed under a bridge's piles, a stone's root, an arch's abutment feet or a ford's bar)
 ## still refreshes it: AuthoredCrossings rebuilds only the crossings whose ground or water
-## changed (CrossingCache, P4d-5b), and the record puts the refresh in the undo too (P4d-5c).
+## changed (CrossingCache), and the record puts the refresh in the undo too.
 
 ## Crossings followed an edit: `moved` re-anchored, `removed` removed.
 signal followed(moved: int, removed: int)
@@ -37,8 +37,8 @@ signal followed(moved: int, removed: int)
 ## or one of these.
 const REFUSED_FULL := &"full"
 const REFUSED_INVALID := &"invalid"
-## What place() and add() return for a press that waits for the ground (AuthoringEditor.press,
-## card terraform-p2-noblock2): not an id yet, not a refusal.
+## What place() and add() return for a press that waits for the ground (AuthoringEditor.press):
+## not an id yet, not a refusal.
 const QUEUED := 0
 ## follow() keeps a crossing as it is when a new snap moves no anchor more than this and no
 ## level more than FOLLOW_LEVEL_M (meters, map frame): the snap is only as exact as its

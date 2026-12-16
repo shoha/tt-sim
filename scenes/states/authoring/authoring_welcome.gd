@@ -77,7 +77,8 @@ func _init() -> void:
 	column.add_child(_body)
 	_keys = _line("WelcomeKeys", keys_line(), &"Caption")
 	column.add_child(_keys)
-	# A quiet ghost pebble, the mix's one control form (ui-mix-build r4: it was plain words).
+	# A quiet ghost pebble, the one control form of map building (plain words would not read as a
+	# button).
 	var button := Pebble.make(BUTTON, "", Pebble.Kind.GHOST)
 	button.name = "WelcomeDismiss"
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -90,8 +91,8 @@ func _notification(what: int) -> void:
 		_take_parchment()
 
 
-## The card takes the rail's parchment, one paper with the rest of map building (ui-mix-build r4:
-## the sheet's near-white made it the brightest thing on screen). An override notifies a theme
+## The card takes the rail's parchment, one paper with the rest of map building (the sheet's
+## near-white would make it the brightest thing on screen). An override notifies a theme
 ## change itself, so the flag stops the second pass.
 func _take_parchment() -> void:
 	_in_parchment = true

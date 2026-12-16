@@ -1,7 +1,7 @@
 class_name AuthoringPaintTiles
 extends RefCounted
 
-## The Paint pane's tiles, split out of authoring_panel.gd (UI build plan M0).
+## The Paint pane's tiles, kept apart from authoring_panel.gd.
 ##
 ## One TileField per surface role (Ground, Built, Rock: AuthoringPanel.PAINT_GROUPS) of palette
 ## surface swatches, one selection across the groups, built once by ensure_tiles() (the controller
@@ -9,7 +9,7 @@ extends RefCounted
 ## warm up on workers as an open begins (start_swatches, SwatchTextures). The Built tiles are
 ## ordered for the map (order_tiles): the path surfaces of the biomes on it first, then the rest in
 ## palette order. The Ground tiles lead with the map biomes' own ground by coverage (biome_grounds);
-## until the author picks a surface, the first of those is the one selected (ui-mix-build r5).
+## until the author picks a surface, the first of those is the one selected.
 ##
 ## The panel keeps the fields (AuthoringPanel.paint_fields, filled by AuthoringPanes.paint) and the
 ## public Paint functions its callers use, which call these; this keeps the tile buttons and the
@@ -71,7 +71,7 @@ func ensure_tiles() -> void:
 					surfaces.get(surface, {}).get("albedo", ""), AuthoringPanel.PAINT_THUMB_PX, root
 				)
 			)
-			# The mix's round swatch frame round today's albedo crop, the ink ring when picked.
+			# A round swatch frame round the albedo crop, with the ink ring when picked.
 			SwatchFrame.attach(tile)
 			_tiles[surface] = tile
 			_tooltips[surface] = tooltip
@@ -102,7 +102,7 @@ func _apply_order() -> void:
 		var tile: Button = _tiles.get(order[index])
 		if tile != null:
 			field.tiles.move_child(tile, index)
-	# The Ground group leads the pane, and the map biomes' own ground leads it (ui-mix-build r4).
+	# The Ground group leads the pane, and the map biomes' own ground leads it.
 	var ground: TileField = _panel.paint_fields.get("ground")
 	var lead := 0
 	for surface in biome_grounds(_order_biomes, root):
@@ -110,8 +110,8 @@ func _apply_order() -> void:
 		if ground != null and tile != null and tile.get_parent() == ground.tiles:
 			ground.tiles.move_child(tile, lead)
 			lead += 1
-	# Until the author picks, the map's lead ground is the pick (ui-mix-build r5: Grass on a meadow,
-	# first and ringed, where a picked Dirt track stood out of view), else its first path.
+	# Until the author picks, the map's lead ground is the pick (Grass on a meadow, first and
+	# ringed, where a default Dirt track would stand out of view), else its first path.
 	if not _picked:
 		var grounds := biome_grounds(_order_biomes, root)
 		var listed := listed_paths(built, _order_biomes, root)
@@ -140,7 +140,7 @@ static func paint_order(
 
 ## The ground surfaces of the palette biomes `biome_ids` by coverage, in biome order and
 ## deduplicated: each biome's ground_surface (the rest of its floor), then its ground_accents by
-## their coverage, the widest first (ui-mix-build r5: the dominant ground leads the pane).
+## their coverage, the widest first (the dominant ground leads the pane).
 static func biome_grounds(biome_ids: PackedStringArray, root: String) -> Array[String]:
 	var grounds: Array[String] = []
 	for biome_id in biome_ids:

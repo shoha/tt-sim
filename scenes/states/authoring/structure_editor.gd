@@ -11,7 +11,7 @@ extends RefCounted
 ## follow a sculpt or water edit of the ground under them. Frames: document (map XZ meters).
 ## Summary: docs/systems/structures.md.
 ##
-## Every public edit is a press (GroundPresses, card noblock3): while ground work is in flight (a
+## Every public edit is a press (GroundPresses): while ground work is in flight (a
 ## river's derive or a water edit computing, a landing) it waits, whole, and runs on the first
 ## frame after the work lands, so it reads the document and records its entry exactly as when the
 ## work was finished first; each method is wrapped, not _change(), since each computes its list

@@ -1,19 +1,18 @@
 class_name AuthoringPanes
 extends RefCounted
 
-## The panes AuthoringPanel builds itself for the tools that predate ToolRegistry (Biome, Place,
-## Sculpt, Paint), split out of the panel to keep it under the file-size cap (card ui-authoring3).
-## Each builder takes the panel, sets the panel's field for its tiles (biome_field, place_rows,
-## sculpt_field, paint_fields) and wires the tiles to the panel's signals. Every pane opens with
-## its header, then the picker and the size row (the basics, above the fold of a 720p card), and
-## keeps the gestures behind More and the strength behind Advanced.
+## The panes AuthoringPanel builds itself for the original tools (Biome, Place, Sculpt, Paint),
+## kept apart from the panel. Each builder takes the panel, sets the panel's field for its tiles
+## (biome_field, place_rows, sculpt_field, paint_fields) and wires the tiles to the panel's
+## signals. Every pane opens with its header, then the picker and the size row (the basics, above
+## the fold of a 720p card), and keeps the gestures behind More and the strength behind Advanced.
 
 
 ## Hides a pane's own title: the card's title row (AuthoringTitleRow) names the tool, and the pane
 ## keeps its one-line summary.
 static func hide_titles(pane: Control) -> void:
-	# A pane in Paint's order (Paint, Place, Water: ui-mix-build r5) hid its whole header and keeps
-	# its lead in More at the foot, so no line under the choices may be lifted up as a lead.
+	# A pane in Paint's order (Paint, Place, Water) hides its whole header and keeps its lead in
+	# More at the foot, so no line under the choices may be lifted up as a lead.
 	var own := pane.get_child(0) as MenuHeader if pane.get_child_count() > 0 else null
 	if own != null and not own.visible:
 		return
@@ -43,7 +42,8 @@ static func _control_between(pane: Control, from: int, to: int) -> bool:
 
 ## Moves a pane's lead (a direct "...Hint" label, with its "...HintMore" foldout) up under the
 ## header when the size row or another control sits between them, so the lead is the first line
-## of the card (Paint and Sculpt had the header's rule, a gap, Size and only then the lead).
+## of the card (else Paint and Sculpt would show the header's rule, a gap, Size and only then the
+## lead).
 static func _lead_first(pane: Control) -> void:
 	var at := -1
 	for child in pane.get_children():
@@ -174,7 +174,7 @@ static func biome(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 			"",
 			String(entry["name"]),
 			# Deferred: the drawer is built in the open's first frame, and a cold ground albedo
-			# bakes on the prebake lane instead (card authbake).
+			# bakes on the prebake lane instead.
 			BiomeThumbnail.of(entry, AuthoringPanel.BIOME_THUMB_PX, panel.palette_root, true)
 		)
 	field.tiles.selection_changed.connect(
@@ -190,8 +190,8 @@ static func biome(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 ## Place: one foldout per palette biome (headed by its thumbnail), holding a tile per
 ## species big enough to place by hand. The selected biome's group starts open.
 static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
-	# Paint's order (ui-mix-build r5): the choices first, the lead and the gestures in More at the
-	# foot; the card's title row names the tool, so the header stays hidden.
+	# Paint's order: the choices first, the lead and the gestures in More at the foot; the card's
+	# title row names the tool, so the header stays hidden.
 	var pane := _column("PlacePane", "PlaceHeader", tool)
 	(pane.get_child(0) as Control).visible = false
 	var more := AuthoringChrome.more_foldout(
@@ -239,7 +239,7 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 		panel._place_foldouts[biome_id] = foldout
 	# The map's current biome (the Biome tool's pick: AuthoringPanel.select_biome moves its group
 	# here) leads, open; the other biomes are one closed "Other biomes" foldout row under it, so
-	# the sliders and More stand on screen at 720 (critic r3 P2-1: eight rows pushed More off).
+	# the sliders and More stand on screen at 720 (eight rows push More off).
 	var others := Foldout.new()
 	others.name = "PlaceOthers"
 	others.title = "Other biomes"
@@ -314,10 +314,10 @@ static func sculpt(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	return pane
 
 
-## Paint, in the mix's order (ui-mix-build r4, r5): the choices first, the surface groups (filled by
-## AuthoringPanel.ensure_paint_tiles()) in a PaintSwatchWindow of two whole rows of three over a
-## band, then Size and Strength (the brush's radius and flow; it has no softness), and the lead and
-## the gestures behind More. The card's title row names the tool, so the pane's header stays hidden.
+## Paint: the choices first, the surface groups (filled by AuthoringPanel.ensure_paint_tiles()) in
+## a PaintSwatchWindow of two whole rows of three over a band, then Size and Strength (the brush's
+## radius and flow; it has no softness), and the lead and the gestures behind More. The card's
+## title row names the tool, so the pane's header stays hidden.
 static func paint(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	var pane := _column("PaintPane", "PaintHeader", tool)
 	(pane.get_child(0) as Control).visible = false
@@ -329,8 +329,8 @@ static func paint(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 		field.caption = String(group.caption)
 		field.caption_variation = &"CaptionStrong"
 		field.tiles.photo_icons = true
-		# One line per name, ending in an ellipsis with the name in the tooltip (round 5: a wrapped
-		# "Forest floor litter" lost its second line to the window's edge).
+		# One line per name, ending in an ellipsis with the name in the tooltip (a wrapped
+		# "Forest floor litter" loses its second line to the window's edge).
 		field.tiles.one_line_labels = true
 		field.tiles.tile_min_size = AuthoringPanel.PAINT_SWATCH_SIZE
 		field.tiles.columns = AuthoringPanel.PAINT_COLUMNS

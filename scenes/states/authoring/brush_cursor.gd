@@ -9,21 +9,22 @@ extends RefCounted
 ## ground (one downward ray per ring point, cached until the brush moves; with `live`, the
 ## document's own heights every frame, since the ground under a still ring moves while
 ## sculpting). It is drawn on its own layer (OVERLAY_LAYER) so it stays crisp above the lo-fi
-## pass, as one stroke for every brush, at rest and in erase alike (ring_strokes(), card F5h):
+## pass, as one stroke for every brush, at rest and in erase alike (ring_strokes()):
 ## the tint over a strong ink outline on a soft glow of the tint, the stroke every line tool's
 ## edge takes, so it reads on bright grass, flames and dark water in either lo-fi theme.
 ## That layer is under every panel and drawer: the ring belongs to the board, so the glass over
-## the board covers it as it covers the ground (it was on the measure overlay, over the glass).
+## the board covers it as it covers the ground (a ring on the measure overlay would lie over the
+## glass).
 ## The tint is the mode's (BrushMode.cursor_tint). The ring is an outline only: a fill, drawn on
-## this 2D layer, veiled the tree crowns standing in front of the ground it covered (the 2a
-## critic). An inner ring brightens as dwell builds strength, and a mode's readout
-## (BrushMode.cursor_text) sits in a glass chip under the ring. fan_indices() stays for the
-## Bridge tool's stone ghosts, filled as fans because a conformed outline can cross itself.
+## this 2D layer, would veil the tree crowns standing in front of the ground it covers. An inner
+## ring brightens as dwell builds strength, and a mode's readout (BrushMode.cursor_text) sits in
+## a glass chip under the ring. fan_indices() serves the Bridge tool's stone ghosts, filled as
+## fans because a conformed outline can cross itself.
 ## Under the canvas's own drawing lies a glow layer (glow_item()), blended premultiplied, where
 ## a fill lit by LineRibbon.lit_fill() adds light as well as covering (every line tool's ribbon
 ## fills there; the fire line's glows over green and a dark wood instead of graying); it is
-## cleared at every
-## drawing of the cursor, so what a mode lays there lasts one drawing as its lines do.
+## cleared at every drawing of the cursor, so what a mode lays there lasts one drawing as its
+## lines do.
 
 ## Above the world viewport (LAYER_WORLD_VIEWPORT), under the drawers and panels
 ## (LAYER_GAMEPLAY_MENU, LAYER_AUTHORING), with the hint bar.
@@ -37,16 +38,16 @@ const SHADOW_COLOR := Color(0.05, 0.04, 0.05, 0.55)
 ## The one erase tint, every brush's (Clear, a Paint, Water or Fire erase, a Bridge erase, a
 ## Place footing warning, a line tool's erase ribbon): a light salmon toward chalk-pink, so with
 ## the ink under it it holds 3:1 over flame yellow, a flame's core, ash, night water and bright
-## grass (the old #FF856B read brown over flames, brick over ash, and dimmed in a ribbon at
-## night about 1.9:1 over the water; card F5h). An erase is never dimmed at night
+## grass (a deeper salmon such as #FF856B reads brown over flames and brick over ash, and a
+## night-dimmed ribbon of it fell to about 1.9:1 over the water). An erase is never dimmed at night
 ## (LineRibbon.ERASE_STYLE), so it need not be lighter: #FFCEC4, light enough to hold 3:1
 ## dimmed, read near-white beside Thin's cream and Paint's tan rings.
 const CLEAR_TINT := Color("#FFB6A8")
-## Every ring and every line tool's edge and chevron, lay and erase alike (card F5h): the tint
+## Every ring and every line tool's edge and chevron, lay and erase alike: the tint
 ## LINE_WIDTH px over INK at INK_ALPHA and INK_WIDTH px, on a glow of the tint at GLOW_ALPHA
 ## and GLOW_WIDTH px (rings and edges; a chevron has no glow). The ink holds a light tint at 3:1
-## over bright ground; the tint holds over dark ground. The lay ring was 2 px over the 0.55
-## shadow: a hairline under 3:1 over bright grass (persimmon about 2.4:1).
+## over bright ground; the tint holds over dark ground. A 2 px ring over the 0.55 shadow is a
+## hairline under 3:1 over bright grass (persimmon about 2.4:1).
 const LINE_WIDTH := 2.5
 const INK_ALPHA := 0.85
 const INK_WIDTH := 5.5
@@ -143,8 +144,8 @@ func draw_ring(brush: BrushTool, tint: Color, text: String, live: bool) -> void:
 
 
 ## Draws `text` in a glass chip (MapOverlayUtils.draw_chip: the hint bar's plum glass, chalk
-## caption 14) just below the lowest point of `outline` on screen. The dark film it replaced
-## took the board's color (olive over leaves) and its 13 px text was under the caption floor.
+## caption 14) just below the lowest point of `outline` on screen. A dark film would take the
+## board's color (olive over leaves) and its 13 px text would be under the caption floor.
 func draw_readout(text: String, outline: PackedVector2Array) -> void:
 	if text == "" or outline.is_empty():
 		return

@@ -21,11 +21,11 @@ func _init() -> void:
 	brush_mode = PaintBrush
 	shortcut = KEY_K  # K for color (C is the camera's reset)
 	contexts = AUTHORING | PLAY
-	# A hub (card terraform-p2-paint-path): Paint by hand, and the Path tool's drawn line.
+	# A hub: Paint by hand, and the Path tool's drawn line.
 	tabs = [
 		{
 			"id": ID,
-			# Not "Paint" under the title Paint (ui-mix-build r4): the tab names what it lays.
+			# Not "Paint" under the title Paint: the tab names what it lays.
 			"label": "Surface",
 			"tool": ID,
 			"tip": "Surface: lay a surface by hand; linger to cover it fully",
@@ -61,8 +61,8 @@ func armed(controller: AuthoringController) -> bool:
 
 
 ## The picked surface's textures start loading and its tile shows as picked. The pane's pick leads:
-## it is the brush's, or the map's lead ground the tiles chose as they were built (ui-mix-build r5;
-## the brush still held the old default then, and a Dirt track was picked on a forest).
+## it is the brush's, or the map's lead ground the tiles chose as they were built (the brush may
+## still hold its default then, and a Dirt track would be picked on a forest).
 func prepare(controller: AuthoringController) -> void:
 	controller.use_surface(controller.panel.get_paint_surface())
 

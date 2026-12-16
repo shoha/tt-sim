@@ -21,7 +21,7 @@ extends BrushMode
 ## A lot that fits nowhere within StructurePlacement.REACH_M says why in plain words beside the
 ## cursor; a release then lays nothing and says the same as a toast.
 ##
-## Selection (card S5). A click on a building selects it (a tint and outline, a dot at each corner
+## Selection. A click on a building selects it (a tint and outline, a dot at each corner
 ## and a tab beside each side: StructureEdit's handles); Escape, the bar's Done, or another tool
 ## lets it go (the pick stays armed). Placing flows on over a selection (place_flow): the ghost
 ## still follows over bare ground, a click there lays a lot and selects it, a drag from bare ground

@@ -1,8 +1,8 @@
 class_name TerraSoften
 extends RefCounted
 
-## The Sculpt tool's Soften tile on terrain primitives (card terraform-p2-sculpt; the erase of
-## phase2_plan.md section 3): it edits what is there, never adds and never punches. Each held
+## The Sculpt tool's Soften tile on terrain primitives (the erase): it edits what is there, never
+## adds and never punches. Each held
 ## frame, the dabs of strokes, levels and terraces under the ring keep 1 - k of their strength,
 ## k = 1 - exp(-RATE x seconds x falloff) (the falloff HeightBrush's (1 - t^2)^2 of the dab's
 ## distance to the frame's capsule over the brush radius), and a hill that lies wholly inside the
@@ -12,8 +12,8 @@ extends RefCounted
 ## primitive left with no dab is removed. Pure: TerraSculpt applies the result as one replace or
 ## remove per touched primitive.
 ##
-## Local only (round 3: one drag removed a whole landform hill, and a cliff and a waterfall
-## appeared outside the brush). A primitive whose footprint reaches beyond the ring (a landform
+## Local only: scaling or removing a whole landform hill would put a cliff and a waterfall outside
+## the brush. A primitive whose footprint reaches beyond the ring (a landform
 ## hill, ridge, plane, river, pond, path, wall, a folded sculpt raster) is never scaled or removed:
 ## smooths() says where the ring lies over one, and TerraSculpt lays a smooth stroke (kind 3, mode
 ## 2) along the frame's capsule there instead, so the ground under the ring softens and nothing

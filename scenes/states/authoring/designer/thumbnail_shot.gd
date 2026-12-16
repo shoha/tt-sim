@@ -9,7 +9,7 @@ extends RefCounted
 ## the camera on the map's center at the standard zoom, so two takes of one document
 ## on one machine draw the same pixels. `restore` puts everything back.
 
-## The gust field no longer reads a material's speed: it follows the global wind clock, which
+## The gust field does not read a material's speed: it follows the global wind clock, which
 ## `freeze` pins at 0 (Wind.set_clock_override) and `restore` releases.
 const WIND_SPEEDS: Array[String] = ["sway_speed", "flutter_speed"]
 

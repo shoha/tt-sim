@@ -1,7 +1,7 @@
 class_name TerraSculpt
 extends RefCounted
 
-## The Sculpt tool on terrain primitives (card terraform-p2-sculpt; docs/systems/terraform.md
+## The Sculpt tool on terrain primitives (docs/systems/terraform.md
 ## "Tools"): TerraEditor's sculpt ops while active(). One stroke is one TerraEditor gesture and
 ## one history entry, whose undo and redo are exact.
 ##
@@ -24,8 +24,8 @@ extends RefCounted
 ## keeper's worker running it cannot, so the frames' dabs wait here and go in, together, on the
 ## first frame it can (the ground catches up).
 ##
-## A release before that frame (card perf-stroke-waits: a short stroke pressed while the stroke
-## before still refreshes the wet dressing waited 166-201 ms in its release frame). With defer_end
+## A release before that frame (a short stroke pressed while the stroke before still refreshes the
+## wet dressing waited 166-201 ms in its release frame). With defer_end
 ## the end is deferred: the stroke stops taking dabs (is_stroking() false, is_ending() true, so
 ## TerraEditor.has_work() holds and presses wait), its dabs, label and gesture stay, and step()
 ## runs the rest of the end, as the release would have, on the first frame the external stroke
@@ -35,7 +35,7 @@ extends RefCounted
 ## the document, the derive and the history are those of an end in the release frame. Without
 ## defer_end (tests, the play side) the release waits. Each wait is counted in waits.
 ##
-## Folding (board item 38). At a stroke's end, when the session is idle (TerraDerive.consolidate
+## Folding. At a stroke's end, when the session is idle (TerraDerive.consolidate
 ## returns nothing during an async derive), fold_run() finds the oldest maximal run of consecutive
 ## compose primitives that are strokes, levels or terraces, leaving the newest KEEP_LIVE of them
 ## live; past CONSOLIDATE_DABS dabs, consolidate turns the run into sculpt rasters (kind 9) and
@@ -190,8 +190,8 @@ func flush() -> void:
 
 
 ## The dabs waiting, as one held edit; `lag` (a held frame's flush) pipelines its derive onto the
-## next frame (TerraBridge.held; the ground drawn lags the brush's dabs by that frame, card
-## terraform-p3-held-path). Soften's frames stay synchronous (they edit other primitives).
+## next frame (TerraBridge.held; the ground drawn lags the brush's dabs by that frame). Soften's
+## frames stay synchronous (they edit other primitives).
 func _apply_pending(lag := false) -> void:
 	if _op == SOFTEN:
 		for f: Array in _soften_frames:

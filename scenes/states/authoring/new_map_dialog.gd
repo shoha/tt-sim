@@ -464,8 +464,8 @@ func _refresh_landform_caption() -> void:
 ## Starts baking the ground maps a map from the chosen place binds (NewMap.planned_surfaces) on
 ## the prebake lane while the author looks, behind any map a load waits for
 ## (SurfaceStore.PRIORITY_AHEAD; Create's open moves them up). A cold first open then rarely waits
-## for its ground's bakes, about 2.4 s of compression for a forest map (card coldopen). A frame
-## later, so the dialog's first frame stays light.
+## for its ground's bakes, about 2.4 s of compression for a forest map. A frame later, so the
+## dialog's first frame stays light.
 func _prebake_ground() -> void:
 	await get_tree().process_frame
 	if is_inside_tree() and not _closing:

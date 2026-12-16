@@ -1,11 +1,10 @@
 class_name BridgeToolPane
 extends VBoxContainer
 
-## The Bridge tool's pane in AuthoringPanel (phase 4b, P4b-2; phase 4d, P4d-3): Planks,
-## Stones, Arch and Ford tiles, one per Crossing.Kind, and a hint line saying the gesture. No
-## numbers: a crossing sizes itself to the water it spans, and its width is Shift+wheel. On a
-## map without water to cross the hint says to make some first (set_has_water). Built in code;
-## every interactive Control is named.
+## The Bridge tool's pane in AuthoringPanel: Planks, Stones, Arch and Ford tiles, one per
+## Crossing.Kind, and a hint line saying the gesture. No numbers: a crossing sizes itself to the
+## water it spans, and its width is Shift+wheel. On a map without water to cross the hint says to
+## make some first (set_has_water). Built in code; every interactive Control is named.
 
 ## A tile was picked: the crossing kind (Crossing.Kind).
 signal kind_selected(kind: int)

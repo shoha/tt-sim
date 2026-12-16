@@ -1,21 +1,20 @@
 class_name FireBrush
 extends BrushMode
 
-## The Fire tool's mode (FireTool), with two shapes as Water has River and Pond (design
-## section 2), Tab switching them (toggle_shape()):
+## The Fire tool's mode (FireTool), with two shapes as Water has River and Pond, Tab switching
+## them (toggle_shape()):
 ##   Area   an LMB drag lays persistent ground fire with Paint's falloff and dwell, the fire
 ##          mask approaching the pane's intensity (BrushTool dabs the stroke).
-##   Line   the line tool the river is (card F5e; user, 2026-10-11: the same affordance as
-##          driving a river, and 2026-10-18: every shape and icon the same): its gesture
-##          (LineGesture: capture, the live line to the pointer, Esc or RMB dropping it, the
-##          minimum length, the chip "Line of fire  Blaze  40 ft") and its ribbon (LineRibbon)
-##          in the river's look in orange (lay_style(): LAY_HUE over the line tool's fill, by
-##          default persimmon rails at both edges on an ember glow, lit on the cursor's glow
-##          layer, falling in a thin seam to clear along the center line, chalk chevrons down
-##          the middle; card F5d's variant C, card F5h one look for both). The release lays it
-##          (lay_line()): resampled evenly every LINE_SPACING radii and dabbed segment by segment
-##          as capsules at a fixed exposure per segment, so a line is even whatever the drawing
-##          speed.
+##   Line   the line tool the river is, the same affordance as driving a river, with every
+##          shape and icon the same: its gesture (LineGesture: capture, the live line to the
+##          pointer, Esc or RMB dropping it, the minimum length, the chip "Line of fire  Blaze
+##          40 ft") and its ribbon (LineRibbon) in the river's look in orange (lay_style():
+##          LAY_HUE over the line tool's fill, by default persimmon rails at both edges on an
+##          ember glow, lit on the cursor's glow layer, falling in a thin seam to clear along
+##          the center line, chalk chevrons down the middle; one look for both tools). The
+##          release lays it (lay_line()): resampled evenly every LINE_SPACING radii and dabbed
+##          segment by segment as capsules at a fixed exposure per segment, so a line is even
+##          whatever the drawing speed.
 ## The Line's ring and ribbon are as wide as the band its fire will stand in, not the brush:
 ## the soft falloff leaves the brush's rim under the flames band, so the shown half-width is
 ## line_reach() of the brush radius (about 0.7 to 0.8 of it), as a river's ring shows its
@@ -33,7 +32,7 @@ enum Shape { LINE, AREA }
 
 const ERASE_TEXT := "Put out fire"
 const LINE_TEXT := "Line of fire"
-## The pane's intensity tiles, as mask bytes (design section 2).
+## The pane's intensity tiles, as mask bytes.
 const EMBERS := 96
 const FLAMES := 176
 const BLAZE := 255
@@ -49,11 +48,11 @@ const LINE_SPACING := 0.25
 const LINE_SECONDS := 0.22
 const MAX_LINE_DABS := 4096
 ## The fire line's hue over the line tool's look (LineRibbon.lay_style): the band and its edge
-## in persimmon, the glow in ember, the ring's color; the river's RIBBON_HUE in orange (card
-## F5h: every width, alpha, edge, glow, ink, cap, chevron and fill one). Putting out along a
+## in persimmon, the glow in ember, the ring's color; the river's RIBBON_HUE in orange (every
+## width, alpha, edge, glow, ink, cap, chevron and fill is shared). Putting out along a
 ## line is the line tool's one erase (LineRibbon.ERASE_STYLE: the salmon lines on ink, no wash),
-## the flames showing through in their own color: any wash shifted them (a lake at half
-## coverage left gray ghosts, card F5f; even a light lake at 0.08 to 0.14 cooled them, F5g).
+## the flames showing through in their own color: any wash shifts them (a lake at half
+## coverage leaves gray ghosts; even a light lake at 0.08 to 0.14 cools them).
 const LAY_HUE := {"tint": ThemeColors.PERSIMMON, "glow": ThemeColors.EMBER}
 
 ## The mask byte a lay approaches (EMBERS, FLAMES or BLAZE).

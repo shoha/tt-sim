@@ -1,24 +1,25 @@
 class_name AuthoringPanel
 extends DrawerContainer
 
-## Authoring mode's tool drawer on the left edge, in detached rail mode (card ui-authoring3), in
-## the mix's look (UI mix card 4): a parchment rail capsule of seven tool discs with their words and
-## key chips that stands still, a separate parchment card beside it, the map's name in a pebble top
-## left (AuthoringNamePebble, renamed in place on a double click) and the session's actions as
-## pebbles top right (AuthoringActions: Undo, Redo, Save, Leave). The card's content is the tool's
-## title over one pane per tool. The tools, their order, rail items and pane titles come from
-## ToolRegistry (one ToolDescriptor each); the panes of the tools that predate it are built here
-## (_build_pane), and a tool added since brings its own (ToolDescriptor.build_pane). Built in code;
-## every interactive Control is named so the validation bridge can click it.
+## Authoring mode's tool drawer on the left edge, in detached rail mode: a parchment rail capsule
+## of seven tool discs with their words and key chips that stands still, a separate parchment card
+## beside it, the map's name in a pebble top left (AuthoringNamePebble, renamed in place on a
+## double click) and the session's actions as pebbles top right (AuthoringActions: Undo, Redo,
+## Save, Leave). The card's content is the tool's title over one pane per tool. The tools, their
+## order, rail items and pane titles come from ToolRegistry (one ToolDescriptor each); the panes of
+## the seven original tools are built here (_build_pane), and any other tool brings its own
+## (ToolDescriptor.build_pane). Built in code; every interactive Control is named so the
+## validation bridge can click it.
 ##
 ## Hubs. The rail lists seven tools; four of them are hubs whose card has top tabs
 ## (SegmentedTabs): Place (Add, Thin / Clear), Paint (Paint, Path), Water (River, Pond, Crossing)
 ## and Build (Walls, Buildings, Villages). A tab shows its tool's own pane and picks its brush,
-## exactly as a rail item does, so every tool id, brush mode and pane is unchanged
-## (ToolDescriptor.hub and tabs). A rail press or the tool's key opens the hub's last tab, and the
-## key pressed again steps to the next tab. Signals still carry tool ids (tool_selected(&"bridge"));
-## the rail item that is tinted and pressed is the hub's. AuthoringHubs holds this navigation (the
-## tab strips, the title row, the tab each hub last showed); the functions here call it.
+## exactly as a rail item does, so every tool id, brush mode and pane is the same whichever way it
+## is reached (ToolDescriptor.hub and tabs). A rail press or the tool's key opens the hub's last
+## tab, and the key pressed again steps to the next tab. Signals carry tool ids
+## (tool_selected(&"bridge")); the rail item that is tinted and pressed is the hub's.
+## AuthoringHubs holds this navigation (the tab strips, the title row, the tab each hub last
+## showed); the functions here call it.
 ##
 ## The panel owns no map state. It relays what the author does as signals to
 ## AuthoringController and shows what the controller tells it (dirty, undo/redo
@@ -36,12 +37,12 @@ extends DrawerContainer
 ## Paint are disabled, with a tooltip saying why, on a dressed Blender map
 ## (set_sculpt_available, set_paint_available).
 ##
-## Water (P4-4): the River and Pond tabs, then Ankle / Waist / Deep tiles with a hint line and
+## Water: the River and Pond tabs, then Ankle / Waist / Deep tiles with a hint line and
 ## the Width row; disabled, with a tooltip saying why, on a dressed Blender map
-## (set_water_available). Bridge (P4b-2) is Water's Crossing tab, its own tool and pane
+## (set_water_available). Bridge is Water's Crossing tab, its own tool and pane
 ## (set_bridge_available).
 ##
-## Paint (P3-6): one TileField per surface role (Built, Ground, Rock) of palette surface swatches,
+## Paint: one TileField per surface role (Built, Ground, Rock) of palette surface swatches,
 ## one selection across the groups, built once by ensure_paint_tiles() (the controller calls it
 ## under the loading screen). The Built tiles are ordered for the map (order_paint_tiles): the
 ## path surfaces of the biomes on it first, then the rest in palette order; until the author
@@ -122,7 +123,7 @@ const WATER_UNAVAILABLE_TOOLTIP := WaterTool.UNAVAILABLE_TOOLTIP
 const BRIDGE_TOOLTIP := BridgeTool.LABEL
 const BRIDGE_UNAVAILABLE_TOOLTIP := BridgeTool.UNAVAILABLE_TOOLTIP
 ## Paint groups in pane order: palette surface role and caption. The ground leads (the map biome's
-## own ground first, AuthoringPaintTiles), then the built paths and the rock (ui-mix-build r4).
+## own ground first, AuthoringPaintTiles), then the built paths and the rock.
 const PAINT_GROUPS: Array[Dictionary] = [
 	{"role": "ground", "caption": "Ground"},
 	{"role": "built", "caption": "Built"},

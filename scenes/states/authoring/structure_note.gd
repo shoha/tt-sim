@@ -20,12 +20,11 @@ const BIGGEST := "Biggest size this building goes: %d x %d %s."
 const SMALLEST := "Smallest size this building goes: %d x %d %s."
 ## A side asked for must differ from the one given by more than this (meters) to count as held.
 const CLAMP_EPSILON_M := 0.01
-## The "Moved ..." notes wait for the pointer to rest this long (seconds; owner, 2026-10-30), and
-## the pointer counts as moved past this distance in the map's XZ plane (meters).
+## The "Moved ..." notes wait for the pointer to rest this long (seconds), and the pointer counts
+## as moved past this distance in the map's XZ plane (meters).
 const REST_S := 0.4
 const MOVE_EPSILON_M := 0.02
-## The outline strength of an unselected building under the pointer (0.45 before the owner's answer
-## of 2026-10-30; Ctrl erasing is 1.0).
+## The outline strength of an unselected building under the pointer (Ctrl erasing is 1.0).
 const HOVER_STRENGTH := 0.7
 
 

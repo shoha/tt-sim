@@ -10,10 +10,10 @@ extends RefCounted
 ## gesture's line ended at the pointer) as one held edit of a drawn river (kind 18,
 ## TerraWaterTools.drawn_river_data): the first an `add`, each later one a `replace`, pipelined
 ## (TerraBridge.held with lag). The derive conditions the line in its tip window and keeps every
-## level more than 12 m behind the tip where it was (card water-data-model's laws), so the water
+## level more than 12 m behind the tip where it was (the water data model's laws), so the water
 ## behind the pen never moves. Until the line is StrokePath.MIN_LENGTH_M long the stroke is a pool
 ## of the brush's width at the press (a drawn river over a stub), so water shows at once, and a
-## release before then keeps that pool (card river-gesture: what the held stroke showed stays).
+## release before then keeps that pool (what the held stroke showed stays).
 ##
 ## Redraw (TerraRiverMerge). A river pressed inside a drawn river edits that river instead: each
 ## held frame replaces it with the line so far spliced in (`_merged`), so a stroke along a river
@@ -45,10 +45,11 @@ extends RefCounted
 ##
 ## Release. The last line goes out, the pipelined derive is taken, and the derive's water is
 ## converted to bodies on a worker over a snapshot with the external stroke still open. With
-## `defer` (the game) the release frame does none of the ground work (W2d: it cost 20-25 ms at
-## 320 ft against 11 ms held): step() takes the held derive on the first frame it is done, without
-## waiting, lands the wet dressing on the next and then starts the conversion; nothing new is
-## drawn meanwhile (the held landing's tiles show the stroke as drawn), and the gesture is recorded
+## `defer` (the game) the release frame does none of the ground work (doing it there cost 20-25 ms
+## at 320 ft against 11 ms held): step() takes the held derive on the first frame it is done,
+## without waiting, lands the wet dressing on the next and then starts the conversion; nothing
+## new is drawn meanwhile (the held landing's tiles show the stroke as drawn), and the gesture is
+## recorded
 ## a frame after the external stroke ends. Once the conversion is done
 ## (step()), the bodies are written, then the external stroke ends (the heights into the document,
 ## followers, the wet dressing, the regeneration) and the gesture is recorded. The plants standing
@@ -56,7 +57,7 @@ extends RefCounted
 ## drawn everything (DROP_FRAMES after it is idle), which shows nothing new.
 ##
 ## Timings. Every held frame appends its costs to `frames` (main thread, microseconds) for the
-## measuring job (docs/research/2026-12-01-water-tiles-build in the suite).
+## measuring job.
 
 const RIVER_LABEL := TerraWaterTools.RIVER_LABEL
 const POND_LABEL := TerraWaterTools.POND_LABEL
@@ -81,7 +82,7 @@ const AHEAD_DIR_M := 0.5
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
 ## True: the release's ground work runs over the frames after it (see the header; the game).
-## False: all of it in the release frame (tests, as before).
+## False: all of it in the release frame (tests).
 var defer := false
 ## One entry per held frame sent (see the header), and the release's costs.
 var frames: Array[Dictionary] = []
@@ -272,7 +273,7 @@ func river_frame(line: PackedVector2Array, half_width: float) -> void:
 	if not is_drawing() or not _ground_ready():
 		return
 	var t0 := Time.get_ticks_usec()
-	# A merging stroke's data is the merge alone (card river-speed: the plain line was built too).
+	# A merging stroke's data is the merge alone: the plain line is not built as well.
 	var data := (
 		river_data(line, half_width, true) if _into.is_empty() else _merged(line, half_width)
 	)
@@ -328,7 +329,7 @@ func flush() -> void:
 ## Ends a live river with its final `line` and `half_width` (WaterBrush.end). True when it made a
 ## river. A river already held lands as held (keeps_held): the final line (the gesture's finished,
 ## rise-routed line) would re-solve the whole river, and its carve landed over a held fall in the
-## release frame and hid the fall's water for about 0.3 s (card live-fall-steady).
+## release frame and hid the fall's water for about 0.3 s.
 func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	if not is_drawing():
 		return false
@@ -442,9 +443,9 @@ func river_data(line: PackedVector2Array, half_width: float, ahead := false) -> 
 		var tip := points[points.size() - 1] if not points.is_empty() else _press
 		if _press.distance_to(tip) < POOL_STUB_M:
 			tip = _press + Vector2(POOL_STUB_M, 0.0)
-		# The pool's line keeps the look-ahead once the pen has a direction (AHEAD_DIR_M): the
-		# film's first-ledge drop was here, the pool's level sinking 1.30 to 0.65 m over 0.3 s
-		# into a gap whose far rim the 2 m pool line never reached.
+		# The pool's line keeps the look-ahead once the pen has a direction (AHEAD_DIR_M):
+		# without it the pool's level sinks 1.30 to 0.65 m over 0.3 s into a gap whose far
+		# rim the 2 m pool line never reaches.
 		ahead = ahead and _press.distance_to(tip) >= AHEAD_DIR_M
 		points = PackedVector2Array([_press, tip])
 		widths = PackedFloat32Array([w, w])
@@ -620,7 +621,7 @@ func _drop_step() -> void:
 	var bridge := s.bridge as TerraBridge
 	var view := bridge.water_view()
 	var busy := bridge.water_waiting() or (view != null and view.updating())
-	# W2b: the grid (and the plants' shader collapse with it) also outlives the scatter's
+	# The grid (and the plants' shader collapse with it) also outlives the scatter's
 	# regeneration after the release, which takes the drowned plants out itself, so the drop's CPU
 	# hide finds none and the painted trees are not regathered a second time.
 	if busy or TerraBridgeLive.settling(bridge):

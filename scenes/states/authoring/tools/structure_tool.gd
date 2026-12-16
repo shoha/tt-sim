@@ -5,10 +5,10 @@ extends ToolDescriptor
 ## palette strip (StructureToolPane), and a ghost lot follows the pointer, easing to the nearest
 ## dry, level, free ground; a click lays it, a drag sizes it, Q and E turn it, R draws it afresh,
 ## and right-click or Delete over one removes it (StructureBrush does the gesture,
-## StructureEditor the edit, AuthoredStructures the nodes). It replaces the Wall tool's Building
-## tile. A dressed Blender map's ground is the GLB's, so there the tool is disabled with a
-## tooltip saying why, as Wall and Paint are. A play brush too: the GM's Events pane lists it,
-## and what it lays reaches every peer as a "structures" live edit (LiveEditCodec).
+## StructureEditor the edit, AuthoredStructures the nodes). A dressed Blender map's ground is
+## the GLB's, so there the tool is disabled with a tooltip saying why, as Wall and Paint are. A
+## play brush too: the GM's Events pane lists it, and what it lays reaches every peer as a
+## "structures" live edit (LiveEditCodec).
 
 const ID := &"structure"
 const LABEL := "Buildings"
@@ -139,7 +139,7 @@ func connect_pane(controller: AuthoringController, pane: Control) -> void:
 	_connect_selection(controller, structure_pane)
 
 
-## The selected building's bar (card S5), on the authoring controller's brush.
+## The selected building's bar, on the authoring controller's brush.
 func _connect_selection(controller: AuthoringController, pane: StructureToolPane) -> void:
 	if controller.brush != null:
 		connect_selection(controller.brush, pane, controller.refresh_tool_hints)

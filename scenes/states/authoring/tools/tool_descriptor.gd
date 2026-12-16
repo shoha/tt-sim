@@ -10,7 +10,7 @@ extends RefCounted
 ##
 ## Declared: the id (the rail item and the pane share it), the label (rail tooltip and pane
 ## title), a one-line summary (pane caption and the tool's help row), the rail icon, an
-## optional shortcut (a bare key: every rail tool has one since 2026-11-16), the BrushMode
+## optional shortcut (a bare key: every rail tool has one), the BrushMode
 ## class its gestures run in, its own help rows, and the contexts it exists in (authoring,
 ## play, or both).
 ##
@@ -58,7 +58,7 @@ var help: Array = []
 var unavailable_tooltip: String = ""
 ## Whether the authoring rail lists the tool. The rail holds seven tools; the others are tabs of
 ## one of them (hub), so they keep their descriptors, brush modes, panes and ids but have no rail
-## item of their own (card ui-authoring3).
+## item of their own.
 var on_rail: bool = true
 ## The rail tool this one is a tab of ("place" for Thin / Clear, "water" for Bridge, "build" for
 ## Wall, Structure and Village), or &"" for a tool that stands on its own.
@@ -84,7 +84,7 @@ func shortcut_label() -> String:
 
 
 ## The rail tooltip while the tool can be picked: its label, with the shortcut when it has
-## one ("Biome (B)"). The letter is the only binding (owner, 2026-11-16: "just keep the letters").
+## one ("Biome (B)"). The letter is the only binding.
 func rail_tooltip() -> String:
 	var key := shortcut_label()
 	if key == "":
@@ -92,7 +92,7 @@ func rail_tooltip() -> String:
 	return "%s (%s)" % [label, key]
 
 
-## What the rail icon's tooltip says (owner, 2026-10-30: every icon explains itself): the name with
+## What the rail icon's tooltip says (every icon explains itself): the name with
 ## its shortcut, then the one-line summary in plain words ("Biome (B)", a line, "Paint a place
 ## onto the map."). Never empty for a tool with a label.
 func rail_tip() -> String:
@@ -199,8 +199,7 @@ func refresh(controller: AuthoringController) -> void:
 	)
 
 
-## The tool's pane, or null for a pane AuthoringPanel builds itself (the seven tools that
-## predate the registry).
+## The tool's pane, or null for a pane AuthoringPanel builds itself.
 func build_pane(_panel: AuthoringPanel) -> Control:
 	return null
 
