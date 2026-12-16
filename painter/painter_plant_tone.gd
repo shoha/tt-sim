@@ -56,9 +56,9 @@ static func tone(
 	var prefix := "grass-" if low else ("bark-" if wood else "")
 	var tone_role := str(entry["role"])
 	var derived := Vector3(-1.0, 0.0, 0.0)
-	if PainterGroundRoles.DERIVED.has(tone_role):
-		derived = PainterGroundRoles.derived(sheet, mood, tone_role, elevation)
-		tone_role = str(PainterGroundRoles.DERIVED[tone_role][0])
+	if GroundRoles.DERIVED.has(tone_role):
+		derived = PainterTones.derived(sheet, mood, tone_role, elevation)
+		tone_role = str(GroundRoles.DERIVED[tone_role][0])
 	# A village field's crop (PainterFields): the grass moved to the plant's own color, so its rows
 	# read as their crop; never thinned, and cut by its texture's blades, not the meadow's dabs.
 	var crop := bool(entry.get("crop", false)) and int(entry["kind"]) == PainterPlantRoles.KIND_GRASS

@@ -1,6 +1,6 @@
 extends GutTest
 
-## The painted look's surfaces (PainterSurfaces, PainterGroundRoles, PainterPlantRoles,
+## The painted look's surfaces (PainterSurfaces, GroundRoles, PainterPlantRoles,
 ## PainterTones; docs/systems/painter.md "Surfaces"): every core surface and biome has a ground
 ## role, painting swaps the terrain's and the scatter's materials and releasing puts the very
 ## same ones back, chunks and species built later are painted by the events, a stand-in survives
@@ -84,13 +84,13 @@ func test_every_core_surface_has_a_ground_role() -> void:
 	var ids := DirAccess.get_directories_at(SURFACES_DIR)
 	assert_gt(ids.size(), 30, "the core library's surfaces are listed")
 	for id in ids:
-		assert_gt(PainterGroundRoles.surface_rule(id), -1, "%s resolves by a rule" % id)
-	assert_eq(PainterGroundRoles.surface_role("gravel_sandstone"), "path")
-	assert_eq(PainterGroundRoles.surface_role("cliff_sandstone"), "rock")
-	assert_eq(PainterGroundRoles.surface_role("dirt_mud"), "shore")
-	assert_eq(PainterGroundRoles.surface_role("forest_floor_litter"), "floor")
-	assert_eq(PainterGroundRoles.surface_role("grass_meadow"), "meadow")
-	assert_eq(PainterGroundRoles.surface_role("someone_elses_tarmac"), "meadow", "default")
+		assert_gt(GroundRoles.surface_rule(id), -1, "%s resolves by a rule" % id)
+	assert_eq(GroundRoles.surface_role("gravel_sandstone"), "path")
+	assert_eq(GroundRoles.surface_role("cliff_sandstone"), "rock")
+	assert_eq(GroundRoles.surface_role("dirt_mud"), "shore")
+	assert_eq(GroundRoles.surface_role("forest_floor_litter"), "floor")
+	assert_eq(GroundRoles.surface_role("grass_meadow"), "meadow")
+	assert_eq(GroundRoles.surface_role("someone_elses_tarmac"), "meadow", "default")
 
 
 func test_every_core_biome_paints_in_its_own_ground_surface_role() -> void:
@@ -102,8 +102,8 @@ func test_every_core_biome_paints_in_its_own_ground_surface_role() -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BIOMES_DIR + "/" + file))
 		var id := file.get_basename()
 		var surface: String = (data.get("ground", {}) as Dictionary).get("surface", "")
-		assert_gt(PainterGroundRoles.biome_rule(id), -1, "%s resolves by a rule" % id)
-		var role := PainterGroundRoles.biome_role(id)
+		assert_gt(GroundRoles.biome_rule(id), -1, "%s resolves by a rule" % id)
+		var role := GroundRoles.biome_role(id)
 		if DRY_BIOMES.has(id):
 			# painter-coverage: these three paint in a derived tone of their own, not their
 			# surface's role (a lush meadow green in a savanna, a burnt forest and the badlands).
@@ -111,31 +111,31 @@ func test_every_core_biome_paints_in_its_own_ground_surface_role() -> void:
 		else:
 			assert_eq(
 				role,
-				PainterGroundRoles.surface_role(surface),
+				GroundRoles.surface_role(surface),
 				"%s paints as its ground surface %s" % [id, surface]
 			)
 		seen += 1
 	assert_eq(seen, 9, "the nine core biomes")
-	assert_eq(PainterGroundRoles.biome_role(BIOME), "floor", "a compiled biome id")
+	assert_eq(GroundRoles.biome_role(BIOME), "floor", "a compiled biome id")
 
 
 func test_a_dry_biome_derives_its_tone_from_the_role_it_comes_from_and_follows_the_mood() -> void:
 	var sheet := PainterSheet.load_sheet("core")
-	for role: String in PainterGroundRoles.DERIVED:
-		var spec: Array = PainterGroundRoles.DERIVED[role]
+	for role: String in GroundRoles.DERIVED:
+		var spec: Array = GroundRoles.DERIVED[role]
 		var base := PainterSheet.tone_lch(sheet, "summer", str(spec[0]), 60.0)
-		var got := PainterGroundRoles.derived(sheet, "summer", role, 60.0)
+		var got := PainterTones.derived(sheet, "summer", role, 60.0)
 		assert_ne(snappedf(got.z, 1.0), snappedf(base.z, 1.0), "%s turns its hue" % role)
-		var night := PainterGroundRoles.derived(sheet, "summer", role, -8.0)
+		var night := PainterTones.derived(sheet, "summer", role, -8.0)
 		assert_lt(night.x, got.x, "%s is darker at night" % role)
-		var snow := PainterGroundRoles.derived(sheet, "winter", role, 60.0)
+		var snow := PainterTones.derived(sheet, "winter", role, 60.0)
 		assert_ne(snow.snappedf(0.01), got.snappedf(0.01), "%s follows the mood" % role)
 	# dry reads straw, ash a dark ember brown, earth a baked orange (hue in degrees).
-	assert_between(PainterGroundRoles.derived(sheet, "summer", "dry", 60.0).z, 70.0, 100.0)
-	var ash := PainterGroundRoles.derived(sheet, "summer", "ash", 60.0)
+	assert_between(PainterTones.derived(sheet, "summer", "dry", 60.0).z, 70.0, 100.0)
+	var ash := PainterTones.derived(sheet, "summer", "ash", 60.0)
 	assert_lt(ash.x, 0.55, "ash is dark")
 	assert_between(ash.z, 30.0, 70.0)
-	assert_between(PainterGroundRoles.derived(sheet, "summer", "earth", 60.0).z, 35.0, 70.0)
+	assert_between(PainterTones.derived(sheet, "summer", "earth", 60.0).z, 35.0, 70.0)
 
 
 func test_the_biome_zone_map_exists_only_for_a_map_with_a_dry_biome() -> void:
@@ -146,14 +146,14 @@ func test_the_biome_zone_map_exists_only_for_a_map_with_a_dry_biome() -> void:
 	doc.biome_density.resize(n)
 	doc.biome_slots.fill(1)
 	doc.biome_density.fill(255)
-	assert_null(PainterZoneMaps.biome_zone_image(doc), "no dry biome, no second map")
+	assert_null(GroundZoneMaps.biome_zone_image(doc), "no dry biome, no second map")
 	doc.biome_ids = PackedStringArray(["savanna_summer_s1", "rocky_badlands_summer_s1"])
-	var image := PainterZoneMaps.biome_zone_image(doc)
+	var image := GroundZoneMaps.biome_zone_image(doc)
 	assert_not_null(image)
 	assert_almost_eq(image.get_pixel(3, 3).r, 1.0, 0.01, "slot 1 is savanna: r dry")
 	assert_almost_eq(image.get_pixel(3, 3).b, 0.0, 0.01)
 	doc.biome_slots.fill(2)
-	image = PainterZoneMaps.biome_zone_image(doc)
+	image = GroundZoneMaps.biome_zone_image(doc)
 	assert_almost_eq(image.get_pixel(3, 3).b, 1.0, 0.01, "slot 2 is the badlands: b earth")
 
 
@@ -165,16 +165,16 @@ func test_a_dry_map_paints_its_whole_ground_dry_and_a_mixed_map_only_where_the_b
 	doc.biome_density.resize(n)
 	doc.biome_slots.fill(1)
 	doc.biome_density.fill(30)
-	assert_true(PainterZoneMaps.has_dominant_dry(doc))
-	var image := PainterZoneMaps.biome_zone_image(doc)
+	assert_true(GroundZoneMaps.has_dominant_dry(doc))
+	var image := GroundZoneMaps.biome_zone_image(doc)
 	assert_almost_eq(image.get_pixel(4, 4).r, 1.0, 0.01, "sparse scatter, still all straw")
 	doc.biome_slots.fill(0)
-	assert_true(not PainterZoneMaps.has_dominant_dry(doc), "no cell, no dominant biome")
+	assert_true(not GroundZoneMaps.has_dominant_dry(doc), "no cell, no dominant biome")
 	# Half forest, a tenth savanna: the forest is the larger biome, nothing is dominant.
 	for i in n:
 		doc.biome_slots[i] = 2 if i % 10 > 0 else 1
-	assert_false(PainterZoneMaps.has_dominant_dry(doc))
-	image = PainterZoneMaps.biome_zone_image(doc)
+	assert_false(GroundZoneMaps.has_dominant_dry(doc))
+	image = GroundZoneMaps.biome_zone_image(doc)
 	var dry_cell := 0
 	for i in n:
 		if doc.biome_slots[i] == 1:
@@ -192,10 +192,10 @@ func test_a_dry_maps_base_sand_does_not_paint_shore_under_the_biome() -> void:
 	doc.biome_density.resize(n)
 	doc.biome_slots.fill(1)
 	doc.biome_density.fill(200)
-	var zone := PainterZoneMaps.zone_image(doc)
+	var zone := GroundZoneMaps.zone_image(doc)
 	assert_lt(zone.get_pixel(4, 4).a, 0.1, "no shore from the base surface")
 	doc.biome_ids = PackedStringArray(["temperate_forest_summer_s1"])
-	assert_gt(PainterZoneMaps.zone_image(doc).get_pixel(4, 4).a, 0.9, "a forest map keeps it")
+	assert_gt(GroundZoneMaps.zone_image(doc).get_pixel(4, 4).a, 0.9, "a forest map keeps it")
 
 
 func test_a_dry_biomes_tufts_are_straw_and_the_others_stay_green() -> void:
@@ -211,8 +211,8 @@ func test_a_dry_biomes_tufts_are_straw_and_the_others_stay_green() -> void:
 
 
 func test_every_ground_role_paints_a_sheet_role() -> void:
-	for role in PainterGroundRoles.ROLES:
-		var tone: String = PainterGroundRoles.TONE_ROLE[role]
+	for role in GroundRoles.ROLES:
+		var tone: String = GroundRoles.TONE_ROLE[role]
 		assert_true((PainterSheet.COLOR_ROLES + PainterSheet.DEFAULT_ROLES).has(tone), tone)
 
 
@@ -420,11 +420,11 @@ func test_shade_keep_scales_the_roles_own_chroma_under_the_pull() -> void:
 
 func test_the_zone_map_reads_the_document() -> void:
 	var doc := MapDocument.create_flat(Vector2i(10, 10), "forest_floor", "test", 7)
-	var image := PainterZoneMaps.zone_image(doc)
+	var image := GroundZoneMaps.zone_image(doc)
 	assert_eq(image.get_size(), Vector2i(doc.samples_x(), doc.samples_z()))
 	assert_almost_eq(image.get_pixel(3, 3).r, 0.0, 0.01, "forest floor is not meadow")
 	doc.base_surface = "grass_meadow"
-	assert_almost_eq(PainterZoneMaps.zone_image(doc).get_pixel(3, 3).r, 1.0, 0.01)
+	assert_almost_eq(GroundZoneMaps.zone_image(doc).get_pixel(3, 3).r, 1.0, 0.01)
 
 
 func test_the_zone_map_matches_the_plain_loop_on_a_painted_document() -> void:
@@ -453,7 +453,7 @@ func test_the_zone_map_matches_the_plain_loop_on_a_painted_document() -> void:
 		doc.surface_weights[i] = (
 			rng.randi_range(0, 4) if is_index else rng.randi_range(0, 255) * (rng.randi() % 2)
 		)
-	var got := PainterZoneMaps.zone_image(doc)
+	var got := GroundZoneMaps.zone_image(doc)
 	var want := _zone_plain(doc)
 	assert_eq(got.get_size(), want.get_size())
 	var off := 0
@@ -477,8 +477,8 @@ func _zone_plain(doc: MapDocument) -> Image:
 	var sx := doc.samples_x()
 	var sz := doc.samples_z()
 	var n := sx * sz
-	var base := PainterZoneMaps._mix_role(
-		Vector4.ZERO, PainterGroundRoles.surface_role(doc.base_surface), 1.0
+	var base := GroundZoneMaps._mix_role(
+		Vector4.ZERO, GroundRoles.surface_role(doc.base_surface), 1.0
 	)
 	var channels: Array[PackedFloat32Array] = []
 	for c in 4:
@@ -489,20 +489,20 @@ func _zone_plain(doc: MapDocument) -> Image:
 		var v := base
 		var slot: int = doc.biome_slots[i]
 		if slot > 0 and slot <= doc.biome_ids.size():
-			var pull := clampf(doc.biome_density[i] / 255.0 * PainterSurfaces.BIOME_PULL, 0.0, 1.0)
-			v = PainterZoneMaps._mix_role(v, PainterGroundRoles.biome_role(doc.biome_ids[slot - 1]), pull)
+			var pull := clampf(doc.biome_density[i] / 255.0 * GroundZoneMaps.BIOME_PULL, 0.0, 1.0)
+			v = GroundZoneMaps._mix_role(v, GroundRoles.biome_role(doc.biome_ids[slot - 1]), pull)
 		for e in 4:
 			var w := doc.surface_weights[n * 4 + i * 4 + e] / 255.0
 			var at := doc.surface_weights[i * 4 + e]
 			if w > 0.0 and at < doc.surface_ids.size():
-				v = PainterZoneMaps._mix_role(v, PainterGroundRoles.surface_role(doc.surface_ids[at]), w)
+				v = GroundZoneMaps._mix_role(v, GroundRoles.surface_role(doc.surface_ids[at]), w)
 		v.w = maxf(v.w, maxf(doc.water_dressing[i * 4], doc.water_dressing[i * 4 + 1]) / 255.0)
 		for c in 4:
 			channels[c][i] = v[c]
 	var bytes := PackedByteArray()
 	bytes.resize(n * 4)
 	for c in 4:
-		var plane := PainterFieldBlur.box_generic(channels[c], sx, sz, PainterSurfaces.ZONE_BLUR)
+		var plane := FieldBlur.box_generic(channels[c], sx, sz, GroundZoneMaps.ZONE_BLUR)
 		for i in n:
 			bytes[i * 4 + c] = clampi(roundi(plane[i] * 255.0), 0, 255)
 	return Image.create_from_data(sx, sz, false, Image.FORMAT_RGBA8, bytes)

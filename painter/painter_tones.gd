@@ -31,7 +31,7 @@ const LIT_MAX_L := 0.985
 ## [shade0, mid0, lit0, shade1, mid1, lit1] (sRGB Colors) of `role` in `mood` at `elevation`:
 ## the dark-cool variant first. `prefix` ("ground-", "grass-", "bark-" or "") picks a surface's
 ## own ramp numbers where the sheet defines them. `derived` (lightness 0 or more) is the middle
-## tone to use in place of the role's own, as PainterGroundRoles.derived() gives for a dry biome.
+## tone to use in place of the role's own, as derived() gives for a dry biome.
 ## `pull` scales the shade's pull and `shade_lift` adds to its depth (the cliff stone's lighter,
 ## less violet shade; PainterGroundPaths).
 static func ramp(
@@ -67,6 +67,22 @@ static func ramp(
 		for step: Vector3 in steps(lch, shape):
 			out.append(PainterSheet.color_of_lch(step))
 	return out
+
+
+## The middle tone (OKLCH) of derived role `role` (a key of GroundRoles.DERIVED) in `mood` at
+## `elevation`: its base role's tone with the hue turned to `<prefix>-hue`, the chroma times
+## `<prefix>-chroma` and the lightness moved by `<prefix>-lift`. Pure.
+static func derived(sheet: Dictionary, mood: String, role: String, elevation: float) -> Vector3:
+	var spec: Array = GroundRoles.DERIVED[role]
+	var base := PainterSheet.tone_lch(sheet, mood, str(spec[0]), elevation)
+	var p := str(spec[1])
+	var num := func(suffix: String) -> float:
+		return PainterSheet.number(sheet, mood, "%s-%s" % [p, suffix], elevation)
+	return Vector3(
+		clampf(base.x + float(num.call("lift")), 0.05, 0.98),
+		base.y * float(num.call("chroma")),
+		float(num.call("hue"))
+	)
 
 
 ## [shade, mid, lit] OKLCH of the middle tone `lch` under the ramp numbers `shape` (the keys of

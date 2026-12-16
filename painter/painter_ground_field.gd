@@ -17,7 +17,7 @@ extends RefCounted
 ## its texture stay as they were until the frame that finds the task completed adopts the clone
 ## (polled once a frame while it runs). Edits meanwhile wait in the dirty rect and follow at the
 ## landing, so the settled field equals the synchronous updates bit for bit (each stage is a pure
-## function of the heights: GroundShadeField's header). As PainterZoneMaps' worker build, the main
+## function of the heights: GroundShadeField's header). As GroundZoneMaps' worker build, the main
 ## thread never waits for a task that has not completed: finish() redoes the job's update here, and
 ## release() or the predelete abandons it, reaped once it has completed.
 

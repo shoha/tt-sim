@@ -4,7 +4,7 @@ extends GutTest
 ## TerraBridge writes them), each stage's bytes equal today's GDScript pass, after a build and after
 ## a held raise over a river: the shade texels (GroundShadeField), the rule fields
 ## (TerrainRules.sample_fields over each tile's document block, and the whole grid's), the zone and
-## char maps (PainterZoneMaps, over the wet stage's dressing as TerraBridge.land_wet writes it into
+## char maps (GroundZoneMaps, over the wet stage's dressing as TerraBridge.land_wet writes it into
 ## the document) and the skirt's vertex mirror (skirt_vertex_mirror). The incremental
 ## derive of the raise equals a fresh whole-map one for every digest, old and new; the tile exports
 ## the displaced grid reads (tile_bytes kinds 4 and 5, tile_range) agree with the arrays they copy.
@@ -92,9 +92,9 @@ func _check_bytes(n: RefCounted, doc: MapDocument, label: String) -> void:
 		)
 	)
 	assert_lt(worst, 1e-5, "%s: rule fields equal the whole grid's but for the last bits" % label)
-	var zone := PainterZoneMaps.zone_image(doc)
+	var zone := GroundZoneMaps.zone_image(doc)
 	assert_true(n.call("painted_bytes", "ZN", Rect2i()) == zone.get_data(), "%s: zone" % label)
-	var char_map := PainterZoneMaps.char_image(doc)
+	var char_map := GroundZoneMaps.char_image(doc)
 	assert_not_null(char_map, "%s: the plan names an ash surface" % label)
 	if char_map != null:
 		assert_true(n.call("painted_bytes", "ZC", Rect2i()) == char_map.get_data(), "%s: char" % label)

@@ -434,7 +434,7 @@ document sample, derive sample (2a, 2b)), read H2, PI and PW there at stride 2, 
 in derive samples, so the loop and the halos are the same; each row's halo is twice its reach in
 document samples. Each body is a line-for-line port of the game's pass, bytes equal
 (`test_terra_painted_native.gd`): `GroundShadeField` (SHD its texels, the rest its intermediates),
-`TerrainRules.sample_fields` (RF, curvature and steep), `PainterZoneMaps.zone_region` and
+`TerrainRules.sample_fields` (RF, curvature and steep), `GroundZoneMaps.zone_region` and
 `char_region` for a map without biomes (ZN RGBA8, ZC R8) and `TerrainMeshBuilder.write_skirt_region`
 (SK, the skirt's vertex mirror per boundary sample and ring). The rule fields' sliding sums start at
 their rect's corner and are not exact, so their bits depend on the rect: the stage computes each
@@ -458,7 +458,7 @@ document sample it evaluates the ground table's wet rows (`ground_rules.json`: a
 by the table: R is the union of the bed rows (`1 - prod(1 - w)`), G the union of the shore rows, B the
 depth in centimeters and A the wet line (1 under water, falling over `WET_LINE_M` 0.8 m from it and
 off as the bank rises 0.12 to 0.45 m above the water). The layout is `WaterDressing`'s, so the
-consumers (the Painted shader's `water_weights`, `PainterZoneMaps`, the scatter) read it unchanged.
+consumers (the Painted shader's `water_weights`, `GroundZoneMaps`, the scatter) read it unchanged.
 Two fields serve the shore: `rise` (H2 less LN, the level of the body that carved the sample, which
 carve writes; 1000 where no body did) keeps the band off high banks, and `bank` (DW less up to
 `BANK_WANDER_M` 3.2 m of a two-octave world-position noise at 4.5 and 1.6 m, `bank_wander`) gives it
@@ -594,7 +594,7 @@ phase 1; phase 2's first card writes its derived heights into `MapDocument` (the
 - **Polling.** `_process` runs only while a task or derive is in flight and never waits: work is
   landed only once `is_task_completed` or `not is_busy()`.
 - **Closing.** A session freed mid-derive parks its task or busy derive in a static list, let go once
-  complete (polled on `process_frame`, `PainterZoneMaps`' pattern): `TerraDerive`'s destructor joins
+  complete (polled on `process_frame`, `GroundZoneMaps`' pattern): `TerraDerive`'s destructor joins
   its thread, so dropping a busy derive would block.
 - **Saving.** `attach` sets `TerraDoc.before_save` to `capture_for_save()`, which
   `MapDocumentSnapshot.capture()` calls first: when the session is ready and the record is not the
@@ -1460,7 +1460,7 @@ treats as a failure.
 | `test_terra_live_edits.gd` | host and peer through bytes: after the gesture, a second gesture, both undos and a redo, equal documents, digests and `MapFingerprint`, and the peer's own check agrees; a `terra_check` op agrees, and a wrong digest is reported naming H2; malformed `terra` ops (unknown op, NaN, a short or unknown kind, a reserved flag, bad ids, next_id, digests, arity, direction) and a map without a section are refused |
 | `test_terra_noblock.gd` | two walls placed in one frame, and a wall, its undo and a second wall with the first pad deriving: no call waits (`TerraEditor.waits` 0, the derive still in flight on return, each call under 50 ms), each landing lands in order on the digests a serial run lands on, the final digests and heights equal a fresh build, and a peer following the entries through bytes matches every check, the digests and `MapFingerprint` |
 | `test_terra_stage_table.gd` | the table's order (each read an input or an earlier write, one writer per array); halo honesty: one H2 sample (then one FM sample) of a built map set outside the chain, every downstream stage re-run over the whole map, and each array changes only within the reach the table declares from it (the halos summed along the way, a tile more past a snapped row; the Painted document-grid arrays too), with the incremental derive giving the same bytes. A halo one sample short fails it (checked 2026-11-22 with the look row at 13) |
-| `test_terra_painted_native.gd` | the Painted stages on the bridged corpus document after a build and after a 41-dab held raise over the rivers and a moved wet dressing: the shade texels equal `GroundShadeField.bake`, the rule fields `sample_fields_gdscript` over each tile's document block (and `grid_fields` to 1e-10), the zone and char maps `PainterZoneMaps`, the skirt `skirt_vertex_mirror`, bit for bit; the incremental derive equals a fresh one for every digest; `tile_bytes` kinds 4 and 5 and `tile_range` copy H2, RF and `tile_collision`'s range; no plan, no work |
+| `test_terra_painted_native.gd` | the Painted stages on the bridged corpus document after a build and after a 41-dab held raise over the rivers and a moved wet dressing: the shade texels equal `GroundShadeField.bake`, the rule fields `sample_fields_gdscript` over each tile's document block (and `grid_fields` to 1e-10), the zone and char maps `GroundZoneMaps`, the skirt `skirt_vertex_mirror`, bit for bit; the incremental derive equals a fresh one for every digest; `tile_bytes` kinds 4 and 5 and `tile_range` copy H2, RF and `tile_collision`'s range; no plan, no work |
 
 `tests/unit/terra_corpus.gd` (`TerraCorpus`) is the spike's test scene placed on a map document's
 frame; `tests/unit/terra_rig.gd` (`TerraRig`) loads it through `MapSourceLoader` with an editor over it.

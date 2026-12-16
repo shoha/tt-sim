@@ -1,11 +1,12 @@
-class_name PainterZoneMaps
+class_name GroundZoneMaps
 extends RefCounted
 
-## The painted ground's zone maps for one map document, kept current per edit
-## (docs/systems/painter.md "Zone maps"): the zone map (RGBA8: r meadow share, g path, b rock, a
-## shore), the char map (R8, the scorched ground's share; only when the document names an ash
-## surface) and the biome zone map (RGBA8: r dry, g ash, b earth; only when a biome paints in one
-## of those roles). One texel per height sample, each blurred ZONE_BLUR samples.
+## The ground's zone classification for one map document, kept current per edit (the native derive
+## computes the same bytes; docs/systems/painter.md "Zone maps"): the zone map (RGBA8: r meadow
+## share, g path, b rock, a shore), the char map (R8, the scorched ground's share; only when the
+## document names an ash surface) and the biome zone map (RGBA8: r dry, g ash, b earth; only when
+## a biome paints in one of those roles). One texel per height sample, each blurred ZONE_BLUR
+## samples.
 ##
 ## The model. A texel is a pure function of two things: the PLAN, the whole-map inputs every texel
 ## reads alike (the grid's size, the roles' channel tables, the base surface's role, which arrays
@@ -15,7 +16,7 @@ extends RefCounted
 ## recomputes that region from the samples around it and writes it into the kept images, while a
 ## changed plan (a new surface or biome, a dominant biome won or lost, a new size) rebuilds whole.
 ## The region functions are the whole build too (build() is the region of the whole grid), so a
-## partial update equals the whole rebuild bit for bit (test_painter_zone_maps.gd).
+## partial update equals the whole rebuild bit for bit (test_ground_zone_maps.gd).
 ##
 ## Textures. One ImageTexture per map, shared by every material that reads it (the ground and the
 ## skirt), updated in place (ImageTexture.update uploads the whole image: Godot 4.7 has no partial
@@ -46,6 +47,10 @@ extends RefCounted
 ## (update_async()), and its landing blits the region into the kept images: the bytes update() would
 ## have written when it started.
 
+## The zone map's blur radius in samples (no sample step of the masks reaches the screen).
+const ZONE_BLUR := 1
+## How far a biome's painted density pulls a sample to its role.
+const BIOME_PULL := 1.5
 ## The share of the grid an edit's rect must cover before wants_whole() sends it to the worker
 ## (an update of a rect that size costs about a whole build).
 const WORKER_SHARE := 0.5
@@ -126,14 +131,14 @@ func build(doc: MapDocument, plan_now: Dictionary = {}) -> void:
 func update(doc: MapDocument, rect: Rect2i) -> void:
 	finish()
 	var p := _plan_of(doc)
-	if zone == null or p != _plan or PainterSurfaces.ZONE_BLUR != 1 or mini(p["sx"], p["sz"]) < 2:
-		# The region form relies on the three-tap blur (PainterFieldBlur.box at radius 1 on a field
+	if zone == null or p != _plan or ZONE_BLUR != 1 or mini(p["sx"], p["sz"]) < 2:
+		# The region form relies on the three-tap blur (FieldBlur.box at radius 1 on a field
 		# at least two samples wide), whose every output reads only its neighbors; a wider radius
 		# or a narrower field takes the running sum.
 		build(doc, p)
 		return
 	var grid := Rect2i(0, 0, p["sx"], p["sz"])
-	_write_region(doc, p, rect.grow(PainterSurfaces.ZONE_BLUR).intersection(grid))
+	_write_region(doc, p, rect.grow(ZONE_BLUR).intersection(grid))
 
 
 ## update() of `rect` with the painted surfaces read from `planes` instead of the document's (a
@@ -146,14 +151,14 @@ func update(doc: MapDocument, rect: Rect2i) -> void:
 func update_from(doc: MapDocument, rect: Rect2i, planes: Callable) -> bool:
 	if building():
 		return false
-	if wants_whole(doc, rect) or PainterSurfaces.ZONE_BLUR != 1:
+	if wants_whole(doc, rect) or ZONE_BLUR != 1:
 		var whole: PackedByteArray = planes.call(Rect2i())
 		if whole.is_empty():
 			return false
 		build_async(doc, whole)
 		return true
 	var grid := Rect2i(0, 0, _plan["sx"], _plan["sz"])
-	var out := rect.grow(PainterSurfaces.ZONE_BLUR).intersection(grid)
+	var out := rect.grow(ZONE_BLUR).intersection(grid)
 	var block: PackedByteArray = planes.call(_source(_plan, out))
 	if not out.has_area() or block.is_empty():
 		return false
@@ -187,7 +192,7 @@ func wants_whole(doc: MapDocument, rect: Rect2i) -> bool:
 	if zone == null or p != _plan:
 		return true
 	var grid := Rect2i(0, 0, p["sx"], p["sz"])
-	var out := rect.grow(PainterSurfaces.ZONE_BLUR).intersection(grid)
+	var out := rect.grow(ZONE_BLUR).intersection(grid)
 	return out.get_area() >= int(grid.get_area() * WORKER_SHARE)
 
 
@@ -207,7 +212,7 @@ func wants_worker(doc: MapDocument, rect: Rect2i) -> bool:
 	var p := _plan_of(doc)
 	if zone == null or p != _plan:
 		return false
-	var out := rect.grow(PainterSurfaces.ZONE_BLUR).intersection(Rect2i(0, 0, p["sx"], p["sz"]))
+	var out := rect.grow(ZONE_BLUR).intersection(Rect2i(0, 0, p["sx"], p["sz"]))
 	return out.get_area() >= ASYNC_SAMPLES
 
 
@@ -221,7 +226,7 @@ func update_async(doc: MapDocument, rect: Rect2i) -> void:
 	if zone == null or p != _plan:
 		update(doc, rect)
 		return
-	var out := rect.grow(PainterSurfaces.ZONE_BLUR).intersection(Rect2i(0, 0, p["sx"], p["sz"]))
+	var out := rect.grow(ZONE_BLUR).intersection(Rect2i(0, 0, p["sx"], p["sz"]))
 	if not out.has_area():
 		cancel()
 		return
@@ -235,7 +240,7 @@ func _start(
 	cancel()
 	# Copies (about 0.7 MB on a 200 ft map, well under a millisecond): a packed array is shared by
 	# assignment in GDScript, so a kept reference would see, mid-read, an edit made meanwhile
-	# (test_painter_zone_worker.gd caught it). `weights` is already a fresh array of its own.
+	# (test_ground_zone_worker.gd covers it). `weights` is already a fresh array of its own.
 	var snapshot := MapDocument.new()
 	snapshot.biome_slots = doc.biome_slots.duplicate()
 	snapshot.biome_density = doc.biome_density.duplicate()
@@ -251,8 +256,8 @@ func _start(
 	# The script's static function, not a method of this object: the task never calls into a maps
 	# object that was freed meanwhile (the predelete abandons it). High priority: a frame waits on
 	# it.
-	var run := PainterZoneMaps._run_band.bind(_job)
-	_task = WorkerThreadPool.add_group_task(run, count, -1, true, "PainterZoneMaps.build_async")
+	var run := GroundZoneMaps._run_band.bind(_job)
+	_task = WorkerThreadPool.add_group_task(run, count, -1, true, "GroundZoneMaps.build_async")
 
 
 ## Whether a worker build is in flight (started and not landed yet).
@@ -458,13 +463,13 @@ static func plan(doc: MapDocument, wet_out := false) -> Dictionary:
 	var biome_channel := PackedInt32Array()
 	var biome_target := PackedFloat32Array()
 	for id in doc.biome_ids:
-		var role := PainterGroundRoles.biome_role(id)
-		var channel := PainterGroundRoles.index(role) - PainterGroundRoles.BIOME_ROLES_FROM
+		var role := GroundRoles.biome_role(id)
+		var channel := GroundRoles.index(role) - GroundRoles.BIOME_ROLES_FROM
 		biome_targets.append(channel if channel >= 0 and channel < 3 else -1)
 		biome_any = biome_any or channel >= 0
 		_role_channel(role, biome_channel, biome_target)
 	var dominant := _dominant_channel(biome_targets, slots)
-	var base_role := PainterGroundRoles.surface_role(doc.base_surface)
+	var base_role := GroundRoles.surface_role(doc.base_surface)
 	if base_role == "shore" and slots.size() > 0 and dominant >= 0:
 		base_role = "meadow"
 	var surface_channel := PackedInt32Array()
@@ -472,7 +477,7 @@ static func plan(doc: MapDocument, wet_out := false) -> Dictionary:
 	var surface_char := PackedByteArray()
 	var char_any := false
 	for id in doc.surface_ids:
-		var role := PainterGroundRoles.surface_role(id)
+		var role := GroundRoles.surface_role(id)
 		_role_channel(role, surface_channel, surface_target)
 		surface_char.append(1 if role == "char" else 0)
 		char_any = char_any or role == "char"
@@ -664,7 +669,7 @@ static func zone_region(
 				if slot > 0 and slot <= biome_count:
 					var channel := biome_channel[slot - 1]
 					if channel >= 0:
-						var pull := clampf(density[i] / 255.0 * PainterSurfaces.BIOME_PULL, 0.0, 1.0)
+						var pull := clampf(density[i] / 255.0 * BIOME_PULL, 0.0, 1.0)
 						v[channel] = lerpf(v[channel], biome_target[slot - 1], pull)
 						touched[channel] = 1
 			if has_surfaces:
@@ -696,7 +701,7 @@ static func zone_region(
 			for k in out.size.x * out.size.y:
 				bytes[k * 4 + c] = flat
 			continue
-		_write(PainterFieldBlur.box(planes[c], w, src.size.y, 1), src, out, bytes, 4, c)
+		_write(FieldBlur.box(planes[c], w, src.size.y, 1), src, out, bytes, 4, c)
 	return bytes
 
 
@@ -731,7 +736,7 @@ static func char_region(
 			j += 1
 	var bytes := PackedByteArray()
 	bytes.resize(out.size.x * out.size.y)
-	_write(PainterFieldBlur.box(plane, src.size.x, src.size.y, 1), src, out, bytes, 1, 0)
+	_write(FieldBlur.box(plane, src.size.x, src.size.y, 1), src, out, bytes, 1, 0)
 	return bytes
 
 
@@ -758,7 +763,7 @@ static func biome_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> Packed
 			if slot > 0 and slot <= targets.size():
 				own = targets[slot - 1]
 			if own >= 0 and own != dominant:
-				planes[own][j] = clampf(density[i] / 255.0 * PainterSurfaces.BIOME_PULL, 0.0, 1.0)
+				planes[own][j] = clampf(density[i] / 255.0 * BIOME_PULL, 0.0, 1.0)
 			elif dominant >= 0 and (own == dominant or slot == 0):
 				# The map's own dry biome paints the whole ground, not only where its scatter is dense.
 				planes[dominant][j] = 1.0
@@ -766,13 +771,13 @@ static func biome_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> Packed
 	var bytes := PackedByteArray()
 	bytes.resize(out.size.x * out.size.y * 4)
 	for c in 3:
-		_write(PainterFieldBlur.box(planes[c], src.size.x, src.size.y, 1), src, out, bytes, 4, c)
+		_write(FieldBlur.box(planes[c], src.size.x, src.size.y, 1), src, out, bytes, 4, c)
 	return bytes
 
 
 ## The samples `out`'s texels read: `out` grown by ZONE_BLUR, inside the grid.
 static func _source(p: Dictionary, out: Rect2i) -> Rect2i:
-	return out.grow(PainterSurfaces.ZONE_BLUR).intersection(Rect2i(0, 0, p["sx"], p["sz"]))
+	return out.grow(ZONE_BLUR).intersection(Rect2i(0, 0, p["sx"], p["sz"]))
 
 
 ## Writes the blurred `plane` (over `src`) into channel `c` of `bytes` (over `out`, `stride` bytes a

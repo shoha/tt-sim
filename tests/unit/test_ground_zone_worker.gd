@@ -1,6 +1,6 @@
 extends GutTest
 
-## The zone maps' worker build (PainterZoneMaps.build_async; docs/systems/painter.md "Zone
+## The zone maps' worker build (GroundZoneMaps.build_async; docs/systems/painter.md "Zone
 ## maps"): a worker build lands the bytes a synchronous build gives;
 ## an edit made while it runs never reaches its snapshot and is applied after the landing, so the
 ## settled maps equal a whole build of the edited document; PainterSurfaces sends a plan change to
@@ -61,16 +61,16 @@ func _scramble(doc: MapDocument, area: Rect2i, rng: RandomNumberGenerator) -> vo
 
 
 func _whole_bytes(doc: MapDocument) -> Array:
-	var char_map := PainterZoneMaps.char_image(doc)
-	var biome := PainterZoneMaps.biome_zone_image(doc)
+	var char_map := GroundZoneMaps.char_image(doc)
+	var biome := GroundZoneMaps.biome_zone_image(doc)
 	return [
-		PainterZoneMaps.zone_image(doc).get_data(),
+		GroundZoneMaps.zone_image(doc).get_data(),
 		char_map.get_data() if char_map != null else null,
 		biome.get_data() if biome != null else null,
 	]
 
 
-func _kept_bytes(maps: PainterZoneMaps) -> Array:
+func _kept_bytes(maps: GroundZoneMaps) -> Array:
 	return [
 		maps.zone.get_data(),
 		maps.char_map.get_data() if maps.char_map != null else null,
@@ -105,7 +105,7 @@ func _first_water(doc: MapDocument) -> void:
 
 func test_a_worker_build_lands_the_bytes_of_a_synchronous_build() -> void:
 	var doc := _doc(Vector2i(14, 10), 3)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build_async(doc)
 	assert_true(maps.building())
 	assert_null(maps.zone, "nothing kept before the landing")
@@ -121,7 +121,7 @@ func test_a_worker_build_lands_the_bytes_of_a_synchronous_build() -> void:
 	assert_false(maps.finish(), "nothing left to land")
 	# A taller map splits into row bands (one pool task each): their bytes are the whole build's.
 	var tall := _doc(Vector2i(6, 40), 8)
-	assert_gt(tall.samples_z(), PainterZoneMaps.BAND_ROWS * 3, "several bands")
+	assert_gt(tall.samples_z(), GroundZoneMaps.BAND_ROWS * 3, "several bands")
 	maps.build_async(tall)
 	assert_true(maps.finish())
 	assert_eq(_kept_bytes(maps), _whole_bytes(tall), "the bands make the whole build")
@@ -130,7 +130,7 @@ func test_a_worker_build_lands_the_bytes_of_a_synchronous_build() -> void:
 func test_an_edit_made_while_a_build_runs_waits_for_its_landing() -> void:
 	var doc := _doc(Vector2i(16, 12), 5)
 	var before := _whole_bytes(doc)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build_async(doc)
 	# The edit lands while the worker reads its snapshot: in place and by assignment.
 	var rect := Rect2i(9, 4, 6, 5)
@@ -148,7 +148,7 @@ func test_an_edit_made_while_a_build_runs_waits_for_its_landing() -> void:
 
 func test_an_update_during_a_build_lands_it_first() -> void:
 	var doc := _doc(Vector2i(14, 10), 7)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	var texture := maps.zone_texture()
 	doc.surface_ids = PackedStringArray(SURFACES + ["grass_meadow"])
@@ -167,12 +167,12 @@ func test_an_update_during_a_build_lands_it_first() -> void:
 
 func test_a_rect_about_the_whole_grid_wants_the_worker() -> void:
 	var doc := _doc(Vector2i(14, 10), 2)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	assert_true(maps.wants_whole(doc, grid))
 	assert_false(maps.wants_whole(doc, Rect2i(1, 1, 3, 3)))
-	assert_true(PainterZoneMaps.new().wants_whole(doc, Rect2i(1, 1, 3, 3)), "nothing built yet")
+	assert_true(GroundZoneMaps.new().wants_whole(doc, Rect2i(1, 1, 3, 3)), "nothing built yet")
 
 
 func test_the_surfaces_build_a_first_water_on_the_worker_and_land_it_by_themselves() -> void:
@@ -208,7 +208,7 @@ func test_the_surfaces_build_a_first_water_on_the_worker_and_land_it_by_themselv
 	assert_false(surfaces.zones().building(), "landed within %d frames" % frames)
 	assert_eq(surfaces.zones().builds, builds + 1, "one whole build for the first water")
 	assert_eq(surfaces.zones().async_starts, 1)
-	assert_eq(surfaces.zones().zone.get_data(), PainterZoneMaps.zone_image(doc).get_data())
+	assert_eq(surfaces.zones().zone.get_data(), GroundZoneMaps.zone_image(doc).get_data())
 	assert_true(is_same(texture, ground.get_shader_parameter(&"zone_map")), "updated in place")
 	surfaces.release()
 
@@ -238,7 +238,7 @@ func test_a_skirt_re_add_never_builds_the_zone_maps_on_the_main_thread() -> void
 	await get_tree().process_frame
 	assert_false(surfaces.zones().building(), "landed within %d frames" % frames)
 	assert_eq(surfaces.zones().builds, builds + 1, "one whole build, landed")
-	assert_eq(surfaces.zones().zone.get_data(), PainterZoneMaps.zone_image(doc).get_data())
+	assert_eq(surfaces.zones().zone.get_data(), GroundZoneMaps.zone_image(doc).get_data())
 	surfaces.release()
 
 
@@ -259,7 +259,7 @@ func test_a_map_closed_while_a_build_runs_drops_it() -> void:
 	assert_eq(surfaces.zones().builds, builds, "nothing landed after the close")
 	assert_false(surfaces.finish_zones())
 	# A maps object dropped while its build runs abandons the task as it goes.
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build_async(_doc(Vector2i(14, 10), 1))
 	maps = null
 	assert_null(maps)
@@ -287,7 +287,7 @@ func test_a_busy_pool_never_blocks_the_main_thread() -> void:
 			WorkerThreadPool.add_task(_hold.bind(release, deadline), true, "test pool blocker")
 		)
 	var doc := _doc(Vector2i(14, 10), 11)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	var started := Time.get_ticks_msec()
 	maps.build_async(doc)
 	var landed := maps.finish()
@@ -314,17 +314,17 @@ func test_a_busy_pool_never_blocks_the_main_thread() -> void:
 	assert_lt(cancel_ms, BOUND_MS, "cancel() lets go without waiting")
 	assert_true(in_flight, "the first water went to the worker")
 	assert_lt(release_ms, BOUND_MS, "closing the map lets go without waiting")
-	assert_gt(PainterZoneMaps.abandoned_count(), 0, "the abandoned tasks wait to be reaped")
+	assert_gt(GroundZoneMaps.abandoned_count(), 0, "the abandoned tasks wait to be reaped")
 	await _reaped()
 
 
 ## Waits (bounded) until every abandoned group task is reaped.
 func _reaped() -> void:
 	var frames := 0
-	while PainterZoneMaps.abandoned_count() > 0 and frames < 240:
+	while GroundZoneMaps.abandoned_count() > 0 and frames < 240:
 		await get_tree().process_frame
 		frames += 1
-	assert_eq(PainterZoneMaps.abandoned_count(), 0, "reaped within %d frames" % frames)
+	assert_eq(GroundZoneMaps.abandoned_count(), 0, "reaped within %d frames" % frames)
 
 
 static func _hold(release: Array, deadline: int) -> void:
