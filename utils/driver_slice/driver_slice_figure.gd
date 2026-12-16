@@ -24,10 +24,13 @@ const KIT_JSON := "res://assets/avatar_kit/kit.json"
 const CLIPS := ["battlewait01", "damage01", "down01_start", "down01", "walk01"]
 ## Rings kept drawn past what the rest pose measures as enclosed (_enclosed, _uncovered). A pose
 ## lifts a hem off the inner garment it covered at rest, and hidden faces there left holes to the
-## ground (back faces are culled): one ring of garment closes them. Skin needs none: kept rings
-## drew skin that pokes through near openings (robe at rest, all families, 31 -> 53 with one
-## ring, 83 with two) and no skin hole showed without them.
-const ENCLOSED_KEEP_RINGS_SKIN := 0
+## ground (back faces are culled): one ring of garment closes them. Skin keeps two: past a hem or a
+## wide sleeve the QA's views reach skin the converter's fewer views found enclosed (robe holes
+## summed over the poses, scripted base: 1301 cm2 with none, 81 with one ring, 16 with two; the
+## edited base file 2109, 117, 11; pokes and show-through unchanged or fewer). Two, as a ring is
+## one face wide and narrows on a denser base. (Rejected 2026-12-13 on pokes that rose, 31 -> 53:
+## the QA then counted vertices and misread points beside an inner garment's rim.)
+const ENCLOSED_KEEP_RINGS_SKIN := 2
 const ENCLOSED_KEEP_RINGS_GARMENT := 1
 ## Rings of covered body kept at a garment's open edge (_cover).
 const COVER_KEEP_RINGS := 1
