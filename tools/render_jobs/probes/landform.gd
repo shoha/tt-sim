@@ -177,14 +177,9 @@ static func _resolve(base: Node, step: Dictionary) -> Vector2:
 static func _water_middle(doc: MapDocument) -> Vector2:
 	var longest: Array[WaterBody] = []
 	var longest_m := 0.0
-	var seen := {}
-	for body in doc.water_bodies:
-		if not body.is_river() or seen.has(body.id):
-			continue
+	for stroke: Array in RiverProfile.strokes(doc.water_bodies):
 		var chain: Array[WaterBody] = []
-		for id in WaterEdit.river_chain(doc.water_bodies, body.id):
-			seen[id] = true
-			chain.append(doc.water_body(id))
+		chain.assign(stroke)
 		var joined := WaterCarve.joined_course(chain)
 		var arc: PackedFloat32Array = joined.arc
 		if not arc.is_empty() and arc[-1] > longest_m:

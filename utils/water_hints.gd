@@ -1,47 +1,40 @@
 class_name WaterHints
 extends RefCounted
 
-## The structured authoring hints of the water conditioner (card painter-water-condition): what a
-## committed river stroke asked of the author that the plan did not fix by itself, as records
+## The structured authoring hints of a river add: what a committed river stroke asked of the author
+## that the plan did not fix by itself, as records
 ##   {"kind": StringName, "pos": Vector2 (map XZ), "fixes": Array[StringName], "detail": Dictionary}
 ## so a tool can show them, a test can count them, and nothing blocks the stroke: a hint is only
-## ever said, never required. The plan puts them in the `report` dictionary of WaterEdit.plan_river
-## ("hints"); WaterEditor.last_hints keeps the last stroke's, and the Water tool toasts the first
-## one worth saying (toast_text()) through BrushTool.refused.
+## ever said, never required. TerraWaterTools makes them from the end decisions of a river the
+## terrain core carved (plan_hints() with WaterPorts' decisions), and the Water tool toasts the
+## first one worth saying (toast_text()). WaterEdit.plan_river, the document river planner the
+## tests build their rivers with, reports them in its `report` ("hints").
 ##
 ## Kinds, with what the plan did:
 ##  - rise_removed: the drawn levels climbed downstream and were lowered to run downhill (said
 ##    quietly: a note, not worth a toast);
-##  - reversed_run: re_fit reversed a stored river that ran uphill;
-##  - (a line cut through a rise is not said: the owner found the hint unwanted, 2026-11-22; the
-##    plan's report keeps `cut` and `rise_cut`);
-##  - blocked_cut, over_hill, stopped_at_rise: only with WaterEdit.cut_through off (the plans
-##    before that rule);
+##  - (a line cut through a rise is not said: the owner found the hint unwanted; the plan's report
+##    keeps `cut` and `rise_cut`);
+##  - blocked_cut, over_hill, stopped_at_rise: only with WaterEdit.cut_through off;
 ##  - blocked_cut: conditioning would have cut deeper than WaterConditioner.CUT_LIMIT_M into the
 ##    drawn ground, so the stroke was kept as drawn;
 ##  - over_hill: the same, with the deep cut in the middle of the stroke (a stroke over a ridge);
 ##  - stopped_at_rise: a blocked stroke that would climb as drawn (water standing higher than the
 ##    water upstream of it) was split where it rises: each part between a crest and a trough
-##    lands as its own stream running downhill, a climbing part turned round (card
-##    painter-water-climb; `detail.rise_m`, `detail.rises`; WaterEditor.last_report says how
-##    many parts landed, `pieces`, and the meters of parts too short to hold water,
-##    `dropped_m`). It replaces that stroke's over_hill or blocked_cut hint;
-##  - climb: a STORED stroke climbs (WaterField's `climb` event; a map saved before the rule, or a
-##    document that was never conditioned): re-fit the water;
+##    lands as its own stream running downhill, a climbing part turned round (`detail.rise_m`,
+##    `detail.rises`). It replaces that stroke's over_hill or blocked_cut hint;
+##  - climb: a STORED stroke climbs (WaterField's `climb` event: a document whose water was never
+##    conditioned);
 ##  - perched_head: the stroke's head stands above a lower pond or river within snap reach; it was
 ##    kept (the water would otherwise be cut down to the pond's level);
 ##  - end_below_water, end_near_water_below: a stroke end at or short of other water at another
 ##    level, kept as drawn;
 ##  - end_snapped: a stroke end was moved into the water it stopped short of (join, inflow, fall
 ##    into, outlet), by `detail.displacement` meters;
-##  - undermined_run: water that its banks cannot hold at the stored levels (the dig refit);
-##  - too_short: the one hint that refuses (card painter-water-paths): the line is shorter than
-##    its tapered ends need for its depth (WaterEdit.min_river_length), so it would carve ground
-##    and land a sliver of water or none; nothing was made (`detail.length_m`, `detail.need_m`).
-##  - no_room: a pond would have joined a stream end beside it, but the document holds as many
-##    river reaches as it can (MapDocument.MAX_RIVERS, `detail.cap`), so the end was left as
-##    drawn (card painter-water-junctions; it was skipped silently).
-## Loaded by path from WaterEdit (naming it there would join the start-up script graph,
+##  - too_short: the one hint that refuses: the line is shorter than its tapered ends need for its
+##    depth (WaterEdit.min_river_length), so it would carve ground and land a sliver of water or
+##    none; nothing was made (`detail.length_m`, `detail.need_m`).
+## Loaded by path (WaterEdit.HINTS_PATH: naming it would join the start-up script graph,
 ## test_boot_graph).
 
 ## Kinds that are worth a toast (the author may want to act on them), the most telling first: a
@@ -54,14 +47,11 @@ const SAID: Array[StringName] = [
 	&"blocked_cut",
 	&"end_below_water",
 	&"end_near_water_below",
-	&"no_room",
-	&"undermined_run",
 ]
 
 ## The sentence per kind.
 const KIND_TEXT := {
 	&"rise_removed": "Part of the river ran uphill; it now runs downhill.",
-	&"reversed_run": "A river that ran uphill was turned around to run downhill.",
 	&"blocked_cut": "The river was kept as drawn: leveling it would cut a deep gorge.",
 	&"over_hill": "The river crosses a hill and was kept as drawn: leveling it would cut a gorge.",
 	&"stopped_at_rise": "Water cannot climb: the line was split so each part runs downhill.",
@@ -70,9 +60,7 @@ const KIND_TEXT := {
 	&"end_below_water": "The river ends below water of another level and was kept as drawn.",
 	&"end_near_water_below": "The river stops short of lower water and was kept as drawn.",
 	&"end_snapped": "The end of the river was joined to the water beside it.",
-	&"undermined_run": "Part of the river sits above its banks.",
 	&"too_short": "That line is too short to hold water this deep, so nothing was made.",
-	&"no_room": "The map is full of rivers, so the stream beside the pond was not joined.",
 }
 
 ## The words of a fix action.
@@ -87,12 +75,9 @@ const FIX_TEXT := {
 	&"cut_ridge": "cut the ridge with the Sculpt tool",
 	&"draw_from_top": "draw the rest from the top of the rise",
 	&"reroute": "route the line around the hill",
-	&"re_fit": "re-fit the water",
-	&"lower_ground": "lower the banks",
 	&"draw_longer": "draw a longer line",
 	&"shallower": "pick a shallower depth",
 	&"paint_pond": "paint a pond",
-	&"erase_water": "erase a river you do not need",
 }
 
 
@@ -145,14 +130,6 @@ static func plan_hints(
 				)
 			)
 	return out
-
-
-## True when `hints` holds a kind worth a toast.
-static func worth_saying(hints: Array) -> bool:
-	for hint: Dictionary in hints:
-		if SAID.has(hint.kind):
-			return true
-	return false
 
 
 ## The toast for `hints`: the first hint worth saying, its sentence and the fixes as text

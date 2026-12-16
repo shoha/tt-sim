@@ -53,10 +53,11 @@ const FALLS_SHADER := preload("res://shaders/waterfall.gdshader")
 ## never paints over the curtain, below the grid (GridOverlay.RENDER_PRIORITY) and the
 ## submerged-token marker (SubmergedMarker.RENDER_PRIORITY), which draw over it.
 const FALLS_RENDER_PRIORITY := 1
-## The warm-up's falls map (warmup_falls_document): a tier one tier high across the map, its
-## face from WARMUP_TIER_FACE_FROM_Z to WARMUP_TIER_FACE_TO_Z, and a waist river down it.
-const WARMUP_TIER_FACE_FROM_Z := -0.7
-const WARMUP_TIER_FACE_TO_Z := 0.7
+## The warm-up maps' channel (warmup_document, warmup_falls_document): its half-width, how deep
+## it is cut into the ground, and how far its water stands below the ground beside it.
+const WARMUP_CHANNEL_HALF_M := 1.5
+const WARMUP_CHANNEL_DEPTH_M := 1.0
+const WARMUP_FREEBOARD_M := 0.2
 
 static var _fall_material: ShaderMaterial = null
 ## _keep_carrier_shader()'s material.
@@ -106,57 +107,55 @@ static func create(
 	return water
 
 
-## The graphics warm-up's water map: 20 x 20 cells, flat, with a straight channel carved to
-## -1 m along X (|x| <= 10 m, |z| <= 1.5 m) and a waist-deep river in it.
+## The graphics warm-up's water map: 20 x 20 cells, flat, with a straight channel carved
+## WARMUP_CHANNEL_DEPTH_M deep along X (|x| <= 10 m, |z| <= WARMUP_CHANNEL_HALF_M) and a
+## waist-deep river in it.
 static func warmup_document() -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "", "", 0)
 	var heights := doc.heights.duplicate()
 	for z in doc.samples_z():
 		for x in doc.samples_x():
 			var p := doc.sample_to_world(Vector2(x, z))
-			if absf(p.x) <= 10.0 and absf(p.y) <= 1.5:
-				heights[doc.sample_index(x, z)] = -1.0
+			if absf(p.x) <= 10.0 and absf(p.y) <= WARMUP_CHANNEL_HALF_M:
+				heights[doc.sample_index(x, z)] = -WARMUP_CHANNEL_DEPTH_M
 	doc.heights = heights
 	var line := PackedVector2Array([Vector2(-10, 0), Vector2(0, 0), Vector2(10, 0)])
 	var widths := PackedFloat32Array([1.5, 1.5, 1.5])
-	doc.water_bodies.append(WaterBody.river(1, line, widths, WaterBody.Depth.WAIST, -0.2))
+	var level := -WARMUP_FREEBOARD_M
+	doc.water_bodies.append(WaterBody.river(1, line, widths, WaterBody.Depth.WAIST, level))
 	return doc
 
 
-## The graphics warm-up's falls map: 20 x 20 cells, a tier one tier high over the far half
-## (z below WARMUP_TIER_FACE_FROM_Z; the face runs to WARMUP_TIER_FACE_TO_Z, steeper than
-## WaterFalls.FALL_FACE_SLOPE), and a waist river planned and carved down it along Z as the
-## Water tool carves one (WaterEdit.plan_river, WaterCarve.river_goals): one fall at the brink,
-## so WaterMeshBuilder.build() makes a curtain, a ring and mist with the real vertex layout.
+## The graphics warm-up's falls map: 20 x 20 cells, the ground one tier high over the far half
+## (z < 0) and one tier low over the near half, so the face between the two sample rows at the
+## brink stands far steeper than WaterFalls.FALL_FACE_SLOPE, with a channel cut along Z
+## (|x| <= WARMUP_CHANNEL_HALF_M) and two waist reaches in it joined at the brink, each at its
+## ground's channel level: one fall, so WaterMeshBuilder.build() makes a curtain, a ring and mist
+## with the real vertex layout. Built by hand: the warm-up needs only a fall's mesh, not a planner.
 static func warmup_falls_document() -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "", "", 0)
+	var high := doc.tier_height_m
 	var heights := doc.heights.duplicate()
-	var run := WARMUP_TIER_FACE_TO_Z - WARMUP_TIER_FACE_FROM_Z
+	var brink_z := 0.0
 	for z in doc.samples_z():
 		for x in doc.samples_x():
 			var p := doc.sample_to_world(Vector2(x, z))
-			var down := clampf((p.y - WARMUP_TIER_FACE_FROM_Z) / run, 0.0, 1.0)
-			heights[doc.sample_index(x, z)] = doc.tier_height_m * (1.0 - down)
+			var ground := high if p.y < 0.0 else -high
+			if p.y < 0.0:
+				brink_z = p.y
+			if absf(p.x) <= WARMUP_CHANNEL_HALF_M:
+				ground -= WARMUP_CHANNEL_DEPTH_M
+			heights[doc.sample_index(x, z)] = ground
 	doc.heights = heights
-	var start := doc.heights.duplicate()
-	var bodies := WaterEdit.plan_river(
-		doc,
-		PackedVector2Array([Vector2(0, -10), Vector2(0, 10)]),
-		PackedFloat32Array([1.0, 1.0]),
-		WaterBody.Depth.WAIST
-	)
-	var goals := WaterCarve.river_goals(doc, bodies, start)
-	var rect: Rect2i = goals.rect
-	var values: PackedFloat32Array = goals.goals
-	var carved := doc.heights.duplicate()
-	for j in rect.size.y:
-		for i in rect.size.x:
-			var goal := values[j * rect.size.x + i]
-			var at := (rect.position.y + j) * doc.samples_x() + rect.position.x + i
-			if not is_inf(goal):
-				carved[at] = minf(carved[at], goal)
-	doc.heights = carved
-	doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
+	var lip := Vector2(0, brink_z)
+	var widths := PackedFloat32Array([1.0, 1.0])
+	var upper := PackedVector2Array([Vector2(0, -10), lip])
+	var lower := PackedVector2Array([lip, Vector2(0, 10)])
+	var bodies: Array[WaterBody] = [
+		WaterBody.river(1, upper, widths, WaterBody.Depth.WAIST, high - WARMUP_FREEBOARD_M),
+		WaterBody.river(2, lower, widths, WaterBody.Depth.WAIST, -high - WARMUP_FREEBOARD_M),
+	]
+	doc.water_bodies = bodies
 	return doc
 
 

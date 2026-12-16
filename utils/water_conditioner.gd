@@ -1,15 +1,12 @@
 class_name WaterConditioner
 extends RefCounted
 
-## The level conditioner of the water-conditioning spike (card painter-water-condition-spike):
-## pure static functions that turn a drawn level profile into a legal one, so that every renderer
-## and the WaterField see a profile that never climbs, has no tiny kinks and steps only by
-## whole falls. WaterEdit.plan_river calls condition_ranges() at plan time, once, on the
-## authoring peer (the result is stored in the document's WaterBody list; peers never re-run it),
-## and WaterEdit.refit_document() the tree solver over a stored document. The course half is
-## WaterCourseFit, the ports half WaterPorts, the findings of the spike docs/systems/water_field.md
-## "Conditioning" and the research docs/research/2026-11-20-water-research/03 and 04 in the
-## suite root.
+## The level conditioner: pure static functions that turn a drawn level profile into a legal one,
+## a profile that never climbs, has no tiny kinks and steps only by whole falls. climbs() is the
+## test the painted field runs on every stored stroke (WaterFieldStroke.climb_events, loaded by
+## path); WaterEdit.plan_river, the document river planner the tests build their rivers with,
+## calls condition_ranges() and monotone_parts(). The course half is WaterCourseFit, the ports
+## half WaterPorts; the findings are in docs/systems/water_field.md "Conditioning".
 ##
 ## Water is only ever LOWERED, never raised, so a conditioned level never stands over its banks
 ## (the bed is carved to follow it). The profile fit (fit_levels), over segments (stations or
@@ -29,10 +26,6 @@ extends RefCounted
 ## Steps of FALL_DROP_M or more are never touched: lowering only ever shrinks the step below a
 ## level and grows the one above it. fit_levels() of its own output (as targets, same caps) is the
 ## identity.
-##
-## The tree solver (solve_tree) is the same rules over a river and pond tree: each node is at
-## most its upstream neighbors (the envelope, taken upstream to downstream), then the dead band
-## swept top down; a pond's level is pinned.
 
 ## The level lattice (meters). Falls need 15 of it (WaterFalls.FALL_MIN_DROP_M is 0.75).
 const QUANTUM_M := 0.05
@@ -43,8 +36,6 @@ const DEAD_BAND_M := 0.25
 const FALL_DROP_M := WaterFalls.FALL_MIN_DROP_M
 ## A reach shorter than this merges away (a step needs room for its pool tail).
 const MIN_REACH_M := 2.0
-## A move past this is reported as an event rather than hidden (the author must feel the gesture).
-const NUDGE_CAP_M := 0.5
 ## The deepest cut into the drawn ground the conditioned levels may ask of the carve before the
 ## plan is kept as drawn and flagged (condition_ranges).
 const CUT_LIMIT_M := 1.5
@@ -109,29 +100,6 @@ static func fit_levels(
 	out.levels = level
 	out.stuck = stuck
 	return out
-
-
-## fit_levels() over a stroke's stations (`arc` and `ground` per station): the target and the cap
-## of a station are its ground minus WaterGeometry.FREEBOARD_M unless `targets` (levels the
-## author set, same size) says otherwise. {"levels" per station, ...fit_levels()}.
-static func fit_profile(
-	arc: PackedFloat32Array,
-	ground: PackedFloat32Array,
-	targets: PackedFloat32Array = PackedFloat32Array(),
-	opts: Dictionary = {}
-) -> Dictionary:
-	var n := arc.size()
-	var lengths := PackedFloat64Array()
-	var want := PackedFloat64Array()
-	var caps := PackedFloat64Array()
-	for i in n:
-		var before := arc[i - 1] if i > 0 else arc[i]
-		var after := arc[i + 1] if i < n - 1 else arc[i]
-		lengths.append((after - before) * 0.5)
-		var cap := ground[i] - WaterGeometry.FREEBOARD_M
-		caps.append(cap)
-		want.append(cap if targets.is_empty() else targets[i])
-	return fit_levels(lengths, want, caps, PackedByteArray(), opts)
 
 
 ## The planned reach `ranges` of a river course (WaterGeometry.reach_ranges: inclusive index
@@ -228,32 +196,6 @@ static func climbs(levels: PackedFloat64Array, band: float = DEAD_BAND_M) -> Arr
 	return out
 
 
-## The longest part of a stroke that does not climb: the first and last reach (inclusive) of the
-## run of consecutive reaches, none over the lowest level before it in the run by more than `band`,
-## with the greatest summed `lengths`. A run begins at the reach that broke the one before it, so
-## the crest of a rise heads the run that descends from it. Vector2i(0, -1) for no reaches.
-static func longest_descent(
-	levels: PackedFloat64Array, lengths: PackedFloat64Array, band: float = DEAD_BAND_M
-) -> Vector2i:
-	var best := Vector2i(0, -1)
-	var best_len := -1.0
-	var first := 0
-	var low := INF
-	var length := 0.0
-	for k in levels.size() + 1:
-		if k == levels.size() or levels[k] - low > band:
-			if k > first and length > best_len:
-				best = Vector2i(first, k - 1)
-				best_len = length
-			first = k
-			low = INF
-			length = 0.0
-		if k < levels.size():
-			low = minf(low, levels[k])
-			length += lengths[k]
-	return best
-
-
 ## A stroke's reach `levels` (flow order) as the parts between its troughs and crests, in order:
 ## Vector3i(first reach, last reach, direction), direction -1 for a part that runs downhill as
 ## drawn and 1 for one that climbs (to be turned round: it runs down from its crest). A move
@@ -295,72 +237,6 @@ static func monotone_parts(
 	# A stroke that ends on a rise: the climb is a part up to the end, its crest included.
 	out.append(Vector3i(first, n - 1, -1 if down else 1))
 	return out
-
-
-## The conditioned levels of a tree of nodes (rivers' reaches and ponds). `parent[i]` is node i's
-## downstream node (-1 for an outlet); a node must be at most each upstream neighbor (water does
-## not climb: an outlet is lowered to the lowest water draining into it, and a node over a pond
-## it drains into is raised to the pond's level, reported), then a node within the dead band
-## above its parent drops onto it, top down. `pinned` (nonzero) nodes never move (a pond) and keep
-## their own value bit for bit, `caps` bound a node from above (INF none). Returns {"levels",
-## "changed" (nodes whose level moved), "moved" (largest move), "over_cap" (nodes moved by more
-## than NUDGE_CAP_M), "raised" (nodes raised to a pond), "conflicts" (Array of [child, parent]
-## pinned pairs the order forbids: a pond below the pond it feeds)}.
-static func solve_tree(
-	levels: PackedFloat64Array,
-	parent: PackedInt32Array,
-	pinned: PackedByteArray,
-	caps: PackedFloat64Array = PackedFloat64Array(),
-	opts: Dictionary = {}
-) -> Dictionary:
-	var n := levels.size()
-	var q: float = opts.get("quantum", QUANTUM_M)
-	var dead: float = opts.get("dead_band", DEAD_BAND_M) - _EPS
-	var held := func(i: int) -> bool: return i < pinned.size() and pinned[i] != 0
-	var fixed := levels.duplicate()
-	for i in n:
-		if not held.call(i):
-			var cap := caps[i] if i < caps.size() else INF
-			fixed[i] = minf(_lattice(levels[i], q), _lattice(cap, q))
-	var order := _top_down(parent)
-	var conflicts: Array = []
-	var raised := 0
-	# Upstream to downstream: an outlet is at most everything above it.
-	for step in range(order.size() - 1, -1, -1):
-		var i: int = order[step]
-		var p := parent[i]
-		if p < 0 or fixed[i] >= fixed[p] - _EPS:
-			continue
-		if not held.call(p):
-			fixed[p] = fixed[i]
-		elif not held.call(i):
-			fixed[i] = fixed[p]
-			raised += 1
-		else:
-			conflicts.append([i, p])
-	# Top down: the dead band.
-	for i in order:
-		var p := parent[i]
-		if p >= 0 and not held.call(i):
-			var gap := fixed[i] - fixed[p]
-			if gap > _EPS and gap < dead:
-				fixed[i] = fixed[p]
-	var changed := 0
-	var moved := 0.0
-	var over := 0
-	for i in n:
-		var d := absf(fixed[i] - levels[i])
-		changed += 1 if d > _EPS else 0
-		moved = maxf(moved, d)
-		over += 1 if d > NUDGE_CAP_M else 0
-	return {
-		"levels": fixed,
-		"changed": changed,
-		"moved": moved,
-		"over_cap": over,
-		"raised": raised,
-		"conflicts": conflicts,
-	}
 
 
 ## `x` floored to the lattice (INF stays INF); the epsilon keeps a value already on it.
@@ -447,25 +323,3 @@ static func _merge_short(
 		# A merge changes the steps around it: blocks that could not merge may now.
 		stuck.clear()
 	return stuck.size()
-
-
-## The nodes ordered so that every node comes after its parent (outlets first).
-static func _top_down(parent: PackedInt32Array) -> PackedInt32Array:
-	var n := parent.size()
-	var depth := PackedInt32Array()
-	depth.resize(n)
-	for i in n:
-		var at := i
-		var d := 0
-		while parent[at] >= 0 and d <= n:
-			at = parent[at]
-			d += 1
-		depth[i] = d
-	var order := PackedInt32Array()
-	var keyed := []
-	for i in n:
-		keyed.append(Vector2i(depth[i], i))
-	keyed.sort()
-	for key: Vector2i in keyed:
-		order.append(key.y)
-	return order

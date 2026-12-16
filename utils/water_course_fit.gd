@@ -16,8 +16,7 @@ extends RefCounted
 ## between them (hold_cap), so the stored course NEVER strays further than the cap from the drawn
 ## polyline, whatever the stages before moved (deviation() measures it). A line the smoothing
 ## would move less than the clean tolerance is
-## returned unchanged bit for bit, so condition() of its own output is the identity in practice
-## (measured in tests/unit/test_water_conditioner.gd).
+## returned unchanged bit for bit, so condition() of its own output is the identity in practice.
 ##
 ## Cost. The cap checks (hold_cap(), max_excess(), deviation()) sample the result every few cm and
 ## ask for the nearest point of the DRAWN line, a few hundred pointer samples: measured against
@@ -485,16 +484,6 @@ static func limit_widths(
 	for i in n:
 		out[i] = maxf(out[i], floor_hw)
 	return out
-
-
-## The largest distance from a vertex of either polyline to the other.
-static func hausdorff(a: PackedVector2Array, b: PackedVector2Array) -> float:
-	var worst := 0.0
-	for p in a:
-		worst = maxf(worst, WaterGeometry.nearest_on_polyline(b, p).x)
-	for p in b:
-		worst = maxf(worst, WaterGeometry.nearest_on_polyline(a, p).x)
-	return worst
 
 
 ## Stations whose radius of curvature is under `bend` channel widths (2 x half-width).
