@@ -74,8 +74,8 @@ regenerated only by rerunning those spikes.
   installs anyway. The QA measures each defect as an area in cm2 (since 2026-12-15; before, a
   count of vertices and faces, which followed the meshes' density). The store robe has been over
   budget since before the move (DESIGN.md rule 25: 43 figure poses by count, 42 by area on the
-  scripted base; 8 since the layering fixes below, all on its own holes and on Hulking), so today's
-  build needs `--force`.
+  scripted base; 1 since the layering fixes and kept skin below: Hulking casting, show-through
+  251 cm2 at the forearm), so today's build needs `--force`.
 - The pipeline is deterministic: the export from `tools/character_pipeline/` was byte-identical to
   the installed assets on 2026-12-14 (376 files), with the MakeHuman fit recomputed into an empty cache.
 
@@ -281,11 +281,31 @@ every layered outfit fell (figure poses over budget, and cm2 summed over the pos
 | habit | 0; through 362 | 0; 169 | 0; 529 | 0; 264 |
 | capelet | 0; through 400 | 0; 206 | 1; 769 | 1; 489 |
 
-What is left of the robe: holes (skin seen past it) on Hulking and Stout, which it has alone too,
-and on Hulking the boots' flared tops showing at the side of the calf (through to 269 cm2). Two
-other ways to lift were tried and dropped: rising along the skin normal by the whole move an
+Two other ways to lift were tried and dropped: rising along the skin normal by the whole move an
 oblique boot face asks (the hem flared, pokes 6979 to 9102 under the old QA), and rising to the
 farthest boot face a ray out from the skin meets (the hem flared, no fewer figures over).
+
+**Skin kept past openings (2026-12-15).** What was left of the robe was mostly holes: skin hidden
+under it that a view reaches past the hem or into a wide sleeve (Hulking's forearms and calves).
+The converter hides a face when 16 views out of it are blocked; the QA's 24 views fall between
+those, and its poses are the runtime's. The runtime now keeps two rings of skin drawn past what is
+enclosed (`DriverSliceFigure.ENCLOSED_KEEP_RINGS_SKIN`). One ring was rejected on 2026-12-13 for
+pokes that rose, measured by the old QA; now nothing rises. The show-through test had the rim
+fault the poke test had (normals over a boot's lining as well), fixed the same way: the boots'
+show-through at Hulking's robe hem halved (38 places to 19).
+
+| Outfit | Scripted base, before | After | Edited base file, before | After |
+|---|---|---|---|---|
+| robe | 8 over; hole 1301, through 1877 | 1; 16, 1175 | 18; 2109, 2737 | 5; 11, 2183 |
+| viking | 0; hole 73, through 422 | 0; 4, 510 | 0; 35, 763 | 0; 0, 864 |
+| authored, habit, capelet | holes 108, 77, 77 | 0, 0, 0 | 71, 120, 120 | 1, 8, 8 |
+
+The viking's show-through rises because the corrected test now finds the pants in front of the
+tunic's hem when the legs spread (Toy, Stout); in the preview a small spot shows on Stout's thigh,
+which the old test missed. What is over the budget now is all Hulking's (and one Stout pose's on
+the base file): skin through the robe's sleeve at the forearm, which shows in the preview and is
+there with no kept rings too, and the boots' flared tops at the calf; and Hulking's capelet
+punching on the base file.
 
 ## Verification
 
@@ -319,4 +339,4 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   base in seconds, garments refitted in the background); the watcher no longer refuses start data
   made on another base, and refits it instead. Stand-in bases; weights and QA independent of
   density. Garments over garments: two QA faults at a boot's rim, and the converter's lift measured
-  as drawn.
+  as drawn. Two rings of skin kept drawn past openings (holes nearly gone).
