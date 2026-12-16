@@ -199,7 +199,7 @@ godot --headless --import --path .                                              
   `net` (`.gutconfig_net.json`: NetworkManager, streaming, lobby, sync, version gate) and `ui` (`.gutconfig_ui.json`: menus, panes, cards, dialogs). Commands: `CLAUDE.md` "Godot CLI"
 - Add a new test script to every subset it belongs to; `test_gut_subsets.gd` fails when a subset lists a missing script
 - **A GUT run never touches the real user's data**: `Paths` points every per-user store at `user://_test_roots/gut_<pid>/` and `tests/gut_post_run.gd` deletes it; a new config must name both run hooks. `docs/TESTING.md`
-- **Painter state is reset between scripts** by `tests/gut_pre_run.gd`; a test that needs Painted sets it itself, and new painter process-wide state goes into `PainterStateReset`. `docs/TESTING.md`
+- **Painter state is reset between scripts** by `tests/gut_pre_run.gd`; a test that needs Painted sets it itself, and new painter process-wide state goes into `PainterStateReset`. A test restores every static it changes; a script that leaves a watched switch (`PainterStateReset.switches`) changed fails the run, named. `docs/TESTING.md`
 - **Run the import step** after a fresh clone, new `class_name` scripts, or any batch of renames or deletions: a stale `.godot/` cache gives spurious `Unrecognized UID` or `Cannot load shader/script` errors (delete `.godot/` if they persist)
 
 ### Headless testing cannot verify real rendering output

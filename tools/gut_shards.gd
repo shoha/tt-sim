@@ -381,6 +381,10 @@ func _report(shards: Array, wall_s: float) -> bool:
 		for dropped_line in dropped:
 			failures.append("not run (GUT ignored the script): " + dropped_line)
 		passed = passed and dropped.is_empty()
+		# A script that left a watched switch changed fails its shard through the post-run hook's
+		# exit code; its guard lines name the script and the switch.
+		for leak_line in guard_lines(str(shard.log)):
+			failures.append(leak_line)
 		ok = ok and passed
 		var line := (
 			"shard %d: %d scripts, %d tests, %d failing, %d pending, %.1f s, exit %d"
@@ -480,6 +484,21 @@ static func ignored_scripts(log_path: String) -> PackedStringArray:
 	for line in FileAccess.get_file_as_string(log_path).split("\n"):
 		if "Ignoring script" in line:
 			out.append(line.strip_edges())
+	return out
+
+
+## The "[state guard]" lines of a shard's GUT log (tests/gut_pre_run.gd prints one per switch a
+## script left changed), each once; empty when the log is missing or has none.
+static func guard_lines(log_path: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not FileAccess.file_exists(log_path):
+		return out
+	for line in FileAccess.get_file_as_string(log_path).split("\n"):
+		var at := line.find("[state guard]")
+		if at >= 0:
+			var trimmed := line.substr(at).strip_edges()
+			if not out.has(trimmed):
+				out.append(trimmed)
 	return out
 
 
