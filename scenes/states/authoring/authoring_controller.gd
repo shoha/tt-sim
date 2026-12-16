@@ -61,7 +61,8 @@ var map_root: Node3D = null
 var scatter: AuthoredScatter = null
 var props: AuthoredScatter = null
 var panel: AuthoringPanel = null
-## The first-strokes card (AuthoringWelcome): shown once per user, until their first edit.
+## The first-strokes card (AuthoringWelcome): shown once per user, until their first edit; on an
+## older map with fixed ground and water it is that map's note, on every open.
 var welcome: AuthoringWelcome = null
 ## The biome the author last picked (the Biome tool's paint), or "".
 var selected_biome: String = ""
@@ -364,7 +365,8 @@ func _open_async(
 	BootTrace.mark("open: sheet dropped")
 	if _designer_config.is_empty():
 		saving.start_autosave()
-		welcome.show_once()
+		# An older map's note shows on every open; the first-strokes card once per user.
+		welcome.show_for(editor != null and editor.terra.fixed_reason() != "")
 	set_process(true)
 	if not _designer_config.is_empty() and designer == null:
 		designer = OnDemand.attach_biome_designer(self, _game_map, _designer_config)

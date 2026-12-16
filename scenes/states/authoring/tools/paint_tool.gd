@@ -3,8 +3,9 @@ extends ToolDescriptor
 
 ## The Paint tool: lays a palette surface (a path, a yard, bare rock) on the document's own
 ## ground (PaintBrush; SurfaceStroke on the surface weights). Its pane is AuthoringPanel's
-## surface swatches. A dressed Blender map's ground is the GLB's, so there
-## the tool is disabled with a tooltip saying why; while every paint slot holds paint, the
+## surface swatches. A dressed Blender map's ground is the GLB's, and an older map's is fixed
+## (TerraEditor.fixed_reason), so there the tool and its Path tab are disabled with a tooltip
+## saying why; while every paint slot holds paint, the
 ## tiles of the other surfaces are disabled (AuthoringController.refresh_paint_limits).
 
 const ID := &"paint"
@@ -37,6 +38,7 @@ func _init() -> void:
 		},
 	]
 	unavailable_tooltip = UNAVAILABLE_TOOLTIP
+	edits_ground = true
 
 
 ## The tool's mode on `brush`.
@@ -50,7 +52,7 @@ func can_select(controller: AuthoringController) -> bool:
 
 
 func works_on(editor: AuthoringEditor) -> bool:
-	return editor.can_paint()
+	return editor.can_paint() and ground_editable(editor)
 
 
 ## Armed once a surface is picked (the pane preselects one).

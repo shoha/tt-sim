@@ -47,6 +47,8 @@ const DISC_WORD_H := 20.0
 const DISC_RIM := 1.5
 const DISC_SHADOW_DROP := 2.0
 const DISC_SHADOW_ALPHA := 0.24
+## The rim's share of its alpha on a disabled item's hollow disc.
+const DISABLED_RIM_ALPHA := 0.6
 
 ## Show each item's tooltip text as a caption under its icon.
 @export var show_labels: bool = false
@@ -335,7 +337,8 @@ func _paint_word(id: StringName) -> void:
 		var on := id == selected or _held_active.has(id)
 		# A disc's word stays ink (the pick is the disc, not the word's box).
 		var picked := &"RailLabelPicked" if discs else &"RailLabelActive"
-		word.theme_type_variation = picked if on else &"RailLabel"
+		var rest := &"CaptionStrong" if _is_off(id) else &"RailLabel"
+		word.theme_type_variation = picked if on else rest
 
 
 func deselect() -> void:
@@ -350,6 +353,31 @@ func set_badge(id: StringName, on: bool) -> void:
 func set_enabled(id: StringName, on: bool) -> void:
 	if _buttons.has(id):
 		_buttons[id].disabled = not on
+		_paint_off(id, not on)
+		queue_redraw()
+
+
+## A disabled item reads as not available, not merely not picked: its word and glyph take the
+## leaf's soft text (TEXT_SOFT: PEBBLE_SOFT on the parchment, 6.2:1, above C6's 4.5:1 for words;
+## the word through CaptionStrong, RailLabel's face and size in that ink, the glyph through the
+## rail glyph variations' icon_disabled_color), and its key chip is hidden, since the key does
+## nothing while the item is disabled. The hollow disc is _draw_rest_discs'.
+func _paint_off(id: StringName, off: bool) -> void:
+	var item := _items[id] as Control
+	var chip := item.get_node_or_null(^"ItemKey") as KeyChip
+	if chip != null:
+		chip.visible = not off
+	_paint_word(id)
+
+
+## Whether item `id` is disabled (its word goes soft in _paint_word).
+func _is_off(id: StringName) -> bool:
+	return _buttons.has(id) and (_buttons[id] as Button).disabled
+
+
+## Whether item `id` is enabled (set_enabled); false for an unknown id.
+func is_enabled(id: StringName) -> bool:
+	return _buttons.has(id) and not _buttons[id].disabled
 
 
 ## Tint an item as active without selecting it (footer toggles, the Events item while a brush
@@ -577,6 +605,14 @@ func _draw_rest_discs() -> void:
 		if not item.visible or id == selected or _held_active.has(id):
 			continue
 		var center := _chip_of(item).get_center()
+		if (_buttons[id] as Button).disabled:
+			# A tool the open map cannot take is hollow: no paper and no shadow, only a faint rim
+			# (UI_TASTE.md C6 exempts an inactive control's outline from 3:1), its glyph and word
+			# still legible, so it reads as there but not live.
+			var faint := rim
+			faint.a *= DISABLED_RIM_ALPHA
+			draw_arc(center, radius - DISC_RIM * 0.5, 0.0, TAU, 64, faint, DISC_RIM, true)
+			continue
 		draw_circle(center + Vector2(0.0, DISC_SHADOW_DROP), radius, shadow, true, -1.0, true)
 		draw_circle(center, radius, paper, true, -1.0, true)
 		draw_arc(center, radius - DISC_RIM * 0.5, 0.0, TAU, 64, rim, DISC_RIM, true)

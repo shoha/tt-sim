@@ -4,8 +4,10 @@ extends ToolDescriptor
 ## The Water tool: rivers drawn the way they flow and ponds painted as areas, carved into the
 ## document's own ground, and Ctrl to erase (WaterBrush does the gestures, WaterEditor the
 ## carve). Its pane is WaterToolPane, which AuthoringPanel builds and
-## relays. On a dressed Blender map it only erases water painted over it, and with none to
-## erase it is disabled (AuthoringPanel.set_water_available).
+## relays. On a dressed Blender map, whose ground is the GLB's, and on an older map whose ground
+## and water are fixed (TerraEditor.fixed_reason), River and Pond are disabled with a tooltip
+## saying why (AuthoringPanel.set_water_available), as the other ground tools are; the hub stays
+## open for its Crossing tab while the map has water to cross.
 
 const ID := &"water"
 const LABEL := "Water"
@@ -44,6 +46,7 @@ func _init() -> void:
 		},
 	]
 	unavailable_tooltip = UNAVAILABLE_TOOLTIP
+	edits_ground = true
 	help = [
 		["Left Drag (Water)", "River: draw it the way it flows. Pond: paint its area"],
 		[
@@ -62,13 +65,13 @@ static func of(brush: BrushTool) -> WaterBrush:
 	return brush.mode_for(ToolRegistry.find(ID)) as WaterBrush
 
 
-## Where water can be carved, or the document has water to erase.
+## Where water can be carved (the map's ground is the document's).
 func can_select(controller: AuthoringController) -> bool:
-	return has_water_work(controller)
+	return controller.editor != null and works_on(controller.editor)
 
 
 func works_on(editor: AuthoringEditor) -> bool:
-	return has_water_work_on(editor)
+	return editor.water.can_carve() and ground_editable(editor)
 
 
 ## The falls material and the flow carrier's build now, so the first waterfall drawn and the
@@ -79,20 +82,24 @@ func prepare(_controller: AuthoringController) -> void:
 	AuthoredWater.warm_flow_carrier()
 
 
-## Fully enabled where water can be carved; erase-only on a dressed map with water painted
-## over it; otherwise disabled.
+## The rail item is enabled while the hub has a tab that works: River and Pond where water can be
+## carved, Crossing where there is water to cross (the Bridge tool). Where water cannot be
+## carved, River and Pond are disabled with the map's reason, so on a map that already has water
+## the hub opens on Crossing; with no tab working the item is disabled with that reason.
 func refresh(controller: AuthoringController) -> void:
+	var editor := controller.editor
 	controller.panel.set_water_available(
-		controller.editor.water.can_carve(), not controller.document.water_bodies.is_empty()
+		works_on(editor), has_water_work_on(editor), unavailable_reason(editor)
 	)
 
 
-## True when the open map can be given water (its ground is the document's) or already has
-## some in its document. The Bridge tool works on the same maps.
+## True when the open map can be given water (the Water tool works on it) or already has some
+## in its document: the maps the Bridge tool works on.
 static func has_water_work(controller: AuthoringController) -> bool:
 	return controller.editor != null and has_water_work_on(controller.editor)
 
 
 ## has_water_work() of the map `editor` edits.
 static func has_water_work_on(editor: AuthoringEditor) -> bool:
-	return editor.water.can_carve() or not editor.document.water_bodies.is_empty()
+	var carves := editor.water.can_carve() and ground_editable(editor)
+	return carves or not editor.document.water_bodies.is_empty()

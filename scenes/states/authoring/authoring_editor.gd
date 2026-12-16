@@ -36,9 +36,10 @@ extends RefCounted
 ## Terrain primitives (docs/systems/terraform.md "The editor"): on a map with a terrain section the
 ## ground tools' entry points (begin_height_stroke, height_dab, begin_surface_stroke, stroke_dab,
 ## flush, end_stroke, cancel_stroke; the water and wall hooks are TerraEditor's carve_river,
-## paint_pond_begin, erase_water_begin and begin_wall_edit) ask terra.refusal() first (the core
-## off: refused, naming the switch) and, while `terra` (TerraEditor) is active(), route to its ops;
-## a map without a section takes today's routes untouched.
+## paint_pond_begin, erase_water_begin and begin_wall_edit) ask terra.refusal() first and, while
+## `terra` (TerraEditor) is active(), route to its ops. A map without a section, and a section map
+## whose core is off or not built, is refused there (its ground and water only draw and play), so
+## no press reaches the document-editing branches below.
 
 ## Emitted after every change to the map (strokes, props, undo, redo), for dirty tracking.
 signal edited
@@ -599,8 +600,7 @@ func height_dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> vo
 ## why a ground tool refuses any press on this map.
 
 
-## Sets terra.last_refusal to terra.refusal() (the switch off on a primitives map): true when a
-## press may go on.
+## Sets terra.last_refusal to terra.refusal(): true when a press may go on.
 func _terra_allows() -> bool:
 	return terra.allows()
 

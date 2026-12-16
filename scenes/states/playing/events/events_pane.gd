@@ -347,8 +347,9 @@ func set_notice(text: String) -> void:
 
 
 ## Enables the Presets and Brushes tiles in `available` (tool id -> true) and disables the
-## rest, with the tool's unavailable tooltip saying why.
-func set_available(available: Dictionary) -> void:
+## rest, with the reason in `reasons` (tool id -> text), else the tool's unavailable tooltip,
+## saying why.
+func set_available(available: Dictionary, reasons: Dictionary = {}) -> void:
 	var listed: Array[ToolDescriptor] = EventPresets.all().duplicate()
 	listed.append_array(ToolRegistry.tools(ToolDescriptor.PLAY))
 	for tool in listed:
@@ -361,7 +362,9 @@ func set_available(available: Dictionary) -> void:
 		# Keyboard focus lands on tiles that can act only (focus_first; the ring is the theme's
 		# ink focus ring with its cream gap, over 3:1 on the card's paper).
 		tile.focus_mode = FOCUS_ALL if on else FOCUS_NONE
-		var why := tool.unavailable_tooltip if tool.unavailable_tooltip != "" else tool.summary
+		var why := String(reasons.get(tool.id, tool.unavailable_tooltip))
+		if why == "":
+			why = tool.summary
 		# Through the row, so a refit (the drawer opening) keeps it.
 		field.tiles.set_tile_tooltip(tool.id, tool.summary if on else why)
 	# Only while the map takes events at all (Topple is open): otherwise the notice says why.

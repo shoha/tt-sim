@@ -75,6 +75,15 @@ const BIG_LINE := "Over %d ft a side: it plays the same, but builds, opens and s
 const TOO_BIG := "%s %d ft is more than a map can hold: a side is %d ft at most. Set %d or less."
 const TOO_SMALL := "%s %d ft is less than a square: a side must be at least %d ft."
 const SEED_ERROR := "A seed is a whole number. Type one, or clear it for a fresh one."
+## Why Generate is refused where the terrain core cannot run (its native library is missing or of
+## another version, or a developer switched the core off): a new map's ground is made of it.
+const NO_CORE := (
+	"New maps need the terrain core, and its native library is not built here."
+	+ " Saved maps still open and play."
+)
+## The terrain core's script, loaded by path when asked (as NewMapBuild does), so the title's
+## start-up scripts do not take in the core.
+const TERRA_CORE := "res://utils/terraform/terra_core.gd"
 const CUSTOM_DEFAULT := Vector2i(150, 100)
 const SIZE_TILE := Vector2(64, 40)
 ## Minus and plus beside a side in feet: 40 px targets (S6).
@@ -499,8 +508,11 @@ func chosen_size() -> Vector2i:
 	return Vector2i(feet, feet)
 
 
-## Why Generate cannot run with what Advanced holds, in one sentence, or "".
+## Why Generate cannot run, in one sentence, or "": the terrain core cannot run here (NO_CORE),
+## or what Advanced holds.
 func refusal() -> String:
+	if not core_ready():
+		return NO_CORE
 	if parse_seed(seed_edit.text) < -1:
 		return SEED_ERROR
 	var chosen := chosen_size()
@@ -508,6 +520,13 @@ func refusal() -> String:
 		return ""
 	var width := side_refusal("Width", chosen.x)
 	return width if width != "" else side_refusal("Depth", chosen.y)
+
+
+## True when the terrain core can make a new map's ground: its switch is on and its native
+## library is built at this version (TerraCore.enabled, native_available).
+static func core_ready() -> bool:
+	var core: GDScript = load(TERRA_CORE)
+	return bool(core.call("enabled")) and bool(core.call("native_available"))
 
 
 ## The refusal of one side `feet` long, named `what`, or "" when a map can have it. Pure.

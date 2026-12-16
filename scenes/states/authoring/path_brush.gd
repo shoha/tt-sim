@@ -11,9 +11,10 @@ extends BrushMode
 ## path primitive (TerraPaint.add_path: kind 6, `width` and the surface, one history entry): its
 ## landing benches and grades the ground, steps where it climbs, a ford where it meets water, and
 ## lays the surface as a coat. Ctrl at the press erases instead: every path the line touches is
-## removed (TerraPaint.erase_paths). With the core off, the release paints the surface along the
-## line as one Paint stroke (capsules of half the width plus a soft edge; Ctrl erases paint), the
-## path the Paint tool would lay by hand, with no grading.
+## removed (TerraPaint.erase_paths). Where the ground cannot be edited (TerraEditor.refusal: a map
+## without a terrain section, or the core off) the press is refused with that reason. lay()'s other
+## branch paints the surface along the line as one Paint stroke (capsules of half the width plus a
+## soft edge; Ctrl erases paint), with no grading; no tool press reaches it.
 ##
 ## The surface is the Paint tab's pick (PaintBrush.surface: the map's biome path surface until the
 ## author picks another), so the two tabs paint one thing. The width is the pane's (PathToolPane)
@@ -98,11 +99,12 @@ func press(brush: BrushTool) -> bool:
 	if _surface == "" and not brush.press_ctrl:
 		brush.refused.emit("Path: pick a surface in the Paint tab first")
 		return false
-	if not brush.press_ctrl:
-		var reason := brush.editor.terra.paint_refusal(_surface)
-		if reason != "":
-			brush.refused.emit(reason)
-			return false
+	var reason := brush.editor.terra.refusal()
+	if reason == "" and not brush.press_ctrl:
+		reason = brush.editor.terra.paint_refusal(_surface)
+	if reason != "":
+		brush.refused.emit(reason)
+		return false
 	gesture.begin(brush.hit)
 	return false
 

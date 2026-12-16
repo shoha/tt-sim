@@ -76,8 +76,12 @@ func show_tool_pane(id: StringName) -> void:
 	_panel._stack.show_pane(id)
 
 
-## Picks rail tool `rail_id` as its key does (AuthoringPanel.pick_rail_tool).
+## Picks rail tool `rail_id` as its key does (AuthoringPanel.pick_rail_tool). A disabled rail
+## item's key does what a press on it does: nothing (the open map cannot take the tool, and its
+## tooltip says why).
 func pick_rail_tool(rail_id: StringName) -> void:
+	if not _panel.is_tool_available(rail_id):
+		return
 	var active := _panel.get_active_tool()
 	var again := active != &"" and ToolRegistry.hub_of(active) == rail_id
 	if _panel.is_open and _panel._rail != null and _panel._rail.has_item(rail_id):

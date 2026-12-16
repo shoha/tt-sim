@@ -42,6 +42,10 @@ func before_each() -> void:
 	_plays = {}
 
 
+func after_each() -> void:
+	TerraCore.switch_override = null
+
+
 ## The library grid carries no ScrollFade: its mask is clip_children, and the cards' picture
 ## wells clip their pictures the same way, which draws every picture blank inside the mask (seen
 ## in real renders; a headless run cannot show it).
@@ -102,6 +106,8 @@ func test_two_columns_hold_the_tools_the_grid_the_card_and_the_panel() -> void:
 ## the whole width. New map has a map card's anatomy: a two-tone paper face with one ink glyph,
 ## its name line, and Generate and Import... in its caption band.
 func test_an_empty_library_is_the_new_map_card_alone() -> void:
+	# The card as it is where the terrain core runs (no NO_CORE note under it).
+	TerraCore.switch_override = true
 	_levels = []
 	var title := _title()
 	watch_signals(title)

@@ -37,7 +37,7 @@ extends DrawerContainer
 ## (set_sculpt_available, set_paint_available).
 ##
 ## Water (P4-4): the River and Pond tabs, then Ankle / Waist / Deep tiles with a hint line and
-## the Width row; on a dressed Blender map it only erases water painted over it
+## the Width row; disabled, with a tooltip saying why, on a dressed Blender map
 ## (set_water_available). Bridge (P4b-2) is Water's Crossing tab, its own tool and pane
 ## (set_bridge_available).
 ##
@@ -119,7 +119,6 @@ const PAINT_TOOLTIP := PaintTool.LABEL
 const PAINT_UNAVAILABLE_TOOLTIP := PaintTool.UNAVAILABLE_TOOLTIP
 const WATER_TOOLTIP := WaterTool.LABEL
 const WATER_UNAVAILABLE_TOOLTIP := WaterTool.UNAVAILABLE_TOOLTIP
-const WATER_ERASE_ONLY_TOOLTIP := WaterToolPane.ERASE_ONLY_HINT
 const BRIDGE_TOOLTIP := BridgeTool.LABEL
 const BRIDGE_UNAVAILABLE_TOOLTIP := BridgeTool.UNAVAILABLE_TOOLTIP
 ## Paint groups in pane order: palette surface role and caption. The ground leads (the map biome's
@@ -360,15 +359,15 @@ func is_tool_pane_built(id: StringName) -> bool:
 	return _stack.is_built(id)
 
 
-## Enables a tool's rail item with its tooltip, or disables it with the descriptor's
-## unavailable_tooltip saying why.
-func set_tool_available(id: StringName, available: bool) -> void:
+## Enables a tool's rail item with its tooltip, or disables it with `why` (else the descriptor's
+## unavailable_tooltip) saying why. A disabled rail item's key picks nothing (is_tool_available).
+func set_tool_available(id: StringName, available: bool, why: String = "") -> void:
 	var tool := ToolRegistry.find(id)
 	if tool == null:
 		return
 	if tool.on_rail:
 		set_rail_item_enabled(id, available)
-		set_rail_item_tooltip(id, tool.rail_tip_for(available))
+		set_rail_item_tooltip(id, tool.rail_tip_for(available, why))
 		return
 	# A tab of a hub (Bridge, Wall, Structure, Village, Thin / Clear): its tab, with the reason.
 	var strip: SegmentedTabs = _hubs.tabs.get(tool.hub)
@@ -376,8 +375,13 @@ func set_tool_available(id: StringName, available: bool) -> void:
 	if strip != null and tab_id != &"":
 		var tip := String(_hubs.tab_of(tool.hub, tab_id)["tip"])
 		strip.set_tab_enabled(
-			tab_id, available, tip if available else tool.unavailable_tooltip
+			tab_id, available, tip if available else tool.rail_tip_for(false, why)
 		)
+
+
+## Whether rail tool `id`'s item is enabled (set_tool_available); true for an id not on the rail.
+func is_tool_available(id: StringName) -> bool:
+	return _rail == null or not _rail.has_item(id) or _rail.is_enabled(id)
 
 
 ## Shows the Water tool's exact width (meters, the full channel) and flow, without signals.
@@ -385,13 +389,19 @@ func set_water_values(width: float, speed: float) -> void:
 	water_pane.set_values(width, speed)
 
 
-## Enables the Water tool: fully where water can be carved; where it cannot (a dressed
-## Blender map) only when the map already has water to erase, with the River and Pond tiles
-## disabled and the tooltips and hint saying why; otherwise disabled with a tooltip.
-func set_water_available(carves: bool, has_water: bool) -> void:
-	set_tool_available(TOOL_WATER, carves or has_water)
-	if not carves and has_water:
-		set_rail_item_tooltip(TOOL_WATER, WATER_ERASE_ONLY_TOOLTIP)
+## Enables the Water hub while one of its tabs works: River and Pond where water can be carved
+## (`carves`), Crossing where there is water to cross (`crosses`). Where water cannot be carved
+## (a dressed Blender map, an older map with fixed ground) River and Pond are disabled with `why`,
+## so the hub opens on Crossing; with neither the rail item is disabled with `why`.
+func set_water_available(carves: bool, crosses: bool, why: String = "") -> void:
+	set_tool_available(TOOL_WATER, carves or crosses, why)
+	var strip: SegmentedTabs = _hubs.tabs.get(TOOL_WATER)
+	if strip != null:
+		var reason := why if why != "" else WATER_UNAVAILABLE_TOOLTIP
+		for tab in ToolRegistry.find(TOOL_WATER).tabs:
+			if StringName(tab["tool"]) == TOOL_WATER:
+				var tab_id := StringName(tab["id"])
+				strip.set_tab_enabled(tab_id, carves, String(tab["tip"]) if carves else reason)
 	water_pane.set_carves(carves)
 
 
@@ -618,7 +628,8 @@ func show_tool_pane(id: StringName) -> void:
 
 ## Picks rail tool `rail_id` as its key does: the rail item is selected (while the card is open),
 ## the pane shows, and a hub opens on its last tab, or on the next one when this tool is the one
-## already out (the key pressed again steps through Build's Walls, Buildings, Villages).
+## already out (the key pressed again steps through Build's Walls, Buildings, Villages). A
+## disabled rail item's key does nothing, as a press on it does.
 func pick_rail_tool(rail_id: StringName) -> void:
 	_hubs.pick_rail_tool(rail_id)
 
