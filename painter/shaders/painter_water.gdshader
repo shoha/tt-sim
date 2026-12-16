@@ -90,6 +90,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled, ambient_
  */
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://shaders/skirt_fade.gdshaderinc"
 #include "res://shaders/wind_global.gdshaderinc"
 
@@ -1944,7 +1945,18 @@ void light() {
 #else
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
-		DIFFUSE_LIGHT += mix(f_lit, f_shd, cast);
+		vec3 wc = mix(f_lit, f_shd, cast);
+		// A light pool on water (light_pool.gdshaderinc): no steps, a faint sheen of the pool's
+		// middle tone growing toward its source, and small sparse glints of its core's gold.
+		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
+		if (lp.a > 0.0) {
+			float wl = lp_luma(wc);
+			vec3 sheen = lp_mid_hue(lp.rgb, wc) * max(wl * 1.6, LP_L.x * 0.8);
+			wc = mix(wc, sheen, smoothstep(0.2, 0.8, lp.a) * 0.5);
+			vec3 glint = lp_core_hue(lp.rgb) * max(LP_L.z, wl * 2.5);
+			wc = mix(wc, glint, lp_glints(world_pos.xz, lp.a, TIME));
+		}
+		DIFFUSE_LIGHT += wc;
 	}
 #endif
 }

@@ -27,7 +27,9 @@ extends RefCounted
 ## to 0 down to the horizon (every plane in the shade tone), the shadows fade out, the key changes
 ## side in one step while nothing shows it, and the moon's lit planes and shadows fade in
 ## (key_lit(), key_rotation(), key_shadow()). The tones follow the true sun's elevation throughout
-## (the sheets' optional dusk and blue keyframes).
+## (the sheets' optional dusk and blue keyframes). An enclosed mood (PainterSheet.is_enclosed) has
+## none of this: its key stands still at the sheet's key-el and key-az, its tones at that elevation,
+## whatever the clock.
 ##
 ## Air. Painted lays two kinds of air over the table view with its air
 ## pass (PainterAir, a compositor effect after the opaque pass, so the painted water draws over it
@@ -158,6 +160,7 @@ func take(
 	if not sheet.has(mood):
 		push_warning("PainterScene: sheet '%s' has no mood '%s'" % [sheet_id, mood])
 		return false
+	elevation = PainterSheet.clock_elevation(sheet, mood, elevation)
 	var tones := PainterSheet.tones(sheet, mood, elevation)
 	if env != null:
 		if env != _env:
@@ -407,10 +410,21 @@ func _apply_sun(sun: DirectionalLight3D, tones: Dictionary) -> void:
 
 
 # The key's direction from the remembered (Classic) rotation, so a second take never stacks, and
-# through the blue hour its energy and its shadows faded with the ground's lit amount.
+# through the blue hour its energy and its shadows faded with the ground's lit amount. An enclosed
+# mood's key stands still at its key-el and key-az whatever the clock, and publishes no sun (weight
+# 0), so the fire's lights burn as at night.
 func _aim_key(
 	sun: DirectionalLight3D, sheet: Dictionary, mood: String, elevation: float, energy: float
 ) -> void:
+	if PainterSheet.is_enclosed(sheet, mood):
+		sun.rotation = Vector3(
+			-deg_to_rad(PainterSheet.number(sheet, mood, "key-el", elevation)),
+			deg_to_rad(PainterSheet.number(sheet, mood, "key-az", elevation)),
+			0.0
+		)
+		sun.shadow_opacity = float(_sun_saved.get(&"shadow_opacity", sun.shadow_opacity))
+		key_weight = 0.0
+		return
 	var base := Vector3(_sun_saved.get(&"rotation", sun.rotation))
 	var key_min := PainterSheet.number(sheet, mood, "key-min", elevation)
 	var moon_el := PainterSheet.number(sheet, mood, "moon-el", elevation)

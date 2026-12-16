@@ -12,6 +12,7 @@
 // Instance: the tree's transform, INSTANCE_CUSTOM (tree row, first unit of this instance).
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #ifdef TREE_BURN
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 #endif
@@ -995,9 +996,17 @@ void fragment() {
 }
 
 // The color is the palette's (ALBEDO, ambient off): the sun only steps the block-in into the cool
-// shade where a cast shadow falls on it (tree_cast; a building's, another crown's).
+// shade where a cast shadow falls on it (tree_cast; a building's, another crown's). A light pool
+// (light_pool.gdshaderinc) lifts the palette's colour softly toward its warm hue, read where the
+// crown stands, without the floor's steps: rings on a crown read as blotches.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
+		vec3 k = mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
+		vec4 lp = lp_read(v_wp, vec3(0.0, 1.0, 0.0));
+		if (lp.a > 0.0) {
+			vec3 a = max(ALBEDO, vec3(1e-3));
+			k = lp_glow(a * k, lp) / a;
+		}
+		DIFFUSE_LIGHT += k;
 	}
 }

@@ -821,6 +821,10 @@ func _apply_render_style() -> void:
 	)
 	var sun: DirectionalLight3D = _sun_light if is_instance_valid(_sun_light) else null
 	var elevation := _sun_settings.elevation_degrees if _sun_settings != null else 45.0
+	# An enclosed mood has no clock: every reader takes its fixed key's elevation.
+	elevation = PainterSheet.clock_elevation(
+		PainterSheet.load_sheet(style["sheet"]), style["mood"], elevation
+	)
 	var taken := _painted.take(env, sun, style["sheet"], style["mood"], elevation)
 	_attach_air()
 	_draw_life(style, elevation, taken)

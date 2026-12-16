@@ -1,0 +1,467 @@
+class_name LightPoolField
+extends RefCounted
+
+## The light-pool field: where the placed light sources of a map light the painted board, and in
+## what colour (docs/systems/painter.md "Light pools").
+##
+## The painted surfaces ignore Godot's own lights: their light() reads only the directional key's
+## direction and its shadow. A light source is therefore paint. Each source the map holds (a torch,
+## a hearth, a fire, a pale shaft of daylight) is a record with a position, a radius, a colour, a
+## strength and a kind, and this host rasters all of them on the CPU into one map-wide RGBA8 field:
+##   a    the pool strength, 0 outside every pool, the screen sum of the sources' weights;
+##   rgb  the pools' colour (largest channel 1), the sources' colours mixed by their squared weight,
+##        so a pool keeps its own colour near its source and two colours blend only where they meet.
+## A source's weight falls from 1 at the source to 0 at its radius; the edge wanders by a few slow
+## angular waves (a phase per source, from its id) and a value noise, so no pool is a disc, and the
+## kind shapes the fall (KINDS: a shaft of daylight is a firm-edged patch, a torch a cone).
+## The occluders (each a closed outline in map XZ: a drawn wall's or a building's plan) stop a pool:
+## per source a depth map of BINS angles holds the distance to the nearest outline edge, and a texel
+## beyond it takes nothing (soft over WALL_SOFT_M). An outline that holds the source itself (a torch
+## set into a wall) does not stop it.
+##
+## The field is built only when something changes, and only where: a light set, moved or removed
+## marks its old and new rects dirty, and flush() rasters those rects alone, then uploads the image
+## and publishes it as global shader parameters (light_pool_tex, light_pool_rect, light_pool_on;
+## project.godot's shader globals). Changes in one frame are gathered into one flush. With no
+## sources nothing is allocated and light_pool_on is 0, so every painted shader skips the pools on
+## one uniform branch. The pools are read only under an enclosed mood: light_pool_on is 0, and
+## nothing is rastered, while the board is Classic or Painted under an open-sky mood (set_active,
+## _publish), so those boards draw as without pools.
+##
+## The painted shaders turn the field into the painted step
+## (painter/shaders/light_pool.gdshaderinc).
+##
+## MANAGED BY: one shared field per process (shared()): PaintedLook switches it on and off with the
+## look, PainterOcclusion hands it the map's bounds and occluders at each rebuild, and the sources
+## come from their owners (FireLights for the fire's clusters; the map document's light records).
+
+## Meters a field texel covers on a map up to MAX_SIDE texels across, coarser on a larger one.
+const TEXEL_M := 0.25
+const MAX_SIDE := 1024
+## Angular bins of a source's occluder depth map (1.4 degrees each: 0.15 m at 6 m out).
+const BINS := 256
+## The band (meters) over which a pool fades out behind an occluder's edge.
+const WALL_SOFT_M := 0.2
+## The bins on each side whose cuts a texel averages (4: about 5.6 degrees, 0.5 m at 5 m out), so
+## a shadow beside a wall's end is a soft wedge, not a straight notch.
+const CUT_SPREAD := 4
+## How far the field's noise moves an occluder's edge, as a share of its distance.
+const CUT_WANDER := 0.05
+## An occluder edge nearer a source than this (meters) does not stop it: a torch hung on a wall's
+## face lights the room in front of the face.
+const NEAR_M := 0.3
+## How far past its radius a wandering edge may reach (the rect a source dirties).
+const EDGE_REACH := 1.3
+## Per kind: `wobble`, how far the edge wanders (a share of the radius), and `firm`, how much the
+## fall is held flat to the edge (0: a cone from the source; 1: a flat patch with a soft rim).
+const KINDS := {
+	"torch": {"wobble": 0.12, "firm": 0.0},
+	"lamp": {"wobble": 0.08, "firm": 0.0},
+	"hearth": {"wobble": 0.16, "firm": 0.15},
+	"fire": {"wobble": 0.16, "firm": 0.15},
+	"shaft": {"wobble": 0.05, "firm": 0.75},
+}
+const DEFAULT_KIND := "torch"
+
+static var _shared: LightPoolField = null
+
+## The field's world rect in map XZ (position: the first texel's corner) and its texel count.
+var origin := Vector2.ZERO
+var size := Vector2i.ZERO
+var texel_m := TEXEL_M
+## What was last published: {"on", "rect"} (tests and probes; the renderer holds the texture).
+var published: Dictionary = {}
+
+var _lights: Dictionary = {}
+var _occluders: Array[PackedVector2Array] = []
+var _source := Callable()
+var _stale := false
+var _depths: Dictionary = {}
+var _data := PackedByteArray()
+var _tex: ImageTexture = null
+var _dirty: Array[Rect2] = []
+var _queued := false
+var _active := false
+var _noise := FastNoiseLite.new()
+var _last: Dictionary = {}
+
+
+func _init() -> void:
+	_noise.seed = 7
+	_noise.frequency = 0.35
+
+
+## The process's one field, which the painted board reads. It is dropped when the scene tree's
+## root leaves (the process quits): a texture still held by a static at engine shutdown outlives
+## the renderer and crashes the exit.
+static func shared() -> LightPoolField:
+	if _shared == null:
+		_shared = LightPoolField.new()
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null and tree.root != null:
+			tree.root.tree_exiting.connect(_drop_shared, CONNECT_ONE_SHOT)
+	return _shared
+
+
+static func _drop_shared() -> void:
+	if _shared == null:
+		return
+	_shared._lights.clear()
+	_shared._data = PackedByteArray()
+	_shared._tex = null
+	_shared._source = Callable()
+	RenderingServer.global_shader_parameter_set(&"light_pool_on", 0.0)
+	_shared = null
+
+
+## Sets the world rect the field covers (map XZ). A new rect rasters every source again.
+func set_bounds(rect: Rect2) -> void:
+	var step := maxf(TEXEL_M, maxf(rect.size.x, rect.size.y) / MAX_SIDE)
+	var cells := Vector2i(ceili(rect.size.x / step), ceili(rect.size.y / step))
+	if rect.position == origin and cells == size and is_equal_approx(step, texel_m):
+		return
+	origin = rect.position
+	size = cells
+	texel_m = step
+	_data = PackedByteArray()
+	_tex = null
+	_mark_all()
+
+
+## Sets the occluders, each a closed outline in map XZ. A change re-rasters every source.
+func set_occluders(outlines: Array[PackedVector2Array]) -> void:
+	_source = Callable()
+	if _take_occluders(outlines):
+		_queue()
+
+
+## Follows a map: the field covers `rect` (map XZ) and `occluders` (a Callable returning
+## LightPoolOccluders.of_map's outlines) is asked for the occluders at the next flush that has
+## sources, so a map with no sources never collects them.
+func set_map(rect: Rect2, occluders: Callable) -> void:
+	set_bounds(rect)
+	_source = occluders
+	_stale = true
+	if not _lights.is_empty():
+		_queue()
+
+
+## Takes `outlines` as the occluders; true (every source marked dirty) when they changed.
+func _take_occluders(outlines: Array[PackedVector2Array]) -> bool:
+	if outlines == _occluders:
+		return false
+	_occluders = outlines.duplicate()
+	_depths.clear()
+	for id: String in _lights:
+		_dirty.append(_rect_of(_lights[id]))
+	return true
+
+
+## Adds or changes the source `id`: `record` holds `position` (Vector3 or map XZ Vector2),
+## `radius` (m), `color`, `strength` (0 to 1, default 1) and an optional `kind` (KINDS).
+func set_light(id: String, record: Dictionary) -> void:
+	var light := _normal(id, record)
+	if _lights.has(id) and _lights[id] == light:
+		return
+	if _lights.has(id):
+		_dirty.append(_rect_of(_lights[id]))
+	_lights[id] = light
+	_depths.erase(id)
+	_dirty.append(_rect_of(light))
+	_queue()
+
+
+## Removes the source `id`; only its area is rastered again.
+func remove_light(id: String) -> void:
+	if not _lights.has(id):
+		return
+	_dirty.append(_rect_of(_lights[id]))
+	_lights.erase(id)
+	_depths.erase(id)
+	_queue()
+
+
+## Replaces every source whose id starts with `prefix` by `records` (id: record): the ids an owner
+## holds (a fire's clusters, the document's lights), so one owner never touches another's.
+func set_lights(prefix: String, records: Dictionary) -> void:
+	for id: String in _lights.keys():
+		if id.begins_with(prefix) and not records.has(id):
+			remove_light(id)
+	for id: String in records:
+		set_light(id, records[id])
+
+
+## Removes every source.
+func clear() -> void:
+	for id: String in _lights.keys():
+		remove_light(id)
+
+
+## The number of sources.
+func count() -> int:
+	return _lights.size()
+
+
+## Whether the pools are read: true only while the board is Painted under an enclosed mood
+## (PaintedLook.take). Switched off, the field drops its image and rasters nothing until it is
+## switched on again, when it rasters every source once.
+func set_active(on: bool) -> void:
+	if on == _active:
+		return
+	_active = on
+	_data = PackedByteArray()
+	_tex = null
+	if on:
+		_queue()
+	_publish()
+
+
+## Whether the pools are read (set_active): FireLights lays its clusters as pools only then.
+func is_active() -> bool:
+	return _active
+
+
+## The last flush: `texels` rastered, `lights` and `ms` (tests and the probes).
+func stats() -> Dictionary:
+	return _last
+
+
+## The pool strength (0 to 1) and colour at map XZ `xz`, as the shaders read the field (nearest
+## texel): Color(r, g, b, strength). Transparent black outside the field or with no field.
+func sample(xz: Vector2) -> Color:
+	if _data.is_empty():
+		return Color(0, 0, 0, 0)
+	var t := ((xz - origin) / texel_m).floor()
+	if t.x < 0 or t.y < 0 or t.x >= size.x or t.y >= size.y:
+		return Color(0, 0, 0, 0)
+	var at := (int(t.y) * size.x + int(t.x)) * 4
+	return Color8(_data[at], _data[at + 1], _data[at + 2], _data[at + 3])
+
+
+## Rasters the dirty rects and publishes the field. Runs by itself once a frame after a change;
+## tests call it directly.
+func flush() -> void:
+	_queued = false
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.process_frame.is_connected(flush):
+		tree.process_frame.disconnect(flush)
+	if not _active:
+		# Off: the dirty rects wait, and switching on rasters everything anyway.
+		_dirty.clear()
+		_last = {"texels": 0, "lights": _lights.size(), "ms": 0.0}
+		_publish()
+		return
+	var t0 := Time.get_ticks_usec()
+	var texels := 0
+	if _stale and not _lights.is_empty() and _source.is_valid():
+		_stale = false
+		_take_occluders(_source.call())
+	if _lights.is_empty():
+		_data = PackedByteArray()
+		_tex = null
+	elif size.x > 0 and size.y > 0:
+		if _data.is_empty():
+			_data.resize(size.x * size.y * 4)
+			_dirty = [Rect2(origin, Vector2(size) * texel_m)]
+		for rect in _dirty:
+			texels += _raster(rect)
+		_upload()
+	_dirty.clear()
+	_last = {"texels": texels, "lights": _lights.size(), "ms": (Time.get_ticks_usec() - t0) / 1000.0}
+	_publish()
+
+
+func _queue() -> void:
+	if _queued:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	_queued = true
+	tree.process_frame.connect(flush, CONNECT_ONE_SHOT)
+
+
+func _mark_all() -> void:
+	for id: String in _lights:
+		_dirty.append(_rect_of(_lights[id]))
+	_queue()
+
+
+## A record with every field set, the position as map XZ, the edge's phase from the id.
+static func _normal(id: String, record: Dictionary) -> Dictionary:
+	var p: Variant = record.get("position", Vector2.ZERO)
+	var xz := Vector2(p.x, p.z) if p is Vector3 else Vector2(p)
+	var kind := String(record.get("kind", DEFAULT_KIND))
+	return {
+		"xz": xz,
+		"radius": maxf(float(record.get("radius", 5.0)), 0.1),
+		"color": Color(record.get("color", Color(1.0, 0.7, 0.35))),
+		"strength": clampf(float(record.get("strength", 1.0)), 0.0, 1.0),
+		"kind": kind if KINDS.has(kind) else DEFAULT_KIND,
+		"phase": float(hash(id) & 0xFFFF) / 65536.0 * TAU,
+	}
+
+
+static func _rect_of(light: Dictionary) -> Rect2:
+	var reach := float(light["radius"]) * EDGE_REACH
+	return Rect2(Vector2(light["xz"]) - Vector2(reach, reach), Vector2(reach, reach) * 2.0)
+
+
+## Rasters every texel of the world rect `rect` from the sources that reach it.
+func _raster(rect: Rect2) -> int:
+	var lo := ((rect.position - origin) / texel_m).floor()
+	var hi := ((rect.end - origin) / texel_m).ceil()
+	var x0 := clampi(int(lo.x), 0, size.x)
+	var z0 := clampi(int(lo.y), 0, size.y)
+	var x1 := clampi(int(hi.x), 0, size.x)
+	var z1 := clampi(int(hi.y), 0, size.y)
+	if x1 <= x0 or z1 <= z0:
+		return 0
+	var near: Array[Dictionary] = []
+	var depth: Array[PackedFloat32Array] = []
+	for id: String in _lights:
+		var light: Dictionary = _lights[id]
+		if _rect_of(light).intersects(rect):
+			near.append(light)
+			depth.append(_depth_of(id, light))
+	for j in range(z0, z1):
+		var z := origin.y + (j + 0.5) * texel_m
+		for i in range(x0, x1):
+			var x := origin.x + (i + 0.5) * texel_m
+			var at := (j * size.x + i) * 4
+			_texel(at, Vector2(x, z), near, depth)
+	return (x1 - x0) * (z1 - z0)
+
+
+func _texel(at: int, p: Vector2, near: Array[Dictionary], depth: Array[PackedFloat32Array]) -> void:
+	var keep := 1.0
+	var csum := Vector3.ZERO
+	var wsum := 0.0
+	for k in near.size():
+		var w := weight(near[k], p, depth[k], _noise.get_noise_2d(p.x, p.y))
+		if w <= 0.0:
+			continue
+		keep *= 1.0 - w
+		var c: Color = near[k]["color"]
+		csum += Vector3(c.r, c.g, c.b) * w * w
+		wsum += w * w
+	if wsum <= 0.0:
+		_data[at] = 0
+		_data[at + 1] = 0
+		_data[at + 2] = 0
+		_data[at + 3] = 0
+		return
+	var v := csum / wsum
+	var m := maxf(maxf(v.x, v.y), maxf(v.z, 1e-4))
+	_data[at] = roundi(v.x / m * 255.0)
+	_data[at + 1] = roundi(v.y / m * 255.0)
+	_data[at + 2] = roundi(v.z / m * 255.0)
+	_data[at + 3] = roundi((1.0 - keep) * 255.0)
+
+
+## A source's weight at map XZ `p` (0 to 1): the fall from the source to its wandering edge,
+## shaped by its kind, cut behind an occluder (`depth`, its depth map) and scaled by its strength.
+## `wob` is the field's value noise at `p` (-1 to 1). Pure.
+static func weight(light: Dictionary, p: Vector2, depth: PackedFloat32Array, wob: float) -> float:
+	var off := p - Vector2(light["xz"])
+	var d := off.length()
+	var r: float = light["radius"]
+	if d >= r * EDGE_REACH:
+		return 0.0
+	var kind: Dictionary = KINDS[light["kind"]]
+	var th := atan2(off.y, off.x)
+	var ph: float = light["phase"]
+	var wander := (
+		0.9 * sin(3.0 * th + ph) + 0.6 * sin(5.0 * th + ph * 2.3) + 0.4 * sin(2.0 * th + ph * 3.7)
+	)
+	var edge := 1.0 + float(kind["wobble"]) * (0.55 * wander + 0.8 * wob)
+	var u := clampf(1.0 - d / (r * edge), 0.0, 1.0)
+	var firm: float = kind["firm"]
+	var w := lerpf(u, smoothstep(0.0, 0.3, u), firm)
+	if not depth.is_empty():
+		w *= 1.0 - cut(depth, th, d, wob)
+	return w * float(light["strength"])
+
+
+## How much of a source's light an occluder takes at angle `th` and distance `d` (0 to 1): the
+## cut of the bins within CUT_SPREAD of `th`, tent-weighted, each soft over WALL_SOFT_M, its edge
+## moved by `wob` (CUT_WANDER). Along a wall's face the bins agree and the cut is as sharp as one
+## bin's; at a wall's end they differ, and the shadow's side is a soft, wandering edge, not a
+## straight notch. Pure.
+static func cut(depth: PackedFloat32Array, th: float, d: float, wob: float) -> float:
+	var centre := int(fposmod(th / TAU, 1.0) * BINS)
+	var total := 0.0
+	var weights := 0.0
+	for k in range(-CUT_SPREAD, CUT_SPREAD + 1):
+		var edge: float = depth[(centre + k + BINS) % BINS] * (1.0 + CUT_WANDER * wob)
+		var tent := float(CUT_SPREAD + 1 - absi(k))
+		total += tent * smoothstep(edge - WALL_SOFT_M, edge + WALL_SOFT_M, d)
+		weights += tent
+	return total / weights
+
+
+## The source's occluder depth map: per angular bin the distance to the nearest outline edge
+## (beyond its reach where none). Cached until the source or the occluders change.
+func _depth_of(id: String, light: Dictionary) -> PackedFloat32Array:
+	if _depths.has(id):
+		return _depths[id]
+	var out := depth_map(Vector2(light["xz"]), float(light["radius"]) * EDGE_REACH, _occluders)
+	_depths[id] = out
+	return out
+
+
+## The depth map of a source at `from` reaching `reach` meters among `outlines` (closed, map XZ):
+## an empty array when no outline edge is in reach. An outline holding `from` is skipped. Pure.
+static func depth_map(
+	from: Vector2, reach: float, outlines: Array[PackedVector2Array]
+) -> PackedFloat32Array:
+	var box := Rect2(from - Vector2(reach, reach), Vector2(reach, reach) * 2.0)
+	var edges := PackedVector2Array()
+	for outline in outlines:
+		if outline.size() < 2:
+			continue
+		var bounds := Rect2(outline[0], Vector2.ZERO)
+		for q in outline:
+			bounds = bounds.expand(q)
+		if not bounds.intersects(box) or Geometry2D.is_point_in_polygon(from, outline):
+			continue
+		for k in outline.size():
+			edges.append(outline[k])
+			edges.append(outline[(k + 1) % outline.size()])
+	if edges.is_empty():
+		return PackedFloat32Array()
+	var out := PackedFloat32Array()
+	out.resize(BINS)
+	for b in BINS:
+		var th := (b + 0.5) / BINS * TAU
+		var to := from + Vector2(cos(th), sin(th)) * reach
+		var best := reach * 2.0
+		for e in range(0, edges.size(), 2):
+			var hit: Variant = Geometry2D.segment_intersects_segment(from, to, edges[e], edges[e + 1])
+			if hit != null and from.distance_to(hit) >= NEAR_M:
+				best = minf(best, from.distance_to(hit))
+		out[b] = best
+	return out
+
+
+func _upload() -> void:
+	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, _data)
+	if _tex == null or Vector2i(_tex.get_size()) != size:
+		_tex = ImageTexture.create_from_image(image)
+	else:
+		_tex.update(image)
+
+
+## The one rule for whether a painted surface reads the pools: light_pool_on is 1 only while the
+## field is active (Painted under an enclosed mood) and holds a rastered source. Under an open-sky
+## mood it is 0 whatever sources exist, so every reader skips the pools and the board draws as
+## without them: open-sky fires and lanterns light by their own omni lights and glow.
+func _publish() -> void:
+	var on := _active and _tex != null and not _lights.is_empty()
+	var extent := Vector2(size) * texel_m
+	var rect := Vector4(origin.x, origin.y, 1.0 / maxf(extent.x, 1e-3), 1.0 / maxf(extent.y, 1e-3))
+	published = {"on": on, "rect": rect}
+	if on:
+		RenderingServer.global_shader_parameter_set(&"light_pool_tex", _tex)
+		RenderingServer.global_shader_parameter_set(&"light_pool_rect", rect)
+	RenderingServer.global_shader_parameter_set(&"light_pool_on", 1.0 if on else 0.0)

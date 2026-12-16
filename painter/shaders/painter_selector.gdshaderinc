@@ -16,9 +16,13 @@
 // Includers call selector_fragment() at the end of fragment() with the world position and
 // normal, the instance origin and scale and the height fraction, and assign its outputs to the
 // varyings f_n, f_variant, f_mul, f_wob, f_accent and f_center (a function other than fragment() may not
-// write a varying).
+// write a varying). Each includer with this light() also sets f_lpw, its world position, which the
+// light pools read.
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
+
+varying vec3 f_lpw;
 
 uniform int kind = 0;
 // The role's ramp, LINEAR: two variants of shade, middle and lit.
@@ -585,7 +589,16 @@ void light() {
 			shd = mix(shd, c_frost_shd, frost_cover);
 			mul = mix(mul, 1.0, frost_cover);
 		}
-		DIFFUSE_LIGHT += mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
+		vec3 key_c = mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
+		// The light pools (light_pool.gdshaderinc) in the role's middle and lit tones, a flower's
+		// in its own colour. A rock's planes turn to the pool; a plant reads it where it stands.
+		vec3 p_lit = f_accent > -0.5 ? accent[int(f_accent + 0.5)] : selector_pal(0.9, f_variant);
+#ifdef SELECTOR_SOLID
+		vec4 lp = lp_read(f_lpw, plane);
+#else
+		vec4 lp = lp_read(f_lpw, vec3(0.0, 1.0, 0.0));
+#endif
+		DIFFUSE_LIGHT += lp_paint(key_c, lp, selector_pal(0.5, f_variant) * mul, p_lit * mul);
 	}
 }
 #endif

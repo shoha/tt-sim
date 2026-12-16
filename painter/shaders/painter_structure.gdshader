@@ -40,6 +40,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
  */
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/painter_structure_common.gdshaderinc"
 #include "res://painter/shaders/painter_snow.gdshaderinc"
 #include "res://painter/shaders/painter_building_burn.gdshaderinc"
@@ -368,6 +369,7 @@ void light() {
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * f_soft.y;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_soft.x, tone_lo + f_soft.x, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
-		DIFFUSE_LIGHT += mix(col, f_shd, cast * cast_amount);
+		col = mix(col, f_shd, cast * cast_amount);
+		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), f_mid, f_lit);
 	}
 }
