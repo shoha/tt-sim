@@ -99,8 +99,10 @@ from the document's ground when built (the Build card), exactly as a wall's is.
 ## Editor and history
 
 `StructureEditor` (`scenes/states/authoring/structure_editor.gd`, `AuthoringEditor.structures`):
-`list()`, `get_structure()`, `add()` (a new id is taken from `MapDocument.next_structure_id()`; an
-existing id replaces; -1 with `last_refusal` `full`, `off_map`, `too_wide`, `shape` or `invalid`), `remove()` and `apply_list()`.
+`list()`, `get_structure()`, `add()` (a new id is taken from `MapDocument.next_structure_id()` when
+the add runs: an add that waits for the ground (`GroundPresses`, `QUEUED`) takes its id when it
+lands, so two lots laid before either lands are two buildings; an id the document holds at the
+press replaces; -1 with `last_refusal` `full`, `off_map`, `too_wide`, `shape` or `invalid`), `remove()` and `apply_list()`.
 Every change is one history entry holding the whole list before and after. `apply_list()` is the
 one method the history's undo and redo and a live edit call: it sets the document's list, brings the
 map's `AuthoredStructures` up to it (below) and asks the scatter to regrow over the footprints that
@@ -1098,10 +1100,13 @@ drawing is `StructureSelectionView`, the edits are `StructureEditor`, and the ba
   line to where the pointer is asking; no error text. The one hint is over a side tab ("Click: door
   here. Drag: push this side.").
 - **Live edit.** The building itself follows a drag about ten times a second
-  (`StructureEditor.preview`: no history entry, the worker builds latest-wins), the release records
-  the whole gesture as one entry that undoes to the list from before the first preview
-  (`edit(changed, label, before)`), and Escape or a right click mid-drag puts the document back. The
-  `structures` live edit carries the release, never a drag frame.
+  (`StructureEditor.preview`: no history entry, the worker builds latest-wins; the editor holds the
+  building's record from before the first preview). The release (`set_plan`, `edit`) records the
+  whole gesture as one entry: when it lands it replaces that one building in the list as the
+  document holds it then, and undoes to the held record, so an edit that waited for the ground and
+  landed during the drag (a removal, a lay) is kept. Every entry recorded while a preview is shown
+  records the held record in its place. Escape or a right click mid-drag puts the building back
+  (`end_preview`). The `structures` live edit carries the release, never a drag frame.
 - **Keys.** Q and E turn the selected building about its middle (15 degrees, Shift a quarter; the
   nearest legal ground if the turned plan would not stand, else a toast), R redraws it (the next seed
   of the series), Ctrl+D copies it beside itself (same recipe, seed, parameters and style; the copy

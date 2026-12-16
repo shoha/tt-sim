@@ -1237,10 +1237,16 @@ rects go to the editor's height queue.
   press: every settlement edit queues itself (`SettlementEditor._waits`, after its refusals are
   checked against the document as it stands) and reads its settlement when it lands, so two quick
   plaza presses, or a change of character behind a plaza, each build on the edit before
-  (`test_settlement_quick_presses`). Off, the work is a river or pond computing on the Water tool's worker and landing over
+  (`test_settlement_quick_presses`). A new building takes its id when its add lands, so two lots
+  laid before either lands are two buildings, and a building drag's release replaces that one
+  building in the list as it stands when it lands (`test_structure_quick_presses`). Off, the work is a river or pond computing on the Water tool's worker and landing over
   frames (whose history entry is recorded only when it lands), a sculpt's spread ground and its rock
-  keeping. An undo or redo waits behind waiting presses (`defer`), and with the switch off behind the
-  work itself (authoring and `PlayEvents`). A press inside an open history group (a street split, a
+  keeping. An undo or redo waits behind waiting presses and behind the work itself, the switch on or
+  off (`defer`; authoring and `PlayEvents`): a terrain gesture's undo or redo lands its ground
+  record, which writes back whole crossing lists and prop cells, so a crossing's or prop's step run
+  before that landing would be overwritten while the history says it stands
+  (`test_a_crossing_redone_behind_a_landing_sculpt_redo_stands`,
+  `test_a_prop_redone_behind_a_landing_sculpt_redo_stands`). A press inside an open history group (a street split, a
   play event's fire) runs at once in its place. Saves and the table move settle over frames
   (`settle_async`). A structure build reads `StructureGeometry.ground_snapshot`, whose heights and
   pond mask are duplicated: a packed array assigned in GDScript is the same array, and

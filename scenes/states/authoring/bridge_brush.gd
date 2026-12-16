@@ -211,8 +211,11 @@ func _plan(editor: AuthoringEditor) -> void:
 	_planned_to = to
 
 
-## Places the line being drawn (the release): the crossing's id, or -1 with message() saying
-## why in plain words. Plans once more first unless the preview is of the final pointer.
+## Places the line being drawn (the release): the crossing's id, CrossingEditor.QUEUED while it
+## waits for the ground, or -1 with message() saying why in plain words. Plans once more first
+## unless the preview is of the final pointer. A release that waits queues the placement call
+## (CrossingEditor.place), never the preview: the ground landing ahead of it can move the banks,
+## so the crossing is planned when it lands, on the banks as they stand then.
 func finish(editor: AuthoringEditor, cell_m: float, per_cell: float, label: String) -> int:
 	_message = ""
 	if not drawing:
@@ -221,7 +224,9 @@ func finish(editor: AuthoringEditor, cell_m: float, per_cell: float, label: Stri
 	if _planned_to != to or to == from:
 		_plan(editor)
 	var placed := -1
-	if preview != null:
+	if preview != null and editor.presses.would_wait():
+		placed = editor.crossings.place(kind as Crossing.Kind, from, to, width())
+	elif preview != null:
 		placed = editor.crossings.add(preview)
 		if placed < 0:
 			refusal = editor.crossings.last_refusal

@@ -134,10 +134,9 @@ var selected_id: int = -1
 ## The handle under the pointer while one is selected (StructureEdit.pick_handle), or {}.
 var hover_handle: Dictionary = {}
 ## The gesture on the selection in progress, or {}: "kind" (&"corner", &"edge" or &"move"),
-## "handle", "before" (the structure as it was) and "before_list" (the document's list before the
-## first preview), "start" (the press, map XZ), "grab" (the press's offset from the handle),
-## "plan" (what the drag gives now), "clamped" (the pointer asks for more than it gets), "at" (the
-## pointer, map XZ), "dragged" (it left the click's reach).
+## "handle", "before" (the structure as it was), "start" (the press, map XZ), "grab" (the press's
+## offset from the handle), "plan" (what the drag gives now), "clamped" (the pointer asks for more
+## than it gets), "at" (the pointer, map XZ), "dragged" (it left the click's reach).
 var edit: Dictionary = {}
 
 ## What the pointer's own spot fails on when the ghost eased away from it (StructurePlacement's
@@ -442,10 +441,12 @@ func finish(editor: AuthoringEditor) -> int:
 		if placed >= 0:
 			seed_value = StructureEditor.next_seed(seed_value)
 			_wanted = {}
-			# The new building is the selection; the old one is remembered for an undo.
 			var laid_over := selected_id >= 0
-			_came_from[placed] = selected_id
-			select(placed)
+			# The new building is the selection; the old one is remembered for an undo. A lay that
+			# waits for the ground (QUEUED) has no id until it lands, so the selection stays.
+			if placed != StructureEditor.QUEUED:
+				_came_from[placed] = selected_id
+				select(placed)
 			if laid_over:
 				gesture_done.emit(&"lay")
 			gesture_done.emit(&"drag" if from.distance_to(to) >= DRAG_MIN_M else &"click")
@@ -539,8 +540,8 @@ func _aim(brush: BrushTool) -> void:
 
 ## Begins a gesture on the selection at map point `at`: a handle's drag if one is within reach, a
 ## move if the pointer is on the body (`on_body`: the building's roof or wall is under it, else
-## `at` inside the plan). False when it is neither. The `editor`'s list before is kept
-## for the history entry (and for a cancel).
+## `at` inside the plan). False when it is neither. The structure as it was is kept for the drag's
+## math; StructureEditor holds it for the history entry and a cancel (preview, end_preview).
 func begin_edit(editor: AuthoringEditor, at: Vector2, on_body: bool = false) -> bool:
 	var held := selected(editor)
 	if held == null:
@@ -555,7 +556,6 @@ func begin_edit(editor: AuthoringEditor, at: Vector2, on_body: bool = false) -> 
 		"kind": kind,
 		"handle": handle,
 		"before": held.copy(),
-		"before_list": editor.structures.list(),
 		"start": at,
 		"grab": at - handle["at"] if not handle.is_empty() else Vector2.ZERO,
 		"plan": held.footprint,
@@ -618,8 +618,6 @@ func finish_edit(editor: AuthoringEditor) -> bool:
 	var info := edit
 	edit = {}
 	var before: Structure = info["before"]
-	var before_list: Array[Structure] = []
-	before_list.assign(info["before_list"])
 	var committed := false
 	if info["dragged"]:
 		var plan: PackedVector2Array = info["plan"]
@@ -627,11 +625,11 @@ func finish_edit(editor: AuthoringEditor) -> bool:
 			var label := (
 				{&"move": "Move", &"corner": "Resize", &"edge": "Push"}[info["kind"]] as String
 			)
-			committed = editor.structures.set_plan(before.id, plan, label, before_list)
+			committed = editor.structures.set_plan(before.id, plan, label)
 	elif info["kind"] == &"edge" and int(info["handle"]["index"]) > 0:
 		committed = editor.structures.set_front(before.id, int(info["handle"]["index"]))
-	if not committed and _shown_plan != before.footprint:
-		editor.structures.apply_list(before_list, Rect2())
+	if not committed:
+		editor.structures.end_preview(before.id)
 	_shown_plan = PackedVector2Array()
 	if committed:
 		gesture_done.emit(&"edit")
@@ -642,10 +640,8 @@ func finish_edit(editor: AuthoringEditor) -> bool:
 func abort_edit(editor: AuthoringEditor) -> void:
 	if edit.is_empty():
 		return
-	var before_list: Array[Structure] = []
-	before_list.assign(edit["before_list"])
-	if editor != null and _shown_plan != (edit["before"] as Structure).footprint:
-		editor.structures.apply_list(before_list, Rect2())
+	if editor != null:
+		editor.structures.end_preview((edit["before"] as Structure).id)
 	edit = {}
 	_shown_plan = PackedVector2Array()
 
@@ -669,7 +665,9 @@ func duplicate_selected(editor: AuthoringEditor) -> bool:
 	var copy := editor.structures.duplicate(selected_id)
 	if copy < 0:
 		return false
-	select(copy)
+	# A copy that waits for the ground (QUEUED) has no id until it lands: the selection stays.
+	if copy != StructureEditor.QUEUED:
+		select(copy)
 	gesture_done.emit(&"copy")
 	return true
 
