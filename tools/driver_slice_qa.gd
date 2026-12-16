@@ -115,7 +115,7 @@ func _initialize() -> void:
 			for p in POSES:
 				if p[0] != "rest":
 					fig.ensure_clip(p[0])
-				var res := _measure(slice, fig, _posed(slice, fig, p[0], p[1]), dirs)
+				var res := _measure(slice, fig, _posed(fig, p[0], p[1]), dirs)
 				line += " | %s %3d %3d %3d" % [String(p[0]).left(5), res.poke, res.through, res.hole]
 				row.poses[p[0]] = {"poke": res.poke, "through": res.through, "hole": res.hole}
 				for d in budget:
@@ -156,35 +156,10 @@ func _initialize() -> void:
 
 
 ## The figure's mesh vertices held at `clip` `time` (rest when "rest"), skinned as the GPU does.
-func _posed(
-	slice: DriverSliceData, fig: DriverSliceFigure, clip: String, time: float
-) -> PackedVector3Array:
-	var nb := slice.bones.size()
-	var rw: Array[Basis] = []
-	rw.resize(nb)
-	var hp := PackedVector3Array()
-	hp.resize(nb)
-	var anim: Animation = null
-	if clip != "rest":
-		anim = fig.player.get_animation(StringName(clip))
-		time = minf(time, anim.length)
-	var pelvis := int(slice.bone_index["pelvis"])
-	for i in nb:
-		var p := slice.parents[i]
-		var local := Basis.IDENTITY
-		if anim != null:
-			var tr := anim.find_track(
-				NodePath("Skeleton3D:" + slice.bones[i]), Animation.TYPE_ROTATION_3D
-			)
-			local = Basis(anim.rotation_track_interpolate(tr, time))
-		rw[i] = local if p < 0 else rw[p] * local
-		if p < 0:
-			hp[i] = fig.shape.h[i]
-		elif i == pelvis and anim != null:
-			var tr := anim.find_track(NodePath("Skeleton3D:pelvis"), Animation.TYPE_POSITION_3D)
-			hp[i] = fig.shape.h[p] + rw[p] * anim.position_track_interpolate(tr, time)
-		else:
-			hp[i] = hp[p] + rw[p] * (fig.shape.h[i] - fig.shape.h[p])
+func _posed(fig: DriverSliceFigure, clip: String, time: float) -> PackedVector3Array:
+	var pose := fig.bone_pose(clip, time)
+	var rw: Array[Basis] = pose[0]
+	var hp: PackedVector3Array = pose[1]
 	var arrays := fig.mesh_instance.mesh.surface_get_arrays(0)
 	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]

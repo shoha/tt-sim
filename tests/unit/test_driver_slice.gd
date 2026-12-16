@@ -73,6 +73,30 @@ func test_figure_builds_with_spawn_clip() -> void:
 	fig.free()
 
 
+## bone_pose (what the QA tool and the converter's pose bake read) is the pose the skeleton draws
+## when the AnimationPlayer holds the clip there.
+func test_bone_pose_is_the_drawn_pose() -> void:
+	var fig := DriverSliceFigure.build(_slice, {"families": {"Hulking": 1.0}, "base": "test"})
+	add_child_autofree(fig)
+	fig.pose_at("punch01", 0.4)
+	var pose := fig.bone_pose("punch01", 0.4)
+	var worst_r := 0.0
+	var worst_h := 0.0
+	for i in fig.skeleton.get_bone_count():
+		var g := fig.skeleton.get_bone_global_pose(i)
+		var r: Basis = pose[0][i]
+		for k in 3:
+			worst_r = maxf(worst_r, (g.basis[k] - r[k]).length())
+		worst_h = maxf(worst_h, (g.origin - pose[1][i]).length())
+	assert_lt(worst_r, 1e-4, "rotations")
+	assert_lt(worst_h, 1e-4, "joint heads (m)")
+	var rest_h: PackedVector3Array = fig.bone_pose("rest", 0.0)[1]
+	var off := 0.0
+	for i in rest_h.size():
+		off = maxf(off, (rest_h[i] - fig.shape.h[i]).length())
+	assert_lt(off, 1e-6, "rest holds the figure's own joint heads")
+
+
 ## Punch_Cross holds its guard fists in Storybook's large head: without the fist goal they sink
 ## in (3.7 cm measured), with it none is left inside the trunk or head proxies.
 func test_fist_goal_clears_punch_guard() -> void:

@@ -161,6 +161,49 @@ func bake_all() -> void:
 		ensure_clip(c)
 
 
+## The skeleton held at clip `clip_name` `time` seconds ("rest": the rest pose), as the
+## AnimationPlayer would hold it: [world rotations (one Basis a bone), world joint heads]. A
+## vertex skins as the sum over its bones of weight * (head + rotation * (rest - rest head)). The
+## QA tool and the converter's pose bake (tools/pose_bake.gd) read poses here, so both see the
+## clips the game plays, corrections included.
+func bone_pose(clip_name: String, time: float) -> Array:
+	var slice := shape.data
+	var nb := slice.bones.size()
+	var rw: Array[Basis] = []
+	rw.resize(nb)
+	var hp := PackedVector3Array()
+	hp.resize(nb)
+	var anim: Animation = null
+	if clip_name != "rest":
+		ensure_clip(clip_name)
+		anim = player.get_animation(StringName(clip_name))
+		time = minf(time, anim.length)
+	var pelvis := int(slice.bone_index["pelvis"])
+	for i in nb:
+		var p := slice.parents[i]
+		var local := Basis.IDENTITY
+		if anim != null:
+			var tr := anim.find_track(
+				NodePath("Skeleton3D:" + slice.bones[i]), Animation.TYPE_ROTATION_3D
+			)
+			local = Basis(anim.rotation_track_interpolate(tr, time))
+		rw[i] = local if p < 0 else rw[p] * local
+		if p < 0:
+			hp[i] = shape.h[i]
+		elif i == pelvis and anim != null:
+			var tr := anim.find_track(NodePath("Skeleton3D:pelvis"), Animation.TYPE_POSITION_3D)
+			hp[i] = shape.h[p] + rw[p] * anim.position_track_interpolate(tr, time)
+		else:
+			hp[i] = hp[p] + rw[p] * (shape.h[i] - shape.h[p])
+	return [rw, hp]
+
+
+## The test base's surface on this figure's shape at rest (vertices; garments bound to the base
+## evaluate on it), for the pose bake's check that the converter's base matches the runtime's.
+func base_rest() -> PackedVector3Array:
+	return _base_v
+
+
 ## Shows clip `clip_name` at `time` seconds, held there.
 func pose_at(clip_name: String, time: float) -> void:
 	ensure_clip(clip_name)

@@ -43,18 +43,36 @@ def push_out(P, F, Vbody, Fbody, cmin: float, rounds: int = 8, smooth: int = 2):
     return Q, float((before < 0).mean() * 100), float((after < 0).mean() * 100)
 
 
-def chord_hits(Q, F, Vbody, Nb, reach: float) -> list:
+def chord_hits(Q, F, Vbody, Fbody, reach: float, Nb=None, skip=None, closed: bool = True) -> list:
     """The body vertices outside the cloth (push_over): (body vertex, cloth face, hit point, distance) for
-    each whose inward ray meets an outward-facing cloth face within `reach`, with no cloth within `reach`
-    outward (between layers, unseen)."""
+    each whose inward ray meets cloth within `reach`, with no cloth within `reach` outward (between
+    layers, unseen). The cloth met must face out, or lie inside the body: a sleeve pinched into a fold
+    dents the forearm with the fold's near wall, which faces in, and the skin beside it shows (Hulking's
+    robe sleeves at rest, 2026-12-16: a face-out-only rule saw none of the forearm skin QA found). Facing in
+    beyond the body is the far side of a thin part's sleeve, not a chord. `skip`: body vertices to leave
+    out (a mask). `closed` False: the body is an open sheet (an inner garment), with no inside, so only
+    cloth facing out counts."""
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
+    if Nb is None:
+        Nb = geom.vertex_normals(Vbody, Fbody)
     tree = BVHTree.FromPolygons([tuple(v) for v in Q], [tuple(int(i) for i in f) for f in F])
+    body = BVHTree.FromPolygons([tuple(v) for v in Vbody], [tuple(int(i) for i in f) for f in Fbody])
     hits = []
     for i, (v, n) in enumerate(zip(Vbody, Nb)):
+        if skip is not None and skip[i]:
+            continue
         loc, nor, idx, d = tree.ray_cast(Vector(v), Vector(-n), reach)
-        if loc is not None and np.dot(np.array(nor), n) > 0 and tree.ray_cast(Vector(v), Vector(n), reach)[0] is None:
-            hits.append((i, int(idx), np.array(loc), d))
+        if loc is None or tree.ray_cast(Vector(v), Vector(n), reach)[0] is not None:
+            continue
+        if np.dot(np.array(nor), n) <= 0:
+            if not closed:
+                continue
+            # inside the body: no skin between this vertex and the hit
+            exit_d = body.ray_cast(Vector(v - n * 1e-4), Vector(-n), d)[3]
+            if exit_d is not None:
+                continue
+        hits.append((i, int(idx), np.array(loc), d))
     return hits
 
 
@@ -64,7 +82,7 @@ def refine_chords(P, F, Vbody, Fbody, min_edge: float, reach: float = 0.03, keep
     P): the new vertex lies on the chord, and push_out then moves it, not the face's far corners. Returns
     (P, F, edges split)."""
     import bmesh
-    hits = chord_hits(P, F, Vbody, geom.vertex_normals(Vbody, Fbody), reach)
+    hits = chord_hits(P, F, Vbody, Fbody, reach)
     if keep is not None:
         hits = [h for h in hits if not keep[F[h[1]]].any()]
     if not hits:
@@ -109,7 +127,7 @@ def push_over(P, F, Vbody, Fbody, cmin: float, rounds: int = 8, reach: float = 0
     L = geom.laplacian(F, len(P), 0.6)
 
     def outside(Q):
-        return chord_hits(Q, F, Vbody, Nb, reach)
+        return chord_hits(Q, F, Vbody, Fbody, reach, Nb=Nb)
 
     Q = P.copy()
     before = len(outside(Q))

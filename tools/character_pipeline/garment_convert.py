@@ -139,19 +139,11 @@ def _deficits(P, Fg, Vb, Fb, cmin, reach=0.03, why=None, hidden_face=None, hidde
             want(i, u * (cmin - d), 'near')
         if faces is not None and (inside or d < cmin * 0.5):
             faces[i] = int(fi)
-    cloth = _bvh(P, Fg)
-    for vi, (v, n) in enumerate(zip(Vb, Nb)):
-        if hidden_vert is not None and hidden_vert[vi]:
-            continue
-        loc, nor, fi, d = cloth.ray_cast(Vector(v), Vector(-n), reach)
-        if loc is None or np.dot(np.array(nor), n) <= 0:
-            continue
-        if cloth.ray_cast(Vector(v), Vector(n), reach)[0] is not None:
-            continue
+    for vi, fi, loc, d in convert.chord_hits(P, Fg, Vb, Fb, reach, Nb=Nb, skip=hidden_vert, closed=closed):
         f = Fg[fi]
-        w = cd.barycentric(np.array(loc), P[f[0]], P[f[1]], P[f[2]]).clip(0, 1)
+        w = cd.barycentric(loc, P[f[0]], P[f[1]], P[f[2]]).clip(0, 1)
         for k in range(3):
-            want(f[k], n * (d + cmin) * min(1.0, 1.5 * w[k] + 0.25), 'chord')
+            want(f[k], Nb[vi] * (d + cmin) * min(1.0, 1.5 * w[k] + 0.25), 'chord')
     return need
 
 
@@ -301,6 +293,71 @@ class PoseBank:
         """Points bound to the base (tri, bary, off), posed with weights W."""
         _, _, sh, Rw, tr = item
         return cd.pose_points(sh, Rw, tr, _evaluate(self.rest(item), self.base.F, tri, bary, off), W)[0]
+
+    def garment(self, item, cv: 'Converted') -> np.ndarray:
+        off = cv.off + cv.corr[item[0]] if item[0] in cv.corr else cv.off
+        return self.bound(item, cv.tri, cv.bary, off, dense(cv.bi, cv.bw, self.nb))
+
+
+BAKE_TOLERANCE = 0.002  # meters: a baked rest skeleton or base further than this from ours is stale
+
+
+def skin(P, W, R, Hp, H) -> np.ndarray:
+    """Points P (rest) skinned with dense weights W: the sum over bones b of W_b (Hp_b + R_b (P - H_b)),
+    as the runtime's skeleton does (DriverSliceFigure.bone_pose)."""
+    out = np.zeros_like(P)
+    nz = W > 1e-6
+    for b in range(W.shape[1]):
+        m = nz[:, b]
+        if m.any():
+            out[m] += W[m, b:b + 1] * (Hp[b] + (P[m] - H[b]) @ R[b].T)
+    return out
+
+
+class BakedPoses:
+    """The runtime's own poses (tools/pose_bake.gd: every family's skeleton in every clip, the
+    correction layer included), with PoseBank's interface. Items are (family, label, R, Hp): world
+    rotations (nb, 3, 3) and joint heads (nb, 3). Raises ValueError when the bake's rest skeleton or
+    base surface is not this base's (a bake from another base, or an older export)."""
+
+    def __init__(self, base: BaseMesh, families: dict, path: str):
+        import json
+        with open(path) as f:
+            rec = json.load(f)
+        if rec['bones'] != list(base.drv.bones):
+            raise ValueError(f'pose bake {path}: bones differ from the driver\'s')
+        self.base = base
+        self.nb = len(base.drv.bones)
+        self.Wb = dense(base.wi, base.ww, self.nb)
+        self._rest, self._H, self._body = {}, {}, {}
+        for fam, r in rec['families'].items():
+            if fam not in families:
+                continue
+            H = np.array(r['heads']).reshape(-1, 3)
+            # the neutral base is the driver's own skeleton (no family shape)
+            Hs = base.drv.H if fam == 'Neutral' else cd.Shape(
+                base.drv, cd.mix_params({fam: 1.0}), smooth=SMOOTH_PASSES, fit=FIT_MU).H
+            Vb = np.array(r['base']).reshape(-1, 3)
+            dh = float(np.abs(H - Hs).max())
+            dv = float(np.abs(Vb - families[fam]).max()) if Vb.shape == families[fam].shape else np.inf
+            if dh > BAKE_TOLERANCE or dv > BAKE_TOLERANCE:
+                raise ValueError(f'pose bake {path} is stale for {fam}: rest heads off by {dh * 100:.2f} cm, '
+                                 f'base by {dv * 100:.2f} cm; bake again from this base\'s export')
+            self._rest[fam], self._H[fam] = families[fam], Hs
+        self.items = [(it['family'], f"{it['family']} {it['clip']}@{it['time']:.2f}",
+                       np.array(it['rot']).reshape(-1, 3, 3), np.array(it['head']).reshape(-1, 3))
+                      for it in rec['items'] if it['family'] in self._rest]
+
+    def rest(self, item) -> np.ndarray:
+        return self._rest[item[0]]
+
+    def body(self, item) -> np.ndarray:
+        if item[1] not in self._body:
+            self._body[item[1]] = skin(self.rest(item), self.Wb, item[2], item[3], self._H[item[0]])
+        return self._body[item[1]]
+
+    def bound(self, item, tri, bary, off, W) -> np.ndarray:
+        return skin(_evaluate(self.rest(item), self.base.F, tri, bary, off), W, item[2], item[3], self._H[item[0]])
 
     def garment(self, item, cv: 'Converted') -> np.ndarray:
         off = cv.off + cv.corr[item[0]] if item[0] in cv.corr else cv.off
@@ -521,6 +578,91 @@ def self_crossings(P, F) -> list:
     for a, b in t.overlap(t):
         if a < b and not (set(F[a].tolist()) & set(F[b].tolist())):
             out.append((a, b))
+    return out
+
+
+POSE_ROUNDS = 3
+
+
+def _pose_clearance(tri, bary, off, corr, W, Fb, families, poses, L, deficits, log=print) -> dict:
+    """Each family's corrective raised until the cloth clears the skin in that family's baked poses too
+    (BakedPoses: the runtime's clips, the correction layer included). A posed deficit maps back exactly:
+    skinning is linear in a bound point's offset, so a frame offset change x moves the posed point by
+    M fr x (M the vertex's weighted bone rotations, fr its triangle's rest frame). Per round, every pose of
+    the family is measured and each vertex takes its largest demand, spread like the rest correctives
+    (BUMP_RINGS). `corr`: family -> corrective (updated copies returned). `deficits(P, V)`: the move per
+    garment vertex clearing it on body V."""
+    out = {f: c.copy() for f, c in corr.items()}
+    moved = {}
+    for fam, Vf in families.items():
+        items = [it for it in poses.items if it[0] == fam]
+        if not items:
+            continue
+        c = out.get(fam, np.zeros_like(off))
+        fr = cd.tri_frames(Vf, Fb)[tri]
+        start = c.copy()
+        aware = os.environ.get('POSE_CLEARANCE', '1') == '2'
+        for _ in range(POSE_ROUNDS):
+            need = np.zeros_like(off)
+            asks = []
+            if aware:
+                # the rest pose is one of the poses: a move a pose asks for must not sink the cloth at rest
+                d = deficits(_evaluate(Vf, Fb, tri, bary, off + c), Vf)
+                held = np.linalg.norm(d, axis=1) > 0
+                x = np.zeros_like(off)
+                x[held] = np.linalg.solve(fr[held], d[held][:, :, None])[:, :, 0]
+                asks.append(x)
+                need = x.copy()
+            for it in items:
+                d = deficits(poses.bound(it, tri, bary, off + c, W), poses.body(it))
+                held = np.linalg.norm(d, axis=1) > 0
+                if not held.any():
+                    continue
+                M = np.einsum('nb,bij->nij', W[held], it[2])
+                x = np.linalg.solve(M @ fr[held], d[held][:, :, None])[:, :, 0]
+                if aware:
+                    full = np.zeros_like(off)
+                    full[held] = x
+                    asks.append(full)
+                bigger = np.linalg.norm(x, axis=1) > np.linalg.norm(need[held], axis=1)
+                idx = np.nonzero(held)[0][bigger]
+                need[idx] = x[bigger]
+            if aware and asks:
+                # poses that ask for opposite moves (a sleeve's inner side: out of the arm raised, out of the
+                # torso lowered) cannot both be met by one offset: leave such a vertex as it is
+                A = np.stack(asks)
+                against = (np.einsum('pna,na->pn', A, need) < 0).any(0)
+                need[against] = 0
+            held = (np.linalg.norm(need, axis=1) > 0)[:, None]
+            if not held.any():
+                break
+            sm = need
+            for _ in range(BUMP_RINGS):
+                sm = np.where(held, need, L(sm))
+            if aware:
+                # a step that sinks cloth at rest where it was clear is not taken there
+                was = np.linalg.norm(deficits(_evaluate(Vf, Fb, tri, bary, off + c), Vf), axis=1) > 0
+                now = np.linalg.norm(deficits(_evaluate(Vf, Fb, tri, bary, off + c + sm), Vf), axis=1) > 0
+                sm[now & ~was] = 0
+            c = c + sm
+        rise = np.linalg.norm(np.einsum('nab,nb->na', fr, c - start), axis=1)
+        if os.environ.get('POSE_DEBUG'):
+            Pr = _evaluate(Vf, Fb, tri, bary, off)
+            for name, m in (('arms |x|>.25', np.abs(Pr[:, 0]) > 0.25),
+                            ('torso', (np.abs(Pr[:, 0]) <= 0.25) & (Pr[:, 1] > 0.95)),
+                            ('skirt', (np.abs(Pr[:, 0]) <= 0.25) & (Pr[:, 1] <= 0.95))):
+                if m.any():
+                    log(f'    {fam} {name}: {int(m.sum())} vertices, rise cm p50 {np.median(rise[m]) * 100:.1f} '
+                        f'p90 {np.percentile(rise[m], 90) * 100:.1f} max {rise[m].max() * 100:.1f}')
+            per = {}
+            for it in items:
+                d = deficits(poses.bound(it, tri, bary, off + start, W), poses.body(it))
+                per[it[1]] = int((np.linalg.norm(d, axis=1) > 0).sum())
+            log(f'    {fam} vertices short per pose before the pass: {per}')
+        if rise.max() > 0:
+            out[fam] = c
+            moved[fam] = (int((rise > 0.001).sum()), round(float(rise.max()) * 100, 1))
+    log(f'  pose clearance (baked poses): family -> (vertices moved over 1 mm, largest move cm) {moved}')
     return out
 
 
@@ -845,6 +987,11 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
     W = _draped(W, Pn, Fg, base, report)
     bi = np.argsort(-W, 1)[:, :4]
     bw = np.take_along_axis(W, bi, 1)
+    if isinstance(poses, BakedPoses) and os.environ.get('POSE_CLEARANCE', '1') != '0':
+        corr = _pose_clearance(
+            bd.tri, bd.bary, off, corr, dense(bi, bw / bw.sum(1, keepdims=True), len(base.drv.bones)), Fb,
+            families, poses, L,
+            lambda Pp, Vp: _deficits(Pp, Fg, Vp, Fb, cmin, hidden_face=hid_f, hidden_vert=hid_v), log)
     vis = visibility_all(families, Fb, {
         f: (_evaluate(Vf, Fb, bd.tri, bd.bary, off + corr[f] if f in corr else off), Fg)
         for f, Vf in families.items()})

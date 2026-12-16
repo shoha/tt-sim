@@ -55,6 +55,16 @@ CARRY_SMOOTH = int(os.environ.get('CARRY_SMOOTH', '8'))
 # Quaternius' Universal Animation Library (CC0) clips, read into arrays by the S2 spike (research
 # 2026-12-12-character-design, spikes/s2_retarget)
 UAL = os.path.join(HERE, 'data', 'ual1_clips.npz')
+# The runtime's own poses (tools/pose_bake.gd, run on an export of this base): when given, enclosure and
+# pose clearance use them in place of the Python bank (garment_convert.BakedPoses; a stale bake raises).
+POSE_BAKE = os.environ.get('POSE_BAKE', '')
+
+
+def pose_bank(base, fams):
+    """The poses garments are fitted and hidden in: the bake when POSE_BAKE names one, else the bank."""
+    if POSE_BAKE:
+        return garment_convert.BakedPoses(base, fams, POSE_BAKE)
+    return garment_convert.PoseBank(base, rt.Source(UAL), sorted({ual for ual, _ in CLIPS.values()}))
 
 
 def quat(R):
@@ -307,8 +317,7 @@ def on_base(drv, kit, tb: dict) -> tuple:
     fams = {'Neutral': base.V}
     for name in cd.FAMILIES:
         fams[name] = base.family(name)
-    poses = garment_convert.PoseBank(base, rt.Source(UAL), sorted({ual for ual, _ in CLIPS.values()}))
-    return tb, base, fams, poses
+    return tb, base, fams, pose_bank(base, fams)
 
 
 def main(out):
@@ -370,9 +379,9 @@ def main(out):
         fams[name] = base.family(name)
 
     carry_store(kit, base)
-    # Enclosure is measured in the clips' poses too (garment_convert.PoseBank).
-    poses = garment_convert.PoseBank(base, rt.Source(UAL), sorted({ual for ual, _ in CLIPS.values()}))
-    print(f'pose bank: {len(poses.items)} poses')
+    # Enclosure is measured in the clips' poses too (the runtime's, POSE_BAKE, else the Python bank).
+    poses = pose_bank(base, fams)
+    print(f'pose bank: {len(poses.items)} poses' + (f' baked ({POSE_BAKE})' if POSE_BAKE else ''))
 
     converted = {}
 
