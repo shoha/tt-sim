@@ -460,9 +460,9 @@ static func _trail_add(center: Vector3, radius: float) -> void:
 
 
 ## A hop inside a held stroke: shut points every trail_step_m (at most 8) from the head to `to`,
-## so the window opens along the jump at the close's rate. Round 6: with only the hopped point,
-## the segment from the open head drew its share down the whole jump in one frame (v4's b_pond
-## f166 to f167, a 36k frame against main's 13k).
+## so the window opens along the jump at the close's rate. With only the hopped point, the
+## segment from the open head would draw its share down the whole jump in one frame (a 36k frame
+## against 13k measured on the b_pond capture).
 static func _trail_fill(from: Vector3, to: Vector3, radius: float) -> void:
 	var count := mini(floori(from.distance_to(to) / maxf(trail_step_m, 0.1)), 8)
 	for k in range(1, count):

@@ -705,7 +705,7 @@ func _queue_pack_downloads(
 
 	var pack_path := Paths.USER_ASSETS_DIR + pack_id + "/"
 
-	# -- Phase 1: build candidate list on main thread (no I/O) --
+	# -- Build the candidate list on the main thread (no I/O) --
 	var candidates: Array[Dictionary] = []
 	var variant_file_counts: Dictionary = {}
 
@@ -756,7 +756,7 @@ func _queue_pack_downloads(
 	if manifest_url != "":
 		_save_download_state(pack_id, manifest_url, total_variants)
 
-	# -- Phase 2: file-existence scan on worker thread --
+	# -- Scan for existing files on a worker thread --
 	var thread_result: Dictionary = {"needs_download": [], "present_counts": {}}
 
 	var task_id := WorkerThreadPool.add_task(
@@ -778,7 +778,7 @@ func _queue_pack_downloads(
 
 	WorkerThreadPool.wait_for_task_completion(task_id)
 
-	# -- Phase 3: initialize progress, queue only missing files --
+	# -- Initialize progress, queue only missing files --
 	var pending_downloads: Array[Dictionary] = []
 	pending_downloads.assign(thread_result["needs_download"])
 	var present_counts: Dictionary = thread_result["present_counts"]

@@ -340,7 +340,7 @@ static func lay_into(
 				var tuck := ck == 2
 				at += o * (VERGE_OVER_M * (0.3 if tuck else 1.0)) - n * (h + (0.06 if tuck else 0.015))
 				# The roll turns halfway: turned whole, a shaded slope's verge facing the sun lit up
-				# as a bright band (card painter-buildings-fix3).
+				# as a bright band.
 				dn += (-n + o * 0.3) if tuck else (o * ROLL_TURN + n * (1.0 - ROLL_TURN))
 				sh = maxf(sh, 0.6 if tuck else 0.2)
 				bent = true

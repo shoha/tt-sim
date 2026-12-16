@@ -36,7 +36,7 @@ static var _abandoned := PackedInt64Array()
 var last_copied := 0
 ## Whole updates from the document's heights (tests, probes).
 var whole_updates := 0
-## Card river-snap3: the last pour field's rebake, in microseconds (probes).
+## The last pour field's rebake, in microseconds (probes).
 var last_pour_usec := 0
 
 var _field := GroundShadeField.new()
