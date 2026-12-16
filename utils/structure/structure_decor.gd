@@ -445,6 +445,7 @@ static func _ivy_placements(
 	return out
 
 
+# gdlint: disable=function-arguments-number
 ## The under-layer plant behind the ivy plant of `size` (class size), `scale`, centered at
 ## `center_x` with its foot at `foot_y` in the free rectangle `run`: smaller, shifted along the wall
 ## and sunk into it, a different variant than `id`; {} when it would not fit inside `run` (UNDER_*).
@@ -497,6 +498,7 @@ static func _under_placement(
 	}
 
 
+# gdlint: enable=function-arguments-number
 ## A variant of `ids` for draw `salt` that differs from every id of `avoid` (the neighbors to the
 ## left and below) when another variant exists.
 static func _unlike(ids: Array[String], seed_value: int, salt: int, avoid: Array) -> String:

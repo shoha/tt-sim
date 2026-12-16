@@ -120,7 +120,7 @@ func test_a_tree_an_event_takes_leaves_its_cell_and_comes_back() -> void:
 
 
 func test_a_burning_tree_draws_with_the_burn_shaders_and_follows_a_retone() -> void:
-	var scatter := _scatter([Vector2(1, 1)])
+	_scatter([Vector2(1, 1)])
 	var made := _paint()
 	var trees: PainterTrees = made[1]
 	var parent := Node3D.new()

@@ -554,6 +554,7 @@ static func _mark(
 	return maxf(body, cast) + h * h / (4.0 * k)
 
 
+# gdlint: disable=function-arguments-number
 ## Appends the patch of the dab whose outline is `own` (outline(), of `site_of` on this `grid`):
 ## its `vertices`, their `uvs` (the map-frame x, z the ground's shader reads), the four floats a
 ## vertex of `custom` (CUSTOM3: BASE, what the value loses, 0, and `slot` plus one, the stone's
@@ -696,3 +697,6 @@ static func append_dab(
 					indices.append(start + n)
 					indices.append(start + n + 1)
 	return vertices.size() - first
+
+
+# gdlint: enable=function-arguments-number

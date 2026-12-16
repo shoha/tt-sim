@@ -57,6 +57,7 @@ extends RefCounted
 const PREFIXES: Array[String] = ["_u1_ui_", "_ui_tour_", "_hintbar_"]
 
 
+# gdlint: disable=max-returns
 static func run(base: Node, step: Dictionary) -> String:
 	match String(step.get("action", "report")):
 		"settings":
@@ -121,6 +122,7 @@ static func run(base: Node, step: Dictionary) -> String:
 	return "unknown action %s" % step.get("action", "")
 
 
+# gdlint: enable=max-returns
 static func _menu(base: Node) -> SettingsMenu:
 	for child in base.get_tree().root.get_children():
 		if child is SettingsMenu and not child.is_queued_for_deletion():

@@ -73,6 +73,7 @@ static func shrinks_by_shader(mesh: Mesh) -> bool:
 	return true
 
 
+# gdlint: disable=function-arguments-number
 ## Starts a shrink-out of `transforms` of `mesh` under `parent` (which must be in the tree)
 ## and returns the temporary node, or null when there is nothing to animate. `stem`,
 ## `suffix` and `wind_category` are the chunk's (see ScatterGlbUtils.build_chunk; the node
@@ -113,6 +114,7 @@ static func start(
 	return node
 
 
+# gdlint: enable=function-arguments-number
 static func _ended() -> void:
 	running = maxi(running - 1, 0)
 

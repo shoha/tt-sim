@@ -327,7 +327,7 @@ func ensure_tiles() -> void:
 				VillagePlazas.surface_name(str(ground.get("plaza", ""))).to_lower(),
 			]
 		)
-		var tile := kit_field.tiles.add_tile(
+		kit_field.tiles.add_tile(
 			_kit_id(kit),
 			String(item["label"]),
 			"",
