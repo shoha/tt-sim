@@ -9,6 +9,7 @@ extends GutTest
 ## have a terrain section (the ash is a paint coat of the terrain core), so the editor tests need
 ## the native library and are pending without it; a map without one gets no ash.
 
+const PaintKind := preload("res://utils/terraform/kinds/paint/paint_kind.gd")
 const FOREST := "temperate_forest_summer_s1"
 const MEADOW := "grassland_meadow_summer_s1"
 ## The forest is painted over x < 0, the meadow over x > 0 (world meters).
@@ -39,7 +40,15 @@ func _editor(surfaces := PackedStringArray()) -> AuthoringEditor:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11)
 	if not surfaces.is_empty():
 		TerraRig.give_section(doc)
-		(doc.terra as TerraDoc).surfaces = surfaces
+		var terra := doc.terra as TerraDoc
+		terra.surfaces = surfaces
+		# A slot no primitive names is free for a new surface (TerraPaint.with_surfaces): a speck of
+		# paint in a corner names each one, so the table is truly full.
+		var corner := Vector2(9, 9)
+		for slot in surfaces.size():
+			var coat := PackedFloat32Array([slot])
+			coat.append_array(PaintKind.dab(corner, corner, 0.3, 0.1))
+			terra.add(TerraCore.PAINT, coat)
 	var editor := await _rig(doc)
 	_paint_biome(editor, FOREST, Vector3(-8, 0, -4), Vector3(-2, 0, 4))
 	_paint_biome(editor, MEADOW, Vector3(2, 0, -4), Vector3(8, 0, 4))

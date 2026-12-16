@@ -185,6 +185,7 @@
 	"res://tests/unit/test_village_plaza_move.gd": 8.4,
 	"res://tests/unit/test_village_tool.gd": 12.3,
 	"res://tests/unit/test_settlement_quick_presses.gd": 5.0,
+	"res://tests/unit/test_terra_surface_slots.gd": 2.0,
 	"res://tests/unit/test_walls.gd": 19.5,
 	"res://tests/unit/test_water_carve.gd": 6.0,
 	"res://tests/unit/test_water_distance.gd": 1.2,
