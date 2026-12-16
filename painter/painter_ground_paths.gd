@@ -5,13 +5,13 @@ extends RefCounted
 ## and cliffs"). Pure functions over a map document and a compiled sheet; bind() sets them on the
 ## ground materials.
 ##
-## The model. Every path-role surface a map paints with (PainterGroundRoles.surface_role "path")
+## The model. Every path-role surface a map paints with (GroundRoles.surface_role "path")
 ## takes a SLOT, up to MAX_SLOTS, with its own tone and its own pattern. The tone is the sheet's
 ## `path` role moved toward the surface's measured color (the library's albedo_mean_linear, as
 ## OKLCH): lightness, chroma and hue each by the surface's difference from PATH_REF (the color that
 ## paints exactly as the sheet's path), scaled by the sheet's `path-own`. A pale caliche, a gray
 ## cobble and a honey sandstone flag part, and every mood and sun still moves them as it moves the
-## path. The pattern is the surface's kind (PainterGroundRoles.path_kind: dirt, cobble, plates,
+## path. The pattern is the surface's kind (GroundRoles.path_kind: dirt, cobble, plates,
 ## tiles, gravel, planks), drawn by the ground shader (path_pattern). The slot map (R8, one texel
 ## per height sample, nearest) holds the slot whose blurred weight is largest there, 255 where no
 ## path lies; a map with one path surface binds no map, only `path_only`.
@@ -66,7 +66,7 @@ static func slots(doc: MapDocument) -> PackedStringArray:
 	ids.append_array(doc.surface_ids)
 	for id in ids:
 		if out.size() < MAX_SLOTS and not out.has(id):
-			if PainterGroundRoles.surface_role(id) == "path":
+			if GroundRoles.surface_role(id) == "path":
 				out.append(id)
 	return out
 
@@ -91,7 +91,7 @@ static func _slot_image_of(doc: MapDocument, planes: Array[PackedFloat32Array]) 
 	var n := sx * sz
 	var blurred: Array[PackedFloat32Array] = []
 	for k in used:
-		blurred.append(PainterFieldBlur.box(planes[k], sx, sz, PainterSurfaces.ZONE_BLUR))
+		blurred.append(FieldBlur.box(planes[k], sx, sz, GroundZoneMaps.ZONE_BLUR))
 	var bytes := PackedByteArray()
 	bytes.resize(n)
 	for i in n:
@@ -193,7 +193,7 @@ static func tones(
 		var ramp := PainterTones.ramp(sheet, mood, "path", elevation, "ground-", mid)
 		lit.append_array([PainterTones.linear(ramp[2]), PainterTones.linear(ramp[5])])
 		shade.append_array([PainterTones.linear(ramp[0]), PainterTones.linear(ramp[3])])
-		kinds.append(PainterGroundRoles.path_kind(id) if not id.is_empty() else 0)
+		kinds.append(GroundRoles.path_kind(id) if not id.is_empty() else 0)
 	var uniforms := PainterMeadowSwathes.tones(sheet, mood, elevation)
 	uniforms[&"path_dust"] = dust
 	uniforms[&"cliff_snow"] = num.call("cliff-snow")

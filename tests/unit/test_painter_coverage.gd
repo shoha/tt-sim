@@ -258,6 +258,6 @@ func test_a_burnt_forests_dead_wood_is_charcoal_and_other_biomes_keep_their_bark
 func test_charcoal_is_darker_and_less_chromatic_than_the_bark_it_comes_from() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	var base := PainterSheet.tone_lch(sheet, "summer", "bark", 60.0)
-	var char_tone := PainterGroundRoles.derived(sheet, "summer", PainterPlantRoles.CHARCOAL_ROLE, 60.0)
+	var char_tone := PainterTones.derived(sheet, "summer", PainterPlantRoles.CHARCOAL_ROLE, 60.0)
 	assert_lt(char_tone.x, base.x - 0.1, "darker")
 	assert_lt(char_tone.y, base.y, "less chroma")

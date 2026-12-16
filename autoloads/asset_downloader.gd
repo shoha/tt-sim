@@ -130,18 +130,18 @@ func request_download(
 	if target_path != "":
 		dest_path = target_path
 		if FileAccess.file_exists(dest_path):
-			call_deferred("_emit_completed", pack_id, asset_id, variant_id, dest_path)
+			_emit_completed.call_deferred(pack_id, asset_id, variant_id, dest_path)
 			return
 	else:
 		dest_path = get_cached_path(pack_id, asset_id, variant_id, file_type)
 		if dest_path != "":
-			call_deferred("_emit_completed", pack_id, asset_id, variant_id, dest_path)
+			_emit_completed.call_deferred(pack_id, asset_id, variant_id, dest_path)
 			return
 
 	# Already failed this session?
 	var dedup_key = target_path if target_path != "" else key
 	if _failed_downloads.has(dedup_key):
-		call_deferred("_emit_failed", pack_id, asset_id, variant_id, _failed_downloads[dedup_key])
+		_emit_failed.call_deferred(pack_id, asset_id, variant_id, _failed_downloads[dedup_key])
 		return
 
 	# Already downloading or queued?
@@ -205,9 +205,7 @@ func request_downloads_bulk(items: Array[Dictionary]) -> void:
 		)
 
 		if _failed_downloads.has(dedup_key):
-			call_deferred(
-				"_emit_failed", pack_id, asset_id, variant_id, _failed_downloads[dedup_key]
-			)
+			_emit_failed.call_deferred(pack_id, asset_id, variant_id, _failed_downloads[dedup_key])
 			continue
 
 		if in_flight.has(dedup_key):

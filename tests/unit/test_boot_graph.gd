@@ -106,10 +106,10 @@ func test_seam_bases_add_only_themselves() -> void:
 
 ## LevelEnvironmentManager loads with every level, Classic ones included, and reaches the painted
 ## look only through PaintedLookBase and PaintedWarmupBase, made by path on the first Painted check:
-## nothing it names reaches the look's own scripts, the life or the warm-up. It does reach much of
-## painter/ through AuthoredTerrain, PainterScene and PainterSurfaces included (TerraSession names
-## TerraCore, which names PainterZoneMaps, which names PainterSurfaces; the ground bake names
-## PainterTrees), so that part compiles with every level that has authored terrain.
+## nothing it names reaches the look's own scripts, the life or the warm-up. It does reach the
+## water painter through AuthoredTerrain (TerraBridge names the authoring editors, whose web names
+## TerraWaterLive, which names PainterWaterField and PainterWaterLockstep), so that part compiles
+## with every level that has authored terrain.
 func test_the_level_environment_names_no_painted_look_script() -> void:
 	var manager := "res://scenes/states/playing/level_environment_manager.gd"
 	var reached := _closure([manager], "")

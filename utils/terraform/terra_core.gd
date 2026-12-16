@@ -125,12 +125,12 @@ static func make_derive_grid(size: Vector2i, extent: Vector2) -> TerraDeriveFace
 ## The whole-map inputs of the derive's Painted stages for `doc` (card terraform-p3-painted-native;
 ## docs/systems/terraform.md "The stage chain"), as TerraDerive.set_painted_plan reads them: the
 ## document grid's step and extent, the rule fields' constants (TerrainRules), the zone map's plan
-## (PainterZoneMaps.plan; the zone stage runs only for a map without biomes) and the skirt's fall
+## (GroundZoneMaps.plan; the zone stage runs only for a map without biomes) and the skirt's fall
 ## and ring distances (TerrainMeshBuilder.skirt_vertex's, with AuthoredTerrain's width and fade).
 ## Every value is the one the game's own pass computes, so the stages' bytes are the game's.
 static func painted_plan(doc: MapDocument) -> Dictionary:
 	var step := doc.sample_step()
-	var zone := PainterZoneMaps.plan(doc)
+	var zone := GroundZoneMaps.plan(doc)
 	var base: Vector4 = zone["base"]
 	# Loaded by path, as TerrainMeshBuilder does: naming AuthoredTerrain would put the terrain node
 	# on this class's graph.

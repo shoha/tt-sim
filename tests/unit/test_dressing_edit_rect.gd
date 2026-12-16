@@ -164,9 +164,9 @@ func _grid() -> Rect2i:
 ## The kept zone maps and water field against a whole rebuild of the document as it is now.
 func _check(label: String) -> void:
 	var zones := _surfaces.zones()
-	var char_map := PainterZoneMaps.char_image(_doc)
-	var biome := PainterZoneMaps.biome_zone_image(_doc)
-	assert_eq(zones.zone.get_data(), PainterZoneMaps.zone_image(_doc).get_data(), "%s: zone" % label)
+	var char_map := GroundZoneMaps.char_image(_doc)
+	var biome := GroundZoneMaps.biome_zone_image(_doc)
+	assert_eq(zones.zone.get_data(), GroundZoneMaps.zone_image(_doc).get_data(), "%s: zone" % label)
 	assert_eq(zones.char_map == null, char_map == null, "%s: char map" % label)
 	assert_eq(zones.biome == null, biome == null, "%s: biome zone map" % label)
 	var whole := WaterField.build(_doc)

@@ -92,7 +92,7 @@ worker thread once their data is loaded.
 
 | File | Class | Role |
 |------|-------|------|
-| `ground_roles.gd` | `PainterGroundRoles` | Pure: surface id and biome id to one of the ground roles (meadow, floor, path, rock, shore) |
+| `utils/terrain/ground_roles.gd` | `GroundRoles` | Pure, the terrain model's: surface id and biome id to one of the ground roles (meadow, floor, path, rock, shore) |
 | `painter_ground_field.gd` | `PainterGroundField` | Keeps the shading field (normal, slope, convexity, nearest steep face from the document's heights) current per edit, and the terrain's back-face shadow caster |
 | `painter_ground_paths.gd` | `PainterGroundPaths` | Pure: the ground's path surfaces and cliff stone; `bind()` sets them on the ground materials |
 | `painter_path_presence.gd` | `PainterPathPresence` | Which painted surfaces appear anywhere, kept current without a pass over every sample |
@@ -102,13 +102,13 @@ worker thread once their data is loaded.
 | `painter_brushes.gd` | `PainterBrushes` | The ground's three brush masks (round dab, dry dab, flat stroke) in one Texture2DArray |
 | `painter_tuft_atlas.gd` | `PainterTuftAtlas` | The grass tufts' dab layouts in a texture array |
 | `painter_grass_marks.gd` | `PainterGrassMarks` | Draws every wide grass tuft of the authored scatter as blade strokes made of geometry |
-| `field_blur.gd` | `PainterFieldBlur` | Pure: the separable box blur of a float field the zone maps use |
+| `utils/terrain/field_blur.gd` | `FieldBlur` | Pure, the terrain model's: the separable box blur of a float field the zone maps use |
 
 **Zone and contact fields**
 
 | File | Class | Role |
 |------|-------|------|
-| `painter_zone_maps.gd` | `PainterZoneMaps` | The zone map, the char map and the biome zone map of one document, rebuilt by dirty rect or on a worker (see Model) |
+| `utils/terrain/ground_zone_maps.gd` | `GroundZoneMaps` | The terrain model's zone map, char map and biome zone map of one document, rebuilt by dirty rect or on a worker (see Model) |
 | `painter_occlusion.gd` | `PainterOcclusion` | The contact field: the shade pool and the seam where things stand on the ground (see Model) |
 | `painter_footprint.gd` | `PainterFootprint` | The plan shapes a structure's pool is drawn from (its walls' feet, not its yard or eaves) |
 | `painter_bodies.gd` | `PainterBodies` | What the contact field reads off a scatter mesh once: its separate bodies and their triangles |
@@ -223,7 +223,7 @@ worker thread once their data is loaded.
   materials; nothing is rebuilt.
 - **Zone maps.** A zone map is a texture on the document's height-sample grid (one texel per
   sample, blurred one sample) that tells the ground shader which role a place paints in:
-  `PainterZoneMaps` keeps the zone map (RGBA8: meadow share, path, rock, shore), the char map (R8,
+  `GroundZoneMaps` keeps the zone map (RGBA8: meadow share, path, rock, shore), the char map (R8,
   only when the document has an ash surface) and the biome zone map (RGBA8: dry, ash, earth, only
   when a biome paints in those roles). One `ImageTexture` per map is shared by the chunks, the
   skirt and the dabs.
@@ -269,9 +269,10 @@ worker thread once their data is loaded.
 - **Loaded on first use.** Only `render_style.gd` of `painter/` is in the start-up script graph
   (`test_boot_graph.gd`); everything else is loaded by path (`PAINTED_LOOK`, `PAINTED_WARMUP`,
   `TREES`, `BUILDINGS`, ...) on the first Painted draw. A Classic level still compiles part of it:
-  `LevelEnvironmentManager` names `AuthoredTerrain`, whose web reaches `PainterSurfaces`,
-  `PainterScene` and `PainterTrees` by name (`terra_core.gd` names `PainterZoneMaps`; the ground
-  bake's mass stamps name `PainterTrees`). `LevelEnvironmentManager` reaches the painter through two typed seam bases beside it
+  `LevelEnvironmentManager` names `AuthoredTerrain`, whose web reaches the water painter
+  (`TerraWaterLive` names `PainterWaterField` and `PainterWaterLockstep`); the terrain model
+  (`TerraCore`, `GroundZoneMaps`, the ground bake's `GroundMassStamps`) names no painter class, and
+  `PainterScene` is named by `map_view_fit.gd` alone. `LevelEnvironmentManager` reaches the painter through two typed seam bases beside it
   (`scenes/states/playing/`): `PaintedLookBase`, the look a level asks for (the scene host's take
   and releases, the valley air's ground, the life in the air, the surfaces' attach), which
   `PaintedLook` (`painter/painted_look.gd`) implements over `PainterScene`, `PainterLife` and
@@ -370,7 +371,7 @@ fire and token flags, `RenderStyle.choice` and the other process-wide state befo
   `test_painter_test_isolation.gd`, `test_boot_graph.gd`.
 - Ground and surfaces: `test_painter_surfaces.gd`, `test_painter_ground_siblings.gd`,
   `test_painter_ground_paths.gd`, `test_painter_path_first.gd`, `test_painter_wall_path.gd`,
-  `test_painter_zone_maps.gd` (partial equals whole), `test_painter_zone_worker.gd`,
+  `test_ground_zone_maps.gd` (partial equals whole), `test_ground_zone_worker.gd`,
   `test_painter_bank_map.gd`, `test_painter_grass_marks.gd`, `test_painter_flowers.gd`,
   `test_painter_fields.gd`, `test_painter_coverage.gd`, `test_painter_edit_hitch2.gd`,
   `test_painter_land_frame.gd`.
@@ -417,10 +418,10 @@ came from is the local branch `painterspike` (handoff `docs/plans/handoffs/paint
 | `PainterScene` | `painter/painter_scene.gd` | The scene host: takes the level's Environment and sun under Painted, restores them exactly when it lets go |
 | painted sky | `painter/shaders/painter_sky.gdshader` | A sky shader: horizon to zenith, a glow toward the level's sun, the far ground below the horizon; at the eye, cloud banks and a far hill band (see "The eye backdrop") |
 | `PainterBackdrop` | `painter/painter_backdrop.gd` | The pure eye-backdrop tones: the hill ranges, the tree-line and the clouds from the mood's own tones |
-| `PainterTones` | `painter/painter_tones.gd` | The pure tone ramp: a role's shade, middle and lit colors in two variants |
+| `PainterTones` | `painter/painter_tones.gd` | The pure tone ramp: a role's shade, middle and lit colors in two variants, and the middle tone of a derived role (`derived`) |
 | `PainterSurfaces` | `painter/painter_surfaces.gd` | The surface host: swaps the ground's and the scatter's materials for painted ones and back |
 | `PainterFields` | `painter/painter_fields.gd`, `painter/shaders/painter_field.gdshaderinc` | The village fields: the soil bed and crop rows in the ground, the crops' own tone, the hedges' species (see "Fields") |
-| `PainterGroundRoles` | `painter/ground_roles.gd` | The pure surface-id and biome-id to ground-role table (meadow, floor, path, rock, shore) |
+| `GroundRoles` | `utils/terrain/ground_roles.gd` | The terrain model's pure surface-id and biome-id to ground-role table (meadow, floor, path, rock, shore) |
 | `PainterPlantRoles` | `painter/plant_roles.gd` | The pure asset-id to plant kind and tone role table; trees get none |
 | `PainterBrushes` | `painter/painter_brushes.gd` | The ground's three brush-mark layers; the generator, loaded baked (below) |
 | `PainterBaked` | `painter/painter_baked.gd`, `painter/baked/*.res`, `tools/bake_painter.gd` | The brush masks and tuft layouts as saved images, loaded instead of drawn (see "Baked textures") |
@@ -614,24 +615,24 @@ time a level is drawn Painted) swaps materials on the live map and swaps them ba
   `child_entered_tree`, the scatter's `cells_applied` and `species_added`, and `ground_edited`
   (which rebuilds the zone texture). No polling, no per-frame work.
 
-Ground roles. `PainterGroundRoles.surface_role(id)` sorts a surface id by its `_`-separated words
+Ground roles. `GroundRoles.surface_role(id)` sorts a surface id by its `_`-separated words
 (first rule wins: rock, shore, floor, path, meadow; anything else is meadow), and
 `biome_role(id)` sorts a biome the same way. `test_painter_surfaces.gd` checks that every core
 surface resolves and that each core biome's role equals its own ground surface's. The zone
-texture (`PainterZoneMaps.zone_image`, RGBA8 per map cell, box-blurred) holds the meadow share,
+texture (`GroundZoneMaps.zone_image`, RGBA8 per map cell, box-blurred) holds the meadow share,
 the path share, the rock share and wet ground (shore), from the map document's base surface,
 biome slots and surface weights. Real role data is still to come: a `paint_role` per surface in
 the library (and a biome's role read from its ground surface) would replace the word rules.
 
-Zone maps per edit (card painter-zone-dirty-rect, 2026-11-21). `PainterZoneMaps` keeps the zone map,
+Zone maps per edit (card painter-zone-dirty-rect, 2026-11-21). `GroundZoneMaps` keeps the zone map,
 the char map and the biome zone map with their textures. A texel is a pure function of the PLAN
-(`PainterZoneMaps.plan`: the grid's size, the roles' channel tables, the base surface's role, which
+(`GroundZoneMaps.plan`: the grid's size, the roles' channel tables, the base surface's role, which
 arrays the document has, the dominant dry biome) and the samples within `ZONE_BLUR` of it, so an
 edit's `ground_edited` rectangle grown by `ZONE_BLUR` is recomputed from the samples around it and
 blitted into the kept images (`update`); a changed plan, a first paint and a terrain build (the
 skirt entering) rebuild whole (`build`, the same region functions over the whole grid). One
 `ImageTexture` per map, shared by the ground and the skirt, updated in place; a new one only for
-another size or format. `test_painter_zone_maps.gd` proves update == build bit for bit (center,
+another size or format. `test_ground_zone_maps.gd` proves update == build bit for bit (center,
 edges, corners, overlapping edits, paint alone, a changed plan). The shore channel reads the wet
 dressing, and a dressing refresh (`AuthoredTerrain.refresh_water_dressing`, after every water edit
 and every height edit on a map with water) marks only the samples whose dressing bytes changed
@@ -658,9 +659,9 @@ numbers in `PERFORMANCE.md` "The painted look after a water or height edit", Rou
 - The zone maps' deferred rebuild (`PainterSurfaces._rebuild_zone`) keeps its dirty mark while
   `AuthoredTerrain.water_dressing_pending()` is true (the document's dressing differs in size from
   the bound one: the first water's layer re-table has not landed), so the first river on a map
-  makes one whole build, when the refresh marks the whole grid, not two. `PainterZoneMaps.builds`
+  makes one whole build, when the refresh marks the whole grid, not two. `GroundZoneMaps.builds`
   counts the whole builds.
-- That whole build, and any whole build an edit causes (`PainterZoneMaps.wants_whole`: a changed
+- That whole build, and any whole build an edit causes (`GroundZoneMaps.wants_whole`: a changed
   plan, or a rect covering half the grid or more), runs on workers (card painter-edit-hitch4,
   2026-11-21): `build_async` copies the four sample arrays it reads (a packed array is shared by
   assignment, so a kept reference would see edits mid-read) and runs the region functions over 8
@@ -668,11 +669,11 @@ numbers in `PERFORMANCE.md` "The painted look after a water or height edit", Rou
   whole image's. The ground draws the maps it has until `PainterSurfaces._on_zone_frame` (on
   `process_frame`) sees the task done and lands it; edits that arrive meanwhile wait in the dirty
   mark and update their rect after the landing, so the settled maps equal a synchronous build
-  (`test_painter_zone_worker.gd`). `update` lands a build in flight first, `build` and `release`
+  (`test_ground_zone_worker.gd`). `update` lands a build in flight first, `build` and `release`
   drop it. The main thread never waits for a band task that has not run (card painter-edit-hitch4b:
   such a wait lasts as long as the pool is busy, and CI's unit tests stalled 12 minutes in the
   first-water test): `finish` lands a completed task or builds the same snapshot itself, and a
-  dropped task is waited for only once it has completed (`PainterZoneMaps._reap`, polled on
+  dropped task is waited for only once it has completed (`GroundZoneMaps._reap`, polled on
   `process_frame`). A first paint and a terrain build stay synchronous (no maps to show yet, or another
   map's). The first river: 60 ms off its frame, landed 2 frames later. The skirt a water swap
   re-adds for its river exits (`AuthoredTerrain.apply_river_exits`) builds whole on the worker
@@ -721,7 +722,7 @@ role's shade, which the ground's full violet pull swings to dark purple. `Painte
   surface has a hue; the sheet's `path-own` scales it (1). So in summer a cobble is a warm gray
   L 0.73 C about 0.035, a dirt road a tan L 0.81 C 0.08, a sandstone flag a honey L 0.84 C 0.065,
   caliche a cream L 0.88; every mood still moves them as the path. The
-  pattern is the surface's kind by its words (`PainterGroundRoles.path_kind`: dirt, cobble, plates,
+  pattern is the surface's kind by its words (`GroundRoles.path_kind`: dirt, cobble, plates,
   tiles, gravel, planks; dirt for an unknown). The slot map (R8, nearest, the slot whose box-blurred
   weight is largest, 255 none) exists only when two or more slots are painted; else `path_only`.
 - **Patterns** (`path_pattern` in the shader, the block-in only, each stone one flat color like a
@@ -2264,7 +2265,7 @@ by event (findings: `docs/research/2026-11-09-prototypes/compare/painter_final25
   `shaders/fire_glow.gdshaderinc` and `burn_ground()` lays the dried band and scorch on the role colors,
   the char in flat steps of its tone with a noise-broken edge, and a stepped, breathing glow into
   EMISSION: no soft gradients. Classic is unchanged (`glow_mirrors` is empty there).
-- **Scorched ground as a role, beside the biome ash.** `PainterGroundRoles` has a ninth role `char`
+- **Scorched ground as a role, beside the biome ash.** `GroundRoles` has a ninth role `char`
   (index 8, after coverage's dry, ash and earth; words `ash`, `char`, `charred`, `cinder`,
   `scorched`), toned from the sheet's `floor` ramp reduced to its luminance in a warm tint
   (`char_of`), so it follows the mood and the sun but never reads as moss. It is the scar a fire
@@ -2607,7 +2608,7 @@ painter_final25_coverage/matrix.md`; the current, code-read class-by-class audit
 
 - **Biome ground and tufts.** Three more ground roles, `dry` (savanna), `ash` (burnt forest) and
   `earth` (rocky badlands), and the plant roles `dry-grass` and `cactus`, are DERIVED
-  (`PainterGroundRoles.DERIVED`): at tone time from a keyframed role (`ground`, `stone`, `path`,
+  (`GroundRoles.DERIVED`): at tone time from a keyframed role (`ground`, `stone`, `path`,
   `grass`, `leaf`) moved by sheet numbers `<name>-hue`, `-chroma` and `-lift` in `:world`, so
   they follow every mood and sun with no per-keyframe lines. The ground shader reads them from
   a second zone texture (`zone2_map`: r dry, g ash, b earth, built by

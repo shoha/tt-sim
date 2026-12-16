@@ -44,7 +44,7 @@ func test_a_first_water_builds_the_zone_maps_once() -> void:
 	assert_eq(surfaces.zones().builds, builds + 1, "one whole build for the first water")
 	assert_eq(
 		surfaces.zones().zone.get_data(),
-		PainterZoneMaps.zone_image(doc).get_data(),
+		GroundZoneMaps.zone_image(doc).get_data(),
 		"the bytes are a whole build's"
 	)
 	surfaces.release()

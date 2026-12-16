@@ -16,7 +16,7 @@ extends RefCounted
 ## (LevelMap under the map container) or re-tones what is painted, {} puts everything back. While
 ## painted it follows the map: AuthoredTerrain.child_entered_tree (a chunk or the skirt built
 ## later, by a load, a rebuild or an edit) dresses the new node; AuthoredTerrain.ground_edited
-## (a brush) redoes the edited rectangle of the zone maps once that frame (PainterZoneMaps);
+## (a brush) redoes the edited rectangle of the zone maps once that frame (GroundZoneMaps);
 ## AuthoredScatter.cells_applied and species_added (a pan, a brush, a load that resolves a species
 ## later) paint any species not yet painted. Cells share their species' mesh, so a species is
 ## painted once for every cell.
@@ -34,7 +34,7 @@ extends RefCounted
 ## entering and leaving the eye view) reaches the original in its place and never replaces the
 ## stand-in's shader (test_painter_surfaces.gd).
 ##
-## Tones. Every color is the sheet's: the ground roles' ramps (PainterGroundRoles.TONE_ROLE,
+## Tones. Every color is the sheet's: the ground roles' ramps (GroundRoles.TONE_ROLE,
 ## PainterTones.ramp with the ground's numbers), each plant's role ramp (PainterPlantRoles), the
 ## flower accents, and the numbers for thinning, marks and the shadow step. A new elevation
 ## (the level's sun) re-tones the same materials.
@@ -54,10 +54,6 @@ const SOLID_SHADER := "res://painter/shaders/painter_solid.gdshader"
 const META := &"painter_surface"
 ## The map root's name under the map container (MapSourceLoader.install).
 const LEVEL_MAP := ^"LevelMap"
-## How far a biome's painted density pulls a sample to its role.
-const BIOME_PULL := 1.5
-## The zone map's blur radius in samples (no sample step of the masks reaches the screen).
-const ZONE_BLUR := 1
 ## While a sculpt stroke is held (AuthoredTerrain.stroke_held), the shading field and the zone maps
 ## follow its dabs every this many frames, not every frame: the rect of a few frames' dabs costs
 ## about what one frame's did (the dabs overlap), and the stroke's end redoes its whole rect exactly
@@ -118,9 +114,9 @@ var _banks := PainterBankMap.new()  ## Where a graded path moved the ground (the
 ## rebuild.
 var _path_ids := PackedStringArray()
 var _cliff_surface := ""
-## The zone maps (PainterZoneMaps), kept current per edit; the ground and the skirt share their
+## The zone maps (GroundZoneMaps), kept current per edit; the ground and the skirt share their
 ## textures.
-var _zones := PainterZoneMaps.new()
+var _zones := GroundZoneMaps.new()
 ## The samples edited since the last zone rebuild (AuthoredTerrain.ground_edited), and whether the
 ## next rebuild is whole (a first paint, a new or rebuilt terrain).
 var _zone_dirty := Rect2i()
@@ -341,7 +337,7 @@ func _on_terrain_child(node: Node) -> void:
 		_queue_zone()
 
 
-## An edit of the samples in `rect`: the next zone rebuild redoes that rectangle (PainterZoneMaps).
+## An edit of the samples in `rect`: the next zone rebuild redoes that rectangle (GroundZoneMaps).
 func _on_ground_edited(rect: Rect2i) -> void:
 	_zone_dirty = _zone_dirty.merge(rect) if _zone_dirty.has_area() else rect
 	_queue_zone()
@@ -635,7 +631,7 @@ func _on_zone_wait() -> void:
 
 
 ## Brings the ground's maps up to the terrain's document, once a frame after an edit: the shading
-## field (PainterGroundField), the zone maps (PainterZoneMaps: r meadow share, g path, b rock,
+## field (PainterGroundField), the zone maps (GroundZoneMaps: r meadow share, g path, b rock,
 ## a shore, and the char and biome zone maps; whole after a first paint or a terrain build, else
 ## the edited rectangle alone), the path slot map (only when the painted surfaces changed: a sculpt
 ## step leaves it) and the cliff surface.
@@ -660,7 +656,7 @@ func _rebuild_zone() -> void:
 	_banks.sync(doc, siblings())
 	var doc_key := [doc.get_instance_id(), doc.samples_x(), doc.samples_z()]
 	# The water's shore is read live from the wet tiles once the ground has them
-	# (PainterZoneMaps.wet_live); the change of plan rebuilds the map on a worker as any plan change.
+	# (GroundZoneMaps.wet_live); the change of plan rebuilds the map on a worker as any plan change.
 	var grid := _terrain.ground_grid
 	var live := grid != null and is_instance_valid(grid) and grid.wet_tiles()
 	if live != _zones.wet_live:
@@ -724,7 +720,7 @@ func _rebuild_zone() -> void:
 		material.set_shader_parameter(&"half_extent", extent * 0.5)
 		material.set_shader_parameter(&"skirt_fall", AuthoredTerrain.SKIRT_FADE_M)
 		material.set_shader_parameter(
-			&"base_meadow", 1.0 if PainterGroundRoles.surface_role(doc.base_surface) == "meadow" else 0.0
+			&"base_meadow", 1.0 if GroundRoles.surface_role(doc.base_surface) == "meadow" else 0.0
 		)
 	var paths_at := Time.get_ticks_usec()
 	var path_key: Array = [
@@ -765,7 +761,7 @@ func _bind_wet() -> void:
 
 
 ## The zone maps (tests and probes).
-func zones() -> PainterZoneMaps:
+func zones() -> GroundZoneMaps:
 	return _zones
 
 
@@ -790,7 +786,7 @@ func finish_zones() -> bool:
 	return landed
 
 
-## Polls the worker zone build once a frame until it lands (PainterZoneMaps.build_async).
+## Polls the worker zone build once a frame until it lands (GroundZoneMaps.build_async).
 func _watch_zone_build() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and not tree.process_frame.is_connected(_on_zone_frame):
@@ -945,12 +941,12 @@ func _tone_new(added: Array) -> void:
 func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 	var lit := PackedVector3Array()
 	var shade := PackedVector3Array()
-	for role: String in PainterGroundRoles.ROLES:
+	for role: String in GroundRoles.ROLES:
 		var base := Vector3(-1.0, 0.0, 0.0)
 		var pull := 1.0
 		var shade_lift := 0.0
-		if PainterGroundRoles.DERIVED.has(role):
-			base = PainterGroundRoles.derived(sheet, mood, role, elevation)
+		if GroundRoles.DERIVED.has(role):
+			base = PainterTones.derived(sheet, mood, role, elevation)
 		elif role == "rock":
 			# The cliff stone (PainterGroundPaths): its own tone and a lighter, less pulled shade.
 			base = PainterGroundPaths.cliff_tone(sheet, mood, elevation, _cliff_surface)
@@ -959,7 +955,7 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 		var ramp := PainterTones.ramp(
 			sheet,
 			mood,
-			PainterGroundRoles.TONE_ROLE[role],
+			GroundRoles.TONE_ROLE[role],
 			elevation,
 			"ground-",
 			base,
@@ -969,7 +965,7 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 		var colors: Array[Vector3] = []
 		for at: int in [2, 5, 0, 3]:
 			var c := PainterTones.linear(ramp[at])
-			colors.append(PainterGroundRoles.char_of(c) if role == "char" else c)
+			colors.append(GroundRoles.char_of(c) if role == "char" else c)
 		lit.append_array([colors[0], colors[1]])
 		shade.append_array([colors[2], colors[3]])
 	var num := func(prop: String) -> float: return PainterSheet.number(sheet, mood, prop, elevation)

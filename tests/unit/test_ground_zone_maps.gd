@@ -1,6 +1,6 @@
 extends GutTest
 
-## The painted ground's zone maps kept per edit (PainterZoneMaps; docs/systems/painter.md "Zone
+## The painted ground's zone maps kept per edit (GroundZoneMaps; docs/systems/painter.md "Zone
 ## maps"): an update over an edited rectangle gives the bytes a whole
 ## rebuild gives, for an edit in the middle, at an edge, in each corner, two overlapping edits and a
 ## paint edit alone; a changed plan rebuilds whole; an edit keeps the texture objects, a map of
@@ -65,16 +65,16 @@ func _scramble(
 
 
 func _whole_bytes(doc: MapDocument) -> Array:
-	var char_map := PainterZoneMaps.char_image(doc)
-	var biome := PainterZoneMaps.biome_zone_image(doc)
+	var char_map := GroundZoneMaps.char_image(doc)
+	var biome := GroundZoneMaps.biome_zone_image(doc)
 	return [
-		PainterZoneMaps.zone_image(doc).get_data(),
+		GroundZoneMaps.zone_image(doc).get_data(),
 		char_map.get_data() if char_map != null else null,
 		biome.get_data() if biome != null else null,
 	]
 
 
-func _kept_bytes(maps: PainterZoneMaps) -> Array:
+func _kept_bytes(maps: GroundZoneMaps) -> Array:
 	return [
 		maps.zone.get_data(),
 		maps.char_map.get_data() if maps.char_map != null else null,
@@ -86,7 +86,7 @@ func _kept_bytes(maps: PainterZoneMaps) -> Array:
 ## PainterSurfaces sends it) and checks the kept maps against a whole rebuild.
 func _edit_and_check(size: Vector2i, rects: Array, everything: bool, label: String) -> void:
 	var doc := _doc(size, 11)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	assert_not_null(maps.char_map, "the doc has an ash surface")
 	assert_not_null(maps.biome, "and dry biomes")
@@ -132,7 +132,7 @@ func test_two_overlapping_edits_equal_the_whole_rebuild() -> void:
 	)
 	# And two updates in turn, each over its own rect.
 	var doc := _doc(Vector2i(10, 10), 3)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
@@ -150,7 +150,7 @@ func test_a_paint_edit_alone_equals_the_whole_rebuild() -> void:
 func test_an_edit_outside_the_changed_maps_reach_changes_nothing() -> void:
 	# A sculpt step: ground_edited over the rule fields' reach, with no mask or paint change.
 	var doc := _doc(Vector2i(10, 10), 2)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	var before := _kept_bytes(maps)
 	maps.update(doc, Rect2i(10, 10, 12, 12))
@@ -160,7 +160,7 @@ func test_an_edit_outside_the_changed_maps_reach_changes_nothing() -> void:
 
 func test_a_changed_plan_rebuilds_whole() -> void:
 	var doc := _doc(Vector2i(10, 10), 4)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	maps.update(doc, Rect2i(1, 1, 2, 2))
 	assert_false(maps.last_whole, "the same plan")
@@ -184,11 +184,11 @@ func test_a_changed_plan_rebuilds_whole() -> void:
 func test_a_live_shore_leaves_the_dressing_out_of_the_zone_map() -> void:
 	var doc := _doc(Vector2i(10, 10), 9)
 	var wet := doc.water_dressing
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.wet_live = true
 	maps.build(doc)
 	doc.water_dressing = PackedByteArray()
-	assert_eq(maps.zone.get_data(), PainterZoneMaps.zone_image(doc).get_data(), "no dressing in it")
+	assert_eq(maps.zone.get_data(), GroundZoneMaps.zone_image(doc).get_data(), "no dressing in it")
 	maps.update(doc, Rect2i(2, 2, 3, 3))
 	assert_false(maps.last_whole, "water gone changes no plan")
 	doc.water_dressing = wet
@@ -200,7 +200,7 @@ func test_a_live_shore_leaves_the_dressing_out_of_the_zone_map() -> void:
 
 func test_an_edit_keeps_the_texture_objects() -> void:
 	var doc := _doc(Vector2i(10, 10), 6)
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(doc)
 	var textures := [maps.zone_texture(), maps.char_texture(), maps.biome_texture()]
 	var rng := RandomNumberGenerator.new()
@@ -216,7 +216,7 @@ func test_an_edit_keeps_the_texture_objects() -> void:
 
 
 func test_a_map_of_another_size_gets_textures_of_its_size() -> void:
-	var maps := PainterZoneMaps.new()
+	var maps := GroundZoneMaps.new()
 	maps.build(_doc(Vector2i(10, 10), 7))
 	var small := maps.zone_texture()
 	var doc := _doc(Vector2i(14, 9), 8)

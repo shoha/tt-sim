@@ -223,9 +223,9 @@ func advance(delta: float) -> void:
 		if node != null:
 			node.call(&"step", elapsed, delta)
 		var due := event.duration_s
-		if node != null and node.has_method(&"hold_s"):
+		if node is FireSweep:
 			# A fire's buildings may still be collapsing: the change waits for them.
-			due = maxf(due, float(node.call(&"hold_s")))
+			due = maxf(due, (node as FireSweep).hold_s())
 		if elapsed >= due and entry.owns_op and not entry.get("applied", false):
 			if edits.editor.is_stroking():
 				continue
@@ -245,15 +245,24 @@ func _make_effect(event: TerrainEvent) -> Node3D:
 	if not is_instance_valid(editor.map_root):
 		return null
 	var node: Node3D = null
+	var ready := false
 	match event.kind:
 		TerrainEvent.Kind.BRIDGE_COLLAPSE:
-			node = BridgeCollapse.new()
+			var collapse := BridgeCollapse.new()
+			editor.map_root.add_child(collapse)
+			ready = collapse.setup(editor, event)
+			node = collapse
 		TerrainEvent.Kind.FOREST_FALL:
-			node = ForestFall.new()
+			var fall := ForestFall.new()
+			editor.map_root.add_child(fall)
+			ready = fall.setup(editor, event)
+			node = fall
 		TerrainEvent.Kind.FIRE:
-			node = FireSweep.new()
-	editor.map_root.add_child(node)
-	if not node.call(&"setup", editor, event):
+			var sweep := FireSweep.new()
+			editor.map_root.add_child(sweep)
+			ready = sweep.setup(editor, event)
+			node = sweep
+	if not ready:
 		node.queue_free()
 		return null
 	return node

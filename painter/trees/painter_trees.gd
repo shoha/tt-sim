@@ -1170,6 +1170,10 @@ func _make_nodes(
 		nodes.append(node)
 	if not local and fast_material != null and nodes[0] != null:
 		PainterTreeFast.split_masses(nodes, fast_material, materials[0], name_stem, META)
+	# Their custom data is not grass-mass anchor data: the ground's mass stamps never walk them.
+	for node: Variant in nodes:
+		if node != null:
+			(node as Node).set_meta(GroundMassStamps.NOT_MASS_META, true)
 	return nodes
 
 

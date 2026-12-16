@@ -31,16 +31,16 @@ func test_every_core_biome_path_surface_is_a_path_with_its_own_pattern() -> void
 			continue
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BIOMES_DIR + "/" + file))
 		for id: String in (data.get("ground", {}) as Dictionary).get("paths", []):
-			assert_eq(PainterGroundRoles.surface_role(id), "path", "%s paints as a path" % id)
-			kinds[id] = PainterGroundRoles.PATH_KINDS[PainterGroundRoles.path_kind(id)]
+			assert_eq(GroundRoles.surface_role(id), "path", "%s paints as a path" % id)
+			kinds[id] = GroundRoles.PATH_KINDS[GroundRoles.path_kind(id)]
 	assert_eq(kinds.get("cobblestone"), "cobble")
 	assert_eq(kinds.get("flagstone"), "plates")
 	assert_eq(kinds.get("flagstone_sandstone"), "plates")
 	assert_eq(kinds.get("stone_tiles"), "tiles")
 	assert_eq(kinds.get("planks"), "planks")
 	assert_eq(kinds.get("dirt_road_packed"), "dirt")
-	assert_eq(PainterGroundRoles.PATH_KINDS[PainterGroundRoles.path_kind("gravel")], "gravel")
-	assert_eq(PainterGroundRoles.path_kind("someone_elses_lane"), 0, "unknown: the plain band")
+	assert_eq(GroundRoles.PATH_KINDS[GroundRoles.path_kind("gravel")], "gravel")
+	assert_eq(GroundRoles.path_kind("someone_elses_lane"), 0, "unknown: the plain band")
 
 
 func test_a_maps_path_surfaces_take_slots_in_order_and_a_meadow_none() -> void:
@@ -72,7 +72,7 @@ func test_each_path_surface_paints_its_own_tone_and_the_mood_moves_them() -> voi
 	var ids := PackedStringArray(["dirt_road_packed", "cobblestone", "flagstone_sandstone"])
 	var summer := PainterGroundPaths.tones(sheet, "summer", 60.0, ids)
 	assert_eq((summer["lit"] as PackedVector3Array).size(), PainterGroundPaths.MAX_SLOTS * 2)
-	assert_eq(summer["kind"][1], PainterGroundRoles.PATH_KINDS.find("cobble"))
+	assert_eq(summer["kind"][1], GroundRoles.PATH_KINDS.find("cobble"))
 	var lch := func(c: Vector3) -> Vector3:
 		return PainterSheet.lch_of_color(Color(c.x, c.y, c.z).linear_to_srgb())
 	var dirt: Vector3 = lch.call(summer["lit"][0])

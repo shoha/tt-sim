@@ -140,7 +140,7 @@ stays in `AGENTS.md` "Adding Features" ("New authoring tool").
   (a whole tier, `HeightBrush.tier_target_level`) and its cliff profile `HeightBrush.tier_goal()`
   (tops exactly on `k * tier_height_m`). Height edits and their refresh calls are in
   [authored_terrain.md](authored_terrain.md). `HeightEditor` (`AuthoringEditor.heights`, split
-  out on 2026-10-09 like `WaterEditor` and `CrossingEditor`) runs the strokes and owns the
+  out like `WaterEditor` and `CrossingEditor`) runs the strokes and owns the
   height work: chunks within `TERRAIN_BUDGET_USEC` (4 ms) and plant and prop snapping within
   `SNAP_BUDGET_USEC` (2.5 ms) a frame, the collision, rock keeping, the regeneration;
   `AuthoringEditor`'s height entry points (`begin_height_stroke`, `has_height_work`,
@@ -613,17 +613,21 @@ Probe and numbers:
   none (`LiveEdits.refusal()`). Live edits change the session's copy, never `map.ttmap`; a
   later "Save into map" would.
 - **Op format** (`LiveEditCodec`): `{"v": 1, "kind", "args", "redo"}`, one op per history
-  entry's redo or undo, at most `MAX_BYTES` (4 MB, crossing in 64 KB chunks). The six kinds
-  and the public methods they go through, which are the methods history binds: `mask`
-  `AuthoringEditor.apply_mask_diff`, `surface` `apply_surface_diff`, `props` `set_prop_cell`,
-  `height` `HeightEditor.apply_diff`, `water` `WaterEditor.apply_edit`, `crossings`
-  `CrossingEditor.apply_list`. One side travels: a record or redo its after side, an undo its
+  entry's redo or undo, at most `MAX_BYTES` (4 MB, crossing in 64 KB chunks). The kinds
+  (`LiveEditCodec.KINDS`) and the public methods they go through, which are the methods history
+  binds: `mask` `AuthoringEditor.apply_mask_diff`, `surface` `apply_surface_diff`, `props`
+  `set_prop_cell`, `height` `HeightEditor.apply_diff`, `crossings` `CrossingEditor.apply_list`,
+  `walls` `WallEditor.apply_list`, `structures` `StructureEditor.apply_list`, `settlements`
+  `SettlementEditor.apply_list`, `terra` `TerraEditor.apply_edits` and `terra_check`
+  `TerraEditor.apply_check`. There is no water kind: water is made only by the terrain core, so it
+  travels inside the `terra` op and a peer derives it; a `water` op is refused at decode as an
+  unknown kind. One side travels: a record or redo its after side, an undo its
   before side (`"redo": false`: diffs with their before blocks, records with their `*_before`
   fields, applied with `redo` false, so a kept rock goes back into the scatter and a mask the
   stroke allocated is dropped as the host's undo does); both id lists of a diff travel either
   way (`SurfaceStroke.changes_plants` reads both). A props or crossings undo is the same method
-  with the before rows or list. Water bodies and crossings travel as the document's JSON
-  (`MapWaterIO.body_json`, `MapCrossingIO.crossing_json`). `op_of(entry, editor, undo)` reads
+  with the before rows or list. Crossings travel as the document's JSON
+  (`MapCrossingIO.crossing_json`). `op_of(entry, editor, undo)` reads
   the entry's redo or undo Callable; it finishes the host's height work first, since a
   sculpt's record is complete only once its kept rocks land. Payloads on a 200 ft map: 0.1 to
   10 KB. A Fire lay (card F2) is a group, so three ops: its fire (`mask`, `fire_mask` only,
@@ -651,7 +655,7 @@ Probe and numbers:
   out of step from there; `problem` says why) and only the host sends.
 - **Order and frame cost:** `apply(op, editor)` finishes whatever height work an earlier op
   left first (a props op must see the rocks a sculpt kept; a later op's regeneration must not
-  be snapped twice), so order holds whoever calls it. A `height` or `water` op passes `spread`:
+  be snapped twice), so order holds whoever calls it. A `height` op passes `spread`:
   its heights go into the document and the queue and the call returns (about 1 ms); the
   editor's `step_height_work()` drains the chunks and the snap within the budgets above, the
   collision on a frame of its own, then the rest on the next (`HeightEditor.after_work`:

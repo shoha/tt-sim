@@ -47,7 +47,7 @@ extends Node
 ## Closing. A session freed with a derive in flight never waits for it (TerraDerive's destructor
 ## joins its thread, and a WorkerThreadPool task must be waited for once): the task or the busy
 ## derive is parked in a process-wide list and let go once it has completed, polled once a frame
-## while any is left (_reap(), PainterZoneMaps' pattern).
+## while any is left (_reap(), GroundZoneMaps' pattern).
 ##
 ## Saving. attach() sets the document's before_save callable to capture_for_save(), which
 ## MapDocumentSnapshot.capture() calls on the main thread: when the session is ready and its record

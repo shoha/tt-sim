@@ -63,7 +63,7 @@ void blur_rect(const PaintedPlan &p, Src src, const Rect &r, float *dst) {
 	}
 }
 
-// PainterFieldBlur.box at radius 1 of a w x h plane (w, h >= 2): three taps a row, the edges outside
+// FieldBlur.box at radius 1 of a w x h plane (w, h >= 2): three taps a row, the edges outside
 // the loop, then three rows.
 std::vector<float> box3(const std::vector<float> &a, int w, int h) {
 	std::vector<float> tmp(size_t(w) * h), out(size_t(w) * h);
@@ -194,7 +194,7 @@ void rule_fields_block(const PaintedPlan &p, const PaintedIn &in, const Rect &r,
 	}
 }
 
-// PainterZoneMaps.zone_region and char_region (has_biomes false, has_surfaces true: the bridge
+// GroundZoneMaps.zone_region and char_region (has_biomes false, has_surfaces true: the bridge
 // writes the surface weights whole) over `r`, from the samples of `r` grown by ZONE_BLUR.
 void zone_rect(const PaintedPlan &p, const PaintedIn &in, const Rect &r, uint8_t *zone, uint8_t *char_map) {
 	const Rect src = r.grow(1).clip(p.w, p.h);

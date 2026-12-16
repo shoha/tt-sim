@@ -25,7 +25,7 @@
  * and litter zones), which follows the terrain and needs no nodes. A mark whose pixel footprint
  * passes `mark_px` fades out (each at its own limit), and past the upper limit the search is
  * skipped: the far ground is the flat block-in.
- * Roles (PainterGroundRoles.ROLES): meadow 0, floor 1, path 2, rock 3, shore 4. PainterSurfaces
+ * Roles (GroundRoles.ROLES): meadow 0, floor 1, path 2, rock 3, shore 4. PainterSurfaces
  * makes the zone map from the terrain material's own maps (r meadow share, g path, b rock,
  * a shore) and the role ramps from the sheet. The material is lit only as a SELECTOR: light()
  * reads the sun's ATTENUATION and N.L and writes the role's lit or shade color, with the
@@ -67,7 +67,7 @@ uniform float cut_amp = 0.0;
 // shadow or terminator says where the key stands while it changes sides.
 uniform float key_lit = 1.0;
 // The path surfaces (PainterGroundPaths): per slot two variants of the lit and the shade color
-// (LINEAR) and a pattern (PainterGroundRoles.PATH_KINDS: 0 dirt, 1 cobble, 2 plates, 3 tiles,
+// (LINEAR) and a pattern (GroundRoles.PATH_KINDS: 0 dirt, 1 cobble, 2 plates, 3 tiles,
 // 4 gravel, 5 planks); the slot map (R8, the slot index, 255 none) or, with no map, the one slot
 // the map paints (-1: the path role's own tone, the dirt pattern).
 uniform vec3 p_lit[16];
@@ -628,7 +628,7 @@ vec4 zone(vec2 xz) {
 // The shore role's share at map-frame point `xz`, `zone_a` the zone map's (its shore channel). While
 // the ground reads the derive's wet dressing tiles (grid_wd_on: a live Water stroke and after it),
 // at least the dressing's own bed and shore there, as the zone map takes them
-// (PainterZoneMaps.zone_region: max of R and G), so a held stroke's sand lands with its bed instead
+// (GroundZoneMaps.zone_region: max of R and G), so a held stroke's sand lands with its bed instead
 // of when the zone map is rebuilt after the release (W2b). Blurred as the zone map is (card
 // water-ring): the mean of four taps at (+-0.816, +-0.816) samples, the 3 x 3 box's variance, so the
 // held sand's edge is the finished one's and the rebuild moves none (GroundGrid.held_shore, its CPU

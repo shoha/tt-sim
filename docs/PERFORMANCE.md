@@ -2981,7 +2981,7 @@ Three of the causes left over above, fixed without changing a result:
   whole build) and the re-table then marked the whole grid (a second). `PainterSurfaces._rebuild_zone`
   now keeps its dirty mark while `AuthoredTerrain.water_dressing_pending()` is true (the document's
   dressing and the bound one differ in size: the re-table has not landed), so the refresh's whole
-  mark makes the one build. `PainterZoneMaps.builds` counts them: one per first river (was two).
+  mark makes the one build. `GroundZoneMaps.builds` counts them: one per first river (was two).
 - **The water field's flush in every landing frame.** A river landing edits the ground three frames
   running (carve, settle, dressing refresh), each frame already holding the zone maps' rect update.
   `PainterWaterField` merges the edits' rects and redoes them once, in the first frame after one
@@ -3063,7 +3063,7 @@ in its own worktree against the branch, twice each (worst of 120 frames; frames 
 | placed boulder (3) | 15.3, 11.0, 11.6; 17.5, 12.9, 11.5 | 14.9, 12.6, 11.6; 15.7, 11.8, 11.3 |
 
 Frames over 33 ms: main 5 and 4, branch 3 and 4. Left: river 1's single whole zone build (D
-64-65 ms, `PainterZoneMaps.build` from `_rebuild_zone`, deferred, once per map: the next
+64-65 ms, `GroundZoneMaps.build` from `_rebuild_zone`, deferred, once per map: the next
 candidate for a worker or a split over frames), once a 33.3 ms landing ground frame, and the
 river-through-the-wall release (31-43 ms of node time: the plan 17-21 ms and `through_rises`
 6-9 ms, synchronous, as on main). `ident.json`'s digests equal main's at every step.
@@ -3071,9 +3071,9 @@ river-through-the-wall release (31-43 ms of node time: the plan 17-21 ms and `th
 ### Round 4 (card painter-edit-hitch4, 2026-11-21)
 
 Attributed with temporary section timers. River 1's whole zone build (D 64 ms;
-`PainterSurfaces._rebuild_zone` -> `PainterZoneMaps.update`, whose plan changed: the shore reads
+`PainterSurfaces._rebuild_zone` -> `GroundZoneMaps.update`, whose plan changed: the shore reads
 the first dressing -> `build`) is all `zone_region` over the 245-sample grid, about 59 ms: the
-per-sample loop about 36, `PainterFieldBlur.box` of the one touched channel 12, `_write` 8, the
+per-sample loop about 36, `FieldBlur.box` of the one touched channel 12, `_write` 8, the
 flat channels' byte fill 3; plan and upload under 1 ms. It now runs on workers (`build_async`, 8
 row bands in one group task; docs/systems/painter.md "Zone maps") and lands 2 frames later (one
 task: 20 frames). The river-through-the-wall release (C 24/33/43 ms for w1/w2/w3) is
@@ -3194,7 +3194,7 @@ job plus wall and path), main 15a65acf against the branch, three runs each, `gam
 
 `ident.json`'s digests equal main's at every step. The land frame (about 153 ms: 30 chunks in
 place, shade field and zone rects, the snap) is left: its zone rect is about a fifth of a 320 ft
-map's grid, under `PainterZoneMaps.WORKER_SHARE`, and budgeting the chunks would leave chunks
+map's grid, under `GroundZoneMaps.WORKER_SHARE`, and budgeting the chunks would leave chunks
 edited in place after the landing's `settle_heights`. Evidence:
 `D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/today_attrib/river_landing/`.
 
@@ -3204,7 +3204,7 @@ Land frame (card painter-land-frame, 2026-11-22). Three costs left the frame, re
 in-place update straight to their settling rebuild (the same geometry from the document; their stale
 vertex copies are dropped), so none misses it; `_finish` waits for the plants' snap, whose start
 rows its history entry records (`HeightEditor.snapping`). The zone maps' update of a rect of 4096
-samples or more runs on the band worker (`PainterZoneMaps.update_async`, landing by a blit), and the
+samples or more runs on the band worker (`GroundZoneMaps.update_async`, landing by a blit), and the
 shading field's on a WorkerThreadPool task over a copy-on-write clone (`PainterGroundField`, the
 same abandon-never-wait rules). The carve's chunks now arrive over the frames after the landing, the
 shading and zone maps a frame or two after it (not checked by eye). Interleaved A/B, bench job,

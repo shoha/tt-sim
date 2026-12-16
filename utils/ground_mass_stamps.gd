@@ -22,6 +22,10 @@ const MIN_TUFTS := 6
 ## Anchors are grouped on a grid this fine (1 / meters).
 const ANCHOR_GRID := 20.0
 const GRADIENT_PX := 64
+## Metadata on a MultiMeshInstance3D whose custom data is not mass-anchor data: collect() never
+## walks it. The painted trees' nodes carry it (their custom data is a tree row and a first unit,
+## PainterTreePack.add_instances).
+const NOT_MASS_META := &"not_grass_mass"
 
 ## The stamps' materials, one per blend mode, kept for the life of the app. A CanvasItemMaterial
 ## shares one shader per blend mode only while a material of it lives, so making them anew on
@@ -33,13 +37,10 @@ static var _materials: Dictionary = {}
 ## Per mass anchor the moments of its tufts' world XZ positions (count, sum x, sum z, sum xx,
 ## sum zz, sum xz), from every anchored MultiMesh under `root`.
 ##
-## The painted trees' nodes (PainterTrees.META) are skipped: their custom data is (tree row, first
-## unit, 0, 0) (PainterTreePack.add_instances), so no instance of theirs is ever anchored. Their
-## MultiMeshes held a buffer only, so the first read of each one was a GPU readback (27 ms a node
-## in a window), which the restamp after a path stroke paid: one 67-80 ms frame about a second
-## after the release on a reopened map (card painter-path-release). They keep a CPU copy now
-## (MultiMeshCpu, card painter-mm-readback), and the skip still saves walking them. The sums are
-## the same.
+## A node marked NOT_MASS_META is skipped (the painted trees' nodes): its custom data is (tree row,
+## first unit, 0, 0), so no instance of it is ever anchored. Their MultiMeshes keep a CPU copy
+## (MultiMeshCpu), and the skip saves walking them; a buffer-only MultiMesh would cost a GPU
+## readback on the first read (27 ms a node in a window).
 static func collect(root: Node) -> Dictionary:
 	var sums := {}
 	if root == null:
@@ -49,7 +50,7 @@ static func collect(root: Node) -> Dictionary:
 		var mm := mmi.multimesh
 		if mm == null or mm.mesh == null or not mm.use_custom_data:
 			continue
-		if mmi.has_meta(PainterTrees.META):
+		if mmi.has_meta(NOT_MASS_META):
 			continue
 		var xf := mmi.global_transform
 		for i in mm.instance_count:

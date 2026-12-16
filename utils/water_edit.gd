@@ -351,8 +351,8 @@ static func _kept_as_drawn(
 ## The rest of the gesture is not lost: `report.rest` lists the line's other parts between its
 ## troughs and crests (WaterConditioner.monotone_parts) as [points, half_widths] lines that each
 ## run downhill, a climbing part turned round so it runs down from its crest. plan_river() returns
-## one stroke, so the caller plans each of them on the document as it stands once the parts before
-## it are carved (WaterEditor.compute does, in the same history entry; at most MAX_PIECES).
+## one stroke, so a caller that wants the rest plans each of them on the document as it stands once
+## the parts before it are carved (at most MAX_PIECES).
 static func _descending(
 	doc: MapDocument,
 	points: PackedVector2Array,

@@ -1,9 +1,8 @@
-class_name PainterFieldBlur
+class_name FieldBlur
 extends RefCounted
 
-## The separable box blur of a w x h float field the painted ground's zone maps use
-## (PainterSurfaces.zone_image and its siblings). Pure; split out of PainterSurfaces to keep it
-## under the file-length cap.
+## The separable box blur of a w x h float field, the one the ground's zone maps and path slot map
+## use. Pure.
 
 
 ## A separable box blur of a w x h field, radius r samples (edges clamp). Radius 1, the zone map's,

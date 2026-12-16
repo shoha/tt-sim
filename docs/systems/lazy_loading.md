@@ -103,8 +103,11 @@ must be ready before the look is made, has its own base, `PaintedWarmupBase`, wh
 per painter class. These two are not on the start-up graph, so they are not in `SEAM_BASES`;
 `test_the_level_environment_names_no_painted_look_script` walks the manager's names instead. That
 walk also shows a leak the seam does not close: the manager names `AuthoredTerrain`, whose web
-reaches `PainterSurfaces` and `PainterScene` (`TerraCore` names `PainterZoneMaps`, which names
-`PainterSurfaces`), so those compile with every level that loads the manager.
+reaches the water painter (`TerraBridge` names the authoring editors, whose web names
+`TerraWaterLive`, which names `PainterWaterField` and `PainterWaterLockstep`), so `PainterWater`, `PainterWaterField` and the
+scripts they name (10 painter scripts besides `RenderStyle`, a cold load of `authored_terrain.gd`)
+compile with every level that loads the manager. The terrain model itself (`TerraCore`,
+`GroundZoneMaps`, `GroundMassStamps`) names no painter class.
 
 Keep a base thin: fields, constants the start-up side reads, and abstract methods. A method that
 needs no other class may live in the base; one that needs the lazy web is declared abstract. Add
