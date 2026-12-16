@@ -1,28 +1,27 @@
 class_name RiverExitMesh
 extends RefCounted
 
-## The geometry of the rivers that run on past the map edge (phase 6, P6-1; RiverExits finds
-## them and their courses): a channel carved into the ground skirt along each continued course,
-## and a ribbon of water in it. The ponds that reach the edge (P6-4, PondExits: a basin lobe and
-## its water) are built with them, in the same windows and surfaces; where a pond's water and a
-## river's would overlap, the river's is cut back (PondExits.clip). Pure: mesh arrays only,
-## built on a worker (AuthoredLoadPrep
-## at load, AuthoredWater's refresh after an edit) and handed to AuthoredTerrain, which owns
-## the skirt.
+## The geometry of the rivers that run on past the map edge (RiverExits finds them and their
+## courses): a channel carved into the ground skirt along each continued course, and a ribbon of
+## water in it. The ponds that reach the edge (PondExits: a basin lobe and its water) are built
+## with them, in the same windows and surfaces; where a pond's water and a river's would overlap,
+## the river's is cut back (PondExits.clip). Pure: mesh arrays only, built on a worker
+## (AuthoredLoadPrep at load, AuthoredWater's refresh after an edit) and handed to
+## AuthoredTerrain, which owns the skirt.
 ##
 ## The channel. The skirt (TerrainMeshBuilder.build_skirt_arrays) is a ring of 8 rings
 ## stepping out from the map's boundary samples, too coarse across its width to carry a
 ## channel a few meters wide that bends. Around each river exit a window of skirt columns is
 ## cut out of it (skip_columns()) and rebuilt as a patch with a ring every quarter meter near
 ## the map (coarser further out) to the channel's reach, the skirt's own 8 rings included, so the
-## skirt's cost stays as it was
-## everywhere else. The patch's two outer columns carry no channel; their extra vertices lie
-## on the skirt's own edges (heights and normals interpolated), so the patch meets the skirt
-## without a crack. Ring 0 is the map's boundary vertices, as in the skirt. Past the edge the
-## ground along the course is the river's own cross-section on the edge (the map's boundary
-## heights across the carve's bed and banks, PROFILE_BANK_M past the half-width either side,
-## edge_point(); read 0.3 m inside, it was up to 0.12 m deeper than the edge and drew a step
-## in the waterline at the seam and a deeper, greener stream past it) carried along the course,
+## skirt costs no more everywhere else. The patch's two outer columns carry no channel; their
+## extra vertices lie on the skirt's own edges (heights and normals interpolated), so the patch
+## meets the skirt without a crack. Ring 0 is the map's boundary vertices, as in the skirt. Past
+## the edge the ground along the course is the river's own cross-section on the edge (the map's
+## boundary heights across the carve's bed and banks, PROFILE_BANK_M past the half-width either
+## side, edge_point(); read 0.3 m inside, it would be up to 0.12 m deeper than the edge and draw
+## a step in the waterline at the seam and a deeper, greener stream past it) carried along the
+## course,
 ## lowered with the skirt where the skirt falls back to the map floor, and eased back to the
 ## skirt at its sides and where the skirt's fade (RiverExits.skirt_alpha, the shader's twin)
 ## runs out. It never raises the skirt. UV2 carries the wet dressing (x the bed weight, y the
@@ -48,7 +47,7 @@ const LATERAL_BLEND_M := 1.2
 const LEAD_IN_M := 2.0
 ## The channel eases back to the skirt as the skirt's fade falls from FADE_ALPHA to
 ## FADE_SETTLED_ALPHA: late, so the river keeps its width into the haze, but settled before
-## the fade ends (P6-3), and the ribbon runs on under the settled skirt to where the fade is 0.
+## the fade ends, and the ribbon runs on under the settled skirt to where the fade is 0.
 const FADE_ALPHA := 0.1
 const FADE_SETTLED_ALPHA := 0.02
 ## Past the edge the skirt beside a mouth eases from the carve's height at the edge to the
@@ -110,11 +109,12 @@ static func skirt_parts(
 ## "pieces": the per-window patches and per-mouth ribbons by key, "built": how many of them
 ## were built rather than reused}, or {} when no river leaves the map.
 ##
-## The cache (P6-3: about 280 ms of worker time per exit, rebuilt on every water edit while any
-## exit existed). Each window's patch and each mouth's ribbon is a pure function of what its
-## key hashes (_channel_key, _ribbon_key: the mouths reaching the window, their course near
-## the edge, level and cross-section, the boundary heights over the window, the ring distances
-## and the fade); `previous`, an earlier build() of this map (AuthoredTerrain.river_exits()),
+## The cache (a build costs about 280 ms of worker time per exit, and every water edit would
+## rebuild it while any exit exists). Each window's patch and each mouth's ribbon is a pure
+## function of what its key hashes (_channel_key, _ribbon_key: the mouths reaching the window,
+## their course near the edge, level and cross-section, the boundary heights over the window,
+## the ring distances and the fade); `previous`, an earlier build() of this map
+## (AuthoredTerrain.river_exits()),
 ## lends every piece whose key is unchanged, so a water edit away from the exits rebuilds none.
 ## A key is a 32-bit hash, as CrossingCache's.
 static func build(
@@ -229,8 +229,8 @@ static func _channel_key(
 				var s := (sample + Vector2i(dx, dz)).clamp(Vector2i.ZERO, last)
 				heights.append(doc.heights[doc.sample_index(s.x, s.y)])
 	# The ring distances by the micrometer: as doubles, distances equal to nine decimals hashed
-	# differently on the refresh worker and on the main thread (p6_perf.gd cache_check), and
-	# every window missed the cache.
+	# differently on the refresh worker and on the main thread (tools/render_jobs/probes/
+	# p6_perf.gd cache_check), and every window missed the cache.
 	var rings := PackedInt32Array()
 	for d in dists:
 		rings.append(roundi(d * 1e6))
@@ -415,8 +415,8 @@ static func move_column(
 			var now := TerrainMeshBuilder.skirt_height(inner.y, d, fall)
 			# Ground as the skirt (or over it, where it eases to a mouth's bank) moves with it; a
 			# carved vertex keeps its depth, never above the new skirt: the carve runs along the
-			# course, not straight out from this column, and shifted with the column it raised a
-			# ridge across the channel that hid the water (the follow-up's first probe).
+			# course, not straight out from this column, and shifted with the column it would
+			# raise a ridge across the channel that hid the water.
 			var y := p.y + (now - was) if p.y >= was - 1e-4 else minf(p.y, now)
 			vertices[at] = Vector3(p.x, y, p.z)
 

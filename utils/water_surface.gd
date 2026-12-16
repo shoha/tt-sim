@@ -56,7 +56,7 @@ const SUBMERGED_SHARE := 0.2
 ## Swim rule (avatars, draft_for): in floating water a figure sinks until the surface is at
 ## SWIM_DEPTH_SHARE of its posed height, about its chest (the kit's Chest bone sits at 0.63-0.7
 ## of a figure's height and the shoulders at about 0.78), so head, shoulders and a raised arm
-## stay out while the hips and legs are under; standing on deep water read as walking on it.
+## stay out while the hips and legs are under; standing on deep water would read as walking on it.
 ## Wading depth does not change: wadeable water still stands a figure on the bed.
 const SWIM_DEPTH_SHARE := 0.68
 ## A swimmer counts as submerged (the cue shows) while less than this share of it is above

@@ -140,8 +140,8 @@ static func painter_water(base: Node) -> RefCounted:
 	return surfaces.call("water") as RefCounted
 
 
-## Shade spike: sets the field shader's option bits (1 textures, 2 one clock, 4 tint floor and soft
-## foot, 8 the hybrid: main's curtain under the legacy fall shader over the steep faces).
+## Sets the field shader's option bits (1 textures, 2 one clock, 4 tint floor and soft foot,
+## 8 the hybrid: the curtain under the older fall shader over the steep faces).
 static func _opt(base: Node, bits: int) -> String:
 	var water := painter_water(base)
 	if water == null:
@@ -155,7 +155,7 @@ static func _opt(base: Node, bits: int) -> String:
 	return "shade_opt %d" % bits
 
 
-## Foot spike: the field shader's own text with `#define`s (space separated, e.g. "FOOT_R1") put at
+## The field shader's own text with `#define`s (space separated, e.g. "FOOT_R1") put at
 ## its //ABL_DEFS marker, on the shared water material ("" puts the shipped shader back).
 static func _defs(base: Node, defs: String, file: String = "") -> String:
 	var water := painter_water(base)
@@ -177,7 +177,7 @@ static func _defs(base: Node, defs: String, file: String = "") -> String:
 	return "shader defs %s" % defs
 
 
-## Foot spike: the field's samples along the open case's centerline (every `every`-th station):
+## The field's samples along the open case's centerline (every `every`-th station):
 ## arc, depth, energy, steep, shore, w, for a metrics-style look at what the shader is fed.
 static func _dump(base: Node, step: Dictionary) -> String:
 	var pw := painter_water(base)
@@ -395,7 +395,7 @@ static func _centerline(doc: MapDocument, frame: Dictionary) -> Array[Dictionary
 	return out
 
 
-## The dry capture's state: every water mesh hidden (the field's and the old ones), or put back
+## The dry capture's state: every water mesh hidden (the field's and any other), or put back
 ## as the field shows them.
 static func _water(root: Node3D, visible: bool) -> String:
 	var count := 0
@@ -503,7 +503,7 @@ static func _measure(base: Node, step: Dictionary) -> String:
 		var shown := not bool(stations[st_i].get("off", false))
 		if shown and arc > -1.0 and arc < pool_arc + 1.0:
 			all_holes += holes[st_i]
-	# Foot spike: what the field holds under each hole station (the one-pixel probe).
+	# What the field holds under each hole station (the one-pixel probe).
 	var hole_info: Array = []
 	var pw := painter_water(base)
 	var host: Variant = pw.call("field") if pw != null and pw.has_method("field") else null

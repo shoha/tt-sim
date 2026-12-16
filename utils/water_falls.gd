@@ -31,9 +31,8 @@ const PLUNGE_DEPTH_MAX_M := 0.9
 ## How far past the face's own run (drop / FALL_FACE_SLOPE) is_fall() looks for the steep
 ## stretch, beyond the lip set-back's reach.
 const FACE_SEARCH_M := 1.0
-## Chutes (card terraform-p2-chutes): the terraforming core's water makes no fall of a step under
-## CHUTE_MAX_M; it carves it as a ramp of fast water at CHUTE_SLOPE (terra_stages.h CHUTE_*, the
-## same constants).
+## Chutes: the terraforming core's water makes no fall of a step under CHUTE_MAX_M; it carves
+## it as a ramp of fast water at CHUTE_SLOPE (terra_stages.h CHUTE_*, the same constants).
 const CHUTE_MAX_M := 2.5
 const CHUTE_SLOPE := 0.3
 
@@ -62,8 +61,8 @@ static func is_drop(upper: WaterBody, lower: WaterBody) -> bool:
 	return drop >= FALL_MIN_DROP_M and not (upper.chutes and drop < CHUTE_MAX_M)
 
 
-## True when the step from reach `upper` into reach `lower` is a chute (card terraform-p2-chutes):
-## the terraforming core's water stepping FALL_MIN_DROP_M up to CHUTE_MAX_M, which the derive
+## True when the step from reach `upper` into reach `lower` is a chute: the terraforming
+## core's water stepping FALL_MIN_DROP_M up to CHUTE_MAX_M, which the derive
 ## carves as a ramp of fast water (terra_stages.h CHUTE_*), drawn as a riffle over chute_run().
 static func is_chute(upper: WaterBody, lower: WaterBody) -> bool:
 	var drop := upper.level_m - lower.level_m

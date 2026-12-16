@@ -1,7 +1,7 @@
 class_name WaterFallMesh
 extends RefCounted
 
-## The geometry of a map's waterfalls (phase 4c, P4c-3), pure: for every fall of a document
+## The geometry of a map's waterfalls, pure: for every fall of a document
 ## (WaterFalls.falls) a falling curtain, a foam ring on the plunge pool and a few mist puffs,
 ## all in one mesh at the map origin with an identity transform, built by
 ## WaterMeshBuilder.build() (the "falls" key) on the water refresh worker and turned into the
@@ -21,10 +21,10 @@ extends RefCounted
 ## stands higher (the carve may have met rock or tier ground above its goal), so the curtain
 ## hugs a curved face and never cuts into it; it never rises above the upper level (over the
 ## brink the clearance gives way to the water level). It ends END_BELOW_M under the lower
-## level, a strip the foam ring covers (P4c-0 probe a). The rows are shared across the
+## level, a strip the foam ring covers. The rows are shared across the
 ## columns (a regular grid), so the ribbon is one strip of quads.
 ##
-## Vertex layout (the contract with shaders/waterfall.gdshader, P4c-4; the model matrix is
+## Vertex layout (the contract with shaders/waterfall.gdshader; the model matrix is
 ## the identity, so VERTEX is map space):
 ##   NORMAL  outward (the lower course's direction at the lip); the curtain's are its
 ##           surface normals oriented downstream, the ring's and the mist's up.
@@ -33,27 +33,25 @@ extends RefCounted
 ##           (0, 0) to (1, 1).
 ##   UV2     curtain: (the fall's height, the lower level); ring: (its radius, the lower
 ##           level); mist: the corner's offset from the puff's center in meters (x to the
-##           camera's right, y up), for the vertex billboard of P4c-0 probe (c).
+##           camera's right, y up), for the vertex billboard.
 ##   COLOR   r: the edge fade (curtain: 0 at a side edge, 1 from EDGE_FADE_M in; ring: 1 at
 ##           the center, 0 at the rim; mist: 1); g: the kind flag, KIND_CURTAIN 0, KIND_RING
 ##           0.5, KIND_MIST 1 (vertex colors are 8-bit, so the shader tests g against 0.25
 ##           and 0.75); b: a per-puff seed for the mist, 0 otherwise; a: curtain: the fall's
-##           wetted crest width over WIDTH_ENCODE_M, clamped (P4c-6c: the shader scales its
+##           wetted crest width over WIDTH_ENCODE_M, clamped (the shader scales its
 ##           aeration and edge bite by the width, so a narrow fall is a white ribbon and a
 ##           wide one glass between bold tongues; 8-bit, so 3 cm steps up to 8 m); ring and
 ##           mist: 1.
 ##   CUSTOM0, CUSTOM1  (RGBA float, WaterFallFrames.FORMAT) the curtain's fall frame
 ##           (WaterFallFrames: lip, direction, crest half-widths, x_pool, drop). The painted look
-##           no longer reads them (its water is the WaterField's surface, WaterFieldMesh, and this
-##           mesh keeps only its mist there; painter_fall_white.gdshaderinc is gone); zeros on
-##           the ring and the mist.
+##           does not read them (its water is the WaterField's surface, WaterFieldMesh, and this
+##           mesh keeps only its mist there); zeros on the ring and the mist.
 ## Triangles wind clockwise seen from the front (Godot's front face), the front being the
 ## downstream side for the curtain and above for the ring. The mist quads are packed (all
 ## four vertices at the puff's center), so the mesh's own bounds miss them: build() returns
 ## the bounds grown by the largest puff for ArrayMesh.custom_aabb.
 ##
-## Foam ring (Classic's: waterfall.gdshader draws it; the painted look collapses it and draws
-## the pool's own foot white from the frame instead, card painter-fall-frame-foam): a flat disc
+## Foam ring (Classic's: waterfall.gdshader draws it; the painted look collapses it): a flat disc
 ## RING_WIDTH_FACTOR x the fall's width across, RING_SEGMENTS rim
 ## vertices round a center, RING_LIFT_M over the lower level (the shader adds the water's
 ## bob), centered where the middle column meets the pool, RING_FORWARD of its radius
@@ -61,8 +59,8 @@ extends RefCounted
 ## Mist: MIST_MIN to MIST_MAX puffs per fall, sized by the fall's width and drop (capped at
 ## MIST_HALF_MAX_M against overdraw), standing between the face's foot and the pool and
 ## staggered from the pool up the lowest MIST_LOW_SHARE of the face, never higher than
-## MIST_RISE_MAX_M over the pool (spray rises from where the water lands, P4c-4; at 1.5 m
-## plus the shader's rise the clouds sat at 70% of a tier fall's height, P4c-6c), plus, on a
+## MIST_RISE_MAX_M over the pool (spray rises from where the water lands; at 1.5 m
+## plus the shader's rise the clouds would sit at 70% of a tier fall's height), plus, on a
 ## fall at least MIST_HIGH_MIN_DROP_M high, one puff set back near the lip with its top over
 ## the brink, the cue an away-facing fall keeps. The
 ## shader rises and grows every puff over its cycle (MIST_SHADER_RISE_M, MIST_SHADER_GROW
@@ -83,9 +81,9 @@ const END_BELOW_M := 0.03
 ## How far past the carved face's foot (WaterCarve.fall_foot) a column is traced: the pool
 ## level is crossed before the foot on every carved fall, so a row still unreached there is
 ## one the ground never gives (the lower course bends away from the lip's direction right
-## after the fall, or an old document's stub was never carved below the level) and it sits
-## at the trace's end. Tracing on to the plunge pool's end laid those rows along the bank
-## as a white strip up to 3 m long (P4c-6).
+## after the fall, or a document's stub was never carved below the level) and it sits
+## at the trace's end. Tracing on to the plunge pool's end would lay those rows along the bank
+## as a white strip up to 3 m long.
 const END_PAST_FOOT_M := 0.5
 ## The curtain stands at least this far in front of the rock under it.
 const FALL_CLEARANCE_M := 0.08
@@ -109,7 +107,7 @@ const EDGE_FADE_M := 0.35
 const WIDTH_ENCODE_M := 8.0
 ## The foam ring: rim vertices, its width over the fall's (1.1: the shader thins the churn to
 ## nothing by RING_REACH of the radius, so the foam stays inside the fall's width, well within
-## the widened plunge pool; at 1.4 the disc stood over the banks of a waist river, P4c-4),
+## the widened plunge pool; at 1.4 the disc stands over the banks of a waist river),
 ## its lift over the level, and how far downstream of the plunge its center sits, in radii.
 const RING_SEGMENTS := 64
 const RING_WIDTH_FACTOR := 1.1
@@ -128,7 +126,7 @@ const MIST_HALF_PER_DROP := 0.08
 const MIST_HALF_MIN_M := 0.35
 const MIST_HALF_MAX_M := 1.2
 ## A puff is never wider than the fall itself: its half-size is capped at this share of the
-## wetted width (P4c-6: on a 1.1 m ankle stream the drop term alone made 1.5 m puffs that
+## wetted width (on a 1.1 m ankle stream the drop term alone makes 1.5 m puffs that
 ## read as gray discs on the grass beside the notch), never under MIST_HALF_MIN_M.
 const MIST_HALF_PER_FALL_WIDTH := 0.5
 const MIST_LOW_SHARE := 0.33
@@ -182,7 +180,7 @@ static func mist_bounds_margin(half: float) -> float:
 ## along the lip line every WIDTH_SCAN_M until the ground stands at `top` (the upper level),
 ## the crossing interpolated; never past `half_width`, the channel's waterline (the carve's
 ## own bank stands at or above the level past it; where another river's bank cut has shaved
-## that ground to a hair under the level, P4c-6, the curtain must not run out along it as a
+## that ground to a hair under the level, the curtain must not run out along it as a
 ## sheet lying on the bank). A dry middle (the crest not carved) gives DRY_CREST_SHARE of
 ## the half-width both sides.
 static func crest_widths(

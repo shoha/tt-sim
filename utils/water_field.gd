@@ -1,10 +1,10 @@
 class_name WaterField
 extends RefCounted
 
-## The water of a map document as ONE set of per-sample fields (the production form of the
-## painter-water-field-spike's A1 "field surface"; the spike's drape, membrane and ballistic arc
-## are gone: the arc lies under the carved face on every fall, and the carve is the curtain).
-## Nothing draws from it yet: the old water path (WaterMeshBuilder, the fall meshes) still does.
+## The water of a map document as ONE set of per-sample fields (a field surface, with no drape,
+## membrane or ballistic arc: the arc lies under the carved face on every fall, and the carve is
+## the curtain). The painted look draws from it (PainterWaterField); Classic's water path
+## (WaterMeshBuilder, the fall meshes) does not read it.
 ##
 ## The model. Every sample of the document's grid gets a water surface height `w` (DRY where no
 ## body's area holds it). A river stroke (RiverProfile.strokes) gives each sample within its area
@@ -52,11 +52,11 @@ const BANK_SPILL_SLOPE := 1.2
 ## A bank sample (beyond the channel) standing more than this over its own ground is not water
 ## the bank holds (beside a lip, over the face): it stays dry, so no ledge stands out sideways.
 const BANK_HOLD_M := 0.3
-## The share of its white a river keeps on its ramp into a lower pond (main's ponds are calmer).
+## The share of its white a river keeps on its ramp into a lower pond (ponds are calmer).
 const RAMP_KEEP := 0.2
 ## Water thinner than this beside a spill sample is a wet slope, not a curtain.
 const RAMP_FLAT_M := 0.3
-## The surface slope that starts and fills the curtain share (a fall's face; river-polish 2.0).
+## The surface slope that starts and fills the curtain share (a fall's face).
 const STEEP := Vector2(1.2, 2.0)
 ## The surface slope that makes white water on its own (inflow ramps, spills).
 const SLOPE_WHITE := Vector2(0.12, 0.45)
@@ -79,7 +79,7 @@ const INFLUENCE_M := 3.0
 const END_NEAR_M := 2.0
 const LEVEL_GAP_M := 0.3
 
-## Exact waterline (field-resolution spike F1, ported by the foot-2 spike): the first buried ring
+## Exact waterline: the first buried ring
 ## stands at the surface's own level extended over the ground (not TUCK_M under it) unless the
 ## ground is lower, where it keeps EDGE_MIN under it, so the waterline is where the extended
 ## surface meets the terrain's own triangles; `shore` is then the exact distance to that contour
@@ -88,7 +88,7 @@ const LEVEL_GAP_M := 0.3
 const EDGE_MIN := 0.02
 const EXACT_M := 0.75
 
-## Shade spike: how much a meter of drop counts in the flow coordinate (below 1 a fall's patterns
+## How much a meter of drop counts in the flow coordinate (below 1 a fall's patterns
 ## stretch and run faster than the reach's), and the marker of a sample no stroke wrote.
 const FLOW_DROP_K := 0.5
 const NO_FLOW_U := -1.0e6
@@ -125,11 +125,10 @@ var steep := PackedFloat32Array()
 var shore := PackedFloat32Array()
 ## The signed lateral coordinate of a river sample: the distance across the owning stroke's course
 ## in meters, the same side positive along the whole stroke (cross(tangent, sample - center)), 0 on
-## any sample no stroke wrote. It rides CUSTOM1.x of the mesh (the slot the old river share held,
-## which the shader never read; the native mesh builder still names its array "river"). With the
-## arc `flow_u` it is the stroke's own frame, so the white's columns run along the stream: a
-## direction taken per fragment (the flow map's) turned dot(p, across) into arches (card
-## painter-water-curl).
+## any sample no stroke wrote. It rides CUSTOM1.x of the mesh (the native mesh builder names
+## that array "river"). With the arc `flow_u` it is the stroke's own frame, so the white's
+## columns run along the stream: a direction taken per fragment (the flow map's) would turn
+## dot(p, across) into arches.
 var lateral := PackedFloat32Array()
 ## SPILL_BANK or SPILL_POND where a river's water is not held by its own carve.
 var spill := PackedByteArray()
@@ -137,11 +136,11 @@ var spill := PackedByteArray()
 var calm := PackedByteArray()
 ## The id of the body whose level the sample holds (a pond's, or a stroke's first reach's), 0 dry.
 var owner := PackedInt32Array()
-## The drop-aware flow coordinate of a river sample (shade spike): the stroke's arc length to the
+## The drop-aware flow coordinate of a river sample: the stroke's arc length to the
 ## sample plus FLOW_DROP_K times the drop of its level since the stroke's head, so a pattern that
 ## travels in this coordinate stretches down a fall with no seam at the lip (NO_FLOW_U elsewhere).
 var flow_u := PackedFloat32Array()
-## The foot coordinate of a river sample (foot spike): the signed arc distance to the nearest
+## The foot coordinate of a river sample: the signed arc distance to the nearest
 ## fall's foot (negative on the face, positive in the plunge pool; WaterFieldStroke.NO_FOOT
 ## beyond 4 m, on any sample no stroke wrote and at a seam, WaterFieldStroke.foot_seams()).
 var foot := PackedFloat32Array()
@@ -596,8 +595,8 @@ func _put_stroke(
 				)
 				_foot_raw[at] = foot_t[ti]
 				owner[at] = id
-				# No white on calm water (a film, a bank's spill: its wash is hidden, so the white stood
-				# on the bank beside a chute at 0.16..0.28, card chute-foam).
+				# No white on calm water (a film, a bank's spill: its wash is hidden, so white would
+				# stand on the bank beside a chute at 0.16..0.28).
 				_stroke_energy[at] = maxf(_stroke_energy[at], 0.0 if calm[at] == 1 else e)
 			elif (
 				has_mask
@@ -752,7 +751,7 @@ func _derive(inner: Rect2i) -> void:
 			if _spill_near(x, z, 2, SPILL_POND):
 				# A river's ramp into a lower pond is a slope of the pond, not a fall: a fifth of the
 				# white on it and on the two samples round it, so the edge of the ramp is not a ring
-				# of white pills round its calm middle (round 1: whole-cell white rectangles).
+				# of white pills round its calm middle (whole-cell white would read as rectangles).
 				energy[i] *= RAMP_KEEP
 			if spill[i] != 0 or (depth[i] < RAMP_FLAT_M and _spill_near(x, z, 1, 0)):
 				# Thin water on a ramp or beside a bank's drain is a wet slope, never a curtain: a

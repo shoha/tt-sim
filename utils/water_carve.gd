@@ -45,8 +45,8 @@ const BANK_REACH_M := 6.0
 const CREST_M := -0.05
 const RIFFLE_SLOPE := 0.3
 ## A fall's crest sits this far under the upper level at the most (fall_crest_depth(): the
-## channel's own depth when that is less). A crest only CREST_M deep left the sill at the
-## ground's height: the wetted width at the lip measured 50 to 80 percent of the channel's.
+## channel's own depth when that is less). A crest only CREST_M deep leaves the sill at the
+## ground's height: the wetted width at the lip measures 50 to 80 percent of the channel's.
 const FALL_CREST_DEPTH_M := 0.12
 ## A fall's lip (fall_profile()): how far below the crest the face begins and over what
 ## width the brink rounds, harder than a tier's (HeightBrush.TIER_LIP_M 0.25 over 0.5).

@@ -1,15 +1,15 @@
 class_name WaterFieldNative
 extends RefCounted
 
-## The native twins of WaterField's hot passes (card painter-water-latency): the spill relaxation,
-## the buried rings, depth, slope and energy pass, the shore, the foot seam pass (card
-## painter-water-editcost), the mesh with its marks and RiverProfile.field's course raster, run in
-## the scatter library (native/src/water_field.cpp, ScatterNative.CAPABILITY_WFIELD) and give
-## every array the GDScript gives bit for bit (test_water_field_native). Each wrapper takes
-## the field, packs the arrays and constants the C++ reads by name (so the constants stay in
-## WaterField), and stores what comes back. instance() is null without the library (or with
-## `ScatterNative.force_gdscript_wfield`), and the callers then run their GDScript, which stays the
-## reference. RiverProfile.field talks to the library itself (see ScatterNative.wfield_instance).
+## The native twins of WaterField's hot passes: the spill relaxation, the buried rings, depth,
+## slope and energy pass, the shore, the foot seam pass, the mesh with its marks and
+## RiverProfile.field's course raster, run in the scatter library (native/src/water_field.cpp,
+## ScatterNative.CAPABILITY_WFIELD) and give every array the GDScript gives bit for bit
+## (test_water_field_native). Each wrapper takes the field, packs the arrays and constants the
+## C++ reads by name (so the constants stay in WaterField), and stores what comes back.
+## instance() is null without the library (or with `ScatterNative.force_gdscript_wfield`), and
+## the callers then run their GDScript, which stays the reference. RiverProfile.field talks to
+## the library itself (see ScatterNative.wfield_instance).
 
 
 ## The library's instance when it has the passes and they are not forced off, else null.
@@ -136,7 +136,7 @@ static func mesh(native: Object, f: WaterField) -> Dictionary:
 
 ## mesh() over each cell rect of `tiles` (native water_mesh_tiles: the tile's own vertex
 ## numbering; the tiles together draw the whole mesh's cells and values): one mesh()-shaped
-## Dictionary per tile (card terraform-p3-water, PainterWaterField's tiles).
+## Dictionary per tile (PainterWaterField's tiles).
 static func mesh_tiles(native: Object, f: WaterField, tiles: Array[Rect2i]) -> Array[Dictionary]:
 	var args := _mesh_args(f)
 	args["tiles"] = tiles
@@ -232,7 +232,7 @@ static func pack_textures(f: WaterField, depth_floor: float) -> Dictionary:
 
 
 ## pack_textures() of the grid rows `z0` to `z1` (end excluded) only: the same values, in a buffer
-## of (z1 - z0) whole rows (card river-perf: a held follow repacks the rows its change reaches).
+## of (z1 - z0) whole rows (a held follow repacks the rows its change reaches).
 static func pack_rows(f: WaterField, depth_floor: float, z0: int, z1: int) -> Dictionary:
 	var i0 := z0 * f.size.x
 	var i1 := z1 * f.size.x

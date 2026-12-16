@@ -2,10 +2,9 @@ class_name WaterFieldContour
 extends RefCounted
 
 ## The waterline of a WaterField as the contour of a depth over the terrain's own triangles
-## (field-resolution spike F1, ported by the foot-2 spike): marching triangles, one segment per
-## triangle at most, so the line is exactly where the drawn surface meets the terrain mesh and
-## there are no saddles. WaterField `_shore` builds the table over its window and asks it for
-## exact distances.
+## (marching triangles): one segment per triangle at most, so the line is exactly where the
+## drawn surface meets the terrain mesh and there are no saddles. WaterField `_shore` builds the
+## table over its window and asks it for exact distances.
 
 ## The contour of `ed` (depth per sample of `win`, row-major, -INF where there is no surface, wet
 ## when > 0) over the cells with a boundary sample (`has`), on a lattice at `origin` with `step`:

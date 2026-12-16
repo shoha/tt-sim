@@ -13,8 +13,8 @@ extends RefCounted
 ## origin), UV map-normalized (the flow map's frame), CUSTOM0 = (depth, energy, shore distance,
 ## steep share), CUSTOM1 = (lateral coordinate (WaterField.lateral), FIELD_FLAG, 1 where the sample
 ## is within the foot coordinate's range of a fall's foot (WaterField.foot; the shader fetches the
-## coordinate only there), the old spill enum: 1 a river's ramp into a pond, 0.5 a bank's thin
-## spill, 0.125 a film; the shader no longer reads it), CUSTOM2 = (the depth again (unread), film
+## coordinate only there), the spill enum: 1 a river's ramp into a pond, 0.5 a bank's thin
+## spill, 0.125 a film; the shader does not read it), CUSTOM2 = (the depth again (unread), film
 ## share, bank share, the film share again (unread): WaterFieldMarks, each its own continuous
 ## channel; the layout of the native builder's c2). The mesh is a
 ## function of the field alone, so a field refreshed over a dirty rect draws exactly what a fresh

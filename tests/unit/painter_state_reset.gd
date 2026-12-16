@@ -21,8 +21,8 @@ extends RefCounted
 ##   - TokenToon.painted (the Settings token shading): TokenToon.DEFAULT_PAINTED;
 ##   - RenderStyle.choice (the Settings look): RenderStyle.DEFAULT_CHOICE;
 ##   - FoliageLight.last_sun (the published sun every light gate reads): LAST_SUN_FRESH;
-##   - FoliageDensityController.fraction (the ground-cover thinning a zoomed-out level camera sets,
-##     found by the reverse 2-shard run: test_authored_scatter saw 14 of 20 drawn): 1.0;
+##   - FoliageDensityController.fraction (the ground-cover thinning a zoomed-out level camera sets;
+##     left thinned, a later test_authored_scatter sees 14 of 20 drawn): 1.0;
 ##   - StructureGeometry.manner_records (set while PainterBuildings has a map painted, cleared by
 ##     its release(); a painted environment freed without it leaves every later build_one
 ##     returning manner records): false;
