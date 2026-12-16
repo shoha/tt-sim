@@ -39,11 +39,6 @@ const AUTHORED_MAP_LIGHTING := {
 const SCATTER_NODE := "AuthoredScatter"
 ## The AuthoredScatter holding hand-placed props, when separate_props is on.
 const PROPS_NODE := "AuthoredProps"
-## The terraforming core's entry and session scripts (add_terra_session), by path.
-const TERRA_CORE := "res://utils/terraform/terra_core.gd"
-const TERRA_SESSION := "res://utils/terraform/terra_session.gd"
-const TERRA_BRIDGE := "res://utils/terraform/terra_bridge.gd"
-const TERRA_WALL_SYNC := "res://utils/terraform/terra_wall_sync.gd"
 
 var tree: SceneTree = null
 ## LevelData.light_intensity_scale of the level being loaded.
@@ -340,22 +335,19 @@ static func add_fire_field(root: Node3D, doc: MapDocument) -> FireField:
 ## Adds a TerraSession (the terraforming core on this map; docs/systems/terraform.md "The
 ## session") to a map root and attaches it to `doc`, only when the document has a terrain
 ## section and the native library is built (TerraCore.native_available()). Returns the node or
-## null. Without a session nothing of the core runs: a map without a section never even loads its
-## scripts, which are found by path (TERRA_CORE, TERRA_SESSION) to keep them out of the start-up
-## script graph. Before the attach the walls' pads are mirrored into the section
-## (TerraWallSync.mirror, outside any history): a map whose section lacks its walls' pads opens
-## on the pads a wall edit makes, here and on a late joiner alike.
-static func add_terra_session(root: Node3D, doc: MapDocument) -> Node:
+## null. Without a session nothing of the core runs. Before the attach the walls' pads are
+## mirrored into the section (TerraWallSync.mirror, outside any history): a map whose section
+## lacks its walls' pads opens on the pads a wall edit makes, here and on a late joiner alike.
+static func add_terra_session(root: Node3D, doc: MapDocument) -> TerraSession:
 	if doc == null or doc.terra == null:
 		return null
-	var core: GDScript = load(TERRA_CORE)
-	if not core.call("native_available"):
+	if not TerraCore.native_available():
 		return null
-	(load(TERRA_WALL_SYNC) as GDScript).call("mirror", doc)
-	var session: Node = (load(TERRA_SESSION) as GDScript).new()
+	TerraWallSync.mirror(doc)
+	var session := TerraSession.new()
 	session.name = "TerraSession"
 	root.add_child(session)
-	session.call("attach", doc)
+	session.attach(doc)
 	return session
 
 
@@ -380,18 +372,18 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# pond mask before anything is built from them (the bridge's whole swap, TerraBridge; about
 	# 40 ms at 320 ft, waited a frame at a time).
 	var session := add_terra_session(root, doc)
-	var bridge: RefCounted = null
+	var bridge: TerraBridge = null
 	if session != null:
-		while session.call("attaching"):
+		while session.attaching():
 			await tree.process_frame
-			session.call("poll")
+			session.poll()
 			if is_superseded.call():
 				root.free()
 				return null
-		bridge = (load(TERRA_BRIDGE) as GDScript).new()
-		bridge.call("attach", session)
-		bridge.call("swap_heights")
-		bridge.call("swap_water")
+		bridge = TerraBridge.new()
+		bridge.attach(session)
+		bridge.swap_heights()
+		bridge.swap_water()
 	var prep := AuthoredLoadPrep.start(doc)
 	var pending: Array[String] = []
 	# Under the headless dummy renderer the material loads them in place instead
@@ -453,13 +445,13 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# With a terrain session the displaced grid draws the ground from the settled derive's tiles
 	# (GroundGrid) once its Painted stages are on (the rule fields): no chunk is built. Without
 	# them (a refused plan, or no session) the chunks build.
-	if session != null and session.call("set_painted"):
-		GroundGrid.attach(terrain, session.call("settled_derive"))
-		session.call("take_fields_changed")
+	if session != null and session.set_painted():
+		GroundGrid.attach(terrain, session.settled_derive())
+		session.take_fields_changed()
 		chunk_cells.clear()
 		# The wet dressing comes from the derive's wet stage (TerraBridge.land_wet): the load's
 		# GDScript dressing gives way to the ground table's.
-		bridge.call("land_wet")
+		bridge.land_wet()
 	var next := 0
 	while next < chunk_cells.size():
 		await tree.process_frame
