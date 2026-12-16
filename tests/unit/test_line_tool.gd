@@ -334,7 +334,8 @@ func test_both_line_tools_share_the_gesture() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var rig := await TerraRig.over(self, MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11))
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11)
+	var rig := await TerraRig.over(self, doc)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
 	var editor := rig.editor
 	var radius_was := BrushTool.session_radius
