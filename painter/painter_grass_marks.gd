@@ -75,17 +75,17 @@ var _watching := false
 ## Brings the marks up to date with `surfaces` (a PainterSurfaces): a mark for every wide grass
 ## species it painted, every cell of theirs pointed at its mark, the tones and the pitch copied.
 ## Puts the cards back instead when nothing is painted. Cheap when nothing is new.
-func sync(surfaces: Object) -> void:
-	if not bool(surfaces.call("is_active")):
+func sync(surfaces: PainterSurfaces) -> void:
+	if not surfaces.is_active():
 		release()
 		return
-	var applied: Dictionary = surfaces.get("applied")
+	var applied := surfaces.applied
 	var sheet := PainterSheet.load_sheet(str(applied["sheet"]))
 	_pitch = maxf(
 		PainterSheet.number(sheet, applied["mood"], PITCH_NUMBER, applied["elevation"]), 0.0
 	)
 	var fresh := false
-	for scatter in surfaces.call("scatters"):
+	for scatter in surfaces.scatters():
 		if not is_instance_valid(scatter):
 			continue
 		fresh = _add_species(scatter) or fresh
@@ -102,7 +102,7 @@ func sync(surfaces: Object) -> void:
 			if is_instance_valid(scatter):
 				for node in (scatter as Node).find_children("*", "MultiMeshInstance3D", true, false):
 					_swap(node)
-	_ground = surfaces.call("ground_material")
+	_ground = surfaces.ground_material()
 	_tok_n = -1
 	_watch()
 
@@ -218,9 +218,13 @@ static func bounds(extent: Vector3, height: float) -> AABB:
 
 
 ## Makes the marks of `scatter`'s wide grass species not seen yet; true when one was added.
-func _add_species(scatter: Object) -> bool:
+func _add_species(scatter: Node) -> bool:
 	var added := false
-	var species: Dictionary = scatter.call("resolved_species")
+	var species: Dictionary = (
+		(scatter as AuthoredScatter).resolved_species()
+		if scatter is AuthoredScatter
+		else (scatter as AuthoredFieldPlants).resolved_species()
+	)
 	for asset_id: String in species:
 		var record: Dictionary = species[asset_id]
 		var card := record["mesh"] as Mesh

@@ -229,9 +229,7 @@ func test_plants_take_a_kind_and_trees_stay_classic() -> void:
 	var fern := BIOME + "/Fern_Fern_v0_temperate_forest"
 	assert_eq(PainterPlantRoles.of(fern, "grass")["kind"], PainterPlantRoles.KIND_CROWN)
 	assert_eq(PainterPlantRoles.of("x/Ivy_Wall", "grass")["kind"], PainterPlantRoles.KIND_MASS)
-	var ramp: Array = (load(PainterPlantRoles.CROWN_TONES) as GDScript).call(
-		"bush_ramp", PainterSheet.load_sheet("core"), "summer", 60.0
-	)
+	var ramp := PainterTreeTones.bush_ramp(PainterSheet.load_sheet("core"), "summer", 60.0)
 	assert_eq(ramp.size(), 6, "a bush's ramp: shade, mid and lit of two variants")
 	var leaf := PainterSheet.tone_lch(PainterSheet.load_sheet("core"), "summer", "leaf", 60.0)
 	var mid := PainterSheet.lch_of_color(ramp[1])

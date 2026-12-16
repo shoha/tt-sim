@@ -8,7 +8,7 @@ extends RefCounted
 ## hand-drawn manner (edges, piece ids, wobble) is PainterMannerHost's, over every structure
 ## procgen gives manner records for.
 ##
-## PainterSurfaces makes one (loaded by path on the first painted map, as PainterTrees) and
+## PainterSurfaces makes one (on the first painted map, as it makes PainterTrees) and
 ## drives it from LevelEnvironmentManager.painted_look_changed: paint() swaps or re-tones,
 ## release() puts everything back. Events, never a poll: AuthoredStructures.child_entered_tree
 ## dresses a structure built later (a load's staged install, an edit's rebuild, an undo), and the

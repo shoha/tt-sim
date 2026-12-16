@@ -3,9 +3,9 @@ extends RefCounted
 
 ## The painted look's host for a Blender-made map.glb (docs/systems/painter.md "GLB maps"): the
 ## ground meshes, scatter, trees and props that PainterSurfaces does not reach through
-## AuthoredTerrain and AuthoredScatter. PainterSurfaces owns one (made by path on the first painted
-## map, so a Classic start-up never compiles it) and calls paint() with every painted map and look
-## change, retone() with a new mood or sun, and release() when the look leaves Painted.
+## AuthoredTerrain and AuthoredScatter. PainterSurfaces owns one (made on the first painted map)
+## and calls paint() with every painted map and look change, retone() with a new mood or sun, and
+## release() when the look leaves Painted.
 ##
 ## What it does, by what a node is (an explicit tt_paint_role or tt_ground extra first,
 ## ASSET_PIPELINE.md "Painter roles"; else by name, meta and shape):
@@ -45,7 +45,7 @@ var applied: Dictionary = {}
 var surface_arrays: Callable = func(mesh: Mesh) -> Array: return mesh.surface_get_arrays(0)
 
 var _map: Node3D = null
-var _surfaces: RefCounted = null
+var _surfaces: PainterSurfaces = null
 var _queue: Array[Node] = []
 var _seen: Dictionary = {}
 var _meshes: Dictionary = {}
@@ -65,7 +65,7 @@ var _left: Array[String] = []
 
 ## Paints the GLB nodes of `map` in `state` ({"sheet", "mood", "elevation"}) for `surfaces` (the
 ## PainterSurfaces that owns this); called again for a re-tone or a new node.
-func paint(map: Node3D, state: Dictionary, surfaces: RefCounted) -> void:
+func paint(map: Node3D, state: Dictionary, surfaces: PainterSurfaces) -> void:
 	if map != _map:
 		release()
 	if map == null:
@@ -235,9 +235,9 @@ func _finish() -> void:
 	if _surfaces == null or _tree_rows.is_empty():
 		return
 	_map.set_meta(ROWS_META, _tree_rows)
-	var trees: Variant = _surfaces.call("trees")
+	var trees := _surfaces.trees()
 	if trees != null:
-		(trees as Object).call("sync")
+		trees.sync()
 
 
 func _look(node: Node) -> void:
@@ -277,8 +277,7 @@ func _look_multimesh(node: MultiMeshInstance3D) -> void:
 		return
 	var added: Array = []
 	for i in mesh.get_surface_count():
-		var swap: Array = _surfaces.call(
-			"swap_surface",
+		var swap := _surfaces.swap_surface(
 			mesh,
 			i,
 			PainterPlantRoles.for_surface(entry, mesh.surface_get_material(i), mesh, i),
@@ -288,7 +287,7 @@ func _look_multimesh(node: MultiMeshInstance3D) -> void:
 			added.append(swap)
 	if added.is_empty():
 		_left.append("%s: no surface a stand-in can replace" % stem)
-	_surfaces.call("tone_added", added)
+	_surfaces.tone_added(added)
 
 
 ## Whether `mesh` is new to this scan (true once): chunk nodes that share a mesh paint it once.
@@ -355,10 +354,10 @@ func _swap_props(node: Node, mesh: Mesh, node_name: String, height: float) -> vo
 		if entry.is_empty():
 			_left.append("%s: surface %d keeps its material" % [node_name, i])
 			continue
-		var swap: Array = _surfaces.call("swap_surface", mesh, i, entry, height)
+		var swap := _surfaces.swap_surface(mesh, i, entry, height)
 		if not swap.is_empty():
 			added.append(swap)
-	_surfaces.call("tone_added", added)
+	_surfaces.tone_added(added)
 
 
 # ---------------------------------------------------------------- meshes
@@ -424,7 +423,7 @@ func _dress_ground(node: MeshInstance3D) -> bool:
 	if not marked and not PainterGlbRoles.is_ground(size, PainterGlbRoles.up_share_of(up)):
 		return false
 	var material := original as BaseMaterial3D
-	var ground: ShaderMaterial = _surfaces.call("make_glb_ground")
+	var ground := _surfaces.make_glb_ground()
 	ground.set_shader_parameter(&"world_frame", true)
 	ground.set_shader_parameter(&"zone_present", false)
 	var fit := PainterGlbRoles.uv_affine(xz, sampled_uv)
@@ -470,9 +469,7 @@ func _dress_prop(node: MeshInstance3D) -> void:
 		if entry.is_empty():
 			_left.append("%s: surface %d keeps its material" % [node.name, i])
 			continue
-		var stand_in: ShaderMaterial = _surfaces.call(
-			"prop_stand_in", mesh, mesh.surface_get_material(i), entry, height
-		)
+		var stand_in := _surfaces.prop_stand_in(mesh, mesh.surface_get_material(i), entry, height)
 		if stand_in == null:
 			continue
 		var previous := node.get_surface_override_material(i)
