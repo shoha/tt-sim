@@ -307,6 +307,21 @@ the base file): skin through the robe's sleeve at the forearm, which shows in th
 there with no kept rings too, and the boots' flared tops at the calf; and Hulking's capelet
 punching on the base file.
 
+Two converter changes for Hulking's sleeve were tried the same day and dropped (figure poses over
+budget, and cm2 summed over the poses):
+
+- Clearing the cloth off all the skin the runtime draws: the skin counted as hidden (where the
+  clearance skips it) also enclosed in every pose of the bank, less the two kept rings. The robe's
+  pokes fell (352 to 262 on the scripted base), but the authored outfit's show-through on the edited
+  base file rose 142 to 310, and Hulking's sleeve stayed.
+- Holding drawn skin the clearance below a cloth face, not only below its corners (on Hulking's
+  thick arm a coarse face sags to the skin between them): Hulking's sleeve at rest cleared, but the
+  pushes spread, and the habit's and capelet's pokes and show-through about doubled on the scripted
+  base (habit 132/169 to 206/366; the robe 1 over to 2).
+
+What is left there is in punching and casting, where the sleeve's weights (loosened off the arm's)
+lag a thick arm: a weighting question, not a clearance one.
+
 ## Verification
 
 - `tests/unit/test_driver_slice.gd`: a family blend lands on its height, the pelvis where the Python
