@@ -925,11 +925,6 @@ func _save_partial_transfers() -> void:
 	_client_downloads.clear()
 
 
-## Clear partial transfers (call when starting fresh)
-func clear_partial_transfers() -> void:
-	_partial_transfers.clear()
-
-
 ## Enable or disable P2P streaming
 func set_enabled(enabled: bool) -> void:
 	_enabled = enabled
@@ -989,12 +984,3 @@ func get_cached_map_file(level_folder: String, variant_id: String, expected_hash
 func is_map_downloading(level_folder: String) -> bool:
 	var key = "%s/%s/map/model" % [Paths.LEVEL_MAPS_PACK_ID, level_folder]
 	return _client_downloads.has(key)
-
-
-## Check if a map download is queued for a level
-func is_map_queued(level_folder: String) -> bool:
-	var key = "%s/%s/map/model" % [Paths.LEVEL_MAPS_PACK_ID, level_folder]
-	for req in _request_queue:
-		if req.key == key:
-			return true
-	return false

@@ -145,11 +145,6 @@ static func read_focus() -> Variant:
 	return false
 
 
-## The cap the throttle holds now, 0 when none.
-static func held_cap() -> int:
-	return Engine.max_fps if _base_fps >= 0 else 0
-
-
 static func _set_cap(cap: int) -> void:
 	if cap <= 0:
 		if _base_fps >= 0:

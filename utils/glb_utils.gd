@@ -761,26 +761,6 @@ static func find_first_mesh_instance(root: Node) -> MeshInstance3D:
 	return null
 
 
-## Collect all visible MeshInstance3D nodes with actual geometry from a subtree.
-## Useful for building spatial caches (e.g. LOD systems).
-## @param root: The root node to search under
-## @return: Flat array of all visible MeshInstance3D nodes with non-null meshes
-static func collect_visible_mesh_instances(root: Node) -> Array[MeshInstance3D]:
-	var result: Array[MeshInstance3D] = []
-	_collect_visible_meshes_recursive(root, result)
-	return result
-
-
-## Recursive helper for collect_visible_mesh_instances
-static func _collect_visible_meshes_recursive(node: Node, result: Array[MeshInstance3D]) -> void:
-	for child in node.get_children():
-		if child is MeshInstance3D and child.visible:
-			var mesh_inst := child as MeshInstance3D
-			if mesh_inst.mesh:
-				result.append(mesh_inst)
-		_collect_visible_meshes_recursive(child, result)
-
-
 ## Validate that no Node3D child has a non-Node3D parent (broken transform chain).
 ## Emits push_warning for each broken link found. Use after loading a map to catch
 ## transform inheritance issues early instead of debugging silent visual bugs.

@@ -156,11 +156,6 @@ func get_current_state() -> int:
 	return _current_state
 
 
-## Check if app is in a specific state
-func is_state(state: int) -> bool:
-	return _current_state == state
-
-
 # --- Overlay Management ---
 
 

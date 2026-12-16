@@ -278,23 +278,6 @@ func _bring_up_form() -> void:
 		_unwatch_form()
 
 
-## Lands the landform map's worker build in flight now, waiting for it if it has not completed
-## (tests, and a caller that needs the form now); false when none was in flight. Edits since its
-## start follow on a frame.
-func finish_form() -> bool:
-	if _form_task < 0:
-		return false
-	WorkerThreadPool.wait_for_task_completion(_form_task)
-	_form.adopt(_form_job["image"])
-	_form_task = -1
-	_form_job = {}
-	if _form_dirty:
-		_watch_form()
-	else:
-		_unwatch_form()
-	return true
-
-
 ## Whether a worker build of the landform map is in flight (tests, probes).
 func building_form() -> bool:
 	return _form_task >= 0

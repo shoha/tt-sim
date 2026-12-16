@@ -19,11 +19,6 @@ const FAR := 1.0e9
 const SHARE_GRID := 24
 
 
-## The ground position of the world XZ point `xz` along `right` (a unit vector in map XZ).
-static func position_along(xz: Vector2, right: Vector2) -> float:
-	return xz.dot(right)
-
-
 ## The least and greatest `t` the map's corners have.
 static func span(doc: MapDocument, right: Vector2) -> Vector2:
 	var half := doc.extent_m() * 0.5

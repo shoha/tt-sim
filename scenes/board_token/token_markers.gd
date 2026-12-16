@@ -376,11 +376,6 @@ func token_at(point: Vector2) -> BoardToken:
 	return token if token != null and is_instance_valid(token) else null
 
 
-## The token whose pin is hovered now, or null.
-func hovered_token() -> BoardToken:
-	return instance_from_id(_hovered) as BoardToken if _hovered != 0 else null
-
-
 # --- per frame ---
 
 

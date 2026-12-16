@@ -139,11 +139,6 @@ func mark(rect: Rect2i) -> void:
 			_dirty[Vector2i(i, j)] = true
 
 
-## True while marked tiles wait for flush().
-func has_marked() -> bool:
-	return not _dirty.is_empty()
-
-
 ## Refills the marked tiles from `doc`'s heights (every tile when the grid size changed since the
 ## layout) and clears the marks. Returns the number of tiles refilled.
 func flush(doc: MapDocument) -> int:

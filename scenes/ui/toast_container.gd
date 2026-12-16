@@ -34,8 +34,6 @@ const BAR_GAP_PX := 16.0
 ## show, and asks room_beside() first: where neither side has room, it offers its action itself.
 const KEEP_CLEAR_GROUP := &"toast_keep_clear"
 const KEEP_GAP_PX := 8.0
-## A one-line toast with an action (the Settings Undo): 57 px measured at 720p.
-const ACTION_TOAST_PX := 58.0
 ## The meta a toast carries its tag in (dismiss_tag).
 const TAG_META := &"tt_toast_tag"
 ## Its words, kind and repeat count, for _repeat_of.

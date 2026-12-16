@@ -10,13 +10,6 @@ extends RefCounted
 ## it. The widget (scenes/ui/biome_designer/curve_editor.gd) draws and drags; the rules live here.
 
 const PRESETS: Array[String] = ["flat", "ramp_up", "ramp_down", "bell", "band"]
-const PRESET_LABELS := {
-	"flat": "Flat",
-	"ramp_up": "Ramp up",
-	"ramp_down": "Ramp down",
-	"bell": "Bell",
-	"band": "Band",
-}
 ## The span the editor shows per axis. The contract allows more (height -500 to 5000); a curve
 ## with points beyond it widens the view (display_range).
 const DISPLAY_RANGE := {

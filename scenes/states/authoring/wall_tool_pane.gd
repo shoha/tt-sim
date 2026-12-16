@@ -171,13 +171,6 @@ func _build_selection() -> void:
 	add_child(selection_box)
 
 
-## Selects a species tile without emitting preset_selected.
-func select_preset(preset: int) -> void:
-	for tile in StreetSpeciesInfo.tiles():
-		if int(tile.preset) == preset:
-			preset_field.tiles.select(tile.id)
-
-
 func _caption(node_name: String, text: String) -> Label:
 	var label := Label.new()
 	label.name = node_name

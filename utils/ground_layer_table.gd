@@ -73,8 +73,6 @@ const MAX_LAYERS := 8
 ## Ground accents drawn per ground component (the shader's ACCENTS_PER_COMPONENT).
 const ACCENTS_PER_COMPONENT := 3
 const CHANNELS := 4
-## Weight images: slots 0-3 in the first, 4-7 in the second.
-const PLANES := 2
 ## Slot value of a sample with no biome.
 const NO_SLOT := 0
 ## A rule or biome routed to the base surface.

@@ -10,7 +10,6 @@ extends Node
 ## Signals
 signal level_loaded(level_data: LevelData)
 signal level_saved(path: String)
-signal level_list_updated(levels: Array[String])
 
 const LEVEL_FILE_EXTENSION = ".tres"
 const LEVEL_JSON_NAME = "level.json"

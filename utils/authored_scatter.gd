@@ -67,8 +67,6 @@ const DENSITY_CONTROLLER := "res://scenes/states/playing/foliage_density_control
 const GROWING_INFIX := "_grow"
 ## The held give-way's per-node sand ring clear (shaders/live_water_hide.gdshaderinc).
 const SHORE_CLEAR_UNIFORM := &"live_shore_clear"
-## Instance uniform in shaders/wind_foliage_include.gdshaderinc (0 = collapsed, 1 = full).
-const GROW_UNIFORM := &"grow"
 ## How long a new instance takes to grow in. Long enough to read as growth rather than a
 ## pop at the game camera, short enough that a stroke does not trail a wave behind it.
 const GROW_SECONDS := 0.35

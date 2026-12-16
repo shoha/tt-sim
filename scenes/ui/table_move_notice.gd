@@ -105,11 +105,6 @@ static func whole_seconds(left: float) -> int:
 	return maxi(ceili(left), 1)
 
 
-## The seconds left before the move.
-func seconds_left() -> float:
-	return _left
-
-
 ## The chip's whole sentence as it reads now, with no name shortened.
 func shown_text() -> String:
 	return countdown_text(sentence(_kind, _map, _mover), _left)

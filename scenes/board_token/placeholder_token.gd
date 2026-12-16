@@ -60,13 +60,6 @@ func _process(delta: float) -> void:
 		_material.emission_energy_multiplier = pulse * 0.3
 
 
-## Set the color of the placeholder
-func set_placeholder_color(color: Color) -> void:
-	base_color = color
-	if _material:
-		_material.albedo_color = color
-
-
 ## Create a collision shape for the placeholder (for click detection)
 func create_collision() -> CollisionShape3D:
 	var collision = CollisionShape3D.new()

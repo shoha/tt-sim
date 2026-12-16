@@ -201,60 +201,6 @@ func update_token_position(network_id: String, position: Vector3) -> bool:
 	return update_token_property(network_id, "position", position)
 
 
-func update_token_rotation(network_id: String, rotation: Vector3) -> bool:
-	return update_token_property(network_id, "rotation", rotation)
-
-
-func update_token_scale(network_id: String, scale: Vector3) -> bool:
-	return update_token_property(network_id, "scale", scale)
-
-
-func update_token_health(network_id: String, current: int, max_hp: int = -1) -> bool:
-	var success = update_token_property(network_id, "current_health", current)
-	if max_hp >= 0:
-		success = success and update_token_property(network_id, "max_health", max_hp)
-	return success
-
-
-func update_token_visibility(network_id: String, visible: bool) -> bool:
-	return update_token_property(network_id, "is_visible_to_players", visible)
-
-
-func update_token_alive(network_id: String, alive: bool) -> bool:
-	return update_token_property(network_id, "is_alive", alive)
-
-
-## Update multiple properties at once (more efficient for network)
-func update_token_properties(network_id: String, properties: Dictionary) -> bool:
-	if not has_authority():
-		push_warning("GameState: Cannot update token - no authority")
-		return false
-
-	begin_batch_update()
-	var success = true
-	for property in properties:
-		if not update_token_property(network_id, property, properties[property]):
-			success = false
-	end_batch_update()
-	return success
-
-
-## Apply a full TokenState (replaces all properties)
-func apply_token_state(state: TokenState) -> bool:
-	if not has_authority():
-		push_warning("GameState: Cannot apply state - no authority")
-		return false
-
-	if not _token_states.has(state.network_id):
-		return register_token(state)
-
-	# Replace the existing state
-	_token_states[state.network_id] = state
-	# Emit a generic "replaced" signal
-	token_state_changed.emit(state.network_id, "_all", null, state)
-	return true
-
-
 # =============================================================================
 # TOKEN PERMISSIONS
 # =============================================================================

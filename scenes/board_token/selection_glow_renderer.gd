@@ -29,29 +29,7 @@ extends Node3D
 ##   token.get_selection_glow().show_glow()
 ##   token.get_selection_glow().set_glow_color(Color.RED)
 
-## Glow appearance states — HOVER is the default (triggered by mouse-over),
-## SELECTED is reserved for a future multi-select system (brighter, steadier).
-enum GlowState { NONE, HOVER, SELECTED }
-
 const GLOW_SHADER = preload("res://shaders/selection_glow.gdshader")
-
-## Shader parameters for each glow state
-const GLOW_STATE_PARAMS := {
-	GlowState.HOVER:
-	{
-		"color": Color(1.0, 0.8, 0.2, 0.6),  # Warm golden, semi-transparent
-		"falloff": 2.5,
-		"pulse_speed": 1.5,
-		"pulse_amount": 0.15,
-	},
-	GlowState.SELECTED:
-	{
-		"color": Color(1.0, 0.9, 0.3, 0.85),  # Brighter, more opaque
-		"falloff": 3.0,  # Tighter glow
-		"pulse_speed": 0.8,  # Slower, steadier pulse
-		"pulse_amount": 0.08,
-	},
-}
 
 ## Default glow color (golden yellow, reduced intensity for a subtler hover)
 const DEFAULT_GLOW_COLOR = Color(1.0, 0.8, 0.2, 0.6)
@@ -67,8 +45,6 @@ const FADE_DURATION: float = 0.12
 
 ## Vertical offset from token base (slightly above ground to prevent z-fighting)
 @export var ground_offset: float = 0.02
-
-var _current_glow_state: int = GlowState.NONE
 
 var _glow_mesh_instance: MeshInstance3D
 var _glow_material: ShaderMaterial
@@ -126,15 +102,6 @@ func update_size_from_collision(collision_shape: CollisionShape3D) -> void:
 	_glow_mesh_instance.scale = Vector3(_base_size, 1.0, _base_size)
 
 
-## Update glow size when token scale changes
-func update_scale(token_scale: Vector3) -> void:
-	if _glow_mesh_instance:
-		# Account for non-uniform scaling by using the average horizontal scale
-		var horizontal_scale = (token_scale.x + token_scale.z) / 2.0
-		var effective_size = clampf(_base_size * horizontal_scale, 0.0, max_size)
-		_glow_mesh_instance.scale = Vector3(effective_size, 1.0, effective_size)
-
-
 ## Show the selection glow with a smooth fade-in
 func show_glow() -> void:
 	if not _glow_mesh_instance or not _glow_material:
@@ -180,11 +147,6 @@ func hide_glow(immediate: bool = false) -> void:
 	_fade_tween.tween_callback(_glow_mesh_instance.hide)
 
 
-## Check if the glow is currently shown
-func is_glow_visible() -> bool:
-	return _glow_mesh_instance and _glow_mesh_instance.visible
-
-
 ## Set the glow alpha (used by fade tweens)
 func _set_glow_alpha(alpha: float) -> void:
 	if _glow_material:
@@ -208,59 +170,3 @@ func set_glow_color(color: Color) -> void:
 		_glow_material.set_shader_parameter("glow_color", color)
 
 
-## Set the pulse animation speed (0 to disable pulsing)
-func set_pulse_speed(speed: float) -> void:
-	if _glow_material:
-		_glow_material.set_shader_parameter("pulse_speed", speed)
-
-
-## Set the falloff sharpness (higher = tighter glow)
-func set_falloff(falloff: float) -> void:
-	if _glow_material:
-		_glow_material.set_shader_parameter("falloff", falloff)
-
-
-## Set the glow state (NONE, HOVER, or SELECTED).
-## NONE hides the glow. HOVER and SELECTED show the glow with distinct visual styles.
-## show_glow() / hide_glow() continue to work as before (they implicitly use HOVER).
-func set_glow_state(state: int) -> void:
-	_current_glow_state = state
-
-	if state == GlowState.NONE:
-		hide_glow()
-		return
-
-	if not GLOW_STATE_PARAMS.has(state):
-		return
-
-	var params: Dictionary = GLOW_STATE_PARAMS[state]
-	if _glow_material:
-		_glow_material.set_shader_parameter("falloff", params["falloff"])
-		_glow_material.set_shader_parameter("pulse_speed", params["pulse_speed"])
-		_glow_material.set_shader_parameter("pulse_amount", params["pulse_amount"])
-
-	# Show with the state's color
-	if not _glow_mesh_instance or not _glow_material:
-		return
-
-	if _fade_tween and _fade_tween.is_valid():
-		_fade_tween.kill()
-
-	_glow_mesh_instance.show()
-	var target_color: Color = params["color"]
-	_glow_material.set_shader_parameter(
-		"glow_color", Color(target_color.r, target_color.g, target_color.b, 0.0)
-	)
-
-	_fade_tween = create_tween()
-	(
-		_fade_tween
-		. tween_method(_set_glow_alpha, 0.0, target_color.a, FADE_DURATION)
-		. set_trans(Tween.TRANS_CUBIC)
-		. set_ease(Tween.EASE_OUT)
-	)
-
-
-## Get the current glow state.
-func get_glow_state() -> int:
-	return _current_glow_state

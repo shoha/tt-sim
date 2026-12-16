@@ -242,14 +242,6 @@ func focus_face(on: bool) -> void:
 	_resume_at_s = 0.0
 
 
-## Turns the figure to face the camera again and restarts the turntable.
-func reset_turn() -> void:
-	if _pivot != null:
-		_pivot.rotation.y = FACING_RAD
-	turning = true
-	_resume_at_s = 0.0
-
-
 ## The view (height, focus point) for the whole figure and for the face at blend `t`.
 func view_at(t: float) -> Dictionary:
 	var aspect := size.x / size.y if size.y > 0.0 else 0.75

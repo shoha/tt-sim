@@ -224,18 +224,6 @@ func add_gap(step: float = GROUP_GAP) -> Control:
 	return gap
 
 
-## A gap that also draws the theme's rule across it (a VSeparator in a horizontal rail, an
-## HSeparator in a vertical one), `step` px wide or tall: it sets one group of items apart as a
-## line, where a blank gap is only proximity.
-func add_divider(step: float = GROUP_GAP) -> Control:
-	var rule: Control = HSeparator.new() if vertical else VSeparator.new()
-	rule.name = "Divider%d" % get_child_count()
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.custom_minimum_size = Vector2(0, step) if vertical else Vector2(step, 0)
-	add_child(rule)
-	return rule
-
-
 ## The key of an item in its top-left corner ("B"): empty text takes it away. The tooltip says the
 ## same with the tool's name; the corner makes the key learnable without hovering.
 func set_item_key(id: StringName, text: String) -> void:

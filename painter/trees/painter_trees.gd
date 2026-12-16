@@ -441,15 +441,6 @@ func materials() -> Array[ShaderMaterial]:
 	return _materials
 
 
-## The GLB chunk nodes hidden now.
-func hidden_nodes() -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	for id: int in _hidden:
-		if is_instance_valid(_hidden[id]):
-			out.append(_hidden[id])
-	return out
-
-
 # ---------------------------------------------------------------- events
 
 

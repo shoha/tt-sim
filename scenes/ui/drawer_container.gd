@@ -395,13 +395,6 @@ func set_footer_item_active(id: StringName, on: bool) -> void:
 		_footer_rail.set_item_active(id, on)
 
 
-## Rail mode: update a footer item's tooltip (e.g. a toggle whose meaning
-## flips with its state).
-func set_footer_item_tooltip(id: StringName, text: String) -> void:
-	if _footer_rail:
-		_footer_rail.set_item_tooltip(id, text)
-
-
 ## Rail mode: enable or disable a footer item (e.g. Undo with nothing to undo).
 func set_footer_item_enabled(id: StringName, on: bool) -> void:
 	if _footer_rail:

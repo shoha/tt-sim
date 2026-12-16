@@ -65,10 +65,6 @@ func tab_ids() -> Array[StringName]:
 	return ids
 
 
-func has_tab(id: StringName) -> bool:
-	return _tabs.has(id)
-
-
 ## The button of tab `id`, or null.
 func tab(id: StringName) -> Button:
 	return _tabs.get(id)

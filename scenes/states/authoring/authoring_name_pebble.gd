@@ -81,11 +81,6 @@ func set_map_name(map_name: String) -> void:
 	_name.text = _shown(map_name)
 
 
-## The name shown in the words.
-func shown_name() -> String:
-	return _name.text
-
-
 ## Opens the field for typing, holding the name, all of it selected.
 func begin_rename() -> void:
 	if name_edit.visible:
@@ -108,11 +103,6 @@ func end_rename() -> void:
 	_name.text = _shown(name_edit.text)
 	if name_edit.has_focus():
 		name_edit.release_focus()
-
-
-## Whether the field is open for typing.
-func is_renaming() -> bool:
-	return name_edit.visible
 
 
 func _on_gui_input(event: InputEvent) -> void:

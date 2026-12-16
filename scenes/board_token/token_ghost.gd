@@ -47,14 +47,13 @@ const MASK_SHADER := preload("res://shaders/token_ghost_mark.gdshader")
 const GROUND_STENCIL := 1
 ## The shader files that write GROUND_STENCIL (the Classic ground outside its bake, the Classic
 ## ground-cover foliage under FOLIAGE_GROUND_LEAN, the painted ground and its dabs, the painted
-## meadow grass marks) and the one that reads it.
+## meadow grass marks).
 const GROUND_STENCIL_WRITERS: Array[String] = [
 	"res://shaders/authored_ground.gdshaderinc",
 	"res://shaders/wind_foliage_main.gdshaderinc",
 	"res://painter/shaders/painter_ground_body.gdshaderinc",
 	"res://painter/shaders/painter_grass_mark.gdshader",
 ]
-const GROUND_STENCIL_READER := "res://shaders/token_ghost.gdshader"
 ## Meta on an overlay material we made, and on it the source (palette texture or material)
 ## its colors were read from, so a changed look rebuilds it.
 const GHOST_META := &"token_ghost"

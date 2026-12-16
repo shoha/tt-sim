@@ -776,11 +776,6 @@ func _on_play_pressed() -> void:
 	_set_status("Starting level: " + current_level.level_name)
 
 
-## Open the level editor with animation
-func open_editor() -> void:
-	animate_in()
-
-
 ## Set the current level (e.g., from an active playing level)
 func set_level(level_data: LevelData) -> void:
 	if level_data:

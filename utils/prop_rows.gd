@@ -207,15 +207,6 @@ static func rows_bytes(rows: Dictionary) -> int:
 	return total
 
 
-## Every row index of flat `rows`.
-static func all_rows(rows: PackedFloat32Array) -> PackedInt32Array:
-	var all := PackedInt32Array()
-	@warning_ignore("integer_division")
-	for r in rows.size() / STRIDE:
-		all.append(r)
-	return all
-
-
 static func _rotation(row: PackedFloat32Array) -> Quaternion:
 	var q := Quaternion(row[3], row[4], row[5], row[6])
 	return q.normalized() if q.length_squared() > 0.0 else Quaternion()

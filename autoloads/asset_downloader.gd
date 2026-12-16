@@ -433,11 +433,6 @@ func get_active_download_count() -> int:
 	return _active_downloads.size()
 
 
-## Get the number of queued downloads
-func get_queued_download_count() -> int:
-	return _download_queue.size()
-
-
 ## Check if there are any pending (queued or active) downloads for a given variant.
 ## Useful for determining whether a variant's UI item should be removed yet.
 func has_pending_downloads_for(pack_id: String, asset_id: String, variant_id: String) -> bool:
@@ -465,11 +460,6 @@ func get_queued_variant_count() -> int:
 	for request in _download_queue:
 		variants[request.get_key()] = true
 	return variants.size()
-
-
-## Clear the failed downloads cache, allowing retries
-func clear_failed_cache() -> void:
-	_failed_downloads.clear()
 
 
 ## Clear only the failed-download entries belonging to a single pack, allowing

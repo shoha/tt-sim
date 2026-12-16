@@ -59,10 +59,6 @@ const RMB_PAN_MOVE_THRESHOLD_PX: float = 5.0  # Min movement to count as drag
 ## species and fails if one outgrows it.
 const CANOPY_CLEARANCE := 20.0
 
-# Camera shake
-const SHAKE_MAX_INTENSITY := 0.05  # Max shake offset in world units
-const SHAKE_DURATION := 0.15  # Duration of shake effect
-
 const TOKEN_COLLISION_LAYER: int = 2  # Physics layer for tokens (layer 1 = terrain)
 const REFERENCE_ASPECT := 16.0 / 9.0  # Reference window aspect ratio for frustum consistency
 
@@ -517,36 +513,6 @@ func zoom_in_step() -> void:
 ## Zoom out one scroll-wheel step.
 func zoom_out_step() -> void:
 	_active.zoom_notch(1)
-
-
-## Apply a subtle camera shake effect. Intensity is clamped to SHAKE_MAX_INTENSITY.
-## Used for token drop feedback — larger tokens produce more shake.
-func camera_shake(intensity: float, duration: float = SHAKE_DURATION) -> void:
-	intensity = clampf(intensity, 0.0, SHAKE_MAX_INTENSITY)
-	if intensity < 0.001:
-		return
-
-	if _shake_tween and _shake_tween.is_valid():
-		_shake_tween.kill()
-		# Remove old offset before starting new shake
-		_game_map.cameraholder_node.global_position -= shake_offset
-		shake_offset = Vector3.ZERO
-
-	_shake_tween = create_tween()
-	var steps := 4
-	var step_duration := duration / steps
-	for i in range(steps):
-		var t := float(i) / steps
-		var decay := 1.0 - t  # Linear decay
-		var offset := Vector3(
-			randf_range(-intensity, intensity) * decay,
-			0,
-			randf_range(-intensity, intensity) * decay,
-		)
-		_shake_tween.tween_callback(_apply_shake_offset.bind(offset))
-		_shake_tween.tween_interval(step_duration)
-	# Final step: reset to zero offset
-	_shake_tween.tween_callback(_apply_shake_offset.bind(Vector3.ZERO))
 
 
 func _apply_shake_offset(new_offset: Vector3) -> void:

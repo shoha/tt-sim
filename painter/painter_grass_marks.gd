@@ -136,13 +136,6 @@ func materials() -> Array[ShaderMaterial]:
 	return out
 
 
-## The mark mesh standing in for `card` (null when it has none).
-func mark_of(card: Mesh) -> ArrayMesh:
-	if card == null or not _species.has(card.get_instance_id()):
-		return null
-	return _species[card.get_instance_id()]["mark"]
-
-
 ## Whether a tuft of half size `extent` and `height` m painted with `stand_in` is drawn as a mark:
 ## grass (PainterPlantRoles.KIND_GRASS), wide (WIDE) and not a crop's blades. Pure.
 static func is_mark_tuft(stand_in: Material, extent: Vector3, height: float) -> bool:

@@ -116,12 +116,8 @@ const ACTION_LEAVE := AuthoringChrome.ACTION_LEAVE
 ## Rail tooltips of the tools a map can refuse, from their descriptors.
 const SCULPT_TOOLTIP := SculptTool.LABEL
 const SCULPT_UNAVAILABLE_TOOLTIP := SculptTool.UNAVAILABLE_TOOLTIP
-const PAINT_TOOLTIP := PaintTool.LABEL
 const PAINT_UNAVAILABLE_TOOLTIP := PaintTool.UNAVAILABLE_TOOLTIP
-const WATER_TOOLTIP := WaterTool.LABEL
 const WATER_UNAVAILABLE_TOOLTIP := WaterTool.UNAVAILABLE_TOOLTIP
-const BRIDGE_TOOLTIP := BridgeTool.LABEL
-const BRIDGE_UNAVAILABLE_TOOLTIP := BridgeTool.UNAVAILABLE_TOOLTIP
 ## Paint groups in pane order: palette surface role and caption. The ground leads (the map biome's
 ## own ground first, AuthoringPaintTiles), then the built paths and the rock.
 const PAINT_GROUPS: Array[Dictionary] = [
@@ -742,18 +738,6 @@ func select_biome(biome_id: String) -> void:
 		return
 	chosen.expanded = true
 	AuthoringPanes.lead_place(_place_others, chosen)
-
-
-## Selects a Sculpt tile without emitting sculpt_selected.
-func select_sculpt_tile(op: int) -> void:
-	sculpt_field.tiles.select(sculpt_tile_id(op))
-
-
-## Selects a Place tile without emitting place_selected ("" clears every group).
-func select_place(biome_id: String, species_key: String) -> void:
-	for group_id in place_rows:
-		var row: TileRow = place_rows[group_id]
-		row.select(StringName(biome_id + "|" + species_key) if group_id == biome_id else &"")
 
 
 ## Tints the rail item of the active brush tool (&"" for none).
