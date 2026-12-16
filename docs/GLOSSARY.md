@@ -114,8 +114,7 @@ Terms are alphabetical inside each group. For where a whole system lives, see
   and fire read: assets, biomes and surfaces by id. `PaletteLibrary` (`utils/palette_library.gd`);
   `docs/systems/palette.md`.
 - **Ports**: the decisions at a drawn river's ends near other water (join, inflow, fall into, or a
-  flagged hint), and the river and pond graph built from them. `WaterPorts`
-  (`utils/water_ports.gd`).
+  flagged hint). `WaterPorts.end_decision` (`utils/water_ports.gd`).
 - **Primitive**: one typed item of a map's terrain list (a plane, a hill, a ridge, a sculpt
   stroke, a river, a pond, a path, a wall, a paint coat). The terrain is the ordered list; erasing
   removes the primitive. `TerraDoc`, `docs/systems/terraform.md` "Primitives".
@@ -169,8 +168,7 @@ Terms are alphabetical inside each group. For where a whole system lives, see
   its digest fixtures and the gate. Structure "pins" (`StructurePlacement.pin_plan`, `pins.txt`) are
   related: recorded plans of the starter structures that their digests are checked against.
 - **Probe**: a small script that measures or checks one thing in a run, usually a render job's
-  probe in `tools/render_jobs/probes/`, sometimes a pure function no tool calls yet
-  (`WaterPorts.condition_doc()`).
+  probe in `tools/render_jobs/probes/`.
 - **Render job**: a JSON job that drives the real game in a window (open a map, paint, move the
   camera), saves PNG captures and quits by itself. `tools/render_jobs/` (`run.gd`, `jobs/`,
   `README.md`).
