@@ -694,6 +694,10 @@ def face_out(P: np.ndarray, Fg: np.ndarray, Vb: np.ndarray, Fb: np.ndarray) -> t
     return (Fg[:, ::-1].copy(), True) if s < 0 else (Fg, False)
 
 
+REFINE_ROUNDS = 6  # split-then-push rounds where skin shows between cloth vertices (convert.refine_chords)
+REFINE_MIN = 0.5  # no edge is split shorter than this share of the target edge: push_over clears the rest
+
+
 def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print) -> tuple:
     """The garment's mesh cleared of the neutral skin and simplified, whole (push_over reads skin with cloth
     on both sides, an armpit under a sleeve's seam, as unseen: a robe's body converted without its sleeves
@@ -708,6 +712,19 @@ def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print
     target, longest = garment_edges(Vb, Fb)
     P, Fg = convert.decimate_iso(P, Fg, target, longest)
     log(f'  simplified {n_src} -> {len(Fg)} triangles (target edge {target:.3f} m)')
+    # skin between cloth vertices: split the faces it shows through, so push_out moves new vertices on the
+    # chord rather than push_over the faces' far corners (2026-12-16: push_over blew a tunic's cuff out
+    # from 4.4 to 13 cm off the forearm's axis, in fins from its rim to one vertex on the wrist)
+    n_dec, n_split = len(Fg), 0
+    for _ in range(REFINE_ROUNDS):
+        P, _, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)
+        P, Fg, k = convert.refine_chords(P, Fg, Vb, Fb, target * REFINE_MIN)
+        n_split += k
+        if not k:
+            break
+    if n_split:
+        log(f'  refined where skin showed between vertices: {n_split} edges split, {n_dec} -> {len(Fg)} '
+            f'triangles')
     for _ in range(3):
         P, before, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)
         P, out0, out1 = convert.push_over(P, Fg, Vb, Fb, cmin)

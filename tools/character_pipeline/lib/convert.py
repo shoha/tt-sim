@@ -43,6 +43,56 @@ def push_out(P, F, Vbody, Fbody, cmin: float, rounds: int = 8, smooth: int = 2):
     return Q, float((before < 0).mean() * 100), float((after < 0).mean() * 100)
 
 
+def chord_hits(Q, F, Vbody, Nb, reach: float) -> list:
+    """The body vertices outside the cloth (push_over): (body vertex, cloth face, hit point, distance) for
+    each whose inward ray meets an outward-facing cloth face within `reach`, with no cloth within `reach`
+    outward (between layers, unseen)."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    tree = BVHTree.FromPolygons([tuple(v) for v in Q], [tuple(int(i) for i in f) for f in F])
+    hits = []
+    for i, (v, n) in enumerate(zip(Vbody, Nb)):
+        loc, nor, idx, d = tree.ray_cast(Vector(v), Vector(-n), reach)
+        if loc is not None and np.dot(np.array(nor), n) > 0 and tree.ray_cast(Vector(v), Vector(n), reach)[0] is None:
+            hits.append((i, int(idx), np.array(loc), d))
+    return hits
+
+
+def refine_chords(P, F, Vbody, Fbody, min_edge: float, reach: float = 0.03):
+    """Where skin shows between cloth vertices that all clear it (chord_hits), split the longest edge of
+    each face it shows through, if longer than `min_edge`: the new vertex lies on the chord, and push_out
+    then moves it, not the face's far corners. Returns (P, F, edges split)."""
+    import bmesh
+    hits = chord_hits(P, F, Vbody, geom.vertex_normals(Vbody, Fbody), reach)
+    if not hits:
+        return P, F, 0
+    bm = bmesh.new()
+    vs = [bm.verts.new(tuple(p)) for p in P]
+    faces = []
+    for f in F:
+        try:
+            faces.append(bm.faces.new([vs[int(i)] for i in f]))
+        except ValueError:
+            faces.append(None)
+    split = set()
+    for _, fi, _, _ in hits:
+        fc = faces[fi]
+        if fc is None:
+            continue
+        e = max(fc.edges, key=lambda x: x.calc_length())
+        if e.calc_length() > min_edge:
+            split.add(e)
+    if split:
+        res = bmesh.ops.subdivide_edges(bm, edges=list(split), cuts=1, use_grid_fill=False)
+        new = [v for v in res['geom_inner'] if isinstance(v, bmesh.types.BMVert)]
+        bmesh.ops.triangulate(bm, faces=list({f for v in new for f in v.link_faces}))
+    bm.verts.index_update()
+    Q = np.array([v.co[:] for v in bm.verts])
+    T = np.array([[v.index for v in f.verts] for f in bm.faces], np.int64)
+    bm.free()
+    return Q, T, len(split)
+
+
 def push_over(P, F, Vbody, Fbody, cmin: float, rounds: int = 8, reach: float = 0.03, smooth: int = 2):
     """The other half of push_out: a decimated garment's long triangles cut chords through curved skin
     between vertices that all clear it, so skin shows through the middle of the cloth. Each body vertex
@@ -52,19 +102,11 @@ def push_over(P, F, Vbody, Fbody, cmin: float, rounds: int = 8, reach: float = 0
     `reach` outward too sits between layers (an armpit under a sleeve's junction), unseen: pushing for it
     only inflates the cloth (the robe's moved 19-28 cm before this rule). Returns new points and the body
     vertices outside the cloth before and after."""
-    from mathutils.bvhtree import BVHTree
-    from mathutils import Vector
     Nb = geom.vertex_normals(Vbody, Fbody)
     L = geom.laplacian(F, len(P), 0.6)
 
     def outside(Q):
-        tree = BVHTree.FromPolygons([tuple(v) for v in Q], [tuple(int(i) for i in f) for f in F])
-        hits = []
-        for i, (v, n) in enumerate(zip(Vbody, Nb)):
-            loc, nor, idx, d = tree.ray_cast(Vector(v), Vector(-n), reach)
-            if loc is not None and np.dot(np.array(nor), n) > 0 and tree.ray_cast(Vector(v), Vector(n), reach)[0] is None:
-                hits.append((i, int(idx), np.array(loc), d))
-        return hits
+        return chord_hits(Q, F, Vbody, Nb, reach)
 
     Q = P.copy()
     before = len(outside(Q))
