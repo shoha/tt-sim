@@ -43,7 +43,7 @@ extends RefCounted
 ## with the bytes a synchronous update gives.
 ##
 ## From the derive (docs/systems/terraform.md "Water from the derive"). On a map with a
-## TerraSession whose bridge it can follow (a section map under the switch, found by name: the
+## TerraSession whose bridge it can follow (a section map with a session, found by name: the
 ## painter keeps the core's scripts out of its graph), the field is a TerraWaterField's (`source`),
 ## filled from the derive's water level WL instead of from the document's bodies, and drawn as
 ## one mesh per tile of PainterWaterTiles.TILE cells. Its edit
@@ -55,7 +55,7 @@ extends RefCounted
 ## (PainterWaterLockstep: ground and water of one derive). While it draws, AuthoredWater makes no
 ## surface or falls mesh (set_drawn false; true again on detach, so Classic draws its own), and
 ## the water to play on is the derive's too (TerraWaterBodies, outside the painter, so
-## Classic has it). Switch off, or on a map without a section, nothing of this runs.
+## Classic has it). On a map without a session nothing of this runs.
 ##
 ## Water arriving: a settled follow that brings new water or raises a level times its rise on the
 ## worker (PainterWaterArrival.arrive, over the update's changed rect, from the water clock when it

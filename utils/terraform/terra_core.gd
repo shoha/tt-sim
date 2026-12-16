@@ -14,17 +14,13 @@ extends RefCounted
 ## the document's n, corner-aligned and centered, so every second derive sample is a document
 ## sample. Primitive positions are world meters in that frame (the origin is the map center).
 ##
-## The core runs in the game behind its switch (enabled(): the project setting SWITCH_SETTING,
-## default on since card terraform-flip, 2026-11-30), and then only as a TerraSession on a map
-## that has a terrain section (docs/systems/terraform.md "The session"). The off path stays
-## until phase 7 removes it, tested by the gate's switch-off leg.
+## The core is the game's terrain: it runs as a TerraSession on every loaded map that has a
+## terrain section (docs/systems/terraform.md "The session"). A map has no session only when the
+## native library is missing or at another version (native_available() false: the map loads and
+## draws from its saved arrays, read-only) or when it was saved without a terrain section.
 
 ## The native class's name, for ClassDB only.
 const CLASS_NAME := "TerraDerive"
-## The project setting that turns the core on for loaded maps (default SWITCH_DEFAULT).
-const SWITCH_SETTING := "tt_sim/terrain/core"
-## The switch's value when the project does not set SWITCH_SETTING (on since terraform-flip).
-const SWITCH_DEFAULT := true
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
 const NATIVE_VERSION := "terra 51 the river runs whole"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
@@ -67,16 +63,19 @@ const SCULPT := 9
 const RIVER_DRAWN := 18
 const POND_DABS := 19
 
-## The tests' override of the switch: null reads SWITCH_SETTING, true or false forces it.
-static var switch_override: Variant = null
-## TerraDerive instances made by make_derive_grid() since start-up (tests: the switch-off
+## The only way a test simulates a missing native library: while true, native_available() is
+## false, so a load takes the read-only fallback and New map is refused. Production never sets
+## it; each test that sets it restores it to false.
+static var native_missing_for_tests := false
+## TerraDerive instances made by make_derive_grid() since start-up (tests: the missing-library
 ## contract is that a load makes none).
 static var derives_made := 0
 
 
-## True when the native library holds TerraDerive at this version.
+## True when the native library holds TerraDerive at this version (and no test simulates it
+## missing, native_missing_for_tests).
 static func native_available() -> bool:
-	if not ClassDB.class_exists(CLASS_NAME):
+	if native_missing_for_tests or not ClassDB.class_exists(CLASS_NAME):
 		return false
 	var probe: RefCounted = ClassDB.instantiate(CLASS_NAME)
 	return probe.call("version") == NATIVE_VERSION
@@ -107,14 +106,6 @@ static func is_pond(kind: int) -> bool:
 ## True for any water kind (a river or a pond).
 static func is_water(kind: int) -> bool:
 	return is_river(kind) or is_pond(kind)
-
-
-## The switch that attaches the core to a loaded map (MapSourceLoader.add_terra_session): the
-## project setting SWITCH_SETTING, default SWITCH_DEFAULT (on), unless a test set switch_override.
-static func enabled() -> bool:
-	if switch_override is bool:
-		return switch_override
-	return bool(ProjectSettings.get_setting(SWITCH_SETTING, SWITCH_DEFAULT))
 
 
 ## The derive grid of a map document: {"size": Vector2i samples per axis, "extent": Vector2

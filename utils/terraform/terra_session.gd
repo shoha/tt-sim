@@ -3,9 +3,8 @@ extends Node
 ## The terraforming core attached to a loaded map (docs/systems/terraform.md "The session"): one
 ## TerraDerive holding the map's terrain document (MapDocument.terra) and every array derived from
 ## it, kept current as the document is edited, answering height and water queries, and handing the
-## save its derived record. It exists only behind the switch (TerraCore.enabled(), the project
-## setting tt_sim/terrain/core, default on since card terraform-flip) and only on a map with a
-## terrain section (MapSourceLoader.add_terra_session). Phase 2: its TerraBridge (`bridge`)
+## save its derived record. It exists on every map with a terrain section while the native library
+## is built (MapSourceLoader.add_terra_session). Its TerraBridge (`bridge`)
 ## writes the derived ground into MapDocument.heights on every landing (take_changed() says
 ## where), so today's consumers build from it; apply_held() is a gesture's held frame, derived
 ## synchronously.

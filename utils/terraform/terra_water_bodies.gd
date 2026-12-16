@@ -1,7 +1,7 @@
 class_name TerraWaterBodies
 extends Node3D
-## The water to play on, from the derive (card terraform-p3-water; docs/systems/terraform.md
-## "Water from the derive"). On a section map under the switch the water's collision and its zones
+## The water to play on, from the derive (docs/systems/terraform.md "Water from the derive"). On
+## a section map with a session the water's collision and its zones
 ## come from the derive's water level WL in both looks, and AuthoredWater builds none of its
 ## per-body surfaces or zones (AuthoredWater.derived). The node sits at the map root's origin,
 ## beside the TerraSession, so play under Classic has it as much as under Painted (the painted

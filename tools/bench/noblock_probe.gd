@@ -1,10 +1,9 @@
 extends RefCounted
 ## The press bench (docs/systems/terraform.md "Never blocking"): how
-## long a press made right after a river release or a held raise holds the frame, the core off and
-## on. Driven by `tools/bench/noblock_bench.json` through the render-job runner (a real window,
-## vsync off; README.md beside this file). One `call` step per action:
+## long a press made right after a river release or a held raise holds the frame. Driven by
+## `tools/bench/noblock_bench.json` through the render-job runner (a real window, vsync off;
+## README.md beside this file). One `call` step per action:
 ##
-##   switch {core}       TerraCore.switch_override for the next new map (before `new_map`).
 ##   ground              on the open map: a standing river, a pond, a ROW street and a standing
 ##                       fire, so a crossing, a settlement and a put-out have something to act
 ##                       on; points the level at the bench's test folder for the save press.
@@ -49,10 +48,6 @@ const POND_AT := Vector2(0.72, 0.40)
 
 
 static func run(base: Node, step: Dictionary) -> String:
-	if String(step.get("action", "")) == "switch":
-		# An `expand` value arrives as a string.
-		TerraCore.switch_override = str(step.get("core", false)) == "true"
-		return "core %s" % TerraCore.enabled()
 	if String(step.get("action", "")) == "report":
 		return report()
 	if String(step.get("action", "")) == "cleanup":

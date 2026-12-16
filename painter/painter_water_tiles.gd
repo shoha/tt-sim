@@ -2,7 +2,7 @@ class_name PainterWaterTiles
 extends RefCounted
 
 ## The field surface as one mesh per tile of TILE cells: what PainterWaterField draws when its
-## field comes from the derive (a section map under the switch), so a landing or a held frame
+## field comes from the derive (a section map with a session), so a landing or a held frame
 ## rebuilds only the tiles its rect touches instead of the whole surface. Each tile's mesh is
 ## WaterFieldNative.mesh_tiles of its cells (the tile's own vertex numbering; together the tiles
 ## draw exactly the whole mesh's cells and vertex values, test_terra_water_follow), on a

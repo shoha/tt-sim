@@ -49,13 +49,8 @@ const TERRA_ONLY := "%s needs a map made with the terrain core"
 const TerraceTool := preload("res://utils/terraform/kinds/terrace/terrace_tool.gd")
 
 
-## The pane's tiles: TILES, then with the terrain core on (TerraCore.enabled()) Terrace and Soften,
-## which shape terrain primitives only (TerraSculpt).
-static func tiles() -> Array[Dictionary]:
-	return all_tiles() if TerraCore.enabled() else TILES.duplicate()
-
-
-## Every Sculpt tile, the core's included (tile ids and lookups).
+## Every Sculpt tile, the pane's: TILES, then Terrace and Soften, which shape terrain primitives
+## only (TerraSculpt).
 static func all_tiles() -> Array[Dictionary]:
 	var out: Array[Dictionary] = TILES.duplicate()
 	out.append(TerraceTool.TILE.merged({"op": TerraSculpt.TERRACE}))

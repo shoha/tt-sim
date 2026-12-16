@@ -266,7 +266,7 @@ func radius(brush_radius: float) -> float:
 ## stroke began (BrushTool dabs it); false otherwise: a river line began (`drawing`), or the
 ## press was refused, with the reason in the return of refusal().
 func begin(editor: AuthoringEditor, erase: bool, hit: Vector3) -> bool:
-	# The terrain core's refusal first: the switch off on a primitives map.
+	# The terrain core's refusal first: an older map, or no native library.
 	_refusal = editor.terra.refusal()
 	if _refusal != "":
 		return false

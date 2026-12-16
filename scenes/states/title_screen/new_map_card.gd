@@ -76,7 +76,7 @@ const TOO_BIG := "%s %d ft is more than a map can hold: a side is %d ft at most.
 const TOO_SMALL := "%s %d ft is less than a square: a side must be at least %d ft."
 const SEED_ERROR := "A seed is a whole number. Type one, or clear it for a fresh one."
 ## Why Generate is refused where the terrain core cannot run (its native library is missing or of
-## another version, or a developer switched the core off): a new map's ground is made of it.
+## another version): a new map's ground is made of it.
 const NO_CORE := (
 	"New maps need the terrain core, and its native library is not built here."
 	+ " Saved maps still open and play."
@@ -522,11 +522,11 @@ func refusal() -> String:
 	return width if width != "" else side_refusal("Depth", chosen.y)
 
 
-## True when the terrain core can make a new map's ground: its switch is on and its native
-## library is built at this version (TerraCore.enabled, native_available).
+## True when the terrain core can make a new map's ground: its native library is built at this
+## version (TerraCore.native_available).
 static func core_ready() -> bool:
 	var core: GDScript = load(TERRA_CORE)
-	return bool(core.call("enabled")) and bool(core.call("native_available"))
+	return bool(core.call("native_available"))
 
 
 ## The refusal of one side `feet` long, named `what`, or "" when a map can have it. Pure.

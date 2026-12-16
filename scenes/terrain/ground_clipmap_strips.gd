@@ -66,7 +66,7 @@ func make(owner: Node, terrain: AuthoredTerrain, measure: bool) -> void:
 		var pair: Array = []
 		for p in 2:
 			var vp := _viewport("ClipStrip%d%d" % [kind, p], size)
-			# The chunks, or the displaced grid's tiles under the core's switch (the bake's copy of
+			# The chunks, or the displaced grid's tiles on a map with a session (the bake's copy of
 			# the material holds the grid's uniforms, so its vertex() displaces them the same way).
 			var nodes := GroundGrid.ground_nodes(terrain)
 			for cell: Vector2i in nodes:
