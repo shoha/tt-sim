@@ -252,9 +252,46 @@ sparse base the store viking boots show what its QA counts pass: skin at the fro
 garments' fit through MakeHuman's body onto a coarse surface. Specks a few pixels across near the
 fists show on every base.
 
-What the stand-ins do not cover: a base with modeled fingers (every one here has mittens), one
-far from the driver's shape (the contract stops at 15 cm), and the store robe, over the budget on
-every base (DESIGN.md rule 25).
+What the stand-ins do not cover: a base far from the driver's shape (the contract stops at 15 cm),
+and the store robe, over the budget on every base (DESIGN.md rule 25). Modeled fingers are covered
+below.
+
+**Modeled fingers (2026-12-16).** The scripted base with its mittens and thumb features replaced by
+box-modeled hands: a palm cage of four rings, four fingers and a thumb extruded along the driver's
+finger bones (8% shorter), one Catmull-Clark level (547 vertices a hand), bridged to the body's
+wrist loop; two variants, the driver's finger spread (half-width 10.5 mm at the knuckle) and the
+spread cut to 35% with fingers 11.5 mm (side by side, 2 to 4 mm apart). The script was a scratch
+tool, not kept; the method is all it took. What came out:
+
+- The contract holds with nothing changed. Every finger segment takes its own bone's weights
+  (index_03 0.86, a middle phalanx 0.33 to 0.43 as on the driver), and no vertex is marked for
+  smoothing (`base_mesh.jumps`: 0, where the mittens need 46). The close-set variant binds 122
+  vertices to a farther face that faces their way (61 with the driver's spread).
+- Fists close cleanly in the runtime (Willow and Toy guarding and punching up close; knuckles
+  show as bumps). In the converter's pose bank the hands cross themselves in 100 to 250 face
+  pairs per punching frame, index into middle most, but so does the driver's own visible body
+  (232 to 368): the bank's finger rotations, not the base. The runtime's corrected clips do not.
+- QA with the driver's spread is close to the scripted base: over the budget Stout viking
+  battlewait (poke 114 cm2), Hulking robe at rest (hole 46) and battlewait (poke 96). The robe's
+  skin specks on Hulking's forearms show on the mitten base too.
+- The close-set variant put the viking tunic over the budget in 11 figure poses (Heroic and
+  Stout pokes about 200 cm2 in every pose, the right forearm): the sleeve's flared cuff stood out
+  in spikes. Not the fingers: the tunic is simplified a little differently on every base (1674
+  triangles here, 1695 with the driver's spread), and in this simplification the cuff has cloth
+  the forearm's skin sits outside of on the heavier families. The family corrective
+  (`garment_convert._corrective`) then oscillates: one cuff vertex needs 1 to 3 cm every round
+  while a neighbor's pushes add up to 6 cm (Heroic) and 10 cm (Hulking). Two fixes were tried
+  and dropped, each trading one defect for another:
+
+| Corrective | Scripted over (habit, capelet through) | File over | Driver spread: viking over (pokes) | Close-set: viking over |
+|---|---|---|---|---|
+| As is | 1 (169, 212) | 6 | 1 (282 cm2) | 11 |
+| Keep the round with the least deficit | 1 (169, 212) | 5 | 6 (1003 cm2, Toy every pose) | 6 |
+| That, and own pushes capped at the largest asked (the envelope's rule) | 1 (427, 470) | 6 | 6 (852 cm2) | 5 (Hulking 290 every pose) |
+
+  Open: why the pushes do not converge at that cuff is not traced. The trigger is the chord rule
+  (forearm skin vertices outside the cloth, 7 of them on Heroic); a stopping rule only chooses
+  between a spike and skin left showing. QA does not count a spike, only the skin it leaves.
 
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
@@ -355,3 +392,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   made on another base, and refits it instead. Stand-in bases; weights and QA independent of
   density. Garments over garments: two QA faults at a boot's rim, and the converter's lift measured
   as drawn. Two rings of skin kept drawn past openings (holes nearly gone).
+- 2026-12-16: a stand-in base with modeled fingers: the contract, weights and fists hold unchanged;
+  it exposed the family corrective oscillating at the viking tunic's flared cuff (open).
