@@ -10,9 +10,8 @@ extends ColorRect
 ## change with it (docs/UI_TASTE.md).
 ##
 ## It paints no scenery (no sun, clouds, hills or poplars): the screens outside play stand on
-## solid colors and subtle gradients. fit_around(), refit() and hold_drift() are kept so the
-## screens that call them need not change; with nothing to place and nothing moving they do
-## nothing.
+## solid colors and subtle gradients. fit_around() and refit() are kept so the screens that call
+## them need not change; with nothing to place they do nothing.
 ##
 ## A change of map is one gradient changing, not two cross-fading: BackdropPaint mixes the
 ## stops in OKLCH over FADE_S, and the shader paints each frame's single look. A change part
@@ -117,11 +116,6 @@ func show_map(preset: String, map_key: String, instant := false) -> void:
 ## the room (a map load, the room itself) opens on the same sky.
 func show_last() -> void:
 	_show(last_mood, last_key, true)
-
-
-## Kept for the screens and Reduce motion that call it: the gradient does not move.
-func hold_drift(_held: bool) -> void:
-	pass
 
 
 ## Kept for the screens that call it: the gradient has nothing to move clear of their paper.
