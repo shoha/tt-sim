@@ -4,9 +4,9 @@ extends RefCounted
 ## AuthoringEditor's ground machinery after a height change (`AuthoringEditor.heights`): the
 ## height queue, the per-frame snap of plants and props onto changed ground, rock keeping and the
 ## scatter regeneration, shared by the terrain core's sculpt strokes and landings (TerraBridge),
-## water edits (WaterEditor) and live edits (LiveEditCodec). It is part of the editor, split out
-## only to keep one class a readable size, and reaches into the editor for the document, the nodes
-## and the history. Frames: world in, document inside, as the editor.
+## water edits (WaterEditor) and live edits (LiveEditCodec). The editor owns one, and it reaches
+## into the editor for the document, the nodes and the history. Frames: world in, document
+## inside, as the editor.
 ##
 ## The heights are written by the terrain core (docs/systems/terraform.md "The bridge"): an
 ## external stroke (begin_external, external_rect or external_derived per frame, end_external) runs

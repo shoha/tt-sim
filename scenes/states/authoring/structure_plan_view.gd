@@ -2,8 +2,8 @@ class_name StructurePlanView
 extends RefCounted
 
 ## The Structure tool's footprint drawing (StructureBrush's ghost lot and hovered building,
-## StructureSelectionView's selected one): one plan on the map's canvas. Split out of the brush so
-## the brush holds the gesture and this the picture.
+## StructureSelectionView's selected one): one plan on the map's canvas. The brush holds the
+## gesture and this the picture.
 
 ## The chips' offset from the cursor (as BridgeBrush.draw_pill's) and the gap between two.
 const PILL_OFFSET := Vector2(16.0, 14.0)

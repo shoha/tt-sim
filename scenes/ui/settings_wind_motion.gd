@@ -1,8 +1,8 @@
 class_name SettingsWindMotion
 extends RefCounted
 
-## The Graphics tab's "Wind motion" slider (graphics/wind_motion, 0..1, default 1), split out of
-## settings_menu.gd to keep that file under the lint budget. The slider shows percent. It scales
+## The Graphics tab's "Wind motion" slider (graphics/wind_motion, 0..1, default 1), which
+## SettingsMenu wires and SettingsValues saves. The slider shows percent. It scales
 ## how far plants, cloth and weather lean and sway (the Wind autoload's motion scale: amplitudes
 ## only, never the clock, so peers stay in step); 0 holds everything still. The OS reduce-motion
 ## setting also holds the wind still and wins over this value. It is a per-player setting, never

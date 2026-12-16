@@ -3,8 +3,8 @@ extends SettingsQualityBase
 
 ## The Graphics tab's "Quality" row (QualityPreset: High, Low, Lowest, and Custom, which only the
 ## rows pick), its note and its Re-detect button (a ghost pebble at the end of the note's line,
-## under the card's sentence), split out of settings_menu.gd to keep that file under the lint
-## budget. The menu loads it by path when it opens (settings_menu.gd is on the start-up graph,
+## under the card's sentence). SettingsMenu builds one and reads its value; it loads it by path
+## when it opens (settings_menu.gd is on the start-up graph,
 ## this and the quality scripts are not).
 ##
 ## Picking a preset puts its four rows (Shadow quality, Shadow cascades, Ambient occlusion,

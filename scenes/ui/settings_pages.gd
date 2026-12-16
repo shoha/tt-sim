@@ -1,9 +1,9 @@
 class_name SettingsPages
 extends RefCounted
 
-## The two Settings pages that hold more than controls, split out of settings_menu.gd to keep it
-## under the lint budget: the Controls shortcut list (profile-aware key names) and the Updates
-## tab's "Check now" flow.
+## The two Settings pages that hold more than controls: the Controls shortcut list (profile-aware
+## key names) and the Updates tab's "Check now" flow. SettingsMenu loads it by path (PAGES_SCRIPT)
+## when it fills those pages.
 
 const UPDATE_DIALOG := preload("res://scenes/ui/update_dialog.tscn")
 

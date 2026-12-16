@@ -39,8 +39,8 @@ extends GutTest
 ##   and the picture a tile with none shows; each names only primitives the graph already holds.
 ## - SwatchFrame: the Paint swatches' round frame, which names only ThemeColors and
 ##   PickRingOverlay.
-## - LibraryScanStamp: the sizes and stamp LibraryRegistry keeps of a scanned folder (split out to
-##   keep the registry under the line cap); it names only LibraryRegistry.
+## - LibraryScanStamp: the sizes and stamp LibraryRegistry keeps of a scanned folder; it names
+##   only LibraryRegistry.
 ## - TerraDocBase: the terrain document's abstract start-up face, which types MapDocument.terra
 ##   and names only MapDocument (docs/systems/lazy_loading.md); typing the field as TerraDoc
 ##   instead would compile 459 more scripts.

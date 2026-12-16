@@ -2,9 +2,9 @@ class_name PainterPlantTone
 extends RefCounted
 
 ## Tones a plant stand-in (the ShaderMaterial PainterSurfaces.stand_in_of makes): its ramp, accents
-## and numbers from the sheet for one mood and sun elevation. Pure statics, split out of
-## PainterSurfaces to keep it under the file cap; the scatter's species, the village's baked decor
-## (PainterVillage) and a GLB map's props and plants (PainterGlbMap) all tone through it.
+## and numbers from the sheet for one mood and sun elevation. Pure statics: the scatter's species
+## (PainterSurfaces), the village's baked decor (PainterVillage) and a GLB map's props and plants
+## (PainterGlbMap) all tone through it.
 
 
 ## The instance uniform that keeps a node's plants from the sheet's thinning (painter_plant).

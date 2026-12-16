@@ -167,7 +167,7 @@ func update(start_position: Vector3) -> void:
 
 
 ## Clears and redraws the dotted line for the current _last_start/_last_hit.
-## Split out of update() so the raycast-skip branch above stays simple.
+## Kept apart from update() so the raycast-skip branch above stays simple.
 func _rebuild_line(start_position: Vector3) -> void:
 	_clear_line_mesh()
 	if not _last_hit.is_empty():

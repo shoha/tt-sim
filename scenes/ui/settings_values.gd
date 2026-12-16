@@ -1,8 +1,8 @@
 class_name SettingsValues
 extends RefCounted
 
-## The Settings menu's value tables, split out of settings_menu.gd: what each
-## control reads from the settings file, what it writes there, and its default. The menu keeps the
+## The Settings menu's value tables: what each control reads from the settings file, what it
+## writes there, and its default. The menu keeps the
 ## entry points its callers and tests use (_load_settings, _show_saved_values, _save_settings,
 ## _write_values, _show_defaults), which call these. Loaded by path like SettingsApply, so it stays
 ## off the start-up graph (tests/unit/test_boot_graph.gd).

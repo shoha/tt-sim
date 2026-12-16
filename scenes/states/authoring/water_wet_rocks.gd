@@ -2,9 +2,9 @@ class_name WaterWetRocks
 extends RefCounted
 ## The wet-rock rule of a water edit's landing (docs/systems/water.md "Carving"): rock props
 ## under the new water that the carve's keep rule refuses shrink away, and their cells' rows
-## before go into the edit's record so undo brings them back. Split out of WaterEditor
-## (_finish(), for an edit and for an external landing, land_external) to keep that class a
-## readable size; static, reaching into the AuthoringEditor it is given.
+## before go into the edit's record so undo brings them back. WaterEditor runs it at each landing
+## (_finish(), for an edit and for an external landing, land_external); static, reaching into the
+## AuthoringEditor it is given.
 
 
 ## WaterCarve.keeps_rock() for `editor`'s document water as it is now, as Callable(asset id,

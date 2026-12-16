@@ -2,8 +2,8 @@ class_name GroundPresses
 extends RefCounted
 
 ## The presses of the tools that read the ground as it has landed, while the terraforming core's
-## work is still in flight (docs/systems/terraform.md "Never blocking"). Part of AuthoringEditor
-## (`AuthoringEditor.presses`), split out to keep it a readable size.
+## work is still in flight (docs/systems/terraform.md "Never blocking"). The editor owns one
+## (`AuthoringEditor.presses`).
 ##
 ## A river release, a held raise or an undo leaves work in flight for some frames: the session's
 ## derive on its thread, TerraEditor's landings, the bridge's water conversion and the height

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The ground skirt's material, its mesh and its in-place updates after an edit on the map edge
 ## (AuthoredTerrain.get_skirt(), which owns the node and the state; SkirtExits adds what runs on
-## under it). It lives apart from AuthoredTerrain to keep that class a readable size.
+## under it).
 ##
 ## The skirt continues one surface: the base, or a painted surface that covers the map's edge
 ## (edge_surface), so a new forest map whose edge band is greened

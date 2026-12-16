@@ -5,7 +5,7 @@ extends RefCounted
 ## minimum and its response curves on the slope, height, wet and water_dist axes (the distance
 ## grid below), as one keep ScatterGenerator._evaluate multiplies in after the slope-maximum
 ## test. Pure statics; every input is a pure function of the candidate's position, so region
-## independence holds. Split out of ScatterGenerator (the lint cap is 1000 lines). The native
+## independence holds. The native
 ## port repeats `keep` expression for expression.
 
 ## A rule's slope_min_deg is a band edge: full density from the minimum up, fading to none over

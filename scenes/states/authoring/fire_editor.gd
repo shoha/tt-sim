@@ -3,9 +3,9 @@ extends RefCounted
 
 ## AuthoringEditor's fire edits (the Fire tool, FireBrush, calls them through
 ## `AuthoringEditor.begin_fire_stroke` and the editor's stroke entry points): laying and
-## putting out persistent ground fire (MapDocument.fire_mask). Part of the editor, kept apart
-## so one class stays a readable size; it reaches into the editor for the history, the other
-## strokes and the fire field. Frames: world in, document inside, as the editor. Summary:
+## putting out persistent ground fire (MapDocument.fire_mask). The editor owns one
+## (`AuthoringEditor.fire`); it reaches into the editor for the history, the other strokes and the
+## fire field. Frames: world in, document inside, as the editor. Summary:
 ## docs/systems/authoring.md.
 ##
 ## A lay stroke is a MaskStroke in MaskBrush.FIRE mode writing fire_mask alone, its intensity

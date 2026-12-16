@@ -1,8 +1,8 @@
 class_name SettingsSeeThrough
 extends RefCounted
 
-## The Graphics tab's "see tokens through scenery" option, split out of settings_menu.gd to keep
-## that file under the lint budget:
+## The Graphics tab's "see tokens through scenery" option, which SettingsMenu shows and
+## SettingsApply applies:
 ## - Token ghost (graphics/token_ghost_enabled, default on): the translucent silhouette of a
 ##   token that foliage, a trunk, a rock or a wall covers (TokenGhost).
 ## (A settings file saved by an older build may still hold graphics/occlusion_fade_enabled or

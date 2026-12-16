@@ -2,7 +2,7 @@
 class_name TokenWater
 extends RefCounted
 
-## A DraggableToken's water behavior, split out of the token so the drag code stays readable.
+## A DraggableToken's water behavior, kept apart from its drag code.
 ## The token owns one (DraggableToken.water) and calls in at the moments that matter: a
 ## landing, a synced move settling, every frame of a drag, WaterZone entering or leaving.
 ##
