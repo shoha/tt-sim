@@ -1,6 +1,8 @@
 # Painter log
 
-This file is the build log of the Painted look, moved out of `docs/systems/painter.md`, the reference doc; its first section says how to read it.
+This file is the build log of the Painted look. The reference doc is `docs/systems/painter.md`:
+where this log says "the sections above", it means that doc. The first section says how to read
+the log.
 
 ## Reading the log below
 
