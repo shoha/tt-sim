@@ -1,11 +1,14 @@
 class_name MapFingerprint
 extends RefCounted
 
-## A comparable summary of a built map: what two peers compare to prove they built the same
-## map from the same map.ttmap (the authored-map parity scenario over real Steam,
-## tests/net/steam_authored_parity.gd). Pure: it reads the map root and its document and
-## changes nothing, and works on a root outside the tree (transforms are accumulated from
-## the root down, never read globally).
+## A test oracle, not game code: a comparable summary of a built map, the equality two builds are
+## held to. Peers compare it to prove they built the same map from the same map.ttmap (the net
+## scenarios tests/net/enet_live_edits.gd and steam_authored_parity.gd), and unit tests compare a
+## map before and after a save and load, a live edit or a rebuild (test_live_map_edits,
+## test_authoring_save_reload, test_map_fingerprint and others). It lives under tests/, which no
+## export includes, so nothing shipped can reach it. Pure: it reads the map root and its
+## document and changes nothing, and works on a root outside the tree (transforms are
+## accumulated from the root down, never read globally).
 ##
 ## Every float is rounded to ROUND_M (1 mm) before it is printed or hashed, so float noise
 ## between two builds cannot fail a comparison while any real difference (a moved vertex, a

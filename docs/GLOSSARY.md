@@ -77,7 +77,7 @@ Terms are alphabetical inside each group. For where a whole system lives, see
   building's props (`StructureDressing`).
 - **Fingerprint**: a comparable summary of a built map, rounded to 1 mm, that two peers compare to
   prove they built the same map from the same `map.ttmap`. `MapFingerprint`
-  (`utils/map_fingerprint.gd`).
+  (`tests/unit/map_fingerprint.gd`, a test oracle: only tests and the net scenarios use it).
 - **Hang**: water that stands over lower ground before a fall forms there; the water field reads
   the drop from the wet surface to the neighbor's ground as a steep face. `WaterFieldHang`
   (`utils/water_field_hang.gd`). In render jobs, HANG is a run the frame watchdog killed.

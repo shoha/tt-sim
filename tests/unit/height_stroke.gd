@@ -1,20 +1,20 @@
 class_name HeightStroke
 extends RefCounted
 
-## One sculpt stroke on a MapDocument's heights: applies a HeightBrush operation over the
-## capsule each frame's brush swept, in place, and keeps what it changed so the stroke can be
-## canceled. The height counterpart of MaskStroke: begin(), dab(), take_pending(), complete(),
+## A test oracle, not game code: the reference sculpt stroke on a MapDocument's heights. It
+## applies a HeightBrush operation over the capsule each frame's brush swept, in place, and keeps
+## what it changed so the stroke can be canceled: begin(), dab(), take_pending(), complete(),
 ## revert().
 ##
 ## The Sculpt tool sculpts through the terrain core (TerraSculpt's stroke and level kinds, which
-## sweep a held frame's capsule as dab() does). This stroke is the reference those kinds are held
-## to (test_terra_sculpt_kinds, test_terra_smooth_mound) and the tool tests use to shape ground
-## (water_fixtures' tiers); the game itself does not sculpt through it.
+## sweep a held frame's capsule as dab() does). This stroke is what those kinds are compared
+## against (test_terra_sculpt_kinds, test_terra_smooth_mound), what test_height_sculpt holds to
+## HeightBrush's profiles, and how tool, collision, painter and water tests shape ground
+## (water_fixtures' tiers). It lives under tests/ so nothing shipped can reach it.
 ##
 ## Stroke start. begin() keeps a copy of the whole height grid as it was (start_heights;
-## 4 bytes per sample, 240 KB and about 0.05 ms for a 200 ft map). It is what revert() puts
-## back (every BLOCK x BLOCK block the stroke wrote), and what a caller snaps plants and props
-## against: a row's ground at the start of the stroke against its ground now.
+## 4 bytes per sample, 240 KB and about 0.05 ms for a 200 ft map) and the tier goals start from
+## it. It is what revert() puts back (every BLOCK x BLOCK block the stroke wrote).
 ##
 ## Changed rectangles. Every dab grows `pending` by the samples whose height actually
 ## changed; the owner takes it once per frame (take_pending()) to update the terrain,
@@ -47,8 +47,6 @@ var start_heights: PackedFloat32Array = PackedFloat32Array()
 var pending: Rect2i = Rect2i()
 ## Samples changed during the whole stroke.
 var changed: Rect2i = Rect2i()
-## Lowest and highest height the stroke has written (Vector2(INF, -INF) before any).
-var written_span: Vector2 = Vector2(INF, -INF)
 
 ## Per block: 1 once the stroke has written a sample in it.
 var _touched := PackedByteArray()
@@ -123,8 +121,6 @@ func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 	var lut_top := float(AMOUNT_STEPS - 1)
 	var low := Vector2i(rect.end)
 	var high := Vector2i(-1, -1)
-	var lowest := INF
-	var highest := -INF
 	# Everything per sample is inlined, as in MaskStroke: a call per sample doubles the cost.
 	for z in range(rect.position.y, rect.end.y):
 		var pz := origin.y + z * step.y - from.y
@@ -159,11 +155,8 @@ func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 			heights[i] = value
 			low = low.min(Vector2i(x, z))
 			high = high.max(Vector2i(x, z))
-			lowest = minf(lowest, value)
-			highest = maxf(highest, value)
 	if high.x < 0:
 		return false
-	written_span = Vector2(minf(written_span.x, lowest), maxf(written_span.y, highest))
 	var dirty := Rect2i(low, high - low + Vector2i.ONE)
 	pending = MaskBrush.merge_rect(pending, dirty)
 	changed = MaskBrush.merge_rect(changed, dirty)
@@ -192,8 +185,6 @@ func _tier_dab(rect: Rect2i, from: Vector2, to: Vector2, radius: float, seconds:
 	var snap := HeightBrush.TIER_SNAP_M
 	var low := Vector2i(rect.end)
 	var high := Vector2i(-1, -1)
-	var lowest := INF
-	var highest := -INF
 	var reached := false
 	for z in range(rect.position.y, rect.end.y):
 		var pz := origin.y + z * step.y - from.y
@@ -229,13 +220,10 @@ func _tier_dab(rect: Rect2i, from: Vector2, to: Vector2, radius: float, seconds:
 			heights[i] = value
 			low = low.min(Vector2i(x, z))
 			high = high.max(Vector2i(x, z))
-			lowest = minf(lowest, value)
-			highest = maxf(highest, value)
 	if reached:
 		_reach_rect = MaskBrush.merge_rect(_reach_rect, rect)
 	if high.x < 0:
 		return false
-	written_span = Vector2(minf(written_span.x, lowest), maxf(written_span.y, highest))
 	var dirty := Rect2i(low, high - low + Vector2i.ONE)
 	pending = MaskBrush.merge_rect(pending, dirty)
 	changed = MaskBrush.merge_rect(changed, dirty)
@@ -252,8 +240,6 @@ func complete() -> void:
 	var up := op == HeightBrush.TIER
 	var low := Vector2i(_reach_rect.end)
 	var high := Vector2i(-1, -1)
-	var lowest := INF
-	var highest := -INF
 	for z in range(_reach_rect.position.y, _reach_rect.end.y):
 		for x in range(_reach_rect.position.x, _reach_rect.end.x):
 			var i := z * width + x
@@ -269,11 +255,8 @@ func complete() -> void:
 			_touched[(z / BLOCK) * _blocks_x + x / BLOCK] = 1
 			low = low.min(Vector2i(x, z))
 			high = high.max(Vector2i(x, z))
-			lowest = minf(lowest, aim)
-			highest = maxf(highest, aim)
 	if high.x < 0:
 		return
-	written_span = Vector2(minf(written_span.x, lowest), maxf(written_span.y, highest))
 	var dirty := Rect2i(low, high - low + Vector2i.ONE)
 	pending = MaskBrush.merge_rect(pending, dirty)
 	changed = MaskBrush.merge_rect(changed, dirty)
@@ -297,11 +280,6 @@ func take_pending() -> Rect2i:
 	var rect := pending
 	pending = Rect2i()
 	return rect
-
-
-## The height at sample index `i` when the stroke began.
-func start_height(i: int) -> float:
-	return start_heights[i]
 
 
 ## Puts every height the stroke wrote back (a canceled stroke). Returns the sample
