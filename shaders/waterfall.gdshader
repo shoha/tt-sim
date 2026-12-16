@@ -5,7 +5,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
  * Waterfall Shader (phase 4c, P4c-4)
  * ===================================
  *
- * Draws the `AuthoredWater-falls` mesh WaterFallMesh builds (utils/water_fall_mesh.gd): for
+ * Draws the `AuthoredWater-falls` mesh WaterFallMesh builds (utils/water/water_fall_mesh.gd): for
  * every fall of an authored map a falling curtain, a foam ring on the plunge pool and a few
  * mist puffs, all in one surface on one shared ShaderMaterial (AuthoredWater.fall_material())
  * at AuthoredWater.FALLS_RENDER_PRIORITY, strictly above the water material's, since at an

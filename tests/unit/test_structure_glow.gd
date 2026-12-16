@@ -1,9 +1,9 @@
 extends GutTest
 
-## The halo round a lantern (utils/structure_glow.gd, shaders/structure_glow.gdshader) and the
-## cloth strips a flag's ripple needs: one halo quad per lantern kept beside the meshes (digest and
-## budget unchanged), grown with the prop in a settlement bake, drawn by its own material; and a
-## pennant that has corners between its pole and its tip to bend.
+## The halo round a lantern (utils/structure/structure_glow.gd, shaders/structure_glow.gdshader)
+## and the cloth strips a flag's ripple needs: one halo quad per lantern kept beside the meshes
+## (digest and budget unchanged), grown with the prop in a settlement bake, drawn by its own
+## material; and a pennant that has corners between its pole and its tip to bend.
 
 var _doc: MapDocument = null
 

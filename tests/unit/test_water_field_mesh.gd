@@ -1,7 +1,8 @@
 extends GutTest
 
-## WaterFieldMesh (utils/water_field_mesh.gd): the one painted water surface as mesh arrays, a pure
-## function of the WaterField. The canonical fixture is the same document test_water_field.gd uses.
+## WaterFieldMesh (utils/water/water_field_mesh.gd): the one painted water surface as mesh arrays,
+## a pure function of the WaterField. The canonical fixture is the same document
+## test_water_field.gd uses.
 
 const FIXTURE := "res://tests/fixtures/water_field_canonical.ttmap"
 

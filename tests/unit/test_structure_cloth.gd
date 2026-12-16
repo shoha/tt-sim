@@ -1,8 +1,9 @@
 extends GutTest
 
-## The wind weights of banner, pennant and awning cloth (utils/structure_cloth.gd; topic wind_c):
-## the pure shapes (a pennant is held at its pole, a hanging banner at its top edge, an awning at
-## the wall) and a real build (the weights land in the second UV set, the digest does not move).
+## The wind weights of banner, pennant and awning cloth (utils/structure/structure_cloth.gd; topic
+## wind_c): the pure shapes (a pennant is held at its pole, a hanging banner at its top edge, an
+## awning at the wall) and a real build (the weights land in the second UV set, the digest does not
+## move).
 
 const COTTAGE := "core:cottage"
 const KEEP := "core:castle_keep"

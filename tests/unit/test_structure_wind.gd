@@ -1,7 +1,7 @@
 extends GutTest
 
-## The pure parts of how buildings follow the wind (utils/structure_wind.gd) and the windmill node
-## that uses them (scenes/terrain/mill_motion.gd); docs/systems/wind.md "Phase (c)".
+## The pure parts of how buildings follow the wind (utils/structure/structure_wind.gd) and the
+## windmill node that uses them (scenes/terrain/mill_motion.gd); docs/systems/wind.md "Phase (c)".
 
 const CENTER := Vector3(0.2, 0.0, 1.0)
 

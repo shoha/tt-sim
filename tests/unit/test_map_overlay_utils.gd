@@ -1,6 +1,6 @@
 extends GutTest
 
-## Unit tests for MapOverlayUtils.create_checkbox_panel (utils/map_overlay_utils.gd).
+## Unit tests for MapOverlayUtils.create_checkbox_panel (utils/map/map_overlay_utils.gd).
 
 
 func test_creates_one_checkbox_per_label_in_order() -> void:
