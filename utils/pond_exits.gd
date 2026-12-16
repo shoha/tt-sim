@@ -1,8 +1,8 @@
 class_name PondExits
 extends RefCounted
 
-## Ponds and lakes that reach the map edge, and the basin they run on in past it (phase 6,
-## P6-4). A pond painted against the edge carries on into the ground skirt as scenery, as a
+## Ponds and lakes that reach the map edge, and the basin they run on in past it. A pond
+## painted against the edge carries on into the ground skirt as scenery, as a
 ## river does (RiverExits): its basin continued as a rounded lobe with the water at the pond's
 ## level in it, both dissolving into the backdrop with the skirt. Decoration only. Pure; map XZ
 ## throughout. RiverExitMesh builds the geometry with the rivers' (the same skirt windows,

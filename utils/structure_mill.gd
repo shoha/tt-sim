@@ -1,8 +1,8 @@
 class_name StructureMill
 extends RefCounted
 
-## The moving parts of a windmill (procgen docs/style_range.md "Host contract"; topic range_look,
-## 2026-10-30). procgen builds the sails and the cap as ordinary geometry in a fixed pose; the host
+## The moving parts of a windmill (procgen docs/style_range.md "Host contract").
+## procgen builds the sails and the cap as ordinary geometry in a fixed pose; the host
 ## cuts them out of the structure's meshes so a node can turn them, with no mesh rebuilt per frame:
 ##
 ##  - the WHEEL is every triangle whose first vertex is tagged `sails/...`; it turns about the axis

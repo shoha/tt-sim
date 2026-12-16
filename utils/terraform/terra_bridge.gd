@@ -1,7 +1,7 @@
 class_name TerraBridge
 extends RefCounted
-## The bridge from the terraforming core to today's map document (card terraform-p2-bridge;
-## docs/systems/terraform.md "The bridge"): whenever a TerraSession's derive lands, the derived
+## The bridge from the terraforming core to the map document (docs/systems/terraform.md "The
+## bridge"): whenever a TerraSession's derive lands, the derived
 ## ground H2 is written into MapDocument.heights at the document's samples (every second derive
 ## sample), so the game's own consumers (chunks, collision, skirt, shade field, scatter, tokens)
 ## build from the derive unchanged. On a map with a terrain section and a session, nothing
@@ -21,10 +21,10 @@ extends RefCounted
 ## nothing is in flight, then land(true) writes the heights only. Every other edit goes through
 ## TerraSession.apply (async); its `settled` lands with land(false), heights then water. Under
 ## the displaced grid a held frame of the authoring editor's stroke writes nothing into the
-## document (card terraform-p3-held; _held_heights): the grid, the shade field, the brush and the
+## document (_held_heights): the grid, the shade field, the brush and the
 ## snap read the derive, and land_held() writes the stroke's heights once, natively, at its end.
 ##
-## Water (card terraform-p2-bridge-water). The derive's water records and falls become today's
+## Water. The derive's water records and falls become the document's
 ## bodies and pond mask (TerraWaterBridge.bodies; water_of), written only when their signature
 ## (TerraWaterBridge.signature) changes and never on a held frame, so a sculpt stroke that moves
 ## no water costs one hash at its release. The load swaps them in with the heights (swap_water,
@@ -33,36 +33,36 @@ extends RefCounted
 ## regrowth, as a carve lands; its record is last_water_record) or, without an editor, refreshes
 ## the map's dressing and AuthoredWater itself. A body list past a cap is refused (warned, the
 ## document's water left as it was), never truncated. The bodies are the document's record (the
-## crossings, structures and the save read them); what draws and plays is the derive's WL itself
+## crossings, structures and the save read them); what draws and plays is the derive's WL
 ## itself: every land() hands the derive to the water view (TerraWaterView.follow, held frames
 ## too) and every settled one, and the load's swap_water,
 ## to the water to play on (TerraWaterBodies: collision and zones per tile, in both looks), so
 ## AuthoredWater builds no per-body collision on such a map.
 ##
-## Never blocking (card terraform-p2-river-release; at once a river release cost 81-108 ms of one
+## Never blocking (landed at once, a river release costs 81-108 ms of one
 ## frame). With an authoring editor the landing is spread: the written rect goes to the height
 ## queue within the frame budgets (HeightEditor.work(), drained by its step()), and the water
 ## conversion (TerraWaterBridge.bodies and region, about 30 ms at 320 ft) runs on a worker over a
 ## snapshot (_start_water), written and handed to land_external by step() once the task is done
 ## and the water editor computes nothing on its own worker (a sculpt release's wet dressing refresh,
-## which the landing would otherwise wait for; card perf-first-use).
+## which the landing would otherwise wait for).
 ## TerraEditor lands a gesture's ground only after both (its _ground_busy), so everything lands in
 ## stage order; finish_water() lands a conversion at once (finish_work, the load), and a bridge
 ## freed meanwhile parks its task with TerraSession's reaper. Without an editor (play, tests of
-## the bridge alone) the water is converted and landed at once, as before.
+## the bridge alone) the water is converted and landed at once.
 ##
-## Plants in new water (card terraform-p3-arrival, part 2). The scatter keeps its plants out of the
+## Plants in new water. The scatter keeps its plants out of the
 ## document's water, which the spread landing writes 0.5 to 1.5 s after the derive's water drew;
 ## so the landing that starts a conversion also hides the editor's scatter rows standing in the
 ## derive's water at once, under the stroke's held preview (ScatterHide over TerraWaterBodies'
-## levels, _hide_wet; round 5: waiting for the water, a tree standing in the channel cast a hard
+## levels, _hide_wet; waiting for the water, a tree standing in the channel would cast a hard
 ## teal shadow on the carve for half a second), and step() shows the ones
 ## the regeneration kept once the conversion, the water editor's landing and the scatter's
-## regeneration are all done (_show_hidden). `hide_wet` false is the old behavior.
+## regeneration are all done (_show_hidden). `hide_wet` false turns the hiding off.
 ##
-## The bed under new water (round 5; the critic on round 4: the first water sat on uncut lawn, since
-## the ground draws its bed and shore from the document's wet dressing, which the water editor
-## writes 0.3 to 0.5 s after the conversion). The conversion's worker also computes the dressing of
+## The bed under new water (the ground draws its bed and shore from the document's wet dressing,
+## which the water editor writes 0.3 to 0.5 s after the conversion; without the bed the first
+## water would sit on uncut lawn). The conversion's worker also computes the dressing of
 ## the samples the landing moved, grown by the shore's reach, from the derived levels
 ## (WaterDressing.block: compute()'s bytes for the same water); its landing writes that into the
 ## document's dressing and the ground's texture before land_external (_draw_bed), so the carved bed
@@ -71,8 +71,8 @@ extends RefCounted
 ## from before the bed: land_external's `prior`; the derive's WL and the bodies' levels differ a
 ## little along banks and at the ends). The painted water follows the landing only then (so no new
 ## water draws over ground without its bed), and the stroke's preview waits for it
-## (water_waiting). On a session that runs the Painted stages (wet_derived(); card
-## terraform-p3-shore-and-rock) the derive's wet stage is the dressing's one writer instead: the
+## (water_waiting). On a session that runs the Painted stages (wet_derived()) the derive's wet
+## stage is the dressing's one writer instead: the
 ## conversion skips the GDScript bed, the landing copies the derive's (land_wet, which marks the bed
 ## frame the same way) and the water editor's jobs leave the dressing alone.
 
@@ -186,7 +186,7 @@ func swap_heights() -> bool:
 
 
 ## Replaces `doc`'s painted surfaces with `derive`'s paint planes at the document samples and its
-## surface table (card terraform-p2-paint-path): surface_ids is the terrain document's table,
+## surface table: surface_ids is the terrain document's table,
 ## surface_weights the planes (empty while the table is). Only before the terrain is built.
 static func swap_surfaces(doc: MapDocument, derive: TerraDeriveFace) -> void:
 	var terra := doc.terra as TerraDoc
@@ -212,8 +212,8 @@ func swap_water() -> bool:
 ## A held frame of a gesture: the edit through TerraSession.apply_held and, when it derived at
 ## once, land(true). With `lag`, on a stroke fed from the derive (_fed_heights), the frame before's
 ## pipelined derive lands first once done (else this edit queues behind it) and this one starts on
-## the derive's thread, landing on the next frame (TerraSession "Pipelined held frames"; card
-## terraform-p3-held-path). Without it a pipelined derive still in flight is waited for and taken
+## the derive's thread, landing on the next frame (TerraSession "Pipelined held frames").
+## Without it a pipelined derive still in flight is waited for and taken
 ## first, and lands with this edit's (one landing: the session keeps the union of their rects).
 ## Returns the edit's id, or -1 when refused.
 func held(edit: Dictionary, lag := false) -> int:
@@ -290,8 +290,8 @@ func land(is_held: bool) -> Rect2i:
 				# The painted water follows once the bed is drawn (_land_job), so no new water is
 				# drawn over ground that does not show its bed yet.
 				_follow_due = true
-				# The plants standing in it go now, under the stroke's held preview (round 5: kept to
-				# the bed's frame, a tree in the channel cast a hard teal shadow on the carve).
+				# The plants standing in it go now, under the stroke's held preview (kept to
+				# the bed's frame, a tree in the channel would cast a hard teal shadow on the carve).
 				_hide_wet(wet)
 			else:
 				_follow_water(false)
@@ -323,8 +323,8 @@ func step() -> void:
 ## True while the authoring editor's water editor computes on its worker (WaterEditor.is_computing:
 ## a sculpt release's wet dressing refresh, about 390 ms at 320 ft), which a landing would wait for
 ## (_land_water finishes the water editor's work first); the conversion lands on the first frame
-## after (card perf-first-use: landed at once, the first sculpt release that moved a forest map's
-## water made one frame of 174-389 ms, all of it that wait).
+## after (landed at once, the first sculpt release that moved a forest map's
+## water makes one frame of 174-389 ms, all of it that wait).
 func _water_computing() -> bool:
 	var editor := _editor_now()
 	var water: WaterEditor = editor.water if editor != null else null
@@ -377,11 +377,11 @@ func heights_only() -> Rect2i:
 	return rect
 
 
-## A held frame's heights when the authoring editor's external stroke is fed from the derive (card
-## terraform-p3-held): nothing is written into MapDocument.heights and nothing is queued. The
+## A held frame's heights when the authoring editor's external stroke is fed from the derive:
+## nothing is written into MapDocument.heights and nothing is queued. The
 ## displaced grid takes the changed tiles, the shade field the changed texels (GroundGrid.shade),
 ## `heights` the stroke's live heights and its snap (HeightEditor.external_derived) and the skirt
-## an edge edit's vertices (TerrainSkirt.follow_derive, card terraform-p3-followers); the
+## an edge edit's vertices (TerrainSkirt.follow_derive); the
 ## document is written once, at the stroke's end (land_held). Returns the document rect of the live
 ## heights written (last_follow_usec times that part).
 func _held_heights(heights: HeightEditor) -> Rect2i:
@@ -399,8 +399,8 @@ func _held_heights(heights: HeightEditor) -> Rect2i:
 	var rect := Rect2i()
 	if changed.has_area():
 		rect = heights.external_derived(TerraBridge.doc_rect(changed), derive, land_held)
-		# An edit on the map's edge: the skirt follows from the derive's own (card
-		# terraform-p3-followers; the chunks' path refreshes it from the document every frame).
+		# An edit on the map's edge: the skirt follows from the derive's own (the
+		# chunks' path refreshes it from the document every frame).
 		TerrainSkirt.follow_derive(terrain, rect, derive)
 	last_follow_usec = Time.get_ticks_usec() - started
 	return rect
@@ -429,7 +429,7 @@ func land_held(rect: Rect2i) -> bool:
 	return true
 
 
-## Copies the derive's wet dressing (WD, its wet stage; card terraform-p3-shore-and-rock) into
+## Copies the derive's wet dressing (WD, its wet stage) into
 ## MapDocument.water_dressing and the ground's texture (AuthoredTerrain.refresh_water_dressing)
 ## where it moved since the last call. While wet_derived() the derive is the dressing's one writer:
 ## WaterDressing.refresh is not run on such a map (the water editor's jobs keep the document's,
@@ -470,7 +470,7 @@ func land_wet() -> Rect2i:
 
 ## The authoring editor's HeightEditor when a held frame is fed from the derive: an external
 ## stroke is in progress on a ground the displaced grid draws, with the Painted stages on; else null
-## (the document is written every frame, as before: no editor, chunks, or no stroke).
+## (the document is written every frame: no editor, chunks, or no stroke).
 func _fed_heights() -> HeightEditor:
 	var editor := _editor_now()
 	var terrain := _terrain()
@@ -480,7 +480,7 @@ func _fed_heights() -> HeightEditor:
 	return heights if heights != null and heights.is_external() else null
 
 
-## The paint half of land() (card terraform-p2-paint-path): the surface table into
+## The paint half of land(): the surface table into
 ## MapDocument.surface_ids when it moved, then the paint planes over the document rect the landed
 ## derives changed (TerraSession.take_paint_changed, halved), written row by row in place
 ## (SurfaceStroke.write_block skips the rows already equal), held frames' rects that landed from the
@@ -505,9 +505,9 @@ func surfaces_only() -> Rect2i:
 		return Rect2i()
 	if doc.surface_weights.size() != doc.sample_count() * MapDocument.SURFACE_BYTES:
 		# The first paint of the map: the whole planes (a new array, as SurfaceStroke.begin does).
-		# Only the changed rect is handed on: every other sample is unpainted, as before. Handing on
-		# the whole grid redid the broad tint over every sample, 60-90 ms of GDScript at 320 ft (card
-		# terraform-p3-surfaces: the held paint's 72-99 ms frames).
+		# Only the changed rect is handed on: every other sample is unpainted. Handing on
+		# the whole grid would redo the broad tint over every sample, 60-90 ms of GDScript at 320 ft
+		# (the held paint's 72-99 ms frames).
 		doc.surface_weights = derive.doc_surfaces(Rect2i())
 		return changed
 	if not changed.has_area():
@@ -553,7 +553,7 @@ func water_view() -> TerraWaterView:
 
 ## Hands the landed derive to the water view (TerraWaterView.follow: what moved is redone on a
 ## worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
-## settled landing's new water arrives (terraform-p3-arrival); `at_once`: an undo's or redo's.
+## settled landing's new water arrives; `at_once`: an undo's or redo's.
 func _follow_water(is_held: bool, at_once := false) -> void:
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null
@@ -562,7 +562,7 @@ func _follow_water(is_held: bool, at_once := false) -> void:
 
 
 ## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,
-## made there on the first landing; card terraform-p3-water): what moved in H2 or WL is cut on a
+## made there on the first landing): what moved in H2 or WL is cut on a
 ## worker and lands over the next frames. Nothing for a session outside a 3D map root (tests of the
 ## session alone). Returns the document samples whose H2 or WL moved.
 func _follow_bodies() -> Rect2i:
@@ -850,7 +850,7 @@ func _queue(rect: Rect2i, is_held: bool) -> void:
 		else:
 			heights.queue_heights(rect)
 			# Within the frame budgets; HeightEditor.step() drains the rest, and TerraEditor lands
-			# the gesture's ground only once it has (card terraform-p2-river-release: at once it was
+			# the gesture's ground only once it has (landed at once it is
 			# 40-59 ms of one frame).
 			heights.work()
 	else:
@@ -878,12 +878,12 @@ func _land_paint(rect: Rect2i, is_held: bool) -> void:
 		terrain.update_ground_region(rect.grow(1) if rect.has_area() else Rect2i())
 
 
-## A held frame's paint from the derive's own planes (card terraform-p3-surfaces): the rect the
+## A held frame's paint from the derive's own planes: the rect the
 ## frame's derive changed is read from TerraDerive.doc_surfaces and handed to the Paint tool
 ## (TerraPaint.land_held: the ground's paint maps, broad tint and zone maps by region), with no
 ## document write; it waits in _held_paint for the next settled write (surfaces_only), and the
 ## ground binding's held_surfaces serves the planes meanwhile. False when this frame writes the
-## document as before: no editor Paint tool or terrain, a surface table the document does not have
+## document: no editor Paint tool or terrain, a surface table the document does not have
 ## yet, a map painted nowhere yet, or a ground that cannot take the block.
 func _land_held_paint() -> bool:
 	var derive := session.settled_derive() if session != null else null
@@ -921,8 +921,8 @@ func _land_held_paint() -> bool:
 ## derive runs, its landing writes it): the held frames' rect (_held_paint) into the document
 ## (surfaces_only). The ground's paint maps, its tint and the zone maps hold those planes already,
 ## so only the document's readers hear of it (GroundLayerBinding.held_written: the path slots); a
-## re-landing (_land_paint) redid the ground and the zone maps over the stroke's whole rect, 9 to 14
-## ms of the release frame (card terraform-p3-surfaces). A frame the held path did not land (its
+## re-landing (_land_paint) would redo the ground and the zone maps over the stroke's whole rect, 9
+## to 14 ms of the release frame. A frame the held path did not land (its
 ## derive came late) lands that way first; when it cannot, or the surface table moved, the whole
 ## rect lands as a settled landing does.
 func land_held_paint() -> void:

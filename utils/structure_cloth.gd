@@ -1,8 +1,8 @@
 class_name StructureCloth
 extends RefCounted
 
-## How far each vertex of a banner, pennant or awning may move in the wind (topic wind_c,
-## 2026-10-30; docs/systems/structures.md "Cloth in the wind"). procgen draws the cloth as plain
+## How far each vertex of a banner, pennant or awning may move in the wind
+## (docs/systems/structures.md "Cloth in the wind"). procgen draws the cloth as plain
 ## sheets tagged `ornament/banner<k>/cloth` and `ornament/awning<k>/stripe<n>`; the host writes a
 ## weight per vertex into the second UV set (x meters of reach from the attachment, y how far the
 ## piece leans downwind) and structure_ornament.gdshader moves the vertex by it under the global
@@ -27,8 +27,8 @@ const CURVE := 1.5
 ## The ripple's phase in the shader runs with the real distance from the attachment, which the
 ## weight grows as the CURVE power of: phase_distance(weight) undoes the curve (the shader's
 ## `1.14 * pow(weight.x, 2/3)`; a pennant's own length enters as its cube root, 1.06 to 1.22 for
-## 1.2 to 1.8 m, so one scale serves them all within 7%). A phase that followed the weight ran 1.5
-## times too fast at the free end and folded the tip into a kink (topic pennantkink, 2026-10-31).
+## 1.2 to 1.8 m, so one scale serves them all within 7%). A phase that followed the weight runs 1.5
+## times too fast at the free end and folds the tip into a kink.
 const PHASE_POW := 1.0 / CURVE
 const PHASE_SCALE := 1.14
 ## Shorter than this (meters) a piece has no usable direction and stays still.

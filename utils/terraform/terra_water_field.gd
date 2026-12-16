@@ -1,7 +1,6 @@
 class_name TerraWaterField
 extends RefCounted
-## The water field from the derive (card terraform-p3-water; the production form of spike
-## terraform-s2-cpu's TerraPaintedWater, 74cc9c1c; docs/systems/terraform.md "Water from the
+## The water field from the derive (docs/systems/terraform.md "Water from the
 ## derive"): a WaterField whose INPUTS come from the derive's water level WL, ground H2, water
 ## records and fall records instead of from the bridged document's bodies, finished by WaterField's
 ## own passes (the buried rings, depth, slopes and white, the exact waterline), so it draws through
@@ -12,7 +11,7 @@ extends RefCounted
 ## elsewhere. Each river of water_records() (its downstream line, its carve's level line "chute",
 ## its half width and depth) gets an arc table the way WaterFieldStroke.table makes one: the surface
 ## along the arc is the level line (a chute eases down its ramp, as WL does there), and below a
-## fall record's lip it follows WaterCarve.fall_shape, today's soft lip (the water curves over and
+## fall record's lip it follows WaterCarve.fall_shape, the soft lip (the water curves over and
 ## down, never a step); the riffle white, the brink and face core, the foot foam and the foot
 ## coordinate are WaterFieldStroke.table's formulas over the record's drop. The native fill
 ## (TerraDerive.water_fill) writes the river's surface, owner, flow coordinate, lateral, foot and
@@ -37,20 +36,21 @@ const FALL_MATCH_M := 1.0
 const TAIL_M := 6.0
 ## A bank sample is the river's where its WL stands within this of the river's own surface.
 const OWN_LEVEL_M := 0.35
-## The flow map's speed scale (the spike's).
+## The flow map's speed scale.
 const FLOW_SPEED := 0.8
-## A riffle's white at its step (card water-data-model W1g; WaterFieldStroke.RIFFLE_WHITE, 0.6, on
+## A riffle's white at its step (WaterFieldStroke.RIFFLE_WHITE, 0.6, on
 ## the document path). The shader whitens where its world blob noise stands over 1 - energy^1.3: at
-## 0.6 (0.52 after the power) the step sat on the noise's median, so a step drew one slab where the
-## noise ran high and two to four specks where it ran low, on a straight as on a bend (a clock sweep
-## of one straight 4 % step: one slab, then two or three pieces). At 0.9 the step itself is white
-## whatever the noise, and its carried tail (RIFFLE_CARRY_M) breaks into the blobs as it fades.
+## 0.6 (0.52 after the power) the step sits on the noise's median, so a step draws one slab where
+## the noise runs high and two to four specks where it runs low, on a straight as on a bend (a
+## clock sweep of one straight 4 % step: one slab, then two or three pieces). At 0.9 the step
+## itself is white whatever the noise, and its carried tail (RIFFLE_CARRY_M) breaks into the
+## blobs as it fades.
 const RIFFLE_WHITE := 0.9
-## Spike river-sketch3: a forming fall's front (front(); the native fall_front's FALL_FRONT_BACK_M
+## A forming fall's front (front(); the native fall_front's FALL_FRONT_BACK_M
 ## and FALL_FRONT_EDGE_M): the painted curtain and the carve under it stand whole behind it.
 const FRONT_BACK_M := 0.5
 const FRONT_EDGE_M := 0.25
-## Card river-sketch5: how many takes after a forming fall or a moved fall record held landings
+## How many takes after a forming fall or a moved fall record held landings
 ## still draw in their own frame (fall_forming).
 const FORMING_HOLD := 6
 
@@ -117,9 +117,9 @@ func take(derive: TerraDeriveFace, doc: MapDocument) -> Dictionary:
 		if records != _records or falls != _falls:
 			var moved := _moved_rivers(_records, records, _falls, falls, field)
 			rect = MaskBrush.merge_rect(rect, moved.intersection(grid))
-	# Card river-sketch5: a fall record that comes, goes or moves (the first record as the weight
-	# turns 1, its lip settling) is drawn in its own frame too, for FORMING_HOLD takes: on the worker
-	# its larger rect landed 2 or 3 frames after the carve, a bare pit under a thin lip.
+	# A fall record that comes, goes or moves (the first record as the weight turns 1, its lip
+	# settling) is drawn in its own frame too, for FORMING_HOLD takes: on the worker its larger
+	# rect would land 2 or 3 frames after the carve, a bare pit under a thin lip.
 	var forming := _forming(records)
 	if forming or (falls != _falls and TerraRiverProfile.active()):
 		_form_hold = FORMING_HOLD
@@ -138,7 +138,7 @@ func take(derive: TerraDeriveFace, doc: MapDocument) -> Dictionary:
 	return {"snap": snap, "rect": rect, "usec": Time.get_ticks_usec() - started}
 
 
-## Spike river-sketch3: whether a profile river of `records` (water_records) holds a fall still
+## Whether a profile river of `records` (water_records) holds a fall still
 ## forming (a weight under 1). Pure.
 static func _forming(records: Dictionary) -> bool:
 	for r: Dictionary in records.get("rivers", []):
@@ -341,7 +341,7 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	f.ground = h
 	var was := rivers
 	rivers = _rivers_of(snap.get("records", {}), snap.get("falls", PackedFloat32Array()))
-	# Card river-lockstep: what a river's own outputs moved (its table, widths or steps) is redone
+	# What a river's own outputs moved (its table, widths or steps) is redone
 	# too, wherever along it that is; the record compare of take() reaches only TAIL_M round a moved
 	# point, and a profile river's table moves past it (a fall's foam, a level held up the line).
 	if rect != grid:
@@ -359,13 +359,13 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 			_cut_face_banks(ras, river)
 		for key: String in ["points", "arc", "hw", "id"]:
 			ras[key] = river[key]
-		# Card river-drape: a profile river's falls, so the fill reads its table in the brink frame.
+		# A profile river's falls, so the fill reads its table in the brink frame.
 		ras["lips"] = river.get("lips", PackedFloat32Array())
-		# Card river-drape2: before its first fall record a profile river's cap pours over a face.
+		# Before its first fall record a profile river's cap pours over a face.
 		ras["drape"] = river.has("lips") and (ras["lips"] as PackedFloat32Array).is_empty()
-		# Card river-gap: but not where the ground ahead holds the tip's level (a bridged gap).
+		# But not where the ground ahead holds the tip's level (a bridged gap).
 		ras["drape_w"] = 1.0 - float(river.get("tip_held", 0.0))
-		# Card river-dome: and a forming fall's face pours ahead of its front (the weights, per lip).
+		# And a forming fall's face pours ahead of its front (the weights, per lip).
 		ras["lip_w"] = river.get("step_w", PackedFloat32Array())
 		for key: String in ["level", "energy", "core", "foot"]:
 			ras[key] = table[key]
@@ -447,7 +447,7 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 		var widths := PackedFloat32Array()
 		widths.resize(pts.size())
 		widths.fill(hw)
-		# Spike river-profile: a profile river's cross-section widens at a fall's plunge pool.
+		# A profile river's cross-section widens at a fall's plunge pool.
 		var own: PackedFloat32Array = r.get("widths", PackedFloat32Array())
 		if own.size() == pts.size():
 			widths = own
@@ -461,7 +461,7 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 			"total": arc[-1],
 		}
 		if bool(r.get("profile", false)):
-			# Spike river-sketch: a profile river's records carry how far each fall has formed.
+			# A profile river's records carry how far each fall has formed.
 			river["steps"] = _steps(river, r.get("own_falls", PackedFloat32Array()), true)
 			river["step_w"] = r.get("fall_w", PackedFloat32Array())
 			river["lips"] = _lips(river, r.get("own_falls", PackedFloat32Array()))
@@ -478,7 +478,7 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 ## The fall steps of `river`: Vector4(lip arc, foot arc, top, bottom) per fall record on its line
 ## (the record's step lies between line points k - 1 and k; the lip is that segment's middle, where
 ## WL steps and the bridge splits the reaches, the foot the lip plus WaterCarve.fall_foot of the
-## drop). Card river-front: with `slide` (a profile river, whose record sits anywhere along its
+## drop). With `slide` (a profile river, whose record sits anywhere along its
 ## segment so the lip moves continuously) the lip is the record's own arc on the segment.
 static func _steps(river: Dictionary, falls: PackedFloat32Array, slide := false) -> Array[Vector4]:
 	var pts: PackedVector2Array = river["points"]
@@ -507,12 +507,13 @@ static func _steps(river: Dictionary, falls: PackedFloat32Array, slide := false)
 	return out
 
 
-## Card river-drape: a profile river's lips for the fill's brink frame, six floats per step of
+## A profile river's lips for the fill's brink frame, six floats per step of
 ## `river["steps"]` (the same records, matched as _steps(slide)): lip arc, foot arc, the line's
 ## point at the lip (x, z) and the record's facing (x, z, unit). Near a fall the fill reads the
 ## table at the lip arc plus the distance past the lip along the facing, so the curtain's top runs
-## along the ledge; by the arc alone it ran across the bent tip of a held line, a diagonal step a
-## sample wide that drew as white and blue teeth at the brink's side while the fall formed. Pure.
+## along the ledge; by the arc alone it would run across the bent tip of a held line, a diagonal
+## step a sample wide that draws as white and blue teeth at the brink's side while the fall
+## forms. Pure.
 static func _lips(river: Dictionary, falls: PackedFloat32Array) -> PackedFloat32Array:
 	var pts: PackedVector2Array = river["points"]
 	var arc: PackedFloat32Array = river["arc"]
@@ -565,8 +566,8 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 	var weights: PackedFloat32Array = river.get("step_w", PackedFloat32Array())
 	for i in steps.size():
 		var st := steps[i]
-		# Spike river-sketch: a forming fall's look (lip shape, white, foot ring) scales by its weight.
-		# Spike river-sketch3: a forming fall's look stands behind its front (front(), the carve's own
+		# A forming fall's look (lip shape, white, foot ring) scales by its weight, and stands
+		# behind its front (front(), the carve's own
 		# fall_front), which runs down the face with the weight: the curtain grows down the face with
 		# the cut under it, and the foot's pool and ring come as the front reaches the foot.
 		var w_raw := weights[i] if i < weights.size() else 1.0
@@ -576,9 +577,9 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 		var drop := st.z - st.w
 		# The soft lip: up to the lip the upper level (the line's lerp over the step's segment would
 		# start down before it), from it the bank of the carve's fall shape down to the lower level.
-		# Card river-lip: the level's shape blends by the weight along the whole fall (the carve's line
-		# does the same); by the front it stepped from the upper level down to the line in one cell, a
-		# wall of water walking down the face while the fall formed (the forming box).
+		# The level's shape blends by the weight along the whole fall (the carve's line
+		# does the same); by the front it would step from the upper level down to the line in one
+		# cell, a wall of water walking down the face while the fall forms (the forming box).
 		var g := clampf(w_raw, 0.0, 1.0)
 		var back := mini(int(floor(lip / ts)), count - 1)
 		while back >= 0 and lev[back] < st.z:
@@ -627,7 +628,7 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 	return {"level": lev, "energy": en, "core": core, "foot": foot, "has_fall": not steps.is_empty()}
 
 
-## Spike river-sketch3: how much of a forming fall stands at arc `s` (0..1), the native fall_front
+## How much of a forming fall stands at arc `s` (0..1), the native fall_front
 ## (terra_stages.h) with the same numbers: a front from FRONT_BACK_M above the `lip` down to the end
 ## of its `run` as the weight `w` goes 0 to 1, soft over FRONT_EDGE_M either side; whole at w 1.
 ## Pure.
@@ -681,15 +682,15 @@ func _raster(river: Dictionary, clip: Rect2i) -> Dictionary:
 	return {"cells": cells, "distance": raster["distance"], "along": raster["along"]}
 
 
-## Card fall-jitter: on a fall's face only the curtain itself is the river's. The fill's bank rule
+## On a fall's face only the curtain itself is the river's. The fill's bank rule
 ## (a sample past the half width holds the river's surface where it stands over dry ground by at
-## most BANK_HOLD_M) laid the face's falling level on the ledge's sides beside the curtain: pale
-## sheets standing off its edges that changed shape with every held send as the carve under them
-## moved (scene c's film: 150 to 2200 px of sheet stepping on and off beside the curtain between
-## sends, and staying after the stroke). Every sample of `ras` before a step's foot that is not the
+## most BANK_HOLD_M) would lay the face's falling level on the ledge's sides beside the curtain:
+## pale sheets standing off its edges that change shape with every held send as the carve under
+## them moves (150 to 2200 px of sheet stepping on and off beside the curtain between sends, and
+## staying after the stroke). Every sample of `ras` before a step's foot that is not the
 ## curtain itself (its arc past the lip and within the half width) and lies beside the face (its arc
 ## past the lip) or past the lip's line (on the outside of a bend at the lip a sample reads the
-## reach above and stood the upper level over the face's top: a flap beside the curtain) is moved
+## reach above and stands the upper level over the face's top: a flap beside the curtain) is moved
 ## out of the reach, so the fill skips it and the derive's own WL (the pool, or dry ground) stands
 ## there.
 func _cut_face_banks(ras: Dictionary, river: Dictionary) -> void:
@@ -705,9 +706,9 @@ func _cut_face_banks(ras: Dictionary, river: Dictionary) -> void:
 	var weights: PackedFloat32Array = river.get("step_w", PackedFloat32Array())
 	for i in steps.size():
 		var st := steps[i]
-		# Spike river-sketch2: a forming fall cuts its face banks by its weight, the cut band growing
-		# outward from the curtain's edge to the reach.
-		# Spike river-sketch3: by the fall's front at each sample (front()), as the curtain.
+		# A forming fall cuts its face banks by its weight, the cut band growing
+		# outward from the curtain's edge to the reach, and by the fall's front at each sample
+		# (front()), as the curtain.
 		var w_raw := weights[i] if i < weights.size() else 1.0
 		# The face's cells: the line's points over the step's arc (and one either side), grown by the
 		# reach.

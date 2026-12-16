@@ -4,7 +4,7 @@ extends RefCounted
 ## map_document.md "Terrain section (format 6)"): what the derive made from the primitives, as
 ## one digest per derived array and record, saved beside the document as terrain/derived.bin.
 ##
-## Digests only (owner, 2026-11-22: "the checksum approach"): the record never holds the arrays,
+## Digests only: the record never holds the arrays,
 ## because a derive at the largest map takes tens of milliseconds and the arrays would add
 ## megabytes to every map and its late-join transfer. A load derives (derive_full) and compares;
 ## a digest that differs is the cross-machine determinism check peers rely on, and it warns once,
@@ -85,7 +85,7 @@ static func make_record(terra: TerraDoc, doc: MapDocument, derive: TerraDeriveFa
 
 
 ## Every digest of `derive` the record holds (DIGESTS): {name: int}. The Painted stages' digests
-## (TerraDerive.digests() since card terraform-p3-painted-native) are left out: they are display
+## (TerraDerive.digests() returns them) are left out: they are display
 ## inputs made from the game's own constants, not what peers must agree on, and the golden fixture
 ## pins them instead.
 static func digests_of(derive: TerraDeriveFace) -> Dictionary:

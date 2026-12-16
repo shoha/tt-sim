@@ -603,7 +603,7 @@ static func _evaluate(
 	var u := _unit(int(cands[c + 5]), _SALT_ACCEPT)
 	# The response is monotone and clamped, so a uniform past the response to the density's
 	# ceiling is past it for the density too: rejected for a bilinear sample instead of the
-	# ground sampler, most of a document candidate's cost (ground-opt-cpu2).
+	# ground sampler, most of a document candidate's cost.
 	var ceiling_at: Callable = ctx.density_ceiling_at
 	if ceiling_at.is_valid():
 		var most: float = ceiling_at.call(p, entry.ground_role)
@@ -617,7 +617,7 @@ static func _evaluate(
 	var s: int = entry.index
 	var influence: float = entry.influence
 	var shade := 1.0
-	if influence > 0.0:  # pure, so first asked here, past the response (ground-opt-cpu)
+	if influence > 0.0:  # pure, so first asked here, past the response
 		shade = 1.0 - influence * (1.0 - _pattern_value(ctx.noise[s], ctx.contrast[s], x, z))
 	var bare: Array = entry.mass_bare
 	if not bare.is_empty():
@@ -637,7 +637,7 @@ static func _evaluate(
 			keep *= clampf(1.0 - (angle - entry.slope_max) / SLOPE_FALLOFF_DEG, 0.0, 1.0)
 			if u >= keep:
 				return false
-	if entry.has_response:  # slope minimum and curves (S12a); legacy rules skip it entirely
+	if entry.has_response:  # slope minimum and curves; legacy rules skip it entirely
 		keep *= ScatterTerrain.keep(ctx, entry, p, normal)
 		if u >= keep:
 			return false
@@ -649,7 +649,7 @@ static func _evaluate(
 	if entry.clumped:
 		var membership := _membership(ctx, s, x, z, false)
 		ctx.edge = membership.y
-		var bank := clampf(painted - 1.0, 0.0, 1.0)  # bank species, P4-4
+		var bank := clampf(painted - 1.0, 0.0, 1.0)  # bank species
 		if entry.mass:
 			if u >= keep * maxf(membership.x, bank):
 				return false

@@ -1,5 +1,5 @@
 extends RefCounted
-## The dabbed pond (built-in kind 19, card water-data-model): [depth, ax, az, bx, bz, r, ...], the
+## The dabbed pond (built-in kind 19): [depth, ax, az, bx, bz, r, ...], the
 ## brush's capsules in the order they were laid, grown by append while a stroke is held. A dab with
 ## a negative radius is dry (an erase): a point holds water when the last dab over it is wet. The
 ## derive keeps the pond's signed distance per sample between derives, so an append recarves only

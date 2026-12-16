@@ -109,8 +109,8 @@ static func vary(color: Color, rng: Rng) -> Color:
 
 
 ## A small tetrahedron, a bloom. Its normals point out from its center (a round dab's), so a
-## painted yard draws it as a soft dot (painter_yard.gdshader cuts its outline round; card
-## painter-buildings-fix4: face normals drew hard little pyramids).
+## painted yard draws it as a soft dot (painter_yard.gdshader cuts its outline round; face
+## normals would draw hard little pyramids).
 static func soup_dot(soup: Soup, center: Vector3, radius: float, color: Color) -> void:
 	var corners := [
 		center + Vector3(0.0, radius, 0.0),

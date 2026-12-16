@@ -1,7 +1,7 @@
 class_name StructureRuin
 extends RefCounted
 
-## What a fire leaves of a building (card painter-structure-fire): its ruin, the same structure
+## What a fire leaves of a building: its ruin, the same structure
 ## record with a ruin recipe in place of its own (core's `ruin_*` family: a ragged skyline, standing
 ## gables, rubble and moss) on the same footprint, so it is document state like any edit. It saves,
 ## undoes (the fire's one history entry holds it), and reaches every peer as the structures op the
@@ -32,8 +32,7 @@ const BY_WORD: Array[Array] = [
 ]
 const ROUND_ID := "ruin_tower"
 ## Set on a ruin's structure node (AuthoredStructures._structure_node): true. (The painted look
-## no longer chars a ruin's roof remnant by it, card painter-roofs-ivy: it is painted as its
-## roof kind.)
+## does not read it: a ruin's roof remnant is painted as its roof kind; only tests read it.)
 const META := &"tt_ruin"
 
 
@@ -43,7 +42,7 @@ static func is_ruin(structure: Structure) -> bool:
 
 
 ## Whether the recipe id `recipe` is a ruin's (is_ruin's test; the node of a structure carries it as
-## the `ruin` meta so the painter can char the roof pieces that stand over it).
+## the META meta).
 static func is_ruin_recipe(recipe: String) -> bool:
 	var row := LibraryStructureStore.structure(recipe)
 	if row.is_empty():

@@ -10,9 +10,8 @@ extends RefCounted
 ##                       "closed": bool, "height_m", "style": palette biome id or "",
 ##                       rows also "seed", "side", "preset"}
 ##
-## A "building" entry (a kind removed in card S8 of the structures topic: single buildings are
-## Structure records) is skipped with a warning naming the Structure tool, like any other
-## unknown kind.
+## A "building" entry (single buildings are Structure records, not walls) is skipped with a
+## warning naming the Structure tool, like any other unknown kind.
 ##
 ## Everything read is untrusted: a wall with any problem (id outside 1..255 or repeated, unknown
 ## kind, fewer than Wall.MIN_POINTS or more than Wall.MAX_POINTS points, a point NaN, Inf or off
@@ -24,7 +23,8 @@ extends RefCounted
 
 const ENTRY := "walls.json"
 const VERSION := 1
-## Kind names an older build wrote that no longer exist: skipped with a reason of their own.
+## Kind names an older build wrote that this build does not accept: skipped with a reason of
+## their own.
 const REMOVED_KINDS: Array[String] = ["building"]
 
 

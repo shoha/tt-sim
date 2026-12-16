@@ -1,7 +1,7 @@
 class_name StructureMaterials
 extends RefCounted
 
-## The materials of built structures and street lots (card S6), one per (surface kind, role, style)
+## The materials of built structures and street lots, one per (surface kind, role, style)
 ## that the nodes share: the painterly wall shader over the baked masonry set or the planks, the
 ## roof tile shader, the modeled-stone material and the unshaded panes. The look and the budget are
 ## in docs/systems/structures.md "Look"; the shaders are shaders/structure_wall.gdshader and
@@ -20,7 +20,7 @@ const ORNAMENT_SHADER := preload("res://shaders/structure_ornament.gdshader")
 ## A fountain's pool and jet (StructureLook.WATER): luminous aqua with a gentle shimmer.
 const WATER_SHADER := preload("res://shaders/structure_water.gdshader")
 ## A lantern's glass (a prop's `glass` part: street lamp, shrine light): a steady warm emissive that
-## the environment's glow lifts a halo round (topic looks2, 2026-10-31).
+## the environment's glow lifts a halo round.
 const LANTERN_SHADER := preload("res://shaders/structure_lantern.gdshader")
 ## The lantern's brightness (above EnvironmentGlow.HDR_THRESHOLD so the glow takes it); the one
 ## number a future time-of-day control would drive.
@@ -58,7 +58,7 @@ const TIMBER_SATURATION := 1.1
 const TIMBER_WARM := Vector3(1.12, 1.08, 0.95)
 ## Planks lean toward honey as stone leans toward cream (the wall shader's `cream`, here a share).
 const TIMBER_CREAM := 0.6
-## A lift on the planks' tint: the library's oak read a deep brown on a big barn (2026-10-28).
+## A lift on the planks' tint: the library's oak reads a deep brown on a big barn.
 const TIMBER_LIFT := Vector3(1.5, 1.5, 1.3)
 ## A plank wall's painted boards (structure_wall `board_m`): a board's width in meters and how much
 ## of the texture's own grain and knots is kept (0 flat, 1 all).
@@ -66,15 +66,14 @@ const BOARD_M := 0.24
 const BOARD_TEX_KEEP := 0.45
 ## The plants' light model's balance for walls (structure_painterly.gdshaderinc defaults, tuned for
 ## roofs): shade leans a soft cream-lavender, lighter and warmer than the crowns' violet, so a
-## shaded stone face stays a color instead of a brown or a mauve gray (look integration and ink
-## card, 2026-10-28). Timber takes more light.
+## shaded stone face stays a color instead of a brown or a mauve gray. Timber takes more light.
 const WALL_SHADE_TINT := Vector3(0.96, 0.92, 1.0)
 const WALL_SHADE_FLOOR := Vector3(0.31, 0.27, 0.36)
-## Plaster's shade (structure_look2, 2026-10-29): the shade FLOOR, not the ramp tint, is the light a
-## shaded face gets (the ramp tint is a small multiplier on top, which is why a warmer one changed
+## Plaster's shade: the shade FLOOR, not the ramp tint, is the light a
+## shaded face gets (the ramp tint is a small multiplier on top, which is why a warmer one changes
 ## nothing). WALL_SHADE_FLOOR's red over green (1.15) multiplied a warm cream's own red over green
-## and read salmon; plaster takes a floor whose red sits under its green (0.93) and a neutral ramp,
-## so the shade is a soft lavender over cream, a warm gray beige.
+## would read salmon; plaster takes a floor whose red sits under its green (0.93) and a neutral
+## ramp, so the shade is a soft lavender over cream, a warm gray beige.
 const PLASTER_SHADE_TINT := Vector3(0.92, 0.95, 1.0)
 const PLASTER_SHADE_FLOOR := Vector3(0.26, 0.30, 0.35)
 const STONE_LIT_GAIN := Vector3(1.42, 1.35, 1.2)
@@ -87,7 +86,7 @@ const GRAY_STONE_WARM := Vector3(1.22, 1.22, 1.22)
 const GRAY_STONE_SATURATION := 1.0
 const TIMBER_LIT_GAIN := Vector3(1.6, 1.5, 1.25)
 ## Slate leans from the styles' navy blue grays toward a teal slate (structure_style_roof
-## `tone_shift`; styles integration 3, after the last look round called it navy).
+## `tone_shift`).
 const SLATE_TONE_SHIFT := Vector3(0.78, 1.5, 1.36)
 
 
@@ -145,7 +144,7 @@ static func ornament(kind: String) -> ShaderMaterial:
 	match kind:
 		"leaf", "leaf_b":
 			# A little more green than procgen paints, so ivy in the shade of a wall stays a leaf
-			# green instead of an olive gray (the fourth render round's look).
+			# green instead of an olive gray.
 			material.set_shader_parameter("tone", LEAF_TONE)
 			material.set_shader_parameter("blotch", 0.6)
 		"metal":
@@ -183,7 +182,7 @@ static func prop(kind: String) -> ShaderMaterial:
 ## the prop material, so the paint procgen drew (honey oak, a green or blue door, the dark case)
 ## stays a confident color under the painterly light, and the handle is lifted toward gold. The
 ## paint is read as sRGB (the shader's `paint_srgb`): taken as linear, as props are, a blue door
-## came out a pale periwinkle gray and the dark case a red brown (streetdoors round 2).
+## comes out a pale periwinkle gray and the dark case a red brown.
 static func door(kind: String) -> ShaderMaterial:
 	var material := prop(kind)
 	material.set_shader_parameter("paint_srgb", true)
@@ -226,7 +225,7 @@ static func water() -> ShaderMaterial:
 
 
 ## Panes and door leaves: the vertex color as a flat painted tone, seen from both sides. Unshaded,
-## because a pane in the shade of its own reveal went black when lit (judged 2026-10-28).
+## because a pane in the shade of its own reveal goes black when lit.
 static func pane() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = PANE_SHADER
@@ -390,7 +389,7 @@ static func _timber(style: String, root: String, role: String) -> ShaderMaterial
 	material.set_shader_parameter("cream_amount", TIMBER_CREAM)
 	if role == StructureLook.WALL:
 		# A plank wall is drawn as broad painted boards with seams and nail heads, the texture's
-		# fine grain and knots kept only partly (card streetprops).
+		# fine grain and knots kept only partly.
 		material.set_shader_parameter("board_m", BOARD_M)
 		material.set_shader_parameter("board_tex_keep", BOARD_TEX_KEEP)
 	_balance_wall(material, TIMBER_LIT_GAIN)

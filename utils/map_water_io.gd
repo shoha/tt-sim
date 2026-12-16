@@ -10,7 +10,7 @@ extends RefCounted
 ##                            "points": [[x, z], ...], "half_widths": [w, ...],
 ##                            optional "beyond" / "beyond_up": [[x, z], ...], the course
 ##                            drawn past the map edge after the last point / before the
-##                            first (phase 6, WaterBody; 1..MAX_BEYOND_POINTS points, each
+##                            first (WaterBody; 1..MAX_BEYOND_POINTS points, each
 ##                            within the ground skirt's reach of the map), optional
 ##                            "chutes": true (the terraforming core's water, WaterBody.chutes)
 ##                    pond:  {"id", "kind": "pond", "depth", "level_m"}
@@ -35,8 +35,9 @@ extends RefCounted
 ## dropped with a warning and the river kept (its course is then derived). The writer
 ## refuses a document breaking any of these rules (problem()), so nothing written is
 ## trimmed on read. Older builds read only their own KNOWN_ENTRIES, so they load a map
-## with water as a map without it; a build before phase 6 reads only the body keys it knows
-## (_body_from), so it loads a river with "beyond" as the same river without it.
+## with water as a map without it; a build that predates the course past the edge reads only
+## the body keys it knows (_body_from), so it loads a river with "beyond" as the same river
+## without it.
 
 const SPLINES_ENTRY := "splines.json"
 const PONDS_ENTRY := "ponds.png"

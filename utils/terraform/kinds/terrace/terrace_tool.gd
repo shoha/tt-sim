@@ -1,5 +1,5 @@
 extends RefCounted
-## The Terrace tile of the Sculpt tool (card terraform-p2-sculpt): the tool half of the terrace
+## The Terrace tile of the Sculpt tool: the tool half of the terrace
 ## kind's folder (terrace_kind.gd is the kind half). A stroke is one terrace primitive (kind 16);
 ## TerraSculpt adds it on the stroke's first frame and appends each later frame's frame_dabs().
 ## A terrace dab pulls the ground fully onto its tiers at its center, so a still brush adds

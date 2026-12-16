@@ -6,8 +6,8 @@ extends RefCounted
 ## side effects -- so the whole of the cell arithmetic is unit-testable without a renderer.
 ##
 ## Why this exists: a MultiMeshInstance3D is frustum-culled as a SINGLE AABB, and scattered
-## foliage was built as one MultiMesh per species spanning the entire map, so every instance
-## was vertex-processed whenever any part of that species was on screen. Measured on the
+## foliage built as one MultiMesh per species would span the entire map, so every instance
+## would be vertex-processed whenever any part of that species is on screen. Measured on the
 ## Sandy Clearing map, the scatter footprint is 50 x 50 world units, every one of its 57
 ## species covers 45-65% of it, and at ordinary play zoom the camera sees single-digit
 ## percentages of the map while the renderer processes all 52,154 instances. Chunking is what
@@ -36,10 +36,9 @@ extends RefCounted
 ## is where players spend their time; 15 is better only at full zoom-out, where both are
 ## large and the primitive budget rather than chunking is the binding constraint.
 ##
-## 5 was passed over on the grounds that it adds 1,136 draw calls over baseline at full
-## zoom-out, which looked like the trade most likely to cost more than it bought. Chunk
-## size 5 has since been rendered too (see below): that specific fear was wrong, the draw
-## calls did not cost what was feared, but 10 is still confirmed as the right value --
+## 5 adds 1,136 draw calls over baseline at full zoom-out, which looks like the trade most
+## likely to cost more than it buys. Chunk size 5 is rendered too (see below): its draw
+## calls do not cost what that suggests, but 10 is still the right value --
 ## size 5's primitive saving simply does not convert into frame time.
 ##
 ## VALIDATED AGAINST FRAME TIME on a real render (Sandy Clearing, 1920x1080, vsync off,
@@ -60,13 +59,13 @@ extends RefCounted
 ## nothing above). Combined with chunk 5 costing more nodes (2,747 vs. 1,335) and more
 ## time at load (see below), 10 is confirmed as the right value on measured grounds. See
 ## docs/PERFORMANCE.md's "Spatial foliage chunking" section for the full rendered tables
-## and the geometric sweep that chose this value. Chunk sizes 10 and 5 have been
-## rendered; 25/15/8 remain geometric-only.
+## and the geometric sweep that chose this value. Chunk sizes 10 and 5 are
+## rendered; 25/15/8 are geometric-only.
 ##
-## One more risk the design named that the tree does not yet record a fix for: node count
-## is now bounded by surviving instance count, not species count. Before this branch every
-## map built exactly 57 nodes; the reference map now builds about 1,335, and a sparse
-## enough large map is unbounded in principle. Maps are untrusted network input.
+## One more risk of chunking, which nothing in the tree caps: node count is bounded by
+## surviving instance count, not species count. Unchunked, every map builds exactly 57 nodes;
+## the reference map builds about 1,335 chunked, and a sparse enough large map is unbounded
+## in principle. Maps are untrusted network input.
 ##
 ## Map load cost IS measured: timing `ScatterGlbUtils.process_scatter_instances` headless
 ## against the reference map, chunk 10 costs +13.6 ms of scatter processing over unchunked

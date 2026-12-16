@@ -4,11 +4,11 @@ extends RefCounted
 ## The one table that says what a part of a built structure is made of: the node type that made a
 ## vertex (its provenance tag, PlantGeometry.tag_table) gives a material ROLE, and a role plus the
 ## surface kind gives the material (StructureMaterials). A house is not one material: walls, roofs,
-## trim, chimneys and openings. Card S6 added the painterly part: the roof tile palette and wall
+## trim, chimneys and openings. The painterly part is the roof tile palette and wall
 ## leans a building draws from (ROOF_PALETTE, WALL_LEANS; StructurePaint paints them into the
 ## vertex colors) and the roles of a street's provenance paths. The contract page
 ## (ASSET_PIPELINE.md section 12) is where the role table is shared with structgen; structgen's own
-## palette (StructPalette) is separate and was only a reference for the look.
+## palette (StructPalette) is separate and only a reference for the look.
 ##
 ## Pure and safe on any thread.
 
@@ -19,7 +19,7 @@ const CHIMNEY := "chimney"
 ## The panes and door leaves: procgen's `glazing` node (surface kind `glass`, flat vertex colors).
 const OPENING := "opening"
 ## The timber a building carries on its walls: the Timber Beams of a half-timbered story, the vigas
-## of an adobe, a roof ladder and hatch (styles integration 2). Its own role so the beams keep their
+## of an adobe, a roof ladder and hatch. Its own role so the beams keep their
 ## own dark honey tone instead of taking the plaster's wall tone (StructurePaint).
 const FRAME := "frame"
 ## The ornaments a player adds (ivy, a vane, an awning, banners, StructureOrnaments): procgen's
@@ -40,18 +40,18 @@ const WATER := "water"
 ## shader, cloth with its wind sway, glass as an unshaded pane; the water of a well or a trough is
 ## the WATER role (role_of_slot).
 const PROP := "prop"
-## A door (card streetdoors, 2026-11-03): the glazing node's leaf, panels, case and handle (tags
+## A door: the glazing node's leaf, panels, case and handle (tags
 ## with a "leaf" or "case" segment, role_of_slot), painted wood and a metal handle. Every piece
 ## keeps the color procgen painted and is drawn lit (StructureMaterials.door), so a green or blue
-## door stays its paint; it was a glass leaf that the pane shader settled into sky.
-## A door still in the glass kind (a procgen before the streetdoors card) stays an OPENING
+## door stays its paint; a glass leaf would be settled into sky by the pane shader.
+## A door still in the glass kind (from an older procgen) stays an OPENING
 ## (material_role), so its digest does not move.
 const DOOR := "door"
 ## The surface kinds that keep the ORNAMENT role: foliage (`leaf`, `leaf_b`), `cloth` and `metal`
 ## (new free kinds: a host without their own shading falls back to masonry, wood or stone),
 ## the small `wood` parts, the rose window's `glass` and the Tree Core's `bark` (painted trunk).
 const ORNAMENT_KINDS: Array[String] = ["leaf", "leaf_b", "cloth", "metal", "wood", "glass", "bark"]
-## The surface kinds a roof role is its own material for (card S6 had only planks): "wood" and
+## The surface kinds a roof role is its own material for: "wood" and
 ## "tile" the tile shader, slate, shingle, thatch and turf the style roof shader. A roof surface of
 ## any other kind (a gable end in plaster, a flat roof in adobe) is drawn as a wall.
 const ROOF_KINDS: Array[String] = ["wood", "tile", "slate", "shingle", "thatch", "turf"]
@@ -82,7 +82,7 @@ const NODE_ROLES: Dictionary = {
 	"roof_hip": ROOF,
 	"roof_flat": ROOF,
 	# Profile roofs (gambrel, mansard, half-hip, saltbox, curved gable, upswept hip, pagoda) and the
-	# cones, domes and spires over round plans and towers (styles integration 3, 2026-10-28).
+	# cones, domes and spires over round plans and towers.
 	"roof_profile": ROOF,
 	"roof_round": ROOF,
 	"facade_trim": TRIM,
@@ -91,29 +91,29 @@ const NODE_ROLES: Dictionary = {
 	"roof_furniture": CHIMNEY,
 	"glazing": OPENING,
 	"beams": FRAME,
-	# Half-timber framing (architecture-styles card 7): posts, rails, studs, braces, bressummer and
+	# Half-timber framing: posts, rails, studs, braces, bressummer and
 	# joist ends, all the "frame/..." tags of one node.
 	"framing": FRAME,
-	# Porches, balconies and galleries (card 9a): timber by default, role_of_slot picks the roofs
-	# and the plinth out; the Dormer (9b) is a wall by default, role_of_slot picks its parts.
+	# Porches, balconies and galleries: timber by default, role_of_slot picks the roofs
+	# and the plinth out; the Dormer is a wall by default, role_of_slot picks its parts.
 	"gallery": FRAME,
 	"dormer": WALL,
 	"vigas": FRAME,
 	"roof_props": FRAME,
-	# Stilts (card 10): the platform, piles, braces, stair, ladder and deck are timber; role_of_slot
+	# Stilts: the platform, piles, braces, stair, ladder and deck are timber; role_of_slot
 	# picks the stone footings and staddle caps out as trim.
 	"stilts": FRAME,
 	# The Roof Cap (toon styles): sign discs, boards, domes and lanterns on the ridge. Mostly accent
 	# trim; role_of_slot picks the dome and cone out as roof, a sign's face as wall, the lantern's
 	# panes as an opening.
 	"roof_cap": TRIM,
-	# The windmill's Sails node (range_look): the curb, gallery, rail, hub, stocks and lattice are
+	# The windmill's Sails node: the curb, gallery, rail, hub, stocks and lattice are
 	# timber (surface kind `wood`); role_of_slot takes the cloth out as TRIM (a pale canvas that does
 	# not take the wall's tone: a brick mill has white-ish sails, not red ones).
 	"sails": FRAME,
 	# Ornaments (ProcgenOrnaments): see ORNAMENT.
 	"ornament": ORNAMENT,
-	# The Tree Core (treehouse): bark trunk and roots, leaf canopy and rope ladder all keep the
+	# The Tree Core: bark trunk and roots, leaf canopy and rope ladder all keep the
 	# colors procgen painted and take the soft ornament light (ORNAMENT_KINDS holds `bark`).
 	"tree_core": ORNAMENT,
 	# A prop (ProcgenProps): see PROP.
@@ -170,7 +170,7 @@ static func role_of_path(doc: PlantGraphDocument, path: String) -> String:
 
 ## The role of the vertices a node of type `node_type` tagged with the slot path `slot` (what
 ## follows the node id: "porch/hood/roof", "dormer0/sill"). Most node types are one role; the
-## Gallery and the Dormer emit parts of several (architecture-styles card 9): a gallery's hoods and
+## Gallery and the Dormer emit parts of several: a gallery's hoods and
 ## pent roof are roofs, its plinth is stone trim and the rest (deck, posts, brackets, rails) is
 ## timber; a dormer's roof is a roof, its sill and head trim, its pane an opening, its wall a wall.
 ## Pure.
@@ -183,7 +183,7 @@ static func role_of_slot(node_type: String, slot: String) -> String:
 			if parts.has("leaf") or parts.has("case"):
 				return DOOR
 		"facade_trim":
-			# "front0/win1/shutter0": a window's painted louvred shutter (card streetprops), drawn lit
+			# "front0/win1/shutter0": a window's painted louvred shutter, drawn lit
 			# with its own paint like a door; every other trim piece (sill, frame, lintel) is trim.
 			for part in slot.split("/"):
 				if part.begins_with("shutter"):

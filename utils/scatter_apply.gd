@@ -2,13 +2,13 @@ class_name ScatterApply
 extends RefCounted
 
 ## How AuthoredScatter lands its finished regeneration jobs on the main thread: which of them,
-## in what order, and how many a frame (card native-cover round 2, 2026-10-20).
+## in what order, and how many a frame.
 ##
 ## Why it needs a policy. With whole leads (ScatterRegen "Whole leads") every cell under a brush
 ## lands a fresh result about every live_interval_msec, and each landing rebuilds that cell's
-## MultiMeshes on the main thread. Landing all of them as they arrive cost 3 ms of p95 frame
-## time; landing one lead a frame (round 1's cap) kept the frames but backed up, so the cover
-## trailed the brush wherever frames were slow. So landings are spent by cost:
+## MultiMeshes on the main thread. Landing all of them as they arrive costs 3 ms of p95 frame
+## time; landing a fixed one lead a frame keeps the frames but backs up, so the cover trails
+## the brush wherever frames are slow. So landings are spent by cost:
 ##
 ## - Coalesced. A cell takes only the newest of its waiting results; an older one is dropped
 ##   unapplied, never shown in sequence (the newer one already holds the cell as the brush
@@ -23,7 +23,7 @@ extends RefCounted
 ##   relation halo's leads at the brush edge): the cell's later landing carries the change.
 ##
 ## A current result (ScatterRegen.accept) always lands when its turn comes; only provisional
-## ones are skipped. `legacy` restores round 1's behavior (in arrival order, no coalescing or
+## ones are skipped. `legacy` lands the plain way (in arrival order, no coalescing or
 ## skipping, `max_leads` lead results a frame) for measurement.
 
 ## The rebuild time a frame may spend landing results, in microseconds. Chosen from cover_perf
@@ -36,9 +36,9 @@ const START_USEC_PER_ROW := 1.0
 
 ## Microseconds of rebuild a frame may spend; negative lands everything ready.
 var budget_usec: int = BUDGET_USEC
-## Lead results landed per frame at most; negative for no count cap (round 1's cap was 1).
+## Lead results landed per frame at most; negative for no count cap.
 var max_leads: int = -1
-## Round 1's landing: arrival order, every ready result, no coalescing or skipping.
+## The plain landing: arrival order, every ready result, no coalescing or skipping.
 var legacy: bool = false
 ## Counts since the last reset_counts(), for measurement.
 var counts: Dictionary = {}

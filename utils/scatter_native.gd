@@ -1,14 +1,13 @@
 class_name ScatterNative
 extends RefCounted
 
-## The native scatter generator's one door (card native-scatter, 2026-10-20). A C++ GDExtension
+## The native scatter generator's one door. A C++ GDExtension
 ## (native/, class TTScatterNative) runs ScatterGenerator's per-cell path row for row with the
 ## GDScript, about fifty times faster; this wrapper packs a ScatterRegen job's biome once (the
 ## plan as ScatterPlan.build makes it, the window's grids as document_fields and
 ## ScatterGround.sampler build them, each species' pattern-noise settings, the cells and the
 ## blockers), makes the one call, and hands back rows in generate_species_cells' form. It also
-## builds a settled chunk node's instance buffer in one call (chunk, card scatterload; see
-## ScatterRows.chunk).
+## builds a settled chunk node's instance buffer in one call (chunk; see ScatterRows.chunk).
 ##
 ## No script names the native class: a checkout without the built library (CI's tests, a fresh
 ## clone, an export without it) has no such class, and an identifier would fail to parse. The
@@ -17,7 +16,7 @@ extends RefCounted
 ##
 ## Fallback. A job reaches the native path only when the port covers everything it can reach;
 ## otherwise it runs whole in GDScript, never mixed (later species read earlier species' memos).
-## The port covers every branch generation has today (painted surfaces, the path fringe, the rule
+## The port covers every branch generation has (painted surfaces, the path fringe, the rule
 ## noise on steep ground, wet dressing, crossings, rock blockers); a branch added to the GDScript
 ## later must be ported or refused here. fallbacks() counts jobs by outcome; force_gdscript sends
 ## every job back, for A/B runs and tests. Thread-safe: run_biome() is called from
@@ -25,18 +24,17 @@ extends RefCounted
 ## under a mutex.
 
 const CLASS_NAME := "TTScatterNative"
-## The word version() carries once the library evaluates terrain response (S12b).
+## The word version() carries once the library evaluates terrain response.
 const CAPABILITY_CURVES := "curves"
-## ... and the water_dist axis (S12c): its distance grid in the job's source, ScatterTerrain.
+## ... and the water_dist axis: its distance grid in the job's source, ScatterTerrain.
 const CAPABILITY_WATER := "water"
-## ... and builds a chunk's settled-node data, its instance buffer included (card scatterload).
+## ... and builds a chunk's settled-node data, its instance buffer included.
 const CAPABILITY_CHUNK := "chunk"
-## ... and TerrainRules.sample_fields (rule_fields; card terrainrules).
+## ... and TerrainRules.sample_fields (rule_fields).
 const CAPABILITY_FIELDS := "fields"
-## ... and WaterField's hot passes (water_spill, water_derive, water_shore, water_raster; card
-## painter-water-latency), with the foot seam pass and the marks' CUSTOM2 in the mesh call
-## (water_foot_seams, water_mesh's c2; card painter-water-editcost): a library of the first passes
-## only (`wfield`) runs the whole field in GDScript.
+## ... and WaterField's hot passes (water_spill, water_derive, water_shore, water_raster), with
+## the foot seam pass and the marks' CUSTOM2 in the mesh call (water_foot_seams, water_mesh's
+## c2): a library of the first passes only (`wfield`) runs the whole field in GDScript.
 const CAPABILITY_WFIELD := "wfield2"
 
 ## True: every job runs in GDScript (A/B measurements, tests of the GDScript path).
@@ -44,7 +42,7 @@ static var force_gdscript := false
 ## True: chunk_active() is false, so ScatterRows.chunk builds in GDScript (A/B runs, tests).
 static var force_gdscript_chunks := false
 ## True: TerrainRules.sample_fields runs in GDScript while scatter jobs stay native (the stroke-end
-## A/B of card terrainrules).
+## A/B comparison).
 static var force_gdscript_fields := false
 ## True: the water field's passes (WaterFieldNative, RiverProfile.field) run in GDScript (A/B runs,
 ## test_water_field_native).
@@ -128,11 +126,11 @@ static func run_biome(
 	return out.rows
 
 
-## Why jobs cannot run natively ("" when they can). Every branch generation has today is ported;
+## Why jobs cannot run natively ("" when they can). Every branch generation has is ported;
 ## a branch added later is refused here until it is. Terrain response (a rule's slope_min_deg or
-## response curves, step S12a) runs in GDScript unless the loaded library reports the "curves"
-## capability in version() (S12b), and a water_dist curve (S12c) unless it reports "water"; a
-## stale library, which would ignore the new plan keys, is thereby kept from placing different rows.
+## response curves) runs in GDScript unless the loaded library reports the "curves"
+## capability in version(), and a water_dist curve unless it reports "water"; a
+## stale library, which would ignore those plan keys, is thereby kept from placing different rows.
 static func _refusal(species: Array[Dictionary] = []) -> String:
 	if force_gdscript:
 		return "forced"
@@ -192,11 +190,12 @@ static func pack(
 	}
 
 
-## What the library builds the window's grids from (card native-cover): the document's own
+## What the library builds the window's grids from: the document's own
 ## arrays, shared not copied, the window's sample range and the few numbers grids_for derives
 ## (radii, the cliff band, each surface slot's kind), or {} when the biome has no paint. The
-## library's grids equal grids_for's bit for bit (test_scatter_native); computing them there took
-## a native job from 44 to about 20 ms (GDScript spent 24 ms in grids_for on the probe cell).
+## library's grids equal grids_for's bit for bit (test_scatter_native); computing them there
+## makes a native job take about 20 ms instead of 44 (GDScript spends 24 ms in grids_for on the
+## probe cell).
 static func source_for(
 	doc: MapDocument,
 	biome_id: String,

@@ -1,9 +1,9 @@
 class_name MapRowsCodec
 extends RefCounted
 
-## The binary form of scatter and prop rows in `map.ttmap` (topic mapformat, format 4): the
+## The binary form of scatter and prop rows in `map.ttmap` (format 4 and later): the
 ## `scatter.bin` and `props.bin` entries, and the grass-mass offsets of `mass_anchors.bin`
-## (MapAnchorsIO), which share its column coding. Replaces the JSON entries of formats 1-3, where
+## (MapAnchorsIO), which share its column coding. Formats 1-3 stored the rows as JSON, where
 ## a row cost ~90 bytes of text (34 deflated); a row here costs ~10 bytes deflated.
 ##
 ## The grid. A row is ten floats (MapDocument.ROW_STRIDE). Every one is snapped to

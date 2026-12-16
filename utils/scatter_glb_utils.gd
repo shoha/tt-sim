@@ -37,7 +37,7 @@ const _SCATTER_INSTANCES_EXTRAS_KEY := "tt_scatter_instances"
 ## species is on screen. `chunk_size` exists for tests -- nothing user-facing should ever
 ## set it.
 ##
-## Import no longer thins to a primitive budget: every instance terrain-paint wrote is
+## Import does not thin to a primitive budget: every instance terrain-paint wrote is
 ## built. FoliageDensityController applies the density setting at runtime by adjusting
 ## each built MultiMesh's visible_instance_count over this full set, and can only ever
 ## raise that count as high as what was actually built here.
@@ -84,8 +84,8 @@ static func process_scatter_instances(
 		}
 	build_scatter(scene, groups, resolve, foliage_overrides, chunk_size, row_filter)
 
-	# Freed after every species is built, never per chunk: the builder used to free the
-	# template as its last statement, which freed the same node once per chunk.
+	# Freed after every species is built, never per chunk: a free at the end of the per-chunk
+	# build would free the same template once per chunk.
 	for mesh_node in used_templates:
 		var old_parent := mesh_node.get_parent()
 		if old_parent:
@@ -285,7 +285,7 @@ static func _add_chunk_node(
 	# without re-deriving WindFoliage.classify_category()'s result.
 	multimesh_instance.set_meta("wind_foliage_category", wind_category)
 	if wind_category == "grass":
-		# Grass no longer casts shadows: Godot runs the shadow pass's fragment() with the
+		# Grass casts no shadows: Godot runs the shadow pass's fragment() with the
 		# exact same code as the color pass (no shadow-only variant -- see
 		# godot-proposals#4443), and this shader's alpha-cutout discard disables early-Z
 		# for that draw. Dense overlapping grass therefore pays full fragment cost per
@@ -355,14 +355,14 @@ static func _scatter_render_layer() -> int:
 
 ## The MultiMesh build_multimesh() makes, from a chunk's data (ScatterRows.chunk): the native
 ## buffer in one assignment, about a third of the per-instance path's cost with the keys and
-## order included (card scatterload), or, from the GDScript path's transforms, build_multimesh
+## order included, or, from the GDScript path's transforms, build_multimesh
 ## itself with the grass-mass `anchors` (the native buffer carries them already).
-## The instance data stays readable on the CPU (card painter-terrain-edge): a MultiMesh given
-## only a buffer lives on the GPU alone, so every later MultiMesh.buffer read was a GPU readback
-## that stalled the frame (27 to 35 ms a call, measured in a window, RTX 3080) and the first
+## The instance data stays readable on the CPU: a MultiMesh given
+## only a buffer lives on the GPU alone, so every later MultiMesh.buffer read is a GPU readback
+## that stalls the frame (27 to 35 ms a call, measured in a window, RTX 3080) and the first
 ## get_instance_transform() or set_instance_transform() another (13 ms): the contact field's
 ## rebuild after an edit (PainterOcclusion) and AuthoredScatter.move_rows() under a sculpt
-## stroke paid them. MultiMeshCpu.set_buffer keeps the RenderingServer's CPU copy (one
+## stroke would pay them. MultiMeshCpu.set_buffer keeps the RenderingServer's CPU copy (one
 ## per-instance write before the buffer): the same reads take about 0.01 ms and return the same
 ## floats, for one more copy of the buffer in RAM for each settled node.
 static func multimesh_from_chunk(

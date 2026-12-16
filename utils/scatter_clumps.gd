@@ -1,7 +1,7 @@
 class_name ScatterClumps
 extends RefCounted
 
-## Clump parents for ScatterGenerator (moved out of it in ground ship card 4b): which parents of
+## Clump parents for ScatterGenerator: which parents of
 ## a clumped species are kept and which of them reach a child bucket (ScatterGenerator._membership
 ## and ScatterMass.membership turn them into the child's membership).
 ## Everything reads and writes only the generator's per-call context (its ctx Dictionary: the
@@ -21,7 +21,7 @@ extends RefCounted
 
 ## Kept parent record: x, z, radius, long-axis angle (radians), and the angle's cosine and sine,
 ## found once per parent rather than once per child that tests it (ScatterMass.membership with
-## this stride; ground-opt-cpu).
+## this stride).
 const PARENT_STRIDE := 6
 ## Listed parent record: the kept parent record, then its parent bucket's column and row.
 const _LISTED_STRIDE := PARENT_STRIDE + 2
@@ -61,7 +61,7 @@ static func parents_near_bucket(
 	if buckets < TILE_MIN_BUCKETS or not entry.near.is_empty():
 		# The scan reads kept_parents' memo itself (the call only on a miss), a column's key one
 		# _BUCKET_SPAN past its left neighbor's: the lookups are most of a scan's work, and every
-		# clumped species of every biome scans (ground-opt-cpu).
+		# clumped species of every biome scans.
 		var kept_memo: Dictionary = ctx.parent_buckets[s]
 		for parent_j in range(span[2], span[3] + 1):
 			var bucket_key := _key(span[0], parent_j)

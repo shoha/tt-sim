@@ -23,9 +23,9 @@ extends RefCounted
 ## until a current job for it is applied. Queued cells are coalesced: a stroke that
 ## dabs the same cell ten times while a job runs queues it once.
 ##
-## Live cells (brush-latency, 2026-10-19). A brush re-requests the cells under it every frame,
+## Live cells. A brush re-requests the cells under it every frame,
 ## so under latest-wins alone no job there finishes current until the brush moves on or lifts,
-## and plants appeared only after the release. A live request (a stroke in progress) marks its
+## and plants would appear only after the release. A live request (a stroke in progress) marks its
 ## cells live, and a live cell also gets lead jobs: its dirty work restricted to its lead
 ## species, every species outside the ground class whose asset group is too. Species resolve
 ## large to ground and only look at earlier ones, so a lead job's rows are exactly what the
@@ -38,18 +38,18 @@ extends RefCounted
 ## LIVE_INTERVAL_MSEC. The final rows do not change: a lead result clears no dirty state, so the
 ## last full job replaces every asset a lead job did, from the document as the stroke left it.
 ##
-## Whole leads (native-cover, 2026-10-20). Where jobs run natively a painted cell's whole job
+## Whole leads. Where jobs run natively a painted cell's whole job
 ## costs about 20 ms, so the ground-class restriction has no reason left: with `whole_leads` a
 ## lead job carries every dirty species, and so is the cell's full job, only protected. The
 ## cell's pending entry goes with it; a lead that lands current (no request since it was taken)
-## is accepted like any job, and one that lands stale shows provisionally as before. While the
+## is accepted like any job, and one that lands stale shows provisionally like any lead. While the
 ## brush is on a cell (live_hold_msec) the cell gets lead jobs only, one out at a time, so a held
 ## brush never spends a worker on a full job the next frame's request would make stale; once it
 ## lifts or moves on, latest-wins takes over. The ground cover then grows in under the brush,
 ## raised a little at every landing as the stroke raises the density. The GDScript path keeps
 ## the restricted lead jobs (a painted cell's ground cover costs about 750 ms there).
 ##
-## Brush centers (motion, 2026-10-20). Each job carries, per cell, the point its new rows ripple
+## Brush centers. Each job carries, per cell, the point its new rows ripple
 ## out from as they arrive (ScatterArrival): the center of the request nearest the cell's middle
 ## since the cell last landed current. A dab ripples from the dab; a stroke from the nearest point
 ## of its path, so a long stroke's trail spreads out sideways from where the brush passed instead
@@ -57,17 +57,18 @@ extends RefCounted
 ## not live (an undo, a canceled stroke's revert, a sculpt) notes its rectangle's center only
 ## where no stroke has noted one.
 ##
-## Blockers (live-crater-scatter, 2026-11-22). The footprints of the map's rock props, inside which
+## Blockers. The footprints of the map's rock props, inside which
 ## no rock, tree or shrub grows (RockKeep.blockers), are read through `blocker_reader` when a cell
 ## is requested and travel with its job, never read when a worker slot frees up. A prop edit
-## requests no regeneration, so a read at dispatch made the rows depend on the pool's speed: a
-## live crater's host placed its rim boulders in the frame of its request, its peer a few frames
-## later, and under load the two grew different plants. Read at the request, the rows depend
-## only on the order of requests and prop edits, which every peer replays the same.
+## requests no regeneration, so a read at dispatch would make the rows depend on the pool's
+## speed: a live crater's host places its rim boulders in the frame of its request, its peer a
+## few frames later, and under load the two would grow different plants. Read at the request,
+## the rows depend only on the order of requests and prop edits, which every peer replays the
+## same.
 
 ## Cells per job. One: one cell per job lets the pool run a dab's cells in parallel instead
 ## of in series (a painted cell under a dab takes 250 to 800 ms on a worker, its relation halo
-## 10 to 100 ms; brush-latency, 2026-10-19).
+## 10 to 100 ms).
 const DEFAULT_CELLS_PER_JOB := 1
 ## A live cell shows a lead result at most this often.
 const LIVE_INTERVAL_MSEC := 100
@@ -423,7 +424,7 @@ func is_stale(job: Dictionary) -> bool:
 
 ## Posts the cancel of each of AuthoredScatter's in-flight `entries` ({"job", "cancel": Semaphore})
 ## that is_stale: accept() would drop all its rows, and a stroke re-requests its cells every frame,
-## so such jobs would otherwise hold the slots the current ones wait for (ground-opt-cpu2). run()
+## so such jobs would otherwise hold the slots the current ones wait for. run()
 ## then hands back what it has. Lead jobs are left to finish: they are short, and they are what
 ## a held brush shows.
 func cancel_stale(entries: Array[Dictionary]) -> void:
@@ -774,8 +775,8 @@ func _new_work(info: Dictionary) -> Dictionary:
 		var none: Array[Vector2i] = []
 		cells_by_species.append(none)
 	# The biome's registered rules (set_biome's private copy, replaced whole and never written), shared
-	# by every job; run() deep-copies them on its worker (a copy per job here cost 1 to 1.5 ms of main
-	# thread a job, 5 to 7 ms a dispatch frame: terraform-s2-cpu round 8).
+	# by every job; run() deep-copies them on its worker (a copy per job here costs 1 to 1.5 ms of main
+	# thread a job, 5 to 7 ms a dispatch frame).
 	return {"species_master": info.species, "cells_by_species": cells_by_species, "depth": 0.0}
 
 

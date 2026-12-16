@@ -1,9 +1,9 @@
 class_name ScatterGround
 extends RefCounted
 
-## What the ground of an authored map lets grow, for ScatterGenerator.document_fields (phase
-## 3, P3-4 and P3-6): plants respect the automatic dressing and the painted surfaces the
-## ground shader draws, through the same formulas (TerrainRules, the shader's CPU twin).
+## What the ground of an authored map lets grow, for ScatterGenerator.document_fields: plants
+## respect the automatic dressing and the painted surfaces the ground shader draws, through the
+## same formulas (TerrainRules, the shader's CPU twin).
 ##   - On automatic rock nothing grows: density times (1 - the rock's share).
 ##   - Under a painted built surface (role "built": a road, a courtyard) nothing grows, nor
 ##     on painted rock (role "cliff"): the paved share (the painted weights shaped as the
@@ -12,15 +12,15 @@ extends RefCounted
 ##     ground cover, tall cover and shrubs, but rocks, trees and charred species stay.
 ##   - On scree, rock species gather (density times 1 + SCREE_ROCK_BOOST * scree share,
 ##     capped at full) and everything else thins (times 1 - SCREE_THIN * scree share), so
-##     boulders collect at a cliff's foot, per the user's cliff decision.
+##     boulders collect at a cliff's foot.
 ## The shares are those the shader draws (TerrainRules.compose_paint): painted ground and
-## built surfaces cover walkable ground only and yield to the automatic rock on faces (the
-## user's 2026-09-27 cliff-face decision), so plants stay off a face even where a path was
-## painted across it, and a road painted over flat ground clears it. Painted cliff-role rock
+## built surfaces cover walkable ground only and yield to the automatic rock on faces, so
+## plants stay off a face even where a path was painted across it, and a road painted over
+## flat ground clears it. Painted cliff-role rock
 ## keeps its weight anywhere. What grows is 1 minus the rock's share minus the paved
 ## response, at least 0.
 ##
-## Water (P4-3). The wet dressing (WaterDressing, the same field the ground shader draws the
+## Water. The wet dressing (WaterDressing, the same field the ground shader draws the
 ## bed and shore from) thins plants by role, on top of the rules above (wet_factor()):
 ## nothing roots in the water (the bed weight clears it, rocks included; kept and placed
 ## rocks are the carve's business), except emergent edge species (reeds), which stand in
@@ -32,12 +32,12 @@ extends RefCounted
 ## plan's ground_role as bits); a rule without one has no habit (neutral: not an edge species, not
 ## arid, not charred). Every shipped rule carries one, set by its library through its role.
 ##
-## Crossings (phase 4b): nothing grows under a bridge deck or its stones, nor on the bank
+## Crossings: nothing grows under a bridge deck or its stones, nor on the bank
 ## landings past its anchors (CrossingGeometry.clearance, rocks included), so no plant stands
 ## through the planks; trees keep further back (CLEAR_TREE_M), shrubs and rocks a little
-## (CLEAR_SHRUB_M; P4b-3).
+## (CLEAR_SHRUB_M).
 ##
-## Legibility (P3-7). Terraces under forest: trees (ROLE_TREE) keep back from tier faces and
+## Legibility. Terraces under forest: trees (ROLE_TREE) keep back from tier faces and
 ## lips, and shrubs (ROLE_SHRUB) a little, so a GM sees the rock step and the edge of each
 ## top instead of an unbroken canopy (the rock rule already keeps plants off the face itself,
 ## but a trunk a meter from the lip spreads its crown over the whole step). The measure is
@@ -47,7 +47,7 @@ extends RefCounted
 ## tall ground cover (ROLE_TALL_COVER: at least TALL_COVER_M high, or a grass clump at least
 ## GRASS_TALL_COVER_M, the meadow's grass) and shrubs thin out in a fringe beside built paint
 ## (the built weight box-averaged over FRINGE_RADIUS_M), so grass rooted on a path's shoulder
-## no longer lies over a narrow path from the game camera; sprigs, low grass and every flower
+## does not lie over a narrow path from the game camera; sprigs, low grass and every flower
 ## stay, so the edge stays soft (flowers are never tall cover: a few slender stems do not hide
 ## a path), and flowers gather in the same fringe (FLOWER_VERGE_GATHER), so a road gets a
 ## broken band of the biome's flowers where its grass thinned. Callers pass the species' role
@@ -65,14 +65,13 @@ const ROLE_TALL_COVER := 4
 ## Ground cover whose tallest asset stands at least this high (meters, the rule's height_m,
 ## PaletteLibrary.species) is tall cover: the savanna's dry and seed grass, reeds, and the
 ## badlands' barrel cactus. Flowers never are, however tall (the meadow's lavender, 0.82 m):
-## flowered verges, user 2026-10-14.
+## they gather in the verge instead (FLOWER_VERGE_GATHER).
 const TALL_COVER_M := 0.75
-## A grass clump (GRASS_KIND, size class ground) is tall cover from this height. The grass
-## rework (treecube 20d9451) brought every biome's grass to one scale, about half its old
-## height, while the flowers kept theirs, so grass has its own line (user, 2026-10-14: the
-## meadow's grass thins beside paths again). It sits between the low layer (sprigs 0.23 to
+## A grass clump (GRASS_KIND, size class ground) is tall cover from this height. Every biome's
+## grass is on one scale, lower than the flowers', so grass has its own line (the meadow's
+## grass thins beside paths). It sits between the low layer (sprigs 0.23 to
 ## 0.25 m, alpine turf 0.28, the woodland grasses 0.30 to 0.33) and the meadow's clumps and
-## drift (0.35 to 0.58), which reproduces the pre-rework split in seven of the nine biomes;
+## drift (0.35 to 0.58), which separates the two in seven of the nine biomes;
 ## the savanna's short and rust grass (0.48, 0.50) and the badlands' dry grass (0.44) join
 ## their tall grass. Ferns (size class small) stay short cover.
 const GRASS_TALL_COVER_M := 0.34
@@ -80,11 +79,11 @@ const GRASS_KIND := "grass"
 ## Path fringe: half-width (meters) of the box mean of the built weight, and the smoothstep
 ## over which it clears tall cover and shrubs: beside a road about a meter is clear and the
 ## rest thins out by 1.5 m (tall grass leans a meter over the ground it stands on as the
-## camera sees it). Judged at the game camera on a grassland meadow (P3-7 renders).
+## camera sees it). Judged at the game camera on a grassland meadow.
 const FRINGE_RADIUS_M := 1.5
 const FRINGE_START := 0.02
 const FRINGE_FULL := 0.2
-## Flowered verges (user, 2026-10-14): over the same smoothstep flowers gather instead, their
+## Flowered verges: over the same smoothstep flowers gather instead, their
 ## density times 1 + FLOWER_VERGE_GATHER, as bank species gather on a shore, and the excess
 ## over 1 is kept up to FLOWER_VERGE_FILL (species_density). Every palette flower is clumped,
 ## so the excess lets it grow between its beds (ScatterGenerator._evaluate: the clump keep
@@ -103,26 +102,25 @@ const FLOWER_VERGE_FILL := 0.15
 ## the smoothstep over which it clears trees and shrubs. Along a straight tier face the
 ## proximity is about 0.14 at the face, 0.08 two meters out and 0 by 3.7 m: trees are gone
 ## within about two meters of a face and thin out to three; shrubs only within about one.
-## Judged at the game camera on forest terraces (P3-7 renders).
+## Judged at the game camera on forest terraces.
 const FACE_NEAR_RADIUS_M := 2.0
 const TREE_FACE_START := 0.02
 const TREE_FACE_FULL := 0.08
 const SHRUB_FACE_START := 0.08
 const SHRUB_FACE_FULL := 0.13
-## Judged by eye at the game camera (P3-4 renders): a stronger boost lines every tier foot
+## Judged by eye at the game camera: a stronger boost lines every tier foot
 ## with a row of boulders.
 const SCREE_ROCK_BOOST := 0.8
 const SCREE_THIN := 0.5
 ## How plants answer paving (built paint and painted rock): cleared by
 ## smoothstep(PAVED_CLEAR_START, PAVED_CLEAR_FULL, paved share), not in proportion. The
 ## ground shader height-blends a 0.75 road so it reads as road with a few grass blades, and
-## a linear response left a quarter of the tall grass standing in its middle (P3-6 look
-## pass), and tall grass rooted on the shoulder (0.1..0.5 kept most of it) hid a meter-wide
-## path from the game camera; the faintest fringe of a stroke still keeps its plants, so a
-## path's edge stays soft.
+## a linear response left a quarter of the tall grass standing in its middle, and tall grass
+## rooted on the shoulder (0.1..0.5 kept most of it) hid a meter-wide path from the game
+## camera; the faintest fringe of a stroke still keeps its plants, so a path's edge stays soft.
 const PAVED_CLEAR_START := 0.05
 const PAVED_CLEAR_FULL := 0.4
-## Water (P4-3, see the header). Role bits a species' ScatterPlan ground_role carries on top
+## Water (see the header). Role bits a species' ScatterPlan ground_role carries on top
 ## of its ROLE_* (plan_role): EDGE_BANK favors the wet bank (willow, poplar, ferns),
 ## EDGE_EMERGENT may also stand in shallow water (reeds, rushes). ROLE_BITS masks them off.
 const ROLE_BITS := 7
@@ -165,7 +163,7 @@ const FLOWER_BIT := 32
 ## reads wrong. Kinds, their role bit, and the shore weight over which they clear.
 ## habit.water "arid" says it for a rule.
 const ARID_BIT := 64
-## Fire (2026-10-11, user: fire burns away the small plants under it). Painted ash (the
+## Fire burns away the small plants under it. Painted ash (the
 ## surfaces named here) clears ground cover, tall cover and shrubs through the paved response,
 ## as built paint does, but never rocks or trees: trees under a fire become the burnt forest's
 ## snags instead (FireEditor), and a rock stays. The burnt forest's own charred species live on
@@ -368,9 +366,9 @@ static func wet_factor(role: int, water: Vector3) -> float:
 			return dry * (1.0 - (1.0 - SHRUB_SHORE_KEEP) * thin)
 		ROLE_TALL_COVER:
 			return dry * (1.0 - smoothstep(TALL_SHORE_START, TALL_SHORE_FULL, shore))
-		# Card river-sketch6: rocks clear off the sand ring as tall cover does. A rock is judged by
-		# its origin, and a boulder rooted on the ring stood half in the water (scene c's lower
-		# river); a held stroke sinks them by the same ring (live_solid_keep).
+		# Rocks clear off the sand ring as tall cover does. A rock is judged by its origin, and
+		# a boulder rooted on the ring would stand half in the water; a held stroke sinks them
+		# by the same ring (live_solid_keep).
 		ROLE_ROCK:
 			return dry * (1.0 - smoothstep(TALL_SHORE_START, TALL_SHORE_FULL, shore))
 	if (role & FLOWER_BIT) != 0:
@@ -399,7 +397,7 @@ static func held_wet_keep(role: int, bed: float, shore: float) -> float:
 ## dressing `bed`, `shore` with the water `depth` meters deep at its origin (the CPU twin of
 ## live_solid_keep at full strength; tests): the finished rule's bed keep, but only once the water
 ## stands there (the plants' give-way's depth ease), so a solid ahead of the water or on a film
-## stands; times its sand ring keep (card river-sketch6: a rock the ring clears sinks as the held
+## stands; times its sand ring keep (a rock the ring clears sinks as the held
 ## ring arrives, as the finished scatter drops it).
 static func held_solid_keep(role: int, bed: float, shore: float, depth: float) -> float:
 	var give := 1.0 - smoothstep(0.0, LIVE_GIVE_DEPTH_M, depth)
@@ -437,8 +435,8 @@ static func set_live_rules(node: GeometryInstance3D, species: Dictionary) -> voi
 	node.set_instance_shader_parameter(&"live_rock", species.get("rock", Vector2.ZERO))
 
 
-## The rock prop size the held sink reads (live_water_hide.gdshaderinc live_rock_sink, card
-## river-sketch8): (height, footprint radius) at scale 1, as WaterWetRocks.rule passes them to
+## The rock prop size the held sink reads (live_water_hide.gdshaderinc live_rock_sink):
+## (height, footprint radius) at scale 1, as WaterWetRocks.rule passes them to
 ## WaterCarve.keeps_rock; Vector2.ZERO when asset `asset_id` (species rule `rule`) is not a rock.
 static func rock_size_of(asset_id: String, rule: Dictionary, palette_root: String) -> Vector2:
 	if not RockKeep.is_rock(rule):
@@ -588,9 +586,9 @@ static func _painted_fields(
 
 ## Painted density `value` as a species of ground role `role` reads it, given the sampler's
 ## value `g` for that role: rock_density for ROLE_ROCK, density otherwise. A bank species
-## (EDGE_BANK) keeps its gathering on the wet shore above 1 (P4-4): the generator reads the
+## (EDGE_BANK) keeps its gathering on the wet shore above 1: the generator reads the
 ## excess to let a clumped one (ferns) fill the bank beyond its clumps
-## (ScatterGenerator._evaluate), and the size-class response clamps the rest to 1 as before.
+## (ScatterGenerator._evaluate), and the size-class response clamps the rest to 1.
 ## A flower (FLOWER_BIT) keeps its gathering on a path's verge the same way, up to
 ## 1 + FLOWER_VERGE_FILL; nowhere else does its sampler value pass 1.
 static func species_density(value: float, g: Vector3, role: int) -> float:
@@ -607,7 +605,7 @@ static func species_density(value: float, g: Vector3, role: int) -> float:
 ## facts are `fringed` and `wet` gives, at a point whose painted density is `value` (0 or more).
 ## ScatterGenerator asks it before the sampler itself, which is most of a candidate's cost on a
 ## document: a candidate whose uniform clears the response to this ceiling is rejected whatever
-## the sampler would say (ground-opt-cpu2).
+## the sampler would say.
 ##
 ## The bound reads sampler()'s shape, so keep the two in step (test_scatter_ground_rules checks it
 ## on painted, wet and crossed ground): the open share g.x is 1 less the cliff share and the paved

@@ -30,7 +30,7 @@ const CLUMP_RADIUS_JITTER := 0.25
 const CLUMP_PARENT_SPACING := 0.5
 ## Clump coverage is modeled as 1 - exp(-gain * x), x = parents * disc area. Poisson
 ## parents would be gain 1; spaced, four-per-bucket parents overlap less and cover more,
-## the more so the more they crowd. Measured 2026-09-26 on temperate_forest (membership
+## the more so the more they crowd. Measured on temperate_forest (membership
 ## averaged on a 0.25 m grid over 60 x 60 m): gain 1.09 to 1.14 at x = 0.4 to 0.5 (sparse
 ## stone and fern clumps), 1.33 to 1.39 at x = 2.1 to 2.7 (dense ground cover); the line
 ## gain = BASE + SLOPE * x runs through both ends.
@@ -94,10 +94,10 @@ const MASS_FIELDS := {
 const MASS_ARRAYS := {"zone_keep": [0.0, 1.0], "zone_family": [0.0, 3.0]}
 ## Spaced parents overlap more evenly than Poisson ones, so fewer points see no clump and
 ## the mean keep runs above the Poisson estimate by up to this share (additive_coverage).
-## Measured 2026-09-26 with the calibration test: without it, dense ground cover delivered
+## Measured with the calibration test: without it, dense ground cover delivered
 ## 1.04x (x = 1) to 1.15x (x = 2.5) its target, where x is the mean overlap count.
 const ADDITIVE_REGULARITY_GAIN := 0.12
-## Degrees added to every species' slope_max_deg (P3-7). The palette's limits are
+## Degrees added to every species' slope_max_deg. The palette's limits are
 ## Geoscatter's (trees 35, shrubs 40, ground cover 50, each fading out over 10 more), made
 ## for Blender terrains with no rock rule; ScatterGenerator only runs on in-game documents,
 ## where TerrainRules already turns steep ground to rock and ScatterGround keeps plants off
@@ -148,12 +148,12 @@ const RULE_DEFAULTS := {
 	"assets": [],
 }
 
-## The response axes ScatterGenerator evaluates (a rule's `response`, steps S12a and S12c).
+## The response axes ScatterGenerator evaluates (a rule's `response`).
 const RESPONSE_EVALUATED: Array[String] = ["slope", "height", "wet", "water_dist"]
 
 ## Matern III coverage curve for spacing r: packing time t = candidate intensity times
 ## pi (r/2)^2 against coverage theta = survivor density times pi (r/2)^2. Measured
-## 2026-09-26 by simulation (Poisson candidates on a periodic 40 r square, mean of three
+## by simulation (Poisson candidates on a periodic 40 r square, mean of three
 ## seeds); jamming is 0.547. Four-per-bucket candidates are more even than Poisson (a
 ## candidate's own bucket holds three others, not four on average), which _packing()
 ## corrects for.
@@ -423,11 +423,11 @@ static func _plan_species(species: Array[Dictionary], i: int, index_of: Dictiona
 	)
 
 
-## A rule's terrain response, flattened for the per-candidate path (S12a): `slope_min` degrees and
+## A rule's terrain response, flattened for the per-candidate path: `slope_min` degrees and
 ## its cosine (-2 = off), the curves as [x0, y0, x1, y1, ...] arrays (empty = none), and
 ## `has_response`, whether any of it is evaluated. A rule without the fields gets the neutral
-## values, so a legacy plan runs exactly the arithmetic it always did. The water_dist curve reads
-## the distance grid (ScatterTerrain.water_distance_grid, S12c).
+## values, so a plan without them runs exactly the arithmetic of one that never had them. The
+## water_dist curve reads the distance grid (ScatterTerrain.water_distance_grid).
 static func _plan_terrain(rule: Dictionary) -> Dictionary:
 	var slope_min := clampf(float(rule.get("slope_min_deg", 0.0)), 0.0, 90.0)
 	var curves: Dictionary = rule.response if rule.get("response") is Dictionary else {}

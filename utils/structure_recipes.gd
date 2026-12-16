@@ -2,13 +2,13 @@ class_name StructureRecipes
 extends RefCounted
 
 ## Turns a structure's recipe reference (`<library id>:<structure id>`, Structure.recipe) into the
-## procgen document that builds it. Since card S3 the references are served by LibraryRegistry
+## procgen document that builds it. The references are served by LibraryRegistry
 ## (the `structures/` kind of each library: `LibraryStructureStore.recipe`); this class parses
 ## the text, digests it (sha256 of the text, so a library update rebuilds) and clamps parameters.
 ## Lookup order: `resolver` (a Callable (ref: String) -> Dictionary {"text": the recipe's JSON text}
 ## or {} for an unknown reference; tests lay one), then the registry, then, only when
 ## `procgen_fallback` is on, the shared module's committed recipes (res://procgen/recipes/*.json,
-## the S2 starter set; off in the game, on for a test that builds without serving libraries).
+## the starter set; off in the game, on for a test that builds without serving libraries).
 ## An unknown reference gives null/"" and the caller shows a placeholder plot.
 ##
 ## A recipe is untrusted data whoever supplied it: document() refuses a text over the recipe caps
@@ -35,7 +35,7 @@ const RECIPE_FOLDER := "res://procgen/recipes/"
 ## A Callable (reference: String) -> Dictionary {"text": String} that replaces every other source
 ## when valid (a test). {} or no "text" means the reference is unknown.
 static var resolver: Callable = Callable()
-## Read the S2 starter set from res://procgen/recipes when neither the resolver nor the registry
+## Read the starter set from res://procgen/recipes when neither the resolver nor the registry
 ## knows a reference. Off in the game.
 static var procgen_fallback: bool = false
 

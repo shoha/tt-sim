@@ -24,8 +24,8 @@ extends Node3D
 ## the derive's in place (TerraDerive.write_doc, a native compare) and say where they moved; the
 ## tiles that rect reaches are cut on a WorkerThreadPool task from snapshots, and land on later
 ## frames within LAND_BUDGET_USEC and LAND_FACES (at least one tile a frame), each tile's old body
-## and zones answering until replaced (TerrainCollision.flush_async's pattern, card
-## terraform-p3-followers). A follow while a cut runs is merged into the next one, started when it
+## and zones answering until replaced (TerrainCollision.flush_async's pattern).
+## A follow while a cut runs is merged into the next one, started when it
 ## lands. A tile whose faces and zones did not change keeps its nodes (a replaced zone would
 ## splash the tokens in it again).
 
@@ -255,7 +255,7 @@ static func cut(
 ## flat zone per level key, except that a 4-connected run of sloped cells holding two keys or more
 ## (a chute's ramp) is one zone of its own, {"level" (its highest), "rect" (its bounds), "steps"
 ## ([{"level", "rect"}] one per key, sorted)}, so a ramp is not split into a zone per LEVEL_STEP_M.
-## A run of one key (the band where two reaches meet) joins that key's flat zone, as before.
+## A run of one key (the band where two reaches meet) joins that key's flat zone.
 static func _zones_of(
 	cells: Rect2i,
 	keys: PackedInt32Array,

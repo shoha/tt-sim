@@ -1,7 +1,7 @@
 class_name TerrainRules
 extends RefCounted
 
-## The automatic dressing of an authored map's ground (phase 3, P3-4): which share of the
+## The automatic dressing of an authored map's ground: which share of the
 ## ground is the biome's cliff rock, which is its scree, and how painted surfaces read,
 ## as pure functions of the terrain. The ground shader (shaders/authored_ground.gdshaderinc,
 ## RULE_* and PAINT_* constants) computes the same thing per pixel for the look; this class
@@ -49,9 +49,9 @@ extends RefCounted
 ## they cover walkable ground, and a face under them stays rock unless it is painted with a
 ## cliff-role surface.
 
-## Cliff slope tail, degrees from horizontal (terrain-paint slope start / end). 44..58 since
-## P3-7: at 38..55 a hill raised with the Raise brush (35 to 47 degrees on its flanks) wore
-## rock patches and a ring of scree at its foot and lost its plants, a bare mound in a forest;
+## Cliff slope tail, degrees from horizontal (terrain-paint slope start / end). 44..58: at
+## 38..55 a hill raised with the Raise brush (35 to 47 degrees on its flanks) would wear
+## rock patches and a ring of scree at its foot and lose its plants, a bare mound in a forest;
 ## a tier face (63 degrees by its shading normals) is full rock under any edge noise either
 ## way (test_tier_face_is_rock_at_the_default_spacing).
 const CLIFF_START_DEG := 44.0
@@ -85,16 +85,16 @@ const SCREE_BREAKUP_SCALE_M := 2.6
 const SCREE_FAN := 1.6
 const SCREE_BREAKUP_LOW := 0.15
 const SCREE_BREAKUP_HIGH := 0.45
-## Feature size of the rule noise, meters. The noise is three-dimensional (rockstretch,
-## 2026-11-08), so a face of any slope and facing cuts it into patches as round as on flat
+## Feature size of the rule noise, meters. The noise is three-dimensional, so a face of any slope
+## and facing cuts it into patches as round as on flat
 ## ground: value noise layers one feature apart in height, each layer's lattice shifted by
 ## RULE_NOISE_LAYER_OFFSET (in noise units) times its index, blended by smoothstep. A domain
-## sheared by height (the noise before) streaked faces turned to +X or -Z: about 51 degrees
+## sheared by height would streak faces turned to +X or -Z: about 51 degrees
 ## steep, its two map axes fold into one and every patch ran out into a diagonal line.
 const RULE_NOISE_SCALE_M := 1.6
 const RULE_NOISE_LAYER_OFFSET := Vector2(37.13, 23.71)
-## The ground's texture projections on slopes (the shader's STEEP FACES; slopesmear,
-## 2026-11-08): top-down and the planes facing X and Z, each weighted by |n . axis| raised to
+## The ground's texture projections on slopes (the shader's STEEP FACES):
+## top-down and the planes facing X and Z, each weighted by |n . axis| raised to
 ## PROJECTION_SHARPNESS, a share at or under PROJECTION_MIN_WEIGHT dropped
 ## (projection_weights is the shader's twin).
 const PROJECTION_SHARPNESS := 8.0
@@ -106,19 +106,19 @@ const CURVATURE_RADIUS_M := 1.5
 const PAINT_EDGE_WARP_M := 0.3
 const PAINT_EDGE_SCALE_M := 1.4
 const PAINT_EDGE_NOISE := 0.35
-## Painted ground and built surfaces cover walkable ground only (the user's cliff-face
-## decision, 2026-09-27): on a face they yield this fraction of the cliff rule's weight to
-## the automatic rock, so a road painted across a ledge stops at the edge and resumes on
-## top. Painted cliff-role surfaces never yield (restyling a face is deliberate).
+## Painted ground and built surfaces cover walkable ground only: on a face
+## they yield this fraction of the cliff rule's weight to the automatic rock, so a road painted
+## across a ledge stops at the edge and resumes on top. Painted cliff-role surfaces never yield
+## (restyling a face is deliberate).
 const PAINT_CLIFF_YIELD := 1.0
-## Likewise under water (P4-3): painted ground and built surfaces yield this fraction of the
+## Likewise under water: painted ground and built surfaces yield this fraction of the
 ## water bed's weight (WaterDressing) to the bed, so a river crossing a path shows its bed;
 ## painted cliff-role surfaces hold.
 const PAINT_WATER_YIELD := 1.0
-## ... but not at the waterline (P4b-0): the yield fades in with the water's depth between
+## ... but not at the waterline: the yield fades in with the water's depth between
 ## these, so a path runs on into the shallows like a ford and fades under the water instead
-## of stopping at the bed's edge, where on a sand or gravel bank it read as a gap before the
-## water (badlands, phase 4 judgment set).
+## of stopping at the bed's edge, where on a sand or gravel bank it would read as a gap before
+## the water.
 const PAINT_FORD_START_M := 0.05
 const PAINT_FORD_END_M := 0.35
 
@@ -195,8 +195,8 @@ static func slope_tail(normal_y: float) -> float:
 
 ## The x lane of pcg2d (Jarzynski and Olano), 32-bit unsigned, as the shader computes it,
 ## returned as a non-negative int (0 .. 2^32 - 1). Not a Vector2i: its components are
-## int32, which wrapped every value from 2^31 negative and put the CPU's value_noise
-## outside [0, 1] half the time (found in P3-6; the shader reads uint).
+## int32, which would wrap every value from 2^31 negative and put the CPU's value_noise
+## outside [0, 1] half the time (the shader reads uint).
 static func pcg2d_x(x: int, y: int) -> int:
 	var vx := (x * 1664525 + 1013904223) & _MASK32
 	var vy := (y * 1664525 + 1013904223) & _MASK32
@@ -226,7 +226,7 @@ static func value_noise(p: Vector2, seed_value: int) -> float:
 
 ## value_noise(p, seed_value) with each lattice cell's four corner hashes kept in `memo` (keyed by
 ## the cell), so a caller that asks many points of one seed hashes each cell once: the same value
-## (ground-opt-cpu; ScatterMass's bare openings warp through it). One memo per seed, and never
+## (ScatterMass's bare openings warp through it). One memo per seed, and never
 ## shared between threads. Keep in step with value_noise.
 static func value_noise_memo(p: Vector2, seed_value: int, memo: Dictionary) -> float:
 	var ix := floori(p.x)
@@ -383,7 +383,7 @@ static func compose_paint(yielding: float, held: float, rule: Vector2) -> Vector
 	return Vector4(shares[0], shares[1], shares[2], shares[3])
 
 
-## compose_paint() with the wet dressing (P4-3; `water` = Vector2(bed, shore) weights and
+## compose_paint() with the wet dressing (`water` = Vector2(bed, shore) weights and
 ## `water_depth` the water's depth in meters, WaterDressing): [keep, cliff, scree,
 ## paint_scale, bed, shore]. After the cliff, the water bed takes its weight's share of the
 ## unpainted ground and, as the water deepens (ford: PAINT_WATER_YIELD, PAINT_FORD_*), of the
