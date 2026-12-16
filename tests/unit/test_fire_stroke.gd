@@ -38,7 +38,7 @@ func _editor(surfaces := PackedStringArray()) -> AuthoringEditor:
 	# Birch's ground: a base whose rules and accents the forest shares.
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_birch", "v", 11)
 	if not surfaces.is_empty():
-		TerraBridge.seed_new_map(doc)
+		TerraRig.give_section(doc)
 		(doc.terra as TerraDoc).surfaces = surfaces
 	var editor := await _rig(doc)
 	_paint_biome(editor, FOREST, Vector3(-8, 0, -4), Vector3(-2, 0, 4))

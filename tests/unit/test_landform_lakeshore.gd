@@ -1,15 +1,22 @@
 extends GutTest
 
 ## The Lakeshore recipe (P5-2): the same seed draws the same map, seeds pick the corner,
-## every draw has one deep pond whose level lies below every sample round its rim and whose
+## every draw has one deep pond whose level lies below the stage's shore and whose
 ## mask leaves the stage and the islet's top dry, forty seeds draw the stream and the stones
 ## near their chances and never break the map, the stream ends in the lake, the stones stand
 ## on the stream, the stage is dry and near the center.
 
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
+const PRIMS := preload("res://utils/terraform/landform_prims.gd")
 
 
+## The recipe's ground and water are the derive's, which needs the terraforming library.
+func should_skip_script():
+	return false if TerraCore.native_available() else "no terraforming library"
+
+
+## The map New map builds: the recipe's primitives derived, its crossings placed.
 func _lakeshore(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictionary:
 	var doc := MapDocument.create_flat(
 		Vector2i(NewMap.cells_for_feet(size_ft), NewMap.cells_for_feet(size_ft)),
@@ -17,7 +24,7 @@ func _lakeshore(size_ft: int, seed_value: int, biome: String = BIOME) -> Diction
 		"",
 		seed_value
 	)
-	var shaped := StartingLandform.apply(doc, StartingLandform.LAKESHORE, seed_value, biome)
+	var shaped: Dictionary = PRIMS.apply(StartingLandform.LAKESHORE, doc, seed_value, biome)
 	shaped["doc"] = doc
 	return shaped
 
@@ -29,30 +36,6 @@ func _pond(doc: MapDocument) -> WaterBody:
 	return null
 
 
-## The lowest ground just outside pond `id`'s mask (its 4-neighbors outside the area), the
-## stream's own channel apart (its bed runs under the lake's level into the mouth).
-func _lowest_outside_rim(doc: MapDocument, id: int) -> float:
-	var lowest := INF
-	var width := doc.samples_x()
-	for z in doc.samples_z():
-		for x in width:
-			var i := doc.sample_index(x, z)
-			if doc.pond_mask[i] == id:
-				continue
-			if (
-				WaterGeometry.level_at(doc, doc.sample_to_world(Vector2(x, z)), id)
-				!= WaterGeometry.DRY
-			):
-				continue
-			for n: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var nx: int = x + n.x
-				var nz: int = z + n.y
-				if nx < 0 or nz < 0 or nx >= width or nz >= doc.samples_z():
-					continue
-				if doc.pond_mask[doc.sample_index(nx, nz)] == id:
-					lowest = minf(lowest, doc.heights[i])
-					break
-	return lowest
 
 
 func test_same_seed_same_map() -> void:
@@ -165,8 +148,10 @@ func test_one_deep_lake_below_its_rim_with_the_stage_and_the_islet_dry() -> void
 		if lake == null:
 			continue
 		assert_eq(lake.depth, WaterBody.Depth.DEEP, "%s a deep lake" % label)
-		assert_lt(lake.level_m, _lowest_outside_rim(doc, lake.id), "%s level below the rim" % label)
 		var stage: Vector2 = shaped.stage
+		# The derive fills a pond to its spill, so its rim is the pond's own: the lake lies in the
+		# map's low corner, below the shore the stage stands on.
+		assert_lt(lake.level_m, WaterGeometry.ground_at(doc, stage), "%s level below the shore" % label)
 		var s := doc.world_to_sample(stage).round()
 		assert_eq(
 			doc.pond_mask[doc.sample_index(int(s.x), int(s.y))], 0, "%s stage off the mask" % label

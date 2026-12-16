@@ -540,34 +540,6 @@ static func doc_rect(derive_rect: Rect2i) -> Rect2i:
 	return Rect2i(a0, b0, maxi(a1 - a0, 0), maxi(b1 - b0, 0))
 
 
-## Gives a new map's document a terrain section (switch on; NewMapBuild, on its worker): one
-## plane at the document's center height, derived in full, and the whole height array and the
-## water (none: the plane holds no water primitive) swapped for the derive's before any terrain
-## is built, with the derived record made so the load's check matches. Until card
-## terraform-p2-landforms the landform's own heights and water are not carried over (its other
-## features stay in the document as they are). Returns false without the library.
-static func seed_new_map(doc: MapDocument) -> bool:
-	if doc == null or doc.heights.is_empty() or not TerraCore.native_available():
-		return false
-	var terra := TerraDoc.new()
-	var center := (doc.samples_z() / 2) * doc.samples_x() + doc.samples_x() / 2
-	terra.add(TerraCore.PLANE, PackedFloat32Array([doc.heights[center], 0.0, 0.0]))
-	var derive := TerraCache.derive_for(terra, doc)
-	if derive == null:
-		return false
-	doc.heights = derive.doc_heights()
-	terra.derived = TerraCache.make_record(terra, doc, derive)
-	doc.terra = terra
-	swap_surfaces(doc, derive)
-	var water := water_of(derive, doc)
-	if not water.has("error"):
-		doc.water_bodies = water["bodies"]
-		doc.pond_mask = water["pond_mask"]
-		doc.water_flow = PackedByteArray()
-		doc.water_flow_size = Vector2i.ZERO
-	return true
-
-
 ## The water view that follows this session's derive (a TerraWaterView, which sets itself on attach;
 ## null to let go): every land(), settled or held, hands it the derive (_follow_water).
 func set_water_view(view: TerraWaterView) -> void:

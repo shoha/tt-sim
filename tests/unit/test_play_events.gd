@@ -70,7 +70,7 @@ func _with_scene(add: Callable) -> void:
 func _play(cells: int = MAP_CELLS, section := false) -> void:
 	var doc := MapDocument.create_flat(Vector2i(cells, cells), "grass", "gm", 5)
 	if section:
-		assert_true(TerraBridge.seed_new_map(doc), "the level has a terrain section")
+		assert_true(TerraRig.give_section(doc), "the level has a terrain section")
 	assert_eq(MapDocumentIO.write(doc, Paths.get_level_map_document_path(FOLDER)), OK)
 	var level := LevelData.new()
 	level.level_name = FOLDER

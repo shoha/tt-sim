@@ -1,11 +1,15 @@
 class_name StartingLandform
 extends RefCounted
 
-## The landform a new map opens with. A recipe is a pure function run on the
-## document right after NewMap makes it flat and before the map is shown: it writes heights,
-## carved water, a crossing and the stage (where the glade goes) as the ordinary data the
-## tools edit, through the same pure functions the tools use (WaterEdit, WaterCarve,
-## CrossingPlacement). No history entry: a new map starts clean.
+## The landform a new map opens with. A recipe is a pure function of the flat new document
+## and the seed: it returns what it draws, never writing heights or water. Its shape is a list
+## of form hints (a trough, a hill, a crown, plateaus, a cut, a lake), its water the river
+## lines it draws ("rivers": [{"line", "half_width", "depth"}], upstream first) and its
+## crossings placers (Callables run on the derived document, each returning its report line:
+## a crossing needs the water as the terrain core derives it). LandformPrims turns the hints
+## and lines into terrain primitives, derives them, and then runs the placers. The stage
+## (where the glade goes), the glade, open ground and the wood come back beside them. No
+## history entry: a new map starts clean.
 ##
 ## No sameness. A landform is a shape plus a small palette of features,
 ## and the seed draws from the palette: not every valley has a river, not every river a
@@ -13,13 +17,13 @@ extends RefCounted
 ## offset, bend) within bounds that keep the recipe recognisable, so siblings read as the
 ## same place drawn again. The recipe bodies are LandformRecipes (the Valley), LandformHilltop,
 ## LandformTerraces, LandformLakeshore and LandformGorge; this class holds the kinds, the
-## seeded frame and the shared steps every recipe composes: a height pass, outline distance
+## seeded frame and the shared steps every recipe composes: outline distance
 ## fields (a warped disc, a rounded box) and the tier inset HeightBrush.tier_goal wants, so a
-## recipe's plateau is the Sculpt tool's own terrace, a river or a pond carved through the
-## water tools' pure path, the walls put back where a river's bank reach slumped them, a
-## crossing placed (or spanned between chosen anchors) and given an id, a surface painted
-## along a line. A big or long map grows past the recipe's one place (LandformGrowth): the
-## recipes turn and widen their shapes on it, and apply() adds the extras it draws.
+## recipe's plateau is the Sculpt tool's own terrace, a line clipped to the map and wobbled, a
+## crossing placed (or spanned between chosen anchors) on the derived water and given an id, a
+## surface painted along a line. A big or long map grows past the recipe's one place
+## (LandformGrowth): the recipes turn and widen their shapes on it, and LandformPrims adds the
+## extras growth draws on the derived ground.
 ##
 ## Seeds. Every draw comes from a RandomNumberGenerator seeded from the map seed xor one
 ## constant per feature (stream()), so the frame, the
@@ -86,11 +90,12 @@ const CROSSING_DRAW_M := 3.5
 
 ## Runs the recipe for `kind` on `doc` (a flat document of the map's size) with `seed_value`.
 ## Returns {"stage": Vector2 (map XZ meters, where the glade goes), "report": String (what
-## was drawn, with any refusal in plain words)}, and optionally "glade" (a line glade for
-## NewMap.paint_starting_cover; the Valley's floor) and "clearings" (open ground for the
-## cover: LandformGrowth's meadows and tarn shores on a big or long map). FLAT and an unknown
-## kind change nothing. `biome_id` is the starting biome (the crossing's style and the dry
-## wash's surface).
+## was drawn, with any refusal in plain words), "form": [hints], "rivers": [{"line",
+## "half_width", "depth"}], "crossings": [Callable(doc) -> String]}, and optionally "glade"
+## (a line glade for NewMap.paint_starting_cover; the Valley's floor), "clearings", "open",
+## "keepout" and "wood". The document's heights and water are left as they are; only a dry
+## wash is painted into it. FLAT and an unknown kind return no form. `biome_id` is the
+## starting biome (the crossing's style and the dry wash's surface).
 static func apply(
 	doc: MapDocument,
 	kind: String,
@@ -112,7 +117,6 @@ static func apply(
 			shaped = LandformGorge.gorge(doc, seed_value, biome_id, root)
 		_:
 			return {"stage": Vector2.ZERO, "report": "flat"}
-	LandformGrowth.grow(doc, kind, seed_value, shaped, biome_id, root)
 	return shaped
 
 
@@ -175,16 +179,6 @@ static func along(points: PackedVector2Array, s: float) -> Dictionary:
 	return {"point": points[0] if not points.is_empty() else Vector2.ZERO, "dir": Vector2.RIGHT}
 
 
-## The trough profile across a valley: 1 on the floor (within `floor_half` of the axis), a
-## cosine fall to 0 at `rim` and beyond, so the rim stays at the base height.
-static func trough_shape(distance: float, floor_half: float, rim: float) -> float:
-	if distance <= floor_half:
-		return 1.0
-	if distance >= rim:
-		return 0.0
-	return 0.5 * (1.0 + cos(PI * (distance - floor_half) / maxf(rim - floor_half, 1e-6)))
-
-
 ## A rounded hill's profile: 1 at the center, a cosine fall to 0 at t = 1 (distance over
 ## radius) and beyond, with no crease at the foot.
 static func bump(t: float) -> float:
@@ -218,69 +212,6 @@ static func disc_distance(
 		var ring := radius * 0.5
 		r *= 1.0 + warp * noise.get_noise_2d(ring * cos(angle), ring * sin(angle))
 	return r - offset.length()
-
-
-## The signed distance of `p` inside a rounded rectangle (positive inside) whose center is
-## `center`, half size `half_size` (along `axis` and its normal) and corner radius `corner`.
-static func box_distance(
-	p: Vector2, center: Vector2, half_size: Vector2, corner: float, axis: Vector2
-) -> float:
-	var offset := p - center
-	var local := Vector2(offset.dot(axis), offset.dot(Vector2(-axis.y, axis.x))).abs()
-	var q := local - (half_size - Vector2(corner, corner))
-	var outside := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
-	var inner := minf(maxf(q.x, q.y), 0.0)
-	return -(outside + inner - corner)
-
-
-## The `inset` HeightBrush.tier_goal wants for a sample `distance` meters inside a
-## plateau's outline (negative outside): the Sculpt tool measures it from TIER_SOFTEN_M
-## outside its ring, so the face stands on the outline and its toe eases out past it.
-static func tier_inset(distance: float) -> float:
-	return distance + HeightBrush.TIER_SOFTEN_M
-
-
-## Writes `height_of(p: Vector2, h: float) -> float` over every sample of `doc` (p the
-## sample's map XZ, h its height now), clamped to MAX_ABS_HEIGHT_M.
-static func write_heights(doc: MapDocument, height_of: Callable) -> void:
-	var limit := MapDocument.MAX_ABS_HEIGHT_M
-	var heights := doc.heights
-	# The grid read once, not per sample (sample_to_world and sample_index, same arithmetic):
-	# the accessors were most of a big map's recipe.
-	var sx := doc.samples_x()
-	var step := doc.sample_step()
-	var origin := doc.extent_m() * 0.5
-	for z in doc.samples_z():
-		for x in sx:
-			var i := z * sx + x
-			var h: float = height_of.call(Vector2(x, z) * step - origin, heights[i])
-			heights[i] = clampf(h, -limit, limit)
-	doc.heights = heights
-
-
-## Puts back the ground of `shape` (heights per sample, the landform before its water was
-## carved) wherever the carve lowered it more than `keep` meters from polyline `line` (the
-## water's course): a river's bank reach (WaterCarve.BANK_REACH_M) cuts a slope through any
-## high ground beside it, which is right for a stroke across a hillside and wrong for a
-## stream along the foot of a ravine's wall. Only ever raises, never above `shape`, and
-## never within the channel and its bank, so the water model stands as planned.
-static func restore_outside(
-	doc: MapDocument, shape: PackedFloat32Array, line: PackedVector2Array, keep: float
-) -> void:
-	if shape.size() != doc.sample_count() or line.size() < 2:
-		return
-	var heights := doc.heights
-	var sx := doc.samples_x()
-	var step := doc.sample_step()
-	var origin := doc.extent_m() * 0.5
-	for z in doc.samples_z():
-		for x in sx:
-			var i := z * sx + x
-			if heights[i] >= shape[i]:
-				continue
-			if nearest_on(line, Vector2(x, z) * step - origin).x > keep:
-				heights[i] = shape[i]
-	doc.heights = heights
 
 
 ## True when `p` lies on the map at least `margin` meters inside its edge.
@@ -344,30 +275,22 @@ static func wobbled(
 	return out
 
 
-## A river of depth class `depth` along `line` (map XZ, upstream first) with one half-width,
-## planned, carved into the heights and added to the document's bodies as the Water tool
-## does (WaterEdit.plan_river, WaterCarve.river_goals, WaterEditor.lower, with_bodies). The
-## dressing is not refreshed here (once per recipe, at the end). Returns the reaches made,
-## empty when nothing could be planned.
-static func carve_river(
-	doc: MapDocument,
-	line: PackedVector2Array,
-	half_width: float,
-	depth: WaterBody.Depth,
-	speed: float = WaterBody.DEFAULT_SPEED
-) -> Array[WaterBody]:
+## A river a recipe draws: `line` (map XZ, upstream first) with one half-width and a depth
+## class, as LandformPrims makes it a river primitive. The derive cuts its bed and solves its
+## levels and falls; nothing is planned or carved here.
+static func river(
+	line: PackedVector2Array, half_width: float, depth: WaterBody.Depth
+) -> Dictionary:
+	return {"line": line, "half_width": half_width, "depth": depth}
+
+
+## `line` resampled every WaterEdit.RESAMPLE_M of arc, both ends kept: the spacing of a river's
+## course, which a recipe's crossing search walks two points either side of a candidate.
+static func fine(line: PackedVector2Array) -> PackedVector2Array:
 	var widths := PackedFloat32Array()
 	widths.resize(line.size())
-	widths.fill(half_width)
-	# Unconditioned: the recipes draw their own lines and their digests are frozen;
-	# conditioning the generated streams would change every landform's look.
-	var bodies := WaterEdit.plan_river(doc, line, widths, depth, speed, false)
-	if bodies.is_empty():
-		return bodies
-	var before := doc.heights.duplicate()
-	_water_editor().lower(doc, WaterCarve.river_goals(doc, bodies, before))
-	doc.water_bodies = WaterEdit.with_bodies(doc, bodies)
-	return bodies
+	widths.fill(1.0)
+	return WaterEdit.resample(line, widths)[0]
 
 
 ## A crossing of `kind` drawn across the water at `at` (a point on the water's centerline
@@ -391,52 +314,6 @@ static func place_crossing(
 		return {"crossing": null, "refusal": StringName(problem)}
 	doc.crossings.append(crossing)
 	return placed
-
-
-## A pond of depth class `depth` over every sample where `contains.call(p: Vector2) -> bool`
-## (map XZ), carved into the heights and added to the document's bodies as the Water tool's
-## pond stroke does (the mask, WaterGeometry.pond_rim_level: the lowest rim ground less the
-## freeboard, WaterCarve.pond_goals, WaterEditor.lower). The heights must be final around the
-## pond first: the level is read from the rim as it is. Returns the body, or null when no
-## sample is inside or the document has no room for it.
-static func carve_pond(doc: MapDocument, contains: Callable, depth: WaterBody.Depth) -> WaterBody:
-	var id := doc.next_water_id()
-	if id < 1 or id > WaterBody.MAX_ID:
-		return null
-	var count := doc.sample_count()
-	var mask := doc.pond_mask
-	if mask.size() != count:
-		mask = PackedByteArray()
-		mask.resize(count)
-	var marked := 0
-	var sx := doc.samples_x()
-	var step := doc.sample_step()
-	var origin := doc.extent_m() * 0.5
-	for z in doc.samples_z():
-		for x in sx:
-			var i := z * sx + x
-			if mask[i] == 0 and contains.call(Vector2(x, z) * step - origin):
-				mask[i] = id
-				marked += 1
-	if marked == 0:
-		return null
-	doc.pond_mask = mask
-	var level := WaterGeometry.pond_rim_level(doc, id)
-	if is_nan(level):
-		return null
-	var body := WaterBody.pond(id, depth, level)
-	var bodies: Array[WaterBody] = []
-	bodies.assign(doc.water_bodies)
-	bodies.append(body)
-	doc.water_bodies = bodies
-	_water_editor().lower(doc, WaterCarve.pond_goals(doc, body, doc.heights))
-	return body
-
-
-## WaterEditor's script, loaded by path: naming it would put the authoring code on the start-up
-## graph.
-static func _water_editor() -> Variant:
-	return load("res://scenes/states/authoring/water_editor.gd")
 
 
 ## A crossing of `kind` standing on two chosen anchors `a` and `b` (map XZ, dry ground)
@@ -507,7 +384,7 @@ static func straightest(course: PackedVector2Array, candidates: PackedInt32Array
 
 ## straightest() among the `candidates` of `course` that lie under water in `doc`
 ## (WaterGeometry.is_wet_at, the test CrossingPlacement walks a crossing's line with), so a
-## crossing is never drawn where the carve left the course dry (the crossing would refuse
+## crossing is never drawn where the derived water left the course dry (the crossing would refuse
 ## `no_water`). -1 when no candidate is wet.
 static func straightest_wet(
 	doc: MapDocument, course: PackedVector2Array, candidates: PackedInt32Array

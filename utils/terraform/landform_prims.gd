@@ -1,17 +1,19 @@
 class_name LandformPrims
 extends RefCounted
-## The starting landforms as terrain primitives (card terraform-p2-landforms; switch on): a new
-## map opens with a terrain section an author edits like any other, not a baked height array.
+## The starting landforms as terrain primitives: a new map opens with a terrain section an
+## author edits like any other, not a baked height array.
 ##
-## The draws stay the recipes'. apply() runs StartingLandform.apply on the flat document first,
-## so every seeded draw (the frame, each feature's chance, the river's wobble, the extras) is the
-## one the switch-off map makes, from the same streams and chance constants, and the surfaces it
-## paints (a wash, meadows) stay as they are. Each recipe also returns its shape as "form" hints
-## (the trough, the hill, the plateaus, the cut, the lake; LandformGrowth's knolls and tarns),
-## and its water as the bodies it carved. This class turns those into primitives, derives them in
-## full and writes the derived ground and water over the recipe's (TerraBridge's whole swap, as
-## seed_new_map does), then places the recipe's crossings again on the derived water
-## (StartingLandform.place_crossing and span_crossing: CrossingPlacement's rules).
+## The draws are the recipes'. apply() runs StartingLandform.apply on the flat document, which
+## writes nothing into its heights or water: each recipe returns its shape as "form" hints (the
+## trough, the hill, the plateaus, the cut, the lake), the river lines it draws ("rivers") and
+## its crossings as placers ("crossings"). This class turns the hints and lines into
+## primitives and derives them in full. On a map with room (LandformGrowth.room) that derive is
+## written into the document and LandformGrowth.grow places its extras on it, adding their
+## hints (knolls, tarns); then everything derives once more. The derived ground, surfaces and
+## water are written over the document (TerraBridge's whole swap), and the recipe's placers set
+## its crossings on the derived water (StartingLandform.place_crossing and span_crossing:
+## CrossingPlacement's rules). shape() does the same for a document whose hints and lines are
+## given directly (the biome designer's proving ground).
 ##
 ## The primitives per landform:
 ## - Flat: a plane.
@@ -59,10 +61,6 @@ const ISLET_POINTS := 16
 ## body it joins (a lake's shore, the river a tributary meets), when it is this far inside.
 const RIVER_REACH_M := 1.0
 const RIVER_END_INSIDE_M := 2.0
-## A crossing the derived water refuses at the recipe's place is tried again at the nearest
-## river points within CROSSING_SEARCH_M, up to CROSSING_TRIES of them.
-const CROSSING_SEARCH_M := 6.0
-const CROSSING_TRIES := 8
 ## Paint dabs along a wash: spacing as a share of the half width.
 const WASH_STEP_SHARE := 0.5
 ## A wash coat: its soft edge past the half width (StartingLandform.paint_line's), and the exposure
@@ -76,10 +74,11 @@ const SHAPE_FEATURES: Array[String] = [
 
 
 ## Shapes `doc` (a flat new-map document) as landform `kind` with `seed_value` on primitives:
-## StartingLandform.apply's result (the stage, the report, the glade, clearings and wood), its
-## report ending in a "primitives:" line naming what was made, and "made" (the feature names,
-## made_features()). The document gets a terrain section, derived heights and water and the
-## crossings placed again. Returns {} (the document as the recipe left it) without the library.
+## StartingLandform.apply's result (the stage, the report, the glade, clearings and wood, with
+## LandformGrowth's extras on a map with room), its report ending in the crossings' lines and a
+## "primitives:" line naming what was made, and "made" (the feature names, made_features()).
+## The document gets a terrain section, derived heights, surfaces and water, and the recipe's
+## crossings. Returns {} (the document left flat) without the library.
 static func apply(
 	kind: String,
 	doc: MapDocument,
@@ -89,41 +88,107 @@ static func apply(
 ) -> Dictionary:
 	if doc == null or doc.heights.is_empty() or not TerraCore.native_available():
 		return {}
-	var base := doc.heights[(doc.samples_z() / 2) * doc.samples_x() + doc.samples_x() / 2]
+	var base := _base(doc)
 	var shaped := StartingLandform.apply(doc, kind, seed_value, biome_id, root)
-	var crossings: Array = doc.crossings.duplicate()
 	var terra := TerraDoc.new()
 	var made := PackedStringArray()
 	terra.add(TerraCore.PLANE, PackedFloat32Array([base, 0.0, 0.0]))
-	for hint: Dictionary in shaped.get("form", []):
+	var form: Array = shaped.get("form", [])
+	for hint: Dictionary in form:
 		_add_form(terra, doc, hint, base, made)
-	_add_water(terra, doc, made)
-	var derive := TerraCache.derive_for(terra, doc)
-	if derive == null:
-		return shaped
-	doc.heights = derive.doc_heights()
-	terra.derived = TerraCache.make_record(terra, doc, derive)
-	doc.terra = terra
-	TerraBridge.swap_surfaces(doc, derive)
-	var water := TerraBridge.water_of(derive, doc)
-	if not water.has("error"):
-		doc.water_bodies = water["bodies"]
-		doc.pond_mask = water["pond_mask"]
-		doc.water_flow = PackedByteArray()
-		doc.water_flow_size = Vector2i.ZERO
-	doc.crossings = []
-	for crossing: Crossing in crossings:
-		made.append(_place_again(doc, crossing))
+	_add_water(terra, doc, shaped.get("rivers", []), made)
+	if LandformGrowth.room(doc) > 0.0:
+		# The extras stand on the recipe's derived ground and keep clear of its water.
+		var first := TerraCache.derive_for(terra, doc)
+		if first == null:
+			return {}
+		doc.heights = first.doc_heights()
+		_write_water(doc, first)
+		var known := form.size()
+		shaped["form"] = form
+		LandformGrowth.grow(doc, kind, seed_value, shaped, biome_id, root)
+		for k in range(known, form.size()):
+			_add_form(terra, doc, form[k], base, made)
+	if not _derive_into(doc, terra):
+		return {}
+	var lines := PackedStringArray([String(shaped.get("report", "flat"))])
+	for place: Callable in shaped.get("crossings", []):
+		# A crossing that stands is named by its kind; a refusal by its line's first word.
+		var count := doc.crossings.size()
+		var line := String(place.call(doc))
+		lines.append(line)
+		if doc.crossings.size() > count:
+			made.append(Crossing.KIND_NAMES[doc.crossings[-1].kind])
+		else:
+			made.append(line.get_slice(" ", 0).trim_suffix(":") + " refused")
 	doc.water_dressing = WaterDressing.refresh(doc)
 	shaped["made"] = made
-	var line := "primitives: %d (%s)" % [terra.prims.size(), ", ".join(made)]
-	shaped["report"] = "; ".join(PackedStringArray([String(shaped.get("report", "flat")), line]))
+	lines.append("primitives: %d (%s)" % [terra.prims.size(), ", ".join(made)])
+	shaped["report"] = "; ".join(lines)
 	if not shaped.has("stage"):
 		shaped["stage"] = Vector2.ZERO
 	return shaped
 
 
-## The shape features a switch-off report names, in the vocabulary made_features() uses:
+## Gives `doc` a terrain section from the plane at its center height, the form hints `form`
+## (apply()'s vocabulary) and the river lines `rivers` (StartingLandform.river's), derived in
+## full and written over its heights, surfaces and water; extra primitives already built ride
+## in `extra` ([{"kind", "data"}]) after them. The made feature names, or ["error"] without the
+## library (the document is left as it was).
+static func shape(
+	doc: MapDocument, form: Array, rivers: Array, extra: Array = []
+) -> PackedStringArray:
+	if doc == null or doc.heights.is_empty() or not TerraCore.native_available():
+		return PackedStringArray(["error"])
+	var base := _base(doc)
+	var terra := TerraDoc.new()
+	var made := PackedStringArray()
+	terra.add(TerraCore.PLANE, PackedFloat32Array([base, 0.0, 0.0]))
+	for hint: Dictionary in form:
+		_add_form(terra, doc, hint, base, made)
+	_add_water(terra, doc, rivers, made)
+	for prim: Dictionary in extra:
+		terra.add(int(prim.kind), prim.data)
+	if not _derive_into(doc, terra):
+		return PackedStringArray(["error"])
+	doc.water_dressing = WaterDressing.refresh(doc)
+	return made
+
+
+## The height at the document's center sample: the plane every landform stands on.
+static func _base(doc: MapDocument) -> float:
+	return doc.heights[(doc.samples_z() / 2) * doc.samples_x() + doc.samples_x() / 2]
+
+
+## Derives `terra` on `doc` in full and writes the derive over the document: heights, the
+## derived record, the section, surfaces and water (TerraBridge's whole swap). False when the
+## derive could not be made.
+static func _derive_into(doc: MapDocument, terra: TerraDoc) -> bool:
+	var derive := TerraCache.derive_for(terra, doc)
+	if derive == null:
+		return false
+	doc.heights = derive.doc_heights()
+	terra.derived = TerraCache.make_record(terra, doc, derive)
+	doc.terra = terra
+	TerraBridge.swap_surfaces(doc, derive)
+	_write_water(doc, derive)
+	doc.crossings = []
+	return true
+
+
+## The derive's water as the document's bodies and pond mask (left as they are when the
+## conversion is refused).
+static func _write_water(doc: MapDocument, derive: TerraDeriveFace) -> void:
+	var water := TerraBridge.water_of(derive, doc)
+	if water.has("error"):
+		return
+	doc.water_bodies = water["bodies"]
+	doc.pond_mask = water["pond_mask"]
+	doc.water_flow = PackedByteArray()
+	doc.water_flow_size = Vector2i.ZERO
+
+
+## The shape features a recipe's report names, in the vocabulary made_features() uses:
 ## "bluff", "crown", "ledge", "second hill", "islet", "knoll", "tarn", "wash". Water and
 ## crossings are compared on the documents.
 static func report_features(report: String) -> PackedStringArray:
@@ -354,9 +419,8 @@ static func _lake(
 		_hill(terra, islet_at, islet_radius, shore + float(hint.islet_height) - ground)
 		outline = _round_islet(outline, at, islet_at, islet_radius * 0.6)
 		made.append("islet")
-	if hint.carved:
-		_pond(terra, doc, outline, WaterBody.DEPTH_M[WaterBody.Depth.DEEP])
-		made.append("lake")
+	_pond(terra, doc, outline, WaterBody.DEPTH_M[WaterBody.Depth.DEEP])
+	made.append("lake")
 
 
 ## `outline` (a closed loop about `center`) with a ring of `ring` about `islet` cut out of it by
@@ -436,32 +500,21 @@ static func _wash(terra: TerraDoc, _doc: MapDocument, hint: Dictionary) -> bool:
 	return true
 
 
-## The recipe's carved water as primitives: each run of joined river reaches one river (its
-## widest half width, its depth class), each recipe pond is already a hint (the lake, a tarn).
-static func _add_water(terra: TerraDoc, doc: MapDocument, made: PackedStringArray) -> void:
-	var chains: Array = []
-	for body: WaterBody in doc.water_bodies:
-		if not body.is_river() or body.points.size() < 2:
+## The recipe's river lines (StartingLandform.river's) as river primitives, upstream first, each
+## of its half width and depth class; a line ending inside the map is carried RIVER_REACH_M on
+## into the body it joins. Each recipe pond is a form hint (the lake, a tarn).
+static func _add_water(
+	terra: TerraDoc, doc: MapDocument, rivers: Array, made: PackedStringArray
+) -> void:
+	for river: Dictionary in rivers:
+		var points: PackedVector2Array = PackedVector2Array(river.line)
+		if points.size() < 2:
 			continue
-		var last: Array = chains[-1] if not chains.is_empty() else []
-		if not last.is_empty() and last[-1].points[-1].distance_to(body.points[0]) < 0.05:
-			last.append(body)
-		else:
-			chains.append([body])
-	for chain: Array in chains:
-		var points := PackedVector2Array()
-		var half_width := 0.0
-		for body: WaterBody in chain:
-			for i in body.points.size():
-				if not points.is_empty() and i == 0:
-					continue
-				points.append(body.points[i])
-			for w in body.half_widths:
-				half_width = maxf(half_width, w)
 		var end := points[-1]
 		if StartingLandform.inside(doc, end, RIVER_END_INSIDE_M):
 			points.append(end + (end - points[-2]).normalized() * RIVER_REACH_M)
-		var data := PackedFloat32Array([half_width * 2.0, chain[0].depth_m()])
+		var depth: WaterBody.Depth = river.depth
+		var data := PackedFloat32Array([float(river.half_width) * 2.0, WaterBody.DEPTH_M[depth]])
 		for p in points:
 			data.append_array([p.x, p.y])
 		terra.add(TerraCore.RIVER, data)
@@ -489,36 +542,3 @@ static func _segments(
 			{"a": a, "b": b, "dir": at.dir, "along": clampf((mid - s0) / maxf(s1 - s0, 1e-3), 0.0, 1.0)}
 		)
 	return out
-
-
-## Places a crossing the recipe made again on the derived water: an arch on its anchors
-## (span_crossing), any other across the water at its middle (place_crossing), then at the
-## nearest river points when that is refused. The made line: the kind's name, or "<kind>
-## refused".
-static func _place_again(doc: MapDocument, crossing: Crossing) -> String:
-	var name: String = Crossing.KIND_NAMES[crossing.kind]
-	if crossing.kind == Crossing.Kind.ARCH:
-		var spanned := StartingLandform.span_crossing(
-			doc, crossing.start, crossing.end, crossing.kind, crossing.style
-		)
-		return name if spanned.crossing != null else name + " refused"
-	var mid := (crossing.start + crossing.end) * 0.5
-	var u := (crossing.end - crossing.start).normalized()
-	var dir := Vector2(u.y, -u.x)
-	var tries: Array = [[mid, dir]]
-	var near: Array = []
-	for body: WaterBody in doc.water_bodies:
-		if not body.is_river():
-			continue
-		for i in range(1, body.points.size() - 1):
-			if body.points[i].distance_to(mid) <= CROSSING_SEARCH_M:
-				near.append([body.points[i], (body.points[i + 1] - body.points[i - 1]).normalized()])
-	near.sort_custom(
-		func(a: Array, b: Array) -> bool: return a[0].distance_to(mid) < b[0].distance_to(mid)
-	)
-	tries.append_array(near.slice(0, CROSSING_TRIES))
-	for t: Array in tries:
-		var placed := StartingLandform.place_crossing(doc, t[0], t[1], crossing.kind, crossing.style)
-		if placed.crossing != null:
-			return name
-	return name + " refused"

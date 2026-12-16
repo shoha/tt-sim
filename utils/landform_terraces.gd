@@ -83,25 +83,6 @@ static func terraces(doc: MapDocument, seed_value: int, biome_id: String) -> Dic
 	var steps := (2 if wants_three else 1) + (1 if _wants_extra_step(doc, seed_value) else 0)
 	var plateaus := plateaus_of(frame, steps, half, draws, span)
 	var noise := StartingLandform.warp_noise(draws, WOBBLE_WAVE_M)
-	StartingLandform.write_heights(
-		doc,
-		func(p: Vector2, h: float) -> float:
-			var wobble := WOBBLE_M * noise.get_noise_2d(p.x, p.y)
-			var height := h
-			# Lowest raised plateau first: each higher one starts from the one below.
-			for k in range(plateaus.size() - 1, -1, -1):
-				var plateau: Dictionary = plateaus[k]
-				var distance := (
-					StartingLandform.box_distance(
-						p, plateau.center, plateau.half_size, plateau.corner, dir
-					)
-					+ wobble
-				)
-				height = HeightBrush.tier_goal(
-					height, float(plateau.level) * tier, StartingLandform.tier_inset(distance)
-				)
-			return height
-	)
 	var stage := terraces_stage(frame, plateaus, half, river_v if wants_river else NAN, stage_v)
 	var report := PackedStringArray(
 		[
@@ -111,6 +92,8 @@ static func terraces(doc: MapDocument, seed_value: int, biome_id: String) -> Dic
 			)
 		]
 	)
+	var rivers: Array = []
+	var crossings: Array = []
 	if wants_river:
 		var jog_from := 2 if LandformGrowth.is_wide(doc) or LandformGrowth.is_long(doc) else 3
 		var line := StartingLandform.map_line(
@@ -125,23 +108,19 @@ static func terraces(doc: MapDocument, seed_value: int, biome_id: String) -> Dic
 			RIVER_WOBBLE_M,
 			StartingLandform.stream(seed_value, StartingLandform.STREAM_RIVER)
 		)
-		var river := StartingLandform.carve_river(
-			doc, course, RIVER_HALF_WIDTH_M, WaterBody.Depth.WAIST
-		)
-		if river.is_empty():
-			report.append("river: nothing could be planned")
-		else:
-			report.append(
-				"river: %d reaches, %d falls" % [river.size(), WaterFalls.falls(doc).size()]
+		course = StartingLandform.fine(course)
+		rivers.append(StartingLandform.river(course, RIVER_HALF_WIDTH_M, WaterBody.Depth.WAIST))
+		report.append("river: %d points" % course.size())
+		if wants_bridge:
+			var top: Dictionary = plateaus[0]
+			crossings.append(
+				func(derived: MapDocument) -> String:
+					return _bridge(derived, course, top, dir, biome_id)
 			)
-			if wants_bridge:
-				report.append(_bridge(doc, river, plateaus[0], dir, biome_id))
-		if not doc.water_bodies.is_empty():
-			doc.water_dressing = WaterDressing.refresh(doc)
 	else:
 		report.append("dry")
 	report.append("stage (%.1f, %.1f)" % [stage.x, stage.y])
-	# The shape for the primitives path (LandformPrims, switch on): read, never drawn again.
+	# The shape, as LandformPrims makes it primitives.
 	var form: Array = [
 		{
 			"type": "plateaus",
@@ -152,7 +131,13 @@ static func terraces(doc: MapDocument, seed_value: int, biome_id: String) -> Dic
 			"wobble": WOBBLE_M,
 		}
 	]
-	return {"stage": stage, "report": "; ".join(report), "form": form}
+	return {
+		"stage": stage,
+		"report": "; ".join(report),
+		"form": form,
+		"rivers": rivers,
+		"crossings": crossings,
+	}
 
 
 ## The river's line down the terraces, `river_v` across the heading of `frame`, reaching far
@@ -294,13 +279,12 @@ static func terraces_stage(
 	return stage
 
 
-## A plank bridge where the river runs straightest over water (StartingLandform.straightest_wet)
-## on the top terrace (`top`), BRIDGE_BACK_M
+## A plank bridge on `doc` (the derived document) where the river's `course` runs straightest
+## over water (StartingLandform.straightest_wet) on the top terrace (`top`), BRIDGE_BACK_M
 ## uphill of its edge and BRIDGE_EDGE_M inside the map. The report line, naming a refusal.
 static func _bridge(
-	doc: MapDocument, river: Array[WaterBody], top: Dictionary, dir: Vector2, biome_id: String
+	doc: MapDocument, course: PackedVector2Array, top: Dictionary, dir: Vector2, biome_id: String
 ) -> String:
-	var course: PackedVector2Array = WaterCarve.joined_course(river).points
 	var candidates := PackedInt32Array()
 	var limit: float = top.edge - BRIDGE_BACK_M
 	for i in range(2, course.size() - 2):

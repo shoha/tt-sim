@@ -20,7 +20,11 @@ extends RefCounted
 ##
 ## build() returns the MapDocument; layout() names every region in world meters for the designer's
 ## overlays and camera. Pure document work like NewMap.create (a worker thread may build it).
-## Map and model: docs/systems/biome_designer.md.
+## The ground is a terrain section like every new map's (LandformPrims.shape): the dome and the
+## ridge are exact profiles no primitive draws, so they ride as sculpt rasters (kind 9: height
+## deltas per derive sample, at most a 64-sample tile each); the path is a paint coat and the
+## channel a river primitive. Without the core's library the map stays flat and dry (New map is
+## refused then). Map and model: docs/systems/biome_designer.md.
 
 const SIZE_FT := 150
 const SEED := 1234
@@ -30,7 +34,6 @@ const FALLBACK_PATH := "dirt_road_packed"
 const DOME_FOOT_DEG := 60.0
 const RIDGE_HEIGHT_M := 3.4
 const PATH_WIDTH_M := 2.4
-const PATH_SOFT_M := 0.6
 const RIVER_HALF_WIDTH_M := 1.4
 const DENSITY_ZONES: Array[int] = [255, 128, 51]
 ## Region sizes and places as shares of the map's half extent.
@@ -44,6 +47,11 @@ const PATH_WOBBLE_M := 0.8
 const RIVER_Z := 0.64
 const MEADOW_Z := Vector2(0.2, 0.48)
 const MEADOW_X := Vector2(-0.95, -0.02)
+## LandformPrims, loaded by path (its core classes stay off the start-up script graph).
+const LANDFORM_PRIMS := "res://utils/terraform/landform_prims.gd"
+## The folded sculpt raster's kind id (TerraCore.SCULPT) and its largest edge in samples.
+const SCULPT_KIND := 9
+const RASTER_EDGE := 64
 
 
 ## The proving ground for the palette biome `biome_id` (its ground and path surfaces, painted
@@ -63,14 +71,26 @@ static func build(biome_id: String, options: Dictionary = {}) -> MapDocument:
 	if doc == null:
 		return null
 	var regions := layout(doc)
-	_shape(doc, regions)
-	_water(doc, regions)
-	_paint_biome(doc, biome_id, regions)
 	var paths: Array = biome.get("path_surfaces", [])
 	var path_surface := String(paths[0]) if not paths.is_empty() else FALLBACK_PATH
-	StartingLandform.paint_line(
-		doc, path_surface, regions["path"]["line"], PATH_WIDTH_M, PATH_SOFT_M
-	)
+	var form: Array = [
+		{
+			"type": "wash",
+			"line": regions["path"]["line"],
+			"width": PATH_WIDTH_M,
+			"surface": path_surface,
+		}
+	]
+	var river: Dictionary = regions["river"]
+	var rivers: Array = []
+	var course := StartingLandform.map_line(doc, river["line"], 1.0, 1.0)
+	if course.size() >= 2:
+		rivers.append(
+			StartingLandform.river(course, float(river["half_width"]), WaterBody.Depth.WAIST)
+		)
+	var prims: GDScript = load(LANDFORM_PRIMS)
+	prims.call("shape", doc, form, rivers, _rasters(doc, regions))
+	_paint_biome(doc, biome_id, regions)
 	return doc
 
 
@@ -139,38 +159,70 @@ static func dome_slope_deg(r: float, radius: float) -> float:
 	return DOME_FOOT_DEG * clampf(r / radius, 0.0, 1.0) if r < radius else 0.0
 
 
-static func _shape(doc: MapDocument, regions: Dictionary) -> void:
+## The dome and the ridge as sculpt rasters on the derive grid of `doc` (2 (n - 1) + 1 samples per
+## axis of the document's n, corner-aligned and centered): [{"kind", "data"}], one per tile of at
+## most RASTER_EDGE samples over each region's box.
+static func _rasters(doc: MapDocument, regions: Dictionary) -> Array:
 	var dome: Dictionary = regions["dome"]
 	var ridge: Dictionary = regions["ridge"]
 	var line: PackedVector2Array = ridge["line"]
-	var k := deg_to_rad(DOME_FOOT_DEG) / float(dome["radius"])
+	var dome_at: Vector2 = dome["center"]
+	var dome_r: float = dome["radius"]
+	var k := deg_to_rad(DOME_FOOT_DEG) / dome_r
 	var half_width: float = ridge["half_width"]
 	var length := line[0].distance_to(line[1])
-	StartingLandform.write_heights(
-		doc,
-		func(p: Vector2, h: float) -> float:
-			var r := p.distance_to(dome["center"])
-			var lift := 0.0
-			if r < float(dome["radius"]):
-				lift += (log(cos(k * float(dome["radius"]))) * -1.0 + log(cos(k * r))) / k
-			# The ridge: cos squared across, a smoothstep along so its ends run out.
-			var across := absf(p.x - line[0].x)
-			var along := (p.y - line[0].y) / length
-			if across < half_width and along > -0.1 and along < 1.1:
-				var section := pow(cos(PI * 0.5 * across / half_width), 2.0)
-				var ends := smoothstep(-0.1, 0.15, along) * (1.0 - smoothstep(0.85, 1.1, along))
-				lift += float(ridge["height"]) * section * ends
-			return h + lift
+	var dome_lift := func(p: Vector2) -> float:
+		var r := p.distance_to(dome_at)
+		if r >= dome_r:
+			return 0.0
+		return (log(cos(k * r)) - log(cos(k * dome_r))) / k
+	# The ridge: cos squared across, a smoothstep along so its ends run out.
+	var ridge_lift := func(p: Vector2) -> float:
+		var across := absf(p.x - line[0].x)
+		var along := (p.y - line[0].y) / length
+		if across >= half_width or along <= -0.1 or along >= 1.1:
+			return 0.0
+		var section := pow(cos(PI * 0.5 * across / half_width), 2.0)
+		var ends := smoothstep(-0.1, 0.15, along) * (1.0 - smoothstep(0.85, 1.1, along))
+		return float(ridge["height"]) * section * ends
+	var ridge_box := Rect2(
+		Vector2(line[0].x - half_width, line[0].y - 0.1 * length),
+		Vector2(2.0 * half_width, 1.2 * length)
 	)
+	var dome_box := Rect2(dome_at - Vector2.ONE * dome_r, Vector2.ONE * dome_r * 2.0)
+	var out: Array = _tiles(doc, dome_box, dome_lift)
+	out.append_array(_tiles(doc, ridge_box, ridge_lift))
+	return out
 
 
-static func _water(doc: MapDocument, regions: Dictionary) -> void:
-	var river: Dictionary = regions["river"]
-	var course := StartingLandform.map_line(doc, river["line"], 1.0, 1.0)
-	if course.size() >= 2:
-		StartingLandform.carve_river(doc, course, float(river["half_width"]), WaterBody.Depth.WAIST)
-	if not doc.water_bodies.is_empty():
-		doc.water_dressing = WaterDressing.refresh(doc)
+## Sculpt rasters of `lift(p) -> float` (meters over the plane) over the derive samples inside
+## `box` (map XZ), one per tile of at most RASTER_EDGE samples, skipping tiles that lift nothing.
+static func _tiles(doc: MapDocument, box: Rect2, lift: Callable) -> Array:
+	var size := Vector2i(2 * (doc.samples_x() - 1) + 1, 2 * (doc.samples_z() - 1) + 1)
+	var origin := -doc.extent_m() * 0.5
+	var step := doc.extent_m() / Vector2(size - Vector2i.ONE)
+	var from := ((box.position - origin) / step).floor()
+	var to := ((box.end - origin) / step).ceil()
+	var i0 := clampi(int(from.x), 0, size.x - 1)
+	var j0 := clampi(int(from.y), 0, size.y - 1)
+	var i1 := clampi(int(to.x), 0, size.x - 1)
+	var j1 := clampi(int(to.y), 0, size.y - 1)
+	var out: Array = []
+	for tj in range(j0, j1 + 1, RASTER_EDGE):
+		for ti in range(i0, i1 + 1, RASTER_EDGE):
+			var nx := mini(RASTER_EDGE, i1 + 1 - ti)
+			var nz := mini(RASTER_EDGE, j1 + 1 - tj)
+			var at := origin + Vector2(ti, tj) * step
+			var data := PackedFloat32Array([at.x, at.y, step.x, step.y, nx, nz, 1])
+			var any := false
+			for j in nz:
+				for i in nx:
+					var h: float = lift.call(origin + Vector2(ti + i, tj + j) * step)
+					any = any or h != 0.0
+					data.append(h)
+			if any:
+				out.append({"kind": SCULPT_KIND, "data": data})
+	return out
 
 
 static func _paint_biome(doc: MapDocument, biome_id: String, regions: Dictionary) -> void:

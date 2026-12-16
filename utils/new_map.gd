@@ -108,13 +108,13 @@ static func is_big(width_ft: int, depth_ft: int = 0) -> bool:
 ## A new map `size_ft` feet wide (X) and `depth_ft` deep (Z; 0 or less: square). With a
 ## starting biome (a palette biome id), the base surface is that biome's ground surface and
 ## the starting cover is painted into its masks; with BARE_BIOME (or a biome the palette
-## lacks) it is BARE_SURFACE and unpainted. With a `landform` other than
-## StartingLandform.FLAT the recipe shapes the document first (heights, carved water, a
-## crossing, from the seed) and the glade is centered on its stage. The thin cover and the edge
-## band are then greened (LandformPlacement.paint_sparse). With `prims` (the terraforming
-## switch on: LandformPrims' script, any landform, Flat included) the recipe's shape becomes a
-## terrain section and the heights and water are its derive's (LandformPrims.apply), before the
-## cover is painted. The scatter rows are left empty:
+## lacks) it is BARE_SURFACE and unpainted. With `prims` (LandformPrims' script, any
+## landform, Flat included), or with a `landform` other than StartingLandform.FLAT while the
+## core's library is built (NewMapBuild.landform_prims), the recipe's shape becomes a terrain
+## section and the heights, water and crossings are its derive's (LandformPrims.apply), and
+## the glade is centered on its stage. Without the library a landform is not drawn (New map is
+## refused then). The thin cover and the edge band are then greened
+## (LandformPlacement.paint_sparse). The scatter rows are left empty:
 ## they are generated from the masks once the map is shown. A size size_error() refuses gives
 ## null, with the error pushed.
 static func create(
@@ -141,14 +141,12 @@ static func create(
 	var glade := {}
 	var clearings: Array = []
 	var wood := {}
-	if prims != null or landform != StartingLandform.FLAT:
-		# Switch on, `prims` is LandformPrims (NewMapBuild loads it by path): the same recipe,
-		# then its shape as terrain primitives, derived before the cover is painted.
-		var shaped: Dictionary = (
-			prims.call("apply", landform, doc, seed_value, biome_id, root)
-			if prims != null
-			else StartingLandform.apply(doc, landform, seed_value, biome_id, root)
-		)
+	if prims == null and landform != StartingLandform.FLAT:
+		prims = NewMapBuild.landform_prims()
+	if prims != null:
+		# `prims` is LandformPrims (loaded by path): the recipe's shape as terrain primitives,
+		# derived before the cover is painted.
+		var shaped: Dictionary = prims.call("apply", landform, doc, seed_value, biome_id, root)
 		stage = shaped.get("stage", Vector2.ZERO)
 		glade = shaped.get("glade", {})
 		clearings = shaped.get("clearings", [])

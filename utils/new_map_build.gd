@@ -16,9 +16,8 @@ extends RefCounted
 ## headless dummy renderer (GlbUtils.threaded_loads_safe false) the build stays on the
 ## calling thread, as every other threaded load does there; the document is the same.
 
-## The terraforming core's scripts, by path (MapSourceLoader.TERRA_CORE and TERRA_BRIDGE).
+## The terraforming core's scripts, by path (MapSourceLoader.TERRA_CORE).
 const TERRA_CORE := "res://utils/terraform/terra_core.gd"
-const TERRA_BRIDGE := "res://utils/terraform/terra_bridge.gd"
 const LANDFORM_PRIMS := "res://utils/terraform/landform_prims.gd"
 
 var _task: int = -1
@@ -38,15 +37,15 @@ static func start(
 		seeded["seed"] = NewMap.random_seed()
 	PaletteLibrary.get_palette(root)
 	var out := build._out
-	var bridge := NewMapBuild._terra_bridge()
-	if bridge != null:
-		# The landform on primitives, loaded here, not on the worker.
-		seeded["prims"] = load(LANDFORM_PRIMS)
+	# The landform on primitives, loaded here, not on the worker.
+	var prims := NewMapBuild.landform_prims()
+	if prims != null:
+		seeded["prims"] = prims
 	if not threaded:
-		out["doc"] = NewMapBuild._build(seeded, root, bridge)
+		out["doc"] = NewMapBuild._build(seeded, root)
 		return build
 	build._task = WorkerThreadPool.add_task(
-		func() -> void: out["doc"] = NewMapBuild._build(seeded, root, bridge),
+		func() -> void: out["doc"] = NewMapBuild._build(seeded, root),
 		false,
 		"NewMapBuild"
 	)
@@ -54,23 +53,19 @@ static func start(
 
 
 ## The recipe (with the library built: on primitives, LandformPrims, its heights and water the
-## derive's before any terrain is built), then, for a document still without a terrain section (the
-## biome designer's proving ground), the one plane TerraBridge.seed_new_map gives it.
-static func _build(spec: Dictionary, root: String, bridge: GDScript) -> MapDocument:
-	var doc := NewMap.from_spec(spec, root)
-	if bridge != null and doc != null and doc.terra == null:
-		bridge.call("seed_new_map", doc)
-	return doc
+## derive's before any terrain is built; the biome designer's proving ground likewise).
+static func _build(spec: Dictionary, root: String) -> MapDocument:
+	return NewMap.from_spec(spec, root)
 
 
-## The bridge script when the terraforming core's native library is built, else null (loaded by
-## path on the main thread, as MapSourceLoader does, so the start-up script graph and the
-## no-library build are unchanged).
-static func _terra_bridge() -> GDScript:
+## LandformPrims' script when the terraforming core's native library is built, else null (loaded
+## by path, as MapSourceLoader loads the core, so the start-up script graph and the no-library
+## build are unchanged).
+static func landform_prims() -> GDScript:
 	var core: GDScript = load(TERRA_CORE)
 	if not core.call("native_available"):
 		return null
-	return load(TERRA_BRIDGE)
+	return load(LANDFORM_PRIMS)
 
 
 ## True when the document is ready.

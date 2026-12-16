@@ -12,12 +12,12 @@ const SEED := 1234
 ## [size_ft, landform, the first 16 hex digits of the digest].
 const CASES: Array = [
 	[100, "flat", "24350ba58a82d4c9"],
-	[100, "valley", "a86e3864730125ad"],
-	[100, "hilltop", "32f2db585468f42d"],
-	[100, "terraces", "b32cc599b8fc39ef"],
-	[100, "lakeshore", "d353d7f2b070f442"],
-	[100, "gorge", "a9396e8fabe85c51"],
-	[200, "valley", "3ca3e6448a81ecef"],
+	[100, "valley", "327488b0993f0cbf"],
+	[100, "hilltop", "4ddf800fb3a09f1e"],
+	[100, "terraces", "2711c24f70d555e0"],
+	[100, "lakeshore", "e292c6f2a07fc9d9"],
+	[100, "gorge", "04dc38ab42755479"],
+	[200, "valley", "65725d64665a055f"],
 ]
 
 
@@ -27,6 +27,10 @@ func test_new_maps_match_their_frozen_digests() -> void:
 	# so like the library row parity the digests are Windows' float bytes.
 	if OS.get_name() != "Windows":
 		pending("new-map digests are Windows' float bytes")
+		return
+	# A landform is built on primitives, derived by the terraforming library.
+	if not TerraCore.native_available():
+		pending("no terraforming library")
 		return
 	for case: Array in CASES:
 		var doc := NewMap.create(int(case[0]), BIOME, SEED, PaletteLibrary.DEFAULT_ROOT, case[1])

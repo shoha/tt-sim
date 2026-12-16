@@ -44,12 +44,16 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
 ## Model
 
 - **Apply** (`StartingLandform.apply`, pure): runs the recipe for a kind on a flat document
-  of the map's size and returns `{"stage": Vector2, "report": String}`: the stage is where the
-  glade goes (map XZ meters), the report says what the seed drew, naming any refusal in plain
-  words. Flat and an unknown kind change nothing. A recipe writes only ordinary document data
-  (heights, carved water bodies, crossings, painted surface weights) through the same pure
-  functions the tools use; no history entry, so a new map starts clean. `WaterDressing.refresh`
-  runs once per recipe, at the end.
+  of the map's size and returns what it draws: `stage` (where the glade goes, map XZ meters),
+  `report` (what the seed drew, naming any refusal in plain words), `form` (the shape as hints:
+  trough, hill, crown, ledge, plateaus, lake, cut, wash), `rivers` (the river lines it draws,
+  `StartingLandform.river`: line, half width, depth class, resampled by `fine()` at
+  `WaterEdit.RESAMPLE_M`) and `crossings` (placers: Callables run on the derived document, each
+  returning its report line). A recipe writes no heights and plans or carves no water; only a dry
+  wash's paint goes into the document. `LandformPrims.apply` (`docs/systems/terraform.md` "New
+  maps") turns the hints and lines into terrain primitives, derives them, places
+  `LandformGrowth`'s extras on a map with room on that derived ground, and runs the placers. Flat
+  and an unknown kind draw nothing. No history entry, so a new map starts clean.
 - **The seeded frame.** Every draw comes from a `RandomNumberGenerator` seeded from the map
   seed xor one constant per feature (`stream(seed, feature)`: `STREAM_FRAME`,
   `STREAM_FEATURES`, `STREAM_RIVER`, `STREAM_TRIBUTARY`, `STREAM_CROSSING`), so the frame, the feature draws, a river's wobble, the
@@ -144,25 +148,14 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   sat on its side, a gorge at heading 45 ran straight along the view and the valley's bluff
   stood on the back-facing near bank (the P5-4 verdict).
 - **Shared steps** (`StartingLandform`): `nearest_on` and `along` give a polyline's distance
-  field and arc position, so a bent axis gives smooth ground; `trough_shape(distance,
-  floor_half, rim)` is 1 on the floor and a cosine fall to 0 at the rim; `bump(t)` a rounded
-  hill with no crease at the foot; `warp_noise` a low-frequency noise for warping an outline;
-  `disc_distance` (a warped disc, periodic so a shore has no seam) and `box_distance` (a
-  rounded rectangle) give signed distances to an outline; `tier_inset(distance)` turns one
-  into the `inset` `HeightBrush.tier_goal` wants (measured from `TIER_SOFTEN_M` outside its
-  ring), so a recipe's plateau is the Sculpt tool's own Tier terrace: a 66 degree rock face, a
-  rounded grassy lip, a flat top exactly on a 5 ft tier, a concave scree foot; `write_heights`
-  writes a height function over every sample, clamped to `MAX_ABS_HEIGHT_M`; `map_line` clips
-  a polyline to the map and resamples it; `wobbled` pushes a course across itself by a seeded
-  wobble (one wave per `WOBBLE_WAVE_M` 14 m); `carve_river` plans, carves and adds a river as
-  the Water tool does (`WaterEdit.plan_river`, `WaterCarve.river_goals`, `WaterEditor.lower`,
-  `with_bodies`), so falls form by the waterfall rule wherever a course crosses a tier or a
-  steep flank; `carve_pond` stamps a pond over a mask as the Water tool's pond stroke does
-  (the level is the lowest rim ground less the freeboard, so the heights around it must be
-  final first); `restore_outside` puts back ground a river's bank reach
-  (`WaterCarve.BANK_REACH_M`) slumped beyond the channel and its bank, only ever raising (a
-  slope cut through high ground is right for a stroke across a hillside, wrong for a stream
-  along a ravine wall); `place_crossing` draws a crossing `CROSSING_DRAW_M` 3.5 m either side
+  field and arc position, so a bent axis gives smooth ground; `bump(t)` a rounded
+  hill with no crease at the foot (the crown's sizing); `warp_noise` a low-frequency noise for
+  warping an outline; `disc_distance` (a warped disc, periodic so a shore has no seam) gives a
+  signed distance to an outline (LandformPrims reads it for the crown's lobes, a pond's shore);
+  `map_line` clips a polyline to the map and resamples it; `wobbled` pushes a course across
+  itself by a seeded wobble (one wave per `WOBBLE_WAVE_M` 14 m); `river` and `fine` give a
+  drawn river line at the course spacing (the derive cuts its bed and forms falls wherever it
+  crosses a tier or a steep flank); `place_crossing` draws a crossing `CROSSING_DRAW_M` 3.5 m either side
   of the water's centerline through `CrossingPlacement.place` and gives it the id
   `CrossingEditor.add` would; `span_crossing` stands a crossing on two chosen dry anchors (an
   arch rim to rim, whose waterline anchors would stand on the ravine floor) with
@@ -262,7 +255,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
 - **Lakeshore** (`LandformLakeshore.lakeshore`; "A deep lake over one corner, its shore the
   stage"): a deep pond over a disc of `LAKE_RADIUS_SHARE` 0.45 of the half extent centered
   `LAKE_CENTER_SHARE` 0.5 of it toward a corner (0.55 before P5-4), its shore warped
-  `LAKE_WARP` 0.15 of the radius, carved with `carve_pond`; the ground rises `LAKE_RISE_M`
+  `LAKE_WARP` 0.15 of the radius, a pond primitive on that shore; the ground rises `LAKE_RISE_M`
   1.5 m away from the shore over `LAKE_RISE_RUN_SHARE` 0.9 of the half extent, so the lake
   sits in the map's low corner. The corner is drawn from `allowed_corners()`, the three that
   are not the camera's own (the `NEAR` corner, (1, 1), where the lake lay at the bottom of the
@@ -310,8 +303,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   `OFFSET_SHARE` 0.15 off the center, bent by `BEND_DEG` 15-35 degrees and, half the time,
   bent back further on (`SECOND_BEND_CHANCE` 0.5). Draws: an ankle stream along the floor
   (`STREAM_CHANCE` 0.7) pushed `STREAM_FAR_SHARE` 0.7 of the floor's half-width toward the far
-  wall where the ravine crosses the view (0.45 before P5-4), the walls put back beyond it with
-  `restore_outside` (`WALL_KEEP_M` 0.5 m), else a dry wash of the biome's scree surface; given
+  wall where the ravine crosses the view (0.45 before P5-4), else a dry wash of the biome's scree surface; given
   the stream a stone arch rim to rim near the middle (`ARCH_CHANCE` 0.4) through
   `span_crossing`, its feet `ARCH_FOOT_M` 1.5 m back from the lips. Stage: on the rim on the
   camera's side (`NEAR`) by the arch or the ravine's middle, `STAGE_RIM_M` 1.5 m back from the

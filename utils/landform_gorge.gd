@@ -8,17 +8,15 @@ extends RefCounted
 ## far wall and its floor face the camera, which looks along StartingLandform.VIEW pitched
 ## 21.6 degrees down and sees only the near rim of a ravine running along the view; a wide
 ## map's own axis within WIDE_SPREAD_DEG) through a point off the center, bent once by BEND_DEG
-## and, half the time, bent back further on (SECOND_BEND_CHANCE), and the ground follows the
-## polyline's distance field cut downward with HeightBrush.tier_goal from the rim at the base
-## height (the Sculpt tool's own tier
-## cut: the rim rounds down with the lip rule's grass on top, a 66 degree rock face drops,
-## the floor is flat). The flat floor is FLOOR_M wide by the seed, TWO_TIER_FLOOR_EXTRA_M
-## wider when two tiers deep (the rims stand a face further out); the floor tilts FALL_M
-## along its length so a stream down it steps in riffles. The seed draws: an ankle stream
-## along the floor (STREAM_CHANCE; hugging the far wall where the ravine crosses the view,
-## STREAM_FAR_SHARE, so the near rim does not hide it; the walls are put back where its bank
-## reach would have slumped them, StartingLandform.restore_outside), else a dry wash of the
-## biome's scree surface along it; given a stream, a stone arch over the ravine near its
+## and, half the time, bent back further on (SECOND_BEND_CHANCE), and the ground is cut down
+## along the polyline from the rim at the base height (LandformPrims' tier-cut level dabs, the
+## Sculpt tool's own tier cut: the rim rounds down with the lip rule's grass on top, a 66
+## degree rock face drops, the floor is flat). The flat floor is FLOOR_M wide by the seed,
+## TWO_TIER_FLOOR_EXTRA_M wider when two tiers deep (the rims stand a face further out); the
+## floor tilts FALL_M along its length so a stream down it steps in riffles. The seed draws:
+## an ankle stream along the floor (STREAM_CHANCE; hugging the far wall where the ravine
+## crosses the view, STREAM_FAR_SHARE, so the near rim does not hide it), else a dry wash of
+## the biome's scree surface along it; given a stream, a stone arch over the ravine near its
 ## middle (ARCH_CHANCE), standing on the rims ARCH_FOOT_M back from the lip
 ## (StartingLandform.span_crossing: the Bridge tool's waterline anchors would stand on the
 ## floor beside the stream). The stage is on the rim on the camera's side
@@ -69,9 +67,6 @@ const STREAM_WOBBLE_SHARE := 0.2
 ## it sits under the near rim's shadow in a two-tier ravine; the wobble share keeps it off the
 ## wall's toe.
 const STREAM_FAR_SHARE := 0.7
-## The walls are put back (StartingLandform.restore_outside) beyond the stream's half-width,
-## its bank and this much more.
-const WALL_KEEP_M := 0.5
 ## The arch's feet stand this far back from the rims; it is looked for this far inside the
 ## map edge.
 const ARCH_FOOT_M := 1.5
@@ -127,16 +122,6 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 	var face := HeightBrush.tier_span(depth + fall) - HeightBrush.TIER_SOFTEN_M
 	floor_half = minf(floor_half, half * STAGE_REACH_SHARE - STAGE_RIM_M - face)
 	var rim_half := floor_half + face
-	StartingLandform.write_heights(
-		doc,
-		func(p: Vector2, h: float) -> float:
-			var near := StartingLandform.nearest_on(axis, p)
-			var along := clampf((near.y - s0) / maxf(s1 - s0, 1e-3), 0.0, 1.0)
-			return HeightBrush.tier_goal(
-				h, h - depth - fall * along, StartingLandform.tier_inset(rim_half - near.x)
-			)
-	)
-	var shape := doc.heights.duplicate()
 	var report := PackedStringArray(
 		[
 			(
@@ -163,29 +148,21 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 	)
 	var middle := _middle(centerline, frame)
 	var stage_at := middle
+	var rivers: Array = []
+	var crossings: Array = []
 	if wants_stream:
-		var stream := StartingLandform.carve_river(
-			doc, course, STREAM_HALF_WIDTH_M, WaterBody.Depth.ANKLE
-		)
-		if stream.is_empty():
-			report.append("stream: nothing could be planned")
-		else:
-			# The stream's bank reach would slump the walls into a slope: put them back
-			# outside the channel and its bank.
-			StartingLandform.restore_outside(
-				doc,
-				shape,
-				WaterCarve.joined_course(stream).points,
-				STREAM_HALF_WIDTH_M + WaterGeometry.RIVER_BANK_M + WALL_KEEP_M
-			)
-			report.append("stream: %d reaches" % stream.size())
-			if wants_arch:
-				var arch := _arch(doc, axis, course, middle, rim_half, biome_id)
-				report.append(arch.line)
-				if arch.has("at"):
-					stage_at = arch.at
-		if not doc.water_bodies.is_empty():
-			doc.water_dressing = WaterDressing.refresh(doc)
+		var line := StartingLandform.fine(course)
+		rivers.append(StartingLandform.river(line, STREAM_HALF_WIDTH_M, WaterBody.Depth.ANKLE))
+		report.append("stream: %d points" % line.size())
+		if wants_arch:
+			var arch := _arch(doc, axis, course, middle, rim_half)
+			if arch.is_empty():
+				report.append("arch: no room on the ravine")
+			else:
+				stage_at = arch.at
+				crossings.append(
+					func(derived: MapDocument) -> String: return _span_arch(derived, arch, biome_id)
+				)
 	else:
 		var surface := LandformRecipes.wash_surface(biome_id, root)
 		if surface == "":
@@ -197,7 +174,7 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 			report.append("dry wash of %s: %d samples" % [surface, painted])
 	var stage := gorge_stage(centerline, stage_at, rim_half, half)
 	report.append("stage (%.1f, %.1f)" % [stage.x, stage.y])
-	# The shape for the primitives path (LandformPrims, switch on): read, never drawn again.
+	# The shape, as LandformPrims makes it primitives.
 	var form: Array = [
 		{
 			"type": "cut",
@@ -218,6 +195,8 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 		"report": "; ".join(report),
 		"keepout": [{"line": centerline, "radius": rim_half}],
 		"form": form,
+		"rivers": rivers,
+		"crossings": crossings,
 	}
 
 
@@ -332,17 +311,16 @@ static func _far_side(points: PackedVector2Array, floor_half: float) -> PackedVe
 	return out
 
 
-## A stone arch across the ravine over the point of `course` nearest `middle` that lies
-## ARCH_EDGE_M inside the map, its feet `rim_half` + ARCH_FOOT_M either side of `axis` there
-## (the stream may run off the axis; the arch stands square on both rims). {"line": the
-## report line, "at": the point (when placed)}.
+## Where a stone arch crosses the ravine: over the point of `course` nearest `middle` that
+## lies ARCH_EDGE_M inside the map, its feet `rim_half` + ARCH_FOOT_M either side of `axis`
+## there (the stream may run off the axis; the arch stands square on both rims). {"at": the
+## point on the axis, "a", "b": the feet}, or {} when no course point fits.
 static func _arch(
 	doc: MapDocument,
 	axis: PackedVector2Array,
 	course: PackedVector2Array,
 	middle: Vector2,
-	rim_half: float,
-	biome_id: String
+	rim_half: float
 ) -> Dictionary:
 	var best := -1
 	var nearest := INF
@@ -354,14 +332,19 @@ static func _arch(
 			nearest = d
 			best = i
 	if best < 0:
-		return {"line": "arch: no room on the ravine"}
+		return {}
 	var on_axis := StartingLandform.along(axis, StartingLandform.nearest_on(axis, course[best]).y)
 	var at: Vector2 = on_axis.point
 	var dir: Vector2 = on_axis.dir
 	var side := Vector2(-dir.y, dir.x) * (rim_half + ARCH_FOOT_M)
-	var placed := StartingLandform.span_crossing(
-		doc, at - side, at + side, Crossing.Kind.ARCH, biome_id
-	)
+	return {"at": at, "a": at - side, "b": at + side}
+
+
+## Spans `arch` (_arch's) on `doc`, the derived document (StartingLandform.span_crossing). The
+## report line, naming a refusal.
+static func _span_arch(doc: MapDocument, arch: Dictionary, biome_id: String) -> String:
+	var at: Vector2 = arch.at
+	var placed := StartingLandform.span_crossing(doc, arch.a, arch.b, Crossing.Kind.ARCH, biome_id)
 	if placed.crossing == null:
-		return {"line": "arch refused (%s) at (%.1f, %.1f)" % [placed.refusal, at.x, at.y]}
-	return {"line": "arch at (%.1f, %.1f)" % [at.x, at.y], "at": at}
+		return "arch refused (%s) at (%.1f, %.1f)" % [placed.refusal, at.x, at.y]
+	return "arch at (%.1f, %.1f)" % [at.x, at.y]

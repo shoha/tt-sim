@@ -97,7 +97,7 @@ func _make_level() -> bool:
 	doc.biome_slots = slots
 	doc.biome_density = density
 	# A terrain section, as a new map has: the ash is painted through the terrain core.
-	assert_true(TerraBridge.seed_new_map(doc), "the map has a terrain section")
+	assert_true(TerraRig.give_section(doc), "the map has a terrain section")
 	var loader := MapSourceLoader.new(get_tree())
 	loader.separate_props = true
 	var root := await loader.build_async("", doc)

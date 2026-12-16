@@ -36,14 +36,40 @@ static func build(parent: Node, with_section := true, with_scatter := false) -> 
 	return rig
 
 
+## Gives a flat test document a terrain section: one plane at the document's center height, derived
+## in full, with the document's heights, surfaces and water (none: a plane holds no water) swapped
+## for the derive's and the derived record made, so the load's check matches. The document's other
+## features stay as they are. False without the native library.
+static func give_section(doc: MapDocument) -> bool:
+	if doc == null or doc.heights.is_empty() or not TerraCore.native_available():
+		return false
+	var terra := TerraDoc.new()
+	var center := (doc.samples_z() / 2) * doc.samples_x() + doc.samples_x() / 2
+	terra.add(TerraCore.PLANE, PackedFloat32Array([doc.heights[center], 0.0, 0.0]))
+	var derive := TerraCache.derive_for(terra, doc)
+	if derive == null:
+		return false
+	doc.heights = derive.doc_heights()
+	terra.derived = TerraCache.make_record(terra, doc, derive)
+	doc.terra = terra
+	TerraBridge.swap_surfaces(doc, derive)
+	var water := TerraBridge.water_of(derive, doc)
+	if not water.has("error"):
+		doc.water_bodies = water["bodies"]
+		doc.pond_mask = water["pond_mask"]
+		doc.water_flow = PackedByteArray()
+		doc.water_flow_size = Vector2i.ZERO
+	return true
+
+
 ## `doc` loaded as authoring loads a map under `parent` (in the tree), with an authoring editor
-## over it: a document without a terrain section first gets the one plane a new map gets
-## (TerraBridge.seed_new_map), so any flat test document becomes a map whose ground tools run on the
-## core. Both scatter nodes exist (MapSourceLoader.separate_props), each with no budget cap and no
-## grow-in, so a test's rows show at once. Null without the native library: a caller marks its
-## test pending first (TerraCore.native_available()). Its `corpus` is null.
+## over it: a document without a terrain section first gets one (give_section), so any flat test
+## document becomes a map whose ground tools run on the core. Both scatter nodes exist
+## (MapSourceLoader.separate_props), each with no budget cap and no grow-in, so a test's rows show
+## at once. Null without the native library: a caller marks its test pending first
+## (TerraCore.native_available()). Its `corpus` is null.
 static func over(parent: Node, doc: MapDocument) -> TerraRig:
-	if doc.terra == null and not TerraBridge.seed_new_map(doc):
+	if doc.terra == null and not give_section(doc):
 		return null
 	var rig := TerraRig.new()
 	rig.doc = doc

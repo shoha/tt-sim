@@ -9,8 +9,15 @@ extends GutTest
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
 const CLIFF_SLOPE := tan(deg_to_rad(TerrainRules.CLIFF_START_DEG))
+const PRIMS := preload("res://utils/terraform/landform_prims.gd")
 
 
+## The recipe's ground and water are the derive's, which needs the terraforming library.
+func should_skip_script():
+	return false if TerraCore.native_available() else "no terraforming library"
+
+
+## The map New map builds: the recipe's primitives derived, its crossings placed.
 func _terraces(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictionary:
 	var doc := MapDocument.create_flat(
 		Vector2i(NewMap.cells_for_feet(size_ft), NewMap.cells_for_feet(size_ft)),
@@ -18,7 +25,7 @@ func _terraces(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictiona
 		"",
 		seed_value
 	)
-	var shaped := StartingLandform.apply(doc, StartingLandform.TERRACES, seed_value, biome)
+	var shaped: Dictionary = PRIMS.apply(StartingLandform.TERRACES, doc, seed_value, biome)
 	shaped["doc"] = doc
 	return shaped
 
