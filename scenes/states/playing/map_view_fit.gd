@@ -110,7 +110,7 @@ func refit(eased := false) -> void:
 	_fitted_ground = ground
 	var bounds := view_bounds(_local_extent, _map_root.global_transform, ground)
 	if is_instance_valid(_environment):
-		_environment.set_valley_ground(air, bounds, eased, air_relief(air))
+		_environment.set_valley_ground(air, bounds, eased, dry_depth())
 	var fit_size := (
 		_game_map.fit_zoom_for_extent(
 			Vector2(bounds.size.x, bounds.size.z), ground.y + CONTENT_HEIGHT_M, ground.x
@@ -127,18 +127,19 @@ func refit(eased := false) -> void:
 	)
 
 
-## The valley air's relief (0 to 1; PainterScene.air_relief) over the air
-## range [param air] (world): how far the typical dry ground sits above the lowest ground, from the
-## authored terrain's grid (GroundGrid.relief_lows). 1 (the full air) for a map without a grid.
-func air_relief(air: Vector2) -> float:
+## The measure behind the valley air's relief, which the level's look turns into the air's strength
+## (LevelEnvironmentManager.set_valley_ground): how far (world meters) the typical dry ground sits
+## above the lowest dry ground, from the authored terrain's grid (GroundGrid.relief_lows). Below 0
+## (no measure: the full air) for a map without a grid.
+func dry_depth() -> float:
 	if not _has_map():
-		return 1.0
+		return -1.0
 	var terrain := _map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
 	if terrain == null or terrain.ground_grid == null:
-		return 1.0
+		return -1.0
 	var lows := terrain.ground_grid.relief_lows()
 	var scale := terrain.global_transform.basis.y.length() if terrain.is_inside_tree() else 1.0
-	return PainterScene.air_relief((lows.y - lows.x) * scale, air.y - air.x)
+	return (lows.y - lows.x) * scale
 
 
 ## True when the ground's range differs from the one the last fit used (a sculpt settled).

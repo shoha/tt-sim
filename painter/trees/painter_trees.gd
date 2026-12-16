@@ -1,5 +1,5 @@
 class_name PainterTrees
-extends RefCounted
+extends PaintedTreesView
 ## The painted trees (docs/systems/painter.md "Trees"): while a level is drawn Painted, every
 ## scatter tree row of a mapped species (PainterTreeSpecies) is drawn as a tree the painted look
 ## grows itself, and that species' GLB chunk nodes are hidden; release() frees every painted
@@ -7,7 +7,9 @@ extends RefCounted
 ## painted map; the start-up graph never reaches it) and drives it from
 ## the events it already follows: paint() with the map, sync() on the scatter's cells_applied and
 ## species_added, retone() on a new mood or sun, release() when the look leaves Painted. It never
-## polls the rows.
+## polls the rows. The terrain model and the terrain events reach it through its seam,
+## PaintedTreesView (take, set_burn, drop_all, water_reached), found by the mark paint() sets on
+## each plant source.
 ##
 ## The draw. A tree is its packed masses (PainterTreePack) in the mass texture (layers of 256 x
 ## 256 RGBA float texels, a tree in one layer), one row of the tree table (tree_tex), one line of
@@ -57,8 +59,6 @@ const STROKE_BURN_SHADER := "res://painter/shaders/painter_tree_stroke_burn.gdsh
 const BLOCKIN_BURN_SHADER := "res://painter/shaders/painter_tree_blockin_burn.gdshader"
 const STROKE_BARE_BURN_SHADER := "res://painter/shaders/painter_tree_stroke_bare_burn.gdshader"
 const BLOCKIN_BARE_BURN_SHADER := "res://painter/shaders/painter_tree_blockin_bare_burn.gdshader"
-## The scatter's meta that names the host (a WeakRef to this), so an event finds the painted trees.
-const HOST_META := &"painter_trees_host"
 ## Block-in ellipsoids, limbs and the three stroke levels: the materials of one set.
 const MATERIAL_SLOTS := 5
 const UNIFORMS := "res://painter/trees/tree_uniforms.json"
@@ -453,18 +453,10 @@ func hidden_nodes() -> Array[Node3D]:
 # ---------------------------------------------------------------- events
 
 
-## The painted trees' host of `scatter` (a PainterTrees), null under Classic: how a terrain event
-## finds the painted tree it is about to topple or burn.
-static func of(scatter: Node) -> PainterTrees:
-	if scatter == null or not scatter.has_meta(HOST_META):
-		return null
-	var ref: Variant = scatter.get_meta(HOST_META)
-	return (ref as WeakRef).get_ref() as PainterTrees if ref is WeakRef else null
-
-
-## A held water landing (TerraBridgeLive._trees_reached): every tree and bush in the world x, z
-## box `box` that `grid` (a WaterGrid: depth_world) now holds in water, and that has no stamp yet,
-## starts its give-way (WATER_EASE_S, the header's). Returns the trees stamped.
+## A held water landing (TerraBridgeLive._trees_reached, through PaintedTreesView): every tree
+## and bush in the world x, z box `box` that `grid` (a WaterGrid: depth_world) now holds in water,
+## and that has no stamp yet, starts its give-way (WATER_EASE_S, the header's). Returns the trees
+## stamped.
 func water_reached(grid: WaterGrid, box: Rect2) -> int:
 	if grid == null or not is_instance_valid(_root) or not _root.is_inside_tree():
 		return 0

@@ -205,12 +205,12 @@ func test_the_skirt_fades_to_the_foot_color_under_the_painted_sky() -> void:
 
 
 ## An Environment as the painted look leaves it (PainterScene: its sky material marked
-## `painter_sky`), with a preset's fog at the default hold on the sky.
+## with EyeSky.PAINTED_LOOK_SKY_META), with a preset's fog at the default hold on the sky.
 func _painted_env() -> Environment:
 	var env := Environment.new()
 	var material := ShaderMaterial.new()
 	material.shader = load("res://painter/shaders/painter_sky.gdshader") as Shader
-	material.set_meta(EyeSky.PAINTER_SKY_META, true)
+	material.set_meta(EyeSky.PAINTED_LOOK_SKY_META, true)
 	var sky := Sky.new()
 	sky.sky_material = material
 	env.background_mode = Environment.BG_SKY

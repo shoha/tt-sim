@@ -1,5 +1,5 @@
 class_name PainterBuildings
-extends RefCounted
+extends PaintedBuildingsView
 
 ## The painted look's buildings: while a level is drawn Painted, the walls, roofs, timber and
 ## stone of every built structure (AuthoredStructures under the level's map) wear a sheet-driven
@@ -38,8 +38,6 @@ const META := &"painter_building"
 const STRUCTURES := "AuthoredStructures"
 ## (A ruin's roof remnant, its slabs and bare rafters, is painted as the roof kind it is, as
 ## Classic draws it; held charred, every placed ruin's remnant would read as a flat black plane.)
-## The structures node's meta that holds a WeakRef to this host (StructureBurn.HOST_META).
-const HOST_META := &"painter_buildings_host"
 ## The map's other wall layers: drawn walls, wall rows and the streets' lots
 ## (AuthoredWalls.NODE_NAME) and the villages' stone boundaries (AuthoredBoundaries.BOUNDARY_NODE).
 ## Their `Wall_<id>` nodes hold parts named `Stone`, `Masonry`, `Wood`, `Roof`, `Glass`,
@@ -278,8 +276,7 @@ func painted() -> Array[MeshInstance3D]:
 ## hand-drawn shaders both carry the `burn` instance uniform, from
 ## painter_building_burn.gdshaderinc), or {} when nothing of it is painted. A structure's parts
 ## are nodes already, so no pivot is needed to burn one; the structure's own transform is the
-## event's to move. StructureBurn (a fire's buildings) calls it through the structures node's
-## meta HOST_META
+## event's to move. StructureBurn (a fire's buildings) calls it through PaintedBuildingsView.of
 ## (docs/systems/painter.md "Fire and events").
 func take(structure: Node, burning: bool = true) -> Dictionary:
 	var nodes: Array[MeshInstance3D] = []
@@ -433,7 +430,7 @@ func _bind(structures: Node) -> void:
 		return
 	_unbind()
 	_structures = structures
-	# FireSweep's buildings (StructureBurn) find this host by the node's meta, never by class name.
+	# FireSweep's buildings (StructureBurn) find this view through PaintedBuildingsView.of.
 	_structures.set_meta(HOST_META, weakref(self))
 	_structures.child_entered_tree.connect(_on_structure)
 	for child in _structures.get_children():

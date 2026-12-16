@@ -61,8 +61,6 @@ const BILLOW := 0.36
 const ROLL := 0.15
 const ROLL_LENGTH := 2.6
 const TREE_CATEGORY := "tree"
-## The scatter's meta that holds a WeakRef to the painted trees' host (PainterTrees.HOST_META).
-const PAINTED_HOST_META := &"painter_trees_host"
 
 var duration: float = 2.8
 ## Per tree: {"stand_in": MultiMeshInstance3D, "slot", "base": Transform3D, "axis", "height",
@@ -254,14 +252,10 @@ func _burns() -> bool:
 	return false
 
 
-## The painted trees' host (PainterTrees) of the scatter, null under Classic. Found by the
-## scatter's meta, so this script never names the painter's classes (the start-up graph holds
-## none of them).
-func _painted_host() -> Object:
-	if not is_instance_valid(_scatter) or not _scatter.has_meta(PAINTED_HOST_META):
-		return null
-	var ref: Variant = _scatter.get_meta(PAINTED_HOST_META)
-	return (ref as WeakRef).get_ref() if ref is WeakRef else null
+## The view drawing the scatter's trees as painted trees, null under Classic or once the scatter is
+## freed (PaintedTreesView.of).
+func _painted_host() -> PaintedTreesView:
+	return PaintedTreesView.of(_scatter)
 
 
 ## Lets the painted trees go that this effect held (once: the actors are forgotten).
@@ -275,7 +269,7 @@ func _drop_actors() -> void:
 		return
 	var host := _painted_host()
 	if host != null:
-		host.call("drop_all", actors)
+		host.drop_all(actors)
 	else:
 		for actor: Dictionary in actors:
 			if is_instance_valid(actor["pivot"]):
@@ -349,7 +343,7 @@ func _stand_in(mesh: Mesh, trees: Array, event: TerrainEvent) -> void:
 		# under a pivot take the fall, and the GLB stand-in stays at nothing.
 		var host := _painted_host()
 		if host != null:
-			var actor: Dictionary = host.call("take", base.origin, self, _burns())
+			var actor: Dictionary = host.take(base.origin, self, _burns())
 			if not actor.is_empty():
 				entry["actor"] = actor
 				multimesh.set_instance_transform(

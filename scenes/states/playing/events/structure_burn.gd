@@ -29,9 +29,9 @@ extends RefCounted
 ##   frees the stand-in when the ruin's own node is ready (landed). A building with no ruin is
 ##   removed.
 ##
-## The painted `burn` instance uniform comes from the painter's buildings host
-## (PainterBuildings.take, set_burn, drop; found by the structures node's meta, which the host
-## sets on itself). Under Classic there is no host and nothing
+## The painted `burn` instance uniform comes from the view that dresses the buildings
+## (PaintedBuildingsView.take, set_burn, drop; found with PaintedBuildingsView.of on the structures
+## node, which the view marks). Under Classic there is no view and nothing
 ## here plays: the building stands through the fire and becomes its ruin when the change lands
 ## so a Classic board and a Painted one still hold the same map.
 ##
@@ -41,9 +41,6 @@ extends RefCounted
 ## building, the step its worker is done; no step allocates otherwise.
 
 const MAX_STRUCTURES := 8
-## The structures node's meta that holds a WeakRef to the painted buildings' host
-## (PainterBuildings.HOST_META).
-const HOST_META := &"painter_buildings_host"
 ## FireSweep.BURN_RATE's value (the burn shader's scale); a test checks they agree.
 const BURN_RATE := 1.7
 ## A building catches this share of its front time (the front runs along the ground; a roof
@@ -109,20 +106,11 @@ const DRAWS := DRAW_LEAN + 1
 ## pieces stand in for), "pieces" (StructureCollapse.split's), "piece_nodes", "fallen" (shown)}.
 var entries: Array[Dictionary] = []
 
-var _host: PainterBuildings = null
+var _host: PaintedBuildingsView = null
 var _flames: EventPuffs = null
 var _smoke: SmokePuffs = null
 var _tick := -1
 var _drift := Vector3.ZERO
-
-
-## The painted buildings' host of `structures` (an AuthoredStructures node), null under Classic
-## (where no building plays a burn).
-static func host_of(structures: Node) -> PainterBuildings:
-	if structures == null or not structures.has_meta(HOST_META):
-		return null
-	var ref: Variant = structures.get_meta(HOST_META)
-	return (ref as WeakRef).get_ref() as PainterBuildings if ref is WeakRef else null
 
 
 ## The buildings `event` burns in `doc`: [{"id", "center": the footprint's middle (map XZ),
@@ -259,7 +247,7 @@ func setup(
 	_flames = flames
 	_smoke = smoke
 	_drift = drift
-	_host = host_of(structures)
+	_host = PaintedBuildingsView.of(structures)
 	entries.clear()
 	if structures == null or _host == null:
 		return 0

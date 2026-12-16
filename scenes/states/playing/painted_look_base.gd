@@ -39,13 +39,14 @@ extends RefCounted
 @abstract func is_active() -> bool
 
 
-## The map's ground range and its relief (0 to 1) the next take settles the valley air in.
-@abstract func hold_ground(ground: Vector2, relief: float) -> void
+## The map's ground range and its dry ground's depth (MapViewFit.dry_depth: meters, below 0 for
+## none) the next take settles the valley air in; the look turns the depth into the air's relief.
+@abstract func hold_ground(ground: Vector2, dry_depth: float) -> void
 
 
-## Moves the valley air to a new ground range and relief, eased over a short time after an edit
-## (`eased`) or at once after a fit (PainterScene.set_ground).
-@abstract func set_ground(span: Vector2, eased: bool, relief_to: float) -> void
+## Moves the valley air to a new ground range and the relief of `dry_depth` (as hold_ground),
+## eased over a short time after an edit (`eased`) or at once after a fit (PainterScene.set_ground).
+@abstract func set_ground(span: Vector2, eased: bool, dry_depth: float) -> void
 
 
 ## The air pass (a PainterAir) the manager puts in the WorldEnvironment's compositor, null until

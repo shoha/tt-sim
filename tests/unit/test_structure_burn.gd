@@ -69,7 +69,7 @@ func _rng() -> RandomNumberGenerator:
 func _painted(structures: AuthoredStructures) -> PainterBuildings:
 	var buildings := PainterBuildings.new()
 	assert_true(buildings.paint(_map, STATE))
-	assert_not_null(StructureBurn.host_of(structures), "the host is found by the node's meta")
+	assert_eq(PaintedBuildingsView.of(structures), buildings, "the view is found by the node's mark")
 	return buildings
 
 
@@ -596,7 +596,7 @@ func test_the_stand_in_is_landed_when_its_node_goes() -> void:
 
 func test_classic_plays_nothing_and_the_building_stands_until_the_change() -> void:
 	var structures := _built()
-	assert_null(StructureBurn.host_of(structures), "no painter, no host")
+	assert_null(PaintedBuildingsView.of(structures), "no painter, no view")
 	var node := structures.get_structure_node(2)
 	var found: Array[Dictionary] = [
 		{"id": 2, "center": Vector2(0, 0), "radius": 3.9, "distance": 0.0, "start": 0.0}

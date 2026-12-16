@@ -376,7 +376,7 @@ func step(elapsed: float, delta: float) -> void:
 		if tree.has("actor"):
 			# The painted tree burns by the same progress, on its own shaders.
 			move_actor(tree, snag_transform(tree.base, elapsed, end))
-			_painted_host().call("set_burn", tree.actor, burn_progress(t, burn))
+			_painted_host().set_burn(tree.actor, burn_progress(t, burn))
 			_kindle(tree, t)
 			continue
 		var multimesh := (tree.stand_in as MultiMeshInstance3D).multimesh

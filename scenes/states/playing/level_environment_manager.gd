@@ -136,8 +136,9 @@ var _painted: PaintedLookBase = null
 var _warmup: PaintedWarmupBase = null
 ## The map's ground range the painted valley air settles in (set_valley_ground).
 var _valley_ground := Vector2.ZERO
-## The valley air's relief (0 to 1, PainterScene.air_relief) MapViewFit sends with the ground.
-var _valley_relief := 1.0
+## The dry ground's depth (meters; below 0 for none) MapViewFit sends with the ground, which the
+## look turns into the valley air's relief (MapViewFit.dry_depth).
+var _valley_depth := -1.0
 ## The map's world bounds (set_valley_ground), which Painted's life is placed over (_draw_life).
 var _map_bounds := AABB()
 ## The last painted_look_changed state, which the painted look's surfaces follow.
@@ -749,14 +750,15 @@ func get_painter() -> PaintedLookBase:
 	return _painted
 
 
-## MapViewFit's ground range (world), [param relief] (0 to 1) for the valley air (eased after an
-## edit, [param eased]; PainterScene.set_ground) and world [param bounds] for the life (place).
-func set_valley_ground(ground: Vector2, bounds := AABB(), eased := false, relief := 1.0) -> void:
+## MapViewFit's ground range (world), the dry ground's [param depth] (MapViewFit.dry_depth: meters,
+## below 0 for the full air) for the valley air's relief (eased after an edit, [param eased];
+## PaintedLookBase.set_ground) and world [param bounds] for the life (place).
+func set_valley_ground(ground: Vector2, bounds := AABB(), eased := false, depth := -1.0) -> void:
 	_valley_ground = ground
-	_valley_relief = relief
+	_valley_depth = depth
 	_map_bounds = bounds if bounds.size.x > 0.0 else _map_bounds
 	if _painted != null:
-		_painted.set_ground(ground, eased, relief)
+		_painted.set_ground(ground, eased, depth)
 		_attach_air()
 		_painted.place_life(_map_bounds, _valley_ground)
 
@@ -812,7 +814,7 @@ func _apply_render_style() -> void:
 	_cancel_warmup_hold()
 	if _painted == null:
 		_painted = (load(PAINTED_LOOK) as GDScript).new()
-	_painted.hold_ground(_valley_ground, _valley_relief)
+	_painted.hold_ground(_valley_ground, _valley_depth)
 	var env: Environment = (
 		_world_environment.environment if is_instance_valid(_world_environment) else null
 	)

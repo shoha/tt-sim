@@ -115,6 +115,26 @@ web names no painter class, so a cold load of `authored_terrain.gd` or `terra_br
 `GroundZoneMaps`, `GroundMassStamps`, the bridge) names no painter class. `TerraWaterView` is not
 on the start-up graph, so it is not in `SEAM_BASES`.
 
+The painted trees and buildings follow it too, found by a mark the view sets on the node it draws
+rather than registered with a model object:
+
+- `PaintedTreesView` (`utils/painted_trees_view.gd`): what the terrain model and the terrain events
+  ask of the painted trees (`take`, `set_burn`, `drop_all`, `water_reached`). `PainterTrees` extends
+  it and marks each plant source it draws with `HOST_META`; `PaintedTreesView.of(source)` finds it.
+  `TerraBridgeLive` (the held water reaching trees) and `ForestFall` and `FireSweep` (trees toppled
+  and burnt) type the view as the base.
+- `PaintedBuildingsView` (`scenes/states/playing/events/painted_buildings_view.gd`): what a fire's
+  buildings ask (`take`, `set_burn`, `drop`). `PainterBuildings` extends it and marks the
+  `AuthoredStructures` node; `StructureBurn` finds it with `PaintedBuildingsView.of`.
+
+Neither is on the start-up graph, so neither is in `SEAM_BASES`. Under Classic no node is marked and
+`of()` returns null. The painted look's sky is marked the same way, with one key,
+`EyeSky.PAINTED_LOOK_SKY_META`, which `PainterScene` sets and `EyeSky` and `SkirtBackdrop` read.
+`test_the_model_and_play_code_name_no_painter_class` holds the rule: no script under `utils/`,
+`scenes/states/authoring/`, `scenes/states/playing/` or `scenes/terrain/` names a painter class but
+`RenderStyle`, apart from the look's entry points it lists (`LevelEnvironmentManager` and the two
+look bases).
+
 Keep a base thin: fields, constants the start-up side reads, and abstract methods. A method that
 needs no other class may live in the base; one that needs the lazy web is declared abstract. Add
 each new base to `SEAM_BASES` in `test_boot_graph.gd` and raise `LIMIT_SCRIPTS` by one with a

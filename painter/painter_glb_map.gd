@@ -33,7 +33,7 @@ const STEP_US := 3000
 const CHUNK_META := &"wind_foliage_category"
 const CHUNK_STEM := "_MultiMesh"
 ## Metas of nodes this look made (PainterTrees' root): never dressed.
-const OWN_METAS: Array[StringName] = [&"painter_tree", &"painter_trees_host"]
+const OWN_METAS: Array[StringName] = [PainterTrees.META, PaintedTreesView.HOST_META]
 ## The map root's meta that carries the tree rows to PainterTrees (rows_on).
 const ROWS_META := &"painter_glb_rows"
 
