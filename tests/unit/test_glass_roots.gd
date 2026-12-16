@@ -41,7 +41,7 @@ const IN_PLAY_SCRIPTS := {
 	"res://scenes/states/playing/drag_place_controller.gd": "",
 	"res://scenes/states/playing/game_map.gd": "",
 	"res://scenes/states/playing/volume_overlay.gd": "MapOverlayUtils.create_label_panel",
-	"res://utils/map_overlay_utils.gd": "ThemeColors.glass_theme()",
+	"res://utils/map/map_overlay_utils.gd": "ThemeColors.glass_theme()",
 }
 
 ## Map building stops play: the authoring layer wears AuthoringPanel.surface_theme() (paper, with

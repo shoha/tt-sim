@@ -791,7 +791,7 @@ static func _rows_of(
 ## so the start-up script graph (test_boot_graph.gd) does not compile it: MapDocumentIO is
 ## reached at start-up, the first map read or written is not. Call its statics on the result.
 static func codec() -> Variant:
-	return load("res://utils/map_rows_codec.gd")
+	return load("res://utils/map/map_rows_codec.gd")
 
 
 ## MapTerrainIO (the terrain section), loaded on first use and named by path for the same reason

@@ -204,7 +204,7 @@ func test_water_warm_leaves_the_lazy_water_scripts_compiled() -> void:
 ## WaterWarm.PATHS names every script WaterEdit loads by path: a new *_PATH constant left out
 ## would compile in a stroke's frame again.
 func test_water_warm_covers_every_lazy_path() -> void:
-	var source := FileAccess.get_file_as_string("res://utils/water_edit.gd")
+	var source := FileAccess.get_file_as_string("res://utils/water/water_edit.gd")
 	var consts := RegEx.create_from_string('(?m)^const [A-Z_]+_PATH := "(res://[^"]+\\.gd)"')
 	var found := 0
 	for m in consts.search_all(source):

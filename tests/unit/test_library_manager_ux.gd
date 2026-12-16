@@ -831,7 +831,7 @@ func test_no_dialog_string_says_plants() -> void:
 		"res://utils/library/library_install.gd",
 		"res://utils/library/library_importer.gd",
 		"res://utils/library/map_libraries.gd",
-		"res://utils/map_library_gate.gd",
+		"res://utils/map/map_library_gate.gd",
 		"res://utils/library/library_transfer_consent.gd",
 		"res://utils/library/library_transfer.gd",
 		"res://scenes/ui/library_transfer_ui.gd",
