@@ -1,10 +1,10 @@
 class_name GroundLookUniforms
 extends RefCounted
 
-## A merged ground look (GroundLook) as shader uniforms (ground ship card 3b). Three materials
+## A merged ground look (GroundLook) as shader uniforms. Three materials
 ## read a look:
 ##   - the bake (shaders/ground_light_field_bake.gdshader), one per look and map: the zones, the
-##     strokes, the painted light and the light reference under their round 20 names
+##     strokes, the painted light and the light reference under their shader names
 ##     (bake_params);
 ##   - the grass (wind_foliage_main, LIGHT_FIELD_TUFT): the tuft and mass shading, the light's
 ##     cap, the reference and the bake (tuft_params);
@@ -13,20 +13,20 @@ extends RefCounted
 ##     layer each slot owns (plan, ground_tables), so a map of several biomes draws each biome's
 ##     own look.
 ## NAMES is the contract table's "r20 name" column (docs/ASSET_PIPELINE.md section 9), so
-## uniforms() gives a look back in round 20's terms; the run-time values (the bake texture and
+## uniforms() gives a look back under those names; the run-time values (the bake texture and
 ## rect, the seed offset, the light reference, the tuft reference, the sun) are passed in.
 ## Everything here is pure but ref_linear and opaque_mean_linear, which read textures once and
 ## cache the result.
 
 ## Looks a map binds at once (the ground shader's look_tex_0..3); a further biome with a look
-## draws today's ground (GroundLookBake warns once).
+## draws the plain ground (GroundLookBake warns once).
 const SLOTS := 4
 ## Biome rows (the ground shader's look_row_slots, four per ivec4) and layers (look_layer_slots).
 const ROW_SLOTS := 256
 const LAYER_SLOTS := GroundLayers.MAX_LAYERS
-## The ground's tables with no look on the map: today's ground.
+## The ground's tables with no look on the map: the plain ground.
 const OFF := {"look_present": 0}
-## The contract key -> round 20 uniform name (zones.colors_linear is zone_color_0 .. 3).
+## The contract key -> shader uniform name (zones.colors_linear is zone_color_0 .. 3).
 const NAMES := {
 	"ref_surface": "ref_surface",
 	"zones.colors_linear": "zone_color_",
@@ -137,7 +137,7 @@ static var _refs: Dictionary = {}
 static var _tuft_refs: Dictionary = {}
 
 
-## Every contract key of `look` under its round 20 name (zone_color_0 .. 3 for the colors; a
+## Every contract key of `look` under its shader name (zone_color_0 .. 3 for the colors; a
 ## look of three colors repeats the third), values as in the look (floats, arrays, names). {}
 ## for no look.
 static func uniforms(look: Dictionary) -> Dictionary:
@@ -369,12 +369,12 @@ static func _mean_linear(tex: Texture2D, opaque: bool) -> Color:
 	return Color(sum.x, sum.y, sum.z)
 
 
-## Color `c` as round 20's GPU got it on a spatial material. The probe set the ground's and the
-## grass's light reference, the grass's tuft reference and the accent tint as a Color, and Godot
+## Color `c` as the GPU reads it on a spatial material. The ground's and the grass's light
+## reference, the grass's tuft reference and the accent tint are set as a Color, and Godot
 ## converts a Color set on a spatial shader's plain vec3 from sRGB to linear (a canvas shader,
-## the bake, takes it as is; measured 2026-10-15, ground ship card 3c: a Color of 0.2711, 0.3928,
-## 0.0485 drew 88, 129, 14 on an unshaded quad, the same Vector3 178, 202, 78). The approved look
-## was tuned on those converted values (grassland's brush mean, 3.2, is about its ground's
+## the bake, takes it as is; measured: a Color of 0.2711, 0.3928,
+## 0.0485 draws 88, 129, 14 on an unshaded quad, the same Vector3 178, 202, 78). The look is
+## tuned on those converted values (grassland's brush mean, 3.2, is about its ground's
 ## luminance over the converted reference, 3.3; over the raw one it is about 1), so those four
 ## take the same conversion here; the bake's values and the rim color (set as a plain vector)
 ## reach the GPU raw.

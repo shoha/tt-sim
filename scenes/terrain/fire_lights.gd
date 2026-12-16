@@ -1,11 +1,11 @@
 class_name FireLights
 extends Node3D
 
-## The persistent fire's lights (FireField; design section 4 "Light", the user's F3 decision
-## of 2026-10-16): at most FireClusters.MAX_LIGHTS shared OmniLight3D, no shadows, range
-## RANGE_M, in the flames' warm color (FireLook.LIGHT_COLOR), over the largest burning clusters
-## (FireClusters.lights), each a little above its cluster's centroid. They carry the fire at
-## dusk and night only: their energy follows FireLook.light_gate of the published sun
+## The persistent fire's lights (FireField; docs/systems/fire.md "The lights"): at most
+## FireClusters.MAX_LIGHTS shared OmniLight3D, no shadows, range RANGE_M, in the flames' warm
+## color (FireLook.LIGHT_COLOR), over the largest burning clusters (FireClusters.lights), each a
+## little above its cluster's centroid. They carry the fire at dusk and night only: their
+## energy follows FireLook.light_gate of the published sun
 ## (FoliageLight.last_sun, written whenever the level's sun changes), and they are hidden while
 ## the gate is 0, so by day they cost nothing.
 ##
@@ -19,25 +19,24 @@ extends Node3D
 
 const NODE_NAME := "FireLights"
 ## How far a light reaches (meters) and its falloff (OmniLight3D.omni_attenuation; 1 is the
-## inverse distance). Broad and flat (round 2's dark probe, the harness's night with the ambient
-## cut): at range 7 and falloff 1 a light only warmed the logs right under it, a low strong
-## light blew out a yellow patch under itself, and range 12 at falloff 0.5 washed the ash, rock
-## and logs across the burn warm, the read of the fire as the scene's light. Round 4 measured
-## (outdoor_night, lights on against off, pixel probes): the burn's char and ash move strongly
-## out to 8 m, but range 12's window, (1 - (d / range)^4)^2, leaves 2 % of the light at 11 m, so
-## the green beyond the burn's edge (10 m and more from a light) never moved; range 20 keeps the
-## near field as it was (within 4 m the window is above 0.99) and leaves an attenuation of 0.24
-## at 11 m (0.016 at range 12): green ground 8-11 m out now warms, canopies near the burn take a
-## lit fire side, with no blown patch. But at range 20 the light still held 0.08 at 16 m, and
-## the critic read night as a dim sunset, everything brown-orange. Round 5 compared four
-## falloffs at the home blaze's light (lights on against off, at 2 to 16 m): range 15 with a
-## decay of 0.75 and energy 18 (FireLook.LIGHT_ENERGY) keeps the near field (0.97 of range 20's
-## light at 4 m), the burn's edge at 11 m about 0.44 of it, 13 m 0.2 and nothing from 15 m, so
-## the firelit pool falls off to the night's green within a few trunk lengths of the burn.
-## Round 6 of the reference fit (spike-flipbook, card ref-fit-flipbook-r2 onward) stands bigger,
-## fewer fires with their own glowing pools on the ground (fire_glow.gdshaderinc), so the light
-## no longer has to carry the burn: range 8 with a decay of 1.4 (energy unchanged) keeps the
-## warmth under and round each fire and leaves the char between fires dark, as round 6 judged.
+## inverse distance). Broad and flat, measured in the harness's night with the ambient cut
+## (outdoor_night, lights on against off, pixel probes): at range 7 and falloff 1 a light only
+## warms the logs right under it, a low strong light blows out a yellow patch under itself, and
+## range 12 at falloff 0.5 washes the ash, rock and logs across the burn warm, the read of the
+## fire as the scene's light. The burn's char and ash move strongly out to 8 m, but range 12's
+## window, (1 - (d / range)^4)^2, leaves 2 % of the light at 11 m, so the green beyond the burn's
+## edge (10 m and more from a light) never moves; range 20 keeps the near field (within 4 m the
+## window is above 0.99) and leaves an attenuation of 0.24 at 11 m (0.016 at range 12): green
+## ground 8-11 m out warms, canopies near the burn take a lit fire side, with no blown patch. But
+## at range 20 the light still holds 0.08 at 16 m, and night reads as a dim sunset, everything
+## brown-orange. Four falloffs compared at the home blaze's light (lights on against off, at 2
+## to 16 m): range 15 with a decay of 0.75 and energy 18 (FireLook.LIGHT_ENERGY) keeps the near
+## field (0.97 of range 20's light at 4 m), the burn's edge at 11 m about 0.44 of it, 13 m 0.2
+## and nothing from 15 m, so the firelit pool falls off to the night's green within a few trunk
+## lengths of the burn. The fires are bigger and fewer, with their own glowing pools on the
+## ground (fire_glow.gdshaderinc), so the light does not have to carry the burn: range 8 with a
+## decay of 1.4 (energy unchanged) keeps the warmth under and round each fire and leaves the
+## char between fires dark.
 const RANGE_M := 8.0
 const DECAY := 1.4
 ## A light stands this share of its cluster's tallest flame above the cluster's centroid,

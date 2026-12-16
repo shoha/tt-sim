@@ -1,7 +1,7 @@
 class_name WaterGrid
 extends Node3D
 
-## A live Water stroke's water (card water-tiles-build, W2a; TerraWaterLive), drawn from the
+## A live Water stroke's water (TerraWaterLive), drawn from the
 ## derive's tile layers as GroundGrid draws the ground: one static grid mesh per derive tile (a
 ## vertex at every second derive sample, its global sample in UV and its tile in UV2.x), displaced
 ## in the vertex shader to the level in a Texture2DArray with a layer per tile (TerraDerive
@@ -10,7 +10,7 @@ extends Node3D
 ## the derive says it holds water (tile_has_water), so a held stroke's water draws in the frame its
 ## derive lands, with no whole-map work. The meshes are made the first time their tile is wet. The
 ## same layers collapse the plants standing in the water (shaders/live_water_hide.gdshaderinc,
-## global uniforms on while the grid stands; W2b), so the hold hides no plant on the CPU.
+## global uniforms on while the grid stands), so the hold hides no plant on the CPU.
 ##
 ## The material. Under the painted look the tiles draw with the painted water's own material
 ## (painter_water.gdshader, `wg_on` per instance): the same palette, strokes and clock as the
@@ -21,11 +21,11 @@ extends Node3D
 ## derive in that frame, so the grid draws only on a frame whose painted water is behind the ground
 ## (`behind`, checked after every other node's process: the press's first landing, before the
 ## lockstep's Joiner runs, and a settled landing's frames until its job lands). Drawn on every
-## held frame, where the derive's level held water a little past the painted field's shore, the
-## grid drew a sliver ring cut on the field's sample grid, its triangles a vertex every second
-## sample, with the depth buffer's white lap on it: the held river's jagged white edge the owner saw
-## (2026-12-09), gone once the stroke settled and the grid went. Hidden, its layers still land
-## (the plants' give-way and depth_at read them).
+## held frame, where the derive's level holds water a little past the painted field's shore, the
+## grid would draw a sliver ring cut on the field's sample grid, its triangles a vertex every
+## second sample, with the depth buffer's white lap on it: a jagged white edge on the held river,
+## gone once the stroke settles and the grid goes. Hidden, its layers still land (the plants'
+## give-way and depth_at read them).
 ## Without a painted material (Classic) the tiles take shaders/water_grid.gdshader's flat wash.
 ## TerraBridgeLive drives it.
 
@@ -52,11 +52,11 @@ const PLANT_HIDE_B := &"live_water_b"
 const PLANT_HIDE_TEX := &"live_water_tex"
 ## How long the give-way takes to let go at the hand-over's release (live_water_b.y eased from 1 to
 ## 0 by release_ease), so the plants it still bends unfold as they folded instead of in one frame
-## (critic round 6), and as calmly as the painted trees grow back (card tree-settle round 19).
+## and as calmly as the painted trees grow back.
 const RELEASE_FADE_S := 0.8
 ## The most one frame advances the fade's own clock: a slow frame (the finished scatter's swap
 ## lands on the hand-over's frames) moves the plants no further than this, so the fade runs a
-## little longer instead of jumping (tree-settle round 19).
+## little longer instead of jumping.
 const RELEASE_MAX_STEP_S := 0.05
 
 ## True while the plants' globals are on (tests; the render server's copy is not readable headless).
@@ -337,7 +337,7 @@ static func release_plants(seconds := 0.0) -> void:
 
 ## The share of its starting strength the release's fade keeps `u` (0 to 1) of the way through:
 ## (1 - u)^3 (1 + 3 u), PainterTreeSettle.keep's curve, no speed at either end and a long soft tail,
-## so the plants unfold from rest and settle (round 4's quad ease-out started at full speed). Pure.
+## so the plants unfold from rest and settle (a quad ease-out starts at full speed). Pure.
 static func release_ease(u: float) -> float:
 	var t := clampf(u, 0.0, 1.0)
 	return pow(1.0 - t, 3.0) * (1.0 + 3.0 * t)
@@ -445,7 +445,7 @@ func depth_at(at: Vector2) -> float:
 	return img.get_pixel(s.x - t.x * TILE + 1, s.y - t.y * TILE + 1).g
 
 
-## depth_at() for world point `p` (the painted trees' give-way, card tree-giveway-ease: the shaders'
+## depth_at() for world point `p` (the painted trees' give-way: the shaders'
 ## live_water_keep sample, asked on the CPU when a landing reaches a tree).
 func depth_world(p: Vector3) -> float:
 	var m := _to_world.affine_inverse() * p

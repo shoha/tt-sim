@@ -1,12 +1,11 @@
 class_name FireSound
 extends Node3D
 
-## The persistent fire's sound (FireField; design: docs/plans/2026-10-11-fire-features/design.md
-## section 4 "Sound", cards F7, F7b and F7c): the roar loop (tools/sfx_spec.py RECORDINGS
-## "fire_roar", a CC0 recording of a large fire processed into a seamless loop, which AudioManager
-## does not play itself) on at most MAX_PLAYERS AudioStreamPlayer3D on the manifest entry's bus,
-## SFX, so the Settings SFX volume governs it. Each player voices one of the strongest fire
-## clusters near what the camera sees.
+## The persistent fire's sound (FireField; docs/systems/fire.md "The sound"): the roar loop
+## (tools/sfx_spec.py RECORDINGS "fire_roar", a CC0 recording of a large fire processed into a
+## seamless loop, which AudioManager does not play itself) on at most MAX_PLAYERS
+## AudioStreamPlayer3D on the manifest entry's bus, SFX, so the Settings SFX volume governs it.
+## Each player voices one of the strongest fire clusters near what the camera sees.
 ##
 ## Placement reuses the clusters FireField finds for its lights (FireClusters.find on each
 ## refresh, handed over by place() with FireClusters.spots), and the players are re-picked (pick,
@@ -16,12 +15,12 @@ extends Node3D
 ## outside every cluster's own nine), each reaching SPOT_REACH_M. It counts by how near those
 ## flames come to the camera's axis, for the orthographic game camera to the screen's middle:
 ## whole within FULL_SHARE of the view's height, fading out by REACH_SHARE, just past the
-## screen's sides, with FULL_MIN_M and REACH_MIN_M under both once zoomed in (card F7c: at zoom 2
-## a fire 3 m from its cluster's centroid fell silent while it filled the view). Its player stands
-## at the flames' point nearest the screen's middle, so a fire around the view sounds centered and
-## one to the right is heard right, alike at every zoom. Its loudness (gain_for) follows its size
-## (square meters of flame, as the lights' energy does) on a square-root curve, full at
-## FULL_SIZE_M2.
+## screen's sides, with FULL_MIN_M and REACH_MIN_M under both once zoomed in (without them, at
+## zoom 2 a fire 3 m from its cluster's centroid falls silent while it fills the view). Its
+## player stands at the flames' point nearest the screen's middle, so a fire around the view
+## sounds centered and one to the right is heard right, alike at every zoom. Its loudness
+## (gain_for) follows its size (square meters of flame, as the lights' energy does) on a
+## square-root curve, full at FULL_SIZE_M2.
 ##
 ## Each player fades toward its cluster's loudness at FADE_PER_S (about a second from silence to
 ## full), so fire appearing, being put out or leaving the view eases in and out; a player whose

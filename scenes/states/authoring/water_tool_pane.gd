@@ -1,10 +1,10 @@
 class_name WaterToolPane
 extends VBoxContainer
 
-## The Water tool's pane in AuthoringPanel (phase 4, P4-4): Ankle / Waist / Deep tiles with a hint
+## The Water tool's pane in AuthoringPanel: Ankle / Waist / Deep tiles with a hint
 ## line saying what the depth means for tokens, the Width row under the header, and an Advanced
 ## foldout with the flow speed (values hidden, like the other panes). The shape (River or Pond) is
-## the hub's top tabs in AuthoringPanel since ui-authoring3 (WaterTool.tabs; Tab on the board
+## the hub's top tabs in AuthoringPanel (WaterTool.tabs; Tab on the board
 ## switches it too), so the authoring pane has no shape field; the Events pane (play) has no tabs
 ## and builds the pane with_shapes, adding the River and Pond tiles (ShapeField; select_shape()).
 ## No numbers in the main flow: the width is Shift+wheel, and the depth a tile. Where water cannot
@@ -133,7 +133,7 @@ func set_pond_row(row: Control) -> void:
 	show_shape(_shape)
 
 
-## Puts the pane in Paint's order (ui-mix-build r5b; the authoring panel's pane only, the play
+## Puts the pane in Paint's order (the authoring panel's pane only, the play
 ## Events pane keeps the order above): the header hidden (the card's title row names the tool), the
 ## depth tiles and their hint, the width (or the pond's size) row, Advanced, then More at the foot
 ## holding the lead. Call after set_pond_row.

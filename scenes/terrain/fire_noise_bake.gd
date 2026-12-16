@@ -1,9 +1,9 @@
 class_name FireNoiseBake
 extends Node
 
-## The ground fire's bake (cards F4b-3, F4b-4 and ground-cost; docs/PERFORMANCE.md "Fire
-## (F4)"). The ground's fire term (fire_glow.gdshaderinc) once evaluated about 45 value noises,
-## nine mask taps and two B-spline reads a burning pixel. Everything of it that does not change
+## The ground fire's bake (docs/PERFORMANCE.md "Fire (F4)"). Evaluated per pixel, the ground's
+## fire term (fire_glow.gdshaderinc) would take about 45 value noises, nine mask taps and two
+## B-spline reads a burning pixel. Everything of it that does not change
 ## with time is a function of map-frame XZ, the fire mask and the flames' rasters, so it is
 ## worked out on the GPU into one texture, the sim bake, that the ground reads with one fetch
 ## where nothing burns and two where it does, and no noise:
@@ -26,8 +26,8 @@ signal baked
 
 const SHADER := preload("res://shaders/fire_ground_bake.gdshader")
 const NODE_NAME := "FireNoiseBake"
-## Texels a meter (card ground-cost: the cracks' and coal lumps' edges stay crisp, no texel
-## steps at the pools' edges).
+## Texels a meter (the cracks' and coal lumps' edges stay crisp, no texel steps at the pools'
+## edges).
 const SIM_PER_M := 16.0
 const MARGIN_M := 1.0
 ## The tiles, side by side: the albedo terms, then the glow terms.

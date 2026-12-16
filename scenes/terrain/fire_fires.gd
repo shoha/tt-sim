@@ -1,9 +1,8 @@
 class_name FireFires
 extends RefCounted
 
-## The persistent fire's placement: fewer, bigger fires (the reference fit's round 6, user
-## 2026-10-17; docs/plans/2026-10-11-fire-features/production.md). FireField.plan_block hands
-## every block here, so the rasters, the cluster sums, the lights and the budget follow the fires
+## The persistent fire's placement: fewer, bigger fires. FireField.plan_block hands every block
+## here, so the rasters, the cluster sums, the lights and the budget follow the fires
 ## that show. The lattice, the mask read, the clump noise and the bands are FireField's
 ## (FireField.LatticeWindow); what stands on them:
 ##   - in the flames band a clump draws as one fire: a burning point (out of its clump's gap)

@@ -17,8 +17,8 @@ extends RefCounted
 ## corners can overhang the terrain) takes the height of the nearest sample that hit, or 0
 ## when none did.
 ##
-## Before this existed a dressed document's heights stayed flat 0, so everything painted
-## was generated at Y = 0, floating over dips and buried under rises. snap_rows() moves such
+## Without it a dressed document's heights stay flat 0, so everything painted
+## is generated at Y = 0, floating over dips and buried under rises. snap_rows() moves such
 ## rows onto the sampled ground (see MapSourceLoader.fit_dressing_ground_async).
 ##
 ## The same sampler, over any regular grid (begin_grid), gives a Blender map's grid overlay

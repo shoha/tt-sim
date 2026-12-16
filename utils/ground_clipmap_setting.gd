@@ -10,13 +10,12 @@ extends RefCounted
 ## sharpest levels at close zoom (the ground there reads softer than the per-pixel one) and
 ## keeps the memory down: 96 MB at 3, 128 MB at 4, 160 MB at 5, plus about 24 MB of strip
 ## viewports while strips are drawn, freed 2 s after the last (measured on 100, 200 and 320 ft
-## maps, clipmap4; 48 MB for the map's life before). OFF draws the per-pixel ground as before
-## the clipmap. The setting is read when a map builds its terrain (whether to attach one) and by a
-## clipmap that exists (the cap every frame, OFF every 30 frames), so Apply takes the cap and OFF
-## at once (the clipmap frees itself and the plain shaders return) and turning it back on at the
-## next map (checked through the Settings UI, clipmap3). Kept apart from GroundClipmap so Settings,
-## which the start-up names, does not pull the clipmap's scripts into every launch
-## (test_boot_graph).
+## maps). OFF draws the per-pixel ground without a clipmap. The setting is read when a map
+## builds its terrain (whether to attach one) and by a clipmap that exists (the cap every frame,
+## OFF every 30 frames), so Apply takes the cap and OFF at once (the clipmap frees itself and the
+## plain shaders return) and turning it back on at the next map (checked through the Settings
+## UI). Kept apart from GroundClipmap so Settings, which the start-up names, does not pull the
+## clipmap's scripts into every launch (test_boot_graph).
 
 ## The clipmap off: the per-pixel ground.
 const OFF := 0

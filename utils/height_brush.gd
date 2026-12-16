@@ -4,7 +4,7 @@ extends RefCounted
 ## The pure rules behind authoring's sculpt operations on MapDocument.heights: how far one
 ## exposure raises or lowers a sample, how smoothing and flattening pull it toward a goal,
 ## and the steep profile a tier step uses. HeightStroke applies them over a brush capsule;
-## the P3-5 Sculpt tool picks the operation and its target. Every function is pure.
+## the Sculpt tool picks the operation and its target. Every function is pure.
 ##
 ## Weights. A sample's weight is MaskBrush.falloff(distance / radius), (1 - t^2)^2, the same
 ## soft profile the mask brushes use, so a raised hill has no crease at its rim.
@@ -13,7 +13,7 @@ extends RefCounted
 ## remembers how far inside the brush the stroke has reached it (its inset, meters from the
 ## ring's edge, the largest over all dabs), and its goal is tier_goal() of its height when
 ## the stroke began, the stroke's target (a whole tier, k * tier_height_m) and that inset:
-## the cliff profile the user chose, a steep face at the ring's edge (TIER_FACE_DEG, steeper
+## the cliff profile: a steep face at the ring's edge (TIER_FACE_DEG, steeper
 ## than TerrainRules' full-rock slope, so the automatic cliff rule turns it into the biome's
 ## rock), a rounded lip of TIER_LIP_M over TIER_LIP_WIDTH_M at its top (a convex shoulder the
 ## lip rule keeps grassy), then the flat top exactly at the target. The foot stays concave
@@ -21,12 +21,12 @@ extends RefCounted
 ## strokes over an existing tier leave it and higher ground alone. The goal is geometry, not
 ## exposure: a held brush does not climb past the tier.
 ##
-## Soft profile (P3-7). That sharp profile (face, lip, top: TIER_FACE_DEG's 0.37 m face is
+## Soft profile. That sharp profile (face, lip, top: TIER_FACE_DEG's 0.37 m face is
 ## narrower than two samples) is averaged over a tent TIER_SOFTEN_M wide on either side before
 ## it is sampled, i.e. band-limited to what the 0.25 m grid and its fixed quad diagonal can
 ## draw. Sampled sharp, a face running at any angle but the two grid axes and the drawn
-## diagonal broke into a sawtooth of teeth up to 0.25 m deep along its length (the triangles
-## straddling the foot and the lip kinks tilt along the face), which read as stair-stepped
+## diagonal breaks into a sawtooth of teeth up to 0.25 m deep along its length (the triangles
+## straddling the foot and the lip kinks tilt along the face), which reads as stair-stepped
 ## rock and a zigzag grid tint on every curved or diagonal tier. The tent keeps the teeth under
 ## 0.075 m at every angle (test_diagonal_tier_faces_do_not_saw) for a face of
 ## 66 degrees at its steepest (63 read by the shading normals, still past full rock); an
@@ -58,8 +58,7 @@ const TIER_CUT := 5
 ## Meters per second of exposure at full weight for raise and lower, per meter of brush
 ## radius (at least RAISE_MIN_M_PER_S): a hill keeps its proportions whatever the brush
 ## size, so a few seconds of dwell make a rounded hill about half as high as it is wide
-## rather than a spire (P3-5 look pass: a flat 1.5 m/s turned a 5 m brush held for 3 s into
-## a 7 m rock cone).
+## rather than a spire (a flat 1.5 m/s turns a 5 m brush held for 3 s into a 7 m rock cone).
 const RAISE_PER_RADIUS := 0.1
 const RAISE_MIN_M_PER_S := 0.2
 ## Approach rates (per second at full weight) of smooth, flatten and tier.
@@ -69,7 +68,7 @@ const TIER_RATE := 10.0
 ## Smoothing averages over a square window whose half-width is this fraction of the brush
 ## radius (at least one sample): a big brush smooths broad shapes, a small one detail.
 ## 0.35: a few passes of a 2.5 m brush across a tier face lay it back into a walkable ramp
-## (at 0.15 the window was one or two samples and a face barely softened).
+## (at 0.15 the window is one or two samples and a face barely softens).
 const SMOOTH_KERNEL_FRACTION := 0.35
 ## The sharp profile's face angle from horizontal. After the soft profile's tent the face is
 ## 66 degrees at its steepest, and the shading normals (central differences over two sample

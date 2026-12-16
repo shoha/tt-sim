@@ -1,7 +1,7 @@
 class_name GroundLayerTable
 extends RefCounted
 
-## Pure rules for the layer table of an authored map's ground shader (phase 3, P3-4): which
+## Pure rules for the layer table of an authored map's ground shader: which
 ## palette surfaces get one of the shader's MAX_LAYERS layer slots, what each slot's weight
 ## channel holds, which slot draws each biome's cliff and scree, and the two RGBA8 weight
 ## maps. No nodes, no textures, no side effects, so every rule is unit-testable headless.
@@ -36,7 +36,7 @@ extends RefCounted
 ## ground surface share one rule pair (the dominant one's); in the built-in palette every
 ## ground surface implies one cliff surface, so it never shows.
 ##
-## Ground accents (2026-09-27, GroundAccents): each ground component also carries the
+## Ground accents (GroundAccents): each ground component also carries the
 ## ground_accents of the biome that dominates it (the same biome as its rule pair), broad
 ## patches of other ground surfaces the shader cuts out of that component's own ground after
 ## the rules took their share (painted > rules > accents > biome ground). An accent is
@@ -552,7 +552,7 @@ static func source_mask(the_plan: Dictionary, source: int) -> int:
 
 ## The ground shader's slot mask uniforms for `plan`: which slots are painted, biome ground,
 ## painted rock (layer_cliff_paint_mask: never yields to the automatic rules) and painted
-## built surfaces (layer_trample_mask: a faint trampled fringe around them, P3-6).
+## built surfaces (layer_trample_mask: a faint trampled fringe around them).
 static func shader_masks(the_plan: Dictionary) -> Dictionary:
 	return {
 		"layer_painted_mask": source_mask(the_plan, Source.PAINTED),
@@ -579,8 +579,8 @@ static func painted_role_mask(the_plan: Dictionary, role: String) -> int:
 ## biome when that biome is routed to it; a PAINTED slot's channel the painted weight of
 ## the document slots routed to it; a RULE slot's channel is 0. Masks shorter than the grid
 ## read as unpainted. This is the CPU adapter from the document's format 2 entries
-## (MapDocument's header) to the 8-slot shader's channels; the index ground shader (ground
-## layers card G3) uploads the entry planes verbatim and removes it.
+## (MapDocument's header) to the 8-slot shader's channels; the index ground shader uploads
+## the entry planes verbatim, so only tests call it.
 static func weight_planes(
 	doc: MapDocument, biome_layers: PackedInt32Array, painted_layers: PackedInt32Array, rect: Rect2i
 ) -> Array[PackedByteArray]:

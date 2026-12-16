@@ -41,10 +41,10 @@ extends RefCounted
 ## crossings, fire or anchors as if it had none. Format 2 replaced format 1's surfaces.png
 ## (slots 0-3 in R, G, B, A) and surfaces_b.png (slots 4-7, at most 8 surfaces) with the
 ## entry pair, so it is a bump: a format 1 build refuses a format 2 document rather than
-## read it as unpainted and lose the paint on its next save. The reader migrated format 1
-## (MapSurfacesIO, which reads and writes the surface entries).
+## read it as unpainted and lose the paint on its next save. MapSurfacesIO reads and writes the
+## surface entries.
 ##
-## Format 4 (topic mapformat, 2026-11-09) stores the rows in binary instead of JSON
+## Format 4 stores the rows in binary instead of JSON
 ## (`scatter.json`, `props.json` and `mass_anchors.json` of formats 1 to 3), 3.4 times smaller
 ## at 320 ft; MapRowsCodec holds the layout and the quantization. It is a hard bump: this build
 ## reads 4 and 5 only, and refuses a document of an older format with a warning that names the
@@ -52,7 +52,7 @@ extends RefCounted
 ## refuses 4 and 5 the same way. No migration: the suite has no users to carry old maps (rule
 ## "Nothing is off limits").
 ##
-## Format 6 (terraform phase 1, 2026-11-22) is written only by a document with a terrain section
+## Format 6 is written only by a document with a terrain section
 ## (MapDocument.terra, `terrain/prims.bin`, MapTerrainIO), and is read only in format 6: a build
 ## that knows no terrain refuses it rather than dropping the section on its next save, as for
 ## format 2. A document without a section writes 4 or 5 with its entries unchanged.
@@ -77,9 +77,9 @@ extends RefCounted
 ##
 ## write() is reproducible: the same document packs to the same bytes. ZIPPacker stamps each
 ## entry with the wall clock unless given a time (a DOS time, two-second steps), so two saves of
-## one document either side of a step differed in those bytes alone, which changed the file's
-## MapFileHash (a client re-downloaded an unchanged map) and now and then failed a byte-for-byte
-## re-save test in the gate (card flaky-gate-tests). Every entry carries ENTRY_TIME instead.
+## one document either side of a step would differ in those bytes alone, which would change the
+## file's MapFileHash (a client re-downloads an unchanged map) and now and then fail a
+## byte-for-byte re-save test. Every entry carries ENTRY_TIME instead.
 ##
 ## Writing is two halves (MapDocumentSnapshot): a capture on the main thread (copy-on-write
 ## copies of the packed data, the manifest and the object lists' entries) and an encode that
@@ -184,7 +184,7 @@ const MAX_WARNINGS := 50
 ## Row components per meter-or-unit the rows are snapped to: 1024 steps, so a snapped value is
 ## an exact float32 multiple of ROW_STEP and MapRowsCodec's integer codes are exact. 0.98 mm in
 ## position, about 0.1 degree in a rotation, 0.1 % in a scale: not visible at tabletop zoom
-## (2026-11-09, topic mapformat; the 1 um grid of formats 1 to 3 cost 3.4 times the bytes). The
+## (a 1 um grid costs 3.4 times the bytes). The
 ## native scatter generator snaps with the same step (`row_step` in ScatterNative.consts), so a
 ## regenerated cell and the same cell read back are bit-equal.
 const ROW_UNIT := 1024
@@ -248,7 +248,7 @@ static func write_snapshot(snapshot: MapDocumentSnapshot, path: String) -> Error
 ## Renames `temp` over `path`, trying again RENAME_TRIES times RENAME_RETRY_MS apart while it
 ## fails: on Windows the rename fails while any handle holds the target open (see the header),
 ## and a reader is usually brief (the main thread hashing the file, a peer's download, a test
-## reading it back), so a worker's save waits it out instead of failing (card authfirst: a
+## reading it back), so a worker's save waits it out instead of failing (without the retries, a
 ## quit-during-write test that read the file while the worker renamed lost one save in three).
 ## Either way the target stays a whole document. Any thread.
 static func rename_over(temp: String, path: String) -> Error:

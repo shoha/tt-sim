@@ -1,10 +1,9 @@
 class_name GroundMassStamps
 extends RefCounted
 
-## The ground under each grass mass (ground ship card 3b, ground look `mass.shade` and
-## `mass.lift`; round 20's probe `_mass_shade`): a soft shade on the mass's sun-away side and a
-## faint underpaint lift on its sunward side, stamped into the look's bake (GroundLookBake) so
-## they cost nothing per frame.
+## The ground under each grass mass (ground look `mass.shade` and `mass.lift`): a soft
+## shade on the mass's sun-away side and a faint underpaint lift on its sunward side, stamped
+## into the look's bake (GroundLookBake) so they cost nothing per frame.
 ##
 ## The masses come from the anchored grass instances (MultiMesh custom data .w = 1, .yz the
 ## offset to the mass anchor: ScatterMass), grouped by anchor; each is an ellipse of two standard

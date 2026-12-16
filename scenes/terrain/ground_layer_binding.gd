@@ -1,7 +1,7 @@
 class_name GroundLayerBinding
 extends RefCounted
 
-## The index ground's binding (ground layers card G3, docs/systems/authored_terrain.md): what
+## The index ground's binding (docs/systems/authored_terrain.md): what
 ## AuthoredTerrain's ground material reads, kept in step with its MapDocument. Split out of
 ## AuthoredTerrain so that class keeps its nodes; the rules are GroundLayers' (the layer list
 ## and the routing table), the textures GroundLayerArrays', the shader's LAYERS section says
@@ -25,7 +25,7 @@ extends RefCounted
 ## it a surface falls back to the nearest by mean albedo and an accent is dropped, each with
 ## one warning.
 ##
-## The broad edge (the two-scale edge's wide tint, BROAD EDGE in the shader; card G4) is one
+## The broad edge (the two-scale edge's wide tint, BROAD EDGE in the shader) is one
 ## tint map, GroundBroadTint's: per biome slot and per painted surface a tint (mean color and
 ## weight; no slot limit), the premultiplied tint per sample in a CPU mirror (tint_mirror),
 ## box-filtered into broad_texture, and per layer its color and painted tint weight
@@ -34,10 +34,10 @@ extends RefCounted
 ## component already drawn (a layer list compacted, a biome's ground replaced) recomputes it
 ## whole.
 
-## A held Paint stroke's settled write (TerraBridge.land_held_paint, card terraform-p3-surfaces):
-## the document's planes now equal what these maps, the tint and the zone maps took from
-## held_surfaces during the stroke, so no ground_edited follows; only readers of the document's own
-## planes have work (PainterSurfaces' path slots: it connects while it reads held_surfaces).
+## A held Paint stroke's settled write (TerraBridge.land_held_paint): the document's planes now
+## equal what these maps, the tint and the zone maps took from held_surfaces during the stroke,
+## so no ground_edited follows; only readers of the document's own planes have work
+## (PainterSurfaces' path slots: it connects while it reads held_surfaces).
 signal held_written
 
 ## Rows of the shader's routing table and its accent entries.
@@ -77,8 +77,8 @@ var last_index_usec: int = 0
 
 ## Microseconds the last prepare_step() took.
 var last_prep_usec: int = 0
-## While a Paint stroke on the terrain core holds (card terraform-p3-surfaces; TerraBridge sets it
-## and clears it at the stroke's settled write): the paint planes of a document rect as the derive
+## While a Paint stroke on the terrain core holds (TerraBridge sets it and clears it at the
+## stroke's settled write): the paint planes of a document rect as the derive
 ## has them (TerraDerive.doc_surfaces' form, an empty rect for the whole map; empty while it is
 ## busy), since the document's wait for that write. Followers of AuthoredTerrain.ground_edited that
 ## read the planes read them from here meanwhile (PainterSurfaces' zone maps). Invalid otherwise.
@@ -152,7 +152,7 @@ func update_region(rect: Rect2i, water: bool) -> bool:
 	return false
 
 
-## A held paint frame from the terrain core (card terraform-p3-surfaces): the paint planes of the
+## A held paint frame from the terrain core: the paint planes of the
 ## samples in `rect` (clipped to the grid by the caller) as `block` (TerraDerive.doc_surfaces of
 ## `rect`: the rect's index rows, then its weight rows) written into the kept paint index and weight
 ## maps by region and uploaded, and the broad tint of `rect` from the same bytes; the document's

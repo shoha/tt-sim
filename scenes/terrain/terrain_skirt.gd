@@ -3,16 +3,16 @@ extends RefCounted
 
 ## The ground skirt's material, its mesh and its in-place updates after an edit on the map edge
 ## (AuthoredTerrain.get_skirt(), which owns the node and the state; SkirtExits adds what runs on
-## under it). Split out of AuthoredTerrain to keep that class a readable size.
+## under it). It lives apart from AuthoredTerrain to keep that class a readable size.
 ##
 ## The skirt continues one surface: the base, or a painted surface that covers the map's edge
 ## (edge_surface), so a new forest map whose edge band is greened
-## (LandformPlacement.paint_sparse) fades out on grass rather than a brown forest-floor halo
-## (2026-10-09). The choice is made when the ground's tables are bound (a build, a new biome or
+## (LandformPlacement.paint_sparse) fades out on grass rather than a brown forest-floor halo.
+## The choice is made when the ground's tables are bound (a build, a new biome or
 ## surface); a later stroke that paints the edge without changing them shows on the skirt at
 ## the next.
 ##
-## Two surfaces (card skirtring): the skirt receives no shadows (its shaders declare
+## Two surfaces: the skirt receives no shadows (its shaders declare
 ## shadows_disabled; PERFORMANCE.md "Ground skirt shadows"), except an INNER RING, the first
 ## TerrainMeshBuilder.SKIRT_SHADOW_RINGS ring steps past the map edge, drawn with the ring shaders
 ## (the same without the render mode) as the mesh's second surface, so a tall caster at the edge
@@ -121,7 +121,7 @@ static func edge_surface(doc: MapDocument) -> int:
 	for z in range(1, last_z):
 		edge.append(doc.sample_index(0, z))
 		edge.append(doc.sample_index(last_x, z))
-	# One walk over the edge for every slot (card painter-path-first): a walk per slot cost about
+	# One walk over the edge for every slot: a walk per slot would cost about
 	# 1 ms a painted surface at 320 ft on every new surface's first dab. Each slot takes what
 	# MapDocument.surface_weight reads, its first entry of nonzero weight in each sample.
 	var totals := PackedInt64Array()
@@ -208,7 +208,7 @@ static func update_in_place(
 		_upload_range(skirt_mesh, mirror, indices)
 
 
-## A held frame of a core stroke whose heights stay in the derive (card terraform-p3-followers): the
+## A held frame of a core stroke whose heights stay in the derive: the
 ## skirt of `terrain` follows the edit of document rect `rect` (the samples whose heights changed)
 ## from the derive's own skirt mirror (TerraDerive.painted_skirt(): skirt_vertex_mirror()'s layout,
 ## the same bytes the document's heights would give), as AuthoredTerrain.refresh_skirt() follows a

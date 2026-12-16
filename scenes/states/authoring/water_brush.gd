@@ -1,14 +1,14 @@
 class_name WaterBrush
 extends BrushMode
 
-## The Water tool's mode (phase 4, P4-4; WaterTool): what a Water press does (a river's line,
+## The Water tool's mode (WaterTool): what a Water press does (a river's line,
 ## a pond stroke, an erase), the width rule, and the previews drawn under the ring. BrushTool
 ## routes the tool's press, frames, release and cancel to it (the BrushMode hooks at the end of
 ## this file), and a refused press or release emits the brush's `refused` with the reason. What
 ## the water does to the map is the terrain core's (TerraEditor's water hooks, TerraWaterTools,
 ## TerraWaterLive).
 ##
-## River: the line tool's gesture (LineGesture, shared with Fire's Line, card F5e): the press
+## River: the line tool's gesture (LineGesture, shared with Fire's Line): the press
 ## starts the line, every frame records the pointer's ground point at the gesture's spacing for
 ## the river's width, the line ends where the pointer was let go and is Chaikin-smoothed for the
 ## preview and the carve, and the chip reads "River  Waist  40 ft". The release carves it
@@ -16,12 +16,12 @@ extends BrushMode
 ## its water draws. The ribbon is the line tool's (LineRibbon) in the river's hue
 ## (ribbon_style(): RIBBON_HUE over the fill every line tool shares); its gradient and chevrons
 ## show the way the water will really run (flow_line(): a line drawn uphill is reversed, as the
-## plan reverses it, WaterFallPlan.orient, P4c-5). Pond: the press starts a pond stroke (a press
+## plan reverses it, WaterFallPlan.orient). Pond: the press starts a pond stroke (a press
 ## inside a pond extends it) whose dabs BrushTool paints like the Biome brush's, the dab growing
 ## with dwell (POND_DWELL_GROW); the painted dabs preview its area. Ctrl at the press (either
 ## tile): an erase stroke, in the erase ring's salmon, and the chip reads "Erase water".
 ## The width is the brush size, never below the depth class's narrowest channel
-## (radius_for()). A river may be drawn on past the map edge (P6-1): where the pointer leaves
+## (radius_for()). A river may be drawn on past the map edge: where the pointer leaves
 ## the ground there (the skirt has no collision), it meets the level of the last ground the
 ## line touched (hit_past_edge()), and the river keeps those points as its course into the skirt.
 ## The release goes to TerraWaterTools.add_river (one river primitive) through
@@ -30,10 +30,10 @@ extends BrushMode
 ## the stroke instead while it is on (_live()).
 ## A released stroke's preview (a river's veil, a pond's dabs) stays until its water draws
 ## (landing(): on primitives the painted water's first new sample, TerraEditor.water_waiting), so
-## the release never shows a frame with neither (card terraform-p3-arrival round 4: a pond's dabs
-## went on the release and the water drew two frames later). On terrain primitives the carved bed
-## takes over instead (card arrival-preview): the preview fades over it from the frame it draws
-## (bed_share()), and the water then arrives over the bed from its head (PainterWaterArrival).
+## the release never shows a frame with neither (a pond's dabs that went on the release would
+## leave the water drawing two frames later). On terrain primitives the carved bed takes over
+## instead: the preview fades over it from the frame it draws (bed_share()), and the water then
+## arrives over the bed from its head (PainterWaterArrival).
 ## A pond's dabs are drawn as one soft-edged shape laid on the ground in the water's luminous
 ## shallow blue (_draw_pond()); released, it dissolves from its outline in onto the first pool
 ## (pond_cover()) instead of fading. A released river's line turns into the same veil along its
@@ -54,11 +54,11 @@ const RIVER_MIN_LENGTH_M := StrokePath.MIN_LENGTH_M
 ## The pond dab's growth with dwell (1 + POND_DWELL_GROW at BrushTool.DWELL_MAX).
 const POND_DWELL_GROW := 0.35
 ## The river's hue over the line tool's look (LineRibbon.lay_style): the band and its edge in
-## lake, the glow in light lake, the ring's color; the fire line's LAY_HUE in blue (card F5h,
-## user 2026-10-18: every width, alpha, edge, glow, ink, cap, chevron and fill one, only the hue
-## differing). The fill rises from upstream to downstream, so the gradient shows the flow too.
+## lake, the glow in light lake, the ring's color; the fire line's LAY_HUE in blue (every width,
+## alpha, edge, glow, ink, cap, chevron and fill is the fire line's, only the hue differs). The
+## fill rises from upstream to downstream, so the gradient shows the flow too.
 ## An erase is the line tool's one erase (LineRibbon.ERASE_STYLE, no wash): even a low salmon
-## wash, the water's complement, grayed the river (F5g).
+## wash, the water's complement, grays the river.
 const RIBBON_HUE := {"tint": ThemeColors.LAKE, "glow": ThemeColors.LAKE_LIGHT}
 ## The erase's chip: "Erase water" (readout_text(); the line tool's erase pattern, as "Put out
 ## fire" with a length when one is given).
@@ -70,7 +70,7 @@ const FULL := "The map holds as much water as it can. Erase some to make room."
 const DEPTH_LABELS: Array[String] = ["Ankle", "Waist", "Deep"]
 ## A pond preview's grid (m) and the soft edge inside its outline (m); its fill, a luminous
 ## shallow-water blue (lake shallow), opaque enough that the ground barely shows through: a
-## translucent lake over the tan bed mixed to gray (round 6: light lake lit at 1.5 a pale mint
+## translucent lake over the tan bed mixes to gray (light lake lit at 1.5 is a pale mint
 ## sticker, lake at 0.36 lit at 1.2 a dull sage veil and a gray-taupe film over the sand).
 const POND_CELL_M := 0.4
 const POND_SOFT_M := 0.7
@@ -79,11 +79,11 @@ const POND_ALPHA := 0.75
 ## A released pond's preview dissolves rather than fading: its cover shrinks from the outline in
 ## over POND_FADE_S once the bed draws, its front wobbled by soft blobs POND_BLOB_M across
 ## (POND_BLOB_SHARE of the order), each point going from veil to bare bed over POND_DISSOLVE of the
-## order, so no frame lays a thin veil over the whole bed. Round 7's probe: the same color faded by
-## alpha still went gray over the bed for three frames, a dissolve by blobs alone read as scattered
+## order, so no frame lays a thin veil over the whole bed. The same color faded by alpha still
+## goes gray over the bed for three frames, a dissolve by blobs alone reads as scattered
 ## patches; this one gathers onto the first pool as it forms. A released river's preview is the
-## same veil (river_shape()) and dissolves the same way (card arrival-river-preview): its old
-## line-tool ribbon in lake, faded by alpha over the new sand channel, showed a gray-blue film.
+## same veil (river_shape()) and dissolves the same way: a line-tool ribbon in lake, faded by
+## alpha over the new sand channel, would show a gray-blue film.
 const POND_FADE_S := 0.2
 const POND_BLOB_M := 2.0
 const POND_BLOB_SHARE := 0.35
@@ -204,9 +204,9 @@ static func ground_reader(editor: AuthoringEditor) -> Callable:
 
 
 ## A drawn river `line` (world XZ) with its points on a rise moved to where the author pointed
-## once the rise is cut (card painter-water-cut). The pointer's ray met the top of the rise, short
-## of where it meets the ground the cut leaves, so the river as carved swerved away from the line
-## on the screen at every wall (by the wall's height in a 45 degree view). Each point standing
+## once the rise is cut. The pointer's ray meets the top of the rise, short of where it meets the
+## ground the cut leaves, so the river as carved would swerve away from the line on the screen at
+## every wall (by the wall's height in a 45 degree view). Each point standing
 ## over the lowest ground upstream of it (in the flow's direction, flow_line(); `ground_of` the
 ## plan's reader) by more than half WaterCarve.CUT_FROM_M moves along its ray's ground track
 ## (`slant_of`: BrushTool.ray_slant, world XZ per meter of height at a world point) by that rise,
@@ -327,9 +327,8 @@ func holding(editor: AuthoringEditor) -> bool:
 ## The released preview's share of its strength (1: whole): from the frame the bed of this release
 ## draws (TerraBridge.bed_frame, the conversion's landing) down to 0 over `fade_s` (the veil's
 ## dissolve, a river's and a pond's alike), so the carved bed takes over from the preview and the
-## water arrives over the bed from its head (card arrival-preview: held on to the first water, the
-## preview read as a gray film over the new bed, and a pond's as water that drained before the real
-## water came).
+## water arrives over the bed from its head (a preview held on to the first water reads as a gray
+## film over the new bed, and a pond's as water that drained before the real water came).
 func bed_share(editor: AuthoringEditor, fade_s: float = POND_FADE_S) -> float:
 	if editor == null or not _bed_drawn(editor):
 		return 1.0
@@ -363,8 +362,8 @@ func hit_past_edge(origin: Vector3, direction: Vector3) -> Vector3:
 
 
 ## The Water tool aims at what the author sees: over water the pointer's ray stops at the water
-## surface (the drawn level), not at the bed under it (W1f: a Ctrl bite aimed at a pond's water
-## landed 2.4 to 3.6 m along the view, where the ray met the 2 m deep basin's floor).
+## surface (the drawn level), not at the bed under it (a Ctrl bite aimed at a pond's water lands
+## 2.4 to 3.6 m along the view when the ray meets the 2 m deep basin's floor).
 func hit_surface(
 	editor: AuthoringEditor, origin: Vector3, direction: Vector3, ground: Vector3
 ) -> Vector3:
@@ -573,9 +572,8 @@ static func _lattice(x: float, z: float) -> float:
 ## evenly to a soft edge POND_SOFT_M inside its outline in POND_COLOR at POND_ALPHA, premultiplied
 ## for the glow layer, and each point's dissolve order (pond_cover(): its depth inside the outline
 ## as a share of the deepest, wobbled by pond_blob()): {"points": world, "colors", "order",
-## "indices"}. Each disc used to be drawn flat at its center's height and faintly filled, so the
-## overlaps piled up into an airbrushed haze that ran off the ground on a slope (card
-## arrival-preview). Pure but for `height_of`.
+## "indices"}. Discs each drawn flat at their center's height and faintly filled would pile their
+## overlaps into an airbrushed haze that runs off the ground on a slope. Pure but for `height_of`.
 static func pond_shape(dabs: PackedVector3Array, height_of: Callable) -> Dictionary:
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
@@ -605,10 +603,10 @@ static func pond_shape(dabs: PackedVector3Array, height_of: Callable) -> Diction
 ## the same grid and ground, filled to a soft edge (POND_SOFT_M, at most half the half-width so a
 ## brook's veil still reaches POND_ALPHA on its center line) in POND_COLOR at POND_ALPHA, and each
 ## point's dissolve order its depth inside the band as a share of the half-width, wobbled by
-## pond_blob(): it dissolves from both banks in onto the center line (pond_cover()). The probe
-## for this (card arrival-river-preview) also tried the veil drawing back from its tail toward
-## the head: it reversed the motion just as the water set out from the head, and mottled
-## mid-fade. Empty arrays for a line under two points. Pure but for `height_of`.
+## pond_blob(): it dissolves from both banks in onto the center line (pond_cover()). A veil
+## drawing back from its tail toward the head would reverse the motion just as the water sets out
+## from the head, and mottle mid-fade. Empty arrays for a line under two points. Pure but for
+## `height_of`.
 static func river_shape(
 	line: PackedVector2Array, radius: float, height_of: Callable
 ) -> Dictionary:
@@ -768,9 +766,9 @@ func end(brush: BrushTool) -> void:
 				)
 				brush.editor.terra.water_live.end_river(line, radius(brush.get_radius()))
 			elif brush.editor.terra.water_live.keeps_held():
-				# Card river-gesture: a line under the minimum keeps the pool it showed while held
-				# (the stub at the press, TerraWaterLive.river_data). It used to vanish on release
-				# with no word: the live view promised water the release dropped.
+				# A line under the minimum keeps the pool it showed while held (the stub at the
+				# press, TerraWaterLive.river_data): dropping it on release would leave the live
+				# view promising water the release took away.
 				brush.editor.terra.water_live.end_river(line, radius(brush.get_radius()))
 			else:
 				brush.editor.terra.water_live.cancel()

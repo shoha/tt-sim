@@ -1,11 +1,11 @@
 class_name GroundLayers
 extends RefCounted
 
-## Pure rules for the index-based ground (docs/plans/2026-10-11-ground-layers/design.md):
-## which palette surfaces a map's layer arrays hold, at which index, and the per-biome
-## routing table the shader reads by biome slot. No nodes, no textures, no side effects, so
-## every rule is unit-testable headless. It replaces GroundLayerTable's eight shared slots;
-## nothing shipped uses it yet (the ground's binding adopts it in card G3).
+## Pure rules for the index-based ground (docs/systems/authored_terrain.md): which palette
+## surfaces a map's layer arrays hold, at which index, and the per-biome routing table the
+## shader reads by biome slot. No nodes, no textures, no side effects, so every rule is
+## unit-testable headless. The ground's binding (GroundLayerBinding) adopts it in place of
+## GroundLayerTable's eight shared slots.
 ##
 ## The layer list. A map draws its surfaces from four Texture2DArrays (albedo, normal, ORM,
 ## height) whose layers are this list, in order: one entry per palette surface the map uses

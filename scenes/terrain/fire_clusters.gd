@@ -2,9 +2,9 @@ class_name FireClusters
 extends RefCounted
 
 ## Where the persistent fire's lights and smoke stand, and which cluster each burning cell's
-## flames belong to, which the sound hears (FireField, FireSound; design:
-## docs/plans/2026-10-11-fire-features/design.md section 4, "Light", "Smoke" and "Sound"). Pure
-## and deterministic, so every peer agrees, and run only when blocks re-plan, never per frame.
+## flames belong to, which the sound hears (FireField, FireSound; docs/systems/fire.md "The
+## clusters", "The lights", "The smoke" and "The sound"). Pure and
+## deterministic, so every peer agrees, and run only when blocks re-plan, never per frame.
 ##
 ## A cluster is a hot spot of the burn, found on a coarse grid of CELL_M cells: each cell sums
 ## the size of the flames standing in it, a flame's height squared (square meters, about its

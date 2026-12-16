@@ -1,7 +1,7 @@
 class_name GroundLookBake
 extends Node
 
-## The ground look's bake and bindings on an authored map (ground ship card 3b; contract:
+## The ground look's bake and bindings on an authored map (contract:
 ## docs/ASSET_PIPELINE.md section 9 "Ground look and grass masses"; system doc:
 ## docs/systems/authored_terrain.md "Ground look"). AuthoredTerrain owns one, as a child.
 ##
@@ -10,9 +10,9 @@ extends Node
 ## that bakes its zones and painted light over the map plus MARGIN_M at TEXELS_PER_M
 ## (shaders/ground_light_field_bake.gdshader, square-root RGBA8, rendered once), with the grass
 ## masses' shade and lift stamped over it (GroundMassStamps). The ground and its skirt read every
-## slot's texture and per-slot values, and per pixel weigh today's ground against the looked one
+## slot's texture and per-slot values, and per pixel weigh the plain ground against the looked one
 ## by the share of their biome components that carry a look, so a map of several biomes draws
-## each with its own look and a biome without one (a fire's burnt forest included) as today. The
+## each with its own look and a biome without one (a fire's burnt forest included) plain. The
 ## grass of a looked biome (its palette species of kind grass) takes the tuft and mass shading
 ## and reads its biome's bake. One more SubViewport, the steep bake, holds every slot's fields
 ## in height layers for steep faces (GroundSteepZones, shaders/ground_steep_bake.gdshader), baked
@@ -38,7 +38,7 @@ const BAKE_SHADER := preload("res://shaders/ground_light_field_bake.gdshader")
 const STEEP_SHADER := preload("res://shaders/ground_steep_bake.gdshader")
 const STEEP_NODE := "SteepBake"
 ## The bake's density and the margin past the map edge it covers (the skirt reads the edge
-## texel beyond), as round 20 baked.
+## texel beyond).
 const TEXELS_PER_M := 10.0
 const MARGIN_M := 24.0
 const MIN_PX := 16
@@ -117,7 +117,7 @@ static func bake_rect(rect_name: String, shader: Shader) -> ColorRect:
 ## A small bake viewport that draws, once, everything a bake draws: both bake shaders and the
 ## mass stamps' two blend modes (GroundMassStamps.material). The first-launch graphics warm-up
 ## adds it, so those canvas pipelines compile there: on a cold driver cache the first view of a
-## looked map compiled two of them in its draw (197 and 82 ms, card viewdraw), and the grass's
+## looked map compiled two of them in its draw (197 and 82 ms), and the grass's
 ## first restamp two more. Pixels: none of a map's (its own viewport, freed with the warm-up).
 static func warm_viewport() -> SubViewport:
 	var vp := bake_viewport("LookBakeWarm")
@@ -344,8 +344,7 @@ func _bake_steep() -> void:
 ## Redraws every slot's mass stamps from the scatter now (and the bake under them). A sun change
 ## moves every stamp, a whole change (bakes); otherwise only the masses that changed since the last
 ## draw land on new texels, and their world rectangle is announced (masses_restamped) so that the
-## ground clipmap rebakes that rectangle alone (card clipmap4; it rebaked the whole map on every
-## regrowth before).
+## ground clipmap rebakes that rectangle alone.
 func _restamp() -> void:
 	if _viewports.is_empty():
 		return

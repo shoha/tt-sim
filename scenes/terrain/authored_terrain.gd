@@ -17,7 +17,7 @@ extends Node3D
 ## document's real sample step (see TerrainMeshBuilder.collision_transform), so every sample
 ## lands on its document world position.
 ##
-## Sculpting (phase 3) edits doc.heights in place and hands the changed sample rectangle to
+## Sculpting edits doc.heights in place and hands the changed sample rectangle to
 ## queue_heights(). process_heights() then rewrites only the edited vertex rows of each chunk in
 ## place within a per-frame budget (surface_update_vertex_region over a CPU copy of the chunk's
 ## vertex stream, TerrainMeshBuilder.chunk_vertex_mirror; docs/PERFORMANCE.md "Sculpting"); after
@@ -27,7 +27,7 @@ extends Node3D
 ## update_collision_region() pushes an edit's heights into the collision tiles it touched
 ## (update_collision() into all); refresh_skirt() follows an edit on the map edge.
 ##
-## Ground layers (ground layers card G3; phase 3's eight-slot table before it). Every surface
+## Ground layers. Every surface
 ## the map uses is a layer of the ground's Texture2DArrays, the base at layer 0, and the
 ## shader finds the few around each pixel from the document's own index maps (biome slots
 ## and density, the painted surfaces' top-4 entries) and a routing table per biome
@@ -38,7 +38,7 @@ extends Node3D
 ## painted mid-session appends a layer and sets uniforms; the material is never rebuilt. The
 ## broad tint's CPU mirror (get_broad_tint()) is kept for tests.
 ##
-## Wet dressing (P4-3). On a map with water the ground also draws each biome's water bed
+## Wet dressing. On a map with water the ground also draws each biome's water bed
 ## and wet shore where MapDocument.water_dressing says (WaterDressing: bed, shore, wet line
 ## per sample; build() computes it, the editor recomputes it after a water or height edit and
 ## calls refresh_water_dressing()), as rule surfaces like cliff and scree, and paths yield to
@@ -49,9 +49,9 @@ extends Node3D
 ## for the whole grid (get_rule_fields()); settle_heights() recomputes them
 ## CURVATURE_RADIUS_M around everything edited since the last settle, and the settling
 ## rebuild carries them into the chunks (mid-stroke only the vertices move).
-## River exits (P6-1): rivers leaving the map run on into the skirt (RiverExitMesh, SkirtExits;
+## River exits: rivers leaving the map run on into the skirt (RiverExitMesh, SkirtExits;
 ## apply_river_exits()). The opaque skirt's fade follows the environment (SkirtBackdrop).
-## Ground look (ground ship card 3b): when a biome of the map carries a ground_look, a
+## Ground look: when a biome of the map carries a ground_look, a
 ## GroundLookBake child bakes its zones and painted light and binds the ground, the skirt and the
 ## biome's grass; build() rebakes, a re-tabling update_ground_region() re-plans (ground_look()).
 ## The ground and the skirt draw the plain shaders (no look code at all) until the bake binds a
@@ -79,8 +79,8 @@ const SKIRT_RING_LOOKED_SHADER := preload(
 ## The ground's and the skirt's render_priority (GroundPalette.build_ground_material; the skirt
 ## duplicates it). Above the foliage's 0, so the opaque passes sort the ground after the foliage
 ## and the depth pre-pass runs the ground's fragment only where no card already covers it: 1.39
-## -> 1.09 ms pre-pass at the 100 ft forest's home view, 1080p, pixel-identical (card gpuprepass,
-## docs/PERFORMANCE.md "Ground pre-pass").
+## -> 1.09 ms pre-pass at the 100 ft forest's home view, 1080p, pixel-identical
+## (docs/PERFORMANCE.md "Ground pre-pass").
 const GROUND_RENDER_PRIORITY := 1
 ## The skirt fades out this far past the map edge (skirt_fade_m), the distance stretched
 ## by up to +-SKIRT_WOBBLE with noise; the ring is wide enough for the longest stretch.
@@ -108,8 +108,7 @@ var document: MapDocument = null
 var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 ## True while a sculpt stroke is held (HeightEditor sets it). A follower of ground_edited may then
 ## refresh less often or off the main thread: the stroke's end edits the whole stroke once more
-## (settle_heights() emits its rule-field rect), and that edit is followed exactly, at once (card
-## painter-held-stroke).
+## (settle_heights() emits its rule-field rect), and that edit is followed exactly, at once.
 var stroke_held: bool = false
 ## Microseconds, for measurement, of the last update_ground_region() call, its broad refresh,
 ## the last process_heights() call (and chunks it updated), the last refresh_skirt(), and the
@@ -223,7 +222,7 @@ static func layer_surfaces(
 ## (GroundLayerBinding.reserve) and texture_paths() loads them with the map's own, because a
 ## fire's op reaches every peer with nothing armed: binding them there read three surfaces'
 ## textures from disk and back from the GPU in one frame (78 ms on a fresh 200 ft map, 55 ms
-## of it the layer arrays' sync, 27 to 36 ms with the textures already loaded; card F4b-2).
+## of it the layer arrays' sync, 27 to 36 ms with the textures already loaded).
 static func fire_surfaces(doc: MapDocument, root: String, water: bool) -> PackedStringArray:
 	return GroundPalette.fire_surfaces(doc, root, water)
 
@@ -501,7 +500,7 @@ func get_rule_fields() -> Dictionary:
 ## layers (appended; only uniforms and new array layers are set). An empty `sample_rect` re-plans
 ## the tables alone (a Paint stroke's end, after its dabs refreshed their own samples): it emits
 ## ground_edited over the whole grid only when that rebuilt the broad tint whole, since otherwise
-## no sample draws differently (the ground clipmap then patches the stroke alone, card clipmap4).
+## no sample draws differently (the ground clipmap then patches the stroke alone).
 func update_ground_region(sample_rect: Rect2i) -> void:
 	var start := Time.get_ticks_usec()
 	var grid := Rect2i(0, 0, document.samples_x(), document.samples_z())
@@ -524,7 +523,7 @@ func update_ground_region(sample_rect: Rect2i) -> void:
 ## uploads the field (the whole texture: about 0.25 MB on a 200 ft map). ground_edited marks only
 ## the samples whose dressing bytes changed since the last upload (WaterDressing.changed_rect),
 ## nothing when none did (a raise far from water), and the whole grid after a re-table: every
-## listener grows the rect by what its texels read around a sample (card painter-edit-hitch).
+## listener grows the rect by what its texels read around a sample.
 func refresh_water_dressing() -> void:
 	var grid := Rect2i(0, 0, document.samples_x(), document.samples_z())
 	var changed := WaterDressing.changed_rect(
@@ -558,7 +557,7 @@ func get_water_texture() -> ImageTexture:
 ## Whether the document's wet dressing gained or lost its field since the last upload (the first
 ## water on a map, or the last one gone) and refresh_water_dressing() has not run yet: that refresh
 ## re-tables the layers and marks the whole grid, so a follower of ground_edited that reads the
-## dressing can wait for it rather than rebuild whole now and again then (card painter-edit-hitch2).
+## dressing can wait for it rather than rebuild whole now and again then.
 func water_dressing_pending() -> bool:
 	return document != null and document.water_dressing.size() != _bound_dressing.size()
 
@@ -588,7 +587,7 @@ func _bind_water_dressing() -> void:
 ## Starts loading the surface textures of palette biome `biome_id` (ground, cliff, scree,
 ## accents) on background threads, so the first dab that gives one a slot binds cached
 ## textures instead of loading them on the main thread (21 to 25 ms for a new surface,
-## measured in T3c). Harmless for surfaces already bound or the base.
+## measured). Harmless for surfaces already bound or the base.
 func warm_biome_surface(biome_id: String) -> void:
 	var biome := PaletteLibrary.biome(biome_id, palette_root)
 	var bound := ground_layers()
@@ -959,10 +958,9 @@ func _update_chunk_in_place(cell: Vector2i, part: Rect2i) -> void:
 
 
 ## Shadow casting for a chunk mesh: off when the chunk is flat. A flat chunk can only
-## shadow itself, and the directional shadow's self-shadowing darkened flat ground about
+## shadow itself, and the directional shadow's self-shadowing darkens flat ground about
 ## 10 % in steps that follow the cascade splits (a horizontal line across a zoomed-out map,
-## and a seam against the ground skirt, which casts nothing; T7 renders). A sculpted chunk
-## (phase 3) casts as before.
+## and a seam against the ground skirt, which casts nothing). A sculpted chunk casts shadows.
 static func chunk_shadow_casting(mesh: Mesh) -> GeometryInstance3D.ShadowCastingSetting:
 	if mesh.get_aabb().size.y <= FLAT_CHUNK_M:
 		return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

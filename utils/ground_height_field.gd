@@ -17,29 +17,29 @@ extends RefCounted
 ##   planes and Geoscatter scatter are not layer-1 collision, so they are never the ground.
 ##   A map with no layer-1 collision at all, or whose ground already sits in the fixed Y = 0
 ##   band (keeps_fixed_band: a dungeon or room floor at the glTF origin), gets no field and
-##   keeps the band exactly as before.
+##   keeps the band.
 ##
-## Water (phase 4). The grid lies on the water surface, so squares stay continuous across a
+## Water. The grid lies on the water surface, so squares stay continuous across a
 ## river: the field is max(ground, water level) on wet samples, and the texture's second
 ## channel (RGF) marks those samples, where the grid shader lifts a pixel seen under the
 ## surface onto it. Authored terrain composes the document heights with the map's
 ## AuthoredWater levels (recomposed whenever either changes: AuthoredTerrain.height_version,
 ## AuthoredWater.version); a GLB map's rays hit the water surface bodies
 ## (WaterSurface.WALKABLE_MASK), whose hits come with their flags. Without water the texture
-## is the plain one-channel field as before.
+## is the plain one-channel field.
 ##
-## Crossings (phase 4b). The grid runs across a bridge deck: authored terrain's field carries
+## Crossings. The grid runs across a bridge deck: authored terrain's field carries
 ## the decks of the map's AuthoredCrossings (its deck_heights, recomposed when its version
 ## changes) as a second texture (get_deck_texture), not in the height texture: the grid shader
 ## puts a pixel within its tolerance of a deck on the deck, and everything else sees the ground
-## and water as before. Raising the heights to the deck instead lost the grid on the water
+## and water. Raising the heights to the deck instead would lose the grid on the water
 ## along the deck's near side, whose bed, seen through the water, lies under the deck. The
 ## heights world_height_at() reports include the decks (raise_to_decks). Stepping stones stand
 ## within the grid's tolerance of the water surface and need nothing. A GLB map's rays hit a
 ## deck as they hit its ground (it is layer 1), so its sampled field includes it.
 ##
 ## Sample spacing for GLB maps: SPACING_M, widened only when a map would need more than
-## MAX_SAMPLES rays. Measured against the collision at 4000 random points (P3-3c, the
+## MAX_SAMPLES rays. Measured against the collision at 4000 random points (the
 ## tools/render_jobs/probes/grid_ground.gd survey): at 0.25 m the interpolated surface is
 ## within 0.025 m (worst) of Deciduous clusters' terrain and 0.029 m of River's, well inside
 ## GridOverlay.GROUND_TOLERANCE_M (0.2 m); at 0.5 m River's worst was 0.094 m and at 1 m
@@ -52,7 +52,7 @@ const MAX_SAMPLES := 65536
 ## A GLB map keeps the fixed Y = 0 band when at least FLAT_SHARE of its sampled ground lies
 ## within FLAT_BAND_M of world Y = 0 (the band's smallest tolerance): the ground is the
 ## band's already, and the rest is furniture, walls and props that the band keeps the grid
-## off. Measured at 4000 random points (P3-3c): an indoor room map had 87 % of its collision
+## off. Measured at 4000 random points: an indoor room map had 87 % of its collision
 ## within 0.5 m of Y = 0; Deciduous clusters 63 % and River 61 %, whose clearing and riverbed
 ## sit about 1.2 m lower.
 const FLAT_BAND_M := 0.5

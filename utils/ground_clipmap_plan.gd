@@ -1,7 +1,7 @@
 class_name GroundClipmapPlan
 extends RefCounted
 
-## The geometry of the ground clipmap (card clipmap1; docs/systems/ground_clipmap.md), pure
+## The geometry of the ground clipmap (docs/systems/ground_clipmap.md), pure
 ## functions with no scene: which levels a map and a view need, which tiles a level holds, and the
 ## next strip to bake. GroundClipmap (scenes/terrain/) drives it; the shader reads the result
 ## (CLIPMAP in shaders/authored_ground.gdshaderinc).
@@ -23,7 +23,7 @@ const TILE_PX := 256
 const TILES := 8
 ## Tiles along a strip that one draw covers (the strip viewports are TILE_PX x PART_TILES tiles):
 ## a strip is drawn in parts(), so the viewports are half a window long and no frame draws more
-## than half a strip (card clipmap4).
+## than half a strip.
 const PART_TILES := 4
 ## Texels one part renders: both passes of TILE_PX x PART_TILES tiles.
 const PART_TEXELS := 2 * TILE_PX * TILE_PX * PART_TILES
@@ -143,7 +143,7 @@ static func next_job(valid: Rect2i, target: Rect2i) -> Dictionary:
 ## The strips that rebake what `world` (a rectangle in map-frame meters, an edit) changed in
 ## level `l`: the columns (or the rows, whichever are fewer) of tiles over the part of `valid`
 ## it touches, each covering only the touched tiles along it (`from`, `count`), so a patch draws
-## the edit's tiles and no others (card clipmap4; a patch strip was as long as the block before).
+## the edit's tiles and no others (not a strip as long as the block).
 ## Each job is {kind, tile, span (the block's first tile along the strip), from, count, after:
 ## valid}; [] when the edit touches no baked tile of the level.
 static func patch_jobs(l: int, block: Rect2i, valid: Rect2i, world: Rect2) -> Array[Dictionary]:

@@ -3,7 +3,7 @@ extends Node
 
 ## Keeps the ground skirt's backdrop and fog uniforms (SKIRT in
 ## shaders/authored_ground.gdshaderinc) in step with the environment the camera renders under
-## (phase 6, P6-1). The skirt is opaque and fades into the backdrop in color, so it must know
+## The skirt is opaque and fades into the backdrop in color, so it must know
 ## the color the camera shows behind it: the environment's flat color, or a panorama sky's
 ## color in the view direction, mixed toward the fog color as Godot fogs the background, and
 ## the fog itself, which the skirt computes as Godot's fog_process does. The environment
@@ -11,7 +11,7 @@ extends Node
 ## skirt reads it every frame and sets the uniforms only when something changed: a handful of
 ## property reads per frame. The water past the edge (the shared water material, when the map
 ## has a river exit) gets the same uniforms: it fades into the backdrop by the skirt's own law,
-## its fog matched to the skirt's (water.gdshader, water_skirt_fade; P6-3).
+## its fog matched to the skirt's (water.gdshader, water_skirt_fade).
 ##
 ## Sky backdrops: a PanoramaSkyMaterial is sampled by the shader itself in the camera's view
 ## direction (MODE_SKY); a ProceduralSkyMaterial's color there is computed here (its gradient,
@@ -25,8 +25,8 @@ const MODE_SKY := 1
 const MODE_DITHER := 2
 ## Under the eye's painted sky the skirt's fade starts this far past the edge (skirt_hold_m) and
 ## ends where it always does (skirt_fade_m), so the ground runs on past the edge before it fades:
-## from the eye a fade that started at the edge line laid a teal veil over everything beyond it,
-## with a straight boundary along the edge (card eyeedge, the wild valley at yaw 135).
+## from the eye a fade that started at the edge line lays a teal veil over everything beyond it,
+## with a straight boundary along the edge (the wild valley at yaw 135 shows it).
 const EYE_HOLD_M := 14.0
 
 ## The materials kept in step: the skirt's, and the water's when a river runs past the edge.

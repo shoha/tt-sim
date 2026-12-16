@@ -7,8 +7,8 @@ extends RefCounted
 ## The host puts one SHA-256 per map file into the level dictionary it broadcasts
 ## (LevelData.map_hashes, key "map_hashes", keyed by streaming variant id: "map", "ttmap").
 ## A client compares that with the hash stored beside its cache entry and downloads again on
-## a mismatch. Before this, the cache was keyed by level folder alone and never
-## invalidated, so a map the host re-saved was never picked up.
+## a mismatch. A cache keyed by level folder alone would never invalidate, so a map the host
+## re-saved would never be picked up.
 ##
 ## Hashing streams the file in chunks and is cached per path, keyed by the file's size and
 ## modification time, so the host hashes each file version once per session, not per
