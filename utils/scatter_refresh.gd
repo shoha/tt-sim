@@ -2,8 +2,8 @@ class_name ScatterRefresh
 extends RefCounted
 
 ## Regenerating an authored map's scatter when a biome's RULES change, not its painting (the
-## biome designer, step S8a): AuthoredScatter regenerates cells when a brush changes the masks,
-## and this is the same machinery pointed at the rules. After the new compile was laid over the
+## biome designer): AuthoredScatter regenerates cells when a brush changes the masks,
+## and this is the same machinery pointed at the rules. After the new compile is laid over the
 ## palette (LibraryRegistry.serve_draft), biome() re-registers the biome's rules with the
 ## scheduler (ScatterRegen.replace_biome says which species the edit can change), clears the
 ## rows of assets no rule places any more, and queues the whole map for exactly those species,

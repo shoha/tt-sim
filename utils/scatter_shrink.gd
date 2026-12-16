@@ -160,7 +160,7 @@ static func _start_transforms(
 	)
 	if node != null:
 		# The held give-way's rules as on the species' settled nodes, so a row a water settle takes
-		# out stays folded as the hold left it while it shrinks (card water-ring).
+		# out stays folded as the hold left it while it shrinks.
 		ScatterGround.set_live_rules(node, species)
 
 

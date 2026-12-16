@@ -51,7 +51,7 @@ static func order_seed(seed_source: String) -> int:
 	return seed_source.md5_buffer().decode_u32(0)
 
 
-## Everything a settled chunk node is built from, in one call (card scatterload): {"keys":
+## Everything a settled chunk node is built from, in one call: {"keys":
 ## row_keys of every row, "order": instance_order of `indices` (null: every row) seeded by
 ## `seed_source`}, plus, natively (ScatterNative.chunk, where the library has it), "buffer", the
 ## MultiMesh buffer of those rows in that order, and "custom", whether it carries custom data;

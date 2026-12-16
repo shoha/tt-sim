@@ -1,13 +1,12 @@
 class_name ScatterTerrain
 extends RefCounted
 
-## The terrain response of a rule (content library step S12a, docs/systems/scatter.md "Terrain
-## response"): its slope minimum and its response curves on the slope, height, wet and water_dist
-## axes (S12c: the distance grid below), as one
-## keep ScatterGenerator._evaluate multiplies in after the slope-maximum test. Pure statics; every
-## input is a pure function of the candidate's position, so region independence holds. Split out
-## of ScatterGenerator (the lint cap is 1000 lines). The native port (S12b) repeats `keep`
-## expression for expression.
+## The terrain response of a rule (docs/systems/scatter.md "Terrain response"): its slope
+## minimum and its response curves on the slope, height, wet and water_dist axes (the distance
+## grid below), as one keep ScatterGenerator._evaluate multiplies in after the slope-maximum
+## test. Pure statics; every input is a pure function of the candidate's position, so region
+## independence holds. Split out of ScatterGenerator (the lint cap is 1000 lines). The native
+## port repeats `keep` expression for expression.
 
 ## A rule's slope_min_deg is a band edge: full density from the minimum up, fading to none over
 ## this many degrees BELOW it. No allowance is added (ScatterPlan.SLOPE_ALLOWANCE_DEG is for the

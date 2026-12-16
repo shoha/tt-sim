@@ -505,7 +505,7 @@ static func off_bare(bare: Array, keep: float, x: float, z: float, u: float, sha
 ## margin, stretch, stretch angle, break, seed, the angle's cosine, its sine, lattice memo]
 ## records on map seed `map_seed`, each threshold set for its drawn coverage as
 ## GroundAccents.row_params does; `margin` is the clump's `bare`. The patch shape is the zone
-## record's accent shape, or today's round patches without one. The memo
+## record's accent shape, or round patches without one. The memo
 ## (TerrainRules.value_noise_memo, for the warp) is the records' one mutable part, shared by them
 ## since they share the seed; a plan makes its own (ScatterPlan.build), so no two threads ever
 ## share it. bare_keep is 0 from t - EDGE up, a little outside the patch the shader draws when the
@@ -544,7 +544,7 @@ static func bare_params(
 ## patch, rising to 1 over `margin` accent-noise units outside its drawn edge, so a mass stops
 ## short of a bare opening instead of growing across it. 1 with no records.
 ##
-## Speed (ground-opt-cpu; every grass candidate of a biome with openings asks). Each record's ramp
+## Speed (every grass candidate of a biome with openings asks). Each record's ramp
 ## runs from `lo` to `t`, so its factor is exactly 1 for noise at or below `lo` and exactly 0 above
 ## `t`: _accent_noise stops adding octaves once the ones still to come cannot carry the sum across
 ## the ramp, and a factor of 0 ends the product. The same value as the full noise everywhere.
