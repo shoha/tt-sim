@@ -87,7 +87,8 @@ const RETRIES := 20
 ## How far a mote's drift and bob may carry it past the map's bounds (the cull margin), meters.
 const DRIFT_MARGIN := 8.0
 
-## A render job's film pins the clock here, seconds; below 0 the node keeps its own.
+## Test seam: a render job's film and tests pin the clock here, seconds; below 0 (the game) the
+## node keeps its own.
 static var clock_override := -1.0
 
 ## The motion clock, seconds (wraps at CLOCK_WRAP).

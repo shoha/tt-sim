@@ -37,15 +37,17 @@ const CAPABILITY_FIELDS := "fields"
 ## c2): a library of the first passes only (`wfield`) runs the whole field in GDScript.
 const CAPABILITY_WFIELD := "wfield2"
 
-## True: every job runs in GDScript (A/B measurements, tests of the GDScript path).
+## Fallback switch: the game runs every job in GDScript when the library is missing; tests and
+## benches force it (the GDScript path's tests, native-against-GDScript timings).
 static var force_gdscript := false
-## True: chunk_active() is false, so ScatterRows.chunk builds in GDScript (A/B runs, tests).
+## Fallback switch: the game builds chunks in GDScript (ScatterRows.chunk_gdscript) when the
+## library lacks the `chunk` capability; tests force it, making chunk_active() false.
 static var force_gdscript_chunks := false
-## True: TerrainRules.sample_fields runs in GDScript while scatter jobs stay native (the stroke-end
-## A/B comparison).
+## Fallback switch: the game runs TerrainRules.sample_fields in GDScript when the library lacks the
+## fields capability; tests and the stroke-end bench force it while scatter jobs stay native.
 static var force_gdscript_fields := false
-## True: the water field's passes (WaterFieldNative, RiverProfile.field) run in GDScript (A/B runs,
-## test_water_field_native).
+## Fallback switch: the game runs the water field's passes (WaterFieldNative, RiverProfile.field)
+## in GDScript when the library lacks `wfield2`; tests force it (test_water_field_native).
 static var force_gdscript_wfield := false
 
 static var _mutex := Mutex.new()

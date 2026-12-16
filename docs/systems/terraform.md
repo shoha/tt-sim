@@ -58,7 +58,7 @@ player draws is planned and carved by the terrain core; there is no other water 
 
 | Name | Default | Set by | Other side |
 |---|---|---|---|
-| `TerraCore.native_missing_for_tests` (test seam) | false; production never sets it | a test that simulates a missing native library, restored by that test | `native_available()` is false: the no-session fallback above, and no new map |
+| `TerraCore.native_missing_for_tests` (fallback switch) | false; production never sets it | a test that simulates a missing native library, restored by that test | `native_available()` is false: the no-session fallback above, and no new map |
 | `AuthoringEditor.create(..., spread_presses)` (sets `TerraWaterLive.on`, `defer`, `TerraWaterTools.use_worker`, `TerraSculpt.defer_end`) | true from `AuthoringController` | the caller | the release route, all work in the release frame |
 
 ## The model

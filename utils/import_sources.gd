@@ -15,7 +15,8 @@ extends RefCounted
 const KEY_SOURCE := "source"
 const KEY_IMPORTED_AT := "imported_at"
 
-## The index file. Tests point this at their own file (the LevelManager.levels_dir pattern).
+## Test seam: tests put their own index file here (the LevelManager.levels_dir pattern); the game
+## keeps the one under the data root.
 static var path: String = Paths.import_sources_path()
 
 

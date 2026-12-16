@@ -19,7 +19,8 @@ extends RefCounted
 const DOCUMENT_NAME := "map.ttmap"
 const LEVEL_NAME := "map_level.json"
 
-## The slot's directory. Tests point it at a temp directory.
+## Test seam: tests put a temp directory here. The slot's directory; the game keeps the one under
+## Paths.LEVELS_DIR.
 static var directory: String = Paths.LEVELS_DIR + "_autosave/"
 
 

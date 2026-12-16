@@ -64,9 +64,11 @@ const MAX_TILE_M := 10000.0
 ## PNG color types that carry at least a red and a green channel (a normal map needs both).
 const _COLOR_TYPES: Array[int] = [2, 3, 6]
 
-## Whether bake() compresses: 0 asks the binary (can_compress), 1 forces compression, -1 forbids it
-## (tests). Zero is the default on purpose: it is also what this static var holds in the editor,
-## where a non-tool script's static initializers do not run (the export plugin calls bake there).
+## Fallback switch: an exported game, which has no image compressor, bakes uncompressed; tests
+## force either side. Whether bake() compresses: 0 asks the binary (can_compress), 1 forces
+## compression, -1 forbids it. Zero is the default on purpose: it is also what this static var
+## holds in the editor, where a non-tool script's static initializers do not run (the export
+## plugin calls bake there).
 static var compressor: int = 0
 
 

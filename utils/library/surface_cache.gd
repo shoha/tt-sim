@@ -29,9 +29,10 @@ const MAX_ENGINE_LENGTH := 128
 ## Where an export's pack holds the shipped bakes.
 const SHIPPED_ROOT := "res://library_bake"
 
-## Where the caches live; tests point it at a scratch folder.
+## Test seam: tests put a scratch folder here. Where the caches live; the game keeps this one.
 static var root: String = "user://library_cache"
-## Where the shipped bakes are read from; tests point it at a scratch folder.
+## Test seam: tests put a scratch folder here. Where the shipped bakes are read from; the game
+## keeps SHIPPED_ROOT.
 static var shipped_root: String = SHIPPED_ROOT
 
 

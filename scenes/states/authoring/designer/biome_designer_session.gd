@@ -79,8 +79,9 @@ var edit_season: String = ""
 ## The most recent stats (see `regenerated`) and the compile of the same edit.
 var stats: Dictionary = {}
 var debounce: float = DEBOUNCE_SEC
-## Regenerate every rule of the biome after each edit, not only the ones the edit can change (a
-## measurement switch: the cost the partial path saves).
+## Test seam: the designer render probe sets it true to time the cost the partial path saves;
+## the game keeps it false. True regenerates every rule of the biome after each edit, not only the
+## ones the edit can change.
 var whole: bool = false
 
 var _wait: float = 0.0

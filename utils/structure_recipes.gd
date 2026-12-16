@@ -32,11 +32,13 @@ const CORE: Dictionary = {
 }
 const RECIPE_FOLDER := "res://procgen/recipes/"
 
-## A Callable (reference: String) -> Dictionary {"text": String} that replaces every other source
-## when valid (a test). {} or no "text" means the reference is unknown.
+## Test seam: tests put a Callable (reference: String) -> Dictionary {"text": String} here that
+## replaces every other source when valid. {} or no "text" means the reference is unknown. Empty
+## in the game.
 static var resolver: Callable = Callable()
-## Read the starter set from res://procgen/recipes when neither the resolver nor the registry
-## knows a reference. Off in the game.
+## Test seam: tests that build without serving libraries set it true, to read the starter set from
+## res://procgen/recipes when neither the resolver nor the registry knows a reference. Off in the
+## game, which never reads that folder.
 static var procgen_fallback: bool = false
 
 static var _mutex := Mutex.new()

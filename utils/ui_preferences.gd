@@ -19,6 +19,7 @@ const KEY_STRUCTURE_TILES_SMALL := "structure_tiles_small"
 ## The card that explains a first stroke (AuthoringWelcome) was put away.
 const KEY_AUTHORING_WELCOME_DONE := "authoring_welcome_done"
 
+## Test seam: tests put a temporary file here; the game keeps Paths.SETTINGS_PATH.
 static var settings_path: String = Paths.SETTINGS_PATH
 
 

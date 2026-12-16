@@ -21,8 +21,8 @@ const MARKER := ".tt-owned"
 const INCOMING_NAME := ".incoming"
 const RECEIVED_NAME := ".received"
 
-## Extra folders (absolute, already inside a scratch area) that count as the user data folder,
-## for tests that must work outside `user://`. Empty in the game.
+## Test seam: tests that must work outside `user://` put extra folders here (absolute, already
+## inside a scratch area) that count as the user data folder. Empty in the game.
 static var extra_anchors: Array[String] = []
 
 

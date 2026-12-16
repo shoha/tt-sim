@@ -26,9 +26,9 @@ extends RefCounted
 ## The bridge's meta that holds the session stage of a pending undo or redo (settle()).
 const HISTORY_META := &"history_stage"
 
-## How long the handover (hand_over) waits for the finished scatter's work to start before it gives
-## the plants back anyway. A var, not a const: a headless test on a slow runner raises it, since
-## its stepped frames can take longer than the cap on wall-clock time.
+## Test seam: a headless test on a slow runner raises it, since its stepped frames can take longer
+## than the cap on wall-clock time; the game keeps 3 s. How long the handover (hand_over) waits for
+## the finished scatter's work to start before it gives the plants back anyway.
 static var handover_cap_usec := 3000000
 
 ## The pointer frame of the held derive landing now (TerraBridge.land), read by the painted water's

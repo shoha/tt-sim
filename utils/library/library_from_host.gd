@@ -42,7 +42,8 @@ const REPORTED_SUFFIX := ".reported"
 static var open_ids: Dictionary = {}
 ## The `.received` leftovers already reported in this process (the marker file covers later runs).
 static var reported_leftovers: Dictionary = {}
-## The delta size under which an agreed collection extends without a question (tests lower it).
+## Test seam: tests lower it. The delta size under which an agreed collection extends without a
+## question; the game keeps AUTO_DELTA_BYTES.
 static var auto_delta_limit: int = AUTO_DELTA_BYTES
 
 # ---- the record ----

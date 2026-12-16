@@ -33,12 +33,12 @@ extends RefCounted
 const TERRAIN_BUDGET_USEC := 4000
 const SNAP_BUDGET_USEC := 2500
 
-## A fed external stroke's held frames queue the snap only where the live height moved more than
-## this (meters) since it was last queued (external_derived; about one saved row step, so no plant
-## stands visibly off its ground), and its end queues every sample whose bits still differ
-## (end_external). A held Smooth's far tail moves thousands of samples by less each frame (96 x
-## 108 bit-changed against 64 x 65 over 0.1 mm). Negative: every sample whose bits changed
-## (tests compare the two).
+## Test seam: tests set it negative so every sample whose bits changed is queued, the reference the
+## filtered path is compared against; the game keeps 0.001. A fed external stroke's held frames
+## queue the snap only where the live height moved more than this (meters) since it was last queued
+## (external_derived; about one saved row step, so no plant stands visibly off its ground), and its
+## end queues every sample whose bits still differ (end_external). A held Smooth's far tail moves
+## thousands of samples by less each frame (96 x 108 bit-changed against 64 x 65 over 0.1 mm).
 static var snap_eps_m := 0.001
 ## A fed external stroke's release leaves its snap (the release's residual and what the held frames
 ## had not drained: 4.8 to 6.9 ms of one frame at 320 ft) to the frames after it, within

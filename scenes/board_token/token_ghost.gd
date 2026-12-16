@@ -88,8 +88,9 @@ const CHEST_HEIGHT_M := 0.9
 const SKIPPED_NAMES: Array[StringName] = [&"PlaceholderModel"]
 
 static var enabled := DEFAULT_ENABLED
-## Whether the level is drawn in the painted look (LevelEnvironmentManager sets it; a change
-## rebuilds the overlays). Static, so it outlives the manager and reaches tokens made later.
+## Setting mirror: whether the level is drawn in the painted look. LevelEnvironmentManager's
+## _publish_painted sets it from the effective render style on every environment apply and clears
+## it when a level unloads; a change rebuilds the overlays. Static, so it reaches tokens made later.
 static var painted := false
 ## The shared mask pass material (mask_material).
 static var _mask: ShaderMaterial = null

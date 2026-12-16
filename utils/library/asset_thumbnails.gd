@@ -17,7 +17,7 @@ const TRIM_MARGIN := 4
 ## file -> Texture2D (or null for a file that failed), oldest first: a hit moves its entry last.
 static var _cache: Dictionary = {}
 static var stats: Dictionary = {"decodes": 0, "hits": 0}
-## The cache size (CACHE_CAP; a test lowers it).
+## Test seam: a test lowers the cache size; the game keeps CACHE_CAP.
 static var cap: int = CACHE_CAP
 
 
