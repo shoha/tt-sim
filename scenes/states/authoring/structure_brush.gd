@@ -135,8 +135,8 @@ var selected_id: int = -1
 var hover_handle: Dictionary = {}
 ## The gesture on the selection in progress, or {}: "kind" (&"corner", &"edge" or &"move"),
 ## "handle", "before" (the structure as it was), "start" (the press, map XZ), "grab" (the press's
-## offset from the handle), "plan" (what the drag gives now), "clamped" (the pointer asks for more than it gets), "at" (the
-## pointer, map XZ), "dragged" (it left the click's reach).
+## offset from the handle), "plan" (what the drag gives now), "clamped" (the pointer asks for more
+## than it gets), "at" (the pointer, map XZ), "dragged" (it left the click's reach).
 var edit: Dictionary = {}
 
 ## What the pointer's own spot fails on when the ghost eased away from it (StructurePlacement's
