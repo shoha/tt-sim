@@ -219,7 +219,7 @@
  * threshold rises until no patch is left at the edge itself, so no patch sits on the rim or
  * crosses into the skirt, which draws none.
  *
- * AUTOMATIC RULES (rule_weights; formulas and defaults in utils/terrain_rules.gd, whose
+ * AUTOMATIC RULES (rule_weights; formulas and defaults in utils/terrain/terrain_rules.gd, whose
  * constants are mirrored below and checked by tests/unit/test_terrain_rules.gd):
  *   - cliff: terrain-paint's slope tail on n.y (CLIFF_START_COS .. CLIFF_END_COS), edge
  *     noise added before the clamp, a convex lip taking some rock back (the per-vertex

@@ -9,7 +9,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
  * dependency), as wind_foliage_no_aa.gdshader is to wind_foliage.gdshader. Swapped in by
  * VisualEffectsController when the player's Antialiasing setting is None.
  *
- * MANAGED BY: FoliageLight.get_shader_no_aa() (utils/foliage_light.gd).
+ * MANAGED BY: FoliageLight.get_shader_no_aa() (utils/foliage/foliage_light.gd).
  */
 
 #define WIND_FOLIAGE_NO_AA

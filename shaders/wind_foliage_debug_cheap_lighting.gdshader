@@ -22,7 +22,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
  * Exists as a toggle rather than the shipped default so the visual difference can be
  * judged in-game before committing to it -- see DebugRenderToggles' own docstring.
  *
- * MANAGED BY: WindFoliage.get_shader_debug_cheap_lighting() (utils/wind_foliage.gd)
+ * MANAGED BY: WindFoliage.get_shader_debug_cheap_lighting() (utils/wind/wind_foliage.gd)
  * loads this once and reuses the compiled Shader resource, mirroring
  * get_shader_no_aa()'s own caching.
  */

@@ -40,11 +40,11 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
 
 | File | Class | Role |
 |------|-------|------|
-| `utils/scatter_generator.gd` | `ScatterGenerator` | Pure statics. `generate()` turns a palette biome plus density, height and normal Callables into document rows for a set of 10 m chunk cells; `document_fields()` and `generate_for_document()` adapt a `MapDocument` |
-| `utils/scatter_plan.gd` | `ScatterPlan` | The sampling plan and the density calibration models: `DENSITY_RESPONSE`, `CLUMP_SATURATION` |
+| `utils/scatter/scatter_generator.gd` | `ScatterGenerator` | Pure statics. `generate()` turns a palette biome plus density, height and normal Callables into document rows for a set of 10 m chunk cells; `document_fields()` and `generate_for_document()` adapt a `MapDocument` |
+| `utils/scatter/scatter_plan.gd` | `ScatterPlan` | The sampling plan and the density calibration models: `DENSITY_RESPONSE`, `CLUMP_SATURATION` |
 | `utils/authored_scatter.gd` | `AuthoredScatter` | Node3D under `LevelMap` that builds an authored map's palette scatter: `build_all(rows)`, `set_cells(rows_by_cell)`, `attach_document()`, `request_region(rect)`, `species_added` |
-| `utils/scatter_regen.gd` | `ScatterRegen` | Regenerates the touched cells on `WorkerThreadPool` |
-| `utils/scatter_native.gd` | `ScatterNative` | The one door to the native generator (`native/`, GDExtension class `TTScatterNative`): packs a job's biome once, runs it natively when the library is built, counts outcomes; see "Native path" |
+| `utils/scatter/scatter_regen.gd` | `ScatterRegen` | Regenerates the touched cells on `WorkerThreadPool` |
+| `utils/scatter/scatter_native.gd` | `ScatterNative` | The one door to the native generator (`native/`, GDExtension class `TTScatterNative`): packs a job's biome once, runs it natively when the library is built, counts outcomes; see "Native path" |
 | `utils/pipeline_warmer.gd` | `PipelineWarmer` | Draws each resolved species once, invisibly |
 | `utils/scatter_mass.gd` | `ScatterMass` | Grass masses (a clump with `mass` 1, `ScatterPlan.MASS_FIELDS`): ellipse membership, core growth, zone keeps, bare openings, shoulders, and the mass anchors (collect, custom data, the level's anchors entry) |
 | `utils/ground_look.gd` | `GroundLook` | A biome's `ground_look`: `BASE` (every contract key) and the lenient merge `PaletteLibrary` keeps on the biome |
@@ -213,7 +213,7 @@ it gets no other job. The ground cover grows in under the brush, raised at each 
 that stay keep their keys (no regrowth) and rows a landing drops shrink out (about 1 % of the
 ground rows in a stroke, more in a held dab). The GDScript path keeps the restricted lead jobs.
 
-Landing (`ScatterApply`, `utils/scatter_apply.gd`; card native-cover round 2). Finished jobs
+Landing (`ScatterApply`, `utils/scatter/scatter_apply.gd`; card native-cover round 2). Finished jobs
 land on the main thread by cost, not count: a cell lands only the newest of its waiting results
 (`ScatterRegen.landed()` frees a cell for its next lead as soon as one finishes on its worker, so
 an older result still waiting is dropped, never shown in sequence); waiting results land nearest
@@ -230,7 +230,7 @@ each. Numbers in [performance_log.md](../history/performance_log.md) "Ground cov
 
 ### Arrival motion
 
-How new rows arrive and removed ones leave (`ScatterArrival`, `utils/scatter_arrival.gd`; card
+How new rows arrive and removed ones leave (`ScatterArrival`, `utils/scatter/scatter_arrival.gd`; card
 motion, the user's pick "STAGED + LIFE" from the brushland feel probe, 2026-10-20):
 
 - **Staged.** On a brush landing each species waits by its palette size class: large at once,

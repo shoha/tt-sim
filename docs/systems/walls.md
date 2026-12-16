@@ -146,7 +146,7 @@ Crowded streets are nudged clear (card painter-roof-round4 refused them, 2026-11
 test level: "some buildings are colliding"; card painter-roof-round5 nudges them, owner: "Nudge instead
 of refusing"). A street's lots reach about 9 m from its line (the 3 m setback plus a lot's depth), so
 two parallel streets drawn closer than about 17 to 19 m put houses through houses.
-`StreetCrowding.crowded_by(doc, wall)` (`utils/street_crowding.gd`, pure) plans the new street's lots
+`StreetCrowding.crowded_by(doc, wall)` (`utils/street/street_crowding.gd`, pure) plans the new street's lots
 and those of every other street whose reach (`WallGeometry.clear_bounds`) meets its own, and returns
 the first street whose lots overlap the new one's by more than `OVERLAP_M` (0.1 m; backyards that
 only touch pass), separating axes on each lot's four corners. Two streets whose lines cross are exempt

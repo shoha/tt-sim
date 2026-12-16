@@ -137,7 +137,7 @@ other committed home.
 
 | System | Code | Documented in |
 |--------|------|---------------|
-| Palette (what the content libraries serve; the form of `ASSET_PIPELINE.md` section 9) | `utils/palette_library.gd`, `libraries/core/` | `systems/palette.md`, `ASSET_PIPELINE.md` section 9 |
+| Palette (what the content libraries serve; the form of `ASSET_PIPELINE.md` section 9) | `utils/palette/palette_library.gd`, `libraries/core/` | `systems/palette.md`, `ASSET_PIPELINE.md` section 9 |
 | Content library (data-only folders compiled into the palette form; core ships as one, user libraries import, the manager, the biome designer) | `utils/library/`, `tools/compile_library_cli.gd` | `systems/library.md` |
 | Biome designer (a visual tool for everyone: edit a biome's rules on a proving-ground map in the real scatter and ground, response curves, queries, undo, Save and "Save as new collection"; the title's "Design a biome") | `utils/library/designer/`, `utils/proving_ground.gd`, `utils/scatter_refresh.gd`, `scenes/states/authoring/designer/`, `scenes/ui/biome_designer/` | `systems/biome_designer.md` |
 | Map library core (level name, description and author edits; the GLB import check and its warnings; Import; Replace map and Reload from Blender with Keep dressing or Start fresh; the local source index and "Updated in Blender"; the card thumbnail, captured or rendered offscreen) | `autoloads/level_manager.gd` (`update_meta`), `utils/glb_check.gd`, `utils/map/map_import.gd`, `utils/import_sources.gd`, `utils/dressing_reconcile.gd`, `utils/level_thumbnail.gd` | `ASSET_PIPELINE.md` section 11 |

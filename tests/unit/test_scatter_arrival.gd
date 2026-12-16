@@ -1,10 +1,10 @@
 extends GutTest
 
-## The arrival motion (utils/scatter_arrival.gd): species wait by size class, plants overshoot and
-## ripple out from the brush center a job carries, rocks drop and rebound, a row kept across
-## landings never starts over, and every real wind shader variant reads the arrival uniforms while
-## the burn variant does not. The re-seat: a staying tree, bush or kept rock whose row a landing
-## changed eases there.
+## The arrival motion (utils/scatter/scatter_arrival.gd): species wait by size class, plants
+## overshoot and ripple out from the brush center a job carries, rocks drop and rebound, a
+## row kept across landings never starts over, and every real wind shader variant reads the
+## arrival uniforms while the burn variant does not. The re-seat: a staying tree, bush or
+## kept rock whose row a landing changed eases there.
 
 const BIOME := "temperate_forest_summer_s1"
 const OAK := BIOME + "/Tree_Oak_v0"

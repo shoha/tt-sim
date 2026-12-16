@@ -24,7 +24,7 @@ const BIOME_DESIGNER_ENTRY := "res://scenes/states/authoring/designer/biome_desi
 const NEW_MAP_DIALOG := "res://scenes/states/authoring/new_map_dialog.tscn"
 const GRAPHICS_WARMUP_SCREEN := "res://scenes/states/warmup/graphics_warmup_screen.tscn"
 ## The mip chain builder for a parsed library mesh (FoliageMips, called from AssetStore).
-const FOLIAGE_MIPS := "res://utils/foliage_mips.gd"
+const FOLIAGE_MIPS := "res://utils/foliage/foliage_mips.gd"
 ## The first-run quality pick (quality_pick.gd with QualityAuto, QualityBench and QualityPreset)
 ## and the project setting that turns it on (QualityAuto.FLAG_SETTING; off by default).
 const QUALITY_PICK := "res://utils/quality/quality_pick.gd"

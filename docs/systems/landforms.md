@@ -24,13 +24,13 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
 | File | Class | Role |
 |------|-------|------|
 | `utils/starting_landform.gd` | `StartingLandform` | Pure static: `KINDS`, `NAMES`, `CAPTIONS`, `DEFAULT`, `apply(doc, kind, seed, biome_id, root)`, the seeded frame (`stream`, `size_scale`, `heading`, `VIEW` / `NEAR`) and the shared steps every recipe composes |
-| `utils/landform_recipes.gd` | `LandformRecipes` | The Valley (`valley`, `valley_frame`, `valley_stage`, `bluff_side_of`, `wash_surface`) |
-| `utils/landform_hilltop.gd` | `LandformHilltop` | The Hilltop (`hilltop`, `hilltop_frame`, `crown_of`, `ledge_of`, `shoulder_stage`) |
-| `utils/landform_terraces.gd` | `LandformTerraces` | The Terraces (`terraces`, `terraces_frame`, `plateaus_of`, `terraces_stage`) |
-| `utils/landform_lakeshore.gd` | `LandformLakeshore` | The Lakeshore (`lakeshore`, `lakeshore_frame`, `allowed_corners`) |
-| `utils/landform_gorge.gd` | `LandformGorge` | The Gorge (`gorge`, `gorge_frame`, `gorge_stage`) |
-| `utils/landform_growth.gd` | `LandformGrowth` | Big, wide and long maps: `room`, `is_long`, `is_wide`, `long_dir`, `turned`, `owns_heading`, `own_heading`, `own_axis` and `heading_of` (a wide map's per-seed heading and line axis), `grow` (the extras: tarn, meadow, knoll), `knoll`, `tarn` |
-| `utils/landform_placement.gd` | `LandformPlacement` | Where the extras stand and the open ground's paint: `find_spot`, `meadow_surface`, `paint_open`, `paint_sparse` (every new map's thin cover and edge band greened), `wood` (a recipe's per-seed wood) |
+| `utils/landform/landform_recipes.gd` | `LandformRecipes` | The Valley (`valley`, `valley_frame`, `valley_stage`, `bluff_side_of`, `wash_surface`) |
+| `utils/landform/landform_hilltop.gd` | `LandformHilltop` | The Hilltop (`hilltop`, `hilltop_frame`, `crown_of`, `ledge_of`, `shoulder_stage`) |
+| `utils/landform/landform_terraces.gd` | `LandformTerraces` | The Terraces (`terraces`, `terraces_frame`, `plateaus_of`, `terraces_stage`) |
+| `utils/landform/landform_lakeshore.gd` | `LandformLakeshore` | The Lakeshore (`lakeshore`, `lakeshore_frame`, `allowed_corners`) |
+| `utils/landform/landform_gorge.gd` | `LandformGorge` | The Gorge (`gorge`, `gorge_frame`, `gorge_stage`) |
+| `utils/landform/landform_growth.gd` | `LandformGrowth` | Big, wide and long maps: `room`, `is_long`, `is_wide`, `long_dir`, `turned`, `owns_heading`, `own_heading`, `own_axis` and `heading_of` (a wide map's per-seed heading and line axis), `grow` (the extras: tarn, meadow, knoll), `knoll`, `tarn` |
+| `utils/landform/landform_placement.gd` | `LandformPlacement` | Where the extras stand and the open ground's paint: `find_spot`, `meadow_surface`, `paint_open`, `paint_sparse` (every new map's thin cover and edge band greened), `wood` (a recipe's per-seed wood) |
 | `utils/new_map.gd` | `NewMap` | `create(..., landform, depth_ft)` runs the recipe before the cover; `from_spec(spec)`; `opening_status(spec)`; `paint_starting_cover(doc, biome, center, glade, clearings, wood)` centers the glade on the stage, opens the clearings, thins the groves by the recipe's wood (`wood_density`) and feathers the cover at the map edge (`edge_feather`, `edge_keep`) |
 | `scenes/terrain/terrain_skirt.gd` | `TerrainSkirt` | The skirt's material; `edge_surface` (the painted surface covering the map's edge, which the skirt continues instead of the base) |
 | `scenes/states/authoring/new_map_dialog.gd` | `NewMapDialog` | The Landform tile row and its caption; the spec's `landform` |

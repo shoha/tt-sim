@@ -82,7 +82,7 @@ Rules both sides rely on:
 
 ### Wind classification by name
 
-Consumer: `WindFoliage.classify_category()` in `utils/wind_foliage.gd`. Runs on the
+Consumer: `WindFoliage.classify_category()` in `utils/wind/wind_foliage.gd`. Runs on the
 Blender object name of each scatter instance source.
 
 | Contains | Category |
@@ -475,7 +475,7 @@ Status: contract agreed 2026-09-26; the first full palette (8 summer biomes, 180
 in progress.
 
 Producer: `treecube/scripts/build_palette.py` (runs `scripts/garden.py --palette` per
-biome and season, sequentially). Consumer: `utils/palette_library.gd` (`PaletteLibrary`),
+biome and season, sequentially). Consumer: `utils/palette/palette_library.gd` (`PaletteLibrary`),
 whose `resolver()` feeds `ScatterGlbUtils.build_scatter()`.
 
 A second producer, plantgen (`D:/dev/plantgen`, `tools/build_ttsim_package_cli.gd`), writes a

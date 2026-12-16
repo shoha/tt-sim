@@ -3,7 +3,7 @@ extends GutTest
 ## GroundClipmapPlan: the pure geometry of the ground clipmap's levels, blocks
 ## and strips. The shader and the bake are checked in a render job (docs/systems/ground_clipmap.md).
 
-const Plan := preload("res://utils/ground_clipmap_plan.gd")
+const Plan := preload("res://utils/terrain/ground_clipmap_plan.gd")
 
 
 func test_levels_halve_density_and_double_extent() -> void:

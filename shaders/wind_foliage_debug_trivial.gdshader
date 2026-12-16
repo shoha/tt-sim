@@ -18,7 +18,7 @@ render_mode cull_disabled, unshaded;
  * unshaded skips Godot's lighting pass entirely, and only the albedo texture is
  * sampled (no ORM, no normal map).
  *
- * MANAGED BY: WindFoliage.get_shader_debug_trivial() (utils/wind_foliage.gd) loads
+ * MANAGED BY: WindFoliage.get_shader_debug_trivial() (utils/wind/wind_foliage.gd) loads
  * this once and reuses the compiled Shader resource, mirroring get_shader_no_aa()'s
  * own caching.
  */

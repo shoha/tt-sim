@@ -83,8 +83,8 @@ drawer, Water; "Brushes and gestures").
 | `utils/water/water_dressing.gd` | `WaterDressing` | The wet dressing rule layer (bed, shore, depth, wet line); on a map whose terrain session runs the Painted stages the derive's wet stage writes the same layout instead (`docs/systems/terraform.md`, the wet stage) |
 | `scenes/states/authoring/water_editor.gd` | `WaterEditor` | `AuthoringEditor.water`: the terrain core's water landing (`land_external`, `refresh`, `step`, `finish_work`), and the pure `compute` of the wet dressing and body owners |
 | `utils/distance_field.gd` | `DistanceField` | Exact Euclidean transform for the basin carve and the dressing |
-| `utils/ground_height_field.gd` | `GroundHeightField` | The grid's ground field with the water levels composed in (`raise_to_water`) |
-| `utils/scatter_ground.gd` | `ScatterGround` | `wet_factor`: what grows in and by the water |
+| `utils/terrain/ground_height_field.gd` | `GroundHeightField` | The grid's ground field with the water levels composed in (`raise_to_water`) |
+| `utils/scatter/scatter_ground.gd` | `ScatterGround` | `wet_factor`: what grows in and by the water |
 | `scenes/states/authoring/rock_keeper.gd` | `RockKeeper` | Rocks kept as props through a carve |
 | `scenes/states/authoring/water_brush.gd`, `water_tool_pane.gd` | `WaterBrush` | The Water tool (`UI_SYSTEMS.md`) |
 | `utils/water/river_exits.gd` | `RiverExits` | Pure: which river ends leave the map, their course past the edge (drawn or derived), the drawn line's split |

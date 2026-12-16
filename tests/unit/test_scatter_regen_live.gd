@@ -1,9 +1,9 @@
 extends GutTest
 
-## ScatterRegen's live cells (utils/scatter_regen.gd, "Live cells"): a stroke's stale jobs show as
-## provisional results while the brush is down, throttled per cell, and the rows a stroke settles
-## on are exactly what latest-wins alone gives. Also the shrink-out of rows a later apply removes
-## while they are still growing in (AuthoredScatter).
+## ScatterRegen's live cells (utils/scatter/scatter_regen.gd, "Live cells"): a stroke's stale
+## jobs show as provisional results while the brush is down, throttled per cell, and the
+## rows a stroke settles on are exactly what latest-wins alone gives. Also the shrink-out of
+## rows a later apply removes while they are still growing in (AuthoredScatter).
 
 const BIOME := "temperate_forest_summer_s1"
 const OAK := BIOME + "/Tree_Oak_v0"

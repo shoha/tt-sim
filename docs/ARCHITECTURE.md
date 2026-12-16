@@ -1004,7 +1004,7 @@ and frees the templates afterwards. In-game authored maps do not go through
 `build_scatter()`: `AuthoredScatter` (see "Authored scatter" below) resolves each palette
 species once, builds each (species, cell) node with `ScatterGlbUtils.build_chunk()`, and
 rebuilds single cells while a brush paints. `PaletteLibrary.resolver()` still plugs a
-palette into `build_scatter()` for one-shot builds (`utils/palette_library.gd`: the palette the
+palette into `build_scatter()` for one-shot builds (`utils/palette/palette_library.gd`: the palette the
 content libraries serve, the shipped core `res://libraries/core` first, in the form of
 `docs/ASSET_PIPELINE.md` section 9), which loads each asset GLB once per palette root
 (`AssetStore`: a `GLTFDocument` parse of the raw file, which ships in the pack as an
@@ -1484,7 +1484,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   samples each side, [1 2 1] across; `TerrainMeshBuilder.shade_normal`, card
   painter-ground-artifacts) on the whole grid, so shared vertices light identically and the
   Painted ground's slope contours do not zigzag on the 0.25 m triangles. The pure geometry is
-  `TerrainMeshBuilder` (`utils/terrain_mesh_builder.gd`).
+  `TerrainMeshBuilder` (`utils/terrain/terrain_mesh_builder.gd`).
 - **Collision:** `TerrainCollision` (card authcollide, 2026-11-08): square `HeightMapShape3D`
   tiles of 32 quads, one `StaticBody3D` each (layer 1 / mask 1, `input_ray_pickable = false`,
   like GLB map bodies), under a node scaled by the real sample step on X and Z so every sample
@@ -1549,7 +1549,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   the edge in the P6-0 probe (indicative, not pinned); a pinned pass is open.
 - **Ground material:** `shaders/authored_ground.gdshader` (a two-line wrapper; the shader and
   its documentation are `authored_ground.gdshaderinc`, shared with the skirt), built by
-  `GroundPalette.build_ground_material(surface, seed)` (`utils/ground_palette.gd`, with
+  `GroundPalette.build_ground_material(surface, seed)` (`utils/terrain/ground_palette.gd`, with
   the other palette helpers: texture paths, base rule surfaces) from the palette surface (albedo, normal, ORM,
   height at `tile_m`); a missing surface warns and falls back to a flat earth color.
   Every surface map (the ground's, the arrays', the crossings', the swatches' and thumbnails')
@@ -1568,7 +1568,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   1920x1080, in-run interleaved on an idle GPU; `docs/history/performance_log.md` "In-game authoring: pinned
   performance pass").
 - **Ground layers (P3-4):** one table of up to 8 slots blends over the base surface
-  (`GroundLayerTable`, `utils/ground_layer_table.gd`, pure; bound by AuthoredTerrain). A slot
+  (`GroundLayerTable`, `utils/terrain/ground_layer_table.gd`, pure; bound by AuthoredTerrain). A slot
   is PAINTED (a `MapDocument.surface_ids` surface; its channel is the painted weight),
   GROUND (a painted biome's `ground_surface`; its channel is that biome's density, biomes
   sharing a surface share it, the base is the remainder) or RULE (a biome's
@@ -1621,7 +1621,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   brown field):** broad, soft-edged patches of other ground surfaces (moss and grass in a
   forest's duff) cut out of each biome's ground, from the palette's per-biome
   `ground_accents` (surface, coverage, scale_m; `PaletteLibrary.ground_accents`, contract
-  section 9). `GroundAccents` (`utils/ground_accents.gd`, pure) is the CPU twin of the mask
+  section 9). `GroundAccents` (`utils/terrain/ground_accents.gd`, pure) is the CPU twin of the mask
   and packs the uniforms; `GroundLayerTable` gives each ground component (a GROUND slot or the
   base) the accents of its dominant biome (the biome that picks its cliff and scree; the
   base: of the biome on the base surface, else the palette's first biome on it,
@@ -1656,7 +1656,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
 - **Automatic dressing (P3-4):** always on, no toggle; the user's decisions are tier edges
   as rock cliffs and hand paint winning, except that ground and built paint yield to the
   rock on faces (P3-6, above). Formulas and defaults live once in
-  `TerrainRules` (`utils/terrain_rules.gd`, pure) and are mirrored as shader constants
+  `TerrainRules` (`utils/terrain/terrain_rules.gd`, pure) and are mirrored as shader constants
   (`tests/unit/test_terrain_rules.gd` fails when they drift): terrain-paint's mask tails
   (`clamp((v - start) / (end - start))`), edge noise, shaping ramp (0.2..0.8, EASE), and
   the shader's score blend as the height blend. Cliff: slope tail on the shading normal's
@@ -1796,7 +1796,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
 
 ### Scatter generator
 
-`ScatterGenerator` (`utils/scatter_generator.gd`, pure statics) turns a palette biome
+`ScatterGenerator` (`utils/scatter/scatter_generator.gd`, pure statics) turns a palette biome
 (`PaletteLibrary.species()`, rules per `ASSET_PIPELINE.md` section 9) and a painted density
 field into document rows: `generate(biome_id, species, density_at, height_at, normal_at,
 map_seed, cells, bounds)` returns palette asset id -> flat rows for the instances whose
@@ -1807,7 +1807,7 @@ triangles, see below) and `generate_for_document()` wires both together.
 
 - **Ground coupling (P3-4):** `document_fields(doc, biome, window, built_surfaces)`
   multiplies density by what the ground shader draws there (`ScatterGround`,
-  `utils/scatter_ground.gd`, through `TerrainRules`, the shader's CPU twin): the open share
+  `utils/scatter/scatter_ground.gd`, through `TerrainRules`, the shader's CPU twin): the open share
   is 1 minus the automatic rock (from `TerrainRules.compose_paint`: painted ground and built
   surfaces yield to the rock on a face, painted cliff-role rock holds) minus a steep
   response to paving, `smoothstep(0.05, 0.4, built share + painted rock)`
@@ -1883,7 +1883,7 @@ triangles, see below) and `generate_for_document()` wires both together.
   barycentrically: the shading normal, smooth across triangles, so slope rules and
   normal-aligned species do not flicker facet by facet. On flat and planar ground both
   equal the old bilinear values. `ScatterPlan`
-(`utils/scatter_plan.gd`) is the pure planning half: `build()` decides per species which
+(`utils/scatter/scatter_plan.gd`) is the pure planning half: `build()` decides per species which
 candidate field it draws from and how dense that field must be (packing curve, keep
 models, clearance); the generator only evaluates candidates.
 
@@ -1934,7 +1934,7 @@ models, clearance); the generator only evaluates candidates.
   `generate_species_cells()` takes a cell list per species so a brush regenerates every
   species where it painted and only the relation-driven ones around it.
 - **Native path (card native-scatter, 2026-10-20):** `ScatterRegen.run` gives each biome of a
-  job to `ScatterNative` (`utils/scatter_native.gd`) first. Where the C++ GDExtension in
+  job to `ScatterNative` (`utils/scatter/scatter_native.gd`) first. Where the C++ GDExtension in
   `native/` is built, the whole biome runs there in one call (the plan, the window's grids, the
   noise settings and the cells packed once; no Callables cross) with rows and anchors bit-equal
   to this generator's, about fifty times faster; where it is not, or `force_gdscript` is set, it
@@ -1983,7 +1983,7 @@ brush scheduler, so both build identical nodes.
   regrowths, the removals being plants the slope rule now thins). A generated instance's
   X and Z come from its hashed candidate and a prop is its own position, so nothing else
   needed Y in the key. The pure row helpers (`row_keys`, `instance_order`,
-  `transforms_from_rows`, `row_transform`) live in `ScatterRows` (`utils/scatter_rows.gd`).
+  `transforms_from_rows`, `row_transform`) live in `ScatterRows` (`utils/scatter/scatter_rows.gd`).
 - **Moving rows in place:** `move_rows(cell, asset_id, rows, moved)` takes the cell's rows
   of one asset with only Y and rotation changed (same rows, same order) and rewrites just
   the moved instances' transforms (`set_instance_transform` through the settled node's
@@ -2004,7 +2004,7 @@ brush scheduler, so both build identical nodes.
   shrink away the same two ways on a self-freeing `..._shrink<n>` node (`ScatterShrink`,
   0.3 s); an unanimated rebuild (a prop turned or scaled in place) replaces them at once.
 - **Brushes:** `attach_document(doc)`, then `request_region(rect)` with the rectangle of
-  changed mask samples. `ScatterRegen` (`utils/scatter_regen.gd`) marks per cell and biome
+  changed mask samples. `ScatterRegen` (`utils/scatter/scatter_regen.gd`) marks per cell and biome
   the species to regenerate (the rectangle grown by each species' reach plus one sample
   step), coalesces queued cells, and hands out one-cell jobs of plain data; `run()` executes
   them on `WorkerThreadPool` (at most 4 at once, never more than half the cores) against a
@@ -2025,7 +2025,7 @@ brush scheduler, so both build identical nodes.
   decides the final rows (`docs/systems/scatter.md`). Where jobs run natively a lead job is
   whole (every dirty species, ground cover included, and so the cell's full job, only
   protected; card native-cover). Finished jobs land through `ScatterApply`
-  (`utils/scatter_apply.gd`): a cell lands only its newest waiting result, nearest the brush
+  (`utils/scatter/scatter_apply.gd`): a cell lands only its newest waiting result, nearest the brush
   first, within a per-frame rebuild budget (2 ms, at least one a frame), and provisional
   landings that change nothing are skipped; a rebuild leaves unchanged assets alone and merges
   an asset's finished grow-ins together. `rows_by_asset()` returns the current rows for saving.
@@ -2112,7 +2112,7 @@ Logic: `visible = explicit_toggle OR (show_on_measure AND measuring) OR (show_on
 
 The fixed band (`grid_y_level` / `grid_y_tolerance`) prevents the grid from projecting onto token bodies on a map without a ground field. `GameMap.configure_grid()` sets floor Y to 0.0 (GLB maps are authored with floors at the origin). The AABB bottom of the map is NOT used because it includes mesh undersides/foundations which are well below the actual walkable floor. Tolerance is computed as `max(cell_size * 0.4, 0.5)`, covering slight elevation changes (rugs, gentle ramps) while excluding token figures.
 
-**Ground field.** `GridOverlay.set_ground()` takes a `GroundHeightField` (`utils/ground_height_field.gd`): a one-channel float height texture (one texel per sample), the map-frame XZ of sample (0, 0), the sample step, and the node whose global transform places the map frame in the world (the level's `map_scale` / `map_offset`, followed live). `GameMap.set_grid_ground()` is the one entry point; `set_ground_terrain()` routes authored terrain through it. Two sources:
+**Ground field.** `GridOverlay.set_ground()` takes a `GroundHeightField` (`utils/terrain/ground_height_field.gd`): a one-channel float height texture (one texel per sample), the map-frame XZ of sample (0, 0), the sample step, and the node whose global transform places the map frame in the world (the level's `map_scale` / `map_offset`, followed live). `GameMap.set_grid_ground()` is the one entry point; `set_ground_terrain()` routes authored terrain through it. Two sources:
 
 - **Authored terrain (phase 3, P3-3b):** `GroundHeightField.from_terrain()`, described below.
 - **Blender (GLB) maps (P3-3c):** before this, a GLB whose walkable ground is not near Y = 0 got no grid (G, measure and drag auto-show all blank): `deciduous_clusters`' clearing and `river`'s riverbed sit at about Y = -1.18. Now `MapSourceLoader.fit_grid_ground_async()` runs after `install()` on a play-time load (awaited by `LevelPlayLoader._finalize_map_loading` under the loading screen; the client download path calls it without awaiting, so there the band shows for those few frames): it waits one physics frame, then samples the map's layer-1 collision with `DressingGround.begin_grid()` (the dressing ground sampler, generalized to any regular grid; one downward ray per sample from 100 m above the mesh bounds) over the map's mesh bounds, `FRAME_BUDGET_USEC` per frame. Spacing `GroundHeightField.SPACING_M` 0.25 m, widened only past `MAX_SAMPLES` (65,536). Measured against the collision at 4,000 random points with the grid shader's triangle interpolation: worst error 0.025 m on Deciduous clusters and 0.029 m on River at 0.25 m (0.046 / 0.094 m at 0.5 m, 0.08 / 0.24 m at 1 m), so the 0.2 m tolerance is left almost whole. Load cost: Deciduous clusters (50 m, 40,401 samples) 106 ms of rays, 286 ms wall; River (20 m, 6,724 samples) 16 ms, 28 ms wall; a small indoor room map 8 ms, 17 ms wall. In authoring, a GLB base is always a dressing, whose ground `fit_dressing_ground_async()` samples anyway; that grid (`GroundHeightField.for_glb` over the document's samples) is reused at no extra cost.
@@ -2209,7 +2209,7 @@ The tool renders entirely in 2D to avoid the lo-fi post-processing shader applie
 | `scenes/states/playing/measure_tool.gd` | Tool logic, state machine, 2D rendering, label management |
 | `scenes/states/playing/volume_overlay.gd` | 3D sphere/cylinder wireframe + fill + 2D radius label |
 | `scenes/states/playing/grid_overlay.gd` | Grid overlay (MeshInstance3D + depth shader uniform management) |
-| `utils/ground_height_field.gd` | The grid overlay's ground: authored terrain heights or a GLB map's sampled collision, as a height texture + sample grid + map transform |
+| `utils/terrain/ground_height_field.gd` | The grid overlay's ground: authored terrain heights or a GLB map's sampled collision, as a height texture + sample grid + map transform |
 | `shaders/grid_overlay.gdshader` | Depth-projected procedural grid shader |
 | `scenes/states/playing/drag_ruler.gd` | Movement distance display during token drags |
 | `utils/map/map_overlay_utils.gd` | Shared CanvasLayer/label factory for 2D overlays |
@@ -2436,7 +2436,16 @@ tt-sim/
 ├── utils/               # Classes without a scene: loaders, codecs, generators, pure rules
 │   ├── library/         # Content libraries: registry, reader, install, transfer, SafeDelete
 │   ├── terraform/       # The terrain document and its kinds (TerraDerive bridge)
-│   ├── terrain/         # Ground form and shade fields
+│   ├── terrain/         # Ground form and shade fields: the ground model, layers and look, terrain rules
+│   ├── scatter/         # The scatter generator, its plan, regeneration, apply and native door
+│   ├── village/         # Village plazas, fields, bridges, furnishings and boundary
+│   ├── settlement/      # The dressed street: plan, frontage, ground paint and bake
+│   ├── street/          # Street profile, crowding, split into buildings, the eye view's sky look
+│   ├── landform/        # The starting landform recipes (valley, hilltop, terraces, lakeshore, gorge)
+│   ├── palette/         # The palette: library reads, validation, surfaces, asset files
+│   ├── foliage/         # Foliage libraries, light, edges, mips and the primitive budget
+│   ├── wind/            # The global wind: state, presets, model, foliage sway, particles, drift
+│   ├── eye/             # The eye view's pure parts: rig, collider, canopy, rim, shadow, glide
 │   ├── quality/         # Graphics quality presets and the first-run quality pick
 │   └── driver_slice/    # Character driver-slice data and figures (docs/systems/characters.md)
 ├── painter/             # The Painted look: sheets, roles, baked maps and painter shaders

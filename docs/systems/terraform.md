@@ -821,7 +821,7 @@ document's record (crossings, structures, walls and the save read them).
   editor, keeps the moved rect and, on the frame the painted water's first new sample draws
   (`TerraBridge.water_waiting` false; at once without painted water; round 3 hid them on the
   landing, two frames before any water: a bare bed), hands TerraWaterBodies' H2 and WL over it to
-  `ScatterHide.hide_wet` (`utils/scatter_hide.gd`, made on the
+  `ScatterHide.hide_wet` (`utils/scatter/scatter_hide.gd`, made on the
   scatter's `hidden` by path): every row over water at least 5 cm deep has its settled instance
   collapsed in place (the Painted grass marks are those instances) and is listed hidden;
   `cells_applied` names its cells, and the painted trees and bushes read the rows less the hidden

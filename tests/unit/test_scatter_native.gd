@@ -1,6 +1,6 @@
 extends GutTest
 
-## The native scatter generator (utils/scatter_native.gd and native/)
+## The native scatter generator (utils/scatter/scatter_native.gd and native/)
 ## against GDScript's, bit for bit: the pattern noise on every noise setting the palettes use, and
 ## the rows and mass anchors of whole painted cells. Pending, with the reason, where the library
 ## is not built: CI's tests and a fresh clone run the GDScript path only, and the rest of the

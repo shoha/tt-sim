@@ -111,7 +111,7 @@ Terms are alphabetical inside each group. For where a whole system lives, see
   Look. A peer's choice is local; only a level's `look` field travels. `RenderStyle`
   (`painter/render_style.gd`).
 - **Palette**: the compiled, validated form of the enabled libraries that scatter, ground, water
-  and fire read: assets, biomes and surfaces by id. `PaletteLibrary` (`utils/palette_library.gd`);
+  and fire read: assets, biomes and surfaces by id. `PaletteLibrary` (`utils/palette/palette_library.gd`);
   `docs/systems/palette.md`.
 - **Ports**: the decisions at a drawn river's ends near other water (join, inflow, fall into, or a
   flagged hint). `WaterPorts.end_decision` (`utils/water/water_ports.gd`).

@@ -427,9 +427,9 @@ func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void
 	assert_string_contains(src, "1.0 - live_shore_clear * smoothstep(LIVE_SHORE_CLEAR.x")
 	var scatter := FileAccess.get_file_as_string("res://utils/authored_scatter.gd")
 	assert_eq(scatter.count("ScatterGround.set_live_rules(node, "), 2, "settled and growing nodes")
-	var rules := FileAccess.get_file_as_string("res://utils/scatter_ground.gd")
+	var rules := FileAccess.get_file_as_string("res://utils/scatter/scatter_ground.gd")
 	assert_eq(rules.count("set_instance_shader_parameter(AuthoredScatter.SHORE_CLEAR_UNIFORM"), 1)
-	var shrink := FileAccess.get_file_as_string("res://utils/scatter_shrink.gd")
+	var shrink := FileAccess.get_file_as_string("res://utils/scatter/scatter_shrink.gd")
 	assert_string_contains(shrink, "ScatterGround.set_live_rules(node, species)")
 
 
@@ -474,7 +474,7 @@ func test_a_held_rock_prop_sinks_by_the_finished_rock_rule() -> void:
 	assert_string_contains(hide, "LIVE_ROCK_BLOCKING = %s;" % WaterCarve.BLOCKING_SHARE)
 	var solid := FileAccess.get_file_as_string("res://painter/shaders/painter_solid.gdshader")
 	assert_string_contains(solid, "live_rock_sink(MODEL_MATRIX[3].xyz, live_rock,")
-	var rules := FileAccess.get_file_as_string("res://utils/scatter_ground.gd")
+	var rules := FileAccess.get_file_as_string("res://utils/scatter/scatter_ground.gd")
 	assert_string_contains(rules, 'set_instance_shader_parameter(&"live_rock"')
 	var root := PaletteLibrary.DEFAULT_ROOT
 	var rocks := RockKeep.rock_assets(PackedStringArray(["alpine_meadow_summer_s1"]), root)

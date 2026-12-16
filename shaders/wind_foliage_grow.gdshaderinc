@@ -1,5 +1,5 @@
 // How a wind foliage instance arrives and leaves under a brush (ScatterArrival,
-// utils/scatter_arrival.gd; docs/systems/scatter.md "Arrival motion"). Included after
+// utils/scatter/scatter_arrival.gd; docs/systems/scatter.md "Arrival motion"). Included after
 // wind_foliage_include.gdshaderinc by wind_foliage_main.gdshaderinc (the four real variants) and
 // by the three debug variants, never by wind_foliage_burn.gdshader, so the burn variant gains no
 // uniform.

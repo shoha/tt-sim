@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # tt-sim's native scatter generator: a GDExtension that runs ScatterGenerator's per-cell path
-# (utils/scatter_generator.gd and the classes it calls) in C++, row for row with GDScript. The
+# (utils/scatter/scatter_generator.gd and the classes it calls) in C++, row for row with GDScript. The
 # GDScript generator stays the reference and the fallback wherever this library is absent; see
 # docs/systems/scatter.md "Native path".
 #

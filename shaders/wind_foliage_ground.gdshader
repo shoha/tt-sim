@@ -9,7 +9,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled, alpha_to_coverage
  * wind_foliage.gdshader is to wind_foliage_no_aa.gdshader; see wind_foliage_ground_no_aa.gdshader
  * for the model. Used while MSAA is on (an Antialiasing setting, or the eye view's 4x).
  *
- * MANAGED BY: WindFoliage.get_shader_ground() (utils/wind_foliage.gd).
+ * MANAGED BY: WindFoliage.get_shader_ground() (utils/wind/wind_foliage.gd).
  */
 
 #define FOLIAGE_GROUND_LEAN

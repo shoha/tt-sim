@@ -25,7 +25,7 @@ which way the wind blows.
 
 | Consumer | Where | Direction it uses | Time source | Parameters come from |
 |---|---|---|---|---|
-| Plant sway and gusts (grass, trees, decor climbers) | `shaders/wind_foliage_include.gdshaderinc:226-264` (sway), `:209-218` (gust field) | `uniform vec2 wind_direction = (0.857, 0.514)` (x, z), `:64`; never set from GDScript (grep: no `set_shader_parameter("wind_direction"`) | Godot `TIME` (per peer, wraps) | per-material uniforms set once from `WindFoliage.PRESETS` (`utils/wind_foliage.gd:44-77`, applied at `:308-312`); `sway_speed` and `sway_amplitude` re-tunable live through `LevelEnvironmentManager._tune_wind_materials` (`level_environment_manager.gd:236-243`) |
+| Plant sway and gusts (grass, trees, decor climbers) | `shaders/wind_foliage_include.gdshaderinc:226-264` (sway), `:209-218` (gust field) | `uniform vec2 wind_direction = (0.857, 0.514)` (x, z), `:64`; never set from GDScript (grep: no `set_shader_parameter("wind_direction"`) | Godot `TIME` (per peer, wraps) | per-material uniforms set once from `WindFoliage.PRESETS` (`utils/wind/wind_foliage.gd:44-77`, applied at `:308-312`); `sway_speed` and `sway_amplitude` re-tunable live through `LevelEnvironmentManager._tune_wind_materials` (`level_environment_manager.gd:236-243`) |
 | Rain and snow slant | `scenes/effects/weather_renderer.gd:335-342` | `WIND_DIRECTION = (0.707, 0, -0.707)` (`:10`), to the right of the default view | engine particle time | `gravity = base + WIND_DIRECTION * wind_intensity * STRENGTH` (6.0 rain, 2.0 snow, `:13-14`), set only when `apply_weather` runs |
 | Wind streak particles | `weather_renderer.gd:206-254` | the same vector typed again as a literal (`:215`), so a change to the const would not reach it | engine particle time | fixed 6-10 m/s, 200 particles, on only while `wind_intensity > 0` (`:322-324`) |
 | Windmill cap and sails | `scenes/terrain/mill_motion.gd` | `WIND_FROM = (0.2, 0, 1)` (`:20`), the wind comes FROM there | accumulated `delta` | constants `SPIN_RAD_S 0.29`, sway `0.12 rad` at `0.13 rad/s` (`:22-26`), a per-building spread from the seed (`:44-52`) |
@@ -285,7 +285,7 @@ Six phases (a to f), each shippable on its own, each measured. Order is by value
 
 | Phase | Touches | New or changed files | Test | Cost budget |
 |---|---|---|---|---|
-| a. Wind autoload and global uniforms; plants read them | Wind system, foliage shaders | new `autoloads/wind.gd`, `utils/wind_state.gd`, `utils/wind_presets.gd`; edit `project.godot`, `wind_foliage_include.gdshaderinc`, `utils/wind_foliage.gd` (`wind_response`, drop `wind_direction` use), the three `wind_foliage_debug_*` shaders if they include the sway | pure unit tests of `wind_at`/`gust_at`/table; a probe printing `global_shader_parameter_get` after `Wind` ticks; render job calm A/B against main | tick plus 3 sets under 0.1 ms CPU, 0 draws; foliage vertex cost unchanged to within noise |
+| a. Wind autoload and global uniforms; plants read them | Wind system, foliage shaders | new `autoloads/wind.gd`, `utils/wind/wind_state.gd`, `utils/wind/wind_presets.gd`; edit `project.godot`, `wind_foliage_include.gdshaderinc`, `utils/wind/wind_foliage.gd` (`wind_response`, drop `wind_direction` use), the three `wind_foliage_debug_*` shaders if they include the sway | pure unit tests of `wind_at`/`gust_at`/table; a probe printing `global_shader_parameter_get` after `Wind` ticks; render job calm A/B against main | tick plus 3 sets under 0.1 ms CPU, 0 draws; foliage vertex cost unchanged to within noise |
 | b. Weather particles read the wind | weather renderer | edit `weather_renderer.gd` (remove `WIND_DIRECTION`, the literal at `:215`, `RAIN_WIND_STRENGTH`, `SNOW_WIND_STRENGTH`), `weather_settings.gd` keys | unit: slant function, snow drift function; render job windy/storm rain and snow | `_process` already runs while emitting; add one `wind_at` and at most 10 material writes per second |
 | c. Mills, cloth, vanes | structures | edit `mill_motion.gd` (read `Wind`), new `shaders/structure_cloth.gdshader` (or a define in `structure_ornament.gdshader`), `structure_materials.gd` (`cloth` kind picks it), new `scenes/terrain/vane_motion.gd` and a split like `StructureMill.split` for `ornament/vane`, `authored_structures.gd` | unit: sail rate function, vane yaw function; render jobs: banner, awning, vane, mill at windy | 0 added draws for cloth (material swap); one `MeshInstance3D` per vane, one transform per frame; cloth is vertex-only |
 | d. Structure decor plants | decor | nothing structural; set `climber` `wind_response`, check the baked decor `mesh_height` override still holds | render job: ivy manor at calm and storm | none |
@@ -391,7 +391,7 @@ What exists:
   `is_clock_pinned()` (the pinned clock render jobs and tests use; `steady.freeze_wind` and
   `ThumbnailShot` pin it at 0 and release it), `snap()`, `publish(t)`, `set_wind_motion(v)` and
   `motion_scale()`. `_process` eases `state` toward `target` over 2.5 s (exponential) and publishes.
-- **`utils/wind_state.gd`, `utils/wind_presets.gd`, `utils/wind_model.gd`**: the pure parts, no scene
+- **`utils/wind/wind_state.gd`, `utils/wind/wind_presets.gd`, `utils/wind/wind_model.gd`**: the pure parts, no scene
   tree. `WindPresets.STOPS` is the table of 2.5 (linear between stops, the ripple eased);
   `WindModel.wind_at`, `gust_at`, `direction_at`, `phases(t)` and `uniforms(state, t, motion)`.
 - **Globals** in `project.godot` `[shader_globals]` with calm defaults: `wind_dir` (x, z unit
@@ -472,7 +472,7 @@ What exists:
   `WindState`'s default and the weather renderer's streak emitter read it. `-1` in
   `wind_direction_deg` still means "the default", so saved levels keep their meaning (they now
   blow toward the diagonal where they blew toward -z).
-- **`utils/wind_particles.gd` (`WindParticles`)**: the pure functions (rain slant, direction and
+- **`utils/wind/wind_particles.gd` (`WindParticles`)**: the pure functions (rain slant, direction and
   gravity, snow drift, gravity and turbulence, streak speed and ratio, smoothing, the change rule)
   and their constants. Tested by `tests/unit/test_wind_particles.gd`, which also holds the guard that
   no weather script keeps a literal wind vector.
@@ -666,7 +666,7 @@ Deviations and what was learned:
 The last three things that ignored the wind read it. Each is off at motion scale 0 (reduce-motion
 or the "Wind motion" setting at 0): it then looks exactly as it did before the wind existed.
 
-- **`utils/wind_drift.gd` (`WindDrift`)**: the pure parts, tested by `tests/unit/test_wind_drift.gd`:
+- **`utils/wind/wind_drift.gd` (`WindDrift`)**: the pure parts, tested by `tests/unit/test_wind_drift.gd`:
   `strength01(speed)` (0 at the calm stop's 1.5 m/s, 1 at the storm's 14), `smoke_lean`,
   `smoke_lean_at`, `smoke_dir_at`, `event_drift`, `dust_drift`, `chop_factor`. The shaders evaluate
   the same formulas; the test checks their constants against these and that the shaders'

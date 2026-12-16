@@ -1,6 +1,6 @@
-// The CPU noises the grass masses read, line for line with utils/ground_zones.gd (the ground
+// The CPU noises the grass masses read, line for line with utils/terrain/ground_zones.gd (the ground
 // shader's color zones: its fract-hash value noise with the record's lattice memo),
-// utils/ground_accents.gd's octave lattice with ScatterMass._accent_noise and bare_keep (the
+// utils/terrain/ground_accents.gd's octave lattice with ScatterMass._accent_noise and bare_keep (the
 // bare openings), and TerrainRules.value_noise_memo and pcg2d_x; plus the pattern noise's
 // FastNoiseLite set up as Godot's resource sets it up.
 #include "scatter_gen.h"

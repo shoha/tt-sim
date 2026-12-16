@@ -1,6 +1,6 @@
 extends GutTest
 
-## PaletteLibrary (utils/palette_library.gd) against docs/ASSET_PIPELINE.md section 9, and
+## PaletteLibrary (utils/palette/palette_library.gd) against docs/ASSET_PIPELINE.md section 9, and
 ## the seam from a palette through ScatterGlbUtils.build_scatter().
 ##
 ## No palette binary is committed for this file (test_palette_builtin.gd checks the shipped

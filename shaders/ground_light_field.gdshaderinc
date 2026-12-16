@@ -286,7 +286,7 @@ vec3 zone_mix(vec3 a, vec3 b, float t) {
 	return zone_oklab_to(m);
 }
 
-// Mirrors GroundZones._stroke_pick in utils/ground_zones.gd (keep the two in step): zone `k`'s
+// Mirrors GroundZones._stroke_pick in utils/terrain/ground_zones.gd (keep the two in step): zone `k`'s
 // weight `m` resolved per brush stroke (zone_stroke): a stroke pattern in the zone's swept frame
 // (`angle`), spread to about 0..1, picks the zone where the weight is above it.
 float zone_stroke_pick(vec2 xz, float m, float angle, float k) {

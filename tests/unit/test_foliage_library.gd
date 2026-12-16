@@ -1,10 +1,11 @@
 extends GutTest
 
-## FoliageLibrary (utils/foliage_library.gd): it serves the content libraries into the palette
-## and keeps a map in step with them. apply() clears the palette and wind caches and serves the
-## libraries again, refresh_libraries() announces it, a developer override that cannot be served
-## is reported while the others stay served, the retired `[foliage]` settings are ignored, and a
-## map saved under another asset set has its scatter regenerated from the biome painting.
+## FoliageLibrary (utils/foliage/foliage_library.gd): it serves the content libraries into
+## the palette and keeps a map in step with them. apply() clears the palette and wind caches
+## and serves the libraries again, refresh_libraries() announces it, a developer override
+## that cannot be served is reported while the others stay served, the retired `[foliage]`
+## settings are ignored, and a map saved under another asset set has its scatter regenerated
+## from the biome painting.
 ##
 ## Fixture: tests/unit/library_world.gd (a palette root `base` with a forest and a meadow, an
 ## official root holding the miniature `core` with biome `forest` and assets Tree_Oak_v0 and

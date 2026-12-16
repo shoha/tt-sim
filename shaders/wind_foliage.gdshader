@@ -44,7 +44,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx, alpha_to_covera
  * A token covered by foliage is found through the token ghost (shaders/token_ghost.gdshader),
  * not by fading the foliage: the per-token occlusion fade was removed (2026-11-15).
  *
- * MANAGED BY: WindFoliage.get_shader() (utils/wind_foliage.gd) loads this once and
+ * MANAGED BY: WindFoliage.get_shader() (utils/wind/wind_foliage.gd) loads this once and
  * reuses the compiled Shader resource across every species -- each species still
  * gets its own ShaderMaterial instance (different textures), built fresh per map load.
  *

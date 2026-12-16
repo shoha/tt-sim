@@ -15,7 +15,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx, alpha_to_covera
  * which treecube writes on the leaf material of its round 5 clump-style broadleaf trees and
  * bushes. wind_foliage_painted_no_aa.gdshader is its twin for Antialiasing None.
  *
- * MANAGED BY: FoliageLight.get_shader() (utils/foliage_light.gd).
+ * MANAGED BY: FoliageLight.get_shader() (utils/foliage/foliage_light.gd).
  */
 
 #define FOLIAGE_PAINTED_LIGHT
