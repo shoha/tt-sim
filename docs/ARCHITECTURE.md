@@ -2436,7 +2436,16 @@ tt-sim/
 ├── utils/               # Classes without a scene: loaders, codecs, generators, pure rules
 │   ├── library/         # Content libraries: registry, reader, install, transfer, SafeDelete
 │   ├── terraform/       # The terrain document and its kinds (TerraDerive bridge)
-│   ├── terrain/         # Ground form and shade fields
+│   ├── terrain/         # Ground form and shade fields: the ground model, layers and look, terrain rules
+│   ├── scatter/         # The scatter generator, its plan, regeneration, apply and native door
+│   ├── village/         # Village plazas, fields, bridges, furnishings and boundary
+│   ├── settlement/      # The dressed street: plan, frontage, ground paint and bake
+│   ├── street/          # Street profile, crowding, split into buildings, the eye view's sky look
+│   ├── landform/        # The starting landform recipes (valley, hilltop, terraces, lakeshore, gorge)
+│   ├── palette/         # The palette: library reads, validation, surfaces, asset files
+│   ├── foliage/         # Foliage libraries, light, edges, mips and the primitive budget
+│   ├── wind/            # The global wind: state, presets, model, foliage sway, particles, drift
+│   ├── eye/             # The eye view's pure parts: rig, collider, canopy, rim, shadow, glide
 │   ├── quality/         # Graphics quality presets and the first-run quality pick
 │   └── driver_slice/    # Character driver-slice data and figures (docs/systems/characters.md)
 ├── painter/             # The Painted look: sheets, roles, baked maps and painter shaders
