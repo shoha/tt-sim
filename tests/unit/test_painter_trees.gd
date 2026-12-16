@@ -1,8 +1,9 @@
 extends GutTest
 ## The painted trees' generator and species table (painter/trees/, docs/systems/painter.md
 ## "Trees"): every core tree asset maps as the table says, a row's species, age, openness and
-## seed are pure in the row, the port grows the spike's own trees bit for bit, and a golden digest
-## per species, seed and age guards the masses against unintended change.
+## seed are pure in the row, the generator grows the reference trees recorded in
+## painter_tree_spike.json in their shape, and a golden digest per species, seed and age guards the
+## masses against unintended change.
 
 const SPIKE := "res://tests/fixtures/painter_tree_spike.json"
 ## The golden digests. Delete the file and run this script to write it again (deliberately: a
@@ -97,17 +98,18 @@ func test_a_rows_age_openness_and_seed_are_pure_in_the_row() -> void:
 		assert_between(o, 0.1, 0.9)
 
 
-# This fixture's texels and sha are pinned to the port, not to the original spike's bytes: the
-# skeleton's radii are continuous (narrowing floor, a flare capped under the parent, the pack's
-# flag 16), so only the species, seed and age match the spike in their shape.
+# This fixture's texels and sha are pinned to this generator, not to the bytes of the prototype
+# that first grew these trees: the skeleton's radii are continuous (narrowing floor, a flare capped
+# under the parent, the pack's flag 16), so only the species, seed and age match that prototype in
+# their shape.
 func test_the_port_grows_the_spikes_own_trees() -> void:
 	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SPIKE))
 	var trees: Dictionary = fixture["trees"]
 	assert_eq(trees.size(), 24, "eight species at three ages")
 	for label: String in trees:
 		var parts := label.rsplit("_", true, 1)
-		# (bough_r 0: the spike packs every strand; the game's spruce drops its boughs, below. The
-		# spike's trees also carry the bark strokes' slots, which the shipped pack leaves out, see
+		# (bough_r 0: the fixture packs every strand; the game's spruce drops its boughs, below. The
+		# fixture's trees also carry the bark strokes' slots, which the shipped pack leaves out, see
 		# test_the_slot_table_holds_no_bark_strokes_while_wood19_is_on.)
 		var d := _grow(
 			parts[0], float(parts[1]), fixture["openness"], int(fixture["seed"]), 0.0, true, false
@@ -116,7 +118,7 @@ func test_the_port_grows_the_spikes_own_trees() -> void:
 		ctx.start(HashingContext.HASH_SHA256)
 		ctx.update((d["data"] as PackedFloat32Array).to_byte_array())
 		assert_eq(int(d["texels"]), int(trees[label]["texels"]), label + " texels")
-		# The spike's bytes are Windows' floats: willow_0.9 differs on Linux (measured in CI
+		# The fixture's bytes are Windows' floats: willow_0.9 differs on Linux (measured in CI
 		# and in WSL), so there the shape (texel count) is checked, not the bytes.
 		var sha := ctx.finish().hex_encode()
 		if OS.get_name() == "Windows":

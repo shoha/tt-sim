@@ -393,7 +393,7 @@ func test_a_real_huts_cone_has_its_roofs_corners() -> void:
 
 func test_the_calm_paint_defaults_are_the_owners_pick() -> void:
 	# The calm cells' settings: cell 2.2, shift 1.8, wash 1.35, tuned toward calmer (edge 0.5 not
-	# 0.3, turn 0.4 not 0.6, tone 0.22 not 0.35: at the earlier values the cells read as flat
+	# 0.3, turn 0.4 not 0.6, tone 0.22 not 0.35: at the stronger values the cells read as flat
 	# angular planes at zoom 16).
 	var code := (load(PainterMannerHost.SHADER) as Shader).code
 	var want := {
