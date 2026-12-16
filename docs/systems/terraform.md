@@ -1195,7 +1195,9 @@ rects go to the editor's height queue.
   undo_gesture.bind(g), "redo": redo_gesture.bind(g), "bytes"}`; the gesture `g` holds `edits`,
   `inverse`, `ground` (the `HeightEditor` ground record), `doc_digest` and `digest_before`
   (`TerraDoc.digest`), and `digests_after` / `digests_before` (`TerraEditor.CHECKED`: H2, WL, CT, falls,
-  walls, water), filled when each side lands. `compact()` folds an add's appends into it, and an append
+  walls, water), filled when each side lands. The gesture stays a dictionary because the history entry
+  binds it and `LiveEditCodec` reads it; while open it is a `TerraEditor.OpenGesture` (its edits,
+  inverse, restored ids, heights before and digests before). `compact()` folds an add's appends into it, and an append
   or replace of a primitive the gesture already added or restored records no inverse, so a held stroke
   is one edit each way.
 - **The inverse builder** (`TerraEditor.inverse_of(terra, change)`, pure): add gives a splice that
@@ -1213,7 +1215,7 @@ rects go to the editor's height queue.
   document rect is `doc_heights_diff` of the settled derive against the heights before the apply, and
   `HeightEditor.apply_ground(rect, before, ground, redo, spread)` lands the ground record (props,
   followers, kept rocks, settle, water refresh, regeneration). An apply that arrives while a landing is
-  pending waits and runs on that landing: a redo pressed before its undo lands queues, never
+  pending waits (a `TerraEditor.WaitingApply` in `_waiting`) and runs on that landing: a redo pressed before its undo lands queues, never
   interleaves (`test_a_redo_before_the_undo_lands_queues`: the undo lands on the digests before, then
   the redo). `has_work()` joins `AuthoringEditor.has_height_work`, so the live-edit sender and a peer's
   queue wait for landings; `finish_work()` (in `finish_height_work`) polls the session until they land.
@@ -1227,7 +1229,9 @@ rects go to the editor's height queue.
   back until it has settled on the edits before, emitting `settled` once per stage with the derive
   answering exactly for that stage (`stage()`, `settled_stage()`; splice, unmute and move read the
   primitives they re-set when applied, so a held-back tell never sees later edits). The landings
-  queue (`_landings`), each lands on its own stage in order, its heights before being the ones the
+  queue (`_landings`, each a `TerraEditor.Landing`: its heights before, ground record, side, peer
+  check, gesture, document digest and stage), each lands on its own stage in order, its heights before
+  being the ones the
   landing ahead of it left, and each side's document digest is taken when its edits are applied.
   Only `finish_work()` waits (`op_of`, a save, a peer's catch-up), counted in `waits`
   (`test_terra_noblock`: two walls in one frame, and a wall, its undo and a second wall with the first
@@ -1280,10 +1284,11 @@ rects go to the editor's height queue.
 
 `AuthoringEditor`'s stroke entry points, and the water and wall hooks on `TerraEditor` itself (the
 brushes call them; `AuthoringEditor` is at its public-method cap), route each tool to a `TerraEditor`
-op while `active()` and to today's editor otherwise (a Water press has no other editor: it refuses,
-with `WaterBrush.NO_CARVE` on a Blender map's dressing); each op refuses with `NOT_YET` ("... is not on
-terrain primitives yet") until its card lands, so those cards edit only their op in `terra_editor.gd`
-(and this row), never `authoring_editor.gd`.
+op while `active()` and to the tool's own editor otherwise (a Water press has no other editor: it
+refuses, with `WaterBrush.NO_CARVE` on a Blender map's dressing). An op refuses with `NO_CORE` (the
+core's native library is missing) or `NO_SECTION` (a map saved without a terrain section; "The
+refusal" above). A change to a tool's ground behaviour edits only its op in `terra_editor.gd` (and
+this row), never `authoring_editor.gd`.
 
 | Tool | Route | `TerraEditor` op | Card | State |
 |---|---|---|---|---|

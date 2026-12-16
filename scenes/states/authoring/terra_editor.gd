@@ -22,8 +22,11 @@ extends RefCounted
 ## TerraSession.apply (async), and when the session settles, after the bridge has written the
 ## heights (TerraBridge connects first), the document rect that changed is found against the
 ## heights before the apply (TerraDerive.doc_heights_diff) and HeightEditor.apply_ground lands the
-## gesture's ground record over it. An apply that arrives while a landing is pending waits for it
-## and runs on that landing: a redo pressed before its undo lands queues, it never interleaves.
+## gesture's ground record over it. Each applied side waits as a Landing. An apply that arrives
+## while a landing is pending waits for it (a WaitingApply) and runs on that landing: a redo
+## pressed before its undo lands queues, it never interleaves. The gesture in progress is an
+## OpenGesture until end_gesture() records it as the gesture dictionary above, the history's and
+## LiveEditCodec's record.
 ##
 ## Never blocking. Nothing a press, an undo or a redo calls waits for a
 ## derive: prepare_gesture() finishes nothing while active(), a gesture opened while landings are
@@ -65,9 +68,6 @@ const NO_SECTION := (
 	"This older map's ground and water are fixed.\nYou can still change its biome, place things,"
 	+ " build and start fires."
 )
-## Refusal text of a tool that is not on terrain primitives (the tool's name goes in); no route
-## uses it.
-const NOT_YET := "%s is not on terrain primitives yet"
 ## The settled digests a gesture side carries and a peer compares (TerraCache.DIGESTS subset).
 const CHECKED: Array[String] = ["H2", "WL", "CT", "falls", "walls", "water"]
 ## Longest finish_work() waits for a derive (microseconds) before it gives up and warns.
@@ -97,16 +97,12 @@ var water_live := TerraWaterLive.new()
 var paint: TerraPaint = null
 
 var _owner: WeakRef = null
-## The open gesture (begin_gesture), or {}: {"edits", "inverse", "restored": id -> true, "before":
-## heights, "digest_before", "digests_before"}.
-var _open: Dictionary = {}
-## The landings waiting for their stage to settle, oldest first: {"before" (heights, or null: the
-## ones the landing before it leaves), "ground", "redo", "spread", "check", "gesture", "land",
-## "stage" (TerraSession.stage() of its newest edit)}.
-var _landings: Array[Dictionary] = []
-## Applies that arrived while a landing was pending, in order: [edits, ground, redo, spread, check,
-## gesture].
-var _waiting: Array[Array] = []
+## The open gesture (begin_gesture), or null between gestures.
+var _open: OpenGesture = null
+## The landings waiting for their stage to settle, oldest first.
+var _landings: Array[Landing] = []
+## Applies that arrived while a landing was pending, in order.
+var _waiting: Array[WaitingApply] = []
 var _warned := false
 ## TerraBridge.water_landings when the last landing ran: a landing that moved it gives its gesture
 ## the bridge's water record (the gesture's water side, `g.water`; _land()).
@@ -114,6 +110,105 @@ var _water_seen := 0
 ## The process frame _ground_busy() last found ground work in: a landing waits for a later one, so
 ## the ground's last share (the water landing's third frame, say) and the landing never share one.
 var _busy_frame := -1
+
+
+## The gesture begin_gesture() opened, filled by edit() until end_gesture() records it. Its heights
+## before are the document's as the gesture opened, or, behind a pending landing, the ones that
+## landing leaves (_land_due() fills them then).
+class OpenGesture:
+	extends RefCounted
+	## The edits applied so far, in order (appends to one primitive folded, _fold_append()).
+	var edits: Array = []
+	## The edits that take them back, newest first (inverse_of() of each).
+	var inverse: Array = []
+	## Primitive id -> true for each primitive this gesture added or restored: a later append or
+	## replace of it records no inverse.
+	var restored: Dictionary = {}
+	## The document's heights as the gesture opened (PackedFloat32Array), or null while a landing
+	## is pending: the heights that landing leaves, filled when it lands.
+	var before: Variant = null
+	## TerraDoc.digest_for of the document as the gesture opened.
+	var digest_before := ""
+	## The CHECKED digests of the settled derive as the gesture opened ({} when not ready).
+	var digests_before: Dictionary = {}
+
+	func _init(heights_before: Variant, doc_digest: String, digests: Dictionary) -> void:
+		before = heights_before
+		digest_before = doc_digest
+		digests_before = digests
+
+
+## One side of a gesture whose edits are applied and wait for their stage to settle (_arm(),
+## _land()).
+class Landing:
+	extends RefCounted
+	## The document's heights before the edits (PackedFloat32Array), or null: the heights the
+	## landing before it leaves, filled when that one lands.
+	var before: Variant = null
+	## HeightEditor's ground record of this side ({} for none).
+	var ground: Dictionary = {}
+	## True for a do or redo, false for an undo.
+	var redo := true
+	## The peer's {"doc_digest", "digests"} compared once landed, or {} for no check.
+	var check: Dictionary = {}
+	## The gesture this side belongs to, its digests filled when it lands; {} for a peer's live op.
+	var gesture: Dictionary = {}
+	## False when the tool's own machinery landed the ground (end_gesture's `land`).
+	var land := true
+	## TerraDoc.digest_for of the document as this side's edits left it.
+	var doc_digest := ""
+	## TerraSession.stage() after this side's newest edit (_arm()).
+	var stage := 0
+
+	func _init(
+		heights_before: Variant,
+		ground_record: Dictionary,
+		is_redo: bool,
+		peer_check: Dictionary,
+		g: Dictionary,
+		lands: bool,
+		digest: String
+	) -> void:
+		before = heights_before
+		ground = ground_record
+		redo = is_redo
+		check = peer_check
+		gesture = g
+		land = lands
+		doc_digest = digest
+
+
+## An apply_edits() call that arrived while a landing was pending; _apply_now() runs it once the
+## landings before it are done.
+class WaitingApply:
+	extends RefCounted
+	## The session edits to apply.
+	var edits: Array = []
+	## HeightEditor's ground record of this side ({} for none).
+	var ground: Dictionary = {}
+	## True for a do or redo, false for an undo.
+	var redo := true
+	## True for a peer's live op or check; false for the host's undo or redo.
+	var spread := false
+	## The peer's {"doc_digest", "digests"} compared once landed, or {} for no check.
+	var check: Dictionary = {}
+	## The gesture whose side this is, or {} for a peer's live op.
+	var gesture: Dictionary = {}
+
+	func _init(
+		side_edits: Array,
+		ground_record: Dictionary,
+		is_redo: bool,
+		is_spread: bool,
+		peer_check: Dictionary,
+		g: Dictionary
+	) -> void:
+		edits = side_edits
+		ground = ground_record
+		redo = is_redo
+		spread = is_spread
+		check = peer_check
+		gesture = g
 
 
 static func create(editor: AuthoringEditor) -> TerraEditor:
@@ -390,18 +485,13 @@ func sync_walls(label: String, area: Rect2) -> Dictionary:
 	begin_gesture()
 	var change := TerraWallSync.sync(_editor().document)
 	if change.is_empty():
-		_open = {}
+		_open = null
 		return {}
 	if edit(change) < 0:
-		_open = {}
+		_open = null
 		push_warning("TerraEditor: the session refused the wall sync")
 		return {}
 	return end_gesture(label, {"walls": {"area": area}})
-
-
-func _not_yet(tool: String) -> bool:
-	last_refusal = NOT_YET % tool
-	return false
 
 
 # ============================================================================
@@ -421,31 +511,27 @@ func begin_gesture() -> void:
 	var e := _editor()
 	var s := session()
 	while not _waiting.is_empty():
-		var next: Array = _waiting.pop_front()
-		_apply_now(next[0], next[1], next[2], next[3], next[4], next[5])
+		_apply_waiting(_waiting.pop_front())
 	if s != null:
 		s.cut()
-	_open = {
-		"edits": [],
-		"inverse": [],
-		"restored": {},
-		"before": null if not _landings.is_empty() else e.document.heights.duplicate(),
-		"digest_before": (e.document.terra as TerraDoc).digest_for(e.document),
-		"digests_before": checked_digests(s) if s != null and s.is_ready() else {},
-	}
+	_open = OpenGesture.new(
+		null if not _landings.is_empty() else e.document.heights.duplicate(),
+		(e.document.terra as TerraDoc).digest_for(e.document),
+		checked_digests(s) if s != null and s.is_ready() else {},
+	)
 	last_begin_usec = Time.get_ticks_usec() - started
 
 
 ## True between begin_gesture() and end_gesture().
 func is_open() -> bool:
-	return not _open.is_empty()
+	return _open != null
 
 
 ## Closes the open gesture without recording it (a canceled stroke) and returns the edits that
 ## take it back (its inverse, newest first; [] when none), for apply_edits() as an undo.
 func abandon_gesture() -> Array:
-	var inverse: Array = _open.get("inverse", [])
-	_open = {}
+	var inverse: Array = _open.inverse if _open != null else []
+	_open = null
 	return inverse
 
 
@@ -517,8 +603,8 @@ func finish_held() -> void:
 ## or {} when it changed nothing.
 func end_gesture(label: String, ground := {}, land := true) -> Dictionary:
 	var open := _open
-	_open = {}
-	if open.is_empty() or (open.edits as Array).is_empty():
+	_open = null
+	if open == null or open.edits.is_empty():
 		return {}
 	var started := Time.get_ticks_usec()
 	last_land_usec = {}
@@ -526,18 +612,7 @@ func end_gesture(label: String, ground := {}, land := true) -> Dictionary:
 	last_land_usec["record"] = Time.get_ticks_usec() - started
 	g.digest_before = open.digest_before
 	g.digests_before = open.digests_before
-	_arm(
-		{
-			"before": open.before,
-			"ground": ground,
-			"redo": true,
-			"spread": false,
-			"check": {},
-			"gesture": g,
-			"land": land,
-			"doc_digest": g.doc_digest,
-		}
-	)
+	_arm(Landing.new(open.before, ground, true, {}, g, land, g.doc_digest))
 	return g
 
 
@@ -602,10 +677,12 @@ static func ground_of(g: Dictionary) -> Dictionary:
 
 
 ## Applies one side of a gesture (`edits`, and the ground record `ground` for side `redo`) and
-## lands it (see the header): the host's undo and redo, and a peer's live op (`spread`: the ground
-## work drains over frames; `check`: {"doc_digest", "digests"} compared once landed). Queued
-## behind a pending landing. False when refused (not active, or an edit the session refused; the
-## edits before it stay applied and land).
+## lands it (see the header): the host's undo and redo, and a peer's live op (`spread` true: its
+## water arrives as a live edit's does; without it the host's undo or redo of `gesture` draws its
+## water in the frame its carve lands, TerraBridgeLive.settle; `check`: {"doc_digest", "digests"}
+## compared once landed). The ground work of every landing drains over frames either way
+## (_land()). Queued behind a pending landing. False when refused (not active, or an edit the
+## session refused; the edits before it stay applied and land).
 func apply_edits(
 	edits: Array,
 	ground: Dictionary,
@@ -620,7 +697,7 @@ func apply_edits(
 	if WaterGrid.handed():
 		WaterGrid.release_plants()  # an undo or redo ends a live stroke's handed-over give-way
 	if has_work():
-		_waiting.append([edits, ground, redo, spread, check, gesture])
+		_waiting.append(WaitingApply.new(edits, ground, redo, spread, check, gesture))
 		return true
 	return _apply_now(edits, ground, redo, spread, check, gesture)
 
@@ -842,16 +919,9 @@ func _apply_now(
 			push_warning("TerraEditor: the session refused a %s edit" % change.get("op", "?"))
 			ok = false
 			break
-	var landing := {
-		"before": before,
-		"ground": ground,
-		"redo": redo,
-		"spread": spread,
-		"check": check,
-		"gesture": g,
-		"land": true,
-		"doc_digest": (e.document.terra as TerraDoc).digest_for(e.document),
-	}
+	var landing := Landing.new(
+		before, ground, redo, check, g, true, (e.document.terra as TerraDoc).digest_for(e.document)
+	)
 	if ok and not spread and not g.is_empty() and not edits.is_empty() and s.bridge != null:
 		# The host's undo or redo: its landing draws its water with its carve, no arrival
 		# (TerraBridgeLive.settle).
@@ -862,9 +932,9 @@ func _apply_now(
 
 ## Queues `landing` for its stage (the session's stage() now, its edits told), landing it at once
 ## when nothing is ahead of it and the session has settled there.
-func _arm(landing: Dictionary) -> void:
+func _arm(landing: Landing) -> void:
 	var s := session()
-	landing["stage"] = s.stage() if s != null else 0
+	landing.stage = s.stage() if s != null else 0
 	_landings.append(landing)
 	_land_due()
 
@@ -878,7 +948,7 @@ func _on_settled() -> void:
 func _land_due() -> void:
 	var s := session()
 	while not _landings.is_empty():
-		if s == null or not s.is_ready() or int(_landings[0].stage) > s.settled_stage():
+		if s == null or not s.is_ready() or _landings[0].stage > s.settled_stage():
 			return
 		if _ground_busy() or Engine.get_process_frames() == _busy_frame:
 			# HeightEditor.apply_ground would finish the ground's work at once: wait for it, and
@@ -889,12 +959,18 @@ func _land_due() -> void:
 		_land(_landings.pop_front())
 		s.resume()
 		# The next one's heights before are the ones this landing left (an open gesture's too).
-		var next := _landings[0] if not _landings.is_empty() else _open
-		if not next.is_empty() and next.before == null:
-			next.before = _editor().document.heights.duplicate()
+		if not _landings.is_empty():
+			if _landings[0].before == null:
+				_landings[0].before = _editor().document.heights.duplicate()
+		elif _open != null and _open.before == null:
+			_open.before = _editor().document.heights.duplicate()
 	if not _waiting.is_empty():
-		var next: Array = _waiting.pop_front()
-		_apply_now(next[0], next[1], next[2], next[3], next[4], next[5])
+		_apply_waiting(_waiting.pop_front())
+
+
+## Runs a waiting apply (_apply_now()) once the landings before it are done.
+func _apply_waiting(w: WaitingApply) -> void:
+	_apply_now(w.edits, w.ground, w.redo, w.spread, w.check, w.gesture)
 
 
 ## True while the ground work of what landed before is still spread over frames: the bridge's water
@@ -914,7 +990,7 @@ func _ground_busy() -> bool:
 
 
 ## Lands `l` (see the header).
-func _land(l: Dictionary) -> void:
+func _land(l: Landing) -> void:
 	var e := _editor()
 	var s := session()
 	var derive := s.settled_derive() if s != null else null
@@ -930,7 +1006,7 @@ func _land(l: Dictionary) -> void:
 			var diff := derive.doc_heights_diff(before, doc.samples_x(), whole)
 			rect = diff.get("rect", Rect2i())
 		last_land_usec["diff"] = Time.get_ticks_usec() - t
-		var g: Dictionary = l.gesture
+		var g := l.gesture
 		var bridge := s.bridge
 		var water_moved := bridge != null and bridge.water_landings != _water_seen
 		if bridge != null:
@@ -938,7 +1014,7 @@ func _land(l: Dictionary) -> void:
 		if water_moved and l.redo and not g.is_empty() and not g.has("water"):
 			# The bridge landed this stage's water before this landing (it connects first).
 			g["water"] = bridge.last_water_record
-		var ground: Dictionary = l.ground
+		var ground := l.ground
 		if water_moved:
 			# The bridge's water landing dressed this ground already: no second dressing refresh.
 			ground = ground.duplicate()
@@ -953,10 +1029,10 @@ func _land(l: Dictionary) -> void:
 			last_land_usec["digests"] = Time.get_ticks_usec() - t
 			# The document as this side's edits left it (it may be ahead by now).
 			g["doc_digest" if l.redo else "digest_before"] = l.doc_digest
-		if not (l.check as Dictionary).is_empty():
-			_compare(l.check, String(l.doc_digest), s)
+		if not l.check.is_empty():
+			_compare(l.check, l.doc_digest, s)
 	landings += 1
-	landed.emit(bool(l.redo))
+	landed.emit(l.redo)
 
 
 ## A peer's check of its landed side (`doc_digest` the document as its edits left it) against
