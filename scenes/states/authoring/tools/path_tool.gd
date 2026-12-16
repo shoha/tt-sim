@@ -1,7 +1,7 @@
 class_name PathTool
 extends ToolDescriptor
 
-## The Path tool, the Paint hub's Path tab (card terraform-p2-paint-path): a line drawn across the
+## The Path tool, the Paint hub's Path tab: a line drawn across the
 ## ground becomes a walkable path of the Paint tab's surface, benched and graded into the slope
 ## with steps where it climbs and a ford where it meets water (with the terrain core on;
 ## PathBrush). Ctrl erases the paths the line touches. Its pane is PathToolPane: the width tiles

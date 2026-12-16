@@ -1,7 +1,7 @@
 class_name TerraWaterTools
 extends RefCounted
-## The Water tool on terrain primitives (card terraform-p2-water; docs/systems/terraform.md
-## "Tools"): with the terraforming core active, a river release, a pond stroke and a water erase
+## The Water tool on terrain primitives (docs/systems/terraform.md "Tools"): with the
+## terraforming core active, a river release, a pond stroke and a water erase
 ## are each one TerraEditor gesture of river (kind 4) and pond (kind 5) edits, and the derive does
 ## the rest: levels found from the press (the drawn order is the flow: drawn up into high ground the
 ## bed is carved through it, drawn down off it the river falls), ends joined at the receiver's
@@ -9,25 +9,25 @@ extends RefCounted
 ## grounds filled. The bridge writes the derived water and WaterEditor.land_external dresses it (wet
 ## dressing, AuthoredWater, wet rocks, the crossing follow, regrowth); its record becomes the
 ## gesture's water side (TerraEditor._land keeps it, undo and redo apply its props rows).
-## Part of TerraEditor (`TerraEditor.water_tools`), split out by tool as each card adds its own.
+## Part of TerraEditor (`TerraEditor.water_tools`), split out by tool.
 ##
 ## River. The drawn line (WaterBrush: smoothed, through_rises) in map XZ, one `add` of a drawn
-## river (kind 18, card water-data-model: [width, depth, flow, x, z...], drawn_river_data(); the
-## drawn order is the flow, card river-direction) with the brush's width and the tile's depth
-## (WaterBody.DEPTH_M): the derive
+## river (kind 18: [width, depth, flow, x, z...], drawn_river_data(); the drawn order is the flow)
+## with the brush's width and the tile's depth (WaterBody.DEPTH_M): the derive
 ## conditions the line itself (within half a half-width) and builds its reaches from the pressed end
-## by the generators' grammar (kind 4's falls, chutes and riffles), so the live build (W2) can hold
+## by the generators' grammar (kind 4's falls, chutes and riffles), so a live build can hold
 ## it. Points past the map edge are kept: the bridge makes them
 ## the course into the haze (`beyond`). Before the add, the caps: the reaches the derive could make
-## of it (reach_bound()) must fit MapDocument.MAX_RIVERS beside today's, since the bridge refuses a
-## whole set over a cap and would leave the water as it was. The release's hints (last_hints,
-## which the Water tool toasts) are WaterPorts' end decisions at its ends (end_hints()).
+## of it (reach_bound()) must fit MapDocument.MAX_RIVERS beside the document's rivers, since the
+## bridge refuses a whole set over a cap and would leave the water as it was. The release's hints
+## (last_hints, which the Water tool toasts) are WaterPorts' end decisions at its ends
+## (end_hints()).
 ##
-## Pond (card water-data-model). The stroke's capsules are the pond: a press inside a dabbed pond
+## Pond. The stroke's capsules are the pond: a press inside a dabbed pond
 ## (kind 19), or a stroke that touches one, appends its dabs to it (it keeps its depth); else one
 ## `add` of a new dabbed pond with the stroke's depth. The derive keeps the pond's signed distance,
 ## so the release costs no trace. A press inside a generator's outline pond (kind 5) extends that
-## one as before: the dabs traced on release (PondOutline.trace) and merged into its outline, the
+## one: the dabs traced on release (PondOutline.trace) and merged into its outline, the
 ## trace on a worker with use_worker (step(), finish_traced(); TerraEditor.has_work() holds until
 ## its gesture opens, and a press, an undo or a redo opens it first).
 ##
@@ -36,8 +36,7 @@ extends RefCounted
 ## upstream); a dabbed pond it touches takes the stroke's dabs dry (an append of negative radii,
 ## its erased bite), or is removed when the stroke covers all of it (dry_or_removed()); an outline
 ## pond is clipped (`replace`) or removed when less than PondOutline.MIN_AREA_M2 is left. Levels
-## settle to the new rims in the derive. The carve goes with the river (the bed is the river's: a
-## deliberate change from today's, which kept it).
+## settle to the new rims in the derive. The carve goes with the river (the bed is the river's).
 
 ## Refusals (the brush toasts them; WaterBrush's words).
 const FULL := WaterBrush.FULL
@@ -154,7 +153,7 @@ static func river_data(
 
 ## Drawn river primitive data (kind 18) for `points` as drawn (map XZ) with half-widths `widths`:
 ## the widest half-width as the width, `depth_m`, the flow slot (always 1: the derive reads none,
-## the drawn order is the flow; card river-direction), then the points. Pure.
+## the drawn order is the flow), then the points. Pure.
 static func drawn_river_data(
 	points: PackedVector2Array, widths: PackedFloat32Array, depth_m: float
 ) -> PackedFloat32Array:
@@ -180,8 +179,8 @@ static func reach_bound(points: PackedVector2Array, ground: PackedFloat32Array) 
 
 
 ## The hints a river released along `points` (map XZ as drawn, half-widths `widths`, ground heights
-## `ground`, map meters, one per point) raises on `doc` as it stands before the add (card
-## terraform-p2-gaps, GAP-W1): the off plan's end decisions (WaterPorts.end_decision, worded by
+## `ground`, map meters, one per point) raises on `doc` as it stands before the add: the off
+## plan's end decisions (WaterPorts.end_decision, worded by
 ## WaterHints.plan_hints) at the two ends in flow order (a line drawn uphill is turned round,
 ## WaterFallPlan.is_uphill, as the derive turns it), the head's level its ground and the tail's the
 ## lowest ground along the line (water is only lowered). So a head kept above a lower pond, or an
@@ -223,7 +222,7 @@ static func end_hints(
 	return load(WaterEdit.HINTS_PATH).plan_hints(PackedVector2Array(), {}, ends[0], ends[1])
 
 
-## True when `doc`'s water (today's bodies, the derived reaches) can take `rivers` more river
+## True when `doc`'s water (its bodies and the derived reaches) can take `rivers` more river
 ## reaches and `ponds` more ponds within MapDocument's caps.
 static func fits(doc: MapDocument, rivers: int, ponds: int) -> bool:
 	var reaches := 0
@@ -288,9 +287,9 @@ func dab(from: Vector3, to: Vector3, radius: float) -> void:
 
 
 ## Adds capsule `a`-`b` of radius `r` (map XZ) to stroke capsules `dabs` (PondOutline.DAB floats
-## each) in place, as few capsules as the stroke's shape allows (card water-data-model W1d: a brush
-## lays one capsule a frame, 355 for a 5 m pond stroke held a second at its end, and the derive and
-## the bridge's mask paid for each, so the release's water landed about 1 s after its carve). `run`
+## each) in place, as few capsules as the stroke's shape allows (a brush lays one capsule a frame,
+## 355 for a 5 m pond stroke held a second at its end, and the derive and the bridge's mask pay for
+## each, so the release's water would land about 1 s after its carve). `run`
 ## is what the last capsule stands for ({"joints": the frames' points it merged, "r_min": their
 ## least radius}, {} at the start); returns it after the add. A capsule inside the last adds
 ## nothing; one that holds the last (the pond brush's dab grows while it dwells) takes its place;

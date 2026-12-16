@@ -1,7 +1,7 @@
 class_name BiomeDesignerHost
 extends Node
 
-## Puts the biome designer into an authoring session (step S8a): AuthoringController opens the
+## Puts the biome designer into an authoring session: AuthoringController opens the
 ## proving ground as it opens any new map and, when the request carries a designer, attaches this
 ## host to it. The host hides the tool drawer, builds the session (BiomeDesignerSession: the
 ## live compile and the partial regeneration) and the screen (DesignerUI), and owns what leaves

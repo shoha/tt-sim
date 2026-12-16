@@ -1,7 +1,7 @@
 class_name BiomeDesignerSession
 extends Node
 
-## The live half of the biome designer (steps S8a and S9): keeps the proving ground in step with
+## The live half of the biome designer: keeps the proving ground in step with
 ## the draft. Every edit of the BiomeDesignerModel is debounced, compiled (model.compile), laid
 ## over the palette (LibraryRegistry.serve_draft), and the scatter is regenerated for exactly the
 ## rules the edit can change (ScatterRefresh.biome, ScatterRegen.replace_biome), so a single-rule
@@ -10,10 +10,10 @@ extends Node
 ## because the terrain reads those at build time. The session reports progress (cells left) and
 ## can cancel; it measures the time from an edit to the moment the new rows are on the map.
 ##
-## S9: the SEASON on the map (set_season; each season is its own palette biome, so switching it
-## regenerates the map for that biome, and rebuilds the proving ground when the seasons differ in
-## their ground), the A/B view (`compare`, BiomeDesignerCompare) and the "show only this rule"
-## focus (DesignerFocus).
+## It also holds the SEASON on the map (set_season; each season is its own palette biome, so
+## switching it regenerates the map for that biome, and rebuilds the proving ground when the
+## seasons differ in their ground), the A/B view (`compare`, BiomeDesignerCompare) and the "show
+## only this rule" focus (DesignerFocus).
 ## Map and model: docs/systems/biome_designer.md.
 
 ## A compile finished: the model.compile() result (ok false when the validators found errors, in

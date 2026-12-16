@@ -17,7 +17,7 @@ extends RefCounted
 ## Contexts: a descriptor says whether it exists in authoring, in play, or in both
 ## (ToolDescriptor.AUTHORING, PLAY), and every list query takes the context it is for. Play
 ## lists Biome, Thin / Clear, Sculpt, Paint, Water and Bridge, the GM's live brushes in the
-## Events pane (PlayEvents), each as its own brush as before (play has no rail, so the merged
+## Events pane (PlayEvents), each as its own brush (play has no rail, so the merged
 ## hubs change nothing there); the Build hub and Place are authoring's alone.
 ##
 ## The descriptors are stateless, so one set is made on first use and shared.

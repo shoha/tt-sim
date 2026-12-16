@@ -179,7 +179,7 @@ static func _along(old: PackedVector2Array, stroke: PackedVector2Array) -> float
 
 ## The projection of `q` onto polyline `line`: (arc length along it, distance to it, the segment's
 ## index). Pure; remembered per point for the last line (_memo), since a merging stroke projects
-## its whole line onto the same river every held frame (card river-speed: 1.4 ms a frame).
+## its whole line onto the same river every held frame (unmemoized: 1.4 ms a frame).
 static func _project(line: PackedVector2Array, q: Vector2) -> Vector3:
 	if line != _memo_line or _memo.size() > MEMO_MAX:
 		_memo_line = line

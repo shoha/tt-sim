@@ -1,7 +1,7 @@
 class_name BiomeDesignerEntry
 extends RefCounted
 
-## The way into the biome designer (step S8a): from a library and a biome id to the request
+## The way into the biome designer: from a library and a biome id to the request
 ## Root hands the authoring state. The draft is compiled and laid over the palette BEFORE the
 ## proving ground is built, because the ground takes its surfaces from the palette biome. Also the
 ## list the picker shows (every biome of every library served from a folder) and the copy

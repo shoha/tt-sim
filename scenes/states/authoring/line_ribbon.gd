@@ -7,7 +7,8 @@ extends RefCounted
 ## either side of the line, filled from the line's start (fainter) to its end, round caps at
 ## both ends, one closed edge over an ink outline on a soft glow (the brush ring's own stroke,
 ## BrushCursor.ring_strokes), and chevrons every ARROW_M pointing the way the line runs (a
-## river's, the way its water will flow). It is drawn on BrushCursor's overlay with its fill on the cursor's glow layer
+## river's, the way its water will flow). It is drawn on BrushCursor's overlay with its fill on
+## the cursor's glow layer
 ## (BrushCursor.glow_item(), premultiplied), where a fill lit above gain 1 adds light as well as
 ## covering (lit_fill()). It takes the scene's light (scene_light()): NIGHT_LIGHT of its color
 ## under a sun well below the horizon, so at night it sits in the dark scene instead of glowing

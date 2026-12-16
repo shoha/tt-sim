@@ -20,8 +20,8 @@ func _init() -> void:
 	brush_mode = PlaceBrush
 	shortcut = KEY_P
 	# Thin / Clear is Place's erase mode: its own tool and brush, a tab of this one on the rail. The
-	# first tab says "Add", not "Place": a card titled Place whose tab is also Place read as the
-	# same word twice (owner, 2026-11-16, on l21_hubs).
+	# first tab says "Add", not "Place": a card titled Place whose tab is also Place reads as the
+	# same word twice.
 	tabs = [
 		{
 			"id": ID,

@@ -1,7 +1,7 @@
 class_name BiomeDesignerCompare
 extends RefCounted
 
-## The A/B view of the biome designer (step S9, design doc 4.4): the draft on one side of a
+## The A/B view of the biome designer (docs/systems/biome_designer.md): the draft on one side of a
 ## draggable divider and a reference on the other, drawn by the real renderer from the same
 ## terrain, seed and camera. Method: ONE proving ground, two biomes painted on it (DesignerSplit:
 ## the draft in biome slot 1 left of the divider, the reference in slot 2 right of it), so the

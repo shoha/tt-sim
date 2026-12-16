@@ -2,12 +2,12 @@ class_name BuildTool
 extends ToolDescriptor
 
 ## The Build hub: the one rail item for everything made of stone and timber. It has no brush of
-## its own. Its card has top tabs, Walls, Buildings and Villages, and each is the old tool it
-## stands for (WallTool, StructureTool, VillageTool), with that tool's own pane, brush mode and
-## gestures; a tab picked switches the brush exactly as the rail item of that tool did before the
-## 2026-11-16 map building 3 card. Their descriptors keep their ids (saves, tests and the F1 help
-## use them) and list `hub = &"build"`; only the rail leaves them out. It exists in authoring
-## alone: the GM's Events pane in play lists Wall and Buildings as their own brushes.
+## its own. Its card has top tabs, Walls, Buildings and Villages, and each stands for a tool
+## (WallTool, StructureTool, VillageTool), with that tool's own pane, brush mode and
+## gestures; a tab picked switches the brush as a rail item of that tool would. Their descriptors
+## keep their ids (saves, tests and the F1 help use them) and list `hub = &"build"`; only the rail
+## leaves them out. It exists in authoring alone: the GM's Events pane in play lists Wall and
+## Buildings as their own brushes.
 
 const ID := &"build"
 
