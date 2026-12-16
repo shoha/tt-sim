@@ -18,7 +18,8 @@ extends RefCounted
 ## preset no mood paints still draws.
 ## The quality presets (QualityPreset) do not set this row, so a weak-GPU pick (QualityAuto)
 ## leaves the look at its default: measured Painted is at or below Classic in 10 of 12 views
-## (docs/PERFORMANCE.md "Painted vs Classic"), so no tier forces Classic. This script is named by
+## (docs/history/performance_log.md "Painted vs Classic"), so no tier forces Classic. This
+## script is named by
 ## start-up code (the Settings graphics helper), so it names no other painter script:
 ## PainterScene and PainterSheet load by path on first use.
 ##

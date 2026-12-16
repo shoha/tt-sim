@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The painted look on a Blender-made map.glb (PainterGlbMap, PainterGlbRoles;
-## docs/systems/painter.md "GLB maps"): the ground meshes, scatter chunks, trees and props of a
+## docs/history/painter_log.md "GLB maps"): the ground meshes, scatter chunks, trees and props of a
 ## GLB the loader built are dressed in painted materials and put back exactly, the look switch
 ## works both ways, what the pass cannot classify stays as authored, and Classic is never touched.
 ## The map is written by glb_world_fixture.gd and loaded through GlbUtils.load_map_async, the path

@@ -15,7 +15,8 @@ extends RefCounted
 ##
 ## Bytes: [u8 FORMAT][u8 kind][u32 raw size, little endian][zstd of var_to_bytes(state)].
 ## zstd beat deflate from 10 tokens up (the 200-avatar state: 153,660 B raw, 4,711 zstd, 5,579
-## deflate; docs/PERFORMANCE.md "Token sync bytes"); deflate is about 40 B smaller for one token,
+## deflate; docs/history/performance_log.md "Token sync bytes"); deflate is about 40 B smaller
+## for one token,
 ## not worth a second codec. A message leaves in chunks of at
 ## most CHUNK_BYTES (64 KB; Steam refuses one message past 512 KB, chunks()) and is put back
 ## together by an Assembler (the live edits' scheme, LiveEditCodec, kept apart so this codec

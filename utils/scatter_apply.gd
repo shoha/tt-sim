@@ -27,7 +27,7 @@ extends RefCounted
 ## skipping, `max_leads` lead results a frame) for measurement.
 
 ## The rebuild time a frame may spend landing results, in microseconds. Chosen from cover_perf
-## (PERFORMANCE.md "Ground cover under the brush").
+## (docs/history/performance_log.md "Ground cover under the brush").
 const BUDGET_USEC := 2000
 ## A provisional landing outside the brush that changes at most this many rows is skipped.
 const NEAR_NOTHING_ROWS := 2

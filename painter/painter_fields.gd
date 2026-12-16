@@ -1,7 +1,7 @@
 class_name PainterFields
 extends RefCounted
 
-## The painted village fields (docs/systems/painter.md "Fields"). Under Classic a crop field is
+## The painted village fields (docs/history/painter_log.md "Fields"). Under Classic a crop field is
 ## its earth surfaces and rows of real crop plants (VillageCrops) ringed by a hedge of meadow
 ## bushes. Painted without this, the earth's surface (`dirt_opening`) would sort into the forest
 ## floor's moss green, the crops be thinned and toned as the meadow's grass and drawn as its round

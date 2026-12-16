@@ -1,5 +1,6 @@
 extends GutTest
-## The painted trees' wood is continuous in width (docs/systems/painter.md "Trees"): a limb never
+## The painted trees' wood is continuous in width
+## (docs/history/painter_log.md "Trees"): a limb never
 ## starts wider than its parent is where it leaves, and no strand narrows by more than
 ## PainterTreeSkeleton.NARROW_MIN from one node to the next. Two failures would break both: a
 ## shader that swells every limb 1.6 times at its base on top of the pack's collar (a limb begins

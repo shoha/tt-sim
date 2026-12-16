@@ -5,7 +5,8 @@ extends RefCounted
 ## rows a weak GPU needs, per player, never networked.
 ##
 ## The model. A preset is not a setting of its own: it is a name for four existing rows, the
-## ones that buy the most frame time per unit of look on a weak GPU (docs/PERFORMANCE.md
+## ones that buy the most frame time per unit of look on a weak GPU
+## (docs/history/performance_log.md
 ## "Minimum-spec estimate" and "Quality presets"): Shadow quality, Shadow cascades, Ambient
 ## occlusion and Render scale. Picking a preset sets those rows; the rows stay editable, and a
 ## change to any of them makes the selection read Custom (matching()). Nothing else is saved for
@@ -42,8 +43,9 @@ const KEY_SSAO := "ssao_enabled"
 ## filled 200 ft map's home view and 25 % off a standard one, with 0.2 to 0.4 of 255 mean change
 ## and under 1 % of pixels moved by more than 8 (the blend is pixel-identical at the home pitch
 ## and at 25 degrees). Soft Low would take another 4 to 6 % but hatches every penumbra, and
-## Hard edges move 5 to 10 % of pixels, so neither is in it (docs/PERFORMANCE.md "Quality
-## presets"). High and Low keep Render scale's default, Auto (the screen's own pixels), and a
+## Hard edges move 5 to 10 % of pixels, so neither is in it
+## (docs/history/performance_log.md "Quality presets"). High and Low keep Render scale's default,
+## Auto (the screen's own pixels), and a
 ## render scale of Auto matches every preset (matching()), so a fresh install reads its preset,
 ## never Custom.
 const ROWS := {

@@ -13,7 +13,8 @@ extends RefCounted
 ## the next.
 ##
 ## Two surfaces: the skirt receives no shadows (its shaders declare
-## shadows_disabled; PERFORMANCE.md "Ground skirt shadows"), except an INNER RING, the first
+## shadows_disabled; docs/history/performance_log.md "Ground skirt shadows"), except an INNER
+## RING, the first
 ## TerrainMeshBuilder.SKIRT_SHADOW_RINGS ring steps past the map edge, drawn with the ring shaders
 ## (the same without the render mode) as the mesh's second surface, so a tall caster at the edge
 ## still shadows the ground just beyond it. The ring material is a copy of the skirt's, mirrored

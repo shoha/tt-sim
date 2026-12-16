@@ -5,7 +5,8 @@ extends RefCounted
 ## chunks of ground cover (the wind category "grass": grass cards, sprig clumps, litter and
 ## flowers) so that, zoomed out, a share of them is not drawn.
 ##
-## Why: the audit (docs/PERFORMANCE.md "Zoom-keyed ground thinning") found ground cover the
+## Why: the audit (docs/history/performance_log.md "Zoom-keyed ground thinning") found ground
+## cover the
 ## largest foliage cost per instance (a card is a lit fragment, and a filled map draws three or
 ## four layers of them per pixel), that its cost follows the drawn instances almost linearly, and
 ## that zoomed out the canopy hides most of the ground the cards lie on while each card is

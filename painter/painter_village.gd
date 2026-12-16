@@ -5,7 +5,7 @@ extends RefCounted
 ## streets stand (AuthoredSettlements: crates, barrels, carts, stalls, wells, signposts, lamp
 ## posts, haystacks, laundry, benches ...) and the decor plants baked onto the structures (ivy,
 ## window planters: the `decor_baked` mesh of a `Structure_<id>`) wear painted materials colored
-## from the sheet (docs/systems/painter.md "Village furnishings"). The village's field plants
+## from the sheet (docs/history/painter_log.md "Village furnishings"). The village's field plants
 ## (orchards, gardens, hedges) are not here: they are drawn by the same hosts as the scatter's
 ## plants (AuthoredFieldPlants answers PainterSurfaces and PainterTrees like a scatter).
 ##

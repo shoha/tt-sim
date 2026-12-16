@@ -110,7 +110,7 @@ uniform float backlight : hint_range(0.0, 1.0) = 0.0;
 // base. Per node, not per instance: AuthoredScatter puts a cell's new instances on a
 // temporary node and tweens this on it alone, then merges them into the cell's node,
 // which keeps the default 1.0. Measured free: no difference in GPU time on a fully painted
-// 200 ft forest (docs/PERFORMANCE.md "Authored scatter").
+// 200 ft forest (docs/history/performance_log.md "Authored scatter").
 instance uniform float grow : hint_range(0.0, 1.0) = 1.0;
 
 // Object-space (local) vertex height, captured by each variant's vertex() before

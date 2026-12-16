@@ -1,8 +1,9 @@
 class_name StructureWarmup
 extends Node
 
-## Pays the first-use costs of a building before the first one is put down (docs/PERFORMANCE.md
-## "Build hitches, round 2" and "round 3"): opening the Structure or Village tool starts it, so a
+## Pays the first-use costs of a building before the first one is put down
+## (docs/history/performance_log.md "Build hitches, round 2" and "round 3"): opening the
+## Structure or Village tool starts it, so a
 ## cold first place does not parse the decor GLBs (about 70 ms), decode the baked masonry (about
 ## 55 ms) and compile each structure shader in the frame it lands.
 ##
@@ -171,8 +172,9 @@ static func unit_count() -> int:
 ## GraphicsWarmup samples (the first-launch warm-up screen draws them): one triangle in each
 ## structure shader on the layout a building's surfaces have, plus the modeled stone and the two
 ## yard materials, so the pipelines a first building needs compile under the "Preparing graphics"
-## screen and not when the Structure tool opens (docs/PERFORMANCE.md "Structure shaders in the
-## first-launch warm-up"). Safe on a worker thread: it only makes resources.
+## screen and not when the Structure tool opens
+## (docs/history/performance_log.md "Structure shaders in the first-launch warm-up"). Safe on a
+## worker thread: it only makes resources.
 static func warmup_samples() -> Array[Dictionary]:
 	var arrays := quad_arrays()
 	var samples: Array[Dictionary] = []

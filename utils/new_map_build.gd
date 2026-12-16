@@ -3,8 +3,9 @@ extends RefCounted
 
 ## NewMap.from_spec on a worker thread while the loading screen shows. The recipe and
 ## the starting cover are pure document work: a 200 ft gorge took one 1.2 s frame when it ran
-## on the main thread in the frame that started the open (docs/PERFORMANCE.md "Phase 5
-## (starting landforms)"). AuthoringController starts a build once the loading screen is up
+## on the main thread in the frame that started the open
+## (docs/history/performance_log.md "Phase 5 (starting landforms)"). AuthoringController starts a
+## build once the loading screen is up
 ## and awaits wait(), which polls once a frame, then builds the map from the document.
 ##
 ## Thread safety. The recipe touches only the new MapDocument (a RefCounted) and objects it

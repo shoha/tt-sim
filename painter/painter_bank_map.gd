@@ -2,7 +2,7 @@ class_name PainterBankMap
 extends RefCounted
 
 ## Where a graded path moved the ground, for the painted ground's earth banks
-## (docs/systems/painter.md "Earth banks"): an R8 texture on the zone map's grid (the
+## (docs/history/painter_log.md "Earth banks"): an R8 texture on the zone map's grid (the
 ## document's samples), 1 over a path's grade (its tread and its shoulder: the half width plus
 ## SHOULDER_M, the derive's PATH_SHOULDER, and MARGIN_M more for the shading field's blur), fading
 ## to 0 past it. painter_ground.gdshader paints ground that would be rock as earth only where it

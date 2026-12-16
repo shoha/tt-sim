@@ -1,7 +1,8 @@
 extends GutTest
 
-## The painted look's buildings (PainterBuildings, painter_structure.gdshader; docs/systems/
-## painter.md "Buildings"): painting puts a stand-in on every wall, roof, timber and stone part
+## The painted look's buildings (PainterBuildings, painter_structure.gdshader;
+## docs/history/painter_log.md "Buildings"): painting puts a stand-in on every wall, roof, timber
+## and stone part
 ## and releasing puts the very same overrides back with the shared Classic materials untouched; a
 ## new elevation re-tones the same materials; a structure built later is painted by the event;
 ## leaving Painted through PainterSurfaces restores everything; a map never painted is never

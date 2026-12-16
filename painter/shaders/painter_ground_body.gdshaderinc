@@ -11,7 +11,7 @@
  * ground at that place plus its seam.
  *
  * tt-sim's terrain in the painter's ground manner (the prototype's, ported from the painter spike;
- * docs/systems/painter.md "Surfaces"). Two things are on screen:
+ * docs/history/painter_log.md "Surfaces"). Two things are on screen:
  *   the BLOCK-IN: flat shapes, five close steps of a role's two variants from two low-frequency
  *   noises (neighboring steps differ by a tenth of the variants' range, so a zone varies in
  *   chroma and value without spots);

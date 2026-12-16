@@ -1,6 +1,7 @@
 class_name PainterTreeTables
 extends RefCounted
-## The painted trees' row map and occluder table (PainterTrees; docs/systems/painter.md "Trees"):
+## The painted trees' row map and occluder table (PainterTrees;
+## docs/history/painter_log.md "Trees"):
 ## each tree's line of the row map (its nine roles' style rows and its eight nearest crowns) and its
 ## column of the occluder table, as the textures the tree materials read.
 ##

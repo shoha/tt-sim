@@ -1,7 +1,7 @@
 class_name PainterGrassMarks
 extends RefCounted
 
-## The painted look's meadow grass as MARKS (docs/systems/painter.md "Plant roles"): every wide
+## The painted look's meadow grass as MARKS (docs/history/painter_log.md "Plant roles"): every wide
 ## grass tuft of the authored scatter is drawn as broad blade strokes made of GEOMETRY (tapered
 ## ribbons placed by painter_grass_mark.gdshader's vertex stage, no discard, so the depth test and
 ## prepass see opaque triangles), in place of core's three crossed cards (which collapse to thin

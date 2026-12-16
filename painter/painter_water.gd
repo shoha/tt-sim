@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The painted look's water: while a level is drawn Painted, the shared water material and the
 ## shared waterfall material draw with the painter's shaders (painter/shaders/painter_water.gdshader
-## and painter_waterfall.gdshader; docs/systems/painter.md "Water"), colored from the sheet.
+## and painter_waterfall.gdshader; docs/history/painter_log.md "Water"), colored from the sheet.
 ##
 ## PainterSurfaces makes one (on the first painted map, as it makes PainterBuildings) and
 ## drives it from LevelEnvironmentManager.painted_look_changed: paint() swaps or re-tones, release()

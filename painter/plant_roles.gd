@@ -1,7 +1,8 @@
 class_name PainterPlantRoles
 extends RefCounted
 
-## How the painted look draws each scatter asset tt-sim builds from a GLB (docs/systems/painter.md
+## How the painted look draws each scatter asset tt-sim builds from a GLB
+## (docs/history/painter_log.md
 ## "Surfaces"): a selector KIND (painter_selector.gdshaderinc) and the sheet role whose ramp it
 ## paints in, or nothing for an asset the Painted look leaves Classic. Pure functions.
 ##

@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The painted trees' draw (PainterTrees, PainterTreeTones, PainterTreeMeshes, PainterTreeBrushes,
-## the two tree shaders; docs/systems/painter.md "Trees"): both shaders compile against tt-sim's
+## the two tree shaders; docs/history/painter_log.md "Trees"): both shaders compile against tt-sim's
 ## wind, sun and fade globals; a painted map's mapped tree rows become cells of five nodes and the
 ## GLB chunks hide; a paint and an erase add and remove exactly those trees; leaving Painted frees
 ## every node and shows the GLB chunks again, and coming back draws them again; the foliage AA

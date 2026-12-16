@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## The performance budget: deterministic counters that hold the wins of the performance audit
-## (docs/PERFORMANCE.md "Performance audit 2026-11") without a GPU and without timing, so they
+## (docs/history/performance_log.md "Performance audit 2026-11") without a GPU and without
+## timing, so they
 ## run in the gate and on CI's runners alike. Each counter is a quantity the audit found to
 ## drive a cost (bytes a client receives, mesh surfaces a token draws, nodes a token adds,
 ## collision tiles a stroke rebuilds, what a shader writes or fetches) or a setting a win depends
@@ -89,7 +90,8 @@ const GROUND_COVER_SHADERS: Array[String] = [
 	"res://shaders/wind_foliage_ground_no_aa.gdshader",
 ]
 ## Fragment outputs that make Forward+'s normal-roughness pre-pass run the code feeding them
-## (docs/PERFORMANCE.md "Ground pre-pass": NORMAL, ROUGHNESS and NORMAL_MAP each 0.43 ms of a
+## (docs/history/performance_log.md "Ground pre-pass": NORMAL, ROUGHNESS and NORMAL_MAP each
+## 0.43 ms of a
 ## probe loop's pre-pass, ALBEDO and the light() varyings nothing).
 const PREPASS_OUTPUTS := ["NORMAL", "NORMAL_MAP"]
 
@@ -147,7 +149,7 @@ static func table(table_rows: Array[Dictionary]) -> String:
 
 
 # =============================================================================
-# NET (F-net-1, F-net-2, F-net-7; docs/PERFORMANCE.md "Token sync bytes")
+# NET (F-net-1, F-net-2, F-net-7; docs/history/performance_log.md "Token sync bytes")
 # =============================================================================
 
 

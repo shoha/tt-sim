@@ -434,7 +434,7 @@ func _superseded(generation: int) -> bool:
 ## the built-in palette, a one-time 100-115 ms stall that otherwise landed on the first
 ## stroke), and every biome's first dab then finds its species resolved. The rest of the
 ## palette (180 built-in species, about 4 s) resolves in the background, one species per
-## frame (docs/PERFORMANCE.md "First-use pipeline compilation in authoring").
+## frame (docs/history/performance_log.md "First-use pipeline compilation in authoring").
 func _await_palette_warm(generation: int) -> void:
 	var deadline := Time.get_ticks_msec() + PALETTE_WARM_TIMEOUT_MS
 	while Time.get_ticks_msec() < deadline and not _superseded(generation):
@@ -490,7 +490,7 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 	if editor.can_sculpt() and is_instance_valid(editor.terrain):
 		# Builds the skirt's CPU vertex copy (45 ms on a 200 ft map) here, under the loading
 		# screen, instead of in the first stroke frame that reaches the map edge
-		# (docs/PERFORMANCE.md "In-game authoring phase 3: pinned performance pass").
+		# (docs/history/performance_log.md "In-game authoring phase 3: pinned performance pass").
 		editor.terrain.refresh_skirt()
 		# The water conditioner's scripts, compiled here unless BootPrecompile did behind the
 		# title, instead of in the first river's release frame (53 ms).

@@ -1,6 +1,7 @@
 extends GutTest
 
-## The painted ground's updates landing off their frame (docs/PERFORMANCE.md "River release"):
+## The painted ground's updates landing off their frame
+## (docs/history/performance_log.md "River release"):
 ## the zone maps' update of a large rect runs on a worker (GroundZoneMaps.update_async) and the
 ## shading field's too (PainterGroundField), each landing the bytes the synchronous update gives,
 ## with a finish mid-task giving them too and a drop mid-task never waiting; the terrain's settle

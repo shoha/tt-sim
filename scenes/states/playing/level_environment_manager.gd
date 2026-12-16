@@ -7,7 +7,7 @@ class_name LevelEnvironmentManager
 ## (environment & lighting) while LevelPlayController focuses on level
 ## loading, tokens, and network sync.
 
-## What the painted look draws changed (docs/systems/painter.md "The painted state"): entering
+## What the painted look draws changed (docs/history/painter_log.md "The painted state"): entering
 ## Painted, or a new sheet, mood or sun elevation under it, gives {"sheet", "mood", "elevation"};
 ## leaving it (Classic, a classic-only preset, the level unloaded) gives {}. An apply that leaves
 ## the drawn state as it was emits nothing, and neither do the transient releases inside one

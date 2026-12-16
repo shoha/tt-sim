@@ -11,7 +11,8 @@ extends RefCounted
 ## the node of every crossing whose key is the one its geometry was built with and rebuilds the
 ## rest: a placement builds one crossing, a sculpt stroke rebuilds the crossings whose ground it
 ## touched, a water edit the crossings over the bodies it changed. A full rebuild costs about
-## 5.6 ms per crossing on the main thread (PERFORMANCE.md "Phase 4d (arch and ford)"). A key is
+## 5.6 ms per crossing on the main thread
+## (docs/history/performance_log.md "Phase 4d (arch and ford)"). A key is
 ## a 32-bit hash: two inputs that collide would keep a stale crossing, about one edit in four
 ## billion. Pure; safe on any thread. Summary:
 ## docs/systems/crossings.md.

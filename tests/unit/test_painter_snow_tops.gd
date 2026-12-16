@@ -1,6 +1,6 @@
 extends GutTest
 
-## The one snow builder over procgen's snow-top records (docs/systems/painter.md "One snow
+## The one snow builder over procgen's snow-top records (docs/history/painter_log.md "One snow
 ## builder"): a body per record kind, a street's one body per lot, a body that rides with its
 ## asset, no snow without the switch, and an eave that clears the windows.
 

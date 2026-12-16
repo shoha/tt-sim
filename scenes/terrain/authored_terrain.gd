@@ -20,7 +20,8 @@ extends Node3D
 ## Sculpting edits doc.heights in place and hands the changed sample rectangle to
 ## queue_heights(). process_heights() then rewrites only the edited vertex rows of each chunk in
 ## place within a per-frame budget (surface_update_vertex_region over a CPU copy of the chunk's
-## vertex stream, TerrainMeshBuilder.chunk_vertex_mirror; docs/PERFORMANCE.md "Sculpting"); after
+## vertex stream, TerrainMeshBuilder.chunk_vertex_mirror; docs/history/performance_log.md
+## "Sculpting"); after
 ## settle_heights() (stroke end, undo) it rebuilds each edited chunk once more so the mesh's own
 ## AABB, which the bounds walks read, is exact again. On a map with a session `ground_grid`
 ## (GroundGrid) draws the ground from the derive's tiles instead, and no chunk is built or queued.
@@ -80,7 +81,7 @@ const SKIRT_RING_LOOKED_SHADER := preload(
 ## duplicates it). Above the foliage's 0, so the opaque passes sort the ground after the foliage
 ## and the depth pre-pass runs the ground's fragment only where no card already covers it: 1.39
 ## -> 1.09 ms pre-pass at the 100 ft forest's home view, 1080p, pixel-identical
-## (docs/PERFORMANCE.md "Ground pre-pass").
+## (docs/history/performance_log.md "Ground pre-pass").
 const GROUND_RENDER_PRIORITY := 1
 ## The skirt fades out this far past the map edge (skirt_fade_m), the distance stretched
 ## by up to +-SKIRT_WOBBLE with noise; the ring is wide enough for the longest stretch.

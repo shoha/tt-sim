@@ -35,7 +35,8 @@
 // tonemap (white 1.0) lifts low emission about six times, so a dim fringe spread wide reads as a
 // red or plum wash.
 //
-// Cost (card ground-cost, spike-timing.md "Run 5"; docs/PERFORMANCE.md "Fire (F4)"): one fetch
+// Cost (card ground-cost, spike-timing.md "Run 5"; docs/history/performance_log.md "Fire (F4)"):
+// one fetch
 // where nothing burns or dries (the albedo terms are 0 there), two where it burns, and no noise
 // or hashing per pixel.
 

@@ -1,6 +1,7 @@
 extends GutTest
 
-## A painted flower's shade floor and cast-shadow pull (PERFORMANCE.md "Flowers in shade"): the
+## A painted flower's shade floor and cast-shadow pull
+## (docs/history/performance_log.md "Flowers in shade"): the
 ## core library's flowers author floors three times brighter than the painted shade's default, so
 ## a flower in a cast shadow would stay near white. FoliageLight.flower_shade eases
 ## the floor's luminance toward the default's keeping its hue, WindFoliage applies it (and

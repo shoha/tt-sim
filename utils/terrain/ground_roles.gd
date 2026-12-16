@@ -1,8 +1,8 @@
 class_name GroundRoles
 extends RefCounted
 
-## The ground's roles: which of five tones a ground surface or a biome paints in (docs/
-## systems/painter.md "Ground roles"). Pure functions, no scene tree.
+## The ground's roles: which of five tones a ground surface or a biome paints in
+## (docs/history/painter_log.md "Ground roles"). Pure functions, no scene tree.
 ##
 ## The model. The painted ground does not draw tt-sim's PBR surface sets; it draws one of ROLES,
 ## each a sheet role (TONE_ROLE) with its own tone ramp:

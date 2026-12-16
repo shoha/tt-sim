@@ -11,7 +11,7 @@ extends RefCounted
 ## full shader, casts the crown's shadow with its eroded edge and gaps. Play always draws the
 ## discard-free masses; only while an authoring fade is live (a brush's window or the Village
 ## tool's cut, which are discards) do the camera masses draw with the full shader again.
-## docs/systems/painter.md "The cost of a discard".
+## docs/history/painter_log.md "The cost of a discard".
 
 const SHADER := "res://painter/shaders/painter_tree_blockin_fast.gdshader"
 ## The same in a bare season (TREE_BARE as well).

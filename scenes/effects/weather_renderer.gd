@@ -142,7 +142,7 @@ func is_falling() -> bool:
 ## frame a map first draws, that render compiled pipelines on the main thread, at draw time: 3 in
 ## a new map's first view, 7 in a played map's. The same heightfield added seconds later compiled
 ## none, so it met surfaces whose pipelines were not compiled yet (inferred;
-## docs/PERFORMANCE.md "The first view's draw-time compiles").
+## docs/history/performance_log.md "The first view's draw-time compiles").
 func _sync_rain_collision() -> void:
 	if is_falling():
 		if _rain_collision == null and _collision_due_frame < 0:

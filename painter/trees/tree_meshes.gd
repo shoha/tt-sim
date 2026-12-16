@@ -1,6 +1,7 @@
 class_name PainterTreeMeshes
 extends RefCounted
-## The painted trees' shared meshes (docs/systems/painter.md "Trees"). No mesh belongs to a tree:
+## The painted trees' shared meshes (docs/history/painter_log.md "Trees"). No mesh belongs to a
+## tree:
 ## every tree's MultiMesh instances one of these blocks, and the shaders build each piece in the
 ## vertex stage from the tree's packed masses (PainterTreePack). The blocks are a sphere block, a
 ## limb ribbon and the stroke blocks:

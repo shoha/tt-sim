@@ -1,6 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for build hitches (docs/PERFORMANCE.md "Build hitches, round 1").
+## Render-job probe (`call` op) for build hitches
+## (docs/history/performance_log.md "Build hitches, round 1").
 ## It measures what a player feels: the worst frames while an edit lands, not the mean.
 ## step.action:
 ##   rec {mode: begin|end, name}   a frame recorder (every frame's wall time, vsync off): `end`

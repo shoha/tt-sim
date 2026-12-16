@@ -14,7 +14,7 @@ extends RefCounted
 ## pending compile tasks without taking their ids out of its table, so a warm-up worker's
 ## mesh_create_from_surfaces then waited on a task the pool had already released, "Invalid Task
 ## ID" (worker_thread_pool.cpp:408) at painter_warmup.gd's _work (or, the other way round, at the
-## refresh). Card painter-errors-fix, docs/systems/painter.md "Warm-up".
+## refresh). Card painter-errors-fix, docs/history/painter_log.md "Warm-up".
 
 const SETTING := "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
 

@@ -39,8 +39,8 @@ const TITLE := "Preparing graphics"
 const DRAINING := "Finishing shaders"
 ## Progress share of COMPILE, BUILD and DRAW: their measured time shares on a true first launch
 ## (Godot's and the driver's caches empty: 1.8 s, 11 s and 3.9 s of 16.7 s with DRAW's drain, RTX
-## 3080, 8 build threads, docs/PERFORMANCE.md "First launch behind the title"), so the bar moves
-## at an even pace.
+## 3080, 8 build threads, docs/history/performance_log.md "First launch behind the title"), so
+## the bar moves at an even pace.
 const PHASE_WEIGHTS: Array[float] = [0.11, 0.66, 0.23]
 ## DRAW's share of the bar is the draws' first tenth, then the drain's by time: elapsed / (elapsed
 ## + DRAIN_HALF_MS), half of it at DRAIN_HALF_MS, so it keeps moving through a wait whose length

@@ -6,7 +6,8 @@ extends RefCounted
 ## shaders ask for mipmapped
 ## filtering (`filter_linear_mipmap`, which then does nothing), so a card minified by distance,
 ## zoom-out or a small token read the full-size texture on every fetch: aliasing in motion and a
-## texture cache that cannot hold the working set (docs/PERFORMANCE.md "Foliage mipmaps").
+## texture cache that cannot hold the working set
+## (docs/history/performance_log.md "Foliage mipmaps").
 ##
 ## apply() gives each texture of the mesh's materials a mip chain, the way Godot's own importer
 ## does for a texture it imports, plus the one thing a cutout needs that the importer does not do:

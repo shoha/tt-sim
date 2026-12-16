@@ -1,7 +1,8 @@
 class_name FireNoiseBake
 extends Node
 
-## The ground fire's bake (docs/PERFORMANCE.md "Fire (F4)"). Evaluated per pixel, the ground's
+## The ground fire's bake (docs/history/performance_log.md "Fire (F4)"). Evaluated per pixel,
+## the ground's
 ## fire term (fire_glow.gdshaderinc) would take about 45 value noises, nine mask taps and two
 ## B-spline reads a burning pixel. Everything of it that does not change
 ## with time is a function of map-frame XZ, the fire mask and the flames' rasters, so it is

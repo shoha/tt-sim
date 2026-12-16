@@ -5,7 +5,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
  * Painted structure (a building's wall, roof, timber or stone under the Painted look)
  * ================================================================================
  *
- * The recipe mesh drawn in the sheet's colors (docs/systems/painter.md "Buildings"; owner D5,
+ * The recipe mesh drawn in the sheet's colors (docs/history/painter_log.md "Buildings"; owner D5,
  * 2026-11-12: a sheet-driven shader on the existing meshes, the hand-drawn manner waits for
  * procgen's edge and piece data). The selector light of the plants (painter_selector): ALBEDO
  * white, the ambient off, and light() picks the role's shade, middle or lit color from N.L and

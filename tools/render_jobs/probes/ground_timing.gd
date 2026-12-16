@@ -1,6 +1,7 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the ground look's frame timings (docs/PERFORMANCE.md
+## Render-job probe (`call` op) for the ground look's frame timings
+## (docs/history/performance_log.md
 ## "Ground look and grass masses (ground ship, 2026-10-15)"; jobs/ground_timing_build.json and
 ## ground_timing_play.json). It runs on a checkout without the look bake as well as one with it,
 ## so the look's parts are reached by node name and dynamic calls (the script parses where

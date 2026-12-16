@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for the persistent fire's pinned performance pass
-## (docs/PERFORMANCE.md "Fire (F4): pinned performance pass", job fire_perf_play). The views and
+## (docs/history/performance_log.md "Fire (F4): pinned performance pass", job fire_perf_play).
+## The views and
 ## the sky come from fire.gd's shot action; this one switches the fire's parts for the in-run
 ## A/B and times its CPU work. Actions:
 ##   config {config}   which parts of the fire draw: "on" (all), "off" (the field hidden: the

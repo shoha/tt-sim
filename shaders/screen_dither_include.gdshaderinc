@@ -4,7 +4,7 @@
 //
 // (This file held the per-token occlusion fade as occlusion_fade_include.gdshaderinc until
 // 2026-11-15, when the fade was removed: a covered token is found through the token ghost,
-// shaders/token_ghost.gdshader, docs/PERFORMANCE.md "Occlusion fade removed".)
+// shaders/token_ghost.gdshader, docs/history/performance_log.md "Occlusion fade removed".)
 
 // The world viewport's pixel height over 1080 (WorldView, project.godot [shader_globals]): 1 at
 // 1080p, 2 at 4K. Dither cells are whole numbers of render pixels that keep their share of the

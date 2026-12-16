@@ -6,7 +6,8 @@
 //                           render_mode drops alpha_to_coverage to match).
 //   FOLIAGE_PAINTED_LIGHT   the painted crown light (wind_foliage_include.gdshaderinc).
 //   FOLIAGE_GROUND_LEAN     the ground-cover variant (wind_foliage_ground.gdshader and its no-AA
-//                           twin; docs/PERFORMANCE.md "Ground-cover lighting"): no ORM or normal
+//                           twin; docs/history/performance_log.md "Ground-cover lighting"):
+//                           no ORM or normal
 //                           map fetch, no AO, specular or backlight (its render_mode is Lambert
 //                           with no specular lobe), and none of the canopy fades' inputs (rest
 //                           position, authored wind phase, eye light), all inert on ground cover.

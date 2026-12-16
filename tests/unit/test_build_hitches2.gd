@@ -1,6 +1,7 @@
 extends GutTest
 
-## Build hitches (docs/PERFORMANCE.md "Build hitches, round 2"): the structure warm-up runs once
+## Build hitches (docs/history/performance_log.md "Build hitches, round 2"): the structure warm-up
+## runs once
 ## per map, and the editor's held ground (hold_ground, release_ground) makes one update for a run of
 ## mask diffs, leaving the bytes the separate updates would.
 

@@ -29,8 +29,9 @@ extends Node3D
 ## gravel, stone, moss. One material per (kind, style) is shared by every crossing that uses
 ## it. An edit rebuilds, on the main thread, only the crossings whose geometry inputs changed
 ## (refresh(): per crossing a key over its fields and the ground and water under it,
-## CrossingCache; about 5.6 ms per crossing rebuilt, PERFORMANCE.md "Phase 4d (arch and
-## ford)"); a load builds the arrays on a worker (AuthoredLoadPrep) and create() only makes
+## CrossingCache; about 5.6 ms per crossing rebuilt, docs/history/performance_log.md
+## "Phase 4d (arch and ford)");
+## a load builds the arrays on a worker (AuthoredLoadPrep) and create() only makes
 ## the nodes, seeding the keys so the first edit rebuilds nothing it need not. Summary:
 ## docs/systems/crossings.md.
 

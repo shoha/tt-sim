@@ -58,7 +58,8 @@
  * when one does (skirt_ground_layer, TerrainSkirt.edge_surface): a new forest map's edge band
  * is greened, and the skirt fades out on that green instead of the brown forest floor.
  *   The skirt receives no shadows (shadows_disabled in both skirt shaders; card groundskirt,
- * PERFORMANCE.md "Ground skirt shadows"): the directional shadow filter was about half of the
+ * docs/history/performance_log.md "Ground skirt shadows"): the directional shadow filter was
+ * about half of the
  * skirt's cost at full zoom-out (0.58 of 1.19 ms at 1080p on an RTX 3080), while the layer
  * blend was under a tenth of it, and on the measured map no shadow reached the skirt (home, full
  * zoom-out and eye views within 3 levels, mean 0).
@@ -133,7 +134,8 @@
  * perturbed normal is built in the map frame, surfaces and projections are blended, and the
  * result goes to light() (see LIGHTING), not to NORMAL.
  *
- * LIGHTING (card gpuprepass, 2026-11-08; docs/PERFORMANCE.md "Ground pre-pass"): with SSAO on,
+ * LIGHTING (card gpuprepass, 2026-11-08; docs/history/performance_log.md "Ground pre-pass"): with
+ * SSAO on,
  * Forward+ draws the depth pre-pass in its normal-roughness mode, and the driver keeps every
  * fragment line that feeds NORMAL, NORMAL_MAP, ROUGHNESS, ALPHA or a discard there (a probe
  * shader measured it; ALBEDO, AO, EMISSION, BENT_NORMAL_MAP and fragment-to-light varyings stay
@@ -265,8 +267,8 @@
  * two-octave value noise wherever the slope is within reach of the cliff band (and one
  * more near steep feet). The index maps add two gathers for the ground and one for the
  * paint (four more where a sample is painted), then 12 fetches per candidate present at a
- * pixel top-down and 4 per side plane on steep pixels (docs/PERFORMANCE.md "Ground shader:
- * index layers").
+ * pixel top-down and 4 per side plane on steep pixels
+ * (docs/history/performance_log.md "Ground shader: index layers").
  *
  * FIRE (fire card F4a, 2026-10-16): persistent ground fire (MapDocument.fire_mask) chars the
  * ground and burns on it, a soft pool of light under each fire and dark char between, from
@@ -394,8 +396,9 @@ const float ACCENT_EDGE_WAVE_M = 9.0;
 // LOOK_SLOTS looks per map, look_tex_N for slot N, all over look_rect (map-frame XZ origin, size
 // in meters). All of it is compiled in only with GROUND_LOOK defined (the looked variants, which
 // AuthoredTerrain.set_looked binds while a biome on the map carries a look; the plain variants
-// drew 0.22-0.44 ms faster with the path present but gated off, docs/PERFORMANCE.md "Ground look
-// and grass masses"). look_present 0 (nothing bound yet) skips every line of it and draws today's
+// drew 0.22-0.44 ms faster with the path present but gated off, docs/history/performance_log.md
+// "Ground look and grass masses").
+// look_present 0 (nothing bound yet) skips every line of it and draws today's
 // ground. look_row_slots: per biome row (four rows per ivec4) its look slot, -1
 // none; look_layer_slots: per layer (four per ivec4) the slot whose zones color it, -1 none
 // (GroundLookUniforms.ground_tables). Per slot:

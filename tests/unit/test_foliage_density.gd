@@ -2,7 +2,8 @@ extends GutTest
 
 ## Unit tests for FoliageDensityController -- zoom-keyed thinning of ground cover: the ramp from
 ## camera size to the share drawn, the visible count of a chunk, and the pass that writes
-## MultiMesh.visible_instance_count. See docs/PERFORMANCE.md "Zoom-keyed ground thinning".
+## MultiMesh.visible_instance_count. See docs/history/performance_log.md
+## "Zoom-keyed ground thinning".
 
 
 func after_each() -> void:

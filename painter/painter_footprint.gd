@@ -2,7 +2,7 @@ class_name PainterFootprint
 extends RefCounted
 
 ## The shapes the painted ground's contact field (PainterOcclusion) draws a structure's pool from
-## (painter.md "Grounding").
+## (docs/history/painter_log.md "Grounding").
 ##
 ## A structure's pool is not its meshes' bounding box: the box holds the yard's skirt and path
 ## (`dressing_ground`, 10 to 14 m across, 5 m past the door), so the pools of a row of houses would

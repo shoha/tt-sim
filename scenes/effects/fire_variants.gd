@@ -1,8 +1,8 @@
 class_name FireVariants
 extends RefCounted
 
-## The Painted look's variants of the event fire's shaders (docs/systems/
-## painter.md "Fire and events"). Classic draws event_puff, fire_smoke and ground_burn as they
+## The Painted look's variants of the event fire's shaders (docs/history/painter_log.md
+## "Fire and events"). Classic draws event_puff, fire_smoke and ground_burn as they
 ## are; under Painted each is the same shader with a few lines edited: time held in steps of
 ## STEP_HZ (a brush-drawn fire jumps between drawings, it does not glide), the flame's heart a
 ## warmer yellow, an ember a small firm dab, the smoke a warm lilac-gray that takes more of the
