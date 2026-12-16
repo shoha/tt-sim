@@ -15,8 +15,7 @@ extends RefCounted
 ## find() lists them for hints, tests and the renderer's later use (the lap fade at a mouth, the
 ## cross-fade of two strokes' flow frames): the runs of stations a junction holds, one record per
 ## place. Waters that meet at levels further apart than the hold are not a junction: the higher
-## one is not held, the field's events say so, and a fall into a pond is a stepped connector's
-## (WaterPondFit).
+## one is not held and the field's events say so.
 
 ## Records whose circles overlap by this share of the larger radius are one place.
 const MERGE_SHARE := 1.0

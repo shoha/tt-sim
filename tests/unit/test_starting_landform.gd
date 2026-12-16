@@ -29,18 +29,9 @@ func _valley(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictionary
 	return shaped
 
 
+## The map's rivers, one list of reaches per stroke in flow order (RiverProfile.strokes).
 func _river_chains(doc: MapDocument) -> Array:
-	var chains: Array = []
-	var seen := {}
-	for body in doc.water_bodies:
-		if not body.is_river() or seen.has(body.id):
-			continue
-		var chain: Array[WaterBody] = []
-		for id in WaterEdit.river_chain(doc.water_bodies, body.id):
-			seen[id] = true
-			chain.append(doc.water_body(id))
-		chains.append(chain)
-	return chains
+	return RiverProfile.strokes(doc.water_bodies)
 
 
 func test_kinds_have_names_and_captions() -> void:

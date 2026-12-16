@@ -427,8 +427,14 @@ static func _build(base: Node, step: Dictionary) -> String:
 				if doc.sample_to_world(Vector2(x, z)).distance_to(at) < float(pond.r):
 					mask[doc.sample_index(x, z)] = int(pond.id)
 	doc.pond_mask = mask
+	# A pond's level: the lowest ground on its rim (a mask sample beside one off it, along X) less
+	# the freeboard, so it fills the basin without spilling.
 	for pond in [POND, BASIN]:
-		var level := WaterGeometry.pond_rim_level(doc, int(pond.id))
+		var low := INF
+		for i in range(1, mask.size() - 1):
+			if mask[i] == int(pond.id) and (mask[i - 1] != mask[i] or mask[i + 1] != mask[i]):
+				low = minf(low, doc.heights[i])
+		var level := low - WaterGeometry.FREEBOARD_M
 		bodies.append(WaterBody.pond(int(pond.id), _depth(String(pond.depth)), level))
 	doc.water_bodies = bodies
 	# Carve: each sample of a body's area down to its owner's profile.

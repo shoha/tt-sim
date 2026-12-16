@@ -30,7 +30,7 @@ func _brink_z(doc: MapDocument, x: float, from_z: float, top: float) -> float:
 
 
 ## A straight stroke from `from` to `to` with one half-width, planned unconditioned: these tests
-## pin the fall planner's own rules (test_water_conditioner.gd has the conditioned plan).
+## pin the fall planner's own rules.
 func _plan(
 	doc: MapDocument, from: Vector2, to: Vector2, half: float, depth := WaterBody.Depth.WAIST
 ) -> Array[WaterBody]:

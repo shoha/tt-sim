@@ -691,30 +691,6 @@ func test_diagonal_fall_faces_do_not_saw() -> void:
 		assert_lt(worst, 0.1, "fall at %s deg: teeth %.3f m" % [degrees, worst])
 
 
-# --- ponds -----------------------------------------------------------------------------------
-
-
-func test_pond_basin_is_a_bowl_with_a_soft_shore() -> void:
-	var mask := PackedByteArray()
-	mask.resize(_doc.sample_count())
-	for z in _doc.samples_z():
-		for x in _doc.samples_x():
-			if _doc.sample_to_world(Vector2(x, z)).length() < 7.0:
-				mask[_doc.sample_index(x, z)] = 3
-	_doc.pond_mask = mask
-	var level := WaterGeometry.pond_rim_level(_doc, 3)
-	var body := WaterBody.pond(3, WaterBody.Depth.WAIST, level)
-	var start := _doc.heights.duplicate()
-	Fixtures.carve(_doc, WaterCarve.pond_goals(_doc, body, start))
-	var d := body.depth_m()
-	var center := _height(_doc, Vector2.ZERO)
-	assert_lt(center, level - d, "deeper than the depth class in the middle")
-	assert_gt(center, level - d * (1.0 + WaterCarve.POND_CENTER_EXTRA) - 0.05)
-	assert_lt(center, _height(_doc, Vector2(4.5, 0)), "a bowl: shallower toward the shore")
-	assert_almost_eq(_height(_doc, Vector2(7.0, 0)), level, 0.1, "the waterline at the rim")
-	assert_almost_eq(_height(_doc, Vector2(9.5, 0)), 0.0, 1e-6, "the ground beyond untouched")
-
-
 # --- dressing --------------------------------------------------------------------------------
 
 

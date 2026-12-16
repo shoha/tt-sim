@@ -28,8 +28,7 @@ extends RefCounted
 ## into reaches (reach_ranges(): no reach spans more than REACH_DROP_M of ground height
 ## along its centerline), each its own flat river body, the next reach starting at the
 ## point where the previous one ends; the step between reaches is where a waterfall can go
-## later. A pond's level is the lowest ground on the rim of its painted area minus
-## FREEBOARD_M (pond_rim_level()), so it fills the basin without spilling.
+## later. A pond's level is the terrain core's (the derive fills its basin to the rim).
 
 const CHAIKIN_ITERATIONS := 2
 ## Margin beyond a river's half-width that still belongs to its area (banks).
@@ -693,54 +692,6 @@ static func reach_level(ground: PackedFloat32Array, reach: Vector2i) -> float:
 	for i in range(reach.x, reach.y + 1):
 		low = minf(low, ground[i])
 	return low - FREEBOARD_M
-
-
-## The level for the pond `body_id` of `doc`: the lowest ground on the rim of its area
-## (area samples with a 4-neighbor outside it or on the map edge) minus FREEBOARD_M.
-## NAN when the pond has no area. Rim samples flagged in `floor_mask` (per sample, nonzero)
-## count as at least `floor_m`: ground a stroke extending the pond finds already carved by
-## its own basin (WaterEditor), which must not sink the pond by a freeboard per stroke.
-## `water` (levels() of the document before the pond, or empty) makes a rim sample in another
-## body's area (a river's channel and its bank) count as at least that water's level plus the
-## freeboard, as a river plan reads it (WaterEdit.water_ground): a pond dug over a stream takes
-## the stream's level (a junction, one bed), where the stream's carved bed on the rim sank it a
-## channel's depth under the stream (and the eased bank beside it a few centimeters).
-static func pond_rim_level(
-	doc: MapDocument,
-	body_id: int,
-	floor_mask: PackedByteArray = PackedByteArray(),
-	floor_m: float = -INF,
-	water: PackedFloat32Array = PackedFloat32Array()
-) -> float:
-	var mask := doc.pond_mask
-	if mask.size() != doc.sample_count():
-		return NAN
-	var width := doc.samples_x()
-	var depth := doc.samples_z()
-	var low := INF
-	for z in depth:
-		for x in width:
-			var i := z * width + x
-			if mask[i] != body_id:
-				continue
-			var rim := (
-				x == 0
-				or z == 0
-				or x == width - 1
-				or z == depth - 1
-				or mask[i - 1] != body_id
-				or mask[i + 1] != body_id
-				or mask[i - width] != body_id
-				or mask[i + width] != body_id
-			)
-			if rim:
-				var h := doc.heights[i]
-				if i < floor_mask.size() and floor_mask[i] != 0:
-					h = maxf(h, floor_m)
-				if i < water.size() and water[i] != DRY:
-					h = maxf(h, water[i] + FREEBOARD_M)
-				low = minf(low, h)
-	return NAN if is_inf(low) else low - FREEBOARD_M
 
 
 ## nearest_field() of a river body's course over `doc`'s sample grid, flush at an end

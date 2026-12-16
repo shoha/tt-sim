@@ -1,11 +1,11 @@
 extends RefCounted
 
 ## Shared ground-building helpers for the water tests (test_water_carve.gd,
-## test_water_falls.gd, test_water_tool.gd, the pond and corpus cases; not a test file itself:
-## GUT only collects test_*.gd). Preload it as a const. The shapes are built with the project's
-## own tools (the tier profile through HeightStroke) or as plain functions of the map XZ, the
-## carve is applied as the editor applies it (min with the ground), and rivers and ponds are
-## planned with the document water planners (WaterEdit, WaterPondFit, WaterCarve).
+## test_water_falls.gd, test_water_tool.gd, the corpus cases; not a test file itself: GUT only
+## collects test_*.gd). Preload it as a const. The shapes are built with the project's own tools
+## (the tier profile through HeightStroke) or as plain functions of the map XZ, the carve is
+## applied as a carve is (min with the ground), rivers are planned with the document river planner
+## (WaterEdit.plan_river, WaterCarve.river_goals) and ponds dug by hand (pond()).
 
 
 ## Heights set by `shape_of` (Callable(Vector2 map XZ) -> float) at every sample of `doc`.
@@ -99,47 +99,75 @@ static func ramp_falls(
 	return river(doc, Vector2(-14, 0), Vector2(14, 0), half, depth)
 
 
-## Digs pond `id` of depth class `depth` into `snapshot` (a WaterEditor.snapshot_of copy whose
-## pond_mask already holds the pond's samples, consumed: it ends as the document after the dig)
-## with the document pond planners: the rim level (WaterGeometry.pond_rim_level; with
-## `conditioned`, a rim sample in a stream's water counts at the stream's level), the pond
-## conditioner (WaterPondFit: the level may meet a stream end below it, and stream ends beside the
-## pond are joined to it), and the basin (WaterCarve.pond_goals) lowered into the ground. Returns
-## {"level", "goals", "bodies", "hints", "dressing"} and, conditioned, the conditioner's "moved",
-## "undone", "guard" and "joined" (with whatever fit_level adds).
+## Digs pond `id` of depth class `depth` into `snapshot` (a document whose pond_mask already holds
+## the pond's samples, consumed: it ends as the document after the dig) by hand: the level is the
+## lowest ground on the rim of its mask minus WaterGeometry.FREEBOARD_M (rim_level(); with
+## `with_water`, a rim sample in a stream's water counts at the stream's level plus the freeboard,
+## so a pond dug over a stream meets it), and every mask sample is lowered to a flat bed the class's
+## depth under that level. Returns {"level", "bodies", "dressing"}.
 static func pond(
-	snapshot: MapDocument, id: int, depth: WaterBody.Depth, conditioned: bool
+	snapshot: MapDocument, id: int, depth: WaterBody.Depth, with_water: bool
 ) -> Dictionary:
-	var out := {}
-	var water := WaterGeometry.levels(snapshot) if conditioned else PackedFloat32Array()
-	var level := WaterGeometry.pond_rim_level(snapshot, id, PackedByteArray(), -INF, water)
+	var water := WaterGeometry.levels(snapshot) if with_water else PackedFloat32Array()
+	var level := rim_level(snapshot, id, water)
 	var body := WaterBody.pond(id, depth, level)
 	snapshot.water_bodies = _with_pond(snapshot, body)
-	var fit: GDScript = null
-	if conditioned:
-		fit = load(WaterEdit.POND_FIT_PATH)
-		var fitted: float = fit.fit_level(snapshot, body, out)
-		if fitted != level:
-			level = fitted
-			body = WaterBody.pond(id, depth, level)
-			snapshot.water_bodies = _with_pond(snapshot, body)
-	var goals := WaterCarve.pond_goals(snapshot, body, snapshot.heights)
-	out["level"] = level
-	WaterEditor.lower(snapshot, goals)
-	var hints: Array = []
-	if fit != null:
-		var joined: Dictionary = fit.join_ends(snapshot, body)
-		out["moved"] = joined.moved
-		out["undone"] = joined.get("undone", false)
-		out["guard"] = joined.get("guard", {})
-		hints = joined.hints
-		goals = fit.merge_goals(goals, joined.goals)
-		out["joined"] = joined.joined
-	out["goals"] = goals
-	out["bodies"] = snapshot.water_bodies
-	out["hints"] = hints
-	out["dressing"] = WaterDressing.refresh(snapshot)
-	return out
+	var heights := snapshot.heights.duplicate()
+	var bed := level - body.depth_m()
+	for i in heights.size():
+		if snapshot.pond_mask[i] == id:
+			heights[i] = minf(heights[i], bed)
+	snapshot.heights = heights
+	return {
+		"level": level,
+		"bodies": snapshot.water_bodies,
+		"dressing": WaterDressing.refresh(snapshot),
+	}
+
+
+## The level of pond `id` of `doc`: the lowest ground on the rim of its mask (a mask sample with a
+## 4-neighbor outside it or on the map edge) minus WaterGeometry.FREEBOARD_M; a rim sample in
+## water of `water` (WaterGeometry.levels(), or empty) counts at least that water's level plus the
+## freeboard. NAN when the pond has no area.
+static func rim_level(
+	doc: MapDocument, id: int, water: PackedFloat32Array = PackedFloat32Array()
+) -> float:
+	var mask := doc.pond_mask
+	if mask.size() != doc.sample_count():
+		return NAN
+	var width := doc.samples_x()
+	var depth := doc.samples_z()
+	var low := INF
+	for z in depth:
+		for x in width:
+			var i := z * width + x
+			if mask[i] != id:
+				continue
+			var edge := x == 0 or z == 0 or x == width - 1 or z == depth - 1
+			if not edge:
+				edge = (
+					mask[i - 1] != id
+					or mask[i + 1] != id
+					or mask[i - width] != id
+					or mask[i + width] != id
+				)
+			if edge:
+				var h := doc.heights[i]
+				if i < water.size() and water[i] != WaterGeometry.DRY:
+					h = maxf(h, water[i] + WaterGeometry.FREEBOARD_M)
+				low = minf(low, h)
+	return NAN if is_inf(low) else low - WaterGeometry.FREEBOARD_M
+
+
+## The ground a river plan reads at map point `p` of `doc`, asked per point: the ground, or under
+## existing water that water's level plus the freeboard (`courses`, WaterGeometry.river_courses(),
+## saves the smoothing). The oracle the batch readers (WaterGeometry.water_ground_reader) match.
+static func water_ground_at(doc: MapDocument, p: Vector2, courses: Dictionary = {}) -> float:
+	var ground := WaterGeometry.ground_at(doc, p)
+	var level := WaterGeometry.level_at(doc, p, -1, courses)
+	if level != WaterGeometry.DRY and ground < level:
+		return level + WaterGeometry.FREEBOARD_M
+	return ground
 
 
 ## `doc`'s bodies with pond `body` in place of any body with its id.

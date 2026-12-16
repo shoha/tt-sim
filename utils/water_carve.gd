@@ -1,21 +1,22 @@
 class_name WaterCarve
 extends RefCounted
 
-## The ground a river or pond carves (phase 4, P4-3), pure: per-sample goal heights the
-## editor lowers the document toward (WaterEditor.lower: min(start, goal), so a carve
-## never raises ground), plus the rule for which rocks a carve keeps. Summary:
-## docs/systems/water.md (Carving).
+## The ground a document river carves, pure: per-sample goal heights a document is lowered
+## toward (min(start, goal), so a carve never raises ground), plus the rule for which rocks a
+## carve keeps. The terrain core carves the water a player draws; river_goals() carves the
+## rivers WaterEdit.plan_river builds for tests and probes, and the fall shape (fall_shape(),
+## fall_crest_depth(), min_half_width()) is shared with the live fall and river readers.
+## Summary: docs/systems/water.md (Carving).
 ##
 ## Cross-section. Every carved sample has an edge offset e: its distance to the river's
-## course minus the half-width there (a pond: its signed distance to the edge of the painted
-## area), negative in the water. The waterline is at e = 0: ground there is cut to the
-## level. Into the water the ground falls at the depth class's shore slope (soft for wading
-## water, steeper for deep) to the flat bed, level - depth; away from it the bank rises at
-## the bank slope until it meets the ground as it was. Both creases are rounded (a smooth
-## maximum at the toe, TOE_SOFT_M, and an eased cut at the top of the bank, TOP_SOFT_M,
-## blend_with_ground), so the banks read as worn earth, never a trench; the steepest bank
-## (deep, 31 degrees) is below the cliff rule's 44, so no bank turns to rock unless the
-## ground was rock already. A narrow channel steepens its shore slope, up to
+## course minus the half-width there, negative in the water. The waterline is at e = 0: ground
+## there is cut to the level. Into the water the ground falls at the depth class's shore slope
+## (soft for wading water, steeper for deep) to the flat bed, level - depth; away from it the
+## bank rises at the bank slope until it meets the ground as it was. Both creases are rounded
+## (a smooth maximum at the toe, TOE_SOFT_M, and an eased cut at the top of the bank,
+## TOP_SOFT_M, blend_with_ground), so the banks read as worn earth, never a trench; the
+## steepest bank (deep, 31 degrees) is below the cliff rule's 44, so no bank turns to rock
+## unless the ground was rock already. A narrow channel steepens its shore slope, up to
 ## MAX_SHORE_SLOPE (42 degrees), so at least the middle BED_SHARE of its width is flat bed,
 ## and no channel is narrower than min_half_width() (WaterEdit.plan_river widens it): a
 ## V-shaped gully never reached its depth class. Beyond BANK_REACH_M the goal
@@ -35,11 +36,11 @@ extends RefCounted
 ## down to the lower reach (WaterMeshBuilder.cascades(): shallow enough that the shader
 ## draws it as white water, and in the flow bake): a small rapid, not a rock lip. A river end
 ## inside the map tapers its depth from zero over a pool tail (a spring or a sink) and its
-## width to a rounded head (head_width(), P4-4), so the water neither stops in a round hole
+## width to a rounded head (head_width()), so the water neither stops in a round hole
 ## nor in a straight shallow line across the channel. An end that runs into existing water
 ## (a confluence, WaterEdit.join_line) is left open: full depth and width into that water.
 ##
-## Falls (phase 4c, P4c-2). A step WaterFalls.fall_flags() marks (the upper reach stands
+## Falls. A step WaterFalls.fall_flags() marks (the upper reach stands
 ## FALL_MIN_DROP_M or more over the lower) is a waterfall, not a riffle: the pool tail still
 ## rises to a full crest (fall_crest_depth() under the upper level, whatever the step: a fall
 ## is never the small step's low bar; the channel's own depth up to FALL_CREST_DEPTH_M, so
@@ -47,7 +48,7 @@ extends RefCounted
 ## notch: a crest only 5 cm deep eased out to the plateau ground beside it). From the top of the
 ## pool tail over the lip and down the face the cross-section is the profile's sill
 ## (RiverProfile.at()'s sill share: section() flat to the edge, blend_with_ground() uneased),
-## so the channel keeps its width through the lip (card painter-river-profile). Below the lip
+## so the channel keeps its width through the lip. Below the lip
 ## the bed follows fall_profile() (fall_shape()): the tier profile upside down
 ## (HeightBrush.soft_tier_offset, the tier face angle and its
 ## TIER_SOFTEN_M tent, so the face reads as rock at the default spacing and does not saw on a
@@ -56,26 +57,20 @@ extends RefCounted
 ## bed over WaterFalls.plunge_length(): a plunge pool. The bank level steps from the upper
 ## level to the lower over the same profile, a crest's height above the bed, so the face
 ## runs straight across the whole cut. Its side walls are a tight rock notch, not the face
-## swept out at the bank slope (P4c-2b: on a hillside that cut a rock wall 8 m wide for a
-## 1 m stream): across the face stretch the bank rises at FALL_BANK_SLOPE (rock by the cliff
+## swept out at the bank slope (on a hillside that cuts a rock wall 8 m wide for a 1 m
+## stream): across the face stretch the bank rises at FALL_BANK_SLOPE (rock by the cliff
 ## rule) and is cut no further out than FALL_BANK_REACH_M, the rule fading in over the pool
 ## tail above the lip and out over the plunge pool below the foot (fall_gorge(), the `gorge`
 ## share section() and blend_with_ground() take; 0 everywhere else, so a riffle's banks are
-## exactly as before). The plunge pool widens only below the foot (WaterFallPlan.shape_line
+## the plain cross-section). The plunge pool widens only below the foot (WaterFallPlan.shape_line
 ## pins the channel's width at fall_foot() and widens the point half a plunge length past it),
 ## so the face is as wide as the stroke. Over a Tier cliff the lip stands at the brink
 ## (WaterFallPlan), the profile lies along the tier's own face and the carve cuts a notch
 ## fall_crest_depth() under the upper pool across the channel, the face itself a hand's
 ## breadth deeper, then the plunge pool at its foot; outside the channel and its banks the
-## face is left as it was. The riffle sheet the mesh still drapes over a fall's face is
-## replaced by a curtain in P4c-3.
+## face is left as it was. A fall's face is drawn as a curtain, not a riffle sheet.
 ##
-## Ponds. A basin in the painted area (pond_goals()): the cross-section on the signed
-## distance to the edge of the area (DistanceField), with a gently shelving beach at the
-## waterline (pond_section(), P4-4) and the bed a little deeper toward the middle
-## (POND_CENTER_EXTRA), so it reads as a bowl with a soft shore. Its banks outside the painted
-## area yield to an existing river's bed, banks and crown (_yield_to_rivers()), so a pond dug
-## beside a stream never takes the ground that holds the stream's water.
+## Ponds have no carve here: the terrain core digs a pond's basin.
 
 ## One cross-section per WaterBody.Depth: shore slope under the water, bank slope above it
 ## (rise over run). Ankle water wades in over a 1:4 shore; deep water shelves at 1:1.5.
@@ -99,16 +94,16 @@ const BANK_FADE_M := 2.0
 const CREST_M := -0.05
 const RIFFLE_SLOPE := 0.3
 ## A fall's crest sits this far under the upper level at the most (fall_crest_depth(): the
-## channel's own depth when that is less). A crest only CREST_M deep let the top-of-bank
-## easing (blend_with_ground) leave the sill at the ground's height, so the wetted width at the
-## lip was 50 to 80 percent of the channel's and the pool above ended a few decimeters short of
-## it in a notch (card painter-fall-lip).
+## channel's own depth when that is less). A crest only CREST_M deep lets the top-of-bank
+## easing (blend_with_ground) leave the sill at the ground's height: the wetted width at the
+## lip measured 50 to 80 percent of the channel's and the pool above ended a few decimeters
+## short of it in a notch.
 const FALL_CREST_DEPTH_M := 0.12
 ## A fall's lip (fall_profile()): how far below the crest the face begins and over what
 ## width the brink rounds, harder than a tier's (HeightBrush.TIER_LIP_M 0.25 over 0.5).
 const FALL_LIP_M := 0.1
 const FALL_LIP_WIDTH_M := 0.25
-## A fall's side walls (fall_gorge(), P4c-2b): the bank slope across the face and the rock
+## A fall's side walls (fall_gorge()): the bank slope across the face and the rock
 ## bowl at its foot (rise over run; 54 degrees, past the cliff rule's start, where the
 ## ordinary banks are 18 to 31) and how far out the cut may reach there (the fade before it
 ## is still BANK_FADE_M). An ankle stream falling 3.5 m down a 35 degree hill then cuts
@@ -137,26 +132,6 @@ const EDGE_MARGIN_M := 1.0
 ## and holds at least this much water toward its tip (RiverProfile._end_depth()).
 const HEAD_PER_WIDTH := 2.2
 const HEAD_DEPTH_M := 0.14
-## A pond's beach (pond_section()): the ground's slope at the waterline, how far it runs
-## above and below it before the bank and shore slopes take over, and the rounding of the
-## underwater brink (meters of height, smooth_min()).
-const BEACH_SLOPE := 0.12
-const BEACH_UP_M := 1.0
-const BEACH_DOWN_M := 0.6
-const BEACH_BRINK_M := 0.12
-## A pond's bed deepens by this share of its depth toward the middle, over 4 m past the
-## shore's toe.
-const POND_CENTER_EXTRA := 0.25
-const POND_CENTER_RUN_M := 4.0
-## The half-width of the box mean (two passes) that rounds a pond's shoreline, and how far
-## above the level the ground outside the painted area stays at the least.
-const POND_EDGE_SMOOTH_M := 0.5
-const POND_RIM_M := 0.02
-## Under a pond's water the top-of-bank easing (blend_with_ground) fades out over this far
-## from the waterline (P4-5): a small cut there is a basin being carved again (a stroke
-## extending the pond), not the top of a bank, and eased it left the old basin's shore as a
-## ledge under the new water.
-const POND_UNDER_EASE_M := 1.2
 ## Rocks: a rock whose top stands less than this above the water is submerged; one wider
 ## than this share of the channel's width blocks it.
 const SUBMERGED_MARGIN_M := 0.05
@@ -221,25 +196,6 @@ static func head_width(s: float, half_width: float, depth: float) -> float:
 static func head_shape(s: float, length: float) -> float:
 	var t := clampf(s / maxf(length, 1e-4), 0.0, 1.0)
 	return sqrt(t * (2.0 - t))
-
-
-## The cross-section of a pond basin at edge offset `e` (a soft beach, P4-4): like section()
-## with no narrowing, except that within BEACH_UP_M above the waterline and BEACH_DOWN_M
-## below it the ground runs at BEACH_SLOPE, so the water meets its shore over a meter or so
-## of gently shelving ground (the shader's shallows and foam draw a soft line there) instead
-## of at a crisp bank the freeboard left standing over the water. Past the underwater beach
-## the class's shore slope takes over through a rounded brink (BEACH_BRINK_M): a kink there,
-## or a steeper shore, faces away from the camera on the far side of the pond, where the
-## water shader's depth-slope foam drew it as a white line across the water.
-static func pond_section(e: float, level: float, bed: float, depth: int) -> float:
-	var line := level
-	if e >= 0.0:
-		line += BEACH_SLOPE * minf(e, BEACH_UP_M) + BANK_SLOPE[depth] * maxf(e - BEACH_UP_M, 0.0)
-	else:
-		var beach := level + BEACH_SLOPE * e
-		var shore := level - BEACH_SLOPE * BEACH_DOWN_M + SHORE_SLOPE[depth] * (e + BEACH_DOWN_M)
-		line = smooth_min(beach, shore, BEACH_BRINK_M)
-	return smooth_max(bed, line, TOE_SOFT_M)
 
 
 ## The shape of a reach step from level `upper` to `lower` at `depth` (see the header):
@@ -580,161 +536,6 @@ static func cut_noise(p: Vector2, seed_value: int, memo: Dictionary) -> float:
 	return (broad * 0.65 + fine * 0.35) * 2.0 - 1.0
 
 
-## Goal heights of the basin of pond `body` over `doc`'s sample grid (its area is the
-## pond_mask samples holding its id), from ground `start`; as river_goals(). Empty when the
-## pond has no area.
-static func pond_goals(doc: MapDocument, body: WaterBody, start: PackedFloat32Array) -> Dictionary:
-	var columns := doc.samples_x()
-	var rows := doc.samples_z()
-	var mask := doc.pond_mask
-	var empty := {"rect": Rect2i(), "goals": PackedFloat32Array()}
-	if mask.size() != doc.sample_count():
-		return empty
-	var area := Rect2i()
-	for z in rows:
-		for x in columns:
-			if mask[z * columns + x] == body.id:
-				area = MaskBrush.merge_rect(area, Rect2i(x, z, 1, 1))
-	if not area.has_area():
-		return empty
-	var step := doc.sample_step()
-	var pad := ceili(BANK_REACH_M / minf(step.x, step.y)) + 1
-	var rect := area.grow(pad).intersection(Rect2i(0, 0, columns, rows))
-	var count := rect.size.x * rect.size.y
-	var in_pond := PackedByteArray()
-	var out_pond := PackedByteArray()
-	in_pond.resize(count)
-	out_pond.resize(count)
-	for j in rect.size.y:
-		for i in rect.size.x:
-			var k := j * rect.size.x + i
-			var mine := mask[(rect.position.y + j) * columns + rect.position.x + i] == body.id
-			in_pond[k] = 1 if mine else 0
-			out_pond[k] = 0 if mine else 1
-	# Inside: distance to the nearest sample outside; outside: to the nearest sample inside.
-	# The edge lies half a step from each.
-	var to_outside: PackedFloat32Array = (
-		DistanceField.transform(out_pond, rect.size.x, rect.size.y, step).distance_sq
-	)
-	var to_inside: PackedFloat32Array = (
-		DistanceField.transform(in_pond, rect.size.x, rect.size.y, step).distance_sq
-	)
-	var half_step := 0.5 * minf(step.x, step.y)
-	var depth := body.depth_m()
-	var level := body.level_m
-	var shore := SHORE_SLOPE[body.depth]
-	var toe := depth / shore
-	# The signed distance to the edge, smoothed so the shoreline follows the painted area's
-	# outline, not the staircase of its samples.
-	var edge := PackedFloat32Array()
-	edge.resize(count)
-	for k in count:
-		var d := sqrt(to_outside[k] if in_pond[k] == 1 else to_inside[k]) - half_step
-		edge[k] = -d if in_pond[k] == 1 else d
-	var radius := maxi(1, roundi(POND_EDGE_SMOOTH_M / minf(step.x, step.y)))
-	for _pass in 2:
-		edge = _box_blur(edge, rect.size, radius)
-	var goals := PackedFloat32Array()
-	goals.resize(count)
-	goals.fill(INF)
-	for j in rect.size.y:
-		for i in rect.size.x:
-			var k := j * rect.size.x + i
-			var e := edge[k]
-			if e >= BANK_REACH_M:
-				continue
-			var center := smoothstep(toe, toe + POND_CENTER_RUN_M, -e)
-			var bed := level - depth * (1.0 + POND_CENTER_EXTRA * center)
-			var ground := start[(rect.position.y + j) * columns + rect.position.x + i]
-			var basin := pond_section(e, level, bed, body.depth)
-			var goal := blend_with_ground(basin, ground, e)
-			if e < 0.0:
-				var eased := smoothstep(-POND_UNDER_EASE_M, 0.0, e)
-				goal = lerpf(minf(basin, ground), goal, eased)
-			# Outside the painted area nothing sinks under the level: water there would end in
-			# the air (it is not the pond's).
-			if in_pond[k] == 0:
-				goal = maxf(goal, minf(ground, level + POND_RIM_M))
-			if goal < ground:
-				goals[k] = goal
-	_yield_to_rivers(doc, body, rect, in_pond, edge, start, goals)
-	return {"rect": rect, "goals": goals}
-
-
-## Raises pond `pond`'s goals `goals` (over `rect`, `in_pond` its mask there, `edge` the
-## smoothed signed distance to its edge, from ground `start`) where its banks would undermine an
-## existing river (card painter-river-profile, C7).
-## A body's level is kept from its plan and its water is only as real as the ground holding it,
-## so a pond's banks, which are only the ground eased back from its basin, yield to a river's
-## hold: outside the pond's own mask the goal stays at least the river's own cross-section
-## (its profile, RiverProfile.at(), so its bed and banks) and its crown, the level plus
-## WaterMeshBuilder.BANK_HOLD_M over the whole of the river's area (WaterGeometry.RIVER_BANK_M
-## past its edge: ground under the level there is the river's water, which a crown only 0.25 m
-## wide left as a perched film down each side of the ridge), falling past that at the pond's
-## bank slope but never standing over a rock slope (FALL_BANK_SLOPE) off the pond's waterline,
-## so the pond keeps a shore everywhere but right under the river's area (falling at the
-## pond's slope alone, the ridge around a stream's head 1.5 m from the shore stood 3 m over the
-## water as a wall 15 m long that cut the pond's shore straight). Before, a deep pond dug 1.5 m
-## from the head of a
-## stream on a tier cut the stream's bed and banks away 3.5 m deep and the stream above the
-## lip was a film nobody saw. A stroke with an end on the pond's mask (it feeds or leaves the
-## pond) yields instead: the pond owns that water. Inside the mask the pond digs as painted.
-static func _yield_to_rivers(
-	doc: MapDocument,
-	pond: WaterBody,
-	rect: Rect2i,
-	in_pond: PackedByteArray,
-	edge: PackedFloat32Array,
-	start: PackedFloat32Array,
-	goals: PackedFloat32Array
-) -> void:
-	var slope := BANK_SLOPE[pond.depth]
-	var columns := doc.samples_x()
-	for stroke: Array[WaterBody] in RiverProfile.strokes(doc.water_bodies):
-		if _ends_on(doc, stroke, pond.id):
-			continue
-		var profile := RiverProfile.for_doc(doc, stroke)
-		var top := pond.level_m
-		for level in profile.levels:
-			top = maxf(top, level)
-		var reach := WaterGeometry.RIVER_BANK_M + (top - pond.level_m) / slope
-		var field := profile.field(doc, reach)
-		var area: Rect2i = field.rect
-		var overlap := area.intersection(rect)
-		if not overlap.has_area():
-			continue
-		var distance: PackedFloat32Array = field.distance
-		var along: PackedFloat32Array = field.along
-		var half_width: PackedFloat32Array = field.half_width
-		for z in range(overlap.position.y, overlap.end.y):
-			for x in range(overlap.position.x, overlap.end.x):
-				var k := (z - rect.position.y) * rect.size.x + x - rect.position.x
-				if in_pond[k] != 0 or is_inf(goals[k]):
-					continue
-				var f := (z - area.position.y) * area.size.x + x - area.position.x
-				var hw := profile.head(along[f], half_width[f])
-				var e := distance[f] - hw
-				var line := profile.at(along[f])
-				var own := section(e, line.x, line.y, profile.depth_class, hw, line.z, line.w)
-				var crown := line.x + WaterMeshBuilder.BANK_HOLD_M
-				if e > WaterGeometry.RIVER_BANK_M:
-					# Past the river's area: its slope, under a rock slope off the pond's shore.
-					var shore := pond.level_m + POND_RIM_M + FALL_BANK_SLOPE * maxf(edge[k], 0.0)
-					crown = minf(crown - slope * (e - WaterGeometry.RIVER_BANK_M), shore)
-				var goal := maxf(goals[k], minf(own, crown))
-				goals[k] = goal if goal < start[z * columns + x] else INF
-
-
-## True when a point of `stroke`'s course ends (its first or last) lies on pond `id`'s mask.
-static func _ends_on(doc: MapDocument, stroke: Array[WaterBody], id: int) -> bool:
-	var last := Vector2(doc.samples_x() - 1, doc.samples_z() - 1)
-	for p in [stroke[0].points[0], stroke[-1].points[-1]]:
-		var at: Vector2 = doc.world_to_sample(p).round().clamp(Vector2.ZERO, last)
-		if doc.pond_mask[doc.sample_index(int(at.x), int(at.y))] == id:
-			return true
-	return false
-
-
 ## The rock policy of a carve (see docs/systems/water.md (Carving)): true when a rock
 ## row (ScatterRows layout) of an asset `height_m` tall and `footprint_m` in footprint radius
 ## (both at scale 1) stays after the carve. `level` is the water level at the rock (DRY
@@ -758,31 +559,3 @@ static func keeps_rock(
 	return true
 
 
-## A box mean of `values` (row-major, `size` cells) over (2 radius + 1)^2 cells, edges
-## replicated, as a horizontal then a vertical running sum.
-static func _box_blur(
-	values: PackedFloat32Array, size: Vector2i, radius: int
-) -> PackedFloat32Array:
-	var rows := PackedFloat32Array()
-	rows.resize(values.size())
-	var window := float(2 * radius + 1)
-	for j in size.y:
-		var base := j * size.x
-		var sum := 0.0
-		for d in range(-radius, radius + 1):
-			sum += values[base + clampi(d, 0, size.x - 1)]
-		for i in size.x:
-			rows[base + i] = sum / window
-			sum += values[base + mini(i + radius + 1, size.x - 1)]
-			sum -= values[base + maxi(i - radius, 0)]
-	var out := PackedFloat32Array()
-	out.resize(values.size())
-	for i in size.x:
-		var sum := 0.0
-		for d in range(-radius, radius + 1):
-			sum += rows[clampi(d, 0, size.y - 1) * size.x + i]
-		for j in size.y:
-			out[j * size.x + i] = sum / window
-			sum += rows[mini(j + radius + 1, size.y - 1) * size.x + i]
-			sum -= rows[maxi(j - radius, 0) * size.x + i]
-	return out

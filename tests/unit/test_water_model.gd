@@ -266,21 +266,3 @@ func test_reaches_split_a_sloped_centerline() -> void:
 		"a cliff step is its own two-point reach"
 	)
 	assert_eq(WaterGeometry.reach_ranges(PackedFloat32Array([1.0]), 0.5).size(), 0)
-
-
-func test_pond_rim_level() -> void:
-	var doc := MapDocument.create_flat(Vector2i(20, 20), "", "", 0)
-	_add_pond(doc, 9, LEVEL)
-	var heights := doc.heights.duplicate()
-	for i in heights.size():
-		heights[i] = 1.0
-	heights[doc.sample_index(20, 100)] = 0.4
-	heights[doc.sample_index(30, 100)] = -3.0
-	doc.heights = heights
-	assert_almost_eq(
-		WaterGeometry.pond_rim_level(doc, 9),
-		0.4 - WaterGeometry.FREEBOARD_M,
-		1e-6,
-		"the lowest rim sample; the deeper interior one does not count"
-	)
-	assert_true(is_nan(WaterGeometry.pond_rim_level(doc, 8)), "no area")

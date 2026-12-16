@@ -223,8 +223,7 @@ overlaps once), over a dirty rect inside the rect grown by one sample, clearing 
 runs natively (`water_foot_seams`; the GDScript is the twin): 0.06 ms a build and 0.03 ms an update
 on the verdict map (76 samples cleared), where the first pass, an 8-neighbor call per sample, took
 8.8 and 2.7 ms. Its oracle is that first definition (`water_corpus_cases.seam_rule`):
-`test_water_corpus` asserts every corpus map clears exactly its samples, and
-`test_water_field_native` a random grid of both signs, native, GDScript and the rule, over the
+`test_water_field_native` checks it on a random grid of both signs, native, GDScript and the rule, over the
 whole grid and three rects.
 
 The shader's foot rules, all smooth functions of it (no rule ends on a line): the lower face's white
@@ -422,22 +421,19 @@ The events above are what a stroke can leave behind; conditioning removes the on
 hints. Parts, all pure: `WaterCourseFit` (Douglas-Peucker, loop trim, penalized least squares,
 displacement capped at 0.5 half-widths after thinning, width slope limit), `WaterConditioner`
 (`fit_levels`: lattice 0.05 m, cummin so water is only lowered, dead band 0.25 m swept from the
-outlet upstream, min reach 2 m, falls kept; `solve_tree` for the river and pond tree, ponds pinned),
-`WaterPorts` (`end_decision`, `graph`, `audit`, the dig-aware `refit_stroke`), `WaterRefit`
-(`refit`: reverse climbing runs, solve, re-carve), `WaterHints` (the records and their text).
+outlet upstream, min reach 2 m, falls kept; `climbs`, the painted field's climb test),
+`WaterPorts` (`end_decision`, `snap_reach`), `WaterHints` (the records and their text). The terrain
+core's river add calls `WaterPorts.end_decision` and `WaterHints` (through TerraWaterTools); the
+document planner `WaterEdit.plan_river` runs the rest, for the rivers tests and probes build.
 Parameters: dead band 0.25 m is the knee of the sweep (0.10: 24 reaches, 0.76 m largest lowering;
 0.25: 21, 0.86 m; 0.50: 20, 1.21 m on the canonical map). Measured on the canonical fixture by the
 spike: rises 9 to 0, film runs 3 to 0, falls 8 to 5, field_rise 4.53 to 0.09 m, wet cells 5019 to
 4087; plan_river 8.95 to 10.47 ms (the end join plans a second time when an end joins), tree solve
 0.65 ms. Rules to keep: condition BEFORE the carve (a doc-level solve on a carved map raised perched
-edges 33 to 45, so `refit` carves again); conditioning runs once on the authoring peer and the
-bodies are stored; a plan that would cut a gorge is never forced: it is kept as drawn and said
+edges 33 to 45); a plan that would cut a gorge is never forced: it is kept as drawn and said
 (`blocked_cut`, `over_hill`, `perched_head`) when as drawn it only descends, and cut to its
-descending part when it climbs (next section). Known limits: a re-drawn stroke's levels barely
-stabilize (spread 0.37 to 0.35 m, only the reach count settles); the dig refit trades film for
-drained stretch; `refit` has no cut limit (next section).
-Tests: `test_water_conditioner.gd` (the units, the fuzzer, the tables), `test_water_condition_
-pipeline.gd` (plan_river on and off, the report, hints, `refit_document`, water does not climb).
+descending part when it climbs (next section). Known limit: a re-drawn stroke's levels barely
+stabilize (spread 0.37 to 0.35 m, only the reach count settles).
 
 ## A river cuts through a rise (card painter-water-cut, look-pending)
 
@@ -513,12 +509,8 @@ parts. Switch `WaterEdit.cut_through` (true in every build; false brings back th
   rebuild (`walls_main_build_final.png`) had no head fall in main's plan either: the walls there are
   drawn with the pointer, and whether the head falls depends on where the drawn walls end.
 - **No hint.** The owner (2026-11-22): "The hint is unwanted". A cut is not said: the `cut_through`
-  hint is removed from `WaterHints`, `plan_river` and `WaterRefit.refit`; `report.cut` and
-  `report.rise_cut` still record it, and `refit`'s `cut` still counts the strokes. Every other river
-  hint is said at the release (a Water press's river says `TerraWaterTools.last_hints`).
-- **Re-fit.** `WaterRefit.refit` no longer reverses a run of climbing reaches: the tree solve lowers
-  them onto the water above (the running minimum) and the re-carve cuts the rise; `reversed` is
-  always 0, `cut` counts the strokes (not said).
+  has no hint in `WaterHints` or `plan_river`; `report.cut` and `report.rise_cut` record it. Every
+  other river hint is said at the release (a Water press's river says `TerraWaterTools.last_hints`).
 - **The pointer.** The pointer's ray meets the TOP of a rise, short of where it meets the ground the
   cut leaves (by the rise times the ray's slant: 2.5 m per meter in the authoring view), so the
   river as carved would leave the line on the screen at every wall. `WaterBrush.through_rises`
@@ -541,7 +533,7 @@ The rule: along a stored stroke, in its flow direction, no reach stands over the
 upstream of it. Whatever the author draws becomes a river that descends, a pool, a fall or an honest
 end, never water standing up a rise. Since card painter-water-cut a line that would climb is CUT
 THROUGH the rise (section above); the split described below is what `WaterEdit.cut_through = false`
-with `stop_at_rise = true` still does, and `refit` no longer reverses.
+with `stop_at_rise = true` does.
 
 Where the climb came from (measured 2026-11-21). The only leak was a BLOCKED plan: the running
 minimum asks the carve to cut a ridge down to the pool before it, `condition_ranges` refuses a cut
@@ -566,30 +558,10 @@ What a blocked plan becomes now (`WaterEdit._descending`, switch `WaterEdit.stop
   lines that each run downhill. The author's ground is never cut for any of it. The hint
   `stopped_at_rise` says the line was split (`report.stopped`, `kept_m`, `drawn_m`).
 
-`plan_river` returns one chain, so a caller that wants the whole gesture plans each part of
-`report.rest` in turn on the document as it stands with the parts before it carved, at most
-`WaterEdit.MAX_PIECES` (8), a part's own rest queued behind. A part that ends in the pool of a
-part before it takes that pool's level (it ends in the tapered tail, where the carved ground is
-the pool's surface, and would stand 0.15 m under it). A part the plan refuses (too short to hold
-water) is dropped, and so is a part whose own plan would cut more than `WaterEdit.REST_CUT_M`
-(0.5 m, one reach's span) into the drawn ground: planned alone, a part over a 1.6 m wall levels
-the crest to its pool with a cut just under the 1.5 m limit that blocked the whole line
-(measured on the test walls: 2.72 m of ground removed against 1.44 m for the longest part
-alone), which is the gorge the rule exists to refuse. `test_a_line_split_at_its_rises_lists_its_other_parts`
-covers the listing. A Water press does not run this planner. Not done: a part that reaches the
-map edge gets no skirt course of its own (only the first part's ends are attached,
-`RiverExits.attach`), and `WaterRefit.refit` still reverses and cuts (it should use
-`monotone_parts` too).
+`plan_river` returns one chain and lists the other parts in `report.rest`; nothing plans them in
+turn. A Water press does not run this planner.
 
-Stored documents are drawn as stored: the field reports each climb as a `climb` event and a re-fit
-removes it. Two structures were compared on the stored verdict map before the plan rule was
-chosen (`cmp_structures.png` in the evidence folder): today's `refit` (climbing runs reversed,
-then the tree solve and the re-carve) leaves no climb but CUTS THE WALLS: the solve lowers the
-reversed reaches to the pool and the carve follows, a gorge of 1.3 m the plan itself refuses, with
-pale film slabs beside it; dropping the climbing reaches (a dry sill, a head at the crest) keeps
-the falls but the kept tail 0.2 m over its pool and the untapered head at the crest still step
-along the samples. Open: `refit` should apply the plan's rule (drop what climbs, never cut past
-`CUT_LIMIT_M`) instead of reversing and cutting.
+Stored documents are drawn as stored: the field reports each climb as a `climb` event.
 
 Evidence: `D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/painter_final116_water_climb/`.
 

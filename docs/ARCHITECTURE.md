@@ -1416,9 +1416,9 @@ What a river or pond does to the ground, the plants and the rocks. The Water too
 pond mask and the heights. `AuthoringEditor.water` (`WaterEditor`,
 `scenes/states/authoring/water_editor.gd`) lands that water (the wet dressing and owners on a
 worker, then the surface, the ground's layers, the wet rocks and the regrowth). `WaterEdit`
-(`utils/water_edit.gd`) is the pure document planner (reaches, confluences) that starting
-landforms use, `WaterCarve` (`utils/water_carve.gd`) the ground goals (cross-section, reach steps
-and riffles, basins, beaches, the fall profile), and `WaterDressing` (`utils/water_dressing.gd`)
+(`utils/water_edit.gd`) holds the model snapshots and the pure document river planner (reaches,
+confluences) that tests and probes build rivers with, `WaterCarve` (`utils/water_carve.gd`) the
+river ground goals (cross-section, reach steps and riffles, the fall profile), and `WaterDressing` (`utils/water_dressing.gd`)
 the wet dressing the ground shader draws and the scatter reads. See
 [docs/systems/water.md](systems/water.md) (Authoring) and, for the fall carve,
 [docs/systems/waterfalls.md](systems/waterfalls.md).

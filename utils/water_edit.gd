@@ -1,10 +1,13 @@
 class_name WaterEdit
 extends RefCounted
 
-## Edits of a MapDocument's water model (water_bodies, pond_mask) for the carve and the
-## Water tool, pure: a river stroke split into flat reaches, pond areas painted and erased on
-## the sample grid, rivers cut where water is erased, and whole-model snapshots for history.
-## The ground the water carves is WaterCarve's. Summary: docs/systems/water.md (Carving).
+## Helpers over a MapDocument's water model (water_bodies), pure: whole-model snapshots for
+## history (model_of, model_bytes), the line resampling the terrain core's river add and the
+## landforms use (resample, RESAMPLE_M), the rivers' bounds, and the by-path script constants
+## (*_PATH) of the parts the start-up graph leaves out. plan_river() is the document river
+## planner: the terrain core plans and carves the water a player draws, and plan_river builds the
+## rivers the tests and probes draw on a document without a terrain section (WaterCarve.river_goals
+## carves them). Summary: docs/systems/water.md.
 ##
 ## Rivers. A stroke's line is resampled every RESAMPLE_M (a drawn line arrives with a point
 ## per frame; the reaches, the erase and the flow bake cost per point, and the course is
@@ -16,16 +19,7 @@ extends RefCounted
 ## along it drops steeply the plan inserts a lip per fall (a forced reach boundary) and a
 ## widened plunge-pool point below it, and splits any other segment dropping more than
 ## REACH_DROP_M so no step that is not a fall reaches WaterFalls.FALL_MIN_DROP_M. A stroke
-## with no drop run and no such segment plans exactly as before.
-##
-## Erasing (P4-4). A river the eraser touches goes whole: every reach of its stroke (the
-## reaches joined end to end, river_chain()), never a piece of one. A hole cut mid-reach left
-## two ends draining into a dry channel (P4-3), and so did one reach of a stroke erased on its
-## own (the reach above spilled over its crest into the dry riffle); so do the streams that
-## flow into it (their end in its water), which would spill into its dry channel. A pond loses
-## the samples under the eraser, is dropped once it has none, and otherwise settles to the
-## lowest ground on its new rim (erased_bodies()), so its water never stands against the
-## erased part of its basin.
+## with no drop run and no such segment plans as a plain split.
 
 ## Spacing of a river's control points (meters).
 const RESAMPLE_M := 2.0
@@ -40,17 +34,9 @@ const COURSE_FIT_PATH := "res://utils/water_course_fit.gd"
 const CONDITIONER_PATH := "res://utils/water_conditioner.gd"
 const PORTS_PATH := "res://utils/water_ports.gd"
 const HINTS_PATH := "res://utils/water_hints.gd"
-const REFIT_PATH := "res://utils/water_refit.gd"
-const POND_FIT_PATH := "res://utils/water_pond_fit.gd"
 const COMPRESSION := FileAccess.COMPRESSION_ZSTD
 ## How many times a stroke that climbs is cut to its longest descending part (_descending()).
 const MAX_DESCENT_TRIES := 4
-## The most parts of one gesture over rises that are planned after its first (`report.rest`).
-const MAX_PIECES := 8
-## With stop_at_rise (the line split at its rises): the deepest cut into the drawn ground a part
-## of `report.rest` may ask of the carve and still land (WaterEditor._compute_rest), what one flat
-## reach spans. A line that is cut through its rises (cut_through, the rule) has no such parts.
-const REST_CUT_M := WaterGeometry.REACH_DROP_M
 ## A rise deeper than this cut through by a stroke sets `report.cut`: where the carve's banks
 ## become a cut's (WaterCarve.CUT_FROM_M).
 const CUT_SAID_M := WaterCarve.CUT_FROM_M
@@ -97,18 +83,6 @@ static func model_of(doc: MapDocument) -> Dictionary:
 	var mask := doc.pond_mask
 	var packed := mask.compress(COMPRESSION) if not mask.is_empty() else PackedByteArray()
 	return {"bodies": bodies, "pond_mask": packed, "pond_size": mask.size()}
-
-
-## Puts a model_of() copy into `doc` (new arrays, never the stored ones, so history is not
-## aliased).
-static func apply_model(doc: MapDocument, model: Dictionary) -> void:
-	var bodies: Array[WaterBody] = []
-	for body: WaterBody in model.get("bodies", []):
-		bodies.append(body.copy())
-	doc.water_bodies = bodies
-	var size: int = model.get("pond_size", 0)
-	var packed: PackedByteArray = model.get("pond_mask", PackedByteArray())
-	doc.pond_mask = packed.decompress(size, COMPRESSION) if size > 0 else PackedByteArray()
 
 
 ## Bytes a model_of() copy holds (for the history budget): the compressed mask and the
@@ -351,8 +325,8 @@ static func _kept_as_drawn(
 ## The rest of the gesture is not lost: `report.rest` lists the line's other parts between its
 ## troughs and crests (WaterConditioner.monotone_parts) as [points, half_widths] lines that each
 ## run downhill, a climbing part turned round so it runs down from its crest. plan_river() returns
-## one stroke, so a caller that wants the rest plans each of them on the document as it stands once
-## the parts before it are carved (at most MAX_PIECES).
+## one stroke; a caller that wants the rest plans each of them on the document as it stands once
+## the parts before it are carved.
 static func _descending(
 	doc: MapDocument,
 	points: PackedVector2Array,
@@ -638,22 +612,6 @@ static func _meet_crossed_water(
 	return out
 
 
-## What re-fitting `doc`'s stored water would do (WaterRefit.refit(): strokes that climb
-## downstream reversed, the river and pond tree solved, the strokes carved again), as a result
-## dictionary; the document is untouched. apply_refit() puts it in. Documents load as drawn: only
-## this call (the editor's "re-fit water", a render job) conditions water that is already stored.
-static func refit_document(doc: MapDocument) -> Dictionary:
-	return load(REFIT_PATH).refit(doc)
-
-
-## Puts a refit_document() result into `doc`: the new bodies and the re-carved ground.
-static func apply_refit(doc: MapDocument, result: Dictionary) -> void:
-	var bodies: Array[WaterBody] = []
-	bodies.assign(result.bodies)
-	doc.water_bodies = bodies
-	doc.heights = result.heights
-
-
 ## The ground a river plan reads along `points` of `doc`: WaterGeometry.ground_along(), except
 ## that under existing water the line reads that water's level plus the freeboard (a
 ## confluence: the reach that meets it is at its level or below, never down on its bed, see
@@ -666,15 +624,6 @@ static func water_ground(
 		var level := WaterGeometry.level_at(doc, points[i], -1, courses)
 		if level != WaterGeometry.DRY and ground[i] < level:
 			ground[i] = level + WaterGeometry.FREEBOARD_M
-	return ground
-
-
-## water_ground() at one map point `p`.
-static func water_ground_at(doc: MapDocument, p: Vector2, courses: Dictionary = {}) -> float:
-	var ground := WaterGeometry.ground_at(doc, p)
-	var level := WaterGeometry.level_at(doc, p, -1, courses)
-	if level != WaterGeometry.DRY and ground < level:
-		return level + WaterGeometry.FREEBOARD_M
 	return ground
 
 
@@ -776,209 +725,6 @@ static func with_bodies(doc: MapDocument, added: Array[WaterBody]) -> Array[Wate
 	bodies.assign(doc.water_bodies)
 	bodies.append_array(added)
 	return bodies
-
-
-## The id a new pond painted from map point `at` gets: the pond already under it (so a
-## stroke from inside a pond extends it), else a new id; -1 when there is no room.
-static func pond_id_at(doc: MapDocument, at: Vector2) -> int:
-	if doc.pond_mask.size() == doc.sample_count():
-		var s := doc.world_to_sample(at).round()
-		var x := clampi(int(s.x), 0, doc.samples_x() - 1)
-		var z := clampi(int(s.y), 0, doc.samples_z() - 1)
-		var id := doc.pond_mask[doc.sample_index(x, z)]
-		if id != 0 and doc.water_body(id) != null:
-			return id
-	return doc.next_water_id()
-
-
-## Writes `value` into `mask` (a pond mask of `doc`'s grid) for every sample within `radius`
-## of the segment `from`-`to` (map XZ) whose byte is in `over` (bytes that may be replaced),
-## marking each byte it replaced in `replaced` (byte -> true). Returns the rectangle of
-## samples changed.
-static func stamp(
-	doc: MapDocument,
-	mask: PackedByteArray,
-	from: Vector2,
-	to: Vector2,
-	radius: float,
-	value: int,
-	over: PackedByteArray,
-	replaced: Dictionary = {}
-) -> Rect2i:
-	var rect := MaskBrush.capsule_rect(doc, from, to, radius)
-	var changed := Rect2i()
-	if not rect.has_area() or mask.size() != doc.sample_count():
-		return changed
-	var replace := {}
-	for b in over:
-		replace[b] = true
-	var width := doc.samples_x()
-	var step := doc.sample_step()
-	var origin := -doc.extent_m() * 0.5
-	var segment := to - from
-	var length_sq := segment.length_squared()
-	var radius_sq := radius * radius
-	for z in range(rect.position.y, rect.end.y):
-		for x in range(rect.position.x, rect.end.x):
-			var p := Vector2(origin.x + x * step.x, origin.y + z * step.y) - from
-			var t := clampf(p.dot(segment) / length_sq, 0.0, 1.0) if length_sq > 0.0 else 0.0
-			if (p - segment * t).length_squared() >= radius_sq:
-				continue
-			var i := z * width + x
-			if mask[i] == value or not replace.has(mask[i]):
-				continue
-			replaced[mask[i]] = true
-			mask[i] = value
-			changed = MaskBrush.merge_rect(changed, Rect2i(x, z, 1, 1))
-	return changed
-
-
-## Marks in `touched` (body id -> true) every river reach of `doc` whose water the eraser
-## capsule from `from` to `to` (map XZ) of `radius` reaches (its course, river_course(), comes
-## within `radius` plus the half-width there), with the whole river it belongs to
-## (river_chain()) and the rivers ending in it (_touch_tributaries()). Returns true when a
-## reach was newly marked.
-static func touch_rivers(
-	doc: MapDocument, touched: Dictionary, from: Vector2, to: Vector2, radius: float
-) -> bool:
-	var any := false
-	for body in doc.water_bodies:
-		if not body.is_river() or touched.has(body.id):
-			continue
-		var course := WaterGeometry.river_course(body)
-		var line: PackedVector2Array = course[0]
-		var widths: PackedFloat32Array = course[1]
-		for s in line.size() - 1:
-			var hit := segment_distance(from, to, line[s], line[s + 1])
-			if hit.x <= radius + lerpf(widths[s], widths[s + 1], hit.y):
-				for id in river_chain(doc.water_bodies, body.id):
-					touched[id] = true
-				any = true
-				break
-	if any:
-		_touch_tributaries(doc, touched)
-	return any
-
-
-## Adds to `touched` every river (whole, river_chain()) with an end in the water of a
-## touched one: a stream that flowed into an erased river would end spilling into its dry
-## channel.
-static func _touch_tributaries(doc: MapDocument, touched: Dictionary) -> void:
-	var grew := true
-	while grew:
-		grew = false
-		for body in doc.water_bodies:
-			if not body.is_river() or touched.has(body.id) or body.points.size() < 2:
-				continue
-			for end in [body.points[0], body.points[-1]]:
-				if _in_touched(doc, touched, end):
-					for id in river_chain(doc.water_bodies, body.id):
-						touched[id] = true
-					grew = true
-					break
-
-
-## True when map point `p` lies in the area of a river in `touched` (its half-width plus the
-## bank of its course).
-static func _in_touched(doc: MapDocument, touched: Dictionary, p: Vector2) -> bool:
-	for body in doc.water_bodies:
-		if not touched.has(body.id):
-			continue
-		var course := WaterGeometry.river_course(body)
-		var near := WaterGeometry.nearest_on_polyline(course[0], p)
-		if near.y < 0:
-			continue
-		var half := WaterGeometry.width_at(course[1], int(near.y), near.z)
-		if near.x <= half + WaterGeometry.RIVER_BANK_M:
-			return true
-	return false
-
-
-## The ids of the river `id` and every reach joined to it end to end (the reaches of one
-## stroke share their boundary points, WaterGeometry.flush_ends), upstream and downstream.
-static func river_chain(bodies: Array[WaterBody], id: int) -> PackedInt32Array:
-	var chain := PackedInt32Array([id])
-	var grew := true
-	while grew:
-		grew = false
-		for body in bodies:
-			if not body.is_river() or body.points.size() < 2 or chain.has(body.id):
-				continue
-			for other in bodies:
-				if not chain.has(other.id) or not other.is_river() or other.points.size() < 2:
-					continue
-				var joined := (
-					(
-						other.points[-1].distance_squared_to(body.points[0])
-						< WaterGeometry.JOIN_EPSILON_SQ
-					)
-					or (
-						other.points[0].distance_squared_to(body.points[-1])
-						< WaterGeometry.JOIN_EPSILON_SQ
-					)
-				)
-				if joined:
-					chain.append(body.id)
-					grew = true
-					break
-	return chain
-
-
-## The shortest distance between segments a0-a1 and b0-b1 and where it falls on b0-b1:
-## Vector2(distance, t along b 0..1).
-static func segment_distance(a0: Vector2, a1: Vector2, b0: Vector2, b1: Vector2) -> Vector2:
-	var best := Vector2(INF, 0.0)
-	# Each end against the other segment; crossing segments meet at distance 0.
-	for k in 4:
-		var p: Vector2 = [a0, a1, b0, b1][k]
-		var on_b := k < 2
-		var s0 := b0 if on_b else a0
-		var s1 := b1 if on_b else a1
-		var d := s1 - s0
-		var t := (
-			clampf((p - s0).dot(d) / d.length_squared(), 0.0, 1.0) if d != Vector2.ZERO else 0.0
-		)
-		var dist := p.distance_to(s0 + d * t)
-		if dist < best.x:
-			# On b: where a's end projects; b's own ends are at 0 and 1.
-			best = Vector2(dist, t if on_b else float(k - 2))
-	var hit: Variant = Geometry2D.segment_intersects_segment(a0, a1, b0, b1)
-	if hit is Vector2:
-		var db := b1 - b0
-		var along := clampf(((hit as Vector2) - b0).dot(db) / db.length_squared(), 0.0, 1.0)
-		best = Vector2(0.0, along if db != Vector2.ZERO else 0.0)
-	return best
-
-
-## `doc`'s bodies after an erase (see the header): without the river reaches in `touched`
-## (body id -> true), and with the ponds that still hold a sample of `doc.pond_mask`; a
-## pond in `shrunk` (id -> true: the eraser took some of its samples) settles to the level of
-## its new rim (WaterGeometry.pond_rim_level on `doc`'s heights, a copy of the body). A new
-## array.
-static func erased_bodies(
-	doc: MapDocument, touched: Dictionary, shrunk: Dictionary = {}
-) -> Array[WaterBody]:
-	var out: Array[WaterBody] = []
-	var present := PackedInt32Array()
-	present.resize(WaterBody.MAX_ID + 1)
-	for id in doc.pond_mask:
-		present[id] += 1
-	for body in doc.water_bodies:
-		if body.is_river():
-			if not touched.has(body.id):
-				out.append(body)
-			continue
-		if present[body.id] == 0:
-			continue
-		if shrunk.has(body.id):
-			var level := WaterGeometry.pond_rim_level(doc, body.id)
-			if not is_nan(level):
-				var settled := body.copy()
-				settled.level_m = minf(level, body.level_m)
-				out.append(settled)
-				continue
-		out.append(body)
-	return out
 
 
 ## The map XZ bounds of every river of `bodies` grown by its widest half-width plus the
