@@ -295,7 +295,7 @@ func get_skirt_material() -> ShaderMaterial:
 
 
 ## The inner ring's material (the skirt's second surface and the river channel patch), or null.
-## It follows the skirt's material uniform for uniform (sync_skirt_ring()).
+## It follows the skirt's material uniform for uniform (sync_skirt_ring()). Read by tests.
 func get_skirt_ring_material() -> ShaderMaterial:
 	return _skirt_ring_material
 
@@ -676,7 +676,7 @@ func replan_ground_layers() -> bool:
 	return true
 
 
-## The broad edge's tint map (see GroundBroadTint.broad_image). Do not modify.
+## The broad edge's tint map (see GroundBroadTint.broad_image). Do not modify. Read by tests.
 func get_broad_texture() -> ImageTexture:
 	return _layers.broad_texture
 
@@ -693,7 +693,7 @@ func get_chunk(cell: Vector2i) -> MeshInstance3D:
 	return _chunks.get(cell, null)
 
 
-## The collision's tile bodies (TerrainCollision), empty before build().
+## The collision's tile bodies (TerrainCollision), empty before build(). Read by tests.
 func get_collision_bodies() -> Array[StaticBody3D]:
 	return _collision.bodies() if _collision != null else [] as Array[StaticBody3D]
 

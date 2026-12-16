@@ -355,18 +355,19 @@ func get_structure_node(structure_id: int) -> Node3D:
 
 
 ## The final layout of structure `structure_id`'s build (ProcgenBuildingLayout: volumes, openings
-## with slot provenance), or null.
+## with slot provenance), or null. Read by tests.
 func layout_of(structure_id: int) -> ProcgenBuildingLayout:
 	return (_details.get(structure_id, {}) as Dictionary).get("layout") as ProcgenBuildingLayout
 
 
 ## The openings (doors and windows as oriented boxes) of structure `structure_id`'s build.
+## Read by tests.
 func openings_of(structure_id: int) -> Array:
 	return (_details.get(structure_id, {}) as Dictionary).get("openings", [])
 
 
 ## The provenance path (node id, then slot path) that made triangle `triangle` of the surface
-## `surface` of structure `structure_id`'s mesh `mesh_name`, or "".
+## `surface` of structure `structure_id`'s mesh `mesh_name`, or "". Read by tests.
 func provenance_at(structure_id: int, mesh_name: String, triangle: int) -> String:
 	var node := get_structure_node(structure_id)
 	# A windmill's turning meshes sit under its Mill and Wheel pivots (names "cap_...",
