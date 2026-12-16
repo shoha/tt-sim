@@ -127,8 +127,10 @@ static func is_large(entry: Dictionary) -> bool:
 ## The hint bar's keys while `tool_id` (a brush or a preset) is out: its gestures, then in the
 ## same three slots for every brush its size key (SIZE_KEY; Drop bridge has no size), Undo,
 ## and Esc naming what it puts away (at most five, so with Help beside them the row keeps one
-## line at 720p with the drawer open). A preset's first key already names it ("Click Topple
-## trees"), so its Esc says only "Put away" and its keys stay short;
+## line at 720p with the drawer open). Each caption is one or two plain words, what the gesture
+## makes ("River", "Wall"), never an instruction phrase; the Esc chip alone names the brush, since
+## the drawer is aside while it is out. A preset's first key already names it ("Click Topple
+## trees"), so its Esc says only "Put away";
 ## `sculpt_tile` names the Sculpt drag, `shape` the shape of a brush with two (Water's
 ## WaterBrush.Shape, Fire's FireBrush.Shape, Start a fire's IgniteMode.Shape; -1: its
 ## default): its drag, and Tab naming the
@@ -157,40 +159,40 @@ static func hints_for(
 			rows = [["Left-drag", "Lay surface"], ["Ctrl+left-drag", "Erase paint"]]
 		FireTool.ID:
 			if shape == FireBrush.Shape.LINE:
-				rows = [["Left-drag", "Draw a line of fire"], [tab, "Area"]]
+				rows = [["Left-drag", "Fire line"], [tab, "Area"]]
 			else:
 				rows = [["Left-drag", "Lay fire"], [tab, "Line"]]
-			# The line tool's keys read alike for Fire and Water: the drag says
-			# "Draw a ..." as its Line tile's tooltip begins, and the size key is Width.
+			# The line tools' keys read alike for Fire and Water: the drag names the line, and the
+			# size key is Width.
 			size = "Width"
 		WaterTool.ID:
 			if shape == WaterBrush.Shape.POND:
 				rows = [["Left-drag", "Paint pond"], [tab, "River"]]
 			else:
-				rows = [["Left-drag", "Draw a river"], [tab, "Pond"]]
+				rows = [["Left-drag", "River"], [tab, "Pond"]]
 			size = "Width"
 		BridgeTool.ID:
-			rows = [["Left-drag", "Lay a crossing"], ["Ctrl+click", "Remove one"]]
+			rows = [["Left-drag", "Crossing"], ["Ctrl+click", "Remove"]]
 			size = "Width"
 		WallTool.ID:
-			rows = [["Left-drag", "Lay a wall"], ["Ctrl+click", "Remove one"]]
+			rows = [["Left-drag", "Wall"], ["Ctrl+click", "Remove"]]
 			size = "Height"
 		StructureTool.ID:
-			rows = [["Left-drag", "Put a building down"], ["Q / E", "Turn it"]]
+			rows = [["Left-drag", "Building"], ["Q / E", "Turn"]]
 		EventPresets.COLLAPSE:
 			rows = [["Click", EventPresets.DROP_LABEL]]
 			size = ""
 		EventPresets.TOPPLE:
-			rows = [["Click", EventPresets.TOPPLE_LABEL], ["Drag", "Wider stand"]]
+			rows = [["Click", EventPresets.TOPPLE_LABEL], ["Drag", "Widen"]]
 		EventPresets.IGNITE:
 			# Tab in the second slot as the line tools have it; the Path's keys read as Fire's
-			# Line's (the drag "Draw a ...", the size key Width), and the Circle gives its size
+			# Line's (the drag names the line, the size key Width), and the Circle gives its size
 			# key's slot to Tab (its drag widens the ring; five keys at most).
 			if shape == IgniteMode.Shape.PATH:
-				rows = [["Left-drag", "Draw a fire path"], [tab, "Circle"]]
+				rows = [["Left-drag", "Fire path"], [tab, "Circle"]]
 				size = "Width"
 			else:
-				rows = [["Click", EventPresets.IGNITE_LABEL], [tab, "Path"], ["Drag", "Wider fire"]]
+				rows = [["Click", EventPresets.IGNITE_LABEL], [tab, "Path"], ["Drag", "Widen"]]
 				size = ""
 	var tool := ToolRegistry.find(tool_id)
 	var put_away_label := "Put away " + tool.label if tool != null else "Put away"

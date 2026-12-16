@@ -330,6 +330,18 @@ func _define_pebble_panels() -> void:
 			)
 		}
 	)
+	# The input hint bar's backdrop, with 8 px of air above and below its key caps. Over the board
+	# (glass) it is a pebble: the pebble's raised parchment, its rim and contact shadow, and its
+	# radius, which on the one-line bar (39 px tall, the pebble's 40) rounds its ends to a pill, so
+	# the row reads as a second tier of the HUD it rests on. On the sheet it is a raised slab with a
+	# pencil edge.
+	var hint_backdrop := box(
+		c(ThemeColors.SURFACE_RAISED), PEBBLE_RADIUS, SPACE_3, SPACE_2, inherit(rim(), contact())
+	)
+	if not on_glass:
+		var pencil := edge(1, c(ThemeColors.EDGE))
+		hint_backdrop = box(c(ThemeColors.SURFACE_RAISED), RADIUS_CHIP, SPACE_3, SPACE_2, pencil)
+	define_variant_style("HintBackdrop", "PanelContainer", {panel = hint_backdrop})
 	# A setting's card: the inset well, 24 px in from each side, no rim (it does not press).
 	define_variant_style(
 		"SettingCard",

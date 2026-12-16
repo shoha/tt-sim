@@ -20,6 +20,9 @@ const CANVASES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1371, 771), Ve
 ## Longer than any entrance or slide.
 const SETTLE_S := 3.0
 const SLACK_PX := 0.5
+## How much wider than the bottom pebble group the play row may come out at 100% (canvas px): the
+## five-chip table row measures about 525 against the group's 513.
+const PEBBLE_GROUP_SLACK_PX := 48.0
 
 var _host: SubViewport
 var _scene: Node
@@ -192,6 +195,27 @@ func test_the_row_rests_above_the_pebbles_on_every_canvas() -> void:
 			_hints.free()
 
 
+## The row reads as a second tier of the HUD it rests on: at 100% (the 1920x1080 canvas) it is
+## about as wide as the bottom pebble group, and at 150% (the 1280x720 canvas) it stays on one
+## line and clear of the Leave pebble's column, for the table row and the street row.
+func test_the_row_is_as_wide_as_the_pebble_group() -> void:
+	for street in [false, true]:
+		var what := "street" if street else "table"
+		await _stage(CANVASES[0], street)
+		var bar := _drawn_rect(_backdrop())
+		var group := (_hud().tokens_pebble.get_parent() as Control).get_global_rect()
+		assert_lte(bar.size.x, group.size.x + PEBBLE_GROUP_SLACK_PX, "%s at 100%%: %s" % [what, bar])
+		_play.free()
+		_hints.free()
+		await _stage(CANVASES[2], street)
+		bar = _drawn_rect(_backdrop())
+		var leave := _hud().leave_pebble.get_global_rect()
+		assert_eq(_lines(), 1, "%s at 150%%: one line" % what)
+		assert_lt(bar.end.x, leave.position.x, "%s at 150%%: clear of Leave's column" % what)
+		_play.free()
+		_hints.free()
+
+
 ## The browser is a panel centered on the board: where it stands clear of the bar's band the bar
 ## keeps its place above the pebbles; where it reaches down into the band the bar steps out.
 func test_the_token_browser_leaves_the_row_or_steps_it_out() -> void:
@@ -250,6 +274,26 @@ func test_a_tool_row_rests_above_the_pebbles() -> void:
 		assert_eq(_lines(), 1, "%s: the measure row on one line" % canvas)
 		_play.free()
 		_hints.free()
+
+
+## The measure tool's chips say one or two plain words each, and a bare click that places a point
+## has no chip; Done ends every mode's row.
+func test_the_measure_row_is_plain_words() -> void:
+	var line := MeasureTool.hints_for(MeasureTool.Mode.LINE, MeasureTool.State.PLACING_START)
+	var words := line.map(func(hint: Dictionary) -> String: return hint["action"])
+	assert_eq(words, ["Snap", "Undo", "Sphere", "Done"])
+	var center := MeasureTool.hints_for(
+		MeasureTool.Mode.SPHERE, MeasureTool.State.PLACING_VOLUME_CENTER
+	)
+	words = center.map(func(hint: Dictionary) -> String: return hint["action"])
+	assert_eq(words, ["Clear", "Cylinder", "Done"])
+	var radius := MeasureTool.hints_for(
+		MeasureTool.Mode.CYLINDER, MeasureTool.State.PLACING_VOLUME_RADIUS
+	)
+	words = radius.map(func(hint: Dictionary) -> String: return hint["action"])
+	assert_eq(words, ["Lock radius", "Move center", "Line", "Done"])
+	for hint in line + center + radius:
+		assert_lte(String(hint["action"]).split(" ").size(), 2, "%s: two words at most" % hint)
 
 
 ## The toast column stands BAR_GAP_PX (16) clear of the lifted bar: the column finds the first bar

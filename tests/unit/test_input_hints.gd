@@ -74,7 +74,7 @@ func test_set_street_swaps_the_play_row_and_back() -> void:
 	_hints.set_hints(CameraRig.play_hints(false))
 	await wait_seconds(SETTLE_S)
 	var orbit_row := _row_keys()
-	assert_has(orbit_row, "Alt + drag")
+	assert_has(orbit_row, "G")
 	_hints.set_street(true)
 	await wait_seconds(SETTLE_S)
 	var street := CameraRig.play_hints(true)
@@ -82,7 +82,7 @@ func test_set_street_swaps_the_play_row_and_back() -> void:
 	for hint in street:
 		keys.append(hint["key"])
 	assert_eq(_row_keys(), keys.map(func(k: String) -> String: return k.validate_node_name()))
-	assert_eq(street[1]["action"], "Walk")
+	assert_eq(street[0]["action"], "Walk")
 	assert_eq(_hints.chip_for("WASD").get_node("Action").text, "Walk", "the WASD chip is relabeled")
 	_hints.set_street(false)
 	await wait_seconds(SETTLE_S)
@@ -94,14 +94,28 @@ func test_street_row_lists_only_working_keys() -> void:
 	var labels := {}
 	for hint in CameraRig.play_hints(true):
 		labels[hint["key"]] = hint["action"]
-	assert_eq(labels["Shift + WASD"], "Run")
-	assert_eq(labels["F9 or V"], "Leave")
+	assert_eq(labels["F9 or V"], "Table view", "not Leave: the Leave pebble ends the session")
 	assert_eq(labels["Scroll"], "Lens")
 	assert_false(labels.has("Home"), "the orbit's reset is not the street's")
 	assert_false(labels.has("G"), "the grid is not adapted to the eye yet")
 	assert_false(labels.has("Alt + drag"))
 	for key in ["Pan", "Zoom"]:
 		assert_false(labels.values().has(key), "%s is the orbit view's caption" % key)
+
+
+## The play rows are the few keys a newcomer needs, one or two words a chip: the table's Pan, Zoom,
+## Turn view, Grid and Help, the street's Walk, Lens, Table view and Help.
+func test_play_rows_are_short() -> void:
+	var table := []
+	for hint in CameraRig.play_hints(false):
+		table.append(hint["action"])
+	assert_eq(table, ["Pan", "Zoom", "Turn view", "Grid", "Help"])
+	var street := []
+	for hint in CameraRig.play_hints(true):
+		street.append(hint["action"])
+	assert_eq(street, ["Walk", "Lens", "Table view", "Help"])
+	for hint in CameraRig.play_hints(false) + CameraRig.play_hints(true):
+		assert_lte(String(hint["action"]).split(" ").size(), 2, "%s: two words at most" % hint)
 
 
 func test_chips_use_the_key_chip_style() -> void:

@@ -257,40 +257,26 @@ static func event_turn(event: InputEvent, brush_owns_keys: bool) -> int:
 	return key_turn(key.keycode, key.alt_pressed, other, brush_owns_keys)
 
 
-## The hint-bar key cap and caption for the tilt gesture (O and Home are in the help overlay).
-static func tilt_hint() -> Dictionary:
-	return {"key": "Alt + drag", "action": "Tilt (O top-down)"}
-
-
 ## The hint bar's base hints while playing: the orbit view's, or the eye's (the street) with
-## `street` set. At the street WASD walks, Shift runs, the wheel is the lens and F9 or V leaves
-## (Home leaves too, but it is the orbit's reset in the orbit's row). The run chip is
-## "Shift + WASD", not "Shift": a token drag lays a "Shift" free-move hint on that key and
-## removes it again, which would take a plain "Shift" run chip with it. `brush_owns_keys`: the
-## turn chip names the live mapping (turn_hint). Pure but for InputProfile's labels.
+## `street` set. Each row is the few keys a newcomer needs, one or two words a chip, so it comes
+## out about as wide as the play HUD's pebble group it rests on; Help (F1) lists the rest (tilt,
+## reset, run, pause), and the Measure pebble names its own tool. The table: Pan, Zoom, Turn view,
+## Grid, Help. The street: Walk, Lens, back to the Table view (F9 or V; "Leave" would read as the
+## Leave pebble, which ends the session), Help. `brush_owns_keys`: the turn chip names the live
+## mapping (turn_hint). Pure but for InputProfile's labels.
 static func play_hints(street: bool, brush_owns_keys: bool = false) -> Array[Dictionary]:
-	var pause := {"key": InputProfile.label(&"pause"), "action": "Pause"}
 	var help := {"key": "F1", "action": "Help"}
-	var measure := {"key": InputProfile.label(&"measure"), "action": "Measure"}
 	if street:
 		return [
-			pause,
 			{"key": InputProfile.label(&"wasd"), "action": "Walk"},
-			{"key": "Shift + WASD", "action": "Run"},
 			{"key": InputProfile.label(&"zoom"), "action": "Lens"},
-			turn_hint(brush_owns_keys),
-			{"key": "F9 or V", "action": "Leave"},
-			measure,
+			{"key": "F9 or V", "action": "Table view"},
 			help,
 		]
 	return [
-		pause,
 		{"key": InputProfile.label(&"wasd"), "action": "Pan"},
 		{"key": InputProfile.label(&"zoom"), "action": "Zoom"},
 		turn_hint(brush_owns_keys),
-		tilt_hint(),
-		{"key": InputProfile.label(&"reset_camera"), "action": "Reset camera"},
-		measure,
 		{"key": InputProfile.label(&"grid"), "action": "Grid"},
 		help,
 	]

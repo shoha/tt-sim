@@ -426,6 +426,14 @@ func replace_hint(old_key: String, new_key: String, action: String) -> void:
 	add_hint(new_key, action)
 
 
+## The caption of the base hint on `key`, "" when the base hints have none.
+func action_for(key: String) -> String:
+	for hint in _current_hints:
+		if hint["key"] == key:
+			return hint["action"]
+	return ""
+
+
 ## Remove a hint by key. A key that is not shown is a no-op.
 func remove_hint(key: String) -> void:
 	var removed := false

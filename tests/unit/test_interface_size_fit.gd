@@ -760,8 +760,8 @@ func test_help_overlay_fits() -> void:
 
 ## The measure tool's own keys lead and the camera keys step out (MeasureTool.hints_for), so
 ## its row is one line at 150%, whole and clear of the drawers and obstacles. The play row beside
-## an open drawer is longer than the free board: it wraps onto a second line inside it rather
-## than running past either edge.
+## an open drawer is held to the free board: where it is longer it wraps onto a second line
+## inside it rather than running past either edge.
 func test_a_long_hint_row_wraps_inside_the_canvas() -> void:
 	var play := PLAY_SCENE.instantiate()
 	_host.add_child(play)
