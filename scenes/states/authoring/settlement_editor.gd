@@ -108,10 +108,14 @@ func dress(wall_id: int, kit: String, wealth: float = -1.0, density: float = -1.
 		if settlement_id < 0:
 			last_refusal = REFUSED_FULL
 			return -1
+		if _waits(dress.bind(wall_id, kit, wealth, density)):
+			return settlement_id
 		changed = Settlement.make(
 			settlement_id, kit, wall_id, first_seed(doc.map_seed, wall_id, wall.seed_value)
 		)
 	else:
+		if _waits(dress.bind(wall_id, kit, wealth, density)):
+			return held.id
 		changed = held.copy()
 		changed.kit = kit
 		changed.seed_value = next_seed(held.seed_value)
@@ -140,6 +144,8 @@ func redress(settlement_id: int) -> bool:
 	var held := _editor().document.settlement(settlement_id)
 	if held == null:
 		return false
+	if _waits(redress.bind(settlement_id)):
+		return true
 	var changed := held.copy()
 	changed.seed_value = next_seed(held.seed_value)
 	_forget_overrides(changed, false)
@@ -155,6 +161,8 @@ func set_kit(settlement_id: int, kit: String) -> bool:
 	var held := _editor().document.settlement(settlement_id)
 	if held == null or not Settlement.KIND_NAMES.has(kit) or held.kit == kit:
 		return false
+	if _waits(set_kit.bind(settlement_id, kit)):
+		return true
 	var changed := held.copy()
 	changed.kit = kit
 	_forget_overrides(changed, true)
@@ -175,6 +183,8 @@ func pave(settlement_id: int) -> bool:
 	var held := _editor().document.settlement(settlement_id)
 	if held == null:
 		return false
+	if _waits(pave.bind(settlement_id)):
+		return true
 	_replace(held, held.copy(), "Pave village", SettlementGround.PAINT_ORDER, null, true)
 	return not last_ground.get("roles", []).is_empty()
 
@@ -201,6 +211,8 @@ func add_plaza(settlement_id: int, at: Vector2, radius: float) -> bool:
 	if MapSettlementIO.settlement_problem(changed) != "":
 		last_refusal = REFUSED_PLAZA
 		return false
+	if _waits(add_plaza.bind(settlement_id, at, radius)):
+		return true
 	# Only the new disc is paved: the plan reads a copy that holds it alone.
 	var only := held.copy()
 	only.plazas = [plaza]
@@ -215,6 +227,8 @@ func remove_plaza(settlement_id: int, index: int) -> bool:
 	var held := _editor().document.settlement(settlement_id)
 	if held == null or index < 0 or index >= held.plazas.size():
 		return false
+	if _waits(remove_plaza.bind(settlement_id, index)):
+		return true
 	var changed := held.copy()
 	changed.plazas.remove_at(index)
 	var paving := VillagePlazas.stroke_index(held.ground, held.plazas[index])
@@ -239,6 +253,8 @@ func resize_plaza(settlement_id: int, index: int, radius: float) -> bool:
 	if MapSettlementIO.settlement_problem(changed) != "":
 		last_refusal = REFUSED_PLAZA
 		return false
+	if _waits(resize_plaza.bind(settlement_id, index, radius)):
+		return true
 	# Only the resized disc is paved: the plan reads a copy that holds it alone.
 	var only := held.copy()
 	only.plazas = [changed.plazas[index]]
@@ -275,6 +291,8 @@ func move_plaza(settlement_id: int, index: int, at: Vector2) -> bool:
 	if verdict["reason"] != &"":
 		last_refusal = verdict["reason"]
 		return false
+	if _waits(move_plaza.bind(settlement_id, index, at)):
+		return true
 	var moved := plaza.duplicate()
 	moved["at"] = wanted
 	var target := int(verdict["village"])
@@ -331,6 +349,8 @@ func add_field(settlement_id: int, at: Vector2, radius: float, kind: String) -> 
 	if _over_building(field):
 		last_refusal = REFUSED_BUILDING
 		return false
+	if _waits(add_field.bind(settlement_id, at, radius, kind)):
+		return true
 	return _replace(held, changed, "Add field", ["field"], _with_fields(held, [field])) > 0
 
 
@@ -340,6 +360,8 @@ func remove_field(settlement_id: int, index: int) -> bool:
 	var held := _editor().document.settlement(settlement_id)
 	if held == null or index < 0 or index >= held.fields.size():
 		return false
+	if _waits(remove_field.bind(settlement_id, index)):
+		return true
 	var changed := held.copy()
 	changed.fields.remove_at(index)
 	var paint := VillageFields.stroke_indices(held.ground, held.fields[index], held.seed_value)
@@ -365,6 +387,8 @@ func resize_field(settlement_id: int, index: int, radius: float) -> bool:
 	if wanted > float(held.fields[index]["radius"]) and _over_building(changed.fields[index]):
 		last_refusal = REFUSED_BUILDING
 		return false
+	if _waits(resize_field.bind(settlement_id, index, radius)):
+		return true
 	var paint := VillageFields.stroke_indices(held.ground, held.fields[index], held.seed_value)
 	var only := _with_fields(held, [changed.fields[index]])
 	return _replace(held, changed, "Resize field", ["field"], only, false, paint) > 0
@@ -397,6 +421,8 @@ func set_feel(settlement_id: int, wealth: float, density: float) -> bool:
 	changed.density = clampf(snappedf(density, Settlement.WEALTH_STEP), 0.0, Settlement.MAX_DENSITY)
 	if changed.wealth == held.wealth and changed.density == held.density:
 		return false
+	if _waits(set_feel.bind(settlement_id, wealth, density)):
+		return true
 	return _replace(held, changed, "Change village feel") > 0
 
 
@@ -410,6 +436,8 @@ func set_boundary(settlement_id: int, kind: String) -> bool:
 		return false
 	if held.boundary == kind and held.boundary_manual:
 		return false
+	if _waits(set_boundary.bind(settlement_id, kind)):
+		return true
 	var changed := held.copy()
 	changed.boundary = kind
 	changed.boundary_manual = true
@@ -423,6 +451,8 @@ func auto_boundary(settlement_id: int) -> bool:
 	var held := _editor().document.settlement(settlement_id)
 	if held == null or not held.boundary_manual:
 		return false
+	if _waits(auto_boundary.bind(settlement_id)):
+		return true
 	var changed := held.copy()
 	changed.boundary_manual = false
 	changed.boundary = _boundary_for(changed)
@@ -499,6 +529,8 @@ func _override(settlement_id: int, label: String, change: Callable) -> bool:
 	if changed == null:
 		last_refusal = REFUSED_FULL
 		return false
+	if _waits(_override.bind(settlement_id, label, change)):
+		return true
 	return _replace(held, changed, label) > 0
 
 
@@ -607,6 +639,8 @@ func freeze_street(wall_id: int) -> bool:
 		frozen.append(frontage.to_dict())
 	if frozen.is_empty():
 		return false
+	if _waits(freeze_street.bind(wall_id)):
+		return true
 	var changed := held.copy()
 	changed.frozen = frozen
 	changed.source = 0
@@ -645,6 +679,21 @@ static func next_seed(current: int) -> int:
 	return (current * 7919 + 104729) % Settlement.MAX_SEED
 
 
+## True when the edit `press` (the public edit bound to its own arguments) has been queued to wait
+## for the core's work in flight (GroundPresses.would_wait); the caller returns at once, as if it
+## had succeeded. Every settlement edit plans on the ground (bridges, paving), so it waits; and it
+## queues the call, not the record it built, because a record copied now would be stale when it
+## lands: two quick plaza presses would each add their plaza to the same old record, and the second
+## would replace the first's plaza and paving strokes in the record while its paint stayed down.
+## When it lands the call reads the record as the presses before it left it.
+func _waits(press: Callable) -> bool:
+	var presses := _editor().presses
+	if presses.is_running() or not presses.would_wait():
+		return false
+	presses.run(press)
+	return true
+
+
 ## Replaces `held` (null: adds) with `changed` as one history entry. `roles`
 ## (SettlementGround roles) also paves those roles of the kit's ground first, planned on `paved`
 ## (default `changed`); the paint and the record go into one history group. With `replaces`, the
@@ -662,9 +711,8 @@ func _replace(
 	drops: PackedInt32Array = PackedInt32Array()
 ) -> int:
 	if not _editor().presses.is_running():
-		# Every settlement edit lands here: it plans on the ground (bridges, paving), so while the
-		# core's work is in flight it waits for it (GroundPresses) and the record's id returns
-		# meanwhile.
+		# Every caller has already queued itself while the core's work is in flight (_waits), so
+		# this runs at once, as a press: an edit made inside it (the bridges) runs inside it too.
 		var bound := _replace.bind(held, changed, label, roles, paved, replaces, drops)
 		return _editor().presses.run(bound, changed.id)
 	var e := _editor()
