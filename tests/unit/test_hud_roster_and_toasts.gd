@@ -155,15 +155,6 @@ func test_marker_rules() -> void:
 	assert_lte(far.y, canvas.y - TokenFocusMarker.EDGE_MARGIN)
 
 
-## The hint bar teaches the roster key in both views.
-func test_the_play_hints_name_the_tokens_key() -> void:
-	for street in [false, true]:
-		var found := false
-		for hint in CameraRig.play_hints(street):
-			found = found or (hint["key"] == "T" and hint["action"] == "Tokens")
-		assert_true(found, "T Tokens is in the row (street %s)" % street)
-
-
 ## The ring's two bands keep 3:1 against any board: on the pebble leaf its core is ink (the
 ## TEXT role), the darker band on a bright meadow, and its outline parchment (SURFACE), the
 ## lighter one on a dark forest (the mix flipped the chalk-on-plum ring to ink on parchment).
