@@ -155,7 +155,11 @@ authoring markers; the renderer never guesses.
 per sample, shared by every cell, a ring of buried cells at the edge); `PainterWaterField`
 (`painter/painter_water_field.gd`, owned by `PainterWater`) hosts it per painted map and redoes a
 dirty rect per edit (`ground_edited`, `AuthoredWater.refreshed`, `rect_of_bodies`; the mesh is
-rebuilt whole: 48 ms in GDScript, 0.4 ms native). Vertex contract: CUSTOM0 = (depth, energy, shore distance, steep),
+rebuilt whole: 48 ms in GDScript, 0.4 ms native). A redo off the main thread runs over
+`WaterField.clone()`, a copy that shares nothing writable with the field (copy-on-write packed
+arrays, deep tables and events), so the worker updates it while the field is read here. On a
+terraforming-core map the host is the session's `TerraWaterView` (the seam the terrain model calls,
+docs/systems/terraform.md "Water from the derive"). Vertex contract: CUSTOM0 = (depth, energy, shore distance, steep),
 CUSTOM1 = (lateral coordinate, FIELD_FLAG -7, foot flag: 1 within `WaterFieldStroke.FOOT_RANGE_M` of a
 fall's foot (the shader fetches the foot coordinate only there), spill mark: 1 a ramp into a pond,
 0.5 a bank's thin spill, 0.125 a film). The shader (`painter_water.gdshader`, field branch) reads those instead of

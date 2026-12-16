@@ -5,7 +5,7 @@ extends RefCounted
 ## derive"): a WaterField whose INPUTS come from the derive's water level WL, ground H2, water
 ## records and fall records instead of from the bridged document's bodies, finished by WaterField's
 ## own passes (the buried rings, depth, slopes and white, the exact waterline), so it draws through
-## PainterWaterField and painter_water.gdshader as today's field does.
+## the water view (TerraWaterView) as a document field does.
 ##
 ## The model. Per document sample (the derive's even samples): the surface is WL where WL stands
 ## over the ground (a reach's level, on a chute's ramp the chute's line, a pond's level), DRY
@@ -23,7 +23,7 @@ extends RefCounted
 ## records) on the main thread; update_from() then reads only the snapshot and this object's
 ## field, so it runs on a worker while the derive goes on.
 ##
-## Landings (PainterWaterField.follow). take() keeps the document-grid H2 and WL of the last take
+## Landings (TerraWaterView.follow). take() keeps the document-grid H2 and WL of the last take
 ## and writes the derive's into them in place (TerraDerive.write_doc, a native compare of the
 ## grid), so it says where the ground or the level moved; a river whose record moved (its line, its
 ## chute, its width or depth) or a fall that moved adds the stretch that moved, grown by the reach
@@ -63,11 +63,11 @@ var timings := {}
 ## The rivers of the last update: {"id", "points", "arc", "hw", "depth", "widths", "total",
 ## "table", "steps"} each.
 var rivers: Array[Dictionary] = []
-## Spike river-sketch3: true when the last take() holds a fall still forming, or the one before it
-## did: PainterWaterField.follow draws such a held landing in its own frame, so the curtain grows
-## with the carve under it (on the worker it lagged the carve by a frame: a bare pit flashed).
+## True when the last take() holds a fall still forming, or the one before it did: the water view's
+## follow draws such a held landing in its own frame, so the curtain grows with the carve under it
+## (on the worker it lags the carve by a frame and a bare pit flashes).
 var fall_forming := false
-## Card river-sketch5: takes left in which a held landing still draws in its own frame.
+## Takes left in which a held landing still draws in its own frame.
 var _form_hold := 0
 
 ## take()'s base: the document-grid H2 and WL, the water records and falls of the last take.
@@ -77,17 +77,17 @@ var _records: Dictionary = {}
 var _falls := PackedFloat32Array()
 
 
-## A copy that shares nothing writable with this one (PainterWaterField.clone_field for the field;
-## the rivers are replaced whole by each update, so shared), for an update on a worker.
+## A copy that shares nothing writable with this one (WaterField.clone for the field; the rivers
+## are replaced whole by each update, so shared), for an update on a worker.
 func clone() -> TerraWaterField:
 	var c := TerraWaterField.new()
-	c.field = PainterWaterField.clone_field(field)
+	c.field = field.clone()
 	c.flow = flow.duplicate()
 	c.rivers = rivers
 	c.timings = timings.duplicate()
-	# Card river-sketch5: the forming state, since the installed clone becomes the source (without it
-	# fall_forming started over at every landing). Card river-lockstep: take()'s base too (shared:
-	# take() replaces or writes copies), so the take after a landing redoes only what moved.
+	# The forming state, since the installed clone becomes the source (fall_forming would otherwise
+	# start over at every landing), and take()'s base (shared: take() replaces or writes copies), so
+	# the take after a landing redoes only what moved.
 	c._h = _h
 	c._wl = _wl
 	c._records = _records

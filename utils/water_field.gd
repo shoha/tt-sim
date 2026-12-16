@@ -177,6 +177,42 @@ static func build(doc: MapDocument) -> WaterField:
 	return f
 
 
+## A copy that shares nothing writable with this field, so update() can run on it on a worker
+## while this one is read or edited on the main thread. The packed arrays are duplicated
+## (copy-on-write: O(1) now, the first write on either side copies; a plain assignment would share
+## them), the tables and events deep. Every member of the field's state is copied here: a member
+## added to the class is added here too.
+func clone() -> WaterField:
+	var c := WaterField.new()
+	c.size = size
+	c.step = step
+	c.origin = origin
+	c.ground = ground.duplicate()
+	c.w = w.duplicate()
+	c.ew = ew.duplicate()
+	c.depth = depth.duplicate()
+	c.energy = energy.duplicate()
+	c.steep = steep.duplicate()
+	c.shore = shore.duplicate()
+	c.lateral = lateral.duplicate()
+	c.spill = spill.duplicate()
+	c.calm = calm.duplicate()
+	c.owner = owner.duplicate()
+	c.flow_u = flow_u.duplicate()
+	c.foot = foot.duplicate()
+	c._raw = _raw.duplicate()
+	c._stroke_energy = _stroke_energy.duplicate()
+	c._foot_raw = _foot_raw.duplicate()
+	c._base = _base.duplicate()
+	c.marks.film = marks.film.duplicate()
+	c.marks.bank = marks.bank.duplicate()
+	c.events = events.duplicate(true)
+	c.timings = timings.duplicate()
+	c._foot_rects = _foot_rects.duplicate()
+	c._tables = _tables.duplicate(true)
+	return c
+
+
 ## Redoes the field inside `dirty` (sample coordinates; a rect_of_bodies() of the changed bodies
 ## before and after the edit, or of a ground edit) and whatever its changes reach, from `doc`
 ## as it is now. Samples outside `dirty` are taken as unchanged inputs. Returns the sample rect

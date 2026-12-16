@@ -143,7 +143,7 @@ func _field_differs() -> PackedStringArray:
 func test_a_clone_shares_nothing_writable() -> void:
 	await _editor_on()
 	var f := _field.field
-	var c := PainterWaterField.clone_field(f)
+	var c := f.clone()
 	for name: String in FIELD_ARRAYS:
 		assert_eq(c.get(name), f.get(name), "%s copied" % name)
 	var w0 := f.w[0]

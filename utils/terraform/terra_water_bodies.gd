@@ -31,8 +31,8 @@ extends Node3D
 
 ## The node's name under the map root.
 const NODE_NAME := "TerraWaterBodies"
-## Cells per tile side (8 m at the 0.25 m sample step, TerrainCollision.TILE_QUADS and
-## PainterWaterTiles.TILE alike).
+## Cells per tile side (8 m at the 0.25 m sample step, as TerrainCollision.TILE_QUADS). The water
+## view's surface tiles read this one, so a landing's tiles are the same cells in both.
 const TILE := 32
 ## Main-thread microseconds, and faces (triangles), a landing frame may spend setting tiles (at
 ## least one tile a frame): Jolt builds a concave shape on the main thread when its faces are set.

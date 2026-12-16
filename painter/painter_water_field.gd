@@ -1,5 +1,5 @@
 class_name PainterWaterField
-extends RefCounted
+extends TerraWaterView
 
 ## The painted look's water SURFACE: one WaterField of the map's document drawn as one mesh
 ## (WaterFieldMesh, painter_water.gdshader's field branch) in place of AuthoredWater's surface mesh
@@ -43,19 +43,40 @@ extends RefCounted
 ## with the bytes a synchronous update gives.
 ##
 ## From the derive (docs/systems/terraform.md "Water from the derive"). On a map with a
-## TerraSession whose bridge it can follow (a section map with a session, found by name: the
-## painter keeps the core's scripts out of its graph), the field is a TerraWaterField's (`source`),
-## filled from the derive's water level WL instead of from the document's bodies, and drawn as
-## one mesh per tile of PainterWaterTiles.TILE cells. Its edit
-## triggers are the derive's landings: the bridge calls follow() on every land(), settled or held,
-## so the water follows a held stroke; the document's water and ground signals are not read.
-## follow() takes what moved (TerraWaterField.take, main thread) and redoes it on a worker over the
-## snapshot, with the touched tiles' meshes and the textures; the result lands on a later frame,
-## and a follow meanwhile waits for it (merged into one); a held one lands in its own frame
-## (PainterWaterLockstep: ground and water of one derive). While it draws, AuthoredWater makes no
-## surface or falls mesh (set_drawn false; true again on detach, so Classic draws its own), and
-## the water to play on is the derive's too (TerraWaterBodies, outside the painter, so
-## Classic has it). On a map without a session nothing of this runs.
+## TerraSession whose bridge it can follow (a section map with a session, found by name), the
+## field is a TerraWaterField's (`source`), filled from the derive's water level WL instead of from
+## the document's bodies, and drawn as one mesh per tile of PainterWaterTiles.TILE cells. It is the
+## session's water view: it implements TerraWaterView, the seam the terrain model calls it through,
+## so the model never names this class. Its edit triggers are the derive's landings: the bridge
+## calls follow() on every land(), settled or held, so the water follows a held stroke; the
+## document's water and ground signals are not read. follow() takes what moved
+## (TerraWaterField.take, main thread) and redoes it on a worker over the snapshot, with the touched
+## tiles' meshes and the textures; the result lands on a later frame, and a follow meanwhile waits
+## for it (merged into one); a held one lands in its own frame (the lockstep below). While it
+## draws, AuthoredWater makes no surface or falls mesh (set_drawn false; true again on detach, so
+## Classic draws its own), and the water to play on is the derive's too (TerraWaterBodies, outside
+## the painter, so Classic has it). On a map without a session nothing of this runs.
+##
+## The lockstep: every frame of a held live stroke draws the ground and the water of the same
+## derive. A held landing (TerraBridge.land) puts the derive's ground on the displaced grid at
+## once, while the water redoes it on a worker; landed whenever that worker finished, the new carve
+## would show under the last derive's water for a frame or two: a scoop down a forming fall's face,
+## a dry notch at a pool's end, a bank edge that waits for its water. So the held follow's worker
+## update is joined before the draw: the job starts at the landing, so it runs beside the rest of
+## the frame, and the late Joiner (TerraWaterLive) calls join(), which waits for what is left of it
+## and installs it in the same frame. A held derive done by the end of a frame's draw lands then
+## (TerraWaterLive.Joiner _after_draw), so its follow's job overlaps the next frame's process
+## instead of starting at the next frame's held send about a millisecond before the join. A job
+## still in flight when the next held landing comes is landed first (_lock_before_held), so the
+## follows never queue behind one another. A held landing that brings or moves a forming fall runs
+## its update on the worker like any held follow (on the main thread, the whole job and two clones
+## of the field made the held frame's p95, 10 to 13 ms of a landing).
+##
+## The pairing log. TerraBridgeLive stamps every land() with a sequence number (land_seq) and notes
+## the ground's (ground_seq, every landing writes the ground); this field notes the landing its
+## drawn field equals (TerraBridgeLive.water_seq): a job's own landing, or the newest landing when
+## nothing more is queued behind it (a landing that moved no water leaves the field equal to it).
+## A frame whose two stamps differ drew ground and water of different derives.
 ##
 ## Water arriving: a settled follow that brings new water or raises a level times its rise on the
 ## worker (PainterWaterArrival.arrive, over the update's changed rect, from the water clock when it
@@ -87,15 +108,15 @@ const WAIT_CAP_MS := 1500
 ## sample is a speck, so the preview and the plants go once the water reads as a patch (else a
 ## frame of bare bed with only that speck in it shows).
 const SHOWN_S := 0.1
-## WaterField's packed arrays, copied by clone_field().
-const _CLONED := (
-	"ground w ew depth energy steep shore lateral spill calm owner flow_u foot"
-	+ " _raw _stroke_energy _foot_raw _base"
-)
 
 ## Tasks of dropped jobs, waited for (at once) once they have completed (GroundZoneMaps' rule:
 ## the main thread never waits on an unfinished task).
 static var _abandoned: PackedInt64Array = PackedInt64Array()
+## The lockstep's joins (join()): microseconds spent waiting for the worker, one per landing joined
+## (the measuring job).
+static var join_waits := PackedInt32Array()
+## The newest landing followed: what the field equals once its queued work has landed.
+static var _lock_tail := -1
 
 ## The field, null until a map is attached.
 var field: WaterField = null
@@ -275,9 +296,26 @@ func rebuild() -> void:
 		_rebuild_all()
 
 
-## Whether a held stroke's worker update is in flight (tests).
+## Whether a worker update is in flight (TerraWaterView.updating; tests).
 func updating() -> bool:
 	return _task >= 0
+
+
+## The lockstep's join (TerraWaterView.join; see the header): waits for the held follow in flight
+## and installs it, so this frame draws the water of the landing its ground shows. Nothing when none
+## is in flight, or for a settled follow (its arrival is timed on its own).
+func join() -> void:
+	if _task < 0 or bool(_job.get("settled", false)):
+		return
+	var t0 := Time.get_ticks_usec()
+	_land_job()
+	join_waits.append(Time.get_ticks_usec() - t0)
+
+
+## The shared painted water material this field draws with, which the live water grid draws in too
+## (TerraWaterView.grid_material); null until attached.
+func grid_material() -> Material:
+	return _material
 
 
 ## True while the new water of a settled follow is not drawn yet: its update in flight or queued,
@@ -316,7 +354,7 @@ func finish_update() -> bool:
 		_cancel_job()
 		PainterWaterField._run_source_job(redo, out)
 	else:
-		redo["field"] = clone_field(field)
+		redo["field"] = field.clone()
 		_cancel_job()
 		PainterWaterField._run_job(redo, out)
 	_install_job(out.merged(redo))
@@ -338,7 +376,7 @@ func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
 	var rect: Rect2i = took["rect"]
 	var seen := _falls
 	_falls = PainterFallLanding.records(took)
-	PainterWaterLockstep.followed(self, TerraBridgeLive.land_seq, rect.has_area())
+	_lock_followed(TerraBridgeLive.land_seq, rect.has_area())
 	if not rect.has_area():
 		return
 	if at_once:
@@ -349,12 +387,12 @@ func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
 	if held and (_falls.size() > seen.size() or source.get("fall_forming") == true):
 		PainterFallLanding.landed(_map, _material, _falls, seen)
 		# A live stroke's landing: the Joiner installs the worker's job in the same frame, so the
-		# main thread does not run it whole (PainterWaterLockstep.forming_joined).
-		if not PainterWaterLockstep.forming_joined():
+		# main thread does not run it whole (_forming_joined).
+		if not _forming_joined():
 			_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
 			return
 	if held:
-		PainterWaterLockstep.before_held(self)  # Lockstep: the Joiner lands this one in its frame.
+		_lock_before_held()  # Lockstep: the Joiner lands this one in its frame.
 	if _task >= 0:
 		_next = {
 			"snap": took["snap"],
@@ -616,12 +654,12 @@ func _held() -> bool:
 	return _terrain != null and is_instance_valid(_terrain) and _terrain.stroke_held
 
 
-## Starts the update of `rect` on a worker: a clone of the field (clone_field) over a snapshot
+## Starts the update of `rect` on a worker: a clone of the field (WaterField.clone) over a snapshot
 ## of the document (_snapshot; the water bodies are shared, and a held sculpt stroke never edits
 ## them), polled once a frame until it lands.
 func _start_job(rect: Rect2i) -> void:
 	var doc := _terrain.document
-	_job = {"doc": _snapshot(doc), "rect": rect, "field": clone_field(field)}
+	_job = {"doc": _snapshot(doc), "rect": rect, "field": field.clone()}
 	_job_takes = Rect2i()
 	_launch(PainterWaterField._run_job, "PainterWaterField.update")
 
@@ -872,7 +910,7 @@ func _install_source_job(job: Dictionary) -> void:
 			bool(next.get("settled", false)),
 			int(next.get("sample", -1)),
 		)
-	PainterWaterLockstep.installed(self, int(job.get("seq", -1)))
+	_lock_installed(int(job.get("seq", -1)))
 
 
 ## The arrival's texture on the material (fld_arr) and its switch on (arr_on).
@@ -921,24 +959,34 @@ static func _abandon(task: int) -> void:
 			tree.process_frame.connect(PainterWaterField._reap)
 
 
-## A copy of `f` that shares nothing writable with it, so WaterField.update() can run on it on a
-## worker while `f` is read or edited here. The packed arrays are duplicated (copy-on-write: O(1)
-## now, the first write on either side copies; a plain assignment would share them), the tables and
-## events deep. Every field of WaterField's state is listed here.
-static func clone_field(f: WaterField) -> WaterField:
-	var c := WaterField.new()
-	c.size = f.size
-	c.step = f.step
-	c.origin = f.origin
-	for key in _CLONED.split(" "):
-		c.set(key, f.get(key).duplicate())
-	c.marks.film = f.marks.film.duplicate()
-	c.marks.bank = f.marks.bank.duplicate()
-	c.events = f.events.duplicate(true)
-	c.timings = f.timings.duplicate()
-	c._foot_rects = f._foot_rects.duplicate()
-	c._tables = f._tables.duplicate(true)
-	return c
+## True when a held forming fall's follow goes to the worker and is joined (a live stroke's
+## landing: only those are joined): its job lands in the frame its carve does.
+static func _forming_joined() -> bool:
+	return TerraBridgeLive.landing_sample >= 0
+
+
+## The lockstep's note that a follow of landing `seq` begins; `moved` false when it redoes nothing.
+func _lock_followed(seq: int, moved: bool) -> void:
+	_lock_tail = seq
+	if not moved and _task < 0 and _next.is_empty():
+		TerraBridgeLive.water_seq = seq
+
+
+## A held follow that moved water, before it starts its job: the job in flight (an earlier
+## landing's) lands now (_land_job waits for it), so this one starts at once instead of queueing
+## behind it.
+func _lock_before_held() -> void:
+	if _task >= 0:
+		_land_job()
+
+
+## A job of landing `seq` installed: the field equals that landing, or the newest one when nothing
+## is queued behind it.
+func _lock_installed(seq: int) -> void:
+	if _next.is_empty() and _task < 0:
+		seq = maxi(seq, _lock_tail)
+	if seq >= 0:
+		TerraBridgeLive.water_seq = seq
 
 
 ## How many dropped tasks wait to be reaped (tests).

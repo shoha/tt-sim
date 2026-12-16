@@ -3416,7 +3416,8 @@ release, main against the branch, is the open check. Evidence: `aud_rec_r3.txt`,
 #### The lockstep join's wait (card river-perf, 2026-12-09)
 
 Lockstep (card river-lockstep) joins the held follow's painted-water job before the draw. Per-stage log of
-every installed follow (`PainterWaterLockstep.record`, `stages`), the river test bed's films (320 ft
+every installed follow (the lockstep's measuring log, `record` and `stages`, then in its own
+`PainterWaterLockstep`; the lockstep is part of `PainterWaterField` now), the river test bed's films (320 ft
 meadow, 1920x1080 window, vsync off, a viewport readback every frame; NOT pinned: no override.cfg, the
 film's readback is in every frame, other cards' headless runs may have overlapped; arms in one run are
 comparable), held frames, ms median / p95, case c (perp, wig and long alike):

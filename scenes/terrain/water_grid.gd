@@ -14,13 +14,13 @@ extends Node3D
 ##
 ## The material. Under the painted look the tiles draw with the painted water's own material
 ## (painter_water.gdshader, `wg_on` per instance): the same palette, strokes and clock as the
-## painted water, which a held stroke's landings also follow (PainterWaterField, on a worker, a few
-## frames behind). Wherever the painted water already draws a sample (its field texture holds
-## water there) the grid discards it, so the stroke is one water: the grid only leads it at the tip.
-## With the lockstep (PainterWaterLockstep) the painted water lands every held frame's derive in
-## that frame, so the grid draws only on a frame whose painted water is behind the ground (`behind`,
-## checked after every other node's process: the press's first landing, before the lockstep's
-## Joiner runs, and a settled landing's frames until its job lands; card river-jag). Drawn on every
+## painted water, which a held stroke's landings also follow (the session's TerraWaterView, on a
+## worker, a few frames behind). Wherever the painted water already draws a sample (its field
+## texture holds water there) the grid discards it, so the stroke is one water: the grid only leads
+## it at the tip. With the lockstep (TerraWaterView.join) the painted water lands every held frame's
+## derive in that frame, so the grid draws only on a frame whose painted water is behind the ground
+## (`behind`, checked after every other node's process: the press's first landing, before the
+## lockstep's Joiner runs, and a settled landing's frames until its job lands). Drawn on every
 ## held frame, where the derive's level held water a little past the painted field's shore, the
 ## grid drew a sliver ring cut on the field's sample grid, its triangles a vertex every second
 ## sample, with the depth buffer's white lap on it: the held river's jagged white edge the owner saw

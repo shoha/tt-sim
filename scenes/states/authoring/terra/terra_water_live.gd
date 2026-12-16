@@ -35,12 +35,13 @@ extends RefCounted
 ## traces and merges it.
 ##
 ## Landing. TerraBridgeLive draws each held landing from the derive's tiles in the frame it lands:
-## the carve (GroundGrid), the water (WaterGrid, kind 7, in the painted water's own material) and
-## the bed (GroundGrid's wet layers, kind 6). The painted water (PainterWaterField) follows the held
-## landings as for any held stroke; where it has drawn a sample the grid steps aside, so the water
-## is one painted water before, during and after the release. The derive the brush started this
-## frame lands in the same frame when it is cheap and done by then (a late Joiner node, which never
-## waits for it), else on the next.
+## the carve (GroundGrid), the water (WaterGrid, kind 7, in the water view's own material,
+## TerraWaterView.grid_material) and the bed (GroundGrid's wet layers, kind 6). The water view
+## (TerraWaterView) follows the held landings as for any held stroke; where it has drawn a sample
+## the grid steps aside, so the water is one surface before, during and after the release. The
+## derive the brush started this frame lands in the same frame when it is cheap and done by then (a
+## late Joiner node, which never waits for it), else on the next; the Joiner then joins the view's
+## update in flight (TerraWaterView.join), so ground and water of one derive draw together.
 ##
 ## Release. The last line goes out, the pipelined derive is taken, and the derive's water is
 ## converted to bodies on a worker over a snapshot with the external stroke still open. With
@@ -239,9 +240,9 @@ class Joiner:
 		# in this frame too, whichever frame's call landed it (this join or the brush's held send).
 		var s := live._terra().session() if live._terra() != null else null
 		var bridge := s.bridge as TerraBridge if s != null else null
-		var view: Object = bridge.water_view() if bridge != null else null
-		if view is PainterWaterField:
-			PainterWaterLockstep.join(view as PainterWaterField)
+		var view: TerraWaterView = bridge.water_view() if bridge != null else null
+		if view != null:
+			view.join()
 
 	func _land_derive() -> void:
 		# The derive on the frame's critical path costs the frame its time, so the join takes it
@@ -618,7 +619,7 @@ func _drop_step() -> void:
 		return
 	var bridge := s.bridge as TerraBridge
 	var view := bridge.water_view()
-	var busy := bridge.water_waiting() or (view != null and bool(view.call("updating")))
+	var busy := bridge.water_waiting() or (view != null and view.updating())
 	# W2b: the grid (and the plants' shader collapse with it) also outlives the scatter's
 	# regeneration after the release, which takes the drowned plants out itself, so the drop's CPU
 	# hide finds none and the painted trees are not regathered a second time.
