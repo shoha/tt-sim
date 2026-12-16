@@ -1,16 +1,15 @@
 class_name GroundAccents
 extends RefCounted
 
-## Ground accents (phase 3, 2026-09-27): broad patches of other ground surfaces mixed into a
+## Ground accents: broad patches of other ground surfaces mixed into a
 ## biome's ground by the ground shader, so a biome floor is not one field of one tile (a
-## temperate forest read as one flat brown at the game camera; the Blender maps it came from
+## temperate forest reads as one flat brown at the game camera; the Blender maps it came from
 ## carry moss, grass and bare patches). The palette lists them per biome (`ground_accents`,
 ## docs/ASSET_PIPELINE.md section 9: surface, coverage, scale_m, in priority order);
 ## GroundLayers gives each drawn accent a layer and its routing table says which biome row (or
-## the base) it belongs to (ground layers card G3; the slot table's shader_uniforms stays for
-## GroundLayerTable until its removal in G5); this class turns that into the shader's accent
-## uniforms (row_params) and is the CPU twin of the shader's patch mask, so the coverage
-## calibration is testable headless.
+## the base) it belongs to; this class turns that into the shader's accent uniforms (row_params;
+## shader_uniforms is the slot table's form, called only by tests) and is the CPU twin of the
+## shader's patch mask, so the coverage calibration is testable headless.
 ##
 ## The mask. Per accent, three octaves of smooth value noise on a lattice of scale_m meters,
 ## the domain rotated (ROTATION) so the lattice's axes do not show and offset per surface and
@@ -28,7 +27,7 @@ extends RefCounted
 ## the shader reads one octave with one bilinear fetch at the cell corner plus the
 ## smoothstepped fraction (the classic smooth-value-noise-from-bilinear trick), which is the
 ## same value noise TerrainRules.value_noise computes with four pcg2d hashes. Measured
-## in-run on a bare temperate forest view with two accents (2026-09-27, RTX 3080, idle GPU;
+## in-run on a bare temperate forest view with two accents (RTX 3080, idle GPU;
 ## docs/PERFORMANCE.md "Ground accents"): about 0.1 ms cheaper than the hashed form.
 ## The pattern repeats every NOISE_CELLS * scale_m (192 m at 6 m), beyond any map at the game
 ## camera. The CPU twin reads the same image the same way; the GPU's 8-bit filter weights

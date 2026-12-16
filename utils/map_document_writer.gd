@@ -2,8 +2,8 @@ class_name MapDocumentWriter
 extends RefCounted
 
 ## Writes map documents on a WorkerThreadPool task, one at a time, so a save costs the main
-## thread only its MapDocumentSnapshot.capture() (topic perfaudit, card authsave: the whole
-## serialize, deflate and write was 35 / 152 / 388 ms of one frame at 100 / 200 / 320 ft). The
+## thread only its MapDocumentSnapshot.capture() (the whole serialize, deflate and write is
+## 35 / 152 / 388 ms of one frame at 100 / 200 / 320 ft). The
 ## owner starts a Job, calls poll() once a frame (or wait() where it must block: a discard,
 ## leaving, quitting) and reads the finished job's error on the main thread.
 ##

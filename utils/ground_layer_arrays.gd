@@ -2,7 +2,7 @@ class_name GroundLayerArrays
 extends RefCounted
 
 ## The four Texture2DArrays (albedo, normal, ORM, height) an authored map's ground draws its
-## surfaces from (ground layers card G3; the shader's LAYERS, the list from GroundLayers):
+## surfaces from (the shader's LAYERS, the list from GroundLayers):
 ## layer j of each array is surface j of the map's layer list, the base at layer 0.
 ##
 ## The arrays hold a capacity of layers (GroundLayers.CAPACITY_STEPS: 16, 32, 64); layers past

@@ -1,13 +1,13 @@
 class_name GroundBroadTint
 extends RefCounted
 
-## The broad edge's one-map tint (ground layers card G4; the shader's BROAD EDGE): the second
+## The broad edge's one-map tint (the shader's BROAD EDGE): the second
 ## scale of the ground's two-scale edge, a soft recoloring a few meters wide that lets a
 ## biome's ground fade into its neighbor's side of the border and seats a trampled path in
 ## the ground around it. Pure rules plus a cached color lookup; GroundLayerBinding binds it.
 ##
 ## The tinted components are the biome grounds (a biome drawn as the base is not one) and the
-## painted surfaces of role built (the trodden fringe, P3-6). Each has a mean color (the last
+## painted surfaces of role built (the trodden fringe). Each has a mean color (the last
 ## mip of its albedo, linear) and a weight: a biome ground 1, a built surface TRAMPLE_WEIGHT.
 ## Per sample the tint plane holds their sum premultiplied: rgb = sum(weight x coverage x
 ## color), a = sum(weight x coverage), the coverage being the biome's density or the painted
@@ -80,7 +80,7 @@ static func component(surface: String, weight: float, color_of: Callable) -> Col
 ## unpainted. With `block` (the rect's paint planes in SurfaceStroke.read_block's form: its index
 ## rows, then its weight rows; TerraDerive.doc_surfaces of `rect`) the painted surfaces are read
 ## from it instead of the document's, so a held paint frame tints from the derive's planes before
-## the document has them (card terraform-p3-surfaces); the same floats as the document's bytes.
+## the document has them; the same floats as the document's bytes.
 static func tint_plane(
 	doc: MapDocument,
 	biome_tints: PackedColorArray,

@@ -1,8 +1,8 @@
 class_name CrossingPlacement
 extends RefCounted
 
-## Where a crossing drawn across water goes (phase 4b; the Bridge tool, P4b-2, calls it with a
-## dragged line): the pure snapping rule from a drawn segment to an anchored Crossing, read
+## Where a crossing drawn across water goes (the Bridge tool calls it with a dragged line): the
+## pure snapping rule from a drawn segment to an anchored Crossing, read
 ## from the document's ground and water alone (MapDocument.heights and water_bodies through
 ## WaterGeometry's point queries), so the tool only wires input. Summary:
 ## docs/systems/crossings.md.
@@ -33,8 +33,8 @@ extends RefCounted
 ## within reach on a side (or runs off the map), a ford crosses deep water (any body under
 ## the wet run whose depth class is not wadeable, WaterBody.is_wadeable(); checked before
 ## the fall), comes within FALL_CLEAR_M of a waterfall (its face or its foam ring,
-## fall_near(); bridges cross calm water, P4c-5) or lies over a chute's run (the terraforming
-## core's ramp of 0.75 up to 2.5 m, refused as a fall: owner, 2026-11-23, GAP-C1), or the span
+## fall_near(); bridges cross calm water) or lies over a chute's run (the terraforming
+## core's ramp of 0.75 up to 2.5 m, refused as a fall), or the span
 ## exceeds Crossing.MAX_SPAN_M. A
 ## line across a fall's face alone is refused as a fall, not as no water:
 ## WaterGeometry.level_at has no cut at a reach's end, so within the half-width and bank of
@@ -76,9 +76,8 @@ const ARCH_MAX_RISE_M := 1.5
 const ARCH_CLEAR_M := 0.5
 ## Over WaterZone's slab (level + 0.05) with the stones' jitter, so a token on a stone is dry.
 const STONE_FREEBOARD_M := 0.15
-## A ford's crest stands this far under the lowest water it crosses (P4d-2): ankle deep, the
-## token never hidden, and the bar still reads through the water (the P4d-0 probe: a bar
-## 0.35 m down vanishes).
+## A ford's crest stands this far under the lowest water it crosses: ankle deep, the
+## token never hidden, and the bar still reads through the water (a bar 0.35 m down vanishes).
 const FORD_DEPTH_M := 0.15
 ## A crossing keeps at least this far from a waterfall's face and foam ring (fall_near()).
 const FALL_CLEAR_M := 1.0

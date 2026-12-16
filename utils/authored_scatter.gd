@@ -78,7 +78,7 @@ const MAX_JOBS := 6
 ## Species resolved per frame by _process (_warm_species; PERFORMANCE.md "Authored scatter").
 const SPECIES_PER_FRAME := 1
 ## Finished grow-ins of one asset in one cell that wait to be merged into its settled node
-## together while others are still growing (each merge rebuilds the node; native-cover round 2).
+## together while others are still growing (each merge rebuilds the node).
 const MERGE_BATCH := 3
 ## Every instance joins it.
 const GROUP := &"authored_scatter"
@@ -88,7 +88,7 @@ var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 ## The level's foliage overrides ("<category>_sway_speed" ...), baked into each species'
 ## wind material when it is resolved.
 var foliage_overrides: Dictionary = {}
-## Retired with the primitive budget (zoom-keyed ground thinning replaced it): nothing reads it.
+## Unused (zoom-keyed ground thinning does the job of a primitive budget): nothing reads it.
 ## Kept only so the many tests that still assign it compile.
 var budget: int = -1
 ## Seconds the staged arrival and shrink-out are given; 0 builds new instances in place (no
@@ -101,7 +101,8 @@ var last_worker_usec: int = 0
 var warm_pipelines: bool = true
 ## Let live requests show provisional results; off to measure against latest-wins alone.
 var live_applies: bool = true
-## Skip unchanged assets and batch grow-in merges (the class comment); off to measure round 1.
+## Skip unchanged assets and batch grow-in merges (the class comment); off to measure the full
+## rebuild.
 var lean_rebuild: bool = true
 ## Test hook: the regeneration jobs in flight at most, in place of half the cores (MAX_JOBS at
 ## most); 0 holds every job back, as a pool too busy to start one would. -1: the default.
@@ -660,7 +661,7 @@ func _rebuild_cell(cell: Vector2i, fresh: Dictionary, grow: bool) -> void:
 			assets[asset_id] = true
 	for asset_id in assets:
 		var old_rows: PackedFloat32Array = old.get(asset_id, PackedFloat32Array())
-		# Rows that did not change leave every node of the asset as it is (round 2).
+		# Rows that did not change leave every node of the asset as it is.
 		var same: bool = old_rows == kept.get(asset_id, PackedFloat32Array())
 		if lean_rebuild and old_keys.has(asset_id) and same:
 			_keys[cell][asset_id] = old_keys[asset_id]

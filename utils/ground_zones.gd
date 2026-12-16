@@ -2,7 +2,7 @@ class_name GroundZones
 extends RefCounted
 
 ## The CPU twin of the ground shader's color zones (shaders/ground_light_field.gdshaderinc
-## zone_color, ported in ground ship card 3b), so the grass masses follow the zones the ground
+## zone_color), so the grass masses follow the zones the ground
 ## draws (ScatterMass: a mass rule's `follow`, `zone_keep`, `zone_family`, `zone_core`,
 ## `zone_share` and `zone_fill`).
 ##
@@ -87,7 +87,7 @@ static func record(look: Dictionary, map_seed: int) -> Dictionary:
 ## (its edge widened by the strokes' edge and varied along the boundary) resolved per brush
 ## stroke (_stroke_pick) and laid over the zones before it, so [w0, w1, w2, w3] sum to 1.
 ##
-## Speed (ground ship card 4b; every mass child asks). The masks are found top zone first: a
+## Speed (every mass child asks). The masks are found top zone first: a
 ## mask of exactly 1 zeroes every zone below it, so those are never evaluated, and the weights
 ## are laid in the shader's order from there, bit-identical to laying all three.
 static func zone_weights(zones: Dictionary, x: float, z: float) -> PackedFloat64Array:

@@ -1,10 +1,10 @@
 class_name MapDocumentSnapshot
 extends RefCounted
 
-## One map document frozen at a moment, so it can be written off the main thread (topic
-## perfaudit, card authsave). MapDocumentIO.serialize() is capture() followed by encode(); a
-## save that must not stall the frame calls capture() on the main thread and leaves encode()
-## (through MapDocumentIO.write_snapshot, on a MapDocumentWriter task) to a worker.
+## One map document frozen at a moment, so it can be written off the main thread.
+## MapDocumentIO.serialize() is capture() followed by encode(); a save that must not stall the
+## frame calls capture() on the main thread and leaves encode() (through
+## MapDocumentIO.write_snapshot, on a MapDocumentWriter task) to a worker.
 ##
 ## capture() is the only half that reads anything but packed data. It copies every packed
 ## array and every dictionary of packed arrays into a private MapDocument. GDScript shares a

@@ -1,7 +1,7 @@
 class_name GroundSteepZones
 extends RefCounted
 
-## The ground look on steep faces (steepzones, 2026-11-08; docs/ARCHITECTURE.md "Steep faces";
+## The ground look on steep faces (docs/ARCHITECTURE.md "Steep faces";
 ## the shaders are ground_steep_zones.gdshaderinc and ground_steep_bake.gdshader).
 ##
 ## The look's bake is top-down, so a zone edge crossing a face runs down it as a stripe. A face
@@ -10,7 +10,8 @@ extends RefCounted
 ## along its height, each field with its own layer length (its own scale, so it varies as fast up
 ## the face as across it), then thresholds and lights them like the bake, without strokes, edge
 ## variation or light streaks. weight() mixes that into the top-down texel by the normal's height,
-## exactly 0 on ground gentler than about 29.5 degrees, so flat ground draws as before.
+## exactly 0 on ground gentler than about 29.5 degrees, so flat ground draws from the top-down
+## bake alone.
 ##
 ## The bake is one SubViewport for every slot (one sampler in the ground shader): per slot a band
 ## of LAYERS columns by ROWS rows (row 0: zone 1, 2, 3 shapes and the light's field; row 1: the

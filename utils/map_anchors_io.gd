@@ -24,8 +24,8 @@ const MAX_OFFSET_M := 1000.0
 ## `offset` rounded to the STEP grid written, as saving and reading the level does. The
 ## generator snaps every offset it makes (ScatterMass.collect), as it snaps the rows, so a map
 ## built in a session and the same map reopened carry the same offsets bit for bit: unsnapped,
-## a mass whose anchor lay within 0.05 mm of a GroundMassStamps.ANCHOR_GRID line split in two
-## on reopening and its shade stamp moved (2026-10-15).
+## a mass whose anchor lies within 0.05 mm of a GroundMassStamps.ANCHOR_GRID line would split in
+## two on reopening and its shade stamp would move.
 static func snap(offset: float) -> float:
 	return snappedf(offset, STEP)
 
