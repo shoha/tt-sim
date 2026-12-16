@@ -254,7 +254,11 @@ worker thread once their data is loaded.
   `PainterOcclusion`, at 0.25 m a texel over the map: r is the pool (broad shade under and around
   a crown, rock or house, shown only where the ground is already in shade), g the core (the tight
   seam at a foot). It is rebuilt on the CPU per change (trees installed, cells applied, a structure
-  added or removed, a ground edit), never per frame. On an authored terrain only structures and
+  added or removed, a ground edit), never per frame, `REBUILD_DELAY_S` (0.3 s) after the change. A
+  rebuild that finds a scatter instance in motion (a grow-in, a shrink-out, a rock sinking away)
+  asks for the next one, since nothing else asks when the motion ends: a dab built on a rock caught
+  half under the ground would otherwise stay until an unrelated change, and two peers that caught
+  the motion at different moments would draw different ground. On an authored terrain only structures and
   tokens write into it; every scatter body and trunk is a site drawn as a dab of its own foot
   (`PainterSites`, `PainterDabs`). Tokens' feet go in a small uniform array instead.
 - **The shading field.** `PainterGroundField` gives the ground shader a normal, slope, convexity and
