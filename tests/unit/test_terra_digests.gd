@@ -113,7 +113,7 @@ func test_a_press_hashes_nothing_on_the_main_thread() -> void:
 	var now := _stats(rig)
 	assert_eq(now.full, before.full, "begin_gesture ran no full digests()")
 	assert_eq(now.caller, before.caller, "nor hashed the checked arrays on the main thread")
-	var open: Dictionary = terra.get("_open")
+	var open: TerraEditor.OpenGesture = terra.get("_open")
 	assert_eq(open.digests_before, _full_of(rig.session().settled_derive()), "and read the digests")
 	terra.abandon_gesture()
 	gut.p("begin_gesture: %d us" % usec)
