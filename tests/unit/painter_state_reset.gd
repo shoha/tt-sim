@@ -23,6 +23,9 @@ extends RefCounted
 ##   - FoliageLight.last_sun (the published sun every light gate reads): LAST_SUN_FRESH;
 ##   - FoliageDensityController.fraction (the ground-cover thinning a zoomed-out level camera sets,
 ##     found by the reverse 2-shard run: test_authored_scatter saw 14 of 20 drawn): 1.0;
+##   - StructureGeometry.manner_records (set while PainterBuildings has a map painted, cleared by
+##     its release(); a painted environment freed without it leaves every later build_one
+##     returning manner records): false;
 ##   - PainterSheet's parsed-sheet cache: emptied;
 ##   - SunShadowQuality's last tier (it skips a set to the same tier, which would race the warm-up):
 ##     forgotten, so it reads the project setting again.
@@ -115,6 +118,7 @@ static func classic() -> void:
 	RenderStyle.choice = RenderStyle.DEFAULT_CHOICE
 	FoliageLight.last_sun = LAST_SUN_FRESH
 	FoliageDensityController.fraction = 1.0
+	StructureGeometry.manner_records = false
 	PainterSheet.clear_cache()
 	PainterFields.reset()
 	SunShadowQuality.reset()
@@ -133,6 +137,7 @@ static func dirty() -> PackedStringArray:
 	_note(out, "RenderStyle.choice", RenderStyle.choice != RenderStyle.DEFAULT_CHOICE)
 	_note(out, "FoliageLight.last_sun", FoliageLight.last_sun != LAST_SUN_FRESH)
 	_note(out, "FoliageDensityController.fraction", FoliageDensityController.fraction != 1.0)
+	_note(out, "StructureGeometry.manner_records", StructureGeometry.manner_records)
 	_note(
 		out,
 		"SunShadowQuality",

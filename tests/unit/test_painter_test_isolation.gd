@@ -30,6 +30,7 @@ func test_classic_restores_every_item_it_names() -> void:
 	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	FoliageLight.last_sun = Vector4(1.0, 0.0, 0.0, 0.3)
 	FoliageDensityController.fraction = 0.5
+	StructureGeometry.manner_records = true
 	SunShadowQuality.set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 	var leaked := PainterStateReset.dirty()
 	for item in [
@@ -42,6 +43,7 @@ func test_classic_restores_every_item_it_names() -> void:
 		"RenderStyle.choice",
 		"FoliageLight.last_sun",
 		"FoliageDensityController.fraction",
+		"StructureGeometry.manner_records",
 		"SunShadowQuality"
 	]:
 		assert_has(leaked, item, "dirty() names %s" % item)
