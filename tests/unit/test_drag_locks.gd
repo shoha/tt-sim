@@ -44,14 +44,6 @@ func test_release_lock_on_free_token_is_noop() -> void:
 	assert_eq(GameState.get_drag_lock("token_1"), 0)
 
 
-func test_clear_for_peer_removes_only_that_peers_locks() -> void:
-	GameState.claim_drag_lock("token_1", 42)
-	GameState.claim_drag_lock("token_2", 99)
-	GameState.clear_drag_locks_for_peer(42)
-	assert_eq(GameState.get_drag_lock("token_1"), 0)
-	assert_eq(GameState.get_drag_lock("token_2"), 99)
-
-
 func test_locks_held_by_lists_only_that_peers_tokens() -> void:
 	GameState.claim_drag_lock("token_1", 42)
 	GameState.claim_drag_lock("token_2", 99)

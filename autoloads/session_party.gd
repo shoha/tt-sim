@@ -69,7 +69,8 @@ func owners_of(network_id: String) -> Array[String]:
 	return owners(_grants, network_id)
 
 
-## The party as taken, between tables (a copy): {"state", "owners"} each.
+## The party as taken, between tables (a copy): {"state", "owners"} each. Read by tests and the
+## net scenarios.
 func get_members() -> Array[Dictionary]:
 	var copy: Array[Dictionary] = []
 	for member in _members:

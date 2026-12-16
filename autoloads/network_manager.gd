@@ -170,7 +170,7 @@ func get_players() -> Dictionary:
 	return _players.duplicate()
 
 
-## Get player count (including self)
+## Get player count (including self). Read by the net scenarios: who is connected.
 func get_player_count() -> int:
 	return _players.size()
 
@@ -827,7 +827,7 @@ func get_player_name() -> String:
 	return _local_player_info.get("name", DEFAULT_PLAYER_NAME)
 
 
-## Set the local player's role
+## Set the local player's role. Called by tests: plays a role without a session.
 func set_player_role(role: PlayerRole) -> void:
 	_local_player_info["role"] = role
 
@@ -842,7 +842,8 @@ func is_gm() -> bool:
 	return get_local_role() == PlayerRole.GM
 
 
-## Check if game is currently in progress (for late joiner detection)
+## Check if game is currently in progress (for late joiner detection). Read by tests and the net
+## scenarios.
 func is_game_in_progress() -> bool:
 	return _game_in_progress
 

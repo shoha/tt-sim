@@ -177,7 +177,7 @@ func has_open_overlay() -> bool:
 	return _overlay_stack.size() > 0
 
 
-## Get the number of open overlays
+## Get the number of open overlays. Read by tests: the Escape route's depth.
 func get_overlay_count() -> int:
 	return _overlay_stack.size()
 
@@ -385,7 +385,7 @@ func set_street_hints(on: bool, brush_owns_keys: bool = false) -> void:
 		_input_hints.set_street(on, brush_owns_keys)
 
 
-## Whether the base hints are the street's (the camera is at the eye).
+## Whether the base hints are the street's (the camera is at the eye). Read by tests.
 func is_street_hints() -> bool:
 	return _input_hints != null and _input_hints.is_street()
 

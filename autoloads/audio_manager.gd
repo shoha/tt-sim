@@ -98,7 +98,8 @@ func play(sound: StringName, volume_offset_db: float = 0.0, pitch_scale: float =
 	_queue.request(sound, _now_s(), volume_offset_db, pitch_scale)
 
 
-## Every sound name the manifest declares, sorted; only those on `bus` when given.
+## Every sound name the manifest declares, sorted; only those on `bus` when given. Read by tests:
+## what the manifest registered.
 func sound_names(bus: String = "") -> Array[StringName]:
 	return _queue.names(bus)
 

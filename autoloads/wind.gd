@@ -75,6 +75,7 @@ func clear_clock_override() -> void:
 	_pinned = false
 
 
+## Whether the wind clock is pinned. Read by the render jobs' steady probe.
 func is_clock_pinned() -> bool:
 	return _pinned
 

@@ -1699,7 +1699,6 @@ func has_authority() -> bool
 ```gdscript
 func update_token_property(network_id: String, property: String, value: Variant) -> void
 func sync_from_board_token(token: BoardToken) -> void
-func apply_to_board_token(network_id: String, token: BoardToken) -> void
 ```
 
 #### Batch Operations
@@ -1724,7 +1723,6 @@ func claim_drag_lock(network_id: String, peer_id: int) -> bool
 func release_drag_lock(network_id: String) -> void
 func get_drag_lock(network_id: String) -> int
 func get_drag_locks_held_by(peer_id: int) -> Array[String]
-func clear_drag_locks_for_peer(peer_id: int) -> void
 ```
 
 These change `GameState` only. Table play frees locks through
