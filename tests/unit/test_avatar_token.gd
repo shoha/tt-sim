@@ -71,14 +71,11 @@ func test_placement_round_trips_the_recipe_through_json() -> void:
 	assert_eq(restored.pack_id, "")
 
 
-func test_state_round_trips_the_recipe_and_from_placement_carries_it() -> void:
-	var placement := TokenPlacement.new()
-	placement.avatar_recipe = RECIPE.duplicate(true)
-	var state := TokenState.from_placement(placement)
-	assert_eq(state.avatar_recipe, RECIPE)
+func test_state_round_trips_the_recipe() -> void:
+	var state := TokenState.new()
+	state.avatar_recipe = RECIPE.duplicate(true)
 	var restored := TokenState.from_dict(state.to_dict())
 	assert_eq(restored.avatar_recipe, RECIPE)
-	assert_eq(restored.duplicate_state().avatar_recipe, RECIPE)
 
 
 func test_level_save_and_load_keeps_the_avatar() -> void:
@@ -128,7 +125,6 @@ func test_old_level_without_the_field_loads_unchanged() -> void:
 	assert_eq(placement.avatar_recipe, {})
 	assert_eq(placement.variant_id, "shiny")
 	assert_false(placement.to_dict().has("avatar_recipe"), "a pack token's entry is unchanged")
-	assert_false(TokenState.from_placement(placement).to_dict().has("avatar_recipe"))
 
 
 func test_network_payload_of_an_avatar_token_carries_the_recipe() -> void:

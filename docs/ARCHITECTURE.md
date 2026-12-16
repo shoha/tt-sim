@@ -1362,9 +1362,7 @@ rather than in `ASSET_PIPELINE.md`.
   the map edges (the real step is `extent / (samples - 1)`, within half a spacing of the
   nominal one). `MapDocument.world_to_sample()` / `sample_to_world()` convert.
 - **In memory:** rows are one flat `PackedFloat32Array` per asset (10 floats a row) and
-  masks are `PackedByteArray`s on the sample grid, the forms brushes edit cheaply;
-  `MapDocument.scatter_groups()` converts rows to the Array rows
-  `ScatterGlbUtils.build_scatter()` takes.
+  masks are `PackedByteArray`s on the sample grid, the forms brushes edit cheaply.
 - **Untrusted input:** documents arrive from the host peer, so `parse()` validates like
   `PaletteLibrary`: caps before allocation (1..64 cells per axis, spacing 0.1..1.0 m, at
   most 641 samples per axis, per-entry byte caps and 64 MB in total, 200,000 rows per asset
@@ -2332,7 +2330,7 @@ var is_hidden_from_gm: bool = false
 var status_effects: Array[String] = []
 ```
 
-Key methods: `from_board_token()`, `from_placement()`, `apply_to_token()`, `to_dict()` / `from_dict()`, `diff()`, `should_sync_to_client()`.
+Key methods: `from_board_token()`, `apply_to_token()`, `to_dict()` / `from_dict()`, `diff()`.
 
 ### TokenConfig Resource
 

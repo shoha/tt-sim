@@ -59,24 +59,3 @@ func test_from_dict_with_defaults() -> void:
 	assert_eq(restored.current_health, 100)
 	assert_true(restored.is_visible_to_players)
 	assert_true(restored.is_alive)
-
-
-func test_get_display_name_with_token_name() -> void:
-	var placement = TokenPlacement.new()
-	placement.token_name = "My Token"
-	placement.asset_id = "25"
-	assert_eq(placement.get_display_name(), "My Token")
-
-
-func test_get_display_name_fallback_to_asset_id() -> void:
-	var placement = TokenPlacement.new()
-	placement.token_name = ""
-	placement.asset_id = "25"
-	assert_eq(placement.get_display_name(), "25")
-
-
-func test_get_display_name_unknown() -> void:
-	var placement = TokenPlacement.new()
-	placement.token_name = ""
-	placement.asset_id = ""
-	assert_eq(placement.get_display_name(), "Unknown Token")
