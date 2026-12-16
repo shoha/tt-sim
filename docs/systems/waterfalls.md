@@ -269,8 +269,8 @@ sculpt stroke by a fall re-evaluates `is_fall` on the new ground, and sculpting 
 - **The fall carve (phase 4c, P4c-2 and P4c-2b, 2026-10-04):** a step `WaterFalls.fall_flags()`
   marks (the upper reach 0.75 m or more over the lower, the drop test alone: the ground is not
   carved yet) is carved as a waterfall, not a riffle (`WaterCarve.river_goals(..., flags)`, one
-  byte per shared point, built into the `RiverProfile` the carve reads, and run through
-  `WaterEditor.compute`). The pool tail still rises to the full
+  byte per shared point, built into the `RiverProfile` the carve reads, and run by the document
+  planner's carve, as starting landforms do). The pool tail still rises to the full
   crest (`CREST_M` 5 cm under the upper level whatever the depth: `step_shape(..., full)`
   skips the small-step `CREST_RISE_PER_DROP` rule, so a fall is never a low bar; since card
   painter-fall-lip the crest is `fall_crest_depth()`, the channel's depth up to 12 cm). The

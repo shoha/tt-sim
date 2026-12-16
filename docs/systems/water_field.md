@@ -433,8 +433,7 @@ descending part when it climbs (next section). Known limits: a re-drawn stroke's
 stabilize (spread 0.37 to 0.35 m, only the reach count settles); the dig refit trades film for
 drained stretch; `refit` has no cut limit (next section).
 Tests: `test_water_conditioner.gd` (the units, the fuzzer, the tables), `test_water_condition_
-pipeline.gd` (plan_river on and off, the report, hints, the editor's undo and redo and worker,
-`refit_document` and `refit_water`, water does not climb).
+pipeline.gd` (plan_river on and off, the report, hints, `refit_document`, water does not climb).
 
 ## A river cuts through a rise (card painter-water-cut, look-pending)
 
@@ -477,14 +476,14 @@ parts. Switch `WaterEdit.cut_through` (true in every build; false brings back th
   Past about 13 m of rise the reach is capped and the bank ends in the fade's steeper wall.
 - **Things in the way.** Scatter and rocks follow the existing carve's rules; other water crossed
   joins as before; walls, structures and crossings are not cut: they follow the lowered ground in
-  the stroke's history entry (`WaterEditor._finish`), as with any carve. Nothing stops a river at a
+  the gesture's history entry (`WaterEditor._finish`), as with any carve. Nothing stops a river at a
   structure (not built: a river that stops at a building and says so).
 - **Ends.** An end is joined to water beside it only when that does not dig: if the joined line's
   `rise_cut` is more than `WaterEdit.JOIN_CUT_M` (0.5 m) over the drawn line's, the line stays as
   drawn and the end is said (`perched_head`): a head on a plateau, snapped into the pond at its
   foot, would have dug a canal through the plateau.
-- **Undo.** One stroke, one history entry (the height diff and the water model), as every carve.
-  Erasing a river never restored its carve, and a cut is the same: the erased river leaves its cut.
+- **Undo.** One stroke, one history entry, as every carve. Erasing a river never restored its
+  carve, and a cut is the same: the erased river leaves its cut.
 - **Planned on the cut ground** (card painter-water-cutband, look-pending; switch
   `WaterEdit.plan_on_cut`). The owner (2026-11-22): "The pale band below each rise is wrong". Switched
   off one term at a time (`attr_sheet.png`: the white, the lap, the pool floor, the film and bank
@@ -512,7 +511,7 @@ parts. Switch `WaterEdit.cut_through` (true in every build; false brings back th
 - **No hint.** The owner (2026-11-22): "The hint is unwanted". A cut is not said: the `cut_through`
   hint is removed from `WaterHints`, `plan_river` and `WaterRefit.refit`; `report.cut` and
   `report.rise_cut` still record it, and `refit`'s `cut` still counts the strokes. Every other river
-  hint is said when the stroke has landed (`WaterEditor.river_hints_landed`), as before.
+  hint is said at the release (a Water press's river says `TerraWaterTools.last_hints`).
 - **Re-fit.** `WaterRefit.refit` no longer reverses a run of climbing reaches: the tree solve lowers
   them onto the water above (the running minimum) and the re-carve cuts the rise; `reversed` is
   always 0, `cut` counts the strokes (not said).
@@ -563,28 +562,20 @@ What a blocked plan becomes now (`WaterEdit._descending`, switch `WaterEdit.stop
   lines that each run downhill. The author's ground is never cut for any of it. The hint
   `stopped_at_rise` says the line was split (`report.stopped`, `kept_m`, `drawn_m`).
 
-The gesture is not lost (card painter-water-climb-2). `plan_river` returns one chain to about
-twenty callers, so the parts land in the editor: `WaterEditor.carve_river` hands `report.rest` to
-the edit's worker (`_compute_rest`), which plans each part on the snapshot as it stands with the
-parts before it carved, carves it and adds it, at most `WaterEdit.MAX_PIECES` (8), a part's own
-rest queued behind. A part that ends in the pool of a part before it takes that pool's level (it
-ends in the tapered tail, where the carved ground is the pool's surface, and would stand 0.15 m
-under it). A part the plan refuses (too short to hold water) is dropped, and so is a part whose
-own plan would cut more than `WaterEdit.REST_CUT_M` (0.5 m, one reach's span) into the drawn
-ground: planned alone, a part over a 1.6 m wall levels the crest to its pool with a cut just
-under the 1.5 m limit that blocked the whole line (measured on the test walls: 2.72 m of ground
-removed against 1.44 m for the longest part alone), which is the gorge the rule exists to
-refuse. `WaterEditor.last_report` says how many landed (`pieces`) and the meters dropped
-(`dropped_m`). One job, one landing, ONE history entry: undo removes every part. The test walls
-(a 25 m line over three walls, `test_a_gesture_over_walls_lands_every_part_in_one_entry`): more
-than the longest part lands, no stored climb, the pools at the feet one level, no cut more than
-0.5 m deeper than the longest part's own. On the verdict map's line over its walls two parts
-land (view `walls_w`): the stream off the last wall and a flat reach on that wall's terrace that
-shares its head; the walls north of it stay dry and whole. Callers of `plan_river` other than
-the editor (tests, the corpus builder) still land the one part. Not done: a part that reaches
-the map edge gets no skirt course of its own (only the first part's ends are attached,
-`RiverExits.attach`), the toast is said at plan time, before the worker knows what was dropped,
-and `WaterRefit.refit` still reverses and cuts (it should use `monotone_parts` too).
+`plan_river` returns one chain, so a caller that wants the whole gesture plans each part of
+`report.rest` in turn on the document as it stands with the parts before it carved, at most
+`WaterEdit.MAX_PIECES` (8), a part's own rest queued behind. A part that ends in the pool of a
+part before it takes that pool's level (it ends in the tapered tail, where the carved ground is
+the pool's surface, and would stand 0.15 m under it). A part the plan refuses (too short to hold
+water) is dropped, and so is a part whose own plan would cut more than `WaterEdit.REST_CUT_M`
+(0.5 m, one reach's span) into the drawn ground: planned alone, a part over a 1.6 m wall levels
+the crest to its pool with a cut just under the 1.5 m limit that blocked the whole line
+(measured on the test walls: 2.72 m of ground removed against 1.44 m for the longest part
+alone), which is the gorge the rule exists to refuse. `test_a_line_split_at_its_rises_lists_its_other_parts`
+covers the listing. A Water press does not run this planner. Not done: a part that reaches the
+map edge gets no skirt course of its own (only the first part's ends are attached,
+`RiverExits.attach`), and `WaterRefit.refit` still reverses and cuts (it should use
+`monotone_parts` too).
 
 Stored documents are drawn as stored: the field reports each climb as a `climb` event and a re-fit
 removes it. Two structures were compared on the stored verdict map before the plan rule was

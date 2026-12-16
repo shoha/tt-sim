@@ -742,9 +742,11 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   faces and is ground elsewhere), so it regenerates nothing. `slot_refusal()` walks the
   entries only when all `MapDocument.PAINT_SURFACE_LIMIT` (8) slots are taken
   (`MapDocument.used_surface_slots`, one pass that stops at each sample's first unused entry).
-- **Water (P4-3):** `water.carve_river()`, pond strokes and water erases (`WaterEditor`),
-  one history entry each, with the ground, water surface, wet dressing and plants
-  following; see [docs/systems/water.md](systems/water.md) (Authoring).
+- **Water (P4-3):** a river, a pond stroke and a water erase are `TerraEditor` gestures
+  (`carve_river`, `paint_pond_begin`, `erase_water_begin`; `TerraWaterTools`, `TerraWaterLive`),
+  one history entry each; `AuthoringEditor.water` (`WaterEditor`) lands the derived water, with
+  the water surface, wet dressing and plants following; see
+  [docs/systems/water.md](systems/water.md) (Authoring).
 - **Water tool (P4-4):** `BrushTool.Mode.WATER`, its work done by a `WaterBrush`
   (`scenes/states/authoring/water_brush.gd`, `BrushTool.water`: shape, depth and flow the
   panel's `WaterToolPane` sets). River: the line tool Fire's Line shares (card F5e): the press
@@ -753,18 +755,19 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   tool's ribbon on the ground at the river's width, a gradient and chevrons pointing downstream
   (`LineRibbon` in `WaterBrush.ribbon_style()`, explicit indices, the inside of a tight bend
   clamped so quads never twist) with the readout "River  Waist  40 ft" in the level's units;
-  the release carves it (`carve_river`, the drawn
+  the release carves it (`TerraEditor.carve_river`, the drawn
   direction is the flow), and the line stays as a veil of water (the pond's, `river_shape`)
-  until the carve (on a worker) lands; RMB
+  until its water draws; RMB
   or Escape before the release drops it. Pond: a pond stroke dabbed like the Biome brush, the
   dab growing with dwell (up to 1.35x), its dabs previewed as faint discs; a press in a pond
-  extends it. Ctrl at the press (either tile): an erase stroke, the reaches it will remove
-  drawn red. The width is the brush size (`BrushTool.water_radius()`,
+  extends it. Ctrl at the press (either tile): an erase stroke, in the erase ring's salmon with
+  the chip "Erase water". The width is the brush size (`WaterBrush.stroke_radius`,
   `WaterBrush.radius_for`: never below the depth class's `WaterCarve.min_half_width`, at most
   `WaterBody.MAX_HALF_WIDTH_M`; the Water mode's brush may go down to 0.2 m, the others keep
-  1 m). A refused press or release emits `water_refused` (the controller toasts it). The
+  1 m). A refused press or release emits `BrushTool.refused` (the controller toasts it). The
   controller sets `use_worker`, and the rail item is enabled where water can be carved or,
-  on a dressed GLB, only when the document has water to erase (`set_water_available`).
+  on a dressed GLB, only when the document has water to cross: the Crossing tab
+  (`set_water_available`).
 - **Bounds on relief:** the camera's near plane stays above the terrain's top
   (`CameraController.set_ground_top`, set by `MapSourceLoader.install` for any map with an
   `AuthoredTerrain`, play time included, and every frame in authoring; the camera moves back
@@ -1407,14 +1410,16 @@ planes. Waterfall curtains are the sibling `AuthoredWater-falls` mesh. See
 
 ### Carving water
 
-Phase 4, P4-3 to P4-5: what a river or pond does to the ground, the plants and the rocks, as an
-editor API the Water tool calls. `AuthoringEditor.water` (`WaterEditor`,
-`scenes/states/authoring/water_editor.gd`) carves rivers, paints and erases ponds and erases
-rivers, one history entry each, with the heavy pure half on a worker; `WaterEdit`
-(`utils/water_edit.gd`) plans the model edits (reaches, confluences, whole-river erase),
-`WaterCarve` (`utils/water_carve.gd`) the ground goals (cross-section, reach steps and riffles,
-basins, beaches, the fall profile), and `WaterDressing` (`utils/water_dressing.gd`) the wet
-dressing the ground shader draws and the scatter reads. See
+What a river or pond does to the ground, the plants and the rocks. The Water tool's presses are
+`TerraEditor` gestures (`carve_river`, `paint_pond_begin`, `erase_water_begin`; `TerraWaterTools`,
+`TerraWaterLive`), one history entry each; the terrain core's derive writes the bodies, the
+pond mask and the heights. `AuthoringEditor.water` (`WaterEditor`,
+`scenes/states/authoring/water_editor.gd`) lands that water (the wet dressing and owners on a
+worker, then the surface, the ground's layers, the wet rocks and the regrowth). `WaterEdit`
+(`utils/water_edit.gd`) is the pure document planner (reaches, confluences) that starting
+landforms use, `WaterCarve` (`utils/water_carve.gd`) the ground goals (cross-section, reach steps
+and riffles, basins, beaches, the fall profile), and `WaterDressing` (`utils/water_dressing.gd`)
+the wet dressing the ground shader draws and the scatter reads. See
 [docs/systems/water.md](systems/water.md) (Authoring) and, for the fall carve,
 [docs/systems/waterfalls.md](systems/waterfalls.md).
 
