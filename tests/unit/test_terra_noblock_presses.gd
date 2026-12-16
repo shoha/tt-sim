@@ -83,6 +83,17 @@ func _press(rig: TerraRig, kind: String) -> void:
 			assert_not_null(lot, "a cottage lot")
 			if lot != null:
 				assert_true(e.structures.add(lot) >= 0, "the cottage is placed (or queued)")
+		"two_structures":
+			# Two lots laid before either lands: each takes its id when it lands, so both stand.
+			for x: float in [24.0, 16.0]:
+				var c := rig.corpus.at(x, 33)
+				var plan := PackedVector2Array(
+					[c + Vector2(-2, -2), c + Vector2(2, -2), c + Vector2(2, 2), c + Vector2(-2, 2)]
+				)
+				var lot := e.structures.lot("core:cottage", plan, 100)
+				assert_not_null(lot, "a cottage lot")
+				if lot != null:
+					assert_true(e.structures.add(lot) >= 0, "the cottage is placed (or queued)")
 		"crossing":
 			# Upstream of the flank's fall: the ground drops about 1.9 m between corpus x 37.5
 			# and 33, so the river model may record a fall there, and a crossing keeps clear of
@@ -127,6 +138,7 @@ func _check_press(kind: String) -> void:
 	assert_eq(queued.editor.terra.waits, waits, "nothing waited while landing")
 	assert_eq(queued.digests(), at_once.digests(), "the digests")
 	assert_eq(queued.doc.heights, at_once.doc.heights, "the heights")
+	assert_eq(queued.doc.structures.size(), at_once.doc.structures.size(), "the structures")
 	assert_eq(queued.history.undo_count(), at_once.history.undo_count(), "the history's size")
 	assert_eq(queued.history.next_undo_label(), at_once.history.next_undo_label(), "its newest")
 	var drift := MapFingerprint.diff(
@@ -139,6 +151,12 @@ func _check_press(kind: String) -> void:
 ## a snapshot of the ground no landing writes (StructureGeometry.ground_snapshot).
 func test_structure_press_waits_for_nothing() -> void:
 	await _check_press("structure")
+
+
+## Two structure presses made before either lands both stand, each under its own id: a new
+## structure takes its id when its press lands, not when it is pressed.
+func test_two_quick_structure_presses_keep_both() -> void:
+	await _check_press("two_structures")
 
 
 func test_crossing_press_waits_for_nothing() -> void:

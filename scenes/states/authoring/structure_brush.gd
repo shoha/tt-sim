@@ -441,10 +441,12 @@ func finish(editor: AuthoringEditor) -> int:
 		if placed >= 0:
 			seed_value = StructureEditor.next_seed(seed_value)
 			_wanted = {}
-			# The new building is the selection; the old one is remembered for an undo.
 			var laid_over := selected_id >= 0
-			_came_from[placed] = selected_id
-			select(placed)
+			# The new building is the selection; the old one is remembered for an undo. A lay that
+			# waits for the ground (QUEUED) has no id until it lands, so the selection stays.
+			if placed != StructureEditor.QUEUED:
+				_came_from[placed] = selected_id
+				select(placed)
 			if laid_over:
 				gesture_done.emit(&"lay")
 			gesture_done.emit(&"drag" if from.distance_to(to) >= DRAG_MIN_M else &"click")
@@ -668,7 +670,9 @@ func duplicate_selected(editor: AuthoringEditor) -> bool:
 	var copy := editor.structures.duplicate(selected_id)
 	if copy < 0:
 		return false
-	select(copy)
+	# A copy that waits for the ground (QUEUED) has no id until it lands: the selection stays.
+	if copy != StructureEditor.QUEUED:
+		select(copy)
 	gesture_done.emit(&"copy")
 	return true
 

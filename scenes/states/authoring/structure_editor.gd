@@ -139,10 +139,16 @@ static func next_seed(current: int) -> int:
 
 ## Lays `structure` as one history entry: a structure whose id the document holds replaces it,
 ## any other is added under a free id. Returns its id, or -1 when the document is full or the
-## writer would refuse it (last_refusal).
+## writer would refuse it (last_refusal), or QUEUED while it waits for the ground.
+## Whether it replaces or adds is decided against the document at the press; a new structure takes
+## its free id when the press lands, so two lots laid before either lands (both stamped with the
+## same next_structure_id() by lot()) stand as two structures.
 func add(structure: Structure) -> int:
 	if not _editor().presses.is_running():
-		return _editor().presses.run(add.bind(structure.copy()), QUEUED)
+		var pressed := structure.copy()
+		if _editor().document.structure(pressed.id) == null:
+			pressed.id = 0
+		return _editor().presses.run(add.bind(pressed), QUEUED)
 	var doc := _editor().document
 	last_refusal = &""
 	var existing := doc.structure(structure.id)
