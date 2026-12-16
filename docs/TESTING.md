@@ -29,6 +29,24 @@ The serial form runs one ordered process, for debugging an order-dependent failu
 godot --headless --path . --script res://addons/gut/gut_cmdln.gd -- -gconfig=tests/.gutconfig.json
 ```
 
+### Running one script or a few
+
+One script, by part of its name, with the full run's configuration and hooks:
+
+```
+godot --headless --path . --script res://addons/gut/gut_cmdln.gd -- -gconfig=tests/.gutconfig.json -gselect=test_terra_editor
+```
+
+Several named scripts in one process. The empty `-gconfig=` matters: with a configuration that
+lists a folder, `-gtest` adds to the folder and the whole suite runs (about ten minutes). An empty
+configuration carries no hooks and no exit, so name them: without the pre-run hook the scripts do
+not start from the state the suite gives them and unrelated tests fail, and without `-gexit` the
+process never ends.
+
+```
+godot --headless --path . --script res://addons/gut/gut_cmdln.gd -- -gconfig= -gtest=res://tests/unit/test_a.gd,res://tests/unit/test_b.gd -gexit -gpre_run_script=res://tests/gut_pre_run.gd -gpost_run_script=res://tests/gut_post_run.gd
+```
+
 ### Named subsets
 
 Each subset is a config under `tests/` that lists script paths, chosen by what the script exercises
