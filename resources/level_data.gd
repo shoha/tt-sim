@@ -231,12 +231,6 @@ func update_token_placement(placement: TokenPlacement) -> void:
 			return
 
 
-## Clear all token placements
-func clear_tokens() -> void:
-	token_placements.clear()
-	_update_modified_time()
-
-
 func _update_modified_time() -> void:
 	modified_at = int(Time.get_unix_time_from_system())
 

@@ -65,7 +65,6 @@ const BURY_MARGIN: float = -1.0
 const ELL_PER_INST: int = 16
 const SEG_PER_INST: int = 32
 const SLOT_PER_INST: int = 64
-const SHADOW_PER_INST: int = 64
 ## The mass sphere's tessellation (8 x 5 would be 80 triangles a sphere, 6 x 3 is 36; the
 ## block-in's cost follows its triangles, 0.2 to 0.45 ms less at the forest and taiga views)
 ## and the factor its x and z are inflated by so the coarser solid keeps the 8 x 5's volume (the

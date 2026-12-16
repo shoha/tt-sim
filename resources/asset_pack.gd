@@ -154,20 +154,6 @@ func get_icon_url(asset_id: String, variant_id: String = "default") -> String:
 	return ""
 
 
-## Check if this pack has remote assets available
-func has_remote_assets() -> bool:
-	return base_url != "" or _has_variant_urls()
-
-
-## Check if any variant has direct URLs
-func _has_variant_urls() -> bool:
-	for asset in assets.values():
-		for variant in asset.variants.values():
-			if variant.model_url != "" or variant.icon_url != "":
-				return true
-	return false
-
-
 ## Parse an AssetPack from a manifest dictionary
 ## pack_path can be empty for remote-only packs
 static func from_manifest(manifest: Dictionary, pack_path: String = "") -> AssetPack:
