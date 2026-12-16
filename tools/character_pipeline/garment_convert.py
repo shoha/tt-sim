@@ -715,10 +715,19 @@ def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print
     # skin between cloth vertices: split the faces it shows through, so push_out moves new vertices on the
     # chord rather than push_over the faces' far corners (2026-12-16: push_over blew a tunic's cuff out
     # from 4.4 to 13 cm off the forearm's axis, in fins from its rim to one vertex on the wrist)
+    # A skirt's cloth below the hips is draped (_draped): it follows both legs, not the skin under it, and
+    # keeps push_over's room over the thighs, which a striding thigh needs (2026-12-16: refined, the robe
+    # sat tight on Stout's thighs and they poked through it battle-ready and punching, 6-33 -> 104-124 cm2)
+    drv = base.drv
+    hips = drv.H[[drv.index['thigh_l'], drv.index['thigh_r']]]
+    y_c, y_hip = crotch_height(Vb), float(hips[:, 1].mean())
+    skirt = bridges_legs(P, Fg, y_c - DRAPE_DEPTH * (y_c - float(drv.H[drv.index['calf_l'], 1])),
+                         float(hips[:, 2].mean()))
     n_dec, n_split = len(Fg), 0
     for _ in range(REFINE_ROUNDS):
         P, _, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)
-        P, Fg, k = convert.refine_chords(P, Fg, Vb, Fb, target * REFINE_MIN)
+        P, Fg, k = convert.refine_chords(P, Fg, Vb, Fb, target * REFINE_MIN,
+                                         keep=P[:, 1] < y_hip if skirt else None)
         n_split += k
         if not k:
             break

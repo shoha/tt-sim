@@ -58,12 +58,15 @@ def chord_hits(Q, F, Vbody, Nb, reach: float) -> list:
     return hits
 
 
-def refine_chords(P, F, Vbody, Fbody, min_edge: float, reach: float = 0.03):
+def refine_chords(P, F, Vbody, Fbody, min_edge: float, reach: float = 0.03, keep=None):
     """Where skin shows between cloth vertices that all clear it (chord_hits), split the longest edge of
-    each face it shows through, if longer than `min_edge`: the new vertex lies on the chord, and push_out
-    then moves it, not the face's far corners. Returns (P, F, edges split)."""
+    each face it shows through, if longer than `min_edge` and no corner of it is in `keep` (a mask over
+    P): the new vertex lies on the chord, and push_out then moves it, not the face's far corners. Returns
+    (P, F, edges split)."""
     import bmesh
     hits = chord_hits(P, F, Vbody, geom.vertex_normals(Vbody, Fbody), reach)
+    if keep is not None:
+        hits = [h for h in hits if not keep[F[h[1]]].any()]
     if not hits:
         return P, F, 0
     bm = bmesh.new()

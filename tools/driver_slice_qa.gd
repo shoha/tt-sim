@@ -27,15 +27,16 @@ extends SceneTree
 ## One line per family and outfit (each pose's poke/through/hole), the three worst bones, then per
 ## outfit and pose the totals. `data=`: an export folder to check instead of the installed assets.
 ## `budget`: exit 1 when any one figure in any pose has more of a defect than BUDGET allows
-## (`budget=poke:90,through:170,hole:40` sets its own), so an export stops on an asset that needs
+## (`budget=poke:60,through:170,hole:40` sets its own), so an export stops on an asset that needs
 ## work. `json=`: the areas as a file. The slice's build (tools/character_pipeline/build_slice.py)
 ## runs it on each export and installs the assets only when it passes.
 
 ## The most of each defect (cm2) one figure may show in one pose: the worst figures of the outfits
-## that render clean in close-ups on the scripted base (poke 73 on Stout in the viking
-## outfit, through 139 on Stout walking in the habit, hole 31 on Hulking in the viking outfit
-## casting), about a quarter over.
-const BUDGET := {"poke": 90, "through": 170, "hole": 40}
+## that render clean in close-ups on the scripted base (poke 49 on Toy punching in the robe,
+## seen from four sides on 2026-12-16 once a poke counted only the area under the surface; through
+## 139 on Stout walking in the habit, hole 31 on Hulking in the viking outfit casting), about a
+## quarter over.
+const BUDGET := {"poke": 60, "through": 170, "hole": 40}
 
 ## Square centimeters in a square meter: the defects are measured as area (see the header).
 const CM2 := 10000.0
