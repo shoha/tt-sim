@@ -2338,22 +2338,6 @@ var status_effects: Array[String] = []
 
 Key methods: `from_board_token()`, `from_placement()`, `apply_to_token()`, `to_dict()` / `from_dict()`, `diff()`, `should_sync_to_client()`.
 
-### TokenConfig Resource
-
-Optional configuration for token creation:
-
-```gdscript
-class_name TokenConfig extends Resource
-
-var model_scene: PackedScene       # Model to use
-var animation_tree_scene: PackedScene  # Custom animations (optional)
-var use_convex_collision: bool = true
-var lock_rotation: bool = true
-var token_name: String = "Token"
-var is_player_controlled: bool = false
-var max_health: int = 100
-```
-
 ### Token Lifecycle
 
 1. **Spawn**: Created from asset pack via `BoardTokenFactory`
