@@ -26,7 +26,6 @@ var _log := PackedStringArray()
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	TerraBridgeLive.handover_cap_usec = _cap
 	if _rig != null and is_instance_valid(_rig.root):
 		_rig.root.free()
@@ -37,7 +36,6 @@ func test_a_river_drawn_up_onto_a_tier_is_carved_through_it_held_and_settled() -
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	TerraBridgeLive.handover_cap_usec = 60000000
 	_rig = await _tier_rig(_corpus_tier())
 	assert_true(await TerraRig.settle(get_tree(), [_rig]), "the load settles")
@@ -92,7 +90,6 @@ func test_a_river_off_a_sculpted_tier_keeps_its_fall_wherever_it_is_pressed() ->
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	TerraBridgeLive.handover_cap_usec = 60000000
 	var failed := PackedStringArray()
 	for stop: float in STOPS:

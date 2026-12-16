@@ -12,7 +12,6 @@ var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -52,7 +51,6 @@ func test_wet_rows_are_the_rows_over_deep_enough_water() -> void:
 
 
 func _rig(hide: bool) -> TerraRig:
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self, true, true)
 	_rigs.append(rig)
 	rig.session().bridge.set("hide_wet", hide)

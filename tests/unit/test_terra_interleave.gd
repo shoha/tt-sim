@@ -19,7 +19,6 @@ var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -27,7 +26,6 @@ func after_each() -> void:
 
 
 func _rig() -> TerraRig:
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	return rig

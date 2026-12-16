@@ -1,9 +1,8 @@
 class_name TerraRig
 extends RefCounted
 ## A map with the terrain corpus loaded through MapSourceLoader and an authoring editor over it, as
-## authoring and the play side make one (test_terra_editor, test_terra_live_edits). Build with
-## the switch set as the test needs (TerraCore.switch_override); with it on the map has a
-## TerraSession and its bridge, whose editor is this rig's.
+## authoring and the play side make one (test_terra_editor, test_terra_live_edits). With the
+## native library the map has a TerraSession and its bridge, whose editor is this rig's.
 
 const CELLS := Vector2i(24, 24)
 const MAX_FRAMES := 900

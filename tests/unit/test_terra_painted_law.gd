@@ -22,7 +22,6 @@ var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -165,7 +164,6 @@ func test_a_held_raise_reads_the_derive_and_writes_the_document_once() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	var terrain := rig.root.get_node("AuthoredTerrain") as AuthoredTerrain
@@ -206,7 +204,6 @@ func test_an_edge_stroke_moves_the_skirt_and_its_collision_lands_from_a_worker()
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	var terrain := rig.root.get_node("AuthoredTerrain") as AuthoredTerrain
@@ -272,7 +269,6 @@ func test_a_swap_s_skirt_leaves_a_fed_shade_field_alone() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	var terrain := rig.root.get_node("AuthoredTerrain") as AuthoredTerrain

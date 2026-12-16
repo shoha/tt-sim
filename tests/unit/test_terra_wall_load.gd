@@ -22,7 +22,6 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -34,7 +33,6 @@ func after_each() -> void:
 
 ## The corpus map with a stone wall laid live along HILL_WALL by the Wall tool's own call, landed.
 func _live() -> TerraRig:
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the corpus map loads")

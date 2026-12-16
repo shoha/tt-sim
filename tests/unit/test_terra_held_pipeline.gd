@@ -29,7 +29,6 @@ var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	HeightEditor.snap_eps_m = 0.001
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
@@ -214,7 +213,6 @@ func test_a_filtered_pipelined_held_smooth_lands_as_the_whole_one() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var fast := await _painted_rig()
 	var whole := await _painted_rig()
 	var a := Vector2(-6, -5)
@@ -234,7 +232,6 @@ func test_a_filtered_pipelined_held_smooth_lands_as_the_whole_one() -> void:
 
 ## A painted rig (as _painted_rig) with a meadow's plants over the middle of the map, settled.
 func _planted_rig() -> TerraRig:
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self, true, true)
 	_rigs.append(rig)
 	var editor := rig.editor
@@ -295,7 +292,6 @@ func test_a_release_record_fills_while_the_water_lands() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
@@ -330,7 +326,6 @@ func test_the_join_takes_only_a_done_derive() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")

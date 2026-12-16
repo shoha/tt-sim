@@ -17,7 +17,6 @@ var _cap := TerraBridgeLive.handover_cap_usec
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	TerraBridgeLive.handover_cap_usec = _cap
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
@@ -260,7 +259,6 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	# The hand-over's asserts count frames, not wall-clock time: a slow runner's stepped frames must
 	# not reach the cap and release the give-way early (CI on 4b63fe52).
 	TerraBridgeLive.handover_cap_usec = 60000000
@@ -410,7 +408,6 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	TerraBridgeLive.handover_cap_usec = 60000000
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)

@@ -17,7 +17,6 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	for file_name in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + file_name)
 	DirAccess.remove_absolute(DIR.trim_suffix("/"))
@@ -158,8 +157,6 @@ func test_card_edit_map_reaches_the_title() -> void:
 	title.map_panel.edit_button.pressed.emit()
 	assert_signal_emitted_with_parameters(title, "edit_map_requested", [title.map_panel.info])
 	assert_eq(title.map_panel.info.path, info.path)
-	# Generate needs the terrain core (NewMapCard.NO_CORE); the switch-off leg runs this too.
-	TerraCore.switch_override = true
 	title.new_map_card.generate()
 	assert_signal_emitted(title, "build_map_requested")
 

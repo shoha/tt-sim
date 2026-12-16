@@ -16,7 +16,6 @@ var _rigs: Array[TerraRig] = []
 
 
 func after_each() -> void:
-	TerraCore.switch_override = null
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -26,7 +25,6 @@ func after_each() -> void:
 ## A rig with the core on, its wet dressing refreshed on a worker (the game's WaterEditor), and its
 ## sculpt releases deferred or not; every history entry's label and gesture land in `entries`.
 func _rig(defer: bool, entries: Array) -> TerraRig:
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	rig.editor.water.use_worker = true

@@ -16,10 +16,6 @@ const DABS := 24
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 
 
-func after_each() -> void:
-	TerraCore.switch_override = null
-
-
 func _settle(s: TerraSession) -> bool:
 	for i in MAX_FRAMES:
 		if s.is_ready():
@@ -78,7 +74,6 @@ func test_the_grid_holds_the_derive_through_a_held_raise() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var m := await _load()
 	var s: TerraSession = m.session
 	var terrain: AuthoredTerrain = m.terrain
@@ -263,7 +258,6 @@ func test_both_looks_draw_the_grid() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var m := await _load()
 	var terrain: AuthoredTerrain = m.terrain
 	var grid := terrain.ground_grid

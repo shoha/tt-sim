@@ -29,10 +29,6 @@ const BOWL_C := 16
 const FIRST_HALF_S := 0.05
 
 
-func after_each() -> void:
-	TerraCore.switch_override = null
-
-
 func _settle(s: TerraSession, wf: PainterWaterField) -> bool:
 	for i in MAX_FRAMES:
 		if s.is_ready() and not wf.updating():
@@ -43,7 +39,6 @@ func _settle(s: TerraSession, wf: PainterWaterField) -> bool:
 
 ## The corpus map under the switch: [root, session, corpus, doc].
 func _map() -> Array:
-	TerraCore.switch_override = true
 	var c := TerraCorpus.build(CELLS)
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	doc.terra = c.terra
@@ -607,7 +602,6 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	TerraCore.switch_override = true
 	var rig := await TerraRig.build(self, true, true)
 	var editor := rig.editor
 	assert_true(editor.begin_stroke(MaskBrush.PAINT, MEADOW))
