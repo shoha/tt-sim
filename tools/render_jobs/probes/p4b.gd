@@ -246,182 +246,20 @@ static func _load_profile(folder: String, runs: int) -> String:
 		)
 	)
 	# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
+	# The two long parts are named here: a lambda that spans lines inside the dictionary makes
+	# gdformat copy the file's comments into it on every format.
+	var skirt_arrays := func() -> void:
+		TerrainMeshBuilder.build_skirt_arrays(
+			doc, AuthoredTerrain.skirt_width_m(), AuthoredTerrain.SKIRT_FADE_M
+		)
+	var material := func() -> void:
+		GroundPalette.build_ground_material(doc.base_surface, doc.map_seed, root_path)
 	var parts := {
 		"grid fields": func() -> void: TerrainMeshBuilder.grid_fields(doc),
 		"collision heights": func() -> void: TerrainMeshBuilder.collision_heights(doc),
-		"skirt arrays":
-		## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
-		##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
-		##                                `from` to `to` (map XZ): ground, water level, depth, the wet
-		##                                dressing's bed / shore / wet line, and the painted weight of
-		##                                `surface` at the nearest sample. For the path-meets-water fix.
-		##   cues                         in play: every token's height, base, the water surface over
-		##                                it and whether its submerged cue (SubmergedMarker) shows.
-		##   hold {token, to}             in play: picks token i up through DragController and holds it
-		##                                over map XZ `to` (the drag stays active, the token eases
-		##                                there over the next frames), for a capture mid-drag.
-		##   drop                         ends a held drag as a release does.
-		##   load_profile {folder, n}     the main-thread parts of loading the level's map.ttmap
-		##                                with water, each run `n` times (default 5) on the calling
-		##                                frame and logged as median / min ms: the terrain (with and
-		##                                without its water), the wet dressing, the water mesh build,
-		##                                the water nodes, the flow texture, process_water_meshes and
-		##                                the grid's ground field. Call it from the title.
-		# Edge pan reads the real OS cursor, which may sit outside the window: off until `drop`.
-		## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
-		# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
-		func() -> void:
-## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
-##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
-##                                `from` to `to` (map XZ): ground, water level, depth, the wet
-##                                dressing's bed / shore / wet line, and the painted weight of
-##                                `surface` at the nearest sample. For the path-meets-water fix.
-##   cues                         in play: every token's height, base, the water surface over
-##                                it and whether its submerged cue (SubmergedMarker) shows.
-##   hold {token, to}             in play: picks token i up through DragController and holds it
-##                                over map XZ `to` (the drag stays active, the token eases
-##                                there over the next frames), for a capture mid-drag.
-##   drop                         ends a held drag as a release does.
-##   load_profile {folder, n}     the main-thread parts of loading the level's map.ttmap
-##                                with water, each run `n` times (default 5) on the calling
-##                                frame and logged as median / min ms: the terrain (with and
-##                                without its water), the wet dressing, the water mesh build,
-##                                the water nodes, the flow texture, process_water_meshes and
-##                                the grid's ground field. Call it from the title.
-
-			# Edge pan reads the real OS cursor, which may sit outside the window: off until `drop`.
-
-## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
-
-			# The workers' share, and the main thread's with their output.
-
-			# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
-
-## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
-##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
-##                                `from` to `to` (map XZ): ground, water level, depth, the wet
-##                                dressing's bed / shore / wet line, and the painted weight of
-##                                `surface` at the nearest sample. For the path-meets-water fix.
-##   cues                         in play: every token's height, base, the water surface over
-##                                it and whether its submerged cue (SubmergedMarker) shows.
-##   hold {token, to}             in play: picks token i up through DragController and holds it
-##                                over map XZ `to` (the drag stays active, the token eases
-##                                there over the next frames), for a capture mid-drag.
-##   drop                         ends a held drag as a release does.
-##   load_profile {folder, n}     the main-thread parts of loading the level's map.ttmap
-##                                with water, each run `n` times (default 5) on the calling
-##                                frame and logged as median / min ms: the terrain (with and
-##                                without its water), the wet dressing, the water mesh build,
-##                                the water nodes, the flow texture, process_water_meshes and
-##                                the grid's ground field. Call it from the title.
-
-			# Edge pan reads the real OS cursor, which may sit outside the window: off until `drop`.
-
-## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
-
-			# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
-
-			TerrainMeshBuilder.build_skirt_arrays(
-				doc, AuthoredTerrain.skirt_width_m(), AuthoredTerrain.SKIRT_FADE_M
-			),
+		"skirt arrays": skirt_arrays,
 		"height image": func() -> void: TerrainMeshBuilder.height_image(doc),
-		"material":
-		## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
-		##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
-		##                                `from` to `to` (map XZ): ground, water level, depth, the wet
-		##                                dressing's bed / shore / wet line, and the painted weight of
-		##                                `surface` at the nearest sample. For the path-meets-water fix.
-		##   cues                         in play: every token's height, base, the water surface over
-		##                                it and whether its submerged cue (SubmergedMarker) shows.
-		##   hold {token, to}             in play: picks token i up through DragController and holds it
-		##                                over map XZ `to` (the drag stays active, the token eases
-		##                                there over the next frames), for a capture mid-drag.
-		##   drop                         ends a held drag as a release does.
-		##   load_profile {folder, n}     the main-thread parts of loading the level's map.ttmap
-		##                                with water, each run `n` times (default 5) on the calling
-		##                                frame and logged as median / min ms: the terrain (with and
-		##                                without its water), the wet dressing, the water mesh build,
-		##                                the water nodes, the flow texture, process_water_meshes and
-		##                                the grid's ground field. Call it from the title.
-		# Edge pan reads the real OS cursor, which may sit outside the window: off until `drop`.
-		## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
-		# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
-		func() -> void:
-## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
-##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
-##                                `from` to `to` (map XZ): ground, water level, depth, the wet
-##                                dressing's bed / shore / wet line, and the painted weight of
-##                                `surface` at the nearest sample. For the path-meets-water fix.
-##   cues                         in play: every token's height, base, the water surface over
-##                                it and whether its submerged cue (SubmergedMarker) shows.
-##   hold {token, to}             in play: picks token i up through DragController and holds it
-##                                over map XZ `to` (the drag stays active, the token eases
-##                                there over the next frames), for a capture mid-drag.
-##   drop                         ends a held drag as a release does.
-##   load_profile {folder, n}     the main-thread parts of loading the level's map.ttmap
-##                                with water, each run `n` times (default 5) on the calling
-##                                frame and logged as median / min ms: the terrain (with and
-##                                without its water), the wet dressing, the water mesh build,
-##                                the water nodes, the flow texture, process_water_meshes and
-##                                the grid's ground field. Call it from the title.
-
-			# Edge pan reads the real OS cursor, which may sit outside the window: off until `drop`.
-
-## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
-
-			# The workers' share, and the main thread's with their output.
-
-			# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
-
-## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
-##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
-##                                `from` to `to` (map XZ): ground, water level, depth, the wet
-##                                dressing's bed / shore / wet line, and the painted weight of
-##                                `surface` at the nearest sample. For the path-meets-water fix.
-##   cues                         in play: every token's height, base, the water surface over
-##                                it and whether its submerged cue (SubmergedMarker) shows.
-##   hold {token, to}             in play: picks token i up through DragController and holds it
-##                                over map XZ `to` (the drag stays active, the token eases
-##                                there over the next frames), for a capture mid-drag.
-##   drop                         ends a held drag as a release does.
-##   load_profile {folder, n}     the main-thread parts of loading the level's map.ttmap
-##                                with water, each run `n` times (default 5) on the calling
-##                                frame and logged as median / min ms: the terrain (with and
-##                                without its water), the wet dressing, the water mesh build,
-##                                the water nodes, the flow texture, process_water_meshes and
-##                                the grid's ground field. Call it from the title.
-
-			# Edge pan reads the real OS cursor, which may sit outside the window: off until `drop`.
-
-## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
-
-			# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
-
-## Render-job probe (`call` op) for authored water on the open map and in play. step.action:
-##   line {from, to, n, surface}  on the open authoring map, `n` points (default 21) from
-##                                `from` to `to` (map XZ): ground, water level, depth, the wet
-##                                dressing's bed / shore / wet line, and the painted weight of
-##                                `surface` at the nearest sample. For the path-meets-water fix.
-##   cues                         in play: every token's height, base, the water surface over
-##                                it and whether its submerged cue (SubmergedMarker) shows.
-##   hold {token, to}             in play: picks token i up through DragController and holds it
-##                                over map XZ `to` (the drag stays active, the token eases
-##                                there over the next frames), for a capture mid-drag.
-##   drop                         ends a held drag as a release does.
-##   load_profile {folder, n}     the main-thread parts of loading the level's map.ttmap
-##                                with water, each run `n` times (default 5) on the calling
-##                                frame and logged as median / min ms: the terrain (with and
-##                                without its water), the wet dressing, the water mesh build,
-##                                the water nodes, the flow texture, process_water_meshes and
-##                                the grid's ground field. Call it from the title.
-
-			# Edge pan reads the real OS cursor, which may sit outside the window: off until `drop`.
-
-## Median and minimum of `runs` calls of `part` (usec -> "median / min ms").
-
-			# The dry terrain's own parts (AuthoredTerrain.build), pure ones first.
-
-			GroundPalette.build_ground_material(doc.base_surface, doc.map_seed, root_path),
+		"material": material,
 		"layers (plan, planes, textures)": func() -> void: terrain.call("_build_ground_layers"),
 		"collision": func() -> void: terrain.call("update_collision"),
 		"skirt": func() -> void: terrain.call("_build_skirt"),
