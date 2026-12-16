@@ -90,7 +90,7 @@ Terms are alphabetical inside each group. For where a whole system lives, see
   structures also have kinds, and a wall's `row` kind is a street.
 - **Landform**: the starting shape a new map opens with (Valley, Hilltop, Terraces, Lakeshore,
   Gorge), built from seeded recipes. `StartingLandform`, `LandformRecipes`
-  (`utils/landform_*.gd`); `docs/systems/landforms.md`.
+  (`utils/landform/`); `docs/systems/landforms.md`.
 - **Landing**: the moment an edit's derive finishes and its result is applied to the ground,
   water and collision. Do, undo, redo and a peer's live op share one queue of landings, each
   applied in order. `TerraEditor` (`scenes/states/authoring/terra_editor.gd`). A waterfall also

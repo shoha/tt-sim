@@ -271,10 +271,9 @@ Detail for everything below: [docs/CI.md](docs/CI.md).
 autoloads/                  # Singletons, static class_name scripts, and facade sub-components
 resources/                  # Custom Resource classes (LevelData, TokenState, TokenPlacement, AssetPack, settings)
 scenes/                     # States (incl. states/authoring), board_token, effects, level_editor, terrain, ui
-utils/                      # GlbUtils, SerializationUtils, EnvironmentPresets; map document, library, palette, scatter, terraform
-utils/water/                # The water model and drawing: field, geometry, carve, falls, rivers (docs/systems/water.md)
-utils/structure/            # Buildings: recipes, geometry, placement, dressing, look, wind (docs/systems/structures.md)
-utils/map/                  # The map document's file codecs and the map import (docs/systems/map_document.md)
+utils/                      # Classes without a scene (GlbUtils, SerializationUtils, EnvironmentPresets, ...). A family of five or
+                            #   more scripts with one prefix has a folder named for it (water/, structure/, map/, scatter/,
+                            #   terrain/, village/, ...); the tree is in docs/ARCHITECTURE.md "File Organization"
 painter/                    # The painted look: PainterScene, the sheets, painter shaders and baked data (docs/systems/painter.md)
 native/                     # C++ GDExtension: the scatter generator and the terrain derive (TerraDerive); bin/ and the .gdextension are built, gitignored
 procgen/                    # Git submodule: the generator module shared with plantgen (docs/systems/procgen.md)

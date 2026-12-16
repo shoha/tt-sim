@@ -2433,8 +2433,13 @@ tt-sim/
 │   └── ui/              # Shared UI: app menu, settings, dialogs, loading overlay, toasts
 ├── resources/           # Resource classes: LevelData, MapDocument, TokenState, TokenPlacement,
 │                        #   map parts (water bodies, crossings, walls, structures, settlements)
-├── utils/               # Classes without a scene: loaders, codecs, generators, pure rules
+├── utils/               # Classes without a scene: loaders, codecs, generators, pure rules.
+│   │                    #   A family of five or more scripts with one prefix has a folder
+│   │                    #   named for it; smaller families and single scripts sit loose
 │   ├── library/         # Content libraries: registry, reader, install, transfer, SafeDelete
+│   ├── map/             # The map document's file codecs and the map import
+│   ├── water/           # The water model and drawing: field, geometry, carve, falls, rivers
+│   ├── structure/       # Buildings: recipes, geometry, placement, dressing, look, wind
 │   ├── terraform/       # The terrain document and its kinds (TerraDerive bridge)
 │   ├── terrain/         # Ground form and shade fields: the ground model, layers and look, terrain rules
 │   ├── scatter/         # The scatter generator, its plan, regeneration, apply and native door
