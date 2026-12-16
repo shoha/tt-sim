@@ -51,31 +51,7 @@ func test_repeated_exposure_approaches_the_target_without_overshoot() -> void:
 		assert_true(gains[i] <= gains[i - 1] + 1e-6)
 
 
-func test_contest_fades_the_owner_and_hands_over_when_the_challenger_is_denser() -> void:
-	var light := MaskBrush.contest(0.9, 0.0, 1.0, 0.2)
-	assert_almost_eq(light.x, 0.72, 1e-5, "owner fades by the step")
-	assert_almost_eq(light.y, 0.2, 1e-5, "challenger grows as on bare ground")
-	assert_eq(light.z, 0.0, "a light touch keeps the owner")
-	var owner_weight := 0.9
-	var challenger := 0.0
-	var steps := 0
-	while steps < 50:
-		var result := MaskBrush.contest(owner_weight, challenger, 1.0, 0.2)
-		owner_weight = result.x
-		challenger = result.y
-		steps += 1
-		if result.z > 0.0:
-			break
-	assert_lt(steps, 10, "a firm pass replaces the owner")
-	assert_true(challenger >= owner_weight)
-
-
-func test_erase_byte_thins_below_the_threshold_and_erases_past_the_noise() -> void:
-	assert_eq(MaskBrush.erase_byte(0.3, 0.8, false), roundi(0.3 * MaskBrush.ERASE_LEVELS))
-	assert_true(MaskBrush.erase_byte(0.3, 0.8, false) <= MapDocument.ERASE_THRESHOLD)
-	assert_eq(MaskBrush.erase_byte(0.81, 0.8, false), MaskBrush.ERASED)
-	# Clearing compresses the thresholds: 0.7 thinned clears a 0.8-noise sample.
-	assert_eq(MaskBrush.erase_byte(0.7, 0.8, true), MaskBrush.ERASED)
+func test_erase_amount_reads_an_erased_sample_as_fully_thinned() -> void:
 	assert_eq(MaskBrush.erase_amount(MaskBrush.ERASED), 1.0)
 	assert_almost_eq(MaskBrush.erase_amount(MaskBrush.ERASE_LEVELS), 1.0, 1e-6)
 

@@ -34,9 +34,6 @@ func test_a_map_side_is_capped_at_the_format_limit() -> void:
 	assert_ne(NewMap.size_error(325), "")
 	assert_ne(NewMap.size_error(200, 400), "")
 	assert_ne(NewMap.size_error(0, 100), "")
-	assert_false(NewMap.is_big(250))
-	assert_true(NewMap.is_big(255))
-	assert_true(NewMap.is_big(100, 300))
 	assert_null(NewMap.create(400, NewMap.BARE_BIOME, 3), "refused, not clamped")
 	assert_push_error(1)
 

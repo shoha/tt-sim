@@ -2070,9 +2070,6 @@ ScaleUtils.format_distance(distance_m, level_data) -> String
 
 # Format with elevation delta when height difference is significant
 ScaleUtils.format_distance_with_elevation(dist_2d, dist_3d, elev_delta, level_data) -> String
-
-# Apply a named preset (e.g. "dnd_5e", "metric_1m") to a LevelData
-ScaleUtils.apply_preset(preset_key, level_data) -> void
 ```
 
 GMs configure scale in the `LevelEditPanel` via a preset dropdown and a `grid_cell_size` slider. Changes propagate through `GameplayMenuController` to `LevelPlayController`, which updates `LevelData` and reconfigures the `MeasureTool`, `GridOverlay`, and `DragRuler`.

@@ -83,24 +83,6 @@ static func approach(value: float, target: float, step: float) -> float:
 	return value + (target - value) * step
 
 
-## One contest step at a sample owned by another biome (see the header): returns
-## Vector3(owner density after, challenger after, 1.0 if the challenger takes the sample).
-static func contest(owner: float, challenger: float, target: float, step: float) -> Vector3:
-	var faded := owner * (1.0 - step)
-	var grown := approach(challenger, target, step)
-	return Vector3(faded, grown, 1.0 if grown >= faded and grown > 0.0 else 0.0)
-
-
-## The erase-mask byte for a thin amount `thinned` (0..1) at a sample whose noise threshold
-## is `noise` (0..1): ERASED once the amount reaches the threshold (compressed by
-## CLEAR_REACH when `clearing`), else the amount in 0..ERASE_LEVELS.
-static func erase_byte(thinned: float, noise: float, clearing: bool) -> int:
-	var threshold := noise * (CLEAR_REACH if clearing else 1.0)
-	if thinned >= threshold and thinned > 0.0:
-		return ERASED
-	return clampi(roundi(thinned * ERASE_LEVELS), 0, ERASE_LEVELS)
-
-
 ## The thin amount (0..1) an erase-mask byte stands for; an erased sample is fully thinned.
 static func erase_amount(byte: int) -> float:
 	if byte > MapDocument.ERASE_THRESHOLD:

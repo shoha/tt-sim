@@ -190,7 +190,8 @@ static func _write_water(doc: MapDocument, derive: TerraDeriveFace) -> void:
 
 ## The shape features a recipe's report names, in the vocabulary made_features() uses:
 ## "bluff", "crown", "ledge", "second hill", "islet", "knoll", "tarn", "wash". Water and
-## crossings are compared on the documents.
+## crossings are compared on the documents. Read by tests: the recipe's report against what
+## apply() made.
 static func report_features(report: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for part in report.split("; "):
@@ -215,6 +216,7 @@ static func report_features(report: String) -> PackedStringArray:
 
 
 ## The shape features of an apply() result's "made", sorted, as report_features() names them.
+## Read by tests.
 static func made_features(made: PackedStringArray) -> PackedStringArray:
 	var out := PackedStringArray()
 	for name in made:

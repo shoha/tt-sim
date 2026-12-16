@@ -15,10 +15,7 @@ func test_every_preset_is_in_exactly_one_group() -> void:
 		assert_true(seen.has(preset_name), preset_name + " is grouped")
 
 
-func test_group_lookup_and_display_names() -> void:
-	assert_eq(EnvironmentPresets.get_preset_group("outdoor_day"), "Outdoor")
-	assert_eq(EnvironmentPresets.get_preset_group("tavern"), "Indoor")
-	assert_eq(EnvironmentPresets.get_preset_group("nope"), "Other")
+func test_display_names() -> void:
 	assert_eq(EnvironmentPresets.display_name("outdoor_day"), "Outdoor Day")
 	assert_eq(EnvironmentPresets.display_name(""), "Map defaults")
 

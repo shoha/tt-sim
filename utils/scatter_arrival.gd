@@ -399,7 +399,8 @@ static func settle_wave() -> Vector4:
 	return Vector4(0.0, 0.0, SETTLE_STAGGER_SECONDS / reach, SETTLE_STAGGER_SECONDS)
 
 
-## Seconds a dropped instance `reach` meters from the water waits in a settle (nearest first).
+## Seconds a dropped instance `reach` meters from the water waits in a settle (nearest first): the
+## CPU reading of settle_wave() the shader applies. Read by tests.
 static func settle_delay(reach: float) -> float:
 	var wave := settle_wave()
 	return minf(maxf(reach, 0.0) * wave.z, wave.w)

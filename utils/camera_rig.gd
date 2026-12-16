@@ -65,11 +65,6 @@ static func snap_target(yaw_deg: float, direction: int) -> float:
 	return HOME_YAW + k * SNAP_STEP
 
 
-## The yaw of the snap nearest `yaw_deg`.
-static func nearest_snap(yaw_deg: float) -> float:
-	return HOME_YAW + roundf((yaw_deg - HOME_YAW) / SNAP_STEP) * SNAP_STEP
-
-
 ## The yaw, in degrees, that has an eye standing at `from` (map XZ) look straight at `to`,
 ## reached from `current_deg` by the short way (unwrapped: never more than half a turn away).
 ## Forward at yaw y is (-sin y, -cos y) on the map's XZ (measured: yaw 90 looks west).
@@ -104,7 +99,8 @@ static func turn_seconds(degrees: float) -> float:
 	return TURN_SECONDS * sqrt(maxf(absf(degrees), SNAP_STEP * 0.25) / SNAP_STEP)
 
 
-## The most degrees an eased turn of `degrees` over `seconds` moves in one frame at `fps`.
+## The most degrees an eased turn of `degrees` over `seconds` moves in one frame at `fps`. Read
+## by tests: the bound a live CameraYaw turn stays under.
 static func peak_degrees_per_frame(degrees: float, seconds: float, fps: float) -> float:
 	return absf(degrees) * EASE_PEAK / maxf(seconds, 0.001) / fps
 
