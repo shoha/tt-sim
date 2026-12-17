@@ -457,12 +457,19 @@ Leaving arm skin out of a loose vertex's averaged weights, for cloth whose own s
 arm's, was tried while chasing the belt's horns and dropped. The belt never had arm weight, and
 every other outfit's QA was unchanged.
 
-The kirtle is in the drop folder but not yet in the installed assets. Those were last built at
-`9de06463`, before the four converter commits that followed it (`cdbccd49` to `416378d1`). A
-rebuild passes the QA gate but fails `test_garments_bound_to_the_test_base_clear_the_skin`: one
-viking tunic vertex sits 8 mm inside Hulking's forearm at rest. Up close, the viking's cuff on
-Hulking has a fin over the wrist that the old assets do not, with either shader. That regression
-is in those commits, not the kirtle, and is open work.
+The first rebuild with the kirtle (the installed assets were last built at `9de06463`, before the
+converter commits `cdbccd49` to `416378d1`) passed the QA gate but failed
+`test_garments_bound_to_the_test_base_clear_the_skin`: one viking tunic vertex read 8 mm inside
+Hulking's wrist at rest. Exports at each commit put its arrival at `cdbccd49` (3.8 mm), which
+reshaped the cuff, and `00093bd3` (8 mm). It was the test's measure, not the cloth: the vertex sits
+8 mm off a sharp edge of the skin, 4.5 mm behind one face's plane and 7 mm before the other's, and
+the smooth normal the test signed it by points the wrong way there. Every ray from it crosses the
+skin an even number of times, and the converter's own test (`garment_convert._inside`, three rays)
+found it outside, so its family correctives left nothing to push. The test now confirms a vertex
+its sign puts inside with the converter's ray vote. Also tried and reverted: having the converter
+clear the rings of hidden skin the game still draws (`ENCLOSED_KEEP_RINGS_*`), on the guess that
+it skipped skin the game shows. The vertex did not move, and habit and capelet show-through rose
+7 cm2 each. With the test fixed the assets were rebuilt and installed with the kirtle.
 
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
@@ -579,3 +586,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   every figure on the four bases within budget.
 - 2026-12-16: a clean test garment, the belted kirtle, modeled for the base: lowest QA of every
   outfit with no settings of its own; figures drawn double-sided; garment names checked unique.
+- 2026-12-16: the clearance test's inside check confirmed by the converter's ray vote (a false
+  8 mm at a sharp wrist edge); assets rebuilt with the kirtle and the four converter commits.
