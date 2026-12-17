@@ -15,7 +15,8 @@ extends RefCounted
 ##
 ## The rock and the cut are terrain primitives (sculpt rasters, kind 9) of the map's terrain
 ## document; `rock_ids` and `cut_ids` map a derive tile index to the id of the raster that holds
-## that tile's rock, or the room cut over it. RoomGround keeps them true (docs/systems/rooms.md
+## that tile's rock, or the room cut over it; `floor_ids` maps a floor of floors() to the paint
+## coat that lays its surface on the ground. RoomGround keeps them true (docs/systems/rooms.md
 ## "Rock and cut").
 ##
 ## derive() turns the records into what is built:
@@ -56,6 +57,9 @@ var corridors: Array[Dictionary] = []
 ## Derive tile index -> terrain primitive id of the rock raster, and of the room cut raster.
 var rock_ids: Dictionary[int, int] = {}
 var cut_ids: Dictionary[int, int] = {}
+## Floor index (floors()'s order) -> terrain primitive id of the paint coat that lays that floor's
+## surface on the ground (RoomGround.floor_coats).
+var floor_ids: Dictionary[int, int] = {}
 
 
 ## A rectangular room record.
@@ -101,6 +105,7 @@ func copy() -> RoomPlan:
 		out.corridors.append(c.duplicate(true))
 	out.rock_ids = rock_ids.duplicate()
 	out.cut_ids = cut_ids.duplicate()
+	out.floor_ids = floor_ids.duplicate()
 	return out
 
 
@@ -251,15 +256,7 @@ func derive() -> Dictionary:
 		floors.append({"polygon": outline, "surface": g["surface"]})
 	# The corridors' own walls: each body less every group, its sides only (not its mouths).
 	for ci in corridors.size():
-		var pieces: Array[PackedVector2Array] = [bodies[ci]]
-		for g in gs:
-			var next: Array[PackedVector2Array] = []
-			for p in pieces:
-				for q: PackedVector2Array in Geometry2D.clip_polygons(p, g["outline"]):
-					if absf(area(q)) > 0.01:
-						next.append(q)
-			pieces = next
-		for p in pieces:
+		for p in _corridor_pieces(bodies[ci], gs):
 			floors.append({"polygon": p, "surface": corridors[ci]["surface"]})
 			for line in _sides(p, gs):
 				runs.append(
@@ -281,6 +278,35 @@ func derive() -> Dictionary:
 		"edges": _edges(holes),
 		"holes": holes,
 	}
+
+
+## The floors alone (derive()'s "floors", in its order: each room group's outline with its first
+## room's surface, then each corridor's pieces outside every group with the corridor's surface), as
+## [{"polygon", "surface"}]: what RoomGround lays on the ground as paint.
+func floors() -> Array[Dictionary]:
+	var gs := groups()
+	var out: Array[Dictionary] = []
+	for g in gs:
+		out.append({"polygon": g["outline"], "surface": g["surface"]})
+	for c in corridors:
+		for p in _corridor_pieces(corridor_polygon(c), gs):
+			out.append({"polygon": p, "surface": c["surface"]})
+	return out
+
+
+## Corridor body `body` less every room group of `gs`, slivers dropped.
+static func _corridor_pieces(
+	body: PackedVector2Array, gs: Array[Dictionary]
+) -> Array[PackedVector2Array]:
+	var pieces: Array[PackedVector2Array] = [body]
+	for g in gs:
+		var next: Array[PackedVector2Array] = []
+		for p in pieces:
+			for q: PackedVector2Array in Geometry2D.clip_polygons(p, g["outline"]):
+				if absf(area(q)) > 0.01:
+					next.append(q)
+		pieces = next
+	return pieces
 
 
 ## The ink's outlines alone (derive()'s "holes"): what the room cut lowers to the floor.
