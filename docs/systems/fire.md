@@ -180,6 +180,12 @@ a gold body, amber, an orange edge and small crimson tips (`TONGUE_UP` 0.28 high
 tight painted rim (`HALO_RIM`: the baked halo's top only, with some cover), 0.5 of it by day and
 0.85 at night; the cream heart blooms (`CORE_GLOW` 0.2, `DAY_CORE` 0.2 of it by day for a lone fire,
 whole on a hot merged one), the body gets an orange over-bright at night (`BODY_NIGHT_GLOW`).
+The book's own sparks (its B channel, an airborne oval in 22 to 47 of each sequence's 48 drawings)
+are bound to the body: white-gold and blooming only where the field, with its tongue cuts, reaches
+`SPARK_TIE` (-0.2..0) of the outline; out in the air a spark is an ember at `SPARK_AIR` 0.6 of its
+strength, amber near the body and crimson by `SPARK_COOL_H` (0.5-1.3 flame heights), gone over
+`SPARK_FADE_H` (1.1-1.7), with no bloom. So no white piece ever hangs apart from a flame; the
+plan's own sparks (`FireField.SPARK`, a large fire's) keep their white-gold.
 A squat mass (a drawing whose body tops out at 0.5-0.8 flame heights, below the cut) keeps a
 rounder gold top: card fire-default's try at parting it with a second fetch is in its handoff.
 

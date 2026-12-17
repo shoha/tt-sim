@@ -163,6 +163,16 @@ const float HALO_NIGHT = 0.85;
 const vec3 HALO_COLOR = vec3(1.0, 0.42, 0.05);
 const vec3 SPARK_WHITE = vec3(1.0, 0.95, 0.72);
 const vec3 SPARK_GOLD = vec3(1.0, 0.6, 0.16);
+// The book's own sparks are bound to the body: white-gold only where the field (with its tongue
+// cuts) reaches SPARK_TIE of the outline; a spark out in the air is a flame-colored ember, amber
+// near the body and crimson by SPARK_COOL_H flame heights, SPARK_AIR of its strength (so its
+// drawn oval is smaller) and gone over SPARK_FADE_H. The book puts an airborne spark in 22 to 47
+// of each sequence's 48 drawings, up to 22 of the 32 rows of its LOOK_BLUR mip above the body's
+// top; drawn white-gold and bloomed, it read as a white dash hanging over a hearth.
+const vec2 SPARK_TIE = vec2(-0.2, 0.0);
+const float SPARK_AIR = 0.6;
+const vec2 SPARK_COOL_H = vec2(0.5, 1.3);
+const vec2 SPARK_FADE_H = vec2(1.1, 1.7);
 const float KIND_SPARK = 1.0;
 // A spark's rise and drift (meters) over its life, and its lives a second.
 const float SPARK_RISE_M = 1.8;
@@ -364,10 +374,14 @@ void fragment() {
 		color += HOT_GLOW * BODY_NIGHT_GLOW * night * body_zone;
 		float ember = smoothstep(s.z - bleed, s.z + bleed, e) * (1.0 - 0.5 * hot_red);
 		color += EMBER_TINT * EMBER_GLOW * ember;
-		// Sparks over the body or in the air: white-gold, cooler as they fade, bright enough to
-		// bloom.
+		// Sparks at the outline: white-gold, bright enough to bloom. Out in the air: a smaller
+		// amber-to-crimson ember with no bloom, gone high up, so no white piece stands apart.
+		float tied = smoothstep(SPARK_TIE.x, SPARK_TIE.y, inside);
+		spark *= mix(SPARK_AIR * (1.0 - smoothstep(SPARK_FADE_H.x, SPARK_FADE_H.y, v)), 1.0, tied);
 		vec3 spark_color = mix(SPARK_GOLD, SPARK_WHITE, smoothstep(0.4, 0.9, spark));
 		spark_color *= 1.0 + SPARK_GLOW * smoothstep(0.3, 0.8, spark);
+		vec3 ember_color = mix(TONE_AMBER, TONE_CRIMSON, smoothstep(SPARK_COOL_H.x, SPARK_COOL_H.y, v));
+		spark_color = mix(ember_color, spark_color, tied);
 		color = mix(color, spark_color, spark * (1.0 - shape));
 		shape = max(shape, smoothstep(0.05, 0.5, spark));
 		glow = HALO_COLOR * halo;
