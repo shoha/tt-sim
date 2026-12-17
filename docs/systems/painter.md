@@ -105,9 +105,10 @@ worker thread once their data is loaded.
 
 | File | Class | Role |
 |------|-------|------|
-| `utils/terrain/ground_roles.gd` | `GroundRoles` | Pure, the terrain model's: surface id and biome id to one of the ground roles (meadow, floor, path, rock, shore) |
+| `utils/terrain/ground_roles.gd` | `GroundRoles` | The terrain model's: surface id and biome id to one of the ground roles (meadow, floor, path, rock, shore), and a path surface's pattern kind: dirt, cobble, plates, tiles, gravel, planks, and the indoor floors' ashlar (coursed blocks), slabs (tomb slabs, a few cracked or sunken), earth (a cave's bare ground: broad patches and pebbles, no joints) and chequer (two-tone square tiles on the map's axes). A surface that states its paint (`SurfacePaint`, a `paint` block in its `surface.json`: the five indoor floors) is a `floor` drawn in a path slot with its stated kind, scale (`path_zoom`) and tones, which `PainterGroundPaths.stated_ramp` takes as the middle tone without pulling it toward the sheet's path; every other surface resolves by the words of its id. Under the light pools a path pattern's own step (a stone's value and its joint's shade) is laid on after the room's palette, so a stated day tone above the palette's value ceiling still shows its joints |
+| `utils/library/surface_paint.gd` | `SurfacePaint` | Pure: the shape of a surface's stated paint (`role` floor, `kind`, one or two linear `tones`, `scale_m`), checked when a `surface.json` is read and when a palette is validated (`docs/systems/library.md` "A surface's stated paint") |
 | `painter_ground_field.gd` | `PainterGroundField` | Keeps the shading field (normal, slope, convexity, nearest steep face from the document's heights) current per edit, and the terrain's back-face shadow caster |
-| `painter_ground_paths.gd` | `PainterGroundPaths` | Pure: the ground's path surfaces and cliff stone; `bind()` sets them on the ground materials |
+| `painter_ground_paths.gd` | `PainterGroundPaths` | Pure: the ground's path surfaces and cliff stone; `bind()` sets them on the ground materials. A map's path base surface takes the first slot, so an indoor biome's map (dungeon, crypt, cave: each ground surface is a path) draws its whole floor in that surface's own tone and kind; a surface whose hue is far from the path's (the dungeon's blue-gray) moves its tone in OKLab (`toward`), gives its two variants one hue and keeps that hue in its lit step (`slot_ramp`, `lit_own_hue`) |
 | `painter_path_presence.gd` | `PainterPathPresence` | Which painted surfaces appear anywhere, kept current without a pass over every sample |
 | `painter_path_slot_map.gd` | `PainterPathSlotMap` | The path slot map (which path surface wins each texel) updated over the changed rows only |
 | `painter_meadow_swathes.gd` | `PainterMeadowSwathes` | The meadow's broad gold and moss swathes in the ground's own tone |
@@ -439,6 +440,11 @@ rendering toggles, the Settings Look row) ends in `LevelEnvironmentManager._appl
    scatter's materials for stand-ins (`_paint_species`), re-tones (`_retone`), paints the trees
    (`PainterTrees`), syncs the grass marks, and calls `paint` on `PainterGlbMap`, `PainterBuildings`,
    `PainterVillage`, the contact field (`PainterOcclusion.bind`, `retone`) and `PainterWater`.
+   On a map whose base ground states its paint (an indoor floor), the sheet it hands on is the
+   floor's own (`PainterSheet.floor_id`, `core@<surface>`): its `stone` role is pulled most of the
+   way to a darker, grayer stone of the floor's tone, so the scatter's rocks on that map, and every
+   other reader of the role, follow the floor; an outdoor map keeps the
+   sheet as it is.
 6. `PainterTrees` lists the wanted rows (`PainterTreeRows`), grows them on `WorkerThreadPool` in
    chunks of 12 nearest the camera first, and installs them on the main thread about 2 ms a frame.
    The tree tables follow on a worker; the contact field is rebuilt once the trees report `changed`.

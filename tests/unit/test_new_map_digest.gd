@@ -11,13 +11,13 @@ const BIOME := "temperate_forest_summer_s1"
 const SEED := 1234
 ## [size_ft, landform, the first 16 hex digits of the digest].
 const CASES: Array = [
-	[100, "flat", "b74e9fde489dc5e1"],
-	[100, "valley", "bbf57a15f214e820"],
-	[100, "hilltop", "374aaf324a7f9e65"],
-	[100, "terraces", "a49850520dff521e"],
-	[100, "lakeshore", "84429fe13e68a334"],
-	[100, "gorge", "c19265ab418025a5"],
-	[200, "valley", "6ff4963dfc7b3001"],
+	[100, "flat", "87239de10c0d9160"],
+	[100, "valley", "dc41e2ced6d912f7"],
+	[100, "hilltop", "b4440cd0c75a3693"],
+	[100, "terraces", "32f4a3bd2fdc6e4e"],
+	[100, "lakeshore", "82e115be438af312"],
+	[100, "gorge", "c584397c47a5d475"],
+	[200, "valley", "e4d47cd1bfd512c0"],
 ]
 
 

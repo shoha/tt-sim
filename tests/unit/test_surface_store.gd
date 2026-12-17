@@ -293,6 +293,31 @@ func test_surface_json_fields_ranges_and_hostile_text() -> void:
 	assert_false(odd["info"].has("albedo_mean_linear"))
 	assert_eq(odd["info"]["label"], "X", "a non-string label falls back")
 	assert_eq((odd["warnings"] as Array).size(), 3)
+	var painted := SurfaceBake.check_info(
+		(
+			'{"tile_m": 2, "role": "built", "paint": {"role": "floor", "kind": "chequer",'
+			+ ' "tones": [[0.4, 0.1, 0.07], [0.7, 0.65, 0.6]], "scale_m": 0.7}}'
+		),
+		"x"
+	)
+	assert_true(painted["ok"])
+	assert_eq(painted["info"]["paint"]["kind"], "chequer", "a stated paint is kept")
+	assert_eq((painted["info"]["paint"]["tones"] as Array).size(), 2)
+	var entry := SurfaceBake.palette_entry("x", painted["info"], ["albedo"])
+	assert_eq(entry["paint"], painted["info"]["paint"], "and carried into the palette")
+	for block in [
+		'"floor"',
+		'{"role": "wall", "kind": "x", "tones": [[0, 0, 0]], "scale_m": 1}',
+		'{"role": "floor", "kind": "", "tones": [[0, 0, 0]], "scale_m": 1}',
+		'{"role": "floor", "kind": "x", "tones": [], "scale_m": 1}',
+		'{"role": "floor", "kind": "x", "tones": [[0, 0, 2]], "scale_m": 1}',
+		'{"role": "floor", "kind": "x", "tones": [[0, 0, 0]], "scale_m": 0}',
+		'{"role": "floor", "kind": "x", "tones": [[0, 0, 0]], "scale_m": 17}',
+		'{"role": "floor", "kind": "x", "tones": [[0, 0, 0]], "scale_m": 1, "hue": 2}',
+	]:
+		var checked := SurfaceBake.check_info('{"tile_m": 2, "role": "built", "paint": %s}' % block, "x")
+		assert_true(checked["ok"], "a bad paint block is only a warning: " + block)
+		assert_false(checked["info"].has("paint"), "and is dropped: " + block)
 	var big := '{"tile_m": 2, "label": "%s"}' % "a".repeat(SurfaceBake.MAX_INFO_BYTES)
 	assert_false(SurfaceBake.check_info(big, "x")["ok"], "over the byte cap")
 

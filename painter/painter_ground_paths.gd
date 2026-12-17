@@ -10,10 +10,16 @@ extends RefCounted
 ## takes a SLOT, up to MAX_SLOTS, with its own tone and its own pattern. The tone is the sheet's
 ## `path` role moved toward the surface's measured color (the library's albedo_mean_linear, as
 ## OKLCH): lightness, chroma and hue each by the surface's difference from PATH_REF (the color that
-## paints exactly as the sheet's path), scaled by the sheet's `path-own`. A pale caliche, a gray
-## cobble and a honey sandstone flag part, and every mood and sun still moves them as it moves the
-## path. The pattern is the surface's kind (GroundRoles.path_kind: dirt, cobble, plates,
-## tiles, gravel, planks), drawn by the ground shader (path_pattern). The slot map (R8, one texel
+## paints exactly as the sheet's path), scaled by the sheet's `path-own` (toward(): a surface of a
+## far hue moves in OKLab). A pale caliche, a gray cobble and a honey sandstone flag part, and every
+## mood and sun still moves them as it moves the path. The pattern is the surface's kind
+## (GroundRoles.path_kind: dirt, cobble, plates, tiles, gravel, planks and the indoor ashlar,
+## slabs, earth and chequer), drawn by the ground shader (path_pattern). A surface that states its
+## paint (SurfacePaint: the indoor floors) is drawn as stated instead: its tones as its middle
+## (stated_ramp, no pull toward the path), its kind, and its pattern at its scale_m (the slot's
+## zoom, GroundRoles.path_zoom). A map's base surface takes
+## the first slot when it is a path, so a map made from an indoor biome (whose ground surface is
+## one) draws its whole floor as that surface. The slot map (R8, one texel
 ## per height sample, nearest) holds the slot whose blurred weight is largest there, 255 where no
 ## path lies; a map with one path surface binds no map, only `path_only`.
 ##
@@ -49,6 +55,9 @@ const OWN_L := 0.6
 const OWN_C_POW := 0.8
 const OWN_C := Vector2(0.55, 2.0)
 const OWN_H := 0.5
+## Past this hue difference from PATH_REF (degrees) a surface's tone moves in OKLab (toward()).
+## Every outdoor core path surface is within 25 degrees; the dungeon's ashlar is 178 away.
+const OWN_TURN := 90.0
 ## Under snow (earth()): the share of the way to the surface's own chroma and hue a path's tone goes
 ## at `path-dust` 1, how much darker it is there and the share of its chroma it keeps (a damp earth,
 ## warmer than the warm gray packed snow around it; 0.28 and 1.15 make a packed dirt glimpse a
@@ -184,6 +193,7 @@ static func tones(
 	var lit := PackedVector3Array()
 	var shade := PackedVector3Array()
 	var kinds := PackedInt32Array()
+	var zooms := PackedFloat32Array()
 	var surfaces := PaletteLibrary.surfaces()
 	var num := func(prop: String) -> float: return PainterSheet.number(sheet, mood, prop, elevation)
 	var share: float = num.call("path-own")
@@ -191,12 +201,18 @@ static func tones(
 	var base := PainterSheet.tone_lch(sheet, mood, "path", elevation)
 	for k in MAX_SLOTS:
 		var id := ids[k] if k < ids.size() else ""
-		var own := own_lch(surfaces.get(id, {}))
-		var mid := earth(base if own.x < 0.0 else moved(base, own, PATH_REF, share), own, dust)
-		var ramp := PainterTones.ramp(sheet, mood, "path", elevation, "ground-", mid)
+		var entry: Dictionary = surfaces.get(id, {})
+		var ramp: Array[Color]
+		if entry.has("paint"):
+			ramp = stated_ramp(sheet, mood, elevation, entry["paint"]["tones"])
+		else:
+			var own := own_lch(entry)
+			var mid := earth(base if own.x < 0.0 else toward(base, own, share), own, dust)
+			ramp = slot_ramp(sheet, mood, elevation, mid, far_hue(own))
 		lit.append_array([PainterTones.linear(ramp[2]), PainterTones.linear(ramp[5])])
 		shade.append_array([PainterTones.linear(ramp[0]), PainterTones.linear(ramp[3])])
 		kinds.append(GroundRoles.path_kind(id) if not id.is_empty() else 0)
+		zooms.append(GroundRoles.path_zoom(id) if not id.is_empty() else 1.0)
 	var uniforms := PainterMeadowSwathes.tones(sheet, mood, elevation)
 	uniforms[&"path_dust"] = dust
 	uniforms[&"cliff_snow"] = num.call("cliff-snow")
@@ -207,6 +223,7 @@ static func tones(
 		"lit": lit,
 		"shade": shade,
 		"kind": kinds,
+		"zoom": zooms,
 		"fields": PainterFields.tones(sheet, mood, elevation),
 		"uniforms": uniforms,
 	}
@@ -217,6 +234,7 @@ static func set_tones(material: ShaderMaterial, tones: Dictionary) -> void:
 	material.set_shader_parameter(&"p_lit", tones["lit"])
 	material.set_shader_parameter(&"p_shd", tones["shade"])
 	material.set_shader_parameter(&"p_kind", tones["kind"])
+	material.set_shader_parameter(&"p_zoom", tones["zoom"])
 	for group: String in ["fields", "uniforms"]:
 		var values: Dictionary = tones[group]
 		for key: StringName in values:
@@ -317,6 +335,86 @@ static func moved(base: Vector3, own: Vector3, ref: Vector3, share: float) -> Ve
 		base.y * pow(ratio, OWN_C_POW * share),
 		fposmod(base.z + dh * OWN_H * hue_k * share, 360.0)
 	)
+
+
+## A path slot's tone: `base` (the sheet's path, OKLCH) moved by `share` toward a surface of
+## measured color `own`. moved() from PATH_REF, except for a surface whose hue is more than OWN_TURN
+## degrees from the reference's (a blue-gray dungeon stone against the path's ochre): turning the
+## hue part way would pass through a third hue (green), so its chroma and hue move in OKLab's a-b
+## plane instead, by the surface's own offset from the reference. Pure.
+static func toward(base: Vector3, own: Vector3, share: float) -> Vector3:
+	var out := moved(base, own, PATH_REF, share)
+	if not far_hue(own):
+		return out
+	var ab := func(c: Vector3) -> Vector2: return Vector2.from_angle(deg_to_rad(c.z)) * c.y
+	var m: Vector2 = ab.call(base) + (ab.call(own) - ab.call(PATH_REF)) * clampf(share, 0.0, 1.0)
+	return Vector3(out.x, m.length(), fposmod(rad_to_deg(m.angle()), 360.0))
+
+
+## Whether measured color `own` (OKLCH, x -1 for none) is more than OWN_TURN degrees of hue from
+## PATH_REF. Pure.
+static func far_hue(own: Vector3) -> bool:
+	if own.x < 0.0:
+		return false
+	return absf(fposmod(own.z - PATH_REF.z + 180.0, 360.0) - 180.0) > OWN_TURN
+
+
+## A path slot's six ramp colors (PainterTones.ramp: shade, middle, lit per variant) from its middle
+## tone `mid` (OKLCH). A `far` slot (far_hue) gives both variants one hue, so they differ in value
+## alone, and keeps its own hue in its lit step (lit_own_hue): a blue-gray stone's two variants
+## turned either side of its hue and then pulled toward a yellow sun land one mauve and one sage.
+## Pure.
+static func slot_ramp(
+	sheet: Dictionary, mood: String, elevation: float, mid: Vector3, far: bool
+) -> Array[Color]:
+	var ramp := PainterTones.ramp(sheet, mood, "path", elevation, "ground-", mid, 1.0, 0.0, far)
+	return lit_own_hue(ramp, sheet, mood, elevation) if far else ramp
+
+
+## The six ramp colors of a surface that states its paint (SurfacePaint), from its `tones` (one or
+## two linear [r, g, b]) exactly: the middle is the stated tone, not moved toward the sheet's path,
+## and its lit and shade steps are the mood's, at the tone's own hue (slot_ramp's far form). One
+## tone gives the ramp's two variants either side of it in value; two give the first variant at
+## the first tone and the second at the second (a chequer's dark and light tile). Pure.
+static func stated_ramp(
+	sheet: Dictionary, mood: String, elevation: float, tones: Array
+) -> Array[Color]:
+	var lch := func(t: Variant) -> Vector3:
+		return PainterSheet.lch_of_color(Color(float(t[0]), float(t[1]), float(t[2])).linear_to_srgb())
+	var first: Vector3 = lch.call(tones[0])
+	if tones.size() < 2:
+		return slot_ramp(sheet, mood, elevation, first, true)
+	var key := (
+		"ground-value-spread" if "ground-value-spread" in PainterSheet.DEFAULT_NUMBERS else "value-spread"
+	)
+	var spread := PainterSheet.number(sheet, mood, key, elevation)
+	var second: Vector3 = lch.call(tones[1])
+	var dark := slot_ramp(sheet, mood, elevation, first + Vector3(spread, 0.0, 0.0), true)
+	var light := slot_ramp(sheet, mood, elevation, second - Vector3(spread, 0.0, 0.0), true)
+	var out: Array[Color] = [dark[0], dark[1], dark[2], light[3], light[4], light[5]]
+	return out
+
+
+## `ramp` (PainterTones.ramp's six colors: shade, middle, lit per variant) with each lit step at
+## its middle's own hue: lighter and a little less chroma, with no pull toward the mood's lit hue.
+## The ramp turns a lit hue by degrees, which carries a blue-gray stone under a yellow sun round
+## through green; mixed toward the sun in OKLab instead, it cancels to a gray, and the scene's warm
+## sun warms that again (a lit tone of #a8aeb9 rendered #c2b297 under the summer afternoon), so a
+## blue-gray floor read beige. Only a far-hue slot takes it (far_hue), so the outdoor paths keep
+## the ramp as it is.
+static func lit_own_hue(
+	ramp: Array[Color], sheet: Dictionary, mood: String, elevation: float
+) -> Array[Color]:
+	var key := "ground-lit-lift" if "ground-lit-lift" in PainterSheet.DEFAULT_NUMBERS else "lit-lift"
+	var lift := PainterSheet.number(sheet, mood, key, elevation)
+	var out := ramp.duplicate()
+	for v in 2:
+		var mid := PainterSheet.lch_of_color(ramp[v * 3 + 1])
+		var lit := Vector3(
+			minf(PainterTones.LIT_MAX_L, mid.x + lift), mid.y * PainterTones.LIT_CHROMA, mid.z
+		)
+		out[v * 3 + 2] = PainterSheet.color_of_lch(lit)
+	return out
 
 
 ## One weight plane per slot of `ids` over `doc`'s samples (an empty array for a slot painted
