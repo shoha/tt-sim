@@ -127,7 +127,7 @@ def convert(P, F, layer, opts, base, fams, poses):
     F, k = garment_convert.turn_pieces(P, F, base.V, base.F)
     if k:
         print(f'  {k} piece(s) modeled facing the skin turned out')
-    return garment_convert.convert_garment(P, F, layer, base, fams, poses=poses, hang=bool(opts.get('hang')))
+    return garment_convert.convert_garment(P, F, layer, base, fams, poses=poses, hang=float(opts.get('hang') or 0.0))
 
 
 def write_base(put, key, cv):
