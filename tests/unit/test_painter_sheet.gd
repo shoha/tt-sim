@@ -101,7 +101,7 @@ func _open_sky(sheet: Dictionary) -> Array[String]:
 func test_the_core_sheet_raises_the_key_and_lights_the_night_from_a_moon() -> void:
 	var core := PainterSheet.load_sheet("core")
 	var key_min := {"dusk": 13.0, "grimdark": 22.0}
-	assert_eq(_open_sky(core).size(), 5, "the five open-sky moods")
+	assert_eq(_open_sky(core).size(), 7, "the five open-sky moods and the two realms")
 	for mood: String in _open_sky(core):
 		for elevation: float in [-8.0, -0.5, 2.0, 3.8, 30.0]:
 			var want: float = key_min.get(mood, 9.0)
