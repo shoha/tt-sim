@@ -80,7 +80,7 @@ func test_the_rail_lists_seven_tools_in_order_and_each_hub_tab_has_its_tool() ->
 	var listed := ToolRegistry.rail_items(ToolDescriptor.AUTHORING)
 	assert_eq(listed.size(), 7)
 	for tab_tool: StringName in [
-		ThinTool.ID, BridgeTool.ID, WallTool.ID, StructureTool.ID, VillageTool.ID
+		ThinTool.ID, BridgeTool.ID, WallTool.ID, StructureTool.ID, VillageTool.ID, RoomsTool.ID
 	]:
 		var tool := ToolRegistry.find(tab_tool)
 		assert_not_null(tool, "%s keeps its descriptor" % tab_tool)
@@ -97,7 +97,7 @@ func test_the_hubs_hold_the_tabs_the_owner_asked_for() -> void:
 		return ToolRegistry.find(rail_id).tabs.map(func(tab: Dictionary) -> String: return tab["label"])
 	assert_eq(labels.call(PlaceTool.ID), ["Add", "Thin / Clear"])
 	assert_eq(labels.call(WaterTool.ID), ["River", "Pond", "Crossing"])
-	assert_eq(labels.call(BuildTool.ID), ["Walls", "Buildings", "Villages"])
+	assert_eq(labels.call(BuildTool.ID), ["Walls", "Buildings", "Villages", "Rooms"])
 	# The Path tool is a tab of Paint; the first tab never repeats the title.
 	assert_eq(labels.call(PaintTool.ID), ["Surface", "Path"])
 	for rail_id in [BiomeTool.ID, SculptTool.ID, FireTool.ID]:
@@ -224,7 +224,7 @@ func test_each_tab_shows_its_old_pane_and_picks_its_old_tool() -> void:
 	panel._on_rail_item_pressed(PlaceTool.ID)
 	panel.hub_tabs(PlaceTool.ID).tab(ThinTool.ID).button_pressed = true
 	assert_eq(panel._stack.current, ThinTool.ID, "Thin / Clear's own pane")
-	for tab: StringName in [StructureTool.ID, VillageTool.ID, WallTool.ID]:
+	for tab: StringName in [StructureTool.ID, VillageTool.ID, RoomsTool.ID, WallTool.ID]:
 		panel._on_rail_item_pressed(BuildTool.ID)
 		panel.hub_tabs(BuildTool.ID).tab(tab).button_pressed = true
 		assert_eq(panel._stack.current, tab, "%s shows its pane" % tab)
@@ -384,6 +384,8 @@ func test_a_key_opens_the_hubs_last_tab_and_pressed_again_steps_through_the_tabs
 	assert_eq(panel.get_active_tool(), StructureTool.ID, "again: Buildings")
 	panel.pick_rail_tool(BuildTool.ID)
 	assert_eq(panel.get_active_tool(), VillageTool.ID, "again: Villages")
+	panel.pick_rail_tool(BuildTool.ID)
+	assert_eq(panel.get_active_tool(), RoomsTool.ID, "again: Rooms")
 	panel.pick_rail_tool(BuildTool.ID)
 	assert_eq(panel.get_active_tool(), WallTool.ID, "and round to Walls")
 	panel.pick_rail_tool(WaterTool.ID)

@@ -250,6 +250,7 @@
 		"res://tests/unit/test_room_plan.gd",
 		"res://tests/unit/test_room_look.gd",
 		"res://tests/unit/test_room_floor.gd",
+		"res://tests/unit/test_room_tool.gd",
 		"res://tests/unit/test_terra_water_bridge.gd",
 		"res://tests/unit/test_terra_water_tools.gd",
 		"res://tests/unit/test_terra_water_gaps.gd",
