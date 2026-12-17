@@ -989,9 +989,11 @@
       flower-red: oklch(0.60 0.220 30);  flower-blue: oklch(0.50 0.170 320);
       /* Every roof role sits inside the realm's palette with room on both sides: a roof's paint
          turns its role's hue by the paint's own distance from the summer tone (a teal paint on
-         the turf role by about 60 degrees), and a role at the edge of the palette lands in olive. */
+         the turf role by about 60 degrees), and a role at the edge of the palette lands in olive.
+         The village's green paint (L0.70 C0.11 h123) turns turf about 12 degrees down and
+         lighter: turf at L0.56 h2 painted it hot pink (L0.62 C0.197 h1), at L0.44 h22 crimson. */
       roof-clay: oklch(0.52 0.190 30);  roof-slate: oklch(0.36 0.080 302);
-      roof-shingle: oklch(0.62 0.150 58);  roof-turf: oklch(0.50 0.180 330);
+      roof-shingle: oklch(0.62 0.150 58);  roof-turf: oklch(0.44 0.180 22);
       roof-thatch: oklch(0.66 0.140 70);
       plaster: oklch(0.72 0.090 52);  wall-stone: oklch(0.46 0.070 325);
       wall-log: oklch(0.36 0.080 30);  wall-boards: oklch(0.40 0.080 38);  timber: oklch(0.24 0.050 42);
@@ -1011,11 +1013,14 @@
       tone-lo: -0.2;  tone-hi: 0.2;
       crown-shade-hue: 305;  crown-shade-pull: 0.8;  crown-shade-keep: 0.9;  crown-lit-pull: 0.7;
       crown-lit-lift: 0.24;  crown-lit-chroma: 1.2;  crown-shade-lift: 0.12;  tree-cast: 0.35;
-      /* Molten: a yellow-white core (the deep band) inside a hot orange rim (the shallows). */
-      water-shallow: oklch(0.70 0.210 42);  water-mid: oklch(0.84 0.170 72);
-      water-deep: oklch(0.94 0.110 95);  water-lit: oklch(0.97 0.080 98);
-      water-shade: oklch(0.58 0.200 34);  water-foam: oklch(0.95 0.090 88);
-      water-glint: oklch(0.98 0.060 98);  water-glints: 1;  water-opacity: 1;
+      /* Molten: a yellow-orange core (the deep band) inside an orange-red rim (the shallows), long
+         hot and dark flow strokes; every step keeps its chroma, since a pale low-chroma core read
+         as a sand road (L0.89 C0.105 h91). */
+      water-shallow: oklch(0.62 0.220 34);  water-mid: oklch(0.74 0.200 52);
+      water-deep: oklch(0.84 0.180 72);  water-lit: oklch(0.92 0.150 88);
+      water-shade: oklch(0.54 0.210 30);  water-foam: oklch(0.93 0.120 85);
+      water-glint: oklch(0.97 0.100 95);  water-glints: 1;  water-opacity: 1;
+      water-strokes: 0.75;  water-stroke-len: 2.6;
       valley-air: oklch(0.62 0.150 52);  valley-air-amount: 0.12;  far-air-amount: 0.6;
       mote: oklch(0.90 0.150 80);  mote-amount: 1;
     }
@@ -1033,11 +1038,13 @@
       /* A thinner air than the family's and a haze with its color kept: pastel, not milk. */
       haze: oklch(0.85 0.090 318);  fog-density: 0.0015;
       ground: oklch(0.79 0.135 165);  grass: oklch(0.77 0.145 158);  floor: oklch(0.73 0.120 175);
-      ground-value-spread: 0.06;  ground-hue-spread: 18;
-      /* Lilac crowns over rose bushes, so the bushes part from the crowns they stand under. */
+      ground-value-spread: 0.05;  ground-hue-spread: 12;
+      /* Lilac crowns over coral bushes at the roofs' value, so the bushes and hedges part from
+         the crowns without weighing on the pastel key (at bush-value 0.97 and turn 45 a field
+         hedge's own deeper step read brick red). */
       leaf: oklch(0.78 0.100 322);  needle: oklch(0.66 0.090 290);  bark: oklch(0.66 0.050 40);
-      bush-turn: 45;  bush-value: 0.97;  bush-chroma: 1.25;
-      stone: oklch(0.82 0.040 285);  path: oklch(0.86 0.085 58);  shore: oklch(0.90 0.065 50);
+      bush-turn: 70;  bush-value: 1.1;  bush-chroma: 0.9;
+      stone: oklch(0.82 0.040 285);  path: oklch(0.87 0.065 60);  shore: oklch(0.90 0.065 50);
       drift: oklch(0.92 0.060 330);  litter: oklch(0.80 0.070 340);  dry-leaf: oklch(0.82 0.080 30);
       flower-gold: oklch(0.92 0.100 90);  flower-rose: oklch(0.82 0.110 355);
       flower-violet: oklch(0.74 0.120 300);  flower-white: oklch(0.97 0.020 330);
@@ -1053,9 +1060,9 @@
       grass-lit-pull: 0.25;  grass-lit-lift: 0.04;
       crown-shade-hue: 292;  crown-shade-pull: 0.6;  crown-shade-keep: 0.9;  crown-lit-pull: 0.2;
       crown-lit-lift: 0.04;  crown-shade-lift: 0.08;  tree-cast: 0.3;
-      /* A luminous river: mint shallows into a lilac deep, pale highlights and glints. */
-      water-shallow: oklch(0.91 0.110 172);  water-mid: oklch(0.84 0.120 250);
-      water-deep: oklch(0.76 0.150 305);  water-lit: oklch(0.97 0.050 330);
+      /* A luminous river: mint shallows into a lilac deep, mint highlight strokes and glints. */
+      water-shallow: oklch(0.91 0.120 170);  water-mid: oklch(0.86 0.100 205);
+      water-deep: oklch(0.76 0.150 305);  water-lit: oklch(0.95 0.090 168);
       water-shade: oklch(0.72 0.120 300);  water-foam: oklch(0.99 0.020 330);
       water-glint: oklch(0.99 0.040 90);  water-glints: 1;  water-opacity: 0.97;
       valley-air: oklch(0.88 0.090 325);  valley-air-amount: 0.06;  far-air-amount: 0.2;
