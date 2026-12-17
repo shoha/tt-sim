@@ -175,7 +175,7 @@ func test_a_newcomer_on_an_older_map_gets_one_card_without_the_ground_keys() -> 
 	assert_true(card.show_for(true))
 	var keys := card.find_child("WelcomeKeys", true, false) as Label
 	assert_true(keys.visible, "the first-stroke lines ride on the note")
-	assert_eq(keys.text, "Keys B P U F pick a tool; F1 lists all.")
+	assert_eq(keys.text, "Keys B P U F L pick a tool; F1 lists all.")
 	assert_true((card.find_child("WelcomeBody", true, false) as Control).visible)
 	card.dismiss()
 	assert_true(UiPreferences.load_authoring_welcome_done(), "the first-strokes choice is saved")

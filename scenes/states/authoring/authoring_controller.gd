@@ -483,6 +483,11 @@ func _install(root: Node3D, loaded: MapDocument) -> void:
 	FoliageDensityController.apply(root)
 	_view_fit.fit(root, document)
 	editor = AuthoringEditor.create(document, root, history, "", true)
+	# Map building shows the marks only an author needs (daylight's foot glyph); play, where the
+	# live-edit service holds an editor of its own, never does.
+	var light_view := root.get_node_or_null(NodePath(LightView.NODE_NAME)) as LightView
+	if light_view != null:
+		light_view.authoring = true
 	editor.edited.connect(mark_edited)
 	editor.edited.connect(func() -> void: _bounds_stale = true)
 	editor.edited.connect(_refresh_tools)

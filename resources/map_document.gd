@@ -210,6 +210,11 @@ var settlements: Array[Settlement] = []
 ## a map without one. Typed by its base class so the start-up script graph does not name the rooms
 ## code (docs/systems/lazy_loading.md). Summary: docs/systems/rooms.md.
 var rooms: RefCounted = null
+## The light sources the author placed (MapLightIO's records: id, kind, map point, height over the
+## ground, radius, colour, strength), in the order they were placed, saved as lights.json. Each
+## edit replaces the list whole, so a follower tells a change by identity (LightView). Summary:
+## docs/systems/lights.md.
+var lights: Array[Dictionary] = []
 ## One byte per sample: the persistent ground fire's intensity 0..255 (0 = no fire), painted by
 ## the Fire tool and drawn by FireField. Empty = no fire. The ash it leaves is a painted
 ## surface, a separate layer, so putting fire out never touches it.

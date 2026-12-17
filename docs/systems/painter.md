@@ -310,7 +310,8 @@ worker thread once their data is loaded.
 Godot's own lights do nothing on a painted surface (its `light()` reads only the key's direction
 and shadow), so a light source is paint. `LightPoolField` (`utils/light/light_pool_field.gd`, one shared
 per process) holds the map's sources, each a record `{position, radius, color, strength, kind}` under
-an id whose prefix names its owner (`fire:` for `FireLights`, the map document's later), and rasters
+an id whose prefix names its owner (`fire:` for `FireLights`, `doc:` for the lights the author placed in
+the map document, set by `LightView`: [lights.md](lights.md)), and rasters
 them on the CPU into one map-wide RGBA8 field: alpha the pool strength (the screen sum of each
 source's weight, a cone from the source to its edge, shaped by its kind: a `shaft` of
 daylight is a firm patch), rgb the pools' colour mixed by squared weight. Light flows radially from
