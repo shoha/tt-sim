@@ -373,6 +373,37 @@ sinking into the torso when the arm hangs. Pose-dependent clearance needs a pose
 corrective blended by joint angle at runtime, as in pose space deformation. The full numbers are in
 `garment_convert.py`, and the pass is in commit `00093bd3`.
 
+**Skin pulled in under cloth (2026-12-16).** A step back from tuning the converter: games hide
+skin under clothes rather than fit cloth around every pose (The Sims and Character Creator delete
+covered skin, BodySlide "zaps" it). Deleting cannot help here, since the skin seen past hems and
+sleeves must stay, so the runtime does it by depth. `DriverSliceFigure._pulled` moves the skin
+under the outfit's cloth 1 cm in along its normal (`SKIN_PULL`). Covered means a garment vertex
+within 5 cm binds to the face (the cloth's footprint), closed over two rings. The depth ramps in
+over 2 cm of surface from the footprint's edge, so skin past a hem stays where it is. Garments
+still evaluate on the unpulled base, and so do the clips' contacts. The weights depend on the
+outfit only and are cached on the slice: about 35 ms the first time, about 1 ms after.
+
+Two measurement changes came with it. QA now judges pokes on the unpulled skin and then credits
+the pull. On the pulled skin, a tunic point on Stout's chest took the bare forearm pressed onto it
+as its nearest skin and read as sunk 3 cm, though nothing showed in close-ups (139 cm2). The
+runtime also keeps three rings of skin past what is enclosed instead of two
+(`ENCLOSED_KEEP_RINGS_PULLED`). A thinner arm in a wide sleeve let views reach hidden skin
+(Hulking's robe at rest, holes 29 -> 59 cm2, 0 with three rings).
+
+Summed over the four bases, every outfit, family and QA pose:
+
+| | No pull | 1 cm pull |
+|---|---|---|
+| Pokes (cm2) | 1351 | 889 |
+| Show-through (cm2) | 10768 | 7792 |
+| Holes (cm2) | 193 | 107 |
+| Figure poses over budget | 5 | 0 |
+
+In side-by-side close-ups of the eight worst figures, the skin patches through Hulking's robe
+sleeves are gone, along with the boot specks under the robe's hem. Nothing new appeared on the
+figures whose pokes rose before the QA change. A deeper pull did not help: 1.5 cm measured about
+the same, and 2 cm took show-through to 9031 cm2.
+
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
 as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)
@@ -451,6 +482,8 @@ lag a thick arm: a weighting question, not a clearance one.
   the scripted base draws it on Hulking, with the same bones.
 - `test_driver_slice.gd` `test_bone_pose_is_the_drawn_pose`: the pose QA and the pose bake read
   (`DriverSliceFigure.bone_pose`) is the Skeleton3D's when the AnimationPlayer holds the clip.
+- `test_driver_slice.gd` `test_skin_pull_sinks_covered_skin_only`: the skin under the viking
+  outfit sinks by `SKIN_PULL` at most, the bare head not at all, and nothing moves with no pull.
 - `base_mesh.py -- check`: the base contract; the export runs it and stops on an error.
 - `tools/driver_slice_qa.gd`: the garment QA, run by the build on every export.
 - `tools/garment_preview.gd` with `shot=<png>`: a smoke test of the live loop (`live.py --shot ...`);
@@ -482,3 +515,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
 - 2026-12-16: cloth folded into the body counts as a chord (Hulking's sleeves); poses baked by
   Godot for the converter (`tools/pose_bake.gd`, opt-in); a static pose clearance pass tried and
   dropped.
+- 2026-12-16: skin under cloth pulled 1 cm in at runtime; QA judges pokes on the unpulled skin;
+  every figure on the four bases within budget.

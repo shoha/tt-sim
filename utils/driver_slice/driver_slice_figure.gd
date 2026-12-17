@@ -31,9 +31,28 @@ const CLIPS := ["battlewait01", "damage01", "down01_start", "down01", "walk01"]
 ## one face wide and narrows on a denser base. (Rejected 2026-12-13 on pokes that rose, 31 -> 53:
 ## the QA then counted vertices and misread points beside an inner garment's rim.)
 const ENCLOSED_KEEP_RINGS_SKIN := 2
+## With the skin pulled in (SKIN_PULL) one more: an arm pulled thinner in a wide sleeve lets the
+## QA's views past two rings to hidden skin (Hulking's robe at rest, 29 -> 59 cm2; 0 with three,
+## pokes and show-through unchanged).
+const ENCLOSED_KEEP_RINGS_PULLED := 3
 const ENCLOSED_KEEP_RINGS_GARMENT := 1
 ## Rings of covered body kept at a garment's open edge (_cover).
 const COVER_KEEP_RINGS := 1
+## Meters the skin under cloth is moved in along its normal (_pulled; a recipe's "skin_pull"
+## overrides it), so what a pose pushes through the cloth sinks behind it instead: the skin hiding
+## under clothes that Sims, Character Creator and BodySlide do by deleting it, done by depth since
+## the skin seen past hems and sleeves must stay. Measured 2026-12-16 on the four bases, summed over
+## every outfit, family and QA pose: pokes 1351 -> 889 cm2, show-through 10768 -> 7792, holes 193
+## -> 107, figure poses over budget 5 -> 0; the sleeve patches on Hulking's robe gone in close-ups.
+## Deeper did not help (1.5 cm about the same, 2 cm show-through 7792 -> 9031).
+const SKIN_PULL := 0.01
+## The pull ramps up over this many meters of surface in from the covered region's edge.
+const SKIN_PULL_TAPER := 0.02
+## Rings of closing on the covered region, so the gaps between the cloth's footprints fill.
+const SKIN_PULL_CLOSE := 2
+## Cloth farther off the skin than this (along the normal of the face it binds to) covers none:
+## a skirt's hem over a bare shin, a cape's edge past an arm.
+const SKIN_PULL_REACH := 0.05
 ## Meters per step of the layer stack a part is drawn toward the camera (avatar_figure.gdshaderinc
 ## cloth_lead; the step is _rank, 0 the skin): an outer layer wins depth ties with what a pose
 ## pushes a few millimeters through it. In close-ups of punch poses it takes the boot
@@ -100,7 +119,7 @@ func _build(slice: DriverSliceData) -> void:
 	var outfit := _outfit(slice)
 	var cover := _cover(slice, outfit)
 	if _test_base():
-		_add_test_body(slice, parts, cover)
+		_add_test_body(slice, parts, cover, outfit)
 	else:
 		_add_body(slice, parts, cover)
 	var t2 := Time.get_ticks_usec()
@@ -493,7 +512,9 @@ func is_garments_on_base() -> bool:
 ## hands it replaces, plus its own head (the recipe's head_style) and mitten hands, lofted from
 ## the body's boundary rings so the seam vertices are the body's own. One part, so normals and
 ## weights run continuously across the seams.
-func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray) -> void:
+func _add_test_body(
+	slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray, outfit := []
+) -> void:
 	var faces := slice.ints("body_F")
 	var parent := slice.ints("body_parent")
 	var keep := slice.raw("tb_keep")
@@ -528,7 +549,8 @@ func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteA
 			parents.append(parent[fi])
 	all_faces.append_array(extra_faces)
 	if per_base and not cover.is_empty():
-		for _ring in ENCLOSED_KEEP_RINGS_SKIN:
+		var rings := ENCLOSED_KEEP_RINGS_PULLED if _skin_pull() > 0.0 else ENCLOSED_KEEP_RINGS_SKIN
+		for _ring in rings:
 			cover = _erode(all_faces, verts.size(), cover)
 	for t in all_faces.size() / 3:
 		var hidden := false
@@ -549,12 +571,130 @@ func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteA
 	var base := parts.positions.size()
 	for k in range(0, all_faces.size(), 3):
 		skin_faces.append_array([base + all_faces[k], base + all_faces[k + 2], base + all_faces[k + 1]])
+	if per_base and _skin_pull() > 0.0 and not outfit.is_empty():
+		verts = _pulled(slice, verts, all_faces, outfit, _skin_pull(), SKIN_PULL_TAPER)
 	parts.add(verts, all_faces, drawn, bi, bw, "skin", 0.5, "skin", 0)
 	# A base file's features are bound to the skin's own surface (on_base), the scripted base's to
 	# the driver.
 	for feature in tb["features"]:
 		if not feature.has("style") or String(feature["style"]) == style:
 			_add_garment(slice, parts, feature, feature.get("on_base", false))
+
+
+func _skin_pull() -> float:
+	return float(recipe.get("skin_pull", SKIN_PULL))
+
+
+## The base's vertices with the skin under the outfit's cloth moved in along its normal: up to
+## `depth`, ramped over `taper` meters of surface from the covered region's edge, so skin poking
+## through cloth in a pose sinks behind it while skin past a hem stays put. A vertex is covered
+## where a garment vertex within SKIN_PULL_REACH binds to one of its faces (the cloth's
+## footprint), the region closed by SKIN_PULL_CLOSE rings. Garments still evaluate on the unmoved
+## base, and the clips' contacts sample it (_contact_skin); the QA judges pokes on it too.
+static func _pulled(
+	slice: DriverSliceData,
+	verts: PackedVector3Array,
+	faces: PackedInt32Array,
+	outfit: Array,
+	depth: float,
+	taper: float
+) -> PackedVector3Array:
+	# The weights hang on the outfit alone, measured on the first figure's surface (a family moves
+	# the taper by its scale, a centimeter at most): 35 ms of a figure's 95 the first time.
+	var keys := PackedStringArray()
+	for g in outfit:
+		keys.append(String(g["key"]))
+	var cache_key := "skin_pull %s %d %d %s" % [",".join(keys), verts.size(), faces.size(), taper]
+	if not slice.derived.has(cache_key):
+		slice.derived[cache_key] = _pull_weights(slice, verts, faces, outfit, taper)
+	var w: PackedFloat32Array = slice.derived[cache_key]
+	var nrm := PackedVector3Array()
+	nrm.resize(verts.size())
+	for k in range(0, faces.size(), 3):
+		var a := faces[k]
+		var b := faces[k + 1]
+		var c := faces[k + 2]
+		var fn := (verts[b] - verts[a]).cross(verts[c] - verts[a])
+		nrm[a] += fn
+		nrm[b] += fn
+		nrm[c] += fn
+	var out := verts.duplicate()
+	for i in verts.size():
+		if w[i] > 0.0 and nrm[i].length_squared() > 1e-24:
+			out[i] -= nrm[i].normalized() * depth * w[i]
+	return out
+
+
+## Per base vertex, the share of the skin pull it takes (_pulled): 0 off the cloth's footprint,
+## rising to 1 over `taper` meters of surface in from its edge.
+static func _pull_weights(
+	slice: DriverSliceData,
+	verts: PackedVector3Array,
+	faces: PackedInt32Array,
+	outfit: Array,
+	taper: float
+) -> PackedFloat32Array:
+	var nv := verts.size()
+	var covered := PackedByteArray()
+	covered.resize(nv)
+	for g in outfit:
+		if g.get("rigid", false):
+			continue
+		var tris := slice.ints(String(g["key"]) + "_btri")
+		var offs := slice.vec3(String(g["key"]) + "_boff")
+		for i in tris.size():
+			if offs[i].z > SKIN_PULL_REACH:
+				continue
+			var t := tris[i]
+			covered[faces[3 * t]] = 1
+			covered[faces[3 * t + 1]] = 1
+			covered[faces[3 * t + 2]] = 1
+	# edges, each once per face side (enough for relaxing distances and morphology)
+	var ea := PackedInt32Array()
+	var eb := PackedInt32Array()
+	var el := PackedFloat32Array()
+	for k in range(0, faces.size(), 3):
+		var c := [faces[k], faces[k + 1], faces[k + 2]]
+		for j in 3:
+			ea.append(c[j])
+			eb.append(c[(j + 1) % 3])
+			el.append(verts[c[j]].distance_to(verts[c[(j + 1) % 3]]))
+	for _r in SKIN_PULL_CLOSE:
+		var grown := covered.duplicate()
+		for e in ea.size():
+			if covered[ea[e]] == 1 or covered[eb[e]] == 1:
+				grown[ea[e]] = 1
+				grown[eb[e]] = 1
+		covered = grown
+	for _r in SKIN_PULL_CLOSE:
+		var shrunk := covered.duplicate()
+		for e in ea.size():
+			if covered[ea[e]] == 0 or covered[eb[e]] == 0:
+				shrunk[ea[e]] = 0
+				shrunk[eb[e]] = 0
+		covered = shrunk
+	# surface distance in from the uncovered skin, relaxed along edges up to `taper`
+	var dist := PackedFloat32Array()
+	dist.resize(nv)
+	for i in nv:
+		dist[i] = taper if covered[i] == 1 else 0.0
+	var changed := true
+	while changed:
+		changed = false
+		for e in ea.size():
+			var a := ea[e]
+			var b := eb[e]
+			if dist[a] + el[e] < dist[b] - 1e-6:
+				dist[b] = dist[a] + el[e]
+				changed = true
+			elif dist[b] + el[e] < dist[a] - 1e-6:
+				dist[a] = dist[b] + el[e]
+				changed = true
+	var w := PackedFloat32Array()
+	w.resize(nv)
+	for i in nv:
+		w[i] = smoothstep(0.0, taper, dist[i])
+	return w
 
 
 func _add_accent(slice: DriverSliceData, parts: MeshParts, a: Dictionary) -> void:

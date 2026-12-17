@@ -97,6 +97,35 @@ func test_bone_pose_is_the_drawn_pose() -> void:
 	assert_lt(off, 1e-6, "rest holds the figure's own joint heads")
 
 
+## The skin under an outfit is pulled in by at most SKIN_PULL along its normal, the full depth
+## somewhere under the cloth and none where the outfit leaves it bare (the head); without a pull
+## the drawn skin is the base itself.
+func test_skin_pull_sinks_covered_skin_only() -> void:
+	var r := {"families": {"Hulking": 1.0}, "outfit": "viking", "base": "test"}
+	var fig := DriverSliceFigure.build(_slice, r)
+	add_child_autofree(fig)
+	var rest := fig.base_rest()
+	var drawn: PackedVector3Array = fig.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var deepest := 0.0
+	var head_moved := 0.0
+	var head := fig.shape.h[int(_slice.bone_index["head"])]
+	for i in rest.size():
+		var d := rest[i].distance_to(drawn[i])
+		deepest = maxf(deepest, d)
+		if rest[i].y > head.y + 0.03:
+			head_moved = maxf(head_moved, d)
+	assert_almost_eq(deepest, DriverSliceFigure.SKIN_PULL, 1e-4, "full depth under the cloth")
+	assert_eq(head_moved, 0.0, "the bare head stays")
+	r["skin_pull"] = 0.0
+	var flat := DriverSliceFigure.build(_slice, r)
+	add_child_autofree(flat)
+	var flat_v: PackedVector3Array = flat.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var moved := 0.0
+	for i in rest.size():
+		moved = maxf(moved, flat.base_rest()[i].distance_to(flat_v[i]))
+	assert_eq(moved, 0.0, "no pull, no move")
+
+
 ## Punch_Cross holds its guard fists in Storybook's large head: without the fist goal they sink
 ## in (3.7 cm measured), with it none is left inside the trunk or head proxies.
 func test_fist_goal_clears_punch_guard() -> void:
@@ -341,6 +370,11 @@ func test_garments_authored_on_the_base_layer_over_each_other() -> void:
 func _garment_vertices_inside(fig: DriverSliceFigure) -> int:
 	var arrays := fig.mesh_instance.mesh.surface_get_arrays(0)
 	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	# the skin the garments were fit to, before the skin pull (DriverSliceFigure._pulled): on the
+	# pulled skin a cloth point between two limbs can take the other limb as its nearest surface
+	var rest := fig.base_rest()
+	for i in rest.size():
+		pos[i] = rest[i]
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var f := fig.skin_faces
 	var nrm := PackedVector3Array()
