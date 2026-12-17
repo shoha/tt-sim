@@ -58,8 +58,8 @@ func test_the_core_sheet_passes_its_lint_and_has_every_mood() -> void:
 	for mood: String in PainterSheet.MOODS:
 		assert_true(sheet.has(mood), "core.sheet has %s" % mood)
 		var names: Array = (sheet[mood] as Array).map(func(f: Dictionary) -> String: return f["name"])
-		if PainterSheet.is_enclosed(sheet, mood):
-			assert_eq(names, ["high"], "%s, enclosed, has one keyframe" % mood)
+		if PainterSheet.is_still(sheet, mood):
+			assert_eq(names, ["high"], "%s, enclosed or held, has one keyframe" % mood)
 			continue
 		for key_name: String in PainterSheet.REQUIRED_KEYS:
 			assert_has(names, key_name, "%s has the %s keyframe" % [mood, key_name])
@@ -73,17 +73,24 @@ func test_an_enclosed_mood_takes_one_high_keyframe() -> void:
 	var three := ":world { enclosed: 1; } " + _three_keys()
 	errors = PainterSheet.lint(PainterSheet.parse(_sheet(three)))
 	assert_true(
-		Array(errors).has("summer: an enclosed mood has one keyframe, high"), "three are refused"
+		Array(errors).has("summer: an enclosed or held mood has one keyframe, high"),
+		"three are refused"
+	)
+	var held := ":world { held: 1; } " + _three_keys()
+	errors = PainterSheet.lint(PainterSheet.parse(_sheet(held)))
+	assert_true(
+		Array(errors).has("summer: an enclosed or held mood has one keyframe, high"),
+		"a held mood takes one too"
 	)
 	errors = PainterSheet.lint(PainterSheet.parse(_sheet("@key high 50 { %s }" % _MINIMAL_KEY)))
 	assert_true(Array(errors).has("summer: missing keyframe night"), "an open-sky mood needs three")
 
 
-## The open-sky moods of core.sheet: every mood but the enclosed ones.
+## The moods of core.sheet that follow the clock: every mood but the enclosed and held ones.
 func _open_sky(sheet: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for mood: String in PainterSheet.MOODS:
-		if not PainterSheet.is_enclosed(sheet, mood):
+		if not PainterSheet.is_still(sheet, mood):
 			out.append(mood)
 	return out
 

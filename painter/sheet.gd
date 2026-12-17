@@ -26,6 +26,11 @@ extends RefCounted
 ## of such a place comes from its light pools (LightPoolField). clock_elevation() is the elevation
 ## every reader of an enclosed mood takes.
 ##
+## A HELD mood (`held: 1`: the editing light) keeps the open sky, its far ground and its air, but
+## holds its light as an enclosed mood does: one `high` keyframe at every hour and the key fixed at
+## key-el and key-az (is_still()). `cast-shadow` is the share of the level's shadow darkness the key
+## casts, so a mood can light the board with no cast shadows at all.
+##
 ## Defaults. A keyframe must set every COLOR_ROLES and NUMBER_PROPS entry. The DEFAULT_ROLES and
 ## DEFAULT_NUMBERS (the ground's and the plants' extra tones, the tone ramp, the thinning) may
 ## instead come from a declaration of the same name, without `--`, in the mood's `:world` block,
@@ -33,8 +38,9 @@ extends RefCounted
 
 ## The moods a sheet must define (RenderStyle maps the environment presets onto them).
 ## `enclosed_provisional` is a stand-in enclosed mood for tests and captures, mapped from no preset.
+## `editing` is the held, shadowless daylight of the bright_editor preset.
 const MOODS: Array[String] = [
-	"summer", "dusk", "grimdark", "winter", "autumn", "enclosed_provisional"
+	"summer", "dusk", "grimdark", "winter", "autumn", "enclosed_provisional", "editing"
 ]
 ## Keyframe names, lowest sun first. `blue` (the blue hour at the horizon) and `dusk` (the last of
 ## the sun, held from the low key) are optional: a mood without them blends low into night.
@@ -337,6 +343,8 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"key-min",
 	"moon-el",
 	"enclosed",
+	"held",
+	"cast-shadow",
 	"key-el",
 	"key-az",
 	"pool-own-hue",
@@ -477,13 +485,16 @@ static func lint(parsed: Dictionary) -> PackedStringArray:
 		var keys: Dictionary = mood["keys"]
 		var vars_m: Dictionary = (parsed.get("tokens", {}) as Dictionary).duplicate()
 		vars_m.merge(mood["tokens"], true)
-		var enclosed := String(vars_m.get("enclosed", "0")).to_float() > 0.5
-		var needed: Array = ["high"] if enclosed else REQUIRED_KEYS
+		var still := (
+			String(vars_m.get("enclosed", "0")).to_float() > 0.5
+			or String(vars_m.get("held", "0")).to_float() > 0.5
+		)
+		var needed: Array = ["high"] if still else REQUIRED_KEYS
 		for key_name: String in needed:
 			if not keys.has(key_name):
 				errors.append("%s: missing keyframe %s" % [mood_name, key_name])
-		if enclosed and keys.size() != 1:
-			errors.append("%s: an enclosed mood has one keyframe, high" % mood_name)
+		if still and keys.size() != 1:
+			errors.append("%s: an enclosed or held mood has one keyframe, high" % mood_name)
 		var last := -INF
 		for key_name: String in KEYS:
 			if not keys.has(key_name):
@@ -558,10 +569,16 @@ static func is_enclosed(compiled: Dictionary, mood: String) -> bool:
 	return number(compiled, mood, "enclosed", 45.0) > 0.5
 
 
+## Whether `mood` holds its light still: enclosed, or held (an open sky with no clock; see the
+## class header). Such a mood has one keyframe and a key fixed at key-el and key-az.
+static func is_still(compiled: Dictionary, mood: String) -> bool:
+	return is_enclosed(compiled, mood) or number(compiled, mood, "held", 45.0) > 0.5
+
+
 ## The sun elevation the readers of `mood` take for a level sun `elevation` degrees up: the level's
-## for an open-sky mood, the fixed key's (`key-el`) for an enclosed one, whatever the clock.
+## for an open-sky mood, the fixed key's (`key-el`) for an enclosed or held one, whatever the clock.
 static func clock_elevation(compiled: Dictionary, mood: String, elevation: float) -> float:
-	if is_enclosed(compiled, mood):
+	if is_still(compiled, mood):
 		return number(compiled, mood, "key-el", 45.0)
 	return elevation
 

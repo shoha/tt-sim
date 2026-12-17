@@ -52,7 +52,8 @@ const KEY_VERSION := "look_v"
 const VERSION := 2
 
 ## Every environment preset (EnvironmentPresets.PRESETS) to the mood that paints it, or "" for
-## Classic only. "" (the map's own lighting) is painted as summer.
+## Classic only. "" and "none" (the map's own lighting, which the painter cannot keep) are painted
+## as summer; "bright_editor" as the editing light, a held shadowless daylight.
 const MOOD_FOR_PRESET: Dictionary = {
 	"": "summer",
 	"outdoor_day": "summer",
@@ -68,11 +69,10 @@ const MOOD_FOR_PRESET: Dictionary = {
 	"dungeon_crypt": "",
 	"cave": "",
 	"tavern": "",
-	"underwater": "",
 	"hell": "",
 	"ethereal": "",
-	"none": "",
-	"bright_editor": "",
+	"none": "summer",
+	"bright_editor": "editing",
 }
 
 ## The mood a map of an enclosed biome (PaletteLibrary.is_enclosed) is drawn in: New map writes it

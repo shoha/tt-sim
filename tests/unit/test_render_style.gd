@@ -2,8 +2,10 @@ extends GutTest
 
 ## RenderStyle (painter/render_style.gd, docs/systems/painter.md): the preset-to-mood table covers
 ## every environment preset, the Settings choice overrides the map's look, a Classic-only preset
-## always draws Classic, and the level's `look` field survives the level codec and a late-join
-## snapshot.
+## always draws Classic, the utility presets paint (none as summer, bright_editor in the held,
+## shadowless editing light, whose crowns' shade keeps their green and which hides the time
+## control while it is on), a level naming a preset this build lacks opens on the default, and
+## the level's `look` field survives the level codec and a late-join snapshot.
 
 const CLASSIC_ONLY: Array[String] = [
 	"indoor_neutral",
@@ -11,11 +13,8 @@ const CLASSIC_ONLY: Array[String] = [
 	"dungeon_crypt",
 	"cave",
 	"tavern",
-	"underwater",
 	"hell",
 	"ethereal",
-	"none",
-	"bright_editor",
 ]
 
 var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
@@ -33,7 +32,7 @@ func after_each() -> void:
 
 func test_every_preset_is_in_the_mood_table() -> void:
 	var presets: Array = EnvironmentPresets.PRESETS.keys()
-	assert_eq(presets.size(), 18, "the 18 presets the table was written for")
+	assert_eq(presets.size(), 17, "the 17 presets the table was written for")
 	for preset: String in presets:
 		assert_true(RenderStyle.MOOD_FOR_PRESET.has(preset), "%s is in the table" % preset)
 	for preset: String in RenderStyle.MOOD_FOR_PRESET:
@@ -47,6 +46,77 @@ func test_the_table_names_only_sheet_moods_and_the_indoor_presets_are_classic_on
 			assert_eq(mood, "", "%s is Classic only" % preset)
 		else:
 			assert_true(PainterSheet.MOODS.has(mood), "%s paints as a sheet mood (%s)" % [preset, mood])
+
+
+func test_the_utility_presets_are_painted() -> void:
+	assert_eq(RenderStyle.mood_for_preset("none"), "summer", "the map's own light paints as summer")
+	assert_eq(RenderStyle.mood_for_preset("bright_editor"), "editing")
+	var drawn := RenderStyle.resolve({}, "bright_editor", RenderStyle.CHOICE_PAINTED)
+	assert_eq(drawn["style"], RenderStyle.PAINTED)
+	assert_eq(drawn["mood"], "editing")
+
+
+func test_the_editing_light_is_held_shadowless_and_open() -> void:
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	assert_true(PainterSheet.is_still(core, "editing"), "no clock")
+	assert_false(PainterSheet.is_enclosed(core, "editing"), "an open sky")
+	assert_eq(PainterSheet.number(core, "editing", "cast-shadow", 45.0), 0.0, "no cast shadows")
+	assert_eq(PainterSheet.clock_elevation(core, "editing", -20.0), 60.0, "midnight is day")
+	assert_eq(PainterSheet.number(core, "summer", "cast-shadow", 45.0), 1.0)
+	var scene := PainterScene.new()
+	var env := Environment.new()
+	var sun := DirectionalLight3D.new()
+	sun.shadow_opacity = 0.8
+	assert_true(scene.take(env, sun, RenderStyle.DEFAULT_SHEET, "editing", -20.0))
+	assert_eq(sun.shadow_opacity, 0.0, "the key casts no shadow")
+	assert_almost_eq(sun.rotation.x, -deg_to_rad(60.0), 0.001, "the key stands fixed")
+	assert_gt(sun.light_energy, 0.5, "a day's light at midnight")
+	scene.release()
+	assert_almost_eq(sun.shadow_opacity, 0.8, 0.0001, "leaving restores the level's shadow")
+	sun.free()
+
+
+func test_a_crowns_shade_keeps_its_green_under_the_editing_light() -> void:
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	var ramp := PainterTreeTones.bush_ramp(core, "editing", 60.0)
+	for side in 2:
+		var shade := PainterSheet.lch_of_color(ramp[side * 3])
+		var lit := PainterSheet.lch_of_color(ramp[side * 3 + 2])
+		assert_lt(absf(shade.z - lit.z), 8.0, "one hue, shade %s lit %s" % [shade, lit])
+		assert_lt(shade.x, lit.x - 0.1, "the shade a step darker")
+
+
+func test_the_time_control_follows_whether_the_light_keeps_the_clock() -> void:
+	var open := {"style": RenderStyle.PAINTED, "sheet": "", "mood": ""}
+	var manager := LevelEnvironmentManager.new()
+	assert_true(manager.has_clock(open), "Classic keeps the clock")
+	assert_false(manager.has_clock(RenderStyle.enclosed_look()), "an enclosed map")
+	# The Sky pane changing presets in one session: the manager republishes its painted state.
+	var seen: Array[bool] = []
+	manager.painted_look_changed.connect(
+		func(_state: Dictionary) -> void: seen.append(manager.has_clock(open))
+	)
+	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
+	manager.set("_preset", "bright_editor")
+	manager.set_look(open)
+	manager.set("_preset", "outdoor_day")
+	manager.apply_render_style()
+	manager.set("_preset", "bright_editor")
+	manager.apply_render_style()
+	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+	manager.apply_render_style()
+	assert_eq(seen, [false, true, false, true], "editing hides, summer shows, Classic shows")
+	manager.clear()
+
+
+func test_a_level_naming_a_removed_preset_opens_on_the_default() -> void:
+	var level := LevelData.from_dict({"environment_preset": "underwater"})
+	assert_eq(level.environment_preset, "", "an unknown preset falls to the default")
+	assert_eq(LevelData.from_dict({"environment_preset": "forest"}).environment_preset, "forest")
+	assert_eq(RenderStyle.resolve({}, level.environment_preset, 1)["mood"], "summer")
+	var state := LevelVisualState.new()
+	state.patch_from_broadcast_dict({"environment_preset": "underwater"})
+	assert_eq(state.environment_preset, "", "a host's unknown preset too")
 
 
 func test_the_settings_choice_overrides_the_maps_look() -> void:

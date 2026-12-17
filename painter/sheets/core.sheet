@@ -228,6 +228,10 @@
      high keyframe held at every hour, and a dim fixed key from key-el degrees up at azimuth key-az,
      so forms still turn and nothing is black; its light comes from the light pools. */
   enclosed: 0;  key-el: 50;  key-az: 215;
+  /* A held mood (held: 1, the editing light) keeps the open sky but holds its light still: one
+     high keyframe at every hour and the key fixed at key-el and key-az, as an enclosed mood's.
+     cast-shadow is the share of the level's shadow darkness the key casts (0: no cast shadows). */
+  held: 0;  cast-shadow: 1;
 
   /* The light pools' room palette (light_pool.gdshaderinc), read only under an enclosed mood:
      every surface the pools reach is repainted in it by its own value. The shade between the
@@ -899,5 +903,42 @@
     stone: oklch(0.38 0.065 274);  path: oklch(0.36 0.065 276);
     roof-clay: oklch(0.30 0.070 30);  roof-slate: oklch(0.28 0.050 270);  roof-shingle: oklch(0.27 0.040 290);
     roof-turf: oklch(0.28 0.050 220);  roof-thatch: oklch(0.36 0.060 70);
+  }
+}
+
+@mood editing {
+  /* The editing light (the bright_editor preset): the painted look with the lights on. Every
+     surface at its own clear daylight color (summer's midday roles), a high key held still at
+     every hour, no cast shadows, a shallow shade that keeps each form's turn without darkening it,
+     no air, motes or mist, and a plain pale sky. Outlines, brush shapes and water draw as in
+     summer; only the light is flattened, so banks, paths and token silhouettes read at once.
+     The key at 60 degrees with the light steps at N.L -0.05 and 0.55 gives every roof and wall a
+     modest step by its facing: a roof slope toward the key lit, one away from it and a wall
+     toward it middle, a wall away from it shade (at 70 degrees and 0.25 every slope and most
+     walls fell above the lit step and a thatch's gable merged with its slope). A crown's shade
+     keeps its own green hue, only darker (crown-shade-pull 0, a small lit pull): a shallow
+     shade pulled toward the teal crown-shade-hue reads as a pale blue-green band. A small lit
+     lift and pull keep walls and roofs at their own color rather than lifted toward cream. */
+  :world {
+    held: 1;  key-el: 60;  key-az: 215;  key-min: 0;  moon-el: 0;  cast-shadow: 0;
+    tree-cast: 0;
+    shade-pull: 0.3;  shade-depth: 0.88;  lit-pull: 0.15;  lit-lift: 0.05;
+    ground-shade-pull: 0.3;  ground-shade-depth: 0.9;  ground-lit-pull: 0.2;  ground-lit-lift: 0.04;
+    grass-lit-pull: 0.2;  grass-lit-lift: 0.04;
+    crown-shade-pull: 0;  crown-shade-keep: 0.85;  crown-lit-pull: 0.1;
+    crown-shade-lift: 0.03;  crown-lit-lift: 0.04;
+    tone-lo: -0.05;  tone-hi: 0.55;
+    floor: oklch(0.67 0.130 130);
+    valley-air-amount: 0;  far-air-amount: 0;  mote-amount: 0;  mist-amount: 0;  dusk-mist-amount: 0;
+  }
+  @key high 60 {
+    sun: oklch(0.98 0.012 95);  sun-energy: 0.95;
+    sky: oklch(0.90 0.035 228);  horizon: oklch(0.95 0.018 215);
+    ambient: oklch(0.96 0.012 95);  ambient-energy: 0.7;
+    haze: oklch(0.95 0.012 95);
+    leaf: var(--leaf);  bark: var(--bark);  stone: var(--stone);  path: var(--path);
+    roof-clay: var(--terracotta);  roof-slate: oklch(0.50 0.040 255);  roof-shingle: oklch(0.50 0.060 45);
+    roof-turf: oklch(0.58 0.100 135);  roof-thatch: var(--thatch);
+    ground: var(--meadow);  grass: oklch(0.64 0.150 140);
   }
 }
