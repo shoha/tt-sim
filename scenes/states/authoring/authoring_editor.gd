@@ -67,6 +67,8 @@ var crossings: CrossingEditor = null
 var walls: WallEditor = null
 ## The dressed-street (Settlement) edits, made by create().
 var settlements: SettlementEditor = null
+## The enclosed floor's edits (rock, rooms, corridors), made by create().
+var rooms: RoomEditor = null
 ## The structure (building) edits, made by create().
 var structures: StructureEditor = null
 ## The fire edits, and the map's fire drawing (null without one).
@@ -125,6 +127,7 @@ static func create(
 	editor.walls = WallEditor.create(editor)
 	editor.structures = StructureEditor.create(editor)
 	editor.settlements = SettlementEditor.create(editor)
+	editor.rooms = RoomEditor.create(editor)
 	editor.fire = FireEditor.create(editor)
 	editor.terra = TerraEditor.create(editor)
 	editor.terra.water_tools.use_worker = spread_presses

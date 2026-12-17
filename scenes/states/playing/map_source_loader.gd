@@ -337,13 +337,16 @@ static func add_fire_field(root: Node3D, doc: MapDocument) -> FireField:
 ## section and the native library is built (TerraCore.native_available()). Returns the node or
 ## null. Without a session nothing of the core runs. Before the attach the walls' pads are
 ## mirrored into the section (TerraWallSync.mirror, outside any history): a map whose section
-## lacks its walls' pads opens on the pads a wall edit makes, here and on a late joiner alike.
+## lacks its walls' pads opens on the pads a wall edit makes, here and on a late joiner alike. The
+## enclosed floor's room cut is mirrored the same way (RoomGround.mirror).
 static func add_terra_session(root: Node3D, doc: MapDocument) -> TerraSession:
 	if doc == null or doc.terra == null:
 		return null
 	if not TerraCore.native_available():
 		return null
 	TerraWallSync.mirror(doc)
+	if doc.rooms != null:
+		RoomGround.mirror(doc)
 	var session := TerraSession.new()
 	session.name = "TerraSession"
 	root.add_child(session)
