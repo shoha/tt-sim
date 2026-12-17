@@ -34,10 +34,10 @@
 // floor's rings across a canopy). From it the plant finds its pool's source and reach
 // (lp_plant_source), and each point of its form takes the light by its own distance from that source
 // in 3D, so the light flows radially up into a canopy as it does across the floor: warmest low over
-// the pool, the room's shade high above it. Its form's normal (a crown mass's, never a leaf's) turns
-// it to the source over a wide span, so each mass is lit on its side toward the source and turns to
-// the room's shade in a soft band around itself, with a warm rim where it is seen edge-on and does
-// not face away. Trees read it in their vertex stage, where the instance's transform (the tree's
+// the pool, the room's shade high above it, and nothing past the reach the ground shares. The
+// crown's normal (from the crown's centre, one for the whole crown; a limb's own) turns it to the
+// source over a wide span, so each crown is one mass lit on its side toward the source and turning
+// to the room's shade in one soft band around itself. Trees read it in their vertex stage, where the instance's transform (the tree's
 // foot) is known; light() sees only the multimesh's own. A
 // rock's plane takes its value from how it faces up (lp_rock). A token is not
 // repainted: TokenToon keeps its own colours and takes only a lit side toward the source
@@ -143,16 +143,6 @@ const float LP_PLANT_DUSK_AT = 0.35;
 // bush two meters from a campfire is among the warmest things in the room. Farther out the light
 // tops out at w, below the cream.
 const vec4 LP_PLANT_NEAR = vec4(0.35, 0.9, 0.4, 0.85);
-// A plant's rim: where a form otherwise in the shade is seen edge-on (x to y of one minus its facing
-// to the eye) and does not face away from the source (its turn above z, full 0.3 above it), its
-// light rises to w, the lit step, so a crown between the eye and a fire keeps a thin warm edge on
-// its sides and underside. A form already lit takes no rim (it painted a pasted orange band on a lit
-// bush). The rim reaches farther than the light (LP_PLANT_RIM_FALL, in R as LP_PLANT_FALL): a scatter
-// tree 10.4 m from a 5.5 m campfire, standing between the eye and it, was a navy cut-out.
-const vec4 LP_PLANT_RIM = vec4(0.7, 0.95, -0.4, 0.75);
-const vec2 LP_PLANT_RIM_FALL = vec2(1.6, 2.6);
-// How far a plant whose foot stands outside every pool looks for one (meters; lp_plant_source).
-const float LP_PLANT_FAR = 7.0;
 // The plant's dusk: the palette's middle this far toward the pool's lit colour (sRGB), at this value:
 // a blue-violet at hue 265 to 275 (#6E528F under a campfire). The floor's own pool-warmed middle on
 // foliage read magenta (#8A559A), the most saturated thing in a canopy.
@@ -477,11 +467,9 @@ vec2 lp_source_dir(vec2 xz) {
 // is read at the foot and LP_PLANT_REACH and twice that toward the source; the strongest read and
 // the field's slope there (a source's fall is close to linear, from 1 at the source to 0 at its
 // reach) place the source and its reach. So a plant whose foot stands outside a pool still finds
-// the pool its crown overhangs. With `far`, a plant whose foot finds nothing looks for a pool
-// LP_PLANT_FAR away in eight directions (a tree standing between the eye and a fire, well outside
-// its pool, still takes its rim); a source found so has a negative reach, and gives the plant only
-// its rim. The bushes, read per fragment, do not look far. vec4(0) when none is found.
-vec4 lp_plant_source(vec3 base, bool far, out vec3 src) {
+// the pool its crown overhangs; a plant farther out finds none and stays in the room's shade, as the
+// ground under it does. vec4(0) when none is found.
+vec4 lp_plant_source(vec3 base, out vec3 src) {
 	src = base + vec3(0.0, LP_SRC_Y, 0.0);
 	if (light_pool_on <= 0.0) {
 		return vec4(0.0);
@@ -494,29 +482,6 @@ vec4 lp_plant_source(vec3 base, bool far, out vec3 src) {
 	float gl = length(g);
 	vec2 dir = g / max(gl, 1e-4) * smoothstep(0.01, 0.06, gl);
 	vec4 f0 = lp_fetch_smooth(base.xz);
-	if (far && f0.a <= 0.002 && gl < 0.01) {
-		float best = 0.0;
-		for (int i = 0; i < 8; i++) {
-			float th = float(i) * 0.785398;
-			vec2 u = vec2(cos(th), sin(th));
-			float a = lp_fetch_smooth(base.xz + u * LP_PLANT_FAR).a;
-			if (a > best) {
-				best = a;
-				dir = u;
-			}
-		}
-		if (best <= 0.002) {
-			return vec4(0.0);
-		}
-		// The far read and one LP_PLANT_REACH short of it give the slope, as below.
-		f0 = vec4(0.0);
-		vec4 fn = lp_fetch_smooth(base.xz + dir * (LP_PLANT_FAR - r));
-		vec4 ff = lp_fetch_smooth(base.xz + dir * LP_PLANT_FAR);
-		float kf = clamp((ff.a - fn.a) / r, LP_PLANT_SLOPE.x, LP_PLANT_SLOPE.y);
-		vec2 at = base.xz + dir * (LP_PLANT_FAR + (1.0 - clamp(ff.a, 0.0, 1.0)) / kf);
-		src = vec3(at.x, base.y + LP_SRC_Y, at.y);
-		return vec4(ff.rgb / max(max(ff.r, max(ff.g, ff.b)), 1e-4), -1.0 / kf);
-	}
 	vec4 f1 = lp_fetch_smooth(base.xz + dir * r);
 	vec4 f2 = lp_fetch_smooth(base.xz + dir * 2.0 * r);
 	vec4 f = f0;
@@ -538,15 +503,9 @@ vec4 lp_plant_source(vec3 base, bool far, out vec3 src) {
 	return vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), 1.0 / k);
 }
 
-// The direction from world `wp` toward the eye (unit): the camera's back axis under an orthographic
-// projection, toward its position under a perspective one.
-vec3 lp_view(mat4 inv_view, mat4 proj, vec3 wp) {
-	return proj[3][3] == 0.0 ? normalize(inv_view[3].xyz - wp) : normalize(inv_view[2].xyz);
-}
-
 // A plant's pool at a point `wp` of its form with form normal `n` (world), the plant's foot at world
-// `base`, `view` toward the eye (lp_view): rgb the pool's colour, a the plant's light (0 the room's
-// shade, LP_PLANT_RAMP's dusk, lit and cream above), which lp_plant_paint turns into paint.
+// `base`: rgb the pool's colour, a the plant's light (0 the room's shade, LP_PLANT_RAMP's dusk, lit
+// and cream above), which lp_plant_paint turns into paint.
 // The light falls with the point's own distance from the source (lp_plant_source) in 3D, the height
 // counted 1 / LP_PLANT_RISE, over the floor pool's own radius (LP_PLANT_FALL): radial, as on the
 // floor, so the masses low over the pool are as warm as the ground at their feet and a canopy top
@@ -554,32 +513,30 @@ vec3 lp_view(mat4 inv_view, mat4 proj, vec3 wp) {
 // it overhangs it. How the form turns to the source sets where on the ramp it sits, wrapped
 // (LP_PLANT_WRAP): lit toward the source and side-on to it, a narrow dusk band, the shade beyond;
 // near the source the far side keeps the dusk and the near side reaches the cream (LP_PLANT_NEAR).
-// A form otherwise in the shade takes a warm rim where it is seen edge-on (LP_PLANT_RIM). `n` is a
-// form's normal (a crown mass's, a clump's, a limb's), never a leaf's, so the turn is a soft band
-// curving around each mass.
-vec4 lp_plant(vec3 base, vec3 wp, vec3 n, vec3 view, bool far) {
+// Past the reach the plant is the room's shade, as the ground under it is: plants and ground share
+// one reach. `n` is a limb's surface normal, or for foliage the CROWN's normal: the direction from the
+// centre of the crown's bounding ellipsoid (a bush's form centre) to the point, one smooth normal for
+// the whole crown. So each crown is one lit mass with one soft terminator curving round it. Lit by
+// each puff's or lobe's own normal, every puff carried its own terminator, and overlapping puffs at
+// different depths interleaved their tones into a torn patchwork; by the lobe's normal the lit share
+// rose but the lobes stood as separate islands, and a quarter of the puff's normal mixed back in
+// broke the one terminator again (home view, warm share 12.1 % crown, 17.8 % lobe, 10.6 % mixed).
+vec4 lp_plant(vec3 base, vec3 wp, vec3 n) {
 	vec3 src;
-	vec4 p = lp_plant_source(base, far, src);
+	vec4 p = lp_plant_source(base, src);
 	if (p.a == 0.0) {
 		return vec4(0.0);
 	}
-	// A source found far off (a negative reach) gives only the rim: the plant stands in the shade.
-	float r = abs(p.a);
-	float own = step(0.0, p.a);
+	float r = p.a;
 	vec3 to = src - wp;
 	float d = length(vec3(to.x, to.y / LP_PLANT_RISE, to.z));
-	float w = (1.0 - smoothstep(LP_PLANT_FALL.x * r, LP_PLANT_FALL.y * r, d)) * own;
-	float near = (1.0 - smoothstep(LP_PLANT_NEAR.x * r, LP_PLANT_NEAR.y * r, d)) * own;
-	vec3 nn = normalize(n);
-	float facing = dot(nn, to / max(length(to), 1e-3));
+	float w = 1.0 - smoothstep(LP_PLANT_FALL.x * r, LP_PLANT_FALL.y * r, d);
+	float near = 1.0 - smoothstep(LP_PLANT_NEAR.x * r, LP_PLANT_NEAR.y * r, d);
+	float facing = dot(normalize(n), to / max(length(to), 1e-3));
 	float lit = smoothstep(LP_PLANT_WRAP.x, LP_PLANT_WRAP.y, facing);
 	float turn = LP_PLANT_DUSK_AT * smoothstep(LP_PLANT_WRAP.z, LP_PLANT_WRAP.w, facing) + (1.0 - LP_PLANT_DUSK_AT) * lit;
 	turn = max(turn, LP_PLANT_NEAR.z * near);
 	float s = w * turn * mix(LP_PLANT_NEAR.w, 1.0, near);
-	float edge = smoothstep(LP_PLANT_RIM.x, LP_PLANT_RIM.y, 1.0 - abs(dot(nn, view))) * smoothstep(LP_PLANT_RIM.z, LP_PLANT_RIM.z + 0.3, facing);
-	float shade = 1.0 - smoothstep(LP_PLANT_RAMP.x - LP_PLANT_RAMP_SOFT.x, LP_PLANT_RAMP.y, s);
-	float wr = 1.0 - smoothstep(LP_PLANT_RIM_FALL.x * r, LP_PLANT_RIM_FALL.y * r, d);
-	s = max(s, wr * LP_PLANT_RIM.w * edge * shade);
 	return vec4(p.rgb, clamp(s, 0.0, 1.0));
 }
 

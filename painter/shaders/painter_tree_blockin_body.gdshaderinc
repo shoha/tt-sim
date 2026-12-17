@@ -547,10 +547,10 @@ void vertex() {
 #endif
 	POSITION = alive ? PROJECTION_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 	// The pools are read once per vertex from the tree's foot and fall with the point's own distance
-	// from their source, turned by the form's normal (a mass's; a limb's surface normal, since a limb
-	// stroke's v_fn below holds limb coordinates), so a crown splits into broad masses and no leaf
-	// reads the floor's rings.
-	v_pool = light_pool_on > 0.0 ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, wood_v ? v_wn : v_fn, lp_view(INV_VIEW_MATRIX, PROJECTION_MATRIX, v_wp), true) : vec4(0.0);
+	// from their source, turned by the crown's normal (from the centre of the crown's ellipsoid, the
+	// tree row's texels 3 and 4: one lit side per crown) or a limb's surface normal (a limb stroke's
+	// v_fn below holds limb coordinates), so no leaf reads the floor's rings.
+	v_pool = light_pool_on > 0.0 ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, wood_v ? v_wn : m3 * form_n(p, t3.xyz, t4.xyz)) : vec4(0.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.
 		v_wp = wood_axis;

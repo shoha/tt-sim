@@ -389,20 +389,27 @@ from it finds its pool's SOURCE (`lp_plant_source`): the field's slope across 1.
 the foot gives the direction; the field at the foot and 1.5 and 3 m toward the source, the strongest
 of them and the slope there (a source's fall is close to linear from 1 at the source to 0 at its
 reach) give the source's place and reach, 0.8 m above the foot (`LP_PLANT_REACH`, `LP_SRC_Y`,
-`LP_PLANT_SLOPE`). The field holds no source list, and this needs none. A tree whose foot finds no
-pool looks 7 m out in eight directions (`LP_PLANT_FAR`; the bushes, read per fragment, do not): a
-source found so gives it only a rim. Each point of the form then takes the light by its own 3D
+`LP_PLANT_SLOPE`). The field holds no source list, and this needs none. A plant whose foot finds no
+pool stays in the room's shade, as the ground under it does: plants and ground share one reach, and
+no plant past it takes any warm colour (a tree between the eye and a fire, outside its reach, is a
+shade-tone silhouette). Each point of the form then takes the light by its own 3D
 distance d from that source, its height counted 1 / 1.6 (`LP_PLANT_RISE`), full inside 0.8 R and gone
 by 1.4 R, R the source's reach (`LP_PLANT_FALL`): light flows radially up into a canopy as across the
 floor, so the warmest masses sit low over the pool, a canopy top two crown-heights up is in the room's
-shade, and a crown whose foot is outside the pool still lights where it overhangs it. How the FORM's
-normal (a crown mass's, a stroke's clump, a limb's surface; never a leaf's) turns to the source sets
-where on the paint's ramp it sits, wrapped so a face side-on to a low fire stays warm: lit over a
+shade, and a crown whose foot is outside the pool still lights where it overhangs it. How the
+CROWN's normal turns to the source sets where on the paint's ramp it sits: the direction from the
+centre of the crown's bounding ellipsoid (the tree row's texels 3 and 4, `crown_c` and `crown_r` in
+`tree_pack.gd`; for a scatter bush its form centre, half its height over its foot) to the point, one
+smooth normal for the whole crown, block-in and strokes alike, so each crown is one lit mass with
+one soft terminator curving round it; a limb keeps its surface normal. Lit by each puff's own
+normal, every puff carried its own terminator and overlapping puffs interleaved into a torn
+patchwork; per lobe (a mass's form group) the lobes stood as separate warm islands; a quarter of the
+puff's normal mixed into the crown's broke the one terminator again (home view, warm share 12.1 %
+crown, 17.8 % lobe, 10.6 % mixed). The ramp's input is wrapped so a face side-on to a low fire stays warm: lit over a
 cosine of -0.35..0.5, a narrow dusk band below it, the room's shade beyond (`LP_PLANT_WRAP`). Near the
 source (inside 0.35..0.9 R) the far side keeps the dusk and the near side reaches the cream
-(`LP_PLANT_NEAR`). A form otherwise in the shade takes a warm rim where it is seen edge-on and does not
-face away, out to 1.6..2.6 R (`LP_PLANT_RIM`, `LP_PLANT_RIM_FALL`); a lit form takes none (it painted
-a pasted band on a lit bush). The paint (`lp_plant_paint`) is a ramp of four soft steps over that
+(`LP_PLANT_NEAR`). No plant takes a rim: a rim reaching past the light lit bush edges 4 to 8 m out
+over unlit ground. The paint (`lp_plant_paint`) is a ramp of four soft steps over that
 light (`LP_PLANT_RAMP`): the room's shade on the plant's own colour with 0.4 of its chroma (the night
 palettes paint foliage a deep blue that read royal blue at full chroma) so pool-own-hue keeps its share
 of the hue; a blue-violet dusk, the palette's middle 0.18 toward the pool's lit colour (`LP_PLANT_DUSK`,

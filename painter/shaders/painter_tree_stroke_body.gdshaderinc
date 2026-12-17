@@ -1204,11 +1204,17 @@ void vertex() {
 			if (light_pool_on > 0.0) {
 				// Under the light pools (light_pool.gdshaderinc) the stroke is the room's paint, once a
 				// stroke: a leaf or bark stroke takes the light by its anchor's distance from the
-				// tree's source, turned by its clump's form normal (lp_plant, the source found from the
-				// tree's foot, so a crown splits into broad masses and no stroke reads the floor's
-				// rings); a shadow stroke the ground's paint where it lies.
-				vec3 lp_eye = lp_view(INV_VIEW_MATRIX, PROJECTION_MATRIX, anchor);
-				v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, fnw, lp_eye, true), v_col, fnw.y);
+				// tree's source (lp_plant, the source found from the tree's foot), turned by the crown's
+				// normal for a leaf stroke (from the centre of the crown's ellipsoid, the tree row's
+				// texels 3 and 4: one lit side per crown, as the block-in) and by the limb's for a bark
+				// stroke, so no stroke reads the floor's rings; a shadow stroke the ground's paint where
+				// it lies.
+				vec3 lp_n = fnw;
+				if (foliage) {
+					int lrow = int(INSTANCE_CUSTOM.x + 0.5);
+					lp_n = m3 * form_n(a_p, texelFetch(tree_tex, ivec2(3, lrow), 0).xyz, texelFetch(tree_tex, ivec2(4, lrow), 0).xyz);
+				}
+				v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, lp_n), v_col, fnw.y);
 			}
 			if (silhouette > 1.5) {
 				v_col = foliage && !is_shadow ? vec3(0.0) : vec3(1.0);
