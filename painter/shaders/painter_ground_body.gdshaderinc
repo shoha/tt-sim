@@ -2062,7 +2062,9 @@ void light() {
 			// own value, and its contact is a step deeper and a little cooler at every foot, most in
 			// the room's shade.
 			vec4 lp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
-			col = lp_room(lp, f_lit);
+			// Broad brush masses of value on top: a bright ground (a meadow's grass) sits in the value
+			// scale's ceiling, and its middle band read as one flat sheet.
+			col = lp_room(lp, f_lit) * mix(0.86, 1.12, lp_wander(v_xz * 2.3 + vec2(3.0, 11.0)));
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);

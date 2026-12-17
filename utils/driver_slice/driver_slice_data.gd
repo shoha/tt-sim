@@ -30,6 +30,9 @@ var drv_ww: PackedFloat32Array = PackedFloat32Array()
 var drv_dom_region: PackedInt32Array = PackedInt32Array()
 var drv_tri_hide: PackedByteArray = PackedByteArray()
 var root := DEFAULT_ROOT
+## Figures' derived data shared by every figure built from this slice, by key (the skin pull's
+## weights per outfit: DriverSliceFigure._pulled).
+var derived: Dictionary = {}
 var _cache: Dictionary = {}
 
 

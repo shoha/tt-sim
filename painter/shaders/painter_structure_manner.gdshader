@@ -1317,9 +1317,12 @@ void light() {
 		col = mix(col, f_lit, smoothstep(tone_hi - f_tune.x, tone_hi + f_tune.x, x));
 		// (A roof's cast tint is also patchy inside: the brush wobble thins it in places.)
 		float dapple = f_cast.y < 0.9 ? mix(0.6, 1.0, smoothstep(0.2, 0.8, f_wob)) : 1.0;
+		vec3 open = col;
 		col = mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
 		// Under the pools the key's steps give the room's paint its value and the courses its steps
-		// (lp_wall).
-		DIFFUSE_LIGHT += lp_wall(col, f_cast.z, v_wp, f_n);
+		// (lp_wall, read as an arch up the face from the height above the foot, COLOR.a in
+		// sixteenths of a meter), without the key's cast shadow: the key gives no light there, and a
+		// shadow's straight edge would cut the pool's band.
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_cast.z, v_wp, f_n, clamp(v_h, 0.0, 1.0) * 16.0) : col;
 	}
 }

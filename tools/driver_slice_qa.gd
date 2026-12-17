@@ -115,7 +115,9 @@ func _initialize() -> void:
 			for p in POSES:
 				if p[0] != "rest":
 					fig.ensure_clip(p[0])
-				var res := _measure(slice, fig, _posed(fig, p[0], p[1]), dirs)
+				var res := _measure(
+					slice, fig, _posed(fig, p[0], p[1]), dirs, _posed(fig, p[0], p[1], true)
+				)
 				line += " | %s %3d %3d %3d" % [String(p[0]).left(5), res.poke, res.through, res.hole]
 				row.poses[p[0]] = {"poke": res.poke, "through": res.through, "hole": res.hole}
 				for d in budget:
@@ -156,12 +158,19 @@ func _initialize() -> void:
 
 
 ## The figure's mesh vertices held at `clip` `time` (rest when "rest"), skinned as the GPU does.
-func _posed(fig: DriverSliceFigure, clip: String, time: float) -> PackedVector3Array:
+## `unpulled`: the skin where the garments were fit to it, before DriverSliceFigure._pulled.
+func _posed(
+	fig: DriverSliceFigure, clip: String, time: float, unpulled := false
+) -> PackedVector3Array:
 	var pose := fig.bone_pose(clip, time)
 	var rw: Array[Basis] = pose[0]
 	var hp: PackedVector3Array = pose[1]
 	var arrays := fig.mesh_instance.mesh.surface_get_arrays(0)
 	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if unpulled:
+		var rest := fig.base_rest()
+		for vi in rest.size():
+			pos[vi] = rest[vi]  # the skin is the mesh's first part
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 	var posed := PackedVector3Array()
@@ -178,10 +187,16 @@ func _posed(fig: DriverSliceFigure, clip: String, time: float) -> PackedVector3A
 
 
 ## The three defect counts of one posed figure, and the bones they sit on (each place's vertex's
-## first bone).
+## first bone). `fit`: the same with the skin unpulled (_posed), which pokes are judged on.
 func _measure(
-	slice: DriverSliceData, fig: DriverSliceFigure, posed: PackedVector3Array, dirs: Array
+	slice: DriverSliceData,
+	fig: DriverSliceFigure,
+	posed: PackedVector3Array,
+	dirs: Array,
+	fit := PackedVector3Array()
 ) -> Dictionary:
+	if fit.is_empty():
+		fit = posed
 	var bones: PackedInt32Array = fig.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES]
 	# Per part, in mesh numbering: every face and the drawn ones (counter-clockwise), its vertices,
 	# and smooth normals over its every face.
@@ -251,14 +266,19 @@ func _measure(
 		# boot's outer faces and its lining cancel at the rim and point anywhere (2026-12-15: most
 		# of the robe's pokes over the store boots were robe points beside the rim, read as sunk).
 		if not below_faces.is_empty():
-			var grid := _grid(posed, below_faces)
-			var bn := _normals(posed, below_faces)
+			# Judged on the skin the garments were fit to, its closest face and side there, then the
+			# pull credited: on the pulled skin, cloth on a chest sunk an arm's skin pressed onto it
+			# took the arm as its closest surface (2026-12-16, Stout's tunic punching: 139 cm2 seen
+			# as sunk 3 cm, none drawn).
+			var grid := _grid(fit, below_faces)
+			var bn := _normals(fit, below_faces)
 			# each drawn vertex's depth past TIE under the lower surface: positive where it is sunk and
 			# seen, zero where sunk but unseen or under an undrawn face, negative by its clearance
 			var depth := {}
 			for vi in p.drawn_v:
-				var hit := _signed(posed[vi], posed, bn, below_faces, grid)
-				var s: float = hit[0]
+				var hit := _signed(posed[vi], fit, bn, below_faces, grid)
+				var pull := _pull_at(fit, posed, below_faces, hit[1])
+				var s: float = hit[0] + pull
 				depth[vi] = -minf(s, REACH) - TIE
 				if s >= -TIE:
 					continue
@@ -272,7 +292,7 @@ func _measure(
 					var fn := (
 						(posed[below_faces[k + 1]] - fa).cross(posed[below_faces[k + 2]] - fa).normalized()
 					)
-					if _seen(st, hit[2] + fn * 0.002, fn, dirs):
+					if _seen(st, hit[2] + fn * (0.002 - pull), fn, dirs):
 						depth[vi] = -s - TIE
 			# the area of the drawn faces under the surface, the depth taken linear over each face
 			for k in range(0, p.drawn.size(), 3):
@@ -505,6 +525,19 @@ func _grid(p: PackedVector3Array, faces: PackedInt32Array) -> Dictionary:
 						grid[key] = PackedInt32Array()
 					grid[key].append(k)
 	return grid
+
+
+## How far the face starting at `k` of `faces` lies under where it was fit (`fit`, the skin before
+## DriverSliceFigure._pulled; zero off the skin): the mean of its corners'.
+static func _pull_at(
+	fit: PackedVector3Array, posed: PackedVector3Array, faces: PackedInt32Array, k: int
+) -> float:
+	if k < 0:
+		return 0.0
+	var sum := 0.0
+	for m in 3:
+		sum += fit[faces[k + m]].distance_to(posed[faces[k + m]])
+	return sum / 3.0
 
 
 ## [signed distance, face start, closest point] from `g` to the nearest counter-clockwise face

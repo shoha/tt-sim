@@ -51,8 +51,17 @@ const CUT_WANDER := 0.05
 ## An occluder edge nearer a source than this (meters) does not stop it: a torch hung on a wall's
 ## face lights the room in front of the face.
 const NEAR_M := 0.3
-## How far past its radius a wandering edge may reach (the rect a source dirties).
+## How far past its radius a wandering edge may reach (the rect a source dirties, with WARP_M).
 const EDGE_REACH := 1.3
+## The outline's warp (warp()): how far (meters) a texel reads the sources' fall from where it
+## stands, and the pattern's two scales (1/m: waves of about 5.7 m and 2.4 m). A slow-falloff
+## pool's edge follows its few angular waves as straight runs metres long; through the warp a 6 m
+## pool's edge bends into a few broad lobes, and two band edges a metre or two apart bend
+## differently instead of running parallel like contour lines.
+const WARP_M := 1.1
+const WARP_F := Vector2(1.1, 2.6)
+## The share of a source's radius over which the warp grows from nothing.
+const WARP_HOLD := 0.35
 ## Per kind: `wobble`, how far the edge wanders (a share of the radius), and `firm`, how much the
 ## fall is held flat to the edge (0: a cone from the source; 1: a flat patch with a soft rim).
 const KINDS := {
@@ -319,7 +328,7 @@ static func _normal(id: String, record: Dictionary) -> Dictionary:
 
 
 static func _rect_of(light: Dictionary) -> Rect2:
-	var reach := float(light["radius"]) * EDGE_REACH
+	var reach := float(light["radius"]) * EDGE_REACH + WARP_M
 	return Rect2(Vector2(light["xz"]) - Vector2(reach, reach), Vector2(reach, reach) * 2.0)
 
 
@@ -353,8 +362,9 @@ func _texel(at: int, p: Vector2, near: Array[Dictionary], depth: Array[PackedFlo
 	var keep := 1.0
 	var csum := Vector3.ZERO
 	var wsum := 0.0
+	var bent := warp(p)
 	for k in near.size():
-		var w := weight(near[k], p, depth[k], _noise.get_noise_2d(p.x, p.y))
+		var w := weight(near[k], p, depth[k], _noise.get_noise_2d(p.x, p.y), bent)
 		if w <= 0.0:
 			continue
 		keep *= 1.0 - w
@@ -377,11 +387,16 @@ func _texel(at: int, p: Vector2, near: Array[Dictionary], depth: Array[PackedFlo
 
 ## A source's weight at map XZ `p` (0 to 1): the fall from the source to its wandering edge,
 ## shaped by its kind, cut behind an occluder (`depth`, its depth map) and scaled by its strength.
-## `wob` is the field's value noise at `p` (-1 to 1). Pure.
-static func weight(light: Dictionary, p: Vector2, depth: PackedFloat32Array, wob: float) -> float:
-	var off := p - Vector2(light["xz"])
-	var d := off.length()
+## `wob` is the field's value noise at `p` (-1 to 1). The fall is read at `p` moved by `bent` (the
+## outline's warp, warp(p)); the cut at `p` itself, so a wall's shadow stays on the wall. Pure.
+static func weight(
+	light: Dictionary, p: Vector2, depth: PackedFloat32Array, wob: float, bent := Vector2.ZERO
+) -> float:
 	var r: float = light["radius"]
+	# The warp grows from nothing at the source over WARP_HOLD of the radius: the heart stays on it.
+	var off := p - Vector2(light["xz"])
+	off += bent * smoothstep(0.0, WARP_HOLD * r, off.length())
+	var d := off.length()
 	if d >= r * EDGE_REACH:
 		return 0.0
 	var kind: Dictionary = KINDS[light["kind"]]
@@ -395,8 +410,22 @@ static func weight(light: Dictionary, p: Vector2, depth: PackedFloat32Array, wob
 	var firm: float = kind["firm"]
 	var w := lerpf(u, smoothstep(0.0, 0.3, u), firm)
 	if not depth.is_empty():
-		w *= 1.0 - cut(depth, th, d, wob)
+		var own := p - Vector2(light["xz"])
+		w *= 1.0 - cut(depth, atan2(own.y, own.x), own.length(), wob)
 	return w * float(light["strength"])
+
+
+## The outline's warp at map XZ `p` (meters, at most WARP_M): two scales of warped sine waves at
+## slants to the map's axes, one per axis. In world space, so an outline never swims as the camera
+## moves. Pure.
+static func warp(p: Vector2) -> Vector2:
+	var a := p * WARP_F.x
+	var b := Vector2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * WARP_F.y
+	var w := Vector2(
+		sin(a.y + 1.3 * sin(a.x * 0.7 + 0.4)), sin(a.x * 1.1 + 1.4 * sin(a.y * 0.8 + 2.3))
+	)
+	w += 0.6 * Vector2(sin(b.y * 1.2 + 0.9 * sin(b.x + 1.1)), sin(b.x + 1.1 * sin(b.y * 0.9 + 4.2)))
+	return w * (WARP_M / 1.6)
 
 
 ## How much of a source's light an occluder takes at angle `th` and distance `d` (0 to 1): the
