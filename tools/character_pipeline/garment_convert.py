@@ -996,12 +996,15 @@ def rigid_piece(P: np.ndarray, F: np.ndarray, base: BaseMesh, families: dict, bo
     return RigidPiece(np.asarray(P, np.float64), np.asarray(F, np.int64), bone, {'bone': bone, 'inside': inside})
 
 
-HANG_BONE = 'spine_03'  # a hung garment's arm weights go here (2026-12-17: the clavicles shrug it up)
-ARM_ROOTS = ('clavicle_l', 'clavicle_r')
+HANG_BONE = 'spine_03'  # a hung garment's arm weights go here
+# The arms from the shoulder joint down. The clavicles keep theirs: moved too, the cloth over a shoulder
+# stayed put when a pose lifted it, and the upper arm showed through there most (2026-12-17).
+ARM_ROOTS = ('upperarm_l', 'upperarm_r')
 
 
-def _hung(W: np.ndarray, drv) -> np.ndarray:
-    """W with every weight on a bone under a clavicle (the arms, hands, fingers) moved to HANG_BONE."""
+def _hung(W: np.ndarray, drv, share: float = 1.0) -> np.ndarray:
+    """W with `share` of every weight on an arm bone (ARM_ROOTS and below: the arm, hand, fingers) moved to
+    HANG_BONE: 1 all (the cloth ignores the arms), less keeps some of the arm's swing."""
     W = W.copy()
     top = drv.index[HANG_BONE]
     for i in range(len(drv.bones)):
@@ -1009,17 +1012,19 @@ def _hung(W: np.ndarray, drv) -> np.ndarray:
         while k >= 0 and drv.bones[k] not in ARM_ROOTS:
             k = drv.parents[k]
         if k >= 0:
-            W[:, top] += W[:, i]
-            W[:, i] = 0.0
+            moved = W[:, i] * share
+            W[:, top] += moved
+            W[:, i] -= moved
     return W
 
 
 def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, families: dict,
-                    log=print, poses: PoseBank | None = None, hang: bool = False) -> Converted:
+                    log=print, poses: PoseBank | None = None, hang: float = 0.0) -> Converted:
     """P, Fg: the garment's full-resolution rest mesh on the neutral base. `families`: name -> that
     family's base vertices (BaseMesh.family), Neutral included. `hang`: cloth hung from the shoulders
-    (authoring's 'hang'): every arm bone's weight goes to HANG_BONE, so the cloth over an arm does not rise
-    with it (the runtime pushes it off the limbs instead: DriverSliceFigure's limb push)."""
+    (authoring's 'hang', 0 off): that share of every arm bone's weight goes to HANG_BONE (_hung), so the
+    cloth over an arm does not rise with it (the runtime pushes it off the limbs instead:
+    DriverSliceFigure's limb push)."""
     cmin = clearance(layer)
     Vb, Fb = base.V, base.F
     P, Fg = prepare(P, Fg, layer, base, log)
@@ -1054,9 +1059,9 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
     Pn = _evaluate(Vb, Fb, bd.tri, bd.bary, off)
     W = _loosened(bd.weights(base.wi, base.ww, len(base.drv.bones)), Pn, Fg, Vb, Fb, report, base.wi, base.ww)
     W = _draped(W, Pn, Fg, base, report)
-    if hang:
-        W = _hung(W, base.drv)
-        log(f'  hung from the shoulders: arm weights moved to {HANG_BONE}')
+    if hang > 0:
+        W = _hung(W, base.drv, min(float(hang), 1.0))
+        log(f'  hung from the shoulders: {min(float(hang), 1.0):.0%} of the arm weights moved to {HANG_BONE}')
     bi = np.argsort(-W, 1)[:, :4]
     bw = np.take_along_axis(W, bi, 1)
     vis = visibility_all(families, Fb, {
@@ -1066,7 +1071,7 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
         f'conflicts {report["conflicts"]}; family correctives leave {report.get("corrected", {})}; '
         f'loose vertices {report.get("loose", 0)} of {len(P)}, draped as a skirt {report.get("drape", 0)}')
     cv = Converted(Fg, bd.tri, bd.bary, off, bi, bw / bw.sum(1, keepdims=True), vis, report, corr)
-    cv.hang = hang
+    cv.hang = hang > 0
     if poses is not None:
         full = (1 << VIEW_DIRS) - 1
         n_rest = int((vis == full).sum())
