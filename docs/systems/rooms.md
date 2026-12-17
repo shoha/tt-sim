@@ -6,15 +6,24 @@ later cards line with built walls), and a cave brush that carves the rest. There
 solid: the rock is terrain, so drop, grid, measure, collision, paint and scatter keep working on
 it, and one height per spot means no overhangs.
 
-This page holds the data model, its storage, its edits and its sync. The look (the ink top, the
-rock walls, the built walls, the cut at the ceiling) and the tools come later; until then a
-filled floor simply draws as ordinary ground 3 m higher, and nothing reads a cut.
+This page holds the data model, its storage, its edits, its sync and its look (the ink top, the
+built walls, the cut at the ceiling, the light's occluders). The rock walls' own look (bold
+planes) and the tools come later.
 
 ## Current path
 
 - One floor per map, `MapDocument.rooms` (a `RoomPlan`, or null for a map without one). No switch.
 - The room cut is derived terrain primitives mirrored from the plan (below); there is no
   derive-time mask and no other route.
+- The look: one `RoomView` per map root (`MapSourceLoader.add_room_view`), the ink drawn by the
+  Painted ground itself (`painter/shaders/room_ink.gdshaderinc`), driven by the `room_cut` shader
+  global. No switch: a map without a floor sets `room_cut` to zero and draws as without rooms.
+- Floors: a room or corridor whose `surface` differs from the ground's (the map's dominant
+  biome's ground surface) is drawn as a flat floor mesh (`shaders/room_floor.gdshader`, the
+  surface's paint block tone and pattern), not by the Painted ground. This is a debt: the floor
+  belongs in the ground's own surfaces (a paint primitive derived from the plan, as the room cut
+  is), so tokens' contact shadows, the ground's patterns and one renderer cover it.
+- The ink is the Painted ground's alone: the Classic ground does not read `room_cut`.
 
 ## The records
 
@@ -79,6 +88,47 @@ plan edit changes the record alone.
 - `RoomGround.rock_of(doc, plan)` (the rock as a `RoomCarve`, `height_at(xz)` over the base) and
   `standing_at(doc, xz)` (the rock less the cut).
 
+## The look (`RoomView`, `RoomLook`)
+
+The owner's bar: a drawn dungeon reads as a drawn dungeon map. The rock's top is a flat ink cap
+with a black edge line; rooms are lined with built walls; the cut stands at the ceiling (3 m), where
+built walls become stubs with their courses and rock becomes the flat ink cap; light flows radially
+from a source and stops at walls and rock.
+
+- **The cut.** `room_cut` (a vec4 shader global registered in `project.godot`: x the rock's top, y
+  the cut, z on) is set by `RoomView` from `RoomPlan.floor_span()` (`RoomLook.cut_of`): the cut
+  stands at the ceiling unless a lower one is asked for (`RoomView.set_cut`, used by probes; the
+  tool that moves it is a later card). Nothing but the ground and the walls reads it yet: tokens,
+  props, fire and pins above the cut are a later card.
+- **The ink** (`room_ink.gdshaderinc`, in `painter_ground_body`). The vertex stage flattens
+  ground above the cut onto it; the fragment draws ground at or above min(top, cut) as unlit ink,
+  with a black line where the derive's height drops more than 0.45 m within 0.3 m and short hatch
+  strokes out to 0.95 m. The edge follows the derive's bilinear height, so a rim is a line rather
+  than the mesh's triangles. It works from the terrain as it stands, so rooms, corridors and caves
+  alike get it, and the skirt round the map is ink. Scatter on the rock's top is a later card.
+- **The walls.** Each wall run of `RoomPlan.derive()` is evaluated through procgen's
+  `recipes/room_wall_masonry.json` or `room_wall_plaster.json` with its height and openings as
+  interface values, one mesh per run (`room_wall.gdshader`: unshaded, the generator's vertex
+  values, large 1.0 to 1.5 x 0.5 m coursing, `lp_wall` under the pools). A wall under a lower cut
+  is rebuilt at min(height, cut - base), clamped 0.5 to 4 m: the generator's own stub with its cap,
+  never a sliced mesh. A run is broken where the rock under its line was carved below half the
+  ceiling (`RoomLook.break_run`), so a cave carved through a corridor's side opens it. Meshes are
+  cached by `RoomLook.cache_key` (the run's key from its points, openings, style and height, and
+  the height built at). The walls have no collision.
+- **Following.** `RoomView` rebuilds when `doc.rooms` is another plan object than the one it built
+  (every plan edit, undo, redo, a peer's live op and a load put a new one), and when the terrain
+  session settles with the floor's rock rasters changed (a cave carved or filled back).
+- **The light's occluders.** `RoomView.occluders`: every wall run's line less its doorways
+  (`RoomLook.wall_occluders`) and the outline of the standing rock at half the ceiling
+  (`RoomLook.rock_outline`, marching squares at 0.25 m), as two-point segments.
+  `LightPoolOccluders.of_map` adds them, and `LightPoolField.occluders_changed` asks again after a
+  rebuild.
+
+Measured on the test place (three rooms, two corridors, a cave; eight runs, 3438 wall triangles;
+recorded in the suite's `docs/handoffs/2026-12-16-moods/r3a/R3A.md`): a rebuild from cold about
+65 to 130 ms (walls 16 to 66 ms, the rock outline about 40 ms, the derive 11 to 18 ms); a cut change
+rebuilding every run about 80 ms; a rebuild with every run cached about 50 ms.
+
 ## Kernels (`RoomCarve`)
 
 - `fill(top)`: every sample at the top, the starting block.
@@ -93,9 +143,12 @@ plan edit changes the record alone.
 live op's reader, the kernels and rasters, the cut) and `tests/unit/test_room_floor.gd` (on the
 core: every operation's undo and redo restore the plan and every digest exactly, a moved room
 leaves rock behind, a cave under a removed room stays carved, save and reopen, a peer following
-through bytes).
+through bytes). `tests/unit/test_room_look.gd` (pure: the cut from a floor, the walls' height and
+cache key, runs broken by carved rock, the occluders from a plan and from the rock).
 
 ## Files
 
 `utils/rooms/room_plan.gd`, `utils/rooms/room_carve.gd`, `utils/rooms/room_ground.gd`,
-`utils/map/map_room_io.gd`, `scenes/states/authoring/room_editor.gd`.
+`utils/rooms/room_look.gd`, `utils/map/map_room_io.gd`, `scenes/states/authoring/room_editor.gd`,
+`scenes/terrain/room_view.gd`, `shaders/room_wall.gdshader`, `shaders/room_floor.gdshader`,
+`painter/shaders/room_ink.gdshaderinc`.

@@ -10,7 +10,9 @@ extends RefCounted
 ##     way, so a pool stops at the face turned to its source and the far side stays dark;
 ##   - a building (AuthoredStructures, through PainterBuildings): its plan (PainterFootprint), a
 ##     closed turned rectangle. A source inside a building's plan is not stopped by it
-##     (LightPoolField skips an outline that holds its source), so a lamp in a hall lights the hall.
+##     (LightPoolField skips an outline that holds its source), so a lamp in a hall lights the hall;
+##   - a drawn room's walls and the rock they are cut into (RoomView.occluders: each wall run's
+##     line less its doorways, and the standing rock's outline), as two-point segments.
 ## Faces lower than LOW_M (a kerb, a step) or shorter than SHORT_M along the ground stop nothing.
 ## Read on demand: LightPoolField asks for them only when it has sources.
 
@@ -33,6 +35,9 @@ static func of_map(map: Node3D, structures: Node) -> Array[PackedVector2Array]:
 			var faces := shape.shape as ConcavePolygonShape3D
 			if faces != null and shape.is_inside_tree():
 				out.append_array(wall_segments(faces.get_faces(), shape.global_transform))
+	var rooms := map.get_node_or_null(NodePath(RoomView.NODE_NAME)) as RoomView
+	if rooms != null:
+		out.append_array(rooms.occluders)
 	if structures != null and is_instance_valid(structures):
 		for child: Node in structures.get_children():
 			var root := child as Node3D

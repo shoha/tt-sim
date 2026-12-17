@@ -81,6 +81,8 @@ const COVERED_SHADERS := [
 ]
 const EXCLUDED_SHADERS := {
 	"res://shaders/water_grid.gdshader": "Classic look's live water only, made at a Water press",
+	"res://shaders/room_wall.gdshader": "an enclosed floor's walls only, made when a floor loads",
+	"res://shaders/room_floor.gdshader": "an enclosed floor's own floors only, made with its walls",
 	"res://shaders/wind_foliage_debug_cheap_lighting.gdshader": "debug toggles only",
 	"res://shaders/wind_foliage_debug_trivial.gdshader": "debug toggles only",
 	"res://shaders/wind_foliage_debug_unshaded.gdshader": "debug toggles only",

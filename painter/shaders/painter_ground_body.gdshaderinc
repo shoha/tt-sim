@@ -542,6 +542,7 @@ uniform vec2 tok_pool = vec2(0.0);
 // The sun (tt-sim's foliage_sun global: the direction toward it and its weight): the seam at a foot
 // leans to the side the shadow falls (card painter-tree-ground).
 global uniform vec4 foliage_sun;
+#include "res://painter/shaders/room_ink.gdshaderinc"
 // How far below the shade color the pool goes, and the seam's weight on sunlit ground (its full
 // weight is in the shade).
 const float SHADE_DEEP = 0.8;
@@ -1403,6 +1404,16 @@ void vertex() {
 		NORMAL = grid_nrm;
 		UV = grid_pos.xz;
 	}
+	if (room_cut.z > 0.0 && !skirt) {
+		// The cut (room_ink.gdshaderinc): ground above it is flattened onto it, level, and drawn
+		// as ink.
+		float wy0 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+		float wy1 = ink_clamp(wy0);
+		if (wy1 < wy0) {
+			VERTEX.y += (wy1 - wy0) / max(MODEL_MATRIX[1][1], 1.0e-4);
+			NORMAL = vec3(0.0, 1.0, 0.0);
+		}
+	}
 #endif
 	v_n = world_frame ? normalize(mat3(MODEL_MATRIX) * NORMAL) : NORMAL;
 #ifdef PAINTER_DAB
@@ -2042,6 +2053,22 @@ void fragment() {
 	f_pool = contact.x * on_ground;
 	f_core = contact.y * on_ground;
 	f_tok = contact.z;
+	if (room_cut.z > 0.0) {
+		// The enclosed floor (room_ink.gdshaderinc): the rock's top and the cut are flat ink,
+		// unlit, and the skirt round the map is the block's dark side. A dab above the ink is
+		// dropped (the ink covers it).
+		float ink_a = skirt ? 1.0 : 0.0;
+		vec3 ink = skirt ? INK_COL : ink_at(xz, v_wy, 1.0 - normalize(v_n).y, ink_a);
+#ifdef PAINTER_DAB
+		if (v_wy > ink_y() - 0.05) {
+			discard;
+		}
+#endif
+		if (ink_a > 0.0) {
+			ALBEDO = vec3(0.0);
+			EMISSION = ink;
+		}
+	}
 }
 
 void light() {

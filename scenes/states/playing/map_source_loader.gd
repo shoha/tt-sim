@@ -222,6 +222,7 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 	if root.get_node_or_null(NodePath(AuthoredSettlements.NODE_NAME)) == null:
 		add_authored_settlements(root, document)
 	add_fire_field(root, document)
+	add_room_view(root, document)
 
 	var groups: Array = [[SCATTER_NODE, cells.get(SCATTER_NODE, {})]]
 	if _apart() or cells.has(PROPS_NODE):
@@ -330,6 +331,21 @@ static func add_fire_field(root: Node3D, doc: MapDocument) -> FireField:
 	var field := FireField.create(doc)
 	root.add_child(field)
 	return field
+
+
+## Adds the view of the document's enclosed floor (RoomView: its walls, floors, room cut and light
+## occluders) to a map root whose ground is the document's, even with no floor yet, since it
+## follows the plan as it is made, undone or received. Nothing without a document or on a dressed
+## GLB. Returns the node or null.
+static func add_room_view(root: Node3D, doc: MapDocument) -> RoomView:
+	if doc == null or doc.has_base_map:
+		return null
+	var view := RoomView.create(doc)
+	view.ground_surface = PaletteLibrary.biome_ground(
+		StreetSkyLook.dominant_biome(doc.biome_ids, doc.biome_slots)
+	)
+	root.add_child(view)
+	return view
 
 
 ## Adds a TerraSession (the terraforming core on this map; docs/systems/terraform.md "The

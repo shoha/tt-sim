@@ -147,6 +147,14 @@ func set_map(rect: Rect2, occluders: Callable) -> void:
 		_queue()
 
 
+## Asks the map's occluders again at the next flush (set_map's Callable): a thing that stops the
+## light changed (a drawn room's walls).
+func occluders_changed() -> void:
+	_stale = true
+	if not _lights.is_empty():
+		_queue()
+
+
 ## Takes `outlines` as the occluders; true (every source marked dirty) when they changed.
 func _take_occluders(outlines: Array[PackedVector2Array]) -> bool:
 	if outlines == _occluders:

@@ -173,6 +173,10 @@ canopy_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+room_cut={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 live_water={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
