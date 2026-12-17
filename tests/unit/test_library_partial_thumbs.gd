@@ -194,17 +194,32 @@ func test_a_named_picture_that_did_not_arrive_is_a_warning_and_the_icon_draws() 
 ## The channel's path for a library of 60 pictured assets: the quote encodes them on workers while
 ## the main thread keeps its frames, and the bundle a frame later reads them cached. Each of RUNS
 ## cold runs must encode all 61 pictures on workers and none on the main thread, and the quote must
-## wait at least one frame (a quote that blocked until the workers finished would wait none). The
-## timed bounds take each measure's best run, since on a loaded runner the scheduler can take the
-## main thread for a tick inside any one stretch (CI measured 4.2 ms twice where the work is
-## under 1 ms). Tuned on the dev machine: the longest frame while the workers
-## encode is the headless frame pacing, about 6.9 ms (the sixty encodes in one frame would be 50 to
-## 300 ms), and the most any frame spends in the pictures' code 0.6 to 1.1 ms (the sixty files'
-## modified times read there would add about 1.6 ms). The quote's own two passes, about 55 ms each
-## for this library in LibraryTransfer.quote outside the pictures, are printed, not bounded.
+## wait at least one frame (a quote that blocked until the workers finished would wait none).
+##
+## The frame bound is relative to the machine's own frame gaps, so a loaded machine does not move
+## it. Before each cold transfer the test times IDLE_FRAMES frames with nothing running and keeps
+## the longest gap of all runs together; the longest frame while the workers encode, of the best
+## run, must stay under IDLE_MULT times that, and never under the floor (FRAME_FLOOR_US, scaled by
+## TimingBudget). The idle gaps carry whatever the scheduler does to the main thread: on a quiet
+## machine they are the headless frame pacing, about 6.9 ms, so the bound is the floor, 20 ms; with
+## 24 busy threads beside the run the scheduler takes the main thread for a timeslice of about
+## 32 ms inside a frame, in the idle stretches and in the encode alike, and the bound grows with it
+## (an absolute 14 ms bound failed 4 of 5 such runs, with the best run's longest gap 19 to 41 ms).
+## A main thread that blocked on the workers makes one frame as long as the encode, 75 ms and more
+## on a quiet machine (sixty encodes in one frame would be 50 to 300 ms), well over the bound. The
+## stretch after the last frame, where the cache is filled and the second quote made, counts as a
+## frame: a wait for the workers inside the last frame lands in it.
+## The time any one frame spends in the pictures' code is bounded absolutely: it does not move with
+## load (0.5 to 1.1 ms quiet, 0.8 to 1.1 ms under 24 busy threads; the sixty files' modified times
+## read there would add about 1.6 ms). The best run of each measure is taken, since the scheduler
+## can take the main thread for a tick inside any one stretch. The quote's own two passes, about
+## 55 ms each for this library in LibraryTransfer.quote outside the pictures, are printed, not
+## bounded.
 func test_sixty_pictures_are_encoded_off_the_main_thread() -> void:
 	const RUNS := 3
-	const FRAME_BASE_US := 14000.0
+	const IDLE_FRAMES := 40
+	const IDLE_MULT := 2.0
+	const FRAME_FLOOR_US := 20000.0
 	const PICTURES_BASE_US := 2000.0
 	var ids := _add_pictured_assets(60)
 	var request := _request()
@@ -213,8 +228,10 @@ func test_sixty_pictures_are_encoded_off_the_main_thread() -> void:
 	var host := _host_served()
 	var frame := INF
 	var spent := INF
+	var idle := 0.0
 	var run := {}
 	for n in RUNS:
+		idle = maxf(idle, await _idle_longest_gap(IDLE_FRAMES))
 		run = await _cold_transfer(request, host)
 		var stats: Dictionary = run["stats"]
 		var reply: Dictionary = run["reply"]
@@ -223,16 +240,19 @@ func test_sixty_pictures_are_encoded_off_the_main_thread() -> void:
 		assert_eq(stats["sync_encodes"], 0, "none on the main thread")
 		var gaps: Array = run["gaps"]
 		assert_gt(gaps.size(), 1, "the main thread kept its frames while the workers encoded")
-		var during := gaps.slice(1, gaps.size() - 1)
-		var longest := float(during.max()) if not during.is_empty() else 0.0
+		var longest := float(gaps.slice(1).max())
 		var share := float(stats["main_usec_max"])
 		var line := "run %d: %d frames, longest %.2f ms, pictures %.3f ms, quotes %.1f, %.1f ms"
 		var shown := [n, gaps.size() - 1, longest / 1e3, share / 1e3, gaps[0] / 1e3, gaps[-1] / 1e3]
 		gut.p(line % shown)
 		frame = minf(frame, longest)
 		spent = minf(spent, share)
-	gut.p("best of %d: frame %.2f ms, pictures %.3f ms" % [RUNS, frame / 1e3, spent / 1e3])
-	assert_lt(frame, TimingBudget.limit(FRAME_BASE_US), TimingBudget.describe(FRAME_BASE_US))
+	var floor_us := TimingBudget.limit(FRAME_FLOOR_US)
+	var bound := maxf(floor_us, IDLE_MULT * idle)
+	var kept := "best frame %.2f ms against %.2f ms (idle longest gap %.2f ms x %s, floor %.2f ms)"
+	var kept_shown := [frame / 1e3, bound / 1e3, idle / 1e3, IDLE_MULT, floor_us / 1e3]
+	gut.p("best of %d: %s, pictures %.3f ms" % [RUNS, kept % kept_shown, spent / 1e3])
+	assert_lt(frame, bound, "the longest frame while the workers encode: " + kept % kept_shown)
 	assert_lt(spent, TimingBudget.limit(PICTURES_BASE_US), TimingBudget.describe(PICTURES_BASE_US))
 	var files: Dictionary = LibraryPartial.decode(run["bytes"])["files"]
 	var total := 0
@@ -247,11 +267,25 @@ func test_sixty_pictures_are_encoded_off_the_main_thread() -> void:
 	)
 
 
+## The longest main-thread gap in usec between `frames` consecutive frames with nothing running:
+## the frame pacing plus whatever the scheduler takes from this process.
+func _idle_longest_gap(frames: int) -> float:
+	await get_tree().process_frame
+	var last := Time.get_ticks_usec()
+	var longest := 0
+	for _i in frames:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		longest = maxi(longest, now - last)
+		last = now
+	return float(longest)
+
+
 ## One transfer from an empty picture cache: the quote, timing the main thread's frames while it
 ## runs, then the bundle a frame later. Returns {reply, bytes, stats (LibraryPartialThumbs.stats
 ## after the bundle), gaps: the main thread's stretches in usec from the call to the reply, frame to
-## frame (the first holds the quote's collecting pass, the last the filled cache and the second
-## quote, the rest are the frames while the workers encode)}.
+## frame (the first holds the quote's collecting pass, the rest are the frames while the workers
+## encode, the last also holds the filled cache and the second quote)}.
 func _cold_transfer(request: Dictionary, host: Variant) -> Dictionary:
 	LibraryPartialThumbs.clear()
 	var clock := {"last": Time.get_ticks_usec(), "gaps": []}
