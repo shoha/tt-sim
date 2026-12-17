@@ -39,8 +39,8 @@ uniform float void_on : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 void_color : source_color = vec3(0.03, 0.03, 0.06);
 uniform float void_vignette : hint_range(0.0, 1.0) = 0.55;
 // Where the vignette starts and where it is full, as a share of the screen's half diagonal.
-const float VOID_INNER = 0.15;
-const float VOID_OUTER = 1.3;
+const float VOID_INNER = 0.5;
+const float VOID_OUTER = 1.4;
 
 group_uniforms eye;
 // 0 in the table view; 1 at the eye (EyeSky), where the hills and clouds are drawn.

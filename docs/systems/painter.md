@@ -477,12 +477,20 @@ time pebble (`PlayHud.set_time_shown`).
 
 **The void.** Under an enclosed mood there is no sky, no far ground and no backdrop, in the table
 view and at the eye: `PainterScene._apply_env` sets `void_on` on `painter_sky.gdshader`, whose
-background is then `void_color` (the mood's `sky` tone, oklch 0.14 0.05 278, a step darker and bluer
-than the rock's ink top, so the board's ink edge line reads against it) under a soft screen vignette:
-`VOID_VIGNETTE` (0.75) of it taken away from 0.15 to 1.3 of the half diagonal (a smoothstep, no band).
-Measured in the 1920x1080 play capture: the frame's corners sRGB (1, 1, 8), the void at the top edge's
-middle third (1, 2, 15), the ink top (22, 20, 28). The terrain's skirt (TerrainSkirt) is hidden while
-the mood is enclosed and shown again under an open one (`PainterSurfaces._sync_skirt`).
+background is then `void_color` (`PainterScene.void_color`: the mood's `sky` tone, oklch 0.14 0.05
+278, lifted `VOID_LIFT` 1.8 in linear light, since the tone alone read as a black) under a soft screen
+vignette: `VOID_VIGNETTE` (0.65) of it taken away from 0.5 to 1.4 of the half diagonal (a smoothstep,
+no band). Measured in the 1920x1080 play capture: the void near the board's top corner sRGB (5, 5, 24),
+the frame's corner (3, 2, 19), the ink top (19, 17, 22), the block's side (14, 13, 19). The terrain's
+skirt (TerrainSkirt) is hidden while the mood is enclosed and shown again under an open one
+(`PainterSurfaces._sync_skirt`).
+
+**The block's dark side.** Past the rock's top edge an enclosed map shows only ink and void: the rock
+fill leaves a 0.5 m rim, so the block has an outer side face (about 3 m, at 14.5 to 14.74 m on a
+15.24 m half extent) that the ground shader would draw as floor ground, a band of day-coloured
+ashlar past the board's edge. `painter_ground_body`'s room branch draws that face (steep, facing out,
+within `SIDE_REACH_M` 1.5 m of the edge) and the rim at its foot as `INK_COL * SIDE_DARK` (0.55),
+a step darker than the top, on every side.
 
 ## Runtime
 

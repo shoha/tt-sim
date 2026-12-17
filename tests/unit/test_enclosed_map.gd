@@ -190,7 +190,9 @@ func test_the_painted_sky_and_skirt_draw_the_void_only_when_enclosed() -> void:
 	var tones := PainterSheet.tones(
 		PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET), RenderStyle.ENCLOSED_MOOD, 50.0
 	)
-	assert_eq(sky.get_shader_parameter(&"void_color"), tones["sky"], "in the mood's sky tone")
+	var want := PainterScene.void_color(tones["sky"])
+	assert_eq(sky.get_shader_parameter(&"void_color"), want, "the mood's sky tone, lifted")
+	assert_gt(want.get_luminance(), (tones["sky"] as Color).get_luminance(), "a colour, not a black")
 	assert_true(scene.take(env, null, RenderStyle.DEFAULT_SHEET, "summer", 45.0))
 	assert_eq(sky.get_shader_parameter(&"void_on"), 0.0, "an open sky again")
 	scene.release()
