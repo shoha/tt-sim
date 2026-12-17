@@ -1,0 +1,11 @@
+{
+	"albedo_mean_linear": [
+		0.4596,
+		0.4865,
+		0.4029
+	],
+	"kind": "brick",
+	"label": "Crypt slab",
+	"role": "built",
+	"tile_m": 7.2
+}

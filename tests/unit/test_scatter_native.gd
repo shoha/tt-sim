@@ -12,6 +12,8 @@ const SEED := 1234
 ## How far past the cell the full-density paint reaches (meters).
 const PAINT_MARGIN_M := 2.0
 const NOISE_POINTS := 1500
+## How many 10 m cells the every-biome parity walks to find one that places rows.
+const SPARSE_CELLS := 6
 const Parity := preload("res://tests/unit/scatter_native_landform_parity.gd")
 
 
@@ -64,10 +66,19 @@ func test_noise_equals_fastnoiselite_on_every_palette_setting() -> void:
 func test_painted_cell_rows_equal_gdscript_for_every_biome() -> void:
 	if _skip_without_library():
 		return
+	# A biome of sparse rubble (an indoor floor: a few stone clusters per view) can leave one 10 m
+	# cell empty, so each biome walks along the x axis to the first cell that places rows; the
+	# rows of every cell it passes are still compared.
 	for biome in PaletteLibrary.biomes():
 		var biome_id := String(biome.id)
-		var doc := _painted_doc(biome_id, Vector2i.ZERO)
-		_assert_same_rows(doc, biome_id, _work(doc, biome_id, Vector2i.ZERO))
+		var count := 0
+		for step in SPARSE_CELLS:
+			var cell := Vector2i(step, 0)
+			var doc := _painted_doc(biome_id, cell)
+			count = _assert_same_rows(doc, biome_id, _work(doc, biome_id, cell), false)
+			if count > 0:
+				break
+		assert_gt(count, 0, "%s placed rows in one of %d cells" % [biome_id, SPARSE_CELLS])
 
 
 ## Species `avoid_bare` on every rule (openings on entries of any kind, and on savanna grass the
@@ -417,7 +428,11 @@ func _row_count(rows: Dictionary) -> int:
 
 ## GDScript's rows and anchors for `work` (ScatterRegen.run's calls) against the native ones.
 @warning_ignore("integer_division")
-func _assert_same_rows(doc: MapDocument, biome_id: String, work: Dictionary) -> void:
+## Asserts the GDScript and native rows and anchors of `work` are bit-equal, and, when
+## `require_rows`, that they are not empty. Returns the row count (0 when no native run).
+func _assert_same_rows(
+	doc: MapDocument, biome_id: String, work: Dictionary, require_rows: bool = true
+) -> int:
 	var fields := ScatterGenerator.document_fields(
 		doc, biome_id, work.window, work.built, work.cliff
 	)
@@ -445,7 +460,7 @@ func _assert_same_rows(doc: MapDocument, biome_id: String, work: Dictionary) -> 
 	var native: Variant = ScatterNative.run_biome(doc, biome_id, work, native_anchors)
 	assert_not_null(native, "%s ran natively (fallbacks %s)" % [biome_id, ScatterNative.fallbacks()])
 	if native == null:
-		return
+		return 0
 	var count := 0
 	for asset_id in rows:
 		count += (rows[asset_id] as PackedFloat32Array).size() / MapDocument.ROW_STRIDE
@@ -453,8 +468,10 @@ func _assert_same_rows(doc: MapDocument, biome_id: String, work: Dictionary) -> 
 	if anchors.keys() != native_anchors.keys() or anchors.values() != native_anchors.values():
 		problems.append("anchors %d vs %d differ" % [anchors.size(), native_anchors.size()])
 	gut.p("%s: %d rows, %d anchors, %s" % [biome_id, count, anchors.size(), problems])
-	assert_gt(count, 0, "%s placed rows" % biome_id)
+	if require_rows:
+		assert_gt(count, 0, "%s placed rows" % biome_id)
 	assert_eq(problems, [] as Array[String], "%s rows and anchors bit-equal" % biome_id)
+	return count
 
 
 @warning_ignore("integer_division")
