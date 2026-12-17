@@ -33,6 +33,7 @@ const ARITY := {
 	"walls": 2,
 	"structures": 2,
 	"settlements": 2,
+	"rooms": 1,
 	"props": 2,
 	"terra": 4,
 	"terra_check": 2,
@@ -127,6 +128,8 @@ func read(kind: String, args: Array, redo: bool = true) -> Array:
 			out = [_structure_list(args[0]), _area(args[1])]
 		"settlements":
 			out = [_settlement_list(args[0]), _area(args[1])]
+		"rooms":
+			out = [_room_plan(args[0])]
 		"props":
 			out = [args[0], _cell_rows(args[0], args[1])]
 		"terra":
@@ -311,6 +314,19 @@ func _settlement_list(value: Variant) -> Array[Settlement]:
 	if not warn_log.items.is_empty():
 		_fail("settlements: " + warn_log.items[0])
 	return list
+
+
+## A rooms edit's plan (MapRoomIO.plan_json's form, {} for no floor), rebuilt from the plan
+## MapRoomIO reads out of it.
+func _room_plan(value: Variant) -> Dictionary:
+	if value is Dictionary and (value as Dictionary).is_empty():
+		return {}
+	var io: Variant = MapDocumentIO.rooms_io()
+	var read: Variant = io.plan_from(value, _doc.extent_m())
+	if read is String:
+		_fail("rooms: " + read)
+		return {}
+	return io.plan_json(read)
 
 
 func _structure_list(value: Variant) -> Array[Structure]:

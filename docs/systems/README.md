@@ -53,6 +53,8 @@ Documents here:
   ground (villages phases 1 and 2).
 - [walls.md](walls.md): walls, fences and the street `row` kind: `Wall`, `WallGeometry`, `AuthoredWalls`
   and the Wall tool.
+- [rooms.md](rooms.md): the enclosed floor: the rock block, the room plan (rooms, corridors,
+  doorways) and the room cut, `RoomPlan`, `RoomCarve`, `RoomGround`, `MapRoomIO` and `RoomEditor`.
 - [procgen.md](procgen.md): the shared procgen module (a git submodule shared with plantgen): the
   node-graph document, evaluator, generator nodes and meshers, and how tt-sim uses them.
 - [structure_performance.md](structure_performance.md): what building, placing and drawing structures

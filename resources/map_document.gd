@@ -205,6 +205,11 @@ var structures: Array[Structure] = []
 ## Dressed streets (Settlement): the furnishings are derived from these, never stored. At most
 ## MAX_SETTLEMENTS. Summary: docs/systems/settlements.md.
 var settlements: Array[Settlement] = []
+## The map's enclosed floor (a RoomPlan: its base and ceiling, the rooms and corridors drawn on it
+## and the ids of the terrain rasters holding its rock and room cut), saved as rooms.json; null for
+## a map without one. Typed by its base class so the start-up script graph does not name the rooms
+## code (docs/systems/lazy_loading.md). Summary: docs/systems/rooms.md.
+var rooms: RefCounted = null
 ## One byte per sample: the persistent ground fire's intensity 0..255 (0 = no fire), painted by
 ## the Fire tool and drawn by FireField. Empty = no fire. The ash it leaves is a painted
 ## surface, a separate layer, so putting fire out never touches it.

@@ -236,7 +236,12 @@
      the share of a surface's own hue the shade and middle steps keep (0: the palette alone, 1:
      the surface's hue at the palette's value). */
   pool-shade: #21215c;  pool-mid: #574f9e;  pool-lit: #f7e6c2;  pool-core: #ffd27a;
-  pool-own-hue: 0;
+  pool-own-hue: 0.35;
+  /* Under the pools a token stands on a soft dusky contact ellipse on its body and, with the cast
+     on, casts a tongue past it away from the source that lights its feet most (PoolTokenShadows):
+     how strong each is, 0 for none. The cast is off by default: the contact alone grounds both
+     sizes. */
+  pool-token-contact: 0.85;  pool-token-cast: 0.0;
 }
 
 @mood summer {

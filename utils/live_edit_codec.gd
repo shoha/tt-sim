@@ -14,7 +14,9 @@ extends RefCounted
 ## which redraws the peer's fire), "props" set_prop_cell, "crossings" CrossingEditor.apply_list,
 ## "walls" WallEditor.apply_list, "structures" StructureEditor.apply_list (the whole list as JSON
 ## forms, like walls), "settlements" SettlementEditor.apply_list (likewise; the furnishings are
-## derived, never sent), "terra" TerraEditor.apply_edits (a terrain gesture's edits for one side,
+## derived, never sent), "rooms" RoomEditor.apply_plan (the enclosed floor's whole plan as its
+## JSON form; its rock and room cut travel as the "terra" op of the same group), "terra"
+## TerraEditor.apply_edits (a terrain gesture's edits for one side,
 ## its ground side and the host's digests after it, which the peer checks once landed;
 ## docs/systems/terraform.md "The editor") and "terra_check" TerraEditor.apply_check (the digests
 ## alone). One side of an entry travels: a redo (and a fresh record) its after side, diffs with
@@ -63,6 +65,7 @@ const KINDS: Array[String] = [
 	"structures",
 	"props",
 	"settlements",
+	"rooms",
 	"terra",
 	"terra_check",
 ]
@@ -94,6 +97,8 @@ static func op_of(entry: Dictionary, editor: RefCounted, undo: bool = false) -> 
 			key = "structures." + key
 		&"SettlementEditor":
 			key = "settlements." + key
+		&"RoomEditor":
+			key = "rooms." + key
 		&"TerraEditor":
 			key = "terra." + key
 		&"AuthoringEditor":
@@ -113,6 +118,8 @@ static func op_of(entry: Dictionary, editor: RefCounted, undo: bool = false) -> 
 			return _op("structures", [_structures_json(args[0]), args[1]])
 		"settlements.apply_list":
 			return _op("settlements", [_settlements_json(args[0]), args[1]])
+		"rooms.apply_plan":
+			return _op("rooms", [args[0]])
 		"terra.redo_gesture":
 			return _op("terra", _terra_side(args[0], true), true)
 		"terra.undo_gesture":
@@ -229,6 +236,8 @@ static func apply(op: Dictionary, editor: RefCounted) -> void:
 			editor.structures.apply_list(args[0], args[1])
 		"settlements":
 			editor.settlements.apply_list(args[0], args[1])
+		"rooms":
+			editor.rooms.apply_plan(args[0])
 		"props":
 			editor.set_prop_cell(args[0], args[1])
 		"terra":

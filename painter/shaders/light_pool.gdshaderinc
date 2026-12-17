@@ -11,7 +11,7 @@
 //
 // The model. Under pools a surface is repainted in the ROOM's palette, not lit from its own
 // colours: the palette's step at the pool strength (shade, middle, lit, core, each a soft edge on
-// the strength, LP_STEP and LP_SOFT, that slow warped waves make wander), times the surface's own
+// the strength, LP_STEP and LP_SOFT), times the surface's own
 // value (LP_REF_V: a flagstone's joints stay darker than its stones). The directional key gives
 // nothing where the pools are on. The middle is the palette's middle warmed toward the pool's
 // colour (LP_MID_WARM), the lit step the palette's lit tinted by the pool (LP_LIT_TINT), the core
@@ -20,8 +20,9 @@
 // courses' value, and reads the pool as an arch up the face (lp_wall_read): its foot meets the
 // floor's band and each band closes toward the top. One palette for every surface makes the room
 // one place: floor, walls, rocks and plants share its indigo dark and its warm light.
-// A pool's wandering outline comes from the field (LightPoolField.warp bends where each texel reads
-// the sources' fall); here a slow wave moves the step edges a little more (lp_edge).
+// Light flows radially from its source: the field's pools are round (only a fire's breathes in a few
+// broad lobes), and no reader here moves a step's edge, so on open floor a pool's steps are
+// concentric soft rings, cut only where an occluder blocks the light.
 // The field is read by hand, four texels eased by a smoothstep (lp_blend), so a step's outline is
 // smooth at every zoom however coarse the field's texels are.
 // Form: a side face reads the field LP_FRONT_M in front of itself, and its strength is scaled by
@@ -31,13 +32,12 @@
 // A crown or bush (lp_crown) turns to the source the same way, over a wide span so it reads as a
 // few masses; a rock's plane takes its value from how it faces up (lp_rock). A token is not
 // repainted: TokenToon keeps its own colours and takes only a lit side toward the source
-// (lp_source_dir) and a far side sinking to the indigo. Water is opaque dark glass, the room's step
-// at LP_WATER_VALUE of the floor's, edged by a soft rim, with broad streaks of the light along the
-// view (lp_sheen) and small sparse glints of the core (lp_glints).
+// (lp_source_dir) and a far side sinking to the indigo. Water is not repainted either: its own painted
+// surface is relit by the room (lp_water_light), with one broad soft highlight of the nearest source
+// drawn out toward the viewer (lp_mirror), brightest in its own light strokes.
 //
 // Cost: with light_pool_on 0 one uniform branch; with pools, four texel fetches on an upward face,
-// sixteen more on a face that leans (its read ahead and its gradient), and eight sines inside a
-// pool.
+// sixteen more on a face that leans (its read ahead and its gradient).
 
 #ifndef LIGHT_POOL_INC
 #define LIGHT_POOL_INC
@@ -52,17 +52,12 @@ global uniform vec4 light_pool_core;
 
 // The strength at which each step is half taken (shade to middle, middle to lit, lit to core) and
 // the half-width of its soft edge. The first two are the bands of the picture the owner approved
-// (smoothstep(0.13, 0.19) and (0.50, 0.56)), both edges softened to 0.045 so the lit step reads as
-// light falling off and a pool's outer edge frays into the key instead of a crisp mat edge (at
-// 0.03 the forest's lantern pool read as a tan mat on indigo); the core starts at 0.8, a fifth of a linear fall's radius,
-// so it shows as a small gold heart at every source.
+// (smoothstep(0.13, 0.19) and (0.50, 0.56)), softened so the lit step reads as light falling off
+// (0.045) and a pool's outer edge, against the room's dark, reads as soft as its inner steps (0.07;
+// at 0.03 the forest's lantern pool read as a tan mat on indigo); the core starts at 0.8, a fifth
+// of a linear fall's radius, so it shows as a small gold heart at every source.
 const vec3 LP_STEP = vec3(0.16, 0.53, 0.80);
-const vec3 LP_SOFT = vec3(0.045, 0.045, 0.05);
-// How far the wander moves a step's edge (in strength), and its two scales (1/m).
-const float LP_WANDER = 0.09;
-const vec2 LP_WANDER_F = vec2(0.9, 2.7);
-// The core's own finer wander: its scale against the broad one's, and its reach in strength.
-const vec2 LP_CORE_WANDER = vec2(3.2, 0.07);
+const vec3 LP_SOFT = vec3(0.07, 0.045, 0.05);
 // How far the middle moves toward the pool-tinted middle, and that tint's per-channel weights
 // (a dusky rose-violet under a warm pool); how far the lit step takes the pool's colour; how far the
 // core moves from the lit step to the palette's core.
@@ -108,11 +103,9 @@ const float LP_WALL_SOFT = 1.0;
 // draws every band's end as a vertical line; this one closes each band toward the top, as a
 // torch's light on a wall does.
 const vec3 LP_WALL_ARCH = vec3(0.3, 0.7, 0.1);
-// The half-span (meters) over which a wall face finds which way along it the source lies: wider
-// than the warp's lobes (LightPoolField.warp's 2.4 m wave), so one read stays on one side of the
-// source along the whole band. Over 0.5 m the north torch's violet band, at a lobe 4 m out where
-// the strength rose from 0.19 to 0.22, turned its read toward the source and rose as a spike to
-// 0.18 at 2.5 m height; over 1.5 m the read moves away all along it.
+// The half-span (meters) over which a wall face finds which way along it the source lies: wide, so
+// a fire's breathing lobe or a texel's step does not flip the read toward the source, which raises
+// the band's far end as a spike.
 const float LP_WALL_GRAD_M = 1.5;
 const vec2 LP_COURSE = vec2(0.45, 1.25);
 // How far the core's value rises from the surface's toward full: the core is the source's own
@@ -130,19 +123,71 @@ const float LP_CROWN_SOFT = 2.8;
 // cap toward the source, a middle body, a shaded underside); over -0.5..0.6 each leaf clump crossed
 // a step on its own and a lit crown read as leopard spots.
 const vec2 LP_CROWN_FACING = vec2(-0.9, 0.9);
+// The share of the leaves' own normal a crown's turn keeps (lp_crown); the rest is the crown's broad
+// form (up or down, and toward the source). With the whole normal each leaf clump crossed a step on
+// its own and a lit oak read as cream spots on indigo.
+const float LP_CROWN_FORM = 0.3;
 // A crown's value under its leaves and on its top: outside every pool a canopy read as one flat
 // blue cut-out; a lighter top over a darker underside gives it a form in the dark.
 const vec2 LP_CROWN_UP = vec2(0.7, 1.3);
 // A rock plane's value (against LP_REF_V) on its sides and on its top.
 const vec2 LP_ROCK_VALUE = vec2(0.8, 1.45);
-// Water's value against the floor's step (painter_water.gdshader): a still pool is a darker mirror
-// than the floor around it in every band. Its rim line's water depths (meters): it rises over the
-// first two and fades out between the last two; the glass is opaque past the second.
-const float LP_WATER_VALUE = 0.45;
-const vec4 LP_WATER_RIM = vec4(0.0, 0.05, 0.08, 0.24);
-// The mirror's sheen (lp_sheen): the pool strengths over which its streaks come in, their
-// strength, and their spacing across the view (meters).
-const vec4 LP_WATER_SHEEN = vec4(0.12, 0.4, 0.7, 2.6);
+// A token's contact shadow on the ground (painter_ground_body, PoolTokenShadows): an ellipse on its
+// collision box, turned with its body, full inside x and gone by y in units of the box's half
+// extents, and its tone in shade against the shadow's violet. Its centre moves LP_TOK_LEAN of the
+// footprint radius (the box's smaller half extent) away from the brightest source: a quarter of
+// the larger extent pulled Venusaur's shadow off the front feet nearest the hearth. Full inside 0.55
+// and gone by 1.15 left the torch Venusaur's contact at luma 53 on a floor of 65, too faint; 0.8 and
+// 1.6 hold it at 33.
+const vec3 LP_TOK_CONTACT = vec3(0.8, 1.6, 0.6);
+const float LP_TOK_LEAN = 0.15;
+// The contact ellipse's scale for a small footprint: x below a footprint radius of y meters, full
+// size above z. Eevee's box (half extents 0.24 by 0.26 m) is wider than its body; at x its contact
+// is gone by 0.29 m from its centre, about 1.5 times the figure's width across.
+const vec3 LP_TOK_SMALL = vec3(0.7, 0.3, 0.8);
+// A token's cast shadow, from the contact's outer edge on: its half width in footprint radii at its
+// root and at its tip; and over its length (0 at the contact's edge, 1 at its tip) where it comes
+// in (x to y, overlapping the contact's falloff so the two join) and where it starts fading out (z,
+// gone at the tip).
+const vec2 LP_TOK_CAST_WIDTH = vec2(1.0, 0.75);
+const vec3 LP_TOK_CAST_FADE = vec3(-0.3, 0.0, 0.3);
+// How far both token shadows take the floor toward the violet, by the floor's own linear luminance:
+// all the way below x, LP_TOK_DEPTH.z of the way above y. In a bright pool a full step made a small
+// token's shadow the darkest mark in the pool (luma 72 on a floor of 130), a hole, not a shadow.
+const vec3 LP_TOK_DEPTH = vec3(0.06, 0.2, 0.5);
+// Both token shadows' violet: the room's shade tone moved this far toward the hue of the pool's own
+// outer ring (lp_mid_of, a dusky rose-violet under a flame) at the shade's luminance, so a shadow
+// reads as the pool's cool side and not as flat indigo.
+const float LP_TOK_VIOLET = 0.6;
+// Water (painter_water.gdshader, lp_water): the water keeps its own colours and the room's light is
+// ADDED to it, as a reflection is, never multiplied in (blue water times an orange light is olive
+// mud). Its body: its own colours a little cool (LP_WATER_SHADE), never darker than LP_WATER_FLOOR
+// (linear luminance, so the deep middle never reads as a hole), lifted in value only (its hue kept)
+// up to LP_WATER_LIFT times in a pool, whose steps' edges are LP_WATER_SOFT times the floor's.
+const vec3 LP_WATER_SHADE = vec3(0.9, 0.95, 1.1);
+const float LP_WATER_FLOOR = 0.045;
+const float LP_WATER_LIFT = 1.5;
+const float LP_WATER_SOFT = 2.0;
+// The pool's warm light added in the water's own highlight shapes: its light strokes and a few broad
+// soft sheen strokes drawn out toward the viewer (LP_WATER_SHEEN: across and along the view, cycles
+// per meter, and the share of the light they take), at LP_WATER_ADD of a gold between the pool's lit
+// and core colours.
+const vec3 LP_WATER_SHEEN = vec3(2.2, 0.3, 0.8);
+const float LP_WATER_ADD = 0.9;
+// The nearest source's reflection: where the pool is brightest, its light drawn out on the water
+// toward the viewer as one long tongue (the strongest of six reads up to LP_STREAK.x meters along the
+// view, the farthest at LP_STREAK.y of its strength), at LP_STREAK.z of the pool's core colour. It
+// comes in over pool strengths LP_STREAK_IN (only the bright heart of a pool reflects) and over water
+// depths (meters) LP_STREAK_INSET, so it keeps clear of the shore; LP_STREAK_RIPPLE: how far (meters)
+// its slow waves move it across the view, and their speed. LP_STREAK_DASH: its dashes' cycles per meter
+// across and along the view, and the share it keeps between them.
+const vec3 LP_STREAK = vec3(1.5, 0.6, 0.75);
+const vec2 LP_STREAK_IN = vec2(0.25, 0.95);
+const vec3 LP_STREAK_DASH = vec3(1.4, 4.5, 0.15);
+const vec2 LP_STREAK_INSET = vec2(0.08, 0.35);
+const vec2 LP_STREAK_RIPPLE = vec2(0.05, 1.2);
+// The water depth (meters) past which it is opaque.
+const float LP_WATER_OPAQUE = 0.05;
 
 float lp_luma(vec3 c) {
 	return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -150,23 +195,6 @@ float lp_luma(vec3 c) {
 
 vec3 lp_lin(vec3 c) {
 	return pow(max(c, vec3(0.0)), vec3(2.2));
-}
-
-float lp_hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-// The edge's wander at map `xz` (0 to 1): two scales of warped sine waves (LP_WANDER_F, 1/m) at
-// slants to the map's axes. A value noise thresholded by a step prints its square cells into the
-// outline as a stair along the diagonals; warped waves have no grid.
-float lp_wander(vec2 xz) {
-	vec2 a = xz * LP_WANDER_F.x;
-	vec2 b = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83)) * xz * LP_WANDER_F.y;
-	float w = 0.30 * sin(a.x + 1.7 * sin(a.y * 0.8 + 0.6));
-	w += 0.22 * sin(a.y * 1.1 + 1.5 * sin(a.x * 0.9 + 2.1));
-	w += 0.12 * sin(b.x + 1.2 * sin(b.y + 4.0));
-	w += 0.08 * sin(b.y * 1.3 + 1.1 * sin(b.x * 0.7 + 1.3));
-	return clamp(0.5 + w * 0.7, 0.0, 1.0);
 }
 
 vec2 lp_uv(vec2 xz) {
@@ -211,18 +239,8 @@ vec4 lp_fetch_smooth(vec2 xz) {
 	return lp_blend(xz, true);
 }
 
-// Strength `s` read at map `xz` with its edge's wander: broad slow waves on every edge, and a finer
-// one near the source only (the broad waves are longer than a core is wide, so alone they leave it
-// a smooth oval). Clamped to 0..1.
-float lp_edge(float s, vec2 xz) {
-	float w = lp_wander(xz);
-	float fine = (lp_wander(xz * LP_CORE_WANDER.x + vec2(17.0, 5.0)) - 0.5) * 2.0 * LP_CORE_WANDER.y;
-	s += (w - 0.5) * 2.0 * LP_WANDER * smoothstep(0.0, 0.1, s) + fine * smoothstep(0.6, 0.78, s);
-	return clamp(s, 0.0, 1.0);
-}
-
 // The pool at a surface at world `wp` with world normal `n`: rgb the pools' colour (sRGB, largest
-// channel 1), a its strength with the edge's wander and, with `turn`, the face's turn to its
+// channel 1), a its strength and, with `turn`, the face's turn to its
 // source. vec4(0) with no pools or outside every pool.
 vec4 lp_read_form(vec3 wp, vec3 n, bool turn) {
 	if (light_pool_on <= 0.0) {
@@ -251,7 +269,7 @@ vec4 lp_read_form(vec3 wp, vec3 n, bool turn) {
 	}
 	vec3 c = own.rgb * own.a * up + ahead.rgb * ahead.a * (1.0 - up);
 	c /= max(max(c.r, max(c.g, c.b)), 1e-4);
-	return vec4(c, lp_edge(s, wp.xz));
+	return vec4(c, clamp(s, 0.0, 1.0));
 }
 
 // The pool at a surface (lp_read_form) as the ground, a prop or water reads it: by the field in
@@ -289,7 +307,7 @@ vec4 lp_wall_read(vec3 wp, vec3 n, float h) {
 	if (s <= 0.002) {
 		return vec4(0.0);
 	}
-	return vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), lp_edge(s, foot));
+	return vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), clamp(s, 0.0, 1.0));
 }
 
 // The pool's step weights (x middle, y lit, z core) at strength `s`, each edge LP_SOFT times
@@ -416,10 +434,17 @@ vec3 lp_to_source(vec3 wp) {
 // floor's, so a canopy shows broad masses, never the pool's rings as blotches.
 vec3 lp_crown(vec3 wp, vec3 n, vec3 own) {
 	vec4 lp = lp_read(wp, vec3(0.0, 1.0, 0.0));
-	float facing = dot(normalize(n), lp_to_source(wp));
+	// The turn is taken from the leaves' normal drawn most of the way toward the crown's broad form
+	// (LP_CROWN_FORM: a share of the normal kept), so a leaf clump's own tilt never crosses a step
+	// alone: the crown splits into a lit cap toward the source, a middle body and a shaded underside.
+	vec3 nn = normalize(n);
+	vec3 to_src = lp_to_source(wp);
+	float ys = smoothstep(-0.6, 0.6, nn.y) * 2.0 - 1.0;
+	vec3 form = normalize(vec3(to_src.x * 0.6, ys, to_src.z * 0.6) + vec3(0.0, 1e-3, 0.0));
+	float facing = dot(normalize(mix(form, nn, LP_CROWN_FORM)), to_src);
 	float s = clamp(lp.a * mix(LP_CROWN_TURN.x, LP_CROWN_TURN.y, smoothstep(LP_CROWN_FACING.x, LP_CROWN_FACING.y, facing)), 0.0, 1.0);
 	float v = mix(LP_CROWN_VALUE.x, LP_CROWN_VALUE.y, smoothstep(0.0, 0.2, lp_luma(own)));
-	v *= mix(LP_CROWN_UP.x, LP_CROWN_UP.y, smoothstep(-0.3, 0.7, normalize(n).y));
+	v *= mix(LP_CROWN_UP.x, LP_CROWN_UP.y, ys * 0.5 + 0.5);
 	return lp_room_w(vec4(lp.rgb, s), lp_unit(own) * LP_REF_V * v, LP_CROWN_SOFT);
 }
 
@@ -438,41 +463,56 @@ vec3 lp_rock(vec3 wp, vec3 plane, vec3 own) {
 		vec4 f = lp_fetch_smooth(wp.xz + lp_source_dir(wp.xz) * LP_FRONT_M);
 		float st = f.a * LP_FACE.y * top;
 		if (st > lp.a) {
-			lp = vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), lp_edge(st, wp.xz));
+			lp = vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), clamp(st, 0.0, 1.0));
 		}
 	}
 	float v = mix(LP_ROCK_VALUE.x, LP_ROCK_VALUE.y, smoothstep(0.45, 0.8, plane.y));
 	return lp_room_w(lp, lp_unit(own) * LP_REF_V * v, 1.0);
 }
 
-// The reflected light on still water at world `xz` (0 to 1) seen along the map direction `view`
-// (unit, away from the camera): a painted mirror, not an optical one (a torch beside a pond, not
-// beyond it, puts its true reflection off the glass). One or two broad soft streaks of the light
-// run along the view, toward the viewer, LP_WATER_SHEEN.w meters apart across it, coming in with
-// the pool's strength over LP_WATER_SHEEN.xy so they gather on the side toward the source.
-float lp_sheen(vec2 xz, float s, vec2 view) {
-	vec2 across = vec2(-view.y, view.x);
-	float streaks = smoothstep(0.1, 0.85, sin(dot(xz, across) * TAU / LP_WATER_SHEEN.w + 1.3));
-	return streaks * smoothstep(LP_WATER_SHEEN.x, LP_WATER_SHEEN.y, s) * LP_WATER_SHEEN.z;
+// Smooth value noise at `q` (one unit a cell), 0 to 1.
+float lp_vnoise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	vec2 k = vec2(127.1, 311.7);
+	float a = fract(sin(dot(i, k)) * 43758.5453);
+	float b = fract(sin(dot(i + vec2(1.0, 0.0), k)) * 43758.5453);
+	float c = fract(sin(dot(i + vec2(0.0, 1.0), k)) * 43758.5453);
+	float d = fract(sin(dot(i + vec2(1.0, 1.0), k)) * 43758.5453);
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// Glints of a pool on water at world `xz` (0 to 1): small bright marks in a 0.5 m lattice, almost
-// none at the pool's rim and gathering toward its source, each a short dash along x that slowly
-// swells and fades on its own phase (`t` seconds). Antialiased by the pixel's footprint.
-float lp_glints(vec2 xz, float s, float t) {
-	if (s <= 0.0) {
-		return 0.0;
+// Water at world `xz` under pool `lp` (lp_read's), its own linear colour `own` and its light strokes'
+// share `strokes`, seen along the map direction `view` (unit, away from the camera), at `t` seconds:
+// `body`, the water's colour (linear), and `add`, the light laid on it (linear). The body is
+// its own colour, cool, held above LP_WATER_FLOOR and lifted in value in a pool. On it the pool's
+// warm gold is added in the water's highlight shapes (its light strokes and sheen strokes drawn out
+// toward the viewer), and the nearest source's reflection as one tongue of the pool's bright heart
+// drawn out toward the viewer (LP_STREAK), its core colour, rippling gently.
+// `inset` (0 to 1) keeps the streak and sheen off the shore. A painted reflection: never a ring, never
+// a darkening.
+void lp_water(vec2 xz, vec4 lp, vec3 own, float strokes, vec2 view, float t, float inset, out vec3 body, out vec3 add) {
+	vec3 b = lp_bands_w(lp.a, LP_WATER_SOFT);
+	vec3 c = own * LP_WATER_SHADE;
+	c *= max(1.0, LP_WATER_FLOOR / max(lp_luma(c), 1e-4));
+	body = c * mix(1.0, LP_WATER_LIFT, b.x);
+	vec3 tint = lp.rgb / max(max(lp.r, max(lp.g, lp.b)), 1e-4);
+	vec2 across = vec2(-view.y, view.x);
+	vec2 sq = vec2(dot(xz, across) * LP_WATER_SHEEN.x, dot(xz, view) * LP_WATER_SHEEN.y + t * 0.04);
+	float sheen = smoothstep(0.6, 0.82, lp_vnoise(sq + vec2(17.0, 3.0))) * LP_WATER_SHEEN.z * inset;
+	vec3 gold = lp_lin(mix(lp_lit_of(tint), lp_core_of(tint), 0.6));
+	add = gold * b.x * max(sheen, strokes) * LP_WATER_ADD;
+	float wob = LP_STREAK_RIPPLE.x * sin(dot(xz, view) * 4.0 - t * LP_STREAK_RIPPLE.y);
+	vec2 q = xz + across * wob;
+	float best = 0.0;
+	for (int k = 0; k < 6; k++) {
+		float f = float(k) / 5.0;
+		best = max(best, lp_fetch_smooth(q + view * LP_STREAK.x * f).a * mix(1.0, LP_STREAK.y, f));
 	}
-	vec2 p = xz * 2.0;
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	float h = lp_hash(i);
-	float present = step(h, 0.02 + 0.4 * s * s);
-	vec2 at = vec2(lp_hash(i + 17.0), lp_hash(i + 31.0)) * 0.6 + 0.2;
-	float r = length((f - at) * vec2(0.45, 1.6));
-	float swell = 0.5 + 0.5 * sin(t * 1.3 + h * 60.0);
-	float rad = mix(0.08, 0.16, swell);
-	float aa = max(fwidth(r), 1e-4);
-	return (1.0 - smoothstep(rad - aa, rad + aa, r)) * present * smoothstep(0.25, 0.5, s);
+	// Broken into soft dashes across the view (the water's ripples catching the light), never one slab.
+	float dash = lp_vnoise(vec2(dot(xz, across) * LP_STREAK_DASH.x, dot(xz, view) * LP_STREAK_DASH.y + t * 0.3));
+	float streak = smoothstep(LP_STREAK_IN.x, LP_STREAK_IN.y, best) * inset * mix(LP_STREAK_DASH.z, 1.0, smoothstep(0.3, 0.7, dash));
+	add += lp_lin(lp_core_of(tint)) * streak * LP_STREAK.z;
 }
 #endif
