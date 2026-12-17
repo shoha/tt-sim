@@ -540,6 +540,44 @@ func test_base_bound_to_the_visible_body_draws_where_the_body_is() -> void:
 	hosted.free()
 
 
+## A garment the index marks `hang` (a cloak over the arms) turns the figure's limb push on, its
+## vertices alone marked for it (COLOR.b), with a capsule radius per limb; an unmarked outfit
+## leaves the push off. The kirtle is marked in a private copy of the slice.
+func test_hung_garment_is_pushed_off_the_limbs_only_when_marked() -> void:
+	var slice := DriverSliceData.new()
+	assert_true(slice.read(DriverSliceData.DEFAULT_ROOT), "the slice reads")
+	var recipe := {"families": {"Hulking": 1.0}, "base": "test", "outfit": "kirtle"}
+	var plain := DriverSliceFigure.build(slice, recipe)
+	assert_false(plain.hung, "nothing hung without the index's hang")
+	var plain_mat: ShaderMaterial = plain.mesh_instance.material_override
+	assert_ne(plain_mat.get_shader_parameter("limb_push"), true, "the push is off")
+	plain.free()
+	for g in slice.index["garments"]:
+		if String(g["name"]) == "kirtle":
+			g["hang"] = true
+	var fig := DriverSliceFigure.build(slice, recipe)
+	assert_true(fig.hung, "the kirtle marked hung")
+	var mat: ShaderMaterial = fig.mesh_instance.material_override
+	assert_eq(mat.get_shader_parameter("limb_push"), true, "the push is on")
+	assert_eq(fig.limb_radii.size(), DriverSliceFigure.LIMB_PUSH.size(), "a radius per limb")
+	for r in fig.limb_radii:
+		assert_between(r, DriverSliceFigure.LIMB_PUSH_GAP + 0.01, 0.25, "a limb's radius")
+	var colors: PackedColorArray = fig.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var n := colors.size()
+	for i in fig.part_record.size():
+		var rec: Dictionary = fig.part_record[i]
+		var end := n if i + 1 == fig.part_record.size() else int(fig.part_record[i + 1].base)
+		var want := String(rec.name) == "kirtle"
+		for v in range(int(rec.base), end):
+			if DriverSliceFigure.is_hung(colors, v) != want:
+				fail_test("%s vertex %d marked %s" % [rec.name, v, not want])
+				fig.free()
+				return
+	var caps := fig.limb_capsules(fig.shape.h)
+	assert_eq((caps[0] as PackedVector4Array).size(), fig.limb_radii.size(), "the shader's capsules")
+	fig.free()
+
+
 ## A rigid piece (garment_convert.py "rigid pieces", the "rigid" index entry) is drawn as modeled,
 ## carried by its bone's map on each family (no bending: every distance in it scales by one
 ## factor), skinned to that bone alone, and hides none of the skin. The piece is injected into a

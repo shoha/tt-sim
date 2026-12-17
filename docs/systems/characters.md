@@ -513,8 +513,37 @@ median of its own skin plus 6 mm), took the pokes to 760 but cannot help: the cl
 arm rather than being pierced by it. On the shipped outfits they cost more than they gave (viking
 show-through 455 -> 659, habit and capelet holes 0 -> 184). A cloak over the arms needs both
 halves: the converter weighting loose cloth over a limb to the torso, and the runtime pushing it
-off the limbs each frame (capsules in the vertex shader). Until then a cape is shaped behind the
-arms, as `make_cloak.py` does.
+off the limbs each frame (capsules in the vertex shader).
+
+Both halves are built (owner, garments board cape1217b: "build it"), and no shipped garment uses
+them yet:
+
+- **Converter:** the custom property `hang` on a modeled garment (authoring.py) moves every
+  weight on a bone under a clavicle to `spine_03` (`garment_convert._hung`, after the drape) and
+  writes `"hang": true` to the garment's index entry.
+- **Figure:** a garment so marked has its vertices' COLOR.b set to 0 (`MeshParts.mark_last_hung`)
+  and turns the material's `limb_push` on. At build the figure measures a capsule per limb
+  (`LIMB_PUSH`: upper arm, forearm and hand on each side, thigh and calf): the limb bone's head to
+  its end bone, radius the median distance of the limb's own skin from that line plus
+  `LIMB_PUSH_GAP` (2.5 cm: the converter's cloth edges are 4.5 cm, and a 1.2 cm gap let an arm
+  between two pushed vertices, the owner's "arms clip through ... especially cast"). Each frame
+  (`Skeleton3D.skeleton_updated`) it sends the capsules to `limb_a`/`limb_b`.
+- **Shader:** `avatar_figure.gdshaderinc` moves each marked vertex out of each capsule in turn,
+  before the cloth lead. Off for every other figure (the avatar kit shares the include).
+- **QA:** skins hung cloth with the same push (`_push_limbs`, `DriverSliceFigure.limb_capsules`).
+- **Test:** `test_hung_garment_is_pushed_off_the_limbs_only_when_marked`.
+
+Two test capes with it (scratch, cape1217c on the board), QA summed over 7 families and 5 poses
+(poke / through / hole cm2):
+
+| Cape | Without | With | In renders |
+|---|---|---|---|
+| wide cape, shaped round the A-pose arms | 1116 / 927 / 0 | 168 / 1795 / 0 | no wings; stands out like a bell when the arms come down |
+| mantle, the same span shaped to the torso alone | | 225 / 4144 / 41 | hangs as a cloak casting and punching; the arms come through its front edges |
+
+Both are over budget in show-through (14 figure poses): an arm's thicker parts (shoulder, hand
+width) reach past a median radius, and the cloth's front edges lie across the arms' swing. Until
+one passes, a shipped cape is shaped behind the arms, as `make_cloak.py` does.
 
 **A garment as an artist leaves it (2026-12-17).** Every clean garment so far came from a script
 that follows the rules above. `garments/src/make_messy.py` makes nine copies of the kirtle, each
@@ -706,3 +735,4 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
 - 2026-12-17: QA measures cracks (open edges across a gap from another open edge), budget 50 cm.
 - 2026-12-17: a modeled garment given thickness (Solidify applied) is cut to its outer sheet.
 - 2026-12-17: each piece of a modeled garment faces out on its own vote (a flipped piece joined in).
+- 2026-12-17: `hang` garments: tied to the upper spine and pushed off limb capsules each frame.
