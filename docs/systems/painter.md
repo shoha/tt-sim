@@ -495,12 +495,16 @@ the renderer's 32), and a stroke folds the paint into its flat colour. The bush 
 fragment from its instance origin (`f_lpo`). Under pools a plant's fragment holds the paint and
 light() adds 1 for the key. Water
 (room water, `painter/shaders/room_water.gdshaderinc`, the one path under `light_pool_on`: a dark
-mirror, near-black indigo glass, one flat plane with no darker centre; its far side carries the lit
-room behind it, a lighter violet from the room palette's shade and middle; each light source in reach
-is mirrored as light on glass, one soft continuous column in its colour with its head on the far half
-of the water on the source's side, stretched toward the viewer, widest and brightest at the head, its
-width, brightness and a small sideways drift swaying on slow sines of 4.3 to 6 s and nothing cutting
-it along its length; a thin wet line follows the shore, bright where a pool lights it and dim
+mirror, deep indigo-black glass darker than the shaded floor round it (OKLab L about 0.175 against
+the shaded flagstones' 0.21 to 0.23), one flat plane with no darker centre; a thin lighter band along
+its far shore mirrors the room's shade so the glass reads as a surface, never a hole; each light
+source in reach shows in two parts: a short stroke of the source's own colour at full chroma, gold at
+its root, rooted at the flame's mirror image when that falls on the water and else on the shore on
+the source's side, pointing toward the viewer and gone within a third of the water's width; and where
+the source's pool reaches the water, a soft glow in the pool's lit colour broken across the view into
+two or three broad shapes stretched toward the viewer, fading with the pool across the water. With
+the source off both are gone. The stroke's width and both parts' brightness sway on slow sines of 4.3
+to 6 s; no outline moves. A thin wet line follows the shore, bright where a pool lights it and dim
 elsewhere. The edge is the field's shore distance averaged over a ring of eight taps 0.45 m out,
 starting 0.1 m inside the contour, a translucent wet band to 0.3 m and opaque past it, never the
 depth buffer's cut with the coarse ground mesh, which draws a polygon. The sources are the light-pool
