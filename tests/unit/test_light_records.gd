@@ -181,16 +181,88 @@ func test_a_torch_by_a_wall_snaps_to_its_face() -> void:
 
 func test_hint_rows_say_what_a_press_does() -> void:
 	var brush := LightBrush.new()
-	assert_eq(brush.hint_rows(true), [{"key": "Click", "action": "Place torch"}])
+	assert_eq(brush.hint_rows(), [{"key": "Click", "action": "Place torch"}])
+	brush.refused = true
+	assert_eq(brush.hint_rows(), [], "over rock with no floor near, no placing is offered")
+	brush.refused = false
 	brush.kind = "shaft"
-	assert_eq(brush.hint_rows(true)[0]["action"], "Place daylight")
+	assert_eq(brush.hint_rows()[0]["action"], "Place daylight")
 	brush.over = LightBrush.Over.MARK
-	assert_eq(brush.hint_rows(true)[0], {"key": "Drag", "action": "Move"})
+	assert_eq(brush.hint_rows()[0], {"key": "Drag", "action": "Move"})
 	brush.over = LightBrush.Over.RING
-	assert_eq(brush.hint_rows(true)[0], {"key": "Drag", "action": "Resize"})
+	assert_eq(brush.hint_rows()[0], {"key": "Drag", "action": "Resize"})
 	brush.picked = 3
-	assert_true(brush.hint_rows(true).has({"key": "Del", "action": "Remove"}))
-	var open := brush.hint_rows(false)
-	assert_eq(open.back(), LightBrush.OPEN_SKY, "under an open sky it says where lights show")
+	assert_true(brush.hint_rows().has({"key": "Del", "action": "Delete"}), "one word: Delete")
+	for row: Dictionary in brush.hint_rows():
+		assert_true(["Drag", "Del", "Esc", "Click", "Release"].has(row["key"]), "key chips only")
 	assert_eq(MapLightIO.clamp_radius("torch", 1.0), 2.0)
 	assert_eq(MapLightIO.clamp_radius("hearth", 20.0), 10.0)
+
+
+## The floor of a 10 x 8 m room cut into rock filled 3 m high over the whole map.
+func _room_floor() -> LightFloor:
+	var plan := RoomPlan.new()
+	plan.base_y = 0.0
+	plan.rooms.append(RoomPlan.rect_room(1, Rect2(0, 0, 10, 8), "dungeon_ashlar"))
+	var carve := RoomGround.grid_of(_doc)
+	carve.fill(plan.ceiling_m)
+	return LightFloor.from(plan, carve)
+
+
+## The ray a camera looking down at a slant sends through the point `seen` (map frame).
+func _ray_to(seen: Vector3) -> Array:
+	var dir := Vector3(0.35, -1.0, 0.45).normalized()
+	return [seen - dir * 30.0, dir]
+
+
+func test_the_foot_is_the_floor_seen_under_the_hand() -> void:
+	var f := _room_floor()
+	var ray := _ray_to(Vector3(5, 0, 4))
+	var foot := f.foot_under(ray[0], ray[1])
+	assert_false(foot.is_empty(), "over a room's floor there is a foot")
+	assert_almost_eq((foot["at"] as Vector3).distance_to(Vector3(5, 0, 4)), 0.0, 1e-3, "on it")
+	assert_true(f.is_floor(Vector2(5, 4)))
+	# The rock's top, a metre past the room's outline: the foot slides onto the floor.
+	ray = _ray_to(Vector3(11.0, 3.0, 4.0))
+	foot = f.foot_under(ray[0], ray[1])
+	assert_false(foot.is_empty(), "a floor within 2 m: the foot slides to it")
+	var at := foot["at"] as Vector3
+	assert_true(f.is_floor(Vector2(at.x, at.z)), "the slid foot is on the floor")
+	assert_lt(at.x, 10.0 - 0.3, "in front of the wall, not under it")
+	# Far over the rock: no foot.
+	ray = _ray_to(Vector3(16.0, 3.0, 4.0))
+	assert_true(f.foot_under(ray[0], ray[1]).is_empty(), "no floor near: nothing is placed")
+	# Over every seen point of a sweep the foot is never inside rock.
+	for x in range(-4, 15):
+		for z in range(-4, 13):
+			for y: float in [0.0, 3.0]:
+				ray = _ray_to(Vector3(x + 0.3, y, z + 0.6))
+				foot = f.foot_under(ray[0], ray[1])
+				if foot.is_empty() or bool(foot["open"]):
+					continue
+				var p := foot["at"] as Vector3
+				assert_false(f.is_rock(Vector2(p.x, p.z)), "never inside rock at %s" % p)
+
+
+func test_the_span_fast_path_gives_the_same_weight() -> void:
+	var wall: Array[PackedVector2Array] = [RoomPlan.rect_outline(Rect2(2, -1, 1, 6))]
+	var light := LightPoolField._normal("doc:1", {"position": Vector2.ZERO, "radius": 6.0})
+	var depth := LightPoolField.depth_map(Vector2.ZERO, 6.6, wall)
+	var span := LightPoolField.spans_of(depth)
+	for k in 400:
+		var p := Vector2(fmod(k * 0.37, 12.0) - 6.0, fmod(k * 0.61, 12.0) - 6.0)
+		assert_almost_eq(
+			LightPoolField.weight(light, p, depth, span),
+			LightPoolField.weight(light, p, depth),
+			1e-6
+		)
+
+
+func test_overlapping_dirty_rects_merge() -> void:
+	var a := Rect2(0, 0, 4, 4)
+	var b := Rect2(1, 1, 4, 4)
+	var far := Rect2(20, 20, 2, 2)
+	var out := LightPoolField.merged([a, b, far] as Array[Rect2])
+	assert_eq(out.size(), 2)
+	assert_true(out.has(a.merge(b)))
+	assert_true(out.has(far))

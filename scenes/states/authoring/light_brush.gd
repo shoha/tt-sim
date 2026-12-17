@@ -14,13 +14,23 @@ extends BrushMode
 ## lets it go; Delete (or the pane's Delete) removes the picked light. Nothing deletes on a right
 ## click.
 ##
+## One point. The pointer's point (hit_surface) is the light's foot: the floor SEEN under the hand
+## (LightFloor), so the mark, the reach ring's centre and the pool all stand where the hand is.
+## Over the rock's ink top a light cannot stand: the foot slides to a floor within
+## LightFloor.SLIDE_M, and with none that near the cursor is the small dot at the hand, the hint
+## row offers no placing and a press places nothing (`refused`).
+##
+## The reach ring is the shared ring stroke (BrushCursor.ring_strokes), drawn only where the reach
+## lands on floor or open ground and never under the hint row: faint at rest and on hover, the
+## place tint when its light is picked or the pointer is on its edge.
+##
 ## A hold writes nothing until its release: each step shows the light through LightView.preview
-## (one source re-rastered in the pool field, its mark moved), and the release is one LightEditor
-## edit, one history entry and one live op. The hint row says what a press will do here
-## (hint_rows), and under an open-sky mood, where the pools are not read, it says once that lights
-## show under an enclosed mood.
+## (one source set in the pool field, its mark moved; the field rasters once a frame for the
+## newest step), and the release is one LightEditor edit, one history entry and one live op. The
+## hint row says what a press will do here (hint_rows), in key chips only.
 
-## The picked light changed (its id, or -1): the pane's Delete button follows it.
+## The picked light changed (its id, or -1): the pane's Delete button and the tiles' caption
+## follow it.
 signal picked_changed(id: int)
 
 enum Hold { NONE, PLACE, MOVE, RESIZE }
@@ -37,14 +47,15 @@ const SNAP_M := 0.6
 const FACE_GAP_M := 0.06
 ## A press that moves less than this (map m) before its release is a click.
 const CLICK_M := 0.08
-## The hint chip under an open-sky mood.
-const OPEN_SKY := {"key": "Open sky", "action": "Lights show under an enclosed mood"}
 ## Each kind's word in the hint row.
 const WORDS := {"torch": "torch", "lamp": "lamp", "hearth": "hearth", "shaft": "daylight"}
-## The calm ring of a hovered light (the place tint paled, at this alpha), and of the reach a click
-## would give (fainter).
-const CALM_ALPHA := 0.55
-const REACH_ALPHA := 0.18
+## The faint ring of a hovered light, and of the reach a click would give: the shared stroke at
+## this share of its weight.
+const CALM_ALPHA := 0.5
+const REACH_ALPHA := 0.32
+## The ring's points, and the band over the window's bottom edge it never enters (the hint row's).
+const RING_POINTS := 72
+const HINT_CLEAR_PX := 64.0
 
 ## The kind a press on empty ground places (MapLightIO.KINDS).
 var kind: String = "torch"
@@ -58,6 +69,8 @@ var hold: Hold = Hold.NONE
 var held: Dictionary = {}
 ## The hint rows last laid on the bar.
 var rows: Array = []
+## True while the pointer is over rock with no floor near (see the header): nothing is placed.
+var refused := false
 
 ## The light hovered last: its ring stays grabbable while the pointer is inside its reach.
 var _last_hover := -1
@@ -66,14 +79,18 @@ var _grab := Vector2.ZERO
 var _press_at := Vector2.INF
 var _moved := false
 var _took := false
+var _floor: LightFloor = null
+## The last foot a hold had (map XZ): over rock with no floor near, the held light stays there.
+var _last_foot := Vector2.INF
 
 
 func _init() -> void:
 	deletes_selected = true
 
 
-## The rows the hint bar shows for what a press does now (see the header). Pure of the scene.
-func hint_rows(pools_read: bool) -> Array:
+## The rows the hint bar shows for what a press does now (see the header), key chips only. Pure of
+## the scene.
+func hint_rows() -> Array:
 	var out: Array = []
 	match hold:
 		Hold.PLACE:
@@ -89,13 +106,12 @@ func hint_rows(pools_read: bool) -> Array:
 				Over.RING:
 					out = [{"key": "Drag", "action": "Resize"}]
 				_:
-					out = [{"key": "Click", "action": "Place " + String(WORDS.get(kind, kind))}]
+					if not refused:
+						out = [{"key": "Click", "action": "Place " + String(WORDS.get(kind, kind))}]
 			if picked >= 0:
-				out.append({"key": "Del", "action": "Remove"})
+				out.append({"key": "Del", "action": "Delete"})
 	if hold != Hold.NONE or picked >= 0:
 		out.append({"key": "Esc", "action": "Cancel" if hold != Hold.NONE else "Let go"})
-	if not pools_read:
-		out.append(OPEN_SKY)
 	return out
 
 
@@ -128,8 +144,11 @@ func press(brush: BrushTool) -> bool:
 	if view == null or brush.editor == null:
 		return false
 	_hover(brush, view)
+	if brush.hit == Vector3.INF or (refused and over == Over.GROUND):
+		return false
 	var at := brush.editor.to_map_xz(brush.hit)
 	_press_at = at
+	_last_foot = at
 	_moved = false
 	match over:
 		Over.MARK:
@@ -227,21 +246,37 @@ static func snap_to_wall(runs: Array, at: Vector2) -> Vector2:
 	return p + n * (float(wall["half"]) + FACE_GAP_M)
 
 
-## Over a drawn room or corridor the pointer meets its floor, not the rock in front of it: the rock
-## stands to the ceiling while the board shows it cut to the ink, so a floor point near a wall's
-## foot would otherwise be hidden behind the rock's collision and a light land on the rock.
+## The pointer's point is the light's foot, the floor seen under the hand (LightFloor.foot_under;
+## see the header "One point"). Over rock with no floor near it is the ray's point on the rock's
+## top, where the cursor's dot is drawn, and `refused` is set. On a map without a floor, or over
+## open ground, it is the terrain hit.
 func hit_surface(
 	editor: AuthoringEditor, origin: Vector3, direction: Vector3, ground: Vector3
 ) -> Vector3:
+	refused = false
+	var f := _floor_of(editor)
+	if f == null:
+		return ground
+	var o := editor.to_map(origin)
+	var d := editor.to_map(origin + direction) - o
+	var foot := f.foot_under(o, d)
+	if foot.is_empty():
+		refused = true
+		var t := (f.plan.base_y + f.plan.ceiling_m - o.y) / d.y if absf(d.y) > 1e-5 else -1.0
+		return editor.to_world(o + d * t) if t > 0.0 else ground
+	if bool(foot["open"]):
+		return ground
+	return editor.to_world(foot["at"])
+
+
+## The floor of `editor`'s plan, rebuilt when the plan changes (each edit replaces it).
+func _floor_of(editor: AuthoringEditor) -> LightFloor:
 	var plan := editor.document.rooms as RoomPlan if editor != null else null
-	if plan == null or absf(direction.y) < 1e-4:
-		return ground
-	# The floor's base is a world height (RoomPlan.base_y).
-	var t := (plan.base_y - origin.y) / direction.y
-	if t <= 0.0:
-		return ground
-	var p := origin + direction * t
-	return p if plan.is_inside(editor.to_map_xz(p)) else ground
+	if plan == null:
+		_floor = null
+	elif _floor == null or _floor.plan != plan:
+		_floor = LightFloor.of(editor.document)
+	return _floor
 
 
 ## How near the ring's edge a press grabs it (map m) for a light of `radius`.
@@ -257,34 +292,74 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	var view := _view(brush)
 	if view == null or brush.editor == null:
 		return
-	var scale := brush.editor.map_scale()
 	if hold != Hold.NONE:
-		var center := _ground_of(brush, view, _hold_id, held["at"])
-		var tint := BrushCursor.PLACE_TINT
-		cursor.draw_flat_ring(center, float(held["radius"]) * scale, tint)
+		var foot := _ground_of(brush, view, _hold_id, held["at"])
+		_draw_reach(brush, cursor, foot, float(held["radius"]), BrushCursor.PLACE_TINT)
+		_draw_foot(cursor, foot, BrushCursor.PLACE_TINT, true)
 		return
 	var ring_id := over_id if over != Over.GROUND else picked
 	if ring_id >= 0 and view.marks.has(ring_id):
 		var r := brush.editor.lights.record(ring_id)
-		var center := view.ground_point(ring_id)
+		var foot := view.ground_point(ring_id)
 		var strong := over == Over.RING or ring_id == picked
-		var tint := BrushCursor.PLACE_TINT if strong else _calm(CALM_ALPHA)
-		if center != Vector3.INF and not r.is_empty():
-			cursor.draw_flat_ring(center, float(r["radius"]) * scale, tint)
-		var dot := cursor.camera.unproject_position(view.light_point(ring_id))
-		cursor.canvas.draw_arc(dot, 11.0, 0.0, TAU, 32, BrushCursor.SHADOW_COLOR, 5.0, true)
-		cursor.canvas.draw_arc(dot, 11.0, 0.0, TAU, 32, tint, 2.0, true)
-		if ring_id == picked:
-			cursor.canvas.draw_circle(dot, 4.0, tint)
-	if over == Over.GROUND and brush.hit != Vector3.INF:
-		# The reach a click here would give, faint, and the point it stands on.
-		var p: Dictionary = MapLightIO.PRESETS.get(kind, MapLightIO.PRESETS["torch"])
-		var at := snap_for(view,kind, brush.editor.to_map_xz(brush.hit))
-		var ground := brush.editor.to_world(Vector3(at.x, brush.editor.to_map(brush.hit).y, at.y))
-		cursor.draw_flat_ring(ground, float(p["radius"]) * scale, _calm(REACH_ALPHA))
-		var dot := cursor.camera.unproject_position(ground)
-		cursor.canvas.draw_circle(dot, 3.5, BrushCursor.SHADOW_COLOR)
-		cursor.canvas.draw_circle(dot, 2.5, BrushCursor.PLACE_TINT)
+		var tint := BrushCursor.PLACE_TINT if strong else _faint(CALM_ALPHA)
+		if foot != Vector3.INF and not r.is_empty():
+			_draw_reach(brush, cursor, foot, float(r["radius"]), tint)
+			_draw_foot(cursor, foot, tint, ring_id == picked)
+	if over != Over.GROUND or brush.hit == Vector3.INF:
+		return
+	if refused:
+		# Over rock with no floor near: only the small dot at the hand.
+		_draw_dot(cursor, cursor.camera.unproject_position(brush.hit), 2.5)
+		return
+	# The reach a click here would give, faint, on the point it stands on.
+	var p: Dictionary = MapLightIO.PRESETS.get(kind, MapLightIO.PRESETS["torch"])
+	var at := snap_for(view, kind, brush.editor.to_map_xz(brush.hit))
+	var foot := brush.editor.to_world(Vector3(at.x, brush.editor.to_map(brush.hit).y, at.y))
+	_draw_reach(brush, cursor, foot, float(p["radius"]), _faint(REACH_ALPHA))
+	_draw_dot(cursor, cursor.camera.unproject_position(foot), 3.5)
+
+
+## The reach ring of a light at world point `foot` with map `radius`, in the shared ring stroke
+## (BrushCursor.ring_strokes) in `tint`, drawn only over floor or open ground and above the hint
+## row (see the header).
+func _draw_reach(
+	brush: BrushTool, cursor: BrushCursor, foot: Vector3, radius: float, tint: Color
+) -> void:
+	var centre := brush.editor.to_map(foot)
+	var f := _floor_of(brush.editor)
+	var bottom := cursor.canvas.size.y - HINT_CLEAR_PX
+	var run := PackedVector2Array()
+	var strokes := BrushCursor.ring_strokes(tint)
+	for i in RING_POINTS + 1:
+		var a := TAU * float(i) / float(RING_POINTS)
+		var xz := Vector2(centre.x + cos(a) * radius, centre.z + sin(a) * radius)
+		var screen := cursor.camera.unproject_position(
+			brush.editor.to_world(Vector3(xz.x, centre.y + 0.05, xz.y))
+		)
+		var keep := screen.y < bottom and (f == null or f.is_floor(xz))
+		if keep:
+			run.append(screen)
+		if (not keep or i == RING_POINTS) and run.size() > 1:
+			for stroke: Array in strokes:
+				cursor.canvas.draw_polyline(run, stroke[0], stroke[1], true)
+		if not keep:
+			run = PackedVector2Array()
+
+
+## The light's foot on screen: a ring of the tint, filled when its light is picked or held.
+static func _draw_foot(cursor: BrushCursor, foot: Vector3, tint: Color, filled: bool) -> void:
+	var dot := cursor.camera.unproject_position(foot)
+	cursor.canvas.draw_arc(dot, 9.0, 0.0, TAU, 32, BrushCursor.SHADOW_COLOR, 5.0, true)
+	cursor.canvas.draw_arc(dot, 9.0, 0.0, TAU, 32, tint, 2.0, true)
+	if filled:
+		cursor.canvas.draw_circle(dot, 3.5, tint)
+
+
+## The small dot at screen point `at`, `r` px, over its shadow.
+static func _draw_dot(cursor: BrushCursor, at: Vector2, r: float) -> void:
+	cursor.canvas.draw_circle(at, r + 1.0, BrushCursor.SHADOW_COLOR)
+	cursor.canvas.draw_circle(at, r, BrushCursor.PLACE_TINT)
 
 
 ## Reads what the pointer is over (MARK, RING or GROUND, and whose).
@@ -343,6 +418,10 @@ func _hover(brush: BrushTool, view: LightView) -> void:
 ## One step of a hold: the held light follows the hand (see the header).
 func _follow(brush: BrushTool, view: LightView) -> void:
 	var at := brush.editor.to_map_xz(brush.hit)
+	if refused and hold != Hold.RESIZE:
+		# Over rock with no floor near: the held light stays at its last foot.
+		return
+	_last_foot = at
 	if _press_at != Vector2.INF and at.distance_to(_press_at) > CLICK_M:
 		_moved = true
 	match hold:
@@ -367,9 +446,10 @@ func _ground_of(brush: BrushTool, view: LightView, id: int, at: Vector2) -> Vect
 	return brush.editor.to_world(Vector3(at.x, y, at.y))
 
 
-## The calm ring's tint at `alpha`: the place tint paled toward chalk.
-static func _calm(alpha: float) -> Color:
-	var c := BrushCursor.PLACE_TINT.lightened(0.6)
+## The faint ring's tint: the place tint at `alpha`, so the shared stroke's ink and glow fade with
+## it.
+static func _faint(alpha: float) -> Color:
+	var c := BrushCursor.PLACE_TINT
 	c.a = alpha
 	return c
 
@@ -382,7 +462,7 @@ func _pick(id: int) -> void:
 
 
 func _lay_hints() -> void:
-	var next := hint_rows(LightPoolField.shared().is_active())
+	var next := hint_rows()
 	if next == rows:
 		return
 	rows = next

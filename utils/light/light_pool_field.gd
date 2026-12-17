@@ -84,6 +84,8 @@ var _occluders: Array[PackedVector2Array] = []
 var _source := Callable()
 var _stale := false
 var _depths: Dictionary = {}
+## Each cached depth map's spans_of(), written with it in _depth_of (read only after it).
+var _spans: Dictionary = {}
 var _data := PackedByteArray()
 var _tex: ImageTexture = null
 var _dirty: Array[Rect2] = []
@@ -297,12 +299,30 @@ func flush() -> void:
 		if _data.is_empty():
 			_data.resize(size.x * size.y * 4)
 			_dirty = [Rect2(origin, Vector2(size) * texel_m)]
-		for rect in _dirty:
+		# A held drag's steps in one frame dirty overlapping rects: each texel once.
+		for rect in merged(_dirty):
 			texels += _raster(rect)
 		_upload()
 	_dirty.clear()
 	_last = {"texels": texels, "lights": _lights.size(), "ms": (Time.get_ticks_usec() - t0) / 1000.0}
 	_publish()
+
+
+## `rects` with every overlapping pair replaced by their bounding rect, until none overlap. Pure.
+static func merged(rects: Array[Rect2]) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for r in rects:
+		var cur := r
+		var grew := true
+		while grew:
+			grew = false
+			for i in range(out.size() - 1, -1, -1):
+				if out[i].intersects(cur):
+					cur = cur.merge(out[i])
+					out.remove_at(i)
+					grew = true
+		out.append(cur)
+	return out
 
 
 func _queue() -> void:
@@ -353,26 +373,34 @@ func _raster(rect: Rect2) -> int:
 		return 0
 	var near: Array[Dictionary] = []
 	var depth: Array[PackedFloat32Array] = []
+	var spans: Array[PackedFloat32Array] = []
 	for id: String in _lights:
 		var light: Dictionary = _lights[id]
 		if _rect_of(light).intersects(rect):
 			near.append(light)
 			depth.append(_depth_of(id, light))
+			spans.append(_spans.get(id, PackedFloat32Array()))
 	for j in range(z0, z1):
 		var z := origin.y + (j + 0.5) * texel_m
 		for i in range(x0, x1):
 			var x := origin.x + (i + 0.5) * texel_m
 			var at := (j * size.x + i) * 4
-			_texel(at, Vector2(x, z), near, depth)
+			_texel(at, Vector2(x, z), near, depth, spans)
 	return (x1 - x0) * (z1 - z0)
 
 
-func _texel(at: int, p: Vector2, near: Array[Dictionary], depth: Array[PackedFloat32Array]) -> void:
+func _texel(
+	at: int,
+	p: Vector2,
+	near: Array[Dictionary],
+	depth: Array[PackedFloat32Array],
+	spans: Array[PackedFloat32Array]
+) -> void:
 	var keep := 1.0
 	var csum := Vector3.ZERO
 	var wsum := 0.0
 	for k in near.size():
-		var w := weight(near[k], p, depth[k])
+		var w := weight(near[k], p, depth[k], spans[k])
 		if w <= 0.0:
 			continue
 		keep *= 1.0 - w
@@ -395,8 +423,12 @@ func _texel(at: int, p: Vector2, near: Array[Dictionary], depth: Array[PackedFlo
 
 ## A source's weight at map XZ `p` (0 to 1): the fall from the source to its edge, alike in every
 ## direction (a fire's edge breathes in broad lobes, KINDS `breathe`), shaped by its kind, cut
-## behind an occluder (`depth`, its depth map) and scaled by its strength. Pure.
-static func weight(light: Dictionary, p: Vector2, depth: PackedFloat32Array) -> float:
+## behind an occluder (`depth`, its depth map) and scaled by its strength. `span` (spans_of(depth),
+## optional) skips cut()'s nine bins where every one agrees (well inside or well behind every
+## occluder edge): the same weight, without cut()'s loop for most texels. Pure.
+static func weight(
+	light: Dictionary, p: Vector2, depth: PackedFloat32Array, span := PackedFloat32Array()
+) -> float:
 	var r: float = light["radius"]
 	var off := p - Vector2(light["xz"])
 	var d := off.length()
@@ -409,8 +441,34 @@ static func weight(light: Dictionary, p: Vector2, depth: PackedFloat32Array) -> 
 	var firm: float = kind["firm"]
 	var w := lerpf(u, smoothstep(0.0, 0.3, u), firm)
 	if not depth.is_empty():
-		w *= 1.0 - cut(depth, th, d)
+		if span.is_empty():
+			w *= 1.0 - cut(depth, th, d)
+		else:
+			var b := int(fposmod(th / TAU, 1.0) * BINS) * 2
+			if d >= span[b + 1]:
+				return 0.0
+			if d > span[b]:
+				w *= 1.0 - cut(depth, th, d)
 	return w * float(light["strength"])
+
+
+## Per bin of `depth`, the distances [lo, hi] between which cut() is neither 0 nor 1: the nearest
+## and farthest edge of the CUT_SPREAD bins round it, less and plus WALL_SOFT_M. Pure.
+static func spans_of(depth: PackedFloat32Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	if depth.is_empty():
+		return out
+	out.resize(BINS * 2)
+	for b in BINS:
+		var lo := INF
+		var hi := -INF
+		for k in range(-CUT_SPREAD, CUT_SPREAD + 1):
+			var edge: float = depth[(b + k + BINS) % BINS]
+			lo = minf(lo, edge)
+			hi = maxf(hi, edge)
+		out[b * 2] = lo - WALL_SOFT_M
+		out[b * 2 + 1] = hi + WALL_SOFT_M
+	return out
 
 
 ## A fire's breathing edge at angle `th` around it (about -1 to 1): two and three broad lobes at the
@@ -443,6 +501,7 @@ func _depth_of(id: String, light: Dictionary) -> PackedFloat32Array:
 		return _depths[id]
 	var out := depth_map(Vector2(light["xz"]), float(light["radius"]) * EDGE_REACH, _occluders)
 	_depths[id] = out
+	_spans[id] = spans_of(out)
 	return out
 
 

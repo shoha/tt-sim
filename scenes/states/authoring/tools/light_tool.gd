@@ -6,7 +6,7 @@ extends ToolDescriptor
 ## pools and the stand-in marks, LightToolPane the four kind tiles and Delete
 ## (docs/systems/lights.md). Its own rail entry in the Make run: a light is something added to the
 ## map, as water, buildings and fire are. Under an open-sky mood the pools are not read, so a light
-## placed there shows only once the map's mood is enclosed; the hint row says so.
+## placed there shows only once the map's mood is enclosed; the pane's caption says so.
 
 const ID := &"light"
 const LABEL := "Light"
@@ -16,7 +16,7 @@ func _init() -> void:
 	id = ID
 	label = LABEL
 	summary = "Light that pools in enclosed places."
-	icon = "bulb"
+	icon = "lantern"
 	brush_mode = LightBrush
 	shortcut = KEY_L
 	contexts = AUTHORING
@@ -40,11 +40,12 @@ func build_pane(_panel: AuthoringPanel) -> Control:
 
 ## The rows of the hint bar: what a press does where the pointer is (LightBrush.hint_rows).
 func key_hints(brush: BrushTool) -> Array:
-	return of(brush).hint_rows(LightPoolField.shared().is_active())
+	return of(brush).hint_rows()
 
 
-## The kind tiles set what a press places and pick the tool again; Delete removes the picked light,
-## and the button follows the pick.
+## The kind tiles set what a press places, or with a light picked change THAT light's kind (one
+## history entry), and pick the tool again; Delete removes the picked light. The button, the tiles'
+## caption and the picked tile follow the pick; the open-sky caption follows the mood.
 func connect_pane(controller: AuthoringController, pane: Control) -> void:
 	var light_pane := pane as LightToolPane
 	if light_pane == null or controller.brush == null:
@@ -53,10 +54,20 @@ func connect_pane(controller: AuthoringController, pane: Control) -> void:
 	light_pane.select_kind(mode.kind)
 	light_pane.kind_selected.connect(
 		func(kind: String) -> void:
-			mode.kind = kind
+			var editor := controller.brush.editor
+			if mode.picked >= 0 and editor != null:
+				editor.lights.change_light(mode.picked, {"kind": kind})
+			else:
+				mode.kind = kind
 			controller.pick_tool(ID)
 	)
 	light_pane.delete_requested.connect(
 		func() -> void: mode.delete_picked(controller.brush.editor)
 	)
-	mode.picked_changed.connect(light_pane.show_picked)
+	mode.picked_changed.connect(
+		func(id: int) -> void:
+			var editor := controller.brush.editor
+			var r := editor.lights.record(id) if id >= 0 and editor != null else {}
+			light_pane.show_picked(id, String(r.get("kind", mode.kind)))
+	)
+	light_pane.follow_sky(LightPoolField.shared())

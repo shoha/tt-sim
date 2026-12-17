@@ -58,15 +58,24 @@ into the shared field under `doc:<id>` (`LightPoolField.set_lights`, which re-ra
 that changed) and rebuilds the marks; leaving the tree takes the `doc:` sources out, so a closed map
 leaves no pool. A mark stands on the floor's base inside a drawn room, else on the ground cast down.
 
-The marks are stand-ins, built in code with flat unshaded tones: a torch is a dark post with a flame
-(on a wall, a bracket out of the face, the flame at its end), a lamp a taller post with a glowing lantern
-under a dark cap, a hearth a ring of dark stones round three flame tongues, a shaft a faint pale column
-falling from above. A prop replaces `LightMarks.build`'s output and nothing else.
+The marks are stand-ins, built in code with flat unshaded tones, each about a metre tall or more so a
+player finds the source of every pool at the home zoom: a torch is a dark post with a big flame (on a
+wall, a plate on the face and a bracket out of it, the flame at its end), a lamp a table lantern on a
+crate (glowing glass in a dark frame, a peaked cap, a ring handle; no post), a hearth a low fire of
+three flame tongues over crossed logs in a ring of pale stones. Daylight has no source: in play it
+draws no mark, only its patch; in authoring (`LightView.authoring`, set by `LightEditor.create`) a
+small pale ring glyph marks its foot. A prop replaces `LightMarks.build`'s output and nothing else.
 
 ## The tool (`LightTool`, `LightBrush`, `LightToolPane`)
 
-The pane holds four picture tiles (Torch, Lamp, Hearth, Daylight: each its pool drawn on a dark
-floor) and Delete, enabled while a light is picked. What a press does is told by what lies under it:
+The rail glyph is a lantern (`assets/icons/ui/lantern.svg`). The pane holds the lead line, four
+picture tiles (Torch, Lamp, Hearth, Daylight: engine crops of each kind lit in the test dungeon under
+the dark mood, `assets/light_tiles/<kind>.png`, written by the render probe; a missing crop falls back
+to the pool drawn in code) under "Next light", or "This light" while a light is picked, when a tile
+changes that light's kind as one history entry; and "Delete light", a pebble that is the tan off pill
+while nothing is picked. Under an open-sky mood one caption under the tiles reads "Lights only show in
+enclosed places." (nothing an author can set makes a mood enclosed yet). What a press does is told by
+what lies under it:
 
 - a light's mark (within 22 px of its light on screen, or 0.6 m of its foot on the ground): a click
   picks it, a drag moves it;
@@ -75,21 +84,27 @@ floor) and Delete, enabled while a light is picked. What a press does is told by
 - empty ground or floor: place the chosen kind there; while the button is held the light follows the
   hand with its pool live, so the author sees it before letting go.
 
-Over a drawn room the pointer meets its floor, not the rock in front of it (`LightBrush.hit_surface`).
-A torch carried within 0.6 m of a room's wall face is set on the face (0.06 m off it, inside the field's
+One point: the pointer's point is the light's foot, the floor SEEN under the hand (`LightFloor`): the
+ray meets the walls' tops' plane first, and where rock stands there the seen surface is the rock's ink
+top, where no light stands; elsewhere it goes on down to the floor. Over rock or a wall the foot slides
+to the nearest floor point within 2 m (0.45 m in from the outline, clear of the wall); with none that
+near the cursor is a small dot, the hint row offers no placing and a press places nothing. The mark,
+the ring's centre and the pool all stand on the foot. The reach ring is the shared ring stroke, drawn
+only where the reach lands on floor or open ground and never under the hint row: faint at rest and on
+hover, the tint when picked or when the pointer is on its edge. A torch carried within 0.6 m of a room's wall face is set on the face (0.06 m off it, inside the field's
 0.3 m near reach, so its own wall does not cut its pool) and its mark turns to the wall. Hover or pick
 shows the light's reach as a ring on the ground. Escape or a right click during a hold drops it and
 writes nothing; Escape with a light picked lets it go; Delete or the pane's button removes the picked
 light; a right click never deletes.
 
 A hold writes nothing until its release: each step calls `LightView.preview`, which sets that one
-source in the field and moves its mark, so a step costs one source's raster at the next frame (measured
-in the windowed job: 10 to 40 ms for a 4000 to 6000 texel rect, GDScript), and the release is one edit,
-one history entry and one live op.
+source in the field and moves its mark. The field rasters once a frame, for the newest step only, and
+merges the overlapping rects a frame's steps dirty, so a texel is rastered once a frame. A texel skips
+the occluder cut's nine-bin loop where every bin agrees (`LightPoolField.spans_of`). The release is one
+edit, one history entry and one live op.
 
-The hint row names what a press does here, one or two words a chip: Click Place torch, Drag Move, Drag
-Resize, Del Remove, Esc Let go or Cancel, Release Place or Drop. Under an open-sky mood it adds one chip,
-"Open sky: Lights show under an enclosed mood".
+The hint row names what a press does here in key chips only: Click Place torch, Drag Move, Drag Resize,
+Del Delete, Esc Let go or Cancel, Release Place or Drop.
 
 ## Tests
 
@@ -100,5 +115,6 @@ the wall snap, the radius clamp and the hint rows.
 
 ## Files
 
-`utils/map/map_light_io.gd`, `scenes/states/authoring/light_editor.gd`, `light_brush.gd`,
+`utils/map/map_light_io.gd`, `utils/light/light_floor.gd`, `assets/light_tiles/`,
+`assets/icons/ui/lantern.svg`, `scenes/states/authoring/light_editor.gd`, `light_brush.gd`,
 `light_tool_pane.gd`, `tools/light_tool.gd`, `scenes/terrain/light_view.gd`, `light_marks.gd`.

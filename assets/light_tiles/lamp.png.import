@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://24b3o76dpq6k"
-path="res://.godot/imported/bulb.svg-c2271796702f771fbc8cbde9a54d2c1f.ctex"
+uid="uid://bgg2o1tgrl412"
+path="res://.godot/imported/lamp.png-496882356e0bf44478e0e722cd531ee8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ui/bulb.svg"
-dest_files=["res://.godot/imported/bulb.svg-c2271796702f771fbc8cbde9a54d2c1f.ctex"]
+source_file="res://assets/light_tiles/lamp.png"
+dest_files=["res://.godot/imported/lamp.png-496882356e0bf44478e0e722cd531ee8.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

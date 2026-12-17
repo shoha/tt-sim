@@ -27,6 +27,11 @@ var _owner: WeakRef = null
 static func create(editor: AuthoringEditor) -> LightEditor:
 	var lights := LightEditor.new()
 	lights._owner = weakref(editor)
+	# Map building: the map's LightView shows the marks an author needs (daylight's foot glyph).
+	var root := editor.map_root if is_instance_valid(editor.map_root) else null
+	var view := root.get_node_or_null(NodePath(LightView.NODE_NAME)) as LightView if root else null
+	if view != null:
+		view.authoring = true
 	return lights
 
 

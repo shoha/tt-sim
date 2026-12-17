@@ -34,6 +34,14 @@ const GROUND_TRIES := 120
 var doc: MapDocument = null
 ## The marks shown, by record id (NEW_ID's under -1).
 var marks: Dictionary = {}
+## True in map building (LightEditor.create sets it): daylight's foot glyph shows (LightMarks).
+var authoring := false:
+	set(value):
+		if value == authoring:
+			return
+		authoring = value
+		if is_inside_tree():
+			rebuild()
 
 var _shown: Array[Dictionary] = []
 var _pending := 0
@@ -114,8 +122,7 @@ func light_point(id: int) -> Vector3:
 	var mark: Node3D = marks.get(id)
 	if mark == null or not mark.is_inside_tree():
 		return Vector3.INF
-	var r: Dictionary = mark.get_meta(&"record")
-	return mark.global_transform * Vector3(0, maxf(float(r["height"]), 0.4), 0)
+	return mark.global_transform * Vector3(0, float(mark.get_meta(&"pick_y", 0.4)), 0)
 
 
 ## The world point of the ground under light `id`'s mark, or Vector3.INF.
@@ -160,9 +167,7 @@ func _mark(id: int, l: Dictionary) -> void:
 		var wall := nearest_wall(wall_runs(), l["at"])
 		if not wall.is_empty() and float(wall["face"]) <= WALL_FACE_M:
 			facing = wall["normal"]
-	var mark := LightMarks.build(
-		String(l["kind"]), float(l["height"]), l["color"], float(l["radius"]), facing
-	)
+	var mark := LightMarks.build(String(l["kind"]), float(l["height"]), facing, authoring)
 	mark.set_meta(&"record", l)
 	mark.set_meta(&"kind", String(l["kind"]))
 	add_child(mark)
@@ -175,16 +180,15 @@ func _stand_all() -> void:
 
 
 ## Stands `mark` on the ground or floor under its record's point: the floor's base inside a drawn
-## room, else the first terrain hit cast down. A miss (the collision not built yet) keeps the
-## record's map height 0 and is tried again on later frames.
+## room (the node frame is the map's, as the room view's floor), else the first terrain hit cast
+## down. A miss (the collision not built yet) keeps the record's map height 0 and is tried again on
+## later frames.
 func _stand(mark: Node3D) -> void:
 	var r: Dictionary = mark.get_meta(&"record")
 	var at: Vector2 = r["at"]
 	var plan := doc.rooms as RoomPlan if doc != null else null
-	if plan != null and plan.is_inside(at) and is_inside_tree():
-		var world := global_transform * Vector3(at.x, 0, at.y)
-		world.y = plan.base_y
-		mark.position = Vector3(at.x, (global_transform.affine_inverse() * world).y, at.y)
+	if plan != null and plan.is_inside(at):
+		mark.position = Vector3(at.x, plan.base_y, at.y)
 		return
 	mark.position = Vector3(at.x, mark.position.y, at.y)
 	if not is_inside_tree():

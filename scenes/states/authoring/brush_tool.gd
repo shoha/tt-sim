@@ -244,11 +244,10 @@ static func decide(
 					return Action.NONE
 				return Action.TURN_RIGHT if key.keycode == KEY_E else Action.TURN_LEFT
 			KEY_DELETE, KEY_BACKSPACE:
-				if picks and over_target and not held:
-					return Action.REMOVE
-				# A mode whose Delete removes what it holds selected, wherever the pointer is
-				# (BrushMode.deletes_selected: the Light tool's picked light).
-				if deletes_selected and selected and not held:
+				# Over its target; or, in a mode whose Delete removes what it holds selected
+				# (BrushMode.deletes_selected: the Light tool's picked light), wherever the
+				# pointer is.
+				if not held and ((picks and over_target) or (deletes_selected and selected)):
 					return Action.REMOVE
 			KEY_ESCAPE:
 				# While a stroke or placement is held, Escape cancels it like RMB; a mode
