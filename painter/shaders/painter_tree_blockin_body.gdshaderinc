@@ -1010,10 +1010,8 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 k = mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
 		if (light_pool_on > 0.0) {
-			vec4 lp = lp_read(v_wp, vec3(0.0, 1.0, 0.0));
 			vec3 a = max(ALBEDO, vec3(1e-3));
-			float under = 1.0 - smoothstep(-0.5, 0.5, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
-			k = lp_glow(lp, a, under) / a;
+			k = lp_crown(v_wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, a) / a;
 		}
 		DIFFUSE_LIGHT += k;
 	}

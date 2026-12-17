@@ -163,6 +163,8 @@ const float BUSH_LOBE = 0.34;
 const float BUSH_LOBE_MIN = 0.14;
 // How far a lobe's dome turns the form's normal at its edge (per lobe unit off its center).
 const float BUSH_TILT = 1.1;
+// The share of BUSH_TILT a bush keeps under the light pools.
+const float BUSH_POOL_TILT = 0.25;
 // How far round from the outline the lobes break it: |N.eye| under this between two lobes is not
 // drawn, so the outline is a run of round bumps rather than the GLB's polygon.
 const float BUSH_RIM = 0.4;
@@ -371,7 +373,11 @@ void selector_fragment(vec3 wp, vec3 wn, vec3 origin, float scale, float h, vec4
 		// A bush: its lobes' domes over the rounded form, each lobe a little its own color.
 		vec3 n0 = normalize(wp - bush_mid(origin, scale));
 		vec4 lobe = bush_lobe(wp, origin, scale, n0);
-		n = normalize(n0 + BUSH_TILT * lobe.xyz);
+		// Under the light pools the lobes turn the form a quarter as far (BUSH_POOL_TILT): the pool's
+		// steps cross every lobe dome's turn, and a lit bush read as leopard spots, not a lit cap, a
+		// middle body and a shaded underside.
+		float tilt = BUSH_TILT * (light_pool_on > 0.0 ? BUSH_POOL_TILT : 1.0);
+		n = normalize(n0 + tilt * lobe.xyz);
 		variant = mix(variant, lobe.w, 0.5);
 		mul = mix(0.9, 1.0, smoothstep(0.0, 0.3, h));
 		snow = frost > 0.0 ? snow_on(n, wp) : 0.0;
@@ -590,15 +596,18 @@ void light() {
 			mul = mix(mul, 1.0, frost_cover);
 		}
 		vec3 key_c = mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
-		// The light pools (light_pool.gdshaderinc): the room's palette by the value the key's steps
-		// gave (so a rock's planes and a bush's lobes keep their form). A rock's planes turn to the
-		// pool; a plant reads it where it stands.
+		// The light pools (light_pool.gdshaderinc). A rock's planes turn to the pool (lp_rock); a
+		// bush's lobes light as a crown's (lp_crown), lit toward the source and falling away from it;
+		// ground cover takes the room's palette by the value the key's steps gave.
 #ifdef SELECTOR_SOLID
-		vec4 lp = lp_read_turned(f_lpw, plane);
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_rock(f_lpw, plane, selector_pal(0.9, f_variant)) : key_c;
 #else
-		vec4 lp = lp_read(f_lpw, vec3(0.0, 1.0, 0.0));
+		if (light_pool_on > 0.0 && kind != 1 && kind != 3) {
+			DIFFUSE_LIGHT += lp_crown(f_lpw, f_n, selector_pal(0.9, f_variant)) * mul;
+		} else {
+			DIFFUSE_LIGHT += lp_paint(key_c, lp_read(f_lpw, vec3(0.0, 1.0, 0.0)), key_c);
+		}
 #endif
-		DIFFUSE_LIGHT += lp_paint(key_c, lp, key_c);
 	}
 }
 #endif
