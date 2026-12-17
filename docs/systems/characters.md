@@ -533,6 +533,7 @@ through / hole; the kirtle without its belt 0 / 5 / 0), and what a render of Hul
 | a patch sunk 2 cm into the skin | 0 / 5 / 0 | same | clean (push_out) |
 | Mirror, center not merged | 0 / 42 / 0 | 0 / 83 / 0 (variant remade, see below) | a tear from neck to waist, not draped; now two small holes |
 | centimeters, Y up, object scaled | 0 / 5 / 0 | same | clean |
+| belt joined in, that piece flipped | (added later) | 0 / 5 / 0 (`turn_pieces`, below) | belt drawn facing out, in the kirtle's color |
 
 QA's areas missed the worst of them: the seams' cracks and the mirror's tear are open edges, not
 pokes, show-through or enclosed holes. The intake (`authoring.load_file`) now welds vertices within
@@ -548,6 +549,15 @@ a piece is a shell when 60% of its area is. Of each such pair the face farther f
 kept; the rim and faces with no partner go. The kirtle so made went from 10044 triangles to 4791
 (the kirtle's own: 4789) in 0.3 s; no other garment, variant or shipped, is a shell. The store
 garments do not pass through it: the boots' lining is meant to be seen inside the cuff.
+
+A piece flipped on its own: `garment_convert.turn_pieces`, also for modeled garments only, gives each
+connected piece of a garment of several its own vote on which way it faces (face_out votes once for
+the whole garment). The kirtle with its belt joined into its object and the belt alone flipped voted
++0.86 as a whole, the belt -0.97; the belt is now turned out and the garment converts as the kirtle
+with its belt (QA 0 / 5 / 0, the belt seen at the waist, drawn in the kirtle's color since one object
+is one garment). A piece facing the skin that lies under another piece of the garment, nearer the
+skin (most of its faces within 2 cm of one farther out), is taken for a lining and left. No shipped
+modeled garment has more than one piece.
 
 The QA now measures cracks too (`driver_slice_qa.gd`, `crack`, cm of open edge, budget 50 per
 figure and pose), so a garment that cracks can no longer pass the build. A crack is an open edge
@@ -695,3 +705,4 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   variants of the kirtle: split seams and flipped faces now convert as the clean garment).
 - 2026-12-17: QA measures cracks (open edges across a gap from another open edge), budget 50 cm.
 - 2026-12-17: a modeled garment given thickness (Solidify applied) is cut to its outer sheet.
+- 2026-12-17: each piece of a modeled garment faces out on its own vote (a flipped piece joined in).

@@ -124,6 +124,9 @@ def convert(P, F, layer, opts, base, fams, poses):
     P, F, k = garment_convert.one_sheet(P, F, base.V, base.F)
     if k:
         print(f'  thickness applied: {k} two-sheet piece(s) cut to the outer sheet, {n} -> {len(F)} triangles')
+    F, k = garment_convert.turn_pieces(P, F, base.V, base.F)
+    if k:
+        print(f'  {k} piece(s) modeled facing the skin turned out')
     return garment_convert.convert_garment(P, F, layer, base, fams, poses=poses)
 
 
