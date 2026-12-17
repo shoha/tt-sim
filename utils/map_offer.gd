@@ -19,7 +19,7 @@ extends RefCounted
 ## | Fire                       | hidden     | fire does not yet burn on room floors             |
 ## | Build: Buildings, Villages | hidden     | a dungeon has no open ground to build on          |
 ## | Biome, Sculpt              | greyed     | each says why in one line (REASONS)               |
-## | Place, Paint, Build (Walls, Rooms), Light | offered | ENCLOSED_SUMMARIES words Build |
+## | Place, Paint, Build (Walls, Rooms), Light | offered | ENCLOSED_SUMMARIES words Build, Place |
 ## | Play: Sky, Weather, time   | hidden     | no sky over the rock; its weather is calm         |
 ##
 ## A hidden tool has no rail item or tab, its key does nothing, and neither the keys line nor F1
@@ -45,6 +45,7 @@ const ENCLOSED_GREYED := {
 ## leaves out (the rail tooltip and the F1 row read it through ToolDescriptor.summary_on).
 const ENCLOSED_SUMMARIES := {
 	&"build": "Walls and rooms.",
+	&"place": "Set stones and rubble on a room's floor.",
 }
 ## Play's Visuals sections an enclosed map leaves out (its time pebble goes with them,
 ## LevelEnvironmentManager.has_clock).
