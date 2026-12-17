@@ -660,8 +660,9 @@ just behind it without crossing it. Skin is left out of `cross`: where it meets 
 or collar it crosses the cloth's rim, and poke and through already judge it. Every outfit reading
 over 10 showed its crossing in close-ups: the capes' collars at the shoulder tips (the kirtle's
 shoulder up through them, at rest too), the viking's pants out in front of the tunic's hem and
-the habit's shoes through its hem (Toy crouching, 63 and 41). `cross` has no budget yet: one
-would refuse those shipped outfits until they are fixed. QA's time rose from 133 s to 281 s.
+the habit's shoes through its hem (Toy crouching, 63 and 41). QA's time rose from 133 s to
+281 s. Once the collars and hems below were fixed, `cross` got a budget of 40 cm2 a figure pose
+(the worst left is 34, the viking crouching on Toy and Stout).
 
 The capes' collars are fixed (`make_cloak.py` `CAP_X`): above the shoulder line the shoulder caps
 out to 28 cm from the middle shape the collar rows, where the arms (past 20 cm, `ARM_X`) were left

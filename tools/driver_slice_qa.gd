@@ -44,11 +44,11 @@ extends SceneTree
 ## quarter over.
 ## crack, cm: the store robe's 39 (Willow, its panels, seen whole from four sides) a quarter over;
 ## the kirtle's split-seam variant read 324-750 a figure, its mirror variant up to 180.
-## cross has none yet (2026-12-17): every outfit reading over 10 cm2 showed it in renders (the
-## viking's pants through the tunic's hem crouching, 63; the habit's shoes through its hem, 41; the
-## capes' collars where the kirtle's shoulders rise through, 18), so a budget would refuse shipped
-## outfits until those are fixed. The kirtle, the robe and the authored outfit read 5-10.
-const BUDGET := {"poke": 60, "through": 170, "hole": 40, "crack": 50}
+## cross, cm2: every outfit reading over 10 showed it in renders (2026-12-17: the viking's pants
+## through the tunic's hem crouching, 63; the habit's shoes through its hem, 41; the capes' collars,
+## 18). After the collar and hem fixes the worst is 34 (the viking crouching, Toy and Stout), the
+## clean kirtle, robe and authored outfit 5-17; 40 refuses what the hem fix removed.
+const BUDGET := {"poke": 60, "through": 170, "hole": 40, "crack": 50, "cross": 40}
 
 ## Square centimeters in a square meter: the defects are measured as area (see the header).
 const CM2 := 10000.0
