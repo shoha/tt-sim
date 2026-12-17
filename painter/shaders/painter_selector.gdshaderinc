@@ -163,6 +163,8 @@ const float BUSH_LOBE = 0.34;
 const float BUSH_LOBE_MIN = 0.14;
 // How far a lobe's dome turns the form's normal at its edge (per lobe unit off its center).
 const float BUSH_TILT = 1.1;
+// The share of BUSH_TILT a bush keeps under the light pools.
+const float BUSH_POOL_TILT = 0.25;
 // How far round from the outline the lobes break it: |N.eye| under this between two lobes is not
 // drawn, so the outline is a run of round bumps rather than the GLB's polygon.
 const float BUSH_RIM = 0.4;
@@ -371,7 +373,11 @@ void selector_fragment(vec3 wp, vec3 wn, vec3 origin, float scale, float h, vec4
 		// A bush: its lobes' domes over the rounded form, each lobe a little its own color.
 		vec3 n0 = normalize(wp - bush_mid(origin, scale));
 		vec4 lobe = bush_lobe(wp, origin, scale, n0);
-		n = normalize(n0 + BUSH_TILT * lobe.xyz);
+		// Under the light pools the lobes turn the form a quarter as far (BUSH_POOL_TILT): the pool's
+		// steps cross every lobe dome's turn, and a lit bush read as leopard spots, not a lit cap, a
+		// middle body and a shaded underside.
+		float tilt = BUSH_TILT * (light_pool_on > 0.0 ? BUSH_POOL_TILT : 1.0);
+		n = normalize(n0 + tilt * lobe.xyz);
 		variant = mix(variant, lobe.w, 0.5);
 		mul = mix(0.9, 1.0, smoothstep(0.0, 0.3, h));
 		snow = frost > 0.0 ? snow_on(n, wp) : 0.0;

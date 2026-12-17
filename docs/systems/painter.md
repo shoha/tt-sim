@@ -360,10 +360,11 @@ the shade and middle steps keep, so a honey tavern floor and a blue dungeon floo
 the stand-in room under the approved picture's sources the floor reads unlit #131347, middle
 #512e4d, hearth lit #b2632d (the picture: #141546, #512f50, #ac5f2f). The field is read by hand,
 four texels eased by a smoothstep, so outlines curve at every zoom. A side face reads the field a
-meter in front of itself; a rock's plane and a token's face are also scaled by how they turn to
-the pool's source (the field's gradient points at it), so a rock shows planes and a token a warm
-side and an indigo far side, while a wall's face beside a torch on that wall is not (it looks away
-along the gradient). A rock's value is its plane's (`lp_rock`: a lighter top over darker sides), so
+meter in front of itself; a rock's plane is also scaled by how it turns to the pool's source (the
+field's gradient points at it; a plane turned away keeps 0.4 of the strength, and a plane facing up
+also reads a meter toward the source and takes the stronger), so a rock shows planes and never a
+dark hole, while a wall's face beside a torch on that wall is not (it looks away along the
+gradient). A rock's value is its plane's (`lp_rock`: a lighter top over darker sides), so
 outside every pool it still has a top and does not read as a hole. Walls and props take their value
 from the key's steps without the key's cast shadow, a wall twice the floor's, so the room's walls
 read against its floor. A structure's face (`lp_wall`) also multiplies the paint by its texture's
@@ -372,10 +373,12 @@ the pool as an arch (`lp_wall_read`): its foot reads the field 0.3 m in front of
 the floor beside it reads it, and higher up the read moves along the wall away from the source
 (0.7 m times the square of the height) and loses 0.1 of strength a meter, so each band closes
 toward the top as a torch's light on a wall does. A read that does not change with height draws
-every band's end as a vertical line. The height is the part's height above its foot:
+every band's end as a vertical line. Which way is away comes from the field's slope along the wall
+over 1.5 m either way, wider than the warp's lobes: over 0.5 m the slope changed sign in a lobe at a
+band's far end and the band rose there as pointed teeth. The height is the part's height above its foot:
 `PainterBuildings` sets each wall layer part's foot as an instance uniform (`lp_foot_y`), since
 their vertex colours carry no height; a structure's comes from its vertex colour. Its steps are
-1.5 times as soft as the floor's. Readers: the ground (with broad brush
+as soft as the floor's, so the arch shows the floor's nested steps. Readers: the ground (with broad brush
 masses of value, so a bright meadow's middle band is not one flat sheet), both structure shaders,
 the yard and yard ground, props, rocks (`painter_selector`, `lp_rock`), grass marks (each tuft's
 tone steps its value), and bushes and the tree block-in and strokes (`lp_crown`: the palette's
@@ -383,16 +386,23 @@ steps at the pool strength scaled by how the leaves turn to the source, taken up
 gradient and 1.5 m up, so the side toward a lantern is orange and gold and the far side falls
 through the middle to indigo; the leaves' value moves the paint only a little, since by a leaf
 green's value a crown sat in the shade step as muddy taupe; a lighter top over a darker underside,
-so a canopy outside every pool still has a form; steps 2.8 times as soft as the floor's, so a
-canopy shows masses, not rings; under pools a crown's albedo carries only its value, since
+so a canopy outside every pool still has a form; steps 2.8 times as soft as the floor's, and the
+turn taken over a wide span of the leaves' angle (a bush's lobes also turn its form a quarter as far
+as in the key), so a canopy shows a lit cap, a middle body and a shaded underside, not rings or
+spots; under pools a crown's albedo carries only its value, since
 light() divides the room's colour by it and a leaf green with no red would read teal), water
-(opaque dark glass past its first 3 cm: the room's step at the floor's edges at 0.45 of the
-floor's value, so in every band it is a clear step below the floor beside it; a thin rim line in
-the pool-tinted middle, lit toward a source; sparse small glints of the core; its foam and own
-glints take no part, since in the water's palette they drew a teal ring) and TokenToon (a pool is a
-light of the pool's colour by the token's bands; the shade band adds the room's indigo and the lit
-and middle bands the palette's lit step past the albedo's hue, so a teal body has a warm side; the
-view rim, the body's own colour, keeps a quarter of its strength). Under Painted and an enclosed mood the fire's clusters are pools of
+(opaque dark glass past its first 5 cm: the room's step at the floor's edges at 0.45 of the
+floor's value, so in every band it is a clear step below the floor beside it; a soft rim in the
+pool-tinted middle, lit toward a source; one or two broad soft streaks of the light running along
+the view (`lp_sheen`, a painted mirror: a torch beside a pond puts its true reflection off the
+glass); sparse small glints of the core; its foam and own glints take no part, since in the water's
+palette they drew a teal ring) and TokenToon. A token is not repainted: light multiplies its
+albedo, so it keeps its own hue (a red flower stays red, green leaves green). Outside every pool it
+takes a dim key (0.3, a little indigo, lighter on top); in a pool a face turned toward the source
+(the field's gradient, 37 degrees up) crosses one soft terminator into a lit step (1.15, warmed a
+little toward the pool's colour) with a thin warm rim on its silhouette, and a face turned away
+sinks toward the room's indigo; the palette's steps painted over the albedo would recolour a
+token's identity colours and leave its form unlit. Under Painted and an enclosed mood the fire's clusters are pools of
 kind `fire` and their omni lights stay hidden; under an open-sky mood the omni lights burn as in
 Classic and no pool is laid (`FireLights.pools_wanted`). The fire's ember glow on the ground stays
 its own either way.

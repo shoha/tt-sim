@@ -1968,6 +1968,12 @@ void light() {
 			vec3 b = lp_bands(lp.a);
 			wc = mix(lp_lin(light_pool_shade.rgb), lp_lin(lp_mid_of(lp.rgb)), b.x);
 			wc = mix(wc, lp_lin(lp_lit_of(lp.rgb)), b.y) * LP_WATER_VALUE;
+			// The mirror holds the nearest light (lp_sheen): a broad soft shape in its colour, its
+			// lit step at the source's end falling to the violet-rose middle toward the viewer.
+			vec2 view = normalize(-INV_VIEW_MATRIX[2].xz + vec2(1e-5));
+			float sheen = lp_sheen(world_pos.xz, lp.a, view);
+			vec3 sheen_c = mix(lp_lin(lp_mid_of(lp.rgb)), lp_lin(lp_lit_of(lp.rgb)), smoothstep(0.25, 0.6, lp.a));
+			wc = mix(wc, sheen_c * 0.8, sheen);
 			wc = mix(wc, lp_lin(lp_core_of(lp.rgb)), lp_glints(world_pos.xz, lp.a, TIME));
 		}
 		DIFFUSE_LIGHT += wc;

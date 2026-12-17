@@ -73,20 +73,38 @@ uniform float rim_power : hint_range(0.5, 8.0) = 3.0;
 uniform float rim_strength : hint_range(0.0, 1.5) = 0.24;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-// The light a pool stands for, as a scale of its colour (linear, largest channel 1).
-const float POOL_ENERGY = 1.25;
-// The light a token's shade band takes under the pools (sRGB): the room's indigo, lighter than the
-// floor's shade so a token's dark side still reads against it.
-const vec3 POOL_SHADE = vec3(0.42, 0.42, 0.78);
-// Under the pools, how much of POOL_SHADE the shade band keeps on the albedo, and how much of the
-// room's shade colour it adds regardless of the albedo.
-const float POOL_SHADE_KEEP = 0.6;
-const float POOL_SHADE_OWN = 0.6;
-// Under the pools, how much of the palette's lit step (in the pool's colour) the lit band adds
-// regardless of the albedo, and the middle band 0.7 of it: lit by the albedo alone a teal body
-// under an orange pool stayed teal. And the share of the view rim the token keeps (the rim is the
-// body's own colour, which kept the body teal).
-const float POOL_WARM = 0.6;
+// Under the pools a token keeps its own hue and most of its value: the pool adds form, not paint
+// (light()). Light multiplies the albedo, so every term below is a near-white light: a red flower
+// stays red and green leaves stay green. The palette's steps painted over the albedo would turn a
+// red flower coral and green leaves ochre and leave a teal body unlit.
+// The dim key outside every pool (light energy), and how far it takes the room's indigo.
+const float POOL_DIM = 0.3;
+const float POOL_DIM_COOL = 0.3;
+// The dim key's value on a face turned down and one turned up: a form in the dark.
+const vec2 POOL_DIM_UP = vec2(0.8, 1.15);
+// The side toward a source: its light energy and how far it takes the pool's colour.
+const float POOL_LIT = 1.15;
+const float POOL_LIT_WARM = 0.3;
+// The side away from a source: the dim key times this, cooled this far toward the indigo, plus this
+// much of the room's shade colour past the albedo, so the far side sinks toward the room's dark.
+const float POOL_FAR = 1.0;
+const float POOL_FAR_COOL = 0.55;
+const float POOL_FAR_SINK = 0.5;
+// The source's direction as a token takes it: toward the source along the map, and this far up
+// (about 37 degrees). A pool reads as light falling from above; at the flame's own height (1.35 m)
+// a flower's top faced across the light and the body seen from the camera, with the torch behind
+// it, was all far side.
+const float POOL_SRC_UP = 0.75;
+// The terminator: where a face's turn to the source (cosine) crosses from the far side to the lit
+// one, a single soft step so a round body shows one clear edge. And the pool strength over which
+// the lit side comes in (the pool's dark edge lights nothing).
+const vec2 POOL_TERM = vec2(-0.4, -0.1);
+const vec2 POOL_REACH = vec2(0.1, 0.4);
+// A thin warm rim on the silhouette's side toward the source: its power on the view angle and its
+// strength in the palette's lit step.
+const float POOL_RIM_POWER = 3.0;
+const float POOL_RIM = 1.2;
+// The share of the view rim (fragment) the token keeps under pools.
 const float POOL_RIM_KEEP = 0.25;
 
 varying vec4 v_color;
@@ -139,42 +157,49 @@ void fragment() {
 }
 
 void light() {
-	float t = clamp((dot(NORMAL, LIGHT) + wrap) / (1.0 + wrap), 0.0, 1.0) * ATTENUATION;
-	vec3 light_energy = LIGHT_COLOR / PI;
-	vec3 shade_energy = light_energy;
 	if (LIGHT_IS_DIRECTIONAL && light_pool_on > 0.0) {
-		// Under the light pools (light_pool.gdshaderinc) the key gives nothing: each face is lit by
-		// the pool in front of it, scaled by how it turns to its source (lp_read_turned), in the pool's
-		// colour: the side toward a torch is warm, the far side falls to the room's indigo shade
-		// (POOL_SHADE), as it does outside every pool.
-		vec4 lp = lp_read_turned(f_lpw, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		t = lp.a;
-		light_energy = lp_lin(lp.a > 0.0 ? lp.rgb : vec3(1.0)) * POOL_ENERGY;
-		shade_energy = lp_lin(POOL_SHADE) * POOL_SHADE_KEEP;
-		// The shade band also takes the room's indigo itself, past the albedo's hue, so a teal body's
-		// far side sinks to indigo instead of staying teal.
-		float shade_w = 1.0 - smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
-		SPECULAR_LIGHT += lp_lin(light_pool_shade.rgb) * POOL_SHADE_OWN * shade_w;
-		// The lit band (and half the middle) takes the palette's lit step in the pool's colour past
-		// the albedo, so the side toward a source reads warm.
-		float lit_w = smoothstep(band_edges.y - band_soft, band_edges.y + band_soft, t);
-		float mid_w = (1.0 - shade_w) * (1.0 - lit_w);
-		SPECULAR_LIGHT += lp_lin(lp_lit_of(lp.rgb)) * POOL_WARM * (lit_w + 0.7 * mid_w) * step(0.002, lp.a);
-	}
-	float b1 = smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
-	float b2 = smoothstep(band_edges.y - band_soft, band_edges.y + band_soft, t);
-	float w_shade = 1.0 - b1;
-	float w_mid = b1 * (1.0 - b2);
-	DIFFUSE_LIGHT += shade_energy * shade_gain * w_shade + light_energy * (mid_gain * w_mid + lit_gain * b2);
+		// Under the light pools (light_pool.gdshaderinc) the key gives nothing, and the pool where
+		// the token stands lights it by form. Every face takes the dim key (POOL_DIM, a little indigo,
+		// lighter on top); a face turned toward the nearest source (lp_to_source, against the world
+		// normal) crosses one soft terminator into the lit step, the token's own colour lifted and
+		// warmed a little, with a thin warm rim on its silhouette; a face turned away sinks toward
+		// the room's indigo. The side is chosen per fragment, so a round body shows its terminator.
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec4 lp = lp_read(f_lpw, vec3(0.0, 1.0, 0.0));
+		vec3 pool = lp_lin(lp.a > 0.0 ? lp.rgb : vec3(1.0));
+		vec3 indigo = lp_lin(light_pool_shade.rgb);
+		vec3 cool = indigo / max(indigo.b, max(indigo.r, max(indigo.g, 1e-4)));
+		float up = smoothstep(-0.3, 0.8, wn.y);
+		vec3 dim = POOL_DIM * mix(POOL_DIM_UP.x, POOL_DIM_UP.y, up) * mix(vec3(1.0), cool, POOL_DIM_COOL);
+		float reach = smoothstep(POOL_REACH.x, POOL_REACH.y, lp.a);
+		vec2 dir = lp_source_dir(f_lpw.xz);
+		float facing = dot(wn, normalize(vec3(dir.x, POOL_SRC_UP, dir.y)));
+		float toward = smoothstep(POOL_TERM.x, POOL_TERM.y, facing);
+		vec3 lit_e = POOL_LIT * mix(vec3(1.0), pool, POOL_LIT_WARM);
+		vec3 far_e = dim * POOL_FAR * mix(vec3(1.0), cool, POOL_FAR_COOL);
+		DIFFUSE_LIGHT += mix(mix(dim, far_e, reach), lit_e, toward * reach);
+		SPECULAR_LIGHT += indigo * POOL_FAR_SINK * (1.0 - toward) * reach;
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), POOL_RIM_POWER);
+		SPECULAR_LIGHT += lp_lin(lp_lit_of(lp.rgb)) * POOL_RIM * rim * smoothstep(0.0, 0.4, facing) * reach;
+	} else {
+		// The three soft bands of a key light (see the header).
+		float t = clamp((dot(NORMAL, LIGHT) + wrap) / (1.0 + wrap), 0.0, 1.0) * ATTENUATION;
+		vec3 light_energy = LIGHT_COLOR / PI;
+		float b1 = smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
+		float b2 = smoothstep(band_edges.y - band_soft, band_edges.y + band_soft, t);
+		float w_shade = 1.0 - b1;
+		float w_mid = b1 * (1.0 - b2);
+		DIFFUSE_LIGHT += light_energy * (shade_gain * w_shade + mid_gain * w_mid + lit_gain * b2);
 
-	// The shade tint from the albedo under this fragment: violet for warm, indigo for cool, as
-	// strong as the albedo is saturated (a floor keeps a near-white one from going gray).
-	vec3 a = ALBEDO;
-	float mx = max(a.r, max(a.g, a.b));
-	float sat = (mx - min(a.r, min(a.g, a.b))) / max(mx, 1e-3);
-	float warm = clamp((a.r - a.b) / max(mx, 0.05), -1.0, 1.0);
-	vec3 hue = mix(cool_shade, warm_shade, smoothstep(-0.25, 0.35, warm));
-	float lum = dot(a, LUMA);
-	vec3 tint = hue * lum * tint_strength * mix(0.25, 1.0, sat);
-	SPECULAR_LIGHT += light_energy * tint * (w_shade + mid_tint * w_mid);
+		// The shade tint from the albedo under this fragment: violet for warm, indigo for cool, as
+		// strong as the albedo is saturated (a floor keeps a near-white one from going gray).
+		vec3 a = ALBEDO;
+		float mx = max(a.r, max(a.g, a.b));
+		float sat = (mx - min(a.r, min(a.g, a.b))) / max(mx, 1e-3);
+		float warm = clamp((a.r - a.b) / max(mx, 0.05), -1.0, 1.0);
+		vec3 hue = mix(cool_shade, warm_shade, smoothstep(-0.25, 0.35, warm));
+		float lum = dot(a, LUMA);
+		vec3 tint = hue * lum * tint_strength * mix(0.25, 1.0, sat);
+		SPECULAR_LIGHT += light_energy * tint * (w_shade + mid_tint * w_mid);
+	}
 }
