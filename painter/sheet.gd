@@ -184,7 +184,9 @@ const DEFAULT_ROLES: Array[String] = [
 ## life in the air (PainterLife.life_amounts): the share of the sunlit motes that show
 ## (mote-amount, 0 to 1), the mist on the water while the sun stands east of noon (mist-amount)
 ## and after it (dusk-mist-amount). The share of a surface's own hue the light pools' shade and
-## middle steps keep (pool-own-hue, 0 to 1).
+## middle steps keep (pool-own-hue, 0 to 1). Under the pools, how dark a token's soft contact shadow
+## under its feet is (pool-token-contact, 0 for none) and its shadow cast away from the nearest
+## source (pool-token-cast, 0 for none); PoolTokenShadows.
 const DEFAULT_NUMBERS: Array[String] = [
 	"valley-air-amount",
 	"far-air-amount",
@@ -338,6 +340,8 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"key-el",
 	"key-az",
 	"pool-own-hue",
+	"pool-token-contact",
+	"pool-token-cast",
 ]
 ## Below this OKLCH chroma a color's hue is meaningless: a blend takes the other end's hue.
 const GRAY_CHROMA := 0.02

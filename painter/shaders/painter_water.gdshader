@@ -1872,15 +1872,23 @@ if (fieldv && (shade_opt & 4) != 0) {
 	ALBEDO = vec3(1.0 - emit_k);
 	EMISSION = emit_col * emit_k;
 	if (light_pool_on > 0.0) {
-		// Under the light pools (light_pool.gdshaderinc) water is a dark glass, opaque past its first
-		// centimeters (the wash's own alpha let the floor show through, and the pond read as floor),
-		// edged by a thin soft rim line in the room's middle, lit toward a source. The foam and the
-		// water's own glints take no part: in the water's palette they drew a teal ring.
+		// Under the light pools (light_pool.gdshaderinc) water is a dark mirror, opaque past its first
+		// centimeters (the wash's own alpha let the floor show through, and the pond read as floor).
+		// Its shore is a thin line, dim on the side away from the light and a soft bright highlight
+		// on the side toward it; inside the glass it holds one broad soft reflection of the nearest
+		// source drawn out toward the viewer (lp_mirror), kept off the shore by the water's depth.
+		// The foam and the water's own glints take no part: in the water's palette they drew a teal
+		// ring.
 		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
 		float rim = smoothstep(LP_WATER_RIM.x, LP_WATER_RIM.y, column) * (1.0 - smoothstep(LP_WATER_RIM.z, LP_WATER_RIM.w, column));
 		rim *= arr_a * fl_show;
-		ALBEDO = vec3(1.0 - rim);
-		EMISSION = lp_lin(lp_mid_of(lp.rgb)) * mix(0.35, 1.0, lp_bands(lp.a).y) * rim;
+		float lit_side = smoothstep(0.15, 0.55, lp.a);
+		vec3 shore = mix(lp_lin(lp_mid_of(lp.rgb)) * 0.55, lp_lin(lp_lit_of(lp.rgb)) * 0.85, lit_side);
+		vec2 view_xz = normalize(-INV_VIEW_MATRIX[2].xz + vec2(1e-5));
+		vec4 mirror = lp_mirror(world_pos.xz, view_xz, TIME);
+		mirror.a *= smoothstep(LP_MIRROR_INSET.x, LP_MIRROR_INSET.y, column) * arr_a * fl_show;
+		ALBEDO = vec3((1.0 - rim) * (1.0 - mirror.a));
+		EMISSION = shore * rim + mirror.rgb * mirror.a * (1.0 - rim);
 		a = max(a, smoothstep(0.0, LP_WATER_RIM.y, column) * arr_a * fl_show);
 	}
 	ROUGHNESS = 1.0;
@@ -1958,23 +1966,11 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
 		vec3 wc = mix(f_lit, f_shd, cast);
-		// Under the light pools (light_pool.gdshaderinc) water is still, dark glass: the room's step
-		// at the pool's strength, with the floor's edges, at LP_WATER_VALUE of the floor's value, so
-		// in every band it is a clear step below the floor beside it (deep indigo in shade, a deep
-		// warm tone in a pool), with small crisp glints of the palette's core toward a source. The
-		// water's own colour, and its cast shadow, take no part.
+		// Under the light pools (light_pool.gdshaderinc) the water's body is a dark mirror
+		// (lp_water_body), below the floor in every band and without its steps; its reflection and
+		// shore are emission (fragment). The water's own colour, and its cast shadow, take no part.
 		if (light_pool_on > 0.0) {
-			vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
-			vec3 b = lp_bands(lp.a);
-			wc = mix(lp_lin(light_pool_shade.rgb), lp_lin(lp_mid_of(lp.rgb)), b.x);
-			wc = mix(wc, lp_lin(lp_lit_of(lp.rgb)), b.y) * LP_WATER_VALUE;
-			// The mirror holds the nearest light (lp_sheen): a broad soft shape in its colour, its
-			// lit step at the source's end falling to the violet-rose middle toward the viewer.
-			vec2 view = normalize(-INV_VIEW_MATRIX[2].xz + vec2(1e-5));
-			float sheen = lp_sheen(world_pos.xz, lp.a, view);
-			vec3 sheen_c = mix(lp_lin(lp_mid_of(lp.rgb)), lp_lin(lp_lit_of(lp.rgb)), smoothstep(0.25, 0.6, lp.a));
-			wc = mix(wc, sheen_c * 0.8, sheen);
-			wc = mix(wc, lp_lin(lp_core_of(lp.rgb)), lp_glints(world_pos.xz, lp.a, TIME));
+			wc = lp_water_body(lp_read(world_pos, vec3(0.0, 1.0, 0.0)));
 		}
 		DIFFUSE_LIGHT += wc;
 	}

@@ -105,6 +105,8 @@ const SOIL := "occ-soil"
 const COOL := "occ-cool"
 const SHADE := "occ-shade"
 const BASE := "base-dark"
+const TOKEN_CONTACT := "pool-token-contact"
+const TOKEN_CAST := "pool-token-cast"
 
 ## Whether every scatter body is a site (PainterSites.site_radius: a dab from its own foot, nothing
 ## in the field). Set by rebuild(): true on an authored terrain, false on a GLB map.
@@ -120,6 +122,8 @@ var _size := Vector2i.ZERO
 var _tex: ImageTexture = null
 var _queued := false
 var _tokens := PackedVector4Array()
+## The tokens' cast shadows under the pools (PoolTokenShadows), in _tokens' order.
+var _casts := PackedVector4Array()
 var _token_bounds: Dictionary = {}
 var _watching := false
 var _numbers: Dictionary = {}
@@ -159,6 +163,7 @@ func release() -> void:
 	_map = null
 	_tex = null
 	_tokens = PackedVector4Array()
+	_casts = PackedVector4Array()
 	_token_bounds.clear()
 	_bodies.clear()
 	_soups.clear()
@@ -214,7 +219,7 @@ func queue() -> void:
 ## Sets the look's tones from the sheet (the mood's numbers at the sun's height).
 func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	_numbers.clear()
-	for key: String in [POOL, CORE, DARK, SOIL, COOL, SHADE, BASE]:
+	for key: String in [POOL, CORE, DARK, SOIL, COOL, SHADE, BASE, TOKEN_CONTACT, TOKEN_CAST]:
 		_numbers[key] = PainterSheet.number(sheet, mood, key, elevation)
 	_apply()
 
@@ -241,6 +246,9 @@ func _apply() -> void:
 		material.set_shader_parameter(&"occ_tint", tint)
 		var ring := Vector2(float(_numbers[CORE]), float(_numbers[POOL])) * tk
 		material.set_shader_parameter(&"tok_k", ring)
+		material.set_shader_parameter(
+			&"tok_pool", Vector2(_numbers[TOKEN_CONTACT], _numbers[TOKEN_CAST])
+		)
 	var yard := _yard_material()
 	if yard != null:
 		yard.set_shader_parameter(&"occ_k", k)
@@ -259,6 +267,7 @@ func _clear_ground() -> void:
 		material.set_shader_parameter(&"occ_present", false)
 		material.set_shader_parameter(&"tok_n", 0)
 		material.set_shader_parameter(&"tok", zero)
+		material.set_shader_parameter(&"tok_cast", zero)
 	var yard := _yard_material()
 	if yard != null:
 		yard.set_shader_parameter(&"occ_present", false)
@@ -944,13 +953,18 @@ func _on_frame() -> void:
 		now.append(Vector4(at.x, at.z, float(info["radius"]) * 0.7, feet.y))
 		if now.size() >= MAX_TOKENS:
 			break
-	if now == _tokens:
+	var casts := PoolTokenShadows.casts(now, LightPoolField.shared())
+	if now == _tokens and casts == _casts:
 		return
 	_tokens = now
+	_casts = casts
 	var padded := now.duplicate()
 	padded.resize(MAX_TOKENS)
+	var cast_padded := casts.duplicate()
+	cast_padded.resize(MAX_TOKENS)
 	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"tok", padded)
+		material.set_shader_parameter(&"tok_cast", cast_padded)
 		material.set_shader_parameter(&"tok_n", now.size())
 
 

@@ -499,6 +499,10 @@ varying float v_loss;
 uniform vec4 tok[32];
 uniform int tok_n = 0;
 uniform vec2 tok_k = vec2(0.0);
+// Under the light pools (PoolTokenShadows): each token's cast shadow (xy its reach in map XZ meters,
+// w its strength), and how dark its contact shadow (x) and its cast shadow (y) are.
+uniform vec4 tok_cast[32];
+uniform vec2 tok_pool = vec2(0.0);
 // The sun (tt-sim's foliage_sun global: the direction toward it and its weight): the seam at a foot
 // leans to the side the shadow falls (card painter-tree-ground).
 global uniform vec4 foliage_sun;
@@ -1980,12 +1984,32 @@ void light() {
 			// own value, and its contact is a step deeper and a little cooler at every foot, most in
 			// the room's shade.
 			vec4 lp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
-			// Broad brush masses of value on top: a bright ground (a meadow's grass) sits in the value
-			// scale's ceiling, and its middle band read as one flat sheet.
-			col = lp_room(lp, f_lit) * mix(0.86, 1.12, lp_wander(v_xz * 2.3 + vec2(3.0, 11.0)));
+			col = lp_room(lp, f_lit);
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);
+			// A token's two shadows in the room's shade (PoolTokenShadows): a soft disc under its feet
+			// and a soft tongue away from the nearest source, widest at the feet and fading at its tip.
+			if (tok_n > 0 && (tok_pool.x > 0.0 || tok_pool.y > 0.0)) {
+				float dark = 0.0;
+				for (int i = 0; i < tok_n; i++) {
+					vec4 t = tok[i];
+					float on_foot = 1.0 - smoothstep(0.35, 0.9, abs(v_wy - t.w));
+					vec2 rel = v_xz - t.xy;
+					float r = max(t.z, 0.05);
+					dark = max(dark, (1.0 - smoothstep(0.8, 1.7, length(rel) / r)) * on_foot * tok_pool.x);
+					vec4 c = tok_cast[i];
+					float len = length(c.xy);
+					if (c.w > 0.0 && len > 0.01) {
+						vec2 dir = c.xy / len;
+						float u = dot(rel, dir) / len;
+						float across = abs(dot(rel, vec2(-dir.y, dir.x))) / (r * mix(1.15, 0.6, clamp(u, 0.0, 1.0)));
+						float tongue = (1.0 - smoothstep(0.55, 1.0, across)) * smoothstep(-0.25, 0.15, u) * (1.0 - smoothstep(0.3, 1.0, u));
+						dark = max(dark, tongue * c.w * on_foot * tok_pool.y);
+					}
+				}
+				col = mix(col, lp_room(vec4(lp.rgb, 0.0), f_lit) * 0.65, clamp(dark, 0.0, 1.0));
+			}
 		} else if (f_pool > 0.0 || f_core > 0.0 || f_tok > 0.0) {
 			float lr = lum(f_shd) / max(lum(f_lit), 0.001);
 			vec3 deep = mix(f_lit, f_shd, occ_tint.a) * occ_k.z * occ_tint.rgb;

@@ -236,7 +236,11 @@
      the share of a surface's own hue the shade and middle steps keep (0: the palette alone, 1:
      the surface's hue at the palette's value). */
   pool-shade: #21215c;  pool-mid: #574f9e;  pool-lit: #f7e6c2;  pool-core: #ffd27a;
-  pool-own-hue: 0;
+  pool-own-hue: 0.35;
+  /* Under the pools a token stands on a soft contact shadow and casts a soft shadow on the floor
+     away from the nearest source, in the room's shade (PoolTokenShadows): how dark each is, 0 for
+     none. Switches for the owner's comparison. */
+  pool-token-contact: 0.7;  pool-token-cast: 0.8;
 }
 
 @mood summer {
