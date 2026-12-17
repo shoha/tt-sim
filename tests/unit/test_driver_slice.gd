@@ -367,6 +367,9 @@ func test_garments_authored_on_the_base_layer_over_each_other() -> void:
 ## inside it, by the smooth normal interpolated there when it is on an edge (a face normal
 ## misjudges an edge; the smooth normal misjudges a face whose corners are shared with faces
 ## turned the other way, as at a mitten's wrist, where it put a cuff 6 mm outside at -6 mm).
+## A vertex the sign puts inside counts only if the rays agree (_inside_by_rays): at a sharp
+## edge of Hulking's wrist the smooth normal put a tunic vertex 8 mm in that every ray found
+## outside (2026-12-16).
 func _garment_vertices_inside(fig: DriverSliceFigure) -> int:
 	var arrays := fig.mesh_instance.mesh.surface_get_arrays(0)
 	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -414,9 +417,30 @@ func _garment_vertices_inside(fig: DriverSliceFigure) -> int:
 							if minf(w.x, minf(w.y, w.z)) < 0.01:
 								n = nrm[f[k]] * w.x + nrm[f[k + 1]] * w.y + nrm[f[k + 2]] * w.z
 							signed = best if (g - q).dot(n) >= 0.0 else -best
-		if signed < -0.002:
+		if signed < -0.002 and _inside_by_rays(g, pos, f):
 			count += 1
 	return count
+
+
+## Whether p is inside the closed skin as the converter judges it (garment_convert._inside): the
+## first skin face a ray from p meets is met from behind, by at least two of three fixed rays.
+static func _inside_by_rays(p: Vector3, pos: PackedVector3Array, f: PackedInt32Array) -> bool:
+	var votes := 0
+	for d in [Vector3(0.31, 0.90, 0.31), Vector3(-0.6, -0.2, 0.77), Vector3(0.7, -0.5, -0.5)]:
+		var dir: Vector3 = d.normalized()
+		var near := INF
+		var back := false
+		for k in range(0, f.size(), 3):
+			var a := pos[f[k]]
+			var b := pos[f[k + 1]]
+			var c := pos[f[k + 2]]
+			var hit: Variant = Geometry3D.ray_intersects_triangle(p, dir, a, b, c)
+			if hit != null and p.distance_to(hit) < near:
+				near = p.distance_to(hit)
+				back = (c - a).cross(b - a).dot(dir) > 0.0
+		if back:
+			votes += 1
+	return votes >= 2
 
 
 static func _closest_on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:

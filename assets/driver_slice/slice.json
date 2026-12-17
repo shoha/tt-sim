@@ -643,16 +643,16 @@
    },
    "lift_left": {
     "pants": {
-     "Neutral": 5,
+     "Neutral": 4,
      "Storybook": 5,
-     "Toy": 13,
-     "Heroic": 5,
+     "Toy": 10,
+     "Heroic": 4,
      "Willow": 5,
-     "Stout": 10,
-     "Hulking": 3
+     "Stout": 8,
+     "Hulking": 2
     }
    },
-   "self_crossings": 1272
+   "self_crossings": 1377
   },
   {
    "name": "tunic",
@@ -675,16 +675,16 @@
    },
    "lift_left": {
     "pants": {
-     "Neutral": 0,
-     "Storybook": 0,
-     "Toy": 5,
-     "Heroic": 0,
+     "Neutral": 1,
+     "Storybook": 1,
+     "Toy": 6,
+     "Heroic": 1,
      "Willow": 11,
-     "Stout": 0,
+     "Stout": 1,
      "Hulking": 3
     }
    },
-   "self_crossings": 309
+   "self_crossings": 296
   },
   {
    "name": "robe",
@@ -707,16 +707,16 @@
    },
    "lift_left": {
     "boots": {
-     "Neutral": 59,
-     "Storybook": 60,
-     "Toy": 105,
-     "Heroic": 67,
-     "Willow": 58,
-     "Stout": 99,
-     "Hulking": 102
+     "Neutral": 58,
+     "Storybook": 62,
+     "Toy": 112,
+     "Heroic": 61,
+     "Willow": 51,
+     "Stout": 103,
+     "Hulking": 104
     }
    },
-   "self_crossings": 1796
+   "self_crossings": 1932
   },
   {
    "name": "smock",
@@ -741,11 +741,11 @@
    "lift_left": {
     "trews": {
      "Neutral": 5,
-     "Storybook": 4,
-     "Toy": 6,
+     "Storybook": 3,
+     "Toy": 5,
      "Heroic": 4,
-     "Willow": 6,
-     "Stout": 10,
+     "Willow": 7,
+     "Stout": 7,
      "Hulking": 9
     },
     "wraps": {
@@ -758,7 +758,7 @@
      "Hulking": 0
     }
    },
-   "self_crossings": 1
+   "self_crossings": 0
   },
   {
    "name": "trews",
@@ -809,16 +809,16 @@
    },
    "lift_left": {
     "trews": {
-     "Neutral": 12,
-     "Storybook": 14,
-     "Toy": 17,
-     "Heroic": 13,
-     "Willow": 14,
-     "Stout": 12,
-     "Hulking": 20
+     "Neutral": 5,
+     "Storybook": 5,
+     "Toy": 4,
+     "Heroic": 4,
+     "Willow": 6,
+     "Stout": 4,
+     "Hulking": 10
     }
    },
-   "self_crossings": 0
+   "self_crossings": 4
   },
   {
    "name": "habit",
@@ -855,14 +855,14 @@
     "wraps": {
      "Neutral": 0,
      "Storybook": 0,
-     "Toy": 4,
+     "Toy": 8,
      "Heroic": 0,
      "Willow": 0,
      "Stout": 0,
      "Hulking": 0
     }
    },
-   "self_crossings": 26
+   "self_crossings": 24
   },
   {
    "name": "capelet",
@@ -916,6 +916,67 @@
      "Willow": 0,
      "Stout": 0,
      "Hulking": 1
+    }
+   },
+   "self_crossings": 0
+  },
+  {
+   "name": "kirtle",
+   "source": "kirtle.blend",
+   "slot": "primary",
+   "layer": 3,
+   "key": "gar9",
+   "base_only": true,
+   "correctives": {
+    "Storybook": "gar9_bcorr_Storybook",
+    "Toy": "gar9_bcorr_Toy",
+    "Heroic": "gar9_bcorr_Heroic",
+    "Willow": "gar9_bcorr_Willow",
+    "Stout": "gar9_bcorr_Stout",
+    "Hulking": "gar9_bcorr_Hulking"
+   },
+   "source_stamp": "10da69d132c6dcd04f1ff2405771be42eeb8d934",
+   "outfits_declared": [
+    "kirtle"
+   ],
+   "under": {
+    "gar10": "gar9_under_gar10"
+   },
+   "over": {},
+   "self_crossings": 0
+  },
+  {
+   "name": "belt",
+   "source": "kirtle.blend",
+   "slot": "leather",
+   "layer": 4,
+   "key": "gar10",
+   "base_only": true,
+   "correctives": {
+    "Storybook": "gar10_bcorr_Storybook",
+    "Toy": "gar10_bcorr_Toy",
+    "Heroic": "gar10_bcorr_Heroic",
+    "Willow": "gar10_bcorr_Willow",
+    "Stout": "gar10_bcorr_Stout",
+    "Hulking": "gar10_bcorr_Hulking"
+   },
+   "source_stamp": "10da69d132c6dcd04f1ff2405771be42eeb8d934",
+   "outfits_declared": [
+    "kirtle"
+   ],
+   "under": {},
+   "over": {
+    "gar9": "gar10_over_gar9"
+   },
+   "lift_left": {
+    "kirtle": {
+     "Neutral": 0,
+     "Storybook": 0,
+     "Toy": 0,
+     "Heroic": 0,
+     "Willow": 2,
+     "Stout": 0,
+     "Hulking": 0
     }
    },
    "self_crossings": 0
@@ -1100,6 +1161,10 @@
    "wraps",
    "habit",
    "capelet"
+  ],
+  "kirtle": [
+   "kirtle",
+   "belt"
   ]
  },
  "clips": {
@@ -2512,41 +2577,41 @@
   "gar0_bF": {
    "dtype": "int32",
    "shape": [
-    797,
+    839,
     3
    ]
   },
   "gar0_btri": {
    "dtype": "int32",
    "shape": [
-    414
+    435
    ]
   },
   "gar0_bbary": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     3
    ]
   },
   "gar0_boff": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     3
    ]
   },
   "gar0_bbi": {
    "dtype": "int32",
    "shape": [
-    414,
+    435,
     4
    ]
   },
   "gar0_bbw": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     4
    ]
   },
@@ -2559,42 +2624,42 @@
   "gar0_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     3
    ]
   },
   "gar0_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     3
    ]
   },
   "gar0_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     3
    ]
   },
   "gar0_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     3
    ]
   },
   "gar0_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     3
    ]
   },
   "gar0_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    414,
+    435,
     3
    ]
   },
@@ -2648,41 +2713,41 @@
   "gar1_bF": {
    "dtype": "int32",
    "shape": [
-    965,
+    1181,
     3
    ]
   },
   "gar1_btri": {
    "dtype": "int32",
    "shape": [
-    503
+    611
    ]
   },
   "gar1_bbary": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     3
    ]
   },
   "gar1_boff": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     3
    ]
   },
   "gar1_bbi": {
    "dtype": "int32",
    "shape": [
-    503,
+    611,
     4
    ]
   },
   "gar1_bbw": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     4
    ]
   },
@@ -2695,42 +2760,42 @@
   "gar1_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     3
    ]
   },
   "gar1_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     3
    ]
   },
   "gar1_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     3
    ]
   },
   "gar1_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     3
    ]
   },
   "gar1_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     3
    ]
   },
   "gar1_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    503,
+    611,
     3
    ]
   },
@@ -2784,41 +2849,41 @@
   "gar2_bF": {
    "dtype": "int32",
    "shape": [
-    1366,
+    1494,
     3
    ]
   },
   "gar2_btri": {
    "dtype": "int32",
    "shape": [
-    707
+    771
    ]
   },
   "gar2_bbary": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
   "gar2_boff": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
   "gar2_bbi": {
    "dtype": "int32",
    "shape": [
-    707,
+    771,
     4
    ]
   },
   "gar2_bbw": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     4
    ]
   },
@@ -2831,49 +2896,49 @@
   "gar2_bcorr_Neutral": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
   "gar2_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
   "gar2_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
   "gar2_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
   "gar2_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
   "gar2_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
   "gar2_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    707,
+    771,
     3
    ]
   },
@@ -2927,41 +2992,41 @@
   "gar3_bF": {
    "dtype": "int32",
    "shape": [
-    4852,
+    4936,
     3
    ]
   },
   "gar3_btri": {
    "dtype": "int32",
    "shape": [
-    2546
+    2588
    ]
   },
   "gar3_bbary": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar3_boff": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar3_bbi": {
    "dtype": "int32",
    "shape": [
-    2546,
+    2588,
     4
    ]
   },
   "gar3_bbw": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     4
    ]
   },
@@ -2974,90 +3039,90 @@
   "gar3_bcorr_Neutral": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar3_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar3_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar3_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar3_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar3_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar3_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    2546,
+    2588,
     3
    ]
   },
   "gar4_bF": {
    "dtype": "int32",
    "shape": [
-    719,
+    723,
     3
    ]
   },
   "gar4_btri": {
    "dtype": "int32",
    "shape": [
-    389
+    391
    ]
   },
   "gar4_bbary": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     3
    ]
   },
   "gar4_boff": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     3
    ]
   },
   "gar4_bbi": {
    "dtype": "int32",
    "shape": [
-    389,
+    391,
     4
    ]
   },
   "gar4_bbw": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     4
    ]
   },
@@ -3070,83 +3135,83 @@
   "gar4_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     3
    ]
   },
   "gar4_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     3
    ]
   },
   "gar4_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     3
    ]
   },
   "gar4_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     3
    ]
   },
   "gar4_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     3
    ]
   },
   "gar4_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    389,
+    391,
     3
    ]
   },
   "gar5_bF": {
    "dtype": "int32",
    "shape": [
-    845,
+    865,
     3
    ]
   },
   "gar5_btri": {
    "dtype": "int32",
    "shape": [
-    441
+    451
    ]
   },
   "gar5_bbary": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     3
    ]
   },
   "gar5_boff": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     3
    ]
   },
   "gar5_bbi": {
    "dtype": "int32",
    "shape": [
-    441,
+    451,
     4
    ]
   },
   "gar5_bbw": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     4
    ]
   },
@@ -3159,83 +3224,83 @@
   "gar5_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     3
    ]
   },
   "gar5_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     3
    ]
   },
   "gar5_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     3
    ]
   },
   "gar5_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     3
    ]
   },
   "gar5_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     3
    ]
   },
   "gar5_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    441,
+    451,
     3
    ]
   },
   "gar6_bF": {
    "dtype": "int32",
    "shape": [
-    325,
+    599,
     3
    ]
   },
   "gar6_btri": {
    "dtype": "int32",
    "shape": [
-    177
+    314
    ]
   },
   "gar6_bbary": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     3
    ]
   },
   "gar6_boff": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     3
    ]
   },
   "gar6_bbi": {
    "dtype": "int32",
    "shape": [
-    177,
+    314,
     4
    ]
   },
   "gar6_bbw": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     4
    ]
   },
@@ -3248,83 +3313,83 @@
   "gar6_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     3
    ]
   },
   "gar6_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     3
    ]
   },
   "gar6_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     3
    ]
   },
   "gar6_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     3
    ]
   },
   "gar6_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     3
    ]
   },
   "gar6_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    177,
+    314,
     3
    ]
   },
   "gar7_bF": {
    "dtype": "int32",
    "shape": [
-    2031,
+    2050,
     3
    ]
   },
   "gar7_btri": {
    "dtype": "int32",
    "shape": [
-    1049
+    1059
    ]
   },
   "gar7_bbary": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     3
    ]
   },
   "gar7_boff": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     3
    ]
   },
   "gar7_bbi": {
    "dtype": "int32",
    "shape": [
-    1049,
+    1059,
     4
    ]
   },
   "gar7_bbw": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     4
    ]
   },
@@ -3337,42 +3402,42 @@
   "gar7_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     3
    ]
   },
   "gar7_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     3
    ]
   },
   "gar7_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     3
    ]
   },
   "gar7_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     3
    ]
   },
   "gar7_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     3
    ]
   },
   "gar7_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    1049,
+    1059,
     3
    ]
   },
@@ -3465,106 +3530,284 @@
     3
    ]
   },
+  "gar9_bF": {
+   "dtype": "int32",
+   "shape": [
+    1145,
+    3
+   ]
+  },
+  "gar9_btri": {
+   "dtype": "int32",
+   "shape": [
+    604
+   ]
+  },
+  "gar9_bbary": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    3
+   ]
+  },
+  "gar9_boff": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    3
+   ]
+  },
+  "gar9_bbi": {
+   "dtype": "int32",
+   "shape": [
+    604,
+    4
+   ]
+  },
+  "gar9_bbw": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    4
+   ]
+  },
+  "gar9_bvis": {
+   "dtype": "uint16",
+   "shape": [
+    8022
+   ]
+  },
+  "gar9_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    3
+   ]
+  },
+  "gar9_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    3
+   ]
+  },
+  "gar9_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    3
+   ]
+  },
+  "gar9_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    3
+   ]
+  },
+  "gar9_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    3
+   ]
+  },
+  "gar9_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    604,
+    3
+   ]
+  },
+  "gar10_bF": {
+   "dtype": "int32",
+   "shape": [
+    51,
+    3
+   ]
+  },
+  "gar10_btri": {
+   "dtype": "int32",
+   "shape": [
+    50
+   ]
+  },
+  "gar10_bbary": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    3
+   ]
+  },
+  "gar10_boff": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    3
+   ]
+  },
+  "gar10_bbi": {
+   "dtype": "int32",
+   "shape": [
+    50,
+    4
+   ]
+  },
+  "gar10_bbw": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    4
+   ]
+  },
+  "gar10_bvis": {
+   "dtype": "uint16",
+   "shape": [
+    8022
+   ]
+  },
+  "gar10_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    3
+   ]
+  },
+  "gar10_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    3
+   ]
+  },
+  "gar10_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    3
+   ]
+  },
+  "gar10_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    3
+   ]
+  },
+  "gar10_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    3
+   ]
+  },
+  "gar10_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    50,
+    3
+   ]
+  },
   "gar0_under_gar1": {
    "dtype": "uint16",
    "shape": [
-    797
+    839
    ]
   },
   "gar1_over_gar0": {
    "dtype": "float32",
    "shape": [
-    503
+    611
    ]
   },
   "gar0_under_gar2": {
    "dtype": "uint16",
    "shape": [
-    797
+    839
    ]
   },
   "gar2_over_gar0": {
    "dtype": "float32",
    "shape": [
-    707
+    771
    ]
   },
   "gar1_under_gar3": {
    "dtype": "uint16",
    "shape": [
-    965
+    1181
    ]
   },
   "gar3_over_gar1": {
    "dtype": "float32",
    "shape": [
-    2546
+    2588
    ]
   },
   "gar5_under_gar4": {
    "dtype": "uint16",
    "shape": [
-    845
+    865
    ]
   },
   "gar4_over_gar5": {
    "dtype": "float32",
    "shape": [
-    389
+    391
    ]
   },
   "gar5_under_gar6": {
    "dtype": "uint16",
    "shape": [
-    845
+    865
    ]
   },
   "gar6_over_gar5": {
    "dtype": "float32",
    "shape": [
-    177
+    314
    ]
   },
   "gar6_under_gar4": {
    "dtype": "uint16",
    "shape": [
-    325
+    599
    ]
   },
   "gar4_over_gar6": {
    "dtype": "float32",
    "shape": [
-    389
+    391
    ]
   },
   "gar5_under_gar7": {
    "dtype": "uint16",
    "shape": [
-    845
+    865
    ]
   },
   "gar7_over_gar5": {
    "dtype": "float32",
    "shape": [
-    1049
+    1059
    ]
   },
   "gar6_under_gar7": {
    "dtype": "uint16",
    "shape": [
-    325
+    599
    ]
   },
   "gar7_over_gar6": {
    "dtype": "float32",
    "shape": [
-    1049
+    1059
    ]
   },
   "gar5_under_gar8": {
    "dtype": "uint16",
    "shape": [
-    845
+    865
    ]
   },
   "gar8_over_gar5": {
@@ -3576,7 +3819,7 @@
   "gar6_under_gar8": {
    "dtype": "uint16",
    "shape": [
-    325
+    599
    ]
   },
   "gar8_over_gar6": {
@@ -3588,13 +3831,25 @@
   "gar7_under_gar8": {
    "dtype": "uint16",
    "shape": [
-    2031
+    2050
    ]
   },
   "gar8_over_gar7": {
    "dtype": "float32",
    "shape": [
     136
+   ]
+  },
+  "gar9_under_gar10": {
+   "dtype": "uint16",
+   "shape": [
+    1145
+   ]
+  },
+  "gar10_over_gar9": {
+   "dtype": "float32",
+   "shape": [
+    50
    ]
   },
   "src_dir": {
