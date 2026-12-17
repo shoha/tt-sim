@@ -650,6 +650,12 @@ lag a thick arm: a weighting question, not a clearance one.
 - `tools/driver_slice_qa.gd`: the garment QA, run by the build on every export.
 - `tools/garment_preview.gd` with `shot=<png>`: a smoke test of the live loop (`live.py --shot ...`);
   with `focus=<figure> zoom=<x> aim=<height m> turn=<degrees> pose=<n>`, a close-up of one place.
+- Review with the owner: the local `garments` board (`D:/dev/tabletop/docs/review_board/garments/`,
+  served at `http://127.0.0.1:8760/garments/`; format in that folder's README, "Figure review").
+  A round is an entry at the top of its `rounds.js` and its captures under `media/<round>/<figure>/`
+  as `<angle>_<frame>_<before|after>.jpg`; answers come back in
+  `review_board/local/garments_answers.json`. Captures from the preview at `size=720x900`, cropped
+  past its report (`-crop 1028x1270+250+90`); Hulking needs `zoom=0.72` to fit.
 
 ## Open work
 
