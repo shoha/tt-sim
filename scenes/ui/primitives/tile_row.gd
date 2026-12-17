@@ -44,8 +44,7 @@ const OWN_VARIATION_META := &"tile_own_variation"
 @export var photo_icons: bool = false
 ## Photo icons fill the tile above its label, as wide as the tile allows at their own aspect
 ## (Button.expand_icon), for pictures painted as wide strips; the tile's height is then
-## tile_min_size's alone, and every picture of a row with [member columns] is drawn in one box
-## that keeps the label clear of the pick ring (picture_box).
+## tile_min_size's alone.
 @export var photo_fill: bool = false
 ## Labels may break between words onto further lines: a row with [member columns] then fits its
 ## count by its widest word rather than its longest label (five village characters on one line,
@@ -91,7 +90,10 @@ func add_tile(
 	tile.text = label
 	tile.toggle_mode = true
 	# A picture tile's pick is a card's, an ink ring; a word tile's the small controls' ink fill.
-	tile.theme_type_variation = &"PictureTile" if photo_icons else &"Tile"
+	# A picture that fills its tile puts the label on the ring, so its tile pads the bottom more.
+	tile.theme_type_variation = &"Tile"
+	if photo_icons:
+		tile.theme_type_variation = &"PictureTileFill" if photo_fill else &"PictureTile"
 	tile.custom_minimum_size = tile_min_size
 	tile.icon = icon_texture if icon_texture else IconButton.load_icon(icon_name)
 	if photo_icons and icon_texture == null:
@@ -106,7 +108,7 @@ func add_tile(
 	tile.set_meta("ui_silent", true)
 	tile.offset_transform_enabled = true
 	if photo_icons and tile.icon:
-		_cap_icon(tile, tile.icon.get_width())
+		tile.add_theme_constant_override("icon_max_width", tile.icon.get_width())
 		tile.expand_icon = photo_fill
 		untint(tile)
 		# Disabled, the picture fades toward the paper (the theme's PictureTile); the pick
@@ -294,8 +296,6 @@ func _fit_columns() -> void:
 	for id in _tiles:
 		var tile: Button = _tiles[id]
 		tile.custom_minimum_size = Vector2(width, tile_min_size.y)
-		if tile.expand_icon and tile.icon:
-			_fit_picture(tile, Vector2(width, tile_min_size.y))
 		# A label wider than its share would widen the tile and break the wrap
 		# count; it ends in an ellipsis instead, with its full name in the tooltip.
 		# A wrapping label breaks between words first, and only a word wider than
@@ -309,48 +309,6 @@ func _fit_columns() -> void:
 		if cut and not tooltip.contains(tile.text):
 			tooltip = tile.text if tooltip.is_empty() else "%s\n%s" % [tile.text, tooltip]
 		tile.tooltip_text = tooltip
-
-
-## Caps filling picture tile `tile`'s picture (icon_max_width) at picture_box for a tile of
-## `tile_size`, so every tile of the row draws its picture in the same box and its label clear of
-## the pick ring.
-func _fit_picture(tile: Button, tile_size: Vector2) -> void:
-	var style := tile.get_theme_stylebox(&"normal")
-	var content := tile_size
-	var bottom := 0.0
-	if style:
-		content -= style.get_minimum_size()
-		bottom = style.get_margin(SIDE_BOTTOM)
-	var ring := tile.get_theme_stylebox(&"pressed") as PickRingStyle
-	var clear := 0.0
-	if ring != null and ring.over_content:
-		clear = maxf(float(ring.ring_inset + ring.ring_width) - bottom, 0.0)
-	var font := tile.get_theme_font(&"font")
-	var line := font.get_height(tile.get_theme_font_size(&"font_size")) if font else 0.0
-	var aspect := float(tile.icon.get_width()) / maxf(float(tile.icon.get_height()), 1.0)
-	var box := picture_box(content, aspect, line, tile.get_theme_constant(&"h_separation"), clear)
-	_cap_icon(tile, int(box.x))
-
-
-## The widest `tile`'s picture draws (Button's icon_max_width): its own width at add_tile, the
-## row's picture box once the row has its columns.
-static func _cap_icon(tile: Button, width: int) -> void:
-	tile.add_theme_constant_override("icon_max_width", width)
-
-
-## The box a filling picture of `aspect` (width over height) is drawn in, in a tile whose content
-## is `content`: as wide as the content, but never so tall that the label's line (`line` px,
-## `separation` under the picture) comes within `clear` px of the content's bottom. A Button
-## centres its label in the room under a top-aligned picture, so the picture gives up twice
-## `clear`. The pick ring of a picture tile lies over the content's bottom 3 px (PickRingOverlay):
-## a full-width picture on the 177 px tiles of New map's 600 sheet left the label's descenders
-## under it. Pure.
-static func picture_box(
-	content: Vector2, aspect: float, line: float, separation: float, clear: float
-) -> Vector2:
-	var tallest := maxf(content.y - separation - line - 2.0 * clear, 1.0)
-	var height := minf(content.x / maxf(aspect, 0.01), tallest)
-	return Vector2(floorf(height * aspect), floorf(height))
 
 
 ## The width `tile` needs to show its label and icon whole: the wider of the two

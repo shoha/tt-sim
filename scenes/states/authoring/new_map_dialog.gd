@@ -47,8 +47,10 @@ const DEFAULT_BIOME := "temperate_forest_summer_s1"
 ## nothing, and the 16 px it took kept the Landform row under the scroll fade at 150%.
 const SIZE_TILE_SIZE := Vector2(96, 40)
 ## A starting place is a wide painted strip across its tile (BiomeThumbnail.strip), shrunk to
-## fit the narrower tiles of the 960 sheet: a 64 px square in a 180 px tile read small.
-const BIOME_TILE_SIZE := Vector2(96, 80)
+## fit the narrower tiles of the 960 sheet: a 64 px square in a 180 px tile read small. The
+## height gives the strip and its label 72 px between the PictureTileFill's pads (4 px at the
+## top, 7 at the bottom, which clears the pick ring), so a strip fills a 177 px tile edge to edge.
+const BIOME_TILE_SIZE := Vector2(96, 83)
 const BIOME_STRIP_PX := Vector2i(168, 56)
 const BIOME_COLUMNS := 3
 const BIOME_COLUMNS_WIDE := 6
