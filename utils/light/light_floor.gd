@@ -223,7 +223,9 @@ func _whole_wall_hit(origin: Vector3, dir: Vector3, floor_t: float) -> Vector2:
 	return best
 
 
-## Asks the cutaway which sides stand whole for view `view` when it moved past VIEW_STEP.
+## Asks the cutaway which walls stand whole for view `view` when it moved past VIEW_STEP: the whole
+## sides with the corners they own on a cut side beside them (RoomCutaway.whole_spans, the rule the
+## wall shaders draw).
 func _stand_sides(view: Vector3) -> void:
 	if _cutaway == null:
 		var derived := plan.derive()
@@ -237,12 +239,9 @@ func _stand_sides(view: Vector3) -> void:
 	var span := plan.floor_span()
 	for run: Dictionary in _runs:
 		var h := RoomLook.wall_height(float(run["height"]), span.x, span.y)
-		var sides := _cutaway.whole_sides(run, view, h)
-		var pts: PackedVector2Array = run["points"]
-		for i in sides.size():
-			if sides[i] == 1:
-				_whole.append(PackedVector2Array([pts[i], pts[(i + 1) % pts.size()]]))
-				_whole_top.append(span.x + h)
+		for seg in RoomCutaway.whole_spans(run, _cutaway.whole_sides(run, view, h)):
+			_whole.append(seg)
+			_whole_top.append(span.x + h)
 
 
 ## The nearest floor point to `xz` within `reach` (INSET_M in from the nearest outline), or
