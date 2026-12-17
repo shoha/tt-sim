@@ -683,12 +683,13 @@ def crotch_height(Vb: np.ndarray) -> float:
     return float(Vb[np.abs(Vb[:, 0]) < 0.005, 1].min())
 
 
-def bridges_legs(P: np.ndarray, Fg: np.ndarray, y_below: float, z_mid: float) -> bool:
-    """Whether the garment's faces cross the midline (x = 0) below y_below both in front and behind."""
+def bridges_legs(P: np.ndarray, Fg: np.ndarray, y_below: float) -> bool:
+    """Whether the garment's faces cross the midline (x = 0) below y_below, in front, behind or both. Both
+    was the rule until a cape (2026-12-16): hung behind the legs alone, its hem took each calf's weights by
+    its half and split at the middle in the walk, the half behind the stride's back leg wrapping the calf."""
     x = P[Fg, 0]
     c = P[Fg].mean(1)
-    low = (x.min(1) < 0) & (x.max(1) > 0) & (c[:, 1] < y_below)
-    return bool((low & (c[:, 2] > z_mid)).any() and (low & (c[:, 2] < z_mid)).any())
+    return bool(((x.min(1) < 0) & (x.max(1) > 0) & (c[:, 1] < y_below)).any())
 
 
 def _leg_table(Vb, Wb, side, ys):
@@ -714,7 +715,7 @@ def _draped(W: np.ndarray, Pn: np.ndarray, Fg: np.ndarray, base: BaseMesh, repor
     y_c, y_hip, z_mid = crotch_height(Vb), float(hips[:, 1].mean()), float(hips[:, 2].mean())
     y_knee = float(drv.H[drv.index['calf_l'], 1])
     report['drape'] = 0
-    if not bridges_legs(Pn, Fg, y_c - DRAPE_DEPTH * (y_c - y_knee), z_mid):
+    if not bridges_legs(Pn, Fg, y_c - DRAPE_DEPTH * (y_c - y_knee)):
         return W
     m = np.clip((y_hip - Pn[:, 1]) / (y_hip - y_c), 0.0, 1.0)
     m = m * m * (3 - 2 * m)
@@ -787,8 +788,7 @@ def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print
     drv = base.drv
     hips = drv.H[[drv.index['thigh_l'], drv.index['thigh_r']]]
     y_c, y_hip = crotch_height(Vb), float(hips[:, 1].mean())
-    skirt = bridges_legs(P, Fg, y_c - DRAPE_DEPTH * (y_c - float(drv.H[drv.index['calf_l'], 1])),
-                         float(hips[:, 2].mean()))
+    skirt = bridges_legs(P, Fg, y_c - DRAPE_DEPTH * (y_c - float(drv.H[drv.index['calf_l'], 1])))
     n_dec, n_split = len(Fg), 0
     for _ in range(REFINE_ROUNDS):
         P, _, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)

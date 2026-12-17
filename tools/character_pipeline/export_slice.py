@@ -185,6 +185,21 @@ def join_outfits(out_fits, name, fits):
             out_fits[fit].append(name)
 
 
+def join_declared(out_fits, decls):
+    """join_outfits for every (garment name, its 'outfits' entries) in `decls`, in an order that does not
+    hang on the drop folder's: plain memberships first, then each copy ('name:other') once no copy into
+    other is still to come. Joined in file order, a cloak declaring 'cloak:kirtle' in cloak.blend found no
+    outfit kirtle, declared later in kirtle.blend, and started empty (2026-12-16)."""
+    for name, fits in decls:
+        join_outfits(out_fits, name, [f for f in fits if ':' not in f])
+    todo = [(name, f) for name, fits in decls for f in fits if ':' in f]
+    while todo:
+        ready = [t for t in todo if not any(u[1].partition(':')[0] == t[1].partition(':')[2] for u in todo)]
+        name, fit = (ready or todo)[0]  # a cycle of copies: the first in file order
+        join_outfits(out_fits, name, [fit])
+        todo.remove((name, fit))
+
+
 def layer_pairs(put, garments, converted, out_fits, base, fams, poses, involving=None):
     """Garment under garment, for each pair worn together in some outfit (only pairs with a garment named in
     `involving`, when given): per face of the inner one, the views out of it the outer one blocks, the body
@@ -406,6 +421,7 @@ def main(out):
         put_base(key, cv)
         garments.append(record(name, 'authored on the test base', role, layer, key, cv))
     # Garments modeled by hand on the base (authoring.py: the template, the drop folder), read as they are.
+    decls = []
     for name, role, layer, P, Fg, fits, path, opts in authoring.load_garments():
         if any(g['name'] == name for g in garments):
             # outfits list garments by name: a second 'tunic' (2026-12-16) silently shared the viking's
@@ -415,7 +431,8 @@ def main(out):
         cv = convert(P, Fg, layer, opts, base, fams, poses)
         put_base(key, cv)
         garments.append(record(name, path, role, layer, key, cv, fits, stamp(path)))
-        join_outfits(out_fits, name, fits)
+        decls.append((name, fits))
+    join_declared(out_fits, decls)
 
     for g in garments:
         g['under'] = {}
