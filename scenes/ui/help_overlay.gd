@@ -7,10 +7,22 @@ extends AnimatedCanvasLayerPanel
 ## through ToolRegistry: authoring tools between the shared Map building rows, play tools
 ## after the Tools rows.
 
+## The list scrolls up and down only: each row's description wraps inside the dialog's width, so
+## no row is cut at the right edge and there is no sideways scroll (UI_TASTE G9, T6). The dialog
+## is 720 px wide, which fits the 1280x720 canvas and keeps most rows to one line.
+## A row of a tool the open map shows greyed (ToolRegistry.OFF_ROW) draws its key off: a hollow
+## chip (KeyChipOff) and a soft word (BodyOff), as the rail draws the tool itself.
+
 ## Key caps line up in a column wide enough for the longest shortcut label.
 const CHIP_MIN_WIDTH := 140
+## The list's least size: the dialog's width (less its padding) and a height that fits 720p.
+const LIST_MIN_SIZE := Vector2(700, 400)
+## ToolRegistry.OFF_ROW, the third element of a greyed tool's row.
+const OFF_ROW := &"off"
 
 var header: MenuHeader
+## The scrolling list (vertical only).
+var scroll: ScrollContainer
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -21,8 +33,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_panel_ready() -> void:
 	var panel: PanelContainer = get_node("CenterContainer/PanelContainer")
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(500, 400)
+	scroll = ScrollContainer.new()
+	scroll.custom_minimum_size = LIST_MIN_SIZE
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_child(scroll)
 
@@ -178,29 +191,31 @@ func _add_section(parent: VBoxContainer, header_text: String, entries: Array) ->
 	parent.add_child(section_header)
 
 	for entry in entries:
-		var row := _create_shortcut_row(entry[0], entry[1])
+		var off: bool = entry.size() > 2 and entry[2] == OFF_ROW
+		var row := _create_shortcut_row(entry[0], entry[1], off)
 		parent.add_child(row)
 
 
-func _create_shortcut_row(key_text: String, action_text: String) -> HBoxContainer:
+func _create_shortcut_row(key_text: String, action_text: String, off: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 12)
 
 	var chip := PanelContainer.new()
-	chip.theme_type_variation = &"KeyChip"
+	chip.theme_type_variation = &"KeyChipOff" if off else &"KeyChip"
 	chip.custom_minimum_size = Vector2(CHIP_MIN_WIDTH, 0)
-	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 	var key_label := Label.new()
 	key_label.text = key_text
-	key_label.theme_type_variation = &"Body"
+	key_label.theme_type_variation = &"BodyOff" if off else &"Body"
 	chip.add_child(key_label)
 	row.add_child(chip)
 
 	var action_label := Label.new()
 	action_label.text = action_text
 	action_label.theme_type_variation = &"Body"
+	action_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	action_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(action_label)
 

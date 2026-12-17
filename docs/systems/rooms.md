@@ -284,8 +284,8 @@ play ask the same field. An open map offers everything.
 |--------------------|------------|----------------------|
 | Water (River, Pond, Crossing), Fire | hidden | no rail item; H and F do nothing; not in the keys line or F1 |
 | Build: Buildings, Villages | hidden | Build shows Walls and Rooms; U steps between those two |
-| Biome, Sculpt | greyed | a soft hollow disc in its place, no key chip; hover, click or B / T shows its one-line reason (an info toast for click and key); F1 lists the name with the reason |
-| Place, Paint, Build (Walls, Rooms), Light | offered | as on an open map |
+| Biome, Sculpt | greyed | a soft hollow disc in its place, no key chip; hover, click or B / T shows its one-line reason (an info toast for click and key); F1 lists the name with the reason, its key chip hollow (`KeyChipOff`) |
+| Place, Paint, Build (Walls, Rooms), Light | offered | as on an open map; Build's rail tip and F1 row say "Walls and rooms." (`MapOffer.ENCLOSED_SUMMARIES`) |
 | Play: Sky, Weather, the time pebble | hidden | the top-right row has Color, Water, Film and World |
 | Saved weather | calm | `GameMap.apply_weather_overrides` draws no rain, snow, fog or wind on an enclosed look, whatever the level saved |
 

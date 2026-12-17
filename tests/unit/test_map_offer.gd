@@ -208,6 +208,25 @@ func test_the_f1_list_follows_the_offer() -> void:
 	assert_gt(sculpt, -1, "Sculpt is listed")
 	assert_eq(String(rows[sculpt][1]), _enclosed().reason(SculptTool.ID).trim_suffix("."))
 	assert_true(names.has(ToolRegistry.find(RoomsTool.ID).help_name()), "Rooms is listed")
+	assert_eq(rows[sculpt].size(), 3, "a greyed row carries the off mark")
+	assert_eq(rows[sculpt][2], ToolRegistry.OFF_ROW)
+	var place := names.find(ToolRegistry.find(PlaceTool.ID).help_name())
+	assert_eq(rows[place].size(), 2, "an offered row is not marked off")
+
+
+func test_build_names_walls_and_rooms_on_an_enclosed_map() -> void:
+	var build := ToolRegistry.find(BuildTool.ID)
+	assert_eq(build.summary_on(_enclosed()), "Walls and rooms.")
+	assert_eq(build.summary_on(_open()), build.summary, "an open map keeps its own summary")
+	assert_eq(build.summary_on(null), build.summary)
+	var rows := ToolRegistry.help_rows(ToolDescriptor.AUTHORING, _enclosed())
+	var names: Array = rows.map(func(row: Array) -> String: return String(row[0]))
+	var at := names.find(build.help_name())
+	assert_eq(String(rows[at][1]), "Walls and rooms", "the F1 row")
+	var panel := _controller(_enclosed()).panel
+	assert_eq(_button(panel, BuildTool.ID).tooltip_text, "Build (U)\nWalls and rooms.", "the rail")
+	var open_panel := _controller(_open()).panel
+	assert_eq(_button(open_panel, BuildTool.ID).tooltip_text, build.rail_tip())
 
 
 func test_play_hides_sky_and_weather_on_an_enclosed_map() -> void:

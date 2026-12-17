@@ -19,12 +19,13 @@ extends RefCounted
 ## | Fire                       | hidden     | fire does not yet burn on room floors             |
 ## | Build: Buildings, Villages | hidden     | a dungeon has no open ground to build on          |
 ## | Biome, Sculpt              | greyed     | each says why in one line (REASONS)               |
-## | Place, Paint, Build (Walls, Rooms), Light | offered |                                    |
+## | Place, Paint, Build (Walls, Rooms), Light | offered | ENCLOSED_SUMMARIES words Build |
 ## | Play: Sky, Weather, time   | hidden     | no sky over the rock; its weather is calm         |
 ##
 ## A hidden tool has no rail item or tab, its key does nothing, and neither the keys line nor F1
 ## lists it. A greyed tool keeps its place on the rail, soft and hollow (IconRail's off state); its
-## reason shows on hover, and a click on it or its key shows the reason instead of opening it.
+## reason shows on hover, and a click on it or its key shows the reason instead of opening it; its
+## F1 row gives the reason with its key chip drawn off (KeyChipOff).
 ## Tool ids are written out here rather than read from the descriptors, so play asks this without
 ## compiling the authoring tools; test_map_offer checks they match ToolRegistry.
 
@@ -39,6 +40,11 @@ const ENCLOSED_HIDDEN: Array[StringName] = [
 const ENCLOSED_GREYED := {
 	&"biome": "Nothing grows underground, so there is no biome to paint here.",
 	&"sculpt": "An underground floor is flat. Carve rooms with Build instead.",
+}
+## The one-line summary an offered tool gives on an enclosed map where its own names tools the map
+## leaves out (the rail tooltip and the F1 row read it through ToolDescriptor.summary_on).
+const ENCLOSED_SUMMARIES := {
+	&"build": "Walls and rooms.",
 }
 ## Play's Visuals sections an enclosed map leaves out (its time pebble goes with them,
 ## LevelEnvironmentManager.has_clock).
@@ -82,6 +88,14 @@ func reason(id: StringName) -> String:
 	if tool_offer(id) != Offer.GREYED:
 		return ""
 	return String(ENCLOSED_GREYED[id])
+
+
+## What tool `id` is for here, in one line: `own` (the tool's summary) on an open map, the
+## enclosed map's line where the tool's own names what the map leaves out.
+func summary(id: StringName, own: String) -> String:
+	if enclosed and ENCLOSED_SUMMARIES.has(id):
+		return String(ENCLOSED_SUMMARIES[id])
+	return own
 
 
 ## Whether play shows Visuals section `id` (LevelEditPanel.RAIL_ITEMS) here.

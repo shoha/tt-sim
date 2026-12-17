@@ -418,6 +418,9 @@ func apply_offer(offer: MapOffer) -> void:
 			strip.set_tab_shown(_hubs.tab_id_for(tool.hub, tool.id), shown)
 		if not offer.offers(tool.id):
 			set_tool_available(tool.id, false, offer.reason(tool.id))
+		elif tool.on_rail and is_tool_available(tool.id):
+			# The tip words the tool as the map offers it (Build on an enclosed map: walls and rooms).
+			set_rail_item_tooltip(tool.id, tool.rail_tip(offer))
 
 
 ## Shows the Water tool's exact width (meters, the full channel) and flow, without signals.

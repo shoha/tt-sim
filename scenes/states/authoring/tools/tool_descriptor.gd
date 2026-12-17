@@ -95,9 +95,16 @@ func rail_tooltip() -> String:
 ## What the rail icon's tooltip says (every icon explains itself): the name with
 ## its shortcut, then the one-line summary in plain words ("Biome (B)", a line, "Paint a place
 ## onto the map."). Never empty for a tool with a label.
-func rail_tip() -> String:
+## `offer` (MapOffer; null: an open map) words the summary as the map offers the tool.
+func rail_tip(offer: MapOffer = null) -> String:
 	var head := rail_tooltip()
-	return head if summary == "" else "%s\n%s" % [head, summary]
+	var line := summary_on(offer)
+	return head if line == "" else "%s\n%s" % [head, line]
+
+
+## What the tool is for on a map that offers it as `offer` (MapOffer; null: its own summary).
+func summary_on(offer: MapOffer) -> String:
+	return summary if offer == null else offer.summary(id, summary)
 
 
 ## The tooltip while the open map cannot take the tool: why (`why`, else unavailable_tooltip),
@@ -131,9 +138,10 @@ func help_name() -> String:
 	return rail_tooltip()
 
 
-## The tool's F1 help rows: its name row (the help name and the summary), then `help`.
-func help_rows() -> Array:
-	var rows: Array = [[help_name(), summary.trim_suffix(".")]]
+## The tool's F1 help rows: its name row (the help name and the summary as `offer` words it),
+## then `help`.
+func help_rows(offer: MapOffer = null) -> Array:
+	var rows: Array = [[help_name(), summary_on(offer).trim_suffix(".")]]
 	rows.append_array(help)
 	return rows
 
