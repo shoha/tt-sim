@@ -52,6 +52,13 @@ const PALETTE_WARM_TIMEOUT_MS := 2000
 const PALETTE_WARM_FRAMES := 3
 ## Longest reopen_async() waits for the scatter to finish growing in before it copies the rows.
 const REOPEN_WAIT_MS := 20000
+## Longest a fresh enclosed map waits for its Rooms pane to open before framing Home beside it
+## (_frame_opening), in frames.
+const OPENING_PANE_FRAMES := 120
+## The most of the board's free span the seed room takes in the opening view: Home zooms out when
+## the room is wider, so it clears the pane and the card. At 1280x720 the 8 m room filled the whole
+## 475 px span at the default home zoom.
+const OPENING_ROOM_SHARE := 0.8
 ## Whether a new enclosed map opens with one seed room carved and lit at its middle
 ## (start_enclosed), and the room's size in meters. Off, it opens as plain rock.
 const SEED_ROOM := true
@@ -377,7 +384,7 @@ func _open_async(
 	panel.ensure_paint_tiles()
 	LevelThumbnail.capture_settled(_game_map, level, _superseded.bind(generation), _environment)
 	await _await_palette_warm(generation)
-	if _superseded(generation):
+	if not await hold_for_painter(get_tree(), _environment, _superseded.bind(generation)):
 		return
 	# A map opened without a missing library's plants differs from its file until saved, so
 	# leaving it asks first (MapLibraryGate).
@@ -417,6 +424,8 @@ func _open_async(
 		saving.start_autosave()
 		# An older map's note shows on every open; the first-strokes card once per user.
 		welcome.show_for(editor != null and editor.terra.fixed_reason() != "", enclosed)
+	if enclosed:
+		_frame_opening(generation)
 	set_process(true)
 	if not _designer_config.is_empty() and designer == null:
 		designer = OnDemand.attach_biome_designer(self, _game_map, _designer_config)
@@ -495,6 +504,99 @@ func _await_palette_warm(generation: int) -> void:
 		if _superseded(generation):
 			return
 		await get_tree().process_frame
+
+
+## Keeps the loading screen up while `environment` (LevelEnvironmentManager) holds the Painted
+## look for PainterWarmup (painter_pending), as play's level loader does. Until the painter's
+## shaders are compiled the map is drawn in Classic: on the first map of a process that is several
+## seconds, and a new enclosed map would show an open-air board under a sky (no ink top, no void,
+## no lamp pools) before its own mood arrived. False when `gone` (func() -> bool) turns true.
+static func hold_for_painter(tree: SceneTree, environment: Object, gone: Callable) -> bool:
+	while environment != null and bool(environment.call("painter_pending")):
+		await tree.process_frame
+		if gone.call():
+			return false
+	return not gone.call()
+
+
+## On a fresh enclosed map, moves Home so the seed room at the map's middle stands in the middle of
+## the board's free span: right of the open tool pane and left of the first-strokes card (or of the
+## window's right edge when the card is not showing), touching neither: the look-at point moves,
+## not the room, and Home zooms out when the room is wider than OPENING_ROOM_SHARE of that span
+## (opening_zoom). Waits at most OPENING_PANE_FRAMES for the pane to open (open_on_tool waits for
+## the rail's reveal); DrawerContainer.free_span reads where the pane's slide is heading.
+func _frame_opening(generation: int) -> void:
+	for _frame in OPENING_PANE_FRAMES:
+		if panel.is_open or _superseded(generation):
+			break
+		await get_tree().process_frame
+	if _superseded(generation) or not is_instance_valid(_game_map) or editor == null:
+		return
+	var canvas := panel.get_viewport()
+	var span := DrawerContainer.free_span(canvas)
+	if welcome.visible:
+		var card := welcome.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, welcome.size)
+		span.y = minf(span.y, card.position.x)
+	var width := canvas.get_visible_rect().size.x
+	var camera := _game_map.camera_node
+	var controller := _game_map.get_camera_controller()
+	var zoom: float = controller.orbit_view().target_zoom
+	var corners: Array[Vector3] = []
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var at: Vector2 = corner * SEED_ROOM_SIZE_M * 0.5
+		corners.append(editor.to_world(Vector3(at.x, 0.0, at.y)))
+	var wider := opening_zoom(camera, zoom, corners, (span.y - span.x) / width)
+	if wider > zoom:
+		var middle: Variant = _ground_under(camera, 0.5)
+		if middle != null:
+			controller.frame_ground(Vector2(middle.x, middle.z), wider)
+	var shift := opening_shift(camera, (span.x + span.y) * 0.5 / width)
+	_game_map.cameraholder_node.global_position += shift
+	controller.capture_home_position()
+
+
+## The zoom (orthographic size) at which the box through `corners` (world points) is at most
+## OPENING_ROOM_SHARE of `free_share` (a share of the view's width): `zoom`, the camera's present
+## one, when it already fits. The table camera is orthographic, so a thing's width on screen goes
+## as one over the zoom.
+static func opening_zoom(
+	camera: Camera3D, zoom: float, corners: Array[Vector3], free_share: float
+) -> float:
+	var width := camera.get_viewport().get_visible_rect().size.x
+	var low := INF
+	var high := -INF
+	for corner in corners:
+		var x := camera.unproject_position(corner).x
+		low = minf(low, x)
+		high = maxf(high, x)
+	var room_share := (high - low) / width
+	if corners.is_empty() or free_share <= 0.0:
+		return zoom
+	return zoom * maxf(1.0, room_share / (free_share * OPENING_ROOM_SHARE))
+
+
+## Where the ray through `share` of the view's width, at its middle height, meets the ground plane
+## (y 0), or null.
+static func _ground_under(camera: Camera3D, share: float) -> Variant:
+	var view := camera.get_viewport().get_visible_rect().size
+	var at := Vector2(view.x * share, view.y * 0.5)
+	return Plane(Vector3.UP, 0.0).intersects_ray(
+		camera.project_ray_origin(at), camera.project_ray_normal(at)
+	)
+
+
+## The move of the camera's holder that brings what stands at the middle of `camera`'s view to
+## `share` of the view's width (0.5: no move), at the same height on screen. Flat (y 0): the holder
+## slides over the ground. Exact for the orthographic table camera, whose rays are parallel, so the
+## shift is the same on every ground height. Zero when a ray misses the ground plane.
+static func opening_shift(camera: Camera3D, share: float) -> Vector3:
+	var at_middle: Variant = _ground_under(camera, 0.5)
+	var at_target: Variant = _ground_under(camera, share)
+	if at_middle == null or at_target == null:
+		return Vector3.ZERO
+	var shift: Vector3 = at_middle - at_target
+	shift.y = 0.0
+	return shift
 
 
 func _install(root: Node3D, loaded: MapDocument) -> void:

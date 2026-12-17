@@ -6,7 +6,9 @@ extends GutTest
 ## before. New map offers the crypt and the dungeon (the cave held back) as Start-from picture
 ## tiles and makes a flat, dry, bare map that takes the rock fill, one seed room and one lamp as
 ## its start (Undo has nothing to take back). The play HUD hides its time pebble on such a map
-## (so the Sun pane cannot be opened there), and the painted sky and skirt draw the void.
+## (so the Sun pane cannot be opened there), and the painted sky and skirt draw the void. A new
+## map's loading screen stays up while the painter compiles, so the first map of a process never
+## shows in the open-air look, and its Home frames the seed room in the board's free span.
 
 var _rigs: Array[TerraRig] = []
 
@@ -196,3 +198,80 @@ func test_the_painted_sky_and_skirt_draw_the_void_only_when_enclosed() -> void:
 	assert_true(scene.take(env, null, RenderStyle.DEFAULT_SHEET, "summer", 45.0))
 	assert_eq(sky.get_shader_parameter(&"void_on"), 0.0, "an open sky again")
 	scene.release()
+
+
+## Stands in for LevelEnvironmentManager while PainterWarmup compiles: painter_pending() is true
+## for `frames` calls.
+class PendingPainter:
+	extends RefCounted
+	var frames := 0
+	var asked := 0
+
+	func painter_pending() -> bool:
+		asked += 1
+		return asked <= frames
+
+
+func test_a_new_map_keeps_its_loading_screen_until_the_painter_is_ready() -> void:
+	# The first map of a process: the painter's shaders compile for several frames, and the map must
+	# not show before its own (enclosed) mood can be drawn.
+	var level := AuthoringController.new_level()
+	level.look = RenderStyle.enclosed_look()
+	var drawn := RenderStyle.resolve(level.look, level.environment_preset, RenderStyle.CHOICE_MAP)
+	assert_eq(drawn["mood"], RenderStyle.ENCLOSED_MOOD, "the first open resolves the enclosed mood")
+	var painter := PendingPainter.new()
+	painter.frames = 5
+	var start := Engine.get_process_frames()
+	var held: bool = await AuthoringController.hold_for_painter(
+		get_tree(), painter, func() -> bool: return false
+	)
+	assert_true(held)
+	assert_gte(Engine.get_process_frames() - start, 5, "held while the painter was pending")
+	assert_false(painter.painter_pending(), "let go once it was ready")
+
+
+func test_holding_for_the_painter_stops_when_the_open_is_superseded() -> void:
+	var painter := PendingPainter.new()
+	painter.frames = 1000
+	var held: bool = await AuthoringController.hold_for_painter(
+		get_tree(), painter, func() -> bool: return true
+	)
+	assert_false(held)
+	assert_lt(painter.asked, 3, "stopped at once")
+
+
+func test_the_opening_shift_brings_the_middle_to_the_free_span_centre() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	add_child_autofree(view)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 13.9
+	view.add_child(camera)
+	camera.position = Vector3(14.6, 9.9, 14.6)
+	camera.look_at(Vector3.ZERO)
+	assert_almost_eq(
+		AuthoringController.opening_shift(camera, 0.5).length(), 0.0, 1e-3, "the middle: no move"
+	)
+	var shift := AuthoringController.opening_shift(camera, 0.55)
+	assert_almost_eq(shift.y, 0.0, 1e-6, "the holder slides over the ground")
+	camera.position += shift
+	var seen := camera.unproject_position(Vector3.ZERO)
+	assert_almost_eq(seen.x, 0.55 * 1280.0, 1.0, "the map's middle at 55% of the width")
+	assert_almost_eq(seen.y, 360.0, 1.0, "at the same height on screen")
+	var room: Array[Vector3] = [Vector3(-4, 0, -3.5), Vector3(4, 0, -3.5), Vector3(4, 0, 3.5)]
+	var low := INF
+	var high := -INF
+	for corner in room:
+		low = minf(low, camera.unproject_position(corner).x)
+		high = maxf(high, camera.unproject_position(corner).x)
+	var room_share := (high - low) / 1280.0
+	assert_eq(
+		AuthoringController.opening_zoom(camera, 13.9, room, room_share * 2.0),
+		13.9,
+		"a room well inside the span keeps the zoom"
+	)
+	var wider := AuthoringController.opening_zoom(camera, 13.9, room, room_share)
+	assert_almost_eq(
+		wider, 13.9 / AuthoringController.OPENING_ROOM_SHARE, 1e-3, "a room as wide as the span"
+	)
