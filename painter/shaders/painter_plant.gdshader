@@ -179,6 +179,7 @@ void fragment() {
 	}
 	f_n = n;
 	f_lpw = v_wp;
+	f_lpo = v_o;
 	f_variant = variant;
 	f_mul = mul;
 	f_wob = wob;
