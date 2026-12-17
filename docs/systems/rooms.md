@@ -186,14 +186,24 @@ to its ceiling, one undo step); after that the gestures are live. The fill leave
 `RoomGround.RIM_M` (0.5 m) at the base along the board's edge, so the ink's own edge line and
 hatching draw where the map ends.
 
-A new map of an enclosed place (New map's "Enclosed places": a biome tagged `enclosed`,
+### New map
+
+A new map of an enclosed place (a Start-from picture tile of New map: a biome tagged `enclosed`,
 `NewMap.is_enclosed_spec`) needs no such step: `NewMap.create` makes it flat, dry and bare on the
-biome's floor surface, and `AuthoringController._fill_enclosed` runs `start_floor` as it opens and
-then clears the history, so the rock is where the map starts and Undo has nothing to take back. The
-map opens with the Rooms tool in hand and its pane showing (`AuthoringPanel.open_on_tool`, which
-waits for the rail's slide-in, since a rail press while the drawer animates is dropped), and the
-first-strokes card says "Drag across the rock to carve your first room."
-(`AuthoringWelcome.ENCLOSED_BODY`).
+biome's floor surface, and `AuthoringController.start_enclosed` runs `start_floor` as it opens,
+carves one seed room (`SEED_ROOM_SIZE_M`, 6 x 5 m at the map's middle, on the place's own floor with
+the Rooms tool's default walls) and stands one lamp in it (`LightEditor.add_light`), then
+`_fill_enclosed` clears the history: the rock and the seed room are where the map starts, Undo has
+nothing to take back, and the room is one Delete away. `AuthoringController.SEED_ROOM` is the switch
+(off: plain rock). The map opens with the Rooms tool in hand and its pane showing
+(`AuthoringPanel.open_on_tool`, which waits for the rail's slide-in, since a rail press while the
+drawer animates is dropped), and the first-strokes card says "Drag across the rock to carve your next
+room." (`AuthoringWelcome.ENCLOSED_BODY`).
+
+New map offers the crypt and the dungeon. The cave biome stays tagged `enclosed` in the library but
+is held back (`NewMapDialog.HELD_BACK_PLACES`): a cave wants a cave brush (a rough rock wall, an
+uneven outline), and carved with this tool it is a dungeon under another name. Remove "cave" from
+that list to offer it again.
 
 Gestures, told apart by what lies under the press (`RoomGesture.begin`; no mode chips, no pick
 needed first), each starting on a visibly different thing:

@@ -91,11 +91,14 @@ const DARKS_L := 0.55
 const DARKS_MIN_CHROMA := 0.09
 const DARKS_KNEE := 0.15
 const DARKS_FROM := 0.35
-## The share of the void's colour the vignette takes away at the screen's corners.
-const VOID_VIGNETTE := 0.65
-## The void's colour is the mood's sky tone times this (linear): the tone alone measured about
-## sRGB (1, 2, 15) beside the board under the vignette, a black rather than the mood's indigo.
-const VOID_LIFT := 1.8
+## The share of the void's colour (in linear light) the vignette takes away at the screen's
+## corners: from VOID_COLOR beside the board to about sRGB (10, 8, 29) in the corners.
+const VOID_VIGNETTE := 0.85
+## The void beside the board: a deep indigo a step LIGHTER than the rock's ink (its top about sRGB
+## (21, 20, 27), its side (13, 12, 17)), so the ink slab is the darkest shape on screen and the
+## board stands out as a silhouette. The mood's sky tone (oklch 0.14) read as black, about sRGB
+## (5, 5, 26), 1.03:1 against the slab's side, which left the vignette unseen.
+const VOID_COLOR := Color8(40, 32, 80)
 ## Environment properties Painted writes (and restores).
 const ENV_PROPS: Array[StringName] = [
 	&"background_mode",
@@ -227,12 +230,6 @@ func sky_material() -> ShaderMaterial:
 	return _material
 
 
-## The void's colour for a mood whose sky tone is `sky`: the tone lifted VOID_LIFT in linear light.
-static func void_color(sky: Color) -> Color:
-	var lin := sky.srgb_to_linear()
-	return Color(lin.r * VOID_LIFT, lin.g * VOID_LIFT, lin.b * VOID_LIFT).linear_to_srgb()
-
-
 func _apply_env(
 	env: Environment, tones: Dictionary, sheet: Dictionary, mood: String, elevation: float
 ) -> void:
@@ -248,11 +245,11 @@ func _apply_env(
 	var backdrop := PainterBackdrop.uniforms(sheet, mood, elevation)
 	for key: StringName in backdrop:
 		_material.set_shader_parameter(key, backdrop[key])
-	# An enclosed place stands in a void (painter_sky.gdshader): the mood's sky tone, a step
-	# darker than the rock's ink, under a soft vignette, with no sky, far ground or backdrop.
+	# An enclosed place stands in a void (painter_sky.gdshader): VOID_COLOR, a step lighter than
+	# the rock's ink, under a soft vignette, with no sky, far ground or backdrop.
 	var enclosed := PainterSheet.is_enclosed(sheet, mood)
 	_material.set_shader_parameter(&"void_on", 1.0 if enclosed else 0.0)
-	_material.set_shader_parameter(&"void_color", void_color(tones["sky"]))
+	_material.set_shader_parameter(&"void_color", VOID_COLOR)
 	_material.set_shader_parameter(&"void_vignette", VOID_VIGNETTE)
 	env.background_mode = Environment.BG_SKY
 	env.background_color = tones["horizon"]

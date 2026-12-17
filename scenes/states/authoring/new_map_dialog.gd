@@ -6,11 +6,13 @@ extends AnimatedCanvasLayerPanel
 ## plus Bare ground, each a wide painted strip by BiomeThumbnail, landform from
 ## StartingLandform.KINDS) and nothing to type; the ground surface follows from the biome and
 ## is named under its tiles, as the landform's caption is under its own, so each choice
-## explains itself where it is made. The enclosed places (a dungeon, a crypt, a cave) are a field
-## of word tiles of their own ("Enclosed places"): on the wide sheet in the free half of the Size
-## line, on the narrow one after the open places. Picking one hides the Landform row, since such a
-## map starts flat and filled with rock, and says so in the row's caption line.
-## Create is the one primary action. On the
+## explains itself where it is made. The enclosed places (a dungeon, a crypt) are Start-from
+## choices like the open ones: picture tiles at the end of the same grid (an engine crop of a lit
+## room of that place, ENCLOSED_TILE_DIR), so one tile is ever marked chosen and ten open places
+## plus two enclosed ones fill the wide sheet's two lines. Picking one hides the Landform row and
+## its caption, since such a map starts flat and filled with rock, and the ground caption says so
+## in one line (enclosed_note); the row's box keeps its height, so the dialog does not jump, and
+## the header stops asking for a shape. Create is the one primary action. On the
 ## smallest canvas (1280x720, 150% on 1080p) all three fields show without scrolling.
 ##
 ## Emits map_chosen({"size_ft", "biome_id", "landform", "seed"}) and closes; Cancel, the
@@ -26,7 +28,7 @@ extends AnimatedCanvasLayerPanel
 ## and Create stay in view.
 ##
 ## One track: the size tiles take the biome columns (three of three on the 600 sheet, three
-## of six on the 960, left-aligned), so a size tile is exactly as wide as a biome tile and
+## of six on the 960), so a size tile is exactly as wide as a biome tile and
 ## never outweighs it, and the six landforms fill a line of the same columns on the 960
 ## sheet (two to a biome column on the 600). Six to a line, not five: five left the nine
 ## starting places one short of two full lines, and five columns put the landforms on a
@@ -50,8 +52,6 @@ const BIOME_TILE_SIZE := Vector2(96, 80)
 const BIOME_STRIP_PX := Vector2i(168, 56)
 const BIOME_COLUMNS := 3
 const BIOME_COLUMNS_WIDE := 6
-## Half a wide line's columns: the size field's and the enclosed places' share of the size line.
-const HALF_LINE_COLUMNS := 3
 ## The sheet's width tokens (docs/UI_TASTE.md S5), and the canvas height under which the
 ## wide one is used (the 600 sheet needs about 876 px: its height and space_5 above and below).
 const SHEET_WIDTH := 600.0
@@ -59,10 +59,21 @@ const WIDE_SHEET_WIDTH := 960.0
 const WIDE_BELOW_PX := 880.0
 const LANDFORM_TILE_SIZE := Vector2(80, 56)
 const LANDFORM_PREFIX := "landform_"
-## The enclosed places' field caption, and the line that stands in for the Landform row while one
-## is picked.
-const ENCLOSED_CAPTION := "Enclosed places"
-const ENCLOSED_NOTE := "Starts as solid rock. Drag across it to carve your first room."
+## The enclosed places' tile pictures, `<place>.png` (the biome id's first word: dungeon, crypt):
+## engine crops of a new map of that place in play (its seed room's walls on its own floor, the
+## lamp's warm pool), cropped from a windowed render job's frame at BIOME_STRIP_PX with a painted
+## strip's rounded corners. A place without one shows its rock ink (drawn_enclosed).
+const ENCLOSED_TILE_DIR := "res://assets/enclosed_tiles/"
+## Enclosed places New map does not offer yet, by the biome id's first word. A cave is carved with
+## a cave brush (a rough rock wall, an uneven outline) that does not exist; carved with the Rooms
+## tool it is a dungeon under another name. The cave biome stays enclosed in the library; remove
+## "cave" here to offer it again (docs/systems/rooms.md "New map").
+const HELD_BACK_PLACES: Array[String] = ["cave"]
+## The header's line, with and without the shape row (an enclosed place has no landform).
+const SUBTITLE := "Pick a size, a place and a shape to start from."
+const SUBTITLE_ENCLOSED := "Pick a size and a place to start from."
+## The ground caption's one line for an enclosed place (enclosed_note), "%s" its name.
+const ENCLOSED_NOTE := "A %s starts as solid rock. Drag across it to carve your first room."
 const SIZE_HINTS := {
 	100: "20 x 20 squares: a skirmish",
 	150: "30 x 30 squares: room to maneuver",
@@ -82,8 +93,6 @@ var biome_field: TileField
 ## (LibraryGroups: alphabetical by name, its default biome first), each headed by the library's
 ## name. Empty while core is the only library, which leaves the dialog as it has always been.
 var library_fields: Array[TileField] = []
-## The enclosed places (enclosed_biomes), under the open ones; null when no library serves one.
-var enclosed_field: TileField = null
 ## "Manage collections...", the quiet link at the footer's left (LibraryManager).
 var manage_button: Button
 var ground_caption: Label
@@ -105,8 +114,10 @@ var _scroll: ScrollContainer
 var _fields: VBoxContainer
 ## Holds the starting-place fields, built again when the collections change.
 var _biome_holder: VBoxContainer
-## The size field's line, which also holds the enclosed places on the wide sheet.
-var _size_row: HBoxContainer
+## Holds the Landform row and its caption; while an enclosed place hides them it keeps their
+## height (_shape_height), so the sheet does not jump.
+var _shape_box: VBoxContainer
+var _shape_height := 0.0
 
 @onready var _body: VBoxContainer = %Body
 @onready var _panel: PanelContainer = %PanelContainer
@@ -115,7 +126,7 @@ var _size_row: HBoxContainer
 func _on_panel_ready() -> void:
 	header = MenuHeader.new()
 	header.name = "Header"
-	header.setup("New map", "Pick a size, a place and a shape to start from.", true)
+	header.setup("New map", SUBTITLE, true)
 	header.close_requested.connect(_on_cancel_pressed)
 	_body.add_child(header)
 	_build_scroll()
@@ -131,16 +142,7 @@ func _on_panel_ready() -> void:
 		)
 	size_field.tiles.select(StringName("size_%d" % _size_ft))
 	size_field.tiles.selection_changed.connect(_on_size_selected)
-	# Size shares its line with the enclosed places on the wide sheet (_fit_to_canvas): three
-	# size tiles leave half the line free, and the dialog must fit 720p without scrolling.
-	_size_row = HBoxContainer.new()
-	_size_row.name = "SizeRow"
-	_size_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The row's gap is the tiles' own (TileRow.gap), which no theme variation holds: with it the
-	# size and enclosed tiles stand exactly on the biome track's columns.
-	_size_row.add_theme_constant_override("separation", size_field.tiles.gap)
-	_size_row.add_child(size_field)
-	_fields.add_child(_size_row)
+	_fields.add_child(size_field)
 	if preset.has("size_ft"):
 		_size_ft = int(preset.size_ft)
 		size_field.visible = false
@@ -178,12 +180,17 @@ func _on_panel_ready() -> void:
 	_landform = StartingLandform.FLAT if _auto_flat else _biome_landform
 	landform_field.tiles.select(landform_tile(_landform))
 	landform_field.tiles.selection_changed.connect(_on_landform_selected)
-	_fields.add_child(landform_field)
+	_shape_box = VBoxContainer.new()
+	_shape_box.name = "ShapeBox"
+	_shape_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shape_box.theme_type_variation = &"BoxContainerSpaced"
+	_shape_box.add_child(landform_field)
+	_fields.add_child(_shape_box)
 
 	landform_caption = Label.new()
 	landform_caption.name = "LandformCaption"
 	landform_caption.theme_type_variation = &"Caption"
-	_fields.add_child(landform_caption)
+	_shape_box.add_child(landform_caption)
 	_refresh_landform_caption()
 
 	var footer := HBoxContainer.new()
@@ -227,14 +234,45 @@ static func offered_biomes(root: String) -> Array[Dictionary]:
 	return out
 
 
-## The enclosed places New map offers under the open ones (PaletteLibrary.is_enclosed: a dungeon,
-## a crypt, a cave), from every served library. A map of one starts flat and filled with rock.
+## The enclosed places New map offers after the open ones (PaletteLibrary.is_enclosed: a dungeon,
+## a crypt), from every served library, less HELD_BACK_PLACES. A map of one starts flat and
+## filled with rock.
 static func enclosed_biomes(root: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for biome in PaletteLibrary.biomes(root):
-		if PaletteLibrary.is_enclosed(biome):
+		if PaletteLibrary.is_enclosed(biome) and not HELD_BACK_PLACES.has(place_of(biome)):
 			out.append(biome)
 	return out
+
+
+## The place an enclosed biome is, its id's first word ("dungeon" for "dungeon_summer_s1"): the
+## name of its tile picture and of HELD_BACK_PLACES' entries.
+static func place_of(biome: Dictionary) -> String:
+	return String(biome.get("id", "")).get_slice("_", 0)
+
+
+## An enclosed place's tile picture: its engine crop (ENCLOSED_TILE_DIR), else drawn_enclosed().
+static func enclosed_picture(biome: Dictionary) -> Texture2D:
+	var path := ENCLOSED_TILE_DIR + place_of(biome) + ".png"
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return drawn_enclosed()
+
+
+## The fallback picture of an enclosed place: the rock's ink across the strip, the corners
+## rounded as a painted strip's (no sky: an enclosed place has none).
+static func drawn_enclosed() -> Texture2D:
+	var image := Image.create(BIOME_STRIP_PX.x, BIOME_STRIP_PX.y, false, Image.FORMAT_RGBA8)
+	image.fill(Color8(21, 20, 27))
+	return ImageTexture.create_from_image(
+		RoomToolPane.rounded(image, roundi(BiomeThumbnail.STRIP_CORNER * BIOME_STRIP_PX.y))
+	)
+
+
+## The ground caption's line for enclosed place `biome`: "A dungeon starts as solid rock. Drag
+## across it to carve your first room."
+static func enclosed_note(biome: Dictionary) -> String:
+	return ENCLOSED_NOTE % String(biome.get("name", "place")).to_lower()
 
 
 ## Builds the "Start from" fields in the holder: core's tiles and Bare ground, then one field per
@@ -267,6 +305,15 @@ func _build_biome_fields(keep: String) -> void:
 		BiomeThumbnail.bare_strip(bare, BIOME_STRIP_PX, palette_root, true)
 	)
 	var enclosed := enclosed_biomes(palette_root)
+	for biome in enclosed:
+		var label := AuthoringPanel.short_name(String(biome["name"]))
+		biome_field.tiles.add_tile(
+			StringName(biome["id"]),
+			label,
+			"",
+			"%s: starts as solid rock to carve rooms in" % label,
+			enclosed_picture(biome)
+		)
 	var still_there := keep == NewMap.BARE_BIOME
 	for biome in biomes + enclosed:
 		still_there = still_there or biome["id"] == keep
@@ -281,29 +328,6 @@ func _build_biome_fields(keep: String) -> void:
 		field.tiles.select(_tile_for_biome(_biome_id))
 		library_fields.append(field)
 		_biome_holder.add_child(field)
-	enclosed_field = null
-	if not enclosed.is_empty():
-		enclosed_field = _enclosed_field(enclosed)
-		enclosed_field.tiles.select(_tile_for_biome(_biome_id))
-		_biome_holder.add_child(enclosed_field)
-
-
-## The "Enclosed places" field: one word tile per enclosed biome, as tall as a size tile so it can
-## share the size line, a pick clearing the other fields'. Word tiles, not painted strips: a strip
-## paints a horizon and sky, which an enclosed place does not have.
-func _enclosed_field(enclosed: Array[Dictionary]) -> TileField:
-	var field := TileField.new()
-	field.name = "EnclosedField"
-	field.caption = ENCLOSED_CAPTION
-	field.tiles.tile_min_size = SIZE_TILE_SIZE
-	field.tiles.columns = BIOME_COLUMNS
-	for biome in enclosed:
-		var label := String(biome["name"])
-		field.tiles.add_tile(
-			StringName(biome["id"]), AuthoringPanel.short_name(label), "", ENCLOSED_NOTE
-		)
-	field.tiles.selection_changed.connect(_on_biome_selected)
-	return field
 
 
 ## A collection was added, switched or removed (EventBus.foliage_library_changed): the starting
@@ -312,9 +336,6 @@ func _on_libraries_changed(_library: String) -> void:
 	if _closing or not is_instance_valid(_biome_holder):
 		return
 	var keep := _biome_id
-	if is_instance_valid(enclosed_field) and enclosed_field.get_parent() == _size_row:
-		_size_row.remove_child(enclosed_field)
-		enclosed_field.queue_free()
 	for child in _biome_holder.get_children():
 		_biome_holder.remove_child(child)
 		child.queue_free()
@@ -362,23 +383,11 @@ func _fit_to_canvas() -> void:
 	var wide := canvas.y < WIDE_BELOW_PX and canvas.x >= WIDE_SHEET_WIDTH + 2.0 * margin
 	_panel.custom_minimum_size.x = WIDE_SHEET_WIDTH if wide else SHEET_WIDTH
 	var columns := BIOME_COLUMNS_WIDE if wide else BIOME_COLUMNS
-	# On the wide sheet the enclosed places take the free half of the size line, each field three
-	# columns of the half and the row's gap the tiles' gap, so every tile keeps the biome track;
-	# on the narrow sheet (or with the size preset) they close the starting places.
-	var beside := wide and size_field.visible and enclosed_field != null
-	if enclosed_field != null:
-		var home: Container = _size_row if beside else _biome_holder
-		if enclosed_field.get_parent() != home:
-			enclosed_field.get_parent().remove_child(enclosed_field)
-			home.add_child(enclosed_field)
 	var column_fields: Array[TileField] = [size_field]
 	column_fields.append_array(_biome_fields())
 	for field in column_fields:
-		var wanted_columns := columns
-		if beside and (field == size_field or field == enclosed_field):
-			wanted_columns = HALF_LINE_COLUMNS
-		if field.tiles.columns != wanted_columns:
-			field.tiles.columns = wanted_columns
+		if field.tiles.columns != columns:
+			field.tiles.columns = columns
 	var chrome := _panel.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
 	var room := canvas.y - 2.0 * margin - chrome
 	# The ring gutter (ShadowGutter) holds the fields in from the scroll's top and bottom too.
@@ -460,12 +469,10 @@ func _library_field(group: Dictionary) -> TileField:
 	return field
 
 
-## Every biome field, core's first, the enclosed places last.
+## Every biome field, core's (which also holds the enclosed places) first.
 func _biome_fields() -> Array[TileField]:
 	var out: Array[TileField] = [biome_field]
 	out.append_array(library_fields)
-	if enclosed_field != null:
-		out.append(enclosed_field)
 	return out
 
 
@@ -545,16 +552,21 @@ func _set_landform(kind: String) -> void:
 	_refresh_landform_caption()
 
 
-## The landform's caption, or for an enclosed place (which has no landform: its map starts flat
-## and filled with rock) the row hidden and ENCLOSED_NOTE in its place.
+## The landform's caption; for an enclosed place (which has no landform: its map starts flat and
+## filled with rock) the row and its caption hidden in a box that keeps their height, the header
+## without its shape, and the ground caption's one line (_refresh_ground_caption) in their stead.
 func _refresh_landform_caption() -> void:
 	if landform_caption == null:
 		return
 	var enclosed := is_enclosed_pick()
+	if enclosed and landform_field.visible:
+		_shape_height = _shape_box.get_combined_minimum_size().y
+	_shape_box.custom_minimum_size.y = _shape_height if enclosed else 0.0
 	landform_field.visible = not enclosed
-	landform_caption.text = (
-		ENCLOSED_NOTE if enclosed else String(StartingLandform.CAPTIONS.get(_landform, ""))
-	)
+	landform_caption.visible = not enclosed
+	landform_caption.text = String(StartingLandform.CAPTIONS.get(_landform, ""))
+	if not preset.has("size_ft"):
+		header.caption_label.text = SUBTITLE_ENCLOSED if enclosed else SUBTITLE
 
 
 ## Whether the chosen place is an enclosed one (enclosed_biomes).
@@ -576,8 +588,12 @@ func _prebake_ground() -> void:
 		)
 
 
-## "Ground: forest floor" -- the surface the map will start on, derived from the biome.
+## "Ground: forest floor" -- the surface the map will start on, derived from the biome; for an
+## enclosed place its one line (enclosed_note).
 func _refresh_ground_caption() -> void:
+	if is_enclosed_pick():
+		ground_caption.text = enclosed_note(PaletteLibrary.biome(_biome_id, palette_root))
+		return
 	var surface := NewMap.BARE_SURFACE
 	if _biome_id != NewMap.BARE_BIOME:
 		var biome_surface: String = PaletteLibrary.biome(_biome_id, palette_root).get(

@@ -3,8 +3,9 @@ extends GutTest
 ## docs/systems/rooms.md "The tool"): a map of a biome tagged enclosed records the enclosed mood in
 ## its look, resolves Painted in that mood whatever the preset and the Settings choice, reads the
 ## pools, and keeps it across the level codec and a host's snapshot; an open map resolves as
-## before. New map offers the enclosed places in their own field and makes a flat, dry, bare map
-## that takes the rock fill as its start (Undo has nothing to take back). The Sun pane hides its
+## before. New map offers the crypt and the dungeon (the cave held back) as Start-from picture
+## tiles and makes a flat, dry, bare map that takes the rock fill, one seed room and one lamp as
+## its start (Undo has nothing to take back). The Sun pane hides its
 ## time and sun controls on such a map, the play HUD its time pebble, and the painted sky and skirt
 ## draw the void.
 
@@ -22,9 +23,16 @@ func _enclosed_ids() -> Array[String]:
 	return out
 
 
-func test_core_serves_three_enclosed_places_and_new_map_offers_them_apart() -> void:
+func test_new_map_offers_crypt_and_dungeon_and_holds_the_cave_back() -> void:
 	var ids := _enclosed_ids()
-	assert_eq(ids.size(), 3, "dungeon, crypt and cave: %s" % str(ids))
+	assert_eq(ids.size(), 2, "crypt and dungeon: %s" % str(ids))
+	var cave := false
+	for biome in PaletteLibrary.biomes(PaletteLibrary.DEFAULT_ROOT):
+		if NewMapDialog.place_of(biome) == "cave":
+			cave = true
+			assert_true(PaletteLibrary.is_enclosed(biome), "the cave stays enclosed in data")
+			assert_false(ids.has(String(biome["id"])), "but is not offered")
+	assert_true(cave, "core still serves the cave")
 	for biome in NewMapDialog.offered_biomes(PaletteLibrary.DEFAULT_ROOT):
 		assert_false(ids.has(String(biome["id"])), "an enclosed place is not among the open ones")
 	for id in ids:
@@ -110,33 +118,49 @@ func test_a_fresh_enclosed_map_takes_the_rock_as_its_start() -> void:
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the map loads")
 	# What AuthoringController._fill_enclosed does once the map is open.
-	assert_true(rig.editor.rooms.start_floor(RoomsTool.floor_base(rig.editor)), "filled")
+	assert_true(AuthoringController.start_enclosed(rig.editor), "filled")
 	rig.history.clear()
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the rock lands")
-	assert_false((rig.doc.rooms as RoomPlan).rock_ids.is_empty(), "rock")
+	var plan := rig.doc.rooms as RoomPlan
+	assert_false(plan.rock_ids.is_empty(), "rock")
+	assert_eq(plan.rooms.size(), 1, "one seed room")
+	assert_eq(String(plan.rooms[0]["surface"]), doc.base_surface, "on the place's own floor")
+	assert_eq(rig.doc.lights.size(), 1, "one light")
+	assert_eq(String(rig.doc.lights[0]["kind"]), "lamp")
 	assert_eq(rig.history.undo_count(), 0, "Undo has nothing to take back")
 
 
-func test_the_dialog_groups_enclosed_places_and_drops_the_landform() -> void:
+func test_the_dialog_holds_enclosed_places_as_start_from_pictures() -> void:
 	var dialog: NewMapDialog = (
 		load("res://scenes/states/authoring/new_map_dialog.tscn").instantiate()
 	)
 	add_child_autofree(dialog)
-	assert_not_null(dialog.enclosed_field, "an Enclosed places field")
-	assert_eq(dialog.enclosed_field.caption, NewMapDialog.ENCLOSED_CAPTION)
-	assert_eq(dialog.enclosed_field.tiles.get_child_count(), 3)
+	var ids := _enclosed_ids()
+	var tiles := dialog.biome_field.tiles
+	for id in ids:
+		var tile := tiles.find_child(id, false, false) as Button
+		assert_not_null(tile, "%s is a Start-from tile" % id)
+		if tile != null:
+			assert_not_null(tile.icon, "%s: a picture tile" % id)
 	assert_true(dialog.landform_field.visible)
-	var id := _enclosed_ids()[1]
+	var open_height := dialog._fields.get_combined_minimum_size().y
+	var id := ids[ids.size() - 1]
+	tiles.select(StringName(id))
 	dialog._on_biome_selected(StringName(id))
-	assert_eq(dialog.enclosed_field.tiles.selected, StringName(id))
+	assert_eq(tiles.selected, StringName(id), "one tile marked")
 	assert_false(dialog.landform_field.visible, "no landform for a room in the rock")
-	assert_eq(dialog.landform_caption.text, NewMapDialog.ENCLOSED_NOTE)
+	assert_false(dialog.landform_caption.visible)
+	var biome := PaletteLibrary.biome(id)
+	assert_eq(dialog.ground_caption.text, NewMapDialog.enclosed_note(biome), "one line")
+	assert_eq(dialog.header.caption_label.text, NewMapDialog.SUBTITLE_ENCLOSED, "no shape promised")
+	assert_eq(
+		dialog._fields.get_combined_minimum_size().y, open_height, "the sheet keeps its height"
+	)
 	assert_eq(dialog.current_spec()["landform"], StartingLandform.FLAT)
 	assert_eq(dialog.current_spec()["biome_id"], id)
 	dialog._on_biome_selected(&"temperate_forest_summer_s1")
 	assert_true(dialog.landform_field.visible, "an open place has its landform again")
-	for tile: Button in dialog.enclosed_field.tiles.get_children():
-		assert_null(tile.icon, "%s: a word tile, no painted strip with a sky" % tile.text)
+	assert_eq(dialog.header.caption_label.text, NewMapDialog.SUBTITLE)
 
 
 func test_the_welcome_card_says_carve_on_an_enclosed_map() -> void:
@@ -187,12 +211,9 @@ func test_the_painted_sky_and_skirt_draw_the_void_only_when_enclosed() -> void:
 	assert_true(scene.take(env, null, RenderStyle.DEFAULT_SHEET, RenderStyle.ENCLOSED_MOOD, 45.0))
 	var sky := scene.sky_material()
 	assert_eq(sky.get_shader_parameter(&"void_on"), 1.0, "the void")
-	var tones := PainterSheet.tones(
-		PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET), RenderStyle.ENCLOSED_MOOD, 50.0
-	)
-	var want := PainterScene.void_color(tones["sky"])
-	assert_eq(sky.get_shader_parameter(&"void_color"), want, "the mood's sky tone, lifted")
-	assert_gt(want.get_luminance(), (tones["sky"] as Color).get_luminance(), "a colour, not a black")
+	var want := PainterScene.VOID_COLOR
+	assert_eq(sky.get_shader_parameter(&"void_color"), want, "the void's indigo")
+	assert_gt(want.get_luminance(), Color8(21, 20, 27).get_luminance(), "lighter than the ink")
 	assert_true(scene.take(env, null, RenderStyle.DEFAULT_SHEET, "summer", 45.0))
 	assert_eq(sky.get_shader_parameter(&"void_on"), 0.0, "an open sky again")
 	scene.release()

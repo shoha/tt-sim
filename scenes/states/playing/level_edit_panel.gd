@@ -361,7 +361,14 @@ func _on_pane_requested(id: StringName) -> void:
 	# The first pane shown comes in with the drawer, not crossfaded over it.
 	_stack.show_pane(id, _stack.current != &"")
 	_shown_pane = id
+	_update_values_toggle()
 	_update_foot()
+
+
+## Show values stands under every section that has a number to show: not under the Sun pane of an
+## enclosed map, which holds one line and no rows.
+func _update_values_toggle() -> void:
+	values_toggle.visible = not (_enclosed and _shown_pane == &"sun")
 
 
 ## The foot shows while the look has a change standing and the pane on show is a look pane
@@ -578,6 +585,7 @@ func initialize(
 	_has_map_defaults = not map_defaults.is_empty()
 	_has_map_sky = has_map_sky
 	_enclosed = RenderStyle.is_enclosed_look(level_data.look)
+	_update_values_toggle()
 	_env_model.load_from(state.environment_preset, state.environment_overrides, map_defaults)
 	# Panes not made yet load the state when they are (_on_pane_built).
 	if _stack.is_built(&"sky"):

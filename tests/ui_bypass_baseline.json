@@ -40,7 +40,7 @@
 			"color": 3
 		},
 		"res://scenes/states/authoring/new_map_dialog.gd": {
-			"override": 2
+			"override": 1
 		},
 		"res://scenes/states/authoring/paint_brush.gd": {
 			"color": 1

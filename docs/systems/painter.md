@@ -477,11 +477,13 @@ time pebble (`PlayHud.set_time_shown`).
 
 **The void.** Under an enclosed mood there is no sky, no far ground and no backdrop, in the table
 view and at the eye: `PainterScene._apply_env` sets `void_on` on `painter_sky.gdshader`, whose
-background is then `void_color` (`PainterScene.void_color`: the mood's `sky` tone, oklch 0.14 0.05
-278, lifted `VOID_LIFT` 1.8 in linear light, since the tone alone read as a black) under a soft screen
-vignette: `VOID_VIGNETTE` (0.65) of it taken away from 0.5 to 1.4 of the half diagonal (a smoothstep,
-no band). Measured in the 1920x1080 play capture: the void near the board's top corner sRGB (5, 5, 24),
-the frame's corner (3, 2, 19), the ink top (19, 17, 22), the block's side (14, 13, 19). The terrain's
+background is then `void_color` (`PainterScene.VOID_COLOR`, sRGB (40, 32, 80): a deep indigo a step
+LIGHTER than the rock's ink, so the ink slab is the darkest shape on screen and the board has a
+silhouette; the mood's `sky` tone read as a black, 1.03:1 against the slab's side, and hid the
+vignette) under a soft screen vignette: `VOID_VIGNETTE` (0.85, linear) of it taken away from 0.9 to
+1.32 of the half diagonal (a smoothstep; the table view's board covers the frame out to about 1.0, so
+a ramp from 0.45 had spent itself where the void shows, sRGB (13, 9, 30)), dithered by `VOID_DITHER`
+against banding. The terrain's
 skirt (TerrainSkirt) is hidden while the mood is enclosed and shown again under an open one
 (`PainterSurfaces._sync_skirt`).
 

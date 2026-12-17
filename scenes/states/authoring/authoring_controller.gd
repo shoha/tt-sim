@@ -52,6 +52,10 @@ const PALETTE_WARM_TIMEOUT_MS := 2000
 const PALETTE_WARM_FRAMES := 3
 ## Longest reopen_async() waits for the scatter to finish growing in before it copies the rows.
 const REOPEN_WAIT_MS := 20000
+## Whether a new enclosed map opens with one seed room carved and lit at its middle
+## (start_enclosed), and the room's size in meters. Off, it opens as plain rock.
+const SEED_ROOM := true
+const SEED_ROOM_SIZE_M := Vector2(6.0, 5.0)
 
 var level: LevelData = null
 var document: MapDocument = null
@@ -222,13 +226,33 @@ static func new_level() -> LevelData:
 
 
 ## A new enclosed map (NewMap.is_enclosed_spec) opens as a block of rock with its ink top
-## (RoomEditor.start_floor), the floor at the ground under the map's middle. The rock is where the
-## map starts, as a biome's cover is, so the history is cleared after it: Undo on a fresh dungeon
-## has nothing to take back, rather than leaving a flat floor with no rock and no rooms.
+## (start_enclosed). The rock and its seed room are where the map starts, as a biome's cover is,
+## so the history is cleared after them: Undo on a fresh dungeon has nothing to take back.
 func _fill_enclosed() -> void:
-	if editor == null or not editor.rooms.start_floor(RoomsTool.floor_base(editor)):
+	if editor == null or not start_enclosed(editor):
 		push_warning("AuthoringController: the enclosed map could not be filled with rock")
 	history.clear()
+
+
+## Fills `editor`'s map with rock (RoomEditor.start_floor, the floor at the ground under the map's
+## middle) and, while SEED_ROOM is on, carves one room of SEED_ROOM_SIZE_M at the map's middle on
+## the place's own floor (the document's base surface) with the Rooms tool's default walls, and
+## stands one lamp in it (LightEditor.add_light): the first frame shows lit walls and a warm pool
+## on the ink board, not a blank dark block, and the room is one Delete away. False when the rock
+## could not be filled.
+static func start_enclosed(editor: AuthoringEditor) -> bool:
+	if not editor.rooms.start_floor(RoomsTool.floor_base(editor)):
+		return false
+	if not SEED_ROOM:
+		return true
+	var rect := Rect2(-SEED_ROOM_SIZE_M * 0.5, SEED_ROOM_SIZE_M)
+	var surface := editor.document.base_surface
+	var wall := RoomBrush.new().style
+	if editor.rooms.add_room(RoomPlan.rect_room(0, rect, surface, wall)) < 0:
+		push_warning("AuthoringController: the seed room was refused: %s" % editor.rooms.last_problem)
+		return true
+	editor.lights.add_light("lamp", Vector2.ZERO)
+	return true
 
 
 func _offer_recovery(request: Dictionary) -> void:

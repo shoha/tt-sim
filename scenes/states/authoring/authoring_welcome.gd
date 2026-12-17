@@ -22,8 +22,9 @@ signal dismissed
 
 const TITLE := "Your first strokes"
 const BODY := "Pick Biome or Place on the left, then drag across the map to paint it."
-## The first-strokes body on a fresh enclosed map, which opens as rock with Rooms in hand.
-const ENCLOSED_BODY := "Drag across the rock to carve your first room."
+## The first-strokes body on a fresh enclosed map, which opens as rock with one seed room carved
+## (AuthoringController.start_enclosed) and Rooms in hand.
+const ENCLOSED_BODY := "Drag across the rock to carve your next room."
 const KEYS := "Keys %s pick a tool; F1 lists all."
 const BUTTON := "Got it"
 ## The card's title and note on an older map whose ground and water are fixed.
