@@ -285,18 +285,39 @@ cave); the map's own place (the one whose floor is the map's base surface) leads
 first piece picked, so the first click on a floor sets one; the others sit under "Other places". A
 note over them says what a click does and that the library holds stones and rubble, no furniture
 (the core library's dungeon offers rock, stones and stone; the crypt stone and stones; the cave
-boulder, rock, stones, stone, branches and log). The pointer's point is the floor seen under the
-hand, as the Light tool's foot is (`LightFloor.foot_under`): over a wall or the rock it slides to the
-nearest floor within 2 m, and within 0.45 m of a wall it holds that far in
-(`LightFloor.clear_of_walls`), so the ring glides along a wall's inner face instead of jumping to
-the rock's top and a piece never stands in a wall. Farther out on the rock the cursor is a small
-dot, a press places nothing, and the hint row offers no click; on a floor it reads "Click Place
-<piece>, Drag Turn it", over a placed piece "Shift + Scroll Resize, Del Remove". A floor point the
-rock's top hides from the camera (just behind a near wall) is not aimable: the hand there is over
-the rock and slides to the floor nearest that point. `AuthoringEditor.place_prop` refuses a point
+boulder, rock, stones, stone, branches and log). Picking a tile opens its group, and "Other places"
+when the group sits under it, so the picked tile is always on show.
+
+The pointer's point is the hand's aim through the near wall (`LightFloor.aim`, the owner's rule
+for the Light tool, which Place shares: the point stays under the hand and shows through as an
+outline). It reads the board as drawn cut away:
+
+- Over a floor, a near stub or the ink cap, the stub and the cap are glass: the point is the floor
+  straight under the hand (the ray carried on to the floor's height). Where that floor is hidden
+  behind the stub, the ring (and the footprint ring of a piece being set or hovered there) draws as
+  a dashed outline over it (`LightFloor.is_seen_over_cut`). The point never jumps through the room
+  to its far side or into another room.
+- Over a whole far wall's face (the sides `RoomCutaway` stands whole for the ray's view, asked
+  again when the view moves), the point is the floor at that wall's foot in the hand's column, so
+  the ring holds still while the hand climbs the wall.
+- A point that lands in rock comes in to the nearest floor within 1 m (`LightFloor.AIM_REACH_M`);
+  every point holds 0.45 m in from a wall (`LightFloor.clear_of_walls`), so a piece never stands in
+  a wall. Farther out the cursor is a small dot on the ink cap, a press places nothing and the hint
+  row offers no click.
+
+Measured on the seed room at the home view (1280x720, zoom 13.85): the ring is under the hand (0 px)
+on the floor, over the near stubs and over the near corner; on the far west wall's face it is
+43 px below the hand 0.7 m up and 104 px 2 m up, and 85 px at the far corner 1.5 m up (the wall's
+own height on screen: the nearest floor the eye can see is its foot).
+
+On a floor the hint row reads "Click Place <piece>, Drag Turn it", over a placed piece "Shift +
+Scroll Resize, Del Remove". The hand takes a placed piece only on its body, within half its pick
+extent (`PlaceBrush.ON_PIECE_SHARE`); beside it a click places, so pieces heap against a large one
+(on an open map a piece's whole pick extent takes it). `AuthoringEditor.place_prop` refuses a point
 where rock stands, whatever calls it. A piece's height is the floor's (`base_y`); it is lit by the
 pool field as any prop is. Turn (drag while placing), resize and remove work as on an open map; a
-placed piece is not moved (neither on an open map).
+placed piece is not moved (neither on an open map). Placed pieces have no outline through a stub
+(tokens do): a piece close behind a near stub shows only above it.
 
 **The held drag** (`RoomEditor.begin_held`, `hold`, `release_held`, `cancel_held`). Each pointer step
 whose snapped point moved puts the gesture's plan in the document and the room cut's splice into the

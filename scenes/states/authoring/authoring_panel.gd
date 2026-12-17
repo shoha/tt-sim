@@ -580,7 +580,20 @@ func _on_place_tile(id: StringName, source: TileRow) -> void:
 			row.select(&"")
 	var parts := String(id).split("|")
 	if parts.size() == 2:
+		reveal_place(parts[0])
 		place_selected.emit(parts[0], parts[1])
+
+
+## Opens Place group `biome_id`, and the "Other places" (or "Other biomes") foldout that holds it,
+## so the picked tile in it is on show.
+func reveal_place(biome_id: String) -> void:
+	var chosen: Foldout = _place_foldouts.get(biome_id)
+	if chosen == null:
+		return
+	chosen.expanded = true
+	var others := _place_others as Foldout
+	if others != null and others.is_ancestor_of(chosen):
+		others.expanded = true
 
 
 ## A brush pane's Size row, in the main flow under the header (the picker and the size are the

@@ -162,8 +162,9 @@ func draw_readout(text: String, outline: PackedVector2Array) -> void:
 
 
 ## A flat ring of world `radius` at `center` (a prop's footprint or the Place marker), in the
-## ring's stroke.
-func draw_flat_ring(center: Vector3, radius: float, tint: Color) -> void:
+## ring's stroke. With `through` (the ring stands on a floor hidden behind a wall's stub) it is an
+## outline seen through the stub: dashes of the ink and the line, no glow.
+func draw_flat_ring(center: Vector3, radius: float, tint: Color, through: bool = false) -> void:
 	var points := PackedVector2Array()
 	for i in RING_SEGMENTS + 1:
 		var angle := TAU * float(i) / float(RING_SEGMENTS)
@@ -172,7 +173,14 @@ func draw_flat_ring(center: Vector3, radius: float, tint: Color) -> void:
 				center + Vector3(cos(angle), 0.05, sin(angle)) * Vector3(radius, 1.0, radius)
 			)
 		)
-	_stroke_ring(points, tint)
+	if not through:
+		_stroke_ring(points, tint)
+		return
+	var strokes := ring_strokes(tint)
+	for i in range(0, RING_SEGMENTS, 2):
+		var dash := PackedVector2Array([points[i], points[i + 1]])
+		for stroke: Array in strokes.slice(1):
+			canvas.draw_polyline(dash, stroke[0], stroke[1], true)
 
 
 ## Re-conforms the ring's world points to the ground when the brush moved or resized; with

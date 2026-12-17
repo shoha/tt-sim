@@ -13,14 +13,17 @@ extends BrushMode
 ##
 ## A map with a floor (an enclosed map: rock with rooms carved in it, docs/systems/rooms.md). A
 ## piece stands on a room's, a corridor's or a cave's floor, never on the rock's ink top. The
-## pointer's point is the floor seen under the hand, as the Light tool's foot is (LightFloor
-## .foot_under): over a wall or the rock it slides to the nearest floor within LightFloor.SLIDE_M,
-## so as the hand crosses a wall the ring glides along the wall's inner face instead of jumping up
-## to the rock's top; on a floor within LightFloor.INSET_M of a wall it holds that far in
-## (LightFloor.clear_of_walls), so a piece never stands inside a wall. With no floor within the
-## slide (`refused`) the cursor is a small dot at the hand, a press places nothing and the hint
-## row offers no click. The hint row there says what a press
-## does (hint_rows); on an open map it keeps the base keys.
+## pointer's point is the hand's aim through the near wall (LightFloor.aim): over a floor, a near
+## stub or the ink cap it is the floor straight under the hand, the stub taken as glass, and where
+## that floor is hidden behind the stub (`through`) the ring and the footprint of the piece being
+## set draw as a dashed outline over it; over a far wall's face it is the floor at that wall's foot
+## in the hand's column; a point that lands in rock comes in to the nearest floor within
+## LightFloor.AIM_REACH_M; and a floor point within LightFloor.INSET_M of a wall holds that far in,
+## so a piece never stands inside a wall. With no floor that near (`refused`) the cursor is a small
+## dot at the hand, a press places nothing and the hint row offers no click. A press there places
+## unless the hand is on a placed piece itself (within ON_PIECE_SHARE of its pick extent), so
+## pieces can be heaped against a large one. The hint row says what a press does (hint_rows); on
+## an open map it keeps the base keys and a press anywhere over a piece's extent takes the piece.
 
 ## Pointer travel (px) after a press before the drag turns the prop.
 const TURN_START_PX := 10.0
@@ -30,12 +33,19 @@ const PLACE_MARKER_M := 0.6
 const PLACE_DROP_WARN_M := 0.25
 ## The refused cursor's dot (px), the Light tool's size for the same state.
 const REFUSED_DOT_PX := 2.5
+## On a map with a floor the hand takes a placed piece only within this share of its pick extent
+## (the piece's body, not the ground round it): a scaled cave boulder's extent of over 1 m took
+## four of seven clicks meant for the floor beside it.
+const ON_PIECE_SHARE := 0.5
 
 ## The species rule a click places (AuthoringEditor.species_rule), or {}.
 var rule: Dictionary = {}
 ## True while the pointer is over rock with no floor near, on a map with a floor (see the header):
 ## nothing is placed.
 var refused: bool = false
+## True while the pointer's point is a floor hidden behind a stub or the ink cap (LightFloor.aim):
+## the ring draws as an outline through it.
+var through: bool = false
 ## The hint row's rows last laid (hint_rows).
 var rows: Array = []
 
@@ -83,29 +93,40 @@ func press(brush: BrushTool) -> bool:
 	return false
 
 
-## The pointer's point: on a map with a floor the floor seen under the hand (LightFloor
-## .foot_under; see the header), the ray's point on the rock's top with `refused` set where no floor
-## is near; elsewhere the terrain hit.
+## The pointer's point: on a map with a floor the hand's aim through the near wall (LightFloor.aim;
+## see the header), with `through` set where that floor is hidden, and the ray's point on the ink
+## cap with `refused` set where no floor is near; elsewhere the terrain hit.
 func hit_surface(
 	editor: AuthoringEditor, origin: Vector3, direction: Vector3, ground: Vector3
 ) -> Vector3:
 	refused = false
+	through = false
 	var f := _floor_of(editor)
 	if f == null:
 		return ground
 	var o := editor.to_map(origin)
 	var d := editor.to_map(origin + direction) - o
-	var foot := f.foot_under(o, d)
-	if foot.is_empty():
+	var aimed := f.aim(o, d)
+	if aimed.is_empty():
 		refused = true
-		var t := (f.plan.base_y + f.plan.ceiling_m - o.y) / d.y if absf(d.y) > 1e-5 else -1.0
+		var cut := RoomLook.cut_of(f.plan.floor_span()).y
+		var t := (cut - o.y) / d.y if absf(d.y) > 1e-5 else -1.0
 		return editor.to_world(o + d * t) if t > 0.0 else ground
-	if bool(foot["open"]):
+	if bool(aimed["open"]):
 		return ground
-	# A piece stands clear of the walls, so near a wall the point holds INSET_M in from its face.
-	var at: Vector3 = foot["at"]
-	var clear := f.clear_of_walls(Vector2(at.x, at.z))
-	return editor.to_world(Vector3(clear.x, at.y, clear.y))
+	through = bool(aimed["through"])
+	return editor.to_world(aimed["at"])
+
+
+## The placed piece the hand at world `hit` takes, or {}: on a map with a floor only within
+## ON_PIECE_SHARE of its pick extent (see the header), elsewhere anywhere over its extent.
+func pick_at(editor: AuthoringEditor, hit: Vector3) -> Dictionary:
+	var found := editor.prop_at(hit)
+	if found.is_empty() or _floor_of(editor) == null:
+		return found
+	var centre := editor.prop_position(found)
+	var off := Vector2(hit.x - centre.x, hit.z - centre.z).length()
+	return found if off <= float(found.get("radius", 0.0)) * ON_PIECE_SHARE else {}
 
 
 ## True when the press placed a prop (not over a placed one, a species picked).
@@ -167,11 +188,13 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	var editor := brush.editor
 	if not _hover.is_empty() and _placing.is_empty():
 		var center := editor.prop_position(_hover)
-		cursor.draw_flat_ring(center, float(_hover.get("radius", 1.0)), BrushCursor.PLACE_TINT)
+		var r := float(_hover.get("radius", 1.0))
+		cursor.draw_flat_ring(center, r, BrushCursor.PLACE_TINT, _hidden(editor, cursor, center))
 		return
 	if not _placing.is_empty():
 		var at := editor.prop_position(_placing)
-		cursor.draw_flat_ring(at, PLACE_MARKER_M, BrushCursor.PLACE_TINT)
+		var hid := _hidden(editor, cursor, at)
+		cursor.draw_flat_ring(at, PLACE_MARKER_M, BrushCursor.PLACE_TINT, hid)
 		return
 	if refused:
 		# Over rock with no floor near: only the small dot at the hand.
@@ -182,7 +205,17 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	var tint := BrushCursor.PLACE_TINT
 	if not rule.is_empty() and editor.footing_drop(rule, brush.hit) > PLACE_DROP_WARN_M:
 		tint = BrushCursor.CLEAR_TINT
-	cursor.draw_flat_ring(brush.hit, PLACE_MARKER_M, tint)
+	cursor.draw_flat_ring(brush.hit, PLACE_MARKER_M, tint, through)
+
+
+## True where world point `at` is a floor hidden behind a stub or the ink cap from `cursor`'s camera
+## (LightFloor.is_seen_over_cut); false on an open map.
+func _hidden(editor: AuthoringEditor, cursor: BrushCursor, at: Vector3) -> bool:
+	if _floor == null or cursor.camera == null:
+		return false
+	var back := cursor.camera.global_basis.z
+	var toward := editor.to_map(at + back) - editor.to_map(at)
+	return not _floor.is_seen_over_cut(editor.to_map(at), toward)
 
 
 ## Once the pointer has moved TURN_START_PX from the press, the prop turns to face it.
@@ -223,7 +256,7 @@ func _update_hover(brush: BrushTool) -> void:
 	if editor == null or brush.hit == Vector3.INF:
 		_hover = {}
 		return
-	var found := editor.prop_at(brush.hit)
+	var found := pick_at(editor, brush.hit)
 	if found.get("row") != _hover.get("row"):
 		editor.commit_prop_edit()
 	_hover = found
