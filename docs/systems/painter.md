@@ -494,15 +494,20 @@ node's, so every tree read the map origin): the block-in carries it to the fragm
 the renderer's 32), and a stroke folds the paint into its flat colour. The bush reads it per
 fragment from its instance origin (`f_lpo`). Under pools a plant's fragment holds the paint and
 light() adds 1 for the key. Water
-(not repainted, `lp_water`: its own painted surface, wash, shallows ring, strokes and foam, a little
-cool, never darker than a floor value so the deep middle never reads as a hole, and lifted in value
-only, its hue kept, in a pool. The room's light is ADDED to it as a reflection, never multiplied in,
-since blue water times an orange light is olive mud: the pool's warm gold in the water's light strokes
-and in sheen strokes drawn out toward the viewer, and the bright heart of the nearest pool drawn out
-up to 1.5 m toward the viewer as one tongue of the source's core colour, broken into soft dashes and
-moved by slow ripples, kept off the shore by the water's depth (a painted reflection: a torch beside a
-pond puts its true reflection off the water); opaque past its first 5 cm, so neither the floor's steps
-nor the dark bed show through) and TokenToon read it too. A token on the painted ground under pools stands on a
+(room water, `painter/shaders/room_water.gdshaderinc`, the one path under `light_pool_on`: a dark
+mirror, near-black indigo glass, one flat plane with no darker centre; its far side carries the lit
+room behind it, a lighter violet from the room palette's shade and middle; each light source in reach
+is mirrored as light on glass, one soft continuous column in its colour with its head on the far half
+of the water on the source's side, stretched toward the viewer, widest and brightest at the head, its
+width, brightness and a small sideways drift swaying on slow sines of 4.3 to 6 s and nothing cutting
+it along its length; a thin wet line follows the shore, bright where a pool lights it and dim
+elsewhere. The edge is the field's shore distance averaged over a ring of eight taps 0.45 m out,
+starting 0.1 m inside the contour, a translucent wet band to 0.3 m and opaque past it, never the
+depth buffer's cut with the coarse ground mesh, which draws a polygon. The sources are the light-pool
+field's own (`LightPoolField.mirror_sources`, the eight largest, with a flame height per kind),
+handed to the shared water material as `room_src` and `room_src_col` by PainterWater whenever the
+field's `revision` moves; the water's heart and half-width come per fragment from its chords across
+and along the view, since one material draws every body) and TokenToon read it too. A token on the painted ground under pools stands on a
 soft contact ellipse on its collision box (as its pin's: a skinned model's mesh bounds are its rest
 pose's and can sit metres off its body), turned with its body by the box's two half extents and its
 yaw (`tok_body`), full inside 0.8 of the box and gone by 1.6 of it, so a long body is covered from
