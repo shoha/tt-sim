@@ -1,0 +1,11 @@
+{
+	"albedo_mean_linear": [
+		0.4335,
+		0.2155,
+		0.0783
+	],
+	"kind": "planks",
+	"label": "Tavern boards",
+	"role": "built",
+	"tile_m": 2.4
+}

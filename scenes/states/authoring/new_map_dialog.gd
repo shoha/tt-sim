@@ -194,6 +194,17 @@ func _on_panel_ready() -> void:
 	_fit_to_canvas()
 
 
+## The biomes New map offers as a start: every served biome but the enclosed ones
+## (PaletteLibrary.is_enclosed), which stay in the library, the biome designer and the authoring
+## palettes.
+static func offered_biomes(root: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for biome in PaletteLibrary.biomes(root):
+		if not PaletteLibrary.is_enclosed(biome):
+			out.append(biome)
+	return out
+
+
 ## Builds the "Start from" fields in the holder: core's tiles and Bare ground, then one field per
 ## other collection. `keep` is the biome to stay on when it still exists (a rebuild); "" picks
 ## the default.
@@ -205,7 +216,7 @@ func _build_biome_fields(keep: String) -> void:
 	biome_field.tiles.photo_fill = true
 	biome_field.tiles.tile_min_size = BIOME_TILE_SIZE
 	biome_field.tiles.columns = BIOME_COLUMNS
-	var biomes := PaletteLibrary.biomes(palette_root)
+	var biomes := offered_biomes(palette_root)
 	var groups := LibraryGroups.group(biomes, LibraryRegistry.list(palette_root))
 	var core_group: Dictionary = {}
 	var other_groups: Array[Dictionary] = []

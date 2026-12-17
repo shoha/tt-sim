@@ -10,17 +10,20 @@ extends GutTest
 ## harvested material parameters, chunk nodes), never on pixels.
 
 const CORE_FOLDER := "res://libraries/core"
-const BIOME_COUNT := 9
+## Nine outdoor biomes and three indoor ones (dungeon, crypt, cave).
+const BIOME_COUNT := 12
 ## 268 scatter assets and 25 decor assets (ivy squares, strips and bands, window planters, wind
 ## category climber).
 const ASSET_COUNT := 293
-## The palette lists an asset once per biome that places it (shared stems appear several times).
-const PALETTE_ASSET_COUNT := 288
-## 39, with the modern town's asphalt, curb paving and concrete plaza (all built).
-const SURFACE_COUNT := 39
+## The palette lists an asset once per biome that places it (shared stems appear several times);
+## the three indoor biomes add 21 rubble and deadwood listings of existing assets.
+const PALETTE_ASSET_COUNT := 309
+## 44, with the modern town's asphalt, curb paving and concrete plaza (all built) and the five
+## indoor floors (four built, the cave floor ground).
+const SURFACE_COUNT := 44
 ## Surfaces per role; the rest of SURFACE_COUNT is ground.
 const CLIFF_SURFACE_COUNT := 3
-const BUILT_SURFACE_COUNT := 10
+const BUILT_SURFACE_COUNT := 14
 const WIND_CATEGORIES := ["tree", "grass"]
 ## The constant sidecar beside every PNG, GLB and JPG of the folder: the raw file ships in the pack.
 const KEEP_SIDECAR := '[remap]\n\nimporter="keep"\n'
@@ -134,8 +137,9 @@ func test_every_biome_resolves_its_cliff_and_scree_surfaces() -> void:
 			assert_eq(surfaces[biome.cliff_surface].role, "cliff", biome.id)
 		if surfaces.has(biome.scree_surface):
 			assert_eq(surfaces[biome.scree_surface].role, "ground", biome.id)
+		# A biome's own ground may be a built surface: the dungeon's ashlar and the crypt's slabs.
 		if surfaces.has(biome.ground_surface):
-			assert_eq(surfaces[biome.ground_surface].role, "ground", biome.id)
+			assert_has(["ground", "built"], surfaces[biome.ground_surface].role, biome.id)
 
 
 ## Every biome gives path surfaces and ground accents; the loader drops a wrong-role or missing

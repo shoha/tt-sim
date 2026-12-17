@@ -1,0 +1,529 @@
+{
+	"climate": "temperate",
+	"description": "A warm sienna cave floor of packed earth and grit, wet stone by water, boulders and a little deadwood; no grass or trees.",
+	"format": "ttsim-biome",
+	"format_version": 1,
+	"ground": {
+		"accents": [
+			{
+				"coverage": 0.09,
+				"scale_m": 5,
+				"surface": "mud"
+			},
+			{
+				"coverage": 0.05,
+				"scale_m": 3,
+				"surface": "moss"
+			}
+		],
+		"cliff": "cliff_sandstone",
+		"paths": [
+			"dirt_road_packed",
+			"planks"
+		],
+		"scree": "gravel_sandstone",
+		"shore": "riverbed",
+		"surface": "cave_floor",
+		"water_bed": "riverbed"
+	},
+	"id": "cave",
+	"name": "Cave",
+	"rules": [
+		{
+			"align": "normal",
+			"avoid": [],
+			"clump": null,
+			"density_per_m2": 0.005,
+			"habit": {
+				"charred": false,
+				"water": ""
+			},
+			"key": "boulder",
+			"near": [],
+			"pattern": {
+				"geoscatter_pattern": {
+					"color_sample_method": "id_greyscale",
+					"dist_infl_allow": true,
+					"dist_influence": 50,
+					"dist_revert": true,
+					"scale_infl_allow": false,
+					"scale_influence": 0,
+					"scale_revert": true,
+					"texture_dict": {
+						"contrast": 2,
+						"detail": 1,
+						"distorsion": 0,
+						"mapping_location": [
+							0,
+							0,
+							0
+						],
+						"mapping_projection": "global",
+						"mapping_random_allow": true,
+						"mapping_random_loc": true,
+						"mapping_random_seed": 321,
+						"mapping_rotation": [
+							0,
+							0,
+							0
+						],
+						"mapping_scale": [
+							0.1,
+							0.1,
+							0.1
+						],
+						"out_type": "Color",
+						"scale": 2,
+						"texture_type": "noise_",
+						"use_color_ramp": false
+					}
+				},
+				"influence": 0.5,
+				"scale_influence": 0
+			},
+			"query": {
+				"count": "all",
+				"match": [
+					{
+						"ref": "Rock_Boulder_summer_02_rocky_badlands"
+					},
+					{
+						"ref": "Rock_Boulder_summer_03_rocky_badlands"
+					}
+				],
+				"order": "explicit"
+			},
+			"role": "boulder",
+			"scale_floor": null,
+			"scale_spread": 0.2,
+			"size_class": "medium",
+			"slope_max_deg": 40,
+			"spacing_m": 4,
+			"weight": 1,
+			"yaw_random_deg": 360
+		},
+		{
+			"align": "normal",
+			"avoid": [],
+			"clump": {
+				"children_spacing_m": 0.3,
+				"parents_per_m2": 0.01,
+				"radius_m": 1.4,
+				"transition_m": 0.8
+			},
+			"density_per_m2": 0.01,
+			"habit": {
+				"charred": false,
+				"water": ""
+			},
+			"key": "rock",
+			"near": [
+				{
+					"distance_m": 3,
+					"influence": 0.6,
+					"rule": "boulder",
+					"transition_m": 2.5
+				}
+			],
+			"pattern": {
+				"geoscatter_pattern": {
+					"color_sample_method": "id_greyscale",
+					"dist_infl_allow": true,
+					"dist_influence": 50,
+					"dist_revert": true,
+					"scale_infl_allow": true,
+					"scale_influence": 15,
+					"scale_revert": true,
+					"texture_dict": {
+						"contrast": 2,
+						"detail": 1,
+						"distorsion": 0,
+						"mapping_location": [
+							0,
+							0,
+							0
+						],
+						"mapping_projection": "global",
+						"mapping_random_allow": true,
+						"mapping_random_loc": true,
+						"mapping_random_seed": 322,
+						"mapping_rotation": [
+							0,
+							0,
+							0
+						],
+						"mapping_scale": [
+							0.1,
+							0.1,
+							0.1
+						],
+						"out_type": "Color",
+						"scale": 2,
+						"texture_type": "noise_",
+						"use_color_ramp": false
+					}
+				},
+				"influence": 0.5,
+				"scale_influence": 0.15
+			},
+			"query": {
+				"count": "all",
+				"match": [
+					{
+						"ref": "Rock_Medium_summer_07_rocky_badlands"
+					},
+					{
+						"ref": "Rock_Medium_summer_08_rocky_badlands"
+					}
+				],
+				"order": "explicit"
+			},
+			"role": "rock",
+			"scale_floor": 0.5,
+			"scale_spread": 0.3,
+			"size_class": "small",
+			"slope_max_deg": 55,
+			"spacing_m": 0.25,
+			"weight": 1,
+			"yaw_random_deg": 360
+		},
+		{
+			"align": "normal",
+			"avoid": [],
+			"clump": {
+				"children_spacing_m": 0.3,
+				"parents_per_m2": 0.015,
+				"radius_m": 1.2,
+				"transition_m": 0.8
+			},
+			"density_per_m2": 0.025,
+			"habit": {
+				"charred": false,
+				"water": ""
+			},
+			"key": "stones",
+			"near": [
+				{
+					"distance_m": 2.5,
+					"influence": 0.6,
+					"rule": "boulder",
+					"transition_m": 2
+				}
+			],
+			"pattern": {
+				"geoscatter_pattern": {
+					"color_sample_method": "id_greyscale",
+					"dist_infl_allow": true,
+					"dist_influence": 50,
+					"dist_revert": true,
+					"scale_infl_allow": true,
+					"scale_influence": 15,
+					"scale_revert": true,
+					"texture_dict": {
+						"contrast": 2,
+						"detail": 1,
+						"distorsion": 0,
+						"mapping_location": [
+							0,
+							0,
+							0
+						],
+						"mapping_projection": "global",
+						"mapping_random_allow": true,
+						"mapping_random_loc": true,
+						"mapping_random_seed": 323,
+						"mapping_rotation": [
+							0,
+							0,
+							0
+						],
+						"mapping_scale": [
+							0.1,
+							0.1,
+							0.1
+						],
+						"out_type": "Color",
+						"scale": 2,
+						"texture_type": "noise_",
+						"use_color_ramp": false
+					}
+				},
+				"influence": 0.5,
+				"scale_influence": 0.15
+			},
+			"query": {
+				"count": "all",
+				"match": [
+					{
+						"ref": "Stone_Cluster_summer_09_rocky_badlands"
+					},
+					{
+						"ref": "Stone_Cluster_summer_10_rocky_badlands"
+					}
+				],
+				"order": "explicit"
+			},
+			"role": "stones",
+			"scale_floor": 0.5,
+			"scale_spread": 0.3,
+			"size_class": "small",
+			"slope_max_deg": 55,
+			"spacing_m": 0.25,
+			"weight": 1,
+			"yaw_random_deg": 360
+		},
+		{
+			"align": "normal",
+			"avoid": [],
+			"clump": {
+				"children_spacing_m": 0.3,
+				"parents_per_m2": 0.012,
+				"radius_m": 1,
+				"transition_m": 0.8
+			},
+			"density_per_m2": 0.015,
+			"habit": {
+				"charred": false,
+				"water": ""
+			},
+			"key": "stone",
+			"near": [
+				{
+					"distance_m": 1.5,
+					"influence": 0.5,
+					"rule": "rock",
+					"transition_m": 1
+				}
+			],
+			"pattern": {
+				"geoscatter_pattern": {
+					"color_sample_method": "id_greyscale",
+					"dist_infl_allow": true,
+					"dist_influence": 50,
+					"dist_revert": true,
+					"scale_infl_allow": true,
+					"scale_influence": 15,
+					"scale_revert": true,
+					"texture_dict": {
+						"contrast": 2,
+						"detail": 1,
+						"distorsion": 0,
+						"mapping_location": [
+							0,
+							0,
+							0
+						],
+						"mapping_projection": "global",
+						"mapping_random_allow": true,
+						"mapping_random_loc": true,
+						"mapping_random_seed": 324,
+						"mapping_rotation": [
+							0,
+							0,
+							0
+						],
+						"mapping_scale": [
+							0.1,
+							0.1,
+							0.1
+						],
+						"out_type": "Color",
+						"scale": 2,
+						"texture_type": "noise_",
+						"use_color_ramp": false
+					}
+				},
+				"influence": 0.5,
+				"scale_influence": 0.15
+			},
+			"query": {
+				"count": "all",
+				"match": [
+					{
+						"ref": "Stone_Small_summer_11_rocky_badlands"
+					}
+				],
+				"order": "explicit"
+			},
+			"role": "stone",
+			"scale_floor": 0.5,
+			"scale_spread": 0.3,
+			"size_class": "small",
+			"slope_max_deg": 55,
+			"spacing_m": 0.25,
+			"weight": 1,
+			"yaw_random_deg": 360
+		},
+		{
+			"align": "upright",
+			"avoid": [
+				{
+					"distance_m": 1.5,
+					"influence": 1,
+					"rule": "boulder",
+					"transition_m": 0.5
+				}
+			],
+			"clump": null,
+			"density_per_m2": 0.003,
+			"habit": {
+				"charred": true,
+				"water": ""
+			},
+			"key": "branches",
+			"near": [],
+			"pattern": {
+				"geoscatter_pattern": {
+					"color_sample_method": "id_greyscale",
+					"dist_infl_allow": true,
+					"dist_influence": 50,
+					"dist_revert": true,
+					"scale_infl_allow": true,
+					"scale_influence": 15,
+					"scale_revert": true,
+					"texture_dict": {
+						"contrast": 2,
+						"detail": 1,
+						"distorsion": 0,
+						"mapping_location": [
+							0,
+							0,
+							0
+						],
+						"mapping_projection": "global",
+						"mapping_random_allow": true,
+						"mapping_random_loc": true,
+						"mapping_random_seed": 325,
+						"mapping_rotation": [
+							0,
+							0,
+							0
+						],
+						"mapping_scale": [
+							0.1,
+							0.1,
+							0.1
+						],
+						"out_type": "Color",
+						"scale": 2,
+						"texture_type": "noise_",
+						"use_color_ramp": false
+					}
+				},
+				"influence": 0.5,
+				"scale_influence": 0.15
+			},
+			"query": {
+				"count": "all",
+				"match": [
+					{
+						"ref": "Wood_Branch_v0"
+					},
+					{
+						"ref": "Wood_Branch_v1"
+					}
+				],
+				"order": "explicit"
+			},
+			"role": "branches",
+			"scale_floor": 0.5,
+			"scale_spread": 0.3,
+			"size_class": "small",
+			"slope_max_deg": 55,
+			"spacing_m": 2,
+			"weight": 1,
+			"yaw_random_deg": 360
+		},
+		{
+			"align": "upright",
+			"avoid": [
+				{
+					"distance_m": 2,
+					"influence": 1,
+					"rule": "boulder",
+					"transition_m": 0.5
+				}
+			],
+			"clump": null,
+			"density_per_m2": 0.0015,
+			"habit": {
+				"charred": true,
+				"water": ""
+			},
+			"key": "log",
+			"near": [],
+			"pattern": {
+				"geoscatter_pattern": {
+					"color_sample_method": "id_greyscale",
+					"dist_infl_allow": true,
+					"dist_influence": 50,
+					"dist_revert": true,
+					"scale_infl_allow": true,
+					"scale_influence": 15,
+					"scale_revert": true,
+					"texture_dict": {
+						"contrast": 2,
+						"detail": 1,
+						"distorsion": 0,
+						"mapping_location": [
+							0,
+							0,
+							0
+						],
+						"mapping_projection": "global",
+						"mapping_random_allow": true,
+						"mapping_random_loc": true,
+						"mapping_random_seed": 326,
+						"mapping_rotation": [
+							0,
+							0,
+							0
+						],
+						"mapping_scale": [
+							0.1,
+							0.1,
+							0.1
+						],
+						"out_type": "Color",
+						"scale": 2,
+						"texture_type": "noise_",
+						"use_color_ramp": false
+					}
+				},
+				"influence": 0.5,
+				"scale_influence": 0.15
+			},
+			"query": {
+				"count": "all",
+				"match": [
+					{
+						"ref": "Wood_SmallLog_v0"
+					},
+					{
+						"ref": "Wood_SmallLog_v1"
+					}
+				],
+				"order": "explicit"
+			},
+			"role": "log",
+			"scale_floor": 0.5,
+			"scale_spread": 0.3,
+			"size_class": "small",
+			"slope_max_deg": 55,
+			"spacing_m": 4,
+			"weight": 1,
+			"yaw_random_deg": 360
+		}
+	],
+	"seasons": [
+		{
+			"id": "summer",
+			"seed": 1
+		}
+	],
+	"surfaces": "library",
+	"tags": [
+		"enclosed"
+	],
+	"thumbnail": "thumbnails/cave.jpg"
+}

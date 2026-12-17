@@ -323,7 +323,7 @@ func test_the_shipped_core_pictures_meet_the_caps_and_carry_their_hashes() -> vo
 		assert_eq(LibraryThumbnailer.jpg_problem(bytes), "", relative)
 		assert_eq(hashes.get(relative), LibraryThumbnailer.sha256(bytes), relative + " hash")
 		checked += 1
-	assert_eq(checked, 9, "one picture per core biome")
+	assert_eq(checked, 12, "one picture per core biome")
 
 
 func _remove_files(folder: String) -> void:

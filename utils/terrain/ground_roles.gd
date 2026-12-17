@@ -89,7 +89,10 @@ const SURFACE_RULES: Array = [
 			"concrete",
 			"asphalt",
 			"planks",
+			"boards",
 			"tiles",
+			"ashlar",
+			"slab",
 		]
 	],
 	["meadow", ["grass", "meadow", "glade", "lawn", "snow"]],
@@ -101,16 +104,17 @@ const SURFACE_RULES: Array = [
 const PATH_KINDS: Array[String] = ["dirt", "cobble", "plates", "tiles", "gravel", "planks"]
 const PATH_KIND_RULES: Array = [
 	["cobble", ["cobblestone", "cobble", "cobbles", "setts"]],
-	["plates", ["flagstone", "flagstones", "paving", "slabs"]],
+	["plates", ["flagstone", "flagstones", "paving", "slabs", "slab", "ashlar"]],
 	["tiles", ["tiles", "plaza", "kerb", "concrete"]],
 	["gravel", ["gravel", "scree", "shingle"]],
 	["planks", ["planks", "boards", "boardwalk", "deck"]],
 ]
 const BIOME_RULES: Array = [
 	["ash", ["burnt"]],
-	["earth", ["badlands", "desert"]],
+	["earth", ["badlands", "desert", "cave"]],
 	["dry", ["savanna"]],
 	["shore", ["beach", "dunes"]],
+	["path", ["dungeon", "crypt"]],
 	["meadow", ["meadow", "grassland", "alpine", "wetland", "birch", "woodland"]],
 	["floor", ["forest", "taiga", "jungle"]],
 ]

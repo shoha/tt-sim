@@ -333,6 +333,14 @@ static func _biome_fields(
 			)
 	if def.get("ground_look") is Dictionary:
 		biome["ground_look"] = _copy(def["ground_look"])
+	# The def's tags travel only when it has some, so an untagged biome compiles to the same
+	# dictionary (and the same frozen fixtures) as a def without the field.
+	var tags: Array[String] = []
+	for tag: Variant in def.get("tags", []) if def.get("tags") is Array else []:
+		if tag is String:
+			tags.append(String(tag))
+	if not tags.is_empty():
+		biome["tags"] = tags
 	return biome
 
 

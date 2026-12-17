@@ -1,0 +1,11 @@
+{
+	"albedo_mean_linear": [
+		0.5058,
+		0.4107,
+		0.279
+	],
+	"kind": "stone_tiles",
+	"label": "Hall tiles",
+	"role": "built",
+	"tile_m": 3.2
+}
