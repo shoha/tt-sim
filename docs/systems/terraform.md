@@ -1231,7 +1231,7 @@ rects go to the editor's height queue.
 - **The other tools' presses.** `GroundPresses`
   (`AuthoringEditor.presses`) queues a press made while ground work is in flight and runs it on the
   first frame after the work lands (and no stroke is held), exactly `finish_height_work()` then the
-  press, the switch on or off: every public edit of `StructureEditor`, the crossing and settlement
+  press: every public edit of `StructureEditor`, the crossing and settlement
   presses, and a fire's release (its entry, burnt biome and ash; the fire mask itself needs nothing
   landed). A queued press is the edit call bound to its arguments, never a record copied at the
   press: every settlement edit queues itself (`SettlementEditor._waits`, after its refusals are
@@ -1239,10 +1239,17 @@ rects go to the editor's height queue.
   plaza presses, or a change of character behind a plaza, each build on the edit before
   (`test_settlement_quick_presses`). A new building takes its id when its add lands, so two lots
   laid before either lands are two buildings, and a building drag's release replaces that one
-  building in the list as it stands when it lands (`test_structure_quick_presses`). Off, the work is a river or pond computing on the Water tool's worker and landing over
-  frames (whose history entry is recorded only when it lands), a sculpt's spread ground and its rock
-  keeping. An undo or redo waits behind waiting presses and behind the work itself, the switch on or
-  off (`defer`; authoring and `PlayEvents`): a terrain gesture's undo or redo lands its ground
+  building in the list as it stands when it lands (`test_structure_quick_presses`). A Bridge tool
+  release that waits queues the placement call, planned on the banks as they land; when they refuse
+  it, the brush's message and the tool's toast say why in the words an at-once refusal uses
+  (`BridgeBrush.finish`, `test_a_queued_bridge_refused_as_it_lands_says_why`). A Wall edit is not a
+  press: it changes the list at once, its pad is a gesture queued behind the work (`sync_walls`), and
+  the landing ahead refreshes the walls on its ground from the list as it stands (`WallEditor.follow`),
+  so a wall laid during a sculpt stands on the landed ground. Only the core puts ground work in
+  flight (a sculpt or water gesture deriving and landing over frames, its rock keeping and the
+  settle after it), so on a map without the core nothing waits. An undo or redo waits behind
+  waiting presses and behind the work itself (`defer`; authoring and `PlayEvents`): a terrain
+  gesture's undo or redo lands its ground
   record, which writes back whole crossing lists and prop cells, so a crossing's or prop's step run
   before that landing would be overwritten while the history says it stands
   (`test_a_crossing_redone_behind_a_landing_sculpt_redo_stands`,

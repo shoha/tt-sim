@@ -301,24 +301,26 @@ func test_a_token_drag_gives_the_row_back() -> void:
 	assert_eq(bar.shown_hints(), street, "the street row too")
 
 
-## The measure tool's chips say one or two plain words each, and a bare click that places a point
-## has no chip; Done ends every mode's row.
+## The measure tool's chips say one or two plain words each; a bare click that places a point and
+## the Right-click that takes a step back have no chip; Done ends every mode's row.
 func test_the_measure_row_is_plain_words() -> void:
 	var line := MeasureTool.hints_for(MeasureTool.Mode.LINE, MeasureTool.State.PLACING_START)
 	var words := line.map(func(hint: Dictionary) -> String: return hint["action"])
-	assert_eq(words, ["Snap", "Undo", "Shape", "Done"])
+	assert_eq(words, ["Snap", "Shape", "Done"])
 	var center := MeasureTool.hints_for(
 		MeasureTool.Mode.SPHERE, MeasureTool.State.PLACING_VOLUME_CENTER
 	)
 	words = center.map(func(hint: Dictionary) -> String: return hint["action"])
-	assert_eq(words, ["Clear", "Shape", "Done"])
+	assert_eq(words, ["Shape", "Done"])
 	var radius := MeasureTool.hints_for(
 		MeasureTool.Mode.CYLINDER, MeasureTool.State.PLACING_VOLUME_RADIUS
 	)
 	words = radius.map(func(hint: Dictionary) -> String: return hint["action"])
-	assert_eq(words, ["Lock radius", "Move center", "Shape", "Done"])
+	assert_eq(words, ["Lock radius", "Shape", "Done"])
+	var undo_key := InputProfile.label(&"undo_cancel")
 	for hint in line + center + radius:
 		assert_lte(String(hint["action"]).split(" ").size(), 2, "%s: two words at most" % hint)
+		assert_ne(hint["key"], undo_key, "%s: no Right-click chip" % hint)
 
 
 ## The toast column stands BAR_GAP_PX (16) clear of the lifted bar: the column finds the first bar

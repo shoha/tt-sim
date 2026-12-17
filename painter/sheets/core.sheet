@@ -223,6 +223,20 @@
      tuned for a moonlit board: a small lit lift, a deep shade, a moon strong enough to light a
      token's top. */
   key-min: 9;  moon-el: 35;
+
+  /* An enclosed mood (a dungeon, a tavern, a cave) sets enclosed: 1: no sun and no clock, one
+     high keyframe held at every hour, and a dim fixed key from key-el degrees up at azimuth key-az,
+     so forms still turn and nothing is black; its light comes from the light pools. */
+  enclosed: 0;  key-el: 50;  key-az: 215;
+
+  /* The light pools' room palette (light_pool.gdshaderinc), read only under an enclosed mood:
+     every surface the pools reach is repainted in it by its own value. The shade between the
+     pools (ultramarine-indigo), the middle step (blue-violet stone, warmed by the pool), the lit
+     step (a warm cream the pool's colour tints) and the gold core at the source; pool-own-hue is
+     the share of a surface's own hue the shade and middle steps keep (0: the palette alone, 1:
+     the surface's hue at the palette's value). */
+  pool-shade: #21215c;  pool-mid: #574f9e;  pool-lit: #f7e6c2;  pool-core: #ffd27a;
+  pool-own-hue: 0;
 }
 
 @mood summer {
@@ -843,5 +857,42 @@
     water-deep: oklch(0.54 0.095 256);  water-lit: oklch(0.70 0.060 240);
     water-shade: oklch(0.40 0.085 262);  water-foam: oklch(0.84 0.030 250);
     water-glint: oklch(0.94 0.035 245);  water-glints: 0.6;  water-strokes: 0.4;
+  }
+}
+
+@mood enclosed_provisional {
+  /* PROVISIONAL: a stand-in enclosed place (a walled stone room) for the light pools' tests and
+     captures, mapped from no preset; the Interior and Underground moods replace it. A dim fixed
+     key over indigo stone, so nothing is black and the warm pools are the light of the room; no
+     outdoor life or air. The key's sun-energy and the ambient are low because tokens read them. */
+  :world {
+    enclosed: 1;  key-el: 50;  key-az: 215;  key-min: 0;  moon-el: 0;
+    /* A paved floor keeps little of its surface's own value, so a pale flagstone stays dim under
+       the key and the pools read on it. */
+    path-own: 0.15;  cliff-own: 0.25;
+    floor: oklch(0.32 0.070 278);  shore: oklch(0.36 0.060 275);  grass: oklch(0.34 0.060 255);
+    drift: oklch(0.40 0.055 275);  litter: oklch(0.36 0.055 55);
+    flower-gold: oklch(0.58 0.100 75);  flower-white: oklch(0.66 0.030 80);
+    tone-lo: 0.10;  tone-hi: 0.70;  shade-hue: 278;  shade-pull: 0.65;  shade-depth: 0.6;
+    lit-hue: 278;  lit-lift: 0.07;  lit-pull: 0.35;  ground-lit-lift: 0.05;
+    ground-shade-pull: 0.65;  ground-lit-pull: 0.45;  grass-lit-lift: 0.05;
+    crown-shade-hue: 278;  crown-lit-lift: 0.06;  crown-lit-pull: 0.3;
+    plaster: oklch(0.50 0.045 70);  wall-stone: oklch(0.40 0.065 276);
+    wall-log: oklch(0.31 0.045 45);  wall-boards: oklch(0.34 0.045 55);  timber: oklch(0.24 0.030 40);
+    water-shallow: oklch(0.36 0.070 255);  water-mid: oklch(0.29 0.070 262);
+    water-deep: oklch(0.22 0.065 270);  water-lit: oklch(0.38 0.060 262);
+    water-shade: oklch(0.19 0.055 275);  water-foam: oklch(0.62 0.030 270);
+    water-glint: oklch(0.80 0.060 75);  water-glints: 0.2;  water-strokes: 0.35;
+    mote-amount: 0;  mist-amount: 0;  valley-air-amount: 0;  far-air-amount: 0;
+  }
+  @key high 50 {
+    sun: oklch(0.78 0.060 280);  sun-energy: 0.5;
+    sky: oklch(0.14 0.050 278);  horizon: oklch(0.18 0.055 278);
+    ambient: oklch(0.40 0.085 278);  ambient-energy: 0.35;
+    haze: oklch(0.20 0.060 278);
+    ground: oklch(0.34 0.065 276);  leaf: oklch(0.33 0.060 215);  bark: oklch(0.26 0.035 40);
+    stone: oklch(0.38 0.065 274);  path: oklch(0.36 0.065 276);
+    roof-clay: oklch(0.30 0.070 30);  roof-slate: oklch(0.28 0.050 270);  roof-shingle: oklch(0.27 0.040 290);
+    roof-turf: oklch(0.28 0.050 220);  roof-thatch: oklch(0.36 0.060 70);
   }
 }

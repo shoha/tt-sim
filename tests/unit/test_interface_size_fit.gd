@@ -248,6 +248,26 @@ func test_new_map_dialog_keeps_its_sheet_at_1080p() -> void:
 	assert_eq(dialog.biome_field.tiles.columns, NewMapDialog.BIOME_COLUMNS)
 
 
+## An enclosed biome (the core cave) is served by the library but is not a New map tile; every
+## open biome is.
+func test_new_map_dialog_offers_only_open_biomes() -> void:
+	var enclosed: Array[String] = []
+	var open: Array[String] = []
+	for biome in PaletteLibrary.biomes():
+		if PaletteLibrary.is_enclosed(biome):
+			enclosed.append(String(biome["id"]))
+		else:
+			open.append(String(biome["id"]))
+	assert_has(enclosed, "cave_summer_s1", "the core cave is in the library and enclosed")
+	var dialog := NEW_MAP_SCENE.instantiate() as NewMapDialog
+	_host.add_child(dialog)
+	await get_tree().process_frame
+	for biome_id in enclosed:
+		assert_false(dialog.biome_field.tiles.has_node(biome_id), "%s is not offered" % biome_id)
+	for biome_id in open:
+		assert_true(dialog.biome_field.tiles.has_node(biome_id), "%s is offered" % biome_id)
+
+
 ## At 720p Auto (a 1371x771 canvas) and at 150% on 1080p (the smallest canvas, 1280x720) the
 ## wide sheet shows every field without scrolling, the Landform row included.
 func test_new_map_dialog_needs_no_scroll_on_short_canvases() -> void:

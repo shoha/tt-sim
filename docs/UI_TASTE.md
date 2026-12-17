@@ -716,6 +716,9 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   never under a HUD control; it steps out while the Events card is open and fades after 20 s without input. It
   is short: Pan, Zoom, Turn view, Grid, Help at the table and Walk, Zoom, Table view, Help in the street view,
   one key a chip, no wider than the pebble group, so it clears Leave at the 150% interface size. A tool's row
-  is one or two words a chip (Snap, Undo, Shape, Done) and names no instruction. The 2026-11-30 note stands for
-  sentences ("Drag a token to move it"), not for key chips. Open on the board (items 17 to 19): five chips or
-  nine, the row's material against the pebbles', and the measure tool's "Right-click Undo" chip.
+  is one or two words a chip (Snap, Shape, Done) and names no instruction. The 2026-11-30 note stands for
+  sentences ("Drag a token to move it"), not for key chips.
+- **2026-12-17** The hint row as built is accepted (owner, the legible board, items 17 to 19): "five chips (as
+  built)", never nine; "as built: the buttons' paper" for the row's material; and "drop the 'Right-click Undo'
+  chip". No measure row names Right-click: the line row is Snap, Shape, Done, and a sphere's or cylinder's row
+  drops its Clear and Move center chips with it (the coordinator's reading: the same key and the same clutter).

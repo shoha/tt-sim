@@ -458,7 +458,14 @@ Facts of the S5 build (still true of the shipped folder):
   (byte-identical copies of the installed files; 39 since 2026-11-01, when the modern town's
   `asphalt_road`, `paving_kerb` and `concrete_plaza` were added from core-library `24a3396`) plus `surface.json` (`label` as the game shows
   it today, `kind`, `role`, `tile_m`, `albedo_mean_linear` as the palette lists it, so the ground
-  look reads the same mean). All nine biome-defs are `surfaces: library`: `ground.surface`,
+  look reads the same mean). Core ships 44 sets (27 ground, 14 built, 3 cliff) and twelve
+  biome-defs: the nine outdoor ones and three indoor ones tagged `enclosed` (`dungeon` on
+  `dungeon_ashlar`, `crypt` on `crypt_slab`, `cave` on `cave_floor`; no plants, sparse rubble;
+  a palette biome keeps its def's tags, `PaletteLibrary.is_enclosed` reads the tag, and New map
+  does not offer an enclosed biome), beside two more indoor floors to paint (`tavern_boards`, `hall_tiles`). The Painted look draws
+  none of a surface's maps: `GroundRoles` gives each a role tone (`ashlar`, `slab`, `boards` are
+  path words; `dungeon` and `crypt` paint as path, `cave` as earth) and `PainterGroundPaths` a
+  pattern and a tone moved toward its `albedo_mean_linear`. Every biome-def is `surfaces: library`: `ground.surface`,
   `cliff`, `scree`, `water_bed`, `shore`, accents and paths are bare names that resolve to the
   library's own surface (a core surface keeps its bare runtime name, so the compiled palette
   table is the installed one with the library's maps behind each entry). The installed biomes

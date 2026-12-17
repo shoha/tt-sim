@@ -40,6 +40,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
  */
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/painter_structure_common.gdshaderinc"
 #include "res://painter/shaders/painter_snow.gdshaderinc"
 #include "res://painter/shaders/painter_building_burn.gdshaderinc"
@@ -100,6 +101,8 @@ varying vec3 f_shd;
 varying vec3 f_mid;
 varying vec3 f_lit;
 varying float f_wob;
+// The face's lit tone over its plain ramp's (its courses and joints): the light pools' value steps.
+varying float f_course;
 // x: half the width of the light's steps, y: how far the wobble moves them (soft on snow), z: the
 // light's share under which a point is in cast shadow, w: how far the wobble moves that share.
 varying vec4 f_soft;
@@ -332,6 +335,7 @@ void fragment() {
 	f_lit = snow_warm(o_lit, sp.w * cover);
 	f_shd = mix(o_shd, snow_sky_shade(o_shd, o_mid, up * (1.0 - roll.y)), cover);
 	f_mid = o_mid;
+	f_course = lp_luma(f_lit) / max(lp_luma(lit), 1e-4);
 	// A varying cannot be an inout argument: the burn works on copies.
 	vec3 burn_shd = f_shd;
 	vec3 burn_mid = f_mid;
@@ -368,6 +372,9 @@ void light() {
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * f_soft.y;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_soft.x, tone_lo + f_soft.x, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
-		DIFFUSE_LIGHT += mix(col, f_shd, cast * cast_amount);
+		col = mix(col, f_shd, cast * cast_amount);
+		// Under the pools the key's steps give the room's paint its value and the courses its steps
+		// (lp_wall).
+		DIFFUSE_LIGHT += lp_wall(col, f_course, v_wp, f_n);
 	}
 }

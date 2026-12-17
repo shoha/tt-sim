@@ -20,8 +20,8 @@ extends RefCounted
 ## starts at once and may overtake a waiting press; its own edits need nothing landed (the fire
 ## mask) or queue behind the derive as gestures (TerraEditor), and the fire's release (its history
 ## entry, burnt biome and ash) is a press of its own. An undo or a redo waits behind the waiting
-## presses and the ground work in flight (defer()), the core on or off, so it never runs before a
-## landing that would write back the lists it changes.
+## presses and the ground work in flight (defer()), so it never runs before a landing that would
+## write back the lists it changes. Only the terrain core puts ground work in flight.
 
 ## settle_async() lets the work land over at most this many frames before finishing it.
 const SETTLE_MAX_FRAMES := 1200
@@ -91,7 +91,7 @@ func defer(press: Callable) -> bool:
 
 ## A save's settle and the table move's: the height work and the presses waiting for it land over
 ## frames (stepped here as the frame loop does; at most SETTLE_MAX_FRAMES, then the rest at once)
-## instead of a main-thread wait, leaving the map finish_height_work() would, the core on or off.
+## instead of a main-thread wait, leaving the map finish_height_work() would.
 func settle_async(tree: SceneTree) -> void:
 	var e := _editor()
 	if e == null:

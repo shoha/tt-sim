@@ -491,11 +491,12 @@ Contextual keybinding hints in a bar at the bottom center of the screen (`InputH
 - **Words**: keys read as Settings > Controls and Help name them (`InputProfile.LABELS`):
   Click, Ctrl + click, Right-click, Middle-drag, Scroll, never LMB or RMB. Captions are one or
   two plain words, never an instruction phrase, and a key that teaches nothing (a bare click that
-  places a point) has no chip. The measure tool's line row is Ctrl + click Snap, Right-click
-  Undo, Tab Shape, M Done; a sphere or cylinder shows Right-click Clear (placing the center) or
-  Click Lock radius and Right-click Move center, then Tab Shape and M Done (Tab says Shape in
-  every mode: the tool itself shows the shape in hand)
-  (`MeasureTool.hints_for`; Right-click with no point left stops it too). The GM's armed play
+  places a point) has no chip. The measure tool's line row is Ctrl + click Snap, Tab Shape,
+  M Done; a sphere or cylinder shows Tab Shape and M Done while its center is placed, then
+  Click Lock radius before them (Tab says Shape in every mode: the tool itself shows the shape
+  in hand). Right-click takes a step back in every mode, and stops the tool with no point left,
+  but has no chip: a "Right-click" chip reads as clutter (`docs/UI_TASTE.md`;
+  `MeasureTool.hints_for`). The GM's armed play
   event names what its drag makes (River, Wall, Fire path; `PlayEvents.hints_for`).
 - **Diffing**: hint changes are diffed by key, never rebuilt. A kept key's chip stays the same
   node (a new action relabels it in place), a new key's chip fades in, a removed key's chip
@@ -1737,7 +1738,10 @@ view itself, with one piece of chrome: the `AuthoringPanel` rail on the left edg
 `LAYER_DIALOG`) is the only question before a new map: a `MenuHeader` ("New map", closable),
 a Size `TileField` (100 / 150 / 200 ft as words alone on 40 px tiles, 20 / 30 / 40 squares
 in the tooltips), a Start from `TileField` of the palette biomes' pictures plus Bare ground
-(the bare surface's albedo), three columns, `photo_icons` so pictures draw untinted at their
+(the bare surface's albedo; the enclosed biomes, a def tagged `enclosed` such as core's dungeon,
+crypt and cave, are left out by `NewMapDialog.offered_biomes`, since nothing gives them their own
+sky, light and landform yet: they stay in the library, the biome designer and the authoring
+palettes), three columns, `photo_icons` so pictures draw untinted at their
 size, with the ground the choice implies ("Ground: forest floor") at the end of its caption
 line (`TileField.show_note`). A biome's picture is `BiomeThumbnail.of()`: the palette's gray
 studio render with the gray keyed out over a small painted landscape (the backdrop's morning
@@ -2354,7 +2358,7 @@ All rendering is 2D, driven by `Control._draw()`:
 ### Input Hints Integration
 
 The tool lays its own keys over the play row while it is active (`UIManager.set_tool_hints` with
-`MeasureTool.hints_for(mode, state)`): one or two plain words a chip (Snap, Undo, Shape, Done;
+`MeasureTool.hints_for(mode, state)`): one or two plain words a chip (Snap, Shape, Done;
 see Input Hints "Words"), with the turn keys and Help kept beside them. The play row has no
 Measure chip: the Measure pebble names the tool.
 

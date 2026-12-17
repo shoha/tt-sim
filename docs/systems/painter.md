@@ -33,6 +33,8 @@
 | `TokenToon.painted` | Painted | Settings > Graphics > Token shading ([token_toon.md](token_toon.md)) | the tokens' original shading |
 | `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
+| `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
+| `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
 
 **Who may name the painter.** Code outside `painter/` reaches the look through seam bases
 ([lazy_loading.md](lazy_loading.md) "The seam base pattern"): `PaintedLookBase` and
@@ -52,8 +54,8 @@ sections are right.
 The Painted look is the default renderer of a map in the table view and the eye view: it draws the
 ground, water, scatter plants and rocks, trees, structures, village props, sky and air as a
 painting rather than as lit PBR materials. Every color comes from one sheet
-(`painter/sheets/core.sheet`, read by `PainterSheet`): five moods (summer, dusk, grimdark, winter,
-autumn), each a few keyframes of tones keyed by the sun's elevation, so the light, the ground, the
+(`painter/sheets/core.sheet`, read by `PainterSheet`): five open-sky moods (summer, dusk, grimdark,
+winter, autumn) and the provisional enclosed one, each a few keyframes of tones keyed by the sun's elevation, so the light, the ground, the
 plants and the roofs are chosen together and move together with the sun. `RenderStyle` decides per
 player which look a level is drawn in; Classic, the earlier look, stays selectable in Settings >
 Graphics > Look and still draws every level whose environment preset has no mood (the indoor and
@@ -76,7 +78,7 @@ scene: every host remembers what it replaced and puts it back exactly when the l
 
 ## Map
 
-All 70 scripts of `painter/`, by role. "Pure" means static functions with no scene tree, safe on a
+All 71 scripts of `painter/`, by role. "Pure" means static functions with no scene tree, safe on a
 worker thread once their data is loaded.
 
 **Entry, sheet and orchestration**
@@ -121,6 +123,8 @@ worker thread once their data is loaded.
 |------|-------|------|
 | `utils/terrain/ground_zone_maps.gd` | `GroundZoneMaps` | The terrain model's zone map, char map and biome zone map of one document, rebuilt by dirty rect or on a worker (see Model) |
 | `painter_occlusion.gd` | `PainterOcclusion` | The contact field: the shade pool and the seam where things stand on the ground (see Model) |
+| `utils/light/light_pool_field.gd` | `LightPoolField` | The light pools: the placed sources rastered into one shader-global field (see "Light pools and enclosed moods"); in `utils/` because the fire and the map document set its sources and name no painter class |
+| `light_pool_occluders.gd` | `LightPoolOccluders` | Pure: what stops a pool, the walls' upright faces and the buildings' plans |
 | `painter_footprint.gd` | `PainterFootprint` | The plan shapes a structure's pool is drawn from (its walls' feet, not its yard or eaves) |
 | `painter_bodies.gd` | `PainterBodies` | What the contact field reads off a scatter mesh once: its separate bodies and their triangles |
 | `painter_sites.gd` | `PainterSites` | Which body is a small stone or a site, the outline of its dab and the flat geometry it is drawn with |
@@ -298,6 +302,78 @@ worker thread once their data is loaded.
   `get`; two scripts outside `painter/` name painter classes in code (`map_view_fit.gd`,
   `structure_burn.gd`).
 
+### Light pools and enclosed moods
+
+Godot's own lights do nothing on a painted surface (its `light()` reads only the key's direction
+and shadow), so a light source is paint. `LightPoolField` (`utils/light/light_pool_field.gd`, one shared
+per process) holds the map's sources, each a record `{position, radius, color, strength, kind}` under
+an id whose prefix names its owner (`fire:` for `FireLights`, the map document's later), and rasters
+them on the CPU into one map-wide RGBA8 field: alpha the pool strength (the screen sum of each
+source's weight, a cone from the source to a wandering edge, shaped by its kind: a `shaft` of
+daylight is a firm patch), rgb the pools' colour mixed by squared weight. `LightPoolOccluders`
+gives what stops a pool: each upright face of a drawn wall's collision as a segment, and each
+building's plan as a closed rectangle; per source a depth map of 256 angles cuts the pool behind
+them (each texel averages the cuts of the nine bins around its angle, so the shadow beside a
+wall's end is a soft, wandering wedge, not a straight notch), and an outline that holds the source
+(a lamp in a hall) or an edge within 0.3 m of it (a torch on a wall's face) does not. `PainterOcclusion` points the field at each map's rect and
+occluders at every rebuild; the occluders are collected only once there are sources. A set, moved
+or removed source re-rasters only its rect at the next frame (`flush`), and the field is published
+as shader globals (`light_pool_tex`, `light_pool_rect`, `light_pool_on`). The pools are read under an
+enclosed mood only (`PaintedLook.pools_read`, the field's `set_active`): with no source, while the
+board is Classic, or under any open-sky mood, `light_pool_on` is 0, the field rasters nothing, and
+every reader skips the pools on one uniform branch, so an open-sky board draws as without pools.
+Measured: outdoor day, no sources, main 2.565/2.796/2.830 ms against the branch 2.571/2.801/2.824 ms
+(GPU medians, three painted samples interleaved with Classic in one run each; 2 of 129600 sampled
+pixels differ); the stand-in room 2.89 to 3.12 ms with the fire's pool alone, 3.07 to 3.19 with five
+sources (a and b samples; the drift between them is about 0.2 ms). A raster of five sources takes
+about 60 ms, seventeen overlapping ones 430 to 860 ms (GDScript; only on a change).
+
+`painter/shaders/light_pool.gdshaderinc` turns the field into the painted step. Under pools every
+surface is repainted in the enclosed mood's ROOM PALETTE, the sheet roles `pool-shade`,
+`pool-mid`, `pool-lit` and `pool-core` (`PaintedLook.palette_of`, published by
+`LightPoolField.set_palette` as `light_pool_shade`, `_mid`, `_lit`, `_core`), and keeps only its
+own value: the palette's step at the pool strength times the surface's value against a reference
+(a flagstone's joints stay darker than its stones). The directional key gives nothing under pools.
+The steps are soft edges on the strength (shade to middle at 0.16, middle to lit at 0.53 with a
+wide soft edge, lit to a small gold core at 0.80), made to wander by slow warped sine waves (a
+value noise's square cells printed a stair into the outline). The middle is the palette's middle
+warmed toward the pool's colour, the lit step the palette's cream tinted by the pool, the core the
+palette's gold, nearer full value than the surface (the source's own glow). Daylight is told from
+a flame by the pool's colour (its blue over its red), since the field carries colour and not kind:
+a `shaft` pool's lit step is its own pale blue-white at the lit step's value, and its core a paler
+version of that, never gold. Under pools the ground drops the fire's baked glow (its EMISSION): the
+fire's own pool in the field is its light, and the glow, thresholded on the coarse fire-sim grid,
+would print stairs into the pool's bright heart. One palette for every
+surface makes the room one place; `pool-own-hue` (0 by default) is the share of a surface's own hue
+the shade and middle steps keep, so a honey tavern floor and a blue dungeon floor can differ. On
+the stand-in room under the approved picture's sources the floor reads unlit #131347, middle
+#512e4d, hearth lit #b2632d (the picture: #141546, #512f50, #ac5f2f). The field is read by hand,
+four texels eased by a smoothstep, so outlines curve at every zoom. A side face reads the field a
+meter in front of itself; a rock's plane is also scaled by how it turns to the pool's source (the
+field's gradient points at it), so it shows planes, while a wall's face beside a torch on that wall
+is not (it looks away along the gradient). Walls and props take their value from the key's steps,
+a wall twice the floor's, so the room's walls read against its floor. A structure's face
+(`lp_wall`) also multiplies the paint by its texture's value over its plain tone, so courses and
+joints read as soft value steps inside a pool, and its steps are 2.5 times as soft as the floor's
+with their wander climbing the face, so a lit band fades along a wall instead of ending in a
+vertical cut. Readers: the ground, both structure shaders, the yard and yard ground, props, plants
+and rocks (`painter_selector`), grass marks, the tree block-in and strokes (the palette's shade by
+value, moving to the palette's middle and then a soft warm lift fullest on the crown's underside,
+no steps: rings on a crown read as blotches; under pools a crown's albedo carries only its value,
+since light() divides the room's colour by it and a leaf green with no red would read teal), water (dark glass, a sheen of
+the palette's middle tinted by the pool and sparse small glints of its core) and TokenToon (a pool
+is a light of the pool's colour by the token's bands, each face by the pool in front of it, and
+the shade band the room's indigo). Under Painted and an enclosed mood the fire's clusters are pools of
+kind `fire` and their omni lights stay hidden; under an open-sky mood the omni lights burn as in
+Classic and no pool is laid (`FireLights.pools_wanted`). The fire's ember glow on the ground stays
+its own either way.
+
+An enclosed mood (`enclosed: 1` in the mood's `:world`) has no sun and no clock: the lint requires
+exactly one `high` keyframe, `PainterSheet.clock_elevation` gives every reader its `key-el`,
+`PainterScene` aims the key at `key-el` and `key-az` whatever the time of day and publishes a sun
+weight of 0, so the fire's gate is open. `enclosed_provisional` is a provisional stand-in (a walled
+stone room's dim indigo palette) for tests and captures, mapped from no preset.
+
 ## Runtime
 
 **Start-up.** `Root` calls `RenderStyle.start_warmup()` behind the title unless the Settings choice
@@ -392,6 +468,8 @@ fire and token flags, `RenderStyle.choice` and the other process-wide state befo
   `test_painter_fields.gd`, `test_painter_coverage.gd`, `test_painter_edit_hitch2.gd`,
   `test_painter_land_frame.gd`.
 - Contact field: `test_painter_occlusion.gd`, `test_painter_dabs.gd`, `test_painter_bush_contact.gd`.
+- Light pools and enclosed moods: `test_light_pool_field.gd` (the raster, partial updates, what is
+  published, every reading shader compiles), `test_painter_enclosed.gd` (the fixed key, no clock).
 - Trees: `test_painter_trees.gd`, `test_painter_trees_cpu.gd`, `test_painter_trees_cull.gd`,
   `test_painter_trees_draw.gd`, `test_painter_tree_fast.gd`, `test_painter_tree_wood.gd`,
   `test_painter_conifer_variants.gd`, `test_painter_fire.gd` (terrain events).

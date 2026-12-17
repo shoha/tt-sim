@@ -448,7 +448,9 @@ func test_the_shipped_core_reproduces_the_frozen_package_route_for_all_nine_biom
 	assert_eq(runtimes.size(), 9, "all nine biomes")
 	assert_eq(int(golden["seed"]), Compare.SEED)
 	var root := PaletteLibrary.DEFAULT_ROOT
-	assert_eq(PaletteLibrary.get_palette(root)["biomes"].size(), 9, "core served on first read")
+	# The golden holds the nine outdoor biomes the package route froze; core also serves the three
+	# indoor ones (dungeon, crypt, cave), which have no package route to compare with.
+	assert_eq(PaletteLibrary.get_palette(root)["biomes"].size(), 12, "core served on first read")
 	var snapshot := Compare.mapped(Compare.snapshot(root, runtimes), Compare.stems_of(CORE_FOLDER))
 	for runtime: String in runtimes:
 		var want: Dictionary = biomes[runtime]

@@ -43,6 +43,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
  */
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/painter_structure_common.gdshaderinc"
 #include "res://painter/shaders/painter_snow.gdshaderinc"
 #include "res://painter/shaders/painter_building_burn.gdshaderinc"
@@ -162,8 +163,10 @@ varying float f_wob;
 // shadow (lower on a roof and its snow, so a twig's thin partial shadow draws no dark mark).
 varying vec4 f_tune;
 // x: half the width of the cast shadow's edge (a roof's is wide and ragged); y: how much of the
-// shade a cast shadow takes (a roof's a tint, not a black shape).
-varying vec2 f_cast;
+// shade a cast shadow takes (a roof's a tint, not a black shape); z: the face's lit tone over its
+// plain ramp's (its courses and joints), the light pools' value steps (lp_wall). It rides in this
+// slot because the shader is at Godot's 32-varying limit.
+varying vec3 f_cast;
 
 // A wall's share of the variant patches and of the dabs, and its light step's wobble (card
 // painter-walls-round3, owner on the grimdark streets: "the walls are still splotchy"): a wall is a
@@ -1100,6 +1103,7 @@ void fragment() {
 	f_shd = mix(mix(shd, deep, dark), mid, light * (0.5 + 0.3 * stony));
 	f_mid = mix(mix(mid, shd, dark), lit, light * 0.6);
 	f_lit = mix(mix(lit, mid, dark), lit * 1.06, light);
+	float course = lp_luma(f_lit) / max(lp_luma(lit), 1e-4);
 	// Swells of snow and the sunlit stone are warm: a stone wall's light side leans to straw.
 	f_lit = snow_warm(f_lit, swell);
 	f_lit = mix(f_lit, f_lit * vec3(1.06, 1.0, 0.86), pattern == 1 && on_course ? 0.7 : 0.0);
@@ -1293,7 +1297,7 @@ void fragment() {
 	// A tree's shadow on a painted roof is a soft tint with a ragged edge, not a crisp dark shape (card
 	// painter-look-houses2: camouflage blotches on the brown roof and the thatch); on a wall a little
 	// softer than before.
-	f_cast = vec2(paint_slope ? 0.2 : (on_course ? 0.09 : 0.05), paint_slope ? 0.55 : 1.0);
+	f_cast = vec3(paint_slope ? 0.2 : (on_course ? 0.09 : 0.05), paint_slope ? 0.55 : 1.0, course);
 	// A wall's light step turns a little softer and barely wobbles (WALL_WOBBLE), so a face at the
 	// step is one even blend and not tan patches over brown (card painter-walls-round3).
 	bool wall_face = on_course && !roofy;
@@ -1313,6 +1317,9 @@ void light() {
 		col = mix(col, f_lit, smoothstep(tone_hi - f_tune.x, tone_hi + f_tune.x, x));
 		// (A roof's cast tint is also patchy inside: the brush wobble thins it in places.)
 		float dapple = f_cast.y < 0.9 ? mix(0.6, 1.0, smoothstep(0.2, 0.8, f_wob)) : 1.0;
-		DIFFUSE_LIGHT += mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
+		col = mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
+		// Under the pools the key's steps give the room's paint its value and the courses its steps
+		// (lp_wall).
+		DIFFUSE_LIGHT += lp_wall(col, f_cast.z, v_wp, f_n);
 	}
 }

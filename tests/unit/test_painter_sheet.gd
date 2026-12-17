@@ -58,9 +58,34 @@ func test_the_core_sheet_passes_its_lint_and_has_every_mood() -> void:
 	for mood: String in PainterSheet.MOODS:
 		assert_true(sheet.has(mood), "core.sheet has %s" % mood)
 		var names: Array = (sheet[mood] as Array).map(func(f: Dictionary) -> String: return f["name"])
+		if PainterSheet.is_enclosed(sheet, mood):
+			assert_eq(names, ["high"], "%s, enclosed, has one keyframe" % mood)
+			continue
 		for key_name: String in PainterSheet.REQUIRED_KEYS:
 			assert_has(names, key_name, "%s has the %s keyframe" % [mood, key_name])
-	assert_eq(PainterSheet.HIGH_ONLY, [] as Array[String], "no mood is on the allow-list")
+
+
+## An enclosed mood is a declared kind: `enclosed: 1` in its :world, exactly one `high` keyframe.
+func test_an_enclosed_mood_takes_one_high_keyframe() -> void:
+	var one := ":world { enclosed: 1; } @key high 50 { %s }" % _MINIMAL_KEY
+	var errors := PainterSheet.lint(PainterSheet.parse(_sheet(one)))
+	assert_eq(errors, PackedStringArray(), "one high keyframe lints clean")
+	var three := ":world { enclosed: 1; } " + _three_keys()
+	errors = PainterSheet.lint(PainterSheet.parse(_sheet(three)))
+	assert_true(
+		Array(errors).has("summer: an enclosed mood has one keyframe, high"), "three are refused"
+	)
+	errors = PainterSheet.lint(PainterSheet.parse(_sheet("@key high 50 { %s }" % _MINIMAL_KEY)))
+	assert_true(Array(errors).has("summer: missing keyframe night"), "an open-sky mood needs three")
+
+
+## The open-sky moods of core.sheet: every mood but the enclosed ones.
+func _open_sky(sheet: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for mood: String in PainterSheet.MOODS:
+		if not PainterSheet.is_enclosed(sheet, mood):
+			out.append(mood)
+	return out
 
 
 ## Every mood's key stands at least 9 degrees up by day (dusk 13, against a barcode of long trunk
@@ -69,7 +94,8 @@ func test_the_core_sheet_passes_its_lint_and_has_every_mood() -> void:
 func test_the_core_sheet_raises_the_key_and_lights_the_night_from_a_moon() -> void:
 	var core := PainterSheet.load_sheet("core")
 	var key_min := {"dusk": 13.0, "grimdark": 22.0}
-	for mood: String in PainterSheet.MOODS:
+	assert_eq(_open_sky(core).size(), 5, "the five open-sky moods")
+	for mood: String in _open_sky(core):
 		for elevation: float in [-8.0, -0.5, 2.0, 3.8, 30.0]:
 			var want: float = key_min.get(mood, 9.0)
 			assert_eq(PainterSheet.number(core, mood, "key-min", elevation), want, mood)
@@ -96,7 +122,7 @@ func test_the_blue_keyframes_sit_in_the_blue_hour_and_darken_the_shade() -> void
 ## light a token (sun-energy at least 0.75).
 func test_every_night_key_keeps_the_moonlit_ground_a_night_value() -> void:
 	var core := PainterSheet.load_sheet("core")
-	for mood: String in PainterSheet.MOODS:
+	for mood: String in _open_sky(core):
 		for prefix: String in ["ground-", "grass-"]:
 			var lift := PainterSheet.number(core, mood, prefix + "lit-lift", -8.0)
 			assert_lte(lift, 0.08, "%s %slit-lift at night" % [mood, prefix])

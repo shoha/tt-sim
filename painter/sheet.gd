@@ -17,8 +17,14 @@ extends RefCounted
 ## sets it, and the painter only reads its elevation.
 ##
 ## Tones tuned for one sun per mood break at other suns (cold front walls, magenta roofs at a low
-## sun), so a mood needs all three keyframes; a mood in HIGH_ONLY would be allowed one `high`
-## keyframe and hold it at every sun (none is).
+## sun), so an open-sky mood needs all three keyframes.
+##
+## Two kinds of mood. An open-sky mood follows the level's sun through its keyframes. An ENCLOSED
+## mood (`enclosed: 1` in its `:world` block: a dungeon, a tavern, a cave) has no sun and no clock:
+## exactly one keyframe, `high`, held at every hour, and a dim fixed key from `key-el` degrees up
+## at azimuth `key-az` (PainterScene aims it), so forms still turn and nothing is black; the light
+## of such a place comes from its light pools (LightPoolField). clock_elevation() is the elevation
+## every reader of an enclosed mood takes.
 ##
 ## Defaults. A keyframe must set every COLOR_ROLES and NUMBER_PROPS entry. The DEFAULT_ROLES and
 ## DEFAULT_NUMBERS (the ground's and the plants' extra tones, the tone ramp, the thinning) may
@@ -26,9 +32,10 @@ extends RefCounted
 ## else in the sheet's: keyframe, then mood, then sheet. The lint checks each resolves.
 
 ## The moods a sheet must define (RenderStyle maps the environment presets onto them).
-const MOODS: Array[String] = ["summer", "dusk", "grimdark", "winter", "autumn"]
-## Moods allowed a single `high` keyframe (the lint's allow-list; empty).
-const HIGH_ONLY: Array[String] = []
+## `enclosed_provisional` is a stand-in enclosed mood for tests and captures, mapped from no preset.
+const MOODS: Array[String] = [
+	"summer", "dusk", "grimdark", "winter", "autumn", "enclosed_provisional"
+]
 ## Keyframe names, lowest sun first. `blue` (the blue hour at the horizon) and `dusk` (the last of
 ## the sun, held from the low key) are optional: a mood without them blends low into night.
 const KEYS: Array[String] = ["night", "blue", "dusk", "low", "high"]
@@ -65,7 +72,9 @@ const NUMBER_PROPS: Array[String] = ["sun-energy", "ambient-energy"]
 ## buildings' walls and timber (PainterBuildings: plaster, a stone wall, log and board walls, the
 ## beams, frames and doors) and the water's (PainterWater: the three depth bands of the wash, the
 ## lighter and the darker stroke, the white water, the sun's glint and the ice), and the valley
-## air's (PainterScene.valley_air_color: the air that settles in the map's hollows, by the hour).
+## air's (PainterScene.valley_air_color: the air that settles in the map's hollows, by the hour),
+## and the light pools' room palette (pool-shade, pool-mid, pool-lit, pool-core: what every
+## surface under an enclosed mood's pools is repainted in, LightPoolField.palette_of).
 const DEFAULT_ROLES: Array[String] = [
 	"valley-air",
 	"needle",
@@ -94,6 +103,10 @@ const DEFAULT_ROLES: Array[String] = [
 	"water-foam",
 	"water-glint",
 	"water-ice",
+	"pool-shade",
+	"pool-mid",
+	"pool-lit",
+	"pool-core",
 ]
 ## Numbers a keyframe may leave to a `:world` default. The tone ramp (PainterTones.ramp: how a
 ## role's shade and lit colors are drawn from it, the ground's own ramp under `ground-`), the
@@ -170,7 +183,8 @@ const DEFAULT_ROLES: Array[String] = [
 ## how far the far ground's darks are drawn toward the sky's hue, 0 to 1; far_air_amount). The
 ## life in the air (PainterLife.life_amounts): the share of the sunlit motes that show
 ## (mote-amount, 0 to 1), the mist on the water while the sun stands east of noon (mist-amount)
-## and after it (dusk-mist-amount).
+## and after it (dusk-mist-amount). The share of a surface's own hue the light pools' shade and
+## middle steps keep (pool-own-hue, 0 to 1).
 const DEFAULT_NUMBERS: Array[String] = [
 	"valley-air-amount",
 	"far-air-amount",
@@ -320,6 +334,10 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"ice-over",
 	"key-min",
 	"moon-el",
+	"enclosed",
+	"key-el",
+	"key-az",
+	"pool-own-hue",
 ]
 ## Below this OKLCH chroma a color's hue is meaningless: a blend takes the other end's hue.
 const GRAY_CHROMA := 0.02
@@ -383,10 +401,15 @@ static func lint(parsed: Dictionary) -> PackedStringArray:
 			continue
 		var mood: Dictionary = moods[mood_name]
 		var keys: Dictionary = mood["keys"]
-		var needed: Array = ["high"] if HIGH_ONLY.has(mood_name) else REQUIRED_KEYS
+		var vars_m: Dictionary = (parsed.get("tokens", {}) as Dictionary).duplicate()
+		vars_m.merge(mood["tokens"], true)
+		var enclosed := String(vars_m.get("enclosed", "0")).to_float() > 0.5
+		var needed: Array = ["high"] if enclosed else REQUIRED_KEYS
 		for key_name: String in needed:
 			if not keys.has(key_name):
 				errors.append("%s: missing keyframe %s" % [mood_name, key_name])
+		if enclosed and keys.size() != 1:
+			errors.append("%s: an enclosed mood has one keyframe, high" % mood_name)
 		var last := -INF
 		for key_name: String in KEYS:
 			if not keys.has(key_name):
@@ -454,6 +477,19 @@ static func number(compiled: Dictionary, mood: String, prop: String, elevation: 
 	if span.is_empty():
 		return 0.0
 	return lerpf(float(span[0]["numbers"][prop]), float(span[1]["numbers"][prop]), span[2])
+
+
+## Whether `mood` is enclosed (no sun, no clock; see the class header).
+static func is_enclosed(compiled: Dictionary, mood: String) -> bool:
+	return number(compiled, mood, "enclosed", 45.0) > 0.5
+
+
+## The sun elevation the readers of `mood` take for a level sun `elevation` degrees up: the level's
+## for an open-sky mood, the fixed key's (`key-el`) for an enclosed one, whatever the clock.
+static func clock_elevation(compiled: Dictionary, mood: String, elevation: float) -> float:
+	if is_enclosed(compiled, mood):
+		return number(compiled, mood, "key-el", 45.0)
+	return elevation
 
 
 ## Every role (sRGB Color) and number of `mood` at `elevation`, in one dictionary.

@@ -57,6 +57,10 @@ starts above `world_top()`. Materials: the biome's cliff rock with the palette m
 - Ctrl + click removes the wall under the cursor.
 - Sculpt and water edits call `walls.follow(area)`, which refreshes nearby walls in the same history
   entry (undo refreshes them again).
+- A wall edit never waits for terrain work in flight (it is not a `GroundPresses` press): it changes
+  the list at once, its pad derives after that work in order (`TerraEditor.sync_walls`), and the
+  landing ahead of it refreshes the walls from the list as it stands, so the new wall follows the
+  landed ground (`docs/systems/terraform.md` "The other tools' presses").
 - Network: a `"walls"` live edit kind (`LiveEditCodec`, `LiveEditReader`) carries the list as JSON,
   validated by `MapWallIO.parse_list`. `MapFingerprint` has a `walls` key.
 

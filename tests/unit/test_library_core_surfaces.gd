@@ -6,8 +6,8 @@ extends GutTest
 ## frozen below), the biome thumbnails read, and the library's bindings equal the legacy
 ## constants that LibraryBindings holds as defaults.
 
-## 36 base surfaces plus the modern town's three ground surfaces.
-const SURFACE_COUNT := 39
+## 36 base surfaces, the modern town's three ground surfaces and the five indoor floors.
+const SURFACE_COUNT := 44
 ## The labels the retired AuthoringPanel.SURFACE_LABELS table gave, and the labels of later
 ## surfaces that are not their id spelled out; any other surface shows its id spelled out
 ## (AuthoringPanel.species_label).
@@ -54,7 +54,7 @@ func after_all() -> void:
 
 func test_core_serves_its_surfaces_and_labels() -> void:
 	var names := PaletteLibrary.surfaces().keys()
-	assert_eq(names.size(), SURFACE_COUNT, "the 39 surfaces")
+	assert_eq(names.size(), SURFACE_COUNT, "the 44 surfaces")
 	for name: String in ["asphalt_road", "paving_kerb", "concrete_plaza"]:
 		assert_true(names.has(name), name + ": the modern town's ground is served")
 		assert_eq(PaletteLibrary.surfaces()[name]["role"], "built", name + " clears plants")
@@ -92,7 +92,7 @@ func test_the_biome_thumbnails_read() -> void:
 		if texture != null:
 			assert_eq(texture.get_size(), Vector2(512, 512), thumbnail)
 			seen += 1
-	assert_eq(seen, 9, "all nine biomes have a picture")
+	assert_eq(seen, 12, "all twelve biomes have a picture")
 
 
 func test_the_libraries_bindings_equal_the_constants_the_game_held() -> void:

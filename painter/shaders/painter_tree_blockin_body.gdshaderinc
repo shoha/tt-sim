@@ -12,6 +12,7 @@
 // Instance: the tree's transform, INSTANCE_CUSTOM (tree row, first unit of this instance).
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
+#include "res://painter/shaders/light_pool.gdshaderinc"
 #ifdef TREE_BURN
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 #endif
@@ -992,12 +993,28 @@ void fragment() {
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
 #endif
+	if (light_pool_on > 0.0) {
+		// Under the pools light() paints the room's colour by the crown's value and divides by the
+		// albedo; a leaf green with no red would keep no red of the pool's warmth and read teal, so
+		// the albedo carries only its value.
+		ALBEDO = vec3(lp_luma(ALBEDO));
+	}
 }
 
 // The color is the palette's (ALBEDO, ambient off): the sun only steps the block-in into the cool
-// shade where a cast shadow falls on it (tree_cast; a building's, another crown's).
+// shade where a cast shadow falls on it (tree_cast; a building's, another crown's). Under the light
+// pools (light_pool.gdshaderinc) the block-in takes the room's shade by its value and a soft warm
+// lift where the crown stands, most on its underside, without the floor's steps: rings on a crown
+// read as blotches.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
+		vec3 k = mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
+		if (light_pool_on > 0.0) {
+			vec4 lp = lp_read(v_wp, vec3(0.0, 1.0, 0.0));
+			vec3 a = max(ALBEDO, vec3(1e-3));
+			float under = 1.0 - smoothstep(-0.5, 0.5, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+			k = lp_glow(lp, a, under) / a;
+		}
+		DIFFUSE_LIGHT += k;
 	}
 }

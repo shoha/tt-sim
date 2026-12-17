@@ -29,6 +29,8 @@ const MAX_RELATIONS := 32
 ## Per biome: ground accents and path surfaces (a handful of each in practice).
 const MAX_ACCENTS := 8
 const MAX_PATH_SURFACES := 32
+## Per biome: tags (a word or two, such as "enclosed").
+const MAX_TAGS := 16
 const MAX_PATTERN_KEYS := 64
 const MAX_VERBATIM_DEPTH := 4
 const MAX_ID_LENGTH := 160

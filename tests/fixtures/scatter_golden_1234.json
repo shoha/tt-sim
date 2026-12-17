@@ -110,6 +110,23 @@
 		"burnt_forest_summer_s1/Wood_SawnStump_v0_burnt_forest": "3:49731993ed6717e56782f473a7074b71",
 		"burnt_forest_summer_s1/Wood_SawnStump_v1_burnt_forest": "2:672237c4b60799975429e99e8f5c5682"
 	},
+	"cave_summer_s1": {
+		"cave_summer_s1/Rock_Boulder_summer_03_rocky_badlands": "1:4b178065394b54a7a0b5ce4ad2939b4f",
+		"cave_summer_s1/Stone_Cluster_summer_09_rocky_badlands": "1:01ddefdc8d0e2f8cd14584a4c06d6d77",
+		"cave_summer_s1/Stone_Cluster_summer_10_rocky_badlands": "1:3509c2c6bb49520c06c0c4745bef60b5",
+		"cave_summer_s1/Stone_Small_summer_11_rocky_badlands": "5:43af81492ab567273cd71b3190a8864d",
+		"cave_summer_s1/Wood_Branch_v1": "1:a0cac62eb3c4067c66ac08915e9a8058",
+		"cave_summer_s1/Wood_SmallLog_v0": "1:db863cbb46b122f9cfbb25a174e1b626"
+	},
+	"crypt_summer_s1": {
+		"crypt_summer_s1/Litter_Oak_summer_23": "14:9870313243f2be86e24fb6bff4a29cb4",
+		"crypt_summer_s1/Litter_Oak_summer_24": "8:1a5486b222cd8f40d6a6ee9670333539",
+		"crypt_summer_s1/Stone_Small_summer_04": "4:c1cfc59cdbaa1e8be344a4d768df2cea",
+		"crypt_summer_s1/Stone_Small_summer_05": "2:dd6086c6328bf62737c16b3919a0a524"
+	},
+	"dungeon_summer_s1": {
+		"dungeon_summer_s1/Stone_Cluster_summer_10_boreal_taiga": "1:7545c3412870b89948773c9ef2ee9b43"
+	},
 	"grassland_meadow_summer_s1": {
 		"grassland_meadow_summer_s1/Bush_BerryBush_v0_grassland_meadow": "5:bdde3baf3fdb069800b3fbe8103e1431",
 		"grassland_meadow_summer_s1/Bush_BerryBush_v1_grassland_meadow": "1:433db8976075e6fa3b9e88a90b56cb63",
