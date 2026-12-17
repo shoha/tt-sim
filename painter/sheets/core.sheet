@@ -1237,8 +1237,14 @@
          shade depth it read as a deep teal sea). */
       ground: oklch(0.76 0.100 164);  grass: oklch(0.74 0.105 158);
       ground-shade-pull: 0.15;  ground-shade-depth: 0.95;
-      /* The night's mint-silver air (below), a little thinner. */
-      valley-air-amount: 0.1;
+      /* The day's lilac air, a little thinner than the night's. The valley air shows its hue at
+         nearly one strength whatever its amount (PainterAir mode 4), so the hue's path through the
+         clock is what the meadow shows: from the night's mint-silver (h168) straight to the dusk's
+         rose-lilac (h345) the hue swept through a blue in the twenty minutes of sunrise (the near
+         meadow went h174 to h217 between 04:00 and 04:20, the largest frame of the day). From here
+         the dusk's air is 20 degrees away, and the turn from the night's mint takes the hours
+         between the night key and this one. */
+      valley-air: oklch(0.88 0.090 325);  valley-air-amount: 0.1;
     }
     /* Night: luminous and moonlit, never dark. A mint-silver moon over a lilac-indigo sky, a
        moonlit meadow of a cooler, deeper mint (the blue lives in the shade and the sky, never in the

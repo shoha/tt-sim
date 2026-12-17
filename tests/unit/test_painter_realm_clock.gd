@@ -159,6 +159,31 @@ func test_the_crowns_colour_has_no_step() -> void:
 		assert_lt(worst, COLOR_STEP, what)
 
 
+## Fey's valley air turns slowly through the whole day: between two clock minutes its OKLab a, b
+## move by less than AIR_STEP. PainterAir shows the air's hue at nearly one strength whatever its
+## amount, so a fast turn of the hue is a fast turn of the whole meadow. Straight from the night's
+## mint-silver (h168) to the dusk's rose-lilac (h345) in the twenty minutes of sunrise, the hue
+## swept through a blue at 0.0137 a minute and drew the largest frame of the day.
+func test_feys_valley_air_turns_slowly() -> void:
+	const AIR_STEP := 0.006
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	var prev := Vector3.INF
+	var worst := 0.0
+	var what := ""
+	for minute in 24 * 60 + 1:
+		var h := minute / 60.0
+		var el := DefaultSun.settings_for_time(h).elevation_degrees
+		var lab := PainterSheet.oklab_of(PainterSheet.tone_lch(core, "otherworld.fey", "valley-air", el))
+		if prev != Vector3.INF:
+			var d := Vector2(lab.y, lab.z).distance_to(Vector2(prev.y, prev.z))
+			if d > worst:
+				worst = d
+				what = "%.2f h el %.2f: %.4f" % [h, el, d]
+		prev = lab
+	gut.p("largest valley-air step: %s" % what)
+	assert_lt(worst, AIR_STEP, what)
+
+
 ## The lit step's hue turn has no side flip: a target hue moved past the point opposite the role's
 ## hue moves the lit colour (as OKLab a, b) by a small step, and up to 90 degrees away the chroma
 ## is kept whole.
