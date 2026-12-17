@@ -284,12 +284,18 @@ func test_a_new_map_keeps_its_loading_screen_until_the_painter_is_ready() -> voi
 	assert_eq(drawn["mood"], RenderStyle.ENCLOSED_MOOD, "the first open resolves the enclosed mood")
 	var painter := PendingPainter.new()
 	painter.frames = 5
-	var start := Engine.get_process_frames()
+	# Counts the frames the hold waits through by their signal. Engine.get_process_frames() steps at
+	# the end of an iteration, so a test resumed in a physics step reads one fewer across the same
+	# five waits (measured: 4 from a physics step, 5 from a process step).
+	var waited: Array[int] = [0]
+	var count := func() -> void: waited[0] += 1
+	get_tree().process_frame.connect(count)
 	var held: bool = await AuthoringController.hold_for_painter(
 		get_tree(), painter, func() -> bool: return false
 	)
+	get_tree().process_frame.disconnect(count)
 	assert_true(held)
-	assert_gte(Engine.get_process_frames() - start, 5, "held while the painter was pending")
+	assert_eq(waited[0], 5, "held one frame for each pending answer")
 	assert_false(painter.painter_pending(), "let go once it was ready")
 
 
