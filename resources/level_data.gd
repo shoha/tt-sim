@@ -427,7 +427,9 @@ static func from_dict(data: Dictionary) -> LevelData:
 	level.spawn_point = spawn if spawn is Vector3 else Vector3.ZERO
 
 	level.light_intensity_scale = data.get("light_intensity_scale", 1.0)
-	level.environment_preset = data.get("environment_preset", "")
+	level.environment_preset = EnvironmentPresets.sanitize_preset_name(
+		data.get("environment_preset", "")
+	)
 	# Untrusted like the rest: only a known style and plain strings survive.
 	level.look = RenderStyle.sanitize_look(data.get("look", {}))
 	level.environment_overrides = EnvironmentPresets.overrides_from_json(

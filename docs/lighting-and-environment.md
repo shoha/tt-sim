@@ -106,7 +106,8 @@ This layering is computed by `EnvironmentPresets.get_environment_config()` and n
 
 ### Available Presets
 
-The `EnvironmentPresets` class (`utils/environment_presets.gd`) provides 18 pre-configured environment settings:
+The `EnvironmentPresets` class (`utils/environment_presets.gd`) provides 17 pre-configured environment settings. A level that names a preset not in the list
+opens on the default (`""`, the map's own lighting; `EnvironmentPresets.sanitize_preset_name`):
 
 | Preset | Description |
 |--------|-------------|
@@ -121,13 +122,12 @@ The `EnvironmentPresets` class (`utils/environment_presets.gd`) provides 18 pre-
 | `tavern` | Cozy firelit inn interior |
 | `forest` | Dense forest with dappled green light |
 | `swamp` | Murky swamp — thick fog, sickly green |
-| `underwater` | Blue-green aquatic depths |
 | `hell` | Infernal realm — fiery red/orange glow |
 | `ethereal` | Fey realm — soft magical glow |
 | `arctic` | Frozen tundra — cold blue-white |
 | `desert` | Harsh desert — bright, warm, hazy |
-| `none` | No environment effects — minimal baseline |
-| `bright_editor` | Extra bright for editing (not for gameplay) |
+| `none` | No environment effects — minimal baseline (painted as summer) |
+| `bright_editor` | Extra bright for editing (not for gameplay); painted in the `editing` mood, a held, shadowless daylight |
 
 ### Preset Properties
 

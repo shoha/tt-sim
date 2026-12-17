@@ -49,7 +49,6 @@ const MOOD_OF_PRESET := {
 	"dungeon_dark": Mood.NIGHT,
 	"dungeon_crypt": Mood.NIGHT,
 	"cave": Mood.NIGHT,
-	"underwater": Mood.NIGHT,
 }
 
 ## The mood the most recently shown backdrop is fading to (or rests in), and its map's key.

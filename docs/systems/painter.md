@@ -18,11 +18,11 @@
 
 - Classic, the base renderer the painter swaps its shaders over: every host's `release()` puts
   Classic's materials and light back. `RenderStyle.resolve` selects it when the Settings choice is
-  Classic, when Map's choice meets a level whose `look` is Classic or unset, and always on the ten
-  presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`, `cave`,
-  `tavern`, `underwater`, `hell`, `ethereal`, `none`, `bright_editor`). Classic stays until the
-  owner declares the Painted look at parity; whether those ten presets get moods is the owner's
-  decision.
+  Classic, when Map's choice meets a level whose `look` is Classic or unset, and always on the
+  seven presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`,
+  `cave`, `tavern`, `hell`, `ethereal`). Classic stays until the owner declares the Painted look at
+  parity. The utility presets paint: `none` (the map's own lighting, which the painter cannot keep)
+  as `summer`, `bright_editor` as `editing`.
 
 **Switches that stay** (the measurement and A/B flags are under "Switches" below)
 
@@ -34,6 +34,7 @@
 | `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
 | `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
+| `held`, `cast-shadow` (sheet numbers, per mood) | 0, 1 (a clocked open sky that casts the level's shadows) | the mood's `:world` block in the sheet | `held: 1` keeps the open sky but holds the light still: one `high` keyframe at every hour and the key fixed at `key-el`/`key-az` (`PainterSheet.is_still`). `cast-shadow` scales the level's shadow opacity (0: no cast shadows). Only `editing` sets them: `held: 1`, `cast-shadow: 0`, the `bright_editor` preset's editing light |
 | `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
 | `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 0 (core sheet: contact only) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (no token shadows, contact only, contact and cast): the card that records the choice deletes the losing side |
 
@@ -233,7 +234,12 @@ worker thread once their data is loaded.
   (optional), each a complete set of color roles and numbers for one sun height. The resolver
   blends the two keyframes either side of the level's sun elevation; the sun's direction is never
   in the sheet. `RenderStyle.MOOD_FOR_PRESET` maps each environment preset to a mood or to "",
-  which draws Classic; a look's own mood wins over the preset's.
+  which draws Classic; a look's own mood wins over the preset's. An enclosed or held mood
+  (`PainterSheet.is_still`) has one `high` keyframe, held at every hour with the key fixed at
+  `key-el`/`key-az`. The held `editing` mood is the `bright_editor` preset's editing light: summer's
+  midday roles under a key 70 degrees up, `cast-shadow: 0`, a shallow shade (`shade-depth` 0.88,
+  `ground-shade-depth` 0.9, pulls 0.3), a near-white warm ambient at 0.7, no air, motes or mist and
+  a pale sky; it is offered in the Sky pane's preset list (group "Other").
 - **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
   tone are measured from the asset's own material. A new mood or sun elevation re-tones the same

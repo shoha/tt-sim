@@ -171,7 +171,7 @@ func patch_from_broadcast_dict(settings: Dictionary) -> void:
 	if settings.has("light_intensity"):
 		light_intensity_scale = float(settings["light_intensity"])
 	if settings.has("environment_preset"):
-		environment_preset = str(settings["environment_preset"])
+		environment_preset = EnvironmentPresets.sanitize_preset_name(settings["environment_preset"])
 		var overrides: Variant = settings.get("environment_overrides", {})
 		environment_overrides = (
 			(overrides as Dictionary).duplicate() if overrides is Dictionary else {}

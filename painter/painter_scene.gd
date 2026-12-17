@@ -426,25 +426,28 @@ func _apply_sun(sun: DirectionalLight3D, tones: Dictionary) -> void:
 
 # The key's direction from the remembered (Classic) rotation, so a second take never stacks, and
 # through the blue hour its energy and its shadows faded with the ground's lit amount. An enclosed
-# mood's key stands still at its key-el and key-az whatever the clock, and publishes no sun (weight
-# 0), so the fire's lights burn as at night.
+# or held mood's key stands still at its key-el and key-az whatever the clock; an enclosed one
+# publishes no sun (weight 0), so the fire's lights burn as at night. The shadows take the sheet's
+# cast-shadow share of the level's darkness.
 func _aim_key(
 	sun: DirectionalLight3D, sheet: Dictionary, mood: String, elevation: float, energy: float
 ) -> void:
-	if PainterSheet.is_enclosed(sheet, mood):
+	var cast := clampf(PainterSheet.number(sheet, mood, "cast-shadow", elevation), 0.0, 1.0)
+	var opacity := float(_sun_saved.get(&"shadow_opacity", sun.shadow_opacity)) * cast
+	if PainterSheet.is_still(sheet, mood):
 		sun.rotation = Vector3(
 			-deg_to_rad(PainterSheet.number(sheet, mood, "key-el", elevation)),
 			deg_to_rad(PainterSheet.number(sheet, mood, "key-az", elevation)),
 			0.0
 		)
-		sun.shadow_opacity = float(_sun_saved.get(&"shadow_opacity", sun.shadow_opacity))
-		key_weight = 0.0
+		sun.shadow_opacity = opacity
+		# A held mood's key is a daylight sun; an enclosed one's publishes none.
+		key_weight = 0.0 if PainterSheet.is_enclosed(sheet, mood) else clampf(energy, 0.0, 1.0)
 		return
 	var base := Vector3(_sun_saved.get(&"rotation", sun.rotation))
 	var key_min := PainterSheet.number(sheet, mood, "key-min", elevation)
 	var moon_el := PainterSheet.number(sheet, mood, "moon-el", elevation)
 	sun.rotation = key_rotation(base, elevation, key_min, moon_el)
-	var opacity := float(_sun_saved.get(&"shadow_opacity", sun.shadow_opacity))
 	key_weight = -1.0
 	if key_min <= 0.0 and moon_el <= 0.0:
 		sun.shadow_opacity = opacity
