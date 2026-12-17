@@ -1,20 +1,20 @@
 {
 	"albedo_mean_linear": [
-		0.2172,
-		0.3632,
-		0.6718
+		0.0839,
+		0.1582,
+		0.3042
 	],
 	"kind": "flagstone",
 	"label": "Dungeon ashlar",
 	"paint": {
 		"kind": "ashlar",
 		"role": "floor",
-		"scale_m": 0.6,
+		"scale_m": 0.9,
 		"tones": [
 			[
-				0.2173,
-				0.3632,
-				0.6726
+				0.0838,
+				0.1581,
+				0.3038
 			]
 		]
 	},

@@ -104,7 +104,8 @@ const SURFACE_RULES: Array = [
 ## dirt the plain stroked band, cobble rounded dabs in courses, plates irregular flagstones, tiles
 ## a square grid, gravel a scatter of pebble dots, planks boards; the indoor floors: ashlar coursed
 ## blocks in running bond, slabs large tomb slabs (a few cracked or sunken), earth bare ground in
-## broad soft patches with a few pebbles and no joints, chequer square tiles in two tones. A
+## broad soft-edged bedrock shelves over darker hollows, with no joints and no marks, chequer
+## square tiles in two tones. A
 ## surface's stated paint names its kind; else a path surface's kind comes from its words as its
 ## role does (PATH_KIND_RULES, first match wins), dirt when none matches.
 const PATH_KINDS: Array[String] = [

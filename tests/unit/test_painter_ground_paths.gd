@@ -90,6 +90,51 @@ func test_a_stated_paint_is_drawn_as_stated_not_pulled_toward_the_path() -> void
 	assert_lt(cave_mid.x, PainterSheet.tone_lch(sheet, "summer", "path", 48.0).x - 0.3, "dark")
 
 
+func test_a_stated_floor_keys_the_loose_stones_to_itself() -> void:
+	assert_eq(PainterSheet.floor_id("core", "grass_meadow"), "core", "an outdoor ground: the sheet")
+	assert_eq(PainterSheet.floor_id("core", ""), "core", "a GLB map: the sheet")
+	var core := PainterSheet.load_sheet("core")
+	var stone := PainterSheet.tone_lch(core, "summer", "stone", 48.0)
+	for floor_id: String in ["cave_floor", "dungeon_ashlar", "crypt_slab"]:
+		var id := PainterSheet.floor_id("core", floor_id)
+		assert_eq(id, "core@" + floor_id)
+		var sheet := PainterSheet.load_sheet(id)
+		var t: Array = PaletteLibrary.surface_paint(floor_id)["tones"][0]
+		var floor_lch := PainterSheet.lch_of_color(Color(t[0], t[1], t[2]).linear_to_srgb())
+		var own := PainterSheet.tone_lch(sheet, "summer", "stone", 48.0)
+		assert_lt(absf(own.x - floor_lch.x), absf(stone.x - floor_lch.x), "%s: near the floor" % id)
+		assert_lt(own.x, floor_lch.x + 0.02, "%s: no lighter than its floor" % id)
+		assert_lt(own.y, floor_lch.y, "%s: grayer than its floor" % id)
+		assert_eq(
+			PainterSheet.tone_lch(sheet, "summer", "path", 48.0),
+			PainterSheet.tone_lch(core, "summer", "path", 48.0),
+			"%s: every other role is the sheet's" % id
+		)
+	assert_eq(PainterSheet.tone_lch(core, "summer", "stone", 48.0), stone, "the sheet is untouched")
+
+
+func test_a_floor_stone_keeps_its_hue_in_every_step() -> void:
+	var core := PainterSheet.load_sheet("core")
+	assert_false(PainterSheet.keeps_own_hue(core, "summer", "stone"), "an outdoor sheet: the pulls")
+	for floor_id: String in ["cave_floor", "dungeon_ashlar", "crypt_slab"]:
+		var sheet := PainterSheet.load_sheet(PainterSheet.floor_id("core", floor_id))
+		for mood: String in sheet:
+			assert_true(PainterSheet.keeps_own_hue(sheet, mood, "stone"))
+			assert_false(PainterSheet.keeps_own_hue(sheet, mood, "path"), "only the stone")
+			var mid := PainterSheet.tone_lch(sheet, mood, "stone", 48.0)
+			var ramp := PainterTones.ramp(sheet, mood, "stone", 48.0)
+			var shade := PainterSheet.lch_of_color(ramp[0])
+			var lit := PainterSheet.lch_of_color(ramp[2])
+			assert_gt(lit.x, mid.x, "%s %s: the lit step is lighter" % [floor_id, mood])
+			assert_lt(shade.x, mid.x, "%s %s: the shade is darker" % [floor_id, mood])
+			if mid.y < PainterSheet.GRAY_CHROMA:
+				continue
+			for c: Color in ramp:
+				var at := PainterSheet.lch_of_color(c)
+				var turn := absf(fposmod(at.z - mid.z + 180.0, 360.0) - 180.0)
+				assert_lt(turn, 20.0, "%s %s: %s within 20 degrees of the stone's hue" % [floor_id, mood, c])
+
+
 func test_an_indoor_biome_draws_its_base_ground_as_its_own_surface() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	for pair: Array in [

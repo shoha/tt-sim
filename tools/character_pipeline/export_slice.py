@@ -407,6 +407,9 @@ def main(out):
         garments.append(record(name, 'authored on the test base', role, layer, key, cv))
     # Garments modeled by hand on the base (authoring.py: the template, the drop folder), read as they are.
     for name, role, layer, P, Fg, fits, path, opts in authoring.load_garments():
+        if any(g['name'] == name for g in garments):
+            # outfits list garments by name: a second 'tunic' (2026-12-16) silently shared the viking's
+            raise ValueError(f"{path}: garment '{name}' has the name of another garment in the slice")
         key = f'gar{len(garments)}'
         print(name, f'(modeled on the base: {path})')
         cv = convert(P, Fg, layer, opts, base, fams, poses)

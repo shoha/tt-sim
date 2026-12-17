@@ -163,6 +163,10 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 		_bind()
 		_zone_whole = true
 		_rebuild_zone()
+	# The map's own sheet: on a stated floor its loose stones take the floor's stone
+	# (PainterSheet.floor_id), for every painter this one hands `applied` to.
+	if is_instance_valid(_terrain) and _terrain.document != null:
+		applied["sheet"] = PainterSheet.floor_id(applied["sheet"], _terrain.document.base_surface)
 	_paint_species()
 	_retone()
 	_paint_trees()

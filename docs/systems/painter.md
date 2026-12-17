@@ -456,6 +456,11 @@ rendering toggles, the Settings Look row) ends in `LevelEnvironmentManager._appl
    scatter's materials for stand-ins (`_paint_species`), re-tones (`_retone`), paints the trees
    (`PainterTrees`), syncs the grass marks, and calls `paint` on `PainterGlbMap`, `PainterBuildings`,
    `PainterVillage`, the contact field (`PainterOcclusion.bind`, `retone`) and `PainterWater`.
+   On a map whose base ground states its paint (an indoor floor), the sheet it hands on is the
+   floor's own (`PainterSheet.floor_id`, `core@<surface>`): its `stone` role is pulled most of the
+   way to a darker, grayer stone of the floor's tone, so the scatter's rocks on that map, and every
+   other reader of the role, follow the floor; an outdoor map keeps the
+   sheet as it is.
 6. `PainterTrees` lists the wanted rows (`PainterTreeRows`), grows them on `WorkerThreadPool` in
    chunks of 12 nearest the camera first, and installs them on the main thread about 2 ms a frame.
    The tree tables follow on a worker; the contact field is rebuilt once the trees report `changed`.

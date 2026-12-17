@@ -110,6 +110,29 @@ const float ASHLAR_COURSE = 0.6;
 const float ASHLAR_UNIT = 0.6;
 const vec2 SLAB_SIZE = vec2(2.4, 1.2);
 const float CHEQUER_SIZE = 0.6;
+// Earth's bedrock shelves (path_pattern kind 8). The slow field's frequency in pattern units (at the
+// cave floor's scale_m 4.5 the pattern is drawn at 3/4.5 of its size, so 0.34 is a lattice of about
+// 4.4 m: shelves 3 to 6 m across), read once per facet cell (EARTH_FACET pattern units, about 2 m),
+// so a shelf's outline runs along the cells' straight sides and turns at their corners. The field
+// level below which a cell is hollow (about a third of the floor), and the soft edge's half width,
+// the lit lip's and the dark step's widths (pattern units). The value steps on the stated tone, in
+// linear light: a shelf (sRGB (114,79,53) -> about (150,110,75) before its greying), a hollow (about
+// (85,60,42)), the lip on a shelf edge that faces EARTH_SUN (about (175,135,100)) and the step just
+// below an edge, darker than the hollow; the washes meet in log space. EARTH_SUN points toward the
+// afternoon sun in the map's plane; EARTH_SHELF_GREY is how far a shelf's tone is pulled to its
+// own luminance, so the shelf reads as stone (about (140,112,88)), not sand.
+const float EARTH_SHELF_FREQ = 0.34;
+const float EARTH_FACET = 1.35;
+const float EARTH_SHELF_AT = 0.48;
+const float EARTH_SHELF_EDGE = 0.05;
+const float EARTH_LIP_W = 0.2;
+const float EARTH_STEP_W = 0.22;
+const float EARTH_SHELF_LIT = 1.8;
+const float EARTH_HOLLOW = 0.53;
+const float EARTH_LIP = 3.2;
+const float EARTH_STEP = 0.3;
+const vec2 EARTH_SUN = vec2(0.6, -0.8);
+const float EARTH_SHELF_GREY = 0.4;
 // A path under snow (path_dust): the trodden track's packed snow, the ground's snow times these
 // (linear). Warmer and grayer, not bluer (card painter-winter-path, owner: a bluer, darker track
 // matched the snow's own cast shadows, the same hue, and read as more shade): lit a warm gray-beige
@@ -753,13 +776,84 @@ int path_slot(vec2 q) {
 	return s < 8 ? s : -1;
 }
 
+// Whether facet cell `c` (EARTH_FACET grid) is a shelf: the slow field read at its jittered centre
+// `at` (grid units), against EARTH_SHELF_AT.
+float earth_cell_shelf(vec2 at) {
+	return step(EARTH_SHELF_AT, p_noise(vec3(at.x, 0.0, at.y) * EARTH_FACET * EARTH_SHELF_FREQ + 141.0));
+}
+
+// A facet cell's jittered centre in grid units.
+vec2 earth_cell_at(vec2 c) {
+	return c + 0.5 + (vec2(p_hash(vec3(c.x, 151.0, c.y)), p_hash(vec3(c.x, 153.0, c.y))) - 0.5) * 0.75;
+}
+
+// Earth's bedrock shelves at pattern point `q` (path_pattern kind 8, `warp` its slow warp): x the
+// shelf share (0 hollow, 1 shelf), y the linear value step. The floor is cut into jittered facet
+// cells (EARTH_FACET), each wholly shelf or hollow by the slow field at its centre, so an outline
+// runs straight along a cell side for a metre or two and turns at a corner. The pixel's distance
+// to the nearest side shared with a cell of the other kind (the bisector of the two centres) makes
+// the soft edge; across that side a shelf ends in a thin lit lip where its outward side faces
+// EARTH_SUN, and the hollow begins with a narrow dark step, deepest under a lit lip, so a shelf
+// reads as a slab standing above the hollow rather than as light lying on flat ground.
+vec2 earth_shelves(vec2 q, vec2 warp) {
+	vec2 x = q / EARTH_FACET + warp * 0.5;
+	vec2 c0 = floor(x);
+	vec2 near = c0;
+	vec2 near_at = earth_cell_at(c0);
+	float f1 = 9.0;
+	for (int dy = -1; dy <= 1; dy++) {
+		for (int dx = -1; dx <= 1; dx++) {
+			vec2 c = c0 + vec2(float(dx), float(dy));
+			vec2 at = earth_cell_at(c);
+			float d = length(x - at);
+			if (d < f1) {
+				f1 = d;
+				near = c;
+				near_at = at;
+			}
+		}
+	}
+	float s_near = earth_cell_shelf(near_at);
+	float edge = 9.0;
+	vec2 normal = vec2(0.0, 1.0);
+	for (int dy = -2; dy <= 2; dy++) {
+		for (int dx = -2; dx <= 2; dx++) {
+			vec2 c = near + vec2(float(dx), float(dy));
+			vec2 at = earth_cell_at(c);
+			if ((dx != 0 || dy != 0) && earth_cell_shelf(at) != s_near) {
+				vec2 n = normalize(at - near_at);
+				float d = dot(0.5 * (at + near_at) - x, n);
+				if (d < edge) {
+					edge = d;
+					normal = n;
+				}
+			}
+		}
+	}
+	edge *= EARTH_FACET;
+	float inner = smoothstep(0.0, EARTH_SHELF_EDGE, edge);
+	float shelf = s_near > 0.5 ? 0.5 + 0.5 * inner : 0.5 - 0.5 * inner;
+	float wash = EARTH_HOLLOW * pow(EARTH_SHELF_LIT / EARTH_HOLLOW, shelf);
+	// The shelf's outward side: toward the hollow cell from a shelf, away from the shelf from a hollow.
+	vec2 outward = s_near > 0.5 ? normal : -normal;
+	float face = smoothstep(0.05, 0.6, dot(outward, normalize(EARTH_SUN)));
+	if (s_near > 0.5) {
+		float lip = face * (1.0 - smoothstep(EARTH_LIP_W * 0.6, EARTH_LIP_W, edge)) * smoothstep(0.0, EARTH_SHELF_EDGE * 0.5, edge);
+		wash = mix(wash, EARTH_LIP, lip);
+	} else {
+		float st = (0.55 + 0.45 * face) * (1.0 - smoothstep(EARTH_STEP_W * 0.6, EARTH_STEP_W, edge)) * smoothstep(0.0, EARTH_SHELF_EDGE * 0.5, edge);
+		wash = mix(wash, EARTH_STEP, st);
+	}
+	return vec2(shelf, wash);
+}
+
 // The pattern of path kind `kind` at map point `q` for a pixel `px` meters wide: x the stone's own
 // variant offset (about -0.5 to 0.5), y the seam (0 on a stone, 1 in the gap between), z the
 // stone's hash (its edge against the grass). One flat color a stone, as a mark is one: a cobble
 // a rounded dab in courses, a flagstone a plate of a jittered cell grid (the nearest of nine
 // centers; the seam where the second is nearly as near), a tile a square, a pebble a dot, a board
 // a run along x; the indoor floors: an ashlar block in coursed running bond, a long slab, earth's
-// broad patches and pebbles (no seam), a chequer tile. The courses and grids wander with a slow
+// bedrock shelves and hollows (in the seam channel, no stones), a chequer tile. The courses and grids wander with a slow
 // warp, so no line is ruled. A stone under three pixels fades to the flat block-in (no shimmer),
 // its seam a little sooner.
 vec3 path_pattern(int kind, vec2 q, float px) {
@@ -870,19 +964,16 @@ vec3 path_pattern(int kind, vec2 q, float px) {
 		float sunk = step(0.9, fract(h * 13.3));
 		r = vec3(mix((h - 0.5) * 0.6, -0.5, sunk), max(seam, sunk * 0.35), h);
 	} else if (kind == 8) {
-		// Earth: no joints. A few broad soft value patches and sparse pebble dabs on a 0.6 m grid
-		// (one cell in six), each fading out before it is three pixels wide.
+		// Earth: no joints and no small marks; bedrock shelves standing over hollows
+		// (earth_shelves). The wash rides the seam channel as the step the seam's SEAM_DARK multiply
+		// gives back, so it is a value step (ground_at's pstep) that the shade keeps and the light
+		// pools lay back on, lip and step included. A faint slower noise and the shelf move the
+		// variant a little; the variant offset stays below zero (never near the stone step's zero
+		// test).
 		size = 3.0;
-		float patch = smoothstep(0.38, 0.62, p_noise(p * 0.22 + warp.x * 0.5 + 141.0)) - 0.5;
-		patch += (smoothstep(0.42, 0.58, p_noise(p * 0.6 + 151.0)) - 0.5) * 0.35;
-		vec2 g = q / 0.6 + warp * 0.5;
-		vec2 c = floor(g);
-		float h = p_hash(vec3(c.x, 101.0, c.y));
-		vec2 o = vec2(fract(h * 13.1), fract(h * 29.7)) - 0.5;
-		float d = length((fract(g) - 0.5 - o * 0.5) * vec2(1.0, 1.3)) * 0.6;
-		float pebble = (1.0 - smoothstep(0.05, 0.08, d + wob * 0.02)) * step(0.83, h);
-		pebble *= smoothstep(1.5, 3.0, 0.1 / max(px, 0.0001));
-		r = vec3(patch * 0.7 + pebble * (fract(h * 7.3) > 0.4 ? 0.6 : -0.6), 0.0, 0.5);
+		vec2 sw = earth_shelves(q, warp);
+		float faint = p_noise(p * EARTH_SHELF_FREQ * 0.55 + 151.0) - 0.5;
+		r = vec3(-0.07 + faint * 0.04 + sw.x * 0.02, (1.0 - sw.y) / SEAM_DARK, 0.5);
 	} else if (kind == 9) {
 		// Chequer: square tiles of CHEQUER_SIZE laid on the map's axes, by parity one of the slot's
 		// two variants each (a surface stating two tones: its dark tile the first, its light tile
@@ -1036,9 +1127,9 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	if (role == 2) {
 		variant = mk > 0.5 ? fract(h * 5.77 + 0.3)
 			: floor(p_noise(p * vec3(0.7, 1.0, 0.7) + 19.0) * 3.0) * 0.5;
-		if (kind > 0 && (kind != 8 || mk < 0.5)) {
-			// A stone takes its own step off the band's slow patches; the seam is a deeper shade.
-			// An earth stroke keeps its own variant, as a plain path's does.
+		if (kind > 0) {
+			// A stone takes its own step off the band's slow patches; the seam (earth's shelf wash) is a
+			// deeper shade.
 			variant = clamp(0.5 + pn * patches * 0.5 + pat.x * 1.4, 0.0, 1.0);
 			vstep = (1.0 + (fract(pat.z * 41.7) - 0.5) * 0.12 * step(0.001, abs(pat.x))) * (1.0 - pat.y * SEAM_DARK * (1.0 - path_dust * 0.5));
 			pstep = vstep;
@@ -1068,6 +1159,12 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	}
 	lit *= vstep;
 	shd *= vstep;
+	// Earth's shelves are stone: the higher the step, the more its tone goes to its own luminance.
+	if (role == 2 && kind == 8) {
+		float grey = clamp(log(max(vstep, 0.01)) / log(EARTH_SHELF_LIT), 0.0, 1.0) * EARTH_SHELF_GREY;
+		lit = mix(lit, vec3(dot(lit, vec3(0.2126, 0.7152, 0.0722))), grey);
+		shd = mix(shd, vec3(dot(shd, vec3(0.2126, 0.7152, 0.0722))), grey);
+	}
 	// A cliff face lit by the sun is still a middle value under its lit top (a pale sandstone face
 	// at the lit color read as a cream band on the badlands' orange, a step that did not read).
 	if (role == 3) {
@@ -1661,11 +1758,11 @@ void fragment() {
 			}
 		}
 	}
-	// A path mark over a patterned path surface goes: its stones are the block-in's. Earth (kind
-	// 8) has no stones and keeps its strokes.
+	// A path mark over a patterned path surface goes: its stones, or earth's shelves, are the
+	// block-in's (a stroke on earth takes a variant of its own and reads as a hard-edged spot).
 	if (best > 1.0 && best < 2.0) {
 		int s = path_slot(a_k);
-		if (s >= 0 && p_kind[s] > 0 && p_kind[s] != 8) {
+		if (s >= 0 && p_kind[s] > 0) {
 			best = 0.0;
 		}
 	}

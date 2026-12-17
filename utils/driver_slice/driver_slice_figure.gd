@@ -19,7 +19,10 @@ extends Node3D
 ## The skeleton's bones rest with an identity basis at the figure's own joint heads, so the
 ## skin's bind poses are plain translations and an animation key is a world delta.
 
-const FIGURE_SHADER := preload("res://shaders/avatar_figure.gdshader")
+## Double-sided: cloth is one sheet, and where it stands off what is under it (a belt over a
+## flaring skirt, a cuff, a hem seen from below) its inside shows; culled, a belt seen from above
+## ended in horns past the body's outline (2026-12-16). The skin's back faces face into the body.
+const FIGURE_SHADER := preload("res://shaders/avatar_figure_double_sided.gdshader")
 const KIT_JSON := "res://assets/avatar_kit/kit.json"
 const CLIPS := ["battlewait01", "damage01", "down01_start", "down01", "walk01"]
 ## Rings kept drawn past what the rest pose measures as enclosed (_enclosed, _uncovered). A pose
