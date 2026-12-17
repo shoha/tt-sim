@@ -2,9 +2,9 @@ class_name RoomView
 extends Node3D
 
 ## Draws a map's enclosed floor (docs/systems/rooms.md "The look"): the built walls along the
-## plan's wall runs, the floors whose surface the ground does not draw, the room cut every painted
-## ground reads, and the occluders that stop the light pools. RoomLook holds the model; this node
-## follows the document and builds.
+## plan's wall runs, the room cut every painted ground reads, and the occluders that stop the light
+## pools. RoomLook holds the model; this node follows the document and builds. The floors are the
+## Painted ground's own (RoomGround's floor paint coats), so this view draws none.
 ##
 ## Following. The view holds the map's document and rebuilds whenever `doc.rooms` is another
 ## RoomPlan than the one it built (every plan edit, its undo and redo, a peer's live edit and a load
@@ -24,7 +24,6 @@ const NODE_NAME := "RoomView"
 const MASONRY_RECIPE := "res://procgen/recipes/room_wall_masonry.json"
 const PLASTER_RECIPE := "res://procgen/recipes/room_wall_plaster.json"
 const WALL_SHADER := "res://shaders/room_wall.gdshader"
-const FLOOR_SHADER := "res://shaders/room_floor.gdshader"
 ## Each generator surface kind's own lit tone (sRGB) and pattern (room_wall.gdshader).
 const WALL_KINDS := {
 	"masonry": [Color(0.56, 0.52, 0.49), 1],
@@ -32,8 +31,6 @@ const WALL_KINDS := {
 	"plaster": [Color(0.80, 0.74, 0.62), 2],
 	"wood": [Color(0.36, 0.25, 0.17), 3],
 }
-## A floor mesh stands this far over the floor's base, above the ground it covers.
-const FLOOR_LIFT_M := 0.012
 ## The cache holds at most this many wall meshes; past it, it starts over.
 const CACHE_MAX := 400
 
@@ -41,15 +38,11 @@ const CACHE_MAX := 400
 var doc: MapDocument = null
 ## The world height the cut is drawn at; INF: the floor's ceiling.
 var cut_y := INF
-## The surface the map's ground draws under the floor (its dominant biome's); a floor of this
-## surface takes no mesh.
-var ground_surface := ""
 ## The wall runs drawn (RoomPlan.derive()'s, broken where the rock was carved).
 var runs: Array[Dictionary] = []
 ## The light's occluders of the current floor (RoomLook.wall_occluders and rock_outline).
 var occluders: Array[PackedVector2Array] = []
-## The last rebuild's milliseconds and counts: {"derive", "walls", "built", "floors", "occluders",
-## "total"}.
+## The last rebuild's milliseconds and counts: {"derive", "walls", "built", "occluders", "total"}.
 var last_build: Dictionary = {}
 
 var _plan: RoomPlan = null
@@ -60,9 +53,7 @@ var _rock_sig := 0
 var _recipes := {}
 var _cache := {}
 var _wall_mats := {}
-var _floor_mats := {}
 var _walls: Node3D = null
-var _floors: MeshInstance3D = null
 
 
 ## A view following `document`.
@@ -77,10 +68,6 @@ func _init() -> void:
 	_walls = Node3D.new()
 	_walls.name = "Walls"
 	add_child(_walls)
-	_floors = MeshInstance3D.new()
-	_floors.name = "Floors"
-	_floors.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_floors)
 
 
 func _ready() -> void:
@@ -134,7 +121,6 @@ func rebuild() -> Dictionary:
 	if _plan == null:
 		runs = []
 		_build_walls()
-		_floors.mesh = null
 		_set_occluders([])
 		last_build = {"total": 0.0}
 		return last_build
@@ -151,8 +137,6 @@ func rebuild() -> Dictionary:
 	runs = RoomLook.break_runs(derived["runs"], carved)
 	var built := _build_walls()
 	var t2 := Time.get_ticks_usec()
-	_floors.mesh = _floor_mesh(derived["floors"])
-	var t3 := Time.get_ticks_usec()
 	var outs := RoomLook.wall_occluders(runs)
 	if _held:
 		outs = occluders
@@ -170,8 +154,7 @@ func rebuild() -> Dictionary:
 		"derive": (t1 - t0) / 1000.0,
 		"walls": (t2 - t1) / 1000.0,
 		"built": built,
-		"floors": (t3 - t2) / 1000.0,
-		"occluders": (t4 - t3) / 1000.0,
+		"occluders": (t4 - t2) / 1000.0,
 		"total": (t4 - t0) / 1000.0,
 	}
 	return last_build
@@ -294,49 +277,3 @@ func _wall_mat(kind: String) -> ShaderMaterial:
 	var mat: ShaderMaterial = _wall_mats[kind]
 	mat.set_shader_parameter("foot_y", _plan.base_y)
 	return mat
-
-
-## The floor material of library surface `surface` from its paint block, or null when it states
-## none (the ground's own surfaces draw it, or nothing knows its look).
-func _floor_mat(surface: String) -> ShaderMaterial:
-	if not _floor_mats.has(surface):
-		var paint := PaletteLibrary.surface_paint(surface)
-		var tones: Array = paint.get("tones", [])
-		var m: ShaderMaterial = null
-		if not tones.is_empty():
-			var t: Array = tones[0]
-			m = ShaderMaterial.new()
-			m.shader = load(FLOOR_SHADER)
-			m.set_shader_parameter("tone", Color(t[0], t[1], t[2]).linear_to_srgb())
-			var boards := String(paint.get("kind", "")) in ["planks", "boards"]
-			m.set_shader_parameter("pattern", 1 if boards else 0)
-			m.set_shader_parameter("plate_m", float(paint.get("scale_m", 0.9)))
-		_floor_mats[surface] = m
-	return _floor_mats[surface]
-
-
-func _floor_mesh(floors: Array) -> ArrayMesh:
-	var by_surface := {}
-	var y := _plan.base_y + FLOOR_LIFT_M
-	for f: Dictionary in floors:
-		var surface := String(f["surface"])
-		if surface == ground_surface or _floor_mat(surface) == null:
-			continue
-		var poly: PackedVector2Array = f["polygon"]
-		var verts: PackedVector3Array = by_surface.get(surface, PackedVector3Array())
-		for j in Geometry2D.triangulate_polygon(poly):
-			verts.append(Vector3(poly[j].x, y, poly[j].y))
-		by_surface[surface] = verts
-	var mesh := ArrayMesh.new()
-	for s: String in by_surface:
-		var verts: PackedVector3Array = by_surface[s]
-		var normals := PackedVector3Array()
-		normals.resize(verts.size())
-		normals.fill(Vector3.UP)
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _floor_mat(s))
-	return mesh if mesh.get_surface_count() > 0 else null

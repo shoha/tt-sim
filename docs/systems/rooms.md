@@ -18,11 +18,9 @@ look (bold planes) and the carve brushes come later.
 - The look: one `RoomView` per map root (`MapSourceLoader.add_room_view`), the ink drawn by the
   Painted ground itself (`painter/shaders/room_ink.gdshaderinc`), driven by the `room_cut` shader
   global. No switch: a map without a floor sets `room_cut` to zero and draws as without rooms.
-- Floors: a room or corridor whose `surface` differs from the ground's (the map's dominant
-  biome's ground surface) is drawn as a flat floor mesh (`shaders/room_floor.gdshader`, the
-  surface's paint block tone and pattern), not by the Painted ground. This is a debt: the floor
-  belongs in the ground's own surfaces (a paint primitive derived from the plan, as the room cut
-  is), so tokens' contact shadows, the ground's patterns and one renderer cover it.
+- Floors: every room's and corridor's floor is drawn by the Painted ground as its record's
+  `surface`, laid by derived paint coats mirrored from the plan with the room cut (below). There is
+  no floor mesh and no other route.
 - The ink is the Painted ground's alone: the Classic ground does not read `room_cut`.
 - The tool: the Rooms tab of the Build hub (`RoomsTool`), one set of gestures with no mode chips; a
   held drag applies the real edit per step (below). No switch.
@@ -35,6 +33,7 @@ look (bold planes) and the carve brushes come later.
 | Rooms `{id, outline (map XZ), surface, wall ("masonry" or "plaster"), height, openings [{at_xz, width, height, target}]}` and corridors `{id, points, width, surface, wall, height}` | `RoomPlan.rooms`, `.corridors` | `rooms.json` | authored |
 | The rock: one sculpt raster (terrain kind 9) per 64-sample derive tile, each sample the rock's height over the base | `RoomCarve` (the kernel), `RoomGround` (the terrain side) | `terrain/prims.bin`, named by `RoomPlan.rock_ids` (tile -> primitive id) | authored: fill and the carve kernels bake into it |
 | The room cut: one sculpt raster per tile the plan's holes reach, each sample minus the rock's height inside a hole, 0 outside | `RoomGround.cut_rasters` | `terrain/prims.bin`, named by `RoomPlan.cut_ids` | derived from the plan and the rock |
+| The floors' paint: one paint coat (terrain kind 8) per floor of `RoomPlan.floors()`, its record's surface at full weight on the samples inside the floor's polygon (one capsule dab per sample row) | `RoomGround.floor_coats` | `terrain/prims.bin`, named by `RoomPlan.floor_ids` (`floor_paint` in `rooms.json`) | derived from the plan |
 | Walls, floors, doorways and the ink (`RoomPlan.derive()`: groups, wall runs with openings, corridor floors, the ink triangles and edges, the holes) | `RoomPlan` | never stored | derived |
 
 A map without a floor writes no `rooms.json` and behaves exactly as before. Every height in the
@@ -63,6 +62,18 @@ cut depends on the plan alone, so a rock edit replaces the cut tiles it touches 
 kept); a plan edit re-derives the set as one splice (`RoomGround.mirror_change`): rasters that
 already hold the wanted floats keep their ids, the rest are removed and the new ones inserted at the
 end of the document under ids taken from `next_id`, which the new plan records.
+
+The floors' paint coats are a third set in the same splice, keyed by floor index. A floor surface
+the terrain document's surface table lacks is appended to it first (a `"surfaces"` edit in the same
+terrain gesture, so an undo takes it back with the coats). The coats are separate primitives from
+the author's own Paint strokes: adding, moving or deleting a room never changes the author's coats,
+and a stroke the author paints over a floor later stays on top until the next plan edit re-lays
+that floor's coat at the end of the document. A floor of the map's own ground surface is painted
+too: the path slot map keeps a base surface painted where it lies in its own slot
+(`PainterGroundPaths._planes`, `PainterPathSlotMap._sample`), so it draws exactly as the open
+ground. A held drag's step re-derives the coats with the cut: measured on ten rooms
+(`test_room_tool.gd`, headless), a step's median 7.9 to 9.8 ms against about 6.7 ms with the cut
+alone.
 
 At load (`MapSourceLoader.add_terra_session`), `RoomGround.mirror` applies the same splice outside
 any history, so a map whose cut does not match its plan opens on the cut the next plan edit would
@@ -115,20 +126,19 @@ from a source and stops at walls and rock.
   ground with the ink 2.50 to 2.70 ms against 2.30 ms with `room_cut` off. Scatter on the rock's top
   is a later card.
 - **The floor by day.** Ground under the ink on a floor (below the rock's top less 0.25 m, facing
-  up) takes no sun shadow and no occlusion pool or seam: the rock shuts the sun out. A floor of
-  the map's ground surface (the dungeon ashlar, whose paint block states one blue-slate tone,
-  linear (0.084, 0.158, 0.304)) is the Painted ground's own drawing of it; a floor of another
-  surface (tavern boards in a dungeon) is `RoomView`'s floor mesh in its paint block's first tone.
-  Enclosed ground (below the ink's rim) reads its slope and roles from its own mesh normal, not
+  up) takes no sun shadow and no occlusion pool or seam: the rock shuts the sun out. Every floor is
+  the Painted ground's own drawing of its record's surface (the floors' paint coats): the dungeon
+  ashlar in its paint block's blue-slate tone, linear (0.084, 0.158, 0.304), tavern boards as the
+  ground's planks pattern in their own tones. Enclosed ground (below the ink's rim) reads its slope and roles from its own mesh normal, not
   the shading field: the field is a low pass of the heights, so beside a room's walls it tilts and
   its steep share is high, and on its read the scree apron (the biome's `scree` surface,
   `gravel_scree`, in lobes up to 2.8 m from the face) would cover the floor along the walls' feet
   as a teal band by day. No scree apron is drawn under the ink, and no relief (the landform map
   sees the pit's walls, and its lit side's warm step lifted the floor to a pale yellow-grey). By
-  day the big room's floor draws large pale cream and blue stones up to the walls (slab mean sRGB
-  149, 160, 157), while the same map with no rooms draws small mid-blue ashlar stones (123, 145,
-  169): the room's floor is drawn in another pattern scale and tone pair than the open ground,
-  which is open. The visible part of a carved cave is the cave brush's sloping wall (its outer
+  day the big room's floor of the test place draws the same small mid-blue ashlar as the same map
+  with no rooms: slab mean sRGB (123, 144, 167) against (123, 145, 169) at the home view (the
+  suite's `docs/handoffs/2026-12-16-moods/r3c/R3C.md`); every shader input the pattern reads (path
+  slot, kind, zoom, zone) is the same at both. The visible part of a carved cave is the cave brush's sloping wall (its outer
   40%, 0.3 m and more above the floor, steep on its own mesh normal), so it is the rock role, teal
   by day in the dungeon biome; only a sliver of level cave floor shows from the home view. Rock
   faces keep their form's turn.
@@ -254,6 +264,10 @@ cache key, runs broken by carved rock, the occluders from a plan and from the ro
 `tests/unit/test_room_tool.gd` (the tool: gesture picking and the shapes a drag makes, pure; on the
 core the held drag as one entry and one live op with an exact undo, Escape and a refused release
 byte-equal, click, pick, restyle and delete, starting a floor, a drawn room reaching a peer).
+`tests/unit/test_room_floor_paint.gd` (on the core: the surface painted under a floor equals its
+record's through add, resize, move, delete, undo, redo, save and reopen and a peer's ops; a plan
+without coat ids gets them at load; the author's paint under a room untouched by its add and
+delete; the base surface painted over itself keeps its path slot; no view draws a floor mesh).
 
 ## Files
 
@@ -261,5 +275,5 @@ byte-equal, click, pick, restyle and delete, starting a floor, a drawn room reac
 `utils/rooms/room_look.gd`, `utils/map/map_room_io.gd`, `scenes/states/authoring/room_editor.gd`,
 `scenes/states/authoring/room_gesture.gd`, `scenes/states/authoring/room_brush.gd`,
 `scenes/states/authoring/room_tool_pane.gd`, `scenes/states/authoring/tools/rooms_tool.gd`,
-`scenes/terrain/room_view.gd`, `shaders/room_wall.gdshader`, `shaders/room_floor.gdshader`,
+`scenes/terrain/room_view.gd`, `shaders/room_wall.gdshader`,
 `painter/shaders/room_ink.gdshaderinc`.

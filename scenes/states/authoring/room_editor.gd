@@ -9,8 +9,9 @@ extends RefCounted
 ## - A plan edit (the floor, fill, rooms, corridors, openings) replaces the plan record whole:
 ##   the history part holds its JSON form before and after (MapRoomIO.plan_json), and apply_plan()
 ##   is both its undo and redo and the live "rooms" edit a peer applies. With the terrain core
-##   active, RoomGround.mirror_change's splice (the rock and the room cut the new plan wants) is a
-##   terrain gesture in the same history group, so one undo takes back the record and its ground.
+##   active, RoomGround.mirror_change's splice (the rock, the room cut and the floors' paint coats
+##   the new plan wants, after the surface table its floors need) is a terrain gesture in the same
+##   history group, so one undo takes back the record and its ground.
 ## - A rock edit (carve_box, carve_cave, with `fill_back` the rock put back) is a terrain gesture
 ##   alone: the rock rasters it touches and the room cut over them are replaced in place under
 ##   their ids, so the plan record does not change; it reaches a peer as the "terra" op it is.
@@ -327,7 +328,7 @@ func hold(after: RoomPlan) -> bool:
 	if e.terra.is_open():
 		var m := RoomGround.mirror_change(doc, after, _held_rock, true)
 		var change: Dictionary = m["change"]
-		if not change.is_empty() and e.terra.edit(change) < 0:
+		if not _set_surfaces(m) or (not change.is_empty() and e.terra.edit(change) < 0):
 			last_hold_usec = Time.get_ticks_usec() - started
 			return _refuse(REFUSED_SESSION)
 		shown = m["plan"]
@@ -477,7 +478,7 @@ func _change(label: String, after: RoomPlan, carve: RoomCarve = null, revert: Ar
 	var change: Dictionary = m["change"]
 	var before := json_of(doc.rooms as RoomPlan)
 	var wanted := json_of(m["plan"] as RoomPlan)
-	if not change.is_empty() and e.terra.edit(change) < 0:
+	if (core and not _set_surfaces(m)) or (not change.is_empty() and e.terra.edit(change) < 0):
 		e.terra.abandon_gesture()
 		push_warning("RoomEditor: the session refused the floor's splice")
 		return _refuse(REFUSED_SESSION)
@@ -501,6 +502,14 @@ func _change(label: String, after: RoomPlan, carve: RoomCarve = null, revert: Ar
 	if grouped:
 		e.history.end_group(label)
 	return true
+
+
+## Sends the surface table a mirror_change() result `m` asks for (its floors' surfaces) as a
+## "surfaces" edit of the open terrain gesture, before its splice, so an undo restores the table
+## with the coats that name it. True when there is none or the session took it.
+func _set_surfaces(m: Dictionary) -> bool:
+	var names: PackedStringArray = m.get("surfaces", PackedStringArray())
+	return names.is_empty() or _editor().terra.edit({"op": "surfaces", "names": names}) >= 0
 
 
 ## The rock edit of `carve` over sample rect `r`: one terrain gesture of the replace edits

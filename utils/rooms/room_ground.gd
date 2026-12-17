@@ -20,9 +20,27 @@ extends RefCounted
 ## Which tiles carry a cut depends on the plan alone, so a rock edit rewrites the cut tiles it
 ## touches in place (replace edits, ids kept, no change to the plan record), while a plan edit
 ## re-derives the whole set as one splice whose new ids the plan records.
+##
+## The floors' paint: one paint coat (terrain kind 8) per floor of RoomPlan.floors() (a room group,
+## or a corridor's piece outside every group), named by RoomPlan.floor_ids (floor index -> id),
+## laying the floor's record surface on the samples inside its polygon at full weight. Derived
+## from the plan in the same splice as the cut, so a floor of any surface is the Painted ground's
+## own drawing of that surface (its pattern, tones, contact shadows and the pools' room paint), and
+## undo, redo, a peer's ops and a load re-derive it with the cut. The coats are separate primitives
+## from the author's own Paint strokes: adding or deleting a room never changes the author's
+## coats, and an author's stroke painted later over a floor stays on top of it until the next plan
+## edit re-lays that floor. A floor surface the document's surface table lacks is appended to it
+## (mirror_change's "surfaces").
 
 ## The terrain kind both sets are stored in (the sculpt raster).
 const SCULPT := RoomCarve.SCULPT
+## The terrain kind the floors' paint is stored in (the paint coat).
+const PAINT := TerraCore.PAINT
+## A floor coat's exposure: past full cover wherever a dab reaches (MaskBrush.amount saturates).
+const FLOOR_SECONDS := 60.0
+## A floor coat's dab radius, in sample rows: one capsule per sample row inside the polygon,
+## reaching no neighbouring row, so the paint's edge is the polygon's to within a sample.
+const FLOOR_RADIUS_ROWS := 0.55
 ## Rock at least this high over the base keeps plants off (a cave carved to the floor does not).
 const STANDING_M := 0.05
 ## The board's rim (map meters) the fill leaves at the base, so the ink's own edge line and
@@ -156,6 +174,67 @@ static func cut_rasters(plan: RoomPlan, carve: RoomCarve) -> Dictionary[int, Pac
 	return out
 
 
+## The paint coats of `plan`'s floors on `carve`'s sample grid, per floor index (floors()'s order;
+## a floor reaching no sample has none), each [surface slot, then one capsule dab per sample row
+## inside the polygon]. `slots` maps a surface name to its slot of the surface table.
+static func floor_coats(
+	plan: RoomPlan, carve: RoomCarve, slots: Dictionary
+) -> Dictionary[int, PackedFloat32Array]:
+	var out: Dictionary[int, PackedFloat32Array] = {}
+	if plan == null:
+		return out
+	var radius := carve.step.y * FLOOR_RADIUS_ROWS
+	var floors := plan.floors()
+	for k in floors.size():
+		var poly: PackedVector2Array = floors[k]["polygon"]
+		var surface := String(floors[k]["surface"])
+		if poly.size() < 3 or not slots.has(surface):
+			continue
+		var data := PackedFloat32Array([float(slots[surface])])
+		var box := _sample_box(carve, poly)
+		var n := poly.size()
+		for j in range(box.position.y, box.end.y):
+			var z := carve.origin.y + j * carve.step.y
+			var xs := PackedFloat32Array()
+			for e in n:
+				var a := poly[e]
+				var b := poly[(e + 1) % n]
+				if (a.y <= z) != (b.y <= z):
+					xs.append(a.x + (z - a.y) * (b.x - a.x) / (b.y - a.y))
+			xs.sort()
+			for s in range(0, xs.size() - 1, 2):
+				var i0 := maxi(box.position.x, ceili((xs[s] - carve.origin.x) / carve.step.x))
+				var i1 := mini(box.end.x - 1, floori((xs[s + 1] - carve.origin.x) / carve.step.x))
+				if i1 < i0:
+					continue
+				var x0 := carve.origin.x + i0 * carve.step.x
+				var x1 := carve.origin.x + i1 * carve.step.x
+				data.append_array(PackedFloat32Array([x0, z, x1, z, radius, FLOOR_SECONDS]))
+		if data.size() > 1:
+			out[k] = data
+	return out
+
+
+## The surface table `terra` needs for `plan`'s floors: its own names with every floor surface it
+## lacks appended (empty when there is no room for them), and each floor surface's slot in it.
+static func floor_table(terra: TerraDoc, plan: RoomPlan) -> Dictionary:
+	var names := terra.surfaces.duplicate()
+	var slots := {}
+	if plan != null:
+		for f in plan.floors():
+			var surface := String(f["surface"])
+			if surface == "" or slots.has(surface):
+				continue
+			var at := names.find(surface)
+			if at < 0:
+				if names.size() >= TerraDoc.MAX_SURFACES:
+					continue
+				names.append(surface)
+				at = names.size() - 1
+			slots[surface] = at
+	return {"names": names, "slots": slots}
+
+
 ## Tile `t`'s raster header with every sample at 0.
 static func _zero_raster(carve: RoomCarve, t: int) -> PackedFloat32Array:
 	var data := carve.raster(t)
@@ -185,11 +264,13 @@ static func _cut_span(
 
 
 ## The splice that makes `doc`'s terrain document hold `plan`'s rock (`carve`, or as it stands
-## when null) and its room cut, with `plan` null removing both of the document's current floor:
-## {"change": the splice, or {} when the document already holds them, "plan": a copy of `plan`
-## whose rock_ids and cut_ids name the rasters after the splice (null for none)}. Rasters that
-## already hold the wanted floats are kept under their ids; the rest are removed and the wanted
-## ones inserted at the end of the document under new ids from next_id.
+## when null), its room cut and its floors' paint coats, with `plan` null removing all three of the
+## document's current floor: {"change": the splice, or {} when the document already holds them,
+## "plan": a copy of `plan` whose rock_ids, cut_ids and floor_ids name the primitives after the
+## splice (null for none), "surfaces": the surface table the coats need when it differs from the
+## document's (to be applied before the splice), else empty}. Primitives that already hold the
+## wanted floats are kept under their ids; the rest are removed and the wanted ones inserted at the
+## end of the document under new ids from next_id.
 ##
 ## With `rock_kept` (a held drag's steps: the rock cannot change under one), `carve` is the rock as
 ## the document already holds it: the rock rasters are neither rebuilt nor compared, only the cut
@@ -201,34 +282,42 @@ static func mirror_change(
 	var old := doc.rooms as RoomPlan
 	var out_plan: RoomPlan = plan.copy() if plan != null else null
 	if terra == null:
-		return {"change": {}, "plan": out_plan}
+		return {"change": {}, "plan": out_plan, "surfaces": PackedStringArray()}
 	var want_rock: Dictionary[int, PackedFloat32Array] = {}
 	var want_cut: Dictionary[int, PackedFloat32Array] = {}
+	var want_floor: Dictionary[int, PackedFloat32Array] = {}
+	var table := floor_table(terra, plan)
 	if plan != null:
 		var rock := carve if carve != null else rock_of(doc, plan)
 		if not rock_kept and (carve != null or not plan.rock_ids.is_empty()):
 			want_rock = rock_rasters(rock)
 		want_cut = cut_rasters(plan, rock)
+		want_floor = floor_coats(plan, rock, table["slots"])
 	var remove: Array = []
 	var insert: Array = []
 	var next := terra.next_id
 	var have_rock: Dictionary[int, int] = {}
 	var have_cut: Dictionary[int, int] = {}
+	var have_floor: Dictionary[int, int] = {}
 	if old != null:
 		have_rock = old.rock_ids
 		have_cut = old.cut_ids
-	var ids: Array[Dictionary] = [{}, {}]
-	var sets := [[have_rock, want_rock], [have_cut, want_cut]]
+		have_floor = old.floor_ids
+	var ids: Array[Dictionary] = [{}, {}, {}]
+	var sets := [
+		[have_rock, want_rock, SCULPT], [have_cut, want_cut, SCULPT], [have_floor, want_floor, PAINT]
+	]
 	if rock_kept:
 		ids[0] = have_rock.duplicate()
-	for s in range(1 if rock_kept else 0, 2):
+	for s in range(1 if rock_kept else 0, sets.size()):
 		var have: Dictionary[int, int] = sets[s][0]
 		var want: Dictionary[int, PackedFloat32Array] = sets[s][1]
+		var kind: int = sets[s][2]
 		for t: int in have:
 			var p := terra.find(have[t])
 			if p.is_empty():
 				continue
-			if want.has(t) and _usable(p) and p["data"] == want[t] and not ids[s].has(t):
+			if want.has(t) and _usable(p, kind) and p["data"] == want[t] and not ids[s].has(t):
 				ids[s][t] = have[t]
 			else:
 				remove.append(have[t])
@@ -237,14 +326,17 @@ static func mirror_change(
 		for t: int in tiles:
 			if ids[s].has(t):
 				continue
-			insert.append({"id": next, "kind": SCULPT, "flags": 0, "data": want[t]})
+			insert.append({"id": next, "kind": kind, "flags": 0, "data": want[t]})
 			ids[s][t] = next
 			next += 1
 	if out_plan != null:
 		out_plan.rock_ids.assign(ids[0])
 		out_plan.cut_ids.assign(ids[1])
+		out_plan.floor_ids.assign(ids[2])
+	var names: PackedStringArray = table["names"]
+	var surfaces := names if names != terra.surfaces else PackedStringArray()
 	if remove.is_empty() and insert.is_empty():
-		return {"change": {}, "plan": out_plan}
+		return {"change": {}, "plan": out_plan, "surfaces": surfaces}
 	var change := {
 		"op": "splice",
 		"remove": remove,
@@ -252,7 +344,7 @@ static func mirror_change(
 		"at": terra.prims.size() - remove.size(),
 		"next_id": next,
 	}
-	return {"change": change, "plan": out_plan}
+	return {"change": change, "plan": out_plan, "surfaces": surfaces}
 
 
 ## The session edits that put rock `carve`'s tiles meeting sample rect `r` into the terrain
@@ -286,8 +378,11 @@ static func mirror(doc: MapDocument) -> bool:
 		doc.rooms = m["plan"]
 		return false
 	for q: Dictionary in change["insert"]:
-		if TerraKinds.problem(SCULPT, q["data"]) != "":
+		if TerraKinds.problem(int(q["kind"]), q["data"]) != "":
 			return false
+	var names: PackedStringArray = m["surfaces"]
+	if not names.is_empty():
+		terra.surfaces = names
 	var ok := terra.splice(
 		change["remove"], change["insert"], int(change["at"]), int(change["next_id"])
 	)
@@ -296,9 +391,9 @@ static func mirror(doc: MapDocument) -> bool:
 	return ok
 
 
-## True when primitive `p` is a live sculpt raster.
-static func _usable(p: Dictionary) -> bool:
-	return not p.is_empty() and int(p["kind"]) == SCULPT and not TerraDoc.is_muted(p)
+## True when primitive `p` is a live primitive of `kind` (the sculpt raster by default).
+static func _usable(p: Dictionary, kind := SCULPT) -> bool:
+	return not p.is_empty() and int(p["kind"]) == kind and not TerraDoc.is_muted(p)
 
 
 ## The sample rect of `carve`'s grid that holds polygon `poly`'s bounding box.

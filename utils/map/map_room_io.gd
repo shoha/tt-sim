@@ -116,6 +116,7 @@ static func plan_json(plan: RoomPlan) -> Dictionary:
 		"corridors": corridors,
 		"rock": _ids_json(plan.rock_ids),
 		"cut": _ids_json(plan.cut_ids),
+		"floor_paint": _ids_json(plan.floor_ids),
 	}
 
 
@@ -157,14 +158,16 @@ static func plan_from(value: Variant, extent: Vector2) -> Variant:
 		if c is String:
 			return "a corridor: " + c
 		plan.corridors.append(c)
-	for key in ["rock", "cut"]:
+	for key in ["rock", "cut", "floor_paint"]:
 		var ids: Variant = _ids_from(d.get(key, []))
 		if ids is String:
 			return "%s: %s" % [key, ids]
 		if key == "rock":
 			plan.rock_ids = ids
-		else:
+		elif key == "cut":
 			plan.cut_ids = ids
+		else:
+			plan.floor_ids = ids
 	return plan
 
 
