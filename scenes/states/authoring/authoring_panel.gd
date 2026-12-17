@@ -599,6 +599,23 @@ func request_tool(id: StringName) -> void:
 	_hubs.request_tool(id)
 
 
+## Opens the card on tool `id` (its hub's tab marked), as a press on its rail item would, once the
+## rail has slid in: a press while the drawer animates is dropped (DrawerContainer), so a map that
+## opens on a tool (a fresh enclosed map, on Rooms) waits for the reveal to end.
+func open_on_tool(id: StringName) -> void:
+	var rail_id := ToolRegistry.hub_of(id)
+	if _hubs.tabs.has(rail_id):
+		_hubs.last[rail_id] = _hubs.tab_id_for(rail_id, id)
+	while _is_animating and is_inside_tree():
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	if is_open:
+		_hubs.request_tool(id)
+	else:
+		_on_rail_item_pressed(rail_id)
+
+
 ## A rail item was pressed (the rail's id: a tool, or a hub): its pane shows and its tool is picked.
 func _on_pane_requested(rail_id: StringName) -> void:
 	_hubs.enter_rail(rail_id, false)

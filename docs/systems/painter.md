@@ -465,6 +465,24 @@ exactly one `high` keyframe, `PainterSheet.clock_elevation` gives every reader i
 weight of 0, so the fire's gate is open. `enclosed_provisional` is a provisional stand-in (a walled
 stone room's dim indigo palette) for tests and captures, mapped from no preset.
 
+**How a map is enclosed.** A level records it in its saved look: New map writes
+`RenderStyle.enclosed_look()` (Painted, mood `RenderStyle.ENCLOSED_MOOD`, today
+`enclosed_provisional`, the one name the real Interior and Underground moods replace) when the
+picked biome is tagged `enclosed` (`AuthoringController._open_request`, `NewMap.is_enclosed_spec`).
+`RenderStyle.resolve` keeps Painted in that mood whatever the preset and the Settings choice; an open
+map's look is untouched. The Sun pane hides its clock, mode and shadows and says "No sun reaches in
+here. The light comes from the fires and lamps inside." (`SunPane.set_enclosed`), and play hides the
+time pebble (`PlayHud.set_time_shown`).
+
+**The void.** Under an enclosed mood there is no sky, no far ground and no backdrop, in the table
+view and at the eye: `PainterScene._apply_env` sets `void_on` on `painter_sky.gdshader`, whose
+background is then `void_color` (the mood's `sky` tone, oklch 0.14 0.05 278, a step darker and bluer
+than the rock's ink top, so the board's ink edge line reads against it) under a soft screen vignette:
+`VOID_VIGNETTE` (0.75) of it taken away from 0.15 to 1.3 of the half diagonal (a smoothstep, no band).
+Measured in the 1920x1080 play capture: the frame's corners sRGB (1, 1, 8), the void at the top edge's
+middle third (1, 2, 15), the ink top (22, 20, 28). The terrain's skirt (TerrainSkirt) is hidden while
+the mood is enclosed and shown again under an open one (`PainterSurfaces._sync_skirt`).
+
 ## Runtime
 
 **Start-up.** `Root` calls `RenderStyle.start_warmup()` behind the title unless the Settings choice

@@ -12,7 +12,9 @@ extends RefCounted
 ##   2. the level's `look` field (LevelData.look: {"style", "sheet", "mood"}), Classic when unset.
 ## Then the environment preset decides whether the painter can draw it at all: MOOD_FOR_PRESET
 ## maps each preset to a mood, or to "" for the indoor and effect presets no mood paints yet, and
-## those fall back to Classic. A look's own mood wins over the preset's.
+## those fall back to Classic. A look's own mood wins over the preset's. A look in an enclosed
+## mood (ENCLOSED_MOODS, written by New map for a dungeon, crypt or cave) is Painted for every
+## player whatever layer 1 says: an enclosed map has no light outside its mood.
 ##
 ## The Settings default is Painted, for everyone; Classic stays selectable and is what a level on a
 ## preset no mood paints still draws.
@@ -72,6 +74,16 @@ const MOOD_FOR_PRESET: Dictionary = {
 	"none": "",
 	"bright_editor": "",
 }
+
+## The mood a map of an enclosed biome (PaletteLibrary.is_enclosed) is drawn in: New map writes it
+## into the level's look at creation (enclosed_look()), so the map is enclosed in authoring, in
+## play and on every peer the level reaches, whatever its environment preset. The one place that
+## names it: the real Interior and Underground moods replace it here.
+const ENCLOSED_MOOD := "enclosed_provisional"
+## Every mood that marks a look as enclosed (is_enclosed_look()). A sheet's `enclosed: 1` says
+## what such a mood draws (PainterSheet.is_enclosed); this list says which looks force Painted
+## without loading the sheet, since resolve() runs on start-up code.
+const ENCLOSED_MOODS: Array[String] = [ENCLOSED_MOOD]
 
 ## The applied Settings choice. Root sets it from the settings file at startup, Settings sets it
 ## on Apply, and LevelEnvironmentManager reads it whenever it applies a level's light.
@@ -137,10 +149,30 @@ static func mood_for_preset(preset: String) -> String:
 	return str(MOOD_FOR_PRESET.get(preset, ""))
 
 
+## The look New map writes for a map of an enclosed biome: Painted, the default sheet and
+## ENCLOSED_MOOD.
+static func enclosed_look() -> Dictionary:
+	return {"style": PAINTED, "sheet": "", "mood": ENCLOSED_MOOD}
+
+
+## Whether [param look] (a level's look field) names an enclosed mood. Pure.
+static func is_enclosed_look(look: Variant) -> bool:
+	return ENCLOSED_MOODS.has(str(sanitize_look(look).get("mood", "")))
+
+
 ## {"style", "sheet", "mood"}: what a level with [param look] and environment [param preset] is
-## drawn in under the Settings [param settings_choice]. Pure.
+## drawn in under the Settings [param settings_choice]. An enclosed look (is_enclosed_look) is
+## drawn Painted in its own mood whatever the preset and the Settings choice: Classic has no light
+## for a room with no sky, and the preset of an enclosed map is never what lights it. Pure.
 static func resolve(look: Dictionary, preset: String, settings_choice: int = choice) -> Dictionary:
 	var clean := sanitize_look(look)
+	if is_enclosed_look(clean):
+		var own_sheet := str(clean.get("sheet", ""))
+		return {
+			"style": PAINTED,
+			"sheet": own_sheet if not own_sheet.is_empty() else DEFAULT_SHEET,
+			"mood": str(clean["mood"]),
+		}
 	var style := str(clean.get("style", CLASSIC))
 	match sanitize(settings_choice):
 		CHOICE_CLASSIC:

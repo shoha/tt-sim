@@ -462,7 +462,8 @@ Facts of the S5 build (still true of the shipped folder):
   biome-defs: the nine outdoor ones and three indoor ones tagged `enclosed` (`dungeon` on
   `dungeon_ashlar`, `crypt` on `crypt_slab`, `cave` on `cave_floor`; no plants, sparse rubble;
   a palette biome keeps its def's tags, `PaletteLibrary.is_enclosed` reads the tag, and New map
-  does not offer an enclosed biome), beside two more indoor floors to paint (`tavern_boards`, `hall_tiles`). The Painted look draws
+  offers the enclosed biomes apart, as "Enclosed places", whose maps start as rock in the
+  enclosed mood: `docs/systems/rooms.md` "The tool"), beside two more indoor floors to paint (`tavern_boards`, `hall_tiles`). The Painted look draws
   none of a surface's maps: `GroundRoles` gives each a role tone by the words of its id, and
   `PainterGroundPaths` a pattern and a tone moved toward its `albedo_mean_linear`. Every mean is
   measured over the surface's albedo map (the build copies it and the check only checks its

@@ -122,6 +122,9 @@ var _state: LevelVisualState = null
 ## initialize's map options for the Sky pane, kept for a Sky pane made later.
 var _has_map_defaults: bool = false
 var _has_map_sky: bool = false
+## Whether the level is an enclosed place (RenderStyle.is_enclosed_look): the Sun pane then has no
+## time or sun to offer. Kept for a Sun pane made later.
+var _enclosed: bool = false
 ## Whether every PropertyRow shows its numeric chip. Persisted per user.
 var _values_visible: bool = false
 ## True once a live edit has been made and neither saved nor canceled.
@@ -277,6 +280,8 @@ func _on_pane_built(id: StringName, pane: Control) -> void:
 		return
 	if pane is SkyPane:
 		(pane as SkyPane).set_map_options(_has_map_defaults, _has_map_sky)
+	if pane is SunPane:
+		(pane as SunPane).set_enclosed(_enclosed)
 	(pane as LevelEditPane).load_state(_state)
 
 
@@ -572,10 +577,13 @@ func initialize(
 	_state = state
 	_has_map_defaults = not map_defaults.is_empty()
 	_has_map_sky = has_map_sky
+	_enclosed = RenderStyle.is_enclosed_look(level_data.look)
 	_env_model.load_from(state.environment_preset, state.environment_overrides, map_defaults)
 	# Panes not made yet load the state when they are (_on_pane_built).
 	if _stack.is_built(&"sky"):
 		sky_pane.set_map_options(_has_map_defaults, _has_map_sky)
+	if _stack.is_built(&"sun"):
+		sun_pane.set_enclosed(_enclosed)
 	for pane in _panes():
 		pane.load_state(state)
 	# The gizmo does not survive a level change, so the toggle must not either.

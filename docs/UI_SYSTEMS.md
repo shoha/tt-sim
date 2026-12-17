@@ -1739,9 +1739,13 @@ view itself, with one piece of chrome: the `AuthoringPanel` rail on the left edg
 a Size `TileField` (100 / 150 / 200 ft as words alone on 40 px tiles, 20 / 30 / 40 squares
 in the tooltips), a Start from `TileField` of the palette biomes' pictures plus Bare ground
 (the bare surface's albedo; the enclosed biomes, a def tagged `enclosed` such as core's dungeon,
-crypt and cave, are left out by `NewMapDialog.offered_biomes`, since nothing gives them their own
-sky, light and landform yet: they stay in the library, the biome designer and the authoring
-palettes), three columns, `photo_icons` so pictures draw untinted at their
+crypt and cave, are left out of it by `NewMapDialog.offered_biomes` and get their own field,
+"Enclosed places" (`enclosed_biomes`): word tiles as tall as the size tiles, since a painted strip
+draws a horizon and sky such a place does not have; on the wide sheet they take the free half of
+the Size line (each field three columns of its half, the row's gap the tiles' gap, so every tile
+keeps the biome track and the dialog fits 720p without scrolling), on the narrow sheet they close
+the starting places. Picking one hides the Landform row and its caption line says "Starts as solid
+rock. Drag across it to carve your first room."), three columns, `photo_icons` so pictures draw untinted at their
 size, with the ground the choice implies ("Ground: forest floor") at the end of its caption
 line (`TileField.show_note`). A biome's picture is `BiomeThumbnail.of()`: the palette's gray
 studio render with the gray keyed out over a small painted landscape (the backdrop's morning

@@ -186,6 +186,15 @@ to its ceiling, one undo step); after that the gestures are live. The fill leave
 `RoomGround.RIM_M` (0.5 m) at the base along the board's edge, so the ink's own edge line and
 hatching draw where the map ends.
 
+A new map of an enclosed place (New map's "Enclosed places": a biome tagged `enclosed`,
+`NewMap.is_enclosed_spec`) needs no such step: `NewMap.create` makes it flat, dry and bare on the
+biome's floor surface, and `AuthoringController._fill_enclosed` runs `start_floor` as it opens and
+then clears the history, so the rock is where the map starts and Undo has nothing to take back. The
+map opens with the Rooms tool in hand and its pane showing (`AuthoringPanel.open_on_tool`, which
+waits for the rail's slide-in, since a rail press while the drawer animates is dropped), and the
+first-strokes card says "Drag across the rock to carve your first room."
+(`AuthoringWelcome.ENCLOSED_BODY`).
+
 Gestures, told apart by what lies under the press (`RoomGesture.begin`; no mode chips, no pick
 needed first), each starting on a visibly different thing:
 

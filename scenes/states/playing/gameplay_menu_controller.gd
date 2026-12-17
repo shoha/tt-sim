@@ -320,11 +320,13 @@ func _update_hud() -> void:
 	_sync_picked()
 
 
-## The time pebble's words from the map's sun and weather; a player's says who set it.
+## The time pebble's words from the map's sun and weather; a player's says who set it. An enclosed
+## map (RenderStyle.is_enclosed_look) has no time of day: the pebble is hidden.
 func _update_time_words() -> void:
 	if hud == null or not _level_play_controller or not _level_play_controller.has_active_level():
 		return
 	var level: LevelData = _level_play_controller.active_level_data
+	hud.set_time_shown(not RenderStyle.is_enclosed_look(level.look))
 	var sun: SunSettings = level.visual_settings.sun
 	var weather: WeatherSettings = level.weather
 	var words := PlayWords.time_words(

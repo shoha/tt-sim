@@ -201,6 +201,8 @@ func _open_request(request: Dictionary) -> void:
 	var requested: LevelData = request.get("level")
 	if requested == null:
 		requested = new_level()
+	if NewMap.is_enclosed_spec(spec):
+		requested.look = RenderStyle.enclosed_look()
 	if not spec.is_empty():
 		_open_async(requested, spec, "")
 	elif requested.map_document != "":
@@ -217,6 +219,16 @@ static func new_level() -> LevelData:
 	created.level_name = NewMap.DEFAULT_NAME
 	created.look = RenderStyle.sanitize_look({"style": RenderStyle.PAINTED})
 	return created
+
+
+## A new enclosed map (NewMap.is_enclosed_spec) opens as a block of rock with its ink top
+## (RoomEditor.start_floor), the floor at the ground under the map's middle. The rock is where the
+## map starts, as a biome's cover is, so the history is cleared after it: Undo on a fresh dungeon
+## has nothing to take back, rather than leaving a flat floor with no rock and no rooms.
+func _fill_enclosed() -> void:
+	if editor == null or not editor.rooms.start_floor(RoomsTool.floor_base(editor)):
+		push_warning("AuthoringController: the enclosed map could not be filled with rock")
+	history.clear()
 
 
 func _offer_recovery(request: Dictionary) -> void:
@@ -344,6 +356,9 @@ func _open_async(
 	session.dirty_changed.connect(_on_dirty_changed)
 	# The undo entries point at the old map's nodes, so a reopen drops them.
 	history.clear()
+	var enclosed := not reopen and NewMap.is_enclosed_spec(spec)
+	if enclosed:
+		_fill_enclosed()
 	if not spec.is_empty() and not document.biome_ids.is_empty():
 		# The starting cover grows in across the map on worker threads.
 		scatter.request_region(Rect2(-document.extent_m() * 0.5, document.extent_m()))
@@ -362,11 +377,15 @@ func _open_async(
 			_use_biome(document.biome_ids[0])
 		panel.begin_session()
 	_is_open = true
+	if enclosed:
+		# The first drag over the rock draws a room: Rooms is in hand and its pane opens.
+		pick_tool(RoomsTool.ID)
+		panel.open_on_tool(RoomsTool.ID)
 	BootTrace.mark("open: sheet dropped")
 	if _designer_config.is_empty():
 		saving.start_autosave()
 		# An older map's note shows on every open; the first-strokes card once per user.
-		welcome.show_for(editor != null and editor.terra.fixed_reason() != "")
+		welcome.show_for(editor != null and editor.terra.fixed_reason() != "", enclosed)
 	set_process(true)
 	if not _designer_config.is_empty() and designer == null:
 		designer = OnDemand.attach_biome_designer(self, _game_map, _designer_config)
