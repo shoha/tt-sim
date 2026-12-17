@@ -165,6 +165,6 @@ void light() {
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - 0.03, tone_lo + 0.03, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - 0.03, tone_hi + 0.03, x));
 		col = mix(col, f_shd, cast * cast_amount);
-		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), f_mid, f_lit);
+		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), col);
 	}
 }

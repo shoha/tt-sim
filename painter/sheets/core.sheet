@@ -228,6 +228,15 @@
      high keyframe held at every hour, and a dim fixed key from key-el degrees up at azimuth key-az,
      so forms still turn and nothing is black; its light comes from the light pools. */
   enclosed: 0;  key-el: 50;  key-az: 215;
+
+  /* The light pools' room palette (light_pool.gdshaderinc), read only under an enclosed mood:
+     every surface the pools reach is repainted in it by its own value. The shade between the
+     pools (ultramarine-indigo), the middle step (blue-violet stone, warmed by the pool), the lit
+     step (a warm cream the pool's colour tints) and the gold core at the source; pool-own-hue is
+     the share of a surface's own hue the shade and middle steps keep (0: the palette alone, 1:
+     the surface's hue at the palette's value). */
+  pool-shade: #21215c;  pool-mid: #574f9e;  pool-lit: #f7e6c2;  pool-core: #ffd27a;
+  pool-own-hue: 0;
 }
 
 @mood summer {

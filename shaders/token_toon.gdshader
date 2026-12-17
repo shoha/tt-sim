@@ -73,12 +73,11 @@ uniform float rim_power : hint_range(0.5, 8.0) = 3.0;
 uniform float rim_strength : hint_range(0.0, 1.5) = 0.24;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-// The light a pool stands for, as a scale of its ramp's hues (light_pool.gdshaderinc): at 1 the
-// lit band's light has a luminance of about 0.37, above a white key of energy 1's lit band (0.29).
-// 1.4: at 1 a token in a torch's pool barely warmed against the floor around it.
-const float POOL_ENERGY = 1.4;
-// The warm glaze a pool adds over a token's albedo, as a share of the lit band's light.
-const float POOL_GLAZE = 0.2;
+// The light a pool stands for, as a scale of its colour (linear, largest channel 1).
+const float POOL_ENERGY = 1.25;
+// The light a token's shade band takes under the pools (sRGB): the room's indigo, lighter than the
+// floor's shade so a token's dark side still reads against it.
+const vec3 POOL_SHADE = vec3(0.42, 0.42, 0.78);
 
 varying vec4 v_color;
 // The fragment's world position, for the light pools.
@@ -130,32 +129,22 @@ void fragment() {
 
 void light() {
 	float t = clamp((dot(NORMAL, LIGHT) + wrap) / (1.0 + wrap), 0.0, 1.0) * ATTENUATION;
+	vec3 light_energy = LIGHT_COLOR / PI;
+	vec3 shade_energy = light_energy;
+	if (LIGHT_IS_DIRECTIONAL && light_pool_on > 0.0) {
+		// Under the light pools (light_pool.gdshaderinc) the key gives nothing: each face is lit by
+		// the pool in front of it and turned to its source, in the pool's colour, and outside every
+		// pool the token keeps the room's indigo shade (POOL_SHADE).
+		vec4 lp = lp_read(f_lpw, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		t = lp.a;
+		light_energy = lp_lin(lp.a > 0.0 ? lp.rgb : vec3(1.0)) * POOL_ENERGY;
+		shade_energy = lp_lin(POOL_SHADE);
+	}
 	float b1 = smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
 	float b2 = smoothstep(band_edges.y - band_soft, band_edges.y + band_soft, t);
 	float w_shade = 1.0 - b1;
 	float w_mid = b1 * (1.0 - b2);
-	vec3 light_energy = LIGHT_COLOR / PI;
-	vec3 key = light_energy * (shade_gain * w_shade + mid_gain * w_mid + lit_gain * b2);
-	if (LIGHT_IS_DIRECTIONAL) {
-		// A light pool (light_pool.gdshaderinc) lights the token as a light of the pool's colour in
-		// the ramp's hues (violet-rose, orange, gold) by the pool's bands, each face by the pool in
-		// front of it and turned to its source.
-		vec4 lp = lp_read(f_lpw, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		if (lp.a > 0.0) {
-			vec3 pb = lp_bands(lp.a);
-			vec3 mid_c = lp_mid_hue(lp.rgb, key) * 0.3;
-			vec3 lit_c = lp_lit_hue(lp.rgb) * 0.4;
-			vec3 core_c = lp_core_hue(lp.rgb) * 0.55;
-			vec3 band = mix(mix(mid_c * mid_gain, lit_c * lit_gain, pb.y), core_c * lit_gain, pb.z);
-			vec3 pool = band * pb.x * POOL_ENERGY;
-			// The pool's light replaces most of the key's where it is strong, so a token in a pool
-			// reads in the pool's colour, and a warm glaze over the albedo (POOL_GLAZE) keeps a cool
-			// token (a teal body) from reading only darker under an orange light.
-			key = key * (1.0 - 0.7 * pb.x) + pool;
-			SPECULAR_LIGHT += lit_c * POOL_GLAZE * (0.4 * pb.x + 0.6 * pb.y);
-		}
-	}
-	DIFFUSE_LIGHT += key;
+	DIFFUSE_LIGHT += shade_energy * shade_gain * w_shade + light_energy * (mid_gain * w_mid + lit_gain * b2);
 
 	// The shade tint from the albedo under this fragment: violet for warm, indigo for cool, as
 	// strong as the albedo is saturated (a floor keeps a near-white one from going gray).

@@ -1302,15 +1302,17 @@ void fragment() {
 
 // The color is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool
 // shade where its cast shadow falls (tree_cast). Strokes cast no shadow (their nodes do not).
-// A light pool (light_pool.gdshaderinc) lifts the stroke's colour softly toward its warm hue, read
-// where it stands, without the floor's steps: rings on a crown read as blotches.
+// Under the light pools (light_pool.gdshaderinc) a stroke takes the room's shade by its value and a
+// soft warm lift where it stands, most on the crown's underside, without the floor's steps: rings
+// on a crown read as blotches.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 k = mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
-		vec4 lp = lp_read(v_wp_light, vec3(0.0, 1.0, 0.0));
-		if (lp.a > 0.0) {
+		if (light_pool_on > 0.0) {
+			vec4 lp = lp_read(v_wp_light, vec3(0.0, 1.0, 0.0));
 			vec3 a = max(ALBEDO, vec3(1e-3));
-			k = lp_glow(a * k, lp) / a;
+			float under = 1.0 - smoothstep(-0.5, 0.5, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+			k = lp_glow(lp, a, under) / a;
 		}
 		DIFFUSE_LIGHT += k;
 	}

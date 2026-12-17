@@ -72,7 +72,9 @@ const NUMBER_PROPS: Array[String] = ["sun-energy", "ambient-energy"]
 ## buildings' walls and timber (PainterBuildings: plaster, a stone wall, log and board walls, the
 ## beams, frames and doors) and the water's (PainterWater: the three depth bands of the wash, the
 ## lighter and the darker stroke, the white water, the sun's glint and the ice), and the valley
-## air's (PainterScene.valley_air_color: the air that settles in the map's hollows, by the hour).
+## air's (PainterScene.valley_air_color: the air that settles in the map's hollows, by the hour),
+## and the light pools' room palette (pool-shade, pool-mid, pool-lit, pool-core: what every
+## surface under an enclosed mood's pools is repainted in, LightPoolField.palette_of).
 const DEFAULT_ROLES: Array[String] = [
 	"valley-air",
 	"needle",
@@ -101,6 +103,10 @@ const DEFAULT_ROLES: Array[String] = [
 	"water-foam",
 	"water-glint",
 	"water-ice",
+	"pool-shade",
+	"pool-mid",
+	"pool-lit",
+	"pool-core",
 ]
 ## Numbers a keyframe may leave to a `:world` default. The tone ramp (PainterTones.ramp: how a
 ## role's shade and lit colors are drawn from it, the ground's own ramp under `ground-`), the
@@ -177,7 +183,8 @@ const DEFAULT_ROLES: Array[String] = [
 ## how far the far ground's darks are drawn toward the sky's hue, 0 to 1; far_air_amount). The
 ## life in the air (PainterLife.life_amounts): the share of the sunlit motes that show
 ## (mote-amount, 0 to 1), the mist on the water while the sun stands east of noon (mist-amount)
-## and after it (dusk-mist-amount).
+## and after it (dusk-mist-amount). The share of a surface's own hue the light pools' shade and
+## middle steps keep (pool-own-hue, 0 to 1).
 const DEFAULT_NUMBERS: Array[String] = [
 	"valley-air-amount",
 	"far-air-amount",
@@ -330,6 +337,7 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"enclosed",
 	"key-el",
 	"key-az",
+	"pool-own-hue",
 ]
 ## Below this OKLCH chroma a color's hue is meaningless: a blend takes the other end's hue.
 const GRAY_CHROMA := 0.02

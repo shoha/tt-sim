@@ -1972,7 +1972,16 @@ void light() {
 		// beside a trunk stays lit (a pool there read as a second light). The seam at a foot leans
 		// toward the soil, full in the shade and lighter in the sun; a token's feet stand on a deeper
 		// disc still (f_tok).
-		if (f_pool > 0.0 || f_core > 0.0 || f_tok > 0.0) {
+		if (light_pool_on > 0.0) {
+			// Under the light pools (light_pool.gdshaderinc) the ground is the room's palette by its
+			// own value, and its contact is a step deeper and a little cooler at every foot, most in
+			// the room's shade.
+			vec4 lp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
+			col = lp_room(lp, f_lit);
+			float rs = 1.0 - lp_bands(lp.a).x;
+			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
+			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);
+		} else if (f_pool > 0.0 || f_core > 0.0 || f_tok > 0.0) {
 			float lr = lum(f_shd) / max(lum(f_lit), 0.001);
 			vec3 deep = mix(f_lit, f_shd, occ_tint.a) * occ_k.z * occ_tint.rgb;
 			vec3 deeper = f_shd * occ_k.z * SHADE_DEEP * occ_tint.rgb;
@@ -1982,9 +1991,6 @@ void light() {
 			col = mix(col, mix(soil, soil_shd, shade), f_core * mix(SEAM_LIT, 1.0, shade));
 			col *= mix(vec3(1.0), vec3(0.74, 0.84, 0.8), f_tok);
 		}
-		// The light pools (light_pool.gdshaderinc): the ground's middle is halfway up its ramp.
-		vec4 lp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
-		col = lp_paint(col, lp, mix(f_shd, f_lit, 0.5), f_lit);
 		DIFFUSE_LIGHT += col;
 	}
 }

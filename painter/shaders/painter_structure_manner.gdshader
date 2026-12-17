@@ -1315,6 +1315,8 @@ void light() {
 		// (A roof's cast tint is also patchy inside: the brush wobble thins it in places.)
 		float dapple = f_cast.y < 0.9 ? mix(0.6, 1.0, smoothstep(0.2, 0.8, f_wob)) : 1.0;
 		col = mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
-		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), f_mid, f_lit);
+		// The key's steps give the room's paint its value, so a wall keeps its form under the pools,
+		// a step lighter than the floor it rises from (LP_WALL_LIFT) so the room's walls read.
+		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), col * LP_WALL_LIFT);
 	}
 }

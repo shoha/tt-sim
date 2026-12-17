@@ -10,7 +10,10 @@ extends PaintedLookBase
 ## Each method forwards to one of them and adds no state or defaults of its own; the ground's two
 ## turn the map's dry depth into the valley air's relief by the scene host's rule (relief_of), and
 ## take and release switch the shared light pools (LightPoolField) on and off with the look, on
-## only under an enclosed mood (pools_read).
+## only under an enclosed mood (pools_read), whose room palette take publishes.
+
+## The sheet roles of the light pools' room palette, in step order (shade, middle, lit, core).
+const PALETTE_ROLES: Array[String] = ["pool-shade", "pool-mid", "pool-lit", "pool-core"]
 
 ## The scene host, made with this face.
 var scene := PainterScene.new()
@@ -24,8 +27,27 @@ func take(
 	env: Environment, sun: DirectionalLight3D, sheet_id: String, mood: String, elevation: float
 ) -> bool:
 	var taken := scene.take(env, sun, sheet_id, mood, elevation)
-	LightPoolField.shared().set_active(pools_read(scene.is_active(), sheet_id, mood))
+	var reads := pools_read(scene.is_active(), sheet_id, mood)
+	if reads:
+		var field := LightPoolField.shared()
+		field.set_palette(palette_of(PainterSheet.load_sheet(sheet_id), mood))
+	LightPoolField.shared().set_active(reads)
 	return taken
+
+
+## The room palette of `mood` in the compiled sheet `compiled`, as LightPoolField.set_palette
+## takes it (sRGB): the PALETTE_ROLES tones, each a Vector4 whose xyz is the colour; the shade's w
+## is pool-own-hue. Empty for an empty sheet. Pure.
+static func palette_of(compiled: Dictionary, mood: String) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	if compiled.is_empty():
+		return out
+	var el := PainterSheet.clock_elevation(compiled, mood, 50.0)
+	for role in PALETTE_ROLES:
+		var c := PainterSheet.tone(compiled, mood, role, el)
+		out.append(Vector4(c.r, c.g, c.b, 0.0))
+	out[0].w = clampf(PainterSheet.number(compiled, mood, "pool-own-hue", el), 0.0, 1.0)
+	return out
 
 
 ## Whether a painted board reads the light pools: only under an enclosed mood. Pure.
