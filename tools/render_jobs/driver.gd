@@ -774,10 +774,14 @@ func _screen_of(at: Variant) -> Vector2:
 		# Window pixels: a window smaller than its viewport (the 720p capture) scales the aim.
 		var viewport_size := gm().camera_node.get_viewport().get_visible_rect().size
 		return aimed * Vector2(DisplayServer.window_get_size()) / viewport_size
+	# Window pixels, as for a Dictionary aim: a window smaller than its viewport scales the point.
+	var cam := gm().camera_node
+	var view_size := cam.get_viewport().get_visible_rect().size
+	var to_window := Vector2(DisplayServer.window_get_size()) / view_size
 	var world := Vector3(float(at[0]), 0.0, float(at[1]))
 	if at.size() > 2:
 		world.y = float(at[2])
-		return gm().camera_node.unproject_position(world)
+		return cam.unproject_position(world) * to_window
 	var space := gm().world_viewport.find_world_3d().direct_space_state
 	var top := DragPlaceController.raycast_terrain_down(space, world, 200.0)
 	if top != Vector3.INF:
@@ -786,7 +790,7 @@ func _screen_of(at: Variant) -> Vector2:
 		var c := ctrl()
 		if c != null and c.editor != null and c.editor.can_sculpt():
 			world.y = c.editor.ground_height_at(world)
-	return gm().camera_node.unproject_position(world)
+	return cam.unproject_position(world) * to_window
 
 
 ## A real input event pushed through Input (window pixels, which the world viewport shares at

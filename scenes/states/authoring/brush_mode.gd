@@ -39,6 +39,9 @@ var sees_crossings: bool = false
 ## The canopy over the cursor fades (the canopy fade's brush window, at fade_focus()), so the ground
 ## being worked stays in view under a forest.
 var fades: bool = false
+## Delete or Backspace removes the mode's selection (has_selection) wherever the pointer is, through
+## remove_target() (the Light tool's picked light); a right click never does.
+var deletes_selected: bool = false
 
 
 ## The smallest brush radius the mode takes (BrushTool.set_radius).

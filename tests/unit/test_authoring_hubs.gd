@@ -10,7 +10,7 @@ const TEMP_PATH := "user://test_authoring_hubs.cfg"
 const CANVAS_720P := Vector2(1371.0, 771.0)
 const CANVAS_1080P := Vector2(1920.0, 1080.0)
 const RAIL_ORDER: Array[StringName] = [
-	&"biome", &"place", &"sculpt", &"paint", &"water", &"build", &"fire"
+	&"biome", &"place", &"sculpt", &"paint", &"water", &"build", &"fire", &"light"
 ]
 
 var _host: Control
@@ -76,9 +76,9 @@ func test_the_rail_lists_seven_tools_in_order_and_each_hub_tab_has_its_tool() ->
 	var ids: Array[StringName] = []
 	for tool in ToolRegistry.rail_tools(ToolDescriptor.AUTHORING):
 		ids.append(tool.id)
-	assert_eq(ids, RAIL_ORDER, "Biome, Place, Sculpt, Paint, Water, Build, Fire")
+	assert_eq(ids, RAIL_ORDER, "Biome, Place, Sculpt, Paint, Water, Build, Fire, Light")
 	var listed := ToolRegistry.rail_items(ToolDescriptor.AUTHORING)
-	assert_eq(listed.size(), 7)
+	assert_eq(listed.size(), 8)
 	for tab_tool: StringName in [
 		ThinTool.ID, BridgeTool.ID, WallTool.ID, StructureTool.ID, VillageTool.ID
 	]:
@@ -131,7 +131,7 @@ func test_every_rail_tool_has_its_own_bare_key_that_nothing_else_owns() -> void:
 	var letters := ""
 	for tool in ToolRegistry.rail_tools(ToolDescriptor.AUTHORING):
 		letters += tool.shortcut_label()
-	assert_eq(letters, "BPTKHUF", "Biome, Place, Terrain, Kolour, H2O, bUild, Fire")
+	assert_eq(letters, "BPTKHUFL", "Biome, Place, Terrain, Kolour, H2O, bUild, Fire, Light")
 	# Ctrl, Alt, Shift and Meta never trigger a tool.
 	var biome := ToolRegistry.find(BiomeTool.ID)
 	assert_true(biome.matches_shortcut(_key(KEY_B)))
@@ -180,7 +180,7 @@ func test_the_rail_corner_shows_the_letter_only_and_the_welcome_card_names_the_l
 	var item := ToolRegistry.find(WaterTool.ID).rail_item(true)
 	assert_eq(item["key"], "H")
 	assert_false(item.has("digit"), "the letters are the only keys (owner, 2026-11-16)")
-	assert_eq(AuthoringWelcome.keys_line(), "Keys B P T K H U F pick a tool; F1 lists all.")
+	assert_eq(AuthoringWelcome.keys_line(), "Keys B P T K H U F L pick a tool; F1 lists all.")
 	# The key is a KeyChip inside the disc's cell, beside the disc (the UI mix's rail).
 	var key := panel._rail.item_key_chip(WaterTool.ID)
 	assert_not_null(key)
@@ -451,7 +451,7 @@ func test_the_pill_buttons_emit_the_same_signals_and_hold_the_same_states() -> v
 
 func test_a_digit_picks_no_tool_in_authoring() -> void:
 	# The letters pick tools; the digits stay the play state's F3 toggles.
-	assert_eq(ToolRegistry.rail_tools(ToolDescriptor.AUTHORING).size(), 7)
+	assert_eq(ToolRegistry.rail_tools(ToolDescriptor.AUTHORING).size(), 8)
 	for i in 8:
 		for context in [ToolDescriptor.AUTHORING, ToolDescriptor.PLAY]:
 			assert_null(ToolRegistry.for_shortcut(_key(KEY_1 + i), context), "digit %d" % (i + 1))

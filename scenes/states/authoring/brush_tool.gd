@@ -191,7 +191,8 @@ static func decide(
 	held: bool,
 	over_target: bool,
 	selected: bool = false,
-	duplicates: bool = false
+	duplicates: bool = false,
+	deletes_selected: bool = false
 ) -> Action:
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
@@ -240,6 +241,10 @@ static func decide(
 				return Action.TURN_RIGHT if key.keycode == KEY_E else Action.TURN_LEFT
 			KEY_DELETE, KEY_BACKSPACE:
 				if picks and over_target and not held:
+					return Action.REMOVE
+				# A mode whose Delete removes what it holds selected, wherever the pointer is
+				# (BrushMode.deletes_selected: the Light tool's picked light).
+				if deletes_selected and selected and not held:
 					return Action.REMOVE
 			KEY_ESCAPE:
 				# While a stroke or placement is held, Escape cancels it like RMB; a mode
@@ -428,7 +433,13 @@ func handle_input(event: InputEvent) -> bool:
 			shift = shift_now
 			redraw()
 	var action := decide(
-		event, mode.picks, pressed, mode.has_target(), mode.has_selection(), mode.duplicates()
+		event,
+		mode.picks,
+		pressed,
+		mode.has_target(),
+		mode.has_selection(),
+		mode.duplicates(),
+		mode.deletes_selected
 	)
 	match action:
 		Action.POINTER:

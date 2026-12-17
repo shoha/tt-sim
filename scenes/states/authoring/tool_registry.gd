@@ -8,11 +8,11 @@ extends RefCounted
 ## _make() below, its BrushMode class, its pane and a test (AGENTS.md "Adding Features",
 ## docs/systems/authoring.md "Tools").
 ##
-## The rail lists seven tools (rail_tools: Biome, Place, Sculpt, Paint, Water, Build, Fire); the
-## rest are tabs of one of them and keep their descriptors, brush modes and panes. A rail tool with
-## `tabs` is a hub: Place (Add, Thin / Clear), Paint (Paint, Path), Water (River, Pond, Crossing)
-## and Build (Walls, Buildings, Villages). A tab's tool says `hub` (hub_of maps a tool id to its
-## rail id), so the controller, saves, tests and the F1 help keep every id.
+## The rail lists eight tools (rail_tools: Biome, Place, Sculpt, Paint, Water, Build, Fire,
+## Light); the rest are tabs of one of them and keep their descriptors, brush modes and panes. A
+## rail tool with `tabs` is a hub: Place (Add, Thin / Clear), Paint (Paint, Path), Water (River,
+## Pond, Crossing) and Build (Walls, Buildings, Villages). A tab's tool says `hub` (hub_of maps a
+## tool id to its rail id), so the controller, saves, tests and the F1 help keep every id.
 ##
 ## Contexts: a descriptor says whether it exists in authoring, in play, or in both
 ## (ToolDescriptor.AUTHORING, PLAY), and every list query takes the context it is for. Play
@@ -22,12 +22,12 @@ extends RefCounted
 ##
 ## The descriptors are stateless, so one set is made on first use and shared.
 
-## The runs the rail breaks its seven tools into (a gap between runs, DrawerContainer.rail_items'
+## The runs the rail breaks its eight tools into (a gap between runs, DrawerContainer.rail_items'
 ## "group" key): what the tool works on. Land is what grows on the ground (Biome, and Place with
 ## its Thin / Clear mode), Shape is the ground itself (Sculpt, Paint), Make is what is added to it
-## (Water with its crossings, Build with its walls, buildings and villages, Fire). A tool that is
-## a tab of a hub (Thin / Clear, Path, Bridge, Wall, Structure, Village) has no rail item and so no
-## run.
+## (Water with its crossings, Build with its walls, buildings and villages, Fire, Light). A tool
+## that is a tab of a hub (Thin / Clear, Path, Bridge, Wall, Structure, Village) has no rail item
+## and so no run.
 const GROUPS := {
 	&"biome": &"land",
 	&"place": &"land",
@@ -36,6 +36,7 @@ const GROUPS := {
 	&"water": &"make",
 	&"build": &"make",
 	&"fire": &"make",
+	&"light": &"make",
 }
 
 static var _tools: Array[ToolDescriptor] = []
@@ -73,7 +74,7 @@ static func for_shortcut(event: InputEvent, context: int) -> ToolDescriptor:
 	return null
 
 
-## The tools the rail lists in `context`, in rail order: seven in authoring (the others are tabs of
+## The tools the rail lists in `context`, in rail order: eight in authoring (the others are tabs of
 ## one of them).
 static func rail_tools(context: int) -> Array[ToolDescriptor]:
 	var listed: Array[ToolDescriptor] = []
@@ -133,4 +134,5 @@ static func _make() -> Array[ToolDescriptor]:
 		StructureTool.new(),
 		VillageTool.new(),
 		FireTool.new(),
+		LightTool.new(),
 	]

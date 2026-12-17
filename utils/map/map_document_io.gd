@@ -31,6 +31,7 @@ extends RefCounted
 ##   structures.json        buildings: recipe, footprint, seed, params  (MapStructureIO)
 ##   settlements.json       dressed streets: kit, seed, overrides       (MapSettlementIO)
 ##   rooms.json             the enclosed floor: base, rooms, corridors  (MapRoomIO)
+##   lights.json            the light sources the author placed         (MapLightIO)
 ##   fire.png               8-bit grayscale fire intensity on the sample grid, 0 = no fire;
 ##                          never written all zero, and an all-zero one reads as none
 ##   mass_anchors.bin       grass-mass anchors, (dx, dz) per scatter row   (MapAnchorsIO)
@@ -104,6 +105,8 @@ const TERRAIN_ENTRY := "terrain/prims.bin"
 const TERRAIN_DERIVED_ENTRY := "terrain/derived.bin"
 ## The enclosed floor (MapRoomIO.ENTRY, through rooms_io()).
 const ROOMS_ENTRY := "rooms.json"
+## The light sources (MapLightIO.ENTRY, through lights_io()).
+const LIGHTS_ENTRY := "lights.json"
 ## Every entry this format reads, in the order they are written and read.
 const KNOWN_ENTRIES: Array[String] = [
 	MANIFEST_ENTRY,
@@ -124,6 +127,7 @@ const KNOWN_ENTRIES: Array[String] = [
 	MapStructureIO.ENTRY,
 	MapSettlementIO.ENTRY,
 	ROOMS_ENTRY,
+	LIGHTS_ENTRY,
 	FIRE_ENTRY,
 	MapAnchorsIO.ENTRY,
 	TERRAIN_ENTRY,
@@ -165,6 +169,7 @@ const ENTRY_CAPS := {
 	MapStructureIO.ENTRY: 1024 * 1024,
 	MapSettlementIO.ENTRY: 1024 * 1024,
 	ROOMS_ENTRY: 1024 * 1024,
+	LIGHTS_ENTRY: 256 * 1024,
 	FIRE_ENTRY: 4 * 1024 * 1024,
 	MapAnchorsIO.ENTRY: 16 * 1024 * 1024,
 	TERRAIN_ENTRY: MapDocument.MAX_TERRA_SECTION_BYTES,
@@ -449,6 +454,7 @@ static func capture_problem(doc: MapDocument) -> String:
 		MapStructureIO.problem(doc),
 		MapSettlementIO.problem(doc),
 		"" if doc.rooms == null else rooms_io().problem(doc),
+		"" if doc.lights.is_empty() else lights_io().problem(doc),
 	]:
 		if problem != "":
 			return problem
@@ -628,6 +634,8 @@ static func _parse_document(entries: Dictionary, warn_log: _WarningLog) -> MapDo
 	MapSettlementIO.parse(blobs, doc, warn_log)
 	if blobs.has(ROOMS_ENTRY):
 		rooms_io().parse(blobs, doc, warn_log)
+	if blobs.has(LIGHTS_ENTRY):
+		lights_io().parse(blobs, doc, warn_log)
 	if blobs.has(FIRE_ENTRY):
 		var fire := _parse_mask(blobs[FIRE_ENTRY], doc, Image.FORMAT_L8, FIRE_ENTRY, warn_log)
 		doc.fire_mask = fire if has_fire(fire) else PackedByteArray()
@@ -811,6 +819,11 @@ static func terrain_io() -> Variant:
 ## MapRoomIO, loaded by path so the start-up script graph does not name the rooms code.
 static func rooms_io() -> Variant:
 	return load("res://utils/map/map_room_io.gd")
+
+
+## MapLightIO, loaded by path as rooms_io() is: only a map with lights needs it.
+static func lights_io() -> Variant:
+	return load("res://utils/map/map_light_io.gd")
 
 
 ## True when the row at `start` is finite, within MAX_ROW_COMPONENT, and has a rotation

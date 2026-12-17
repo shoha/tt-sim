@@ -56,8 +56,8 @@ func test_the_rail_holds_seven_tools_and_the_actions_are_in_the_pill() -> void:
 	for item in ToolRegistry.rail_items(ToolDescriptor.AUTHORING):
 		ids.append(item["id"])
 		assert_true(panel._rail.has_item(item["id"]), "%s is on the rail" % item["id"])
-	assert_eq(ids.size(), 7)
-	assert_eq(panel._rail.get_child_count() - _gaps(panel._rail).size(), 7, "nothing else on it")
+	assert_eq(ids.size(), 8)
+	assert_eq(panel._rail.get_child_count() - _gaps(panel._rail).size(), 8, "nothing else on it")
 	assert_null(panel._footer_rail, "no footer column")
 	for action: Dictionary in AuthoringChrome.ACTION_ITEMS:
 		assert_not_null(panel.actions().button(action["id"]), "%s is in the pill" % action["id"])
