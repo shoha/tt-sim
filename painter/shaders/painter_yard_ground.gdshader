@@ -30,6 +30,8 @@ uniform vec3 ramps[24];
 uniform float snow = 0.0;
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
+// How much of the key's light the ground shows (PainterScene.key_lit()): shade through the blue hour.
+uniform float key_lit = 1.0;
 uniform float cast_amount = 0.94;
 // The wash's opacity inside its edge.
 uniform float wash = 0.75;
@@ -92,6 +94,7 @@ void light() {
 		float x = dot(normalize(NORMAL), LIGHT) + (f_wob - 0.5) * 0.12;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - 0.01, tone_lo + 0.01, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - 0.01, tone_hi + 0.01, x));
+		col = mix(f_shd, col, key_lit);
 		col = mix(col, f_shd, cast * cast_amount);
 		// The contact pool and seam, as the ground's (painter_ground's light()): the pool a step
 		// below the shade and only in it, the seam the lit tone darkened in the sun and that step in

@@ -251,12 +251,20 @@ func test_a_slate_roofs_lit_variants_stay_one_family() -> void:
 			var a := PainterSheet.lch_of_color(_srgb(ramp[2]))
 			var b := PainterSheet.lch_of_color(_srgb(ramp[5]))
 			var mid := PainterSheet.lch_of_color(_srgb(ramp[1]))
-			# Apart in OKLab's color plane: a turned hue sent them 0.075 apart (teal and pink).
+			# Apart in OKLab's color plane: a turned hue sent them 0.075 apart (teal and pink). A
+			# saturated slate (Ember's plum, C0.13) splits further in the plane for the same small
+			# hue step, so a slate of more than C0.07 is held by its hue gap instead: one family is
+			# within 35 degrees.
 			var apart := (
 				Vector2(a.y * cos(deg_to_rad(a.z)), a.y * sin(deg_to_rad(a.z)))
 				. distance_to(Vector2(b.y * cos(deg_to_rad(b.z)), b.y * sin(deg_to_rad(b.z))))
 			)
-			assert_lt(apart, 0.035, "%s %d: lit h%.0f and h%.0f" % [mood, elevation, a.z, b.z])
+			var gap := absf(fposmod(a.z - b.z + 180.0, 360.0) - 180.0)
+			var why := "%s %d: lit h%.0f and h%.0f" % [mood, elevation, a.z, b.z]
+			if minf(a.y, b.y) > 0.07:
+				assert_lt(gap, 35.0, why)
+			else:
+				assert_lt(apart, 0.035, why)
 			assert_gt(a.x, mid.x, "%s %d: lit is lighter than the mid" % [mood, elevation])
 
 

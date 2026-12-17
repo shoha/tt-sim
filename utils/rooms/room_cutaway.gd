@@ -15,9 +15,16 @@ extends RefCounted
 ## every side stands whole. The floor is read from a raster of the floor's outlines
 ## (RoomPlan.derive()'s "holes") at MASK_M, made once per plan.
 ##
-## Consecutive sides in one state are drawn as one piece (pieces()), so a room's far corner is one
-## mesh with its corner whole; a piece carries the openings whose middle falls in it, moved to its
-## own measure.
+## RoomView draws the answer per fragment from one whole and one stub mesh per run (the wall
+## shaders' side lookup), so a cut side never splits its run's mesh; the part of a cut side above
+## the stub draws as a ghost.
+##
+## Where a whole side meets a cut one, the whole side owns the first CORNER_M of the cut side, so
+## it keeps its corner and ends in a closed column. share_at() is that rule at a point and
+## whole_spans() the same rule as segments; the wall shaders' side_state (room_wall.gdshaderinc)
+## is its copy on the GPU, reading CORNER_M from RoomView, and LightFloor aims against
+## whole_spans(), so what is drawn
+## and what the hand aims at come from one rule.
 
 ## The raster's cell (meters).
 const MASK_M := 0.25
@@ -30,6 +37,10 @@ const PAST_FACE_M := 0.45
 ## Meters between the reads along a side and along the hidden strip.
 const ALONG_M := 0.5
 const DEPTH_M := 0.3
+## How far along a cut side the whole side beside it reaches (meters): past the wall's half
+## thickness (0.3 m) and the quoin's lip, so the whole wall ends in a closed column, not at its
+## corner's diagonal.
+const CORNER_M := 0.55
 
 var _origin := Vector2.ZERO
 var _w := 0
@@ -104,6 +115,62 @@ func whole_sides(run: Dictionary, view: Vector3, height: float) -> PackedByteArr
 	return out
 
 
+## How much the wall of run `run` stands at map point `p` (1 whole, 0 cut), given each side's
+## share standing `shares` (whole_sides, or RoomView's fades): the nearest side's share, or, within
+## CORNER_M
+## of its corner, its neighbour's when that stands more. The wall shaders' side_state on the GPU.
+static func share_at(run: Dictionary, shares: PackedFloat32Array, p: Vector2) -> float:
+	var pts: PackedVector2Array = run["points"]
+	var closed: bool = run["closed"]
+	var n := shares.size()
+	if n == 0:
+		return 1.0
+	var best := INF
+	var bi := 0
+	var bt := 0.0
+	var blen := 1.0
+	for i in n:
+		var a := pts[i]
+		var ab := pts[(i + 1) % pts.size()] - a
+		var length := maxf(ab.length(), 1.0e-4)
+		var t := (p - a).dot(ab) / length
+		var d := p.distance_to(a + ab * clampf(t / length, 0.0, 1.0))
+		if d < best:
+			best = d
+			bi = i
+			bt = t
+			blen = length
+	var st := shares[bi]
+	if bt < CORNER_M and (closed or bi > 0):
+		st = maxf(st, shares[(bi + n - 1) % n])
+	if blen - bt < CORNER_M and (closed or bi < n - 1):
+		st = maxf(st, shares[(bi + 1) % n])
+	return st
+
+
+## The wall of run `run` standing whole for the sides `whole` (whole_sides), as map XZ segments
+## [a, b]: each whole side, and the first CORNER_M of a cut side from its corner with a whole one
+## (share_at's rule).
+static func whole_spans(run: Dictionary, whole: PackedByteArray) -> Array[PackedVector2Array]:
+	var pts: PackedVector2Array = run["points"]
+	var closed: bool = run["closed"]
+	var n := whole.size()
+	var out: Array[PackedVector2Array] = []
+	for i in n:
+		var a := pts[i]
+		var b := pts[(i + 1) % pts.size()]
+		if whole[i] == 1:
+			out.append(PackedVector2Array([a, b]))
+			continue
+		var reach := minf(CORNER_M, a.distance_to(b))
+		var dir := (b - a).normalized()
+		if (closed or i > 0) and whole[(i + n - 1) % n] == 1:
+			out.append(PackedVector2Array([a, a + dir * reach]))
+		if (closed or i < n - 1) and whole[(i + 1) % n] == 1:
+			out.append(PackedVector2Array([b - dir * reach, b]))
+	return out
+
+
 ## True when the side from `a` to `b`, `height` meters tall, hides floor from view `view`.
 func _hides_floor(a: Vector2, b: Vector2, view: Vector3, height: float) -> bool:
 	var reach := height * view.z
@@ -128,63 +195,3 @@ func _hides_floor(a: Vector2, b: Vector2, view: Vector3, height: float) -> bool:
 	return false
 
 
-## Wall run `run` cut into pieces of consecutive sides sharing a label (`labels[i]` for side i),
-## as [{"run": a run dictionary with its own points, openings and key, "label"}]. A run whose
-## sides share one label comes back as itself. An opening goes to the piece its middle falls in.
-static func pieces(run: Dictionary, labels: PackedInt32Array) -> Array[Dictionary]:
-	var pts: PackedVector2Array = run["points"]
-	var closed: bool = run["closed"]
-	var count := labels.size()
-	var out: Array[Dictionary] = []
-	if count == 0:
-		return out
-	var same := true
-	for l in labels:
-		same = same and l == labels[0]
-	if same:
-		out.append({"run": run, "label": labels[0]})
-		return out
-	var starts := PackedFloat32Array([0.0])
-	for i in count:
-		starts.append(starts[i] + pts[i].distance_to(pts[(i + 1) % pts.size()]))
-	var total := starts[count]
-	# A closed run is walked from a side whose label differs from the one before it, once round.
-	var first := 0
-	if closed:
-		while labels[first] == labels[(first - 1 + count) % count]:
-			first += 1
-	var i := 0
-	while i < count:
-		var k := (first + i) % count
-		var j := i
-		while j + 1 < count and labels[(first + j + 1) % count] == labels[k]:
-			j += 1
-		var s0 := starts[k]
-		var s1 := s0
-		for m in range(i, j + 1):
-			var side := (first + m) % count
-			s1 += starts[side + 1] - starts[side]
-		out.append({"run": _piece(run, s0, s1, total), "label": labels[k]})
-		i = j + 1
-	return out
-
-
-## The part of run `run` between `s0` and `s1` meters along it (s1 may pass `total` on a closed
-## run), with the openings whose middle falls in it.
-static func _piece(run: Dictionary, s0: float, s1: float, total: float) -> Dictionary:
-	var pts: PackedVector2Array = run["points"]
-	var closed: bool = run["closed"]
-	var piece := run.duplicate()
-	piece["points"] = RoomLook.slice(pts, closed, s0, s1)
-	piece["closed"] = false
-	var openings: Array = []
-	for o: Dictionary in run["openings"]:
-		for shift: float in [0.0, total] if closed else [0.0]:
-			var at := float(o["at"]) + shift
-			if at >= s0 and at < s1:
-				var moved := o.duplicate()
-				moved["at"] = at - s0
-				openings.append(moved)
-	piece["openings"] = openings
-	piece["key"] = RoomPlan.run_key(piece)
-	return piece

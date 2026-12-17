@@ -70,6 +70,9 @@ instance uniform float scour = 1.0;
 // The N.L where the shade, middle and lit steps meet (sheet tone-lo, tone-hi).
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
+// How much of the key's light the faces show (PainterScene.key_lit()): through the blue hour every
+// face fades to its shade color, as the ground does, so the key's change of side never shows.
+uniform float key_lit = 1.0;
 // How far a cast shadow steps a face into its shade color.
 uniform float cast_amount = 0.94;
 // The patches: 1/m of the noise that picks the variant, and how much of it shows.
@@ -378,6 +381,7 @@ void light() {
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * f_soft.y;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_soft.x, tone_lo + f_soft.x, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
+		col = mix(f_shd, col, key_lit);
 		vec3 open = col;
 		col = mix(col, f_shd, cast * cast_amount);
 		// Under the pools the key's steps give the room's paint its value and the courses its steps

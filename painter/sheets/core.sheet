@@ -237,8 +237,9 @@
      on the far side of the sky while the sun is down (a sun under the horizon lights no ground);
      PainterScene turns it from one to the other across the horizon. Each mood's night key is
      tuned for a moonlit board: a small lit lift, a deep shade, a moon strong enough to light a
-     token's top. */
-  key-min: 9;  moon-el: 35;
+     token's top. key-max caps the key's height while the sun is up: at 90 it follows the sun to the
+     top of the sky; a realm whose sun keeps to the lower sky sets less. */
+  key-min: 9;  key-max: 90;  moon-el: 35;
 
   /* An enclosed mood (a dungeon, a tavern, a cave) sets enclosed: 1: no sun and no clock, one
      high keyframe held at every hour, and a dim fixed key from key-el degrees up at azimuth key-az,
@@ -963,13 +964,13 @@
 }
 
 @mood otherworld {
-  /* The Otherworld family: open-sky realms that are not this world, each a tint. A realm holds its
-     own unchanging light (held: one keyframe at every hour, the key fixed at key-el and key-az, no
-     moon) and repaints everything under its sky: the sky and horizon, the water, the trees, the
-     grass, the roofs, walls, paths and rock. The family states only what the realms share; each
-     tint sets its whole palette and its light. */
+  /* The Otherworld family: open-sky realms that are not this world, each a tint. A realm follows
+     the clock as summer does, through its own day (high sun, low sun, dusk, blue hour, a moonlit
+     night), and repaints everything under its sky at every hour: the sky and horizon, the water,
+     the trees, the grass, the roofs, walls, paths and rock. The family states what the realms share
+     and the keyframes' elevations; each tint's :world is its palette at its signature hour and its
+     @key blocks repaint the other hours. */
   :world {
-    held: 1;  key-min: 0;  moon-el: 0;  cast-shadow: 1;
     mist-amount: 0;  dusk-mist-amount: 0;
     /* A thin realm air. The hell and ethereal presets' fog (0.02 and 0.01) is tuned for Classic's
        dark frame: under the painted light it laid a flat sheet of haze over the whole board. */
@@ -978,16 +979,29 @@
        haze, and the realm's sky is its own gradient from the horizon to the zenith. */
     fog-sky: 0.12;
   }
-  @key high 40 {
+  /* High at 58 degrees (13:00 under DefaultSun), low at 16 (17:00), the rest as summer's: dusk held
+     to 1.25 (19:30), the blue hour at the horizon (20:00), the night at -8. */
+  @key high 58 {
+  }
+  @key low 16 {
+  }
+  @key dusk 1.25 {
+  }
+  @key blue 0 {
+  }
+  @key night -8 {
   }
 
-  /* Ember (the hell preset): the most saturated mood in the game, red against violet. A low,
-     raking vermilion key; crimson and vermilion lit faces over a saturated violet-black shade, an
-     ash-gold haze, a river of molten gold and fire, gold sparks in the air. Dark as a painting is
-     dark: the shade keeps its chroma and the lit steps lift enough that forms and tokens read. */
+  /* Ember (the hell preset): the most saturated mood in the game, red against violet. Its sun
+     never leaves the lower sky: the key stands at most 24 degrees up (key-max), so it rakes long
+     violet shadows at every hour and swings round the board with the clock while the tones follow
+     the true sun. The :world below is the low sun (17:00), the realm's signature hour: a vermilion
+     key; crimson and vermilion lit faces over a saturated violet-black shade, an ash-gold haze, a
+     river of molten gold and fire, gold sparks in the air. Dark as a painting is dark: the shade
+     keeps its chroma and the lit steps lift enough that forms and tokens read. */
   @tint ember {
     :world {
-      key-el: 16;  key-az: 245;
+      key-max: 24;
       sun: oklch(0.80 0.170 42);  sun-energy: 1.35;
       sky: oklch(0.20 0.110 308);  horizon: oklch(0.52 0.200 28);
       ambient: oklch(0.48 0.160 312);  ambient-energy: 0.62;
@@ -1003,8 +1017,10 @@
          turns its role's hue by the paint's own distance from the summer tone (a teal paint on
          the turf role by about 60 degrees), and a role at the edge of the palette lands in olive.
          The village's green paint (L0.70 C0.11 h123) turns turf about 12 degrees down and
-         lighter: turf at L0.56 h2 painted it hot pink (L0.62 C0.197 h1), at L0.44 h22 crimson. */
-      roof-clay: oklch(0.52 0.190 30);  roof-slate: oklch(0.36 0.080 302);
+         lighter: turf at L0.56 h2 painted it hot pink (L0.62 C0.197 h1), at L0.44 h22 crimson.
+         The slate is a saturated plum (its two lit variants h334 and h357, plum and crimson): at
+         C0.08 its lit faces fell to C0.064, a gray-mauve beside the vermilion roofs. */
+      roof-clay: oklch(0.52 0.190 30);  roof-slate: oklch(0.38 0.130 335);
       roof-shingle: oklch(0.62 0.150 58);  roof-turf: oklch(0.44 0.180 22);
       roof-thatch: oklch(0.66 0.140 70);
       plaster: oklch(0.72 0.090 52);  wall-stone: oklch(0.46 0.070 325);
@@ -1042,17 +1058,97 @@
       flame-core: oklch(0.98 0.060 98);  flame-core-tint: 1;
       /* A roof's paint turns its role's hue by only a share of its distance from the summer tone:
          the village's green and teal paints, about 80 degrees apart, both stay in the realm (at the
-         full turn the teal roofs drew olive-khaki, at 0.5 olive-brown, at 0.15 a deep plum). */
+         full turn the teal roofs draw olive-khaki, at 0.5 olive-brown, at 0.15 a muted
+         plum-brown). A plum slate role (L0.38 C0.13 h335) splits a slate roof's two lit variants
+         into two hues (h334 and h357), so the slate stays a violet at C0.08. */
       paint-turn: 0.15;
+    }
+    /* The high sun (13:00): hell's noon. The key still rakes from 24 degrees, but the light is a
+       hotter, paler ash-gold, the zenith a smoky crimson over an orange horizon, the ground a
+       lighter ochre-orange and the shade a lighter violet: the brightest hour, never a day sky. */
+    @key high {
+      sun: oklch(0.88 0.140 66);  sun-energy: 1.3;
+      sky: oklch(0.32 0.140 345);  horizon: oklch(0.68 0.180 52);
+      ambient: oklch(0.56 0.140 320);  ambient-energy: 0.66;
+      haze: oklch(0.68 0.130 66);
+      ground: oklch(0.48 0.135 42);  grass: oklch(0.48 0.150 34);  floor: oklch(0.40 0.115 28);
+      /* The crowns' lit faces stay vermilion (a small pull toward the ash-gold light: at the full
+         pull they read pale peach, an autumn wood). */
+      leaf: oklch(0.55 0.220 28);  path: oklch(0.70 0.110 72);  crown-lit-pull: 0.15;
+      crown-lit-lift: 0.12;
+      lit-hue: 62;  lit-pull: 0.55;  lit-lift: 0.16;  shade-depth: 0.58;
+      ground-lit-lift: 0.14;  grass-lit-lift: 0.14;
+      valley-air: oklch(0.70 0.140 62);  valley-air-amount: 0.08;  mote-amount: 0.7;
+    }
+    /* Dusk (19:30): the sun sinks into a crimson horizon under a violet-black zenith; the light a
+       deep vermilion, the ground a darker red, the sparks at their thickest. */
+    @key dusk {
+      sun: oklch(0.72 0.190 32);  sun-energy: 1.3;
+      sky: oklch(0.17 0.100 302);  horizon: oklch(0.48 0.210 24);
+      ambient: oklch(0.42 0.160 310);
+      haze: oklch(0.50 0.140 40);
+      ground: oklch(0.38 0.130 26);  grass: oklch(0.38 0.145 18);  floor: oklch(0.30 0.105 16);
+      lit-hue: 32;  lit-lift: 0.12;
+      valley-air: oklch(0.54 0.170 34);  valley-air-amount: 0.16;
+      /* The roofs and crowns start down toward the night's dark crimson-violet, so the half hour
+         from dusk to the blue hour does not carry the whole fall from the day's tones. */
+      roof-clay: oklch(0.46 0.180 12);  roof-shingle: oklch(0.46 0.150 8);
+      roof-turf: oklch(0.40 0.150 355);  roof-thatch: oklch(0.50 0.140 30);
+      leaf: oklch(0.46 0.180 24);
+    }
+    /* The ember hour (20:00): the sun gone, the board in its violet shade before the moon, a red
+       afterglow along the horizon. It starts from the night key. */
+    @key blue {
+      sun: oklch(0.66 0.170 28);
+      sky: oklch(0.15 0.090 304);  horizon: oklch(0.42 0.190 24);
+      haze: oklch(0.36 0.130 30);
+      shade-hue: 300;  shade-depth: 0.55;
+      ground: oklch(0.24 0.140 30);  grass: oklch(0.23 0.140 26);
+      roof-clay: oklch(0.36 0.140 5);  roof-shingle: oklch(0.39 0.125 22);
+      roof-turf: oklch(0.32 0.125 0);  roof-thatch: oklch(0.42 0.115 42);
+      leaf: oklch(0.40 0.165 23);
+    }
+    /* Night: no cool moonlight; the light is the ground's own. A dim crimson ember-moon on the far
+       side of the sky lights little (a low lit pull and lift, a dark glow in the sky), a violet-black
+       zenith over a smouldering red band at the horizon, and the earth glowing from below: a deep
+       red-orange ground whose ember swathes are its brightest marks after the molten river (the
+       :world's water at its full heat), with a red glow pooled in its hollows and no far air (the
+       far air's fixed light lightness read as a dusty rose dusk over the far ground). The roofs go
+       dark: deep crimson-violet planes that catch only a little ember light on their lit side. The
+       darkest hour, but warm and saturated: never a cold, gray or black one. */
+    @key night {
+      sun: oklch(0.50 0.170 30);  sun-energy: 0.75;
+      sky: oklch(0.10 0.055 305);  horizon: oklch(0.30 0.170 30);
+      ambient: oklch(0.28 0.120 318);  ambient-energy: 0.45;
+      haze: oklch(0.26 0.120 22);
+      /* Under the moon the lit ground shows, where the ember hour showed its shade: a darker
+         ground and a thinner red air keep the night the darkest hour. */
+      ground: oklch(0.19 0.130 30);  grass: oklch(0.18 0.130 26);  floor: oklch(0.17 0.100 24);
+      building-lit: 0.3;
+      leaf: oklch(0.34 0.150 22);  needle: oklch(0.24 0.090 345);
+      stone: oklch(0.27 0.065 316);  path: oklch(0.54 0.150 50);  shore: oklch(0.46 0.140 42);
+      drift: oklch(0.46 0.150 45);  litter: oklch(0.26 0.090 28);
+      roof-clay: oklch(0.27 0.110 352);  roof-slate: oklch(0.25 0.100 330);
+      roof-shingle: oklch(0.29 0.110 8);  roof-turf: oklch(0.25 0.100 350);
+      roof-thatch: oklch(0.32 0.100 30);
+      plaster: oklch(0.40 0.080 40);  wall-stone: oklch(0.28 0.060 322);
+      wall-log: oklch(0.24 0.065 30);  wall-boards: oklch(0.26 0.065 36);  timber: oklch(0.18 0.045 40);
+      lit-hue: 36;  lit-pull: 0.3;  lit-lift: 0.03;
+      ground-lit-pull: 0.3;  ground-lit-lift: 0.02;  grass-lit-pull: 0.3;  grass-lit-lift: 0.02;
+      crown-lit-lift: 0.06;  crown-lit-pull: 0.4;
+      gold-share: 0.3;  gold-lift: 0.2;  gold-turn: 18;  gold-chroma: 1.2;
+      valley-air: oklch(0.40 0.180 30);  valley-air-amount: 0.14;  far-air-amount: 0;
     }
   }
 
-  /* Fey (the ethereal preset): the only high-key, low-contrast mood. A pale rose-gold key from
-     high up, lavender shade that is barely darker than the light, mint greens, rose-lilac crowns,
-     a mint and lavender river under a soft mist, pale glowing motes. Dreamlike, never dark. */
+  /* Fey (the ethereal preset): the only high-key, low-contrast mood. Its sun climbs as summer's
+     does. The :world below is the high sun (13:00), the realm's signature hour: a pale rose-gold
+     key, lavender shade that is barely darker than the light, mint greens, rose-lilac crowns, a
+     mint and lavender river under a soft mist, pale glowing motes. Dreamlike, never dark: its
+     night is a luminous moonlit lilac, not a dark one. */
   @tint fey {
     :world {
-      key-el: 58;  key-az: 200;  cast-shadow: 0.45;
+      cast-shadow: 0.45;
       sun: oklch(0.95 0.055 62);  sun-energy: 0.9;
       sky: oklch(0.84 0.075 305);  horizon: oklch(0.93 0.055 20);
       ambient: oklch(0.84 0.090 300);  ambient-energy: 0.72;
@@ -1077,8 +1173,10 @@
       wall-log: oklch(0.74 0.060 40);  wall-boards: oklch(0.78 0.050 50);  timber: oklch(0.60 0.060 42);
       shade-hue: 295;  shade-pull: 0.8;  shade-depth: 0.84;  shade-keep: 1;
       lit-hue: 55;  lit-pull: 0.3;  lit-lift: 0.06;
-      ground-shade-pull: 0.8;  ground-shade-depth: 0.86;  ground-lit-pull: 0.25;  ground-lit-lift: 0.04;
-      grass-lit-pull: 0.25;  grass-lit-lift: 0.04;
+      /* The meadow's lit step takes little of the rose-gold light, so it stays mint whichever way
+         the clock's sun stands (at 0.25, with the key on the camera's side, it read yellow-green). */
+      ground-shade-pull: 0.8;  ground-shade-depth: 0.86;  ground-lit-pull: 0.1;  ground-lit-lift: 0.04;
+      grass-lit-pull: 0.1;  grass-lit-lift: 0.04;
       crown-shade-hue: 292;  crown-shade-pull: 0.6;  crown-shade-keep: 0.9;  crown-lit-pull: 0.2;
       crown-lit-lift: 0.04;  crown-shade-lift: 0.08;  tree-cast: 0.3;
       /* A luminous river: mint shallows into a lilac deep, mint highlight strokes and glints. */
@@ -1092,6 +1190,99 @@
       mote: oklch(0.98 0.090 120);  mote-amount: 0.4;  mote-size: 3.2;
       /* A soft lilac smoke with a rose-lavender shade: a pastel plume, never a gray one. */
       smoke: oklch(0.94 0.045 330);  smoke-shade: oklch(0.78 0.080 300);  smoke-tint: 1;
+    }
+    /* The low sun (17:00): the rose-gold hour. A warm rose key, a rose sky over a rose horizon,
+       firmer, longer shadows; the mint keeps its hue and its lit step takes only a little of the
+       rose, and the crowns' lit faces glow rose. The motes thicken. The valley air is nearly off:
+       the air pass adds its color to the ground's in OKLab, and a rose air (h10) added to the mint
+       meadow (h162) lands between them, on yellow-ochre (a far meadow pixel measured h82 with the
+       air at 0.14 and h139 with the pass off; the key and ambient light changed no pixel, since
+       the painted surfaces draw their palette). A gold air or lit pull does the same (chartreuse). */
+    @key low {
+      cast-shadow: 0.6;
+      sun: oklch(0.88 0.100 22);  sun-energy: 1.0;
+      sky: oklch(0.78 0.095 345);  horizon: oklch(0.88 0.085 8);
+      ambient: oklch(0.80 0.100 318);
+      haze: oklch(0.84 0.095 355);  far-air-amount: 0.05;
+      ground: oklch(0.77 0.125 162);  grass: oklch(0.75 0.135 158);
+      lit-hue: 10;  lit-pull: 0.45;  ground-lit-pull: 0.12;  grass-lit-pull: 0.12;  crown-lit-pull: 0.45;
+      crown-lit-lift: 0.07;
+      valley-air: oklch(0.84 0.100 10);  valley-air-amount: 0.03;
+      mote: oklch(0.96 0.080 30);  mote-amount: 0.6;  mist-amount: 0.3;
+    }
+    /* Dusk (19:30): a rose twilight. The key a rose-coral, the sky lilac over a coral horizon, the
+       mint ground lit toward a rose-lilac (lit-hue 320: its lit step turns through lilac, never
+       through a yellow-green, and stays under 180 degrees from the ground's hue, where the turn
+       would flip sides in one step), the mist rising and the glows at their most. */
+    @key dusk {
+      sun: oklch(0.86 0.110 18);  sun-energy: 0.9;
+      sky: oklch(0.70 0.100 300);  horizon: oklch(0.84 0.110 12);
+      ambient: oklch(0.76 0.110 302);
+      haze: oklch(0.78 0.100 330);
+      ground: oklch(0.73 0.120 172);  grass: oklch(0.72 0.130 166);
+      lit-hue: 320;  lit-pull: 0.45;  ground-lit-pull: 0.15;  grass-lit-pull: 0.15;
+      /* The meadow keeps its mint in the shade (a light pull toward the lilac shade hue): through
+         the blue hour the whole board shows its shade tone, and at the full pull it read as a
+         periwinkle lake. */
+      ground-shade-pull: 0.3;
+      /* A rose-lilac air over the mint nearly cancels it to a gray teal: a thin one. */
+      valley-air: oklch(0.82 0.100 345);  valley-air-amount: 0.05;
+      mote-amount: 0.8;  mist-amount: 0.45;  dusk-mist-amount: 0.4;
+    }
+    /* The blue hour (20:00): a lilac hush before the moon, a rose afterglow at the horizon. It
+       starts from the night key. */
+    @key blue {
+      sun: oklch(0.86 0.080 320);
+      sky: oklch(0.60 0.110 298);  horizon: oklch(0.76 0.110 356);
+      haze: oklch(0.66 0.100 314);
+      /* The whole board shows its shade tone here, so the meadow's shade is a light, luminous
+         mint that stands above the lilac shade around it (at the night's L0.66 under the full
+         shade depth it read as a deep teal sea). */
+      ground: oklch(0.76 0.100 164);  grass: oklch(0.74 0.105 158);
+      ground-shade-pull: 0.15;  ground-shade-depth: 0.95;
+      /* The day's lilac air, a little thinner than the night's. The valley air shows its hue at
+         nearly one strength whatever its amount (PainterAir mode 4), so the hue's path through the
+         clock is what the meadow shows: from the night's mint-silver (h168) straight to the dusk's
+         rose-lilac (h345) the hue swept through a blue in the twenty minutes of sunrise (the near
+         meadow went h174 to h217 between 04:00 and 04:20, the largest frame of the day). From here
+         the dusk's air is 20 degrees away, and the turn from the night's mint takes the hours
+         between the night key and this one. */
+      valley-air: oklch(0.88 0.090 325);  valley-air-amount: 0.1;
+    }
+    /* Night: luminous and moonlit, never dark. A mint-silver moon over a lilac-indigo sky, a
+       moonlit meadow of a cooler, deeper mint (the blue lives in the shade and the sky, never in the
+       meadow: a periwinkle meadow read as a lake) and lilac crowns a step down from the day, a
+       glowing mint river and the motes at their fullest: the only night in the game you could read
+       a book by. */
+    @key night {
+      sun: oklch(0.92 0.060 182);  sun-energy: 0.95;
+      sky: oklch(0.42 0.110 290);  horizon: oklch(0.58 0.110 318);
+      ambient: oklch(0.66 0.110 286);  ambient-energy: 0.62;
+      haze: oklch(0.56 0.100 296);
+      ground: oklch(0.70 0.110 164);  grass: oklch(0.68 0.115 158);  floor: oklch(0.62 0.100 170);
+      ground-shade-pull: 0.3;
+      leaf: oklch(0.62 0.110 306);  needle: oklch(0.50 0.090 286);  bark: oklch(0.50 0.050 40);
+      stone: oklch(0.64 0.050 280);  path: oklch(0.72 0.060 300);  shore: oklch(0.74 0.060 292);
+      drift: oklch(0.70 0.070 300);  litter: oklch(0.58 0.070 320);
+      /* The roofs keep their day hues a step down and pastel, and a paint turns them by a fifth of
+         its distance only: at the full turn, measured from the summer night's dark roofs, the
+         pastel roofs drew lime, orange and hot pink, and at a third with these roles at C0.085 the
+         blue hour still drew a hot pink and a fluorescent mint roof. */
+      roof-clay: oklch(0.62 0.065 15);  roof-slate: oklch(0.55 0.060 285);
+      roof-shingle: oklch(0.60 0.055 330);  roof-turf: oklch(0.64 0.060 168);
+      roof-thatch: oklch(0.72 0.050 78);  paint-turn: 0.2;
+      plaster: oklch(0.78 0.050 292);  wall-stone: oklch(0.68 0.040 286);
+      wall-log: oklch(0.54 0.050 318);  wall-boards: oklch(0.58 0.045 318);  timber: oklch(0.44 0.050 300);
+      lit-hue: 185;  lit-pull: 0.35;  lit-lift: 0.08;  shade-hue: 280;  shade-depth: 0.8;
+      ground-lit-pull: 0.3;  grass-lit-pull: 0.3;
+      water-shallow: oklch(0.80 0.120 175);  water-mid: oklch(0.72 0.110 220);
+      water-deep: oklch(0.62 0.140 295);  water-lit: oklch(0.88 0.100 175);
+      water-shade: oklch(0.56 0.120 290);  water-glint: oklch(0.96 0.060 175);
+      /* The air is the moonlight on the meadow: a mint-silver glaze that lifts the mint toward
+         its own hue (the air pass adds its color to the ground's in OKLab, and a violet air at
+         h300 over the mint h164 summed to a teal, the meadow read as water). */
+      valley-air: oklch(0.88 0.080 168);  valley-air-amount: 0.14;
+      mote-amount: 1;  mote-size: 3.6;  mist-amount: 0.4;
     }
   }
 }

@@ -79,6 +79,9 @@ func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> vo
 	assert_almost_eq(raised.y, sun.y, 1e-5, "same azimuth")
 	var high := Vector3(deg_to_rad(-48.0), 1.0, 0.0)
 	assert_eq(PainterScene.key_rotation(high, 48.0, 9.0, 35.0), high, "a high sun stays")
+	var capped := PainterScene.key_rotation(high, 48.0, 9.0, 35.0, 24.0)
+	assert_almost_eq(capped.x, deg_to_rad(-24.0), 1e-5, "held down to key-max")
+	assert_almost_eq(capped.y, high.y, 1e-5, "on the sun's azimuth")
 	var night := Vector3(deg_to_rad(7.5), deg_to_rad(270.0), 0.0)
 	assert_eq(PainterScene.key_rotation(night, -7.5, 9.0, 0.0), night, "no moon: the sun below")
 	var moon := PainterScene.key_rotation(night, -7.5, 9.0, 35.0)
@@ -145,7 +148,7 @@ func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 ## its lit planes (the shade mixed toward the lit tone by the lit amount) and its shade move by no
 ## more than MAX_TONE (OKLab) a step, and after the dusk key (19:30) the meadow never shows a
 ## green (between a gold dusk key and a blue key the hue must not take the short way round the
-## wheel, or 19:30 reads as a green afternoon with teal shadows).
+## wheel, or 19:30 reads as a green afternoon with teal shadows), but in Fey, whose meadow is mint.
 ## MAX_TONE allows the half-hour cross-fade into the blue hour (the whole lit-to-shade contrast,
 ## up to about 0.45, over ten steps of a smoothstep: 0.085 to 0.12 measured) and fails a step of a
 ## third of that contrast or more.
@@ -173,7 +176,10 @@ func test_scrubbing_the_time_moves_the_ground_one_way_with_no_step() -> void:
 					var hue := fposmod(rad_to_deg(atan2(shown.z, shown.y)), 360.0)
 					var chroma := Vector2(shown.y, shown.z).length()
 					var after_dusk := el < PainterScene.SUN_FADE and el > -6.0
-					if mood != "grimdark" and after_dusk and chroma > 0.05:
+					# Grimdark has no meadow green to lose; Fey's meadow is mint at every hour (one of its
+					# three anchor colors), its night blue kept in the shade and the sky.
+					var exempt := mood == "grimdark" or mood == "otherworld.fey"
+					if not exempt and after_dusk and chroma > 0.05:
 						if hue > GREEN.x and hue < GREEN.y and green == "":
 							green = "%s at %.2f deg: hue %.0f chroma %.3f" % [role, el, hue, chroma]
 					if not last.is_empty():

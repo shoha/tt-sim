@@ -32,6 +32,10 @@ global uniform vec4 foliage_sun;
 #define sun_dir (-foliage_sun.xyz)
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
+// How much of the key's light the crowns show (PainterScene.key_lit()): through the blue hour every
+// palette read slides to its shade end (0.1), as the ground does, so the key's change of side never
+// shows on a crown.
+uniform float key_lit = 1.0;
 uniform float calm = 0.0;
 uniform float crown_occ = 1.0;
 uniform float deposit = 0.0;
@@ -213,6 +217,7 @@ float tone3(float ndl, float jit, float soft) {
 }
 
 vec3 palette_at(float tone, float row, float variant) {
+	tone = mix(min(tone, 0.1), tone, key_lit);
 	float rows = row_count * variant_count;
 	float y = (floor(row + 0.5) * variant_count + 0.5 + clamp(variant, 0.0, 1.0) * (variant_count - 1.0)) / rows;
 	return textureLod(palette, vec2(clamp(tone, 0.02, 0.98), y), 0.0).rgb;

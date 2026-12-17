@@ -37,7 +37,8 @@ extends RefCounted
 ## The family states what its members share (its `:world`, its keyframes); each tint is one member,
 ## the mood `<family>.<tint>` (TINT_MARK), and overrides numbers and roles over the whole family:
 ## the tint's `:world` declarations win over the family's `:world` AND its keyframes, and a tint's
-## `@key high { ... }` (no elevation: the family's keyframe sets it) wins over that keyframe. A
+## `@key high { ... }` (no elevation: the family's keyframe sets it) wins over that keyframe; a
+## tint's dusk and blue keys start from its own low and night keys (INHERITS), as a mood's do. A
 ## family with tints is not itself a mood: only its members are, so every reader (RenderStyle, the
 ## scene host, the painters) takes the member's id as it takes any mood's. The lint reads each
 ## member as a whole mood, and also reports a tint not in MOODS, a tint key the family lacks and a
@@ -218,7 +219,9 @@ const DEFAULT_ROLES: Array[String] = [
 ## alpha (water-opacity), the shore ribbon's width in meters (water-foam-width) and how far still
 ## water freezes (ice-over, 0 to 1: winter's).
 ## The painted key light (PainterScene.key_rotation; 0 leaves the level's sun as it is): the
-## lowest elevation in degrees the key stands at while the sun is up (key-min), and the moon's
+## lowest elevation in degrees the key stands at while the sun is up (key-min), the highest
+## (key-max: 90 lets it follow the sun to the top of the sky; a realm whose sun keeps to the lower
+## sky lowers it, so the key rakes all day while the tones still follow the sun), and the moon's
 ## elevation in degrees, the key turned to the far side of the sky while the sun is under the
 ## horizon (moon-el). The fog's density (fog-density: below 0 the level's own stands; PainterScene)
 ## and how much of the sky it covers (fog-sky, 0 to 1: Godot's fog_sky_affect; below 0 the level's
@@ -390,6 +393,7 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"water-foam-width",
 	"ice-over",
 	"key-min",
+	"key-max",
 	"moon-el",
 	"enclosed",
 	"held",
@@ -795,6 +799,9 @@ static func _tinted(
 		for name: String in own:
 			if not known.has(name):
 				errors.append("%s.%s: the tint sets unknown property %s" % [member, key_name, name])
+		# A dusk or blue key starts from the tint's own low or night key, as a mood's does: else
+		# the tint's :world, merged into every key, would hide its parent's repaint.
+		props.merge(tint["keys"].get(str(INHERITS.get(key_name, "")), {}), true)
 		props.merge(own, true)
 		keys[key_name] = {"elevation": family["keys"][key_name]["elevation"], "props": props}
 	for key_name: String in tint["keys"]:
