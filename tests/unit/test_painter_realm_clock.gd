@@ -180,7 +180,7 @@ func test_the_lit_turn_is_continuous_through_the_opposite_hue() -> void:
 ## lit amount fades them to their shade), and the key stands at least key-min up at every minute,
 ## so a crown always shows a lit side and a shade side.
 func test_the_key_swings_and_never_flips() -> void:
-	const MAX_TURN_DEG := 8.0
+	const MAX_TURN_DEG := 12.0
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	for mood: String in ["summer", "otherworld.ember", "otherworld.fey"]:
 		var last := Vector3.INF

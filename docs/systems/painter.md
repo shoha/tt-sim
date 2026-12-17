@@ -283,14 +283,14 @@ worker thread once their data is loaded.
 - **The hand-over from sun to moon.** A mood that aims the key (`moon-el` or `key-min` set:
   `PainterScene.key_lit_in`) lights the board from the sun while it is up and from a moon on the
   far side of the sky while it is down, and swings between them through the blue hour
-  (`PainterScene.key_swing()`: from `SWING_FROM` el 0.5 to `SWING_TO` el -1.0, 19:48 to 20:24
-  and 03:36 to 04:12 under DefaultSun): its azimuth turns half round, continuing the sun's way,
-  while its height goes from `key-min` to `moon-el`, at most 7.8 degrees a clock minute.
+  (`PainterScene.key_swing()`: from `SWING_FROM` el 0.4 to `SWING_TO` el -0.75, 19:50 to 20:18
+  and 03:42 to 04:10 under DefaultSun): its azimuth turns half round, continuing the sun's way,
+  while its height goes from `key-min` to `moon-el`, at most 9.9 degrees a clock minute.
   Structures and manner pieces, yards, props and tree crowns read the key's aim alone, so their
   lit side travels round them through the swing and a crown, roof or prop shows a lit side and a
-  shade side at every minute. The key's cast shadows are gone through the swing, fading out over
-  the 12 minutes before it and in over the 12 after (`PainterScene.key_shadow()`, `SHADOW_FADE`),
-  so no shadow is seen sweeping. The ground
+  shade side at every minute. The key's cast shadows fade with the ground's lit amount
+  (`PainterScene.key_shadow()`) and stay under half opacity through the swing, which the painted
+  cast step draws as no shadow, so no shadow is seen sweeping. The ground
   reads the lit amount `PainterScene.key_lit()` as `key_lit`: it fades from 1 to 0 as the true sun
   sinks to the horizon, holds 0 through the blue hour, and fades back in under the moon, showing
   the shade tone at 0, on the painted ground, plants, grass marks and yard ground (set by

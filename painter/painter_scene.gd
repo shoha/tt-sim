@@ -79,13 +79,16 @@ const MOON_FADE := 1.25
 ## the ground's lit amount, under it the moon's light comes in.
 const KEY_SWITCH := -0.125
 ## The key's swing from the sun's side to the moon's (key_swing()), in degrees of the true sun's
-## elevation: from 19.8 h to 20.4 h under DefaultSun (mirrored at dawn, 3.6 to 4.2 h), so the aim
-## turns at most 7.8 degrees a clock minute (measured in summer, Ember and Fey).
-const SWING_FROM := 0.5
-const SWING_TO := -1.0
-## The key's shadows (key_shadow()) fade out over SHADOW_FADE degrees down to SWING_FROM and in over
-## as many under SWING_TO (12 minutes each under DefaultSun), so none is seen sweeping.
-const SHADOW_FADE := 0.5
+## elevation: from 19.84 h to 20.3 h under DefaultSun (mirrored at dawn, 3.7 to 4.16 h), so the aim
+## turns at most about 10 degrees a clock minute. It lies where key_shadow() holds the shadows under
+## half their opacity, which the painted shaders' cast step (attenuation 0.3 to 0.5) draws as no
+## shadow, so none is seen sweeping: the visible shadows turn by at most a degree with it.
+const SWING_FROM := 0.4
+const SWING_TO := -0.75
+## The lit amount by which the key's shadows are back (key_shadow()). The shadows fade with the
+## ground's lit amount, so the painted cast step drops out where the lit side it darkens is already
+## close to the shade.
+const KEY_SHADOW := 0.4
 ## The key's energy share lost at the hold (what lights the tokens, which follow the energy): they
 ## dim through the change of light, never by more than a few hundredths a frame of a scrub.
 const KEY_DIP := 0.4
@@ -477,7 +480,7 @@ func _aim_key(
 		return
 	var lit := key_lit(elevation)
 	sun.light_energy = energy * (1.0 - KEY_DIP * (1.0 - lit))
-	sun.shadow_opacity = opacity * key_shadow(elevation)
+	sun.shadow_opacity = opacity * key_shadow(lit)
 	var high := smoothstep(0.0, FoliageLight.SUN_HIGH, sin(deg_to_rad(maxf(elevation, 0.0))))
 	key_weight = clampf(energy, 0.0, 1.0) * high
 
@@ -517,14 +520,11 @@ static func key_swing(elevation: float) -> float:
 	return smoothstep(SWING_FROM, SWING_TO, elevation)
 
 
-## The share of the level's shadow opacity the key keeps for a sun [param elevation] degrees up: 1
-## by day and night, 0 through the key's swing (key_swing()), fading over SHADOW_FADE degrees either
-## side of it, so the shadows other surfaces read from the map (water, trees, props) never sweep
-## across the board while the key turns. Pure.
-static func key_shadow(elevation: float) -> float:
-	if elevation >= KEY_SWITCH:
-		return smoothstep(SWING_FROM, SWING_FROM + SHADOW_FADE, elevation)
-	return smoothstep(SWING_TO, SWING_TO - SHADOW_FADE, elevation)
+## The share of the level's shadow opacity the key keeps at a lit amount [param lit] (key_lit()):
+## gone at 0 and full by KEY_SHADOW, so the shadows other surfaces read from the map (water, trees,
+## props) are under half opacity through the key's swing. Pure.
+static func key_shadow(lit: float) -> float:
+	return smoothstep(0.0, KEY_SHADOW, lit)
 
 
 ## How much of the key's light the painted ground, plants and grass marks show (0 to 1) for a sun
