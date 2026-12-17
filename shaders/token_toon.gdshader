@@ -82,6 +82,12 @@ const vec3 POOL_SHADE = vec3(0.42, 0.42, 0.78);
 // room's shade colour it adds regardless of the albedo.
 const float POOL_SHADE_KEEP = 0.6;
 const float POOL_SHADE_OWN = 0.6;
+// Under the pools, how much of the palette's lit step (in the pool's colour) the lit band adds
+// regardless of the albedo, and the middle band 0.7 of it: lit by the albedo alone a teal body
+// under an orange pool stayed teal. And the share of the view rim the token keeps (the rim is the
+// body's own colour, which kept the body teal).
+const float POOL_WARM = 0.6;
+const float POOL_RIM_KEEP = 0.25;
 
 varying vec4 v_color;
 // The fragment's world position, for the light pools.
@@ -121,7 +127,8 @@ void fragment() {
 	}
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
 	float pale = clamp(kneed, 0.0, 1.0);
-	EMISSION = emit * emission_energy + mix(rim_color, col * 1.6, 0.45) * rim * rim_strength * mix(1.0, 0.45, pale);
+	float rim_keep = light_pool_on > 0.0 ? POOL_RIM_KEEP : 1.0;
+	EMISSION = emit * emission_energy + mix(rim_color, col * 1.6, 0.45) * rim * rim_strength * mix(1.0, 0.45, pale) * rim_keep;
 #ifdef MODE_SCISSOR
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
@@ -148,6 +155,11 @@ void light() {
 		// far side sinks to indigo instead of staying teal.
 		float shade_w = 1.0 - smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
 		SPECULAR_LIGHT += lp_lin(light_pool_shade.rgb) * POOL_SHADE_OWN * shade_w;
+		// The lit band (and half the middle) takes the palette's lit step in the pool's colour past
+		// the albedo, so the side toward a source reads warm.
+		float lit_w = smoothstep(band_edges.y - band_soft, band_edges.y + band_soft, t);
+		float mid_w = (1.0 - shade_w) * (1.0 - lit_w);
+		SPECULAR_LIGHT += lp_lin(lp_lit_of(lp.rgb)) * POOL_WARM * (lit_w + 0.7 * mid_w) * step(0.002, lp.a);
 	}
 	float b1 = smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
 	float b2 = smoothstep(band_edges.y - band_soft, band_edges.y + band_soft, t);

@@ -1870,9 +1870,19 @@ if (fieldv && (shade_opt & 4) != 0) {
 	f_lit = x;
 	f_shd = x * p_shade_mul;
 	ALBEDO = vec3(1.0 - emit_k);
-	// Under the light pools (light_pool.gdshaderinc) the foam and the water's own glints take the
-	// room's middle at their value: in the water's palette they drew a hard teal ring at the rim.
-	EMISSION = light_pool_on > 0.0 ? lp_lin(light_pool_mid.rgb) * lp_luma(emit_col) * emit_k * 0.5 : emit_col * emit_k;
+	EMISSION = emit_col * emit_k;
+	if (light_pool_on > 0.0) {
+		// Under the light pools (light_pool.gdshaderinc) water is a dark glass, opaque past its first
+		// centimeters (the wash's own alpha let the floor show through, and the pond read as floor),
+		// edged by a thin soft rim line in the room's middle, lit toward a source. The foam and the
+		// water's own glints take no part: in the water's palette they drew a teal ring.
+		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
+		float rim = smoothstep(LP_WATER_RIM.x, LP_WATER_RIM.y, column) * (1.0 - smoothstep(LP_WATER_RIM.z, LP_WATER_RIM.w, column));
+		rim *= arr_a * fl_show;
+		ALBEDO = vec3(1.0 - rim);
+		EMISSION = lp_lin(lp_mid_of(lp.rgb)) * mix(0.35, 1.0, lp_bands(lp.a).y) * rim;
+		a = max(a, smoothstep(0.0, LP_WATER_RIM.y, column) * arr_a * fl_show);
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
@@ -1948,16 +1958,16 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
 		vec3 wc = mix(f_lit, f_shd, cast);
-		// Under the light pools (light_pool.gdshaderinc) water is still, deep indigo glass (the
-		// room's shade, darker, the same everywhere so nothing smears inside it): on the side toward
-		// a source a sheen steps from the room's middle to a dimmed lit step, with small sparse
-		// glints of the palette's core. The water's own colour, and its cast shadow, take no part.
+		// Under the light pools (light_pool.gdshaderinc) water is still, dark glass: the room's step
+		// at the pool's strength, with the floor's edges, at LP_WATER_VALUE of the floor's value, so
+		// in every band it is a clear step below the floor beside it (deep indigo in shade, a deep
+		// warm tone in a pool), with small crisp glints of the palette's core toward a source. The
+		// water's own colour, and its cast shadow, take no part.
 		if (light_pool_on > 0.0) {
 			vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
-			vec3 b = lp_bands_w(lp.a, 1.5);
-			wc = lp_lin(light_pool_shade.rgb) * 0.55;
-			wc = mix(wc, lp_lin(lp_mid_of(lp.rgb)) * 0.55, b.x * 0.6);
-			wc = mix(wc, lp_lin(lp_lit_of(lp.rgb)) * 0.6, b.y * 0.7);
+			vec3 b = lp_bands(lp.a);
+			wc = mix(lp_lin(light_pool_shade.rgb), lp_lin(lp_mid_of(lp.rgb)), b.x);
+			wc = mix(wc, lp_lin(lp_lit_of(lp.rgb)), b.y) * LP_WATER_VALUE;
 			wc = mix(wc, lp_lin(lp_core_of(lp.rgb)), lp_glints(world_pos.xz, lp.a, TIME));
 		}
 		DIFFUSE_LIGHT += wc;

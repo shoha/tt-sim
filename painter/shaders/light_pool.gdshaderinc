@@ -17,8 +17,11 @@
 // colour (LP_MID_WARM), the lit step the palette's lit tinted by the pool (LP_LIT_TINT), the core
 // the palette's core; a daylight pool (lp_cool: known by its colour) takes its own pale colour for
 // the lit step and a paler one for the core, never the gold. A structure's face (lp_wall) adds its
-// courses' value and softer, climbing steps. One palette for every surface makes the room one place: floor, walls, rocks
-// and plants share its indigo dark and its warm light.
+// courses' value, and reads the pool as an arch up the face (lp_wall_read): its foot meets the
+// floor's band and each band closes toward the top. One palette for every surface makes the room
+// one place: floor, walls, rocks and plants share its indigo dark and its warm light.
+// A pool's wandering outline comes from the field (LightPoolField.warp bends where each texel reads
+// the sources' fall); here a slow wave moves the step edges a little more (lp_edge).
 // The field is read by hand, four texels eased by a smoothstep (lp_blend), so a step's outline is
 // smooth at every zoom however coarse the field's texels are.
 // Form: a side face reads the field LP_FRONT_M in front of itself, and its strength is scaled by
@@ -26,8 +29,9 @@
 // takes the lit step, a face across it the middle, a face away the shade (LP_FACE). An upward face
 // reads the field where it stands.
 // A crown or bush (lp_crown) and a token turn to the source the same way; a rock's plane takes its
-// value from how it faces up (lp_rock). Water is deep indigo glass with a sheen toward the source
-// and small sparse glints of the core (lp_glints).
+// value from how it faces up (lp_rock). Water is opaque dark glass, the room's step at
+// LP_WATER_VALUE of the floor's, edged by a thin rim line, with small sparse glints of the core
+// (lp_glints).
 //
 // Cost: with light_pool_on 0 one uniform branch; with pools, four texel fetches on an upward face,
 // sixteen more on a face that leans (its read ahead and its gradient), and eight sines inside a
@@ -50,16 +54,12 @@ global uniform vec4 light_pool_core;
 // as light falling off, not poster paint; the core starts at 0.8, a fifth of a linear fall's radius,
 // so it shows as a small gold heart at every source.
 const vec3 LP_STEP = vec3(0.16, 0.53, 0.80);
-const vec3 LP_SOFT = vec3(0.03, 0.07, 0.05);
+const vec3 LP_SOFT = vec3(0.03, 0.045, 0.05);
 // How far the wander moves a step's edge (in strength), and its two scales (1/m).
 const float LP_WANDER = 0.09;
 const vec2 LP_WANDER_F = vec2(0.9, 2.7);
-// The core's own finer wander: its scale against the broad one's, and its reach in strength. The
-// same for the middle wander every edge takes, and for the brush wander across a wall's face (its
-// scale in 1/m along the wall and up it).
+// The core's own finer wander: its scale against the broad one's, and its reach in strength.
 const vec2 LP_CORE_WANDER = vec2(3.2, 0.07);
-const vec2 LP_EDGE_WANDER = vec2(2.2, 0.045);
-const vec2 LP_WALL_BRUSH = vec2(2.4, 0.1);
 // How far the middle moves toward the pool-tinted middle, and that tint's per-channel weights
 // (a dusky rose-violet under a warm pool); how far the lit step takes the pool's colour; how far the
 // core moves from the lit step to the palette's core.
@@ -94,7 +94,14 @@ const float LP_WALL_LIFT = 2.0;
 // A structure face's step edges against the floor's, and the bounds of its course value: the key's
 // value is lifted into the value scale's ceiling on a lit face, so the courses multiply the paint
 // after it, not inside it.
-const float LP_WALL_SOFT = 3.5;
+const float LP_WALL_SOFT = 1.5;
+// A wall face's arch (lp_wall_read): how far in front of the face its foot reads the field
+// (meters: past the occluder's soft band, WALL_SOFT_M, so the foot meets the floor band beside
+// it), how far along the wall away from the source its read moves per square meter of height,
+// and how much strength it loses per meter of height. A read that does not change with height
+// draws every band's end as a vertical line; this one closes each band toward the top, as a
+// torch's light on a wall does.
+const vec3 LP_WALL_ARCH = vec3(0.3, 0.7, 0.1);
 const vec2 LP_COURSE = vec2(0.45, 1.25);
 // How far the core's value rises from the surface's toward full: the core is the source's own
 // glow, not paint on the stone.
@@ -102,12 +109,20 @@ const float LP_CORE_GLOW = 0.75;
 // A crown's strength scale on its side away from and toward its source, the source's assumed
 // height (meters; the field holds no height), the range its leaves' value moves the paint over, and
 // its steps' edges against the floor's.
-const vec2 LP_CROWN_TURN = vec2(0.5, 1.35);
+const vec2 LP_CROWN_TURN = vec2(0.65, 1.25);
 const float LP_CROWN_SRC_Y = 1.5;
 const vec2 LP_CROWN_VALUE = vec2(0.65, 1.05);
-const float LP_CROWN_SOFT = 2.0;
+const float LP_CROWN_SOFT = 2.8;
+// A crown's value under its leaves and on its top: outside every pool a canopy read as one flat
+// blue cut-out; a lighter top over a darker underside gives it a form in the dark.
+const vec2 LP_CROWN_UP = vec2(0.7, 1.3);
 // A rock plane's value (against LP_REF_V) on its sides and on its top.
 const vec2 LP_ROCK_VALUE = vec2(0.8, 1.45);
+// Water's value against the floor's step (painter_water.gdshader): a still pool is a darker mirror
+// than the floor around it in every band. Its rim line's water depths (meters): it rises over the
+// first two and fades out between the last two; the glass is opaque past the second.
+const float LP_WATER_VALUE = 0.45;
+const vec4 LP_WATER_RIM = vec4(0.004, 0.03, 0.06, 0.12);
 
 float lp_luma(vec3 c) {
 	return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -176,12 +191,20 @@ vec4 lp_fetch_smooth(vec2 xz) {
 	return lp_blend(xz, true);
 }
 
+// Strength `s` read at map `xz` with its edge's wander: broad slow waves on every edge, and a finer
+// one near the source only (the broad waves are longer than a core is wide, so alone they leave it
+// a smooth oval). Clamped to 0..1.
+float lp_edge(float s, vec2 xz) {
+	float w = lp_wander(xz);
+	float fine = (lp_wander(xz * LP_CORE_WANDER.x + vec2(17.0, 5.0)) - 0.5) * 2.0 * LP_CORE_WANDER.y;
+	s += (w - 0.5) * 2.0 * LP_WANDER * smoothstep(0.0, 0.1, s) + fine * smoothstep(0.6, 0.78, s);
+	return clamp(s, 0.0, 1.0);
+}
+
 // The pool at a surface at world `wp` with world normal `n`: rgb the pools' colour (sRGB, largest
 // channel 1), a its strength with the edge's wander and, with `turn`, the face's turn to its
-// source. `rise` slants the wander up the face (meters of map per meter of height), so on a wall a
-// step's end leans and wanders instead of standing as a vertical cut. vec4(0) with no pools or
-// outside every pool.
-vec4 lp_read_form(vec3 wp, vec3 n, bool turn, float rise) {
+// source. vec4(0) with no pools or outside every pool.
+vec4 lp_read_form(vec3 wp, vec3 n, bool turn) {
 	if (light_pool_on <= 0.0) {
 		return vec4(0.0);
 	}
@@ -208,35 +231,44 @@ vec4 lp_read_form(vec3 wp, vec3 n, bool turn, float rise) {
 	}
 	vec3 c = own.rgb * own.a * up + ahead.rgb * ahead.a * (1.0 - up);
 	c /= max(max(c.r, max(c.g, c.b)), 1e-4);
-	vec2 wx = wp.xz + vec2(0.6, -0.8) * wp.y * rise;
-	float w = lp_wander(wx);
-	// A finer wander near the source only: the broad waves are longer than a core is wide, so alone
-	// they leave it a smooth oval.
-	float fine = (lp_wander(wx * LP_CORE_WANDER.x + vec2(17.0, 5.0)) - 0.5) * 2.0 * LP_CORE_WANDER.y;
-	// A middle wander along every edge: where a pool falls slowly (a low fire's broad pool) the
-	// broad waves alone leave the field's few angular lobes as straight runs.
-	float mid_w = (lp_wander(wx * LP_EDGE_WANDER.x + vec2(5.0, 13.0)) - 0.5) * 2.0 * LP_EDGE_WANDER.y;
-	float on = smoothstep(0.0, 0.1, s);
-	s += ((w - 0.5) * 2.0 * LP_WANDER + mid_w) * on + fine * smoothstep(0.6, 0.78, s);
-	if (rise > 0.0) {
-		// On a wall the read does not change with height, so a band's end stood as a vertical line:
-		// a brush wander across the face, along the wall and up it, makes the end lean and wander.
-		vec2 face = vec2(dot(wp.xz, vec2(-dir.y, dir.x)), wp.y);
-		s += (lp_wander(face * LP_WALL_BRUSH.x + vec2(7.0, 3.0)) - 0.5) * 2.0 * LP_WALL_BRUSH.y * on;
-	}
-	return vec4(c, clamp(s, 0.0, 1.0));
+	return vec4(c, lp_edge(s, wp.xz));
 }
 
 // The pool at a surface (lp_read_form) as the ground, a prop or water reads it: by the field in
 // front of the face, no turn.
 vec4 lp_read(vec3 wp, vec3 n) {
-	return lp_read_form(wp, n, false, 0.0);
+	return lp_read_form(wp, n, false);
 }
 
 // The pool at a rock's plane or a token's face (lp_read_form): turned to the source, so a rock's
 // facets read as planes and a token has a lit and a far side.
 vec4 lp_read_turned(vec3 wp, vec3 n) {
-	return lp_read_form(wp, n, true, 0.0);
+	return lp_read_form(wp, n, true);
+}
+
+// The pool on a wall's face at world `wp` with world normal `n`, `h` meters above the wall's foot.
+// The foot reads the field just in front of the face (LP_WALL_ARCH.x), where the floor beside it
+// reads it, so a wall band's foot meets the floor band. Higher up the read moves along the wall
+// away from the source (by the square of the height) and loses strength, so every band closes
+// toward the top as an arch, never a vertical edge. A face that leans up reads as lp_read does.
+vec4 lp_wall_read(vec3 wp, vec3 n, float h) {
+	vec3 nn = normalize(n);
+	float side = length(nn.xz);
+	if (light_pool_on <= 0.0 || side < 0.5) {
+		return lp_read(wp, n);
+	}
+	vec2 dir = nn.xz / side;
+	vec2 along = vec2(-dir.y, dir.x);
+	vec2 foot = wp.xz + dir * LP_WALL_ARCH.x;
+	// The field's slope along the wall (strength per meter): positive toward the source's side.
+	float ga = (lp_fetch(foot + along * LP_GRAD_M).a - lp_fetch(foot - along * LP_GRAD_M).a) / (2.0 * LP_GRAD_M);
+	float away = -clamp(ga / 0.03, -1.0, 1.0);
+	vec4 f = lp_fetch_smooth(foot + along * away * h * h * LP_WALL_ARCH.y);
+	float s = f.a - h * LP_WALL_ARCH.z * smoothstep(0.0, 0.1, f.a);
+	if (s <= 0.002) {
+		return vec4(0.0);
+	}
+	return vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), lp_edge(s, foot));
 }
 
 // The pool's step weights (x middle, y lit, z core) at strength `s`, each edge LP_SOFT times
@@ -320,14 +352,14 @@ vec3 lp_room(vec4 lp, vec3 own) {
 // What a structure's face shows: `key` (its colour from the key light) with no pools, else the
 // room's paint at the key's value lifted by LP_WALL_LIFT (the face keeps its form), times
 // `course`, the face's own texture value over its plain tone (its courses and joints), so the
-// masonry reads as a few soft value steps inside a pool as a flagstone does on the floor. Its steps'
-// edges are LP_WALL_SOFT times the floor's and their wander climbs the face, so a lit band fades
-// along the wall with the field.
-vec3 lp_wall(vec3 key, float course, vec3 wp, vec3 n) {
+// masonry reads as a few soft value steps inside a pool as a flagstone does on the floor. The pool
+// is read as an arch up the face (lp_wall_read; `h` meters above the wall's foot), its steps'
+// edges LP_WALL_SOFT times the floor's.
+vec3 lp_wall(vec3 key, float course, vec3 wp, vec3 n, float h) {
 	if (light_pool_on <= 0.0) {
 		return key;
 	}
-	vec4 lp = lp_read_form(wp, n, false, 1.0);
+	vec4 lp = lp_wall_read(wp, n, h);
 	return lp_room_w(lp, key * LP_WALL_LIFT, LP_WALL_SOFT) * clamp(course, LP_COURSE.x, LP_COURSE.y);
 }
 
@@ -355,6 +387,7 @@ vec3 lp_crown(vec3 wp, vec3 n, vec3 own) {
 	float facing = dot(normalize(n), to_src);
 	float s = clamp(lp.a * mix(LP_CROWN_TURN.x, LP_CROWN_TURN.y, smoothstep(-0.5, 0.6, facing)), 0.0, 1.0);
 	float v = mix(LP_CROWN_VALUE.x, LP_CROWN_VALUE.y, smoothstep(0.0, 0.2, lp_luma(own)));
+	v *= mix(LP_CROWN_UP.x, LP_CROWN_UP.y, smoothstep(-0.3, 0.7, normalize(n).y));
 	return lp_room_w(vec4(lp.rgb, s), lp_unit(own) * LP_REF_V * v, LP_CROWN_SOFT);
 }
 

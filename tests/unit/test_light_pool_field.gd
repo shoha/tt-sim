@@ -118,8 +118,33 @@ func test_removing_a_light_clears_only_its_area() -> void:
 	field.flush()
 	assert_eq(field.sample(Vector2(-9.0, -9.0)).a, 0.0, "its pool is gone")
 	assert_eq(field.sample(Vector2(9.0, 9.0)), kept, "the other pool is untouched")
-	var reach := 3.0 * LightPoolField.EDGE_REACH * 2.0 / field.texel_m
+	var reach := (3.0 * LightPoolField.EDGE_REACH + LightPoolField.WARP_M) * 2.0 / field.texel_m
 	assert_lte(int(field.stats()["texels"]), ceili(reach + 2) * ceili(reach + 2), "only its rect")
+
+
+func test_the_warp_bends_the_edge_and_keeps_the_heart() -> void:
+	var biggest := 0.0
+	for k in 400:
+		var p := Vector2(fmod(k * 1.37, 23.0) - 11.0, fmod(k * 2.11, 19.0) - 9.0)
+		biggest = maxf(biggest, LightPoolField.warp(p).length())
+	assert_lte(biggest, LightPoolField.WARP_M * 1.42, "the warp stays within its reach")
+	assert_gt(biggest, LightPoolField.WARP_M * 0.5, "and moves the read")
+	var light := {
+		"xz": Vector2(2.0, 3.0), "radius": 6.0, "kind": "fire", "phase": 0.0, "strength": 1.0
+	}
+	var at := Vector2(2.0, 3.0)
+	var none := PackedFloat32Array()
+	assert_almost_eq(
+		LightPoolField.weight(light, at, none, 0.0, LightPoolField.warp(at)), 1.0, 0.001, "the heart"
+	)
+	var moved := 0
+	for k in 24:
+		var p := at + Vector2.from_angle(k * TAU / 24.0) * 5.0
+		var a := LightPoolField.weight(light, p, none, 0.0)
+		var b := LightPoolField.weight(light, p, none, 0.0, LightPoolField.warp(p))
+		if absf(a - b) > 0.03:
+			moved += 1
+	assert_gt(moved, 12, "the edge wanders off the unwarped fall")
 
 
 func test_an_empty_list_publishes_a_zero_field() -> void:

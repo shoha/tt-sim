@@ -310,7 +310,12 @@ per process) holds the map's sources, each a record `{position, radius, color, s
 an id whose prefix names its owner (`fire:` for `FireLights`, the map document's later), and rasters
 them on the CPU into one map-wide RGBA8 field: alpha the pool strength (the screen sum of each
 source's weight, a cone from the source to a wandering edge, shaped by its kind: a `shaft` of
-daylight is a firm patch), rgb the pools' colour mixed by squared weight. `LightPoolOccluders`
+daylight is a firm patch), rgb the pools' colour mixed by squared weight. Every pool's outline takes
+its shape here, in one place: each texel reads the sources' fall at a point bent by a smooth world-space
+warp (`LightPoolField.warp`, up to 1.1 m, waves of about 5.7 m and 2.4 m, growing from nothing over
+the inner 0.35 of the radius so the heart stays on the source), so a 6 m pool's edge has a few broad
+lobes and no long straight run, and its two band edges bend differently; the occluders' cut is read
+at the texel itself. `LightPoolOccluders`
 gives what stops a pool: each upright face of a drawn wall's collision as a segment, and each
 building's plan as a closed rectangle; per source a depth map of 256 angles cuts the pool behind
 them (each texel averages the cuts of the nine bins around its angle, so the shadow beside a
@@ -325,8 +330,10 @@ every reader skips the pools on one uniform branch, so an open-sky board draws a
 Measured: outdoor day, no sources, main 2.565/2.796/2.830 ms against the branch 2.571/2.801/2.824 ms
 (GPU medians, three painted samples interleaved with Classic in one run each; 2 of 129600 sampled
 pixels differ); the stand-in room 2.89 to 3.12 ms with the fire's pool alone, 3.07 to 3.19 with five
-sources (a and b samples; the drift between them is about 0.2 ms). A raster of five sources takes
-about 60 ms, seventeen overlapping ones 430 to 860 ms (GDScript; only on a change).
+sources (a and b samples; the drift between them is about 0.2 ms). A raster of the stand-in room's
+sources (a torch, a torch, a hearth and a shaft, 22110 texels) takes about 134 ms with the warp
+(59 to 97 ms without it), seventeen overlapping ones 430 to 860 ms before it (GDScript; only on a
+change).
 
 `painter/shaders/light_pool.gdshaderinc` turns the field into the painted step. Under pools every
 surface is repainted in the enclosed mood's ROOM PALETTE, the sheet roles `pool-shade`,
@@ -335,10 +342,9 @@ surface is repainted in the enclosed mood's ROOM PALETTE, the sheet roles `pool-
 own value: the palette's step at the pool strength times the surface's value against a reference
 (a flagstone's joints stay darker than its stones). The directional key gives nothing under pools.
 The steps are soft edges on the strength (shade to middle at 0.16, middle to lit at 0.53 with a
-wide soft edge, lit to a small gold core at 0.80), made to wander by slow warped sine waves (a
-value noise's square cells printed a stair into the outline), plus a middle wander on every edge
-(a low fire's slowly falling pool otherwise kept the field's angular lobes as straight runs) and a
-finer one near the source only, so the core is a wandering patch and not an oval. The middle is
+wide soft edge, lit to a small gold core at 0.80), moved a little further by slow warped sine
+waves (a value noise's square cells printed a stair into the outline) and a finer one near the
+source only, so the core is a wandering patch and not an oval. The middle is
 the palette's middle warmed toward the pool's colour, the lit step the palette's cream tinted by the
 pool (never below a value of 0.8, so a dark ground's lit step stays orange, not tan), the core the
 palette's gold, nearer full value than the surface but never past the palette's own (the source's
@@ -361,22 +367,32 @@ along the gradient). A rock's value is its plane's (`lp_rock`: a lighter top ove
 outside every pool it still has a top and does not read as a hole. Walls and props take their value
 from the key's steps without the key's cast shadow, a wall twice the floor's, so the room's walls
 read against its floor. A structure's face (`lp_wall`) also multiplies the paint by its texture's
-value over its plain tone, so courses and joints read as soft value steps inside a pool; its steps
-are 3.5 times as soft as the floor's, their wander climbs the face and a brush wander along and up
-the face moves them, so a lit band fades along a wall. Readers: the ground (with broad brush
+value over its plain tone, so courses and joints read as soft value steps inside a pool, and reads
+the pool as an arch (`lp_wall_read`): its foot reads the field 0.3 m in front of the face, where
+the floor beside it reads it, and higher up the read moves along the wall away from the source
+(0.7 m times the square of the height) and loses 0.1 of strength a meter, so each band closes
+toward the top as a torch's light on a wall does. A read that does not change with height draws
+every band's end as a vertical line. The height is the part's height above its foot:
+`PainterBuildings` sets each wall layer part's foot as an instance uniform (`lp_foot_y`), since
+their vertex colours carry no height; a structure's comes from its vertex colour. Its steps are
+1.5 times as soft as the floor's. Readers: the ground (with broad brush
 masses of value, so a bright meadow's middle band is not one flat sheet), both structure shaders,
 the yard and yard ground, props, rocks (`painter_selector`, `lp_rock`), grass marks (each tuft's
 tone steps its value), and bushes and the tree block-in and strokes (`lp_crown`: the palette's
 steps at the pool strength scaled by how the leaves turn to the source, taken up the field's
 gradient and 1.5 m up, so the side toward a lantern is orange and gold and the far side falls
 through the middle to indigo; the leaves' value moves the paint only a little, since by a leaf
-green's value a crown sat in the shade step as muddy taupe; steps twice as soft as the floor's, so
-a canopy shows masses, not rings; under pools a crown's albedo carries only its value, since
+green's value a crown sat in the shade step as muddy taupe; a lighter top over a darker underside,
+so a canopy outside every pool still has a form; steps 2.8 times as soft as the floor's, so a
+canopy shows masses, not rings; under pools a crown's albedo carries only its value, since
 light() divides the room's colour by it and a leaf green with no red would read teal), water
-(still, deep indigo glass the same everywhere, a sheen stepping from the middle to a dimmed lit
-step toward a source, sparse small glints of the core; its foam and own glints take the palette's
-middle, never the water's teal) and TokenToon (a pool is a light of the pool's colour by the
-token's bands, and the shade band adds the room's indigo past the albedo's hue). Under Painted and an enclosed mood the fire's clusters are pools of
+(opaque dark glass past its first 3 cm: the room's step at the floor's edges at 0.45 of the
+floor's value, so in every band it is a clear step below the floor beside it; a thin rim line in
+the pool-tinted middle, lit toward a source; sparse small glints of the core; its foam and own
+glints take no part, since in the water's palette they drew a teal ring) and TokenToon (a pool is a
+light of the pool's colour by the token's bands; the shade band adds the room's indigo and the lit
+and middle bands the palette's lit step past the albedo's hue, so a teal body has a warm side; the
+view rim, the body's own colour, keeps a quarter of its strength). Under Painted and an enclosed mood the fire's clusters are pools of
 kind `fire` and their omni lights stay hidden; under an open-sky mood the omni lights burn as in
 Classic and no pool is laid (`FireLights.pools_wanted`). The fire's ember glow on the ground stays
 its own either way.

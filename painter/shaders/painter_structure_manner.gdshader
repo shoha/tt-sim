@@ -1320,8 +1320,9 @@ void light() {
 		vec3 open = col;
 		col = mix(col, f_shd, cast * cast_amount * f_cast.y * dapple);
 		// Under the pools the key's steps give the room's paint its value and the courses its steps
-		// (lp_wall), without the key's cast shadow: the key gives no light there, and a shadow's
-		// straight edge on the face cut the pool's band in a vertical line.
-		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_cast.z, v_wp, f_n) : col;
+		// (lp_wall, read as an arch up the face from the height above the foot, COLOR.a in
+		// sixteenths of a meter), without the key's cast shadow: the key gives no light there, and a
+		// shadow's straight edge would cut the pool's band.
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_cast.z, v_wp, f_n, clamp(v_h, 0.0, 1.0) * 16.0) : col;
 	}
 }

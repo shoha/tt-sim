@@ -412,6 +412,10 @@ func _dress_wall(wall: Node) -> void:
 			continue
 		_swapped[mesh_instance.get_instance_id()] = [mesh_instance, mesh_instance.material_override]
 		mesh_instance.material_override = _material(key)
+		# The part's foot: the light pools rise up a wall's face from it (lp_wall_read). A wall
+		# layer's vertex colours carry no height, as a structure's do.
+		var box := mesh_instance.global_transform * mesh_instance.get_aabb()
+		mesh_instance.set_instance_shader_parameter(&"lp_foot_y", box.position.y)
 	_snow_wall(wall)
 
 
