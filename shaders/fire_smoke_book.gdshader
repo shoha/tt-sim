@@ -4,9 +4,9 @@ shader_type spatial;
 // (FireSmokeBook, assets/fire/fire_smoke_book.res, baked once offline by
 // tools/fire_sim/fire_smoke_book_bake.gdshader) instead of working the plume's lobes out per
 // pixel. The book holds a closed loop of held frames of the upright plume per seed: its signed
-// distance, a fake normal and a tone multiplier, not colors. The tones are card look-smoke's
-// "careful" (owner, 2026-12-01): luminous white with lilac shade by day, and by night each lobe a
-// lavender top over an underside the fire lights.
+// distance, a fake normal and a tone multiplier, not colors. The tones: luminous white with lilac
+// shade by day, and by night each lobe a lavender top over an underside the fire lights. A realm's
+// mood repaints the day smoke's two sides (fire_smoke_lit, fire_smoke_shade).
 //
 // Per pixel: two fetches, the column's frame and the next, cross-faded (the frames hold
 // distances and normals, so the fade morphs the lobes up the column rather than dissolving
@@ -36,6 +36,11 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 
 global uniform vec4 foliage_sun;
 global uniform vec3 figure_ambient;
+// The mood's smoke (PainterFireTint): rgb a LINEAR tone, a the share of it the day smoke's lit
+// and shade sides take over DAY_LIT and DAY_SHADE. 0 (every mood but a realm's, and Classic)
+// draws the shader's own tones.
+global uniform vec4 fire_smoke_lit;
+global uniform vec4 fire_smoke_shade;
 uniform sampler2DArray smoke_book : filter_linear, repeat_disable;
 uniform int frames = 0;
 uniform int seeds = 2;
@@ -234,7 +239,9 @@ void fragment() {
 	float reach = mix(UNDER_CROWN, 1.0, 1.0 - smoothstep(UNDER_REACH.x, UNDER_REACH.y, t));
 	vec3 at_night = mix(mix(NIGHT_TOP_SHADE, NIGHT_TOP, lit), crown, to_crown);
 	at_night = mix(at_night, NIGHT_UNDER, max(under * reach, 1.0 - smoothstep(UNDER_FOOT.x, UNDER_FOOT.y, t)));
-	vec3 by_day = mix(DAY_SHADE, DAY_LIT, lit) + DAY_FOOT * (1.0 - to_rose) * 0.5;
+	vec3 day_shade = mix(DAY_SHADE, fire_smoke_shade.rgb, fire_smoke_shade.a);
+	vec3 day_lit = mix(DAY_LIT, fire_smoke_lit.rgb, fire_smoke_lit.a);
+	vec3 by_day = mix(day_shade, day_lit, lit) + DAY_FOOT * (1.0 - to_rose) * 0.5;
 	vec3 tone = mix(by_day, at_night, night) * mix(TONE_RANGE.x, TONE_RANGE.y, s.a);
 	float profile = mix(FOOT_OPACITY, 1.0, smoothstep(TO_DENSE.x, TO_DENSE.y, p.y))
 		* mix(OPACITY.y, OPACITY.x, night)
