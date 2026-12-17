@@ -52,6 +52,7 @@ void fragment() {
 		ALBEDO = mix(g, c, st);
 		ALPHA = mix(a, 1.0, st);
 	}
-	// In the Place tool's peek the ghost thins to a quarter, so the ring behind it reads clearly.
-	ALPHA *= 1.0 - 0.75 * peek_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX);
+	// In the Place tool's peek the ghost thins to a tenth over the stub's opening, feathered in the
+	// blend (no cut), so the ring behind it reads clearly.
+	ALPHA *= 1.0 - 0.9 * smoothstep(0.0, 0.5, peek_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX));
 }

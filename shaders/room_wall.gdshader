@@ -11,8 +11,11 @@ render_mode unshaded, cull_disabled;
 
 // 0 the stub mesh, 1 the whole mesh.
 instance uniform int part = 0;
-// A stub fragment in the Place tool's peek (room_wall.gdshaderinc's peek_open) is screened away on a
-// 4x4 ordered dither, fully inside PEEK_R - PEEK_SOFT, so the ring is seen on the floor.
+// In the Place tool's peek (room_wall.gdshaderinc's peek_open) a stub opens where the peek is more
+// than half open, cut on one smooth contour with no dither (a screen-door cut left loose single
+// pixels at 1280x720), and its back faces go wherever the peek reaches, so no dark inner face
+// crosses the opening; round the cut the stub pales toward PEEK_RIM, a soft rim that feathers the
+// opening into the wall.
 
 void vertex() {
 	mp = VERTEX;
@@ -27,7 +30,8 @@ void fragment() {
 	if ((part == 1) != whole) {
 		discard;
 	}
-	if (part == 0 && peek_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX) > peek_dither(FRAGCOORD.xy)) {
+	float po = part == 0 ? peek_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX) : 0.0;
+	if (po > 0.5 || (po > 0.0 && !FRONT_FACING)) {
 		discard;
 	}
 	vec3 n = normalize(wn);
@@ -39,6 +43,6 @@ void fragment() {
 			float aa = fwidth(edge) + 1.0e-4;
 			c *= mix(0.35, 1.0, smoothstep(END_INK_M - aa, END_INK_M + aa, edge));
 		}
-		ALBEDO = c;
+		ALBEDO = mix(c, PEEK_RIM, 0.55 * smoothstep(0.0, 0.5, po));
 	}
 }

@@ -6,9 +6,10 @@ extends GutTest
 ## wall's face; calm as the hand walks across each wall; refused far out on the rock. A piece set on
 ## a floor stands at the floor's height; nothing is placed on rock; a click beside a scaled piece
 ## places; a placement undoes, redoes, saves and reopens; a placed light's stand is refused, by the
-## ring and by place_prop. The refused ring is the board's red; the drawn ring glides over a jump of
-## the point and is the point itself on the floor; an occluded ring splits into seen and hidden
-## arcs. The pane offers the enclosed places only,
+## ring and by place_prop, and the Click chip says why. The refused ring is the board's red with no
+## glow; the drawn ring glides over a jump of the point and is the point itself on the floor, whole
+## and in the look it left until it arrives, and never glides under reduce motion; a ring behind a
+## stub has two looks. The pane offers the enclosed places only,
 ## the map's own leading with a piece picked, and a picked tile's closed group opens. On an open map
 ## the pointer's point, the hint row and the pane are as they were. Saved under DIR, removed after
 ## each test.
@@ -356,11 +357,65 @@ func test_the_ring_glides_over_a_jump_and_never_lags_on_the_floor() -> void:
 	assert_ne(state["at"], to + Vector3(0, 0, 3), "a one-second frame does not end the glide")
 
 
-func test_an_occluded_ring_splits_into_seen_and_hidden_runs() -> void:
-	var mask := PackedByteArray([0, 0, 1, 1, 1, 0, 0])
-	var runs := BrushCursor.ring_runs(mask)
-	assert_eq(runs, [[0, 2, false], [2, 4, true], [4, 6, false]], "runs share their end points")
-	assert_eq(BrushCursor.ring_runs(PackedByteArray([1, 1, 1])), [[0, 2, true]])
+func test_the_glide_keeps_the_look_it_left_and_is_whole_until_it_arrives() -> void:
+	var dt := 1.0 / 60.0
+	var level := Vector3(0, 1, 0)
+	var state := PlaceBrush.glide({}, Vector3.ZERO, level, dt)
+	var floor_look := {"refused": false, "stand": false}
+	var shows := PlaceBrush.shown_look(floor_look, floor_look, state)
+	# The point jumps 2 m onto a refused spot: the ring keeps the floor's look all the way.
+	var to := Vector3(0.0, 0.0, 2.0)
+	var refused_look := {"refused": true, "stand": false}
+	var frames := 0
+	while frames < 30:
+		state = PlaceBrush.glide(state, to, level, dt)
+		shows = PlaceBrush.shown_look(shows, refused_look, state)
+		if not PlaceBrush.is_gliding(state):
+			break
+		frames += 1
+		assert_false(bool(shows["refused"]), "not red before it arrives (frame %d)" % frames)
+		assert_true(PlaceBrush.ring_is_whole(state), "drawn whole over the world (frame %d)" % frames)
+	assert_gt(frames, 3, "it glided")
+	assert_true(bool(shows["refused"]), "red once it arrives")
+	assert_false(PlaceBrush.ring_is_whole(state), "dashed through a stub again once arrived")
+
+
+func test_the_glide_holds_the_chips_and_the_tint_on_the_mode() -> void:
+	var rig := await _dungeon()
+	if rig == null:
+		return
+	var mode := PlaceBrush.new()
+	mode.rule = _rule(rig)
+	_aim(mode, rig, Vector2(10.0, 9.0))
+	assert_true(mode.refused, "far out on the rock")
+	# Mid-glide from the floor: the live point is refused, the ring and the row are not yet.
+	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3.ZERO, 1.0 / 60.0)
+	state = PlaceBrush.glide(state, Vector3(0, 0, 2), Vector3.ZERO, 1.0 / 60.0)
+	mode.set("_glide", state)
+	mode.set("_shows", {"refused": false, "stand": false})
+	assert_false(mode.shows_refused(), "the ring is not red while it glides")
+	for row: Dictionary in mode.hint_rows():
+		assert_false(bool(row.get("off", false)), "%s stays live while it glides" % row["key"])
+	mode.set("_glide", {})
+	assert_true(mode.shows_refused(), "red when no glide runs")
+
+
+func test_reduce_motion_never_glides() -> void:
+	var dt := 1.0 / 60.0
+	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3.ZERO, dt, 0.0)
+	state = PlaceBrush.glide(state, Vector3(0, 0, 2), Vector3.ZERO, dt, 0.0)
+	assert_eq(state["at"], Vector3(0, 0, 2), "on the point at once")
+	assert_false(PlaceBrush.is_gliding(state), "no glide")
+
+
+func test_a_ring_behind_a_stub_has_two_looks_and_the_refused_ring_has_no_glow() -> void:
+	assert_eq(PlaceBrush.stub_look, PlaceBrush.STUB_PEEK, "the stub makes room by default")
+	assert_ne(PlaceBrush.STUB_DASHED, PlaceBrush.STUB_PEEK, "the dashed ring is the other look")
+	var strokes := BrushCursor.refused_strokes()
+	assert_eq(strokes.size(), 2, "ink and line only: no glow")
+	assert_eq((strokes[0][0] as Color).a, 1.0, "the ink band at full strength")
+	assert_lt(float(strokes[1][1]), BrushCursor.LINE_WIDTH, "a thinner line than a live ring's")
+	assert_eq(strokes[1][0], ThemeColors.REFUSAL_RED)
 
 
 func test_a_light_stand_refuses_a_piece_and_reads_off() -> void:
@@ -378,6 +433,8 @@ func test_a_light_stand_refuses_a_piece_and_reads_off() -> void:
 	assert_almost_eq(on.y, _base(rig), TOLERANCE_M, "the ring stays on the floor there")
 	for row: Dictionary in mode.hint_rows():
 		assert_true(bool(row.get("off", false)), "%s reads off on the stand" % row["key"])
+	assert_eq(mode.hint_rows()[0]["action"], PlaceBrush.STAND_TEXT, "the Click chip says why")
+	assert_eq(PlaceBrush.STAND_TEXT, "A light stands here")
 	var stand := rig.editor.to_world(Vector3(lamp.x, _base(rig), lamp.y))
 	assert_true(rig.editor.place_prop(rule, stand, Vector3.UP).is_empty(), "nothing on the stand")
 	# Inside the pool but off the stand a piece is placed.

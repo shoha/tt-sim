@@ -195,8 +195,15 @@ func test_hint_rows_say_what_a_press_does() -> void:
 	var brush := LightBrush.new()
 	assert_eq(brush.hint_rows(), [{"key": "Click", "action": "Place torch"}])
 	brush.refused = true
-	assert_eq(brush.hint_rows(), [], "over rock with no floor near, no placing is offered")
+	assert_eq(
+		brush.hint_rows(),
+		[{"key": "Click", "action": "Place torch", "off": true}],
+		"over rock with no floor near, the Click chip stands off in place, as Place's"
+	)
 	assert_eq(LightBrush.REFUSED_TINT, ThemeColors.REFUSAL_RED, "its refused mark in the board's red")
+	assert_eq(LightBrush.REFUSED_TINT, PlaceBrush.REFUSED_TINT, "one refused mark for both tools")
+	assert_eq(LightBrush.refused_radius("torch"), PlaceBrush.PLACE_MARKER_M, "Place's ring's size")
+	assert_eq(LightBrush.refused_radius("hearth"), LightMarks.STAND_M["hearth"], "a hearth's own")
 	brush.refused = false
 	brush.kind = "shaft"
 	assert_eq(brush.hint_rows()[0]["action"], "Place daylight")

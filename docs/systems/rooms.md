@@ -328,27 +328,33 @@ outline). It reads the board as drawn cut away:
   straight under the hand (the ray carried on to the floor's height). Where that floor is hidden
   behind the stub (`LightFloor.is_seen_over_cut`), the ring (and the footprint ring of a piece being
   set or hovered there) is drawn as `PlaceBrush.stub_look` says, a temporary switch for the owner's
-  pick between three looks: 0 a dashed outline over the stub (the glow and ink underlay whole, only
-  the line dashed); 1 (the default) hidden by the stub as by any solid, the seen arcs at full
-  strength and the hidden arcs a thin faint trace (`BrushCursor.draw_occluded_ring`, one
-  `is_seen_over_cut` per ring point); 2 the wall makes room: the stub in front of the ring opens in
-  a soft patch 1.5 m wide round the line of sight (`PlaceBrush.wall_peek`, sent by `BrushTool` as the
-  global shader parameter `room_peek`; `room_wall.gdshader` screens the stub away on an ordered
-  dither and `room_wall_ghost.gdshader` thins the ghost above it to a quarter), opening and closing
-  over 0.15 s, so the ring is simply seen on the floor. The point never jumps through the room to
-  its far side or into another room.
+  pick between two looks: `STUB_PEEK` (the default) the wall makes room: the stub in front of the
+  hand's ring opens round the line of sight (`PlaceBrush.wall_peek`, sent by `BrushTool` as the
+  global shader parameter `room_peek`; `room_wall.gdshader` cuts the stub on one smooth contour
+  1.2 m from the line, twice the ring's radius, with no dither, drops its back faces there and pales
+  it toward a light rim beyond; `room_wall_ghost.gdshader` thins the ghost above it to a tenth,
+  feathered in its blend), opening and closing over 0.15 s (at once under reduce motion), so the
+  ring is seen whole on the floor; `STUB_DASHED` a dashed outline over the stub (the glow and ink
+  underlay whole, only the line dashed), kept as the comparison. The point never jumps through the
+  room to its far side or into another room. While the ring glides (below) it is one whole ring at
+  full strength over the world in every frame, in the look of where it left: the refused red, the
+  off chips and the stand's reason change when it arrives; under the reduce-motion setting
+  (`UiMotion.reduced`) it never glides.
 - Over a whole far wall's face (the sides `RoomCutaway` stands whole for the ray's view, asked
   again when the view moves), the point is the floor at that wall's foot in the hand's column, so
   the ring holds still while the hand climbs the wall.
 - A point that lands in rock comes in to the nearest floor within 1 m (`LightFloor.AIM_REACH_M`);
   every point holds 0.45 m in from a wall (`LightFloor.clear_of_walls`), so a piece never stands in
-  a wall. Farther out the point is refused: the ring is drawn in the board's refusal red
-  (`ThemeColors.REFUSAL_RED`, over the ring's ink underlay) at the hand on the ink cap; a press
-  places nothing, and the hint row's Click and Drag chips stay in place, faded off
-  (`InputHints.OFF_ALPHA`), so the row keeps its width.
+  a wall. Farther out the point is refused: the ring is the refused ring
+  (`BrushCursor.draw_refused_ring`: the board's refusal red, thinner than a live ring and with no
+  glow, so not by hue alone, over a full-strength ink band) at the hand on the ink cap; a press
+  places nothing, and the hint row's Click and Drag chips stay in place, stood off (the key cap's
+  plate faded, the words in the solid quiet caption, never alpha-dimmed: `InputHints.OFF_WORDS`),
+  so the row keeps its width.
 - A floor point on a placed light's stand (`LightMarks.on_stand`: within `LightMarks.STAND_M` of
   the light, 0.3 m for a torch, 0.4 m for a lamp's crate, 0.8 m for a hearth's stones; daylight has
-  none; its pool is no stand) is refused the same way, the red ring on the floor there.
+  none; its pool is no stand) is refused the same way, the refused ring on the floor there, and the
+  Click chip reads "A light stands here" (`PlaceBrush.STAND_TEXT`).
 - The drawn ring glides (`PlaceBrush.glide`, a pure function of the last state, the point, the
   hand's level point and the frame time): where the point jumps by more than 0.3 m apart from the
   hand's own point on a level plane (the hand passing a far wall's top, from the wall's foot to the

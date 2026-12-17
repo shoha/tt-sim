@@ -17,9 +17,10 @@ extends BrushMode
 ## One point. The pointer's point (hit_surface) is the light's foot: the floor SEEN under the hand
 ## (LightFloor), so the mark, the reach ring's centre and the pool all stand where the hand is.
 ## Over the rock's ink top a light cannot stand: the foot slides to a floor within
-## LightFloor.SLIDE_M, and with none that near the cursor is the small dot at the hand in the
-## refusal red (REFUSED_TINT), the hint
-## row offers no placing and a press places nothing (`refused`).
+## LightFloor.SLIDE_M, and with none that near the cursor is the refused ring at the hand (Place's
+## own refused mark, BrushCursor.draw_refused_ring, the size of the light's footprint and never
+## smaller than Place's marker: refused_radius), the hint row's Click chip stands off in place and
+## a press places nothing (`refused`).
 ##
 ## The reach ring is the shared ring stroke (BrushCursor.ring_strokes), drawn only where the reach
 ## lands on floor or open ground and never under the hint row: faint at rest and on hover, the
@@ -60,7 +61,7 @@ const HINT_CLEAR_PX := 64.0
 ## The shortest piece of a reach ring drawn (screen px): a shorter piece reads as a stray dash.
 const MIN_RUN_PX := 60.0
 ## The refused mark's tint (over rock with no floor near): the board's refusal red, as Place's.
-const REFUSED_TINT := ThemeColors.REFUSAL_RED
+const REFUSED_TINT := BrushCursor.REFUSED_TINT
 
 ## The kind a press on empty ground places (MapLightIO.KINDS).
 var kind: String = "torch"
@@ -111,8 +112,10 @@ func hint_rows() -> Array:
 				Over.RING:
 					out = [{"key": "Drag", "action": "Resize"}]
 				_:
-					if not refused:
-						out = [{"key": "Click", "action": "Place " + String(WORDS.get(kind, kind))}]
+					# Refused, the Click chip stands off in place, as Place's.
+					out = [{"key": "Click", "action": "Place " + String(WORDS.get(kind, kind))}]
+					if refused:
+						out[0]["off"] = true
 			if picked >= 0:
 				out.append({"key": "Del", "action": "Delete"})
 	if hold != Hold.NONE or picked >= 0:
@@ -314,8 +317,8 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	if over != Over.GROUND or brush.hit == Vector3.INF:
 		return
 	if refused:
-		# Over rock with no floor near: only the small dot at the hand, in the refusal red.
-		_draw_dot(cursor, cursor.camera.unproject_position(brush.hit), 3.0, REFUSED_TINT)
+		# Over rock with no floor near: the refused ring at the hand.
+		cursor.draw_refused_ring(brush.hit, refused_radius(kind))
 		return
 	# The reach a click here would give, faint, on the point it stands on.
 	var p: Dictionary = MapLightIO.PRESETS.get(kind, MapLightIO.PRESETS["torch"])
@@ -368,6 +371,13 @@ func _draw_reach(
 		if not keep:
 			run = PackedVector2Array()
 			run_px = 0.0
+
+
+## The refused ring's world radius for a light of `kind`: its footprint (LightMarks.STAND_M), never
+## smaller than Place's marker (PlaceBrush.PLACE_MARKER_M), so the two tools refuse with one mark.
+## Pure.
+static func refused_radius(light_kind: String) -> float:
+	return maxf(float(LightMarks.STAND_M.get(light_kind, 0.0)), PlaceBrush.PLACE_MARKER_M)
 
 
 ## The light's foot on screen: a ring of the tint, filled when its light is picked or held.
