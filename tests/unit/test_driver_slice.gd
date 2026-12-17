@@ -547,6 +547,8 @@ func test_hung_garment_is_pushed_off_the_limbs_only_when_marked() -> void:
 	var slice := DriverSliceData.new()
 	assert_true(slice.read(DriverSliceData.DEFAULT_ROOT), "the slice reads")
 	var recipe := {"families": {"Hulking": 1.0}, "base": "test", "outfit": "kirtle"}
+	for g in slice.index["garments"]:
+		g.erase("push")  # the kirtle's skirt drape is pushed too (its own test below)
 	var plain := DriverSliceFigure.build(slice, recipe)
 	assert_false(plain.hung, "nothing hung without the index's hang")
 	var plain_mat: ShaderMaterial = plain.mesh_instance.material_override
@@ -575,6 +577,37 @@ func test_hung_garment_is_pushed_off_the_limbs_only_when_marked() -> void:
 				return
 	var caps := fig.limb_capsules(fig.shape.h)
 	assert_eq((caps[0] as PackedVector4Array).size(), fig.limb_radii.size(), "the shader's capsules")
+	fig.free()
+
+
+## A skirt's drape (the index's `push`: the vertices garment_convert._draped weighted to both legs)
+## is pushed off the limbs, and nothing else of the figure: the habit's hem, not its sleeves.
+func test_skirt_drape_alone_is_pushed_off_the_limbs() -> void:
+	var slice := DriverSliceData.new()
+	assert_true(slice.read(DriverSliceData.DEFAULT_ROOT), "the slice reads")
+	var listed := {}
+	for g in slice.index["garments"]:
+		if g.has("push"):
+			listed[String(g["name"])] = slice.ints(String(g["push"]))
+	assert_true(listed.has("habit"), "the habit's drape is listed")
+	var recipe := {"families": {"Toy": 1.0}, "base": "test", "outfit": "habit"}
+	var fig := DriverSliceFigure.build(slice, recipe)
+	assert_true(fig.hung, "the push is on")
+	var colors: PackedColorArray = fig.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var marked := 0
+	for i in fig.part_record.size():
+		var rec: Dictionary = fig.part_record[i]
+		var end := colors.size() if i + 1 == fig.part_record.size() else int(fig.part_record[i + 1].base)
+		var want := {}
+		for v in listed.get(String(rec.name), PackedInt32Array()):
+			want[int(rec.base) + v] = true
+		for v in range(int(rec.base), end):
+			if DriverSliceFigure.is_hung(colors, v) != want.has(v):
+				fail_test("%s vertex %d marked %s" % [rec.name, v, not want.has(v)])
+				fig.free()
+				return
+			marked += int(want.has(v))
+	assert_gt(marked, 100, "the hem's vertices marked")
 	fig.free()
 
 

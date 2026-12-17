@@ -209,6 +209,7 @@ class Converted:
         self.report = report
         self.corr = corr or {}  # family name -> per-vertex offset corrective (the binding's frame)
         self.hang = False  # hung from the shoulders: the runtime pushes it off the limbs
+        self.push = np.zeros(0, np.int64)  # vertices the runtime pushes off the limbs (a skirt's drape)
 
     def rest(self, base) -> np.ndarray:
         """The garment's points on the neutral base."""
@@ -723,6 +724,7 @@ def _draped(W: np.ndarray, Pn: np.ndarray, Fg: np.ndarray, base: BaseMesh, repor
     m[W[:, arms].sum(1) >= 0.5] = 0.0
     sel = m > 0
     report['drape'] = int(sel.sum())
+    report['drape_verts'] = np.nonzero(sel)[0]
     if not sel.any():
         return W
     Wb = dense(base.wi, base.ww, len(drv.bones))
@@ -1072,6 +1074,11 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
         f'loose vertices {report.get("loose", 0)} of {len(P)}, draped as a skirt {report.get("drape", 0)}')
     cv = Converted(Fg, bd.tri, bd.bary, off, bi, bw / bw.sum(1, keepdims=True), vis, report, corr)
     cv.hang = hang > 0
+    if not cv.hang:
+        # a skirt's drape follows both legs by its angle, so a thigh or foot moving out under it (pants,
+        # shoes) came through the hem: the runtime pushes the draped cloth off the limbs instead
+        # (docs/systems/characters.md, "Hems pushed by the legs")
+        cv.push = np.asarray(report.get('drape_verts', []), np.int64)
     if poses is not None:
         full = (1 << VIEW_DIRS) - 1
         n_rest = int((vis == full).sum())

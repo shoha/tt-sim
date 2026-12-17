@@ -31,11 +31,14 @@ const CLIPS := ["battlewait01", "damage01", "down01_start", "down01", "walk01"]
 ## lifting it like a wing. A capsule runs from the limb bone's head to LIMB_PUSH's end bone; its
 ## radius is the median distance of the limb's own skin from that line at rest plus LIMB_PUSH_GAP,
 ## which keeps the chord between two pushed cloth vertices (the converter's 4.5 cm edges) clear
-## of the limb too. Off unless the figure wears such a garment.
+## of the limb too. Off unless the figure wears such a garment. A skirt's drape (the index's
+## `push`: the vertices garment_convert._draped weighted to both legs) is pushed the same way, so a
+## thigh or foot moving out under the hem lifts it rather than coming through.
 const LIMB_PUSH := [
 	["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"], ["hand_l", "middle_03_l"],
 	["upperarm_r", "lowerarm_r"], ["lowerarm_r", "hand_r"], ["hand_r", "middle_03_r"],
 	["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"],
+	["foot_l", "ball_l"], ["foot_r", "ball_r"],
 ]
 const LIMB_PUSH_GAP := 0.025
 ## The limb's skin distance a capsule's radius starts from: this share of the skin lies nearer.
@@ -395,6 +398,9 @@ func _add_garment(
 	)
 	if g.get("hang", false):
 		parts.mark_last_hung()
+		hung = true
+	elif g.has("push") and on_base:
+		parts.mark_last_hung(slice.ints(String(g["push"])))
 		hung = true
 
 
@@ -909,12 +915,16 @@ class MeshParts:
 		for k in range(0, drawn.size(), 3):
 			indices.append_array([base + drawn[k], base + drawn[k + 2], base + drawn[k + 1]])
 
-	## The last part added marked hung cloth, pushed off the limbs (COLOR.b 0, LIMB_PUSH).
-	func mark_last_hung() -> void:
-		for v in range(int(record[-1].base), colors.size()):
-			var c := colors[v]
+	## The last part added marked as cloth pushed off the limbs (COLOR.b 0, LIMB_PUSH): all of it,
+	## or the vertices `only` lists (the part's own numbering).
+	func mark_last_hung(only := PackedInt32Array()) -> void:
+		var base := int(record[-1].base)
+		var vs: Variant = range(base, colors.size()) if only.is_empty() else only
+		for v in vs:
+			var i: int = v if only.is_empty() else base + int(v)
+			var c := colors[i]
 			c.b = 0.0
-			colors[v] = c
+			colors[i] = c
 
 	func commit() -> ArrayMesh:
 		var arrays := []

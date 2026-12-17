@@ -122,10 +122,11 @@ float bayer4(vec2 p) {
 uniform float cloth_lead = 0.0;
 
 // Limb push (driver slice, DriverSliceFigure.limb_capsules): a vertex marked hung cloth (COLOR.b
-// 0: a cloak's, hung from the shoulders) is moved out of each limb's capsule, the segment
-// limb_a[i].xyz to limb_b[i].xyz of radius limb_a[i].w, in the mesh's frame (skinned: VERTEX is
-// posed here), each frame. Off for every other figure; COLOR.b is 1 for everything else.
-const int LIMBS = 10;
+// 0: a cloak's, hung from the shoulders, or a skirt's drape) is moved out of each limb's capsule,
+// the segment limb_a[i].xyz to limb_b[i].xyz of radius limb_a[i].w, in the mesh's frame
+// (skinned: VERTEX is posed here), each frame. Off for every other figure; COLOR.b is 1 for
+// everything else. LIMBS is DriverSliceFigure.LIMB_PUSH's size.
+const int LIMBS = 12;
 uniform bool limb_push = false;
 uniform vec4 limb_a[LIMBS];
 uniform vec3 limb_b[LIMBS];

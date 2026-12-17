@@ -669,6 +669,7 @@
     "Stout": "gar2_bcorr_Stout",
     "Hulking": "gar2_bcorr_Hulking"
    },
+   "push": "gar2_bpush",
    "under": {},
    "over": {
     "gar0": "gar2_over_gar0"
@@ -701,6 +702,7 @@
     "Stout": "gar3_bcorr_Stout",
     "Hulking": "gar3_bcorr_Hulking"
    },
+   "push": "gar3_bpush",
    "under": {},
    "over": {
     "gar1": "gar3_over_gar1"
@@ -835,6 +837,7 @@
     "Stout": "gar7_bcorr_Stout",
     "Hulking": "gar7_bcorr_Hulking"
    },
+   "push": "gar7_bpush",
    "under": {
     "gar8": "gar7_under_gar8"
    },
@@ -935,6 +938,7 @@
     "Stout": "gar9_bcorr_Stout",
     "Hulking": "gar9_bcorr_Hulking"
    },
+   "push": "gar9_bpush",
    "source_stamp": "897b8bfaa6d611bd728d3e340a71e133ef6a4cbd",
    "outfits_declared": [
     "cloak:kirtle"
@@ -981,6 +985,7 @@
     "Stout": "gar10_bcorr_Stout",
     "Hulking": "gar10_bcorr_Hulking"
    },
+   "push": "gar10_bpush",
    "source_stamp": "10da69d132c6dcd04f1ff2405771be42eeb8d934",
    "outfits_declared": [
     "kirtle"
@@ -1047,6 +1052,7 @@
     "Stout": "gar12_bcorr_Stout",
     "Hulking": "gar12_bcorr_Hulking"
    },
+   "push": "gar12_bpush",
    "source_stamp": "46fdbc3fcbdc19399110fcbe8cd2afe989e923b3",
    "outfits_declared": [
     "widecape:kirtle"
@@ -3000,6 +3006,12 @@
     8022
    ]
   },
+  "gar2_bpush": {
+   "dtype": "int32",
+   "shape": [
+    175
+   ]
+  },
   "gar2_bcorr_Neutral": {
    "dtype": "float32",
    "shape": [
@@ -3141,6 +3153,12 @@
    "dtype": "uint16",
    "shape": [
     8022
+   ]
+  },
+  "gar3_bpush": {
+   "dtype": "int32",
+   "shape": [
+    1253
    ]
   },
   "gar3_bcorr_Neutral": {
@@ -3506,6 +3524,12 @@
     8022
    ]
   },
+  "gar7_bpush": {
+   "dtype": "int32",
+   "shape": [
+    567
+   ]
+  },
   "gar7_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
@@ -3684,6 +3708,12 @@
     8022
    ]
   },
+  "gar9_bpush": {
+   "dtype": "int32",
+   "shape": [
+    167
+   ]
+  },
   "gar9_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
@@ -3771,6 +3801,12 @@
    "dtype": "uint16",
    "shape": [
     8022
+   ]
+  },
+  "gar10_bpush": {
+   "dtype": "int32",
+   "shape": [
+    155
    ]
   },
   "gar10_bcorr_Storybook": {
@@ -3949,6 +3985,12 @@
    "dtype": "uint16",
    "shape": [
     8022
+   ]
+  },
+  "gar12_bpush": {
+   "dtype": "int32",
+   "shape": [
+    314
    ]
   },
   "gar12_bcorr_Storybook": {

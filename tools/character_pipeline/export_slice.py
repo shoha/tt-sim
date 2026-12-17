@@ -140,6 +140,8 @@ def write_base(put, key, cv):
     put(key + '_btri', cv.tri, '<i4'); put(key + '_bbary', cv.bary, '<f4'); put(key + '_boff', cv.off, '<f4')
     put(key + '_bbi', cv.bi, '<i4'); put(key + '_bbw', cv.bw, '<f4')
     put(key + '_bvis', cv.vis, '<u2')
+    if len(getattr(cv, 'push', ())):
+        put(key + '_bpush', cv.push, '<i4')
     for fam, c in cv.corr.items():
         put(f'{key}_bcorr_{fam}', c, '<f4')
 
@@ -154,10 +156,14 @@ def read_base(folder, g, files) -> 'garment_convert.Converted':
         return garment_convert.RigidPiece(get(key + '_rV').astype(np.float64), get(key + '_rF').astype(np.int64),
                                           g['bone'], {})
     corr = {fam: get(n).astype(np.float64) for fam, n in g.get('correctives', {}).items()}
-    return garment_convert.Converted(get(key + '_bF').astype(np.int64), get(key + '_btri').astype(np.int64),
+    cv = garment_convert.Converted(get(key + '_bF').astype(np.int64), get(key + '_btri').astype(np.int64),
                                      get(key + '_bbary').astype(np.float64), get(key + '_boff').astype(np.float64),
                                      get(key + '_bbi').astype(np.int64), get(key + '_bbw').astype(np.float64),
                                      get(key + '_bvis').astype(np.uint32), {}, corr)
+    cv.hang = bool(g.get('hang'))
+    if 'push' in g:
+        cv.push = get(g['push']).astype(np.int64)
+    return cv
 
 
 def stamp(name, path=None) -> str:
@@ -176,6 +182,8 @@ def record(name, source, role, layer, key, cv, fits=None, src_stamp=None) -> dic
         g['correctives'] = {f: f'{key}_bcorr_{f}' for f in cv.corr}
         if getattr(cv, 'hang', False):
             g['hang'] = True  # the figure pushes it off the limbs (DriverSliceFigure, limb push)
+        elif len(getattr(cv, 'push', ())):
+            g['push'] = key + '_bpush'  # these vertices only (a skirt's drape)
     if src_stamp is not None:
         g['source_stamp'] = src_stamp
         g['outfits_declared'] = list(fits or [])
@@ -324,6 +332,8 @@ def store_garment(put, key, gname, a, base, fams, poses) -> tuple:
     write_base(put, key, cv)
     rec = {'name': gname.split('_')[-1], 'source': gname, 'slot': SLOT[a.role], 'layer': a.layer, 'key': key,
            'correctives': {f: f'{key}_bcorr_{f}' for f in cv.corr}}
+    if len(cv.push):
+        rec['push'] = key + '_bpush'  # these vertices pushed off the limbs (a skirt's drape)
     return rec, cv
 
 

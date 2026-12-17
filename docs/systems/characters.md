@@ -670,6 +670,28 @@ out everywhere. Summed over the families and poses, `cross` fell from 186 to 61 
 raised arm pressing the wider collar; poke and through there stay within budget). Up close the
 owner's pin (Hulking punching) shows the collar's front corners lying clean on the chest.
 
+**Hems pushed by the legs (2026-12-17).** The other crossings `cross` found were hems: the viking's
+trousers out through the tunic's hem, the habit's shoes through its skirt. Each garment follows
+its own bones, and the converter only clears an outer one off an inner one at rest. A skirt's
+drape (the vertices `_draped` weights to both legs, listed in the index's `push`) is now pushed
+off the limbs by the shader's limb push, the cape's, which gained a capsule per foot (`foot` to
+`ball`); nothing else of the garment is (`DriverSliceFigure.mark_last_hung`). Summed over the
+families and poses (cm2, before -> after):
+
+| Outfit | poke | through | hole | cross |
+|---|---|---|---|---|
+| viking | 57 -> 95 | 455 -> 313 | 0 -> 15 | 294 -> 234 |
+| habit | 12 -> 11 | 254 -> 155 | 0 -> 0 | 159 -> 66 |
+| capelet (over the habit) | 12 -> 11 | 287 -> 189 | 0 -> 0 | 181 -> 95 |
+| robe | 204 -> 288 | 876 -> 811 | 20 -> 35 | 60 -> 4 |
+
+Every figure pose stays within budget. The pokes that rose are mild in renders (Stout's viking
+walking: the old build showed the raised thigh's trousers through the hem, the new the hem over
+it; the robe walking covers the back boot's heel). Without the foot capsules the habit kept its
+crossings (74 in battlewait) and the robe's pokes stayed high, so the feet stay. Rejected: a leg
+never pushing cloth toward the midline (meant to keep the drape between the legs out of the other
+leg): robe pokes 288 -> 323, show-through up on every skirt.
+
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
 as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)
