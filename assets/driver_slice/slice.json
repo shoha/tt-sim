@@ -935,7 +935,7 @@
     "Stout": "gar9_bcorr_Stout",
     "Hulking": "gar9_bcorr_Hulking"
    },
-   "source_stamp": "1002dc2c74f62b9e6cfb6c9855f483e8190c793c",
+   "source_stamp": "897b8bfaa6d611bd728d3e340a71e133ef6a4cbd",
    "outfits_declared": [
     "cloak:kirtle"
    ],
@@ -950,9 +950,9 @@
      "Storybook": 0,
      "Toy": 0,
      "Heroic": 0,
-     "Willow": 9,
+     "Willow": 0,
      "Stout": 0,
-     "Hulking": 3
+     "Hulking": 0
     },
     "belt": {
      "Neutral": 0,
@@ -964,7 +964,7 @@
      "Hulking": 0
     }
    },
-   "self_crossings": 2
+   "self_crossings": 0
   },
   {
    "name": "kirtle",
@@ -1047,7 +1047,7 @@
     "Stout": "gar12_bcorr_Stout",
     "Hulking": "gar12_bcorr_Hulking"
    },
-   "source_stamp": "3b2a49470dd81816cb830a488e2e7269c279e962",
+   "source_stamp": "46fdbc3fcbdc19399110fcbe8cd2afe989e923b3",
    "outfits_declared": [
     "widecape:kirtle"
    ],
@@ -1062,9 +1062,9 @@
      "Storybook": 0,
      "Toy": 0,
      "Heroic": 0,
-     "Willow": 8,
+     "Willow": 0,
      "Stout": 0,
-     "Hulking": 3
+     "Hulking": 0
     },
     "belt": {
      "Neutral": 0,
@@ -1076,7 +1076,7 @@
      "Hulking": 0
     }
    },
-   "self_crossings": 2
+   "self_crossings": 0
   }
  ],
  "test_base": {
@@ -3640,41 +3640,41 @@
   "gar9_bF": {
    "dtype": "int32",
    "shape": [
-    641,
+    682,
     3
    ]
   },
   "gar9_btri": {
    "dtype": "int32",
    "shape": [
-    363
+    383
    ]
   },
   "gar9_bbary": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     3
    ]
   },
   "gar9_boff": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     3
    ]
   },
   "gar9_bbi": {
    "dtype": "int32",
    "shape": [
-    363,
+    383,
     4
    ]
   },
   "gar9_bbw": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     4
    ]
   },
@@ -3687,42 +3687,42 @@
   "gar9_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     3
    ]
   },
   "gar9_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     3
    ]
   },
   "gar9_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     3
    ]
   },
   "gar9_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     3
    ]
   },
   "gar9_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     3
    ]
   },
   "gar9_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    363,
+    383,
     3
    ]
   },
@@ -3907,41 +3907,41 @@
   "gar12_bF": {
    "dtype": "int32",
    "shape": [
-    919,
+    953,
     3
    ]
   },
   "gar12_btri": {
    "dtype": "int32",
    "shape": [
-    515
+    532
    ]
   },
   "gar12_bbary": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     3
    ]
   },
   "gar12_boff": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     3
    ]
   },
   "gar12_bbi": {
    "dtype": "int32",
    "shape": [
-    515,
+    532,
     4
    ]
   },
   "gar12_bbw": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     4
    ]
   },
@@ -3954,42 +3954,42 @@
   "gar12_bcorr_Storybook": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     3
    ]
   },
   "gar12_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     3
    ]
   },
   "gar12_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     3
    ]
   },
   "gar12_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     3
    ]
   },
   "gar12_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     3
    ]
   },
   "gar12_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    515,
+    532,
     3
    ]
   },
@@ -4146,7 +4146,7 @@
   "gar9_over_gar10": {
    "dtype": "float32",
    "shape": [
-    363
+    383
    ]
   },
   "gar11_under_gar9": {
@@ -4158,7 +4158,7 @@
   "gar9_over_gar11": {
    "dtype": "float32",
    "shape": [
-    363
+    383
    ]
   },
   "gar10_under_gar12": {
@@ -4170,7 +4170,7 @@
   "gar12_over_gar10": {
    "dtype": "float32",
    "shape": [
-    515
+    532
    ]
   },
   "gar11_under_gar12": {
@@ -4182,7 +4182,7 @@
   "gar12_over_gar11": {
    "dtype": "float32",
    "shape": [
-    515
+    532
    ]
   },
   "src_dir": {

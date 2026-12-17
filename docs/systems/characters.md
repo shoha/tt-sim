@@ -663,6 +663,13 @@ shoulder up through them, at rest too), the viking's pants out in front of the t
 the habit's shoes through its hem (Toy crouching, 63 and 41). `cross` has no budget yet: one
 would refuse those shipped outfits until they are fixed. QA's time rose from 133 s to 281 s.
 
+The capes' collars are fixed (`make_cloak.py` `CAP_X`): above the shoulder line the shoulder caps
+out to 28 cm from the middle shape the collar rows, where the arms (past 20 cm, `ARM_X`) were left
+out everywhere. Summed over the families and poses, `cross` fell from 186 to 61 cm2 (cloak) and
+166 to 60 (wide cape), none at rest; the worst figure pose rose from 18 to 23 (Toy punching, a
+raised arm pressing the wider collar; poke and through there stay within budget). Up close the
+owner's pin (Hulking punching) shows the collar's front corners lying clean on the chest.
+
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
 as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)
