@@ -830,6 +830,61 @@ def one_sheet(P: np.ndarray, Fg: np.ndarray, Vb: np.ndarray, Fb: np.ndarray) -> 
     return P[used], remap[F], thinned
 
 
+LINING_NEAR = 0.02  # meters: a piece this near another of its garment's, on the skin's side of it, is a lining
+
+
+def turn_pieces(P: np.ndarray, Fg: np.ndarray, Vb: np.ndarray, Fb: np.ndarray) -> tuple:
+    """(Fg, pieces turned): each connected piece of a garment of several wound to face away from the skin
+    on its own vote (face_out's, piece by piece): a collar or belt joined into the garment's object but
+    modeled inside out (2026-12-17: the kirtle with its belt so joined; face_out's one vote for the whole
+    garment, +0.86, left the belt facing in, -0.97). A piece that lies under another of the garment, nearer
+    the skin (most of its faces within LINING_NEAR of another piece that is farther out), is a lining and
+    keeps its winding. A garment of one piece is face_out's alone."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    root = np.arange(len(P))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    for f in Fg:
+        a = find(int(f[0]))
+        for v in f[1:]:
+            b = find(int(v))
+            if a != b:
+                root[b] = a
+    piece = np.array([find(int(f[0])) for f in Fg])
+    ids = np.unique(piece)
+    if len(ids) < 2:
+        return Fg, 0
+    body = _bvh(Vb, Fb)
+    n = np.cross(P[Fg[:, 1]] - P[Fg[:, 0]], P[Fg[:, 2]] - P[Fg[:, 0]])
+    c = P[Fg].mean(1)
+    near = [body.find_nearest(Vector(ci)) for ci in c]
+    vote = np.array([float(np.dot(ni, h[1])) for ni, h in zip(n, near)])
+    depth = np.array([h[3] for h in near])  # each face's distance from the skin
+    F = Fg.copy()
+    turned = 0
+    for p in ids:
+        sel = np.where(piece == p)[0]
+        if vote[sel].sum() >= 0:
+            continue
+        rest = np.where(piece != p)[0]
+        tree = BVHTree.FromPolygons([tuple(v) for v in P], [tuple(int(i) for i in f) for f in Fg[rest]])
+        under = 0
+        for fi in sel:
+            hit = tree.find_nearest(Vector(c[fi]), LINING_NEAR)
+            if hit[0] is not None and body.find_nearest(hit[0])[3] > depth[fi]:
+                under += 1
+        if under * 2 > len(sel):
+            continue
+        F[sel] = F[sel][:, ::-1]
+        turned += 1
+    return F, turned
+
+
 REFINE_ROUNDS = 6  # split-then-push rounds where skin shows between cloth vertices (convert.refine_chords)
 REFINE_MIN = 0.5  # no edge is split shorter than this share of the target edge: push_over clears the rest
 
