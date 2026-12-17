@@ -870,12 +870,15 @@ func setup_weather(environment_manager: LevelEnvironmentManager) -> void:
 	_weather_renderer.setup(camera_node, environment_manager)
 
 
-## Forward weather override parameters to the active WeatherRenderer.
-func apply_weather_overrides(overrides: Dictionary) -> void:
+## Forward weather override parameters to the active WeatherRenderer, as the map drawn in `look`
+## (LevelData.look) offers them (MapOffer.weather): an enclosed map stays calm whatever weather
+## it saved, so no rain, fog or wind streaks cross the rock.
+func apply_weather_overrides(overrides: Dictionary, look: Variant) -> void:
+	var drawn := MapOffer.of_look(look).weather(overrides)
 	# The wind is global and outlives the renderer (a level with no renderer yet still blows).
-	Wind.apply_weather_dict(overrides, _level_key())
+	Wind.apply_weather_dict(drawn, _level_key())
 	if _weather_renderer:
-		_weather_renderer.apply_weather(overrides)
+		_weather_renderer.apply_weather(drawn)
 
 
 ## What seeds a level whose weather sets no wind seed: its folder name ("" when it has none,

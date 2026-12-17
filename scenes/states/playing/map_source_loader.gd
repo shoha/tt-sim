@@ -789,7 +789,7 @@ static func install(
 	game_map.setup_weather(environment)
 	if level:
 		# Unconditional: the renderer is fresh, and an all-zero WeatherSettings is a no-op.
-		game_map.apply_weather_overrides(level.weather.to_dict())
+		game_map.apply_weather_overrides(level.weather.to_dict(), level.look)
 	# Foliage AA, camera bounds, debug toggles.
 	game_map.notify_map_loaded()
 	# An authored map's ground may rise above Y = 0 (sculpted): keep the camera's near plane

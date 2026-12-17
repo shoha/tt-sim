@@ -25,6 +25,9 @@ signal pane_requested(id: StringName)
 ## items never select a pane or open the drawer; hosts use them for toggles.
 signal rail_footer_pressed(id: StringName)
 
+## Rail mode only: a disabled rail item was clicked. Hosts say why it cannot be used.
+signal rail_item_refused(id: StringName)
+
 enum DrawerEdge { LEFT, RIGHT }
 
 # -- Board span ----------------------------------------------------------------
@@ -401,6 +404,21 @@ func set_rail_item_tooltip(id: StringName, text: String) -> void:
 		_rail.set_item_tooltip(id, text)
 
 
+## Rail mode: show or hide a pane item (a tool the open map does not offer at all).
+func set_rail_item_visible(id: StringName, shown: bool) -> void:
+	if _rail:
+		_rail.set_item_visible(id, shown)
+		_rail.queue_redraw()
+		# The rail panel stands in the sled, not in a container, so it never shrinks by itself:
+		# fitted to its content again, a rail with items hidden ends under its last item.
+		_rail_panel.reset_size.call_deferred()
+
+
+## Rail mode: whether a pane item is shown (set_rail_item_visible); false for an unknown id.
+func is_rail_item_visible(id: StringName) -> bool:
+	return _rail != null and _rail.is_item_visible(id)
+
+
 ## Tooltip shown when hovering the tab handle (single-tab mode only; rail
 ## items carry their own tooltips).
 func set_tab_tooltip(text: String) -> void:
@@ -553,6 +571,7 @@ func _build_rail() -> void:
 		if item.has("key"):
 			_rail.set_item_key(item["id"], String(item["key"]))
 	_rail.item_pressed.connect(_on_rail_item_pressed)
+	_rail.refused_pressed.connect(func(id: StringName) -> void: rail_item_refused.emit(id))
 	var column := VBoxContainer.new()
 	column.name = "RailColumn"
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -110,12 +110,16 @@ func _take_parchment() -> void:
 ## The keys line: each rail tool's letter in rail order ("Keys B P T K H U F pick a tool; F1 lists
 ## all."), the same keys the rail's corners, its tooltips and F1 show. `fixed`: the map's ground
 ## and water are fixed, so the tools that edit them (ToolDescriptor.edits_ground), whose rail items
-## are disabled, are left out ("Keys B P U F ...").
-static func keys_line(fixed: bool = false) -> String:
+## are disabled, are left out ("Keys B P U F ..."); so are the tools the map's `offer` (MapOffer)
+## leaves out or greys (an enclosed map: "Keys P K U L ...").
+static func keys_line(fixed: bool = false, offer: MapOffer = null) -> String:
 	var letters: PackedStringArray = []
 	for tool in ToolRegistry.rail_tools(ToolDescriptor.AUTHORING):
-		if tool.shortcut_label() != "" and not (fixed and tool.edits_ground):
-			letters.append(tool.shortcut_label())
+		if tool.shortcut_label() == "" or (fixed and tool.edits_ground):
+			continue
+		if offer != null and not offer.offers(tool.id):
+			continue
+		letters.append(tool.shortcut_label())
 	return KEYS % " ".join(letters)
 
 
@@ -123,8 +127,9 @@ static func keys_line(fixed: bool = false) -> String:
 ## (`fixed`) its note, every time, with the first-strokes lines below it for a newcomer; on any
 ## other map the first-strokes card unless this user has put it away before. On a fresh enclosed
 ## map (`enclosed`: a block of rock, the Rooms tool in hand) the first stroke carves a room, so the
-## body says that (ENCLOSED_BODY). True when showing.
-func show_for(fixed: bool, enclosed: bool = false) -> bool:
+## body says that (ENCLOSED_BODY). The keys line names the tools the map's `offer` lets the author
+## pick (keys_line). True when showing.
+func show_for(fixed: bool, enclosed: bool = false, offer: MapOffer = null) -> bool:
 	_first_strokes = not UiPreferences.load_authoring_welcome_done()
 	if not fixed and not _first_strokes:
 		return false
@@ -133,7 +138,7 @@ func show_for(fixed: bool, enclosed: bool = false) -> bool:
 	_body.text = ENCLOSED_BODY if enclosed else BODY
 	_body.visible = _first_strokes
 	_keys.visible = _first_strokes
-	_keys.text = keys_line(fixed)
+	_keys.text = keys_line(fixed, offer)
 	if _fade != null and _fade.is_valid():
 		_fade.kill()
 	visible = true

@@ -242,6 +242,16 @@ func section_pebble(id: StringName) -> Pebble:
 	return _section_pebbles.get(id) as Pebble
 
 
+## Shows or hides section `id`'s pebble (a map that does not offer the section, MapOffer); the row
+## closes up round a hidden one. An id with no pebble is ignored.
+func set_section_shown(id: StringName, shown: bool) -> void:
+	var pebble := section_pebble(id)
+	if pebble == null or pebble.visible == shown:
+		return
+	pebble.visible = shown
+	_layout.call_deferred()
+
+
 ## The section on show (&"" for none or Sun) reads picked and wears its word; the others are icons.
 func pick_section(id: StringName) -> void:
 	_picked_section = id
