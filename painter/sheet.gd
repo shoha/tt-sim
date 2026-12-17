@@ -344,13 +344,70 @@ const GRAY_CHROMA := 0.02
 ## The sheets the game ships, by id.
 const SHEETS_DIR := "res://painter/sheets/"
 
+## A map's sheet id when its base ground states its paint: `<sheet>@<surface>` (floor_id()).
+const FLOOR_MARK := "@"
+## On a map whose base ground states its paint (an indoor floor: SurfacePaint), the loose stones
+## belong to that floor: the `stone` role is pulled this far toward the floor's stone, which is the
+## floor's own tone FLOOR_STONE_DARK darker in OKLCH lightness and at FLOOR_STONE_CHROMA of its
+## chroma. So cave rubble is an umber gray, dungeon rubble a blue gray, crypt rubble a bone gray,
+## and the scatter's rocks, with every other reader of the role, follow from the one sheet. The
+## rest stays at the sheet's own stone, so a mood still moves it. The stone is darker than its
+## floor because a rock's lit face takes the ramp's lift: at 0.06 darker (pull 0.85) a cave
+## boulder's lit face rendered about (180, 170, 150) on its (114, 79, 52) floor, the brightest
+## thing in the frame; at these numbers it renders (96, 79, 60).
+const FLOOR_STONE_PULL := 0.9
+const FLOOR_STONE_DARK := 0.16
+const FLOOR_STONE_CHROMA := 0.7
+
 static var _cache: Dictionary = {}
 
 
+## The sheet id a map with base ground `surface` is drawn with: `sheet_id` itself, or
+## `<sheet_id>@<surface>` when that surface states its paint (PaletteLibrary.surface_paint), whose
+## load_sheet() carries the floor's stone (FLOOR_STONE_PULL).
+static func floor_id(sheet_id: String, surface: String) -> String:
+	if surface.is_empty() or PaletteLibrary.surface_paint(surface).is_empty():
+		return sheet_id
+	return sheet_id + FLOOR_MARK + surface
+
+
+## `compiled` with its `stone` role pulled toward the stone of a floor stated by `tones` (linear
+## RGB, one or two: SurfacePaint), in every mood and key (FLOOR_STONE_PULL). Pure; `compiled` is
+## not touched.
+static func with_floor_stone(compiled: Dictionary, tones: Array) -> Dictionary:
+	var mean := Color(0.0, 0.0, 0.0)
+	for t: Variant in tones:
+		mean += Color(float(t[0]), float(t[1]), float(t[2])) / float(tones.size())
+	var floor_lch := lch_of_color(Color(mean.r, mean.g, mean.b).linear_to_srgb())
+	var stone := Vector3(
+		maxf(floor_lch.x - FLOOR_STONE_DARK, 0.05), floor_lch.y * FLOOR_STONE_CHROMA, floor_lch.z
+	)
+	var out := {}
+	for mood: String in compiled:
+		var frames: Array = []
+		for frame: Dictionary in compiled[mood]:
+			var copy := frame.duplicate()
+			var lch: Dictionary = (frame["lch"] as Dictionary).duplicate()
+			lch["stone"] = lerp_lch(lch["stone"], stone, FLOOR_STONE_PULL)
+			copy["lch"] = lch
+			frames.append(copy)
+		out[mood] = frames
+	return out
+
+
 ## The compiled sheet `id` (painter/sheets/<id>.sheet), parsed, linted and cached; {} with an
-## error pushed when it is missing or fails the lint.
+## error pushed when it is missing or fails the lint. A floor id (floor_id()) is the named sheet
+## with that floor's stone (with_floor_stone()).
 static func load_sheet(id: String) -> Dictionary:
 	if _cache.has(id):
+		return _cache[id]
+	var mark := id.find(FLOOR_MARK)
+	if mark > 0:
+		var base := load_sheet(id.substr(0, mark))
+		var paint := PaletteLibrary.surface_paint(id.substr(mark + 1))
+		if base.is_empty() or paint.is_empty():
+			return base
+		_cache[id] = with_floor_stone(base, paint["tones"])
 		return _cache[id]
 	var path := SHEETS_DIR + id + ".sheet"
 	var text := FileAccess.get_file_as_string(path)

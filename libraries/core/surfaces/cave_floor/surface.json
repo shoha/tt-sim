@@ -9,7 +9,7 @@
 	"paint": {
 		"kind": "earth",
 		"role": "floor",
-		"scale_m": 3,
+		"scale_m": 4.5,
 		"tones": [
 			[
 				0.0917,
