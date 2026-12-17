@@ -213,6 +213,21 @@ func test_a_token_casts_its_shadow_away_from_the_source() -> void:
 	assert_eq(PoolTokenShadows.casts(tokens, field)[0], Vector4.ZERO, "none while the pools are off")
 
 
+## The shadow points away from the source that gives the most light at the feet, not the nearest.
+func test_a_shadow_points_away_from_the_brightest_source() -> void:
+	var field := _field()
+	field.set_light("a", TORCH)
+	var weak := _torch(Vector2(4.0, 0.0))
+	weak["strength"] = 0.3
+	field.set_light("b", weak)
+	field.flush()
+	var at := Vector2(2.6, 0.0)
+	assert_eq(field.brightest(at)["xz"], Vector2.ZERO, "the strong torch gives the most light")
+	var cast := PoolTokenShadows.cast_at(at, 0.4, field)
+	assert_gt(cast.x, 0.0, "away from the strong torch, toward the weak nearer one")
+	assert_gt(cast.w, 0.5, "strong in the pool")
+
+
 ## The room palette keeps a little of each surface's own hue (pool-own-hue 0.35 in the core sheet).
 func test_a_room_keeps_a_little_of_its_own_hue() -> void:
 	var pal := PaintedLook.palette_of(PainterSheet.load_sheet("core"), "enclosed_provisional")

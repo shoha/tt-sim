@@ -237,10 +237,10 @@
      the surface's hue at the palette's value). */
   pool-shade: #21215c;  pool-mid: #574f9e;  pool-lit: #f7e6c2;  pool-core: #ffd27a;
   pool-own-hue: 0.35;
-  /* Under the pools a token stands on a soft contact shadow and casts a soft shadow on the floor
-     away from the nearest source, in the room's shade (PoolTokenShadows): how dark each is, 0 for
-     none. Switches for the owner's comparison. */
-  pool-token-contact: 0.7;  pool-token-cast: 0.8;
+  /* Under the pools a token stands on a soft dark contact ellipse and, in a pool, casts a shadow
+     that takes the floor back to the room's shade, away from the source that lights its feet most
+     (PoolTokenShadows): how strong each is, 0 for none. Switches for the owner's comparison. */
+  pool-token-contact: 0.85;  pool-token-cast: 1.0;
 }
 
 @mood summer {

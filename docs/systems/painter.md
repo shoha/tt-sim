@@ -35,7 +35,7 @@
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
 | `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
 | `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
-| `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.7, 0.8 (core sheet) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (on main, contact only, both, SSAO): the card that records the choice deletes the losing side |
+| `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 1.0 (core sheet) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (no token shadows, contact only, contact and cast): the card that records the choice deletes the losing side |
 
 **Who may name the painter.** Code outside `painter/` reaches the look through seam bases
 ([lazy_loading.md](lazy_loading.md) "The seam base pattern"): `PaintedLookBase` and
@@ -393,19 +393,22 @@ broad form (up or down, and toward the source: `LP_CROWN_FORM`), so a canopy sho
 masses, a lit cap, a middle body and a shaded underside, and never a spot per leaf clump; under
 pools a crown's albedo carries only its value, since
 light() divides the room's colour by it and a leaf green with no red would read teal), water
-(a dark mirror, opaque past its first 5 cm: the room's shade at 0.4, lifted a little toward the
-pool's middle over a wide span of the strength, so it sits below the floor in every band and shows
-none of its rings (`lp_water_body`); one broad soft reflection of the nearest source where the pool
-on it is bright, drawn out up to 2 m toward the viewer and kept off the shore by the water's depth,
-its edge moved by slow ripples (`lp_mirror`, a painted mirror: a torch beside a pond puts its true
-reflection off the glass); a thin shore line, dim on the side away from the light and a soft bright
-highlight toward it; its foam and own glints take no part, since in the water's palette they drew a
-teal ring) and TokenToon. A token on the painted ground under pools stands on a soft contact shadow
-and casts a soft tongue of the room's shade away from the nearest source, longer the farther out it
-stands, fading at its tip (`PoolTokenShadows`, drawn in the ground's pools branch from `tok_cast`;
-the sheet's `pool-token-contact` and `pool-token-cast` set how dark, 0 for none). The engine's SSAO
-was tried on the room (radius 1, intensity 1.5) and changed nothing visible: the painted shaders
-take no ambient light. A token is not repainted: light multiplies its
+(not repainted: its own painted surface, wash, shallows ring, strokes and foam, relit by the room as
+a token is, its colours times the room's light at the water (`lp_water_light`: a little cool in
+shade; in a pool the pool's colour at a gain per step, the steps twice as soft as the floor's); one
+broad soft highlight of the nearest source where the pool on it is bright, drawn out up to 2 m
+toward the viewer and kept off the shore by the water's depth, strongest in the water's own light
+strokes, its edge moved by slow ripples (`lp_mirror`, a painted reflection: a torch beside a pond
+puts its true reflection off the water); opaque past its first 5 cm, so neither the floor's steps
+nor the dark bed show through) and TokenToon. A token on the painted ground under pools stands on a
+soft dark contact ellipse a little past its footprint, a step below the room's shade, in pools and in
+shade; in a pool it also casts a shadow that takes the floor back to the room's shade tone (the
+pool's light removed), about its width, away from the source that gives the most light at its feet
+(`LightPoolField.brightest`, not the nearest source and not the field's summed slope), longer the
+farther it stands from that source, fading at its tip (`PoolTokenShadows`, drawn in the ground's
+pools branch from `tok_cast`; the sheet's `pool-token-contact` and `pool-token-cast` set how strong,
+0 for none). The engine's SSAO was tried on the room (radius 1, intensity 1.5) and changed nothing
+visible: the painted shaders take no ambient light. A token is not repainted: light multiplies its
 albedo, so it keeps its own hue (a red flower stays red, green leaves green). Outside every pool it
 takes a dim key (0.3, a little indigo, lighter on top); in a pool a face turned toward the source
 (the field's gradient, 37 degrees up) crosses one soft terminator into a lit step (1.15, warmed a

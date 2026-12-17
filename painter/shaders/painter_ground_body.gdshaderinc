@@ -2079,27 +2079,35 @@ void light() {
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);
-			// A token's two shadows in the room's shade (PoolTokenShadows): a soft disc under its feet
-			// and a soft tongue away from the nearest source, widest at the feet and fading at its tip.
+			// A token's two shadows (PoolTokenShadows). Its cast shadow takes the floor back to the
+			// room's shade tone (the pool's light removed): a soft shape about the token's width, away
+			// from the source that lights its feet most, fading at its tip; in shade there is none.
+			// Its contact shadow is a soft dark ellipse a little past its footprint, a step below the
+			// shade tone, in pools and in shade alike.
 			if (tok_n > 0 && (tok_pool.x > 0.0 || tok_pool.y > 0.0)) {
-				float dark = 0.0;
+				float cast_k = 0.0;
+				float contact_k = 0.0;
 				for (int i = 0; i < tok_n; i++) {
 					vec4 t = tok[i];
-					float on_foot = 1.0 - smoothstep(0.35, 0.9, abs(v_wy - t.w));
-					vec2 rel = v_xz - t.xy;
+					// Only the ground near the feet's height, with a tolerance that grows with the token's
+					// size, since the feet's height comes from the model's bounds.
 					float r = max(t.z, 0.05);
-					dark = max(dark, (1.0 - smoothstep(0.8, 1.7, length(rel) / r)) * on_foot * tok_pool.x);
+					float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
+					vec2 rel = v_xz - t.xy;
+					contact_k = max(contact_k, (1.0 - smoothstep(LP_TOK_CONTACT.x, LP_TOK_CONTACT.y, length(rel) / r)) * on_foot * tok_pool.x);
 					vec4 c = tok_cast[i];
 					float len = length(c.xy);
 					if (c.w > 0.0 && len > 0.01) {
 						vec2 dir = c.xy / len;
 						float u = dot(rel, dir) / len;
-						float across = abs(dot(rel, vec2(-dir.y, dir.x))) / (r * mix(1.15, 0.6, clamp(u, 0.0, 1.0)));
-						float tongue = (1.0 - smoothstep(0.55, 1.0, across)) * smoothstep(-0.25, 0.15, u) * (1.0 - smoothstep(0.3, 1.0, u));
-						dark = max(dark, tongue * c.w * on_foot * tok_pool.y);
+						float across = abs(dot(rel, vec2(-dir.y, dir.x))) / (r * mix(1.1, 0.8, clamp(u, 0.0, 1.0)));
+						float tongue = (1.0 - smoothstep(0.6, 1.0, across)) * smoothstep(-0.2, 0.1, u) * (1.0 - smoothstep(0.45, 1.0, u));
+						cast_k = max(cast_k, tongue * c.w * on_foot * tok_pool.y);
 					}
 				}
-				col = mix(col, lp_room(vec4(lp.rgb, 0.0), f_lit) * 0.65, clamp(dark, 0.0, 1.0));
+				vec3 shade_tone = lp_room(vec4(lp.rgb, 0.0), f_lit / f_edge.y) * f_edge.y;
+				col = mix(col, min(col, shade_tone), clamp(cast_k, 0.0, 1.0));
+				col = mix(col, min(col, shade_tone * LP_TOK_CONTACT.z), clamp(contact_k, 0.0, 1.0));
 			}
 		} else if (f_pool > 0.0 || f_core > 0.0 || f_tok > 0.0) {
 			float lr = lum(f_shd) / max(lum(f_lit), 0.001);

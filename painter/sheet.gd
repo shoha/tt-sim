@@ -184,9 +184,9 @@ const DEFAULT_ROLES: Array[String] = [
 ## life in the air (PainterLife.life_amounts): the share of the sunlit motes that show
 ## (mote-amount, 0 to 1), the mist on the water while the sun stands east of noon (mist-amount)
 ## and after it (dusk-mist-amount). The share of a surface's own hue the light pools' shade and
-## middle steps keep (pool-own-hue, 0 to 1). Under the pools, how dark a token's soft contact shadow
-## under its feet is (pool-token-contact, 0 for none) and its shadow cast away from the nearest
-## source (pool-token-cast, 0 for none); PoolTokenShadows.
+## middle steps keep (pool-own-hue, 0 to 1). Under the pools, how strong a token's soft contact
+## shadow around its feet is (pool-token-contact, 0 for none) and its shadow cast away from the
+## source that lights its feet most (pool-token-cast, 0 for none); PoolTokenShadows.
 const DEFAULT_NUMBERS: Array[String] = [
 	"valley-air-amount",
 	"far-air-amount",

@@ -250,6 +250,20 @@ func sample(xz: Vector2) -> Color:
 	return Color8(_data[at], _data[at + 1], _data[at + 2], _data[at + 3])
 
 
+## The source that gives the most light at map XZ `p` (its weight, occluders included):
+## {xz, radius, weight}, or an empty Dictionary where no source reaches.
+func brightest(p: Vector2) -> Dictionary:
+	var best := {}
+	var top := 0.0
+	for id: String in _lights:
+		var light: Dictionary = _lights[id]
+		var w := weight(light, p, _depth_of(id, light))
+		if w > top:
+			top = w
+			best = {"xz": Vector2(light["xz"]), "radius": float(light["radius"]), "weight": w}
+	return best
+
+
 ## Rasters the dirty rects and publishes the field. Runs by itself once a frame after a change;
 ## tests call it directly.
 func flush() -> void:

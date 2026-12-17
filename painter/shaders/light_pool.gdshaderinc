@@ -32,9 +32,9 @@
 // A crown or bush (lp_crown) turns to the source the same way, over a wide span so it reads as a
 // few masses; a rock's plane takes its value from how it faces up (lp_rock). A token is not
 // repainted: TokenToon keeps its own colours and takes only a lit side toward the source
-// (lp_source_dir) and a far side sinking to the indigo. Water is a dark mirror (lp_water_body), below
-// the floor in every band, holding one broad soft reflection of the nearest source drawn out toward
-// the viewer (lp_mirror), edged by a thin shore line that brightens on the side toward the light.
+// (lp_source_dir) and a far side sinking to the indigo. Water is not repainted either: its own painted
+// surface is relit by the room (lp_water_light), with one broad soft highlight of the nearest source
+// drawn out toward the viewer (lp_mirror), brightest in its own light strokes.
 //
 // Cost: with light_pool_on 0 one uniform branch; with pools, four texel fetches on an upward face,
 // sixteen more on a face that leans (its read ahead and its gradient).
@@ -132,20 +132,29 @@ const float LP_CROWN_FORM = 0.3;
 const vec2 LP_CROWN_UP = vec2(0.7, 1.3);
 // A rock plane's value (against LP_REF_V) on its sides and on its top.
 const vec2 LP_ROCK_VALUE = vec2(0.8, 1.45);
-// Water (painter_water.gdshader, lp_water_body): a dark mirror, the room's shade at this value, lifted
-// toward the pool's middle by at most LP_WATER_WARM over a wide span of the pool's strength, so it is
-// darker than the floor in every band and shows none of the floor's steps. Its shore line's water
-// depths (meters): it rises over the first two and fades out between the last two; the glass is
-// opaque past the second.
-const float LP_WATER_VALUE = 0.4;
-const float LP_WATER_WARM = 0.35;
-const vec4 LP_WATER_RIM = vec4(0.0, 0.05, 0.08, 0.24);
-// The mirror's reflection of the nearest source (lp_mirror): how far (meters) toward the viewer the
+// A token's contact shadow on the ground (painter_ground_body, PoolTokenShadows): full inside x and
+// gone by y times the token's radius (0.7 of its bounds), and its tone against the room's shade.
+const vec3 LP_TOK_CONTACT = vec3(1.0, 1.6, 0.6);
+// Water (painter_water.gdshader, lp_water_light): the room's light on the water's own colours. In
+// shade a little cool; in a pool the pool's colour (LP_WATER_TINT of its hue) at a gain per step
+// (middle, lit, core), its steps' edges LP_WATER_SOFT times the floor's, so the water shows the pool as
+// a soft swell of light, not the floor's rings.
+const vec3 LP_WATER_SHADE = vec3(0.9, 0.95, 1.1);
+const vec3 LP_WATER_GAIN = vec3(2.4, 4.2, 5.5);
+const float LP_WATER_TINT = 1.0;
+const float LP_WATER_SOFT = 2.0;
+// The water depth (meters) past which it is opaque, the most its foam and glints are lifted by the
+// room's light, and its highlight (lp_mirror's shape): the share it keeps outside the light strokes,
+// and its strength.
+const float LP_WATER_OPAQUE = 0.05;
+const float LP_WATER_EMIT = 1.5;
+const vec2 LP_WATER_GLOW = vec2(0.6, 1.2);
+// The highlight's shape (lp_mirror): how far (meters) toward the viewer the
 // reflection is drawn out from where the pool is bright, the pool strengths over which it comes in,
 // its greatest strength, and the water depths (meters) over which it comes in from the shore, so the
-// bright side of the pool and the deeper glass overlap in a soft oval clear of the shore line.
+// bright side of the pool and the deeper water overlap in a soft oval clear of the shore.
 const float LP_MIRROR_REACH = 2.0;
-const vec2 LP_MIRROR_IN = vec2(0.38, 0.7);
+const vec2 LP_MIRROR_IN = vec2(0.3, 0.65);
 const float LP_MIRROR_K = 0.9;
 const vec2 LP_MIRROR_INSET = vec2(0.1, 0.4);
 // Its ripple: how far (meters) the slow waves move where it reads the pool, and their speed.
@@ -432,18 +441,20 @@ vec3 lp_rock(vec3 wp, vec3 plane, vec3 own) {
 	return lp_room_w(lp, lp_unit(own) * LP_REF_V * v, 1.0);
 }
 
-// Still water's body at pool `lp` (linear): the room's shade at LP_WATER_VALUE, lifted a little
-// toward the pool's middle as the pool strengthens, over a span far wider than a step's edge, so the
-// mirror is one dark glass that never shows the floor's rings.
-vec3 lp_water_body(vec4 lp) {
-	vec3 deep = lp_lin(light_pool_shade.rgb) * LP_WATER_VALUE;
-	return mix(deep, lp_lin(lp_mid_of(lp.rgb)) * LP_WATER_VALUE, LP_WATER_WARM * smoothstep(0.05, 0.7, lp.a));
+// The room's light on water at pool `lp` (a multiplier on the water's own linear colour): a little
+// cool in shade (LP_WATER_SHADE), and in a pool the pool's colour at LP_WATER_GAIN per step, so the
+// water keeps its own shallows, depths and strokes and only takes the room's light, as a token does.
+vec3 lp_water_light(vec4 lp) {
+	vec3 b = lp_bands_w(lp.a, LP_WATER_SOFT);
+	vec3 tint = mix(vec3(1.0), lp_unit(lp_lin(lp.rgb)), LP_WATER_TINT);
+	float g = mix(mix(mix(1.0, LP_WATER_GAIN.x, b.x), LP_WATER_GAIN.y, b.y), LP_WATER_GAIN.z, b.z);
+	return mix(LP_WATER_SHADE, tint * g, b.x);
 }
 
-// The nearest source's reflection on still water at world `xz`, seen along the map direction `view`
+// The nearest source's highlight on still water at world `xz`, seen along the map direction `view`
 // (unit, away from the camera), at `t` seconds: rgb its colour (linear), a its strength (0 to 1). A
-// painted mirror, not an optical one (a torch beside a pond puts its true reflection off the
-// glass): the glass holds one broad soft shape of the light where the pool on it is bright, drawn
+// painted reflection, not an optical one (a torch beside a pond puts its true reflection off the
+// water): the water holds one broad soft shape of the light where the pool on it is bright, drawn
 // out toward the viewer (the strongest of four reads up to LP_MIRROR_REACH meters along the view,
 // each weaker), so it is an oval on the side toward the source, never a ring. Slow waves move
 // where it reads (LP_MIRROR_RIPPLE), so its edge ripples gently in play.
