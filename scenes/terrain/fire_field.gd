@@ -18,14 +18,15 @@ extends Node3D
 ##
 ## What stands there is FireFires' (the reference fit's fewer, bigger fires; its header): the
 ## ember band gets no flames (the ground's glow draws it), only a spark at about one point in
-## SPARK_EVERY; in the flames band each clump of a low-frequency clump noise (clump, about
-## CLUMP_CELL_M across, its lattices turned and warped off the map's axes so clumps are blobs,
-## not hedges; it drops the points where it is lowest) stands one big fire, and the ragged
-## edges keep single stragglers; in a blaze every lattice point stands this field's own flame
-## (_flame: the point whose clump value tops its eight lattice neighbors a big flame,
-## BIG_SCALE, the blaze points beside it licks at its feet, LICK_SCALE, the rest scaled through
-## the clump range), shrunk and widened so they merge into one mass. Each plan is emitted
-## shuffled (ordered by its points' seeds), so any prefix of it is an even thinning.
+## SPARK_EVERY, and only in a large fire (FireFires.SPARK_FIRE_MIN); in the flames band each
+## clump of a low-frequency clump noise (clump, about CLUMP_CELL_M across, its lattices turned
+## and warped off the map's axes so clumps are blobs, not hedges; it drops the points where it
+## is lowest) stands one big fire, and the ragged edges keep single stragglers; in a blaze
+## every lattice point stands this field's own flame (_flame: the point whose clump value tops
+## its eight lattice neighbors a big flame, BIG_SCALE, the blaze points beside it licks at its
+## feet, LICK_SCALE, the rest scaled through the clump range), shrunk and widened so they merge
+## into one mass. Each plan is emitted shuffled (ordered by its points' seeds), so any prefix
+## of it is an even thinning.
 ##
 ## A base fire unifies the flames: the flames' heat raster
 ## (HEAT_STEP_M) sums each planned flame's height under a soft kernel, re-splatted around the

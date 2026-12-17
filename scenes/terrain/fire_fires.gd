@@ -17,7 +17,9 @@ extends RefCounted
 ##   - a blaze point stands FireField's own flame (its big flames and their licks, at the
 ##     lattice's spacing) at SIM_BLAZE_SCALE of its height and a mass's width (SIM_BLAZE_SHARE),
 ##     so a blaze merges into one mass with many small tongues inside it and no blaze flame
-##     stands as tall as the trees; the ember band keeps its sparks.
+##     stands as tall as the trees;
+##   - an ember point keeps FireField's spark only in a fire large enough to throw several
+##     (SPARK_FIRE_MIN), so a small fire throws none.
 ## Each entry's seed is its lattice point's (FireField.plan_seed, from the map seed and the
 ## point): the flames' shader hashes it for its drawing, its mirror and its size
 ## (FireLook.fire_seed), and the plan is shuffled by it.
@@ -48,6 +50,16 @@ const SINGLE_WIDTH := Vector2(0.45, 0.7)
 ## that neighbors overlap into one blaze with tongues inside it.
 const SIM_BLAZE_SCALE := 0.6
 const SIM_BLAZE_SHARE := 1.05
+## An ember point throws its spark (FireField.SPARK_EVERY) only in a fire of at least
+## SPARK_FIRE_MIN burning lattice points within SPARK_REACH points of it (burning_near), so sparks
+## rise in groups over a large fire and a small one (a hearth, a campfire) throws none: one spark
+## alone reads as a stray white mark in a still. SPARK_REACH stays within MARGIN, so neighboring
+## blocks agree. Measured on Fire tool strokes (flames tile): a 4 m brush over 3 m is the
+## smallest fire with about 18 ember points (three sparks' worth at SPARK_EVERY 6), and its ember
+## points count 32 to 54 burning points round them; a 3 m brush (8 ember points) counts 24 to 34.
+## At 35 the 4 m fire keeps 16 of its 19 ember points and the 3 m one none.
+const SPARK_REACH := 6
+const SPARK_FIRE_MIN := 35
 
 
 ## The fires of diff block `block` of `doc` (FireField.STRIDE floats each, shuffled), or empty
@@ -80,8 +92,11 @@ static func plan_block(doc: MapDocument, block: Vector2i) -> PackedFloat32Array:
 				continue
 			var key := FireField._key(ix, iz)
 			var entry := PackedFloat32Array()
-			if heat < FireField.FLAME_MIN or heat >= FireField.BLAZE_MIN:
+			if heat >= FireField.BLAZE_MIN:
 				entry = _own(doc.map_seed, key, window, i)
+			elif heat < FireField.FLAME_MIN:
+				if burning_near(window, i) >= SPARK_FIRE_MIN:
+					entry = _own(doc.map_seed, key, window, i)
 			elif center[i]:
 				entry = _fire(doc.map_seed, key, window, score, i)
 			elif score[i] >= 0.0 and not covered[i] and tops_uncovered(window, score, covered, i):
@@ -120,6 +135,19 @@ static func spill_m() -> float:
 static func heat_reach_m() -> float:
 	var width := largest_height_m() * FIRE_WIDTH.y
 	return spill_m() + FireField.HEAT_REACH.x + FireField.HEAT_REACH.y * width
+
+
+## The burning lattice points (any band) within SPARK_REACH of window point `i`, itself included:
+## the size of the fire round an ember point.
+static func burning_near(window: FireField.LatticeWindow, i: int) -> int:
+	var r := SPARK_REACH
+	var count := 0
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if dx * dx + dz * dz <= r * r + 1:
+				if window.heat[i + dz * window.width + dx] >= FireField.EMBER_MIN:
+					count += 1
+	return count
 
 
 ## Each window point's center score: its clump value plus a little heat where it burns in the

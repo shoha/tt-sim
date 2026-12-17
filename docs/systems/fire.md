@@ -61,7 +61,11 @@ is a separate effect; "Runtime" ends with what it still uses.
   (`SINGLE_SCALE` 0.8-1.15 of the base height, 0.45-0.7 wide), so no burn goes bare and no carpet
   comes back. A blaze point stands FireField's own flame at `SIM_BLAZE_SCALE` 0.6 of its height
   and `SIM_BLAZE_SHARE` 1.05 of that wide, so a blaze merges into one mass; an ember point throws
-  a spark at about one point in `SPARK_EVERY` 6. The largest fire is 3.38 m tall and 3.72 m wide
+  a spark at about one point in `SPARK_EVERY` 6, and only in a fire large enough to throw several:
+  at least `SPARK_FIRE_MIN` 35 burning lattice points within `SPARK_REACH` 6 points of it
+  (`FireFires.burning_near`). A small fire (a hearth, a campfire, a 3 m brush) throws none, since a
+  lone spark reads as a stray white mark in a still; a 4 m flames brush over 3 m, the smallest fire
+  with about three sparks' worth of ember points (18), keeps 16 of its 19. The largest fire is 3.38 m tall and 3.72 m wide
   and stands up to `spill_m` 1.755 m off its block (the farthest measured 0.27 m).
 - **The lattice window and its margin:** a decision reads only `FireField.LatticeWindow`, which
   reaches `FireFires.MARGIN` 7 lattice points past the block (a center's 3, its cover's 3 and

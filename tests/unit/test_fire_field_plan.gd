@@ -131,6 +131,20 @@ func test_the_ember_band_draws_no_flames_only_sparks() -> void:
 		assert_eq(plan[k * FireField.STRIDE + FireField.KIND], FireField.SPARK, "no flame")
 
 
+func test_a_small_fire_throws_no_spark_and_a_large_one_several() -> void:
+	for seed_offset in 4:
+		var small := _doc(30, 0)
+		small.map_seed = 5 + seed_offset
+		_dab(small, Vector2(0.3, -0.2), 1.6, 80)
+		assert_eq(_whole(small).size(), 0, "a small patch throws nothing (%d)" % small.map_seed)
+	var large := _doc(30, 0)
+	_dab(large, Vector2.ZERO, 5.0, 80)
+	var plan := _whole(large)
+	@warning_ignore("integer_division")
+	var sparks := plan.size() / FireField.STRIDE
+	assert_gt(sparks, 2, "a large fire keeps several sparks")
+
+
 func test_the_plans_trigonometry_is_held_in_literals() -> void:
 	var tolerance := Vector2.ONE * 1e-6
 	var turn := FireField.CLUMP_TURN

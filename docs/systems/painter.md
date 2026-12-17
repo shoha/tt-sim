@@ -43,7 +43,8 @@
 | `paint-turn` (a number, 0 to 1) | 1 | the sheet's `:world`, a mood or a tint | `PainterBuildings.paint_turn_share` sets the structure shaders' `paint_turn_share`: the share of a recipe roof paint's hue turn from its role's summer tone (`paint_turn`, the short way round). Under 1 two paints far apart in hue stay inside a narrow palette; Ember takes 0.15 (at 1 its teal roofs drew olive-khaki) |
 | `bush-turn` (a sheet number) | 0 | the sheet's `:world`, a mood or a tint | Turns a bush's leaf hue from the sheet's `leaf` (degrees; `PainterTreeTones._bush_lch`), so a mood whose crowns are a flower color can part its bushes from them. Fey sets 45 (rose bushes under lilac crowns) |
 | `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
-| `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 0 (core sheet: contact only) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (no token shadows, contact only, contact and cast): the card that records the choice deletes the losing side |
+| `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 1.0 | the sheet's root or a mood | `PainterOcclusion._apply` (`tok_pool`): the strengths of a token's contact shadow and of its cast shadow away from the brightest source under the pools (`PoolTokenShadows`) |
+| `token-seat` (a sheet number) | 0; the `editing` mood 1 | the sheet's root or a mood's `:world` | `PainterOcclusion._apply` (`tok_seat`): under an open sky, the strength of the soft cool mark a token's body sits on (`TOK_SEAT_EDGE` 0.75 to 1.5 of its collision box, `TOK_SEAT_TONE` (0.68, 0.72, 0.84) of the ground's colour at full strength; no cast). The shadowless editing light sets it so a small token is seated; a mood with cast shadows leaves it 0 |
 
 **Who may name the painter.** Code outside `painter/` reaches the look through seam bases
 ([lazy_loading.md](lazy_loading.md) "The seam base pattern"): `PaintedLookBase` and
@@ -471,13 +472,13 @@ pose's and can sit metres off its body), turned with its body by the box's two h
 yaw (`tok_body`), full inside 0.8 of the box and gone by 1.6 of it, so a long body is covered from
 its front feet to its rear, and drawn on a box scaled to 0.7 for a small figure (`LP_TOK_SMALL`),
 whose box is wider than its body; its centre leans 0.15 of the footprint radius (the box's smaller half
-extent) away from the source that gives the most light at its feet, in pools and in shade. With the
-cast on (off by default), in a pool it also casts a tongue about one footprint wide that starts at the
-contact's outer edge and runs 1.25 to 1.5 footprints beyond it away from that source
-(`LightPoolField.brightest`, not the nearest source and not the field's summed slope; longer the
-farther it stands from the source), fading to nothing at its tip (`PoolTokenShadows`, drawn in the
-ground's pools branch from `tok_cast`; the sheet's `pool-token-contact` and `pool-token-cast` set how
-strong, 0 for none). Both take the floor toward one violet, the room's shade tone moved toward the hue
+extent) away from the source that gives the most light at its feet, in pools and in shade. In a pool
+it also casts a tongue about one footprint wide that starts at the contact's outer edge and runs 1.25
+to 1.5 footprints beyond it away from that source (`LightPoolField.brightest`, not the nearest source
+and not the field's summed slope; longer the farther it stands from the source), fading to nothing at
+its tip (`PoolTokenShadows`, drawn in the ground's pools branch from `tok_cast`; the sheet's
+`pool-token-contact` 0.85 and `pool-token-cast` 1.0 are their strengths, which a mood may soften).
+Both take the floor toward one violet, the room's shade tone moved toward the hue
 of the pool's own outer ring (`LP_TOK_VIOLET`), so a shadow reads as the pool's cool side, not flat
 indigo; how far follows the floor's own light (`LP_TOK_DEPTH`): all the way to a step below the violet
 in shade, half way in a bright pool, so the pool's colour glows through as a dusky rose and the
