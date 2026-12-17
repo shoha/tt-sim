@@ -9,6 +9,10 @@ extends GutTest
 ## a map (so the Sun pane cannot be opened there), and the painted sky and skirt draw the void.
 ## A new map's loading screen stays up while the painter compiles, so the first map of a process
 ## never shows in the open-air look, and its Home frames the seed room in the board's free span.
+## The dialog's header asks for no shape once an enclosed place is chosen, the card's size preset
+## or not, and every Start-from picture is drawn in one box that keeps its label clear of the ring.
+
+const DIALOG_SCENE := preload("res://scenes/states/authoring/new_map_dialog.tscn")
 
 var _rigs: Array[TerraRig] = []
 
@@ -137,9 +141,7 @@ func test_a_fresh_enclosed_map_takes_the_rock_as_its_start() -> void:
 
 
 func test_the_dialog_holds_enclosed_places_as_start_from_pictures() -> void:
-	var dialog: NewMapDialog = (
-		load("res://scenes/states/authoring/new_map_dialog.tscn").instantiate()
-	)
+	var dialog: NewMapDialog = DIALOG_SCENE.instantiate()
 	add_child_autofree(dialog)
 	var ids := _enclosed_ids()
 	var tiles := dialog.biome_field.tiles
@@ -167,6 +169,72 @@ func test_the_dialog_holds_enclosed_places_as_start_from_pictures() -> void:
 	dialog._on_biome_selected(&"temperate_forest_summer_s1")
 	assert_true(dialog.landform_field.visible, "an open place has its landform again")
 	assert_eq(dialog.header.caption_label.text, NewMapDialog.SUBTITLE)
+
+
+func test_the_subtitle_asks_for_no_shape_for_an_enclosed_place_with_and_without_a_preset() -> void:
+	assert_eq(NewMapDialog.subtitle({}, false), NewMapDialog.SUBTITLE)
+	assert_eq(NewMapDialog.subtitle({}, true), NewMapDialog.SUBTITLE_ENCLOSED)
+	var preset := {"size_ft": 150}
+	assert_eq(
+		NewMapDialog.subtitle(preset, false), "A 150 ft map. Pick a place and a shape to start from."
+	)
+	assert_eq(NewMapDialog.subtitle(preset, true), "A 150 ft map. Pick a place to start from.")
+	assert_eq(
+		NewMapDialog.subtitle({"size_ft": 150, "depth_ft": 100}, true),
+		"A 150 x 100 ft map. Pick a place to start from."
+	)
+	# The title's New map card opens the dialog with its size: the header follows the pick.
+	var dialog: NewMapDialog = DIALOG_SCENE.instantiate()
+	dialog.preset = preset
+	add_child_autofree(dialog)
+	assert_false(dialog.size_field.visible, "the card chose the size")
+	var id := _enclosed_ids()[0]
+	dialog.biome_field.tiles.select(StringName(id))
+	dialog._on_biome_selected(StringName(id))
+	assert_eq(dialog.header.caption_label.text, "A 150 ft map. Pick a place to start from.")
+	assert_false(dialog.header.caption_label.text.contains("shape"), "no shape promised")
+	dialog._on_biome_selected(&"temperate_forest_summer_s1")
+	assert_eq(dialog.header.caption_label.text, NewMapDialog.preset_caption(preset))
+
+
+func test_a_filling_picture_leaves_its_label_clear_of_the_pick_ring() -> void:
+	# The 600 sheet's 177 x 80 tile: 169 x 72 of content, a 3:1 strip, a 20 px line.
+	var box := TileRow.picture_box(Vector2(169, 72), 3.0, 20.0, 4.0, 3.0)
+	assert_lte(box.y + 4.0 + 20.0 + 6.0, 72.0, "the label's room clears the ring twice over")
+	assert_almost_eq(box.x / box.y, 3.0, 0.1, "the strip keeps its aspect")
+	var narrow := TileRow.picture_box(Vector2(60, 72), 3.0, 20.0, 4.0, 3.0)
+	assert_eq(narrow, Vector2(60, 20), "a narrow tile's picture is as wide as its content")
+
+
+func test_every_start_from_tile_draws_its_picture_in_one_box() -> void:
+	var dialog: NewMapDialog = DIALOG_SCENE.instantiate()
+	dialog.preset = {"size_ft": 150}
+	add_child_autofree(dialog)
+	await wait_frames(3)
+	var tiles := dialog.biome_field.tiles
+	var caps := {}
+	var count := 0
+	for child in tiles.get_children():
+		var tile := child as Button
+		if tile == null:
+			continue
+		count += 1
+		caps[tile.get_theme_constant(&"icon_max_width")] = true
+		assert_eq(tile.size.y, NewMapDialog.BIOME_TILE_SIZE.y, "%s keeps its height" % tile.name)
+	assert_gt(count, 10, "the open places, Bare ground and the dungeon")
+	assert_eq(caps.size(), 1, "one picture box for every tile: %s" % [caps.keys()])
+	var tile: Button = tiles.find_child(_enclosed_ids()[0], false, false)
+	var content := tile.size - tile.get_theme_stylebox(&"normal").get_minimum_size()
+	var width := float(caps.keys()[0])
+	var height := width * tile.icon.get_height() / tile.icon.get_width()
+	var line := tile.get_theme_font(&"font").get_height(tile.get_theme_font_size(&"font_size"))
+	var room := content.y - height - tile.get_theme_constant(&"h_separation")
+	var ring := tile.get_theme_stylebox(&"pressed") as PickRingStyle
+	var overlap := ring.ring_inset + ring.ring_width - tile.get_theme_stylebox(&"normal").get_margin(
+		SIDE_BOTTOM
+	)
+	gut.p("picture %.0f x %.0f, label room %.1f for a %.1f line" % [width, height, room, line])
+	assert_gte((room - line) / 2.0, overlap, "the label's line ends above the ring")
 
 
 func test_the_welcome_card_says_carve_on_an_enclosed_map() -> void:

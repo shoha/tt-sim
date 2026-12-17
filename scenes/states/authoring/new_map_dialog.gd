@@ -509,12 +509,23 @@ func current_spec() -> Dictionary:
 
 
 ## The header's line when the library chose the size: "A 150 x 100 ft map. Pick a place and a
-## shape to start from." Pure.
-static func preset_caption(given: Dictionary) -> String:
+## shape to start from.", or for an `enclosed` place, which has no shape, "A 150 ft map. Pick a
+## place to start from." Pure.
+static func preset_caption(given: Dictionary, enclosed := false) -> String:
 	var width := int(given.get("size_ft", NewMap.DEFAULT_SIZE_FT))
 	var depth := int(given.get("depth_ft", width))
 	var size := "%d ft" % width if depth == width else "%d x %d ft" % [width, depth]
-	return "A %s map. Pick a place and a shape to start from." % size
+	var ask := "Pick a place to start from." if enclosed else "Pick a place and a shape to start from."
+	return "A %s map. %s" % [size, ask]
+
+
+## The header's line for the dialog's `given` preset and whether the chosen place is `enclosed`:
+## the preset's size named when it has one (preset_caption), else SUBTITLE or SUBTITLE_ENCLOSED.
+## Pure.
+static func subtitle(given: Dictionary, enclosed: bool) -> String:
+	if given.has("size_ft"):
+		return preset_caption(given, enclosed)
+	return SUBTITLE_ENCLOSED if enclosed else SUBTITLE
 
 
 func _on_size_selected(id: StringName) -> void:
@@ -567,8 +578,7 @@ func _refresh_landform_caption() -> void:
 	landform_field.visible = not enclosed
 	landform_caption.visible = not enclosed
 	landform_caption.text = String(StartingLandform.CAPTIONS.get(_landform, ""))
-	if not preset.has("size_ft"):
-		header.caption_label.text = SUBTITLE_ENCLOSED if enclosed else SUBTITLE
+	header.caption_label.text = subtitle(preset, enclosed)
 
 
 ## Whether the chosen place is an enclosed one (enclosed_biomes).
