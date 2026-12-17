@@ -42,10 +42,11 @@ const MASS_DELIVERED := {
 	# raised for the mud, not to meet this band, so the ratio is pinned rather than the
 	# density.
 	"wetland_riparian_summer_s1 bromeliad": 0.578,
-	# The crypt's stones: the sparsest clumped rule in the palette (0.006 per m2, children 0.3 m
-	# apart), placed after the crypt's stone clusters on the same rubble, deliver about half of
-	# their palette density here (0.487). The indoor rubble densities are set by how a floor
-	# reads to a token, not to this band, so the ratio is pinned rather than the density.
+	# The crypt's stones (the sparsest clumped rule in the palette: 0.006 per m2, children 0.3 m
+	# apart, placed after the crypt's stone clusters on the same rubble) deliver 0.487 of their
+	# palette density here, under the audit band's 0.55. Why is not measured. The indoor rubble
+	# densities are set by how a floor reads to a token, not to this band, so the ratio is
+	# pinned rather than the density.
 	"crypt_summer_s1 stones": 0.487,
 }
 const MASS_PIN := 0.15
