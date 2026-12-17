@@ -43,18 +43,51 @@ func test_every_core_biome_path_surface_is_a_path_with_its_own_pattern() -> void
 	assert_eq(GroundRoles.path_kind("someone_elses_lane"), 0, "unknown: the plain band")
 
 
-func test_the_indoor_floors_take_their_own_kinds_by_word() -> void:
+func test_the_indoor_floors_take_their_kinds_from_their_stated_paint() -> void:
 	var kind := func(id: String) -> String: return GroundRoles.PATH_KINDS[GroundRoles.path_kind(id)]
-	assert_eq(kind.call("dungeon_ashlar"), "ashlar")
-	assert_eq(kind.call("crypt_slab"), "slabs")
-	assert_eq(kind.call("marble_slabs"), "slabs")
-	assert_eq(kind.call("cave_floor"), "earth")
-	assert_eq(kind.call("hall_tiles"), "chequer")
-	assert_eq(kind.call("tavern_boards"), "planks")
+	for pair: Array in [
+		["dungeon_ashlar", "ashlar"],
+		["crypt_slab", "slabs"],
+		["cave_floor", "earth"],
+		["hall_tiles", "chequer"],
+		["tavern_boards", "planks"],
+	]:
+		var paint := PaletteLibrary.surface_paint(str(pair[0]))
+		assert_eq(str(paint.get("role", "")), "floor", "%s states a floor" % pair[0])
+		assert_eq(kind.call(pair[0]), pair[1], "%s draws its stated kind" % pair[0])
+		assert_eq(GroundRoles.surface_role(str(pair[0])), "path", "%s paints in a path slot" % pair[0])
+	assert_eq(kind.call("marble_slabs"), "dirt", "no word makes a slab: the data does")
 	assert_eq(kind.call("flagstone"), "plates", "a flagstone stays crazy paving")
 	assert_eq(kind.call("stone_tiles"), "tiles", "plain tiles stay a grid")
-	assert_eq(GroundRoles.surface_role("cave_floor"), "path", "a cave's floor is a path, not litter")
 	assert_eq(GroundRoles.surface_role("forest_floor"), "floor")
+
+
+func test_a_stated_paint_is_drawn_as_stated_not_pulled_toward_the_path() -> void:
+	var sheet := PainterSheet.load_sheet("core")
+	var ids := PackedStringArray(["hall_tiles", "cave_floor"])
+	var tones := PainterGroundPaths.tones(sheet, "summer", 48.0, ids)
+	var paint := PaletteLibrary.surface_paint("hall_tiles")
+	var ramp := PainterGroundPaths.stated_ramp(sheet, "summer", 48.0, paint["tones"])
+	for v in 2:
+		var t: Array = paint["tones"][v]
+		var stated := PainterSheet.lch_of_color(Color(t[0], t[1], t[2]).linear_to_srgb())
+		var mid := PainterSheet.lch_of_color(ramp[v * 3 + 1])
+		assert_almost_eq(mid.x, stated.x, 0.002, "the chequer's tone %d is its stated lightness" % v)
+		assert_almost_eq(mid.y, stated.y, 0.002, "and its stated chroma")
+	assert_eq(tones["lit"][0], PainterTones.linear(ramp[2]), "the dark tile's lit step")
+	assert_eq(tones["lit"][1], PainterTones.linear(ramp[5]), "the light tile's lit step")
+	var hall_size := GroundRoles.PATH_KIND_SIZE[GroundRoles.PATH_KINDS.find("chequer")]
+	assert_almost_eq(tones["zoom"][0], hall_size / float(paint["scale_m"]), 0.0001, "its scale")
+	assert_eq(tones["zoom"][2], 1.0, "an empty slot draws at its kind's size")
+	var cave: Array = PaletteLibrary.surface_paint("cave_floor")["tones"][0]
+	var cave_mid := PainterSheet.lch_of_color(Color(cave[0], cave[1], cave[2]).linear_to_srgb())
+	var both := PainterGroundPaths.stated_ramp(
+		sheet, "summer", 48.0, PaletteLibrary.surface_paint("cave_floor")["tones"]
+	)
+	var l0 := PainterSheet.lch_of_color(both[1]).x
+	var l1 := PainterSheet.lch_of_color(both[4]).x
+	assert_almost_eq((l0 + l1) * 0.5, cave_mid.x, 0.002, "one tone: its variants either side")
+	assert_lt(cave_mid.x, PainterSheet.tone_lch(sheet, "summer", "path", 48.0).x - 0.3, "dark")
 
 
 func test_an_indoor_biome_draws_its_base_ground_as_its_own_surface() -> void:

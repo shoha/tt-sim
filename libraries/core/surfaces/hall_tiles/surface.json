@@ -1,11 +1,28 @@
 {
 	"albedo_mean_linear": [
-		0.5339,
-		0.2932,
-		0.1771
+		0.4316,
+		0.3299,
+		0.3711
 	],
 	"kind": "stone_tiles",
 	"label": "Hall tiles",
+	"paint": {
+		"kind": "chequer",
+		"role": "floor",
+		"scale_m": 0.7,
+		"tones": [
+			[
+				0.2977,
+				0.0664,
+				0.0456
+			],
+			[
+				0.5643,
+				0.5948,
+				0.6987
+			]
+		]
+	},
 	"role": "built",
 	"tile_m": 3.2
 }

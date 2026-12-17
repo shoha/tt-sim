@@ -74,6 +74,9 @@ uniform float key_lit = 1.0;
 uniform vec3 p_lit[16];
 uniform vec3 p_shd[16];
 uniform int p_kind[8];
+// Per slot, how much finer than its kind's own size the pattern is drawn (GroundRoles.path_zoom: a
+// surface's stated scale_m); 0 (unset) reads as 1.
+uniform float p_zoom[8];
 uniform int path_only = -1;
 uniform sampler2D path_map : hint_default_black, filter_nearest, repeat_disable;
 uniform bool path_map_present = false;
@@ -101,13 +104,12 @@ uniform vec4 sw_seed = vec4(0.0);
 const float SEAM_DARK = 0.38;
 // The indoor floors' patterns (path_pattern), in meters: an ashlar course and the unit its blocks
 // are two or three of (1.2 and 1.8 m by 0.6 m: bold dressed blocks, not brick paving at the home
-// view), a slab's length and width, a chequer tile's side, and how much of a seam's shade a
-// chequer's dark tile takes.
+// view), a slab's length and width and a chequer tile's side. GroundRoles.PATH_KIND_SIZE holds
+// each kind's size as these give it, which a stated scale_m redraws the pattern over (p_zoom).
 const float ASHLAR_COURSE = 0.6;
 const float ASHLAR_UNIT = 0.6;
 const vec2 SLAB_SIZE = vec2(2.4, 1.2);
 const float CHEQUER_SIZE = 0.6;
-const float CHEQUER_DARK = 1.0;
 // A path under snow (path_dust): the trodden track's packed snow, the ground's snow times these
 // (linear). Warmer and grayer, not bluer (card painter-winter-path, owner: a bluer, darker track
 // matched the snow's own cast shadows, the same hue, and read as more shade): lit a warm gray-beige
@@ -876,8 +878,9 @@ vec3 path_pattern(int kind, vec2 q, float px) {
 		pebble *= smoothstep(1.5, 3.0, 0.1 / max(px, 0.0001));
 		r = vec3(patch * 0.7 + pebble * (fract(h * 7.3) > 0.4 ? 0.6 : -0.6), 0.0, 0.5);
 	} else if (kind == 9) {
-		// Chequer: square tiles of CHEQUER_SIZE in two values by parity, a light and a dark tile
-		// side by side (the dark one a step deeper by the seam's shade), with thin joints.
+		// Chequer: square tiles of CHEQUER_SIZE laid on the map's axes, by parity one of the slot's
+		// two variants each (a surface stating two tones: its dark tile the first, its light tile
+		// the second; the offsets saturate the variant), with thin joints.
 		size = CHEQUER_SIZE;
 		vec2 g = q / size + warp * 0.12;
 		vec2 c = floor(g);
@@ -886,7 +889,7 @@ vec3 path_pattern(int kind, vec2 q, float px) {
 		float h = p_hash(vec3(c.x, 111.0, c.y));
 		float dark = mod(c.x + c.y, 2.0);
 		float seam = 1.0 - smoothstep(0.03, 0.065, e + wob * 0.02);
-		r = vec3(mix(0.45, -0.5, dark) + (h - 0.5) * 0.15, max(seam, dark * CHEQUER_DARK), h);
+		r = vec3(mix(0.7, -0.7, dark) + (h - 0.5) * 0.1, seam, h);
 	}
 	float cells = size / max(px, 0.0001);
 	r.x *= smoothstep(1.5, 3.0, cells);
@@ -958,7 +961,8 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		pslot = path_slot(q);
 		kind = pslot >= 0 ? p_kind[pslot] : 0;
 		if (kind > 0 && mk < 0.5) {
-			pat = path_pattern(kind, q, px);
+			float zoom = p_zoom[pslot] > 0.0 ? p_zoom[pslot] : 1.0;
+			pat = path_pattern(kind, q * zoom, px * zoom);
 		}
 	}
 	float pv = zp.g + (p_noise(p * 1.4 + 33.0) - 0.5) * 0.35 + j * 0.3 + (pat.z - 0.5) * 0.25;

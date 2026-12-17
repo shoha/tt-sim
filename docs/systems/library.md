@@ -463,13 +463,29 @@ Facts of the S5 build (still true of the shipped folder):
   `dungeon_ashlar`, `crypt` on `crypt_slab`, `cave` on `cave_floor`; no plants, sparse rubble;
   a palette biome keeps its def's tags, `PaletteLibrary.is_enclosed` reads the tag, and New map
   does not offer an enclosed biome), beside two more indoor floors to paint (`tavern_boards`, `hall_tiles`). The Painted look draws
-  none of a surface's maps: `GroundRoles` gives each a role tone (`ashlar`, `slab`, `boards` are
-  path words, and `cave` is a path word ahead of `floor`; the three indoor biomes paint as path)
-  and `PainterGroundPaths` a pattern (ashlar, slabs, earth, chequer for the indoor floors) and a
-  tone moved toward its `albedo_mean_linear`. Every mean is measured over the surface's albedo
-  map (the build copies it and the check only checks its shape, so a mean set by hand would
-  outlive the texture it no longer describes); a floor's Painted tone is changed by repainting its
-  preset in core-library (`docs/surface_provenance.md` there). Every biome-def is `surfaces: library`: `ground.surface`,
+  none of a surface's maps: `GroundRoles` gives each a role tone by the words of its id, and
+  `PainterGroundPaths` a pattern and a tone moved toward its `albedo_mean_linear`. Every mean is
+  measured over the surface's albedo map (the build copies it and the check only checks its
+  shape, so a mean set by hand would outlive the texture it no longer describes).
+- **A surface's stated paint.** A `surface.json` may carry an optional `paint` block, which the
+  Painted ground draws exactly as stated instead of reading the id (`SurfacePaint`):
+  `{"role": "floor", "kind": "<pattern kind>", "tones": [[r, g, b]] or [[r, g, b], [r, g, b]],
+  "scale_m": <number>}`. `role` `floor` is a floor laid wall to wall: it paints in a path slot,
+  and a biome whose ground surface states one paints as that surface. `kind` is one of
+  `GroundRoles.PATH_KINDS` (an unknown kind draws as the plain band). `tones` is one or two linear
+  colours, each three numbers from 0 to 1: the floor's middle tone, or a two-tone pattern's two (a
+  chequer's dark tile first, its light tile second); the floor's lit and shade steps are the mood's
+  steps from it at its own hue (`PainterGroundPaths.stated_ramp`), never pulled toward the sheet's
+  path tone. `scale_m` (above 0, at most 16) is the pattern's size in metres: a chequer tile's
+  side, an ashlar course, a board's width, a slab's width, an earth patch (`GroundRoles.path_zoom`
+  scales the kind's own size, `PATH_KIND_SIZE`, to it). No other key is allowed; plantgen's check
+  rejects any other shape, and tt-sim drops a malformed block with a warning. The five indoor
+  floors state theirs (ashlar 0.6 m, slabs 1.2 m, earth 3 m, planks 0.4 m, chequer 0.7 m); their
+  `albedo_mean_linear` is their stated tone (a two-tone floor's: the mean of the two) within 0.02
+  per channel, and is still measured from the albedo map (`test_library_core_surfaces`), so the
+  PBR texture, the swatch and the painted floor agree. A stated tone is set by what renders: the
+  afternoon sun warms a lit tone, so the dungeon's and the crypt's tones are bluer than the
+  blue-grey and bone they paint as. Every biome-def is `surfaces: library`: `ground.surface`,
   `cliff`, `scree`, `water_bed`, `shore`, accents and paths are bare names that resolve to the
   library's own surface (a core surface keeps its bare runtime name, so the compiled palette
   table is the installed one with the library's maps behind each entry). The installed biomes

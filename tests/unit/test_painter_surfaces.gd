@@ -84,7 +84,10 @@ func test_every_core_surface_has_a_ground_role() -> void:
 	var ids := DirAccess.get_directories_at(SURFACES_DIR)
 	assert_gt(ids.size(), 30, "the core library's surfaces are listed")
 	for id in ids:
-		assert_gt(GroundRoles.surface_rule(id), -1, "%s resolves by a rule" % id)
+		var stated := not PaletteLibrary.surface_paint(id).is_empty()
+		assert_true(
+			stated or GroundRoles.surface_rule(id) > -1, "%s states its paint or has a rule" % id
+		)
 	assert_eq(GroundRoles.surface_role("gravel_sandstone"), "path")
 	assert_eq(GroundRoles.surface_role("cliff_sandstone"), "rock")
 	assert_eq(GroundRoles.surface_role("dirt_mud"), "shore")
@@ -102,7 +105,10 @@ func test_every_core_biome_paints_in_its_own_ground_surface_role() -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BIOMES_DIR + "/" + file))
 		var id := file.get_basename()
 		var surface: String = (data.get("ground", {}) as Dictionary).get("surface", "")
-		assert_gt(GroundRoles.biome_rule(id), -1, "%s resolves by a rule" % id)
+		var stated := not PaletteLibrary.surface_paint(surface).is_empty()
+		assert_true(
+			stated or GroundRoles.biome_rule(id) > -1, "%s's ground states its paint or has a rule" % id
+		)
 		var role := GroundRoles.biome_role(id)
 		if DRY_BIOMES.has(id):
 			# These paint in a derived tone of their own, not their surface's role (a lush

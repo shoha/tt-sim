@@ -14,7 +14,10 @@ extends RefCounted
 ## far hue moves in OKLab). A pale caliche, a gray cobble and a honey sandstone flag part, and every
 ## mood and sun still moves them as it moves the path. The pattern is the surface's kind
 ## (GroundRoles.path_kind: dirt, cobble, plates, tiles, gravel, planks and the indoor ashlar,
-## slabs, earth and chequer), drawn by the ground shader (path_pattern). A map's base surface takes
+## slabs, earth and chequer), drawn by the ground shader (path_pattern). A surface that states its
+## paint (SurfacePaint: the indoor floors) is drawn as stated instead: its tones as its middle
+## (stated_ramp, no pull toward the path), its kind, and its pattern at its scale_m (the slot's
+## zoom, GroundRoles.path_zoom). A map's base surface takes
 ## the first slot when it is a path, so a map made from an indoor biome (whose ground surface is
 ## one) draws its whole floor as that surface. The slot map (R8, one texel
 ## per height sample, nearest) holds the slot whose blurred weight is largest there, 255 where no
@@ -190,6 +193,7 @@ static func tones(
 	var lit := PackedVector3Array()
 	var shade := PackedVector3Array()
 	var kinds := PackedInt32Array()
+	var zooms := PackedFloat32Array()
 	var surfaces := PaletteLibrary.surfaces()
 	var num := func(prop: String) -> float: return PainterSheet.number(sheet, mood, prop, elevation)
 	var share: float = num.call("path-own")
@@ -197,12 +201,18 @@ static func tones(
 	var base := PainterSheet.tone_lch(sheet, mood, "path", elevation)
 	for k in MAX_SLOTS:
 		var id := ids[k] if k < ids.size() else ""
-		var own := own_lch(surfaces.get(id, {}))
-		var mid := earth(base if own.x < 0.0 else toward(base, own, share), own, dust)
-		var ramp := slot_ramp(sheet, mood, elevation, mid, far_hue(own))
+		var entry: Dictionary = surfaces.get(id, {})
+		var ramp: Array[Color]
+		if entry.has("paint"):
+			ramp = stated_ramp(sheet, mood, elevation, entry["paint"]["tones"])
+		else:
+			var own := own_lch(entry)
+			var mid := earth(base if own.x < 0.0 else toward(base, own, share), own, dust)
+			ramp = slot_ramp(sheet, mood, elevation, mid, far_hue(own))
 		lit.append_array([PainterTones.linear(ramp[2]), PainterTones.linear(ramp[5])])
 		shade.append_array([PainterTones.linear(ramp[0]), PainterTones.linear(ramp[3])])
 		kinds.append(GroundRoles.path_kind(id) if not id.is_empty() else 0)
+		zooms.append(GroundRoles.path_zoom(id) if not id.is_empty() else 1.0)
 	var uniforms := PainterMeadowSwathes.tones(sheet, mood, elevation)
 	uniforms[&"path_dust"] = dust
 	uniforms[&"cliff_snow"] = num.call("cliff-snow")
@@ -213,6 +223,7 @@ static func tones(
 		"lit": lit,
 		"shade": shade,
 		"kind": kinds,
+		"zoom": zooms,
 		"fields": PainterFields.tones(sheet, mood, elevation),
 		"uniforms": uniforms,
 	}
@@ -223,6 +234,7 @@ static func set_tones(material: ShaderMaterial, tones: Dictionary) -> void:
 	material.set_shader_parameter(&"p_lit", tones["lit"])
 	material.set_shader_parameter(&"p_shd", tones["shade"])
 	material.set_shader_parameter(&"p_kind", tones["kind"])
+	material.set_shader_parameter(&"p_zoom", tones["zoom"])
 	for group: String in ["fields", "uniforms"]:
 		var values: Dictionary = tones[group]
 		for key: StringName in values:
@@ -357,6 +369,30 @@ static func slot_ramp(
 ) -> Array[Color]:
 	var ramp := PainterTones.ramp(sheet, mood, "path", elevation, "ground-", mid, 1.0, 0.0, far)
 	return lit_own_hue(ramp, sheet, mood, elevation) if far else ramp
+
+
+## The six ramp colors of a surface that states its paint (SurfacePaint), from its `tones` (one or
+## two linear [r, g, b]) exactly: the middle is the stated tone, not moved toward the sheet's path,
+## and its lit and shade steps are the mood's, at the tone's own hue (slot_ramp's far form). One
+## tone gives the ramp's two variants either side of it in value; two give the first variant at
+## the first tone and the second at the second (a chequer's dark and light tile). Pure.
+static func stated_ramp(
+	sheet: Dictionary, mood: String, elevation: float, tones: Array
+) -> Array[Color]:
+	var lch := func(t: Variant) -> Vector3:
+		return PainterSheet.lch_of_color(Color(float(t[0]), float(t[1]), float(t[2])).linear_to_srgb())
+	var first: Vector3 = lch.call(tones[0])
+	if tones.size() < 2:
+		return slot_ramp(sheet, mood, elevation, first, true)
+	var key := (
+		"ground-value-spread" if "ground-value-spread" in PainterSheet.DEFAULT_NUMBERS else "value-spread"
+	)
+	var spread := PainterSheet.number(sheet, mood, key, elevation)
+	var second: Vector3 = lch.call(tones[1])
+	var dark := slot_ramp(sheet, mood, elevation, first + Vector3(spread, 0.0, 0.0), true)
+	var light := slot_ramp(sheet, mood, elevation, second - Vector3(spread, 0.0, 0.0), true)
+	var out: Array[Color] = [dark[0], dark[1], dark[2], light[3], light[4], light[5]]
+	return out
 
 
 ## `ramp` (PainterTones.ramp's six colors: shade, middle, lit per variant) with each lit step at

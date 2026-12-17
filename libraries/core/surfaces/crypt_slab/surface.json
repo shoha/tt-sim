@@ -1,11 +1,23 @@
 {
 	"albedo_mean_linear": [
-		0.2785,
-		0.3609,
-		0.4859
+		0.5571,
+		0.6537,
+		0.8377
 	],
 	"kind": "brick",
 	"label": "Crypt slab",
+	"paint": {
+		"kind": "slabs",
+		"role": "floor",
+		"scale_m": 1.2,
+		"tones": [
+			[
+				0.5574,
+				0.6527,
+				0.8383
+			]
+		]
+	},
 	"role": "built",
 	"tile_m": 7.2
 }
