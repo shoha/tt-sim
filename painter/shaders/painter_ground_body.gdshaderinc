@@ -301,6 +301,9 @@ const vec2 RELIEF_PLANE = vec2(0.37, 0.61);
 const float RELIEF_PLANE_W = 0.03;
 const vec3 RELIEF_SIENNA = vec3(1.12, 0.92, 0.8);
 const vec3 RELIEF_TEAL = vec3(0.86, 1.0, 1.1);
+// How far an enclosed floor's own hue moves to the room's shade hue under the light pools (its
+// value kept), so its shade and middle steps keep the room's indigo.
+const float ROOM_FLOOR_OWN_SHADE = 0.7;
 const float RELIEF_EDGE = 0.03;
 const float RELIEF_STEEP = 0.1;
 const float RELIEF_OWN_W = 0.2;
@@ -542,6 +545,7 @@ uniform vec2 tok_pool = vec2(0.0);
 // The sun (tt-sim's foliage_sun global: the direction toward it and its weight): the seam at a foot
 // leans to the side the shadow falls (card painter-tree-ground).
 global uniform vec4 foliage_sun;
+#include "res://painter/shaders/room_ink.gdshaderinc"
 // How far below the shade color the pool goes, and the seam's weight on sunlit ground (its full
 // weight is in the shade).
 const float SHADE_DEEP = 0.8;
@@ -1403,6 +1407,16 @@ void vertex() {
 		NORMAL = grid_nrm;
 		UV = grid_pos.xz;
 	}
+	if (room_cut.z > 0.0 && !skirt) {
+		// The cut (room_ink.gdshaderinc): ground above it is flattened onto it, level, and drawn
+		// as ink.
+		float wy0 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+		float wy1 = ink_clamp(wy0);
+		if (wy1 < wy0) {
+			VERTEX.y += (wy1 - wy0) / max(MODEL_MATRIX[1][1], 1.0e-4);
+			NORMAL = vec3(0.0, 1.0, 0.0);
+		}
+	}
 #endif
 	v_n = world_frame ? normalize(mat3(MODEL_MATRIX) * NORMAL) : NORMAL;
 #ifdef PAINTER_DAB
@@ -2042,6 +2056,22 @@ void fragment() {
 	f_pool = contact.x * on_ground;
 	f_core = contact.y * on_ground;
 	f_tok = contact.z;
+	if (room_cut.z > 0.0) {
+		// The enclosed floor (room_ink.gdshaderinc): the rock's top and the cut are flat ink,
+		// unlit, and the skirt round the map is the block's dark side. A dab above the ink is
+		// dropped (the ink covers it).
+		float ink_a = skirt ? 1.0 : 0.0;
+		vec3 ink = skirt ? INK_COL : ink_at(xz, v_wy, ink_a);
+#ifdef PAINTER_DAB
+		if (v_wy > ink_y() - 0.05) {
+			discard;
+		}
+#endif
+		if (ink_a > 0.0) {
+			ALBEDO = vec3(0.0);
+			EMISSION = ink;
+		}
+	}
 }
 
 void light() {
@@ -2081,6 +2111,15 @@ void light() {
 			? step(rel + (f_edge.x - 0.5) * 0.15, turn)
 			: 1.0 - smoothstep(turn - 0.03, turn + 0.03, rel + (f_edge.x - 0.5) * 0.15);
 		float shade = mix(1.0, max(cast, turned), key_lit);
+		// The enclosed floor lies under the rock, which the sun never crosses: its floors draw lit, in
+		// their surfaces' own tones, with no cast shadow and no occlusion pool or seam (a token's sun
+		// shadow and the occlusion round it read as a blue puddle on a blue-grey ashlar, the rock's
+		// as a teal smear along the walls); a rock face keeps its form's turn.
+		float room_floor = 0.0;
+		if (room_cut.z > 0.0 && v_wy < ink_y() - INK_RIM_M) {
+			room_floor = 1.0 - smoothstep(0.2, 0.5, 1.0 - normalize(f_n).y);
+			shade = mix(1.0, turned, key_lit) * (1.0 - room_floor);
+		}
 		// The form's aspect (card look-relief): the landform's normal (the pixel's own on a steep face
 		// the landform falls with) along the sun's bearing. A side facing the sun takes a warm step up;
 		// a side facing away, short of the terminator, goes part way to its shade color. So a hill
@@ -2174,7 +2213,13 @@ void light() {
 			// deeper shade) is laid on after the palette: inside the palette a floor brighter than
 			// the value scale's ceiling (a stated day tone) clamps stone and joint to one value.
 			vec4 lp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
-			col = lp_room(lp, f_lit / f_edge.y) * f_edge.y;
+			// An enclosed floor's own hue is moved ROOM_FLOOR_OWN_SHADE of the way to the room's shade
+			// hue (its value kept), so an unlit blue-slate ashlar keeps the room's indigo where it
+			// would read a saturated royal blue.
+			vec3 own = f_lit / f_edge.y;
+			vec3 shade_hue = lp_unit(lp_lin(light_pool_shade.rgb)) * lum(own);
+			own = mix(own, shade_hue, ROOM_FLOOR_OWN_SHADE * room_floor);
+			col = lp_room(lp, own) * f_edge.y;
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);
@@ -2238,7 +2283,7 @@ void light() {
 			vec3 soil = mix(deep, litter_col * lr * occ_k.z, occ_k.w);
 			vec3 soil_shd = mix(deeper, litter_col * lr * occ_k.z * SHADE_DEEP, occ_k.w * 0.6);
 			col = mix(col, deeper, f_pool * shade);
-			col = mix(col, mix(soil, soil_shd, shade), f_core * mix(SEAM_LIT, 1.0, shade));
+			col = mix(col, mix(soil, soil_shd, shade), f_core * mix(SEAM_LIT, 1.0, shade) * (1.0 - room_floor));
 			col *= mix(vec3(1.0), vec3(0.74, 0.84, 0.8), f_tok);
 		}
 		DIFFUSE_LIGHT += col;
