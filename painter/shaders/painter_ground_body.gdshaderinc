@@ -1829,7 +1829,10 @@ void fragment() {
 	if (fire_present != 0 && !skirt) {
 		glow_em = burn_ground(xz, p, TIME, lit, shd);
 	}
-	EMISSION = glow_em;
+	// Under the light pools the fire's own pool in the field is its light on the ground: the baked
+	// glow, thresholded on the coarse fire-sim grid, would print that grid's stairs into the pool's
+	// bright heart.
+	EMISSION = light_pool_on > 0.0 ? vec3(0.0) : glow_em;
 	f_lit = lit;
 	f_shd = shd;
 	f_cut = (cut_amp > 0.0 ? be_cut(st) * cut_amp : 0.0) - cast_end;

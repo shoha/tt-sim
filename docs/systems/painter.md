@@ -338,7 +338,12 @@ The steps are soft edges on the strength (shade to middle at 0.16, middle to lit
 wide soft edge, lit to a small gold core at 0.80), made to wander by slow warped sine waves (a
 value noise's square cells printed a stair into the outline). The middle is the palette's middle
 warmed toward the pool's colour, the lit step the palette's cream tinted by the pool, the core the
-palette's gold, nearer full value than the surface (the source's own glow). One palette for every
+palette's gold, nearer full value than the surface (the source's own glow). Daylight is told from
+a flame by the pool's colour (its blue over its red), since the field carries colour and not kind:
+a `shaft` pool's lit step is its own pale blue-white at the lit step's value, and its core a paler
+version of that, never gold. Under pools the ground drops the fire's baked glow (its EMISSION): the
+fire's own pool in the field is its light, and the glow, thresholded on the coarse fire-sim grid,
+would print stairs into the pool's bright heart. One palette for every
 surface makes the room one place; `pool-own-hue` (0 by default) is the share of a surface's own hue
 the shade and middle steps keep, so a honey tavern floor and a blue dungeon floor can differ. On
 the stand-in room under the approved picture's sources the floor reads unlit #131347, middle
@@ -347,10 +352,15 @@ four texels eased by a smoothstep, so outlines curve at every zoom. A side face 
 meter in front of itself; a rock's plane is also scaled by how it turns to the pool's source (the
 field's gradient points at it), so it shows planes, while a wall's face beside a torch on that wall
 is not (it looks away along the gradient). Walls and props take their value from the key's steps,
-a wall twice the floor's, so the room's walls read against its floor. Readers: the ground, both
-structure shaders, the yard and yard ground, props, plants and rocks (`painter_selector`), grass
-marks, the tree block-in and strokes (the palette's shade by value and a soft warm lift fullest on
-the crown's underside, no steps: rings on a crown read as blotches), water (dark glass, a sheen of
+a wall twice the floor's, so the room's walls read against its floor. A structure's face
+(`lp_wall`) also multiplies the paint by its texture's value over its plain tone, so courses and
+joints read as soft value steps inside a pool, and its steps are 2.5 times as soft as the floor's
+with their wander climbing the face, so a lit band fades along a wall instead of ending in a
+vertical cut. Readers: the ground, both structure shaders, the yard and yard ground, props, plants
+and rocks (`painter_selector`), grass marks, the tree block-in and strokes (the palette's shade by
+value, moving to the palette's middle and then a soft warm lift fullest on the crown's underside,
+no steps: rings on a crown read as blotches; under pools a crown's albedo carries only its value,
+since light() divides the room's colour by it and a leaf green with no red would read teal), water (dark glass, a sheen of
 the palette's middle tinted by the pool and sparse small glints of its core) and TokenToon (a pool
 is a light of the pool's colour by the token's bands, each face by the pool in front of it, and
 the shade band the room's indigo). Under Painted and an enclosed mood the fire's clusters are pools of

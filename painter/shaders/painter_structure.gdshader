@@ -101,6 +101,8 @@ varying vec3 f_shd;
 varying vec3 f_mid;
 varying vec3 f_lit;
 varying float f_wob;
+// The face's lit tone over its plain ramp's (its courses and joints): the light pools' value steps.
+varying float f_course;
 // x: half the width of the light's steps, y: how far the wobble moves them (soft on snow), z: the
 // light's share under which a point is in cast shadow, w: how far the wobble moves that share.
 varying vec4 f_soft;
@@ -333,6 +335,7 @@ void fragment() {
 	f_lit = snow_warm(o_lit, sp.w * cover);
 	f_shd = mix(o_shd, snow_sky_shade(o_shd, o_mid, up * (1.0 - roll.y)), cover);
 	f_mid = o_mid;
+	f_course = lp_luma(f_lit) / max(lp_luma(lit), 1e-4);
 	// A varying cannot be an inout argument: the burn works on copies.
 	vec3 burn_shd = f_shd;
 	vec3 burn_mid = f_mid;
@@ -370,8 +373,8 @@ void light() {
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_soft.x, tone_lo + f_soft.x, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
 		col = mix(col, f_shd, cast * cast_amount);
-		// The key's steps give the room's paint its value, so a wall keeps its form under the pools,
-		// a step lighter than the floor it rises from (LP_WALL_LIFT) so the room's walls read.
-		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), col * LP_WALL_LIFT);
+		// Under the pools the key's steps give the room's paint its value and the courses its steps
+		// (lp_wall).
+		DIFFUSE_LIGHT += lp_wall(col, f_course, v_wp, f_n);
 	}
 }

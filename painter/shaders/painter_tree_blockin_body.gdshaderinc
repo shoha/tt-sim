@@ -993,6 +993,12 @@ void fragment() {
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
 #endif
+	if (light_pool_on > 0.0) {
+		// Under the pools light() paints the room's colour by the crown's value and divides by the
+		// albedo; a leaf green with no red would keep no red of the pool's warmth and read teal, so
+		// the albedo carries only its value.
+		ALBEDO = vec3(lp_luma(ALBEDO));
+	}
 }
 
 // The color is the palette's (ALBEDO, ambient off): the sun only steps the block-in into the cool
