@@ -83,6 +83,22 @@ func test_a_fieldless_fire_is_not_loaded_and_a_cold_field_asks_nothing() -> void
 	cold.free()
 
 
+func test_a_book_spark_in_the_air_is_a_fading_ember() -> void:
+	# White-gold only at the outline; in the air weaker, gone below the quad's top, and colored
+	# from the flame's own amber and crimson rather than the spark white.
+	var tie := _const("SPARK_TIE")
+	assert_lt(tie[0], tie[1])
+	assert_lte(tie[1], 0.0, "a spark is fully white-gold only at or inside the outline")
+	assert_lt(_const("SPARK_AIR")[0], 1.0)
+	var fade := _const("SPARK_FADE_H")
+	assert_lt(fade[1], _const("ROOM")[0], "an airborne spark is gone before the quad's top")
+	var source := FireLook.FLAMES_SHADER.code
+	assert_true(source.contains("mix(TONE_AMBER, TONE_CRIMSON"), "the air ember takes flame tones")
+	assert_true(
+		source.contains("mix(ember_color, spark_color, tied)"), "white-gold is bound to the body"
+	)
+
+
 func test_the_bounds_hold_every_quad_at_the_jitter_maxima() -> void:
 	var tall := FireFires.largest_height_m()
 	var blaze := FireField.BLAZE_HEIGHT_M * FireField.BIG_SCALE.y * FireFires.SIM_BLAZE_SCALE
