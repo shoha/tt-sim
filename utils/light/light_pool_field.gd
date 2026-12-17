@@ -11,9 +11,11 @@ extends RefCounted
 ##   a    the pool strength, 0 outside every pool, the screen sum of the sources' weights;
 ##   rgb  the pools' colour (largest channel 1), the sources' colours mixed by their squared weight,
 ##        so a pool keeps its own colour near its source and two colours blend only where they meet.
-## A source's weight falls from 1 at the source to 0 at its radius; the edge wanders by a few slow
-## angular waves (a phase per source, from its id) and a value noise, so no pool is a disc, and the
-## kind shapes the fall (KINDS: a shaft of daylight is a firm-edged patch, a torch a cone).
+## Light flows radially from its source: a source's weight falls from 1 at the source to 0 at its
+## radius alike in every direction, so on open floor its bands are concentric rings, cut only where
+## an occluder blocks it. The kind shapes the fall (KINDS: a shaft of daylight is a firm-edged
+## patch, a torch a cone), and only a fire breathes: its edge takes two or three broad lobes of a
+## few percent of the radius (`breathe`, a phase per source from its id), never notches.
 ## The occluders (each a closed outline in map XZ: a drawn wall's or a building's plan) stop a pool:
 ## per source a depth map of BINS angles holds the distance to the nearest outline edge, and a texel
 ## beyond it takes nothing (soft over WALL_SOFT_M). An outline that holds the source itself (a torch
@@ -46,30 +48,21 @@ const WALL_SOFT_M := 0.2
 ## The bins on each side whose cuts a texel averages (4: about 5.6 degrees, 0.5 m at 5 m out), so
 ## a shadow beside a wall's end is a soft wedge, not a straight notch.
 const CUT_SPREAD := 4
-## How far the field's noise moves an occluder's edge, as a share of its distance.
-const CUT_WANDER := 0.05
 ## An occluder edge nearer a source than this (meters) does not stop it: a torch hung on a wall's
 ## face lights the room in front of the face.
 const NEAR_M := 0.3
-## How far past its radius a wandering edge may reach (the rect a source dirties, with WARP_M).
-const EDGE_REACH := 1.3
-## The outline's warp (warp()): how far (meters) a texel reads the sources' fall from where it
-## stands, and the pattern's two scales (1/m: waves of about 5.7 m and 2.4 m). A slow-falloff
-## pool's edge follows its few angular waves as straight runs metres long; through the warp a 6 m
-## pool's edge bends into a few broad lobes, and two band edges a metre or two apart bend
-## differently instead of running parallel like contour lines.
-const WARP_M := 1.1
-const WARP_F := Vector2(1.1, 2.6)
-## The share of a source's radius over which the warp grows from nothing.
-const WARP_HOLD := 0.35
-## Per kind: `wobble`, how far the edge wanders (a share of the radius), and `firm`, how much the
-## fall is held flat to the edge (0: a cone from the source; 1: a flat patch with a soft rim).
+## How far past its radius a source's edge may reach, as a share of it (a fire's lobes; the rect a
+## source dirties).
+const EDGE_REACH := 1.1
+## Per kind: `breathe`, how far a fire's edge swells and shrinks in its broad lobes (a share of the
+## radius; 0 for a steady source, round), and `firm`, how much the fall is held flat to the edge
+## (0: a cone from the source; 1: a flat patch with a soft rim).
 const KINDS := {
-	"torch": {"wobble": 0.12, "firm": 0.0},
-	"lamp": {"wobble": 0.08, "firm": 0.0},
-	"hearth": {"wobble": 0.16, "firm": 0.15},
-	"fire": {"wobble": 0.16, "firm": 0.15},
-	"shaft": {"wobble": 0.05, "firm": 0.75},
+	"torch": {"breathe": 0.0, "firm": 0.0},
+	"lamp": {"breathe": 0.0, "firm": 0.0},
+	"hearth": {"breathe": 0.05, "firm": 0.15},
+	"fire": {"breathe": 0.05, "firm": 0.15},
+	"shaft": {"breathe": 0.0, "firm": 0.75},
 }
 const DEFAULT_KIND := "torch"
 ## The shader globals that hold the room palette, in step order (shade, middle, lit, core).
@@ -96,13 +89,7 @@ var _tex: ImageTexture = null
 var _dirty: Array[Rect2] = []
 var _queued := false
 var _active := false
-var _noise := FastNoiseLite.new()
 var _last: Dictionary = {}
-
-
-func _init() -> void:
-	_noise.seed = 7
-	_noise.frequency = 0.35
 
 
 ## The process's one field, which the painted board reads. It is dropped when the scene tree's
@@ -263,6 +250,20 @@ func sample(xz: Vector2) -> Color:
 	return Color8(_data[at], _data[at + 1], _data[at + 2], _data[at + 3])
 
 
+## The source that gives the most light at map XZ `p` (its weight, occluders included):
+## {xz, radius, weight}, or an empty Dictionary where no source reaches.
+func brightest(p: Vector2) -> Dictionary:
+	var best := {}
+	var top := 0.0
+	for id: String in _lights:
+		var light: Dictionary = _lights[id]
+		var w := weight(light, p, _depth_of(id, light))
+		if w > top:
+			top = w
+			best = {"xz": Vector2(light["xz"]), "radius": float(light["radius"]), "weight": w}
+	return best
+
+
 ## Rasters the dirty rects and publishes the field. Runs by itself once a frame after a change;
 ## tests call it directly.
 func flush() -> void:
@@ -328,7 +329,7 @@ static func _normal(id: String, record: Dictionary) -> Dictionary:
 
 
 static func _rect_of(light: Dictionary) -> Rect2:
-	var reach := float(light["radius"]) * EDGE_REACH + WARP_M
+	var reach := float(light["radius"]) * EDGE_REACH
 	return Rect2(Vector2(light["xz"]) - Vector2(reach, reach), Vector2(reach, reach) * 2.0)
 
 
@@ -362,9 +363,8 @@ func _texel(at: int, p: Vector2, near: Array[Dictionary], depth: Array[PackedFlo
 	var keep := 1.0
 	var csum := Vector3.ZERO
 	var wsum := 0.0
-	var bent := warp(p)
 	for k in near.size():
-		var w := weight(near[k], p, depth[k], _noise.get_noise_2d(p.x, p.y), bent)
+		var w := weight(near[k], p, depth[k])
 		if w <= 0.0:
 			continue
 		keep *= 1.0 - w
@@ -385,60 +385,43 @@ func _texel(at: int, p: Vector2, near: Array[Dictionary], depth: Array[PackedFlo
 	_data[at + 3] = roundi((1.0 - keep) * 255.0)
 
 
-## A source's weight at map XZ `p` (0 to 1): the fall from the source to its wandering edge,
-## shaped by its kind, cut behind an occluder (`depth`, its depth map) and scaled by its strength.
-## `wob` is the field's value noise at `p` (-1 to 1). The fall is read at `p` moved by `bent` (the
-## outline's warp, warp(p)); the cut at `p` itself, so a wall's shadow stays on the wall. Pure.
-static func weight(
-	light: Dictionary, p: Vector2, depth: PackedFloat32Array, wob: float, bent := Vector2.ZERO
-) -> float:
+## A source's weight at map XZ `p` (0 to 1): the fall from the source to its edge, alike in every
+## direction (a fire's edge breathes in broad lobes, KINDS `breathe`), shaped by its kind, cut
+## behind an occluder (`depth`, its depth map) and scaled by its strength. Pure.
+static func weight(light: Dictionary, p: Vector2, depth: PackedFloat32Array) -> float:
 	var r: float = light["radius"]
-	# The warp grows from nothing at the source over WARP_HOLD of the radius: the heart stays on it.
 	var off := p - Vector2(light["xz"])
-	off += bent * smoothstep(0.0, WARP_HOLD * r, off.length())
 	var d := off.length()
 	if d >= r * EDGE_REACH:
 		return 0.0
 	var kind: Dictionary = KINDS[light["kind"]]
 	var th := atan2(off.y, off.x)
-	var ph: float = light["phase"]
-	var wander := (
-		0.9 * sin(3.0 * th + ph) + 0.6 * sin(5.0 * th + ph * 2.3) + 0.4 * sin(2.0 * th + ph * 3.7)
-	)
-	var edge := 1.0 + float(kind["wobble"]) * (0.55 * wander + 0.8 * wob)
+	var edge := 1.0 + float(kind["breathe"]) * lobes(th, float(light["phase"]))
 	var u := clampf(1.0 - d / (r * edge), 0.0, 1.0)
 	var firm: float = kind["firm"]
 	var w := lerpf(u, smoothstep(0.0, 0.3, u), firm)
 	if not depth.is_empty():
-		var own := p - Vector2(light["xz"])
-		w *= 1.0 - cut(depth, atan2(own.y, own.x), own.length(), wob)
+		w *= 1.0 - cut(depth, th, d)
 	return w * float(light["strength"])
 
 
-## The outline's warp at map XZ `p` (meters, at most WARP_M): two scales of warped sine waves at
-## slants to the map's axes, one per axis. In world space, so an outline never swims as the camera
-## moves. Pure.
-static func warp(p: Vector2) -> Vector2:
-	var a := p * WARP_F.x
-	var b := Vector2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * WARP_F.y
-	var w := Vector2(
-		sin(a.y + 1.3 * sin(a.x * 0.7 + 0.4)), sin(a.x * 1.1 + 1.4 * sin(a.y * 0.8 + 2.3))
-	)
-	w += 0.6 * Vector2(sin(b.y * 1.2 + 0.9 * sin(b.x + 1.1)), sin(b.x + 1.1 * sin(b.y * 0.9 + 4.2)))
-	return w * (WARP_M / 1.6)
+## A fire's breathing edge at angle `th` around it (about -1 to 1): two and three broad lobes at the
+## source's own phase `ph`, smooth all the way round, so the outline swells in a few places and
+## never shows a notch. Pure.
+static func lobes(th: float, ph: float) -> float:
+	return 0.6 * sin(2.0 * th + ph) + 0.4 * sin(3.0 * th + ph * 1.7)
 
 
 ## How much of a source's light an occluder takes at angle `th` and distance `d` (0 to 1): the
-## cut of the bins within CUT_SPREAD of `th`, tent-weighted, each soft over WALL_SOFT_M, its edge
-## moved by `wob` (CUT_WANDER). Along a wall's face the bins agree and the cut is as sharp as one
-## bin's; at a wall's end they differ, and the shadow's side is a soft, wandering edge, not a
-## straight notch. Pure.
-static func cut(depth: PackedFloat32Array, th: float, d: float, wob: float) -> float:
+## cut of the bins within CUT_SPREAD of `th`, tent-weighted, each soft over WALL_SOFT_M. Along a
+## wall's face the bins agree and the cut is as sharp as one bin's; at a wall's end they differ, and
+## the shadow's side is a soft edge, not a straight notch. Pure.
+static func cut(depth: PackedFloat32Array, th: float, d: float) -> float:
 	var centre := int(fposmod(th / TAU, 1.0) * BINS)
 	var total := 0.0
 	var weights := 0.0
 	for k in range(-CUT_SPREAD, CUT_SPREAD + 1):
-		var edge: float = depth[(centre + k + BINS) % BINS] * (1.0 + CUT_WANDER * wob)
+		var edge: float = depth[(centre + k + BINS) % BINS]
 		var tent := float(CUT_SPREAD + 1 - absi(k))
 		total += tent * smoothstep(edge - WALL_SOFT_M, edge + WALL_SOFT_M, d)
 		weights += tent

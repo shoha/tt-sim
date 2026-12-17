@@ -75,7 +75,7 @@ func test_a_walls_end_casts_a_soft_edge() -> void:
 	for b in 64:
 		depth[b] = 2.0
 	var at := func(bin: float) -> float:
-		return LightPoolField.cut(depth, bin / LightPoolField.BINS * TAU, 4.0, 0.0)
+		return LightPoolField.cut(depth, bin / LightPoolField.BINS * TAU, 4.0)
 	assert_almost_eq(at.call(30.5), 1.0, 1e-4, "behind the wall: dark")
 	assert_almost_eq(at.call(120.5), 0.0, 1e-4, "clear of it: lit")
 	var edge: float = at.call(64.5)
@@ -118,33 +118,49 @@ func test_removing_a_light_clears_only_its_area() -> void:
 	field.flush()
 	assert_eq(field.sample(Vector2(-9.0, -9.0)).a, 0.0, "its pool is gone")
 	assert_eq(field.sample(Vector2(9.0, 9.0)), kept, "the other pool is untouched")
-	var reach := (3.0 * LightPoolField.EDGE_REACH + LightPoolField.WARP_M) * 2.0 / field.texel_m
+	var reach := 3.0 * LightPoolField.EDGE_REACH * 2.0 / field.texel_m
 	assert_lte(int(field.stats()["texels"]), ceili(reach + 2) * ceili(reach + 2), "only its rect")
 
 
-func test_the_warp_bends_the_edge_and_keeps_the_heart() -> void:
-	var biggest := 0.0
-	for k in 400:
-		var p := Vector2(fmod(k * 1.37, 23.0) - 11.0, fmod(k * 2.11, 19.0) - 9.0)
-		biggest = maxf(biggest, LightPoolField.warp(p).length())
-	assert_lte(biggest, LightPoolField.WARP_M * 1.42, "the warp stays within its reach")
-	assert_gt(biggest, LightPoolField.WARP_M * 0.5, "and moves the read")
-	var light := {
-		"xz": Vector2(2.0, 3.0), "radius": 6.0, "kind": "fire", "phase": 0.0, "strength": 1.0
-	}
-	var at := Vector2(2.0, 3.0)
+## Light flows radially: a steady source's weight is the same all the way round at one distance.
+func test_a_steady_pool_is_round() -> void:
 	var none := PackedFloat32Array()
-	assert_almost_eq(
-		LightPoolField.weight(light, at, none, 0.0, LightPoolField.warp(at)), 1.0, 0.001, "the heart"
-	)
-	var moved := 0
-	for k in 24:
-		var p := at + Vector2.from_angle(k * TAU / 24.0) * 5.0
-		var a := LightPoolField.weight(light, p, none, 0.0)
-		var b := LightPoolField.weight(light, p, none, 0.0, LightPoolField.warp(p))
-		if absf(a - b) > 0.03:
-			moved += 1
-	assert_gt(moved, 12, "the edge wanders off the unwarped fall")
+	for kind: String in ["torch", "lamp", "shaft"]:
+		var light := {
+			"xz": Vector2(2.0, 3.0), "radius": 6.0, "kind": kind, "phase": 1.3, "strength": 1.0
+		}
+		var lo := 2.0
+		var hi := -1.0
+		for k in 48:
+			var w := LightPoolField.weight(
+				light, Vector2(2.0, 3.0) + Vector2.from_angle(k * TAU / 48.0) * 4.0, none
+			)
+			lo = minf(lo, w)
+			hi = maxf(hi, w)
+		assert_almost_eq(hi - lo, 0.0, 1e-4, "%s: round" % kind)
+
+
+## Only a fire breathes: its edge swells and shrinks by a few percent of the radius in broad lobes,
+## and its heart stays on the source.
+func test_only_a_fire_breathes_in_broad_lobes() -> void:
+	var none := PackedFloat32Array()
+	var light := {
+		"xz": Vector2.ZERO, "radius": 6.0, "kind": "fire", "phase": 0.4, "strength": 1.0
+	}
+	assert_almost_eq(LightPoolField.weight(light, Vector2.ZERO, none), 1.0, 1e-4, "the heart")
+	var ring: Array[float] = []
+	for k in 72:
+		ring.append(LightPoolField.weight(light, Vector2.from_angle(k * TAU / 72.0) * 4.5, none))
+	assert_gt(ring.max() - ring.min(), 0.02, "the edge breathes")
+	assert_lt(ring.max() - ring.min(), 0.15, "by a few percent")
+	var turns := 0
+	for k in 72:
+		var a := ring[(k + 71) % 72]
+		var b := ring[k]
+		var c := ring[(k + 1) % 72]
+		if (b > a and b > c) or (b < a and b < c):
+			turns += 1
+	assert_lte(turns, 6, "at most three broad lobes, no notches")
 
 
 func test_an_empty_list_publishes_a_zero_field() -> void:
@@ -177,6 +193,83 @@ func test_pools_are_read_under_an_enclosed_mood_only() -> void:
 		assert_eq(PaintedLook.pools_read(true, "core", mood), enclosed, mood)
 		assert_false(PaintedLook.pools_read(false, "core", mood), "%s under Classic" % mood)
 	assert_true(PaintedLook.pools_read(true, "core", "enclosed_provisional"))
+
+
+## A token in a pool casts its shadow away from the source, longer farther out; none outside.
+func test_a_token_casts_its_shadow_away_from_the_source() -> void:
+	var field := _field()
+	field.set_light("a", TORCH)
+	field.flush()
+	var tokens := PackedVector4Array(
+		[Vector4(1.0, 0.0, 0.4, 0.0), Vector4(3.5, 0.0, 0.4, 0.0), Vector4(12.0, 0.0, 0.4, 0.0)]
+	)
+	var none := PackedVector4Array()
+	var casts := PoolTokenShadows.casts(tokens, none, field)
+	assert_gt(casts[0].x, 0.0, "away from the torch at the origin")
+	assert_gt(casts[0].w, 0.5, "strong in the pool")
+	var near := Vector2(casts[0].x, casts[0].y).length()
+	assert_gt(Vector2(casts[1].x, casts[1].y).length(), near, "longer farther out")
+	assert_eq(casts[2], Vector4.ZERO, "none outside every pool")
+	field.set_active(false)
+	assert_eq(
+		PoolTokenShadows.casts(tokens, none, field)[0], Vector4.ZERO, "none while the pools are off"
+	)
+
+
+## A token's footprint is its box's smaller half extent, so a box wider than a small figure's body
+## does not size its shadow; its body turns with it.
+func test_a_footprint_is_the_box_smaller_extent() -> void:
+	var body := PoolTokenShadows.body_of(Basis(Vector3.UP, PI * 0.5), Vector2(0.3, 0.12))
+	assert_almost_eq(Vector2(body.x, body.y).length(), 1.0, 1e-4, "a unit axis")
+	assert_almost_eq(absf(body.y), 1.0, 1e-4, "turned a quarter, its x axis lies along z")
+	assert_almost_eq(PoolTokenShadows.foot_radius(body, 0.5), 0.12, 1e-4, "the smaller extent")
+	assert_almost_eq(PoolTokenShadows.foot_radius(Vector4.ZERO, 0.5), 0.5, 1e-4, "no box: radius")
+	var field := _field()
+	field.set_light("a", TORCH)
+	field.flush()
+	var tokens := PackedVector4Array([Vector4(3.5, 0.0, 0.4, 0.0)])
+	var cast := PoolTokenShadows.casts(tokens, PackedVector4Array([body]), field)[0]
+	var expected := PoolTokenShadows.cast_at(Vector2(3.5, 0.0), 0.12, field)
+	assert_almost_eq(cast.x, expected.x, 1e-4, "sized by the footprint")
+	assert_almost_eq(cast.w, expected.w, 1e-4, "the same strength")
+
+
+## A cast shadow's length past the contact is measured in the token's footprints: 1.25 to 1.5 of
+## them, and a token twice the size casts a shadow twice as long from the same spot.
+func test_a_cast_shadow_is_sized_by_the_token() -> void:
+	var field := _field()
+	field.set_light("a", TORCH)
+	field.flush()
+	var at := Vector2(3.5, 0.0)
+	var small := PoolTokenShadows.cast_at(at, 0.2, field)
+	var big := PoolTokenShadows.cast_at(at, 0.4, field)
+	var small_len := Vector2(small.x, small.y).length()
+	var big_len := Vector2(big.x, big.y).length()
+	assert_almost_eq(big_len, 2.0 * small_len, 1e-4, "in proportion")
+	assert_lte(big_len, 1.5 * 2.0 * 0.4 + 1e-4, "at most 1.5 footprints")
+	assert_gte(big_len, 1.25 * 2.0 * 0.4 - 1e-4, "at least 1.25 of them")
+
+
+## The shadow points away from the source that gives the most light at the feet, not the nearest.
+func test_a_shadow_points_away_from_the_brightest_source() -> void:
+	var field := _field()
+	field.set_light("a", TORCH)
+	var weak := _torch(Vector2(4.0, 0.0))
+	weak["strength"] = 0.3
+	field.set_light("b", weak)
+	field.flush()
+	var at := Vector2(2.6, 0.0)
+	assert_eq(field.brightest(at)["xz"], Vector2.ZERO, "the strong torch gives the most light")
+	var cast := PoolTokenShadows.cast_at(at, 0.4, field)
+	assert_gt(cast.x, 0.0, "away from the strong torch, toward the weak nearer one")
+	assert_gt(cast.w, 0.5, "strong in the pool")
+
+
+## The room palette keeps a little of each surface's own hue (pool-own-hue 0.35 in the core sheet).
+func test_a_room_keeps_a_little_of_its_own_hue() -> void:
+	var pal := PaintedLook.palette_of(PainterSheet.load_sheet("core"), "enclosed_provisional")
+	assert_eq(pal.size(), 4, "four steps")
+	assert_almost_eq(pal[0].w, 0.35, 0.001, "pool-own-hue")
 
 
 ## Off (an open-sky mood), a field holding a fire's and a lamp's sources rasters nothing and
