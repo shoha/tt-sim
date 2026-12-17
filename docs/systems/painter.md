@@ -294,6 +294,19 @@ worker thread once their data is loaded.
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
   tone are measured from the asset's own material. A new mood or sun elevation re-tones the same
   materials; nothing is rebuilt.
+- **The lit step's hue mixes as a vector.** A role's lit step turns toward the sheet's `lit-hue`
+  by its lit pull (`PainterTones.lit_turn`) by mixing the two hues as unit vectors in the OKLab ab
+  plane, never as angles, so a `lit-hue` keyed past the point opposite a role's hue moves the lit
+  colour continuously: the hue swings through the role's own and the chroma dips there (an angle
+  turned the short way round flipped Fey's lilac crowns from sky blue to salmon in one clock minute
+  at dawn). Up to 90 degrees apart the chroma is whole and the hue within a few degrees of an angle
+  turn. Building roles add a fixed chroma vector instead (`PainterBuildings.lit_step`).
+- **The valley air adds its colour.** `PainterAir`'s glaze adds the air's OKLab ab to the ground's,
+  so the ground turns toward the hue BETWEEN its own and the air's: a rose air over a mint meadow
+  sums to yellow-ochre and a violet one to teal. A realm whose air and ground are far apart in hue
+  keeps the air thin (Fey's low sun at 0.03), or keys an air near the ground's hue that lifts it
+  (Fey's mint-silver night air). The key light and the ambient change no painted pixel: the painted
+  surfaces draw their palette, so a mood's warmth lives in its sheet tones and its air.
 - **Zone maps.** A zone map is a texture on the document's height-sample grid (one texel per
   sample, blurred one sample) that tells the ground shader which role a place paints in:
   `GroundZoneMaps` keeps the zone map (RGBA8: meadow share, path, rock, shore), the char map (R8,

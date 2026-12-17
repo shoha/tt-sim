@@ -118,10 +118,9 @@ static func steps(lch: Vector3, shape: Dictionary) -> Array[Vector3]:
 		Vector2(sa, sb).length(),
 		fposmod(rad_to_deg(atan2(sb, sa)), 360.0)
 	)
+	var turned := lit_turn(lch.z, float(shape["lit-hue"]), float(shape["lit-pull"]))
 	var lit := Vector3(
-		minf(LIT_MAX_L, lch.x + float(shape["lit-lift"])),
-		lch.y * LIT_CHROMA,
-		_hue_toward(lch.z, float(shape["lit-hue"]), float(shape["lit-pull"]))
+		minf(LIT_MAX_L, lch.x + float(shape["lit-lift"])), lch.y * LIT_CHROMA * turned.y, turned.x
 	)
 	return [shade, lch, lit]
 
@@ -140,7 +139,19 @@ static func linear_ramp(colors: Array[Color]) -> PackedVector3Array:
 	return out
 
 
-## `hue` turned `amount` (0..1) of the short way toward `target` (degrees).
-static func _hue_toward(hue: float, target: float, amount: float) -> float:
-	var delta := fposmod(target - hue + 180.0, 360.0) - 180.0
-	return fposmod(hue + delta * clampf(amount, 0.0, 1.0), 360.0)
+## The lit step's turn of `hue` toward `target` (degrees) by `amount` (0..1), as (hue, chroma
+## share). The two hues are mixed as unit vectors in the OKLab ab plane, never as angles: an angle
+## turned the short way round flips side the moment the target passes the point opposite the hue
+## (a lilac crown's lit side went from sky blue to salmon in one clock minute while Fey's dawn
+## lit-hue swept past it). The vector mix has no such point: as the target crosses the opposite
+## hue, the lit hue swings through the role's own hue and the chroma share dips, so the colour moves
+## continuously. Up to a target 90 degrees away the share stays 1 and the hue lies within a few
+## degrees of an angle turn by `amount`. The share is the mixed vector's length
+## over (1 - amount), at most 1: it falls toward 0 only where the two hues nearly cancel. Pure.
+static func lit_turn(hue: float, target: float, amount: float) -> Vector2:
+	var a := clampf(amount, 0.0, 1.0)
+	var mixed := Vector2.from_angle(deg_to_rad(hue)).lerp(Vector2.from_angle(deg_to_rad(target)), a)
+	var share := minf(1.0, mixed.length() / maxf(1.0 - a, 0.001))
+	if mixed.length() < 1e-6:
+		return Vector2(fposmod(hue, 360.0), 0.0)
+	return Vector2(fposmod(rad_to_deg(mixed.angle()), 360.0), share)

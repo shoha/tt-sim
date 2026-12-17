@@ -1089,8 +1089,8 @@
       valley-air: oklch(0.54 0.170 34);  valley-air-amount: 0.16;
       /* The roofs and crowns start down toward the night's dark crimson-violet, so the half hour
          from dusk to the blue hour does not carry the whole fall from the day's tones. */
-      roof-clay: oklch(0.44 0.170 20);  roof-shingle: oklch(0.48 0.140 36);
-      roof-turf: oklch(0.38 0.150 12);  roof-thatch: oklch(0.52 0.130 52);
+      roof-clay: oklch(0.46 0.180 12);  roof-shingle: oklch(0.46 0.150 8);
+      roof-turf: oklch(0.40 0.150 355);  roof-thatch: oklch(0.50 0.140 30);
       leaf: oklch(0.46 0.180 24);
     }
     /* The ember hour (20:00): the sun gone, the board in its violet shade before the moon, a red
@@ -1100,6 +1100,7 @@
       sky: oklch(0.15 0.090 304);  horizon: oklch(0.42 0.190 24);
       haze: oklch(0.36 0.130 30);
       shade-hue: 300;  shade-depth: 0.55;
+      ground: oklch(0.24 0.140 30);  grass: oklch(0.23 0.140 26);
       roof-clay: oklch(0.36 0.140 5);  roof-shingle: oklch(0.39 0.125 22);
       roof-turf: oklch(0.32 0.125 0);  roof-thatch: oklch(0.42 0.115 42);
       leaf: oklch(0.40 0.165 23);
@@ -1117,7 +1118,9 @@
       sky: oklch(0.10 0.055 305);  horizon: oklch(0.30 0.170 30);
       ambient: oklch(0.28 0.120 318);  ambient-energy: 0.45;
       haze: oklch(0.26 0.120 22);
-      ground: oklch(0.24 0.140 30);  grass: oklch(0.23 0.140 26);  floor: oklch(0.21 0.110 24);
+      /* Under the moon the lit ground shows, where the ember hour showed its shade: a darker
+         ground and a thinner red air keep the night the darkest hour. */
+      ground: oklch(0.19 0.130 30);  grass: oklch(0.18 0.130 26);  floor: oklch(0.17 0.100 24);
       building-lit: 0.3;
       leaf: oklch(0.34 0.150 22);  needle: oklch(0.24 0.090 345);
       stone: oklch(0.27 0.065 316);  path: oklch(0.54 0.150 50);  shore: oklch(0.46 0.140 42);
@@ -1131,7 +1134,7 @@
       ground-lit-pull: 0.3;  ground-lit-lift: 0.02;  grass-lit-pull: 0.3;  grass-lit-lift: 0.02;
       crown-lit-lift: 0.06;  crown-lit-pull: 0.4;
       gold-share: 0.3;  gold-lift: 0.2;  gold-turn: 18;  gold-chroma: 1.2;
-      valley-air: oklch(0.40 0.180 30);  valley-air-amount: 0.22;  far-air-amount: 0;
+      valley-air: oklch(0.40 0.180 30);  valley-air-amount: 0.14;  far-air-amount: 0;
     }
   }
 
@@ -1185,23 +1188,23 @@
       /* A soft lilac smoke with a rose-lavender shade: a pastel plume, never a gray one. */
       smoke: oklch(0.94 0.045 330);  smoke-shade: oklch(0.78 0.080 300);  smoke-tint: 1;
     }
-    /* The low sun (17:00): the rose-gold hour. A warm rose key, a rose sky over a rose horizon
-       (the far air mixes the horizon into the far meadow, and a peach-gold one at h35 over mint
-       read as a yellow-green wash), a thin far air, a rose air in the hollows and firmer, longer
-       shadows; the mint keeps its hue and
-       its lit step takes only a little of the rose (any gold in the air or the lit pull turns mint
-       chartreuse: a gold horizon and haze at h40 to h60 washed the whole board yellow-green), and
-       the crowns' lit faces glow rose. The motes thicken. */
+    /* The low sun (17:00): the rose-gold hour. A warm rose key, a rose sky over a rose horizon,
+       firmer, longer shadows; the mint keeps its hue and its lit step takes only a little of the
+       rose, and the crowns' lit faces glow rose. The motes thicken. The valley air is nearly off:
+       the air pass adds its color to the ground's in OKLab, and a rose air (h10) added to the mint
+       meadow (h162) lands between them, on yellow-ochre (a far meadow pixel measured h82 with the
+       air at 0.14 and h139 with the pass off; the key and ambient light changed no pixel, since
+       the painted surfaces draw their palette). A gold air or lit pull does the same (chartreuse). */
     @key low {
       cast-shadow: 0.6;
       sun: oklch(0.88 0.100 22);  sun-energy: 1.0;
       sky: oklch(0.78 0.095 345);  horizon: oklch(0.88 0.085 8);
       ambient: oklch(0.80 0.100 318);
-      haze: oklch(0.84 0.095 355);  far-air-amount: 0.1;
+      haze: oklch(0.84 0.095 355);  far-air-amount: 0.05;
       ground: oklch(0.77 0.125 162);  grass: oklch(0.75 0.135 158);
       lit-hue: 10;  lit-pull: 0.45;  ground-lit-pull: 0.12;  grass-lit-pull: 0.12;  crown-lit-pull: 0.45;
       crown-lit-lift: 0.07;
-      valley-air: oklch(0.84 0.100 10);  valley-air-amount: 0.14;
+      valley-air: oklch(0.84 0.100 10);  valley-air-amount: 0.03;
       mote: oklch(0.96 0.080 30);  mote-amount: 0.6;  mist-amount: 0.3;
     }
     /* Dusk (19:30): a rose twilight. The key a rose-coral, the sky lilac over a coral horizon, the
@@ -1219,7 +1222,8 @@
          the blue hour the whole board shows its shade tone, and at the full pull it read as a
          periwinkle lake. */
       ground-shade-pull: 0.3;
-      valley-air: oklch(0.82 0.100 345);  valley-air-amount: 0.2;
+      /* A rose-lilac air over the mint nearly cancels it to a gray teal: a thin one. */
+      valley-air: oklch(0.82 0.100 345);  valley-air-amount: 0.05;
       mote-amount: 0.8;  mist-amount: 0.45;  dusk-mist-amount: 0.4;
     }
     /* The blue hour (20:00): a lilac hush before the moon, a rose afterglow at the horizon. It
@@ -1233,6 +1237,8 @@
          shade depth it read as a deep teal sea). */
       ground: oklch(0.76 0.100 164);  grass: oklch(0.74 0.105 158);
       ground-shade-pull: 0.15;  ground-shade-depth: 0.95;
+      /* The night's mint-silver air (below), a little thinner. */
+      valley-air-amount: 0.1;
     }
     /* Night: luminous and moonlit, never dark. A mint-silver moon over a lilac-indigo sky, a
        moonlit meadow of a cooler, deeper mint (the blue lives in the shade and the sky, never in the
@@ -1244,7 +1250,7 @@
       sky: oklch(0.42 0.110 290);  horizon: oklch(0.58 0.110 318);
       ambient: oklch(0.66 0.110 286);  ambient-energy: 0.62;
       haze: oklch(0.56 0.100 296);
-      ground: oklch(0.66 0.110 164);  grass: oklch(0.64 0.115 158);  floor: oklch(0.60 0.100 170);
+      ground: oklch(0.70 0.110 164);  grass: oklch(0.68 0.115 158);  floor: oklch(0.62 0.100 170);
       ground-shade-pull: 0.3;
       leaf: oklch(0.62 0.110 306);  needle: oklch(0.50 0.090 286);  bark: oklch(0.50 0.050 40);
       stone: oklch(0.64 0.050 280);  path: oklch(0.72 0.060 300);  shore: oklch(0.74 0.060 292);
@@ -1263,7 +1269,10 @@
       water-shallow: oklch(0.80 0.120 175);  water-mid: oklch(0.72 0.110 220);
       water-deep: oklch(0.62 0.140 295);  water-lit: oklch(0.88 0.100 175);
       water-shade: oklch(0.56 0.120 290);  water-glint: oklch(0.96 0.060 175);
-      valley-air: oklch(0.66 0.110 300);  valley-air-amount: 0.12;
+      /* The air is the moonlight on the meadow: a mint-silver glaze that lifts the mint toward
+         its own hue (the air pass adds its color to the ground's in OKLab, and a violet air at
+         h300 over the mint h164 summed to a teal, the meadow read as water). */
+      valley-air: oklch(0.88 0.080 168);  valley-air-amount: 0.14;
       mote-amount: 1;  mote-size: 3.6;  mist-amount: 0.4;
     }
   }

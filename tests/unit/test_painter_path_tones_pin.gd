@@ -4,7 +4,9 @@ extends GutTest
 ## and the two shade variants, linear RGB) in summer and in winter. The numbers in PINNED_FILE are
 ## the tones the path code gave before the indoor floors' far-hue branch (toward, slot_ramp,
 ## lit_own_hue) was added, taken by running that code: a change aimed at the indoor floors must
-## leave every outdoor road, cobble and plaza exactly as it was. The indoor floors are left out;
+## leave every outdoor road, cobble and plaza exactly as it was. The summer lit steps of the earth,
+## sand and plank paths carry the lit step's OKLab hue mix (PainterTones.lit_turn), under 0.001
+## linear from an angle turn. The indoor floors are left out;
 ## test_painter_ground_paths covers them.
 
 ## The surfaces pinned (each in slot 0 alone) and the mood keys: mood and sun elevation.

@@ -115,6 +115,62 @@ func test_the_realms_day_has_no_step() -> void:
 		assert_lt(worst, 1.0, what)
 
 
+## The crowns' baked palette moves continuously with the clock: no shade, middle or lit tone of a
+## tree's leaf row steps by more than COLOR_STEP (OKLab distance) between two clock minutes. Fey's
+## dawn lit-hue sweeps past the
+## point opposite its lilac leaf, where a hue turned the short way round flipped a crown's lit side
+## from sky blue (#67bceb) to salmon (#ec9883) in one minute (PainterTones.lit_turn mixes the hues
+## as OKLab vectors instead). Sampled over the hours where the realms' lit hues move fastest.
+func test_the_crowns_colour_has_no_step() -> void:
+	const COLOR_STEP := 0.06
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	var windows := {"otherworld.fey": [5.5, 7.0], "otherworld.ember": [4.0, 5.0], "summer": [4.0, 7.0]}
+	var rows: Array[int] = []
+	var table := PainterTreeTones.row_table()
+	for species: String in table:
+		if not PainterTreeSpecies.is_bush(species) and (table[species] as Dictionary).has("leaf"):
+			var r := int(table[species]["leaf"])
+			for v in PainterTreeTones.VARIANTS:
+				rows.append(r * PainterTreeTones.VARIANTS + v)
+	var lab_of := func(c: Color) -> Vector3:
+		return PainterSheet.oklab_of(PainterSheet.lch_of_color(c))
+	for mood: String in windows:
+		var prev: Image = null
+		var worst := 0.0
+		var what := ""
+		var h: float = windows[mood][0]
+		while h <= float(windows[mood][1]):
+			var el := DefaultSun.settings_for_time(h).elevation_degrees
+			var pal: Image = PainterTreeTones.bake(core, mood, el)["palette"]
+			if prev != null:
+				for y in rows:
+					for x in [0, pal.get_width() / 2, pal.get_width() - 1]:
+						var a := pal.get_pixel(x, y)
+						var b := prev.get_pixel(x, y)
+						var d: float = (lab_of.call(a) as Vector3).distance_to(lab_of.call(b))
+						if d > worst:
+							worst = d
+							what = "%s row %d tone %d at %.2f h: #%s -> #%s" % [
+								mood, y, x, h, b.to_html(false), a.to_html(false)
+							]
+			prev = pal
+			h += 1.0 / 60.0
+		gut.p("largest crown step: %s (%.3f)" % [what, worst])
+		assert_lt(worst, COLOR_STEP, what)
+
+
+## The lit step's hue turn has no side flip: a target hue moved past the point opposite the role's
+## hue moves the lit colour (as OKLab a, b) by a small step, and up to 90 degrees away the chroma
+## is kept whole.
+func test_the_lit_turn_is_continuous_through_the_opposite_hue() -> void:
+	var lab := func(t: Vector2) -> Vector2: return Vector2.from_angle(deg_to_rad(t.x)) * t.y
+	var before: Vector2 = lab.call(PainterTones.lit_turn(318.0, 138.5, 0.45))
+	var after: Vector2 = lab.call(PainterTones.lit_turn(318.0, 137.5, 0.45))
+	assert_lt(before.distance_to(after), 0.05, "%s -> %s" % [before, after])
+	assert_almost_eq(PainterTones.lit_turn(140.0, 95.0, 0.3).y, 1.0, 1e-6)
+	assert_almost_eq(PainterTones.lit_turn(140.0, 50.0, 0.45).y, 1.0, 1e-6)
+
+
 ## Wherever the key changes side in one step (PainterScene.key_rotation()), nothing shows its light:
 ## the lit amount is 0, and every painted surface that steps by the key reads that amount
 ## (key_lit), so buildings and crowns go to their shade through the blue hour as the ground does.
