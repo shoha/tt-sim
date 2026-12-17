@@ -419,12 +419,33 @@ func _define_inset_field() -> void:
 ## than at rest. A tile with no picture shows TileRow.placeholder_picture(). An icon-over-word
 ## choice tile (the Sun pane's Sunlight and Shadows) is not a picture tile: it is a segment, the
 ## Tile variation, picked by the ink fill.
+##
+## PictureTileFill is the PictureTile of a row whose pictures fill their tiles (TileRow.photo_fill,
+## New map's Start-from strips): there the label is the tile's last line and sits on the content's
+## bottom, so with a 4 px pad a picked tile's descenders lie under the ring. Its bottom pad clears
+## the ring (PICK_BAND_INSET + PICK_RING, 7 px). A tile whose picture keeps its own size leaves room
+## under the label and keeps the 4 px pad, so the panes' measured heights hold.
 func _define_picture_tile() -> void:
+	var style := _picture_tile_boxes(PICK_INSET + PICK_RING)
+	for state: String in ["pressed_", "hover_pressed_"]:
+		style["font_%scolor" % state] = c(ThemeColors.TEXT)
+	for state: String in ["normal_", "hover_", "pressed_", "hover_pressed_", "focus_"]:
+		style["icon_%scolor" % state] = Color.WHITE
+	style.icon_disabled_color = Color(1.0, 1.0, 1.0, PICTURE_OFF_ALPHA)
+	define_variant_style("PictureTile", "Tile", style)
+	define_variant_style(
+		"PictureTileFill", "PictureTile", _picture_tile_boxes(PICK_BAND_INSET + PICK_RING)
+	)
+
+
+## A picture tile's five state boxes, with bottom_pad px under its content.
+func _picture_tile_boxes(bottom_pad: int) -> Dictionary:
 	var pad := PICK_INSET + PICK_RING
 	var rim_1 := edge(1, c(ThemeColors.EDGE))
+	rim_1.content_margin_bottom = bottom_pad
 	var tile := box(c(ThemeColors.SURFACE_RAISED), RADIUS_CONTROL, pad, pad, rim_1)
 	var deeper := {bg_color = c(ThemeColors.SURFACE_PRESS)}
-	var style := {
+	return {
 		normal = tile,
 		hover = inherit(tile, deeper),
 		pressed = picked_inside(tile, RADIUS_CONTROL, PICK_BAND_INSET, PICK_RING, {}, true),
@@ -432,12 +453,6 @@ func _define_picture_tile() -> void:
 		picked_inside(tile, RADIUS_CONTROL, PICK_BAND_INSET, PICK_RING, deeper, true),
 		disabled = hollow(tile),
 	}
-	for state: String in ["pressed_", "hover_pressed_"]:
-		style["font_%scolor" % state] = c(ThemeColors.TEXT)
-	for state: String in ["normal_", "hover_", "pressed_", "hover_pressed_", "focus_"]:
-		style["icon_%scolor" % state] = Color.WHITE
-	style.icon_disabled_color = Color(1.0, 1.0, 1.0, PICTURE_OFF_ALPHA)
-	define_variant_style("PictureTile", "Tile", style)
 
 
 ## A toast's kind glyph sits on a disc tinted with its kind's hue (a tint on thin strokes alone

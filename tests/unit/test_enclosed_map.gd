@@ -9,6 +9,10 @@ extends GutTest
 ## a map (so the Sun pane cannot be opened there), and the painted sky and skirt draw the void.
 ## A new map's loading screen stays up while the painter compiles, so the first map of a process
 ## never shows in the open-air look, and its Home frames the seed room in the board's free span.
+## The dialog's header asks for no shape once an enclosed place is chosen, the card's size preset
+## or not, and every Start-from tile keeps its picture's full size with its label above the ring.
+
+const DIALOG_SCENE := preload("res://scenes/states/authoring/new_map_dialog.tscn")
 
 var _rigs: Array[TerraRig] = []
 
@@ -137,9 +141,7 @@ func test_a_fresh_enclosed_map_takes_the_rock_as_its_start() -> void:
 
 
 func test_the_dialog_holds_enclosed_places_as_start_from_pictures() -> void:
-	var dialog: NewMapDialog = (
-		load("res://scenes/states/authoring/new_map_dialog.tscn").instantiate()
-	)
+	var dialog: NewMapDialog = DIALOG_SCENE.instantiate()
 	add_child_autofree(dialog)
 	var ids := _enclosed_ids()
 	var tiles := dialog.biome_field.tiles
@@ -167,6 +169,62 @@ func test_the_dialog_holds_enclosed_places_as_start_from_pictures() -> void:
 	dialog._on_biome_selected(&"temperate_forest_summer_s1")
 	assert_true(dialog.landform_field.visible, "an open place has its landform again")
 	assert_eq(dialog.header.caption_label.text, NewMapDialog.SUBTITLE)
+
+
+func test_the_subtitle_asks_for_no_shape_for_an_enclosed_place_with_and_without_a_preset() -> void:
+	assert_eq(NewMapDialog.subtitle({}, false), NewMapDialog.SUBTITLE)
+	assert_eq(NewMapDialog.subtitle({}, true), NewMapDialog.SUBTITLE_ENCLOSED)
+	var preset := {"size_ft": 150}
+	assert_eq(
+		NewMapDialog.subtitle(preset, false), "A 150 ft map. Pick a place and a shape to start from."
+	)
+	assert_eq(NewMapDialog.subtitle(preset, true), "A 150 ft map. Pick a place to start from.")
+	assert_eq(
+		NewMapDialog.subtitle({"size_ft": 150, "depth_ft": 100}, true),
+		"A 150 x 100 ft map. Pick a place to start from."
+	)
+	# The title's New map card opens the dialog with its size: the header follows the pick.
+	var dialog: NewMapDialog = DIALOG_SCENE.instantiate()
+	dialog.preset = preset
+	add_child_autofree(dialog)
+	assert_false(dialog.size_field.visible, "the card chose the size")
+	var id := _enclosed_ids()[0]
+	dialog.biome_field.tiles.select(StringName(id))
+	dialog._on_biome_selected(StringName(id))
+	assert_eq(dialog.header.caption_label.text, "A 150 ft map. Pick a place to start from.")
+	assert_false(dialog.header.caption_label.text.contains("shape"), "no shape promised")
+	dialog._on_biome_selected(&"temperate_forest_summer_s1")
+	assert_eq(dialog.header.caption_label.text, NewMapDialog.preset_caption(preset))
+
+
+func test_every_start_from_label_is_clear_of_the_pick_ring_and_its_picture_full_size() -> void:
+	var dialog: NewMapDialog = DIALOG_SCENE.instantiate()
+	dialog.preset = {"size_ft": 150}
+	add_child_autofree(dialog)
+	await wait_frames(3)
+	var count := 0
+	for child in dialog.biome_field.tiles.get_children():
+		var tile := child as Button
+		if tile == null or tile.icon == null:
+			continue
+		count += 1
+		# A strip fills its tile, so the tile is the filling picture tile with the deeper bottom pad.
+		assert_eq(tile.theme_type_variation, &"PictureTileFill", "%s fills" % tile.name)
+		var rest := tile.get_theme_stylebox(&"normal")
+		for item: StringName in [&"pressed", &"hover_pressed"]:
+			var ring := tile.get_theme_stylebox(item) as PickRingStyle
+			assert_not_null(ring, "%s draws a pick ring" % tile.name)
+			if ring != null:
+				# The label is the content's last line: the bottom pad holds the whole ring.
+				var reach := ring.ring_inset + ring.ring_width
+				assert_gte(rest.get_margin(SIDE_BOTTOM), float(reach), "%s clear" % tile.name)
+		# The 72 px of content a 3:1 strip and its label share at 1920x1080 (a 162 x 54 strip in a
+		# 177 px tile), and the strip is never capped under its own width.
+		var content := NewMapDialog.BIOME_TILE_SIZE.y - rest.get_minimum_size().y
+		assert_eq(content, 72.0, "%s keeps 72 px for its picture and label" % tile.name)
+		var cap := tile.get_theme_constant(&"icon_max_width")
+		assert_eq(cap, tile.icon.get_width(), "%s draws its picture uncapped" % tile.name)
+	assert_gt(count, 10, "the open places, Bare ground and the dungeon")
 
 
 func test_the_welcome_card_says_carve_on_an_enclosed_map() -> void:
