@@ -132,5 +132,6 @@ static func _make() -> Array[ToolDescriptor]:
 		WallTool.new(),
 		StructureTool.new(),
 		VillageTool.new(),
+		RoomsTool.new(),
 		FireTool.new(),
 	]

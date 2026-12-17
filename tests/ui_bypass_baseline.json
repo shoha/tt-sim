@@ -45,6 +45,12 @@
 		"res://scenes/states/authoring/paint_brush.gd": {
 			"color": 1
 		},
+		"res://scenes/states/authoring/room_brush.gd": {
+			"color": 7
+		},
+		"res://scenes/states/authoring/room_tool_pane.gd": {
+			"override": 2
+		},
 		"res://scenes/states/authoring/sculpt_brush.gd": {
 			"color": 3
 		},

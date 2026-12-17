@@ -16,6 +16,18 @@ extends RefCounted
 ##   their ids, so the plan record does not change; it reaches a peer as the "terra" op it is.
 ## A rock edit needs the terrain core and a filled floor; a plan edit on a map without the core
 ## changes the record alone (there is no ground to carve).
+##
+## The held drag (the Rooms tool's gestures): begin_held(), then hold() once per pointer step with
+## the plan the hand makes now, then release_held() or cancel_held(). A step puts its plan in the
+## document and the room cut's splice into the terrain session inside one open terrain gesture,
+## outside the history, so the walls, the ink's hole and the floor follow the hand. The release
+## takes the steps back inside the final edit's own terrain gesture (the session's inverse of every
+## step, applied before the final splice in the same stage, so the ground never shows the plan
+## before the drag) and records the final plan as an ordinary plan edit: one history group, one
+## "rooms" live op and one "terra" op, whatever the steps. A cancel, or a release whose plan is
+## refused, applies the same inverse and puts the plan object from before the drag back, so the
+## document ends byte-equal to before the press. The view skips its rock outline while held
+## (RoomView.hold).
 
 ## Why the last edit made nothing (last_refusal).
 const REFUSED_NO_FLOOR := &"no_floor"
@@ -30,8 +42,16 @@ const REFUSED_SESSION := &"session"
 var last_refusal: StringName = &""
 ## Why MapRoomIO refused the last invalid plan, or "".
 var last_problem: String = ""
+## Microseconds the last hold() took (the plan check, the splice and the session's edit).
+var last_hold_usec := 0
 ## The editor (weak: it owns this object).
 var _owner: WeakRef = null
+## True between begin_held() and its release or cancel.
+var _held := false
+## The document's plan object as the held drag began.
+var _held_before: RoomPlan = null
+## The floor's rock as the held drag began (read once: a drag cannot change it).
+var _held_rock: RoomCarve = null
 
 
 static func create(editor: AuthoringEditor) -> RoomEditor:
@@ -79,8 +99,9 @@ func remove_floor() -> bool:
 	return _change("Remove floor", null)
 
 
-## Fills the whole floor with rock up to its ceiling: the starting block. The rooms drawn on it
-## stay open. Needs the terrain core.
+## Fills the whole floor with rock up to its ceiling, all but the board's rim
+## (RoomGround.RIM_M, where the ink draws the map's edge): the starting block. The rooms drawn on
+## it stay open. Needs the terrain core.
 func fill_rock() -> bool:
 	var p := plan()
 	if p == null:
@@ -89,6 +110,7 @@ func fill_rock() -> bool:
 		return _refuse(REFUSED_NO_CORE)
 	var carve := RoomGround.grid_of(_editor().document)
 	carve.fill(p.ceiling_m)
+	carve.clear_rim(RoomGround.RIM_M)
 	return _change("Fill rock", p, carve)
 
 
@@ -235,6 +257,140 @@ func delete_opening(room_id: int, index: int) -> bool:
 	return _change("Delete doorway", p)
 
 
+## Makes the floor at world Y `base_y` and fills it with rock, as one history entry: the Rooms
+## tool's "Fill the map with rock". Refused, with nothing changed, when the map has a floor or
+## the rock cannot be filled (no terrain core).
+func start_floor(base_y: float) -> bool:
+	var e := _editor()
+	if e.document.rooms != null:
+		return _refuse(REFUSED_HAS_FLOOR)
+	if not e.terra.active():
+		return _refuse(REFUSED_NO_CORE)
+	var opened := not e.history.is_grouping()
+	if opened:
+		e.history.begin_group()
+	var ok := make_floor(base_y) and fill_rock()
+	if opened:
+		e.history.end_group("Start enclosed floor")
+	return ok
+
+
+# ============================================================================
+# The held drag
+# ============================================================================
+
+
+## True between begin_held() and its release or cancel.
+func is_held() -> bool:
+	return _held
+
+
+## Opens a held drag over the document's plan (see the header). Refused on a map without a floor.
+func begin_held() -> bool:
+	last_refusal = &""
+	last_problem = ""
+	var e := _editor()
+	if e.document.rooms == null:
+		return _refuse(REFUSED_NO_FLOOR)
+	if _held:
+		cancel_held()
+	e.commit_prop_edit()
+	if e.is_stroking():
+		e.end_stroke()
+	_held = true
+	_held_before = e.document.rooms as RoomPlan
+	if e.terra.active():
+		e.terra.prepare_gesture()
+		e.terra.begin_gesture()
+		_held_rock = RoomGround.rock_of(e.document, _held_before)
+	_view_hold(true)
+	return true
+
+
+## One step of the held drag: the document shows plan `after` (a copy of plan() changed by the
+## gesture) and the room cut follows it. False, with last_problem saying why, when MapRoomIO
+## refuses it: the document keeps the last step it took.
+func hold(after: RoomPlan) -> bool:
+	last_refusal = &""
+	last_problem = ""
+	if not _held:
+		return false
+	var started := Time.get_ticks_usec()
+	var e := _editor()
+	var doc := e.document
+	var problem: Variant = MapRoomIO.plan_from(json_of(after), doc.extent_m())
+	if problem is String:
+		last_problem = problem
+		last_hold_usec = Time.get_ticks_usec() - started
+		return _refuse(REFUSED_INVALID)
+	var shown := after.copy()
+	if e.terra.is_open():
+		var m := RoomGround.mirror_change(doc, after, _held_rock, true)
+		var change: Dictionary = m["change"]
+		if not change.is_empty() and e.terra.edit(change) < 0:
+			last_hold_usec = Time.get_ticks_usec() - started
+			return _refuse(REFUSED_SESSION)
+		shown = m["plan"]
+	doc.rooms = shown
+	last_hold_usec = Time.get_ticks_usec() - started
+	return true
+
+
+## Ends the held drag keeping the plan its last step showed, as one plan edit labeled `label`
+## (see the header). False when no step changed the plan (nothing is recorded) or the final plan
+## is refused (the document goes back as cancel_held() leaves it).
+func release_held(label: String) -> bool:
+	if not _held:
+		return false
+	var e := _editor()
+	var after := e.document.rooms as RoomPlan
+	var same := (
+		after == _held_before
+		or (after.rooms == _held_before.rooms and after.corridors == _held_before.corridors)
+	)
+	if same:
+		cancel_held()
+		return false
+	_held = false
+	var revert: Array = e.terra.abandon_gesture() if e.terra.is_open() else []
+	e.document.rooms = _held_before
+	_held_before = null
+	_held_rock = null
+	_view_hold(false)
+	var ok := _change(label, after, null, revert)
+	# Refused before its gesture opened: the steps are still in the session.
+	if not ok and last_refusal == REFUSED_INVALID:
+		for edit: Dictionary in revert:
+			e.terra.edit(edit)
+	return ok
+
+
+## Drops the held drag: the session takes every step back and the plan from before the press is
+## the document's again, so the document ends as it was.
+func cancel_held() -> void:
+	if not _held:
+		return
+	var e := _editor()
+	_held = false
+	if e.terra.is_open():
+		for edit: Dictionary in e.terra.abandon_gesture():
+			e.terra.edit(edit)
+	e.document.rooms = _held_before
+	_held_before = null
+	_held_rock = null
+	_view_hold(false)
+
+
+## Tells the map's RoomView a held drag began or ended (RoomView.hold).
+func _view_hold(on: bool) -> void:
+	var root := _editor().map_root
+	if not is_instance_valid(root):
+		return
+	var view := root.get_node_or_null(NodePath(RoomView.NODE_NAME)) as RoomView
+	if view != null:
+		view.hold(on)
+
+
 # ============================================================================
 # Records and history
 # ============================================================================
@@ -243,16 +399,46 @@ func delete_opening(room_id: int, index: int) -> bool:
 ## Puts the plan of JSON form `json` (MapRoomIO.plan_json; {} for no floor) into the document:
 ## the undo and redo of a plan edit, and a live rooms edit. A form MapRoomIO refuses leaves the
 ## document as it is (a live edit was checked before it got here).
+## The scatter regrows over what the plan change uncovered or covered (regrow_area), so plants are
+## cleared from the rock wherever it stands (RoomGround.off_rock).
 func apply_plan(json: Dictionary) -> void:
 	var doc := _editor().document
+	var before := doc.rooms as RoomPlan
 	if json.is_empty():
 		doc.rooms = null
-		return
-	var read: Variant = MapRoomIO.plan_from(json, doc.extent_m())
-	if read is RoomPlan:
-		doc.rooms = read
 	else:
-		push_warning("RoomEditor: refused a plan: %s" % read)
+		var read: Variant = MapRoomIO.plan_from(json, doc.extent_m())
+		if not read is RoomPlan:
+			push_warning("RoomEditor: refused a plan: %s" % read)
+			return
+		doc.rooms = read
+	var area := regrow_area(before, doc.rooms as RoomPlan, doc.extent_m())
+	var scatter := _editor().scatter
+	if is_instance_valid(scatter) and area.has_area():
+		scatter.request_region(area)
+
+
+## The map rect whose plants a plan change from `before` to `after` can change: the whole map when
+## the floor or its rock appears or goes, else the boxes of the holes either plan has that the
+## other lacks; empty when they match. Pure.
+static func regrow_area(before: RoomPlan, after: RoomPlan, extent: Vector2) -> Rect2:
+	var whole := Rect2(-extent * 0.5, extent)
+	if (before == null) != (after == null):
+		return whole
+	if before == null:
+		return Rect2()
+	if before.rock_ids != after.rock_ids and (before.rock_ids.is_empty() or after.rock_ids.is_empty()):
+		return whole
+	var a := before.holes()
+	var b := after.holes()
+	var area := Rect2()
+	for pair: Array in [[a, b], [b, a]]:
+		for h: PackedVector2Array in pair[0]:
+			if h in pair[1]:
+				continue
+			var box := RoomGesture.box_of(h)
+			area = box if not area.has_area() else area.merge(box)
+	return area
 
 
 ## The JSON form of `p`, or {} for null.
@@ -263,8 +449,10 @@ static func json_of(p: RoomPlan) -> Dictionary:
 ## Records the document's plan becoming `after` (null: no floor), with `carve` the rock it holds
 ## (null: the rock as it stands): one history group of the record and, with the core active, the
 ## terrain gesture of the mirror splice (see the header). False with last_refusal set when the
-## plan breaks a rule MapRoomIO holds or the session refuses the splice.
-func _change(label: String, after: RoomPlan, carve: RoomCarve = null) -> bool:
+## plan breaks a rule MapRoomIO holds or the session refuses the splice. `revert` (a held drag's
+## steps taken back, newest first) is applied to the session once the gesture is open, before the
+## splice is built: the ground goes from the last step to the final plan in one stage.
+func _change(label: String, after: RoomPlan, carve: RoomCarve = null, revert: Array = []) -> bool:
 	last_refusal = &""
 	last_problem = ""
 	var e := _editor()
@@ -282,6 +470,9 @@ func _change(label: String, after: RoomPlan, carve: RoomCarve = null) -> bool:
 	if core:
 		# Opened first: an undo still queued reaches the document before the mirror reads it.
 		e.terra.begin_gesture()
+		var s := e.terra.session()
+		for edit: Dictionary in revert:
+			s.apply(edit)
 	var m := RoomGround.mirror_change(doc, after, carve) if core else {"change": {}, "plan": after}
 	var change: Dictionary = m["change"]
 	var before := json_of(doc.rooms as RoomPlan)

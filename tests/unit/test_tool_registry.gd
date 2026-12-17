@@ -50,6 +50,7 @@ func test_the_seven_tools_are_registered_once_each() -> void:
 		WallTool.ID,
 		StructureTool.ID,
 		VillageTool.ID,
+		RoomsTool.ID,
 		FireTool.ID,
 	]:
 		assert_true(id in ids, "%s is a registered tool" % id)

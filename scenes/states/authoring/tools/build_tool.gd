@@ -2,8 +2,8 @@ class_name BuildTool
 extends ToolDescriptor
 
 ## The Build hub: the one rail item for everything made of stone and timber. It has no brush of
-## its own. Its card has top tabs, Walls, Buildings and Villages, and each stands for a tool
-## (WallTool, StructureTool, VillageTool), with that tool's own pane, brush mode and
+## its own. Its card has top tabs, Walls, Buildings, Villages and Rooms, and each stands for a tool
+## (WallTool, StructureTool, VillageTool, RoomsTool), with that tool's own pane, brush mode and
 ## gestures; a tab picked switches the brush as a rail item of that tool would. Their descriptors
 ## keep their ids (saves, tests and the F1 help use them) and list `hub = &"build"`; only the rail
 ## leaves them out. It exists in authoring alone: the GM's Events pane in play lists Wall and
@@ -40,10 +40,16 @@ func _init() -> void:
 			"tool": VillageTool.ID,
 			"tip": "Villages: open plazas and lay fields",
 		},
+		{
+			"id": RoomsTool.ID,
+			"label": "Rooms",
+			"tool": RoomsTool.ID,
+			"tip": "Rooms: draw rooms, corridors and doorways in the rock",
+		},
 	]
 
 
-## Whether any of the hub's tools can work on the open map: all three need the document's own
+## Whether any of the hub's tools can work on the open map: all four need the document's own
 ## ground, so on a dressed Blender map the hub is off with a tooltip saying why.
 func can_select(controller: AuthoringController) -> bool:
 	for tab in tabs:

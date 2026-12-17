@@ -642,6 +642,11 @@ func _stroke(step: Dictionary) -> bool:
 			# Again in the Water mode, whose brush may be narrower than the others'.
 			brush.set_radius(float(step.get("radius", 4.0)))
 			_state.ctrl = bool(step.get("ctrl", false))
+		elif mode == "rooms":
+			# The Rooms tool: its gestures are told apart by what lies under the press, so the
+			# points alone say which one runs (a one-point stroke with a `hold` is a click).
+			if c.get("_active_tool") != RoomsTool.ID:
+				c.call("_select_tool", RoomsTool.ID)
 		elif mode == "fire":
 			# The Fire tool at an intensity tile ("embers", "flames", "blaze") and a shape
 			# ("area" default, "line"); Ctrl at the press puts fire out.
@@ -712,7 +717,15 @@ func _aim(brush: BrushTool, step: Dictionary, points: Array, dist: float) -> voi
 		var c := ctrl()
 		var sculpt := c != null and c.editor != null and c.editor.can_sculpt()
 		_state.plane_y = brush.pointer_ground_height_at(start) if sculpt else 0.0
-		if String(step.get("plane", "")) == "last" and not is_nan(_last_plane_y):
+		if step.has("plane_y"):
+			# A plane the step names: a world Y, or "rooms", the plane the Rooms tool's pointer
+			# meets on the enclosed floor (RoomBrush.plane_y: the walls' tops).
+			var plan := c.editor.document.rooms as RoomPlan if c != null and c.editor != null else null
+			if String(step.plane_y) == "rooms" and plan != null:
+				_state.plane_y = c.editor.to_world(Vector3(0.0, RoomBrush.plane_y(plan), 0.0)).y
+			else:
+				_state.plane_y = float(step.plane_y)
+		elif String(step.get("plane", "")) == "last" and not is_nan(_last_plane_y):
 			_state.plane_y = _last_plane_y
 		_last_plane_y = _state.plane_y
 		var end := _point_at(points, _length(points))
