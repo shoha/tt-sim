@@ -36,6 +36,9 @@ HEM = 0.22  # the hem, fraction of the height (mid-calf)
 SPAN_TOP = 150.0  # degrees either side of center back at the collar: a gap of 60 at the throat
 SPAN = 60.0  # degrees either side of center back from SHOULDER down: inside the arms' swing
 ARM_X = 0.2  # body and kirtle points farther out than this (the arms, the sleeves) do not shape the cape
+# above SHOULDER, points out to this do: the shoulder caps. Without them the kirtle's shoulders rose
+# through the collar at rest and more with a raised arm (QA cross summed 186 cm2 a cape, 61 with them)
+CAP_X = 0.28
 COLUMNS = 48
 STEP_TOP = 0.01  # row spacing over the shoulders, where the cloth is near level
 STEP = 0.03  # row spacing below
@@ -106,6 +109,7 @@ def cape(V, K):
     # crossed it in a flap and the arm swinging back in the walk cut through the cape's side
     # (Hulking walking, 100 cm2 of pokes at the upper arm, 2026-12-16)
     body = np.concatenate([V[np.abs(V[:, 0]) < ARM_X], K[np.abs(K[:, 0]) < ARM_X]])
+    caps = np.concatenate([V[np.abs(V[:, 0]) < CAP_X], K[np.abs(K[:, 0]) < CAP_X]])
     chest = V[(np.abs(V[:, 1] - 0.72 * height) < 0.02) & (np.abs(V[:, 0]) < 0.2)]
     c = np.array([0.0, float(chest[:, 2].mean())])
     ys = rows(height)
@@ -115,7 +119,8 @@ def cape(V, K):
         a = span(y, height) * np.linspace(-1.0, 1.0, COLUMNS)
         u = np.stack([np.sin(a), -np.cos(a)], 1)  # angle 0 is center back (-z), positive toward +x
         band = max(STEP_TOP, 0.6 * (STEP if y < SHOULDER * height else STEP_TOP))
-        sl = body[np.abs(body[:, 1] - y) < band][:, [0, 2]] - c
+        src = caps if y >= SHOULDER * height else body
+        sl = src[np.abs(src[:, 1] - y) < band][:, [0, 2]] - c
         need = (sl @ u.T).max(0) + GAP
         r = need if prev is None else np.maximum(need, np.interp(a, prev[0], prev[1]))
         for _ in range(SMOOTH):
