@@ -301,6 +301,9 @@ const vec2 RELIEF_PLANE = vec2(0.37, 0.61);
 const float RELIEF_PLANE_W = 0.03;
 const vec3 RELIEF_SIENNA = vec3(1.12, 0.92, 0.8);
 const vec3 RELIEF_TEAL = vec3(0.86, 1.0, 1.1);
+// How far an enclosed floor's own hue moves to the room's shade hue under the light pools (its
+// value kept), so its shade and middle steps keep the room's indigo.
+const float ROOM_FLOOR_OWN_SHADE = 0.7;
 const float RELIEF_EDGE = 0.03;
 const float RELIEF_STEEP = 0.1;
 const float RELIEF_OWN_W = 0.2;
@@ -2210,7 +2213,13 @@ void light() {
 			// deeper shade) is laid on after the palette: inside the palette a floor brighter than
 			// the value scale's ceiling (a stated day tone) clamps stone and joint to one value.
 			vec4 lp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
-			col = lp_room(lp, f_lit / f_edge.y) * f_edge.y;
+			// An enclosed floor's own hue is moved ROOM_FLOOR_OWN_SHADE of the way to the room's shade
+			// hue (its value kept), so an unlit blue-slate ashlar keeps the room's indigo where it
+			// would read a saturated royal blue.
+			vec3 own = f_lit / f_edge.y;
+			vec3 shade_hue = lp_unit(lp_lin(light_pool_shade.rgb)) * lum(own);
+			own = mix(own, shade_hue, ROOM_FLOOR_OWN_SHADE * room_floor);
+			col = lp_room(lp, own) * f_edge.y;
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);

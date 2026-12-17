@@ -19,16 +19,17 @@
 global uniform vec4 room_cut;
 
 // Linear colours (emitted, unlit): the ink about sRGB (22, 21, 28), the line black, the hatch
-// strokes about sRGB (36, 34, 46), a soft step lighter than the cap.
+// strokes about sRGB (48, 45, 62), a step lighter than the cap that reads at home zoom (at
+// (36, 34, 46) they read about 8% over the cap, too faint to see there).
 const vec3 INK_COL = vec3(0.0080, 0.0074, 0.0115);
 const vec3 INK_LINE = vec3(0.0006, 0.0005, 0.0010);
-const vec3 INK_HATCH = vec3(0.018, 0.016, 0.027);
+const vec3 INK_HATCH = vec3(0.0256, 0.0221, 0.0434);
 // The band under the ink's height a pixel of the drawn mesh may be ink in: the top of a rock face.
 const float INK_RIM_M = 0.25;
 // The line's width from the drop, and the hatch: the strokes' spacing along the edge, their share
 // of it, their shortest and longest reach from the line (each stroke its own), all meters.
 const float INK_LINE_M = 0.30;
-const vec4 INK_STROKE = vec4(0.42, 0.34, 0.2, 0.45);
+const vec4 INK_STROKE = vec4(0.42, 0.42, 0.2, 0.45);
 // The ring the edge's direction is read on and the march's step (eight steps: its reach is the
 // ring's), meters.
 const float INK_RING_M = 1.0;

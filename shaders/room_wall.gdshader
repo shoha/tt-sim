@@ -10,9 +10,9 @@
 // shade; a face takes WALL_FACE (the shade greyed, warmed and lifted a clear step) times its
 // courses; a top (the cap at the cut) takes WALL_TOP, a pale band between the ink and the floor,
 // and no pool light, since it stands above every source. A face takes each source's light as a soft
-// dome (wall_dome): the field read just in front of the wall's foot, softened along the wall, so it
-// is brightest at the wall's nearest point to the source and falls with distance along the wall,
-// less with every meter of height. The room's palette repaints the face inside the dome
+// dome (wall_dome): the field read just in front of the wall's foot, softened along the wall, then
+// taken as a distance from the source with the height beside it, so the dome is brightest low at the
+// wall's nearest point to the source and falls radially, along the wall and up it alike. The room's palette repaints the face inside the dome
 // (lp_room_w) as it does the floor.
 shader_type spatial;
 render_mode unshaded, cull_back;
@@ -26,16 +26,24 @@ uniform int pattern = 0;
 uniform float foot_y = 0.0;
 
 // A face in shade: the palette's shade (sRGB) this far toward its own grey, then scaled per channel
-// (lifted and a little warmed). With a shade of #1E1C48 it is about #363045.
-const float WALL_FACE_GREY = 0.55;
-const vec3 WALL_FACE_LIFT = vec3(1.75, 1.6, 1.4);
+// (lifted a clear value step over the floor, its hue kept violet-indigo). With a shade of #1E1C48 it
+// is about #3D3469; greyed further and warmed (#363045) the faces read a dusty mauve-grey.
+const float WALL_FACE_GREY = 0.25;
+const vec3 WALL_FACE_LIFT = vec3(2.0, 1.8, 1.7);
 // A top in shade: the palette's shade (sRGB) this far toward a pale lilac grey (about #6A678A).
 const vec3 WALL_TOP_PALE = vec3(0.78, 0.76, 0.86);
 const float WALL_TOP_MIX = 0.45;
 // The dome: how far in front of the face its foot reads the field (meters, past the occluder's soft
-// band), how far along the wall the read is softened either way (meters), and the strength a dome
-// loses per meter of height.
-const vec3 WALL_DOME = vec3(0.4, 0.7, 0.12);
+// band), how far along the wall the read is softened either way (meters), and the field's fall per
+// meter of height (a radius of 2.9 m). The field falls about linearly with distance from its source, so
+// a dome is a ring of that fall about the source: the foot's distance in the field (1 - strength)
+// and the height together. A torch 0.8 m from a plaster wall reads 0.92 at the foot (measured on the
+// test tavern); a fixed fall of 0.12 per meter of height, subtracted, keeps the lit step (0.53) to
+// the top of its 3 m wall over 4 m of it, a lit column the braces cut into upward wedges. Taken
+// radially at 0.35 per meter, its lit step stops 1.3 m up, its core 0.5 m up and its outer ring
+// 2.4 m up, a dome wider than it is tall; at 0.25 the lit step still reached about two thirds of
+// the wall as a tall arch.
+const vec3 WALL_DOME = vec3(0.4, 0.7, 0.35);
 
 varying vec3 wp;
 varying vec3 wn;
@@ -72,7 +80,8 @@ void vertex() {
 
 // The pools on a side face at world `p` with world normal `n`, `h` meters above the wall's foot, as
 // a soft dome: the field just in front of the foot, softened along the wall, its strength falling
-// with height. rgb the pools' colour (largest channel 1), a the strength.
+// with height as it does with distance (WALL_DOME). rgb the pools' colour (largest channel 1), a the
+// strength.
 vec4 wall_dome(vec3 p, vec3 n, float h) {
 	vec2 dir = normalize(n.xz + vec2(1.0e-5));
 	vec2 along = vec2(-dir.y, dir.x);
@@ -80,7 +89,7 @@ vec4 wall_dome(vec3 p, vec3 n, float h) {
 	vec4 f = lp_fetch_smooth(foot) * 0.5;
 	f += lp_fetch_smooth(foot + along * WALL_DOME.y) * 0.25;
 	f += lp_fetch_smooth(foot - along * WALL_DOME.y) * 0.25;
-	float s = f.a - h * WALL_DOME.z * smoothstep(0.0, 0.1, f.a);
+	float s = 1.0 - length(vec2(1.0 - f.a, h * WALL_DOME.z));
 	if (s <= 0.002) {
 		return vec4(0.0);
 	}

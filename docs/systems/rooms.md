@@ -113,17 +113,31 @@ from a source and stops at walls and rock.
   ground with the ink 2.50 to 2.70 ms against 2.30 ms with `room_cut` off. Scatter on the rock's top
   is a later card.
 - **The floor by day.** Ground under the ink on a floor (below the rock's top less 0.25 m, facing
-  up) takes no sun shadow and no occlusion pool or seam: the rock shuts the sun out, so a floor
-  draws lit in its surface's own tones. Rock faces keep their form's turn.
+  up) takes no sun shadow and no occlusion pool or seam: the rock shuts the sun out. A floor of
+  the map's ground surface (the dungeon ashlar, whose paint block states one blue-slate tone,
+  linear (0.084, 0.158, 0.304)) is the Painted ground's own drawing of it; a floor of another
+  surface (tavern boards in a dungeon) is `RoomView`'s floor mesh in its paint block's first tone.
+  By day the ashlar floor draws pale blue-white stones with saturated blue ones in patches, a teal
+  band along the big room's back-left wall and a teal cave floor; none of it comes from tokens,
+  their discs and shadows, the floor mesh, the occlusion field, the sun's shadow, sky ambient or the
+  relief (each probed off with no change), and a floor that shows only the surface's stated tones
+  is still to come. Rock faces keep their form's turn.
+- **The floor under the pools.** The ground's room paint, with the floor's own hue moved 0.7 of
+  the way to the room's shade hue (its value kept), so an unlit floor keeps the room's indigo.
+- **The hachures** are about sRGB (48, 45, 62) on the ink's (22, 21, 28), 42% of their spacing
+  wide.
 - **The walls.** Each wall run of `RoomPlan.derive()` is evaluated through procgen's
   `recipes/room_wall_masonry.json` or `room_wall_plaster.json` with its height and openings as
   interface values, one mesh per run (`room_wall.gdshader`: unshaded, the generator's vertex
   values, large 1.0 to 1.5 x 0.5 m coursing with joints a clear step darker). Under the pools a
-  wall keeps three values apart from the floor's shade: its faces the palette's shade greyed,
-  warmed and lifted a step, its tops (the caps at the cut) a pale lilac band with no pool light, so
-  from above every wall is a drawn line between the ink and the floor; a face takes each source as
-  a soft dome (the field read 0.4 m in front of its foot, softened 0.7 m either way along the wall,
-  losing 0.12 of strength per meter of height). A wall under a lower cut
+  wall keeps three values apart from the floor's shade: its faces the palette's shade lifted a
+  step and kept violet-indigo (about #3D3469 in shade), its tops (the caps at the cut) a pale lilac
+  band with no pool light, so from above every wall is a drawn line between the ink and the floor;
+  a face takes each source as a soft dome (the field read 0.4 m in front of its foot, softened
+  0.7 m either way along the wall, then taken radially: strength 1 - |(1 - field, 0.35 h)| at h
+  meters up, so a torch 0.8 m from a wall lights it 1.3 m up and its core 0.5 m up). The masonry,
+  the plaster panels, the timbers and the footing all draw through this one shader and its dome. A
+  wall under a lower cut
   is rebuilt at min(height, cut - base), clamped 0.5 to 4 m: the generator's own stub with its cap,
   never a sliced mesh. A run is broken where the rock under its line was carved below half the
   ceiling (`RoomLook.break_run`), so a cave carved through a corridor's side opens it. Meshes are
