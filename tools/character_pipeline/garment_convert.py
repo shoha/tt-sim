@@ -761,6 +761,75 @@ def face_out(P: np.ndarray, Fg: np.ndarray, Vb: np.ndarray, Fb: np.ndarray) -> t
     return (Fg[:, ::-1].copy(), True) if s < 0 else (Fg, False)
 
 
+# A sheet given thickness (Solidify applied) arrives as two sheets a few millimeters apart joined at a rim:
+# simplified, the two crossed each other (621 face pairs on the kirtle so made, 2026-12-17) and the neck
+# and hem came out ragged. Cloth is drawn as one sheet, so of such a shell the outer sheet is kept.
+SHELL_GAP = 0.015  # meters: the most a face's partner across a shell lies from it, along its normal
+SHELL_SHARE = 0.6  # a closed piece is a shell when at least this share of its area has a partner
+
+
+def one_sheet(P: np.ndarray, Fg: np.ndarray, Vb: np.ndarray, Fb: np.ndarray) -> tuple:
+    """(P, Fg, pieces thinned): each closed piece of the garment that is a shell (most of its faces have a
+    face of the same piece facing the other way within SHELL_GAP along their normal) cut to its outer
+    sheet: the faces farther from the skin than their partners. The rim and any face with no partner go.
+    Open pieces, and closed ones that are not thin (a boot, a hat's crown), are kept whole."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    E = np.sort(np.concatenate([Fg[:, [0, 1]], Fg[:, [1, 2]], Fg[:, [2, 0]]]), 1)
+    key = E[:, 0] * len(P) + E[:, 1]
+    _, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
+    open_face = (cnt[inv] == 1).reshape(3, -1).T.any(1)
+    # pieces: faces joined through shared edges
+    root = np.arange(len(Fg))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    first = {}
+    for e, k in zip(inv, np.tile(np.arange(len(Fg)), 3)):
+        if e in first:
+            a, b = find(first[e]), find(int(k))
+            if a != b:
+                root[max(a, b)] = min(a, b)
+        else:
+            first[e] = int(k)
+    piece = np.array([find(i) for i in range(len(Fg))])
+    n = np.cross(P[Fg[:, 1]] - P[Fg[:, 0]], P[Fg[:, 2]] - P[Fg[:, 0]])
+    area = np.linalg.norm(n, axis=1)
+    n = n / (area[:, None] + 1e-20)
+    c = P[Fg].mean(1)
+    body = _bvh(Vb, Fb)
+    keep = np.ones(len(Fg), bool)
+    thinned = 0
+    for pc in np.unique(piece):
+        sel = np.where(piece == pc)[0]
+        if open_face[sel].any():
+            continue
+        tree = BVHTree.FromPolygons([tuple(v) for v in P], [tuple(int(i) for i in f) for f in Fg[sel]])
+        partner = np.full(len(sel), -1.0)  # the partner's distance from the skin, where there is one
+        for j, fi in enumerate(sel):
+            for d in (n[fi], -n[fi]):
+                o = c[fi] + d * 1e-5
+                loc, nor, _, dist = tree.ray_cast(Vector(o), Vector(d), SHELL_GAP)
+                if loc is not None and float(np.dot(nor, n[fi])) < -0.5:
+                    partner[j] = body.find_nearest(loc)[3]
+                    break
+        if area[sel][partner >= 0].sum() < SHELL_SHARE * area[sel].sum():
+            continue
+        own = np.array([body.find_nearest(Vector(c[fi]))[3] for fi in sel])
+        keep[sel] = (partner >= 0) & (own > partner)
+        thinned += 1
+    if not thinned:
+        return P, Fg, 0
+    F = Fg[keep]
+    used = np.unique(F)
+    remap = np.full(len(P), -1, np.int64)
+    remap[used] = np.arange(len(used))
+    return P[used], remap[F], thinned
+
+
 REFINE_ROUNDS = 6  # split-then-push rounds where skin shows between cloth vertices (convert.refine_chords)
 REFINE_MIN = 0.5  # no edge is split shorter than this share of the target edge: push_over clears the rest
 
