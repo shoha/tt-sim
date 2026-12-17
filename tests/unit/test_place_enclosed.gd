@@ -264,6 +264,15 @@ func test_an_open_map_aims_at_its_ground_with_the_base_hint_row() -> void:
 	assert_false(mode.refused)
 	mode.rule = {"key": "boulder"}
 	assert_eq(mode.hint_rows(), [], "the bar keeps its base keys")
+	# A piece is taken anywhere over its pick extent, as on main (no floor: pick_at is prop_at).
+	var rule := rig.editor.species_rule("temperate_forest_summer_s1", "rock")
+	var placed := rig.editor.place_prop(rule, ground, Vector3.UP)
+	rig.editor.commit_prop_edit()
+	assert_false(placed.is_empty(), "placed on open ground")
+	var extent := float(rig.editor.prop_at(ground).get("radius", 0.0))
+	var edge := ground + Vector3(extent * 0.8, 0.0, 0.0)
+	assert_false(rig.editor.prop_at(edge).is_empty())
+	assert_eq(mode.pick_at(rig.editor, edge), rig.editor.prop_at(edge), "the edge takes the piece")
 
 
 func test_the_hint_row_names_the_piece_a_click_places() -> void:
@@ -275,7 +284,11 @@ func test_the_hint_row_names_the_piece_a_click_places() -> void:
 	_aim(mode, rig, Vector2(0.0, 0.0))
 	assert_eq(mode.hint_rows()[0], {"key": "Click", "action": "Place rock"})
 	_aim(mode, rig, Vector2(10.0, 9.0))
-	assert_eq(mode.hint_rows(), [], "far out on the rock no click is offered")
+	var off := mode.hint_rows()
+	assert_eq(off.size(), 2, "far out on the rock the chips stay, so the row keeps its width")
+	for row: Dictionary in off:
+		assert_true(bool(row.get("off", false)), "%s reads off" % row["key"])
+	assert_eq(PlaceBrush.REFUSED_TINT, CollapseMode.REFUSED_TINT, "refused in the suite's chalk")
 
 
 # -- The pane ---------------------------------------------------------------------------------
@@ -316,7 +329,7 @@ func test_an_enclosed_map_offers_its_own_pieces_first_and_no_trees() -> void:
 	var others := panel._place_others as Foldout
 	assert_eq(others.title, AuthoringPanel.OTHER_PLACES)
 	assert_true(panel.place_note.visible, "the note says what a click does")
-	assert_string_contains(panel.place_note.text, "dungeon")
+	assert_eq(panel.place_note.text, "Click a room's floor to place a piece.", "one line")
 	# Back to an open map: every group shows again under Other biomes, the note goes.
 	assert_eq(panel.offer_place("", false), "")
 	for biome_id: String in panel._place_foldouts:

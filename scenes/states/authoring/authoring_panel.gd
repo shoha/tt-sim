@@ -101,11 +101,8 @@ const PLACE_SIZE_CLASSES := ["large", "medium", "small"]
 ## The Place pane's caption over the groups it does not lead, on an open map and an enclosed one.
 const OTHER_BIOMES := "Other biomes"
 const OTHER_PLACES := "Other places"
-## The Place pane's note on an enclosed map (offer_place); %s is the place's name.
-const PLACE_ENCLOSED_NOTE := (
-	"Click a room's floor to set the picked piece there. The library has stones and rubble"
-	+ " for a %s, no furniture yet."
-)
+## The Place pane's note on an enclosed map (offer_place): one line, what a click does.
+const PLACE_ENCLOSED_NOTE := "Click a room's floor to place a piece."
 ## Tile icon per palette species kind; anything else gets PLACE_DEFAULT_ICON.
 const PLACE_ICONS := {"tree": "tree", "palm": "tree", "cactus": "tree", "grass": "leaf"}
 const PLACE_DEFAULT_ICON := "grain"
@@ -816,8 +813,8 @@ func select_biome(biome_id: String) -> void:
 ## enclosed map (`enclosed`) only the groups of enclosed places (biomes tagged
 ## PaletteLibrary.ENCLOSED_TAG) show, since a tree or a bush has no place on a room's floor:
 ## `lead_id`'s group leads, open, with its first piece picked so the first click on a floor sets
-## one; the other enclosed places are under "Other places"; the note says what a click does and
-## that the library holds stones and rubble, no furniture. On an open map every group shows under
+## one; the other enclosed places are under "Other places"; the note says what a click does. On an
+## open map every group shows under
 ## "Other biomes" and nothing is picked.
 func offer_place(lead_id: String, enclosed: bool) -> String:
 	var others := _place_others as Foldout
@@ -848,7 +845,7 @@ func offer_place(lead_id: String, enclosed: bool) -> String:
 			(place_rows[biome_id] as TileRow).select(picked)
 	if place_note != null:
 		place_note.visible = enclosed
-		place_note.text = PLACE_ENCLOSED_NOTE % String(tagged.get(lead_id, "room")).to_lower()
+		place_note.text = PLACE_ENCLOSED_NOTE
 	return key
 
 

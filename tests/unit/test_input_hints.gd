@@ -225,6 +225,29 @@ func test_a_tool_layer_leads_and_the_base_row_returns_in_order() -> void:
 	assert_eq(_hints._action_label(_hints.chip_for("M")).text, "Measure")
 
 
+## A tool hint marked off keeps its chip in place, faded, and comes back on in place.
+func test_an_off_tool_hint_keeps_its_chip_in_place() -> void:
+	_hints.set_hints([{"key": "F1", "action": "Help"}])
+	await wait_seconds(SETTLE_S)
+	var on := [{"key": "Click", "action": "Place rock"}, {"key": "Drag", "action": "Turn it"}]
+	_hints.set_tool_hints(on)
+	await wait_seconds(SETTLE_S)
+	var chip := _hints.chip_for("Click")
+	_hints.set_tool_hints(
+		[
+			{"key": "Click", "action": "Place rock", "off": true},
+			{"key": "Drag", "action": "Turn it", "off": true},
+		]
+	)
+	await wait_seconds(SETTLE_S)
+	assert_eq(_row_keys(), ["Click", "Drag", "F1"], "the chips stay")
+	assert_eq(_hints.chip_for("Click"), chip, "the same chip")
+	assert_almost_eq(chip.modulate.a, InputHints.OFF_ALPHA, 0.02, "faded off")
+	_hints.set_tool_hints(on)
+	await wait_seconds(SETTLE_S)
+	assert_almost_eq(chip.modulate.a, 1.0, 0.02, "on again")
+
+
 ## A row that must wrap is held to the narrowest width that keeps its line count, so its
 ## lines come out even and the last chip (Help) is never left alone on a line.
 func test_a_wrapped_row_balances_its_lines() -> void:

@@ -55,6 +55,8 @@ const IDLE_S := 20.0
 const WAKE_BAND_PX := 96.0
 ## How far below its resting place the bar starts its entrance, in pixels.
 const SLIDE_DISTANCE := 12.0
+## A tool hint marked "off" (set_tool_hints) stands at this opacity: in place, read as unavailable.
+const OFF_ALPHA := 0.4
 const BAR_IN_DURATION := 0.25
 ## The least space between the bar and an open drawer or the canvas edge, each side (space_3).
 const DRAWER_CLEARANCE := 12.0
@@ -464,10 +466,15 @@ func set_street(on: bool, brush_owns_keys: bool = false) -> void:
 
 ## Lay a tool's own hints over the base ones while it is active (see the header). Each hint
 ## is a dictionary with "key" and "action", as for set_hints; an empty array clears the layer.
+## A hint with "off": true keeps its chip in place at OFF_ALPHA (the key does nothing here just
+## now), so the row keeps its width while the tool's state changes under the hand.
 func set_tool_hints(hints: Array) -> void:
 	var next: Array[Dictionary] = []
 	for hint in hints:
-		next.append({"key": String(hint["key"]), "action": String(hint["action"])})
+		var entry := {"key": String(hint["key"]), "action": String(hint["action"])}
+		if bool(hint.get("off", false)):
+			entry["off"] = true
+		next.append(entry)
 	if next == _tool_hints:
 		return
 	_tool_hints = next
@@ -545,6 +552,7 @@ func _sync() -> void:
 ## should follow, so chips fading out stay where they were.
 func _sync_chip(hint: Dictionary, previous: Control, animate: bool) -> Control:
 	var key: String = hint["key"]
+	var alpha := OFF_ALPHA if bool(hint.get("off", false)) else 1.0
 	var chip: Control = _chips.get(key)
 	if chip == null:
 		chip = _create_hint_widget(key, hint["action"])
@@ -553,15 +561,19 @@ func _sync_chip(hint: Dictionary, previous: Control, animate: bool) -> Control:
 		hints_container.move_child(chip, 0 if previous == null else previous.get_index() + 1)
 		if animate:
 			chip.modulate.a = 0.0
-			_fade_chip(key, 1.0)
+			_fade_chip(key, alpha)
+		else:
+			chip.modulate.a = alpha
 		return chip
 	_action_label(chip).text = hint["action"]
 	if _leaving.has(key):
 		_leaving.erase(key)
-		_fade_chip(key, 1.0)
+		_fade_chip(key, alpha)
 	elif not animate:
 		_kill_chip_tween(key)
-		chip.modulate.a = 1.0
+		chip.modulate.a = alpha
+	elif not is_equal_approx(chip.modulate.a, alpha):
+		_fade_chip(key, alpha)
 	if previous != null and chip.get_index() < previous.get_index():
 		hints_container.move_child(chip, previous.get_index())
 	return chip

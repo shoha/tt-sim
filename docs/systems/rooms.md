@@ -283,8 +283,8 @@ its plants with it.
 The Place pane shows only the enclosed places' groups (biomes tagged `enclosed`: dungeon, crypt,
 cave); the map's own place (the one whose floor is the map's base surface) leads, open, with its
 first piece picked, so the first click on a floor sets one; the others sit under "Other places". A
-note over them says what a click does and that the library holds stones and rubble, no furniture
-(the core library's dungeon offers rock, stones and stone; the crypt stone and stones; the cave
+one-line note over them says what a click does ("Click a room's floor to place a piece."; the core
+library's dungeon offers rock, stones and stone; the crypt stone and stones; the cave
 boulder, rock, stones, stone, branches and log). Picking a tile opens its group, and "Other places"
 when the group sits under it, so the picked tile is always on show.
 
@@ -302,8 +302,10 @@ outline). It reads the board as drawn cut away:
   the ring holds still while the hand climbs the wall.
 - A point that lands in rock comes in to the nearest floor within 1 m (`LightFloor.AIM_REACH_M`);
   every point holds 0.45 m in from a wall (`LightFloor.clear_of_walls`), so a piece never stands in
-  a wall. Farther out the cursor is a small dot on the ink cap, a press places nothing and the hint
-  row offers no click.
+  a wall. Farther out the cursor is the suite's refusal look, the ring in chalk (`CHALK_SOFT`) at
+  the hand on the ink cap; a press places nothing, and the hint row's Click and Drag chips stay in
+  place, faded off (`InputHints.OFF_ALPHA`), so the row keeps its width. The dashed ring behind a
+  stub keeps the glow and ink underlay whole; only its line is dashed.
 
 Measured on the seed room at the home view (1280x720, zoom 13.85): the ring is under the hand (0 px)
 on the floor, over the near stubs and over the near corner; on the far west wall's face it is

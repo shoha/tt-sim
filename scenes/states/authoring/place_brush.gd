@@ -19,8 +19,9 @@ extends BrushMode
 ## set draw as a dashed outline over it; over a far wall's face it is the floor at that wall's foot
 ## in the hand's column; a point that lands in rock comes in to the nearest floor within
 ## LightFloor.AIM_REACH_M; and a floor point within LightFloor.INSET_M of a wall holds that far in,
-## so a piece never stands inside a wall. With no floor that near (`refused`) the cursor is a small
-## dot at the hand, a press places nothing and the hint row offers no click. A press there places
+## so a piece never stands inside a wall. With no floor that near (`refused`) the cursor is the ring
+## in the refusal chalk at the hand, a press places nothing and the hint row's Click and Drag chips
+## stand off in place. A press on a floor places
 ## unless the hand is on a placed piece itself (within ON_PIECE_SHARE of its pick extent), so
 ## pieces can be heaped against a large one. The hint row says what a press does (hint_rows); on
 ## an open map it keeps the base keys and a press anywhere over a piece's extent takes the piece.
@@ -31,8 +32,8 @@ const PLACE_MARKER_M := 0.6
 ## The marker turns red where the prop's base footprint straddles a drop of more than this
 ## (AuthoringEditor.footing_drop, meters).
 const PLACE_DROP_WARN_M := 0.25
-## The refused cursor's dot (px), the Light tool's size for the same state.
-const REFUSED_DOT_PX := 2.5
+## The refused cursor's ring tint: the suite's refusal chalk (CollapseMode.REFUSED_TINT).
+const REFUSED_TINT := ThemeColors.CHALK_SOFT
 ## On a map with a floor the hand takes a placed piece only within this share of its pick extent
 ## (the piece's body, not the ground round it): a scaled cave boulder's extent of over 1 m took
 ## four of seven clicks meant for the floor beside it.
@@ -75,13 +76,18 @@ func hint_rows() -> Array:
 			{"key": "Shift + Scroll", "action": "Resize"},
 			{"key": "Del", "action": "Remove"},
 		]
-	if refused or rule.is_empty():
+	if rule.is_empty():
 		return []
 	var name := AuthoringPanel.species_label(String(rule.get("key", ""))).to_lower()
-	return [
+	var rows_now: Array = [
 		{"key": "Click", "action": "Place " + name},
 		{"key": "Drag", "action": "Turn it"},
 	]
+	if refused:
+		# The chips stay in place, off, so the row keeps its width as the hand leaves the room.
+		for row: Dictionary in rows_now:
+			row["off"] = true
+	return rows_now
 
 
 func press(brush: BrushTool) -> bool:
@@ -197,10 +203,8 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 		cursor.draw_flat_ring(at, PLACE_MARKER_M, BrushCursor.PLACE_TINT, hid)
 		return
 	if refused:
-		# Over rock with no floor near: only the small dot at the hand.
-		var at_screen := cursor.camera.unproject_position(brush.hit)
-		cursor.canvas.draw_circle(at_screen, REFUSED_DOT_PX + 1.0, BrushCursor.SHADOW_COLOR)
-		cursor.canvas.draw_circle(at_screen, REFUSED_DOT_PX, BrushCursor.PLACE_TINT)
+		# Over rock with no floor near: the suite's refusal look, the ring in chalk at the hand.
+		cursor.draw_flat_ring(brush.hit, PLACE_MARKER_M, REFUSED_TINT)
 		return
 	var tint := BrushCursor.PLACE_TINT
 	if not rule.is_empty() and editor.footing_drop(rule, brush.hit) > PLACE_DROP_WARN_M:
