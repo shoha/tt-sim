@@ -968,11 +968,24 @@ func _on_frame() -> void:
 		material.set_shader_parameter(&"tok_n", now.size())
 
 
-## A token's body bounds (TokenGhost.body_bounds), cached by the body's id (its size is fixed).
+## A token's footprint in its body's space ({center, radius, half_height}), cached by the body's id
+## (its size is fixed). The footprint is its collision shape's box (TokenMarkers.shape_box), as the
+## pin's: a skinned model's mesh bounds are its rest pose's, and Venusaur's read a 3.3 m radius
+## centred 2 m off its body, so its shadows fell beside it. The mesh bounds stand only for a token
+## with no shape.
 func _bounds_of(token: BoardToken) -> Dictionary:
 	var id := token.rigid_body.get_instance_id()
 	if _token_bounds.has(id):
 		return _token_bounds[id]
+	var box := TokenMarkers.shape_box(token.rigid_body)
+	if box.has_volume():
+		var shape := {
+			"center": token.rigid_body.global_transform.affine_inverse() * box.get_center(),
+			"radius": maxf(box.size.x, box.size.z) * 0.5,
+			"half_height": box.size.y * 0.5,
+		}
+		_token_bounds[id] = shape
+		return shape
 	var meshes := TokenGhost.meshes_of(token.rigid_body)
 	if meshes.is_empty():
 		return {}

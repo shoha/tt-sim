@@ -11,16 +11,18 @@ extends RefCounted
 ## class works out the cast shadow per token: its direction points away from the source that gives
 ## the most light at the token's feet (`LightPoolField.brightest`, occluders included; not the
 ## nearest source, and not the summed field's slope, which a wall's cut or a second pool can turn
-## toward the light), its length grows with the token's distance from that source (a light farther
-## off is lower, so the shadow is longer), and its strength follows the pool at the feet, so in
-## shade there is none. PainterOcclusion uploads the result beside the tokens' feet (`tok_cast`),
-## one vec4 a token: xy the shadow's reach in map XZ meters (its direction times its length), z
-## unused, w its strength (0 to 1).
+## toward the light), its length is measured in the token's own footprints (its diameter) and grows
+## with the token's distance from that source (a light farther off is lower, so the shadow is
+## longer), capped so a big token's shadow never blots out the pool it stands in, and its strength
+## follows the pool at the feet, so in shade there is none. The direction is kept in shade too
+## (strength 0): the contact shadow leans along it. PainterOcclusion uploads the result beside the
+## tokens' feet (`tok_cast`), one vec4 a token: xy the shadow's reach in map XZ meters (its
+## direction times its length), z unused, w its strength (0 to 1).
 
-## The shadow's length (meters) at the source and at its radius, before the token's own size.
-const LENGTH_M := Vector2(0.6, 2.6)
-## How many times the token's radius is added to its length.
-const SIZE_REACH := 1.5
+## The shadow's length in footprints (the token's diameter) at its source and at the source's
+## radius: a shadow 2.6 m long plus 1.5 radii read as a wedge 1.5 times Venusaur's width covering a
+## third of the hearth's pool.
+const LENGTH_FOOTPRINTS := Vector2(0.75, 1.5)
 ## The pool strengths at the feet over which the cast shadow comes in.
 const FADE_IN := Vector2(0.06, 0.25)
 
@@ -51,6 +53,6 @@ static func cast_at(at: Vector2, radius: float, field: LightPoolField) -> Vector
 		return Vector4.ZERO
 	var away := off / d
 	var reach := clampf(d / maxf(float(src["radius"]), 0.1), 0.0, 1.0)
-	var length := lerpf(LENGTH_M.x, LENGTH_M.y, reach) + radius * SIZE_REACH
+	var length := lerpf(LENGTH_FOOTPRINTS.x, LENGTH_FOOTPRINTS.y, reach) * 2.0 * maxf(radius, 0.05)
 	var k := smoothstep(FADE_IN.x, FADE_IN.y, field.sample(at).a)
 	return Vector4(away.x * length, away.y * length, 0.0, k)

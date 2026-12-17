@@ -402,13 +402,17 @@ up to 1.5 m toward the viewer as one tongue of the source's core colour, broken 
 moved by slow ripples, kept off the shore by the water's depth (a painted reflection: a torch beside a
 pond puts its true reflection off the water); opaque past its first 5 cm, so neither the floor's steps
 nor the dark bed show through) and TokenToon. A token on the painted ground under pools stands on a
-soft dark contact ellipse a little past its footprint, a step below the room's shade, in pools and in
-shade; in a pool it also casts a shadow that takes the floor back to the room's shade tone (the
-pool's light removed), about its width, away from the source that gives the most light at its feet
-(`LightPoolField.brightest`, not the nearest source and not the field's summed slope), longer the
-farther it stands from that source, fading at its tip (`PoolTokenShadows`, drawn in the ground's
-pools branch from `tok_cast`; the sheet's `pool-token-contact` and `pool-token-cast` set how strong,
-0 for none). The engine's SSAO was tried on the room (radius 1, intensity 1.5) and changed nothing
+soft contact ellipse a little past its footprint, its centre leaning a quarter of the token's radius
+away from the source that gives the most light at its feet, a step below the shadows' violet, in pools
+and in shade; in a pool it also casts a shadow about as wide as its footprint, away from that source
+(`LightPoolField.brightest`, not the nearest source and not the field's summed slope), 0.75 to 1.5
+footprints long (longer the farther it stands from the source), fading to nothing at its tip, that
+takes the lit floor 55 percent of the way to the shadows' violet (`PoolTokenShadows`, drawn in the
+ground's pools branch from `tok_cast`; the sheet's `pool-token-contact` and `pool-token-cast` set how
+strong, 0 for none). The violet is the room's shade tone moved toward the hue of the pool's own outer
+ring (`LP_TOK_VIOLET`), so a shadow reads as the pool's cool side, not flat indigo. A token's footprint
+is its collision shape's box (as its pin's): a skinned model's mesh bounds are its rest pose's and can
+sit metres off its body. The engine's SSAO was tried on the room (radius 1, intensity 1.5) and changed nothing
 visible: the painted shaders take no ambient light. A token is not repainted: light multiplies its
 albedo, so it keeps its own hue (a red flower stays red, green leaves green). Outside every pool it
 takes a dim key (0.3, a little indigo, lighter on top); in a pool a face turned toward the source

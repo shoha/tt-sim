@@ -213,6 +213,22 @@ func test_a_token_casts_its_shadow_away_from_the_source() -> void:
 	assert_eq(PoolTokenShadows.casts(tokens, field)[0], Vector4.ZERO, "none while the pools are off")
 
 
+## A cast shadow is measured in the token's footprints: never past 1.5 of them, and a token twice
+## the size casts a shadow twice as long from the same spot.
+func test_a_cast_shadow_is_sized_by_the_token() -> void:
+	var field := _field()
+	field.set_light("a", TORCH)
+	field.flush()
+	var at := Vector2(3.5, 0.0)
+	var small := PoolTokenShadows.cast_at(at, 0.2, field)
+	var big := PoolTokenShadows.cast_at(at, 0.4, field)
+	var small_len := Vector2(small.x, small.y).length()
+	var big_len := Vector2(big.x, big.y).length()
+	assert_almost_eq(big_len, 2.0 * small_len, 1e-4, "in proportion")
+	assert_lte(big_len, 1.5 * 2.0 * 0.4 + 1e-4, "at most 1.5 footprints")
+	assert_gte(big_len, 0.75 * 2.0 * 0.4 - 1e-4, "at least 0.75 of one")
+
+
 ## The shadow points away from the source that gives the most light at the feet, not the nearest.
 func test_a_shadow_points_away_from_the_brightest_source() -> void:
 	var field := _field()
