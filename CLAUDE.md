@@ -145,6 +145,13 @@ After a `--no-ff` merge onto a main that has not moved, `git -C D:/dev/tabletop/
 <branch>^{tree} main^{tree}` prints the same hash twice (2026-10-22: the bromeliad install ran
 the full suite twice on one tree, 9.4 minutes each, serial).
 
+A coordinator's merge of a gated branch may skip the sharded run on the merged tree (user,
+2026-12-17), keeping the lint, the import and the compile check, when the branch's own full run
+passed on its final commit with no failure explained away and `main` has changed none of the
+files the branch changed. The conditions and how to check them are in
+`D:/dev/tabletop/docs/coordinating.md` "Gate, push and release". A card's own gate on its branch
+is unchanged: all three lines, the sharded run included.
+
 ## Godot CLI
 
 ```
