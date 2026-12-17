@@ -1208,7 +1208,7 @@ void vertex() {
 				// tree's foot, so a crown splits into broad masses and no stroke reads the floor's
 				// rings); a shadow stroke the ground's paint where it lies.
 				vec3 lp_eye = lp_view(INV_VIEW_MATRIX, PROJECTION_MATRIX, anchor);
-				v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, fnw, lp_eye), v_col, fnw.y);
+				v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, fnw, lp_eye, true), v_col, fnw.y);
 			}
 			if (silhouette > 1.5) {
 				v_col = foliage && !is_shadow ? vec3(0.0) : vec3(1.0);

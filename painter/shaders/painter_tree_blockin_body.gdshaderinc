@@ -550,7 +550,7 @@ void vertex() {
 	// from their source, turned by the form's normal (a mass's; a limb's surface normal, since a limb
 	// stroke's v_fn below holds limb coordinates), so a crown splits into broad masses and no leaf
 	// reads the floor's rings.
-	v_pool = light_pool_on > 0.0 ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, wood_v ? v_wn : v_fn, lp_view(INV_VIEW_MATRIX, PROJECTION_MATRIX, v_wp)) : vec4(0.0);
+	v_pool = light_pool_on > 0.0 ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, wood_v ? v_wn : v_fn, lp_view(INV_VIEW_MATRIX, PROJECTION_MATRIX, v_wp), true) : vec4(0.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.
 		v_wp = wood_axis;

@@ -389,20 +389,26 @@ from it finds its pool's SOURCE (`lp_plant_source`): the field's slope across 1.
 the foot gives the direction; the field at the foot and 1.5 and 3 m toward the source, the strongest
 of them and the slope there (a source's fall is close to linear from 1 at the source to 0 at its
 reach) give the source's place and reach, 0.8 m above the foot (`LP_PLANT_REACH`, `LP_SRC_Y`,
-`LP_PLANT_SLOPE`). The field holds no source list, and this needs none. Each point of the form then
-takes the light by its own 3D distance from that source, its height counted 1 / 1.4 (`LP_PLANT_RISE`):
-light flows radially up into a canopy as across the floor, so the warmest masses sit low over the pool,
-a canopy top two crown-heights up is in the room's shade, and a crown whose foot is outside the pool
-still lights where it overhangs it. That strength is scaled by how the FORM's normal (a crown mass's,
-a stroke's clump, a limb's surface; never a leaf's) turns to the source in 3D, 0.2 away to 1.2 toward
-over a cosine of -0.7..0.7 (`LP_CROWN_TURN`, `LP_CROWN_FACING`), so each mass turns from lit through
-the dusk middle to shade in a soft band around itself, and raised by up to 1.6 of the light where a
-form turned across the source or a little away is seen edge-on (`LP_PLANT_RIM`). The paint is the
-floor's steps 2.8 times as soft, on the plant's own colour with 0.4 of its chroma (the night palettes
-paint foliage a deep blue that read royal blue at full chroma) so pool-own-hue keeps its share of the
-hue in the shade; its middle is the palette's middle at 1.3 times the saturation and 1.6 times the
-value with 0.3 of pool-own-hue (`LP_PLANT_DUSK`: the floor's middle on foliage read a dusty grey-mauve).
-Its value moves the paint only a little and never below the room's shade, and a lighter top over an
+`LP_PLANT_SLOPE`). The field holds no source list, and this needs none. A tree whose foot finds no
+pool looks 7 m out in eight directions (`LP_PLANT_FAR`; the bushes, read per fragment, do not): a
+source found so gives it only a rim. Each point of the form then takes the light by its own 3D
+distance d from that source, its height counted 1 / 1.6 (`LP_PLANT_RISE`), full inside 0.8 R and gone
+by 1.4 R, R the source's reach (`LP_PLANT_FALL`): light flows radially up into a canopy as across the
+floor, so the warmest masses sit low over the pool, a canopy top two crown-heights up is in the room's
+shade, and a crown whose foot is outside the pool still lights where it overhangs it. How the FORM's
+normal (a crown mass's, a stroke's clump, a limb's surface; never a leaf's) turns to the source sets
+where on the paint's ramp it sits, wrapped so a face side-on to a low fire stays warm: lit over a
+cosine of -0.35..0.5, a narrow dusk band below it, the room's shade beyond (`LP_PLANT_WRAP`). Near the
+source (inside 0.35..0.9 R) the far side keeps the dusk and the near side reaches the cream
+(`LP_PLANT_NEAR`). A form otherwise in the shade takes a warm rim where it is seen edge-on and does not
+face away, out to 1.6..2.6 R (`LP_PLANT_RIM`, `LP_PLANT_RIM_FALL`); a lit form takes none (it painted
+a pasted band on a lit bush). The paint (`lp_plant_paint`) is a ramp of four soft steps over that
+light (`LP_PLANT_RAMP`): the room's shade on the plant's own colour with 0.4 of its chroma (the night
+palettes paint foliage a deep blue that read royal blue at full chroma) so pool-own-hue keeps its share
+of the hue; a blue-violet dusk, the palette's middle 0.18 toward the pool's lit colour (`LP_PLANT_DUSK`,
+#6E528F under a campfire: the floor's pool-warmed middle read magenta on foliage); the pool's lit
+colour as the floor's lit step takes it; and a cream nearest the flame (`LP_PLANT_CREAM`). Its value
+moves the shade and dusk only a little and never below the room's shade, and a lighter top over an
 underside at the room's shade gives a canopy outside every pool a form. The trees read it in their vertex
 stage, where `MODEL_MATRIX` is the multimesh instance's transform (in light() it is the multimesh
 node's, so every tree read the map origin): the block-in carries it to the fragment stage in one
