@@ -15,6 +15,7 @@ var _had_file := false
 func before_each() -> void:
 	_had_file = FileAccess.file_exists(Paths.SETTINGS_PATH)
 	_saved_text = FileAccess.get_file_as_string(Paths.SETTINGS_PATH) if _had_file else ""
+	_write_scratch_settings()
 	_menu = MENU_SCENE.instantiate()
 	add_child_autofree(_menu)
 	_menu.session.live = true
@@ -31,11 +32,22 @@ func after_each() -> void:
 	SunShadowQuality.set_quality(SettingsMenu.DEFAULT_SHADOW_QUALITY)
 
 
+## The settings file every test starts from: one unrelated key and none of the keys the tests read
+## back, so what an earlier script left in the real file never shows through.
+func _write_scratch_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("graphics", "scratch_marker", true)
+	DirAccess.make_dir_recursive_absolute(Paths.SETTINGS_PATH.get_base_dir())
+	config.save(Paths.SETTINGS_PATH)
+
+
+## The saved value, or null when the file or the key is absent (get_value with a null default
+## logs an engine error for a missing key).
 func _saved(section: String, key: String) -> Variant:
 	var config := ConfigFile.new()
-	if config.load(Paths.SETTINGS_PATH) != OK:
+	if config.load(Paths.SETTINGS_PATH) != OK or not config.has_section_key(section, key):
 		return null
-	return config.get_value(section, key, null)
+	return config.get_value(section, key)
 
 
 func _pick(option: OptionButton, id: int) -> void:
