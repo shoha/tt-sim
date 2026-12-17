@@ -149,6 +149,18 @@ water_ambient_reflection_color={
 "type": "vec3",
 "value": Vector3(0.55, 0.65, 0.75)
 }
+fire_smoke_lit={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fire_smoke_shade={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fire_flame_core={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wind_dir={
 "type": "vec4",
 "value": Vector4(0, -1, 1.5, 1)

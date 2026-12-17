@@ -152,6 +152,15 @@
   wall-shade-turn: -11;  wall-pull: 0.3;  stone-pull: 0.3;  wall-shade-lift: 0.13;
   roof-pull: 0.45;  roof-shade-lift: 0.03;  timber-shade-turn: -50;  timber-pull: 0.15;
   building-lit: 0.5;  roof-snow: 0;
+  /* A roof's recipe paint turns its role's hue the whole way to the paint's (paint-turn 1); a
+     realm with a narrow palette takes a share, so paints far apart in hue stay inside it. */
+  paint-turn: 1;
+
+  /* The fire (PainterFireTint): the day smoke's lit and shade sides and the flames' cream heart.
+     The roles hold the fire shaders' own tones (DAY_LIT, DAY_SHADE, TONE_CREAM, in sRGB), and a
+     share of 0 draws those constants exactly; a realm sets a share to repaint them. */
+  smoke: #eee8e2;  smoke-shade: #b1b6ce;  flame-core: #fff2c4;
+  smoke-tint: 0;  flame-core-tint: 0;
 
   /* The dry biomes' tones, derived from the role each comes from (GroundRoles.DERIVED:
      hue in degrees, a chroma factor, a lightness shift), so they follow every mood and sun: the
@@ -1023,6 +1032,15 @@
       water-strokes: 0.75;  water-stroke-len: 2.6;
       valley-air: oklch(0.62 0.150 52);  valley-air-amount: 0.12;  far-air-amount: 0.6;
       mote: oklch(0.90 0.150 80);  mote-amount: 1;
+      /* An ash-gold smoke over a warm ash shade (a dark violet plume read as one heavy blot), so a fire's plume belongs to the realm rather
+         than standing in it as the one cool gray, and a pale gold heart, so the flames stand out
+         from the red ground around them. */
+      smoke: oklch(0.80 0.090 72);  smoke-shade: oklch(0.58 0.085 35);  smoke-tint: 1;
+      flame-core: oklch(0.98 0.060 98);  flame-core-tint: 1;
+      /* A roof's paint turns its role's hue by only a share of its distance from the summer tone:
+         the village's green and teal paints, about 80 degrees apart, both stay in the realm (at the
+         full turn the teal roofs drew olive-khaki, at 0.5 olive-brown, at 0.15 a deep plum). */
+      paint-turn: 0.15;
     }
   }
 
@@ -1069,6 +1087,8 @@
       mist-amount: 0.3;  dusk-mist-amount: 0.3;
       /* Few, large, soft glows rather than a dust. */
       mote: oklch(0.98 0.090 120);  mote-amount: 0.4;  mote-size: 3.2;
+      /* A soft lilac smoke with a rose-lavender shade: a pastel plume, never a gray one. */
+      smoke: oklch(0.94 0.045 330);  smoke-shade: oklch(0.78 0.080 300);  smoke-tint: 1;
     }
   }
 }

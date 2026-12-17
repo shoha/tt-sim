@@ -48,6 +48,9 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 #include "res://shaders/wind_global.gdshaderinc"
 
 global uniform vec4 foliage_sun;
+// The mood's flame core (PainterFireTint): rgb a LINEAR tone, a the share of it the cream heart
+// takes over TONE_CREAM. 0 (every mood but a realm's, and Classic) draws the shader's own.
+global uniform vec4 fire_flame_core;
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear;
 // The book (FireLook binds it from FireBook): its layers, each sequence's bounds in the tile's UV
 // (left, top, right, bottom), each class's first sequence and the drawings a sequence.
@@ -345,7 +348,8 @@ void fragment() {
 		// default zoom); the outline stays crisp. The bands crisp at the pixel's own scale.
 		float bleed = max(LOOK_BLEED + LOOK_FAR_SOFT * far, fwidth(e));
 		vec4 s = LOOK_STOPS;
-		color = mix(TONE_CREAM, TONE_GOLD, smoothstep(s.x - bleed, s.x + bleed, e));
+		vec3 cream = mix(TONE_CREAM, fire_flame_core.rgb, fire_flame_core.a);
+		color = mix(cream, TONE_GOLD, smoothstep(s.x - bleed, s.x + bleed, e));
 		color = mix(color, TONE_AMBER, smoothstep(s.y - bleed, s.y + bleed, e));
 		color = mix(color, TONE_ORANGE, smoothstep(s.z - bleed, s.z + bleed, e));
 		float hot_red = smoothstep(s.w - bleed, s.w + bleed, e);

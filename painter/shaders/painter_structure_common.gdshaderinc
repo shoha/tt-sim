@@ -153,12 +153,21 @@ int paint_slate_tone(vec3 lab) {
 	return t == 0 || t == 2 ? 2 : (t == 3 ? 1 : 0);
 }
 
+// The share of a paint's hue turn the roofs take (the sheet's paint-turn, PainterBuildings). 1 turns
+// a role's ramp the whole way to its paint's hue; a narrow realm takes less, since two paints far
+// apart in hue (a green and a teal roof, about 80 degrees) cannot both land inside its palette.
+uniform float paint_turn_share = 1.0;
+
 // The turn from reference tone `ref` (OKLab) to paint `lab`: (cos, sin) of the hue turn (none for a
-// `gray` paint), the chroma ratio and the lightness ratio.
+// `gray` paint; paint_turn_share of it, the short way round), the chroma ratio and the lightness
+// ratio.
 vec4 paint_turn(vec3 lab, vec3 ref, bool gray) {
 	float c = length(lab.yz);
 	float rc = max(length(ref.yz), 0.005);
 	float turn = gray ? 0.0 : atan(lab.z, lab.y) - atan(ref.z, ref.y);
+	if (paint_turn_share < 1.0) {
+		turn = (mod(turn + PI, 2.0 * PI) - PI) * max(paint_turn_share, 0.0);
+	}
 	return vec4(cos(turn), sin(turn), clamp(c / rc, PAINT_CHROMA.x, PAINT_CHROMA.y),
 		clamp(lab.x / max(ref.x, 0.05), PAINT_VALUE.x, PAINT_VALUE.y));
 }

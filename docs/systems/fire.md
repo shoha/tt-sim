@@ -466,6 +466,15 @@ char and glow in its own stepped manner, and a tree FireSweep burns is a painted
 its cell (`PainterTrees.take`) and drawn with the burn shader variants. Details and gaps:
 [painter_log.md](../history/painter_log.md) "Fire and events".
 
+The persistent fire's smoke and flame heart take their colour from the mood: `fire_smoke_book.gdshader`
+mixes its day smoke's lit and shade sides toward the global uniforms `fire_smoke_lit` and
+`fire_smoke_shade`, and `fire_flames.gdshader` its cream heart toward `fire_flame_core`, each by the
+share in the uniform's `a`. `PainterFireTint` writes them from the sheet's `smoke`, `smoke-shade` and
+`flame-core` roles and `smoke-tint` and `flame-core-tint` shares ([painter.md](painter.md) "Current
+path"); every ordinary mood and Classic hold the shares at 0 and draw the shaders' own constants.
+The night smoke, the event fire's puffs (`fire_smoke.gdshader`) and the ground's `BURN_*` tones keep
+their own colours.
+
 ## Buildings (card painter-structure-fire, 2026-11-18)
 
 A fire event that starts in a forest also burns the buildings (`MapDocument.structures`) whose

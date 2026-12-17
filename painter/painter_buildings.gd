@@ -580,6 +580,7 @@ func _tone(material: ShaderMaterial, kind: Array, sheet: Dictionary) -> void:
 		var refs := paint_refs(sheet, mood, roles, elevation)
 		refs.resize(MANNER_RAMP_SLOTS / 6 if manner else PICK_ROLES.size())
 		material.set_shader_parameter(&"paint_ref", refs)
+		material.set_shader_parameter(&"paint_turn_share", paint_turn_share(sheet, mood, elevation))
 	material.set_shader_parameter(&"snow", snow_switch(sheet, mood, elevation))
 	material.set_shader_parameter(&"snow_ramp", snow_ramp(sheet, mood, elevation))
 	material.set_shader_parameter(
@@ -680,6 +681,13 @@ static func paint_refs(
 		out.append(PainterSheet.oklab_of(PainterSheet.tone_lch(sheet, at, role, elevation)))
 	out.resize(MANNER_RAMP_SLOTS / 6)
 	return out
+
+
+## The share of a paint's hue turn a roof takes (the sheet's paint-turn, 0 to 1; the shaders'
+## paint_turn_share): 1 turns its role's ramp the whole way to the paint's hue, less keeps it nearer
+## the role, so a realm's narrow palette holds roofs whose paints lie far apart in hue. Pure.
+static func paint_turn_share(sheet: Dictionary, mood: String, elevation: float) -> float:
+	return clampf(PainterSheet.number(sheet, mood, "paint-turn", elevation), 0.0, 1.0)
 
 
 ## The middle tone (OKLCH) of the wall layers' wood (LOT_WOOD_ROLE): the props' honey

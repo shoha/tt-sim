@@ -191,6 +191,7 @@ func take(
 			_sun_saved = _snapshot(sun, SUN_PROPS)
 		_apply_sun(sun, tones)
 		_aim_key(sun, sheet, mood, elevation, float(tones["sun-energy"]))
+	PainterFireTint.apply(tones)
 	applied = {"sheet": sheet_id, "mood": mood, "elevation": elevation, "tones": tones}
 	return true
 
@@ -206,6 +207,7 @@ func release_env() -> void:
 	_env = null
 	if _sun_saved.is_empty():
 		applied = {}
+		PainterFireTint.clear()
 
 
 ## Puts the sun back as it was before the first take() since the last release.
@@ -217,6 +219,7 @@ func release_sun() -> void:
 	key_weight = -1.0
 	if _env_saved.is_empty():
 		applied = {}
+		PainterFireTint.clear()
 
 
 ## Leaves the Painted style: the Environment and the sun as Classic left them.
