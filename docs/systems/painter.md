@@ -382,21 +382,28 @@ their vertex colours carry no height; a structure's comes from its vertex colour
 as soft as the floor's, so the arch shows the floor's nested steps. Readers: the ground, both structure shaders,
 the yard and yard ground, props, rocks (`painter_selector`, `lp_rock`), grass marks (each tuft's
 tone steps its value), and plants: the tree block-in (crowns and limbs), the tree strokes, and the
-scatter's bushes and leaf masses (`lp_plant`, `lp_plant_paint`). A plant reads the field ONCE for the
-whole plant, at its foot, never where each leaf lies (read per leaf, a crown showed the floor's ring
-straight up through the canopy as an orange column with vertical edges): the field's slope across
-1.5 m either side of the foot gives the source's direction, and the strength is the field's on the
-plant's side 1.5 m toward the source, or at its foot if stronger, so a crown overhanging a pool from
-outside it still finds it (`LP_PLANT_REACH`). That strength is scaled by how the FORM's normal (a
-crown mass's, a stroke's clump, a limb's; never a leaf's) turns to the source, 0.2 away to 1.2
-toward over a cosine of -0.7..0.7, the source taken 1.5 m above the foot and a form above it turned
-down toward it by at most 0.45 (`LP_CROWN_TURN`, `LP_CROWN_FACING`, `LP_CROWN_DROP`): a crown near a
-fire is orange and gold on its side toward it as one or two masses, the violet-rose middle across
-it and the room's indigo on its far side, even when its trunk stands in the pool; crowns outside the
-pool are shade. The paint is the floor's steps 2.8 times as soft, on the plant's own colour with 0.4
-of its chroma (the night palettes paint foliage a deep blue that read royal blue at full chroma) so
-pool-own-hue keeps its share of the hue; its value moves the paint only a little, and a lighter top
-over a darker underside gives a canopy outside every pool a form. The trees read it in their vertex
+scatter's bushes and leaf masses (`lp_plant`, `lp_plant_source`, `lp_plant_paint`). A plant reads the
+field ONCE for the whole plant, around its foot, never where each leaf lies (read per leaf, a crown
+showed the floor's ring straight up through the canopy as an orange column with vertical edges), and
+from it finds its pool's SOURCE (`lp_plant_source`): the field's slope across 1.5 m either side of
+the foot gives the direction; the field at the foot and 1.5 and 3 m toward the source, the strongest
+of them and the slope there (a source's fall is close to linear from 1 at the source to 0 at its
+reach) give the source's place and reach, 0.8 m above the foot (`LP_PLANT_REACH`, `LP_SRC_Y`,
+`LP_PLANT_SLOPE`). The field holds no source list, and this needs none. Each point of the form then
+takes the light by its own 3D distance from that source, its height counted 1 / 1.4 (`LP_PLANT_RISE`):
+light flows radially up into a canopy as across the floor, so the warmest masses sit low over the pool,
+a canopy top two crown-heights up is in the room's shade, and a crown whose foot is outside the pool
+still lights where it overhangs it. That strength is scaled by how the FORM's normal (a crown mass's,
+a stroke's clump, a limb's surface; never a leaf's) turns to the source in 3D, 0.2 away to 1.2 toward
+over a cosine of -0.7..0.7 (`LP_CROWN_TURN`, `LP_CROWN_FACING`), so each mass turns from lit through
+the dusk middle to shade in a soft band around itself, and raised by up to 1.6 of the light where a
+form turned across the source or a little away is seen edge-on (`LP_PLANT_RIM`). The paint is the
+floor's steps 2.8 times as soft, on the plant's own colour with 0.4 of its chroma (the night palettes
+paint foliage a deep blue that read royal blue at full chroma) so pool-own-hue keeps its share of the
+hue in the shade; its middle is the palette's middle at 1.3 times the saturation and 1.6 times the
+value with 0.3 of pool-own-hue (`LP_PLANT_DUSK`: the floor's middle on foliage read a dusty grey-mauve).
+Its value moves the paint only a little and never below the room's shade, and a lighter top over an
+underside at the room's shade gives a canopy outside every pool a form. The trees read it in their vertex
 stage, where `MODEL_MATRIX` is the multimesh instance's transform (in light() it is the multimesh
 node's, so every tree read the map origin): the block-in carries it to the fragment stage in one
 `v_pool` varying (its instance and row share one flat vec2 to free the slot: the block-in sits at

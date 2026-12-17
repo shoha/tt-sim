@@ -546,6 +546,11 @@ void vertex() {
 	alive = alive && tree_glass_drawn(v_ghost, INV_VIEW_MATRIX);
 #endif
 	POSITION = alive ? PROJECTION_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+	// The pools are read once per vertex from the tree's foot and fall with the point's own distance
+	// from their source, turned by the form's normal (a mass's; a limb's surface normal, since a limb
+	// stroke's v_fn below holds limb coordinates), so a crown splits into broad masses and no leaf
+	// reads the floor's rings.
+	v_pool = light_pool_on > 0.0 ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, wood_v ? v_wn : v_fn, lp_view(INV_VIEW_MATRIX, PROJECTION_MATRIX, v_wp)) : vec4(0.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.
 		v_wp = wood_axis;
@@ -553,9 +558,6 @@ void vertex() {
 		v_fn = wood_fn;
 		v_form = wood_form;
 	}
-	// The pools are read once per vertex at the tree's foot and turned by the form's normal (a mass's,
-	// or a limb's), so a crown splits into broad masses and no leaf reads the floor's rings.
-	v_pool = light_pool_on > 0.0 ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, v_fn) : vec4(0.0);
 	v_hue = t2.x - 0.5;
 	v_value = t2.y - 0.5;
 }
@@ -1003,8 +1005,9 @@ void fragment() {
 #endif
 	if (light_pool_on > 0.0 && silhouette < 0.5) {
 		// Under the pools the block-in is the room's paint at the tree's pool (v_pool), on its own
-		// colour, and light() adds nothing over it.
-		ALBEDO = lp_plant_paint(v_pool, ALBEDO, v_fn.y);
+		// colour, and light() adds nothing over it. A limb's up is its surface normal's (its v_fn holds
+		// limb coordinates).
+		ALBEDO = lp_plant_paint(v_pool, ALBEDO, wood ? normalize(v_wn).y : v_fn.y);
 	}
 }
 

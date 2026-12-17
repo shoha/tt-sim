@@ -610,7 +610,8 @@ void light() {
 #else
 		if (light_pool_on > 0.0 && kind != 1 && kind != 3) {
 			vec3 fn = normalize(f_n);
-			DIFFUSE_LIGHT += lp_plant_paint(lp_plant(f_lpo, f_lpw, fn), selector_pal(0.9, f_variant), fn.y) * mul;
+			vec3 eye = lp_view(INV_VIEW_MATRIX, PROJECTION_MATRIX, f_lpw);
+			DIFFUSE_LIGHT += lp_plant_paint(lp_plant(f_lpo, f_lpw, fn, eye), selector_pal(0.9, f_variant), fn.y) * mul;
 		} else {
 			DIFFUSE_LIGHT += lp_paint(key_c, lp_read(f_lpw, vec3(0.0, 1.0, 0.0)), key_c);
 		}

@@ -29,12 +29,16 @@
 // how it faces the pool's source (the field's gradient points at it): a face toward the source
 // takes the lit step, a face across it the middle, a face away the shade (LP_FACE). An upward face
 // reads the field where it stands.
-// A plant (a tree's crown and limbs, a bush: lp_plant) reads the field once for the whole plant, at
-// its foot and on its side nearest the source, never where each leaf lies (the field is the floor's:
-// read per leaf it drew the floor's rings across a canopy). Its form's normal (a crown mass's, never
-// a leaf's) turns it to the source over a wide span, so a crown reads as one or two lit masses
-// toward the source and a far side in the room's shade. Trees read it in their vertex stage, where
-// the instance's transform (the tree's foot) is known; light() sees only the multimesh's own. A
+// A plant (a tree's crown and limbs, a bush: lp_plant) reads the field once for the whole plant,
+// around its foot, never where each leaf lies (the field is the floor's: read per leaf it drew the
+// floor's rings across a canopy). From it the plant finds its pool's source and reach
+// (lp_plant_source), and each point of its form takes the light by its own distance from that source
+// in 3D, so the light flows radially up into a canopy as it does across the floor: warmest low over
+// the pool, the room's shade high above it. Its form's normal (a crown mass's, never a leaf's) turns
+// it to the source over a wide span, so each mass is lit on its side toward the source and turns to
+// the room's shade in a soft band around itself, with a warm rim where it is seen edge-on and does
+// not face away. Trees read it in their vertex stage, where the instance's transform (the tree's
+// foot) is known; light() sees only the multimesh's own. A
 // rock's plane takes its value from how it faces up (lp_rock). A token is not
 // repainted: TokenToon keeps its own colours and takes only a lit side toward the source
 // (lp_source_dir) and a far side sinking to the indigo. Water is not repainted either: its own painted
@@ -42,8 +46,8 @@
 // drawn out toward the viewer (lp_mirror), brightest in its own light strokes.
 //
 // Cost: with light_pool_on 0 one uniform branch; with pools, four texel fetches on an upward face,
-// sixteen more on a face that leans (its read ahead and its gradient); a plant's read is twenty-four
-// (six smooth reads), per vertex on a tree and per fragment on a bush.
+// sixteen more on a face that leans (its read ahead and its gradient); a plant's read is twenty-eight
+// (seven smooth reads), per vertex on a tree and per fragment on a bush.
 
 #ifndef LIGHT_POOL_INC
 #define LIGHT_POOL_INC
@@ -120,28 +124,45 @@ const float LP_CORE_GLOW = 0.75;
 // A plant's strength scale on its side away from and toward its source (lp_plant): low enough
 // away that a crown's far side falls to the room's shade even when its trunk stands in the pool, and
 // above 1 toward it so the near side of a crown at a pool's middle strength takes the lit step. The
-// source's assumed height above the plant's foot (meters; the field holds no height); the range the
-// plant's value moves the paint over; its steps' edges against the floor's.
+// range the plant's value moves the paint over (its least is 1: a plant in shade is never darker
+// than the room's shade, where a crown at 0.46 read as a near-black cut-out, #1C1E40); its steps'
+// edges against the floor's.
 const vec2 LP_CROWN_TURN = vec2(0.2, 1.2);
-const float LP_CROWN_SRC_Y = 1.5;
-const vec2 LP_CROWN_VALUE = vec2(0.65, 1.05);
+const vec2 LP_CROWN_VALUE = vec2(1.0, 1.08);
 const float LP_CROWN_SOFT = 2.8;
 // The span of a form's turn to its source (cosine) over which LP_CROWN_TURN is taken: wide, so the
-// lit side and the far side meet in one broad soft turn across the crown.
+// lit side and the far side meet in one broad soft band around each mass.
 const vec2 LP_CROWN_FACING = vec2(-0.7, 0.7);
-// How far a form above the source turns down toward it: the drop per meter above it, and its most.
-// Seen from above, a crown lit mostly from below shows only its middle step.
-const vec2 LP_CROWN_DROP = vec2(0.15, 0.45);
 // How far toward its source a plant reads the field (meters, about a crown's radius): the side of
-// the plant nearest the light, which a crown overhanging a pool from outside it still reaches.
+// the plant nearest the light, which a crown overhanging a pool from outside it still reaches; it
+// also reads twice as far.
 const float LP_PLANT_REACH = 1.5;
+// The light's height above the plant's foot (meters: a campfire's glow, a torch's flame are both
+// about this high over the ground the plant stands on; the field holds no height).
+const float LP_SRC_Y = 0.8;
+// How much farther a source's light reaches up than across (lp_plant: the distance's height is
+// divided by it), so the masses low over a pool take the light and a canopy top two crown-heights up
+// is in the room's shade.
+const float LP_PLANT_RISE = 1.4;
+// The bounds of the field's slope (strength per meter) a plant trusts when it finds its source's
+// reach (one over the slope): 1.7 to 12.5 meters.
+const vec2 LP_PLANT_SLOPE = vec2(0.08, 0.6);
+// A plant's rim: where a form turns edge-on to the eye (x to y of one minus its facing to the eye)
+// and does not face away from the source, its strength rises by z of the light there, so a crown
+// standing between the eye and a fire keeps a warm edge.
+const vec3 LP_PLANT_RIM = vec3(0.65, 0.95, 1.6);
+// A plant's middle step: the palette's middle at x times its saturation and y times its value
+// (linear), and pool-own-hue's share in it times z. With the room's own middle and the foliage hue
+// at 0.4 chroma, a third of a canopy read a dusty grey-mauve (#5A4670).
+const vec3 LP_PLANT_DUSK = vec3(1.3, 1.6, 0.3);
 // The share of a plant's own chroma its paint keeps before pool-own-hue takes its hue: the night
 // palettes paint foliage a deep blue, and at its full chroma a forest outside every pool read royal
 // blue, louder than the room's indigo.
 const float LP_PLANT_CHROMA = 0.4;
 // A crown's value under its leaves and on its top: outside every pool a canopy read as one flat
-// blue cut-out; a lighter top over a darker underside gives it a form in the dark.
-const vec2 LP_CROWN_UP = vec2(0.7, 1.3);
+// blue cut-out; a lighter top over a darker underside gives it a form in the dark. The underside
+// keeps the room's shade itself.
+const vec2 LP_CROWN_UP = vec2(1.0, 1.3);
 // A rock plane's value (against LP_REF_V) on its sides and on its top.
 const vec2 LP_ROCK_VALUE = vec2(0.8, 1.45);
 // A token's contact shadow on the ground (painter_ground_body, PoolTokenShadows): an ellipse on its
@@ -380,19 +401,28 @@ vec3 lp_own_hue(vec3 p, vec3 own) {
 
 // The room's paint at pool `lp` (lp_read's) on a surface whose own lit tone is `own` (linear):
 // the palette's step at the pool's strength times the surface's value (the core nearer full
-// value: LP_CORE_GLOW), its steps' edges `widen` times the floor's. Linear.
-vec3 lp_room_w(vec4 lp, vec3 own, float widen) {
+// value: LP_CORE_GLOW), its steps' edges `widen` times the floor's. `dusk` reworks the middle step
+// (LP_PLANT_DUSK's form: saturation, value, own-hue share; vec3(1) keeps the palette's). Linear.
+vec3 lp_room_dusk(vec4 lp, vec3 own, float widen, vec3 dusk) {
 	vec3 b = lp_bands_w(lp.a, widen);
 	vec3 t = lp.rgb;
 	float v = lp_value(own);
 	vec3 shd = lp_own_hue(lp_lin(light_pool_shade.rgb), own);
-	vec3 mid = lp_own_hue(lp_lin(lp_mid_of(t)), own);
+	vec3 m = lp_lin(lp_mid_of(t));
+	m = max(mix(vec3(lp_luma(m)), m, dusk.x), vec3(0.0)) * dusk.y;
+	vec3 mid = mix(m, lp_own_hue(m, own), dusk.z);
 	vec3 c = mix(shd, mid, b.x) * v;
 	c = mix(c, lp_lin(lp_lit_of(t)) * max(v, LP_LIT_MIN), b.y);
 	// The core's value never passes the palette's own (above it the gold washes to cream), and
 	// daylight's core does not glow.
 	float glow = mix(min(v, 1.0), 1.0, LP_CORE_GLOW * (1.0 - lp_cool(t)));
 	return mix(c, lp_lin(lp_core_of(t)) * glow, b.z);
+}
+
+// The room's paint (lp_room_dusk) with the palette's own middle, its steps' edges `widen` times the
+// floor's. Linear.
+vec3 lp_room_w(vec4 lp, vec3 own, float widen) {
+	return lp_room_dusk(lp, own, widen, vec3(1.0));
 }
 
 // The room's paint (lp_room_w) at the floor's edges.
@@ -429,67 +459,100 @@ vec2 lp_source_dir(vec2 xz) {
 	return g / max(gl, 1e-4) * smoothstep(0.005, 0.03, gl);
 }
 
-// The pool at a plant (a tree's crown and limbs, a bush) whose foot stands at map `base`, read once
-// for the whole plant and never where each leaf lies: rgb the pool's colour (largest channel 1), a
-// its strength on the plant's side nearest the source (LP_PLANT_REACH toward it, or at the foot if
-// that is stronger). `dir` is the map direction toward the source, unit, zero where the field is
-// flat: the field's slope across LP_PLANT_REACH either side of the foot, so a plant whose foot stands
-// just outside a pool still finds the pool its crown overhangs, and a fire's lobes do not turn it.
-// vec4(0) outside every pool.
-vec4 lp_plant_pool(vec2 base, out vec2 dir) {
-	dir = vec2(0.0);
+// The source of the light at a plant (a tree's crown and limbs, a bush) whose foot stands at world
+// `base`, found once for the whole plant from the field around its foot (the field holds each pool's
+// fall, not its sources): rgb the pool's colour (largest channel 1), a the source's reach (meters),
+// `src` the source (world), LP_SRC_Y above the foot. The direction toward it is up the field's slope
+// across LP_PLANT_REACH either side of the foot (wide, so a fire's lobes do not turn it). The field
+// is read at the foot and LP_PLANT_REACH and twice that toward the source; the strongest read and
+// the field's slope there (a source's fall is close to linear, from 1 at the source to 0 at its
+// reach) place the source and its reach. So a plant whose foot stands outside a pool still finds
+// the pool its crown overhangs. vec4(0) outside every pool.
+vec4 lp_plant_source(vec3 base, out vec3 src) {
+	src = base + vec3(0.0, LP_SRC_Y, 0.0);
 	if (light_pool_on <= 0.0) {
 		return vec4(0.0);
 	}
 	float r = LP_PLANT_REACH;
 	vec2 g = vec2(
-		lp_fetch_smooth(base + vec2(r, 0.0)).a - lp_fetch_smooth(base - vec2(r, 0.0)).a,
-		lp_fetch_smooth(base + vec2(0.0, r)).a - lp_fetch_smooth(base - vec2(0.0, r)).a
+		lp_fetch_smooth(base.xz + vec2(r, 0.0)).a - lp_fetch_smooth(base.xz - vec2(r, 0.0)).a,
+		lp_fetch_smooth(base.xz + vec2(0.0, r)).a - lp_fetch_smooth(base.xz - vec2(0.0, r)).a
 	);
 	float gl = length(g);
-	dir = g / max(gl, 1e-4) * smoothstep(0.01, 0.06, gl);
-	vec4 own = lp_fetch_smooth(base);
-	vec4 near = lp_fetch_smooth(base + dir * r);
-	vec4 f = near.a > own.a ? near : own;
+	vec2 dir = g / max(gl, 1e-4) * smoothstep(0.01, 0.06, gl);
+	vec4 f0 = lp_fetch_smooth(base.xz);
+	vec4 f1 = lp_fetch_smooth(base.xz + dir * r);
+	vec4 f2 = lp_fetch_smooth(base.xz + dir * 2.0 * r);
+	vec4 f = f0;
+	float t = 0.0;
+	if (f1.a > f.a) {
+		f = f1;
+		t = r;
+	}
+	if (f2.a > f.a) {
+		f = f2;
+		t = 2.0 * r;
+	}
 	if (f.a <= 0.002) {
 		return vec4(0.0);
 	}
-	return vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), clamp(f.a, 0.0, 1.0));
+	float k = clamp(max(gl / (2.0 * r), (f2.a - f1.a) / r), LP_PLANT_SLOPE.x, LP_PLANT_SLOPE.y);
+	vec2 xz = base.xz + dir * (t + (1.0 - clamp(f.a, 0.0, 1.0)) / k);
+	src = vec3(xz.x, base.y + LP_SRC_Y, xz.y);
+	return vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), 1.0 / k);
+}
+
+// The direction from world `wp` toward the eye (unit): the camera's back axis under an orthographic
+// projection, toward its position under a perspective one.
+vec3 lp_view(mat4 inv_view, mat4 proj, vec3 wp) {
+	return proj[3][3] == 0.0 ? normalize(inv_view[3].xyz - wp) : normalize(inv_view[2].xyz);
 }
 
 // A plant's pool at a point `wp` of its form with form normal `n` (world), the plant's foot at world
-// `base`: the plant's pool (lp_plant_pool) with its strength scaled by how the form turns to the
-// source (LP_CROWN_TURN over LP_CROWN_FACING). The source is up the field's slope and LP_CROWN_SRC_Y
-// meters above the foot, the field holding no height; a point above it turns down toward it by
-// LP_CROWN_DROP. `n` is a form's normal (a crown mass's, a clump's, a limb's), never a leaf's, so a
-// crown splits into one or two lit masses toward the source and a far side in the room's shade.
-vec4 lp_plant(vec3 base, vec3 wp, vec3 n) {
-	vec2 dir;
-	vec4 pool = lp_plant_pool(base.xz, dir);
-	if (pool.a <= 0.0) {
+// `base`, `view` toward the eye (lp_view): rgb the pool's colour, a its strength. The light falls
+// with the point's own distance from the source (lp_plant_source) in 3D, from 1 at the source to 0
+// at its reach, the height counted 1 / LP_PLANT_RISE: radial, as on the floor, so the masses low over
+// a pool are the warmest and a canopy top high above it is in the room's shade, and a crown whose
+// foot is outside a pool still lights where it overhangs it. The strength is scaled by how the form
+// turns to the source (LP_CROWN_TURN over LP_CROWN_FACING), and raised on its rim toward the eye
+// where it does not face away (LP_PLANT_RIM). `n` is a form's normal (a crown mass's, a clump's, a
+// limb's), never a leaf's, so the turn is a soft band curving around each mass.
+vec4 lp_plant(vec3 base, vec3 wp, vec3 n, vec3 view) {
+	vec3 src;
+	vec4 p = lp_plant_source(base, src);
+	if (p.a <= 0.0) {
 		return vec4(0.0);
 	}
-	float dy = clamp((base.y + LP_CROWN_SRC_Y - wp.y) * LP_CROWN_DROP.x, -LP_CROWN_DROP.y, 0.5);
-	vec3 to_src = normalize(vec3(dir.x, dy, dir.y) + vec3(0.0, 1e-3, 0.0));
-	float facing = dot(normalize(n), to_src);
+	vec3 to = src - wp;
+	float d = length(vec3(to.x, to.y / LP_PLANT_RISE, to.z));
+	float s = clamp(1.0 - d / p.a, 0.0, 1.0);
+	vec3 nn = normalize(n);
+	float facing = dot(nn, to / max(length(to), 1e-3));
 	float turn = mix(LP_CROWN_TURN.x, LP_CROWN_TURN.y, smoothstep(LP_CROWN_FACING.x, LP_CROWN_FACING.y, facing));
-	return vec4(pool.rgb, clamp(pool.a * turn, 0.0, 1.0));
+	// The rim is the edge of a form turned across the source or a little away (a crown backlit by a
+	// fire); a form facing the source is lit already and takes none.
+	float rim = smoothstep(LP_PLANT_RIM.x, LP_PLANT_RIM.y, 1.0 - abs(dot(nn, view))) * smoothstep(-0.4, 0.1, facing) * (1.0 - smoothstep(0.3, 0.8, facing));
+	return vec4(p.rgb, clamp(s * (turn + rim * LP_PLANT_RIM.z), 0.0, 1.0));
 }
 
 // The room's paint on a plant under pools: the palette's steps at pool `lp` (lp_plant's), as the
 // floor takes them, on its own colour `own` (linear; pool-own-hue keeps its share of the hue in the
-// shade and middle steps), `up` the form normal's height (-1 its underside, 1 its top). The plant's
-// value moves the paint only a little (LP_CROWN_VALUE): a leaf green is far darker than stone, and
-// by its value the whole crown sat in the shade step's floor as muddy taupe. A lighter top over a
-// darker underside (LP_CROWN_UP) gives a crown a form in the dark. Its steps are LP_CROWN_SOFT times
-// the floor's, so a canopy shows broad soft masses. Linear.
+// shade step), `up` the form normal's height (-1 its underside, 1 its top). The plant's value moves
+// the paint only a little (LP_CROWN_VALUE): a leaf green is far darker than stone, and by its value
+// the whole crown sat in the shade step's floor as muddy taupe. A lighter top over an underside at
+// the room's shade (LP_CROWN_UP) gives a crown a form in the dark. Its middle is a richer dusk violet
+// than the floor's (LP_PLANT_DUSK), and its steps are LP_CROWN_SOFT times the floor's, so a canopy
+// shows broad soft masses. Linear.
 vec3 lp_plant_paint(vec4 lp, vec3 own, float up) {
 	float ys = smoothstep(-0.6, 0.6, up) * 2.0 - 1.0;
 	float l = lp_luma(own);
 	float v = mix(LP_CROWN_VALUE.x, LP_CROWN_VALUE.y, smoothstep(0.0, 0.2, l));
 	v *= mix(LP_CROWN_UP.x, LP_CROWN_UP.y, ys * 0.5 + 0.5);
-	vec3 hue = mix(vec3(l), own, LP_PLANT_CHROMA);
-	return lp_room_w(lp, lp_unit(hue) * LP_REF_V * v, LP_CROWN_SOFT);
+	// A grey floor under the hue keeps a near-black own colour from scaling to nothing at unit
+	// luminance (lp_unit stops at 1e-4), where the value scale fell to its least and the room's shade
+	// read near-black on it.
+	vec3 hue = mix(vec3(l), own, LP_PLANT_CHROMA) + vec3(0.0005);
+	return lp_room_dusk(lp, lp_unit(hue) * LP_REF_V * v, LP_CROWN_SOFT, LP_PLANT_DUSK);
 }
 
 // A rock's plane at world `wp` with plane normal `plane` and own lit colour `own` (linear) under
