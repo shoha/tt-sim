@@ -35,7 +35,8 @@
 | `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
 | `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
-| `held`, `cast-shadow` (sheet numbers, per mood) | 0, 1 (a clocked open sky that casts the level's shadows) | the mood's `:world` block in the sheet | `held: 1` keeps the open sky but holds the light still: one `high` keyframe at every hour and the key fixed at `key-el`/`key-az` (`PainterSheet.is_still`). `cast-shadow` scales the level's shadow opacity (0: no cast shadows). `editing` sets `held: 1`, `cast-shadow: 0` (the `bright_editor` preset's editing light); the Otherworld family sets `held: 1` for both realms (Ember's key 16 degrees up, Fey's 58 with `cast-shadow: 0.45`) |
+| `held`, `cast-shadow` (sheet numbers, per mood) | 0, 1 (a clocked open sky that casts the level's shadows) | the mood's `:world` block in the sheet | `held: 1` keeps the open sky but holds the light still: one `high` keyframe at every hour and the key fixed at `key-el`/`key-az` (`PainterSheet.is_still`). `cast-shadow` scales the level's shadow opacity (0: no cast shadows). `editing` sets `held: 1`, `cast-shadow: 0` (the `bright_editor` preset's editing light) and is the only held mood; the Otherworld realms follow the clock (Fey sets `cast-shadow: 0.45`) |
+| `key-max` (a sheet number, per mood) | 90 (the key follows the sun to the top of the sky) | the sheet's `:world`, a mood or a tint | Less: `PainterScene.key_rotation` holds the key at most `key-max` degrees up while the sun is up, on the sun's azimuth, while the tones still follow the true sun. Ember sets 24: its sun keeps to the lower sky and rakes long shadows at every hour |
 | `fog-density` (a sheet number, per mood) | -1 (the level's fog density stands) | the mood's `:world` block or a tint | 0 or more: `PainterScene` writes the Environment's `fog_density` while it holds it (restored on release). Only the Otherworld family sets it (0.003; Ember 0.0012, Fey 0.0015): the hell and ethereal presets' Classic fog (0.02, 0.01) buried the painted board under one flat sheet of haze |
 | `fog-sky` (a sheet number, per mood) | -1 (the level's fog_sky_affect stands) | the mood's `:world` block or a tint | 0 to 1: `PainterScene` writes the Environment's `fog_sky_affect` (restored on release). A fully fogged sky at the eye is one flat field of the haze color; the Otherworld family sets 0.12 so a realm's sky keeps its horizon-to-zenith gradient |
 | `mote` (a sheet role), `mote-size` (a sheet number) | `#ffd699` (the shader's own gold), 1 | the sheet's `:world`, a mood or a tint | `PainterLife` sets the motes' `tint` from the role (the key light's color multiplies it) and scales the shader's `small` and `large` discs (0.11 and 0.28 m) by `mote-size`. Ember's sparks are a hot gold under a vermilion key; Fey shows few large glows (`mote-amount` 0.4, `mote-size` 3.2) |
@@ -244,7 +245,7 @@ worker thread once their data is loaded.
   which draws Classic; a look's own mood wins over the preset's. An enclosed or held mood
   (`PainterSheet.is_still`) has one `high` keyframe, held at every hour with the key fixed at
   `key-el`/`key-az`. The held `editing` mood is the `bright_editor` preset's editing light: summer's
-  midday roles under a key 70 degrees up, `cast-shadow: 0`, a shallow shade (`shade-depth` 0.88,
+  midday roles under a key 60 degrees up, `cast-shadow: 0`, a shallow shade (`shade-depth` 0.88,
   `ground-shade-depth` 0.9, pulls 0.3), a near-white warm ambient at 0.7, no air, motes or mist and
   a pale sky; it is offered in the Sky pane's preset list (group "Other").
 - **Families and tints.** A mood may be a family of tinted members:
@@ -252,20 +253,30 @@ worker thread once their data is loaded.
   The family states what its members share; each `@tint` is one member mood, named
   `<family>.<tint>` (`PainterSheet.TINT_MARK`), whose `:world` declarations override the family's
   `:world` and every family keyframe, and whose `@key <name> { ... }` (no elevation) overrides that
-  keyframe alone. A family with tints is no mood itself; its members are listed in
+  keyframe alone; a tint's `dusk` and `blue` keys start from its own `low` and `night` keys, as a
+  mood's do (`PainterSheet.INHERITS`). A family with tints is no mood itself; its members are listed in
   `PainterSheet.MOODS` and every reader (RenderStyle, the scene host, every painter) takes the
   member id as it takes any mood's, so the tint travels wherever the mood does. The lint reads each
   member as a whole mood and also reports an unknown tint, a tint key the family lacks and a tint
   declaration that names no role, number or `--` token. The family Otherworld holds the two open-sky
-  realms, both held: **Ember** (`hell`): a vermilion key 16 degrees up (azimuth 245) over a violet
+  realms, and both follow the clock through five keyframes the family places (high 58 degrees, 13:00
+  under DefaultSun; low 16, 17:00; dusk 1.25; blue 0; night -8). Each tint's `:world` is its
+  signature hour and its `@key` blocks repaint the others. **Ember** (`hell`), whose signature hour is
+  the low sun and whose key never stands above 24 degrees (`key-max`), so it rakes at every hour: a
+  vermilion key over a violet
   shade (shade hue 302, depth 0.52; the ground's shade keeps a quarter of its own orange under a
   double pull, so cast shadows are violet pools), vermilion clay roofs and every roof role inside
   the realm's palette, crimson crowns with a vermilion lit mass, an orange ground broken by broad
   ash-gold and violet swathes, an ash-gold haze, a violet-black zenith over a red horizon, a river
-  of molten gold (a yellow-white deep band in a hot orange rim), gold sparks (`mote-amount` 1).
-  **Fey** (`ethereal`): a pale rose-gold key 58 degrees up, a shallow lavender shade (depth 0.84),
+  of molten gold (a yellow-white deep band in a hot orange rim), gold sparks (`mote-amount` 1); its
+  high sun is a paler ash-gold noon under a smoky crimson zenith, its dusk a crimson sinking, its
+  night a dark ember-orange moon over a red earth that glows with gold swathes and the molten river.
+  **Fey** (`ethereal`), whose signature hour is the high sun: a pale rose-gold key, a shallow lavender shade (depth 0.84),
   mint ground and grass, lilac crowns over rose bushes, pastel roofs, a peach path, a lavender sky
-  over a rose-gold horizon, a mint-to-lilac river under a light mist, few large pale glows. The layer
+  over a rose-gold horizon, a mint-to-lilac river under a light mist, few large pale glows; its low
+  sun a rose-peach afternoon, its dusk a lilac twilight under a rose veil, its night a luminous
+  moonlit periwinkle meadow with a glowing mint river and the most motes (its roofs turn by
+  `paint-turn` 0.3 after dark). The layer
   is general: any family, open-sky, held or enclosed, may hold tints.
 - **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
@@ -615,7 +626,7 @@ fire and token flags, `RenderStyle.choice` and the other process-wide state befo
 
 ## Verification
 
-- **Unit tests** (`tests/unit/`). Look and light: `test_render_style.gd`, `test_painter_sheet.gd`,
+- **Unit tests** (`tests/unit/`). Look and light: `test_render_style.gd`, `test_painter_sheet.gd`, `test_painter_realm_clock.gd`,
   `test_painter_scene.gd`, `test_painter_life.gd`, `test_painter_warmup.gd`, `test_painter_baked.gd`,
   `test_painter_test_isolation.gd`, `test_boot_graph.gd`.
 - Ground and surfaces: `test_painter_surfaces.gd`, `test_painter_ground_siblings.gd`,

@@ -21,9 +21,10 @@ extends RefCounted
 ## (shadow_blur 1.0: at the level sun's 2.0 the soft filter detaches the shadow of a thin
 ## overhang by about 0.25 m, as an eave probe measured). The sun's shadows on or off, softness
 ## and darkness, the time of day and the preset's fog stay the level's, and so does the sun's
-## direction, but for the key's aim under a sheet's key-min and moon-el: the key
+## direction, but for the key's aim under a sheet's key-min, key-max and moon-el: the key
 ## light stands at least key-min degrees up while the sun is up (under about 4 degrees the
-## ground's terminator guard turns all level ground to shade) and comes from a moon moon-el
+## ground's terminator guard turns all level ground to shade), at most key-max (a realm whose sun
+## keeps to the lower sky rakes all day on the sun's azimuth), and comes from a moon moon-el
 ## degrees up on the far side of the sky while it is down (a sun under the horizon lights no
 ## ground). Between them lies a blue hour (turning the key over the zenith would light the board
 ## from overhead at twilight and read as noon): the painted ground's and plants' lit amount fades
@@ -459,7 +460,8 @@ func _aim_key(
 	var base := Vector3(_sun_saved.get(&"rotation", sun.rotation))
 	var key_min := PainterSheet.number(sheet, mood, "key-min", elevation)
 	var moon_el := PainterSheet.number(sheet, mood, "moon-el", elevation)
-	sun.rotation = key_rotation(base, elevation, key_min, moon_el)
+	var key_max := PainterSheet.number(sheet, mood, "key-max", elevation)
+	sun.rotation = key_rotation(base, elevation, key_min, moon_el, key_max)
 	key_weight = -1.0
 	if key_min <= 0.0 and moon_el <= 0.0:
 		sun.shadow_opacity = opacity
@@ -473,14 +475,17 @@ func _aim_key(
 
 ## The key light's rotation (radians, DefaultSun's frame: x is minus the elevation, y the azimuth)
 ## for a sun at [param rotation] standing [param elevation] degrees up, under a sheet's key-min
-## and moon-el (degrees). Unchanged while both are 0 or the sun stands at key-min or higher. While
-## the sun is up (above KEY_SWITCH) the key stands at least key-min up on the sun's azimuth; under
-## it the key comes from the far side of the sky at moon-el (or stays the sun under the horizon
-## when moon-el is 0). The change of side is one step, taken in the blue hour where key_lit() is 0
-## and nothing on the painted board shows the key. Pure.
+## and moon-el (degrees), and at most [param key_max] degrees up. Unchanged while key-min and
+## moon-el are 0 or the sun stands between key-min and key-max. While the sun is up (above
+## KEY_SWITCH) the key stands between key-min and key-max on the sun's azimuth; under it the key
+## comes from the far side of the sky at moon-el (or stays the sun under the horizon when moon-el
+## is 0). The change of side is one step, taken in the blue hour where key_lit() is 0 and nothing
+## on the painted board shows the key. Pure.
 static func key_rotation(
-	rotation: Vector3, elevation: float, key_min: float, moon_el: float
+	rotation: Vector3, elevation: float, key_min: float, moon_el: float, key_max: float = 90.0
 ) -> Vector3:
+	if elevation >= KEY_SWITCH and elevation > key_max:
+		return Vector3(-deg_to_rad(key_max), rotation.y, rotation.z)
 	if key_min <= 0.0 and moon_el <= 0.0:
 		return rotation
 	if elevation < KEY_SWITCH:
