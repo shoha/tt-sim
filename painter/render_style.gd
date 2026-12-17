@@ -11,7 +11,7 @@ extends RefCounted
 ##      overrides every map; "Map's choice" follows the level;
 ##   2. the level's `look` field (LevelData.look: {"style", "sheet", "mood"}), Classic when unset.
 ## Then the environment preset decides whether the painter can draw it at all: MOOD_FOR_PRESET
-## maps each preset to a mood, or to "" for the indoor and effect presets no mood paints yet, and
+## maps each preset to a mood, or to "" for the indoor presets no mood paints yet, and
 ## those fall back to Classic. A look's own mood wins over the preset's. A look in an enclosed
 ## mood (ENCLOSED_MOODS, written by New map for a dungeon, crypt or cave) is Painted for every
 ## player whatever layer 1 says: an enclosed map has no light outside its mood.
@@ -53,7 +53,9 @@ const VERSION := 2
 
 ## Every environment preset (EnvironmentPresets.PRESETS) to the mood that paints it, or "" for
 ## Classic only. "" and "none" (the map's own lighting, which the painter cannot keep) are painted
-## as summer; "bright_editor" as the editing light, a held shadowless daylight.
+## as summer; "bright_editor" as the editing light, a held shadowless daylight; "hell" and
+## "ethereal" as the Otherworld family's two realms, a mood id `<family>.<tint>` that every reader
+## takes as it takes any mood's (PainterSheet's class header, "Families and tints").
 const MOOD_FOR_PRESET: Dictionary = {
 	"": "summer",
 	"outdoor_day": "summer",
@@ -69,8 +71,8 @@ const MOOD_FOR_PRESET: Dictionary = {
 	"dungeon_crypt": "",
 	"cave": "",
 	"tavern": "",
-	"hell": "",
-	"ethereal": "",
+	"hell": "otherworld.ember",
+	"ethereal": "otherworld.fey",
 	"none": "summer",
 	"bright_editor": "editing",
 }

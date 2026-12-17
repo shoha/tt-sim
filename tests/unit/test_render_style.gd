@@ -13,8 +13,6 @@ const CLASSIC_ONLY: Array[String] = [
 	"dungeon_crypt",
 	"cave",
 	"tavern",
-	"hell",
-	"ethereal",
 ]
 
 var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
@@ -54,6 +52,26 @@ func test_the_utility_presets_are_painted() -> void:
 	var drawn := RenderStyle.resolve({}, "bright_editor", RenderStyle.CHOICE_PAINTED)
 	assert_eq(drawn["style"], RenderStyle.PAINTED)
 	assert_eq(drawn["mood"], "editing")
+
+
+func test_hell_and_ethereal_paint_as_the_two_held_otherworld_realms() -> void:
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	var want := {"hell": "otherworld.ember", "ethereal": "otherworld.fey"}
+	for preset: String in want:
+		var drawn := RenderStyle.resolve({}, preset, RenderStyle.CHOICE_MAP)
+		assert_eq(drawn["style"], RenderStyle.CLASSIC, "%s follows a Classic map" % preset)
+		drawn = RenderStyle.resolve({}, preset, RenderStyle.CHOICE_PAINTED)
+		assert_eq(drawn["mood"], want[preset], preset)
+		assert_true(PainterSheet.is_still(core, want[preset]), "%s holds its light" % preset)
+		assert_false(PainterSheet.is_enclosed(core, want[preset]), "%s has an open sky" % preset)
+	var ember := PainterSheet.clock_elevation(core, "otherworld.ember", -20.0)
+	var fey := PainterSheet.clock_elevation(core, "otherworld.fey", -20.0)
+	assert_lt(ember, 20.0, "Ember's key is low and raking")
+	assert_gt(fey, 45.0, "Fey's key is high")
+	var ember_ground := PainterSheet.tone_lch(core, "otherworld.ember", "ground", ember)
+	var fey_ground := PainterSheet.tone_lch(core, "otherworld.fey", "ground", fey)
+	assert_lt(ember_ground.x, fey_ground.x - 0.25, "Ember is dark, Fey high-key")
+	assert_lt(PainterSheet.tone_lch(core, "otherworld.ember", "sky", ember).x, 0.4, "no day sky")
 
 
 func test_the_editing_light_is_held_shadowless_and_open() -> void:
