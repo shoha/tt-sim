@@ -78,6 +78,76 @@ func test_embers_key_keeps_to_the_lower_sky() -> void:
 	sun.free()
 
 
+## The realms' day and summer's blend: a minute apart, no color role moves by more than COLOR_STEP
+## in any sRGB channel and no number by more than NUMBER_STEP (a hue or a turn in degrees by
+## HUE_STEP). Summer's lit-hue turns 10.6 degrees in its fastest minute (4.25 h), Fey's 6.7.
+func test_the_realms_day_has_no_step() -> void:
+	const COLOR_STEP := 0.05
+	const NUMBER_STEP := 0.06
+	const HUE_STEP := 12.0
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	for mood: String in ["summer", "otherworld.ember", "otherworld.fey"]:
+		var prev := {}
+		var worst := 0.0
+		var what := ""
+		for minute in 24 * 60 + 1:
+			var h := minute / 60.0
+			var tones := PainterSheet.tones(core, mood, DefaultSun.settings_for_time(h).elevation_degrees)
+			for name: String in tones:
+				if not prev.has(name):
+					continue
+				var d := 0.0
+				var bound := NUMBER_STEP
+				if tones[name] is Color:
+					var a: Color = tones[name]
+					var b: Color = prev[name]
+					d = maxf(maxf(absf(a.r - b.r), absf(a.g - b.g)), absf(a.b - b.b))
+					bound = COLOR_STEP
+				else:
+					d = absf(float(tones[name]) - float(prev[name]))
+					if name.ends_with("-hue") or name.ends_with("-turn") or name.ends_with("-min"):
+						bound = HUE_STEP
+				if d / bound > worst:
+					worst = d / bound
+					what = "%s %s at %.2f h: %.4f" % [mood, name, h, d]
+			prev = tones
+		gut.p("largest step against its bound: %s (%.2f of it)" % [what, worst])
+		assert_lt(worst, 1.0, what)
+
+
+## Wherever the key changes side in one step (PainterScene.key_rotation()), nothing shows its light:
+## the lit amount is 0, and every painted surface that steps by the key reads that amount
+## (key_lit), so buildings and crowns go to their shade through the blue hour as the ground does.
+func test_the_key_changes_side_only_where_nothing_shows_it() -> void:
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	for mood: String in ["summer", "otherworld.ember", "otherworld.fey"]:
+		var last := Vector3.INF
+		for minute in 24 * 60 + 1:
+			var s := DefaultSun.settings_for_time(minute / 60.0)
+			var el := s.elevation_degrees
+			var base := Vector3(-deg_to_rad(el), deg_to_rad(s.azimuth_degrees), 0.0)
+			var rot := PainterScene.key_rotation(
+				base,
+				el,
+				PainterSheet.number(core, mood, "key-min", el),
+				PainterSheet.number(core, mood, "moon-el", el),
+				PainterSheet.number(core, mood, "key-max", el)
+			)
+			var dir := Basis.from_euler(rot).z
+			if last != Vector3.INF and rad_to_deg(dir.angle_to(last)) > 3.0:
+				assert_eq(PainterScene.key_lit_in(core, mood, el), 0.0, "%s at %d min" % [mood, minute])
+			last = dir
+	for path: String in [
+		"res://painter/shaders/painter_structure.gdshader",
+		"res://painter/shaders/painter_structure_manner.gdshader",
+		"res://painter/shaders/painter_yard.gdshader",
+		"res://painter/shaders/painter_yard_ground.gdshader",
+		"res://painter/shaders/painter_prop.gdshader",
+		"res://painter/shaders/painter_tree.gdshaderinc",
+	]:
+		assert_string_contains(FileAccess.get_file_as_string(path), "uniform float key_lit", path)
+
+
 func test_every_other_mood_resolves_as_before() -> void:
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	for mood: String in DIGESTS:

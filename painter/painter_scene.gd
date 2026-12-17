@@ -27,8 +27,9 @@ extends RefCounted
 ## keeps to the lower sky rakes all day on the sun's azimuth), and comes from a moon moon-el
 ## degrees up on the far side of the sky while it is down (a sun under the horizon lights no
 ## ground). Between them lies a blue hour (turning the key over the zenith would light the board
-## from overhead at twilight and read as noon): the painted ground's and plants' lit amount fades
-## to 0 down to the horizon (every plane in the shade tone), the shadows fade out, the key changes
+## from overhead at twilight and read as noon): the lit amount of the painted ground, plants,
+## buildings, yards, props and tree crowns (each material's key_lit) fades to 0 down to the horizon
+## (every plane in the shade tone), the shadows fade out, the key changes
 ## side in one step while nothing shows it, and the moon's lit planes and shadows fade in
 ## (key_lit(), key_rotation(), key_shadow()). The tones follow the true sun's elevation throughout
 ## (the sheets' optional dusk and blue keyframes). An enclosed mood (PainterSheet.is_enclosed) has

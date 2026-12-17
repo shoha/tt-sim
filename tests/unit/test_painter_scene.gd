@@ -148,7 +148,7 @@ func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 ## its lit planes (the shade mixed toward the lit tone by the lit amount) and its shade move by no
 ## more than MAX_TONE (OKLab) a step, and after the dusk key (19:30) the meadow never shows a
 ## green (between a gold dusk key and a blue key the hue must not take the short way round the
-## wheel, or 19:30 reads as a green afternoon with teal shadows).
+## wheel, or 19:30 reads as a green afternoon with teal shadows), but in Fey, whose meadow is mint.
 ## MAX_TONE allows the half-hour cross-fade into the blue hour (the whole lit-to-shade contrast,
 ## up to about 0.45, over ten steps of a smoothstep: 0.085 to 0.12 measured) and fails a step of a
 ## third of that contrast or more.
@@ -176,7 +176,10 @@ func test_scrubbing_the_time_moves_the_ground_one_way_with_no_step() -> void:
 					var hue := fposmod(rad_to_deg(atan2(shown.z, shown.y)), 360.0)
 					var chroma := Vector2(shown.y, shown.z).length()
 					var after_dusk := el < PainterScene.SUN_FADE and el > -6.0
-					if mood != "grimdark" and after_dusk and chroma > 0.05:
+					# Grimdark has no meadow green to lose; Fey's meadow is mint at every hour (one of its
+					# three anchor colors), its night blue kept in the shade and the sky.
+					var exempt := mood == "grimdark" or mood == "otherworld.fey"
+					if not exempt and after_dusk and chroma > 0.05:
 						if hue > GREEN.x and hue < GREEN.y and green == "":
 							green = "%s at %.2f deg: hue %.0f chroma %.3f" % [role, el, hue, chroma]
 					if not last.is_empty():

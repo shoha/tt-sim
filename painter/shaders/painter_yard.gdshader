@@ -39,6 +39,8 @@ uniform float snow = 0.0;
 uniform vec3 snow_ramp[3];
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
+// How much of the key's light the faces show (PainterScene.key_lit()): shade through the blue hour.
+uniform float key_lit = 1.0;
 uniform float cast_amount = 0.94;
 // How far the lobe noise turns a blob's normal, and its size (1/m).
 uniform float lobe = 0.5;
@@ -164,6 +166,7 @@ void light() {
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * 0.3;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - 0.03, tone_lo + 0.03, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - 0.03, tone_hi + 0.03, x));
+		col = mix(f_shd, col, key_lit);
 		col = mix(col, f_shd, cast * cast_amount);
 		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), col);
 	}

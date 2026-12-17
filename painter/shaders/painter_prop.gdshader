@@ -44,6 +44,9 @@ uniform vec3 snow_ramp[3];
 // The N.L where the shade, middle and lit steps meet (sheet tone-lo, tone-hi).
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
+// How much of the key's light the faces show (PainterScene.key_lit()): through the blue hour every
+// face fades to its shade color, so the key's change of side never shows.
+uniform float key_lit = 1.0;
 // How far a cast shadow steps a face into its shade color.
 uniform float cast_amount = 0.94;
 // -1: the tone comes from the paint; else every vertex takes this tone (a stone part, a hay part).
@@ -185,6 +188,7 @@ void light() {
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * f_soft.y;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_soft.x, tone_lo + f_soft.x, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
+		col = mix(f_shd, col, key_lit);
 		col = mix(col, f_shd, cast * cast_amount);
 		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), col);
 	}
