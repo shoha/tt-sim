@@ -2058,7 +2058,7 @@ void fragment() {
 		// unlit, and the skirt round the map is the block's dark side. A dab above the ink is
 		// dropped (the ink covers it).
 		float ink_a = skirt ? 1.0 : 0.0;
-		vec3 ink = skirt ? INK_COL : ink_at(xz, v_wy, 1.0 - normalize(v_n).y, ink_a);
+		vec3 ink = skirt ? INK_COL : ink_at(xz, v_wy, ink_a);
 #ifdef PAINTER_DAB
 		if (v_wy > ink_y() - 0.05) {
 			discard;
@@ -2108,6 +2108,15 @@ void light() {
 			? step(rel + (f_edge.x - 0.5) * 0.15, turn)
 			: 1.0 - smoothstep(turn - 0.03, turn + 0.03, rel + (f_edge.x - 0.5) * 0.15);
 		float shade = mix(1.0, max(cast, turned), key_lit);
+		// The enclosed floor lies under the rock, which the sun never crosses: its floors draw lit, in
+		// their surfaces' own tones, with no cast shadow and no occlusion pool or seam (a token's sun
+		// shadow and the occlusion round it read as a blue puddle on a blue-grey ashlar, the rock's
+		// as a teal smear along the walls); a rock face keeps its form's turn.
+		float room_floor = 0.0;
+		if (room_cut.z > 0.0 && v_wy < ink_y() - INK_RIM_M) {
+			room_floor = 1.0 - smoothstep(0.2, 0.5, 1.0 - normalize(f_n).y);
+			shade = mix(1.0, turned, key_lit) * (1.0 - room_floor);
+		}
 		// The form's aspect (card look-relief): the landform's normal (the pixel's own on a steep face
 		// the landform falls with) along the sun's bearing. A side facing the sun takes a warm step up;
 		// a side facing away, short of the terminator, goes part way to its shade color. So a hill
@@ -2265,7 +2274,7 @@ void light() {
 			vec3 soil = mix(deep, litter_col * lr * occ_k.z, occ_k.w);
 			vec3 soil_shd = mix(deeper, litter_col * lr * occ_k.z * SHADE_DEEP, occ_k.w * 0.6);
 			col = mix(col, deeper, f_pool * shade);
-			col = mix(col, mix(soil, soil_shd, shade), f_core * mix(SEAM_LIT, 1.0, shade));
+			col = mix(col, mix(soil, soil_shd, shade), f_core * mix(SEAM_LIT, 1.0, shade) * (1.0 - room_floor));
 			col *= mix(vec3(1.0), vec3(0.74, 0.84, 0.8), f_tok);
 		}
 		DIFFUSE_LIGHT += col;

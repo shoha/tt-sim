@@ -1,10 +1,19 @@
 // A drawn room's wall (RoomView, built by procgen's room wall generator): one material per surface
 // kind, `tone` its own lit colour, the vertex colour its mass value (plinth, cap, quoins, posts).
 // The masonry face carries its coursing from the generator's UVs in meters (u along the run, v up):
-// large staggered blocks (1.0 to 1.5 x 0.5 m), each its own value, soft darker joints, so a face
-// reads as a few broad steps at tabletop zoom; plaster gets a slow wash. Under the light pools the
-// room's palette repaints the face (lp_wall, read as an arch up from the wall's foot at `foot_y`),
-// the courses multiplying it. Unshaded: the key light's form is a fixed soft term from above.
+// large staggered blocks (1.0 to 1.5 x 0.5 m), each its own value, darker joints a clear step
+// below the blocks, so a face reads as a few broad steps at tabletop zoom; plaster gets a slow
+// wash. Unshaded: the key light's form is a fixed soft term from above.
+//
+// Under the light pools (an enclosed mood) a wall keeps three values apart in the room's shade, so
+// it reads as built from the side and as a drawn line from above: the floor takes the palette's
+// shade; a face takes WALL_FACE (the shade greyed, warmed and lifted a clear step) times its
+// courses; a top (the cap at the cut) takes WALL_TOP, a pale band between the ink and the floor,
+// and no pool light, since it stands above every source. A face takes each source's light as a soft
+// dome (wall_dome): the field read just in front of the wall's foot, softened along the wall, so it
+// is brightest at the wall's nearest point to the source and falls with distance along the wall,
+// less with every meter of height. The room's palette repaints the face inside the dome
+// (lp_room_w) as it does the floor.
 shader_type spatial;
 render_mode unshaded, cull_back;
 
@@ -15,6 +24,18 @@ uniform vec3 tone : source_color = vec3(0.55, 0.5, 0.45);
 uniform int pattern = 0;
 // The world height of the walls' foot (the floor's base).
 uniform float foot_y = 0.0;
+
+// A face in shade: the palette's shade (sRGB) this far toward its own grey, then scaled per channel
+// (lifted and a little warmed). With a shade of #1E1C48 it is about #363045.
+const float WALL_FACE_GREY = 0.55;
+const vec3 WALL_FACE_LIFT = vec3(1.75, 1.6, 1.4);
+// A top in shade: the palette's shade (sRGB) this far toward a pale lilac grey (about #6A678A).
+const vec3 WALL_TOP_PALE = vec3(0.78, 0.76, 0.86);
+const float WALL_TOP_MIX = 0.45;
+// The dome: how far in front of the face its foot reads the field (meters, past the occluder's soft
+// band), how far along the wall the read is softened either way (meters), and the strength a dome
+// loses per meter of height.
+const vec3 WALL_DOME = vec3(0.4, 0.7, 0.12);
 
 varying vec3 wp;
 varying vec3 wn;
@@ -32,8 +53,8 @@ float course_value(vec2 uv) {
 		vec2 f = vec2(fract(u) * len, fract(uv.y / 0.5) * 0.5);
 		float joint = min(min(f.x, len - f.x), min(f.y, 0.5 - f.y));
 		float aa = fwidth(joint) + 1e-4;
-		float v = 0.8 + 0.42 * h21(cell);
-		return mix(0.7, v, smoothstep(0.015, 0.04 + aa, joint));
+		float v = 0.8 + 0.4 * h21(cell);
+		return mix(0.55, v, smoothstep(0.025, 0.055 + aa, joint));
 	}
 	if (pattern == 2) {
 		return 0.94 + 0.1 * sin(uv.x * 1.3 + 2.0 * sin(uv.y * 0.9)) * sin(uv.y * 1.7 + uv.x * 0.4);
@@ -49,14 +70,39 @@ void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
+// The pools on a side face at world `p` with world normal `n`, `h` meters above the wall's foot, as
+// a soft dome: the field just in front of the foot, softened along the wall, its strength falling
+// with height. rgb the pools' colour (largest channel 1), a the strength.
+vec4 wall_dome(vec3 p, vec3 n, float h) {
+	vec2 dir = normalize(n.xz + vec2(1.0e-5));
+	vec2 along = vec2(-dir.y, dir.x);
+	vec2 foot = p.xz + dir * WALL_DOME.x;
+	vec4 f = lp_fetch_smooth(foot) * 0.5;
+	f += lp_fetch_smooth(foot + along * WALL_DOME.y) * 0.25;
+	f += lp_fetch_smooth(foot - along * WALL_DOME.y) * 0.25;
+	float s = f.a - h * WALL_DOME.z * smoothstep(0.0, 0.1, f.a);
+	if (s <= 0.002) {
+		return vec4(0.0);
+	}
+	return vec4(f.rgb / max(max(f.r, max(f.g, f.b)), 1e-4), clamp(s, 0.0, 1.0));
+}
+
 void fragment() {
 	vec3 n = normalize(wn);
 	float value = COLOR.r;
 	float sun = 0.72 + 0.38 * max(dot(n, normalize(vec3(0.4, 0.8, 0.3))), 0.0);
 	vec3 key = tone * value * sun;
 	float course = course_value(UV);
-	ALBEDO = lp_wall(key, course, wp, n, max(wp.y - foot_y, 0.0));
 	if (light_pool_on <= 0.0) {
-		ALBEDO *= course;
+		ALBEDO = key * course;
+	} else {
+		vec3 shade = light_pool_shade.rgb;
+		vec3 face_shade = lp_lin(mix(shade, vec3(lp_luma(shade)), WALL_FACE_GREY) * WALL_FACE_LIFT);
+		vec3 top_shade = lp_lin(mix(shade, WALL_TOP_PALE, WALL_TOP_MIX));
+		vec4 lp = wall_dome(wp, n, max(wp.y - foot_y, 0.0));
+		vec3 paint = lp_room_w(lp, key * LP_WALL_LIFT, LP_WALL_SOFT);
+		float lit = lp_bands_w(lp.a, LP_WALL_SOFT).x;
+		vec3 face = mix(face_shade, paint, lit) * clamp(course, LP_COURSE.x, LP_COURSE.y);
+		ALBEDO = mix(face, top_shade, smoothstep(0.6, 0.8, n.y));
 	}
 }

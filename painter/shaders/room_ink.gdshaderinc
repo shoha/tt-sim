@@ -2,26 +2,37 @@
 // room_cut (a shader global, set by RoomView from RoomPlan.floor_span()): x the rock's top (world Y:
 // the floor's base plus its ceiling), y the cut (world Y; the ground above it is flattened onto
 // it), z on (> 0), w unused. Ground at or above the lower of the two is ink: flat near-black
-// violet, a firm black line where the ground drops into a room, a corridor or a cave, and a band
-// of short hatch strokes just inside the line. The distance to the drop is found from the derive's
-// heights (ground_grid.gdshaderinc grid_h) on three rings of eight reads, and the ink's own edge
-// follows the derive's bilinear height, so a rim is a smooth line rather than the mesh's
-// triangles. Without the displaced grid the ink is flat. Needs ground_grid.gdshaderinc first.
+// violet, a firm black line where the ground drops into a room, a corridor or a cave, and short
+// hatch strokes beyond the line, each running straight out from the edge (a cliff's hachures).
+// The cap, its line and its strokes are decided in map meters from the derive's bilinear height
+// (ground_grid.gdshaderinc grid_h), never from the mesh's facets or a screen axis; only how far
+// down a rock face the ink reaches is the drawn mesh's height (a face's pixels share one map
+// point, so a map read would draw it in vertical teeth). The edge's direction is the sum of the
+// directions to the low samples on a ring of twelve, and the distance to the drop is found by
+// marching along it and interpolating where the height crosses the drop, so the line, the band and
+// the strokes are the same in meters at every camera angle and zoom, and a rim (a cave's too) is
+// one smooth contour. Without the displaced grid the ink is flat. Needs ground_grid.gdshaderinc
+// first.
 #ifndef ROOM_INK_INC
 #define ROOM_INK_INC
 
 global uniform vec4 room_cut;
 
 // Linear colours (emitted, unlit): the ink about sRGB (22, 21, 28), the line black, the hatch
-// strokes about sRGB (52, 50, 62).
+// strokes about sRGB (36, 34, 46), a soft step lighter than the cap.
 const vec3 INK_COL = vec3(0.0080, 0.0074, 0.0115);
 const vec3 INK_LINE = vec3(0.0006, 0.0005, 0.0010);
-const vec3 INK_HATCH = vec3(0.034, 0.032, 0.048);
+const vec3 INK_HATCH = vec3(0.018, 0.016, 0.027);
 // The band under the ink's height a pixel of the drawn mesh may be ink in: the top of a rock face.
 const float INK_RIM_M = 0.25;
-// The line's width from the drop and the hatch band's outer edge, meters.
+// The line's width from the drop, and the hatch: the strokes' spacing along the edge, their share
+// of it, their shortest and longest reach from the line (each stroke its own), all meters.
 const float INK_LINE_M = 0.30;
-const float INK_BAND_M = 0.95;
+const vec4 INK_STROKE = vec4(0.42, 0.34, 0.2, 0.45);
+// The ring the edge's direction is read on and the march's step (eight steps: its reach is the
+// ring's), meters.
+const float INK_RING_M = 1.0;
+const float INK_MARCH_M = 0.125;
 // The drop that counts as the rock's edge, meters below the ink's height.
 const float INK_DROP_M = 0.45;
 
@@ -33,30 +44,6 @@ float ink_y() {
 // The flattened world height of a vertex at world height `wy` (the cut).
 float ink_clamp(float wy) {
 	return room_cut.z > 0.0 ? min(wy, room_cut.y) : wy;
-}
-
-// Meters from map point `xz` to the nearest derive sample lower than `y` - INK_DROP_M (up to
-// INK_BAND_M + 0.1; more when none is that near).
-float ink_drop_dist(vec2 xz, float y) {
-	if (!ground_grid) {
-		return 1.0e3;
-	}
-	float best = 1.0e3;
-	for (int ring = 0; ring < 3; ring++) {
-		float r = ring == 0 ? 0.22 : (ring == 1 ? 0.5 : 0.9);
-		for (int k = 0; k < 8; k++) {
-			float a = float(k) * 0.7853982 + float(ring) * 0.39;
-			vec2 q = xz + vec2(cos(a), sin(a)) * r;
-			ivec2 g = ivec2(round((q - grid_origin) / grid_step));
-			if (grid_h(g) < y - INK_DROP_M) {
-				best = min(best, r);
-			}
-		}
-		if (best < 1.0e2) {
-			break;
-		}
-	}
-	return best;
 }
 
 // The derive's height at map point `xz`, bilinear over its samples. Without the displaced grid, a
@@ -77,34 +64,75 @@ float ink_hash(vec2 c) {
 	return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
-// The ink's colour at map point `xz` whose ground stands at world `wy`, and in `a` how much of it
-// shows (0: the ground's own colour). `steep` is the ground's slope (1 - n.y).
-vec3 ink_at(vec2 xz, float wy, float steep, out float a) {
+// The drop nearest map point `xz` (whose derive height `h0` is the ink's): x meters to where the
+// derive's bilinear height falls below `y` - INK_DROP_M, yz the map direction toward it (unit).
+// x is 1e3 when no drop lies within INK_RING_M. The direction is the sum of the directions to the
+// ring's low samples, so along a straight edge it is the edge's normal and does not change; the
+// distance is a march along it with the crossing interpolated, so it is continuous in meters.
+vec3 ink_drop(vec2 xz, float y, float h0) {
+	float thr = y - INK_DROP_M;
+	vec2 n = vec2(0.0);
+	for (int k = 0; k < 12; k++) {
+		float a = float(k) * 0.5235988;
+		vec2 dir = vec2(cos(a), sin(a));
+		ivec2 g = ivec2(round((xz + dir * INK_RING_M - grid_origin) / grid_step));
+		if (grid_h(g) < thr) {
+			n += dir;
+		}
+	}
+	if (dot(n, n) < 1.0e-4) {
+		return vec3(1.0e3, 0.0, 0.0);
+	}
+	n = normalize(n);
+	float hp = h0;
+	for (int i = 1; i <= 8; i++) {
+		float t = float(i) * INK_MARCH_M;
+		float h = ink_h(xz + n * t);
+		if (h < thr) {
+			float f = clamp((hp - thr) / max(hp - h, 1.0e-4), 0.0, 1.0);
+			return vec3(t - INK_MARCH_M + f * INK_MARCH_M, n);
+		}
+		hp = h;
+	}
+	return vec3(1.0e3, n);
+}
+
+// The ink's colour at map point `xz` whose drawn ground stands at world `wy`, and in `a` how much
+// of it shows (0: the ground's own colour). Drawn ground within INK_RIM_M under the ink's height
+// whose derive height is under the ink's less 0.06 m is the top of a rock face, drawn as the line;
+// above that it is the cap, with the line within INK_LINE_M of the drop and the hachure strokes beyond:
+// one per INK_STROKE.x meters along the edge, straight out from it, each of its own length,
+// tapering to its tip.
+vec3 ink_at(vec2 xz, float wy, out float a) {
 	a = 0.0;
 	float y = ink_y();
 	if (wy < y - INK_RIM_M) {
 		return vec3(0.0);
 	}
-	if (ink_h(xz) < y - 0.06) {
-		// The top band of a rock face, just under the rim: part of the line.
-		a = step(0.5, steep);
+	a = 1.0;
+	if (!ground_grid) {
+		return INK_COL;
+	}
+	float h = ink_h(xz);
+	if (h < y - 0.06) {
 		return INK_LINE;
 	}
-	a = 1.0;
-	float d = ink_drop_dist(xz, y);
+	vec3 dr = ink_drop(xz, y, h);
+	float d = dr.x;
 	if (d < INK_LINE_M) {
 		return INK_LINE;
 	}
-	if (d < INK_BAND_M) {
-		// Short strokes across the band, a third of them dropped, fading toward its inner edge.
-		vec2 r = vec2(xz.x + xz.y, xz.x - xz.y) * 0.7071;
-		float u = r.x * 7.0;
-		float cell = floor(u);
-		float along = floor(r.y * 2.2 + ink_hash(vec2(cell, 3.0)) * 4.0);
-		float on = step(fract(u), 0.32) * step(0.33, ink_hash(vec2(cell, along)));
-		float fade = 1.0 - smoothstep(INK_BAND_M * 0.55, INK_BAND_M, d);
-		return mix(INK_COL, INK_HATCH, on * fade * 0.85);
+	if (d > INK_LINE_M + INK_STROKE.w) {
+		return INK_COL;
 	}
-	return INK_COL;
+	float s = dot(xz, vec2(-dr.z, dr.y)) / INK_STROKE.x;
+	float cell = floor(s);
+	float reach = mix(INK_STROKE.z, INK_STROKE.w, ink_hash(vec2(cell, 7.0)));
+	float t = (d - INK_LINE_M) / reach;
+	float half_w = INK_STROKE.y * 0.5 * (1.0 - 0.6 * t);
+	float across = abs(fract(s) - 0.5);
+	float aa = fwidth(s) + 1.0e-4;
+	float on = (1.0 - smoothstep(half_w - aa, half_w + aa, across)) * step(t, 1.0);
+	return mix(INK_COL, INK_HATCH, on);
 }
 #endif

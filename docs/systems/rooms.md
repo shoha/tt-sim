@@ -102,14 +102,28 @@ from a source and stops at walls and rock.
   props, fire and pins above the cut are a later card.
 - **The ink** (`room_ink.gdshaderinc`, in `painter_ground_body`). The vertex stage flattens
   ground above the cut onto it; the fragment draws ground at or above min(top, cut) as unlit ink,
-  with a black line where the derive's height drops more than 0.45 m within 0.3 m and short hatch
-  strokes out to 0.95 m. The edge follows the derive's bilinear height, so a rim is a line rather
-  than the mesh's triangles. It works from the terrain as it stands, so rooms, corridors and caves
-  alike get it, and the skirt round the map is ink. Scatter on the rock's top is a later card.
+  with a black line within 0.3 m of where the derive's height drops more than 0.45 m, and beyond it
+  short hachure strokes running straight out from the edge (one per 0.42 m along it, each 0.2 to
+  0.45 m long). The edge's direction comes from a ring of twelve height reads and its distance from
+  a march along it with the crossing interpolated, all in map meters, so the line and the strokes
+  are fixed to the ground at every yaw and zoom and a rim is one smooth contour of the derive's
+  bilinear height; only how far down a rock face the ink reaches is the mesh's height. It works from
+  the terrain as it stands, so rooms, corridors and caves alike get it, and the skirt round the map
+  is ink. Measured at the home view of the test place (1920x1080, GPU shared, indicative): the
+  ground with the ink 2.50 to 2.70 ms against 2.30 ms with `room_cut` off. Scatter on the rock's top
+  is a later card.
+- **The floor by day.** Ground under the ink on a floor (below the rock's top less 0.25 m, facing
+  up) takes no sun shadow and no occlusion pool or seam: the rock shuts the sun out, so a floor
+  draws lit in its surface's own tones. Rock faces keep their form's turn.
 - **The walls.** Each wall run of `RoomPlan.derive()` is evaluated through procgen's
   `recipes/room_wall_masonry.json` or `room_wall_plaster.json` with its height and openings as
   interface values, one mesh per run (`room_wall.gdshader`: unshaded, the generator's vertex
-  values, large 1.0 to 1.5 x 0.5 m coursing, `lp_wall` under the pools). A wall under a lower cut
+  values, large 1.0 to 1.5 x 0.5 m coursing with joints a clear step darker). Under the pools a
+  wall keeps three values apart from the floor's shade: its faces the palette's shade greyed,
+  warmed and lifted a step, its tops (the caps at the cut) a pale lilac band with no pool light, so
+  from above every wall is a drawn line between the ink and the floor; a face takes each source as
+  a soft dome (the field read 0.4 m in front of its foot, softened 0.7 m either way along the wall,
+  losing 0.12 of strength per meter of height). A wall under a lower cut
   is rebuilt at min(height, cut - base), clamped 0.5 to 4 m: the generator's own stub with its cap,
   never a sliced mesh. A run is broken where the rock under its line was carved below half the
   ceiling (`RoomLook.break_run`), so a cave carved through a corridor's side opens it. Meshes are
