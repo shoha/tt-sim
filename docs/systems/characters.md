@@ -511,7 +511,7 @@ through / hole; the kirtle without its belt 0 / 5 / 0), and what a render of Hul
 | Variant | Before | After the intake fix | Render after |
 |---|---|---|---|
 | Solidify left on | 0 / 5 / 0 | same | clean (the intake turns it off) |
-| Solidify applied (two sheets) | 0 / 66 / 0 | same | ragged neck rim, lumps at the hem; 621 self-crossing face pairs: open |
+| Solidify applied (two sheets) | 0 / 66 / 0 | 0 / 24 / 0 (`one_sheet`, below) | ragged neck rim, lumps at the hem, 621 self-crossing face pairs; now as the kirtle, none |
 | folds sculpted in (8 mm) | 0 / 32 / 0 | same | clean (simplified away) |
 | vertices split at seams | 0 / 17 / 0 | 0 / 5 / 0 | cracks down the seams; now clean |
 | half its faces flipped | 4 / 122 / 0 | 0 / 5 / 0 | zigzag down the front; now clean |
@@ -525,8 +525,15 @@ pokes, show-through or enclosed holes. The intake (`authoring.load_file`) now we
 0.1 mm (`weld`) and winds each connected piece as its first face (`orient`; which way a piece faces
 is still `face_out`'s). Neither changed any shipped garment. The mirror variant's two holes are
 faces the variant itself folded onto the plane (the kirtle has no center loop, so its cut edge was
-moved up to 3 cm onto it), not the intake's. Applied Solidify remains: a converter that keeps one
-sheet of a two-sheet shell would cover it.
+moved up to 3 cm onto it), not the intake's.
+
+Applied Solidify: `garment_convert.one_sheet`, called by `export_slice.convert` for modeled garments
+only, cuts each closed piece that is a shell to its outer sheet. A face is in a shell when a ray
+along its normal, either way, meets a face of the same piece turned the other way within 1.5 cm;
+a piece is a shell when 60% of its area is. Of each such pair the face farther from the skin is
+kept; the rim and faces with no partner go. The kirtle so made went from 10044 triangles to 4791
+(the kirtle's own: 4789) in 0.3 s; no other garment, variant or shipped, is a shell. The store
+garments do not pass through it: the boots' lining is meant to be seen inside the cuff.
 
 The QA now measures cracks too (`driver_slice_qa.gd`, `crack`, cm of open edge, budget 50 per
 figure and pose), so a garment that cracks can no longer pass the build. A crack is an open edge
@@ -667,3 +674,4 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
 - 2026-12-17: the intake welds coincident vertices and winds each piece one way (artist-habit
   variants of the kirtle: split seams and flipped faces now convert as the clean garment).
 - 2026-12-17: QA measures cracks (open edges across a gap from another open edge), budget 50 cm.
+- 2026-12-17: a modeled garment given thickness (Solidify applied) is cut to its outer sheet.

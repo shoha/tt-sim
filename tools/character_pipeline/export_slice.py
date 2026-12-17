@@ -119,6 +119,11 @@ def convert(P, F, layer, opts, base, fams, poses):
     """One modeled garment: a rigid piece as modeled (garment_convert.rigid_piece), else cloth."""
     if opts.get('rigid'):
         return garment_convert.rigid_piece(P, F, base, fams, opts.get('bone'))
+    # a sheet given thickness, to its outer sheet: modeled garments only (the store boots' lining is meant)
+    n = len(F)
+    P, F, k = garment_convert.one_sheet(P, F, base.V, base.F)
+    if k:
+        print(f'  thickness applied: {k} two-sheet piece(s) cut to the outer sheet, {n} -> {len(F)} triangles')
     return garment_convert.convert_garment(P, F, layer, base, fams, poses=poses)
 
 
