@@ -65,10 +65,12 @@ const LANDFORM_PREFIX := "landform_"
 ## strip's rounded corners. A place without one shows its rock ink (drawn_enclosed).
 const ENCLOSED_TILE_DIR := "res://assets/enclosed_tiles/"
 ## Enclosed places New map does not offer yet, by the biome id's first word. A cave is carved with
-## a cave brush (a rough rock wall, an uneven outline) that does not exist; carved with the Rooms
-## tool it is a dungeon under another name. The cave biome stays enclosed in the library; remove
-## "cave" here to offer it again (docs/systems/rooms.md "New map").
-const HELD_BACK_PLACES: Array[String] = ["cave"]
+## a cave brush (a rough rock wall, an uneven outline) that does not exist, and a crypt needs a look
+## of its own (its floor and walls read as the dungeon's under the lamp's pool); carved with the
+## Rooms tool and lit as they are, both are a dungeon under another name. Their biomes stay enclosed
+## in the library; remove a place here (and give it a tile picture in assets/enclosed_tiles/) to
+## offer it again (docs/systems/rooms.md "New map").
+const HELD_BACK_PLACES: Array[String] = ["cave", "crypt"]
 ## The header's line, with and without the shape row (an enclosed place has no landform).
 const SUBTITLE := "Pick a size, a place and a shape to start from."
 const SUBTITLE_ENCLOSED := "Pick a size and a place to start from."

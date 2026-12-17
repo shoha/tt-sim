@@ -200,10 +200,12 @@ nothing to take back, and the room is one Delete away. `AuthoringController.SEED
 drawer animates is dropped), and the first-strokes card says "Drag across the rock to carve your next
 room." (`AuthoringWelcome.ENCLOSED_BODY`).
 
-New map offers the crypt and the dungeon. The cave biome stays tagged `enclosed` in the library but
-is held back (`NewMapDialog.HELD_BACK_PLACES`): a cave wants a cave brush (a rough rock wall, an
-uneven outline), and carved with this tool it is a dungeon under another name. Remove "cave" from
-that list to offer it again.
+New map offers the dungeon alone. The cave and crypt biomes stay tagged `enclosed` in the library
+but are held back (`NewMapDialog.HELD_BACK_PLACES`): a cave wants a cave brush (a rough rock wall,
+an uneven outline), and a crypt a look of its own (under the lamp's pool its floor and walls read as
+the dungeon's); carved with this tool and lit as they are, both are a dungeon under another name.
+Remove a place from that list, and give it a tile picture in `assets/enclosed_tiles/`, to offer it
+again.
 
 Gestures, told apart by what lies under the press (`RoomGesture.begin`; no mode chips, no pick
 needed first), each starting on a visibly different thing:

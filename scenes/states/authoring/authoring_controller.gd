@@ -55,10 +55,6 @@ const REOPEN_WAIT_MS := 20000
 ## Longest a fresh enclosed map waits for its Rooms pane to open before framing Home beside it
 ## (_frame_opening), in frames.
 const OPENING_PANE_FRAMES := 120
-## The most of the board's free span the seed room takes in the opening view: Home zooms out when
-## the room is wider, so it clears the pane and the card. At 1280x720 the 8 m room filled the whole
-## 475 px span at the default home zoom.
-const OPENING_ROOM_SHARE := 0.8
 ## Whether a new enclosed map opens with one seed room carved and lit at its middle
 ## (start_enclosed), and the room's size in meters. Off, it opens as plain rock.
 const SEED_ROOM := true
@@ -521,10 +517,9 @@ static func hold_for_painter(tree: SceneTree, environment: Object, gone: Callabl
 
 ## On a fresh enclosed map, moves Home so the seed room at the map's middle stands in the middle of
 ## the board's free span: right of the open tool pane and left of the first-strokes card (or of the
-## window's right edge when the card is not showing), touching neither: the look-at point moves,
-## not the room, and Home zooms out when the room is wider than OPENING_ROOM_SHARE of that span
-## (opening_zoom). Waits at most OPENING_PANE_FRAMES for the pane to open (open_on_tool waits for
-## the rail's reveal); DrawerContainer.free_span reads where the pane's slide is heading.
+## window's right edge when the card is not showing). The look-at point moves, not the room, and
+## the zoom stays Home's. Waits at most OPENING_PANE_FRAMES for the pane to open (open_on_tool
+## waits for the rail's reveal); DrawerContainer.free_span reads where the pane's slide is heading.
 func _frame_opening(generation: int) -> void:
 	for _frame in OPENING_PANE_FRAMES:
 		if panel.is_open or _superseded(generation):
@@ -537,42 +532,9 @@ func _frame_opening(generation: int) -> void:
 	if welcome.visible:
 		var card := welcome.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, welcome.size)
 		span.y = minf(span.y, card.position.x)
-	var width := canvas.get_visible_rect().size.x
-	var camera := _game_map.camera_node
-	var controller := _game_map.get_camera_controller()
-	var zoom: float = controller.orbit_view().target_zoom
-	var corners: Array[Vector3] = []
-	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		var at: Vector2 = corner * SEED_ROOM_SIZE_M * 0.5
-		corners.append(editor.to_world(Vector3(at.x, 0.0, at.y)))
-	var wider := opening_zoom(camera, zoom, corners, (span.y - span.x) / width)
-	if wider > zoom:
-		var middle: Variant = _ground_under(camera, 0.5)
-		if middle != null:
-			controller.frame_ground(Vector2(middle.x, middle.z), wider)
-	var shift := opening_shift(camera, (span.x + span.y) * 0.5 / width)
-	_game_map.cameraholder_node.global_position += shift
-	controller.capture_home_position()
-
-
-## The zoom (orthographic size) at which the box through `corners` (world points) is at most
-## OPENING_ROOM_SHARE of `free_share` (a share of the view's width): `zoom`, the camera's present
-## one, when it already fits. The table camera is orthographic, so a thing's width on screen goes
-## as one over the zoom.
-static func opening_zoom(
-	camera: Camera3D, zoom: float, corners: Array[Vector3], free_share: float
-) -> float:
-	var width := camera.get_viewport().get_visible_rect().size.x
-	var low := INF
-	var high := -INF
-	for corner in corners:
-		var x := camera.unproject_position(corner).x
-		low = minf(low, x)
-		high = maxf(high, x)
-	var room_share := (high - low) / width
-	if corners.is_empty() or free_share <= 0.0:
-		return zoom
-	return zoom * maxf(1.0, room_share / (free_share * OPENING_ROOM_SHARE))
+	var share := (span.x + span.y) * 0.5 / canvas.get_visible_rect().size.x
+	_game_map.cameraholder_node.global_position += opening_shift(_game_map.camera_node, share)
+	_game_map.get_camera_controller().capture_home_position()
 
 
 ## Where the ray through `share` of the view's width, at its middle height, meets the ground plane

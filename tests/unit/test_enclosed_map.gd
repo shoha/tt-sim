@@ -3,12 +3,12 @@ extends GutTest
 ## docs/systems/rooms.md "The tool"): a map of a biome tagged enclosed records the enclosed mood in
 ## its look, resolves Painted in that mood whatever the preset and the Settings choice, reads the
 ## pools, and keeps it across the level codec and a host's snapshot; an open map resolves as
-## before. New map offers the crypt and the dungeon (the cave held back) as Start-from picture
-## tiles and makes a flat, dry, bare map that takes the rock fill, one seed room and one lamp as
-## its start (Undo has nothing to take back). The play HUD hides its time pebble on such a map
-## (so the Sun pane cannot be opened there), and the painted sky and skirt draw the void. A new
-## map's loading screen stays up while the painter compiles, so the first map of a process never
-## shows in the open-air look, and its Home frames the seed room in the board's free span.
+## before. New map offers the dungeon (the cave and the crypt held back) as a Start-from
+## picture tile and makes a flat, dry, bare map that takes the rock fill, one seed room and one
+## lamp as its start (Undo has nothing to take back). The play HUD hides its time pebble on such
+## a map (so the Sun pane cannot be opened there), and the painted sky and skirt draw the void.
+## A new map's loading screen stays up while the painter compiles, so the first map of a process
+## never shows in the open-air look, and its Home frames the seed room in the board's free span.
 
 var _rigs: Array[TerraRig] = []
 
@@ -24,16 +24,21 @@ func _enclosed_ids() -> Array[String]:
 	return out
 
 
-func test_new_map_offers_crypt_and_dungeon_and_holds_the_cave_back() -> void:
+func test_new_map_offers_the_dungeon_and_holds_the_cave_and_crypt_back() -> void:
 	var ids := _enclosed_ids()
-	assert_eq(ids.size(), 2, "crypt and dungeon: %s" % str(ids))
-	var cave := false
+	assert_eq(ids.size(), 1, "the dungeon alone: %s" % str(ids))
+	assert_eq(NewMapDialog.place_of(PaletteLibrary.biome(ids[0])), "dungeon")
+	var held := {}
 	for biome in PaletteLibrary.biomes(PaletteLibrary.DEFAULT_ROOT):
-		if NewMapDialog.place_of(biome) == "cave":
-			cave = true
-			assert_true(PaletteLibrary.is_enclosed(biome), "the cave stays enclosed in data")
+		var place := NewMapDialog.place_of(biome)
+		if place in ["cave", "crypt"]:
+			held[place] = true
+			assert_true(PaletteLibrary.is_enclosed(biome), "the %s stays enclosed in data" % place)
 			assert_false(ids.has(String(biome["id"])), "but is not offered")
-	assert_true(cave, "core still serves the cave")
+	assert_eq(held.size(), 2, "core still serves the cave and the crypt")
+	assert_false(
+		ResourceLoader.exists(NewMapDialog.ENCLOSED_TILE_DIR + "crypt.png"), "no crypt picture"
+	)
 	for biome in NewMapDialog.offered_biomes(PaletteLibrary.DEFAULT_ROOT):
 		assert_false(ids.has(String(biome["id"])), "an enclosed place is not among the open ones")
 	for id in ids:
@@ -259,19 +264,3 @@ func test_the_opening_shift_brings_the_middle_to_the_free_span_centre() -> void:
 	var seen := camera.unproject_position(Vector3.ZERO)
 	assert_almost_eq(seen.x, 0.55 * 1280.0, 1.0, "the map's middle at 55% of the width")
 	assert_almost_eq(seen.y, 360.0, 1.0, "at the same height on screen")
-	var room: Array[Vector3] = [Vector3(-4, 0, -3.5), Vector3(4, 0, -3.5), Vector3(4, 0, 3.5)]
-	var low := INF
-	var high := -INF
-	for corner in room:
-		low = minf(low, camera.unproject_position(corner).x)
-		high = maxf(high, camera.unproject_position(corner).x)
-	var room_share := (high - low) / 1280.0
-	assert_eq(
-		AuthoringController.opening_zoom(camera, 13.9, room, room_share * 2.0),
-		13.9,
-		"a room well inside the span keeps the zoom"
-	)
-	var wider := AuthoringController.opening_zoom(camera, 13.9, room, room_share)
-	assert_almost_eq(
-		wider, 13.9 / AuthoringController.OPENING_ROOM_SHARE, 1e-3, "a room as wide as the span"
-	)
