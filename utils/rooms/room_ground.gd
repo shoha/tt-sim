@@ -1,0 +1,220 @@
+class_name RoomGround
+extends RefCounted
+## The part of the rooms model that talks to the map's terrain document (docs/systems/rooms.md
+## "Rock and cut"): where a floor's rock and its room cut live as terrain primitives, and the
+## session edits that keep them true. Pure: it reads documents and returns edits; RoomEditor
+## applies them through TerraEditor inside one history group, and mirror() applies them at load.
+##
+## Two sets of sculpt rasters (terrain kind 9), one raster per derive tile, each named by the
+## plan (RoomPlan.rock_ids and cut_ids, tile index -> primitive id), so neither is ever confused
+## with a folded-sculpt raster of the same kind:
+## - The rock: each sample the rock's height above the floor's base. Authored: fill and the carve
+##   kernels write it (RoomCarve), and a cave carved there stays carved whatever the plan does.
+## - The room cut: one raster per tile the plan's holes (RoomPlan.holes: the rooms and corridors
+##   grown by their walls' half thickness) reach, each sample minus the rock's height inside a
+##   hole and 0 outside it. The derive adds both, so inside a hole the ground stands at the floor's
+##   base and elsewhere the rock stands. Derived from the plan and the rock, never edited: moving,
+##   resizing or deleting a room re-derives the cut, and the rock comes back where the room was
+##   because the rock rasters never held the room.
+##
+## Which tiles carry a cut depends on the plan alone, so a rock edit rewrites the cut tiles it
+## touches in place (replace edits, ids kept, no change to the plan record), while a plan edit
+## re-derives the whole set as one splice whose new ids the plan records.
+
+## The terrain kind both sets are stored in (the sculpt raster).
+const SCULPT := RoomCarve.SCULPT
+
+
+## The derive grid of `doc` as an empty carve cache (all at the floor).
+static func grid_of(doc: MapDocument) -> RoomCarve:
+	var gd := TerraCore.grid_for(doc)
+	return RoomCarve.for_grid(gd["size"], gd["extent"])
+
+
+## The rock of `plan` as `doc`'s terrain document holds it: a cache with every rock raster the
+## plan names loaded (a sample under none is at the floor). A named id that is missing, muted or
+## not a raster of this grid is skipped.
+static func rock_of(doc: MapDocument, plan: RoomPlan) -> RoomCarve:
+	var carve := grid_of(doc)
+	var terra := doc.terra as TerraDoc
+	if terra == null or plan == null:
+		return carve
+	for t: int in plan.rock_ids:
+		var p := terra.find(plan.rock_ids[t])
+		if _usable(p):
+			carve.load_raster(p["data"])
+	return carve
+
+
+## The rock's standing height above the floor's base at map point `xz`: the rock less the room
+## cut, 0 inside a room or corridor (and its walls), NAN on a map without a floor.
+static func standing_at(doc: MapDocument, xz: Vector2) -> float:
+	var plan := doc.rooms as RoomPlan
+	if plan == null:
+		return NAN
+	for h in plan.holes():
+		if Geometry2D.is_point_in_polygon(xz, h):
+			return 0.0
+	return rock_of(doc, plan).height_at(xz)
+
+
+## The rock rasters `carve` holds, per tile index, for every tile of the grid.
+static func rock_rasters(carve: RoomCarve) -> Dictionary[int, PackedFloat32Array]:
+	var out: Dictionary[int, PackedFloat32Array] = {}
+	for t in carve.all_tiles():
+		out[t] = carve.raster(t)
+	return out
+
+
+## The room cut rasters of `plan` over rock `carve`, per tile index, for every tile the plan's
+## holes reach (see the header).
+static func cut_rasters(plan: RoomPlan, carve: RoomCarve) -> Dictionary[int, PackedFloat32Array]:
+	var out: Dictionary[int, PackedFloat32Array] = {}
+	if plan == null:
+		return out
+	var holes := plan.holes()
+	# Per tile, the samples inside a hole (sample index within the tile -> true).
+	var inside: Dictionary[int, Dictionary] = {}
+	for h in holes:
+		var box := _sample_box(carve, h)
+		for t in carve.tiles_of(box):
+			if not inside.has(t):
+				inside[t] = {}
+		for j in range(box.position.y, box.end.y):
+			for i in range(box.position.x, box.end.x):
+				if Geometry2D.is_point_in_polygon(carve.sample_xz(i, j), h):
+					var t := carve.tile_index(i / RoomCarve.TILE, j / RoomCarve.TILE)
+					inside[t][j * carve.size.x + i] = true
+	for t: int in inside:
+		var r := carve.tile_rect(t)
+		var data := carve.raster(t)
+		var marked: Dictionary = inside[t]
+		for j in r.size.y:
+			for i in r.size.x:
+				var k := RoomCarve.HEADER + j * r.size.x + i
+				var g := (r.position.y + j) * carve.size.x + r.position.x + i
+				data[k] = -data[k] if marked.has(g) else 0.0
+		out[t] = data
+	return out
+
+
+## The splice that makes `doc`'s terrain document hold `plan`'s rock (`carve`, or as it stands
+## when null) and its room cut, with `plan` null removing both of the document's current floor:
+## {"change": the splice, or {} when the document already holds them, "plan": a copy of `plan`
+## whose rock_ids and cut_ids name the rasters after the splice (null for none)}. Rasters that
+## already hold the wanted floats are kept under their ids; the rest are removed and the wanted
+## ones inserted at the end of the document under new ids from next_id.
+static func mirror_change(doc: MapDocument, plan: RoomPlan, carve: RoomCarve = null) -> Dictionary:
+	var terra := doc.terra as TerraDoc
+	var old := doc.rooms as RoomPlan
+	var out_plan: RoomPlan = plan.copy() if plan != null else null
+	if terra == null:
+		return {"change": {}, "plan": out_plan}
+	var want_rock: Dictionary[int, PackedFloat32Array] = {}
+	var want_cut: Dictionary[int, PackedFloat32Array] = {}
+	if plan != null:
+		var rock := carve if carve != null else rock_of(doc, plan)
+		if carve != null or not plan.rock_ids.is_empty():
+			want_rock = rock_rasters(rock)
+		want_cut = cut_rasters(plan, rock)
+	var remove: Array = []
+	var insert: Array = []
+	var next := terra.next_id
+	var have_rock: Dictionary[int, int] = {}
+	var have_cut: Dictionary[int, int] = {}
+	if old != null:
+		have_rock = old.rock_ids
+		have_cut = old.cut_ids
+	var ids: Array[Dictionary] = [{}, {}]
+	var sets := [[have_rock, want_rock], [have_cut, want_cut]]
+	for s in 2:
+		var have: Dictionary[int, int] = sets[s][0]
+		var want: Dictionary[int, PackedFloat32Array] = sets[s][1]
+		for t: int in have:
+			var p := terra.find(have[t])
+			if p.is_empty():
+				continue
+			if want.has(t) and _usable(p) and p["data"] == want[t] and not ids[s].has(t):
+				ids[s][t] = have[t]
+			else:
+				remove.append(have[t])
+		var tiles := want.keys()
+		tiles.sort()
+		for t: int in tiles:
+			if ids[s].has(t):
+				continue
+			insert.append({"id": next, "kind": SCULPT, "flags": 0, "data": want[t]})
+			ids[s][t] = next
+			next += 1
+	if out_plan != null:
+		out_plan.rock_ids.assign(ids[0])
+		out_plan.cut_ids.assign(ids[1])
+	if remove.is_empty() and insert.is_empty():
+		return {"change": {}, "plan": out_plan}
+	var change := {
+		"op": "splice",
+		"remove": remove,
+		"insert": insert,
+		"at": terra.prims.size() - remove.size(),
+		"next_id": next,
+	}
+	return {"change": change, "plan": out_plan}
+
+
+## The session edits that put rock `carve`'s tiles meeting sample rect `r` into the terrain
+## document `plan` names rasters of, with the room cut over them re-derived: a replace per rock
+## tile the plan names and per cut tile, each under its id. A tile the plan has no rock raster for
+## is left out (a carve works on a filled floor).
+static func carve_edits(plan: RoomPlan, carve: RoomCarve, r: Rect2i) -> Array:
+	var out: Array = []
+	var touched := carve.tiles_of(r)
+	var cuts := cut_rasters(plan, carve)
+	for t in touched:
+		if plan.rock_ids.has(t):
+			out.append({"op": "replace", "id": plan.rock_ids[t], "data": carve.raster(t)})
+		if plan.cut_ids.has(t) and cuts.has(t):
+			out.append({"op": "replace", "id": plan.cut_ids[t], "data": cuts[t]})
+	return out
+
+
+## Makes `doc`'s terrain document hold its floor's rock and room cut in place (mirror_change()'s
+## splice, and the plan's ids), with no history entry: a map opened whose cut does not match its
+## plan opens on the cut the next plan edit would have made. A named rock raster that is missing
+## is dropped from the plan. True when it changed the document.
+static func mirror(doc: MapDocument) -> bool:
+	var plan := doc.rooms as RoomPlan
+	var terra := doc.terra as TerraDoc
+	if plan == null or terra == null:
+		return false
+	var m := mirror_change(doc, plan)
+	var change: Dictionary = m["change"]
+	if change.is_empty():
+		doc.rooms = m["plan"]
+		return false
+	for q: Dictionary in change["insert"]:
+		if TerraKinds.problem(SCULPT, q["data"]) != "":
+			return false
+	var ok := terra.splice(
+		change["remove"], change["insert"], int(change["at"]), int(change["next_id"])
+	)
+	if ok:
+		doc.rooms = m["plan"]
+	return ok
+
+
+## True when primitive `p` is a live sculpt raster.
+static func _usable(p: Dictionary) -> bool:
+	return not p.is_empty() and int(p["kind"]) == SCULPT and not TerraDoc.is_muted(p)
+
+
+## The sample rect of `carve`'s grid that holds polygon `poly`'s bounding box.
+static func _sample_box(carve: RoomCarve, poly: PackedVector2Array) -> Rect2i:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in poly:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var a := Vector2i(((lo - carve.origin) / carve.step).floor())
+	var b := Vector2i(((hi - carve.origin) / carve.step).ceil())
+	var r := Rect2i(a, b - a + Vector2i.ONE)
+	return r.intersection(Rect2i(Vector2i.ZERO, carve.size))

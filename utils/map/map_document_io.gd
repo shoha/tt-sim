@@ -30,6 +30,7 @@ extends RefCounted
 ##   walls.json             stone walls and fences                      (MapWallIO)
 ##   structures.json        buildings: recipe, footprint, seed, params  (MapStructureIO)
 ##   settlements.json       dressed streets: kit, seed, overrides       (MapSettlementIO)
+##   rooms.json             the enclosed floor: base, rooms, corridors  (MapRoomIO)
 ##   fire.png               8-bit grayscale fire intensity on the sample grid, 0 = no fire;
 ##                          never written all zero, and an all-zero one reads as none
 ##   mass_anchors.bin       grass-mass anchors, (dx, dz) per scatter row   (MapAnchorsIO)
@@ -101,6 +102,8 @@ const FIRE_ENTRY := "fire.png"
 const TERRAIN_ENTRY := "terrain/prims.bin"
 ## The derived record beside it (TerraCache, through MapTerrainIO): digests only, format 6 only.
 const TERRAIN_DERIVED_ENTRY := "terrain/derived.bin"
+## The enclosed floor (MapRoomIO.ENTRY, through rooms_io()).
+const ROOMS_ENTRY := "rooms.json"
 ## Every entry this format reads, in the order they are written and read.
 const KNOWN_ENTRIES: Array[String] = [
 	MANIFEST_ENTRY,
@@ -120,6 +123,7 @@ const KNOWN_ENTRIES: Array[String] = [
 	MapWallIO.ENTRY,
 	MapStructureIO.ENTRY,
 	MapSettlementIO.ENTRY,
+	ROOMS_ENTRY,
 	FIRE_ENTRY,
 	MapAnchorsIO.ENTRY,
 	TERRAIN_ENTRY,
@@ -160,6 +164,7 @@ const ENTRY_CAPS := {
 	MapWallIO.ENTRY: 1024 * 1024,
 	MapStructureIO.ENTRY: 1024 * 1024,
 	MapSettlementIO.ENTRY: 1024 * 1024,
+	ROOMS_ENTRY: 1024 * 1024,
 	FIRE_ENTRY: 4 * 1024 * 1024,
 	MapAnchorsIO.ENTRY: 16 * 1024 * 1024,
 	TERRAIN_ENTRY: MapDocument.MAX_TERRA_SECTION_BYTES,
@@ -443,6 +448,7 @@ static func capture_problem(doc: MapDocument) -> String:
 		MapWallIO.problem(doc),
 		MapStructureIO.problem(doc),
 		MapSettlementIO.problem(doc),
+		"" if doc.rooms == null else rooms_io().problem(doc),
 	]:
 		if problem != "":
 			return problem
@@ -620,6 +626,8 @@ static func _parse_document(entries: Dictionary, warn_log: _WarningLog) -> MapDo
 	MapWallIO.parse(blobs, doc, warn_log)
 	MapStructureIO.parse(blobs, doc, warn_log)
 	MapSettlementIO.parse(blobs, doc, warn_log)
+	if blobs.has(ROOMS_ENTRY):
+		rooms_io().parse(blobs, doc, warn_log)
 	if blobs.has(FIRE_ENTRY):
 		var fire := _parse_mask(blobs[FIRE_ENTRY], doc, Image.FORMAT_L8, FIRE_ENTRY, warn_log)
 		doc.fire_mask = fire if has_fire(fire) else PackedByteArray()
@@ -798,6 +806,11 @@ static func codec() -> Variant:
 ## as codec(): only a map with terrain needs it. Call its statics on the result.
 static func terrain_io() -> Variant:
 	return load("res://utils/terraform/map_terrain_io.gd")
+
+
+## MapRoomIO, loaded by path so the start-up script graph does not name the rooms code.
+static func rooms_io() -> Variant:
+	return load("res://utils/map/map_room_io.gd")
 
 
 ## True when the row at `start` is finite, within MAX_ROW_COMPONENT, and has a rotation
