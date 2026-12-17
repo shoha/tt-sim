@@ -133,6 +133,13 @@ func remove_target(_brush: BrushTool) -> void:
 	pass
 
 
+## True when a right click over the target removes it as Delete does. A mode whose right click
+## only lets the selection go (the Rooms tool, where one button that sometimes destroys would be
+## pressed to "let go") returns false; Delete still removes.
+func right_click_removes() -> bool:
+	return true
+
+
 ## True while the mode holds a selected target (the Structure tool's selected building): Escape
 ## with no press held is then the brush's, and cancel() drops the selection.
 func has_selection() -> bool:

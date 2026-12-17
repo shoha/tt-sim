@@ -184,7 +184,8 @@ var _water_mode: BrushMode = null
 
 ## What an input event means to the brush, given whether the mode `picks` targets, whether a
 ## press is held and whether a target is under the pointer. Pure: the whole input table in
-## one place, and what the tests exercise.
+## one place, and what the tests exercise. `right_removes` false (BrushMode.right_click_removes):
+## a right click over the target lets a selection go instead of removing it.
 static func decide(
 	event: InputEvent,
 	picks: bool,
@@ -192,6 +193,7 @@ static func decide(
 	over_target: bool,
 	selected: bool = false,
 	duplicates: bool = false,
+	right_removes: bool = true,
 	deletes_selected: bool = false
 ) -> Action:
 	if event is InputEventMouseButton:
@@ -210,8 +212,10 @@ static func decide(
 					return Action.SWALLOW
 				if held:
 					return Action.CANCEL
-				if picks and over_target:
+				if picks and over_target and right_removes:
 					return Action.REMOVE
+				if selected and not right_removes:
+					return Action.CANCEL
 				return Action.DESELECT
 			MOUSE_BUTTON_LEFT:
 				if button.pressed:
@@ -439,6 +443,7 @@ func handle_input(event: InputEvent) -> bool:
 		mode.has_target(),
 		mode.has_selection(),
 		mode.duplicates(),
+		mode.right_click_removes(),
 		mode.deletes_selected
 	)
 	match action:

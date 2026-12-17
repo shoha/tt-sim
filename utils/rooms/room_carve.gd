@@ -123,6 +123,16 @@ func fill(top: float) -> Rect2i:
 	return Rect2i(Vector2i.ZERO, size)
 
 
+## Sets every sample within `width` map meters of the grid's edge to the floor: the rim the rock
+## stops short of, so the ground drops at the map's edge and the ink draws it.
+func clear_rim(width: float) -> void:
+	var n := Vector2i(ceili(width / step.x), ceili(width / step.y)).max(Vector2i.ONE)
+	for j in size.y:
+		for i in size.x:
+			if i < n.x or j < n.y or i >= size.x - n.x or j >= size.y - n.y:
+				_h[j * size.x + i] = 0.0
+
+
 ## A square-brush dab: the box of half size `half` around `at` lowered to `floor_rel` (with
 ## `fill`, raised to `top_rel`). Returns the sample rect it touched.
 func carve_box(

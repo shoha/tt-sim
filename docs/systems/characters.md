@@ -511,7 +511,7 @@ through / hole; the kirtle without its belt 0 / 5 / 0), and what a render of Hul
 | Variant | Before | After the intake fix | Render after |
 |---|---|---|---|
 | Solidify left on | 0 / 5 / 0 | same | clean (the intake turns it off) |
-| Solidify applied (two sheets) | 0 / 66 / 0 | same | ragged neck rim, lumps at the hem; 621 self-crossing face pairs: open |
+| Solidify applied (two sheets) | 0 / 66 / 0 | 0 / 24 / 0 (`one_sheet`, below) | ragged neck rim, lumps at the hem, 621 self-crossing face pairs; now as the kirtle, none |
 | folds sculpted in (8 mm) | 0 / 32 / 0 | same | clean (simplified away) |
 | vertices split at seams | 0 / 17 / 0 | 0 / 5 / 0 | cracks down the seams; now clean |
 | half its faces flipped | 4 / 122 / 0 | 0 / 5 / 0 | zigzag down the front; now clean |
@@ -525,8 +525,32 @@ pokes, show-through or enclosed holes. The intake (`authoring.load_file`) now we
 0.1 mm (`weld`) and winds each connected piece as its first face (`orient`; which way a piece faces
 is still `face_out`'s). Neither changed any shipped garment. The mirror variant's two holes are
 faces the variant itself folded onto the plane (the kirtle has no center loop, so its cut edge was
-moved up to 3 cm onto it), not the intake's. Applied Solidify remains: a converter that keeps one
-sheet of a two-sheet shell would cover it.
+moved up to 3 cm onto it), not the intake's.
+
+Applied Solidify: `garment_convert.one_sheet`, called by `export_slice.convert` for modeled garments
+only, cuts each closed piece that is a shell to its outer sheet. A face is in a shell when a ray
+along its normal, either way, meets a face of the same piece turned the other way within 1.5 cm;
+a piece is a shell when 60% of its area is. Of each such pair the face farther from the skin is
+kept; the rim and faces with no partner go. The kirtle so made went from 10044 triangles to 4791
+(the kirtle's own: 4789) in 0.3 s; no other garment, variant or shipped, is a shell. The store
+garments do not pass through it: the boots' lining is meant to be seen inside the cuff.
+
+The QA now measures cracks too (`driver_slice_qa.gd`, `crack`, cm of open edge, budget 50 per
+figure and pose), so a garment that cracks can no longer pass the build. A crack is an open edge
+of a garment with another of its open edges within 1 cm of its middle, beyond two rings of faces,
+where that other edge is the nearest cloth. Two looser rules were tried first and dropped:
+
+| Rule | kirtle, cape, viking | habit, capelet | store robe | split variant | mirror variant |
+|---|---|---|---|---|---|
+| any of its own cloth within 1 cm | up to 220 summed (cape: its collar and folds) | up to 20 | 2400-2660 summed | 1760-1880 summed | 330-400 summed |
+| another open edge within 1 cm | 0 | 1-14 summed | 50-88 a figure | 820-1040 a figure | 120-220 a figure |
+| that edge the nearest cloth (kept) | 0 | 1-3 a figure | 34-39 a figure | 324-750 a figure | 33-180 a figure |
+
+The robe's 34-39 are its overlapping panels: renders from four sides of the worst figure (Toy
+punching) show no gap. The mirror variant's tear is mostly wider than 1 cm, so it reads lower on
+some families (Hulking 33-50); it fails on Neutral (167-186). The measure finds seams that nearly
+close, which simplification island by island makes; a wide tear would show as holes or
+show-through. QA's time rose from 109 s to 112-137 s.
 
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
@@ -649,3 +673,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   file is read; a skirt's drape for cloth that bridges the legs in front or behind, not only both.
 - 2026-12-17: the intake welds coincident vertices and winds each piece one way (artist-habit
   variants of the kirtle: split seams and flipped faces now convert as the clean garment).
+- 2026-12-17: QA measures cracks (open edges across a gap from another open edge), budget 50 cm.
+- 2026-12-17: a modeled garment given thickness (Solidify applied) is cut to its outer sheet.
