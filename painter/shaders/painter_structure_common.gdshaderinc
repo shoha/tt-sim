@@ -160,16 +160,24 @@ uniform float paint_turn_share = 1.0;
 
 // The turn from reference tone `ref` (OKLab) to paint `lab`: (cos, sin) of the hue turn (none for a
 // `gray` paint; paint_turn_share of it, the short way round), the chroma ratio and the lightness
-// ratio.
+// ratio. A narrow realm (paint_turn_share under 1) takes the same share of the chroma ratio and at
+// least half of the lightness ratio's distance from 1, so a role's saturated realm tone stays
+// saturated: at the full ratio a low-chroma paint (a gray-green slate) halved Ember's roles to
+// gray-mauve, and a strong red paint (2.6 times the summer clay's chroma, the clamp's top) drew one
+// roof a flat bright red among crimson-violet ones.
 vec4 paint_turn(vec3 lab, vec3 ref, bool gray) {
 	float c = length(lab.yz);
 	float rc = max(length(ref.yz), 0.005);
 	float turn = gray ? 0.0 : atan(lab.z, lab.y) - atan(ref.z, ref.y);
+	float cr = clamp(c / rc, PAINT_CHROMA.x, PAINT_CHROMA.y);
+	float lr = clamp(lab.x / max(ref.x, 0.05), PAINT_VALUE.x, PAINT_VALUE.y);
 	if (paint_turn_share < 1.0) {
-		turn = (mod(turn + PI, 2.0 * PI) - PI) * max(paint_turn_share, 0.0);
+		float share = max(paint_turn_share, 0.0);
+		turn = (mod(turn + PI, 2.0 * PI) - PI) * share;
+		cr = mix(1.0, cr, share);
+		lr = mix(1.0, lr, max(share, 0.5));
 	}
-	return vec4(cos(turn), sin(turn), clamp(c / rc, PAINT_CHROMA.x, PAINT_CHROMA.y),
-		clamp(lab.x / max(ref.x, 0.05), PAINT_VALUE.x, PAINT_VALUE.y));
+	return vec4(cos(turn), sin(turn), cr, lr);
 }
 
 // A ramp tone `col` (LINEAR) turned by `t` (paint_turn).

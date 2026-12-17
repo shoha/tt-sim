@@ -41,7 +41,7 @@
 | `fog-sky` (a sheet number, per mood) | -1 (the level's fog_sky_affect stands) | the mood's `:world` block or a tint | 0 to 1: `PainterScene` writes the Environment's `fog_sky_affect` (restored on release). A fully fogged sky at the eye is one flat field of the haze color; the Otherworld family sets 0.12 so a realm's sky keeps its horizon-to-zenith gradient |
 | `mote` (a sheet role), `mote-size` (a sheet number) | `#ffd699` (the shader's own gold), 1 | the sheet's `:world`, a mood or a tint | `PainterLife` sets the motes' `tint` from the role (the key light's color multiplies it) and scales the shader's `small` and `large` discs (0.11 and 0.28 m) by `mote-size`. Ember's sparks are a hot gold under a vermilion key; Fey shows few large glows (`mote-amount` 0.4, `mote-size` 3.2) |
 | `smoke`, `smoke-shade`, `flame-core` (roles), `smoke-tint`, `flame-core-tint` (numbers) | the fire shaders' own tones (`#eee8e2`, `#b1b6ce`, `#fff2c4`), shares 0 | the sheet's `:world`, a mood or a tint | `PainterFireTint` writes three global uniforms (`fire_smoke_lit`, `fire_smoke_shade`, `fire_flame_core`: linear rgb and the share) at every `PainterScene.take()` and zeroes them on release; `fire_smoke_book.gdshader` mixes its day smoke's lit and shade sides and `fire_flames.gdshader` its cream heart toward them by the share, so a share of 0 draws the constants exactly. Ember: an ash-gold smoke over a warm ash shade and a pale gold heart; Fey: a lilac smoke over a lavender shade |
-| `paint-turn` (a number, 0 to 1) | 1 | the sheet's `:world`, a mood or a tint | `PainterBuildings.paint_turn_share` sets the structure shaders' `paint_turn_share`: the share of a recipe roof paint's hue turn from its role's summer tone (`paint_turn`, the short way round). Under 1 two paints far apart in hue stay inside a narrow palette; Ember takes 0.15 (at 1 its teal roofs drew olive-khaki) |
+| `paint-turn` (a number, 0 to 1) | 1 | the sheet's `:world`, a mood or a tint | `PainterBuildings.paint_turn_share` sets the structure shaders' `paint_turn_share`: the share of a recipe roof paint's hue turn from its role's summer tone (`paint_turn`, the short way round). Under 1 two paints far apart in hue stay inside a narrow palette, and the roof takes the same share of the paint's chroma ratio and at least half of its lightness ratio, so a role's saturated realm tone stays saturated (at the full ratios a gray-green paint drew Ember's roles gray-mauve and a strong red paint one flat bright red roof). Ember takes 0.15 (at 1 its teal roofs drew olive-khaki); Fey 0.2 at night |
 | `bush-turn` (a sheet number) | 0 | the sheet's `:world`, a mood or a tint | Turns a bush's leaf hue from the sheet's `leaf` (degrees; `PainterTreeTones._bush_lch`), so a mood whose crowns are a flower color can part its bushes from them. Fey sets 45 (rose bushes under lilac crowns) |
 | `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
 | `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 0 (core sheet: contact only) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (no token shadows, contact only, contact and cast): the card that records the choice deletes the losing side |
@@ -274,10 +274,22 @@ worker thread once their data is loaded.
   **Fey** (`ethereal`), whose signature hour is the high sun: a pale rose-gold key, a shallow lavender shade (depth 0.84),
   mint ground and grass, lilac crowns over rose bushes, pastel roofs, a peach path, a lavender sky
   over a rose-gold horizon, a mint-to-lilac river under a light mist, few large pale glows; its low
-  sun a rose-peach afternoon, its dusk a lilac twilight under a rose veil, its night a luminous
-  moonlit periwinkle meadow with a glowing mint river and the most motes (its roofs turn by
-  `paint-turn` 0.3 after dark). The layer
+  sun a rose afternoon under a rose horizon, its dusk a rose twilight under a lilac sky, its blue
+  hour a light mint meadow under a lilac hush, its night a luminous moonlit mint meadow with a
+  glowing mint river and the most motes (its roofs turn by `paint-turn` 0.2 after dark). Ember's
+  slate role is a saturated plum (L0.38 C0.13 h335). The layer
   is general: any family, open-sky, held or enclosed, may hold tints.
+- **The hand-over from sun to moon.** A mood that aims the key (`moon-el` or `key-min` set:
+  `PainterScene.key_lit_in`) lights the board from the sun while it is up and from a moon on the
+  far side of the sky while it is down. Between them `PainterScene.key_lit()` fades from 1 to 0 as
+  the true sun sinks to the horizon, holds 0 through the blue hour, and fades back in under the
+  moon; the key changes side in one step (`KEY_SWITCH`, el -0.125: 20:03 and 03:58 under
+  DefaultSun) inside that hold. Every material that draws a lit side reads it as `key_lit` and
+  shows its shade tone at 0: the painted ground, plants and grass marks, structures and manner
+  pieces, yards and yard ground, props and tree crowns (set by `PainterSurfaces`,
+  `PainterPlantTone`, `PainterGrassMarks`, `PainterBuildings`, `PainterVillage` and
+  `PainterTrees`), so no face changes its lit side while it shows one. Summer's blue hour takes
+  the same fade; a day filmed 19:20 to 20:50 has no frame over 5 times the median change.
 - **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
   tone are measured from the asset's own material. A new mood or sun elevation re-tones the same

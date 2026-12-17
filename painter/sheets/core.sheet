@@ -1014,8 +1014,10 @@
          turns its role's hue by the paint's own distance from the summer tone (a teal paint on
          the turf role by about 60 degrees), and a role at the edge of the palette lands in olive.
          The village's green paint (L0.70 C0.11 h123) turns turf about 12 degrees down and
-         lighter: turf at L0.56 h2 painted it hot pink (L0.62 C0.197 h1), at L0.44 h22 crimson. */
-      roof-clay: oklch(0.52 0.190 30);  roof-slate: oklch(0.36 0.080 302);
+         lighter: turf at L0.56 h2 painted it hot pink (L0.62 C0.197 h1), at L0.44 h22 crimson.
+         The slate is a saturated plum (its two lit variants h334 and h357, plum and crimson): at
+         C0.08 its lit faces fell to C0.064, a gray-mauve beside the vermilion roofs. */
+      roof-clay: oklch(0.52 0.190 30);  roof-slate: oklch(0.38 0.130 335);
       roof-shingle: oklch(0.62 0.150 58);  roof-turf: oklch(0.44 0.180 22);
       roof-thatch: oklch(0.66 0.140 70);
       plaster: oklch(0.72 0.090 52);  wall-stone: oklch(0.46 0.070 325);
@@ -1115,12 +1117,12 @@
       sky: oklch(0.10 0.055 305);  horizon: oklch(0.30 0.170 30);
       ambient: oklch(0.28 0.120 318);  ambient-energy: 0.45;
       haze: oklch(0.26 0.120 22);
-      ground: oklch(0.27 0.140 32);  grass: oklch(0.25 0.140 26);  floor: oklch(0.22 0.110 24);
+      ground: oklch(0.24 0.140 30);  grass: oklch(0.23 0.140 26);  floor: oklch(0.21 0.110 24);
       building-lit: 0.3;
       leaf: oklch(0.34 0.150 22);  needle: oklch(0.24 0.090 345);
       stone: oklch(0.27 0.065 316);  path: oklch(0.54 0.150 50);  shore: oklch(0.46 0.140 42);
       drift: oklch(0.46 0.150 45);  litter: oklch(0.26 0.090 28);
-      roof-clay: oklch(0.27 0.110 352);  roof-slate: oklch(0.24 0.080 318);
+      roof-clay: oklch(0.27 0.110 352);  roof-slate: oklch(0.25 0.100 330);
       roof-shingle: oklch(0.29 0.110 8);  roof-turf: oklch(0.25 0.100 350);
       roof-thatch: oklch(0.32 0.100 30);
       plaster: oklch(0.40 0.080 40);  wall-stone: oklch(0.28 0.060 322);
@@ -1183,17 +1185,19 @@
       /* A soft lilac smoke with a rose-lavender shade: a pastel plume, never a gray one. */
       smoke: oklch(0.94 0.045 330);  smoke-shade: oklch(0.78 0.080 300);  smoke-tint: 1;
     }
-    /* The low sun (17:00): the rose-gold hour. A warm rose key, a rose sky over a peach-gold
-       horizon, a rose air in the hollows and firmer, longer shadows; the mint keeps its hue and
+    /* The low sun (17:00): the rose-gold hour. A warm rose key, a rose sky over a rose horizon
+       (the far air mixes the horizon into the far meadow, and a peach-gold one at h35 over mint
+       read as a yellow-green wash), a thin far air, a rose air in the hollows and firmer, longer
+       shadows; the mint keeps its hue and
        its lit step takes only a little of the rose (any gold in the air or the lit pull turns mint
        chartreuse: a gold horizon and haze at h40 to h60 washed the whole board yellow-green), and
        the crowns' lit faces glow rose. The motes thicken. */
     @key low {
       cast-shadow: 0.6;
       sun: oklch(0.88 0.100 22);  sun-energy: 1.0;
-      sky: oklch(0.78 0.095 345);  horizon: oklch(0.88 0.090 35);
+      sky: oklch(0.78 0.095 345);  horizon: oklch(0.88 0.085 8);
       ambient: oklch(0.80 0.100 318);
-      haze: oklch(0.84 0.095 5);
+      haze: oklch(0.84 0.095 355);  far-air-amount: 0.1;
       ground: oklch(0.77 0.125 162);  grass: oklch(0.75 0.135 158);
       lit-hue: 10;  lit-pull: 0.45;  ground-lit-pull: 0.12;  grass-lit-pull: 0.12;  crown-lit-pull: 0.45;
       crown-lit-lift: 0.07;
@@ -1224,6 +1228,11 @@
       sun: oklch(0.86 0.080 320);
       sky: oklch(0.60 0.110 298);  horizon: oklch(0.76 0.110 356);
       haze: oklch(0.66 0.100 314);
+      /* The whole board shows its shade tone here, so the meadow's shade is a light, luminous
+         mint that stands above the lilac shade around it (at the night's L0.66 under the full
+         shade depth it read as a deep teal sea). */
+      ground: oklch(0.76 0.100 164);  grass: oklch(0.74 0.105 158);
+      ground-shade-pull: 0.15;  ground-shade-depth: 0.95;
     }
     /* Night: luminous and moonlit, never dark. A mint-silver moon over a lilac-indigo sky, a
        moonlit meadow of a cooler, deeper mint (the blue lives in the shade and the sky, never in the
