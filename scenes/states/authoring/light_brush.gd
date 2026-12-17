@@ -321,8 +321,8 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 
 
 ## The reach ring of a light at world point `foot` with map `radius`, in the shared ring stroke
-## (BrushCursor.ring_strokes) in `tint`, drawn only over floor or open ground and above the hint
-## row (see the header).
+## (BrushCursor.ring_strokes) in `tint`, drawn only over floor or open ground the camera sees (not
+## floor hidden behind a near wall's rock top) and above the hint row (see the header).
 func _draw_reach(
 	brush: BrushTool, cursor: BrushCursor, foot: Vector3, radius: float, tint: Color
 ) -> void:
@@ -331,13 +331,21 @@ func _draw_reach(
 	var bottom := cursor.canvas.size.y - HINT_CLEAR_PX
 	var run := PackedVector2Array()
 	var strokes := BrushCursor.ring_strokes(tint)
+	# Toward the camera in the map frame: a floor point hidden by a near wall's rock top is skipped.
+	var toward := brush.editor.to_map(foot + cursor.camera.global_transform.basis.z) - centre
 	for i in RING_POINTS + 1:
 		var a := TAU * float(i) / float(RING_POINTS)
 		var xz := Vector2(centre.x + cos(a) * radius, centre.z + sin(a) * radius)
 		var screen := cursor.camera.unproject_position(
 			brush.editor.to_world(Vector3(xz.x, centre.y + 0.05, xz.y))
 		)
-		var keep := screen.y < bottom and (f == null or f.is_floor(xz))
+		var keep := (
+			screen.y < bottom
+			and (
+				f == null
+				or (f.is_floor(xz) and f.is_seen(Vector3(xz.x, centre.y, xz.y), toward))
+			)
+		)
 		if keep:
 			run.append(screen)
 		if (not keep or i == RING_POINTS) and run.size() > 1:

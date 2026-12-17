@@ -215,6 +215,16 @@ func _ray_to(seen: Vector3) -> Array:
 	return [seen - dir * 30.0, dir]
 
 
+func test_floor_behind_a_near_wall_is_not_seen() -> void:
+	var f := _room_floor()
+	# The camera lies up and toward +x +z: the far half of the room is seen, the floor right in
+	# front of the near (+x) wall is under the rock's top on that line.
+	var toward := Vector3(1.0, 1.0, 1.0)
+	assert_true(f.is_seen(Vector3(2, 0, 2), toward), "far floor: seen")
+	assert_false(f.is_seen(Vector3(9, 0, 4), toward), "a metre in front of the near wall: hidden")
+	assert_true(f.is_seen(Vector3(9, 0, 4), Vector3(0, 1, 0)), "from straight above: seen")
+
+
 func test_the_foot_is_the_floor_seen_under_the_hand() -> void:
 	var f := _room_floor()
 	var ray := _ray_to(Vector3(5, 0, 4))

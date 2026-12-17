@@ -74,6 +74,17 @@ func is_open(xz: Vector2) -> bool:
 	return not _in(_holes, xz) and not is_rock(xz)
 
 
+## True where the floor point `at` (map frame) is seen by a camera that lies along `toward` from
+## it (map frame, any length): the line from `at` toward the camera rises to the walls' tops' plane
+## outside the rock. A floor point behind a near wall is hidden by the rock's top, and a mark drawn
+## there would sit on the rock (see the header).
+func is_seen(at: Vector3, toward: Vector3) -> bool:
+	if toward.y <= 1e-5:
+		return true
+	var top := at + toward * ((plan.base_y + plan.ceiling_m - at.y) / toward.y)
+	return not is_rock(Vector2(top.x, top.z))
+
+
 ## The foot under a pointer ray from `origin` along `dir` (map frame): {"at": the foot (Vector3,
 ## map frame), "open": true when the ray met no rock or room and the terrain hit is the foot}, or
 ## {} when the seen surface is rock or a wall with no floor within SLIDE_M (see the header).

@@ -769,32 +769,35 @@ func _set_pointer(brush: BrushTool, world: Vector3) -> void:
 ## `at` is the height to aim at instead (0: the flat ground itself, not the top of whatever
 ## stands there: a handle drawn on the ground under a roof).
 func _screen_of(at: Variant) -> Vector2:
+	# Window pixels. Input carries an event from the window through the root's content scale and
+	# the world viewport's container (which does not stretch: the job forces the world viewport to
+	# 1920x1080), so a world-viewport point reaches the window by the world viewport's screen
+	# transform. At a 1280x720 window (content scale 1.40, canvas 1371x771) a point (456, 301) of
+	# the world viewport is the window's (425.7, 281.1); a motion event sent there set the brush's
+	# pointer to (456.0, 301.0).
+	var cam := gm().camera_node
+	var to_window := cam.get_viewport().get_screen_transform()
 	if at is Dictionary:
-		var aimed := Vector2.INF
 		if (at as Dictionary).has("control"):
-			# {"control": node name}: the middle of a visible Control, for a real click on it.
+			# {"control": node name}: the middle of a visible Control (root canvas), for a real click.
 			var node := root_node.find_child(str(at["control"]), true, false) as Control
 			if node != null and node.is_visible_in_tree():
-				aimed = node.get_global_rect().get_center()
-			else:
-				log_line("control %s: not shown" % str(at["control"]))
-		else:
-			aimed = RenderPieceAim.screen_of(
-				at, ctrl(), gm().camera_node, func(point: Array) -> Vector2: return _screen_of(point)
-			)
+				var canvas_to_window := root_node.get_tree().root.get_final_transform()
+				return canvas_to_window * node.get_global_rect().get_center()
+			log_line("control %s: not shown" % str(at["control"]))
+			return Vector2(1200, 500)
+		# RenderPieceAim works in world-viewport pixels, so its map-point aims come back unscaled.
+		var from_window := to_window.affine_inverse()
+		var aimed := RenderPieceAim.screen_of(
+			at, ctrl(), cam, func(point: Array) -> Vector2: return from_window * _screen_of(point)
+		)
 		if aimed == Vector2.INF:
 			return Vector2(1200, 500)
-		# Window pixels: a window smaller than its viewport (the 720p capture) scales the aim.
-		var viewport_size := gm().camera_node.get_viewport().get_visible_rect().size
-		return aimed * Vector2(DisplayServer.window_get_size()) / viewport_size
-	# Window pixels, as for a Dictionary aim: a window smaller than its viewport scales the point.
-	var cam := gm().camera_node
-	var view_size := cam.get_viewport().get_visible_rect().size
-	var to_window := Vector2(DisplayServer.window_get_size()) / view_size
+		return to_window * aimed
 	var world := Vector3(float(at[0]), 0.0, float(at[1]))
 	if at.size() > 2:
 		world.y = float(at[2])
-		return cam.unproject_position(world) * to_window
+		return to_window * cam.unproject_position(world)
 	var space := gm().world_viewport.find_world_3d().direct_space_state
 	var top := DragPlaceController.raycast_terrain_down(space, world, 200.0)
 	if top != Vector3.INF:
@@ -803,11 +806,11 @@ func _screen_of(at: Variant) -> Vector2:
 		var c := ctrl()
 		if c != null and c.editor != null and c.editor.can_sculpt():
 			world.y = c.editor.ground_height_at(world)
-	return cam.unproject_position(world) * to_window
+	return to_window * cam.unproject_position(world)
 
 
-## A real input event pushed through Input (window pixels, which the world viewport shares at
-## the forced 1920x1080), as a mouse or keyboard would send it.
+## A real input event pushed through Input, in window pixels (_screen_of), as a mouse or keyboard
+## would send it.
 func _send(event: InputEvent) -> void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
@@ -864,7 +867,9 @@ func _gesture(step: Dictionary) -> bool:
 	_state.dist += float(step.get("speed", 4.0)) * get_process_delta_time()
 	var d := minf(float(_state.dist), total)
 	var p := _point_at(points, d)
-	_mouse_move([p.x, p.z], held)
+	# Points with a height ([x, z, y]) are aimed at that height all along the stroke.
+	var aim: Array = [p.x, p.z] if (points[0] as Array).size() < 3 else [p.x, p.z, float(points[0][2])]
+	_mouse_move(aim, held)
 	if d < total:
 		return false
 	_state.held = float(_state.get("held", 0.0)) + get_process_delta_time()
@@ -872,7 +877,7 @@ func _gesture(step: Dictionary) -> bool:
 		return false
 	if not bool(step.get("release", true)):
 		return true
-	_mouse_button([p.x, p.z], MOUSE_BUTTON_LEFT, false, held)
+	_mouse_button(aim, MOUSE_BUTTON_LEFT, false, held)
 	if held:
 		_key(KEY_CTRL, false)
 	return true
