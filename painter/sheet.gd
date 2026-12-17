@@ -358,6 +358,9 @@ const FLOOR_MARK := "@"
 const FLOOR_STONE_PULL := 0.9
 const FLOOR_STONE_DARK := 0.16
 const FLOOR_STONE_CHROMA := 0.7
+## The frame key (an Array of role names) listing the roles a floor sheet tints (with_floor_stone):
+## their ramps keep the tinted tone's hue in every step (keeps_own_hue(), PainterTones.ramp).
+const FLOOR_ROLES_KEY := "floor-roles"
 
 static var _cache: Dictionary = {}
 
@@ -390,9 +393,19 @@ static func with_floor_stone(compiled: Dictionary, tones: Array) -> Dictionary:
 			var lch: Dictionary = (frame["lch"] as Dictionary).duplicate()
 			lch["stone"] = lerp_lch(lch["stone"], stone, FLOOR_STONE_PULL)
 			copy["lch"] = lch
+			copy[FLOOR_ROLES_KEY] = ["stone"]
 			frames.append(copy)
 		out[mood] = frames
 	return out
+
+
+## Whether `role` in `mood` of `compiled` is a floor's tinted role (with_floor_stone), whose ramp
+## keeps its own hue in every step (PainterTones.ramp). False on every sheet the game ships.
+static func keeps_own_hue(compiled: Dictionary, mood: String, role: String) -> bool:
+	var frames: Array = compiled.get(mood, [])
+	if frames.is_empty():
+		return false
+	return role in (frames[0] as Dictionary).get(FLOOR_ROLES_KEY, [])
 
 
 ## The compiled sheet `id` (painter/sheets/<id>.sheet), parsed, linted and cached; {} with an

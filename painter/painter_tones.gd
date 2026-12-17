@@ -18,7 +18,9 @@ extends RefCounted
 ## their `grass-` keep, lit pull, lift and spreads (a high sun keeps a lawn green rather than
 ## lifting it to cream; winter straw spreads from russet to pale straw). A prefixed name the
 ## sheet's defaults do not list falls back to the plain one. All numbers are the sheet's
-## (keyframed, so they follow the sun), none are here.
+## (keyframed, so they follow the sun), none are here. A loose stone on a stated floor is the one
+## exception to the pulls: its role is tinted to the floor (PainterSheet.with_floor_stone) and its
+## shade and lit steps keep that tint's hue (own_hue_steps), so it stays in the floor's family.
 
 ## OKLab chroma per unit of shade-pull (the sheets are tuned against it).
 const PULL_CHROMA := 0.085
@@ -34,7 +36,8 @@ const LIT_MAX_L := 0.985
 ## tone to use in place of the role's own, as derived() gives for a dry biome.
 ## `pull` scales the shade's pull and `shade_lift` adds to its depth (the cliff stone's lighter,
 ## less violet shade; PainterGroundPaths). `one_hue` gives both variants the middle's hue, so they
-## differ in value alone (a far-hue path slot, whose lit step would split two hues apart).
+## differ in value alone (a far-hue path slot, whose lit step would split two hues apart). A
+## floor's tinted role (PainterSheet.keeps_own_hue) takes one hue and own_hue_steps().
 static func ramp(
 	sheet: Dictionary,
 	mood: String,
@@ -51,7 +54,8 @@ static func ramp(
 		var own := prefix + name
 		var key := own if own in PainterSheet.DEFAULT_NUMBERS else name
 		return PainterSheet.number(sheet, mood, key, elevation)
-	var hue_spread: float = 0.0 if one_hue else float(num.call("hue-spread"))
+	var floor_role := PainterSheet.keeps_own_hue(sheet, mood, role)
+	var hue_spread: float = 0.0 if one_hue or floor_role else float(num.call("hue-spread"))
 	var value_spread: float = num.call("value-spread")
 	var shape := {
 		"shade-hue": num.call("shade-hue"),
@@ -66,9 +70,22 @@ static func ramp(
 	for variant in 2:
 		var side := float(variant) * 2.0 - 1.0
 		var lch := Vector3(base.x + side * value_spread, base.y, base.z + side * hue_spread)
-		for step: Vector3 in steps(lch, shape):
+		for step: Vector3 in own_hue_steps(lch, shape) if floor_role else steps(lch, shape):
 			out.append(PainterSheet.color_of_lch(step))
 	return out
+
+
+## [shade, mid, lit] OKLCH of the middle tone `lch` of a floor's tinted role (a loose stone on a
+## stated floor: PainterSheet.keeps_own_hue), all at the middle's hue and chroma: the shade
+## `shade-depth` darker, the lit step `lit-lift` lighter. No pull toward the mood's shade or lit
+## hue: steps()'s lit turn walks a blue-gray stone through a yellow sun into olive (a dungeon rubble
+## top rendered (117, 139, 113) on its (100, 123, 147) body), and the sun's own color still warms
+## the lit side when it is drawn (a lit step at 0.85 of the chroma rendered that top a gray cyan,
+## (121, 144, 143)). Pure.
+static func own_hue_steps(lch: Vector3, shape: Dictionary) -> Array[Vector3]:
+	var shade := Vector3(lch.x * float(shape["shade-depth"]), lch.y, lch.z)
+	var lit := Vector3(minf(LIT_MAX_L, lch.x + float(shape["lit-lift"])), lch.y, lch.z)
+	return [shade, lch, lit]
 
 
 ## The middle tone (OKLCH) of derived role `role` (a key of GroundRoles.DERIVED) in `mood` at

@@ -110,6 +110,13 @@ const float ASHLAR_COURSE = 0.6;
 const float ASHLAR_UNIT = 0.6;
 const vec2 SLAB_SIZE = vec2(2.4, 1.2);
 const float CHEQUER_SIZE = 0.6;
+// Earth's drifts (path_pattern kind 8): the drift noise's frequency in pattern units (at the cave
+// floor's scale_m 4.5 the pattern is drawn at 3/4.5 of its size, so 0.38 is a lattice of about 4 m:
+// two or three drifts per 10 m) and the drift's depth in the seam channel (times SEAM_DARK: a
+// drift's core about 0.2 darker than the open ground), centred on the drift's mean share.
+const float EARTH_DRIFT_FREQ = 0.38;
+const float EARTH_DRIFT_DARK = 0.55;
+const float EARTH_DRIFT_MEAN = 0.3;
 // A path under snow (path_dust): the trodden track's packed snow, the ground's snow times these
 // (linear). Warmer and grayer, not bluer (card painter-winter-path, owner: a bluer, darker track
 // matched the snow's own cast shadows, the same hue, and read as more shade): lit a warm gray-beige
@@ -755,7 +762,7 @@ int path_slot(vec2 q) {
 // a rounded dab in courses, a flagstone a plate of a jittered cell grid (the nearest of nine
 // centers; the seam where the second is nearly as near), a tile a square, a pebble a dot, a board
 // a run along x; the indoor floors: an ashlar block in coursed running bond, a long slab, earth's
-// broad patches and pebbles (no seam), a chequer tile. The courses and grids wander with a slow
+// soft trodden drifts (in the seam channel, no stones), a chequer tile. The courses and grids wander with a slow
 // warp, so no line is ruled. A stone under three pixels fades to the flat block-in (no shimmer),
 // its seam a little sooner.
 vec3 path_pattern(int kind, vec2 q, float px) {
@@ -866,19 +873,19 @@ vec3 path_pattern(int kind, vec2 q, float px) {
 		float sunk = step(0.9, fract(h * 13.3));
 		r = vec3(mix((h - 0.5) * 0.6, -0.5, sunk), max(seam, sunk * 0.35), h);
 	} else if (kind == 8) {
-		// Earth: no joints. A few broad soft value patches and sparse pebble dabs on a 0.6 m grid
-		// (one cell in six), each fading out before it is three pixels wide.
+		// Earth: no joints and no small marks. Trodden drifts: a slow noise (EARTH_DRIFT_FREQ) through
+		// a wide smoothstep gives two or three darker soft-edged patches per 10 m, each 2 to 4 m
+		// across with an edge as wide as its core. The drift
+		// rides the seam channel, so it is a value step (ground_at's pstep) that the light pools lay
+		// back on; it is centred on the drift's mean (EARTH_DRIFT_MEAN), so the open ground is a
+		// little lighter and the floor's average stays its stated tone. A faint slower second noise
+		// moves the variant a little; the variant offset stays below zero (never near the stone
+		// step's zero test).
 		size = 3.0;
-		float patch = smoothstep(0.38, 0.62, p_noise(p * 0.22 + warp.x * 0.5 + 141.0)) - 0.5;
-		patch += (smoothstep(0.42, 0.58, p_noise(p * 0.6 + 151.0)) - 0.5) * 0.35;
-		vec2 g = q / 0.6 + warp * 0.5;
-		vec2 c = floor(g);
-		float h = p_hash(vec3(c.x, 101.0, c.y));
-		vec2 o = vec2(fract(h * 13.1), fract(h * 29.7)) - 0.5;
-		float d = length((fract(g) - 0.5 - o * 0.5) * vec2(1.0, 1.3)) * 0.6;
-		float pebble = (1.0 - smoothstep(0.05, 0.08, d + wob * 0.02)) * step(0.83, h);
-		pebble *= smoothstep(1.5, 3.0, 0.1 / max(px, 0.0001));
-		r = vec3(patch * 0.7 + pebble * (fract(h * 7.3) > 0.4 ? 0.6 : -0.6), 0.0, 0.5);
+		vec3 pd = p * EARTH_DRIFT_FREQ + vec3(warp.x, 0.0, warp.y) * 0.6;
+		float trod = smoothstep(0.42, 0.78, p_noise(pd + 141.0));
+		float faint = p_noise(p * EARTH_DRIFT_FREQ * 0.55 + 151.0) - 0.5;
+		r = vec3(-0.03 + faint * 0.04, (trod - EARTH_DRIFT_MEAN) * EARTH_DRIFT_DARK, 0.5);
 	} else if (kind == 9) {
 		// Chequer: square tiles of CHEQUER_SIZE laid on the map's axes, by parity one of the slot's
 		// two variants each (a surface stating two tones: its dark tile the first, its light tile
@@ -1032,9 +1039,9 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	if (role == 2) {
 		variant = mk > 0.5 ? fract(h * 5.77 + 0.3)
 			: floor(p_noise(p * vec3(0.7, 1.0, 0.7) + 19.0) * 3.0) * 0.5;
-		if (kind > 0 && (kind != 8 || mk < 0.5)) {
-			// A stone takes its own step off the band's slow patches; the seam is a deeper shade.
-			// An earth stroke keeps its own variant, as a plain path's does.
+		if (kind > 0) {
+			// A stone takes its own step off the band's slow patches; the seam (earth's drift) is a
+			// deeper shade.
 			variant = clamp(0.5 + pn * patches * 0.5 + pat.x * 1.4, 0.0, 1.0);
 			vstep = (1.0 + (fract(pat.z * 41.7) - 0.5) * 0.12 * step(0.001, abs(pat.x))) * (1.0 - pat.y * SEAM_DARK * (1.0 - path_dust * 0.5));
 			pstep = vstep;
@@ -1657,11 +1664,11 @@ void fragment() {
 			}
 		}
 	}
-	// A path mark over a patterned path surface goes: its stones are the block-in's. Earth (kind
-	// 8) has no stones and keeps its strokes.
+	// A path mark over a patterned path surface goes: its stones, or earth's drifts, are the
+	// block-in's (a stroke on earth takes a variant of its own and reads as a hard-edged spot).
 	if (best > 1.0 && best < 2.0) {
 		int s = path_slot(a_k);
-		if (s >= 0 && p_kind[s] > 0 && p_kind[s] != 8) {
+		if (s >= 0 && p_kind[s] > 0) {
 			best = 0.0;
 		}
 	}
