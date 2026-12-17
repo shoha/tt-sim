@@ -159,6 +159,17 @@ func test_a_run_draws_its_stub_its_whole_wall_and_a_ghost_that_nothing_reads() -
 	assert_string_contains(colour.shader.code, "blend_mix", "blended over what is behind it")
 	assert_gt(ghost.sorting_offset, 0.0, "drawn after the other see-through things")
 	assert_eq(
+		colour.get_shader_parameter("ghost_look"),
+		RoomView.GHOST_LOOKS[view.ghost_strength],
+		"the ghost draws with the look chosen"
+	)
+	var dissolving := RoomView.GHOST_LOOKS.filter(func(l: Vector4) -> bool: return l.w > 0.0)
+	assert_eq(dissolving.size(), 1, "one look dissolves upward")
+	assert_gt((dissolving[0] as Vector4).w, RoomLook.STUB_M, "and is gone above the stub")
+	assert_almost_eq(
+		float(mat.get_shader_parameter("corner_m")), RoomCutaway.CORNER_M, 1e-6, "one corner rule"
+	)
+	assert_eq(
 		view.find_children("*", "CollisionObject3D", true, false).size(), 0, "nothing to pick or hit"
 	)
 
@@ -205,6 +216,77 @@ func test_a_side_fades_within_the_time_set() -> void:
 		view._clock += fade + 1.0e-3
 		view._advance()
 		assert_false(view.is_fading(), "settled after %s s" % fade)
+
+
+## The test dungeon of the cutaway's render jobs: two joined rooms, a tavern, a third room and two
+## corridors, one with bends.
+func _dungeon() -> RoomPlan:
+	var rooms: Array[Rect2] = [
+		Rect2(-14, -8, 10, 9), Rect2(-10, -1, 7, 6), Rect2(4, -8, 8, 6), Rect2(6, 2, 6, 7)
+	]
+	var corridors := [
+		[PackedVector2Array([Vector2(-5, -5), Vector2(5, -5)]), 2.6],
+		[PackedVector2Array([Vector2(-4, 3), Vector2(1, 3), Vector2(1, 6.5), Vector2(7, 6.5)]), 2.4],
+	]
+	return _plan(rooms, corridors)
+
+
+func test_the_drawn_walls_and_the_aimed_walls_agree() -> void:
+	var plans: Array[RoomPlan] = [
+		_dungeon(),
+		_plan([Rect2(0, 0, 8, 7), Rect2(0, 8, 8, 7)]),
+		_plan([Rect2(0, 0, 8, 7)], [[PackedVector2Array([Vector2(-1, -2.5), Vector2(9, -2.5)]), 2.0]]),
+	]
+	var corners := 0
+	for p in plans:
+		var view := _view_node(p)
+		var aim := LightFloor.from(p, null)
+		for i in 8:
+			var a := TAU * (i + 0.5) / 8.0
+			var v := _view(Vector2(cos(a), sin(a)))
+			view.look_from(v)
+			view._clock += 1.0
+			view._advance()
+			aim._stand_sides(v)
+			var mismatch := 0
+			var aimed: Array[PackedVector2Array] = []
+			for ri in view.runs.size():
+				var run := view.runs[ri]
+				var pts: PackedVector2Array = run["points"]
+				var answer := aim._cutaway.whole_sides(run, v, view._whole_h(run))
+				# Per run: where runs meet, one run's whole end lies on another run's line.
+				var spans := RoomCutaway.whole_spans(run, answer)
+				aimed.append_array(spans)
+				var shares := PackedFloat32Array()
+				for k in answer.size():
+					var ends := view._sides_img.get_pixel(k, ri * 2)
+					var b := pts[(k + 1) % pts.size()]
+					assert_almost_eq(Vector2(ends.r, ends.g), pts[k], Vector2.ONE * 1e-4, "side ends")
+					assert_almost_eq(Vector2(ends.b, ends.a), b, Vector2.ONE * 1e-4, "side ends")
+					shares.append(view._sides_img.get_pixel(k, ri * 2 + 1).r)
+					assert_eq(shares[k], float(answer[k]), "the drawn side is RoomCutaway's answer")
+				for k in answer.size():
+					var s := pts[k]
+					var e := pts[(k + 1) % pts.size()]
+					var n := ceili(s.distance_to(e) / 0.1)
+					for j in range(1, n):
+						var q := s.lerp(e, float(j) / n)
+						var drawn := RoomCutaway.share_at(run, shares, q) >= 0.999
+						if drawn and answer[k] == 0:
+							corners += 1
+						if drawn != _on_spans(spans, q):
+							mismatch += 1
+			assert_eq(mismatch, 0, "drawn and aimed agree along every side, view %s" % v)
+			assert_eq(aim._whole, aimed, "the hand aims at those spans")
+	gut.p("points a whole side's corner owns on a cut side: %d" % corners)
+	assert_gt(corners, 0, "the test meets whole corners on cut sides")
+
+
+func _on_spans(spans: Array[PackedVector2Array], q: Vector2) -> bool:
+	for s in spans:
+		if Geometry2D.get_closest_point_to_segment(q, s[0], s[1]).distance_to(q) < 1e-3:
+			return true
+	return false
 
 
 func test_a_map_without_rooms_has_the_cut_off() -> void:

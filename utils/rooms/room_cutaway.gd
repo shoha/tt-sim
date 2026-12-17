@@ -18,6 +18,13 @@ extends RefCounted
 ## RoomView draws the answer per fragment from one whole and one stub mesh per run (the wall
 ## shaders' side lookup), so a cut side never splits its run's mesh; the part of a cut side above
 ## the stub draws as a ghost.
+##
+## Where a whole side meets a cut one, the whole side owns the first CORNER_M of the cut side, so
+## it keeps its corner and ends in a closed column. share_at() is that rule at a point and
+## whole_spans() the same rule as segments; the wall shaders' side_state (room_wall.gdshaderinc)
+## is its copy on the GPU, reading CORNER_M from RoomView, and LightFloor aims against
+## whole_spans(), so what is drawn
+## and what the hand aims at come from one rule.
 
 ## The raster's cell (meters).
 const MASK_M := 0.25
@@ -30,6 +37,10 @@ const PAST_FACE_M := 0.45
 ## Meters between the reads along a side and along the hidden strip.
 const ALONG_M := 0.5
 const DEPTH_M := 0.3
+## How far along a cut side the whole side beside it reaches (meters): past the wall's half
+## thickness (0.3 m) and the quoin's lip, so the whole wall ends in a closed column, not at its
+## corner's diagonal.
+const CORNER_M := 0.55
 
 var _origin := Vector2.ZERO
 var _w := 0
@@ -101,6 +112,62 @@ func whole_sides(run: Dictionary, view: Vector3, height: float) -> PackedByteArr
 	for i in count:
 		var hides := _hides_floor(pts[i], pts[(i + 1) % pts.size()], view, height)
 		out[i] = 0 if hides else 1
+	return out
+
+
+## How much the wall of run `run` stands at map point `p` (1 whole, 0 cut), given each side's
+## share standing `shares` (whole_sides, or RoomView's fades): the nearest side's share, or, within
+## CORNER_M
+## of its corner, its neighbour's when that stands more. The wall shaders' side_state on the GPU.
+static func share_at(run: Dictionary, shares: PackedFloat32Array, p: Vector2) -> float:
+	var pts: PackedVector2Array = run["points"]
+	var closed: bool = run["closed"]
+	var n := shares.size()
+	if n == 0:
+		return 1.0
+	var best := INF
+	var bi := 0
+	var bt := 0.0
+	var blen := 1.0
+	for i in n:
+		var a := pts[i]
+		var ab := pts[(i + 1) % pts.size()] - a
+		var length := maxf(ab.length(), 1.0e-4)
+		var t := (p - a).dot(ab) / length
+		var d := p.distance_to(a + ab * clampf(t / length, 0.0, 1.0))
+		if d < best:
+			best = d
+			bi = i
+			bt = t
+			blen = length
+	var st := shares[bi]
+	if bt < CORNER_M and (closed or bi > 0):
+		st = maxf(st, shares[(bi + n - 1) % n])
+	if blen - bt < CORNER_M and (closed or bi < n - 1):
+		st = maxf(st, shares[(bi + 1) % n])
+	return st
+
+
+## The wall of run `run` standing whole for the sides `whole` (whole_sides), as map XZ segments
+## [a, b]: each whole side, and the first CORNER_M of a cut side from its corner with a whole one
+## (share_at's rule).
+static func whole_spans(run: Dictionary, whole: PackedByteArray) -> Array[PackedVector2Array]:
+	var pts: PackedVector2Array = run["points"]
+	var closed: bool = run["closed"]
+	var n := whole.size()
+	var out: Array[PackedVector2Array] = []
+	for i in n:
+		var a := pts[i]
+		var b := pts[(i + 1) % pts.size()]
+		if whole[i] == 1:
+			out.append(PackedVector2Array([a, b]))
+			continue
+		var reach := minf(CORNER_M, a.distance_to(b))
+		var dir := (b - a).normalized()
+		if (closed or i > 0) and whole[(i + n - 1) % n] == 1:
+			out.append(PackedVector2Array([a, a + dir * reach]))
+		if (closed or i < n - 1) and whole[(i + 1) % n] == 1:
+			out.append(PackedVector2Array([b - dir * reach, b]))
 	return out
 
 

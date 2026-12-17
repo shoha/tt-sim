@@ -49,11 +49,14 @@ const WALL_KINDS := {
 	"wood": [Color(0.36, 0.25, 0.17), 3],
 }
 ## The ghost's strengths (room_wall_ghost.gdshader's ghost_look: fill opacity, top opacity, top's
-## darkening toward the ink), indexed by `ghost_strength`: A faint, B, C the top only.
-const GHOST_LOOKS: Array[Vector3] = [
-	Vector3(0.10, 0.30, 0.45),
-	Vector3(0.22, 0.45, 0.4),
-	Vector3(0.03, 0.55, 0.25),
+## darkening toward the ink, and the height over the floor a dissolving ghost fades out by, 0 for a
+## ghost drawn whole), indexed by `ghost_strength`: A faint, B, C the top only, D one flat tone that
+## dissolves upward from the stub.
+const GHOST_LOOKS: Array[Vector4] = [
+	Vector4(0.10, 0.30, 0.45, 0.0),
+	Vector4(0.22, 0.45, 0.4, 0.0),
+	Vector4(0.03, 0.55, 0.25, 0.0),
+	Vector4(0.12, 0.0, 0.0, 2.0),
 ]
 ## The cache holds at most this many wall meshes; past it, it starts over.
 const CACHE_MAX := 400
@@ -71,7 +74,7 @@ var occluders: Array[PackedVector2Array] = []
 ## The last rebuild's milliseconds and counts: {"derive", "walls", "built", "occluders", "total"}.
 var last_build: Dictionary = {}
 ## Which of GHOST_LOOKS the ghost draws with. A temporary choice for the owner's pick.
-var ghost_strength := 0
+var ghost_strength := 3
 ## Seconds a side takes to fade between whole and cut. A temporary choice for the owner's pick.
 var fade_s := 0.2
 
@@ -513,7 +516,9 @@ func _ghost_mat(kind: String) -> ShaderMaterial:
 	var colour := mat.next_pass as ShaderMaterial
 	mat.set_shader_parameter("foot_y", _plan.base_y)
 	colour.set_shader_parameter("foot_y", _plan.base_y)
-	colour.set_shader_parameter("ghost_look", GHOST_LOOKS[clampi(ghost_strength, 0, 2)])
+	colour.set_shader_parameter(
+		"ghost_look", GHOST_LOOKS[clampi(ghost_strength, 0, GHOST_LOOKS.size() - 1)]
+	)
 	return mat
 
 
@@ -524,4 +529,5 @@ func _kind_mat(kind: String, shader: String) -> ShaderMaterial:
 	m.set_shader_parameter("tone", spec[0])
 	m.set_shader_parameter("pattern", spec[1])
 	m.set_shader_parameter("room_sides", _sides_tex)
+	m.set_shader_parameter("corner_m", RoomCutaway.CORNER_M)
 	return m

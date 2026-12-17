@@ -20,9 +20,9 @@
 // stub, and each fragment asks which side of the run it belongs to (side_state): `room_sides` holds,
 // per run (two rows from `run_row` * 2), each side's ends (row 0: a.x, a.z, b.x, b.z in the mesh's
 // frame) and how much it stands (row 1: r, 1 whole, 0 cut, between on its fade; g, 1 on a closed
-// run). A side owns the wall nearest its line; within CORNER_M of a corner the side standing more
-// owns it too, so a whole side keeps its whole corner and ends CORNER_M along the cut side, in one
-// vertical plane.
+// run). A side owns the wall nearest its line; within corner_m of a corner the side standing more
+// owns it too, so a whole side keeps its whole corner and ends corner_m along the cut side, in one
+// vertical plane. side_state is RoomCutaway.share_at on the GPU: change them together.
 #ifndef ROOM_WALL_INC
 #define ROOM_WALL_INC
 
@@ -67,10 +67,9 @@ const vec3 WALL_DOME = vec3(0.4, 0.7, 0.35);
 // The lit face's roll-off (linear): above x of its largest channel the rest is compressed to y of
 // itself, so a stub a lamp stands against keeps its warm hue instead of blowing out to cream.
 const vec2 WALL_KNEE = vec2(0.4, 0.3);
-// How far along a cut side the whole side's corner reaches (meters): past the wall's half
-// thickness (0.3 m) and the quoin's lip, so the whole wall ends in a closed column, not at its
-// corner's diagonal.
-const float CORNER_M = 0.55;
+// How far along a cut side the whole side's corner reaches (meters): RoomCutaway.CORNER_M, set by
+// RoomView, so the drawing and the hand's aim (LightFloor) share one rule.
+uniform float corner_m = 0.55;
 // A whole wall's end where it meets a cut side: the end face's value against the face in shade, and
 // the width (meters) of the dark line along its edge on the faces beside it.
 const float END_FACE = 0.78;
@@ -135,18 +134,18 @@ float side_state(vec3 p, out float edge) {
 	}
 	bool closed = texelFetch(room_sides, ivec2(0, run_row * 2 + 1), 0).g > 0.5;
 	float st = side_stands(bi);
-	if (bt < CORNER_M && (closed || bi > 0)) {
+	if (bt < corner_m && (closed || bi > 0)) {
 		float o = side_stands((bi + side_count - 1) % side_count);
 		if (o > st) {
 			st = o;
-			edge = CORNER_M - bt;
+			edge = corner_m - bt;
 		}
 	}
-	if (blen - bt < CORNER_M && (closed || bi < side_count - 1)) {
+	if (blen - bt < corner_m && (closed || bi < side_count - 1)) {
 		float o = side_stands((bi + 1) % side_count);
 		if (o > st) {
 			st = o;
-			edge = CORNER_M - (blen - bt);
+			edge = corner_m - (blen - bt);
 		}
 	}
 	return st;

@@ -111,9 +111,11 @@ read from every view; light flows radially from a source and stops at walls and 
 
 Current path: one stub height, `RoomLook.STUB_M` = 1.0 m (two courses and a cap; 0.6 m read as a
 kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. Two temporary switches wait
-for the owner's pick: `RoomView.ghost_strength` (default 0, A: fill 10%; 1, B: 22%; 2, C: the top
-only over a 3% fill; `RoomView.GHOST_LOOKS`) and `RoomView.fade_s` (default 0.2 s; 0.12 s the
-other). The card that records the pick deletes the other values.
+for the owner's pick: `RoomView.ghost_strength` (`RoomView.GHOST_LOOKS`; default 3, D: one flat
+tone, 12% just above the stub, dissolving to nothing 2 m over the floor; 0, A: the wall's own colour
+whole at 10%, its top 30%; 1, B: 22%; 2, C: the top only over a 3% fill) and `RoomView.fade_s`
+(default 0.2 s; 0.12 s the other). The card that records the pick deletes the other values and the
+shader's branch for them.
 
 - **The cut.** `room_cut` (a vec4 shader global registered in `project.godot`: x the rock's top, y
   the cut, z on) is set by `RoomView` from `RoomPlan.floor_span()` (`RoomLook.cut_of`): the cut
@@ -141,13 +143,21 @@ other). The card that records the pick deletes the other values.
   side's ends, and how much it stands, 1 whole, 0 cut), and a fragment takes the side nearest it.
   The stub mesh draws where its side is not whole and the whole mesh where it is, so they never
   overlap and a cut never splits a run into pieces with their own end posts. A whole side owns
-  0.55 m of a cut neighbour (`CORNER_M`), so it keeps its whole corner and ends in a vertical plane
+  0.55 m of a cut neighbour (`RoomCutaway.CORNER_M`, passed to the shaders as `corner_m`), so it
+  keeps its whole corner and ends in a vertical plane
   along the cut side; the solid wall shader draws both faces, and the whole wall's back faces seen
   through that plane are flat in the face shade a step darker, so the end reads as a closed built
   end, with a dark line along its edge on the faces beside it.
+  The shaders' side lookup is `RoomCutaway.share_at` on the GPU, and the hand aims against
+  `RoomCutaway.whole_spans` (the same rule as segments: each whole side and the corner it owns on a
+  cut side), so what is drawn and what Place and Light aim at agree; `test_room_cutaway.gd` compares
+  them along every side of three test plans at eight yaws.
 - **The ghost.** The part of a cut side above the stub draws as a ghost: the whole mesh again,
-  see-through, in the wall's own colour, its top a little stronger and darker, so the room's shape
-  reads from the home view while the floor, tokens, pieces, pools and rings behind it stay clear. It
+  see-through, so the room's shape reads from the home view while the floor, tokens, pieces, pools
+  and rings behind it stay clear. Looks A to C draw it whole in the wall's own colour, its top a
+  little stronger and darker; D draws one flat tone (the face in shade, no coursing, no top) that is
+  strongest just above the stub and gone 2 m over the floor, so nothing of it hangs over the void or
+  lies over a lit floor. It
   is two passes (`room_wall_ghost_depth.gdshader` writes the depth of its nearest surface and no
   colour; `room_wall_ghost.gdshader`, its next pass, blends that surface alone), so it is one
   see-through layer with none of its quoins or inner faces showing through; the ghosts sort after the
