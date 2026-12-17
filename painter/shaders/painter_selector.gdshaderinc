@@ -23,6 +23,12 @@
 #include "res://painter/shaders/light_pool.gdshaderinc"
 
 varying vec3 f_lpw;
+#if !defined(SELECTOR_SOLID) && !defined(SELECTOR_OWN_LIGHT)
+// The plant's foot (xyz, the instance's origin), where a bush reads the light pools once for the
+// whole plant (lp_plant), and the height of its form's centre over it (w, meters): the bush's crown,
+// whose normal turns it to the source. Set by the includer's fragment() as f_lpw is.
+varying vec4 f_lpo;
+#endif
 
 uniform int kind = 0;
 // The role's ramp, LINEAR: two variants of shade, middle and lit.
@@ -597,13 +603,17 @@ void light() {
 		}
 		vec3 key_c = mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
 		// The light pools (light_pool.gdshaderinc). A rock's planes turn to the pool (lp_rock); a
-		// bush's lobes light as a crown's (lp_crown), lit toward the source and falling away from it;
+		// bush or a leaf mass lights as a tree's crown (lp_plant: the pool read at its foot, turned by
+		// its crown's normal, from its form centre f_lpo.w over the foot, so the whole bush has one
+		// lit side; a wall's leaves by their face), lit toward the source and falling away from it;
 		// ground cover takes the room's palette by the value the key's steps gave.
 #ifdef SELECTOR_SOLID
 		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_rock(f_lpw, plane, selector_pal(0.9, f_variant)) : key_c;
 #else
 		if (light_pool_on > 0.0 && kind != 1 && kind != 3) {
-			DIFFUSE_LIGHT += lp_crown(f_lpw, f_n, selector_pal(0.9, f_variant)) * mul;
+			vec3 fn = normalize(f_n);
+			vec3 crown = f_lpw - f_lpo.xyz - vec3(0.0, f_lpo.w, 0.0) + vec3(0.0, 0.0001, 0.0);
+			DIFFUSE_LIGHT += lp_plant_paint(lp_plant(f_lpo.xyz, f_lpw, kind == 5 ? fn : crown), selector_pal(0.9, f_variant), fn.y) * mul;
 		} else {
 			DIFFUSE_LIGHT += lp_paint(key_c, lp_read(f_lpw, vec3(0.0, 1.0, 0.0)), key_c);
 		}

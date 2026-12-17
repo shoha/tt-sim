@@ -179,6 +179,7 @@ void fragment() {
 	}
 	f_n = n;
 	f_lpw = v_wp;
+	f_lpo = vec4(v_o, (kind == 4 ? 0.5 : 0.45) * selector_height * v_scale);
 	f_variant = variant;
 	f_mul = mul;
 	f_wob = wob;

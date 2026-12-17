@@ -138,13 +138,18 @@ varying float v_under;
 varying float v_hue;
 varying float v_value;
 varying float v_height;
-varying flat float v_inst;
-varying flat float v_row;
+// The instance (x) and its role's row (y): one varying, as below.
+varying flat vec2 v_inst_row;
+#define v_inst v_inst_row.x
+#define v_row v_inst_row.y
 // The tree's moss (x) and the brush window's ghost of it, 0..1 (y, live_tree_ghost): one varying,
 // since the block-in already uses all 32 the renderer allows.
 varying flat vec2 v_moss_ghost;
 #define v_moss v_moss_ghost.x
 #define v_ghost v_moss_ghost.y
+// The light pools at this point of the tree (light_pool.gdshaderinc lp_plant: rgb the pool's colour,
+// a its strength turned by the form), read in vertex() where the instance's transform is the tree's.
+varying vec4 v_pool;
 // (Round 12: the role's rows 2 and 3 are fetched in the fragment stage; the varyings ran out.)
 // tt-sim: this shader is at the real renderer's 32-varying limit (the headless dummy renderer
 // does not check it), so the canopy fade's key is a world noise and a fine screen dither, not a
@@ -541,6 +546,11 @@ void vertex() {
 	alive = alive && tree_glass_drawn(v_ghost, INV_VIEW_MATRIX);
 #endif
 	POSITION = alive ? PROJECTION_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+	// The pools are read once per vertex from the tree's foot and fall with the point's own distance
+	// from their source, turned by the crown's normal (from the centre of the crown's ellipsoid, the
+	// tree row's texels 3 and 4: one lit side per crown) or a limb's surface normal (a limb stroke's
+	// v_fn below holds limb coordinates), so no leaf reads the floor's rings.
+	v_pool = light_pool_on > 0.0 ? lp_plant(MODEL_MATRIX[3].xyz, v_wp, wood_v ? v_wn : m3 * form_n(p, t3.xyz, t4.xyz)) : vec4(0.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.
 		v_wp = wood_axis;
@@ -993,26 +1003,19 @@ void fragment() {
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
 #endif
-	if (light_pool_on > 0.0) {
-		// Under the pools light() paints the room's colour by the crown's value and divides by the
-		// albedo; a leaf green with no red would keep no red of the pool's warmth and read teal, so
-		// the albedo carries only its value.
-		ALBEDO = vec3(lp_luma(ALBEDO));
+	if (light_pool_on > 0.0 && silhouette < 0.5) {
+		// Under the pools the block-in is the room's paint at the tree's pool (v_pool), on its own
+		// colour, and light() adds nothing over it. A limb's up is its surface normal's (its v_fn holds
+		// limb coordinates).
+		ALBEDO = lp_plant_paint(v_pool, ALBEDO, wood ? normalize(v_wn).y : v_fn.y);
 	}
 }
 
 // The color is the palette's (ALBEDO, ambient off): the sun only steps the block-in into the cool
 // shade where a cast shadow falls on it (tree_cast; a building's, another crown's). Under the light
-// pools (light_pool.gdshaderinc) the block-in takes the room's shade by its value and a soft warm
-// lift where the crown stands, most on its underside, without the floor's steps: rings on a crown
-// read as blotches.
+// pools (light_pool.gdshaderinc) the fragment stage has painted it, and the key gives nothing.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		vec3 k = mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
-		if (light_pool_on > 0.0) {
-			vec3 a = max(ALBEDO, vec3(1e-3));
-			k = lp_crown(v_wp, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, a) / a;
-		}
-		DIFFUSE_LIGHT += k;
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? vec3(1.0) : mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
 	}
 }

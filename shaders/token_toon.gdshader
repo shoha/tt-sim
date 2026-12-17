@@ -160,7 +160,7 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL && light_pool_on > 0.0) {
 		// Under the light pools (light_pool.gdshaderinc) the key gives nothing, and the pool where
 		// the token stands lights it by form. Every face takes the dim key (POOL_DIM, a little indigo,
-		// lighter on top); a face turned toward the nearest source (lp_to_source, against the world
+		// lighter on top); a face turned toward the nearest source (lp_source_dir, against the world
 		// normal) crosses one soft terminator into the lit step, the token's own colour lifted and
 		// warmed a little, with a thin warm rim on its silhouette; a face turned away sinks toward
 		// the room's indigo. The side is chosen per fragment, so a round body shows its terminator.
