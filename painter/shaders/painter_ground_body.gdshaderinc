@@ -528,7 +528,9 @@ varying float f_core;
 varying float f_tok;
 varying vec3 f_lit;
 varying vec3 f_shd;
-varying float f_edge;
+// x the brush noise the shade's edge and the relief are moved by, y the path pattern's value step
+// (ground_at's pstep): one varying for two, as the dab variant sits at the 32-varying limit.
+varying vec2 f_edge;
 varying vec3 f_n;
 // The form for light()'s aspect, one varying (the dab variant uses 32, the limit): xy the
 // landform's gradient, z how far a steep face takes its own normal over it (0 in a small hollow).
@@ -945,8 +947,10 @@ vec3 facet_normal(vec3 n, vec3 h) {
 // surface with a pattern (path_pattern) is drawn in the block-in only, each stone asked at the
 // pixel; a stone's own hash moves the path's edge, so the edge is made of whole stones. On a
 // cliff face (rock, steep) the tone steps in soft strata bands by the pixel's height `wy`, each
-// band's top a step lighter (a ledge catching the light).
-void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float wy, vec2 ew, bool bank, out vec3 lit, out vec3 shd) {
+// band's top a step lighter (a ledge catching the light). `pstep` is the path pattern's own value
+// step at `q` (a stone's step and its joint's deeper shade, 1 off a pattern), already in lit and
+// shd: the light pools paint the tone without it and lay it back on (light()).
+void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float wy, vec2 ew, bool bank, out vec3 lit, out vec3 shd, out float pstep) {
 	vec3 p = vec3(q.x, 0.0, q.y);
 	float j = (h - 0.5) * min(mk, 1.0);
 	// A slow warp carries the meadow's edge against the forest floor; the path keeps its line.
@@ -1024,6 +1028,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	}
 	float variant = 0.5 + pn * patches + vo;
 	float vstep = 1.0;
+	pstep = 1.0;
 	if (role == 2) {
 		variant = mk > 0.5 ? fract(h * 5.77 + 0.3)
 			: floor(p_noise(p * vec3(0.7, 1.0, 0.7) + 19.0) * 3.0) * 0.5;
@@ -1032,6 +1037,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 			// An earth stroke keeps its own variant, as a plain path's does.
 			variant = clamp(0.5 + pn * patches * 0.5 + pat.x * 1.4, 0.0, 1.0);
 			vstep = (1.0 + (fract(pat.z * 41.7) - 0.5) * 0.12 * step(0.001, abs(pat.x))) * (1.0 - pat.y * SEAM_DARK * (1.0 - path_dust * 0.5));
+			pstep = vstep;
 		}
 	}
 	// Strata only where no shading field paints the face as planes (fragment()): bands of layers
@@ -1661,10 +1667,11 @@ void fragment() {
 	}
 	vec3 lit;
 	vec3 shd;
+	float pstep;
 	if (best > 0.0) {
-		ground_at(a_k, role_slope, h_k, l_k, (fract(h_k * 9.1) - 0.5) * 0.5, px_m, v_wy, vec2(0.0), bank_on, lit, shd);
+		ground_at(a_k, role_slope, h_k, l_k, (fract(h_k * 9.1) - 0.5) * 0.5, px_m, v_wy, vec2(0.0), bank_on, lit, shd, pstep);
 	} else {
-		ground_at(xz, role_slope, 0.5, 0.0, 0.0, px_m, v_wy, warp * EDGE_REACH, bank_on, lit, shd);
+		ground_at(xz, role_slope, 0.5, 0.0, 0.0, px_m, v_wy, warp * EDGE_REACH, bank_on, lit, shd, pstep);
 	}
 	// A cliff's top edge (the ground convex, toward a steep drop) takes a lit lip, its foot
 	// (concave) a darker one: the mean curvature from the screen derivatives of the normal and
@@ -1918,7 +1925,7 @@ void fragment() {
 	f_lit = lit;
 	f_shd = shd;
 	f_cut = (cut_amp > 0.0 ? be_cut(st) * cut_amp : 0.0) - cast_end;
-	f_edge = p_noise(p * 0.55 + 71.0);
+	f_edge = vec2(p_noise(p * 0.55 + 71.0), pstep);
 #ifdef PAINTER_DAB
 	vec3 contact = contact_at(p, xz, dab);
 #else
@@ -1968,8 +1975,8 @@ void light() {
 		// TURN_REL, or TURN_NL as a share of level ground's light where that is more (a low sun).
 		float turn = max(TURN_REL, TURN_NL / max(lw.y, 0.05));
 		float turned = shade_present && !world_frame
-			? step(rel + (f_edge - 0.5) * 0.15, turn)
-			: 1.0 - smoothstep(turn - 0.03, turn + 0.03, rel + (f_edge - 0.5) * 0.15);
+			? step(rel + (f_edge.x - 0.5) * 0.15, turn)
+			: 1.0 - smoothstep(turn - 0.03, turn + 0.03, rel + (f_edge.x - 0.5) * 0.15);
 		float shade = mix(1.0, max(cast, turned), key_lit);
 		// The form's aspect (card look-relief): the landform's normal (the pixel's own on a steep face
 		// the landform falls with) along the sun's bearing. A side facing the sun takes a warm step up;
@@ -1986,7 +1993,7 @@ void light() {
 		if (relief_on > 0.0 && form_present && shade_present && !world_frame && sun_h > 0.05) {
 			vec3 nfb = normalize(vec3(-f_form.x, 1.0, -f_form.y));
 			vec3 nb = normalize(mix(nfb, normalize(f_n), f_form.z));
-			float asp = dot(nb.xz, lw.xz / sun_h) + (f_edge - 0.5) * RELIEF_EDGE;
+			float asp = dot(nb.xz, lw.xz / sun_h) + (f_edge.x - 0.5) * RELIEF_EDGE;
 			float low = 1.0 - smoothstep(RELIEF_LOW_Y.x, RELIEF_LOW_Y.y, lw.y);
 			float steep = smoothstep(RELIEF_STEEP, RELIEF_STEEP + RELIEF_OWN_W, 1.0 - nb.y);
 			// How far the ground itself falls as the landform does: its own slope along the
@@ -2060,11 +2067,14 @@ void light() {
 		if (light_pool_on > 0.0) {
 			// Under the light pools (light_pool.gdshaderinc) the ground is the room's palette by its
 			// own value, and its contact is a step deeper and a little cooler at every foot, most in
-			// the room's shade.
+			// the room's shade. A path pattern's own step (f_edge.y: a stone's value and its joint's
+			// deeper shade) is laid on after the palette: inside the palette a floor brighter than
+			// the value scale's ceiling (a stated day tone) clamps stone and joint to one value.
 			vec4 lp = lp_read(vec3(v_xz.x, v_wy, v_xz.y), f_n);
 			// Broad brush masses of value on top: a bright ground (a meadow's grass) sits in the value
 			// scale's ceiling, and its middle band read as one flat sheet.
-			col = lp_room(lp, f_lit) * mix(0.86, 1.12, lp_wander(v_xz * 2.3 + vec2(3.0, 11.0)));
+			col = lp_room(lp, f_lit / f_edge.y) * f_edge.y;
+			col *= mix(0.86, 1.12, lp_wander(v_xz * 2.3 + vec2(3.0, 11.0)));
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);
