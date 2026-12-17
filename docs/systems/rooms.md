@@ -331,10 +331,14 @@ outline). It reads the board as drawn cut away:
   pick between two looks: `STUB_PEEK` (the default) the wall makes room: the stub in front of the
   hand's ring opens round the line of sight (`PlaceBrush.wall_peek`, sent by `BrushTool` as the
   global shader parameter `room_peek`; `room_wall.gdshader` cuts the stub on one smooth contour
-  1.2 m from the line, twice the ring's radius, with no dither, drops its back faces there and pales
-  it toward a light rim beyond; `room_wall_ghost.gdshader` thins the ghost above it to a tenth,
-  feathered in its blend), opening and closing over 0.15 s (at once under reduce motion), so the
-  ring is seen whole on the floor; `STUB_DASHED` a dashed outline over the stub (the glow and ink
+  1.2 m from the line, twice the ring's radius, with no dither, drops its back faces there, and in
+  the opening keeps a 0.08 m sill: the outer face's foot, and where a line of sight entering the
+  outer face would come down on the wall's footprint before leaving its inner face (the run's
+  thickness, instance parameter `thick_m`) the sill's top in the stub's top tone a step darker, so
+  the footprint never shows; round the cut the stub darkens a little, never paler than its top;
+  `room_wall_ghost.gdshader` thins the ghost above it to a tenth, feathered in its blend), opening
+  and closing over 0.15 s (at once under reduce motion), so the ring is seen whole on the floor.
+  The Light tool opens the same stub in front of a hidden foot (`LightBrush.wall_peek`); `STUB_DASHED` a dashed outline over the stub (the glow and ink
   underlay whole, only the line dashed), kept as the comparison. The point never jumps through the
   room to its far side or into another room. While the ring glides (below) it is one whole ring at
   full strength over the world in every frame, in the look of where it left: the refused red, the

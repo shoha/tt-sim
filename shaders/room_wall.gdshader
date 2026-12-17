@@ -11,11 +11,20 @@ render_mode unshaded, cull_disabled;
 
 // 0 the stub mesh, 1 the whole mesh.
 instance uniform int part = 0;
-// In the Place tool's peek (room_wall.gdshaderinc's peek_open) a stub opens where the peek is more
-// than half open, cut on one smooth contour with no dither (a screen-door cut left loose single
-// pixels at 1280x720), and its back faces go wherever the peek reaches, so no dark inner face
-// crosses the opening; round the cut the stub pales toward PEEK_RIM, a soft rim that feathers the
-// opening into the wall.
+// The run's wall thickness (mesh frame, RoomPlan.THICKNESS), for the sill.
+instance uniform float thick_m = 0.0;
+// In the Place and Light tools' peek (room_wall.gdshaderinc's peek_open) a stub opens where the
+// peek is more than half open, cut on one smooth contour with no dither (a screen-door cut left
+// loose single pixels at 1280x720), and its back faces go wherever the peek reaches, so no dark
+// inner face crosses the opening. In the opening the stub drops to a sill PEEK_SILL_M high, so the
+// wall reads as dipping onto its own footing rather than opening onto the void under it: the outer
+// face keeps its foot below that height, and where a line of sight entering the outer face higher
+// up would come down on the wall's footprint before it leaves the inner face (thick_m), the face
+// is drawn as the sill's top instead (the stub's top tone a step darker), so the footprint never
+// shows; a line that leaves the inner face higher up goes on to the floor. Round the cut the stub
+// darkens by PEEK_SHADE, a face turned from the light, never paler than its top.
+const float PEEK_SILL_M = 0.08;
+const float PEEK_SHADE = 0.18;
 
 void vertex() {
 	mp = VERTEX;
@@ -31,18 +40,35 @@ void fragment() {
 		discard;
 	}
 	float po = part == 0 ? peek_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX) : 0.0;
-	if (po > 0.5 || (po > 0.0 && !FRONT_FACING)) {
+	vec3 n = normalize(wn);
+	bool sill_top = false;
+	if (po > 0.5 && FRONT_FACING) {
+		float sc = length(MODEL_MATRIX[0].xyz);
+		float h = wp.y - foot_y;
+		bool lip = h <= PEEK_SILL_M * sc;
+		if (!lip && thick_m > 0.0 && abs(n.y) < 0.5) {
+			bool ortho = PROJECTION_MATRIX[3][3] > 0.5;
+			vec3 ray = ortho ? -INV_VIEW_MATRIX[2].xyz : normalize(wp - CAMERA_POSITION_WORLD);
+			float inward = dot(ray.xz, -normalize(n.xz));
+			float drop = inward > 1.0e-3 ? thick_m * sc * max(-ray.y, 0.0) / inward : 1.0e9;
+			sill_top = h - drop <= PEEK_SILL_M * sc;
+		}
+		if (!lip && !sill_top) {
+			discard;
+		}
+	} else if (po > 0.5 || (po > 0.0 && !FRONT_FACING)) {
 		discard;
 	}
-	vec3 n = normalize(wn);
 	if (!FRONT_FACING) {
 		ALBEDO = wall_end_face(tone * COLOR.r * 0.72);
+	} else if (sill_top) {
+		ALBEDO = wall_albedo(wp, vec3(0.0, 1.0, 0.0), COLOR.r, UV) * (1.0 - PEEK_SHADE);
 	} else {
 		vec3 c = wall_albedo(wp, n, COLOR.r, UV);
 		if (part == 1 && mp.y > cut_y) {
 			float aa = fwidth(edge) + 1.0e-4;
 			c *= mix(0.35, 1.0, smoothstep(END_INK_M - aa, END_INK_M + aa, edge));
 		}
-		ALBEDO = mix(c, PEEK_RIM, 0.55 * smoothstep(0.0, 0.5, po));
+		ALBEDO = c * (1.0 - PEEK_SHADE * smoothstep(0.0, 0.5, po));
 	}
 }

@@ -84,17 +84,21 @@ what lies under it:
 - empty ground or floor: place the chosen kind there; while the button is held the light follows the
   hand with its pool live, so the author sees it before letting go.
 
-One point: the pointer's point is the light's foot, the floor SEEN under the hand (`LightFloor`): the
-ray meets the walls' tops' plane first, and where rock stands there the seen surface is the rock's ink
-top, where no light stands; elsewhere it goes on down to the floor. Over rock or a wall the foot slides
-to the nearest floor point within 2 m (0.45 m in from the outline, clear of the wall); with none that
-near the cursor is Place's own refused ring (`BrushCursor.draw_refused_ring`: the refusal red, thin,
-with no glow, over a full ink band) at the hand, the light's footprint wide and never smaller than
-Place's marker (`LightBrush.refused_radius`); the hint row's Click chip stands off in place, as
-Place's, and a press places nothing. A placed light's stand
-(`LightMarks.STAND_M`) is a spot the Place tool refuses (docs/systems/rooms.md). The mark,
+One point: the pointer's point is the light's foot, aimed by the Place tool's one rule
+(`LightFloor.aim`, docs/systems/rooms.md "Place on an enclosed map"): the floor under the hand, also
+through a near stub or the ink cap, where the stub opens round the line of sight to the foot as it does
+for Place (`LightBrush.wall_peek`, the same `room_peek`) and the foot draws over the world; over a far
+wall's face, the floor at its foot; a point that lands in rock comes in to a floor within 1 m
+(`LightFloor.AIM_REACH_M`), 0.45 m clear of the wall. With no floor that near, or on another light's
+stand (`LightMarks.STAND_M`, the held light's own excepted), the cursor is Place's own refused ring
+(`BrushCursor.draw_refused_ring`: the refusal red, thin, with no glow, over a full ink band) at the
+hand, the light's footprint wide and never smaller than Place's marker (`LightBrush.refused_radius`);
+the hint row's Click chip stands off in place, as Place's (on a stand saying "A light stands here"),
+and a press places nothing. A placed light's stand is a spot the Place tool refuses too
+(docs/systems/rooms.md). A torch within 0.6 m of a wall's face is set on the face. The mark,
 the ring's centre and the pool all stand on the foot. The reach ring is the shared ring stroke, drawn
-only where the reach lands on floor or open ground and never under the hint row: faint at rest and on
+only where the reach lands on floor or open ground seen over the stubs (`LightFloor.is_seen_over_cut`)
+and never under the hint row: faint at rest and on
 hover, the tint when picked or when the pointer is on its edge. A torch carried within 0.6 m of a room's wall face is set on the face (0.06 m off it, inside the field's
 0.3 m near reach, so its own wall does not cut its pool) and its mark turns to the wall. Hover or pick
 shows the light's reach as a ring on the ground. Escape or a right click during a hold drops it and

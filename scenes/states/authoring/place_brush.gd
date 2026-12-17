@@ -33,7 +33,9 @@ extends BrushMode
 ## ring eases from where it was to the point over GLIDE_S. A jump is the point moving more than
 ## GLIDE_JUMP_M in one frame and as far apart from the hand's own point on a level plane, so on the
 ## floor, where the two move together, and on a far wall's face, where the point holds still, the
-## ring is the point every frame and never lags the hand. While it glides the ring is one whole
+## ring is the point every frame and never lags the hand. The glide eases out (ease_out): most
+## of its way in its first frames, settling at the hand; at 60 fps it takes about 7 frames.
+## While it glides the ring is one whole
 ## ring at full strength, drawn over the world (never dashed for a stub it passes), and it keeps
 ## the look of where it left (shows_refused, shows_stand): the red, the off chips and the stand's
 ## reason change when it arrives. Under the reduce-motion setting (UiMotion.reduced) it never
@@ -112,7 +114,7 @@ var _peek_at := Vector3.ZERO
 ## (s; 0 never glides, for reduce motion). Returns {"at": the drawn point, "from", "t", "length",
 ## "jumped": true on the frame a glide starts, "target", "level"}: "at" is `target` unless the
 ## point jumped more than GLIDE_JUMP_M apart from `level` within the last `length`, and then it
-## eases (smoothstep) from where it was drawn at the jump to the live target. Pure.
+## eases out (ease_out) from where it was drawn at the jump to the live target. Pure.
 static func glide(
 	state: Dictionary, target: Vector3, level: Vector3, dt: float, length: float = GLIDE_S
 ) -> Dictionary:
@@ -142,7 +144,7 @@ static func glide(
 		jumped = length > 0.0 and last != Vector3.INF
 	var at := target
 	if t < length:
-		at = from.lerp(target, smoothstep(0.0, 1.0, t / length))
+		at = from.lerp(target, ease_out(t / length))
 	return {
 		"at": at,
 		"from": from,
@@ -152,6 +154,13 @@ static func glide(
 		"target": target,
 		"level": level,
 	}
+
+
+## The glide's share of its way at share `x` (0..1) of its length: a cubic ease-out, fast first and
+## settling at the hand (docs/UI_TASTE.md M2, an arrival eases out). Pure.
+static func ease_out(x: float) -> float:
+	var r := 1.0 - clampf(x, 0.0, 1.0)
+	return 1.0 - r * r * r
 
 
 ## True while the glide `state` (glide) is under way: the drawn ring has not reached the point.

@@ -342,7 +342,8 @@ func test_the_ring_glides_over_a_jump_and_never_lags_on_the_floor() -> void:
 		frames += 1
 		if at == to:
 			break
-	assert_lt(biggest, 0.6, "no step near the 2 m jump (largest %.2f m)" % biggest)
+	# The ease-out's first 60 fps frame covers about 36% of the way (0.72 m of 2 m).
+	assert_lt(biggest, 0.8, "no step near the 2 m jump (largest %.2f m)" % biggest)
 	assert_almost_eq(frames, int(ceil(PlaceBrush.GLIDE_S / dt)), 1, "over about GLIDE_S")
 	# On a far wall's face the point holds at the foot while the level point races up the wall: no
 	# glide starts, so a glide that was running ends on time and the ring stays on the point.
@@ -406,6 +407,65 @@ func test_reduce_motion_never_glides() -> void:
 	state = PlaceBrush.glide(state, Vector3(0, 0, 2), Vector3.ZERO, dt, 0.0)
 	assert_eq(state["at"], Vector3(0, 0, 2), "on the point at once")
 	assert_false(PlaceBrush.is_gliding(state), "no glide")
+
+
+func test_the_glide_eases_out_fast_first_and_settles_at_the_hand() -> void:
+	assert_almost_eq(PlaceBrush.ease_out(0.0), 0.0, 1e-6)
+	assert_almost_eq(PlaceBrush.ease_out(1.0), 1.0, 1e-6)
+	assert_gt(PlaceBrush.ease_out(0.25), 0.5, "over half the way in its first quarter")
+	# Frame by frame at 60 fps the steps shrink: the arrival settles.
+	var dt := 1.0 / 60.0
+	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3.ZERO, dt)
+	state = PlaceBrush.glide(state, Vector3(0, 0, 4), Vector3.ZERO, dt)
+	var last: Vector3 = state["at"]
+	var steps: Array[float] = [last.z]
+	while PlaceBrush.is_gliding(state):
+		state = PlaceBrush.glide(state, Vector3(0, 0, 4), Vector3.ZERO, dt)
+		steps.append((state["at"] as Vector3).z - last.z)
+		last = state["at"]
+	for i in range(1, steps.size()):
+		assert_lte(steps[i], steps[i - 1] + 1e-5, "step %d no longer than the one before" % i)
+	assert_eq(last, Vector3(0, 0, 4), "at the hand")
+
+
+## A Light tool brush on `rig`'s editor at the home view, its hand at map point `hand`: the foot
+## (map frame) and whether it is refused.
+func _light_aim(rig: TerraRig, hand: Vector3) -> Array:
+	var brush := LightBrush.new()
+	var pitch := deg_to_rad(HOME_PITCH_DEG)
+	var dir := Vector3(-cos(pitch) * sqrt(0.5), -sin(pitch), -cos(pitch) * sqrt(0.5))
+	var origin := rig.editor.to_world(hand - dir * 60.0)
+	var ahead := rig.editor.to_world(hand + dir * 60.0)
+	var at := rig.editor.to_map(brush.hit_surface(rig.editor, origin, ahead - origin, ahead))
+	return [at, brush.refused, brush.through]
+
+
+func test_the_light_tool_aims_as_place_does_and_refuses_only_rock_and_a_stand() -> void:
+	var rig := await _dungeon()
+	if rig == null:
+		return
+	var base := _base(rig)
+	var place := PlaceBrush.new()
+	# The near strip of floor, 1 m inside the south and east stubs, the centre and a far wall's
+	# side: allowed, and the foot is Place's aimed point for the same ray.
+	var hands: Array[Vector2] = [
+		Vector2(0, 2.5), Vector2(3, 0), Vector2(2.5, 2), Vector2(0, 0), Vector2(-3, 0)
+	]
+	for xz: Vector2 in hands:
+		var hand := Vector3(xz.x, base, xz.y)
+		var got := _light_aim(rig, hand)
+		assert_false(got[1], "allowed at %s" % xz)
+		var placed := _aim_home(place, rig, hand)
+		assert_lt((got[0] as Vector3).distance_to(placed), 1e-3, "Place's point at %s" % xz)
+		assert_lt(Vector2(got[0].x, got[0].z).distance_to(xz), 0.01, "under the hand at %s" % xz)
+	assert_true(_light_aim(rig, Vector3(0, base, 2.5))[2], "the near strip is seen through the stub")
+	# Far out on the rock: refused, as Place.
+	assert_true(_light_aim(rig, Vector3(10, base + RoomLook.STUB_M, 9))[1], "rock: refused")
+	# On another light's stand: refused.
+	var lights: Array[Dictionary] = [MapLightIO.record(1, "hearth", Vector2(2, -1.5))]
+	rig.doc.lights = lights
+	assert_true(_light_aim(rig, Vector3(2.7, base, -1.5))[1], "a hearth's stand: refused")
+	assert_false(_light_aim(rig, Vector3(0, base, 0))[1], "the floor beside it: allowed")
 
 
 func test_a_ring_behind_a_stub_has_two_looks_and_the_refused_ring_has_no_glow() -> void:
