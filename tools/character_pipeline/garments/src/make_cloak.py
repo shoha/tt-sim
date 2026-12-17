@@ -14,9 +14,10 @@ the kirtle's garments and this.
 
     blender -b --factory-startup <template .blend> --python make_cloak.py -- widecape
 
-makes VARIANTS['widecape'] instead (../widecape.blend, outfit 'widecape'): a cape over the arms, 115
-degrees either side of the back and shaped round the arms too, hung from the shoulders ('hang' 0.65: the
-figure pushes it off the limbs; docs/systems/characters.md, "A cape over the arms").
+makes VARIANTS['widecape'] instead (../widecape.blend, outfit 'widecape'): the same cape behind the arms,
+widening again below the hands to 120 degrees either side of the back at the hem. Another variant name
+makes that variant. 'overarms' (not shipped) is a cape over the arms, hung from the shoulders and pushed
+off the limbs: docs/systems/characters.md, "A cape over the arms".
 """
 import os
 import sys
@@ -42,13 +43,19 @@ GAP = 0.015  # clearance over the body, kirtle and belt
 FLARE = 0.06  # the hem this much wider than the hang, growing from SHOULDER down
 SMOOTH = 4  # passes round each row
 HANG = 0.0  # the garment's 'hang' (authoring.py): 0, the cape behind the arms is weighted as modeled
+LOW_TOP = 0.42  # below this height (under the hands' reach) the span may widen again
+LOW_SPAN = 0.0  # degrees either side of center back at the hem, if wider than SPAN (0: no widening)
+FLARE_MORE = 0.0  # added to FLARE at the hem, growing as the square of the way down
 
 # Each variant: its name (object, file, outfit) and the settings above it changes.
 VARIANTS = {
     'cloak': {},
-    # over the arms (owner, garments board cape1217c, "a better look"): shaped round them, hung from the
-    # shoulders with 35% of their swing kept (cape1217d: QA within budget on every figure and pose)
-    'widecape': {'SPAN': 115.0, 'ARM_X': 1.0, 'HANG': 0.65},
+    # behind the arms over the chest, wide below the hands (owner, garments board cape1217e: "good",
+    # "ship behind-and-wide"; QA as clean as the cloak)
+    'widecape': {'LOW_SPAN': 120.0, 'FLARE_MORE': 0.06},
+    # over the arms, hung from the shoulders with 35% of their swing kept: QA within budget, but the arms
+    # went straight through its front and the cloth tore round the hands (cape1217d, "no better")
+    'overarms': {'SPAN': 115.0, 'ARM_X': 1.0, 'HANG': 0.65},
 }
 NAME = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else 'cloak'
 globals().update(VARIANTS[NAME])
@@ -85,7 +92,11 @@ def rows(height):
 def span(y, height):
     t = np.clip((TOP * height - y) / ((TOP - SHOULDER) * height), 0.0, 1.0)
     t = t * t * (3 - 2 * t)
-    return np.radians(SPAN_TOP + (SPAN - SPAN_TOP) * t)
+    s = SPAN_TOP + (SPAN - SPAN_TOP) * t
+    if LOW_SPAN > SPAN:  # widening again below LOW_TOP, where the hands do not reach
+        u = np.clip((LOW_TOP * height - y) / ((LOW_TOP - HEM) * height), 0.0, 1.0)
+        s = s + (LOW_SPAN - SPAN) * (u * u * (3 - 2 * u))
+    return np.radians(s)
 
 
 def cape(V, K):
@@ -113,7 +124,7 @@ def cape(V, K):
             r = np.maximum(sm, need)
         prev = (a, r)
         t = np.clip((SHOULDER * height - y) / ((SHOULDER - HEM) * height), 0.0, 1.0)
-        rr = r + FLARE * t
+        rr = r + (FLARE + FLARE_MORE * t) * t
         pts.append(np.column_stack([c[0] + u[:, 0] * rr, np.full(COLUMNS, y), c[1] + u[:, 1] * rr]))
     P = np.concatenate(pts)
     faces = []
