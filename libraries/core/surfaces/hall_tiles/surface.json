@@ -9,7 +9,7 @@
 	"paint": {
 		"kind": "chequer",
 		"role": "floor",
-		"scale_m": 0.7,
+		"scale_m": 1.0,
 		"tones": [
 			[
 				0.2977,
