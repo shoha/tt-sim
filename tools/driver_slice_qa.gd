@@ -2,7 +2,9 @@ extends SceneTree
 
 ## Garment QA for the driver slice (docs/research/2026-12-12-character-design/DESIGN.md): every
 ## outfit on every family on the test base, at rest and held in POSES, each figure skinned on the
-## CPU from its own baked clips (the keys the GPU plays). Three defects, each an area in cm2:
+## CPU from its own baked clips (the keys the GPU plays). Three defects, each an area in cm2, and
+## a fourth, crack, a length in cm (a garment's open edges across a gap from another of its open
+## edges: a seam split in the source; see CRACK_NEAR):
 ##
 ##   poke     a garment vertex under a drawn surface it should sit over (the skin, or the outward
 ##            faces of a garment it is worn over: _worn_over, _outward_faces) by more than TIE:
@@ -24,8 +26,9 @@ extends SceneTree
 ##   godot --headless --path <project> --script res://tools/driver_slice_qa.gd -- \
 ##       [outfits=robe,viking] [families=Toy,Hulking] [data=<dir>] [budget] [json=<path>]
 ##
-## One line per family and outfit (each pose's poke/through/hole), the three worst bones, then per
-## outfit and pose the totals. `data=`: an export folder to check instead of the installed assets.
+## One line per family and outfit (each pose's poke/through/hole/crack), the three worst bones, then
+## per outfit and pose the totals. `data=`: an export folder to check instead of the installed
+## assets.
 ## `budget`: exit 1 when any one figure in any pose has more of a defect than BUDGET allows
 ## (`budget=poke:60,through:170,hole:40` sets its own), so an export stops on an asset that needs
 ## work. `json=`: the areas as a file. The slice's build (tools/character_pipeline/build_slice.py)
@@ -36,7 +39,9 @@ extends SceneTree
 ## seen from four sides on 2026-12-16 once a poke counted only the area under the surface; through
 ## 139 on Stout walking in the habit, hole 31 on Hulking in the viking outfit casting), about a
 ## quarter over.
-const BUDGET := {"poke": 60, "through": 170, "hole": 40}
+## crack, cm: the store robe's 39 (Willow, its panels, seen whole from four sides) a quarter over;
+## the kirtle's split-seam variant read 324-750 a figure, its mirror variant up to 180.
+const BUDGET := {"poke": 60, "through": 170, "hole": 40, "crack": 50}
 
 ## Square centimeters in a square meter: the defects are measured as area (see the header).
 const CM2 := 10000.0
@@ -66,6 +71,17 @@ const POSES := [
 	["spell01", 0.6],
 ]
 const FAMILIES := ["Neutral", "Heroic", "Hulking", "Stout", "Storybook", "Toy", "Willow"]
+## crack (cm, a length): a garment's open edges with another of its open edges within CRACK_NEAR
+## of the edge's middle, past the faces CRACK_RINGS rings round the edge: the two sides of a seam
+## split in the source and simplified island by island (2026-12-17: the kirtle's split-seam and
+## mirror variants cracked from neck to waist and passed the three areas above, which count no
+## open edge). Counted only where that other edge is the nearest cloth (within a millimeter): the
+## store robe's panels overlap, cloth going on past the edge, and no gap shows between them (50-88
+## cm a figure read as cracks without this; renders from four sides showed none). Any cloth
+## across the edge was the first rule: a clean cape's collar and a sleeve's cuff lie that near
+## their own cloth where it bends, and read as cracks.
+const CRACK_NEAR := 0.01
+const CRACK_RINGS := 2
 ## Collision bits: front faces of layer L on bit L (features on FEATURE_BIT), the same faces
 ## two-sided on bit TWO_SIDED + L.
 const FEATURE_BIT := 15
@@ -118,8 +134,13 @@ func _initialize() -> void:
 				var res := _measure(
 					slice, fig, _posed(fig, p[0], p[1]), dirs, _posed(fig, p[0], p[1], true)
 				)
-				line += " | %s %3d %3d %3d" % [String(p[0]).left(5), res.poke, res.through, res.hole]
-				row.poses[p[0]] = {"poke": res.poke, "through": res.through, "hole": res.hole}
+				line += (
+					" | %s %3d %3d %3d %3d"
+					% [String(p[0]).left(5), res.poke, res.through, res.hole, res.crack]
+				)
+				row.poses[p[0]] = {
+					"poke": res.poke, "through": res.through, "hole": res.hole, "crack": res.crack
+				}
 				for d in budget:
 					if int(res[d]) > int(budget[d]):
 						over.append("%s %s %s %s %d" % [fam, outfit, p[0], d, res[d]])
@@ -127,8 +148,8 @@ func _initialize() -> void:
 					worst[b] = int(worst.get(b, 0)) + int(res.bones[b])
 				var tk := "%s %s" % [outfit, p[0]]
 				if not totals.has(tk):
-					totals[tk] = {"poke": 0, "through": 0, "hole": 0}
-				for d in ["poke", "through", "hole"]:
+					totals[tk] = {"poke": 0, "through": 0, "hole": 0, "crack": 0}
+				for d in ["poke", "through", "hole", "crack"]:
 					totals[tk][d] += res[d]
 			var top := worst.keys()
 			top.sort_custom(func(x, y): return worst[x] > worst[y])
@@ -139,10 +160,10 @@ func _initialize() -> void:
 			row["bones"] = worst
 			rows.append(row)
 			fig.free()
-	print("QA| totals over %d families (poke through hole):" % fams.size())
+	print("QA| totals over %d families (poke through hole crack):" % fams.size())
 	for tk in totals:
 		var t: Dictionary = totals[tk]
-		print("QA|   %-22s %4d %4d %4d" % [tk, t.poke, t.through, t.hole])
+		print("QA|   %-22s %4d %4d %4d %4d" % [tk, t.poke, t.through, t.hole, t.crack])
 	print("QA| %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	if not json_path.is_empty():
 		var f := FileAccess.open(json_path, FileAccess.WRITE)
@@ -246,9 +267,12 @@ func _measure(
 	var poke := 0.0
 	var through := 0.0
 	var hole := 0.0
+	var crack := 0.0
 	for p in parts:
 		if p.layer < 0:
 			continue
+		if p.layer > 0:
+			crack += _cracks(posed, p.faces)
 		var above := 0
 		var below_faces := PackedInt32Array()
 		var below_drawn := {}
@@ -353,8 +377,61 @@ func _measure(
 	for b in bone_hits:
 		bone_hits[b] = roundi(bone_hits[b])
 	return {
-		"poke": roundi(poke), "through": roundi(through), "hole": roundi(hole), "bones": bone_hits
+		"poke": roundi(poke), "through": roundi(through), "hole": roundi(hole),
+		"crack": roundi(crack), "bones": bone_hits
 	}
+
+
+## The length (cm) of `faces`' open edges that have the same faces' cloth within CRACK_NEAR of
+## their middle, past CRACK_RINGS rings of faces round the edge (see CRACK_NEAR).
+func _cracks(posed: PackedVector3Array, faces: PackedInt32Array) -> float:
+	var count := {}
+	var by_vert := {}
+	for k in range(0, faces.size(), 3):
+		for m in 3:
+			var a := faces[k + m]
+			var b := faces[k + (m + 1) % 3]
+			var e := Vector2i(mini(a, b), maxi(a, b))
+			count[e] = int(count.get(e, 0)) + 1
+			if not by_vert.has(a):
+				by_vert[a] = []
+			by_vert[a].append(k)
+	var grid := _grid(posed, faces)
+	var total := 0.0
+	for e in count:
+		if count[e] != 1:
+			continue
+		# the faces CRACK_RINGS rings round the edge: its own cloth, not across a gap
+		var near := {}
+		var verts := {e.x: true, e.y: true}
+		for _ring in CRACK_RINGS:
+			for v in verts.keys():
+				for k in by_vert.get(v, []):
+					near[k] = true
+					for m in 3:
+						verts[faces[k + m]] = true
+		# the nearest of this garment's other cloth, and of its other open edges
+		var mid := (posed[e.x] + posed[e.y]) / 2.0
+		var to_face := INF
+		var to_edge := INF
+		for k in grid.get(Vector3i((mid / CELL).floor()), PackedInt32Array()):
+			if near.has(k):
+				continue
+			to_face = minf(
+				to_face,
+				mid.distance_to(_closest(mid, posed[faces[k]], posed[faces[k + 1]], posed[faces[k + 2]]))
+			)
+			for m in 3:
+				var a := faces[k + m]
+				var b := faces[k + (m + 1) % 3]
+				if count.get(Vector2i(mini(a, b), maxi(a, b)), 0) == 1:
+					var q := Geometry3D.get_closest_point_to_segment(mid, posed[a], posed[b])
+					to_edge = minf(to_edge, mid.distance_to(q))
+		# a gap: the cloth across it ends there. Cloth that goes on past it (the store robe's
+		# overlapping panels) covers the edge: nothing shows between.
+		if to_edge < CRACK_NEAR and to_edge <= to_face + 0.001:
+			total += posed[e.x].distance_to(posed[e.y]) * 100.0
+	return total
 
 
 ## Per part its faces a garment worn over it must clear (`outward`): the skin's every face; of a
