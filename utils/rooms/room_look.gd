@@ -6,11 +6,12 @@ extends RefCounted
 ##
 ## The model.
 ## - The cut: one shader global, `room_cut` (x the rock's top, y the cut, z on), set from the
-##   floor's span. The cut stands at the ceiling unless a lower one is asked for; the ground above
-##   it flattens onto it and draws as ink (painter/shaders/room_ink.gdshaderinc).
-## - The walls: each wall run of RoomPlan.derive() is built by procgen's room wall generator at
-##   the lower of its height and the cut over the floor's base, so a cut wall is the generator's own
-##   stub with its cap, never a sliced mesh. A run is broken where the rock under its line has been
+##   floor's span. The cut stands STUB_M over the floor's base; the ground above it flattens onto
+##   it and draws as ink (painter/shaders/room_ink.gdshaderinc).
+## - The walls: each side of a wall run of RoomPlan.derive() stands whole or as a stub for the
+##   current view (RoomCutaway). Both are built by procgen's room wall generator, whole at the run's
+##   height and the stub at the lower of it and STUB_M, so a stub is the generator's own with its
+##   cap, never a sliced mesh. A run is broken where the rock under its line has been
 ##   carved away (a cave carved through a corridor's side opens it), so a wall stands only where
 ##   rock stands behind it. A built mesh is cached under cache_key(): its points, openings, style
 ##   and the height it was built at.
@@ -21,6 +22,9 @@ extends RefCounted
 ## The shortest wall the generator builds, and the tallest a cut leaves standing (meters).
 const MIN_WALL_M := 0.5
 const MAX_WALL_M := 4.0
+## The stub's height over the floor's base (meters): the rock's ink cap and every near wall stand
+## at it. A stub of h still hides about 1.7 h of floor behind it at the home pitch.
+const STUB_M := 1.0
 ## Rock lower than this share of the ceiling counts as carved away.
 const CARVED_SHARE := 0.5
 ## Meters between the reads along a wall run that find where the rock was carved.
@@ -41,10 +45,10 @@ const CASES := [
 
 
 ## The room cut for a floor spanning `span` (RoomPlan.floor_span(): base and ceiling in world Y)
-## with the cut at world `cut_y` (INF: at the ceiling): Vector4(top, cut, 1, 0). A map without a
-## floor takes Vector4.ZERO (off).
-static func cut_of(span: Vector2, cut_y: float = INF) -> Vector4:
-	return Vector4(span.y, minf(span.y, cut_y), 1.0, 0.0)
+## with stubs `stub_m` meters tall: Vector4(top, cut, 1, 0), the cut at the base plus the stub (at
+## most the ceiling). A map without a floor takes Vector4.ZERO (off).
+static func cut_of(span: Vector2, stub_m: float = STUB_M) -> Vector4:
+	return Vector4(span.y, minf(span.y, span.x + stub_m), 1.0, 0.0)
 
 
 ## The height a wall of `height` over a floor at `base_y` is built at under the cut at world
