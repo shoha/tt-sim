@@ -117,11 +117,14 @@ from a source and stops at walls and rock.
   the map's ground surface (the dungeon ashlar, whose paint block states one blue-slate tone,
   linear (0.084, 0.158, 0.304)) is the Painted ground's own drawing of it; a floor of another
   surface (tavern boards in a dungeon) is `RoomView`'s floor mesh in its paint block's first tone.
-  By day the ashlar floor draws pale blue-white stones with saturated blue ones in patches, a teal
-  band along the big room's back-left wall and a teal cave floor; none of it comes from tokens,
-  their discs and shadows, the floor mesh, the occlusion field, the sun's shadow, sky ambient or the
-  relief (each probed off with no change), and a floor that shows only the surface's stated tones
-  is still to come. Rock faces keep their form's turn.
+  Enclosed ground (below the ink's rim) reads its slope and roles from its own mesh normal, not
+  the shading field: the field is a low pass of the heights, so beside a room's walls it tilts and
+  its steep share is high, and on its read the scree apron (the biome's `scree` surface,
+  `gravel_scree`, in lobes up to 2.8 m from the face) would cover the floor along the walls' feet
+  as a teal band by day. No scree apron is drawn under the ink. By day the ashlar floor draws pale
+  blue-white stones with saturated blue ones in patches, its own pattern, up to the walls. A
+  carved cave's visible floor still draws as rock (the rock role's planes, teal by day): that is
+  open. Rock faces keep their form's turn.
 - **The floor under the pools.** The ground's room paint, with the floor's own hue moved 0.7 of
   the way to the room's shade hue (its value kept), so an unlit floor keeps the room's indigo.
 - **The hachures** are about sRGB (48, 45, 62) on the ink's (22, 21, 28), 42% of their spacing
