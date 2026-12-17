@@ -500,7 +500,21 @@ the legs that does not wrap them. It found two faults in the pipeline and one in
 QA, cm2 summed over 7 families and 5 poses (poke / through / hole): scripted base 44 / 17 / 0,
 tight base 1 / 158 / 18 (the kirtle alone there: 0 / 120 / 0), nothing over budget. In the walk
 it swings as one piece behind the stride, and its inside shows at the hem only when Toy crouches
-to punch. A cape over the arms, as a long cloak is worn, remains untested: the arms would push it.
+to punch.
+
+**A cape over the arms (2026-12-17, not shipped).** The same generator with the arms shaping it
+(`ARM_X` 1.0) and a span of 115 degrees either side of the back hangs over the arms at rest. It
+converts cleanly (no self-crossings, no family pushes), but the converter weights the cloth over
+each arm to that arm: casting, the cape's sides rise with the arms like wings, its hem sheared
+into jags (Willow, four sides). QA reads little of it (poke 1116 cm2 summed, mostly the hands;
+the worst figure 225), so the budget is no guard for this. Capsules round the limbs, cloth not
+skinned to a limb pushed out of them (tried on QA's CPU skinning: limb bone to child, radius the
+median of its own skin plus 6 mm), took the pokes to 760 but cannot help: the cloth follows the
+arm rather than being pierced by it. On the shipped outfits they cost more than they gave (viking
+show-through 455 -> 659, habit and capelet holes 0 -> 184). A cloak over the arms needs both
+halves: the converter weighting loose cloth over a limb to the torso, and the runtime pushing it
+off the limbs each frame (capsules in the vertex shader). Until then a cape is shaped behind the
+arms, as `make_cloak.py` does.
 
 **A garment as an artist leaves it (2026-12-17).** Every clean garment so far came from a script
 that follows the rules above. `garments/src/make_messy.py` makes nine copies of the kirtle, each
