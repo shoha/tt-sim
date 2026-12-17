@@ -97,14 +97,14 @@ func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> vo
 
 ## Scrubbing the time of day across sunset and sunrise in small steps, under every mood: nothing
 ## the board shows steps. The lit amount, the key's energy and its shadows fade; the key's
-## direction turns by at most MAX_SWING_DEG a step (its swing, about 10 degrees a minute) and by
+## direction turns by at most MAX_SWING_DEG a step (its swing, about 13.5 degrees a minute) and by
 ## at most MAX_TURN_DEG while its shadows show (over half opacity: the painted cast step at
 ## attenuation 0.3 to 0.5 draws a fainter one as none), so no cast shadow is seen sweeping (a key
 ## that jumps 136 degrees at the horizon flips every crown's lit side in one frame).
 func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 	const STEP_H := 0.05
 	const MAX_TURN_DEG := 6.0
-	const MAX_SWING_DEG := 35.0
+	const MAX_SWING_DEG := 45.0
 	const MAX_ENERGY := 0.08
 	const MAX_LIT := 0.16
 	const MAX_SHADOW := 0.45

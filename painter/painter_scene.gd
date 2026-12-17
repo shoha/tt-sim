@@ -79,12 +79,13 @@ const MOON_FADE := 1.25
 ## the ground's lit amount, under it the moon's light comes in.
 const KEY_SWITCH := -0.125
 ## The key's swing from the sun's side to the moon's (key_swing()), in degrees of the true sun's
-## elevation: from 19.84 h to 20.3 h under DefaultSun (mirrored at dawn, 3.7 to 4.16 h), so the aim
-## turns at most about 10 degrees a clock minute. It lies where key_shadow() holds the shadows under
-## half their opacity, which the painted shaders' cast step (attenuation 0.3 to 0.5) draws as no
-## shadow, so none is seen sweeping: the visible shadows turn by at most a degree with it.
-const SWING_FROM := 0.4
-const SWING_TO := -0.75
+## elevation: from 19.88 h to 20.22 h under DefaultSun (mirrored at dawn, 3.78 to 4.12 h), so the
+## aim turns at most about 13.5 degrees a clock minute. It lies where key_shadow() holds the
+## shadows under half their opacity (about 0.32 at either end), which the painted shaders' cast
+## step (attenuation 0.3 to 0.5) draws as no shadow, so none is seen sweeping
+## (test_painter_scene: under 6 degrees a 3-minute step while over half).
+const SWING_FROM := 0.3
+const SWING_TO := -0.55
 ## The lit amount by which the key's shadows are back (key_shadow()). The shadows fade with the
 ## ground's lit amount, so the painted cast step drops out where the lit side it darkens is already
 ## close to the shade.

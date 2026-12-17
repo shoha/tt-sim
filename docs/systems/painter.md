@@ -283,9 +283,9 @@ worker thread once their data is loaded.
 - **The hand-over from sun to moon.** A mood that aims the key (`moon-el` or `key-min` set:
   `PainterScene.key_lit_in`) lights the board from the sun while it is up and from a moon on the
   far side of the sky while it is down, and swings between them through the blue hour
-  (`PainterScene.key_swing()`: from `SWING_FROM` el 0.4 to `SWING_TO` el -0.75, 19:50 to 20:18
-  and 03:42 to 04:10 under DefaultSun): its azimuth turns half round, continuing the sun's way,
-  while its height goes from `key-min` to `moon-el`, at most 9.9 degrees a clock minute.
+  (`PainterScene.key_swing()`: from `SWING_FROM` el 0.3 to `SWING_TO` el -0.55, 19:53 to 20:13
+  and 03:47 to 04:07 under DefaultSun): its azimuth turns half round, continuing the sun's way,
+  while its height goes from `key-min` to `moon-el`, at most about 13.5 degrees a clock minute.
   Structures and manner pieces, yards, props and tree crowns read the key's aim alone, so their
   lit side travels round them through the swing and a crown, roof or prop shows a lit side and a
   shade side at every minute. The key's cast shadows fade with the ground's lit amount
