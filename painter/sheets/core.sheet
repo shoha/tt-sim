@@ -911,19 +911,27 @@
      surface at its own clear daylight color (summer's midday roles), a high key held still at
      every hour, no cast shadows, a shallow shade that keeps each form's turn without darkening it,
      no air, motes or mist, and a plain pale sky. Outlines, brush shapes and water draw as in
-     summer; only the light is flattened, so banks, paths and token silhouettes read at once. */
+     summer; only the light is flattened, so banks, paths and token silhouettes read at once.
+     The key at 60 degrees with the light steps at N.L -0.05 and 0.55 gives every roof and wall a
+     modest step by its facing: a roof slope toward the key lit, one away from it and a wall
+     toward it middle, a wall away from it shade (at 70 degrees and 0.25 every slope and most
+     walls fell above the lit step and a thatch's gable merged with its slope). A crown's shade
+     keeps its own green hue, only darker (crown-shade-pull 0, a small lit pull): a shallow
+     shade pulled toward the teal crown-shade-hue reads as a pale blue-green band. A small lit
+     lift and pull keep walls and roofs at their own color rather than lifted toward cream. */
   :world {
-    held: 1;  key-el: 70;  key-az: 215;  key-min: 0;  moon-el: 0;  cast-shadow: 0;
+    held: 1;  key-el: 60;  key-az: 215;  key-min: 0;  moon-el: 0;  cast-shadow: 0;
     tree-cast: 0;
-    shade-pull: 0.3;  shade-depth: 0.88;  lit-pull: 0.25;  lit-lift: 0.06;
+    shade-pull: 0.3;  shade-depth: 0.88;  lit-pull: 0.15;  lit-lift: 0.05;
     ground-shade-pull: 0.3;  ground-shade-depth: 0.9;  ground-lit-pull: 0.2;  ground-lit-lift: 0.04;
     grass-lit-pull: 0.2;  grass-lit-lift: 0.04;
-    crown-shade-lift: 0.08;  crown-lit-lift: 0.04;
-    tone-lo: -0.45;  tone-hi: 0.25;
+    crown-shade-pull: 0;  crown-shade-keep: 0.85;  crown-lit-pull: 0.1;
+    crown-shade-lift: 0.03;  crown-lit-lift: 0.04;
+    tone-lo: -0.05;  tone-hi: 0.55;
     floor: oklch(0.67 0.130 130);
     valley-air-amount: 0;  far-air-amount: 0;  mote-amount: 0;  mist-amount: 0;  dusk-mist-amount: 0;
   }
-  @key high 70 {
+  @key high 60 {
     sun: oklch(0.98 0.012 95);  sun-energy: 0.95;
     sky: oklch(0.90 0.035 228);  horizon: oklch(0.95 0.018 215);
     ambient: oklch(0.96 0.012 95);  ambient-energy: 0.7;
