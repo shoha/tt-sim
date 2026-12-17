@@ -42,10 +42,16 @@
      its tone and its strength by the hour (PainterScene.valley_air_color, valley_air_amount: the
      share of the air the lowest ground takes), and the far darks drawn toward the sky's hue
      (far-air-amount, 0 to 1). Off unless a mood sets them; summer sets them per key.
-     Life (PainterLife): the share of the sunlit motes that show (mote-amount, 0 to 1), the mist
+     Life (PainterLife): the share of the sunlit motes that show (mote-amount, 0 to 1), a mote's
+     size as a factor on the shader's own (mote-size: a realm's few large soft glows), the mist
      on the water before noon (mist-amount) and after it (dusk-mist-amount). */
   valley-air: oklch(0.93 0.045 90);  valley-air-amount: 0;  far-air-amount: 0;
-  mote-amount: 0;  mist-amount: 0;  dusk-mist-amount: 0;
+  mote-amount: 0;  mote-size: 1;  mist-amount: 0;  dusk-mist-amount: 0;
+  /* The motes' own color, which the key light's color multiplies: a warm gold dust. */
+  mote: #ffd699;
+  /* The fog's density and how much of the sky it covers (fog-sky, 0 to 1): below 0 the level's
+     (its preset's and weather's) stands. */
+  fog-density: -1;  fog-sky: -1;
 
   /* The tone ramp (PainterTones.ramp): a role's shade is its lightness times shade-depth with
      shade-keep of its chroma, pulled toward shade-hue by shade-pull; its lit color is lit-lift
@@ -120,8 +126,9 @@
   leaf-keep: 1;  leaf-turn: 0;  dry-shade-lift: 0;  needle-snow: 1;  dry-leaf: oklch(0.60 0.100 58);
   dry-shade-keep: 1;  dry-shade-pull: 0.3;
   /* A bush is the leaf a step deeper and quieter, on a crown's ramp, so it sits under the oaks
-     rather than glowing lime beside them (painter-trees-polish2). */
-  bush-value: 0.99;  bush-chroma: 0.95;
+     rather than glowing lime beside them (painter-trees-polish2); bush-turn turns its hue from the
+     leaf (degrees), for a realm whose crowns would swallow bushes of their own color. */
+  bush-value: 0.99;  bush-chroma: 0.95;  bush-turn: 0;
 
   /* The buildings (PainterBuildings; the spike's route A cottages, spike_built3): a cream lime
      wash, a pale warm stone, honey logs and boards, dark honey beams; the roofs are the five roof
@@ -145,6 +152,15 @@
   wall-shade-turn: -11;  wall-pull: 0.3;  stone-pull: 0.3;  wall-shade-lift: 0.13;
   roof-pull: 0.45;  roof-shade-lift: 0.03;  timber-shade-turn: -50;  timber-pull: 0.15;
   building-lit: 0.5;  roof-snow: 0;
+  /* A roof's recipe paint turns its role's hue the whole way to the paint's (paint-turn 1); a
+     realm with a narrow palette takes a share, so paints far apart in hue stay inside it. */
+  paint-turn: 1;
+
+  /* The fire (PainterFireTint): the day smoke's lit and shade sides and the flames' cream heart.
+     The roles hold the fire shaders' own tones (DAY_LIT, DAY_SHADE, TONE_CREAM, in sRGB), and a
+     share of 0 draws those constants exactly; a realm sets a share to repaint them. */
+  smoke: #eee8e2;  smoke-shade: #b1b6ce;  flame-core: #fff2c4;
+  smoke-tint: 0;  flame-core-tint: 0;
 
   /* The dry biomes' tones, derived from the role each comes from (GroundRoles.DERIVED:
      hue in degrees, a chroma factor, a lightness shift), so they follow every mood and sun: the
@@ -940,5 +956,139 @@
     roof-clay: var(--terracotta);  roof-slate: oklch(0.50 0.040 255);  roof-shingle: oklch(0.50 0.060 45);
     roof-turf: oklch(0.58 0.100 135);  roof-thatch: var(--thatch);
     ground: var(--meadow);  grass: oklch(0.64 0.150 140);
+  }
+}
+
+@mood otherworld {
+  /* The Otherworld family: open-sky realms that are not this world, each a tint. A realm holds its
+     own unchanging light (held: one keyframe at every hour, the key fixed at key-el and key-az, no
+     moon) and repaints everything under its sky: the sky and horizon, the water, the trees, the
+     grass, the roofs, walls, paths and rock. The family states only what the realms share; each
+     tint sets its whole palette and its light. */
+  :world {
+    held: 1;  key-min: 0;  moon-el: 0;  cast-shadow: 1;
+    mist-amount: 0;  dusk-mist-amount: 0;
+    /* A thin realm air. The hell and ethereal presets' fog (0.02 and 0.01) is tuned for Classic's
+       dark frame: under the painted light it laid a flat sheet of haze over the whole board. */
+    fog-density: 0.003;
+    /* The fog barely touches the sky: a fully fogged sky at the eye is one flat field of the
+       haze, and the realm's sky is its own gradient from the horizon to the zenith. */
+    fog-sky: 0.12;
+  }
+  @key high 40 {
+  }
+
+  /* Ember (the hell preset): the most saturated mood in the game, red against violet. A low,
+     raking vermilion key; crimson and vermilion lit faces over a saturated violet-black shade, an
+     ash-gold haze, a river of molten gold and fire, gold sparks in the air. Dark as a painting is
+     dark: the shade keeps its chroma and the lit steps lift enough that forms and tokens read. */
+  @tint ember {
+    :world {
+      key-el: 16;  key-az: 245;
+      sun: oklch(0.80 0.170 42);  sun-energy: 1.35;
+      sky: oklch(0.20 0.110 308);  horizon: oklch(0.52 0.200 28);
+      ambient: oklch(0.48 0.160 312);  ambient-energy: 0.62;
+      haze: oklch(0.58 0.130 58);  fog-density: 0.0012;
+      ground: oklch(0.42 0.130 32);  grass: oklch(0.42 0.150 22);  floor: oklch(0.34 0.110 20);
+      leaf: oklch(0.54 0.200 26);  needle: oklch(0.34 0.110 345);  bark: oklch(0.26 0.045 40);
+      stone: oklch(0.40 0.070 318);  path: oklch(0.64 0.110 68);  shore: oklch(0.56 0.100 55);
+      drift: oklch(0.62 0.140 55);  litter: oklch(0.36 0.090 30);  dry-leaf: oklch(0.55 0.170 40);
+      flower-gold: oklch(0.82 0.170 75);  flower-rose: oklch(0.62 0.210 20);
+      flower-violet: oklch(0.48 0.170 310);  flower-white: oklch(0.88 0.090 80);
+      flower-red: oklch(0.60 0.220 30);  flower-blue: oklch(0.50 0.170 320);
+      /* Every roof role sits inside the realm's palette with room on both sides: a roof's paint
+         turns its role's hue by the paint's own distance from the summer tone (a teal paint on
+         the turf role by about 60 degrees), and a role at the edge of the palette lands in olive.
+         The village's green paint (L0.70 C0.11 h123) turns turf about 12 degrees down and
+         lighter: turf at L0.56 h2 painted it hot pink (L0.62 C0.197 h1), at L0.44 h22 crimson. */
+      roof-clay: oklch(0.52 0.190 30);  roof-slate: oklch(0.36 0.080 302);
+      roof-shingle: oklch(0.62 0.150 58);  roof-turf: oklch(0.44 0.180 22);
+      roof-thatch: oklch(0.66 0.140 70);
+      plaster: oklch(0.72 0.090 52);  wall-stone: oklch(0.46 0.070 325);
+      wall-log: oklch(0.36 0.080 30);  wall-boards: oklch(0.40 0.080 38);  timber: oklch(0.24 0.050 42);
+      shade-hue: 302;  shade-pull: 1.0;  shade-depth: 0.52;  shade-keep: 1;
+      lit-hue: 42;  lit-pull: 0.6;  lit-lift: 0.14;
+      /* The ground's shade keeps a quarter of its own orange and takes a double pull: a violet
+         pool (hue about 312) rather than the red-brown the full keep gave. */
+      ground-shade-pull: 2.0;  ground-shade-depth: 0.62;  ground-shade-keep: 0.25;
+      ground-lit-pull: 0.5;  ground-lit-lift: 0.12;
+      grass-shade-keep: 0.3;  grass-lit-pull: 0.5;  grass-lit-lift: 0.12;
+      occ-cool: 0;  occ-soil: 0.2;
+      /* Broad ash-gold lights and violet hollows over the ember ground. */
+      gold-share: 0.24;  gold-turn: 28;  gold-chroma: 1.0;  gold-lift: 0.12;  gold-hue-min: 0;
+      moss-share: 0.22;  moss-turn: -92;  moss-chroma: 1.1;  moss-lift: -0.08;  swathe-mix: 0.85;
+      /* A crown's lit side meets its middle early under the low key, so it holds a bold
+         vermilion mass beside a crimson-violet shade. */
+      tone-lo: -0.2;  tone-hi: 0.2;
+      crown-shade-hue: 305;  crown-shade-pull: 0.8;  crown-shade-keep: 0.9;  crown-lit-pull: 0.7;
+      crown-lit-lift: 0.24;  crown-lit-chroma: 1.2;  crown-shade-lift: 0.12;  tree-cast: 0.35;
+      /* Molten: a yellow-orange core (the deep band) inside an orange-red rim (the shallows), long
+         hot and dark flow strokes; every step keeps its chroma, since a pale low-chroma core read
+         as a sand road (L0.89 C0.105 h91). */
+      water-shallow: oklch(0.62 0.220 34);  water-mid: oklch(0.74 0.200 52);
+      water-deep: oklch(0.84 0.180 72);  water-lit: oklch(0.92 0.150 88);
+      water-shade: oklch(0.54 0.210 30);  water-foam: oklch(0.93 0.120 85);
+      water-glint: oklch(0.97 0.100 95);  water-glints: 1;  water-opacity: 1;
+      water-strokes: 0.75;  water-stroke-len: 2.6;
+      valley-air: oklch(0.62 0.150 52);  valley-air-amount: 0.12;  far-air-amount: 0.6;
+      mote: oklch(0.90 0.150 80);  mote-amount: 1;
+      /* An ash-gold smoke over a warm ash shade (a dark violet plume read as one heavy blot), so a fire's plume belongs to the realm rather
+         than standing in it as the one cool gray, and a pale gold heart, so the flames stand out
+         from the red ground around them. */
+      smoke: oklch(0.80 0.090 72);  smoke-shade: oklch(0.58 0.085 35);  smoke-tint: 1;
+      flame-core: oklch(0.98 0.060 98);  flame-core-tint: 1;
+      /* A roof's paint turns its role's hue by only a share of its distance from the summer tone:
+         the village's green and teal paints, about 80 degrees apart, both stay in the realm (at the
+         full turn the teal roofs drew olive-khaki, at 0.5 olive-brown, at 0.15 a deep plum). */
+      paint-turn: 0.15;
+    }
+  }
+
+  /* Fey (the ethereal preset): the only high-key, low-contrast mood. A pale rose-gold key from
+     high up, lavender shade that is barely darker than the light, mint greens, rose-lilac crowns,
+     a mint and lavender river under a soft mist, pale glowing motes. Dreamlike, never dark. */
+  @tint fey {
+    :world {
+      key-el: 58;  key-az: 200;  cast-shadow: 0.45;
+      sun: oklch(0.95 0.055 62);  sun-energy: 0.9;
+      sky: oklch(0.84 0.075 305);  horizon: oklch(0.93 0.055 20);
+      ambient: oklch(0.84 0.090 300);  ambient-energy: 0.72;
+      /* A thinner air than the family's and a haze with its color kept: pastel, not milk. */
+      haze: oklch(0.85 0.090 318);  fog-density: 0.0015;
+      ground: oklch(0.79 0.135 165);  grass: oklch(0.77 0.145 158);  floor: oklch(0.73 0.120 175);
+      ground-value-spread: 0.05;  ground-hue-spread: 12;
+      /* Lilac crowns over coral bushes at the roofs' value, so the bushes and hedges part from
+         the crowns without weighing on the pastel key (at bush-value 0.97 and turn 45 a field
+         hedge's own deeper step read brick red). */
+      leaf: oklch(0.78 0.100 322);  needle: oklch(0.66 0.090 290);  bark: oklch(0.66 0.050 40);
+      bush-turn: 70;  bush-value: 1.1;  bush-chroma: 0.9;
+      stone: oklch(0.82 0.040 285);  path: oklch(0.87 0.065 60);  shore: oklch(0.90 0.065 50);
+      drift: oklch(0.92 0.060 330);  litter: oklch(0.80 0.070 340);  dry-leaf: oklch(0.82 0.080 30);
+      flower-gold: oklch(0.92 0.100 90);  flower-rose: oklch(0.82 0.110 355);
+      flower-violet: oklch(0.74 0.120 300);  flower-white: oklch(0.97 0.020 330);
+      flower-red: oklch(0.78 0.120 15);  flower-blue: oklch(0.80 0.090 230);
+      roof-clay: oklch(0.74 0.100 18);  roof-slate: oklch(0.66 0.080 285);
+      roof-shingle: oklch(0.72 0.080 330);  roof-turf: oklch(0.76 0.100 165);
+      roof-thatch: oklch(0.86 0.080 80);
+      plaster: oklch(0.95 0.030 340);  wall-stone: oklch(0.86 0.035 290);
+      wall-log: oklch(0.74 0.060 40);  wall-boards: oklch(0.78 0.050 50);  timber: oklch(0.60 0.060 42);
+      shade-hue: 295;  shade-pull: 0.8;  shade-depth: 0.84;  shade-keep: 1;
+      lit-hue: 55;  lit-pull: 0.3;  lit-lift: 0.06;
+      ground-shade-pull: 0.8;  ground-shade-depth: 0.86;  ground-lit-pull: 0.25;  ground-lit-lift: 0.04;
+      grass-lit-pull: 0.25;  grass-lit-lift: 0.04;
+      crown-shade-hue: 292;  crown-shade-pull: 0.6;  crown-shade-keep: 0.9;  crown-lit-pull: 0.2;
+      crown-lit-lift: 0.04;  crown-shade-lift: 0.08;  tree-cast: 0.3;
+      /* A luminous river: mint shallows into a lilac deep, mint highlight strokes and glints. */
+      water-shallow: oklch(0.91 0.120 170);  water-mid: oklch(0.86 0.100 205);
+      water-deep: oklch(0.76 0.150 305);  water-lit: oklch(0.95 0.090 168);
+      water-shade: oklch(0.72 0.120 300);  water-foam: oklch(0.99 0.020 330);
+      water-glint: oklch(0.99 0.040 90);  water-glints: 1;  water-opacity: 0.97;
+      valley-air: oklch(0.88 0.090 325);  valley-air-amount: 0.06;  far-air-amount: 0.2;
+      mist-amount: 0.3;  dusk-mist-amount: 0.3;
+      /* Few, large, soft glows rather than a dust. */
+      mote: oklch(0.98 0.090 120);  mote-amount: 0.4;  mote-size: 3.2;
+      /* A soft lilac smoke with a rose-lavender shade: a pastel plume, never a gray one. */
+      smoke: oklch(0.94 0.045 330);  smoke-shade: oklch(0.78 0.080 300);  smoke-tint: 1;
+    }
   }
 }

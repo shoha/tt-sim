@@ -204,7 +204,26 @@ func _posed(
 				var j := bones[4 * vi + k]
 				acc += (hp[j] + rw[j] * (pos[vi] - fig.shape.h[j])) * w
 		posed[vi] = acc
+	if fig.hung:
+		_push_limbs(fig, posed, arrays[Mesh.ARRAY_COLOR], hp)
 	return posed
+
+
+## The figure shader's limb push on hung cloth (DriverSliceFigure.LIMB_PUSH), as the GPU does it.
+func _push_limbs(
+	fig: DriverSliceFigure, posed: PackedVector3Array, colors: PackedColorArray, hp: PackedVector3Array
+) -> void:
+	var caps := fig.limb_capsules(hp)
+	var a: PackedVector4Array = caps[0]
+	var b: PackedVector3Array = caps[1]
+	for v in posed.size():
+		if not DriverSliceFigure.is_hung(colors, v):
+			continue
+		for i in a.size():
+			var s := Vector3(a[i].x, a[i].y, a[i].z)
+			var d := posed[v] - Geometry3D.get_closest_point_to_segment(posed[v], s, b[i])
+			if d.length() < a[i].w and d.length() > 1e-5:
+				posed[v] += d * (a[i].w / d.length() - 1.0)
 
 
 ## The three defect counts of one posed figure, and the bones they sit on (each place's vertex's

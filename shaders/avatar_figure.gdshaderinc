@@ -121,7 +121,28 @@ float bayer4(vec2 p) {
 // weights). Off (0) for every other figure, whose COLOR.g is not a rank.
 uniform float cloth_lead = 0.0;
 
+// Limb push (driver slice, DriverSliceFigure.limb_capsules): a vertex marked hung cloth (COLOR.b
+// 0: a cloak's, hung from the shoulders) is moved out of each limb's capsule, the segment
+// limb_a[i].xyz to limb_b[i].xyz of radius limb_a[i].w, in the mesh's frame (skinned: VERTEX is
+// posed here), each frame. Off for every other figure; COLOR.b is 1 for everything else.
+const int LIMBS = 10;
+uniform bool limb_push = false;
+uniform vec4 limb_a[LIMBS];
+uniform vec3 limb_b[LIMBS];
+
 void vertex() {
+	if (limb_push && COLOR.b < 0.5) {
+		for (int i = 0; i < LIMBS; i++) {
+			vec3 a = limb_a[i].xyz;
+			vec3 ab = limb_b[i] - a;
+			float t = clamp(dot(VERTEX - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
+			vec3 d = VERTEX - (a + ab * t);
+			float len = length(d);
+			if (len < limb_a[i].w && len > 1e-5) {
+				VERTEX += d * (limb_a[i].w / len - 1.0);
+			}
+		}
+	}
 	float lead = cloth_lead * floor(COLOR.g * 8.0 + 0.5);
 	if (lead > 0.0) {
 		vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

@@ -25,6 +25,19 @@ extends Node3D
 const FIGURE_SHADER := preload("res://shaders/avatar_figure_double_sided.gdshader")
 const KIT_JSON := "res://assets/avatar_kit/kit.json"
 const CLIPS := ["battlewait01", "damage01", "down01_start", "down01", "walk01"]
+## Limb push (2026-12-17): a garment hung from the shoulders (the index's `hang`: a cloak over
+## the arms) follows the upper spine, not the arms it covers, and is pushed out of a capsule round
+## each limb every frame (the figure shader's limb push), so an arm moves under it rather than
+## lifting it like a wing. A capsule runs from the limb bone's head to LIMB_PUSH's end bone; its
+## radius is the median distance of the limb's own skin from that line at rest plus LIMB_PUSH_GAP,
+## which keeps the chord between two pushed cloth vertices (the converter's 4.5 cm edges) clear
+## of the limb too. Off unless the figure wears such a garment.
+const LIMB_PUSH := [
+	["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"], ["hand_l", "middle_03_l"],
+	["upperarm_r", "lowerarm_r"], ["lowerarm_r", "hand_r"], ["hand_r", "middle_03_r"],
+	["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"],
+]
+const LIMB_PUSH_GAP := 0.025
 ## Rings kept drawn past what the rest pose measures as enclosed (_enclosed, _uncovered). A pose
 ## lifts a hem off the inner garment it covered at rest, and hidden faces there left holes to the
 ## ground (back faces are culled): one ring of garment closes them. Skin keeps two: past a hem or a
@@ -93,6 +106,9 @@ var skin_faces := PackedInt32Array()
 ## garment's own, -1 a feature), first vertex, and its every face and drawn faces, counter-clockwise
 ## in its own vertex numbering.
 var part_record: Array[Dictionary] = []
+## Whether the figure wears a hung garment, and its limbs' capsule radii (LIMB_PUSH's order).
+var hung := false
+var limb_radii := PackedFloat32Array()
 var _clips: DriverSliceClips = null
 ## The test base's surface on this shape (vertices, counter-clockwise faces): what garments bound
 ## to the base evaluate on.
@@ -141,6 +157,12 @@ func _build(slice: DriverSliceData) -> void:
 	mesh_instance.material_override = _material()
 	skeleton.add_child(mesh_instance)
 	mesh_instance.skeleton = NodePath("..")
+	if hung:
+		limb_radii = _limb_radii(parts)
+		var mat: ShaderMaterial = mesh_instance.material_override
+		mat.set_shader_parameter("limb_push", true)
+		skeleton.skeleton_updated.connect(_push_limbs)
+		_push_limbs()
 	triangles = parts.indices.size() / 3
 	var t4 := Time.get_ticks_usec()
 	_clips = DriverSliceClips.make(shape, recipe, _contact_skin())
@@ -369,6 +391,9 @@ func _add_garment(
 		int(g.get("layer", -1)),
 		_rank(g, outfit)
 	)
+	if g.get("hang", false):
+		parts.mark_last_hung()
+		hung = true
 
 
 ## A rigid piece (a helmet, a pauldron: garment_convert.py "rigid pieces"): its vertices as
@@ -752,6 +777,66 @@ func _make_skin(slice: DriverSliceData) -> Skin:
 	return skin
 
 
+## The limb capsules for bone heads `hp` (the mesh's frame): [PackedVector4Array of the start
+## and radius, PackedVector3Array of the end], LIMB_PUSH's order. QA's CPU skinning pushes with the
+## same capsules the shader gets.
+func limb_capsules(hp: PackedVector3Array) -> Array:
+	var slice := shape.data
+	var a := PackedVector4Array()
+	var b := PackedVector3Array()
+	for i in LIMB_PUSH.size():
+		var h := hp[int(slice.bone_index[LIMB_PUSH[i][0]])]
+		a.append(Vector4(h.x, h.y, h.z, limb_radii[i]))
+		b.append(hp[int(slice.bone_index[LIMB_PUSH[i][1]])])
+	return [a, b]
+
+
+## Whether mesh vertex `v` is hung cloth (pushed off the limbs: COLOR.b 0).
+static func is_hung(colors: PackedColorArray, v: int) -> bool:
+	return colors[v].b < 0.5
+
+
+func _push_limbs() -> void:
+	var hp := PackedVector3Array()
+	hp.resize(skeleton.get_bone_count())
+	for i in hp.size():
+		hp[i] = skeleton.get_bone_global_pose(i).origin
+	var caps := limb_capsules(hp)
+	var mat: ShaderMaterial = mesh_instance.material_override
+	mat.set_shader_parameter("limb_a", caps[0])
+	mat.set_shader_parameter("limb_b", caps[1])
+
+
+## Each LIMB_PUSH capsule's radius at rest: the median distance of the skin whose first weight is
+## that limb's from its line, plus LIMB_PUSH_GAP.
+func _limb_radii(parts: MeshParts) -> PackedFloat32Array:
+	var slice := shape.data
+	var skin_end := 0
+	for i in parts.record.size():
+		if int(parts.record[i].layer) == 0:
+			var last := i + 1 == parts.record.size()
+			skin_end = parts.positions.size() if last else int(parts.record[i + 1].base)
+			break
+	var out := PackedFloat32Array()
+	for limb in LIMB_PUSH:
+		var bone := int(slice.bone_index[limb[0]])
+		var a := shape.h[bone]
+		var e := shape.h[int(slice.bone_index[limb[1]])]
+		var dists := PackedFloat32Array()
+		for v in skin_end:
+			var top := 0
+			for k in 4:
+				if parts.weights[4 * v + k] > parts.weights[4 * v + top]:
+					top = k
+			if parts.bones[4 * v + top] == bone:
+				var p := parts.positions[v]
+				dists.append(p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, e)))
+		dists.sort()
+		var r := dists[dists.size() / 2] if not dists.is_empty() else 0.0
+		out.append(r + LIMB_PUSH_GAP if r > 0.0 else 0.0)
+	return out
+
+
 func _material() -> ShaderMaterial:
 	if _color_sets.is_empty():
 		var kit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KIT_JSON))
@@ -820,6 +905,13 @@ class MeshParts:
 		# Godot's front faces wind clockwise seen from outside: the driver's are counter-clockwise.
 		for k in range(0, drawn.size(), 3):
 			indices.append_array([base + drawn[k], base + drawn[k + 2], base + drawn[k + 1]])
+
+	## The last part added marked hung cloth, pushed off the limbs (COLOR.b 0, LIMB_PUSH).
+	func mark_last_hung() -> void:
+		for v in range(int(record[-1].base), colors.size()):
+			var c := colors[v]
+			c.b = 0.0
+			colors[v] = c
 
 	func commit() -> ArrayMesh:
 		var arrays := []

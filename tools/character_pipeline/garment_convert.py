@@ -208,6 +208,7 @@ class Converted:
         self.F, self.tri, self.bary, self.off, self.bi, self.bw, self.vis = F, tri, bary, off, bi, bw, vis
         self.report = report
         self.corr = corr or {}  # family name -> per-vertex offset corrective (the binding's frame)
+        self.hang = False  # hung from the shoulders: the runtime pushes it off the limbs
 
     def rest(self, base) -> np.ndarray:
         """The garment's points on the neutral base."""
@@ -830,6 +831,61 @@ def one_sheet(P: np.ndarray, Fg: np.ndarray, Vb: np.ndarray, Fb: np.ndarray) -> 
     return P[used], remap[F], thinned
 
 
+LINING_NEAR = 0.02  # meters: a piece this near another of its garment's, on the skin's side of it, is a lining
+
+
+def turn_pieces(P: np.ndarray, Fg: np.ndarray, Vb: np.ndarray, Fb: np.ndarray) -> tuple:
+    """(Fg, pieces turned): each connected piece of a garment of several wound to face away from the skin
+    on its own vote (face_out's, piece by piece): a collar or belt joined into the garment's object but
+    modeled inside out (2026-12-17: the kirtle with its belt so joined; face_out's one vote for the whole
+    garment, +0.86, left the belt facing in, -0.97). A piece that lies under another of the garment, nearer
+    the skin (most of its faces within LINING_NEAR of another piece that is farther out), is a lining and
+    keeps its winding. A garment of one piece is face_out's alone."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    root = np.arange(len(P))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    for f in Fg:
+        a = find(int(f[0]))
+        for v in f[1:]:
+            b = find(int(v))
+            if a != b:
+                root[b] = a
+    piece = np.array([find(int(f[0])) for f in Fg])
+    ids = np.unique(piece)
+    if len(ids) < 2:
+        return Fg, 0
+    body = _bvh(Vb, Fb)
+    n = np.cross(P[Fg[:, 1]] - P[Fg[:, 0]], P[Fg[:, 2]] - P[Fg[:, 0]])
+    c = P[Fg].mean(1)
+    near = [body.find_nearest(Vector(ci)) for ci in c]
+    vote = np.array([float(np.dot(ni, h[1])) for ni, h in zip(n, near)])
+    depth = np.array([h[3] for h in near])  # each face's distance from the skin
+    F = Fg.copy()
+    turned = 0
+    for p in ids:
+        sel = np.where(piece == p)[0]
+        if vote[sel].sum() >= 0:
+            continue
+        rest = np.where(piece != p)[0]
+        tree = BVHTree.FromPolygons([tuple(v) for v in P], [tuple(int(i) for i in f) for f in Fg[rest]])
+        under = 0
+        for fi in sel:
+            hit = tree.find_nearest(Vector(c[fi]), LINING_NEAR)
+            if hit[0] is not None and body.find_nearest(hit[0])[3] > depth[fi]:
+                under += 1
+        if under * 2 > len(sel):
+            continue
+        F[sel] = F[sel][:, ::-1]
+        turned += 1
+    return F, turned
+
+
 REFINE_ROUNDS = 6  # split-then-push rounds where skin shows between cloth vertices (convert.refine_chords)
 REFINE_MIN = 0.5  # no edge is split shorter than this share of the target edge: push_over clears the rest
 
@@ -940,10 +996,30 @@ def rigid_piece(P: np.ndarray, F: np.ndarray, base: BaseMesh, families: dict, bo
     return RigidPiece(np.asarray(P, np.float64), np.asarray(F, np.int64), bone, {'bone': bone, 'inside': inside})
 
 
+HANG_BONE = 'spine_03'  # a hung garment's arm weights go here (2026-12-17: the clavicles shrug it up)
+ARM_ROOTS = ('clavicle_l', 'clavicle_r')
+
+
+def _hung(W: np.ndarray, drv) -> np.ndarray:
+    """W with every weight on a bone under a clavicle (the arms, hands, fingers) moved to HANG_BONE."""
+    W = W.copy()
+    top = drv.index[HANG_BONE]
+    for i in range(len(drv.bones)):
+        k = i
+        while k >= 0 and drv.bones[k] not in ARM_ROOTS:
+            k = drv.parents[k]
+        if k >= 0:
+            W[:, top] += W[:, i]
+            W[:, i] = 0.0
+    return W
+
+
 def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, families: dict,
-                    log=print, poses: PoseBank | None = None) -> Converted:
+                    log=print, poses: PoseBank | None = None, hang: bool = False) -> Converted:
     """P, Fg: the garment's full-resolution rest mesh on the neutral base. `families`: name -> that
-    family's base vertices (BaseMesh.family), Neutral included."""
+    family's base vertices (BaseMesh.family), Neutral included. `hang`: cloth hung from the shoulders
+    (authoring's 'hang'): every arm bone's weight goes to HANG_BONE, so the cloth over an arm does not rise
+    with it (the runtime pushes it off the limbs instead: DriverSliceFigure's limb push)."""
     cmin = clearance(layer)
     Vb, Fb = base.V, base.F
     P, Fg = prepare(P, Fg, layer, base, log)
@@ -978,6 +1054,9 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
     Pn = _evaluate(Vb, Fb, bd.tri, bd.bary, off)
     W = _loosened(bd.weights(base.wi, base.ww, len(base.drv.bones)), Pn, Fg, Vb, Fb, report, base.wi, base.ww)
     W = _draped(W, Pn, Fg, base, report)
+    if hang:
+        W = _hung(W, base.drv)
+        log(f'  hung from the shoulders: arm weights moved to {HANG_BONE}')
     bi = np.argsort(-W, 1)[:, :4]
     bw = np.take_along_axis(W, bi, 1)
     vis = visibility_all(families, Fb, {
@@ -987,6 +1066,7 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
         f'conflicts {report["conflicts"]}; family correctives leave {report.get("corrected", {})}; '
         f'loose vertices {report.get("loose", 0)} of {len(P)}, draped as a skirt {report.get("drape", 0)}')
     cv = Converted(Fg, bd.tri, bd.bary, off, bi, bw / bw.sum(1, keepdims=True), vis, report, corr)
+    cv.hang = hang
     if poses is not None:
         full = (1 << VIEW_DIRS) - 1
         n_rest = int((vis == full).sum())

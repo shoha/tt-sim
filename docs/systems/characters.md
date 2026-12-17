@@ -513,8 +513,37 @@ median of its own skin plus 6 mm), took the pokes to 760 but cannot help: the cl
 arm rather than being pierced by it. On the shipped outfits they cost more than they gave (viking
 show-through 455 -> 659, habit and capelet holes 0 -> 184). A cloak over the arms needs both
 halves: the converter weighting loose cloth over a limb to the torso, and the runtime pushing it
-off the limbs each frame (capsules in the vertex shader). Until then a cape is shaped behind the
-arms, as `make_cloak.py` does.
+off the limbs each frame (capsules in the vertex shader).
+
+Both halves are built (owner, garments board cape1217b: "build it"), and no shipped garment uses
+them yet:
+
+- **Converter:** the custom property `hang` on a modeled garment (authoring.py) moves every
+  weight on a bone under a clavicle to `spine_03` (`garment_convert._hung`, after the drape) and
+  writes `"hang": true` to the garment's index entry.
+- **Figure:** a garment so marked has its vertices' COLOR.b set to 0 (`MeshParts.mark_last_hung`)
+  and turns the material's `limb_push` on. At build the figure measures a capsule per limb
+  (`LIMB_PUSH`: upper arm, forearm and hand on each side, thigh and calf): the limb bone's head to
+  its end bone, radius the median distance of the limb's own skin from that line plus
+  `LIMB_PUSH_GAP` (2.5 cm: the converter's cloth edges are 4.5 cm, and a 1.2 cm gap let an arm
+  between two pushed vertices, the owner's "arms clip through ... especially cast"). Each frame
+  (`Skeleton3D.skeleton_updated`) it sends the capsules to `limb_a`/`limb_b`.
+- **Shader:** `avatar_figure.gdshaderinc` moves each marked vertex out of each capsule in turn,
+  before the cloth lead. Off for every other figure (the avatar kit shares the include).
+- **QA:** skins hung cloth with the same push (`_push_limbs`, `DriverSliceFigure.limb_capsules`).
+- **Test:** `test_hung_garment_is_pushed_off_the_limbs_only_when_marked`.
+
+Two test capes with it (scratch, cape1217c on the board), QA summed over 7 families and 5 poses
+(poke / through / hole cm2):
+
+| Cape | Without | With | In renders |
+|---|---|---|---|
+| wide cape, shaped round the A-pose arms | 1116 / 927 / 0 | 168 / 1795 / 0 | no wings; stands out like a bell when the arms come down |
+| mantle, the same span shaped to the torso alone | | 225 / 4144 / 41 | hangs as a cloak casting and punching; the arms come through its front edges |
+
+Both are over budget in show-through (14 figure poses): an arm's thicker parts (shoulder, hand
+width) reach past a median radius, and the cloth's front edges lie across the arms' swing. Until
+one passes, a shipped cape is shaped behind the arms, as `make_cloak.py` does.
 
 **A garment as an artist leaves it (2026-12-17).** Every clean garment so far came from a script
 that follows the rules above. `garments/src/make_messy.py` makes nine copies of the kirtle, each
@@ -533,6 +562,7 @@ through / hole; the kirtle without its belt 0 / 5 / 0), and what a render of Hul
 | a patch sunk 2 cm into the skin | 0 / 5 / 0 | same | clean (push_out) |
 | Mirror, center not merged | 0 / 42 / 0 | 0 / 83 / 0 (variant remade, see below) | a tear from neck to waist, not draped; now two small holes |
 | centimeters, Y up, object scaled | 0 / 5 / 0 | same | clean |
+| belt joined in, that piece flipped | (added later) | 0 / 5 / 0 (`turn_pieces`, below) | belt drawn facing out, in the kirtle's color |
 
 QA's areas missed the worst of them: the seams' cracks and the mirror's tear are open edges, not
 pokes, show-through or enclosed holes. The intake (`authoring.load_file`) now welds vertices within
@@ -548,6 +578,15 @@ a piece is a shell when 60% of its area is. Of each such pair the face farther f
 kept; the rim and faces with no partner go. The kirtle so made went from 10044 triangles to 4791
 (the kirtle's own: 4789) in 0.3 s; no other garment, variant or shipped, is a shell. The store
 garments do not pass through it: the boots' lining is meant to be seen inside the cuff.
+
+A piece flipped on its own: `garment_convert.turn_pieces`, also for modeled garments only, gives each
+connected piece of a garment of several its own vote on which way it faces (face_out votes once for
+the whole garment). The kirtle with its belt joined into its object and the belt alone flipped voted
++0.86 as a whole, the belt -0.97; the belt is now turned out and the garment converts as the kirtle
+with its belt (QA 0 / 5 / 0, the belt seen at the waist, drawn in the kirtle's color since one object
+is one garment). A piece facing the skin that lies under another piece of the garment, nearer the
+skin (most of its faces within 2 cm of one farther out), is taken for a lining and left. No shipped
+modeled garment has more than one piece.
 
 The QA now measures cracks too (`driver_slice_qa.gd`, `crack`, cm of open edge, budget 50 per
 figure and pose), so a garment that cracks can no longer pass the build. A crack is an open edge
@@ -695,3 +734,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   variants of the kirtle: split seams and flipped faces now convert as the clean garment).
 - 2026-12-17: QA measures cracks (open edges across a gap from another open edge), budget 50 cm.
 - 2026-12-17: a modeled garment given thickness (Solidify applied) is cut to its outer sheet.
+- 2026-12-17: each piece of a modeled garment faces out on its own vote (a flipped piece joined in).
+- 2026-12-17: `hang` garments: tied to the upper spine and pushed off limb capsules each frame.

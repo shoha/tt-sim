@@ -124,7 +124,10 @@ def convert(P, F, layer, opts, base, fams, poses):
     P, F, k = garment_convert.one_sheet(P, F, base.V, base.F)
     if k:
         print(f'  thickness applied: {k} two-sheet piece(s) cut to the outer sheet, {n} -> {len(F)} triangles')
-    return garment_convert.convert_garment(P, F, layer, base, fams, poses=poses)
+    F, k = garment_convert.turn_pieces(P, F, base.V, base.F)
+    if k:
+        print(f'  {k} piece(s) modeled facing the skin turned out')
+    return garment_convert.convert_garment(P, F, layer, base, fams, poses=poses, hang=bool(opts.get('hang')))
 
 
 def write_base(put, key, cv):
@@ -171,6 +174,8 @@ def record(name, source, role, layer, key, cv, fits=None, src_stamp=None) -> dic
         g['rigid'], g['bone'] = True, cv.bone
     else:
         g['correctives'] = {f: f'{key}_bcorr_{f}' for f in cv.corr}
+        if getattr(cv, 'hang', False):
+            g['hang'] = True  # the figure pushes it off the limbs (DriverSliceFigure, limb push)
     if src_stamp is not None:
         g['source_stamp'] = src_stamp
         g['outfits_declared'] = list(fits or [])

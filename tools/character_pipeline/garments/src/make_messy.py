@@ -146,6 +146,19 @@ ob.data.update()
 ob.scale = (0.01, 0.01, 0.01)
 ob.rotation_euler = (math.radians(90), 0, 0)
 
+# 10. A separate piece flipped on its own: the belt joined into the kirtle's object, its faces wound
+# toward the body (one piece of several modeled inside out; the garment as a whole still faces out)
+ob = clone('k_piece')
+belt = bpy.data.objects['belt'].copy()
+belt.data = bpy.data.objects['belt'].data.copy()
+coll.objects.link(belt)
+edit(belt, lambda bm: bmesh.ops.reverse_faces(bm, faces=bm.faces[:]))
+bpy.ops.object.select_all(action='DESELECT')
+belt.select_set(True)
+ob.select_set(True)
+bpy.context.view_layer.objects.active = ob
+bpy.ops.object.join()
+
 for n in ('kirtle', 'belt'):
     bpy.data.objects.remove(bpy.data.objects[n])
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'messy.blend'))
