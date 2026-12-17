@@ -1598,6 +1598,22 @@ void fragment() {
 		// The same read without the brush's wobble, for an earth bank's edges (below).
 		role_flat = max(1.0 - inversesqrt(1.0 + dot(here.xy, here.xy)), here.w) + wander;
 	}
+	// Enclosed ground (under the ink, room_ink.gdshaderinc) reads its own mesh normal, not the field's.
+	// The field is a low pass of the heights: a room's floor is a pit 3 m below the rock, so beside its
+	// walls the field's normal tilts and its steep share (fld.w) is high, and a cave narrower than the
+	// field's reach reads as one steep face. On the field's read the roles would draw the scree apron
+	// (the biome's scree surface, in lobes up to 2.8 m from the face) along the floor at the walls'
+	// feet, a teal band by day in the dungeon biome. On its own normal a floor is the map's ground
+	// surface edge to edge and only a real face is rock. Enclosed ground takes no relief either (f_form
+	// stays level): the landform map sees the pit's walls, and its lit side's warm step lifted a room's
+	// slate floor to a pale yellow-grey (slab mean sRGB 165,165,145 against 149,160,156 without it).
+	bool enclosed = room_cut.z > 0.0 && !skirt && v_wy < ink_y() - INK_RIM_M;
+	if (enclosed) {
+		n = normalize(v_n);
+		slope = 1.0 - n.y;
+		role_slope = slope + wander;
+		role_flat = role_slope;
+	}
 	f_n = n;
 	// The form for light()'s aspect: the landform's gradient from the form map (one fetch, RELIEF_FINE
 	// of the fine slope and the rest the coarse); a steep face takes its own normal where the landform
@@ -1605,7 +1621,7 @@ void fragment() {
 	// map's own ground (the skirt, a GLB map) it is the normal.
 	f_form = vec3(0.0, 0.0, 1.0);
 	f_lip = 0.0;
-	if (fielded && !skirt && form_present && relief_on > 0.0) {
+	if (fielded && !skirt && !enclosed && form_present && relief_on > 0.0) {
 		vec4 fm = form_at(xz);
 		float bank = smoothstep(0.0, 0.08, length(fm.rg) - length(fm.ba));
 		vec2 gb = mix(fm.ba, fm.rg, mix(RELIEF_FINE, RELIEF_FINE_BANK, bank));
@@ -1619,7 +1635,7 @@ void fragment() {
 	// the foot by a slow noise so the apron comes down in lobes, not a ruled band. It is the rock role
 	// (its color is set below, after ground_at()).
 	float scree_k = 0.0;
-	if (fielded && slope < 0.42 && dot(fld.xy, fld.xy) > 0.0025) {
+	if (fielded && !enclosed && slope < 0.42 && dot(fld.xy, fld.xy) > 0.0025) {
 		vec2 up_dir = normalize(fld.xy);
 		float lobe = p_noise(vec3(xz.x, v_wy * 0.5, xz.y) * 0.32 + 23.0);
 		float reach = 2.8 * smoothstep(0.42, 0.78, lobe);
@@ -2113,8 +2129,8 @@ void light() {
 		float shade = mix(1.0, max(cast, turned), key_lit);
 		// The enclosed floor lies under the rock, which the sun never crosses: its floors draw lit, in
 		// their surfaces' own tones, with no cast shadow and no occlusion pool or seam (a token's sun
-		// shadow and the occlusion round it read as a blue puddle on a blue-grey ashlar, the rock's
-		// as a teal smear along the walls); a rock face keeps its form's turn.
+		// shadow and the occlusion round it read as a blue puddle on a blue-grey ashlar); a rock face
+		// keeps its form's turn.
 		float room_floor = 0.0;
 		if (room_cut.z > 0.0 && v_wy < ink_y() - INK_RIM_M) {
 			room_floor = 1.0 - smoothstep(0.2, 0.5, 1.0 - normalize(f_n).y);
