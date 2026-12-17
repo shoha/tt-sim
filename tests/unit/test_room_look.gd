@@ -13,10 +13,11 @@ func _plan() -> RoomPlan:
 	return p
 
 
-func test_the_cut_stands_at_the_ceiling_unless_lowered() -> void:
+func test_the_cut_stands_at_the_stub() -> void:
 	var p := _plan()
-	assert_eq(RoomLook.cut_of(p.floor_span()), Vector4(5.0, 5.0, 1.0, 0.0))
-	assert_eq(RoomLook.cut_of(p.floor_span(), 3.4), Vector4(5.0, 3.4, 1.0, 0.0))
+	var stub := Vector4(5.0, 2.0 + RoomLook.STUB_M, 1.0, 0.0)
+	assert_eq(RoomLook.cut_of(p.floor_span()), stub)
+	assert_eq(RoomLook.cut_of(p.floor_span(), 1.4), Vector4(5.0, 3.4, 1.0, 0.0))
 	assert_eq(RoomLook.cut_of(p.floor_span(), 9.0), Vector4(5.0, 5.0, 1.0, 0.0), "never above")
 
 

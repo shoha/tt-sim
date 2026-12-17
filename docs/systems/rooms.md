@@ -104,15 +104,39 @@ plan edit changes the record alone.
 ## The look (`RoomView`, `RoomLook`)
 
 The owner's bar: a drawn dungeon reads as a drawn dungeon map. The rock's top is a flat ink cap
-with a black edge line; rooms are lined with built walls; the cut stands at the ceiling (3 m), where
-built walls become stubs with their courses and rock becomes the flat ink cap; light flows radially
-from a source and stops at walls and rock.
+with a black edge line; rooms are lined with built walls; at the table the walls on the far side of
+each floor stand whole and frame it, and whatever stands between the camera and a floor (the walls
+toward the camera, and the rock) is cut down to a stub, so the floors, the doorways and the tokens
+read from every view; light flows radially from a source and stops at walls and rock.
+
+Current path: one stub height, `RoomLook.STUB_M` = 1.0 m (two courses and a cap; 0.6 m read as a
+kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. No switch.
 
 - **The cut.** `room_cut` (a vec4 shader global registered in `project.godot`: x the rock's top, y
   the cut, z on) is set by `RoomView` from `RoomPlan.floor_span()` (`RoomLook.cut_of`): the cut
-  stands at the ceiling unless a lower one is asked for (`RoomView.set_cut`, used by probes; the
-  tool that moves it is a later card). Nothing but the ground and the walls reads it yet: tokens,
-  props, fire and pins above the cut are a later card.
+  stands `STUB_M` over the floor's base, so the rock's ink cap is flat at the stub everywhere (the
+  rock in front of a near wall would hide the floor as the wall does, and the cap is flat unlit
+  ink, so its height shows only at its edge). Nothing but the ground and the walls reads it:
+  tokens, props, fire and pins are not cut.
+- **The cutaway** (`RoomCutaway`, followed by `RoomView`). Each side (polyline segment) of a wall
+  run is near or far for the current view: near, and built as the stub, when floor (a raster of
+  the plan's outlines at 0.25 m) lies behind it along the view's ground direction within the
+  length the whole wall would hide (its height over the tangent of the view's elevation: 7.6 m for
+  a 3 m wall at the home pitch of 21.6 degrees), or when it is seen edge-on (within about 11.5
+  degrees of the view's line: whole, it would stand as a fin across the view and rise for a moment
+  as the view turned past). Every other side stands whole. So a room's walls toward the camera, a
+  wall between two rooms and a corridor wall with a room behind it are stubs; the far walls stand
+  whole; straight down every side stands whole and the plan view is the drawn map. Consecutive
+  sides in one state are drawn as one piece, so a far corner is one mesh. `RoomView` reads the
+  camera every frame and asks again when the view moved; a side that changes eases over 0.3 s
+  (`RoomView.EASE_S`, on the view's own clock, a frame counting at most 1/30 s): its piece draws
+  the whole mesh sunk into the floor by the share of the drop still to go (the wall shader's
+  instance uniform `sink`, which also reads the coursing at the sunk height so the rows meet the
+  stub's), then is redrawn with its settled mesh. A dense dungeon has fewer whole walls at the
+  shallow home pitch: a room whose far side has corridors or rooms within 7.6 m behind it shows
+  stubs there too. What still hides a token: a whole far wall hides one standing behind it (the
+  token's outline shows through); a stub hides the lowest 1.7 m of floor behind it at the home
+  pitch, so a small token (Eevee) close behind a stub shows only above it.
 - **The ink** (`room_ink.gdshaderinc`, in `painter_ground_body`). The vertex stage flattens
   ground above the cut onto it; the fragment draws ground at or above min(top, cut) as unlit ink,
   with a black line within 0.3 m of where the derive's height drops more than 0.45 m, and beyond it
@@ -148,21 +172,22 @@ from a source and stops at walls and rock.
   wide.
 - **The walls.** Each wall run of `RoomPlan.derive()` is evaluated through procgen's
   `recipes/room_wall_masonry.json` or `room_wall_plaster.json` with its height and openings as
-  interface values, one mesh per run (`room_wall.gdshader`: unshaded, the generator's vertex
+  interface values, one mesh per drawn piece (`room_wall.gdshader`: unshaded, the generator's vertex
   values, large 1.0 to 1.5 x 0.5 m coursing with joints a clear step darker). Under the pools a
   wall keeps three values apart from the floor's shade: its faces the palette's shade lifted a
-  step and kept violet-indigo (about #3D3469 in shade), its tops (the caps at the cut) a pale lilac
+  step, kept violet-indigo and greyed to about three quarters of its saturation at the same value
+  (about #46406A in shade), its tops (the caps) a pale lilac
   band with no pool light, so from above every wall is a drawn line between the ink and the floor;
   a face takes each source as a soft dome (the field read 0.4 m in front of its foot, softened
   0.7 m either way along the wall, then taken radially: strength 1 - |(1 - field, 0.35 h)| at h
   meters up, so a torch 0.8 m from a wall lights it 1.3 m up and its core 0.5 m up). The masonry,
   the plaster panels, the timbers and the footing all draw through this one shader and its dome. A
-  wall under a lower cut
-  is rebuilt at min(height, cut - base), clamped 0.5 to 4 m: the generator's own stub with its cap,
-  never a sliced mesh. A run is broken where the rock under its line was carved below half the
+  cut side is built at min(height, `STUB_M`), clamped 0.5 to 4 m: the generator's own stub with
+  its cap and its doorways cut full height, never a sliced mesh. A run is broken where the rock under its line was carved below half the
   ceiling (`RoomLook.break_run`), so a cave carved through a corridor's side opens it. Meshes are
   cached by `RoomLook.cache_key` (the run's key from its points, openings, style and height, and
-  the height built at). The walls have no collision.
+  the height built at); a piece is cut from its run with the openings whose middle falls in it. The
+  walls have no collision.
 - **Following.** `RoomView` rebuilds when `doc.rooms` is another plan object than the one it built
   (every plan edit, undo, redo, a peer's live op and a load put a new one), and when the terrain
   session settles with the floor's rock rasters changed (a cave carved or filled back).
@@ -170,12 +195,17 @@ from a source and stops at walls and rock.
   (`RoomLook.wall_occluders`) and the outline of the standing rock at half the ceiling
   (`RoomLook.rock_outline`, marching squares at 0.25 m), as two-point segments.
   `LightPoolOccluders.of_map` adds them, and `LightPoolField.occluders_changed` asks again after a
-  rebuild.
+  rebuild. They come from the plan, not the drawn meshes, so a stub stops light as a whole wall
+  does and a view turn never changes them.
 
 Measured on the test place (three rooms, two corridors, a cave; eight runs, 3438 wall triangles;
 recorded in the suite's `docs/handoffs/2026-12-16-moods/r3a/R3A.md`): a rebuild from cold about
 65 to 130 ms (walls 16 to 66 ms, the rock outline about 40 ms, the derive 11 to 18 ms); a cut change
-rebuilding every run about 80 ms; a rebuild with every run cached about 50 ms.
+rebuilding every run about 80 ms; a rebuild with every run cached about 50 ms. A view turn
+(`RoomView.look_from`, the test dungeon of the suite's `docs/handoffs/2026-12-16-moods/c1/C1.md`:
+three room groups, two corridors, 16 drawn pieces; 2 degree steps over a full turn, GPU shared,
+indicative): median 0.6 ms a step, 90th percentile 0.9 to 1.7 ms, worst 9 to 15 ms on the first lap
+where a step builds a new piece's mesh, 5.5 ms once every piece is cached.
 
 ## The tool (`RoomsTool`, `RoomBrush`, `RoomGesture`, `RoomToolPane`)
 
@@ -249,6 +279,48 @@ when the floor or its rock appears or goes; `RoomEditor.regrow_area`). The rows 
 hidden: the document saves none on rock, a room drawn later grows its own, and a room deleted takes
 its plants with it.
 
+**Place on an enclosed map** (`PlaceBrush`, `PlaceTool.lead_biome`, `AuthoringPanel.offer_place`).
+The Place pane shows only the enclosed places' groups (biomes tagged `enclosed`: dungeon, crypt,
+cave); the map's own place (the one whose floor is the map's base surface) leads, open, with its
+first piece picked, so the first click on a floor sets one; the others sit under "Other places". A
+one-line note over them says what a click does ("Click a room's floor to place a piece."; the core
+library's dungeon offers rock, stones and stone; the crypt stone and stones; the cave
+boulder, rock, stones, stone, branches and log). Picking a tile opens its group, and "Other places"
+when the group sits under it, so the picked tile is always on show.
+
+The pointer's point is the hand's aim through the near wall (`LightFloor.aim`, the owner's rule
+for the Light tool, which Place shares: the point stays under the hand and shows through as an
+outline). It reads the board as drawn cut away:
+
+- Over a floor, a near stub or the ink cap, the stub and the cap are glass: the point is the floor
+  straight under the hand (the ray carried on to the floor's height). Where that floor is hidden
+  behind the stub, the ring (and the footprint ring of a piece being set or hovered there) draws as
+  a dashed outline over it (`LightFloor.is_seen_over_cut`). The point never jumps through the room
+  to its far side or into another room.
+- Over a whole far wall's face (the sides `RoomCutaway` stands whole for the ray's view, asked
+  again when the view moves), the point is the floor at that wall's foot in the hand's column, so
+  the ring holds still while the hand climbs the wall.
+- A point that lands in rock comes in to the nearest floor within 1 m (`LightFloor.AIM_REACH_M`);
+  every point holds 0.45 m in from a wall (`LightFloor.clear_of_walls`), so a piece never stands in
+  a wall. Farther out the cursor is the suite's refusal look, the ring in chalk (`CHALK_SOFT`) at
+  the hand on the ink cap; a press places nothing, and the hint row's Click and Drag chips stay in
+  place, faded off (`InputHints.OFF_ALPHA`), so the row keeps its width. The dashed ring behind a
+  stub keeps the glow and ink underlay whole; only its line is dashed.
+
+Measured on the seed room at the home view (1280x720, zoom 13.85): the ring is under the hand (0 px)
+on the floor, over the near stubs and over the near corner; on the far west wall's face it is
+43 px below the hand 0.7 m up and 104 px 2 m up, and 85 px at the far corner 1.5 m up (the wall's
+own height on screen: the nearest floor the eye can see is its foot).
+
+On a floor the hint row reads "Click Place <piece>, Drag Turn it", over a placed piece "Shift +
+Scroll Resize, Del Remove". The hand takes a placed piece only on its body, within half its pick
+extent (`PlaceBrush.ON_PIECE_SHARE`); beside it a click places, so pieces heap against a large one
+(on an open map a piece's whole pick extent takes it). `AuthoringEditor.place_prop` refuses a point
+where rock stands, whatever calls it. A piece's height is the floor's (`base_y`); it is lit by the
+pool field as any prop is. Turn (drag while placing), resize and remove work as on an open map; a
+placed piece is not moved (neither on an open map). Placed pieces have no outline through a stub
+(tokens do): a piece close behind a near stub shows only above it.
+
 **The held drag** (`RoomEditor.begin_held`, `hold`, `release_held`, `cancel_held`). Each pointer step
 whose snapped point moved puts the gesture's plan in the document and the room cut's splice into the
 terrain session, inside one open terrain gesture and outside the history, so the walls, the ink's
@@ -285,7 +357,7 @@ play ask the same field. An open map offers everything.
 | Water (River, Pond, Crossing), Fire | hidden | no rail item; H and F do nothing; not in the keys line or F1 |
 | Build: Buildings, Villages | hidden | Build shows Walls and Rooms; U steps between those two |
 | Biome, Sculpt | greyed | a soft hollow disc in its place, no key chip; hover, click or B / T shows its one-line reason (an info toast for click and key); F1 lists the name with the reason, its key chip hollow (`KeyChipOff`) |
-| Place, Paint, Build (Walls, Rooms), Light | offered | as on an open map; Build's rail tip and F1 row say "Walls and rooms." (`MapOffer.ENCLOSED_SUMMARIES`) |
+| Place, Paint, Build (Walls, Rooms), Light | offered | as on an open map; Build's rail tip and F1 row say "Walls and rooms.", Place's "Set stones and rubble on a room's floor." (`MapOffer.ENCLOSED_SUMMARIES`) |
 | Play: Sky, Weather, the time pebble | hidden | the top-right row has Color, Water, Film and World |
 | Saved weather | calm | `GameMap.apply_weather_overrides` draws no rain, snow, fog or wind on an enclosed look, whatever the level saved |
 

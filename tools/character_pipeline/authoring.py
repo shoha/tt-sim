@@ -32,8 +32,9 @@ section edits these):
   skin under it is most weighted to is used (the head, for a helmet). Cloth is never rigid: a sphere
   converted as cloth, through the face and below the jaw, had vertices shoot 4 to 10 cm out of shape
   (garment_convert, "rigid pieces");
-- custom property 'hang' (optional, default off): cloth hung from the shoulders over the arms (a cloak):
-  it follows the upper spine, not the arms it covers, and the figure pushes it off the arms and legs
+- custom property 'hang' (optional, default 0, off; True reads as 1): cloth hung from the shoulders over
+  the arms (a cloak): that share of its weight on the arms (shoulder joint down) moves to the upper
+  spine, so it follows the body rather than the arms it covers, and the figure pushes it off the arms and legs
   each frame (garment_convert.convert_garment `hang`; the figure shader's limb push). Without it, cloth
   over an arm is weighted to that arm and rises with it like a wing (2026-12-17). Model such a garment
   for the arms it covers: shaped round the template's A-pose arms it stands out like a bell when they
@@ -236,7 +237,7 @@ def garment_files(folder: str = GARMENTS) -> list:
 def load_garments(folder: str = GARMENTS) -> list:
     """(name, color, layer, points, faces, outfits, file, opts) for each garment in the folder's .blend files,
     points in the kit frame, modifiers and transforms applied, triangulated; opts {'rigid': bool, 'bone':
-    the carrying bone a rigid piece names, else None, 'hang': bool}."""
+    the carrying bone a rigid piece names, else None, 'hang': the share of arm weight moved, 0 off}."""
     return [g for path in garment_files(folder) for g in load_file(path)]
 
 
@@ -288,7 +289,7 @@ def load_file(path: str) -> list:
                 remap[used] = np.arange(len(used))
                 outfits = [f'{n}:{like}' if like else n for n, like in parse_outfits(ob.get('outfits', ''))]
                 opts = {'rigid': rigid, 'bone': str(ob['bone']) if rigid and str(ob.get('bone', '')) else None,
-                        'hang': bool(ob.get('hang', False)) and not rigid}
+                        'hang': 0.0 if rigid else float(ob.get('hang', 0.0))}
                 color = color_of(ob, f"{os.path.basename(path)}: garment '{ob.name}': ")
                 out.append((ob.name, color, int(ob['layer']), to_kit(V[used]), remap[F],
                             outfits, os.path.basename(path), opts))

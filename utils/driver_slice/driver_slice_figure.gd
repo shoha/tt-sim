@@ -38,6 +38,8 @@ const LIMB_PUSH := [
 	["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"],
 ]
 const LIMB_PUSH_GAP := 0.025
+## The limb's skin distance a capsule's radius starts from: this share of the skin lies nearer.
+const LIMB_PUSH_PERCENTILE := 0.85
 ## Rings kept drawn past what the rest pose measures as enclosed (_enclosed, _uncovered). A pose
 ## lifts a hem off the inner garment it covered at rest, and hidden faces there left holes to the
 ## ground (back faces are culled): one ring of garment closes them. Skin keeps two: past a hem or a
@@ -832,7 +834,8 @@ func _limb_radii(parts: MeshParts) -> PackedFloat32Array:
 				var p := parts.positions[v]
 				dists.append(p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, e)))
 		dists.sort()
-		var r := dists[dists.size() / 2] if not dists.is_empty() else 0.0
+		var at := mini(int(dists.size() * LIMB_PUSH_PERCENTILE), dists.size() - 1)
+		var r := dists[at] if not dists.is_empty() else 0.0
 		out.append(r + LIMB_PUSH_GAP if r > 0.0 else 0.0)
 	return out
 

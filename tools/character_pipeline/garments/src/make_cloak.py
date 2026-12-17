@@ -11,6 +11,12 @@ never narrower than the row above, so the cloth follows the shoulders and then h
 shoulder blades. A row spans an angle round the back: wide at the neck (a collar clasped at the throat),
 narrowing over the shoulders to a span behind the arms, which hang outside it. Worn in the outfit 'cloak',
 the kirtle's garments and this.
+
+    blender -b --factory-startup <template .blend> --python make_cloak.py -- widecape
+
+makes VARIANTS['widecape'] instead (../widecape.blend, outfit 'widecape'): a cape over the arms, 115
+degrees either side of the back and shaped round the arms too, hung from the shoulders ('hang' 0.65: the
+figure pushes it off the limbs; docs/systems/characters.md, "A cape over the arms").
 """
 import os
 import sys
@@ -35,6 +41,17 @@ STEP = 0.03  # row spacing below
 GAP = 0.015  # clearance over the body, kirtle and belt
 FLARE = 0.06  # the hem this much wider than the hang, growing from SHOULDER down
 SMOOTH = 4  # passes round each row
+HANG = 0.0  # the garment's 'hang' (authoring.py): 0, the cape behind the arms is weighted as modeled
+
+# Each variant: its name (object, file, outfit) and the settings above it changes.
+VARIANTS = {
+    'cloak': {},
+    # over the arms (owner, garments board cape1217c, "a better look"): shaped round them, hung from the
+    # shoulders with 35% of their swing kept (cape1217d: QA within budget on every figure and pose)
+    'widecape': {'SPAN': 115.0, 'ARM_X': 1.0, 'HANG': 0.65},
+}
+NAME = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else 'cloak'
+globals().update(VARIANTS[NAME])
 
 
 def mesh_of(ob):
@@ -116,14 +133,16 @@ def cape(V, K):
 
 V, _ = mesh_of(bpy.data.objects['base'])
 P, F = cape(V, kirtle_points())
-me = bpy.data.meshes.new('cloak')
+me = bpy.data.meshes.new(NAME)
 me.from_pydata([tuple(v) for v in authoring.to_blender(P)], [], [tuple(int(i) for i in f) for f in F])
 me.update()
-ob = bpy.data.objects.new('cloak', me)
+ob = bpy.data.objects.new(NAME, me)
 bpy.data.collections['garments'].objects.link(ob)
 ob['layer'] = 5
 ob['color'] = 'second'
-ob['outfits'] = 'cloak:kirtle'  # a new outfit: the kirtle's garments and this
-print('cloak', len(me.vertices), 'verts', len(me.polygons), 'faces')
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, '..', 'cloak.blend'))
-print('cloak written')
+ob['outfits'] = f'{NAME}:kirtle'  # a new outfit: the kirtle's garments and this
+if HANG:
+    ob['hang'] = HANG
+print(NAME, len(me.vertices), 'verts', len(me.polygons), 'faces')
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, '..', f'{NAME}.blend'))
+print(NAME, 'written')
