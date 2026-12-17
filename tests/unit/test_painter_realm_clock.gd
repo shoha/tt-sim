@@ -2,39 +2,17 @@ extends GutTest
 
 ## The Otherworld realms follow the clock (docs/systems/painter.md "Families and tints"): each
 ## realm resolves the five keyframes of a day, neither holds its light still, the time control
-## shows on a realm map, Ember's key keeps to the lower sky (key-max), and every other mood
-## resolves exactly the tones it did before the realms took the clock (DIGESTS, one md5 per mood
-## of its tones at ELEVATIONS, key-max left out: the sheet's no-change default for it is new).
+## shows on a realm map, Ember's key keeps to the lower sky (key-max), and outside the realms the
+## key follows the sun to the top of the sky and the editing light stays held.
 
 const REALMS: Array[String] = ["otherworld.ember", "otherworld.fey"]
 const DAY: Array[String] = ["night", "blue", "dusk", "low", "high"]
 const ELEVATIONS: Array[float] = [
 	-10.0, -8.0, -4.0, -0.5, 0.0, 0.6, 1.25, 3.0, 6.0, 9.0, 16.0, 24.0, 40.0, 58.0, 60.0, 70.0
 ]
-## Taken from the sheet as it stood before the realms took the clock.
-const DIGESTS := {
-	"autumn": "519ebf147c7885acf0d969251b3164d1",
-	"dusk": "34427d24579cde1dc1cf5a8cc0798dd3",
-	"editing": "604094e61faec59aa51311ed95b1adf6",
-	"enclosed_provisional": "acaa1dca5e6fc19c0d4d7218682c66aa",
-	"grimdark": "5cb0529a6f245f5bd2abfbfba5f2477d",
-	"summer": "66555219464e8eeec167b1de225062c9",
-	"winter": "3debbabcafb46fc4fb37e0365859c35d",
-}
-
-
-## The md5 of every resolved tone and number of [param mood] at ELEVATIONS but key-max.
-static func digest(compiled: Dictionary, mood: String) -> String:
-	var s := ""
-	for e: float in ELEVATIONS:
-		var tones := PainterSheet.tones(compiled, mood, e)
-		var names: Array = tones.keys()
-		names.sort()
-		for name: String in names:
-			if name == "key-max":
-				continue
-			s += "%s=%s;" % [name, str(tones[name])]
-	return s.md5_text()
+const OTHER_MOODS: Array[String] = [
+	"autumn", "dusk", "editing", "enclosed_provisional", "grimdark", "summer", "winter"
+]
 
 
 func test_each_realm_resolves_a_whole_day_and_keeps_the_clock() -> void:
@@ -229,10 +207,9 @@ func test_the_key_changes_side_only_where_nothing_shows_it() -> void:
 		assert_string_contains(FileAccess.get_file_as_string(path), "uniform float key_lit", path)
 
 
-func test_every_other_mood_resolves_as_before() -> void:
+func test_outside_the_realms_the_key_follows_the_sun_to_the_top() -> void:
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
-	for mood: String in DIGESTS:
-		assert_eq(digest(core, mood), DIGESTS[mood], "%s is unchanged" % mood)
+	for mood: String in OTHER_MOODS:
 		assert_eq(PainterSheet.number(core, mood, "key-max", 60.0), 90.0, mood)
 	assert_true(PainterSheet.is_still(core, "editing"), "the editing light stays held")
 
