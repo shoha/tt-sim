@@ -404,6 +404,20 @@ sleeves are gone, along with the boot specks under the robe's hem. Nothing new a
 figures whose pokes rose before the QA change. A deeper pull did not help: 1.5 cm measured about
 the same, and 2 cm took show-through to 9031 cm2.
 
+Spending half the pull on less pushing was tried and dropped. The converter cleared the cloth
+off the skin pulled in 5 mm under its footprint, in preparation and in the family envelope and
+correctives. It was worse on every count. Pokes rose: 301 -> 1117 cm2 on the scripted base, 268
+-> 446 on fingers, 217 -> 374 on tight. Five figure poses went over budget, from none. The cloth
+was no smoother either: edges folded sharper than 45 degrees at rest rose 7-11%, and hem spikes
+moved by a few. The pushing is not what crumples the robe, so the whole pull stays as room for
+poses.
+
+The crumpling is in the source asset. Measured on Neutral at each conversion step, the store
+monk robe has 103 m of edges folded past 45 degrees and 19 hem spikes as sourced. Simplifying
+takes it to 76 m and the whole preparation to 69 m, with 22 spikes. On the other bodies, the
+family correctives add about a fifth back. The viking tunic goes the same way, 19.5 m sourced to
+13.9 m prepared. A smoother robe is an asset change, not a converter one.
+
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
 as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)
