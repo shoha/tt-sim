@@ -10,7 +10,8 @@ extends Node3D
 ## Motes. Billboards (one MultiMesh, painter_mote.gdshader, MOTE_DENSITY per square meter) a little
 ## above the ground over the map, soft discs of mixed size; every one is lit by the
 ## sun alone (the light() pass takes the shadowed attenuation), so it shows only where it catches
-## the sun, fades in the shade and takes the hour's sun color. Each drifts down the wind (the
+## the sun, fades in the shade and takes the hour's sun color times the sheet's `mote` role (a warm
+## gold dust by day, a realm's sparks or glow). Each drifts down the wind (the
 ## global wind_dir: its sway scale and the player's motion scale set how far) over a life of
 ## several seconds, fading in and out, and a slow large noise gathers the shown ones into patches,
 ## so the air never holds an even field. The sheet's mote-amount is the share of them that show.
@@ -164,6 +165,9 @@ func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> vo
 	visible = mote_amount > 0.0 or mist_amount > 0.0
 	if sheet.has(mood):
 		_mist_material.set_shader_parameter(&"mist_color", mist_color(sheet, mood, elevation))
+		_mote_material.set_shader_parameter(
+			&"tint", PainterSheet.tone(sheet, mood, "mote", elevation)
+		)
 	_mist_material.set_shader_parameter(&"amount", mist_amount * MIST_OPACITY)
 	if _mist != null:
 		_mist.visible = mist_amount > 0.0

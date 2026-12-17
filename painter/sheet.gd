@@ -31,6 +31,18 @@ extends RefCounted
 ## key-el and key-az (is_still()). `cast-shadow` is the share of the level's shadow darkness the key
 ## casts, so a mood can light the board with no cast shadows at all.
 ##
+## Families and tints. A mood may be a FAMILY of tinted members:
+##   mood  := "@mood" name "{" world? key* tint* "}"
+##   tint  := "@tint" name "{" world? ( "@key" keyname "{" decl* "}" )* "}"
+## The family states what its members share (its `:world`, its keyframes); each tint is one member,
+## the mood `<family>.<tint>` (TINT_MARK), and overrides numbers and roles over the whole family:
+## the tint's `:world` declarations win over the family's `:world` AND its keyframes, and a tint's
+## `@key high { ... }` (no elevation: the family's keyframe sets it) wins over that keyframe. A
+## family with tints is not itself a mood: only its members are, so every reader (RenderStyle, the
+## scene host, the painters) takes the member's id as it takes any mood's. The lint reads each
+## member as a whole mood, and also reports a tint not in MOODS, a tint key the family lacks and a
+## tint declaration that names no role, number or `--` token.
+##
 ## Defaults. A keyframe must set every COLOR_ROLES and NUMBER_PROPS entry. The DEFAULT_ROLES and
 ## DEFAULT_NUMBERS (the ground's and the plants' extra tones, the tone ramp, the thinning) may
 ## instead come from a declaration of the same name, without `--`, in the mood's `:world` block,
@@ -38,10 +50,21 @@ extends RefCounted
 
 ## The moods a sheet must define (RenderStyle maps the environment presets onto them).
 ## `enclosed_provisional` is a stand-in enclosed mood for tests and captures, mapped from no preset.
-## `editing` is the held, shadowless daylight of the bright_editor preset.
+## `editing` is the held, shadowless daylight of the bright_editor preset. The Otherworld family's
+## two tints are the realms of the hell and ethereal presets: Ember and Fey.
 const MOODS: Array[String] = [
-	"summer", "dusk", "grimdark", "winter", "autumn", "enclosed_provisional", "editing"
+	"summer",
+	"dusk",
+	"grimdark",
+	"winter",
+	"autumn",
+	"enclosed_provisional",
+	"editing",
+	"otherworld.ember",
+	"otherworld.fey",
 ]
+## The mark between a family's name and its tint's in a member mood's id (`otherworld.ember`).
+const TINT_MARK := "."
 ## Keyframe names, lowest sun first. `blue` (the blue hour at the horizon) and `dusk` (the last of
 ## the sun, held from the low key) are optional: a mood without them blends low into night.
 const KEYS: Array[String] = ["night", "blue", "dusk", "low", "high"]
@@ -80,8 +103,11 @@ const NUMBER_PROPS: Array[String] = ["sun-energy", "ambient-energy"]
 ## lighter and the darker stroke, the white water, the sun's glint and the ice), and the valley
 ## air's (PainterScene.valley_air_color: the air that settles in the map's hollows, by the hour),
 ## and the light pools' room palette (pool-shade, pool-mid, pool-lit, pool-core: what every
-## surface under an enclosed mood's pools is repainted in, LightPoolField.palette_of).
+## surface under an enclosed mood's pools is repainted in, LightPoolField.palette_of), and the
+## motes' own color, which the key light's color multiplies (PainterLife: a gold dust, sparks, a
+## fey glow).
 const DEFAULT_ROLES: Array[String] = [
+	"mote",
 	"valley-air",
 	"needle",
 	"plaster",
@@ -184,7 +210,8 @@ const DEFAULT_ROLES: Array[String] = [
 ## The painted key light (PainterScene.key_rotation; 0 leaves the level's sun as it is): the
 ## lowest elevation in degrees the key stands at while the sun is up (key-min), and the moon's
 ## elevation in degrees, the key turned to the far side of the sky while the sun is under the
-## horizon (moon-el). The valley air's strength (valley-air-amount: how much of the air the lowest
+## horizon (moon-el). The fog's density (fog-density: below 0 the level's own stands; PainterScene).
+## The valley air's strength (valley-air-amount: how much of the air the lowest
 ## ground takes, 0 for none; PainterScene.valley_air_amount) and the far darks' (far-air-amount:
 ## how far the far ground's darks are drawn toward the sky's hue, 0 to 1; far_air_amount). The
 ## life in the air (PainterLife.life_amounts): the share of the sunlit motes that show
@@ -194,6 +221,7 @@ const DEFAULT_ROLES: Array[String] = [
 ## shadow around its feet is (pool-token-contact, 0 for none) and its shadow cast away from the
 ## source that lights its feet most (pool-token-cast, 0 for none); PoolTokenShadows.
 const DEFAULT_NUMBERS: Array[String] = [
+	"fog-density",
 	"valley-air-amount",
 	"far-air-amount",
 	"mote-amount",
@@ -464,7 +492,13 @@ static func parse(text: String) -> Dictionary:
 			(out["tokens"] as Dictionary).merge(_decls(block["body"]), true)
 		elif head.begins_with("@mood "):
 			var mood_name := head.substr(6).strip_edges()
-			out["moods"][mood_name] = _parse_mood(block["body"], out["errors"], mood_name)
+			var mood := _parse_mood(block["body"], out["errors"], mood_name)
+			var tints: Dictionary = mood["tints"]
+			if tints.is_empty():
+				out["moods"][mood_name] = mood
+			for tint_name: String in tints:
+				var member := mood_name + TINT_MARK + tint_name
+				out["moods"][member] = _tinted(mood, tints[tint_name], member, out["errors"])
 		else:
 			(out["errors"] as Array).append("unknown block: %s" % head)
 	return out
@@ -476,7 +510,8 @@ static func lint(parsed: Dictionary) -> PackedStringArray:
 	var moods: Dictionary = parsed.get("moods", {})
 	for mood_name: String in moods:
 		if not MOODS.has(mood_name):
-			errors.append("unknown mood: %s" % mood_name)
+			var kind := "tint" if mood_name.contains(TINT_MARK) else "mood"
+			errors.append("unknown %s: %s" % [kind, mood_name])
 	for mood_name: String in MOODS:
 		if not moods.has(mood_name):
 			errors.append("missing mood: %s" % mood_name)
@@ -677,19 +712,73 @@ static func _span(frames: Array, elevation: float) -> Array:
 	return [last, last, 0.0]
 
 
+## {"tokens", "keys", "tints": {name: {"tokens", "keys": {key: props}}}} from a mood's body. A
+## tint's keys carry no elevation (`@key high`): the family's keyframe of that name sets it.
 static func _parse_mood(body: String, errors: Array, mood_name: String) -> Dictionary:
-	var mood := {"tokens": {}, "keys": {}}
+	var mood := {"tokens": {}, "keys": {}, "tints": {}}
 	for block: Dictionary in _blocks(body, errors):
 		var head: String = block["head"]
 		if head == ":world":
 			(mood["tokens"] as Dictionary).merge(_decls(block["body"]), true)
 			continue
 		var parts := head.split(" ", false)
+		if parts.size() == 2 and parts[0] == "@tint":
+			mood["tints"][parts[1]] = _parse_tint(block["body"], errors, mood_name + TINT_MARK + parts[1])
+			continue
 		if parts.size() != 3 or parts[0] != "@key" or not parts[2].is_valid_float():
 			errors.append("%s: bad block: %s" % [mood_name, head])
 			continue
 		mood["keys"][parts[1]] = {"elevation": parts[2].to_float(), "props": _decls(block["body"])}
 	return mood
+
+
+static func _parse_tint(body: String, errors: Array, member: String) -> Dictionary:
+	var tint := {"tokens": {}, "keys": {}}
+	for block: Dictionary in _blocks(body, errors):
+		var head: String = block["head"]
+		var parts := head.split(" ", false)
+		if head == ":world":
+			(tint["tokens"] as Dictionary).merge(_decls(block["body"]), true)
+		elif parts.size() == 2 and parts[0] == "@key":
+			tint["keys"][parts[1]] = _decls(block["body"])
+		else:
+			errors.append("%s: bad block: %s" % [member, head])
+	return tint
+
+
+## The member mood a `tint` makes of `family` (see the class header): the family's tokens under the
+## tint's `:world`, and each family keyframe under the tint's `:world` roles and numbers, then the
+## tint's own declarations for that keyframe. Appends to `errors` a tint key the family lacks and a
+## tint declaration that names nothing the sheet knows.
+static func _tinted(
+	family: Dictionary, tint: Dictionary, member: String, errors: Array
+) -> Dictionary:
+	var known: Array[String] = COLOR_ROLES + DEFAULT_ROLES + NUMBER_PROPS + DEFAULT_NUMBERS
+	var overrides := {}
+	var tokens: Dictionary = (family["tokens"] as Dictionary).duplicate()
+	for name: String in tint["tokens"]:
+		if name.begins_with("--"):
+			tokens[name] = tint["tokens"][name]
+			continue
+		if not known.has(name):
+			errors.append("%s: the tint sets unknown property %s" % [member, name])
+		overrides[name] = tint["tokens"][name]
+		if (DEFAULT_ROLES + DEFAULT_NUMBERS).has(name):
+			tokens[name] = tint["tokens"][name]
+	var keys := {}
+	for key_name: String in family["keys"]:
+		var props: Dictionary = (family["keys"][key_name]["props"] as Dictionary).duplicate()
+		props.merge(overrides, true)
+		var own: Dictionary = tint["keys"].get(key_name, {})
+		for name: String in own:
+			if not known.has(name):
+				errors.append("%s.%s: the tint sets unknown property %s" % [member, key_name, name])
+		props.merge(own, true)
+		keys[key_name] = {"elevation": family["keys"][key_name]["elevation"], "props": props}
+	for key_name: String in tint["keys"]:
+		if not (family["keys"] as Dictionary).has(key_name):
+			errors.append("%s: the tint sets keyframe %s the family lacks" % [member, key_name])
+	return {"tokens": tokens, "keys": keys}
 
 
 ## [{"head", "body"}] for each top-level `head { body }` in `text` (nested braces kept whole).

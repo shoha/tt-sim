@@ -14,7 +14,9 @@ extends RefCounted
 ## Ownership. Painted takes the sun's color and energy, the sky (painter_sky.gdshader), the
 ## ambient light, the tonemap (linear, exposure 1, so sheet colors reach the screen as written),
 ## glow, SSAO and color adjustments (off), the fog's color (the mood's haze; whether there is
-## fog stays the preset's and the weather's), and a softer shadow filter (shadow_blur 1.0: at the
+## fog stays the preset's and the weather's; a mood that sets fog-density 0 or more also sets how
+## dense it is, since a preset's fog tuned for Classic, such as hell's 0.02, buries a painted board
+## under its haze), and a softer shadow filter (shadow_blur 1.0: at the
 ## level sun's 2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m, as an
 ## eave probe measured). The sun's shadows on or off, softness and darkness, the time
 ## of day and the preset's fog stay the level's, and so does the sun's direction, but for the
@@ -114,6 +116,7 @@ const ENV_PROPS: Array[StringName] = [
 	&"ssao_enabled",
 	&"adjustment_enabled",
 	&"fog_light_color",
+	&"fog_density",
 ]
 ## Sun properties Painted writes (and restores). The rotation only moves where the sheet's
 ## key-min or moon-el aims the key away from the level's sun (key_rotation()), and the shadow
@@ -264,6 +267,8 @@ func _apply_env(
 	env.glow_enabled = false
 	env.ssao_enabled = false
 	env.adjustment_enabled = false
+	if float(tones["fog-density"]) >= 0.0:
+		env.fog_density = float(tones["fog-density"])
 	_apply_valley(env, sheet, mood, elevation, tones["haze"])
 
 

@@ -176,6 +176,54 @@ func test_the_lint_rejects_an_unknown_mood() -> void:
 	assert_true(Array(errors).any(func(e: String) -> bool: return e.contains("unknown mood: spring")))
 
 
+## A minimal sheet whose `otherworld` moods come from one family with two tints, `tints` the tint
+## blocks' text.
+func _family_sheet(tints: String) -> String:
+	var text := ""
+	for mood: String in PainterSheet.MOODS:
+		if not mood.begins_with("otherworld" + PainterSheet.TINT_MARK):
+			text += "@mood %s { %s }\n" % [mood, _three_keys()]
+	var family := "@mood otherworld { :world { held: 1; } @key high 40 { %s } %s }\n"
+	text += family % [_MINIMAL_KEY, tints]
+	return ":world { --meadow: oklch(0.72 0.135 131); %s }\n" % _defaults() + text
+
+
+func test_a_tint_is_a_member_mood_that_overrides_the_family() -> void:
+	var tints := (
+		"@tint ember { :world { sun: oklch(0.8 0.17 42); keep-grass: 0.1; } }"
+		+ " @tint fey { :world { --meadow: oklch(0.8 0.1 165); }"
+		+ " @key high { ambient-energy: 0.9; } }"
+	)
+	var parsed := PainterSheet.parse(_family_sheet(tints))
+	assert_eq(PainterSheet.lint(parsed), PackedStringArray(), "a family of two tints lints clean")
+	var sheet := PainterSheet.compile(parsed)
+	assert_false(sheet.has("otherworld"), "the family itself is no mood")
+	var ember := "otherworld.ember"
+	var fey := "otherworld.fey"
+	assert_true(PainterSheet.is_still(sheet, ember), "a member keeps the family's held light")
+	var sun := PainterSheet.tone_lch(sheet, ember, "sun", 40.0)
+	assert_almost_eq(sun, Vector3(0.8, 0.17, 42.0), Vector3.ONE * 1e-5, "the tint beats the key")
+	assert_almost_eq(PainterSheet.number(sheet, ember, "keep-grass", 40.0), 0.1, 1e-6)
+	assert_almost_eq(PainterSheet.tone_lch(sheet, fey, "sun", 40.0).y, 0.02, 1e-6, "family's sun")
+	assert_almost_eq(PainterSheet.tone_lch(sheet, fey, "ground", 40.0).z, 165.0, 1e-4, "own token")
+	assert_almost_eq(PainterSheet.number(sheet, fey, "ambient-energy", 40.0), 0.9, 1e-6)
+	assert_almost_eq(PainterSheet.number(sheet, ember, "ambient-energy", 40.0), 0.5, 1e-6)
+
+
+func test_the_lint_rejects_an_unknown_tint_property_or_key() -> void:
+	var tints := (
+		"@tint ember { :world { glitter: 2; } @key low { sun-energy: 1; } }"
+		+ " @tint fey { @key high { sparkle: 1; } } @tint brimstone { }"
+	)
+	var errors := Array(PainterSheet.lint(PainterSheet.parse(_family_sheet(tints))))
+	assert_has(errors, "otherworld.ember: the tint sets unknown property glitter")
+	assert_has(errors, "otherworld.ember: the tint sets keyframe low the family lacks")
+	assert_has(errors, "otherworld.fey.high: the tint sets unknown property sparkle")
+	assert_has(errors, "unknown tint: otherworld.brimstone")
+	var one := PainterSheet.lint(PainterSheet.parse(_family_sheet("@tint ember { }")))
+	assert_has(Array(one), "missing mood: otherworld.fey", "a missing tint is a missing mood")
+
+
 func test_the_lint_rejects_a_missing_keyframe() -> void:
 	var keys := "@key low 6 { %s } @key high 60 { %s }" % [_MINIMAL_KEY, _MINIMAL_KEY]
 	var errors := PainterSheet.lint(PainterSheet.parse(_sheet(keys)))

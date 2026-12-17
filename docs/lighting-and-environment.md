@@ -122,8 +122,8 @@ opens on the default (`""`, the map's own lighting; `EnvironmentPresets.sanitize
 | `tavern` | Cozy firelit inn interior |
 | `forest` | Dense forest with dappled green light |
 | `swamp` | Murky swamp — thick fog, sickly green |
-| `hell` | Infernal realm — fiery red/orange glow |
-| `ethereal` | Fey realm — soft magical glow |
+| `hell` | Infernal realm — fiery red/orange glow; painted in the Otherworld family's Ember realm (`otherworld.ember`), a held low vermilion key over violet shade |
+| `ethereal` | Fey realm — soft magical glow; painted in the Otherworld family's Fey realm (`otherworld.fey`), a held high-key pastel light |
 | `arctic` | Frozen tundra — cold blue-white |
 | `desert` | Harsh desert — bright, warm, hazy |
 | `none` | No environment effects — minimal baseline (painted as summer) |
