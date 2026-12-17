@@ -191,11 +191,10 @@ hatching draw where the map ends.
 A new map of an enclosed place (a Start-from picture tile of New map: a biome tagged `enclosed`,
 `NewMap.is_enclosed_spec`) needs no such step: `NewMap.create` makes it flat, dry and bare on the
 biome's floor surface, and `AuthoringController.start_enclosed` runs `start_floor` as it opens,
-carves one seed room (`SEED_ROOM_SIZE_M`, 6 x 5 m at the map's middle, on the place's own floor with
+carves one seed room (`SEED_ROOM_SIZE_M`, 8 x 7 m at the map's middle, on the place's own floor with
 the Rooms tool's default walls) and stands one lamp in it (`LightEditor.add_light`), then
 `_fill_enclosed` clears the history: the rock and the seed room are where the map starts, Undo has
-nothing to take back, and the room is one Delete away. `AuthoringController.SEED_ROOM` is the switch
-(off: plain rock). The map opens with the Rooms tool in hand and its pane showing
+nothing to take back, and the room is one Delete away. The map opens with the Rooms tool in hand and its pane showing
 (`AuthoringPanel.open_on_tool`, which waits for the rail's slide-in, since a rail press while the
 drawer animates is dropped), and the first-strokes card says "Drag across the rock to carve your next
 room." (`AuthoringWelcome.ENCLOSED_BODY`).
@@ -272,6 +271,30 @@ by scanline spans: testing every sample with `Geometry2D.is_point_in_polygon` ma
 
 Not built: polygon rooms, bent corridors, the floor surface picker, the cave and room carve brushes,
 door leaves, light placing, base, ceiling and cut height controls.
+
+### What an enclosed map offers (`MapOffer`)
+
+One rule, `utils/map_offer.gd`, decides what the rail, the tool keys, Build's tabs, the welcome
+card's keys line, the F1 list, play's top-right row and the weather offer on a map. It asks the
+level's look (`MapOffer.of_look(level.look)`, `RenderStyle.is_enclosed_look`): a new enclosed map
+gets the enclosed look when it is made and saves it, so a reopened map, a recovered autosave and
+play ask the same field. An open map offers everything.
+
+| On an enclosed map | Offered as | What the author sees |
+|--------------------|------------|----------------------|
+| Water (River, Pond, Crossing), Fire | hidden | no rail item; H and F do nothing; not in the keys line or F1 |
+| Build: Buildings, Villages | hidden | Build shows Walls and Rooms; U steps between those two |
+| Biome, Sculpt | greyed | a soft hollow disc in its place, no key chip; hover, click or B / T shows its one-line reason (an info toast for click and key); F1 lists the name with the reason |
+| Place, Paint, Build (Walls, Rooms), Light | offered | as on an open map |
+| Play: Sky, Weather, the time pebble | hidden | the top-right row has Color, Water, Film and World |
+| Saved weather | calm | `GameMap.apply_weather_overrides` draws no rain, snow, fog or wind on an enclosed look, whatever the level saved |
+
+The greyed entries keep their rail places: each run (land, shape, make) keeps a working tool, and
+the keys and the open map's rail stay in the same order. A map saved with water or a building
+before the rule still loads and draws them; the rule only takes the tools away.
+`AuthoringPanel.apply_offer` runs after every `ToolDescriptor.refresh`, and
+`AuthoringController._select_tool` refuses a tool the map does not offer, so a pane's own button
+or a render job cannot reach one either. Tests: `tests/unit/test_map_offer.gd`.
 
 ## Kernels (`RoomCarve`)
 

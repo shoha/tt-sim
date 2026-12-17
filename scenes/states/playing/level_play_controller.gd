@@ -308,7 +308,7 @@ func apply_visual_state(state: LevelVisualState) -> void:
 		var lofi_config := Constants.LOFI_DEFAULTS.duplicate()
 		lofi_config.merge(state.lofi.to_dict(), true)
 		game_map.apply_lofi_overrides(lofi_config)
-		game_map.apply_weather_overrides(state.weather.to_dict())
+		game_map.apply_weather_overrides(state.weather.to_dict(), active_level_data.look)
 
 
 ## Get the live WorldEnvironment node (or null if not created yet).

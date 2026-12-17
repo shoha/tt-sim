@@ -36,7 +36,10 @@ extends DrawerContainer
 ## per brush pane has the exact size and strength rows, values hidden like the Visuals
 ## drawer's. The active tool's rail item stays tinted while the drawer is closed. Sculpt and
 ## Paint are disabled, with a tooltip saying why, on a dressed Blender map
-## (set_tool_available).
+## (set_tool_available). A disabled item clicked, or its key pressed, says the same reason
+## (tool_refused). The open map's offer (MapOffer, apply_offer) hides the tools it leaves out and
+## greys the ones it shows with a reason (an enclosed map: no Water, Fire, Buildings or Villages;
+## Biome and Sculpt greyed).
 ##
 ## Water: the River and Pond tabs, then Ankle / Waist / Deep tiles with a hint line and
 ## the Width row; disabled, with a tooltip saying why, on a dressed Blender map
@@ -77,6 +80,9 @@ signal water_speed_changed(speed: float)
 signal bridge_kind_selected(kind: int)
 ## A tool's own pane was built, on its first show (or a tool_pane() request).
 signal tool_pane_built(tool_id: StringName, pane: Control)
+## A disabled rail tool was clicked or its key pressed: `reason` says why it cannot be used here
+## (its tooltip), for an author who cannot hover (touch, keyboard).
+signal tool_refused(tool_id: StringName, reason: String)
 
 ## The drawer width token (UI_TASTE S5), as the room drawer: at 320 the two-column biome
 ## tiles' longest labels (Riverside Wetland) ran within a few px of the tile edges at 720p.
@@ -176,6 +182,8 @@ var _fit_queued: bool = false
 var _leave_pending: bool = false
 ## The card a right click puts up while a brush is down (PutDownNotice).
 var _put_down: PutDownNotice
+## Why each disabled rail tool cannot be used (its tooltip), by id (set_tool_available).
+var _refusals: Dictionary = {}
 
 
 func _on_ready() -> void:
@@ -245,6 +253,7 @@ func _on_ready() -> void:
 	_hubs.title_row.show_tool(ToolRegistry.find(TOOL_BIOME))
 
 	pane_requested.connect(_on_pane_requested)
+	rail_item_refused.connect(refuse_tool)
 
 
 func _ready() -> void:
@@ -364,6 +373,10 @@ func set_tool_available(id: StringName, available: bool, why: String = "") -> vo
 	if tool.on_rail:
 		set_rail_item_enabled(id, available)
 		set_rail_item_tooltip(id, tool.rail_tip_for(available, why))
+		if available:
+			_refusals.erase(id)
+		else:
+			_refusals[id] = tool.rail_tip_for(false, why)
 		return
 	# A tab of a hub (Bridge, Wall, Structure, Village, Thin / Clear): its tab, with the reason.
 	var strip: SegmentedTabs = _hubs.tabs.get(tool.hub)
@@ -378,6 +391,33 @@ func set_tool_available(id: StringName, available: bool, why: String = "") -> vo
 ## Whether rail tool `id`'s item is enabled (set_tool_available); true for an id not on the rail.
 func is_tool_available(id: StringName) -> bool:
 	return _rail == null or not _rail.has_item(id) or _rail.is_enabled(id)
+
+
+## Whether rail tool `id`'s item shows (apply_offer); true for an id not on the rail.
+func is_tool_shown(id: StringName) -> bool:
+	return _rail == null or not _rail.has_item(id) or is_rail_item_visible(id)
+
+
+## Says why disabled rail tool `id` cannot be used (tool_refused with its tooltip): what a click
+## on its greyed item and its key do. Nothing for a tool that is enabled or hidden.
+func refuse_tool(id: StringName) -> void:
+	if _refusals.has(id) and is_tool_shown(id):
+		tool_refused.emit(id, String(_refusals[id]))
+
+
+## Shows the tools as the open map offers them (MapOffer): a tool it leaves out has no rail item
+## or tab (and is disabled, so nothing reaches it), a greyed one is disabled with its reason. Runs
+## after every ToolDescriptor.refresh, which knows only whether the map's ground can take a tool.
+func apply_offer(offer: MapOffer) -> void:
+	for tool in ToolRegistry.tools(ToolDescriptor.AUTHORING):
+		var shown := offer.shows(tool.id)
+		if tool.on_rail:
+			set_rail_item_visible(tool.id, shown)
+		elif _hubs.tabs.has(tool.hub):
+			var strip: SegmentedTabs = _hubs.tabs[tool.hub]
+			strip.set_tab_shown(_hubs.tab_id_for(tool.hub, tool.id), shown)
+		if not offer.offers(tool.id):
+			set_tool_available(tool.id, false, offer.reason(tool.id))
 
 
 ## Shows the Water tool's exact width (meters, the full channel) and flow, without signals.
@@ -630,7 +670,7 @@ func show_tool_pane(id: StringName) -> void:
 ## Picks rail tool `rail_id` as its key does: the rail item is selected (while the card is open),
 ## the pane shows, and a hub opens on its last tab, or on the next one when this tool is the one
 ## already out (the key pressed again steps through Build's Walls, Buildings, Villages). A
-## disabled rail item's key does nothing, as a press on it does.
+## disabled rail item's key picks nothing and says why, as a press on it does (refuse_tool).
 func pick_rail_tool(rail_id: StringName) -> void:
 	_hubs.pick_rail_tool(rail_id)
 

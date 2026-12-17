@@ -93,14 +93,23 @@ func set_tab_enabled(id: StringName, enabled: bool, tooltip: String = "") -> voi
 		button.tooltip_text = tooltip
 
 
-## The id of the next enabled tab after `from`, wrapping round (`from` itself when it is the only
-## one): what pressing a tool's key again goes to.
+## Shows or hides tab `id` (a tab the open map does not offer at all, MapOffer); the row closes up
+## round a hidden tab and next_enabled() skips it.
+func set_tab_shown(id: StringName, shown: bool) -> void:
+	var button: Button = _tabs.get(id)
+	if button != null:
+		button.visible = shown
+
+
+## The id of the next enabled, shown tab after `from`, wrapping round (`from` itself when it is
+## the only one): what pressing a tool's key again goes to.
 func next_enabled(from: StringName) -> StringName:
 	var ids := tab_ids()
 	var start := ids.find(from)
 	for step in range(1, ids.size() + 1):
 		var id := ids[(start + step) % ids.size()]
-		if not (_tabs[id] as Button).disabled:
+		var button := _tabs[id] as Button
+		if not button.disabled and button.visible:
 			return id
 	return from
 

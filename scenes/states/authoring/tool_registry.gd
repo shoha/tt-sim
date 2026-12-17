@@ -111,11 +111,16 @@ static func tab_for(rail_id: StringName, tool_id: StringName) -> Dictionary:
 	return {}
 
 
-## The F1 help rows of the tools in `context`, tool by tool in rail order.
-static func help_rows(context: int) -> Array:
+## The F1 help rows of the tools in `context`, tool by tool in rail order, as the open map's
+## `offer` (MapOffer; null: every tool) has them: a tool it leaves out has no rows, a greyed one
+## only its name row, which says why instead of what it does.
+static func help_rows(context: int, offer: MapOffer = null) -> Array:
 	var rows: Array = []
 	for tool in tools(context):
-		rows.append_array(tool.help_rows())
+		if offer == null or offer.offers(tool.id):
+			rows.append_array(tool.help_rows())
+		elif offer.shows(tool.id):
+			rows.append([tool.help_name(), offer.reason(tool.id).trim_suffix(".")])
 	return rows
 
 

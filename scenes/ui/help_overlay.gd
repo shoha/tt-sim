@@ -104,7 +104,12 @@ func _get_shortcut_data() -> Array:
 			"Clear, lower (Raise), cut a tier down (Tier), erase paint or water",
 		],
 	]
-	building.append_array(tool_registry.help_rows(tool_descriptor.AUTHORING))
+	# While a map is open in authoring, its tools as that map offers them (MapOffer).
+	var host: Node = null
+	if is_inside_tree():
+		host = get_tree().get_first_node_in_group(&"authoring_controller")
+	var offer: Variant = host.get("offer") if host != null else null
+	building.append_array(tool_registry.help_rows(tool_descriptor.AUTHORING, offer))
 	building.append_array(
 		[
 			[

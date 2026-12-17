@@ -78,10 +78,13 @@ func show_tool_pane(id: StringName) -> void:
 
 
 ## Picks rail tool `rail_id` as its key does (AuthoringPanel.pick_rail_tool). A disabled rail
-## item's key does what a press on it does: nothing (the open map cannot take the tool, and its
-## tooltip says why).
+## item's key does what a press on it does: it picks nothing and says why (refuse_tool, the
+## reason its tooltip gives). A tool the map leaves out (hidden) does nothing at all.
 func pick_rail_tool(rail_id: StringName) -> void:
+	if not _panel.is_tool_shown(rail_id):
+		return
 	if not _panel.is_tool_available(rail_id):
+		_panel.refuse_tool(rail_id)
 		return
 	var active := _panel.get_active_tool()
 	var again := active != &"" and ToolRegistry.hub_of(active) == rail_id
