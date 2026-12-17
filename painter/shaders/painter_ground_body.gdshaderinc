@@ -542,6 +542,13 @@ uniform vec2 tok_k = vec2(0.0);
 uniform vec4 tok_cast[32];
 uniform vec4 tok_body[32];
 uniform vec2 tok_pool = vec2(0.0);
+// Under the open sky, the strength of the soft cool mark a token's body sits on (the sheet's
+// token-seat): a shadowless mood sets it, a mood with cast shadows leaves it 0.
+uniform float tok_seat = 0.0;
+// The seat's edge on the token's collision box (the box's own units: full to x, gone at y) and the
+// ground's tone under it at full strength (a step darker, a little cooler).
+const vec2 TOK_SEAT_EDGE = vec2(0.75, 1.5);
+const vec3 TOK_SEAT_TONE = vec3(0.68, 0.72, 0.84);
 // The sun (tt-sim's foliage_sun global: the direction toward it and its weight): the seam at a foot
 // leans to the side the shadow falls (card painter-tree-ground).
 global uniform vec4 foliage_sun;
@@ -2257,7 +2264,7 @@ void light() {
 			// to nothing at its tip. How far both take the floor toward the violet follows the
 			// floor's own light (LP_TOK_DEPTH): all the way in shade, about half in a bright pool, so
 			// the pool still glows through as a dusky rose.
-			if (tok_n > 0 && (tok_pool.x > 0.0 || tok_pool.y > 0.0)) {
+			if (tok_n > 0) {
 				float contact_k = 0.0;
 				float cast_k = 0.0;
 				for (int i = 0; i < tok_n; i++) {
@@ -2311,6 +2318,24 @@ void light() {
 			col = mix(col, deeper, f_pool * shade);
 			col = mix(col, mix(soil, soil_shd, shade), f_core * mix(SEAM_LIT, 1.0, shade) * (1.0 - room_floor));
 			col *= mix(vec3(1.0), vec3(0.74, 0.84, 0.8), f_tok);
+		}
+		// A token's seat under a shadowless open sky (tok_seat): a soft ellipse on its collision
+		// box, turned with its body, taking the ground a step darker and cooler in its own hue, so
+		// a small token reads as standing on the ground with no cast shadow to tie it there.
+		if (light_pool_on <= 0.0 && tok_seat > 0.0) {
+			float seat = 0.0;
+			for (int i = 0; i < tok_n; i++) {
+				vec4 t = tok[i];
+				vec4 b = tok_body[i];
+				float r = max(t.z, 0.05);
+				float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
+				vec2 ax = b.z > 0.0 ? b.xy : vec2(1.0, 0.0);
+				vec2 half_ext = b.z > 0.0 ? b.zw : vec2(r);
+				vec2 rel = v_xz - t.xy;
+				vec2 e = vec2(dot(rel, ax), dot(rel, vec2(-ax.y, ax.x))) / half_ext;
+				seat = max(seat, (1.0 - smoothstep(TOK_SEAT_EDGE.x, TOK_SEAT_EDGE.y, length(e))) * on_foot);
+			}
+			col = mix(col, col * TOK_SEAT_TONE, clamp(seat * tok_seat, 0.0, 1.0));
 		}
 		DIFFUSE_LIGHT += col;
 	}

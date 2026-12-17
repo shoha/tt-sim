@@ -107,6 +107,7 @@ const SHADE := "occ-shade"
 const BASE := "base-dark"
 const TOKEN_CONTACT := "pool-token-contact"
 const TOKEN_CAST := "pool-token-cast"
+const TOKEN_SEAT := "token-seat"
 
 ## Whether every scatter body is a site (PainterSites.site_radius: a dab from its own foot, nothing
 ## in the field). Set by rebuild(): true on an authored terrain, false on a GLB map.
@@ -221,7 +222,9 @@ func queue() -> void:
 ## Sets the look's tones from the sheet (the mood's numbers at the sun's height).
 func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	_numbers.clear()
-	for key: String in [POOL, CORE, DARK, SOIL, COOL, SHADE, BASE, TOKEN_CONTACT, TOKEN_CAST]:
+	for key: String in [
+		POOL, CORE, DARK, SOIL, COOL, SHADE, BASE, TOKEN_CONTACT, TOKEN_CAST, TOKEN_SEAT
+	]:
 		_numbers[key] = PainterSheet.number(sheet, mood, key, elevation)
 	_apply()
 
@@ -251,6 +254,7 @@ func _apply() -> void:
 		material.set_shader_parameter(
 			&"tok_pool", Vector2(_numbers[TOKEN_CONTACT], _numbers[TOKEN_CAST])
 		)
+		material.set_shader_parameter(&"tok_seat", float(_numbers[TOKEN_SEAT]))
 	var yard := _yard_material()
 	if yard != null:
 		yard.set_shader_parameter(&"occ_k", k)

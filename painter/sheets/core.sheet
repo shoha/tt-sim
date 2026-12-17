@@ -257,11 +257,12 @@
      the surface's hue at the palette's value). */
   pool-shade: #21215c;  pool-mid: #574f9e;  pool-lit: #f7e6c2;  pool-core: #ffd27a;
   pool-own-hue: 0.35;
-  /* Under the pools a token stands on a soft dusky contact ellipse on its body and, with the cast
-     on, casts a tongue past it away from the source that lights its feet most (PoolTokenShadows):
-     how strong each is, 0 for none. The cast is off by default: the contact alone grounds both
-     sizes. */
-  pool-token-contact: 0.85;  pool-token-cast: 0.0;
+  /* Under the pools a token stands on a soft dusky contact ellipse on its body and casts a tongue
+     past it away from the source that lights its feet most (PoolTokenShadows): the strength of
+     each. Under the open sky a token's body sits on a soft cool mark of the ground's own tone
+     (token-seat, its strength): a mood with real cast shadows needs none, a shadowless one sets it
+     so a small token does not float on its pin. */
+  pool-token-contact: 0.85;  pool-token-cast: 1.0;  token-seat: 0;
 }
 
 @mood summer {
@@ -934,10 +935,12 @@
      walls fell above the lit step and a thatch's gable merged with its slope). A crown's shade
      keeps its own green hue, only darker (crown-shade-pull 0, a small lit pull): a shallow
      shade pulled toward the teal crown-shade-hue reads as a pale blue-green band. A small lit
-     lift and pull keep walls and roofs at their own color rather than lifted toward cream. */
+     lift and pull keep walls and roofs at their own color rather than lifted toward cream.
+     With no cast shadows a token's body sits on a soft cool mark of the ground's tone
+     (token-seat), which seats a small token at the home zoom. */
   :world {
     held: 1;  key-el: 60;  key-az: 215;  key-min: 0;  moon-el: 0;  cast-shadow: 0;
-    tree-cast: 0;
+    tree-cast: 0;  token-seat: 1;
     shade-pull: 0.3;  shade-depth: 0.88;  lit-pull: 0.15;  lit-lift: 0.05;
     ground-shade-pull: 0.3;  ground-shade-depth: 0.9;  ground-lit-pull: 0.2;  ground-lit-lift: 0.04;
     grass-lit-pull: 0.2;  grass-lit-lift: 0.04;

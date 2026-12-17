@@ -94,6 +94,36 @@ func test_the_editing_light_is_held_shadowless_and_open() -> void:
 	sun.free()
 
 
+func test_a_token_is_seated_under_the_editing_light_and_only_there() -> void:
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	assert_gt(PainterSheet.number(core, "editing", "token-seat", 45.0), 0.5, "a contact mark")
+	assert_eq(PainterSheet.number(core, "editing", "cast-shadow", 45.0), 0.0, "and no cast")
+	var clocked := 0
+	for mood: String in core:
+		if PainterSheet.is_still(core, mood):
+			continue
+		clocked += 1
+		for elevation: float in [-10.0, 5.0, 30.0, 60.0]:
+			assert_eq(
+				PainterSheet.number(core, mood, "token-seat", elevation),
+				0.0,
+				"%s keeps its cast shadows alone" % mood
+			)
+	assert_gt(clocked, 3, "the clocked moods were read")
+
+
+func test_under_the_pools_a_token_has_a_contact_and_a_cast_shadow() -> void:
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	var enclosed := 0
+	for mood: String in core:
+		if not PainterSheet.is_enclosed(core, mood):
+			continue
+		enclosed += 1
+		assert_gt(PainterSheet.number(core, mood, "pool-token-contact", 50.0), 0.5, mood)
+		assert_gt(PainterSheet.number(core, mood, "pool-token-cast", 50.0), 0.5, mood)
+	assert_gt(enclosed, 0, "an enclosed mood was read")
+
+
 func test_a_crowns_shade_keeps_its_green_under_the_editing_light() -> void:
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	var ramp := PainterTreeTones.bush_ramp(core, "editing", 60.0)

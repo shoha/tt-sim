@@ -230,9 +230,11 @@ const DEFAULT_ROLES: Array[String] = [
 ## (mote-amount, 0 to 1) and a mote's size as a factor on the shader's own (mote-size), the mist
 ## on the water while the sun stands east of noon (mist-amount)
 ## and after it (dusk-mist-amount). The share of a surface's own hue the light pools' shade and
-## middle steps keep (pool-own-hue, 0 to 1). Under the pools, how strong a token's soft contact
-## shadow around its feet is (pool-token-contact, 0 for none) and its shadow cast away from the
-## source that lights its feet most (pool-token-cast, 0 for none); PoolTokenShadows.
+## middle steps keep (pool-own-hue, 0 to 1). Under the pools, the strength of a token's soft
+## contact shadow around its feet (pool-token-contact) and of its shadow cast away from the source
+## that lights its feet most (pool-token-cast); PoolTokenShadows. Under the open sky, the strength
+## of the soft cool mark a token's body sits on (token-seat), which a shadowless mood sets so a
+## small token stays seated on the ground.
 const DEFAULT_NUMBERS: Array[String] = [
 	"fog-density",
 	"fog-sky",
@@ -397,6 +399,7 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"pool-own-hue",
 	"pool-token-contact",
 	"pool-token-cast",
+	"token-seat",
 ]
 ## Below this OKLCH chroma a color's hue is meaningless: a blend takes the other end's hue.
 const GRAY_CHROMA := 0.02
