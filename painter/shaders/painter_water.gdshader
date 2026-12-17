@@ -1872,21 +1872,20 @@ if (fieldv && (shade_opt & 4) != 0) {
 	ALBEDO = vec3(1.0 - emit_k);
 	EMISSION = emit_col * emit_k;
 	if (light_pool_on > 0.0) {
-		// Under the light pools (light_pool.gdshaderinc) the water keeps its own painted surface (wash,
-		// shallows, strokes, foam) and is relit by the room as a token is: its colours times the
-		// room's light at the water (lp_water_light), dim and cool in shade, warm and bright in a
-		// pool. The nearest source lays one broad soft highlight on it (lp_mirror's shape, drawn out
-		// toward the viewer and kept off the shore), strongest in the water's own light strokes. It is
-		// opaque past its first centimeters, so neither the floor's steps nor its dark bed show through.
+		// Under the light pools (light_pool.gdshaderinc, lp_water) the water keeps its own painted
+		// surface (wash, shallows, strokes, foam) at a visible value, and the room's light is added on
+		// it as a reflection: the pool's warm colour in its light strokes and broad sheen strokes, and
+		// the nearest source's streak toward the viewer, kept off the shore. It is opaque past its
+		// first centimeters, so neither the floor's steps nor its dark bed show through.
 		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
-		vec3 room = lp_water_light(lp);
-		f_lit = x * room;
-		f_shd = f_lit;
 		vec2 view_xz = normalize(-INV_VIEW_MATRIX[2].xz + vec2(1e-5));
-		vec4 mirror = lp_mirror(world_pos.xz, view_xz, TIME);
-		mirror.a *= smoothstep(LP_MIRROR_INSET.x, LP_MIRROR_INSET.y, column) * arr_a * fl_show;
-		float hl = mirror.a * mix(LP_WATER_GLOW.x, 1.0, smoothstep(0.05, 0.5, la.x * live));
-		EMISSION = EMISSION * min(room, vec3(LP_WATER_EMIT)) + mirror.rgb * hl * LP_WATER_GLOW.y;
+		float inset = smoothstep(LP_STREAK_INSET.x, LP_STREAK_INSET.y, column) * arr_a * fl_show;
+		vec3 body;
+		vec3 added;
+		lp_water(world_pos.xz, lp, x, la.x * live, view_xz, p_clock, inset, body, added);
+		f_lit = body;
+		f_shd = body;
+		EMISSION = EMISSION * mix(0.6, 1.0, lp_bands_w(lp.a, LP_WATER_SOFT).x) + added;
 		a = max(a, smoothstep(0.0, LP_WATER_OPAQUE, column) * arr_a * fl_show);
 	}
 	ROUGHNESS = 1.0;

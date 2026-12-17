@@ -393,13 +393,14 @@ broad form (up or down, and toward the source: `LP_CROWN_FORM`), so a canopy sho
 masses, a lit cap, a middle body and a shaded underside, and never a spot per leaf clump; under
 pools a crown's albedo carries only its value, since
 light() divides the room's colour by it and a leaf green with no red would read teal), water
-(not repainted: its own painted surface, wash, shallows ring, strokes and foam, relit by the room as
-a token is, its colours times the room's light at the water (`lp_water_light`: a little cool in
-shade; in a pool the pool's colour at a gain per step, the steps twice as soft as the floor's); one
-broad soft highlight of the nearest source where the pool on it is bright, drawn out up to 2 m
-toward the viewer and kept off the shore by the water's depth, strongest in the water's own light
-strokes, its edge moved by slow ripples (`lp_mirror`, a painted reflection: a torch beside a pond
-puts its true reflection off the water); opaque past its first 5 cm, so neither the floor's steps
+(not repainted, `lp_water`: its own painted surface, wash, shallows ring, strokes and foam, a little
+cool, never darker than a floor value so the deep middle never reads as a hole, and lifted in value
+only, its hue kept, in a pool. The room's light is ADDED to it as a reflection, never multiplied in,
+since blue water times an orange light is olive mud: the pool's warm gold in the water's light strokes
+and in sheen strokes drawn out toward the viewer, and the bright heart of the nearest pool drawn out
+up to 1.5 m toward the viewer as one tongue of the source's core colour, broken into soft dashes and
+moved by slow ripples, kept off the shore by the water's depth (a painted reflection: a torch beside a
+pond puts its true reflection off the water); opaque past its first 5 cm, so neither the floor's steps
 nor the dark bed show through) and TokenToon. A token on the painted ground under pools stands on a
 soft dark contact ellipse a little past its footprint, a step below the room's shade, in pools and in
 shade; in a pool it also casts a shadow that takes the floor back to the room's shade tone (the

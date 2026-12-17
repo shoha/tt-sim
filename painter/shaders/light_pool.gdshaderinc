@@ -135,30 +135,35 @@ const vec2 LP_ROCK_VALUE = vec2(0.8, 1.45);
 // A token's contact shadow on the ground (painter_ground_body, PoolTokenShadows): full inside x and
 // gone by y times the token's radius (0.7 of its bounds), and its tone against the room's shade.
 const vec3 LP_TOK_CONTACT = vec3(1.0, 1.6, 0.6);
-// Water (painter_water.gdshader, lp_water_light): the room's light on the water's own colours. In
-// shade a little cool; in a pool the pool's colour (LP_WATER_TINT of its hue) at a gain per step
-// (middle, lit, core), its steps' edges LP_WATER_SOFT times the floor's, so the water shows the pool as
-// a soft swell of light, not the floor's rings.
+// Water (painter_water.gdshader, lp_water): the water keeps its own colours and the room's light is
+// ADDED to it, as a reflection is, never multiplied in (blue water times an orange light is olive
+// mud). Its body: its own colours a little cool (LP_WATER_SHADE), never darker than LP_WATER_FLOOR
+// (linear luminance, so the deep middle never reads as a hole), lifted in value only (its hue kept)
+// up to LP_WATER_LIFT times in a pool, whose steps' edges are LP_WATER_SOFT times the floor's.
 const vec3 LP_WATER_SHADE = vec3(0.9, 0.95, 1.1);
-const vec3 LP_WATER_GAIN = vec3(2.4, 4.2, 5.5);
-const float LP_WATER_TINT = 1.0;
+const float LP_WATER_FLOOR = 0.045;
+const float LP_WATER_LIFT = 1.5;
 const float LP_WATER_SOFT = 2.0;
-// The water depth (meters) past which it is opaque, the most its foam and glints are lifted by the
-// room's light, and its highlight (lp_mirror's shape): the share it keeps outside the light strokes,
-// and its strength.
+// The pool's warm light added in the water's own highlight shapes: its light strokes and a few broad
+// soft sheen strokes drawn out toward the viewer (LP_WATER_SHEEN: across and along the view, cycles
+// per meter, and the share of the light they take), at LP_WATER_ADD of a gold between the pool's lit
+// and core colours.
+const vec3 LP_WATER_SHEEN = vec3(2.2, 0.3, 0.8);
+const float LP_WATER_ADD = 0.9;
+// The nearest source's reflection: where the pool is brightest, its light drawn out on the water
+// toward the viewer as one long tongue (the strongest of six reads up to LP_STREAK.x meters along the
+// view, the farthest at LP_STREAK.y of its strength), at LP_STREAK.z of the pool's core colour. It
+// comes in over pool strengths LP_STREAK_IN (only the bright heart of a pool reflects) and over water
+// depths (meters) LP_STREAK_INSET, so it keeps clear of the shore; LP_STREAK_RIPPLE: how far (meters)
+// its slow waves move it across the view, and their speed. LP_STREAK_DASH: its dashes' cycles per meter
+// across and along the view, and the share it keeps between them.
+const vec3 LP_STREAK = vec3(1.5, 0.6, 0.75);
+const vec2 LP_STREAK_IN = vec2(0.25, 0.95);
+const vec3 LP_STREAK_DASH = vec3(1.4, 4.5, 0.15);
+const vec2 LP_STREAK_INSET = vec2(0.08, 0.35);
+const vec2 LP_STREAK_RIPPLE = vec2(0.05, 1.2);
+// The water depth (meters) past which it is opaque.
 const float LP_WATER_OPAQUE = 0.05;
-const float LP_WATER_EMIT = 1.5;
-const vec2 LP_WATER_GLOW = vec2(0.6, 1.2);
-// The highlight's shape (lp_mirror): how far (meters) toward the viewer the
-// reflection is drawn out from where the pool is bright, the pool strengths over which it comes in,
-// its greatest strength, and the water depths (meters) over which it comes in from the shore, so the
-// bright side of the pool and the deeper water overlap in a soft oval clear of the shore.
-const float LP_MIRROR_REACH = 2.0;
-const vec2 LP_MIRROR_IN = vec2(0.3, 0.65);
-const float LP_MIRROR_K = 0.9;
-const vec2 LP_MIRROR_INSET = vec2(0.1, 0.4);
-// Its ripple: how far (meters) the slow waves move where it reads the pool, and their speed.
-const vec2 LP_MIRROR_RIPPLE = vec2(0.09, 0.6);
 
 float lp_luma(vec3 c) {
 	return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -441,47 +446,49 @@ vec3 lp_rock(vec3 wp, vec3 plane, vec3 own) {
 	return lp_room_w(lp, lp_unit(own) * LP_REF_V * v, 1.0);
 }
 
-// The room's light on water at pool `lp` (a multiplier on the water's own linear colour): a little
-// cool in shade (LP_WATER_SHADE), and in a pool the pool's colour at LP_WATER_GAIN per step, so the
-// water keeps its own shallows, depths and strokes and only takes the room's light, as a token does.
-vec3 lp_water_light(vec4 lp) {
-	vec3 b = lp_bands_w(lp.a, LP_WATER_SOFT);
-	vec3 tint = mix(vec3(1.0), lp_unit(lp_lin(lp.rgb)), LP_WATER_TINT);
-	float g = mix(mix(mix(1.0, LP_WATER_GAIN.x, b.x), LP_WATER_GAIN.y, b.y), LP_WATER_GAIN.z, b.z);
-	return mix(LP_WATER_SHADE, tint * g, b.x);
+// Smooth value noise at `q` (one unit a cell), 0 to 1.
+float lp_vnoise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	vec2 k = vec2(127.1, 311.7);
+	float a = fract(sin(dot(i, k)) * 43758.5453);
+	float b = fract(sin(dot(i + vec2(1.0, 0.0), k)) * 43758.5453);
+	float c = fract(sin(dot(i + vec2(0.0, 1.0), k)) * 43758.5453);
+	float d = fract(sin(dot(i + vec2(1.0, 1.0), k)) * 43758.5453);
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// The nearest source's highlight on still water at world `xz`, seen along the map direction `view`
-// (unit, away from the camera), at `t` seconds: rgb its colour (linear), a its strength (0 to 1). A
-// painted reflection, not an optical one (a torch beside a pond puts its true reflection off the
-// water): the water holds one broad soft shape of the light where the pool on it is bright, drawn
-// out toward the viewer (the strongest of four reads up to LP_MIRROR_REACH meters along the view,
-// each weaker), so it is an oval on the side toward the source, never a ring. Slow waves move
-// where it reads (LP_MIRROR_RIPPLE), so its edge ripples gently in play.
-vec4 lp_mirror(vec2 xz, vec2 view, float t) {
-	if (light_pool_on <= 0.0) {
-		return vec4(0.0);
-	}
+// Water at world `xz` under pool `lp` (lp_read's), its own linear colour `own` and its light strokes'
+// share `strokes`, seen along the map direction `view` (unit, away from the camera), at `t` seconds:
+// `body`, the water's colour (linear), and `add`, the light laid on it (linear). The body is
+// its own colour, cool, held above LP_WATER_FLOOR and lifted in value in a pool. On it the pool's
+// warm gold is added in the water's highlight shapes (its light strokes and sheen strokes drawn out
+// toward the viewer), and the nearest source's reflection as one tongue of the pool's bright heart
+// drawn out toward the viewer (LP_STREAK), its core colour, rippling gently.
+// `inset` (0 to 1) keeps the streak and sheen off the shore. A painted reflection: never a ring, never
+// a darkening.
+void lp_water(vec2 xz, vec4 lp, vec3 own, float strokes, vec2 view, float t, float inset, out vec3 body, out vec3 add) {
+	vec3 b = lp_bands_w(lp.a, LP_WATER_SOFT);
+	vec3 c = own * LP_WATER_SHADE;
+	c *= max(1.0, LP_WATER_FLOOR / max(lp_luma(c), 1e-4));
+	body = c * mix(1.0, LP_WATER_LIFT, b.x);
+	vec3 tint = lp.rgb / max(max(lp.r, max(lp.g, lp.b)), 1e-4);
 	vec2 across = vec2(-view.y, view.x);
-	float w = t * LP_MIRROR_RIPPLE.y;
-	vec2 q = xz + across * LP_MIRROR_RIPPLE.x * sin(dot(xz, view) * 5.0 - w * 2.0)
-		+ view * LP_MIRROR_RIPPLE.x * 0.6 * sin(dot(xz, across) * 3.0 + w * 1.3);
+	vec2 sq = vec2(dot(xz, across) * LP_WATER_SHEEN.x, dot(xz, view) * LP_WATER_SHEEN.y + t * 0.04);
+	float sheen = smoothstep(0.6, 0.82, lp_vnoise(sq + vec2(17.0, 3.0))) * LP_WATER_SHEEN.z * inset;
+	vec3 gold = lp_lin(mix(lp_lit_of(tint), lp_core_of(tint), 0.6));
+	add = gold * b.x * max(sheen, strokes) * LP_WATER_ADD;
+	float wob = LP_STREAK_RIPPLE.x * sin(dot(xz, view) * 4.0 - t * LP_STREAK_RIPPLE.y);
+	vec2 q = xz + across * wob;
 	float best = 0.0;
-	vec3 tint = vec3(0.0);
-	for (int k = 0; k < 5; k++) {
-		float f = float(k) / 4.0;
-		vec4 p = lp_fetch_smooth(q + view * LP_MIRROR_REACH * f);
-		float s = p.a * mix(1.0, 0.8, f);
-		if (s > best) {
-			best = s;
-			tint = p.rgb;
-		}
+	for (int k = 0; k < 6; k++) {
+		float f = float(k) / 5.0;
+		best = max(best, lp_fetch_smooth(q + view * LP_STREAK.x * f).a * mix(1.0, LP_STREAK.y, f));
 	}
-	if (best <= LP_MIRROR_IN.x) {
-		return vec4(0.0);
-	}
-	tint /= max(max(tint.r, max(tint.g, tint.b)), 1e-4);
-	vec3 c = mix(lp_lin(lp_lit_of(tint)), lp_lin(lp_core_of(tint)), smoothstep(0.55, 0.85, best));
-	return vec4(c, smoothstep(LP_MIRROR_IN.x, LP_MIRROR_IN.y, best) * LP_MIRROR_K);
+	// Broken into soft dashes across the view (the water's ripples catching the light), never one slab.
+	float dash = lp_vnoise(vec2(dot(xz, across) * LP_STREAK_DASH.x, dot(xz, view) * LP_STREAK_DASH.y + t * 0.3));
+	float streak = smoothstep(LP_STREAK_IN.x, LP_STREAK_IN.y, best) * inset * mix(LP_STREAK_DASH.z, 1.0, smoothstep(0.3, 0.7, dash));
+	add += lp_lin(lp_core_of(tint)) * streak * LP_STREAK.z;
 }
 #endif
