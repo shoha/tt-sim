@@ -112,7 +112,12 @@ would make an export log `Failed to instantiate an autoload` at startup (measure
 ### Launch and connection
 
 - **"Game is not running"**: call `game_launch` first.
-- **Launch timeout**: check that `godot` is on PATH, or set the `GODOT_PATH` env var.
+- **Launch timeout** (`Bridge did not connect within <n>s`): `game_launch` waits up to 45 s for
+  port 7777 and fails at once when Godot exits; the message gives the time waited. A windowed start
+  opens the port after about 5 s (measured). Check that `godot` is on PATH, or set the `GODOT_PATH`
+  env var. The bridge script (`validation_bridge.gd`) must not name game classes as types: loading
+  it compiles every named class's script graph, and `CameraController` and `DrawerContainer` held
+  the port back to about 12 s.
 - **Bridge not connecting**: port 7777 may be in use from a previous session. `game_stop`, then
   `game_launch`.
 - **MCP server fails with `CONNECTION_CLOSED` at session start**: `node` is not on the PATH Claude

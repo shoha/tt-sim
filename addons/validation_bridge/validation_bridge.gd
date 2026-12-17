@@ -6,6 +6,12 @@ extends Node
 ## Only activates when launched with: godot --path . -- --validation-bridge
 ## Not an autoload itself: autoloads/validation_bridge_loader.gd adds it on that flag, so
 ## release exports, which exclude this folder, start without it.
+##
+## The script names no game class (TokenState, CameraController, DrawerContainer) as a type:
+## loading it compiles the script graph of every class it names, and naming CameraController and
+## DrawerContainer held the loader for 5.3 s of a 12 s start (measured windowed, port open at
+## 11.8 s against 5.0 s without them). Values from the game are read untyped and drawers are
+## recognised by their script's global name.
 
 const PORT: int = 7777
 const HOST: String = "127.0.0.1"
@@ -271,7 +277,7 @@ func _get_app_state() -> String:
 func _get_tokens() -> Array:
 	var tokens := []
 	for network_id: String in GameState.get_all_token_states():
-		var ts: TokenState = GameState.get_token_state(network_id)
+		var ts = GameState.get_token_state(network_id)
 		if ts == null:
 			continue
 		(
@@ -315,7 +321,7 @@ func _find_drawers(node: Node) -> Array[Node]:
 
 
 func _find_drawers_recursive(node: Node, found: Array[Node]) -> void:
-	if node is DrawerContainer:
+	if node.get_script() != null and node.get_script().get_global_name() == &"DrawerContainer":
 		found.append(node)
 	for child in node.get_children():
 		_find_drawers_recursive(child, found)
@@ -344,9 +350,9 @@ func _get_camera_state() -> Dictionary:
 	# The active view mode, the yaw and pitch scalars and the lens (0 for an orthographic view);
 	# "zoom" is the Camera3D's size for an orthographic view and 0 under a perspective one, where
 	# the size is stale and "fov" is the zoom.
-	var controller: CameraController = game_map.call("get_camera_controller")
+	var controller = game_map.call("get_camera_controller")
 	if controller != null:
-		var mode := controller.view_mode()
+		var mode = controller.view_mode()
 		state["view_mode"] = String(mode.mode_name())
 		state["yaw"] = controller.current_yaw()
 		state["pitch"] = controller.current_pitch()

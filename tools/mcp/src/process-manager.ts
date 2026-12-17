@@ -1,6 +1,14 @@
 import { ChildProcess, spawn } from "node:child_process";
 import { BridgeClient } from "./bridge-client.js";
 
+/**
+ * How long launch() waits for the bridge to listen. A windowed start opens the port after 5.0 s
+ * (measured twice on the dev machine); the first start after an import, a busy GPU or a slow disk
+ * takes longer, and 45 s covers about nine times the measured start.
+ */
+const BRIDGE_START_TIMEOUT_MS = 45_000;
+const BRIDGE_RETRY_DELAY_MS = 500;
+
 export interface LaunchOptions {
   scene?: string;
 }
@@ -65,11 +73,10 @@ export class ProcessManager {
       this.process = null;
     });
 
-    // Retry connecting to the bridge until it's ready
-    const maxRetries = 20;
-    const retryDelayMs = 500;
-    for (let i = 0; i < maxRetries; i++) {
-      await sleep(retryDelayMs);
+    // Retry connecting to the bridge until it is listening, failing at once if Godot exits.
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < BRIDGE_START_TIMEOUT_MS) {
+      await sleep(BRIDGE_RETRY_DELAY_MS);
 
       if (!this.isRunning) {
         throw new Error(
@@ -86,9 +93,10 @@ export class ProcessManager {
     }
 
     // Timed out -- kill the process and report
+    const waitedS = ((Date.now() - startedAt) / 1000).toFixed(1);
     this.process?.kill();
     throw new Error(
-      `Bridge did not connect within ${(maxRetries * retryDelayMs) / 1000}s.\n` +
+      `Bridge did not connect within ${waitedS}s.\n` +
         `stdout:\n${this._stdout}\nstderr:\n${this._stderr}`
     );
   }
