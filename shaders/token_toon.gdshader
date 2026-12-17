@@ -78,6 +78,10 @@ const float POOL_ENERGY = 1.25;
 // The light a token's shade band takes under the pools (sRGB): the room's indigo, lighter than the
 // floor's shade so a token's dark side still reads against it.
 const vec3 POOL_SHADE = vec3(0.42, 0.42, 0.78);
+// Under the pools, how much of POOL_SHADE the shade band keeps on the albedo, and how much of the
+// room's shade colour it adds regardless of the albedo.
+const float POOL_SHADE_KEEP = 0.6;
+const float POOL_SHADE_OWN = 0.6;
 
 varying vec4 v_color;
 // The fragment's world position, for the light pools.
@@ -133,12 +137,17 @@ void light() {
 	vec3 shade_energy = light_energy;
 	if (LIGHT_IS_DIRECTIONAL && light_pool_on > 0.0) {
 		// Under the light pools (light_pool.gdshaderinc) the key gives nothing: each face is lit by
-		// the pool in front of it and turned to its source, in the pool's colour, and outside every
-		// pool the token keeps the room's indigo shade (POOL_SHADE).
-		vec4 lp = lp_read(f_lpw, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		// the pool in front of it, scaled by how it turns to its source (lp_read_turned), in the pool's
+		// colour: the side toward a torch is warm, the far side falls to the room's indigo shade
+		// (POOL_SHADE), as it does outside every pool.
+		vec4 lp = lp_read_turned(f_lpw, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		t = lp.a;
 		light_energy = lp_lin(lp.a > 0.0 ? lp.rgb : vec3(1.0)) * POOL_ENERGY;
-		shade_energy = lp_lin(POOL_SHADE);
+		shade_energy = lp_lin(POOL_SHADE) * POOL_SHADE_KEEP;
+		// The shade band also takes the room's indigo itself, past the albedo's hue, so a teal body's
+		// far side sinks to indigo instead of staying teal.
+		float shade_w = 1.0 - smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
+		SPECULAR_LIGHT += lp_lin(light_pool_shade.rgb) * POOL_SHADE_OWN * shade_w;
 	}
 	float b1 = smoothstep(band_edges.x - band_soft, band_edges.x + band_soft, t);
 	float b2 = smoothstep(band_edges.y - band_soft, band_edges.y + band_soft, t);

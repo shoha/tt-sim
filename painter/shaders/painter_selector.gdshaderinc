@@ -590,15 +590,18 @@ void light() {
 			mul = mix(mul, 1.0, frost_cover);
 		}
 		vec3 key_c = mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
-		// The light pools (light_pool.gdshaderinc): the room's palette by the value the key's steps
-		// gave (so a rock's planes and a bush's lobes keep their form). A rock's planes turn to the
-		// pool; a plant reads it where it stands.
+		// The light pools (light_pool.gdshaderinc). A rock's planes turn to the pool (lp_rock); a
+		// bush's lobes light as a crown's (lp_crown), lit toward the source and falling away from it;
+		// ground cover takes the room's palette by the value the key's steps gave.
 #ifdef SELECTOR_SOLID
-		vec4 lp = lp_read_turned(f_lpw, plane);
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_rock(f_lpw, plane, selector_pal(0.9, f_variant)) : key_c;
 #else
-		vec4 lp = lp_read(f_lpw, vec3(0.0, 1.0, 0.0));
+		if (light_pool_on > 0.0 && kind != 1 && kind != 3) {
+			DIFFUSE_LIGHT += lp_crown(f_lpw, f_n, selector_pal(0.9, f_variant)) * mul;
+		} else {
+			DIFFUSE_LIGHT += lp_paint(key_c, lp_read(f_lpw, vec3(0.0, 1.0, 0.0)), key_c);
+		}
 #endif
-		DIFFUSE_LIGHT += lp_paint(key_c, lp, key_c);
 	}
 }
 #endif

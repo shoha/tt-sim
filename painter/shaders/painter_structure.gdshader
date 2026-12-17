@@ -372,9 +372,11 @@ void light() {
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * f_soft.y;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_soft.x, tone_lo + f_soft.x, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
+		vec3 open = col;
 		col = mix(col, f_shd, cast * cast_amount);
 		// Under the pools the key's steps give the room's paint its value and the courses its steps
-		// (lp_wall).
-		DIFFUSE_LIGHT += lp_wall(col, f_course, v_wp, f_n);
+		// (lp_wall), without the key's cast shadow: the key gives no light there, and a shadow's
+		// straight edge on the face cut the pool's band in a vertical line.
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_course, v_wp, f_n) : col;
 	}
 }

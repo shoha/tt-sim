@@ -1870,7 +1870,9 @@ if (fieldv && (shade_opt & 4) != 0) {
 	f_lit = x;
 	f_shd = x * p_shade_mul;
 	ALBEDO = vec3(1.0 - emit_k);
-	EMISSION = emit_col * emit_k;
+	// Under the light pools (light_pool.gdshaderinc) the foam and the water's own glints take the
+	// room's middle at their value: in the water's palette they drew a hard teal ring at the rim.
+	EMISSION = light_pool_on > 0.0 ? lp_lin(light_pool_mid.rgb) * lp_luma(emit_col) * emit_k * 0.5 : emit_col * emit_k;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
@@ -1946,13 +1948,16 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
 		vec3 wc = mix(f_lit, f_shd, cast);
-		// Under the light pools (light_pool.gdshaderinc) water is dark glass: no steps, a soft
-		// sheen of the room's middle tinted by the pool, growing toward its source, and small sparse
-		// glints of the palette's core.
+		// Under the light pools (light_pool.gdshaderinc) water is still, deep indigo glass (the
+		// room's shade, darker, the same everywhere so nothing smears inside it): on the side toward
+		// a source a sheen steps from the room's middle to a dimmed lit step, with small sparse
+		// glints of the palette's core. The water's own colour, and its cast shadow, take no part.
 		if (light_pool_on > 0.0) {
 			vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
-			vec3 sheen = lp_lin(light_pool_mid.rgb * mix(vec3(1.0), lp.rgb, 0.6)) * 0.55;
-			wc = mix(f_shd * 0.8, sheen, smoothstep(0.1, 0.35, lp.a) * 0.7);
+			vec3 b = lp_bands_w(lp.a, 1.5);
+			wc = lp_lin(light_pool_shade.rgb) * 0.55;
+			wc = mix(wc, lp_lin(lp_mid_of(lp.rgb)) * 0.55, b.x * 0.6);
+			wc = mix(wc, lp_lin(lp_lit_of(lp.rgb)) * 0.6, b.y * 0.7);
 			wc = mix(wc, lp_lin(lp_core_of(lp.rgb)), lp_glints(world_pos.xz, lp.a, TIME));
 		}
 		DIFFUSE_LIGHT += wc;
