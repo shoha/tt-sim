@@ -24,12 +24,17 @@ uniform vec3 tone : source_color = vec3(0.55, 0.5, 0.45);
 uniform int pattern = 0;
 // The world height of the walls' foot (the floor's base).
 uniform float foot_y = 0.0;
+// Meters this wall instance is sunk (see vertex()).
+instance uniform float sink = 0.0;
 
 // A face in shade: the palette's shade (sRGB) this far toward its own grey, then scaled per channel
-// (lifted a clear value step over the floor, its hue kept violet-indigo). With a shade of #1E1C48 it
-// is about #3D3469; greyed further and warmed (#363045) the faces read a dusty mauve-grey.
+// (lifted a clear value step over the floor, its hue kept violet-indigo), then WALL_FACE_DESAT of
+// the way to its own grey at the same value (its largest channel kept), which leaves about three
+// quarters of its saturation: with a shade of #1E1C48 about #46406A rather than #3D3469, a little
+// greyer; greyed further and warmed (#363045) the faces read a dusty mauve-grey.
 const float WALL_FACE_GREY = 0.25;
 const vec3 WALL_FACE_LIFT = vec3(2.0, 1.8, 1.7);
+const float WALL_FACE_DESAT = 0.35;
 // A top in shade: the palette's shade (sRGB) this far toward a pale lilac grey (about #6A678A).
 const vec3 WALL_TOP_PALE = vec3(0.78, 0.76, 0.86);
 const float WALL_TOP_MIX = 0.45;
@@ -74,6 +79,11 @@ float course_value(vec2 uv) {
 }
 
 void vertex() {
+	// A whole wall on its way to or from the stub (RoomView) is drawn this many meters sunk into the
+	// floor; its coursing is read at the height it stands at, so the rows meet the stub's own when
+	// it lands.
+	VERTEX.y -= sink;
+	UV.y -= sink;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -106,7 +116,10 @@ void fragment() {
 		ALBEDO = key * course;
 	} else {
 		vec3 shade = light_pool_shade.rgb;
-		vec3 face_shade = lp_lin(mix(shade, vec3(lp_luma(shade)), WALL_FACE_GREY) * WALL_FACE_LIFT);
+		vec3 lifted = mix(shade, vec3(lp_luma(shade)), WALL_FACE_GREY) * WALL_FACE_LIFT;
+		vec3 greyer = mix(lifted, vec3(lp_luma(lifted)), WALL_FACE_DESAT);
+		greyer *= max(lifted.r, max(lifted.g, lifted.b)) / max(max(greyer.r, max(greyer.g, greyer.b)), 1e-4);
+		vec3 face_shade = lp_lin(greyer);
 		vec3 top_shade = lp_lin(mix(shade, WALL_TOP_PALE, WALL_TOP_MIX));
 		vec4 lp = wall_dome(wp, n, max(wp.y - foot_y, 0.0));
 		vec3 paint = lp_room_w(lp, key * LP_WALL_LIFT, LP_WALL_SOFT);

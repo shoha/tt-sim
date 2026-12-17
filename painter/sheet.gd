@@ -105,7 +105,9 @@ const NUMBER_PROPS: Array[String] = ["sun-energy", "ambient-energy"]
 ## and the light pools' room palette (pool-shade, pool-mid, pool-lit, pool-core: what every
 ## surface under an enclosed mood's pools is repainted in, LightPoolField.palette_of), and the
 ## motes' own color, which the key light's color multiplies (PainterLife: a gold dust, sparks, a
-## fey glow).
+## fey glow), and the fire's (PainterFireTint: the day smoke's lit and shade sides, smoke and
+## smoke-shade, and the flames' cream heart, flame-core; each drawn only as far as its share,
+## smoke-tint and flame-core-tint, takes it).
 const DEFAULT_ROLES: Array[String] = [
 	"mote",
 	"valley-air",
@@ -139,6 +141,9 @@ const DEFAULT_ROLES: Array[String] = [
 	"pool-mid",
 	"pool-lit",
 	"pool-core",
+	"smoke",
+	"smoke-shade",
+	"flame-core",
 ]
 ## Numbers a keyframe may leave to a `:world` default. The tone ramp (PainterTones.ramp: how a
 ## role's shade and lit colors are drawn from it, the ground's own ramp under `ground-`), the
@@ -178,7 +183,11 @@ const DEFAULT_ROLES: Array[String] = [
 ## own turn and pull share (timber-shade-turn, timber-pull: a brown turned toward the violet
 ## shade goes the short way through red to maroon); and the share of the mood's lit-lift and
 ## lit-pull every building role takes (building-lit: a pale wall under the full lift is white);
-## and how much of a roof lies under snow (roof-snow, 0 to 1, in the drift role's color).
+## and how much of a roof lies under snow (roof-snow, 0 to 1, in the drift role's color); the share
+## of a recipe paint's hue turn a roof takes (paint-turn, 0 to 1: 1 the whole turn).
+## The fire's (PainterFireTint): the share of the smoke and smoke-shade roles the day smoke takes
+## over the smoke shader's own tones (smoke-tint, 0 to 1) and the share of the flame-core role the
+## flames' heart takes over its own cream (flame-core-tint, 0 to 1).
 ## The biome tones derived from a keyframed role (GroundRoles.DERIVED): per name a target
 ## hue (degrees), a chroma factor and a lightness shift, so a dry biome's straw, an ash ground and
 ## a baked earth follow the mood and the sun the role they come from follows: dry- from `ground`,
@@ -316,6 +325,9 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"timber-pull",
 	"building-lit",
 	"roof-snow",
+	"paint-turn",
+	"smoke-tint",
+	"flame-core-tint",
 	"dry-hue",
 	"dry-chroma",
 	"dry-lift",
