@@ -12,6 +12,11 @@ extends Node3D
 ## rasters changed (a cave carved or filled back). Each rebuild re-derives the plan; a wall run's
 ## mesh is cached under RoomLook.cache_key, so an edit rebuilds only the runs it changed.
 ##
+## Held. While the Rooms tool holds a drag (hold(true), from RoomEditor.begin_held) a rebuild
+## reads the rock once and keeps it, and leaves the light's occluders as they were: the rock
+## outline is the slow part of a rebuild (about 40 ms) and the rock cannot change under a drag.
+## hold(false) rebuilds in full.
+##
 ## The ink top is the Painted ground's own (room_ink.gdshaderinc), driven by the `room_cut` global
 ## this view sets; a map without a floor sets it off and draws exactly as without rooms.
 
@@ -48,6 +53,9 @@ var occluders: Array[PackedVector2Array] = []
 var last_build: Dictionary = {}
 
 var _plan: RoomPlan = null
+var _held := false
+## The rock read once while held, or null.
+var _held_rock: RoomCarve = null
 var _rock_sig := 0
 var _recipes := {}
 var _cache := {}
@@ -91,6 +99,21 @@ func _process(_delta: float) -> void:
 		rebuild()
 
 
+## Starts or ends a held drag's rebuilds (see the header); ending one rebuilds in full.
+func hold(on: bool) -> void:
+	if on == _held:
+		return
+	_held = on
+	_held_rock = null
+	if not on:
+		rebuild()
+
+
+## True while a held drag's rebuilds run (hold).
+func is_held() -> bool:
+	return _held
+
+
 ## Lowers the cut to world height `y` (INF: the ceiling) and rebuilds the walls at it.
 func set_cut(y: float) -> void:
 	cut_y = y
@@ -116,8 +139,11 @@ func rebuild() -> Dictionary:
 		last_build = {"total": 0.0}
 		return last_build
 	var derived := _plan.derive()
-	var rock := _rock()
-	_rock_sig = _rock_signature()
+	var rock := _held_rock if _held_rock != null else _rock()
+	if _held:
+		_held_rock = rock
+	else:
+		_rock_sig = _rock_signature()
 	var t1 := Time.get_ticks_usec()
 	var plan := _plan
 	var top := plan.ceiling_m * RoomLook.CARVED_SHARE
@@ -128,7 +154,9 @@ func rebuild() -> Dictionary:
 	_floors.mesh = _floor_mesh(derived["floors"])
 	var t3 := Time.get_ticks_usec()
 	var outs := RoomLook.wall_occluders(runs)
-	if rock != null:
+	if _held:
+		outs = occluders
+	elif rock != null:
 		var holes: Array = derived["holes"]
 		var standing := func(p: Vector2) -> float:
 			for h: PackedVector2Array in holes:
@@ -169,7 +197,7 @@ func _rock_signature() -> int:
 
 
 func _on_settled() -> void:
-	if _plan != null and _rock_signature() != _rock_sig:
+	if _plan != null and not _held and _rock_signature() != _rock_sig:
 		rebuild()
 
 
