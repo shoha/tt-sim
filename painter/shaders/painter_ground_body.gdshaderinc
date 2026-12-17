@@ -1604,7 +1604,9 @@ void fragment() {
 	// field's reach reads as one steep face. On the field's read the roles would draw the scree apron
 	// (the biome's scree surface, in lobes up to 2.8 m from the face) along the floor at the walls'
 	// feet, a teal band by day in the dungeon biome. On its own normal a floor is the map's ground
-	// surface edge to edge and only a real face is rock.
+	// surface edge to edge and only a real face is rock. Enclosed ground takes no relief either (f_form
+	// stays level): the landform map sees the pit's walls, and its lit side's warm step lifted a room's
+	// slate floor to a pale yellow-grey (slab mean sRGB 165,165,145 against 149,160,156 without it).
 	bool enclosed = room_cut.z > 0.0 && !skirt && v_wy < ink_y() - INK_RIM_M;
 	if (enclosed) {
 		n = normalize(v_n);
@@ -1619,7 +1621,7 @@ void fragment() {
 	// map's own ground (the skirt, a GLB map) it is the normal.
 	f_form = vec3(0.0, 0.0, 1.0);
 	f_lip = 0.0;
-	if (fielded && !skirt && form_present && relief_on > 0.0) {
+	if (fielded && !skirt && !enclosed && form_present && relief_on > 0.0) {
 		vec4 fm = form_at(xz);
 		float bank = smoothstep(0.0, 0.08, length(fm.rg) - length(fm.ba));
 		vec2 gb = mix(fm.ba, fm.rg, mix(RELIEF_FINE, RELIEF_FINE_BANK, bank));

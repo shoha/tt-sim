@@ -121,10 +121,15 @@ from a source and stops at walls and rock.
   the shading field: the field is a low pass of the heights, so beside a room's walls it tilts and
   its steep share is high, and on its read the scree apron (the biome's `scree` surface,
   `gravel_scree`, in lobes up to 2.8 m from the face) would cover the floor along the walls' feet
-  as a teal band by day. No scree apron is drawn under the ink. By day the ashlar floor draws pale
-  blue-white stones with saturated blue ones in patches, its own pattern, up to the walls. A
-  carved cave's visible floor still draws as rock (the rock role's planes, teal by day): that is
-  open. Rock faces keep their form's turn.
+  as a teal band by day. No scree apron is drawn under the ink, and no relief (the landform map
+  sees the pit's walls, and its lit side's warm step lifted the floor to a pale yellow-grey). By
+  day the big room's floor draws large pale cream and blue stones up to the walls (slab mean sRGB
+  149, 160, 157), while the same map with no rooms draws small mid-blue ashlar stones (123, 145,
+  169): the room's floor is drawn in another pattern scale and tone pair than the open ground,
+  which is open. The visible part of a carved cave is the cave brush's sloping wall (its outer
+  40%, 0.3 m and more above the floor, steep on its own mesh normal), so it is the rock role, teal
+  by day in the dungeon biome; only a sliver of level cave floor shows from the home view. Rock
+  faces keep their form's turn.
 - **The floor under the pools.** The ground's room paint, with the floor's own hue moved 0.7 of
   the way to the room's shade hue (its value kept), so an unlit floor keeps the room's indigo.
 - **The hachures** are about sRGB (48, 45, 62) on the ink's (22, 21, 28), 42% of their spacing
