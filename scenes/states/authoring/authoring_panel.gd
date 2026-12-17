@@ -98,6 +98,14 @@ const PLACE_TILE_SIZE := Vector2(64, 56)
 const PLACE_COLUMNS := 3
 ## Species size classes the Place picker offers; ground cover is only ever painted.
 const PLACE_SIZE_CLASSES := ["large", "medium", "small"]
+## The Place pane's caption over the groups it does not lead, on an open map and an enclosed one.
+const OTHER_BIOMES := "Other biomes"
+const OTHER_PLACES := "Other places"
+## The Place pane's note on an enclosed map (offer_place); %s is the place's name.
+const PLACE_ENCLOSED_NOTE := (
+	"Click a room's floor to set the picked piece there. The library has stones and rubble"
+	+ " for a %s, no furniture yet."
+)
 ## Tile icon per palette species kind; anything else gets PLACE_DEFAULT_ICON.
 const PLACE_ICONS := {"tree": "tree", "palm": "tree", "cactus": "tree", "grass": "leaf"}
 const PLACE_DEFAULT_ICON := "grain"
@@ -153,6 +161,8 @@ var biome_field: TileField
 var sculpt_field: TileField
 ## Place tiles, one TileRow per biome group; ids are "<biome id>|<species key>".
 var place_rows: Dictionary = {}
+## The Place pane's note over its groups, shown on an enclosed map (offer_place).
+var place_note: Label
 ## Paint tiles: role -> TileField (built by ensure_paint_tiles()).
 var paint_fields: Dictionary = {}
 ## The Paint pane's swatch window, which holds paint_fields (AuthoringPanes.paint).
@@ -787,6 +797,46 @@ func select_biome(biome_id: String) -> void:
 		return
 	chosen.expanded = true
 	AuthoringPanes.lead_place(_place_others, chosen)
+
+
+## Fits the Place pane to the open map and returns the species key it picked ("" for none). On an
+## enclosed map (`enclosed`) only the groups of enclosed places (biomes tagged
+## PaletteLibrary.ENCLOSED_TAG) show, since a tree or a bush has no place on a room's floor:
+## `lead_id`'s group leads, open, with its first piece picked so the first click on a floor sets
+## one; the other enclosed places are under "Other places"; the note says what a click does and
+## that the library holds stones and rubble, no furniture. On an open map every group shows under
+## "Other biomes" and nothing is picked.
+func offer_place(lead_id: String, enclosed: bool) -> String:
+	var others := _place_others as Foldout
+	var tagged := {}
+	for entry in PaletteLibrary.biomes(palette_root):
+		if PaletteLibrary.ENCLOSED_TAG in (entry.get("tags", []) as Array):
+			tagged[String(entry["id"])] = String(entry.get("name", entry["id"]))
+	var any_other := false
+	for biome_id: String in _place_foldouts:
+		var shown := not enclosed or tagged.has(biome_id)
+		(_place_foldouts[biome_id] as Foldout).visible = shown
+		if shown and others != null and others.is_ancestor_of(_place_foldouts[biome_id]):
+			any_other = true
+	if others != null:
+		others.title = OTHER_PLACES if enclosed else OTHER_BIOMES
+		others.visible = any_other
+	var key := ""
+	if enclosed and _place_foldouts.has(lead_id):
+		var chosen: Foldout = _place_foldouts[lead_id]
+		chosen.expanded = true
+		AuthoringPanes.lead_place(_place_others, chosen)
+		var species := place_species(lead_id, palette_root)
+		if not species.is_empty():
+			key = String(species[0].get("key", ""))
+	if enclosed:
+		for biome_id: String in place_rows:
+			var picked := StringName(lead_id + "|" + key) if biome_id == lead_id and key != "" else &""
+			(place_rows[biome_id] as TileRow).select(picked)
+	if place_note != null:
+		place_note.visible = enclosed
+		place_note.text = PLACE_ENCLOSED_NOTE % String(tagged.get(lead_id, "room")).to_lower()
+	return key
 
 
 ## Tints the rail item of the active brush tool (&"" for none).

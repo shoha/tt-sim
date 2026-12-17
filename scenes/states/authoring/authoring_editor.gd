@@ -616,9 +616,14 @@ func seed_placement(value: int) -> void:
 
 
 ## Places one of the species' assets at world point `hit` on ground with world normal
-## `normal`, random yaw and scale 1. Returns the prop's handle {"asset_id", "row"}, or {}.
-## The gesture is recorded when commit_prop_edit() runs (BrushTool calls it on release).
+## `normal`, random yaw and scale 1. Returns the prop's handle {"asset_id", "row"}, or {}: also
+## where a map's rock stands (RoomGround.standing_at above RoomGround.STANDING_M), since a piece
+## stands on a floor, never on the rock's top. The gesture is recorded when commit_prop_edit()
+## runs (BrushTool calls it on release).
 func place_prop(rule: Dictionary, hit: Vector3, normal: Vector3) -> Dictionary:
+	if document != null and document.rooms != null:
+		if RoomGround.standing_at(document, to_map_xz(hit)) > RoomGround.STANDING_M:
+			return {}
 	commit_prop_edit()
 	# A prop gesture records its cell's rows: the last stroke's kept rocks must be in them.
 	heights.finish_keep(true)

@@ -419,6 +419,7 @@ func _open_async(
 			panel.select_biome(document.biome_ids[0])
 			_use_biome(document.biome_ids[0])
 		panel.begin_session()
+	_offer_place()
 	_is_open = true
 	if enclosed:
 		# The first drag over the rock draws a room: Rooms is in hand and its pane opens.
@@ -788,12 +789,27 @@ func _on_tool_selected(tool_id: StringName) -> void:
 func _on_place_selected(biome_id: String, species_key: String) -> void:
 	if editor == null:
 		return
+	_use_place_rule(biome_id, species_key)
+	_select_tool(AuthoringPanel.TOOL_PLACE)
+
+
+## Fits the Place pane to the open map (AuthoringPanel.offer_place): on an enclosed map the piece
+## it picks is the one a click places, with no tool switched.
+func _offer_place() -> void:
+	var lead := PlaceTool.lead_biome(document, panel.palette_root) if offer.enclosed else ""
+	var key := panel.offer_place(lead, offer.enclosed)
+	if key != "" and editor != null and brush != null:
+		_use_place_rule(lead, key)
+
+
+## Makes species `species_key` of palette biome `biome_id` the one a Place click sets, its assets
+## loading ahead of the first click.
+func _use_place_rule(biome_id: String, species_key: String) -> void:
 	var place := PlaceTool.of(brush)
 	place.rule = editor.species_rule(biome_id, species_key)
 	for asset_id in place.rule.get("assets", []):
 		if is_instance_valid(props):
 			props.prepare_assets([asset_id])
-	_select_tool(AuthoringPanel.TOOL_PLACE)
 
 
 ## A picked Sculpt tile becomes the Sculpt brush's operation and switches to that brush.

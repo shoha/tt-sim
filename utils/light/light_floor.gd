@@ -154,6 +154,35 @@ func nearest_floor(xz: Vector2, reach: float = SLIDE_M) -> Vector2:
 	return best
 
 
+## `xz` moved in from the outline of the room's or corridor's body that holds it to INSET_M, so
+## something set there clears the wall standing on the outline; `xz` itself where it is that far in
+## already or outside every body. Two passes, so a corner pushes it off both walls.
+func clear_of_walls(xz: Vector2) -> Vector2:
+	var i := body_at(xz)
+	if i < 0:
+		return xz
+	var body := _bodies[i]
+	var n := body.size()
+	var out := xz
+	for _pass in 2:
+		var best_d := INSET_M - 1e-4
+		var moved := out
+		for j in n:
+			var p := Geometry2D.get_closest_point_to_segment(out, body[j], body[(j + 1) % n])
+			var d := p.distance_to(out)
+			if d >= best_d:
+				continue
+			var edge := (body[(j + 1) % n] - body[j]).orthogonal().normalized()
+			if not Geometry2D.is_point_in_polygon(p + edge * 0.01, body):
+				edge = -edge
+			var q := p + edge * INSET_M
+			if Geometry2D.is_point_in_polygon(q, body):
+				moved = q
+				best_d = d
+		out = moved
+	return out
+
+
 func _slid(xz: Vector2) -> Dictionary:
 	var q := nearest_floor(xz)
 	if q == Vector2.INF:

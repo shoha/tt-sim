@@ -5,7 +5,9 @@ extends ToolDescriptor
 ## are PropRows rows in AuthoredProps). Its pane is AuthoringPanel's species tiles, one group
 ## per palette biome; a tile picked there is the rule the next click places
 ## (AuthoringController._on_place_selected). Removing and resizing the prop under the cursor
-## are in the help overlay's shared rows.
+## are in the help overlay's shared rows. On an enclosed map the pane shows only the enclosed
+## places' groups, the map's own leading with its first piece picked (AuthoringPanel.offer_place,
+## lead_biome), and a piece stands on a room's floor (PlaceBrush's header).
 
 const ID := &"place"
 ## The label of the first tab (the tool itself stays Place: rail tooltip, key P, pane title).
@@ -41,3 +43,25 @@ func _init() -> void:
 ## The tool's mode on `brush`.
 static func of(brush: BrushTool) -> PlaceBrush:
 	return brush.mode_for(ToolRegistry.find(ID)) as PlaceBrush
+
+
+## The hint row on a map with a floor: what a press does where the pointer is (PlaceBrush
+## .hint_rows). An open map keeps the base keys.
+func key_hints(brush: BrushTool) -> Array:
+	return of(brush).hint_rows()
+
+
+## The enclosed place whose pieces lead the Place pane on `doc`: the palette biome under `root`
+## tagged PaletteLibrary.ENCLOSED_TAG whose floor is the map's base surface, else the first one
+## tagged, else "".
+static func lead_biome(doc: MapDocument, root: String) -> String:
+	var first := ""
+	for entry in PaletteLibrary.biomes(root):
+		if not PaletteLibrary.ENCLOSED_TAG in (entry.get("tags", []) as Array):
+			continue
+		var id := String(entry["id"])
+		if doc != null and String(entry.get("ground_surface", "")) == doc.base_surface:
+			return id
+		if first == "":
+			first = id
+	return first
