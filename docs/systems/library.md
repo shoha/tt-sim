@@ -464,8 +464,11 @@ Facts of the S5 build (still true of the shipped folder):
   a palette biome keeps its def's tags, `PaletteLibrary.is_enclosed` reads the tag, and New map
   does not offer an enclosed biome), beside two more indoor floors to paint (`tavern_boards`, `hall_tiles`). The Painted look draws
   none of a surface's maps: `GroundRoles` gives each a role tone (`ashlar`, `slab`, `boards` are
-  path words; `dungeon` and `crypt` paint as path, `cave` as earth) and `PainterGroundPaths` a
-  pattern and a tone moved toward its `albedo_mean_linear`. Every biome-def is `surfaces: library`: `ground.surface`,
+  path words, and `cave` is a path word ahead of `floor`; the three indoor biomes paint as path)
+  and `PainterGroundPaths` a pattern (ashlar, slabs, earth, chequer for the indoor floors) and a
+  tone moved toward its `albedo_mean_linear`. The indoor floors' means are set for the Painted
+  look's tones (a blue-gray ashlar, a bone slab, an umber cave earth, honey boards, terracotta
+  tiles), not measured from their albedo maps. Every biome-def is `surfaces: library`: `ground.surface`,
   `cliff`, `scree`, `water_bed`, `shore`, accents and paths are bare names that resolve to the
   library's own surface (a core surface keeps its bare runtime name, so the compiled palette
   table is the installed one with the library's maps behind each entry). The installed biomes

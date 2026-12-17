@@ -105,9 +105,9 @@ worker thread once their data is loaded.
 
 | File | Class | Role |
 |------|-------|------|
-| `utils/terrain/ground_roles.gd` | `GroundRoles` | Pure, the terrain model's: surface id and biome id to one of the ground roles (meadow, floor, path, rock, shore) |
+| `utils/terrain/ground_roles.gd` | `GroundRoles` | Pure, the terrain model's: surface id and biome id to one of the ground roles (meadow, floor, path, rock, shore), and a path surface's pattern kind by its words: dirt, cobble, plates, tiles, gravel, planks, and the indoor floors' ashlar (coursed blocks), slabs (tomb slabs, a few cracked or sunken), earth (a cave's bare ground: broad patches and pebbles, no joints) and chequer (two-value square tiles) |
 | `painter_ground_field.gd` | `PainterGroundField` | Keeps the shading field (normal, slope, convexity, nearest steep face from the document's heights) current per edit, and the terrain's back-face shadow caster |
-| `painter_ground_paths.gd` | `PainterGroundPaths` | Pure: the ground's path surfaces and cliff stone; `bind()` sets them on the ground materials |
+| `painter_ground_paths.gd` | `PainterGroundPaths` | Pure: the ground's path surfaces and cliff stone; `bind()` sets them on the ground materials. A map's path base surface takes the first slot, so an indoor biome's map (dungeon, crypt, cave: each ground surface is a path) draws its whole floor in that surface's own tone and kind; a surface whose hue is far from the path's (the dungeon's blue-gray) moves its tone and its lit step in OKLab (`toward`, `lit_in_ab`) |
 | `painter_path_presence.gd` | `PainterPathPresence` | Which painted surfaces appear anywhere, kept current without a pass over every sample |
 | `painter_path_slot_map.gd` | `PainterPathSlotMap` | The path slot map (which path surface wins each texel) updated over the changed rows only |
 | `painter_meadow_swathes.gd` | `PainterMeadowSwathes` | The meadow's broad gold and moss swathes in the ground's own tone |

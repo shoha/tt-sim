@@ -14,11 +14,8 @@ const GRASS := BIOME + "/Grass_Grass_v0_temperate_forest"
 const BOULDER := BIOME + "/Rock_Boulder_summer_08_temperate_forest"
 const SURFACES_DIR := "res://libraries/core/surfaces"
 const BIOMES_DIR := "res://libraries/core/biomes"
-## The core biomes that paint in a derived ground role (painter-coverage). The cave's ground surface
-## is a floor by its words, but its warm packed earth paints as the badlands' baked earth.
-const DRY_BIOMES := {
-	"savanna": "dry", "burnt_forest": "ash", "rocky_badlands": "earth", "cave": "earth"
-}
+## The core biomes that paint in a derived ground role (painter-coverage).
+const DRY_BIOMES := {"savanna": "dry", "burnt_forest": "ash", "rocky_badlands": "earth"}
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 
 var _container: Node3D = null
@@ -109,7 +106,7 @@ func test_every_core_biome_paints_in_its_own_ground_surface_role() -> void:
 		var role := GroundRoles.biome_role(id)
 		if DRY_BIOMES.has(id):
 			# These paint in a derived tone of their own, not their surface's role (a lush
-			# meadow green in a savanna, a burnt forest, the badlands and the cave).
+			# meadow green in a savanna, a burnt forest and the badlands).
 			assert_eq(role, DRY_BIOMES[id], "%s paints in its own derived role" % id)
 		else:
 			assert_eq(

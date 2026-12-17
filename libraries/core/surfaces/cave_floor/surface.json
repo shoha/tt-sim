@@ -1,8 +1,8 @@
 {
 	"albedo_mean_linear": [
-		0.2258,
-		0.1299,
-		0.0898
+		0.0753,
+		0.0288,
+		0.0158
 	],
 	"kind": "dirt",
 	"label": "Cave floor",

@@ -43,6 +43,60 @@ func test_every_core_biome_path_surface_is_a_path_with_its_own_pattern() -> void
 	assert_eq(GroundRoles.path_kind("someone_elses_lane"), 0, "unknown: the plain band")
 
 
+func test_the_indoor_floors_take_their_own_kinds_by_word() -> void:
+	var kind := func(id: String) -> String: return GroundRoles.PATH_KINDS[GroundRoles.path_kind(id)]
+	assert_eq(kind.call("dungeon_ashlar"), "ashlar")
+	assert_eq(kind.call("crypt_slab"), "slabs")
+	assert_eq(kind.call("marble_slabs"), "slabs")
+	assert_eq(kind.call("cave_floor"), "earth")
+	assert_eq(kind.call("hall_tiles"), "chequer")
+	assert_eq(kind.call("tavern_boards"), "planks")
+	assert_eq(kind.call("flagstone"), "plates", "a flagstone stays crazy paving")
+	assert_eq(kind.call("stone_tiles"), "tiles", "plain tiles stay a grid")
+	assert_eq(GroundRoles.surface_role("cave_floor"), "path", "a cave's floor is a path, not litter")
+	assert_eq(GroundRoles.surface_role("forest_floor"), "floor")
+
+
+func test_an_indoor_biome_draws_its_base_ground_as_its_own_surface() -> void:
+	var sheet := PainterSheet.load_sheet("core")
+	for pair: Array in [
+		["dungeon", "dungeon_ashlar", "ashlar"],
+		["crypt", "crypt_slab", "slabs"],
+		["cave", "cave_floor", "earth"],
+	]:
+		var biome := PaletteLibrary.biome(str(pair[0]) + "_summer_s1")
+		assert_eq(str(biome.get("ground_surface", "")), pair[1], "%s's ground" % pair[0])
+		assert_eq(GroundRoles.biome_role(str(pair[0])), "path", "%s paints as a path" % pair[0])
+		var doc := MapDocument.create_flat(Vector2i(8, 8), str(pair[1]), "test", 3)
+		var ids := PainterGroundPaths.slots(doc)
+		assert_eq(ids, PackedStringArray([pair[1]]), "the base ground takes the first slot")
+		assert_eq(PainterGroundPaths.only_slot(doc, ids), 0, "and lies everywhere")
+		var tones := PainterGroundPaths.tones(sheet, "summer", 60.0, ids)
+		assert_eq(tones["kind"][0], GroundRoles.PATH_KINDS.find(str(pair[2])))
+		var plain := PainterGroundPaths.tones(sheet, "summer", 60.0, PackedStringArray([""]))
+		assert_ne(
+			(tones["lit"][0] as Vector3).snappedf(0.01),
+			(plain["lit"][0] as Vector3).snappedf(0.01),
+			"%s paints in its own tone, not the plain path's" % pair[0]
+		)
+
+
+func test_a_far_hue_surface_moves_in_oklab_and_a_near_one_as_before() -> void:
+	var base := Vector3(0.7, 0.06, 80.0)
+	var blue := Vector3(0.5, 0.065, 262.0)
+	assert_true(PainterGroundPaths.far_hue(blue))
+	var moved := PainterGroundPaths.toward(base, blue, 1.0)
+	var dh := absf(fposmod(moved.z - 262.0 + 180.0, 360.0) - 180.0)
+	assert_lt(dh, 20.0, "a blue stone stays blue, not olive (hue %.0f)" % moved.z)
+	var ochre := Vector3(0.6, 0.09, 66.0)
+	assert_false(PainterGroundPaths.far_hue(ochre))
+	assert_eq(
+		PainterGroundPaths.toward(base, ochre, 1.0),
+		PainterGroundPaths.moved(base, ochre, PainterGroundPaths.PATH_REF, 1.0),
+		"every outdoor path surface keeps its tone"
+	)
+
+
 func test_a_maps_path_surfaces_take_slots_in_order_and_a_meadow_none() -> void:
 	var doc := _doc_with_paths(PackedStringArray(["grass_meadow", "cobblestone", "flagstone"]))
 	assert_eq(PainterGroundPaths.slots(doc), PackedStringArray(["cobblestone", "flagstone"]))

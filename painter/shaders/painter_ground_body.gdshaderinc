@@ -99,6 +99,14 @@ uniform vec4 sw_k = vec4(1.0, 0.0, 0.0, 1.0);
 uniform vec4 sw_seed = vec4(0.0);
 // A stone's seam: how much darker the gap between cobbles, plates, tiles and boards is.
 const float SEAM_DARK = 0.38;
+// The indoor floors' patterns (path_pattern), in meters: an ashlar course and the unit its blocks
+// are one to three of, a slab's length and width, a chequer tile's side, and how much of a seam's
+// shade a chequer's dark tile takes.
+const float ASHLAR_COURSE = 0.7;
+const float ASHLAR_UNIT = 0.6;
+const vec2 SLAB_SIZE = vec2(2.4, 1.2);
+const float CHEQUER_SIZE = 0.6;
+const float CHEQUER_DARK = 1.0;
 // A path under snow (path_dust): the trodden track's packed snow, the ground's snow times these
 // (linear). Warmer and grayer, not bluer (card painter-winter-path, owner: a bluer, darker track
 // matched the snow's own cast shadows, the same hue, and read as more shade): lit a warm gray-beige
@@ -736,13 +744,21 @@ int path_slot(vec2 q) {
 	return s < 8 ? s : -1;
 }
 
+// Whether an ashlar course `row` has a joint at the left edge of unit `c` (path_pattern kind 6):
+// on every third unit, and on a third of the others by a hash.
+bool ashlar_joint(float c, float row) {
+	return mod(c, 3.0) < 0.5 || p_hash(vec3(c, 85.0, row)) > 0.66;
+}
+
 // The pattern of path kind `kind` at map point `q` for a pixel `px` meters wide: x the stone's own
 // variant offset (about -0.5 to 0.5), y the seam (0 on a stone, 1 in the gap between), z the
 // stone's hash (its edge against the grass). One flat color a stone, as a mark is one: a cobble
 // a rounded dab in courses, a flagstone a plate of a jittered cell grid (the nearest of nine
 // centers; the seam where the second is nearly as near), a tile a square, a pebble a dot, a board
-// a run along x. The courses and grids wander with a slow warp, so no line is ruled. A stone
-// under three pixels fades to the flat block-in (no shimmer), its seam a little sooner.
+// a run along x; the indoor floors: an ashlar block in coursed running bond, a long slab, earth's
+// broad patches and pebbles (no seam), a chequer tile. The courses and grids wander with a slow
+// warp, so no line is ruled. A stone under three pixels fades to the flat block-in (no shimmer),
+// its seam a little sooner.
 vec3 path_pattern(int kind, vec2 q, float px) {
 	vec3 p = vec3(q.x, 0.0, q.y);
 	vec2 warp = (vec2(p_noise(p * 0.45 + 101.0), p_noise(p * 0.45 + 131.0)) - 0.5);
@@ -811,6 +827,74 @@ vec3 path_pattern(int kind, vec2 q, float px) {
 		float e = min(min(fy, size - fy), min(fx, len - fx) * 0.6);
 		float h = p_hash(vec3(col, 73.0, row));
 		r = vec3(h - 0.5, 1.0 - smoothstep(0.016, 0.032, e + wob * 0.008), h);
+	} else if (kind == 6) {
+		// Ashlar: courses of ASHLAR_COURSE meters, each cut into blocks of one to three units of
+		// ASHLAR_UNIT. A joint stands at a unit's left edge on a third of the units by a hash and
+		// on every third unit always, so the scan back to a block's first unit is at most two steps.
+		size = ASHLAR_UNIT;
+		float gy = q.y / ASHLAR_COURSE + warp.y * 0.25;
+		float row = floor(gy);
+		float hr = p_hash(vec3(row, 81.0, 9.0));
+		float u = q.x / ASHLAR_UNIT + hr * 7.0 + warp.x * 0.3;
+		float c = floor(u);
+		float fx = fract(u);
+		bool jl = ashlar_joint(c, row);
+		bool jr = ashlar_joint(c + 1.0, row);
+		float first = c;
+		if (!jl) {
+			first = ashlar_joint(c - 1.0, row) ? c - 1.0 : c - 2.0;
+		}
+		float ex = min(jl ? fx : 9.0, jr ? 1.0 - fx : 9.0) * ASHLAR_UNIT;
+		float fy = fract(gy);
+		float ey = min(fy, 1.0 - fy) * ASHLAR_COURSE;
+		float e = min(ex, ey);
+		float h = p_hash(vec3(first, 83.0, row));
+		r = vec3((h - 0.5) * 0.8, 1.0 - smoothstep(0.022, 0.055, e + wob * 0.02), h);
+	} else if (kind == 7) {
+		// Slabs: a running bond of SLAB_SIZE slabs with wide soft joints; one slab in eight is
+		// cracked across (a softer seam along a line through it), one in ten sunken (a step darker).
+		size = SLAB_SIZE.y;
+		vec2 g = q / SLAB_SIZE + warp * vec2(0.08, 0.15);
+		float row = floor(g.y);
+		g.x += mod(row, 2.0) * 0.5 + (p_hash(vec3(row, 91.0, 3.0)) - 0.5) * 0.2;
+		vec2 c = floor(g);
+		vec2 f = fract(g);
+		float e = min(min(f.x, 1.0 - f.x) * SLAB_SIZE.x, min(f.y, 1.0 - f.y) * SLAB_SIZE.y);
+		float h = p_hash(vec3(c.x, 93.0, c.y));
+		float seam = 1.0 - smoothstep(0.045, 0.11, e + wob * 0.03);
+		if (fract(h * 7.31) > 0.875) {
+			vec2 n = normalize(vec2(fract(h * 3.7) - 0.5, 0.6));
+			float line = abs(dot((f - 0.5) * SLAB_SIZE, n) + (p_noise(p * 3.0 + 7.0) - 0.5) * 0.12);
+			seam = max(seam, 0.7 * (1.0 - smoothstep(0.012, 0.035, line)));
+		}
+		float sunk = step(0.9, fract(h * 13.3));
+		r = vec3(mix((h - 0.5) * 0.6, -0.5, sunk), max(seam, sunk * 0.35), h);
+	} else if (kind == 8) {
+		// Earth: no joints. A few broad soft value patches and sparse pebble dabs on a 0.6 m grid
+		// (one cell in six), each fading out before it is three pixels wide.
+		size = 3.0;
+		float patch = smoothstep(0.38, 0.62, p_noise(p * 0.22 + warp.x * 0.5 + 141.0)) - 0.5;
+		patch += (smoothstep(0.42, 0.58, p_noise(p * 0.6 + 151.0)) - 0.5) * 0.35;
+		vec2 g = q / 0.6 + warp * 0.5;
+		vec2 c = floor(g);
+		float h = p_hash(vec3(c.x, 101.0, c.y));
+		vec2 o = vec2(fract(h * 13.1), fract(h * 29.7)) - 0.5;
+		float d = length((fract(g) - 0.5 - o * 0.5) * vec2(1.0, 1.3)) * 0.6;
+		float pebble = (1.0 - smoothstep(0.05, 0.08, d + wob * 0.02)) * step(0.83, h);
+		pebble *= smoothstep(1.5, 3.0, 0.1 / max(px, 0.0001));
+		r = vec3(patch * 0.7 + pebble * (fract(h * 7.3) > 0.4 ? 0.6 : -0.6), 0.0, 0.5);
+	} else if (kind == 9) {
+		// Chequer: square tiles of CHEQUER_SIZE in two values by parity, a light and a dark tile
+		// side by side (the dark one a step deeper by the seam's shade), with thin joints.
+		size = CHEQUER_SIZE;
+		vec2 g = q / size + warp * 0.12;
+		vec2 c = floor(g);
+		vec2 f = fract(g);
+		float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+		float h = p_hash(vec3(c.x, 111.0, c.y));
+		float dark = mod(c.x + c.y, 2.0);
+		float seam = 1.0 - smoothstep(0.03, 0.065, e + wob * 0.02);
+		r = vec3(mix(0.45, -0.5, dark) + (h - 0.5) * 0.15, max(seam, dark * CHEQUER_DARK), h);
 	}
 	float cells = size / max(px, 0.0001);
 	r.x *= smoothstep(1.5, 3.0, cells);
@@ -947,8 +1031,9 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	if (role == 2) {
 		variant = mk > 0.5 ? fract(h * 5.77 + 0.3)
 			: floor(p_noise(p * vec3(0.7, 1.0, 0.7) + 19.0) * 3.0) * 0.5;
-		if (kind > 0) {
+		if (kind > 0 && (kind != 8 || mk < 0.5)) {
 			// A stone takes its own step off the band's slow patches; the seam is a deeper shade.
+			// An earth stroke keeps its own variant, as a plain path's does.
 			variant = clamp(0.5 + pn * patches * 0.5 + pat.x * 1.4, 0.0, 1.0);
 			vstep = (1.0 + (fract(pat.z * 41.7) - 0.5) * 0.12 * step(0.001, abs(pat.x))) * (1.0 - pat.y * SEAM_DARK * (1.0 - path_dust * 0.5));
 		}
@@ -1570,10 +1655,11 @@ void fragment() {
 			}
 		}
 	}
-	// A path mark over a patterned path surface goes: its stones are the block-in's.
+	// A path mark over a patterned path surface goes: its stones are the block-in's. Earth (kind
+	// 8) has no stones and keeps its strokes.
 	if (best > 1.0 && best < 2.0) {
 		int s = path_slot(a_k);
-		if (s >= 0 && p_kind[s] > 0) {
+		if (s >= 0 && p_kind[s] > 0 && p_kind[s] != 8) {
 			best = 0.0;
 		}
 	}

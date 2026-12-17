@@ -72,6 +72,8 @@ const SURFACE_RULES: Array = [
 	["char", ["ash", "char", "charred", "cinder", "scorched"]],
 	["rock", ["cliff", "scree", "rock", "boulder"]],
 	["shore", ["sand", "mud", "riverbed", "shore", "beach"]],
+	# A cave's floor is a path (its bare earth draws as a path kind), not a forest floor.
+	["path", ["cave"]],
 	["floor", ["floor", "litter", "duff", "moss", "peat", "opening", "leaves"]],
 	[
 		"path",
@@ -99,22 +101,31 @@ const SURFACE_RULES: Array = [
 ]
 ## The patterns a path surface paints with (index = the ground shader's kind number, path_pattern):
 ## dirt the plain stroked band, cobble rounded dabs in courses, plates irregular flagstones, tiles
-## a square grid, gravel a scatter of pebble dots, planks boards. A path surface's kind comes from
-## its words as its role does (PATH_KIND_RULES, first match wins), dirt when none matches.
-const PATH_KINDS: Array[String] = ["dirt", "cobble", "plates", "tiles", "gravel", "planks"]
+## a square grid, gravel a scatter of pebble dots, planks boards; the indoor floors: ashlar coursed
+## blocks in running bond, slabs large tomb slabs (a few cracked or sunken), earth bare ground in
+## broad soft patches with a few pebbles and no joints, chequer square tiles in two values. A path
+## surface's kind comes from its words as its role does (PATH_KIND_RULES, first match wins), dirt
+## when none matches.
+const PATH_KINDS: Array[String] = [
+	"dirt", "cobble", "plates", "tiles", "gravel", "planks", "ashlar", "slabs", "earth", "chequer"
+]
 const PATH_KIND_RULES: Array = [
 	["cobble", ["cobblestone", "cobble", "cobbles", "setts"]],
-	["plates", ["flagstone", "flagstones", "paving", "slabs", "slab", "ashlar"]],
+	["ashlar", ["ashlar"]],
+	["slabs", ["slabs", "slab"]],
+	["plates", ["flagstone", "flagstones", "paving"]],
+	["earth", ["cave"]],
+	["chequer", ["hall", "chequer", "checker"]],
 	["tiles", ["tiles", "plaza", "kerb", "concrete"]],
 	["gravel", ["gravel", "scree", "shingle"]],
 	["planks", ["planks", "boards", "boardwalk", "deck"]],
 ]
 const BIOME_RULES: Array = [
 	["ash", ["burnt"]],
-	["earth", ["badlands", "desert", "cave"]],
+	["earth", ["badlands", "desert"]],
 	["dry", ["savanna"]],
 	["shore", ["beach", "dunes"]],
-	["path", ["dungeon", "crypt"]],
+	["path", ["dungeon", "crypt", "cave"]],
 	["meadow", ["meadow", "grassland", "alpine", "wetland", "birch", "woodland"]],
 	["floor", ["forest", "taiga", "jungle"]],
 ]
