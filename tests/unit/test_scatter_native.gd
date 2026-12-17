@@ -68,8 +68,11 @@ func test_painted_cell_rows_equal_gdscript_for_every_biome() -> void:
 		return
 	# A biome of sparse rubble (an indoor floor: a few stone clusters per view) can leave one 10 m
 	# cell empty, so each biome walks along the x axis to the first cell that places rows; the
-	# rows of every cell it passes are still compared.
+	# rows of every cell it passes are still compared. An enclosed biome is skipped: New map starts
+	# it with no cover and no biome slot (NewMap.create), so it has no painted doc to compare.
 	for biome in PaletteLibrary.biomes():
+		if PaletteLibrary.is_enclosed(biome):
+			continue
 		var biome_id := String(biome.id)
 		var count := 0
 		for step in SPARSE_CELLS:

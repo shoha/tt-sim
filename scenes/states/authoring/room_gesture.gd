@@ -18,8 +18,9 @@ extends RefCounted
 ## room's wall).
 ##
 ## The map's edge clamps: a drawn room, a resized wall, a moved room and a corridor's end stop
-## EDGE_INSET_M inside the plan's board, so a drag past the edge yields the room at the edge rather
-## than a refusal (`clamped` says the last plan_at() was stopped there).
+## inset() inside the plan's board, so every wall's outer face keeps ROCK_MARGIN_M of rock to the
+## block's side and a drag past the edge yields the room at the edge rather than a refusal
+## (`clamped` says the last plan_at() was stopped there).
 ##
 ## A gesture is made at the press (begin(), which pick()s) over the plan as it stood then, and
 ## plan_at() builds, for any pointer point, that plan changed by the gesture: a fresh copy, never
@@ -56,9 +57,12 @@ const DOOR_CORNER_M := RoomPlan.MOUTH_PIERS_M + 0.6
 ## (a smaller room's middle is all wall reach).
 const GRIP_RADIUS_M := 0.7
 const GRIP_MIN_SIDE_M := 2.5
-## How far inside the board's edge a room's outline and a corridor's line stop (the walls' half
-## thickness and a little ink beyond them).
-const EDGE_INSET_M := 1.0
+## How far inside the board's edge the rock block's side face stands (the block's rim), and the
+## rock a carve keeps between its wall's outer face and that side, so no wall hangs down the
+## block's side: a room's outline stops BLOCK_RIM_M + ROCK_MARGIN_M + its wall's half thickness
+## inside the board (inner()).
+const BLOCK_RIM_M := 0.5
+const ROCK_MARGIN_M := 1.0
 
 ## The gesture this press makes (a kind above) once dragged, and once clicked.
 var kind: StringName = NEW_ROOM
@@ -72,6 +76,9 @@ var edge := -1
 var start := Vector2.ZERO
 ## The wall style a new room or corridor takes.
 var style := "masonry"
+## The floor surface a new room or corridor takes: the place's own floor (the document's base
+## surface), so a drawn room and the seed room read as one stone.
+var floor_surface := "flagstone"
 
 var _base: RoomPlan = null
 
@@ -127,13 +134,18 @@ static func box_of(o: PackedVector2Array) -> Rect2:
 	return box
 
 
-## The gesture a press at `xz` of `plan` starts: the table in the header. Pure.
-static func begin(plan: RoomPlan, xz: Vector2, wall_style: String) -> RoomGesture:
+## The gesture a press at `xz` of `plan` starts: the table in the header. A new room or corridor
+## takes walls of `wall_style` and a floor of `floor` ("" keeps "flagstone"). Pure.
+static func begin(
+	plan: RoomPlan, xz: Vector2, wall_style: String, floor: String = ""
+) -> RoomGesture:
 	var g := RoomGesture.new()
 	var hit := pick(plan, xz)
 	g._base = plan
 	g.start = snap(xz)
 	g.style = wall_style
+	if floor != "":
+		g.floor_surface = floor
 	g.id = int(hit["id"])
 	g.edge = int(hit["edge"])
 	match hit["under"]:
@@ -161,7 +173,7 @@ static func snap(p: Vector2) -> Vector2:
 func plan_at(now: Vector2) -> RoomPlan:
 	var p := _base.copy()
 	var to := snap(now)
-	var area := inner(_base.board)
+	var area := inner(_base.board, style)
 	clamped = false
 	match kind:
 		NEW_ROOM:
@@ -169,7 +181,7 @@ func plan_at(now: Vector2) -> RoomPlan:
 			if r.size != Vector2.ZERO:
 				var kept := clamp_rect(r, area)
 				clamped = kept != r
-				p.rooms.append(RoomPlan.rect_room(p.next_id(), kept, "flagstone", style))
+				p.rooms.append(RoomPlan.rect_room(p.next_id(), kept, floor_surface, style))
 		NEW_CORRIDOR:
 			var end := clamp_point(to, area.grow(-CORRIDOR_WIDTH_M * 0.5))
 			clamped = end != to
@@ -177,10 +189,12 @@ func plan_at(now: Vector2) -> RoomPlan:
 			if not line.is_empty():
 				var c := RoomPlan.corridor(p.next_id(), line, CORRIDOR_WIDTH_M)
 				c["wall"] = style
+				c["surface"] = floor_surface
 				p.corridors.append(c)
 		RESIZE:
 			var i := p.room_index(id)
 			if i >= 0:
+				area = inner(_base.board, String(p.rooms[i]["wall"]))
 				var o: PackedVector2Array = p.rooms[i]["outline"]
 				var n := outward(o, edge)
 				var reach := minf(
@@ -192,6 +206,7 @@ func plan_at(now: Vector2) -> RoomPlan:
 		MOVE:
 			var i := p.room_index(id)
 			if i >= 0:
+				area = inner(_base.board, String(p.rooms[i]["wall"]))
 				var box := box_of(p.rooms[i]["outline"])
 				var d := to - start
 				var kept := Vector2(
@@ -203,9 +218,16 @@ func plan_at(now: Vector2) -> RoomPlan:
 	return p
 
 
-## The rect a room's outline may use on board `board`: EDGE_INSET_M inside it. Pure.
-static func inner(board: Rect2) -> Rect2:
-	return board.grow(-EDGE_INSET_M)
+## The rect the outline of a room walled in `wall` may use on board `board`: inset() inside it.
+## Pure.
+static func inner(board: Rect2, wall: String = "masonry") -> Rect2:
+	return board.grow(-inset(wall))
+
+
+## How far inside the board's edge the outline of a room walled in `wall` stops: the block's rim,
+## the rock margin and the wall's half thickness (the wall stands centred on the outline). Pure.
+static func inset(wall: String = "masonry") -> float:
+	return BLOCK_RIM_M + ROCK_MARGIN_M + float(RoomPlan.THICKNESS.get(wall, 0.6)) * 0.5
 
 
 ## Point `p` held inside `area`. Pure.

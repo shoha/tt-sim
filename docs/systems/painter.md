@@ -466,6 +466,33 @@ exactly one `high` keyframe, `PainterSheet.clock_elevation` gives every reader i
 weight of 0, so the fire's gate is open. `enclosed_provisional` is a provisional stand-in (a walled
 stone room's dim indigo palette) for tests and captures, mapped from no preset.
 
+**How a map is enclosed.** A level records it in its saved look: New map writes
+`RenderStyle.enclosed_look()` (Painted, mood `RenderStyle.ENCLOSED_MOOD`, today
+`enclosed_provisional`, the one name the real Interior and Underground moods replace) when the
+picked biome is tagged `enclosed` (`AuthoringController._open_request`, `NewMap.is_enclosed_spec`).
+`RenderStyle.resolve` keeps Painted in that mood whatever the preset and the Settings choice; an open
+map's look is untouched. Play hides the time pebble (`PlayHud.set_time_shown`), the one control
+that opens the Sun pane, so an enclosed map offers no clock and no sun.
+
+**The void.** Under an enclosed mood there is no sky, no far ground and no backdrop, in the table
+view and at the eye: `PainterScene._apply_env` sets `void_on` on `painter_sky.gdshader`, whose
+background is then `void_color` (`PainterScene.VOID_COLOR`, sRGB (40, 32, 80): a deep indigo a step
+LIGHTER than the rock's ink, so the ink slab is the darkest shape on screen and the board has a
+silhouette; the mood's `sky` tone read as a black, 1.03:1 against the slab's side, and hid the
+vignette) under a soft screen vignette: `VOID_VIGNETTE` (0.85, linear) of it taken away from 0.9 to
+1.32 of the half diagonal (a smoothstep; the table view's board covers the frame out to about 1.0, so
+a ramp from 0.45 had spent itself where the void shows, sRGB (13, 9, 30)), dithered by `VOID_DITHER`
+against banding. The terrain's
+skirt (TerrainSkirt) is hidden while the mood is enclosed and shown again under an open one
+(`PainterSurfaces._sync_skirt`).
+
+**The block's dark side.** Past the rock's top edge an enclosed map shows only ink and void: the rock
+fill leaves a 0.5 m rim, so the block has an outer side face (about 3 m, at 14.5 to 14.74 m on a
+15.24 m half extent) that the ground shader would draw as floor ground, a band of day-coloured
+ashlar past the board's edge. `painter_ground_body`'s room branch draws that face (steep, facing out,
+within `SIDE_REACH_M` 1.5 m of the edge) and the rim at its foot as `INK_COL * SIDE_DARK` (0.55),
+a step darker than the top, on every side.
+
 ## Runtime
 
 **Start-up.** `Root` calls `RenderStyle.start_warmup()` behind the title unless the Settings choice

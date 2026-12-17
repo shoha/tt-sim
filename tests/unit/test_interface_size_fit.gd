@@ -232,7 +232,7 @@ func test_new_map_dialog_fits() -> void:
 	var dialog := NEW_MAP_SCENE.instantiate() as NewMapDialog
 	_host.add_child(dialog)
 	await _assert_fits("new map dialog", dialog.create_button)
-	var scroll := dialog.landform_field.get_parent().get_parent() as ScrollContainer
+	var scroll := dialog._scroll
 	assert_not_null(scroll, "the fields sit in a scroll region")
 	var fields := scroll.get_child(0) as Control
 	assert_true(fields.size.y >= fields.get_combined_minimum_size().y - SLACK_PX, "all of them")
@@ -248,23 +248,24 @@ func test_new_map_dialog_keeps_its_sheet_at_1080p() -> void:
 	assert_eq(dialog.biome_field.tiles.columns, NewMapDialog.BIOME_COLUMNS)
 
 
-## An enclosed biome (the core cave) is served by the library but is not a New map tile; every
-## open biome is.
-func test_new_map_dialog_offers_only_open_biomes() -> void:
-	var enclosed: Array[String] = []
-	var open: Array[String] = []
+## Every open biome and every enclosed place New map offers (NewMapDialog.enclosed_biomes) is a
+## Start-from tile; a held-back enclosed biome (the core cave) is served by the library but is not.
+func test_new_map_dialog_offers_open_and_enclosed_places() -> void:
+	var held: Array[String] = []
+	var offered: Array[String] = []
+	var enclosed := NewMapDialog.enclosed_biomes(PaletteLibrary.DEFAULT_ROOT)
 	for biome in PaletteLibrary.biomes():
-		if PaletteLibrary.is_enclosed(biome):
-			enclosed.append(String(biome["id"]))
+		if not PaletteLibrary.is_enclosed(biome) or enclosed.has(biome):
+			offered.append(String(biome["id"]))
 		else:
-			open.append(String(biome["id"]))
-	assert_has(enclosed, "cave_summer_s1", "the core cave is in the library and enclosed")
+			held.append(String(biome["id"]))
+	assert_has(held, "cave_summer_s1", "the core cave is in the library, enclosed and held back")
 	var dialog := NEW_MAP_SCENE.instantiate() as NewMapDialog
 	_host.add_child(dialog)
 	await get_tree().process_frame
-	for biome_id in enclosed:
+	for biome_id in held:
 		assert_false(dialog.biome_field.tiles.has_node(biome_id), "%s is not offered" % biome_id)
-	for biome_id in open:
+	for biome_id in offered:
 		assert_true(dialog.biome_field.tiles.has_node(biome_id), "%s is offered" % biome_id)
 
 
@@ -277,7 +278,7 @@ func test_new_map_dialog_needs_no_scroll_on_short_canvases() -> void:
 		_host.add_child(dialog)
 		var what := "new map dialog on %s" % str(canvas)
 		await _assert_fits(what, dialog.create_button, Vector2(canvas))
-		var scroll := dialog.landform_field.get_parent().get_parent() as ScrollContainer
+		var scroll := dialog._scroll
 		var fields := scroll.get_child(0) as Control
 		assert_almost_eq(_sheet(dialog).size.x, NewMapDialog.WIDE_SHEET_WIDTH, 0.5)
 		var wanted := fields.get_combined_minimum_size().y

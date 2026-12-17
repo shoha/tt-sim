@@ -22,6 +22,9 @@ signal dismissed
 
 const TITLE := "Your first strokes"
 const BODY := "Pick Biome or Place on the left, then drag across the map to paint it."
+## The first-strokes body on a fresh enclosed map, which opens as rock with one seed room carved
+## (AuthoringController.start_enclosed) and Rooms in hand.
+const ENCLOSED_BODY := "Drag across the rock to carve your next room."
 const KEYS := "Keys %s pick a tool; F1 lists all."
 const BUTTON := "Got it"
 ## The card's title and note on an older map whose ground and water are fixed.
@@ -118,13 +121,16 @@ static func keys_line(fixed: bool = false) -> String:
 
 ## Shows the card for the map just opened: on an older map whose ground and water are fixed
 ## (`fixed`) its note, every time, with the first-strokes lines below it for a newcomer; on any
-## other map the first-strokes card unless this user has put it away before. True when showing.
-func show_for(fixed: bool) -> bool:
+## other map the first-strokes card unless this user has put it away before. On a fresh enclosed
+## map (`enclosed`: a block of rock, the Rooms tool in hand) the first stroke carves a room, so the
+## body says that (ENCLOSED_BODY). True when showing.
+func show_for(fixed: bool, enclosed: bool = false) -> bool:
 	_first_strokes = not UiPreferences.load_authoring_welcome_done()
 	if not fixed and not _first_strokes:
 		return false
 	_title.text = FIXED_TITLE if fixed else TITLE
 	_fixed_body.visible = fixed
+	_body.text = ENCLOSED_BODY if enclosed else BODY
 	_body.visible = _first_strokes
 	_keys.visible = _first_strokes
 	_keys.text = keys_line(fixed)

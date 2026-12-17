@@ -29,7 +29,8 @@ extends RefCounted
 ## (key_lit(), key_rotation(), key_shadow()). The tones follow the true sun's elevation throughout
 ## (the sheets' optional dusk and blue keyframes). An enclosed mood (PainterSheet.is_enclosed) has
 ## none of this: its key stands still at the sheet's key-el and key-az, its tones at that elevation,
-## whatever the clock.
+## whatever the clock, and its sky is the void (the mood's sky tone under a soft vignette; no
+## gradient, far ground or eye backdrop).
 ##
 ## Air. Painted lays two kinds of air over the table view with its air
 ## pass (PainterAir, a compositor effect after the opaque pass, so the painted water draws over it
@@ -90,6 +91,14 @@ const DARKS_L := 0.55
 const DARKS_MIN_CHROMA := 0.09
 const DARKS_KNEE := 0.15
 const DARKS_FROM := 0.35
+## The share of the void's colour (in linear light) the vignette takes away at the screen's
+## corners: from VOID_COLOR beside the board to about sRGB (10, 8, 29) in the corners.
+const VOID_VIGNETTE := 0.85
+## The void beside the board: a deep indigo a step LIGHTER than the rock's ink (its top about sRGB
+## (21, 20, 27), its side (13, 12, 17)), so the ink slab is the darkest shape on screen and the
+## board stands out as a silhouette. The mood's sky tone (oklch 0.14) read as black, about sRGB
+## (5, 5, 26), 1.03:1 against the slab's side, which left the vignette unseen.
+const VOID_COLOR := Color8(40, 32, 80)
 ## Environment properties Painted writes (and restores).
 const ENV_PROPS: Array[StringName] = [
 	&"background_mode",
@@ -236,6 +245,12 @@ func _apply_env(
 	var backdrop := PainterBackdrop.uniforms(sheet, mood, elevation)
 	for key: StringName in backdrop:
 		_material.set_shader_parameter(key, backdrop[key])
+	# An enclosed place stands in a void (painter_sky.gdshader): VOID_COLOR, a step lighter than
+	# the rock's ink, under a soft vignette, with no sky, far ground or backdrop.
+	var enclosed := PainterSheet.is_enclosed(sheet, mood)
+	_material.set_shader_parameter(&"void_on", 1.0 if enclosed else 0.0)
+	_material.set_shader_parameter(&"void_color", VOID_COLOR)
+	_material.set_shader_parameter(&"void_vignette", VOID_VIGNETTE)
 	env.background_mode = Environment.BG_SKY
 	env.background_color = tones["horizon"]
 	if env.sky != sky:

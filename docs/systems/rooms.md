@@ -186,6 +186,27 @@ to its ceiling, one undo step); after that the gestures are live. The fill leave
 `RoomGround.RIM_M` (0.5 m) at the base along the board's edge, so the ink's own edge line and
 hatching draw where the map ends.
 
+### New map
+
+A new map of an enclosed place (a Start-from picture tile of New map: a biome tagged `enclosed`,
+`NewMap.is_enclosed_spec`) needs no such step: `NewMap.create` makes it flat, dry and bare on the
+biome's floor surface, and `AuthoringController.start_enclosed` runs `start_floor` as it opens,
+carves one seed room (`SEED_ROOM_SIZE_M`, 6 x 5 m at the map's middle, on the place's own floor with
+the Rooms tool's default walls) and stands one lamp in it (`LightEditor.add_light`), then
+`_fill_enclosed` clears the history: the rock and the seed room are where the map starts, Undo has
+nothing to take back, and the room is one Delete away. `AuthoringController.SEED_ROOM` is the switch
+(off: plain rock). The map opens with the Rooms tool in hand and its pane showing
+(`AuthoringPanel.open_on_tool`, which waits for the rail's slide-in, since a rail press while the
+drawer animates is dropped), and the first-strokes card says "Drag across the rock to carve your next
+room." (`AuthoringWelcome.ENCLOSED_BODY`).
+
+New map offers the dungeon alone. The cave and crypt biomes stay tagged `enclosed` in the library
+but are held back (`NewMapDialog.HELD_BACK_PLACES`): a cave wants a cave brush (a rough rock wall,
+an uneven outline), and a crypt a look of its own (under the lamp's pool its floor and walls read as
+the dungeon's); carved with this tool and lit as they are, both are a dungeon under another name.
+Remove a place from that list, and give it a tile picture in `assets/enclosed_tiles/`, to offer it
+again.
+
 Gestures, told apart by what lies under the press (`RoomGesture.begin`; no mode chips, no pick
 needed first), each starting on a visibly different thing:
 
@@ -196,18 +217,25 @@ needed first), each starting on a visibly different thing:
 | a room's grip (a 0.7 m disc at the middle of its box; rooms at least 2.5 m a side) | the grip disc lit | moves the room with its doorways | picks it |
 | a room's floor, or a corridor | a ring at the corridor's width (3 m) | a corridor from the press, straight along the nearer axis, 3 m wide, drawn with the line tools' ribbon (`LineRibbon`); the derive opens its doorways where it meets rooms | picks it |
 
+A drawn room or corridor takes the place's own floor, the document's base surface (`RoomGesture.begin`'s
+`floor`), as the seed room does, so every room of a crypt shows its slabs and every room of a dungeon its
+ashlar.
+
 The map's edge clamps rather than refuses: a drawn room, a resized wall, a moved room and a corridor's
-end stop 1 m inside the board (`RoomGesture.EDGE_INSET_M`), and the board's edge lights as the hand
-nears it during a drag. A refusal that remains (a cap passed) turns the dot to the erase tint and, at
+end stop `RoomGesture.inset()` inside the board: the rock block's rim (0.5 m, where its side face
+stands), 1 m of rock (`ROCK_MARGIN_M`) and the wall's half thickness, so no wall ever hangs down the
+block's side. The board's edge lights as the hand nears it during a drag. A refusal that remains (a cap passed) turns the dot to the erase tint and, at
 the release, goes to the glass toast in plain words (`RoomGesture.refusal_text`).
 
 Every point snaps to 0.5 m; the dot eases to the snapped point in game time. The pointer meets the
 plane of the walls' tops (base plus ceiling), where the author sees the plan from above. Hover is a
 hairline; the picked room or corridor takes the line tools' one stroke (`BrushCursor.ring_strokes`).
 A drawn or resized room shows its size ("4 x 3 m") in the brush's readout chip. What a press will do
-is in the bottom hint row as chips (`RoomBrush.key_chips`, through `RoomsTool.key_hints`): Drag Room
+is in the bottom hint row as chips (`RoomBrush.key_chips`, through `RoomsTool.key_hints`): Drag Carve
 over rock; Drag Resize, Click Doorway over a wall; Drag Move, Click Pick over a grip; Drag Corridor,
-Click Pick over floor; Esc Cancel mid-drag; Del Delete while something is picked. A picked room or
+Click Pick over floor; Esc Cancel mid-drag; Del Delete while something is picked. The row shows the chips over rock before the pointer has hovered anything. The tool's
+strokes and grips lie on the walls' tops' plane and are not drawn while the camera is below it (the
+street view inside a room). A picked room or
 corridor goes with Delete or the pane's button; Escape and a right click let it go and never delete
 (`BrushMode.right_click_removes`). The pane has a fixed lead and a fixed height: the wall style as
 two rounded picture tiles captioned "Next room's walls" with nothing picked and "This room's walls"

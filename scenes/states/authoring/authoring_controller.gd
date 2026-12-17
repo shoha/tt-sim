@@ -52,6 +52,20 @@ const PALETTE_WARM_TIMEOUT_MS := 2000
 const PALETTE_WARM_FRAMES := 3
 ## Longest reopen_async() waits for the scatter to finish growing in before it copies the rows.
 const REOPEN_WAIT_MS := 20000
+## Longest a fresh enclosed map waits for its Rooms pane to open before framing Home beside it
+## (_frame_opening), in frames.
+const OPENING_PANE_FRAMES := 120
+## Whether a new enclosed map opens with one seed room carved and lit at its middle
+## (start_enclosed), and the room's size in meters. Off, it opens as plain rock.
+const SEED_ROOM := true
+const SEED_ROOM_SIZE_M := Vector2(8.0, 7.0)
+## Where the seed room's lamp stands (map XZ): in the room's far quarter from the home view. The
+## home camera looks down at 21.6 degrees from the +X +Z side, so the 3 m rock and walls in front
+## hide the floor for 7.6 m behind them (3 / tan 21.6): a lamp at the middle of a 6 x 5 m room was
+## hidden (a ray to it met the rock's top at y 3) and the table view saw only the pool's weak far
+## rim (strength 0.67 and less against 0.97 at the lamp). In an 8 x 7 m room the floor shows only
+## where x < -1.4 and z < -1.9.
+const SEED_LAMP_XZ := Vector2(-2.0, -2.0)
 
 var level: LevelData = null
 var document: MapDocument = null
@@ -201,6 +215,8 @@ func _open_request(request: Dictionary) -> void:
 	var requested: LevelData = request.get("level")
 	if requested == null:
 		requested = new_level()
+	if NewMap.is_enclosed_spec(spec):
+		requested.look = RenderStyle.enclosed_look()
 	if not spec.is_empty():
 		_open_async(requested, spec, "")
 	elif requested.map_document != "":
@@ -217,6 +233,36 @@ static func new_level() -> LevelData:
 	created.level_name = NewMap.DEFAULT_NAME
 	created.look = RenderStyle.sanitize_look({"style": RenderStyle.PAINTED})
 	return created
+
+
+## A new enclosed map (NewMap.is_enclosed_spec) opens as a block of rock with its ink top
+## (start_enclosed). The rock and its seed room are where the map starts, as a biome's cover is,
+## so the history is cleared after them: Undo on a fresh dungeon has nothing to take back.
+func _fill_enclosed() -> void:
+	if editor == null or not start_enclosed(editor):
+		push_warning("AuthoringController: the enclosed map could not be filled with rock")
+	history.clear()
+
+
+## Fills `editor`'s map with rock (RoomEditor.start_floor, the floor at the ground under the map's
+## middle) and, while SEED_ROOM is on, carves one room of SEED_ROOM_SIZE_M at the map's middle on
+## the place's own floor (the document's base surface) with the Rooms tool's default walls, and
+## stands one lamp in it at SEED_LAMP_XZ (LightEditor.add_light): the first frame shows lit walls
+## and a warm pool on the ink board, not a blank dark block, and the room is one Delete away. False
+## when the rock could not be filled.
+static func start_enclosed(editor: AuthoringEditor) -> bool:
+	if not editor.rooms.start_floor(RoomsTool.floor_base(editor)):
+		return false
+	if not SEED_ROOM:
+		return true
+	var rect := Rect2(-SEED_ROOM_SIZE_M * 0.5, SEED_ROOM_SIZE_M)
+	var surface := editor.document.base_surface
+	var wall := RoomBrush.new().style
+	if editor.rooms.add_room(RoomPlan.rect_room(0, rect, surface, wall)) < 0:
+		push_warning("AuthoringController: the seed room was refused: %s" % editor.rooms.last_problem)
+		return true
+	editor.lights.add_light("lamp", SEED_LAMP_XZ)
+	return true
 
 
 func _offer_recovery(request: Dictionary) -> void:
@@ -334,7 +380,7 @@ func _open_async(
 	panel.ensure_paint_tiles()
 	LevelThumbnail.capture_settled(_game_map, level, _superseded.bind(generation), _environment)
 	await _await_palette_warm(generation)
-	if _superseded(generation):
+	if not await hold_for_painter(get_tree(), _environment, _superseded.bind(generation)):
 		return
 	# A map opened without a missing library's plants differs from its file until saved, so
 	# leaving it asks first (MapLibraryGate).
@@ -344,6 +390,9 @@ func _open_async(
 	session.dirty_changed.connect(_on_dirty_changed)
 	# The undo entries point at the old map's nodes, so a reopen drops them.
 	history.clear()
+	var enclosed := not reopen and NewMap.is_enclosed_spec(spec)
+	if enclosed:
+		_fill_enclosed()
 	if not spec.is_empty() and not document.biome_ids.is_empty():
 		# The starting cover grows in across the map on worker threads.
 		scatter.request_region(Rect2(-document.extent_m() * 0.5, document.extent_m()))
@@ -362,11 +411,17 @@ func _open_async(
 			_use_biome(document.biome_ids[0])
 		panel.begin_session()
 	_is_open = true
+	if enclosed:
+		# The first drag over the rock draws a room: Rooms is in hand and its pane opens.
+		pick_tool(RoomsTool.ID)
+		panel.open_on_tool(RoomsTool.ID)
 	BootTrace.mark("open: sheet dropped")
 	if _designer_config.is_empty():
 		saving.start_autosave()
 		# An older map's note shows on every open; the first-strokes card once per user.
-		welcome.show_for(editor != null and editor.terra.fixed_reason() != "")
+		welcome.show_for(editor != null and editor.terra.fixed_reason() != "", enclosed)
+	if enclosed:
+		_frame_opening(generation)
 	set_process(true)
 	if not _designer_config.is_empty() and designer == null:
 		designer = OnDemand.attach_biome_designer(self, _game_map, _designer_config)
@@ -445,6 +500,65 @@ func _await_palette_warm(generation: int) -> void:
 		if _superseded(generation):
 			return
 		await get_tree().process_frame
+
+
+## Keeps the loading screen up while `environment` (LevelEnvironmentManager) holds the Painted
+## look for PainterWarmup (painter_pending), as play's level loader does. Until the painter's
+## shaders are compiled the map is drawn in Classic: on the first map of a process that is several
+## seconds, and a new enclosed map would show an open-air board under a sky (no ink top, no void,
+## no lamp pools) before its own mood arrived. False when `gone` (func() -> bool) turns true.
+static func hold_for_painter(tree: SceneTree, environment: Object, gone: Callable) -> bool:
+	while environment != null and bool(environment.call("painter_pending")):
+		await tree.process_frame
+		if gone.call():
+			return false
+	return not gone.call()
+
+
+## On a fresh enclosed map, moves Home so the seed room at the map's middle stands in the middle of
+## the board's free span: right of the open tool pane and left of the first-strokes card (or of the
+## window's right edge when the card is not showing). The look-at point moves, not the room, and
+## the zoom stays Home's. Waits at most OPENING_PANE_FRAMES for the pane to open (open_on_tool
+## waits for the rail's reveal); DrawerContainer.free_span reads where the pane's slide is heading.
+func _frame_opening(generation: int) -> void:
+	for _frame in OPENING_PANE_FRAMES:
+		if panel.is_open or _superseded(generation):
+			break
+		await get_tree().process_frame
+	if _superseded(generation) or not is_instance_valid(_game_map) or editor == null:
+		return
+	var canvas := panel.get_viewport()
+	var span := DrawerContainer.free_span(canvas)
+	if welcome.visible:
+		var card := welcome.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, welcome.size)
+		span.y = minf(span.y, card.position.x)
+	var share := (span.x + span.y) * 0.5 / canvas.get_visible_rect().size.x
+	_game_map.cameraholder_node.global_position += opening_shift(_game_map.camera_node, share)
+	_game_map.get_camera_controller().capture_home_position()
+
+
+## Where the ray through `share` of the view's width, at its middle height, meets the ground plane
+## (y 0), or null.
+static func _ground_under(camera: Camera3D, share: float) -> Variant:
+	var view := camera.get_viewport().get_visible_rect().size
+	var at := Vector2(view.x * share, view.y * 0.5)
+	return Plane(Vector3.UP, 0.0).intersects_ray(
+		camera.project_ray_origin(at), camera.project_ray_normal(at)
+	)
+
+
+## The move of the camera's holder that brings what stands at the middle of `camera`'s view to
+## `share` of the view's width (0.5: no move), at the same height on screen. Flat (y 0): the holder
+## slides over the ground. Exact for the orthographic table camera, whose rays are parallel, so the
+## shift is the same on every ground height. Zero when a ray misses the ground plane.
+static func opening_shift(camera: Camera3D, share: float) -> Vector3:
+	var at_middle: Variant = _ground_under(camera, 0.5)
+	var at_target: Variant = _ground_under(camera, share)
+	if at_middle == null or at_target == null:
+		return Vector3.ZERO
+	var shift: Vector3 = at_middle - at_target
+	shift.y = 0.0
+	return shift
 
 
 func _install(root: Node3D, loaded: MapDocument) -> void:

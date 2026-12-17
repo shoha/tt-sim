@@ -26,6 +26,12 @@ const vec3 INK_LINE = vec3(0.0006, 0.0005, 0.0010);
 const vec3 INK_HATCH = vec3(0.0256, 0.0221, 0.0434);
 // The band under the ink's height a pixel of the drawn mesh may be ink in: the top of a rock face.
 const float INK_RIM_M = 0.25;
+// The block's dark side (painter_ground_body): the board's rim the rock fill leaves (RoomGround.RIM_M),
+// how far in from the edge an outward face still counts as the block's side (the probe found the side
+// face at 14.5-14.74 m on a 15.24 m half extent), and how much darker than the top's ink it draws.
+const float BOARD_RIM_M = 0.5;
+const float SIDE_REACH_M = 1.5;
+const float SIDE_DARK = 0.55;
 // The line's width from the drop, and the hatch: the strokes' spacing along the edge, their share
 // of it, their shortest and longest reach from the line (each stroke its own), all meters.
 const float INK_LINE_M = 0.30;
