@@ -133,16 +133,19 @@ const vec2 LP_CROWN_UP = vec2(0.7, 1.3);
 // A rock plane's value (against LP_REF_V) on its sides and on its top.
 const vec2 LP_ROCK_VALUE = vec2(0.8, 1.45);
 // A token's contact shadow on the ground (painter_ground_body, PoolTokenShadows): full inside x and
-// gone by y times the token's radius (0.7 of its bounds), and its tone against the shadow's violet;
-// its centre moves LP_TOK_LEAN of the radius away from the brightest source.
-const vec3 LP_TOK_CONTACT = vec3(1.0, 1.6, 0.6);
+// gone by y times the token's radius (0.7 of its collision box's half extent; a footprint is two
+// radii), and its tone against the shadow's violet; its centre moves LP_TOK_LEAN of the radius away
+// from the brightest source. It reaches 1.15 footprints so its falloff shows past a big token's
+// silhouette: gone by 1.6 radii, Venusaur's lay wholly under its body.
+const vec3 LP_TOK_CONTACT = vec3(1.0, 2.3, 0.6);
 const float LP_TOK_LEAN = 0.25;
-// A token's cast shadow: how far it takes the lit floor toward the shadow's violet (a full step to
-// the room's shade read as a dark indigo blot), its half width in token radii at its root and at its
-// tip, and the share of its length over which it fades out toward the tip.
-const float LP_TOK_CAST_DEPTH = 0.55;
+// A token's cast shadow: how far it takes the lit floor toward the shadow's violet at its root (a
+// full step to the room's shade read as a dark indigo blot; at 0.55, fading from a fifth of its
+// length, it could not be told from the contact shadow alone), its half width in token radii at its
+// root and at its tip, and the share of its length over which it fades out toward the tip.
+const float LP_TOK_CAST_DEPTH = 0.7;
 const vec2 LP_TOK_CAST_WIDTH = vec2(0.95, 0.7);
-const vec2 LP_TOK_CAST_FADE = vec2(0.2, 1.0);
+const vec2 LP_TOK_CAST_FADE = vec2(0.35, 1.0);
 // Both token shadows' violet: the room's shade tone moved this far toward the hue of the pool's own
 // outer ring (lp_mid_of, a dusky rose-violet under a flame) at the shade's luminance, so a shadow
 // reads as the pool's cool side and not as flat indigo.
