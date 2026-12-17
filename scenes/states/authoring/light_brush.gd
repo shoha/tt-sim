@@ -56,6 +56,8 @@ const REACH_ALPHA := 0.32
 ## The ring's points, and the band over the window's bottom edge it never enters (the hint row's).
 const RING_POINTS := 72
 const HINT_CLEAR_PX := 64.0
+## The shortest piece of a reach ring drawn (screen px): a shorter piece reads as a stray dash.
+const MIN_RUN_PX := 60.0
 
 ## The kind a press on empty ground places (MapLightIO.KINDS).
 var kind: String = "torch"
@@ -321,15 +323,19 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 
 
 ## The reach ring of a light at world point `foot` with map `radius`, in the shared ring stroke
-## (BrushCursor.ring_strokes) in `tint`, drawn only over floor or open ground the camera sees (not
-## floor hidden behind a near wall's rock top) and above the hint row (see the header).
+## (BrushCursor.ring_strokes) in `tint`, drawn only over the floor region the light stands on (its
+## room, corridor or cave floor: LightFloor.body_at) where the camera sees it (not floor hidden
+## behind a near wall's rock top), above the hint row, and only in pieces at least MIN_RUN_PX
+## long on screen, so no stray dash lands on a wall line (see the header).
 func _draw_reach(
 	brush: BrushTool, cursor: BrushCursor, foot: Vector3, radius: float, tint: Color
 ) -> void:
 	var centre := brush.editor.to_map(foot)
 	var f := _floor_of(brush.editor)
+	var region := f.body_at(Vector2(centre.x, centre.z)) if f != null else -1
 	var bottom := cursor.canvas.size.y - HINT_CLEAR_PX
 	var run := PackedVector2Array()
+	var run_px := 0.0
 	var strokes := BrushCursor.ring_strokes(tint)
 	# Toward the camera in the map frame: a floor point hidden by a near wall's rock top is skipped.
 	var toward := brush.editor.to_map(foot + cursor.camera.global_transform.basis.z) - centre
@@ -343,16 +349,22 @@ func _draw_reach(
 			screen.y < bottom
 			and (
 				f == null
-				or (f.is_floor(xz) and f.is_seen(Vector3(xz.x, centre.y, xz.y), toward))
+				or (
+					f.in_region(region, xz)
+					and f.is_seen(Vector3(xz.x, centre.y, xz.y), toward)
+				)
 			)
 		)
 		if keep:
+			if not run.is_empty():
+				run_px += run[run.size() - 1].distance_to(screen)
 			run.append(screen)
-		if (not keep or i == RING_POINTS) and run.size() > 1:
+		if (not keep or i == RING_POINTS) and run.size() > 1 and run_px >= MIN_RUN_PX:
 			for stroke: Array in strokes:
 				cursor.canvas.draw_polyline(run, stroke[0], stroke[1], true)
 		if not keep:
 			run = PackedVector2Array()
+			run_px = 0.0
 
 
 ## The light's foot on screen: a ring of the tint, filled when its light is picked or held.
@@ -385,6 +397,11 @@ func _hover(brush: BrushTool, view: LightView) -> void:
 		if p == Vector3.INF or cam.is_position_behind(p):
 			continue
 		var d := cam.unproject_position(p).distance_to(brush.pointer)
+		if id == picked:
+			# The picked light's filled foot ring is a handle too: over it a press moves the light.
+			var g := view.ground_point(id)
+			if g != Vector3.INF:
+				d = minf(d, cam.unproject_position(g).distance_to(brush.pointer))
 		if d < best:
 			best = d
 			over = Over.MARK

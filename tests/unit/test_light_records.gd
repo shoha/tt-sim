@@ -193,6 +193,13 @@ func test_hint_rows_say_what_a_press_does() -> void:
 	assert_eq(brush.hint_rows()[0], {"key": "Drag", "action": "Resize"})
 	brush.picked = 3
 	assert_true(brush.hint_rows().has({"key": "Del", "action": "Delete"}), "one word: Delete")
+	brush.over = LightBrush.Over.MARK
+	assert_eq(brush.hint_rows()[0], {"key": "Drag", "action": "Move"}, "over the picked light")
+	for row: Dictionary in brush.hint_rows():
+		assert_ne(row["key"], "Click", "no Place chip over the picked light")
+	brush.over = LightBrush.Over.GROUND
+	assert_eq(brush.hint_rows()[0]["key"], "Click", "elsewhere on floor: Click Place")
+	brush.over = LightBrush.Over.RING
 	for row: Dictionary in brush.hint_rows():
 		assert_true(["Drag", "Del", "Esc", "Click", "Release"].has(row["key"]), "key chips only")
 	assert_eq(MapLightIO.clamp_radius("torch", 1.0), 2.0)
@@ -215,6 +222,22 @@ func _ray_to(seen: Vector3) -> Array:
 	return [seen - dir * 30.0, dir]
 
 
+func test_the_daylight_glyph_is_authoring_only() -> void:
+	var bare := LightMarks.build("shaft", 0.0)
+	assert_eq(bare.get_child_count(), 0, "play: daylight has no mark, only its patch")
+	var glyph := LightMarks.build("shaft", 0.0, Vector2.ZERO, true)
+	assert_gt(glyph.get_child_count(), 0, "authoring: the pale ring to grab it by")
+	bare.free()
+	glyph.free()
+	# An editor on the play side (the live-edit service's) leaves the map's view in play.
+	var root := Node3D.new()
+	var view := MapSourceLoader.add_light_view(root, _doc)
+	var editor := AuthoringEditor.create(_doc, root, AuthoringHistory.new())
+	assert_not_null(editor.lights)
+	assert_false(view.authoring, "no glyph in play")
+	root.free()
+
+
 func test_floor_behind_a_near_wall_is_not_seen() -> void:
 	var f := _room_floor()
 	# The camera lies up and toward +x +z: the far half of the room is seen, the floor right in
@@ -223,6 +246,10 @@ func test_floor_behind_a_near_wall_is_not_seen() -> void:
 	assert_true(f.is_seen(Vector3(2, 0, 2), toward), "far floor: seen")
 	assert_false(f.is_seen(Vector3(9, 0, 4), toward), "a metre in front of the near wall: hidden")
 	assert_true(f.is_seen(Vector3(9, 0, 4), Vector3(0, 1, 0)), "from straight above: seen")
+	# The ring keeps to the floor region its light stands on.
+	assert_eq(f.body_at(Vector2(5, 4)), 0, "the room's body")
+	assert_true(f.in_region(0, Vector2(2, 7)))
+	assert_false(f.in_region(0, Vector2(12, 4)), "past the outline: not the light's floor")
 
 
 func test_the_foot_is_the_floor_seen_under_the_hand() -> void:

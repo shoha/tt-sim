@@ -21,7 +21,7 @@ extends RefCounted
 const DARK := Color(0.10, 0.08, 0.14)
 ## The hearth's ring stones: a pale warm stone, so the ring reads against the dark floor.
 const STONE := Color(0.52, 0.46, 0.50)
-## A flame's core and its tongue.
+## A flame's colour at its base and at its tip.
 const FLAME := Color(1.0, 0.80, 0.38)
 const TONGUE := Color(1.0, 0.50, 0.16)
 ## The lantern's glass.
@@ -145,17 +145,36 @@ static func _post(mark: Node3D, height: float, top: float, bottom: float) -> voi
 	_add(mark, post, _flat(DARK), Vector3(0, height * 0.5, 0))
 
 
-## A flame: a warm core and a taller orange tongue round it, `size` times a 0.4 m tongue.
+## A flame: one soft teardrop standing on `at`, `size` times 0.4 m tall, round at its foot and drawn
+## to a point, its colour running smoothly from the pale bright FLAME at the base to the orange
+## TONGUE at the tip (vertex colours, no bands).
 static func _flame(mark: Node3D, at: Vector3, size: float) -> void:
-	var tongue := CylinderMesh.new()
-	tongue.top_radius = 0.0
-	tongue.bottom_radius = 0.1 * size
-	tongue.height = 0.4 * size
-	_add(mark, tongue, _flat(TONGUE), at + Vector3(0, 0.2 * size, 0))
-	var core := SphereMesh.new()
-	core.radius = 0.075 * size
-	core.height = 0.26 * size
-	_add(mark, core, _flat(FLAME), at + Vector3(0, 0.1 * size, 0))
+	var mat := _flat(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add(mark, teardrop(0.12 * size, 0.4 * size), mat, at)
+
+
+## A teardrop of base radius about `radius` and `height` m (origin at its foot): a lathe whose
+## radius rises from the foot to its widest a third of the way up and closes to the tip.
+static func teardrop(radius: float, height: float) -> ArrayMesh:
+	const RINGS := 12
+	const SIDES := 12
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in RINGS:
+		for side in SIDES:
+			var quad: Array[Vector2] = [
+				Vector2(k, side), Vector2(k + 1, side), Vector2(k + 1, side + 1), Vector2(k, side + 1)
+			]
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				var t := quad[i].x / RINGS
+				var a := TAU * quad[i].y / SIDES
+				var r := radius * sin(PI * pow(t, 0.6))
+				st.set_color(FLAME.lerp(TONGUE, pow(t, 0.8)))
+				st.add_vertex(Vector3(cos(a) * r, t * height, sin(a) * r))
+	return st.commit()
 
 
 static func _box(size: Vector3) -> BoxMesh:

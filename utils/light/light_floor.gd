@@ -74,6 +74,23 @@ func is_open(xz: Vector2) -> bool:
 	return not _in(_holes, xz) and not is_rock(xz)
 
 
+## The index of the room's or corridor's body that holds `xz`, or -1 (a cave's floor, open ground or
+## rock): the floor region a light standing there lights.
+func body_at(xz: Vector2) -> int:
+	for i in _bodies.size():
+		if Geometry2D.is_point_in_polygon(xz, _bodies[i]):
+			return i
+	return -1
+
+
+## True where `xz` is on the floor region `body` (body_at's index; -1: any floor outside the bodies,
+## a cave's floor or open ground).
+func in_region(body: int, xz: Vector2) -> bool:
+	if body < 0:
+		return not _in(_bodies, xz) and is_floor(xz)
+	return Geometry2D.is_point_in_polygon(xz, _bodies[body])
+
+
 ## True where the floor point `at` (map frame) is seen by a camera that lies along `toward` from
 ## it (map frame, any length): the line from `at` toward the camera rises to the walls' tops' plane
 ## outside the rock. A floor point behind a near wall is hidden by the rock's top, and a mark drawn
