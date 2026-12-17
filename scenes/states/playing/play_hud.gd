@@ -160,6 +160,15 @@ func set_time(words: String, can_set: bool, tip: String) -> void:
 		_layout.call_deferred()
 
 
+## The time pebble shows only on a map with a sun: an enclosed place (RenderStyle.is_enclosed_look)
+## has no time of day, so the pebble is hidden and the Visuals sections take the corner.
+func set_time_shown(shown: bool) -> void:
+	if time_pebble.visible == shown:
+		return
+	time_pebble.visible = shown
+	_layout.call_deferred()
+
+
 ## The GM's pebbles (Tokens, Events) show only for the GM.
 func set_gm(is_gm: bool) -> void:
 	tokens_pebble.visible = is_gm
@@ -330,9 +339,11 @@ func _layout() -> void:
 	var time_size := time_pebble.get_combined_minimum_size()
 	time_pebble.size = time_size
 	time_pebble.position = Vector2(canvas.x - EDGE - time_size.x, EDGE)
+	# The sections end where the time pebble starts, or at the corner while it is hidden.
+	var row_end := time_pebble.position.x - GAP if time_pebble.visible else canvas.x - EDGE
 	if sections.x > 0.0:
 		_sections.size = sections
-		_sections.position = Vector2(time_pebble.position.x - GAP - sections.x, EDGE)
+		_sections.position = Vector2(row_end - sections.x, EDGE)
 		_place_focus_word()
 	var leave_size := leave_pebble.get_combined_minimum_size()
 	leave_pebble.size = leave_size

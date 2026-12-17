@@ -15,7 +15,8 @@ extends RefCounted
 ## "walls" WallEditor.apply_list, "structures" StructureEditor.apply_list (the whole list as JSON
 ## forms, like walls), "settlements" SettlementEditor.apply_list (likewise; the furnishings are
 ## derived, never sent), "rooms" RoomEditor.apply_plan (the enclosed floor's whole plan as its
-## JSON form; its rock and room cut travel as the "terra" op of the same group), "terra"
+## JSON form; its rock and room cut travel as the "terra" op of the same group), "lights"
+## LightEditor.apply_list (the placed light sources' whole list as its JSON form), "terra"
 ## TerraEditor.apply_edits (a terrain gesture's edits for one side,
 ## its ground side and the host's digests after it, which the peer checks once landed;
 ## docs/systems/terraform.md "The editor") and "terra_check" TerraEditor.apply_check (the digests
@@ -66,6 +67,7 @@ const KINDS: Array[String] = [
 	"props",
 	"settlements",
 	"rooms",
+	"lights",
 	"terra",
 	"terra_check",
 ]
@@ -99,6 +101,8 @@ static func op_of(entry: Dictionary, editor: RefCounted, undo: bool = false) -> 
 			key = "settlements." + key
 		&"RoomEditor":
 			key = "rooms." + key
+		&"LightEditor":
+			key = "lights." + key
 		&"TerraEditor":
 			key = "terra." + key
 		&"AuthoringEditor":
@@ -120,6 +124,8 @@ static func op_of(entry: Dictionary, editor: RefCounted, undo: bool = false) -> 
 			return _op("settlements", [_settlements_json(args[0]), args[1]])
 		"rooms.apply_plan":
 			return _op("rooms", [args[0]])
+		"lights.apply_list":
+			return _op("lights", [args[0]])
 		"terra.redo_gesture":
 			return _op("terra", _terra_side(args[0], true), true)
 		"terra.undo_gesture":
@@ -238,6 +244,8 @@ static func apply(op: Dictionary, editor: RefCounted) -> void:
 			editor.settlements.apply_list(args[0], args[1])
 		"rooms":
 			editor.rooms.apply_plan(args[0])
+		"lights":
+			editor.lights.apply_list(args[0])
 		"props":
 			editor.set_prop_cell(args[0], args[1])
 		"terra":

@@ -349,17 +349,22 @@ func rebuild() -> void:
 
 
 ## Points the shared light pools (LightPoolField) at this map: the contact field's rect, and its
-## walls and structures as what stops a pool (collected only when the pools have sources).
+## walls and structures as what stops a pool (collected only when the pools have sources). The
+## shared field outlives a map, so the callable holds weak references: a lambda that captured the
+## nodes themselves errors when called after they are freed, whatever it checks inside.
 func _follow_pools(layout: Rect2) -> void:
-	var map := _map
+	var map_ref: WeakRef = weakref(_map)
 	var holder := _surfaces.buildings()
 	var structures: Node = holder._structures if holder != null else null
+	var structures_ref: WeakRef = weakref(structures) if structures != null else null
 	LightPoolField.shared().set_map(
 		Rect2(layout.position, layout.size * TEXEL_M),
 		func() -> Array[PackedVector2Array]:
-			if not is_instance_valid(map):
+			var map := map_ref.get_ref() as Node3D
+			if map == null:
 				return [] as Array[PackedVector2Array]
-			return LightPoolOccluders.of_map(map, structures if is_instance_valid(structures) else null)
+			var held: Node = structures_ref.get_ref() as Node if structures_ref != null else null
+			return LightPoolOccluders.of_map(map, held)
 	)
 
 

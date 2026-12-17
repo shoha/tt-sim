@@ -540,8 +540,9 @@ func _sample(weights: PackedByteArray, n4: int, i: int) -> void:
 		if k < 0:
 			continue
 		_vals[k] = maxf(_vals[k], w)
+	# The base surface painted where it lies keeps its painted weight (PainterGroundPaths._planes).
 	if _base_slot >= 0:
-		_vals[_base_slot] = maxf(0.0, 1.0 - painted)
+		_vals[_base_slot] = maxf(_vals[_base_slot], 1.0 - painted)
 	for k in _slots:
 		var at := k * _n + i
 		var old := _plane[at]

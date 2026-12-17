@@ -58,7 +58,7 @@ func _init() -> void:
 	add_theme_constant_override("separation", 8)
 	var header := MenuHeader.new()
 	header.name = "RoomHeader"
-	header.setup("Rooms", "Draw rooms, corridors and doorways in the rock.")
+	header.setup("Rooms", "Carve rooms, corridors and doorways out of the rock.")
 	add_child(header)
 	_build_empty()
 	_build_floor()
@@ -127,7 +127,7 @@ func _build_floor() -> void:
 	_floor.add_child(style_field)
 	delete_button = Button.new()
 	delete_button.name = "RoomDeleteButton"
-	delete_button.text = "Delete"
+	delete_button.text = "Delete room"
 	delete_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	delete_button.pressed.connect(func() -> void: delete_requested.emit())
 	_floor.add_child(delete_button)
@@ -150,6 +150,7 @@ func show_state(has_floor: bool, wall: String, picked: String) -> void:
 			style_field.caption = CORRIDOR_CAPTION
 		_:
 			style_field.caption = NEXT_CAPTION
+	delete_button.text = "Delete corridor" if picked == "corridor" else "Delete room"
 	delete_button.disabled = picked == ""
 	delete_button.tooltip_text = (
 		"Pick a room or corridor to delete it."

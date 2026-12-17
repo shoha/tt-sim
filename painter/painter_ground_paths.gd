@@ -439,6 +439,9 @@ static func _planes(doc: MapDocument, ids: PackedStringArray) -> Array[PackedFlo
 		return planes
 	for i in n:
 		var painted := 0.0
+		# The base surface's own painted weight (a room's floor of the map's own surface): its plane
+		# is the larger of that and the share left under the paint, never the share alone.
+		var own_base := 0.0
 		for e in 4:
 			var w := weights[n * 4 + i * 4 + e] / 255.0
 			if w <= 0.0:
@@ -448,9 +451,12 @@ static func _planes(doc: MapDocument, ids: PackedStringArray) -> Array[PackedFlo
 			var k := slot_of[at] if at < slot_of.size() else -1
 			if k < 0:
 				continue
+			if k == base_slot:
+				own_base = maxf(own_base, w)
+				continue
 			if planes[k].is_empty():
 				planes[k].resize(n)
 			planes[k][i] = maxf(planes[k][i], w)
 		if base_slot >= 0:
-			planes[base_slot][i] = maxf(0.0, 1.0 - painted)
+			planes[base_slot][i] = maxf(own_base, 1.0 - painted)
 	return planes

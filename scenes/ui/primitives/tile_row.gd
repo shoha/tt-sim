@@ -90,7 +90,10 @@ func add_tile(
 	tile.text = label
 	tile.toggle_mode = true
 	# A picture tile's pick is a card's, an ink ring; a word tile's the small controls' ink fill.
-	tile.theme_type_variation = &"PictureTile" if photo_icons else &"Tile"
+	# A picture that fills its tile puts the label on the ring, so its tile pads the bottom more.
+	tile.theme_type_variation = &"Tile"
+	if photo_icons:
+		tile.theme_type_variation = &"PictureTileFill" if photo_fill else &"PictureTile"
 	tile.custom_minimum_size = tile_min_size
 	tile.icon = icon_texture if icon_texture else IconButton.load_icon(icon_name)
 	if photo_icons and icon_texture == null:

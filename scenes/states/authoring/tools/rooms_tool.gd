@@ -16,7 +16,7 @@ const LABEL := "Rooms"
 func _init() -> void:
 	id = ID
 	label = LABEL
-	summary = "Draw rooms, corridors and doorways in the rock."
+	summary = "Carve rooms, corridors and doorways out of the rock."
 	icon = "wall"
 	brush_mode = RoomBrush
 	on_rail = false

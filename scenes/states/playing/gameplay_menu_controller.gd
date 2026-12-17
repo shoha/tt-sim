@@ -320,11 +320,22 @@ func _update_hud() -> void:
 	_sync_picked()
 
 
-## The time pebble's words from the map's sun and weather; a player's says who set it.
+## The time pebble's words from the map's sun and weather; a player's says who set it. A map whose
+## light ignores the clock (LevelEnvironmentManager.has_clock: an enclosed map, or a painted mood
+## that holds its light still, as the editing light) has no time of day: the pebble is hidden.
+## The environment manager's painted_look_changed calls this again, so a preset picked in the Sky
+## pane or the Settings look row hides or shows the pebble in the same session.
 func _update_time_words() -> void:
 	if hud == null or not _level_play_controller or not _level_play_controller.has_active_level():
 		return
 	var level: LevelData = _level_play_controller.active_level_data
+	var manager := _level_play_controller.get_environment_manager()
+	var shown := not RenderStyle.is_enclosed_look(level.look)
+	if manager != null:
+		if not manager.painted_look_changed.is_connected(_on_painted_look_changed):
+			manager.painted_look_changed.connect(_on_painted_look_changed)
+		shown = manager.has_clock(level.look)
+	hud.set_time_shown(shown)
 	var sun: SunSettings = level.visual_settings.sun
 	var weather: WeatherSettings = level.weather
 	var words := PlayWords.time_words(
@@ -340,6 +351,10 @@ func _update_time_words() -> void:
 		var gm := _gm_name()
 		tip = PlayWords.fmt(&"set_by", [gm]) if gm != "" else PlayWords.say(&"set_by_host")
 	hud.set_time(words, is_gm, tip)
+
+
+func _on_painted_look_changed(_state: Dictionary) -> void:
+	_update_time_words()
 
 
 func _gm_name() -> String:

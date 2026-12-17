@@ -108,8 +108,10 @@ static func size_error(width_ft: int, depth_ft: int = 0) -> String:
 ## the glade is centered on its stage. Without the library a landform is not drawn (New map is
 ## refused then). The thin cover and the edge band are then greened
 ## (LandformPlacement.paint_sparse). The scatter rows are left empty:
-## they are generated from the masks once the map is shown. A size size_error() refuses gives
-## null, with the error pushed.
+## they are generated from the masks once the map is shown. An enclosed biome
+## (PaletteLibrary.is_enclosed) ignores the landform: its map is the biome's floor surface on a
+## plain terrain section (LandformPrims.shape with no form and no water), with no cover painted.
+## A size size_error() refuses gives null, with the error pushed.
 static func create(
 	size_ft: int,
 	biome_id: String,
@@ -130,6 +132,15 @@ static func create(
 	var doc := MapDocument.create_flat(
 		size_cells(size_ft, depth_ft), surface, PaletteLibrary.palette_version(root), seed_value
 	)
+	if PaletteLibrary.is_enclosed(biome):
+		# An enclosed place starts flat, dry and bare on its floor surface: the rock block and its
+		# rooms are drawn over it once the map is open (AuthoringController, RoomEditor.start_floor),
+		# and the rock needs a terrain section to stand on.
+		if prims == null:
+			prims = NewMapBuild.landform_prims()
+		if prims != null:
+			prims.call("shape", doc, [], [])
+		return doc
 	var stage := Vector2.ZERO
 	var glade := {}
 	var clearings: Array = []
@@ -172,6 +183,16 @@ static func planned_surfaces(
 	# By path: naming AuthoredTerrain would put the terrain and authoring code on the start-up graph.
 	var terrain: Variant = load("res://scenes/terrain/authored_terrain.gd")
 	return terrain.layer_surfaces(stand_in, root)
+
+
+## Whether new-map `spec` (from_spec's keys) starts an enclosed place: its biome is tagged
+## enclosed (PaletteLibrary.is_enclosed). Such a map is flat with no water and no cover, opens
+## filled with rock on the Rooms tab, and is drawn in RenderStyle.ENCLOSED_MOOD.
+static func is_enclosed_spec(spec: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT) -> bool:
+	var biome_id := String(spec.get("biome_id", BARE_BIOME))
+	if biome_id == BARE_BIOME or String(spec.get("proving_ground", "")) != "":
+		return false
+	return PaletteLibrary.is_enclosed(PaletteLibrary.biome(biome_id, root))
 
 
 ## create() from the new-map spec NewMapDialog emits and AuthoringController opens:

@@ -160,7 +160,9 @@ func test_scrubbing_the_time_moves_the_ground_one_way_with_no_step() -> void:
 			var green := ""
 			var last := {}
 			for i in int(roundf((span.y - span.x) / STEP_H)) + 1:
-				var el := DefaultSun.settings_for_time(span.x + i * STEP_H).elevation_degrees
+				var hour_el := DefaultSun.settings_for_time(span.x + i * STEP_H).elevation_degrees
+				# What every reader takes: an enclosed or held mood holds its key's elevation.
+				var el := PainterSheet.clock_elevation(core, mood, hour_el)
 				var now := {}
 				for role: String in ["ground", "grass"]:
 					var ramp := PainterTones.ramp(core, mood, role, el, role + "-")

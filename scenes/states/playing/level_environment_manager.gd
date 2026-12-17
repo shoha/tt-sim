@@ -740,6 +740,22 @@ func set_look(look: Dictionary) -> void:
 	apply_render_style()
 
 
+## Whether the level, with its look field [param look], follows the time of day in the light it is
+## drawn in now (the last painted_look_changed state). An enclosed look never does; under Classic
+## every open map does; a painted mood that holds its light still (PainterSheet.is_still: enclosed
+## or held, as the editing light) does not. The play HUD shows the time control only when this is
+## true. Here and not in RenderStyle, which start-up code compiles and which must not name the
+## sheet.
+func has_clock(look: Variant) -> bool:
+	if RenderStyle.is_enclosed_look(look):
+		return false
+	if _painted_state.is_empty():
+		return true
+	var id := str(_painted_state.get("sheet", ""))
+	var sheet := PainterSheet.load_sheet(id if not id.is_empty() else RenderStyle.DEFAULT_SHEET)
+	return not PainterSheet.is_still(sheet, str(_painted_state.get("mood", "")))
+
+
 ## {"style", "sheet", "mood"} the level is drawn in now (RenderStyle.resolve).
 func get_render_style() -> Dictionary:
 	return RenderStyle.resolve(_look, _preset)

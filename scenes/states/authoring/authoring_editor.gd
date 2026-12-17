@@ -69,6 +69,8 @@ var walls: WallEditor = null
 var settlements: SettlementEditor = null
 ## The enclosed floor's edits (rock, rooms, corridors), made by create().
 var rooms: RoomEditor = null
+## The placed light sources' edits, made by create().
+var lights: LightEditor = null
 ## The structure (building) edits, made by create().
 var structures: StructureEditor = null
 ## The fire edits, and the map's fire drawing (null without one).
@@ -128,6 +130,7 @@ static func create(
 	editor.structures = StructureEditor.create(editor)
 	editor.settlements = SettlementEditor.create(editor)
 	editor.rooms = RoomEditor.create(editor)
+	editor.lights = LightEditor.create(editor)
 	editor.fire = FireEditor.create(editor)
 	editor.terra = TerraEditor.create(editor)
 	editor.terra.water_tools.use_worker = spread_presses

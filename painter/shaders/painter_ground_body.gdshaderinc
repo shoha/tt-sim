@@ -2076,8 +2076,18 @@ void fragment() {
 		// The enclosed floor (room_ink.gdshaderinc): the rock's top and the cut are flat ink,
 		// unlit, and the skirt round the map is the block's dark side. A dab above the ink is
 		// dropped (the ink covers it).
-		float ink_a = skirt ? 1.0 : 0.0;
-		vec3 ink = skirt ? INK_COL : ink_at(xz, v_wy, ink_a);
+		// The block's outer side face (steep, facing out, within SIDE_REACH_M of the board's edge: the
+		// fill's rim leaves it about 0.5-0.75 m in, sloped over a cell) and the rim at its foot are the
+		// block's dark side as well, a step darker than the top: drawn as ground they read as a band of
+		// day-coloured floor past the board's edge.
+		vec3 side_n = normalize(v_n);
+		vec2 near_edge = sign(xz) * step(half_extent - vec2(SIDE_REACH_M), abs(xz));
+		bool below_top = v_wy < ink_y() - INK_RIM_M;
+		bool on_rim = any(greaterThan(abs(xz), half_extent - vec2(BOARD_RIM_M)));
+		bool out_face = side_n.y < 0.6 && dot(side_n.xz, near_edge) > 0.5;
+		bool dark_side = skirt || (below_top && (on_rim || out_face));
+		float ink_a = dark_side ? 1.0 : 0.0;
+		vec3 ink = dark_side ? INK_COL * SIDE_DARK : ink_at(xz, v_wy, ink_a);
 #ifdef PAINTER_DAB
 		if (v_wy > ink_y() - 0.05) {
 			discard;
@@ -2235,7 +2245,7 @@ void light() {
 			vec3 own = f_lit / f_edge.y;
 			vec3 shade_hue = lp_unit(lp_lin(light_pool_shade.rgb)) * lum(own);
 			own = mix(own, shade_hue, ROOM_FLOOR_OWN_SHADE * room_floor);
-			col = lp_room(lp, own) * f_edge.y;
+			col = lp_room_to(lp, own, 1.0, mix(LP_VALUE_RANGE.y, LP_FLOOR_VALUE_MAX, room_floor)) * f_edge.y;
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);

@@ -81,6 +81,10 @@ var _dab: ShaderMaterial = null
 var _grid_bound := -1
 ## Node instance id -> [node, the material_override it had].
 var _overrides: Dictionary = {}
+## Whether the mood is enclosed, so the skirt is hidden (_sync_skirt).
+var _skirt_hidden := false
+## Skirt instance id -> [skirt, whether it was visible], for the skirts _sync_skirt hid.
+var _hidden_skirts: Dictionary = {}
 ## [mesh, surface, original, stand-in, plant entry] per replaced scatter surface.
 var _swapped: Array = []
 ## Mesh instance id -> true for every species looked at (painted or left Classic).
@@ -184,7 +188,34 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	if _water == null:
 		_water = PainterWater.new()
 	_water.paint(_map, applied)
+	# An enclosed place ends at the board's edge, in the void: no ground runs on past it, so the
+	# skirt is hidden while the mood is enclosed and shown again under an open one.
+	_skirt_hidden = PainterSheet.is_enclosed(sheet, applied["mood"])
+	_sync_skirt()
 	return true
+
+
+## Hides the terrain's skirt under an enclosed mood (_skirt_hidden), remembering whether it was
+## shown so release() and an open mood give it back.
+func _sync_skirt() -> void:
+	var skirt: MeshInstance3D = _terrain.get_skirt() if is_instance_valid(_terrain) else null
+	if skirt == null:
+		return
+	var id := skirt.get_instance_id()
+	if _skirt_hidden and not _hidden_skirts.has(id):
+		_hidden_skirts[id] = [skirt, skirt.visible]
+		skirt.visible = false
+	elif not _skirt_hidden:
+		_show_skirts()
+
+
+## Gives every skirt _sync_skirt hid its visibility back.
+func _show_skirts() -> void:
+	for id: int in _hidden_skirts:
+		var entry: Array = _hidden_skirts[id]
+		if is_instance_valid(entry[0]):
+			(entry[0] as Node3D).visible = entry[1]
+	_hidden_skirts.clear()
 
 
 ## Puts every material back as it was before the first paint() and stops following the map.
@@ -215,6 +246,8 @@ func release() -> void:
 		if is_instance_valid(pair[0]):
 			(pair[0] as GeometryInstance3D).material_override = pair[1]
 	_overrides.clear()
+	_skirt_hidden = false
+	_show_skirts()
 	for entry: Array in _swapped:
 		var mesh := entry[0] as Mesh
 		if mesh != null and mesh.surface_get_material(entry[1]) == entry[3]:
@@ -553,6 +586,7 @@ func _dress(node: Node) -> void:
 	elif named == AuthoredTerrain.SKIRT_NAME:
 		_ground_material()
 		material = _skirt
+		_sync_skirt.call_deferred()
 		# The channel patch where a river leaves the map is a child of the skirt with the skirt's
 		# own Classic material: left so, it would show as a dark, unbrushed rectangle against the
 		# painted ground. UV is the map-frame XZ, as the skirt's.

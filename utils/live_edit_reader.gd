@@ -34,6 +34,7 @@ const ARITY := {
 	"structures": 2,
 	"settlements": 2,
 	"rooms": 1,
+	"lights": 1,
 	"props": 2,
 	"terra": 4,
 	"terra_check": 2,
@@ -130,6 +131,8 @@ func read(kind: String, args: Array, redo: bool = true) -> Array:
 			out = [_settlement_list(args[0]), _area(args[1])]
 		"rooms":
 			out = [_room_plan(args[0])]
+		"lights":
+			out = [_light_list(args[0])]
 		"props":
 			out = [args[0], _cell_rows(args[0], args[1])]
 		"terra":
@@ -327,6 +330,17 @@ func _room_plan(value: Variant) -> Dictionary:
 		_fail("rooms: " + read)
 		return {}
 	return io.plan_json(read)
+
+
+## A lights edit's list (MapLightIO.list_json's form), rebuilt from the records MapLightIO reads
+## out of it.
+func _light_list(value: Variant) -> Dictionary:
+	var io: Variant = MapDocumentIO.lights_io()
+	var read: Variant = io.list_from(value, _doc.extent_m())
+	if read is String:
+		_fail("lights: " + read)
+		return {}
+	return io.list_json(read)
 
 
 func _structure_list(value: Variant) -> Array[Structure]:

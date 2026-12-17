@@ -89,8 +89,50 @@ func test_which_gesture_a_press_starts() -> void:
 		assert_eq(g.click, c[2], "click at %s" % c[0])
 
 
+## A room drawn as far as the tool allows into each corner of the board keeps at least
+## ROCK_MARGIN_M of rock between its wall's outer face and the block's side (BLOCK_RIM_M inside
+## the board) on all four edges, for either wall style.
+func test_a_carve_keeps_a_rock_margin_at_every_edge() -> void:
+	var p := _plan()
+	for wall: String in RoomPlan.WALLS:
+		var half_wall := float(RoomPlan.THICKNESS[wall]) * 0.5
+		var side := p.board.grow(-RoomGesture.BLOCK_RIM_M)
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var press := corner * 10.0
+			var g := RoomGesture.begin(p, press, wall)
+			var drawn: RoomPlan = g.plan_at(corner * 200.0)
+			assert_true(g.clamped, "%s %s: clamped" % [wall, corner])
+			var box := RoomGesture.box_of(drawn.rooms[-1]["outline"]).grow(half_wall)
+			var gaps := [
+				box.position.x - side.position.x,
+				box.position.y - side.position.y,
+				side.end.x - box.end.x,
+				side.end.y - box.end.y,
+			]
+			for gap: float in gaps:
+				assert_gte(gap, RoomGesture.ROCK_MARGIN_M - 0.001, "%s %s: rock" % [wall, corner])
+			assert_almost_eq(
+				minf(minf(gaps[0], gaps[1]), minf(gaps[2], gaps[3])),
+				RoomGesture.ROCK_MARGIN_M,
+				0.001,
+				"%s %s: as far as the tool allows" % [wall, corner]
+			)
+
+
+## A drawn room and a drawn corridor take the floor the press names (the place's own), and
+## "flagstone" when none is named.
+func test_a_drawn_room_takes_the_places_floor() -> void:
+	var p := _plan()
+	var g := RoomGesture.begin(p, Vector2(12, 10), "masonry", "crypt_slab")
+	assert_eq(String(g.plan_at(Vector2(15, 13)).rooms[-1]["surface"]), "crypt_slab")
+	var c := RoomGesture.begin(p, Vector2(-6.5, 1), "masonry", "crypt_slab")
+	assert_eq(String(c.plan_at(Vector2(-12, 1)).corridors[-1]["surface"]), "crypt_slab")
+	var plain := RoomGesture.begin(p, Vector2(12, 10), "masonry")
+	assert_eq(String(plain.plan_at(Vector2(15, 13)).rooms[-1]["surface"]), "flagstone")
+
+
 ## A drag past the board's edge stops at it: a drawn room, a moved room and a corridor's end stay
-## EDGE_INSET_M inside the board, and the plan is one the model takes.
+## inset() inside the board, and the plan is one the model takes.
 func test_the_edge_clamps_instead_of_refusing() -> void:
 	var p := _plan()
 	var inner := RoomGesture.inner(p.board)
@@ -275,8 +317,10 @@ func test_escape_leaves_the_document_as_it_was_and_the_edge_clamps() -> void:
 	var o: PackedVector2Array = (rig.doc.rooms as RoomPlan).rooms[0]["outline"]
 	var half := rig.doc.extent_m() * 0.5
 	for q in o:
-		assert_lte(absf(q.x), half.x - RoomGesture.EDGE_INSET_M + 0.001, "inside the map")
-	assert_almost_eq(RoomGesture.box_of(o).position.x, -half.x + 1.0, 0.5, "at the west edge")
+		assert_lte(absf(q.x), half.x - RoomGesture.inset() + 0.001, "inside the map")
+	assert_almost_eq(
+		RoomGesture.box_of(o).position.x, -half.x + RoomGesture.inset(), 0.5, "at the west edge"
+	)
 	assert_eq(rig.history.undo_count(), undos + 1, "one entry")
 
 

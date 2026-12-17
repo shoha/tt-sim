@@ -175,8 +175,9 @@ static func biomes(root: String = DEFAULT_ROOT) -> Array[Dictionary]:
 
 
 ## Whether `biome` (an entry of biomes()) is an enclosed indoor place (a dungeon, crypt or cave:
-## its def is tagged ENCLOSED_TAG). New map offers only the open biomes, since nothing yet gives
-## an enclosed one its own sky, light and landform.
+## its def is tagged ENCLOSED_TAG). New map offers these in a group of their own and makes such a
+## map flat, filled with rock and drawn in the enclosed mood (NewMap.is_enclosed_spec,
+## RenderStyle.ENCLOSED_MOOD).
 static func is_enclosed(biome: Dictionary) -> bool:
 	return (biome.get("tags", []) as Array).has(ENCLOSED_TAG)
 

@@ -240,6 +240,7 @@ The traps that cost the most time (the full list is `docs/VALIDATION_BRIDGE.md` 
 - **`game_state` token positions do not move offline**: verify a drag with `game_eval` on the live body or a screenshot
 - **Brush strokes need real frames**, and `OptionButton` popups need `game_key`, not clicks
 - **`game_eval` runs against the current scene**: reach autoloads with `get_node("/root/<Name>")`; engine singletons are unreachable, so use a `@run` probe
+- **`Bridge did not connect within <n>s`**: `game_launch` waits up to 45 s for port 7777 (`BRIDGE_START_TIMEOUT_MS` in `tools/mcp/src/process-manager.ts`) and fails at once if Godot exits; the message gives the time actually waited. A windowed start opens the port after about 5 s. The bridge script must not name game classes as types (`TokenState`, `CameraController`, `DrawerContainer`): loading it compiles each named class's script graph, which held the port back to about 12 s. After editing `process-manager.ts`, rebuild with `npm run build` in `tools/mcp` (`dist/` is not tracked)
 - **`CONNECTION_CLOSED` at session start**: `node` is not on the PATH Claude Code inherits; `tools/mcp/run-server.cmd` resolves it, and the doc has a no-MCP fallback over TCP 7777
 
 ## CI/CD

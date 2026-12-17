@@ -1738,10 +1738,16 @@ view itself, with one piece of chrome: the `AuthoringPanel` rail on the left edg
 `LAYER_DIALOG`) is the only question before a new map: a `MenuHeader` ("New map", closable),
 a Size `TileField` (100 / 150 / 200 ft as words alone on 40 px tiles, 20 / 30 / 40 squares
 in the tooltips), a Start from `TileField` of the palette biomes' pictures plus Bare ground
-(the bare surface's albedo; the enclosed biomes, a def tagged `enclosed` such as core's dungeon,
-crypt and cave, are left out by `NewMapDialog.offered_biomes`, since nothing gives them their own
-sky, light and landform yet: they stay in the library, the biome designer and the authoring
-palettes), three columns, `photo_icons` so pictures draw untinted at their
+(the bare surface's albedo), then the enclosed places (`NewMapDialog.enclosed_biomes`: a def tagged
+`enclosed`, core's crypt and dungeon, less `HELD_BACK_PLACES`) as picture tiles at the end of the
+same grid, so ten open places and two enclosed ones fill the wide sheet's two lines and one tile is
+ever marked. An enclosed tile's picture has no sky: an engine crop of a new map of that place in play
+(its seed room and lamp), `assets/enclosed_tiles/<place>.png`, cut from a windowed render job's frame
+at the strip's size, or the rock's ink when there is none (`drawn_enclosed`). Picking one hides the
+Landform row and its caption inside a box that keeps their height (the sheet does not jump), the
+header says "Pick a size and a place to start from." and the ground caption reads "A dungeon starts
+as solid rock. Drag across it to carve your first room." (`enclosed_note`). Three columns,
+`photo_icons` so pictures draw untinted at their
 size, with the ground the choice implies ("Ground: forest floor") at the end of its caption
 line (`TileField.show_note`). A biome's picture is `BiomeThumbnail.of()`: the palette's gray
 studio render with the gray keyed out over a small painted landscape (the backdrop's morning

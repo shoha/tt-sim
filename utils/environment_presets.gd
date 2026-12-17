@@ -372,24 +372,6 @@ const PRESETS = {
 		"glow_intensity": 0.2,
 		"glow_bloom": 0.03,
 	},
-	"underwater":
-	{
-		"description": "Underwater: blue-green murky depths",
-		"background_mode": Environment.BG_COLOR,
-		"background_color": Color(0.02, 0.08, 0.12),
-		"ambient_light_color": Color(0.1, 0.25, 0.35),
-		"ambient_light_energy": 0.4,
-		"fog_enabled": true,
-		"fog_light_color": Color(0.05, 0.15, 0.25),
-		"fog_light_energy": 1.2,
-		"fog_density": 0.05,
-		"fog_height_density": 0.8,
-		"tonemap_mode": Environment.TONE_MAPPER_FILMIC,
-		"tonemap_exposure": 0.9,
-		"glow_enabled": true,
-		"glow_intensity": 0.3,
-		"glow_bloom": 0.08,
-	},
 	"hell":
 	{
 		"description": "Infernal realm: fiery red and orange glow",
@@ -493,7 +475,7 @@ const PRESETS = {
 const PRESET_GROUPS := {
 	"Outdoor": ["outdoor_day", "outdoor_overcast", "outdoor_sunset", "outdoor_night"],
 	"Indoor": ["indoor_neutral", "dungeon_dark", "dungeon_crypt", "cave", "tavern"],
-	"Fantasy": ["forest", "swamp", "underwater", "hell", "ethereal", "arctic", "desert"],
+	"Fantasy": ["forest", "swamp", "hell", "ethereal", "arctic", "desert"],
 	"Other": ["none", "bright_editor"],
 }
 
@@ -600,6 +582,14 @@ static func get_preset_names() -> Array[String]:
 		names.append(key)
 	names.sort()
 	return names
+
+
+## [param preset_name] if it names a preset in PRESETS, else "" (the default: the map's own
+## lighting, painted as summer). A saved level or a host's broadcast may name a preset this build
+## does not have; it opens on the default rather than on an unlit fallback. Pure.
+static func sanitize_preset_name(preset_name: Variant) -> String:
+	var name := str(preset_name) if preset_name is String or preset_name is StringName else ""
+	return name if PRESETS.has(name) else ""
 
 
 ## Get a preset's description

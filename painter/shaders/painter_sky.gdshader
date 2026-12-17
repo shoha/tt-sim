@@ -13,6 +13,12 @@
 // the map's (the biome's silhouette from StreetSkyLook, the map's seed). The table view never sets
 // eye_on, so it draws exactly what it drew before. The cubemap pass (the radiance map) never
 // draws the backdrop either, so reflections are the gradient's at the eye too.
+//
+// The void. Under an enclosed mood PainterScene sets void_on and the void's colour
+// (PainterScene.VOID_COLOR, a deep indigo a step lighter than the rock's ink, so the ink slab is
+// the darkest shape on screen and the board has a silhouette): the background is that one colour
+// under a soft, dithered screen vignette, with no gradient, glow, far ground, hills or clouds, in
+// the table view and at the eye.
 
 shader_type sky;
 
@@ -26,6 +32,22 @@ uniform float glow_amount : hint_range(0.0, 1.0) = 0.35;
 uniform float sky_curve : hint_range(0.1, 2.0) = 0.6;
 // The width of the soft band where the sky meets the far ground (EYEDIR.y).
 uniform float foot_blend : hint_range(0.001, 0.5) = 0.08;
+
+group_uniforms void_surround;
+// 1 under an enclosed mood (PainterScene): the whole background is void_color, with a soft
+// vignette that takes void_vignette of it away at the screen's corners. Table view and eye alike.
+uniform float void_on : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 void_color : source_color = vec3(0.03, 0.03, 0.06);
+uniform float void_vignette : hint_range(0.0, 1.0) = 0.55;
+// Where the vignette starts and where it is full, as a share of the screen's half diagonal (the
+// frame's corners sit at about 1.29 under the 0.82 squash). The table view's board covers the
+// frame out to about 1.0, so the void keeps its colour beside the board and darkens only toward
+// the corners: from 0.45 the visible void measured sRGB (13, 9, 30), the vignette already spent.
+const float VOID_INNER = 0.9;
+const float VOID_OUTER = 1.32;
+// The dither's amplitude, a share of the void's colour: about one 8-bit step at the void's
+// indigo, so the vignette's slow fall shows no bands.
+const float VOID_DITHER = 0.035;
 
 group_uniforms eye;
 // 0 in the table view; 1 at the eye (EyeSky), where the hills and clouds are drawn.
@@ -238,7 +260,19 @@ void sky() {
 		color = mix(color, glow_color, clamp(glow, 0.0, 1.0));
 	}
 	color = mix(color, foot_color, below);
-	if (eye_on > 0.5 && !AT_CUBEMAP_PASS) {
+	if (void_on > 0.5) {
+		// An enclosed place: no sky, no far ground, no backdrop, only the void's one colour,
+		// darkened toward the screen's corners by a soft vignette and dithered against banding
+		// (none in the radiance pass, which has no screen).
+		float fall = 0.0;
+		float grain = 0.0;
+		if (!AT_CUBEMAP_PASS) {
+			vec2 d = (SCREEN_UV - 0.5) * vec2(1.0, 0.82);
+			fall = smoothstep(VOID_INNER, VOID_OUTER, length(d) * 2.0);
+			grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		}
+		color = void_color * (1.0 - void_vignette * fall) * (1.0 + VOID_DITHER * (grain - 0.5));
+	} else if (eye_on > 0.5 && !AT_CUBEMAP_PASS) {
 		color = backdrop(color, normalize(EYEDIR), LIGHT0_DIRECTION, LIGHT0_ENABLED);
 	}
 	COLOR = color;

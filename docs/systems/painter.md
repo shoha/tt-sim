@@ -18,11 +18,11 @@
 
 - Classic, the base renderer the painter swaps its shaders over: every host's `release()` puts
   Classic's materials and light back. `RenderStyle.resolve` selects it when the Settings choice is
-  Classic, when Map's choice meets a level whose `look` is Classic or unset, and always on the ten
-  presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`, `cave`,
-  `tavern`, `underwater`, `hell`, `ethereal`, `none`, `bright_editor`). Classic stays until the
-  owner declares the Painted look at parity; whether those ten presets get moods is the owner's
-  decision.
+  Classic, when Map's choice meets a level whose `look` is Classic or unset, and always on the
+  seven presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`,
+  `cave`, `tavern`, `hell`, `ethereal`). Classic stays until the owner declares the Painted look at
+  parity. The utility presets paint: `none` (the map's own lighting, which the painter cannot keep)
+  as `summer`, `bright_editor` as `editing`.
 
 **Switches that stay** (the measurement and A/B flags are under "Switches" below)
 
@@ -34,6 +34,7 @@
 | `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
 | `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
+| `held`, `cast-shadow` (sheet numbers, per mood) | 0, 1 (a clocked open sky that casts the level's shadows) | the mood's `:world` block in the sheet | `held: 1` keeps the open sky but holds the light still: one `high` keyframe at every hour and the key fixed at `key-el`/`key-az` (`PainterSheet.is_still`). `cast-shadow` scales the level's shadow opacity (0: no cast shadows). Only `editing` sets them: `held: 1`, `cast-shadow: 0`, the `bright_editor` preset's editing light |
 | `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
 | `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 0 (core sheet: contact only) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (no token shadows, contact only, contact and cast): the card that records the choice deletes the losing side |
 
@@ -233,7 +234,12 @@ worker thread once their data is loaded.
   (optional), each a complete set of color roles and numbers for one sun height. The resolver
   blends the two keyframes either side of the level's sun elevation; the sun's direction is never
   in the sheet. `RenderStyle.MOOD_FOR_PRESET` maps each environment preset to a mood or to "",
-  which draws Classic; a look's own mood wins over the preset's.
+  which draws Classic; a look's own mood wins over the preset's. An enclosed or held mood
+  (`PainterSheet.is_still`) has one `high` keyframe, held at every hour with the key fixed at
+  `key-el`/`key-az`. The held `editing` mood is the `bright_editor` preset's editing light: summer's
+  midday roles under a key 70 degrees up, `cast-shadow: 0`, a shallow shade (`shade-depth` 0.88,
+  `ground-shade-depth` 0.9, pulls 0.3), a near-white warm ambient at 0.7, no air, motes or mist and
+  a pale sky; it is offered in the Sky pane's preset list (group "Other").
 - **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
   tone are measured from the asset's own material. A new mood or sun elevation re-tones the same
@@ -310,7 +316,8 @@ worker thread once their data is loaded.
 Godot's own lights do nothing on a painted surface (its `light()` reads only the key's direction
 and shadow), so a light source is paint. `LightPoolField` (`utils/light/light_pool_field.gd`, one shared
 per process) holds the map's sources, each a record `{position, radius, color, strength, kind}` under
-an id whose prefix names its owner (`fire:` for `FireLights`, the map document's later), and rasters
+an id whose prefix names its owner (`fire:` for `FireLights`, `doc:` for the lights the author placed in
+the map document, set by `LightView`: [lights.md](lights.md)), and rasters
 them on the CPU into one map-wide RGBA8 field: alpha the pool strength (the screen sum of each
 source's weight, a cone from the source to its edge, shaped by its kind: a `shaft` of
 daylight is a firm patch), rgb the pools' colour mixed by squared weight. Light flows radially from
@@ -464,6 +471,33 @@ exactly one `high` keyframe, `PainterSheet.clock_elevation` gives every reader i
 `PainterScene` aims the key at `key-el` and `key-az` whatever the time of day and publishes a sun
 weight of 0, so the fire's gate is open. `enclosed_provisional` is a provisional stand-in (a walled
 stone room's dim indigo palette) for tests and captures, mapped from no preset.
+
+**How a map is enclosed.** A level records it in its saved look: New map writes
+`RenderStyle.enclosed_look()` (Painted, mood `RenderStyle.ENCLOSED_MOOD`, today
+`enclosed_provisional`, the one name the real Interior and Underground moods replace) when the
+picked biome is tagged `enclosed` (`AuthoringController._open_request`, `NewMap.is_enclosed_spec`).
+`RenderStyle.resolve` keeps Painted in that mood whatever the preset and the Settings choice; an open
+map's look is untouched. Play hides the time pebble (`PlayHud.set_time_shown`), the one control
+that opens the Sun pane, so an enclosed map offers no clock and no sun.
+
+**The void.** Under an enclosed mood there is no sky, no far ground and no backdrop, in the table
+view and at the eye: `PainterScene._apply_env` sets `void_on` on `painter_sky.gdshader`, whose
+background is then `void_color` (`PainterScene.VOID_COLOR`, sRGB (40, 32, 80): a deep indigo a step
+LIGHTER than the rock's ink, so the ink slab is the darkest shape on screen and the board has a
+silhouette; the mood's `sky` tone read as a black, 1.03:1 against the slab's side, and hid the
+vignette) under a soft screen vignette: `VOID_VIGNETTE` (0.85, linear) of it taken away from 0.9 to
+1.32 of the half diagonal (a smoothstep; the table view's board covers the frame out to about 1.0, so
+a ramp from 0.45 had spent itself where the void shows, sRGB (13, 9, 30)), dithered by `VOID_DITHER`
+against banding. The terrain's
+skirt (TerrainSkirt) is hidden while the mood is enclosed and shown again under an open one
+(`PainterSurfaces._sync_skirt`).
+
+**The block's dark side.** Past the rock's top edge an enclosed map shows only ink and void: the rock
+fill leaves a 0.5 m rim, so the block has an outer side face (about 3 m, at 14.5 to 14.74 m on a
+15.24 m half extent) that the ground shader would draw as floor ground, a band of day-coloured
+ashlar past the board's edge. `painter_ground_body`'s room branch draws that face (steep, facing out,
+within `SIDE_REACH_M` 1.5 m of the edge) and the rim at its foot as `INK_COL * SIDE_DARK` (0.55),
+a step darker than the top, on every side.
 
 ## Runtime
 
