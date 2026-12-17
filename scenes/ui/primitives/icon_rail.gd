@@ -20,6 +20,9 @@ extends BoxContainer
 
 signal item_pressed(id: StringName)
 signal selection_changed(id: StringName)
+## A disabled item was clicked: it cannot act, so the host says why (its tooltip), which a touch
+## or keyboard user cannot reach by hovering.
+signal refused_pressed(id: StringName)
 
 const ITEM_SIZE := 36.0
 const ITEM_GAP := 4
@@ -119,6 +122,8 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 		button.focus_exited.connect(queue_redraw)
 	button.set_meta("ui_silent", true)
 	button.pressed.connect(_on_item_pressed.bind(id))
+	# A disabled button emits no `pressed`, but its gui_input still arrives.
+	button.gui_input.connect(_on_refused_input.bind(id))
 	var item: Control = button
 	if discs:
 		item = _disc_cell(id, button, tooltip)
@@ -438,6 +443,15 @@ func _on_item_input(event: InputEvent, id: StringName) -> void:
 	if auto_select:
 		_on_item_pressed(next)
 	grab_item_focus(next)
+
+
+## A left press on a disabled item: refused_pressed, so the host can say why.
+func _on_refused_input(event: InputEvent, id: StringName) -> void:
+	var press := event as InputEventMouseButton
+	if press == null or not press.pressed or press.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if _buttons.has(id) and (_buttons[id] as Button).disabled:
+		refused_pressed.emit(id)
 
 
 func _on_item_pressed(id: StringName) -> void:

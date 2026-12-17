@@ -36,7 +36,9 @@ extends Node
 ## size and strength, and the brush reports its state back (active tool tint, size). The
 ## tools are ToolRegistry's: each ToolDescriptor says which brush mode it runs, whether the
 ## open map can take it and what it warms when picked (_select_tool), and how its rail item
-## shows that (_refresh_tools, after the map opens and after every edit, undo and redo).
+## shows that (_refresh_tools, after the map opens and after every edit, undo and redo). Above
+## the descriptors stands the open map's offer (MapOffer, from the level's look): a tool it leaves
+## out or greys is never picked, by the rail, its key, a pane's button or a render job.
 
 signal loading_started
 signal loading_progress(progress: float, status: String)
@@ -55,10 +57,10 @@ const REOPEN_WAIT_MS := 20000
 ## Longest a fresh enclosed map waits for its Rooms pane to open before framing Home beside it
 ## (_frame_opening), in frames.
 const OPENING_PANE_FRAMES := 120
-## Whether a new enclosed map opens with one seed room carved and lit at its middle
-## (start_enclosed), and the room's size in meters. Off, it opens as plain rock.
-const SEED_ROOM := true
+## The size in meters of the seed room a new enclosed map opens with (start_enclosed).
 const SEED_ROOM_SIZE_M := Vector2(8.0, 7.0)
+## The group the controller joins, so the F1 help can ask the open map's offer.
+const GROUP := &"authoring_controller"
 ## Where the seed room's lamp stands (map XZ): in the room's far quarter from the home view. The
 ## home camera looks down at 21.6 degrees from the +X +Z side, so the 3 m rock and walls in front
 ## hide the floor for 7.6 m behind them (3 / tan 21.6): a lamp at the middle of a 6 x 5 m room was
@@ -68,6 +70,8 @@ const SEED_ROOM_SIZE_M := Vector2(8.0, 7.0)
 const SEED_LAMP_XZ := Vector2(-2.0, -2.0)
 
 var level: LevelData = null
+## What the open map offers (MapOffer.of_look(level.look)): set as each map opens.
+var offer: MapOffer = MapOffer.new()
 var document: MapDocument = null
 var session: AuthoringSession = AuthoringSession.new()
 var history: AuthoringHistory = AuthoringHistory.new()
@@ -113,6 +117,7 @@ var _crossings_warmed: bool = false
 
 func _ready() -> void:
 	set_process(false)
+	add_to_group(GROUP)
 
 
 ## Wires the controller to a fresh GameMap (already in the tree) and builds the tool drawer.
@@ -183,6 +188,11 @@ func _build_ui() -> void:
 	panel.water_speed_changed.connect(func(speed: float) -> void: WaterTool.of(brush).speed = speed)
 	panel.bridge_kind_selected.connect(_on_bridge_kind_selected)
 	panel.pick_up_requested.connect(_select_tool)
+	# A greyed tool clicked or keyed says why, quietly (an info toast, not a warning).
+	panel.tool_refused.connect(
+		func(_id: StringName, reason: String) -> void:
+			UIManager.show_toast(reason, UIManager.TOAST_INFO, 4.0)
+	)
 	panel.brush_size_changed.connect(func(radius: float) -> void: brush.set_radius(radius))
 	panel.brush_strength_changed.connect(func(flow: float) -> void: brush.set_flow(flow))
 	# A tool that brings its own pane wires it here, when the pane is built (on its first show:
@@ -245,16 +255,14 @@ func _fill_enclosed() -> void:
 
 
 ## Fills `editor`'s map with rock (RoomEditor.start_floor, the floor at the ground under the map's
-## middle) and, while SEED_ROOM is on, carves one room of SEED_ROOM_SIZE_M at the map's middle on
-## the place's own floor (the document's base surface) with the Rooms tool's default walls, and
-## stands one lamp in it at SEED_LAMP_XZ (LightEditor.add_light): the first frame shows lit walls
-## and a warm pool on the ink board, not a blank dark block, and the room is one Delete away. False
-## when the rock could not be filled.
+## middle), carves one room of SEED_ROOM_SIZE_M at the map's middle on the place's own floor (the
+## document's base surface) with the Rooms tool's default walls, and stands one lamp in it at
+## SEED_LAMP_XZ (LightEditor.add_light): the first frame shows lit walls and a warm pool on the ink
+## board, not a blank dark block, and the room is one Delete away. False when the rock could not be
+## filled.
 static func start_enclosed(editor: AuthoringEditor) -> bool:
 	if not editor.rooms.start_floor(RoomsTool.floor_base(editor)):
 		return false
-	if not SEED_ROOM:
-		return true
 	var rect := Rect2(-SEED_ROOM_SIZE_M * 0.5, SEED_ROOM_SIZE_M)
 	var surface := editor.document.base_surface
 	var wall := RoomBrush.new().style
@@ -303,6 +311,7 @@ func _open_async(
 	_is_open = false
 	ground_fit = {}
 	level = opened
+	offer = MapOffer.of_look(opened.look)
 	_game_map.map_loading = true
 	loading_started.emit()
 	loading_progress.emit(0.1, NewMap.opening_status(spec))
@@ -419,7 +428,7 @@ func _open_async(
 	if _designer_config.is_empty():
 		saving.start_autosave()
 		# An older map's note shows on every open; the first-strokes card once per user.
-		welcome.show_for(editor != null and editor.terra.fixed_reason() != "", enclosed)
+		welcome.show_for(editor != null and editor.terra.fixed_reason() != "", enclosed, offer)
 	if enclosed:
 		_frame_opening(generation)
 	set_process(true)
@@ -677,9 +686,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey:
 		# A rail tool's bare letter picks it as its rail item would: its pane shows, a hub opens on
 		# its last tab, and the letter pressed again steps to the hub's next tab. The panel's pick
-		# signals the controller back (_on_tool_selected).
+		# signals the controller back (_on_tool_selected). The key of a tool the map leaves out
+		# (MapOffer) is not the tool's here: the event passes on.
 		var tool := ToolRegistry.for_shortcut(event, ToolDescriptor.AUTHORING)
-		if tool != null and tool.on_rail:
+		if tool != null and tool.on_rail and offer.shows(tool.id):
 			panel.pick_rail_tool(tool.id)
 			get_viewport().set_input_as_handled()
 
@@ -851,12 +861,14 @@ func _show_brush_values() -> void:
 
 
 ## Shows on the rail which tools the open map can take, tool by tool
-## (ToolDescriptor.refresh): after the map opens and after every edit, undo and redo.
+## (ToolDescriptor.refresh), then what the map offers over that (AuthoringPanel.apply_offer):
+## after the map opens and after every edit, undo and redo.
 func _refresh_tools() -> void:
 	if editor == null or panel == null:
 		return
 	for tool in ToolRegistry.tools(ToolDescriptor.AUTHORING):
 		tool.refresh(self)
+	panel.apply_offer(offer)
 
 
 ## A picked Bridge tile becomes the kind the Bridge tool lays and switches to it. The pane's
@@ -925,14 +937,14 @@ func pick_tool(tool_id: StringName) -> void:
 
 
 ## Switches the brush to tool `tool_id` (a ToolRegistry id) and activates it, as its
-## descriptor allows: a tool the open map cannot take is refused (Sculpt and Paint need a
-## map whose ground is the document's), and a tool with nothing to work with yet is switched
-## to but left put down (the Biome brush before a biome is picked).
+## descriptor allows: a tool the open map does not offer (MapOffer) or cannot take is refused
+## (Sculpt and Paint need a map whose ground is the document's), and a tool with nothing to work
+## with yet is switched to but left put down (the Biome brush before a biome is picked).
 func _select_tool(tool_id: StringName) -> void:
 	var tool := ToolRegistry.find(tool_id)
 	if brush == null or not _is_open or tool == null or tool.brush_mode == null:
 		return
-	if not tool.can_select(self):
+	if not offer.offers(tool_id) or not tool.can_select(self):
 		return
 	brush.use_tool(tool)
 	if not tool.armed(self):

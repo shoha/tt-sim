@@ -569,6 +569,22 @@ func _define_panels() -> void:
 			)
 		}
 	)
+	# A key that does nothing on this map (F1's row of a greyed tool): the chip's rim alone, no
+	# fill, as the rail draws a greyed tool's disc hollow; its words go in BodyOff.
+	define_variant_style(
+		"KeyChipOff",
+		"PanelContainer",
+		{
+			panel =
+			box(
+				Color(c(ThemeColors.SURFACE_INSET), 0.0),
+				RADIUS_CHIP,
+				6,
+				1,
+				edge(1, c(ThemeColors.TRACK))
+			)
+		}
+	)
 	# A code someone reads aloud (the room code): data, so a flat inset well (no rim, no
 	# shadow: it does not press) with room around the Code label.
 	var code_chip := box(c(ThemeColors.SURFACE_INSET), RADIUS_CHIP, SPACE_3, 6)

@@ -11,6 +11,7 @@
 		"res://tests/unit/test_authoring_ui.gd",
 		"res://tests/unit/test_authoring_hubs.gd",
 		"res://tests/unit/test_old_map_tools.gd",
+		"res://tests/unit/test_map_offer.gd",
 		"res://tests/unit/test_avatar_drag_place.gd",
 		"res://tests/unit/test_biome_designer_s9_ui.gd",
 		"res://tests/unit/test_biome_designer_ui.gd",

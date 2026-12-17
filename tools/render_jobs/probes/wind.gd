@@ -27,6 +27,12 @@ static func run(base: Node, step: Dictionary) -> String:
 	return _report(wind)
 
 
+## The open map's look ({} when the job has no level): the weather is drawn as that map offers it.
+static func _look(base: Node) -> Variant:
+	var level: LevelData = base.ctrl().get("level")
+	return level.look if level != null else {}
+
+
 ## `weather`: rain, snow (0..1) and `preset` or `strength` (the wind dial, which is
 ## also the Wind tile's intensity) through GameMap.apply_weather_overrides, setting the weather
 ## renderer up first when the open map has none. The wind is snapped (and the clock pinned at
@@ -47,7 +53,8 @@ static func _weather(base: Node, wind: Node, step: Dictionary) -> String:
 			"wind_intensity": strength,
 			"wind_direction_deg": float(step.get("dir_deg", -1.0)),
 			"wind_seed": float(step.get("seed", 0)),
-		}
+		},
+		_look(base)
 	)
 	wind.snap()
 	if step.has("motion"):

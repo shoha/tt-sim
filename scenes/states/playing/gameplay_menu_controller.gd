@@ -336,6 +336,10 @@ func _update_time_words() -> void:
 			manager.painted_look_changed.connect(_on_painted_look_changed)
 		shown = manager.has_clock(level.look)
 	hud.set_time_shown(shown)
+	# An enclosed map has no sky and no weather to set (MapOffer): their pebbles go with the time.
+	var offer := MapOffer.of_look(level.look)
+	for item: Dictionary in LevelEditPanel.RAIL_ITEMS:
+		hud.set_section_shown(item.id, offer.shows_section(item.id))
 	var sun: SunSettings = level.visual_settings.sun
 	var weather: WeatherSettings = level.weather
 	var words := PlayWords.time_words(
@@ -828,8 +832,10 @@ func _on_edit_lofi_changed(overrides: Dictionary) -> void:
 func _on_edit_weather_changed(overrides: Dictionary) -> void:
 	if _level_play_controller:
 		var game_map = _level_play_controller.get_game_map()
-		if game_map:
-			game_map.apply_weather_overrides(overrides)
+		if game_map and _level_play_controller.active_level_data:
+			game_map.apply_weather_overrides(
+				overrides, _level_play_controller.active_level_data.look
+			)
 		if _level_play_controller.active_level_data:
 			_level_play_controller.active_level_data.weather = WeatherSettings.from_dict(overrides)
 	_update_time_words()
