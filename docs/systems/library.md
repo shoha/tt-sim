@@ -466,9 +466,10 @@ Facts of the S5 build (still true of the shipped folder):
   none of a surface's maps: `GroundRoles` gives each a role tone (`ashlar`, `slab`, `boards` are
   path words, and `cave` is a path word ahead of `floor`; the three indoor biomes paint as path)
   and `PainterGroundPaths` a pattern (ashlar, slabs, earth, chequer for the indoor floors) and a
-  tone moved toward its `albedo_mean_linear`. The indoor floors' means are set for the Painted
-  look's tones (a blue-gray ashlar, a bone slab, an umber cave earth, honey boards, terracotta
-  tiles), not measured from their albedo maps. Every biome-def is `surfaces: library`: `ground.surface`,
+  tone moved toward its `albedo_mean_linear`. Every mean is measured over the surface's albedo
+  map (the build copies it and the check only checks its shape, so a mean set by hand would
+  outlive the texture it no longer describes); a floor's Painted tone is changed by repainting its
+  preset in core-library (`docs/surface_provenance.md` there). Every biome-def is `surfaces: library`: `ground.surface`,
   `cliff`, `scree`, `water_bed`, `shore`, accents and paths are bare names that resolve to the
   library's own surface (a core surface keeps its bare runtime name, so the compiled palette
   table is the installed one with the library's maps behind each entry). The installed biomes

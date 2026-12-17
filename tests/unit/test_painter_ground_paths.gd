@@ -97,6 +97,21 @@ func test_a_far_hue_surface_moves_in_oklab_and_a_near_one_as_before() -> void:
 	)
 
 
+func test_a_far_hue_slots_variants_share_one_hue_and_stay_blue_when_lit() -> void:
+	var sheet := PainterSheet.load_sheet("core")
+	var mid := Vector3(0.72, 0.07, 261.0)
+	var ramp := PainterGroundPaths.slot_ramp(sheet, "summer", 48.0, mid, true)
+	var mid0 := PainterSheet.lch_of_color(ramp[1])
+	var mid1 := PainterSheet.lch_of_color(ramp[4])
+	assert_almost_eq(mid0.z, mid1.z, 1.0, "the two variants differ in value only")
+	assert_lt(mid0.x, mid1.x, "the first variant is the darker")
+	for k in [2, 5]:
+		var lit := PainterSheet.lch_of_color(ramp[k])
+		var dh := absf(fposmod(lit.z - 261.0 + 180.0, 360.0) - 180.0)
+		assert_lt(dh, 5.0, "a lit blue-gray stays blue-gray (hue %.0f)" % lit.z)
+		assert_gt(lit.y, 0.05, "and keeps its chroma")
+
+
 func test_a_maps_path_surfaces_take_slots_in_order_and_a_meadow_none() -> void:
 	var doc := _doc_with_paths(PackedStringArray(["grass_meadow", "cobblestone", "flagstone"]))
 	assert_eq(PainterGroundPaths.slots(doc), PackedStringArray(["cobblestone", "flagstone"]))

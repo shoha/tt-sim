@@ -199,9 +199,7 @@ static func tones(
 		var id := ids[k] if k < ids.size() else ""
 		var own := own_lch(surfaces.get(id, {}))
 		var mid := earth(base if own.x < 0.0 else toward(base, own, share), own, dust)
-		var ramp := PainterTones.ramp(sheet, mood, "path", elevation, "ground-", mid)
-		if far_hue(own):
-			ramp = lit_in_ab(ramp, sheet, mood, elevation)
+		var ramp := slot_ramp(sheet, mood, elevation, mid, far_hue(own))
 		lit.append_array([PainterTones.linear(ramp[2]), PainterTones.linear(ramp[5])])
 		shade.append_array([PainterTones.linear(ramp[0]), PainterTones.linear(ramp[3])])
 		kinds.append(GroundRoles.path_kind(id) if not id.is_empty() else 0)
@@ -349,27 +347,37 @@ static func far_hue(own: Vector3) -> bool:
 	return absf(fposmod(own.z - PATH_REF.z + 180.0, 360.0) - 180.0) > OWN_TURN
 
 
-## `ramp` (PainterTones.ramp's six colors: shade, middle, lit per variant) with each lit step's hue
-## pull done in OKLab's a-b plane (ab_mix toward the mood's lit hue at the lit chroma). The ramp
-## turns a lit hue by degrees, which carries a blue-gray stone under a yellow sun round through
-## green at its full chroma; mixed in a-b the sun warms it toward a quiet gray. Only a far-hue slot
-## takes it (far_hue), so the outdoor paths keep the ramp as it is.
-static func lit_in_ab(
+## A path slot's six ramp colors (PainterTones.ramp: shade, middle, lit per variant) from its middle
+## tone `mid` (OKLCH). A `far` slot (far_hue) gives both variants one hue, so they differ in value
+## alone, and keeps its own hue in its lit step (lit_own_hue): a blue-gray stone's two variants
+## turned either side of its hue and then pulled toward a yellow sun land one mauve and one sage.
+## Pure.
+static func slot_ramp(
+	sheet: Dictionary, mood: String, elevation: float, mid: Vector3, far: bool
+) -> Array[Color]:
+	var ramp := PainterTones.ramp(sheet, mood, "path", elevation, "ground-", mid, 1.0, 0.0, far)
+	return lit_own_hue(ramp, sheet, mood, elevation) if far else ramp
+
+
+## `ramp` (PainterTones.ramp's six colors: shade, middle, lit per variant) with each lit step at
+## its middle's own hue: lighter and a little less chroma, with no pull toward the mood's lit hue.
+## The ramp turns a lit hue by degrees, which carries a blue-gray stone under a yellow sun round
+## through green; mixed toward the sun in OKLab instead, it cancels to a gray, and the scene's warm
+## sun warms that again (a lit tone of #a8aeb9 rendered #c2b297 under the summer afternoon), so a
+## blue-gray floor read beige. Only a far-hue slot takes it (far_hue), so the outdoor paths keep
+## the ramp as it is.
+static func lit_own_hue(
 	ramp: Array[Color], sheet: Dictionary, mood: String, elevation: float
 ) -> Array[Color]:
-	var num := func(name: String) -> float:
-		var own := "ground-" + name
-		var key := own if own in PainterSheet.DEFAULT_NUMBERS else name
-		return PainterSheet.number(sheet, mood, key, elevation)
-	var lift: float = num.call("lit-lift")
-	var pull: float = num.call("lit-pull")
-	var hue: float = num.call("lit-hue")
+	var key := "ground-lit-lift" if "ground-lit-lift" in PainterSheet.DEFAULT_NUMBERS else "lit-lift"
+	var lift := PainterSheet.number(sheet, mood, key, elevation)
 	var out := ramp.duplicate()
 	for v in 2:
 		var mid := PainterSheet.lch_of_color(ramp[v * 3 + 1])
-		var c := mid.y * PainterTones.LIT_CHROMA
-		var lit := Vector3(minf(PainterTones.LIT_MAX_L, mid.x + lift), c, mid.z)
-		out[v * 3 + 2] = PainterSheet.color_of_lch(ab_mix(lit, Vector3(lit.x, c, hue), pull))
+		var lit := Vector3(
+			minf(PainterTones.LIT_MAX_L, mid.x + lift), mid.y * PainterTones.LIT_CHROMA, mid.z
+		)
+		out[v * 3 + 2] = PainterSheet.color_of_lch(lit)
 	return out
 
 

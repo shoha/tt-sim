@@ -100,9 +100,10 @@ uniform vec4 sw_seed = vec4(0.0);
 // A stone's seam: how much darker the gap between cobbles, plates, tiles and boards is.
 const float SEAM_DARK = 0.38;
 // The indoor floors' patterns (path_pattern), in meters: an ashlar course and the unit its blocks
-// are one to three of, a slab's length and width, a chequer tile's side, and how much of a seam's
-// shade a chequer's dark tile takes.
-const float ASHLAR_COURSE = 0.7;
+// are two or three of (1.2 and 1.8 m by 0.6 m: bold dressed blocks, not brick paving at the home
+// view), a slab's length and width, a chequer tile's side, and how much of a seam's shade a
+// chequer's dark tile takes.
+const float ASHLAR_COURSE = 0.6;
 const float ASHLAR_UNIT = 0.6;
 const vec2 SLAB_SIZE = vec2(2.4, 1.2);
 const float CHEQUER_SIZE = 0.6;
@@ -744,12 +745,6 @@ int path_slot(vec2 q) {
 	return s < 8 ? s : -1;
 }
 
-// Whether an ashlar course `row` has a joint at the left edge of unit `c` (path_pattern kind 6):
-// on every third unit, and on a third of the others by a hash.
-bool ashlar_joint(float c, float row) {
-	return mod(c, 3.0) < 0.5 || p_hash(vec3(c, 85.0, row)) > 0.66;
-}
-
 // The pattern of path kind `kind` at map point `q` for a pixel `px` meters wide: x the stone's own
 // variant offset (about -0.5 to 0.5), y the seam (0 on a stone, 1 in the gap between), z the
 // stone's hash (its edge against the grass). One flat color a stone, as a mark is one: a cobble
@@ -828,28 +823,25 @@ vec3 path_pattern(int kind, vec2 q, float px) {
 		float h = p_hash(vec3(col, 73.0, row));
 		r = vec3(h - 0.5, 1.0 - smoothstep(0.016, 0.032, e + wob * 0.008), h);
 	} else if (kind == 6) {
-		// Ashlar: courses of ASHLAR_COURSE meters, each cut into blocks of one to three units of
-		// ASHLAR_UNIT. A joint stands at a unit's left edge on a third of the units by a hash and
-		// on every third unit always, so the scan back to a block's first unit is at most two steps.
+		// Ashlar: courses of ASHLAR_COURSE meters, each a run of periods of five ASHLAR_UNITs cut
+		// into two blocks, two and three units or three and two by a hash, so every block is one of
+		// two lengths and a joint is found without a scan. Each course starts at its own offset
+		// (running bond); the joint is one wide dark stroke.
 		size = ASHLAR_UNIT;
 		float gy = q.y / ASHLAR_COURSE + warp.y * 0.25;
 		float row = floor(gy);
 		float hr = p_hash(vec3(row, 81.0, 9.0));
 		float u = q.x / ASHLAR_UNIT + hr * 7.0 + warp.x * 0.3;
-		float c = floor(u);
-		float fx = fract(u);
-		bool jl = ashlar_joint(c, row);
-		bool jr = ashlar_joint(c + 1.0, row);
-		float first = c;
-		if (!jl) {
-			first = ashlar_joint(c - 1.0, row) ? c - 1.0 : c - 2.0;
-		}
-		float ex = min(jl ? fx : 9.0, jr ? 1.0 - fx : 9.0) * ASHLAR_UNIT;
+		float k = floor(u / 5.0);
+		float w = u - k * 5.0;
+		float split = p_hash(vec3(k, 85.0, row)) > 0.5 ? 2.0 : 3.0;
+		float second = step(split, w);
+		float ex = min(min(w, 5.0 - w), abs(w - split)) * ASHLAR_UNIT;
 		float fy = fract(gy);
 		float ey = min(fy, 1.0 - fy) * ASHLAR_COURSE;
 		float e = min(ex, ey);
-		float h = p_hash(vec3(first, 83.0, row));
-		r = vec3((h - 0.5) * 0.8, 1.0 - smoothstep(0.022, 0.055, e + wob * 0.02), h);
+		float h = p_hash(vec3(k * 2.0 + second, 83.0, row));
+		r = vec3((h - 0.5) * 0.9, 1.0 - smoothstep(0.035, 0.07, e + wob * 0.02), h);
 	} else if (kind == 7) {
 		// Slabs: a running bond of SLAB_SIZE slabs with wide soft joints; one slab in eight is
 		// cracked across (a softer seam along a line through it), one in ten sunken (a step darker).
