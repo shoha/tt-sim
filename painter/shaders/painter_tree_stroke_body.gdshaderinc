@@ -1201,6 +1201,21 @@ void vertex() {
 #endif
 			// Round 17: the air between the eye and the mark, once a mark.
 			v_col = haze17(v_col, -(VIEW_MATRIX * vec4(anchor, 1.0)).z);
+			if (light_pool_on > 0.0) {
+				// Under the light pools (light_pool.gdshaderinc) the stroke is the room's paint, once a
+				// stroke: a leaf or bark stroke takes the light by its anchor's distance from the
+				// tree's source (lp_plant, the source found from the tree's foot), turned by the crown's
+				// normal for a leaf stroke (from the centre of the crown's ellipsoid, the tree row's
+				// texels 3 and 4: one lit side per crown, as the block-in) and by the limb's for a bark
+				// stroke, so no stroke reads the floor's rings; a shadow stroke the ground's paint where
+				// it lies.
+				vec3 lp_n = fnw;
+				if (foliage) {
+					int lrow = int(INSTANCE_CUSTOM.x + 0.5);
+					lp_n = m3 * form_n(a_p, texelFetch(tree_tex, ivec2(3, lrow), 0).xyz, texelFetch(tree_tex, ivec2(4, lrow), 0).xyz);
+				}
+				v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, lp_n), v_col, fnw.y);
+			}
 			if (silhouette > 1.5) {
 				v_col = foliage && !is_shadow ? vec3(0.0) : vec3(1.0);
 			} else if (silhouette > 0.5) {
@@ -1298,26 +1313,14 @@ void fragment() {
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
 #endif
-	if (light_pool_on > 0.0) {
-		// Under the pools light() paints the room's colour by the stroke's value and divides by the
-		// albedo; a leaf green with no red would keep no red of the pool's warmth and read teal, so
-		// the albedo carries only its value.
-		ALBEDO = vec3(lp_luma(ALBEDO));
-	}
 }
 
 // The color is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool
 // shade where its cast shadow falls (tree_cast). Strokes cast no shadow (their nodes do not).
-// Under the light pools (light_pool.gdshaderinc) a stroke takes the room's shade by its value and a
-// soft warm lift where it stands, most on the crown's underside, without the floor's steps: rings
-// on a crown read as blotches.
+// Under the light pools (light_pool.gdshaderinc) the vertex stage has painted the stroke, and the
+// key gives nothing.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		vec3 k = mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
-		if (light_pool_on > 0.0) {
-			vec3 a = max(ALBEDO, vec3(1e-3));
-			k = lp_crown(v_wp_light, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, a) / a;
-		}
-		DIFFUSE_LIGHT += k;
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? vec3(1.0) : mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
 	}
 }

@@ -381,18 +381,48 @@ pointed teeth). The height is the part's height above its foot:
 their vertex colours carry no height; a structure's comes from its vertex colour. Its steps are
 as soft as the floor's, so the arch shows the floor's nested steps. Readers: the ground, both structure shaders,
 the yard and yard ground, props, rocks (`painter_selector`, `lp_rock`), grass marks (each tuft's
-tone steps its value), and bushes and the tree block-in and strokes (`lp_crown`: the palette's
-steps at the pool strength scaled by how the leaves turn to the source, taken up the field's
-gradient and 1.5 m up, so the side toward a lantern is orange and gold and the far side falls
-through the middle to indigo; the leaves' value moves the paint only a little, since by a leaf
-green's value a crown sat in the shade step as muddy taupe; a lighter top over a darker underside,
-so a canopy outside every pool still has a form; steps 2.8 times as soft as the floor's, and the
-turn taken over a wide span of the leaves' angle (a bush's lobes also turn its form a quarter as far
-as in the key), and the turn read from the leaves' normal drawn 0.7 of the way toward the crown's
-broad form (up or down, and toward the source: `LP_CROWN_FORM`), so a canopy shows two or three bold
-masses, a lit cap, a middle body and a shaded underside, and never a spot per leaf clump; under
-pools a crown's albedo carries only its value, since
-light() divides the room's colour by it and a leaf green with no red would read teal), water
+tone steps its value), and plants: the tree block-in (crowns and limbs), the tree strokes, and the
+scatter's bushes and leaf masses (`lp_plant`, `lp_plant_source`, `lp_plant_paint`). A plant reads the
+field ONCE for the whole plant, around its foot, never where each leaf lies (read per leaf, a crown
+showed the floor's ring straight up through the canopy as an orange column with vertical edges), and
+from it finds its pool's SOURCE (`lp_plant_source`): the field's slope across 1.5 m either side of
+the foot gives the direction; the field at the foot and 1.5 and 3 m toward the source, the strongest
+of them and the slope there (a source's fall is close to linear from 1 at the source to 0 at its
+reach) give the source's place and reach, 0.8 m above the foot (`LP_PLANT_REACH`, `LP_SRC_Y`,
+`LP_PLANT_SLOPE`). The field holds no source list, and this needs none. A plant whose foot finds no
+pool stays in the room's shade, as the ground under it does: plants and ground share one reach, and
+no plant past it takes any warm colour (a tree between the eye and a fire, outside its reach, is a
+shade-tone silhouette). Each point of the form then takes the light by its own 3D
+distance d from that source, its height counted 1 / 1.6 (`LP_PLANT_RISE`), full inside 0.8 R and gone
+by 1.4 R, R the source's reach (`LP_PLANT_FALL`): light flows radially up into a canopy as across the
+floor, so the warmest masses sit low over the pool, a canopy top two crown-heights up is in the room's
+shade, and a crown whose foot is outside the pool still lights where it overhangs it. How the
+CROWN's normal turns to the source sets where on the paint's ramp it sits: the direction from the
+centre of the crown's bounding ellipsoid (the tree row's texels 3 and 4, `crown_c` and `crown_r` in
+`tree_pack.gd`; for a scatter bush its form centre, half its height over its foot) to the point, one
+smooth normal for the whole crown, block-in and strokes alike, so each crown is one lit mass with
+one soft terminator curving round it; a limb keeps its surface normal. Lit by each puff's own
+normal, every puff carried its own terminator and overlapping puffs interleaved into a torn
+patchwork; per lobe (a mass's form group) the lobes stood as separate warm islands; a quarter of the
+puff's normal mixed into the crown's broke the one terminator again (home view, warm share 12.1 %
+crown, 17.8 % lobe, 10.6 % mixed). The ramp's input is wrapped so a face side-on to a low fire stays warm: lit over a
+cosine of -0.35..0.5, a narrow dusk band below it, the room's shade beyond (`LP_PLANT_WRAP`). Near the
+source (inside 0.35..0.9 R) the far side keeps the dusk and the near side reaches the cream
+(`LP_PLANT_NEAR`). No plant takes a rim: a rim reaching past the light lit bush edges 4 to 8 m out
+over unlit ground. The paint (`lp_plant_paint`) is a ramp of four soft steps over that
+light (`LP_PLANT_RAMP`): the room's shade on the plant's own colour with 0.4 of its chroma (the night
+palettes paint foliage a deep blue that read royal blue at full chroma) so pool-own-hue keeps its share
+of the hue; a blue-violet dusk, the palette's middle 0.18 toward the pool's lit colour (`LP_PLANT_DUSK`,
+#6E528F under a campfire: the floor's pool-warmed middle read magenta on foliage); the pool's lit
+colour as the floor's lit step takes it; and a cream nearest the flame (`LP_PLANT_CREAM`). Its value
+moves the shade and dusk only a little and never below the room's shade, and a lighter top over an
+underside at the room's shade gives a canopy outside every pool a form. The trees read it in their vertex
+stage, where `MODEL_MATRIX` is the multimesh instance's transform (in light() it is the multimesh
+node's, so every tree read the map origin): the block-in carries it to the fragment stage in one
+`v_pool` varying (its instance and row share one flat vec2 to free the slot: the block-in sits at
+the renderer's 32), and a stroke folds the paint into its flat colour. The bush reads it per
+fragment from its instance origin (`f_lpo`). Under pools a plant's fragment holds the paint and
+light() adds 1 for the key. Water
 (not repainted, `lp_water`: its own painted surface, wash, shallows ring, strokes and foam, a little
 cool, never darker than a floor value so the deep middle never reads as a hole, and lifted in value
 only, its hue kept, in a pool. The room's light is ADDED to it as a reflection, never multiplied in,
@@ -401,7 +431,7 @@ and in sheen strokes drawn out toward the viewer, and the bright heart of the ne
 up to 1.5 m toward the viewer as one tongue of the source's core colour, broken into soft dashes and
 moved by slow ripples, kept off the shore by the water's depth (a painted reflection: a torch beside a
 pond puts its true reflection off the water); opaque past its first 5 cm, so neither the floor's steps
-nor the dark bed show through) and TokenToon. A token on the painted ground under pools stands on a
+nor the dark bed show through) and TokenToon read it too. A token on the painted ground under pools stands on a
 soft contact ellipse on its collision box (as its pin's: a skinned model's mesh bounds are its rest
 pose's and can sit metres off its body), turned with its body by the box's two half extents and its
 yaw (`tok_body`), full inside 0.8 of the box and gone by 1.6 of it, so a long body is covered from
