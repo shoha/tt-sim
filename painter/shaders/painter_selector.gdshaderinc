@@ -590,15 +590,15 @@ void light() {
 			mul = mix(mul, 1.0, frost_cover);
 		}
 		vec3 key_c = mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
-		// The light pools (light_pool.gdshaderinc) in the role's middle and lit tones, a flower's
-		// in its own colour. A rock's planes turn to the pool; a plant reads it where it stands.
-		vec3 p_lit = f_accent > -0.5 ? accent[int(f_accent + 0.5)] : selector_pal(0.9, f_variant);
+		// The light pools (light_pool.gdshaderinc): the room's palette by the value the key's steps
+		// gave (so a rock's planes and a bush's lobes keep their form). A rock's planes turn to the
+		// pool; a plant reads it where it stands.
 #ifdef SELECTOR_SOLID
-		vec4 lp = lp_read(f_lpw, plane);
+		vec4 lp = lp_read_turned(f_lpw, plane);
 #else
 		vec4 lp = lp_read(f_lpw, vec3(0.0, 1.0, 0.0));
 #endif
-		DIFFUSE_LIGHT += lp_paint(key_c, lp, selector_pal(0.5, f_variant) * mul, p_lit * mul);
+		DIFFUSE_LIGHT += lp_paint(key_c, lp, key_c);
 	}
 }
 #endif

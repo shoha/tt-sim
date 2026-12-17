@@ -29,7 +29,8 @@ extends RefCounted
 ## _publish), so those boards draw as without pools.
 ##
 ## The painted shaders turn the field into the painted step
-## (painter/shaders/light_pool.gdshaderinc).
+## (painter/shaders/light_pool.gdshaderinc), in the room palette of the enclosed mood's sheet row
+## (set_palette: light_pool_shade, _mid, _lit and _core).
 ##
 ## MANAGED BY: one shared field per process (shared()): PaintedLook switches it on and off with the
 ## look, PainterOcclusion hands it the map's bounds and occluders at each rebuild, and the sources
@@ -62,6 +63,10 @@ const KINDS := {
 	"shaft": {"wobble": 0.05, "firm": 0.75},
 }
 const DEFAULT_KIND := "torch"
+## The shader globals that hold the room palette, in step order (shade, middle, lit, core).
+const PALETTE_GLOBALS: Array[StringName] = [
+	&"light_pool_shade", &"light_pool_mid", &"light_pool_lit", &"light_pool_core"
+]
 
 static var _shared: LightPoolField = null
 
@@ -214,6 +219,17 @@ func set_active(on: bool) -> void:
 	if on:
 		_queue()
 	_publish()
+
+
+## Publishes the room palette the painted shaders repaint a surface in under pools (sRGB):
+## [shade, middle, lit, core], each a Vector4 whose xyz is the colour; the shade's w is the share of
+## a surface's own hue the shade and middle steps keep. PaintedLook.palette_of reads it from the
+## enclosed mood's sheet row.
+func set_palette(palette: Array[Vector4]) -> void:
+	if palette.size() != PALETTE_GLOBALS.size():
+		return
+	for k in palette.size():
+		RenderingServer.global_shader_parameter_set(PALETTE_GLOBALS[k], palette[k])
 
 
 ## Whether the pools are read (set_active): FireLights lays its clusters as pools only then.

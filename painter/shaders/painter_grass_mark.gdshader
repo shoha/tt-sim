@@ -396,7 +396,7 @@ void light() {
 		}
 		// The light pools (light_pool.gdshaderinc), read at the mark's root on the ground.
 		vec4 lp = lp_read(v_gp, vec3(0.0, 1.0, 0.0));
-		c = lp_paint(c, lp, selector_pal(0.5, f_variant), selector_pal(0.9, f_variant));
+		c = lp_paint(c, lp, selector_pal(0.9, f_variant) * f_dark);
 		DIFFUSE_LIGHT += c * f_mul;
 	}
 }

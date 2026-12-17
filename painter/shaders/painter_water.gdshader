@@ -1946,15 +1946,14 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
 		vec3 wc = mix(f_lit, f_shd, cast);
-		// A light pool on water (light_pool.gdshaderinc): no steps, a faint sheen of the pool's
-		// middle tone growing toward its source, and small sparse glints of its core's gold.
-		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
-		if (lp.a > 0.0) {
-			float wl = lp_luma(wc);
-			vec3 sheen = lp_mid_hue(lp.rgb, wc) * max(wl * 1.6, LP_L.x * 0.8);
-			wc = mix(wc, sheen, smoothstep(0.2, 0.8, lp.a) * 0.5);
-			vec3 glint = lp_core_hue(lp.rgb) * max(LP_L.z, wl * 2.5);
-			wc = mix(wc, glint, lp_glints(world_pos.xz, lp.a, TIME));
+		// Under the light pools (light_pool.gdshaderinc) water is dark glass: no steps, a soft
+		// sheen of the room's middle tinted by the pool, growing toward its source, and small sparse
+		// glints of the palette's core.
+		if (light_pool_on > 0.0) {
+			vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
+			vec3 sheen = lp_lin(light_pool_mid.rgb * mix(vec3(1.0), lp.rgb, 0.6)) * 0.55;
+			wc = mix(f_shd * 0.8, sheen, smoothstep(0.1, 0.35, lp.a) * 0.7);
+			wc = mix(wc, lp_lin(lp_core_of(lp.rgb)), lp_glints(world_pos.xz, lp.a, TIME));
 		}
 		DIFFUSE_LIGHT += wc;
 	}
