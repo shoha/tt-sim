@@ -412,6 +412,16 @@ func _dress_wall(wall: Node) -> void:
 			continue
 		_swapped[mesh_instance.get_instance_id()] = [mesh_instance, mesh_instance.material_override]
 		mesh_instance.material_override = _material(key)
+		# The part's foot: the light pools rise up a wall's face from it (lp_wall_read). A wall
+		# layer's vertex colours carry no height, as a structure's do. A wall dressed before it
+		# enters the tree composes its own and its parents' transforms.
+		var to_world := Transform3D.IDENTITY
+		var up: Node = mesh_instance
+		while up is Node3D:
+			to_world = (up as Node3D).transform * to_world
+			up = up.get_parent()
+		var box := to_world * mesh_instance.get_aabb()
+		mesh_instance.set_instance_shader_parameter(&"lp_foot_y", box.position.y)
 	_snow_wall(wall)
 
 

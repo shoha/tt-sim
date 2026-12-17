@@ -394,9 +394,12 @@ void light() {
 			vec3 snow = mix(c_frost_shd, c_frost_lit, sun * (1.0 - cast));
 			c = mix(c, snow, f_frost * smoothstep(0.0, 0.4, frost) * mark_frost);
 		}
-		// The light pools (light_pool.gdshaderinc), read at the mark's root on the ground.
+		// The light pools (light_pool.gdshaderinc), read at the mark's root on the ground. The
+		// tuft's tone steps its value after the paint: the lit end of a meadow's palette sits in the
+		// value scale's ceiling, so by its colour alone every tuft took one flat value.
 		vec4 lp = lp_read(v_gp, vec3(0.0, 1.0, 0.0));
-		c = lp_paint(c, lp, selector_pal(0.9, f_variant) * f_dark);
+		float tuft = light_pool_on > 0.0 ? mix(0.78, 1.14, clamp(f_tone, 0.0, 1.0)) : 1.0;
+		c = lp_paint(c, lp, selector_pal(0.9, f_variant) * f_dark) * tuft;
 		DIFFUSE_LIGHT += c * f_mul;
 	}
 }

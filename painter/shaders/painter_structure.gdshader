@@ -85,10 +85,15 @@ uniform float ink = 0.55;
 uniform float contact = 0.4;
 uniform float contact_m = 0.8;
 uniform float eave = 0.35;
+// A wall layer's part's foot (world y), set per instance by PainterBuildings: its vertex colours
+// carry no height. Unset (a structure), the height comes from COLOR.a.
+instance uniform float lp_foot_y = -100000.0;
 
 varying vec3 v_wp;
 varying vec3 v_wn;
 varying float v_h;
+// Meters above the part's foot, for the light pools' arch up a face (lp_wall).
+varying float v_foot;
 varying flat int v_tone;
 // A picked roof's turn of its ramp to its paint (painter_structure_common's paint_turn); z 0: none.
 varying flat vec4 v_turn;
@@ -116,6 +121,7 @@ void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	v_h = COLOR.a;
+	v_foot = lp_foot_y > -99999.0 ? max(v_wp.y - lp_foot_y, 0.0) : clamp(COLOR.a, 0.0, 1.0) * 16.0;
 	v_tone = tone_of(pick, COLOR.rgb);
 	v_ledge = UV2.y;
 	if (house_planks && UV2.x > 0.5) {
@@ -372,9 +378,13 @@ void light() {
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * f_soft.y;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_soft.x, tone_lo + f_soft.x, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
+		vec3 open = col;
 		col = mix(col, f_shd, cast * cast_amount);
 		// Under the pools the key's steps give the room's paint its value and the courses its steps
-		// (lp_wall).
-		DIFFUSE_LIGHT += lp_wall(col, f_course, v_wp, f_n);
+		// (lp_wall, read as an arch up the face from the height above the foot, v_foot), without
+		// the key's cast shadow: the key gives no light there, and a shadow's straight edge would
+		// cut the pool's band.
+		float foot_m = pattern >= 5 ? 0.0 : v_foot;
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_course, v_wp, f_n, foot_m) : col;
 	}
 }
