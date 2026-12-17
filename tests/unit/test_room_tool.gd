@@ -2,10 +2,12 @@ extends GutTest
 ## The Rooms tool (docs/systems/rooms.md "The tool"): which gesture a press starts by what lies
 ## under it (RoomGesture, pure), and on the terrain core (TerraRig.over) the held drag
 ## (RoomEditor.begin_held, hold, release_held, cancel_held) driven through RoomBrush as the brush
-## drives it: a drag of many steps is one history entry with one "rooms" live op, an Escape and a
-## refused release leave the document byte-equal, undo after a drag restores the plan and the room
-## cut, delete and its undo, "Start an enclosed floor" as one entry, and a room drawn on the host
-## reaching a peer through bytes. Prints what one step costs on a map of ten rooms.
+## drives it: a drag of many steps is one history entry with one "rooms" live op, an Escape leaves
+## the document byte-equal, a move past the map's edge clamps (no refusal), undo after a drag
+## restores the plan and the room cut, delete and its undo, "Fill the map with rock" as one entry,
+## and a room drawn on the host reaching a peer through bytes. Pure: the edge clamps, a right
+## click never deletes, scatter rows are cleared off the rock. Prints what one step costs on a
+## map of ten rooms.
 
 ## How close a derived height must be to the floor or the rock's top (m).
 const TOLERANCE_M := 0.02
@@ -62,31 +64,95 @@ func test_what_lies_under_a_press() -> void:
 	var edge := RoomGesture.pick(p, Vector2(-5, -2.7))
 	assert_eq(edge["under"], RoomGesture.EDGE, "near a wall: its edge")
 	assert_eq(edge["id"], 1)
-	assert_eq(RoomGesture.pick(p, Vector2(-5, 0))["under"], RoomGesture.ROOM, "inside: the room")
+	assert_eq(RoomGesture.pick(p, Vector2(-6.5, 1))["under"], RoomGesture.ROOM, "its floor")
+	var grip := RoomGesture.pick(p, Vector2(-5, 0.3))
+	assert_eq(grip["under"], RoomGesture.GRIP, "the middle: its grip")
+	assert_eq(grip["id"], 1)
 	var corridor := RoomGesture.pick(p, Vector2(1, 0))
 	assert_eq(corridor["under"], RoomGesture.CORRIDOR, "between the rooms: the corridor")
 	assert_eq(corridor["id"], 3)
 
 
+## Floor draws a corridor and the grip moves, with or without a pick: no hidden mode.
 func test_which_gesture_a_press_starts() -> void:
 	var p := _plan()
 	var cases := [
-		[Vector2(-12, 8), -1, RoomGesture.NEW_ROOM, RoomGesture.DESELECT],
-		[Vector2(-5, -2.7), -1, RoomGesture.RESIZE, RoomGesture.DOOR],
-		[Vector2(-5, 0), -1, RoomGesture.NEW_CORRIDOR, RoomGesture.SELECT],
-		[Vector2(-5, 0), 1, RoomGesture.MOVE, RoomGesture.SELECT],
-		[Vector2(-5, 0), 2, RoomGesture.NEW_CORRIDOR, RoomGesture.SELECT],
-		[Vector2(1, 0), -1, RoomGesture.NEW_CORRIDOR, RoomGesture.SELECT],
+		[Vector2(-12, 8), RoomGesture.NEW_ROOM, RoomGesture.DESELECT],
+		[Vector2(-5, -2.7), RoomGesture.RESIZE, RoomGesture.DOOR],
+		[Vector2(-6.5, 1), RoomGesture.NEW_CORRIDOR, RoomGesture.SELECT],
+		[Vector2(-5, 0), RoomGesture.MOVE, RoomGesture.SELECT],
+		[Vector2(1, 0), RoomGesture.NEW_CORRIDOR, RoomGesture.SELECT],
 	]
 	for c: Array in cases:
-		var g := RoomGesture.begin(p, c[0], c[1], "masonry")
-		assert_eq(g.kind, c[2], "drag at %s with %d picked" % [c[0], c[1]])
-		assert_eq(g.click, c[3], "click at %s with %d picked" % [c[0], c[1]])
+		var g := RoomGesture.begin(p, c[0], "masonry")
+		assert_eq(g.kind, c[1], "drag at %s" % c[0])
+		assert_eq(g.click, c[2], "click at %s" % c[0])
+
+
+## A drag past the board's edge stops at it: a drawn room, a moved room and a corridor's end stay
+## EDGE_INSET_M inside the board, and the plan is one the model takes.
+func test_the_edge_clamps_instead_of_refusing() -> void:
+	var p := _plan()
+	var inner := RoomGesture.inner(p.board)
+	var drawn := RoomGesture.begin(p, Vector2(12, 10), "masonry")
+	var room: Dictionary = drawn.plan_at(Vector2(35, 15)).rooms[2]
+	assert_true(drawn.clamped, "drawn past the edge: clamped")
+	assert_eq(RoomGesture.box_of(room["outline"]), Rect2(12, 10, inner.end.x - 12, 5), "to the edge")
+	var move := RoomGesture.begin(p, Vector2(7, 0), "masonry")
+	assert_eq(move.kind, RoomGesture.MOVE)
+	var moved: RoomPlan = move.plan_at(Vector2(60, 0))
+	assert_true(move.clamped, "moved past the edge: clamped")
+	assert_eq(RoomGesture.box_of(moved.rooms[1]["outline"]).end.x, inner.end.x, "stops at it")
+	assert_true(MapRoomIO.plan_from(RoomEditor.json_of(moved), p.board.size) is RoomPlan, "valid")
+	var resize := RoomGesture.begin(p, Vector2(10, 1), "masonry")
+	assert_eq(resize.kind, RoomGesture.RESIZE)
+	var grown: RoomPlan = resize.plan_at(Vector2(80, 1))
+	assert_eq(RoomGesture.box_of(grown.rooms[1]["outline"]).end.x, inner.end.x, "a wall stops too")
+	var corridor := RoomGesture.begin(p, Vector2(-6.5, 1), "masonry")
+	var line: PackedVector2Array = corridor.plan_at(Vector2(-90, 1)).corridors[1]["points"]
+	assert_gte(line[1].x, inner.position.x, "a corridor's end stays on the map")
+
+
+## Scatter rows on standing rock and on the board's rim are cleared; rows in a room's hole stay.
+func test_scatter_keeps_off_the_rock() -> void:
+	var carve := RoomCarve.for_grid(Vector2i(41, 41), Vector2(40, 40))
+	carve.fill(3.0)
+	var hole := RoomPlan.rect_outline(Rect2(-4, -4, 8, 8))
+	var keep := {"holes": [hole], "rock": carve, "inner": Rect2(-19.5, -19.5, 39, 39)}
+	var rows := PackedFloat32Array()
+	for at: Vector2 in [Vector2(0, 1), Vector2(10, 10), Vector2(19.8, 0)]:
+		var row := PackedFloat32Array()
+		row.resize(MapDocument.ROW_STRIDE)
+		row[0] = at.x
+		row[2] = at.y
+		rows.append_array(row)
+	var kept: Dictionary = RoomGround.off_rock(keep, {"grass": rows})
+	var flat: PackedFloat32Array = kept["grass"]
+	assert_eq(flat.size(), MapDocument.ROW_STRIDE, "one row left")
+	assert_eq(Vector2(flat[0], flat[2]), Vector2(0, 1), "the one in the room")
+	assert_eq(RoomGround.off_rock({}, {"grass": rows})["grass"], rows, "no floor: untouched")
+
+
+## A right click lets a Rooms selection go and never deletes; Delete still removes.
+func test_right_click_never_deletes() -> void:
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	var rooms := RoomBrush.new()
+	assert_false(rooms.right_click_removes())
+	var action := BrushTool.decide(right, true, false, true, true, false, false)
+	assert_eq(action, BrushTool.Action.CANCEL, "over the picked room: lets it go")
+	var other := BrushTool.decide(right, true, false, true, true, false, true)
+	assert_eq(other, BrushTool.Action.REMOVE, "another tool's right click still removes")
+	var delete := InputEventKey.new()
+	delete.keycode = KEY_DELETE
+	delete.pressed = true
+	assert_eq(BrushTool.decide(delete, true, false, true, true, false, false), BrushTool.Action.REMOVE)
 
 
 func test_shapes_a_drag_makes() -> void:
 	var p := _plan()
-	var g := RoomGesture.begin(p, Vector2(-15, 8), -1, "plaster")
+	var g := RoomGesture.begin(p, Vector2(-15, 8), "plaster")
 	var drawn := g.plan_at(Vector2(-10.2, 12.1))
 	assert_eq(drawn.rooms.size(), 3, "a new room")
 	assert_eq(drawn.rooms[2]["wall"], "plaster", "in the picked style")
@@ -184,11 +250,11 @@ func test_a_drag_is_one_entry_and_one_live_op_and_undoes_exactly() -> void:
 	assert_eq(_state(rig), after, "redo puts it back")
 
 
-func test_escape_and_a_refused_release_leave_the_document_as_it_was() -> void:
+func test_escape_leaves_the_document_as_it_was_and_the_edge_clamps() -> void:
 	var rig := await _floor_rig()
 	if rig == null:
 		return
-	var id := rig.editor.rooms.add_room(RoomPlan.rect_room(0, Rect2(-4, -4, 6, 6)))
+	assert_gt(rig.editor.rooms.add_room(RoomPlan.rect_room(0, Rect2(-4, -4, 6, 6))), 0)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "a room lands")
 	var before := _state(rig)
 	var plan_object := rig.doc.rooms
@@ -200,14 +266,18 @@ func test_escape_and_a_refused_release_leave_the_document_as_it_was() -> void:
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the cancel lands")
 	assert_eq(_state(rig), before, "Escape: byte-equal")
 	assert_same(rig.doc.rooms, plan_object, "the plan object from before")
-	brush.select(id)
-	await _drag(rig, brush, Vector2(-1, -1), Vector2(-60, -1), 6, false)
-	assert_ne(brush.refusal, "", "off the map is refused")
-	assert_true(brush.refusal.begins_with("A room has to stay"), brush.refusal)
-	assert_false(brush.finish_at(rig.editor, Vector2(-60, -1)), "the release makes nothing")
-	assert_true(await TerraRig.settle(get_tree(), [rig]), "the refusal lands")
-	assert_eq(_state(rig), before, "a refused release: byte-equal")
 	assert_eq(rig.history.undo_count(), undos, "and no entry")
+	# A move by the grip past the map's edge clamps: no refusal, the room ends inside the map.
+	await _drag(rig, brush, Vector2(-1, -1), Vector2(-60, -1), 6, false)
+	assert_eq(brush.refusal, "", "the edge clamps, it does not refuse")
+	assert_true(brush.finish_at(rig.editor, Vector2(-60, -1)), "the release keeps the move")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the move lands")
+	var o: PackedVector2Array = (rig.doc.rooms as RoomPlan).rooms[0]["outline"]
+	var half := rig.doc.extent_m() * 0.5
+	for q in o:
+		assert_lte(absf(q.x), half.x - RoomGesture.EDGE_INSET_M + 0.001, "inside the map")
+	assert_almost_eq(RoomGesture.box_of(o).position.x, -half.x + 1.0, 0.5, "at the west edge")
+	assert_eq(rig.history.undo_count(), undos + 1, "one entry")
 
 
 func test_click_select_delete_and_undo() -> void:

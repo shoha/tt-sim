@@ -23,6 +23,11 @@ extends RefCounted
 
 ## The terrain kind both sets are stored in (the sculpt raster).
 const SCULPT := RoomCarve.SCULPT
+## Rock at least this high over the base keeps plants off (a cave carved to the floor does not).
+const STANDING_M := 0.05
+## The board's rim (map meters) the fill leaves at the base, so the ink's own edge line and
+## hatching draw the map's edge; no plant grows there either.
+const RIM_M := 0.5
 
 
 ## The derive grid of `doc` as an empty carve cache (all at the floor).
@@ -56,6 +61,58 @@ static func standing_at(doc: MapDocument, xz: Vector2) -> float:
 		if Geometry2D.is_point_in_polygon(xz, h):
 			return 0.0
 	return rock_of(doc, plan).height_at(xz)
+
+
+## What a scatter regeneration needs to keep plants off `doc`'s rock (ScatterRegen.snapshot reads
+## it on the main thread and run() hands it to off_rock() on a worker): {"holes": the plan's holes,
+## "rock": the rock as a cache, "inner": the board less RIM_M}, or {} on a map without a floor.
+static func scatter_keep(doc: MapDocument) -> Dictionary:
+	var plan := doc.rooms as RoomPlan
+	if plan == null:
+		return {}
+	var extent := doc.extent_m()
+	return {
+		"holes": plan.holes(),
+		"rock": rock_of(doc, plan),
+		"inner": Rect2(-extent * 0.5, extent).grow(-RIM_M),
+	}
+
+
+## Scatter rows `rows` (asset id -> MapDocument.scatter's flat rows) less the rows standing on rock
+## (standing_at's rule over `keep`, scatter_keep()'s, at least STANDING_M high) or on the board's
+## rim. Plants are cleared from rock, not hidden: the regeneration never makes them, so the document
+## saves none and a room drawn later grows its own. Pure; `rows` is not changed.
+static func off_rock(keep: Dictionary, rows: Dictionary) -> Dictionary:
+	if keep.is_empty():
+		return rows
+	var holes: Array = keep["holes"]
+	var boxes: Array[Rect2] = []
+	for h: PackedVector2Array in holes:
+		var box := Rect2(h[0], Vector2.ZERO) if not h.is_empty() else Rect2()
+		for q in h:
+			box = box.expand(q)
+		boxes.append(box)
+	var rock: RoomCarve = keep["rock"]
+	var inner: Rect2 = keep["inner"]
+	var stride := MapDocument.ROW_STRIDE
+	var out := {}
+	for asset_id: String in rows:
+		var flat: PackedFloat32Array = rows[asset_id]
+		var kept := PackedFloat32Array()
+		for r in flat.size() / stride:
+			var p := Vector2(flat[r * stride], flat[r * stride + 2])
+			if inner.has_point(p) and not _on_rock(p, holes, boxes, rock):
+				kept.append_array(flat.slice(r * stride, (r + 1) * stride))
+		if not kept.is_empty():
+			out[asset_id] = kept
+	return out
+
+
+static func _on_rock(p: Vector2, holes: Array, boxes: Array[Rect2], rock: RoomCarve) -> bool:
+	for k in holes.size():
+		if boxes[k].has_point(p) and Geometry2D.is_point_in_polygon(p, holes[k]):
+			return false
+	return rock.height_at(p) >= STANDING_M
 
 
 ## The rock rasters `carve` holds, per tile index, for every tile of the grid.

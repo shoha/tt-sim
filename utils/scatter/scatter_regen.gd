@@ -77,6 +77,11 @@ const LIVE_INTERVAL_MSEC := 100
 const LIVE_HOLD_MSEC := 50
 ## The size class whose species a lead job leaves to the full job.
 const GROUND_CLASS := "ground"
+## The snapshot's meta key for an enclosed floor's rock (RoomGround.scatter_keep). RoomGround is
+## loaded by path, only on a map with a floor, so the rooms model stays out of the start-up graph
+## (tests/unit/test_boot_graph.gd).
+const ROOM_KEEP_META := &"room_keep"
+const ROOM_GROUND := "res://utils/rooms/room_ground.gd"
 const _NEVER := -1_000_000_000
 
 var map_seed: int = 0
@@ -554,6 +559,9 @@ static func snapshot(doc: MapDocument) -> MapDocument:
 	copy.structures = doc.structures.duplicate()
 	# The fields clear plants (VillageFieldGround); the list is replaced whole on every edit.
 	copy.settlements = doc.settlements.duplicate()
+	# An enclosed floor's rock clears plants (RoomGround.off_rock): read here, on the main thread.
+	if doc.rooms != null:
+		copy.set_meta(ROOM_KEEP_META, load(ROOM_GROUND).scatter_keep(doc))
 	return copy
 
 
@@ -570,6 +578,7 @@ static func run(frozen: MapDocument, work: Dictionary, cancel: Semaphore = null)
 	var started := Time.get_ticks_usec()
 	var rows_by_cell := {}
 	var anchors := {}
+	var keep: Dictionary = frozen.get_meta(ROOM_KEEP_META, {})
 	for biome_id in work:
 		if ScatterGenerator.canceled(cancel):
 			break
@@ -579,6 +588,8 @@ static func run(frozen: MapDocument, work: Dictionary, cancel: Semaphore = null)
 		var rows: Variant = ScatterNative.run_biome(frozen, biome_id, entry, anchors)
 		if rows == null:
 			rows = _generate(frozen, biome_id, entry, anchors, cancel)
+		if not keep.is_empty():
+			rows = load(ROOM_GROUND).off_rock(keep, rows)
 		for asset_id in rows:
 			var split := split_by_cell(rows[asset_id])
 			for cell in split:

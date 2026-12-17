@@ -99,8 +99,9 @@ func remove_floor() -> bool:
 	return _change("Remove floor", null)
 
 
-## Fills the whole floor with rock up to its ceiling: the starting block. The rooms drawn on it
-## stay open. Needs the terrain core.
+## Fills the whole floor with rock up to its ceiling, all but the board's rim
+## (RoomGround.RIM_M, where the ink draws the map's edge): the starting block. The rooms drawn on
+## it stay open. Needs the terrain core.
 func fill_rock() -> bool:
 	var p := plan()
 	if p == null:
@@ -109,6 +110,7 @@ func fill_rock() -> bool:
 		return _refuse(REFUSED_NO_CORE)
 	var carve := RoomGround.grid_of(_editor().document)
 	carve.fill(p.ceiling_m)
+	carve.clear_rim(RoomGround.RIM_M)
 	return _change("Fill rock", p, carve)
 
 
@@ -256,7 +258,7 @@ func delete_opening(room_id: int, index: int) -> bool:
 
 
 ## Makes the floor at world Y `base_y` and fills it with rock, as one history entry: the Rooms
-## tool's "Start an enclosed floor". Refused, with nothing changed, when the map has a floor or
+## tool's "Fill the map with rock". Refused, with nothing changed, when the map has a floor or
 ## the rock cannot be filled (no terrain core).
 func start_floor(base_y: float) -> bool:
 	var e := _editor()
@@ -397,16 +399,46 @@ func _view_hold(on: bool) -> void:
 ## Puts the plan of JSON form `json` (MapRoomIO.plan_json; {} for no floor) into the document:
 ## the undo and redo of a plan edit, and a live rooms edit. A form MapRoomIO refuses leaves the
 ## document as it is (a live edit was checked before it got here).
+## The scatter regrows over what the plan change uncovered or covered (regrow_area), so plants are
+## cleared from the rock wherever it stands (RoomGround.off_rock).
 func apply_plan(json: Dictionary) -> void:
 	var doc := _editor().document
+	var before := doc.rooms as RoomPlan
 	if json.is_empty():
 		doc.rooms = null
-		return
-	var read: Variant = MapRoomIO.plan_from(json, doc.extent_m())
-	if read is RoomPlan:
-		doc.rooms = read
 	else:
-		push_warning("RoomEditor: refused a plan: %s" % read)
+		var read: Variant = MapRoomIO.plan_from(json, doc.extent_m())
+		if not read is RoomPlan:
+			push_warning("RoomEditor: refused a plan: %s" % read)
+			return
+		doc.rooms = read
+	var area := regrow_area(before, doc.rooms as RoomPlan, doc.extent_m())
+	var scatter := _editor().scatter
+	if is_instance_valid(scatter) and area.has_area():
+		scatter.request_region(area)
+
+
+## The map rect whose plants a plan change from `before` to `after` can change: the whole map when
+## the floor or its rock appears or goes, else the boxes of the holes either plan has that the
+## other lacks; empty when they match. Pure.
+static func regrow_area(before: RoomPlan, after: RoomPlan, extent: Vector2) -> Rect2:
+	var whole := Rect2(-extent * 0.5, extent)
+	if (before == null) != (after == null):
+		return whole
+	if before == null:
+		return Rect2()
+	if before.rock_ids != after.rock_ids and (before.rock_ids.is_empty() or after.rock_ids.is_empty()):
+		return whole
+	var a := before.holes()
+	var b := after.holes()
+	var area := Rect2()
+	for pair: Array in [[a, b], [b, a]]:
+		for h: PackedVector2Array in pair[0]:
+			if h in pair[1]:
+				continue
+			var box := RoomGesture.box_of(h)
+			area = box if not area.has_area() else area.merge(box)
+	return area
 
 
 ## The JSON form of `p`, or {} for null.

@@ -5,8 +5,9 @@ extends PanelContainer
 ## several (Place and its erase mode, Water's River / Pond / Crossing, Build's Walls / Buildings /
 ## Villages). Single-select through one ButtonGroup, so exactly one tab is on. Signals fire only for
 ## a click; select() and the setters are silent, so a pane can follow the state without feedback.
-## Each tab is a Button named for its id (the validation bridge clicks it) and shares the row's
-## width equally. The look is the theme's (SegmentTrack, SegmentTab), so it follows the surface.
+## Each tab is a Button named for its id (the validation bridge clicks it), sized to its word, with
+## the row's spare width shared out. The look is the theme's (SegmentTrack, SegmentTab), so it
+## follows the surface.
 
 ## A tab was picked by the user.
 signal tab_selected(id: StringName)
@@ -43,9 +44,10 @@ func add_tab(id: StringName, label: String, tooltip: String = "") -> Button:
 	tab.theme_type_variation = &"SegmentTab"
 	tab.tooltip_text = tooltip
 	tab.custom_minimum_size = Vector2(0, TAB_HEIGHT)
+	# Each tab is at least as wide as its word (never clipped); the row's spare width is shared
+	# out evenly, so a long word takes what it needs and short ones split the rest.
 	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab.clip_text = true
-	tab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tab.clip_text = false
 	tab.focus_mode = Control.FOCUS_ALL
 	tab.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tab.set_meta("ui_silent", true)

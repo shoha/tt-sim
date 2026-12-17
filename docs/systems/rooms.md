@@ -162,27 +162,47 @@ rebuilding every run about 80 ms; a rebuild with every run cached about 50 ms.
 ## The tool (`RoomsTool`, `RoomBrush`, `RoomGesture`, `RoomToolPane`)
 
 The Rooms tab of the Build hub, offered on every map whose ground is the document's. On a map with
-no floor its pane is one action, "Start an enclosed floor" (`RoomEditor.start_floor`: the floor at
-the derived ground under the map's middle, filled with rock to its ceiling, one undo step); after
-that the gestures are live.
+no floor its pane is an empty state, "No rooms yet", with one action, "Fill the map with rock"
+(`RoomEditor.start_floor`: the floor at the derived ground under the map's middle, filled with rock
+to its ceiling, one undo step); after that the gestures are live. The fill leaves a rim of
+`RoomGround.RIM_M` (0.5 m) at the base along the board's edge, so the ink's own edge line and
+hatching draw where the map ends.
 
-Gestures, told apart by what lies under the press (`RoomGesture.begin`; no mode chips):
+Gestures, told apart by what lies under the press (`RoomGesture.begin`; no mode chips, no pick
+needed first), each starting on a visibly different thing:
 
-| Under the press | A drag | A click |
-|---|---|---|
-| rock | a new room, the rectangle from press to pointer, at least 2 m a side | lets the selection go |
-| a room's wall (within 0.6 m of its outline; hovering it lights a ribbon on that wall) | the wall moves along its normal (resize), never closer than 2 m to the far side; its doorways move with it | opens a doorway there (1.2 m, kept 1.5 m from the corners), or closes the one there |
-| inside the picked room | moves it with its doorways | keeps it picked |
-| inside another room, or a corridor | a corridor from the press, straight along the nearer axis, 3 m wide; the derive opens its doorways where it meets rooms | picks it |
+| Under the press | The cursor there | A drag | A click |
+|---|---|---|---|
+| rock | a small dot | a new room, the rectangle from press to pointer, at least 2 m a side | lets the selection go |
+| a room's wall (within 0.6 m of its outline) | a ribbon along the wall with a door-width notch where a click would open | the wall moves along its normal (resize), never closer than 2 m to the far side; its doorways move with it | opens a doorway there (1.2 m, kept 1.5 m from the corners), or closes the one there |
+| a room's grip (a 0.7 m disc at the middle of its box; rooms at least 2.5 m a side) | the grip disc lit | moves the room with its doorways | picks it |
+| a room's floor, or a corridor | a ring at the corridor's width (3 m) | a corridor from the press, straight along the nearer axis, 3 m wide, drawn with the line tools' ribbon (`LineRibbon`); the derive opens its doorways where it meets rooms | picks it |
 
-A move and a corridor would share a press (both start inside a room), so a move needs the room
-picked first (a click); the hint line says which one a press will make. Every point snaps to 0.5 m;
-the ring cursor eases to the snapped point. The pointer meets the plane of the walls' tops (base
-plus ceiling), where the author sees the plan from above. A picked room or corridor goes with
-Delete, a right click over it, or the pane's button; Escape lets it go. The pane holds the hint line
-(the hovered gesture, or why the last edit was refused, in plain words from `MapRoomIO`'s problem),
-the wall style as two picture tiles (the next room's and the picked room's, restyled at once) and
-the Delete button while something is picked.
+The map's edge clamps rather than refuses: a drawn room, a resized wall, a moved room and a corridor's
+end stop 1 m inside the board (`RoomGesture.EDGE_INSET_M`), and the board's edge lights as the hand
+nears it during a drag. A refusal that remains (a cap passed) turns the dot to the erase tint and, at
+the release, goes to the glass toast in plain words (`RoomGesture.refusal_text`).
+
+Every point snaps to 0.5 m; the dot eases to the snapped point in game time. The pointer meets the
+plane of the walls' tops (base plus ceiling), where the author sees the plan from above. Hover is a
+hairline; the picked room or corridor takes the line tools' one stroke (`BrushCursor.ring_strokes`).
+A drawn or resized room shows its size ("4 x 3 m") in the brush's readout chip. What a press will do
+is in the bottom hint row as chips (`RoomBrush.key_chips`, through `RoomsTool.key_hints`): Drag Room
+over rock; Drag Resize, Click Doorway over a wall; Drag Move, Click Pick over a grip; Drag Corridor,
+Click Pick over floor; Esc Cancel mid-drag; Del Delete while something is picked. A picked room or
+corridor goes with Delete or the pane's button; Escape and a right click let it go and never delete
+(`BrushMode.right_click_removes`). The pane has a fixed lead and a fixed height: the wall style as
+two rounded picture tiles captioned "Next room's walls" with nothing picked and "This room's walls"
+with a room picked (restyled at once), and the Delete button, always present and disabled while
+nothing is picked.
+
+**Plants and the rock.** No scatter stands on rock: every scatter regeneration clears its rows where
+the rock stands at least 0.05 m (`RoomGround.standing_at`'s rule) or on the rim
+(`RoomGround.off_rock`, run on the worker over what `ScatterRegen.snapshot` read on the main
+thread), and each plan edit, undo and redo regrows the boxes of the holes it changed (the whole map
+when the floor or its rock appears or goes; `RoomEditor.regrow_area`). The rows are cleared, not
+hidden: the document saves none on rock, a room drawn later grows its own, and a room deleted takes
+its plants with it.
 
 **The held drag** (`RoomEditor.begin_held`, `hold`, `release_held`, `cancel_held`). Each pointer step
 whose snapped point moved puts the gesture's plan in the document and the room cut's splice into the
