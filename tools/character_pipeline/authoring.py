@@ -146,6 +146,83 @@ def format_outfits(pairs: list) -> str:
     return ', '.join(f'{n}:{like}' if like else n for n, like in pairs)
 
 
+# Two habits of a modeled or imported mesh the intake undoes (2026-12-17, kirtle variants each with one
+# habit): vertices split where they coincide (an import's UV seams; a Mirror modifier with merge off),
+# which the converter simplified island by island, opening cracks down the seams (the mirror's a tear
+# from neck to waist, and no face crossed the midline, so its skirt was not draped); and faces wound
+# both ways (normals flipped by hand on part of it), which left a zigzag down the line where the two
+# windings met. Neither showed in the QA's areas; both did in a render.
+WELD = 1e-4  # meters: vertices closer than this are one (a tenth of a millimeter, far below any edge)
+
+
+def weld(V: np.ndarray, F: np.ndarray, tol: float = WELD) -> tuple:
+    """(V, F, vertices merged): vertices within tol of each other merged into one, faces left with a
+    repeated corner dropped, unused vertices removed."""
+    keys = [tuple(k) for k in np.floor(V / tol).astype(np.int64)]
+    cells = {}
+    for i, k in enumerate(keys):
+        cells.setdefault(k, []).append(i)
+    root = np.arange(len(V))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    near = [(dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)]
+    for i, k in enumerate(keys):
+        for d in near:
+            for j in cells.get((k[0] + d[0], k[1] + d[1], k[2] + d[2]), ()):
+                if j < i and np.sum((V[i] - V[j]) ** 2) < tol * tol:
+                    a, b = find(i), find(j)
+                    if a != b:
+                        root[max(a, b)] = min(a, b)
+    rep = np.array([find(i) for i in range(len(V))])
+    G = rep[F]
+    G = G[(G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 2] != G[:, 0])]
+    used = np.unique(G)
+    remap = np.full(len(V), -1, np.int64)
+    remap[used] = np.arange(len(used))
+    return V[used], remap[G], int(len(V) - len(np.unique(rep)))
+
+
+def orient(F: np.ndarray) -> tuple:
+    """(F, faces turned): each connected piece's triangles wound one way, the way of its first face (an
+    edge shared by two faces runs opposite ways in them); across an edge of three or more faces nothing
+    is carried. Which way a piece faces, in or out, is the converter's (garment_convert.face_out)."""
+    from collections import deque
+    F = F.copy()
+    by_edge = {}
+    for fi, f in enumerate(F):
+        for k in range(3):
+            a, b = int(f[k]), int(f[(k + 1) % 3])
+            by_edge.setdefault((min(a, b), max(a, b)), []).append(fi)
+    seen = np.zeros(len(F), bool)
+    turned = 0
+    for seed in range(len(F)):
+        if seen[seed]:
+            continue
+        seen[seed] = True
+        todo = deque([seed])
+        while todo:
+            g = todo.popleft()
+            for k in range(3):
+                a, b = int(F[g, k]), int(F[g, (k + 1) % 3])
+                faces = by_edge[(min(a, b), max(a, b))]
+                if len(faces) != 2:
+                    continue
+                h = faces[0] if faces[1] == g else faces[1]
+                if seen[h]:
+                    continue
+                seen[h] = True
+                # h runs a -> b too: wound the same way as g only if it runs b -> a
+                if any(int(F[h, m]) == a and int(F[h, (m + 1) % 3]) == b for m in range(3)):
+                    F[h] = F[h, ::-1]
+                    turned += 1
+                todo.append(h)
+    return F, turned
+
+
 def garment_files(folder: str = GARMENTS) -> list:
     return sorted(glob.glob(os.path.join(folder, '*.blend')))
 
@@ -195,6 +272,11 @@ def load_file(path: str) -> list:
                 me.loop_triangles.foreach_get('vertices', F)
                 F = F.reshape(-1, 3)
                 ev.to_mesh_clear()
+                V, F, merged = weld(V, F)
+                F, turned = orient(F)
+                if merged or turned:
+                    print(f'  {ob.name}: {merged} coincident vertices welded, {turned} faces turned to wind '
+                          f'as their neighbors')
                 used = np.unique(F)
                 remap = np.full(len(V), -1, np.int64)
                 remap[used] = np.arange(len(used))

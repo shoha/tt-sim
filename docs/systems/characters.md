@@ -502,6 +502,32 @@ tight base 1 / 158 / 18 (the kirtle alone there: 0 / 120 / 0), nothing over budg
 it swings as one piece behind the stride, and its inside shows at the hem only when Toy crouches
 to punch. A cape over the arms, as a long cloak is worn, remains untested: the arms would push it.
 
+**A garment as an artist leaves it (2026-12-17).** Every clean garment so far came from a script
+that follows the rules above. `garments/src/make_messy.py` makes nine copies of the kirtle, each
+with one habit of a modeled or imported file, each alone in its own outfit, for one export in a
+scratch checkout. Results on the scripted base, cm2 summed over 7 families and 5 poses (poke /
+through / hole; the kirtle without its belt 0 / 5 / 0), and what a render of Hulking walking showed:
+
+| Variant | Before | After the intake fix | Render after |
+|---|---|---|---|
+| Solidify left on | 0 / 5 / 0 | same | clean (the intake turns it off) |
+| Solidify applied (two sheets) | 0 / 66 / 0 | same | ragged neck rim, lumps at the hem; 621 self-crossing face pairs: open |
+| folds sculpted in (8 mm) | 0 / 32 / 0 | same | clean (simplified away) |
+| vertices split at seams | 0 / 17 / 0 | 0 / 5 / 0 | cracks down the seams; now clean |
+| half its faces flipped | 4 / 122 / 0 | 0 / 5 / 0 | zigzag down the front; now clean |
+| subdivided twice, live | 0 / 20 / 0 | same | clean |
+| a patch sunk 2 cm into the skin | 0 / 5 / 0 | same | clean (push_out) |
+| Mirror, center not merged | 0 / 42 / 0 | 0 / 83 / 0 (variant remade, see below) | a tear from neck to waist, not draped; now two small holes |
+| centimeters, Y up, object scaled | 0 / 5 / 0 | same | clean |
+
+QA's areas missed the worst of them: the seams' cracks and the mirror's tear are open edges, not
+pokes, show-through or enclosed holes. The intake (`authoring.load_file`) now welds vertices within
+0.1 mm (`weld`) and winds each connected piece as its first face (`orient`; which way a piece faces
+is still `face_out`'s). Neither changed any shipped garment. The mirror variant's two holes are
+faces the variant itself folded onto the plane (the kirtle has no center loop, so its cut edge was
+moved up to 3 cm onto it), not the intake's. Applied Solidify remains: a converter that keeps one
+sheet of a two-sheet shell would cover it.
+
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
 as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)
@@ -621,3 +647,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   8 mm at a sharp wrist edge); assets rebuilt with the kirtle and the four converter commits.
 - 2026-12-16: a second test garment, a cape over the kirtle; outfit copies resolved after every
   file is read; a skirt's drape for cloth that bridges the legs in front or behind, not only both.
+- 2026-12-17: the intake welds coincident vertices and winds each piece one way (artist-habit
+  variants of the kirtle: split seams and flipped faces now convert as the clean garment).
