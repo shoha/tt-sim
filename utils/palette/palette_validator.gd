@@ -101,10 +101,7 @@ static func _validate_biomes(
 		if species_rules.is_empty():
 			warnings.append("biome '%s' skipped: no usable species" % id)
 			continue
-		(
-			result
-			. append(
-				{
+		var biome := {
 					"id": id,
 					"biome": _text_or(entry.get("biome"), MAX_TEXT_LENGTH, ""),
 					"season": _text_or(entry.get("season"), MAX_TEXT_LENGTH, ""),
@@ -125,9 +122,25 @@ static func _validate_biomes(
 					GroundLook.validate(entry.get("ground_look"), id, ground, known, warnings),
 					"species": species_rules,
 				}
-			)
-		)
+		# Tags (an enclosed indoor biome carries "enclosed") are kept only when the entry has
+		# some, so an untagged biome validates to the same dictionary as before the field.
+		var tags := _tags_of(entry.get("tags"))
+		if not tags.is_empty():
+			biome["tags"] = tags
+		result.append(biome)
 	return result
+
+
+## The strings of `raw` (a biome's tags), capped in count and length; [] when it is not an array.
+static func _tags_of(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if not raw is Array:
+		return out
+	for tag: Variant in raw:
+		var text: Variant = _text(tag, MAX_ID_LENGTH)
+		if text is String and text != "" and out.size() < MAX_TAGS:
+			out.append(String(text))
+	return out
 
 
 static func _validate_species_list(

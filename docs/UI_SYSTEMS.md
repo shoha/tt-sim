@@ -1737,7 +1737,10 @@ view itself, with one piece of chrome: the `AuthoringPanel` rail on the left edg
 `LAYER_DIALOG`) is the only question before a new map: a `MenuHeader` ("New map", closable),
 a Size `TileField` (100 / 150 / 200 ft as words alone on 40 px tiles, 20 / 30 / 40 squares
 in the tooltips), a Start from `TileField` of the palette biomes' pictures plus Bare ground
-(the bare surface's albedo), three columns, `photo_icons` so pictures draw untinted at their
+(the bare surface's albedo; the enclosed biomes, a def tagged `enclosed` such as core's dungeon,
+crypt and cave, are left out by `NewMapDialog.offered_biomes`, since nothing gives them their own
+sky, light and landform yet: they stay in the library, the biome designer and the authoring
+palettes), three columns, `photo_icons` so pictures draw untinted at their
 size, with the ground the choice implies ("Ground: forest floor") at the end of its caption
 line (`TileField.show_note`). A biome's picture is `BiomeThumbnail.of()`: the palette's gray
 studio render with the gray keyed out over a small painted landscape (the backdrop's morning

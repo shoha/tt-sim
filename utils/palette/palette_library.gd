@@ -57,6 +57,8 @@ const MAX_ASSET_FILE_BYTES := PaletteAssetFiles.MAX_ASSET_FILE_BYTES
 ## At most this many individual warnings are printed per palette load; the rest are
 ## summarized in one line so a badly broken file cannot flood the log.
 const MAX_WARNINGS_PRINTED := 20
+## The biome-def tag of an indoor place with a roof over it (is_enclosed).
+const ENCLOSED_TAG := "enclosed"
 
 ## palette root -> validated palette (see validate_palette for the shape).
 static var _palettes: Dictionary = {}
@@ -163,12 +165,20 @@ static func palette_version(root: String = DEFAULT_ROOT) -> String:
 ## WATER_SURFACE_DEFAULTS) or are "" (keep the ground). ground_accents is an Array of
 ## {surface, coverage, scale_m} in priority order (role-ground surfaces other than the
 ## biome's ground; coverage 0..1, scale_m > 0), path_surfaces an Array[String] of role-built
-## surfaces; both [] when the palette lists none (an older palette without those lists).
+## surfaces; both [] when the palette lists none (an older palette without those lists). A
+## biome whose def carries tags also has `tags` (Array[String]); an untagged one has no key.
 static func biomes(root: String = DEFAULT_ROOT) -> Array[Dictionary]:
 	var copies: Array[Dictionary] = []
 	for entry in get_palette(root)["biomes"]:
 		copies.append((entry as Dictionary).duplicate(true))
 	return copies
+
+
+## Whether `biome` (an entry of biomes()) is an enclosed indoor place (a dungeon, crypt or cave:
+## its def is tagged ENCLOSED_TAG). New map offers only the open biomes, since nothing yet gives
+## an enclosed one its own sky, light and landform.
+static func is_enclosed(biome: Dictionary) -> bool:
+	return (biome.get("tags", []) as Array).has(ENCLOSED_TAG)
 
 
 ## One biome by id, or {} when there is no such biome.
