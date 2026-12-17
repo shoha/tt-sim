@@ -174,13 +174,18 @@ func test_the_lit_turn_is_continuous_through_the_opposite_hue() -> void:
 	assert_almost_eq(PainterTones.lit_turn(140.0, 50.0, 0.45).y, 1.0, 1e-6)
 
 
-## Wherever the key changes side in one step (PainterScene.key_rotation()), nothing shows its light:
-## the lit amount is 0, and every painted surface that steps by the key reads that amount
-## (key_lit), so buildings and crowns go to their shade through the blue hour as the ground does.
-func test_the_key_changes_side_only_where_nothing_shows_it() -> void:
+## The key's aim (PainterScene.key_rotation()) never steps: per clock minute it turns by at most
+## MAX_TURN_DEG in each of the three clock moods, so through each hand-over the lit side of every
+## crown, roof and prop travels round it instead of flipping. Those surfaces read the aim alone (no
+## lit amount fades them to their shade), and the key stands at least key-min up at every minute,
+## so a crown always shows a lit side and a shade side.
+func test_the_key_swings_and_never_flips() -> void:
+	const MAX_TURN_DEG := 8.0
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	for mood: String in ["summer", "otherworld.ember", "otherworld.fey"]:
 		var last := Vector3.INF
+		var worst := 0.0
+		var lowest := INF
 		for minute in 24 * 60 + 1:
 			var s := DefaultSun.settings_for_time(minute / 60.0)
 			var el := s.elevation_degrees
@@ -193,18 +198,21 @@ func test_the_key_changes_side_only_where_nothing_shows_it() -> void:
 				PainterSheet.number(core, mood, "key-max", el)
 			)
 			var dir := Basis.from_euler(rot).z
-			if last != Vector3.INF and rad_to_deg(dir.angle_to(last)) > 3.0:
-				assert_eq(PainterScene.key_lit_in(core, mood, el), 0.0, "%s at %d min" % [mood, minute])
+			lowest = minf(lowest, rad_to_deg(asin(dir.y)))
+			if last != Vector3.INF:
+				worst = maxf(worst, rad_to_deg(dir.angle_to(last)))
 			last = dir
+		gut.p("%s: the key turns at most %.2f deg a minute, at least %.1f up" % [mood, worst, lowest])
+		assert_lt(worst, MAX_TURN_DEG, mood)
+		assert_gt(lowest, 8.9, "%s: the key is never lower than key-min" % mood)
 	for path: String in [
 		"res://painter/shaders/painter_structure.gdshader",
 		"res://painter/shaders/painter_structure_manner.gdshader",
 		"res://painter/shaders/painter_yard.gdshader",
-		"res://painter/shaders/painter_yard_ground.gdshader",
 		"res://painter/shaders/painter_prop.gdshader",
 		"res://painter/shaders/painter_tree.gdshaderinc",
 	]:
-		assert_string_contains(FileAccess.get_file_as_string(path), "uniform float key_lit", path)
+		assert_false(FileAccess.get_file_as_string(path).contains("key_lit"), path)
 
 
 func test_outside_the_realms_the_key_follows_the_sun_to_the_top() -> void:

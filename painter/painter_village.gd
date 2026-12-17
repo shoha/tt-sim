@@ -316,7 +316,6 @@ func _tone_prop(material: ShaderMaterial, sheet: Dictionary) -> void:
 	material.set_shader_parameter(&"snow_ramp", PainterBuildings.snow_ramp(sheet, mood, elevation))
 	material.set_shader_parameter(&"tone_lo", PainterSheet.number(sheet, mood, "tone-lo", elevation))
 	material.set_shader_parameter(&"tone_hi", PainterSheet.number(sheet, mood, "tone-hi", elevation))
-	material.set_shader_parameter(&"key_lit", PainterScene.key_lit_in(sheet, mood, elevation))
 
 
 # ---------------------------------------------------------------- the decor plants

@@ -27,15 +27,16 @@ extends RefCounted
 ## keeps to the lower sky rakes all day on the sun's azimuth), and comes from a moon moon-el
 ## degrees up on the far side of the sky while it is down (a sun under the horizon lights no
 ## ground). Between them lies a blue hour (turning the key over the zenith would light the board
-## from overhead at twilight and read as noon): the lit amount of the painted ground, plants,
-## buildings, yards, props and tree crowns (each material's key_lit) fades to 0 down to the horizon
-## (every plane in the shade tone), the shadows fade out, the key changes
-## side in one step while nothing shows it, and the moon's lit planes and shadows fade in
-## (key_lit(), key_rotation(), key_shadow()). The tones follow the true sun's elevation throughout
-## (the sheets' optional dusk and blue keyframes). An enclosed mood (PainterSheet.is_enclosed) has
-## none of this: its key stands still at the sheet's key-el and key-az, its tones at that elevation,
-## whatever the clock, and its sky is the void (the mood's sky tone under a soft vignette; no
-## gradient, far ground or eye backdrop).
+## from overhead at twilight and read as noon): the lit amount of the painted ground, plants and
+## grass marks (each material's key_lit) fades to 0 down to the horizon, the shadows fade out, the
+## key swings half round the sky at a low height from the sun's side to the moon's, and the moon's
+## lit ground and shadows fade in (key_lit(), key_rotation(), key_swing(), key_shadow()).
+## Buildings, yards, props and tree crowns read the key's aim alone, so through the swing their lit
+## side travels round them and they always show a lit side and a shade side. The tones follow the
+## true sun's elevation throughout (the sheets' optional dusk and blue keyframes). An enclosed mood
+## (PainterSheet.is_enclosed) has none of this: its key stands still at the sheet's key-el and
+## key-az, its tones at that elevation, whatever the clock, and its sky is the void (the mood's sky
+## tone under a soft vignette; no gradient, far ground or eye backdrop).
 ##
 ## Air. Painted lays two kinds of air over the table view with its air
 ## pass (PainterAir, a compositor effect after the opaque pass, so the painted water draws over it
@@ -74,13 +75,20 @@ const GLOW_AMOUNT := 0.35
 const SUN_FADE := 1.25
 const BLUE_HOLD := 0.25
 const MOON_FADE := 1.25
-## Where in the hold the key changes side (the true sun's elevation).
+## The middle of the hold (the true sun's elevation): above it the sun is up for the key's cap and
+## the ground's lit amount, under it the moon's light comes in.
 const KEY_SWITCH := -0.125
+## The key's swing from the sun's side to the moon's (key_swing()), in degrees of the true sun's
+## elevation: from 19.8 h to 20.4 h under DefaultSun (mirrored at dawn, 3.6 to 4.2 h), so the aim
+## turns at most 7.8 degrees a clock minute (measured in summer, Ember and Fey).
+const SWING_FROM := 0.5
+const SWING_TO := -1.0
+## The key's shadows (key_shadow()) fade out over SHADOW_FADE degrees down to SWING_FROM and in over
+## as many under SWING_TO (12 minutes each under DefaultSun), so none is seen sweeping.
+const SHADOW_FADE := 0.5
 ## The key's energy share lost at the hold (what lights the tokens, which follow the energy): they
 ## dim through the change of light, never by more than a few hundredths a frame of a scrub.
 const KEY_DIP := 0.4
-## The lit amount by which the key's shadows are gone (key_shadow()).
-const KEY_SHADOW := 0.4
 ## The valley air's top, as a share of the ground's spread above its lowest point.
 const VALLEY_TOP := 0.4
 ## The ground's spread (meters) under which a raised landform gives no relief (air_relief()).
@@ -128,9 +136,6 @@ const ENV_PROPS: Array[StringName] = [
 const SUN_PROPS: Array[StringName] = [
 	&"light_color", &"light_energy", &"shadow_blur", &"rotation", &"shadow_opacity"
 ]
-
-## Probe switch for the key's aim: 0 the step, 1 the swing, 2 the sun's side, 3 the moon's side.
-static var probe_aim := 0
 
 ## How long the valley air takes to follow an edit's new ground range (set_ground(), eased).
 const GROUND_EASE_S := 0.8
@@ -472,10 +477,7 @@ func _aim_key(
 		return
 	var lit := key_lit(elevation)
 	sun.light_energy = energy * (1.0 - KEY_DIP * (1.0 - lit))
-	sun.shadow_opacity = opacity * key_shadow(lit)
-	if probe_aim == 1:
-		var t := key_swing(elevation)
-		sun.shadow_opacity *= 1.0 - smoothstep(0.0, 0.1, minf(t, 1.0 - t))
+	sun.shadow_opacity = opacity * key_shadow(elevation)
 	var high := smoothstep(0.0, FoliageLight.SUN_HIGH, sin(deg_to_rad(maxf(elevation, 0.0))))
 	key_weight = clampf(energy, 0.0, 1.0) * high
 
@@ -486,42 +488,49 @@ func _aim_key(
 ## moon-el are 0 or the sun stands between key-min and key-max. While the sun is up (above
 ## KEY_SWITCH) the key stands between key-min and key-max on the sun's azimuth; under it the key
 ## comes from the far side of the sky at moon-el (or stays the sun under the horizon when moon-el
-## is 0). The change of side is one step, taken in the blue hour where key_lit() is 0 and nothing
-## on the painted board shows the key. Pure.
+## is 0). With a moon, the key swings between the two through the blue hour (key_swing()): its
+## azimuth turns half round, continuing the sun's way across the sky, while its height goes from
+## the sun's side to moon-el, so the lit side of every crown, roof and prop travels round it and
+## never flips. Pure.
 static func key_rotation(
 	rotation: Vector3, elevation: float, key_min: float, moon_el: float, key_max: float = 90.0
 ) -> Vector3:
-	if probe_aim != 0 and moon_el > 0.0 and elevation < key_max:
-		var t := key_swing(elevation)
-		if probe_aim == 2:
-			t = 0.0
-		elif probe_aim == 3:
-			t = 1.0
-		var sun_el := maxf(elevation, key_min)
-		var el := lerpf(sun_el, moon_el, t)
-		return Vector3(-deg_to_rad(el), fposmod(rotation.y + PI * t, TAU), rotation.z)
 	if elevation >= KEY_SWITCH and elevation > key_max:
 		return Vector3(-deg_to_rad(key_max), rotation.y, rotation.z)
 	if key_min <= 0.0 and moon_el <= 0.0:
 		return rotation
-	if elevation < KEY_SWITCH:
-		if moon_el > 0.0:
-			return Vector3(-deg_to_rad(moon_el), fposmod(rotation.y + PI, TAU), rotation.z)
-		return rotation
+	var sun_side := rotation
 	if elevation < key_min:
-		return Vector3(-deg_to_rad(key_min), rotation.y, rotation.z)
-	return rotation
+		sun_side = Vector3(-deg_to_rad(key_min), rotation.y, rotation.z)
+	if moon_el <= 0.0:
+		return rotation if elevation < KEY_SWITCH else sun_side
+	var t := key_swing(elevation)
+	if t <= 0.0:
+		return sun_side
+	var height := lerpf(-sun_side.x, deg_to_rad(moon_el), t)
+	return Vector3(-height, fposmod(rotation.y + PI * t, TAU), rotation.z)
 
 
-## How far the key has turned from the sun's side (0) to the moon's (1). Pure.
+## How far the key has swung from the sun's side (0) to the moon's (1) for a sun [param elevation]
+## degrees up: 0 above SWING_FROM, 1 under SWING_TO, eased between. Pure.
 static func key_swing(elevation: float) -> float:
-	return smoothstep(SUN_FADE, -BLUE_HOLD - MOON_FADE, elevation)
+	return smoothstep(SWING_FROM, SWING_TO, elevation)
 
 
-## How much of the key's light the painted ground and plants show (0 to 1) for a sun
+## The share of the level's shadow opacity the key keeps for a sun [param elevation] degrees up: 1
+## by day and night, 0 through the key's swing (key_swing()), fading over SHADOW_FADE degrees either
+## side of it, so the shadows other surfaces read from the map (water, trees, props) never sweep
+## across the board while the key turns. Pure.
+static func key_shadow(elevation: float) -> float:
+	if elevation >= KEY_SWITCH:
+		return smoothstep(SWING_FROM, SWING_FROM + SHADOW_FADE, elevation)
+	return smoothstep(SWING_TO, SWING_TO - SHADOW_FADE, elevation)
+
+
+## How much of the key's light the painted ground, plants and grass marks show (0 to 1) for a sun
 ## [param elevation] degrees up: 1 by day and night, falling to 0 over SUN_FADE degrees down to
-## the horizon, held at 0 for BLUE_HOLD degrees under it (the key changes side at its middle) and
-## rising to 1 over MOON_FADE degrees as the moon's light comes in. Pure.
+## the horizon, held at 0 for BLUE_HOLD degrees under it (KEY_SWITCH at its middle) and rising to
+## 1 over MOON_FADE degrees as the moon's light comes in. Pure.
 static func key_lit(elevation: float) -> float:
 	if elevation >= KEY_SWITCH:
 		return smoothstep(0.0, SUN_FADE, elevation)
@@ -535,13 +544,6 @@ static func key_lit_in(sheet: Dictionary, mood: String, elevation: float) -> flo
 	if not aims and PainterSheet.number(sheet, mood, "key-min", elevation) <= 0.0:
 		return 1.0
 	return key_lit(elevation)
-
-
-## The share of the level's shadow opacity the key keeps at a lit amount [param lit]: gone by
-## KEY_SHADOW, so the shadows other surfaces read from the map (water, trees, props) are faded out
-## before the key changes side. Pure.
-static func key_shadow(lit: float) -> float:
-	return smoothstep(0.0, KEY_SHADOW, lit)
 
 
 ## The far ground's tone: the mood's ground pulled toward its haze (OKLab), what the sky shows

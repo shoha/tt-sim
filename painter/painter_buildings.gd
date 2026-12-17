@@ -589,7 +589,6 @@ func _tone(material: ShaderMaterial, kind: Array, sheet: Dictionary) -> void:
 	material.set_shader_parameter(
 		&"tone_hi", PainterSheet.number(sheet, mood, "tone-hi", elevation)
 	)
-	material.set_shader_parameter(&"key_lit", PainterScene.key_lit_in(sheet, mood, elevation))
 
 
 ## Whether snow lies on the structures now: the sheet's roof-snow above 0 in the applied mood

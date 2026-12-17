@@ -65,13 +65,19 @@ func test_painted_takes_the_light_from_the_sheet_and_keeps_the_suns_direction() 
 
 ## The key's aim is the level's sun unless a sheet sets key-min or moon-el.
 func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> void:
-	# At the horizon the key is still the raised sun; just past the switch it is the moon (one step,
-	# taken where the lit amount is 0: test_the_blue_hour_*).
+	# Down to SWING_FROM the key is the raised sun, from SWING_TO it is the moon, and between them
+	# it swings round the sky (half way: a quarter turn, half way up from key-min to moon-el).
 	var dusk := Vector3(0.0, deg_to_rad(210.0), 0.0)
-	var last_sun := PainterScene.key_rotation(dusk, 0.0, 9.0, 35.0)
-	assert_almost_eq(last_sun.x, deg_to_rad(-9.0), 1e-5, "at the horizon: the raised sun")
-	var first_moon := PainterScene.key_rotation(dusk, PainterScene.KEY_SWITCH - 0.01, 9.0, 35.0)
-	assert_almost_eq(first_moon.x, deg_to_rad(-35.0), 1e-5, "past the switch: the moon")
+	var last_sun := PainterScene.key_rotation(dusk, PainterScene.SWING_FROM, 9.0, 35.0)
+	assert_almost_eq(last_sun.x, deg_to_rad(-9.0), 1e-5, "at the swing's start: the raised sun")
+	assert_almost_eq(last_sun.y, dusk.y, 1e-5, "on the sun's azimuth")
+	var mid_el := (PainterScene.SWING_FROM + PainterScene.SWING_TO) * 0.5
+	var mid := PainterScene.key_rotation(dusk, mid_el, 9.0, 35.0)
+	assert_almost_eq(mid.x, deg_to_rad(-22.0), 1e-4, "half way up")
+	assert_almost_eq(mid.y, deg_to_rad(300.0), 1e-4, "a quarter turn round")
+	var first_moon := PainterScene.key_rotation(dusk, PainterScene.SWING_TO, 9.0, 35.0)
+	assert_almost_eq(first_moon.x, deg_to_rad(-35.0), 1e-5, "at the swing's end: the moon")
+	assert_almost_eq(first_moon.y, deg_to_rad(30.0), 1e-5, "on the far side of the sky")
 	var sun := Vector3(deg_to_rad(-3.8), deg_to_rad(203.0), 0.0)
 	assert_eq(PainterScene.key_rotation(sun, 3.8, 0.0, 0.0), sun, "off: the level's sun")
 	var raised := PainterScene.key_rotation(sun, 3.8, 9.0, 35.0)
@@ -91,12 +97,13 @@ func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> vo
 
 ## Scrubbing the time of day across sunset and sunrise in small steps, under every mood: nothing
 ## the board shows steps. The lit amount, the key's energy and its shadows fade; the key's
-## direction moves only where the lit amount and the shadows are 0 on both sides of the step
-## (a key that jumps 136 degrees at the horizon, or turns over the zenith, reads as noon at
-## twilight).
+## direction turns by at most MAX_SWING_DEG a step (its swing, at most 7.8 degrees a minute) and by
+## at most MAX_TURN_DEG while its shadows show, so no cast shadow is seen sweeping (a key that
+## jumps 136 degrees at the horizon flips every crown's lit side in one frame).
 func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 	const STEP_H := 0.05
 	const MAX_TURN_DEG := 6.0
+	const MAX_SWING_DEG := 25.0
 	const MAX_ENERGY := 0.08
 	const MAX_LIT := 0.16
 	const MAX_SHADOW := 0.45
@@ -121,17 +128,16 @@ func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 				if settings.elevation_degrees > 0.0:
 					low = minf(low, rad_to_deg(asin((now["dir"] as Vector3).y)))
 				if not last.is_empty():
-					var hidden: bool = (
-						maxf(now["lit"], last["lit"]) == 0.0 and maxf(now["shadow"], last["shadow"]) == 0.0
-					)
+					var shadows: bool = maxf(now["shadow"], last["shadow"]) > 0.02
 					var turn := rad_to_deg((now["dir"] as Vector3).angle_to(last["dir"]))
-					worst.x = maxf(worst.x, 0.0 if hidden else turn)
+					assert_lt(turn, MAX_SWING_DEG, "%s at %.2f h" % [preset, span.x + i * STEP_H])
+					worst.x = maxf(worst.x, turn if shadows else 0.0)
 					worst.y = maxf(worst.y, absf(now["energy"] - last["energy"]))
 					worst.z = maxf(worst.z, absf(now["lit"] - last["lit"]))
 					worst.w = maxf(worst.w, absf(now["shadow"] - last["shadow"]))
 				last = now
 			var what := (
-				"%s %s: worst step %.2f deg seen, %.3f energy, %.3f lit, %.3f shadow"
+				"%s %s: worst step %.2f deg with shadows, %.3f energy, %.3f lit, %.3f shadow"
 				% [preset, span, worst.x, worst.y, worst.z, worst.w]
 			)
 			gut.p(what)
@@ -219,8 +225,13 @@ func test_the_blue_hour_fades_the_lit_amount_through_zero() -> void:
 	assert_eq(PainterScene.key_lit_in({}, "summer", 0.0), 1.0, "no key-min or moon-el: no blue hour")
 	var core := PainterSheet.load_sheet("core")
 	assert_eq(PainterScene.key_lit_in(core, "summer", 0.0), 0.0, "core aims the key")
-	assert_almost_eq(PainterScene.key_shadow(0.0), 0.0, 1e-6, "no shadows in the hold")
-	assert_almost_eq(PainterScene.key_shadow(PainterScene.KEY_SHADOW), 1.0, 1e-6, "back by then")
+	assert_almost_eq(PainterScene.key_shadow(0.0), 0.0, 1e-6, "no shadows in the swing")
+	assert_almost_eq(PainterScene.key_shadow(PainterScene.SWING_FROM), 0.0, 1e-6, "gone as it starts")
+	assert_almost_eq(PainterScene.key_shadow(PainterScene.SWING_TO), 0.0, 1e-6, "until it ends")
+	var sun_back := PainterScene.SWING_FROM + PainterScene.SHADOW_FADE
+	assert_almost_eq(PainterScene.key_shadow(sun_back), 1.0, 1e-6, "the sun's, full by then")
+	var moon_back := PainterScene.SWING_TO - PainterScene.SHADOW_FADE
+	assert_almost_eq(PainterScene.key_shadow(moon_back), 1.0, 1e-6, "the moon's, full by then")
 
 
 func test_a_level_apply_marks_its_world_stale_for_the_warm_up() -> void:

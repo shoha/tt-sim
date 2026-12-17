@@ -282,15 +282,20 @@ worker thread once their data is loaded.
   is general: any family, open-sky, held or enclosed, may hold tints.
 - **The hand-over from sun to moon.** A mood that aims the key (`moon-el` or `key-min` set:
   `PainterScene.key_lit_in`) lights the board from the sun while it is up and from a moon on the
-  far side of the sky while it is down. Between them `PainterScene.key_lit()` fades from 1 to 0 as
-  the true sun sinks to the horizon, holds 0 through the blue hour, and fades back in under the
-  moon; the key changes side in one step (`KEY_SWITCH`, el -0.125: 20:03 and 03:58 under
-  DefaultSun) inside that hold. Every material that draws a lit side reads it as `key_lit` and
-  shows its shade tone at 0: the painted ground, plants and grass marks, structures and manner
-  pieces, yards and yard ground, props and tree crowns (set by `PainterSurfaces`,
-  `PainterPlantTone`, `PainterGrassMarks`, `PainterBuildings`, `PainterVillage` and
-  `PainterTrees`), so no face changes its lit side while it shows one. Summer's blue hour takes
-  the same fade; a day filmed 19:20 to 20:50 has no frame over 5 times the median change.
+  far side of the sky while it is down, and swings between them through the blue hour
+  (`PainterScene.key_swing()`: from `SWING_FROM` el 0.5 to `SWING_TO` el -1.0, 19:48 to 20:24
+  and 03:36 to 04:12 under DefaultSun): its azimuth turns half round, continuing the sun's way,
+  while its height goes from `key-min` to `moon-el`, at most 7.8 degrees a clock minute.
+  Structures and manner pieces, yards, props and tree crowns read the key's aim alone, so their
+  lit side travels round them through the swing and a crown, roof or prop shows a lit side and a
+  shade side at every minute. The key's cast shadows are gone through the swing, fading out over
+  the 12 minutes before it and in over the 12 after (`PainterScene.key_shadow()`, `SHADOW_FADE`),
+  so no shadow is seen sweeping. The ground
+  reads the lit amount `PainterScene.key_lit()` as `key_lit`: it fades from 1 to 0 as the true sun
+  sinks to the horizon, holds 0 through the blue hour, and fades back in under the moon, showing
+  the shade tone at 0, on the painted ground, plants, grass marks and yard ground (set by
+  `PainterSurfaces`, `PainterPlantTone` and `PainterGrassMarks`). Summer and both realms take the
+  same swing.
 - **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
   tone are measured from the asset's own material. A new mood or sun elevation re-tones the same

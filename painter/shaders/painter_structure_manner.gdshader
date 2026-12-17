@@ -109,9 +109,6 @@ uniform float calm_cell_tone = 0.22;
 uniform float calm_wash = 1.35;
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
-// How much of the key's light the faces show (PainterScene.key_lit()): through the blue hour every
-// face fades to its shade color, as the ground does, so the key's change of side never shows.
-uniform float key_lit = 1.0;
 uniform float cast_amount = 0.94;
 uniform float patch_freq = 0.42;
 uniform float patch_mix = 0.85;
@@ -1318,7 +1315,6 @@ void light() {
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * f_tune.z;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_tune.x, tone_lo + f_tune.x, x));
 		col = mix(col, f_lit, smoothstep(tone_hi - f_tune.x, tone_hi + f_tune.x, x));
-		col = mix(f_shd, col, key_lit);
 		// (A roof's cast tint is also patchy inside: the brush wobble thins it in places.)
 		float dapple = f_cast.y < 0.9 ? mix(0.6, 1.0, smoothstep(0.2, 0.8, f_wob)) : 1.0;
 		vec3 open = col;
