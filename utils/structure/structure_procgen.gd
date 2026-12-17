@@ -84,6 +84,7 @@ const STRUCTURE_TYPE_IDS: Array[String] = [
 	"taper",
 	"prop",
 	"output",
+	"room_wall",
 ]
 
 

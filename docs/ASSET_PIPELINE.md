@@ -1013,6 +1013,13 @@ treecube `docs/looks/ground20/refs8.py` measured it). The consumer computes it f
 imported texture when absent. It is read as a biome's light reference through
 `ground_look.ref_surface`.
 
+**Surface `paint`** (optional, a library `surface.json` and its palette entry): the surface's
+stated paint for the Painted ground, `{"role": "floor", "kind": <name>, "tones": one or two
+[3] float 0..1 (linear), "scale_m": float above 0, at most 16}`, no other key. The consumer draws
+it as stated and drops a malformed block with a warning; plantgen's library check rejects any
+other shape and its build carries the block through. The fields' meaning is in
+`docs/systems/library.md` "A surface's stated paint".
+
 **Saved levels: mass anchors.** A level gains one optional entry, `mass_anchors.bin` (like the
 erase and fire entries; binary `TTAN` columns since map format 4, `docs/systems/map_document.md`
 "Rows as binary"; the scatter and props rows are `scatter.bin` and `props.bin`, snapped to

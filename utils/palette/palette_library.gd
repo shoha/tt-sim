@@ -229,6 +229,25 @@ static func surfaces(root: String = DEFAULT_ROOT) -> Dictionary:
 	return (get_palette(root)["surfaces"] as Dictionary).duplicate(true)
 
 
+## The stated paint of surface `name` (SurfacePaint, in its JSON shape: {role, kind, tones as
+## arrays of three linear numbers, scale_m}), or {} when it states none or is unknown. Reads one
+## entry, without copying the whole table.
+static func surface_paint(name: String, root: String = DEFAULT_ROOT) -> Dictionary:
+	var entry: Variant = (get_palette(root)["surfaces"] as Dictionary).get(name)
+	if not entry is Dictionary:
+		return {}
+	return ((entry as Dictionary).get("paint", {}) as Dictionary).duplicate(true)
+
+
+## The ground surface of biome `biome_id`, a compiled id (`dungeon_summer_s1`) or a biome-def's
+## (`dungeon`: the first compiled biome of that def), or "" when no biome matches.
+static func biome_ground(biome_id: String, root: String = DEFAULT_ROOT) -> String:
+	for entry in get_palette(root)["biomes"]:
+		if entry["id"] == biome_id or str(entry.get("biome", "")) == biome_id:
+			return str(entry.get("ground_surface", ""))
+	return ""
+
+
 ## A biome's merged ground look (GroundLook.validate: every contract key, the biome's overrides
 ## over GroundLook.BASE), or {} when the biome has none or is unknown.
 static func ground_look(biome_id: String, root: String = DEFAULT_ROOT) -> Dictionary:

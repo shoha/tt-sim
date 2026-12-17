@@ -80,6 +80,52 @@ func test_every_surface_bakes_to_the_imported_formats() -> void:
 		assert_true(entry["albedo_mean_linear"] is Array, name + " carries its measured mean")
 
 
+## A surface that states its paint (SurfacePaint) keeps its PBR texture, its swatch and its painted
+## floor in one colour: its albedo_mean_linear is its stated tone (a two-tone pattern's: the mean of
+## its two, as its texture's tiles average), and is still measured from its albedo map (within
+## PAINT_TOLERANCE of each, per channel, linear).
+func test_a_stated_paint_agrees_with_the_measured_albedo() -> void:
+	const PAINT_TOLERANCE := 0.02
+	var stated := 0
+	for name: String in PaletteLibrary.surfaces():
+		var paint := PaletteLibrary.surface_paint(name)
+		if paint.is_empty():
+			continue
+		stated += 1
+		var listed: Array = PaletteLibrary.surfaces()[name]["albedo_mean_linear"]
+		var tones: Array = paint["tones"]
+		var tone := [0.0, 0.0, 0.0]
+		for t: Array in tones:
+			for c in 3:
+				tone[c] += float(t[c]) / tones.size()
+		var measured := _linear_mean(SurfaceStore.image_of(PaletteLibrary.DEFAULT_ROOT, name, "albedo"))
+		for c in 3:
+			assert_almost_eq(
+				float(listed[c]), float(tone[c]), PAINT_TOLERANCE, "%s: mean is its tone" % name
+			)
+			assert_almost_eq(
+				float(listed[c]), measured[c], PAINT_TOLERANCE, "%s: mean is measured" % name
+			)
+	assert_eq(stated, 5, "the five indoor floors state their paint")
+
+
+## The mean linear colour of an albedo map, over every eighth pixel each way (the measure the
+## library's albedo_mean_linear is: a mean in linear light, not of the sRGB values).
+func _linear_mean(albedo: Image) -> Color:
+	var image := albedo.duplicate() as Image
+	if image.is_compressed():
+		image.decompress()
+	image.clear_mipmaps()
+	image.convert(Image.FORMAT_RGBA8)
+	var sum := Color(0, 0, 0, 0)
+	var n := 0
+	for y in range(0, image.get_height(), 8):
+		for x in range(0, image.get_width(), 8):
+			sum += image.get_pixel(x, y).srgb_to_linear()
+			n += 1
+	return sum / float(maxi(n, 1))
+
+
 func test_the_biome_thumbnails_read() -> void:
 	var seen := 0
 	for biome in PaletteLibrary.biomes():

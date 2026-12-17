@@ -48,6 +48,11 @@ static func _validate_surfaces(raw: Variant, warnings: Array[String]) -> Diction
 			)
 		elif mean != null:
 			warnings.append("surface '%s': malformed albedo_mean_linear ignored" % name)
+		# Optional: the surface's stated paint (SurfacePaint), which the painted ground draws as
+		# stated.
+		var paint := SurfacePaint.checked(entry.get("paint"), "surface '%s'" % name, warnings)
+		if not paint.is_empty():
+			surface["paint"] = SurfacePaint.to_json(paint)
 		result[name] = surface
 	return result
 

@@ -21,6 +21,7 @@
 		"res://tests/unit/test_ground_form_map.gd",
 		"res://tests/unit/test_painter_grass_marks.gd",
 		"res://tests/unit/test_painter_ground_paths.gd",
+		"res://tests/unit/test_painter_path_tones_pin.gd",
 		"res://tests/unit/test_painter_fields.gd",
 		"res://tests/unit/test_painter_flowers.gd",
 		"res://tests/unit/test_painter_baked.gd",
