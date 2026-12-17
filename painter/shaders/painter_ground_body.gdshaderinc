@@ -533,9 +533,11 @@ varying float v_loss;
 uniform vec4 tok[32];
 uniform int tok_n = 0;
 uniform vec2 tok_k = vec2(0.0);
-// Under the light pools (PoolTokenShadows): each token's cast shadow (xy its reach in map XZ meters,
-// w its strength), and how dark its contact shadow (x) and its cast shadow (y) are.
+// Under the light pools (PoolTokenShadows): each token's cast shadow (xy its length past the
+// contact in map XZ meters, w its strength), its body (xy its x axis, zw its box's half extents),
+// and how dark its contact shadow (x) and its cast shadow (y) are.
 uniform vec4 tok_cast[32];
+uniform vec4 tok_body[32];
 uniform vec2 tok_pool = vec2(0.0);
 // The sun (tt-sim's foliage_sun global: the direction toward it and its weight): the seam at a foot
 // leans to the side the shadow falls (card painter-tree-ground).
@@ -2176,41 +2178,58 @@ void light() {
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);
-			// A token's two shadows (PoolTokenShadows), both in a violet: the room's shade tone
-			// leaning toward the pool's outer-ring hue (LP_TOK_VIOLET). Its cast shadow is a soft tongue
-			// about the token's width, away from the source that lights its feet most, at most 1.5
-			// footprints long and fading to nothing at its tip, taking the lit floor LP_TOK_CAST_DEPTH
-			// of the way to that violet; in shade there is none. Its contact shadow is a soft ellipse a
-			// little past its footprint, its centre leaning away from that source, a step below the
-			// violet, in pools and in shade alike.
+			// A token's two shadows (PoolTokenShadows), in one violet: the room's shade tone leaning
+			// toward the pool's outer-ring hue (LP_TOK_VIOLET). Its contact shadow is a soft ellipse on
+			// its collision box, turned with its body (tok_body) and leaning a little away from the
+			// source that lights its feet most. Its cast shadow, where the pool reaches, is a tongue
+			// about one footprint wide from the contact's outer edge on, away from that source, fading
+			// to nothing at its tip. How far both take the floor toward the violet follows the
+			// floor's own light (LP_TOK_DEPTH): all the way in shade, about half in a bright pool, so
+			// the pool still glows through as a dusky rose.
 			if (tok_n > 0 && (tok_pool.x > 0.0 || tok_pool.y > 0.0)) {
-				float cast_k = 0.0;
 				float contact_k = 0.0;
+				float cast_k = 0.0;
 				for (int i = 0; i < tok_n; i++) {
 					vec4 t = tok[i];
+					vec4 b = tok_body[i];
 					// Only the ground near the feet's height, with a tolerance that grows with the token's
 					// size, since the feet's height comes from the model's bounds.
 					float r = max(t.z, 0.05);
 					float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
+					// The body's axes and half extents; a token without a box is a disc of its radius.
+					vec2 ax = b.z > 0.0 ? b.xy : vec2(1.0, 0.0);
+					vec2 half_ext = b.z > 0.0 ? b.zw : vec2(r);
+					float foot = min(half_ext.x, half_ext.y);
+					// A small figure's box is wider than its body: its contact draws on a smaller ellipse.
+					half_ext *= mix(LP_TOK_SMALL.x, 1.0, smoothstep(LP_TOK_SMALL.y, LP_TOK_SMALL.z, foot));
 					vec2 rel = v_xz - t.xy;
 					vec4 c = tok_cast[i];
 					float len = length(c.xy);
 					vec2 dir = len > 0.01 ? c.xy / len : vec2(0.0);
-					vec2 lean = rel - dir * (LP_TOK_LEAN * r);
-					contact_k = max(contact_k, (1.0 - smoothstep(LP_TOK_CONTACT.x, LP_TOK_CONTACT.y, length(lean) / r)) * on_foot * tok_pool.x);
+					vec2 lean = rel - dir * (LP_TOK_LEAN * foot);
+					vec2 e = vec2(dot(lean, ax), dot(lean, vec2(-ax.y, ax.x))) / half_ext;
+					float contact = (1.0 - smoothstep(LP_TOK_CONTACT.x, LP_TOK_CONTACT.y, length(e))) * tok_pool.x;
 					if (c.w > 0.0 && len > 0.01) {
-						float u = dot(rel, dir) / len;
-						float half_w = r * mix(LP_TOK_CAST_WIDTH.x, LP_TOK_CAST_WIDTH.y, clamp(u, 0.0, 1.0));
-						float across = abs(dot(rel, vec2(-dir.y, dir.x))) / half_w;
-						float tongue = (1.0 - smoothstep(0.5, 1.0, across)) * smoothstep(-0.2, 0.1, u) * (1.0 - smoothstep(LP_TOK_CAST_FADE.x, LP_TOK_CAST_FADE.y, u));
-						cast_k = max(cast_k, tongue * c.w * on_foot * tok_pool.y);
+						// The contact's outer edge along the cast's direction, from the token's centre.
+						vec2 de = vec2(dot(dir, ax), dot(dir, vec2(-ax.y, ax.x))) / half_ext;
+						float root = LP_TOK_LEAN * foot + LP_TOK_CONTACT.y / max(length(de), 1.0e-3);
+						float u = (dot(rel, dir) - root) / len;
+						float across = abs(dot(rel, vec2(-dir.y, dir.x))) / (foot * mix(LP_TOK_CAST_WIDTH.x, LP_TOK_CAST_WIDTH.y, clamp(u, 0.0, 1.0)));
+						float tongue = (1.0 - smoothstep(0.5, 1.0, across)) * smoothstep(LP_TOK_CAST_FADE.x, LP_TOK_CAST_FADE.y, u) * (1.0 - smoothstep(LP_TOK_CAST_FADE.z, 1.0, u));
+						cast_k = max(cast_k, tongue * c.w * tok_pool.y * on_foot);
 					}
+					contact_k = max(contact_k, contact * on_foot);
 				}
 				vec3 shade_tone = lp_room(vec4(lp.rgb, 0.0), f_lit / f_edge.y) * f_edge.y;
 				vec3 ring = lp_unit(lp_lin(lp_mid_of(lp.rgb))) * lp_luma(shade_tone);
 				vec3 violet = mix(shade_tone, ring, LP_TOK_VIOLET);
-				col = mix(col, min(col, violet), clamp(cast_k, 0.0, 1.0) * LP_TOK_CAST_DEPTH);
-				col = mix(col, min(col, violet * LP_TOK_CONTACT.z), clamp(contact_k, 0.0, 1.0));
+				float bright = smoothstep(LP_TOK_DEPTH.x, LP_TOK_DEPTH.y, lp_luma(col));
+				float depth = mix(1.0, LP_TOK_DEPTH.z, bright);
+				// The cast never goes below the violet itself, so past the pool's edge, where the
+				// floor is already the room's shade, it fades out instead of blackening the shade.
+				col = mix(col, min(col, violet), clamp(cast_k, 0.0, 1.0) * depth);
+				vec3 tone = min(col, violet * mix(LP_TOK_CONTACT.z, 1.0, bright));
+				col = mix(col, tone, clamp(contact_k, 0.0, 1.0) * depth);
 			}
 		} else if (f_pool > 0.0 || f_core > 0.0 || f_tok > 0.0) {
 			float lr = lum(f_shd) / max(lum(f_lit), 0.001);

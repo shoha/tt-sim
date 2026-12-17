@@ -124,6 +124,8 @@ var _queued := false
 var _tokens := PackedVector4Array()
 ## The tokens' cast shadows under the pools (PoolTokenShadows), in _tokens' order.
 var _casts := PackedVector4Array()
+## The tokens' bodies on the floor (PoolTokenShadows.body_of), in _tokens' order.
+var _tok_bodies := PackedVector4Array()
 var _token_bounds: Dictionary = {}
 var _watching := false
 var _numbers: Dictionary = {}
@@ -268,6 +270,7 @@ func _clear_ground() -> void:
 		material.set_shader_parameter(&"tok_n", 0)
 		material.set_shader_parameter(&"tok", zero)
 		material.set_shader_parameter(&"tok_cast", zero)
+		material.set_shader_parameter(&"tok_body", zero)
 	var yard := _yard_material()
 	if yard != null:
 		yard.set_shader_parameter(&"occ_present", false)
@@ -939,6 +942,7 @@ func _on_frame() -> void:
 	if tree == null:
 		return
 	var now := PackedVector4Array()
+	var bodies := PackedVector4Array()
 	for node: Node in tree.get_nodes_in_group(BoardToken.GROUP_NAME):
 		var token := node as BoardToken
 		if token == null or token.rigid_body == null or not token.rigid_body.is_inside_tree():
@@ -951,38 +955,49 @@ func _on_frame() -> void:
 		var feet := gt * (c - Vector3(0.0, float(info["half_height"]), 0.0))
 		var at := gt * c
 		now.append(Vector4(at.x, at.z, float(info["radius"]) * 0.7, feet.y))
+		bodies.append(PoolTokenShadows.body_of(gt.basis, info.get("half", Vector2.ZERO)))
 		if now.size() >= MAX_TOKENS:
 			break
-	var casts := PoolTokenShadows.casts(now, LightPoolField.shared())
-	if now == _tokens and casts == _casts:
+	var casts := PoolTokenShadows.casts(now, bodies, LightPoolField.shared())
+	if now == _tokens and casts == _casts and bodies == _tok_bodies:
 		return
 	_tokens = now
 	_casts = casts
+	_tok_bodies = bodies
 	var padded := now.duplicate()
 	padded.resize(MAX_TOKENS)
 	var cast_padded := casts.duplicate()
 	cast_padded.resize(MAX_TOKENS)
+	var body_padded := bodies.duplicate()
+	body_padded.resize(MAX_TOKENS)
 	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"tok", padded)
 		material.set_shader_parameter(&"tok_cast", cast_padded)
+		material.set_shader_parameter(&"tok_body", body_padded)
 		material.set_shader_parameter(&"tok_n", now.size())
 
 
-## A token's footprint in its body's space ({center, radius, half_height}), cached by the body's id
-## (its size is fixed). The footprint is its collision shape's box (TokenMarkers.shape_box), as the
-## pin's: a skinned model's mesh bounds are its rest pose's, and Venusaur's read a 3.3 m radius
-## centred 2 m off its body, so its shadows fell beside it. The mesh bounds stand only for a token
-## with no shape.
+## A token's footprint in its body's space ({center, radius, half_height, half}), cached by the
+## body's id (its size is fixed). The footprint is its collision shapes' box in the body's own
+## space, as the pin's: a skinned model's mesh bounds are its rest pose's, and Venusaur's read a
+## 3.3 m radius centred 2 m off its body, so its shadows fell beside it. `half` is the box's half
+## extents along the body's x and z, so the pools' shadows follow a long body as it turns. The mesh
+## bounds stand only for a token with no shape.
 func _bounds_of(token: BoardToken) -> Dictionary:
 	var id := token.rigid_body.get_instance_id()
 	if _token_bounds.has(id):
 		return _token_bounds[id]
-	var box := TokenMarkers.shape_box(token.rigid_body)
+	var box := _body_box(token.rigid_body)
 	if box.has_volume():
+		# Center and half height in the body's space (placed by its transform each frame); the
+		# radius and the half extents in meters, at the body's own scale.
+		var basis := token.rigid_body.global_transform.basis
+		var half := Vector2(box.size.x * basis.x.length(), box.size.z * basis.z.length()) * 0.5
 		var shape := {
-			"center": token.rigid_body.global_transform.affine_inverse() * box.get_center(),
-			"radius": maxf(box.size.x, box.size.z) * 0.5,
+			"center": box.get_center(),
+			"radius": maxf(half.x, half.y),
 			"half_height": box.size.y * 0.5,
+			"half": half,
 		}
 		_token_bounds[id] = shape
 		return shape
@@ -993,3 +1008,20 @@ func _bounds_of(token: BoardToken) -> Dictionary:
 	if not info.is_empty():
 		_token_bounds[id] = info
 	return info
+
+
+## The box of `body`'s collision shapes in the body's own space (empty when it has none).
+static func _body_box(body: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	var inv := body.global_transform.affine_inverse()
+	for node in body.find_children("*", "CollisionShape3D", true, false):
+		var shape_node := node as CollisionShape3D
+		if shape_node.shape == null or shape_node.disabled or not shape_node.is_inside_tree():
+			continue
+		var local := (
+			(inv * shape_node.global_transform) * TokenMarkers.shape_extent(shape_node.shape)
+		)
+		box = local if first else box.merge(local)
+		first = false
+	return box

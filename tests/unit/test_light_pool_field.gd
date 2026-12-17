@@ -203,18 +203,39 @@ func test_a_token_casts_its_shadow_away_from_the_source() -> void:
 	var tokens := PackedVector4Array(
 		[Vector4(1.0, 0.0, 0.4, 0.0), Vector4(3.5, 0.0, 0.4, 0.0), Vector4(12.0, 0.0, 0.4, 0.0)]
 	)
-	var casts := PoolTokenShadows.casts(tokens, field)
+	var none := PackedVector4Array()
+	var casts := PoolTokenShadows.casts(tokens, none, field)
 	assert_gt(casts[0].x, 0.0, "away from the torch at the origin")
 	assert_gt(casts[0].w, 0.5, "strong in the pool")
 	var near := Vector2(casts[0].x, casts[0].y).length()
 	assert_gt(Vector2(casts[1].x, casts[1].y).length(), near, "longer farther out")
 	assert_eq(casts[2], Vector4.ZERO, "none outside every pool")
 	field.set_active(false)
-	assert_eq(PoolTokenShadows.casts(tokens, field)[0], Vector4.ZERO, "none while the pools are off")
+	assert_eq(
+		PoolTokenShadows.casts(tokens, none, field)[0], Vector4.ZERO, "none while the pools are off"
+	)
 
 
-## A cast shadow is measured in the token's footprints: never past 1.5 of them, and a token twice
-## the size casts a shadow twice as long from the same spot.
+## A token's footprint is its box's smaller half extent, so a box wider than a small figure's body
+## does not size its shadow; its body turns with it.
+func test_a_footprint_is_the_box_smaller_extent() -> void:
+	var body := PoolTokenShadows.body_of(Basis(Vector3.UP, PI * 0.5), Vector2(0.3, 0.12))
+	assert_almost_eq(Vector2(body.x, body.y).length(), 1.0, 1e-4, "a unit axis")
+	assert_almost_eq(absf(body.y), 1.0, 1e-4, "turned a quarter, its x axis lies along z")
+	assert_almost_eq(PoolTokenShadows.foot_radius(body, 0.5), 0.12, 1e-4, "the smaller extent")
+	assert_almost_eq(PoolTokenShadows.foot_radius(Vector4.ZERO, 0.5), 0.5, 1e-4, "no box: radius")
+	var field := _field()
+	field.set_light("a", TORCH)
+	field.flush()
+	var tokens := PackedVector4Array([Vector4(3.5, 0.0, 0.4, 0.0)])
+	var cast := PoolTokenShadows.casts(tokens, PackedVector4Array([body]), field)[0]
+	var expected := PoolTokenShadows.cast_at(Vector2(3.5, 0.0), 0.12, field)
+	assert_almost_eq(cast.x, expected.x, 1e-4, "sized by the footprint")
+	assert_almost_eq(cast.w, expected.w, 1e-4, "the same strength")
+
+
+## A cast shadow's length past the contact is measured in the token's footprints: 1.25 to 1.5 of
+## them, and a token twice the size casts a shadow twice as long from the same spot.
 func test_a_cast_shadow_is_sized_by_the_token() -> void:
 	var field := _field()
 	field.set_light("a", TORCH)
@@ -226,7 +247,7 @@ func test_a_cast_shadow_is_sized_by_the_token() -> void:
 	var big_len := Vector2(big.x, big.y).length()
 	assert_almost_eq(big_len, 2.0 * small_len, 1e-4, "in proportion")
 	assert_lte(big_len, 1.5 * 2.0 * 0.4 + 1e-4, "at most 1.5 footprints")
-	assert_gte(big_len, 0.75 * 2.0 * 0.4 - 1e-4, "at least 0.75 of one")
+	assert_gte(big_len, 1.25 * 2.0 * 0.4 - 1e-4, "at least 1.25 of them")
 
 
 ## The shadow points away from the source that gives the most light at the feet, not the nearest.

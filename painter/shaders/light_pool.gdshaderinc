@@ -132,20 +132,29 @@ const float LP_CROWN_FORM = 0.3;
 const vec2 LP_CROWN_UP = vec2(0.7, 1.3);
 // A rock plane's value (against LP_REF_V) on its sides and on its top.
 const vec2 LP_ROCK_VALUE = vec2(0.8, 1.45);
-// A token's contact shadow on the ground (painter_ground_body, PoolTokenShadows): full inside x and
-// gone by y times the token's radius (0.7 of its collision box's half extent; a footprint is two
-// radii), and its tone against the shadow's violet; its centre moves LP_TOK_LEAN of the radius away
-// from the brightest source. It reaches 1.15 footprints so its falloff shows past a big token's
-// silhouette: gone by 1.6 radii, Venusaur's lay wholly under its body.
-const vec3 LP_TOK_CONTACT = vec3(1.0, 2.3, 0.6);
-const float LP_TOK_LEAN = 0.25;
-// A token's cast shadow: how far it takes the lit floor toward the shadow's violet at its root (a
-// full step to the room's shade read as a dark indigo blot; at 0.55, fading from a fifth of its
-// length, it could not be told from the contact shadow alone), its half width in token radii at its
-// root and at its tip, and the share of its length over which it fades out toward the tip.
-const float LP_TOK_CAST_DEPTH = 0.7;
-const vec2 LP_TOK_CAST_WIDTH = vec2(0.95, 0.7);
-const vec2 LP_TOK_CAST_FADE = vec2(0.35, 1.0);
+// A token's contact shadow on the ground (painter_ground_body, PoolTokenShadows): an ellipse on its
+// collision box, turned with its body, full inside x and gone by y in units of the box's half
+// extents, and its tone in shade against the shadow's violet. Its centre moves LP_TOK_LEAN of the
+// footprint radius (the box's smaller half extent) away from the brightest source: a quarter of
+// the larger extent pulled Venusaur's shadow off the front feet nearest the hearth. Full inside 0.55
+// and gone by 1.15 left the torch Venusaur's contact at luma 53 on a floor of 65, too faint; 0.8 and
+// 1.6 hold it at 33.
+const vec3 LP_TOK_CONTACT = vec3(0.8, 1.6, 0.6);
+const float LP_TOK_LEAN = 0.15;
+// The contact ellipse's scale for a small footprint: x below a footprint radius of y meters, full
+// size above z. Eevee's box (half extents 0.24 by 0.26 m) is wider than its body; at x its contact
+// is gone by 0.29 m from its centre, about 1.5 times the figure's width across.
+const vec3 LP_TOK_SMALL = vec3(0.7, 0.3, 0.8);
+// A token's cast shadow, from the contact's outer edge on: its half width in footprint radii at its
+// root and at its tip; and over its length (0 at the contact's edge, 1 at its tip) where it comes
+// in (x to y, overlapping the contact's falloff so the two join) and where it starts fading out (z,
+// gone at the tip).
+const vec2 LP_TOK_CAST_WIDTH = vec2(1.0, 0.75);
+const vec3 LP_TOK_CAST_FADE = vec3(-0.3, 0.0, 0.3);
+// How far both token shadows take the floor toward the violet, by the floor's own linear luminance:
+// all the way below x, LP_TOK_DEPTH.z of the way above y. In a bright pool a full step made a small
+// token's shadow the darkest mark in the pool (luma 72 on a floor of 130), a hole, not a shadow.
+const vec3 LP_TOK_DEPTH = vec3(0.06, 0.2, 0.5);
 // Both token shadows' violet: the room's shade tone moved this far toward the hue of the pool's own
 // outer ring (lp_mid_of, a dusky rose-violet under a flame) at the shade's luminance, so a shadow
 // reads as the pool's cool side and not as flat indigo.

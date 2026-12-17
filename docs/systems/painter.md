@@ -35,7 +35,7 @@
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
 | `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
 | `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
-| `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 1.0 (core sheet) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (no token shadows, contact only, contact and cast): the card that records the choice deletes the losing side |
+| `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 0 (core sheet: contact only) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (no token shadows, contact only, contact and cast): the card that records the choice deletes the losing side |
 
 **Who may name the painter.** Code outside `painter/` reaches the look through seam bases
 ([lazy_loading.md](lazy_loading.md) "The seam base pattern"): `PaintedLookBase` and
@@ -402,19 +402,22 @@ up to 1.5 m toward the viewer as one tongue of the source's core colour, broken 
 moved by slow ripples, kept off the shore by the water's depth (a painted reflection: a torch beside a
 pond puts its true reflection off the water); opaque past its first 5 cm, so neither the floor's steps
 nor the dark bed show through) and TokenToon. A token on the painted ground under pools stands on a
-soft contact ellipse, full under its footprint and falling off out to 1.15 footprints so it shows past
-a big token's silhouette, the same darkness for every size, its centre leaning a quarter of the
-token's radius away from the source that gives the most light at its feet, a step below the shadows'
-violet, in pools
-and in shade; in a pool it also casts a shadow about as wide as its footprint, away from that source
-(`LightPoolField.brightest`, not the nearest source and not the field's summed slope), 0.75 to 1.5
-footprints long (longer the farther it stands from the source), fading to nothing at its tip, that
-takes the lit floor 70 percent of the way at its root to the shadows' violet (`PoolTokenShadows`, drawn in the
+soft contact ellipse on its collision box (as its pin's: a skinned model's mesh bounds are its rest
+pose's and can sit metres off its body), turned with its body by the box's two half extents and its
+yaw (`tok_body`), full inside 0.8 of the box and gone by 1.6 of it, so a long body is covered from
+its front feet to its rear, and drawn on a box scaled to 0.7 for a small figure (`LP_TOK_SMALL`),
+whose box is wider than its body; its centre leans 0.15 of the footprint radius (the box's smaller half
+extent) away from the source that gives the most light at its feet, in pools and in shade. With the
+cast on (off by default), in a pool it also casts a tongue about one footprint wide that starts at the
+contact's outer edge and runs 1.25 to 1.5 footprints beyond it away from that source
+(`LightPoolField.brightest`, not the nearest source and not the field's summed slope; longer the
+farther it stands from the source), fading to nothing at its tip (`PoolTokenShadows`, drawn in the
 ground's pools branch from `tok_cast`; the sheet's `pool-token-contact` and `pool-token-cast` set how
-strong, 0 for none). The violet is the room's shade tone moved toward the hue of the pool's own outer
-ring (`LP_TOK_VIOLET`), so a shadow reads as the pool's cool side, not flat indigo. A token's footprint
-is its collision shape's box (as its pin's): a skinned model's mesh bounds are its rest pose's and can
-sit metres off its body. The engine's SSAO was tried on the room (radius 1, intensity 1.5) and changed nothing
+strong, 0 for none). Both take the floor toward one violet, the room's shade tone moved toward the hue
+of the pool's own outer ring (`LP_TOK_VIOLET`), so a shadow reads as the pool's cool side, not flat
+indigo; how far follows the floor's own light (`LP_TOK_DEPTH`): all the way to a step below the violet
+in shade, half way in a bright pool, so the pool's colour glows through as a dusky rose and the
+shadow is never the darkest mark in the pool. The engine's SSAO was tried on the room (radius 1, intensity 1.5) and changed nothing
 visible: the painted shaders take no ambient light. A token is not repainted: light multiplies its
 albedo, so it keeps its own hue (a red flower stays red, green leaves green). Outside every pool it
 takes a dim key (0.3, a little indigo, lighter on top); in a pool a face turned toward the source
