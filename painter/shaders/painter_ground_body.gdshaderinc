@@ -110,13 +110,18 @@ const float ASHLAR_COURSE = 0.6;
 const float ASHLAR_UNIT = 0.6;
 const vec2 SLAB_SIZE = vec2(2.4, 1.2);
 const float CHEQUER_SIZE = 0.6;
-// Earth's drifts (path_pattern kind 8): the drift noise's frequency in pattern units (at the cave
-// floor's scale_m 4.5 the pattern is drawn at 3/4.5 of its size, so 0.38 is a lattice of about 4 m:
-// two or three drifts per 10 m) and the drift's depth in the seam channel (times SEAM_DARK: a
-// drift's core about 0.2 darker than the open ground), centred on the drift's mean share.
-const float EARTH_DRIFT_FREQ = 0.38;
-const float EARTH_DRIFT_DARK = 0.55;
-const float EARTH_DRIFT_MEAN = 0.3;
+// Earth's bedrock shelves (path_pattern kind 8): the shelf noise's frequency in pattern units (at the
+// cave floor's scale_m 4.5 the pattern is drawn at 3/4.5 of its size, so 0.34 is a lattice of about
+// 4.4 m: shelves 3 to 6 m across), the noise level where a shelf begins and the width of its soft
+// edge, and the two flat washes as linear value steps on the stated tone: a shelf about 1.32 times
+// the stated tone on screen (sRGB (114,79,53) -> about (150,110,75)), a hollow about 0.75 times
+// (about (85,60,42)). The washes meet in log space, so the edge's middle is their geometric mean,
+// the stated tone, and with shelves and hollows sharing the floor about evenly its median stays it.
+const float EARTH_SHELF_FREQ = 0.34;
+const float EARTH_SHELF_AT = 0.57;
+const float EARTH_SHELF_EDGE = 0.06;
+const float EARTH_SHELF_LIT = 1.8;
+const float EARTH_HOLLOW = 0.53;
 // A path under snow (path_dust): the trodden track's packed snow, the ground's snow times these
 // (linear). Warmer and grayer, not bluer (card painter-winter-path, owner: a bluer, darker track
 // matched the snow's own cast shadows, the same hue, and read as more shade): lit a warm gray-beige
@@ -762,7 +767,7 @@ int path_slot(vec2 q) {
 // a rounded dab in courses, a flagstone a plate of a jittered cell grid (the nearest of nine
 // centers; the seam where the second is nearly as near), a tile a square, a pebble a dot, a board
 // a run along x; the indoor floors: an ashlar block in coursed running bond, a long slab, earth's
-// soft trodden drifts (in the seam channel, no stones), a chequer tile. The courses and grids wander with a slow
+// bedrock shelves and hollows (in the seam channel, no stones), a chequer tile. The courses and grids wander with a slow
 // warp, so no line is ruled. A stone under three pixels fades to the flat block-in (no shimmer),
 // its seam a little sooner.
 vec3 path_pattern(int kind, vec2 q, float px) {
@@ -873,19 +878,21 @@ vec3 path_pattern(int kind, vec2 q, float px) {
 		float sunk = step(0.9, fract(h * 13.3));
 		r = vec3(mix((h - 0.5) * 0.6, -0.5, sunk), max(seam, sunk * 0.35), h);
 	} else if (kind == 8) {
-		// Earth: no joints and no small marks. Trodden drifts: a slow noise (EARTH_DRIFT_FREQ) through
-		// a wide smoothstep gives two or three darker soft-edged patches per 10 m, each 2 to 4 m
-		// across with an edge as wide as its core. The drift
-		// rides the seam channel, so it is a value step (ground_at's pstep) that the light pools lay
-		// back on; it is centred on the drift's mean (EARTH_DRIFT_MEAN), so the open ground is a
-		// little lighter and the floor's average stays its stated tone. A faint slower second noise
-		// moves the variant a little; the variant offset stays below zero (never near the stone
+		// Earth: no joints and no small marks. Two flat washes, bedrock shelves and the hollows
+		// between them: a slow warped noise (EARTH_SHELF_FREQ) with a quicker second octave that
+		// crenellates the outline (no shelf is round) is cut at EARTH_SHELF_AT with a narrow soft
+		// edge, a painter's boundary rather than a gradient. The wash rides the seam channel as the
+		// step the seam's SEAM_DARK multiply gives back, so it is a value step (ground_at's pstep)
+		// that the shade keeps and the light pools lay back on. A faint slower noise and the shelf
+		// move the variant a little; the variant offset stays below zero (never near the stone
 		// step's zero test).
 		size = 3.0;
-		vec3 pd = p * EARTH_DRIFT_FREQ + vec3(warp.x, 0.0, warp.y) * 0.6;
-		float trod = smoothstep(0.42, 0.78, p_noise(pd + 141.0));
-		float faint = p_noise(p * EARTH_DRIFT_FREQ * 0.55 + 151.0) - 0.5;
-		r = vec3(-0.03 + faint * 0.04, (trod - EARTH_DRIFT_MEAN) * EARTH_DRIFT_DARK, 0.5);
+		vec3 pd = p * EARTH_SHELF_FREQ + vec3(warp.x, 0.0, warp.y) * 0.7;
+		float n = p_noise(pd + 141.0) + (p_noise(pd * 2.6 + 161.0) - 0.5) * 0.35;
+		float shelf = smoothstep(EARTH_SHELF_AT - EARTH_SHELF_EDGE, EARTH_SHELF_AT + EARTH_SHELF_EDGE, n);
+		float wash = EARTH_HOLLOW * pow(EARTH_SHELF_LIT / EARTH_HOLLOW, shelf);
+		float faint = p_noise(p * EARTH_SHELF_FREQ * 0.55 + 151.0) - 0.5;
+		r = vec3(-0.07 + faint * 0.04 + shelf * 0.02, (1.0 - wash) / SEAM_DARK, 0.5);
 	} else if (kind == 9) {
 		// Chequer: square tiles of CHEQUER_SIZE laid on the map's axes, by parity one of the slot's
 		// two variants each (a surface stating two tones: its dark tile the first, its light tile
@@ -1040,7 +1047,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		variant = mk > 0.5 ? fract(h * 5.77 + 0.3)
 			: floor(p_noise(p * vec3(0.7, 1.0, 0.7) + 19.0) * 3.0) * 0.5;
 		if (kind > 0) {
-			// A stone takes its own step off the band's slow patches; the seam (earth's drift) is a
+			// A stone takes its own step off the band's slow patches; the seam (earth's shelf wash) is a
 			// deeper shade.
 			variant = clamp(0.5 + pn * patches * 0.5 + pat.x * 1.4, 0.0, 1.0);
 			vstep = (1.0 + (fract(pat.z * 41.7) - 0.5) * 0.12 * step(0.001, abs(pat.x))) * (1.0 - pat.y * SEAM_DARK * (1.0 - path_dust * 0.5));
@@ -1664,7 +1671,7 @@ void fragment() {
 			}
 		}
 	}
-	// A path mark over a patterned path surface goes: its stones, or earth's drifts, are the
+	// A path mark over a patterned path surface goes: its stones, or earth's shelves, are the
 	// block-in's (a stroke on earth takes a variant of its own and reads as a hard-edged spot).
 	if (best > 1.0 && best < 2.0) {
 		int s = path_slot(a_k);
