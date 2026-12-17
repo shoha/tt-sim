@@ -16,11 +16,12 @@ extends RefCounted
 ## glow, SSAO and color adjustments (off), the fog's color (the mood's haze; whether there is
 ## fog stays the preset's and the weather's; a mood that sets fog-density 0 or more also sets how
 ## dense it is, since a preset's fog tuned for Classic, such as hell's 0.02, buries a painted board
-## under its haze), and a softer shadow filter (shadow_blur 1.0: at the
-## level sun's 2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m, as an
-## eave probe measured). The sun's shadows on or off, softness and darkness, the time
-## of day and the preset's fog stay the level's, and so does the sun's direction, but for the
-## key's aim under a sheet's key-min and moon-el: the key
+## under its haze; one that sets fog-sky 0 or more sets how much of the sky the fog covers, since a
+## fogged sky at the eye reads as one flat field of the haze), and a softer shadow filter
+## (shadow_blur 1.0: at the level sun's 2.0 the soft filter detaches the shadow of a thin
+## overhang by about 0.25 m, as an eave probe measured). The sun's shadows on or off, softness
+## and darkness, the time of day and the preset's fog stay the level's, and so does the sun's
+## direction, but for the key's aim under a sheet's key-min and moon-el: the key
 ## light stands at least key-min degrees up while the sun is up (under about 4 degrees the
 ## ground's terminator guard turns all level ground to shade) and comes from a moon moon-el
 ## degrees up on the far side of the sky while it is down (a sun under the horizon lights no
@@ -117,6 +118,7 @@ const ENV_PROPS: Array[StringName] = [
 	&"adjustment_enabled",
 	&"fog_light_color",
 	&"fog_density",
+	&"fog_sky_affect",
 ]
 ## Sun properties Painted writes (and restores). The rotation only moves where the sheet's
 ## key-min or moon-el aims the key away from the level's sun (key_rotation()), and the shadow
@@ -269,6 +271,8 @@ func _apply_env(
 	env.adjustment_enabled = false
 	if float(tones["fog-density"]) >= 0.0:
 		env.fog_density = float(tones["fog-density"])
+	if float(tones["fog-sky"]) >= 0.0:
+		env.fog_sky_affect = clampf(float(tones["fog-sky"]), 0.0, 1.0)
 	_apply_valley(env, sheet, mood, elevation, tones["haze"])
 
 

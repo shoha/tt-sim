@@ -318,13 +318,14 @@ static func _bush_dried(
 
 
 ## A bush's leaf color (OKLCH): the sheet's leaf at `bush-value` of its lightness and `bush-chroma`
-## of its chroma.
+## of its chroma, its hue turned `bush-turn` degrees (a realm whose crowns are a flower color
+## parts its bushes from them).
 static func _bush_lch(sheet: Dictionary, mood: String, elevation: float) -> Vector3:
 	var leaf := PainterSheet.tone_lch(sheet, mood, "leaf", elevation)
 	return Vector3(
 		leaf.x * PainterSheet.number(sheet, mood, "bush-value", elevation),
 		leaf.y * PainterSheet.number(sheet, mood, "bush-chroma", elevation),
-		leaf.z
+		fposmod(leaf.z + PainterSheet.number(sheet, mood, "bush-turn", elevation), 360.0)
 	)
 
 

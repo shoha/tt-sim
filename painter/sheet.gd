@@ -167,7 +167,8 @@ const DEFAULT_ROLES: Array[String] = [
 ## its own chroma it keeps and how far it pulls to the crowns' shade hue (dry-shade-keep,
 ## dry-shade-pull), how much heavier the snow lies on a conifer's boughs
 ## (needle-snow, times its `settle`), the share of the leaf's lightness and chroma a bush takes
-## on the crowns' ramp (bush-value, bush-chroma), and how far a sun's cast shadow steps a
+## on the crowns' ramp (bush-value, bush-chroma) and its hue turn from the leaf in degrees
+## (bush-turn), and how far a sun's cast shadow steps a
 ## tree into its cool tint (tree-cast).
 ## The buildings' (PainterBuildings), all relative to the mood's ramp so one value
 ## serves every mood and sun: walls' shade hue turned from the mood's shade-hue (wall-shade-turn,
@@ -210,21 +211,26 @@ const DEFAULT_ROLES: Array[String] = [
 ## The painted key light (PainterScene.key_rotation; 0 leaves the level's sun as it is): the
 ## lowest elevation in degrees the key stands at while the sun is up (key-min), and the moon's
 ## elevation in degrees, the key turned to the far side of the sky while the sun is under the
-## horizon (moon-el). The fog's density (fog-density: below 0 the level's own stands; PainterScene).
+## horizon (moon-el). The fog's density (fog-density: below 0 the level's own stands; PainterScene)
+## and how much of the sky it covers (fog-sky, 0 to 1: Godot's fog_sky_affect; below 0 the level's
+## stands).
 ## The valley air's strength (valley-air-amount: how much of the air the lowest
 ## ground takes, 0 for none; PainterScene.valley_air_amount) and the far darks' (far-air-amount:
 ## how far the far ground's darks are drawn toward the sky's hue, 0 to 1; far_air_amount). The
 ## life in the air (PainterLife.life_amounts): the share of the sunlit motes that show
-## (mote-amount, 0 to 1), the mist on the water while the sun stands east of noon (mist-amount)
+## (mote-amount, 0 to 1) and a mote's size as a factor on the shader's own (mote-size), the mist
+## on the water while the sun stands east of noon (mist-amount)
 ## and after it (dusk-mist-amount). The share of a surface's own hue the light pools' shade and
 ## middle steps keep (pool-own-hue, 0 to 1). Under the pools, how strong a token's soft contact
 ## shadow around its feet is (pool-token-contact, 0 for none) and its shadow cast away from the
 ## source that lights its feet most (pool-token-cast, 0 for none); PoolTokenShadows.
 const DEFAULT_NUMBERS: Array[String] = [
 	"fog-density",
+	"fog-sky",
 	"valley-air-amount",
 	"far-air-amount",
 	"mote-amount",
+	"mote-size",
 	"mist-amount",
 	"dusk-mist-amount",
 	"shade-hue",
@@ -295,6 +301,7 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"needle-snow",
 	"bush-value",
 	"bush-chroma",
+	"bush-turn",
 	"bark-shade-pull",
 	"bark-shade-keep",
 	"bark-shade-lift",

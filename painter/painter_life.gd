@@ -14,7 +14,8 @@ extends Node3D
 ## gold dust by day, a realm's sparks or glow). Each drifts down the wind (the
 ## global wind_dir: its sway scale and the player's motion scale set how far) over a life of
 ## several seconds, fading in and out, and a slow large noise gathers the shown ones into patches,
-## so the air never holds an even field. The sheet's mote-amount is the share of them that show.
+## so the air never holds an even field. The sheet's mote-amount is the share of them that show,
+## its mote-size a factor on their size (a realm's few large soft glows).
 ##
 ## Mist. The probe's ribbons exactly (tools/render_jobs/probes/atmo.gd "life"): MIST_MAX broad
 ## flat ribbons over the lowest ground samples of the map (a MIST_GRID ray grid over the map's own
@@ -41,6 +42,9 @@ const MOTE_MAX := 6000
 ## A mote's height band above the ground, meters.
 const MOTE_LOW := 0.2
 const MOTE_HIGH := 2.2
+## The mote shader's own smallest and largest disc, meters; the sheet's mote-size scales both.
+const MOTE_SMALL := 0.11
+const MOTE_LARGE := 0.28
 ## The probe's mist: the most ribbons, the ray grid over the map (cells per side), how many of its
 ## lowest hits the ribbons spread over, their height over a ray's first hit (meters) and the
 ## ray's reach above and below the low sample.
@@ -168,6 +172,9 @@ func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> vo
 		_mote_material.set_shader_parameter(
 			&"tint", PainterSheet.tone(sheet, mood, "mote", elevation)
 		)
+		var size := maxf(PainterSheet.number(sheet, mood, "mote-size", elevation), 0.0)
+		_mote_material.set_shader_parameter(&"small", MOTE_SMALL * size)
+		_mote_material.set_shader_parameter(&"large", MOTE_LARGE * size)
 	_mist_material.set_shader_parameter(&"amount", mist_amount * MIST_OPACITY)
 	if _mist != null:
 		_mist.visible = mist_amount > 0.0
