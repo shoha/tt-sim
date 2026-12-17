@@ -2,9 +2,10 @@ extends SceneTree
 
 ## Garment QA for the driver slice (docs/research/2026-12-12-character-design/DESIGN.md): every
 ## outfit on every family on the test base, at rest and held in POSES, each figure skinned on the
-## CPU from its own baked clips (the keys the GPU plays). Three defects, each an area in cm2, and
-## a fourth, crack, a length in cm (a garment's open edges across a gap from another of its open
-## edges: a seam split in the source; see CRACK_NEAR):
+## CPU from its own baked clips (the keys the GPU plays). Three defects, each an area in cm2, a
+## fourth, crack, a length in cm (a garment's open edges across a gap from another of its open
+## edges: a seam split in the source; see CRACK_NEAR), and a fifth, cross, an area in cm2 from the
+## worst of SHOW_VIEWS (an inner garment seen through an outer one between their points; _shows):
 ##
 ##   poke     a garment vertex under a drawn surface it should sit over (the skin, or the outward
 ##            faces of a garment it is worn over: _worn_over, _outward_faces) by more than TIE:
@@ -24,9 +25,11 @@ extends SceneTree
 ## robe's panels run 19 cm, and 6 robe points sunk at their ends read as 559 cm2).
 ##
 ##   godot --headless --path <project> --script res://tools/driver_slice_qa.gd -- \
-##       [outfits=robe,viking] [families=Toy,Hulking] [data=<dir>] [budget] [json=<path>]
+##       [outfits=robe,viking] [families=Toy,Hulking] [data=<dir>] [budget] [json=<path>] \
+##       [cross_png=<dir>]
 ##
-## One line per family and outfit (each pose's poke/through/hole/crack), the three worst bones, then
+## One line per family and outfit (each pose's poke/through/hole/crack/cross), the three worst
+## bones, then
 ## per outfit and pose the totals. `data=`: an export folder to check instead of the installed
 ## assets.
 ## `budget`: exit 1 when any one figure in any pose has more of a defect than BUDGET allows
@@ -41,6 +44,10 @@ extends SceneTree
 ## quarter over.
 ## crack, cm: the store robe's 39 (Willow, its panels, seen whole from four sides) a quarter over;
 ## the kirtle's split-seam variant read 324-750 a figure, its mirror variant up to 180.
+## cross has none yet (2026-12-17): every outfit reading over 10 cm2 showed it in renders (the
+## viking's pants through the tunic's hem crouching, 63; the habit's shoes through its hem, 41; the
+## capes' collars where the kirtle's shoulders rise through, 18), so a budget would refuse shipped
+## outfits until those are fixed. The kirtle, the robe and the authored outfit read 5-10.
 const BUDGET := {"poke": 60, "through": 170, "hole": 40, "crack": 50}
 
 ## Square centimeters in a square meter: the defects are measured as area (see the header).
@@ -82,10 +89,22 @@ const FAMILIES := ["Neutral", "Heroic", "Hulking", "Stout", "Storybook", "Toy", 
 ## their own cloth where it bends, and read as cracks.
 const CRACK_NEAR := 0.01
 const CRACK_RINGS := 2
+## cross: the views (degrees: turn round the figure, then down from level) and the rays'
+## spacing (m).
+const SHOW_VIEWS := [
+	Vector2(0, 25), Vector2(60, 25), Vector2(120, 25), Vector2(180, 25), Vector2(240, 25),
+	Vector2(300, 25), Vector2(0, 0), Vector2(90, 0), Vector2(180, 0), Vector2(270, 0),
+]
+const SHOW_STEP := 0.01
 ## Collision bits: front faces of layer L on bit L (features on FEATURE_BIT), the same faces
 ## two-sided on bit TWO_SIDED + L.
 const FEATURE_BIT := 15
 const TWO_SIDED := 16
+
+## `cross_png=<dir>`: each figure and pose's worst view for cross, saved there (gray the surfaces a
+## ray meets first, each part its own shade; red the rays counted), named for the figure and pose.
+var cross_png := ""
+var cross_name := ""
 
 
 func _initialize() -> void:
@@ -116,6 +135,8 @@ func _initialize() -> void:
 				budget[kv.get_slice(":", 0)] = int(kv.get_slice(":", 1))
 		elif a.begins_with("json="):
 			json_path = a.substr(5)
+		elif a.begins_with("cross_png="):
+			cross_png = a.substr(10)
 	var over := []
 	var dirs := _cone(HOLE_DIRS, HOLE_CONE)
 	var t0 := Time.get_ticks_msec()
@@ -131,15 +152,17 @@ func _initialize() -> void:
 			for p in POSES:
 				if p[0] != "rest":
 					fig.ensure_clip(p[0])
+				cross_name = "%s_%s_%s" % [outfit, fam, p[0]]
 				var res := _measure(
 					slice, fig, _posed(fig, p[0], p[1]), dirs, _posed(fig, p[0], p[1], true)
 				)
 				line += (
-					" | %s %3d %3d %3d %3d"
-					% [String(p[0]).left(5), res.poke, res.through, res.hole, res.crack]
+					" | %s %3d %3d %3d %3d %3d"
+					% [String(p[0]).left(5), res.poke, res.through, res.hole, res.crack, res.cross]
 				)
 				row.poses[p[0]] = {
-					"poke": res.poke, "through": res.through, "hole": res.hole, "crack": res.crack
+					"poke": res.poke, "through": res.through, "hole": res.hole, "crack": res.crack,
+					"cross": res.cross
 				}
 				for d in budget:
 					if int(res[d]) > int(budget[d]):
@@ -148,8 +171,8 @@ func _initialize() -> void:
 					worst[b] = int(worst.get(b, 0)) + int(res.bones[b])
 				var tk := "%s %s" % [outfit, p[0]]
 				if not totals.has(tk):
-					totals[tk] = {"poke": 0, "through": 0, "hole": 0, "crack": 0}
-				for d in ["poke", "through", "hole", "crack"]:
+					totals[tk] = {"poke": 0, "through": 0, "hole": 0, "crack": 0, "cross": 0}
+				for d in ["poke", "through", "hole", "crack", "cross"]:
 					totals[tk][d] += res[d]
 			var top := worst.keys()
 			top.sort_custom(func(x, y): return worst[x] > worst[y])
@@ -160,10 +183,12 @@ func _initialize() -> void:
 			row["bones"] = worst
 			rows.append(row)
 			fig.free()
-	print("QA| totals over %d families (poke through hole crack):" % fams.size())
+	print("QA| totals over %d families (poke through hole crack cross):" % fams.size())
 	for tk in totals:
 		var t: Dictionary = totals[tk]
-		print("QA|   %-22s %4d %4d %4d %4d" % [tk, t.poke, t.through, t.hole, t.crack])
+		print(
+			"QA|   %-22s %4d %4d %4d %4d %4d" % [tk, t.poke, t.through, t.hole, t.crack, t.cross]
+		)
 	print("QA| %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	if not json_path.is_empty():
 		var f := FileAccess.open(json_path, FileAccess.WRITE)
@@ -273,12 +298,16 @@ func _measure(
 	for g in slice.index["garments"]:
 		garments[String(g["name"])] = g
 	var bit := 0
+	var part_of := {}
 	for p in parts:
 		# the skin and each garment its own bit, features one between them
 		p["bit"] = FEATURE_BIT if p.layer < 0 else bit
 		if p.layer >= 0:
 			bit += 1
-		rids.append_array(_body(space, posed, p.drawn, false, p.bit))
+		var front := _body(space, posed, p.drawn, false, p.bit)
+		if not front.is_empty():
+			part_of[front[0]] = p
+		rids.append_array(front)
 		rids.append_array(_body(space, posed, p.drawn, true, TWO_SIDED + p.bit))
 	assert(bit < FEATURE_BIT, "more parts than collision bits")
 	var st := PhysicsServer3D.space_get_direct_state(space)
@@ -287,6 +316,7 @@ func _measure(
 	var through := 0.0
 	var hole := 0.0
 	var crack := 0.0
+	var cross := 0.0
 	for p in parts:
 		if p.layer < 0:
 			continue
@@ -390,6 +420,7 @@ func _measure(
 			if _seen(st, center + nn * 0.002, nn, dirs):
 				hole += area
 				_count(bone_hits, slice.bones[bones[4 * f.x]], area)
+	cross = _shows(st, posed, parts, garments, part_of)
 	for i in range(1, rids.size()):
 		PhysicsServer3D.free_rid(rids[i])  # bodies before their shapes, and both before the space
 	PhysicsServer3D.free_rid(space)
@@ -397,8 +428,187 @@ func _measure(
 		bone_hits[b] = roundi(bone_hits[b])
 	return {
 		"poke": roundi(poke), "through": roundi(through), "hole": roundi(hole),
-		"crack": roundi(crack), "bones": bone_hits
+		"crack": roundi(crack), "cross": roundi(cross), "bones": bone_hits
 	}
+
+
+## cross (cm2): the most area of a lower surface any one view (SHOW_VIEWS) sees in front of the
+## outside of a garment worn over it, deeper than TIE and within RAY: rays SHOW_STEP apart over
+## the figure, their first drawn face a lower surface's, the upper garment's front faces just
+## behind it. Sampled as a camera sees, not by vertex: poke and through test vertices only, and
+## missed a raised shoulder's kirtle bulging through a cape's collar between the cape's points
+## (2026-12-17, Hulking punching, every kirtle point under the cape). The lines where the two
+## surfaces' faces cross were the first try: it read the store robe's clean sleeves (no skin seen
+## through them) as crossed more than the cape, where one face's plane or a point along the
+## crossing judged how far the lower surface came out. A hem or cuff does not count: past the skin
+## or garment showing there, the ray meets the outer garment's inside, its back faces.
+func _shows(
+	st: PhysicsDirectSpaceState3D, posed: PackedVector3Array, parts: Array, garments: Dictionary,
+	part_of: Dictionary
+) -> float:
+	# per part the bits of the garments worn over it, their front faces, and its drawn faces (by
+	# their number in the part's body) that cross one of those garments' or touch one that does
+	var uppers := {}
+	var crossed := {}
+	for q in parts:
+		var mask := 0
+		var cut := {}
+		for p in parts:
+			if p != q and p.layer > 0 and q.layer > 0 and _worn_over(garments, p, q):
+				mask |= 1 << p.bit
+				_crossing_faces(posed, p.drawn, q.drawn, cut)
+		uppers[q] = mask
+		# the ringed faces themselves, gridded: a ray's hit lies on one of them or not (Jolt
+		# reports no face index unless the project turns it on for every query)
+		var near := PackedInt32Array()
+		for f in _ringed(q.drawn, cut):
+			for m in 3:
+				near.append(q.drawn[3 * int(f) + m])
+		crossed[q] = [near, _grid(posed, near)]
+	# every crossing face's corners: only rays through their outlines can count
+	var corners := PackedVector3Array()
+	for q in crossed:
+		for v in crossed[q][0]:
+			corners.append(posed[v])
+	if corners.is_empty() and cross_png.is_empty():
+		return 0.0
+	var lo := posed[0]
+	var hi := posed[0]
+	for v in posed:
+		lo = lo.min(v)
+		hi = hi.max(v)
+	var center := (lo + hi) / 2.0
+	var radius := (hi - lo).length() / 2.0
+	var cell := SHOW_STEP * SHOW_STEP * CM2
+	var steps := int(ceil(radius / SHOW_STEP))
+	var worst := 0.0
+	var worst_img: Image = null
+	for view in SHOW_VIEWS:
+		var yaw := deg_to_rad(float(view.x))
+		var pitch := deg_to_rad(float(view.y))
+		# from a camera `pitch` above level, toward the figure
+		var d := -Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+		var right := d.cross(Vector3.UP).normalized()
+		var up := right.cross(d).normalized()
+		var area := 0.0
+		var img: Image = null
+		# the rays to cast: every one (for a picture), or those over a crossing face's outline
+		var rays := []
+		if not cross_png.is_empty():
+			img = Image.create(2 * steps + 1, 2 * steps + 1, false, Image.FORMAT_RGB8)
+			img.fill(Color.WHITE)
+			for i in range(-steps, steps + 1):
+				for j in range(-steps, steps + 1):
+					rays.append(Vector2i(i, j))
+		else:
+			var cells := {}
+			for k in range(0, corners.size(), 3):
+				var plo := Vector2(INF, INF)
+				var phi := Vector2(-INF, -INF)
+				for m in 3:
+					var r := corners[k + m] - center
+					var pt := Vector2(r.dot(right), r.dot(up)) / SHOW_STEP
+					plo = plo.min(pt)
+					phi = phi.max(pt)
+				for i in range(int(floor(plo.x)), int(ceil(phi.x)) + 1):
+					for j in range(int(floor(plo.y)), int(ceil(phi.y)) + 1):
+						cells[Vector2i(i, j)] = true
+			rays = cells.keys()
+		for ij in rays:
+			var i: int = ij.x
+			var j: int = ij.y
+			var o := center + right * (i * SHOW_STEP) + up * (j * SHOW_STEP) - d * (radius + 0.5)
+			var hit := st.intersect_ray(
+				PhysicsRayQueryParameters3D.create(o, o + d * (2.0 * radius + 1.0), (1 << 16) - 1)
+			)
+			if hit.is_empty():
+				continue
+			var q: Variant = part_of.get(hit["rid"])
+			if img != null:
+				# each part its own gray, layer by layer
+				var g := 0.25 + 0.6 * float(q.bit if q != null else 0) / FEATURE_BIT
+				img.set_pixel(i + steps, steps - j, Color(g, g, g))
+			if q == null or int(uppers.get(q, 0)) == 0:
+				continue
+			var h: Vector3 = hit["position"]
+			if not _on_faces(h, posed, crossed[q][0], crossed[q][1]):
+				continue  # in front of the garment, not through it (a hand before a sleeve)
+			if _ray(st, h + d * TIE, h + d * RAY, uppers[q]):
+				area += cell
+				if img != null:
+					img.set_pixel(i + steps, steps - j, Color.RED)
+		if area > worst or worst_img == null:
+			worst = maxf(worst, area)
+			worst_img = img
+	if worst_img != null and worst > 0.0:
+		worst_img.save_png(cross_png.path_join(cross_name + ".png"))
+	return worst
+
+
+## Adds to `cut` the number (k / 3) of each face of `lower` that crosses a face of `upper`.
+func _crossing_faces(
+	posed: PackedVector3Array, upper: PackedInt32Array, lower: PackedInt32Array, cut: Dictionary
+) -> void:
+	if upper.is_empty() or lower.is_empty():
+		return
+	var grid := _grid(posed, lower)
+	for k in range(0, upper.size(), 3):
+		var a := posed[upper[k]]
+		var b := posed[upper[k + 1]]
+		var c := posed[upper[k + 2]]
+		var lo := Vector3i((a.min(b).min(c) / CELL).floor())
+		var hi := Vector3i((a.max(b).max(c) / CELL).floor())
+		var tried := {}
+		for x in range(lo.x, hi.x + 1):
+			for y in range(lo.y, hi.y + 1):
+				for z in range(lo.z, hi.z + 1):
+					for j in grid.get(Vector3i(x, y, z), PackedInt32Array()):
+						if tried.has(j) or cut.has(j / 3):
+							continue
+						tried[j] = true
+						var pts := _tri_cut([a, b, c], [posed[lower[j]], posed[lower[j + 1]],
+							posed[lower[j + 2]]])
+						if pts.size() >= 2:
+							cut[j / 3] = true
+
+
+## Does point h lie on one of `faces` (within 2 mm), found through their `grid`?
+func _on_faces(
+	h: Vector3, posed: PackedVector3Array, faces: PackedInt32Array, grid: Dictionary
+) -> bool:
+	for k in grid.get(Vector3i((h / CELL).floor()), PackedInt32Array()):
+		var q := _closest(h, posed[faces[k]], posed[faces[k + 1]], posed[faces[k + 2]])
+		if h.distance_squared_to(q) < 0.002 * 0.002:
+			return true
+	return false
+
+
+## The faces of `faces` numbered in `cut` (k / 3) and those sharing a vertex with one.
+static func _ringed(faces: PackedInt32Array, cut: Dictionary) -> Dictionary:
+	var verts := {}
+	for f in cut:
+		for m in 3:
+			verts[faces[3 * int(f) + m]] = true
+	var out := {}
+	for k in range(0, faces.size(), 3):
+		if verts.has(faces[k]) or verts.has(faces[k + 1]) or verts.has(faces[k + 2]):
+			out[k / 3] = true
+	return out
+
+
+## The points where triangle s's edges pierce triangle t and t's edges pierce s.
+static func _tri_cut(s: Array, t: Array) -> Array:
+	var pts := []
+	for pair in [[s, t], [t, s]]:
+		var u: Array = pair[0]
+		var v: Array = pair[1]
+		for m in 3:
+			var hit: Variant = Geometry3D.segment_intersects_triangle(
+				u[m], u[(m + 1) % 3], v[0], v[1], v[2]
+			)
+			if hit != null:
+				pts.append(hit)
+	return pts
 
 
 ## The length (cm) of `faces`' open edges that have the same faces' cloth within CRACK_NEAR of

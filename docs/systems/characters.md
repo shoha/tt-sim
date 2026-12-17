@@ -637,6 +637,32 @@ some families (Hulking 33-50); it fails on Neutral (167-186). The measure finds 
 close, which simplification island by island makes; a wide tear would show as holes or
 show-through. QA's time rose from 109 s to 112-137 s.
 
+**Crossings between points (2026-12-17).** The owner pinned "a little rough at the edge" on a
+cape (Hulking punching, the shoulder) where QA read nothing: the kirtle's raised shoulder bulged
+through the cape's collar between the cape's points, and poke and through test points only (all
+51 kirtle points there read as covered). QA now measures `cross` (cm2): rays 1 cm apart from ten
+views (six from 25 degrees up, four level), counted where the first surface a ray meets is an
+inner garment's face that crosses a garment worn over it (or touches a face that does), and that
+garment's outside lies just behind (deeper than TIE, within RAY). A view's count is its rays'
+area; a figure pose's, its worst view's. Rays are cast only over the crossing faces' outlines.
+`cross_png=<dir>` saves each figure pose's worst view (gray by part, red the rays counted).
+Two simpler rules were tried first and dropped:
+
+| Rule | capes | viking | store robe | kirtle |
+|---|---|---|---|---|
+| length of the lines where faces cross, the lower face out past the upper's plane | up to 101 cm | up to 191 cm (rest) | up to 291 cm (rest) | up to 50 cm |
+| rays only: a lower surface seen with an upper garment's outside just behind it | up to 16 cm2 | up to 23 | up to 34 | up to 6 |
+| rays on crossing faces, garments over garments (kept) | up to 18 | up to 63 | up to 10 | up to 8 |
+
+The first two read the robe's clean sleeves (renders show no skin through them) as worse than
+the capes: a plane overstates how far a long face comes out, and a hand before a sleeve has cloth
+just behind it without crossing it. Skin is left out of `cross`: where it meets cloth at a cuff
+or collar it crosses the cloth's rim, and poke and through already judge it. Every outfit reading
+over 10 showed its crossing in close-ups: the capes' collars at the shoulder tips (the kirtle's
+shoulder up through them, at rest too), the viking's pants out in front of the tunic's hem and
+the habit's shoes through its hem (Toy crouching, 63 and 41). `cross` has no budget yet: one
+would refuse those shipped outfits until they are fixed. QA's time rose from 133 s to 281 s.
+
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
 as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)
@@ -771,3 +797,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
 - 2026-12-17: `hang` a share, the clavicles kept, capsules at the 85th percentile. The wide cape
   over the arms passed QA but not the owner's look (arms through its front, torn cloth); unshipped.
 - 2026-12-17: `widecape` ships: behind the arms over the chest, wide below the hands.
+- 2026-12-17: QA measures `cross` (an inner garment seen through an outer one between their
+  points); no budget until the capes', viking's and habit's crossings are fixed.
