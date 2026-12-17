@@ -105,6 +105,8 @@ const TERRAIN_LAYER := 1
 ## meters). The fade falls off toward this radius, so it has to reach past the ring for the
 ## canopy over the ring's edge to open up.
 const FADE_RADIUS_FACTOR := 1.35
+## The global shader parameter the mode's wall peek is sent in (project.godot [shader_globals]).
+const PEEK_PARAM := &"room_peek"
 
 ## Remembered for the whole app session, like the Visuals drawer's last pane.
 static var session_radius: float = DEFAULT_RADIUS
@@ -157,6 +159,8 @@ var stroking: bool = false
 var dwell: float = 0.0
 
 var _camera: Camera3D = null
+## The wall peek last sent (_send_peek); a value no mode sends, so the first one goes out.
+var _peek_sent := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _world_viewport: SubViewport = null
 var _over_gui: Callable = Callable()
 var _active: bool = false
@@ -297,6 +301,7 @@ func _release_canopy() -> void:
 	CanopyFade.water_tool = false
 	CanopyFade.clear_brush()
 	CanopyFade.clear_cut()
+	_send_peek(Vector4.ZERO)
 
 
 func setup(cam: Camera3D, viewport: SubViewport, overlay_parent: Node, over_gui: Callable) -> void:
@@ -811,6 +816,16 @@ func _update_fade() -> void:
 		CanopyFade.set_cut(Vector3(cut.x, cut.y, cut.z), cut.w)
 	else:
 		CanopyFade.clear_cut()
+	_send_peek(mode.wall_peek(self) if _active else Vector4.ZERO)
+
+
+## Sets the global shader parameter PEEK_PARAM (BrushMode.wall_peek; read by room_wall.gdshader)
+## when it changes.
+func _send_peek(peek: Vector4) -> void:
+	if peek == _peek_sent:
+		return
+	_peek_sent = peek
+	RenderingServer.global_shader_parameter_set(PEEK_PARAM, peek)
 
 
 ## A point bedded on the ground below `point`: DragPlaceController's downward terrain ray,

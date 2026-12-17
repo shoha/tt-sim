@@ -88,7 +88,9 @@ One point: the pointer's point is the light's foot, the floor SEEN under the han
 ray meets the walls' tops' plane first, and where rock stands there the seen surface is the rock's ink
 top, where no light stands; elsewhere it goes on down to the floor. Over rock or a wall the foot slides
 to the nearest floor point within 2 m (0.45 m in from the outline, clear of the wall); with none that
-near the cursor is a small dot, the hint row offers no placing and a press places nothing. The mark,
+near the cursor is a small dot in the board's refusal red (`ThemeColors.REFUSAL_RED`, as Place's
+refused ring), the hint row offers no placing and a press places nothing. A placed light's stand
+(`LightMarks.STAND_M`) is a spot the Place tool refuses (docs/systems/rooms.md). The mark,
 the ring's centre and the pool all stand on the foot. The reach ring is the shared ring stroke, drawn
 only where the reach lands on floor or open ground and never under the hint row: faint at rest and on
 hover, the tint when picked or when the pointer is on its edge. A torch carried within 0.6 m of a room's wall face is set on the face (0.06 m off it, inside the field's

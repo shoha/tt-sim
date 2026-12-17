@@ -79,6 +79,39 @@ varying vec3 mp;
 varying vec3 wp;
 varying vec3 wn;
 
+// The Place tool's peek (BrushTool.PEEK_PARAM, PlaceBrush.stub_look 2): xyz the world point of a
+// ring hidden behind a stub, w how open the wall stands in front of it (0 closed). A fragment nearer
+// the camera than that point and within PEEK_R of the line of sight to it (view space, so a
+// perspective and an orthographic camera alike) opens: the stub is screened away (room_wall.gdshader)
+// and the ghost above it thinned (room_wall_ghost.gdshader), so the ring is seen on the floor.
+global uniform vec4 room_peek;
+const float PEEK_R = 0.75;
+const float PEEK_SOFT = 0.3;
+
+// The 4x4 ordered-dither threshold (0..1) at screen pixel `p`.
+float peek_dither(vec2 p) {
+	ivec2 i = ivec2(mod(p, 4.0));
+	int b[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return (float(b[i.y * 4 + i.x]) + 0.5) / 16.0;
+}
+
+// How open the wall stands at view-space point `v` (0 closed, 1 open; see room_peek).
+float peek_open(vec3 v, mat4 view, mat4 proj) {
+	if (room_peek.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 pv = (view * vec4(room_peek.xyz, 1.0)).xyz;
+	bool ortho = proj[3][3] > 0.5;
+	vec3 dir = ortho ? vec3(0.0, 0.0, -1.0) : normalize(pv);
+	vec3 base = ortho ? vec3(pv.xy, 0.0) : vec3(0.0);
+	float along = dot(v - base, dir);
+	if (along > dot(pv - base, dir) - 0.05) {
+		return 0.0;
+	}
+	float off = length((v - base) - dir * along);
+	return room_peek.w * (1.0 - smoothstep(PEEK_R - PEEK_SOFT, PEEK_R, off));
+}
+
 float h21(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }

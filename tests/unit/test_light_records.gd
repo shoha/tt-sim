@@ -179,11 +179,24 @@ func test_a_torch_by_a_wall_snaps_to_its_face() -> void:
 	assert_almost_eq((wall["normal"] as Vector2).y, 1.0, 1e-4, "turned into the room")
 
 
+func test_a_stand_covers_its_light_and_not_its_pool() -> void:
+	var lights: Array[Dictionary] = [
+		MapLightIO.record(1, "lamp", Vector2(0, 0)),
+		MapLightIO.record(2, "hearth", Vector2(5, 0)),
+		MapLightIO.record(3, "shaft", Vector2(-5, 0)),
+	]
+	assert_true(LightMarks.on_stand(lights, Vector2(0.3, 0.0)), "on the lantern's crate")
+	assert_false(LightMarks.on_stand(lights, Vector2(1.0, 0.0)), "in the lamp's pool")
+	assert_true(LightMarks.on_stand(lights, Vector2(5.7, 0.0)), "on the hearth's stones")
+	assert_false(LightMarks.on_stand(lights, Vector2(-5.0, 0.0)), "daylight has no stand")
+
+
 func test_hint_rows_say_what_a_press_does() -> void:
 	var brush := LightBrush.new()
 	assert_eq(brush.hint_rows(), [{"key": "Click", "action": "Place torch"}])
 	brush.refused = true
 	assert_eq(brush.hint_rows(), [], "over rock with no floor near, no placing is offered")
+	assert_eq(LightBrush.REFUSED_TINT, ThemeColors.REFUSAL_RED, "its refused mark in the board's red")
 	brush.refused = false
 	brush.kind = "shaft"
 	assert_eq(brush.hint_rows()[0]["action"], "Place daylight")

@@ -19,12 +19,22 @@ extends BrushMode
 ## set draw as a dashed outline over it; over a far wall's face it is the floor at that wall's foot
 ## in the hand's column; a point that lands in rock comes in to the nearest floor within
 ## LightFloor.AIM_REACH_M; and a floor point within LightFloor.INSET_M of a wall holds that far in,
-## so a piece never stands inside a wall. With no floor that near (`refused`) the cursor is the ring
-## in the refusal chalk at the hand, a press places nothing and the hint row's Click and Drag chips
-## stand off in place. A press on a floor places
+## so a piece never stands inside a wall. With no floor that near, or with the point on a placed
+## light's stand (LightMarks.on_stand), the point is `refused`: the cursor is the ring in
+## REFUSED_TINT (the board's refusal red), a press places nothing and the hint row's Click and Drag
+## chips stand off in place. A press on a floor places
 ## unless the hand is on a placed piece itself (within ON_PIECE_SHARE of its pick extent), so
 ## pieces can be heaped against a large one. The hint row says what a press does (hint_rows); on
 ## an open map it keeps the base keys and a press anywhere over a piece's extent takes the piece.
+##
+## The ring glides (glide): the point itself can jump where the aim changes its rule (the hand
+## passing a far wall's top, from the wall's foot to the ink cap at the hand), and there the drawn
+## ring eases from where it was to the point over GLIDE_S. A jump is the point moving more than
+## GLIDE_JUMP_M in one frame and as far apart from the hand's own point on a level plane, so on the
+## floor, where the two move together, and on a far wall's face, where the point holds still, the
+## ring is the point every frame and never lags the hand.
+##
+## A ring on a floor hidden behind a stub is drawn as `stub_look` says (see there).
 
 ## Pointer travel (px) after a press before the drag turns the prop.
 const TURN_START_PX := 10.0
@@ -32,12 +42,28 @@ const PLACE_MARKER_M := 0.6
 ## The marker turns red where the prop's base footprint straddles a drop of more than this
 ## (AuthoringEditor.footing_drop, meters).
 const PLACE_DROP_WARN_M := 0.25
-## The refused cursor's ring tint: the suite's refusal chalk (CollapseMode.REFUSED_TINT).
-const REFUSED_TINT := ThemeColors.CHALK_SOFT
+## The refused cursor's ring tint: the board's refusal red.
+const REFUSED_TINT := ThemeColors.REFUSAL_RED
+## The ring's glide (see the header): its length (s), the jump that starts one (world m, the point's
+## move apart from the hand's level point in one frame), and the longest frame it advances by (s),
+## so a slow frame does not skip it.
+const GLIDE_S := 0.12
+const GLIDE_JUMP_M := 0.3
+const GLIDE_FRAME_S := 1.0 / 30.0
+## How long the stub in front of a hidden ring takes to open or close (s; stub_look 2).
+const PEEK_S := 0.15
 ## On a map with a floor the hand takes a placed piece only within this share of its pick extent
 ## (the piece's body, not the ground round it): a scaled cave boulder's extent of over 1 m took
 ## four of seven clicks meant for the floor beside it.
 const ON_PIECE_SHARE := 0.5
+
+## How a ring on a floor hidden behind a stub is drawn, one of three looks the owner picks
+## between: 0 dashed through the stub (BrushCursor.draw_flat_ring's `through`); 1 hidden by it
+## as by any solid, the hidden arcs a faint thin trace (BrushCursor.draw_occluded_ring); 2 the
+## stub makes room, opening in a soft patch 1.5 m wide round the line of sight to the ring
+## (wall_peek, sent as the global shader parameter BrushTool.PEEK_PARAM; room_wall.gdshader's
+## PEEK_R), so the ring is seen on the floor.
+static var stub_look: int = 1
 
 ## The species rule a click places (AuthoringEditor.species_rule), or {}.
 var rule: Dictionary = {}
@@ -56,6 +82,40 @@ var _turning: bool = false
 var _hover: Dictionary = {}
 ## The map's floor, rebuilt when its plan changes; null on an open map.
 var _floor: LightFloor = null
+## The point and the hand's level point the last hit_surface found (world), and the glide drawn from
+## them (glide); the drawn point is the glide's "at".
+var _target := Vector3.INF
+var _level := Vector3.INF
+var _glide: Dictionary = {}
+## How open the stub in front of a hidden ring stands (0..1; stub_look 2), and where.
+var _peek := 0.0
+var _peek_at := Vector3.ZERO
+
+
+## The glide after one frame of `dt` seconds (see the header): `state` the last one ({} at first),
+## `target` the point and `level` the hand's level point this frame. Returns {"at": the drawn point,
+## "from", "t", "target", "level"}: "at" is `target` unless the point jumped more than
+## GLIDE_JUMP_M apart from `level` within the last GLIDE_S, and then it eases (smoothstep) from
+## where it was drawn at the jump to the live target. Pure.
+static func glide(state: Dictionary, target: Vector3, level: Vector3, dt: float) -> Dictionary:
+	if state.is_empty() or target == Vector3.INF:
+		return {"at": target, "from": target, "t": GLIDE_S, "target": target, "level": level}
+	var step := minf(dt, GLIDE_FRAME_S)
+	var t := float(state["t"]) + step
+	var from: Vector3 = state["from"]
+	var last: Vector3 = state["target"]
+	# A jump: the point itself moves more than a step, and apart from the hand's level point. On the
+	# floor the two move together; on a far wall's face the point holds still while the level point
+	# races up the wall, so neither starts a glide.
+	var moved := target - last
+	var apart := moved - (level - (state["level"] as Vector3))
+	if last == Vector3.INF or (moved.length() > GLIDE_JUMP_M and apart.length() > GLIDE_JUMP_M):
+		from = state["at"] if state["at"] != Vector3.INF else target
+		t = step
+	var at := target
+	if t < GLIDE_S:
+		at = from.lerp(target, smoothstep(0.0, 1.0, t / GLIDE_S))
+	return {"at": at, "from": from, "t": t, "target": target, "level": level}
 
 
 func _init() -> void:
@@ -100,8 +160,9 @@ func press(brush: BrushTool) -> bool:
 
 
 ## The pointer's point: on a map with a floor the hand's aim through the near wall (LightFloor.aim;
-## see the header), with `through` set where that floor is hidden, and the ray's point on the ink
-## cap with `refused` set where no floor is near; elsewhere the terrain hit.
+## see the header), with `through` set where that floor is hidden and `refused` where it is on a
+## placed light's stand, and the ray's point on the ink cap with `refused` set where no floor is
+## near; elsewhere the terrain hit.
 func hit_surface(
 	editor: AuthoringEditor, origin: Vector3, direction: Vector3, ground: Vector3
 ) -> Vector3:
@@ -109,19 +170,26 @@ func hit_surface(
 	through = false
 	var f := _floor_of(editor)
 	if f == null:
+		_target = ground
+		_level = ground
 		return ground
 	var o := editor.to_map(origin)
 	var d := editor.to_map(origin + direction) - o
+	var cut := RoomLook.cut_of(f.plan.floor_span()).y
+	var t := (cut - o.y) / d.y if absf(d.y) > 1e-5 else -1.0
+	_level = editor.to_world(o + d * t) if t > 0.0 else ground
 	var aimed := f.aim(o, d)
 	if aimed.is_empty():
 		refused = true
-		var cut := RoomLook.cut_of(f.plan.floor_span()).y
-		var t := (cut - o.y) / d.y if absf(d.y) > 1e-5 else -1.0
-		return editor.to_world(o + d * t) if t > 0.0 else ground
-	if bool(aimed["open"]):
-		return ground
-	through = bool(aimed["through"])
-	return editor.to_world(aimed["at"])
+		_target = _level
+	elif bool(aimed["open"]):
+		_target = ground
+	else:
+		through = bool(aimed["through"])
+		var at: Vector3 = aimed["at"]
+		refused = LightMarks.on_stand(editor.document.lights, Vector2(at.x, at.z))
+		_target = editor.to_world(at)
+	return _target
 
 
 ## The placed piece the hand at world `hit` takes, or {}: on a map with a floor only within
@@ -146,6 +214,26 @@ func frame(brush: BrushTool) -> void:
 	elif not brush.pressed:
 		_update_hover(brush)
 	_lay_hints()
+	var dt := brush.get_process_delta_time()
+	_glide = glide(_glide, _target if _floor != null else Vector3.INF, _level, dt)
+	var open := stub_look == 2 and _floor != null and through and _hover.is_empty()
+	if open:
+		_peek_at = shown(brush)
+	_peek = move_toward(_peek, 1.0 if open else 0.0, minf(dt, GLIDE_FRAME_S) / PEEK_S)
+
+
+## The point the hand's ring is drawn at: the glide's on a map with a floor, else the hit.
+func shown(brush: BrushTool) -> Vector3:
+	var at: Vector3 = _glide.get("at", Vector3.INF)
+	return at if _floor != null and at != Vector3.INF else brush.hit
+
+
+## The patch the stub in front of a hidden ring opens (stub_look 2; see there): world centre in
+## xyz, how open in w (0 closed).
+func wall_peek(_brush: BrushTool) -> Vector4:
+	if _peek <= 0.0:
+		return Vector4.ZERO
+	return Vector4(_peek_at.x, _peek_at.y, _peek_at.z, _peek)
 
 
 ## Commits the prop edit in progress (a placement, a turn or a scale).
@@ -165,6 +253,8 @@ func cancel(brush: BrushTool) -> void:
 
 func leave(_brush: BrushTool) -> void:
 	_hover = {}
+	_glide = {}
+	_peek = 0.0
 
 
 ## Scales the hovered prop by `steps` notches, within its species' range.
@@ -195,21 +285,39 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	if not _hover.is_empty() and _placing.is_empty():
 		var center := editor.prop_position(_hover)
 		var r := float(_hover.get("radius", 1.0))
-		cursor.draw_flat_ring(center, r, BrushCursor.PLACE_TINT, _hidden(editor, cursor, center))
+		_draw_ring(editor, cursor, center, r, BrushCursor.PLACE_TINT, false)
 		return
 	if not _placing.is_empty():
 		var at := editor.prop_position(_placing)
-		var hid := _hidden(editor, cursor, at)
-		cursor.draw_flat_ring(at, PLACE_MARKER_M, BrushCursor.PLACE_TINT, hid)
+		_draw_ring(editor, cursor, at, PLACE_MARKER_M, BrushCursor.PLACE_TINT, false)
 		return
+	var hand := shown(brush)
 	if refused:
-		# Over rock with no floor near: the suite's refusal look, the ring in chalk at the hand.
-		cursor.draw_flat_ring(brush.hit, PLACE_MARKER_M, REFUSED_TINT)
+		# No floor near, or a light's stand: the ring in the refusal red, where the point is.
+		_draw_ring(editor, cursor, hand, PLACE_MARKER_M, REFUSED_TINT, through)
 		return
 	var tint := BrushCursor.PLACE_TINT
 	if not rule.is_empty() and editor.footing_drop(rule, brush.hit) > PLACE_DROP_WARN_M:
 		tint = BrushCursor.CLEAR_TINT
-	cursor.draw_flat_ring(brush.hit, PLACE_MARKER_M, tint, through)
+	_draw_ring(editor, cursor, hand, PLACE_MARKER_M, tint, through)
+
+
+## A flat ring at world `at`, drawn over a floor hidden behind a stub as stub_look says: `hand` is
+## true for the hand's own ring, whose `through` is the aim's, and false for a placed piece's, which
+## asks the floor itself.
+func _draw_ring(
+	editor: AuthoringEditor, cursor: BrushCursor, at: Vector3, r: float, tint: Color, hand: bool
+) -> void:
+	var hid := hand if hand or _floor == null else _hidden(editor, cursor, at)
+	if not hid or stub_look == 2:
+		cursor.draw_flat_ring(at, r, tint)
+	elif stub_look == 0:
+		cursor.draw_flat_ring(at, r, tint, true)
+	else:
+		var mask := PackedByteArray()
+		for point in BrushCursor.flat_ring_world(at, r):
+			mask.append(1 if _hidden(editor, cursor, point) else 0)
+		cursor.draw_occluded_ring(at, r, tint, mask)
 
 
 ## True where world point `at` is a floor hidden behind a stub or the ink cap from `cursor`'s camera

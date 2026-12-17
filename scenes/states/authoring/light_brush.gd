@@ -17,7 +17,8 @@ extends BrushMode
 ## One point. The pointer's point (hit_surface) is the light's foot: the floor SEEN under the hand
 ## (LightFloor), so the mark, the reach ring's centre and the pool all stand where the hand is.
 ## Over the rock's ink top a light cannot stand: the foot slides to a floor within
-## LightFloor.SLIDE_M, and with none that near the cursor is the small dot at the hand, the hint
+## LightFloor.SLIDE_M, and with none that near the cursor is the small dot at the hand in the
+## refusal red (REFUSED_TINT), the hint
 ## row offers no placing and a press places nothing (`refused`).
 ##
 ## The reach ring is the shared ring stroke (BrushCursor.ring_strokes), drawn only where the reach
@@ -58,6 +59,8 @@ const RING_POINTS := 72
 const HINT_CLEAR_PX := 64.0
 ## The shortest piece of a reach ring drawn (screen px): a shorter piece reads as a stray dash.
 const MIN_RUN_PX := 60.0
+## The refused mark's tint (over rock with no floor near): the board's refusal red, as Place's.
+const REFUSED_TINT := ThemeColors.REFUSAL_RED
 
 ## The kind a press on empty ground places (MapLightIO.KINDS).
 var kind: String = "torch"
@@ -311,15 +314,15 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	if over != Over.GROUND or brush.hit == Vector3.INF:
 		return
 	if refused:
-		# Over rock with no floor near: only the small dot at the hand.
-		_draw_dot(cursor, cursor.camera.unproject_position(brush.hit), 2.5)
+		# Over rock with no floor near: only the small dot at the hand, in the refusal red.
+		_draw_dot(cursor, cursor.camera.unproject_position(brush.hit), 3.0, REFUSED_TINT)
 		return
 	# The reach a click here would give, faint, on the point it stands on.
 	var p: Dictionary = MapLightIO.PRESETS.get(kind, MapLightIO.PRESETS["torch"])
 	var at := snap_for(view, kind, brush.editor.to_map_xz(brush.hit))
 	var foot := brush.editor.to_world(Vector3(at.x, brush.editor.to_map(brush.hit).y, at.y))
 	_draw_reach(brush, cursor, foot, float(p["radius"]), _faint(REACH_ALPHA))
-	_draw_dot(cursor, cursor.camera.unproject_position(foot), 3.5)
+	_draw_dot(cursor, cursor.camera.unproject_position(foot), 3.5, BrushCursor.PLACE_TINT)
 
 
 ## The reach ring of a light at world point `foot` with map `radius`, in the shared ring stroke
@@ -376,10 +379,10 @@ static func _draw_foot(cursor: BrushCursor, foot: Vector3, tint: Color, filled: 
 		cursor.canvas.draw_circle(dot, 3.5, tint)
 
 
-## The small dot at screen point `at`, `r` px, over its shadow.
-static func _draw_dot(cursor: BrushCursor, at: Vector2, r: float) -> void:
+## The small dot at screen point `at`, `r` px, in `tint` over its shadow.
+static func _draw_dot(cursor: BrushCursor, at: Vector2, r: float, tint: Color) -> void:
 	cursor.canvas.draw_circle(at, r + 1.0, BrushCursor.SHADOW_COLOR)
-	cursor.canvas.draw_circle(at, r, BrushCursor.PLACE_TINT)
+	cursor.canvas.draw_circle(at, r, tint)
 
 
 ## Reads what the pointer is over (MARK, RING or GROUND, and whose).

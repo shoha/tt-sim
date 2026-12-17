@@ -11,6 +11,8 @@ render_mode unshaded, cull_disabled;
 
 // 0 the stub mesh, 1 the whole mesh.
 instance uniform int part = 0;
+// A stub fragment in the Place tool's peek (room_wall.gdshaderinc's peek_open) is screened away on a
+// 4x4 ordered dither, fully inside PEEK_R - PEEK_SOFT, so the ring is seen on the floor.
 
 void vertex() {
 	mp = VERTEX;
@@ -23,6 +25,9 @@ void fragment() {
 	float st = side_state(mp, edge);
 	bool whole = st >= 0.999;
 	if ((part == 1) != whole) {
+		discard;
+	}
+	if (part == 0 && peek_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX) > peek_dither(FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 n = normalize(wn);

@@ -5,7 +5,10 @@ extends GutTest
 ## hand over a near stub or the ink cap, never the room's far side; the wall's foot over a far
 ## wall's face; calm as the hand walks across each wall; refused far out on the rock. A piece set on
 ## a floor stands at the floor's height; nothing is placed on rock; a click beside a scaled piece
-## places; a placement undoes, redoes, saves and reopens. The pane offers the enclosed places only,
+## places; a placement undoes, redoes, saves and reopens; a placed light's stand is refused, by the
+## ring and by place_prop. The refused ring is the board's red; the drawn ring glides over a jump of
+## the point and is the point itself on the floor; an occluded ring splits into seen and hidden
+## arcs. The pane offers the enclosed places only,
 ## the map's own leading with a piece picked, and a picked tile's closed group opens. On an open map
 ## the pointer's point, the hint row and the pane are as they were. Saved under DIR, removed after
 ## each test.
@@ -288,7 +291,101 @@ func test_the_hint_row_names_the_piece_a_click_places() -> void:
 	assert_eq(off.size(), 2, "far out on the rock the chips stay, so the row keeps its width")
 	for row: Dictionary in off:
 		assert_true(bool(row.get("off", false)), "%s reads off" % row["key"])
-	assert_eq(PlaceBrush.REFUSED_TINT, CollapseMode.REFUSED_TINT, "refused in the suite's chalk")
+	assert_eq(PlaceBrush.REFUSED_TINT, ThemeColors.REFUSAL_RED, "refused in the board's red")
+
+
+## WCAG relative luminance of `c` (sRGB).
+func _luminance(c: Color) -> float:
+	var lin := func(v: float) -> float:
+		return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
+
+
+func _contrast(a: Color, b: Color) -> float:
+	var la := _luminance(a)
+	var lb := _luminance(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+func test_the_refusal_red_holds_against_the_ink_and_the_void() -> void:
+	var red := ThemeColors.REFUSAL_RED
+	assert_gte(_contrast(red, ThemeColors.INK), 3.0, "over the ring's ink underlay")
+	assert_gte(_contrast(red, Color("#1A1424")), 3.0, "over the void")
+	assert_gt(red.r, red.g * 2.0, "a red")
+	assert_eq(LightBrush.REFUSED_TINT, red, "the Light tool's refused mark shares it")
+	assert_eq(CollapseMode.REFUSED_TINT, ThemeColors.CHALK_SOFT, "Play's event brushes stay chalk")
+
+
+func test_the_ring_glides_over_a_jump_and_never_lags_on_the_floor() -> void:
+	var dt := 1.0 / 60.0
+	# On the floor the point and the hand's level point move together: the ring is the point.
+	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3(0, 1, 0), dt)
+	for i in 30:
+		var p := Vector3(0.2 * i, 0.0, 0.0)
+		state = PlaceBrush.glide(state, p, p + Vector3(0, 1, 0), dt)
+		assert_eq(state["at"], p, "on the point at step %d" % i)
+	# The point jumps 2 m while the hand's level point moves 0.05 m: the ring eases over GLIDE_S.
+	var from: Vector3 = state["at"]
+	var level: Vector3 = state["level"]
+	var to := from + Vector3(0.0, 0.0, 2.0)
+	var biggest := 0.0
+	var last := from
+	var frames := 0
+	while frames < 30:
+		level += Vector3(0.05, 0.0, 0.0)
+		to += Vector3(0.05, 0.0, 0.0)
+		state = PlaceBrush.glide(state, to, level, dt)
+		var at: Vector3 = state["at"]
+		biggest = maxf(biggest, at.distance_to(last))
+		last = at
+		frames += 1
+		if at == to:
+			break
+	assert_lt(biggest, 0.6, "no step near the 2 m jump (largest %.2f m)" % biggest)
+	assert_almost_eq(frames, int(ceil(PlaceBrush.GLIDE_S / dt)), 1, "over about GLIDE_S")
+	# On a far wall's face the point holds at the foot while the level point races up the wall: no
+	# glide starts, so a glide that was running ends on time and the ring stays on the point.
+	var foot := to + Vector3(-1.0, 0.0, 0.0)
+	state = PlaceBrush.glide(state, foot, level, dt)
+	for i in 12:
+		level += Vector3(0.0, 0.0, -0.8)
+		state = PlaceBrush.glide(state, foot, level, dt)
+	assert_eq(state["at"], foot, "on the foot while the hand climbs the face")
+	# A slow frame advances the glide by GLIDE_FRAME_S at most, so it is never skipped.
+	state = PlaceBrush.glide(state, to + Vector3(0, 0, 3), level, 1.0)
+	assert_ne(state["at"], to + Vector3(0, 0, 3), "a one-second frame does not end the glide")
+
+
+func test_an_occluded_ring_splits_into_seen_and_hidden_runs() -> void:
+	var mask := PackedByteArray([0, 0, 1, 1, 1, 0, 0])
+	var runs := BrushCursor.ring_runs(mask)
+	assert_eq(runs, [[0, 2, false], [2, 4, true], [4, 6, false]], "runs share their end points")
+	assert_eq(BrushCursor.ring_runs(PackedByteArray([1, 1, 1])), [[0, 2, true]])
+
+
+func test_a_light_stand_refuses_a_piece_and_reads_off() -> void:
+	var rig := await _dungeon()
+	if rig == null:
+		return
+	var rule := _rule(rig)
+	var lamp := Vector2(-1.5, 1.0)
+	var lights: Array[Dictionary] = [MapLightIO.record(1, "lamp", lamp)]
+	rig.doc.lights = lights
+	var mode := PlaceBrush.new()
+	mode.rule = rule
+	var on := _aim(mode, rig, lamp + Vector2(0.2, 0.1))
+	assert_true(mode.refused, "the lamp's stand is refused")
+	assert_almost_eq(on.y, _base(rig), TOLERANCE_M, "the ring stays on the floor there")
+	for row: Dictionary in mode.hint_rows():
+		assert_true(bool(row.get("off", false)), "%s reads off on the stand" % row["key"])
+	var stand := rig.editor.to_world(Vector3(lamp.x, _base(rig), lamp.y))
+	assert_true(rig.editor.place_prop(rule, stand, Vector3.UP).is_empty(), "nothing on the stand")
+	# Inside the pool but off the stand a piece is placed.
+	_aim(mode, rig, lamp + Vector2(1.2, 0.0))
+	assert_false(mode.refused, "beside the stand, in its light")
+	var beside := rig.editor.to_world(Vector3(lamp.x + 1.2, _base(rig), lamp.y))
+	assert_false(rig.editor.place_prop(rule, beside, Vector3.UP).is_empty(), "placed beside it")
+	rig.editor.commit_prop_edit()
 
 
 # -- The pane ---------------------------------------------------------------------------------

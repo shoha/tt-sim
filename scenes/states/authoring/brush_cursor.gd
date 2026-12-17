@@ -53,6 +53,11 @@ const INK_ALPHA := 0.85
 const INK_WIDTH := 5.5
 const GLOW_ALPHA := 0.3
 const GLOW_WIDTH := 9.0
+## The hidden arcs of an occluded ring (draw_occluded_ring): the tint at this share of its
+## alpha, this many px wide, with no ink or glow, so they read as a trace behind the wall, not a
+## ring on it.
+const HIDDEN_ALPHA := 0.45
+const HIDDEN_WIDTH := 1.25
 ## The glass accent: the brush is drawn over the live table, where ember is the action color.
 const PLACE_TINT := ThemeColors.EMBER
 ## The readout under the ring: a glass chip as the rulers' (MapOverlayUtils.draw_chip), this
@@ -166,13 +171,8 @@ func draw_readout(text: String, outline: PackedVector2Array) -> void:
 ## outline seen through the stub: the glow and the ink whole, the line in dashes.
 func draw_flat_ring(center: Vector3, radius: float, tint: Color, through: bool = false) -> void:
 	var points := PackedVector2Array()
-	for i in RING_SEGMENTS + 1:
-		var angle := TAU * float(i) / float(RING_SEGMENTS)
-		points.append(
-			camera.unproject_position(
-				center + Vector3(cos(angle), 0.05, sin(angle)) * Vector3(radius, 1.0, radius)
-			)
-		)
+	for point in flat_ring_world(center, radius):
+		points.append(camera.unproject_position(point))
 	if not through:
 		_stroke_ring(points, tint)
 		return
@@ -184,6 +184,55 @@ func draw_flat_ring(center: Vector3, radius: float, tint: Color, through: bool =
 	var line: Array = strokes[2]
 	for i in range(0, RING_SEGMENTS, 2):
 		canvas.draw_polyline(PackedVector2Array([points[i], points[i + 1]]), line[0], line[1], true)
+
+
+## The world points of a flat ring of `radius` at `center` (RING_SEGMENTS + 1, the last repeating
+## the first), lifted 0.05 m off the ground. Pure.
+static func flat_ring_world(center: Vector3, radius: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in RING_SEGMENTS + 1:
+		var angle := TAU * float(i % RING_SEGMENTS) / float(RING_SEGMENTS)
+		out.append(center + Vector3(cos(angle) * radius, 0.05, sin(angle) * radius))
+	return out
+
+
+## A flat ring of world `radius` at `center` that a solid in front of it hides in part: `hidden`
+## holds one flag per point of flat_ring_world (non-zero: a wall stands between the camera and that
+## point). The seen arcs take the ring's whole stroke; the hidden arcs only a thin faint line of the
+## tint (HIDDEN_ALPHA, HIDDEN_WIDTH), so the ring reads as lying behind the wall, as any solid would
+## hide it, while its whole shape can still be found.
+func draw_occluded_ring(
+	center: Vector3, radius: float, tint: Color, hidden: PackedByteArray
+) -> void:
+	var world := flat_ring_world(center, radius)
+	var points := PackedVector2Array()
+	for point in world:
+		points.append(camera.unproject_position(point))
+	var trace := tint
+	trace.a *= HIDDEN_ALPHA
+	for run: Array in ring_runs(hidden):
+		var arc := points.slice(int(run[0]), int(run[1]) + 1)
+		if bool(run[2]):
+			canvas.draw_polyline(arc, trace, HIDDEN_WIDTH, true)
+		else:
+			_stroke_ring(arc, tint)
+
+
+## The runs of `hidden` (one flag per ring point, the last repeating the first) as
+## [first index, last index, hidden] each, neighbouring runs sharing their end point, so the arcs
+## drawn from them meet without a gap. Pure.
+static func ring_runs(hidden: PackedByteArray) -> Array:
+	var runs: Array = []
+	if hidden.size() < 2:
+		return runs
+	var start := 0
+	for i in range(1, hidden.size()):
+		var seg_hidden := hidden[i - 1] != 0 and hidden[i] != 0
+		var next_hidden := i < hidden.size() - 1 and hidden[i] != 0 and hidden[i + 1] != 0
+		if i == hidden.size() - 1 or seg_hidden != next_hidden:
+			runs.append([start, i, seg_hidden])
+			start = i
+	return runs
 
 
 ## Re-conforms the ring's world points to the ground when the brush moved or resized; with

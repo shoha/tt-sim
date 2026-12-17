@@ -326,18 +326,35 @@ outline). It reads the board as drawn cut away:
 
 - Over a floor, a near stub or the ink cap, the stub and the cap are glass: the point is the floor
   straight under the hand (the ray carried on to the floor's height). Where that floor is hidden
-  behind the stub, the ring (and the footprint ring of a piece being set or hovered there) draws as
-  a dashed outline over it (`LightFloor.is_seen_over_cut`). The point never jumps through the room
-  to its far side or into another room.
+  behind the stub (`LightFloor.is_seen_over_cut`), the ring (and the footprint ring of a piece being
+  set or hovered there) is drawn as `PlaceBrush.stub_look` says, a temporary switch for the owner's
+  pick between three looks: 0 a dashed outline over the stub (the glow and ink underlay whole, only
+  the line dashed); 1 (the default) hidden by the stub as by any solid, the seen arcs at full
+  strength and the hidden arcs a thin faint trace (`BrushCursor.draw_occluded_ring`, one
+  `is_seen_over_cut` per ring point); 2 the wall makes room: the stub in front of the ring opens in
+  a soft patch 1.5 m wide round the line of sight (`PlaceBrush.wall_peek`, sent by `BrushTool` as the
+  global shader parameter `room_peek`; `room_wall.gdshader` screens the stub away on an ordered
+  dither and `room_wall_ghost.gdshader` thins the ghost above it to a quarter), opening and closing
+  over 0.15 s, so the ring is simply seen on the floor. The point never jumps through the room to
+  its far side or into another room.
 - Over a whole far wall's face (the sides `RoomCutaway` stands whole for the ray's view, asked
   again when the view moves), the point is the floor at that wall's foot in the hand's column, so
   the ring holds still while the hand climbs the wall.
 - A point that lands in rock comes in to the nearest floor within 1 m (`LightFloor.AIM_REACH_M`);
   every point holds 0.45 m in from a wall (`LightFloor.clear_of_walls`), so a piece never stands in
-  a wall. Farther out the cursor is the suite's refusal look, the ring in chalk (`CHALK_SOFT`) at
-  the hand on the ink cap; a press places nothing, and the hint row's Click and Drag chips stay in
-  place, faded off (`InputHints.OFF_ALPHA`), so the row keeps its width. The dashed ring behind a
-  stub keeps the glow and ink underlay whole; only its line is dashed.
+  a wall. Farther out the point is refused: the ring is drawn in the board's refusal red
+  (`ThemeColors.REFUSAL_RED`, over the ring's ink underlay) at the hand on the ink cap; a press
+  places nothing, and the hint row's Click and Drag chips stay in place, faded off
+  (`InputHints.OFF_ALPHA`), so the row keeps its width.
+- A floor point on a placed light's stand (`LightMarks.on_stand`: within `LightMarks.STAND_M` of
+  the light, 0.3 m for a torch, 0.4 m for a lamp's crate, 0.8 m for a hearth's stones; daylight has
+  none; its pool is no stand) is refused the same way, the red ring on the floor there.
+- The drawn ring glides (`PlaceBrush.glide`, a pure function of the last state, the point, the
+  hand's level point and the frame time): where the point jumps by more than 0.3 m apart from the
+  hand's own point on a level plane (the hand passing a far wall's top, from the wall's foot to the
+  ink cap at the hand, a jump of about 156 px at the home view), the ring eases from where it was
+  to the live point over 0.12 s (smoothstep; a frame advances it by at most 1/30 s). On the floor
+  the point and the hand move together, so there the ring is the point every frame.
 
 Measured on the seed room at the home view (1280x720, zoom 13.85): the ring is under the hand (0 px)
 on the floor, over the near stubs and over the near corner; on the far west wall's face it is
@@ -348,7 +365,7 @@ On a floor the hint row reads "Click Place <piece>, Drag Turn it", over a placed
 Scroll Resize, Del Remove". The hand takes a placed piece only on its body, within half its pick
 extent (`PlaceBrush.ON_PIECE_SHARE`); beside it a click places, so pieces heap against a large one
 (on an open map a piece's whole pick extent takes it). `AuthoringEditor.place_prop` refuses a point
-where rock stands, whatever calls it. A piece's height is the floor's (`base_y`); it is lit by the
+where rock stands or on a placed light's stand, whatever calls it. A piece's height is the floor's (`base_y`); it is lit by the
 pool field as any prop is. Turn (drag while placing), resize and remove work as on an open map; a
 placed piece is not moved (neither on an open map). Placed pieces have no outline through a stub
 (tokens do): a piece close behind a near stub shows only above it.
