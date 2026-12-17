@@ -106,7 +106,7 @@ func add_tile(
 	tile.set_meta("ui_silent", true)
 	tile.offset_transform_enabled = true
 	if photo_icons and tile.icon:
-		tile.add_theme_constant_override("icon_max_width", tile.icon.get_width())
+		_cap_icon(tile, tile.icon.get_width())
 		tile.expand_icon = photo_fill
 		untint(tile)
 		# Disabled, the picture fades toward the paper (the theme's PictureTile); the pick
@@ -329,7 +329,13 @@ func _fit_picture(tile: Button, tile_size: Vector2) -> void:
 	var line := font.get_height(tile.get_theme_font_size(&"font_size")) if font else 0.0
 	var aspect := float(tile.icon.get_width()) / maxf(float(tile.icon.get_height()), 1.0)
 	var box := picture_box(content, aspect, line, tile.get_theme_constant(&"h_separation"), clear)
-	tile.add_theme_constant_override("icon_max_width", int(box.x))
+	_cap_icon(tile, int(box.x))
+
+
+## The widest `tile`'s picture draws (Button's icon_max_width): its own width at add_tile, the
+## row's picture box once the row has its columns.
+static func _cap_icon(tile: Button, width: int) -> void:
+	tile.add_theme_constant_override("icon_max_width", width)
 
 
 ## The box a filling picture of `aspect` (width over height) is drawn in, in a tile whose content
