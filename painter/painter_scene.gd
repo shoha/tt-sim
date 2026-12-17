@@ -129,6 +129,9 @@ const SUN_PROPS: Array[StringName] = [
 	&"light_color", &"light_energy", &"shadow_blur", &"rotation", &"shadow_opacity"
 ]
 
+## Probe switch for the key's aim: 0 the step, 1 the swing, 2 the sun's side, 3 the moon's side.
+static var probe_aim := 0
+
 ## How long the valley air takes to follow an edit's new ground range (set_ground(), eased).
 const GROUND_EASE_S := 0.8
 ## The valley air's relief (air_relief()): the typical dry ground's depth
@@ -470,6 +473,9 @@ func _aim_key(
 	var lit := key_lit(elevation)
 	sun.light_energy = energy * (1.0 - KEY_DIP * (1.0 - lit))
 	sun.shadow_opacity = opacity * key_shadow(lit)
+	if probe_aim == 1:
+		var t := key_swing(elevation)
+		sun.shadow_opacity *= 1.0 - smoothstep(0.0, 0.1, minf(t, 1.0 - t))
 	var high := smoothstep(0.0, FoliageLight.SUN_HIGH, sin(deg_to_rad(maxf(elevation, 0.0))))
 	key_weight = clampf(energy, 0.0, 1.0) * high
 
@@ -485,6 +491,15 @@ func _aim_key(
 static func key_rotation(
 	rotation: Vector3, elevation: float, key_min: float, moon_el: float, key_max: float = 90.0
 ) -> Vector3:
+	if probe_aim != 0 and moon_el > 0.0 and elevation < key_max:
+		var t := key_swing(elevation)
+		if probe_aim == 2:
+			t = 0.0
+		elif probe_aim == 3:
+			t = 1.0
+		var sun_el := maxf(elevation, key_min)
+		var el := lerpf(sun_el, moon_el, t)
+		return Vector3(-deg_to_rad(el), fposmod(rotation.y + PI * t, TAU), rotation.z)
 	if elevation >= KEY_SWITCH and elevation > key_max:
 		return Vector3(-deg_to_rad(key_max), rotation.y, rotation.z)
 	if key_min <= 0.0 and moon_el <= 0.0:
@@ -496,6 +511,11 @@ static func key_rotation(
 	if elevation < key_min:
 		return Vector3(-deg_to_rad(key_min), rotation.y, rotation.z)
 	return rotation
+
+
+## How far the key has turned from the sun's side (0) to the moon's (1). Pure.
+static func key_swing(elevation: float) -> float:
+	return smoothstep(SUN_FADE, -BLUE_HOLD - MOON_FADE, elevation)
 
 
 ## How much of the key's light the painted ground and plants show (0 to 1) for a sun
