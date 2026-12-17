@@ -13,9 +13,6 @@ extends LevelEditPane
 ## hours; the Sunlight mode tiles with a whole sentence under them saying what the picked mode
 ## does, placed as the Sky pane places its captions (a note at the end of the caption's line
 ## would sit just under Dawn, Noon and Dusk and read as one paragraph with them).
-##
-## An enclosed map (a dungeon, crypt or cave: RenderStyle.is_enclosed_look) has no sun and no
-## clock, so on one the pane shows its heading and NO_SUN_NOTE alone (set_enclosed).
 
 signal sun_changed(settings: SunSettings)
 signal aim_toggled(active: bool)
@@ -51,8 +48,6 @@ const SHADOWS_NO_SUN := "Shadows are the sun's: turn Sunlight on to cast them"
 ## row, which is off for the same reason).
 const SHADOWS_NEED_SUN := "Shadows and aiming need sunlight"
 const AIM_TIP := "Drag the sun on the ground compass"
-## The Sun pane's one line on an enclosed map (set_enclosed), where no sun or clock reaches.
-const NO_SUN_NOTE := "No sun reaches in here. The light comes from the fires and lamps inside."
 ## Aim on map's tooltip while Sunlight is Off.
 const AIM_NO_SUN := "There is no sun to aim: turn Sunlight on first"
 const SHADOW_SOFT_SOFTNESS := 1.5
@@ -80,16 +75,10 @@ var _energy_row: PropertyRow
 var _softness_row: PropertyRow
 var _darkness_row: PropertyRow
 var _regenerate_button: Button
-## Every control after the heading (hidden on an enclosed map), the note shown in their place,
-## and whether the map is enclosed (set_enclosed).
-var _sun_controls: Array[Node] = []
-var _no_sun_note: Label
-var _enclosed: bool = false
 
 
 func _build() -> void:
 	_add_heading("Sun")
-	var first_control := get_child_count()
 
 	# The label on its own line with the hour at its end, the slider the pane's width under
 	# it, and three words at their hours under that (the label, a 200 px slider, Dawn and Dusk
@@ -177,38 +166,7 @@ func _build() -> void:
 	_regenerate_button.visible = false
 	_regenerate_button.pressed.connect(_on_regenerate_pressed)
 	body.add_child(_regenerate_button)
-	_sun_controls = get_children().slice(first_control)
-	_no_sun_note = _add_note(NO_SUN_NOTE)
-	_no_sun_note.name = "NoSunNote"
-	_sun_controls_shown()
 	_refresh_shadow_state()
-
-
-## Whether the map is an enclosed place (RenderStyle.is_enclosed_look; LevelEditPanel sets it):
-## its light is the room's own, never the sun's, so every time and sun control is hidden and
-## NO_SUN_NOTE says why.
-func set_enclosed(on: bool) -> void:
-	_enclosed = on
-	if on and _aim_button != null and _aim_button.button_pressed:
-		set_aim_pressed(false)
-		aim_toggled.emit(false)
-	_sun_controls_shown()
-
-
-## Whether the map is an enclosed place (set_enclosed).
-func is_enclosed() -> bool:
-	return _enclosed
-
-
-func _sun_controls_shown() -> void:
-	if _no_sun_note == null:
-		return
-	for control: Node in _sun_controls:
-		if control is CanvasItem:
-			(control as CanvasItem).visible = not _enclosed
-	_no_sun_note.visible = _enclosed
-	if not _enclosed:
-		_refresh_shadow_state()
 
 
 func load_state(state: LevelVisualState) -> void:
@@ -316,8 +274,8 @@ func _refresh_shadow_state() -> void:
 		var id := StringName(spec[0])
 		_shadow_field.tiles.set_tile_disabled(id, not live)
 		_shadow_field.tiles.set_tile_tooltip(id, "" if live else SHADOWS_NO_SUN)
-	_shadow_note.visible = not live and not _enclosed
-	_shadow_note_gap.visible = not live and not _enclosed
+	_shadow_note.visible = not live
+	_shadow_note_gap.visible = not live
 	_softness_row.editable = live and _sun.shadows_enabled
 	_darkness_row.editable = live and _sun.shadows_enabled
 	if not live and _aim_button.button_pressed:

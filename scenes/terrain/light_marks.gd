@@ -7,8 +7,9 @@ extends RefCounted
 ## each stands about a metre tall or more, so it is at least 24 px tall at the 1080p home zoom:
 ##   torch   a dark post with a big warm flame on top; set on a wall (a facing given), a dark plate
 ##           on the face and a bracket out of it with the flame on its end
-##   lamp    a table lantern: a dark crate, and on it a glowing glass box in a dark frame under a
-##           peaked cap with a ring handle (no post: it is not a street lamp)
+##   lamp    a table lantern: a warm wooden crate, and on it a glowing glass box in a bronze frame
+##           under a peaked cap with a ring handle, in the tones its own light gives them (no post:
+##           it is not a street lamp)
 ##   hearth  a low fire: a ring of pale stones round two crossed logs and three flame tongues
 ##   shaft   daylight has no source to stand: no mark in play, where only its patch shows; in
 ##           authoring a small pale ring at its foot, so it can be found and grabbed
@@ -26,6 +27,11 @@ const FLAME := Color(1.0, 0.80, 0.38)
 const TONGUE := Color(1.0, 0.50, 0.16)
 ## The lantern's glass.
 const GLASS := Color(1.0, 0.86, 0.52)
+## The lantern's crate and its frame, cap and handle, as its own glass lights them: warm wood and a
+## warm bronze. The lantern stands in the brightest part of its pool, where a crate in DARK (sRGB
+## 25,20,35) read as a flat plum-black cut-out; the hearth reads by its pale stones and flames.
+const CRATE := Color(0.58, 0.36, 0.20)
+const FRAME := Color(0.36, 0.21, 0.12)
 ## The daylight glyph's pale ring.
 const SKY := Color(0.82, 0.90, 1.0)
 ## How far a wall torch's bracket reaches out of the wall's face (m).
@@ -98,22 +104,22 @@ static func _wall_torch(mark: Node3D, height: float, facing: Vector2) -> void:
 
 ## A table lantern on a crate (see the header).
 static func _lantern(mark: Node3D) -> void:
-	_add(mark, _box(Vector3(0.5, CRATE_M, 0.5)), _flat(DARK), Vector3(0, CRATE_M * 0.5, 0))
-	_add(mark, _box(Vector3(0.3, 0.05, 0.3)), _flat(DARK), Vector3(0, CRATE_M + 0.025, 0))
+	_add(mark, _box(Vector3(0.5, CRATE_M, 0.5)), _flat(CRATE), Vector3(0, CRATE_M * 0.5, 0))
+	_add(mark, _box(Vector3(0.3, 0.05, 0.3)), _flat(FRAME), Vector3(0, CRATE_M + 0.025, 0))
 	_add(mark, _box(Vector3(0.24, 0.32, 0.24)), _flat(GLASS), Vector3(0, GLASS_Y, 0))
 	for c: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 		var bar := _box(Vector3(0.04, 0.34, 0.04))
-		_add(mark, bar, _flat(DARK), Vector3(c.x * 0.12, GLASS_Y, c.y * 0.12))
+		_add(mark, bar, _flat(FRAME), Vector3(c.x * 0.12, GLASS_Y, c.y * 0.12))
 	var cap := CylinderMesh.new()
 	cap.top_radius = 0.02
 	cap.bottom_radius = 0.2
 	cap.height = 0.14
 	cap.radial_segments = 4
-	_add(mark, cap, _flat(DARK), Vector3(0, GLASS_Y + 0.23, 0))
+	_add(mark, cap, _flat(FRAME), Vector3(0, GLASS_Y + 0.23, 0))
 	var handle := TorusMesh.new()
 	handle.inner_radius = 0.06
 	handle.outer_radius = 0.1
-	var h := _add(mark, handle, _flat(DARK), Vector3(0, GLASS_Y + 0.36, 0))
+	var h := _add(mark, handle, _flat(FRAME), Vector3(0, GLASS_Y + 0.36, 0))
 	h.rotation.x = PI * 0.5
 
 

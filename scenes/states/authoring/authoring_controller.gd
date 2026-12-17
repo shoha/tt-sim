@@ -55,7 +55,14 @@ const REOPEN_WAIT_MS := 20000
 ## Whether a new enclosed map opens with one seed room carved and lit at its middle
 ## (start_enclosed), and the room's size in meters. Off, it opens as plain rock.
 const SEED_ROOM := true
-const SEED_ROOM_SIZE_M := Vector2(6.0, 5.0)
+const SEED_ROOM_SIZE_M := Vector2(8.0, 7.0)
+## Where the seed room's lamp stands (map XZ): in the room's far quarter from the home view. The
+## home camera looks down at 21.6 degrees from the +X +Z side, so the 3 m rock and walls in front
+## hide the floor for 7.6 m behind them (3 / tan 21.6): a lamp at the middle of a 6 x 5 m room was
+## hidden (a ray to it met the rock's top at y 3) and the table view saw only the pool's weak far
+## rim (strength 0.67 and less against 0.97 at the lamp). In an 8 x 7 m room the floor shows only
+## where x < -1.4 and z < -1.9.
+const SEED_LAMP_XZ := Vector2(-2.0, -2.0)
 
 var level: LevelData = null
 var document: MapDocument = null
@@ -237,9 +244,9 @@ func _fill_enclosed() -> void:
 ## Fills `editor`'s map with rock (RoomEditor.start_floor, the floor at the ground under the map's
 ## middle) and, while SEED_ROOM is on, carves one room of SEED_ROOM_SIZE_M at the map's middle on
 ## the place's own floor (the document's base surface) with the Rooms tool's default walls, and
-## stands one lamp in it (LightEditor.add_light): the first frame shows lit walls and a warm pool
-## on the ink board, not a blank dark block, and the room is one Delete away. False when the rock
-## could not be filled.
+## stands one lamp in it at SEED_LAMP_XZ (LightEditor.add_light): the first frame shows lit walls
+## and a warm pool on the ink board, not a blank dark block, and the room is one Delete away. False
+## when the rock could not be filled.
 static func start_enclosed(editor: AuthoringEditor) -> bool:
 	if not editor.rooms.start_floor(RoomsTool.floor_base(editor)):
 		return false
@@ -251,7 +258,7 @@ static func start_enclosed(editor: AuthoringEditor) -> bool:
 	if editor.rooms.add_room(RoomPlan.rect_room(0, rect, surface, wall)) < 0:
 		push_warning("AuthoringController: the seed room was refused: %s" % editor.rooms.last_problem)
 		return true
-	editor.lights.add_light("lamp", Vector2.ZERO)
+	editor.lights.add_light("lamp", SEED_LAMP_XZ)
 	return true
 
 

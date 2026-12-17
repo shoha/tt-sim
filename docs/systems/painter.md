@@ -471,9 +471,8 @@ stone room's dim indigo palette) for tests and captures, mapped from no preset.
 `enclosed_provisional`, the one name the real Interior and Underground moods replace) when the
 picked biome is tagged `enclosed` (`AuthoringController._open_request`, `NewMap.is_enclosed_spec`).
 `RenderStyle.resolve` keeps Painted in that mood whatever the preset and the Settings choice; an open
-map's look is untouched. The Sun pane hides its clock, mode and shadows and says "No sun reaches in
-here. The light comes from the fires and lamps inside." (`SunPane.set_enclosed`), and play hides the
-time pebble (`PlayHud.set_time_shown`).
+map's look is untouched. Play hides the time pebble (`PlayHud.set_time_shown`), the one control
+that opens the Sun pane, so an enclosed map offers no clock and no sun.
 
 **The void.** Under an enclosed mood there is no sky, no far ground and no backdrop, in the table
 view and at the eye: `PainterScene._apply_env` sets `void_on` on `painter_sky.gdshader`, whose

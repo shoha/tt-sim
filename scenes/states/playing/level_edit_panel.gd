@@ -122,9 +122,6 @@ var _state: LevelVisualState = null
 ## initialize's map options for the Sky pane, kept for a Sky pane made later.
 var _has_map_defaults: bool = false
 var _has_map_sky: bool = false
-## Whether the level is an enclosed place (RenderStyle.is_enclosed_look): the Sun pane then has no
-## time or sun to offer. Kept for a Sun pane made later.
-var _enclosed: bool = false
 ## Whether every PropertyRow shows its numeric chip. Persisted per user.
 var _values_visible: bool = false
 ## True once a live edit has been made and neither saved nor canceled.
@@ -280,8 +277,6 @@ func _on_pane_built(id: StringName, pane: Control) -> void:
 		return
 	if pane is SkyPane:
 		(pane as SkyPane).set_map_options(_has_map_defaults, _has_map_sky)
-	if pane is SunPane:
-		(pane as SunPane).set_enclosed(_enclosed)
 	(pane as LevelEditPane).load_state(_state)
 
 
@@ -361,14 +356,7 @@ func _on_pane_requested(id: StringName) -> void:
 	# The first pane shown comes in with the drawer, not crossfaded over it.
 	_stack.show_pane(id, _stack.current != &"")
 	_shown_pane = id
-	_update_values_toggle()
 	_update_foot()
-
-
-## Show values stands under every section that has a number to show: not under the Sun pane of an
-## enclosed map, which holds one line and no rows.
-func _update_values_toggle() -> void:
-	values_toggle.visible = not (_enclosed and _shown_pane == &"sun")
 
 
 ## The foot shows while the look has a change standing and the pane on show is a look pane
@@ -584,14 +572,10 @@ func initialize(
 	_state = state
 	_has_map_defaults = not map_defaults.is_empty()
 	_has_map_sky = has_map_sky
-	_enclosed = RenderStyle.is_enclosed_look(level_data.look)
-	_update_values_toggle()
 	_env_model.load_from(state.environment_preset, state.environment_overrides, map_defaults)
 	# Panes not made yet load the state when they are (_on_pane_built).
 	if _stack.is_built(&"sky"):
 		sky_pane.set_map_options(_has_map_defaults, _has_map_sky)
-	if _stack.is_built(&"sun"):
-		sun_pane.set_enclosed(_enclosed)
 	for pane in _panes():
 		pane.load_state(state)
 	# The gizmo does not survive a level change, so the toggle must not either.

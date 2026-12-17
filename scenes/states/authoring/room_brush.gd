@@ -19,7 +19,7 @@ extends BrushMode
 ## refuses: the gesture clamps there (RoomGesture) and the board's edge lights as the hand nears it.
 ##
 ## Guidance at the hand. What a press will do is in the bottom hint row as short chips
-## (key_chips(): "Drag Room" over rock, "Drag Resize" and "Click Doorway" over a wall, "Drag
+## (key_chips(): "Drag Carve" over rock, "Drag Resize" and "Click Doorway" over a wall, "Drag
 ## Corridor" over floor, "Drag Move" over a grip, "Esc Cancel" mid-drag), and the cursor itself
 ## says it: a small dot over rock; over a wall a ribbon along it with a door-width notch where a
 ## click would open; over floor a ring at the corridor's width; over a room's grip the grip disc
@@ -113,9 +113,10 @@ static func map_xz(editor: AuthoringEditor, world: Vector3) -> Vector2:
 
 
 ## The hint row's chips for what a press does now, each {"key", "action"} (see the header); none
-## on a map without a floor (the pane's one button says what to do).
+## on a map without a floor (the pane's one button says what to do). Before the pointer has
+## hovered anything they are the chips over rock, so a fresh map's row says what a drag does.
 func key_chips() -> Array:
-	return _chips
+	return _chips if not _chips.is_empty() else _chips_now()
 
 
 ## The chips for the state now (key_chips caches them).
@@ -134,7 +135,7 @@ func _chips_now() -> Array:
 		RoomGesture.ROOM, RoomGesture.CORRIDOR:
 			out = [{"key": "Drag", "action": "Corridor"}, {"key": "Click", "action": "Pick"}]
 		_:
-			out = [{"key": "Drag", "action": "Room"}]
+			out = [{"key": "Drag", "action": "Carve"}]
 	if selected >= 0:
 		out.append({"key": "Del", "action": "Delete"})
 	return out
@@ -211,7 +212,7 @@ func begin_at(editor: AuthoringEditor, xz: Vector2) -> bool:
 	if plan == null:
 		_refuse(NO_FLOOR)
 		return false
-	gesture = RoomGesture.begin(plan, xz, style)
+	gesture = RoomGesture.begin(plan, xz, style, editor.document.base_surface)
 	dragging = false
 	_last_step = Vector2.INF
 	_pending = Vector2.INF
@@ -440,6 +441,10 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 			_dot_at(canvas, camera.unproject_position(brush.hit), TINT)
 		return
 	var top := plan.base_y + plan.ceiling_m + 0.05
+	# Every stroke and grip lies on the walls' tops' plane, which reads as the plan only from
+	# above: from a camera under it (the street view inside a room) the lines cross the frame.
+	if camera.global_position.y < editor.to_world(Vector3(0.0, top, 0.0)).y:
+		return
 	var at := func(p: Vector2) -> Vector2:
 		return camera.unproject_position(editor.to_world(Vector3(p.x, top, p.y)))
 	if gesture == null:
@@ -529,7 +534,7 @@ static func _meters(v: float) -> String:
 func _draw_edge(canvas: Control, at: Callable, plan: RoomPlan) -> void:
 	if not _pointer.is_finite():
 		return
-	var area := RoomGesture.inner(plan.board)
+	var area := RoomGesture.inner(plan.board, style)
 	var d := minf(
 		minf(_pointer.x - area.position.x, area.end.x - _pointer.x),
 		minf(_pointer.y - area.position.y, area.end.y - _pointer.y)

@@ -5,9 +5,8 @@ extends GutTest
 ## pools, and keeps it across the level codec and a host's snapshot; an open map resolves as
 ## before. New map offers the crypt and the dungeon (the cave held back) as Start-from picture
 ## tiles and makes a flat, dry, bare map that takes the rock fill, one seed room and one lamp as
-## its start (Undo has nothing to take back). The Sun pane hides its
-## time and sun controls on such a map, the play HUD its time pebble, and the painted sky and skirt
-## draw the void.
+## its start (Undo has nothing to take back). The play HUD hides its time pebble on such a map
+## (so the Sun pane cannot be opened there), and the painted sky and skirt draw the void.
 
 var _rigs: Array[TerraRig] = []
 
@@ -174,26 +173,6 @@ func test_the_welcome_card_says_carve_on_an_enclosed_map() -> void:
 	card.show_for(false)
 	assert_eq(body.text, AuthoringWelcome.BODY, "an open map's line")
 	UiPreferences.save_authoring_welcome_done(was)
-
-
-func test_the_sun_pane_hides_time_and_sun_on_an_enclosed_map() -> void:
-	var pane := SunPane.new()
-	add_child_autofree(pane)
-	pane.load_state(LevelVisualState.new())
-	pane.set_enclosed(true)
-	assert_true(pane.is_enclosed())
-	var note := pane.find_child("NoSunNote", true, false) as Label
-	assert_not_null(note)
-	assert_true(note.visible)
-	assert_eq(note.text, SunPane.NO_SUN_NOTE)
-	assert_false(pane._time_row.visible, "no clock")
-	assert_false(pane._mode_field.visible, "no sunlight mode")
-	assert_false(pane._shadow_field.visible, "no shadows")
-	pane.load_state(LevelVisualState.new())
-	assert_false(pane._shadow_note.visible, "a reload keeps the sun's notes hidden")
-	pane.set_enclosed(false)
-	assert_true(pane._time_row.visible)
-	assert_false(note.visible)
 
 
 func test_the_play_hud_hides_its_time_pebble() -> void:

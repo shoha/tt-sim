@@ -2245,7 +2245,7 @@ void light() {
 			vec3 own = f_lit / f_edge.y;
 			vec3 shade_hue = lp_unit(lp_lin(light_pool_shade.rgb)) * lum(own);
 			own = mix(own, shade_hue, ROOM_FLOOR_OWN_SHADE * room_floor);
-			col = lp_room(lp, own) * f_edge.y;
+			col = lp_room_to(lp, own, 1.0, mix(LP_VALUE_RANGE.y, LP_FLOOR_VALUE_MAX, room_floor)) * f_edge.y;
 			float rs = 1.0 - lp_bands(lp.a).x;
 			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
 			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);

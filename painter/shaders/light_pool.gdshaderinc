@@ -90,6 +90,12 @@ const float LP_VALUE = 0.8;
 // The least value the lit step takes: on a dark ground by the east torch it read a greyed tan
 // (#8d624c) where the hearth's floor reads a clean orange.
 const float LP_LIT_MIN = 0.8;
+// The value scale's ceiling on an enclosed room's floor (shade and middle steps only). At
+// LP_VALUE_RANGE.y (1.45) a pale floor and a dark one drew alike: the crypt's slabs (lit luminance
+// about 0.66, 5.3 times LP_REF_V) and the dungeon's ashlar (about 0.16, 1.28 times) came to values
+// 1.36 and 1.22 of the palette. At 3.0 they are 2.6 and 1.22, so a crypt's floor reads pale in its
+// room's dark and a dungeon's stays deep.
+const float LP_FLOOR_VALUE_MAX = 3.0;
 // How far in front of itself a side face reads the field (meters), the step it takes to find the
 // field's gradient (meters), and the strength scale of a side face facing away from and toward
 // its source (away keeps 0.4: at 0.1 a boulder's face turned from the torch fell to the shade step
@@ -397,9 +403,15 @@ vec3 lp_core_of(vec3 t) {
 	return mix(flame, mix(lit, vec3(1.0), LP_DAY_CORE), lp_cool(t));
 }
 
-// How the surface's own lit tone `own` (linear) scales the palette: its value against LP_REF_V.
+// How the surface's own lit tone `own` (linear) scales the palette: its value against LP_REF_V,
+// at most `top`.
+float lp_value_to(vec3 own, float top) {
+	return mix(1.0, clamp(lp_luma(own) / LP_REF_V, LP_VALUE_RANGE.x, top), LP_VALUE);
+}
+
+// lp_value_to at the value scale's usual ceiling.
 float lp_value(vec3 own) {
-	return mix(1.0, clamp(lp_luma(own) / LP_REF_V, LP_VALUE_RANGE.x, LP_VALUE_RANGE.y), LP_VALUE);
+	return lp_value_to(own, LP_VALUE_RANGE.y);
 }
 
 // A palette step `p` (linear) with the share light_pool_shade.a of the surface `own`'s hue at its
@@ -410,19 +422,27 @@ vec3 lp_own_hue(vec3 p, vec3 own) {
 
 // The room's paint at pool `lp` (lp_read's) on a surface whose own lit tone is `own` (linear):
 // the palette's step at the pool's strength times the surface's value (the core nearer full
-// value: LP_CORE_GLOW), its steps' edges `widen` times the floor's. Linear.
-vec3 lp_room_w(vec4 lp, vec3 own, float widen) {
+// value: LP_CORE_GLOW), its steps' edges `widen` times the floor's, the shade and middle steps'
+// value scale reaching `top` (LP_VALUE_RANGE.y, or an enclosed floor's LP_FLOOR_VALUE_MAX); the
+// lit step and the core keep the usual ceiling, so a pale floor's pool never washes out. Linear.
+vec3 lp_room_to(vec4 lp, vec3 own, float widen, float top) {
 	vec3 b = lp_bands_w(lp.a, widen);
 	vec3 t = lp.rgb;
-	float v = lp_value(own);
+	float v = lp_value_to(own, top);
 	vec3 shd = lp_own_hue(lp_lin(light_pool_shade.rgb), own);
 	vec3 mid = lp_own_hue(lp_lin(lp_mid_of(t)), own);
 	vec3 c = mix(shd, mid, b.x) * v;
+	v = min(v, lp_value(own));
 	c = mix(c, lp_lin(lp_lit_of(t)) * max(v, LP_LIT_MIN), b.y);
 	// The core's value never passes the palette's own (above it the gold washes to cream), and
 	// daylight's core does not glow.
 	float glow = mix(min(v, 1.0), 1.0, LP_CORE_GLOW * (1.0 - lp_cool(t)));
 	return mix(c, lp_lin(lp_core_of(t)) * glow, b.z);
+}
+
+// The room's paint (lp_room_to) at the usual value ceiling.
+vec3 lp_room_w(vec4 lp, vec3 own, float widen) {
+	return lp_room_to(lp, own, widen, LP_VALUE_RANGE.y);
 }
 
 // The room's paint (lp_room_w) at the floor's edges.
