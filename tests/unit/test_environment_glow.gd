@@ -51,6 +51,24 @@ func test_every_preset_gets_the_one_tuning_at_its_own_glow() -> void:
 		assert_almost_eq(env.glow_bloom * env.glow_intensity, wash, 0.0001, preset_name + " wash")
 
 
+## Hell and ethereal keep their own Classic glow (BEFORE_C5D) for a player on Classic; under Painted
+## they draw in the Otherworld realms, and the scene host turns the preset's glow off while it holds
+## the environment and gives it back on release.
+func test_the_realms_glow_is_the_painted_look_s_and_classic_keeps_its_own() -> void:
+	for preset_name: String in ["hell", "ethereal"]:
+		var drawn := RenderStyle.resolve({}, preset_name, RenderStyle.CHOICE_PAINTED)
+		assert_eq(drawn["style"], RenderStyle.PAINTED, preset_name + " paints")
+		var env := EnvironmentPresets.create_environment(preset_name)
+		assert_true(env.glow_enabled, preset_name + " glows on Classic")
+		var scene := PainterScene.new()
+		var sun := DirectionalLight3D.new()
+		assert_true(scene.take(env, sun, drawn["sheet"], drawn["mood"], 30.0), preset_name)
+		assert_false(env.glow_enabled, preset_name + ": the painted look owns the glow")
+		scene.release()
+		assert_true(env.glow_enabled, preset_name + ": release gives the preset's glow back")
+		sun.free()
+
+
 func test_only_outdoor_sunset_carries_its_own_threshold() -> void:
 	for preset_name: String in EnvironmentPresets.PRESETS:
 		var preset: Dictionary = EnvironmentPresets.PRESETS[preset_name]

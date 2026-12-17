@@ -19,10 +19,11 @@
 - Classic, the base renderer the painter swaps its shaders over: every host's `release()` puts
   Classic's materials and light back. `RenderStyle.resolve` selects it when the Settings choice is
   Classic, when Map's choice meets a level whose `look` is Classic or unset, and always on the
-  seven presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`,
-  `cave`, `tavern`, `hell`, `ethereal`). Classic stays until the owner declares the Painted look at
+  five presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`,
+  `cave`, `tavern`). Classic stays until the owner declares the Painted look at
   parity. The utility presets paint: `none` (the map's own lighting, which the painter cannot keep)
-  as `summer`, `bright_editor` as `editing`.
+  as `summer`, `bright_editor` as `editing`; `hell` and `ethereal` paint as the Otherworld
+  family's two realms, `otherworld.ember` and `otherworld.fey` ("Families and tints" under Model).
 
 **Switches that stay** (the measurement and A/B flags are under "Switches" below)
 
@@ -34,7 +35,11 @@
 | `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
 | `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
 | `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
-| `held`, `cast-shadow` (sheet numbers, per mood) | 0, 1 (a clocked open sky that casts the level's shadows) | the mood's `:world` block in the sheet | `held: 1` keeps the open sky but holds the light still: one `high` keyframe at every hour and the key fixed at `key-el`/`key-az` (`PainterSheet.is_still`). `cast-shadow` scales the level's shadow opacity (0: no cast shadows). Only `editing` sets them: `held: 1`, `cast-shadow: 0`, the `bright_editor` preset's editing light |
+| `held`, `cast-shadow` (sheet numbers, per mood) | 0, 1 (a clocked open sky that casts the level's shadows) | the mood's `:world` block in the sheet | `held: 1` keeps the open sky but holds the light still: one `high` keyframe at every hour and the key fixed at `key-el`/`key-az` (`PainterSheet.is_still`). `cast-shadow` scales the level's shadow opacity (0: no cast shadows). `editing` sets `held: 1`, `cast-shadow: 0` (the `bright_editor` preset's editing light); the Otherworld family sets `held: 1` for both realms (Ember's key 16 degrees up, Fey's 58 with `cast-shadow: 0.45`) |
+| `fog-density` (a sheet number, per mood) | -1 (the level's fog density stands) | the mood's `:world` block or a tint | 0 or more: `PainterScene` writes the Environment's `fog_density` while it holds it (restored on release). Only the Otherworld family sets it (0.003; Ember 0.0012, Fey 0.0015): the hell and ethereal presets' Classic fog (0.02, 0.01) buried the painted board under one flat sheet of haze |
+| `fog-sky` (a sheet number, per mood) | -1 (the level's fog_sky_affect stands) | the mood's `:world` block or a tint | 0 to 1: `PainterScene` writes the Environment's `fog_sky_affect` (restored on release). A fully fogged sky at the eye is one flat field of the haze color; the Otherworld family sets 0.12 so a realm's sky keeps its horizon-to-zenith gradient |
+| `mote` (a sheet role), `mote-size` (a sheet number) | `#ffd699` (the shader's own gold), 1 | the sheet's `:world`, a mood or a tint | `PainterLife` sets the motes' `tint` from the role (the key light's color multiplies it) and scales the shader's `small` and `large` discs (0.11 and 0.28 m) by `mote-size`. Ember's sparks are a hot gold under a vermilion key; Fey shows few large glows (`mote-amount` 0.4, `mote-size` 3.2) |
+| `bush-turn` (a sheet number) | 0 | the sheet's `:world`, a mood or a tint | Turns a bush's leaf hue from the sheet's `leaf` (degrees; `PainterTreeTones._bush_lch`), so a mood whose crowns are a flower color can part its bushes from them. Fey sets 45 (rose bushes under lilac crowns) |
 | `LightPoolField` `light_pool_on` | 0 (no source, Classic, or an open-sky mood) | `LightPoolField._publish` (sources set, `PaintedLook.pools_read` at take/release) | 1, only under an enclosed mood: the painted shaders and TokenToon read the pool field and the fire's clusters are pools. Under every open-sky mood the pools are never read and nothing is rastered; fires and lanterns light by their omni lights and glow as in Classic |
 | `pool-token-contact`, `pool-token-cast` (sheet numbers) | 0.85, 0 (core sheet: contact only) | `PainterOcclusion._apply` (`tok_pool`) | A token's contact and cast shadow under the pools (`PoolTokenShadows`); 0 turns one off. Switches for the owner's comparison (no token shadows, contact only, contact and cast): the card that records the choice deletes the losing side |
 
@@ -240,6 +245,26 @@ worker thread once their data is loaded.
   midday roles under a key 70 degrees up, `cast-shadow: 0`, a shallow shade (`shade-depth` 0.88,
   `ground-shade-depth` 0.9, pulls 0.3), a near-white warm ambient at 0.7, no air, motes or mist and
   a pale sky; it is offered in the Sky pane's preset list (group "Other").
+- **Families and tints.** A mood may be a family of tinted members:
+  `@mood otherworld { :world {...} @key high 40 {...} @tint ember { :world {...} @key high {...} } }`.
+  The family states what its members share; each `@tint` is one member mood, named
+  `<family>.<tint>` (`PainterSheet.TINT_MARK`), whose `:world` declarations override the family's
+  `:world` and every family keyframe, and whose `@key <name> { ... }` (no elevation) overrides that
+  keyframe alone. A family with tints is no mood itself; its members are listed in
+  `PainterSheet.MOODS` and every reader (RenderStyle, the scene host, every painter) takes the
+  member id as it takes any mood's, so the tint travels wherever the mood does. The lint reads each
+  member as a whole mood and also reports an unknown tint, a tint key the family lacks and a tint
+  declaration that names no role, number or `--` token. The family Otherworld holds the two open-sky
+  realms, both held: **Ember** (`hell`): a vermilion key 16 degrees up (azimuth 245) over a violet
+  shade (shade hue 302, depth 0.52; the ground's shade keeps a quarter of its own orange under a
+  double pull, so cast shadows are violet pools), vermilion clay roofs and every roof role inside
+  the realm's palette, crimson crowns with a vermilion lit mass, an orange ground broken by broad
+  ash-gold and violet swathes, an ash-gold haze, a violet-black zenith over a red horizon, a river
+  of molten gold (a yellow-white deep band in a hot orange rim), gold sparks (`mote-amount` 1).
+  **Fey** (`ethereal`): a pale rose-gold key 58 degrees up, a shallow lavender shade (depth 0.84),
+  mint ground and grass, lilac crowns over rose bushes, pastel roofs, a peach path, a lavender sky
+  over a rose-gold horizon, a mint-to-lilac river under a light mist, few large pale glows. The layer
+  is general: any family, open-sky, held or enclosed, may hold tints.
 - **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
   tone are measured from the asset's own material. A new mood or sun elevation re-tones the same
