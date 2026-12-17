@@ -98,6 +98,11 @@ const PLACE_TILE_SIZE := Vector2(64, 56)
 const PLACE_COLUMNS := 3
 ## Species size classes the Place picker offers; ground cover is only ever painted.
 const PLACE_SIZE_CLASSES := ["large", "medium", "small"]
+## The Place pane's caption over the groups it does not lead, on an open map and an enclosed one.
+const OTHER_BIOMES := "Other biomes"
+const OTHER_PLACES := "Other places"
+## The Place pane's note on an enclosed map (offer_place): one line, what a click does.
+const PLACE_ENCLOSED_NOTE := "Click a room's floor to place a piece."
 ## Tile icon per palette species kind; anything else gets PLACE_DEFAULT_ICON.
 const PLACE_ICONS := {"tree": "tree", "palm": "tree", "cactus": "tree", "grass": "leaf"}
 const PLACE_DEFAULT_ICON := "grain"
@@ -153,6 +158,8 @@ var biome_field: TileField
 var sculpt_field: TileField
 ## Place tiles, one TileRow per biome group; ids are "<biome id>|<species key>".
 var place_rows: Dictionary = {}
+## The Place pane's note over its groups, shown on an enclosed map (offer_place).
+var place_note: Label
 ## Paint tiles: role -> TileField (built by ensure_paint_tiles()).
 var paint_fields: Dictionary = {}
 ## The Paint pane's swatch window, which holds paint_fields (AuthoringPanes.paint).
@@ -570,7 +577,20 @@ func _on_place_tile(id: StringName, source: TileRow) -> void:
 			row.select(&"")
 	var parts := String(id).split("|")
 	if parts.size() == 2:
+		reveal_place(parts[0])
 		place_selected.emit(parts[0], parts[1])
+
+
+## Opens Place group `biome_id`, and the "Other places" (or "Other biomes") foldout that holds it,
+## so the picked tile in it is on show.
+func reveal_place(biome_id: String) -> void:
+	var chosen: Foldout = _place_foldouts.get(biome_id)
+	if chosen == null:
+		return
+	chosen.expanded = true
+	var others := _place_others as Foldout
+	if others != null and others.is_ancestor_of(chosen):
+		others.expanded = true
 
 
 ## A brush pane's Size row, in the main flow under the header (the picker and the size are the
@@ -787,6 +807,46 @@ func select_biome(biome_id: String) -> void:
 		return
 	chosen.expanded = true
 	AuthoringPanes.lead_place(_place_others, chosen)
+
+
+## Fits the Place pane to the open map and returns the species key it picked ("" for none). On an
+## enclosed map (`enclosed`) only the groups of enclosed places (biomes tagged
+## PaletteLibrary.ENCLOSED_TAG) show, since a tree or a bush has no place on a room's floor:
+## `lead_id`'s group leads, open, with its first piece picked so the first click on a floor sets
+## one; the other enclosed places are under "Other places"; the note says what a click does. On an
+## open map every group shows under
+## "Other biomes" and nothing is picked.
+func offer_place(lead_id: String, enclosed: bool) -> String:
+	var others := _place_others as Foldout
+	var tagged := {}
+	for entry in PaletteLibrary.biomes(palette_root):
+		if PaletteLibrary.ENCLOSED_TAG in (entry.get("tags", []) as Array):
+			tagged[String(entry["id"])] = String(entry.get("name", entry["id"]))
+	var any_other := false
+	for biome_id: String in _place_foldouts:
+		var shown := not enclosed or tagged.has(biome_id)
+		(_place_foldouts[biome_id] as Foldout).visible = shown
+		if shown and others != null and others.is_ancestor_of(_place_foldouts[biome_id]):
+			any_other = true
+	if others != null:
+		others.title = OTHER_PLACES if enclosed else OTHER_BIOMES
+		others.visible = any_other
+	var key := ""
+	if enclosed and _place_foldouts.has(lead_id):
+		var chosen: Foldout = _place_foldouts[lead_id]
+		chosen.expanded = true
+		AuthoringPanes.lead_place(_place_others, chosen)
+		var species := place_species(lead_id, palette_root)
+		if not species.is_empty():
+			key = String(species[0].get("key", ""))
+	if enclosed:
+		for biome_id: String in place_rows:
+			var picked := StringName(lead_id + "|" + key) if biome_id == lead_id and key != "" else &""
+			(place_rows[biome_id] as TileRow).select(picked)
+	if place_note != null:
+		place_note.visible = enclosed
+		place_note.text = PLACE_ENCLOSED_NOTE
+	return key
 
 
 ## Tints the rail item of the active brush tool (&"" for none).

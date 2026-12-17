@@ -194,6 +194,12 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	# title row names the tool, so the header stays hidden.
 	var pane := _column("PlacePane", "PlaceHeader", tool)
 	(pane.get_child(0) as Control).visible = false
+	# On an enclosed map a note over the groups says what a click does there and what the library
+	# holds for it (AuthoringPanel.offer_place); an open map hides it.
+	var note := AuthoringChrome.help_label("PlaceNote", "")
+	note.visible = false
+	pane.add_child(note)
+	panel.place_note = note
 	var more := AuthoringChrome.more_foldout(
 		"PlaceHintMore",
 		"Over a placed one, Shift + scroll resizes it and right-click or Delete removes it."
@@ -242,7 +248,7 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	# the sliders and More stand on screen at 720 (eight rows push More off).
 	var others := Foldout.new()
 	others.name = "PlaceOthers"
-	others.title = "Other biomes"
+	others.title = AuthoringPanel.OTHER_BIOMES
 	panel._place_others = others
 	for i in foldouts.size():
 		if i == 1:

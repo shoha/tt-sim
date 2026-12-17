@@ -279,6 +279,48 @@ when the floor or its rock appears or goes; `RoomEditor.regrow_area`). The rows 
 hidden: the document saves none on rock, a room drawn later grows its own, and a room deleted takes
 its plants with it.
 
+**Place on an enclosed map** (`PlaceBrush`, `PlaceTool.lead_biome`, `AuthoringPanel.offer_place`).
+The Place pane shows only the enclosed places' groups (biomes tagged `enclosed`: dungeon, crypt,
+cave); the map's own place (the one whose floor is the map's base surface) leads, open, with its
+first piece picked, so the first click on a floor sets one; the others sit under "Other places". A
+one-line note over them says what a click does ("Click a room's floor to place a piece."; the core
+library's dungeon offers rock, stones and stone; the crypt stone and stones; the cave
+boulder, rock, stones, stone, branches and log). Picking a tile opens its group, and "Other places"
+when the group sits under it, so the picked tile is always on show.
+
+The pointer's point is the hand's aim through the near wall (`LightFloor.aim`, the owner's rule
+for the Light tool, which Place shares: the point stays under the hand and shows through as an
+outline). It reads the board as drawn cut away:
+
+- Over a floor, a near stub or the ink cap, the stub and the cap are glass: the point is the floor
+  straight under the hand (the ray carried on to the floor's height). Where that floor is hidden
+  behind the stub, the ring (and the footprint ring of a piece being set or hovered there) draws as
+  a dashed outline over it (`LightFloor.is_seen_over_cut`). The point never jumps through the room
+  to its far side or into another room.
+- Over a whole far wall's face (the sides `RoomCutaway` stands whole for the ray's view, asked
+  again when the view moves), the point is the floor at that wall's foot in the hand's column, so
+  the ring holds still while the hand climbs the wall.
+- A point that lands in rock comes in to the nearest floor within 1 m (`LightFloor.AIM_REACH_M`);
+  every point holds 0.45 m in from a wall (`LightFloor.clear_of_walls`), so a piece never stands in
+  a wall. Farther out the cursor is the suite's refusal look, the ring in chalk (`CHALK_SOFT`) at
+  the hand on the ink cap; a press places nothing, and the hint row's Click and Drag chips stay in
+  place, faded off (`InputHints.OFF_ALPHA`), so the row keeps its width. The dashed ring behind a
+  stub keeps the glow and ink underlay whole; only its line is dashed.
+
+Measured on the seed room at the home view (1280x720, zoom 13.85): the ring is under the hand (0 px)
+on the floor, over the near stubs and over the near corner; on the far west wall's face it is
+43 px below the hand 0.7 m up and 104 px 2 m up, and 85 px at the far corner 1.5 m up (the wall's
+own height on screen: the nearest floor the eye can see is its foot).
+
+On a floor the hint row reads "Click Place <piece>, Drag Turn it", over a placed piece "Shift +
+Scroll Resize, Del Remove". The hand takes a placed piece only on its body, within half its pick
+extent (`PlaceBrush.ON_PIECE_SHARE`); beside it a click places, so pieces heap against a large one
+(on an open map a piece's whole pick extent takes it). `AuthoringEditor.place_prop` refuses a point
+where rock stands, whatever calls it. A piece's height is the floor's (`base_y`); it is lit by the
+pool field as any prop is. Turn (drag while placing), resize and remove work as on an open map; a
+placed piece is not moved (neither on an open map). Placed pieces have no outline through a stub
+(tokens do): a piece close behind a near stub shows only above it.
+
 **The held drag** (`RoomEditor.begin_held`, `hold`, `release_held`, `cancel_held`). Each pointer step
 whose snapped point moved puts the gesture's plan in the document and the room cut's splice into the
 terrain session, inside one open terrain gesture and outside the history, so the walls, the ink's
@@ -315,7 +357,7 @@ play ask the same field. An open map offers everything.
 | Water (River, Pond, Crossing), Fire | hidden | no rail item; H and F do nothing; not in the keys line or F1 |
 | Build: Buildings, Villages | hidden | Build shows Walls and Rooms; U steps between those two |
 | Biome, Sculpt | greyed | a soft hollow disc in its place, no key chip; hover, click or B / T shows its one-line reason (an info toast for click and key); F1 lists the name with the reason, its key chip hollow (`KeyChipOff`) |
-| Place, Paint, Build (Walls, Rooms), Light | offered | as on an open map; Build's rail tip and F1 row say "Walls and rooms." (`MapOffer.ENCLOSED_SUMMARIES`) |
+| Place, Paint, Build (Walls, Rooms), Light | offered | as on an open map; Build's rail tip and F1 row say "Walls and rooms.", Place's "Set stones and rubble on a room's floor." (`MapOffer.ENCLOSED_SUMMARIES`) |
 | Play: Sky, Weather, the time pebble | hidden | the top-right row has Color, Water, Film and World |
 | Saved weather | calm | `GameMap.apply_weather_overrides` draws no rain, snow, fog or wind on an enclosed look, whatever the level saved |
 
