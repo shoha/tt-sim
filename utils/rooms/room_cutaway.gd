@@ -15,9 +15,9 @@ extends RefCounted
 ## every side stands whole. The floor is read from a raster of the floor's outlines
 ## (RoomPlan.derive()'s "holes") at MASK_M, made once per plan.
 ##
-## Consecutive sides in one state are drawn as one piece (pieces()), so a room's far corner is one
-## mesh with its corner whole; a piece carries the openings whose middle falls in it, moved to its
-## own measure.
+## RoomView draws the answer per fragment from one whole and one stub mesh per run (the wall
+## shaders' side lookup), so a cut side never splits its run's mesh; the part of a cut side above
+## the stub draws as a ghost.
 
 ## The raster's cell (meters).
 const MASK_M := 0.25
@@ -128,63 +128,3 @@ func _hides_floor(a: Vector2, b: Vector2, view: Vector3, height: float) -> bool:
 	return false
 
 
-## Wall run `run` cut into pieces of consecutive sides sharing a label (`labels[i]` for side i),
-## as [{"run": a run dictionary with its own points, openings and key, "label"}]. A run whose
-## sides share one label comes back as itself. An opening goes to the piece its middle falls in.
-static func pieces(run: Dictionary, labels: PackedInt32Array) -> Array[Dictionary]:
-	var pts: PackedVector2Array = run["points"]
-	var closed: bool = run["closed"]
-	var count := labels.size()
-	var out: Array[Dictionary] = []
-	if count == 0:
-		return out
-	var same := true
-	for l in labels:
-		same = same and l == labels[0]
-	if same:
-		out.append({"run": run, "label": labels[0]})
-		return out
-	var starts := PackedFloat32Array([0.0])
-	for i in count:
-		starts.append(starts[i] + pts[i].distance_to(pts[(i + 1) % pts.size()]))
-	var total := starts[count]
-	# A closed run is walked from a side whose label differs from the one before it, once round.
-	var first := 0
-	if closed:
-		while labels[first] == labels[(first - 1 + count) % count]:
-			first += 1
-	var i := 0
-	while i < count:
-		var k := (first + i) % count
-		var j := i
-		while j + 1 < count and labels[(first + j + 1) % count] == labels[k]:
-			j += 1
-		var s0 := starts[k]
-		var s1 := s0
-		for m in range(i, j + 1):
-			var side := (first + m) % count
-			s1 += starts[side + 1] - starts[side]
-		out.append({"run": _piece(run, s0, s1, total), "label": labels[k]})
-		i = j + 1
-	return out
-
-
-## The part of run `run` between `s0` and `s1` meters along it (s1 may pass `total` on a closed
-## run), with the openings whose middle falls in it.
-static func _piece(run: Dictionary, s0: float, s1: float, total: float) -> Dictionary:
-	var pts: PackedVector2Array = run["points"]
-	var closed: bool = run["closed"]
-	var piece := run.duplicate()
-	piece["points"] = RoomLook.slice(pts, closed, s0, s1)
-	piece["closed"] = false
-	var openings: Array = []
-	for o: Dictionary in run["openings"]:
-		for shift: float in [0.0, total] if closed else [0.0]:
-			var at := float(o["at"]) + shift
-			if at >= s0 and at < s1:
-				var moved := o.duplicate()
-				moved["at"] = at - s0
-				openings.append(moved)
-	piece["openings"] = openings
-	piece["key"] = RoomPlan.run_key(piece)
-	return piece

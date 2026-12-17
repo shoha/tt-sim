@@ -252,6 +252,10 @@ func test_no_view_draws_a_floor_mesh() -> void:
 	add_child_autofree(view)
 	view.rebuild()
 	var walls := view.get_node("Walls")
+	var ghosts := view.get_node("Ghosts")
 	for mi: Node in view.find_children("*", "MeshInstance3D", true, false):
-		assert_true(walls.is_ancestor_of(mi), "%s is a wall, not a floor" % mi.name)
-	assert_eq(view.get_child_count(), 1, "the view holds its walls alone")
+		assert_true(
+			walls.is_ancestor_of(mi) or ghosts.is_ancestor_of(mi),
+			"%s is a wall or its ghost, not a floor" % mi.name
+		)
+	assert_eq(view.get_child_count(), 2, "the view holds its walls and their ghosts alone")

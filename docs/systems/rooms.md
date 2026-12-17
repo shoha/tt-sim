@@ -110,7 +110,10 @@ toward the camera, and the rock) is cut down to a stub, so the floors, the doorw
 read from every view; light flows radially from a source and stops at walls and rock.
 
 Current path: one stub height, `RoomLook.STUB_M` = 1.0 m (two courses and a cap; 0.6 m read as a
-kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. No switch.
+kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. Two temporary switches wait
+for the owner's pick: `RoomView.ghost_strength` (default 0, A: fill 10%; 1, B: 22%; 2, C: the top
+only over a 3% fill; `RoomView.GHOST_LOOKS`) and `RoomView.fade_s` (default 0.2 s; 0.12 s the
+other). The card that records the pick deletes the other values.
 
 - **The cut.** `room_cut` (a vec4 shader global registered in `project.godot`: x the rock's top, y
   the cut, z on) is set by `RoomView` from `RoomPlan.floor_span()` (`RoomLook.cut_of`): the cut
@@ -126,17 +129,36 @@ kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. No switch
   degrees of the view's line: whole, it would stand as a fin across the view and rise for a moment
   as the view turned past). Every other side stands whole. So a room's walls toward the camera, a
   wall between two rooms and a corridor wall with a room behind it are stubs; the far walls stand
-  whole; straight down every side stands whole and the plan view is the drawn map. Consecutive
-  sides in one state are drawn as one piece, so a far corner is one mesh. `RoomView` reads the
-  camera every frame and asks again when the view moved; a side that changes eases over 0.3 s
-  (`RoomView.EASE_S`, on the view's own clock, a frame counting at most 1/30 s): its piece draws
-  the whole mesh sunk into the floor by the share of the drop still to go (the wall shader's
-  instance uniform `sink`, which also reads the coursing at the sunk height so the rows meet the
-  stub's), then is redrawn with its settled mesh. A dense dungeon has fewer whole walls at the
+  whole; straight down every side stands whole and the plan view is the drawn map. `RoomView`
+  reads the camera every frame and asks again when the view moved. A dense dungeon has fewer whole walls at the
   shallow home pitch: a room whose far side has corridors or rooms within 7.6 m behind it shows
   stubs there too. What still hides a token: a whole far wall hides one standing behind it (the
   token's outline shows through); a stub hides the lowest 1.7 m of floor behind it at the home
-  pitch, so a small token (Eevee) close behind a stub shows only above it.
+  pitch, so a small token (Eevee) close behind a stub shows only above it, through the ghost.
+- **How a cut is drawn** (`RoomView`, `room_wall.gdshaderinc`). Each run is built once as two
+  meshes, whole and the stub, and neither changes with the view. Which side a fragment belongs to is
+  asked in the wall shaders: a small float texture holds every run's sides (two rows per run: each
+  side's ends, and how much it stands, 1 whole, 0 cut), and a fragment takes the side nearest it.
+  The stub mesh draws where its side is not whole and the whole mesh where it is, so they never
+  overlap and a cut never splits a run into pieces with their own end posts. A whole side owns
+  0.55 m of a cut neighbour (`CORNER_M`), so it keeps its whole corner and ends in a vertical plane
+  along the cut side; the solid wall shader draws both faces, and the whole wall's back faces seen
+  through that plane are flat in the face shade a step darker, so the end reads as a closed built
+  end, with a dark line along its edge on the faces beside it.
+- **The ghost.** The part of a cut side above the stub draws as a ghost: the whole mesh again,
+  see-through, in the wall's own colour, its top a little stronger and darker, so the room's shape
+  reads from the home view while the floor, tokens, pieces, pools and rings behind it stay clear. It
+  is two passes (`room_wall_ghost_depth.gdshader` writes the depth of its nearest surface and no
+  colour; `room_wall_ghost.gdshader`, its next pass, blends that surface alone), so it is one
+  see-through layer with none of its quoins or inner faces showing through; the ghosts sort after the
+  scene's other see-through things (`RoomView.GHOST_SORT`), so a flame or ring behind one is drawn
+  first. The ghost casts no shadow and has no collision, and nothing reads it: the Place and Light
+  tools aim through a cut side to the floor behind it (`LightFloor.aim` asks `RoomCutaway`), and
+  the light's occluders are the plan's runs whatever the view.
+- **The fade.** A side that changes between whole and cut fades in place over `RoomView.fade_s`
+  (a smoothstep on the view's own clock, a frame counting at most 1/30 s): its part above the stub
+  goes between solid and the ghost; the stub never moves. A fade is a write of the sides' texture:
+  nothing is rebuilt.
 - **The ink** (`room_ink.gdshaderinc`, in `painter_ground_body`). The vertex stage flattens
   ground above the cut onto it; the fragment draws ground at or above min(top, cut) as unlit ink,
   with a black line within 0.3 m of where the derive's height drops more than 0.45 m, and beyond it
@@ -172,7 +194,7 @@ kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. No switch
   wide.
 - **The walls.** Each wall run of `RoomPlan.derive()` is evaluated through procgen's
   `recipes/room_wall_masonry.json` or `room_wall_plaster.json` with its height and openings as
-  interface values, one mesh per drawn piece (`room_wall.gdshader`: unshaded, the generator's vertex
+  interface values, a whole and a stub mesh per run (`room_wall.gdshader`: unshaded, the generator's vertex
   values, large 1.0 to 1.5 x 0.5 m coursing with joints a clear step darker). Under the pools a
   wall keeps three values apart from the floor's shade: its faces the palette's shade lifted a
   step, kept violet-indigo and greyed to about three quarters of its saturation at the same value
@@ -186,8 +208,8 @@ kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. No switch
   its cap and its doorways cut full height, never a sliced mesh. A run is broken where the rock under its line was carved below half the
   ceiling (`RoomLook.break_run`), so a cave carved through a corridor's side opens it. Meshes are
   cached by `RoomLook.cache_key` (the run's key from its points, openings, style and height, and
-  the height built at); a piece is cut from its run with the openings whose middle falls in it. The
-  walls have no collision.
+  the height built at). The walls have no collision. A lit face's brightest part is rolled off
+  (`WALL_KNEE`), so a stub beside a lamp keeps a warm colour instead of reading white.
 - **Following.** `RoomView` rebuilds when `doc.rooms` is another plan object than the one it built
   (every plan edit, undo, redo, a peer's live op and a load put a new one), and when the terrain
   session settles with the floor's rock rasters changed (a cave carved or filled back).

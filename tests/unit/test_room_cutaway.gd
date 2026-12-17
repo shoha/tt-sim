@@ -1,8 +1,9 @@
 extends GutTest
 
 ## RoomCutaway and RoomView's cutaway (docs/systems/rooms.md "The look"): which sides stand whole
-## for a plan and a view, the pieces a run is drawn in, the stub's one source, and what the view
-## leaves alone (the light's occluders, the plan view, a map without rooms).
+## for a plan and a view, what a run is drawn from (a stub, a whole wall and a ghost), the sides'
+## states the wall shaders read and their fade, the stub's one source, and what the view leaves
+## alone (the light's occluders, picking, shadows, the plan view, a map without rooms).
 
 ## A view at the home pitch's elevation (30 degrees) looking along `dir` on the ground.
 const TAN_30 := 0.57735
@@ -99,39 +100,6 @@ func test_straight_down_every_side_stands_whole() -> void:
 	assert_almost_eq(v.z, 1.732, 0.01, "a 30 degree elevation hides 1.73 m per meter of height")
 
 
-func test_pieces_join_the_sides_that_share_a_state() -> void:
-	var p := _plan([Rect2(0, 0, 8, 7)])
-	var run: Dictionary = p.derive()["runs"][0]
-	var same := RoomCutaway.pieces(run, PackedInt32Array([1, 1, 1, 1]))
-	assert_eq(same.size(), 1)
-	assert_eq(same[0]["run"], run, "one state: the run itself")
-	var split := RoomCutaway.pieces(run, PackedInt32Array([0, 1, 1, 1]))
-	assert_eq(split.size(), 2, "a stub side and the three whole ones joined")
-	var total := 0.0
-	for piece: Dictionary in split:
-		var pts: PackedVector2Array = piece["run"]["points"]
-		assert_false(piece["run"]["closed"])
-		for i in pts.size() - 1:
-			total += pts[i].distance_to(pts[i + 1])
-	assert_almost_eq(total, 30.0, 1e-3, "the pieces cover the outline once")
-	var wrap := RoomCutaway.pieces(run, PackedInt32Array([1, 0, 0, 1]))
-	assert_eq(wrap.size(), 2, "the two whole sides across the run's start are one piece")
-
-
-func test_a_piece_keeps_the_doorway_in_its_sides() -> void:
-	var p := _plan([Rect2(0, 0, 8, 7), Rect2(12, 0, 8, 7)])
-	var line := PackedVector2Array([Vector2(6, 3.5), Vector2(14, 3.5)])
-	p.corridors.append(RoomPlan.corridor(9, line, 2.0))
-	var run: Dictionary = p.derive()["runs"][0]
-	var openings := 0
-	var labels := PackedInt32Array()
-	for k in (run["points"] as PackedVector2Array).size():
-		labels.append(k % 2)
-	for piece: Dictionary in RoomCutaway.pieces(run, labels):
-		openings += (piece["run"]["openings"] as Array).size()
-	assert_eq(openings, (run["openings"] as Array).size(), "every doorway lands in one piece")
-
-
 func _view_node(p: RoomPlan) -> RoomView:
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 9)
 	doc.rooms = p
@@ -143,50 +111,100 @@ func _view_node(p: RoomPlan) -> RoomView:
 	return view
 
 
+## Each run's mesh instances: {"stub", "whole", "ghost"} -> MeshInstance3D.
+func _parts(view: RoomView, ri: int) -> Dictionary:
+	return {
+		"stub": view.get_node("Walls/%d_stub" % ri),
+		"whole": view.get_node("Walls/%d_whole" % ri),
+		"ghost": view.get_node("Ghosts/%d_ghost" % ri),
+	}
+
+
+## The share each side stands as the wall shaders read it (the sides texture's second row).
+func _texture_states(view: RoomView) -> Array[PackedFloat32Array]:
+	var out: Array[PackedFloat32Array] = []
+	for ri in view.runs.size():
+		var row := PackedFloat32Array()
+		for k in (view.standing()[ri]).size():
+			row.append(view._sides_img.get_pixel(k, ri * 2 + 1).r)
+		out.append(row)
+	return out
+
+
 func test_the_stub_has_one_source() -> void:
 	var view := _view_node(_plan([Rect2(0, 0, 8, 7)]))
 	assert_almost_eq(view.cut().y, RoomLook.STUB_M, 1e-6, "the ink cap stands at the stub")
-	view.look_from(_view(Vector2(0, 1)))
-	view._clock += RoomView.EASE_S + 0.01
-	view._advance()
-	var heights := {}
-	for mi: Node in view.get_node("Walls").get_children():
-		if not mi.is_queued_for_deletion():
-			heights[String(mi.name).get_slice("_", 1)] = true
-	assert_eq(
-		heights.keys().size(),
-		2,
-		"a whole piece and a stub: %s %s" % [str(heights.keys()), str(view.standing())]
+	var parts := _parts(view, 0)
+	var stub := parts["stub"] as MeshInstance3D
+	var whole := parts["whole"] as MeshInstance3D
+	assert_almost_eq(stub.mesh.get_aabb().end.y, RoomLook.STUB_M, 0.1, "the stub mesh at STUB_M")
+	assert_almost_eq(whole.mesh.get_aabb().end.y, 3.0, 0.1, "the whole mesh at the ceiling")
+	assert_almost_eq(
+		float(stub.get_instance_shader_parameter(&"cut_y")), RoomLook.STUB_M, 1e-4, "the ghost's foot"
 	)
-	assert_true(heights.has(str(roundi(RoomLook.STUB_M * 100.0))), "the stub at STUB_M")
-	assert_true(heights.has("300"), "the far walls whole")
 
 
-func test_a_turn_moves_the_sides_and_leaves_the_occluders() -> void:
+func test_a_run_draws_its_stub_its_whole_wall_and_a_ghost_that_nothing_reads() -> void:
+	var view := _view_node(_plan([Rect2(0, 0, 8, 7)]))
+	var parts := _parts(view, 0)
+	assert_eq(int((parts["stub"] as MeshInstance3D).get_instance_shader_parameter(&"part")), 0)
+	assert_eq(int((parts["whole"] as MeshInstance3D).get_instance_shader_parameter(&"part")), 1)
+	var ghost := parts["ghost"] as MeshInstance3D
+	assert_eq(ghost.mesh, (parts["whole"] as MeshInstance3D).mesh, "the ghost is the whole mesh")
+	assert_eq(ghost.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "it casts no shadow")
+	var mat := ghost.get_surface_override_material(0) as ShaderMaterial
+	assert_eq(mat.shader.resource_path, RoomView.GHOST_DEPTH_SHADER, "a depth pass first")
+	var colour := mat.next_pass as ShaderMaterial
+	assert_eq(colour.shader.resource_path, RoomView.GHOST_SHADER, "then its colour")
+	assert_string_contains(colour.shader.code, "blend_mix", "blended over what is behind it")
+	assert_gt(ghost.sorting_offset, 0.0, "drawn after the other see-through things")
+	assert_eq(
+		view.find_children("*", "CollisionObject3D", true, false).size(), 0, "nothing to pick or hit"
+	)
+
+
+func test_a_turn_fades_the_sides_in_place_and_leaves_the_occluders() -> void:
 	var view := _view_node(_plan([Rect2(0, 0, 8, 7), Rect2(0, 8, 8, 7)]))
 	var occ := view.occluders.duplicate()
+	var before := _parts(view, 0)
 	assert_eq(view.look_from(Vector3.ZERO), 0, "the test has no camera: it starts straight down")
+	assert_eq(_texture_states(view), view.standing(), "the shaders read the sides as they stand")
 	var changed := view.look_from(_view(Vector2(0, 1)))
-	assert_gt(changed, 0, "the near sides start down")
-	assert_false(view._moving.is_empty(), "they move, they do not pop")
-	for row in view.standing():
-		for share in row:
-			assert_between(share, 0.0, 1.0)
-	view._clock += RoomView.EASE_S * 0.5
+	assert_gt(changed, 0, "the near sides start their fade")
+	assert_true(view.is_fading(), "they fade, they do not pop")
+	view._clock += view.fade_s * 0.5
 	view._advance()
 	var mid := view.standing()
 	assert_true(mid.any(func(row: PackedFloat32Array) -> bool: return Array(row).any(
 		func(s: float) -> bool: return s > 0.05 and s < 0.95)), "half way, a side stands between")
-	view._clock += RoomView.EASE_S
+	assert_eq(_texture_states(view), mid, "the shaders read the fade")
+	view._clock += view.fade_s
 	view._advance()
-	assert_true(view._moving.is_empty(), "the move ends")
+	assert_false(view.is_fading(), "the fade ends")
+	assert_eq(_texture_states(view), view.standing())
+	var after := _parts(view, 0)
+	for k: String in before:
+		assert_same(after[k], before[k], "the %s is the same instance: nothing is rebuilt" % k)
 	var stubs := 0
 	for row in view.standing():
 		for share in row:
 			stubs += 1 if share == 0.0 else 0
 	# The near room's two walls across the view, the far room's near wall, and four edge-on sides.
-	assert_eq(stubs, 7, "the stubs")
+	assert_eq(stubs, 7, "the cut sides")
 	assert_eq(view.occluders, occ, "the light's occluders are the plan's, whatever the view")
+
+
+func test_a_side_fades_within_the_time_set() -> void:
+	var view := _view_node(_plan([Rect2(0, 0, 8, 7)]))
+	for fade: float in [0.12, 0.2]:
+		view.fade_s = fade
+		view.look_from(Vector3.ZERO)
+		view._clock += 1.0
+		view._advance()
+		view.look_from(_view(Vector2(0, 1)))
+		view._clock += fade + 1.0e-3
+		view._advance()
+		assert_false(view.is_fading(), "settled after %s s" % fade)
 
 
 func test_a_map_without_rooms_has_the_cut_off() -> void:

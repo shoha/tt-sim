@@ -21,17 +21,26 @@ extends Node3D
 ## this view sets at the stub (RoomLook.STUB_M over the floor's base); a map without a floor sets
 ## it off and draws exactly as without rooms.
 ##
-## The cutaway. Every frame the view reads the camera's forward vector; when it has moved, it asks
-## RoomCutaway which sides of each wall run stand whole and which are cut to the stub. A side that
-## changes eases over EASE_S: its piece draws the whole mesh sunk into the floor by the share of
-## the drop still to go (the wall shader's `sink`), and when the ease ends the piece is redrawn
-## with its settled mesh (whole, or the generator's stub). Both meshes are cached, so a turn builds
-## a piece's meshes once. The light's occluders are the runs' own, whatever the view.
+## The cutaway (docs/systems/rooms.md "The cutaway"). Each run is drawn from two meshes built once,
+## whole and the stub, and a ghost: the whole mesh again in room_wall_ghost.gdshader. Which side of
+## a run stands whole is a per-fragment question the wall shaders ask of one small texture of every
+## run's sides (room_wall.gdshaderinc), so the meshes never change with the view: every frame the
+## view reads the camera's forward vector, and when it has moved asks RoomCutaway which sides stand
+## whole and writes the answer into that texture. A side that changes fades over `fade_s` in place:
+## the part above the stub goes between solid and the ghost, the stub never moves. A whole side
+## keeps its corner and ends in a closed, shaded end a little way along the cut side. The ghost is
+## drawn only: it casts no shadow, has no collision, and nothing reads it, so picking (LightFloor
+## asks RoomCutaway) and the light's occluders (the runs' own, whatever the view) never see it.
 
 const NODE_NAME := "RoomView"
 const MASONRY_RECIPE := "res://procgen/recipes/room_wall_masonry.json"
 const PLASTER_RECIPE := "res://procgen/recipes/room_wall_plaster.json"
 const WALL_SHADER := "res://shaders/room_wall.gdshader"
+const GHOST_SHADER := "res://shaders/room_wall_ghost.gdshader"
+const GHOST_DEPTH_SHADER := "res://shaders/room_wall_ghost_depth.gdshader"
+## The ghosts' sorting offset: drawn after the scene's other see-through things (flames, marks,
+## rings), which the ghost's depth pass would hide behind it otherwise.
+const GHOST_SORT := 100.0
 ## Each generator surface kind's own lit tone (sRGB) and pattern (room_wall.gdshader).
 const WALL_KINDS := {
 	"masonry": [Color(0.56, 0.52, 0.49), 1],
@@ -39,11 +48,16 @@ const WALL_KINDS := {
 	"plaster": [Color(0.80, 0.74, 0.62), 2],
 	"wood": [Color(0.36, 0.25, 0.17), 3],
 }
+## The ghost's strengths (room_wall_ghost.gdshader's ghost_look: fill opacity, top opacity, top's
+## darkening toward the ink), indexed by `ghost_strength`: A faint, B, C the top only.
+const GHOST_LOOKS: Array[Vector3] = [
+	Vector3(0.10, 0.30, 0.45),
+	Vector3(0.22, 0.45, 0.4),
+	Vector3(0.03, 0.55, 0.25),
+]
 ## The cache holds at most this many wall meshes; past it, it starts over.
 const CACHE_MAX := 400
-## Seconds a side takes to rise to whole or sink to the stub.
-const EASE_S := 0.3
-## The most one frame advances the moves' clock (seconds).
+## The most one frame advances the fades' clock (seconds).
 const MAX_STEP_S := 1.0 / 30.0
 ## How far the view (RoomCutaway.view_of) must move before the sides are asked again.
 const VIEW_STEP := 0.01
@@ -56,6 +70,10 @@ var runs: Array[Dictionary] = []
 var occluders: Array[PackedVector2Array] = []
 ## The last rebuild's milliseconds and counts: {"derive", "walls", "built", "occluders", "total"}.
 var last_build: Dictionary = {}
+## Which of GHOST_LOOKS the ghost draws with. A temporary choice for the owner's pick.
+var ghost_strength := 0
+## Seconds a side takes to fade between whole and cut. A temporary choice for the owner's pick.
+var fade_s := 0.2
 
 var _plan: RoomPlan = null
 var _held := false
@@ -65,18 +83,22 @@ var _rock_sig := 0
 var _recipes := {}
 var _cache := {}
 var _wall_mats := {}
+var _ghost_mats := {}
 var _walls: Node3D = null
+var _ghosts: Node3D = null
+## Every run's sides for the wall shaders (room_wall.gdshaderinc's room_sides).
+var _sides_img: Image = null
+var _sides_tex: ImageTexture = null
 ## The stub's height over the floor's base (RoomLook.STUB_M).
 var _stub := RoomLook.STUB_M
 ## The view the sides stand for (RoomCutaway.view_of); INF until the first read.
 var _view := Vector3(INF, 0.0, 0.0)
 var _cutaway: RoomCutaway = null
 ## Per run of `runs`: {"target": PackedByteArray (1 whole), "from": PackedFloat32Array (the share
-## standing when its move began), "t0": PackedFloat32Array (the move's start in seconds; -1
+## standing when its fade began), "t0": PackedFloat32Array (the fade's start in seconds; -1
 ## settled)}.
 var _sides: Array[Dictionary] = []
-## The pieces on their way: [MeshInstance3D, run index, a side of the piece, the drop in meters].
-var _moving: Array = []
+var _fading := false
 var _clock := 0.0
 
 
@@ -92,6 +114,9 @@ func _init() -> void:
 	_walls = Node3D.new()
 	_walls.name = "Walls"
 	add_child(_walls)
+	_ghosts = Node3D.new()
+	_ghosts.name = "Ghosts"
+	add_child(_ghosts)
 
 
 func _ready() -> void:
@@ -106,7 +131,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	# A frame counts at most MAX_STEP_S, so the hitch of a first mesh build skips no move.
+	# A frame counts at most MAX_STEP_S, so the hitch of a first mesh build skips no fade.
 	_clock += minf(delta, MAX_STEP_S)
 	if doc != null and doc.rooms != _plan:
 		rebuild()
@@ -115,12 +140,12 @@ func _process(delta: float) -> void:
 	var v := _camera_view()
 	if v.distance_to(_view) > VIEW_STEP:
 		look_from(v)
-	if not _moving.is_empty():
+	if _fading:
 		_advance()
 
 
-## Stands each side whole or as a stub for view `v` (RoomCutaway.view_of): a side that changes
-## starts its eased move. Returns how many sides changed.
+## Stands each side whole or cut for view `v` (RoomCutaway.view_of): a side that changes starts
+## its fade. Returns how many sides changed.
 func look_from(v: Vector3) -> int:
 	_view = v
 	if _plan == null or _cutaway == null:
@@ -141,11 +166,12 @@ func look_from(v: Vector3) -> int:
 			target[k] = want[k]
 			changed += 1
 	if changed > 0:
-		_build_walls()
+		_fading = true
+		_write_states()
 	return changed
 
 
-## Per run of `runs`, its sides as they stand: 1 whole, 0 the stub, between on the way.
+## Per run of `runs`, its sides as they stand: 1 whole, 0 cut (the ghost), between on a fade.
 func standing() -> Array[PackedFloat32Array]:
 	var now := _now()
 	var out: Array[PackedFloat32Array] = []
@@ -157,51 +183,40 @@ func standing() -> Array[PackedFloat32Array]:
 	return out
 
 
-## The share of side `k` of run state `st` standing at `now` (1 whole, 0 the stub).
-static func _share(st: Dictionary, k: int, now: float) -> float:
+## The share of side `k` of run state `st` standing at `now` (1 whole, 0 cut).
+func _share(st: Dictionary, k: int, now: float) -> float:
 	var target := float((st["target"] as PackedByteArray)[k])
 	var t0: float = (st["t0"] as PackedFloat32Array)[k]
 	if t0 < 0.0:
 		return target
-	var f := smoothstep(0.0, 1.0, clampf((now - t0) / EASE_S, 0.0, 1.0))
+	var f := smoothstep(0.0, 1.0, clampf((now - t0) / fade_s, 0.0, 1.0))
 	return lerpf((st["from"] as PackedFloat32Array)[k], target, f)
 
 
-## The draw label of side `k`: 0 the stub, 1 whole, above 1 one move (sides that began together
-## from the same share toward the same end share it).
-static func _label(st: Dictionary, k: int) -> int:
-	var t0: float = (st["t0"] as PackedFloat32Array)[k]
-	var target := int((st["target"] as PackedByteArray)[k])
-	if t0 < 0.0:
-		return target
-	return 2 + (hash([t0, (st["from"] as PackedFloat32Array)[k], target]) & 0x3fffffff)
+## True while a side is on its fade.
+func is_fading() -> bool:
+	return _fading
 
 
-## One frame of the moves: each moving piece's sink, and the pieces whose move ended redrawn.
+## One frame of the fades: the sides' shares written, and the fades that ended settled.
 func _advance() -> void:
 	var now := _now()
-	var ended := false
-	for m: Array in _moving:
-		var st := _sides[int(m[1])]
-		var k := int(m[2])
-		var mi := m[0] as MeshInstance3D
-		if now - (st["t0"] as PackedFloat32Array)[k] >= EASE_S:
-			ended = true
-			continue
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter(&"sink", (1.0 - _share(st, k, now)) * float(m[3]))
-	if not ended:
-		return
+	var any := false
 	for st in _sides:
 		var t0: PackedFloat32Array = st["t0"]
 		for k in t0.size():
-			if t0[k] >= 0.0 and now - t0[k] >= EASE_S:
+			if t0[k] < 0.0:
+				continue
+			if now - t0[k] >= fade_s:
 				t0[k] = -1.0
-	_build_walls()
+			else:
+				any = true
+	_fading = any
+	_write_states()
 
 
-## The view's own clock (seconds of process time): a move runs in frames' time, so a paused or
-## slowed game moves the walls with it.
+## The view's own clock (seconds of process time): a fade runs in frames' time, so a paused or
+## slowed game fades the walls with it.
 func _now() -> float:
 	return _clock
 
@@ -299,6 +314,7 @@ func _settle_sides(holes: Array) -> void:
 	_cutaway = RoomCutaway.new(holes)
 	_view = _camera_view()
 	_sides = []
+	_fading = false
 	for run in runs:
 		var target := _cutaway.whole_sides(run, _view, _whole_h(run))
 		var from := PackedFloat32Array()
@@ -340,53 +356,93 @@ func _set_occluders(outs: Array[PackedVector2Array]) -> void:
 	LightPoolField.shared().occluders_changed()
 
 
-## Draws each run as its pieces of sides in one state (RoomCutaway.pieces): a settled piece at its
-## height, a moving one whole and sunk by the share of its drop still to go. Builds the meshes not
-## cached yet. Returns how many were evaluated.
+## Draws each run as its whole mesh, its stub mesh and its ghost (see the header), and writes the
+## sides' texture. Builds the meshes not cached yet. Returns how many were evaluated.
 func _build_walls() -> int:
 	var keep := {}
 	var built := 0
-	var now := _now()
-	_moving = []
+	_write_sides()
 	for ri in runs.size():
 		var run := runs[ri]
-		var st := _sides[ri]
 		var whole_h := _whole_h(run)
-		var drop := whole_h - _stub_h(run)
-		var labels := PackedInt32Array()
-		var side_of := {}
-		for k in (st["target"] as PackedByteArray).size():
-			labels.append(_label(st, k))
-			side_of[labels[k]] = k
-		for piece: Dictionary in RoomCutaway.pieces(run, labels):
-			var label := int(piece["label"])
-			var h := whole_h - drop if label == 0 else whole_h
-			var key := RoomLook.cache_key(piece["run"], h)
-			keep[key] = true
-			var mi := _walls.get_node_or_null(NodePath(key)) as MeshInstance3D
+		var stub_h := _stub_h(run)
+		var count := (_sides[ri]["target"] as PackedByteArray).size()
+		var meshes: Array[ArrayMesh] = []
+		for h in [stub_h, whole_h]:
+			var key := RoomLook.cache_key(run, h)
+			var mesh: ArrayMesh = _cache.get(key)
+			if mesh == null:
+				mesh = _wall_mesh(run, h)
+				if _cache.size() >= CACHE_MAX:
+					_cache.clear()
+				_cache[key] = mesh
+				built += 1
+			meshes.append(mesh)
+		var names := ["%d_stub" % ri, "%d_whole" % ri, "%d_ghost" % ri]
+		for part in 3:
+			var holder := _ghosts if part == 2 else _walls
+			var mi := holder.get_node_or_null(NodePath(names[part])) as MeshInstance3D
 			if mi == null:
-				var mesh: ArrayMesh = _cache.get(key)
-				if mesh == null:
-					mesh = _wall_mesh(piece["run"], h)
-					if _cache.size() >= CACHE_MAX:
-						_cache.clear()
-					_cache[key] = mesh
-					built += 1
 				mi = MeshInstance3D.new()
-				mi.name = key
-				mi.mesh = mesh
-				_walls.add_child(mi)
-			var sink := 0.0
-			if label > 1:
-				var k := int(side_of[label])
-				sink = (1.0 - _share(st, k, now)) * drop
-				_moving.append([mi, ri, k, drop])
-			mi.set_instance_shader_parameter(&"sink", sink)
-	for mi in _walls.get_children():
-		if not keep.has(String(mi.name)):
-			mi.name = "gone"
-			mi.queue_free()
+				mi.name = names[part]
+				holder.add_child(mi)
+			mi.mesh = meshes[mini(part, 1)]
+			if part == 2:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.sorting_offset = GHOST_SORT
+				for s in mi.mesh.get_surface_count():
+					mi.set_surface_override_material(s, _ghost_mat(mi.mesh.surface_get_name(s)))
+			else:
+				mi.set_instance_shader_parameter(&"part", part)
+			mi.set_instance_shader_parameter(&"run_row", ri)
+			mi.set_instance_shader_parameter(&"side_count", count)
+			mi.set_instance_shader_parameter(&"cut_y", _plan.base_y + stub_h)
+			mi.set_instance_shader_parameter(&"top_y", _plan.base_y + whole_h)
+			keep[mi] = true
+	for holder: Node3D in [_walls, _ghosts]:
+		for mi: Node in holder.get_children():
+			if not keep.has(mi):
+				mi.name = "gone"
+				mi.queue_free()
 	return built
+
+
+## Writes every run's sides into the wall shaders' texture: two rows per run, each side's ends and
+## how much it stands (room_wall.gdshaderinc's header).
+func _write_sides() -> void:
+	var width := 1
+	for run in runs:
+		width = maxi(width, (run["points"] as PackedVector2Array).size())
+	var height := maxi(runs.size() * 2, 2)
+	_sides_img = Image.create_empty(width, height, false, Image.FORMAT_RGBAF)
+	for ri in runs.size():
+		var pts: PackedVector2Array = runs[ri]["points"]
+		var count := (_sides[ri]["target"] as PackedByteArray).size()
+		for k in count:
+			var a := pts[k]
+			var b := pts[(k + 1) % pts.size()]
+			_sides_img.set_pixel(k, ri * 2, Color(a.x, a.y, b.x, b.y))
+	_write_states(false)
+	if _sides_tex == null or _sides_tex.get_size() != Vector2(width, height):
+		_sides_tex = ImageTexture.create_from_image(_sides_img)
+		for m: ShaderMaterial in _wall_mats.values() + _ghost_mats.values():
+			m.set_shader_parameter("room_sides", _sides_tex)
+	else:
+		_sides_tex.update(_sides_img)
+
+
+## Writes how much each side stands now into the sides' texture, and uploads it when `upload`.
+func _write_states(upload: bool = true) -> void:
+	if _sides_img == null:
+		return
+	var now := _now()
+	for ri in runs.size():
+		var st := _sides[ri]
+		var closed := 1.0 if bool(runs[ri]["closed"]) else 0.0
+		for k in (st["target"] as PackedByteArray).size():
+			_sides_img.set_pixel(k, ri * 2 + 1, Color(_share(st, k, now), closed, 0.0, 0.0))
+	if upload and _sides_tex != null:
+		_sides_tex.update(_sides_img)
 
 
 func _recipe(style: String) -> PlantGraphDocument:
@@ -432,18 +488,40 @@ func _wall_mesh(run: Dictionary, height: float) -> ArrayMesh:
 		arrays[Mesh.ARRAY_COLOR] = surface.colors
 		arrays[Mesh.ARRAY_INDEX] = surface.indices
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _wall_mat(surface.kind))
+		var s := mesh.get_surface_count() - 1
+		mesh.surface_set_name(s, surface.kind)
+		mesh.surface_set_material(s, _wall_mat(surface.kind))
 	return mesh
 
 
 func _wall_mat(kind: String) -> ShaderMaterial:
 	if not _wall_mats.has(kind):
-		var spec: Array = WALL_KINDS.get(kind, WALL_KINDS["stone"])
-		var m := ShaderMaterial.new()
-		m.shader = load(WALL_SHADER)
-		m.set_shader_parameter("tone", spec[0])
-		m.set_shader_parameter("pattern", spec[1])
-		_wall_mats[kind] = m
+		_wall_mats[kind] = _kind_mat(kind, WALL_SHADER)
 	var mat: ShaderMaterial = _wall_mats[kind]
 	mat.set_shader_parameter("foot_y", _plan.base_y)
 	return mat
+
+
+## The ghost's material of surface kind `kind`: the depth pass, its next pass the colour.
+func _ghost_mat(kind: String) -> ShaderMaterial:
+	if not _ghost_mats.has(kind):
+		var depth := _kind_mat(kind, GHOST_DEPTH_SHADER)
+		depth.next_pass = _kind_mat(kind, GHOST_SHADER)
+		_ghost_mats[kind] = depth
+		_ghost_mats[kind + ":colour"] = depth.next_pass
+	var mat: ShaderMaterial = _ghost_mats[kind]
+	var colour := mat.next_pass as ShaderMaterial
+	mat.set_shader_parameter("foot_y", _plan.base_y)
+	colour.set_shader_parameter("foot_y", _plan.base_y)
+	colour.set_shader_parameter("ghost_look", GHOST_LOOKS[clampi(ghost_strength, 0, 2)])
+	return mat
+
+
+func _kind_mat(kind: String, shader: String) -> ShaderMaterial:
+	var spec: Array = WALL_KINDS.get(kind, WALL_KINDS["stone"])
+	var m := ShaderMaterial.new()
+	m.shader = load(shader)
+	m.set_shader_parameter("tone", spec[0])
+	m.set_shader_parameter("pattern", spec[1])
+	m.set_shader_parameter("room_sides", _sides_tex)
+	return m
