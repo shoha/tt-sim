@@ -1,11 +1,23 @@
 {
 	"albedo_mean_linear": [
-		0.2258,
-		0.1299,
-		0.0898
+		0.0917,
+		0.0356,
+		0.0168
 	],
 	"kind": "dirt",
 	"label": "Cave floor",
+	"paint": {
+		"kind": "earth",
+		"role": "floor",
+		"scale_m": 3,
+		"tones": [
+			[
+				0.0917,
+				0.0354,
+				0.0168
+			]
+		]
+	},
 	"role": "ground",
 	"tile_m": 6
 }

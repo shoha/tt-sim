@@ -40,7 +40,9 @@ extends RefCounted
 const KINDS: Array[String] = ["albedo", "normal", "orm", "height"]
 ## The project setting that lets Image.compress use the GPU; project.godot keeps it false.
 const GPU_SETTING := "rendering/textures/vram_compression/compress_with_gpu"
-const INFO_KEYS: Array[String] = ["label", "kind", "role", "tile_m", "albedo_mean_linear"]
+const INFO_KEYS: Array[String] = [
+	"label", "kind", "role", "tile_m", "albedo_mean_linear", "paint"
+]
 const ROLES: Array[String] = ["ground", "cliff", "built"]
 ## Image side caps: a map is at least one block and at most this many pixels a side.
 const MIN_SIZE := 4
@@ -215,7 +217,8 @@ static func check_png(
 
 
 ## {ok, info, errors, warnings} for the text of a surface.json. `info` is {label, kind, role,
-## tile_m} plus albedo_mean_linear (three 0..1 numbers) when given. A missing tile_m is an error
+## tile_m} plus albedo_mean_linear (three 0..1 numbers) and the stated paint (SurfacePaint) when
+## given; a malformed paint block is a warning and is dropped. A missing tile_m is an error
 ## (the validator needs it); an absent or unknown role is a warning and reads as ground.
 static func check_info(text: String, name: String) -> Dictionary:
 	var errors: Array[String] = []
@@ -259,6 +262,9 @@ static func check_info(text: String, name: String) -> Dictionary:
 		warnings.append(
 			"%s: albedo_mean_linear must be three numbers from 0 to 1 (ignored)" % where
 		)
+	var paint := SurfacePaint.checked(data.get("paint"), where, warnings)
+	if not paint.is_empty():
+		info["paint"] = SurfacePaint.to_json(paint)
 	out["info"] = info
 	out["ok"] = errors.is_empty()
 	return out
@@ -301,6 +307,8 @@ static func palette_entry(
 		)
 	if info.has("albedo_mean_linear"):
 		entry["albedo_mean_linear"] = (info["albedo_mean_linear"] as Array).duplicate()
+	if info.has("paint"):
+		entry["paint"] = (info["paint"] as Dictionary).duplicate(true)
 	return entry
 
 

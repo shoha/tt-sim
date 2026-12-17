@@ -2,7 +2,13 @@ class_name GroundRoles
 extends RefCounted
 
 ## The ground's roles: which of five tones a ground surface or a biome paints in
-## (docs/history/painter_log.md "Ground roles"). Pure functions, no scene tree.
+## (docs/history/painter_log.md "Ground roles"). Functions of the served palette, no scene tree.
+##
+## A surface that states its paint (SurfacePaint: a `paint` block in its surface.json, read through
+## PaletteLibrary.surface_paint) is drawn as it says: a `floor` paints in the path slots (role
+## `path`) with the block's pattern kind, and a biome whose ground surface states one paints as
+## that surface. The indoor floors (dungeon, crypt, cave, tavern, hall) are such surfaces. The word
+## rules below cover every surface that states none.
 ##
 ## The model. The painted ground does not draw tt-sim's PBR surface sets; it draws one of ROLES,
 ## each a sheet role (TONE_ROLE) with its own tone ramp:
@@ -21,10 +27,9 @@ extends RefCounted
 ## The five roles above are the base ones; ROLES also holds `dry`, `ash`, `earth` and `char`,
 ## which are derived from them (TONE_ROLE, DERIVED).
 ##
-## The word rules stand in for role data the library does not carry yet. The real data would be a
-## role per surface in the library (a `paint_role` field beside a surface's PBR set, and a biome's
-## taken from its ground surface), so an imported library's surfaces keep their meaning; these
-## tables would then go.
+## The word rules stand in for paint data the outdoor surfaces do not carry: a surface's stated
+## paint, where it has one, always wins over them, so an imported library's surfaces keep their
+## meaning whatever their names.
 
 const ROLES: Array[String] = [
 	"meadow", "floor", "path", "rock", "shore", "dry", "ash", "earth", "char"
@@ -91,50 +96,75 @@ const SURFACE_RULES: Array = [
 			"planks",
 			"boards",
 			"tiles",
-			"ashlar",
-			"slab",
 		]
 	],
 	["meadow", ["grass", "meadow", "glade", "lawn", "snow"]],
 ]
 ## The patterns a path surface paints with (index = the ground shader's kind number, path_pattern):
 ## dirt the plain stroked band, cobble rounded dabs in courses, plates irregular flagstones, tiles
-## a square grid, gravel a scatter of pebble dots, planks boards. A path surface's kind comes from
-## its words as its role does (PATH_KIND_RULES, first match wins), dirt when none matches.
-const PATH_KINDS: Array[String] = ["dirt", "cobble", "plates", "tiles", "gravel", "planks"]
+## a square grid, gravel a scatter of pebble dots, planks boards; the indoor floors: ashlar coursed
+## blocks in running bond, slabs large tomb slabs (a few cracked or sunken), earth bare ground in
+## broad soft patches with a few pebbles and no joints, chequer square tiles in two tones. A
+## surface's stated paint names its kind; else a path surface's kind comes from its words as its
+## role does (PATH_KIND_RULES, first match wins), dirt when none matches.
+const PATH_KINDS: Array[String] = [
+	"dirt", "cobble", "plates", "tiles", "gravel", "planks", "ashlar", "slabs", "earth", "chequer"
+]
+## The size in meters each kind's pattern is drawn at (index for index with PATH_KINDS; the ground
+## shader's own constants): a stated paint's scale_m redraws the pattern at its size over this.
+const PATH_KIND_SIZE: Array[float] = [0.4, 0.4, 0.95, 0.7, 0.2, 0.3, 0.6, 1.2, 3.0, 0.6]
 const PATH_KIND_RULES: Array = [
 	["cobble", ["cobblestone", "cobble", "cobbles", "setts"]],
-	["plates", ["flagstone", "flagstones", "paving", "slabs", "slab", "ashlar"]],
+	["plates", ["flagstone", "flagstones", "paving"]],
 	["tiles", ["tiles", "plaza", "kerb", "concrete"]],
 	["gravel", ["gravel", "scree", "shingle"]],
 	["planks", ["planks", "boards", "boardwalk", "deck"]],
 ]
 const BIOME_RULES: Array = [
 	["ash", ["burnt"]],
-	["earth", ["badlands", "desert", "cave"]],
+	["earth", ["badlands", "desert"]],
 	["dry", ["savanna"]],
 	["shore", ["beach", "dunes"]],
-	["path", ["dungeon", "crypt"]],
 	["meadow", ["meadow", "grassland", "alpine", "wetland", "birch", "woodland"]],
 	["floor", ["forest", "taiga", "jungle"]],
 ]
 
 
-## The ground role of surface `surface_id` (DEFAULT_ROLE when no rule knows it).
+## The ground role of surface `surface_id`: `path` for a stated floor (the header), else its word
+## rule's (DEFAULT_ROLE when no rule knows it).
 static func surface_role(surface_id: String) -> String:
+	if not PaletteLibrary.surface_paint(surface_id).is_empty():
+		return "path"
 	return _role(SURFACE_RULES, surface_id)
 
 
-## The path pattern of surface `surface_id`: its index in PATH_KINDS (0, dirt, when no rule knows
-## it). Meaningful for a path-role surface.
+## The path pattern of surface `surface_id`: its index in PATH_KINDS, the stated paint's kind when
+## it has one (0, dirt, for a kind not in PATH_KINDS), else its word rule's (0 when none knows it).
+## Meaningful for a path-role surface.
 static func path_kind(surface_id: String) -> int:
+	var paint := PaletteLibrary.surface_paint(surface_id)
+	if not paint.is_empty():
+		return maxi(PATH_KINDS.find(str(paint["kind"])), 0)
 	var at := _rule(PATH_KIND_RULES, surface_id)
 	return 0 if at < 0 else PATH_KINDS.find(str(PATH_KIND_RULES[at][0]))
 
 
-## The ground role of biome `biome_id` (a biome-def id or a compiled one; DEFAULT_ROLE when no
-## rule knows it).
+## How much finer than its kind's own size surface `surface_id`'s pattern is drawn: its kind's
+## PATH_KIND_SIZE over the stated scale_m, 1 for a surface that states none (the shader multiplies
+## the map point by it).
+static func path_zoom(surface_id: String) -> float:
+	var paint := PaletteLibrary.surface_paint(surface_id)
+	if paint.is_empty():
+		return 1.0
+	return PATH_KIND_SIZE[path_kind(surface_id)] / maxf(float(paint["scale_m"]), 0.01)
+
+
+## The ground role of biome `biome_id` (a biome-def id or a compiled one): its ground surface's
+## when that states its paint, else its word rule's (DEFAULT_ROLE when no rule knows it).
 static func biome_role(biome_id: String) -> String:
+	var ground := PaletteLibrary.biome_ground(biome_id)
+	if not ground.is_empty() and not PaletteLibrary.surface_paint(ground).is_empty():
+		return surface_role(ground)
 	return _role(BIOME_RULES, biome_id)
 
 

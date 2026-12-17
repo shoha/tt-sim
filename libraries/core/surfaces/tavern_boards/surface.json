@@ -1,11 +1,23 @@
 {
 	"albedo_mean_linear": [
-		0.4335,
-		0.2155,
-		0.0783
+		0.2168,
+		0.1452,
+		0.0579
 	],
 	"kind": "planks",
 	"label": "Tavern boards",
+	"paint": {
+		"kind": "planks",
+		"role": "floor",
+		"scale_m": 0.4,
+		"tones": [
+			[
+				0.2167,
+				0.1457,
+				0.0577
+			]
+		]
+	},
 	"role": "built",
 	"tile_m": 2.4
 }

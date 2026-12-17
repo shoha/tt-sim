@@ -33,7 +33,8 @@ const LIT_MAX_L := 0.985
 ## own ramp numbers where the sheet defines them. `derived` (lightness 0 or more) is the middle
 ## tone to use in place of the role's own, as derived() gives for a dry biome.
 ## `pull` scales the shade's pull and `shade_lift` adds to its depth (the cliff stone's lighter,
-## less violet shade; PainterGroundPaths).
+## less violet shade; PainterGroundPaths). `one_hue` gives both variants the middle's hue, so they
+## differ in value alone (a far-hue path slot, whose lit step would split two hues apart).
 static func ramp(
 	sheet: Dictionary,
 	mood: String,
@@ -42,14 +43,15 @@ static func ramp(
 	prefix: String = "",
 	derived: Vector3 = Vector3(-1.0, 0.0, 0.0),
 	pull: float = 1.0,
-	shade_lift: float = 0.0
+	shade_lift: float = 0.0,
+	one_hue: bool = false
 ) -> Array[Color]:
 	var base := derived if derived.x >= 0.0 else PainterSheet.tone_lch(sheet, mood, role, elevation)
 	var num := func(name: String) -> float:
 		var own := prefix + name
 		var key := own if own in PainterSheet.DEFAULT_NUMBERS else name
 		return PainterSheet.number(sheet, mood, key, elevation)
-	var hue_spread: float = num.call("hue-spread")
+	var hue_spread: float = 0.0 if one_hue else float(num.call("hue-spread"))
 	var value_spread: float = num.call("value-spread")
 	var shape := {
 		"shade-hue": num.call("shade-hue"),

@@ -44,10 +44,12 @@ extends GutTest
 ## - TerraDocBase: the terrain document's abstract start-up face, which types MapDocument.terra
 ##   and names only MapDocument (docs/systems/lazy_loading.md); typing the field as TerraDoc
 ##   instead would compile 459 more scripts.
+## - SurfacePaint: the shape of a surface's stated paint, which SurfaceBake and PaletteSurfaces
+##   check a surface.json and a palette with; it names nothing.
 ## SettingsQualityBase (the Settings menu's Quality row, made by path when the menu opens) and
 ## GameMapBase (the room drawer's face of the map, which asks whether a tool claims Tab) are two
-## more bases that name nothing; the graph, 358 scripts with them, stays under the limit.
-const LIMIT_SCRIPTS := 359
+## more bases that name nothing; the graph is 360 scripts with them.
+const LIMIT_SCRIPTS := 360
 ## The seam bases (docs/systems/lazy_loading.md): abstract scripts on the start-up graph that a
 ## lazily loaded class extends. Each may add only itself to the graph.
 const SEAM_BASES: Array[String] = [
