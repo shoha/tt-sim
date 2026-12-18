@@ -246,9 +246,12 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	# The map's current biome (the Biome tool's pick: AuthoringPanel.select_biome moves its group
 	# here) leads, open; the other biomes are one closed "Other biomes" foldout row under it, so
 	# the sliders and More stand on screen at 720 (eight rows push More off).
+	# The groups inside it stand one level in, their chevrons under its title, so the pane reads as
+	# two levels (Foldout.nested).
 	var others := Foldout.new()
 	others.name = "PlaceOthers"
 	others.title = AuthoringPanel.OTHER_BIOMES
+	others.nested = true
 	panel._place_others = others
 	for i in foldouts.size():
 		if i == 1:

@@ -215,7 +215,7 @@ func test_a_click_beside_a_scaled_piece_places_and_one_on_it_takes_it() -> void:
 	var rule := _rule(rig)
 	var centre := rig.editor.to_world(Vector3(-1.0, _base(rig), -1.0))
 	var placed := rig.editor.place_prop(rule, centre, Vector3.UP)
-	placed = rig.editor.scale_prop(placed, 3.0, rule)
+	placed = rig.editor.scale_prop(placed, 3.0)
 	rig.editor.commit_prop_edit()
 	var mode := PlaceBrush.new()
 	_aim(mode, rig, Vector2(0.0, 0.0))
@@ -267,7 +267,18 @@ func test_an_open_map_aims_at_its_ground_with_the_base_hint_row() -> void:
 	assert_eq(mode.hit_surface(rig.editor, origin, Vector3.DOWN, ground), ground, "the ground")
 	assert_false(mode.refused)
 	mode.rule = {"key": "boulder"}
-	assert_eq(mode.hint_rows(), [], "the bar keeps its base keys")
+	assert_eq(
+		mode.hint_rows(),
+		[
+			{"key": "Click", "action": "Place boulder"},
+			{"key": "Drag", "action": "Turn it"},
+			{"key": "Shift + Scroll", "action": PlaceBrush.RESIZE_TEXT},
+		],
+		"the row says what a click places and how a piece is resized"
+	)
+	# The Thin / Clear ring stands on the terrain hit, as on main.
+	var thin := ThinBrush.new()
+	assert_eq(thin.hit_surface(rig.editor, origin, Vector3.DOWN, ground), ground, "thin: the ground")
 	# A piece is taken anywhere over its pick extent, as on main (no floor: pick_at is prop_at).
 	var rule := rig.editor.species_rule("temperate_forest_summer_s1", "rock")
 	var placed := rig.editor.place_prop(rule, ground, Vector3.UP)
@@ -286,13 +297,63 @@ func test_the_hint_row_names_the_piece_a_click_places() -> void:
 	var mode := PlaceBrush.new()
 	mode.rule = _rule(rig)
 	_aim(mode, rig, Vector2(0.0, 0.0))
-	assert_eq(mode.hint_rows()[0], {"key": "Click", "action": "Place rock"})
+	var name := AuthoringPanel.place_label(mode.rule, rig.editor.palette_root).to_lower()
+	assert_eq(mode.hint_rows()[0], {"key": "Click", "action": "Place " + name})
+	assert_string_ends_with(name, "rock")
 	_aim(mode, rig, Vector2(10.0, 9.0))
 	var off := mode.hint_rows()
-	assert_eq(off.size(), 2, "far out on the rock the chips stay, so the row keeps its width")
+	assert_eq(off.size(), 3, "far out on the rock the chips stay, so the row keeps its width")
 	for row: Dictionary in off:
 		assert_true(bool(row.get("off", false)), "%s reads off" % row["key"])
 	assert_eq(PlaceBrush.REFUSED_TINT, ThemeColors.REFUSAL_RED, "refused in the board's red")
+
+
+func test_the_thin_ring_lies_on_the_floor_the_hand_aims_at() -> void:
+	var rig := await _dungeon()
+	if rig == null:
+		return
+	var thin := ThinBrush.new()
+	var base := _base(rig)
+	for x: float in [1.0, 3.5, 3.9, 4.3]:
+		var origin := rig.editor.to_world(Vector3(x, 40.0, 1.0))
+		var below := rig.editor.to_world(Vector3(x, 0.0, 1.0))
+		var at := rig.editor.to_map(thin.hit_surface(rig.editor, origin, below - origin, below))
+		assert_almost_eq(at.y, base, TOLERANCE_M, "on the floor at x %.1f, never the rock's top" % x)
+	var origin := rig.editor.to_world(Vector3(10.0, 40.0, 9.0))
+	var below := rig.editor.to_world(Vector3(10.0, 0.0, 9.0))
+	var far := rig.editor.to_map(thin.hit_surface(rig.editor, origin, below - origin, below))
+	assert_almost_eq(far.y, base + RoomLook.STUB_M, TOLERANCE_M, "far out: on the ink cap")
+
+
+func test_pieces_of_one_key_in_two_enclosed_places_say_which() -> void:
+	var root := PaletteLibrary.DEFAULT_ROOT
+	var by_key := {}
+	for biome_id in _enclosed_ids(root):
+		for rule: Dictionary in AuthoringPanel.place_species(biome_id, root):
+			var key := String(rule.get("key", ""))
+			var labels: Array = by_key.get(key, [])
+			labels.append(AuthoringPanel.place_label(rule, root))
+			by_key[key] = labels
+	var shared := 0
+	for key: String in by_key:
+		var labels: Array = by_key[key]
+		if labels.size() < 2:
+			continue
+		shared += 1
+		var unique := {}
+		for label: String in labels:
+			unique[label] = true
+		assert_eq(unique.size(), labels.size(), "%s reads apart: %s" % [key, labels])
+	assert_gt(shared, 0, "the dungeon and the cave share keys (rock, stones)")
+	var open_rule := {"key": "boulder"}
+	assert_eq(AuthoringPanel.place_label(open_rule, root), "Boulder", "no assets: the key's label")
+	for rule: Dictionary in AuthoringPanel.place_species("alpine_meadow_summer_s1", root):
+		var key := String(rule.get("key", ""))
+		assert_eq(
+			AuthoringPanel.place_label(rule, root),
+			AuthoringPanel.species_label(key),
+			"an open biome's %s keeps its key's label" % key
+		)
 
 
 ## WCAG relative luminance of `c` (sRGB).
@@ -544,6 +605,9 @@ func test_an_enclosed_map_offers_its_own_pieces_first_and_no_trees() -> void:
 		assert_eq(shown, biome_id in enclosed, "%s shown only if enclosed" % biome_id)
 	var others := panel._place_others as Foldout
 	assert_eq(others.title, AuthoringPanel.OTHER_PLACES)
+	assert_almost_eq(
+		others.body.offset_left, Foldout.NEST_INDENT, 0.5, "its groups stand one level in"
+	)
 	assert_true(panel.place_note.visible, "the note says what a click does")
 	assert_eq(panel.place_note.text, "Click a room's floor to place a piece.", "one line")
 	# Back to an open map: every group shows again under Other biomes, the note goes.

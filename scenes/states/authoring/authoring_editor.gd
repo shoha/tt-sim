@@ -658,12 +658,22 @@ func turn_prop(handle: Dictionary, yaw: float) -> Dictionary:
 	return _edit_prop(handle, PropRows.with_yaw(handle.row, yaw), "Turn")
 
 
-## Scales a prop by `notches` wheel steps within its species' range (rule from
-## species_rule). Returns its new handle.
-func scale_prop(handle: Dictionary, notches: float, rule: Dictionary) -> Dictionary:
+## Scales a prop by `notches` wheel steps along PropRows' notch ladder (PropRows.SCALE_RANGE).
+## The piece stays bedded: its footing drop (footing_drop) is taken again for its new footprint,
+## so a piece grown on a slope sinks to its wider base and one shrunk rises off it. Returns its new
+## handle.
+func scale_prop(handle: Dictionary, notches: float) -> Dictionary:
 	var row: PackedFloat32Array = handle.row
-	var scale := PropRows.stepped_scale(row[7], notches, PropRows.scale_range(rule))
-	var edited_handle := _edit_prop(handle, PropRows.with_scale(row, scale), "Scale")
+	var scale := PropRows.stepped_scale(row[7], notches)
+	var scaled := PropRows.with_scale(row, scale)
+	var footing := GroundSnap.footing_radius(rule_for_asset(String(handle.asset_id)))
+	var at := Vector2(row[0], row[2])
+	scaled[1] += (
+		GroundSnap.footing_drop(document, at, footing * row[7])
+		- GroundSnap.footing_drop(document, at, footing * scale)
+	)
+	MapDocumentIO.snap_rows(scaled)
+	var edited_handle := _edit_prop(handle, scaled, "Scale")
 	_prop_edit_age = 0.0
 	return edited_handle
 
