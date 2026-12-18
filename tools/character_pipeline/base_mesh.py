@@ -1,12 +1,17 @@
 """The base mesh the garments target: an author's base file when there is one, else the scripted test base
 (test_body.py). Both come out as the same dict (load), which export_slice, the watcher and the template use.
 
-    blender -b --factory-startup --python base_mesh.py -- check [<base .blend>]
+    blender -b --factory-startup --python base_mesh.py -- check [<base .blend>] [--gap <out .npz>]
     blender -b --factory-startup --python base_mesh.py -- write-scripted <out .blend>
+    blender -b --factory-startup --python base_mesh.py -- write-anny <out .blend>
 
 `check` reads a base file (default BASE_FILE) and prints what the build would make of it and every way it
-breaks the contract below. `write-scripted` saves the scripted test base in the base file format, a working
-example to start from (and the build's own round trip: the file reproduces the scripted base).
+breaks the contract below; `--gap` also saves each skin vertex's distance off the driver body (the add-on's
+heatmap). `write-scripted` saves the scripted test base in the base file format, a working example to start
+from (and the build's own round trip: the file reproduces the scripted base). `write-anny` saves Anny's
+full-resolution neutral body (data/anny_full.npz, mostly quads) with no head styles or features: the
+driver's own body, a start for modeling a base by hand. Both write the visible driver body into the
+collection 'reference' (locked, wire), which the build does not read: what the skin is measured against.
 
 The base file (BASE_FILE, tools/character_pipeline/base/base.blend): Blender's frame (meters, Z up, the
 figure facing -Y, feet on the floor), the neutral body at rest over the driver, as the template shows it.
@@ -37,6 +42,11 @@ import cd  # noqa: E402
 import geom  # noqa: E402
 
 BASE_FILE = os.path.join(HERE, 'base', 'base.blend')
+ANNY_FULL = os.path.join(HERE, 'data', 'anny_full.npz')  # write-anny's body (anny_full.py)
+# A base file's reference: the visible driver body the skin binds to and is measured against, locked and
+# drawn as wire, in a collection the build never reads (read_blend takes the collection 'base' only).
+REF_COLLECTION = 'reference'
+REF_OBJECT = 'driver'
 FEATURE_COLORS = ('skin', 'hair', 'eye')  # export_slice.SLOT names each one's palette slot
 STYLE_PREFIX = 'style:'
 DEFAULT_STYLE = 'round'  # the style a recipe without head_style draws (the runtime's default too)
@@ -174,8 +184,35 @@ def _evaluated(ob) -> tuple:
     return to_kit(V[used]), remap[F]
 
 
-def write_blend(path: str, raw: dict) -> None:
-    """A base file from raw (read_blend's dict): what write-scripted saves."""
+def visible_body(drv: cd.Driver, kit) -> tuple:
+    """(V, F) of the visible driver body, kit frame: the surface every skin vertex binds to (HostBinding)."""
+    return kit.OP(drv.V), kit.F1
+
+
+def add_reference(bpy, V: np.ndarray, F: np.ndarray) -> None:
+    """The reference collection with the visible driver body (kit frame V, F), replacing one there is:
+    unselectable, drawn as wire, not rendered."""
+    from authoring import to_blender
+    old = bpy.data.collections.get(REF_COLLECTION)
+    if old is not None:
+        for ob in list(old.all_objects):
+            bpy.data.objects.remove(ob)
+        bpy.data.collections.remove(old)
+    cr = bpy.data.collections.new(REF_COLLECTION)
+    bpy.context.scene.collection.children.link(cr)
+    me = bpy.data.meshes.new(REF_OBJECT)
+    me.from_pydata([tuple(v) for v in to_blender(V)], [], [tuple(int(i) for i in f) for f in F])
+    me.update()
+    ob = bpy.data.objects.new(REF_OBJECT, me)
+    cr.objects.link(ob)
+    ob.display_type = 'WIRE'
+    ob.hide_select = True
+    ob.hide_render = True
+
+
+def write_blend(path: str, raw: dict, ref: tuple | None = None) -> None:
+    """A base file from raw (read_blend's dict; its faces may be polygons): what write-scripted and
+    write-anny save. ref: (V, F) of the visible driver body, saved as the file's reference."""
     import bpy
     from authoring import to_blender
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -183,6 +220,8 @@ def write_blend(path: str, raw: dict) -> None:
     sc.unit_settings.system = 'METRIC'
     cb = bpy.data.collections.new('base')
     sc.collection.children.link(cb)
+    if ref is not None:
+        add_reference(bpy, *ref)
 
     def obj(name, V, F):
         me = bpy.data.meshes.new(name)
@@ -236,6 +275,17 @@ def scripted_raw(drv: cd.Driver, kit) -> dict:
     raw['features'] = [(name if style is None else f'{name}.{style}', color, style, V, Ff)
                        for name, color, style, V, Ff in feats]
     return raw
+
+
+def anny_raw(path: str = ANNY_FULL) -> dict:
+    """Anny's full-resolution neutral body (anny_full.py) as a base file's contents: its quads kept, one
+    head style (the default), no features. The driver's own body, so it binds as it is; the head and hands
+    are Anny's realistic ones, for the artist to restyle."""
+    d = np.load(path)
+    V = d['V'].astype(np.float64)
+    ends = np.cumsum(d['C'].astype(np.int64))
+    F = [p.tolist() for p in np.split(d['P'].astype(np.int64), ends[:-1])]
+    return {'V': V, 'F': F, 'styles': {DEFAULT_STYLE: V}, 'basis': DEFAULT_STYLE, 'features': []}
 
 
 # ---------------------------------------------------------------- binding
@@ -501,19 +551,30 @@ def main(argv):
     import outfits
     drv = cd.Driver()
     kit = outfits.Kit(drv, garments=False)
-    if argv and argv[0] == 'write-scripted':
-        write_blend(argv[1], scripted_raw(drv, kit))
+    if argv and argv[0] in ('write-scripted', 'write-anny'):
+        raw = scripted_raw(drv, kit) if argv[0] == 'write-scripted' else anny_raw()
+        write_blend(argv[1], raw, visible_body(drv, kit))
         print('wrote', argv[1])
     elif argv and argv[0] == 'check':
-        path = argv[1] if len(argv) > 1 else BASE_FILE
+        gap = argv[argv.index('--gap') + 1] if '--gap' in argv else None
+        rest = [a for i, a in enumerate(argv[1:], 1) if a != '--gap' and argv[i - 1] != '--gap']
+        path = rest[0] if rest else BASE_FILE
         raw = read_blend(path)
         issues = check(drv, kit, raw)
         for level, msg in issues:
             print(f'{level}: {msg}')
-        print(describe(raw, from_raw(drv, kit, raw)))
+        tb = from_raw(drv, kit, raw)
+        print(describe(raw, tb))
         print('the contract holds' if not any(lv == 'error' for lv, _ in issues) else 'the contract is broken')
+        if gap:
+            # for the add-on's heatmap: each skin vertex's distance off the visible body (the basis style, as
+            # the skin shows with modifiers applied), the limits, and the visible body for the reference
+            Vr, Fr = visible_body(drv, kit)
+            np.savez(gap, dist=tb['styles'][raw['basis']]['dist'], warn=FAR_WARN, error=FAR_ERROR,
+                     ref_V=Vr, ref_F=Fr)
     else:
-        raise SystemExit('usage: base_mesh.py -- check [<base .blend>] | write-scripted <out .blend>')
+        raise SystemExit('usage: base_mesh.py -- check [<base .blend>] [--gap <out .npz>] | '
+                         'write-scripted <out .blend> | write-anny <out .blend>')
 
 
 if __name__ == '__main__':

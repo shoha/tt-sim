@@ -123,6 +123,7 @@ development data under `tools/`, which every export preset leaves out; nothing h
 | `makehuman/base.obj` | MakeHuman's hm08 base mesh, as MPFB 2 ships it (https://github.com/makehumancommunity/mpfb2) | CC0 1.0, stated in the file's header |
 | `makehuman/clothes/` | MakeHuman's suits02 pack (https://files.makehumancommunity.org/asset_packs/suits02/suits02_cc0.zip): Viking pants, boots and tunic by Rehman Polanski, Monks Robe by Donitz; `.mhclo` and `.obj` files only | CC0 1.0, stated in each `.mhclo` |
 | `anny_variants.npz` | Body variants generated with Anny by NAVER LABS Europe (https://github.com/naver/anny), built on MakeHuman's CC0 assets | Code Apache 2.0, assets CC0 1.0 |
+| `anny_full.npz` | Anny's neutral body in its full-resolution `notoes` topology, generated with Anny 0.6.2 by NAVER LABS Europe (https://github.com/naver/anny) by `anny_full.py` | Code Apache 2.0, assets CC0 1.0 |
 | `registered_base.npz` | MakeHuman's base mesh fitted onto the Anny body by this project's research spike | CC0 1.0 (from the base mesh) |
 | `ual1_clips.npz` | Clips of Quaternius' Universal Animation Library (https://quaternius.com/packs/universalanimationlibrary.html), read into arrays | CC0 1.0 |
 

@@ -10,7 +10,10 @@ The 3D Viewport's sidebar gets a Garments tab:
 - Live preview: start and stop the pipeline's live session (live.py's Session: a background Blender
   converting each save, and the preview window), with its status, report and QA counts here.
 In a base file the tab shows the Base section (new, check, use as the build's base) and the live preview,
-which then shows every family on the open base and refits the garments onto each save of it.
+which then shows every family on the open base and refits the garments onto each save of it. Check Base
+also paints each skin vertex by its distance off the driver body (the color attribute driver_gap; Show
+Driver Gap colors the viewport by it) and adds the driver as a locked wire reference to a file without one.
+A garment file's File section starts a base file from the scripted base or from Anny's full body.
 
 Installed by tools/character_pipeline/install_addon.py as a link to this folder, so it runs the checkout's
 pipeline and follows it on every pull. The pipeline is found beside the add-on, else in the preferences.
@@ -114,6 +117,72 @@ def run_base_tool(*args) -> tuple:
 
 
 _base_report = {}  # base file -> the last check's lines
+_gap_note = {}  # base file -> what the last check painted (or why it did not)
+
+GAP_ATTRIBUTE = 'driver_gap'  # the skin's color attribute Check Base paints
+REF_COLLECTION, REF_OBJECT = 'reference', 'driver'  # base_mesh.REF_COLLECTION, REF_OBJECT
+# the heatmap's colors: green on the driver to yellow at the warning distance, orange to red at the error
+# distance, magenta past it
+GAP_NEAR, GAP_WARN = (0.15, 0.65, 0.3), (0.95, 0.85, 0.15)
+GAP_FAR, GAP_ERROR, GAP_PAST = (1.0, 0.5, 0.1), (0.85, 0.1, 0.1), (0.8, 0.1, 0.6)
+
+
+def skin_object():
+    coll = bpy.data.collections.get('base')
+    return coll.all_objects.get('base') if coll else None
+
+
+def gap_colors(dist, warn: float, error: float):
+    """RGBA per vertex for its distance off the driver body."""
+    import numpy as np
+    d = np.asarray(dist, float)[:, None]
+    near, mid, far, err, past = (np.array(c) for c in (GAP_NEAR, GAP_WARN, GAP_FAR, GAP_ERROR, GAP_PAST))
+    t1 = np.clip(d / warn, 0, 1)
+    t2 = np.clip((d - warn) / (error - warn), 0, 1)
+    rgb = np.where(d <= warn, near + (mid - near) * t1, far + (err - far) * t2)
+    rgb = np.where(d > error, past, rgb)
+    return np.concatenate([rgb, np.ones((len(d), 1))], 1)
+
+
+def add_reference(V, F) -> None:
+    """The file's reference collection with the visible driver body (kit frame V, F), if it has none:
+    as base_mesh.add_reference writes it into a new base file."""
+    if bpy.data.collections.get(REF_COLLECTION) is not None:
+        return
+    cr = bpy.data.collections.new(REF_COLLECTION)
+    bpy.context.scene.collection.children.link(cr)
+    me = bpy.data.meshes.new(REF_OBJECT)
+    me.from_pydata([(float(x), -float(z), float(y)) for x, y, z in V], [], [tuple(int(i) for i in f) for f in F])
+    me.update()
+    ob = bpy.data.objects.new(REF_OBJECT, me)
+    cr.objects.link(ob)
+    ob.display_type = 'WIRE'
+    ob.hide_select = True
+    ob.hide_render = True
+
+
+def paint_gap(path: str) -> str:
+    """Paints the check's distances (base_mesh.py check --gap) onto the skin as the color attribute
+    GAP_ATTRIBUTE and adds the reference if the file has none. Returns what to tell the artist."""
+    import numpy as np
+    d = np.load(path)
+    add_reference(d['ref_V'], d['ref_F'])
+    skin = skin_object()
+    dist = d['dist']
+    if skin is None or len(dist) != len(skin.data.vertices):
+        return ('No heatmap: the skin as the build reads it (modifiers applied) has '
+                f'{len(dist)} vertices and the mesh {len(skin.data.vertices) if skin else 0}. Apply the '
+                'modifiers that add or remove vertices to see it.')
+    me = skin.data
+    attr = me.color_attributes.get(GAP_ATTRIBUTE) or me.color_attributes.new(GAP_ATTRIBUTE, 'FLOAT_COLOR',
+                                                                             'POINT')
+    attr.data.foreach_set('color', gap_colors(dist, float(d['warn']), float(d['error'])).ravel())
+    me.color_attributes.active_color = attr
+    me.update()
+    warn, error = float(d['warn']) * 100, float(d['error']) * 100
+    n_warn, n_err = int((dist > d['warn']).sum()), int((dist > d['error']).sum())
+    return (f'Heatmap painted ({GAP_ATTRIBUTE}): green on the driver, yellow at {warn:.0f} cm, red at '
+            f'{error:.0f} cm. {n_warn} vertices past {warn:.0f} cm, {n_err} past {error:.0f} cm.')
 
 
 def same_file(a: str, b: str) -> bool:
@@ -356,19 +425,34 @@ class TTG_OT_new_file(bpy.types.Operator):
 
 
 class TTG_OT_new_base(bpy.types.Operator):
-    """Start a base mesh file from the scripted test base (its skin, head styles and features, in the format
-    the build reads: base_mesh.py), saved where you choose and opened"""
+    """Start a base mesh file, in the format the build reads (base_mesh.py), saved where you choose and
+    opened. Every new base file holds the driver body as a locked wire reference"""
     bl_idname = 'ttg.new_base'
     bl_label = 'New Base File'
 
     filepath: StringProperty(subtype='FILE_PATH')
     filter_glob: StringProperty(default='*.blend', options={'HIDDEN'})
+    source: EnumProperty(items=[
+        ('scripted', 'Scripted base', 'The scripted test base: a stylized head in two styles, mitten hands, '
+                                      'eyes, brows, ears and hair, all triangles'),
+        ('anny', 'Anny', "Anny's full-resolution body (the driver's own, mostly quads): realistic head and "
+                         'hands with fingers, no head styles or features'),
+    ], default='scripted', options={'HIDDEN'})
+
+    @classmethod
+    def description(cls, _context, props):
+        if props.source == 'anny':
+            return ("Start a base mesh file from Anny's full-resolution body: the driver's own surface in "
+                    'quads, with its realistic head and hands to restyle. Saved where you choose and opened')
+        return ('Start a base mesh file from the scripted test base: its skin, head styles and features. '
+                'Saved where you choose and opened')
 
     def invoke(self, context, _event):
         if bpy.data.is_dirty:
             self.report({'ERROR'}, 'Save or revert this file first')
             return {'CANCELLED'}
-        self.filepath = os.path.join(pipeline_dir(), 'base', 'my_base.blend')
+        name = 'anny_base.blend' if self.source == 'anny' else 'my_base.blend'
+        self.filepath = os.path.join(pipeline_dir(), 'base', name)
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
@@ -377,7 +461,7 @@ class TTG_OT_new_base(bpy.types.Operator):
         if os.path.exists(path):
             self.report({'ERROR'}, f'{os.path.basename(path)} exists already: choose another name')
             return {'CANCELLED'}
-        code, lines = run_base_tool('write-scripted', path)
+        code, lines = run_base_tool('write-' + self.source, path)
         if code != 0 or not os.path.exists(path):
             self.report({'ERROR'}, 'Writing the base failed: ' + ' '.join(lines[-2:]))
             return {'CANCELLED'}
@@ -387,7 +471,8 @@ class TTG_OT_new_base(bpy.types.Operator):
 
 class TTG_OT_check_base(bpy.types.Operator):
     """Check the saved base file against the base contract (base_mesh.py): what the build would make of it,
-    and everything it would refuse or warn about"""
+    and everything it would refuse or warn about. Paints each skin vertex by its distance off the driver
+    body (the color attribute driver_gap) and adds the driver as a reference if the file has none"""
     bl_idname = 'ttg.check_base'
     bl_label = 'Check Base'
 
@@ -396,10 +481,46 @@ class TTG_OT_check_base(bpy.types.Operator):
         return bool(open_file()) and is_base_file()
 
     def execute(self, _context):
+        import tempfile
         if bpy.data.is_dirty:
             bpy.ops.wm.save_mainfile()
-        _, lines = run_base_tool('check', open_file())
-        _base_report[open_file()] = lines or ['The check printed nothing: see the system console']
+        path = open_file()
+        gap = os.path.join(tempfile.gettempdir(), 'ttg_base_gap.npz')
+        if os.path.exists(gap):
+            os.remove(gap)
+        code, lines = run_base_tool('check', path, '--gap', gap)
+        _base_report[path] = lines or ['The check printed nothing: see the system console']
+        _gap_note[path] = paint_gap(gap) if code == 0 and os.path.exists(gap) else ''
+        return {'FINISHED'}
+
+
+def gap_shown(context) -> bool:
+    space = context.space_data
+    return bool(space and space.type == 'VIEW_3D' and space.shading.type == 'SOLID'
+                and space.shading.color_type == 'ATTRIBUTE')
+
+
+class TTG_OT_show_gap(bpy.types.Operator):
+    """Color the viewport by each skin vertex's distance off the driver body (the last Check Base's
+    heatmap), or back to the materials' colors"""
+    bl_idname = 'ttg.show_gap'
+    bl_label = 'Show Driver Gap'
+
+    @classmethod
+    def poll(cls, context):
+        skin = skin_object()
+        return (skin is not None and skin.data.color_attributes.get(GAP_ATTRIBUTE) is not None
+                and context.space_data is not None and context.space_data.type == 'VIEW_3D')
+
+    def execute(self, context):
+        shading = context.space_data.shading
+        if gap_shown(context):
+            shading.color_type = 'MATERIAL'
+        else:
+            shading.type = 'SOLID'
+            shading.color_type = 'ATTRIBUTE'
+            me = skin_object().data
+            me.color_attributes.active_color = me.color_attributes[GAP_ATTRIBUTE]
         return {'FINISHED'}
 
 
@@ -611,7 +732,7 @@ class TTG_PT_garments(bpy.types.Panel):
         _chars = max(16, int(context.region.width / (7.2 * context.preferences.system.ui_scale)) - 4)
         layout = self.layout
         if is_base_file():
-            self.draw_base(layout.box())
+            self.draw_base(layout.box(), context)
             self.draw_preview(layout.box())
             return
         self.draw_file(layout.box())
@@ -620,7 +741,7 @@ class TTG_PT_garments(bpy.types.Panel):
             self.draw_outfits(layout.box(), context.active_object)
         self.draw_preview(layout.box())
 
-    def draw_base(self, box):
+    def draw_base(self, box, context):
         box.label(text='Base mesh', icon='OUTLINER_OB_ARMATURE')
         path = open_file()
         active = os.path.exists(base_file())
@@ -637,6 +758,11 @@ class TTG_PT_garments(bpy.types.Panel):
             icon = 'ERROR' if line.startswith(('error', 'Traceback', 'ValueError')) else (
                 'INFO' if line.startswith('warn') else 'BLANK1')
             wrapped(col, line, icon)
+        if _gap_note.get(path):
+            wrapped(col, _gap_note[path], 'COLOR')
+        if TTG_OT_show_gap.poll(context):
+            box.operator(TTG_OT_show_gap.bl_idname, icon='SHADING_SOLID',
+                         text='Hide Driver Gap' if gap_shown(context) else 'Show Driver Gap')
         box.operator(TTG_OT_use_base.bl_idname, icon='EXPORT')
         box.operator(TTG_OT_new_file.bl_idname, icon='FILE_NEW')
 
@@ -657,7 +783,9 @@ class TTG_PT_garments(bpy.types.Panel):
         if garments_collection() is None:
             wrapped(box, "No 'garments' collection here: start from a new garment file", 'ERROR')
         box.operator(TTG_OT_new_file.bl_idname, icon='FILE_NEW')
-        box.operator(TTG_OT_new_base.bl_idname, icon='OUTLINER_OB_ARMATURE')
+        box.operator(TTG_OT_new_base.bl_idname, icon='OUTLINER_OB_ARMATURE').source = 'scripted'
+        box.operator(TTG_OT_new_base.bl_idname, icon='OUTLINER_OB_ARMATURE',
+                     text='New Base File from Anny').source = 'anny'
 
     def draw_garment(self, box, context):
         box.label(text='Garment', icon='MOD_CLOTH')
@@ -780,7 +908,8 @@ class TTG_Preferences(bpy.types.AddonPreferences):
         self.layout.prop(self, 'godot_path')
 
 
-CLASSES = (TTG_OT_new_file, TTG_OT_new_base, TTG_OT_check_base, TTG_OT_use_base, TTG_OT_add_to_build,
+CLASSES = (TTG_OT_new_file, TTG_OT_new_base, TTG_OT_check_base, TTG_OT_show_gap, TTG_OT_use_base,
+           TTG_OT_add_to_build,
            TTG_OT_make_garment, TTG_OT_toggle_outfit, TTG_OT_new_outfit, TTG_OT_preview, TTG_OT_open_log, TTG_PT_garments, TTG_Preferences)
 
 

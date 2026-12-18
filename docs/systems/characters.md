@@ -48,6 +48,7 @@ Inputs in `data/` (none ship; licenses in `THIRD_PARTY_LICENSES.md` "Character p
 | File | What | Made by |
 |---|---|---|
 | `anny_variants.npz` | The driver (Anny's coarse body, 53 bones) and its variants | Research 2026-12-01-avatars, `spikes/anny` |
+| `anny_full.npz` | Anny's neutral body in its full toeless topology, the start of `write-anny` | `anny_full.py`, with the `anny` package |
 | `registered_base.npz` | MakeHuman's base fitted onto the driver | Research 2026-12-12-character-design, `spikes/s4_mhclo` |
 | `ual1_clips.npz` | The Universal Animation Library clips as arrays | Same research, `spikes/s2_retarget` |
 | `makehuman/base.obj` | MakeHuman's hm08 base mesh, as MPFB ships it | MakeHuman (CC0, stated in the file) |
@@ -147,12 +148,32 @@ else the scripted test base (`test_body.py`). `BASE_FILE` in the environment nam
   to the skin around the head and hand bones.
 
 In Blender, the Garments tab shows a Base section for a base file: *New Base File* starts one from
-the scripted base, *Check Base* runs the contract check, *Use as the Build's Base* saves it as
-`base/base.blend`. From a console: `base_mesh.py -- check [<file>]` and `-- write-scripted <out>`.
+the scripted base, *New Base File from Anny* from Anny's full-resolution body, *Check Base* runs the
+contract check, *Use as the Build's Base* saves it as `base/base.blend`. From a console:
+`base_mesh.py -- check [<file>] [--gap <npz>]`, `-- write-scripted <out>` and `-- write-anny <out>`.
 The check stops the build on a skin that is not one surface (an edge with three faces), points
 inward, is not the driver's height, stands more than 15 cm off the driver body, or has no skin
 weighted to the head or a hand; it warns of open edges, faces with no area, and skin more than
 6 cm off the driver body (it keeps that offset on every family instead of scaling with it).
+
+**Starting from Anny, and seeing the driver (2026-12-18).** The scripted base is all triangles (the
+driver's collapsed body, one Loop step), poor for modeling by hand. `anny_full.py` (run once with the
+`anny` package, which the pipeline does not need) writes `data/anny_full.npz`: Anny's neutral body,
+the driver's own parameters, in Anny's full toeless topology (`notoes`: 12272 vertices, 12250 quads
+and 40 triangles, one closed surface). It is the driver before its topology was collapsed: the same
+bone heads, the surface a median 1.2 mm and at most 1.2 cm (the ears) off the driver's. Written as a
+base file (`write-anny`: no head styles or features, Anny's realistic head and hands with fingers),
+it passes the check (median 0.2 cm off the visible body, at most 1.3 cm; no vertex smoothed, as the
+fingers are real) and shows on every family in the live preview with the garments refitting onto it.
+
+Every new base file holds the visible driver body, the surface the skin binds to and is measured
+against, in a collection `reference` (object `driver`, wire, unselectable, not rendered); the build
+reads only the collection `base`. *Check Base* passes `--gap` and paints the skin's color attribute
+`driver_gap` from the distances: green on the driver to yellow at 6 cm, orange to red at 15 cm,
+magenta past it (*Show Driver Gap* switches the viewport's solid shading to it). It adds the
+reference to a file without one. The distances are for the skin as the build reads it, modifiers
+applied, so a modifier that adds vertices (a live Subdivision) leaves no heatmap, and the panel says
+so. On Anny's body with its head enlarged 35%, 1082 vertices read past 6 cm, at most 12.5 cm.
 
 How it is drawn: a base file's skin has no visible-body vertices of its own (`test_base.n_vis`
 0, `tb_keep` all off); its vertices are bound to the visible body (`test_base.host` `visible`,
