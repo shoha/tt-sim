@@ -418,6 +418,26 @@ takes it to 76 m and the whole preparation to 69 m, with 22 spikes. On the other
 family correctives add about a fifth back. The viking tunic goes the same way, 19.5 m sourced to
 13.9 m prepared. A smoother robe is an asset change, not a converter one.
 
+**The robe's carry, tried and paused (2026-12-18).** Renders of each stage show the raw store robe
+clean and the crumpling there from the first step, the carry from MakeHuman's body onto the base
+(`mh.Transfer`, each vertex bound to the nearest smoothed surface). Other carries were tried in
+place of the binding, in full exports on the scripted base (cm2 summed over families and QA poses;
+robe poke / through / hole / cross, viking poke / through / cross):
+
+| Carry | Robe | Viking | Over budget |
+|---|---|---|---|
+| Binding (shipped) | 288 / 814 / 35 / 73 | 95 / 313 / 234 | none |
+| Thin-plate warp of the body, 1500 points | 564 / 1017 / 114 / 66 | 91 / 237 / 189 | 1 (Hulking robe through) |
+| Warp, 4000 points | 468 / 556 / 39 / 77 | 84 / 256 / 218 | 1 (Toy viking cross 41) |
+| Warp, binding where it lands no closer to the body | 239 / 654 / 51 / 125 | 159 / 336 / 230 | 2 (viking cross) |
+| Warp for loose cloth only | 621 / 1029 / - / - | 145 / 356 / 240 | 4 |
+| Binding to a body smoothed 32 passes | 635 / 1170 / 11 / 131 | 101 / 448 / 245 | 3 |
+
+Carrying the layers of an outfit differently breaks the viking, and no carry made the robe look
+clearly smoother in side-by-side walk renders (Hulking, Toy). The work is paused at the owner's
+call: the store robe stays as shipped, and a clean robe is better modeled for the base, as the
+kirtle was. The warp is not kept in the code.
+
 **A clean test garment (2026-12-16).** To test the claim that a garment made for the base needs
 no tweaking, a kirtle was modeled the way a clean asset is meant to be made
 (`garments/src/make_kirtle.py`, writing `garments/kirtle.blend`): a long-sleeved tunic to
