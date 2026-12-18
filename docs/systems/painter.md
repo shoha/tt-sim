@@ -282,15 +282,26 @@ worker thread once their data is loaded.
   is general: any family, open-sky, held or enclosed, may hold tints.
 - **The hand-over from sun to moon.** A mood that aims the key (`moon-el` or `key-min` set:
   `PainterScene.key_lit_in`) lights the board from the sun while it is up and from a moon on the
-  far side of the sky while it is down. Between them `PainterScene.key_lit()` fades from 1 to 0 as
-  the true sun sinks to the horizon, holds 0 through the blue hour, and fades back in under the
-  moon; the key changes side in one step (`KEY_SWITCH`, el -0.125: 20:03 and 03:58 under
-  DefaultSun) inside that hold. Every material that draws a lit side reads it as `key_lit` and
-  shows its shade tone at 0: the painted ground, plants and grass marks, structures and manner
-  pieces, yards and yard ground, props and tree crowns (set by `PainterSurfaces`,
-  `PainterPlantTone`, `PainterGrassMarks`, `PainterBuildings`, `PainterVillage` and
-  `PainterTrees`), so no face changes its lit side while it shows one. Summer's blue hour takes
-  the same fade; a day filmed 19:20 to 20:50 has no frame over 5 times the median change.
+  far side of the sky while it is down, and swings between them through the blue hour
+  (`PainterScene.key_swing()`: from `SWING_FROM` el 0.3 to `SWING_TO` el -0.55, 19:53 to 20:13
+  and 03:47 to 04:07 under DefaultSun): its azimuth turns half round, continuing the sun's way,
+  while its height goes from `key-min` to `moon-el`, at most about 13.5 degrees a clock minute.
+  Tree crowns read the key's aim alone, so their lit side travels round them through the swing
+  and a crown shows a lit side and a shade side at every minute. Everything else that draws a lit
+  side reads the lit amount `PainterScene.key_lit()` as `key_lit`: it fades from 1 to 0 as the true
+  sun sinks to the horizon, holds 0 through the blue hour, and fades back in under the moon,
+  showing the shade tone at 0. That is the painted ground, plants, grass marks and yard ground (set
+  by `PainterSurfaces`, `PainterPlantTone` and `PainterGrassMarks`) and the flat-faced things:
+  structures and manner pieces, yards and props (set by `PainterBuildings` and `PainterVillage`).
+  The split follows the shapes. A crown is round, so the swinging key moves its terminator across
+  it a little at a time; a roof plane or wall is flat, so the terminator crosses the whole face at
+  once and it would pop from shade to lit in a few frames (measured on the seed village: 7495 px
+  changed in one film frame against the fade's largest 394), and a lit roof over the faded ground
+  reads as glowing. At the swing's two ends the lit amount is about 0.15, so a flat face shows at
+  most that share of its lit step while the aim turns. The key's cast shadows fade with the
+  ground's lit amount (`PainterScene.key_shadow()`) and stay under half opacity through the swing,
+  which the painted cast step draws as no shadow, so no shadow is seen sweeping. Summer and both
+  realms take the same swing.
 - **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
   tone are measured from the asset's own material. A new mood or sun elevation re-tones the same
@@ -494,15 +505,24 @@ node's, so every tree read the map origin): the block-in carries it to the fragm
 the renderer's 32), and a stroke folds the paint into its flat colour. The bush reads it per
 fragment from its instance origin (`f_lpo`). Under pools a plant's fragment holds the paint and
 light() adds 1 for the key. Water
-(not repainted, `lp_water`: its own painted surface, wash, shallows ring, strokes and foam, a little
-cool, never darker than a floor value so the deep middle never reads as a hole, and lifted in value
-only, its hue kept, in a pool. The room's light is ADDED to it as a reflection, never multiplied in,
-since blue water times an orange light is olive mud: the pool's warm gold in the water's light strokes
-and in sheen strokes drawn out toward the viewer, and the bright heart of the nearest pool drawn out
-up to 1.5 m toward the viewer as one tongue of the source's core colour, broken into soft dashes and
-moved by slow ripples, kept off the shore by the water's depth (a painted reflection: a torch beside a
-pond puts its true reflection off the water); opaque past its first 5 cm, so neither the floor's steps
-nor the dark bed show through) and TokenToon read it too. A token on the painted ground under pools stands on a
+(room water, `painter/shaders/room_water.gdshaderinc`, the one path under `light_pool_on`: a dark
+mirror, deep indigo-black glass darker than the shaded floor round it (OKLab L about 0.175 against
+the shaded flagstones' 0.21 to 0.23), one flat plane with no darker centre; a thin lighter band along
+its far shore mirrors the room's shade so the glass reads as a surface, never a hole; each light
+source in reach shows in two parts: a short stroke of the source's own colour at full chroma, gold at
+its root, rooted at the flame's mirror image when that falls on the water and else on the shore on
+the source's side, pointing toward the viewer and gone within a third of the water's width; and where
+the source's pool reaches the water, a soft glow in the pool's lit colour broken across the view into
+two or three broad shapes stretched toward the viewer, fading with the pool across the water. With
+the source off both are gone. The stroke's width and both parts' brightness sway on slow sines of 4.3
+to 6 s; no outline moves. A thin wet line follows the shore, bright where a pool lights it and dim
+elsewhere. The edge is the field's shore distance averaged over a ring of eight taps 0.45 m out,
+starting 0.1 m inside the contour, a translucent wet band to 0.3 m and opaque past it, never the
+depth buffer's cut with the coarse ground mesh, which draws a polygon. The sources are the light-pool
+field's own (`LightPoolField.mirror_sources`, the eight largest, with a flame height per kind),
+handed to the shared water material as `room_src` and `room_src_col` by PainterWater whenever the
+field's `revision` moves; the water's heart and half-width come per fragment from its chords across
+and along the view, since one material draws every body) and TokenToon read it too. A token on the painted ground under pools stands on a
 soft contact ellipse on its collision box (as its pin's: a skinned model's mesh bounds are its rest
 pose's and can sit metres off its body), turned with its body by the box's two half extents and its
 yaw (`tok_body`), full inside 0.8 of the box and gone by 1.6 of it, so a long body is covered from

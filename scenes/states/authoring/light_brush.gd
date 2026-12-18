@@ -14,15 +14,23 @@ extends BrushMode
 ## lets it go; Delete (or the pane's Delete) removes the picked light. Nothing deletes on a right
 ## click.
 ##
-## One point. The pointer's point (hit_surface) is the light's foot: the floor SEEN under the hand
-## (LightFloor), so the mark, the reach ring's centre and the pool all stand where the hand is.
-## Over the rock's ink top a light cannot stand: the foot slides to a floor within
-## LightFloor.SLIDE_M, and with none that near the cursor is the small dot at the hand, the hint
-## row offers no placing and a press places nothing (`refused`).
+## One point. The pointer's point (hit_surface) is the light's foot, aimed by Place's one rule
+## (LightFloor.aim): the floor under the hand, also through a near stub or the ink cap (`through`),
+## so the mark, the reach ring's centre and the pool all stand where the hand is. Where that floor
+## is hidden behind a stub the wall stays whole under PlaceBrush.stub_look's STUB_DASHED, and
+## the foot's dot draws over it with the reach ring only where its floor is seen; under STUB_PEEK
+## the stub opens round the line of sight to the foot as it does for Place (wall_peek, the same
+## room_peek). The foot and its dot draw over the world. A point that lands in rock comes in to a
+## floor within LightFloor.AIM_REACH_M; with none that near, or on another light's stand
+## (`on_stand`), the cursor is the refused ring at the hand
+## (Place's own refused mark, BrushCursor.draw_refused_ring, the size of the light's footprint and
+## never smaller than Place's marker: refused_radius), the hint row's Click chip stands off in place
+## (on a stand saying why, PlaceBrush.STAND_TEXT) and a press places nothing (`refused`).
 ##
 ## The reach ring is the shared ring stroke (BrushCursor.ring_strokes), drawn only where the reach
-## lands on floor or open ground and never under the hint row: faint at rest and on hover, the
-## place tint when its light is picked or the pointer is on its edge.
+## lands on floor or open ground seen over the stubs (LightFloor.is_seen_over_cut) and never under
+## the hint row: faint at rest and on hover, the place tint when its light is picked or the pointer
+## is on its edge.
 ##
 ## A hold writes nothing until its release: each step shows the light through LightView.preview
 ## (one source set in the pool field, its mark moved; the field rasters once a frame for the
@@ -58,6 +66,8 @@ const RING_POINTS := 72
 const HINT_CLEAR_PX := 64.0
 ## The shortest piece of a reach ring drawn (screen px): a shorter piece reads as a stray dash.
 const MIN_RUN_PX := 60.0
+## The refused mark's tint (over rock with no floor near): the board's refusal red, as Place's.
+const REFUSED_TINT := BrushCursor.REFUSED_TINT
 
 ## The kind a press on empty ground places (MapLightIO.KINDS).
 var kind: String = "torch"
@@ -71,9 +81,17 @@ var hold: Hold = Hold.NONE
 var held: Dictionary = {}
 ## The hint rows last laid on the bar.
 var rows: Array = []
-## True while the pointer is over rock with no floor near (see the header): nothing is placed.
+## True while the pointer is over rock with no floor near or on another light's stand (see the
+## header): nothing is placed.
 var refused := false
+## True while the point is refused because it lies on another light's stand (LightMarks.on_stand).
+var on_stand := false
+## True while the foot is a floor hidden behind a stub or the ink cap (LightFloor.aim's `through`).
+var through := false
 
+## How open the stub in front of a hidden foot stands (0..1), and where (wall_peek).
+var _peek := 0.0
+var _peek_at := Vector3.ZERO
 ## The light hovered last: its ring stays grabbable while the pointer is inside its reach.
 var _last_hover := -1
 var _hold_id := -1
@@ -108,8 +126,13 @@ func hint_rows() -> Array:
 				Over.RING:
 					out = [{"key": "Drag", "action": "Resize"}]
 				_:
-					if not refused:
-						out = [{"key": "Click", "action": "Place " + String(WORDS.get(kind, kind))}]
+					# Refused, the Click chip stands off in place, as Place's, and on another
+					# light's stand says why.
+					out = [{"key": "Click", "action": "Place " + String(WORDS.get(kind, kind))}]
+					if refused:
+						out[0]["off"] = true
+						if on_stand:
+							out[0]["action"] = PlaceBrush.STAND_TEXT
 			if picked >= 0:
 				out.append({"key": "Del", "action": "Delete"})
 	if hold != Hold.NONE or picked >= 0:
@@ -137,6 +160,7 @@ func frame(brush: BrushTool) -> void:
 		_hover(brush, view)
 	elif brush.hit != Vector3.INF:
 		_follow(brush, view)
+	_open_peek(brush)
 	_lay_hints()
 
 
@@ -211,6 +235,7 @@ func leave(brush: BrushTool) -> void:
 	over = Over.GROUND
 	over_id = -1
 	rows = []
+	_peek = 0.0
 	if hold != Hold.NONE:
 		cancel(brush)
 
@@ -248,27 +273,73 @@ static func snap_to_wall(runs: Array, at: Vector2) -> Vector2:
 	return p + n * (float(wall["half"]) + FACE_GAP_M)
 
 
-## The pointer's point is the light's foot, the floor seen under the hand (LightFloor.foot_under;
-## see the header "One point"). Over rock with no floor near it is the ray's point on the rock's
-## top, where the cursor's dot is drawn, and `refused` is set. On a map without a floor, or over
-## open ground, it is the terrain hit.
+## The pointer's point is the light's foot, the hand's aim through the near wall (LightFloor.aim,
+## Place's rule; see the header "One point"), with `through` set where that floor is hidden behind a
+## stub or the ink cap. Over rock with no floor within reach it is the ray's point on the cut's
+## plane, where the refused ring is drawn, and `refused` is set; on another light's stand (any light
+## but the one held) `refused` and `on_stand` are set. On a map without a floor, or over open
+## ground, it is the terrain hit.
 func hit_surface(
 	editor: AuthoringEditor, origin: Vector3, direction: Vector3, ground: Vector3
 ) -> Vector3:
 	refused = false
+	on_stand = false
+	through = false
 	var f := _floor_of(editor)
 	if f == null:
 		return ground
 	var o := editor.to_map(origin)
 	var d := editor.to_map(origin + direction) - o
-	var foot := f.foot_under(o, d)
-	if foot.is_empty():
+	var aimed := f.aim(o, d)
+	if aimed.is_empty():
 		refused = true
-		var t := (f.plan.base_y + f.plan.ceiling_m - o.y) / d.y if absf(d.y) > 1e-5 else -1.0
+		var cut := RoomLook.cut_of(f.plan.floor_span()).y
+		var t := (cut - o.y) / d.y if absf(d.y) > 1e-5 else -1.0
 		return editor.to_world(o + d * t) if t > 0.0 else ground
-	if bool(foot["open"]):
+	if bool(aimed["open"]):
 		return ground
-	return editor.to_world(foot["at"])
+	through = bool(aimed["through"])
+	var at: Vector3 = aimed["at"]
+	on_stand = LightMarks.on_stand(_others(editor), Vector2(at.x, at.z))
+	refused = on_stand
+	return editor.to_world(at)
+
+
+## The map's lights but the one a hold carries (a light moved over its own stand is not refused).
+func _others(editor: AuthoringEditor) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for l: Dictionary in editor.document.lights:
+		if hold == Hold.NONE or int(l.get("id", -1)) != _hold_id:
+			out.append(l)
+	return out
+
+
+## The patch the stub in front of a hidden foot opens (PlaceBrush.STUB_PEEK, the same room_peek as
+## Place's): world centre in xyz, how open in w (0 closed).
+func wall_peek(_brush: BrushTool) -> Vector4:
+	if _peek <= 0.0:
+		return Vector4.ZERO
+	return Vector4(_peek_at.x, _peek_at.y, _peek_at.z, _peek)
+
+
+## Opens the stub in front of the foot while the foot is a floor hidden behind it and the hand
+## places or carries a light there (see wall_peek), closing it over PlaceBrush.PEEK_S otherwise.
+func _open_peek(brush: BrushTool) -> void:
+	var carrying := hold == Hold.PLACE or hold == Hold.MOVE
+	var open := (
+		PlaceBrush.stub_look == PlaceBrush.STUB_PEEK
+		and _floor != null
+		and through
+		and not refused
+		and brush.hit != Vector3.INF
+		and (carrying or (hold == Hold.NONE and over == Over.GROUND))
+	)
+	if open:
+		_peek_at = brush.hit
+	var still := UiMotion.reduced()
+	var dt := brush.get_process_delta_time()
+	var rate := 1.0 if still else minf(dt, PlaceBrush.GLIDE_FRAME_S) / PlaceBrush.PEEK_S
+	_peek = move_toward(_peek, 1.0 if open else 0.0, rate)
 
 
 ## The floor of `editor`'s plan, rebuilt when the plan changes (each edit replaces it).
@@ -311,15 +382,15 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	if over != Over.GROUND or brush.hit == Vector3.INF:
 		return
 	if refused:
-		# Over rock with no floor near: only the small dot at the hand.
-		_draw_dot(cursor, cursor.camera.unproject_position(brush.hit), 2.5)
+		# Over rock with no floor near, or on another light's stand: the refused ring at the hand.
+		cursor.draw_refused_ring(brush.hit, refused_radius(kind))
 		return
 	# The reach a click here would give, faint, on the point it stands on.
 	var p: Dictionary = MapLightIO.PRESETS.get(kind, MapLightIO.PRESETS["torch"])
 	var at := snap_for(view, kind, brush.editor.to_map_xz(brush.hit))
 	var foot := brush.editor.to_world(Vector3(at.x, brush.editor.to_map(brush.hit).y, at.y))
 	_draw_reach(brush, cursor, foot, float(p["radius"]), _faint(REACH_ALPHA))
-	_draw_dot(cursor, cursor.camera.unproject_position(foot), 3.5)
+	_draw_dot(cursor, cursor.camera.unproject_position(foot), 3.5, BrushCursor.PLACE_TINT)
 
 
 ## The reach ring of a light at world point `foot` with map `radius`, in the shared ring stroke
@@ -351,7 +422,7 @@ func _draw_reach(
 				f == null
 				or (
 					f.in_region(region, xz)
-					and f.is_seen(Vector3(xz.x, centre.y, xz.y), toward)
+					and f.is_seen_over_cut(Vector3(xz.x, centre.y, xz.y), toward)
 				)
 			)
 		)
@@ -367,6 +438,13 @@ func _draw_reach(
 			run_px = 0.0
 
 
+## The refused ring's world radius for a light of `kind`: its footprint (LightMarks.STAND_M), never
+## smaller than Place's marker (PlaceBrush.PLACE_MARKER_M), so the two tools refuse with one mark.
+## Pure.
+static func refused_radius(light_kind: String) -> float:
+	return maxf(float(LightMarks.STAND_M.get(light_kind, 0.0)), PlaceBrush.PLACE_MARKER_M)
+
+
 ## The light's foot on screen: a ring of the tint, filled when its light is picked or held.
 static func _draw_foot(cursor: BrushCursor, foot: Vector3, tint: Color, filled: bool) -> void:
 	var dot := cursor.camera.unproject_position(foot)
@@ -376,10 +454,10 @@ static func _draw_foot(cursor: BrushCursor, foot: Vector3, tint: Color, filled: 
 		cursor.canvas.draw_circle(dot, 3.5, tint)
 
 
-## The small dot at screen point `at`, `r` px, over its shadow.
-static func _draw_dot(cursor: BrushCursor, at: Vector2, r: float) -> void:
+## The small dot at screen point `at`, `r` px, in `tint` over its shadow.
+static func _draw_dot(cursor: BrushCursor, at: Vector2, r: float, tint: Color) -> void:
 	cursor.canvas.draw_circle(at, r + 1.0, BrushCursor.SHADOW_COLOR)
-	cursor.canvas.draw_circle(at, r, BrushCursor.PLACE_TINT)
+	cursor.canvas.draw_circle(at, r, tint)
 
 
 ## Reads what the pointer is over (MARK, RING or GROUND, and whose).
@@ -444,7 +522,8 @@ func _hover(brush: BrushTool, view: LightView) -> void:
 func _follow(brush: BrushTool, view: LightView) -> void:
 	var at := brush.editor.to_map_xz(brush.hit)
 	if refused and hold != Hold.RESIZE:
-		# Over rock with no floor near: the held light stays at its last foot.
+		# Over rock with no floor near, or on another light's stand: the held light stays at its
+		# last foot.
 		return
 	_last_foot = at
 	if _press_at != Vector2.INF and at.distance_to(_press_at) > CLICK_M:

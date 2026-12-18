@@ -10,6 +10,10 @@ signal expanded_changed(expanded: bool)
 
 const CHEVRON_SIZE := 16.0
 const ICON_SIZE := 28.0
+## The gap between the header's chevron, picture and title.
+const HEADER_GAP := 6
+## How far a nested body stands in: the chevron and the header's gap, to the title's left edge.
+const NEST_INDENT := CHEVRON_SIZE + HEADER_GAP
 
 @export var title: String = "Advanced":
 	set(value):
@@ -37,6 +41,10 @@ const ICON_SIZE := 28.0
 ## clip (which cuts a button's shadow and focus ring) then reaches out by the glass ring's room on
 ## every side (ShadowOutset) while the body stays exactly where it was.
 var button_room: bool = false
+
+## Set before the foldout is ready when its body holds foldouts of its own: the body stands in by
+## NEST_INDENT, so a child's chevron sits under this one's title and the two levels read apart.
+var nested: bool = false
 
 var body: VBoxContainer
 
@@ -86,7 +94,7 @@ func _build_header() -> void:
 	_header.name = "Header"
 	_header.mouse_filter = Control.MOUSE_FILTER_STOP
 	_header.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_header.add_theme_constant_override("separation", 6)
+	_header.add_theme_constant_override("separation", HEADER_GAP)
 	_header.gui_input.connect(_on_header_gui_input)
 	add_child(_header)
 
@@ -167,6 +175,8 @@ func _build_body() -> void:
 		body.offset_right = -room.z
 		body.offset_top = room.y
 		body.offset_bottom = room.y
+	if nested:
+		body.offset_left += NEST_INDENT
 	body.resized.connect(_on_body_resized)
 	_clip.add_child(body)
 

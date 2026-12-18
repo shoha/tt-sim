@@ -199,6 +199,12 @@ func fade_cut(_brush: BrushTool) -> Vector4:
 	return Vector4.ZERO
 
 
+## The patch a room's stubs open while the tool is out (BrushTool.PEEK_PARAM): world centre of the
+## point seen through it in xyz, how open in w. Default: none (w 0).
+func wall_peek(_brush: BrushTool) -> Vector4:
+	return Vector4.ZERO
+
+
 ## The ring's tint. Default: the glass accent.
 func cursor_tint(_brush: BrushTool) -> Color:
 	return BrushCursor.PLACE_TINT

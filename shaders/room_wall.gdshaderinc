@@ -79,6 +79,34 @@ varying vec3 mp;
 varying vec3 wp;
 varying vec3 wn;
 
+// The Place and Light tools' peek (BrushTool.PEEK_PARAM, PlaceBrush.STUB_PEEK): xyz the world
+// point of a ring or a light's foot hidden behind a stub, w how open the wall stands in front of it
+// (0 closed). A fragment nearer the camera than that point and within PEEK_R of the line of sight to
+// it (view space, so a perspective and an orthographic camera alike) opens: the stub drops to its
+// sill where peek_open passes one half, PEEK_R - PEEK_SOFT / 2 = 1.2 m from the line, twice the
+// Place ring's 0.6 m radius, and darkens a little beyond (room_wall.gdshader); the ghost above it
+// thins (room_wall_ghost.gdshader), so the ring is seen whole on the floor.
+global uniform vec4 room_peek;
+const float PEEK_R = 1.45;
+const float PEEK_SOFT = 0.5;
+
+// How open the wall stands at view-space point `v` (0 closed, 1 open; see room_peek).
+float peek_open(vec3 v, mat4 view, mat4 proj) {
+	if (room_peek.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 pv = (view * vec4(room_peek.xyz, 1.0)).xyz;
+	bool ortho = proj[3][3] > 0.5;
+	vec3 dir = ortho ? vec3(0.0, 0.0, -1.0) : normalize(pv);
+	vec3 base = ortho ? vec3(pv.xy, 0.0) : vec3(0.0);
+	float along = dot(v - base, dir);
+	if (along > dot(pv - base, dir) - 0.05) {
+		return 0.0;
+	}
+	float off = length((v - base) - dir * along);
+	return room_peek.w * (1.0 - smoothstep(PEEK_R - PEEK_SOFT, PEEK_R, off));
+}
+
 float h21(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }

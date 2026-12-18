@@ -65,6 +65,11 @@ const KINDS := {
 	"shaft": {"breathe": 0.0, "firm": 0.75},
 }
 const DEFAULT_KIND := "torch"
+## Per kind, the height (meters above the floor) of the flame or opening a mirror shows: a torch's
+## or lamp's head on its post, a fire's flames low, a shaft's opening overhead.
+const FLAME_Y := {"torch": 1.55, "lamp": 1.6, "hearth": 0.5, "fire": 0.5, "shaft": 3.0}
+## How many sources a mirror shows (mirror_sources; room_water.gdshaderinc's RW_SRC).
+const MIRROR_MAX := 8
 ## The shader globals that hold the room palette, in step order (shade, middle, lit, core).
 const PALETTE_GLOBALS: Array[StringName] = [
 	&"light_pool_shade", &"light_pool_mid", &"light_pool_lit", &"light_pool_core"
@@ -78,6 +83,9 @@ var size := Vector2i.ZERO
 var texel_m := TEXEL_M
 ## What was last published: {"on", "rect"} (tests and probes; the renderer holds the texture).
 var published: Dictionary = {}
+## Counts every change to the sources (set, moved or removed), so a reader of mirror_sources()
+## refreshes only when it moves.
+var revision := 0
 
 var _lights: Dictionary = {}
 var _occluders: Array[PackedVector2Array] = []
@@ -179,6 +187,7 @@ func set_light(id: String, record: Dictionary) -> void:
 	_lights[id] = light
 	_depths.erase(id)
 	_dirty.append(_rect_of(light))
+	revision += 1
 	_queue()
 
 
@@ -189,6 +198,7 @@ func remove_light(id: String) -> void:
 	_dirty.append(_rect_of(_lights[id]))
 	_lights.erase(id)
 	_depths.erase(id)
+	revision += 1
 	_queue()
 
 
@@ -211,6 +221,31 @@ func clear() -> void:
 ## The number of sources.
 func count() -> int:
 	return _lights.size()
+
+
+## The sources a mirror shows (the water under the pools reflects them, room_water.gdshaderinc):
+## the `limit` largest by strength times radius, as {"src": PackedVector4Array of (x, flame height
+## above the floor per FLAME_Y, z, radius), "col": PackedVector4Array of (sRGB r, g, b, strength)},
+## each padded to `limit` with zeros (a zero radius is no source). Pure of the field's state.
+func mirror_sources(limit: int = MIRROR_MAX) -> Dictionary:
+	var lights: Array = _lights.values()
+	lights.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			return a["strength"] * a["radius"] > b["strength"] * b["radius"]
+	)
+	var src := PackedVector4Array()
+	var col := PackedVector4Array()
+	for k in limit:
+		if k >= lights.size():
+			src.append(Vector4.ZERO)
+			col.append(Vector4.ZERO)
+			continue
+		var light: Dictionary = lights[k]
+		var xz := Vector2(light["xz"])
+		var c := Color(light["color"])
+		src.append(Vector4(xz.x, FLAME_Y.get(light["kind"], 1.0), xz.y, light["radius"]))
+		col.append(Vector4(c.r, c.g, c.b, light["strength"]))
+	return {"src": src, "col": col}
 
 
 ## Whether the pools are read: true only while the board is Painted under an enclosed mood

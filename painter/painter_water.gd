@@ -67,6 +67,9 @@ const SHADE_SHARE := 0.55
 const FALL_UNIFORMS: Array[StringName] = [&"p_foam", &"p_sky"]
 ## The uniform both shaders read the one water clock from.
 const CLOCK_UNIFORM := &"p_clock"
+## The uniforms that hold the light sources the room water mirrors: (x, flame height, z, radius)
+## and (sRGB colour, strength) per source (LightPoolField.mirror_sources).
+const ROOM_SRC_UNIFORMS: Array[StringName] = [&"room_src", &"room_src_col"]
 
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
@@ -86,6 +89,8 @@ var shade_opt: int = 7:
 			_water.set_shader_parameter(&"shade_opt", value)
 
 var _clock_us: int = 0
+## The light-pool field's revision the room sources were last handed over at (-1: never).
+var _mirror_rev: int = -1
 var _water: ShaderMaterial = null
 var _fall: ShaderMaterial = null
 var _field: PainterWaterField = null
@@ -122,7 +127,10 @@ func release() -> void:
 	if tree != null and tree.process_frame.is_connected(_tick):
 		tree.process_frame.disconnect(_tick)
 	if _water != null and _water_classic != null:
+		for uniform: StringName in ROOM_SRC_UNIFORMS:
+			_water.set_shader_parameter(uniform, null)
 		_restore(_water, _water_classic)
+	_mirror_rev = -1
 	if _fall != null and _fall_classic != null:
 		_restore(_fall, _fall_classic)
 	_water = null
@@ -196,8 +204,22 @@ func _tick() -> void:
 	clock_t += dt
 	if _water != null:
 		_water.set_shader_parameter(CLOCK_UNIFORM, clock_t)
+		_mirror_sources()
 	if _fall != null:
 		_fall.set_shader_parameter(CLOCK_UNIFORM, clock_t)
+
+
+## Hands the water material the light sources its room water mirrors (ROOM_SRC_UNIFORMS, from the
+## light-pool field every painted surface reads), whenever the field's sources change. The shader
+## reads them only under the pools (light_pool_on), so outdoor water never sees them.
+func _mirror_sources() -> void:
+	var field := LightPoolField.shared()
+	if field.revision == _mirror_rev:
+		return
+	_mirror_rev = field.revision
+	var sources := field.mirror_sources()
+	_water.set_shader_parameter(ROOM_SRC_UNIFORMS[0], sources["src"])
+	_water.set_shader_parameter(ROOM_SRC_UNIFORMS[1], sources["col"])
 
 
 func _swap() -> void:

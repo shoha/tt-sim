@@ -5,7 +5,11 @@ extends GutTest
 ## hand over a near stub or the ink cap, never the room's far side; the wall's foot over a far
 ## wall's face; calm as the hand walks across each wall; refused far out on the rock. A piece set on
 ## a floor stands at the floor's height; nothing is placed on rock; a click beside a scaled piece
-## places; a placement undoes, redoes, saves and reopens. The pane offers the enclosed places only,
+## places; a placement undoes, redoes, saves and reopens; a placed light's stand is refused, by the
+## ring and by place_prop, and the Click chip says why. The refused ring is the board's red with no
+## glow; the drawn ring glides over a jump of the point and is the point itself on the floor, whole
+## and in the look it left until it arrives, and never glides under reduce motion; a ring behind a
+## stub has two looks. The pane offers the enclosed places only,
 ## the map's own leading with a piece picked, and a picked tile's closed group opens. On an open map
 ## the pointer's point, the hint row and the pane are as they were. Saved under DIR, removed after
 ## each test.
@@ -211,7 +215,7 @@ func test_a_click_beside_a_scaled_piece_places_and_one_on_it_takes_it() -> void:
 	var rule := _rule(rig)
 	var centre := rig.editor.to_world(Vector3(-1.0, _base(rig), -1.0))
 	var placed := rig.editor.place_prop(rule, centre, Vector3.UP)
-	placed = rig.editor.scale_prop(placed, 3.0, rule)
+	placed = rig.editor.scale_prop(placed, 3.0)
 	rig.editor.commit_prop_edit()
 	var mode := PlaceBrush.new()
 	_aim(mode, rig, Vector2(0.0, 0.0))
@@ -263,7 +267,18 @@ func test_an_open_map_aims_at_its_ground_with_the_base_hint_row() -> void:
 	assert_eq(mode.hit_surface(rig.editor, origin, Vector3.DOWN, ground), ground, "the ground")
 	assert_false(mode.refused)
 	mode.rule = {"key": "boulder"}
-	assert_eq(mode.hint_rows(), [], "the bar keeps its base keys")
+	assert_eq(
+		mode.hint_rows(),
+		[
+			{"key": "Click", "action": "Place boulder"},
+			{"key": "Drag", "action": "Turn it"},
+			{"key": "Shift + Scroll", "action": PlaceBrush.RESIZE_TEXT},
+		],
+		"the row says what a click places and how a piece is resized"
+	)
+	# The Thin / Clear ring stands on the terrain hit, as on main.
+	var thin := ThinBrush.new()
+	assert_eq(thin.hit_surface(rig.editor, origin, Vector3.DOWN, ground), ground, "thin: the ground")
 	# A piece is taken anywhere over its pick extent, as on main (no floor: pick_at is prop_at).
 	var rule := rig.editor.species_rule("temperate_forest_summer_s1", "rock")
 	var placed := rig.editor.place_prop(rule, ground, Vector3.UP)
@@ -282,13 +297,275 @@ func test_the_hint_row_names_the_piece_a_click_places() -> void:
 	var mode := PlaceBrush.new()
 	mode.rule = _rule(rig)
 	_aim(mode, rig, Vector2(0.0, 0.0))
-	assert_eq(mode.hint_rows()[0], {"key": "Click", "action": "Place rock"})
+	var name := AuthoringPanel.place_label(mode.rule, rig.editor.palette_root).to_lower()
+	assert_eq(mode.hint_rows()[0], {"key": "Click", "action": "Place " + name})
+	assert_string_ends_with(name, "rock")
 	_aim(mode, rig, Vector2(10.0, 9.0))
 	var off := mode.hint_rows()
-	assert_eq(off.size(), 2, "far out on the rock the chips stay, so the row keeps its width")
+	assert_eq(off.size(), 3, "far out on the rock the chips stay, so the row keeps its width")
 	for row: Dictionary in off:
 		assert_true(bool(row.get("off", false)), "%s reads off" % row["key"])
-	assert_eq(PlaceBrush.REFUSED_TINT, CollapseMode.REFUSED_TINT, "refused in the suite's chalk")
+	assert_eq(PlaceBrush.REFUSED_TINT, ThemeColors.REFUSAL_RED, "refused in the board's red")
+
+
+func test_the_thin_ring_lies_on_the_floor_the_hand_aims_at() -> void:
+	var rig := await _dungeon()
+	if rig == null:
+		return
+	var thin := ThinBrush.new()
+	var base := _base(rig)
+	for x: float in [1.0, 3.5, 3.9, 4.3]:
+		var origin := rig.editor.to_world(Vector3(x, 40.0, 1.0))
+		var below := rig.editor.to_world(Vector3(x, 0.0, 1.0))
+		var at := rig.editor.to_map(thin.hit_surface(rig.editor, origin, below - origin, below))
+		assert_almost_eq(at.y, base, TOLERANCE_M, "on the floor at x %.1f, never the rock's top" % x)
+	var origin := rig.editor.to_world(Vector3(10.0, 40.0, 9.0))
+	var below := rig.editor.to_world(Vector3(10.0, 0.0, 9.0))
+	var far := rig.editor.to_map(thin.hit_surface(rig.editor, origin, below - origin, below))
+	assert_almost_eq(far.y, base + RoomLook.STUB_M, TOLERANCE_M, "far out: on the ink cap")
+
+
+func test_pieces_of_one_key_in_two_enclosed_places_say_which() -> void:
+	var root := PaletteLibrary.DEFAULT_ROOT
+	var by_key := {}
+	for biome_id in _enclosed_ids(root):
+		for rule: Dictionary in AuthoringPanel.place_species(biome_id, root):
+			var key := String(rule.get("key", ""))
+			var labels: Array = by_key.get(key, [])
+			labels.append(AuthoringPanel.place_label(rule, root))
+			by_key[key] = labels
+	var shared := 0
+	for key: String in by_key:
+		var labels: Array = by_key[key]
+		if labels.size() < 2:
+			continue
+		shared += 1
+		var unique := {}
+		for label: String in labels:
+			unique[label] = true
+		assert_eq(unique.size(), labels.size(), "%s reads apart: %s" % [key, labels])
+	assert_gt(shared, 0, "the dungeon and the cave share keys (rock, stones)")
+	var open_rule := {"key": "boulder"}
+	assert_eq(AuthoringPanel.place_label(open_rule, root), "Boulder", "no assets: the key's label")
+	for rule: Dictionary in AuthoringPanel.place_species("alpine_meadow_summer_s1", root):
+		var key := String(rule.get("key", ""))
+		assert_eq(
+			AuthoringPanel.place_label(rule, root),
+			AuthoringPanel.species_label(key),
+			"an open biome's %s keeps its key's label" % key
+		)
+
+
+## WCAG relative luminance of `c` (sRGB).
+func _luminance(c: Color) -> float:
+	var lin := func(v: float) -> float:
+		return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
+
+
+func _contrast(a: Color, b: Color) -> float:
+	var la := _luminance(a)
+	var lb := _luminance(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+func test_the_refusal_red_holds_against_the_ink_and_the_void() -> void:
+	var red := ThemeColors.REFUSAL_RED
+	assert_gte(_contrast(red, ThemeColors.INK), 3.0, "over the ring's ink underlay")
+	assert_gte(_contrast(red, Color("#1A1424")), 3.0, "over the void")
+	assert_gt(red.r, red.g * 2.0, "a red")
+	assert_eq(LightBrush.REFUSED_TINT, red, "the Light tool's refused mark shares it")
+	assert_eq(CollapseMode.REFUSED_TINT, ThemeColors.CHALK_SOFT, "Play's event brushes stay chalk")
+
+
+func test_the_ring_glides_over_a_jump_and_never_lags_on_the_floor() -> void:
+	var dt := 1.0 / 60.0
+	# On the floor the point and the hand's level point move together: the ring is the point.
+	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3(0, 1, 0), dt)
+	for i in 30:
+		var p := Vector3(0.2 * i, 0.0, 0.0)
+		state = PlaceBrush.glide(state, p, p + Vector3(0, 1, 0), dt)
+		assert_eq(state["at"], p, "on the point at step %d" % i)
+	# The point jumps 2 m while the hand's level point moves 0.05 m: the ring eases over GLIDE_S.
+	var from: Vector3 = state["at"]
+	var level: Vector3 = state["level"]
+	var to := from + Vector3(0.0, 0.0, 2.0)
+	var biggest := 0.0
+	var last := from
+	var frames := 0
+	while frames < 30:
+		level += Vector3(0.05, 0.0, 0.0)
+		to += Vector3(0.05, 0.0, 0.0)
+		state = PlaceBrush.glide(state, to, level, dt)
+		var at: Vector3 = state["at"]
+		biggest = maxf(biggest, at.distance_to(last))
+		last = at
+		frames += 1
+		if at == to:
+			break
+	# The ease-out's first 60 fps frame covers about 20% of the way (0.39 m of 2 m).
+	assert_lt(biggest, 0.5,"no step near the 2 m jump (largest %.2f m)" % biggest)
+	assert_almost_eq(frames, int(ceil(PlaceBrush.GLIDE_S / dt)), 1, "over about GLIDE_S")
+	# On a far wall's face the point holds at the foot while the level point races up the wall: no
+	# glide starts, so a glide that was running ends on time and the ring stays on the point.
+	var foot := to + Vector3(-1.0, 0.0, 0.0)
+	state = PlaceBrush.glide(state, foot, level, dt)
+	for i in 12:
+		level += Vector3(0.0, 0.0, -0.8)
+		state = PlaceBrush.glide(state, foot, level, dt)
+	assert_eq(state["at"], foot, "on the foot while the hand climbs the face")
+	# A slow frame advances the glide by GLIDE_FRAME_S at most, so it is never skipped.
+	state = PlaceBrush.glide(state, to + Vector3(0, 0, 3), level, 1.0)
+	assert_ne(state["at"], to + Vector3(0, 0, 3), "a one-second frame does not end the glide")
+
+
+func test_the_glide_keeps_the_look_it_left_and_is_whole_until_it_arrives() -> void:
+	var dt := 1.0 / 60.0
+	var level := Vector3(0, 1, 0)
+	var state := PlaceBrush.glide({}, Vector3.ZERO, level, dt)
+	var floor_look := {"refused": false, "stand": false}
+	var shows := PlaceBrush.shown_look(floor_look, floor_look, state)
+	# The point jumps 2 m onto a refused spot: the ring keeps the floor's look all the way.
+	var to := Vector3(0.0, 0.0, 2.0)
+	var refused_look := {"refused": true, "stand": false}
+	var frames := 0
+	while frames < 30:
+		state = PlaceBrush.glide(state, to, level, dt)
+		shows = PlaceBrush.shown_look(shows, refused_look, state)
+		if not PlaceBrush.is_gliding(state):
+			break
+		frames += 1
+		assert_false(bool(shows["refused"]), "not red before it arrives (frame %d)" % frames)
+		assert_true(PlaceBrush.ring_is_whole(state), "drawn whole over the world (frame %d)" % frames)
+	assert_gt(frames, 3, "it glided")
+	assert_true(bool(shows["refused"]), "red once it arrives")
+	assert_false(PlaceBrush.ring_is_whole(state), "dashed through a stub again once arrived")
+
+
+func test_the_glide_holds_the_chips_and_the_tint_on_the_mode() -> void:
+	var rig := await _dungeon()
+	if rig == null:
+		return
+	var mode := PlaceBrush.new()
+	mode.rule = _rule(rig)
+	_aim(mode, rig, Vector2(10.0, 9.0))
+	assert_true(mode.refused, "far out on the rock")
+	# Mid-glide from the floor: the live point is refused, the ring and the row are not yet.
+	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3.ZERO, 1.0 / 60.0)
+	state = PlaceBrush.glide(state, Vector3(0, 0, 2), Vector3.ZERO, 1.0 / 60.0)
+	mode.set("_glide", state)
+	mode.set("_shows", {"refused": false, "stand": false})
+	assert_false(mode.shows_refused(), "the ring is not red while it glides")
+	for row: Dictionary in mode.hint_rows():
+		assert_false(bool(row.get("off", false)), "%s stays live while it glides" % row["key"])
+	mode.set("_glide", {})
+	assert_true(mode.shows_refused(), "red when no glide runs")
+
+
+func test_reduce_motion_never_glides() -> void:
+	var dt := 1.0 / 60.0
+	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3.ZERO, dt, 0.0)
+	state = PlaceBrush.glide(state, Vector3(0, 0, 2), Vector3.ZERO, dt, 0.0)
+	assert_eq(state["at"], Vector3(0, 0, 2), "on the point at once")
+	assert_false(PlaceBrush.is_gliding(state), "no glide")
+
+
+func test_the_glide_eases_out_fast_first_and_settles_at_the_hand() -> void:
+	assert_almost_eq(PlaceBrush.ease_out(0.0), 0.0, 1e-6)
+	assert_almost_eq(PlaceBrush.ease_out(1.0), 1.0, 1e-6)
+	assert_almost_eq(PlaceBrush.ease_out(0.5), 0.75, 1e-6, "three quarters in its first half")
+	assert_almost_eq(PlaceBrush.ease_out(0.1), 0.19, 1e-6, "a fifth in its first tenth: 1 - (1 - x)^2")
+	assert_eq(PlaceBrush.GLIDE_S, UiMotion.STATE_S, "as long as a state change")
+	# Frame by frame at 60 fps the steps shrink: the arrival settles.
+	var dt := 1.0 / 60.0
+	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3.ZERO, dt)
+	state = PlaceBrush.glide(state, Vector3(0, 0, 4), Vector3.ZERO, dt)
+	var last: Vector3 = state["at"]
+	var steps: Array[float] = [last.z]
+	while PlaceBrush.is_gliding(state):
+		state = PlaceBrush.glide(state, Vector3(0, 0, 4), Vector3.ZERO, dt)
+		steps.append((state["at"] as Vector3).z - last.z)
+		last = state["at"]
+	for i in range(1, steps.size()):
+		assert_lte(steps[i], steps[i - 1] + 1e-5, "step %d no longer than the one before" % i)
+	assert_eq(last, Vector3(0, 0, 4), "at the hand")
+
+
+## A Light tool brush on `rig`'s editor at the home view, its hand at map point `hand`: the foot
+## (map frame) and whether it is refused.
+func _light_aim(rig: TerraRig, hand: Vector3) -> Array:
+	var brush := LightBrush.new()
+	var pitch := deg_to_rad(HOME_PITCH_DEG)
+	var dir := Vector3(-cos(pitch) * sqrt(0.5), -sin(pitch), -cos(pitch) * sqrt(0.5))
+	var origin := rig.editor.to_world(hand - dir * 60.0)
+	var ahead := rig.editor.to_world(hand + dir * 60.0)
+	var at := rig.editor.to_map(brush.hit_surface(rig.editor, origin, ahead - origin, ahead))
+	return [at, brush.refused, brush.through]
+
+
+func test_the_light_tool_aims_as_place_does_and_refuses_only_rock_and_a_stand() -> void:
+	var rig := await _dungeon()
+	if rig == null:
+		return
+	var base := _base(rig)
+	var place := PlaceBrush.new()
+	# The near strip of floor, 1 m inside the south and east stubs, the centre and a far wall's
+	# side: allowed, and the foot is Place's aimed point for the same ray.
+	var hands: Array[Vector2] = [
+		Vector2(0, 2.5), Vector2(3, 0), Vector2(2.5, 2), Vector2(0, 0), Vector2(-3, 0)
+	]
+	for xz: Vector2 in hands:
+		var hand := Vector3(xz.x, base, xz.y)
+		var got := _light_aim(rig, hand)
+		assert_false(got[1], "allowed at %s" % xz)
+		var placed := _aim_home(place, rig, hand)
+		assert_lt((got[0] as Vector3).distance_to(placed), 1e-3, "Place's point at %s" % xz)
+		assert_lt(Vector2(got[0].x, got[0].z).distance_to(xz), 0.01, "under the hand at %s" % xz)
+	assert_true(_light_aim(rig, Vector3(0, base, 2.5))[2], "the near strip is seen through the stub")
+	# Far out on the rock: refused, as Place.
+	assert_true(_light_aim(rig, Vector3(10, base + RoomLook.STUB_M, 9))[1], "rock: refused")
+	# On another light's stand: refused.
+	var lights: Array[Dictionary] = [MapLightIO.record(1, "hearth", Vector2(2, -1.5))]
+	rig.doc.lights = lights
+	assert_true(_light_aim(rig, Vector3(2.7, base, -1.5))[1], "a hearth's stand: refused")
+	assert_false(_light_aim(rig, Vector3(0, base, 0))[1], "the floor beside it: allowed")
+
+
+func test_a_ring_behind_a_stub_has_two_looks_and_the_refused_ring_has_no_glow() -> void:
+	assert_eq(PlaceBrush.stub_look, PlaceBrush.STUB_DASHED, "dashed through the stub by default")
+	assert_ne(PlaceBrush.STUB_DASHED, PlaceBrush.STUB_PEEK, "the peek is the other look")
+	var strokes := BrushCursor.refused_strokes()
+	assert_eq(strokes.size(), 2, "ink and line only: no glow")
+	assert_eq((strokes[0][0] as Color).a, 1.0, "the ink band at full strength")
+	assert_lt(float(strokes[1][1]), BrushCursor.LINE_WIDTH, "a thinner line than a live ring's")
+	assert_eq(strokes[1][0], ThemeColors.REFUSAL_RED)
+
+
+func test_a_light_stand_refuses_a_piece_and_reads_off() -> void:
+	var rig := await _dungeon()
+	if rig == null:
+		return
+	var rule := _rule(rig)
+	var lamp := Vector2(-1.5, 1.0)
+	var lights: Array[Dictionary] = [MapLightIO.record(1, "lamp", lamp)]
+	rig.doc.lights = lights
+	var mode := PlaceBrush.new()
+	mode.rule = rule
+	var on := _aim(mode, rig, lamp + Vector2(0.2, 0.1))
+	assert_true(mode.refused, "the lamp's stand is refused")
+	assert_almost_eq(on.y, _base(rig), TOLERANCE_M, "the ring stays on the floor there")
+	for row: Dictionary in mode.hint_rows():
+		assert_true(bool(row.get("off", false)), "%s reads off on the stand" % row["key"])
+	assert_eq(mode.hint_rows()[0]["action"], PlaceBrush.STAND_TEXT, "the Click chip says why")
+	assert_eq(PlaceBrush.STAND_TEXT, "A light stands here")
+	var stand := rig.editor.to_world(Vector3(lamp.x, _base(rig), lamp.y))
+	assert_true(rig.editor.place_prop(rule, stand, Vector3.UP).is_empty(), "nothing on the stand")
+	# Inside the pool but off the stand a piece is placed.
+	_aim(mode, rig, lamp + Vector2(1.2, 0.0))
+	assert_false(mode.refused, "beside the stand, in its light")
+	var beside := rig.editor.to_world(Vector3(lamp.x + 1.2, _base(rig), lamp.y))
+	assert_false(rig.editor.place_prop(rule, beside, Vector3.UP).is_empty(), "placed beside it")
+	rig.editor.commit_prop_edit()
 
 
 # -- The pane ---------------------------------------------------------------------------------
@@ -328,6 +605,9 @@ func test_an_enclosed_map_offers_its_own_pieces_first_and_no_trees() -> void:
 		assert_eq(shown, biome_id in enclosed, "%s shown only if enclosed" % biome_id)
 	var others := panel._place_others as Foldout
 	assert_eq(others.title, AuthoringPanel.OTHER_PLACES)
+	assert_almost_eq(
+		others.body.offset_left, Foldout.NEST_INDENT, 0.5, "its groups stand one level in"
+	)
 	assert_true(panel.place_note.visible, "the note says what a click does")
 	assert_eq(panel.place_note.text, "Click a room's floor to place a piece.", "one line")
 	# Back to an open map: every group shows again under Other biomes, the note goes.

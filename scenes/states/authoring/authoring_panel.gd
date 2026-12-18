@@ -570,6 +570,40 @@ static func species_label(key: String) -> String:
 	return words.left(1).to_upper() + words.substr(1) if words != "" else key
 
 
+## The name the Place hint row gives species `rule` of the palette under `root`: its key's label,
+## led by its place's short name when that place is enclosed (PaletteLibrary.ENCLOSED_TAG) and
+## another enclosed place offers a piece by the same key, since those groups show side by side and
+## their pieces differ ("Cave rock" and "Dungeon rock": a badlands and a taiga rock). The tiles keep
+## the key's label: their group's header names the place, and a longer label wraps the tile row.
+## An open biome's piece keeps its key's label: every open biome has a rock, and the map's own
+## biome leads the pane.
+static func place_label(rule: Dictionary, root: String) -> String:
+	var key := String(rule.get("key", ""))
+	var label := species_label(key)
+	var assets: Array = rule.get("assets", [])
+	if assets.is_empty():
+		return label
+	var biome_id := String(assets[0]).get_slice("/", 0)
+	var entries := PaletteLibrary.biomes(root)
+	var own := {}
+	for entry in entries:
+		if String(entry["id"]) == biome_id:
+			own = entry
+	if own.is_empty():
+		return label
+	if not (PaletteLibrary.ENCLOSED_TAG in (own.get("tags", []) as Array)):
+		return label
+	for entry in entries:
+		var id := String(entry["id"])
+		var tags: Array = entry.get("tags", [])
+		if id == biome_id or not (PaletteLibrary.ENCLOSED_TAG in tags):
+			continue
+		for other in place_species(id, root):
+			if String(other.get("key", "")) == key:
+				return short_name(String(own.get("name", biome_id))) + " " + label.to_lower()
+	return label
+
+
 func _on_place_tile(id: StringName, source: TileRow) -> void:
 	# One selection across every group: picking in one clears the others.
 	for row: TileRow in place_rows.values():

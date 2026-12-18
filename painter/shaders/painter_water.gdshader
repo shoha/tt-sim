@@ -91,6 +91,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled, ambient_
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
+#include "res://painter/shaders/room_water.gdshaderinc"
 #include "res://shaders/skirt_fade.gdshaderinc"
 #include "res://shaders/wind_global.gdshaderinc"
 
@@ -1872,21 +1873,27 @@ if (fieldv && (shade_opt & 4) != 0) {
 	ALBEDO = vec3(1.0 - emit_k);
 	EMISSION = emit_col * emit_k;
 	if (light_pool_on > 0.0) {
-		// Under the light pools (light_pool.gdshaderinc, lp_water) the water keeps its own painted
-		// surface (wash, shallows, strokes, foam) at a visible value, and the room's light is added on
-		// it as a reflection: the pool's warm colour in its light strokes and broad sheen strokes, and
-		// the nearest source's streak toward the viewer, kept off the shore. It is opaque past its
-		// first centimeters, so neither the floor's steps nor its dark bed show through.
+		// Under the light pools the water is room water (room_water.gdshaderinc): a dark mirror of
+		// the room and its sources, its edge from the field's ring-averaged shore distance. Without a
+		// field (a Blender plane, the ribbon past the edge) the water column stands in for the shore
+		// distance and no source is mirrored.
 		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
-		vec2 view_xz = normalize(-INV_VIEW_MATRIX[2].xz + vec2(1e-5));
-		float inset = smoothstep(LP_STREAK_INSET.x, LP_STREAK_INSET.y, column) * arr_a * fl_show;
+		float sd = column_raw / 0.3;
+		vec2 to_cam = normalize(INV_VIEW_MATRIX[2].xz + vec2(1e-5));
+		vec4 frame = vec4(world_pos.xz, 1.0, 1.0);
+		if (fieldv) {
+			vec2 rtc = (v_mp - fld_origin) * fld_inv_step + 0.5;
+			sd = rw_shore(fld_a, rtc, fld_inv_step, fld_dim, fa.z);
+			frame = rw_frame(fld_a, rtc, fld_inv_step, fld_dim, world_pos.xz, to_cam, fa.z);
+		}
 		vec3 body;
 		vec3 added;
-		lp_water(world_pos.xz, lp, x, la.x * live, view_xz, p_clock, inset, body, added);
+		a = room_water(world_pos, sd, frame, fieldv, lp, INV_VIEW_MATRIX[3].xyz, to_cam, p_clock, body, added);
+		a *= arr_a * fl_show;
 		f_lit = body;
 		f_shd = body;
-		EMISSION = EMISSION * mix(0.6, 1.0, lp_bands_w(lp.a, LP_WATER_SOFT).x) + added;
-		a = max(a, smoothstep(0.0, LP_WATER_OPAQUE, column) * arr_a * fl_show);
+		ALBEDO = vec3(1.0);
+		EMISSION = added;
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

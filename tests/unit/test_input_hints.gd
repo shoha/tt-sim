@@ -242,10 +242,28 @@ func test_an_off_tool_hint_keeps_its_chip_in_place() -> void:
 	await wait_seconds(SETTLE_S)
 	assert_eq(_row_keys(), ["Click", "Drag", "F1"], "the chips stay")
 	assert_eq(_hints.chip_for("Click"), chip, "the same chip")
-	assert_almost_eq(chip.modulate.a, InputHints.OFF_ALPHA, 0.02, "faded off")
+	assert_true(InputHints.is_off(chip), "stood off")
+	assert_almost_eq(chip.modulate.a, 1.0, 0.02, "its words never alpha-dimmed (C2)")
+	var cap := chip.get_child(0) as Control
+	assert_almost_eq(cap.self_modulate.a, InputHints.OFF_ALPHA, 0.02, "the key cap's plate fades")
+	var words := chip.get_node("Action") as Label
+	var ink := words.get_theme_color(&"font_color")
+	assert_gte(_contrast(ink, ThemeColors.PAPER), 4.5, "off words keep 4.5:1 on the paper (C6)")
 	_hints.set_tool_hints(on)
 	await wait_seconds(SETTLE_S)
-	assert_almost_eq(chip.modulate.a, 1.0, 0.02, "on again")
+	assert_false(InputHints.is_off(chip), "on again")
+	assert_almost_eq(cap.self_modulate.a, 1.0, 0.02, "the plate whole again")
+
+
+## WCAG contrast of two opaque sRGB colours.
+func _contrast(a: Color, b: Color) -> float:
+	var lum := func(c: Color) -> float:
+		var lin := func(v: float) -> float:
+			return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+		return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
+	var la: float = lum.call(a)
+	var lb: float = lum.call(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
 
 
 ## A row that must wrap is held to the narrowest width that keeps its line count, so its

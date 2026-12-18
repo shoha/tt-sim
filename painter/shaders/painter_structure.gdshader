@@ -71,7 +71,8 @@ instance uniform float scour = 1.0;
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
 // How much of the key's light the faces show (PainterScene.key_lit()): through the blue hour every
-// face fades to its shade color, as the ground does, so the key's change of side never shows.
+// face fades to its shade color, as the ground does. A flat face would cross the swinging key's
+// terminator all at once and pop from shade to lit, so it shows none of the swing.
 uniform float key_lit = 1.0;
 // How far a cast shadow steps a face into its shade color.
 uniform float cast_amount = 0.94;

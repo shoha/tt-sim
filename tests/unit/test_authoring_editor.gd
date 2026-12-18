@@ -132,7 +132,7 @@ func test_placing_turning_and_removing_a_prop_round_trips() -> void:
 	assert_eq(editor.props.rows_by_asset(), placed)
 
 
-func test_scaling_stays_in_the_species_range_and_records_once() -> void:
+func test_scaling_spans_half_to_double_and_records_once() -> void:
 	var editor := _editor(true)
 	var rule := editor.species_rule(BIOME, "boulder")
 	var handle := editor.place_prop(rule, Vector3(-5, 0, -5), Vector3.UP)
@@ -144,10 +144,22 @@ func test_scaling_stays_in_the_species_range_and_records_once() -> void:
 	assert_gt(footprint, 0.6, "a boulder's footprint, not the 0.5 m fallback")
 	var hovered := editor.prop_at(Vector3(-5 + footprint * 0.9, 0, -5))
 	assert_almost_eq(float(hovered.get("radius", 0.0)), footprint, 1e-5, "picked by it")
+	var base := footprint / (handle.row as PackedFloat32Array)[7]
 	for i in 20:
-		handle = editor.scale_prop(handle, 1.0, rule)
-	var limits := PropRows.scale_range(rule)
-	assert_almost_eq((handle.row as PackedFloat32Array)[7], limits.y, 1e-5)
+		handle = editor.scale_prop(handle, 1.0)
+	assert_almost_eq((handle.row as PackedFloat32Array)[7], PropRows.SCALE_RANGE.y, 1e-5)
+	var big := editor.prop_at(Vector3(-5 + base * 1.8, 0, -5))
+	assert_false(big.is_empty(), "the doubled piece is picked across its doubled footprint")
+	for i in 40:
+		handle = editor.scale_prop(handle, -1.0)
+	assert_almost_eq((handle.row as PackedFloat32Array)[7], PropRows.SCALE_RANGE.x, 1e-5)
+	var small := editor.prop_at(Vector3(-5, 0, -5))
+	assert_almost_eq(
+		float(small.get("radius", 0.0)),
+		maxf(base * PropRows.SCALE_RANGE.x, PropRows.PICK_MIN_M),
+		1e-4,
+		"the halved piece's pick radius follows its scale"
+	)
 	editor.tick(AuthoringEditor.SCALE_COMMIT_SECONDS + 0.1)
 	assert_eq(_history.undo_count(), 2, "the scale notches are one entry")
 	_history.undo()

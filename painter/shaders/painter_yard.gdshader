@@ -39,7 +39,8 @@ uniform float snow = 0.0;
 uniform vec3 snow_ramp[3];
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
-// How much of the key's light the faces show (PainterScene.key_lit()): shade through the blue hour.
+// How much of the key's light the faces show (PainterScene.key_lit()): shade through the blue hour,
+// so a flat face never pops as the swinging key's terminator crosses it.
 uniform float key_lit = 1.0;
 uniform float cast_amount = 0.94;
 // How far the lobe noise turns a blob's normal, and its size (1/m).

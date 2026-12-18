@@ -38,15 +38,18 @@ func test_with_yaw_turns_about_the_row_up_axis_only() -> void:
 	assert_eq(turned[7], row[7], "scale kept")
 
 
-func test_scale_range_widens_narrow_species_for_heroes_and_honors_the_floor() -> void:
-	var tree := PropRows.scale_range({"scale_spread": 0.15})
-	assert_almost_eq(tree, Vector2(0.75, 1.25), Vector2.ONE * 1e-6)
-	var wide := PropRows.scale_range({"scale_spread": 0.4})
-	assert_almost_eq(wide, Vector2(0.6, 1.4), Vector2.ONE * 1e-6)
-	var floored := PropRows.scale_range({"scale_spread": 0.3, "scale_floor": 0.8})
-	assert_almost_eq(floored.x, 0.8, 1e-6)
-	assert_almost_eq(PropRows.stepped_scale(1.2, 3.0, tree), 1.25, 1e-6, "clamped")
-	assert_almost_eq(PropRows.stepped_scale(1.0, -2.0, tree), 0.9, 1e-6)
+func test_scale_steps_multiply_evenly_from_half_to_double() -> void:
+	var notches := PropRows.NOTCHES_PER_DOUBLING
+	assert_almost_eq(PropRows.stepped_scale(1.0, notches), 2.0, 1e-6, "one doubling up")
+	assert_almost_eq(PropRows.stepped_scale(1.0, -notches), 0.5, 1e-6, "one halving down")
+	assert_almost_eq(PropRows.stepped_scale(1.0, 40.0), PropRows.SCALE_RANGE.y, 1e-6, "clamped")
+	assert_almost_eq(PropRows.stepped_scale(1.0, -40.0), PropRows.SCALE_RANGE.x, 1e-6, "clamped")
+	var up := PropRows.stepped_scale(1.0, 1.0)
+	var down := PropRows.stepped_scale(1.0, -1.0)
+	assert_almost_eq(up * down, 1.0, 1e-5, "a notch is the same ratio both ways")
+	assert_almost_eq(PropRows.stepped_scale(up, 1.0) / up, up, 1e-5, "even steps")
+	assert_almost_eq(PropRows.stepped_scale(up, -1.0), 1.0, 1e-6, "back to 1 exactly")
+	assert_almost_eq(PropRows.stepped_scale(1.03, 0.0), 1.0, 1e-6, "snaps to its nearest rung")
 
 
 func test_pick_finds_the_nearest_prop_whose_footprint_holds_the_point() -> void:
