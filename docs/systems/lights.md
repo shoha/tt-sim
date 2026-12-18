@@ -86,8 +86,10 @@ what lies under it:
 
 One point: the pointer's point is the light's foot, aimed by the Place tool's one rule
 (`LightFloor.aim`, docs/systems/rooms.md "Place on an enclosed map"): the floor under the hand, also
-through a near stub or the ink cap, where the stub opens round the line of sight to the foot as it does
-for Place (`LightBrush.wall_peek`, the same `room_peek`) and the foot draws over the world; over a far
+through a near stub or the ink cap, where the wall stays whole and the foot's dot draws over it, the
+reach ring only where its floor is seen (`PlaceBrush.stub_look` `STUB_DASHED`, the default; under
+`STUB_PEEK` the stub opens round the line of sight to the foot as it does for Place,
+`LightBrush.wall_peek`, the same `room_peek`); over a far
 wall's face, the floor at its foot; a point that lands in rock comes in to a floor within 1 m
 (`LightFloor.AIM_REACH_M`), 0.45 m clear of the wall. With no floor that near, or on another light's
 stand (`LightMarks.STAND_M`, the held light's own excepted), the cursor is Place's own refused ring

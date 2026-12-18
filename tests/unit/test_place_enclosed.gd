@@ -342,8 +342,8 @@ func test_the_ring_glides_over_a_jump_and_never_lags_on_the_floor() -> void:
 		frames += 1
 		if at == to:
 			break
-	# The ease-out's first 60 fps frame covers about 36% of the way (0.72 m of 2 m).
-	assert_lt(biggest, 0.8, "no step near the 2 m jump (largest %.2f m)" % biggest)
+	# The ease-out's first 60 fps frame covers about 20% of the way (0.39 m of 2 m).
+	assert_lt(biggest, 0.5,"no step near the 2 m jump (largest %.2f m)" % biggest)
 	assert_almost_eq(frames, int(ceil(PlaceBrush.GLIDE_S / dt)), 1, "over about GLIDE_S")
 	# On a far wall's face the point holds at the foot while the level point races up the wall: no
 	# glide starts, so a glide that was running ends on time and the ring stays on the point.
@@ -412,7 +412,9 @@ func test_reduce_motion_never_glides() -> void:
 func test_the_glide_eases_out_fast_first_and_settles_at_the_hand() -> void:
 	assert_almost_eq(PlaceBrush.ease_out(0.0), 0.0, 1e-6)
 	assert_almost_eq(PlaceBrush.ease_out(1.0), 1.0, 1e-6)
-	assert_gt(PlaceBrush.ease_out(0.25), 0.5, "over half the way in its first quarter")
+	assert_almost_eq(PlaceBrush.ease_out(0.5), 0.75, 1e-6, "three quarters in its first half")
+	assert_almost_eq(PlaceBrush.ease_out(0.1), 0.19, 1e-6, "a fifth in its first tenth: 1 - (1 - x)^2")
+	assert_eq(PlaceBrush.GLIDE_S, UiMotion.STATE_S, "as long as a state change")
 	# Frame by frame at 60 fps the steps shrink: the arrival settles.
 	var dt := 1.0 / 60.0
 	var state := PlaceBrush.glide({}, Vector3.ZERO, Vector3.ZERO, dt)
@@ -469,8 +471,8 @@ func test_the_light_tool_aims_as_place_does_and_refuses_only_rock_and_a_stand() 
 
 
 func test_a_ring_behind_a_stub_has_two_looks_and_the_refused_ring_has_no_glow() -> void:
-	assert_eq(PlaceBrush.stub_look, PlaceBrush.STUB_PEEK, "the stub makes room by default")
-	assert_ne(PlaceBrush.STUB_DASHED, PlaceBrush.STUB_PEEK, "the dashed ring is the other look")
+	assert_eq(PlaceBrush.stub_look, PlaceBrush.STUB_DASHED, "dashed through the stub by default")
+	assert_ne(PlaceBrush.STUB_DASHED, PlaceBrush.STUB_PEEK, "the peek is the other look")
 	var strokes := BrushCursor.refused_strokes()
 	assert_eq(strokes.size(), 2, "ink and line only: no glow")
 	assert_eq((strokes[0][0] as Color).a, 1.0, "the ink band at full strength")

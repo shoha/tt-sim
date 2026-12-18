@@ -327,8 +327,9 @@ outline). It reads the board as drawn cut away:
 - Over a floor, a near stub or the ink cap, the stub and the cap are glass: the point is the floor
   straight under the hand (the ray carried on to the floor's height). Where that floor is hidden
   behind the stub (`LightFloor.is_seen_over_cut`), the ring (and the footprint ring of a piece being
-  set or hovered there) is drawn as `PlaceBrush.stub_look` says, a temporary switch for the owner's
-  pick between two looks: `STUB_PEEK` (the default) the wall makes room: the stub in front of the
+  set or hovered there) is drawn as `PlaceBrush.stub_look` says, a switch for the owner's pick
+  between two looks: `STUB_DASHED` (the default) a dashed outline over the stub (the glow and ink
+  underlay whole, only the line dashed), the wall left whole; `STUB_PEEK` the wall makes room: the stub in front of the
   hand's ring opens round the line of sight (`PlaceBrush.wall_peek`, sent by `BrushTool` as the
   global shader parameter `room_peek`; `room_wall.gdshader` cuts the stub on one smooth contour
   1.2 m from the line, twice the ring's radius, with no dither, drops its back faces there, and in
@@ -338,8 +339,8 @@ outline). It reads the board as drawn cut away:
   the footprint never shows; round the cut the stub darkens a little, never paler than its top;
   `room_wall_ghost.gdshader` thins the ghost above it to a tenth, feathered in its blend), opening
   and closing over 0.15 s (at once under reduce motion), so the ring is seen whole on the floor.
-  The Light tool opens the same stub in front of a hidden foot (`LightBrush.wall_peek`); `STUB_DASHED` a dashed outline over the stub (the glow and ink
-  underlay whole, only the line dashed), kept as the comparison. The point never jumps through the
+  Under `STUB_PEEK` the Light tool opens the same stub in front of a hidden foot
+  (`LightBrush.wall_peek`); under `STUB_DASHED` it leaves the wall whole. The point never jumps through the
   room to its far side or into another room. While the ring glides (below) it is one whole ring at
   full strength over the world in every frame, in the look of where it left: the refused red, the
   off chips and the stand's reason change when it arrives; under the reduce-motion setting

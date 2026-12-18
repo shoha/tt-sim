@@ -17,10 +17,12 @@ extends BrushMode
 ## One point. The pointer's point (hit_surface) is the light's foot, aimed by Place's one rule
 ## (LightFloor.aim): the floor under the hand, also through a near stub or the ink cap (`through`),
 ## so the mark, the reach ring's centre and the pool all stand where the hand is. Where that floor
-## is hidden behind a stub the stub opens round the line of sight to the foot as it does for Place
-## (wall_peek, the same room_peek; PlaceBrush.stub_look), and the foot and its dot draw over the
-## world. A point that lands in rock comes in to a floor within LightFloor.AIM_REACH_M; with none
-## that near, or on another light's stand (`on_stand`), the cursor is the refused ring at the hand
+## is hidden behind a stub the wall stays whole under PlaceBrush.stub_look's STUB_DASHED, and
+## the foot's dot draws over it with the reach ring only where its floor is seen; under STUB_PEEK
+## the stub opens round the line of sight to the foot as it does for Place (wall_peek, the same
+## room_peek). The foot and its dot draw over the world. A point that lands in rock comes in to a
+## floor within LightFloor.AIM_REACH_M; with none that near, or on another light's stand
+## (`on_stand`), the cursor is the refused ring at the hand
 ## (Place's own refused mark, BrushCursor.draw_refused_ring, the size of the light's footprint and
 ## never smaller than Place's marker: refused_radius), the hint row's Click chip stands off in place
 ## (on a stand saying why, PlaceBrush.STAND_TEXT) and a press places nothing (`refused`).

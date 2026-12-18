@@ -30,16 +30,16 @@ extends BrushMode
 ##
 ## The ring glides (glide): the point itself can jump where the aim changes its rule (the hand
 ## passing a far wall's top, from the wall's foot to the ink cap at the hand), and there the drawn
-## ring eases from where it was to the point over GLIDE_S. A jump is the point moving more than
-## GLIDE_JUMP_M in one frame and as far apart from the hand's own point on a level plane, so on the
-## floor, where the two move together, and on a far wall's face, where the point holds still, the
-## ring is the point every frame and never lags the hand. The glide eases out (ease_out): most
-## of its way in its first frames, settling at the hand; at 60 fps it takes about 7 frames.
-## While it glides the ring is one whole
-## ring at full strength, drawn over the world (never dashed for a stub it passes), and it keeps
-## the look of where it left (shows_refused, shows_stand): the red, the off chips and the stand's
-## reason change when it arrives. Under the reduce-motion setting (UiMotion.reduced) it never
-## glides: the ring is the point every frame.
+## ring eases from where it was to the point over GLIDE_S (UiMotion.STATE_S). A jump is the point
+## moving more than GLIDE_JUMP_M in one frame and as far apart from the hand's own point on a
+## level plane, so on the floor, where the two move together, and on a far wall's face, where the
+## point holds still, the ring is the point every frame and never lags the hand. The glide eases
+## out quadratically (ease_out): three quarters of its way in its first half, settling at the
+## hand; at 60 fps it takes about 10 frames. While it glides the ring is one whole ring at full
+## strength, drawn over the world (never dashed for a stub it passes), and it keeps the look of
+## where it left (shows_refused, shows_stand): the red, the off chips and the stand's reason
+## change when it arrives. Under the reduce-motion setting (UiMotion.reduced) it never glides:
+## the ring is the point every frame.
 ##
 ## A ring on a floor hidden behind a stub is drawn as `stub_look` says (see there).
 
@@ -59,7 +59,7 @@ const STUB_PEEK := 1
 ## The ring's glide (see the header): its length (s), the jump that starts one (world m, the point's
 ## move apart from the hand's level point in one frame), and the longest frame it advances by (s),
 ## so a slow frame does not skip it.
-const GLIDE_S := 0.12
+const GLIDE_S := UiMotion.STATE_S
 const GLIDE_JUMP_M := 0.3
 const GLIDE_FRAME_S := 1.0 / 30.0
 ## How long the stub in front of a hidden ring takes to open or close (s; STUB_PEEK).
@@ -70,12 +70,12 @@ const PEEK_S := 0.15
 const ON_PIECE_SHARE := 0.5
 
 ## How a ring on a floor hidden behind a stub is drawn, one of two looks the owner picks between:
-## STUB_PEEK (default) the stub makes room, opening round the line of sight to the ring in a patch
-## about twice the ring's width with a soft rim (wall_peek, sent as the global shader parameter
-## BrushTool.PEEK_PARAM; room_wall.gdshaderinc's PEEK_R), so the ring is seen whole on the floor;
-## STUB_DASHED the ring dashed through the stub (BrushCursor.draw_flat_ring's `through`), kept as
-## the comparison.
-static var stub_look: int = STUB_PEEK
+## STUB_DASHED (default) the ring dashed through the stub (BrushCursor.draw_flat_ring's `through`),
+## the wall left whole; STUB_PEEK the stub makes room, opening round the line of sight to the ring
+## in a patch about twice the ring's width with a soft rim (wall_peek, sent as the global shader
+## parameter BrushTool.PEEK_PARAM; room_wall.gdshaderinc's PEEK_R), so the ring is seen whole on
+## the floor.
+static var stub_look: int = STUB_DASHED
 
 ## The species rule a click places (AuthoringEditor.species_rule), or {}.
 var rule: Dictionary = {}
@@ -156,11 +156,12 @@ static func glide(
 	}
 
 
-## The glide's share of its way at share `x` (0..1) of its length: a cubic ease-out, fast first and
-## settling at the hand (docs/UI_TASTE.md M2, an arrival eases out). Pure.
+## The glide's share of its way at share `x` (0..1) of its length: a quadratic ease-out,
+## `1 - (1 - x)^2`, fast first and settling at the hand (docs/UI_TASTE.md M2, an arrival eases
+## out). Pure.
 static func ease_out(x: float) -> float:
 	var r := 1.0 - clampf(x, 0.0, 1.0)
-	return 1.0 - r * r * r
+	return 1.0 - r * r
 
 
 ## True while the glide `state` (glide) is under way: the drawn ring has not reached the point.
