@@ -4,7 +4,7 @@ extends RefCounted
 ## Pure rules of the Place brush's hand-placed props (MapDocument.props rows, the
 ## [lx, ly, lz, qx, qy, qz, qw, sx, sy, sz] format every scatter row uses): building a row
 ## bedded on the ground, turning and scaling one in place, finding the prop under the
-## pointer, and the scale range a species allows. AuthoringEditor applies them to the
+## pointer, and the notch ladder a piece is scaled along. AuthoringEditor applies them to the
 ## AuthoredProps node; everything here is data in, data out.
 ##
 ## Orientation follows ScatterGenerator._append_row, so a placed oak stands exactly like a
@@ -13,12 +13,14 @@ extends RefCounted
 ## rotation = Quaternion(UP, up) * Quaternion(UP, yaw).
 
 const STRIDE := MapDocument.ROW_STRIDE
-## Placed props are heroes: their scale range is at least this either side of 1, even for
-## species whose generated spread is narrower (trees are +-0.15), so Shift+wheel can make a
-## noticeably grand oak or a small one.
-const HERO_MIN_SPREAD := 0.25
-## Scale change per wheel notch.
-const SCALE_STEP := 0.05
+## The scale range of a placed piece, the same for every species and every map: half to double
+## its size at scale 1. A placed piece is a hero, so the range is the author's to use, wider than
+## any species' generated spread (trees vary +-0.15, rocks +-0.3).
+const SCALE_RANGE := Vector2(0.5, 2.0)
+## Wheel notches per doubling of a piece's size. Notches multiply, so each one is the same
+## visible change on a small piece as on a large one (about 9 %); 8 notches go from scale 1 to
+## either end of SCALE_RANGE.
+const NOTCHES_PER_DOUBLING := 8
 ## The smallest pick (and hover ring) radius of a prop, map meters after its scale: a 0.3 m
 ## stone's footprint is 0.14 m, a few pixels at the game camera, so small props reach this
 ## far. A third of a 5 ft cell, so a stone beside a tree is still picked on its own side.
@@ -87,20 +89,13 @@ static func with_scale(row: PackedFloat32Array, scale: float) -> PackedFloat32Ar
 	return out
 
 
-## The scale range (Vector2(low, high)) of a species rule: 1 +- max(scale_spread,
-## HERO_MIN_SPREAD), never below its scale_floor.
-static func scale_range(rule: Dictionary) -> Vector2:
-	var spread := maxf(float(rule.get("scale_spread", 0.0)), HERO_MIN_SPREAD)
-	var low := 1.0 - spread
-	var floor_value: Variant = rule.get("scale_floor")
-	if floor_value is float or floor_value is int:
-		low = maxf(low, float(floor_value))
-	return Vector2(low, 1.0 + spread)
-
-
-## `scale` moved `notches` wheel steps, clamped to `limits`.
-static func stepped_scale(scale: float, notches: float, limits: Vector2) -> float:
-	return clampf(scale + notches * SCALE_STEP, limits.x, limits.y)
+## `scale` moved `notches` wheel steps on the notch ladder 2^(k / NOTCHES_PER_DOUBLING), clamped
+## to SCALE_RANGE. The scale first snaps to its nearest rung, so a piece placed at 1 steps through
+## the same sizes both ways and reaches 0.5 and 2.0 exactly.
+static func stepped_scale(scale: float, notches: float) -> float:
+	var rung := roundf(log(maxf(scale, 1e-3)) / log(2.0) * NOTCHES_PER_DOUBLING)
+	var stepped := pow(2.0, (rung + roundf(notches)) / NOTCHES_PER_DOUBLING)
+	return clampf(stepped, SCALE_RANGE.x, SCALE_RANGE.y)
 
 
 ## The prop nearest `point` (map-frame XZ) whose pick circle (pick_extent) contains it:

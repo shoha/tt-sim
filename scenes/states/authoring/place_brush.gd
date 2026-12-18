@@ -25,8 +25,10 @@ extends BrushMode
 ## of Place and Light), a press places nothing and the hint row's Click and Drag chips stand off in
 ## place; on a light's stand the Click chip says why (STAND_TEXT). A press on a floor places
 ## unless the hand is on a placed piece itself (within ON_PIECE_SHARE of its pick extent), so
-## pieces can be heaped against a large one. The hint row says what a press does (hint_rows); on
-## an open map it keeps the base keys and a press anywhere over a piece's extent takes the piece.
+## pieces can be heaped against a large one; on an open map a press anywhere over a piece's extent
+## takes the piece. On every map the hint row says what a press does and how a piece is resized
+## (hint_rows): Shift + scroll over a placed piece steps it along PropRows' notch ladder, half to
+## double its size, and its ring, its pick radius and its footing follow.
 ##
 ## The ring glides (glide): the point itself can jump where the aim changes its rule (the hand
 ## passing a far wall's top, from the wall's foot to the ink cap at the hand), and there the drawn
@@ -53,6 +55,8 @@ const PLACE_DROP_WARN_M := 0.25
 const REFUSED_TINT := BrushCursor.REFUSED_TINT
 ## The Click chip's words while the point is on a placed light's stand: why a press places nothing.
 const STAND_TEXT := "A light stands here"
+## The Shift + Scroll chip's words where no piece is under the hand: how a placed piece is resized.
+const RESIZE_TEXT := "Resize a piece"
 ## stub_look's two values (see there).
 const STUB_DASHED := 0
 const STUB_PEEK := 1
@@ -89,6 +93,12 @@ var on_stand: bool = false
 var through: bool = false
 ## The hint row's rows last laid (hint_rows).
 var rows: Array = []
+## The palette the picked piece's name is read from (AuthoringPanel.place_label); frame() follows
+## the editor's.
+var palette_root: String = PaletteLibrary.DEFAULT_ROOT
+## The rule whose name the Click chip shows, and that name (hint_rows).
+var _named_rule: Dictionary = {}
+var _name: String = ""
 
 ## The prop being placed and turned, and the prop under the pointer.
 var _placing: Dictionary = {}
@@ -196,11 +206,10 @@ func has_target() -> bool:
 	return not _hover.is_empty()
 
 
-## The rows the hint bar shows on a map with a floor for what a press does now, key chips only;
-## [] on an open map (the bar keeps its base keys). Pure of the scene.
+## The rows the hint bar shows for what a press does now, key chips only, on every map: over a
+## placed piece how to resize and remove it, elsewhere what a click places, how to turn it and how a
+## placed piece is resized. Pure of the scene.
 func hint_rows() -> Array:
-	if _floor == null:
-		return []
 	if not _hover.is_empty() and _placing.is_empty():
 		return [
 			{"key": "Shift + Scroll", "action": "Resize"},
@@ -208,10 +217,13 @@ func hint_rows() -> Array:
 		]
 	if rule.is_empty():
 		return []
-	var name := AuthoringPanel.species_label(String(rule.get("key", ""))).to_lower()
+	if not is_same(rule, _named_rule):
+		_named_rule = rule
+		_name = AuthoringPanel.place_label(rule, palette_root).to_lower()
 	var rows_now: Array = [
-		{"key": "Click", "action": "Place " + name},
+		{"key": "Click", "action": "Place " + _name},
 		{"key": "Drag", "action": "Turn it"},
+		{"key": "Shift + Scroll", "action": RESIZE_TEXT},
 	]
 	if shows_refused():
 		# The chips stay in place, off, so the row keeps its width as the hand leaves the room; on a
@@ -288,6 +300,8 @@ func frame(brush: BrushTool) -> void:
 		_turn_placing(brush)
 	elif not brush.pressed:
 		_update_hover(brush)
+	if brush.editor != null:
+		palette_root = brush.editor.palette_root
 	var dt := brush.get_process_delta_time()
 	var still := UiMotion.reduced()
 	var length := 0.0 if still else GLIDE_S
@@ -342,16 +356,13 @@ func leave(_brush: BrushTool) -> void:
 	_peek = 0.0
 
 
-## Scales the hovered prop by `steps` notches, within its species' range.
+## Scales the hovered prop by `steps` notches (PropRows.stepped_scale); its ring and its pick
+## radius follow its new size.
 func step(brush: BrushTool, steps: int) -> void:
 	var editor := brush.editor
 	if editor == null or _hover.is_empty():
 		return
-	var scale_rule := rule
-	var asset_rule := editor.rule_for_asset(String(_hover.asset_id))
-	if not asset_rule.is_empty():
-		scale_rule = asset_rule
-	_hover = editor.scale_prop(_hover, steps, scale_rule)
+	_hover = editor.scale_prop(_hover, steps)
 	var new_scale: float = (_hover.row as PackedFloat32Array)[7]
 	var radius := editor.pick_radius(String(_hover.asset_id))
 	_hover["radius"] = PropRows.pick_extent(radius, new_scale) * editor.map_scale()
