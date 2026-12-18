@@ -176,11 +176,14 @@ func test_the_lit_turn_is_continuous_through_the_opposite_hue() -> void:
 
 ## The key's aim (PainterScene.key_rotation()) never steps: per clock minute it turns by at most
 ## MAX_TURN_DEG in each of the three clock moods, so through each hand-over the lit side of every
-## crown, roof and prop travels round it instead of flipping. Those surfaces read the aim alone (no
-## lit amount fades them to their shade), and the key stands at least key-min up at every minute,
-## so a crown always shows a lit side and a shade side.
+## crown travels round it instead of flipping. Crowns read the aim alone (no lit amount fades them
+## to their shade), and the key stands at least key-min up at every minute, so a crown always shows
+## a lit side and a shade side. Flat faces (structures, manner pieces, yards, props) cross the
+## swinging terminator all at once, so they read the lit amount: wherever the aim turns more than
+## 3 degrees a minute it is at most FLAT_LIT, and they show their shade tone.
 func test_the_key_swings_and_never_flips() -> void:
 	const MAX_TURN_DEG := 15.0
+	const FLAT_LIT := 0.16
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	for mood: String in ["summer", "otherworld.ember", "otherworld.fey"]:
 		var last := Vector3.INF
@@ -200,7 +203,14 @@ func test_the_key_swings_and_never_flips() -> void:
 			var dir := Basis.from_euler(rot).z
 			lowest = minf(lowest, rad_to_deg(asin(dir.y)))
 			if last != Vector3.INF:
-				worst = maxf(worst, rad_to_deg(dir.angle_to(last)))
+				var turn := rad_to_deg(dir.angle_to(last))
+				worst = maxf(worst, turn)
+				if turn > 3.0:
+					assert_lt(
+						PainterScene.key_lit_in(core, mood, el),
+						FLAT_LIT,
+						"%s at %d min: flat faces are near their shade" % [mood, minute]
+					)
 			last = dir
 		gut.p("%s: the key turns at most %.2f deg a minute, at least %.1f up" % [mood, worst, lowest])
 		assert_lt(worst, MAX_TURN_DEG, mood)
@@ -209,10 +219,14 @@ func test_the_key_swings_and_never_flips() -> void:
 		"res://painter/shaders/painter_structure.gdshader",
 		"res://painter/shaders/painter_structure_manner.gdshader",
 		"res://painter/shaders/painter_yard.gdshader",
+		"res://painter/shaders/painter_yard_ground.gdshader",
 		"res://painter/shaders/painter_prop.gdshader",
-		"res://painter/shaders/painter_tree.gdshaderinc",
 	]:
-		assert_false(FileAccess.get_file_as_string(path).contains("key_lit"), path)
+		assert_string_contains(FileAccess.get_file_as_string(path), "uniform float key_lit", path)
+	var tree := "res://painter/shaders/painter_tree.gdshaderinc"
+	assert_false(FileAccess.get_file_as_string(tree).contains("key_lit"), tree)
+	var trees := "res://painter/trees/painter_trees.gd"
+	assert_false(FileAccess.get_file_as_string(trees).contains("key_lit"), trees)
 
 
 func test_outside_the_realms_the_key_follows_the_sun_to_the_top() -> void:

@@ -230,6 +230,32 @@ func test_the_blue_hour_fades_the_lit_amount_through_zero() -> void:
 	assert_almost_eq(PainterScene.key_shadow(PainterScene.KEY_SHADOW), 1.0, 1e-6, "back by then")
 
 
+## Flat faces fade with the ground through the blue hour: a roof plane or wall would cross the
+## swinging key's terminator all at once, so structures, manner pieces, yards and props take the
+## lit amount as key_lit (0 at the horizon, 1 by day), while tree crowns read the aim alone.
+func test_flat_faces_fade_through_the_blue_hour_and_crowns_do_not() -> void:
+	var sheet := PainterSheet.load_sheet("core")
+	for el: float in [0.0, 30.0]:
+		var want := PainterScene.key_lit_in(sheet, "summer", el)
+		var buildings := PainterBuildings.new()
+		buildings.applied = {"sheet": "core", "mood": "summer", "elevation": el}
+		var plain := "res://painter/shaders/painter_structure.gdshader"
+		for path: String in [PainterMannerHost.SHADER, plain]:
+			var material := ShaderMaterial.new()
+			material.shader = load(path) as Shader
+			buildings._tone(material, PainterBuildings.kind_of("roof_tile"), sheet)
+			assert_eq(material.get_shader_parameter(&"key_lit"), want, "%s at %.0f deg" % [path, el])
+		var village := PainterVillage.new()
+		village.applied = {"sheet": "core", "mood": "summer", "elevation": el}
+		var prop := ShaderMaterial.new()
+		prop.shader = load(PainterVillage.PROP_SHADER) as Shader
+		village._tone_prop(prop, sheet)
+		assert_eq(prop.get_shader_parameter(&"key_lit"), want, "a prop at %.0f deg" % el)
+	assert_eq(PainterScene.key_lit_in(sheet, "summer", 0.0), 0.0, "the horizon is in the hold")
+	var tree := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
+	assert_false(tree.contains("key_lit"), "crowns read the key's aim alone")
+
+
 func test_a_level_apply_marks_its_world_stale_for_the_warm_up() -> void:
 	# PainterWarmup's pipelines belong to a world: the first Painted check after a level's apply asks
 	# for a run over the new one (a headless run never reaches it, so the flag stays set here).
