@@ -158,20 +158,30 @@ func test_a_run_draws_its_stub_its_whole_wall_and_a_ghost_that_nothing_reads() -
 	assert_eq(colour.shader.resource_path, RoomView.GHOST_SHADER, "then its colour")
 	assert_string_contains(colour.shader.code, "blend_mix", "blended over what is behind it")
 	assert_gt(ghost.sorting_offset, 0.0, "drawn after the other see-through things")
-	assert_eq(
-		colour.get_shader_parameter("ghost_look"),
-		RoomView.GHOST_LOOKS[view.ghost_strength],
-		"the ghost draws with the look chosen"
-	)
-	var dissolving := RoomView.GHOST_LOOKS.filter(func(l: Vector4) -> bool: return l.w > 0.0)
-	assert_eq(dissolving.size(), 1, "one look dissolves upward")
-	assert_gt((dissolving[0] as Vector4).w, RoomLook.STUB_M, "and is gone above the stub")
 	assert_almost_eq(
 		float(mat.get_shader_parameter("corner_m")), RoomCutaway.CORNER_M, 1e-6, "one corner rule"
 	)
 	assert_eq(
 		view.find_children("*", "CollisionObject3D", true, false).size(), 0, "nothing to pick or hit"
 	)
+
+
+func test_the_ghost_is_one_faint_glass_look_with_no_selector() -> void:
+	var view := _view_node(_plan([Rect2(0, 0, 8, 7)]))
+	var ghost := _parts(view, 0)["ghost"] as MeshInstance3D
+	var colour := (ghost.get_surface_override_material(0) as ShaderMaterial).next_pass
+	var code := (colour as ShaderMaterial).shader.code
+	assert_string_contains(code, "const float GHOST_ALPHA = 0.10;", "the whole wall at 10%")
+	var names := (colour as ShaderMaterial).shader.get_shader_uniform_list().map(
+		func(u: Dictionary) -> String: return String(u["name"])
+	)
+	assert_gt(names.size(), 0, "the uniform list was read")
+	for uname: String in names:
+		assert_false(uname.contains("look"), "no uniform selects a look: %s" % uname)
+		assert_false(uname.contains("strength"), "no uniform sets a strength: %s" % uname)
+	assert_false("ghost_strength" in view, "RoomView has no strength to set")
+	assert_false("fade_s" in view, "nor a fade length to set")
+	assert_eq(RoomView.FADE_S, 0.2, "one fade, 0.2 s")
 
 
 func test_a_turn_fades_the_sides_in_place_and_leaves_the_occluders() -> void:
@@ -183,13 +193,13 @@ func test_a_turn_fades_the_sides_in_place_and_leaves_the_occluders() -> void:
 	var changed := view.look_from(_view(Vector2(0, 1)))
 	assert_gt(changed, 0, "the near sides start their fade")
 	assert_true(view.is_fading(), "they fade, they do not pop")
-	view._clock += view.fade_s * 0.5
+	view._clock += RoomView.FADE_S * 0.5
 	view._advance()
 	var mid := view.standing()
 	assert_true(mid.any(func(row: PackedFloat32Array) -> bool: return Array(row).any(
 		func(s: float) -> bool: return s > 0.05 and s < 0.95)), "half way, a side stands between")
 	assert_eq(_texture_states(view), mid, "the shaders read the fade")
-	view._clock += view.fade_s
+	view._clock += RoomView.FADE_S
 	view._advance()
 	assert_false(view.is_fading(), "the fade ends")
 	assert_eq(_texture_states(view), view.standing())
@@ -205,17 +215,18 @@ func test_a_turn_fades_the_sides_in_place_and_leaves_the_occluders() -> void:
 	assert_eq(view.occluders, occ, "the light's occluders are the plan's, whatever the view")
 
 
-func test_a_side_fades_within_the_time_set() -> void:
+func test_a_side_fades_over_fade_s() -> void:
 	var view := _view_node(_plan([Rect2(0, 0, 8, 7)]))
-	for fade: float in [0.12, 0.2]:
-		view.fade_s = fade
-		view.look_from(Vector3.ZERO)
-		view._clock += 1.0
-		view._advance()
-		view.look_from(_view(Vector2(0, 1)))
-		view._clock += fade + 1.0e-3
-		view._advance()
-		assert_false(view.is_fading(), "settled after %s s" % fade)
+	view.look_from(Vector3.ZERO)
+	view._clock += 1.0
+	view._advance()
+	view.look_from(_view(Vector2(0, 1)))
+	view._clock += RoomView.FADE_S - 0.02
+	view._advance()
+	assert_true(view.is_fading(), "still fading just before FADE_S")
+	view._clock += 0.02 + 1.0e-3
+	view._advance()
+	assert_false(view.is_fading(), "settled after FADE_S")
 
 
 ## The test dungeon of the cutaway's render jobs: two joined rooms, a tavern, a third room and two

@@ -110,12 +110,9 @@ toward the camera, and the rock) is cut down to a stub, so the floors, the doorw
 read from every view; light flows radially from a source and stops at walls and rock.
 
 Current path: one stub height, `RoomLook.STUB_M` = 1.0 m (two courses and a cap; 0.6 m read as a
-kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. Two temporary switches wait
-for the owner's pick: `RoomView.ghost_strength` (`RoomView.GHOST_LOOKS`; default 3, D: one flat
-tone, 12% just above the stub, dissolving to nothing 2 m over the floor; 0, A: the wall's own colour
-whole at 10%, its top 30%; 1, B: 22%; 2, C: the top only over a 3% fill) and `RoomView.fade_s`
-(default 0.2 s; 0.12 s the other). The card that records the pick deletes the other values and the
-shader's branch for them.
+kerb, 1.4 m hid the corridors), for the rock's cap and every cut wall. One ghost look, the whole
+wall as faint glass (`room_wall_ghost.gdshader`'s `GHOST_ALPHA` 10%, its top `GHOST_TOP_ALPHA`
+30%), and one fade, `RoomView.FADE_S` = 0.2 s. Neither is a switch.
 
 - **The cut.** `room_cut` (a vec4 shader global registered in `project.godot`: x the rock's top, y
   the cut, z on) is set by `RoomView` from `RoomPlan.floor_span()` (`RoomLook.cut_of`): the cut
@@ -154,18 +151,18 @@ shader's branch for them.
   them along every side of three test plans at eight yaws.
 - **The ghost.** The part of a cut side above the stub draws as a ghost: the whole mesh again,
   see-through, so the room's shape reads from the home view while the floor, tokens, pieces, pools
-  and rings behind it stay clear. Looks A to C draw it whole in the wall's own colour, its top a
-  little stronger and darker; D draws one flat tone (the face in shade, no coursing, no top) that is
-  strongest just above the stub and gone 2 m over the floor, so nothing of it hangs over the void or
-  lies over a lit floor. It
-  is two passes (`room_wall_ghost_depth.gdshader` writes the depth of its nearest surface and no
-  colour; `room_wall_ghost.gdshader`, its next pass, blends that surface alone), so it is one
-  see-through layer with none of its quoins or inner faces showing through; the ghosts sort after the
-  scene's other see-through things (`RoomView.GHOST_SORT`), so a flame or ring behind one is drawn
+  and rings behind it stay clear. It is the whole wall as faint glass: the wall's own coursed colour
+  at 10% everywhere (`GHOST_ALPHA`), so it veils a lamp pool or a token behind it a little, and its
+  top (the cap and a band 0.08 m under it, the room's outline seen from above) at 30%, darkened 45%
+  of the way toward the ink. Outer walls leave a ghost as inner ones do. In the Place tool's peek it
+  thins to a tenth over the stub's opening round the ring (`room_peek`). It is two passes
+  (`room_wall_ghost_depth.gdshader` writes the depth of its nearest surface and no colour;
+  `room_wall_ghost.gdshader`, its next pass, blends that surface alone), so it is one see-through layer
+  with none of its quoins or inner faces showing through; the ghosts sort after the scene's other see-through things (`RoomView.GHOST_SORT`), so a flame or ring behind one is drawn
   first. The ghost casts no shadow and has no collision, and nothing reads it: the Place and Light
   tools aim through a cut side to the floor behind it (`LightFloor.aim` asks `RoomCutaway`), and
   the light's occluders are the plan's runs whatever the view.
-- **The fade.** A side that changes between whole and cut fades in place over `RoomView.fade_s`
+- **The fade.** A side that changes between whole and cut fades in place over `RoomView.FADE_S`, 0.2 s
   (a smoothstep on the view's own clock, a frame counting at most 1/30 s): its part above the stub
   goes between solid and the ghost; the stub never moves. A fade is a write of the sides' texture:
   nothing is rebuilt.

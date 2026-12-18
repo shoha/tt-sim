@@ -26,7 +26,7 @@ extends Node3D
 ## a run stands whole is a per-fragment question the wall shaders ask of one small texture of every
 ## run's sides (room_wall.gdshaderinc), so the meshes never change with the view: every frame the
 ## view reads the camera's forward vector, and when it has moved asks RoomCutaway which sides stand
-## whole and writes the answer into that texture. A side that changes fades over `fade_s` in place:
+## whole and writes the answer into that texture. A side that changes fades over FADE_S in place:
 ## the part above the stub goes between solid and the ghost, the stub never moves. A whole side
 ## keeps its corner and ends in a closed, shaded end a little way along the cut side. The ghost is
 ## drawn only: it casts no shadow, has no collision, and nothing reads it, so picking (LightFloor
@@ -48,16 +48,9 @@ const WALL_KINDS := {
 	"plaster": [Color(0.80, 0.74, 0.62), 2],
 	"wood": [Color(0.36, 0.25, 0.17), 3],
 }
-## The ghost's strengths (room_wall_ghost.gdshader's ghost_look: fill opacity, top opacity, top's
-## darkening toward the ink, and the height over the floor a dissolving ghost fades out by, 0 for a
-## ghost drawn whole), indexed by `ghost_strength`: A faint, B, C the top only, D one flat tone that
-## dissolves upward from the stub.
-const GHOST_LOOKS: Array[Vector4] = [
-	Vector4(0.10, 0.30, 0.45, 0.0),
-	Vector4(0.22, 0.45, 0.4, 0.0),
-	Vector4(0.03, 0.55, 0.25, 0.0),
-	Vector4(0.12, 0.0, 0.0, 2.0),
-]
+## Seconds a side takes to fade between whole and cut: long enough to read as a fade at tabletop
+## zoom, short enough that a turn of the view never leaves a wall caught half way.
+const FADE_S := 0.2
 ## The cache holds at most this many wall meshes; past it, it starts over.
 const CACHE_MAX := 400
 ## The most one frame advances the fades' clock (seconds).
@@ -73,10 +66,6 @@ var runs: Array[Dictionary] = []
 var occluders: Array[PackedVector2Array] = []
 ## The last rebuild's milliseconds and counts: {"derive", "walls", "built", "occluders", "total"}.
 var last_build: Dictionary = {}
-## Which of GHOST_LOOKS the ghost draws with. A temporary choice for the owner's pick.
-var ghost_strength := 3
-## Seconds a side takes to fade between whole and cut. A temporary choice for the owner's pick.
-var fade_s := 0.2
 
 var _plan: RoomPlan = null
 var _held := false
@@ -192,7 +181,7 @@ func _share(st: Dictionary, k: int, now: float) -> float:
 	var t0: float = (st["t0"] as PackedFloat32Array)[k]
 	if t0 < 0.0:
 		return target
-	var f := smoothstep(0.0, 1.0, clampf((now - t0) / fade_s, 0.0, 1.0))
+	var f := smoothstep(0.0, 1.0, clampf((now - t0) / FADE_S, 0.0, 1.0))
 	return lerpf((st["from"] as PackedFloat32Array)[k], target, f)
 
 
@@ -210,7 +199,7 @@ func _advance() -> void:
 		for k in t0.size():
 			if t0[k] < 0.0:
 				continue
-			if now - t0[k] >= fade_s:
+			if now - t0[k] >= FADE_S:
 				t0[k] = -1.0
 			else:
 				any = true
@@ -519,9 +508,6 @@ func _ghost_mat(kind: String) -> ShaderMaterial:
 	var colour := mat.next_pass as ShaderMaterial
 	mat.set_shader_parameter("foot_y", _plan.base_y)
 	colour.set_shader_parameter("foot_y", _plan.base_y)
-	colour.set_shader_parameter(
-		"ghost_look", GHOST_LOOKS[clampi(ghost_strength, 0, GHOST_LOOKS.size() - 1)]
-	)
 	return mat
 
 
