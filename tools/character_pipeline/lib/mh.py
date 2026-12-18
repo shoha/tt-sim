@@ -14,7 +14,8 @@ import os
 import numpy as np
 
 # data/makehuman: MakeHuman's CC0 base mesh (as MPFB ships it) and the suits02 pack's CC0 garments the
-# store outfits use (their .mhclo and .obj only; the converter reads no textures)
+# store outfits use (their .mhclo and .obj, and each one's .mhmat with its diffuse texture reduced to 256 px:
+# trims.py reads a color per face from it to cut a cord or trim from the cloth)
 DL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'makehuman'))
 BASE = os.path.join(DL, 'base.obj')
 CLOTHES = os.path.join(DL, 'clothes')

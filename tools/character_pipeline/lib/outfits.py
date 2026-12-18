@@ -11,6 +11,7 @@ import cd
 import convert
 import geom
 import mh
+import trims
 
 # MakeHuman's base fitted onto the driver by the S4 spike (research 2026-12-12-character-design,
 # spikes/s4_mhclo); register.py refits it onto the base
@@ -55,7 +56,13 @@ class Kit:
             Pd, _, _ = convert.push_out(Pd, Fd, vis, self.F1, cmin, rounds=3)
             a = convert.BoundAsset(folder, role, Pd, Fd, drv, layer, cov)
             a.W = top4(a.bind.weights(drv.wi, drv.ww, len(drv.bones)))
-            a.src = (src, np.asarray(c.F))  # the carried source, undecimated (garment_convert)
+            # the carried source, undecimated (garment_convert): the cloth, and its trim apart (trims.py)
+            F = np.asarray(c.F)
+            tex = trims.texture_of(os.path.join(mh.CLOTHES, folder))
+            trim = (trims.trim_faces(c.Vobj, F, c.UV, c.FT, trims.load_rgb(tex)) if tex
+                    else np.zeros(len(F), bool))
+            a.src = trims.sub(src, F[~trim]) if trim.any() else (src, F)
+            a.trim = trims.sub(src, F[trim]) if trim.any() else None
             self.assets[folder] = a
 
     def figure(self, sh: cd.Shape, outfit=(), Rw=None, tr=None, ground=True):

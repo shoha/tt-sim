@@ -312,8 +312,9 @@ class Watcher:
             if not self.store_ready:
                 ex.carry_store(self.kit, self.base)
                 self.store_ready = True
-            rec, cv = ex.store_garment(put, key, old['source'], self.kit.assets[old['source']], self.base,
-                                       self.fams, self.poses)
+            refit = ex.store_trim if old.get('trim_of') else ex.store_garment
+            rec, cv = refit(put, key, old['source'], self.kit.assets[old['source']], self.base, self.fams,
+                            self.poses)
         rec['under'], rec['over'] = {}, {}
         self.converted[key] = cv
         self.parked.pop(name, None)

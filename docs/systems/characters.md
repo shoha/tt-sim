@@ -693,6 +693,19 @@ crossings (74 in battlewait) and the robe's pokes stayed high, so the feet stay.
 never pushing cloth toward the midline (meant to keep the drape between the legs out of the other
 leg): robe pokes 288 -> 323, show-through up on every skirt.
 
+**A store garment's trim in its own color (2026-12-17).** The owner asked whether the robe's belt
+should be another color: it is a rope cord, pale tan in the store robe's texture, drawn in the
+robe's red because the converter read no textures. Each store garment's folder now carries its
+`.mhmat` and diffuse texture reduced to 256 px; `lib/trims.py` gives each face its texture color
+and cuts out a separately modeled piece whose mean color is more than `TRIM_DELTA_E` (15, Lab) from
+the garment's median, converted as its own garment one layer over the cloth in the leather slot
+(`export_slice.store_trim`, named `<garment> trim`, `trim_of` the store garment; worn wherever the
+garment is). Only whole pieces split, so painted detail stays with the cloth. On the four store
+garments the robe's three cord pieces differ by 46-50 and everything else by 9.5 at most (the
+viking tunic's belt 7.9, dark like the tunic), so only the cord splits. QA: the cord's knot touches
+the robe by 5 cm2 a figure pose at most. The driver-bound path (the scripted base's `_tri` arrays)
+still draws the cord in the robe's color.
+
 **One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
 the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
 as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)

@@ -337,6 +337,19 @@ def store_garment(put, key, gname, a, base, fams, poses) -> tuple:
     return rec, cv
 
 
+def store_trim(put, key, gname, a, base, fams, poses) -> tuple:
+    """A store garment's trim (lib/trims.py: the pieces its texture colors unlike its cloth, a robe's cord)
+    as a garment of its own, one layer over the cloth, in the leather slot. Named for its garment with
+    ' trim'; `trim_of` names the store garment it is cut from. Returns (index entry, converted)."""
+    name = gname.split('_')[-1] + ' trim'
+    print(name)
+    cv = garment_convert.convert_garment(a.trim[0], a.trim[1], a.layer + 1, base, fams, poses=poses)
+    write_base(put, key, cv)
+    rec = record(name, gname, 'leather', a.layer + 1, key, cv)
+    rec['trim_of'] = gname
+    return rec, cv
+
+
 def setup(base_path: str | None = base_mesh.ACTIVE):
     """What every garment's conversion shares: the driver, the kit (no garments), the test base, the base on
     every family, and the pose bank. base_path: a base file, None for the scripted base, default the one the
@@ -425,14 +438,19 @@ def main(out):
         converted[key] = cv
 
     garments = []
-    for k, (gname, a) in enumerate(kit.assets.items()):
-        key = f'gar{k}'
-        rec, cv = store_garment(put, key, gname, a, base, fams, poses)
-        converted[key] = cv
+    for gname, a in kit.assets.items():
+        rec, cv = store_garment(put, f'gar{len(garments)}', gname, a, base, fams, poses)
+        converted[rec['key']] = cv
         garments.append(rec)
+        if getattr(a, 'trim', None) is not None:
+            rec, cv = store_trim(put, f'gar{len(garments)}', gname, a, base, fams, poses)
+            converted[rec['key']] = cv
+            garments.append(rec)
 
     # Garments authored on the base (authored.py): base arrays only, drawn on the test base alone.
-    out_fits = {k: [x.split('_')[-1] for x in v] for k, v in outfits.OUTFITS.items()}
+    # A store garment's trim is worn wherever the garment is.
+    out_fits = {k: [x.split('_')[-1] for x in v] + [g['name'] for g in garments if g.get('trim_of') in v]
+                for k, v in outfits.OUTFITS.items()}
     out_fits.update({k: list(v) for k, v in authored.OUTFITS.items()})
     for name, role, layer, P, Fg in authored.garments(base):
         key = f'gar{len(garments)}'
