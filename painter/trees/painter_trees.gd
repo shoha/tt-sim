@@ -232,9 +232,7 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	var cut: float = PainterSheet.number(sheet, mood, "cut", elevation)
 	var cast: float = PainterSheet.number(sheet, mood, "tree-cast", elevation)
 	var deposit: float = PainterSheet.number(sheet, mood, "crown-deposit", elevation)
-	var key_lit := PainterScene.key_lit_in(sheet, mood, elevation)
 	for m in all:
-		PainterTreeSettle.set_param(m, &"key_lit", key_lit)
 		PainterTreeSettle.set_param(m, &"crown_occ", crown_occ)
 		PainterTreeSettle.set_param(m, &"leaf_fall", 1.0 - crown_occ)
 		PainterTreeSettle.set_param(m, &"palette", palette)

@@ -45,7 +45,8 @@ uniform vec3 snow_ramp[3];
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
 // How much of the key's light the faces show (PainterScene.key_lit()): through the blue hour every
-// face fades to its shade color, so the key's change of side never shows.
+// face fades to its shade color, so a flat face never pops as the swinging key's terminator
+// crosses it.
 uniform float key_lit = 1.0;
 // How far a cast shadow steps a face into its shade color.
 uniform float cast_amount = 0.94;

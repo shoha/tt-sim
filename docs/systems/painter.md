@@ -282,15 +282,26 @@ worker thread once their data is loaded.
   is general: any family, open-sky, held or enclosed, may hold tints.
 - **The hand-over from sun to moon.** A mood that aims the key (`moon-el` or `key-min` set:
   `PainterScene.key_lit_in`) lights the board from the sun while it is up and from a moon on the
-  far side of the sky while it is down. Between them `PainterScene.key_lit()` fades from 1 to 0 as
-  the true sun sinks to the horizon, holds 0 through the blue hour, and fades back in under the
-  moon; the key changes side in one step (`KEY_SWITCH`, el -0.125: 20:03 and 03:58 under
-  DefaultSun) inside that hold. Every material that draws a lit side reads it as `key_lit` and
-  shows its shade tone at 0: the painted ground, plants and grass marks, structures and manner
-  pieces, yards and yard ground, props and tree crowns (set by `PainterSurfaces`,
-  `PainterPlantTone`, `PainterGrassMarks`, `PainterBuildings`, `PainterVillage` and
-  `PainterTrees`), so no face changes its lit side while it shows one. Summer's blue hour takes
-  the same fade; a day filmed 19:20 to 20:50 has no frame over 5 times the median change.
+  far side of the sky while it is down, and swings between them through the blue hour
+  (`PainterScene.key_swing()`: from `SWING_FROM` el 0.3 to `SWING_TO` el -0.55, 19:53 to 20:13
+  and 03:47 to 04:07 under DefaultSun): its azimuth turns half round, continuing the sun's way,
+  while its height goes from `key-min` to `moon-el`, at most about 13.5 degrees a clock minute.
+  Tree crowns read the key's aim alone, so their lit side travels round them through the swing
+  and a crown shows a lit side and a shade side at every minute. Everything else that draws a lit
+  side reads the lit amount `PainterScene.key_lit()` as `key_lit`: it fades from 1 to 0 as the true
+  sun sinks to the horizon, holds 0 through the blue hour, and fades back in under the moon,
+  showing the shade tone at 0. That is the painted ground, plants, grass marks and yard ground (set
+  by `PainterSurfaces`, `PainterPlantTone` and `PainterGrassMarks`) and the flat-faced things:
+  structures and manner pieces, yards and props (set by `PainterBuildings` and `PainterVillage`).
+  The split follows the shapes. A crown is round, so the swinging key moves its terminator across
+  it a little at a time; a roof plane or wall is flat, so the terminator crosses the whole face at
+  once and it would pop from shade to lit in a few frames (measured on the seed village: 7495 px
+  changed in one film frame against the fade's largest 394), and a lit roof over the faded ground
+  reads as glowing. At the swing's two ends the lit amount is about 0.15, so a flat face shows at
+  most that share of its lit step while the aim turns. The key's cast shadows fade with the
+  ground's lit amount (`PainterScene.key_shadow()`) and stay under half opacity through the swing,
+  which the painted cast step draws as no shadow, so no shadow is seen sweeping. Summer and both
+  realms take the same swing.
 - **Tones, never colors in code.** Every color a painter shader shows is a sheet role's step
   (`PainterTones`, `PainterPlantTone`, `PainterTreeTones`); a flower's bloom role and the crop's
   tone are measured from the asset's own material. A new mood or sun elevation re-tones the same
