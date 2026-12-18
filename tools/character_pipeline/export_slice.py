@@ -482,10 +482,13 @@ def main(out):
     src = rt.Source(UAL)
     smap = [src.src_index(b if b != 'Root' else 'root') for b in drv.bones]
     src_dir = np.zeros((nb, 3))
+    src_head = np.zeros((nb, 3))
     for i, s in enumerate(smap):
         if s is not None:
             src_dir[i] = rt.C @ src.rest_rot[s][:, 1]
+            src_head[i] = rt.C @ src.rest[s][:3, 3]
     put('src_dir', src_dir, '<f4')
+    put('src_head', src_head, '<f4')  # the runtime's finger joint frames (retarget.joint_maps)
     clips = {}
     p = src.idx['pelvis']
     for token_name, (ual, hold) in CLIPS.items():

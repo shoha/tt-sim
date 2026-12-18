@@ -41,6 +41,58 @@ def axis_angle(axis, ang):
     return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
 
 
+FINGERS = ('thumb', 'index', 'middle', 'ring', 'pinky')
+
+
+def _joint_frame(d: np.ndarray, palm: np.ndarray) -> np.ndarray | None:
+    """Columns (x, y, z): y along the bone, z the palm's normal made square to it."""
+    y = d / np.linalg.norm(d)
+    z = palm - (palm @ y) * y
+    if np.linalg.norm(z) < 0.3:
+        return None
+    z /= np.linalg.norm(z)
+    return np.stack([np.cross(y, z), y, z], axis=1)
+
+
+def joint_maps(bones, parents, smap, H, T, src_head, src_dir) -> dict:
+    """Finger bone -> A, the rotation taking the source's rest joint frame onto the target's.
+
+    World deltas carry a finger's bend about the source's axes. Chain alignment turns only the upper
+    arms, so the target's hand rests turned from the source's (the driver's A-pose hand 50 to 57 degrees
+    off the T-pose's) and the source's hinge axes land 38 to 55 degrees off the target's fingers: half
+    of a fist's curl came out as a twist along the finger (Punch_Cross, 2026-12-18). A finger instead
+    takes the source's joint rotation relative to its parent, conjugated by A:
+        Rw_b = Rw_parent A_b (Q_parent^T Q_b) A_b^T
+    with Q the source's world deltas in the kit frame; at rest it is the parent's rotation, as the chain
+    has it. A frame is the bone's direction and the palm's normal (index-to-pinky knuckles across the
+    middle finger's knuckle-to-wrist), built the same way on both rigs, so their bones' rolls are not
+    needed."""
+    index = {b: i for i, b in enumerate(bones)}
+    out = {}
+    for side in ('l', 'r'):
+        need = [f'hand_{side}', f'index_01_{side}', f'pinky_01_{side}', f'middle_01_{side}']
+        if any(b not in index or smap[index[b]] is None for b in need):
+            continue
+        hd, ix, pk, md = (index[b] for b in need)
+
+        def palm(P):
+            n = np.cross(P[md] - P[hd], P[ix] - P[pk])
+            return n / np.linalg.norm(n)
+
+        n_tgt, n_src = palm(H), palm(src_head)
+        for f in FINGERS:
+            for seg in ('01', '02', '03'):
+                b = f'{f}_{seg}_{side}'
+                i = index.get(b)
+                if i is None or smap[i] is None or parents[i] < 0:
+                    continue
+                Ft = _joint_frame(T[i] - H[i], n_tgt)
+                Fs = _joint_frame(src_dir[i], n_src)
+                if Ft is not None and Fs is not None:
+                    out[i] = Ft @ Fs.T
+    return out
+
+
 class Source:
     def __init__(self, npz_path: str):
         d = np.load(npz_path)
@@ -83,6 +135,9 @@ class Retarget:
                 self.D[i] = self.D[drv.parents[i]]
         p = drv.index['pelvis']
         self.hip_ratio = shape.H[p, 1] / src.pelvis_height()  # thigh-joint heights measured slightly worse
+        src_head = np.array([C @ src.rest[s][:3, 3] if s is not None else np.zeros(3) for s in self.map])
+        src_dir = np.array([C @ src.rest_rot[s][:, 1] if s is not None else np.zeros(3) for s in self.map])
+        self.A = joint_maps(drv.bones, drv.parents, self.map, shape.H, shape.T, src_head, src_dir)
 
     def frame(self, clip: str, t: int, extra: dict | None = None):
         """World delta rotations (nb,3,3) and pelvis translation for one frame.
@@ -91,13 +146,20 @@ class Retarget:
         W = src.clips[clip][t]
         nb = len(drv.bones)
         Rw = np.zeros((nb, 3, 3))
+        Q = np.tile(np.eye(3), (nb, 1, 1))
         for i in drv.order:
             s = self.map[i]
             if s is None:
                 Rw[i] = Rw[drv.parents[i]] if drv.parents[i] >= 0 else np.eye(3)
                 continue
             delta = ortho(W[s][:3, :3]) @ src.rest_rot[s].T
-            Rw[i] = C @ delta @ C.T @ self.D[i]
+            Q[i] = C @ delta @ C.T
+            if i in self.A:
+                # a finger: the source's joint rotation, carried onto this figure's joint frame
+                p = drv.parents[i]
+                Rw[i] = Rw[p] @ self.A[i] @ Q[p].T @ Q[i] @ self.A[i].T
+            else:
+                Rw[i] = Q[i] @ self.D[i]
         if extra:
             for i in drv.order:
                 # find the nearest ancestor-or-self carrying a correction

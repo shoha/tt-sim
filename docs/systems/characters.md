@@ -310,6 +310,22 @@ tool, not kept; the method is all it took. What came out:
 | Keep the round with the least deficit | 1 (169, 212) | 5 | 6 (1003 cm2, Toy every pose) | 6 |
 | That, and own pushes capped at the largest asked (the envelope's rule) | 1 (427, 470) | 6 | 6 (852 cm2) | 5 (Hulking 290 every pose) |
 
+**Fingers bend as joints (2026-12-18).** Anny's real fingers showed the fists were half open: in
+the punch, idle, walk and jog clips the library closes each finger joint about 78 degrees (a full
+fist, thumb over), but the fingertips curled only 64 to 95 degrees from the knuckle, on the mitten
+base too (the mittens hid it). The bones were at fault, not the weights. World deltas carry a bend
+about the source's axes, and chain alignment turns only the upper arms, so the driver's A-pose
+hand rests 50 to 57 degrees off the library's T-pose hand and the library's hinge axes (square to
+its fingers) landed 38 to 55 degrees off the driver's: half of each bend was a twist along the
+finger. Fingers now take the library's joint rotation relative to the parent, carried onto the
+figure's joint frame (`retarget.joint_maps`, ported in `DriverSliceClips.joint_maps`; the export's
+`src_head` gives the library's knuckles for its palm). A frame is the bone's direction and the
+palm's normal, built the same way on both rigs, so their bone rolls are not needed. Hinges now
+match to the degree, the tips curl 109 to 113 degrees (Hulking punching), the fists close on both
+bases, and battle-ready's looser left hand stays loose. QA on the scripted base: 0 over (cloak
+pokes 62 to 35 cm2, widecape 75 to 48, capelet show-through 189 to 207, habit 155 to 173); Anny's
+base unchanged (the robe alone over). An export without `src_head` keeps the old rotations.
+
   Traced (2026-12-16): the flare is made before any family's corrective, in `prepare`.
   - The source sleeve end is a tube 4.6 cm off the forearm's axis.
   - `decimate_iso` leaves about seven edges round it, up to 6.8 cm long (within its 7.8 cm cap),

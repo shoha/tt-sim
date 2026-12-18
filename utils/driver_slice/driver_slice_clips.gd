@@ -83,6 +83,9 @@ var _wi := PackedInt32Array()
 var _ww := PackedFloat32Array()
 var _k := 6
 var _regions := PackedStringArray()
+## Finger bone -> the rotation taking the source's rest joint frame onto this figure's (see
+## joint_maps); empty for an export without the source's joint heads (src_head).
+var _joint_a := {}
 
 
 ## `opts` is the figure's recipe (head_style, mitten_scale pick the parts the fist and head
@@ -162,6 +165,7 @@ func _prepare() -> void:
 				d[i] = Basis(Quaternion(tgt.normalized(), src_dir[i].normalized()))
 		elif p >= 0 and not (data.bones[p] in NOT_INHERITED):
 			d[i] = d[p]
+	_joint_a = joint_maps(data, shape)
 	var pelvis := int(data.bone_index["pelvis"])
 	hip_ratio = shape.h[pelvis].y / float(data.index["src_pelvis_height"])
 	for side in ["l", "r"]:
@@ -356,6 +360,66 @@ func _fit_ellipsoid(points: PackedVector3Array, bone: int, tail: float = 0.04) -
 	return {"c": (lo + hi) * 0.5, "r": (hi - lo) * 0.5, "bone": bone}
 
 
+## Finger bone -> A, the rotation taking the source's rest joint frame onto `fig_shape`'s: a
+## port of retarget.joint_maps. World deltas carry a finger's bend about the source's axes, and
+## chain alignment leaves the driver's A-pose hand 50 to 57 degrees off the source's T-pose hand,
+## so the source's hinge axes landed 38 to 55 degrees off the fingers and half a fist's curl came
+## out as a twist along the finger. A finger takes the source's joint rotation relative to its
+## parent instead, conjugated by A: Rw_b = Rw_parent A_b (Q_parent^-1 Q_b) A_b^T. A frame is the
+## bone's direction and the palm's normal, built the same way on both rigs (their rolls differ).
+static func joint_maps(slice: DriverSliceData, fig_shape: DriverSliceShape) -> Dictionary:
+	var out := {}
+	var src_head := slice.vec3("src_head")
+	var src_dir := slice.vec3("src_dir")
+	if src_head.size() != slice.bones.size():
+		return out
+	var bi: Dictionary = slice.bone_index
+	for side in ["l", "r"]:
+		var need := ["hand_", "index_01_", "pinky_01_", "middle_01_"]
+		var ids := []
+		for b in need:
+			var name: String = b + side
+			if not bi.has(name) or src_dir[int(bi[name])].length() < 1e-6:
+				break
+			ids.append(int(bi[name]))
+		if ids.size() < need.size():
+			continue
+		var n_tgt := _palm(fig_shape.h, ids)
+		var n_src := _palm(src_head, ids)
+		for f in ["thumb", "index", "middle", "ring", "pinky"]:
+			for seg in ["01", "02", "03"]:
+				var name := "%s_%s_%s" % [f, seg, side]
+				if not bi.has(name):
+					continue
+				var i := int(bi[name])
+				if slice.parents[i] < 0 or src_dir[i].length() < 1e-6:
+					continue
+				var ft := _joint_frame(fig_shape.t[i] - fig_shape.h[i], n_tgt)
+				var fs := _joint_frame(src_dir[i], n_src)
+				if ft != Basis() and fs != Basis():
+					out[i] = ft * fs.transposed()
+	return out
+
+
+## The palm's normal from joint heads `p`: the middle knuckle's line from the wrist across the
+## index-to-pinky knuckles (`ids`: hand, index_01, pinky_01, middle_01).
+static func _palm(p: PackedVector3Array, ids: Array) -> Vector3:
+	var along: Vector3 = p[ids[3]] - p[ids[0]]
+	var across: Vector3 = p[ids[1]] - p[ids[2]]
+	return along.cross(across).normalized()
+
+
+## Columns (x, y, z): y along `dir`, z the palm's normal made square to it; the identity when
+## the bone runs nearly along the normal.
+static func _joint_frame(dir: Vector3, palm: Vector3) -> Basis:
+	var y := dir.normalized()
+	var z := palm - palm.dot(y) * y
+	if z.length() < 0.3:
+		return Basis()
+	z = z.normalized()
+	return Basis(y.cross(z), y, z)
+
+
 ## World delta rotations for one frame of a clip, with `extra` (side -> Basis) premultiplied onto
 ## that side's arm chain.
 func world_rotations(q: PackedFloat32Array, t: int, extra: Dictionary) -> Array[Basis]:
@@ -366,6 +430,13 @@ func world_rotations(q: PackedFloat32Array, t: int, extra: Dictionary) -> Array[
 		var o := 4 * (t * nb + i)
 		if q[o] == -1.0 and q[o + 1] == -1.0 and q[o + 2] == -1.0 and q[o + 3] == -1.0:
 			rw[i] = rw[data.parents[i]] if data.parents[i] >= 0 else Basis.IDENTITY
+		elif _joint_a.has(i):
+			# a finger: the source's joint rotation, carried onto this figure's joint frame
+			var op := 4 * (t * nb + data.parents[i])
+			var qp := Quaternion(q[op], q[op + 1], q[op + 2], q[op + 3])
+			var qi := Quaternion(q[o], q[o + 1], q[o + 2], q[o + 3])
+			var a: Basis = _joint_a[i]
+			rw[i] = rw[data.parents[i]] * a * Basis(qp.inverse() * qi) * a.transposed()
 		else:
 			rw[i] = Basis(Quaternion(q[o], q[o + 1], q[o + 2], q[o + 3])) * d[i]
 	for side in extra:

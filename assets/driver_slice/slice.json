@@ -4394,6 +4394,13 @@
     3
    ]
   },
+  "src_head": {
+   "dtype": "float32",
+   "shape": [
+    53,
+    3
+   ]
+  },
   "clip_battlewait01_q": {
    "dtype": "float32",
    "shape": [
