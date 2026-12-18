@@ -115,6 +115,13 @@ const BRICK := Color("#892C1C")
 ## The compass needle's north end (CameraCompass): a warm painterly vermilion between ember and
 ## brick, the red a north needle traditionally carries, in the needle's ink outline.
 const VERMILION := Color("#C4452B")
+## A refused placement on the board (the Place ring, the Light tool's mark where nothing can
+## stand): a warm painted red, vermilion lifted toward ember so it reads as a mark in light
+## rather than a dried brick. It is drawn over the ring's ink underlay (BrushCursor.ring_strokes),
+## so it must hold 3:1 against that ink and against the enclosed map's void: 3.6:1 over INK and
+## 5.0:1 over the void's plum-black (#1A1424); a lit floor is held apart by the ink, not the red.
+## Vermilion itself is 2.6:1 over the ink, too close for a hairline.
+const REFUSAL_RED := Color("#E8553E")
 ## Warning marks (the alert triangle, the amber budget mark; their words stay ink): ochre deep
 ## enough to hold 3:1 on every pebble surface (3.1 on the hovered parchment; plain ochre is 1.4).
 const OCHRE_INK := Color("#94651C")

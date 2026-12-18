@@ -397,6 +397,9 @@ func _build_walls() -> int:
 					mi.set_surface_override_material(s, _ghost_mat(mi.mesh.surface_get_name(s)))
 			else:
 				mi.set_instance_shader_parameter(&"part", part)
+				mi.set_instance_shader_parameter(
+					&"thick_m", float(RoomPlan.THICKNESS.get(run.get("wall", "masonry"), 0.6))
+				)
 			mi.set_instance_shader_parameter(&"run_row", ri)
 			mi.set_instance_shader_parameter(&"side_count", count)
 			mi.set_instance_shader_parameter(&"cut_y", _plan.base_y + stub_h)

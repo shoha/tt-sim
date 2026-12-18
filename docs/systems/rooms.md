@@ -326,18 +326,46 @@ outline). It reads the board as drawn cut away:
 
 - Over a floor, a near stub or the ink cap, the stub and the cap are glass: the point is the floor
   straight under the hand (the ray carried on to the floor's height). Where that floor is hidden
-  behind the stub, the ring (and the footprint ring of a piece being set or hovered there) draws as
-  a dashed outline over it (`LightFloor.is_seen_over_cut`). The point never jumps through the room
-  to its far side or into another room.
+  behind the stub (`LightFloor.is_seen_over_cut`), the ring (and the footprint ring of a piece being
+  set or hovered there) is drawn as `PlaceBrush.stub_look` says, a switch for the owner's pick
+  between two looks: `STUB_DASHED` (the default) a dashed outline over the stub (the glow and ink
+  underlay whole, only the line dashed), the wall left whole; `STUB_PEEK` the wall makes room: the stub in front of the
+  hand's ring opens round the line of sight (`PlaceBrush.wall_peek`, sent by `BrushTool` as the
+  global shader parameter `room_peek`; `room_wall.gdshader` cuts the stub on one smooth contour
+  1.2 m from the line, twice the ring's radius, with no dither, drops its back faces there, and in
+  the opening keeps a 0.08 m sill: the outer face's foot, and where a line of sight entering the
+  outer face would come down on the wall's footprint before leaving its inner face (the run's
+  thickness, instance parameter `thick_m`) the sill's top in the stub's top tone a step darker, so
+  the footprint never shows; round the cut the stub darkens a little, never paler than its top;
+  `room_wall_ghost.gdshader` thins the ghost above it to a tenth, feathered in its blend), opening
+  and closing over 0.15 s (at once under reduce motion), so the ring is seen whole on the floor.
+  Under `STUB_PEEK` the Light tool opens the same stub in front of a hidden foot
+  (`LightBrush.wall_peek`); under `STUB_DASHED` it leaves the wall whole. The point never jumps through the
+  room to its far side or into another room. While the ring glides (below) it is one whole ring at
+  full strength over the world in every frame, in the look of where it left: the refused red, the
+  off chips and the stand's reason change when it arrives; under the reduce-motion setting
+  (`UiMotion.reduced`) it never glides.
 - Over a whole far wall's face (the sides `RoomCutaway` stands whole for the ray's view, asked
   again when the view moves), the point is the floor at that wall's foot in the hand's column, so
   the ring holds still while the hand climbs the wall.
 - A point that lands in rock comes in to the nearest floor within 1 m (`LightFloor.AIM_REACH_M`);
   every point holds 0.45 m in from a wall (`LightFloor.clear_of_walls`), so a piece never stands in
-  a wall. Farther out the cursor is the suite's refusal look, the ring in chalk (`CHALK_SOFT`) at
-  the hand on the ink cap; a press places nothing, and the hint row's Click and Drag chips stay in
-  place, faded off (`InputHints.OFF_ALPHA`), so the row keeps its width. The dashed ring behind a
-  stub keeps the glow and ink underlay whole; only its line is dashed.
+  a wall. Farther out the point is refused: the ring is the refused ring
+  (`BrushCursor.draw_refused_ring`: the board's refusal red, thinner than a live ring and with no
+  glow, so not by hue alone, over a full-strength ink band) at the hand on the ink cap; a press
+  places nothing, and the hint row's Click and Drag chips stay in place, stood off (the key cap's
+  plate faded, the words in the solid quiet caption, never alpha-dimmed: `InputHints.OFF_WORDS`),
+  so the row keeps its width.
+- A floor point on a placed light's stand (`LightMarks.on_stand`: within `LightMarks.STAND_M` of
+  the light, 0.3 m for a torch, 0.4 m for a lamp's crate, 0.8 m for a hearth's stones; daylight has
+  none; its pool is no stand) is refused the same way, the refused ring on the floor there, and the
+  Click chip reads "A light stands here" (`PlaceBrush.STAND_TEXT`).
+- The drawn ring glides (`PlaceBrush.glide`, a pure function of the last state, the point, the
+  hand's level point and the frame time): where the point jumps by more than 0.3 m apart from the
+  hand's own point on a level plane (the hand passing a far wall's top, from the wall's foot to the
+  ink cap at the hand, a jump of about 156 px at the home view), the ring eases from where it was
+  to the live point over 0.12 s (smoothstep; a frame advances it by at most 1/30 s). On the floor
+  the point and the hand move together, so there the ring is the point every frame.
 
 Measured on the seed room at the home view (1280x720, zoom 13.85): the ring is under the hand (0 px)
 on the floor, over the near stubs and over the near corner; on the far west wall's face it is
@@ -348,7 +376,7 @@ On a floor the hint row reads "Click Place <piece>, Drag Turn it", over a placed
 Scroll Resize, Del Remove". The hand takes a placed piece only on its body, within half its pick
 extent (`PlaceBrush.ON_PIECE_SHARE`); beside it a click places, so pieces heap against a large one
 (on an open map a piece's whole pick extent takes it). `AuthoringEditor.place_prop` refuses a point
-where rock stands, whatever calls it. A piece's height is the floor's (`base_y`); it is lit by the
+where rock stands or on a placed light's stand, whatever calls it. A piece's height is the floor's (`base_y`); it is lit by the
 pool field as any prop is. Turn (drag while placing), resize and remove work as on an open map; a
 placed piece is not moved (neither on an open map). Placed pieces have no outline through a stub
 (tokens do): a piece close behind a near stub shows only above it.

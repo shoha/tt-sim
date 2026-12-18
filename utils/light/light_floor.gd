@@ -1,22 +1,15 @@
 class_name LightFloor
 extends RefCounted
 
-## Where a placed light can stand on a map with an enclosed floor (docs/systems/lights.md "One
-## point"): the point of the surface SEEN under the pointer, and whether a light may stand there.
-## Map frame throughout (map XZ, map heights).
+## Where a placed piece or light can stand on a map with an enclosed floor (docs/systems/lights.md
+## "One point", docs/systems/rooms.md "Place on an enclosed map"): the floor point the hand aims at,
+## the one rule of the Place and Light tools. Map frame throughout (map XZ, map heights).
 ##
-## The board shows two surfaces. The rock is drawn as its ink top, at the walls' tops' plane
-## (RoomPlan.base_y + ceiling_m); the rooms, corridors and carved caves open in it down to the floor
-## at base_y. So a pointer ray first meets the walls' tops' plane: where the rock stands there
-## (RoomGround.standing_at's rule) the seen surface is the rock's top, and a light cannot stand on
-## it; elsewhere the ray goes on down to the floor's plane. A floor point is inside a room's or a
-## corridor's body (RoomPlan.is_inside) or on a carved cave's floor (no rock, outside every hole).
-## Where the ray meets rock or a wall the foot slides to the nearest floor point within SLIDE_M,
-## INSET_M in from the room's outline so it clears the wall standing on it; with none that near
-## there is no foot (foot_under returns Vector3.INF) and nothing is placed.
-##
-## Open ground (no rock and no hole: a map whose rock does not cover it) is not this class's: there
-## the ray's own terrain hit is the foot (`open` in foot_under's result).
+## The rooms, corridors and carved caves open in the rock down to the floor at base_y. A floor
+## point is inside a room's or a corridor's body (RoomPlan.is_inside) or on a carved cave's floor
+## (no rock, outside every hole). Open ground (no rock and no hole: a map whose rock does not
+## cover it) is not this class's: there the ray's own terrain hit is the point (`open` in aim's
+## result).
 ##
 ## The hand's aim through the near wall (aim()). The board is drawn cut away (RoomCutaway,
 ## docs/systems/rooms.md "The look"): the rock's ink cap and every wall toward the camera stand at
@@ -34,10 +27,8 @@ extends RefCounted
 ## Built once per plan (of()): the rock's raster cache and the holes are read here, never per ray;
 ## the wall runs and the cutaway are built on the first aim().
 
-## How far the foot may slide from the seen point to a floor (m).
-const SLIDE_M := 2.0
-## How far in from a room's or corridor's outline a slid foot lands (m): past a masonry wall's
-## half thickness (0.3 m), so the foot is on the floor in front of the wall, not under it.
+## How far in from a room's or corridor's outline an aimed point lands (m): past a masonry wall's
+## half thickness (0.3 m), so the point is on the floor in front of the wall, not under it.
 const INSET_M := 0.45
 ## How far aim() brings a point that lands in rock in to a floor (m): past a stub at the side of a
 ## room the hand is at most about 55 px from the point at the home zoom.
@@ -115,40 +106,6 @@ func in_region(body: int, xz: Vector2) -> bool:
 	if body < 0:
 		return not _in(_bodies, xz) and is_floor(xz)
 	return Geometry2D.is_point_in_polygon(xz, _bodies[body])
-
-
-## True where the floor point `at` (map frame) is seen by a camera that lies along `toward` from
-## it (map frame, any length): the line from `at` toward the camera rises to the walls' tops' plane
-## outside the rock. A floor point behind a near wall is hidden by the rock's top, and a mark drawn
-## there would sit on the rock (see the header).
-func is_seen(at: Vector3, toward: Vector3) -> bool:
-	if toward.y <= 1e-5:
-		return true
-	var top := at + toward * ((plan.base_y + plan.ceiling_m - at.y) / toward.y)
-	return not is_rock(Vector2(top.x, top.z))
-
-
-## The foot under a pointer ray from `origin` along `dir` (map frame): {"at": the foot (Vector3,
-## map frame), "open": true when the ray met no rock or room and the terrain hit is the foot}, or
-## {} when the seen surface is rock or a wall with no floor within SLIDE_M (see the header).
-func foot_under(origin: Vector3, dir: Vector3) -> Dictionary:
-	if absf(dir.y) < 1e-5:
-		return {}
-	var top_t := (plan.base_y + plan.ceiling_m - origin.y) / dir.y
-	if top_t <= 0.0:
-		return {}
-	var top := origin + dir * top_t
-	var top_xz := Vector2(top.x, top.z)
-	if is_rock(top_xz):
-		return _slid(top_xz)
-	var floor_t := (plan.base_y - origin.y) / dir.y
-	var low := origin + dir * floor_t
-	var low_xz := Vector2(low.x, low.z)
-	if _in(_bodies, low_xz):
-		return {"at": low, "open": false}
-	if is_open(low_xz):
-		return {"at": low, "open": true}
-	return _slid(low_xz)
 
 
 ## The floor point the hand aims at along a pointer ray from `origin` along `dir` (map frame), on
@@ -246,7 +203,7 @@ func _stand_sides(view: Vector3) -> void:
 
 ## The nearest floor point to `xz` within `reach` (INSET_M in from the nearest outline), or
 ## Vector2.INF.
-func nearest_floor(xz: Vector2, reach: float = SLIDE_M) -> Vector2:
+func nearest_floor(xz: Vector2, reach: float = AIM_REACH_M) -> Vector2:
 	if _in(_bodies, xz):
 		return xz
 	var best := Vector2.INF
@@ -300,13 +257,6 @@ func clear_of_walls(xz: Vector2) -> Vector2:
 				best_d = d
 		out = moved
 	return out
-
-
-func _slid(xz: Vector2) -> Dictionary:
-	var q := nearest_floor(xz)
-	if q == Vector2.INF:
-		return {}
-	return {"at": Vector3(q.x, plan.base_y, q.y), "open": false}
 
 
 static func _in(polys: Array[PackedVector2Array], xz: Vector2) -> bool:

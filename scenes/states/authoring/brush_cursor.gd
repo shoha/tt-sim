@@ -53,6 +53,12 @@ const INK_ALPHA := 0.85
 const INK_WIDTH := 5.5
 const GLOW_ALPHA := 0.3
 const GLOW_WIDTH := 9.0
+## The refused ring (draw_refused_ring, refused_strokes): the board's refusal red, told from a live
+## ring by more than its hue (UI_TASTE C7, C9): it has no glow, its line is REFUSED_LINE_WIDTH px,
+## thinner than LINE_WIDTH, and its ink band is at full strength, so the red holds on a lamp-lit
+## yellow floor, where the red alone is weak and the ink band carries the ring.
+const REFUSED_TINT := ThemeColors.REFUSAL_RED
+const REFUSED_LINE_WIDTH := 1.75
 ## The glass accent: the brush is drawn over the live table, where ember is the action color.
 const PLACE_TINT := ThemeColors.EMBER
 ## The readout under the ring: a glass chip as the rulers' (MapOverlayUtils.draw_chip), this
@@ -165,25 +171,39 @@ func draw_readout(text: String, outline: PackedVector2Array) -> void:
 ## ring's stroke. With `through` (the ring stands on a floor hidden behind a wall's stub) it is an
 ## outline seen through the stub: the glow and the ink whole, the line in dashes.
 func draw_flat_ring(center: Vector3, radius: float, tint: Color, through: bool = false) -> void:
+	_draw_flat(center, radius, ring_strokes(tint), through)
+
+
+## The refused ring (Place's and Light's one refused mark), a flat ring of world `radius` at
+## `center` in refused_strokes, dashed as draw_flat_ring with `through`.
+func draw_refused_ring(center: Vector3, radius: float, through: bool = false) -> void:
+	_draw_flat(center, radius, refused_strokes(), through)
+
+
+func _draw_flat(center: Vector3, radius: float, strokes: Array, through: bool) -> void:
 	var points := PackedVector2Array()
-	for i in RING_SEGMENTS + 1:
-		var angle := TAU * float(i) / float(RING_SEGMENTS)
-		points.append(
-			camera.unproject_position(
-				center + Vector3(cos(angle), 0.05, sin(angle)) * Vector3(radius, 1.0, radius)
-			)
-		)
-	if not through:
-		_stroke_ring(points, tint)
-		return
-	# The glow and the ink run whole under the dashes, as under every ring, so the hidden ring reads
-	# as the same ring against a stub's pale top.
-	var strokes := ring_strokes(tint)
-	for stroke: Array in strokes.slice(0, 2):
+	for point in flat_ring_world(center, radius):
+		points.append(camera.unproject_position(point))
+	var under := strokes.slice(0, strokes.size() - 1)
+	for stroke: Array in under if through else strokes:
 		canvas.draw_polyline(points, stroke[0], stroke[1], true)
-	var line: Array = strokes[2]
+	if not through:
+		return
+	# The underlays run whole under the dashes, as under every ring, so the hidden ring reads as the
+	# same ring against a stub's pale top.
+	var line: Array = strokes[strokes.size() - 1]
 	for i in range(0, RING_SEGMENTS, 2):
 		canvas.draw_polyline(PackedVector2Array([points[i], points[i + 1]]), line[0], line[1], true)
+
+
+## The world points of a flat ring of `radius` at `center` (RING_SEGMENTS + 1, the last repeating
+## the first), lifted 0.05 m off the ground. Pure.
+static func flat_ring_world(center: Vector3, radius: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in RING_SEGMENTS + 1:
+		var angle := TAU * float(i % RING_SEGMENTS) / float(RING_SEGMENTS)
+		out.append(center + Vector3(cos(angle) * radius, 0.05, sin(angle) * radius))
+	return out
 
 
 ## Re-conforms the ring's world points to the ground when the brush moved or resized; with
@@ -243,3 +263,9 @@ static func ring_strokes(tint: Color) -> Array:
 	var ink := ThemeColors.INK
 	ink.a = INK_ALPHA * tint.a
 	return [[glow, GLOW_WIDTH], [ink, INK_WIDTH], [tint, LINE_WIDTH]]
+
+
+## The refused ring's strokes, under to over, [color, width] each: the ink whole and the refusal
+## red thin, with no glow (see REFUSED_TINT). Pure.
+static func refused_strokes() -> Array:
+	return [[ThemeColors.INK, INK_WIDTH], [REFUSED_TINT, REFUSED_LINE_WIDTH]]

@@ -179,11 +179,31 @@ func test_a_torch_by_a_wall_snaps_to_its_face() -> void:
 	assert_almost_eq((wall["normal"] as Vector2).y, 1.0, 1e-4, "turned into the room")
 
 
+func test_a_stand_covers_its_light_and_not_its_pool() -> void:
+	var lights: Array[Dictionary] = [
+		MapLightIO.record(1, "lamp", Vector2(0, 0)),
+		MapLightIO.record(2, "hearth", Vector2(5, 0)),
+		MapLightIO.record(3, "shaft", Vector2(-5, 0)),
+	]
+	assert_true(LightMarks.on_stand(lights, Vector2(0.3, 0.0)), "on the lantern's crate")
+	assert_false(LightMarks.on_stand(lights, Vector2(1.0, 0.0)), "in the lamp's pool")
+	assert_true(LightMarks.on_stand(lights, Vector2(5.7, 0.0)), "on the hearth's stones")
+	assert_false(LightMarks.on_stand(lights, Vector2(-5.0, 0.0)), "daylight has no stand")
+
+
 func test_hint_rows_say_what_a_press_does() -> void:
 	var brush := LightBrush.new()
 	assert_eq(brush.hint_rows(), [{"key": "Click", "action": "Place torch"}])
 	brush.refused = true
-	assert_eq(brush.hint_rows(), [], "over rock with no floor near, no placing is offered")
+	assert_eq(
+		brush.hint_rows(),
+		[{"key": "Click", "action": "Place torch", "off": true}],
+		"over rock with no floor near, the Click chip stands off in place, as Place's"
+	)
+	assert_eq(LightBrush.REFUSED_TINT, ThemeColors.REFUSAL_RED, "its refused mark in the board's red")
+	assert_eq(LightBrush.REFUSED_TINT, PlaceBrush.REFUSED_TINT, "one refused mark for both tools")
+	assert_eq(LightBrush.refused_radius("torch"), PlaceBrush.PLACE_MARKER_M, "Place's ring's size")
+	assert_eq(LightBrush.refused_radius("hearth"), LightMarks.STAND_M["hearth"], "a hearth's own")
 	brush.refused = false
 	brush.kind = "shaft"
 	assert_eq(brush.hint_rows()[0]["action"], "Place daylight")
@@ -216,12 +236,6 @@ func _room_floor() -> LightFloor:
 	return LightFloor.from(plan, carve)
 
 
-## The ray a camera looking down at a slant sends through the point `seen` (map frame).
-func _ray_to(seen: Vector3) -> Array:
-	var dir := Vector3(0.35, -1.0, 0.45).normalized()
-	return [seen - dir * 30.0, dir]
-
-
 func test_the_daylight_glyph_is_authoring_only() -> void:
 	var bare := LightMarks.build("shaft", 0.0)
 	assert_eq(bare.get_child_count(), 0, "play: daylight has no mark, only its patch")
@@ -240,45 +254,18 @@ func test_the_daylight_glyph_is_authoring_only() -> void:
 
 func test_floor_behind_a_near_wall_is_not_seen() -> void:
 	var f := _room_floor()
-	# The camera lies up and toward +x +z: the far half of the room is seen, the floor right in
-	# front of the near (+x) wall is under the rock's top on that line.
+	# The camera lies up and toward +x +z: the far half of the room is seen over the cut, the floor
+	# right in front of the near (+x) wall is behind its stub on that line.
 	var toward := Vector3(1.0, 1.0, 1.0)
-	assert_true(f.is_seen(Vector3(2, 0, 2), toward), "far floor: seen")
-	assert_false(f.is_seen(Vector3(9, 0, 4), toward), "a metre in front of the near wall: hidden")
-	assert_true(f.is_seen(Vector3(9, 0, 4), Vector3(0, 1, 0)), "from straight above: seen")
+	assert_true(f.is_seen_over_cut(Vector3(2, 0, 2), toward), "far floor: seen")
+	assert_false(
+		f.is_seen_over_cut(Vector3(9.5, 0, 4), toward), "half a metre from the near wall: hidden"
+	)
+	assert_true(f.is_seen_over_cut(Vector3(9, 0, 4), Vector3(0, 1, 0)), "from straight above: seen")
 	# The ring keeps to the floor region its light stands on.
 	assert_eq(f.body_at(Vector2(5, 4)), 0, "the room's body")
 	assert_true(f.in_region(0, Vector2(2, 7)))
 	assert_false(f.in_region(0, Vector2(12, 4)), "past the outline: not the light's floor")
-
-
-func test_the_foot_is_the_floor_seen_under_the_hand() -> void:
-	var f := _room_floor()
-	var ray := _ray_to(Vector3(5, 0, 4))
-	var foot := f.foot_under(ray[0], ray[1])
-	assert_false(foot.is_empty(), "over a room's floor there is a foot")
-	assert_almost_eq((foot["at"] as Vector3).distance_to(Vector3(5, 0, 4)), 0.0, 1e-3, "on it")
-	assert_true(f.is_floor(Vector2(5, 4)))
-	# The rock's top, a metre past the room's outline: the foot slides onto the floor.
-	ray = _ray_to(Vector3(11.0, 3.0, 4.0))
-	foot = f.foot_under(ray[0], ray[1])
-	assert_false(foot.is_empty(), "a floor within 2 m: the foot slides to it")
-	var at := foot["at"] as Vector3
-	assert_true(f.is_floor(Vector2(at.x, at.z)), "the slid foot is on the floor")
-	assert_lt(at.x, 10.0 - 0.3, "in front of the wall, not under it")
-	# Far over the rock: no foot.
-	ray = _ray_to(Vector3(16.0, 3.0, 4.0))
-	assert_true(f.foot_under(ray[0], ray[1]).is_empty(), "no floor near: nothing is placed")
-	# Over every seen point of a sweep the foot is never inside rock.
-	for x in range(-4, 15):
-		for z in range(-4, 13):
-			for y: float in [0.0, 3.0]:
-				ray = _ray_to(Vector3(x + 0.3, y, z + 0.6))
-				foot = f.foot_under(ray[0], ray[1])
-				if foot.is_empty() or bool(foot["open"]):
-					continue
-				var p := foot["at"] as Vector3
-				assert_false(f.is_rock(Vector2(p.x, p.z)), "never inside rock at %s" % p)
 
 
 func test_the_span_fast_path_gives_the_same_weight() -> void:

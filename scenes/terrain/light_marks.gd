@@ -41,6 +41,20 @@ const TORCH_FLAME := 1.7
 ## The lantern's crate height (m) and its glass box's centre over the foot.
 const CRATE_M := 0.42
 const GLASS_Y := 0.66
+## The radius of each kind's stand on the floor (map m), where no piece may be placed: the torch's
+## post and its flame's reach (0.3), the lantern's 0.5 m crate to its corners (0.4), the hearth's
+## ring of stones to their outer edge (0.62 + 0.15, so 0.8). Daylight has no stand.
+const STAND_M := {"torch": 0.3, "lamp": 0.4, "hearth": 0.8}
+
+
+## True when map XZ point `at` lies on the stand of one of `lights` (MapLightIO records): within its
+## kind's STAND_M of its point. Pure.
+static func on_stand(lights: Array[Dictionary], at: Vector2) -> bool:
+	for l in lights:
+		var r := float(STAND_M.get(String(l.get("kind", "")), 0.0))
+		if r > 0.0 and (l.get("at", Vector2.INF) as Vector2).distance_to(at) <= r:
+			return true
+	return false
 
 
 ## The mark of a light of `kind` whose light stands `height` m over the node's origin (the ground

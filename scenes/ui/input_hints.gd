@@ -55,8 +55,13 @@ const IDLE_S := 20.0
 const WAKE_BAND_PX := 96.0
 ## How far below its resting place the bar starts its entrance, in pixels.
 const SLIDE_DISTANCE := 12.0
-## A tool hint marked "off" (set_tool_hints) stands at this opacity: in place, read as unavailable.
+## A tool hint marked "off" (set_tool_hints) stands in place, read as unavailable: its key cap's
+## plate (a control's outline and fill, exempt from 3:1 when inactive, UI_TASTE C6) at this
+## opacity, and its words in the solid quiet caption (OFF_WORDS), never an alpha dim, so they keep
+## 4.5:1 (C2, C6). Live words are LIVE_WORDS, the caption's size in ink.
 const OFF_ALPHA := 0.4
+const OFF_WORDS := &"CaptionQuiet"
+const LIVE_WORDS := &"SkyCaption"
 const BAR_IN_DURATION := 0.25
 ## The least space between the bar and an open drawer or the canvas edge, each side (space_3).
 const DRAWER_CLEARANCE := 12.0
@@ -466,8 +471,8 @@ func set_street(on: bool, brush_owns_keys: bool = false) -> void:
 
 ## Lay a tool's own hints over the base ones while it is active (see the header). Each hint
 ## is a dictionary with "key" and "action", as for set_hints; an empty array clears the layer.
-## A hint with "off": true keeps its chip in place at OFF_ALPHA (the key does nothing here just
-## now), so the row keeps its width while the tool's state changes under the hand.
+## A hint with "off": true keeps its chip in place, stood off (OFF_ALPHA: the key does nothing here
+## just now), so the row keeps its width while the tool's state changes under the hand.
 func set_tool_hints(hints: Array) -> void:
 	var next: Array[Dictionary] = []
 	for hint in hints:
@@ -552,10 +557,11 @@ func _sync() -> void:
 ## should follow, so chips fading out stay where they were.
 func _sync_chip(hint: Dictionary, previous: Control, animate: bool) -> Control:
 	var key: String = hint["key"]
-	var alpha := OFF_ALPHA if bool(hint.get("off", false)) else 1.0
+	var alpha := 1.0
 	var chip: Control = _chips.get(key)
 	if chip == null:
 		chip = _create_hint_widget(key, hint["action"])
+		_set_off(chip, bool(hint.get("off", false)))
 		_chips[key] = chip
 		hints_container.add_child(chip)
 		hints_container.move_child(chip, 0 if previous == null else previous.get_index() + 1)
@@ -566,6 +572,7 @@ func _sync_chip(hint: Dictionary, previous: Control, animate: bool) -> Control:
 			chip.modulate.a = alpha
 		return chip
 	_action_label(chip).text = hint["action"]
+	_set_off(chip, bool(hint.get("off", false)))
 	if _leaving.has(key):
 		_leaving.erase(key)
 		_fade_chip(key, alpha)
@@ -666,10 +673,24 @@ func _create_hint_widget(key: String, action: String) -> Control:
 	action_label.text = action
 	# The caption's size in ink, not soft ink: the hint chip says how to use the board, so its
 	# words read as the key caps do.
-	action_label.theme_type_variation = &"SkyCaption"
+	action_label.theme_type_variation = LIVE_WORDS
 	hbox.add_child(action_label)
 	return hbox
 
 
 func _action_label(chip: Control) -> Label:
 	return chip.get_node("Action") as Label
+
+
+## True when `chip` stands off (set_tool_hints): its key cap's plate at OFF_ALPHA and its words in
+## OFF_WORDS.
+static func is_off(chip: Control) -> bool:
+	return (chip.get_node("Action") as Label).theme_type_variation == OFF_WORDS
+
+
+## Stands `chip` off or live in place (see OFF_ALPHA): only the key cap's plate fades; its words
+## stay solid.
+static func _set_off(chip: Control, off: bool) -> void:
+	(chip.get_node("Action") as Label).theme_type_variation = OFF_WORDS if off else LIVE_WORDS
+	var cap := chip.get_child(0) as Control
+	cap.self_modulate.a = OFF_ALPHA if off else 1.0
