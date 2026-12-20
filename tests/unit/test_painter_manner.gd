@@ -78,8 +78,13 @@ func test_the_mesh_build_is_deterministic_cut_and_keeps_the_shadow_topology() ->
 	assert_eq(a.shadow[Mesh.ARRAY_INDEX], _quad()[Mesh.ARRAY_INDEX])
 	var custom: PackedFloat32Array = a.draw[Mesh.ARRAY_CUSTOM0]
 	var teeth := 0
-	for k in range(2, custom.size(), 4):
-		teeth += int(custom[k] == float(PainterMannerMesh.CODE_FRINGE))
+	for k in range(0, custom.size(), 4):
+		teeth += int(
+			(
+				PainterMannerPieces.piece_code(a.pieces, int(custom[k]))
+				== PainterMannerMesh.CODE_FRINGE
+			)
+		)
 	assert_between(teeth, 19 * 3, 20 * 3, "about twenty teeth along the 4 m eave")
 
 
@@ -99,7 +104,10 @@ func test_the_ledge_width_rides_in_custom1() -> void:
 	var verts: PackedVector3Array = built.draw[Mesh.ARRAY_VERTEX]
 	assert_eq(ledge.size(), verts.size(), "one width a vertex")
 	for k in verts.size():
-		var tooth := custom[k * 4 + 2] == float(PainterMannerMesh.CODE_FRINGE)
+		var tooth := (
+			PainterMannerPieces.piece_code(built.pieces, int(custom[k * 4]))
+			== PainterMannerMesh.CODE_FRINGE
+		)
 		assert_almost_eq(ledge[k], 0.0 if tooth else 0.06, 1e-6, "vertex %d" % k)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(
@@ -193,13 +201,7 @@ func test_courses_tapers_stand_off_and_hinges_ride_in_the_records() -> void:
 			"v_len": 0.1
 		},
 		"d":
-		{
-			"id": "d",
-			"kind": "door_leaf",
-			"u": Vector3.RIGHT,
-			"hinge_side": "u1",
-			"n": Vector3.BACK
-		}
+		{"id": "d", "kind": "door_leaf", "u": Vector3.RIGHT, "hinge_side": "u1", "n": Vector3.BACK}
 	}
 	assert_eq(PainterMannerMesh.wall_normals(records), {2: Vector3.BACK})
 	assert_eq(PainterMannerMesh.door_dir(records), Vector3.LEFT, "away from the hinge at u1")
@@ -248,9 +250,7 @@ func test_an_install_draws_in_place_casts_only_what_cast_and_is_put_back_exactly
 	body.add_child(cs)
 	structure.add_child(body)
 	var host := PainterMannerHost.new(PainterBuildings.new())
-	var job := {
-		"node": structure.get_instance_id(), "generation": 0, "key": -1, "faces": faces
-	}
+	var job := {"node": structure.get_instance_id(), "generation": 0, "key": -1, "faces": faces}
 	var moved := PainterMannerMesh.collider(faces, _opts())
 	host._install(
 		{
@@ -348,8 +348,11 @@ func test_a_beam_is_brushed_wider_and_a_door_leans() -> void:
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 0, 3, 2])
 	var opts := {"amp": 0.0, "phase": Vector3.ZERO, "foot": 0.0, "eave": 3.0}
 	var built := PainterMannerMesh.build(
-		arrays, PackedInt32Array([0, 0, 0, 0]), PackedStringArray(["frame/beam0"]),
-		{"frame/beam0": beam}, opts
+		arrays,
+		PackedInt32Array([0, 0, 0, 0]),
+		PackedStringArray(["frame/beam0"]),
+		{"frame/beam0": beam},
+		opts
 	)
 	assert_between(int(built.triangles[1]), 4, 8, "a 3 m beam face is cut in two: a few triangles")
 	var lo := INF
@@ -396,8 +399,11 @@ func test_a_chimney_grows_in_plan_about_its_own_axis_and_keeps_its_height() -> v
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 0, 3, 2])
 	var opts := {"amp": 0.0, "phase": Vector3.ZERO, "foot": 0.0, "eave": 3.0}
 	var built := PainterMannerMesh.build(
-		arrays, PackedInt32Array([0, 0, 0, 0]), PackedStringArray(["chimney/stack0"]),
-		{"chimney/stack0": chimney}, opts
+		arrays,
+		PackedInt32Array([0, 0, 0, 0]),
+		PackedStringArray(["chimney/stack0"]),
+		{"chimney/stack0": chimney},
+		opts
 	)
 	var lo := INF
 	var hi := -INF
@@ -454,8 +460,10 @@ func test_snow_strips_stand_proud_along_the_edges_and_are_pure() -> void:
 	assert_gt(int(a.by_kind.cap), 0, "a ridge cap")
 	var custom: PackedFloat32Array = a.arrays[Mesh.ARRAY_CUSTOM0]
 	var coded := 0
-	for k in range(2, custom.size(), 4):
-		coded += int(custom[k] == float(PainterMannerSnow.CODE))
+	for k in range(0, custom.size(), 4):
+		coded += int(
+			PainterMannerPieces.piece_code(a.pieces, int(custom[k])) == PainterMannerSnow.CODE
+		)
 	assert_eq(coded, custom.size() / 4, "every strip vertex carries the snow code")
 	var proud := -INF
 	var past := INF
@@ -519,7 +527,9 @@ func test_a_blanket_carries_its_roofs_kind_and_paint_in_its_vertex_color() -> vo
 		var seen := {}
 		for c in cols:
 			seen[roundi(c.a * PainterMannerSnow.KIND_SCALE)] = true
-		assert_true(seen.has(int(recipes[ref])), "%s: blanket vertices carry the kind %s" % [ref, seen])
+		assert_true(
+			seen.has(int(recipes[ref])), "%s: blanket vertices carry the kind %s" % [ref, seen]
+		)
 
 
 func test_snow_blanket_is_thickest_in_the_middle_and_thin_at_the_verges() -> void:
@@ -546,7 +556,11 @@ func test_snow_blanket_is_thickest_in_the_middle_and_thin_at_the_verges() -> voi
 	var custom: PackedFloat32Array = a.arrays[Mesh.ARRAY_CUSTOM0]
 	var verts: PackedVector3Array = a.arrays[Mesh.ARRAY_VERTEX]
 	for k in verts.size():
-		assert_eq(int(custom[k * 4 + 2]), PainterMannerBlanket.CODE, "every vertex the blanket's code")
+		assert_eq(
+			PainterMannerPieces.piece_code(a.pieces, int(custom[k * 4])),
+			PainterMannerBlanket.CODE,
+			"every vertex the blanket's code"
+		)
 		var rel := verts[k] - origin
 		var x := rel.dot(roof["u"])
 		var y := rel.dot(roof["v"])

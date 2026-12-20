@@ -185,14 +185,17 @@ func _arrive(key: int, id: int, bodies: Array, generation: int) -> void:
 			if PainterBuildings.wall_part_key(str(node.name)).begins_with("roof_"):
 				(node as MeshInstance3D).set_instance_shader_parameter(&"scour", 0.0)
 	for built: Dictionary in bodies:
-		stats.append(
-			{
-				"family": str(built.family),
-				"lot": str(built.lot),
-				"eval_ms": float(built.eval_ms),
-				"ms": float(built.ms),
-				"tris": int(built.triangles),
-			}
+		(
+			stats
+			. append(
+				{
+					"family": str(built.family),
+					"lot": str(built.lot),
+					"eval_ms": float(built.eval_ms),
+					"ms": float(built.ms),
+					"tris": int(built.triangles),
+				}
+			)
 		)
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(
@@ -206,6 +209,10 @@ func _arrive(key: int, id: int, bodies: Array, generation: int) -> void:
 		mi.set_instance_shader_parameter(&"bld", seed_of)
 		# No wind-scoured crest gaps: in a row's one frame they fell beside every chimney.
 		mi.set_instance_shader_parameter(&"scour", 0.0)
+		if _material != null and _material.has_meta(&"piece_register"):
+			var reg_fn: Callable = _material.get_meta(&"piece_register")
+			var pbase: int = reg_fn.call(built.get("pieces", PackedFloat32Array()))
+			mi.set_instance_shader_parameter(&"piece_base", pbase)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# A readable name ("SnowTops2") for a wall's second lot.
 		host.add_child(mi, true)
