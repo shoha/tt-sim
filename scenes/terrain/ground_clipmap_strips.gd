@@ -17,6 +17,8 @@ extends RefCounted
 
 const BAKE_SHADER := preload("res://shaders/authored_ground_bake.gdshader")
 const BAKE_LOOKED_SHADER := preload("res://shaders/authored_ground_bake_looked.gdshader")
+## Loaded by path so scenes/terrain/ keeps zero painter/ script or preload edges (test_boot_graph).
+const PAINTED_BAKE_SHADER_PATH := "res://painter/shaders/painter_ground_bake.gdshader"
 ## The edge of the warm-up's strip viewport, in pixels.
 const WARM_PX := 64
 
@@ -36,16 +38,27 @@ func is_made() -> bool:
 
 
 ## Makes the four viewports as children of `owner` from `terrain`'s chunks and the current state
-## of its ground material (nothing without one); with `measure`, GPU timing is on for them.
-func make(owner: Node, terrain: AuthoredTerrain, measure: bool) -> void:
+## of `source_material` (or `terrain`'s own material when null), shaded by `bake_shader` (or the
+## Classic bake shader when null); with `measure`, GPU timing is on for them.
+func make(
+	owner: Node,
+	terrain: AuthoredTerrain,
+	measure: bool,
+	source_material: ShaderMaterial = null,
+	bake_shader: Shader = null
+) -> void:
 	free_all()
 	var started := Time.get_ticks_usec()
-	var source := terrain.get_material()
+	var source: ShaderMaterial = (
+		source_material if source_material != null else terrain.get_material()
+	)
 	if source == null:
 		return
-	var look_present: Variant = source.get_shader_parameter("look_present")
-	var looked: bool = look_present != null and int(look_present) != 0
-	var shader: Shader = BAKE_LOOKED_SHADER if looked else BAKE_SHADER
+	var shader: Shader = bake_shader
+	if shader == null:
+		var look_present: Variant = source.get_shader_parameter("look_present")
+		var looked: bool = look_present != null and int(look_present) != 0
+		shader = BAKE_LOOKED_SHADER if looked else BAKE_SHADER
 	for p in 2:
 		var mat := source.duplicate() as ShaderMaterial
 		mat.shader = shader
@@ -94,14 +107,16 @@ func free_all() -> void:
 	copies.clear()
 
 
-## Brings the copies up to the live ground: the uniforms of the map's material (its textures are
-## shared, but arrays and scalars were copied) and the chunks' current meshes (a rebuilt chunk is a
-## new mesh).
-func sync_inputs(terrain: AuthoredTerrain) -> void:
-	var source := terrain.get_material()
+## Brings the copies up to the live ground: the uniforms of `source_material` (or `terrain`'s
+## material when null: its textures are shared, but arrays and scalars were copied) and the chunks'
+## current meshes (a rebuilt chunk is a new mesh).
+func sync_inputs(terrain: AuthoredTerrain, source_material: ShaderMaterial = null) -> void:
+	var source: ShaderMaterial = (
+		source_material if source_material != null else terrain.get_material()
+	)
 	if source == null or source.shader == null or materials.is_empty():
 		return
-	for u: Dictionary in source.shader.get_shader_uniform_list():
+	for u: Dictionary in materials[0].shader.get_shader_uniform_list():
 		var uniform_name := String(u.name)
 		if uniform_name.begins_with("clip_") or uniform_name == "bake_pass":
 			continue
@@ -167,8 +182,12 @@ func gpu_ms(kind: int) -> float:
 static func warm_viewports() -> Array[SubViewport]:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _warm_arrays())
+	var shaders: Array[Shader] = [BAKE_SHADER, BAKE_LOOKED_SHADER]
+	var painted_bake := load(PAINTED_BAKE_SHADER_PATH) as Shader
+	if painted_bake != null:
+		shaders.append(painted_bake)
 	var out: Array[SubViewport] = []
-	for shader: Shader in [BAKE_SHADER, BAKE_LOOKED_SHADER]:
+	for shader: Shader in shaders:
 		for p in 2:
 			var stem := shader.resource_path.get_file().get_basename()
 			var vp := _viewport("ClipStripWarm_%s_%d" % [stem, p], Vector2i(WARM_PX, WARM_PX))

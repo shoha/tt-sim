@@ -53,6 +53,9 @@ func test_every_drawn_shader_has_a_sample() -> void:
 
 func test_the_copied_constants_are_the_owners() -> void:
 	assert_eq(PainterWarmup.GROUND, PainterSurfaces.GROUND_SHADER)
+	assert_eq(PainterWarmup.GROUND_BAKE, PainterSurfaces.GROUND_BAKE_SHADER)
+	assert_eq(PainterWarmup.GROUND_CLIP, PainterSurfaces.GROUND_CLIP_SHADER)
+	assert_eq(PainterWarmup.GROUND_CLIP_FAST, PainterSurfaces.GROUND_CLIP_FAST_SHADER)
 	assert_eq(PainterWarmup.GROUND_DAB, PainterSurfaces.DAB_SHADER)
 	assert_eq(PainterWarmup.DAB_FLAGS, PainterDabs.FORMAT)
 	assert_eq(PainterWarmup.TERRAIN_CASTER, TerrainBackCaster.SHADER)

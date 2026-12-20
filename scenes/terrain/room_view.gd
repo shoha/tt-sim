@@ -58,6 +58,9 @@ const MAX_STEP_S := 1.0 / 30.0
 ## How far the view (RoomCutaway.view_of) must move before the sides are asked again.
 const VIEW_STEP := 0.01
 
+## The room_cut global last published to the shader (read on CPU without GPU stall).
+static var last_cut := Vector4.ZERO
+
 ## The map document followed.
 var doc: MapDocument = null
 ## The wall runs drawn (RoomPlan.derive()'s, broken where the rock was carved).
@@ -119,7 +122,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	RenderingServer.global_shader_parameter_set(&"room_cut", Vector4.ZERO)
+	last_cut = Vector4.ZERO
+	RenderingServer.global_shader_parameter_set(&"room_cut", last_cut)
 
 
 func _process(delta: float) -> void:
@@ -255,7 +259,8 @@ func cut() -> Vector4:
 func rebuild() -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	_plan = doc.rooms as RoomPlan if doc != null else null
-	RenderingServer.global_shader_parameter_set(&"room_cut", cut())
+	last_cut = cut()
+	RenderingServer.global_shader_parameter_set(&"room_cut", last_cut)
 	if _plan == null:
 		runs = []
 		_sides = []

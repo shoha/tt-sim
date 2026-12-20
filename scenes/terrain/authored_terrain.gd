@@ -306,7 +306,9 @@ func is_painted_ground() -> bool:
 func set_painted_only(on: bool) -> void:
 	_painted_only = on
 	if on:
-		GroundClipmap.detach(self)
+		var cm := GroundClipmap.of(self)
+		if cm != null and not cm.has_override_target():
+			GroundClipmap.detach(self)
 		if _look_bake != null:
 			_look_bake.unbind()
 			_look_bake.free()

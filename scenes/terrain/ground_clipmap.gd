@@ -51,6 +51,16 @@ const HOLE_PAD_M := 0.15
 const STRIPS_IDLE_S := 2.0
 ## Edits covering this share of the grid or more rebake everything.
 const WHOLE_SHARE := 0.5
+## Minimum shading-normal Y required for a chunk/tile to use the lean clipmap shader (0.01 above
+## the shader's clip_steep_cos = 0.72 so no interpolated fragment falls below the cliff cutoff).
+const LEAN_STEEP_COS := 0.73
+## Maximum screen texel density (px/m) for lean chunk routing (10% below clip_d0 / clip_near = 400
+## so close zoom / Eye View falls back cleanly to live detail through the combined shader).
+const LEAN_NEAR_PX_PER_M := GroundClipmapPlan.D0 / 0.5 * 0.9
+## Minimum share of clip_top density for lean chunk routing so extreme zoom-out uses combined fade.
+const LEAN_FAR_FACTOR := 0.65
+## Extra meter padding around clip_hole when dropping adjacent chunks from lean to combined.
+const LEAN_HOLE_PAD_M := 0.25
 ## Bytes of one level: two RGBA8 windows.
 const LEVEL_BYTES := 2 * GroundClipmapPlan.WINDOW_PX * GroundClipmapPlan.WINDOW_PX * 4
 ## The command-line flags that turn the clipmap on and off for a run (on in authoring too).
@@ -69,7 +79,17 @@ var forced: bool = false
 var read: bool = true:
 	set(value):
 		read = value
+		_chunks_dirty = true
 		_sync_shader()
+		_sync_chunk_materials()
+## When true and an override target supplies a lean fast material (no live fallback compiled in),
+## route flat settled chunks outside clip_hole onto it to avoid Metal VGPR register pressure.
+var fast_read: bool = true:
+	set(value):
+		fast_read = value
+		_chunks_dirty = true
+		_sync_shader()
+		_sync_chunk_materials()
 ## Strips baked since the node was made, and the cost of the last one's submission (usec).
 var jobs_done: int = 0
 var last_job_usec: int = 0
@@ -93,7 +113,9 @@ var last_patch_msec: int = 0
 var hole_off: bool = false:
 	set(value):
 		hole_off = value
+		_chunks_dirty = true
 		_bind_hole()
+		_sync_chunk_materials()
 
 var _dirty := Rect2()  # map-frame meters, valid while _has_dirty
 var _has_dirty: bool = false
@@ -121,6 +143,25 @@ var _finest: int = 0
 var _cam_y: float = 100.0
 var _focus := Vector2.ZERO
 var _px_per_m: float = 0.0
+## Optional override target (e.g. Painted ground material + bake/clip/plain shaders + optional lean
+## fast material) so one GroundClipmap serves whichever look is active without naming painter/.
+var _override_material: ShaderMaterial = null
+var _override_fast_material: ShaderMaterial = null
+var _override_bake: Shader = null
+var _override_clip: Shader = null
+var _override_plain: Shader = null
+var _override_version: Callable = Callable()
+var _override_busy: Callable = Callable()
+## Count of actual GPU draws (RenderingServer.frame_post_draw) and the count when _stage armed
+## UPDATE_ONCE: prevents advancing through strips as "baked" when macOS WindowServer pauses draws.
+var _drawn_count: int = 0
+var _stage_drawn: int = -1
+## Cached per-chunk/tile minimum normal Y (key -> float), currently-lean node map (id -> node),
+## and dirty flag so steady-state frames do zero per-chunk routing work.
+var _chunk_steep: Dictionary = {}
+var _fast_chunks: Dictionary = {}
+var _chunks_dirty: bool = true
+var _view_lean_ok: bool = false
 
 
 ## One held level: its two window viewports, the tiles baked and the block it is heading for.
@@ -173,9 +214,29 @@ static func detach(terrain_node: AuthoredTerrain) -> void:
 		existing.free()
 
 
-## Bytes of GPU memory `levels` windows hold.
+## True when the clipmap is suppressed for `node` (Ground detail Off, or inside an authoring
+## GameMap) unless forced on from the command line.
+static func suppressed_for(node: Node) -> bool:
+	if OS.get_cmdline_user_args().has(FLAG):
+		return false
+	if GroundClipmapSetting.current == GroundClipmapSetting.OFF:
+		return true
+	var at: Node = node
+	while at != null:
+		# By method: GameMap is found without naming it (it would pull the play web into this script).
+		if at.has_method("setup_authoring"):
+			return bool(at.get("authoring_mode"))
+		at = at.get_parent()
+	return false
+
+
+## Bytes of one level: two RGBA8 windows.
 static func memory_bytes(levels: int) -> int:
 	return levels * LEVEL_BYTES
+
+
+func _init() -> void:
+	name = NODE_NAME
 
 
 func _ready() -> void:
@@ -186,35 +247,42 @@ func _ready() -> void:
 	_invalidate_state()
 	if terrain != null and not terrain.ground_edited.is_connected(_on_edited):
 		terrain.ground_edited.connect(_on_edited)
+	if not RenderingServer.frame_post_draw.is_connected(_on_frame_drawn):
+		RenderingServer.frame_post_draw.connect(_on_frame_drawn)
 
 
 func _exit_tree() -> void:
+	if RenderingServer.frame_post_draw.is_connected(_on_frame_drawn):
+		RenderingServer.frame_post_draw.disconnect(_on_frame_drawn)
 	if terrain != null and is_instance_valid(terrain):
 		terrain.ground_edited.disconnect(_on_edited)
 	if _look != null and is_instance_valid(_look):
 		_look.masses_restamped.disconnect(_on_restamped)
 	_look = null
+	_restore_fast_chunks()
 	_unbind()
 	read = false
 
 
-## True when this clipmap should not run: the player turned Ground detail off, or the map is in
-## authoring (a GameMap with authoring_mode, found up the tree), unless the command line forced
-## the clipmap on.
+func _on_frame_drawn() -> void:
+	_drawn_count += 1
+
+
+## True when this clipmap should not run: the player turned Ground detail off, Classic is gated
+## while Painted draws without a Painted target, or the map is in authoring, unless forced on.
 func _suppressed() -> bool:
 	if forced or OS.get_cmdline_user_args().has(FLAG):
 		return false
 	if GroundClipmapSetting.current == GroundClipmapSetting.OFF:
 		return true
-	if terrain != null and is_instance_valid(terrain) and terrain.is_painted_ground():
+	if (
+		not has_override_target()
+		and terrain != null
+		and is_instance_valid(terrain)
+		and terrain.is_painted_ground()
+	):
 		return true
-	var node: Node = self  # the terrain's parents are this node's
-	while node != null:
-		# By method: GameMap is found without naming it (it would pull the play web into this script).
-		if node.has_method("setup_authoring"):
-			return bool(node.get("authoring_mode"))
-		node = node.get_parent()
-	return false
+	return suppressed_for(self)
 
 
 ## True once the node has made a window or a strip.
@@ -228,22 +296,112 @@ func strip_viewport_count() -> int:
 	return _strips.viewports.size() * 2
 
 
+## Retargets this clipmap onto `material` with its own bake, clip and plain shaders (and optional
+## invalidation version callable, worker-busy callable, and lean settled-chunk material). Passing
+## null restores the terrain's own Classic material.
+func set_target(
+	material: ShaderMaterial,
+	bake_shader: Shader = null,
+	clip_shader: Shader = null,
+	plain_shader: Shader = null,
+	version_fn: Callable = Callable(),
+	busy_fn: Callable = Callable(),
+	fast_material: ShaderMaterial = null
+) -> void:
+	if (
+		material == _override_material
+		and fast_material == _override_fast_material
+		and bake_shader == _override_bake
+		and clip_shader == _override_clip
+		and plain_shader == _override_plain
+	):
+		_override_version = version_fn
+		_override_busy = busy_fn
+		return
+	var prev_read := read
+	_restore_fast_chunks()
+	_unbind()
+	read = false
+	_override_material = material
+	_override_fast_material = fast_material
+	_override_bake = bake_shader
+	_override_clip = clip_shader
+	_override_plain = plain_shader
+	_override_version = version_fn
+	_override_busy = busy_fn
+	_signature = []
+	_settle = SETTLE_S
+	_chunk_steep.clear()
+	_chunks_dirty = true
+	_clear_edit()
+	_invalidate_state()
+	_strips.free_all()
+	read = prev_read
+
+
+## True while an external look target (such as Painted ground) owns this clipmap.
+func has_override_target() -> bool:
+	return _override_material != null
+
+
+## Counts how many terrain ground nodes currently use the lean vs combined material.
+func chunk_routing_stats() -> Dictionary:
+	var lean := 0
+	var combined := 0
+	if terrain == null or not is_instance_valid(terrain):
+		return {"lean": 0, "combined": 0, "total": 0}
+	var nodes := GroundGrid.ground_nodes(terrain)
+	for key: Variant in nodes:
+		var mi: MeshInstance3D = nodes[key]
+		if mi == null or mi.mesh == null:
+			continue
+		if _override_fast_material != null and mi.material_override == _override_fast_material:
+			lean += 1
+		else:
+			combined += 1
+	return {"lean": lean, "combined": combined, "total": lean + combined}
+
+
+## The primary ShaderMaterial currently driven by this clipmap (override target or terrain's own).
+func _target_material() -> ShaderMaterial:
+	if _override_material != null:
+		return _override_material
+	if terrain == null or not is_instance_valid(terrain):
+		return null
+	return terrain.get_material()
+
+
+## Every ShaderMaterial that receives clip_* uniforms (both combined and lean when overridden).
+func _target_materials() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	if _override_material != null:
+		out.append(_override_material)
+		if _override_fast_material != null and _override_fast_material != _override_material:
+			out.append(_override_fast_material)
+		return out
+	if terrain != null and is_instance_valid(terrain) and terrain.get_material() != null:
+		out.append(terrain.get_material())
+	return out
+
+
 ## The map ground's shader for the look and `read`: the clip variant while it reads the windows,
 ## else the plain one (AuthoredTerrain.set_looked puts the plain ones back on a look change, so
 ## this runs every frame).
 func _sync_shader() -> void:
-	if terrain == null or not is_instance_valid(terrain):
-		return
-	var mat := terrain.get_material()
+	var mat := _target_material()
 	if mat == null:
 		return
 	if mat.shader != null and mat.shader.resource_path.is_empty():
 		return  # a measurement's own shader (the render-job rig); leave it
-	var looked := terrain.is_looked()
-	var want: Shader = AuthoredTerrain.ground_shader(false, looked)
-	if read:
-		want = CLIP_LOOKED_SHADER if looked else CLIP_SHADER
-	if mat.shader != want:
+	var want: Shader = null
+	if _override_material != null:
+		want = _override_clip if read else _override_plain
+	else:
+		var looked := terrain.is_looked()
+		want = AuthoredTerrain.ground_shader(false, looked)
+		if read:
+			want = CLIP_LOOKED_SHADER if looked else CLIP_SHADER
+	if want != null and mat.shader != want:
 		mat.shader = want
 
 
@@ -286,25 +444,37 @@ func _process(delta: float) -> void:
 	if check and _suppressed():
 		queue_free()
 		return
-	if terrain == null or terrain.document == null or terrain.get_material() == null:
+	if terrain == null or terrain.document == null or _target_material() == null:
 		return
 	_sync_shader()
 	frame_bake_ms = 0.0
 	if _stage == 2:
+		if DisplayServer.get_name() != "headless" and _drawn_count <= _stage_drawn:
+			return
 		_finish_window()
 	elif _stage == 1:
+		if DisplayServer.get_name() != "headless" and _drawn_count <= _stage_drawn:
+			return
 		_blit()
 		return
 	_watch_ground(delta)
 	if not _view():
 		return
 	_hold_levels(delta)
+	var lean_ok := _view_allows_lean()
+	if lean_ok != _view_lean_ok:
+		_view_lean_ok = lean_ok
+		_chunks_dirty = true
 	if _settle > 0.0:
+		if _chunks_dirty:
+			_sync_chunk_materials()
 		return
 	_retarget()
 	_tick_edit(delta)
 	if _bind_dirty:
 		_bind()
+	if _chunks_dirty:
+		_sync_chunk_materials()
 	_start_job()
 	_release_idle(delta)
 
@@ -325,31 +495,44 @@ func _release_idle(delta: float) -> void:
 ## A signature of what the bake reads; when it changes the levels are emptied and rebuilt after
 ## the ground has stayed still for SETTLE_S.
 func _watch_ground(delta: float) -> void:
-	var mat := terrain.get_material()
+	var mat := _target_material()
 	var chunks := 0
 	var nodes := GroundGrid.ground_nodes(terrain)
 	for cell: Vector2i in nodes:
 		var mi: MeshInstance3D = nodes[cell]
 		if mi != null and mi.mesh != null:
 			chunks += 1
-	var look := terrain.ground_look()
-	if look != _look:
-		if _look != null and is_instance_valid(_look):
-			_look.masses_restamped.disconnect(_on_restamped)
-		_look = look
-		if look != null:
-			look.masses_restamped.connect(_on_restamped)
-	# Brush, zone and sculpt edits and mass restamps are not in it: they arrive as rectangles (a
-	# rebuilt chunk is a new mesh, which a patch picks up; the count changes while a map loads).
-	var sig: Array = [
-		mat.get_instance_id(),
-		chunks,
-		look.bakes if look != null else -1,
-		mat.get_shader_parameter("look_present"),
-	]
+	var sig: Array
+	if _override_material != null:
+		var ver: Variant = _override_version.call() if _override_version.is_valid() else 0
+		sig = [
+			mat.get_instance_id(),
+			chunks,
+			ver,
+			mat.get_shader_parameter(&"field_present"),
+			mat.get_shader_parameter(&"stroke_dir"),
+		]
+	else:
+		var look := terrain.ground_look()
+		if look != _look:
+			if _look != null and is_instance_valid(_look):
+				_look.masses_restamped.disconnect(_on_restamped)
+			_look = look
+			if look != null:
+				look.masses_restamped.connect(_on_restamped)
+		# Brush, zone and sculpt edits and mass restamps are not in it: they arrive as rectangles (a
+		# rebuilt chunk is a new mesh, which a patch picks up; the count changes while a map loads).
+		sig = [
+			mat.get_instance_id(),
+			chunks,
+			look.bakes if look != null else -1,
+			mat.get_shader_parameter("look_present"),
+		]
 	if sig != _signature:
 		_signature = sig
 		_settle = SETTLE_S
+		_chunk_steep.clear()
+		_chunks_dirty = true
 		_clear_edit()
 		_invalidate_state()
 		return
@@ -357,6 +540,7 @@ func _watch_ground(delta: float) -> void:
 		_settle -= delta
 		if _settle <= 0.0:
 			_settle = 0.0
+			_chunks_dirty = true
 			_restart_strips()
 			rebakes += 1
 
@@ -368,6 +552,7 @@ func _invalidate_state() -> void:
 		if lv != null:
 			lv.valid = Rect2i()
 	_bind_dirty = true
+	_chunks_dirty = true
 
 
 # ---- edits ----
@@ -412,15 +597,24 @@ func _mark(world: Rect2) -> void:
 	_patch.clear()
 	_patching = false
 	_dirty_quiet = EDIT_QUIET_S
+	_invalidate_chunk_steep(_dirty)
+	_chunks_dirty = true
 	_bind_hole()
+	_sync_chunk_materials()
 
 
 ## Forgets the marked edit: a whole rebake follows or the ground is gone.
 func _clear_edit() -> void:
+	var prev_dirty := _dirty
+	var had_dirty := _has_dirty
 	_has_dirty = false
 	_patch.clear()
 	_patching = false
+	if had_dirty:
+		_invalidate_chunk_steep(prev_dirty)
+	_chunks_dirty = true
 	_bind_hole()
+	_sync_chunk_materials()
 
 
 ## Counts the quiet after the last edit (not while the terrain still moves chunks) and then
@@ -431,10 +625,13 @@ func _tick_edit(delta: float) -> void:
 	if terrain.has_height_work() or terrain.has_unsettled_chunks():
 		_dirty_quiet = EDIT_QUIET_S
 		return
+	if _override_busy.is_valid() and bool(_override_busy.call()):
+		_dirty_quiet = EDIT_QUIET_S
+		return
 	_dirty_quiet -= delta
 	if _dirty_quiet > 0.0:
 		return
-	_strips.sync_inputs(terrain)
+	_strips.sync_inputs(terrain, _override_material)
 	for l in GroundClipmapPlan.CLIP_LEVELS:
 		var lv: Level = _levels[l]
 		if lv == null:
@@ -453,13 +650,11 @@ func _end_patch() -> void:
 
 ## The hole as the shader's uniform (empty with no edit pending, or while hole_off).
 func _bind_hole() -> void:
-	var mat := terrain.get_material() if terrain != null else null
-	if mat == null:
-		return
 	var hole := Vector4(1.0e9, 1.0e9, -1.0e9, -1.0e9)
 	if _has_dirty and not hole_off:
 		hole = Vector4(_dirty.position.x, _dirty.position.y, _dirty.end.x, _dirty.end.y)
-	mat.set_shader_parameter("clip_hole", hole)
+	for mat: ShaderMaterial in _target_materials():
+		mat.set_shader_parameter("clip_hole", hole)
 
 
 # ---- the view ----
@@ -575,7 +770,7 @@ func _start_job() -> void:
 ## and the first drawn. False when there is no ground to make them from.
 func _begin_job(l: int, job: Dictionary) -> bool:
 	if not _strips.is_made():
-		_strips.make(self, terrain, measure)
+		_strips.make(self, terrain, measure, _override_material, _override_bake)
 		if not _strips.is_made():
 			return false
 	_job = job
@@ -586,6 +781,7 @@ func _begin_job(l: int, job: Dictionary) -> bool:
 	_part = 0
 	_render_part()
 	_stage = 1
+	_stage_drawn = _drawn_count
 	return true
 
 
@@ -651,6 +847,7 @@ func _blit() -> void:
 		lv.windows[p].render_target_update_mode = SubViewport.UPDATE_ONCE
 	_commit_level = _job_level
 	_stage = 2
+	_stage_drawn = _drawn_count
 
 
 ## The windows were drawn last frame: the next part draws, or after the last the strip's tiles
@@ -670,6 +867,7 @@ func _finish_window() -> void:
 		_part += 1
 		_render_part()
 		_stage = 1
+		_stage_drawn = _drawn_count
 		return
 	if lv != null and not _job.is_empty():
 		lv.valid = GroundClipmapPlan.clip_valid(_job.after, lv.target)
@@ -699,7 +897,7 @@ func hold_drawing(on: bool) -> void:
 			for vp in lv.windows:
 				vp.render_target_update_mode = mode
 	if on and not _strips.is_made():
-		_strips.make(self, terrain, true)
+		_strips.make(self, terrain, true, _override_material, _override_bake)
 	_strips.set_update(mode)
 
 
@@ -802,15 +1000,18 @@ func _restart_strips() -> void:
 # ---- the ground material ----
 
 
-## Hands the windows, the baked rectangles and the level constants to the map's ground material.
+## Hands the windows, the baked rectangles and the level constants to the map's ground materials.
 func _bind() -> void:
 	_bind_dirty = false
-	var mat := terrain.get_material()
-	if mat == null:
+	_chunks_dirty = true
+	var mats := _target_materials()
+	if mats.is_empty():
 		return
 	var bounds := Rect2(-terrain.document.extent_m() * 0.5, terrain.document.extent_m())
 	var valid := PackedVector4Array()
 	var info := PackedVector4Array()
+	var tex_a: Array[Texture2D] = []
+	var tex_b: Array[Texture2D] = []
 	for l in GroundClipmapPlan.CLIP_LEVELS:
 		var lv: Level = _levels[l]
 		var tile := GroundClipmapPlan.tile_m(l)
@@ -818,31 +1019,178 @@ func _bind() -> void:
 		if lv == null:
 			valid.append(GroundClipmapPlan.valid_rect_m(l, Rect2i(), Rect2()))
 			info.append(Vector4(1.0 / GroundClipmapPlan.extent_m(l), tile, 0.0, 0.0))
-			mat.set_shader_parameter("clip_a%d" % l, null)
-			mat.set_shader_parameter("clip_b%d" % l, null)
+			tex_a.append(null)
+			tex_b.append(null)
 			continue
 		valid.append(
 			GroundClipmapPlan.valid_rect_m(l, lv.valid, bounds if lv.is_static else Rect2())
 		)
 		var fade := texel if lv.is_static else tile * 0.5
 		info.append(Vector4(1.0 / GroundClipmapPlan.extent_m(l), fade, texel * 2.0, 0.0))
-		mat.set_shader_parameter("clip_a%d" % l, lv.windows[0].get_texture())
-		mat.set_shader_parameter("clip_b%d" % l, lv.windows[1].get_texture())
-	mat.set_shader_parameter("clip_valid", valid)
-	mat.set_shader_parameter("clip_info", info)
-	mat.set_shader_parameter("clip_d0", GroundClipmapPlan.D0)
-	mat.set_shader_parameter("clip_top", _top)
+		tex_a.append(lv.windows[0].get_texture())
+		tex_b.append(lv.windows[1].get_texture())
+	for mat: ShaderMaterial in mats:
+		for l in GroundClipmapPlan.CLIP_LEVELS:
+			mat.set_shader_parameter("clip_a%d" % l, tex_a[l])
+			mat.set_shader_parameter("clip_b%d" % l, tex_b[l])
+		mat.set_shader_parameter("clip_valid", valid)
+		mat.set_shader_parameter("clip_info", info)
+		mat.set_shader_parameter("clip_d0", GroundClipmapPlan.D0)
+		mat.set_shader_parameter("clip_top", _top)
 
 
 func _unbind() -> void:
-	if terrain == null or not is_instance_valid(terrain):
-		return
-	var mat := terrain.get_material()
-	if mat == null:
+	var mats := _target_materials()
+	if mats.is_empty():
 		return
 	var empty := GroundClipmapPlan.valid_rect_m(0, Rect2i(), Rect2())
-	mat.set_shader_parameter("clip_valid", PackedVector4Array([empty, empty, empty, empty, empty]))
-	mat.set_shader_parameter("clip_hole", empty)
-	for l in GroundClipmapPlan.CLIP_LEVELS:
-		mat.set_shader_parameter("clip_a%d" % l, null)
-		mat.set_shader_parameter("clip_b%d" % l, null)
+	var empty_arr := PackedVector4Array([empty, empty, empty, empty, empty])
+	for mat: ShaderMaterial in mats:
+		mat.set_shader_parameter("clip_valid", empty_arr)
+		mat.set_shader_parameter("clip_hole", empty)
+		for l in GroundClipmapPlan.CLIP_LEVELS:
+			mat.set_shader_parameter("clip_a%d" % l, null)
+			mat.set_shader_parameter("clip_b%d" % l, null)
+
+
+# ---- per-chunk lean / combined material selection ----
+
+
+static func _node_xz_rect(mi: MeshInstance3D) -> Rect2:
+	var aabb := mi.get_aabb()
+	return Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z)
+
+
+func _view_allows_lean() -> bool:
+	if _px_per_m <= 0.0:
+		return false
+	if _px_per_m >= LEAN_NEAR_PX_PER_M:
+		return false
+	return _px_per_m > GroundClipmapPlan.density(_top) * LEAN_FAR_FACTOR
+
+
+func _level_covers_rect(l: int, rect: Rect2, bounds: Rect2) -> bool:
+	if l < 0 or l >= _levels.size():
+		return false
+	var lv: Level = _levels[l]
+	if lv == null or lv.valid.size.x <= 0 or lv.valid.size.y <= 0:
+		return false
+	var v4 := GroundClipmapPlan.valid_rect_m(l, lv.valid, bounds if lv.is_static else Rect2())
+	if v4.x >= v4.z or v4.y >= v4.w:
+		return false
+	var vr := Rect2(v4.x, v4.y, v4.z - v4.x, v4.w - v4.y)
+	if lv.is_static and lv.valid == lv.target:
+		return vr.grow(0.02).encloses(rect)
+	var texel := 1.0 / GroundClipmapPlan.density(l)
+	var margin := 2.0 * texel + (texel if lv.is_static else GroundClipmapPlan.tile_m(l) * 0.5)
+	var safe := vr.grow(-margin)
+	return safe.has_area() and safe.encloses(rect)
+
+
+func _chunk_covered(rect: Rect2, bounds: Rect2) -> bool:
+	var want := _top
+	for l in range(_finest, _top + 1):
+		var lv: Level = _levels[l]
+		if lv == null or lv.target.size.x <= 0:
+			continue
+		var t4 := GroundClipmapPlan.valid_rect_m(l, lv.target, bounds if lv.is_static else Rect2())
+		if t4.x < t4.z and Rect2(t4.x, t4.y, t4.z - t4.x, t4.w - t4.y).grow(0.02).encloses(rect):
+			want = l
+			break
+	if _level_covers_rect(want, rect, bounds):
+		return true
+	var want_lv: Level = _levels[want] if want < _levels.size() else null
+	var fade_to_next := want == _finest or (want_lv != null and want_lv.valid == want_lv.target)
+	if fade_to_next and want + 1 <= _top and _level_covers_rect(want + 1, rect, bounds):
+		return true
+	return false
+
+
+func _invalidate_chunk_steep(world: Rect2) -> void:
+	if _chunk_steep.is_empty() or terrain == null or not is_instance_valid(terrain):
+		return
+	var pad := 1.0
+	if terrain.document != null:
+		var step := terrain.document.sample_step()
+		pad = maxf(step.x, step.y) * float(TerrainMeshBuilder.NORMAL_SPAN + 1) + 0.25
+	var grown := world.grow(pad)
+	var nodes := GroundGrid.ground_nodes(terrain)
+	for key: Variant in _chunk_steep.keys():
+		var mi: MeshInstance3D = nodes.get(key, null)
+		if mi == null or mi.mesh == null or _node_xz_rect(mi).intersects(grown, true):
+			_chunk_steep.erase(key)
+
+
+func _restore_fast_chunks() -> void:
+	if _fast_chunks.is_empty():
+		return
+	for id: int in _fast_chunks:
+		var mi: Variant = _fast_chunks[id]
+		if (
+			is_instance_valid(mi)
+			and _override_fast_material != null
+			and (mi as MeshInstance3D).material_override == _override_fast_material
+		):
+			(mi as MeshInstance3D).material_override = _override_material
+	_fast_chunks.clear()
+
+
+## Assigns the lean clipmap material per chunk/tile when flat, covered by baked levels and clear
+## of active edit holes, keeping steep cliffs and edited chunks on the combined fallback material.
+func _sync_chunk_materials() -> void:
+	_chunks_dirty = false
+	if _override_material == null or _override_fast_material == null:
+		_restore_fast_chunks()
+		return
+	if (
+		not read
+		or not fast_read
+		or _settle > 0.0
+		or not _view_allows_lean()
+		or terrain == null
+		or not is_instance_valid(terrain)
+		or terrain.document == null
+	):
+		_restore_fast_chunks()
+		return
+	var doc := terrain.document
+	var bounds := Rect2(-doc.extent_m() * 0.5, doc.extent_m())
+	var hole_active := _has_dirty and not hole_off
+	var hole := _dirty.grow(LEAN_HOLE_PAD_M) if hole_active else Rect2()
+	var nodes := GroundGrid.ground_nodes(terrain)
+	var active_fast := {}
+	for key: Variant in nodes:
+		var mi: MeshInstance3D = nodes[key]
+		if mi == null or mi.mesh == null:
+			continue
+		var rect := _node_xz_rect(mi)
+		var use_lean := false
+		if not (hole_active and rect.intersects(hole, true)) and _chunk_covered(rect, bounds):
+			var min_ny: float
+			if _chunk_steep.has(key):
+				min_ny = float(_chunk_steep[key])
+			else:
+				min_ny = TerrainMeshBuilder.rect_min_normal_y(doc, rect)
+				_chunk_steep[key] = min_ny
+			use_lean = min_ny >= LEAN_STEEP_COS
+		var id := mi.get_instance_id()
+		if use_lean:
+			if (
+				mi.material_override == _override_material
+				or mi.material_override == _override_fast_material
+			):
+				if mi.material_override != _override_fast_material:
+					mi.material_override = _override_fast_material
+				active_fast[id] = mi
+		elif _fast_chunks.has(id):
+			if mi.material_override == _override_fast_material:
+				mi.material_override = _override_material
+	for id: int in _fast_chunks:
+		if not active_fast.has(id):
+			var old_mi: Variant = _fast_chunks[id]
+			if (
+				is_instance_valid(old_mi)
+				and (old_mi as MeshInstance3D).material_override == _override_fast_material
+			):
+				(old_mi as MeshInstance3D).material_override = _override_material
+	_fast_chunks = active_fast
