@@ -34,13 +34,11 @@ uniform vec3 p_sky = vec3(0.7, 0.85, 0.95);
 // The water's one clock in seconds (PainterWater.clock_t).
 uniform float p_clock = 0.0;
 
-// The mist: the rise (m) and the cycle (s) of a puff, its growth, the steps its rise was drawn in
-// (ABL_MISTSTEP only), its sway (m, either side), the soft fade against the scene (m), its three
-// lobes (spread, growth of spread, radii, rim share).
+// The mist: the rise (m) and the cycle (s) of a puff, its growth, its sway (m, either side),
+// the soft fade against the scene (m), its three lobes (spread, growth of spread, radii, rim share).
 const float MIST_RISE_M = 0.5;
 const float MIST_CYCLE_S = 4.0;
 const float MIST_GROW = 1.3;
-const float MIST_STEPS = 8.0;
 const float MIST_SWAY_M = 0.12;
 const float MIST_SOFT_M = 0.25;
 const float MIST_LOBE_SPREAD = 0.3;
@@ -69,20 +67,12 @@ void vertex() {
 		// The curtain and the ring: the field surface draws the water, the pool's own white the foam.
 		VERTEX = vec3(0.0);
 	} else {
-		// Mist: a billboard that rises, grows and sways over its cycle, at the puff's phase, all
-		// three continuous. The rise and the growth went in MIST_STEPS steps of the phase (and the
-		// sway with them): with three to five puffs a fall, each step moved a whole puff at once,
-		// so a fall's mist changed in bulk every half second (card painter-water-rings;
-		// ABL_MISTSTEP puts the steps back). The sway is a slow sine of the cycle, a full swing
-		// out and back per rise, from the puff's own seed.
+		// Mist: a billboard that rises, grows and sways continuously over its cycle at the puff's
+		// phase. The sway is a slow sine of the cycle, a full swing out and back per rise, from the
+		// puff's own seed.
 		float cycle = fract(p_clock / MIST_CYCLE_S + COLOR.b);
-#ifdef ABL_MISTSTEP
-		float phase = floor(cycle * MIST_STEPS) / MIST_STEPS;
-		float sway = sin(floor((p_clock / MIST_CYCLE_S + COLOR.b) * MIST_STEPS) * 0.5 + COLOR.b * TAU) * 0.12;
-#else
 		float phase = cycle;
 		float sway = sin(cycle * TAU + COLOR.b * TAU) * MIST_SWAY_M;
-#endif
 		mist_phase = phase;
 		vec2 off = UV2 * mix(1.0, MIST_GROW, phase);
 		VERTEX.y += phase * MIST_RISE_M;

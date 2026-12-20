@@ -1,23 +1,5 @@
 shader_type spatial;
-// The cost spike's exact reductions are on (card painter-water-cost-spike): comment these out for the
-// unreduced shader. The marker line after the defines is where the probe injects its own.
-#define ABL_CONSTOPT
-#define RED_A
-#define RED_B
-#define RED_C
-#define RED_D
-#define RED_E
-#define RED_F
-#define RED_G
-#define RED_I
-// Card painter-water-perf: RED_J value noises with an integer coordinate on one axis drawn from the
-// lower-dimension lattice, no stroke layer past the footprint limit, no glint layer where no cell can
-// reflect the sun, no slope gradient on the field (all pixel-identical); RED_K the wash's slow noise
-// per vertex on the field (within 1/255).
-#define RED_J
-#define RED_K
-#define RED_M
-//ABL_DEFS
+//PROBE_DEFS
 render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled, ambient_light_disabled;
 
 /*
@@ -155,15 +137,7 @@ const vec3 BODY_RIM_TINT = vec3(1.0);
 const float BODY_RIM_ALPHA = 0.82;
 const float BODY_EDGE_M = 0.035;
 
-// ---- Shade spike (card painter-water-shade-spike) ------------------------------------------------
-// shade_opt bits: 1 the field's depth/energy/shore/steep read per fragment from textures (bicubic),
-// 2 ONE clock (p_clock, integrated by PainterWater) and the drop-aware flow coordinate drive every
-// motion, 4 a depth-aware tint floor for pools and a softer foot.
-#ifdef ABL_CONSTOPT
-const int shade_opt = 7;
-#else
-uniform int shade_opt = 7;
-#endif
+// ---- Field surface textures and shared water clock -----------------------------------------------
 uniform float p_clock = 0.0;
 uniform sampler2D fld_a : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D fld_b : filter_linear, repeat_disable, hint_default_black;
@@ -198,9 +172,9 @@ const float ARR_EDGE_M = 0.03;
 // While this much (m) is still to rise, the wash's bands are drawn soft: the deepening behind the
 // front is a gradient, not a hard-edged disc growing (round 3's lens).
 const float ARR_SOFT_M = 0.08;
-// The water's one clock: the engine's TIME for the old look, p_clock under option 2.
+// The water's one clock (integrated by PainterWater).
 float wt() {
-	return (shade_opt & 2) != 0 ? p_clock : TIME;
+	return p_clock;
 }
 
 // The rise still to come at one arrival texel (PainterWaterArrival.left_of, the same formula).
@@ -229,17 +203,6 @@ float arr_remaining(vec2 mp) {
 // of the terms left running alone. BITE the lap's reach, DAB the outer dabs (and a fall zone's
 // band), WRAP the wrap's break, BLOB the seeds of the flat's two blob copies, STROKE the stroke
 // lattice's per-cell cycle index.
-// ABL_<term> zeroes one term alone, so a capture with it against one without shows what that term
-// draws (card painter-water-edges: a mark's cause is what a switch proves, never its name). The
-// whites: NORIBBON the lap, NODASH the outer dabs, NOLAP both and the riffles, NOEDGE the wrap,
-// NORINGCOV a token's arcs, NOWAKE a token's wake (NORINGS the token loop whole), NOWHITE the
-// energy's white. The pale terms: NOPOOLFLOOR the pool's deep floor, NOFILMA the thin water's
-// alpha floor, NOFILMW and NOBANKW the film and bank shares, NOVEIL the plunge's milky wash,
-// NOSMOOTH the lap's smoothed distance (the exact one instead), NOSTEEP the lap's steep-bank
-// softening. Four put back what card painter-water-edges removed: WAKEBANDS the wake's stretched
-// noise dashes, LAPNOTCH the lap's start cut on the broken distance, NOROOM narrow water's full
-// rim, POOLRULED the pool floor's rim on the plain shore distance, POOLSLOT the plunge pool's wash
-// on the carved bed's raw depth (the dark wedge below a fall, card painter-water-wash).
 const float FRZ_CLOCK = 9.99;
 #ifdef FRZ_BITE
 #define WT_BITE FRZ_CLOCK
@@ -267,7 +230,6 @@ const float FRZ_CLOCK = 9.99;
 // weight 0 and returns its first layer. These return the same values (the same hashes, the same
 // arithmetic) with half or a quarter of the hashes. wn_xy: z an integer; wn_xz: y an integer;
 // wn_x: y and z integers.
-#ifdef RED_J
 float wn_xy(vec2 q, float z) {
 	return p_n2(q, z);
 }
@@ -291,21 +253,6 @@ float wn_x(float x, float y, float z) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(p_hash(vec3(i, y, z)), p_hash(vec3(i + 1.0, y, z)), f);
 }
-#else
-float wn_xy(vec2 q, float z) {
-	return p_noise(vec3(q, z));
-}
-
-
-float wn_xz(vec2 q, float y) {
-	return p_noise(vec3(q.x, y, q.y));
-}
-
-
-float wn_x(float x, float y, float z) {
-	return p_noise(vec3(x, y, z));
-}
-#endif
 
 
 // A held drawing that no two places re-draw together (card painter-water-shore). A value noise
@@ -506,9 +453,7 @@ const float VIEW_SHARE_MIN = 0.3;
 // fifth of its white in the field itself (WaterField.RAMP_KEEP).
 const float ENERGY_POWER = 1.3;
 const float COVER_PX_MAX = 0.04;
-// The half width of the white's edge in pattern units, on the flat and on a fall's face: crisp
-// enough that a foot's blobs read as shapes, not ghost rings.
-const float FOAM_EDGE = 0.05;
+// The half width of the white's edge in pattern units on a fall's face (the flat uses FOAM_EDGE_SOFT).
 const float FACE_EDGE = 0.055;
 // The field's shore ribbon wobble (m), and the alpha a film of a few centimeters keeps (a film is
 // water over the dug bed, not a ghost of it: the share of the deepest alpha).
@@ -619,17 +564,6 @@ vec2 rot2(vec2 v, float c, float s) {
 }
 
 
-vec4 cell_rand(vec2 c, float seed) {
-	vec2 a = c + seed;
-	return vec4(
-		be_hash(a),
-		be_hash(a + vec2(17.13, 5.71)),
-		be_hash(a + vec2(3.37, 29.9)),
-		be_hash(a + vec2(41.7, 13.1))
-	);
-}
-
-
 // World-XZ flow at this fragment (water.gdshader's water_flow, term for term). Zero without a map.
 vec2 water_flow(vec2 uv, mat4 model) {
 	if (!water_flow_present) {
@@ -671,12 +605,10 @@ vec2 stroke_layer(
 	vec2 p, vec2 dir, float jitter, vec2 flow, float seed, float cell, float density,
 	float len, float half_thick, float boil, float px, vec3 tilt_gate
 ) {
-#ifdef RED_J
 	// Past the footprint limit the result is multiplied by 0 below: no cell is looked at.
 	if (px >= p_px.y) {
 		return vec2(0.0);
 	}
-#endif
 	vec2 l = rot2(p, LATTICE_C, -LATTICE_S) / cell;
 	vec2 b = floor(l);
 	vec2 f = l - b;
@@ -687,8 +619,7 @@ vec2 stroke_layer(
 	for (int j = 0; j < 2; j++) {
 		for (int i = 0; i < 2; i++) {
 			vec2 c = b + o + vec2(float(i), float(j));
-#ifdef RED_D
-			// The same hashes as cell_rand, the density test first: a cell that draws nothing costs two.
+			// Density test first: a cell that draws nothing pays only two hashes.
 			vec2 ha = c + seed;
 			float hcx = be_hash(ha);
 			float cyc = wt() / boil + hcx;
@@ -704,16 +635,6 @@ vec2 stroke_layer(
 			}
 			vec4 hc = vec4(hcx, be_hash(ha + vec2(17.13, 5.71)), be_hash(ha + vec2(3.37, 29.9)), be_hash(ha + vec2(41.7, 13.1)));
 			vec4 hr = vec4(hrx, be_hash(hb + vec2(17.13, 5.71)), be_hash(hb + vec2(3.37, 29.9)), be_hash(hb + vec2(41.7, 13.1)));
-#else
-			vec4 hc = cell_rand(c, seed);
-			float cyc = wt() / boil + hc.x;
-			float idx = floor(cyc);
-			float ph = cyc - idx;
-			vec4 hr = cell_rand(c + vec2(idx * 13.7, idx * 5.3), seed + 3.0);
-			if (hr.x >= density) {
-				continue;
-			}
-#endif
 			vec2 cw = rot2((c + 0.3 + 0.4 * hr.yz) * cell, LATTICE_C, LATTICE_S);
 			cw += flow * ph * boil * 0.8;
 			float ang = (hr.w - 0.5) * jitter;
@@ -796,20 +717,16 @@ void vertex() {
 		world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		v_mp = VERTEX.xz;
 	}
-#ifdef RED_K
 	v_wob = 1.0;
 	if (CUSTOM1.y < FIELD_FLAG + 0.5) {
 		v_wob = 0.7 + 0.6 * p_noise(vec3(world_pos.x * 0.16, wt() * 0.03, world_pos.z * 0.16));
 	}
-#endif
-#ifdef RED_I
 	// Any token disturbance active (a uniform array: read per vertex, not per fragment).
 	float any_pt = 0.0;
 	for (int i = 0; i < 8; i++) {
 		any_pt = max(any_pt, step(0.5, water_disturbance_points[i].w));
 	}
 	v_rings = any_pt;
-#endif
 }
 
 
@@ -878,23 +795,15 @@ void fragment() {
 	float foot_near = 0.0;
 
 	// ---- The bed under the water --------------------------------------------------------------
-#ifdef ABL_NODEPTH
-	float bed_raw = 5.0;
-	float bed_depth = 5.0;
-	float ground_like = 1.0;
-	float column_raw = 1.0;
-#else
 	float water_surface_depth = -VERTEX.z;
 	vec3 scene_view = water_scene_view(SCREEN_UV, INV_PROJECTION_MATRIX);
 	// Negative where the scene is nearer than the surface: an opaque object in front of the water.
 	float bed_raw = -scene_view.z - water_surface_depth;
 	float bed_depth = max(bed_raw, 0.0);
 	float ground_like = 1.0;
-#ifdef RED_A
-	// The field surface reads its own column and takes no part of the ground test: skip both.
-	bool fieldv0 = v_f1.y < FIELD_FLAG + 0.5;
+	bool fieldv = v_f1.y < FIELD_FLAG + 0.5;
 	float column_raw = 0.0;
-	if (!fieldv0) {
+	if (!fieldv) {
 		if (shore_ground_gate > 0.0) {
 			vec3 scene_normal = cross(dFdx(scene_view), dFdy(scene_view));
 			vec3 up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
@@ -904,28 +813,12 @@ void fragment() {
 		vec3 bed_world = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
 		column_raw = max(world_pos.y - bed_world.y, 0.0);
 	}
-#else
-	if (shore_ground_gate > 0.0) {
-		vec3 scene_normal = cross(dFdx(scene_view), dFdy(scene_view));
-		vec3 up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-		float upness = abs(dot(normalize(scene_normal + vec3(1e-6)), up_view));
-		ground_like = mix(1.0, smoothstep(0.35, 0.65, upness), shore_ground_gate);
-	}
-	vec3 bed_world = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
-	float column_raw = max(world_pos.y - bed_world.y, 0.0);
-#endif
-#endif
-	bool fieldv = v_f1.y < FIELD_FLAG + 0.5;
-// The field's channels at this fragment: per vertex (the old way) or bicubic from the textures (S1).
-vec4 fa = v_f0;
-#ifndef ABL_NOFETCH
-if (fieldv) {
-	vec2 tc = (v_mp - fld_origin) * fld_inv_step + 0.5;
-	if ((shade_opt & 1) != 0) {
+	// The field's channels at this fragment: bicubic from fld_a.
+	vec4 fa = v_f0;
+	if (fieldv) {
+		vec2 tc = (v_mp - fld_origin) * fld_inv_step + 0.5;
 		fa = fld_cubic(fld_a, tc);
 	}
-}
-#endif
 	// Arriving water: its depth over the bed is what has come so far, per pixel (0 still to come
 	// everywhere else). Where that is under the bed nothing is drawn (arr_a, at the end): the edge
 	// of new water is where its rising level meets the bed, and travels with the front.
@@ -992,53 +885,30 @@ if (fieldv) {
 		// reports as an event) draws as mid-depth water, not as the few centimeters it is: the
 		// shallow band drew a pale teal glaze across a plunge pool.
 		float film = clamp(v_f2.y, 0.0, 1.0);
-#ifdef ABL_NOFILMW
-		film = 0.0;
-#endif
 		column_raw = mix(column_raw, max(column_raw, FILM_COLUMN_M / path_k), film);
 	}
 	// Anything that is not ground under the water (a reed blade, a token's leg) reads as deep.
 	float column = mix(1.0, column_raw * path_k, ground_like);
 	// A curtain's column is the drop under it: it reads as the river's mid glass, not the deep.
 	column = mix(column, 0.55, curtain);
-if (fieldv && (shade_opt & 4) != 0) {
-	// A pool (water with body, far from every bank) reads deep like main's: the pale shallow band
-	// belongs to the rim, not to the middle of a 0.3 m pool.
-	// A narrow pool (a stream's lower pool, a meter across) has no middle 0.5 m from every bank: the
-	// floor engages from a rim of a few centimeters, so it reads deep like the wide ones.
-	// The floor comes on with the shore distance, and the wash posterizes the column: on a distance
-	// taken as it is the pale rim ended on a contour of the shore distance, a ruled band of one
-	// width along every straight shore, a pale block with square corners where a swell of the lap
-	// ended it (card painter-water-edges). The distance is stretched by a slow noise fixed in the
-	// world, so the shallows are lobes of uneven width that hold still like a bed does. A fall's
-	// zone keeps the plain distance (the approved falls); ABL_POOLRULED puts it back everywhere.
-	float rim_z = fa.z;
-#ifndef ABL_POOLRULED
-	if (fa.z < POOL_RIM_FAR_M) {
-		rim_z *= mix(POOL_RIM_LO + POOL_RIM_VAR * wn_xz(p * POOL_RIM_FREQ, 13.0), 1.0, fz);
+	if (fieldv) {
+		// A pool (water with body, far from every bank) reads deep: the pale shallow band belongs
+		// to the rim, not to the middle of a 0.3 m pool. The shore distance is stretched by a slow
+		// world-space noise so the shallows form uneven lobes; a fall's zone keeps the plain distance.
+		float rim_z = fa.z;
+		if (fa.z < POOL_RIM_FAR_M) {
+			rim_z *= mix(POOL_RIM_LO + POOL_RIM_VAR * wn_xz(p * POOL_RIM_FREQ, 13.0), 1.0, fz);
+		}
+		float pool_k = smoothstep(0.04, POOL_RIM_M, rim_z) * smoothstep(0.02, 0.08, fa.x) * (1.0 - curtain);
+		column = max(column, min(max(fa.x - 0.06, 0.0) * POOL_DEPTH_K, POOL_COLUMN_M) * pool_k);
+		// Below a fall the wash reads one body (the floor) and a soft heart away from the banks.
+		float plunge = foot_near * smoothstep(0.0, PLUNGE_IN_M, fd) * pool_k;
+		float heart = smoothstep(PLUNGE_HEART_LO_M, PLUNGE_HEART_HI_M, fa.z)
+			* smoothstep(PLUNGE_HEART_D0_M, PLUNGE_HEART_D1_M, fa.x)
+			* (1.0 - smoothstep(PLUNGE_HEART_END.x, PLUNGE_HEART_END.y, fd));
+		float body = min(max(fa.x - 0.06, 0.0) * POOL_DEPTH_K, POOL_COLUMN_M);
+		column = mix(column, body + PLUNGE_HEART_COLUMN_M * heart, plunge);
 	}
-#endif
-	float pool_k = smoothstep(0.04, POOL_RIM_M, rim_z) * smoothstep(0.02, 0.08, fa.x) * (1.0 - curtain);
-	// The floor follows the water's own depth (a column per meter of depth past the first 6 cm, up to
-	// the pool's): a 0.17 m stream pool already reads deep, a lip's few centimeters stay shallow, so
-	// the floor does not step the lip and thin water by a bank keeps its pale rim.
-#ifndef ABL_NOPOOLFLOOR
-	column = max(column, min(max(fa.x - 0.06, 0.0) * POOL_DEPTH_K, POOL_COLUMN_M) * pool_k);
-#endif
-#ifndef ABL_POOLSLOT
-	// Below a fall the carve digs a slot that shallows to the next lip: its raw depth put the deep
-	// band over the bed as a dark wedge narrowing downstream (card painter-water-wash; the depth
-	// along st_o's pool runs 1.25 m at the foot to 0.2 m at the next lip, and the wedge was its
-	// 0.75 m contour). There the wash reads one body (the floor) and a soft heart away from the
-	// banks, so the pool is one luminous water with a deeper middle, whatever the dig's shape.
-	float plunge = foot_near * smoothstep(0.0, PLUNGE_IN_M, fd) * pool_k;
-	float heart = smoothstep(PLUNGE_HEART_LO_M, PLUNGE_HEART_HI_M, fa.z)
-		* smoothstep(PLUNGE_HEART_D0_M, PLUNGE_HEART_D1_M, fa.x)
-		* (1.0 - smoothstep(PLUNGE_HEART_END.x, PLUNGE_HEART_END.y, fd));
-	float body = min(max(fa.x - 0.06, 0.0) * POOL_DEPTH_K, POOL_COLUMN_M);
-	column = mix(column, body + PLUNGE_HEART_COLUMN_M * heart, plunge);
-#endif
-}
 	// Where a river leaves the map the terrain's bed and the channel patch's meet in a crease: the low
 	// column there drew a row of white dabs (the depth-slope wrap), a vertical strip of ice rim and a
 	// dip in the wash's alpha across the river (painter-edges2). The shore effects keyed to a shallow
@@ -1052,17 +922,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 	}
 
 	// ---- The wash -----------------------------------------------------------------------------
-#ifdef ABL_NOWOB
-	float wob = 1.0;
-#else
-#ifdef RED_K
-	// The field's mesh carries it per vertex (a 6 m noise on a 0.25 m grid: the interpolation is
-	// within 1e-3 of the noise); every other surface takes it per fragment.
+	// The field's mesh carries it per vertex (a 6 m noise on a 0.25 m grid); other surfaces per fragment.
 	float wob = fieldv ? v_wob : 0.7 + 0.6 * p_noise(vec3(p.x * 0.16, wt() * 0.03, p.y * 0.16));
-#else
-	float wob = 0.7 + 0.6 * p_noise(vec3(p.x * 0.16, wt() * 0.03, p.y * 0.16));
-#endif
-#endif
 	float s = column / wob;
 	float m1 = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s), 1.0 - posterize);
 	float m2 = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s), 1.0 - posterize);
@@ -1078,15 +939,10 @@ if (fieldv && (shade_opt & 4) != 0) {
 		// The waterline is the depth's zero contour: fade over its first centimeters of horizontal
 		// distance too, so a steep bank does not end the wash on a hard line.
 		shoreline = min(smoothstep(0.0, 0.05, fa.x), smoothstep(0.0, 0.14, fa.z));
-#ifndef ABL_NOFILMA
 		wash_a = max(wash_a, p_opacity * FILM_ALPHA * (1.0 - smoothstep(0.045, 0.1, fa.x)));
-#endif
 		// The thin water a bank sheds (the marks' bank share, WaterField's spill beyond the channel)
-		// draws from a few centimeters' depth: it read as a pale shelf standing out from the bank.
+		// draws from a few centimeters' depth.
 		float bank_spill = clamp(v_f2.z, 0.0, 1.0);
-#ifdef ABL_NOBANKW
-		bank_spill = 0.0;
-#endif
 		shoreline = min(shoreline, mix(1.0, smoothstep(0.05, 0.22, fa.x), bank_spill));
 		shoreline = max(shoreline, curtain);
 	}
@@ -1164,19 +1020,10 @@ if (fieldv && (shade_opt & 4) != 0) {
 	float ring_r = max(disturbance_ripple_radius, 0.3);
 	// The tokens' arcs are drawn once, round all of them: each token adds exp(-d / RING_MERGE_M) and
 	// its direction (weighted alike), and the arcs are contours of the smooth minimum of the
-	// distances, -RING_MERGE_M * log(sum). One token alone draws as before (the sum of one term is
-	// its own distance and direction); tokens closer than about two radii share one set of arcs, a
-	// soft peanut round the pair or the group, instead of three rings each crossing the others'
-	// (card painter-water-rings; ABL_RINGSTACK puts each token's own rings back).
+	// distances, -RING_MERGE_M * log(sum).
 	float ring_e = 0.0;
 	vec2 ring_dir = vec2(0.0);
-#ifdef ABL_NORINGS
-	for (int i = 0; i < 0; i++) {
-#elif defined(RED_I)
 	for (int i = 0; i < (v_rings > 0.5 ? 8 : 0); i++) {
-#else
-	for (int i = 0; i < 8; i++) {
-#endif
 		if (water_disturbance_points[i].w < 0.5) {
 			continue;
 		}
@@ -1191,54 +1038,18 @@ if (fieldv && (shade_opt & 4) != 0) {
 			sdist = length(vec2(stretched, across));
 		}
 		open_water *= smoothstep(0.45, 0.95, sdist);
-#ifndef ABL_RINGSTACK
 		if (sdist < ring_r + RING_MERGE_REACH) {
 			float e = exp(-sdist / RING_MERGE_M);
 			ring_e += e;
 			ring_dir += e * to_point / max(dist, 1e-4);
 		}
-#endif
 		if (sdist > ring_r) {
 			continue;
 		}
-#ifdef ABL_RINGSTACK
-		float ang = atan(to_point.y, to_point.x);
-		for (int k = 0; k < RING_COUNT; k++) {
-			float cyc = wt() / RING_CYCLE_S + float(k) / float(RING_COUNT);
-			float ph = fract(cyc);
-			float stepped = floor(ph * RING_STEPS) / RING_STEPS;
-			float rr = mix(0.3, ring_r, stepped);
-			// Broken: a gap pattern by angle that changes with each expansion. The pattern is read
-			// round a circle of the noise (the direction, not the angle): on the angle it had a seam
-			// where atan wraps, a straight line from the token against the world's x axis that cut
-			// every arc crossing it square (card painter-water-edges-2; ABL_RINGSEAM puts it back).
-#ifdef ABL_RINGSEAM
-			float gap = be_n2(vec2(ang * 1.7 + float(k) * 9.1, floor(cyc) * 3.7 + float(k)));
-#else
-			float gap = be_n2(to_point / max(dist, 1e-4) * 1.7 + vec2(float(k) * 9.1, floor(cyc) * 3.7 + float(k)));
-#endif
-			float arc = smoothstep(0.32, 0.45, gap);
-			float body = 1.0 - smoothstep(0.035, 0.07 + world_units_per_pixel, abs(sdist - rr));
-			ring_cov = max(ring_cov, body * arc * (1.0 - stepped));
-		}
-#endif
 		if (flow_speed > 0.0 && along > 0.0) {
 			// The wake downstream, in the flow's frame: WAKE_LANES soft streaks, each a lens that
-			// tapers to a point at both ends, in lanes that fan out from the thing's sides. A streak
-			// is drawn, not cut out of a noise: its half-width is a parabola along the lane (a point
-			// at each end), it drifts downstream over its life and fades in and out, so it has no end
-			// face and no parallel sides; the lanes' lives are a third of a cycle apart, so two stand
-			// at any time. What stood here was a thresholded noise stretched 4:1 along the flow
-			// (cells 0.17 m across, 0.7 m long: longer than the teardrop, so each dash kept one width
-			// from end to end) whose pulse was hashed per 0.2 m column: pale bars with straight
-			// parallel sides, a rectangle each (card painter-water-edges; ABL_WAKEBANDS puts it back).
+			// tapers to a point at both ends, in lanes that fan out from the thing's sides.
 			float start = smoothstep(0.0, 0.3, along * flow_speed);
-#ifdef ABL_WAKEBANDS
-			float lobe = (1.0 - smoothstep(0.0, ring_r, sdist)) * start;
-			float pulse = 0.5 + 0.5 * sin(wt() * 2.3 + be_n2(vec2(floor(across * 5.0), 3.0)) * 6.28);
-			float dash = smoothstep(0.55, 0.7, be_n2(vec2(across * 6.0, along * 1.4)) * pulse + 0.15);
-			wake_cov = max(wake_cov, lobe * dash);
-#else
 			float wake_t = along / (ring_r * (1.0 + WAKE_STRETCH * flow_speed));
 			float lane = across / (ring_r * (WAKE_FAN_NEAR + (WAKE_FAN_FAR - WAKE_FAN_NEAR) * wake_t));
 			float lane_id = clamp(floor(lane + 0.5), -1.0, 1.0);
@@ -1249,11 +1060,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 			float along_k = (wake_t - mix(0.22, 0.7, life)) / (0.2 + 0.12 * lane_h);
 			float half_w = WAKE_WIDTH * max(1.0 - along_k * along_k, 0.0);
 			float streak = smoothstep(1.0 - half_w, 1.0 - half_w + WAKE_SOFT, ridge);
-			// The streak comes and goes by its cover, at its full shape: thinned by its life as
-			// well, a young or dying streak was a hairline down the lane's middle.
 			streak *= WAKE_PEAK * smoothstep(0.0, 0.6, sin(life * 3.14159));
 			wake_cov = max(wake_cov, streak * start * (1.0 - smoothstep(0.6, 1.0, sdist / ring_r)));
-#endif
 		}
 	}
 	if (ring_e > 0.0) {
@@ -1267,34 +1075,18 @@ if (fieldv && (shade_opt & 4) != 0) {
 			float ph = fract(cyc);
 			float stepped = floor(ph * RING_STEPS) / RING_STEPS;
 			float rr = mix(0.3, ring_r, stepped);
-			// Broken: a gap pattern round a circle of the noise (the direction, not the angle: on
-			// the angle it had a seam where atan wraps, card painter-water-edges-2) that changes with
-			// each expansion.
 			float gap = be_n2(gap_dir * 1.7 + vec2(float(k) * 9.1, floor(cyc) * 3.7 + float(k)));
 			float arc = smoothstep(0.32, 0.45, gap);
 			float body = 1.0 - smoothstep(0.035, 0.07 + world_units_per_pixel, abs(sdist - rr));
 			ring_cov = max(ring_cov, body * arc * (1.0 - stepped));
 		}
 	}
-#ifdef ABL_NORINGCOV
-	ring_cov = 0.0;
-#endif
-#ifdef ABL_NOWAKE
-	wake_cov = 0.0;
-#endif
 
 	// ---- Ice --------------------------------------------------------------------------------
 	float ice_k = 0.0;
-	// The lid's two soft shapes (card painter-water-still): where the snow thins to clear ice, and a
-	// drift. What stood here was a Voronoi crack network (1.9 m cells, gated by a 2.5 m noise over
-	// about half the lid): every cell's edge drew, so a frozen pond read as a polygon wireframe.
 	float ice_clear = 0.0;
 	float ice_drift = 0.0;
-#ifdef ABL_NOICE
-	if (false) {
-#else
 	if (p_ice_amt > 0.001) {
-#endif
 		float still = 1.0 - smoothstep(0.03, 0.12, flow_speed);
 		float rim = (1.0 - smoothstep(0.12, 0.5, column)) * edge_band;
 		float want = p_ice_amt * max(still, rim * 0.9);
@@ -1323,28 +1115,18 @@ if (fieldv && (shade_opt & 4) != 0) {
 	vec2 stroke_flow = flow_ws + wind_flat * (CALM_DRIFT * calm);
 	float thick = mix(1.0, CALM_THICK, calm);
 	// Where nothing of a stroke shows (live 0: the wet edge, a fall's face) no layer is looked at.
-#ifdef RED_E
 	bool live_on = live > 0.0;
-#else
-	bool live_on = true;
-#endif
 	vec2 la = vec2(0.0);
 	// A stroke shortens to nothing where the flow map's direction is a blend that cancels (two
 	// rivers meeting head on), so no stroke is drawn along a direction that does not exist. Inside
 	// a fall's zone the strokes are the approved fall's, unchanged.
 	float len_in = p_stroke_len * mix(dir_k, 1.0, fz) * mix(1.0, CALM_LEN, calm);
-#ifndef ABL_NOSTROKE_A
 	if (live_on) {
 		la = stroke_layer(p, dir, jitter, stroke_flow, 1.0, CELL, share, len_in, 0.11 * thick, p_boil, px, vec3(0.0));
 	}
-#endif
 	x = mix(x, p_lit, la.x * live);
 	a = max(a, la.x * live * 0.9);
-#ifdef ABL_NOSTROKE_B
-	if (false) {
-#else
 	if (fine && live_on) {
-#endif
 		vec2 lb = stroke_layer(
 			p, dir, jitter, stroke_flow, 9.0, CELL * 1.13, share * mix(0.8, CALM_DARK_SHARE, calm), len_in * 1.2,
 			0.13 * thick, p_boil * 1.3, px, vec3(0.0)
@@ -1353,13 +1135,9 @@ if (fieldv && (shade_opt & 4) != 0) {
 		x = mix(x, p_shade, lbk * 0.85);
 		a = max(a, lbk * 0.95);
 	}
-	// The plunge's wash: aerated water, a milky glaze over the lower face and the pool below the foot,
-	// strongest at the foot and gone by FOOT_VEIL_M, the same coordinate the glass color uses. It
-	// tints and thickens the water but never covers it: the pool's blue stays under it.
-#ifndef ABL_NOVEIL
+	// The plunge's wash: aerated water, a milky glaze over the lower face and the pool below the foot.
 	x = mix(x, mix(p_lit, p_foam, 0.4), foot_w * 0.24);
 	a = max(a, foot_w * 0.48);
-#endif
 	// Card river-curtain: a face is aerated water by its geometry (the curtain share), a milky body
 	// under its white columns, so water hanging over a drop never reads as clear glass with the cliff
 	// showing through it, however deep it stands there (a forming fall's sheet stood a meter off its
@@ -1379,12 +1157,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 	vec2 dpy = dFdy(p);
 	float det = dpx.x * dpy.y - dpx.y * dpy.x;
 	vec2 grad = vec2(0.0);
-#ifdef RED_J
 	// The field takes its slope and distance from its textures below: no gradient of the column.
 	if (!fieldv && abs(det) > 1e-9) {
-#else
-	if (abs(det) > 1e-9) {
-#endif
 		float dcx = dFdx(column_raw);
 		float dcy = dFdy(column_raw);
 		grad = vec2(dcx * dpy.y - dcy * dpx.y, dcy * dpx.x - dcx * dpy.x) / det;
@@ -1395,40 +1169,21 @@ if (fieldv && (shade_opt & 4) != 0) {
 	float d_wob = 0.0;
 	// Far from the waterline (past the widest reach of the lap and of the outer dashes, wobble and
 	// pixel footprint included) a field fragment has no shore white: its noises are not read.
-#ifdef RED_B
 	if (!fieldv || fa.z <= p_foam_w * 1.6 + 0.14 + world_units_per_pixel + LAP_WOBBLE_M * 0.5) {
-#else
-	if (true) {
-#endif
 	if (fieldv) {
-		// The true horizontal distance to the contour, smooth across triangles, and the bank's mean
-		// slope from it (depth over that distance: smooth too, where the triangle's own gradient
-		// jumps from one to the next).
-		// The contour follows the 0.25 m grid: a slow wobble in it breaks the straight, square runs
-		// of the ribbon into brush-edged ones.
 		d_wob = (wn_xz(p * 3.0, 6.0) - 0.5) * LAP_WOBBLE_M;
 		d_h = max(fa.z + d_wob, 0.0);
 		slope = clamp(max(fa.x, 0.0) / max(fa.z, 0.03), 0.06, 3.0);
 	}
 	float lap_w = p_foam_w * (0.8 + 0.25 * sin(wt() * 1.1 + wn_xz(p * 0.3, 2.0) * 6.28));
-	// The lap's reach: a held drawing, each 0.4 m of shore re-drawn in its own time (wn_live).
 	float bite_n = wn_live(p * 2.6, 31u, WT_BITE * 0.5);
 	float thr = lap_w * (0.4 + 0.75 * bite_n);
-	// On a steep bank the gradient (and so d_h) jumps from one mesh triangle to the next: the lap's
-	// edge softens there, so it reads as a brushed edge and not a row of crisp triangles.
 	float steep = smoothstep(0.5, 1.3, slope);
-	// What the room rule below reads: the exact distance with the wobble, the gradient of the
-	// smoothed distance (towards the open water) and the largest distance within the taps' reach.
 	float d_exact = d_h;
 	vec2 lap_in = vec2(0.0);
 	float room = ROOM_FULL_M;
 	vec2 tc_lap = vec2(0.0);
 	if (fieldv) {
-		// The smoothed waterline beside the exact one: the signed shore distance averaged over a cross of
-		// taps LAP_SMOOTH_M out. Exact on a straight bank, it rounds a ledge's corner and drops a thin
-		// shelf's finger (the average goes negative there: no lap, the water still fades by its depth),
-		// so the lap is a brushed band and not the claws of a ledge's own contour. The exact distance
-		// still drives the wash, the fade and the pool floor.
 		vec2 tcs = (v_mp - fld_origin) * fld_inv_step + 0.5;
 		vec2 r = LAP_SMOOTH_M * fld_inv_step;
 		vec4 t0 = texture(fld_a, (tcs + vec2(r.x, 0.0)) / fld_dim);
@@ -1436,48 +1191,18 @@ if (fieldv && (shade_opt & 4) != 0) {
 		vec4 t2 = texture(fld_a, (tcs + vec2(0.0, r.y)) / fld_dim);
 		vec4 t3 = texture(fld_a, (tcs - vec2(0.0, r.y)) / fld_dim);
 		float zs = 0.25 * (t0.b + t1.b + t2.b + t3.b);
-#ifndef ABL_NOSMOOTH
 		d_h = zs + (d_h - fa.z);
-#endif
 		tc_lap = tcs;
 		lap_in = vec2(t0.b - t1.b, t2.b - t3.b);
 		room = max(max(fa.z, max(t0.b, t1.b)), max(t2.b, t3.b));
 	}
-#ifdef ABL_NOSTEEP
-	steep = 0.0;
-#endif
-	// The foam's width and softness follow the bank's slope smoothly (it came from a steep/flat
-	// switch): a steep bank's grid-wide steps of waterline are brushed out, not drawn as blocks.
-	// With the exact waterline a steep bank's lap follows the terrain's triangles: a wider soft edge
-	// and a larger, slower break of the distance, so the lap is a brushed band, not a zigzag line.
 	float lap_soft = 0.03 + 0.32 * steep;
 	float d_lap = d_h;
 	float steep_n = (wn_xz(p * 1.3, 9.0) - 0.5) * 0.5 * steep;
 	d_h += steep_n;
-	// The lap starts at the waterline (the smoothed one), whatever the steep bank's break does to
-	// its outer edge. The start was cut on the broken distance too: where the break pushed that
-	// under zero (up to 0.25 m into the water) the lap stopped on a hard 3 cm edge and left a notch
-	// of bare thin water between the straight waterline and itself, a pale block with square
-	// corners that held still while the lap moved round it (card painter-water-edges). A fall's
-	// zone keeps the old cut (the approved falls); ABL_LAPNOTCH puts it back everywhere.
-#ifdef ABL_LAPNOTCH
-	float d_start = d_h;
-#else
 	float d_start = mix(d_lap, d_h, fz);
-#endif
 	float lap = (1.0 - smoothstep(thr - 0.03 - lap_soft, thr + 0.02 + lap_soft, d_h)) * smoothstep(0.0, 0.03, d_start + 0.02);
-	// The rim follows the room there is (card painter-water-edges). The lap's full width (its reach,
-	// a steep bank's soft edge and break, on a distance the smoothing lowers where the far bank is
-	// inside its taps) is over half a meter: a pool a meter across was white from bank to bank. So
-	// where the water is narrow the whole rim scales with its half-width: the reach, the soft edge
-	// and the break times room_k, and the distance goes back to the exact one. The room is the
-	// largest shore distance found from here: at the fragment, at the smoothing's four taps, and at
-	// ONE more tap ROOM_FAR_M towards the open water (along the smoothed distance's gradient), read
-	// only by a fragment that draws some lap and has not found ROOM_FULL_M already. An open shore
-	// finds its own distance plus ROOM_FAR_M there, so room_k is exactly 1 and it draws as before;
-	// a fall's zone keeps its rim (the approved falls). ABL_NOROOM switches the rule off.
 	float room_k = 1.0;
-#ifndef ABL_NOROOM
 	if (fieldv && lap > 0.0 && fz < 1.0 && room < ROOM_FULL_M) {
 		float gl = length(lap_in);
 		if (gl > 1e-4) {
@@ -1486,48 +1211,19 @@ if (fieldv && (shade_opt & 4) != 0) {
 		}
 		room_k = mix(clamp(room / ROOM_FULL_M, ROOM_MIN, 1.0), 1.0, fz);
 		if (room_k < 1.0) {
-			// The rim never thins below a firm line: full white over the first RIM_FLOOR_M from the
-			// waterline (less where the water itself is narrower than that leaves blue in), gone that
-			// far again beyond, and the steep bank's soft edge and break shrink with the square of the
-			// room. Scaled alone, at ROOM_MIN the reach was a centimeter or two inside a soft edge
-			// that began behind the waterline: the lap never reached full white, a pale halo and not
-			// a waterline. The floor comes in below a room share of 1, so the rule stays continuous.
 			float thr_r = thr * room_k;
 			float room_k2 = room_k * room_k;
 			float soft_r = 0.03 + 0.32 * steep * room_k2;
-			// (Mixed in, not a max against a floor scaled towards zero: the scaled reach's inner edge
-			// is negative on a steep bank, and a floor of any size, however small, cut it to zero the
-			// moment the rule engaged: a ruled line across a stream where a fall's zone ends.)
 			float lo_r = thr_r - 0.03 - soft_r;
 			lo_r = mix(lo_r, max(lo_r, min(RIM_FLOOR_M, room * 0.4)), 1.0 - smoothstep(0.6, 1.0, room_k));
 			float hi_r = max(thr_r + 0.02 + soft_r, lo_r + RIM_FLOOR_M);
 			float d_r = mix(d_exact, d_lap, room_k);
-#ifdef ABL_LAPNOTCH
-			float start_r = d_r + steep_n * room_k2;
-#else
 			float start_r = mix(d_r, d_r + steep_n * room_k2, fz);
-#endif
 			d_r += steep_n * room_k2;
 			lap = (1.0 - smoothstep(lo_r, hi_r, d_r)) * smoothstep(0.0, 0.03, start_r + 0.02);
 		}
 	}
-#endif
-#ifdef ABL_NORIBBON
-	lap = 0.0;
-#endif
-	// The outer dabs: beyond the lap, on a gently sloped shore only (gate from a slope of 0.25, gone
-	// by 0.7: on a steep bank they broke into glitter triangles, cards painter-edges and
-	// painter-water-edge3), a few slender strokes lying ALONG the shoreline, each widest in its
-	// middle and tapering to a point at both ends, most of the shore between them empty. The noise
-	// is the stroke's HALF-WIDTH, not a cut: a dab swells and thins along the iso-distance line it
-	// lies on (the smoothed distance without the lap's wobble, which made a slender stroke a
-	// squiggle), so it has no end face. What stood here was a band 0.4 m wide at a fixed distance,
-	// cut along the shore by a thresholded noise on the world's axes: soft white rectangles and
-	// pills on every gentle pond bank (the "square white blocks", card painter-water-lap-2). The
-	// noise's lattice is turned off the world axes; each cell of it is re-drawn in its own time on
-	// the dashes' 0.4 Hz (wn_live), so a stroke swells and thins where it lies and no two together.
-	// A stroke stands only where the rim beside it is thin: beside a thick stretch of the lap it
-	// read as a doubled rim line.
+	// Outer dabs beyond the lap on gently sloped shores.
 	float dash_gate = 1.0 - smoothstep(0.25, 0.7, slope);
 	float d_dab = fieldv ? d_h - d_wob : d_h;
 	float dab_n = wn_live(vec2(p.x * 0.82 + p.y * 0.57, p.y * 0.82 - p.x * 0.57) * DAB_FREQ, 34u, WT_DAB * 0.4);
@@ -1535,33 +1231,17 @@ if (fieldv && (shade_opt & 4) != 0) {
 	float dashes = (1.0 - smoothstep(dab_w * 0.4, dab_w + world_units_per_pixel, abs(d_dab - lap_w * DAB_OUT)))
 		* smoothstep(0.0, 0.012, dab_w) * dash_gate * (1.0 - smoothstep(0.6, 0.85, bite_n));
 	if (fz > 0.0) {
-		// Inside a fall's zone the shore white is as it was (the approved falls): the old band, by
-		// the zone's share. Only there is its noise read (re-drawn place by place like the dabs').
 		float outer = lap_w * 1.5;
 		float dash_n = wn_live(p * 3.1, 37u, WT_DAB * 0.4);
 		float band = (1.0 - smoothstep(0.03, 0.2 + world_units_per_pixel, abs(d_h - outer))) * smoothstep(0.6, 0.76, dash_n) * dash_gate;
 		dashes = mix(dashes, band, fz);
 	}
-#ifdef ABL_NODASH
-	dashes = 0.0;
-#endif
-	// On the field this is the whole rule: the lap is a function of the shore distance alone. That
-	// distance is to the waterline of all the water together (WaterField.shore), so a stream's
-	// mouth in a pond, a join and a crossing have no shore across them and the lap opens there by
-	// itself, turns each land corner as one line and runs on along a neck's banks. The cuts that
-	// stood here (the ramp flag of one sample, then a bank share and a fade by the distance to a
-	// mouth line) each drew their own border: a stepped ring, ticks, a neck with no lap.
 	shore_foam = max(lap, dashes) * ground_like * smoothstep(0.0, 0.01, column_raw + 0.004);
 	if (fieldv) {
-		// The thin sheet a bank sheds hides its wash under 0.22 m (the bank share, above): its own
-		// waterline is never seen, so it draws no lap either. Beside a chute that waterline lay out on
-		// the grass and the lap drew a white curl round a lobe of bank (card chute-foam).
 		shore_foam *= mix(1.0, smoothstep(0.05, 0.22, fa.x), clamp(v_f2.z, 0.0, 1.0));
 	}
 	}
 	// Riffles: dense short dashes along the flow on fast, shallow water.
-	// The field draws its riffles from its own energy: the baked flow map's swirls in a pool would draw
-	// contour lines here.
 	float rapid = fieldv ? 0.0 : smoothstep(0.18, 0.4, flow_speed) * (1.0 - smoothstep(0.25, 0.7, column));
 	if (rapid > 0.0) {
 		vec2 st = vec2(dot(p, dir) * 1.1, dot(p, across_dir) * 6.5);
@@ -1569,9 +1249,6 @@ if (fieldv && (shade_opt & 4) != 0) {
 		float dash = smoothstep(0.58, 0.68, be_n2(st) * (0.55 + 0.45 * pulse) + 0.18);
 		shore_foam = max(shore_foam, dash * rapid);
 	}
-#ifdef ABL_NOLAP
-	shore_foam = 0.0;
-#endif
 	// The painted body: no lap ribbon on the field outside a fall's zone.
 	if (fieldv) {
 		shore_foam *= fz;
@@ -1587,8 +1264,6 @@ if (fieldv && (shade_opt & 4) != 0) {
 		min(bed_depth + side_x * dFdx(bed_depth), bed_depth + side_y * dFdy(bed_depth))
 	);
 	edge_foam *= 1.0 - smoothstep(EDGE_FOAM_REACH * 0.5, EDGE_FOAM_REACH, max(near_side, 0.0));
-	// How far in front of the surface the nearest object of this fragment's quad is (0 when none).
-	// The derivatives are taken by every fragment of the quad; only a fragment with a wrap pays the rest.
 	float raw_dx = dFdx(bed_raw);
 	float raw_dy = dFdy(bed_raw);
 	if (edge_foam > 0.0) {
@@ -1596,39 +1271,19 @@ if (fieldv && (shade_opt & 4) != 0) {
 		float front_lo = max(EDGE_FRONT_MIN_M, 3.0 * world_units_per_pixel);
 		edge_foam *= 1.0 - smoothstep(front_lo, front_lo * 3.0, front_gap);
 	}
-#ifndef ABL_NODEPTH
-#ifndef ABL_NOLIFT
 	if (fieldv && edge_foam > 0.0) {
-		// On the field the wrap is for what the field does not know (a rock, a token, a reed): the
-		// scene point behind this fragment against the field's own bed at that point (its depth
-		// texture, read where the view ray lands). A carved bank is the field's bed, so it has no
-		// lift and no wrap: the bank's edge is the lap's, drawn once. (The depth slope alone fired
-		// on the bed's own silhouette: a crisp hairline along a straight bank and a tick past each
-		// land corner.)
 		vec3 hit = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
 		vec2 tch = (hit.xz - p + v_mp - fld_origin) * fld_inv_step + 0.5;
 		float lift = texture(fld_a, tch / fld_dim).r - (world_pos.y - hit.y);
-		// The ground's change over a cell there (central differences, two cells apart).
 		float gx = texture(fld_a, (tch + vec2(1.0, 0.0)) / fld_dim).r - texture(fld_a, (tch - vec2(1.0, 0.0)) / fld_dim).r;
 		float gz = texture(fld_a, (tch + vec2(0.0, 1.0)) / fld_dim).r - texture(fld_a, (tch - vec2(0.0, 1.0)) / fld_dim).r;
 		float bed_err = WRAP_STEEP_K * 0.5 * length(vec2(gx, gz));
 		edge_foam *= smoothstep(WRAP_LIFT_LO + bed_err, WRAP_LIFT_HI + bed_err, lift);
 	}
-#endif
-#endif
-#ifdef RED_C
-	// No depth jump, no wrap: the noise only breaks an edge that is there.
 	if (edge_foam > 0.0) {
 		float wrap_n = wn_live(p * 5.0, 38u, WT_WRAP * 0.6);
 		edge_foam = smoothstep(0.3, 0.5, edge_foam * (0.45 + wrap_n));
 	}
-#else
-	float wrap_n = wn_live(p * 5.0, 38u, WT_WRAP * 0.6);
-	edge_foam = smoothstep(0.3, 0.5, edge_foam * (0.45 + wrap_n));
-#endif
-#ifdef ABL_NOEDGE
-	edge_foam = 0.0;
-#endif
 	edge_foam *= edge_band;
 	shore_foam *= edge_band;
 	// Card river-box: the lap is a ribbon on lying water. A face has none (its walls are a hanging
@@ -1682,17 +1337,12 @@ if (fieldv && (shade_opt & 4) != 0) {
 		}
 		float en_e = en_c;
 		en_c = max(en_c, fill * FOOT_FILL_MAX);
-		// Under the floor (the cover below) nothing is white: the noises are not read there, which is
-		// most of a pond and a river.
-#ifdef ABL_NOWHITE
-		if (false) {
-#else
+		// Under the floor nothing is white: the noises are not read there, which is most of a pond
+		// and a river.
 		if (en_c > 0.08 || foot_w > 0.03) {
-#endif
-			bool one_clock = (shade_opt & 2) != 0;
 			// The stroke's frame is read only inside a fall's zone (a foot's range has fetched it
 			// already; a face past that range fetches it here); flat white never reads it.
-			if (one_clock && fz > 0.0) {
+			if (fz > 0.0) {
 				vec4 fb = fb_held;
 				if (!fb_have) {
 					fb = texture(fld_b, ((v_mp - fld_origin) * fld_inv_step + 0.5) / fld_dim);
@@ -1701,31 +1351,18 @@ if (fieldv && (shade_opt & 4) != 0) {
 				uf = mix(uf, fb.r / max(fb.g, 0.001), has_u);
 			}
 			across_u = mix(dot(p, across_dir), v_f1.x, has_u);
-			float c_face = (shade_opt & 4) != 0 ? smoothstep(0.1, 0.5, curtain) : curtain;
-			// The pattern is mix(blob, streak, c_face) then mixed with the tongues by the curtain: a
-			// term whose weight is 0 is not evaluated (RED_F; the weights 0 and 1 are exact).
-#ifdef RED_F
+			float c_face = smoothstep(0.1, 0.5, curtain);
+			// The pattern is mix(blob, streak, c_face) then mixed with the tongues by the curtain:
+			// a term whose weight is 0 is not evaluated.
 			bool need_blob = c_face < 1.0;
 			bool need_streak = c_face > 0.0 && curtain < 1.0;
-#else
-			bool need_blob = true;
-			bool need_streak = true;
-#endif
 			float blob = 0.0;
 			if (need_blob) {
-				// Inside a fall's zone: the fall's own blobs, along its stroke's arc (the approved
-				// falls' terms, unchanged).
 				if (fz > 0.0) {
-					vec2 bq = one_clock ? vec2(uf, across_u) : p;
-					vec2 bf = one_clock ? vec2(FLOW_C * has_u, 0.0) : flow_ws;
+					vec2 bq = vec2(uf, across_u);
+					vec2 bf = vec2(FLOW_C * has_u, 0.0);
 					blob = flow_blobs(bq, bf, p_blob_m, 11.0) * 0.7 + flow_blobs(bq, bf, p_blob_m * 0.45, 23.0) * 0.3;
 				}
-				// The flat's white is in the WORLD frame, carried by the flow map's velocity (two
-				// phases cross-faded): the map-wide filtered flow of all the water, still in a pond
-				// and where two flows cancel. No stroke's coordinate is read, so a join, a crossing,
-				// a ring's closure and a mouth have no frame to meet another at: the mean of two
-				// strokes' arcs there drew the white as a thin squiggle. A pond's white boils in
-				// place. The two PATTERNS cross-fade by the zone's weight; no coordinate is blended.
 				if (fz < 1.0) {
 					vec2 carry = flow_ws * FLOW_CARRY;
 					float blob_w = flow_blobs_t(p, carry, p_blob_m, 11.0, CARRY_PERIOD_S, 1.0) * 0.7
@@ -1733,78 +1370,35 @@ if (fieldv && (shade_opt & 4) != 0) {
 					blob = mix(blob_w, blob, fz);
 				}
 			}
-		// Stretched linearly about its mean, so the energy's threshold cuts organic shapes, not its
-		// own isolines (the raw noise sits near 0.5 and drew straight bands across the channel). A
-		// smoothstep stretch saturated a third of it at 1, and any trace of energy lit those plateaus
-		// whole (ponds plastered with blobs).
-		blob = clamp((blob - 0.5) * 1.7 + 0.5, 0.0, 1.0);
-#ifdef ABL_NOBLOB
-		blob = 0.5;
-#endif
-		vec2 st = vec2(across_u * 3.2, world_pos.y * 0.45 + wt() * 1.6);
-			if (one_clock) {
-				st.y = uf * 0.45 - wt() * 0.64;
+			blob = clamp((blob - 0.5) * 1.7 + 0.5, 0.0, 1.0);
+			vec2 st = vec2(across_u * 3.2, uf * 0.45 - wt() * 0.64);
+			float streak = 0.0;
+			if (need_streak) {
+				streak = wn_xy(st, 5.0) * 0.75 + wn_xy(st * vec2(2.3, 1.7), 9.0) * 0.25;
 			}
-		float streak = 0.0;
-		if (need_streak) {
-			streak = wn_xy(st, 5.0) * 0.75 + wn_xy(st * vec2(2.3, 1.7), 9.0) * 0.25;
-		}
-		streak = clamp((streak - 0.5) * 1.7 + 0.5, 0.0, 1.0);
-#ifdef ABL_NOSTREAK
-		streak = 0.5;
-#endif
-		// Option 4: the flat's blobs give way to the face's streaks early (a face's cloud discs read as
-			// translucent bubbles on the glass).
+			streak = clamp((streak - 0.5) * 1.7 + 0.5, 0.0, 1.0);
 			float pattern = mix(blob, streak, c_face);
-		float edge_w = mix((shade_opt & 4) != 0 ? FOAM_EDGE_SOFT : FOAM_EDGE, FACE_EDGE, curtain);
-#ifdef ABL_NOTONGUE
-		if (false) {
-#else
-		if (curtain > 0.01) {
-#endif
-			// Tongues, in the fall's own frame (the owning stroke's lateral coordinate and arc: a
-			// direction taken per fragment, the surface's or the flow map's, turned dot(p, d) into a
-			// maze of lines). About 0.28 m columns, each its own width and white for its own length,
-			// blue between; the columns bend gently so the sheet is not a comb.
-			float u_f = across_u;
-			float v_f = one_clock ? uf : dot(p, dir);
-			u_f += (wn_xy(vec2(u_f * 0.5, v_f * 0.45), 4.0) - 0.5) * 0.6;
-			float c_u = u_f * 3.6;
-			float id = floor(c_u);
-			float f_u = fract(c_u);
-			vec2 hh = vec2(be_hash(vec2(id, 3.7)), be_hash(vec2(id, 8.3)));
-			float gap = 0.03 + 0.4 * hh.y;
-			float across = smoothstep(gap, gap + 0.14, f_u) * (1.0 - smoothstep(1.0 - gap - 0.14, 1.0 - gap, f_u));
-			float run = wn_xz(vec2(id * 1.7, v_f * 0.35 - wt() * 0.5), 2.0);
-			pattern = mix(pattern, across * (0.35 + 0.65 * hh.x) * (0.5 + 1.0 * run), curtain);
-		}
-		// The columns' gaps fill with white as they near the foot.
-		pattern = mix(pattern, 1.0, fill * 0.4);
-		// White where the pattern stands over 1 - energy: all of it at 1, rare bold blobs at 0.3,
-		// none under a floor. Where the foot's white floor stands its edge is a wide gradient (the
-		// white fades out, it does not end).
-		// The veil's reach keeps it soft too: the foot's last blobs melt into the pool, they do not end
-		// on a crisp edge.
-		edge_w = max(edge_w, 0.3 * smoothstep(0.0, 0.5, max(fill, foot_w * 0.8)));
-			// The brink's white (the flat water above a fall's face, still glass: a soft line at the edge)
-			// has a wide gradient edge too, so it reads as mist on the glass, not as a drawn shape.
-			// By the foot's own weight (1 wherever the field holds a foot, so a fall is unchanged):
-			// the coordinate is whole from the first fragment that fetches it, and at the end of a
-			// cleared seam's gap that drew the mist's start as a straight pale line on a sample row.
-#ifdef ABL_BRINKLINE
-			edge_w = max(edge_w, 0.3 * (1.0 - smoothstep(-2.0, -1.0, fd)) * (1.0 - smoothstep(0.05, 0.6, curtain)));
-#else
+			float edge_w = mix(FOAM_EDGE_SOFT, FACE_EDGE, curtain);
+			if (curtain > 0.01) {
+				float u_f = across_u;
+				float v_f = uf;
+				u_f += (wn_xy(vec2(u_f * 0.5, v_f * 0.45), 4.0) - 0.5) * 0.6;
+				float c_u = u_f * 3.6;
+				float id = floor(c_u);
+				float f_u = fract(c_u);
+				vec2 hh = vec2(be_hash(vec2(id, 3.7)), be_hash(vec2(id, 8.3)));
+				float gap = 0.03 + 0.4 * hh.y;
+				float across = smoothstep(gap, gap + 0.14, f_u) * (1.0 - smoothstep(1.0 - gap - 0.14, 1.0 - gap, f_u));
+				float run = wn_xz(vec2(id * 1.7, v_f * 0.35 - wt() * 0.5), 2.0);
+				pattern = mix(pattern, across * (0.35 + 0.65 * hh.x) * (0.5 + 1.0 * run), curtain);
+			}
+			pattern = mix(pattern, 1.0, fill * 0.4);
+			edge_w = max(edge_w, 0.3 * smoothstep(0.0, 0.5, max(fill, foot_w * 0.8)));
 			edge_w = max(edge_w, 0.3 * (1.0 - smoothstep(-2.0, -1.0, fd)) * (1.0 - smoothstep(0.05, 0.6, curtain)) * foot_near);
-#endif
-		float cover = smoothstep(1.0 - en_c - edge_w, 1.0 - en_c + edge_w + min(px, COVER_PX_MAX) * 2.0, pattern);
-		// The floor of the energy under which nothing is white; the foot's fade is read down to a few
-		// percent (a gradual thinning into mottled mist, not a cut).
-		cover *= smoothstep(0.08 * (1.0 - smoothstep(0.0, 0.3, foot_w)), 0.2, en_c);
-		// The white the floor adds thins out by the floor's own fade (a smooth ramp over its whole
-		// reach, where the threshold above would cut it in a tenth of it): translucent white tongues
-		// over the pool's blue, not a slab with an edge. The field's own energy keeps its blobs.
-		cover *= mix(1.0, max(smoothstep(0.0, 0.9, fill), smoothstep(0.1, 0.5, en_e)), foot_in);
-		foam = max(foam, cover * smoothstep(0.0, 0.02, column_raw + curtain));
+			float cover = smoothstep(1.0 - en_c - edge_w, 1.0 - en_c + edge_w + min(px, COVER_PX_MAX) * 2.0, pattern);
+			cover *= smoothstep(0.08 * (1.0 - smoothstep(0.0, 0.3, foot_w)), 0.2, en_c);
+			cover *= mix(1.0, max(smoothstep(0.0, 0.9, fill), smoothstep(0.1, 0.5, en_e)), foot_in);
+			foam = max(foam, cover * smoothstep(0.0, 0.02, column_raw + curtain));
 		}
 	}
 	foam *= 1.0 - ice_k * 0.85 * (1.0 - open_water);
@@ -1831,38 +1425,21 @@ if (fieldv && (shade_opt & 4) != 0) {
 
 	// ---- Glints: ticks on the sun's side ------------------------------------------------------
 	float glint = 0.0;
-#ifdef ABL_NOGLINT
-	if (false) {
-#else
 	if (fine && p_glints > 0.01 && ice_k < 0.5 && live_on) {
-#endif
 		vec3 view_dir = -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		vec3 reflected = normalize(vec3(view_dir.x, -view_dir.y, view_dir.z));
 		vec2 perp = normalize(vec2(-reflected.z, reflected.x) + vec2(1e-4, 0.0));
 		vec2 lg = vec2(0.0);
-		// Calm water keeps fewer glints (card painter-water-still): a few soft sparks, not a scatter.
 		float glint_share = p_glints * mix(1.0, CALM_GLINTS, calm);
-#ifdef RED_M
-		// A cell's tilt turns the reflected direction by at most asin(0.7071) = 45 degrees and the sun's
-		// cone ends at acos(0.82) = 34.9 degrees: past 80 degrees from the sun no cell draws.
+		// A cell's tilt turns the reflected direction by at most 45 degrees and the sun's cone
+		// ends at 34.9 degrees: past 80 degrees from the sun no cell draws.
 		if (dot(reflected, normalize(foliage_sun.xyz)) >= 0.17) {
 			lg = stroke_layer(p, perp, 0.4, flow_ws, 21.0, GLINT_CELL, glint_share, 0.34, 0.035, 1.4, px, reflected);
 		}
-#else
-		lg = stroke_layer(p, perp, 0.4, flow_ws, 21.0, GLINT_CELL, glint_share, 0.34, 0.035, 1.4, px, reflected);
-#endif
 		glint = lg.x * live;
 		a = max(a, glint);
 	}
 
-	// Cast shadows step the wash (and its strokes) into its shade color; foam and glints are lit.
-	if (fieldv && (shade_opt & 8) != 0) {
-		// S4, the hybrid: main's curtain (the fall mesh, legacy shader) draws the steep faces.
-		float hide = smoothstep(0.45, 0.65, fa.w);
-		a *= 1.0 - hide;
-		foam *= 1.0 - hide;
-		glint *= 1.0 - hide;
-	}
 	// Arriving water draws nothing, white or wash, where its level has not reached the bed yet.
 	a *= arr_a * fl_show;
 	glint *= fl_show;
@@ -1964,9 +1541,6 @@ if (fieldv && (shade_opt & 4) != 0) {
 
 
 void light() {
-#ifdef ABL_NOLIGHT
-	DIFFUSE_LIGHT += f_lit;
-#else
 	if (LIGHT_IS_DIRECTIONAL) {
 		float cast = 1.0 - smoothstep(0.44, 0.56, ATTENUATION);
 		vec3 wc = mix(f_lit, f_shd, cast);
@@ -1977,5 +1551,4 @@ void light() {
 		}
 		DIFFUSE_LIGHT += wc;
 	}
-#endif
 }

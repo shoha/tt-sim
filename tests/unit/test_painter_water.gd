@@ -105,7 +105,9 @@ func test_the_fall_follows_the_same_tones() -> void:
 	host.paint(null, STATE)
 	var tones := PainterWater.tones(sheet, "summer", 60.0)
 	for uniform: StringName in PainterWater.FALL_UNIFORMS:
-		assert_eq(host.fall_material().get_shader_parameter(uniform), tones[uniform], "%s" % uniform)
+		assert_eq(
+			host.fall_material().get_shader_parameter(uniform), tones[uniform], "%s" % uniform
+		)
 	host.release()
 
 
@@ -143,3 +145,18 @@ func test_the_surfaces_host_has_no_water_before_its_first_paint() -> void:
 	assert_null(surfaces.water(), "nothing before the first paint")
 	surfaces.release()
 	assert_eq(WaterGlbUtils.water_material().shader.resource_path, CLASSIC_WATER)
+
+
+func test_water_shaders_strip_dead_red_and_abl_probes() -> void:
+	var water_src := FileAccess.get_file_as_string(PainterWater.SHADER)
+	var fall_src := FileAccess.get_file_as_string(PainterWater.FALL_SHADER)
+	var re := RegEx.new()
+	re.compile("\\b(RED_|ABL_)[A-Za-z0-9_]*")
+	assert_null(re.search(water_src), "painter_water.gdshader has no RED_* or ABL_* macros")
+	assert_null(re.search(fall_src), "painter_waterfall.gdshader has no RED_* or ABL_* macros")
+	assert_true(water_src.contains("//PROBE_DEFS"), "probe injection marker kept")
+	assert_true(water_src.contains("DBG_BODY"), "debug views kept")
+	assert_true((load(PainterWater.SHADER) as Shader).get_rid().is_valid(), "water shader compiles")
+	assert_true(
+		(load(PainterWater.FALL_SHADER) as Shader).get_rid().is_valid(), "waterfall shader compiles"
+	)

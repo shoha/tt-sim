@@ -155,8 +155,8 @@ static func _opt(base: Node, bits: int) -> String:
 	return "shade_opt %d" % bits
 
 
-## The field shader's own text with `#define`s (space separated, e.g. "FOOT_R1") put at
-## its //ABL_DEFS marker, on the shared water material ("" puts the shipped shader back).
+## The field shader's own text with `#define`s (space separated, e.g. "DBG_BODY") put at
+## its //PROBE_DEFS marker, on the shared water material ("" puts the shipped shader back).
 static func _defs(base: Node, defs: String, file: String = "") -> String:
 	var water := painter_water(base)
 	if water == null:
@@ -172,7 +172,7 @@ static func _defs(base: Node, defs: String, file: String = "") -> String:
 	for d in defs.split(" ", false):
 		# "-NAME" switches a shipped define off.
 		lines.append("#undef " + d.substr(1) if d.begins_with("-") else "#define " + d)
-	sh.code = text.replace("//ABL_DEFS", "\n".join(lines))
+	sh.code = text.replace("//PROBE_DEFS", "\n".join(lines))
 	wm.shader = sh
 	return "shader defs %s" % defs
 
@@ -259,7 +259,9 @@ static func _state(base: Node, step: Dictionary) -> String:
 			seen[mat] = true
 	var cam := base.get_viewport().get_camera_3d()
 	if cam != null:
-		lines.append("camera %s fov %s size %s" % [var_to_str(cam.global_transform), cam.fov, cam.size])
+		lines.append(
+			"camera %s fov %s size %s" % [var_to_str(cam.global_transform), cam.fov, cam.size]
+		)
 	var dir := String(step.get("dir", "user://"))
 	var path := dir.path_join("state_%s.txt" % String(step.get("tag", "a")))
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -522,21 +524,24 @@ static func _measure(base: Node, step: Dictionary) -> String:
 			for o in [-1, 0, 1, -f.size.x, f.size.x, -f.size.x - 1, f.size.x + 1]:
 				if i + o >= 0 and i + o < f.depth.size():
 					min_d = minf(min_d, f.depth[i + o])
-			hole_info.append(
-				{
-					"arc": snappedf(arc, 0.01),
-					"holes": holes[st_i],
-					"y": snappedf(p3.y, 0.01),
-					"depth": snappedf(f.depth[i], 0.001),
-					"min_nb_depth": snappedf(min_d, 0.001),
-					"w": snappedf(f.w[i], 0.01),
-					"en": snappedf(f.energy[i], 0.01),
-					"steep": snappedf(f.steep[i], 0.01),
-					"shore": snappedf(f.shore[i], 0.01),
-					"spill": f.spill[i],
-					"calm": f.calm[i],
-					"owner": f.owner[i],
-				}
+			(
+				hole_info
+				. append(
+					{
+						"arc": snappedf(arc, 0.01),
+						"holes": holes[st_i],
+						"y": snappedf(p3.y, 0.01),
+						"depth": snappedf(f.depth[i], 0.001),
+						"min_nb_depth": snappedf(min_d, 0.001),
+						"w": snappedf(f.w[i], 0.01),
+						"en": snappedf(f.energy[i], 0.01),
+						"steep": snappedf(f.steep[i], 0.01),
+						"shore": snappedf(f.shore[i], 0.01),
+						"spill": f.spill[i],
+						"calm": f.calm[i],
+						"owner": f.owner[i],
+					}
+				)
 			)
 	var record := {
 		"hole_info": hole_info,
