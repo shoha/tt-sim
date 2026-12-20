@@ -789,6 +789,15 @@ static func install(
 	# Original light energies for real-time intensity editing, wind materials for tuning.
 	environment.store_original_light_energies(map)
 	environment.store_wind_materials(map)
+	for node_name in [SCATTER_NODE, PROPS_NODE]:
+		var scatter := map.get_node_or_null(NodePath(node_name)) as AuthoredScatter
+		if scatter:
+			scatter.species_added.connect(
+				func(materials: Array[ShaderMaterial]) -> void:
+					if is_instance_valid(game_map):
+						game_map.adopt_foliage_materials(materials)
+					environment.add_wind_materials(materials)
+			)
 	if level:
 		# Map geometry is under MapContainer by now, so the reflection probe can size itself.
 		environment.apply_level_environment(level, game_map.world_viewport)
@@ -815,12 +824,3 @@ static func install(
 		if tool:
 			tool.configure(level.grid_cell_size, level.display_unit, level.display_unit_per_cell)
 		game_map.configure_grid(level)
-	for node_name in [SCATTER_NODE, PROPS_NODE]:
-		var scatter := map.get_node_or_null(NodePath(node_name)) as AuthoredScatter
-		if scatter:
-			scatter.species_added.connect(
-				func(materials: Array[ShaderMaterial]) -> void:
-					if is_instance_valid(game_map):
-						game_map.adopt_foliage_materials(materials)
-					environment.add_wind_materials(materials)
-			)

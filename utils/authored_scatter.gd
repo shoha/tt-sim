@@ -202,8 +202,9 @@ func _ready() -> void:
 
 
 func _warm_resolved() -> void:
-	for species: Dictionary in _species.values():
-		_warm(species)
+	for asset_id: String in _species:
+		if _mapped_tree_kind(asset_id) == 0:
+			_warm(_species[asset_id])
 
 
 ## Draws a resolved species once, invisibly, so its draw-time pipelines compile now.
@@ -318,6 +319,7 @@ func set_skip_mapped_trees(on: bool) -> void:
 		return
 	var prev_deferred := _budget_deferred
 	_budget_deferred = true
+	var announced := {}
 	for cell: Vector2i in _cells:
 		var per_asset: Dictionary = _cells[cell]
 		for asset_id: String in per_asset:
@@ -326,15 +328,23 @@ func set_skip_mapped_trees(on: bool) -> void:
 			var rows: PackedFloat32Array = per_asset[asset_id]
 			if rows.is_empty():
 				continue
+			var was_cached := _species.has(asset_id)
 			var species := _species_for(asset_id)
 			if species.is_empty():
 				continue
+			if was_cached and not announced.has(asset_id):
+				announced[asset_id] = true
+				var materials: Array[ShaderMaterial] = species.get("materials", [])
+				if not materials.is_empty():
+					species_added.emit(materials)
+				_warm(species)
 			var built := ScatterRows.chunk(rows, null, node_name_for(asset_id, cell), mass_anchors)
 			if not _keys.has(cell):
 				_keys[cell] = {}
 			_keys[cell][asset_id] = built.keys
 			_place_settled(cell, asset_id, built)
 	_budget_deferred = prev_deferred
+	_touched.clear()
 	for per_asset: Dictionary in _nodes.values():
 		for node in per_asset.values():
 			_size_node(node)
@@ -659,12 +669,16 @@ func _warm_species() -> void:
 		for asset_id in entry.needs:
 			if left == 0:
 				return
+			if _mapped_tree_kind(str(asset_id)) == 1:
+				continue
 			if not _species.has(asset_id) and not _asset_loading(asset_id):
 				_species_for(asset_id)
 				left -= 1
 	for asset_id in _loading.keys():
 		if left == 0:
 			return
+		if _mapped_tree_kind(str(asset_id)) == 1:
+			continue
 		if not _asset_loading(asset_id):
 			_species_for(asset_id)
 			left -= 1

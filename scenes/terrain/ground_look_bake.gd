@@ -170,7 +170,10 @@ static func has_look(doc: MapDocument, root: String) -> bool:
 static func base_biome_of(doc: MapDocument, root: String) -> String:
 	var on_base: Array[int] = []
 	for b in doc.biome_ids.size():
-		if PaletteLibrary.biome(doc.biome_ids[b], root).get("ground_surface", "") == doc.base_surface:
+		if (
+			PaletteLibrary.biome(doc.biome_ids[b], root).get("ground_surface", "")
+			== doc.base_surface
+		):
 			on_base.append(b)
 	if on_base.size() == 1:
 		return doc.biome_ids[on_base[0]]
@@ -279,6 +282,16 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	if RenderingServer.frame_post_draw.is_connected(_on_baked):
 		RenderingServer.frame_post_draw.disconnect(_on_baked)
+	if _scatter != null and is_instance_valid(_scatter):
+		if _scatter.cells_applied.is_connected(_on_cells_applied):
+			_scatter.cells_applied.disconnect(_on_cells_applied)
+		if _scatter.species_added.is_connected(_on_species_added):
+			_scatter.species_added.disconnect(_on_species_added)
+	for mat in _grass_bound:
+		if is_instance_valid(mat):
+			mat.set_shader_parameter("zone_tuft_strength", 0.0)
+			mat.set_shader_parameter("light_field_tex", null)
+	_grass_bound.clear()
 
 
 ## Bakes every slot: the rect and seed offset from the document, one viewport per slot (the
@@ -442,7 +455,13 @@ func _bind_grass() -> void:
 	for mat in _grass_bound:
 		if is_instance_valid(mat) and not mat in bound:
 			mat.set_shader_parameter("zone_tuft_strength", 0.0)
+			mat.set_shader_parameter("light_field_tex", null)
 	_grass_bound = bound
+
+
+## Releases all look viewports and clears bound ground and grass uniforms.
+func unbind() -> void:
+	_unbind()
 
 
 ## Everything off: today's ground and grass.

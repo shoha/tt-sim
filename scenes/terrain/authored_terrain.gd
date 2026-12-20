@@ -251,6 +251,7 @@ func build(
 		ground_grid.free()
 	ground_grid = null
 	if _look_bake != null:
+		_look_bake.unbind()
 		_look_bake.free()
 		_look_bake = null
 	GroundClipmap.detach(self)
@@ -307,6 +308,7 @@ func set_painted_only(on: bool) -> void:
 	if on:
 		GroundClipmap.detach(self)
 		if _look_bake != null:
+			_look_bake.unbind()
 			_look_bake.free()
 			_look_bake = null
 			set_looked(false)

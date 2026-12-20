@@ -140,19 +140,17 @@ static func painter_water(base: Node) -> RefCounted:
 	return surfaces.call("water") as RefCounted
 
 
-## Sets the field shader's option bits (1 textures, 2 one clock, 4 tint floor and soft foot,
-## 8 the hybrid: the curtain under the older fall shader over the steep faces).
+## Switches the fall shader between the shipped field shader and LEGACY_FALL (bit 8).
 static func _opt(base: Node, bits: int) -> String:
 	var water := painter_water(base)
 	if water == null:
 		return "not painted"
-	water.set("shade_opt", bits)
 	var fm := water.call("fall_material") as ShaderMaterial
 	if fm != null:
 		var legacy := ResourceLoader.exists(LEGACY_FALL)
 		var path: String = LEGACY_FALL if (bits & 8) != 0 and legacy else PainterWater.FALL_SHADER
 		fm.shader = load(path) as Shader
-	return "shade_opt %d" % bits
+	return "fall_opt %d" % bits
 
 
 ## The field shader's own text with `#define`s (space separated, e.g. "DBG_BODY") put at
@@ -229,7 +227,6 @@ static func _state(base: Node, step: Dictionary) -> String:
 	lines.append("time_scale %s" % var_to_str(Engine.time_scale))
 	if pw != null:
 		lines.append("clock_t %s" % var_to_str(pw.get("clock_t")))
-		lines.append("shade_opt %s" % var_to_str(pw.get("shade_opt")))
 	var seen := {}
 	var meshes: Array[Node] = base.get_tree().root.find_children("*", "MeshInstance3D", true, false)
 	for n in meshes:

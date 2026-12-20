@@ -179,3 +179,207 @@ func test_scatter_skip_mapped_trees_keeps_rows_and_materializes_on_classic() -> 
 	assert_null(scatter.get_cell_node(cell, bush), "bush Classic MultiMesh dropped")
 	assert_not_null(scatter.get_cell_node(cell, grass), "grass MultiMesh preserved")
 	assert_true(scatter.rows_by_asset().has(oak), "oak rows preserved after drop")
+
+
+func test_warm_species_skips_mapped_trees_under_painted_brush_stroke() -> void:
+	var oak := ""
+	var bush := ""
+	var grass := ""
+	for rule in PaletteLibrary.species("temperate_forest_summer_s1", PaletteLibrary.DEFAULT_ROOT):
+		for aid: String in rule.get("assets", []):
+			var kind := RenderStyle.tree_species_kind(aid)
+			if kind == 1 and oak.is_empty():
+				oak = aid
+			elif kind == 2 and bush.is_empty():
+				bush = aid
+			elif kind == 0 and aid.contains("Grass") and grass.is_empty():
+				grass = aid
+	assert_ne(oak, "")
+	assert_ne(bush, "")
+	assert_ne(grass, "")
+
+	var scatter := AuthoredScatter.create(PaletteLibrary.DEFAULT_ROOT)
+	scatter.grow_seconds = 0.0
+	scatter.warm_pipelines = false
+	scatter.skip_mapped_trees = true
+	add_child_autofree(scatter)
+
+	# Simulate a finished authoring brush job needing oak (kind 1), bush (kind 2) and grass (0).
+	# SPECIES_PER_FRAME resolves one species per call; three calls drain bush + grass while oak
+	# stays skipped and never wastes a frame budget slot or loads its GLB.
+	scatter._finished.append({"needs": [oak, bush, grass]})
+	for _i in 3:
+		scatter._warm_species()
+	var resolved := scatter.resolved_species()
+	assert_false(resolved.has(oak), "_warm_species skips grown tree GLB load under Painted")
+	assert_true(resolved.has(bush), "_warm_species keeps bush mesh resolved for AABB")
+	assert_true(resolved.has(grass), "_warm_species resolves unmapped grass")
+	assert_true(
+		scatter.species_ready([oak, bush, grass]),
+		"species_ready passes without resolving skipped grown tree"
+	)
+	assert_eq(scatter._mapped_tree_kind(oak), 1, "grown tree gated out of _warm_resolved")
+	assert_eq(scatter._mapped_tree_kind(bush), 2, "bush gated out of _warm_resolved while Painted")
+	assert_eq(scatter._mapped_tree_kind(grass), 0, "grass remains eligible for _warm_resolved")
+	scatter._warm_resolved()
+
+
+func test_switching_to_classic_emits_species_added_for_cached_bushes_and_clears_touched() -> void:
+	var oak := ""
+	var bush := ""
+	var grass := ""
+	for rule in PaletteLibrary.species("temperate_forest_summer_s1", PaletteLibrary.DEFAULT_ROOT):
+		for aid: String in rule.get("assets", []):
+			var kind := RenderStyle.tree_species_kind(aid)
+			if kind == 1 and oak.is_empty():
+				oak = aid
+			elif kind == 2 and bush.is_empty():
+				bush = aid
+			elif kind == 0 and aid.contains("Grass") and grass.is_empty():
+				grass = aid
+	assert_ne(oak, "")
+	assert_ne(bush, "")
+	assert_ne(grass, "")
+
+	var scatter := AuthoredScatter.create(PaletteLibrary.DEFAULT_ROOT)
+	scatter.grow_seconds = 0.0
+	scatter.warm_pipelines = false
+	scatter.skip_mapped_trees = true
+	add_child_autofree(scatter)
+
+	# Place bush across two cells so we verify species_added fires once per species, not per cell.
+	(
+		scatter
+		. set_cells(
+			{
+				Vector2i(0, 0):
+				{oak: _row(1.0, 0.0, 1.0), bush: _row(2.0, 0.0, 2.0), grass: _row(3.0, 0.0, 3.0)},
+				Vector2i(1, 0): {bush: _row(12.0, 0.0, 2.0)},
+			},
+			false
+		)
+	)
+	var bush_mats := scatter.species_materials(bush)
+	assert_gt(bush_mats.size(), 0, "bush species has wind materials while cached under Painted")
+
+	var emitted_counts := {}
+	scatter.species_added.connect(
+		func(materials: Array[ShaderMaterial]) -> void:
+			for mat: ShaderMaterial in materials:
+				var id := mat.get_instance_id()
+				emitted_counts[id] = int(emitted_counts.get(id, 0)) + 1
+	)
+	scatter.set_skip_mapped_trees(false)
+	for mat: ShaderMaterial in bush_mats:
+		assert_eq(
+			int(emitted_counts.get(mat.get_instance_id(), 0)),
+			1,
+			"cached bush material emitted via species_added exactly once on Classic switch"
+		)
+	var oak_mats := scatter.species_materials(oak)
+	assert_gt(oak_mats.size(), 0, "oak resolved wind materials on Classic switch")
+	for mat: ShaderMaterial in oak_mats:
+		assert_eq(
+			int(emitted_counts.get(mat.get_instance_id(), 0)),
+			1,
+			"newly resolved oak material emitted via species_added once on Classic switch"
+		)
+	assert_true(
+		scatter._touched.is_empty(), "set_skip_mapped_trees(false) leaves no stale _touched entries"
+	)
+
+
+func test_ground_look_bake_unbinds_grass_on_classic_to_painted_and_round_trip() -> void:
+	var biome_id := "grassland_meadow_summer_s1"
+	var biome := PaletteLibrary.biome(biome_id, PaletteLibrary.DEFAULT_ROOT)
+	assert_false(
+		PaletteLibrary.ground_look(biome_id, PaletteLibrary.DEFAULT_ROOT).is_empty(),
+		"grassland_meadow_summer_s1 carries a ground_look"
+	)
+	var grass_asset := ""
+	for rule: Dictionary in biome.get("species", []):
+		if (
+			String(rule.get("kind", "")) == GroundLookBake.GRASS_KIND
+			and not rule.get("keep_color", false)
+		):
+			var assets: Array = rule.get("assets", [])
+			if not assets.is_empty():
+				grass_asset = str(assets[0])
+				break
+	assert_ne(grass_asset, "", "found a grass species for grassland_meadow")
+
+	var doc := MapDocument.create_flat(
+		Vector2i(10, 10), String(biome.ground_surface), "look_unbind", 9
+	)
+	doc.biome_ids = PackedStringArray([biome_id])
+	doc.biome_slots.fill(1)
+	doc.biome_density.fill(200)
+
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	var scatter := AuthoredScatter.create(PaletteLibrary.DEFAULT_ROOT)
+	scatter.name = "AuthoredScatter"
+	scatter.grow_seconds = 0.0
+	scatter.warm_pipelines = false
+	map.add_child(scatter)
+	scatter.set_cells({Vector2i(0, 0): {grass_asset: _row(1.0, 0.0, 1.0)}}, false)
+	var grass_mats := scatter.species_materials(grass_asset)
+	assert_gt(grass_mats.size(), 0, "grass species has wind materials")
+
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, false, {}, false)
+	map.add_child(terrain)
+	var look := terrain.ground_look()
+	assert_not_null(look, "Classic terrain creates GroundLookBake for looked biome")
+	look._on_baked()
+	for mat: ShaderMaterial in grass_mats:
+		assert_gt(
+			float(mat.get_shader_parameter("zone_tuft_strength")),
+			0.0,
+			"Classic GroundLookBake binds zone_tuft_strength > 0 on grass"
+		)
+		assert_not_null(
+			mat.get_shader_parameter("light_field_tex"),
+			"Classic GroundLookBake binds light_field_tex on grass"
+		)
+
+	# Switching Classic -> Painted must unbind grass before freeing _look_bake.
+	terrain.set_painted_only(true)
+	assert_null(terrain.ground_look(), "GroundLookBake freed on Classic -> Painted")
+	for mat: ShaderMaterial in grass_mats:
+		assert_eq(
+			float(mat.get_shader_parameter("zone_tuft_strength")),
+			0.0,
+			"zone_tuft_strength cleared on Classic -> Painted"
+		)
+		assert_null(
+			mat.get_shader_parameter("light_field_tex"),
+			"light_field_tex cleared (no freed ViewportTexture) on Classic -> Painted"
+		)
+
+	# Round-trip back to Classic rebinds fresh look cleanly, and build() unbinds cleanly too.
+	terrain.set_painted_only(false)
+	var look2 := terrain.ground_look()
+	assert_not_null(look2, "Painted -> Classic creates fresh GroundLookBake")
+	look2._on_baked()
+	for mat: ShaderMaterial in grass_mats:
+		assert_gt(
+			float(mat.get_shader_parameter("zone_tuft_strength")),
+			0.0,
+			"rebound zone_tuft_strength > 0 on round-trip to Classic"
+		)
+		assert_not_null(
+			mat.get_shader_parameter("light_field_tex"),
+			"rebound fresh light_field_tex on round-trip to Classic"
+		)
+	terrain.build(doc, PaletteLibrary.DEFAULT_ROOT, false, {}, true)
+	for mat: ShaderMaterial in grass_mats:
+		assert_eq(
+			float(mat.get_shader_parameter("zone_tuft_strength")),
+			0.0,
+			"AuthoredTerrain.build() clears zone_tuft_strength before freeing old GroundLookBake"
+		)
+		assert_null(
+			mat.get_shader_parameter("light_field_tex"),
+			"AuthoredTerrain.build() clears light_field_tex before freeing old GroundLookBake"
+		)

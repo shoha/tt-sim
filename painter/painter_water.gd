@@ -77,16 +77,8 @@ var applied: Dictionary = {}
 ## The ONE water clock (seconds, advanced by the engine's scaled frame time, so
 ## Engine.time_scale 0 freezes it as it freezes TIME) the field branch of the shader and the fall
 ## material's mist run every motion on (both materials get it as CLOCK_UNIFORM each frame, so
-## setting it with the time scale at 0 pins every moving thing of the water), and the option bits
-## the shader reads (SHADE_* in painter_water.gdshader: 1 per-
-## fragment field textures, 2 one clock and the drop-aware flow coordinate, 4 the depth-aware tint
-## floor and the soft foot).
+## setting it with the time scale at 0 pins every moving thing of the water).
 var clock_t: float = 0.0
-var shade_opt: int = 7:
-	set(value):
-		shade_opt = value
-		if _water != null:
-			_water.set_shader_parameter(&"shade_opt", value)
 
 var _clock_us: int = 0
 ## The light-pool field's revision the room sources were last handed over at (-1: never).
@@ -189,7 +181,9 @@ static func shade_factor(sheet: Dictionary, mood: String, elevation: float) -> V
 static func tones(sheet: Dictionary, mood: String, elevation: float) -> Dictionary:
 	var out := {}
 	for role: String in ROLE_UNIFORMS:
-		out[ROLE_UNIFORMS[role]] = PainterTones.linear(PainterSheet.tone(sheet, mood, role, elevation))
+		out[ROLE_UNIFORMS[role]] = PainterTones.linear(
+			PainterSheet.tone(sheet, mood, role, elevation)
+		)
 	for prop: String in NUMBER_UNIFORMS:
 		out[NUMBER_UNIFORMS[prop]] = PainterSheet.number(sheet, mood, prop, elevation)
 	out[SHADE_UNIFORM] = shade_factor(sheet, mood, elevation)
@@ -228,7 +222,6 @@ func _swap() -> void:
 		_water_classic = _water.shader
 		_water.shader = load(SHADER) as Shader
 		_water.set_meta(META, true)
-		_water.set_shader_parameter(&"shade_opt", shade_opt)
 		# The face look is read from the geometry (the field's hang share); the shader keeps the
 		# parameter, fixed at 1.
 		_water.set_shader_parameter(&"p_face_geo", 1.0)
