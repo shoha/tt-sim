@@ -55,8 +55,9 @@ const float FL_SWELL = 0.7;
 const float FL_PULL = 0.3;
 const float FL_LIFT = 0.8;
 const vec2 FL_DOME = vec2(0.82, 1.04);
-// A mark's seed (x) and its share of the cushion (y): constant over a card, read by the fragment.
-varying flat vec2 v_fl;
+// A mark's seed (x), cushion share (y), bloom accent (z), and value factor (w): constant over a
+// card, read by the fragment (packed into one flat vec4 for Metal's 31-varying ceiling).
+varying flat vec4 v_fl_card;
 
 // A head whose card box is near round (a spike's long box is a chain of florets).
 bool fl_round() {

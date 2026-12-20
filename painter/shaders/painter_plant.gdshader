@@ -41,9 +41,6 @@ varying vec3 v_hk;
 // places stands under Painted (painter-flowers: a placed bell cluster and a carpet were thinned
 // away at the eye). Ground cover still casts nothing.
 instance uniform float painter_placed = 0.0;
-// A bloom card's accent and value (flower_card: the plant's own color or its one other, a bud or a
-// cushion's dome a step darker; any other surface's the surface's accent at 1).
-varying flat vec2 v_card;
 
 void vertex() {
 	local_vertex_y = VERTEX.y;
@@ -62,8 +59,7 @@ void vertex() {
 			card, fl
 		);
 	}
-	v_fl = fl;
-	v_card = card;
+	v_fl_card = vec4(fl, card);
 	VERTEX += wind_sway_vertex_offset(VERTEX, COLOR, MODEL_MATRIX, TIME);
 	float kept = selector_keep(MODEL_MATRIX[3].xyz, IN_SHADOW_PASS);
 	if (painter_placed > 0.5 && !IN_SHADOW_PASS) {
@@ -117,7 +113,7 @@ void fragment() {
 	vec2 blot = vec2(1.0, 0.0);
 	float center = 0.0;
 	if (bloom) {
-		vec3 mark = flower_mark(UV, v_fl);
+		vec3 mark = flower_mark(UV, v_fl_card.xy);
 		blot = mark.xy;
 		center = mark.z;
 		if (blot.x < 0.5) {
@@ -174,18 +170,13 @@ void fragment() {
 	if (bloom) {
 		// A mark's petals lie in two planes, a darker half and a lit half, so a head reads as a
 		// flower and not a flat disc.
-		mul *= mix(0.78, 1.1, blot.y * 0.5 + 0.5) * v_card.y;
-		petal = v_card.x;
+		mul *= mix(0.78, 1.1, blot.y * 0.5 + 0.5) * v_fl_card.w;
+		petal = v_fl_card.z;
 	}
-	f_n = n;
-	f_lpw = v_wp;
+	f_n_acc = vec4(n, petal);
+	f_lpw_ctr = vec4(v_wp, center);
 	f_lpo = vec4(v_o, (kind == 4 ? 0.5 : 0.45) * selector_height * v_scale);
-	f_variant = variant;
-	f_mul = mul;
-	f_wob = wob;
-	f_accent = petal;
-	f_center = center;
-	f_frost = snow;
+	f_sel = vec4(variant, mul, wob, snow);
 	if (kind == 1 || kind == 3) {
 		// Ground cover takes the cast shade of the ground at its foot: light and shadow are read
 		// straight below the fragment, a little over the tuft's root, with the ground's up normal,

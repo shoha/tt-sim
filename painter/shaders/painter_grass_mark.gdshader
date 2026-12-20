@@ -349,15 +349,16 @@ void vertex() {
 	float field = p_noise(vec3(plane.x * 0.9, 1.0, plane.z * 0.9));
 	float variant = floor(p_hash(cell) * 3.0) * 0.5;
 	variant = mix(variant, p_noise(o * 0.12 + 40.0), 0.5);
-	f_variant = mix(variant, var, 0.3) + (field - 0.5) * 0.3;
+	float sel_variant = mix(variant, var, 0.3) + (field - 0.5) * 0.3;
 	f_tone = clamp(tone + (field - 0.5) * 0.2, -0.4, 1.0);
 	f_dark = mix(1.0, mark_side.z, side);
-	f_mul = mix(0.94, 1.06, seed);
-	f_wob = p_noise(plane * 1.7 + 5.0);
+	float sel_mul = mix(0.94, 1.06, seed);
+	float sel_wob = p_noise(plane * 1.7 + 5.0);
 	// Snow: a tint on the upper strokes, patchy by a world field (never a disc).
-	f_frost = frost > 0.0
+	float sel_frost = frost > 0.0
 		? smoothstep(0.25, 0.85, l) * mix(0.6, 1.0, p_noise(plane * 2.3 + 11.0))
 		: 0.0;
+	f_sel = vec4(sel_variant, sel_mul, sel_wob, sel_frost);
 	}
 }
 
@@ -380,6 +381,10 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 lw = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
+		float f_variant = f_sel.x;
+		float f_mul = f_sel.y;
+		float f_wob = f_sel.z;
+		float f_frost = f_sel.w;
 		float cast = 1.0 - smoothstep(0.45, 0.55, ATTENUATION + (f_wob - 0.5) * 0.2);
 		float sun = smoothstep(0.02, 0.1, lw.y + (f_wob - 0.5) * 0.1) * key_lit;
 		cast = mix(1.0, cast, key_lit);

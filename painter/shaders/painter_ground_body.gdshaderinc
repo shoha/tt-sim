@@ -563,24 +563,17 @@ varying vec3 v_n;
 varying float v_wy;
 varying vec2 v_xz;
 varying float f_glb_lod;
-varying float f_pool;
-varying float f_core;
-varying float f_tok;
+// Packed contact + shadow-edge varyings (x pool, y core, z tok, w cut) and shade-edge + form
+// varyings (x brush noise, y pstep, z rock, w cliff lip) to stay well under Metal's 31-varying
+// limit even on the dab variant.
+varying vec4 f_occ;
 varying vec3 f_lit;
 varying vec3 f_shd;
-// x the brush noise the shade's edge and the relief are moved by, y the path pattern's value step
-// (ground_at's pstep): one varying for two, as the dab variant sits at the 32-varying limit.
-varying vec2 f_edge;
+varying vec4 f_edge;
 varying vec3 f_n;
-// The form for light()'s aspect, one varying (the dab variant uses 32, the limit): xy the
-// landform's gradient, z how far a steep face takes its own normal over it (0 in a small hollow).
+// The form for light()'s aspect: xy the landform's gradient, z how far a steep face takes its own
+// normal over it (0 in a small hollow).
 varying vec3 f_form;
-varying float f_cut;
-// 1 on an authored terrain's steep rock, 0 off it: light() softens the cast shadow's edge there.
-varying float f_rock;
-// The cliff lip's share at the pixel (cliff_edge times the lip, fragment()): in the sun the relief
-// (light()) takes its place, so a crest does not stack the two into a rim.
-varying float f_lip;
 
 // The village fields' soil and crop rows (PainterFields).
 #include "res://painter/shaders/painter_field.gdshaderinc"
@@ -1627,7 +1620,7 @@ void fragment() {
 	// falls the same way (a riser's step, a wall), never in a hollow the landform does not see. Off the
 	// map's own ground (the skirt, a GLB map) it is the normal.
 	f_form = vec3(0.0, 0.0, 1.0);
-	f_lip = 0.0;
+	float lip_val = 0.0;
 	if (fielded && !skirt && !enclosed && form_present && relief_on > 0.0) {
 		vec4 fm = form_at(xz);
 		float bank = smoothstep(0.0, 0.08, length(fm.rg) - length(fm.ba));
@@ -1867,7 +1860,7 @@ void fragment() {
 		// darker lens there does not (with the field it was a shape with ruled edges in a bank's
 		// shade).
 		float in_shd = fielded ? 0.0 : 1.0;
-		f_lip = fielded ? cliff_edge * lip : 0.0;
+		lip_val = fielded ? cliff_edge * lip : 0.0;
 		lit *= 1.0 + cliff_edge * lip * warm;
 		shd *= 1.0 + cliff_edge * 0.5 * lip * warm;
 		lit = mix(lit, shd, foot * cliff_foot);
@@ -1904,7 +1897,7 @@ void fragment() {
 	// that, a cliff's top and its foot keep their own form. (Two taps along the field's slope were
 	// tried, card look-grazing: they hang off the field's own read, so they cost more, and the walls'
 	// planes and shade masses moved.)
-	f_rock = fielded ? smoothstep(0.25, 0.4, role_slope) : 0.0;
+	float rock_val = fielded ? smoothstep(0.25, 0.4, role_slope) : 0.0;
 	// Steep rock reads the sun's shadow map from a point ROCK_LOOKUP_M out along its normal (card
 	// look-grazing). The terrain casts with its back faces pushed toward the light (the caster's
 	// push_m), and a wall the sun grazes is thin along the ray: its own flutes and steps shaded it in
@@ -1913,8 +1906,8 @@ void fragment() {
 	// is under the push), so a lookup a few cm off the face is clear of it, while a real shadow moves
 	// only ROCK_LOOKUP_M * sqrt(1 - N.L^2) / N.L down the wall, about 0.4 m at N.L 0.15: a canopy's
 	// shadow still flows over the rim and down the wall. (0.3 m slid it off the wall; 0.3 m scaled by
-	// N.L left a hatch; a smaller caster push left the streaks.) Ground under f_rock 0 reads as before.
-	LIGHT_VERTEX = VERTEX + normalize(NORMAL) * (ROCK_LOOKUP_M * f_rock);
+	// N.L left a hatch; a smaller caster push left the streaks.) Ground under rock_val 0 reads as before.
+	LIGHT_VERTEX = VERTEX + normalize(NORMAL) * (ROCK_LOOKUP_M * rock_val);
 	if (fielded && role_slope > 0.3) {
 		vec3 ls = normalize(foliage_sun.xyz + vec3(0.0, 1e-4, 0.0));
 		vec3 nb = n;
@@ -2064,8 +2057,7 @@ void fragment() {
 	EMISSION = light_pool_on > 0.0 ? vec3(0.0) : glow_em;
 	f_lit = lit;
 	f_shd = shd;
-	f_cut = (cut_amp > 0.0 ? be_cut(st) * cut_amp : 0.0) - cast_end;
-	f_edge = vec2(p_noise(p * 0.55 + 71.0), pstep);
+	f_edge = vec4(p_noise(p * 0.55 + 71.0), pstep, rock_val, lip_val);
 #ifdef PAINTER_DAB
 	vec3 contact = contact_at(p, xz, dab);
 #else
@@ -2076,9 +2068,12 @@ void fragment() {
 	// dark block that joined the ledge, the wall and the stones into one shape (card
 	// painter-ground-rocks). The face is the brush-edged read's, the step that keeps the lip off it.
 	float on_ground = fielded ? 1.0 - step(0.55, role_slope) : 1.0;
-	f_pool = contact.x * on_ground;
-	f_core = contact.y * on_ground;
-	f_tok = contact.z;
+	f_occ = vec4(
+		contact.x * on_ground,
+		contact.y * on_ground,
+		contact.z,
+		(cut_amp > 0.0 ? be_cut(st) * cut_amp : 0.0) - cast_end
+	);
 	if (room_cut.z > 0.0) {
 		// The enclosed floor (room_ink.gdshaderinc): the rock's top and the cut are flat ink,
 		// unlit, and the skirt round the map is the block's dark side. A dab above the ink is
@@ -2123,9 +2118,9 @@ void light() {
 		vec2 par = mod(floor(FRAGCOORD.xy), 2.0);
 		float a_row = ATTENUATION + dFdxFine(ATTENUATION) * (0.5 - par.x);
 		float a_quad = a_row + dFdyFine(a_row) * (0.5 - par.y);
-		float att = mix(ATTENUATION, a_quad, f_rock);
-		float cast_w = 0.06 + 0.16 * f_rock;
-		float cast = 1.0 - smoothstep(0.5 - cast_w + f_cut, 0.5 + cast_w + f_cut, att);
+		float att = mix(ATTENUATION, a_quad, f_edge.z);
+		float cast_w = 0.06 + 0.16 * f_edge.z;
+		float cast = 1.0 - smoothstep(0.5 - cast_w + f_occ.w, 0.5 + cast_w + f_occ.w, att);
 		// The terminator is RELATIVE (card painter-ground-robust): ground that faces the sun under
 		// TURN_REL of what level ground does (rel = N.L / L.y) is shade by its form, one firm step
 		// wobbled by the brush. Relative to level ground, so a level meadow is lit at every sun
@@ -2189,13 +2184,13 @@ void light() {
 			// rim light); the amber held on every warm lit color turned a golden plateau mustard.
 			float red = (f_lit.r - f_lit.g) / max(f_lit.r, 1e-3);
 			float bare_c = smoothstep(RELIEF_BARE.x, RELIEF_BARE.y, red);
-			float bare = max(f_rock, bare_c);
-			float bare_crest = max(f_rock, bare_c * step(0.01, f_lip));
+			float bare = max(f_edge.z, bare_c);
+			float bare_crest = max(f_edge.z, bare_c * step(0.01, f_edge.w));
 			// The view's height in meters (an orthographic camera's size; a perspective one counts as
 			// far): the gain on ground that is not rock.
 			float view_h = PROJECTION_MATRIX[3][3] > 0.5 ? 2.0 / abs(PROJECTION_MATRIX[1][1]) : RELIEF_FAR_H.y;
 			float far = smoothstep(RELIEF_FAR_H.x, RELIEF_FAR_H.y, view_h);
-			float gain = (1.0 - f_rock) * mix(RELIEF_GAIN, RELIEF_GAIN_FAR, far) * mix(1.0, RELIEF_GAIN_LOW, low);
+			float gain = (1.0 - f_edge.z) * mix(RELIEF_GAIN, RELIEF_GAIN_FAR, far) * mix(1.0, RELIEF_GAIN_LOW, low);
 			// Only where the ground itself falls as the landform does (a hill's side, a bank): a
 			// channel's low pass reaches the flat grass beside it, where the gain drew dark smudges.
 			gain *= smoothstep(RELIEF_AGREE.x, RELIEF_AGREE.y, agree);
@@ -2204,7 +2199,7 @@ void light() {
 			// The relief is a crest's light: the cliff's lit lip (fragment()) steps back, since its
 			// lift and gold under the relief's own steps drew a lime rim along a grass crest and an
 			// acid strip where the steps were near nothing.
-			vec3 lip_k = 1.0 + f_lip * vec3(1.0 + cliff_warm * 0.5, 1.0, 1.0 - cliff_warm * 0.5);
+			vec3 lip_k = 1.0 + f_edge.w * vec3(1.0 + cliff_warm * 0.5, 1.0, 1.0 - cliff_warm * 0.5);
 			vec3 base = mix(f_lit, f_lit / lip_k, key_lit * min(relief_on, 1.0));
 			float l_lit = lum(base);
 			float l_shd = lum(f_shd);
@@ -2254,8 +2249,8 @@ void light() {
 			own = mix(own, shade_hue, ROOM_FLOOR_OWN_SHADE * room_floor);
 			col = lp_room_to(lp, own, 1.0, mix(LP_VALUE_RANGE.y, LP_FLOOR_VALUE_MAX, room_floor)) * f_edge.y;
 			float rs = 1.0 - lp_bands(lp.a).x;
-			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_pool * rs, f_core * mix(0.6, 1.0, rs)));
-			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_tok);
+			col = mix(col, col * vec3(0.62, 0.66, 0.85), max(f_occ.x * rs, f_occ.y * mix(0.6, 1.0, rs)));
+			col *= mix(vec3(1.0), vec3(0.7, 0.74, 0.88), f_occ.z);
 			// A token's two shadows (PoolTokenShadows), in one violet: the room's shade tone leaning
 			// toward the pool's outer-ring hue (LP_TOK_VIOLET). Its contact shadow is a soft ellipse on
 			// its collision box, turned with its body (tok_body) and leaning a little away from the
@@ -2309,15 +2304,15 @@ void light() {
 				vec3 tone = min(col, violet * mix(LP_TOK_CONTACT.z, 1.0, bright));
 				col = mix(col, tone, clamp(contact_k, 0.0, 1.0) * depth);
 			}
-		} else if (f_pool > 0.0 || f_core > 0.0 || f_tok > 0.0) {
+		} else if (f_occ.x > 0.0 || f_occ.y > 0.0 || f_occ.z > 0.0) {
 			float lr = lum(f_shd) / max(lum(f_lit), 0.001);
 			vec3 deep = mix(f_lit, f_shd, occ_tint.a) * occ_k.z * occ_tint.rgb;
 			vec3 deeper = f_shd * occ_k.z * SHADE_DEEP * occ_tint.rgb;
 			vec3 soil = mix(deep, litter_col * lr * occ_k.z, occ_k.w);
 			vec3 soil_shd = mix(deeper, litter_col * lr * occ_k.z * SHADE_DEEP, occ_k.w * 0.6);
-			col = mix(col, deeper, f_pool * shade);
-			col = mix(col, mix(soil, soil_shd, shade), f_core * mix(SEAM_LIT, 1.0, shade) * (1.0 - room_floor));
-			col *= mix(vec3(1.0), vec3(0.74, 0.84, 0.8), f_tok);
+			col = mix(col, deeper, f_occ.x * shade);
+			col = mix(col, mix(soil, soil_shd, shade), f_occ.y * mix(SEAM_LIT, 1.0, shade) * (1.0 - room_floor));
+			col *= mix(vec3(1.0), vec3(0.74, 0.84, 0.8), f_occ.z);
 		}
 		// A token's seat under a shadowless open sky (tok_seat): a soft ellipse on its collision
 		// box, turned with its body, taking the ground a step darker and cooler in its own hue, so
