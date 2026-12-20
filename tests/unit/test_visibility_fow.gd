@@ -481,3 +481,266 @@ func test_native_visibility_rejects_malformed_inputs_and_matches_gdscript_2d_los
 					gd_ok = false
 					break
 		assert_eq(nat_ok, gd_ok, "native/GDScript 2D LoS parity for %s" % target)
+
+
+func test_balcony_over_enclosed_floor0_room_sees_atrium_matching_3d_los() -> void:
+	if _skip_without_library():
+		return
+	var ctx := _make_tavern_scene()
+	var view: BuildingView = ctx["view"]
+	var fow: FowField = view.fow
+
+	# 1. TavernFixture: open Floor 1 South Guest Room door (`x = 3.0, z in [2.6, 3.9]`) while
+	# keeping Floor 0's storeroom door CLOSED. Observer at (3.6, 3.2, 3.2) stands directly above
+	# the enclosed Floor 0 storeroom with Floor 0's closed wall (x = 3.0) between e2 and atrium.
+	view.set_door_open("door_guest_south", true)
+	view.set_door_open("door_storeroom", false)
+	var obs_pos := Vector3(3.6, 3.2, 3.2)
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "guest_over_store",
+					"pos": obs_pos,
+					"floor": 1,
+					"radius": 18.0,
+					"eye_h": TavernFixture.EYE_HEIGHT_M,
+				}
+			]
+		)
+	)
+	assert_gt(
+		fow.visible_polygons(0).size(),
+		0,
+		"Floor 0 wall under Floor 1 room must not blind projected atrium FoW"
+	)
+	assert_true(
+		fow.is_visible_2d(0, Vector2(-2.0, -1.93)),
+		"projected Floor 0 FoW reveals atrium through open Floor 1 doorway over Floor 0 wall"
+	)
+	assert_false(
+		fow.is_visible_2d(0, Vector2(2.2, 1.9)), "projected Floor 0 FoW blocks Floor 0 wall umbra"
+	)
+
+	# 2. Balcony observer standing directly above an enclosed Floor 0 under-balcony room
+	# (closed Floor 0 wall at z = 1.8 directly along balcony edge): 3D LoS clears both the 1.0 m
+	# balustrade and the Floor 0 wall into the atrium, and projected FoW matches 3D LoS exactly.
+	var f0_walls: Array = view.plan.get_floor(0)["walls"]
+	(
+		f0_walls
+		. append(
+			{
+				"id": "f0_under_balcony_wall",
+				"a": Vector2(-7.0, 1.8),
+				"b": Vector2(3.0, 1.8),
+				"height": TavernFixture.FLOOR0_H,
+				"thickness": 0.30,
+				"exterior": false,
+				"style": "plaster",
+				"blocks_sight": true,
+			}
+		)
+	)
+	view.plan.invalidate_caches()
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "balcony_over_room",
+					"pos": TavernFixture.BALCONY_OBSERVER_POS,
+					"floor": 1,
+					"radius": 18.0,
+					"eye_h": TavernFixture.EYE_HEIGHT_M,
+				}
+			]
+		)
+	)
+	var balc_eye := (
+		TavernFixture.BALCONY_OBSERVER_POS + Vector3(0.0, TavernFixture.EYE_HEIGHT_M, 0.0)
+	)
+	var atrium_target := (
+		TavernFixture.TARGET_ATRIUM_FLOOR0 + Vector3(0.0, TavernFixture.TARGET_CHEST_M, 0.0)
+	)
+	assert_true(
+		bool(fow.test_los_3d(balc_eye, atrium_target)["visible"]),
+		"3D LoS clears Floor 0 under-balcony wall and 1.0 m balustrade into atrium"
+	)
+	assert_true(
+		fow.is_visible_2d(
+			0, Vector2(TavernFixture.TARGET_ATRIUM_FLOOR0.x, TavernFixture.TARGET_ATRIUM_FLOOR0.z)
+		),
+		"projected Floor 0 FoW reveals atrium matching 3D LoS despite Floor 0 wall under balcony"
+	)
+	# Point tucked immediately behind Floor 0's z = 1.8 wall (z = 1.7, y = 0.0) is in true 3D umbra.
+	assert_false(
+		bool(fow.test_los_3d(balc_eye, Vector3(-0.5, 0.0, 1.7))["visible"]),
+		"3D LoS blocked inside true 3D umbra of Floor 0 wall"
+	)
+	assert_false(
+		fow.is_visible_2d(0, Vector2(-0.5, 1.7)),
+		"projected Floor 0 FoW blocks true 3D umbra matching 3D LoS"
+	)
+
+	# Verify is_target_visible_3d aligns eye height to floor_y + eye_h even if pos.y is 0.0.
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "balcony_flat_y",
+					"pos": Vector3(-0.5, 0.0, 2.2),
+					"floor": 1,
+					"radius": 18.0,
+					"eye_h": TavernFixture.EYE_HEIGHT_M,
+				}
+			]
+		)
+	)
+	assert_true(
+		fow.is_target_visible_3d(
+			TavernFixture.TARGET_ATRIUM_FLOOR0 + Vector3(0.0, TavernFixture.TARGET_CHEST_M, 0.0)
+		),
+		"is_target_visible_3d resolves eye elevation from floor_y + eye_h consistently"
+	)
+
+
+func test_same_frame_reset_and_double_recompute_preserves_clear_and_pending_explored_fans() -> void:
+	if _skip_without_library():
+		return
+	var ctx := _make_tavern_scene()
+	var view: BuildingView = ctx["view"]
+	var fow: FowField = view.fow
+
+	# Back-to-back same-frame reset_explored() + recompute #1 + recompute #2 (no frame drawn yet).
+	fow.reset_explored()
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "hero",
+					"pos": Vector3(-4.0, 0.0, 0.0),
+					"floor": 0,
+					"radius": 18.0,
+					"eye_h": 1.5,
+				}
+			]
+		)
+	)
+	var exp_count_1 := fow._exp_polys[0].size()
+	# Redundant recompute with identical observers must not duplicate _exp_polys.
+	fow.recompute()
+	assert_eq(
+		fow._exp_polys[0].size(), exp_count_1, "unchanged recompute does not duplicate _exp_polys"
+	)
+	# Move observer to a second position STILL on the same frame before GPU render!
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "hero",
+					"pos": Vector3(1.5, 0.0, 0.0),
+					"floor": 0,
+					"radius": 18.0,
+					"eye_h": 1.5,
+				}
+			]
+		)
+	)
+	assert_true(
+		fow._exp_needs_clear[0],
+		"same-frame double recompute keeps _exp_needs_clear armed until GPU draws"
+	)
+	assert_eq(
+		fow._exp_vps[0].render_target_clear_mode,
+		SubViewport.CLEAR_MODE_ONCE,
+		"same-frame double recompute preserves CLEAR_MODE_ONCE"
+	)
+	assert_gte(
+		fow._exp_pending_fans[0].size(),
+		2,
+		"same-frame double recompute accumulates pending explored fans from both calls"
+	)
+
+	# After a rendered frame, frame_post_draw flushes pending fans and disarms CLEAR_MODE_ONCE.
+	await wait_process_frames(1)
+	RenderingServer.force_draw(false, 0.016)
+	assert_false(fow._exp_needs_clear[0], "post-draw clears _exp_needs_clear")
+	assert_true(fow._exp_pending_fans[0].is_empty(), "post-draw flushes pending explored fans")
+	assert_eq(
+		fow._exp_vps[0].render_target_clear_mode,
+		SubViewport.CLEAR_MODE_NEVER,
+		"post-draw switches explored viewport to CLEAR_MODE_NEVER"
+	)
+
+
+func test_light_pool_corner_rays_have_zero_leak_in_both_wedge_orders() -> void:
+	if _skip_without_library():
+		return
+	for mirror in 2:
+		var segs := PackedVector2Array()
+		if mirror == 0:
+			(
+				segs
+				. append_array(
+					PackedVector2Array(
+						[
+							Vector2(-6.0, 1.0),
+							Vector2(0.0, 1.0),
+							Vector2(1.0, 0.0),
+							Vector2(1.0, 6.0),
+						]
+					)
+				)
+			)
+		else:
+			(
+				segs
+				. append_array(
+					PackedVector2Array(
+						[
+							Vector2(0.0, 1.0),
+							Vector2(6.0, 1.0),
+							Vector2(1.0, -6.0),
+							Vector2(1.0, 0.0),
+						]
+					)
+				)
+			)
+		var lights := [
+			{
+				"xz": Vector2.ZERO,
+				"radius": 6.0,
+				"color": Color.WHITE,
+				"strength": 1.0,
+				"breathe": 0.0,
+				"firm": 0.0,
+				"phase": 0.0,
+				"clip_to_interior": false,
+			}
+		]
+		var rgba := VisibilityNative.raster_light_pools_rect(
+			Vector2i(33, 33),
+			Vector2(-4.125, -4.125),
+			0.25,
+			Rect2i(0, 0, 33, 33),
+			lights,
+			segs,
+			PackedByteArray(),
+			PackedByteArray(),
+			0.0,
+			0.1
+		)
+		assert_eq(
+			rgba[(24 * 33 + 16) * 4 + 3],
+			0,
+			"exact PI/2 corner ray behind wall has 0 light (mirror=%d)" % mirror
+		)
+		assert_eq(
+			rgba[(16 * 33 + 24) * 4 + 3],
+			0,
+			"exact 0-rad corner ray behind wall has 0 light (mirror=%d)" % mirror
+		)

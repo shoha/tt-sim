@@ -415,8 +415,11 @@ std::vector<VisWedge> compute_visibility_wedges(
 		if (lhs.theta != rhs.theta) {
 			return lhs.theta < rhs.theta;
 		}
-		// BEGIN before END so shared corners never drop the active set to empty.
-		return lhs.kind > rhs.kind;
+		if (lhs.kind != rhs.kind) {
+			// BEGIN before END so shared corners never drop the active set to empty.
+			return lhs.kind > rhs.kind;
+		}
+		return lhs.seg_idx < rhs.seg_idx;
 	});
 
 	std::vector<int32_t> pos_in_active(osegs.size(), -1);
@@ -459,8 +462,11 @@ std::vector<VisWedge> compute_visibility_wedges(
 			}
 			++ei;
 		}
-		if (ei >= ne || active_list.empty()) {
+		if (ei >= ne) {
 			break;
+		}
+		if (active_list.empty()) {
+			continue;
 		}
 		const double theta_next = events[ei].theta;
 		if (theta_next - theta_k <= ANGLE_EPS) {
@@ -558,6 +564,119 @@ double poly_signed_area(const std::vector<Vec2d> &poly) {
 		a += cross2(poly[i], poly[(i + 1) % n]);
 	}
 	return 0.5 * a;
+}
+
+// Clips a CCW polygon against the 32-gon approximation of disk(center, radius).
+std::vector<Vec2d> clip_poly_radius_32(
+		const std::vector<Vec2d> &poly, const Vec2d &center, double radius) {
+	if (poly.size() < 3) {
+		return {};
+	}
+	// Fast path: if every vertex lies inside the inscribed circle of the 32-gon, no clip needed.
+	const double inner_r = radius * 0.9951847266721968; // cos(PI / 32)
+	const double inner_r_sq = inner_r * inner_r;
+	bool all_inside = true;
+	for (const Vec2d &v : poly) {
+		if (dist_sq2(v, center) > inner_r_sq) {
+			all_inside = false;
+			break;
+		}
+	}
+	if (all_inside) {
+		return poly;
+	}
+	std::vector<Vec2d> cur = poly;
+	constexpr int32_t RING_SIDES = 32;
+	Vec2d prev{ center.x + radius, center.y };
+	for (int32_t i = 1; i <= RING_SIDES && cur.size() >= 3; ++i) {
+		const double th = (static_cast<double>(i % RING_SIDES) / RING_SIDES) * TWO_PI;
+		const Vec2d next{ center.x + std::cos(th) * radius, center.y + std::sin(th) * radius };
+		// Skip half-plane clip when all current vertices are already strictly inside this edge.
+		const Vec2d edge = sub2(next, prev);
+		bool needs_clip = false;
+		for (const Vec2d &v : cur) {
+			if (cross2(edge, sub2(v, prev)) < -1e-9) {
+				needs_clip = true;
+				break;
+			}
+		}
+		if (needs_clip) {
+			cur = clip_poly_halfplane(cur, prev, next);
+		}
+		prev = next;
+	}
+	if (cur.size() < 3 || std::abs(poly_signed_area(cur)) <= 1e-6) {
+		return {};
+	}
+	return cur;
+}
+
+struct ShadowQuad2d {
+	Vec2d v[4];
+	double min_x = 0.0;
+	double max_x = 0.0;
+	double min_y = 0.0;
+	double max_y = 0.0;
+};
+
+// Subtracts CCW convex quad `cut` from CCW convex polygon `poly`, appending disjoint CCW
+// convex remainder pieces into `out`.
+void subtract_convex_quad(const std::vector<Vec2d> &poly, const ShadowQuad2d &cut,
+		std::vector<std::vector<Vec2d>> &out) {
+	if (poly.size() < 3) {
+		return;
+	}
+	double p_min_x = poly[0].x, p_max_x = poly[0].x, p_min_y = poly[0].y, p_max_y = poly[0].y;
+	for (const Vec2d &v : poly) {
+		p_min_x = std::min(p_min_x, v.x);
+		p_max_x = std::max(p_max_x, v.x);
+		p_min_y = std::min(p_min_y, v.y);
+		p_max_y = std::max(p_max_y, v.y);
+	}
+	if (p_max_x <= cut.min_x + 1e-7 || cut.max_x <= p_min_x + 1e-7 ||
+			p_max_y <= cut.min_y + 1e-7 || cut.max_y <= p_min_y + 1e-7) {
+		out.push_back(poly);
+		return;
+	}
+
+	// Quick separating-axis check on cut's 4 edge normals before allocating overlap polygon.
+	for (size_t i = 0; i < 4; ++i) {
+		const Vec2d &ea = cut.v[i];
+		const Vec2d edge = sub2(cut.v[(i + 1) & 3], ea);
+		bool any_inside = false;
+		for (const Vec2d &p : poly) {
+			if (cross2(edge, sub2(p, ea)) > 1e-7) {
+				any_inside = true;
+				break;
+			}
+		}
+		if (!any_inside) {
+			out.push_back(poly);
+			return;
+		}
+	}
+
+	// Exact overlap check: clip poly inside all 4 edges of cut before splitting.
+	std::vector<Vec2d> overlap = poly;
+	for (size_t i = 0; i < 4 && overlap.size() >= 3; ++i) {
+		overlap = clip_poly_halfplane(overlap, cut.v[i], cut.v[(i + 1) & 3]);
+	}
+	if (overlap.size() < 3 || std::abs(poly_signed_area(overlap)) <= 1e-6) {
+		out.push_back(poly);
+		return;
+	}
+
+	// Partition poly \ cut into disjoint convex pieces along each edge of cut.
+	std::vector<Vec2d> rem = poly;
+	for (size_t i = 0; i < 4 && rem.size() >= 3; ++i) {
+		const Vec2d &ea = cut.v[i];
+		const Vec2d &eb = cut.v[(i + 1) & 3];
+		std::vector<Vec2d> outside = clip_poly_halfplane(rem, eb, ea);
+		if (outside.size() >= 3 && std::abs(poly_signed_area(outside)) > 1e-6) {
+			out.push_back(std::move(outside));
+		}
+		rem = clip_poly_halfplane(rem, ea, eb);
+	}
 }
 
 inline double smoothstep_d(double edge0, double edge1, double x) {
@@ -870,13 +989,43 @@ std::vector<std::vector<Vec2d>> project_opening_visibility_2d(const Vec3d &eye, 
 	const Vec2d e2{ eye.x, eye.z };
 	const double scale = (eye.y - target_y) / (eye.y - slab_y);
 
-	// Compute lower floor's exact 2D visibility polygon from the observer's XZ so downstairs
-	// walls/closed doors still clip the projected atrium sight cleanly.
-	const std::vector<Vec2d> lower_vis =
-			compute_visibility_polygon_2d(e2, max_radius, lower_segments);
-	if (lower_vis.size() < 3) {
-		return out;
+	// Precompute exact 3D umbra quads cast by lower-floor walls (height [target_y, slab_y]) onto
+	// plane y = target_y from 3D `eye`. A lower-floor wall segment (a, b) oriented CCW around e2
+	// shadows the exact convex quad (a, proj(a), proj(b), b) on y = target_y: walls located under
+	// a solid upper balcony between e2 and an opening cast their entire shadow on the near side
+	// of the projected opening (zero false occlusion), while walls inside or past the opening
+	// block sight identically to exact 3D raycasting (`test_los_3d`).
+	std::vector<ShadowQuad2d> wall_shadows;
+	wall_shadows.reserve(lower_segments.size());
+	for (const Seg2d &s : lower_segments) {
+		if (!is_finite2(s.a) || !is_finite2(s.b)) {
+			continue;
+		}
+		Vec2d a = s.a;
+		Vec2d b = s.b;
+		double cr = cross2(sub2(a, e2), sub2(b, e2));
+		if (std::abs(cr) <= 1e-11) {
+			continue;
+		}
+		if (cr < 0.0) {
+			std::swap(a, b);
+		}
+		const Vec2d pa{ eye.x + (a.x - eye.x) * scale, eye.z + (a.y - eye.z) * scale };
+		const Vec2d pb{ eye.x + (b.x - eye.x) * scale, eye.z + (b.y - eye.z) * scale };
+		ShadowQuad2d sq;
+		sq.v[0] = a;
+		sq.v[1] = pa;
+		sq.v[2] = pb;
+		sq.v[3] = b;
+		sq.min_x = std::min(std::min(a.x, b.x), std::min(pa.x, pb.x));
+		sq.max_x = std::max(std::max(a.x, b.x), std::max(pa.x, pb.x));
+		sq.min_y = std::min(std::min(a.y, b.y), std::min(pa.y, pb.y));
+		sq.max_y = std::max(std::max(a.y, b.y), std::max(pa.y, pb.y));
+		wall_shadows.push_back(sq);
 	}
+
+	std::vector<const ShadowQuad2d *> op_shadows;
+	op_shadows.reserve(wall_shadows.size());
 
 	for (const std::vector<Vec2d> &op : openings) {
 		if (op.size() < 3) {
@@ -886,8 +1035,34 @@ std::vector<std::vector<Vec2d>> project_opening_visibility_2d(const Vec3d &eye, 
 		//    prevents seeing into the atrium opening at all).
 		const std::vector<std::vector<Vec2d>> vis_op_pieces =
 				intersect_poly_with_star_2d(op, e2, upper_vis_poly);
+		if (vis_op_pieces.empty()) {
+			continue;
+		}
+		// Pre-filter wall shadows against the projected AABB of this opening.
+		double op_min_x = std::numeric_limits<double>::infinity();
+		double op_max_x = -std::numeric_limits<double>::infinity();
+		double op_min_y = std::numeric_limits<double>::infinity();
+		double op_max_y = -std::numeric_limits<double>::infinity();
+		for (const Vec2d &v : op) {
+			const double px = eye.x + (v.x - eye.x) * scale;
+			const double py = eye.z + (v.y - eye.z) * scale;
+			op_min_x = std::min(op_min_x, px);
+			op_max_x = std::max(op_max_x, px);
+			op_min_y = std::min(op_min_y, py);
+			op_max_y = std::max(op_max_y, py);
+		}
+		op_shadows.clear();
+		for (const ShadowQuad2d &sq : wall_shadows) {
+			if (sq.max_x <= op_min_x + 1e-7 || op_max_x <= sq.min_x + 1e-7 ||
+					sq.max_y <= op_min_y + 1e-7 || op_max_y <= sq.min_y + 1e-7) {
+				continue;
+			}
+			op_shadows.push_back(&sq);
+		}
+
 		for (const std::vector<Vec2d> &piece : vis_op_pieces) {
-			// 2. Project each visible opening piece from eye down onto target_y.
+			// 2. Project each visible opening piece from eye down onto target_y and clip to
+			//    vision max_radius.
 			std::vector<Vec2d> projected;
 			projected.reserve(piece.size());
 			for (const Vec2d &v : piece) {
@@ -896,10 +1071,28 @@ std::vector<std::vector<Vec2d>> project_opening_visibility_2d(const Vec3d &eye, 
 					eye.z + (v.y - eye.z) * scale,
 				});
 			}
-			// 3. Clip projected piece against lower-floor walls' visibility polygon.
-			std::vector<std::vector<Vec2d>> clipped =
-					intersect_poly_with_star_2d(projected, e2, lower_vis);
-			for (auto &cp : clipped) {
+			if (poly_signed_area(projected) < 0.0) {
+				std::reverse(projected.begin(), projected.end());
+			}
+			std::vector<Vec2d> bounded = clip_poly_radius_32(projected, e2, max_radius);
+			if (bounded.size() < 3) {
+				continue;
+			}
+			// 3. Subtract exact 3D lower-floor wall umbra quads from the projected piece.
+			std::vector<std::vector<Vec2d>> cur;
+			cur.push_back(std::move(bounded));
+			for (const ShadowQuad2d *sq : op_shadows) {
+				if (cur.empty()) {
+					break;
+				}
+				std::vector<std::vector<Vec2d>> next;
+				next.reserve(cur.size());
+				for (const std::vector<Vec2d> &p : cur) {
+					subtract_convex_quad(p, *sq, next);
+				}
+				cur = std::move(next);
+			}
+			for (auto &cp : cur) {
 				out.push_back(std::move(cp));
 			}
 		}
@@ -1080,6 +1273,9 @@ void raster_light_pools_rect(int32_t grid_w, int32_t grid_h, double origin_x, do
 				}
 
 				// Exact visibility boundary check via O(1) bucketed wedge lookup.
+				// Evaluate ALL wedges within +/-ANGLE_EPS (including the 0/2pi seam) and take the
+				// minimum distance so corner rays never pick a far background wedge over a near
+				// wall, and fail closed (0.0) if no wedge matches.
 				double edge_d = pl.reach;
 				if (d > 1e-6) {
 					int32_t b = static_cast<int32_t>(th * inv_two_pi_buckets);
@@ -1089,17 +1285,31 @@ void raster_light_pools_rect(int32_t grid_w, int32_t grid_h, double origin_x, do
 						b = BUCKETS - 1;
 					}
 					const Vec2d dir{ dx / d, dz / d };
+					double min_edge = std::numeric_limits<double>::infinity();
+					auto test_wedge = [&](const VisWedge &w) {
+						const double denom = cross2(dir, w.ab);
+						if (denom > 1e-14) {
+							const double t = w.cross_ab / denom;
+							if (t > 0.0 && t < min_edge) {
+								min_edge = t;
+							}
+						}
+					};
 					const int32_t wi_end = pl.bucket_end[b];
 					for (int32_t wi = pl.bucket_start[b]; wi < wi_end; ++wi) {
 						const VisWedge &w = pl.wedges[static_cast<size_t>(wi)];
 						if (th >= w.theta_a - ANGLE_EPS && th <= w.theta_b + ANGLE_EPS) {
-							const double denom = cross2(dir, w.ab);
-							if (denom > 1e-14) {
-								edge_d = w.cross_ab / denom;
-							}
-							break;
+							test_wedge(w);
 						}
 					}
+					if (th <= ANGLE_EPS && !pl.wedges.empty() &&
+							pl.wedges.back().theta_b >= TWO_PI - ANGLE_EPS) {
+						test_wedge(pl.wedges.back());
+					} else if (th >= TWO_PI - ANGLE_EPS && !pl.wedges.empty() &&
+							pl.wedges.front().theta_a <= ANGLE_EPS) {
+						test_wedge(pl.wedges.front());
+					}
+					edge_d = std::isfinite(min_edge) ? min_edge : 0.0;
 				}
 				// Strictly zero light past the exact occluder edge: zero grazing corner leaks.
 				if (d >= edge_d) {

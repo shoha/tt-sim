@@ -142,8 +142,9 @@ void fragment() {
 		}
 	}
 	if (apply_fow > 0.5) {
-		// Sample FoW slightly in front of the wall face so visible interior faces stay crisp.
-		vec2 sample_xz = wp.xz + normalize(n.xz + vec2(1e-5)) * 0.22;
+		// Sample FoW slightly in front of vertical wall faces while keeping horizontal caps centered.
+		vec2 n_xz = length(n.xz) > 0.2 ? normalize(n.xz) * 0.22 : vec2(0.0);
+		vec2 sample_xz = wp.xz + n_xz;
 		c = fow_apply_glaze(c, sample_xz, floor_idx);
 	}
 	ALBEDO = c;

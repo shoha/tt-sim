@@ -390,6 +390,112 @@ static void test_visibility_core() {
 	check(!in_any({ 0.0, 4.5 }), "projected under-slab area stays hidden");
 	check(!in_any({ 3.2, 0.0 }), "projected area behind Floor 0 wall stays hidden");
 
+	// 3b. MUST-FIX #1 regression: Floor 1 observer standing above an enclosed Floor 0 room
+	//     (Floor 0 wall sits directly between e2 and slab_openings[] underneath the solid Floor 1
+	//     slab). Must see into the atrium through slab_openings[], matching test_los_3d!
+	std::vector<ttvis::Seg2d> f0_enclosed_segs;
+	add_vis_box(f0_enclosed_segs, -8, -6, 8, 6);
+	// Floor 0 wall at z = 2.0 (directly under Floor 1 south balcony lip between eye at z=2.3
+	// and atrium opening at z in [-3, 2]) + full Floor 0 room enclosure around (0, 3.5).
+	f0_enclosed_segs.push_back({ { -8.0, 2.0 }, { 8.0, 2.0 } });
+	// Also test observer over enclosed Floor 0 storeroom (e.g. eye at (4.5, 4.7, 0.0) looking
+	// west over closed Floor 0 wall at x = 3.0 into atrium [-3.8, 2.6] x [-3.8, 1.8]):
+	// ray passes OVER y=3.2 at x=3.0 and enters opening to see atrium floor at (-1.5, 0.0)!
+	const ttvis::Vec3d eye_over_room{ 4.5, 4.7, 0.0 };
+	std::vector<ttvis::Seg2d> f1_open_segs, f0_store_segs;
+	add_vis_box(f1_open_segs, -7, -5, 7, 5);
+	add_vis_box(f0_store_segs, -7, -5, 7, 5);
+	f0_store_segs.push_back({ { 3.0, -5.0 }, { 3.0, 5.0 } }); // closed Floor 0 storeroom wall
+	std::vector<std::vector<ttvis::Vec2d>> tav_openings;
+	tav_openings.push_back({ { -3.8, -3.8 }, { 2.6, -3.8 }, { 2.6, 1.8 }, { -3.8, 1.8 } });
+	const auto f1_vis_over =
+			ttvis::compute_visibility_polygon_2d({ eye_over_room.x, eye_over_room.z }, 18.0, f1_open_segs);
+	const auto proj_over = ttvis::project_opening_visibility_2d(
+			eye_over_room, 3.2, 0.0, 18.0, f1_vis_over, tav_openings, f0_store_segs);
+	check(!proj_over.empty(), "Floor 0 wall under Floor 1 balcony must not blind atrium FoW");
+	auto in_over = [&](const ttvis::Vec2d &pt) {
+		for (const auto &p : proj_over) {
+			if (ttvis::point_in_polygon_2d(pt, p, false, 1e-5)) {
+				return true;
+			}
+		}
+		return false;
+	};
+	// Verify parity with 3D LoS: (-1.5, 0.0) clears x=3.0 wall at y=3.525 > 3.2 -> VISIBLE;
+	// (1.0, 0.0) hits x=3.0 wall at y=2.686 < 3.2 -> BLOCKED!
+	std::vector<ttvis::WallQuad3d> store_walls3d;
+	store_walls3d.push_back({ 3.0, -5.0, 3.0, 5.0, 0.0, 3.2, 20 });
+	ttvis::FloorSlab3d tav_slab1;
+	tav_slab1.y_slab = 3.2;
+	tav_slab1.thickness = 0.22;
+	tav_slab1.id = 1;
+	tav_slab1.outline = { { -7, -5 }, { 7, -5 }, { 7, 5 }, { -7, 5 } };
+	tav_slab1.openings = tav_openings;
+	check(ttvis::test_los_3d(eye_over_room, { -1.5, 0.0, 0.0 }, store_walls3d, { tav_slab1 }).visible,
+			"3D LoS clears Floor 0 wall under balcony into atrium");
+	check(in_over({ -1.5, 0.0 }), "projected FoW reveals atrium floor past Floor 0 wall shadow");
+	check(!ttvis::test_los_3d(eye_over_room, { 1.0, 0.0, 0.0 }, store_walls3d, { tav_slab1 }).visible,
+			"3D LoS blocked in true 3D umbra of Floor 0 wall");
+	check(!in_over({ 1.0, 0.0 }), "projected FoW blocks true 3D umbra of Floor 0 wall");
+
+	// Also verify balcony observer at (0, 4.7, 2.3) directly over closed z=2.0 Floor 0 wall sees
+	// open atrium at (0, -1.5) (ray crosses z=2.0 at y=4.33 > 3.2).
+	const auto proj_enc = ttvis::project_opening_visibility_2d(
+			eye3, 3.2, 0.0, 20.0, f1_vis, slab1.openings, f0_enclosed_segs);
+	check(!proj_enc.empty(), "Floor 0 wall directly along balcony lip does not blind atrium");
+	bool sees_far_atrium = false;
+	for (const auto &p : proj_enc) {
+		if (ttvis::point_in_polygon_2d({ 0.0, -1.5 }, p, false, 1e-5)) {
+			sees_far_atrium = true;
+			break;
+		}
+	}
+	check(sees_far_atrium, "balcony observer over enclosed Floor 0 room sees atrium below");
+
+	// 3c. MUST-FIX #3 regression: exact corner-ray wedge boundary (PI/2, 3*PI/2, 0, PI) in
+	//     raster_light_pools_rect for both mirrored orientations (near-first & far-first wedges).
+	for (int mirror = 0; mirror < 2; ++mirror) {
+		std::vector<ttvis::Seg2d> corner_segs;
+		if (mirror == 0) {
+			// Wall extending to -X ending at x = 0.0 (corner exactly on th = PI/2 ray from origin).
+			corner_segs.push_back({ { -6.0, 1.0 }, { 0.0, 1.0 } });
+			// Wall extending to +Y ending at z = 0.0 (corner exactly on th = 0 ray from origin).
+			corner_segs.push_back({ { 1.0, 0.0 }, { 1.0, 6.0 } });
+		} else {
+			// Mirrored wall extending to +X ending at x = 0.0 (reverses wedge order at th = PI/2).
+			corner_segs.push_back({ { 0.0, 1.0 }, { 6.0, 1.0 } });
+			// Mirrored wall extending to -Y ending at z = 0.0 (reverses wedge order at th = 0).
+			corner_segs.push_back({ { 1.0, -6.0 }, { 1.0, 0.0 } });
+		}
+		std::vector<ttvis::LightSource2d> clights(1);
+		// Place light on exact texel center (0.125, 0.125) shifted to (0.0, 0.0) with origin -4.125
+		// so texel (16, j) has px == 0.0 exactly (th == PI/2!) and texel (i, 16) has pz == 0.0 (th == 0!).
+		clights[0].x = 0.0;
+		clights[0].z = 0.0;
+		clights[0].radius = 6.0;
+		clights[0].strength = 1.0f;
+		std::vector<uint8_t> crgba;
+		ttvis::raster_light_pools_rect(33, 33, -4.125, -4.125, 0.25, 0, 0, 33, 33, clights,
+				corner_segs, {}, crgba, 0.0, 0.1);
+		// Texel (16, 24) -> (0.0, 2.0): exact th = PI/2 ray past corner (0.0, 1.0)!
+		// Texel (24, 16) -> (2.0, 0.0): exact th = 0 ray past corner (1.0, 0.0)!
+		check(crgba[static_cast<size_t>((24 * 33 + 16) * 4 + 3)] == 0,
+				"exact PI/2 corner ray behind wall stays strictly 0 in both wedge orders");
+		check(crgba[static_cast<size_t>((16 * 33 + 24) * 4 + 3)] == 0,
+				"exact 0-rad corner ray behind wall stays strictly 0 in both wedge orders");
+		// Also verify EVERY texel where test_los_2d is false has strictly 0 alpha.
+		for (int32_t j = 0; j < 33; ++j) {
+			const double pz = -4.125 + (j + 0.5) * 0.25;
+			for (int32_t i = 0; i < 33; ++i) {
+				const double px = -4.125 + (i + 0.5) * 0.25;
+				if (!ttvis::test_los_2d({ 0.0, 0.0 }, { px, pz }, corner_segs)) {
+					check(crgba[static_cast<size_t>((j * 33 + i) * 4 + 3)] == 0,
+							"zero light leak behind corner wall");
+				}
+			}
+		}
+	}
+
 	// 4. Bounds, interior_mask gating, NaN/Inf, overflow & strength-clamping safety guards.
 	const double nan_v = std::numeric_limits<double>::quiet_NaN();
 	const double inf_v = std::numeric_limits<double>::infinity();

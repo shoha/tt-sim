@@ -54,19 +54,6 @@ func setup(
 		maxi(1, ceili(maxf(bounds.size.y, texel_m) / texel_m))
 	)
 	open_sky_mode = open_sky
-	floor_count = maxi(1, plan.floor_count())
-	_floor_rgba.clear()
-	_floor_masks.clear()
-	_floor_lights.clear()
-	for fi in floor_count:
-		var rgba := PackedByteArray()
-		rgba.resize(grid_size.x * grid_size.y * 4)
-		rgba.fill(0)
-		_floor_rgba.append(rgba)
-		_floor_masks.append(plan.interior_mask_bytes(fi, grid_size, bounds.position, texel_m))
-		_floor_lights.append(_normalize_lights(fi))
-	_pool_array = null
-	_mask_array = null
 	rebuild_all()
 
 
@@ -76,14 +63,29 @@ func set_sun(direction: Vector3, color := Color(0.84, 0.91, 1.0)) -> void:
 	daylight_color = color
 	if _plan == null:
 		return
-	for fi in floor_count:
-		_floor_lights[fi] = _normalize_lights(fi)
 	rebuild_all()
 
 
-## Rebuilds every floor's light pool layer and uploads both Texture2DArrays.
+## Rebuilds every floor's interior mask, light list, and light-pool layer from `_plan`, then
+## uploads both Texture2DArrays (updating in place when dimensions and layer count match so
+## bound materials stay live).
 func rebuild_all() -> Dictionary:
 	var t0 := Time.get_ticks_usec()
+	if _plan == null:
+		return {"ms": 0.0, "floors_updated": 0, "texels": 0, "native": false}
+	floor_count = maxi(1, _plan.floor_count())
+	var expected_bytes := grid_size.x * grid_size.y * 4
+	_floor_rgba.resize(floor_count)
+	_floor_masks.resize(floor_count)
+	_floor_lights.resize(floor_count)
+	for fi in floor_count:
+		if _floor_rgba[fi].size() != expected_bytes:
+			var rgba := PackedByteArray()
+			rgba.resize(expected_bytes)
+			rgba.fill(0)
+			_floor_rgba[fi] = rgba
+		_floor_masks[fi] = _plan.interior_mask_bytes(fi, grid_size, bounds.position, texel_m)
+		_floor_lights[fi] = _normalize_lights(fi)
 	var full := Rect2i(Vector2i.ZERO, grid_size)
 	var texels := 0
 	for fi in floor_count:
@@ -234,9 +236,16 @@ func _normalize_lights(floor_idx: int) -> Array:
 func _raster_floor(floor_idx: int, dirty_px: Rect2i) -> int:
 	if dirty_px.size.x <= 0 or dirty_px.size.y <= 0:
 		return 0
+	var expected_bytes := grid_size.x * grid_size.y * 4
+	if _floor_rgba[floor_idx].size() != expected_bytes:
+		var rgba := PackedByteArray()
+		rgba.resize(expected_bytes)
+		rgba.fill(0)
+		_floor_rgba[floor_idx] = rgba
 	var segs := _plan.occluder_segments_2d(floor_idx, true)
+	var used_native := false
 	if VisibilityNative.is_available():
-		_floor_rgba[floor_idx] = VisibilityNative.raster_light_pools_rect(
+		var bytes := VisibilityNative.raster_light_pools_rect(
 			grid_size,
 			bounds.position,
 			texel_m,
@@ -248,7 +257,10 @@ func _raster_floor(floor_idx: int, dirty_px: Rect2i) -> int:
 			WALL_SOFT_M,
 			NEAR_M
 		)
-	else:
+		if bytes.size() == expected_bytes:
+			_floor_rgba[floor_idx] = bytes
+			used_native = true
+	if not used_native:
 		_raster_floor_gdscript(floor_idx, dirty_px, segs)
 	return dirty_px.size.x * dirty_px.size.y
 
@@ -326,10 +338,30 @@ func _upload_arrays() -> void:
 				grid_size.x, grid_size.y, false, Image.FORMAT_L8, _floor_masks[fi]
 			)
 		)
-	_pool_array = Texture2DArray.new()
-	_pool_array.create_from_images(pool_imgs)
-	_mask_array = Texture2DArray.new()
-	_mask_array.create_from_images(mask_imgs)
+	var same_pool := (
+		_pool_array != null
+		and _pool_array.get_width() == grid_size.x
+		and _pool_array.get_height() == grid_size.y
+		and _pool_array.get_layers() == floor_count
+	)
+	if same_pool:
+		for fi in floor_count:
+			_pool_array.update_layer(pool_imgs[fi], fi)
+	else:
+		_pool_array = Texture2DArray.new()
+		_pool_array.create_from_images(pool_imgs)
+	var same_mask := (
+		_mask_array != null
+		and _mask_array.get_width() == grid_size.x
+		and _mask_array.get_height() == grid_size.y
+		and _mask_array.get_layers() == floor_count
+	)
+	if same_mask:
+		for fi in floor_count:
+			_mask_array.update_layer(mask_imgs[fi], fi)
+	else:
+		_mask_array = Texture2DArray.new()
+		_mask_array.create_from_images(mask_imgs)
 
 
 func _upload_pool_layer(floor_idx: int) -> void:

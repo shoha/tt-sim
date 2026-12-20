@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <vector>
 
 namespace godot {
@@ -177,7 +178,11 @@ Dictionary TTVisibilityNative::test_los_3d(const Vector3 &eye, const Vector3 &ta
 			w.bz = bz;
 			w.y_min = y_min;
 			w.y_max = y_max;
-			w.id = static_cast<int32_t>(id_f);
+			const double id_clamped = std::max(
+					static_cast<double>(std::numeric_limits<int32_t>::min()),
+					std::min(static_cast<double>(std::numeric_limits<int32_t>::max()),
+							static_cast<double>(id_f)));
+			w.id = static_cast<int32_t>(id_clamped);
 			walls.push_back(w);
 		}
 	}

@@ -109,6 +109,7 @@ func set_ground(field: GroundHeightField) -> void:
 	_ground = field
 	_ground_texture = null
 	_deck_texture = null
+	_clear_deck_stack()
 	_sync_ground()
 
 
@@ -123,15 +124,24 @@ func set_deck_stack(layers: Array[Image]) -> void:
 		if img != null and not img.is_empty():
 			valid.append(img)
 	if valid.is_empty():
-		_deck_stack = null
-		_deck_stack_count = 0
-		_material.set_shader_parameter("ground_deck_stack_count", 0)
+		_clear_deck_stack()
 		return
-	_deck_stack = Texture2DArray.new()
-	_deck_stack.create_from_images(valid)
+	var stack := Texture2DArray.new()
+	if stack.create_from_images(valid) != OK:
+		_clear_deck_stack()
+		return
+	_deck_stack = stack
 	_deck_stack_count = valid.size()
 	_material.set_shader_parameter("ground_deck_stack", _deck_stack)
 	_material.set_shader_parameter("ground_deck_stack_count", _deck_stack_count)
+
+
+func _clear_deck_stack() -> void:
+	_deck_stack = null
+	_deck_stack_count = 0
+	if _material:
+		_material.set_shader_parameter("ground_deck_stack", null)
+		_material.set_shader_parameter("ground_deck_stack_count", 0)
 
 
 ## Returns how many multi-deck layers are currently active on this overlay.
@@ -162,6 +172,7 @@ func _sync_ground() -> void:
 		_ground = null
 		_ground_texture = null
 		_deck_texture = null
+		_clear_deck_stack()
 		_material.set_shader_parameter("ground_heights_enabled", false)
 		_material.set_shader_parameter("ground_decks_enabled", false)
 		return

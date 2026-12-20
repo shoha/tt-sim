@@ -250,3 +250,132 @@ func test_building_shaders_load_stay_within_metal_varying_budget_and_guard_texel
 			wall_code.contains("textureSize(room_sides, 0)"),
 			"%s guards room_sides texelFetch with textureSize" % wall_path
 		)
+
+
+func test_grid_overlay_clears_deck_stack_across_ground_switches_and_rejects_bad_layers() -> void:
+	var ctx := _make_view(true)
+	var view: BuildingView = ctx["view"]
+	var grid: GridOverlay = ctx["grid"]
+	var mat := grid.material_override as ShaderMaterial
+	assert_not_null(mat)
+
+	view.set_view_floor(1)
+	assert_eq(grid.deck_stack_count(), 2, "2 deck layers bound on Floor 1")
+	assert_not_null(mat.get_shader_parameter("ground_deck_stack"), "deck stack texture bound")
+	assert_eq(int(mat.get_shader_parameter("ground_deck_stack_count")), 2)
+
+	# Empty deck stack clears BOTH count and texture uniform.
+	grid.set_deck_stack([] as Array[Image])
+	assert_eq(grid.deck_stack_count(), 0, "empty stack clears count")
+	assert_null(mat.get_shader_parameter("ground_deck_stack"), "empty stack unbinds texture")
+	assert_eq(int(mat.get_shader_parameter("ground_deck_stack_count")), 0)
+
+	# Mismatched layer dimensions cause create_from_images() to fail -> clears cleanly.
+	view.set_view_floor(1)
+	assert_eq(grid.deck_stack_count(), 2)
+	var img_a := Image.create(4, 4, false, Image.FORMAT_RF)
+	var img_b := Image.create(8, 8, false, Image.FORMAT_RF)
+	grid.set_deck_stack([img_a, img_b])
+	assert_engine_error(1, "Godot reports mismatched Texture2DArray layer dimensions")
+	assert_eq(grid.deck_stack_count(), 0, "failed create_from_images clears count")
+	assert_null(mat.get_shader_parameter("ground_deck_stack"), "failed create unbinds texture")
+	assert_eq(int(mat.get_shader_parameter("ground_deck_stack_count")), 0)
+
+	# Switching to a different map ground via set_ground() clears any stale deck stack.
+	view.set_view_floor(1)
+	assert_eq(grid.deck_stack_count(), 2)
+	var other_src := Node3D.new()
+	ctx["root"].add_child(other_src)
+	var flat := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var other_field := GroundHeightField.from_samples(
+		other_src, flat, 2, 2, Vector2.ZERO, Vector2.ONE
+	)
+	grid.set_ground(other_field)
+	assert_eq(grid.deck_stack_count(), 0, "set_ground clears stale deck stack")
+	assert_null(mat.get_shader_parameter("ground_deck_stack"), "set_ground unbinds stale stack")
+	assert_eq(int(mat.get_shader_parameter("ground_deck_stack_count")), 0)
+
+	# Freeing the ground field's source clears deck stack in _sync_ground().
+	grid.set_deck_stack([img_a])
+	assert_eq(grid.deck_stack_count(), 1)
+	other_src.free()
+	grid._sync_ground()
+	assert_eq(grid.deck_stack_count(), 0, "freed ground clears stale deck stack")
+	assert_null(mat.get_shader_parameter("ground_deck_stack"), "freed ground unbinds deck stack")
+
+
+func test_floor_light_pools_rebuild_all_and_set_sun_refresh_in_place_without_rebinding() -> void:
+	var ctx := _make_view(false)
+	var view: BuildingView = ctx["view"]
+	var lp: FloorLightPools = view.light_pools
+	var pool_tex_before := lp.get_pool_texture_array()
+	var mask_tex_before := lp.get_mask_texture_array()
+	assert_not_null(pool_tex_before)
+	assert_not_null(mask_tex_before)
+
+	# Probe inside northwest corner of Floor 0 storeroom (far from east/south windows).
+	var north_store_pt := Vector2(3.6, -4.1)
+	var before_a := lp.sample(0, north_store_pt).a
+	var before_lights := lp.lights_on_floor(0).size()
+
+	# Add a new exterior window portal on Floor 0 north storeroom wall and call rebuild_all()
+	# WITHOUT calling view.sync_shader_bindings().
+	(
+		view
+		. plan
+		. portals
+		. append(
+			{
+				"id": "win_f0_north_store",
+				"kind": BuildingPlan.PORTAL_WINDOW,
+				"floor": 0,
+				"to_floor": 0,
+				"a": Vector2(3.2, -5.0),
+				"b": Vector2(4.6, -5.0),
+				"sill_y": 1.0,
+				"head_y": 2.35,
+				"open": true,
+				"exterior": true,
+				"inward": Vector2(0.0, 1.0),
+				"label": "win_f0_north_store",
+			}
+		)
+	)
+	view.plan.invalidate_caches()
+	lp.rebuild_all()
+
+	assert_eq(
+		lp.get_pool_texture_array(),
+		pool_tex_before,
+		"rebuild_all updates pool Texture2DArray in place so bound materials stay live"
+	)
+	assert_eq(
+		lp.get_mask_texture_array(),
+		mask_tex_before,
+		"rebuild_all updates mask Texture2DArray in place so bound materials stay live"
+	)
+	assert_eq(
+		lp.lights_on_floor(0).size(),
+		before_lights + 1,
+		"rebuild_all refreshes floor light list with newly added exterior window shaft"
+	)
+	assert_gt(
+		lp.sample(0, north_store_pt).a,
+		before_a + 0.20,
+		"rebuild_all refreshes new window daylight shaft without re-calling setup()"
+	)
+
+	# Changing sun direction via set_sun() updates shafts in place on the SAME Texture2DArray.
+	var east_shaft_before := lp.sample(0, Vector2(5.9, -1.9))
+	lp.set_sun(Vector3(-0.75, 0.50, -0.45).normalized(), Color(0.75, 0.85, 1.0))
+	assert_eq(
+		lp.get_pool_texture_array(),
+		pool_tex_before,
+		"set_sun updates bound pool Texture2DArray in place"
+	)
+	var east_shaft_after := lp.sample(0, Vector2(5.9, -1.9))
+	assert_ne(
+		east_shaft_after,
+		east_shaft_before,
+		"set_sun changes window daylight shaft intensity/color on live pool array"
+	)
