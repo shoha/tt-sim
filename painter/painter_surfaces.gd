@@ -299,6 +299,36 @@ func ground_material() -> ShaderMaterial:
 	return _ground
 
 
+## Linear rock/floor tone uniforms for CaveOverhangCollar matching Painted terrain cliffs.
+static func cave_collar_tones(sheet_id: String, mood: String, elevation: float) -> Dictionary:
+	var sheet := PainterSheet.load_sheet(sheet_id)
+	if not sheet.has(mood):
+		return {}
+	var cliff_base := PainterGroundPaths.cliff_tone(sheet, mood, elevation, "")
+	var cliff_pull := PainterSheet.number(sheet, mood, "cliff-pull", elevation)
+	var cliff_lift := PainterSheet.number(sheet, mood, "cliff-shade-lift", elevation)
+	var rock_ramp := PainterTones.ramp(
+		sheet,
+		mood,
+		GroundRoles.TONE_ROLE["rock"],
+		elevation,
+		"ground-",
+		cliff_base,
+		cliff_pull,
+		cliff_lift
+	)
+	var floor_ramp := PainterTones.ramp(
+		sheet, mood, GroundRoles.TONE_ROLE["floor"], elevation, "ground-"
+	)
+	return {
+		&"rock_shd": PainterTones.linear(rock_ramp[0]),
+		&"rock_lit": PainterTones.linear(rock_ramp[2]),
+		&"floor_shd": PainterTones.linear(floor_ramp[0]),
+		&"floor_lit": PainterTones.linear(floor_ramp[2]),
+		&"key_lit": PainterScene.key_lit_in(sheet, mood, elevation),
+	}
+
+
 ## The lean clipmap ground material for flat settled chunks (null before the first paint()).
 func ground_fast_material() -> ShaderMaterial:
 	return _ground_fast

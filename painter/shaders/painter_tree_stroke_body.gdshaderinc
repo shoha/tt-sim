@@ -20,6 +20,9 @@
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
+#ifndef TREE_GLASS
+#include "res://painter/shaders/painter_air.gdshaderinc"
+#endif
 #ifdef TREE_BURN
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 varying flat float v_heat;
@@ -1312,6 +1315,8 @@ void fragment() {
 #ifdef TREE_GLASS
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
+#else
+	ALBEDO = painter_air_apply(ALBEDO, v_wp_light, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 #endif
 }
 

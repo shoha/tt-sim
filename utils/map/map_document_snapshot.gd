@@ -53,7 +53,9 @@ static func capture(doc: MapDocument) -> MapDocumentSnapshot:
 	snap.entries[MapDocumentIO.MANIFEST_ENTRY] = manifest.to_utf8_buffer()
 	if not doc.biome_ids.is_empty():
 		var biomes := {"biomes": Array(doc.biome_ids)}
-		snap.entries[MapDocumentIO.BIOMES_JSON_ENTRY] = JSON.stringify(biomes, "\t").to_utf8_buffer()
+		snap.entries[MapDocumentIO.BIOMES_JSON_ENTRY] = (
+			JSON.stringify(biomes, "\t").to_utf8_buffer()
+		)
 	MapWaterIO.serialize_bodies(doc, snap.entries)
 	MapCrossingIO.serialize(doc, snap.entries)
 	MapWallIO.serialize(doc, snap.entries)
@@ -93,6 +95,7 @@ static func copy_document(doc: MapDocument) -> MapDocument:
 	copy.water_flow_size = doc.water_flow_size
 	copy.water_flow_stamp = doc.water_flow_stamp
 	copy.fire_mask = doc.fire_mask.duplicate()
+	copy.hole_mask = doc.hole_mask.duplicate()
 	copy.terra = doc.terra.duplicate() if doc.terra != null else null
 	copy.terra_kept = doc.terra_kept.duplicate()
 	return copy

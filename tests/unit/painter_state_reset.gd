@@ -120,6 +120,7 @@ static func classic() -> void:
 	StructureGeometry.manner_records = false
 	PainterSheet.clear_cache()
 	PainterFields.reset()
+	PainterAir.clear_globals()
 	SunShadowQuality.reset()
 
 

@@ -47,6 +47,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 #include "res://painter/shaders/painter_structure_common.gdshaderinc"
 #include "res://painter/shaders/painter_snow.gdshaderinc"
 #include "res://painter/shaders/painter_building_burn.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 
 uniform int pattern = 0;
 uniform int pick = 0;
@@ -1331,6 +1332,7 @@ void light() {
 		// (lp_wall, read as an arch up the face from the height above the foot, COLOR.a in
 		// sixteenths of a meter), without the key's cast shadow: the key gives no light there, and a
 		// shadow's straight edge would cut the pool's band.
-		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_cast.z, v_wp_h.xyz, f_n, clamp(v_wp_h.w, 0.0, 1.0) * 16.0) : col;
+		vec3 out_col = light_pool_on > 0.0 ? lp_wall(open, f_cast.z, v_wp_h.xyz, f_n, clamp(v_wp_h.w, 0.0, 1.0) * 16.0) : col;
+		DIFFUSE_LIGHT += painter_air_apply(out_col, v_wp_h.xyz, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

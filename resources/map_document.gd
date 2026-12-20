@@ -242,6 +242,10 @@ var terra_kept: Dictionary = {}
 ## ground read one copy. Empty when there is no wet sample. Whoever changes the water or the
 ## ground under it calls WaterDressing.refresh() (AuthoringEditor, AuthoredTerrain.build).
 var water_dressing: PackedByteArray = PackedByteArray()
+## Compact 1-bit-per-sample terrain hole bitset ((sample_count() + 7) / 8 bytes; bit 1 = hole,
+## empty when the map has no holes). Synced from TerraDerive.doc_hole_bits() and read by
+## TerrainCollision (Jolt NaN holes), GroundClipmap (hole-chunk routing), and TerrainMeshBuilder.
+var hole_mask: PackedByteArray = PackedByteArray()
 
 
 ## A flat, empty document `cells` in size with the default cell size (5 ft), sample spacing
@@ -653,3 +657,41 @@ static func row_count(rows_by_asset: Dictionary[String, PackedFloat32Array]) -> 
 	for asset_id in rows_by_asset:
 		total += rows_by_asset[asset_id].size() / ROW_STRIDE
 	return total
+
+
+## True when the document holds a non-empty 1-bit terrain hole mask matching its grid.
+func has_holes() -> bool:
+	return not hole_mask.is_empty() and hole_mask.size() == (sample_count() + 7) >> 3
+
+
+## True when sample index `idx` is masked as a terrain hole.
+func is_hole_index(idx: int) -> bool:
+	if not has_holes() or idx < 0 or idx >= sample_count():
+		return false
+	return ((hole_mask[idx >> 3] >> (idx & 7)) & 1) != 0
+
+
+## True when sample (x, z) is masked as a terrain hole.
+func is_hole(x: int, z: int) -> bool:
+	if not has_holes() or x < 0 or z < 0 or x >= samples_x() or z >= samples_z():
+		return false
+	return is_hole_index(sample_index(x, z))
+
+
+## Sets sample (x, z) in the 1-bit hole mask (allocating the packed array on first cut).
+func set_hole(x: int, z: int, on: bool) -> void:
+	if x < 0 or z < 0 or x >= samples_x() or z >= samples_z():
+		return
+	var need := (sample_count() + 7) >> 3
+	if hole_mask.size() != need:
+		if not on:
+			return
+		hole_mask.resize(need)
+		hole_mask.fill(0)
+	var idx := sample_index(x, z)
+	var byte_idx := idx >> 3
+	var mask := 1 << (idx & 7)
+	if on:
+		hole_mask[byte_idx] |= mask
+	else:
+		hole_mask[byte_idx] &= ~mask

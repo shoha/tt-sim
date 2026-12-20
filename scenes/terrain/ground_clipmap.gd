@@ -61,6 +61,10 @@ const LEAN_NEAR_PX_PER_M := GroundClipmapPlan.D0 / 0.5 * 0.9
 const LEAN_FAR_FACTOR := 0.65
 ## Extra meter padding around clip_hole when dropping adjacent chunks from lean to combined.
 const LEAN_HOLE_PAD_M := 0.25
+## Extra meter padding around terrain holes (MapDocument.hole_mask) so hole-bearing and adjacent
+## rim chunks stay on the combined clipmap shader (never lean) and fall back cleanly to live
+## shading where baked mipmap/bilinear taps touch transparent hole texels.
+const LEAN_TERRAIN_HOLE_PAD_M := 1.0
 ## Bytes of one level: two RGBA8 windows.
 const LEVEL_BYTES := 2 * GroundClipmapPlan.WINDOW_PX * GroundClipmapPlan.WINDOW_PX * 4
 ## The command-line flags that turn the clipmap on and off for a run (on in authoring too).
@@ -156,9 +160,11 @@ var _override_busy: Callable = Callable()
 ## UPDATE_ONCE: prevents advancing through strips as "baked" when macOS WindowServer pauses draws.
 var _drawn_count: int = 0
 var _stage_drawn: int = -1
-## Cached per-chunk/tile minimum normal Y (key -> float), currently-lean node map (id -> node),
-## and dirty flag so steady-state frames do zero per-chunk routing work.
+## Cached per-chunk/tile minimum normal Y (key -> float), hole presence (key -> bool),
+## currently-lean node map (id -> node), and dirty flag so steady-state frames do zero routing.
 var _chunk_steep: Dictionary = {}
+var _chunk_holes: Dictionary = {}
+var _had_terrain_holes: bool = false
 var _fast_chunks: Dictionary = {}
 var _chunks_dirty: bool = true
 var _view_lean_ok: bool = false
@@ -332,6 +338,7 @@ func set_target(
 	_signature = []
 	_settle = SETTLE_S
 	_chunk_steep.clear()
+	_chunk_holes.clear()
 	_chunks_dirty = true
 	_clear_edit()
 	_invalidate_state()
@@ -534,6 +541,7 @@ func _watch_ground(delta: float) -> void:
 		_signature = sig
 		_settle = SETTLE_S
 		_chunk_steep.clear()
+		_chunk_holes.clear()
 		_chunks_dirty = true
 		_clear_edit()
 		_invalidate_state()
@@ -1112,18 +1120,26 @@ func _chunk_covered(rect: Rect2, bounds: Rect2) -> bool:
 
 
 func _invalidate_chunk_steep(world: Rect2) -> void:
-	if _chunk_steep.is_empty() or terrain == null or not is_instance_valid(terrain):
+	if (
+		(_chunk_steep.is_empty() and _chunk_holes.is_empty())
+		or terrain == null
+		or not is_instance_valid(terrain)
+	):
 		return
-	var pad := 1.0
+	var pad := LEAN_TERRAIN_HOLE_PAD_M
 	if terrain.document != null:
 		var step := terrain.document.sample_step()
-		pad = maxf(step.x, step.y) * float(TerrainMeshBuilder.NORMAL_SPAN + 1) + 0.25
+		pad = maxf(pad, maxf(step.x, step.y) * float(TerrainMeshBuilder.NORMAL_SPAN + 1) + 0.25)
 	var grown := world.grow(pad)
 	var nodes := GroundGrid.ground_nodes(terrain)
 	for key: Variant in _chunk_steep.keys():
 		var mi: MeshInstance3D = nodes.get(key, null)
 		if mi == null or mi.mesh == null or _node_xz_rect(mi).intersects(grown, true):
 			_chunk_steep.erase(key)
+	for key: Variant in _chunk_holes.keys():
+		var mi: MeshInstance3D = nodes.get(key, null)
+		if mi == null or mi.mesh == null or _node_xz_rect(mi).intersects(grown, true):
+			_chunk_holes.erase(key)
 
 
 func _restore_fast_chunks() -> void:
@@ -1159,6 +1175,10 @@ func _sync_chunk_materials() -> void:
 		_restore_fast_chunks()
 		return
 	var doc := terrain.document
+	var doc_has_holes := doc.has_holes()
+	if doc_has_holes != _had_terrain_holes:
+		_had_terrain_holes = doc_has_holes
+		_chunk_holes.clear()
 	var bounds := Rect2(-doc.extent_m() * 0.5, doc.extent_m())
 	var hole_active := _has_dirty and not hole_off
 	var hole := _dirty.grow(LEAN_HOLE_PAD_M) if hole_active else Rect2()
@@ -1171,13 +1191,23 @@ func _sync_chunk_materials() -> void:
 		var rect := _node_xz_rect(mi)
 		var use_lean := false
 		if not (hole_active and rect.intersects(hole, true)) and _chunk_covered(rect, bounds):
-			var min_ny: float
-			if _chunk_steep.has(key):
-				min_ny = float(_chunk_steep[key])
-			else:
-				min_ny = TerrainMeshBuilder.rect_min_normal_y(doc, rect)
-				_chunk_steep[key] = min_ny
-			use_lean = min_ny >= LEAN_STEEP_COS
+			var has_terrain_hole := false
+			if doc_has_holes:
+				if _chunk_holes.has(key):
+					has_terrain_hole = bool(_chunk_holes[key])
+				else:
+					has_terrain_hole = TerrainMeshBuilder.rect_has_holes(
+						doc, rect.grow(LEAN_TERRAIN_HOLE_PAD_M)
+					)
+					_chunk_holes[key] = has_terrain_hole
+			if not has_terrain_hole:
+				var min_ny: float
+				if _chunk_steep.has(key):
+					min_ny = float(_chunk_steep[key])
+				else:
+					min_ny = TerrainMeshBuilder.rect_min_normal_y(doc, rect)
+					_chunk_steep[key] = min_ny
+				use_lean = min_ny >= LEAN_STEEP_COS
 		var id := mi.get_instance_id()
 		if use_lean:
 			if (

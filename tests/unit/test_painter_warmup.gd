@@ -74,9 +74,14 @@ func test_the_copied_constants_are_the_owners() -> void:
 	assert_eq(PainterWarmup.TREE_BLOCKIN_FAST_BARE, PainterTreeFast.BARE_SHADER)
 	assert_eq(PainterWarmup.WATER, PainterWater.SHADER)
 	assert_eq(PainterWarmup.WATERFALL, PainterWater.FALL_SHADER)
+	assert_eq(PainterWarmup.WATER_LAYER, WaterLayer.SHADER_PATH)
+	assert_eq(PainterWarmup.BALLISTIC_WATERFALL, BallisticWaterfall.CURTAIN_SHADER)
+	assert_eq(PainterWarmup.WATERFALL_MIST, BallisticWaterfall.MIST_SHADER)
+	assert_eq(PainterWarmup.CAVE_ROCK, CaveOverhangCollar.SHADER_PATH)
 	assert_eq(PainterWarmup.SKY, PainterScene.SKY_SHADER)
 	assert_eq(PainterWarmup.MANNER_FLAGS, PainterMannerMesh.FORMAT)
 	assert_eq(PainterWarmup.FRAME_FLAGS, WaterFallFrames.FORMAT)
+	assert_eq(PainterWarmup.BALLISTIC_FALL_FLAGS, BallisticWaterfall.FORMAT)
 	assert_eq(PainterWarmup.DEFAULT_SHEET, RenderStyle.DEFAULT_SHEET)
 
 

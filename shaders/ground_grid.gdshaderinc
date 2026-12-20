@@ -65,6 +65,13 @@ float grid_h(ivec2 g) {
 	return v.r;
 }
 
+// 1-bit terrain hole mask at global derive sample `g` (packed in grid_h2.a; 0 solid, 1 hole).
+float grid_hole(ivec2 g) {
+	ivec2 c = clamp(g, ivec2(0), grid_size - 1);
+	ivec2 t = c / 64;
+	return texelFetch(grid_h2, ivec3(c - t * 64 + 1, t.y * grid_tiles_x + t.x), 0).a;
+}
+
 // The water's carve at the derive sample nearest map point `xz` (card river-walls): x the level of
 // the water whose bank carved it (-1e9 where no water cut the ground), y the ground's height before
 // the carve.
@@ -99,5 +106,11 @@ void grid_vertex(ivec2 g, out vec3 pos, out vec3 nrm) {
 	ivec2 c = clamp(g, ivec2(0), last);
 	pos = vec3(grid_origin.x + float(c.x) * grid_step.x, grid_h(c), grid_origin.y + float(c.y) * grid_step.y);
 	nrm = normalize(vec3(-sx, 1.0, -sz));
+	// Collapse hole vertices via quiet NaN so the rasterizer culls every incident triangle across
+	// Painted ground (plain, combined clipmap, lean clipmap, bake), Classic ground, and the
+	// back-face shadow caster without fragment discard or extra varyings.
+	if (grid_hole(c) > 0.5) {
+		pos = vec3(uintBitsToFloat(0x7fc00000u));
+	}
 }
 #endif

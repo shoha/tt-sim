@@ -92,6 +92,8 @@ var _record_current := false
 var _changed := Rect2i()
 ## The union of the displaced grid's heights layer rects (take_grid_changed()).
 var _grid_changed := Rect2i()
+## The union of the hole mask rects (take_holes_changed()).
+var _hole_changed := Rect2i()
 ## The same union for the paint planes (take_paint_changed()).
 var _paint_changed := Rect2i()
 ## The same union for the Painted stages' rule fields, in DOCUMENT samples (take_fields_changed()).
@@ -373,6 +375,13 @@ func take_grid_changed() -> Rect2i:
 	return out
 
 
+## As take_changed(), for the terrain hole mask (HM, derive samples).
+func take_holes_changed() -> Rect2i:
+	var out := _hole_changed
+	_hole_changed = Rect2i()
+	return out
+
+
 ## As take_changed(), for the paint planes (PI, PW).
 func take_paint_changed() -> Rect2i:
 	var out := _paint_changed
@@ -640,6 +649,9 @@ func _note(result: Dictionary) -> void:
 	var gr: Rect2i = result.get("grid_rect", r)
 	if gr.has_area():
 		_grid_changed = gr if not _grid_changed.has_area() else _grid_changed.merge(gr)
+	var hr: Rect2i = result.get("hole_rect", Rect2i())
+	if hr.has_area():
+		_hole_changed = hr if not _hole_changed.has_area() else _hole_changed.merge(hr)
 	var p: Rect2i = result.get("paint_rect", Rect2i())
 	if p.has_area():
 		_paint_changed = p if not _paint_changed.has_area() else _paint_changed.merge(p)

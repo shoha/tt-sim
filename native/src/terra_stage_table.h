@@ -22,6 +22,7 @@ enum ArrayId : int {
 	A_PATH_PRIMS,
 	A_WALL_PRIMS,
 	A_PAINT_PRIMS,
+	A_HOLE_PRIMS,
 	A_RULE_TABLE,
 	A_HRAW,
 	A_SW,
@@ -44,6 +45,7 @@ enum ArrayId : int {
 	A_PI,
 	A_PW,
 	A_CT,
+	A_HM,
 	// The Painted stages (terra_painted.h): their plan is an input, the rest document-grid arrays and
 	// the skirt's record.
 	A_PAINTED_PLAN,
@@ -94,6 +96,7 @@ enum StageId : int {
 	S_LOOK,
 	S_PAINT,
 	S_RULES,
+	S_HOLES,
 	S_SHADE_BLUR,
 	S_SHADE_SMOOTH,
 	S_SHADE_GRADIENT,
@@ -178,6 +181,7 @@ inline constexpr ArrayDef ARRAYS[A_COUNT] = {
 	{ "path prims", K_INPUT, 0 },
 	{ "wall prims", K_INPUT, 0 },
 	{ "paint prims", K_INPUT, 0 },
+	{ "hole prims", K_INPUT, 0 },
 	{ "ground table", K_INPUT, 0 },
 	{ "Hraw", K_SAMPLES, 4 },
 	{ "SW", K_SAMPLES, 4 },
@@ -200,6 +204,7 @@ inline constexpr ArrayDef ARRAYS[A_COUNT] = {
 	{ "PI", K_SAMPLES, 4 },
 	{ "PW", K_SAMPLES, 4 },
 	{ "CT", K_SAMPLES, 4 },
+	{ "HM", K_SAMPLES, 1 },
 	{ "painted plan", K_INPUT, 0 },
 	{ "SHB", K_DOC, 4 }, // GroundShadeField's first blur of the raw heights
 	{ "SHS", K_DOC, 4 }, // the second (the band-limited heights)
@@ -230,6 +235,7 @@ inline constexpr StageDef STAGES[S_COUNT] = {
 	{ S_PAINT, "paint", SHAPE_RECT, bit(A_PAINT_PRIMS) | bit(A_PATH_PRIMS) | bit(A_PM), bit(A_PI) | bit(A_PW), 0,
 			0.0 },
 	{ S_RULES, "rules", SHAPE_RECT, RULE_READS, bit(A_CT), 0, 0.0 },
+	{ S_HOLES, "holes", SHAPE_RECT, bit(A_HOLE_PRIMS), bit(A_HM), 0, 0.0 },
 	// The Painted stages (terra_painted.h), on the document grid; halos in derive samples. The ground's
 	// chunk streams or H2 tile textures will go here too (phase 3 card 0 chose the displaced grid:
 	// its tile exports are tile_bytes kinds, not stages).

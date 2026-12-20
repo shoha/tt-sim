@@ -795,13 +795,18 @@ func _draw_life(style: Dictionary, elevation: float, taken: bool) -> void:
 
 
 ## Puts Painted's air pass (PainterAir) in the WorldEnvironment's compositor once the painter has
-## made it. It stays there: outside Painted its amounts are 0 and it draws nothing.
+## made it when the renderer supports POST_OPAQUE (Forward+). On Forward Mobile, PainterAir stays
+## out of the compositor (zero Mobile engine warnings) and drives its inline opaque-shader fallback
+## via frame_pre_draw globals. Outside Painted its amounts are 0 and it draws nothing.
 func _attach_air() -> void:
 	var effect: CompositorEffect = _painted.air() if _painted != null else null
 	if effect == null or not is_instance_valid(_world_environment):
 		return
 	# By name: PainterAir is a painter class, which the manager does not name.
 	effect.set(&"viewport", _world_environment.get_viewport())
+	effect.call(&"sync_mode")
+	if not bool(effect.call(&"supports_compositor")):
+		return
 	var compositor := _world_environment.compositor
 	if compositor != null and compositor.compositor_effects.has(effect):
 		return

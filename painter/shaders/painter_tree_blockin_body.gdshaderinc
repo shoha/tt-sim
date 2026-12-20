@@ -13,6 +13,9 @@
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
+#ifndef TREE_GLASS
+#include "res://painter/shaders/painter_air.gdshaderinc"
+#endif
 #ifdef TREE_BURN
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 #endif
@@ -1008,6 +1011,9 @@ void fragment() {
 		// limb coordinates).
 		ALBEDO = lp_plant_paint(v_pool, ALBEDO, wood ? normalize(v_wn).y : v_fn.y);
 	}
+#ifndef TREE_GLASS
+	ALBEDO = painter_air_apply(ALBEDO, v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+#endif
 }
 
 // The color is the palette's (ALBEDO, ambient off): the sun only steps the block-in into the cool
