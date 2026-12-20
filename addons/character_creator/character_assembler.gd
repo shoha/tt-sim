@@ -389,8 +389,9 @@ func _update_layer_tuck_blend_shapes() -> void:
 			if str(m.get("fit_mode", "")) == "skirt" and str(_equipped_slots[slot_key].get("id", "")) != "coat_tactical":
 				skirt_equipped = true
 				break
-	# Tuck inner garments (tunic_basic) cleanly under plate armor OR tactical trench coat (clamped outside body_bvh!)
-	var armor_tuck := 1.0 if (armor_equipped or coat_equipped) else 0.0
+	# Tuck inner garments (tunic_basic) cleanly under solid plate armor ONLY — never under
+	# open-front coat_tactical, which would pull tunic_basic's chest inward onto bare breasts.
+	var armor_tuck := 1.0 if armor_equipped else 0.0
 	var skirt_tuck := 1.0 if (skirt_equipped and not armor_equipped and not coat_equipped) else 0.0
 	var fit_armor := 1.0 if armor_equipped else 0.0
 	var fit_pauldrons := 1.0 if pauldrons_equipped else 0.0
