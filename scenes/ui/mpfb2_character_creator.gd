@@ -36,7 +36,7 @@ const TABS := [
 	[&"body", "adjustments", "Body Type"],
 	[&"wardrobe", "shirt", "Wardrobe"],
 	[&"colors", "palette", "Colors"],
-	[&"stance", "chess", "Stance & Base"],
+	[&"stance", "walk", "Stance & Base"],
 ]
 
 ## Wardrobe slots that gently ease the stage camera to a face/head Portrait view.
@@ -69,6 +69,7 @@ var saved_entry: Dictionary = {}
 
 var name_input: LineEdit
 var confirm_button: Button
+var preview_well: Panel
 var preview: Control
 var rail: IconRail
 var stack: PaneStack
@@ -425,12 +426,20 @@ func _build_preview_column() -> void:
 	top_bar.add_child(camera_pills)
 	preview_slot.add_child(top_bar)
 
+	preview_well = Panel.new()
+	preview_well.name = "StagePreviewWell"
+	preview_well.theme_type_variation = &"CardThumb"
+	preview_well.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	preview_well.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	preview_well.mouse_filter = Control.MOUSE_FILTER_PASS
+	preview_slot.add_child(preview_well)
+
 	var preview_script: Variant = load(PREVIEW_PATH)
 	preview = preview_script.new()
 	preview.name = "StagePreview"
-	preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	preview_slot.add_child(preview)
+	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	preview_well.add_child(preview)
 
 	var mood_bar := HBoxContainer.new()
 	mood_bar.name = "MoodBar"
@@ -472,6 +481,7 @@ func _build_tabs() -> void:
 	stack = PaneStack.new()
 	stack.name = "Panes"
 	stack.slide_from_right = false
+	stack.more_below_fade = true
 	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pane_slot.add_child(stack)
 
@@ -607,5 +617,5 @@ func _fit_to_window() -> void:
 	var window := get_viewport().get_visible_rect().size
 	var panel_px := panel_size(window)
 	panel.custom_minimum_size = panel_px
-	if preview != null:
-		preview.custom_minimum_size = preview_size(panel_px)
+	if preview_well != null:
+		preview_well.custom_minimum_size = preview_size(panel_px)

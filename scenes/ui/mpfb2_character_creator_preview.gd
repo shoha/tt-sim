@@ -30,11 +30,11 @@ const HEAD_CENTER_OFFSET_M := 0.06
 const HEAD_HAT_OFFSET_M := 0.06
 const DEFAULT_HEAD_Y_M := 1.32
 
-const PLINTH_RADIUS_TOP_M := 0.48
-const PLINTH_RADIUS_BOTTOM_M := 0.54
+const PLINTH_RADIUS_TOP_M := 0.68
+const PLINTH_RADIUS_BOTTOM_M := 0.74
 const PLINTH_HEIGHT_M := 0.09
 const PLINTH_SEGMENTS := 40
-const SHADOW_DISC_RADIUS_M := 0.44
+const SHADOW_DISC_RADIUS_M := 0.64
 
 var recipe: Dictionary = {}
 var view: Node3D = null

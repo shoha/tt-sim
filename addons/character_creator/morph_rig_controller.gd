@@ -180,21 +180,21 @@ func update_rig() -> void:
 	if _neutral_rests.size() != bone_count:
 		return
 
-	# Accumulate head_delta (global), rest_origin_delta (fallback), and rest_quat_delta (basis)
-	# across all active rig-affecting morphs.
+	# Accumulate head_delta (global) and rest_origin_delta (fallback) across active rig morphs.
+	# Rest orientations stay at neutral.basis because AnimationPlayer plays absolute local bone
+	# rotations authored against _neutral_rests; rotating rest.basis via rest_quat_delta would
+	# subtract that pitch/roll out of every animated frame (e.g. forward spine hunch on
+	# style_miniature + style_stout_dwarf / gender_feminine).
 	var bone_origin_deltas: Array[Vector3] = []
 	var bone_head_deltas: Array[Vector3] = []
 	var has_head_delta: Array[bool] = []
-	var bone_quat_deltas: Array[Quaternion] = []
 	bone_origin_deltas.resize(bone_count)
 	bone_head_deltas.resize(bone_count)
 	has_head_delta.resize(bone_count)
-	bone_quat_deltas.resize(bone_count)
 	for bi in range(bone_count):
 		bone_origin_deltas[bi] = Vector3.ZERO
 		bone_head_deltas[bi] = Vector3.ZERO
 		has_head_delta[bi] = false
-		bone_quat_deltas[bi] = Quaternion.IDENTITY
 
 	for mid in _morph_weights.keys():
 		var w := float(_morph_weights[mid])
@@ -213,15 +213,10 @@ func update_rig() -> void:
 			if entry.has("head"):
 				bone_head_deltas[bi] += (entry["head"] as Vector3) * w
 				has_head_delta[bi] = true
-			if entry.has("quat"):
-				var qd := entry["quat"] as Quaternion
-				if qd.w < 0.0:
-					qd = -qd
-				var q_step := Quaternion.IDENTITY.slerp(qd, clampf(w, 0.0, 1.0))
-				bone_quat_deltas[bi] = (bone_quat_deltas[bi] * q_step).normalized()
 
-	# Reconstruct full rest Transform3D (both basis AND origin) in parent-before-child order so
-	# every joint pivot (including wrists and finger knuckles) lands on the exact morphed mesh head.
+	# Reconstruct rest Transform3D origins in parent-before-child order with neutral rest basis
+	# so every joint pivot (including wrists and finger knuckles) lands on the exact morphed
+	# mesh head while animation clips evaluate cleanly without hunch or twist drift.
 	var updated_global_rests: Array[Transform3D] = []
 	updated_global_rests.resize(bone_count)
 	for bi in range(bone_count):
@@ -230,9 +225,8 @@ func update_rig() -> void:
 	for oi in range(_bone_topo_order.size()):
 		var bi := _bone_topo_order[oi]
 		var neutral := _neutral_rests[bi]
-		var neutral_q := neutral.basis.get_rotation_quaternion().normalized()
-		var updated_q := (neutral_q * bone_quat_deltas[bi]).normalized()
-		var updated_basis := Basis(updated_q).orthonormalized()
+		var updated_basis := neutral.basis.orthonormalized()
+		var updated_q := updated_basis.get_rotation_quaternion().normalized()
 
 		var parent_idx := skeleton.get_bone_parent(bi)
 		var updated_origin: Vector3

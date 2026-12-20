@@ -3,7 +3,7 @@
   "display_name": "Pleated Dress Skirt",
   "slot": "legs",
   "layer": 1,
-  "mask_mode": "none",
+  "mask_mode": "conservative",
   "fit_mode": "skirt",
   "bind_target": "BaseBody",
   "glb_path": "res://assets/garments/dress_pleated/dress_pleated.glb",

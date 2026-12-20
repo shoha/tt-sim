@@ -15,9 +15,10 @@ const DEFAULT_ARCHETYPE := "paladin"
 const DEFAULT_STANCE := "battlewait01"
 const DEFAULT_BASE_STYLE := "stone"
 
-## Miniature round plinth dimensions (meters). Matches AvatarExtent's 0.60 m footprint.
-const BASE_DIAMETER_M := 0.60
-const BASE_HEIGHT_M := 0.04
+## Sculpted miniature round plinth dimensions (meters). Wide enough to keep all stances'
+## boots solidly inside the beveled rim on both the creator turntable and tabletop board.
+const BASE_DIAMETER_M := 1.02
+const BASE_HEIGHT_M := 0.060
 
 ## Immutable miniature proportions & stylized eye baseline.
 ## ALWAYS stamped last in resolve_morphs(); no slider or raw JSON can alter them.
@@ -25,7 +26,7 @@ const LOCKED_MINI_DEFAULTS: Dictionary = {
 	"style_miniature": 1.0,
 	"head_large": 0.25,
 	"eyes_stylized": 0.90,
-	"eye_size_large": 0.25,
+	"eye_size_large": 0.30,
 }
 
 ## Seven concise archetype & body-type macro sliders (zero granular body-part sliders).
@@ -221,39 +222,39 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 			"metal": "#5c575c",
 			"leather": "#3b2417",
 		},
-		"stance": "combat_idle",
+		"stance": "battlewait01",
 		"base_style": "stone",
 	},
 	{
 		"id": "tavern_bard",
 		"label": "Tavern Bard",
-		"description": "Warm, charismatic traveler in crimson tunic, forest cloak, and ponytail.",
+		"description":
+		"Warm, charismatic minstrel in crimson tunic, pleated skirt, and flowing auburn hair.",
 		"sliders":
 		{
 			"build": -0.15,
 			"stature": 0.05,
 			"power": 0.25,
-			"frame": -0.20,
+			"frame": -0.25,
 			"lineage": -0.15,
 			"age": -0.25,
 			"demeanor": 0.75,
 		},
 		"garments":
 		{
-			"hair": "hair_ponytail",
+			"hair": "hair_long_flowing",
 			"torso": "tunic_basic",
-			"legs": "trousers_basic",
-			"outer": "cloak_traveler",
+			"legs": "dress_pleated",
 			"feet": "boots_leather",
 		},
 		"colors":
 		{
 			"skin": "#d6a88a",
 			"eyes": "#529e5c",
-			"hair": "#522b1a",
+			"hair": "#943d1a",
 			"primary": "#8f2938",
 			"secondary": "#245738",
-			"accent": "#cc9e42",
+			"accent": "#e0b842",
 			"metal": "#d1a342",
 			"leather": "#522e1a",
 		},
@@ -458,7 +459,7 @@ const STANCE_DEFS: Array[Dictionary] = [
 	{"id": "victory", "label": "Victory", "is_pose": false},
 ]
 
-## Sculpted miniature round base plinth options (0.60 m dia x 0.04 m tall).
+## Sculpted miniature round base plinth options (1.02 m bottom dia x 0.060 m tall).
 const BASE_STYLE_DEFS: Array[Dictionary] = [
 	{
 		"id": "none",
@@ -536,13 +537,13 @@ const COLOR_SLOTS: Array[Dictionary] = [
 		"id": "metal",
 		"label": "Armor Metal",
 		"default": "#8f99a8",
-		"swatches": ["#8f99a8", "#5c575c", "#c29b48", "#333845", "#a36c45", "#76877e"],
+		"swatches": ["#8f99a8", "#5c575c", "#c29b48", "#333845", "#a36c45", "#76877e", "#b8c2cf"],
 	},
 	{
 		"id": "leather",
 		"label": "Leather & Boots",
 		"default": "#4a2e1c",
-		"swatches": ["#4a2e1c", "#6b3e24", "#2e2018", "#33243d", "#1f2430", "#7d5a3b"],
+		"swatches": ["#4a2e1c", "#6b3e24", "#2e2018", "#33243d", "#1f2430", "#7d5a3b", "#8c5a32"],
 	},
 ]
 

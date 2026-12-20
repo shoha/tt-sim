@@ -21,8 +21,8 @@ uniform bool has_hair_normal_tex = false;
 uniform sampler2D hair_ao_id_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool has_hair_ao_id_tex = false;
 
-uniform float alpha_scissor_threshold : hint_range(0.05, 0.95) = 0.38;
-uniform float alpha_aa_edge : hint_range(0.0, 0.6) = 0.22;
+uniform float alpha_scissor_threshold : hint_range(0.05, 0.95) = 0.32;
+uniform float alpha_aa_edge : hint_range(0.0, 0.6) = 0.32;
 uniform float alpha_mip_boost : hint_range(0.0, 0.8) = 0.42;
 uniform float normal_strength : hint_range(0.0, 1.5) = 0.55;
 uniform float roughness_value : hint_range(0.1, 1.0) = 0.52;
@@ -84,9 +84,11 @@ void fragment() {
 	float alpha = clamp(raw_alpha * (1.0 + mip_level * alpha_mip_boost), 0.0, 1.0);
 	ALPHA = alpha;
 	ALPHA_SCISSOR_THRESHOLD = ttsim_painted
-		? mix(alpha_scissor_threshold, alpha_scissor_threshold * 0.78, mip_level)
+		? mix(alpha_scissor_threshold * 0.84, alpha_scissor_threshold * 0.78, mip_level)
 		: alpha_scissor_threshold;
-	ALPHA_ANTIALIASING_EDGE = alpha_aa_edge;
+	ALPHA_ANTIALIASING_EDGE = ttsim_painted
+		? max(alpha_aa_edge, mix(0.32, alpha_aa_edge, mip_level))
+		: alpha_aa_edge;
 
 	float ao = 1.0;
 	float strand_var = 1.0;

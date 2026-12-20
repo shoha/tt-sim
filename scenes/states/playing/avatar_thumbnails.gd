@@ -107,6 +107,9 @@ func _render(key: String, recipe: Dictionary) -> void:
 		if mpfb2_view_script != null:
 			var view: Node3D = mpfb2_view_script.new()
 			view.set_living_idle_enabled(false)
+			# Enter the scene tree before apply_recipe() so static-pose AnimationPlayer
+			# bindings (pose_heroic, pose_relaxed) evaluate cleanly onto the Skeleton3D.
+			_pivot.add_child(view)
 			if view.apply_recipe(recipe):
 				var amb := AvatarBuilderPreview.default_ambient()
 				var amb_color := Color.BLACK
@@ -117,6 +120,7 @@ func _render(key: String, recipe: Dictionary) -> void:
 				figure = view
 				bounds = view.measure_bounds()
 			else:
+				_pivot.remove_child(view)
 				view.free()
 	else:
 		var kit := AvatarTokenFactory.kit()
@@ -126,15 +130,15 @@ func _render(key: String, recipe: Dictionary) -> void:
 			bounds = AvatarBuilderFraming.measure(figure)
 
 	if figure != null:
-		_pivot.add_child(figure)
+		if figure.get_parent() == null:
+			_pivot.add_child(figure)
 		var aspect := float(SIZE.x) / float(SIZE.y)
 		var pitch := AvatarBuilderPreview.FULL_PITCH_DEG
 		var view_fit := AvatarBuilderFraming.fit(bounds, deg_to_rad(pitch), aspect)
 		_camera.size = view_fit.x
 		_camera.basis = AvatarBuilderPreview.view_basis(pitch)
 		_camera.position = (
-			Vector3(0.0, view_fit.y, 0.0)
-			+ _camera.basis.z * AvatarBuilderPreview.CAMERA_DISTANCE_M
+			Vector3(0.0, view_fit.y, 0.0) + _camera.basis.z * AvatarBuilderPreview.CAMERA_DISTANCE_M
 		)
 		# The skeleton re-poses as it enters the tree; draw on the frame after.
 		await get_tree().process_frame

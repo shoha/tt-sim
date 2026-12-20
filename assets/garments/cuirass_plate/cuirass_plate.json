@@ -3,7 +3,7 @@
   "display_name": "Plate Cuirass",
   "slot": "armor",
   "layer": 2,
-  "mask_mode": "none",
+  "mask_mode": "conservative",
   "fit_mode": "rigid",
   "bind_target": "ArmorRigidCage",
   "glb_path": "res://assets/garments/cuirass_plate/cuirass_plate.glb",

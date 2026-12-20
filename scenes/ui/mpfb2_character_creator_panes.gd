@@ -22,10 +22,13 @@ const BASE_ICONS: Dictionary = {
 	"none": "circle-off",
 	"stone": "stone",
 	"wood": "log",
-	"brass": "sparkles",
+	"brass": "circle-dashed",
 }
 
-const ARCHETYPE_CARD_MIN_H := 106.0
+const ARCHETYPE_CARD_MIN_H := 112.0
+const ARCHETYPE_RING_INSET_X := 6.0
+const ARCHETYPE_RING_INSET_TOP := 8.0
+const ARCHETYPE_RING_INSET_BOTTOM := 6.0
 const PANE_ACTION_MIN_H := 36.0
 const SWATCH_TILE_SIZE := Vector2(36, 36)
 const SWATCH_GAP_PX := 6.0
@@ -342,13 +345,18 @@ static func _archetype_card(arch: Dictionary, group: ButtonGroup, on_pick: Calla
 	card.focus_mode = Control.FOCUS_NONE
 	card.tooltip_text = String(arch.description)
 	card.set_meta("ui_silent", true)
-	PickRingOverlay.attach(card)
 
 	var margin := MarginContainer.new()
 	margin.name = "Pad"
+	margin.theme_type_variation = &"CardText"
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.offset_left = ARCHETYPE_RING_INSET_X
+	margin.offset_top = ARCHETYPE_RING_INSET_TOP
+	margin.offset_right = -ARCHETYPE_RING_INSET_X
+	margin.offset_bottom = -ARCHETYPE_RING_INSET_BOTTOM
 	card.add_child(margin)
+	PickRingOverlay.attach(card)
 
 	var col := VBoxContainer.new()
 	col.name = "Column"

@@ -129,6 +129,22 @@ func test_ui_metadata_definitions_are_complete() -> void:
 	assert_gt(CharacterCreatorRecipe.WARDROBE_SLOTS.size(), 5)
 	assert_gt(CharacterCreatorRecipe.STANCE_DEFS.size(), 5)
 	assert_gt(CharacterCreatorRecipe.COLOR_SLOTS.size(), 5)
+	for cdef in CharacterCreatorRecipe.COLOR_SLOTS:
+		assert_eq(
+			(cdef.swatches as Array).size(),
+			7,
+			"color slot %s has 7 curated swatches so Custom aligns cleanly" % String(cdef.id)
+		)
+	assert_eq(
+		String(CharacterCreatorRecipe.from_archetype("stout_dwarf").stance),
+		"battlewait01",
+		"stout_dwarf uses upright battlewait01 stance"
+	)
+	var bard_g: Dictionary = CharacterCreatorRecipe.from_archetype("tavern_bard").garments
+	var ranger_g: Dictionary = CharacterCreatorRecipe.from_archetype("woodland_ranger").garments
+	assert_ne(
+		bard_g, ranger_g, "tavern_bard and woodland_ranger have distinct wardrobe silhouettes"
+	)
 
 
 # --- locked defaults & morph resolution -------------------------------------------------------
@@ -283,7 +299,7 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 		mpfb2_view.assembler.position.y,
 		CharacterCreatorRecipe.BASE_HEIGHT_M,
 		0.0001,
-		"feet raised cleanly by +0.04 m onto the base disc"
+		"feet raised cleanly onto the sculpted base plinth"
 	)
 	assert_not_null(mpfb2_view.assembler.skeleton, "live Skeleton3D present")
 	assert_not_null(mpfb2_view.assembler.living_idle, "LivingIdleController present")
@@ -355,7 +371,10 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 		if mi == null or not mi.visible or mi.mesh == null:
 			continue
 		assert_almost_eq(
-			mi.transparency, 0.0, 0.001, "%s relies on Bayer hidden_fade, not mesh transparency" % mi.name
+			mi.transparency,
+			0.0,
+			0.001,
+			"%s relies on Bayer hidden_fade, not mesh transparency" % mi.name
 		)
 		assert_almost_eq(
 			float(mi.get_instance_shader_parameter(&"hidden_fade")),

@@ -3,7 +3,7 @@
   "display_name": "Tactical Trench Coat",
   "slot": "outer",
   "layer": 2,
-  "mask_mode": "none",
+  "mask_mode": "conservative",
   "fit_mode": "skirt",
   "bind_target": "TorsoClothCage",
   "glb_path": "res://assets/garments/coat_tactical/coat_tactical.glb",

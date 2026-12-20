@@ -101,6 +101,18 @@ func test_modes_show_exact_single_sunflower_cta_and_paper_theme() -> void:
 	assert_not_null(new_creator.save_choice(), "in-game new mode offers library save")
 	var panel := new_creator.get("panel") as Control
 	assert_null(panel.theme, "inherits project Paper theme rather than Glass")
+	var preview_well := new_creator.get("preview_well") as Panel
+	assert_not_null(preview_well, "StagePreview sits inside a rounded CardThumb Panel")
+	assert_eq(preview_well.theme_type_variation, &"CardThumb")
+	assert_eq(preview_well.clip_children, CanvasItem.CLIP_CHILDREN_AND_DRAW)
+	var stack := new_creator.get("stack") as PaneStack
+	assert_true(stack.more_below_fade, "PaneStack shows painted scroll fade cue")
+	var seen_icons := {}
+	for tab_spec in new_creator.TABS:
+		var icon_name := String(tab_spec[1])
+		assert_false(seen_icons.has(icon_name), "tab icon %s is unique" % icon_name)
+		seen_icons[icon_name] = true
+	assert_false(seen_icons.has("chess"), "Stance tab does not reuse CTA chess icon")
 	new_creator.cancel()
 
 	var lib_creator: Node = _creator_script.open_for_library(_scene)

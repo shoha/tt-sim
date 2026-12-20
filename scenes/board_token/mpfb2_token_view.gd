@@ -7,18 +7,18 @@ extends Node3D
 ## Hosts a CharacterAssembler with locked tabletop miniature proportions, wardrobe
 ## garments, semantic/explicit painterly tints, LivingIdleController, battlewait01
 ## stance aliasing for BoardTokenAnimationTree, optional sculpted beveled round base
-## disc (0.60 m dia x 0.04 m tall raising feet +0.04 m), and GM-hidden fade.
+## disc (1.02 m bottom / 0.94 m top dia x 0.060 m tall raising feet +0.060 m), and GM-hidden fade.
 
 const NODE_NAME := "Mpfb2View"
 const BASE_MESH_NAME := "MiniatureBase"
 const HIDDEN_FADE := 0.5
 const HIDDEN_TRANSPARENCY := 0.6
-const FOOTPRINT_RADIUS_M := 0.30
-const BASE_RADIUS_BOTTOM_M := 0.30
-const BASE_SHOULDER_RADIUS_M := 0.295
-const BASE_RADIUS_TOP_M := 0.27
-const BASE_SHOULDER_Y_M := 0.012
-const BASE_HEIGHT_M := 0.04
+const FOOTPRINT_RADIUS_M := 0.51
+const BASE_RADIUS_BOTTOM_M := 0.51
+const BASE_SHOULDER_RADIUS_M := 0.495
+const BASE_RADIUS_TOP_M := 0.47
+const BASE_SHOULDER_Y_M := 0.018
+const BASE_HEIGHT_M := 0.060
 const BASE_SEGMENTS := 32
 const DEFAULT_CROWN_HEADROOM_M := 0.22
 const WIZARD_HAT_HEADROOM_M := 0.24
@@ -41,6 +41,17 @@ var _ambient_override := Vector4.ZERO
 
 func _init() -> void:
 	name = NODE_NAME
+
+
+func _notification(what: int) -> void:
+	if (
+		what == NOTIFICATION_ENTER_TREE
+		and _animation_tree == null
+		and not recipe.is_empty()
+		and assembler != null
+		and is_instance_valid(assembler)
+	):
+		_apply_stance(String(recipe.get("stance", CharacterCreatorRecipe.DEFAULT_STANCE)))
 
 
 ## Shared GarmentCatalog loaded once on first MPFB2 character spawn.
@@ -263,14 +274,17 @@ static func _base_materials_for(base_style_id: String) -> Array[Material]:
 	)
 	top_mat.resource_name = "MiniatureBaseTop_%s" % base_style_id
 
-	var rim_mat := MaterialLibrary.create_garment_painted_material(
-		preset,
-		Color.html(String(style.rim_color)),
-		null,
-		{
-			"metallic": float(style.metallic),
-			"roughness": clampf(float(style.roughness) * 0.92, 0.05, 1.0),
-		}
+	var rim_mat := (
+		MaterialLibrary
+		. create_garment_painted_material(
+			preset,
+			Color.html(String(style.rim_color)),
+			null,
+			{
+				"metallic": float(style.metallic),
+				"roughness": clampf(float(style.roughness) * 0.92, 0.05, 1.0),
+			}
+		)
 	)
 	rim_mat.resource_name = "MiniatureBaseRim_%s" % base_style_id
 
@@ -333,8 +347,8 @@ func _all_meshes() -> Array[MeshInstance3D]:
 	return out
 
 
-## Sculpted beveled round miniature base plinth (0.60 m bottom dia, 0.54 m top dia,
-## 0.04 m height, sitting strictly in y = [0.0, 0.04]). Surface 0 is the top face;
+## Sculpted beveled round miniature base plinth (1.02 m bottom dia, 0.94 m top dia,
+## 0.060 m height, sitting strictly in y = [0.0, 0.060]). Surface 0 is the top face;
 ## Surface 1 is the beveled rim and underside.
 static func _base_disc_mesh() -> ArrayMesh:
 	if _base_mesh != null:
