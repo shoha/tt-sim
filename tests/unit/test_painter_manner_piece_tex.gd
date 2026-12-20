@@ -85,6 +85,14 @@ func test_manner_shader_varying_budget_and_piece_tex_uniforms() -> void:
 	assert_true(code.contains("uniform sampler2D piece_tex"), "binds piece_tex")
 	assert_true(code.contains("instance uniform int piece_base"), "binds piece_base")
 	assert_true(code.contains("texelFetch(piece_tex"), "reads piece_tex via texelFetch")
+	assert_true(
+		code.contains("textureSize(piece_tex, 0)"), "guards vertex texelFetch against textureSize"
+	)
+	assert_true(code.contains("float wul = max(wrap_ul, 0.1);"), "clamps wrap_ul in wrap helpers")
+	assert_true(
+		code.contains("vec2(cos(ang), sin(ang))"),
+		"samples cylindrical stone course wander periodically"
+	)
 	assert_true(code.contains("uniform float wash_rim"), "exposes wash_rim mask headroom")
 	assert_true(code.contains("uniform float cavity_pool"), "exposes cavity_pool mask headroom")
 	assert_true(code.contains("uniform float cutaway_floor"), "exposes multi-floor cutaway_floor")
@@ -214,3 +222,124 @@ func test_native_manner_fit_matches_gdscript_byte_for_byte() -> void:
 			ProcgenBuildingCases.digest(g_gd),
 			"%s: mesh digest matches" % style
 		)
+
+
+func test_snow_tops_clear_detaches_bodies_immediately() -> void:
+	var host := Node3D.new()
+	add_child_autofree(host)
+	var body := MeshInstance3D.new()
+	body.name = PainterSnowTops.NODE
+	host.add_child(body)
+	var tops := PainterSnowTops.new()
+	tops._bodies.append(body)
+	assert_eq(body.get_parent(), host, "body attached before clear")
+	tops.clear()
+	assert_null(body.get_parent(), "clear() removes body from parent immediately before queue_free")
+	assert_true(body.is_queued_for_deletion(), "body queued for deletion")
+	body.free()
+
+
+func test_native_fit_batch_rejects_malformed_inputs() -> void:
+	if not ProcgenMannerFit.native_available():
+		pending("native library not built: skipping TTMannerNative bounds checks")
+		return
+	var nat := ProcgenMannerFit.native_instance()
+	assert_not_null(nat)
+	var verts := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	var norms := PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	var cols := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+	# Negative range in fit_one is clamped safely without OOB read.
+	var clamped: Dictionary = nat.call("fit_one", verts, norms, PackedInt32Array([-4, 3]))
+	assert_true(clamped.has("origin"), "fit_one clamps negative from cleanly")
+	# Mismatched surface parallel arrays -> returns empty Array cleanly.
+	var bad_surf: Array = nat.call(
+		"fit_batch",
+		[verts],
+		[],
+		[cols],
+		PackedStringArray(["wood"]),
+		PackedStringArray(["p0"]),
+		PackedInt32Array([0]),
+		PackedInt32Array([0, 1]),
+		PackedInt32Array([0, 3]),
+		PackedInt32Array([0]),
+		PackedVector3Array([Vector3.ZERO]),
+		PackedVector3Array(),
+		PackedVector3Array(),
+		PackedVector3Array(),
+		PackedFloat64Array(),
+		false,
+		0.0,
+		0.0,
+		3.0
+	)
+	assert_eq(bad_surf.size(), 0, "mismatched surfaces_* returns empty array")
+	# Out-of-bounds surface index -> returns empty Array cleanly.
+	var bad_si: Array = nat.call(
+		"fit_batch",
+		[verts],
+		[norms],
+		[cols],
+		PackedStringArray(["wood"]),
+		PackedStringArray(["p0"]),
+		PackedInt32Array([5]),
+		PackedInt32Array([0, 1]),
+		PackedInt32Array([0, 3]),
+		PackedInt32Array([0]),
+		PackedVector3Array([Vector3.ZERO]),
+		PackedVector3Array(),
+		PackedVector3Array(),
+		PackedVector3Array(),
+		PackedFloat64Array(),
+		false,
+		0.0,
+		0.0,
+		3.0
+	)
+	assert_eq(bad_si.size(), 0, "out-of-bounds piece_surface_idx returns empty array")
+	# Out-of-bounds / inverted range offsets -> returns empty Array cleanly.
+	var bad_off: Array = nat.call(
+		"fit_batch",
+		[verts],
+		[norms],
+		[cols],
+		PackedStringArray(["wood"]),
+		PackedStringArray(["p0"]),
+		PackedInt32Array([0]),
+		PackedInt32Array([0, 99]),
+		PackedInt32Array([0, 3]),
+		PackedInt32Array([0]),
+		PackedVector3Array([Vector3.ZERO]),
+		PackedVector3Array(),
+		PackedVector3Array(),
+		PackedVector3Array(),
+		PackedFloat64Array(),
+		false,
+		0.0,
+		0.0,
+		3.0
+	)
+	assert_eq(bad_off.size(), 0, "out-of-bounds piece_range_offsets returns empty array")
+	# Mismatched face arrays when has_layout=true -> returns empty Array cleanly.
+	var bad_face: Array = nat.call(
+		"fit_batch",
+		[verts],
+		[norms],
+		[cols],
+		PackedStringArray(["wood"]),
+		PackedStringArray(["p0"]),
+		PackedInt32Array([0]),
+		PackedInt32Array([0, 1]),
+		PackedInt32Array([0, 3]),
+		PackedInt32Array([0]),
+		PackedVector3Array([Vector3.ZERO]),
+		PackedVector3Array([Vector3.ZERO]),
+		PackedVector3Array(),
+		PackedVector3Array([Vector3.BACK]),
+		PackedFloat64Array([4.0]),
+		true,
+		0.1,
+		0.0,
+		3.0
+	)
+	assert_eq(bad_face.size(), 0, "mismatched face_* arrays returns empty array")

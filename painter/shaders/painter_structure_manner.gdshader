@@ -284,7 +284,11 @@ void vertex() {
 	if (pid > 0) {
 		// Fetch per-piece record once per vertex (~35x fewer fetches than per-fragment on Metal TBDR).
 		int t0 = (pid + piece_base) * 2;
-		v_rec = texelFetch(piece_tex, ivec2(t0 & 511, t0 >> 9), 0);
+		ivec2 tc = ivec2(t0 & 511, t0 >> 9);
+		ivec2 tsz = textureSize(piece_tex, 0);
+		if (t0 >= 0 && tc.x < tsz.x && tc.y < tsz.y) {
+			v_rec = texelFetch(piece_tex, tc, 0);
+		}
 	}
 	v_turn = vec4(1.0, 0.0, 0.0, 1.0);
 	if (pattern >= 5 && pick <= 2 && (pid == 0 || curved_paint)) {
@@ -340,11 +344,12 @@ vec2 p_strokes(vec2 f, float row, float cell, float share, float width, float da
 
 // Seamless 360-degree wrapped roof strokes for conical/cylindrical pieces.
 vec2 p_strokes_wrap(vec2 f, float row, float cell, float share, float width, float dark_share, float seed, float wrap_ul) {
+	float wul = max(wrap_ul, 0.1);
 	float r = f.y / row;
 	float ri = floor(r);
 	float raw_len = cell * mix(0.6, 1.5, p_hash(vec3(ri, seed, 2.0)));
-	float n_cols = max(round(wrap_ul / max(raw_len, 0.05)), 4.0);
-	float len = wrap_ul / n_cols;
+	float n_cols = max(round(wul / max(raw_len, 0.05)), 4.0);
+	float len = wul / n_cols;
 	float x = f.x / len + floor(p_hash(vec3(ri, seed, 1.0)) * n_cols);
 	float ci = mod(floor(x), n_cols);
 	float h = p_hash(vec3(ri, ci, seed));
@@ -354,7 +359,7 @@ vec2 p_strokes_wrap(vec2 f, float row, float cell, float share, float width, flo
 	float w = width * mix(0.6, 1.3, h2);
 	float body = smoothstep(0.0, 0.18, fx) * (1.0 - smoothstep(0.72, 1.0, fx));
 	body *= 1.0 - smoothstep(w * 0.3, w * 0.5, abs(fy - 0.5));
-	float dry = smoothstep(0.25, 0.45, p_n2(vec2(mod(f.x, wrap_ul) * 7.0, ri * 3.1), seed));
+	float dry = smoothstep(0.25, 0.45, p_n2(vec2(mod(f.x, wul) * 7.0, ri * 3.1), seed));
 	float on = step(1.0 - share, h) * body * mix(0.35, 1.0, dry);
 	float is_dark = step(h, 1.0 - share + share * dark_share);
 	return vec2(on * is_dark, on * (1.0 - is_dark));
@@ -393,15 +398,20 @@ vec3 p_stones(vec2 f, float cr, float fw, float seed) {
 }
 
 // Seamless 360-degree wrapped stones on cylindrical tower walls (circumference `wrap_ul`).
-vec3 p_stones_wrap(vec2 f, float cr, float fw, float seed, float wrap_ul) {
+// Samples course wander on a periodic circle so there is zero vertical seam jump at 0 / wrap_ul.
+vec3 p_stones_wrap(vec2 f, float cr, float fw, float seed, float wrap_ul, float acc) {
+	float wul = max(wrap_ul, 0.1);
+	float ang = f.x / wul * 6.2831853;
+	float cw = p_n2(vec2(cos(ang), sin(ang)) * (wul * 0.1) + vec2(acc * 3.0, 0.0), 14.0);
+	f.y += (cw - 0.5) * cr * 0.4;
 	float r = f.y / cr;
 	float ri = floor(r);
 	float raw_len = cr * mix(1.4, 2.4, p_hash(vec3(ri, seed, 3.0)));
-	float n_stones = max(round(wrap_ul / max(raw_len, 0.05)), 4.0);
-	float len = wrap_ul / n_stones;
+	float n_stones = max(round(wul / max(raw_len, 0.05)), 4.0);
+	float len = wul / n_stones;
 	float x = f.x / len + floor(p_hash(vec3(ri, seed, 1.0)) * n_stones) + 0.5 * mod(ri, 2.0);
 	float ci = mod(floor(x), n_stones);
-	float fx_noise = mod(f.x, wrap_ul);
+	float fx_noise = mod(f.x, wul);
 	float h = p_hash(vec3(ri, ci, seed + 2.0));
 	float h2 = p_hash(vec3(ci, ri, seed + 4.0));
 	vec2 q = vec2(fract(x) * len, fract(r) * cr);
@@ -692,13 +702,18 @@ void fragment() {
 		float block = 0.0;
 		if (wall && pattern == 1) {
 			// Stone, dry-brushed (p_stones): fades when a course is under about three pixels.
-			// On cylindrical walls (`wrap_u`) courses wrap cleanly around `ul` with no corner quoins.
-			float wx = wrap_u ? mod(f.x, max(ul, 0.1)) : f.x;
-			vec2 fs = vec2(f.x, f.y + (p_n2(vec2(wx * 0.6, acc * 3.0), 14.0) - 0.5) * cr * 0.4);
-			vec3 st = wrap_u ? p_stones_wrap(fs, cr, fw, 3.0 + acc * 17.0, ul) : p_stones(fs, cr, fw, 3.0 + acc * 17.0);
-			if (code == 1 && !wrap_u) {
-				vec4 q = p_quoin(fs, cr, ul, fw, 5.0 + acc * 11.0);
-				st = vec3(st.x * (1.0 - q.w) + q.x, mix(st.y, q.y, q.w), mix(st.z, q.z, q.w));
+			// Cylindrical walls (`wrap_u`) sample course wander periodically inside p_stones_wrap
+			// with zero corner quoins, keeping planar stone walls bit-identical to baseline.
+			vec3 st;
+			if (wrap_u) {
+				st = p_stones_wrap(f, cr, fw, 3.0 + acc * 17.0, ul, acc);
+			} else {
+				vec2 fs = vec2(f.x, f.y + (p_n2(vec2(f.x * 0.6, acc * 3.0), 14.0) - 0.5) * cr * 0.4);
+				st = p_stones(fs, cr, fw, 3.0 + acc * 17.0);
+				if (code == 1) {
+					vec4 q = p_quoin(fs, cr, ul, fw, 5.0 + acc * 11.0);
+					st = vec3(st.x * (1.0 - q.w) + q.x, mix(st.y, q.y, q.w), mix(st.z, q.z, q.w));
+				}
 			}
 			block = 1.0 - smoothstep(0.15, 0.35, fw / cr);
 			// Where the stones are drawn, they carry the wall's light and dark: the wall's dabs

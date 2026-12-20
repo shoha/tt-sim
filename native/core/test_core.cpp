@@ -163,7 +163,31 @@ static void test_manner_fit_core() {
 	ttmanner::Vec3f fv = ttmanner::flush_vec3({ 1e-11f, -2e-10f, 0.25f });
 	check(fv.x == 0.0f && fv.y == 0.0f && fv.z == 0.25f, "flush_vec3 exact");
 
-	std::printf("[PASS] manner_fit_core (fit_piece + flat pane + stand_off + mean_colour + flush)\n");
+	// Bounds & null-pointer safety guards (negative ranges, null pointers, empty counts).
+	const ttmanner::Range neg_r = { -5, 8 };
+	ttmanner::FitResult f_neg = ttmanner::fit_piece(verts, 8, norms, 8, &neg_r, 1);
+	check(f_neg.valid && std::fabs(f_neg.u_len - 4.0) < 1e-5, "fit_piece clamps negative from to 0");
+	const ttmanner::Range neg_empty = { -10, -2 };
+	check(!ttmanner::fit_piece(verts, 8, norms, 8, &neg_empty, 1).valid, "fit_piece rejects fully negative range");
+	check(!ttmanner::fit_piece(nullptr, 8, norms, 8, &r, 1).valid, "fit_piece guards null vertices");
+	check(!ttmanner::fit_piece(verts, 8, norms, 8, nullptr, 1).valid, "fit_piece guards null ranges");
+	ttmanner::FitResult f_null_n = ttmanner::fit_piece(verts, 8, nullptr, 8, &r, 1);
+	check(f_null_n.valid, "fit_piece handles null normals with fallback V_UP");
+
+	ttmanner::StandOffResult so_neg = ttmanner::stand_off(f.centre, verts, 8, &neg_r, 1, &wf, 1, 0.1, 0.0, 3.0);
+	check(so_neg.hit && std::fabs(so_neg.proud - 0.15) < 1e-5, "stand_off clamps negative from to 0");
+	check(!ttmanner::stand_off(f.centre, nullptr, 8, &r, 1, &wf, 1, 0.1, 0.0, 3.0).hit, "stand_off guards null verts");
+	check(!ttmanner::stand_off(f.centre, verts, 8, nullptr, 1, &wf, 1, 0.1, 0.0, 3.0).hit, "stand_off guards null ranges");
+	check(!ttmanner::stand_off(f.centre, verts, 8, &r, 1, nullptr, 1, 0.1, 0.0, 3.0).hit, "stand_off guards null faces");
+
+	ttmanner::Color4f c_neg = ttmanner::mean_colour(cols, 8, &neg_r, 1);
+	check(std::fabs(c_neg.r - 0.6f) < 1e-4f, "mean_colour clamps negative from to 0");
+	ttmanner::Color4f c_null = ttmanner::mean_colour(nullptr, 8, &r, 1);
+	check(c_null.r == 1.0f && c_null.g == 1.0f && c_null.b == 1.0f, "mean_colour guards null colors");
+	ttmanner::Color4f c_null_r = ttmanner::mean_colour(cols, 8, nullptr, 1);
+	check(c_null_r.r == 1.0f && c_null_r.g == 1.0f && c_null_r.b == 1.0f, "mean_colour guards null ranges");
+
+	std::printf("[PASS] manner_fit_core (fit_piece + flat pane + stand_off + mean_colour + flush + safety)\n");
 }
 
 static void test_fastnoiselite() {

@@ -169,11 +169,17 @@ FitResult fit_piece(
 	constexpr Vec3f V_RIGHT{ 1.0f, 0.0f, 0.0f };
 	constexpr Vec3f V_ZERO{ 0.0f, 0.0f, 0.0f };
 
+	if (vertices == nullptr || vertex_count <= 0 || ranges == nullptr || range_count <= 0) {
+		return FitResult{};
+	}
+	int32_t eff_normal_count = (normals != nullptr && normal_count > 0) ? normal_count : 0;
+
 	int32_t total_points = 0;
 	for (int32_t ri = 0; ri < range_count; ++ri) {
+		int32_t from = ranges[ri].from < 0 ? 0 : ranges[ri].from;
 		int32_t to = ranges[ri].to < vertex_count ? ranges[ri].to : vertex_count;
-		if (to > ranges[ri].from) {
-			total_points += to - ranges[ri].from;
+		if (to > from) {
+			total_points += to - from;
 		}
 	}
 	if (total_points <= 0) {
@@ -188,13 +194,13 @@ FitResult fit_piece(
 	bool has_last = false;
 
 	for (int32_t ri = 0; ri < range_count; ++ri) {
-		int32_t from = ranges[ri].from;
+		int32_t from = ranges[ri].from < 0 ? 0 : ranges[ri].from;
 		int32_t to = ranges[ri].to < vertex_count ? ranges[ri].to : vertex_count;
 		if (to <= from) {
 			continue;
 		}
 		points.insert(points.end(), vertices + from, vertices + to);
-		int32_t with_normal = to < normal_count ? to : normal_count;
+		int32_t with_normal = to < eff_normal_count ? to : eff_normal_count;
 		if (with_normal > from) {
 			for (int32_t k = from; k < with_normal; ++k) {
 				const Vec3f &raw = normals[k];
@@ -297,6 +303,10 @@ StandOffResult stand_off(
 		double eave_level,
 		double reach) {
 	StandOffResult out;
+	if (faces == nullptr || face_count <= 0 || vertices == nullptr || vertex_count <= 0 ||
+			ranges == nullptr || range_count <= 0) {
+		return out;
+	}
 	if ((double)centre.y < floor_level - reach || (double)centre.y > eave_level + reach) {
 		return out;
 	}
@@ -323,7 +333,7 @@ StandOffResult stand_off(
 	double lo = std::numeric_limits<double>::infinity();
 	double hi = -std::numeric_limits<double>::infinity();
 	for (int32_t ri = 0; ri < range_count; ++ri) {
-		int32_t from = ranges[ri].from;
+		int32_t from = ranges[ri].from < 0 ? 0 : ranges[ri].from;
 		int32_t to = ranges[ri].to < vertex_count ? ranges[ri].to : vertex_count;
 		if (to <= from) {
 			continue;
@@ -350,10 +360,13 @@ Color4f mean_colour(
 		int32_t color_count,
 		const Range *ranges,
 		int32_t range_count) {
+	if (colors == nullptr || color_count <= 0 || ranges == nullptr || range_count <= 0) {
+		return { 1.0f, 1.0f, 1.0f, 1.0f };
+	}
 	Vec3f sum{ 0.0f, 0.0f, 0.0f };
 	int64_t count = 0;
 	for (int32_t ri = 0; ri < range_count; ++ri) {
-		int32_t from = ranges[ri].from;
+		int32_t from = ranges[ri].from < 0 ? 0 : ranges[ri].from;
 		int32_t to = ranges[ri].to < color_count ? ranges[ri].to : color_count;
 		if (to <= from) {
 			continue;

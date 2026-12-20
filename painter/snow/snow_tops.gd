@@ -80,7 +80,10 @@ func clear() -> void:
 	_generation += 1
 	for body: Variant in _bodies:
 		if is_instance_valid(body):
-			(body as Node).queue_free()
+			var node := body as Node
+			if node.get_parent() != null:
+				node.get_parent().remove_child(node)
+			node.queue_free()
 	_bodies.clear()
 	_asked.clear()
 	builds = 0

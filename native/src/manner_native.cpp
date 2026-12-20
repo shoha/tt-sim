@@ -116,7 +116,8 @@ static const char *slot_of_utf8(const std::string &kind, const std::string &mate
 	if (kind == "pane" || kind == "muntin" || kind == "glass") {
 		return "glass";
 	}
-	if (kind == "roof_part" || kind == "roof_flat" || kind == "ridge") {
+	if (kind == "roof_part" || kind == "roof_flat" || kind == "roof_round" ||
+			kind == "roof_profile" || kind == "ridge") {
 		return "roof";
 	}
 	if (kind == "door_handle") {
@@ -277,7 +278,36 @@ Array TTMannerNative::fit_batch(
 		double half_thickness,
 		double floor_level,
 		double eave_level) const {
+	Array out = make_typed_dict_array();
 	int32_t s_count = (int32_t)surfaces_verts.size();
+	int32_t p_count = (int32_t)piece_ids.size();
+	int32_t f_count = has_layout ? (int32_t)face_lengths.size() : 0;
+	int32_t total_ranges = (int32_t)(ranges_flat.size() / 2);
+
+	// Validate all parallel array bounds before dereferencing any raw pointers.
+	if (surfaces_norms.size() < s_count || surfaces_cols.size() < s_count ||
+			surfaces_kinds.size() < s_count) {
+		return out;
+	}
+	if (has_layout && (face_origins.size() < f_count || face_alongs.size() < f_count ||
+							  face_outs.size() < f_count)) {
+		return out;
+	}
+	if (piece_surface_idx.size() < p_count || piece_range_offsets.size() < p_count + 1 ||
+			piece_has_hinge.size() < p_count || piece_hinge_at.size() < p_count) {
+		return out;
+	}
+	const int32_t *ps = piece_surface_idx.ptr();
+	const int32_t *po = piece_range_offsets.ptr();
+	for (int32_t pi = 0; pi < p_count; ++pi) {
+		int32_t si = ps[pi];
+		int32_t r0 = po[pi];
+		int32_t r1 = po[pi + 1];
+		if (si < 0 || si >= s_count || r0 < 0 || r1 < r0 || r1 > total_ranges) {
+			return out;
+		}
+	}
+
 	std::vector<PackedVector3Array> sv((size_t)s_count);
 	std::vector<PackedVector3Array> sn((size_t)s_count);
 	std::vector<PackedColorArray> sc((size_t)s_count);
@@ -289,7 +319,6 @@ Array TTMannerNative::fit_batch(
 		sk[(size_t)i] = std::string(surfaces_kinds[i].utf8().get_data());
 	}
 
-	int32_t f_count = has_layout ? (int32_t)face_lengths.size() : 0;
 	std::vector<ttmanner::WallFace> faces((size_t)f_count);
 	if (f_count > 0) {
 		const Vector3 *fo = face_origins.ptr();
@@ -302,7 +331,6 @@ Array TTMannerNative::fit_batch(
 	}
 
 	const int32_t *rf = ranges_flat.ptr();
-	int32_t total_ranges = (int32_t)(ranges_flat.size() / 2);
 	std::vector<ttmanner::Range> all_ranges((size_t)total_ranges);
 	for (int32_t i = 0; i < total_ranges; ++i) {
 		all_ranges[(size_t)i] = { rf[i * 2], rf[i * 2 + 1] };
@@ -313,10 +341,6 @@ Array TTMannerNative::fit_batch(
 	const String k_u0("u0");
 	const String k_u1("u1");
 
-	Array out = make_typed_dict_array();
-	int32_t p_count = (int32_t)piece_ids.size();
-	const int32_t *ps = piece_surface_idx.ptr();
-	const int32_t *po = piece_range_offsets.ptr();
 	const int32_t *ph = piece_has_hinge.ptr();
 	const Vector3 *pa = piece_hinge_at.ptr();
 

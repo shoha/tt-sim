@@ -18,6 +18,10 @@ OUT_DIR=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--out-dir)
+			if [[ $# -lt 2 ]]; then
+				echo "Usage: $0 [--out-dir <dir>]" >&2
+				exit 2
+			fi
 			OUT_DIR="$2"
 			shift 2
 			;;
