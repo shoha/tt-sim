@@ -1,0 +1,15 @@
+Character Creator runtime addon and assets (addons/character_creator/, assets/base_mesh/,
+assets/animations/, assets/garments/, assets/materials/)
+
+The runtime base character mesh and morph targets are built from MakeHuman / MPFB2
+(https://github.com/makehumancommunity/mpfb2), released under the Creative Commons CC0 1.0
+Universal Public Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/).
+
+The retargeted humanoid animations in assets/animations/character_animations.glb are derived
+from the Quaternius Universal Animation Library (UAL1,
+https://quaternius.com/packs/universalanimationlibrary.html), released under the Creative
+Commons CC0 1.0 Universal Public Domain Dedication
+(https://creativecommons.org/publicdomain/zero/1.0/).
+
+The runtime addon scripts, shaders, garments and procedural material maps are part of this
+project's character creator integration.

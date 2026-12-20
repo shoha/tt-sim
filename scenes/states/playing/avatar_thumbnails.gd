@@ -15,6 +15,7 @@ extends Node
 ## The picture's size in pixels (tiles draw it smaller).
 const SIZE := Vector2i(240, 320)
 const NODE_NAME := "AvatarThumbnails"
+const MPFB2_VIEW_PATH := "res://scenes/board_token/mpfb2_token_view.gd"
 ## The figure's turn from facing the camera, for a three-quarter view.
 const TURN_RAD := -0.4
 
@@ -99,20 +100,35 @@ func _process(_delta: float) -> void:
 func _render(key: String, recipe: Dictionary) -> void:
 	_busy = true
 	var texture: Texture2D = null
-	var kit := AvatarTokenFactory.kit()
-	if kit != null:
-		var figure := kit.build_figure(recipe)
-		AvatarBuilderPreview.light_figure(figure)
+	var figure: Node3D = null
+	var bounds: Dictionary = {}
+	if AvatarTokenFactory.is_mpfb2(recipe):
+		var mpfb2_view_script: Variant = load(MPFB2_VIEW_PATH)
+		if mpfb2_view_script != null:
+			var view: Node3D = mpfb2_view_script.new()
+			view.set_living_idle_enabled(false)
+			if view.apply_recipe(recipe):
+				figure = view
+				bounds = view.measure_bounds()
+			else:
+				view.free()
+	else:
+		var kit := AvatarTokenFactory.kit()
+		if kit != null:
+			figure = kit.build_figure(recipe)
+			AvatarBuilderPreview.light_figure(figure)
+			bounds = AvatarBuilderFraming.measure(figure)
+
+	if figure != null:
 		_pivot.add_child(figure)
 		var aspect := float(SIZE.x) / float(SIZE.y)
 		var pitch := AvatarBuilderPreview.FULL_PITCH_DEG
-		var view := AvatarBuilderFraming.fit(
-			AvatarBuilderFraming.measure(figure), deg_to_rad(pitch), aspect
-		)
-		_camera.size = view.x
+		var view_fit := AvatarBuilderFraming.fit(bounds, deg_to_rad(pitch), aspect)
+		_camera.size = view_fit.x
 		_camera.basis = AvatarBuilderPreview.view_basis(pitch)
 		_camera.position = (
-			Vector3(0.0, view.y, 0.0) + _camera.basis.z * AvatarBuilderPreview.CAMERA_DISTANCE_M
+			Vector3(0.0, view_fit.y, 0.0)
+			+ _camera.basis.z * AvatarBuilderPreview.CAMERA_DISTANCE_M
 		)
 		# The skeleton re-poses as it enters the tree; draw on the frame after.
 		await get_tree().process_frame

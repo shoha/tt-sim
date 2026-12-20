@@ -18,6 +18,8 @@ extends RefCounted
 ## notes, in figurine's wording).
 
 const FORMAT := 1
+const MPFB2_ENGINE := "mpfb2"
+const MPFB2_RECIPE_PATH := "res://utils/character_creator_recipe.gd"
 const FACE_KINDS: Array[String] = ["eyes", "brows", "mouths", "marks"]
 ## Slots every figure has, whatever the recipe says.
 const REQUIRED_SLOTS: Array[String] = ["body", "head"]
@@ -134,6 +136,10 @@ static func resolve(
 ## after this. Keys the recipe has that this client does not know are kept as they are. A
 ## recipe saved with the legacy key "colours" (the British spelling) is read as "colors".
 static func normalized(recipe: Dictionary) -> Dictionary:
+	if String(recipe.get("engine", "")) == MPFB2_ENGINE:
+		var mpfb2: Variant = load(MPFB2_RECIPE_PATH)
+		if mpfb2 != null:
+			return mpfb2.normalized(recipe)
 	var out := with_current_keys(recipe.duplicate(true))
 	if out.has("format"):
 		out["format"] = int(out["format"])

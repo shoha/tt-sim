@@ -315,6 +315,9 @@ func _set_mesh_transparency(node: Node, alpha: float) -> void:
 		if child is AvatarTokenView:
 			(child as AvatarTokenView).set_hidden(alpha < 1.0)
 			continue
+		if child.name == &"Mpfb2View" and child.has_method(&"set_hidden"):
+			child.call(&"set_hidden", alpha < 1.0)
+			continue
 		if child is MeshInstance3D:
 			var mesh_instance := child as MeshInstance3D
 			# A painted pack mesh (TokenToon) fades through its blend variant and a `fade`

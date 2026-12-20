@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "base_mesh": "base_body.glb",
+  "rig_deltas": "rig_morph_deltas.json",
+  "morph_count": 50,
+  "morphs": [
+    {
+      "id": "height_tall",
+      "label": "Tall",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "height_short",
+      "label": "Short",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "weight_heavy",
+      "label": "Heavy",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "weight_thin",
+      "label": "Thin",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "muscle",
+      "label": "Muscular",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "age_older",
+      "label": "Older",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "age_younger",
+      "label": "Younger",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "gender_masculine",
+      "label": "Masculine",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "gender_feminine",
+      "label": "Feminine",
+      "category": "macro",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "shoulders_wide",
+      "label": "Broad Shoulders",
+      "category": "proportions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "waist_wide",
+      "label": "Wide Waist",
+      "category": "proportions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "hips_wide",
+      "label": "Wide Hips",
+      "category": "proportions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "torso_long",
+      "label": "Long Torso",
+      "category": "proportions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "legs_long",
+      "label": "Long Legs",
+      "category": "proportions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "style_heroic",
+      "label": "Heroic Scale",
+      "category": "stylized",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "style_miniature",
+      "label": "Tabletop Miniature",
+      "category": "stylized",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "style_chibi",
+      "label": "Chibi",
+      "category": "stylized",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "style_anime_proportions",
+      "label": "Anime Proportions",
+      "category": "stylized",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "style_stout_dwarf",
+      "label": "Stout Dwarf",
+      "category": "stylized",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "head_large",
+      "label": "Large Head",
+      "category": "stylized",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "hands_feet_large",
+      "label": "Large Hands & Feet",
+      "category": "stylized",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "jaw_stylized",
+      "label": "Stylized Jaw",
+      "category": "face_structure",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "chin_prominent",
+      "label": "Prominent Chin",
+      "category": "face_structure",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "chin_pointed",
+      "label": "Pointed Chin",
+      "category": "face_structure",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "cheekbones_high",
+      "label": "High Cheekbones",
+      "category": "face_structure",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "face_round",
+      "label": "Round Face",
+      "category": "face_structure",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "face_gaunt",
+      "label": "Gaunt Face",
+      "category": "face_structure",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "ears_pointed_elf",
+      "label": "Pointed Elf Ears",
+      "category": "face_structure",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "ears_large",
+      "label": "Large Ears",
+      "category": "face_structure",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "eyes_stylized",
+      "label": "Stylized Eyes",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "eye_size_large",
+      "label": "Large Eyes",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "eye_size_small",
+      "label": "Small Eyes",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "eye_spacing_wide",
+      "label": "Wide-Set Eyes",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "eye_tilt_up",
+      "label": "Upturned Eyes",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "eye_tilt_down",
+      "label": "Downturned Eyes",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "brow_heavy",
+      "label": "Heavy Brow",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "brow_arched",
+      "label": "Arched Brows",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "nose_long",
+      "label": "Long Nose",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "nose_wide",
+      "label": "Wide Nose",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "nose_upturned",
+      "label": "Upturned Nose",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "nose_hooked",
+      "label": "Hooked Nose",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "nose_bridge_high",
+      "label": "High Nose Bridge",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "lips_full",
+      "label": "Full Lips",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "lips_thin",
+      "label": "Thin Lips",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "mouth_wide",
+      "label": "Wide Mouth",
+      "category": "face_features",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "expr_smile",
+      "label": "Smile",
+      "category": "expressions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "expr_smirk",
+      "label": "Smirk",
+      "category": "expressions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "expr_scowl",
+      "label": "Scowl",
+      "category": "expressions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "expr_surprised",
+      "label": "Surprised",
+      "category": "expressions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    },
+    {
+      "id": "expr_blink",
+      "label": "Blink",
+      "category": "expressions",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "affects_rig": true
+    }
+  ]
+}

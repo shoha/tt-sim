@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "glb_path": "res://assets/animations/character_animations.glb",
+  "rig_type": "mpfb2_game_engine",
+  "bone_count": 53,
+  "rotation_only": true,
+  "fps": 30,
+  "source": {
+    "name": "Quaternius Universal Animation Library (UAL1)",
+    "author": "Quaternius",
+    "license": "CC0-1.0",
+    "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+    "download_url": "https://raw.githubusercontent.com/tilakpatell/tilakverse-assets/main/quaternius/universal-animation-library/Unreal-Godot/UAL1.glb",
+    "sha256": "d1cb4537efa4c06a953ca951e5935062f88c2580ac68e45045592d587bddb43d"
+  },
+  "default_animation": "idle",
+  "tt_sim_idle_alias": "battlewait01",
+  "clip_count": 12,
+  "clips": [
+    {
+      "id": "idle",
+      "display_name": "Idle",
+      "category": "animation",
+      "loop": true,
+      "duration": 2.5,
+      "source_clips": [
+        "Idle_Loop"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Natural standing idle with subtle breathing and weight shift."
+    },
+    {
+      "id": "battlewait01",
+      "display_name": "Tabletop Ready (tt-sim)",
+      "category": "animation",
+      "loop": true,
+      "duration": 2.5,
+      "source_clips": [
+        "Idle_Loop"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Default tabletop idle alias for tt-sim BoardTokenFactory compatibility.",
+      "alias_of": "idle"
+    },
+    {
+      "id": "combat_idle",
+      "display_name": "Combat Ready",
+      "category": "animation",
+      "loop": true,
+      "duration": 1.6667,
+      "source_clips": [
+        "Sword_Idle"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Alert battle-ready combat stance."
+    },
+    {
+      "id": "walk",
+      "display_name": "Walk",
+      "category": "animation",
+      "loop": true,
+      "duration": 1.3333,
+      "source_clips": [
+        "Walk_Loop"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "In-place walking cycle."
+    },
+    {
+      "id": "run",
+      "display_name": "Run",
+      "category": "animation",
+      "loop": true,
+      "duration": 0.9333,
+      "source_clips": [
+        "Jog_Fwd_Loop"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "In-place energetic running cycle."
+    },
+    {
+      "id": "wave",
+      "display_name": "Wave",
+      "category": "animation",
+      "loop": false,
+      "duration": 1.9667,
+      "source_clips": [
+        "Idle_Loop"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Friendly right-hand greeting wave over a natural idle posture."
+    },
+    {
+      "id": "cast_spell",
+      "display_name": "Cast Spell",
+      "category": "animation",
+      "loop": false,
+      "duration": 1.4667,
+      "source_clips": [
+        "Spell_Simple_Enter",
+        "Spell_Simple_Shoot",
+        "Spell_Simple_Exit"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Full arcane spellcasting gesture sequence."
+    },
+    {
+      "id": "attack_melee",
+      "display_name": "Melee Attack",
+      "category": "animation",
+      "loop": false,
+      "duration": 1.5333,
+      "source_clips": [
+        "Sword_Attack_Standing"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Standing melee weapon swing."
+    },
+    {
+      "id": "victory",
+      "display_name": "Victory",
+      "category": "animation",
+      "loop": false,
+      "duration": 4.0,
+      "source_clips": [
+        "Celebration"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Triumphant celebration emote."
+    },
+    {
+      "id": "pose_heroic",
+      "display_name": "Heroic Stance",
+      "category": "pose",
+      "loop": false,
+      "duration": 0.1,
+      "source_clips": [
+        "Idle_Loop"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Static confident hands-on-hips tabletop miniature pose."
+    },
+    {
+      "id": "pose_relaxed",
+      "display_name": "Relaxed Pose",
+      "category": "pose",
+      "loop": false,
+      "duration": 0.1,
+      "source_clips": [
+        "Idle_Loop"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Static natural relaxed standing pose."
+    },
+    {
+      "id": "pose_tpose",
+      "display_name": "T-Pose",
+      "category": "pose",
+      "loop": false,
+      "duration": 0.1,
+      "source_clips": [
+        "A_TPose"
+      ],
+      "license": "CC0-1.0",
+      "rotation_only": true,
+      "description": "Static canonical T-pose reference stance."
+    }
+  ]
+}

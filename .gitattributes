@@ -17,6 +17,15 @@ libraries/core/**/*.jpg filter=lfs diff=lfs merge=lfs -text
 assets/avatar_kit/**/*.glb filter=lfs diff=lfs merge=lfs -text
 assets/avatar_kit/**/*.png filter=lfs diff=lfs merge=lfs -text
 
+# The MPFB2 character creator runtime assets (synced by tools/sync_character_creator.sh):
+# GLBs and PNGs in LFS, manifests and Godot .import sidecars in plain git.
+assets/base_mesh/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/base_mesh/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets/animations/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/garments/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/garments/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets/materials/**/*.png filter=lfs diff=lfs merge=lfs -text
+
 # The built-in token packs (res://builtin_packs/, docs/ASSET_MANAGEMENT.md "Built-in packs"), the
 # same way: GLBs and icon PNGs in LFS, manifests and the constant `importer="keep"` sidecars in
 # plain git.

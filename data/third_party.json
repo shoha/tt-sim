@@ -60,6 +60,17 @@
 			"text_path": "res://data/licenses/godot-cpp.txt"
 		},
 		{
+			"id": "character_creator",
+			"group": "Code",
+			"name": "Character Creator (MPFB2 / UAL1)",
+			"what": "Runtime character assembler addon and CC0 base mesh, garments, materials and animations (MakeHuman / MPFB2 and Quaternius UAL1).",
+			"license": "CC0 1.0",
+			"covers": ["character_creator"],
+			"paths": ["addons/character_creator"],
+			"reflow": true,
+			"text_path": "res://data/licenses/character-creator.txt"
+		},
+		{
 			"id": "tabler",
 			"group": "Art, sound and type",
 			"name": "Tabler Icons",

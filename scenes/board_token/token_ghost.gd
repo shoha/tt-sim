@@ -84,8 +84,12 @@ const BUDGET_TOKENS := 16
 const BUDGET_PERIOD_S := 0.5
 ## Height above a token's base the budget aims at (the figure's chest), meters.
 const CHEST_HEIGHT_M := 0.9
-## Child names that are not the token's body.
-const SKIPPED_NAMES: Array[StringName] = [&"PlaceholderModel"]
+## Child names that are not the token's body (placeholders and translucent/retired eye overlays).
+const SKIPPED_NAMES: Array[StringName] = [
+	&"PlaceholderModel",
+	&"EyeTearLine",
+	&"EyeCornea",
+]
 
 static var enabled := DEFAULT_ENABLED
 ## Setting mirror: whether the level is drawn in the painted look. LevelEnvironmentManager's
