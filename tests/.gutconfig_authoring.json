@@ -40,6 +40,7 @@
 		"res://tests/unit/test_painter_water_landing.gd",
 		"res://tests/unit/test_painter_manner.gd",
 		"res://tests/unit/test_painter_metal_varyings.gd",
+		"res://tests/unit/test_painter_token_grid.gd",
 		"res://tests/unit/test_painted_classic_gate.gd",
 		"res://tests/unit/test_painter_trees.gd",
 		"res://tests/unit/test_painter_trees_draw.gd",

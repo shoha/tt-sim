@@ -74,7 +74,15 @@ const FULL_SHARE := 0.3
 ## ground under it (PainterDabs, synced after every rebuild of the field).
 const DISC := 0.0
 const BOX := 1.0
-const MAX_TOKENS := 32
+## Maximum tracked tokens in the O(1) spatial tile grid (1-based index stored in RGBA8 bytes).
+const MAX_TOKENS := 255
+## Legacy uniform-array capacity kept for PainterGrassMarks and non-grid fallback.
+const LEGACY_MAX_TOKENS := 32
+## Tile size (meters) and slot count per tile of the spatial token index grid (`tok_grid`, stored
+## as 2 adjacent RGBA8 texels per tile so texture width is 2 * gw).
+const TOK_TILE_M := 2.0
+const TOK_SLOTS := 8
+const TOK_GRID_MAX_DIM := 256
 ## Meters of empty field kept round the map's extent. The shader samples the field with a clamped
 ## edge, so a footprint cut by the field's last row (a tree near the map's edge) would be repeated
 ## outward as a thin dark streak running off the map; the margin holds
@@ -127,6 +135,8 @@ var _tokens := PackedVector4Array()
 var _casts := PackedVector4Array()
 ## The tokens' bodies on the floor (PoolTokenShadows.body_of), in _tokens' order.
 var _tok_bodies := PackedVector4Array()
+var _tok_grid_tex: ImageTexture = null
+var _tok_data_tex: ImageTexture = null
 var _token_bounds: Dictionary = {}
 var _watching := false
 var _numbers: Dictionary = {}
@@ -167,6 +177,9 @@ func release() -> void:
 	_tex = null
 	_tokens = PackedVector4Array()
 	_casts = PackedVector4Array()
+	_tok_bodies = PackedVector4Array()
+	_tok_grid_tex = null
+	_tok_data_tex = null
 	_token_bounds.clear()
 	_bodies.clear()
 	_soups.clear()
@@ -268,13 +281,16 @@ func _clear_ground() -> void:
 	if _surfaces == null:
 		return
 	var zero := PackedVector4Array()
-	zero.resize(MAX_TOKENS)
+	zero.resize(LEGACY_MAX_TOKENS)
 	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"occ_present", false)
 		material.set_shader_parameter(&"tok_n", 0)
 		material.set_shader_parameter(&"tok", zero)
 		material.set_shader_parameter(&"tok_cast", zero)
 		material.set_shader_parameter(&"tok_body", zero)
+		material.set_shader_parameter(&"tok_grid_present", false)
+		material.set_shader_parameter(&"tok_grid", null)
+		material.set_shader_parameter(&"tok_data", null)
 	var yard := _yard_material()
 	if yard != null:
 		yard.set_shader_parameter(&"occ_present", false)
@@ -445,7 +461,13 @@ static func disc(ch: int, x: float, z: float, r: float) -> Array:
 ## its corners rounded by `corner` meters, grown by `reach` (x the pool's, y the seam's, a negative
 ## one for none), with its `foot` (the foot's height times its weight, the weight; zero for none).
 static func box(
-	x: float, z: float, yaw: float, half: Vector2, reach: Vector2, corner: float, foot := Vector2.ZERO
+	x: float,
+	z: float,
+	yaw: float,
+	half: Vector2,
+	reach: Vector2,
+	corner: float,
+	foot := Vector2.ZERO
 ) -> Array:
 	return [BOX, 0.0, x, z, yaw, half.x, half.y, reach.x, reach.y, corner, foot.x, foot.y]
 
@@ -973,17 +995,144 @@ func _on_frame() -> void:
 	_tokens = now
 	_casts = casts
 	_tok_bodies = bodies
-	var padded := now.duplicate()
-	padded.resize(MAX_TOKENS)
-	var cast_padded := casts.duplicate()
-	cast_padded.resize(MAX_TOKENS)
-	var body_padded := bodies.duplicate()
-	body_padded.resize(MAX_TOKENS)
+	var legacy_n := mini(now.size(), LEGACY_MAX_TOKENS)
+	var padded := PackedVector4Array()
+	var cast_padded := PackedVector4Array()
+	var body_padded := PackedVector4Array()
+	padded.resize(LEGACY_MAX_TOKENS)
+	cast_padded.resize(LEGACY_MAX_TOKENS)
+	body_padded.resize(LEGACY_MAX_TOKENS)
+	for i in legacy_n:
+		padded[i] = now[i]
+		cast_padded[i] = casts[i]
+		body_padded[i] = bodies[i]
+	var has_grid := not now.is_empty()
+	var grid_info := {}
+	if has_grid:
+		grid_info = pack_token_grid(now, casts, bodies)
+		var tw: int = grid_info["tex_size"].x
+		var th: int = grid_info["tex_size"].y
+		var grid_img := Image.create_from_data(
+			tw, th, false, Image.FORMAT_RGBA8, grid_info["grid_bytes"]
+		)
+		if (
+			_tok_grid_tex != null
+			and _tok_grid_tex.get_width() == tw
+			and _tok_grid_tex.get_height() == th
+		):
+			_tok_grid_tex.update(grid_img)
+		else:
+			_tok_grid_tex = ImageTexture.create_from_image(grid_img)
+		var data_img := Image.create_from_data(
+			3, now.size(), false, Image.FORMAT_RGBAF, grid_info["data_bytes"]
+		)
+		if _tok_data_tex != null and _tok_data_tex.get_height() == now.size():
+			_tok_data_tex.update(data_img)
+		else:
+			_tok_data_tex = ImageTexture.create_from_image(data_img)
+	else:
+		_tok_grid_tex = null
+		_tok_data_tex = null
 	for material: ShaderMaterial in _surfaces.ground_materials():
 		material.set_shader_parameter(&"tok", padded)
 		material.set_shader_parameter(&"tok_cast", cast_padded)
 		material.set_shader_parameter(&"tok_body", body_padded)
-		material.set_shader_parameter(&"tok_n", now.size())
+		material.set_shader_parameter(&"tok_n", legacy_n)
+		material.set_shader_parameter(&"tok_grid_present", has_grid)
+		if has_grid:
+			material.set_shader_parameter(&"tok_grid", _tok_grid_tex)
+			material.set_shader_parameter(&"tok_data", _tok_data_tex)
+			material.set_shader_parameter(&"tok_grid_origin", grid_info["origin"])
+			material.set_shader_parameter(&"tok_grid_inv_step", grid_info["inv_step"])
+		else:
+			material.set_shader_parameter(&"tok_grid", null)
+			material.set_shader_parameter(&"tok_data", null)
+
+
+## Packs up to MAX_TOKENS tokens into a 2 m spatial tile index grid (2 adjacent RGBA8 texels per
+## tile = 8 1-based slots) and a 3 x N RGBA32F data table (col 0 = tok, col 1 = tok_cast, col 2 =
+## tok_body). Pure.
+static func pack_token_grid(
+	tokens: PackedVector4Array, casts: PackedVector4Array, bodies: PackedVector4Array
+) -> Dictionary:
+	var count := mini(tokens.size(), MAX_TOKENS)
+	if count <= 0:
+		return {}
+	var boxes := PackedVector4Array()
+	boxes.resize(count)
+	var min_x := INF
+	var min_z := INF
+	var max_x := -INF
+	var max_z := -INF
+	for i in count:
+		var t := tokens[i]
+		var c := casts[i] if i < casts.size() else Vector4.ZERO
+		var b := bodies[i] if i < bodies.size() else Vector4.ZERO
+		var r := maxf(t.z, 0.05)
+		var half_max := maxf(b.z, b.w) if b.z > 0.0 else r
+		var pad := maxf(maxf(r * 1.6, half_max * 1.85), 0.5) + 0.35
+		var ex := t.x + (c.x if c.w > 0.0 else 0.0)
+		var ez := t.y + (c.y if c.w > 0.0 else 0.0)
+		var x0 := minf(t.x, ex) - pad
+		var z0 := minf(t.y, ez) - pad
+		var x1 := maxf(t.x, ex) + pad
+		var z1 := maxf(t.y, ez) + pad
+		boxes[i] = Vector4(x0, z0, x1, z1)
+		min_x = minf(min_x, x0)
+		min_z = minf(min_z, z0)
+		max_x = maxf(max_x, x1)
+		max_z = maxf(max_z, z1)
+	var ox := floorf(min_x / TOK_TILE_M) * TOK_TILE_M
+	var oz := floorf(min_z / TOK_TILE_M) * TOK_TILE_M
+	var span_x := maxf(max_x - ox, TOK_TILE_M)
+	var span_z := maxf(max_z - oz, TOK_TILE_M)
+	var step := maxf(TOK_TILE_M, maxf(span_x, span_z) / float(TOK_GRID_MAX_DIM))
+	var inv_step := 1.0 / step
+	var gw := clampi(int(ceilf(span_x * inv_step)), 1, TOK_GRID_MAX_DIM)
+	var gh := clampi(int(ceilf(span_z * inv_step)), 1, TOK_GRID_MAX_DIM)
+	var grid_bytes := PackedByteArray()
+	grid_bytes.resize(gw * gh * TOK_SLOTS)
+	var data_floats := PackedFloat32Array()
+	data_floats.resize(count * 3 * 4)
+	for i in count:
+		var box := boxes[i]
+		var tx0 := clampi(int(floorf((box.x - ox) * inv_step)), 0, gw - 1)
+		var tz0 := clampi(int(floorf((box.y - oz) * inv_step)), 0, gh - 1)
+		var tx1 := clampi(int(floorf((box.z - ox) * inv_step)), 0, gw - 1)
+		var tz1 := clampi(int(floorf((box.w - oz) * inv_step)), 0, gh - 1)
+		var slot_id := i + 1
+		for tz in range(tz0, tz1 + 1):
+			var row := tz * gw
+			for tx in range(tx0, tx1 + 1):
+				var base := (row + tx) * TOK_SLOTS
+				for s in TOK_SLOTS:
+					if grid_bytes[base + s] == 0:
+						grid_bytes[base + s] = slot_id
+						break
+		var t := tokens[i]
+		var c := casts[i] if i < casts.size() else Vector4.ZERO
+		var b := bodies[i] if i < bodies.size() else Vector4.ZERO
+		var off := i * 12
+		data_floats[off] = t.x
+		data_floats[off + 1] = t.y
+		data_floats[off + 2] = t.z
+		data_floats[off + 3] = t.w
+		data_floats[off + 4] = c.x
+		data_floats[off + 5] = c.y
+		data_floats[off + 6] = c.z
+		data_floats[off + 7] = c.w
+		data_floats[off + 8] = b.x
+		data_floats[off + 9] = b.y
+		data_floats[off + 10] = b.z
+		data_floats[off + 11] = b.w
+	return {
+		"origin": Vector2(ox, oz),
+		"size": Vector2i(gw, gh),
+		"tex_size": Vector2i(gw * 2, gh),
+		"inv_step": inv_step,
+		"grid_bytes": grid_bytes,
+		"data_bytes": data_floats.to_byte_array(),
+	}
 
 
 ## A token's footprint in its body's space ({center, radius, half_height, half}), cached by the

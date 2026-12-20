@@ -542,6 +542,15 @@ uniform vec2 tok_k = vec2(0.0);
 uniform vec4 tok_cast[32];
 uniform vec4 tok_body[32];
 uniform vec2 tok_pool = vec2(0.0);
+// Spatial 2 m tile index grid for O(1) token shadow lookup (up to 255 tokens, PainterOcclusion):
+// tok_grid RGBA8 stores up to 8 1-based token indices per tile across 2 adjacent texels (width
+// 2 * gw, 0 = empty; texel 1 is fetched only when texel 0's 4th slot is occupied); tok_data is
+// 3 x N RGBA32F (col 0 = tok, col 1 = tok_cast, col 2 = tok_body). Falls back to tok[32] when off.
+uniform sampler2D tok_grid : hint_default_black, filter_nearest, repeat_disable;
+uniform highp sampler2D tok_data : hint_default_black, filter_nearest, repeat_disable;
+uniform vec2 tok_grid_origin = vec2(0.0);
+uniform float tok_grid_inv_step = 0.5;
+uniform bool tok_grid_present = false;
 // Under the open sky, the strength of the soft cool mark a token's body sits on (the sheet's
 // token-seat): a shadowless mood sets it, a mood with cast shadows leaves it 0.
 uniform float tok_seat = 0.0;
@@ -1445,6 +1454,29 @@ void vertex() {
 	v_xz = wp.xz;
 }
 
+ivec4 tok_tile_slots(vec2 xz, int half_i) {
+	ivec2 gsize = textureSize(tok_grid, 0);
+	int gw = gsize.x >> 1;
+	ivec2 tc = ivec2(floor((xz - tok_grid_origin) * tok_grid_inv_step));
+	if (tc.x < 0 || tc.y < 0 || tc.x >= gw || tc.y >= gsize.y) {
+		return ivec4(0);
+	}
+	return ivec4(texelFetch(tok_grid, ivec2(tc.x * 2 + half_i, tc.y), 0) * 255.0 + 0.5);
+}
+
+int tok_slot_at(ivec4 slots, int k) {
+	if (k == 0) {
+		return slots.x;
+	}
+	if (k == 1) {
+		return slots.y;
+	}
+	if (k == 2) {
+		return slots.z;
+	}
+	return slots.w;
+}
+
 // The contact occlusion at `xz`: x the pool, y the seam, each a flat brush-edged shape (the field's
 // 0.5 contour, moved by the ground's own noise), then the tokens' feet: a wider pool joins x, and z
 // is the disc right under the feet (a deeper step on top of the seam). light() shows the pool only
@@ -1485,13 +1517,37 @@ vec3 contact_at(vec3 p, vec2 xz) {
 		occ.xy = max(occ.xy, cover * occ_k.xy);
 #endif
 	}
-	for (int i = 0; i < tok_n; i++) {
-		vec4 t = tok[i];
-		float on_foot = 1.0 - smoothstep(0.35, 0.9, abs(v_wy - t.w));
-		float d = length(xz - t.xy) / max(t.z, 0.05);
+	if (tok_grid_present) {
+		ivec4 s0 = tok_tile_slots(xz, 0);
+		if (s0.x > 0) {
+			float wob = (p_noise(p * 3.1 + 40.0) - 0.5) * 0.25;
+			for (int half_i = 0; half_i < 2; half_i++) {
+				ivec4 slots = half_i == 0 ? s0 : tok_tile_slots(xz, 1);
+				for (int k = 0; k < 4; k++) {
+					int idx = tok_slot_at(slots, k);
+					if (idx <= 0) {
+						break;
+					}
+					vec4 t = texelFetch(tok_data, ivec2(0, idx - 1), 0);
+					float on_foot = 1.0 - smoothstep(0.35, 0.9, abs(v_wy - t.w));
+					float d = length(xz - t.xy) / max(t.z, 0.05);
+					occ.z = max(occ.z, (1.0 - smoothstep(0.7, 0.95, d + wob)) * on_foot * tok_k.x);
+					occ.x = max(occ.x, (1.0 - smoothstep(1.0, 1.35, d + wob)) * on_foot * tok_k.y);
+				}
+				if (half_i == 0 && s0.w <= 0) {
+					break;
+				}
+			}
+		}
+	} else if (tok_n > 0) {
 		float wob = (p_noise(p * 3.1 + 40.0) - 0.5) * 0.25;
-		occ.z = max(occ.z, (1.0 - smoothstep(0.7, 0.95, d + wob)) * on_foot * tok_k.x);
-		occ.x = max(occ.x, (1.0 - smoothstep(1.0, 1.35, d + wob)) * on_foot * tok_k.y);
+		for (int i = 0; i < tok_n; i++) {
+			vec4 t = tok[i];
+			float on_foot = 1.0 - smoothstep(0.35, 0.9, abs(v_wy - t.w));
+			float d = length(xz - t.xy) / max(t.z, 0.05);
+			occ.z = max(occ.z, (1.0 - smoothstep(0.7, 0.95, d + wob)) * on_foot * tok_k.x);
+			occ.x = max(occ.x, (1.0 - smoothstep(1.0, 1.35, d + wob)) * on_foot * tok_k.y);
+		}
 	}
 	return occ;
 }
@@ -2259,50 +2315,97 @@ void light() {
 			// to nothing at its tip. How far both take the floor toward the violet follows the
 			// floor's own light (LP_TOK_DEPTH): all the way in shade, about half in a bright pool, so
 			// the pool still glows through as a dusky rose.
-			if (tok_n > 0) {
+			if (tok_grid_present || tok_n > 0) {
 				float contact_k = 0.0;
 				float cast_k = 0.0;
-				for (int i = 0; i < tok_n; i++) {
-					vec4 t = tok[i];
-					vec4 b = tok_body[i];
-					// Only the ground near the feet's height, with a tolerance that grows with the token's
-					// size, since the feet's height comes from the model's bounds.
-					float r = max(t.z, 0.05);
-					float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
-					// The body's axes and half extents; a token without a box is a disc of its radius.
-					vec2 ax = b.z > 0.0 ? b.xy : vec2(1.0, 0.0);
-					vec2 half_ext = b.z > 0.0 ? b.zw : vec2(r);
-					float foot = min(half_ext.x, half_ext.y);
-					// A small figure's box is wider than its body: its contact draws on a smaller ellipse.
-					half_ext *= mix(LP_TOK_SMALL.x, 1.0, smoothstep(LP_TOK_SMALL.y, LP_TOK_SMALL.z, foot));
-					vec2 rel = v_xz - t.xy;
-					vec4 c = tok_cast[i];
-					float len = length(c.xy);
-					vec2 dir = len > 0.01 ? c.xy / len : vec2(0.0);
-					vec2 lean = rel - dir * (LP_TOK_LEAN * foot);
-					vec2 e = vec2(dot(lean, ax), dot(lean, vec2(-ax.y, ax.x))) / half_ext;
-					float contact = (1.0 - smoothstep(LP_TOK_CONTACT.x, LP_TOK_CONTACT.y, length(e))) * tok_pool.x;
-					if (c.w > 0.0 && len > 0.01) {
-						// The contact's outer edge along the cast's direction, from the token's centre.
-						vec2 de = vec2(dot(dir, ax), dot(dir, vec2(-ax.y, ax.x))) / half_ext;
-						float root = LP_TOK_LEAN * foot + LP_TOK_CONTACT.y / max(length(de), 1.0e-3);
-						float u = (dot(rel, dir) - root) / len;
-						float across = abs(dot(rel, vec2(-dir.y, dir.x))) / (foot * mix(LP_TOK_CAST_WIDTH.x, LP_TOK_CAST_WIDTH.y, clamp(u, 0.0, 1.0)));
-						float tongue = (1.0 - smoothstep(0.5, 1.0, across)) * smoothstep(LP_TOK_CAST_FADE.x, LP_TOK_CAST_FADE.y, u) * (1.0 - smoothstep(LP_TOK_CAST_FADE.z, 1.0, u));
-						cast_k = max(cast_k, tongue * c.w * tok_pool.y * on_foot);
+				bool any_tok = false;
+				if (tok_grid_present) {
+					ivec4 s0 = tok_tile_slots(v_xz, 0);
+					if (s0.x > 0) {
+						any_tok = true;
+						for (int half_i = 0; half_i < 2; half_i++) {
+							ivec4 slots = half_i == 0 ? s0 : tok_tile_slots(v_xz, 1);
+							for (int k = 0; k < 4; k++) {
+								int idx = tok_slot_at(slots, k);
+								if (idx <= 0) {
+									break;
+								}
+								vec4 t = texelFetch(tok_data, ivec2(0, idx - 1), 0);
+								vec4 c = texelFetch(tok_data, ivec2(1, idx - 1), 0);
+								vec4 b = texelFetch(tok_data, ivec2(2, idx - 1), 0);
+								float r = max(t.z, 0.05);
+								float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
+								vec2 ax = b.z > 0.0 ? b.xy : vec2(1.0, 0.0);
+								vec2 half_ext = b.z > 0.0 ? b.zw : vec2(r);
+								float foot = min(half_ext.x, half_ext.y);
+								half_ext *= mix(LP_TOK_SMALL.x, 1.0, smoothstep(LP_TOK_SMALL.y, LP_TOK_SMALL.z, foot));
+								vec2 rel = v_xz - t.xy;
+								float len = length(c.xy);
+								vec2 dir = len > 0.01 ? c.xy / len : vec2(0.0);
+								vec2 lean = rel - dir * (LP_TOK_LEAN * foot);
+								vec2 e = vec2(dot(lean, ax), dot(lean, vec2(-ax.y, ax.x))) / half_ext;
+								float contact = (1.0 - smoothstep(LP_TOK_CONTACT.x, LP_TOK_CONTACT.y, length(e))) * tok_pool.x;
+								if (c.w > 0.0 && len > 0.01) {
+									vec2 de = vec2(dot(dir, ax), dot(dir, vec2(-ax.y, ax.x))) / half_ext;
+									float root = LP_TOK_LEAN * foot + LP_TOK_CONTACT.y / max(length(de), 1.0e-3);
+									float u = (dot(rel, dir) - root) / len;
+									float across = abs(dot(rel, vec2(-dir.y, dir.x))) / (foot * mix(LP_TOK_CAST_WIDTH.x, LP_TOK_CAST_WIDTH.y, clamp(u, 0.0, 1.0)));
+									float tongue = (1.0 - smoothstep(0.5, 1.0, across)) * smoothstep(LP_TOK_CAST_FADE.x, LP_TOK_CAST_FADE.y, u) * (1.0 - smoothstep(LP_TOK_CAST_FADE.z, 1.0, u));
+									cast_k = max(cast_k, tongue * c.w * tok_pool.y * on_foot);
+								}
+								contact_k = max(contact_k, contact * on_foot);
+							}
+							if (half_i == 0 && s0.w <= 0) {
+								break;
+							}
+						}
 					}
-					contact_k = max(contact_k, contact * on_foot);
+				} else {
+					any_tok = true;
+					for (int i = 0; i < tok_n; i++) {
+						vec4 t = tok[i];
+						vec4 b = tok_body[i];
+						// Only the ground near the feet's height, with a tolerance that grows with the token's
+						// size, since the feet's height comes from the model's bounds.
+						float r = max(t.z, 0.05);
+						float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
+						// The body's axes and half extents; a token without a box is a disc of its radius.
+						vec2 ax = b.z > 0.0 ? b.xy : vec2(1.0, 0.0);
+						vec2 half_ext = b.z > 0.0 ? b.zw : vec2(r);
+						float foot = min(half_ext.x, half_ext.y);
+						// A small figure's box is wider than its body: its contact draws on a smaller ellipse.
+						half_ext *= mix(LP_TOK_SMALL.x, 1.0, smoothstep(LP_TOK_SMALL.y, LP_TOK_SMALL.z, foot));
+						vec2 rel = v_xz - t.xy;
+						vec4 c = tok_cast[i];
+						float len = length(c.xy);
+						vec2 dir = len > 0.01 ? c.xy / len : vec2(0.0);
+						vec2 lean = rel - dir * (LP_TOK_LEAN * foot);
+						vec2 e = vec2(dot(lean, ax), dot(lean, vec2(-ax.y, ax.x))) / half_ext;
+						float contact = (1.0 - smoothstep(LP_TOK_CONTACT.x, LP_TOK_CONTACT.y, length(e))) * tok_pool.x;
+						if (c.w > 0.0 && len > 0.01) {
+							// The contact's outer edge along the cast's direction, from the token's centre.
+							vec2 de = vec2(dot(dir, ax), dot(dir, vec2(-ax.y, ax.x))) / half_ext;
+							float root = LP_TOK_LEAN * foot + LP_TOK_CONTACT.y / max(length(de), 1.0e-3);
+							float u = (dot(rel, dir) - root) / len;
+							float across = abs(dot(rel, vec2(-dir.y, dir.x))) / (foot * mix(LP_TOK_CAST_WIDTH.x, LP_TOK_CAST_WIDTH.y, clamp(u, 0.0, 1.0)));
+							float tongue = (1.0 - smoothstep(0.5, 1.0, across)) * smoothstep(LP_TOK_CAST_FADE.x, LP_TOK_CAST_FADE.y, u) * (1.0 - smoothstep(LP_TOK_CAST_FADE.z, 1.0, u));
+							cast_k = max(cast_k, tongue * c.w * tok_pool.y * on_foot);
+						}
+						contact_k = max(contact_k, contact * on_foot);
+					}
 				}
-				vec3 shade_tone = lp_room(vec4(lp.rgb, 0.0), f_lit / f_edge.y) * f_edge.y;
-				vec3 ring = lp_unit(lp_lin(lp_mid_of(lp.rgb))) * lp_luma(shade_tone);
-				vec3 violet = mix(shade_tone, ring, LP_TOK_VIOLET);
-				float bright = smoothstep(LP_TOK_DEPTH.x, LP_TOK_DEPTH.y, lp_luma(col));
-				float depth = mix(1.0, LP_TOK_DEPTH.z, bright);
-				// The cast never goes below the violet itself, so past the pool's edge, where the
-				// floor is already the room's shade, it fades out instead of blackening the shade.
-				col = mix(col, min(col, violet), clamp(cast_k, 0.0, 1.0) * depth);
-				vec3 tone = min(col, violet * mix(LP_TOK_CONTACT.z, 1.0, bright));
-				col = mix(col, tone, clamp(contact_k, 0.0, 1.0) * depth);
+				if (any_tok && (contact_k > 0.0 || cast_k > 0.0)) {
+					vec3 shade_tone = lp_room(vec4(lp.rgb, 0.0), f_lit / f_edge.y) * f_edge.y;
+					vec3 ring = lp_unit(lp_lin(lp_mid_of(lp.rgb))) * lp_luma(shade_tone);
+					vec3 violet = mix(shade_tone, ring, LP_TOK_VIOLET);
+					float bright = smoothstep(LP_TOK_DEPTH.x, LP_TOK_DEPTH.y, lp_luma(col));
+					float depth = mix(1.0, LP_TOK_DEPTH.z, bright);
+					// The cast never goes below the violet itself, so past the pool's edge, where the
+					// floor is already the room's shade, it fades out instead of blackening the shade.
+					col = mix(col, min(col, violet), clamp(cast_k, 0.0, 1.0) * depth);
+					vec3 tone = min(col, violet * mix(LP_TOK_CONTACT.z, 1.0, bright));
+					col = mix(col, tone, clamp(contact_k, 0.0, 1.0) * depth);
+				}
 			}
 		} else if (f_occ.x > 0.0 || f_occ.y > 0.0 || f_occ.z > 0.0) {
 			float lr = lum(f_shd) / max(lum(f_lit), 0.001);
@@ -2319,16 +2422,43 @@ void light() {
 		// a small token reads as standing on the ground with no cast shadow to tie it there.
 		if (light_pool_on <= 0.0 && tok_seat > 0.0) {
 			float seat = 0.0;
-			for (int i = 0; i < tok_n; i++) {
-				vec4 t = tok[i];
-				vec4 b = tok_body[i];
-				float r = max(t.z, 0.05);
-				float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
-				vec2 ax = b.z > 0.0 ? b.xy : vec2(1.0, 0.0);
-				vec2 half_ext = b.z > 0.0 ? b.zw : vec2(r);
-				vec2 rel = v_xz - t.xy;
-				vec2 e = vec2(dot(rel, ax), dot(rel, vec2(-ax.y, ax.x))) / half_ext;
-				seat = max(seat, (1.0 - smoothstep(TOK_SEAT_EDGE.x, TOK_SEAT_EDGE.y, length(e))) * on_foot);
+			if (tok_grid_present) {
+				ivec4 s0 = tok_tile_slots(v_xz, 0);
+				if (s0.x > 0) {
+					for (int half_i = 0; half_i < 2; half_i++) {
+						ivec4 slots = half_i == 0 ? s0 : tok_tile_slots(v_xz, 1);
+						for (int k = 0; k < 4; k++) {
+							int idx = tok_slot_at(slots, k);
+							if (idx <= 0) {
+								break;
+							}
+							vec4 t = texelFetch(tok_data, ivec2(0, idx - 1), 0);
+							vec4 b = texelFetch(tok_data, ivec2(2, idx - 1), 0);
+							float r = max(t.z, 0.05);
+							float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
+							vec2 ax = b.z > 0.0 ? b.xy : vec2(1.0, 0.0);
+							vec2 half_ext = b.z > 0.0 ? b.zw : vec2(r);
+							vec2 rel = v_xz - t.xy;
+							vec2 e = vec2(dot(rel, ax), dot(rel, vec2(-ax.y, ax.x))) / half_ext;
+							seat = max(seat, (1.0 - smoothstep(TOK_SEAT_EDGE.x, TOK_SEAT_EDGE.y, length(e))) * on_foot);
+						}
+						if (half_i == 0 && s0.w <= 0) {
+							break;
+						}
+					}
+				}
+			} else {
+				for (int i = 0; i < tok_n; i++) {
+					vec4 t = tok[i];
+					vec4 b = tok_body[i];
+					float r = max(t.z, 0.05);
+					float on_foot = 1.0 - smoothstep(0.35 + r, 0.9 + r, abs(v_wy - t.w));
+					vec2 ax = b.z > 0.0 ? b.xy : vec2(1.0, 0.0);
+					vec2 half_ext = b.z > 0.0 ? b.zw : vec2(r);
+					vec2 rel = v_xz - t.xy;
+					vec2 e = vec2(dot(rel, ax), dot(rel, vec2(-ax.y, ax.x))) / half_ext;
+					seat = max(seat, (1.0 - smoothstep(TOK_SEAT_EDGE.x, TOK_SEAT_EDGE.y, length(e))) * on_foot);
+				}
 			}
 			col = mix(col, col * TOK_SEAT_TONE, clamp(seat * tok_seat, 0.0, 1.0));
 		}
