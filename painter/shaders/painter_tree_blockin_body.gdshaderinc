@@ -16,6 +16,28 @@
 #ifdef TREE_BURN
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 #endif
+#ifdef TREE_IMPOSTOR_BAKE
+uniform int bake_pass = 0;
+uniform vec3 bake_center = vec3(0.0);
+uniform float bake_radius = 10.0;
+uniform vec3 bake_view_dir = vec3(0.0, 0.0, 1.0);
+
+float bake_role_enc(float r_in, bool dep_fixed) {
+	if (dep_fixed) {
+		return 1.0;
+	}
+	if (r_in < 0.5) {
+		return 0.0;
+	}
+	if (abs(r_in - 1.0) < 0.5) {
+		return 0.25;
+	}
+	if (r_in > 7.5) {
+		return 0.5;
+	}
+	return 0.75;
+}
+#endif
 
 uniform float silhouette = 0.0;
 // tt-sim (tree-swap): the camera masses' material (PainterTreeFast) sets this, so while a canopy fade
@@ -1008,8 +1030,47 @@ void fragment() {
 		// limb coordinates).
 		ALBEDO = lp_plant_paint(v_pool, ALBEDO, wood ? normalize(v_wn).y : v_fn.y);
 	}
+#ifdef TREE_IMPOSTOR_BAKE
+	{
+		bool b_snow_fixed = false;
+		float b_snow_tone = 0.7;
+		if (wood) {
+			float b_sc = dot(n, w_up);
+			float b_bnd = snow_bnd18(w_sa) + (p_noise(vec3(w_s / (w_wl * 0.8), 11.0, w_sd)) - 0.5) * 0.3;
+			bool b_on_top = w_sa > 0.04 && b_sc > b_bnd;
+			if (w_out || b_on_top) {
+				b_snow_fixed = true;
+				b_snow_tone = (!w_out && b_sc < b_bnd + 0.24) ? 0.12 : 0.72;
+			}
+			if (w_drift) {
+				b_snow_fixed = true;
+				b_snow_tone = 0.72;
+			}
+		}
+		float b_bias = -v_under * 0.35 * calm * crown_occ;
+		if (foliage) {
+			b_bias += (wob - 0.5) * jit + tb17;
+		} else if (wood && w_twig < 0.6) {
+			b_bias += ((p_noise(vec3(w_s / (w_wl * 0.45), 2.0, w_sd)) - 0.5) * 1.2 + (p_noise(vec3(w_a * 2.5, w_s / (w_wl * 5.0), w_sd + 3.0)) - 0.5) * 0.6) * limb_turn19;
+		}
+		float b_depth = clamp(dot(v_wp - bake_center, bake_view_dir) / max(2.0 * bake_radius, 0.01) + 0.5, 0.0, 1.0);
+		float b_snow_r = b_snow_fixed ? 1.0 : (foliage ? clamp(smoothstep(0.1, 0.55, n.y) / max(dep_threshold(v_wp, 0.5), 0.15) * 0.25, 0.0, 1.0) : 0.0);
+		if (bake_pass == 0) {
+			ALBEDO = vec3(
+				bake_role_enc(role, b_snow_fixed),
+				b_snow_fixed ? b_snow_tone : clamp(b_bias * 0.5 + 0.5, 0.0, 1.0),
+				clamp(variant, 0.0, 1.0)
+			);
+		} else if (bake_pass == 1) {
+			ALBEDO = clamp(normalize(ln) * 0.5 + 0.5, vec3(0.0), vec3(1.0));
+		} else {
+			ALBEDO = vec3(b_depth, b_snow_r, 0.0);
+		}
+	}
+#endif
 }
 
+#ifndef TREE_IMPOSTOR_BAKE
 // The color is the palette's (ALBEDO, ambient off): the sun only steps the block-in into the cool
 // shade where a cast shadow falls on it (tree_cast; a building's, another crown's). Under the light
 // pools (light_pool.gdshaderinc) the fragment stage has painted it, and the key gives nothing.
@@ -1018,3 +1079,4 @@ void light() {
 		DIFFUSE_LIGHT += light_pool_on > 0.0 ? vec3(1.0) : mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp));
 	}
 }
+#endif

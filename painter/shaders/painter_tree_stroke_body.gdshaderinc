@@ -24,6 +24,28 @@
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 varying flat float v_heat;
 #endif
+#ifdef TREE_IMPOSTOR_BAKE
+uniform int bake_pass = 0;
+uniform vec3 bake_center = vec3(0.0);
+uniform float bake_radius = 10.0;
+uniform vec3 bake_view_dir = vec3(0.0, 0.0, 1.0);
+
+float bake_role_enc(float r_in, bool dep_fixed) {
+	if (dep_fixed) {
+		return 1.0;
+	}
+	if (r_in < 0.5) {
+		return 0.0;
+	}
+	if (abs(r_in - 1.0) < 0.5) {
+		return 0.25;
+	}
+	if (r_in > 7.5) {
+		return 0.5;
+	}
+	return 0.75;
+}
+#endif
 
 uniform sampler2DArray brushes : filter_linear_mipmap, repeat_disable;
 uniform float stroke_scale = 1.0;
@@ -989,7 +1011,11 @@ void vertex() {
 				edge = crown_edge18(ndl);
 			}
 			float rim = 1.0 - max(0.0, dot(normalize(mix(wn, fnw, 0.7 * has_form)), to_cam));
+#ifdef TREE_IMPOSTOR_BAKE
+			edge = max(0.35, rim * rim);
+#else
 			edge = max(edge, rim * rim);
+#endif
 			if (is_mark || flick) {
 				edge = 1.0;
 			}
@@ -1216,6 +1242,21 @@ void vertex() {
 				}
 				v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, lp_n), v_col, fnw.y);
 			}
+#ifdef TREE_IMPOSTOR_BAKE
+			{
+				float b_role = (is_mark && (mk & 2) != 0) ? 5.0 : role;
+				float b_bias = -under * 0.35 * calm * crown_occ + jit + (value - 1.0) * 0.35;
+				float b_depth = clamp(dot(center - bake_center, bake_view_dir) / max(2.0 * bake_radius, 0.01) + 0.5, 0.0, 1.0);
+				float b_snow_r = foliage ? clamp(smoothstep(0.1, 0.55, wn.y) / max(dep_threshold(anchor, fract(rnd * 23.17 + 0.4)), 0.15) * 0.25, 0.0, 1.0) : 0.0;
+				if (bake_pass == 0) {
+					v_col = vec3(bake_role_enc(b_role, false), clamp(b_bias * 0.5 + 0.5, 0.0, 1.0), clamp(variant, 0.0, 1.0));
+				} else if (bake_pass == 1) {
+					v_col = clamp(normalize(ln) * 0.5 + 0.5, vec3(0.0), vec3(1.0));
+				} else {
+					v_col = vec3(b_depth, b_snow_r, 0.0);
+				}
+			}
+#endif
 			if (silhouette > 1.5) {
 				v_col = foliage && !is_shadow ? vec3(0.0) : vec3(1.0);
 			} else if (silhouette > 0.5) {
@@ -1315,6 +1356,7 @@ void fragment() {
 #endif
 }
 
+#ifndef TREE_IMPOSTOR_BAKE
 // The color is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool
 // shade where its cast shadow falls (tree_cast). Strokes cast no shadow (their nodes do not).
 // Under the light pools (light_pool.gdshaderinc) the vertex stage has painted the stroke, and the
@@ -1324,3 +1366,4 @@ void light() {
 		DIFFUSE_LIGHT += light_pool_on > 0.0 ? vec3(1.0) : mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
 	}
 }
+#endif

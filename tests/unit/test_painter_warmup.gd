@@ -69,6 +69,9 @@ func test_the_copied_constants_are_the_owners() -> void:
 	assert_eq(PainterWarmup.TREE_BLOCKIN_BARE, PainterTrees.BLOCKIN_BARE_SHADER)
 	assert_eq(PainterWarmup.TREE_BLOCKIN_FAST, PainterTreeFast.SHADER)
 	assert_eq(PainterWarmup.TREE_BLOCKIN_FAST_BARE, PainterTreeFast.BARE_SHADER)
+	assert_eq(PainterWarmup.TREE_IMPOSTOR, PainterTreeImpostor.SHADER)
+	assert_eq(PainterWarmup.TREE_BAKE_BLOCKIN, PainterTreeImpostorBake.BAKE_BLOCKIN_SHADER)
+	assert_eq(PainterWarmup.TREE_BAKE_STROKE, PainterTreeImpostorBake.BAKE_STROKE_SHADER)
 	assert_eq(PainterWarmup.WATER, PainterWater.SHADER)
 	assert_eq(PainterWarmup.WATERFALL, PainterWater.FALL_SHADER)
 	assert_eq(PainterWarmup.SKY, PainterScene.SKY_SHADER)
@@ -105,6 +108,11 @@ func test_the_layouts_match_the_real_producers() -> void:
 		_format_of(_sample_named("tree_blockin")),
 		PainterTreeMeshes.block(1).surface_get_format(0),
 		"tree blocks"
+	)
+	assert_eq(
+		_format_of(_sample_named("tree_impostor")),
+		PainterTreeImpostor.quad_mesh().surface_get_format(0),
+		"tree impostor"
 	)
 	var chunk: Dictionary = TerrainMeshBuilder.warmup_samples()[0]
 	assert_eq(_format_of(_sample_named("ground")), _format_of(chunk), "ground chunk")
