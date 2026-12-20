@@ -32,7 +32,7 @@ var living_idle_enabled: bool = true:
 var skin_color: Color = CharacterRecipe.DEFAULT_SKIN_COLOR
 var eye_color: Color = CharacterRecipe.DEFAULT_EYE_COLOR
 var eyebrow_color: Color = CharacterRecipe.DEFAULT_EYEBROW_COLOR
-var shading_mode: String = CharacterRecipe.SHADING_STYLIZED
+var shading_mode: String = CharacterRecipe.SHADING_TTSIM_PAINTED
 
 var _equipped_slots: Dictionary = {}  # slot (String) -> { "id": String, "manifest": Dictionary, "meshes": Array[MeshInstance3D] }
 var _garment_tints: Dictionary = {}   # garment_id (String) -> Color
@@ -108,7 +108,11 @@ func load_base_character(
 			if facial_mi.skin != null:
 				facial_mi.skin = facial_mi.skin.duplicate() as Skin
 			_duplicate_surface_materials(facial_mi)
-			MaterialLibrary.enhance_facial_submesh(facial_mi, shading_mode == CharacterRecipe.SHADING_STYLIZED)
+			MaterialLibrary.enhance_facial_submesh(
+				facial_mi,
+				shading_mode != CharacterRecipe.SHADING_REALISTIC,
+				shading_mode
+			)
 
 	# Configure UV cutout mask compositor and body ShaderMaterial.
 	mask_compositor = BodyMaskCompositor.new()
@@ -305,7 +309,12 @@ func equip_garment(manifest: Dictionary) -> Error:
 		# then apply tactile PBR presets from MaterialLibrary (explicit manifest
 		# material_types or smart material-name inference).
 		_duplicate_surface_materials(mi)
-		MaterialLibrary.apply_garment_materials(mi, manifest, shading_mode == CharacterRecipe.SHADING_STYLIZED)
+		MaterialLibrary.apply_garment_materials(
+			mi,
+			manifest,
+			shading_mode != CharacterRecipe.SHADING_REALISTIC,
+			shading_mode
+		)
 
 		skeleton.add_child(mi)
 		mi.skeleton = NodePath("..")
@@ -340,7 +349,7 @@ func equip_garment(manifest: Dictionary) -> Error:
 
 	# Apply current shading mode to newly equipped garment meshes.
 	for mi in attached_meshes:
-		_apply_shading_to_mesh(mi, shading_mode == CharacterRecipe.SHADING_STYLIZED)
+		_apply_shading_to_mesh(mi, shading_mode)
 
 	# P0-4: Automatically tuck inner garments (e.g. tunic_basic) under equipped armor.
 	_update_layer_tuck_blend_shapes()
@@ -442,16 +451,15 @@ func set_eyebrow_color(color: Color) -> bool:
 
 
 func set_shading_mode(mode: String) -> void:
-	var stylized := (mode.strip_edges().to_lower() == CharacterRecipe.SHADING_STYLIZED)
-	shading_mode = CharacterRecipe.SHADING_STYLIZED if stylized else CharacterRecipe.SHADING_REALISTIC
+	shading_mode = CharacterRecipe.normalize_shading_mode(mode)
 	if mask_compositor != null:
-		mask_compositor.set_stylized_shading(stylized)
+		mask_compositor.set_shading_mode(shading_mode)
 	for facial_mi in _base_submeshes:
-		if facial_mi != null and is_instance_valid(facial_mi) and facial_mi.name != "EyeCornea" and facial_mi.name != "EyeTearLine":
-			_apply_shading_to_mesh(facial_mi, stylized)
+		if facial_mi != null and is_instance_valid(facial_mi) and facial_mi.name != "EyeCornea":
+			_apply_shading_to_mesh(facial_mi, shading_mode)
 	for slot in _equipped_slots.keys():
 		for mi in get_equipped_meshes(str(slot)):
-			_apply_shading_to_mesh(mi, stylized)
+			_apply_shading_to_mesh(mi, shading_mode)
 
 
 func get_shading_mode() -> String:
@@ -707,9 +715,12 @@ static func _set_mesh_material_albedo(
 	return applied
 
 
-static func _apply_shading_to_mesh(mi: MeshInstance3D, stylized: bool) -> void:
+static func _apply_shading_to_mesh(mi: MeshInstance3D, mode: String) -> void:
 	if mi == null or not is_instance_valid(mi) or mi.mesh == null:
 		return
+	var norm := CharacterRecipe.normalize_shading_mode(mode)
+	var is_painted := (norm == CharacterRecipe.SHADING_TTSIM_PAINTED)
+	var is_stylized := (norm == CharacterRecipe.SHADING_STYLIZED or is_painted)
 	for surf_idx in range(mi.mesh.get_surface_count()):
 		var mat := mi.get_surface_override_material(surf_idx)
 		if mat == null:
@@ -718,9 +729,11 @@ static func _apply_shading_to_mesh(mi: MeshInstance3D, stylized: bool) -> void:
 				mat = mat.duplicate() as Material
 				mi.set_surface_override_material(surf_idx, mat)
 		if mat is StandardMaterial3D:
-			MaterialLibrary.apply_shading_mode_to_material(mat as StandardMaterial3D, stylized)
+			MaterialLibrary.apply_shading_mode_to_material(mat as StandardMaterial3D, is_stylized)
 		elif mat is ShaderMaterial:
-			MaterialLibrary.apply_shading_mode_to_shader_material(mat as ShaderMaterial, stylized)
+			MaterialLibrary.apply_shading_mode_to_shader_material(
+				mat as ShaderMaterial, is_stylized, is_painted
+			)
 
 
 func _clear_character() -> void:

@@ -309,15 +309,60 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 		assert_ne(mi.name, &"EyeTearLine", "EyeTearLine excluded from TokenGhost")
 		assert_ne(mi.name, &"EyeCornea", "EyeCornea excluded from TokenGhost")
 
-	# GM-hidden fade applies & survives set_recipe() updates.
+	# Painterly shading mode defaults to SHADING_TTSIM_PAINTED across every submesh.
+	assert_eq(
+		mpfb2_view.assembler.get_shading_mode(),
+		MaterialLibrary.SHADING_TTSIM_PAINTED,
+		"Mpfb2TokenView defaults to SHADING_TTSIM_PAINTED"
+	)
+	var all_meshes: Array = mpfb2_view.assembler.get_all_character_meshes()
+	all_meshes.append(mpfb2_view.base_mesh_instance)
+	for mi_v in all_meshes:
+		var mi := mi_v as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null:
+			continue
+		for surf_idx in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(surf_idx)
+			assert_true(
+				mat is ShaderMaterial,
+				"%s surf %d uses painterly ShaderMaterial" % [mi.name, surf_idx]
+			)
+			if mat is ShaderMaterial:
+				assert_true(
+					bool((mat as ShaderMaterial).get_shader_parameter("ttsim_painted")),
+					"%s surf %d has ttsim_painted enabled" % [mi.name, surf_idx]
+				)
+
+	# Per-instance ambient_override reaches every submesh and survives set_recipe().
+	mpfb2_view.set_ambient_override(Color(0.42, 0.40, 0.46), 0.85)
+	var expected_amb := Vector4(0.42, 0.40, 0.46, 0.85)
+	assert_eq(mpfb2_view.get_ambient_override(), expected_amb)
+	for mi_v in all_meshes:
+		var mi := mi_v as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null:
+			continue
+		assert_eq(
+			mi.get_instance_shader_parameter(&"ambient_override"),
+			expected_amb,
+			"%s carries ambient_override" % mi.name
+		)
+
+	# GM-hidden Bayer dither applies cleanly (no double transparency) & survives set_recipe().
 	token.set_visible_to_players(false)
 	assert_true(mpfb2_view.is_hidden)
-	assert_almost_eq(mpfb2_view.assembler.body_mesh.transparency, 0.6, 0.001)
-	assert_almost_eq(
-		float(mpfb2_view.assembler.body_mesh.get_instance_shader_parameter(&"hidden_fade")),
-		0.5,
-		0.001
-	)
+	for mi_v in all_meshes:
+		var mi := mi_v as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null:
+			continue
+		assert_almost_eq(
+			mi.transparency, 0.0, 0.001, "%s relies on Bayer hidden_fade, not mesh transparency" % mi.name
+		)
+		assert_almost_eq(
+			float(mi.get_instance_shader_parameter(&"hidden_fade")),
+			0.5,
+			0.001,
+			"%s receives hidden_fade = 0.5" % mi.name
+		)
 
 	# Live set_recipe() switches to base_style="none" and another archetype cleanly.
 	var dwarf := CharacterCreatorRecipe.from_archetype("stout_dwarf")
@@ -327,11 +372,26 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 	assert_false(mpfb2_view.has_base_disc(), "base_style='none' removes the base disc")
 	assert_almost_eq(mpfb2_view.assembler.position.y, 0.0, 0.0001, "feet back on y = 0")
 	assert_true(mpfb2_view.is_hidden, "hidden state preserved across set_recipe")
-	assert_almost_eq(mpfb2_view.assembler.body_mesh.transparency, 0.6, 0.001)
+	assert_almost_eq(
+		float(mpfb2_view.assembler.body_mesh.get_instance_shader_parameter(&"hidden_fade")),
+		0.5,
+		0.001
+	)
+	assert_eq(
+		mpfb2_view.assembler.body_mesh.get_instance_shader_parameter(&"ambient_override"),
+		expected_amb,
+		"ambient_override preserved across set_recipe"
+	)
 
 	token.set_visible_to_players(true)
 	assert_false(mpfb2_view.is_hidden)
-	assert_almost_eq(mpfb2_view.assembler.body_mesh.transparency, 0.0, 0.001)
+	assert_almost_eq(
+		float(mpfb2_view.assembler.body_mesh.get_instance_shader_parameter(&"hidden_fade")),
+		0.0,
+		0.001
+	)
+	mpfb2_view.set_ambient_override(Color.BLACK, 0.0)
+	assert_eq(mpfb2_view.get_ambient_override(), Vector4(0.0, 0.0, 0.0, 0.0))
 
 	# Network client reconstruction from TokenState works identically to AvatarKit.
 	var state := TokenState.from_board_token(token)

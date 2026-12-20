@@ -108,6 +108,8 @@ func _render(key: String, recipe: Dictionary) -> void:
 			var view: Node3D = mpfb2_view_script.new()
 			view.set_living_idle_enabled(false)
 			if view.apply_recipe(recipe):
+				var amb := AvatarBuilderPreview.default_ambient()
+				view.set_ambient_override(Color(amb.x, amb.y, amb.z), amb.w)
 				figure = view
 				bounds = view.measure_bounds()
 			else:

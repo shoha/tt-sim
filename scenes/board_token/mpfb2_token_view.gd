@@ -36,6 +36,7 @@ var is_hidden := false
 var _living_idle_enabled := true
 var _equipped_garments: Dictionary = {}
 var _animation_tree: Node = null
+var _ambient_override := Vector4.ZERO
 
 
 func _init() -> void:
@@ -68,7 +69,7 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 		addon_recipe.skin_color = colors["skin"] as Color
 		addon_recipe.eye_color = colors["eyes"] as Color
 		addon_recipe.eyebrow_color = colors["eyebrows"] as Color
-		addon_recipe.shading_mode = CharacterRecipe.SHADING_STYLIZED
+		addon_recipe.shading_mode = MaterialLibrary.SHADING_TTSIM_PAINTED
 		addon_recipe.morph_weights = morphs
 		addon_recipe.equipped_garments = next_garments.duplicate(true)
 		addon_recipe.garment_material_tints = mat_tints
@@ -91,6 +92,7 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 	recipe = norm
 	_apply_base_style(String(norm.base_style))
 	_apply_stance(String(norm.stance))
+	_apply_ambient_override_to_meshes()
 	set_hidden(is_hidden)
 	return true
 
@@ -119,15 +121,53 @@ func has_base_disc() -> bool:
 	return base_mesh_instance != null and is_instance_valid(base_mesh_instance)
 
 
+## Overrides the global figure_ambient uniform on every submesh (used by the Character
+## Creator preview stage and thumbnails so an open dark level never dims the preview).
+## Pass weight = 0.0 to restore board figure_ambient and interior light pools.
+func set_ambient_override(color: Color, weight: float = 1.0) -> void:
+	var w := clampf(weight, 0.0, 1.0)
+	_ambient_override = Vector4(color.r, color.g, color.b, w)
+	_apply_ambient_override_to_meshes()
+
+
+## Current per-instance ambient override (rgb = ambient color * energy, a = blend weight).
+func get_ambient_override() -> Vector4:
+	return _ambient_override
+
+
 ## Fades all meshes for the GM's view of a hidden token, or restores full opacity.
+## Uses clean shader Bayer dither (hidden_fade) on all painterly ShaderMaterial submeshes
+## without stacking Godot's mesh transparency, falling back to mesh transparency only on
+## non-shader materials.
 func set_hidden(hidden: bool) -> void:
 	is_hidden = hidden
 	var fade := HIDDEN_FADE if hidden else 0.0
 	var mesh_transparency := HIDDEN_TRANSPARENCY if hidden else 0.0
 	for mi in _all_meshes():
-		mi.transparency = mesh_transparency
-		if _has_shader_material(mi):
+		if _all_surfaces_are_shader(mi):
+			mi.transparency = 0.0
 			mi.set_instance_shader_parameter(&"hidden_fade", fade)
+		else:
+			mi.transparency = mesh_transparency
+			if _has_shader_material(mi):
+				mi.set_instance_shader_parameter(&"hidden_fade", fade)
+
+
+func _apply_ambient_override_to_meshes() -> void:
+	for mi in _all_meshes():
+		if _has_shader_material(mi):
+			mi.set_instance_shader_parameter(&"ambient_override", _ambient_override)
+
+
+static func _all_surfaces_are_shader(mi: MeshInstance3D) -> bool:
+	if mi.material_override is ShaderMaterial:
+		return true
+	if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		return false
+	for i in mi.mesh.get_surface_count():
+		if not (mi.get_active_material(i) is ShaderMaterial):
+			return false
+	return true
 
 
 static func _has_shader_material(mi: MeshInstance3D) -> bool:
@@ -210,23 +250,31 @@ func _apply_base_style(base_style_id: String) -> void:
 	base_mesh_instance.set_surface_override_material(1, mats[1] as Material)
 
 
-static func _base_materials_for(base_style_id: String) -> Array[StandardMaterial3D]:
+static func _base_materials_for(base_style_id: String) -> Array[Material]:
 	if _base_materials.has(base_style_id):
 		return _base_materials[base_style_id]
 	var style := CharacterCreatorRecipe.base_style_def(base_style_id)
-	var top_mat := StandardMaterial3D.new()
+	var preset := "plinth_%s" % base_style_id
+	var top_mat := MaterialLibrary.create_garment_painted_material(
+		preset,
+		Color.html(String(style.color)),
+		null,
+		{"metallic": float(style.metallic), "roughness": float(style.roughness)}
+	)
 	top_mat.resource_name = "MiniatureBaseTop_%s" % base_style_id
-	top_mat.albedo_color = Color.html(String(style.color))
-	top_mat.metallic = float(style.metallic)
-	top_mat.roughness = float(style.roughness)
 
-	var rim_mat := StandardMaterial3D.new()
+	var rim_mat := MaterialLibrary.create_garment_painted_material(
+		preset,
+		Color.html(String(style.rim_color)),
+		null,
+		{
+			"metallic": float(style.metallic),
+			"roughness": clampf(float(style.roughness) * 0.92, 0.05, 1.0),
+		}
+	)
 	rim_mat.resource_name = "MiniatureBaseRim_%s" % base_style_id
-	rim_mat.albedo_color = Color.html(String(style.rim_color))
-	rim_mat.metallic = float(style.metallic)
-	rim_mat.roughness = clampf(float(style.roughness) * 0.92, 0.05, 1.0)
 
-	var pair: Array[StandardMaterial3D] = [top_mat, rim_mat]
+	var pair: Array[Material] = [top_mat, rim_mat]
 	_base_materials[base_style_id] = pair
 	return pair
 
@@ -295,17 +343,22 @@ static func _base_disc_mesh() -> ArrayMesh:
 	var st_top := SurfaceTool.new()
 	st_top.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var center_top := Vector3(0.0, BASE_HEIGHT_M, 0.0)
+	var top_inv_d := 1.0 / (BASE_RADIUS_TOP_M * 2.0)
 	for i in BASE_SEGMENTS:
 		var a0 := TAU * float(i) / float(BASE_SEGMENTS)
 		var a1 := TAU * float(i + 1) / float(BASE_SEGMENTS)
 		var p0 := Vector3(cos(a0) * BASE_RADIUS_TOP_M, BASE_HEIGHT_M, sin(a0) * BASE_RADIUS_TOP_M)
 		var p1 := Vector3(cos(a1) * BASE_RADIUS_TOP_M, BASE_HEIGHT_M, sin(a1) * BASE_RADIUS_TOP_M)
+		st_top.set_uv(Vector2(0.5, 0.5))
 		st_top.set_normal(Vector3.UP)
 		st_top.add_vertex(center_top)
+		st_top.set_uv(Vector2(p0.x * top_inv_d + 0.5, p0.z * top_inv_d + 0.5))
 		st_top.set_normal(Vector3.UP)
 		st_top.add_vertex(p0)
+		st_top.set_uv(Vector2(p1.x * top_inv_d + 0.5, p1.z * top_inv_d + 0.5))
 		st_top.set_normal(Vector3.UP)
 		st_top.add_vertex(p1)
+	st_top.generate_tangents()
 	st_top.commit(mesh)
 
 	var st_rim := SurfaceTool.new()
@@ -322,9 +375,13 @@ static func _base_disc_mesh() -> ArrayMesh:
 		var y1 := rings[r_idx + 1].y
 		var dr := r0 - r1
 		var dy := y1 - y0
+		var v_ring0 := float(r_idx) * 0.25
+		var v_ring1 := float(r_idx + 1) * 0.25
 		for i in BASE_SEGMENTS:
 			var a0 := TAU * float(i) / float(BASE_SEGMENTS)
 			var a1 := TAU * float(i + 1) / float(BASE_SEGMENTS)
+			var u0 := float(i) / float(BASE_SEGMENTS) * 4.0
+			var u1 := float(i + 1) / float(BASE_SEGMENTS) * 4.0
 			var c0 := cos(a0)
 			var s0 := sin(a0)
 			var c1 := cos(a1)
@@ -335,32 +392,43 @@ static func _base_disc_mesh() -> ArrayMesh:
 			var v10 := Vector3(c1 * r0, y0, s1 * r0)
 			var v01 := Vector3(c0 * r1, y1, s0 * r1)
 			var v11 := Vector3(c1 * r1, y1, s1 * r1)
+			st_rim.set_uv(Vector2(u0, v_ring0))
 			st_rim.set_normal(n0)
 			st_rim.add_vertex(v00)
+			st_rim.set_uv(Vector2(u0, v_ring1))
 			st_rim.set_normal(n0)
 			st_rim.add_vertex(v01)
+			st_rim.set_uv(Vector2(u1, v_ring1))
 			st_rim.set_normal(n1)
 			st_rim.add_vertex(v11)
+			st_rim.set_uv(Vector2(u0, v_ring0))
 			st_rim.set_normal(n0)
 			st_rim.add_vertex(v00)
+			st_rim.set_uv(Vector2(u1, v_ring1))
 			st_rim.set_normal(n1)
 			st_rim.add_vertex(v11)
+			st_rim.set_uv(Vector2(u1, v_ring0))
 			st_rim.set_normal(n1)
 			st_rim.add_vertex(v10)
 
 	# Watertight bottom cap on y = 0.0.
 	var center_bot := Vector3.ZERO
+	var bot_inv_d := 1.0 / (BASE_RADIUS_BOTTOM_M * 2.0)
 	for i in BASE_SEGMENTS:
 		var a0 := TAU * float(i) / float(BASE_SEGMENTS)
 		var a1 := TAU * float(i + 1) / float(BASE_SEGMENTS)
 		var p0 := Vector3(cos(a0) * BASE_RADIUS_BOTTOM_M, 0.0, sin(a0) * BASE_RADIUS_BOTTOM_M)
 		var p1 := Vector3(cos(a1) * BASE_RADIUS_BOTTOM_M, 0.0, sin(a1) * BASE_RADIUS_BOTTOM_M)
+		st_rim.set_uv(Vector2(0.5, 0.5))
 		st_rim.set_normal(Vector3.DOWN)
 		st_rim.add_vertex(center_bot)
+		st_rim.set_uv(Vector2(p1.x * bot_inv_d + 0.5, p1.z * bot_inv_d + 0.5))
 		st_rim.set_normal(Vector3.DOWN)
 		st_rim.add_vertex(p1)
+		st_rim.set_uv(Vector2(p0.x * bot_inv_d + 0.5, p0.z * bot_inv_d + 0.5))
 		st_rim.set_normal(Vector3.DOWN)
 		st_rim.add_vertex(p0)
+	st_rim.generate_tangents()
 	st_rim.commit(mesh)
 
 	var default_mat := StandardMaterial3D.new()

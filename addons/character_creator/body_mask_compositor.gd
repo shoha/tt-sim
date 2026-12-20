@@ -77,6 +77,7 @@ func create_body_material(
 	mat.set_shader_parameter("cutout_threshold", 0.5)
 	mat.set_shader_parameter("cutout_enabled", true)
 	mat.set_shader_parameter("stylized_shading", true)
+	mat.set_shader_parameter("ttsim_painted", true)
 
 	_bound_material = mat
 	return mat
@@ -96,6 +97,19 @@ func set_skin_color(color: Color) -> void:
 func set_stylized_shading(enabled: bool) -> void:
 	if _bound_material != null:
 		_bound_material.set_shader_parameter("stylized_shading", enabled)
+
+
+func set_ttsim_painted(enabled: bool) -> void:
+	if _bound_material != null:
+		_bound_material.set_shader_parameter("ttsim_painted", enabled)
+
+
+func set_shading_mode(mode: String) -> void:
+	var norm := CharacterRecipe.normalize_shading_mode(mode)
+	var is_painted := (norm == CharacterRecipe.SHADING_TTSIM_PAINTED)
+	var is_stylized := (norm == CharacterRecipe.SHADING_STYLIZED or is_painted)
+	set_stylized_shading(is_stylized)
+	set_ttsim_painted(is_painted)
 
 
 func set_mask_from_path(garment_id: String, mask_path: String) -> bool:

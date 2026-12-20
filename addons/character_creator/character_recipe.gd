@@ -10,12 +10,13 @@ const DEFAULT_EYE_COLOR := Color(0.36, 0.56, 0.78, 1.0)
 const DEFAULT_EYEBROW_COLOR := Color(0.18, 0.13, 0.09, 1.0)
 const SHADING_REALISTIC := "realistic"
 const SHADING_STYLIZED := "stylized"
+const SHADING_TTSIM_PAINTED := "ttsim_painted"
 
 @export var preset_name: String = "default"
 @export var skin_color: Color = DEFAULT_SKIN_COLOR
 @export var eye_color: Color = DEFAULT_EYE_COLOR
 @export var eyebrow_color: Color = DEFAULT_EYEBROW_COLOR
-@export var shading_mode: String = SHADING_STYLIZED
+@export var shading_mode: String = SHADING_TTSIM_PAINTED
 @export var morph_weights: Dictionary = {}
 @export var equipped_garments: Dictionary = {}
 @export var garment_tints: Dictionary = {}
@@ -107,7 +108,7 @@ func to_dict() -> Dictionary:
 		if not sub.is_empty():
 			sorted_mat_tints[str(gid)] = sub
 
-	var normalized_shading := SHADING_STYLIZED if shading_mode == SHADING_STYLIZED else SHADING_REALISTIC
+	var normalized_shading := normalize_shading_mode(shading_mode)
 
 	return {
 		"schema_version": SCHEMA_VERSION,
@@ -150,8 +151,7 @@ static func from_dict(data: Dictionary) -> CharacterRecipe:
 	recipe.skin_color = _parse_color(data.get("skin_color", null), DEFAULT_SKIN_COLOR)
 	recipe.eye_color = _parse_color(data.get("eye_color", null), DEFAULT_EYE_COLOR)
 	recipe.eyebrow_color = _parse_color(data.get("eyebrow_color", null), DEFAULT_EYEBROW_COLOR)
-	var raw_shading := str(data.get("shading_mode", SHADING_STYLIZED)).strip_edges().to_lower()
-	recipe.shading_mode = SHADING_STYLIZED if raw_shading == SHADING_STYLIZED else SHADING_REALISTIC
+	recipe.shading_mode = normalize_shading_mode(str(data.get("shading_mode", SHADING_TTSIM_PAINTED)))
 
 	var raw_morphs: Variant = data.get("morph_weights", {})
 	if raw_morphs is Dictionary:
@@ -209,6 +209,17 @@ static func load_json(path: String) -> CharacterRecipe:
 		return null
 	var text := FileAccess.get_file_as_string(path)
 	return from_json(text)
+
+
+static func normalize_shading_mode(raw: String) -> String:
+	var m := raw.strip_edges().to_lower()
+	if m == SHADING_TTSIM_PAINTED:
+		return SHADING_TTSIM_PAINTED
+	if m == SHADING_STYLIZED:
+		return SHADING_STYLIZED
+	if m == SHADING_REALISTIC:
+		return SHADING_REALISTIC
+	return SHADING_TTSIM_PAINTED
 
 
 static func _color_to_array(c: Color) -> Array[float]:
