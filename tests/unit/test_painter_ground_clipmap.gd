@@ -603,6 +603,7 @@ func test_painted_clipmap_routes_terrain_hole_chunks_to_combined_and_never_lean(
 	)
 	var grid_src := FileAccess.get_file_as_string("res://shaders/ground_grid.gdshaderinc")
 	assert_string_contains(
-		grid_src, "grid_hole(c)", "ground_grid NaN collapse applies to both lean and combined"
+		grid_src, "vc.a > 0.5", "ground_grid NaN collapse applies to both lean and combined"
 	)
+	assert_string_contains(grid_src, "textureSize(grid_h2, 0)", "ground_grid guards grid_h2 bounds")
 	surfaces.release()

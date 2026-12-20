@@ -104,12 +104,19 @@ func test_live_msaa_and_camera_toggle_switches_compositor_and_inline_globals() -
 	air.darks = 0.55
 	air.ground_mid = 1.0
 
-	# Forward+ MSAA 0x: compositor enabled, inline global off.
+	# MSAA 0x: Forward+ uses native POST_OPAQUE compositor; Mobile uses inline fallback.
 	air._pre_draw()
-	assert_true(air.uses_compositor(), "MSAA 0x uses compositor")
-	assert_true(air.enabled, "CompositorEffect enabled on Forward+ MSAA 0x")
-	var look0: Vector4 = PainterAir.published[PainterAir.GLOBAL_LOOK]
-	assert_almost_eq(look0.w, 0.0, 1e-5, "inline fallback inactive while compositor draws")
+	var method := RenderingServer.get_current_rendering_method()
+	if PainterAir.supports_compositor_for(method):
+		assert_true(air.uses_compositor(), "Forward+ MSAA 0x uses compositor")
+		assert_true(air.enabled, "CompositorEffect enabled on Forward+ MSAA 0x")
+		var look0: Vector4 = PainterAir.published[PainterAir.GLOBAL_LOOK]
+		assert_almost_eq(look0.w, 0.0, 1e-5, "inline fallback inactive while compositor draws")
+	else:
+		assert_true(air.uses_inline_fallback(), "Mobile MSAA 0x uses inline fallback")
+		assert_false(air.enabled, "CompositorEffect disabled on Mobile MSAA 0x")
+		var look0: Vector4 = PainterAir.published[PainterAir.GLOBAL_LOOK]
+		assert_almost_eq(look0.w, 1.0, 1e-5, "inline fallback active on Mobile MSAA 0x")
 
 	# Switch viewport to MSAA 4x: compositor disabled, inline fallback globals populated.
 	vp.msaa_3d = Viewport.MSAA_4X

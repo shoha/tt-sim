@@ -130,6 +130,134 @@ func test_static_chunk_mesh_omits_hole_triangles_and_snapshot_copies_mask() -> v
 	assert_eq(snap.hole_mask, doc.hole_mask, "MapDocumentSnapshot preserves hole_mask")
 	assert_true(snap.is_hole(cx, cz), "copied document reports hole sample")
 
+	# Verify CaveOverhangCollar visual-only build skips allocating collision_faces.
+	var vis_only := CaveOverhangCollar.build_arrays(doc, {}, false)
+	assert_true(
+		(vis_only["collision_faces"] as PackedVector3Array).is_empty(),
+		"include_collision=false skips populating collision_faces"
+	)
+
+
+func test_hole_at_and_polygons_handle_non_finite_and_huge_coords() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "p2a", 5)
+	var d := TerraCore.make_derive(doc)
+	d.set_prim(1, TerraCore.PLANE, PackedFloat32Array([1.0, 0.0, 0.0]))
+	d.set_prim(
+		2, TerraCore.HOLE, PackedFloat32Array([0.0, -2.0, -2.0, 2.0, -2.0, 2.0, 2.0, -2.0, 2.0])
+	)
+	d.derive_full()
+
+	# Non-finite coordinates must return false safely.
+	for bad: Vector2 in [
+		Vector2(NAN, 0.0),
+		Vector2(0.0, NAN),
+		Vector2(INF, 0.0),
+		Vector2(-INF, 0.0),
+		Vector2(0.0, INF),
+		Vector2(0.0, -INF),
+	]:
+		assert_false(d.hole_at(bad.x, bad.y), "hole_at rejects non-finite (%s)" % str(bad))
+
+	# Huge finite coordinates clamp cleanly to grid edge without 64->32 truncation UB.
+	assert_false(d.hole_at(1.0e15, -1.0e15), "hole_at handles 1e15 safely")
+	assert_false(d.hole_at(-1.0e30, 1.0e30), "hole_at handles 1e30 safely")
+
+	# Non-finite polygon vertices and huge far-away polygons must not corrupt HM or overflow.
+	var before := d.doc_hole_bits()
+	d.set_prim(3, TerraCore.HOLE, PackedFloat32Array([0.0, NAN, 0.0, 1.0, 0.0, 0.0, 1.0]))
+	d.set_prim(
+		4,
+		TerraCore.HOLE,
+		PackedFloat32Array([0.0, 1.0e30, 1.0e30, 1.0e30 + 5.0, 1.0e30, 1.0e30, 1.0e30 + 5.0])
+	)
+	d.derive()
+	assert_eq(d.doc_hole_bits(), before, "non-finite and far-off huge polygons leave HM unchanged")
+
+	# Huge finite polygon spanning the entire map clamps cleanly to grid bounds without int UB.
+	d.set_prim(
+		5,
+		TerraCore.HOLE,
+		PackedFloat32Array(
+			[0.0, -1.0e30, -1.0e30, 1.0e30, -1.0e30, 1.0e30, 1.0e30, -1.0e30, 1.0e30]
+		)
+	)
+	d.derive()
+	assert_true(d.hole_at(0.0, 0.0), "clamped huge enclosing polygon cuts grid")
+
+	# TerrainCollision.cut() bounds-checks truncated hole_mask safely without OOB access.
+	var short_mask := PackedByteArray([255])
+	var tile_h := TerrainCollision.cut(doc.heights, doc.samples_x(), 0, 0, 8, short_mask)
+	assert_eq(tile_h.size(), 81, "truncated hole_mask falls back safely to unmasked tile")
+	assert_false(is_nan(tile_h[0]), "truncated hole_mask does not read past buffer")
+
+
+func test_terrain_mesh_builder_raycast_respects_hole_mask_with_ground_override() -> void:
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "p2a", 9)
+	doc.heights.fill(2.0)
+	var center := doc.world_to_sample(Vector2.ZERO)
+	var cx := roundi(center.x)
+	var cz := roundi(center.y)
+	for dz in range(-3, 4):
+		for dx in range(-3, 4):
+			doc.set_hole(cx + dx, cz + dz, true)
+
+	# AuthoringEditor.raycast_ground() passes unmasked finite doc.heights as `ground`.
+	var hit_hole_with_ground := TerrainMeshBuilder.raycast(
+		doc, Vector3(0.0, 10.0, 0.0), Vector3.DOWN, 20.0, Vector2(-1.0, 5.0), doc.heights
+	)
+	assert_true(
+		hit_hole_with_ground.is_empty(), "raycast with unmasked ground override skips hole samples"
+	)
+	var hit_solid_with_ground := TerrainMeshBuilder.raycast(
+		doc, Vector3(5.0, 10.0, 5.0), Vector3.DOWN, 20.0, Vector2(-1.0, 5.0), doc.heights
+	)
+	assert_false(
+		hit_solid_with_ground.is_empty(),
+		"raycast with ground override still hits solid terrain outside hole"
+	)
+	assert_almost_eq(float((hit_solid_with_ground["position"] as Vector3).y), 2.0, 1e-3)
+
+	# Same behavior when `ground` is omitted (zero whole-map copy).
+	var hit_hole_default := TerrainMeshBuilder.raycast(
+		doc, Vector3(0.0, 10.0, 0.0), Vector3.DOWN, 20.0, Vector2(-1.0, 5.0)
+	)
+	assert_true(hit_hole_default.is_empty(), "default raycast skips hole samples")
+
+
+func test_authored_terrain_clears_stale_chunk_when_all_triangles_cut() -> void:
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "p2a", 13)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	add_child_autofree(terrain)
+	terrain.set_back_caster(true)
+
+	var cell := TerrainMeshBuilder.chunk_cells(doc)[0]
+	var orig_chunk := terrain.get_chunk(cell)
+	assert_not_null(orig_chunk, "initial solid chunk exists")
+
+	# Cut every sample belonging to `cell` so build_chunk_arrays returns [] (mesh == null).
+	var rect := TerrainMeshBuilder.chunk_sample_rect(doc, cell)
+	for sz in range(rect.position.y, rect.position.y + rect.size.y + 1):
+		for sx in range(rect.position.x, rect.position.x + rect.size.x + 1):
+			doc.set_hole(sx, sz, true)
+
+	terrain.rebuild_chunks([cell])
+	assert_null(terrain.get_chunk(cell), "100%-hole chunk is removed instead of leaving stale mesh")
+	assert_true(orig_chunk.is_queued_for_deletion(), "stale solid chunk queued for free")
+	assert_false(
+		(terrain.get("_chunk_heights") as Dictionary).has(cell),
+		"removed chunk cleared from _chunk_heights"
+	)
+
+	# Restoring solid ground rebuilds the chunk cleanly.
+	for sz in range(rect.position.y, rect.position.y + rect.size.y + 1):
+		for sx in range(rect.position.x, rect.position.x + rect.size.x + 1):
+			doc.set_hole(sx, sz, false)
+	terrain.rebuild_chunks([cell])
+	assert_not_null(terrain.get_chunk(cell), "chunk rebuilds cleanly after holes are restored")
+
 
 func test_jolt_heightmap_nan_hole_edge_cases() -> void:
 	# Empirical audit of Godot 4.7 Jolt HeightMapShape3D NaN-hole semantics:

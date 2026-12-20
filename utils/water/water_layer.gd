@@ -62,15 +62,17 @@ static func create_basin(
 	p_depth: float = 0.5,
 	p_layer_index: int = 1
 ) -> WaterLayer:
+	var rx := maxf(radius_x, 0.05)
+	var rz := maxf(radius_z, 0.05)
 	var node := WaterLayer.new()
 	node.name = "WaterLayerBasin_%d" % p_layer_index
 	node.layer_index = maxi(p_layer_index, 1)
 	node.level_y = p_level_y
-	node.half_width_m = maxf(radius_x, radius_z)
+	node.half_width_m = maxf(rx, rz)
 	node.depth_m = maxf(p_depth, 0.05)
 	node.flow_speed = 0.45
 	node.energy = 0.25
-	node._build_basin(center_xz, radius_x, radius_z, outflow_dir.normalized())
+	node._build_basin(center_xz, rx, rz, outflow_dir.normalized())
 	return node
 
 
@@ -143,6 +145,8 @@ static func build_aqueduct_masonry(
 ) -> Node3D:
 	var root := Node3D.new()
 	root.name = "StoneAqueduct"
+	if pts.size() < 2 or pts[0].distance_squared_to(pts[pts.size() - 1]) < 1e-6:
+		return root
 	var mat := ShaderMaterial.new()
 	mat.shader = load(CaveOverhangCollar.SHADER_PATH) as Shader
 	mat.set_shader_parameter(&"rock_lit", Vector3(0.55, 0.50, 0.44))

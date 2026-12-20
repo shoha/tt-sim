@@ -883,7 +883,8 @@ static func raycast(
 	var dir := direction.normalized()
 	if dir == Vector3.ZERO:
 		return {}
-	var heights := ground if ground.size() == doc.sample_count() else collision_heights_masked(doc)
+	var heights := ground if ground.size() == doc.sample_count() else collision_heights(doc)
+	var hole_bits := doc.hole_mask if doc.has_holes() else PackedByteArray()
 	var columns := doc.samples_x()
 	var rows := doc.samples_z()
 	var step := doc.sample_step()
@@ -921,7 +922,7 @@ static func raycast(
 		next_z = t0 + (iz + (1 if dsz > 0.0 else 0) - sz) / dsz
 		delta_z = 1.0 / absf(dsz)
 	for _quad in (columns + rows) * 2:
-		var hit := _quad_hit(heights, columns, ix, iz, step, half, origin, dir)
+		var hit := _quad_hit(heights, hole_bits, columns, ix, iz, step, half, origin, dir)
 		if not hit.is_empty() and float(hit.distance) <= t1 + 0.001:
 			return hit
 		if next_x < next_z:
@@ -942,6 +943,7 @@ static func raycast(
 ## The nearest hit of the ray with the two triangles of quad (ix, iz), or {}.
 static func _quad_hit(
 	heights: PackedFloat32Array,
+	hole_bits: PackedByteArray,
 	columns: int,
 	ix: int,
 	iz: int,
@@ -951,14 +953,27 @@ static func _quad_hit(
 	dir: Vector3
 ) -> Dictionary:
 	var i := iz * columns + ix
+	var i10 := i + 1
+	var i01 := i + columns
+	var i11 := i01 + 1
+	var has_holes := hole_bits.size() > (i11 >> 3)
+	var h00 := has_holes and ((hole_bits[i >> 3] >> (i & 7)) & 1) != 0
+	var h10 := has_holes and ((hole_bits[i10 >> 3] >> (i10 & 7)) & 1) != 0
+	var h01 := has_holes and ((hole_bits[i01 >> 3] >> (i01 & 7)) & 1) != 0
+	var h11 := has_holes and ((hole_bits[i11 >> 3] >> (i11 & 7)) & 1) != 0
 	var x0 := ix * step.x - half.x
 	var z0 := iz * step.y - half.y
 	var a := Vector3(x0, heights[i], z0)
-	var b := Vector3(x0 + step.x, heights[i + 1], z0)
-	var c := Vector3(x0, heights[i + columns], z0 + step.y)
-	var d := Vector3(x0 + step.x, heights[i + columns + 1], z0 + step.y)
+	var b := Vector3(x0 + step.x, heights[i10], z0)
+	var c := Vector3(x0, heights[i01], z0 + step.y)
+	var d := Vector3(x0 + step.x, heights[i11], z0 + step.y)
 	var best := {}
-	for triangle in [[a, b, c], [b, d, c]]:
+	var tris := []
+	if not (h00 or h10 or h01):
+		tris.append([a, b, c])
+	if not (h10 or h11 or h01):
+		tris.append([b, d, c])
+	for triangle in tris:
 		var p: Vector3 = triangle[0]
 		if is_nan(p.y) or is_nan((triangle[1] as Vector3).y) or is_nan((triangle[2] as Vector3).y):
 			continue

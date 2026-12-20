@@ -1645,11 +1645,17 @@ double TerraDerive::water_at(double x, double z) const {
 }
 
 bool TerraDerive::hole_at(double x, double z) const {
-	if (g.w < 2 || HM.empty()) {
+	if (!std::isfinite(x) || !std::isfinite(z) || g.w < 2 || g.h < 2 ||
+			HM.size() < size_t(int64_t(g.w) * g.h)) {
 		return false;
 	}
-	int i = std::clamp(int(std::llround(g.fx(x))), 0, g.w - 1);
-	int j = std::clamp(int(std::llround(g.fz(z))), 0, g.h - 1);
+	double fx = g.fx(x);
+	double fz = g.fz(z);
+	if (!std::isfinite(fx) || !std::isfinite(fz)) {
+		return false;
+	}
+	int i = int(std::llround(std::clamp(fx, 0.0, double(g.w - 1))));
+	int j = int(std::llround(std::clamp(fz, 0.0, double(g.h - 1))));
 	return HM[int64_t(j) * g.w + i] != 0;
 }
 

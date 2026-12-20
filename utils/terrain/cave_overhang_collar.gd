@@ -111,7 +111,7 @@ static func deck_heights(doc: MapDocument, custom_spec: Dictionary = {}) -> Pack
 ## Pass `rebuild_collision = false` mid-stroke for visual-only updates, and `true` on release.
 func resnap(doc: MapDocument, rebuild_collision: bool = true) -> void:
 	var t0 := Time.get_ticks_usec()
-	var built := build_arrays(doc, spec)
+	var built := build_arrays(doc, spec, rebuild_collision)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, built["arrays"])
 	mesh.surface_set_material(0, material)
@@ -177,7 +177,10 @@ static func _add_tri_oriented(
 
 
 ## Pure geometry builder: returns {"arrays": Mesh arrays, "collision_faces": PackedVector3Array}.
-static func build_arrays(doc: MapDocument, custom_spec: Dictionary) -> Dictionary:
+## Pass `include_collision = false` to skip allocating `collision_faces` on visual-only updates.
+static func build_arrays(
+	doc: MapDocument, custom_spec: Dictionary, include_collision: bool = true
+) -> Dictionary:
 	var s := merged_spec(custom_spec)
 	var heights := TerrainMeshBuilder.collision_heights(doc)
 	var verts := PackedVector3Array()
@@ -200,9 +203,10 @@ static func build_arrays(doc: MapDocument, custom_spec: Dictionary) -> Dictionar
 	arrays[Mesh.ARRAY_INDEX] = indices
 
 	var faces := PackedVector3Array()
-	faces.resize(indices.size())
-	for k in indices.size():
-		faces[k] = verts[indices[k]]
+	if include_collision:
+		faces.resize(indices.size())
+		for k in indices.size():
+			faces[k] = verts[indices[k]]
 
 	return {"arrays": arrays, "collision_faces": faces}
 

@@ -117,8 +117,11 @@ static func cut(
 	hole_mask: PackedByteArray = PackedByteArray()
 ) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	var has_holes := not hole_mask.is_empty()
 	var side := size + 1
+	var max_idx := (z0 + size) * columns + x0 + size
+	var has_holes := (
+		not hole_mask.is_empty() and max_idx >= 0 and hole_mask.size() >= (max_idx >> 3) + 1
+	)
 	if not has_holes:
 		for z in side:
 			var row := (z0 + z) * columns + x0

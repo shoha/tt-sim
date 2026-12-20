@@ -116,3 +116,15 @@ func test_aqueduct_masonry_builds_trimesh_collision_with_open_arch() -> void:
 	)
 	var hit_arch := space.intersect_ray(q_arch)
 	assert_true(hit_arch.is_empty(), "open central arch permits clear passage above Layer 0 river")
+
+	# Guard checks: <2 pts or zero-length span returns safely; non-positive basin radii clamp.
+	var empty_aq := WaterLayer.build_aqueduct_masonry(
+		PackedVector2Array([Vector2.ZERO]), 4.2, 1.25, 0.55
+	)
+	add_child_autofree(empty_aq)
+	assert_eq(empty_aq.get_child_count(), 0, "single-point aqueduct masonry returns safely empty")
+	var clamped_basin := WaterLayer.create_basin(
+		Vector2.ZERO, -1.0, 0.0, Vector2(1.0, 0.0), 3.0, 0.5, 1
+	)
+	add_child_autofree(clamped_basin)
+	assert_almost_eq(clamped_basin.half_width_m, 0.05, 1e-4, "basin clamps non-positive radii")
