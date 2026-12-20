@@ -86,10 +86,19 @@ const EXCLUDED_SHADERS := {
 	"an enclosed floor's wall ghosts only, made when a floor loads",
 	"res://shaders/room_wall_ghost_depth.gdshader":
 	"an enclosed floor's wall ghosts only, made when a floor loads",
+	"res://shaders/building_surface.gdshader":
+	"multi-story enterable building surfaces only, loaded with a BuildingView",
+	"res://shaders/building_wall.gdshader":
+	"multi-story enterable building cutaway walls only, loaded with a BuildingView",
+	"res://shaders/building_wall_ghost.gdshader":
+	"multi-story enterable building cutaway ghosts only, loaded with a BuildingView",
+	"res://shaders/building_wall_ghost_depth.gdshader":
+	"multi-story enterable building cutaway ghost depth pass only, loaded with a BuildingView",
 	"res://shaders/wind_foliage_debug_cheap_lighting.gdshader": "debug toggles only",
 	"res://shaders/wind_foliage_debug_trivial.gdshader": "debug toggles only",
 	"res://shaders/wind_foliage_debug_unshaded.gdshader": "debug toggles only",
-	"res://shaders/street_sky.gdshader": "sky shader: needs a Sky, the eye view compiles it on entry",
+	"res://shaders/street_sky.gdshader":
+	"sky shader: needs a Sky, the eye view compiles it on entry",
 	"res://shaders/pixelate.gdshader": "no references in the code",
 	"res://shaders/sharpen.gdshader": "no references in the code",
 	"res://shaders/selected_indicator.gdshader": "no references in the code",

@@ -1,0 +1,483 @@
+extends GutTest
+
+## Two-tier hybrid Line-of-Sight & Fog-of-War verification:
+## - Pure C++ TTVisibilityNative availability, bounds/null/NaN safety, and 2D parity with GDScript
+## - Zero 10-deg / 5-deg / 1-deg / 0.1-deg grazing corner leaks across 220+ wall segments
+## - Exact 3D eye-to-target segment intersection through Floor 1 `slab_openings[]`
+## - Zero vision / exploration leak when toggling camera cutaway or roof hide
+## - Door open/close CPU latency `< 1.0 ms` (LoS + FoW + FloorLightPools)
+
+
+func _skip_without_library() -> bool:
+	if VisibilityNative.is_available():
+		return false
+	pending("the native library is not built (AGENTS.md Testing): GDScript path only")
+	return true
+
+
+func _make_tavern_scene() -> Dictionary:
+	var root := Node3D.new()
+	add_child_autofree(root)
+	var plan := TavernFixture.build()
+	var view := BuildingView.new()
+	root.add_child(view)
+	view.setup(plan, Rect2(-16.0, -16.0, 32.0, 32.0), null, true)
+	return {"root": root, "plan": plan, "view": view}
+
+
+func test_native_visibility_extension_is_loaded() -> void:
+	if _skip_without_library():
+		return
+	assert_true(VisibilityNative.is_available(), "TTVisibilityNative GDExtension is loaded")
+	assert_eq(VisibilityNative.native_version(), VisibilityNative.NATIVE_VERSION)
+
+
+func test_zero_grazing_corner_leaks_across_220_plus_wall_segments() -> void:
+	if _skip_without_library():
+		return
+	var segs := PackedVector2Array()
+	var add_box := func(x0: float, z0: float, x1: float, z1: float) -> void:
+		(
+			segs
+			. append_array(
+				PackedVector2Array(
+					[
+						Vector2(x0, z0),
+						Vector2(x1, z0),
+						Vector2(x1, z0),
+						Vector2(x1, z1),
+						Vector2(x1, z1),
+						Vector2(x0, z1),
+						Vector2(x0, z1),
+						Vector2(x0, z0),
+					]
+				)
+			)
+		)
+	add_box.call(-20.0, -20.0, 20.0, 20.0)
+	for gx in range(-2, 3):
+		for gz in range(-2, 3):
+			if gx == 0 and gz == 0:
+				continue
+			var cx := gx * 6.0 + 0.3 * gz
+			var cz := gz * 6.0 - 0.2 * gx
+			add_box.call(cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6)
+	for k in 32:
+		var ang := (float(k) / 32.0) * TAU + 0.07
+		var r := 4.2 + float(k % 4) * 3.1
+		var c := Vector2(cos(ang), sin(ang)) * r
+		var t := Vector2(-sin(ang), cos(ang))
+		var n := Vector2(cos(ang), sin(ang))
+		var c_jitter := c + Vector2(3e-6, -2e-6)
+		(
+			segs
+			. append_array(
+				PackedVector2Array(
+					[
+						c + t * 1.4,
+						c,
+						c_jitter,
+						c + n * 1.4,
+						c - t * 0.9,
+						c,
+						c + t * 0.5,
+						c + t * 0.5 + n * 1.1,
+					]
+				)
+			)
+		)
+	var seg_count := segs.size() / 2
+	assert_gte(seg_count, 220, "stress fixture has >= 220 wall segments")
+
+	var origin := Vector2(0.13, -0.09)
+	var radius := 25.0
+	var t0 := Time.get_ticks_usec()
+	var poly := VisibilityNative.visibility_polygon_2d(origin, radius, segs)
+	var sweep_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	assert_gt(poly.size(), 20, "visibility polygon generated")
+	assert_lt(
+		sweep_ms,
+		TimingBudget.limit(1.0),
+		"228-segment exact sweep stays within budget (%s)" % TimingBudget.describe(1.0)
+	)
+
+	var leaks := 0
+	var checked := 0
+	for deg: float in [10.0, 5.0, 1.0, 0.1, -0.1, -1.0, -5.0, -10.0]:
+		var rad := deg_to_rad(deg)
+		for i in range(0, segs.size(), 2):
+			var v := segs[i]
+			var d := origin.distance_to(v)
+			if d < 0.5 or d > radius - 1.5:
+				continue
+			var ang := atan2(v.y - origin.y, v.x - origin.x) + rad
+			var probe := origin + Vector2(cos(ang), sin(ang)) * minf(d + 0.8, radius - 0.5)
+			checked += 1
+			var in_poly := VisibilityNative.point_in_polygon_2d(probe, poly, false)
+			var exact_los := VisibilityNative.test_los_2d(origin, probe, segs)
+			if in_poly and not exact_los:
+				leaks += 1
+	assert_eq(
+		leaks, 0, "zero grazing corner leaks across %d rays (%d segments)" % [checked, seg_count]
+	)
+	gut.p("228-segment grazing test: %.3f ms, %d rays, %d leaks" % [sweep_ms, checked, leaks])
+
+
+func test_3d_balcony_los_through_slab_openings_and_solid_slab_blocking() -> void:
+	if _skip_without_library():
+		return
+	var ctx := _make_tavern_scene()
+	var view: BuildingView = ctx["view"]
+	var fow: FowField = view.fow
+
+	# Place observer solely on Floor 1 south balcony edge overlooking the atrium.
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "balcony_archer",
+					"pos": TavernFixture.BALCONY_OBSERVER_POS,
+					"floor": 1,
+					"radius": 18.0,
+					"eye_h": TavernFixture.EYE_HEIGHT_M,
+				}
+			]
+		)
+	)
+	var eye := TavernFixture.BALCONY_OBSERVER_POS + Vector3(0.0, TavernFixture.EYE_HEIGHT_M, 0.0)
+
+	# 1. Target in open Floor 0 atrium: VISIBLE through slab_openings[].
+	var res_atrium := fow.test_los_3d(
+		eye, TavernFixture.TARGET_ATRIUM_FLOOR0 + Vector3(0.0, TavernFixture.TARGET_CHEST_M, 0.0)
+	)
+	assert_true(bool(res_atrium["visible"]), "balcony observer sees atrium target below")
+
+	# 2. Target tucked under solid south balcony slab: BLOCKED by slab.
+	var res_south := fow.test_los_3d(
+		eye, TavernFixture.TARGET_UNDER_SOUTH_SLAB + Vector3(0.0, TavernFixture.TARGET_CHEST_M, 0.0)
+	)
+	assert_false(bool(res_south["visible"]), "solid south balcony slab blocks sight underneath")
+	assert_eq(int(res_south["hit_kind"]), VisibilityNative.HIT_SLAB)
+
+	# 3. Target tucked under solid west balcony slab: BLOCKED by slab.
+	var res_west := fow.test_los_3d(
+		eye, TavernFixture.TARGET_UNDER_WEST_SLAB + Vector3(0.0, TavernFixture.TARGET_CHEST_M, 0.0)
+	)
+	assert_false(bool(res_west["visible"]), "solid west balcony slab blocks sight underneath")
+	assert_eq(int(res_west["hit_kind"]), VisibilityNative.HIT_SLAB)
+
+	# 4. Projected Floor 0 FoW from balcony: atrium center visible, under-slab areas NOT visible.
+	assert_true(
+		fow.is_visible_2d(0, Vector2(-0.5, -0.8)), "Floor 0 atrium FoW revealed from balcony"
+	)
+	assert_false(
+		fow.is_visible_2d(0, Vector2(-0.5, 3.6)), "Floor 0 under south balcony stays in FoW"
+	)
+	assert_false(
+		fow.is_visible_2d(0, Vector2(4.8, 0.0)), "Floor 0 storeroom stays in FoW from balcony"
+	)
+
+	# 5. Upstairs South Guest Room blocked while door closed, visible once door opens.
+	var guest_target := TavernFixture.TARGET_GUEST_SOUTH_FLOOR1 + Vector3(0.0, 1.1, 0.0)
+	assert_false(
+		bool(fow.test_los_3d(eye, guest_target)["visible"]), "closed guest door blocks Floor 1 LoS"
+	)
+	view.set_door_open("door_guest_south", true)
+	assert_true(
+		bool(fow.test_los_3d(eye, guest_target)["visible"]), "opened guest door reveals Floor 1 LoS"
+	)
+
+	# 6. Observer locked inside closed South Guest Room sees ZERO of Floor 0 atrium.
+	view.set_door_open("door_guest_south", false)
+	fow.reset_explored()
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "locked_guest",
+					"pos": TavernFixture.TARGET_GUEST_SOUTH_FLOOR1,
+					"floor": 1,
+					"radius": 18.0,
+					"eye_h": 1.5,
+				}
+			]
+		)
+	)
+	assert_false(
+		fow.is_visible_2d(0, Vector2(-0.5, -0.8)),
+		"closed upstairs room never leaks vision into Floor 0 atrium"
+	)
+
+
+func test_cutaway_and_roof_toggles_reveal_zero_vision_or_exploration() -> void:
+	if _skip_without_library():
+		return
+	var ctx := _make_tavern_scene()
+	var view: BuildingView = ctx["view"]
+	var fow: FowField = view.fow
+
+	# Observer on Floor 0 Main Hall only (all doors closed).
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "hall_hero",
+					"pos": TavernFixture.HALL_OBSERVER_POS,
+					"floor": 0,
+					"radius": 18.0,
+					"eye_h": TavernFixture.EYE_HEIGHT_M,
+				}
+			]
+		)
+	)
+	# Register hidden enemy token in closed Floor 0 storeroom.
+	var enemy_store := Node3D.new()
+	enemy_store.position = TavernFixture.TARGET_STOREROOM_FLOOR0
+	ctx["root"].add_child(enemy_store)
+	view.register_target_token("enemy_store", enemy_store)
+	assert_false(enemy_store.visible, "enemy behind closed storeroom door starts hidden")
+
+	var updates_before := fow.update_count()
+	var rev_before := fow.revision
+	var probe_pts: Array[Vector2] = [
+		Vector2(4.8, 0.0),
+		Vector2(5.5, 3.5),
+		Vector2(0.0, 8.0),
+		Vector2(-1.0, 0.5),
+		Vector2(-5.0, 3.0),
+	]
+	var snap_vis := {}
+	var snap_exp := {}
+	for fi in 2:
+		for pt in probe_pts:
+			snap_vis[[fi, pt]] = fow.is_visible_2d(fi, pt)
+			snap_exp[[fi, pt]] = fow.is_explored_2d(fi, pt)
+
+	# Cycle every camera cutaway floor, roof toggle, and 8 camera yaws.
+	for vf in [0, 1, 2, 1, 0, 2, 0]:
+		view.set_view_floor(vf)
+		view.set_roof_hidden(vf < 2)
+		for k in 8:
+			var a := float(k) * TAU / 8.0
+			view.apply_cutaway_view(Vector3(cos(a), sin(a), 1.8))
+
+	# Zero FoW recomputes, zero extra vision, zero extra exploration, zero hidden token leak.
+	assert_eq(fow.update_count(), updates_before, "cutaway/roof toggles trigger 0 FoW updates")
+	assert_eq(fow.revision, rev_before, "FoW revision strictly unchanged")
+	assert_false(enemy_store.visible, "hidden enemy stays hidden across all cutaway/roof toggles")
+	for fi in 2:
+		for pt in probe_pts:
+			assert_eq(
+				fow.is_visible_2d(fi, pt),
+				snap_vis[[fi, pt]],
+				"zero vision leak at F%d %s" % [fi, pt]
+			)
+			assert_eq(
+				fow.is_explored_2d(fi, pt),
+				snap_exp[[fi, pt]],
+				"zero exploration leak at F%d %s" % [fi, pt]
+			)
+
+
+func test_door_toggle_updates_los_fow_and_light_pools_under_1ms_cpu() -> void:
+	if _skip_without_library():
+		return
+	var ctx := _make_tavern_scene()
+	var view: BuildingView = ctx["view"]
+	var fow: FowField = view.fow
+
+	(
+		fow
+		. set_observers(
+			[
+				{
+					"id": "hall_hero",
+					"pos": TavernFixture.HALL_OBSERVER_POS,
+					"floor": 0,
+					"radius": 18.0,
+					"eye_h": TavernFixture.EYE_HEIGHT_M,
+				},
+				{
+					"id": "balcony_archer",
+					"pos": TavernFixture.BALCONY_OBSERVER_POS,
+					"floor": 1,
+					"radius": 18.0,
+					"eye_h": TavernFixture.EYE_HEIGHT_M,
+				},
+			]
+		)
+	)
+
+	var enemy_store := Node3D.new()
+	enemy_store.position = TavernFixture.TARGET_STOREROOM_FLOOR0
+	ctx["root"].add_child(enemy_store)
+	view.register_target_token("enemy_store", enemy_store)
+	assert_false(enemy_store.visible, "storeroom enemy hidden when door closed")
+
+	# Warm up once, then measure 20 open/close door toggles.
+	view.set_door_open("door_storeroom", true)
+	assert_true(enemy_store.visible, "storeroom enemy revealed when door opens")
+	assert_true(fow.is_visible_2d(0, Vector2(4.8, 0.0)), "storeroom FoW revealed")
+	view.set_door_open("door_storeroom", false)
+	assert_false(enemy_store.visible, "storeroom enemy hidden again when door closes")
+	assert_true(fow.is_explored_2d(0, Vector2(4.8, 0.0)), "storeroom stays explored after closing")
+
+	var times: Array[float] = []
+	var fow_times: Array[float] = []
+	var light_times: Array[float] = []
+	for i in 20:
+		var st := view.toggle_door("door_storeroom")
+		times.append(float(st["total_cpu_ms"]))
+		fow_times.append(float(st["los_fow_cpu_ms"]))
+		light_times.append(float(st["light_cpu_ms"]))
+	times.sort()
+	fow_times.sort()
+	light_times.sort()
+	var median_ms := times[times.size() / 2]
+	var p95_ms := times[mini(times.size() - 1, int(times.size() * 0.95))]
+	gut.p(
+		(
+			"Door toggle CPU: total_med=%.3f ms (p95=%.3f), los_fow_med=%.3f ms, light_med=%.3f ms"
+			% [median_ms, p95_ms, fow_times[10], light_times[10]]
+		)
+	)
+	assert_lt(
+		median_ms,
+		TimingBudget.limit(1.0),
+		"door toggle median CPU stays under budget (%s)" % TimingBudget.describe(1.0)
+	)
+
+
+func test_native_visibility_rejects_malformed_inputs_and_matches_gdscript_2d_los() -> void:
+	if _skip_without_library():
+		return
+	var nat := VisibilityNative.native_instance()
+	assert_not_null(nat)
+
+	# Malformed inputs: NaN/Inf, negative radius, non-Dictionary arrays, overflow grids, bad rects.
+	assert_eq(
+		(
+			(
+				nat.call(&"visibility_polygon_2d", Vector2(NAN, 0.0), 10.0, PackedVector2Array())
+				as PackedVector2Array
+			)
+			. size()
+		),
+		0,
+		"NaN origin returns empty polygon"
+	)
+	assert_eq(
+		(
+			(
+				nat.call(&"visibility_polygon_2d", Vector2.ZERO, -5.0, PackedVector2Array())
+				as PackedVector2Array
+			)
+			. size()
+		),
+		0,
+		"negative radius returns empty polygon"
+	)
+	assert_false(
+		bool(nat.call(&"test_los_2d", Vector2(INF, 0.0), Vector2.ONE, PackedVector2Array())),
+		"Inf origin 2D LoS returns false"
+	)
+	assert_false(
+		bool(nat.call(&"point_in_polygon_2d", Vector2.ZERO, PackedVector2Array(), true)),
+		"empty polygon returns false"
+	)
+	var bad_3d: Dictionary = nat.call(
+		&"test_los_3d",
+		Vector3(NAN, 1.0, 0.0),
+		Vector3.ZERO,
+		PackedFloat32Array([0.0, 0.0, 1.0]),
+		["not_a_dict", 42, {"outline": "wrong_type", "openings": [123]}]
+	)
+	assert_false(bool(bad_3d["visible"]), "NaN 3D LoS returns visible=false cleanly")
+	var valid_3d_with_junk_slabs: Dictionary = nat.call(
+		&"test_los_3d",
+		Vector3(0.0, 2.0, 0.0),
+		Vector3(0.0, 1.0, 0.0),
+		PackedFloat32Array(),
+		["bad_slab", {"outline": "not_packed", "openings": ["not_packed"]}]
+	)
+	assert_true(bool(valid_3d_with_junk_slabs["visible"]), "malformed slab entries skipped safely")
+	assert_eq(
+		(
+			(
+				nat.call(
+					&"project_opening_visibility_2d",
+					Vector3(0.0, 4.7, 2.2),
+					3.2,
+					0.0,
+					18.0,
+					PackedVector2Array(),
+					["bad_opening"],
+					PackedVector2Array()
+				)
+				as Array
+			)
+			. size()
+		),
+		0,
+		"malformed openings return empty projection"
+	)
+	assert_eq(
+		(
+			(
+				nat.call(
+					&"raster_light_pools_rect",
+					Vector2i(100000, 100000),
+					Vector2.ZERO,
+					0.25,
+					Rect2i(0, 0, 10, 10),
+					["bad_light"],
+					PackedVector2Array(),
+					PackedByteArray(),
+					PackedByteArray()
+				)
+				as PackedByteArray
+			)
+			. size()
+		),
+		0,
+		"oversized light-pool grid rejected cleanly"
+	)
+	var clamped_raster: PackedByteArray = nat.call(
+		&"raster_light_pools_rect",
+		Vector2i(8, 8),
+		Vector2(-1.0, -1.0),
+		0.25,
+		Rect2i(-100, -100, 999999, 999999),
+		["bad_light", {"xz": Vector2.ZERO, "radius": 2.0, "strength": 5.0, "color": Color.WHITE}],
+		PackedVector2Array([Vector2(NAN, 0.0), Vector2.ONE]),
+		PackedByteArray(),
+		PackedByteArray()
+	)
+	assert_eq(clamped_raster.size(), 8 * 8 * 4, "valid small grid tolerates huge rect & junk light")
+
+	# Native vs GDScript 2D LoS parity on Tavern Floor 0 occluders.
+	var plan := TavernFixture.build()
+	var segs := plan.occluder_segments_2d(0, false)
+	var origin := Vector2(-1.0, 0.5)
+	for target: Vector2 in [
+		Vector2(-2.0, -2.0),
+		Vector2(4.8, 0.0),
+		Vector2(-4.3, 6.0),
+		Vector2(5.5, 3.5),
+		Vector2(0.0, 8.0),
+	]:
+		var nat_ok := VisibilityNative.test_los_2d(origin, target, segs)
+		var gd_ok := true
+		for i in range(0, segs.size() - 1, 2):
+			var hit: Variant = Geometry2D.segment_intersects_segment(
+				origin, target, segs[i], segs[i + 1]
+			)
+			if hit != null:
+				var p: Vector2 = hit
+				if p.distance_squared_to(origin) > 1e-8 and p.distance_squared_to(target) > 1e-8:
+					gd_ok = false
+					break
+		assert_eq(nat_ok, gd_ok, "native/GDScript 2D LoS parity for %s" % target)
