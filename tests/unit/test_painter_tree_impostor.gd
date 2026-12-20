@@ -321,3 +321,167 @@ func test_take_and_drop_update_impostor_instances() -> void:
 	trees.drop_all([actor])
 	assert_eq(trees.impostor.instance_count(), 3, "dropped oak restored to impostor MultiMesh")
 	made[0].release()
+
+
+func test_zstd_disk_cache_rejects_and_deletes_corrupt_truncated_garbage_and_nan_files() -> void:
+	var rec := _synthetic_record("oak", false)
+	# Populate non-zero patterned bytes across both atlases so ZSTD spans multiple blocks and
+	# zero-filled fallback bytes on corruption can never match the stored SHA-256 digest.
+	var px := PainterTreeImpostorBake.ATLAS_PX
+	var pa := PackedByteArray()
+	var pb := PackedByteArray()
+	pa.resize(px * px * 4)
+	pb.resize(px * px * 4)
+	for i in range(0, pa.size(), 4):
+		pa[i] = (i * 17 + 13) & 255
+		pa[i + 1] = (i * 31 + 7) & 255
+		pa[i + 2] = (i * 53 + 29) & 255
+		pa[i + 3] = 255 if ((i >> 2) & 1) == 0 else 0
+		pb[i] = (i * 19 + 41) & 255
+		pb[i + 1] = (i * 43 + 11) & 255
+		pb[i + 2] = (i * 61 + 3) & 255
+		pb[i + 3] = (i * 7 + 97) & 255
+	rec["atlas_a"] = Image.create_from_data(px, px, false, Image.FORMAT_RGBA8, pa)
+	rec["atlas_b"] = Image.create_from_data(px, px, false, Image.FORMAT_RGBA8, pb)
+	var path := PainterTreeImpostorBake.cache_path("oak", false)
+	var abs_path := ProjectSettings.globalize_path(path)
+
+	# 1. Truncated ZSTD file is rejected and deleted.
+	assert_true(PainterTreeImpostorBake.save_cached(rec))
+	var raw := FileAccess.get_file_as_bytes(path)
+	var trunc := FileAccess.open(path, FileAccess.WRITE)
+	trunc.store_buffer(raw.slice(0, raw.size() / 2))
+	trunc.close()
+	assert_true(PainterTreeImpostorBake.load_cached("oak", false).is_empty(), "truncated rejected")
+	assert_false(FileAccess.file_exists(abs_path), "truncated file deleted")
+
+	# 2. Bit-flipped ZSTD file is rejected and deleted.
+	assert_true(PainterTreeImpostorBake.save_cached(rec))
+	var flipped := FileAccess.get_file_as_bytes(path)
+	flipped[flipped.size() / 2] = flipped[flipped.size() / 2] ^ 0xFF
+	var wf := FileAccess.open(path, FileAccess.WRITE)
+	wf.store_buffer(flipped)
+	wf.close()
+	assert_true(
+		PainterTreeImpostorBake.load_cached("oak", false).is_empty(), "bit-flipped rejected"
+	)
+	assert_false(FileAccess.file_exists(abs_path), "bit-flipped file deleted")
+
+	# 3. Garbage non-ZSTD bytes are rejected and deleted.
+	var gf := FileAccess.open(path, FileAccess.WRITE)
+	gf.store_buffer(PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]))
+	gf.close()
+	assert_true(PainterTreeImpostorBake.load_cached("oak", false).is_empty(), "garbage rejected")
+	assert_false(FileAccess.file_exists(abs_path), "garbage file deleted")
+
+	# 4. NaN / zero-size bounds refused by save_cached() and rejected+deleted by load_cached().
+	var bad_rec := _synthetic_record("oak", false)
+	bad_rec["aabb"] = AABB(Vector3(NAN, 0.0, 0.0), Vector3(6.0, 10.0, 6.0))
+	assert_false(PainterTreeImpostorBake.save_cached(bad_rec), "save_cached rejects NaN pos")
+	bad_rec["aabb"] = AABB(Vector3.ZERO, Vector3(0.0, 10.0, 6.0))
+	assert_false(PainterTreeImpostorBake.save_cached(bad_rec), "save_cached rejects zero size")
+
+	# Write a ZSTD file with valid SHA-256 digest over NaN header floats: still rejected.
+	DirAccess.make_dir_recursive_absolute(
+		ProjectSettings.globalize_path(PainterTreeImpostorBake.cache_dir())
+	)
+	var nan_hdr := PackedFloat32Array([NAN, 0.0, 0.0, 6.0, 10.0, 6.0, 0.0, 5.0, 0.0, 6.5])
+	var nan_hdr_bytes := nan_hdr.to_byte_array()
+	var bytes_a: PackedByteArray = (rec["atlas_a"] as Image).get_data()
+	var bytes_b: PackedByteArray = (rec["atlas_b"] as Image).get_data()
+	var digest := PainterTreeImpostorBake._payload_digest(nan_hdr_bytes, bytes_a, bytes_b)
+	var nf := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	nf.store_32(PainterTreeImpostorBake.CACHE_MAGIC)
+	nf.store_32(PainterTreeImpostorBake.BAKE_VERSION)
+	nf.store_32(PainterTreeImpostorBake.ATLAS_PX)
+	nf.store_buffer(nan_hdr_bytes)
+	nf.store_buffer(digest)
+	nf.store_buffer(bytes_a)
+	nf.store_buffer(bytes_b)
+	nf.close()
+	assert_true(PainterTreeImpostorBake.load_cached("oak", false).is_empty(), "NaN header rejected")
+	assert_false(FileAccess.file_exists(abs_path), "NaN cache file deleted")
+
+
+func test_cache_key_folds_bake_inputs_and_sanitizes_species_filename() -> void:
+	var sig := PainterTreeImpostorBake._bake_env_signature()
+	assert_eq(sig.length(), 16, "env signature is 16 hex chars")
+	var k_unsafe := PainterTreeImpostorBake.cache_key("../bad/sp:name", false)
+	assert_false(k_unsafe.contains("/"), "no slash in cache key")
+	assert_false(k_unsafe.contains(".."), "no parent traversal in cache key")
+	assert_false(k_unsafe.contains(":"), "no colon in cache key")
+	var saved_sig := PainterTreeImpostorBake._env_sig
+	var k1 := PainterTreeImpostorBake.cache_key("oak", false)
+	PainterTreeImpostorBake._env_sig = "0000000000000000"
+	var k2 := PainterTreeImpostorBake.cache_key("oak", false)
+	PainterTreeImpostorBake._env_sig = saved_sig
+	assert_ne(k1, k2, "changing bake shaders/roles/uniforms invalidates cache key")
+
+
+func test_impostor_shader_uses_t5_foot_and_model_scale_and_bake_guards_live_fades() -> void:
+	var imp_src := FileAccess.get_file_as_string(PainterTreeImpostor.SHADER)
+	assert_string_contains(imp_src, "texelFetch(tree_tex, ivec2(5, trow), 0)")
+	assert_string_contains(imp_src, "length(MODEL_MATRIX[0].xyz)")
+	assert_string_contains(imp_src, "center_w - mat3(MODEL_MATRIX) * t5.xyz")
+
+	const Counters := preload("res://tools/perf_budget_counters.gd")
+	var bake_defs := {"TREE_BARE": true, "TREE_IMPOSTOR_BAKE": true}
+	for path: String in [
+		PainterTreeImpostorBake.BAKE_BLOCKIN_SHADER,
+		PainterTreeImpostorBake.BAKE_STROKE_SHADER,
+	]:
+		var active: String = Counters.active_code(path, bake_defs)
+		var stages: String = (
+			Counters.function_body(active, "vertex")
+			+ "\n"
+			+ Counters.function_body(active, "fragment")
+		)
+		for forbidden: String in ["tree_keep_live(", "tree_fades(", "tree_cutaway(", "tree_ghost("]:
+			assert_false(
+				stages.contains(forbidden), "%s excludes %s during bake" % [path, forbidden]
+			)
+
+
+func test_ensure_material_clears_next_pass_and_retone_updates_newly_materialized_impostor() -> void:
+	var made := _painted_forest()
+	var trees: PainterTrees = made[1]
+
+	# 1. ensure_material() strips any ghost glass next_pass and zeroes ghost_glass.
+	var src := trees.materials()[0].duplicate() as ShaderMaterial
+	var glass := ShaderMaterial.new()
+	src.next_pass = glass
+	src.set_shader_parameter(&"ghost_glass", 1.0)
+	var imp := PainterTreeImpostor.new()
+	var mat := imp.ensure_material(src)
+	assert_null(mat.next_pass, "impostor material never inherits ghost next_pass")
+	assert_eq(mat.get_shader_parameter(&"ghost_glass"), 0.0, "ghost_glass cleared")
+
+	# 2. retone() flipping summer -> winter updates a newly materialized impostor material.
+	assert_null(trees.impostor.material, "impostor material starts uncreated headless")
+	trees.impostor.add_baked(_synthetic_record("oak", false))
+	trees.impostor.add_baked(_synthetic_record("oak", true))
+	trees.impostor.upload_atlases()
+	var sheet := PainterSheet.load_sheet("core")
+	trees.retone(sheet, "winter", 20.0)
+	assert_not_null(trees.impostor.material, "retone syncs and materializes impostor material")
+	assert_eq(
+		trees.impostor.material.get_shader_parameter(&"crown_occ"),
+		0.0,
+		"newly materialized impostor receives winter crown_occ = 0"
+	)
+	assert_eq(
+		trees.impostor.material.get_shader_parameter(&"palette"),
+		trees.materials()[0].get_shader_parameter(&"palette"),
+		"newly materialized impostor shares winter palette"
+	)
+	made[0].release()
+
+
+func test_bake_species_returns_empty_headless_without_leaking_nodes() -> void:
+	if DisplayServer.get_name() != "headless":
+		pending("headless guard test")
+		return
+	var before := _map.get_child_count()
+	var res := PainterTreeImpostorBake.bake_species(_map, "oak", false)
+	assert_true(res.is_empty(), "headless bake_species returns empty dictionary")
+	assert_eq(_map.get_child_count(), before, "no leaked SubViewport children")

@@ -231,13 +231,11 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 		for uniform_name: String in bare:
 			var v: String = bare[uniform_name] if is_bare else own.get(uniform_name, "0.0")
 			PainterTreeSettle.set_param(m, uniform_name, str_to_var(v))
-	if is_bare != _bare:
+	var bare_changed := is_bare != _bare
+	if bare_changed:
 		# The slots a tree draws change with the variant: its stroke instances are made again.
 		_bare = is_bare
 		_restroke()
-		impostor.mark_dirty()
-		if impostor.enabled and impostor.has_any_atlas():
-			sync_impostor()
 	var tone_lo: float = PainterSheet.number(sheet, mood, "tone-lo", elevation)
 	var tone_hi: float = PainterSheet.number(sheet, mood, "tone-hi", elevation)
 	var cut: float = PainterSheet.number(sheet, mood, "cut", elevation)
@@ -253,6 +251,10 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 		PainterTreeSettle.set_param(m, &"cut_amp", cut)
 		PainterTreeSettle.set_param(m, &"cast_amount", cast)
 		PainterTreeSettle.set_param(m, &"deposit", deposit)
+	if bare_changed:
+		impostor.mark_dirty()
+		if impostor.enabled and impostor.has_any_atlas():
+			sync_impostor()
 
 
 ## The tree shader a material draws with: the block-in's (`block`) or the strokes', in leaf or in
@@ -603,7 +605,7 @@ func take(position: Vector3, parent: Node3D, burning: bool) -> Dictionary:
 	_held[key] = actor
 	parent.add_child(pivot)
 	_rebuild_cell(bush_cells if t["bush"] else cells, t["cell"], t["bush"])
-	if impostor.enabled and impostor.has_any_atlas():
+	if not t["bush"] and impostor.enabled and impostor.has_any_atlas():
 		sync_impostor()
 	return actor
 

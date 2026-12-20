@@ -76,7 +76,9 @@ func ensure_material(source: ShaderMaterial) -> ShaderMaterial:
 	if material != null:
 		return material
 	var m := source.duplicate() as ShaderMaterial
+	m.next_pass = null
 	m.shader = load(SHADER) as Shader
+	m.set_shader_parameter(&"ghost_glass", 0.0)
 	m.set_shader_parameter(&"grid_n", float(PainterTreeImpostorBake.GRID))
 	m.set_shader_parameter(&"cell_px", float(PainterTreeImpostorBake.CELL_PX))
 	m.set_shader_parameter(&"parallax_scale", 1.0)
@@ -208,11 +210,12 @@ func prepare_for_camera(
 		var want_bare: bool = item[1]
 		var akey: String = item[2]
 		var rec := PainterTreeImpostorBake.bake_species(host, sp, want_bare)
-		_session_cache[akey] = rec
-		PainterTreeImpostorBake.save_cached(rec)
-		add_baked(rec)
-		added = true
-		if still_missing.size() == 1:
+		if not rec.is_empty():
+			_session_cache[akey] = rec
+			PainterTreeImpostorBake.save_cached(rec)
+			add_baked(rec)
+			added = true
+		if still_missing.size() == 1 or rec.is_empty():
 			_needs_prepare = false
 	elif still_missing.is_empty() or not can_gpu:
 		_needs_prepare = false
@@ -412,6 +415,8 @@ func _obtain_atlas(host: Node, species: String, bare: bool, use_cache: bool) -> 
 		if not cached.is_empty():
 			return cached
 	var rec := PainterTreeImpostorBake.bake_species(host, species, bare)
+	if rec.is_empty():
+		return {}
 	_session_cache[akey] = rec
 	if use_cache:
 		PainterTreeImpostorBake.save_cached(rec)

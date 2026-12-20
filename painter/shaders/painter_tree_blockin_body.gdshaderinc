@@ -526,7 +526,7 @@ void vertex() {
 	v_under = under * (1.0 - bare);
 	v_inst = float(inst);
 	v_row = row_of(role, inst);
-	v_moss = t2.w;
+	v_moss_ghost = vec2(t2.w, 0.0);
 	// Color noise and occlusion are looked up at the rest position: wind never makes them swim.
 	v_wp = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	v_height = v_wp.y - MODEL_MATRIX[3].y;
@@ -557,12 +557,14 @@ void vertex() {
 	// A tree standing in a held live Water stroke's water gives way into its foot, masses and limbs
 	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
 	// so does a tree a landing drops or brings (its stamp, PainterTreeSettle).
+#ifndef TREE_IMPOSTOR_BAKE
 	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, trow), 0).w) : 0.0;
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, trow), 0).w);
 		alive = alive && wk > 0.0;
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
+#endif
 #ifdef TREE_GLASS
 	alive = alive && tree_glass_drawn(v_ghost, INV_VIEW_MATRIX);
 #endif
@@ -882,6 +884,7 @@ void fragment() {
 		// does not stand on a hard dark base.
 		t = max(t, 0.3 * (1.0 - smoothstep(0.0, 0.35, v_height)));
 	}
+#ifndef TREE_IMPOSTOR_BAKE
 	ALBEDO = palette_at(t + v_value, row, variant) * mul;
 	if (cast > 0.0) {
 		ALBEDO = mix(ALBEDO, palette_at(min(t, 0.1) + v_value, row, variant) * mul, cast * 0.94);
@@ -1030,8 +1033,9 @@ void fragment() {
 		// limb coordinates).
 		ALBEDO = lp_plant_paint(v_pool, ALBEDO, wood ? normalize(v_wn).y : v_fn.y);
 	}
-#ifdef TREE_IMPOSTOR_BAKE
+#else
 	{
+		ROUGHNESS = 1.0;
 		bool b_snow_fixed = false;
 		float b_snow_tone = 0.7;
 		if (wood) {
@@ -1055,6 +1059,13 @@ void fragment() {
 		}
 		float b_depth = clamp(dot(v_wp - bake_center, bake_view_dir) / max(2.0 * bake_radius, 0.01) + 0.5, 0.0, 1.0);
 		float b_snow_r = b_snow_fixed ? 1.0 : (foliage ? clamp(smoothstep(0.1, 0.55, n.y) / max(dep_threshold(v_wp, 0.5), 0.15) * 0.25, 0.0, 1.0) : 0.0);
+#ifndef TREE_FAST
+		// Guard against an Apple7 Metal Forward Mobile specialized-pipeline miscompilation when
+		// all discards sit above the unshaded G-buffer bake branches.
+		if (VERTEX.z > 1.0e9) {
+			discard;
+		}
+#endif
 		if (bake_pass == 0) {
 			ALBEDO = vec3(
 				bake_role_enc(role, b_snow_fixed),

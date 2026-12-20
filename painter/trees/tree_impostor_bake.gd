@@ -21,12 +21,17 @@ const BAKE_PX_M := 24.0 / 1080.0
 const BAKE_LOD := 0.207
 const BAKE_BLOCKIN_SHADER := "res://painter/shaders/painter_tree_impostor_bake_blockin.gdshader"
 const BAKE_STROKE_SHADER := "res://painter/shaders/painter_tree_impostor_bake_stroke.gdshader"
+const ROLES_PATH := "res://painter/trees/tree_roles.json"
 const UNIFORMS_PATH := "res://painter/trees/tree_uniforms.json"
 const MAP_W := 17
 const BOUND_GROW := 2.5
 const CACHE_SUBDIR := "tree_impostor_cache/"
-const CACHE_MAGIC := 0x31495454  # "TTI1"
-const BAKE_VERSION := 1
+const CACHE_MAGIC := 0x32495454  # "TTI2"
+const BAKE_VERSION := 2
+const HEADER_FLOATS := 10
+const DIGEST_BYTES := 32
+
+static var _env_sig := ""
 
 
 ## Hemispherical octahedral decode: grid uv in [0, 1]^2 -> unit direction with y >= 0.
@@ -59,11 +64,12 @@ static func cache_dir() -> String:
 	return Paths.DATA_ROOT + CACHE_SUBDIR
 
 
-## Deterministic cache key for `(species, bare)` including bake parameters and species form data.
+## Deterministic cache key for `(species, bare)` covering bake parameters, species form data,
+## roles, uniforms, wide mode, and transitive bake shader sources.
 static func cache_key(species: String, bare: bool) -> String:
 	var sp_dict: Dictionary = PainterTreeSpecies.data().get("species", {}).get(species, {})
 	var sig := (
-		"v%d|g%d|c%d|a%.3f|o%.3f|s%d|%s|%d|%s"
+		"v%d|g%d|c%d|a%.3f|o%.3f|s%d|env=%s|%s|%d|%s"
 		% [
 			BAKE_VERSION,
 			GRID,
@@ -71,12 +77,76 @@ static func cache_key(species: String, bare: bool) -> String:
 			DEFAULT_AGE,
 			DEFAULT_OPENNESS,
 			DEFAULT_SEED,
+			_bake_env_signature(),
 			species,
 			1 if bare else 0,
 			JSON.stringify(sp_dict, "", true),
 		]
 	)
-	return "%s_%d_%s" % [species, 1 if bare else 0, sig.sha256_text().substr(0, 16)]
+	return "%s_%d_%s" % [_safe_stem(species), 1 if bare else 0, sig.sha256_text().substr(0, 16)]
+
+
+static func _bake_env_signature() -> String:
+	if not _env_sig.is_empty():
+		return _env_sig
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(("wide=%d\n" % PainterTreeSpecies.wide()).to_utf8_buffer())
+	ctx.update(FileAccess.get_file_as_string(ROLES_PATH).to_utf8_buffer())
+	ctx.update(FileAccess.get_file_as_string(UNIFORMS_PATH).to_utf8_buffer())
+	var sources := GraphicsWarmup.shader_sources_for(
+		[BAKE_BLOCKIN_SHADER, BAKE_STROKE_SHADER],
+		func(p: String) -> String: return FileAccess.get_file_as_string(p)
+	)
+	for s: String in sources:
+		ctx.update(s.to_utf8_buffer())
+	_env_sig = ctx.finish().hex_encode().substr(0, 16)
+	return _env_sig
+
+
+static func _safe_stem(text: String) -> String:
+	var out := ""
+	for i in text.length():
+		var c := text.unicode_at(i)
+		var ok := (
+			(c >= 48 and c <= 57)
+			or (c >= 65 and c <= 90)
+			or (c >= 97 and c <= 122)
+			or c == 95
+			or c == 45
+		)
+		out += text[i] if ok else "_"
+	return out if not out.is_empty() else "species"
+
+
+static func _payload_digest(
+	header_bytes: PackedByteArray, bytes_a: PackedByteArray, bytes_b: PackedByteArray
+) -> PackedByteArray:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(header_bytes)
+	ctx.update(bytes_a)
+	ctx.update(bytes_b)
+	return ctx.finish()
+
+
+static func _valid_bounds(pos: Vector3, size: Vector3, center: Vector3, radius: float) -> bool:
+	return (
+		pos.is_finite()
+		and size.is_finite()
+		and center.is_finite()
+		and is_finite(radius)
+		and radius > 0.01
+		and size.x > 0.0
+		and size.y > 0.0
+		and size.z > 0.0
+	)
+
+
+static func _remove_corrupt(path: String) -> void:
+	var abs_path := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs_path):
+		DirAccess.remove_absolute(abs_path)
 
 
 ## Disk path for a cached `(species, bare)` atlas pair.
@@ -84,7 +154,8 @@ static func cache_path(species: String, bare: bool) -> String:
 	return cache_dir() + cache_key(species, bare) + ".imp"
 
 
-## Saves a baked atlas record atomically as a ZSTD-compressed lossless RGBA8 binary file.
+## Saves a baked atlas record atomically as a ZSTD-compressed lossless RGBA8 binary file with a
+## SHA-256 integrity digest over header metadata and both atlas payloads.
 static func save_cached(record: Dictionary) -> bool:
 	var species := str(record.get("species", ""))
 	var bare := bool(record.get("bare", false))
@@ -101,33 +172,49 @@ static func save_cached(record: Dictionary) -> bool:
 		or atlas_b.get_height() != ATLAS_PX
 	):
 		return false
+	var box: AABB = record["aabb"]
+	var center: Vector3 = record["center"]
+	var radius := float(record["radius"])
+	if not _valid_bounds(box.position, box.size, center, radius):
+		return false
 	var dir_abs := ProjectSettings.globalize_path(cache_dir())
 	if DirAccess.make_dir_recursive_absolute(dir_abs) != OK:
 		return false
+	var header := PackedFloat32Array(
+		[
+			box.position.x,
+			box.position.y,
+			box.position.z,
+			box.size.x,
+			box.size.y,
+			box.size.z,
+			center.x,
+			center.y,
+			center.z,
+			radius,
+		]
+	)
+	var header_bytes := header.to_byte_array()
+	var bytes_a := atlas_a.get_data()
+	var bytes_b := atlas_b.get_data()
+	var digest := _payload_digest(header_bytes, bytes_a, bytes_b)
 	var dst := cache_path(species, bare)
 	var tmp := "%s.%d.tmp" % [dst, OS.get_process_id()]
 	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return false
-	var box: AABB = record["aabb"]
-	var center: Vector3 = record["center"]
-	var radius := float(record["radius"])
 	f.store_32(CACHE_MAGIC)
 	f.store_32(BAKE_VERSION)
 	f.store_32(ATLAS_PX)
-	f.store_float(box.position.x)
-	f.store_float(box.position.y)
-	f.store_float(box.position.z)
-	f.store_float(box.size.x)
-	f.store_float(box.size.y)
-	f.store_float(box.size.z)
-	f.store_float(center.x)
-	f.store_float(center.y)
-	f.store_float(center.z)
-	f.store_float(radius)
-	f.store_buffer(atlas_a.get_data())
-	f.store_buffer(atlas_b.get_data())
+	f.store_buffer(header_bytes)
+	f.store_buffer(digest)
+	f.store_buffer(bytes_a)
+	f.store_buffer(bytes_b)
+	var write_ok := f.get_error() == OK
 	f.close()
+	if not write_ok:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+		return false
 	var err := DirAccess.rename_absolute(
 		ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(dst)
 	)
@@ -137,29 +224,48 @@ static func save_cached(record: Dictionary) -> bool:
 	return true
 
 
-## Loads a cached `(species, bare)` atlas record if present and valid; returns {} on miss.
+## Loads a cached `(species, bare)` atlas record if present and valid; deletes corrupt files and
+## returns {} on miss or integrity failure.
 static func load_cached(species: String, bare: bool) -> Dictionary:
 	var path := cache_path(species, bare)
 	if not FileAccess.file_exists(path):
 		return {}
 	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
+		_remove_corrupt(path)
 		return {}
 	var magic := f.get_32()
 	var ver := f.get_32()
 	var px := f.get_32()
-	if magic != CACHE_MAGIC or ver != BAKE_VERSION or px != ATLAS_PX:
-		return {}
-	var pos := Vector3(f.get_float(), f.get_float(), f.get_float())
-	var size := Vector3(f.get_float(), f.get_float(), f.get_float())
-	var center := Vector3(f.get_float(), f.get_float(), f.get_float())
-	var radius := f.get_float()
-	if not is_finite(radius) or radius <= 0.01:
-		return {}
+	var header_bytes := f.get_buffer(HEADER_FLOATS * 4)
+	var stored_digest := f.get_buffer(DIGEST_BYTES)
 	var byte_len := ATLAS_PX * ATLAS_PX * 4
 	var bytes_a := f.get_buffer(byte_len)
 	var bytes_b := f.get_buffer(byte_len)
-	if bytes_a.size() != byte_len or bytes_b.size() != byte_len:
+	var read_ok := f.get_error() == OK and f.get_position() == f.get_length()
+	f.close()
+	if (
+		not read_ok
+		or magic != CACHE_MAGIC
+		or ver != BAKE_VERSION
+		or px != ATLAS_PX
+		or header_bytes.size() != HEADER_FLOATS * 4
+		or stored_digest.size() != DIGEST_BYTES
+		or bytes_a.size() != byte_len
+		or bytes_b.size() != byte_len
+	):
+		_remove_corrupt(path)
+		return {}
+	var header := header_bytes.to_float32_array()
+	var pos := Vector3(header[0], header[1], header[2])
+	var size := Vector3(header[3], header[4], header[5])
+	var center := Vector3(header[6], header[7], header[8])
+	var radius := header[9]
+	if (
+		not _valid_bounds(pos, size, center, radius)
+		or _payload_digest(header_bytes, bytes_a, bytes_b) != stored_digest
+	):
+		_remove_corrupt(path)
 		return {}
 	var atlas_a := Image.create_from_data(ATLAS_PX, ATLAS_PX, false, Image.FORMAT_RGBA8, bytes_a)
 	var atlas_b := Image.create_from_data(ATLAS_PX, ATLAS_PX, false, Image.FORMAT_RGBA8, bytes_b)
@@ -178,6 +284,7 @@ static func load_cached(species: String, bare: bool) -> Dictionary:
 
 ## Bakes an 8x8 (128x128/cell) G-buffer atlas pair for `species` (`bare` for winter leaf drop).
 ## `host` must be inside the SceneTree so the temporary SubViewport renders on the GPU.
+## Returns {} when headless or if GPU image capture fails (always cleaning up viewports).
 static func bake_species(
 	host: Node,
 	species: String,
@@ -186,6 +293,13 @@ static func bake_species(
 	openness: float = DEFAULT_OPENNESS,
 	tree_seed: int = DEFAULT_SEED
 ) -> Dictionary:
+	if (
+		DisplayServer.get_name() == "headless"
+		or host == null
+		or not is_instance_valid(host)
+		or not host.is_inside_tree()
+	):
+		return {}
 	var t0 := Time.get_ticks_usec()
 	var masses := PainterTreeGrowth.tree(
 		PainterTreeSpecies.architecture(species),
@@ -207,8 +321,11 @@ static func bake_species(
 	var atlas_a := Image.create(ATLAS_PX, ATLAS_PX, false, Image.FORMAT_RGBA8)
 	var atlas_b := Image.create(ATLAS_PX, ATLAS_PX, false, Image.FORMAT_RGBA8)
 	var step := 1.0 / float(GRID - 1)
+	var ok := true
 
 	for iy in GRID:
+		if not ok:
+			break
 		for ix in GRID:
 			var v_dir := hemi_oct_decode(Vector2(float(ix) * step, float(iy) * step))
 			cam.global_transform = Transform3D(cell_basis(v_dir), center + v_dir * (2.0 * radius))
@@ -220,8 +337,15 @@ static func bake_species(
 				for m in mats:
 					m.set_shader_parameter(&"bake_pass", pass_i)
 				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-				RenderingServer.force_draw(false, 0.016)
-				imgs.append(vp.get_texture().get_image())
+				RenderingServer.force_draw(false, 0.0)
+				var tex := vp.get_texture()
+				var img := tex.get_image() if tex != null else null
+				if img == null:
+					ok = false
+					break
+				imgs.append(img)
+			if not ok:
+				break
 			var cell_pair := _pack_and_dilate_cell(imgs[0], imgs[1], imgs[2], DILATE_RADIUS)
 			var dst := Vector2i(ix * CELL_PX, iy * CELL_PX)
 			atlas_a.blit_rect(cell_pair[0], Rect2i(0, 0, CELL_PX, CELL_PX), dst)
@@ -231,6 +355,8 @@ static func bake_species(
 	if vp.get_parent() != null:
 		vp.get_parent().remove_child(vp)
 	vp.free()
+	if not ok:
+		return {}
 
 	return {
 		"species": species,
@@ -434,13 +560,14 @@ static func _pack_and_dilate_cell(
 				bb[o + 3] = clampi(roundi(c2.r * 255.0), 0, 255)
 				filled[idx] = 1
 
-	# Seed BFS frontier with transparent pixels adjacent to an opaque pixel.
+	# Seed BFS frontier with transparent pixels adjacent to an opaque pixel (2 = queued).
 	for y in h:
 		for x in w:
 			var idx := y * w + x
 			if filled[idx] == 1:
 				continue
 			if _has_filled_neighbor(filled, x, y, w, h):
+				filled[idx] = 2
 				frontier.append(idx)
 
 	for _step in radius:
@@ -449,7 +576,7 @@ static func _pack_and_dilate_cell(
 		var next := PackedInt32Array()
 		var newly := PackedInt32Array()
 		for idx in frontier:
-			if filled[idx] != 0:
+			if filled[idx] == 1:
 				continue
 			var x := idx % w
 			var y := idx / w
@@ -480,6 +607,7 @@ static func _pack_and_dilate_cell(
 				if nx >= 0 and nx < w and ny >= 0 and ny < h:
 					var nidx := ny * w + nx
 					if filled[nidx] == 0:
+						filled[nidx] = 2
 						next.append(nidx)
 		frontier = next
 
@@ -539,7 +667,9 @@ static func _pause_other_viewports(host: Node, keep: SubViewport) -> Dictionary:
 static func _resume_viewports(saved: Dictionary) -> void:
 	var root_rid: RID = saved.get("root_rid", RID())
 	if root_rid.is_valid():
-		RenderingServer.viewport_set_update_mode(root_rid, RenderingServer.VIEWPORT_UPDATE_ALWAYS)
+		RenderingServer.viewport_set_update_mode(
+			root_rid, RenderingServer.VIEWPORT_UPDATE_WHEN_VISIBLE
+		)
 	for entry: Array in saved.get("sub", []):
 		if is_instance_valid(entry[0]):
 			(entry[0] as SubViewport).render_target_update_mode = int(entry[1])

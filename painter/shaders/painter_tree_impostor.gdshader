@@ -97,7 +97,7 @@ void vertex() {
 
 	vec4 t1 = texelFetch(tree_tex, ivec2(1, trow), 0);
 	vec4 t2 = texelFetch(tree_tex, ivec2(2, trow), 0);
-	vec4 t3 = texelFetch(tree_tex, ivec2(3, trow), 0);
+	vec4 t5 = texelFetch(tree_tex, ivec2(5, trow), 0);
 	float inst_f = t1.w;
 	float hue_o = t2.x - 0.5;
 	float value_o = t2.y - 0.5;
@@ -142,8 +142,11 @@ void vertex() {
 	project_cell(c1, q, cam_right, cam_up, to_cam, uv0_1, par_1);
 	project_cell(c2, q, cam_right, cam_up, to_cam, uv0_2, par_2);
 
-	vec3 wp = center_w + cam_right * (q.x * rx) + cam_up * (q.y * ry);
-	vec3 foot_w = center_w - vec3(0.0, t3.y, 0.0);
+	float m_scale = length(MODEL_MATRIX[0].xyz);
+	float rx_w = rx * m_scale;
+	float ry_w = ry * m_scale;
+	vec3 wp = center_w + cam_right * (q.x * rx_w) + cam_up * (q.y * ry_w);
+	vec3 foot_w = center_w - mat3(MODEL_MATRIX) * t5.xyz;
 	if (wind_amp > 0.0) {
 		wp += tree_flex(wp, foot_w, 1.0);
 	}
@@ -154,14 +157,14 @@ void vertex() {
 	v_par2_w01 = vec4(par_2, w0, w1);
 	v_cells01 = vec4(c0, c1);
 	v_cell2_w2_layer = vec4(c2, w2, atlas_layer);
-	v_tree_meta = vec4(inst_f, hue_o, value_o, 0.5 * (rx + ry));
+	v_tree_meta = vec4(inst_f, hue_o, value_o, 0.5 * (rx_w + ry_w));
 	v_wp_plane = wp;
 	v_to_cam = to_cam;
 	v_pool = light_pool_on > 0.0 ? lp_plant(foot_w, wp, normalize(wp - center_w + vec3(0.0, 0.01, 0.0))) : vec4(0.0);
 
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
-	bool alive = rx > 0.01 && ry > 0.01;
+	bool alive = rx_w > 0.01 && ry_w > 0.01;
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(foot_w, texelFetch(tree_tex, ivec2(7, trow), 0).w);
 		alive = alive && wk > 0.0;

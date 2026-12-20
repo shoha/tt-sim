@@ -110,9 +110,11 @@ varying vec2 v_uv;
 // tt-sim: the stroke's canopy fade key (-1 a stem stroke, kept); the fragment's world point for
 // light()'s cast step (light() has no VERTEX).
 varying flat float v_key;
+#ifndef TREE_IMPOSTOR_BAKE
 // The brush window's ghost of this tree, 0..1 (live_tree_ghost).
 varying flat float v_ghost;
 varying vec3 v_wp_light;
+#endif
 
 vec4 mt(int addr, int layer) {
 	return texelFetch(mass_tex, ivec3(addr & 255, addr >> 8, layer), 0);
@@ -1270,11 +1272,13 @@ void vertex() {
 	// A tree standing in a held live Water stroke's water gives way into its foot, crown and stems
 	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
 	// so does a tree a landing drops or brings (its stamp, PainterTreeSettle).
+#ifndef TREE_IMPOSTOR_BAKE
 	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, int(INSTANCE_CUSTOM.x + 0.5)), 0).w) : 0.0;
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w);
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
+#endif
 #ifdef TREE_GLASS
 	if (!tree_glass_drawn(v_ghost, INV_VIEW_MATRIX)) {
 		VERTEX = vec3(0.0, 0.0, 1.0e4);
@@ -1346,10 +1350,12 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 #endif
 	ROUGHNESS = 1.0;
+#ifndef TREE_IMPOSTOR_BAKE
 	tree_fades(VERTEX, INV_VIEW_MATRIX, v_key, v_key < 0.0);
 	tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
 	v_wp_light = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
+#endif
 #ifdef TREE_GLASS
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
