@@ -11,6 +11,8 @@ extends AnimatedCanvasLayerPanel
 signal closed
 
 const SCENE_PATH := "res://scenes/ui/avatar_roster.tscn"
+const MPFB2_CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
+const MPFB2_ENGINE := "mpfb2"
 ## The panel's share of the window and its limits.
 const PANEL_SHARE := Vector2(0.72, 0.8)
 const PANEL_MIN := Vector2(720, 520)
@@ -76,19 +78,29 @@ func _stagger_targets() -> Array[Control]:
 	return UiMotion.visible_children(content)
 
 
-## Opens the builder for a new avatar; its save lands in the library.
+## Opens the character creator for a new MPFB2 avatar; its save lands in the library.
 func make() -> Node:
-	return _builder_script().open_for_library(get_tree().root)
+	return _mpfb2_creator_script().open_for_library(get_tree().root)
 
 
-## Opens the builder on saved avatar `entry`.
+## Opens the matching creator on saved avatar `entry` (MPFB2 creator for engine "mpfb2",
+## legacy AvatarBuilder for format-1 AvatarKit entries).
 func edit(entry: Dictionary) -> Node:
+	var recipe: Variant = entry.get("recipe", {})
+	if recipe is Dictionary and String((recipe as Dictionary).get("engine", "")) == MPFB2_ENGINE:
+		return _mpfb2_creator_script().open_for_library(get_tree().root, entry)
 	return _builder_script().open_for_library(get_tree().root, entry)
 
 
 ## AvatarBuilder's script, loaded on first use so the title does not compile the builder.
 func _builder_script() -> Variant:
 	return load("res://scenes/states/playing/avatar_builder.gd")
+
+
+## MPFB2 Character Creator script, loaded strictly by path on click so the title startup
+## script graph stays within test_boot_graph.gd's cap.
+func _mpfb2_creator_script() -> Variant:
+	return load(MPFB2_CREATOR_PATH)
 
 
 func close() -> void:

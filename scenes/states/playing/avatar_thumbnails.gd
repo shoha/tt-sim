@@ -109,7 +109,11 @@ func _render(key: String, recipe: Dictionary) -> void:
 			view.set_living_idle_enabled(false)
 			if view.apply_recipe(recipe):
 				var amb := AvatarBuilderPreview.default_ambient()
-				view.set_ambient_override(Color(amb.x, amb.y, amb.z), amb.w)
+				var amb_color := Color.BLACK
+				amb_color.r = amb.x
+				amb_color.g = amb.y
+				amb_color.b = amb.z
+				view.set_ambient_override(amb_color, amb.w)
 				figure = view
 				bounds = view.measure_bounds()
 			else:

@@ -1,0 +1,350 @@
+extends GutTest
+
+## UI and integration tests for the Paper-themed MPFB2 Character Creator
+## (scenes/ui/mpfb2_character_creator.tscn / .gd):
+## - opens cleanly in all 3 modes with the exact single sunflower primary CTA;
+## - exposes ONLY the 7 concise body-type sliders (zero controls for locked defaults);
+## - updates archetypes, sliders, wardrobe, colors, stance, base, and Board Mood live
+##   while keeping LOCKED_MINI_DEFAULTS strictly immutable on the rig;
+## - saves valid format-2 / engine-"mpfb2" recipes and preserves legacy format-1 AvatarBuilder
+##   routing in AvatarRoster;
+## - fits 1280x720 and 1920x1080 cleanly with zero ShadowGutter violations across all 5 tabs.
+
+const CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
+const TEST_LIB_DIR := "user://_mpfb2_creator_ui_test_lib/"
+const LEGACY_RECIPE := {
+	"format": 1,
+	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
+	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
+	"stance": "stance_ready",
+}
+const EXPECTED_SLIDER_IDS: Array[String] = [
+	"build",
+	"stature",
+	"power",
+	"frame",
+	"lineage",
+	"age",
+	"demeanor",
+]
+const CANVAS_720 := Vector2(1280.0, 720.0)
+const CANVAS_1080 := Vector2(1920.0, 1080.0)
+const SLACK_PX := 0.5
+const SETTLE_S := 3.0
+
+var _old_scene: Node = null
+var _scene: Node = null
+var _creator_script: Variant = null
+
+
+func before_each() -> void:
+	AvatarLibrary.directory = TEST_LIB_DIR
+	_old_scene = get_tree().current_scene
+	_scene = Node.new()
+	_scene.name = "Mpfb2CreatorUiTestScene"
+	get_tree().root.add_child(_scene)
+	get_tree().current_scene = _scene
+	_creator_script = load(CREATOR_PATH)
+
+
+func after_each() -> void:
+	for node in _scene.find_children("ColorRect", "ColorRect", true, false):
+		UIManager.unregister_overlay(node as Control)
+	for node in get_tree().root.get_children():
+		if node is AnimatedCanvasLayerPanel:
+			for rect in node.find_children("ColorRect", "ColorRect", true, false):
+				UIManager.unregister_overlay(rect as Control)
+			node.free()
+	get_tree().current_scene = _old_scene
+	_scene.free()
+	AvatarLibrary.directory = Paths.AVATARS_DIR
+	var dir := DirAccess.open(TEST_LIB_DIR)
+	if dir != null:
+		for file_name in dir.get_files():
+			dir.remove(file_name)
+
+
+func after_all() -> void:
+	DirAccess.remove_absolute(TEST_LIB_DIR)
+
+
+func _assert_locked_defaults(recipe: Dictionary, context: String) -> void:
+	var morphs := CharacterCreatorRecipe.resolve_morphs(recipe)
+	for key in CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS.keys():
+		assert_almost_eq(
+			float(morphs.get(key, -1.0)),
+			float(CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS[key]),
+			0.0001,
+			"%s: locked morph %s stays immutable" % [context, key]
+		)
+
+
+func _assert_primary_cta_unique(creator: Node, expected_text: String) -> void:
+	var primaries: Array[Button] = []
+	for child in creator.find_children("*", "Button", true, false):
+		var btn := child as Button
+		if btn.theme_type_variation == &"Primary":
+			primaries.append(btn)
+	assert_eq(primaries.size(), 1, "exactly one sunflower Primary CTA on screen")
+	if primaries.size() == 1:
+		assert_eq(primaries[0].text, expected_text)
+
+
+# --- Modes, CTA labels & 7-slider invariant ---------------------------------------------------
+
+
+func test_modes_show_exact_single_sunflower_cta_and_paper_theme() -> void:
+	var new_creator: Node = _creator_script.open_for_new(_scene)
+	_assert_primary_cta_unique(new_creator, "Place on the table")
+	assert_not_null(new_creator.save_choice(), "in-game new mode offers library save")
+	var panel := new_creator.get("panel") as Control
+	assert_null(panel.theme, "inherits project Paper theme rather than Glass")
+	new_creator.cancel()
+
+	var lib_creator: Node = _creator_script.open_for_library(_scene)
+	_assert_primary_cta_unique(lib_creator, "Save character")
+	assert_null(lib_creator.save_choice(), "library mode always saves without extra checkbox")
+	lib_creator.cancel()
+
+	var paladin := CharacterCreatorRecipe.from_archetype("paladin")
+	var token := AvatarTokenFactory.create(paladin, "Sir Roland")
+	_scene.add_child(token)
+	var edit_creator: Node = _creator_script.open_for_token(_scene, token)
+	_assert_primary_cta_unique(edit_creator, "Apply changes")
+	edit_creator.cancel()
+
+
+func test_body_tab_exposes_only_seven_macro_sliders_and_zero_locked_default_controls() -> void:
+	var creator: Node = _creator_script.open_for_new(_scene)
+	creator.select_tab(&"body")
+
+	var rows: Dictionary = creator.get("slider_rows")
+	assert_eq(rows.size(), 7, "exactly 7 macro sliders registered")
+	var ids: Array[String] = []
+	for key in rows.keys():
+		ids.append(String(key))
+	assert_eq(ids, EXPECTED_SLIDER_IDS, "slider ids match SLIDER_DEFS in order")
+
+	# Walk every HSlider & PropertyRow in the entire creator tree to verify no extra sliders exist.
+	var all_sliders := creator.find_children("*", "HSlider", true, false)
+	assert_eq(all_sliders.size(), 7, "entire creator contains only the 7 macro HSliders")
+
+	for locked_id in CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS.keys():
+		assert_false(rows.has(locked_id), "no slider for locked morph %s" % locked_id)
+
+	var lineage_row := rows["lineage"] as PropertyRow
+	assert_eq(lineage_row.hint_low, "Elven")
+	assert_eq(lineage_row.hint_high, "Stout")
+	assert_eq(lineage_row.ticks.size(), 1)
+	assert_eq(String(lineage_row.ticks[0].label), "Human")
+
+	# Moving sliders + Reset body preserves locked defaults at every step.
+	creator.set_slider("build", 1.0)
+	creator.set_slider("stature", -1.0)
+	creator.set_slider("lineage", -1.0)
+	creator.set_slider("demeanor", 0.9)
+	creator.flush_pending_sliders()
+	assert_true(creator.preview.portrait_mode, "editing Demeanor eases camera to Portrait")
+	_assert_locked_defaults(creator.recipe, "after extreme slider moves")
+
+	creator.reset_body()
+	for def in CharacterCreatorRecipe.SLIDER_DEFS:
+		var sid := String(def.id)
+		assert_almost_eq(
+			float(creator.recipe.sliders[sid]),
+			float(def.default),
+			0.0001,
+			"Reset body restores %s default" % sid
+		)
+	_assert_locked_defaults(creator.recipe, "after reset_body")
+	creator.cancel()
+
+
+# --- Archetypes, Wardrobe, Colors, Stance/Base & Board Moods ----------------------------------
+
+
+func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
+	var creator: Node = _creator_script.open_for_new(_scene)
+	assert_eq(
+		(creator.get("archetype_buttons") as Dictionary).size(), 6, "all 6 archetype cards built"
+	)
+
+	creator.pick_archetype("archmage")
+	assert_eq(String(creator.recipe.archetype), "archmage")
+	assert_eq(String(creator.recipe.base_style), "brass")
+	_assert_locked_defaults(creator.recipe, "archmage archetype")
+
+	creator.pick_garment("hair", "hair_ponytail")
+	assert_eq(String(creator.recipe.garments.hair), "hair_ponytail")
+	assert_true(creator.preview.portrait_mode, "picking Hair eases camera to Portrait")
+
+	creator.pick_garment("head", "")
+	assert_false((creator.recipe.garments as Dictionary).has("head"), "optional slot clears")
+
+	creator.pick_color("primary", "#702924")
+	assert_eq(String(creator.recipe.colors.primary), "#702924")
+
+	creator.pick_stance("victory")
+	assert_eq(String(creator.recipe.stance), "victory")
+	assert_false(creator.preview.portrait_mode, "picking Stance returns to Full Body")
+
+	creator.pick_base_style("wood")
+	assert_eq(String(creator.recipe.base_style), "wood")
+
+	# Board Mood switcher drives preview mood + Mpfb2TokenView ambient_override cleanly.
+	var moods_mod: Variant = load("res://utils/mpfb2_preview_moods.gd")
+	for mood_id: StringName in [&"summer", &"dusk", &"tavern"]:
+		creator.set_mood(mood_id)
+		assert_eq(creator.preview.current_mood, mood_id)
+		var expected_c: Color = moods_mod.ambient_override_color(mood_id)
+		var actual_v: Vector4 = creator.preview.view.get_ambient_override()
+		assert_almost_eq(actual_v.x, expected_c.r, 0.001, "%s ambient r" % mood_id)
+		assert_almost_eq(actual_v.y, expected_c.g, 0.001, "%s ambient g" % mood_id)
+		assert_almost_eq(actual_v.z, expected_c.b, 0.001, "%s ambient b" % mood_id)
+		assert_almost_eq(actual_v.w, 1.0, 0.001, "%s ambient weight" % mood_id)
+
+	# Surprise me keeps valid format-2 recipe & immutable locked defaults on the live rig.
+	creator.surprise()
+	assert_true(CharacterCreatorRecipe.is_mpfb2_recipe(creator.recipe))
+	_assert_locked_defaults(creator.recipe, "surprise recipe")
+	var live_morphs: Dictionary = (
+		creator.preview.view.assembler.morph_controller.get_all_morph_weights()
+	)
+	for locked_id in CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS.keys():
+		assert_almost_eq(
+			float(live_morphs.get(locked_id, -1.0)),
+			float(CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS[locked_id]),
+			0.0001,
+			"live rig keeps locked %s after surprise" % locked_id
+		)
+	creator.cancel()
+
+
+# --- Save, Token Edit/Cancel & AvatarRoster Dispatch ------------------------------------------
+
+
+func test_save_emits_valid_mpfb2_recipe_and_token_cancel_restores_original() -> void:
+	# Library save emits format-2 mpfb2 recipe.
+	var lib_creator: Node = _creator_script.open_for_library(_scene)
+	watch_signals(lib_creator)
+	lib_creator.pick_archetype("woodland_ranger")
+	lib_creator.name_input.text = "Rowan"
+	lib_creator.confirm()
+	assert_signal_emit_count(lib_creator, "create_confirmed", 1)
+	assert_signal_emit_count(lib_creator, "library_saved", 1)
+	var saved_list := AvatarLibrary.list()
+	assert_eq(saved_list.size(), 1)
+	assert_eq(String(saved_list[0].name), "Rowan")
+	assert_eq(int(saved_list[0].recipe.format), CharacterCreatorRecipe.FORMAT)
+	assert_eq(String(saved_list[0].recipe.engine), CharacterCreatorRecipe.ENGINE)
+
+	# Editing a placed token previews live and restores exact original on cancel.
+	var orig := CharacterCreatorRecipe.from_archetype("paladin")
+	var token := AvatarTokenFactory.create(orig, "Roland")
+	_scene.add_child(token)
+	var edit_creator: Node = _creator_script.open_for_token(_scene, token)
+	edit_creator.pick_archetype("stout_dwarf")
+	assert_eq(String(token.avatar_recipe.archetype), "stout_dwarf", "live preview on board token")
+	edit_creator.cancel()
+	assert_eq(token.avatar_recipe, orig, "cancel restores original recipe on placed token")
+
+	# Confirming an edit emits edit_confirmed with original & edited recipes.
+	var edit2: Node = _creator_script.open_for_token(_scene, token)
+	watch_signals(edit2)
+	edit2.pick_base_style("brass")
+	edit2.name_input.text = "Sir Roland"
+	edit2.confirm()
+	assert_signal_emit_count(edit2, "edit_confirmed", 1)
+	var params: Array = get_signal_parameters(edit2, "edit_confirmed")
+	assert_same(params[0], token)
+	assert_eq(params[1], orig)
+	assert_eq(String(params[2].base_style), "brass")
+	assert_eq(String(params[4]), "Sir Roland")
+
+
+func test_avatar_roster_dispatches_mpfb2_and_legacy_cards_cleanly() -> void:
+	var legacy_entry := AvatarLibrary.save("Plum", LEGACY_RECIPE)
+	var mpfb2_entry := AvatarLibrary.save("Lyra", CharacterCreatorRecipe.from_archetype("archmage"))
+	var roster := AvatarRoster.open(_scene)
+
+	var made := roster.make()
+	assert_eq(
+		(made.get_script() as Script).resource_path,
+		CREATOR_PATH,
+		"Make an avatar opens MPFB2 creator"
+	)
+	made.cancel()
+
+	var edited_mpfb2 := roster.edit(mpfb2_entry)
+	assert_eq(
+		(edited_mpfb2.get_script() as Script).resource_path,
+		CREATOR_PATH,
+		"clicking mpfb2 library card opens MPFB2 creator"
+	)
+	edited_mpfb2.cancel()
+
+	var edited_legacy := roster.edit(legacy_entry)
+	assert_true(
+		edited_legacy is AvatarBuilder,
+		"clicking legacy format-1 card still opens legacy AvatarBuilder"
+	)
+	edited_legacy.cancel()
+	roster.close()
+
+
+# --- 1280x720 & 1920x1080 fit + ShadowGutter audit across all 5 tabs --------------------------
+
+
+func test_all_five_tabs_fit_1280x720_and_1920x1080_with_zero_shadow_violations() -> void:
+	for canvas in [CANVAS_720, CANVAS_1080]:
+		var host := SubViewport.new()
+		host.size = Vector2i(canvas)
+		host.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_scene.add_child(host)
+
+		var creator: Node = _creator_script.open_for_new(host)
+		for tab_spec in creator.TABS:
+			var tab_id: StringName = tab_spec[0]
+			creator.select_tab(tab_id)
+			await wait_process_frames(2)
+			for tween in get_tree().get_processed_tweens():
+				tween.custom_step(SETTLE_S)
+			await wait_process_frames(3)
+
+			var outside := PackedStringArray()
+			_walk_bounds(host, host, Rect2(Vector2.ZERO, canvas).grow(SLACK_PX), outside)
+			assert_eq(
+				outside.size(), 0, "tab %s fits %s: %s" % [tab_id, canvas, "; ".join(outside)]
+			)
+
+			var shadow_issues := ShadowGutter.violations(creator)
+			assert_eq(
+				shadow_issues.size(),
+				0,
+				(
+					"tab %s on %s has no ShadowGutter clips: %s"
+					% [tab_id, canvas, "\n".join(shadow_issues)]
+				)
+			)
+
+		for rect in host.find_children("ColorRect", "ColorRect", true, false):
+			UIManager.unregister_overlay(rect as Control)
+		host.free()
+
+
+func _walk_bounds(root: Node, node: Node, canvas: Rect2, outside: PackedStringArray) -> void:
+	if node is Window:
+		return
+	if node is Control:
+		var ctrl := node as Control
+		if not ctrl.is_visible_in_tree():
+			return
+		var rect := ctrl.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, ctrl.size)
+		if rect.size.x > 0.0 and rect.size.y > 0.0 and not canvas.encloses(rect):
+			outside.append("%s at %s" % [root.get_path_to(ctrl), str(rect)])
+		if ctrl is ScrollContainer:
+			return
+	for child in node.get_children():
+		_walk_bounds(root, child, canvas, outside)

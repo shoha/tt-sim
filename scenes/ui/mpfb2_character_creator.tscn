@@ -1,0 +1,75 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/mpfb2_character_creator.gd" id="1_creator"]
+[ext_resource type="Script" path="res://scenes/ui/animated_button.gd" id="2_animated_btn"]
+[ext_resource type="Script" path="res://scenes/ui/primitives/scrim.gd" id="3_scrim"]
+
+[node name="Mpfb2CharacterCreator" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1_creator")
+
+[node name="ColorRect" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_scrim")
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelContainer" type="PanelContainer" parent="CenterContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Content" type="VBoxContainer" parent="CenterContainer/PanelContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"BoxContainerSpaced"
+
+[node name="HeaderSlot" type="VBoxContainer" parent="CenterContainer/PanelContainer/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Body" type="HBoxContainer" parent="CenterContainer/PanelContainer/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"BoxContainerSpaced"
+
+[node name="PreviewPanel" type="PanelContainer" parent="CenterContainer/PanelContainer/Content/Body"]
+layout_mode = 2
+theme_type_variation = &"PanelInset"
+
+[node name="PreviewSlot" type="VBoxContainer" parent="CenterContainer/PanelContainer/Content/Body/PreviewPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"BoxContainerSnug"
+
+[node name="RailSlot" type="VBoxContainer" parent="CenterContainer/PanelContainer/Content/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PaneSlot" type="Control" parent="CenterContainer/PanelContainer/Content/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 360)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Footer" type="HBoxContainer" parent="CenterContainer/PanelContainer/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"BoxContainerSpaced"
+alignment = 2
+
+[node name="CancelButton" type="Button" parent="CenterContainer/PanelContainer/Content/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Secondary"
+text = "Cancel"
+script = ExtResource("2_animated_btn")

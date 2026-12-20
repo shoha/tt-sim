@@ -13,6 +13,7 @@
 		"res://tests/unit/test_old_map_tools.gd",
 		"res://tests/unit/test_map_offer.gd",
 		"res://tests/unit/test_avatar_drag_place.gd",
+		"res://tests/unit/test_mpfb2_character_creator_ui.gd",
 		"res://tests/unit/test_biome_designer_s9_ui.gd",
 		"res://tests/unit/test_biome_designer_ui.gd",
 		"res://tests/unit/test_library_asset_thumbnails.gd",
