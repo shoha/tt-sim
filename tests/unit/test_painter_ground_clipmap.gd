@@ -338,9 +338,168 @@ func test_clipmap_version_tracks_room_cut_and_sun_without_gpu_readback() -> void
 	var v2: Array = surfaces._clipmap_version()
 	assert_ne(v1, v2, "sun direction change invalidates Painted clipmap version")
 
+	# MUST-FIX #1: LightPoolField.published["on"] toggling while is_active() stays true
+	# (e.g. placing the first torch or extinguishing the last light in an enclosed dungeon).
+	var field := LightPoolField.shared()
+	var saved_active := field.is_active()
+	var saved_published := field.published.duplicate(true)
+	field.set_active(true)
+	field.published = {"on": false, "rect": Vector4.ZERO}
+	var v_off: Array = surfaces._clipmap_version()
+	assert_true(field.is_active(), "enclosed field active with 0 lights")
+	field.published = {"on": true, "rect": Vector4(0.0, 0.0, 0.1, 0.1)}
+	var v_on: Array = surfaces._clipmap_version()
+	assert_ne(
+		v_off,
+		v_on,
+		"published['on'] toggle invalidates clipmap version while is_active() stays true"
+	)
+	field.published = saved_published
+	field.set_active(saved_active)
+
+	# _clipmap_busy() must also wait for deferred/dirty zone work before patching strips.
+	surfaces._zone_waiting = false
+	surfaces._zone_dirty = Rect2i()
+	assert_false(surfaces._clipmap_busy(), "idle surfaces report not busy")
+	surfaces._zone_waiting = true
+	assert_true(surfaces._clipmap_busy(), "_zone_waiting reports busy")
+	surfaces._zone_waiting = false
+	surfaces._zone_dirty = Rect2i(0, 0, 2, 2)
+	assert_true(surfaces._clipmap_busy(), "pending _zone_dirty rect reports busy")
+	surfaces._zone_dirty = Rect2i()
+
 	RoomView.last_cut = saved_cut
 	FoliageLight.last_sun = saved_sun
 	surfaces.release()
+
+
+func test_settle_flushes_empty_clip_valid_immediately_without_stale_windows() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(800, 600)
+	vp.own_world_3d = true
+	add_child_autofree(vp)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 16.0
+	cam.position = Vector3(0.0, 20.0, 20.0)
+	cam.look_at_from_position(Vector3(0.0, 20.0, 20.0), Vector3.ZERO)
+	cam.current = true
+	vp.add_child(cam)
+
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	vp.add_child(map)
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_meadow", "settle", 31)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	map.add_child(terrain)
+
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(map, STATE))
+	var cm := GroundClipmap.new()
+	cm.terrain = terrain
+	cm.forced = true
+	terrain.add_child(cm)
+	cm._watch_ground(0.0)
+	_mark_top_level_baked(cm, 60.0)
+	var valid_before: PackedVector4Array = surfaces.ground_material().get_shader_parameter(
+		"clip_valid"
+	)
+	assert_lt(
+		valid_before[cm._top].x,
+		valid_before[cm._top].z,
+		"top level clip_valid is non-empty before invalidation"
+	)
+	assert_gt(cm.chunk_routing_stats()["lean"], 0, "flat chunks use lean before invalidation")
+
+	# Whole-ground invalidation (e.g. sun/mood slider drag): on frame 0 while _settle > 0.0,
+	# _process() must flush _bind_dirty immediately so combined does not read stale windows.
+	surfaces._paint_version += 1
+	cm._process(0.016)
+	assert_gt(cm._settle, 0.0, "still in settle debounce window")
+	assert_false(cm._bind_dirty, "_bind_dirty flushed immediately during settle")
+	var valid_after: PackedVector4Array = surfaces.ground_material().get_shader_parameter(
+		"clip_valid"
+	)
+	assert_gt(
+		valid_after[cm._top].x,
+		valid_after[cm._top].z,
+		"clip_valid cleared to empty sentinel on frame 0 during settle"
+	)
+	assert_eq(cm.chunk_routing_stats()["lean"], 0, "chunks drop off lean immediately during settle")
+	surfaces.release()
+
+
+func test_view_px_per_m_scales_linearly_with_terrain_scale() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1000, 1000)
+	vp.own_world_3d = true
+	add_child_autofree(vp)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 20.0
+	cam.position = Vector3(0.0, 20.0, 20.0)
+	cam.look_at_from_position(Vector3(0.0, 20.0, 20.0), Vector3.ZERO)
+	cam.current = true
+	vp.add_child(cam)
+
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_meadow", "scale", 37)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	vp.add_child(terrain)
+	var cm := GroundClipmap.new()
+	cm.terrain = terrain
+	cm.forced = true
+	terrain.add_child(cm)
+
+	terrain.scale = Vector3.ONE
+	assert_true(cm._view(), "_view succeeds at scale 1.0")
+	var px_1 := cm._px_per_m
+	assert_gt(px_1, 10.0, "positive px/m at scale 1.0")
+
+	terrain.scale = Vector3(2.0, 2.0, 2.0)
+	assert_true(cm._view(), "_view succeeds at scale 2.0")
+	assert_almost_eq(
+		cm._px_per_m, px_1 * 2.0, px_1 * 0.02, "_px_per_m doubles when map_scale is 2.0"
+	)
+
+	terrain.scale = Vector3(0.5, 0.5, 0.5)
+	assert_true(cm._view(), "_view succeeds at scale 0.5")
+	assert_almost_eq(
+		cm._px_per_m, px_1 * 0.5, px_1 * 0.02, "_px_per_m halves when map_scale is 0.5"
+	)
+
+
+func test_view_allows_lean_gates_level_cap_and_retarget_marks_chunks_dirty() -> void:
+	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_meadow", "cap", 41)
+	var root := Node3D.new()
+	add_child_autofree(root)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	root.add_child(terrain)
+	var cm := GroundClipmap.new()
+	cm.terrain = terrain
+	cm.forced = true
+	terrain.add_child(cm)
+
+	# View wants L0 (160 px/m) while GroundClipmapSetting capped _finest to L2 -> 2 octaves coarse:
+	# _view_allows_lean() must return false so combined falls back to live instead of blurring.
+	cm._top = 4
+	cm._px_per_m = 160.0
+	cm._finest = 2
+	assert_false(cm._view_allows_lean(), "lean disabled when level cap forces _finest > wanted + 1")
+	cm._finest = 1
+	assert_true(
+		cm._view_allows_lean(), "lean allowed when _finest is within 1 octave of wanted level"
+	)
+
+	# _retarget() must mark _chunks_dirty when target shifts even if valid stays empty.
+	var lv := cm._make_level(1)
+	lv.is_static = false
+	lv.target = Rect2i(0, 0, 8, 8)
+	lv.valid = Rect2i()
+	cm._levels[1] = lv
+	cm._focus = Vector2(20.0, 20.0)
+	cm._chunks_dirty = false
+	cm._retarget()
+	assert_true(cm._chunks_dirty, "_retarget marks _chunks_dirty when level target moves")
 
 
 func test_per_chunk_lean_routing_works_on_displaced_ground_grid_tiles() -> void:

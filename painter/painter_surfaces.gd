@@ -1086,14 +1086,20 @@ func _sync_clipmap(existing: GroundClipmap = null) -> void:
 func _clipmap_version() -> Array:
 	return [
 		_paint_version,
-		LightPoolField.shared().is_active(),
+		bool(LightPoolField.shared().published.get("on", false)),
 		RoomView.last_cut,
 		FoliageLight.last_sun,
 	]
 
 
 func _clipmap_busy() -> bool:
-	return _zones.building() or _zone_queued or _field.updating()
+	return (
+		_zones.building()
+		or _zone_queued
+		or _zone_waiting
+		or _zone_dirty.has_area()
+		or _field.updating()
+	)
 
 
 ## The direction the ground's marks lie along: the camera's right in the map's XZ.

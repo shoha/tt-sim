@@ -466,6 +466,8 @@ func _process(delta: float) -> void:
 		_view_lean_ok = lean_ok
 		_chunks_dirty = true
 	if _settle > 0.0:
+		if _bind_dirty:
+			_bind()
 		if _chunks_dirty:
 			_sync_chunk_materials()
 		return
@@ -692,10 +694,10 @@ func _view() -> bool:
 		if flat.length() < 1e-4:
 			continue
 		var right := terrain.global_transform.basis * flat.normalized().cross(Vector3.UP)
+		if right.length_squared() < 1e-8:
+			continue
 		var c := cam.unproject_position(world_p)
-		var across := (
-			cam.unproject_position(world_p + right.normalized() * 0.5).distance_to(c) * 2.0
-		)
+		var across := cam.unproject_position(world_p + right * 0.5).distance_to(c) * 2.0
 		best = maxf(best, across)
 	_px_per_m = best
 	return found
@@ -739,6 +741,7 @@ func _retarget() -> void:
 			target = GroundClipmapPlan.target_block(l, _focus, lv.target)
 		if target != lv.target:
 			lv.target = target
+			_chunks_dirty = true
 			var kept := GroundClipmapPlan.clip_valid(lv.valid, target)
 			if kept != lv.valid:
 				lv.valid = kept
@@ -1065,6 +1068,8 @@ func _view_allows_lean() -> bool:
 	if _px_per_m <= 0.0:
 		return false
 	if _px_per_m >= LEAN_NEAR_PX_PER_M:
+		return false
+	if _finest > GroundClipmapPlan.finest_level(_px_per_m, _top) + 1:
 		return false
 	return _px_per_m > GroundClipmapPlan.density(_top) * LEAN_FAR_FACTOR
 
