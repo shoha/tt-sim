@@ -2,26 +2,22 @@ class_name SurfaceStore
 extends RefCounted
 
 ## The one place the ground, the crossings, the swatches and the biome thumbnails get a
-## palette surface's maps from (design doc 2.7 and 3.2, module 7). Two sources, one result:
+## palette surface's maps from (design doc 2.7 and 3.2, module 7).
 ##
-## - A legacy palette surface (a test fixture palette) is a relative path under the palette root
-##   whose PNG the editor imported; the texture is ResourceLoader's, exactly as
-##   GroundPalette.load_texture always returned it.
-## - A library surface (`surfaces/<name>/{albedo,normal,orm,height}.<webp|png>` plus surface.json
-##   in a library folder, no editor import; core's files are `importer="keep"` raw lossless WebP in
-##   the pack) is registered by LibraryRegistry.apply with a palette entry whose paths are
-##   `surfaces/<runtime name>/<map>.<webp|png>`. The store decodes the file's bytes
-##   (SurfaceBake.decode: WebP preferred when a folder holds both, map_file), bakes it to the
-##   formats the import gives (SurfaceBake: BC7
-##   albedo, BC5 normal, BC1 ORM, L8 height, full mip chains), keeps the result in memory and
-##   in the raw cache (SurfaceCache, user://library_cache/<library id>/<hash>/), and hands out an
-##   Image or an ImageTexture. An exported game cannot compress: it reads an official library's
-##   maps from the pack's shipped bakes (SurfaceCache.read_shipped) and bakes the rest to the
-##   uncompressed fallback (SurfaceBake.fallback_format_of). A
-##   library file is NEVER loaded through ResourceLoader (it does not work on a keep file in a
-##   pack, and would fail in the editor). A map load can have the maps it is about to draw baked
-##   ahead on a worker (prebake(), SurfacePrebake): the first texture() or image() then takes
-##   the worker's result instead of baking in its own frame (about 200 ms per albedo, cold).
+## A library surface (`surfaces/<name>/{albedo,normal,orm,height}.<webp|png>` plus surface.json
+## in a library folder, no editor import; core's files are `importer="keep"` raw lossless WebP in
+## the pack) is registered by LibraryRegistry.apply with a palette entry whose paths are
+## `surfaces/<runtime name>/<map>.<webp|png>`. The store decodes the file's bytes
+## (SurfaceBake.decode: WebP preferred when a folder holds both, map_file), bakes it to the
+## formats the import gives (SurfaceBake: BC7 albedo, BC5 normal, BC1 ORM, L8 height, full mip
+## chains), keeps the result in memory and in the raw cache (SurfaceCache,
+## user://library_cache/<library id>/<hash>/), and hands out an Image or an ImageTexture. An
+## exported game cannot compress: it reads an official library's maps from the pack's shipped
+## bakes (SurfaceCache.read_shipped) and bakes the rest to the uncompressed fallback
+## (SurfaceBake.fallback_format_of). A library file is NEVER loaded through ResourceLoader. A map
+## load can have the maps it is about to draw baked ahead on a worker (prebake(), SurfacePrebake):
+## the first texture() or image() then takes the worker's result instead of baking in its own
+## frame (about 200 ms per albedo, cold).
 ##
 ## Names. A surface is named by its palette name (`ash`, or `mylib__crystal` for a library
 ## surface of a non-core library: LibraryIds.runtime_surface) or by the string convention
@@ -218,17 +214,20 @@ static func prebake(
 				continue
 			if _prebake == null:
 				_prebake = (load("res://utils/library/surface_prebake.gd") as GDScript).new()
-			_prebake.add(
-				{
-					"file": file,
-					"kind": kind,
-					"library": String(found.get("library", "")),
-					"name": String(found.get("name", "")),
-					"runtime": runtime,
-					"files": files,
-					"hash": String(_hashes.get(runtime, "")),
-				},
-				priority
+			(
+				_prebake
+				. add(
+					{
+						"file": file,
+						"kind": kind,
+						"library": String(found.get("library", "")),
+						"name": String(found.get("name", "")),
+						"runtime": runtime,
+						"files": files,
+						"hash": String(_hashes.get(runtime, "")),
+					},
+					priority
+				)
 			)
 
 
@@ -317,7 +316,7 @@ static func info_of(name: String) -> Dictionary:
 # ---- loading ----
 
 
-## True when the map at palette-relative `relative` under `root` can be drawn.
+## True when the map or biome thumbnail at palette-relative `relative` under `root` can be drawn.
 static func available(root: String, relative: String) -> bool:
 	if relative == "":
 		return false
@@ -326,23 +325,20 @@ static func available(root: String, relative: String) -> bool:
 		return FileAccess.file_exists(_file_of(entry))
 	if _thumbs.has(_key(root, relative)):
 		return FileAccess.file_exists(String(_thumbs[_key(root, relative)]))
-	return ResourceLoader.exists(root.path_join(relative))
+	return false
 
 
-## The texture of the map at palette-relative `relative` under `root`, or null. A legacy path is
-## ResourceLoader's imported texture (null when there is none); a registered library path is the
-## baked map as an ImageTexture.
+## The texture of the map or biome thumbnail at palette-relative `relative` under `root`, or
+## null: a registered library map is the baked map as an ImageTexture, a registered thumbnail is
+## decoded from its file bytes. Unregistered paths return null.
 static func texture(root: String, relative: String) -> Texture2D:
 	if relative == "":
 		return null
 	var entry: Dictionary = _paths.get(_key(root, relative), {})
-	if entry.is_empty() and _thumbs.has(_key(root, relative)):
-		return _thumbnail_texture(String(_thumbs[_key(root, relative)]))
 	if entry.is_empty():
-		var path := root.path_join(relative)
-		if not ResourceLoader.exists(path):
-			return null
-		return ResourceLoader.load(path) as Texture2D
+		if _thumbs.has(_key(root, relative)):
+			return _thumbnail_texture(String(_thumbs[_key(root, relative)]))
+		return null
 	var file := _file_of(entry)
 	if _textures.has(file):
 		return _textures[file]
@@ -355,14 +351,16 @@ static func texture(root: String, relative: String) -> Texture2D:
 	return loaded
 
 
-## The Image of the map at `relative` under `root`, a copy the caller may change, or null: the
-## baked map for a library surface (no GPU round trip), the imported texture's image otherwise.
+## The Image of the registered library map at `relative` under `root`, a copy the caller may
+## change, or null (no GPU round trip).
 static func image(root: String, relative: String) -> Image:
+	if relative == "":
+		return null
 	var entry: Dictionary = _paths.get(_key(root, relative), {})
 	if not entry.is_empty():
 		var baked := _baked(entry)
 		return baked.duplicate() as Image if baked != null else null
-	return _texture_image(texture(root, relative))
+	return null
 
 
 ## image() for map `kind` of the surface `ref` names (a palette name or a lib:// reference) in
@@ -375,21 +373,17 @@ static func image_of(root: String, ref: String, kind: String) -> Image:
 
 
 ## The map at palette-relative `relative` under `root` as uncompressed pixels for a picture (a
-## Paint swatch, a biome picture's ground color): a library map's own file decoded
-## (decode_picture), else the imported texture's image, decompressed; null when there is none.
-## Main thread.
+## Paint swatch, a biome picture's ground color): a registered library map's own file decoded
+## (decode_picture), or null when there is none. Main thread.
 static func picture_image(root: String, relative: String) -> Image:
 	var source := picture_source(root, relative)
 	if not source.is_empty():
 		return decode_picture(String(source["file"]), String(source["kind"]))
-	var picture := _texture_image(texture(root, relative))
-	if picture != null and picture.is_compressed():
-		picture.decompress()
-	return picture
+	return null
 
 
 ## {file, kind} of the library map at palette-relative `relative` under `root`, {} for a path that
-## is not a registered library map (a legacy import, a biome's own thumbnail). Main thread.
+## is not a registered library map (for example a biome's own thumbnail). Main thread.
 static func picture_source(root: String, relative: String) -> Dictionary:
 	var entry: Dictionary = _paths.get(_key(root, relative), {})
 	if entry.is_empty():
@@ -450,7 +444,9 @@ static func load_set(folder: String, library_id: String = "dev") -> Dictionary:
 	for kind: String in files:
 		var baked := _bake_or_cache(String(files[kind]), kind, library_id, name, hash_text)
 		if baked == null:
-			errors.append("surface %s: %s could not be decoded" % [name, String(files[kind]).get_file()])
+			errors.append(
+				"surface %s: %s could not be decoded" % [name, String(files[kind]).get_file()]
+			)
 		else:
 			out["images"][kind] = baked
 	if not errors.is_empty():
@@ -583,13 +579,6 @@ static func _picture_size(bytes: PackedByteArray, extension: String) -> Vector2i
 			return Vector2i.ZERO
 		return Vector2i(int(header["width"]), int(header["height"]))
 	return GlbGuard.image_size(bytes.slice(0, GlbGuard.HEAD_BYTES))
-
-
-static func _texture_image(loaded: Texture2D) -> Image:
-	if loaded == null:
-		return null
-	var picture := loaded.get_image()
-	return picture if picture != null and not picture.is_empty() else null
 
 
 ## The baked map of a registered path entry, from memory, the cache or the PNG.

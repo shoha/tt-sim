@@ -26,9 +26,8 @@ extends RefCounted
 
 const BIOME_DIR := "biomes/"
 const SURFACE_DIR := "surfaces/"
-## A biome-def's `surfaces`: names resolve against the installed palette ("legacy", the
-## default) or against the library's own surfaces/ folder first ("library").
-const SURFACES_LEGACY := "legacy"
+## A biome-def's `surfaces`: names resolve against the library's own surfaces/ folder first
+## ("library", the only supported value).
 const SURFACES_LIBRARY := "library"
 ## A lock file sits beside its biome-def: biomes/<biome id>.lock.json.
 const LOCK_SUFFIX := ".lock.json"
@@ -447,7 +446,9 @@ static func with_current_keys(def: Dictionary) -> Dictionary:
 					if (own as Dictionary)[season] is Dictionary:
 						overrides.append((own as Dictionary)[season])
 	for season: Variant in def.get("seasons", []) if def.get("seasons") is Array else []:
-		var over: Variant = (season as Dictionary).get("overrides") if season is Dictionary else null
+		var over: Variant = (
+			(season as Dictionary).get("overrides") if season is Dictionary else null
+		)
 		var rules: Variant = (over as Dictionary).get("rules") if over is Dictionary else null
 		if rules is Dictionary:
 			for key: Variant in rules:
@@ -484,12 +485,12 @@ static func check_biome(
 		_unknown(ground, LibraryContracts.GROUND_KEYS, where + " ground", warnings)
 	if def.get("ground_look") != null and not def.get("ground_look") is Dictionary:
 		errors.append("%s: ground_look must be an object" % where)
-	var surfaces: Variant = def.get("surfaces", SURFACES_LEGACY)
-	if not surfaces is String or not surfaces in [SURFACES_LEGACY, SURFACES_LIBRARY]:
+	var surfaces: Variant = def.get("surfaces", SURFACES_LIBRARY)
+	if not surfaces is String or surfaces != SURFACES_LIBRARY:
 		warnings.append(
 			(
-				"%s: surfaces '%s' is not '%s' or '%s', treated as legacy"
-				% [where, str(surfaces), SURFACES_LEGACY, SURFACES_LIBRARY]
+				"%s: surfaces '%s' is not '%s', treated as '%s'"
+				% [where, str(surfaces), SURFACES_LIBRARY, SURFACES_LIBRARY]
 			)
 		)
 	var rules: Variant = def.get("rules")

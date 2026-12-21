@@ -9,8 +9,7 @@ extends GutTest
 ## registry and the ground code must carry a library's own surfaces and bindings through.
 ##
 ## Fixture: tests/fixtures/library_surfaces (JSON and 16 px PNGs; this test copies it under
-## user:// and writes its one GLB there). The shipped core's `ash` surface stands for a real set;
-## the fixture's own editor-imported PNGs stand for the legacy form (a path ResourceLoader loads).
+## user:// and writes its one GLB there). The shipped core's `ash` surface stands for a real set.
 
 const FIXTURE := "res://tests/fixtures/library_surfaces"
 const INSTALLED := "res://libraries/core/surfaces"
@@ -315,7 +314,9 @@ func test_surface_json_fields_ranges_and_hostile_text() -> void:
 		'{"role": "floor", "kind": "x", "tones": [[0, 0, 0]], "scale_m": 17}',
 		'{"role": "floor", "kind": "x", "tones": [[0, 0, 0]], "scale_m": 1, "hue": 2}',
 	]:
-		var checked := SurfaceBake.check_info('{"tile_m": 2, "role": "built", "paint": %s}' % block, "x")
+		var checked := SurfaceBake.check_info(
+			'{"tile_m": 2, "role": "built", "paint": %s}' % block, "x"
+		)
 		assert_true(checked["ok"], "a bad paint block is only a warning: " + block)
 		assert_false(checked["info"].has("paint"), "and is dropped: " + block)
 	var big := '{"tile_m": 2, "label": "%s"}' % "a".repeat(SurfaceBake.MAX_INFO_BYTES)
@@ -469,9 +470,10 @@ func test_a_cache_from_another_engine_is_ignored_and_replaced() -> void:
 func test_every_run_bakes_with_the_cpu_encoder() -> void:
 	assert_false(
 		bool(ProjectSettings.get_setting(SurfaceBake.GPU_SETTING, true)),
-		"project.godot must keep %s off: the GPU's BC1 and BC5 differ from the CPU's" % [
-			SurfaceBake.GPU_SETTING
-		]
+		(
+			"project.godot must keep %s off: the GPU's BC1 and BC5 differ from the CPU's"
+			% [SurfaceBake.GPU_SETTING]
+		)
 	)
 
 
@@ -713,23 +715,23 @@ func test_missing_optional_maps_and_stray_files_are_warnings() -> void:
 	assert_string_contains(text, "one folder per surface")
 
 
-func test_a_biome_def_says_legacy_or_library_and_anything_else_is_legacy() -> void:
+func test_a_biome_def_says_library_and_anything_else_warns() -> void:
 	var errors: Array[String] = []
 	var warnings: Array[String] = []
 	var def: Dictionary = JSON.parse_string(
 		FileAccess.get_file_as_string(FIXTURE.path_join("biomes/meadow.json"))
 	)
 	assert_true(LibraryReader.check_biome(def, "meadow.json", errors, warnings), str(errors))
-	assert_eq(warnings, [], "library is a supported value")
-	def["surfaces"] = "legacy"
+	assert_eq(warnings, [], "library is supported")
+	def.erase("surfaces")
 	assert_true(LibraryReader.check_biome(def, "meadow.json", errors, warnings))
-	assert_eq(warnings, [])
-	for bad: Variant in ["elsewhere", 3, null, ["library"]]:
+	assert_eq(warnings, [], "omitting surfaces defaults to library")
+	for bad: Variant in ["legacy", "elsewhere", 3, null, ["library"]]:
 		def["surfaces"] = bad
 		var found: Array[String] = []
 		assert_true(LibraryReader.check_biome(def, "meadow.json", errors, found), str(bad))
-		assert_eq(found.size(), 1, "warned, treated as legacy: " + str(bad))
-		assert_string_contains(found[0], "treated as legacy")
+		assert_eq(found.size(), 1, "warned, treated as library: " + str(bad))
+		assert_string_contains(found[0], "treated as 'library'")
 
 
 # ---- the compiler ----
@@ -768,15 +770,7 @@ func test_a_library_biome_resolves_its_surfaces_by_name() -> void:
 	assert_eq(compiled["surfaces"]["surf__boards"]["name"], "boards")
 
 
-func test_a_legacy_biome_keeps_its_names_and_a_missing_surface_warns() -> void:
-	var legacy := _compile_fixture(
-		func(sources: Dictionary) -> void:
-			var text := String(sources["biomes"]["meadow.json"]).replace('"library"', '"legacy"')
-			sources["biomes"]["meadow.json"] = text
-	)
-	var biome: Dictionary = legacy["palette"]["biomes"][0]
-	assert_eq(biome["ground_surface"], "lilac", "legacy names pass through unresolved")
-	assert_eq(biome["scree_surface"], "lib://surf/lilac")
+func test_a_missing_surface_or_undeclared_dependency_warns() -> void:
 	var missing := _compile_fixture(
 		func(sources: Dictionary) -> void:
 			sources["biomes"]["meadow.json"] = String(sources["biomes"]["meadow.json"]).replace(
@@ -879,23 +873,19 @@ func test_the_registry_bakes_lazily_and_then_reads_the_cache() -> void:
 	assert_eq(SurfaceStore.stats["cache_hits"], 1, "the cache answers after the memory is dropped")
 
 
-func test_a_legacy_path_goes_through_the_import_unchanged() -> void:
-	# A palette root whose PNGs the editor imported (the fixture folder has .import sidecars).
+func test_an_unregistered_path_is_not_loaded_via_resource_loader() -> void:
 	var root := FIXTURE
 	for kind in SurfaceBake.KINDS:
 		var relative := "surfaces/lilac/%s.png" % kind
-		var through_store := SurfaceStore.texture(root, relative)
-		var direct := ResourceLoader.load(root.path_join(relative)) as Texture2D
-		assert_not_null(direct, kind)
-		assert_same(through_store, direct, kind + " is ResourceLoader's cached texture")
-		assert_true(SurfaceStore.available(root, relative))
+		assert_false(SurfaceStore.available(root, relative), kind + " is not registered")
+		assert_null(SurfaceStore.texture(root, relative), kind + " returns null")
+		assert_null(SurfaceStore.image(root, relative), kind + " image returns null")
 	assert_null(SurfaceStore.texture(root, ""))
 	assert_null(SurfaceStore.texture(root, "surfaces/none/none.png"))
 	assert_false(SurfaceStore.available(root, "surfaces/none/none.png"))
 	assert_false(SurfaceStore.available(root, ""))
-	assert_eq(SurfaceStore.stats["bakes"], 0, "a legacy path is never baked")
-	var image := SurfaceStore.image(root, "surfaces/lilac/albedo.png")
-	assert_eq(image.get_size(), Vector2i(16, 16))
+	assert_null(SurfaceStore.picture_image(root, "surfaces/lilac/albedo.png"))
+	assert_eq(SurfaceStore.stats["bakes"], 0, "an unregistered path is never baked")
 
 
 func test_clearing_the_registry_forgets_surfaces_and_bindings() -> void:
@@ -1008,9 +998,7 @@ func test_the_pure_modules_touch_no_files_and_the_stores_load_no_resources() -> 
 			assert_false(word in code, "%s must not use %s" % [module, word])
 		assert_false("\tload(" in code or " load(" in code, "%s must not call load()" % module)
 	var store := _code("res://utils/library/surface_store.gd")
-	assert_false(
-		"ResourceLoader.exists(file" in store, "a library file is never loaded as a resource"
-	)
+	assert_false("ResourceLoader" in store, "SurfaceStore never uses ResourceLoader")
 	assert_false("DirAccess" in store, "the store lists nothing")
 
 

@@ -35,7 +35,10 @@ static func write_core(folder: String, version: String = "1.2.0") -> void:
 	write_library(
 		folder,
 		library,
-		[_asset("Tree_Oak_v0", "tree", "tree", "large"), _asset("Tree_Oak_v1", "tree", "tree", "large")],
+		[
+			_asset("Tree_Oak_v0", "tree", "tree", "large"),
+			_asset("Tree_Oak_v1", "tree", "tree", "large")
+		],
 		_biome("forest", "Forest", ["Tree_Oak_v0", "Tree_Oak_v1"], ["Tree_Oak_v0"])
 	)
 
@@ -74,18 +77,21 @@ static func write_library(
 		var node_name := "%s_LOD0" % item["id"]
 		write_glb(folder.path_join(relative), node_name)
 		var bytes := FileAccess.get_file_as_bytes(folder.path_join(relative))
-		entries.append(
-			{
-				"id": item["id"],
-				"category": item["category"],
-				"wind_category": item["wind"],
-				"size_class": item["size"],
-				"dimensions_m": [2.0, 4.0, 2.0],
-				"file": relative,
-				"node": node_name,
-				"bytes": bytes.size(),
-				"sha256": sha256_of(bytes),
-			}
+		(
+			entries
+			. append(
+				{
+					"id": item["id"],
+					"category": item["category"],
+					"wind_category": item["wind"],
+					"size_class": item["size"],
+					"dimensions_m": [2.0, 4.0, 2.0],
+					"file": relative,
+					"node": node_name,
+					"bytes": bytes.size(),
+					"sha256": sha256_of(bytes),
+				}
+			)
 		)
 	write_json(
 		folder.path_join("assets/catalog.json"),
@@ -125,7 +131,7 @@ static func _biome(id: String, display: String, tree_refs: Array, stone_refs: Ar
 		"id": id,
 		"name": display,
 		"climate": "temperate",
-		"surfaces": "legacy",
+		"surfaces": "library",
 		"seasons": [{"id": "summer", "seed": 1}],
 		"ground": {"surface": "grass", "paths": []},
 		"rules":

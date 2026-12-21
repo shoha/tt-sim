@@ -1,10 +1,9 @@
 extends GutTest
 
-## The slot table (GroundLayerTable: which surfaces get the eight slots, the routing, the
-## overflow fallback, the weight planes) and the index ground's binding on a real terrain
-## (GroundLayerBinding): the layer list with the base first, the routing rows, the index maps as
-## the document's bytes, partial updates of the broad tint, and that updates never replace the
-## material. The tint is checked on its CPU mirror.
+## The index ground's binding on a real terrain (GroundLayerBinding): the layer list with the
+## base first, the routing rows, the index maps as the document's bytes, partial updates of the
+## broad tint, and that updates never replace the material. The tint is checked on its CPU mirror.
+## Also tests GroundLayers.biome_coverage().
 
 const BIRCH := "birch_woodland_summer_s1"
 const FOREST := "temperate_forest_summer_s1"
@@ -12,18 +11,6 @@ const TAIGA := "boreal_taiga_summer_s1"
 const ALPINE := "alpine_meadow_summer_s1"
 const SAVANNA := "savanna_summer_s1"
 const BADLANDS := "rocky_badlands_summer_s1"
-const P := GroundLayerTable.Source.PAINTED
-const G := GroundLayerTable.Source.GROUND
-const R := GroundLayerTable.Source.RULE
-const BASE := GroundLayerTable.BASE
-const NONE := GroundLayerTable.NONE
-const ROLES := {
-	"cliff": "cliff",
-	"cliff_basalt": "cliff",
-	"cliff_sandstone": "cliff",
-	"cobblestone": "built",
-	"flagstone": "built",
-}
 
 
 func before_all() -> void:
@@ -32,166 +19,6 @@ func before_all() -> void:
 
 func after_all() -> void:
 	PaletteLibrary.clear_cache()
-
-
-func _role(surface: String) -> String:
-	return ROLES.get(surface, "ground")
-
-
-func _inputs(overrides: Dictionary) -> Dictionary:
-	var inputs := {
-		"base": "grass",
-		"biome_ground": PackedStringArray(["grass", "forest_floor", "grass_alpine"]),
-		"biome_cliff": PackedStringArray(["cliff", "cliff", "cliff_basalt"]),
-		"biome_scree": PackedStringArray(["gravel", "gravel", "gravel"]),
-		"biome_coverage": PackedInt64Array([10, 50, 20]),
-		"painted": PackedStringArray(["cobblestone"]),
-		"base_rules": PackedStringArray(["cliff", "gravel"]),
-		"role_of": _role,
-		"color_of": func(_s: String) -> Variant: return null,
-	}
-	inputs.merge(overrides, true)
-	return inputs
-
-
-func _layers(the_plan: Dictionary) -> Array:
-	var out := []
-	for layer in the_plan.layers:
-		out.append([layer.surface, layer.source])
-	return out
-
-
-func test_plan_orders_painted_base_rules_ground_then_other_rules() -> void:
-	var the_plan := GroundLayerTable.plan(_inputs({}))
-	assert_eq(
-		_layers(the_plan),
-		[
-			["cobblestone", P],
-			["cliff", R],
-			["gravel", R],
-			["forest_floor", G],
-			["grass_alpine", G],
-			["cliff_basalt", R],
-		]
-	)
-	assert_eq(the_plan.painted_layers, PackedInt32Array([0]))
-	# Birch is on the base surface (grass): its density writes nothing.
-	assert_eq(the_plan.biome_layers, PackedInt32Array([BASE, BASE, 3, 4]))
-	var cliff_of := PackedInt32Array([NONE, NONE, NONE, 1, 5, NONE, NONE, NONE, 1])
-	var scree_of := PackedInt32Array([NONE, NONE, NONE, 2, 2, NONE, NONE, NONE, 2])
-	assert_eq(the_plan.cliff_of, cliff_of, "forest and the base on cliff, alpine on basalt")
-	assert_eq(the_plan.scree_of, scree_of)
-
-
-func test_rule_pair_follows_the_most_covered_biome_on_a_surface() -> void:
-	# Two biomes on forest_floor with different rock: the better covered one wins.
-	var the_plan := (
-		GroundLayerTable
-		. plan(
-			_inputs(
-				{
-					"biome_ground": PackedStringArray(["forest_floor", "forest_floor"]),
-					"biome_cliff": PackedStringArray(["cliff", "cliff_sandstone"]),
-					"biome_scree": PackedStringArray(["gravel", "gravel_sandstone"]),
-					"biome_coverage": PackedInt64Array([5, 90]),
-					"painted": PackedStringArray(),
-				}
-			)
-		)
-	)
-	var forest := _layers(the_plan).find(["forest_floor", G])
-	var drawn: Dictionary = the_plan.layers[the_plan.cliff_of[forest]]
-	assert_eq(drawn.surface, "cliff_sandstone")
-
-
-func test_a_rule_surface_on_the_base_routes_to_the_base() -> void:
-	var the_plan := GroundLayerTable.plan(
-		_inputs({"base": "gravel", "painted": PackedStringArray()})
-	)
-	assert_false(_layers(the_plan).has(["gravel", R]), "no slot for the base surface")
-	assert_eq(the_plan.scree_of[GroundLayerTable.MAX_LAYERS], BASE)
-	var none := GroundLayerTable.plan(
-		_inputs(
-			{"base_rules": PackedStringArray(["cliff", ""]), "biome_ground": PackedStringArray()}
-		)
-	)
-	assert_eq(none.scree_of[GroundLayerTable.MAX_LAYERS], NONE, "no scree: the ground keeps it")
-
-
-func test_fixed_slots_keep_their_index_and_a_rule_slot_can_become_ground() -> void:
-	var first := GroundLayerTable.plan(_inputs({}))
-	# A biome whose ground is gravel arrives: the gravel rule slot becomes its ground slot.
-	var second := (
-		GroundLayerTable
-		. plan(
-			_inputs(
-				{
-					"biome_ground":
-					PackedStringArray(["grass", "forest_floor", "grass_alpine", "gravel"]),
-					"biome_cliff": PackedStringArray(["cliff", "cliff", "cliff_basalt", "cliff"]),
-					"biome_scree": PackedStringArray(["gravel", "gravel", "gravel", ""]),
-					"biome_coverage": PackedInt64Array([10, 50, 20, 999]),
-				}
-			),
-			first.layers
-		)
-	)
-	for j in first.layers.size():
-		assert_eq(second.layers[j].surface, first.layers[j].surface, "slot %d kept" % j)
-	assert_eq(second.layers[2].source, G, "gravel is a ground slot now")
-	assert_eq(second.biome_layers[4], 2)
-	assert_eq(second.scree_of[3], 2, "scree still routed to the same slot")
-
-
-func test_overflow_falls_back_by_role_then_color_and_painted_forces_a_replan() -> void:
-	var colors := {
-		"grass": Color(0.3, 0.5, 0.2),
-		"a": Color(0.5, 0.3, 0.2),
-		"b": Color(0.8, 0.8, 0.8),
-		"near_a": Color(0.52, 0.31, 0.2),
-		"near_grass": Color(0.3, 0.52, 0.21),
-		"rock": Color(0.4, 0.4, 0.4),
-		"dark_rock": Color(0.2, 0.2, 0.25),
-		"near_rock": Color(0.42, 0.4, 0.4),
-	}
-	var roles := {"rock": "cliff", "dark_rock": "cliff", "near_rock": "cliff"}
-	var full := []
-	for surface in ["a", "b", "rock", "dark_rock", "c", "d", "e", "f"]:
-		(
-			full
-			. append(
-				{
-					"surface": surface,
-					"source": R if roles.has(surface) else G,
-					"role": roles.get(surface, "ground"),
-				}
-			)
-		)
-	var inputs := _inputs(
-		{
-			"biome_ground": PackedStringArray(["near_a", "near_grass"]),
-			"biome_cliff": PackedStringArray(["near_rock", "rock"]),
-			"biome_scree": PackedStringArray(["", ""]),
-			"biome_coverage": PackedInt64Array([10, 5]),
-			"painted": PackedStringArray(),
-			"base_rules": PackedStringArray(["rock", ""]),
-			"role_of": func(s: String) -> String: return roles.get(s, "ground"),
-			"color_of": func(s: String) -> Variant: return colors.get(s, null),
-		}
-	)
-	var the_plan := GroundLayerTable.plan(inputs, full)
-	assert_eq(the_plan.layers.size(), GroundLayerTable.MAX_LAYERS)
-	assert_eq(the_plan.fallbacks.get("near_a"), "a", "nearest ground slot by color")
-	assert_eq(the_plan.fallbacks.get("near_grass"), "", "the base is nearer")
-	assert_eq(the_plan.fallbacks.get("near_rock"), "rock", "a cliff falls back to a cliff")
-	assert_eq(the_plan.biome_layers, PackedInt32Array([BASE, 0, BASE]))
-	assert_eq(the_plan.cliff_of[0], 2, "slot a's rock is drawn as rock")
-	assert_false(the_plan.replanned)
-	# A painted surface never falls back: the table is replanned with it first.
-	inputs.painted = PackedStringArray(["cobblestone"])
-	var replanned := GroundLayerTable.plan(inputs, full)
-	assert_true(replanned.replanned)
-	assert_eq(_layers(replanned)[0], ["cobblestone", P])
 
 
 func _doc(base: String, biomes: Array) -> MapDocument:
@@ -387,4 +214,4 @@ func test_broad_textures_follow_the_weights() -> void:
 func test_biome_coverage_sums_density_per_biome() -> void:
 	var slots := PackedByteArray([1, 1, 2, 2, 2, 3, 0])
 	var density := PackedByteArray([255, 255, 100, 100, 100, 255, 255])
-	assert_eq(GroundLayerTable.biome_coverage(slots, density, 3), PackedInt64Array([510, 300, 255]))
+	assert_eq(GroundLayers.biome_coverage(slots, density, 3), PackedInt64Array([510, 300, 255]))

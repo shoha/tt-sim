@@ -244,7 +244,6 @@ const BIOME_KEYS: Array[String] = [
 	"density_scale",
 	"rules",
 	"surfaces",
-	"legacy",
 ]
 const GROUND_KEYS: Array[String] = [
 	"surface", "cliff", "scree", "water_bed", "shore", "accents", "paths"

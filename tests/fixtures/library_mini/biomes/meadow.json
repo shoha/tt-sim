@@ -4,10 +4,9 @@
 	"id": "meadow",
 	"name": "Mini meadow",
 	"climate": "temperate",
-	"surfaces": "legacy",
+	"surfaces": "library",
 	"seasons": [{"id": "summer", "seed": 1}],
 	"ground": {"surface": "grass", "paths": []},
-	"legacy": {"thumbnail": "thumbnails/meadow_summer_s1.jpg"},
 	"rules": [
 		{
 			"key": "oak", "role": "canopy_tree", "size_class": "large", "weight": 1,

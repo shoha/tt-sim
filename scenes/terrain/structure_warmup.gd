@@ -129,9 +129,12 @@ static func warm(
 ## Starts the library maps a MAKE unit would bake in its own frame on the prebake lane, behind any
 ## map a load waits for (SurfaceStore.PRIORITY_AHEAD): the planks of `boards:wall`
 ## (StructureMaterials._timber), whose three maps baked in that unit, a 267 ms frame of the tool's
-## first open in a fresh user folder. An authoring open calls it as it begins;
-## maps already baked or queued are left alone.
-static func prebake_surfaces() -> void:
+## first open in a fresh user folder. An authoring open calls it as it begins; skipped in Painted
+## mode (where Painted buildings override wall materials and never read Classic planks), and maps
+## already baked or queued are left alone.
+static func prebake_surfaces(level: Variant = null) -> void:
+	if RenderStyle.is_painted_level(level):
+		return
 	SurfaceStore.prebake(
 		PackedStringArray([LibraryBindings.crossing_planks()]), SurfaceStore.PRIORITY_AHEAD
 	)
@@ -296,13 +299,16 @@ func _run_frame() -> void:
 			_make(combo)
 		else:
 			_draw(combo)
-		last_log.append(
-			{
-				"frame": frame,
-				"combo": combo,
-				"phase": phase,
-				"ms": (Time.get_ticks_usec() - unit_began) / 1000.0,
-			}
+		(
+			last_log
+			. append(
+				{
+					"frame": frame,
+					"combo": combo,
+					"phase": phase,
+					"ms": (Time.get_ticks_usec() - unit_began) / 1000.0,
+				}
+			)
 		)
 		units_done += 1
 		if phase != Phase.MAKE or (Time.get_ticks_usec() - began) / 1000.0 >= budget_ms:

@@ -142,7 +142,7 @@ static func build_ground_material(
 
 
 ## Mean albedo of a palette surface (the last mip of its albedo, a box-filtered mean), or
-## null when the surface or its albedo is missing. GroundLayerTable ranks overflow
+## null when the surface or its albedo is missing. GroundLayers ranks overflow
 ## fallbacks by it; about 10 ms per surface (BPTC decompression), paid only on overflow.
 static func surface_mean_albedo(
 	surface_name: String, root: String = PaletteLibrary.DEFAULT_ROOT

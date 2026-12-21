@@ -211,7 +211,11 @@ func update_paint_block(rect: Rect2i, block: PackedByteArray) -> bool:
 func paint_changed(rect: Rect2i, block: PackedByteArray) -> Rect2i:
 	var index: Image = _index_images.get("paint_index_map")
 	var weight: Image = _index_images.get("paint_weight_map")
-	if index == null or weight == null or not Rect2i(Vector2i.ZERO, index.get_size()).encloses(rect):
+	if (
+		index == null
+		or weight == null
+		or not Rect2i(Vector2i.ZERO, index.get_size()).encloses(rect)
+	):
 		return rect
 	var kept := index.get_region(rect).get_data() + weight.get_region(rect).get_data()
 	if kept == block:
@@ -489,9 +493,7 @@ static func shader_tables(
 
 
 ## Per-layer tile sizes for `layer_names` padded to MAX_LAYERS (GroundLayers.layer_tiles).
-static func padded_tiles(
-	layer_names: PackedStringArray, tile_of: Callable
-) -> PackedFloat32Array:
+static func padded_tiles(layer_names: PackedStringArray, tile_of: Callable) -> PackedFloat32Array:
 	var tiles := GroundLayers.layer_tiles(layer_names, tile_of)
 	var size := tiles.size()
 	tiles.resize(GroundLayers.MAX_LAYERS)
@@ -572,7 +574,7 @@ static func gather_inputs(
 			base_grounds.append(b)
 	var base_biome := base_grounds[0] if not base_grounds.is_empty() else -1
 	if base_grounds.size() > 1:
-		var coverage := GroundLayerTable.biome_coverage(
+		var coverage := GroundLayers.biome_coverage(
 			doc.biome_slots, doc.biome_density, grounds.size()
 		)
 		for b in base_grounds:

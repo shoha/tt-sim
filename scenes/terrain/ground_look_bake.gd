@@ -179,7 +179,7 @@ static func base_biome_of(doc: MapDocument, root: String) -> String:
 		return doc.biome_ids[on_base[0]]
 	if on_base.size() > 1:
 		# A walk over every sample, so only when two biomes on the base surface compete.
-		var coverage := GroundLayerTable.biome_coverage(
+		var coverage := GroundLayers.biome_coverage(
 			doc.biome_slots, doc.biome_density, doc.biome_ids.size()
 		)
 		var best := on_base[0]

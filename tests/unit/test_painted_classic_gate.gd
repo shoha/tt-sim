@@ -383,3 +383,88 @@ func test_ground_look_bake_unbinds_grass_on_classic_to_painted_and_round_trip() 
 			mat.get_shader_parameter("light_field_tex"),
 			"AuthoredTerrain.build() clears light_field_tex before freeing old GroundLookBake"
 		)
+
+
+func _wait_prebake_lane() -> void:
+	var frames := 0
+	while SurfaceStore.is_prebaking() and frames < 1200:
+		await wait_process_frames(1)
+		frames += 1
+
+
+func test_painted_mode_never_calls_surface_store_prebake_from_dialog_or_structure_warmup() -> void:
+	var scratch_cache := "user://test_painted_classic_gate_cache"
+	var saved_cache := SurfaceCache.root
+	var saved_choice := RenderStyle.choice
+	await _wait_prebake_lane()
+	SurfaceCache.root = scratch_cache
+	SurfaceStore.clear_memory()
+	SurfaceStore.reset_stats()
+
+	# 1. StructureWarmup.prebake_surfaces(): zero prebakes in Painted mode (null, painted level,
+	#    or enclosed level even when Settings is Classic).
+	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
+	StructureWarmup.prebake_surfaces()
+	assert_false(
+		SurfaceStore.is_prebaking(), "StructureWarmup.prebake_surfaces skips prebake under Painted"
+	)
+	RenderStyle.choice = RenderStyle.CHOICE_MAP
+	var painted_level := AuthoringController.new_level()
+	StructureWarmup.prebake_surfaces(painted_level)
+	assert_false(
+		SurfaceStore.is_prebaking(),
+		"StructureWarmup.prebake_surfaces skips prebake for Painted level under Map's choice"
+	)
+	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+	var enclosed_level := LevelData.new()
+	enclosed_level.look = RenderStyle.enclosed_look()
+	StructureWarmup.prebake_surfaces(enclosed_level)
+	assert_false(
+		SurfaceStore.is_prebaking(),
+		"StructureWarmup.prebake_surfaces skips prebake for enclosed level even under Classic"
+	)
+
+	# 2. NewMapDialog._prebake_ground(): zero prebakes under Painted, Map's choice, or enclosed pick.
+	var dialog_scene: PackedScene = load("res://scenes/states/authoring/new_map_dialog.tscn")
+	for choice_value: int in [RenderStyle.CHOICE_PAINTED, RenderStyle.CHOICE_MAP]:
+		RenderStyle.choice = choice_value
+		var dialog: NewMapDialog = dialog_scene.instantiate()
+		add_child_autofree(dialog)
+		await wait_process_frames(3)
+		assert_false(
+			SurfaceStore.is_prebaking(),
+			"NewMapDialog never prebakes ground under choice %d" % choice_value
+		)
+
+	# Enclosed pick under Classic still stays Painted and skips prebake.
+	var enclosed := NewMapDialog.enclosed_biomes(PaletteLibrary.DEFAULT_ROOT)
+	if not enclosed.is_empty():
+		RenderStyle.choice = RenderStyle.CHOICE_PAINTED
+		var enclosed_dialog: NewMapDialog = dialog_scene.instantiate()
+		add_child_autofree(enclosed_dialog)
+		await wait_process_frames(2)
+		RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+		enclosed_dialog._on_biome_selected(StringName(String(enclosed[0]["id"])))
+		await wait_process_frames(3)
+		assert_false(
+			SurfaceStore.is_prebaking(),
+			"NewMapDialog skips prebake for enclosed pick under Classic"
+		)
+
+	# 3. Classic mode still prebakes StructureWarmup planks as expected.
+	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+	SurfaceStore.clear_memory()
+	StructureWarmup.prebake_surfaces()
+	assert_true(
+		SurfaceStore.prebaking(PackedStringArray([LibraryBindings.crossing_planks()])),
+		"StructureWarmup.prebake_surfaces still prebakes planks under Classic"
+	)
+
+	RenderStyle.choice = saved_choice
+	SurfaceStore.clear_memory()
+	await _wait_prebake_lane()
+	SurfaceCache.remove_library(LibraryContracts.CORE_ID)
+	DirAccess.remove_absolute(scratch_cache)
+	SurfaceCache.root = saved_cache
+	SurfaceStore.clear_memory()
+	SurfaceStore.reset_stats()

@@ -44,7 +44,7 @@ extends RefCounted
 ##   - scree: concave curvature times steepness nearby (the foot of a steep face), edge
 ##     noise, EASE, and never where the cliff already is: (1 - cliff) * scree.
 ## The shader gives the cliff share to the biome's cliff_surface and the scree share to its
-## scree_surface, over the part of the ground nobody painted (GroundLayerTable). Painted
+## scree_surface, over the part of the ground nobody painted (GroundLayers). Painted
 ## ground and built surfaces yield to the cliff rule too (compose_paint, PAINT_CLIFF_YIELD):
 ## they cover walkable ground, and a face under them stays rock unless it is painted with a
 ## cliff-role surface.

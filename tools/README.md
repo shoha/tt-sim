@@ -67,5 +67,4 @@ sidecar beside it.
 | `river_testbed/` | Films each river stroke case once per arm and measures the sheets | `pwsh tools/river_testbed/run_suite.ps1 -Worktree <path>`; takes the Godot lane | one-off |
 | `roster/` | Builds the built-in Folk and Beasts token packs from their CC0 sources | `--script` builders; `roster/README.md` | procedure: `docs/licenses/builtin_packs/folk.md`, `beasts.md` |
 | `tests/` | Python unit tests of the sfx tools | `python -m unittest` from `tools/` | procedure: `docs/SOUND_EFFECTS.md` |
-| `texture_ab/` | Compares candidate surface texture formats by what the player sees after `SurfaceBake` | `--script` runs and Python summaries; `texture_ab/README.md` | one-off (`docs/ASSET_PIPELINE.md`) |
 | `ui_audit/` | Counts theme bypasses (color literals, theme overrides) for the UI ratchet; `bypass_baseline.gd` rewrites the baseline | `--script`; `tests/unit/test_ui_theme_bypass.gd` reads it | gate (the ratchet test) |

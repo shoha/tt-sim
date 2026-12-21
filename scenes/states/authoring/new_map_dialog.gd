@@ -517,7 +517,9 @@ static func preset_caption(given: Dictionary, enclosed := false) -> String:
 	var width := int(given.get("size_ft", NewMap.DEFAULT_SIZE_FT))
 	var depth := int(given.get("depth_ft", width))
 	var size := "%d ft" % width if depth == width else "%d x %d ft" % [width, depth]
-	var ask := "Pick a place to start from." if enclosed else "Pick a place and a shape to start from."
+	var ask := (
+		"Pick a place to start from." if enclosed else "Pick a place and a shape to start from."
+	)
 	return "A %s map. %s" % [size, ask]
 
 
@@ -590,10 +592,18 @@ func is_enclosed_pick() -> bool:
 
 ## Starts baking the ground maps a map from the chosen place binds (NewMap.planned_surfaces) on
 ## the prebake lane while the author looks, behind any map a load waits for
-## (SurfaceStore.PRIORITY_AHEAD; Create's open moves them up). A cold first open then rarely waits
-## for its ground's bakes, about 2.4 s of compression for a forest map. A frame later, so the
-## dialog's first frame stays light.
+## (SurfaceStore.PRIORITY_AHEAD; Create's open moves them up), only when the new map will draw in
+## Classic mode. Painted maps (and enclosed maps, which are always Painted) never touch Classic
+## ground maps, so prebaking them is skipped. A frame later, so the dialog's first frame stays
+## light.
 func _prebake_ground() -> void:
+	var look := (
+		RenderStyle.enclosed_look()
+		if is_enclosed_pick()
+		else RenderStyle.sanitize_look({"style": RenderStyle.PAINTED})
+	)
+	if RenderStyle.resolve(look, "")["style"] == RenderStyle.PAINTED:
+		return
 	await get_tree().process_frame
 	if is_inside_tree() and not _closing:
 		SurfaceStore.prebake(
