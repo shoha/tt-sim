@@ -46,6 +46,9 @@ var _ground_transform: Transform3D = Transform3D()
 var _ground_texture: Texture2D = null
 ## The field's bridge decks last pushed (GroundHeightField.get_deck_texture), or null.
 var _deck_texture: Texture2D = null
+## Optional multi-deck floor stack texture (set_deck_stack), or null.
+var _deck_stack: Texture2DArray = null
+var _deck_stack_count := 0
 
 
 ## Factory — creates a GridOverlay and parents it to the given camera.
@@ -106,7 +109,53 @@ func set_ground(field: GroundHeightField) -> void:
 	_ground = field
 	_ground_texture = null
 	_deck_texture = null
+	_clear_deck_stack()
 	_sync_ground()
+
+
+## Sets an explicit multi-deck floor stack (e.g. BuildingPlan floors 0..view_floor, each an R32F
+## Image matching the ground grid with GroundHeightField.NO_DECK inside slab_openings[]). Pass an
+## empty array to clear.
+func set_deck_stack(layers: Array[Image]) -> void:
+	if not _material:
+		return
+	var valid: Array[Image] = []
+	for img in layers:
+		if img != null and not img.is_empty():
+			valid.append(img)
+	if valid.is_empty():
+		_clear_deck_stack()
+		return
+	var stack := Texture2DArray.new()
+	if stack.create_from_images(valid) != OK:
+		_clear_deck_stack()
+		return
+	_deck_stack = stack
+	_deck_stack_count = valid.size()
+	_material.set_shader_parameter("ground_deck_stack", _deck_stack)
+	_material.set_shader_parameter("ground_deck_stack_count", _deck_stack_count)
+
+
+func _clear_deck_stack() -> void:
+	_deck_stack = null
+	_deck_stack_count = 0
+	if _material:
+		_material.set_shader_parameter("ground_deck_stack", null)
+		_material.set_shader_parameter("ground_deck_stack_count", 0)
+
+
+## Returns how many multi-deck layers are currently active on this overlay.
+func deck_stack_count() -> int:
+	return _deck_stack_count
+
+
+## Show immediately without animation (for deterministic captures and tests).
+func show_grid_immediate() -> void:
+	_showing = true
+	_kill_fade_tween()
+	visible = true
+	set_process(true)
+	_set_opacity(1.0)
 
 
 ## True while the grid follows a ground field rather than the fixed band.
@@ -123,6 +172,7 @@ func _sync_ground() -> void:
 		_ground = null
 		_ground_texture = null
 		_deck_texture = null
+		_clear_deck_stack()
 		_material.set_shader_parameter("ground_heights_enabled", false)
 		_material.set_shader_parameter("ground_decks_enabled", false)
 		return

@@ -43,6 +43,7 @@ CORE_HEADERS=(
 	"$SRC_DIR/terra_stage_table.h"
 	"$SRC_DIR/terra_stages.h"
 	"$SRC_DIR/terrain_fields.h"
+	"$SRC_DIR/visibility_core.h"
 )
 
 CORE_SRCS=(
@@ -66,6 +67,7 @@ CORE_SRCS=(
 	"$SRC_DIR/terra_water.cpp"
 	"$SRC_DIR/terrain_fields.cpp"
 	"$SRC_DIR/manner_fit_core.cpp"
+	"$SRC_DIR/visibility_core.cpp"
 )
 
 # Guardrail: fail immediately if any pure core source or header includes godot_cpp/gdextension.

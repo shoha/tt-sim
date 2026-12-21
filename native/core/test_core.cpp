@@ -1,10 +1,12 @@
 // Standalone pure C++17 unit runner for tt-sim's godot_cpp-free native core (libttcore.a).
 // Built and executed completely outside Godot with plain clang++/g++ and zero godot-cpp headers.
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -19,6 +21,7 @@
 #include "terra_stage_table.h"
 #include "terra_stages.h"
 #include "terrain_fields.h"
+#include "visibility_core.h"
 
 static void check(bool cond, const char *msg) {
 	if (!cond) {
@@ -230,12 +233,353 @@ static void test_fastnoiselite() {
 	std::printf("[PASS] FastNoiseLite (sample=%.6f)\n", v1);
 }
 
+static void add_vis_box(std::vector<ttvis::Seg2d> &segs, double x0, double z0, double x1, double z1) {
+	segs.push_back({ { x0, z0 }, { x1, z0 } });
+	segs.push_back({ { x1, z0 }, { x1, z1 } });
+	segs.push_back({ { x1, z1 }, { x0, z1 } });
+	segs.push_back({ { x0, z1 }, { x0, z0 } });
+}
+
+static void test_visibility_core() {
+	// 1. Room + toggleable door exact 2D angular sweep.
+	std::vector<ttvis::Seg2d> room_segs;
+	add_vis_box(room_segs, -5.0, -5.0, 5.0, 5.0);
+	room_segs.push_back({ { 0.0, -5.0 }, { 0.0, -0.8 } });
+	room_segs.push_back({ { 0.0, 0.8 }, { 0.0, 5.0 } });
+
+	std::vector<ttvis::Seg2d> closed_segs = room_segs;
+	closed_segs.push_back({ { 0.0, -0.8 }, { 0.0, 0.8 } });
+
+	const ttvis::Vec2d eye2{ -2.5, 0.0 };
+	const auto poly_closed = ttvis::compute_visibility_polygon_2d(eye2, 15.0, closed_segs);
+	check(poly_closed.size() >= 4, "closed room visibility polygon generated");
+	check(ttvis::point_in_polygon_2d({ -1.0, 2.0 }, poly_closed, false), "left room visible");
+	check(!ttvis::point_in_polygon_2d({ 0.5, 0.0 }, poly_closed, false), "closed door blocks right room");
+	check(!ttvis::point_in_polygon_2d({ 3.0, 3.0 }, poly_closed, false), "far right corner blocked");
+
+	const auto poly_open = ttvis::compute_visibility_polygon_2d(eye2, 15.0, room_segs);
+	check(ttvis::point_in_polygon_2d({ 2.5, 0.0 }, poly_open, false), "open door reveals right room");
+	check(!ttvis::point_in_polygon_2d({ 0.5, 4.5 }, poly_open, false), "deep corner stays shadowed");
+	check(!ttvis::point_in_polygon_2d({ 0.5, -4.5 }, poly_open, false), "south deep corner stays shadowed");
+
+	// 2. 228-segment grazing-ray & light-pool corner-leak stress fixture.
+	std::vector<ttvis::Seg2d> segs;
+	add_vis_box(segs, -20.0, -20.0, 20.0, 20.0);
+	for (int gx = -2; gx <= 2; ++gx) {
+		for (int gz = -2; gz <= 2; ++gz) {
+			if (gx == 0 && gz == 0) {
+				continue;
+			}
+			const double cx = gx * 6.0 + 0.3 * gz;
+			const double cz = gz * 6.0 - 0.2 * gx;
+			add_vis_box(segs, cx - 0.6, cz - 0.6, cx + 0.6, cz + 0.6);
+		}
+	}
+	for (int k = 0; k < 32; ++k) {
+		const double ang = (k / 32.0) * 2.0 * terra::PI + 0.07;
+		const double r = 4.2 + (k % 4) * 3.1;
+		const double cx = std::cos(ang) * r;
+		const double cz = std::sin(ang) * r;
+		const double tx = -std::sin(ang);
+		const double tz = std::cos(ang);
+		const double nx = std::cos(ang);
+		const double nz = std::sin(ang);
+		const ttvis::Vec2d corner{ cx, cz };
+		const ttvis::Vec2d corner_jitter{ cx + 3e-6, cz - 2e-6 };
+		segs.push_back({ { cx + tx * 1.4, cz + tz * 1.4 }, corner });
+		segs.push_back({ corner_jitter, { cx + nx * 1.4, cz + nz * 1.4 } });
+		segs.push_back({ { cx - tx * 0.9, cz - tz * 0.9 }, corner });
+		segs.push_back({ { cx + tx * 0.5, cz + tz * 0.5 },
+				{ cx + tx * 0.5 + nx * 1.1, cz + tz * 0.5 + nz * 1.1 } });
+	}
+	check(segs.size() >= 220, "grazing stress fixture has >= 220 segments");
+
+	const ttvis::Vec2d origin{ 0.13, -0.09 };
+	const double radius = 25.0;
+	const auto t0 = std::chrono::steady_clock::now();
+	const auto vis_poly = ttvis::compute_visibility_polygon_2d(origin, radius, segs);
+	const auto t1 = std::chrono::steady_clock::now();
+	const double sweep_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+	check(vis_poly.size() >= 20, "228-segment sweep produced polygon");
+
+	const double grazing_deg[] = { 10.0, 5.0, 1.0, 0.1, -0.1, -1.0, -5.0, -10.0 };
+	int32_t rays_tested = 0;
+	int32_t leaks = 0;
+	for (const ttvis::Seg2d &s : segs) {
+		const ttvis::Vec2d endpoints[2] = { s.a, s.b };
+		for (const ttvis::Vec2d &v : endpoints) {
+			const double dx = v.x - origin.x;
+			const double dy = v.y - origin.y;
+			const double dist = std::hypot(dx, dy);
+			if (dist < 0.5 || dist > radius - 1.5) {
+				continue;
+			}
+			const double base_ang = std::atan2(dy, dx);
+			for (double deg : grazing_deg) {
+				const double ang = base_ang + deg * (terra::PI / 180.0);
+				const double probe_d = std::min(dist + 0.8, radius - 0.5);
+				const ttvis::Vec2d probe{
+					origin.x + std::cos(ang) * probe_d,
+					origin.y + std::sin(ang) * probe_d,
+				};
+				++rays_tested;
+				if (ttvis::point_in_polygon_2d(probe, vis_poly, false, 1e-4) &&
+						!ttvis::test_los_2d(origin, probe, segs)) {
+					++leaks;
+				}
+			}
+		}
+	}
+	check(rays_tested > 1000 && leaks == 0, "zero grazing-ray corner leaks across 228 segments");
+
+	int32_t joint_leaks = 0;
+	for (int k = 0; k < 32; ++k) {
+		const double ang = (k / 32.0) * 2.0 * terra::PI + 0.07;
+		const double r = 4.2 + (k % 4) * 3.1;
+		const double cx = std::cos(ang) * r;
+		const double cz = std::sin(ang) * r;
+		const ttvis::Vec2d behind{ cx + std::cos(ang) * 0.25, cz + std::sin(ang) * 0.25 };
+		if (!ttvis::test_los_2d(origin, behind, segs) &&
+				ttvis::point_in_polygon_2d(behind, vis_poly, false, 1e-4)) {
+			++joint_leaks;
+		}
+	}
+	check(joint_leaks == 0, "zero micro-jittered L-joint corner leaks");
+
+	std::vector<ttvis::LightSource2d> lights(1);
+	lights[0].x = origin.x;
+	lights[0].z = origin.y;
+	lights[0].radius = 16.0;
+	lights[0].strength = 1.0f;
+	std::vector<uint8_t> rgba;
+	std::vector<uint8_t> empty_mask;
+	const int32_t gw = 160;
+	const int32_t gh = 160;
+	ttvis::raster_light_pools_rect(gw, gh, -20.0, -20.0, 0.25, 0, 0, gw, gh, lights, segs,
+			empty_mask, rgba, 0.2, 0.15);
+	int32_t light_leaks = 0;
+	for (int32_t j = 0; j < gh; ++j) {
+		const double pz = -20.0 + (j + 0.5) * 0.25;
+		for (int32_t i = 0; i < gw; ++i) {
+			const double px = -20.0 + (i + 0.5) * 0.25;
+			if (rgba[static_cast<size_t>((j * gw + i) * 4 + 3)] > 0 &&
+					!ttvis::test_los_2d(origin, { px, pz }, segs)) {
+				++light_leaks;
+			}
+		}
+	}
+	check(light_leaks == 0, "zero light-pool raster leaks across 228 segments");
+
+	// 3. Exact 3D cross-floor balcony LoS through slab_openings[] + atrium projection.
+	ttvis::FloorSlab3d slab1;
+	slab1.y_slab = 3.2;
+	slab1.thickness = 0.25;
+	slab1.id = 1;
+	slab1.outline = { { -8, -6 }, { 8, -6 }, { 8, 6 }, { -8, 6 } };
+	slab1.openings.push_back({ { -4, -3 }, { 4, -3 }, { 4, 2 }, { -4, 2 } });
+
+	std::vector<ttvis::WallQuad3d> walls;
+	walls.push_back({ -4.0, 2.0, 4.0, 2.0, 3.2, 4.2, 10 }); // 1.0 m balustrade
+	walls.push_back({ 2.0, -3.0, 2.0, 2.0, 0.0, 3.2, 11 }); // Floor 0 partition
+	const std::vector<ttvis::FloorSlab3d> slabs = { slab1 };
+	const ttvis::Vec3d eye3{ 0.0, 4.7, 2.3 };
+
+	check(ttvis::test_los_3d(eye3, { 0.0, 1.2, 0.0 }, walls, slabs).visible,
+			"balcony sees atrium floor through slab_openings[]");
+	const auto r_south = ttvis::test_los_3d(eye3, { 0.0, 1.2, 4.5 }, walls, slabs);
+	check(!r_south.visible && r_south.hit_kind == ttvis::HIT_SLAB,
+			"solid south balcony slab blocks sight underneath");
+	const auto r_west = ttvis::test_los_3d({ -3.0, 4.7, 2.3 }, { -6.5, 1.2, 1.5 }, walls, slabs);
+	check(!r_west.visible && r_west.hit_kind == ttvis::HIT_SLAB,
+			"solid west balcony slab blocks sight underneath");
+	const auto r_wall = ttvis::test_los_3d(eye3, { 3.2, 1.2, 0.0 }, walls, slabs);
+	check(!r_wall.visible && r_wall.hit_kind == ttvis::HIT_WALL && r_wall.hit_id == 11,
+			"downstairs partition blocks balcony sight");
+	const auto r_rail = ttvis::test_los_3d({ 0.0, 4.7, 3.2 }, { 0.0, 1.2, 0.0 }, walls, slabs);
+	check(!r_rail.visible && r_rail.hit_kind == ttvis::HIT_WALL && r_rail.hit_id == 10,
+			"balustrade blocks steep back-set sightline");
+
+	std::vector<ttvis::Seg2d> f1_segs, f0_segs;
+	add_vis_box(f1_segs, -8, -6, 8, 6);
+	add_vis_box(f0_segs, -8, -6, 8, 6);
+	f0_segs.push_back({ { 2.0, -3.0 }, { 2.0, 2.0 } });
+	const auto f1_vis = ttvis::compute_visibility_polygon_2d({ eye3.x, eye3.z }, 20.0, f1_segs);
+	const auto proj = ttvis::project_opening_visibility_2d(
+			eye3, 3.2, 0.0, 20.0, f1_vis, slab1.openings, f0_segs);
+	check(!proj.empty(), "atrium projection generated polygons");
+	auto in_any = [&](const ttvis::Vec2d &pt) {
+		for (const auto &p : proj) {
+			if (ttvis::point_in_polygon_2d(pt, p, false, 1e-5)) {
+				return true;
+			}
+		}
+		return false;
+	};
+	check(in_any({ 0.0, 0.0 }), "projected atrium center visible");
+	check(!in_any({ 0.0, 4.5 }), "projected under-slab area stays hidden");
+	check(!in_any({ 3.2, 0.0 }), "projected area behind Floor 0 wall stays hidden");
+
+	// 3b. MUST-FIX #1 regression: Floor 1 observer standing above an enclosed Floor 0 room
+	//     (Floor 0 wall sits directly between e2 and slab_openings[] underneath the solid Floor 1
+	//     slab). Must see into the atrium through slab_openings[], matching test_los_3d!
+	std::vector<ttvis::Seg2d> f0_enclosed_segs;
+	add_vis_box(f0_enclosed_segs, -8, -6, 8, 6);
+	// Floor 0 wall at z = 2.0 (directly under Floor 1 south balcony lip between eye at z=2.3
+	// and atrium opening at z in [-3, 2]) + full Floor 0 room enclosure around (0, 3.5).
+	f0_enclosed_segs.push_back({ { -8.0, 2.0 }, { 8.0, 2.0 } });
+	// Also test observer over enclosed Floor 0 storeroom (e.g. eye at (4.5, 4.7, 0.0) looking
+	// west over closed Floor 0 wall at x = 3.0 into atrium [-3.8, 2.6] x [-3.8, 1.8]):
+	// ray passes OVER y=3.2 at x=3.0 and enters opening to see atrium floor at (-1.5, 0.0)!
+	const ttvis::Vec3d eye_over_room{ 4.5, 4.7, 0.0 };
+	std::vector<ttvis::Seg2d> f1_open_segs, f0_store_segs;
+	add_vis_box(f1_open_segs, -7, -5, 7, 5);
+	add_vis_box(f0_store_segs, -7, -5, 7, 5);
+	f0_store_segs.push_back({ { 3.0, -5.0 }, { 3.0, 5.0 } }); // closed Floor 0 storeroom wall
+	std::vector<std::vector<ttvis::Vec2d>> tav_openings;
+	tav_openings.push_back({ { -3.8, -3.8 }, { 2.6, -3.8 }, { 2.6, 1.8 }, { -3.8, 1.8 } });
+	const auto f1_vis_over =
+			ttvis::compute_visibility_polygon_2d({ eye_over_room.x, eye_over_room.z }, 18.0, f1_open_segs);
+	const auto proj_over = ttvis::project_opening_visibility_2d(
+			eye_over_room, 3.2, 0.0, 18.0, f1_vis_over, tav_openings, f0_store_segs);
+	check(!proj_over.empty(), "Floor 0 wall under Floor 1 balcony must not blind atrium FoW");
+	auto in_over = [&](const ttvis::Vec2d &pt) {
+		for (const auto &p : proj_over) {
+			if (ttvis::point_in_polygon_2d(pt, p, false, 1e-5)) {
+				return true;
+			}
+		}
+		return false;
+	};
+	// Verify parity with 3D LoS: (-1.5, 0.0) clears x=3.0 wall at y=3.525 > 3.2 -> VISIBLE;
+	// (1.0, 0.0) hits x=3.0 wall at y=2.686 < 3.2 -> BLOCKED!
+	std::vector<ttvis::WallQuad3d> store_walls3d;
+	store_walls3d.push_back({ 3.0, -5.0, 3.0, 5.0, 0.0, 3.2, 20 });
+	ttvis::FloorSlab3d tav_slab1;
+	tav_slab1.y_slab = 3.2;
+	tav_slab1.thickness = 0.22;
+	tav_slab1.id = 1;
+	tav_slab1.outline = { { -7, -5 }, { 7, -5 }, { 7, 5 }, { -7, 5 } };
+	tav_slab1.openings = tav_openings;
+	check(ttvis::test_los_3d(eye_over_room, { -1.5, 0.0, 0.0 }, store_walls3d, { tav_slab1 }).visible,
+			"3D LoS clears Floor 0 wall under balcony into atrium");
+	check(in_over({ -1.5, 0.0 }), "projected FoW reveals atrium floor past Floor 0 wall shadow");
+	check(!ttvis::test_los_3d(eye_over_room, { 1.0, 0.0, 0.0 }, store_walls3d, { tav_slab1 }).visible,
+			"3D LoS blocked in true 3D umbra of Floor 0 wall");
+	check(!in_over({ 1.0, 0.0 }), "projected FoW blocks true 3D umbra of Floor 0 wall");
+
+	// Also verify balcony observer at (0, 4.7, 2.3) directly over closed z=2.0 Floor 0 wall sees
+	// open atrium at (0, -1.5) (ray crosses z=2.0 at y=4.33 > 3.2).
+	const auto proj_enc = ttvis::project_opening_visibility_2d(
+			eye3, 3.2, 0.0, 20.0, f1_vis, slab1.openings, f0_enclosed_segs);
+	check(!proj_enc.empty(), "Floor 0 wall directly along balcony lip does not blind atrium");
+	bool sees_far_atrium = false;
+	for (const auto &p : proj_enc) {
+		if (ttvis::point_in_polygon_2d({ 0.0, -1.5 }, p, false, 1e-5)) {
+			sees_far_atrium = true;
+			break;
+		}
+	}
+	check(sees_far_atrium, "balcony observer over enclosed Floor 0 room sees atrium below");
+
+	// 3c. MUST-FIX #3 regression: exact corner-ray wedge boundary (PI/2, 3*PI/2, 0, PI) in
+	//     raster_light_pools_rect for both mirrored orientations (near-first & far-first wedges).
+	for (int mirror = 0; mirror < 2; ++mirror) {
+		std::vector<ttvis::Seg2d> corner_segs;
+		if (mirror == 0) {
+			// Wall extending to -X ending at x = 0.0 (corner exactly on th = PI/2 ray from origin).
+			corner_segs.push_back({ { -6.0, 1.0 }, { 0.0, 1.0 } });
+			// Wall extending to +Y ending at z = 0.0 (corner exactly on th = 0 ray from origin).
+			corner_segs.push_back({ { 1.0, 0.0 }, { 1.0, 6.0 } });
+		} else {
+			// Mirrored wall extending to +X ending at x = 0.0 (reverses wedge order at th = PI/2).
+			corner_segs.push_back({ { 0.0, 1.0 }, { 6.0, 1.0 } });
+			// Mirrored wall extending to -Y ending at z = 0.0 (reverses wedge order at th = 0).
+			corner_segs.push_back({ { 1.0, -6.0 }, { 1.0, 0.0 } });
+		}
+		std::vector<ttvis::LightSource2d> clights(1);
+		// Place light on exact texel center (0.125, 0.125) shifted to (0.0, 0.0) with origin -4.125
+		// so texel (16, j) has px == 0.0 exactly (th == PI/2!) and texel (i, 16) has pz == 0.0 (th == 0!).
+		clights[0].x = 0.0;
+		clights[0].z = 0.0;
+		clights[0].radius = 6.0;
+		clights[0].strength = 1.0f;
+		std::vector<uint8_t> crgba;
+		ttvis::raster_light_pools_rect(33, 33, -4.125, -4.125, 0.25, 0, 0, 33, 33, clights,
+				corner_segs, {}, crgba, 0.0, 0.1);
+		// Texel (16, 24) -> (0.0, 2.0): exact th = PI/2 ray past corner (0.0, 1.0)!
+		// Texel (24, 16) -> (2.0, 0.0): exact th = 0 ray past corner (1.0, 0.0)!
+		check(crgba[static_cast<size_t>((24 * 33 + 16) * 4 + 3)] == 0,
+				"exact PI/2 corner ray behind wall stays strictly 0 in both wedge orders");
+		check(crgba[static_cast<size_t>((16 * 33 + 24) * 4 + 3)] == 0,
+				"exact 0-rad corner ray behind wall stays strictly 0 in both wedge orders");
+		// Also verify EVERY texel where test_los_2d is false has strictly 0 alpha.
+		for (int32_t j = 0; j < 33; ++j) {
+			const double pz = -4.125 + (j + 0.5) * 0.25;
+			for (int32_t i = 0; i < 33; ++i) {
+				const double px = -4.125 + (i + 0.5) * 0.25;
+				if (!ttvis::test_los_2d({ 0.0, 0.0 }, { px, pz }, corner_segs)) {
+					check(crgba[static_cast<size_t>((j * 33 + i) * 4 + 3)] == 0,
+							"zero light leak behind corner wall");
+				}
+			}
+		}
+	}
+
+	// 4. Bounds, interior_mask gating, NaN/Inf, overflow & strength-clamping safety guards.
+	const double nan_v = std::numeric_limits<double>::quiet_NaN();
+	const double inf_v = std::numeric_limits<double>::infinity();
+	check(ttvis::compute_visibility_polygon_2d({ nan_v, 0.0 }, 10.0, room_segs).empty(),
+			"NaN origin returns empty polygon");
+	check(ttvis::compute_visibility_polygon_2d({ 0.0, 0.0 }, -5.0, room_segs).empty(),
+			"negative radius returns empty polygon");
+	check(!ttvis::test_los_2d({ nan_v, 0.0 }, { 1.0, 0.0 }, room_segs), "NaN LoS returns false");
+	check(!ttvis::point_in_polygon_2d({ inf_v, 0.0 }, poly_open, true), "Inf point returns false");
+	check(!ttvis::test_los_3d({ nan_v, 1.0, 0.0 }, { 0.0, 1.0, 0.0 }, walls, slabs).visible,
+			"NaN 3D LoS returns not visible");
+	check(ttvis::project_opening_visibility_2d(
+				  { 0.0, 2.0, 0.0 }, 3.2, 0.0, 10.0, f1_vis, slab1.openings, f0_segs)
+					.empty(),
+			"eye below slab returns empty projection");
+
+	// Interior mask gating & over-range light strength clamping (must never wrap uint8).
+	std::vector<ttvis::LightSource2d> bright_lights(2);
+	bright_lights[0].x = 0.0;
+	bright_lights[0].z = 0.0;
+	bright_lights[0].radius = 4.0;
+	bright_lights[0].strength = 5.0f; // Over 1.0 -> clamped safely to 1.0
+	bright_lights[0].r = -1.0f; // Negative channel -> clamped safely to 0.0
+	bright_lights[0].g = 1.0f;
+	bright_lights[0].b = 0.5f;
+	bright_lights[0].clip_to_interior = true;
+	bright_lights[1].x = nan_v; // Invalid light -> skipped safely
+	std::vector<uint8_t> mask(16 * 16, 0);
+	mask[8 * 16 + 8] = 255; // Single interior texel
+	std::vector<uint8_t> small_rgba;
+	ttvis::raster_light_pools_rect(16, 16, -2.0, -2.0, 0.25, -5, -5, 99, 99, bright_lights, {},
+			mask, small_rgba, 0.2, 0.2);
+	check(small_rgba.size() == 16 * 16 * 4, "raster allocates exact RGBA buffer");
+	check(small_rgba[(8 * 16 + 8) * 4 + 3] > 200, "masked interior texel is lit without wrap");
+	check(small_rgba[(8 * 16 + 8) * 4 + 0] == 0, "negative color channel clamped to 0");
+	check(small_rgba[(8 * 16 + 9) * 4 + 3] == 0, "outdoor texel (mask=0) stays strictly 0");
+
+	// Overflow grid dimensions are rejected cleanly without allocating.
+	std::vector<uint8_t> bad_rgba;
+	ttvis::raster_light_pools_rect(100000, 100000, 0.0, 0.0, 0.25, 0, 0, 10, 10, bright_lights, {},
+			{}, bad_rgba, 0.2, 0.2);
+	check(bad_rgba.empty(), "oversized grid rejected cleanly");
+
+	std::printf("[PASS] visibility_core (228-seg sweep=%.3f ms, rays=%d leaks=0, 3D balcony LoS + "
+				"light-pool + safety)\n",
+			sweep_ms, rays_tested);
+}
+
 int main() {
 	test_terra_math_and_sha256();
 	test_terra_kinds_and_compose_and_fields();
 	test_terra_hole_core();
 	test_manner_fit_core();
 	test_fastnoiselite();
+	test_visibility_core();
 	std::printf("ALL STANDALONE PURE C++17 CORE TESTS PASSED.\n");
 	return 0;
 }

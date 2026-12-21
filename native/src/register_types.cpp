@@ -1,7 +1,8 @@
 // Registers the extension's classes with Godot: the native scatter generator (TTScatterNative),
-// the terraforming derive (TerraDerive), and the manner frame fitter (TTMannerNative). GDScript
-// never names these classes as identifiers: callers find them through ClassDB, so every script
-// still parses where this library is absent.
+// the terraforming derive (TerraDerive), the manner frame fitter (TTMannerNative), and the
+// 2D/3D visibility & light-pool engine (TTVisibilityNative). GDScript never names these classes
+// as identifiers: callers find them through ClassDB, so every script still parses where this
+// library is absent.
 #include <gdextension_interface.h>
 
 #include <godot_cpp/core/class_db.hpp>
@@ -11,6 +12,7 @@
 #include "manner_native.h"
 #include "scatter_native.h"
 #include "terra_derive.h"
+#include "visibility_native.h"
 
 using namespace godot;
 
@@ -21,6 +23,7 @@ static void initialize_ttscatter(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(TTScatterNative);
 	GDREGISTER_CLASS(TerraDerive); // docs/systems/terraform.md
 	GDREGISTER_CLASS(TTMannerNative);
+	GDREGISTER_CLASS(TTVisibilityNative);
 }
 
 static void uninitialize_ttscatter(ModuleInitializationLevel p_level) {

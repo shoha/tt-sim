@@ -69,6 +69,11 @@ uniform float ground_tolerance = 0.2;
 // per sample of the same grid, GroundHeightField.NO_DECK where there is none.
 uniform bool ground_decks_enabled = false;
 uniform sampler2D ground_decks : filter_nearest, repeat_disable;
+// Optional multi-deck floor stack (BuildingPlan cutaway floors 0..view_floor): each layer holds
+// one floor's walking surface (NO_DECK inside slab_openings[]), so Floor 1 balcony and Floor 0
+// atrium seen down through slab_openings[] both carry crisp tactical grid lines simultaneously.
+uniform int ground_deck_stack_count = 0;
+uniform sampler2DArray ground_deck_stack : filter_nearest, repeat_disable;
 // With a ground field, a pixel whose depth-buffer facet is steeper than this (n.y; about 72
 // degrees) is not ground whatever the field says: a token's side, a wall or a trunk within the
 // band. Looser than normal_threshold so a tier face's facets never flicker across it.
@@ -153,6 +158,34 @@ float deck_height_at(vec2 at) {
 		return min(min(h00, h10), h01) < -1e5 ? -1e6 : h00 + (h10 - h00) * t.x + (h01 - h00) * t.y;
 	}
 	float h11 = texelFetch(ground_decks, i0 + ivec2(1, 1), 0).r;
+	if (min(min(h11, h10), h01) < -1e5) {
+		return -1e6;
+	}
+	return h11 + (h01 - h11) * (1.0 - t.x) + (h10 - h11) * (1.0 - t.y);
+}
+
+// Multi-deck floor walking surface (map frame) on `layer` of `ground_deck_stack`, or below -1e5
+// where any corner of the triangle has no deck (e.g. inside `slab_openings[]`).
+float deck_stack_height_at(vec2 at, int layer) {
+	ivec3 sz3 = textureSize(ground_deck_stack, 0);
+	if (sz3.x <= 0 || sz3.y <= 0 || layer < 0 || layer >= sz3.z) {
+		return -1e6;
+	}
+	ivec2 size = sz3.xy;
+	ivec2 hi = size - ivec2(1);
+	vec2 f = clamp(at, vec2(0.0), vec2(hi));
+	ivec2 i0 = min(ivec2(floor(f)), max(size - ivec2(2), ivec2(0)));
+	vec2 t = f - vec2(i0);
+	ivec2 i10 = min(i0 + ivec2(1, 0), hi);
+	ivec2 i01 = min(i0 + ivec2(0, 1), hi);
+	ivec2 i11 = min(i0 + ivec2(1, 1), hi);
+	float h10 = texelFetch(ground_deck_stack, ivec3(i10, layer), 0).r;
+	float h01 = texelFetch(ground_deck_stack, ivec3(i01, layer), 0).r;
+	if (t.x + t.y <= 1.0) {
+		float h00 = texelFetch(ground_deck_stack, ivec3(i0, layer), 0).r;
+		return min(min(h00, h10), h01) < -1e5 ? -1e6 : h00 + (h10 - h00) * t.x + (h01 - h00) * t.y;
+	}
+	float h11 = texelFetch(ground_deck_stack, ivec3(i11, layer), 0).r;
 	if (min(min(h11, h10), h01) < -1e5) {
 		return -1e6;
 	}
@@ -255,6 +288,22 @@ void fragment() {
 				if (abs(world_pos.y - deck_y) <= ground_tolerance) {
 					ground_y = deck_y;
 					on_deck = true;
+				}
+			}
+		}
+		// Multi-deck floor stack (floors 0..view_floor): check top-to-bottom so pixels on an
+		// upper balcony match their floor deck while pixels seen down through `slab_openings[]`
+		// match the lower floor's deck or ground.
+		if (!on_deck && ground_deck_stack_count > 0) {
+			for (int layer = ground_deck_stack_count - 1; layer >= 0; layer--) {
+				float deck = deck_stack_height_at(ground_at, layer);
+				if (deck > -1e5) {
+					float deck_y = (ground_map_to_world * vec4(map_pos.x, deck, map_pos.z, 1.0)).y;
+					if (abs(world_pos.y - deck_y) <= ground_tolerance) {
+						ground_y = deck_y;
+						on_deck = true;
+						break;
+					}
 				}
 			}
 		}
