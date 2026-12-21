@@ -58,6 +58,10 @@ var separate_props: bool = false
 ## water and crossing nodes stay as play makes them; an edit that needs one makes it
 ## (AuthoredWater.refresh_map, AuthoredCrossings.of_map).
 var keep_props_apart: bool = false
+## Defer Classic PBR ground machinery (GroundClipmap, GroundLookBake, ground SurfaceStore.prebake,
+## GroundLayerBinding texture arrays) and mapped-tree Classic GLB MultiMeshes while Painted draws
+## the level. Switching to Classic materializes them lazily through LevelEnvironmentManager.
+var painted_only: bool = false
 ## Play makes the structures' nodes a few a frame (AuthoredStructures.create's `staged`) and
 ## its load waits for them (StructureLoadWait.wait_async) instead of holding one frame for all of
 ## them. Authoring and tools leave it false: their structures stand when the load returns.
@@ -131,7 +135,7 @@ func load_async(glb_path: String, document_path: String) -> Node3D:
 				return null
 			report_document_problem("Map document could not be read: " + document_path)
 		else:
-			if glb_path == "":
+			if glb_path == "" and not painted_only:
 				# The ground layers' maps start baking now, ahead of the library gate and the
 				# adaptation; _create_authored_root_async asks again for a document they changed.
 				SurfaceStore.prebake(AuthoredTerrain.layer_surfaces(document))
@@ -234,6 +238,7 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 			continue
 		var scatter := AuthoredScatter.create(PaletteLibrary.DEFAULT_ROOT, foliage_overrides)
 		scatter.name = group[0]
+		scatter.skip_mapped_trees = painted_only
 		root.add_child(scatter)
 		if rows_by_cell.is_empty():
 			continue
@@ -419,9 +424,10 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# The ground layers' library surface maps bake on the prebake lane meanwhile (a cold cache
 	# baked them in AuthoredTerrain.create's frame: 2.4 to 2.9 s); the load
 	# waits for them, and only for them (pictures a panel queued behind them bake on).
-	var layers := AuthoredTerrain.layer_surfaces(doc)
-	SurfaceStore.prebake(layers)
-	var paths := AuthoredTerrain.texture_paths(doc)
+	var layers := PackedStringArray() if painted_only else AuthoredTerrain.layer_surfaces(doc)
+	if not layers.is_empty():
+		SurfaceStore.prebake(layers)
+	var paths := PackedStringArray() if painted_only else AuthoredTerrain.texture_paths(doc)
 	paths.append_array(AuthoredCrossings.texture_paths(doc))
 	paths.append_array(AuthoredWalls.texture_paths(doc))
 	paths.append_array(AuthoredStructures.texture_paths(doc))
@@ -464,7 +470,9 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# A flow map the document was written without, or one baked from other inputs, was baked
 	# again by the prep (AuthoredLoadPrep.FLOW); the water's nodes and the painter read it.
 	WaterFlowBaker.store(doc, prepared.get(AuthoredLoadPrep.FLOW, {}))
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, false, prepared)
+	var terrain := AuthoredTerrain.create(
+		doc, PaletteLibrary.DEFAULT_ROOT, false, prepared, painted_only
+	)
 	_prepared_water = prepared.get(AuthoredLoadPrep.WATER, {})
 	root.add_child(terrain)
 	BootTrace.mark("load: ground created")
@@ -781,6 +789,15 @@ static func install(
 	# Original light energies for real-time intensity editing, wind materials for tuning.
 	environment.store_original_light_energies(map)
 	environment.store_wind_materials(map)
+	for node_name in [SCATTER_NODE, PROPS_NODE]:
+		var scatter := map.get_node_or_null(NodePath(node_name)) as AuthoredScatter
+		if scatter:
+			scatter.species_added.connect(
+				func(materials: Array[ShaderMaterial]) -> void:
+					if is_instance_valid(game_map):
+						game_map.adopt_foliage_materials(materials)
+					environment.add_wind_materials(materials)
+			)
 	if level:
 		# Map geometry is under MapContainer by now, so the reflection probe can size itself.
 		environment.apply_level_environment(level, game_map.world_viewport)
@@ -807,12 +824,3 @@ static func install(
 		if tool:
 			tool.configure(level.grid_cell_size, level.display_unit, level.display_unit_per_cell)
 		game_map.configure_grid(level)
-	for node_name in [SCATTER_NODE, PROPS_NODE]:
-		var scatter := map.get_node_or_null(NodePath(node_name)) as AuthoredScatter
-		if scatter:
-			scatter.species_added.connect(
-				func(materials: Array[ShaderMaterial]) -> void:
-					if is_instance_valid(game_map):
-						game_map.adopt_foliage_materials(materials)
-					environment.add_wind_materials(materials)
-			)

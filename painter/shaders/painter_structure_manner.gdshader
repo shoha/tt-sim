@@ -125,10 +125,6 @@ uniform float contact = 0.4;
 uniform float contact_m = 0.8;
 uniform float eave = 0.35;
 
-varying vec3 v_wp;
-varying vec3 v_wn;
-varying float v_h;
-varying flat int v_tone;
 // Two numbers (0..1) of the building, set per mesh instance by PainterMannerHost.building_seed, so
 // a building's walls, roof, door and chimney agree and two houses of one kind do not (card
 // painter-look-houses3: three stone houses with one gray wall, one door and one roof). A part
@@ -139,38 +135,35 @@ instance uniform vec2 bld = vec2(0.5);
 // one frame each, so the gaps fell at one place on every house of a row, beside its chimney, and
 // read as a brown slit (owner, final60) rather than wind.
 instance uniform float scour = 1.0;
-varying flat vec2 v_bld;
-// xy: the facade UVs (UV2); zw: the mesh's own UVs, which a log end's end grain spans. One varying
-// for both: the shader sits at the 32-varying limit, and a separate one failed to compile.
+
+// Packed varyings (12 user varyings, down from 17; 27/31 Metal slots — leaves 4 full vec4 slots
+// free for downstream piece_tex / cutaway / watercolor work):
+//   v_wp_h:     xyz = world position, w = normalized height (COLOR.a)
+//   v_wn_ledge: xyz = world normal, w = narrow level ledge width (CUSTOM1.x)
+//   v_fuv:      xy = facade UVs (UV2), zw = mesh UVs (UV, log end grain)
+//   v_rec:      per-piece manner record (CUSTOM0)
+//   v_tone:     flat tone ramp index
+//   v_turn:     paint_turn for roofs with no record (z == 0: none)
+//   v_ap:       point plan in mesh space (VERTEX.xz) for calm snow cells
+varying vec4 v_wp_h;
+varying vec4 v_wn_ledge;
 varying vec4 v_fuv;
 varying vec4 v_rec;
-// A narrow level face's width in meters (CUSTOM1, PainterMannerMesh.FORMAT: the source's UV2.y,
-// StructureGeometry.with_ledges; 0 wide or not level).
-varying float v_ledge;
-// A roof piece with no record (a round or Taper roof): the turn of its ramp to its recipe's paint
-// (painter_structure_common's paint_turn); z 0: none.
+varying flat int v_tone;
 varying flat vec4 v_turn;
-// The point's plan in the mesh's own space (the asset's: a snow body is its child), what the calm
-// paint's cells key to.
 varying vec2 v_ap;
 
-varying vec3 f_n;
-varying vec3 f_shd;
-varying vec3 f_mid;
-varying vec3 f_lit;
-varying float f_wob;
-// x: half the width of the light's steps, crisp on paint, a little softer on a roof slope and
-// soft on snow (a blanket's light turns); y: how far the wobble moves a cast shadow's edge (a
-// wall's is broken into strokes along its courses: a tree's soft shadow on a wall read as pale
-// diagonal smears); z: how far it moves the light's steps (half on a roof slope, where a step
-// crossing the slope read as a dark blot); w: the light's share under which a point is in cast
-// shadow (lower on a roof and its snow, so a twig's thin partial shadow draws no dark mark).
+// Fragment-to-light varyings (5 packed vec4s instead of 7 separate varyings):
+//   f_nw:    xyz = shading normal, w = light wobble
+//   f_shd_c: rgb = shade color, a = cast shadow edge half-width
+//   f_mid_c: rgb = mid color, a = cast shadow shade share
+//   f_lit_c: rgb = lit color, a = light-pool course factor (lp_wall)
+//   f_tune:  xyzw = light step & cast shadow tuning
+varying vec4 f_nw;
+varying vec4 f_shd_c;
+varying vec4 f_mid_c;
+varying vec4 f_lit_c;
 varying vec4 f_tune;
-// x: half the width of the cast shadow's edge (a roof's is wide and ragged); y: how much of the
-// shade a cast shadow takes (a roof's a tint, not a black shape); z: the face's lit tone over its
-// plain ramp's (its courses and joints), the light pools' value steps (lp_wall). It rides in this
-// slot because the shader is at Godot's 32-varying limit.
-varying vec3 f_cast;
 
 // A wall's share of the variant patches and of the dabs, and its light step's wobble (card
 // painter-walls-round3, owner on the grimdark streets: "the walls are still splotchy"): a wall is a
@@ -247,19 +240,19 @@ vec4 calm_paint(vec2 plan, vec2 f, float broad) {
 
 void vertex() {
 	v_ap = VERTEX.xz;
-	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	v_h = COLOR.a;
-	v_bld = bld;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	v_wp_h = vec4(wp, COLOR.a);
+	v_wn_ledge = vec4(wn, CUSTOM1.x);
 	v_tone = tone_of(pick, COLOR.rgb);
 	if (pick == 3 && v_tone <= 1) {
 		// A door or shutter's paint, by building: timber, the clay's red, the slate's blue or the
 		// turf's green (the palette's own roles), so a street of one house kind has doors of several
 		// colors. A wall's shutters and its door share the building's pick.
-		v_tone = v_bld.x < 0.3 ? 0 : (v_bld.x < 0.58 ? 1 : (v_bld.x < 0.8 ? 3 : 2));
+		v_tone = bld.x < 0.3 ? 0 : (bld.x < 0.58 ? 1 : (bld.x < 0.8 ? 3 : 2));
 	} else if (pick == 2 && v_tone != 0) {
 		// A wooden roof (a stone house's): slate, shingle or, now and then, a turfed one.
-		v_tone = v_bld.y < 0.4 ? 1 : (v_bld.y < 0.82 ? 2 : 3);
+		v_tone = bld.y < 0.4 ? 1 : (bld.y < 0.82 ? 2 : 3);
 	} else if (pick == 8) {
 		// The snow's own material (card painter-look-roofs-winter): a blanket carries its roof's
 		// paint in COLOR.rgb and the roof's kind in COLOR.a (eighths: 1 tile, 2 wood, 3 thatch, 4
@@ -269,12 +262,11 @@ void vertex() {
 		int rk = int(COLOR.a * 8.0 + 0.5);
 		v_tone = rk == 1 ? roof_tone(COLOR.rgb, false) : (rk == 2 ? roof_tone(COLOR.rgb, true) : (rk == 3 ? 4 : (rk >= 4 && rk <= 6 ? rk - 3 : 0)));
 		if (rk == 2 && v_tone != 0) {
-			v_tone = v_bld.y < 0.4 ? 1 : (v_bld.y < 0.82 ? 2 : 3);
+			v_tone = bld.y < 0.4 ? 1 : (bld.y < 0.82 ? 2 : 3);
 		}
 	}
 	v_fuv = vec4(UV2, UV);
 	v_rec = CUSTOM0;
-	v_ledge = CUSTOM1.x;
 	v_turn = vec4(1.0, 0.0, 0.0, 1.0);
 	if (pattern >= 5 && pick <= 2 && CUSTOM0.z < 0.5) {
 		// A roof piece with no record (round and Taper roofs: a roundhouse, a wizard tower's spire,
@@ -452,8 +444,11 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
-	vec3 n = normalize(v_wn);
-	vec3 wp = v_wp;
+	vec3 n = normalize(v_wn_ledge.xyz);
+	vec3 wp = v_wp_h.xyz;
+	float v_h = v_wp_h.w;
+	float v_ledge = v_wn_ledge.w;
+	vec2 v_bld = bld;
 	if (building_break(wp, clamp(v_h, 0.0, 1.0))) {
 		discard;
 	}
@@ -1104,9 +1099,9 @@ void fragment() {
 	// stone was one flat khaki-gray): deeper joints, and the paler stones lift further.
 	float stony = pattern == 1 && on_course ? 1.0 : 0.0;
 	vec3 deep = shd * (0.82 - 0.1 * stony);
-	f_shd = mix(mix(shd, deep, dark), mid, light * (0.5 + 0.3 * stony));
-	f_mid = mix(mix(mid, shd, dark), lit, light * 0.6);
-	f_lit = mix(mix(lit, mid, dark), lit * 1.06, light);
+	vec3 f_shd = mix(mix(shd, deep, dark), mid, light * (0.5 + 0.3 * stony));
+	vec3 f_mid = mix(mix(mid, shd, dark), lit, light * 0.6);
+	vec3 f_lit = mix(mix(lit, mid, dark), lit * 1.06, light);
 	float course = lp_luma(f_lit) / max(lp_luma(lit), 1e-4);
 	// Swells of snow and the sunlit stone are warm: a stone wall's light side leans to straw.
 	f_lit = snow_warm(f_lit, swell);
@@ -1205,7 +1200,7 @@ void fragment() {
 		// tops), its end grain one broad warm pale disc (its UVs 0.5 at the heart), no rings.
 		float past = max(-f.x, f.x - ul);
 		if (code == 1 && pattern == 2 && past > 0.004) {
-			float top = smoothstep(0.55, 0.85, normalize(v_wn).y);
+			float top = smoothstep(0.55, 0.85, normalize(v_wn_ledge.xyz).y);
 			// The end grain: f.x stands still across it, so it alone has no run along the wall.
 			float cap = 1.0 - smoothstep(0.08, 0.25, fwidth(f.x) / max(fwidth(f.y), 1e-5));
 			float rr = length(v_fuv.zw * 2.0 - 1.0);
@@ -1295,13 +1290,15 @@ void fragment() {
 	// A board wall's lap step (the narrow face between a proud board and the next, under a pixel at
 	// table zoom) carries the wall's normal from the recipe (procgen's _board_step), so it lights as the
 	// face and the seam alone draws the joint; a window's reveal keeps its own normal and its shade.
-	f_n = n;
-	f_wob = wob;
+	f_nw = vec4(n, wob);
 	bool paint_slope = on_slope && cover < 0.5;
 	// A tree's shadow on a painted roof is a soft tint with a ragged edge, not a crisp dark shape (card
 	// painter-look-houses2: camouflage blotches on the brown roof and the thatch); on a wall a little
 	// softer than before.
-	f_cast = vec3(paint_slope ? 0.2 : (on_course ? 0.09 : 0.05), paint_slope ? 0.55 : 1.0, course);
+	vec3 f_cast = vec3(paint_slope ? 0.2 : (on_course ? 0.09 : 0.05), paint_slope ? 0.55 : 1.0, course);
+	f_shd_c = vec4(f_shd, f_cast.x);
+	f_mid_c = vec4(f_mid, f_cast.y);
+	f_lit_c = vec4(f_lit, f_cast.z);
 	// A wall's light step turns a little softer and barely wobbles (WALL_WOBBLE), so a face at the
 	// step is one even blend and not tan patches over brown (card painter-walls-round3).
 	bool wall_face = on_course && !roofy;
@@ -1315,6 +1312,12 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 lw = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
+		vec3 f_n = f_nw.xyz;
+		float f_wob = f_nw.w;
+		vec3 f_shd = f_shd_c.rgb;
+		vec3 f_mid = f_mid_c.rgb;
+		vec3 f_lit = f_lit_c.rgb;
+		vec3 f_cast = vec3(f_shd_c.a, f_mid_c.a, f_lit_c.a);
 		float cast = 1.0 - smoothstep(f_tune.w - f_cast.x, f_tune.w + f_cast.x, ATTENUATION + (f_wob - 0.5) * f_tune.y);
 		float x = dot(normalize(f_n), lw) + (f_wob - 0.5) * f_tune.z;
 		vec3 col = mix(f_shd, f_mid, smoothstep(tone_lo - f_tune.x, tone_lo + f_tune.x, x));
@@ -1328,6 +1331,6 @@ void light() {
 		// (lp_wall, read as an arch up the face from the height above the foot, COLOR.a in
 		// sixteenths of a meter), without the key's cast shadow: the key gives no light there, and a
 		// shadow's straight edge would cut the pool's band.
-		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_cast.z, v_wp, f_n, clamp(v_h, 0.0, 1.0) * 16.0) : col;
+		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_cast.z, v_wp_h.xyz, f_n, clamp(v_wp_h.w, 0.0, 1.0) * 16.0) : col;
 	}
 }

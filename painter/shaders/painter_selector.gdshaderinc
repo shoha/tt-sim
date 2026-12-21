@@ -14,20 +14,27 @@
 // baked ivy: leaf dabs on the card's plane, see ivy_dab()).
 // PainterSurfaces sets every uniform from the sheet (PainterTones.ramp and the sheet's numbers).
 // Includers call selector_fragment() at the end of fragment() with the world position and
-// normal, the instance origin and scale and the height fraction, and assign its outputs to the
-// varyings f_n, f_variant, f_mul, f_wob, f_accent and f_center (a function other than fragment() may not
-// write a varying). Each includer with this light() also sets f_lpw, its world position, which the
-// light pools read.
+// normal, the instance origin and scale and the height fraction, and pack its outputs into the
+// varyings f_sel (variant, mul, wob, frost), f_n_acc (n.xyz, accent) and f_lpw_ctr (wp.xyz,
+// center) (a function other than fragment() may not write a varying).
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
 
-varying vec3 f_lpw;
-#if !defined(SELECTOR_SOLID) && !defined(SELECTOR_OWN_LIGHT)
+// Packed selector varyings (x variant, y mul, z wob, w frost) to stay well below Metal's
+// 31-varying ceiling.
+varying vec4 f_sel;
+#ifndef SELECTOR_OWN_LIGHT
+// Packed world position + bloom center share (xyz world pos, w center) and shading normal +
+// bloom accent index (xyz normal, w accent; -1 none).
+varying vec4 f_lpw_ctr;
+varying vec4 f_n_acc;
+#ifndef SELECTOR_SOLID
 // The plant's foot (xyz, the instance's origin), where a bush reads the light pools once for the
 // whole plant (lp_plant), and the height of its form's centre over it (w, meters): the bush's crown,
-// whose normal turns it to the source. Set by the includer's fragment() as f_lpw is.
+// whose normal turns it to the source. Set by the includer's fragment() as f_lpw_ctr is.
 varying vec4 f_lpo;
+#endif
 #endif
 
 uniform int kind = 0;
@@ -104,15 +111,6 @@ const vec3 SOLID_SKY = vec3(1.16, 1.24, 1.40);
 // full pull a gray boulder's shade side was the most saturated mass of a frame, a violet louder
 // than anything lit (card painter-ground-rocks). PainterPlantTone sets it from the sheet.
 uniform float solid_pull = 1.0;
-
-varying vec3 f_n;
-varying float f_variant;
-varying float f_mul;
-varying float f_wob;
-varying float f_accent;
-// The share of a bloom mark's middle disc (the flower's center), 0 elsewhere.
-varying float f_center;
-varying float f_frost;
 
 // The scale an instance at `origin` keeps: 0 when thinned away, else 1; 0 too in the shadow pass
 // of ground cover.
@@ -534,6 +532,14 @@ uniform float key_lit = 1.0;
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 lw = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
+		vec3 f_n = f_n_acc.xyz;
+		float f_accent = f_n_acc.w;
+		vec3 f_lpw = f_lpw_ctr.xyz;
+		float f_center = f_lpw_ctr.w;
+		float f_variant = f_sel.x;
+		float f_mul = f_sel.y;
+		float f_wob = f_sel.z;
+		float f_frost = f_sel.w;
 		float cast = 1.0 - smoothstep(0.45, 0.55, ATTENUATION + (f_wob - 0.5) * 0.2);
 		float nl = dot(normalize(f_n), lw);
 		// (A rock or a log, kind 2, is shaded by its form alone: it asks the shadow map from a shell

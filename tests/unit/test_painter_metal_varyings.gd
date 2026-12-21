@@ -1,0 +1,79 @@
+extends GutTest
+
+## Guards the Metal 31-varying ceiling across all 10 Painted shaders that previously failed
+## compilation on macOS Metal (Forward Mobile and Forward+):
+##   - painter_ground_dab.gdshader (via painter_ground_body.gdshaderinc)
+##   - painter_plant.gdshader (via painter_selector.gdshaderinc + painter_flower_marks.gdshaderinc)
+##   - painter_structure_manner.gdshader
+##   - all 7 painter_tree_blockin*.gdshader variants (via painter_tree_blockin_body.gdshaderinc)
+## Godot allocates 15 built-in spatial varyings on Metal, leaving 16 user varyings maximum.
+
+const METAL_TEN: Array[String] = [
+	"res://painter/shaders/painter_ground_dab.gdshader",
+	"res://painter/shaders/painter_plant.gdshader",
+	"res://painter/shaders/painter_structure_manner.gdshader",
+	"res://painter/shaders/painter_tree_blockin.gdshader",
+	"res://painter/shaders/painter_tree_blockin_fast.gdshader",
+	"res://painter/shaders/painter_tree_blockin_burn.gdshader",
+	"res://painter/shaders/painter_tree_blockin_glass.gdshader",
+	"res://painter/shaders/painter_tree_blockin_bare.gdshader",
+	"res://painter/shaders/painter_tree_blockin_fast_bare.gdshader",
+	"res://painter/shaders/painter_tree_blockin_bare_burn.gdshader",
+]
+
+const SELECTOR_SHADERS: Array[String] = [
+	"res://painter/shaders/painter_plant.gdshader",
+	"res://painter/shaders/painter_solid.gdshader",
+	"res://painter/shaders/painter_grass_mark.gdshader",
+]
+
+
+func _count_varyings(path: String) -> int:
+	var count := 0
+	for line: String in FileAccess.get_file_as_string(path).split("\n"):
+		if line.begins_with("varying "):
+			count += 1
+	return count
+
+
+func test_all_ten_painted_shaders_and_selector_includers_load_and_compile() -> void:
+	for path: String in METAL_TEN:
+		var sh := load(path) as Shader
+		assert_not_null(sh, "%s loads" % path)
+		assert_true(sh.get_rid().is_valid(), "%s compiles" % path)
+	for path: String in SELECTOR_SHADERS:
+		var sh := load(path) as Shader
+		assert_not_null(sh, "%s loads" % path)
+		assert_true(sh.get_rid().is_valid(), "%s compiles" % path)
+
+
+func test_packed_varying_budgets_preserve_metal_headroom() -> void:
+	# Ground body (including PAINTER_DAB's v_site + v_loss): 12 user varyings -> 27/31 Metal slots.
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_ground_body.gdshaderinc"),
+		12,
+		"painter_ground_body user varyings stay <= 12 (27/31 Metal slots with PAINTER_DAB)"
+	)
+	# Manner shader: 12 user varyings -> 27/31 Metal slots (4 full vec4 slots free for P1c).
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_structure_manner.gdshader"),
+		12,
+		"painter_structure_manner user varyings stay <= 12 (27/31 Metal slots)"
+	)
+	# Block-in body (shared by all 7 variants): 10 user varyings -> 25/31 Metal slots.
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_tree_blockin_body.gdshaderinc"),
+		10,
+		"painter_tree_blockin_body user varyings stay <= 10 (25/31 Metal slots)"
+	)
+	# Plant shader across all included files (minus SELECTOR_SOLID's f_plane and
+	# FOLIAGE_PAINTED_LIGHT's eye_light, neither active in painter_plant): 11 user varyings -> 26/31.
+	var plant_total := (
+		_count_varyings("res://painter/shaders/painter_plant.gdshader")
+		+ _count_varyings("res://painter/shaders/painter_flower_marks.gdshaderinc")
+		+ (_count_varyings("res://painter/shaders/painter_selector.gdshaderinc") - 1)
+		+ (_count_varyings("res://shaders/wind_foliage_include.gdshaderinc") - 1)
+	)
+	assert_lte(
+		plant_total, 12, "painter_plant user varyings stay <= 12 (26/31 Metal slots, 5 free)"
+	)

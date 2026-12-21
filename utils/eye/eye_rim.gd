@@ -177,6 +177,7 @@ static func show(level_map: Node3D, doc: MapDocument, on: bool, game_map: GameMa
 		var root := main.palette_root if main != null else PaletteLibrary.DEFAULT_ROOT
 		rim = AuthoredScatter.create(root, main.foliage_overrides if main != null else {})
 		rim.name = NODE_NAME
+		rim.skip_mapped_trees = main.skip_mapped_trees if main != null else false
 		rim.warm_pipelines = false
 		if game_map != null:
 			rim.species_added.connect(

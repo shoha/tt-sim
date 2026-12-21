@@ -822,6 +822,7 @@ func _apply_render_style() -> void:
 			_release_painter()
 			_after_style_change()
 		_publish_painted({})
+		_sync_classic_gate(false)
 		return
 	if not _painter_warm(style):
 		# An interactive switch: the Painted pipelines compile on a worker (PainterWarmup) and the
@@ -848,6 +849,7 @@ func _apply_render_style() -> void:
 	_publish_painted(
 		{"sheet": style["sheet"], "mood": style["mood"], "elevation": elevation} if taken else {}
 	)
+	_sync_classic_gate(taken)
 
 
 ## Whether the painter's shaders are compiled for `style` (PainterWarmup, which it starts). The
@@ -913,16 +915,39 @@ func _cancel_warmup_hold() -> void:
 ## a second level. A Painted state comes only after a take, so the look exists by then.
 func _publish_painted(state: Dictionary) -> void:
 	# Before the unchanged-state return: the flag is static and outlives the manager that set it.
-	TokenGhost.set_painted(not state.is_empty(), Engine.get_main_loop() as SceneTree)
-	FireVariants.set_painted(not state.is_empty())
+	var is_painted := not state.is_empty()
+	TokenGhost.set_painted(is_painted, Engine.get_main_loop() as SceneTree)
+	FireVariants.set_painted(is_painted)
 	if state == _painted_state:
 		return
 	_painted_state = state
-	if not state.is_empty() and is_instance_valid(_game_map):
+	if is_painted and is_instance_valid(_game_map):
 		var container: Variant = _game_map.get("map_container")
 		if container is Node3D:
 			_painted.attach_surfaces(self, container)
 	painted_look_changed.emit(state)
+
+
+## Synchronizes the live map's Classic PBR ground and mapped-tree GLB gate with `painted`:
+## switching to Classic lazily builds Classic scatter nodes (before GroundLookBake binds grass)
+## and Classic ground layers/look/clipmap; switching to Painted releases Classic ground layers
+## and clipmap while PainterTrees hides any already-built Classic tree nodes.
+func _sync_classic_gate(painted: bool) -> void:
+	if not is_instance_valid(_game_map):
+		return
+	var container: Variant = _game_map.get("map_container")
+	if not container is Node3D:
+		return
+	var map := (container as Node3D).get_node_or_null(^"LevelMap") as Node3D
+	if map == null:
+		return
+	if not painted:
+		for child in map.get_children():
+			if child.has_method(&"set_skip_mapped_trees"):
+				child.call(&"set_skip_mapped_trees", false)
+	var terrain := map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+	if terrain != null:
+		terrain.set_painted_only(painted)
 
 
 ## The light changed under the foliage and the water: publish the sun and the ambient again.

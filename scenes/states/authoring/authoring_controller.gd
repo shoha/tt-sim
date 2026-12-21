@@ -149,9 +149,7 @@ func setup(game_map: GameMap) -> void:
 	brush.radius_changed.connect(func(_radius: float) -> void: _show_brush_values())
 	# Tab switched Water's shape: its River and Pond tabs follow (Fire's pane follows in
 	# FireTool.connect_pane).
-	brush.shape_toggled.connect(
-		func() -> void: panel.select_water_shape(WaterTool.of(brush).shape)
-	)
+	brush.shape_toggled.connect(func() -> void: panel.select_water_shape(WaterTool.of(brush).shape))
 	_show_brush_values()
 	saving = AuthoringSaving.new(self)
 	add_child(saving)
@@ -267,7 +265,9 @@ static func start_enclosed(editor: AuthoringEditor) -> bool:
 	var surface := editor.document.base_surface
 	var wall := RoomBrush.new().style
 	if editor.rooms.add_room(RoomPlan.rect_room(0, rect, surface, wall)) < 0:
-		push_warning("AuthoringController: the seed room was refused: %s" % editor.rooms.last_problem)
+		push_warning(
+			"AuthoringController: the seed room was refused: %s" % editor.rooms.last_problem
+		)
 		return true
 	editor.lights.add_light("lamp", SEED_LAMP_XZ)
 	return true
@@ -320,6 +320,7 @@ func _open_async(
 	loader.library_choice = MapLibraryGate.ask_dialog
 	loader.light_intensity_scale = opened.light_intensity_scale
 	loader.foliage_overrides = opened.foliage.to_dict()
+	loader.painted_only = RenderStyle.is_painted_level(opened)
 	loader.is_superseded = func() -> bool: return _superseded(generation)
 	var glb := opened.get_absolute_map_path() if opened.map_path != "" else ""
 	var root: Node3D = null
@@ -339,7 +340,8 @@ func _open_async(
 	elif not spec.is_empty():
 		# The recipe runs on a worker under the loading screen (NewMapBuild), and the ground
 		# layers it will bind bake on the prebake lane meanwhile.
-		SurfaceStore.prebake(NewMap.planned_surfaces(spec))
+		if not loader.painted_only:
+			SurfaceStore.prebake(NewMap.planned_surfaces(spec))
 		var made := await NewMapBuild.start(spec).wait(get_tree())
 		BootTrace.mark("open: recipe done")
 		if not _superseded(generation):
@@ -382,7 +384,9 @@ func _open_async(
 	BootTrace.mark("open: biomes prepared")
 	# Paint swatches and Structure pictures decode on workers here, not on the first click.
 	await StructureTool.collect_ahead_async(get_tree(), loader.is_superseded)
-	await panel.warm_paint_swatches_async(get_tree(), func() -> bool: return _superseded(generation))
+	await panel.warm_paint_swatches_async(
+		get_tree(), func() -> bool: return _superseded(generation)
+	)
 	if _superseded(generation):
 		return
 	BootTrace.mark("open: paint swatches warmed")
@@ -723,7 +727,9 @@ func _step_history(is_redo: bool) -> void:
 	var done := history.redo() if is_redo else history.undo()
 	if done != "":
 		StrokeSound.play_history(is_redo)
-		UIManager.show_toast(("Redid %s" if is_redo else "Undid %s") % done, UIManager.TOAST_INFO, 1.6)
+		UIManager.show_toast(
+			("Redid %s" if is_redo else "Undid %s") % done, UIManager.TOAST_INFO, 1.6
+		)
 		mark_edited()
 		_bounds_stale = true
 		_refresh_tools()

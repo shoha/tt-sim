@@ -82,15 +82,10 @@ void fragment() {
 	n = solid_form(v_wp, v_wn, v_o, v_scale, v_turn, plane, variant);
 	// The snow law on the form's normal (painter_selector's snow_on), as a bush's and a roof's.
 	snow = frost > 0.0 ? snow_on(n, v_wp) : 0.0;
-	f_n = n;
+	f_n_acc = vec4(n, petal);
 	f_plane = plane;
-	f_lpw = v_wp;
-	f_variant = variant;
-	f_mul = mul;
-	f_wob = wob;
-	f_accent = petal;
-	f_center = 0.0;
-	f_frost = snow;
+	f_lpw_ctr = vec4(v_wp, 0.0);
+	f_sel = vec4(variant, mul, wob, snow);
 	// A solid does not take its own shadow from the map. A rock's faces turned near edge-on to the
 	// sun are where a shadow map stripes and stipples, and a low-poly rock's own shadow on itself
 	// is polygons that fight the shade its form already has (cards painter-ground-artifacts,

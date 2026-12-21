@@ -170,6 +170,11 @@ var _height_texture: ImageTexture = null
 var _height_texture_stale: bool = false
 ## The ground look's bake, made once the map first has a biome with a look (null before).
 var _look_bake: GroundLookBake = null
+## True while this terrain defers Classic PBR ground machinery (GroundLayerBinding texture arrays,
+## GroundLookBake, GroundClipmap) because Painted overrides the chunks and skirt.
+var _painted_only: bool = false
+## True once Classic ground layers are bound on `_material` (lazily built on switch to Classic).
+var _classic_ground_ready: bool = false
 
 
 func _ready() -> void:
@@ -185,11 +190,12 @@ static func create(
 	doc: MapDocument,
 	root: String = PaletteLibrary.DEFAULT_ROOT,
 	with_chunks: bool = true,
-	prepared: Dictionary = {}
+	prepared: Dictionary = {},
+	painted_only: bool = false
 ) -> AuthoredTerrain:
 	var terrain := AuthoredTerrain.new()
 	terrain.name = "AuthoredTerrain"
-	terrain.build(doc, root, with_chunks, prepared)
+	terrain.build(doc, root, with_chunks, prepared, painted_only)
 	return terrain
 
 
@@ -232,15 +238,23 @@ func build(
 	doc: MapDocument,
 	root: String = PaletteLibrary.DEFAULT_ROOT,
 	with_chunks: bool = true,
-	prepared: Dictionary = {}
+	prepared: Dictionary = {},
+	painted_only: bool = false
 ) -> void:
 	document = doc
 	palette_root = root
+	_painted_only = painted_only
+	_classic_ground_ready = not painted_only
 	for chunk in _chunks.values():
 		chunk.free()
 	if ground_grid != null:
 		ground_grid.free()
 	ground_grid = null
+	if _look_bake != null:
+		_look_bake.unbind()
+		_look_bake.free()
+		_look_bake = null
+	GroundClipmap.detach(self)
 	_chunks.clear()
 	_mirrors.clear()
 	_dirty_heights.clear()
@@ -251,15 +265,22 @@ func build(
 	_fields_dirty = Rect2i()
 	_skirt_material = null
 	_skirt_ring_material = null
-	_material = GroundPalette.build_ground_material(doc.base_surface, doc.map_seed, root)
+	if _classic_ground_ready:
+		_material = GroundPalette.build_ground_material(doc.base_surface, doc.map_seed, root)
+	else:
+		_material = _make_deferred_material(doc.map_seed)
 	# The wet dressing first: whether the map has water decides the layer list.
 	if prepared.has(AuthoredLoadPrep.DRESSING):
 		doc.water_dressing = prepared[AuthoredLoadPrep.DRESSING]
 	else:
 		WaterDressing.refresh(doc)
 	_layers = GroundLayerBinding.new()
-	_layers.reserve = fire_surfaces(doc, root, _has_water())
-	_layers.build(doc, _material, root, _has_water())
+	_layers.document = doc
+	_layers.material = _material
+	_layers.palette_root = root
+	if _classic_ground_ready:
+		_layers.reserve = fire_surfaces(doc, root, _has_water())
+		_layers.build(doc, _material, root, _has_water())
 	_bind_water_dressing()
 	_fields = prepared.get(AuthoredLoadPrep.FIELDS, {})
 	if _fields.is_empty():
@@ -270,9 +291,92 @@ func build(
 	update_collision()
 	_build_skirt(prepared.get(AuthoredLoadPrep.SKIRT, {}))
 	_refresh_height_texture()
+	if _classic_ground_ready:
+		_sync_ground_look(true)
+		if GroundClipmap.flag_on():
+			GroundClipmap.attach(self)
+
+
+## True while Classic PBR ground machinery is deferred because Painted draws the ground.
+func is_painted_ground() -> bool:
+	return _painted_only and not _classic_ground_ready
+
+
+## Switches Classic PBR ground machinery off (Painted active) or lazily materializes it (Classic).
+func set_painted_only(on: bool) -> void:
+	_painted_only = on
+	if on:
+		GroundClipmap.detach(self)
+		if _look_bake != null:
+			_look_bake.unbind()
+			_look_bake.free()
+			_look_bake = null
+			set_looked(false)
+		_release_classic_layers()
+	else:
+		ensure_classic_ground()
+
+
+## Lazily binds Classic PBR ground layers, skirt tables, look bake and clipmap when Classic takes
+## over a terrain built under Painted mode. No-op when Classic ground is already ready.
+func ensure_classic_ground() -> void:
+	if _classic_ground_ready or document == null or _material == null:
+		return
+	_classic_ground_ready = true
+	var surface: Dictionary = PaletteLibrary.surfaces(palette_root).get(
+		SurfaceStore.runtime_name(document.base_surface), {}
+	)
+	if GroundPalette.load_texture(palette_root, surface.get("albedo", "")) == null:
+		_material.set_meta(FALLBACK_META, true)
+	elif _material.has_meta(FALLBACK_META):
+		_material.remove_meta(FALLBACK_META)
+	var held_cb := _layers.held_surfaces if _layers != null else Callable()
+	_layers = GroundLayerBinding.new()
+	_layers.held_surfaces = held_cb
+	_layers.reserve = fire_surfaces(document, palette_root, _has_water())
+	_layers.build(document, _material, palette_root, _has_water())
+	_bind_water_dressing()
+	if _skirt_material != null:
+		for uniform in [
+			"layer_grid_origin", "layer_grid_step", "layer_tint", "broad_present", "broad_tint_map"
+		]:
+			_skirt_material.set_shader_parameter(uniform, _material.get_shader_parameter(uniform))
+	_sync_skirt_tables()
 	_sync_ground_look(true)
 	if GroundClipmap.flag_on():
 		GroundClipmap.attach(self)
+
+
+func _make_deferred_material(map_seed: int) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = GROUND_SHADER
+	material.render_priority = GROUND_RENDER_PRIORITY
+	material.set_shader_parameter("breakup_seed", map_seed & 0x7fffffff)
+	return material
+
+
+func _release_classic_layers() -> void:
+	if not _classic_ground_ready:
+		return
+	_classic_ground_ready = false
+	var held_cb := _layers.held_surfaces if _layers != null else Callable()
+	_layers = GroundLayerBinding.new()
+	_layers.document = document
+	_layers.material = _material
+	_layers.palette_root = palette_root
+	_layers.held_surfaces = held_cb
+	var clear_uniforms: Array = GroundLayerArrays.UNIFORMS.values()
+	clear_uniforms.append_array(Array(GroundLayerBinding.INDEX_MAPS))
+	clear_uniforms.append_array(
+		["broad_tint_map", "look_tex_0", "look_tex_1", "look_tex_2", "look_tex_3", "look_steep"]
+	)
+	for mat in [_material, _skirt_material, _skirt_ring_material]:
+		if mat == null:
+			continue
+		for uniform in clear_uniforms:
+			mat.set_shader_parameter(uniform, null)
+		for flag in ["look_present", "biome_present", "paint_present", "broad_present"]:
+			mat.set_shader_parameter(flag, 0)
 
 
 ## The shared ground material.
@@ -354,6 +458,8 @@ func refresh_ground_look() -> void:
 ## Brings the ground look up to the document (see GroundLookBake.sync); makes its node when a
 ## biome with a look first appears. Nothing at all for a map whose biomes carry none.
 func _sync_ground_look(rebake: bool) -> void:
+	if not _classic_ground_ready:
+		return
 	if _look_bake == null:
 		if not GroundLookBake.has_look(document, palette_root):
 			return
@@ -503,6 +609,12 @@ func get_rule_fields() -> Dictionary:
 func update_ground_region(sample_rect: Rect2i) -> void:
 	var start := Time.get_ticks_usec()
 	var grid := Rect2i(0, 0, document.samples_x(), document.samples_z())
+	if not _classic_ground_ready:
+		last_broad_update_usec = 0
+		last_biome_update_usec = Time.get_ticks_usec() - start
+		if sample_rect.has_area():
+			ground_edited.emit(sample_rect.intersection(grid))
+		return
 	var retabled := _layers.needs_retable(_has_water())
 	var whole := _layers.update_region(sample_rect.intersection(grid), _has_water())
 	if retabled:
@@ -528,6 +640,16 @@ func refresh_water_dressing() -> void:
 	var changed := WaterDressing.changed_rect(
 		_bound_dressing, document.water_dressing, grid.size.x, grid.size.y
 	)
+	if not _classic_ground_ready:
+		var toggled := _bound_dressing.is_empty() != document.water_dressing.is_empty()
+		if toggled or changed.has_area():
+			_bind_water_dressing()
+		_sync_skirt_water()
+		if toggled:
+			ground_edited.emit(grid)
+		elif changed.has_area():
+			ground_edited.emit(changed)
+		return
 	var retabled := _layers.needs_retable(_has_water())
 	if retabled:
 		update_ground_region(Rect2i())
@@ -588,6 +710,8 @@ func _bind_water_dressing() -> void:
 ## textures instead of loading them on the main thread (21 to 25 ms for a new surface,
 ## measured). Harmless for surfaces already bound or the base.
 func warm_biome_surface(biome_id: String) -> void:
+	if not _classic_ground_ready:
+		return
 	var biome := PaletteLibrary.biome(biome_id, palette_root)
 	var bound := ground_layers()
 	var names := GroundAccents.surface_names(biome.get("ground_accents", []))
@@ -605,6 +729,8 @@ func warm_biome_surface(biome_id: String) -> void:
 ## Starts loading the textures of palette surface `surface_name` on background threads
 ## (see warm_biome_surface; the Paint tool warms a surface when its tile is picked).
 func warm_surface(surface_name: String) -> void:
+	if not _classic_ground_ready:
+		return
 	_warmer.request(palette_root, surface_name)
 	if not _warmer.is_idle():
 		set_process(true)
@@ -614,7 +740,7 @@ func warm_surface(surface_name: String) -> void:
 ## per frame (GroundLayerBinding.prepare: the first dab, landing or Dress that brings one then
 ## sets only uniforms). Harmless for surfaces already bound, the base or unavailable ones.
 func prepare_surfaces(surfaces: PackedStringArray) -> void:
-	if _layers == null:
+	if not _classic_ground_ready or _layers == null:
 		return
 	_layers.prepare(surfaces)
 	if _layers.is_preparing():
@@ -624,7 +750,7 @@ func prepare_surfaces(surfaces: PackedStringArray) -> void:
 ## Prepares the layers the map's first water brings (each biome's water bed and shore and the
 ## base's; prepare_surfaces), when the map has none yet: the Water tool calls it when picked.
 func prepare_water() -> void:
-	if _layers == null or document == null or _has_water():
+	if not _classic_ground_ready or _layers == null or document == null or _has_water():
 		return
 	_prepare_wanted(GroundLayerBinding.gather_inputs(document, palette_root, true))
 
@@ -634,7 +760,13 @@ func prepare_water() -> void:
 ## drawable accents, none for a biome drawn as the base), so a prepare never binds a layer the
 ## stroke does not use. Nothing when the map already has the biome. The biome pick calls it.
 func prepare_biome(biome_id: String) -> void:
-	if _layers == null or document == null or biome_id == "" or biome_id in document.biome_ids:
+	if (
+		not _classic_ground_ready
+		or _layers == null
+		or document == null
+		or biome_id == ""
+		or biome_id in document.biome_ids
+	):
 		return
 	var ids := document.biome_ids.duplicate()
 	ids.append(biome_id)
@@ -670,7 +802,7 @@ func _exit_tree() -> void:
 ## past GroundLayers.MAX_LAYERS (a fresh, compacted list may hold every surface again).
 ## Called on save. Returns true when it rebuilt (the whole ground is edited: a clipmap rebakes).
 func replan_ground_layers() -> bool:
-	if not _layers.overflowed():
+	if not _classic_ground_ready or not _layers.overflowed():
 		return false
 	_layers.build(document, _material, palette_root, _has_water())
 	_sync_skirt_tables()

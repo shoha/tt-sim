@@ -90,6 +90,30 @@ const ENCLOSED_MOODS: Array[String] = [ENCLOSED_MOOD]
 ## The applied Settings choice. Root sets it from the settings file at startup, Settings sets it
 ## on Apply, and LevelEnvironmentManager reads it whenever it applies a level's light.
 static var choice: int = DEFAULT_CHOICE
+## Cached tree species table script (loaded by path on first Painted scatter check).
+static var _tree_species: GDScript = null
+
+
+## Whether `level` (a LevelData, untyped so start-up keeps no LevelData edge) resolves to Painted
+## under the active Settings choice. Null resolves from `choice` alone.
+static func is_painted_level(level: Variant) -> bool:
+	if level == null:
+		return sanitize(choice) == CHOICE_PAINTED
+	return resolve(level.look, str(level.environment_preset))["style"] == PAINTED
+
+
+## Whether `asset_id` is drawn by Painted trees instead of its Classic GLB: 0 when Classic stays,
+## 1 for a grown tree (neither GLB nor MultiMesh needed while Painted), 2 for a bush (species
+## mesh AABB kept for PainterTreeBush, Classic MultiMesh skipped while Painted).
+static func tree_species_kind(asset_id: String) -> int:
+	if _tree_species == null:
+		_tree_species = load("res://painter/trees/tree_species.gd") as GDScript
+	if _tree_species == null:
+		return 0
+	var species: String = _tree_species.call(&"species_for", asset_id)
+	if species.is_empty():
+		return 0
+	return 2 if bool(_tree_species.call(&"is_bush", species)) else 1
 
 
 ## Starts PainterWarmup (the painter's shaders compiling on a worker) when the Settings choice can

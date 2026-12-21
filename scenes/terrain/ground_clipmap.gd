@@ -206,6 +206,8 @@ func _suppressed() -> bool:
 		return false
 	if GroundClipmapSetting.current == GroundClipmapSetting.OFF:
 		return true
+	if terrain != null and is_instance_valid(terrain) and terrain.is_painted_ground():
+		return true
 	var node: Node = self  # the terrain's parents are this node's
 	while node != null:
 		# By method: GameMap is found without naming it (it would pull the play web into this script).
@@ -496,7 +498,9 @@ func _view() -> bool:
 			continue
 		var right := terrain.global_transform.basis * flat.normalized().cross(Vector3.UP)
 		var c := cam.unproject_position(world_p)
-		var across := cam.unproject_position(world_p + right.normalized() * 0.5).distance_to(c) * 2.0
+		var across := (
+			cam.unproject_position(world_p + right.normalized() * 0.5).distance_to(c) * 2.0
+		)
 		best = maxf(best, across)
 	_px_per_m = best
 	return found
@@ -817,7 +821,9 @@ func _bind() -> void:
 			mat.set_shader_parameter("clip_a%d" % l, null)
 			mat.set_shader_parameter("clip_b%d" % l, null)
 			continue
-		valid.append(GroundClipmapPlan.valid_rect_m(l, lv.valid, bounds if lv.is_static else Rect2()))
+		valid.append(
+			GroundClipmapPlan.valid_rect_m(l, lv.valid, bounds if lv.is_static else Rect2())
+		)
 		var fade := texel if lv.is_static else tile * 0.5
 		info.append(Vector4(1.0 / GroundClipmapPlan.extent_m(l), fade, texel * 2.0, 0.0))
 		mat.set_shader_parameter("clip_a%d" % l, lv.windows[0].get_texture())

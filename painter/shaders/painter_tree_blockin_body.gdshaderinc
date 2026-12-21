@@ -62,11 +62,8 @@ uniform float fix13 = 0.0;
 // its own widths (and how far into its parent a thick limb starts).
 const float cap_ext19 = 0.5;
 varying vec3 v_tg;
-varying float v_lr;
 // Round 17: (the cosine to the limb's up side, how much snow the limb carries here).
 varying vec3 v_snow;
-varying flat float v_bseed;
-varying flat float v_rise;
 
 vec4 mt(int addr, int layer) {
 	return texelFetch(mass_tex, ivec3(addr & 255, addr >> 8, layer), 0);
@@ -129,31 +126,33 @@ float occ_soft(vec3 o, vec3 d, int inst) {
 	return sh;
 }
 
-varying float v_role;
 varying vec3 v_wp;
 varying vec3 v_wn;
 varying vec3 v_fn;
-varying float v_form;
-varying float v_under;
-varying float v_hue;
-varying float v_value;
-varying float v_height;
-// The instance (x) and its role's row (y): one varying, as below.
-varying flat vec2 v_inst_row;
-#define v_inst v_inst_row.x
-#define v_row v_inst_row.y
-// The tree's moss (x) and the brush window's ghost of it, 0..1 (y, live_tree_ghost): one varying,
-// since the block-in already uses all 32 the renderer allows.
+// Scalar varyings packed into vec4/vec3 slots to stay well below Metal's 31-varying ceiling
+// (10 user varyings total instead of 17).
+varying vec4 v_pack_a;
+#define v_lr v_pack_a.x
+#define v_role v_pack_a.y
+#define v_form v_pack_a.z
+#define v_under v_pack_a.w
+varying vec3 v_pack_b;
+#define v_hue v_pack_b.x
+#define v_value v_pack_b.y
+#define v_height v_pack_b.z
+// Flat per-instance/per-limb scalars: instance (x), role row (y), bark/bush seed (z), pine rise (w).
+varying flat vec4 v_flat_a;
+#define v_inst v_flat_a.x
+#define v_row v_flat_a.y
+#define v_bseed v_flat_a.z
+#define v_rise v_flat_a.w
+// The tree's moss (x) and the brush window's ghost of it, 0..1 (y, live_tree_ghost).
 varying flat vec2 v_moss_ghost;
 #define v_moss v_moss_ghost.x
 #define v_ghost v_moss_ghost.y
 // The light pools at this point of the tree (light_pool.gdshaderinc lp_plant: rgb the pool's colour,
 // a its strength turned by the form), read in vertex() where the instance's transform is the tree's.
 varying vec4 v_pool;
-// (Round 12: the role's rows 2 and 3 are fetched in the fragment stage; the varyings ran out.)
-// tt-sim: this shader is at the real renderer's 32-varying limit (the headless dummy renderer
-// does not check it), so the canopy fade's key is a world noise and a fine screen dither, not a
-// varying.
 
 void vertex() {
 	int trow = int(INSTANCE_CUSTOM.x + 0.5);
