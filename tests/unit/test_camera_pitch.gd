@@ -156,7 +156,9 @@ func test_the_orbit_begins_only_on_a_free_alt_left_press() -> void:
 
 func test_the_orbit_moves_and_ends_wherever_the_pointer_is() -> void:
 	assert_eq(CameraRig.orbit_action(_motion(Vector2.ONE), true, true, true), CameraRig.Orbit.MOVE)
-	assert_eq(CameraRig.orbit_action(_motion(Vector2.ONE), false, false, false), CameraRig.Orbit.NONE)
+	assert_eq(
+		CameraRig.orbit_action(_motion(Vector2.ONE), false, false, false), CameraRig.Orbit.NONE
+	)
 	assert_eq(CameraRig.orbit_action(_button(false, false), true, true, false), CameraRig.Orbit.END)
 	assert_eq(CameraRig.orbit_action(_button(false), false, false, false), CameraRig.Orbit.NONE)
 
@@ -238,7 +240,9 @@ func test_the_near_plane_holds_over_canopies_at_every_pitch() -> void:
 	for pitch in PITCHES:
 		cc.set_pitch_now(pitch)
 		var origin: float = cc.call("_bottom_ray_origin_y", size)
-		assert_gte(origin, CameraController.CANOPY_CLEARANCE - 0.01, "canopy clearance at %.1f" % pitch)
+		assert_gte(
+			origin, CameraController.CANOPY_CLEARANCE - 0.01, "canopy clearance at %.1f" % pitch
+		)
 
 
 func test_the_whole_map_fit_follows_the_basis() -> void:
@@ -281,12 +285,18 @@ func test_w_and_a_cover_the_same_screen_distance_at_every_pitch() -> void:
 	for pitch in PITCHES:
 		cc.set_pitch_now(pitch)
 		cc.set("_camera_move_dir", W_LOCAL)
-		var w := _pan_speed(cc, func() -> void: (cc.view_mode() as OrbitView).handle_movement(1.0 / 60.0))
+		var w := _pan_speed(
+			cc, func() -> void: (cc.view_mode() as OrbitView).handle_movement(1.0 / 60.0)
+		)
 		cc.set("_camera_move_dir", A_LOCAL)
-		var a := _pan_speed(cc, func() -> void: (cc.view_mode() as OrbitView).handle_movement(1.0 / 60.0))
+		var a := _pan_speed(
+			cc, func() -> void: (cc.view_mode() as OrbitView).handle_movement(1.0 / 60.0)
+		)
 		assert_almost_eq(w.y / a.y, 1.0, 0.03, "W against A at %.1f" % pitch)
 		assert_almost_eq(a.x, 14.14, 0.1, "A is 10 m/s a key, 14.1 on the diagonal axis")
-		assert_almost_eq(w.x, a.x / sin(deg_to_rad(pitch)), 0.2, "W's ground speed is 1 / sin(pitch)")
+		assert_almost_eq(
+			w.x, a.x / sin(deg_to_rad(pitch)), 0.2, "W's ground speed is 1 / sin(pitch)"
+		)
 
 
 func test_edge_pan_shares_the_pitch_rule() -> void:
@@ -396,3 +406,14 @@ func test_alt_press_with_another_drag_running_does_not_orbit() -> void:
 	assert_false(cc.view().orbiting, "a token drag owns the mouse")
 	(dnd.get("_state") as DragState).finish()
 	subject.free()
+
+
+func test_f9_and_v_are_blocked_in_authoring_mode() -> void:
+	var cc := _game_map.get_camera_controller()
+	_game_map.setup_authoring()
+	assert_true(_game_map.authoring_mode)
+	assert_false(cc.compass.street_allowed, "compass omits street view text in authoring")
+	cc._unhandled_key_input(_key(KEY_F9))
+	assert_same(cc.view_mode(), cc.orbit_view(), "F9 stays in orbit view while authoring")
+	cc._unhandled_key_input(_key(KEY_V))
+	assert_same(cc.view_mode(), cc.orbit_view(), "V stays in orbit view while authoring")

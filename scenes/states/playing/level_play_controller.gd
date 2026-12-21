@@ -152,6 +152,8 @@ func setup(game_map: GameMap) -> void:
 			_token_spawner._on_removal_undo_requested
 		):
 			history.removal_undo_requested.connect(_token_spawner._on_removal_undo_requested)
+		if not history.spawn_redo_requested.is_connected(_token_spawner._on_removal_undo_requested):
+			history.spawn_redo_requested.connect(_token_spawner._on_removal_undo_requested)
 		history.set_token_lookup(_token_spawner.find_token_by_network_id)
 		history.set_rename_callable(_token_spawner.rename_token)
 		history.set_remove_callable(_token_spawner.remove_token)
@@ -164,9 +166,7 @@ func _process(_delta: float) -> void:
 
 func _exit_tree() -> void:
 	# Disconnect network signals
-	if NetworkManager.game_sync.visual_settings_received.is_connected(
-		_on_visual_settings_received
-	):
+	if NetworkManager.game_sync.visual_settings_received.is_connected(_on_visual_settings_received):
 		NetworkManager.game_sync.visual_settings_received.disconnect(_on_visual_settings_received)
 
 	# Disconnect network sync signals (reconciliation, client transforms, drag locks, permissions)

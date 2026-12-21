@@ -94,7 +94,9 @@ func test_the_rail_lists_seven_tools_in_order_and_each_hub_tab_has_its_tool() ->
 
 func test_the_hubs_hold_the_tabs_the_owner_asked_for() -> void:
 	var labels := func(rail_id: StringName) -> Array:
-		return ToolRegistry.find(rail_id).tabs.map(func(tab: Dictionary) -> String: return tab["label"])
+		return ToolRegistry.find(rail_id).tabs.map(
+			func(tab: Dictionary) -> String: return tab["label"]
+		)
 	assert_eq(labels.call(PlaceTool.ID), ["Add", "Thin / Clear"])
 	assert_eq(labels.call(WaterTool.ID), ["River", "Pond", "Crossing"])
 	assert_eq(labels.call(BuildTool.ID), ["Walls", "Buildings", "Villages", "Rooms"])
@@ -124,7 +126,8 @@ func test_every_rail_tool_has_its_own_bare_key_that_nothing_else_owns() -> void:
 		assert_false(seen.has(tool.shortcut), "%s: the key is unique" % tool.id)
 		seen[tool.shortcut] = tool.id
 		assert_false(
-			AuthoringChrome.TAKEN_LETTERS.has(tool.shortcut), "%s: not a camera or brush key" % tool.id
+			AuthoringChrome.TAKEN_LETTERS.has(tool.shortcut),
+			"%s: not a camera or brush key" % tool.id
 		)
 		assert_true(tool.rail_tip().begins_with("%s (%s)" % [tool.label, tool.shortcut_label()]))
 	# The final list, as the docs and the help overlay give it.
@@ -246,8 +249,10 @@ func test_each_tab_shows_its_old_pane_and_picks_its_old_tool() -> void:
 func _leads(pane: Control) -> Array[String]:
 	var leads: Array[String] = []
 	for child in pane.get_children():
-		if child is MenuHeader and (child as MenuHeader).is_visible_in_tree() and (
-			(child as MenuHeader).caption_label.visible
+		if (
+			child is MenuHeader
+			and (child as MenuHeader).is_visible_in_tree()
+			and ((child as MenuHeader).caption_label.visible)
 		):
 			leads.append((child as MenuHeader).caption_label.text)
 		elif (
@@ -290,8 +295,12 @@ func test_every_hub_tab_shows_exactly_one_lead() -> void:
 			for child in pane.get_children():
 				if child is Control and (child as Control).visible:
 					last = child
-			assert_true(String(last.name).ends_with("HintMore"), "%s / %s: More at the foot" % entry)
-			assert_not_null(last.find_child("*Hint", true, false), "%s / %s: the lead in More" % entry)
+			assert_true(
+				String(last.name).ends_with("HintMore"), "%s / %s: More at the foot" % entry
+			)
+			assert_not_null(
+				last.find_child("*Hint", true, false), "%s / %s: the lead in More" % entry
+			)
 			continue
 		assert_eq(leads.size(), 1, "%s / %s shows one lead, not %s" % [rail, tab, leads])
 		var first_label := ""
@@ -442,7 +451,9 @@ func test_the_pill_buttons_emit_the_same_signals_and_hold_the_same_states() -> v
 		assert_signal_emitted(panel, pair[1], "%s says %s" % [pair[0], pair[1]])
 	assert_true(pill.button(AuthoringChrome.ACTION_UNDO).disabled == false)
 	panel.set_history_state(false, false)
-	assert_true(pill.button(AuthoringChrome.ACTION_UNDO).disabled, "Undo is off with nothing to undo")
+	assert_true(
+		pill.button(AuthoringChrome.ACTION_UNDO).disabled, "Undo is off with nothing to undo"
+	)
 	panel.set_dirty(true)
 	var save := pill.button(AuthoringChrome.ACTION_SAVE) as Pebble
 	assert_eq(save.kind, Pebble.Kind.PRIMARY, "the dirty map's Save is the sunflower pebble")
@@ -555,9 +566,10 @@ func test_the_pebbles_stand_in_the_top_right_corner_with_the_card_shut_or_open()
 	assert_gte(free.x, card_end, "the board's free span starts past the card")
 
 
-## The camera compass stands SHELF_GAP under the action pebbles, right-aligned to their edge, and
-## the welcome card under the compass: none of them overlaps another at 1280x720 and 1920x1080,
-## at the Interface sizes Auto, 100 and 150.
+## The camera compass (both closed disc and open PlayCard) stands SHELF_GAP under the action
+## pebbles, right-aligned to their edge, AuthoringWelcome stands under the compass flush with
+## AuthoringChrome.EDGE, and the bottom-right Measure/Settings pebbles stand clear of every
+## corner widget and the open tool card at 1280x720 and 1920x1080 across Auto, 100 and 150.
 func test_the_compass_and_welcome_card_stand_under_the_pebbles_at_every_size() -> void:
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
 		for choice: int in [InterfaceSize.AUTO, 100, 150]:
@@ -578,26 +590,124 @@ func _assert_corner_clear(canvas: Vector2, choice: int) -> void:
 	await get_tree().process_frame
 	compass.on_drawers_moved()
 	assert_true(welcome.show_for(false), "the welcome card shows")
-	for i in 3:
-		await get_tree().process_frame
-	var at := "%s at %d" % [canvas, choice]
-	var rects: Dictionary = {}
-	for item in AuthoringChrome.ACTION_ITEMS:
-		rects[item["id"]] = panel.actions().button(StringName(item["id"])).get_global_rect()
-	var row := panel.actions().get_global_rect()
-	rects["compass"] = Rect2(compass.target, compass.size)  # where its slide ends
-	rects["welcome"] = welcome.get_global_rect()
-	var names := rects.keys()
-	for i in names.size():
-		var rect: Rect2 = rects[names[i]]
-		assert_true(Rect2(Vector2.ZERO, canvas).encloses(rect), "%s in the window, %s" % [names[i], at])
-		for j in range(i + 1, names.size()):
-			var other: Rect2 = rects[names[j]]
-			assert_false(rect.intersects(other), "%s clear of %s, %s" % [names[i], names[j], at])
-	var dial: Rect2 = rects["compass"]
-	assert_almost_eq(dial.end.x, row.end.x, 0.6, "the compass right-aligned to the pebbles, %s" % at)
-	assert_almost_eq(dial.position.y - row.end.y, CameraCompass.SHELF_GAP, 0.6, "8 px under them")
-	assert_gte((rects["welcome"] as Rect2).position.y, dial.end.y, "the card under the compass")
+	for card_open: bool in [false, true]:
+		if card_open:
+			compass.toggle_card()
+		for i in 3:
+			await get_tree().process_frame
+		var state := "open" if card_open else "closed"
+		var at := "%s at %d (%s)" % [canvas, choice, state]
+		var disc := (CameraCompass.FOLD_RADIUS + 4.0) * 2.0
+		if not card_open:
+			assert_eq(compass.size, Vector2(disc, disc), "resting disc, %s" % at)
+		else:
+			assert_true(compass.is_card_open(), "PlayCard open, %s" % at)
+			assert_eq(compass.size.x, CameraCompass.FOLD_WIDTH, "card width, %s" % at)
+		var rects: Dictionary = {}
+		for item in AuthoringChrome.ACTION_ITEMS:
+			rects[item["id"]] = panel.actions().button(StringName(item["id"])).get_global_rect()
+		var row := panel.actions().get_global_rect()
+		rects["compass"] = Rect2(compass.target, compass.size)  # where its slide ends
+		rects["welcome"] = welcome.get_global_rect()
+		rects["measure"] = panel.measure_pebble().get_global_rect()
+		rects["settings"] = panel.settings_pebble().get_global_rect()
+		rects["card"] = panel._panel.get_global_rect()
+		rects["name"] = panel.name_pebble().get_global_rect()
+		var names := rects.keys()
+		for i in names.size():
+			var rect: Rect2 = rects[names[i]]
+			assert_true(
+				Rect2(Vector2.ZERO, canvas).encloses(rect), "%s in the window, %s" % [names[i], at]
+			)
+			for j in range(i + 1, names.size()):
+				var other: Rect2 = rects[names[j]]
+				assert_false(
+					rect.intersects(other), "%s clear of %s, %s" % [names[i], names[j], at]
+				)
+		var dial: Rect2 = rects["compass"]
+		assert_almost_eq(
+			dial.end.x, row.end.x, 0.6, "the compass right-aligned to the pebbles, %s" % at
+		)
+		assert_almost_eq(
+			dial.position.y - row.end.y, CameraCompass.SHELF_GAP, 0.6, "8 px under them, %s" % at
+		)
+		var wel: Rect2 = rects["welcome"]
+		assert_gte(wel.position.y, dial.end.y, "the card under the compass, %s" % at)
+		assert_almost_eq(
+			wel.end.x, row.end.x, 0.6, "welcome flush with AuthoringChrome.EDGE, %s" % at
+		)
+		var util_end := panel.utilities().get_global_rect().end
+		assert_almost_eq(
+			util_end.x, canvas.x - AuthoringChrome.EDGE, 0.6, "utilities right edge, %s" % at
+		)
+		assert_almost_eq(
+			util_end.y, canvas.y - AuthoringChrome.EDGE, 0.6, "utilities bottom edge, %s" % at
+		)
+
+
+## InputHints rests above Authoring's bottom-right utility pebbles with zero overlap against the
+## open AuthoringPanel card, AuthoringActions, CameraCompass (closed & open), AuthoringWelcome,
+## and utility pebbles across 1280x720 and 1920x1080 at 100% and 150% UI scale.
+func test_authoring_input_hints_clear_of_utilities_and_chrome_at_every_size() -> void:
+	var hints_scene: PackedScene = load("res://scenes/ui/input_hints.tscn")
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for choice: int in [100, 150]:
+			var factor := InterfaceSize.factor_for(choice, window)
+			var canvas := InterfaceSize.canvas_units(window, factor)
+			var vp := SubViewport.new()
+			vp.size = Vector2i(canvas)
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			add_child(vp)
+			var panel := AuthoringPanel.new()
+			panel.theme = AuthoringChrome.surface_theme()
+			panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			panel.size = canvas
+			vp.add_child(panel)
+			panel.reveal()
+			panel.open()
+			var compass := CameraCompass.new()
+			vp.add_child(compass)
+			var welcome := AuthoringWelcome.new()
+			welcome.theme = AuthoringChrome.surface_theme()
+			vp.add_child(welcome)
+			var hints := hints_scene.instantiate() as InputHints
+			vp.add_child(hints)
+			hints.set_hints(CameraRig.play_hints(false))
+			for _i in 4:
+				await get_tree().process_frame
+			compass.on_drawers_moved()
+			welcome.show_for(false)
+			compass.toggle_card()
+			for _i in 4:
+				await get_tree().process_frame
+			for tween in get_tree().get_processed_tweens():
+				tween.custom_step(3.0)
+			for _i in 3:
+				await get_tree().process_frame
+			var backdrop := hints.get_node("%BackdropPanel") as Control
+			var bar := (
+				backdrop.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, backdrop.size)
+			)
+			var node: Node = backdrop
+			while node is Control:
+				var c := node as Control
+				if c.offset_transform_enabled:
+					bar.position += c.offset_transform_position
+				node = node.get_parent()
+			var at := "%s at %d%%" % [canvas, choice]
+			assert_true(Rect2(Vector2.ZERO, canvas).encloses(bar), "hints in canvas, %s" % at)
+			for obstacle: Array in [
+				["card", panel._panel.get_global_rect()],
+				["rail", panel._rail_panel.get_global_rect()],
+				["actions", panel.actions().get_global_rect()],
+				["compass", Rect2(compass.target, compass.size)],
+				["welcome", welcome.get_global_rect()],
+				["utilities", panel.utilities().get_global_rect()],
+			]:
+				assert_false(
+					bar.intersects(obstacle[1]), "hints clear of %s, %s" % [obstacle[0], at]
+				)
+			vp.free()
 
 
 ## A card must show at Interface 150 at 720 (pressing Paint while Paint is open closes the card,
@@ -784,7 +894,9 @@ func test_the_swatch_window_shows_whole_rows_and_the_pick() -> void:
 	var biome := "temperate_forest_summer_s1"
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
 		for choice: int in [InterfaceSize.AUTO, 150]:
-			var canvas := InterfaceSize.canvas_units(window, InterfaceSize.factor_for(choice, window))
+			var canvas := InterfaceSize.canvas_units(
+				window, InterfaceSize.factor_for(choice, window)
+			)
 			for child in _host.get_children():
 				child.free()
 			_host.size = canvas
@@ -797,9 +909,10 @@ func test_the_swatch_window_shows_whole_rows_and_the_pick() -> void:
 				for i in 5:
 					await get_tree().process_frame
 				gut.p("card %s, %s: %.0f virtual px" % [id, at, panel._panel.size.y])
-			var lead := AuthoringPaintTiles.biome_grounds(
-				PackedStringArray([biome]), PaletteLibrary.DEFAULT_ROOT
-			)[0]
+			var lead := (
+				AuthoringPaintTiles
+				. biome_grounds(PackedStringArray([biome]), PaletteLibrary.DEFAULT_ROOT)[0]
+			)
 			assert_eq(panel.get_paint_surface(), lead, "the lead ground is the pick, %s" % at)
 			var frame := panel.paint_window
 			var picked := frame.picked_tile()
@@ -830,7 +943,9 @@ func _assert_whole_rows(frame: PaintSwatchWindow, at: String) -> void:
 			var name_top := r.end.y - (font_h + pad) * k
 			var name_cut := name_top < rect.end.y - 0.5 and r.end.y > rect.end.y + 0.5
 			assert_false(name_cut, "%s's name is not cut by the foot, %s" % [tile.text, at])
-			assert_gte(r.position.y, rect.position.y - 0.5, "%s whole at the top, %s" % [tile.text, at])
+			assert_gte(
+				r.position.y, rect.position.y - 0.5, "%s whole at the top, %s" % [tile.text, at]
+			)
 			if r.end.y <= foot + 0.5:
 				whole += 1
 	assert_gte(whole, 2 * AuthoringPanel.PAINT_COLUMNS - 1, "two whole rows, %s" % at)

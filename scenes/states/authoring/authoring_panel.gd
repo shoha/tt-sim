@@ -57,6 +57,8 @@ signal save_pressed
 signal leave_pressed
 signal undo_pressed
 signal redo_pressed
+signal measure_pressed
+signal settings_pressed
 signal name_changed(new_name: String)
 signal biome_selected(biome_id: String)
 signal tool_selected(tool_id: StringName)
@@ -170,8 +172,12 @@ var water_pane: WaterToolPane
 var bridge_pane: BridgeToolPane
 
 var _stack: PaneStack
-## The actions top right (AuthoringActions) and the map's name top left (AuthoringNamePebble).
+## The actions top right (AuthoringActions), bottom-right utilities (Measure, Settings) and the
+## map's name top left (AuthoringNamePebble).
 var _actions: AuthoringActions
+var _utilities: HBoxContainer
+var _measure_pebble: Pebble
+var _settings_pebble: Pebble
 var _name_pebble: AuthoringNamePebble
 ## The rail's navigation: the hubs' top tabs, the title row and the Water shape (AuthoringHubs).
 var _hubs: AuthoringHubs = AuthoringHubs.new(self)
@@ -222,6 +228,7 @@ func _on_ready() -> void:
 	_actions.visible = false
 	_actions.action_pressed.connect(_on_action_pressed)
 	add_child(_actions)
+	_build_utilities()
 	_stack = PaneStack.new()
 	_stack.name = "PaneStack"
 	_stack.slide_from_right = false
@@ -294,15 +301,41 @@ func _fit_to_pane() -> void:
 	fit_panel_height(AuthoringChrome.panel_height(_margin, _stack, pane))
 
 
-## The map's name, a pebble top left (AuthoringNamePebble) whose field opens on a double click. Its
-## field is name_edit; the tooltip and the accessible name say what it is.
+## The map's name, a pebble top left (AuthoringNamePebble) whose field opens on a double click or
+## Enter. Its field is name_edit; the tooltip and the accessible name say what it is.
 func _build_name_field() -> void:
 	_name_pebble = AuthoringNamePebble.new()
 	_name_pebble.visible = false
-	_name_pebble.position = Vector2(FLOAT_MARGIN, AuthoringChrome.EDGE)
+	_name_pebble.position = Vector2(AuthoringChrome.EDGE, AuthoringChrome.EDGE)
 	name_edit = _name_pebble.name_edit
 	name_edit.text_changed.connect(func(text: String) -> void: name_changed.emit(text))
 	add_child(_name_pebble)
+
+
+## Quiet Measure and Settings pebbles anchored bottom right, flush with AuthoringChrome.EDGE and
+## registered in InputHints.FLOORS so the hint bar always rests clear above them.
+func _build_utilities() -> void:
+	_utilities = HBoxContainer.new()
+	_utilities.name = "AuthoringUtilities"
+	_utilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_utilities.theme_type_variation = &"BoxContainerSnug"
+	_utilities.visible = false
+	_utilities.add_to_group(InputHints.FLOORS)
+	for item in AuthoringChrome.UTILITY_ITEMS:
+		var id := StringName(item["id"])
+		var pebble := Pebble.make(String(item["word"]), String(item["icon"]))
+		pebble.name = "MeasurePebble" if id == AuthoringChrome.ACTION_MEASURE else "SettingsPebble"
+		pebble.hint = String(item["tooltip"])
+		pebble.on_desk = true
+		if id == AuthoringChrome.ACTION_MEASURE:
+			_measure_pebble = pebble
+			pebble.pressed.connect(func() -> void: measure_pressed.emit())
+		else:
+			_settings_pebble = pebble
+			pebble.pressed.connect(func() -> void: settings_pressed.emit())
+		_utilities.add_child(pebble)
+	_utilities.minimum_size_changed.connect(_place_utilities)
+	add_child(_utilities)
 
 
 ## The rail's capsule rounded to AuthoringChrome.RAIL_RADIUS (the theme's DrawerRailFloat with its
@@ -781,8 +814,9 @@ func _animate_to_state() -> void:
 	_place_actions(true)
 
 
-## Stands the actions in the window's top-right corner and the name pebble in its top-left, EDGE in,
-## and shows both once the drawer is revealed. `animate`: they fade (a cut under Reduce motion).
+## Stands the actions in the window's top-right corner, the utility pebbles bottom-right and the
+## name pebble in its top-left, EDGE in, and shows them once the drawer is revealed. `animate`:
+## the actions fade (a cut under Reduce motion).
 func _place_actions(animate: bool) -> void:
 	if _actions == null:
 		return
@@ -791,11 +825,44 @@ func _place_actions(animate: bool) -> void:
 	_actions.show_at(corner, is_revealed, seconds if animate else 0.0)
 	if _name_pebble != null:
 		_name_pebble.visible = is_revealed
+	_place_utilities()
+
+
+func _place_utilities() -> void:
+	if _utilities == null or size.x <= 0.0 or size.y <= 0.0:
+		return
+	var least := _utilities.get_combined_minimum_size()
+	_utilities.size = least
+	_utilities.position = Vector2(
+		size.x - AuthoringChrome.EDGE - least.x, size.y - AuthoringChrome.EDGE - least.y
+	)
+	_utilities.visible = is_revealed
 
 
 ## The actions top right (AuthoringActions).
 func actions() -> AuthoringActions:
 	return _actions
+
+
+## The bottom-right utility pebble row (Measure and Settings).
+func utilities() -> HBoxContainer:
+	return _utilities
+
+
+## The Measure pebble bottom right.
+func measure_pebble() -> Pebble:
+	return _measure_pebble
+
+
+## The Settings pebble bottom right.
+func settings_pebble() -> Pebble:
+	return _settings_pebble
+
+
+## Marks the Measure pebble picked while MeasureTool is active, quiet otherwise.
+func set_measure_active(active: bool) -> void:
+	if _measure_pebble != null:
+		_measure_pebble.kind = Pebble.Kind.PICKED if active else Pebble.Kind.QUIET
 
 
 # ============================================================================
@@ -875,7 +942,9 @@ func offer_place(lead_id: String, enclosed: bool) -> String:
 			key = String(species[0].get("key", ""))
 	if enclosed:
 		for biome_id: String in place_rows:
-			var picked := StringName(lead_id + "|" + key) if biome_id == lead_id and key != "" else &""
+			var picked := (
+				StringName(lead_id + "|" + key) if biome_id == lead_id and key != "" else &""
+			)
 			(place_rows[biome_id] as TileRow).select(picked)
 	if place_note != null:
 		place_note.visible = enclosed

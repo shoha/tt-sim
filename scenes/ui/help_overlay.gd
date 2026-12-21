@@ -26,7 +26,16 @@ var scroll: ScrollContainer
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	var is_f1: bool = (
+		event.is_action_pressed("help_toggle")
+		or (
+			event is InputEventKey
+			and (event as InputEventKey).pressed
+			and not (event as InputEventKey).echo
+			and (event as InputEventKey).keycode == KEY_F1
+		)
+	)
+	if event.is_action_pressed("ui_cancel") or is_f1:
 		UIManager.close_help()
 		get_viewport().set_input_as_handled()
 
@@ -78,6 +87,13 @@ func _on_close_requested() -> void:
 	UIManager.close_help()
 
 
+func _exit_tree() -> void:
+	var backdrop := get_node_or_null("ColorRect") as Control
+	if backdrop != null:
+		UIManager.unregister_overlay(backdrop)
+	super._exit_tree()
+
+
 func _on_before_animate_out() -> void:
 	UIManager.unregister_overlay($ColorRect as Control)
 
@@ -123,22 +139,25 @@ func _get_shortcut_data() -> Array:
 		host = get_tree().get_first_node_in_group(&"authoring_controller")
 	var offer: Variant = host.get("offer") if host != null else null
 	building.append_array(tool_registry.help_rows(tool_descriptor.AUTHORING, offer))
-	building.append_array(
-		[
+	(
+		building
+		. append_array(
 			[
-				"Shift + scroll / [ ]",
-				"Brush size (Place: resize the prop under the cursor; Bridge: its width)",
-			],
-			[
-				InputProfile.label(&"brush_shape"),
-				"The brush's other shape: Water's river or pond, Fire's area or line",
-			],
-			["Right-click / Esc", "Cancel the stroke in progress"],
-			["Right-click", "Remove a prop, or put the brush down"],
-			["Delete", "Remove the prop under the cursor"],
-			["Ctrl+Z / Ctrl+Y", "Undo / redo a stroke"],
-			["Ctrl+S", "Save the map"],
-		]
+				[
+					"Shift + scroll / [ ]",
+					"Brush size (Place: resize the prop under the cursor; Bridge: its width)",
+				],
+				[
+					InputProfile.label(&"brush_shape"),
+					"The brush's other shape: Water's river or pond, Fire's area or line",
+				],
+				["Right-click / Esc", "Cancel the stroke in progress"],
+				["Right-click", "Remove a prop, or put the brush down"],
+				["Delete", "Remove the prop under the cursor"],
+				["Ctrl+Z / Ctrl+Y", "Undo / redo a stroke"],
+				["Ctrl+S", "Save the map"],
+			]
+		)
 	)
 	return [
 		{
@@ -147,12 +166,19 @@ func _get_shortcut_data() -> Array:
 			[
 				[InputProfile.label(&"wasd"), "Pan camera"],
 				[InputProfile.label(&"zoom"), "Zoom"],
-				["Q / E", "Turn the view a quarter (also the compass buttons, top right)"],
+				["Q / E", "Turn the view a quarter (also in the compass card, top right)"],
 				["[ / ]", "Turn the view too, while no brush is out (a brush's size otherwise)"],
 				["Alt + Q / E", "Turn the view while a brush is out (Q / E turn the brush)"],
-				["Alt + left-drag", "Tilt and orbit the view (up and down tilts, sideways turns freely)"],
-				["O", "Top-down view; press again to go back (also the gauge under the compass)"],
-				[InputProfile.label(&"reset_camera"), "Reset camera (position, zoom, turn and tilt)"],
+				[
+					"Alt + left-drag",
+					"Tilt and orbit the view (up and down tilts, sideways turns freely)"
+				],
+				["O", "Top-down view; press again to go back (also the gauge in the compass card)"],
+				["V", "Step down to street view and back (play only)"],
+				[
+					InputProfile.label(&"reset_camera"),
+					"Reset camera (position, zoom, turn and tilt)"
+				],
 			],
 		},
 		{
@@ -175,7 +201,7 @@ func _get_shortcut_data() -> Array:
 			"entries":
 			[
 				[InputProfile.label(&"pause"), "Pause / close menu"],
-				["Ctrl+Z", "Undo last action"],
+				["Ctrl+Z / Ctrl+Y", "Undo / redo last action"],
 				["F1", "Toggle this help"],
 			],
 		},

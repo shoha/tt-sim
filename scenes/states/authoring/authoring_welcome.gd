@@ -40,13 +40,12 @@ const MAX_WIDTH := 340.0
 ## Its distance from the top edge of the screen until the compass places it: in the board's top
 ## right corner, where it covers neither the middle of the board nor the drawer.
 const TOP_MARGIN := 150.0
-## Its distance from the right edge of the window.
-const RIGHT_MARGIN := 24.0
+## Its distance from the right edge of the window, flush with AuthoringActions and CameraCompass.
+const RIGHT_MARGIN := AuthoringChrome.EDGE
 ## The step between the compass's foot and the card, once the compass has placed itself.
 const BELOW_COMPASS_GAP := 12.0
 
 var _fade: Tween
-var _in_parchment := false
 ## Whether the card on show carries the first-strokes lines, so putting it away saves that choice.
 var _first_strokes := false
 var _title: Label
@@ -58,7 +57,7 @@ var _keys: Label
 func _init() -> void:
 	name = "AuthoringWelcome"
 	add_to_group(CameraCompass.BELOW_GROUP)
-	theme_type_variation = &"Card"
+	theme_type_variation = &"PlayCard"
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(MAX_WIDTH, 0)
@@ -67,9 +66,13 @@ func _init() -> void:
 	offset_top = TOP_MARGIN
 	offset_right = -RIGHT_MARGIN
 	offset_left = -RIGHT_MARGIN - MAX_WIDTH
+	var body_margin := MarginContainer.new()
+	body_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body_margin.theme_type_variation = &"DrawerMargin"
+	add_child(body_margin)
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"BoxContainerSnug"
-	add_child(column)
+	body_margin.add_child(column)
 	_title = Label.new()
 	_title.name = "WelcomeTitle"
 	_title.text = TITLE
@@ -89,24 +92,6 @@ func _init() -> void:
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	button.pressed.connect(dismiss)
 	column.add_child(button)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_THEME_CHANGED and not _in_parchment:
-		_take_parchment()
-
-
-## The card takes the rail's parchment, one paper with the rest of map building (the sheet's
-## near-white would make it the brightest thing on screen). An override notifies a theme
-## change itself, so the flag stops the second pass.
-func _take_parchment() -> void:
-	_in_parchment = true
-	remove_theme_stylebox_override(&"panel")
-	var card := get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
-	if card != null:
-		card.bg_color = ThemeColors.of(self, ThemeColors.SURFACE_RAISED)
-		add_theme_stylebox_override(&"panel", card)
-	_in_parchment = false
 
 
 ## The keys line: each rail tool's letter in rail order ("Keys B P T K H U F pick a tool; F1 lists

@@ -139,7 +139,9 @@ func test_six_players_and_a_gm_with_20_tokens_fit_720() -> void:
 	assert_gt(plate_nodes[0].more_count(), 0, "the GM's 20 tokens cap with and N more")
 	assert_false(plate_nodes[1].open, "the others are closed")
 	var column := hud.plates.get_global_rect()
-	assert_lte(column.end.y, hud.measure_pebble.get_global_rect().position.y, "above the bottom row")
+	assert_lte(
+		column.end.y, hud.measure_pebble.get_global_rect().position.y, "above the bottom row"
+	)
 	assert_gte(column.position.y, hud.name_pebble.get_global_rect().end.y, "under the name pebble")
 
 
@@ -169,18 +171,21 @@ func test_a_token_row_reserves_the_whole_face() -> void:
 	assert_gte(float(row.get_theme_constant(&"icon_max_width")), PlayPlates.FACE, "never cut down")
 
 
-## Under the play HUD the compass is one disc whose N and needle turn with the view; a click on
-## the disc opens the turn and tilt card under it and the disc stays put.
+## The compass is one pebble disc whose vermilion needle turns with the view; a click on the
+## disc opens the turn and tilt card under it and the disc stays put. Tooltips never mention the
+## removed "N" letter and omit street-view (V) text when street_allowed is false.
 func test_the_play_compass_is_one_disc_that_turns_with_the_view() -> void:
 	var hud := await _gm_with_20_tokens()
 	var compass := CameraCompass.new()
 	hud.get_parent().add_child(compass)
 	await wait_physics_frames(3)
 	compass.on_drawers_moved()
-	assert_true(compass.folds(), "one disc under the time pebble")
 	var disc := (CameraCompass.FOLD_RADIUS + 4.0) * 2.0
 	assert_eq(compass.size, Vector2(disc, disc), "the disc alone")
-	assert_eq(compass.button_at(compass.size * 0.5 + Vector2(-46, 60)), 0, "no buttons folded")
+	assert_eq(compass.button_at(compass.size * 0.5 + Vector2(-46, 60)), 0, "no buttons closed")
+	var disc_tip := compass._get_tooltip(compass._dial_center())
+	assert_false(disc_tip.contains("toward the N"), "stale N reference removed")
+	assert_string_contains(disc_tip, "red point")
 	for yaw in [0.0, 90.0, 225.0]:
 		compass.set_yaw(yaw)
 		assert_almost_eq(compass.needle_angle(), CameraRig.north_angle(yaw), 0.0001, "turns")
@@ -196,6 +201,17 @@ func test_the_play_compass_is_one_disc_that_turns_with_the_view() -> void:
 	turn_y += CameraCompass.FOLD_PAD + CameraCompass.BUTTON_RADIUS
 	var left_button := Vector2(compass.size.x * 0.5 - CameraCompass.TILT_REACH, turn_y)
 	assert_eq(compass.button_at(left_button), -1, "the turn left button in the card")
+	var flatter_pt := Vector2(
+		compass.size.x * 0.5 - CameraCompass.TILT_REACH, compass._tilt_row_y()
+	)
+	var steeper_pt := Vector2(
+		compass.size.x * 0.5 + CameraCompass.TILT_REACH, compass._tilt_row_y()
+	)
+	assert_string_contains(compass._get_tooltip(flatter_pt), "(V)", "play mentions street view")
+	assert_string_contains(compass._get_tooltip(steeper_pt), "(V)", "play mentions street view")
+	compass.street_allowed = false
+	assert_false(compass._get_tooltip(flatter_pt).contains("(V)"), "authoring omits street view")
+	assert_false(compass._get_tooltip(steeper_pt).contains("(V)"), "authoring omits street view")
 	compass.toggle_card()
 	assert_false(compass.is_card_open(), "and closes again")
 

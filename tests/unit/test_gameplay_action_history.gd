@@ -45,6 +45,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	FoliageDensityController.fraction = 1.0
 	_history.queue_free()
 	GameState.remove_token_state(TEST_TOKEN_ID)
 
@@ -204,7 +205,9 @@ func test_undo_rename_uses_the_rename_callable() -> void:
 	fake.token_name = "New"
 	_history.set_token_lookup(func(_id: String) -> Variant: return fake)
 	var renames: Array[String] = []
-	_history.set_rename_callable(func(_t: Variant, new_name: String) -> void: renames.append(new_name))
+	_history.set_rename_callable(
+		func(_t: Variant, new_name: String) -> void: renames.append(new_name)
+	)
 	_history.record_property_change(TEST_TOKEN_ID, "token_name", "Old", "New")
 
 	_history.undo()
@@ -241,3 +244,157 @@ func test_undo_spawn_without_a_remove_callable_is_a_no_op() -> void:
 	_history.record_token_spawn(TEST_TOKEN_ID, "Goblin Copy")
 	assert_eq(_history.undo(), "duplicated “Goblin Copy”")
 	assert_false(_history.can_undo())
+
+
+# -- Redo stack (A12) ------------------------------------------------------------------------
+
+
+func test_empty_redo_stack_cannot_redo() -> void:
+	assert_false(_history.can_redo())
+	assert_eq(_history.get_redo_count(), 0)
+	assert_eq(_history.redo(), "")
+
+
+func test_redo_property_change_restores_new_value_on_game_state_and_live_token() -> void:
+	var fake := FakeToken.new()
+	fake.current_health = 80
+	_history.set_token_lookup(func(nid: String): return fake if nid == TEST_TOKEN_ID else null)
+	_history.record_property_change(TEST_TOKEN_ID, "current_health", 100, 80)
+
+	assert_eq(_history.undo(), "dealt 20 damage")
+	assert_eq(fake.current_health, 100)
+	assert_true(_history.can_redo())
+	assert_eq(_history.get_redo_count(), 1)
+
+	var desc := _history.redo()
+	assert_eq(desc, "dealt 20 damage")
+	assert_eq(fake.current_health, 80)
+	assert_eq(fake.take_damage_calls, [-20])
+	assert_eq(GameState.get_token_state(TEST_TOKEN_ID).current_health, 80)
+	assert_false(_history.can_redo())
+	assert_true(_history.can_undo())
+
+
+func test_redo_compound_property_change_replays_in_forward_order() -> void:
+	var fake := FakeToken.new()
+	fake.max_health = 60
+	fake.current_health = 60
+	_history.set_token_lookup(func(nid: String): return fake if nid == TEST_TOKEN_ID else null)
+	var changes: Array[Dictionary] = [
+		{
+			"network_id": TEST_TOKEN_ID,
+			"property": "max_health",
+			"old_value": 100,
+			"new_value": 60,
+			"description": "max HP 100 -> 60",
+		},
+		{
+			"network_id": TEST_TOKEN_ID,
+			"property": "current_health",
+			"old_value": 100,
+			"new_value": 60,
+			"description": "dealt 40 damage",
+		},
+	]
+	_history.record_compound_property_change(changes)
+	_history.undo()
+	assert_eq(fake.max_health, 100)
+	assert_eq(fake.current_health, 100)
+
+	_history.redo()
+	assert_eq(fake.max_health, 60)
+	assert_eq(fake.current_health, 60)
+
+
+func test_new_action_clears_redo_stack_and_clear_empties_both() -> void:
+	_history.record_property_change(TEST_TOKEN_ID, "is_visible_to_players", true, false)
+	_history.undo()
+	assert_true(_history.can_redo())
+	_history.record_property_change(TEST_TOKEN_ID, "current_health", 100, 90)
+	assert_false(_history.can_redo(), "recording a new action clears redo stack")
+	_history.undo()
+	assert_true(_history.can_redo())
+	_history.clear()
+	assert_false(_history.can_undo())
+	assert_false(_history.can_redo())
+
+
+func test_redo_token_removal_removes_restored_token_again() -> void:
+	var fake := FakeToken.new()
+	_history.set_token_lookup(func(nid: String): return fake if nid == TEST_TOKEN_ID else null)
+	var removed: Array = []
+	_history.set_remove_callable(
+		func(t: Variant) -> bool:
+			removed.append(t)
+			return true
+	)
+	var restored: Array = []
+	_history.removal_undo_requested.connect(func(a: Dictionary) -> void: restored.append(a))
+	(
+		_history
+		. _push(
+			{
+				"type": GameplayActionHistory.ActionType.TOKEN_REMOVAL,
+				"network_id": TEST_TOKEN_ID,
+				"description": "removed “Goblin”",
+			}
+		)
+	)
+	assert_eq(_history.undo(), "removed “Goblin”")
+	assert_eq(restored.size(), 1)
+	assert_eq(_history.redo(), "removed “Goblin”")
+	assert_eq(removed, [fake], "redo removes the restored token again")
+
+
+func test_redo_token_spawn_emits_spawn_redo_requested() -> void:
+	var fake := FakeToken.new()
+	fake.token_name = "Goblin Copy"
+	_history.set_token_lookup(func(_id: String) -> Variant: return fake)
+	_history.set_remove_callable(func(_t: Variant) -> bool: return true)
+	var redone: Array = []
+	_history.spawn_redo_requested.connect(func(a: Dictionary) -> void: redone.append(a))
+	_history.record_token_spawn(TEST_TOKEN_ID, fake.token_name)
+
+	_history.undo()
+	assert_true(_history.can_redo())
+	assert_eq(_history.redo(), "duplicated “Goblin Copy”")
+	assert_eq(redone.size(), 1)
+	assert_eq(redone[0].network_id, TEST_TOKEN_ID)
+
+
+func test_game_map_input_routes_ui_undo_and_ui_redo_in_play_only() -> void:
+	var map_scene: PackedScene = load("res://scenes/states/playing/game_map.tscn")
+	var game_map := map_scene.instantiate() as GameMap
+	var stand_in := Node.new()
+	get_tree().root.add_child(stand_in)
+	var old_scene := get_tree().current_scene
+	get_tree().current_scene = stand_in
+	add_child(game_map)
+	get_tree().current_scene = old_scene
+	stand_in.free()
+
+	var fake := FakeToken.new()
+	fake.current_health = 70
+	var history := game_map.get_action_history()
+	history.set_token_lookup(func(nid: String): return fake if nid == TEST_TOKEN_ID else null)
+	history.record_property_change(TEST_TOKEN_ID, "current_health", 100, 70)
+
+	var undo_ev := InputEventAction.new()
+	undo_ev.action = &"ui_undo"
+	undo_ev.pressed = true
+	game_map._input(undo_ev)
+	assert_eq(fake.current_health, 100, "ui_undo replays undo in play")
+	assert_true(history.can_redo())
+
+	var redo_ev := InputEventAction.new()
+	redo_ev.action = &"ui_redo"
+	redo_ev.pressed = true
+	game_map._input(redo_ev)
+	assert_eq(fake.current_health, 70, "ui_redo replays redo in play")
+	assert_true(history.can_undo())
+
+	# In authoring_mode, GameMap leaves ui_undo / ui_redo to AuthoringController.
+	game_map.authoring_mode = true
+	game_map._input(undo_ev)
+	assert_eq(fake.current_health, 70, "authoring_mode skips GameplayActionHistory undo")
+	game_map.free()

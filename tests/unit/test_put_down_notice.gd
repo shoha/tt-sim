@@ -15,9 +15,12 @@ func test_the_notice_names_the_tool_and_offers_to_pick_it_up() -> void:
 	assert_false(panel.is_put_down_shown(), "not before a right click")
 	panel.show_put_down(WallTool.ID)
 	assert_true(panel.is_put_down_shown())
-	var button := panel.find_child("PutDownPickUp", true, false) as Button
+	var notice := panel.find_child("PutDownNotice", true, false) as PanelContainer
+	assert_eq(notice.theme_type_variation, &"Inset", "inset well, not nested cream Card")
+	var button := panel.find_child("PutDownPickUp", true, false) as Pebble
 	var text := panel.find_child("PutDownText", true, false) as Label
-	assert_string_contains(button.text, "Wall")
+	assert_not_null(button, "Pick up control is a Pebble")
+	assert_string_contains(button.words, "Wall")
 	assert_string_contains(text.text, "Wall")
 	watch_signals(panel)
 	button.pressed.emit()

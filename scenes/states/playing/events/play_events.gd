@@ -48,7 +48,8 @@ signal stroke_started
 ## The F1 help row for the pane (HelpOverlay's Tools section).
 const HELP_KEYS := "Events (GM)"
 const HELP_TEXT := (
-	"Visuals drawer: change the map for everyone with the map-building brushes; " + "Ctrl+Z undoes"
+	"Events button: change the map for everyone with the map-building brushes;"
+	+ " Ctrl+Z undoes, Ctrl+Y redoes"
 )
 ## A brush stroke whose history entry holds at least this much (its compressed diff, which
 ## grows with the ground it changed) offers Undo in a toast; a crossing, wall, building or
@@ -408,18 +409,18 @@ func undo() -> String:
 		return ""
 	var label := _edits.history.undo()
 	if label != "":
-		UIManager.show_info("%s undone" % label)
+		UIManager.show_info("Undone: %s" % label)
 	return label
 
 
-## Redoes the GM's newest undone live edit, with a toast naming it ("Raise redone"). Returns
+## Redoes the GM's newest undone live edit, with a toast naming it ("Redone: Raise"). Returns
 ## its label, or "".
 func redo() -> String:
 	if not _finish_for_history(redo):
 		return ""
 	var label := _edits.history.redo()
 	if label != "":
-		UIManager.show_info("%s redone" % label)
+		UIManager.show_info("Redone: %s" % label)
 	return label
 
 

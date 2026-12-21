@@ -44,6 +44,8 @@ const ACTION_UNDO := &"undo"
 const ACTION_REDO := &"redo"
 const ACTION_SAVE := &"save_map"
 const ACTION_LEAVE := &"leave_authoring"
+const ACTION_MEASURE := &"measure"
+const ACTION_SETTINGS := &"settings"
 
 ## The actions top right (AuthoringActions), apart from the tools, one pebble each with its word;
 ## each one's tooltip says its key.
@@ -59,7 +61,21 @@ const ACTION_ITEMS: Array[Dictionary] = [
 		"tooltip": "Leave map building (Esc)"
 	},
 ]
-
+## Quiet bottom-right utility pebbles while building: Measure (synced with M) and live Settings.
+const UTILITY_ITEMS: Array[Dictionary] = [
+	{
+		"id": ACTION_MEASURE,
+		"icon": "ruler-measure",
+		"word": "Measure",
+		"tooltip": "Measure distances (M). Tab changes the shape, right click ends it",
+	},
+	{
+		"id": ACTION_SETTINGS,
+		"icon": "settings",
+		"word": "Settings",
+		"tooltip": "Open Settings",
+	},
+]
 
 ## Place tiles' icons by words in the species key (the first match wins), so an oak, a birch and a
 ## pine are three pictures; a kind's icon (AuthoringPanel.PLACE_ICONS) is the fallback.

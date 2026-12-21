@@ -38,6 +38,14 @@ const SAVE := 1
 const AUTOSAVE_INTERVAL := 30.0
 ## A manual save still writing after this long says so.
 const SAVING_TOAST_MS := 400
+## Player-facing save errors (UI_TASTE W3: what failed, why, how to recover; no codes).
+const SAVE_FOLDER_ERROR := (
+	"Could not save the map: its folder could not be created."
+	+ " Check disk space and permissions, then try again."
+)
+const SAVE_WRITE_ERROR := (
+	"Could not save the map: its file was not written." + " Check disk space and try again."
+)
 
 ## The autosave tick (stopped by render jobs that must not autosave).
 var timer: Timer = null
@@ -153,7 +161,7 @@ func _save_round() -> bool:
 	_host.sync_document()
 	var begun := begin_level(level)
 	if begun["folder"] == "":
-		UIManager.show_error("The map could not be saved.")
+		UIManager.show_error(SAVE_FOLDER_ERROR)
 		return false
 	var job := MapDocumentWriter.Job.new()
 	job.snapshot = MapDocumentSnapshot.capture(_host.document)
@@ -173,7 +181,7 @@ func _save_round() -> bool:
 		push_warning("AuthoringSaving: " + job.message)
 	var ok := finish_level(level, begun["folder"], begun["is_new"], job.error == OK, thumbnail)
 	if not ok:
-		UIManager.show_error("The map could not be saved.")
+		UIManager.show_error(SAVE_WRITE_ERROR)
 		return false
 	var session: AuthoringSession = job.tag["session"]
 	session.mark_saved(job.tag["revision"])
@@ -216,7 +224,9 @@ func _autosave_error(message: String) -> void:
 	if not _autosave_failed:
 		_autosave_failed = true
 		UIManager.show_toast(
-			"The autosave could not be written; save to keep your work.", UIManager.TOAST_WARNING, 6.0
+			"The autosave could not be written; save to keep your work.",
+			UIManager.TOAST_WARNING,
+			6.0
 		)
 
 

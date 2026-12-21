@@ -308,11 +308,6 @@ func compass_shelf() -> Rect2:
 	return time_pebble.get_global_rect()
 
 
-## In play the compass is one disc that opens its turn and tilt card (CameraCompass, folded).
-func compass_folds() -> bool:
-	return true
-
-
 func _pebble(node_name: String, words: String, icon: String, pressed_signal: Signal) -> Pebble:
 	var pebble := Pebble.make(words, icon)
 	pebble.name = node_name

@@ -111,6 +111,7 @@ var _generation: int = 0
 var _is_open: bool = false
 var _leave_prompt: Node = null
 var _recovery_prompt: Node = null
+var _settings_menu: Node = null
 ## True once the open map's crossing textures were warmed (warm_crossings).
 var _crossings_warmed: bool = false
 
@@ -118,6 +119,10 @@ var _crossings_warmed: bool = false
 func _ready() -> void:
 	set_process(false)
 	add_to_group(GROUP)
+
+
+func _exit_tree() -> void:
+	_clear_input_hints()
 
 
 ## Wires the controller to a fresh GameMap (already in the tree) and builds the tool drawer.
@@ -128,14 +133,17 @@ func setup(game_map: GameMap) -> void:
 	game_map.setup_authoring()
 	game_map.setup_measure_tool()
 	game_map.setup_grid_overlay()
-	# F3 shows the same numbers and switches play does, so a map is judged for cost as it is
-	# made (its log rows are tagged "unknown": there is no LevelPlayController).
+	game_map.setup_drag_ruler()
+	# F3 shows the same numbers and switches play does, so a map is judged for cost as it is made.
 	game_map.setup_performance_overlay()
 	game_map.setup_debug_render_toggles()
 	brush = game_map.setup_brush_tool()
 	tokens = AuthoringTokens.new(game_map, history)
 	tokens.edited.connect(mark_edited)
 	_build_ui()
+	var measure_tool := game_map.get_measure_tool()
+	if measure_tool != null:
+		measure_tool.toggled.connect(_on_measure_toggled)
 	brush.toggled.connect(_on_brush_toggled)
 	brush.put_down.connect(
 		func(put_away: ToolDescriptor) -> void:
@@ -156,6 +164,14 @@ func setup(game_map: GameMap) -> void:
 	history.changed.connect(_on_history_changed)
 	# The first edit of any kind answers what the first-strokes card was for.
 	history.recorded.connect(func(_entry: Dictionary) -> void: welcome.dismiss())
+	if not InputProfile.profile_changed.is_connected(_on_input_profile_changed):
+		InputProfile.profile_changed.connect(_on_input_profile_changed)
+	_set_base_hints()
+
+
+## The environment manager for the open map (SettingsApply applies live Look and toggle edits).
+func get_environment_manager() -> LevelEnvironmentManager:
+	return _environment
 
 
 func _build_ui() -> void:
@@ -164,7 +180,7 @@ func _build_ui() -> void:
 	_ui_layer.layer = Constants.LAYER_AUTHORING
 	add_child(_ui_layer)
 	panel = AuthoringPanel.new()
-	# Building a map stops play, so the tools wear the parchment leaf (UI_TASTE.md C8).
+	# Map building wears the glass leaf's parchment surface (AuthoringChrome.surface_theme).
 	panel.theme = AuthoringChrome.surface_theme()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui_layer.add_child(panel)
@@ -175,6 +191,8 @@ func _build_ui() -> void:
 	panel.leave_pressed.connect(request_leave)
 	panel.undo_pressed.connect(undo)
 	panel.redo_pressed.connect(redo)
+	panel.measure_pressed.connect(_on_measure_pressed)
+	panel.settings_pressed.connect(_on_settings_pressed)
 	panel.name_changed.connect(_on_name_changed)
 	panel.biome_selected.connect(_on_biome_selected)
 	panel.tool_selected.connect(_on_tool_selected)
@@ -419,6 +437,7 @@ func _open_async(
 		panel.begin_session()
 	_offer_place()
 	_is_open = true
+	_set_base_hints()
 	if enclosed:
 		# The first drag over the rock draws a room: Rooms is in hand and its pane opens.
 		pick_tool(RoomsTool.ID)
@@ -572,6 +591,7 @@ static func opening_shift(camera: Camera3D, share: float) -> Vector3:
 func _install(root: Node3D, loaded: MapDocument) -> void:
 	map_root = root
 	MapSourceLoader.install(root, _game_map, _environment, level)
+	_game_map.active_map_name = level.level_name
 	document = loaded
 	if document == null:
 		# A Blender map with nothing authored over it yet: dress it with an empty document
@@ -673,6 +693,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if designer != null:
 		return  # The designer has its own undo and no tool shortcuts.
+	if AnimatedCanvasLayerPanel.any_open():
+		return  # A full-screen modal sheet (Settings, Help, confirm) owns keyboard input.
 	if event.is_action_pressed("ui_undo"):
 		undo()
 		get_viewport().set_input_as_handled()
@@ -722,7 +744,7 @@ func _step_history(is_redo: bool) -> void:
 	if done != "":
 		StrokeSound.play_history(is_redo)
 		UIManager.show_toast(
-			("Redid %s" if is_redo else "Undid %s") % done, UIManager.TOAST_INFO, 1.6
+			("Redone: %s" if is_redo else "Undone: %s") % done, UIManager.TOAST_INFO, 1.6
 		)
 		mark_edited()
 		_bounds_stale = true
@@ -757,8 +779,43 @@ func _on_dirty_changed(dirty: bool) -> void:
 
 
 func _on_name_changed(_new_name: String) -> void:
+	if is_instance_valid(_game_map) and panel != null:
+		_game_map.active_map_name = panel.get_map_name()
 	if _is_open and panel.get_map_name() != level.level_name:
 		mark_edited()
+
+
+func _on_measure_pressed() -> void:
+	var measure_tool := _game_map.get_measure_tool() if is_instance_valid(_game_map) else null
+	if measure_tool != null:
+		measure_tool.toggle()
+
+
+func _on_measure_toggled(active: bool) -> void:
+	if panel != null:
+		panel.set_measure_active(active)
+
+
+func _on_settings_pressed() -> void:
+	if is_instance_valid(_settings_menu):
+		return
+	_settings_menu = UIManager.open_settings()
+
+
+func _on_input_profile_changed(_new_profile: InputProfile.Profile) -> void:
+	_set_base_hints()
+
+
+func _set_base_hints() -> void:
+	var brush_owns := brush != null and brush.is_active()
+	UIManager.set_hints(CameraRig.play_hints(false, brush_owns))
+
+
+func _clear_input_hints() -> void:
+	if InputProfile.profile_changed.is_connected(_on_input_profile_changed):
+		InputProfile.profile_changed.disconnect(_on_input_profile_changed)
+	UIManager.clear_tool_hints()
+	UIManager.clear_hints()
 
 
 ## A picked biome becomes the Biome brush's paint and switches to that brush.
@@ -972,11 +1029,16 @@ func _on_brush_toggled(active: bool) -> void:
 
 
 ## Lays the active tool's own keys on the hint bar (ToolDescriptor.key_hints), or clears the
-## layer while no brush is down. A tool calls it again when its rows change (a gesture done once
-## fades its key).
+## layer while no brush is down (leaving MeasureTool's own keys intact if Measure is active).
 func refresh_tool_hints() -> void:
 	var active := brush != null and brush.is_active() and brush.tool != null
-	UIManager.set_tool_hints(brush.tool.key_hints(brush) if active else [])
+	if active:
+		UIManager.set_tool_hints(brush.tool.key_hints(brush))
+		return
+	var measure := _game_map.get_measure_tool() if is_instance_valid(_game_map) else null
+	if measure != null and measure.is_active():
+		return
+	UIManager.clear_tool_hints()
 
 
 ## Copies what the scene holds back into the document and the level: the scatter and props
@@ -1109,6 +1171,12 @@ func teardown() -> void:
 	if brush:
 		brush.deactivate()
 		brush.editor = null
+	var measure_tool := _game_map.get_measure_tool() if is_instance_valid(_game_map) else null
+	if measure_tool != null:
+		if measure_tool.is_active():
+			measure_tool.deactivate()
+		if measure_tool.toggled.is_connected(_on_measure_toggled):
+			measure_tool.toggled.disconnect(_on_measure_toggled)
 	if editor:
 		editor.terra.release_water()
 		editor.rock_keeper.release()
@@ -1120,10 +1188,14 @@ func teardown() -> void:
 		panel.end_session()
 	if welcome:
 		welcome.visible = false  # Leaving is not putting it away: the next map shows it again.
-	for prompt in [_leave_prompt, _recovery_prompt]:
+	if is_instance_valid(_settings_menu) and _settings_menu.has_method(&"_cleanup_overlay"):
+		_settings_menu.call(&"_cleanup_overlay")
+	for prompt in [_leave_prompt, _recovery_prompt, _settings_menu]:
 		if is_instance_valid(prompt) and prompt.is_inside_tree():
 			prompt.queue_free()
 	_leave_prompt = null
 	_recovery_prompt = null
+	_settings_menu = null
+	_clear_input_hints()
 	_view_fit.clear()
 	_environment.clear()
