@@ -9,6 +9,7 @@ func _make_level() -> LevelData:
 	var level := LevelData.new()
 	level.light_intensity_scale = 0.5
 	level.environment_preset = "outdoor_day"
+	level.look = {"sheet": "", "mood": "autumn"}
 	level.environment_overrides = {"ambient_light_energy": 2.0, "fog_light_color": Color.RED}
 	level.water_style = "realistic"
 	# water_style is now derived from water (see LevelVisualState.apply_to_level_data),
@@ -34,6 +35,7 @@ func test_from_level_data_then_apply_round_trips() -> void:
 
 	assert_eq(target.to_dict()["light_intensity_scale"], 0.5)
 	assert_eq(target.environment_preset, "outdoor_day")
+	assert_eq(target.look, {"sheet": "", "mood": "autumn"})
 	assert_eq(target.environment_overrides["fog_light_color"], Color.RED)
 	assert_eq(target.water_style, "realistic")
 	assert_almost_eq(target.lofi.pixelation, 0.05, 0.000001)
@@ -50,10 +52,12 @@ func test_snapshot_is_independent_of_the_level() -> void:
 	var state := LevelVisualState.from_level_data(level)
 
 	level.lofi.pixelation = 9.0
+	level.look["mood"] = "winter"
 	level.environment_overrides["ambient_light_energy"] = 9.0
 	level.visual_settings.sun.azimuth_degrees = 9.0
 
 	assert_almost_eq(state.lofi.pixelation, 0.05, 0.000001)
+	assert_eq(state.look["mood"], "autumn")
 	assert_eq(state.environment_overrides["ambient_light_energy"], 2.0)
 	assert_almost_eq(state.sun.azimuth_degrees, 123.0, 0.000001)
 
@@ -95,6 +99,7 @@ func test_to_broadcast_dict_has_the_network_keys() -> void:
 	var expected: Array[String] = [
 		"light_intensity",
 		"environment_preset",
+		"look",
 		"environment_overrides",
 		"lofi_overrides",
 		"weather_overrides",
@@ -107,6 +112,7 @@ func test_to_broadcast_dict_has_the_network_keys() -> void:
 		assert_true(data.has(key), key)
 	assert_eq(data.keys().size(), expected.size())
 	assert_eq(data["light_intensity"], 0.5)
+	assert_eq(data["look"], {"sheet": "", "mood": "autumn"})
 	assert_almost_eq(float(data["sun_settings"]["azimuth_degrees"]), 123.0, 0.000001)
 	assert_almost_eq(float(data["weather_overrides"]["rain_intensity"]), 0.7, 0.000001)
 	assert_eq(data["environment_overrides"]["fog_light_color"], Color.RED)
@@ -152,6 +158,7 @@ func test_broadcast_round_trip_through_patch() -> void:
 
 	assert_eq(other.to_broadcast_dict()["light_intensity"], 0.5)
 	assert_eq(other.environment_preset, "outdoor_day")
+	assert_eq(other.look, {"sheet": "", "mood": "autumn"})
 	assert_almost_eq(other.foliage.tree_sway_speed, 1.5, 0.000001)
 	assert_almost_eq(other.sun.azimuth_degrees, 123.0, 0.000001)
 

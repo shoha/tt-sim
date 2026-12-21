@@ -20,7 +20,6 @@ sidecar beside it.
 | `camera_trace.gd` | Drives the camera rig through a fixed scripted sequence and writes (or compares) a number-by-number trace of two trees | `--script --fixed-fps 60`, `-- <out.txt>` or `-- --compare A B` | one-off (named as a check in `docs/CONVENTIONS.md`) |
 | `compile_library_cli.gd` | Reads a content library folder, validates it and prints its compiled palette as JSON | `--script`, options after `--` | procedure: `AGENTS.md` (library compile for plantgen), `docs/systems/library.md` |
 | `contact_sheet.gd` | Tiles PNG captures into one contact sheet | `--script`, `-- <out.png> <cols> <tile_width> <in>...` | procedure: render-job sheet steps (`tools/render_jobs/JOBS.md`) |
-| `curate_skies.gd` | Curates the shipped HDRI skies from `skies_manifest.json` into `assets/skies/` and a curation report | `--headless --editor --script ... --quit-after 3` | procedure: `AGENTS.md` (sky curation) |
 | `determinism_report.gd` | Cross-platform determinism digests for the structure pipeline; starts `determinism_report_run.gd` | `--script` | gate: `.github/workflows/determinism.yml`; `docs/systems/structures.md` |
 | `determinism_report_run.gd` | The implementation of `determinism_report.gd`, loaded once the autoloads exist | loaded by `determinism_report.gd` | gate (part of the above) |
 | `driver_slice_qa.gd` | Garment QA for the character kit: pokes, gaps and stretch of every outfit on every family, in poses | `--script` | procedure: `AGENTS.md`, `docs/systems/characters.md` |
@@ -49,7 +48,6 @@ sidecar beside it.
 | `render_splash.gd` | Renders the boot splash image from the d20 model | windowed `--script` | procedure: `docs/PERFORMANCE.md` (splash) |
 | `render_structure_thumbnails.gd` | Renders the tiles of a library's structures with the real game | windowed render job (extends `render_jobs/run.gd`) | procedure: `docs/systems/library.md` |
 | `sfx_measure.py`, `sfx_recording.py`, `sfx_render.py`, `sfx_spec.py`, `sfx_synth.py` | The modules of `generate_sfx.py`: measurement, recording, rendering, the specs and the synthesis engine | imported by `generate_sfx.py` | procedure: `docs/SOUND_EFFECTS.md` |
-| `skies_manifest.json` | The input list of `curate_skies.gd` | read by `curate_skies.gd` | procedure (part of sky curation) |
 
 ## Folders
 

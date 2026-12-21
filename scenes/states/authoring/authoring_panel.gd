@@ -57,6 +57,7 @@ signal save_pressed
 signal leave_pressed
 signal undo_pressed
 signal redo_pressed
+signal atmosphere_pressed
 signal measure_pressed
 signal settings_pressed
 signal name_changed(new_name: String)
@@ -176,8 +177,10 @@ var _stack: PaneStack
 ## map's name top left (AuthoringNamePebble).
 var _actions: AuthoringActions
 var _utilities: HBoxContainer
+var _atmosphere_pebble: Pebble
 var _measure_pebble: Pebble
 var _settings_pebble: Pebble
+var _atmosphere_card: AuthoringAtmosphereCard
 var _name_pebble: AuthoringNamePebble
 ## The rail's navigation: the hubs' top tabs, the title row and the Water shape (AuthoringHubs).
 var _hubs: AuthoringHubs = AuthoringHubs.new(self)
@@ -229,6 +232,7 @@ func _on_ready() -> void:
 	_actions.action_pressed.connect(_on_action_pressed)
 	add_child(_actions)
 	_build_utilities()
+	_build_atmosphere_card()
 	_stack = PaneStack.new()
 	_stack.name = "PaneStack"
 	_stack.slide_from_right = false
@@ -312,8 +316,8 @@ func _build_name_field() -> void:
 	add_child(_name_pebble)
 
 
-## Quiet Measure and Settings pebbles anchored bottom right, flush with AuthoringChrome.EDGE and
-## registered in InputHints.FLOORS so the hint bar always rests clear above them.
+## Quiet Atmosphere, Measure and Settings pebbles anchored bottom right, flush with
+## AuthoringChrome.EDGE and registered in InputHints.FLOORS so the hint bar rests clear above them.
 func _build_utilities() -> void:
 	_utilities = HBoxContainer.new()
 	_utilities.name = "AuthoringUtilities"
@@ -324,18 +328,31 @@ func _build_utilities() -> void:
 	for item in AuthoringChrome.UTILITY_ITEMS:
 		var id := StringName(item["id"])
 		var pebble := Pebble.make(String(item["word"]), String(item["icon"]))
-		pebble.name = "MeasurePebble" if id == AuthoringChrome.ACTION_MEASURE else "SettingsPebble"
 		pebble.hint = String(item["tooltip"])
 		pebble.on_desk = true
-		if id == AuthoringChrome.ACTION_MEASURE:
+		if id == AuthoringChrome.ACTION_ATMOSPHERE:
+			pebble.name = "AtmospherePebble"
+			_atmosphere_pebble = pebble
+			pebble.pressed.connect(func() -> void: atmosphere_pressed.emit())
+		elif id == AuthoringChrome.ACTION_MEASURE:
+			pebble.name = "MeasurePebble"
 			_measure_pebble = pebble
 			pebble.pressed.connect(func() -> void: measure_pressed.emit())
 		else:
+			pebble.name = "SettingsPebble"
 			_settings_pebble = pebble
 			pebble.pressed.connect(func() -> void: settings_pressed.emit())
 		_utilities.add_child(pebble)
 	_utilities.minimum_size_changed.connect(_place_utilities)
 	add_child(_utilities)
+
+
+func _build_atmosphere_card() -> void:
+	_atmosphere_card = AuthoringAtmosphereCard.new()
+	_atmosphere_card.set_place_callback(_place_atmosphere_card)
+	_atmosphere_card.opened.connect(func() -> void: set_atmosphere_active(true))
+	_atmosphere_card.closed.connect(func() -> void: set_atmosphere_active(false))
+	add_child(_atmosphere_card)
 
 
 ## The rail's capsule rounded to AuthoringChrome.RAIL_RADIUS (the theme's DrawerRailFloat with its
@@ -461,6 +478,11 @@ func apply_offer(offer: MapOffer) -> void:
 		elif tool.on_rail and is_tool_available(tool.id):
 			# The tip words the tool as the map offers it (Build on an enclosed map: walls and rooms).
 			set_rail_item_tooltip(tool.id, tool.rail_tip(offer))
+	if _atmosphere_pebble != null:
+		_atmosphere_pebble.visible = not offer.enclosed
+	if offer.enclosed and _atmosphere_card != null and _atmosphere_card.visible:
+		_atmosphere_card.close()
+	_place_utilities()
 
 
 ## Shows the Water tool's exact width (meters, the full channel) and flow, without signals.
@@ -837,6 +859,55 @@ func _place_utilities() -> void:
 		size.x - AuthoringChrome.EDGE - least.x, size.y - AuthoringChrome.EDGE - least.y
 	)
 	_utilities.visible = is_revealed
+	_place_atmosphere_card(_atmosphere_card)
+
+
+func _place_atmosphere_card(card: AuthoringAtmosphereCard) -> void:
+	if card == null or not card.visible or size.x <= 0.0 or size.y <= 0.0:
+		return
+	var actions_rect := (
+		_actions.get_global_rect() if _actions != null and _actions.visible else Rect2()
+	)
+	var utilities_rect := (
+		_utilities.get_global_rect() if _utilities != null and _utilities.visible else Rect2()
+	)
+	var compass_rect := Rect2()
+	var welcome_rect := Rect2()
+	if is_inside_tree():
+		var compass := get_tree().get_first_node_in_group(CameraCompass.GROUP) as CameraCompass
+		if compass != null and compass.is_visible_in_tree():
+			compass_rect = Rect2(compass.target, compass.size)
+		for node in get_tree().get_nodes_in_group(CameraCompass.BELOW_GROUP):
+			if node is AuthoringWelcome and (node as Control).is_visible_in_tree():
+				welcome_rect = (node as Control).get_global_rect()
+				break
+	var left_edge := 0.0
+	if is_open and _panel != null:
+		left_edge = _panel.get_global_rect().end.x
+	elif is_revealed and _rail_panel != null:
+		left_edge = _rail_panel.get_global_rect().end.x
+	card.place_for(size, actions_rect, utilities_rect, compass_rect, welcome_rect, left_edge)
+
+
+## Re-places the open Atmosphere card (e.g. after Welcome dismisses or tool drawer opens/closes).
+func refresh_atmosphere_layout() -> void:
+	_place_atmosphere_card(_atmosphere_card)
+
+
+## The Atmosphere pebble bottom right.
+func atmosphere_pebble() -> Pebble:
+	return _atmosphere_pebble
+
+
+## The Atmosphere popover card.
+func atmosphere_card() -> AuthoringAtmosphereCard:
+	return _atmosphere_card
+
+
+## Marks the Atmosphere pebble picked while its card is open, quiet otherwise.
+func set_atmosphere_active(active: bool) -> void:
+	if _atmosphere_pebble != null:
+		_atmosphere_pebble.kind = Pebble.Kind.PICKED if active else Pebble.Kind.QUIET
 
 
 ## The actions top right (AuthoringActions).
@@ -1010,6 +1081,8 @@ func begin_session() -> void:
 
 ## Releases Escape (the session is over).
 func end_session() -> void:
+	if _atmosphere_card != null and _atmosphere_card.visible:
+		_atmosphere_card.close()
 	UIManager.unregister_overlay(self)
 
 
@@ -1017,7 +1090,12 @@ func end_session() -> void:
 ## re-registers it, or the next Escape would find nothing to close.
 func request_close() -> void:
 	UIManager.register_overlay(self)
-	if _is_animating or _leave_pending:
+	if _leave_pending:
+		return
+	if _atmosphere_card != null and _atmosphere_card.visible:
+		_atmosphere_card.close()
+		return
+	if _is_animating:
 		return
 	if is_open:
 		close()

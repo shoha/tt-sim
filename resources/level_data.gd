@@ -430,8 +430,9 @@ static func from_dict(data: Dictionary) -> LevelData:
 	level.environment_preset = EnvironmentPresets.sanitize_preset_name(
 		data.get("environment_preset", "")
 	)
-	# Untrusted like the rest: only plain sheet/mood strings survive (legacy "style" stripped).
-	level.look = RenderStyle.sanitize_look(data.get("look", {}))
+	# Untrusted like the rest: only plain sheet/mood strings survive (legacy "style" stripped,
+	# and legacy season-bearing presets like arctic/desert migrate silently into look["mood"]).
+	level.look = RenderStyle.migrate_legacy_look(data.get("look", {}), level.environment_preset)
 	level.environment_overrides = EnvironmentPresets.overrides_from_json(
 		data.get("environment_overrides", {})
 	)

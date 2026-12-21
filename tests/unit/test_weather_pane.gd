@@ -170,8 +170,6 @@ func test_the_strongest_wind_reads_gale_and_the_kinds_have_a_caption() -> void:
 	var caption := pane.get_child(pane._tiles.get_index() - 1) as Label
 	assert_not_null(caption, "a caption over the kinds")
 	assert_eq(caption.text, WeatherPane.KINDS_CAPTION)
-	for spec in SkyPane.SKY_TILES:
-		assert_ne(String(spec[1]), "Gale", "no sky picture shares the word")
 
 
 func test_a_direction_no_tile_stands_for_picks_nothing() -> void:

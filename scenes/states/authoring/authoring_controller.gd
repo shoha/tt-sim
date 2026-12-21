@@ -191,8 +191,17 @@ func _build_ui() -> void:
 	panel.leave_pressed.connect(request_leave)
 	panel.undo_pressed.connect(undo)
 	panel.redo_pressed.connect(redo)
+	panel.atmosphere_pressed.connect(_on_atmosphere_pressed)
 	panel.measure_pressed.connect(_on_measure_pressed)
 	panel.settings_pressed.connect(_on_settings_pressed)
+	welcome.dismissed.connect(panel.refresh_atmosphere_layout)
+	welcome.visibility_changed.connect(panel.refresh_atmosphere_layout)
+	var atmosphere := panel.atmosphere_card()
+	if atmosphere != null:
+		atmosphere.look_changed.connect(_on_atmosphere_look_changed)
+		atmosphere.environment_changed.connect(_on_atmosphere_environment_changed)
+		atmosphere.sun_changed.connect(_on_atmosphere_sun_changed)
+		atmosphere.weather_changed.connect(_on_atmosphere_weather_changed)
 	panel.name_changed.connect(_on_name_changed)
 	panel.biome_selected.connect(_on_biome_selected)
 	panel.tool_selected.connect(_on_tool_selected)
@@ -243,6 +252,10 @@ func _open_request(request: Dictionary) -> void:
 		requested = new_level()
 	if NewMap.is_enclosed_spec(spec):
 		requested.look = RenderStyle.enclosed_look()
+	elif not spec.is_empty():
+		var season := String(spec.get("season", RenderStyle.SEASON_SUMMER))
+		if RenderStyle.is_season_mood(season):
+			requested.look = RenderStyle.season_look(season)
 	if not spec.is_empty():
 		_open_async(requested, spec, "")
 	elif requested.map_document != "":
@@ -427,6 +440,8 @@ func _open_async(
 	panel.set_map_name(level.level_name)
 	panel.set_dirty(session.is_dirty())
 	panel.set_history_state(false, false)
+	if panel.atmosphere_card() != null:
+		panel.atmosphere_card().initialize(level, _environment.get_map_environment_config())
 	if reopen:
 		if selected_biome != "":
 			_use_biome(selected_biome)
@@ -695,6 +710,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return  # The designer has its own undo and no tool shortcuts.
 	if AnimatedCanvasLayerPanel.any_open():
 		return  # A full-screen modal sheet (Settings, Help, confirm) owns keyboard input.
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is LineEdit or focused is TextEdit:
+		return  # Text input owns keyboard shortcuts while editing a name or field.
 	if event.is_action_pressed("ui_undo"):
 		undo()
 		get_viewport().set_input_as_handled()
@@ -783,6 +801,54 @@ func _on_name_changed(_new_name: String) -> void:
 		_game_map.active_map_name = panel.get_map_name()
 	if _is_open and panel.get_map_name() != level.level_name:
 		mark_edited()
+
+
+func _on_atmosphere_pressed() -> void:
+	if not _is_open or level == null or offer.enclosed or panel == null:
+		return
+	var card := panel.atmosphere_card()
+	if card == null:
+		return
+	if not card.visible:
+		card.initialize(level, _environment.get_map_environment_config())
+	card.toggle()
+
+
+func _on_atmosphere_look_changed(look: Dictionary) -> void:
+	if level == null or offer.enclosed:
+		return
+	var clean := RenderStyle.sanitize_look(look)
+	level.look = clean
+	_environment.set_look(clean)
+	if is_instance_valid(_game_map):
+		_game_map.apply_weather_overrides(level.weather.to_dict(), clean)
+	mark_edited()
+
+
+func _on_atmosphere_environment_changed(preset: String, overrides: Dictionary) -> void:
+	if level == null:
+		return
+	level.environment_preset = preset
+	level.environment_overrides = overrides.duplicate()
+	_environment.apply_environment_settings(preset, overrides)
+	mark_edited()
+
+
+func _on_atmosphere_sun_changed(settings: SunSettings) -> void:
+	if level == null:
+		return
+	level.visual_settings.sun = settings.copy_settings()
+	_environment.apply_sun_settings(settings)
+	mark_edited()
+
+
+func _on_atmosphere_weather_changed(overrides: Dictionary) -> void:
+	if level == null:
+		return
+	level.weather = WeatherSettings.from_dict(overrides)
+	if is_instance_valid(_game_map):
+		_game_map.apply_weather_overrides(overrides, level.look)
+	mark_edited()
 
 
 func _on_measure_pressed() -> void:

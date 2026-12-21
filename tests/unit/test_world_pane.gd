@@ -109,3 +109,20 @@ func test_scale_tiles_are_a_field_and_cell_size_reads_in_units() -> void:
 	assert_eq(WorldPane.format_cell_size(1.524), "1.52 m (5 ft)")
 	assert_eq(WorldPane.format_cell_size(1.0), "1.00 m (3.3 ft)")
 	assert_eq(pane._foliage_rows["tree_sway_amplitude"].hint_high, "Wild")
+
+
+func test_light_energy_round_trips_and_emits() -> void:
+	var pane := _pane()
+	var state := LevelVisualState.new()
+	state.light_intensity_scale = 1.4
+	pane.load_state(state)
+	assert_eq(pane._intensity_row.value, 1.4)
+	var out := LevelVisualState.new()
+	pane.write_state(out)
+	assert_eq(out.light_intensity_scale, 1.4)
+	watch_signals(pane)
+	pane._on_intensity_changed(0.5)
+	assert_eq(pane.light_intensity_scale, 0.5)
+	assert_signal_emitted_with_parameters(pane, "intensity_changed", [0.5])
+	assert_signal_emitted(pane, "changed")
+	assert_eq(WorldPane.format_percent(0.5), "50%")

@@ -279,3 +279,29 @@ func test_a_late_joiner_snapshot_carries_the_look() -> void:
 	var joined := LevelData.from_dict(NetworkManager._current_level_dict)
 	assert_eq(joined.look, level.look, "the late joiner draws the map's look")
 	assert_eq(RenderStyle.resolve(joined.look, joined.environment_preset)["mood"], "dusk")
+
+
+func test_first_class_seasons_and_silent_legacy_preset_migration() -> void:
+	assert_eq(RenderStyle.SEASONS, ["summer", "autumn", "winter"])
+	assert_eq(RenderStyle.season_look("winter"), {"sheet": "", "mood": "winter"})
+	assert_eq(RenderStyle.season_look("unknown"), {"sheet": "", "mood": "summer"})
+	assert_eq(RenderStyle.with_mood({"sheet": "core"}, "autumn"), {"sheet": "core", "mood": "autumn"})
+	assert_eq(RenderStyle.with_mood({"sheet": "", "mood": "winter"}, ""), {})
+	assert_eq(RenderStyle.default_season_for_biome("temperate_forest_summer_s1"), "summer")
+	assert_eq(RenderStyle.default_season_for_biome("forest_autumn_s1"), "autumn")
+	assert_eq(RenderStyle.default_season_for_biome("alpine_winter_s1"), "winter")
+	assert_eq(RenderStyle.default_season_for_biome("arctic_tundra_s1"), "winter")
+	# Silent load migration for legacy maps saved with arctic/desert presets and no explicit mood.
+	var arctic := LevelData.from_dict({"environment_preset": "arctic", "look": {"style": "classic"}})
+	assert_eq(arctic.look, {"sheet": "", "mood": "winter"}, "legacy arctic migrates to winter")
+	assert_eq(RenderStyle.active_season(arctic.look, arctic.environment_preset), "winter")
+	var desert := LevelData.from_dict({"environment_preset": "desert"})
+	assert_eq(desert.look, {"sheet": "", "mood": "autumn"}, "legacy desert migrates to autumn")
+	assert_eq(RenderStyle.active_season(desert.look, desert.environment_preset), "autumn")
+	# Explicit mood always wins and is never overwritten by migration.
+	var explicit := LevelData.from_dict(
+		{"environment_preset": "arctic", "look": {"mood": "summer"}}
+	)
+	assert_eq(explicit.look, {"sheet": "", "mood": "summer"})
+	assert_eq(RenderStyle.active_season(RenderStyle.enclosed_look(), "outdoor_day"), "")
+	assert_eq(RenderStyle.active_season({}, "hell"), "")

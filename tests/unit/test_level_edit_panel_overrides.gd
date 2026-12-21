@@ -52,34 +52,34 @@ func _select_preset_named(preset: String) -> void:
 
 
 func test_preset_switch_keeps_overrides() -> void:
-	_panel.sky_pane._on_override_value(2.0, "ambient_light_energy")
+	_panel.sky_pane._on_override_value(0.05, "fog_density")
 	_select_preset_named("dungeon_dark")
 	assert_eq(_panel._env_model.preset, "dungeon_dark")
-	assert_eq(_overrides().get("ambient_light_energy"), 2.0)
+	assert_eq(_overrides().get("fog_density"), 0.05)
 
 
 func test_preset_switch_emits_environment_changed_with_overrides() -> void:
-	_panel.sky_pane._on_override_value(2.0, "ambient_light_energy")
+	_panel.sky_pane._on_override_value(0.05, "fog_density")
 	watch_signals(_panel)
 	_select_preset_named("outdoor_day")
 	assert_signal_emitted(_panel, "environment_changed")
 	var params: Array = get_signal_parameters(_panel, "environment_changed")
 	assert_eq(params[0], "outdoor_day")
-	assert_eq(params[1].get("ambient_light_energy"), 2.0)
+	assert_eq(params[1].get("fog_density"), 0.05)
 
 
 func test_override_marks_its_row() -> void:
-	_panel.sky_pane._on_override_value(2.0, "ambient_light_energy")
-	assert_true(_panel.sky_pane._ambient_row.overridden)
-	assert_false(_panel.sky_pane._fog_row.overridden)
+	_panel.sky_pane._on_override_value(0.05, "fog_density")
+	assert_true(_panel.sky_pane._fog_row.overridden)
+	assert_false(_panel.sky_pane._fog_height_row.overridden)
 
 
 func test_reset_clears_row_and_emits() -> void:
-	_panel.sky_pane._on_override_value(2.0, "ambient_light_energy")
+	_panel.sky_pane._on_override_value(0.05, "fog_density")
 	watch_signals(_panel)
-	_panel.sky_pane._on_reset_requested(SkyPane.AMBIENT_KEYS)
-	assert_false(_overrides().has("ambient_light_energy"))
-	assert_false(_panel.sky_pane._ambient_row.overridden)
+	_panel.sky_pane._on_reset_requested(SkyPane.FOG_KEYS)
+	assert_false(_overrides().has("fog_density"))
+	assert_false(_panel.sky_pane._fog_row.overridden)
 	assert_signal_emitted(_panel, "environment_changed")
 
 
@@ -91,16 +91,9 @@ func test_resetting_a_row_with_no_override_leaves_the_panel_clean() -> void:
 	assert_signal_not_emitted(_panel, "environment_changed")
 
 
-func test_clearing_last_adjustment_key_drops_adjustment_enabled() -> void:
-	_panel.color_pane._on_row_changed(1.2, "adjustment_brightness", true)
-	assert_true(_overrides().get("adjustment_enabled", false))
-	_panel.color_pane._on_reset_requested(["adjustment_brightness"])
-	assert_false(_overrides().has("adjustment_enabled"))
-
-
 func test_clear_overrides_button_state_follows_overrides() -> void:
 	assert_true(_panel.sky_pane._clear_button.disabled)
-	_panel.sky_pane._on_override_value(2.0, "ambient_light_energy")
+	_panel.sky_pane._on_override_value(1.5, "fog_light_energy")
 	assert_false(_panel.sky_pane._clear_button.disabled)
 	_panel.sky_pane._on_clear_pressed()
 	assert_true(_overrides().is_empty())
@@ -109,7 +102,7 @@ func test_clear_overrides_button_state_follows_overrides() -> void:
 
 func test_single_override_edit_broadcasts_environment_changed_once() -> void:
 	watch_signals(_panel)
-	_panel.sky_pane._on_override_value(2.0, "ambient_light_energy")
+	_panel.sky_pane._on_override_value(0.05, "fog_density")
 	assert_signal_emit_count(_panel, "environment_changed", 1)
-	_panel.color_pane._on_row_changed(1.5, "tonemap_exposure", false)
+	_panel.sky_pane._on_override_value(2.0, "fog_height")
 	assert_signal_emit_count(_panel, "environment_changed", 2)

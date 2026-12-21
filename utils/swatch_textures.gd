@@ -1,80 +1,16 @@
 class_name SwatchTextures
 extends RefCounted
 
-## Small textures that show what a choice does: a sky preset's tile and preview
-## (the shipped PNGs for HDRI skies, painted gradients otherwise), a lighting
-## preset's background color over its ambient color, and a water palette's
-## lit shallows shading a little deeper for the respective preset pickers.
-## Loaded or painted once per name and cached for the process; unknown names
-## paint a neutral gray.
+## Small textures that show what a choice does: a lighting preset's background
+## color over its ambient color, procedural painterly surface swatches driven by
+## surface.json metadata, and cropped palette thumbnails. Loaded or painted once
+## per name and cached for the process; unknown names paint a neutral gray.
 
-## A sky tile's picture: a 2:1 strip of sky down to the horizon, no ground, at twice the size it
-## shows at Interface 100% so it stays crisp at 200% (tools/curate_skies.gd bakes the HDRI ones).
-const SKY_TILE_WIDTH := 128
-const SKY_TILE_HEIGHT := 64
-const PREVIEW_WIDTH := 280
-const PREVIEW_HEIGHT := 70
 const SWATCH_SIZE := 16
 const SWATCH_RADIUS := 4.0
-const WATER_SWATCH_SIZE := 24
 const FALLBACK := Color(0.3, 0.3, 0.3)
-## Each water palette's tile, top to bottom: the water as it reads on the table in daylight over
-## the shallows, then a little deeper. Tile only, the in-play palette is unchanged: drawn from the
-## palette's deep and shallows colors, five of the six tiles read near-black (Lake runs 1,6,8 to
-## 8,24,21 under the Tile's ink tint), and River's olive shallows do not read as a river. Each
-## matches its word: Lagoon bright turquoise, Lake blue, River clear blue-green, Swamp murky
-## olive, Ocean deep saturated blue, Glacial pale icy teal.
-const WATER_TILE_COLORS := {
-	"lagoon": [Color(0.38, 0.78, 0.72), Color(0.20, 0.60, 0.64)],
-	"lake": [Color(0.34, 0.56, 0.80), Color(0.20, 0.42, 0.68)],
-	"river": [Color(0.38, 0.66, 0.58), Color(0.24, 0.52, 0.50)],
-	"swamp": [Color(0.46, 0.50, 0.24), Color(0.34, 0.38, 0.16)],
-	"ocean": [Color(0.14, 0.40, 0.74), Color(0.08, 0.28, 0.62)],
-	"glacial": [Color(0.66, 0.88, 0.88), Color(0.48, 0.76, 0.80)],
-}
-## A picture tile's corner radius in texture pixels: the tile's radius less its picture inset is
-## 4 px on screen (PaintedThemeKit.PICTURE_INSET), and the 128 px pictures draw about 52 px wide in
-## the Sky and Water tiles. No square corner inside a rounded tile (docs/UI_TASTE.md).
-const TILE_PICTURE_RADIUS := 10.0
-## The Water card's colorway pictures' sandy bank (the shore treatment): a warm ochre a step
-## deeper than the card's paper, so the rounded corner it fills keeps its edge (a paler
-## 224,204,158 melts into the paper). The picture is a bank, not a pond on paper: a pond's ovals
-## read as eyes (docs/UI_TASTE.md, no faces).
-const SAND := Color(0.80, 0.67, 0.45)
-const FOAM := Color(0.96, 0.97, 0.94)
 
 static var _cache: Dictionary = {}
-
-
-## A sky tile's picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT): the shipped tile PNG for an HDRI sky,
-## else the painted gradient from the top color down to the horizon color, sky only (a preset's
-## tile_top_color and tile_horizon_color, when it has them, override its in-play colors here).
-static func sky_gradient(preset_name: String) -> Texture2D:
-	return _sky_texture(
-		"sky:", preset_name, "tile", SKY_TILE_WIDTH, SKY_TILE_HEIGHT, SKY_TILE_HEIGHT
-	)
-
-
-## 280x70 preview strip: the shipped preview PNG for an HDRI sky, else painted.
-static func sky_preview(preset_name: String) -> Texture2D:
-	return _sky_texture(
-		"preview:",
-		preset_name,
-		"preview",
-		PREVIEW_WIDTH,
-		PREVIEW_HEIGHT,
-		int(PREVIEW_HEIGHT * 2 / 3)
-	)
-
-
-## The Sky card's preview strip (sky_preview) with its corners rounded (TILE_PICTURE_RADIUS), cached
-## per name: a square picture inside the rounded card reads wrong (docs/UI_TASTE.md).
-static func sky_preview_picture(preset_name: String) -> Texture2D:
-	var key := "skypreview:" + preset_name
-	if not _cache.has(key):
-		var image := sky_preview(preset_name).get_image()
-		_cache[key] = ImageTexture.create_from_image(rounded(image, TILE_PICTURE_RADIUS))
-	return _cache[key]
 
 
 ## A Look preset's 16 px swatch (its background over its ambient color) for the Look dropdown,
@@ -96,53 +32,6 @@ static func preset_swatch(preset_name: String, radius: float = SWATCH_RADIUS) ->
 	if radius > 0.0:
 		image = rounded(image, radius)
 	var texture := ImageTexture.create_from_image(image)
-	_cache[key] = texture
-	return texture
-
-
-## 24x24 tile for a water palette: its lit shallows at the top shading to a little deeper at the
-## foot (water_tile_colors), opaque.
-static func water_swatch(palette_name: String) -> ImageTexture:
-	var key := "water:" + palette_name
-	if _cache.has(key):
-		return _cache[key]
-	var ends := water_tile_colors(palette_name)
-	var image := Image.create(WATER_SWATCH_SIZE, WATER_SWATCH_SIZE, false, Image.FORMAT_RGBA8)
-	for y in range(WATER_SWATCH_SIZE):
-		var color := ends[0].lerp(ends[1], float(y) / float(WATER_SWATCH_SIZE - 1))
-		for x in range(WATER_SWATCH_SIZE):
-			image.set_pixel(x, y, color)
-	var texture := ImageTexture.create_from_image(image)
-	_cache[key] = texture
-	return texture
-
-
-## A sky tile's picture with its corners rounded (TILE_PICTURE_RADIUS), cached per name: what the
-## Sky card's tiles show. sky_gradient stays the square source.
-static func sky_tile(preset_name: String) -> Texture2D:
-	var key := "skytile:" + preset_name
-	if not _cache.has(key):
-		var image := sky_gradient(preset_name).get_image()
-		_cache[key] = ImageTexture.create_from_image(rounded(image, TILE_PICTURE_RADIUS))
-	return _cache[key]
-
-
-## A water colorway's tile picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT, corners rounded), cached per
-## name: the water itself in that colorway, never a glyph for water. The lit
-## shallows at a sandy bank in the lower left with a line of foam along it, deepening away from
-## it, and one soft glint of sky.
-static func water_tile(palette_name: String) -> ImageTexture:
-	var key := "watertile:" + palette_name
-	if _cache.has(key):
-		return _cache[key]
-	var ends := water_tile_colors(palette_name)
-	var shallows := ends[0].lerp(Color.WHITE, 0.1)
-	var deep := ends[1].lerp(Color.BLACK, 0.15)
-	var image := Image.create(SKY_TILE_WIDTH, SKY_TILE_HEIGHT, false, Image.FORMAT_RGBA8)
-	for y in range(SKY_TILE_HEIGHT):
-		for x in range(SKY_TILE_WIDTH):
-			image.set_pixel(x, y, _shore_pixel(Vector2(x + 0.5, y + 0.5), shallows, deep))
-	var texture := ImageTexture.create_from_image(rounded(image, TILE_PICTURE_RADIUS))
 	_cache[key] = texture
 	return texture
 
@@ -171,47 +60,6 @@ static func rounded(image: Image, radius: float) -> Image:
 			color.a *= cover
 			out.set_pixel(x, y, color)
 	return out
-
-
-## One pixel of the "shore" water picture at `p`: the bank curves from the left edge, two fifths up,
-## down to the foot past the middle; the water deepens with its distance from it. Pure.
-static func _shore_pixel(p: Vector2, shallows: Color, deep: Color) -> Color:
-	var w := float(SKY_TILE_WIDTH)
-	var h := float(SKY_TILE_HEIGHT)
-	var bank := h - h * 0.42 * pow(1.0 - clampf(p.x / (w * 0.6), 0.0, 1.0), 1.6)
-	var reach := bank - p.y + p.x * 0.12
-	var water := _water_at(reach, shallows, deep, h * 0.7)
-	var glint := 1.0 - Vector2((p.x - w * 0.74) / 15.0, (p.y - h * 0.26) / 3.5).length_squared()
-	if glint > 0.0:
-		water = water.lerp(Color.WHITE, glint * 0.4)
-	return SAND.lerp(water, clampf(bank - p.y + 0.5, 0.0, 1.0))
-
-
-## The water `reach` pixels from its bank: foam along the first few, then the shallows deepening
-## toward `deep` over `span` pixels. Pure.
-static func _water_at(reach: float, shallows: Color, deep: Color, span: float) -> Color:
-	var t := clampf(reach / span, 0.0, 1.0)
-	var water := shallows.lerp(deep, t * t * (3.0 - 2.0 * t))
-	var foam := clampf(1.0 - reach / 3.5, 0.0, 1.0) * 0.8
-	return water.lerp(FOAM, foam)
-
-
-## A water tile's two colors, opaque: the top (the water lit in daylight over the shallows) and the
-## foot (a little deeper). A palette without painted WATER_TILE_COLORS shades from its shallows
-## color a third of the way to its deep color (the palette alphas are shader blend weights, not
-## something to show in a tile); an unknown name is the neutral gray.
-static func water_tile_colors(palette_name: String) -> Array[Color]:
-	var ends: Array[Color] = []
-	if WATER_TILE_COLORS.has(palette_name):
-		for color: Color in WATER_TILE_COLORS[palette_name]:
-			ends.append(Color(color, 1.0))
-		return ends
-	var palette: Dictionary = WaterPresets.PALETTES.get(palette_name, {})
-	var shallows: Color = palette.get("shore_color", FALLBACK)
-	var deep: Color = palette.get("water_color", FALLBACK)
-	ends.append(Color(shallows, 1.0))
-	ends.append(Color(shallows.lerp(deep, 0.35), 1.0))
-	return ends
 
 
 ## A `size` x `size` painted procedural swatch for palette surface `surface_name` under `root`,
@@ -393,56 +241,3 @@ static func paint_surfaces(groups: Array, root: String) -> PackedStringArray:
 static func warm_surfaces(surface_names: PackedStringArray, size: int, root: String) -> void:
 	for surface_name in surface_names:
 		surface_swatch(surface_name, size, root)
-
-
-static func _sky_texture(
-	prefix: String,
-	preset_name: String,
-	shipped_field: String,
-	width: int,
-	height: int,
-	horizon: int
-) -> Texture2D:
-	var key := prefix + preset_name
-	if _cache.has(key):
-		return _cache[key]
-	var sky: Dictionary = EnvironmentPresets.SKY_PRESETS.get(preset_name, {})
-	var shipped: String = sky.get(shipped_field, "")
-	var texture: Texture2D = null
-	if not shipped.is_empty() and ResourceLoader.exists(shipped):
-		texture = load(shipped) as Texture2D
-	if texture == null:
-		texture = _paint_bands(
-			width,
-			height,
-			horizon,
-			sky.get(shipped_field + "_top_color", sky.get("sky_top_color", FALLBACK)),
-			sky.get(shipped_field + "_horizon_color", sky.get("sky_horizon_color", FALLBACK)),
-			sky.get("ground_horizon_color", FALLBACK),
-			sky.get("ground_bottom_color", FALLBACK)
-		)
-	_cache[key] = texture
-	return texture
-
-
-## Sky gradient down to horizon_row, ground gradient below it.
-static func _paint_bands(
-	width: int,
-	height: int,
-	horizon_row: int,
-	top: Color,
-	horizon: Color,
-	ground_top: Color,
-	ground_bottom: Color
-) -> ImageTexture:
-	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
-	for y in range(height):
-		var color: Color
-		if y < horizon_row:
-			color = top.lerp(horizon, float(y) / float(horizon_row - 1))
-		else:
-			var t := float(y - horizon_row) / float(height - horizon_row - 1)
-			color = ground_top.lerp(ground_bottom, t)
-		for x in range(width):
-			image.set_pixel(x, y, color)
-	return ImageTexture.create_from_image(image)

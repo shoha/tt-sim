@@ -385,19 +385,15 @@ shader's eye term requires `!eye_flower`, so a flower keeps every instance and i
 `AssetStore.instance` meshes, which carry no flag. `eye_perf.gd` variant key `flowers: false` puts
 the old behavior back for an A/B, and its `flowers` action counts the near flowers.
 
-### Curating a sky
+### Painted sky & Season
 
-1. Add a manifest entry to `tools/skies_manifest.json`.
-2. Run `godot --headless --editor --path . --script res://tools/curate_skies.gd --quit-after 3`,
-   then `godot --headless --import --path .`.
-3. Paste the printed entry into `SKY_PRESETS`.
-4. Add the tile to `SkyPane.SKY_TILES`.
-5. Add the license row in `THIRD_PARTY_LICENSES.md`.
-6. Run `test_skies_manifest` and `test_environment_presets_skies`.
-
-The curation tool measures a panorama's azimuth as the brightest column over the top 45 percent of
-the image, and sets exposure by matching the panorama's sky-band mean luminance to the clear-day
-gradient's (linear reference), with a manifest `energy` field overriding the computed value when set.
+Painted mode owns the live sky through `painter/shaders/painter_sky.gdshader`, `PainterScene`, and
+`EyeSky` / `StreetSkyLook` (with `enclosed_provisional` drawing the fog-free indoor void). Classic
+HDRI panoramas (`assets/skies/`) have been removed; `EnvironmentPresets.SKY_PRESETS` retains only
+lightweight procedural gradient baselines for legacy compatibility. Season (`Summer`, `Autumn`,
+`Winter`) writes `LevelData.look["mood"]` directly via `RenderStyle.SEASONS` and is exposed through
+the shared `SeasonPicker` across `NewMapDialog`, Level Creator (`AuthoringAtmosphereCard`), and
+Gameplay (`LevelEditPanel` / `SkyPane`).
 
 ## Map Defaults
 

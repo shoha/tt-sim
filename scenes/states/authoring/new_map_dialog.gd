@@ -55,10 +55,10 @@ const BIOME_STRIP_PX := Vector2i(168, 56)
 const BIOME_COLUMNS := 3
 const BIOME_COLUMNS_WIDE := 6
 ## The sheet's width tokens (docs/UI_TASTE.md S5), and the canvas height under which the
-## wide one is used (the 600 sheet needs about 876 px: its height and space_5 above and below).
+## wide one is used (the 600 sheet needs about 946 px with Size + Season stacked).
 const SHEET_WIDTH := 600.0
 const WIDE_SHEET_WIDTH := 960.0
-const WIDE_BELOW_PX := 880.0
+const WIDE_BELOW_PX := 960.0
 const LANDFORM_TILE_SIZE := Vector2(80, 56)
 const LANDFORM_PREFIX := "landform_"
 ## The enclosed places' tile pictures, `<place>.png` (the biome id's first word: dungeon, crypt):
@@ -92,6 +92,7 @@ var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 var preset: Dictionary = {}
 var header: MenuHeader
 var size_field: TileField
+var season_field: SeasonPicker
 var biome_field: TileField
 ## One more field under `biome_field` for every library other than core that supplies a biome
 ## (LibraryGroups: alphabetical by name, its default biome first), each headed by the library's
@@ -106,6 +107,8 @@ var create_button: Button
 var cancel_button: Button
 
 var _size_ft: int = NewMap.DEFAULT_SIZE_FT
+var _season: String = RenderStyle.SEASON_SUMMER
+var _season_picked_by_user: bool = false
 var _biome_id: String = NewMap.BARE_BIOME
 var _landform: String = StartingLandform.DEFAULT
 ## The landform a biome map goes back to after Bare ground switched the row to Flat, and
@@ -116,6 +119,11 @@ var _closing: bool = false
 ## The scroll region and the fields it holds.
 var _scroll: ScrollContainer
 var _fields: VBoxContainer
+## Holds Size and Season: side-by-side on the 960 wide sheet (3 + 3 = 6 columns matching biomes),
+## stacked vertically on the 600 narrow sheet.
+var _top_box: VBoxContainer
+var _top_row: HBoxContainer
+var _top_gap: Control
 ## Holds the starting-place fields, built again when the collections change.
 var _biome_holder: VBoxContainer
 ## Holds the Landform row and its caption; while an enclosed place hides them it keeps their
@@ -135,6 +143,18 @@ func _on_panel_ready() -> void:
 	_body.add_child(header)
 	_build_scroll()
 
+	_top_box = VBoxContainer.new()
+	_top_box.name = "TopFields"
+	_top_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_box.theme_type_variation = &"BoxContainerSpaced"
+	_fields.add_child(_top_box)
+
+	_top_row = HBoxContainer.new()
+	_top_row.name = "TopRow"
+	_top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_row.theme_type_variation = &"BoxContainerFlush"
+	_top_box.add_child(_top_row)
+
 	size_field = TileField.new()
 	size_field.name = "SizeField"
 	size_field.caption = "Size"
@@ -146,10 +166,25 @@ func _on_panel_ready() -> void:
 		)
 	size_field.tiles.select(StringName("size_%d" % _size_ft))
 	size_field.tiles.selection_changed.connect(_on_size_selected)
-	_fields.add_child(size_field)
+	_top_row.add_child(size_field)
+
+	_top_gap = Control.new()
+	_top_gap.name = "TopRowGap"
+	_top_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_gap.custom_minimum_size = Vector2(6.0, 0.0)
+	_top_gap.visible = false
+	_top_row.add_child(_top_gap)
+
+	season_field = SeasonPicker.new()
+	season_field.set_compact_horizontal(SIZE_TILE_SIZE)
+	season_field.tiles.columns = BIOME_COLUMNS
+	season_field.season_selected.connect(_on_season_selected)
+	_top_box.add_child(season_field)
+
 	if preset.has("size_ft"):
 		_size_ft = int(preset.size_ft)
 		size_field.visible = false
+		_top_row.visible = false
 		header.setup("New map", preset_caption(preset), true)
 
 	# The starting places live in one holder so they can be built again when a collection is
@@ -159,6 +194,7 @@ func _on_panel_ready() -> void:
 	_biome_holder.theme_type_variation = &"BoxContainerSpaced"
 	_fields.add_child(_biome_holder)
 	_build_biome_fields("")
+	_sync_season_for_biome()
 	EventBus.foliage_library_changed.connect(_on_libraries_changed)
 	# The ground the biome starts on, under its tiles as the landform's caption is under its.
 	ground_caption = Label.new()
@@ -356,6 +392,8 @@ func _on_manage_pressed() -> void:
 
 func _exit_tree() -> void:
 	super._exit_tree()
+	if has_node("ColorRect"):
+		UIManager.unregister_overlay($ColorRect as Control)
 	if EventBus.foliage_library_changed.is_connected(_on_libraries_changed):
 		EventBus.foliage_library_changed.disconnect(_on_libraries_changed)
 
@@ -385,9 +423,17 @@ func _fit_to_canvas() -> void:
 	var wide := canvas.y < WIDE_BELOW_PX and canvas.x >= WIDE_SHEET_WIDTH + 2.0 * margin
 	_panel.custom_minimum_size.x = WIDE_SHEET_WIDTH if wide else SHEET_WIDTH
 	var columns := BIOME_COLUMNS_WIDE if wide else BIOME_COLUMNS
-	var column_fields: Array[TileField] = [size_field]
-	column_fields.append_array(_biome_fields())
-	for field in column_fields:
+	var side_by_side := wide and size_field.visible
+	_top_gap.visible = side_by_side
+	var season_parent: Node = _top_row if side_by_side else _top_box
+	if season_field.get_parent() != season_parent:
+		season_field.reparent(season_parent, false)
+	var top_columns := BIOME_COLUMNS if side_by_side else columns
+	if size_field.tiles.columns != top_columns:
+		size_field.tiles.columns = top_columns
+	if season_field.tiles.columns != top_columns:
+		season_field.tiles.columns = top_columns
+	for field in _biome_fields():
 		if field.tiles.columns != columns:
 			field.tiles.columns = columns
 	var chrome := _panel.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
@@ -494,13 +540,15 @@ static func landform_tile(kind: String) -> StringName:
 	return StringName(LANDFORM_PREFIX + kind)
 
 
-## What the author has chosen so far: {"size_ft", "biome_id", "landform", "seed"}, and
+## What the author has chosen so far: {"size_ft", "biome_id", "landform", "season", "seed"}, and
 ## "depth_ft" for a preset's custom size (a fresh seed each call unless the preset pins one).
 func current_spec() -> Dictionary:
+	var enclosed := is_enclosed_pick()
 	var spec := {
 		"size_ft": _size_ft,
 		"biome_id": _biome_id,
-		"landform": StartingLandform.FLAT if is_enclosed_pick() else _landform,
+		"landform": StartingLandform.FLAT if enclosed else _landform,
+		"season": "" if enclosed else _season,
 		"seed": int(preset.get("seed", NewMap.random_seed())),
 	}
 	if preset.has("depth_ft"):
@@ -534,6 +582,24 @@ func _on_size_selected(id: StringName) -> void:
 	_size_ft = int(String(id).trim_prefix("size_"))
 
 
+func _on_season_selected(season: String) -> void:
+	_season_picked_by_user = true
+	_season = season
+
+
+func _sync_season_for_biome() -> void:
+	if season_field == null:
+		return
+	var enclosed := is_enclosed_pick()
+	season_field.set_seasons_enabled(not enclosed)
+	if enclosed:
+		season_field.select_season("")
+		return
+	if not _season_picked_by_user:
+		_season = RenderStyle.default_season_for_biome(_biome_id)
+	season_field.select_season(_season)
+
+
 ## Bare ground starts Flat (plain ground to shape by hand); picking a biome again brings
 ## back the landform the row showed before, unless the author has picked one since.
 func _on_biome_selected(id: StringName) -> void:
@@ -543,6 +609,7 @@ func _on_biome_selected(id: StringName) -> void:
 	for field in _biome_fields():
 		if field.tiles.selected != id:
 			field.tiles.select(id)
+	_sync_season_for_biome()
 	_refresh_ground_caption()
 	_refresh_landform_caption()
 	if _biome_id == NewMap.BARE_BIOME and not was_bare:

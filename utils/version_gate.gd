@@ -21,8 +21,8 @@ class_name VersionGate
 
 ## The wire format this build speaks (see the header). 1 is the format before TokenStateWire
 ## (implicit, never published); 2: the token add, TokenStateWire chunks, the packed reconcile
-## and the packed single drag transform.
-const PROTOCOL := 2
+## and the packed single drag transform; 3: live visual settings carry LevelData.look (season/mood).
+const PROTOCOL := 3
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"

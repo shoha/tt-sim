@@ -547,6 +547,12 @@ func apply_environment_settings(preset: String, overrides: Dictionary) -> void:
 		push_warning("LevelEnvironmentManager: WorldEnvironment is null")
 
 
+## Apply environment settings and painted look together in one pass (live visual state sync).
+func apply_environment_and_look(preset: String, overrides: Dictionary, look: Dictionary) -> void:
+	_look = RenderStyle.sanitize_look(look)
+	apply_environment_settings(preset, overrides)
+
+
 ## Apply sun settings to the live sun light (real-time editing). The light must
 ## already exist -- created by apply_level_environment() at load time.
 func apply_sun_settings(settings: SunSettings) -> void:
@@ -592,17 +598,13 @@ func _remember_sky_key(preset: String, overrides: Dictionary) -> void:
 	_current_sky_key = String(config.get("sky_preset", ""))
 
 
-## An HDRI sky turns so its brightest column faces the sun's azimuth (every sun
-## mode, so toggling the sun never snaps the sky); gradients stay at zero. The
-## sky is also drawn at SKY_ORTHO_FOV_DEG here because apply_to_world_environment
-## may have just created the Environment resource.
+## Keeps the sky drawn at SKY_ORTHO_FOV_DEG so the orthographic table view shows a flat tone
+## rather than a stretched perspective dome.
 func _sync_sky_view() -> void:
 	if not is_instance_valid(_world_environment) or not _world_environment.environment:
 		return
 	var environment := _world_environment.environment
-	environment.sky_rotation = EnvironmentPresets.sky_rotation_for(
-		_sun_azimuth_deg, _current_sky_key
-	)
+	environment.sky_rotation = Vector3.ZERO
 	environment.sky_custom_fov = SKY_ORTHO_FOV_DEG
 
 

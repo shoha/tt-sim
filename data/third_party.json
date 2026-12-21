@@ -81,15 +81,6 @@
 			"text_path": "res://data/licenses/tabler-icons.txt"
 		},
 		{
-			"id": "skies",
-			"group": "Art, sound and type",
-			"name": "Sky panoramas",
-			"what": "Seven HDRI skies from ambientCG.",
-			"license": "CC0 1.0",
-			"covers": ["Sky HDRIs"],
-			"text_path": "res://data/licenses/sky-hdris.txt"
-		},
-		{
 			"id": "sounds",
 			"group": "Art, sound and type",
 			"name": "Sound recordings",
