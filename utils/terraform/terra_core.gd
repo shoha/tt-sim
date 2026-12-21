@@ -64,23 +64,66 @@ const RIVER_DRAWN := 18
 const POND_DABS := 19
 const HOLE := 20
 
+## Native library availability states returned by native_status() / status_for_version().
+const STATUS_READY := &"ready"
+const STATUS_MISSING := &"missing"
+const STATUS_MISMATCH := &"version_mismatch"
+
 ## Fallback switch: the game takes the other side when the native library is missing; tests force
 ## it. While true, native_available() is false, so a load takes the read-only fallback and New map
 ## is refused. Production never sets it; each test that sets it restores it to false.
 static var native_missing_for_tests := false
+## Test seam: when non-null (a String), native_version() returns it instead of probing ClassDB,
+## so tests can simulate ready (NATIVE_VERSION), missing ("") or stale ("terra ...") builds
+## regardless of whether native/ is compiled in this checkout. Production never sets it; each
+## test that sets it restores it to null.
+static var native_version_override_for_tests: Variant = null
 ## TerraDerive instances made by make_derive_grid() since start-up (tests: the missing-library
 ## contract is that a load makes none).
 static var derives_made := 0
 
 
+## The loaded TerraDerive's version string, or "" when the native library is absent (or simulated
+## missing via native_missing_for_tests).
+static func native_version() -> String:
+	if native_missing_for_tests:
+		return ""
+	if native_version_override_for_tests != null:
+		return String(native_version_override_for_tests)
+	if not ClassDB.class_exists(CLASS_NAME):
+		return ""
+	var probe: RefCounted = ClassDB.instantiate(CLASS_NAME)
+	# By name: TerraDerive is the native class, which has no GDScript class to name.
+	return String(probe.call("version"))
+
+
+## Status of the native terrain library: {"ready": bool, "status": StringName, "loaded_version":
+## String, "expected_version": String}. `status` is STATUS_READY when the loaded TerraDerive
+## matches NATIVE_VERSION, STATUS_MISSING when the library is not built or loaded, or
+## STATUS_MISMATCH when another native version is loaded.
+static func native_status() -> Dictionary:
+	return status_for_version(native_version())
+
+
+## Pure classification of a loaded version string (`""` when missing) against NATIVE_VERSION.
+static func status_for_version(loaded: String) -> Dictionary:
+	var status := STATUS_READY
+	if loaded.is_empty():
+		status = STATUS_MISSING
+	elif loaded != NATIVE_VERSION:
+		status = STATUS_MISMATCH
+	return {
+		"ready": status == STATUS_READY,
+		"status": status,
+		"loaded_version": loaded,
+		"expected_version": NATIVE_VERSION,
+	}
+
+
 ## True when the native library holds TerraDerive at this version (and no test simulates it
 ## missing, native_missing_for_tests).
 static func native_available() -> bool:
-	if native_missing_for_tests or not ClassDB.class_exists(CLASS_NAME):
-		return false
-	var probe: RefCounted = ClassDB.instantiate(CLASS_NAME)
-	# By name: TerraDerive is the native class, which has no GDScript class to name.
-	return probe.call("version") == NATIVE_VERSION
+	return native_version() == NATIVE_VERSION
 
 
 ## True for a river kind (the generators' course or the drawn line).
@@ -115,7 +158,7 @@ static func make_derive(doc: MapDocument) -> TerraDeriveFace:
 ## A TerraDerive on a `size` grid over a map of `extent` meters (tests and probes), behind its
 ## typed face, or null.
 static func make_derive_grid(size: Vector2i, extent: Vector2) -> TerraDeriveFace:
-	if not native_available():
+	if not native_available() or not ClassDB.class_exists(CLASS_NAME):
 		return null
 	var n := TerraDeriveFace.new(ClassDB.instantiate(CLASS_NAME))
 	derives_made += 1

@@ -42,6 +42,11 @@ func before_each() -> void:
 	_plays = {}
 
 
+func after_each() -> void:
+	TerraCore.native_missing_for_tests = false
+	TerraCore.native_version_override_for_tests = null
+
+
 ## The library grid carries no ScrollFade: its mask is clip_children, and the cards' picture
 ## wells clip their pictures the same way, which draws every picture blank inside the mask (seen
 ## in real renders; a headless run cannot show it).
@@ -103,9 +108,11 @@ func test_two_columns_hold_the_tools_the_grid_the_card_and_the_panel() -> void:
 ## its name line, and Generate and Import... in its caption band.
 func test_an_empty_library_is_the_new_map_card_alone() -> void:
 	# The card as it is where the terrain core runs (no NO_CORE note under it).
+	TerraCore.native_version_override_for_tests = TerraCore.NATIVE_VERSION
 	_levels = []
 	var title := _title()
 	watch_signals(title)
+	assert_false(title.new_map_card.core_note_row.visible, "no core notice when ready")
 	title.play_together.press(PlayTogetherCard.Face.HOST)
 	title.play_together._host_flooded()
 	assert_signal_emitted_with_parameters(title, "host_game_requested", [{}])
@@ -137,6 +144,19 @@ func test_an_empty_library_is_the_new_map_card_alone() -> void:
 	assert_eq(title.new_map_card.caption.get_line_count(), 1, "the first-map line on one line")
 	title.new_map_card.generate()
 	assert_signal_emitted(title, "build_map_requested")
+
+
+## When the native terrain library is absent on the title screen, New map shows the refusal notice
+## directly on the card (without opening Advanced) and disables Generate.
+func test_title_surfaces_missing_terrain_core_notice_on_new_map_card() -> void:
+	TerraCore.native_missing_for_tests = true
+	_levels = [_info("camp", "Camp", 200)]
+	var title := _title()
+	await wait_process_frames(2)
+	assert_true(title.new_map_card.generate_button.disabled)
+	assert_true(title.new_map_card.core_note_row.is_visible_in_tree())
+	assert_false(title.new_map_card.advanced_popover.visible)
+	assert_eq(title.new_map_card.core_line.text, NewMapCard.NO_CORE_NOTICE)
 
 
 ## A first run with only the maps that come with the game: New map alone, larger and centered,

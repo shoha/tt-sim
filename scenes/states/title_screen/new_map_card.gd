@@ -75,12 +75,20 @@ const BIG_LINE := "Over %d ft a side: it plays the same, but builds, opens and s
 const TOO_BIG := "%s %d ft is more than a map can hold: a side is %d ft at most. Set %d or less."
 const TOO_SMALL := "%s %d ft is less than a square: a side must be at least %d ft."
 const SEED_ERROR := "A seed is a whole number. Type one, or clear it for a fresh one."
-## Why Generate is refused where the terrain core cannot run (its native library is missing or of
-## another version): a new map's ground is made of it.
+## Why Generate is refused when the terrain core's native library is not built or loaded.
 const NO_CORE := (
-	"New maps need the terrain core, and its native library is not built here."
+	"New maps need the native terrain library (run scons -C native)."
 	+ " Saved maps still open and play."
 )
+## Why Generate is refused when an older or mismatched native terrain library is loaded
+## (%s: loaded version, %s: expected TerraCore.NATIVE_VERSION).
+const STALE_CORE := (
+	"Native terrain library is out of date (%s, expected %s)." + " Rebuild with scons -C native."
+)
+## Concise on-card notices shown directly below Generate when the terrain core is unavailable;
+## hovering the notice or Generate shows the full refusal (NO_CORE / STALE_CORE).
+const NO_CORE_NOTICE := "Terrain core not built. Run scons -C native."
+const STALE_CORE_NOTICE := "Terrain core out of date. Run scons -C native."
 ## The terrain core's script, loaded by path when asked (as NewMapBuild does), so the title's
 ## start-up scripts do not take in the core.
 const TERRA_CORE := "res://utils/terraform/terra_core.gd"
@@ -103,6 +111,10 @@ var caption: Label
 var generate_button: Button
 var import_button: Button
 var advanced_button: Button
+## The terrain-core refusal notice directly on the card under Generate/Import (hidden when ready).
+var core_note_row: HBoxContainer
+var core_icon: TextureRect
+var core_line: Label
 ## The popover Advanced opens, and its column.
 var advanced_popover: PanelContainer
 var advanced_body: VBoxContainer
@@ -253,16 +265,22 @@ func _init() -> void:
 
 ## The buttons in their own margin (CardActions): nearer the card's edge than the words, as the
 ## map panel's actions are, so the card needs no more than a grid column at a 1280x720 canvas.
+## When the terrain core is missing or stale, the refusal notice sits directly under the buttons.
 func _build_actions(column: VBoxContainer) -> void:
 	var margin := MarginContainer.new()
 	margin.name = "ActionsMargin"
 	margin.theme_type_variation = &"CardActions"
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(margin)
+	var stack := VBoxContainer.new()
+	stack.name = "ActionsStack"
+	stack.theme_type_variation = &"BoxContainerTight"
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(stack)
 	var row := HBoxContainer.new()
 	row.name = "Actions"
 	row.theme_type_variation = &"BoxContainerTight"
-	margin.add_child(row)
+	stack.add_child(row)
 	# Framed: the card's lead reads first without taking the screen's one fill.
 	generate_button = UiActions.primary("Generate", "wand", "", row, &"Framed")
 	generate_button.tooltip_text = GENERATE_TIP
@@ -276,6 +294,30 @@ func _build_actions(column: VBoxContainer) -> void:
 	import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	import_button.custom_minimum_size.y = generate_button.custom_minimum_size.y
 	import_button.pressed.connect(import_requested.emit)
+	core_note_row = HBoxContainer.new()
+	core_note_row.name = "CoreNote"
+	core_note_row.theme_type_variation = &"BoxContainerTight"
+	core_note_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	core_note_row.visible = false
+	core_note_row.minimum_size_changed.connect(_fit_picture)
+	stack.add_child(core_note_row)
+	core_icon = TextureRect.new()
+	core_icon.name = "CoreIcon"
+	core_icon.texture = IconButton.load_icon("alert-circle")
+	core_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	core_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	core_icon.custom_minimum_size = Vector2(18, 18)
+	core_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	core_icon.mouse_filter = Control.MOUSE_FILTER_PASS
+	core_icon.theme_changed.connect(_tint_core_note)
+	core_note_row.add_child(core_icon)
+	core_line = Label.new()
+	core_line.name = "CoreLine"
+	core_line.theme_type_variation = &"CaptionDanger"
+	core_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	core_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	core_line.mouse_filter = Control.MOUSE_FILTER_PASS
+	core_note_row.add_child(core_line)
 
 
 func _build_advanced(row: HBoxContainer) -> void:
@@ -508,11 +550,17 @@ func chosen_size() -> Vector2i:
 	return Vector2i(feet, feet)
 
 
-## Why Generate cannot run, in one sentence, or "": the terrain core cannot run here (NO_CORE),
-## or what Advanced holds.
+## Why Generate cannot run, in one sentence, or "": the terrain core cannot run here
+## (core_refusal()), or what Advanced holds.
 func refusal() -> String:
-	if not core_ready():
-		return NO_CORE
+	var core := core_refusal()
+	if core != "":
+		return core
+	return _advanced_refusal()
+
+
+## Why what Advanced holds cannot run, in one sentence, or "".
+func _advanced_refusal() -> String:
 	if parse_seed(seed_edit.text) < -1:
 		return SEED_ERROR
 	var chosen := chosen_size()
@@ -522,12 +570,48 @@ func refusal() -> String:
 	return width if width != "" else side_refusal("Depth", chosen.y)
 
 
+## Status of the terrain core's native library from TerraCore.native_status(), loaded by path
+## so the title's start-up scripts do not take in the terraform graph.
+static func core_status() -> Dictionary:
+	# By name: TerraCore is loaded by path to keep the terraform scripts off the start-up graph.
+	var core: GDScript = load(TERRA_CORE)
+	return core.call("native_status") as Dictionary
+
+
 ## True when the terrain core can make a new map's ground: its native library is built at this
 ## version (TerraCore.native_available).
 static func core_ready() -> bool:
-	# By name: TerraCore is loaded by path to keep the terraform scripts off the start-up graph.
-	var core: GDScript = load(TERRA_CORE)
-	return bool(core.call("native_available"))
+	return bool(core_status().get("ready", false))
+
+
+## Why Generate is refused by the terrain core's native library status, or "" when ready.
+## Distinguishes a missing library (NO_CORE) from a stale/mismatched native build (STALE_CORE).
+static func core_refusal() -> String:
+	return core_refusal_for_status(core_status())
+
+
+## Pure refusal message for a TerraCore.native_status() dictionary, or "" when ready.
+static func core_refusal_for_status(status: Dictionary) -> String:
+	if bool(status.get("ready", false)):
+		return ""
+	if status.get("status", &"missing") == &"version_mismatch":
+		return (
+			STALE_CORE
+			% [
+				String(status.get("loaded_version", "")),
+				String(status.get("expected_version", "")),
+			]
+		)
+	return NO_CORE
+
+
+## Concise on-card notice for a TerraCore.native_status() dictionary, or "" when ready.
+static func core_notice_for_status(status: Dictionary) -> String:
+	if bool(status.get("ready", false)):
+		return ""
+	if status.get("status", &"missing") == &"version_mismatch":
+		return STALE_CORE_NOTICE
+	return NO_CORE_NOTICE
 
 
 ## The refusal of one side `feet` long, named `what`, or "" when a map can have it. Pure.
@@ -601,20 +685,39 @@ func _on_size_selected(id: StringName) -> void:
 	_refresh_size()
 
 
-## The popover's note (the refusal with the alert icon and the refused field outlined, else
-## the big-map warning with the warning icon) and Generate's state and tooltip.
+## Refreshes the card's terrain-core notice, Advanced popover note, and Generate's disabled state.
+func refresh_core_state() -> void:
+	_refresh_size()
+
+
+## The card's terrain-core notice, the popover's note (the refusal with the alert icon and the
+## refused field outlined, else the big-map warning with the warning icon), and Generate's state
+## and tooltip.
 func _refresh_size() -> void:
 	if size_line == null:
 		return
+	var status := core_status()
+	var core_error := core_refusal_for_status(status)
+	var core_notice := core_notice_for_status(status)
+	var had_core_note := core_note_row.visible
+	core_line.text = core_notice
+	core_line.tooltip_text = core_error
+	core_icon.tooltip_text = core_error
+	core_note_row.visible = core_error != ""
+	_tint_core_note()
+	if had_core_note != core_note_row.visible:
+		_fit_picture()
 	var chosen := chosen_size()
-	var refused := refusal()
-	var note := refused
+	var advanced_error := _advanced_refusal()
+	var note := advanced_error
 	if note == "" and chosen != Vector2i.ZERO:
 		note = size_note(chosen.x, chosen.y)
 	size_line.text = note
 	size_note_row.visible = note != ""
-	var role := ThemeColors.DANGER if refused != "" else ThemeColors.WARNING
-	size_icon.texture = IconButton.load_icon("alert-circle" if refused != "" else "alert-triangle")
+	var role := ThemeColors.DANGER if advanced_error != "" else ThemeColors.WARNING
+	size_icon.texture = IconButton.load_icon(
+		"alert-circle" if advanced_error != "" else "alert-triangle"
+	)
 	size_icon.set_meta(&"role", role)
 	_tint_note()
 	var custom := size_choice == SIZE_CUSTOM
@@ -622,6 +725,7 @@ func _refresh_size() -> void:
 		var bad := custom and side_refusal(String(box.name), roundi(box.value)) != ""
 		box.edit.theme_type_variation = &"FieldError" if bad else &""
 	seed_edit.theme_type_variation = &"FieldError" if parse_seed(seed_edit.text) < -1 else &""
+	var refused := core_error if core_error != "" else advanced_error
 	generate_button.disabled = refused != ""
 	generate_button.tooltip_text = refused if refused != "" else GENERATE_TIP
 
@@ -629,6 +733,11 @@ func _refresh_size() -> void:
 func _tint_note() -> void:
 	if size_icon.is_inside_tree():
 		size_icon.self_modulate = ThemeColors.of(size_icon, size_icon.get_meta(&"role"))
+
+
+func _tint_core_note() -> void:
+	if core_icon.is_inside_tree():
+		core_icon.self_modulate = ThemeColors.of(core_icon, ThemeColors.DANGER)
 
 
 ## The face's wash: the raised paper at its top left to the inset paper at its foot, leaning to
