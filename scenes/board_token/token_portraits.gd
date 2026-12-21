@@ -260,6 +260,10 @@ func _do_model(job: Dictionary) -> void:
 ## copied (shared mesh and materials, no ghost overlay) turned to face the camera, so the live
 ## token is not touched.
 func _draw_model(key: String, token: BoardToken) -> void:
+	if DisplayServer.get_name() == "headless":
+		store(key, null)
+		_busy = false
+		return
 	var viewport := _stage()
 	var holder := Node3D.new()
 	holder.rotation.y = AZIMUTH_RAD

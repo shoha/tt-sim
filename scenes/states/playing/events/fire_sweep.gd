@@ -373,6 +373,9 @@ func step(elapsed: float, delta: float) -> void:
 			_painted_host().set_burn(tree.actor, burn_progress(t, burn))
 			_kindle(tree, t)
 			continue
+		if tree.stand_in == null:
+			_kindle(tree, t)
+			continue
 		var multimesh := (tree.stand_in as MultiMeshInstance3D).multimesh
 		multimesh.set_instance_custom_data(tree.slot, Color(burn_progress(t, burn), 0.0, 0.0, 0.0))
 		multimesh.set_instance_transform(tree.slot, snag_transform(tree.base, elapsed, end))
@@ -393,7 +396,8 @@ func step(elapsed: float, delta: float) -> void:
 	if elapsed >= end and not _gone:
 		_gone = true
 		for tree in _trees:
-			(tree.stand_in as Node3D).visible = false
+			if tree.stand_in != null:
+				(tree.stand_in as Node3D).visible = false
 			if tree.has("actor"):
 				(tree.actor.pivot as Node3D).visible = false
 

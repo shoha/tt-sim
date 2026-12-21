@@ -112,7 +112,7 @@ session's bridge when it attaches (`TerraBridge.set_water_view`), and `TerraBrid
 `AuthoredTerrain`, whose web reaches the bridge and the authoring editors; through the seam that
 web names no painter class, so a cold load of `authored_terrain.gd` or `terra_bridge.gd` compiles
 `render_style.gd` alone of `painter/` (compiled at start-up anyway). The terrain model (`TerraCore`,
-`GroundZoneMaps`, `GroundMassStamps`, the bridge) names no painter class. `TerraWaterView` is not
+`GroundZoneMaps`, the bridge) names no painter class. `TerraWaterView` is not
 on the start-up graph, so it is not in `SEAM_BASES`.
 
 The painted trees and buildings follow it too, found by a mark the view sets on the node it draws

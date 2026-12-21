@@ -765,13 +765,17 @@ func test_modal_settings_menu_blocks_game_map_shortcuts_and_tools() -> void:
 	game_map._input(undo_ev)
 
 	assert_true(measure.is_active(), "Escape and M do not leak to MeasureTool behind Settings")
-	assert_eq(measure._mode, MeasureTool.Mode.LINE, "Tab does not cycle MeasureTool behind Settings")
+	assert_eq(
+		measure._mode, MeasureTool.Mode.LINE, "Tab does not cycle MeasureTool behind Settings"
+	)
 	assert_eq(
 		game_map._grid_visibility._grid_explicit_toggle,
 		grid_before,
 		"G does not toggle grid behind Settings"
 	)
-	assert_true(history.can_undo(), "ui_undo does not leak to GameplayActionHistory behind Settings")
+	assert_true(
+		history.can_undo(), "ui_undo does not leak to GameplayActionHistory behind Settings"
+	)
 
 	# BrushTool size keys must not leak behind SettingsMenu either.
 	measure.deactivate()
@@ -780,7 +784,9 @@ func test_modal_settings_menu_blocks_game_map_shortcuts_and_tools() -> void:
 	var radius_before := brush.get_radius()
 	game_map._input(key_press.call(KEY_BRACKETRIGHT))
 	game_map._input(key_press.call(KEY_BRACKETLEFT))
-	assert_almost_eq(brush.get_radius(), radius_before, 0.001, "[ ] do not resize brush behind modal")
+	assert_almost_eq(
+		brush.get_radius(), radius_before, 0.001, "[ ] do not resize brush behind modal"
+	)
 	brush.deactivate()
 
 	# Close SettingsMenu cleanly and verify modal stack and overlay stack are clear.
@@ -802,3 +808,26 @@ func test_modal_settings_menu_blocks_game_map_shortcuts_and_tools() -> void:
 	field.free()
 	GameState.remove_token_state("modal_test_token")
 	game_map.free()
+
+
+func test_ui_manager_prunes_freed_overlays_and_new_map_dialog_unregisters_on_exit() -> void:
+	var before := UIManager.get_overlay_count()
+	var stray := Control.new()
+	UIManager.register_overlay(stray)
+	assert_eq(UIManager.get_overlay_count(), before + 1)
+	stray.free()
+	assert_eq(UIManager.get_overlay_count(), before, "freed overlay is pruned on count")
+	assert_eq(UIManager.has_open_overlay(), before > 0, "freed overlay is pruned on check")
+
+	var dialog: NewMapDialog = (
+		load("res://scenes/states/authoring/new_map_dialog.tscn").instantiate()
+	)
+	_host.add_child(dialog)
+	assert_eq(UIManager.get_overlay_count(), before + 1, "NewMapDialog registers its backdrop")
+	_host.remove_child(dialog)
+	assert_eq(
+		UIManager.get_overlay_count(),
+		before,
+		"NewMapDialog unregisters its backdrop immediately on tree exit"
+	)
+	dialog.free()

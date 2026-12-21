@@ -38,6 +38,10 @@ static func request(recipe: Dictionary, done: Callable) -> Texture2D:
 	var key := key_of(recipe)
 	if _cache.has(key):
 		return _cache[key]
+	if DisplayServer.get_name() == "headless":
+		if done.is_valid():
+			done.call(null)
+		return null
 	var renderer := _renderer()
 	if renderer != null:
 		renderer._enqueue(key, recipe, done)
