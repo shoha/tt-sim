@@ -22,7 +22,11 @@ static func all(menu: SettingsMenu) -> void:
 	# window to be fully presented and the run-loop to be idle.
 	SettingsMenu._set_window_fullscreen.call_deferred(menu.fullscreen_check.button_pressed)
 	DisplayServer.window_set_vsync_mode(
-		DisplayServer.VSYNC_ENABLED if menu.vsync_check.button_pressed else DisplayServer.VSYNC_DISABLED
+		(
+			DisplayServer.VSYNC_ENABLED
+			if menu.vsync_check.button_pressed
+			else DisplayServer.VSYNC_DISABLED
+		)
 	)
 
 	# The options a preview leaves alone: foliage edges, the foliage antialiasing level, shadow
@@ -48,23 +52,27 @@ static func preview(menu: SettingsMenu) -> void:
 	# Global renderer settings: no map is needed, so they apply from the title screen too. Shadow
 	# quality is scoped to directional shadows, as DebugRenderToggles' "Hard sun shadows" tested.
 	SunShadowQuality.set_quality(menu.shadow_quality_option.get_selected_id())
-	var skip_low_detail := menu.water_quality_option.get_selected_id() == SettingsMenu.WaterQuality.LOW
+	var skip_low_detail := (
+		menu.water_quality_option.get_selected_id() == SettingsMenu.WaterQuality.LOW
+	)
 	RenderingServer.global_shader_parameter_set("water_quality_skip_fine_detail", skip_low_detail)
 	RenderingServer.global_shader_parameter_set("water_quality_skip_refraction", skip_low_detail)
-	# The rendering toggles need the open level's environment: a no-op on the title screen, where
-	# they take effect when a level loads.
-	var controller := menu._find_level_play_controller()
-	if controller:
-		controller.get_environment_manager().apply_rendering_toggles(
-			menu.ssao_check.button_pressed,
-			menu.ssr_check.button_pressed,
-			menu.sdfgi_check.button_pressed
-		)
+	# The rendering toggles need the open map's environment (play or authoring): a no-op on the
+	# title screen, where they take effect when a map loads.
+	var env_owner: Node = menu._find_level_play_controller()
+	if env_owner == null:
+		env_owner = menu.get_tree().get_first_node_in_group(&"authoring_controller")
+	if env_owner != null and env_owner.has_method(&"get_environment_manager"):
+		var env_mgr: Variant = env_owner.call(&"get_environment_manager")
+		if env_mgr != null:
+			env_mgr.apply_rendering_toggles(
+				menu.ssao_check.button_pressed,
+				menu.ssr_check.button_pressed,
+				menu.sdfgi_check.button_pressed
+			)
 	if game_map:
 		game_map.apply_grid_visual_settings(
 			menu.cell_tint_opacity_slider.value / 100.0,
 			menu.line_thickness_slider.value,
 			menu.fade_distance_slider.value
 		)
-
-

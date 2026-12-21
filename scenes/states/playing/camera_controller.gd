@@ -151,6 +151,7 @@ func setup(game_map: GameMap) -> void:
 	)
 	markers.turn_requested.connect(_turn_toward)
 	compass = CameraCompass.attach(self)
+	compass.street_allowed = not game_map.authoring_mode
 	compass.turn_requested.connect(turn_view)
 	compass.tilt_requested.connect(_view.tilt_by)
 	compass.top_down_requested.connect(_toggle_top_down)
@@ -330,8 +331,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_reset_camera_to_home()
 		return
 
-	# F9: step into the eye view and back (debug key)
-	if key_down and key.keycode == KEY_F9:
+	# F9: step into the eye view and back (debug key; not while authoring: an orbit-only tool)
+	if key_down and key.keycode == KEY_F9 and (_active == eye or not _game_map.authoring_mode):
 		_view.toggle_street()
 		get_viewport().set_input_as_handled()
 		return

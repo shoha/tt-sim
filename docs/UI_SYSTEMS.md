@@ -362,11 +362,15 @@ loading_overlay.show_indeterminate(RoomScreen.OPENING, true, RoomScreen.OPENING_
 
 ## Camera Compass and Token Pins
 
-The play view has two camera widgets, both local to the viewer and neither synced. `CameraCompass`
-(`scenes/states/playing/camera_compass.gd`, top right) holds turn arrows, a tilt row (flatter,
-an elevation gauge that is the top-down button, steeper) and a tooltip that names the live
-Q / E mapping. The Input Hints bar carries a chip for the same mapping (`Q E`, or `Alt + Q E`
-while a brush is out). From pitch 55 degrees up, every token wears a map pin (`TokenMarkers`:
+Both play and map building share one camera compass widget (`CameraCompass`,
+`scenes/states/playing/camera_compass.gd`, top right), local to the viewer and never synced. It
+renders as one 40 px parchment pebble disc holding a two-tone needle whose vermilion end points
+world north (-Z). Clicking the disc opens a `PlayCard` directly below it containing turn arrows
+and a tilt row (flatter, an elevation gauge that doubles as the top-down button `O`, and steeper)
+with a tooltip naming the live `Q` / `E` mapping (and omitting street-view `V` text when
+`street_allowed` is false in orbit-only map building). The Input Hints bar carries a chip for the
+same mapping (`Q E`, or `Alt + Q E` while a brush is out). From pitch 55 degrees up, every token
+wears a map pin (`TokenMarkers`:
 a 44 px round picture with a tail onto the token, drawn in the world viewport, not as UI nodes);
 a hovered pin comes to the front and a left click on it picks its token. The rules, sizes and
 hit test are in `CONVENTIONS.md` "Camera System"; the owner's verdicts are in `UI_TASTE.md`.
@@ -1917,21 +1921,30 @@ field and the rail's look below).** Board item 80, "Build it with my note"; plan
   which since UI mix card 1 is the pebble's parchment `#DBD0B3`, one paper tone for both (the
   mock's lighter rail was not kept).
 - **Name pebble, top left.** `AuthoringNamePebble` (`authoring_name_pebble.gd`) shows the map's
-  name (PebbleWordsStrong) and the soft word "editing" (`NAME_MODE_WORD`) on the `Pebble` plate,
-  `EDGE` (16) from the top, level with the rail's left edge. A double click opens its field
-  (`name_edit`, still `AuthoringPanel.name_edit`, so `name_changed` and `get_map_name` are
-  unchanged); Enter or a click away closes it. The name field at the top of the card is gone.
-- **Actions, top right.** `AuthoringActions` is a row of four `Pebble`s (Undo, Redo, Save, Leave
-  with icon and word, `ACTION_ITEMS["word"]`), `EDGE` in from the top-right corner
-  (`show_at`), Leave a further 8 px apart. Save is `Pebble.Kind.PRIMARY` (sunflower) reading
-  "Save . Unsaved" while dirty, a quiet "Save" when clean. Tooltips go through `Pebble.hint`,
-  which a refit no longer clears. The rail and the card start under the name pebble
-  (`tab_top_margin = AuthoringChrome.RAIL_TOP`, 72). The row is anchored top right and grows
-  leftwards, and it is the camera compass's shelf: it joins `CameraCompass.SHELF_GROUP`, and
-  while it shows (`compass_shelf()`) the compass stands `SHELF_GAP` (8 px) under it,
-  right-aligned to the same edge; `AuthoringWelcome` joins `CameraCompass.BELOW_GROUP` and the
-  compass stands it under itself (`stand_below_compass`). `test_authoring_hubs.gd` checks that no
-  two of them overlap at 1280x720 and 1920x1080 at Interface sizes Auto, 100 and 150.
+  name (`PebbleWordsStrong`, ellipsized past `MAX_WIDTH = 320` with full name in tooltip) and the
+  soft word "editing" (`NAME_MODE_WORD`) on the `Pebble` plate (`PAD = Pebble.PAD = 18`), at
+  `(EDGE, EDGE)` (`16, 16`), focusable (`FOCUS_ALL`) with a pointing-hand cursor. A double click
+  or pressing Enter opens its `LineEdit` (`name_edit`, still `AuthoringPanel.name_edit`, so
+  `name_changed` and `get_map_name` are unchanged); Enter or a click away closes it. The name
+  field at the top of the card is gone.
+- **Actions, top right & utilities, bottom right.** `AuthoringActions` is a row of four `Pebble`s
+  (Undo, Redo, Save, Leave with icon and word, `ACTION_ITEMS["word"]`), `EDGE` in from the
+  top-right corner (`show_at`), Leave a further 8 px apart. Save is `Pebble.Kind.PRIMARY`
+  (sunflower) reading "Save . Unsaved" while dirty, a quiet "Save" when clean. Tooltips go
+  through `Pebble.hint`, which a refit no longer clears. The rail and the card start under the
+  name pebble (`tab_top_margin = AuthoringChrome.RAIL_TOP`, 72). The row is anchored top right
+  and grows leftwards, and it is the camera compass's shelf: it joins `CameraCompass.SHELF_GROUP`,
+  and while it shows (`compass_shelf()`) the single folded compass disc stands `SHELF_GAP` (8 px)
+  under it, right-aligned to the same edge; `AuthoringWelcome` (`PlayCard`, `RIGHT_MARGIN = EDGE`)
+  joins `CameraCompass.BELOW_GROUP` and the compass stands it under itself (`stand_below_compass`,
+  both closed and with its `PlayCard` open). Bottom right (`EDGE` in from bottom and right),
+  `AuthoringPanel` holds two quiet `Pebble`s (`AuthoringUtilities`, registered in
+  `InputHints.FLOORS`): `Measure` (toggles `MeasureTool`, synced with `M` and highlighted picked
+  while active) and `Settings` (opens `SettingsMenu` live without leaving map building).
+  `AuthoringController` sets the base `InputHints` row (`CameraRig.play_hints(false)`) on open,
+  updates on `InputProfile.profile_changed`, keeps `F1 Help` beside brush and measure hints, and
+  clears all hints on `teardown()`. `test_authoring_hubs.gd` checks that no two elements overlap
+  at 1280x720 and 1920x1080 at Interface sizes Auto, 100 and 150.
 - **The rail.** `DrawerContainer.rail_discs` turns on `IconRail.discs`: each item is a plain
   Control cell (`IconRail.disc_cell_width`, 100 px at the 48 px `RAIL_ITEM_SIZE`) holding a bare
   glyph button, its word under it (`RailLabel`, the picked word `RailLabelPicked`, ink) and its
@@ -2001,9 +2014,9 @@ neither a pane nor the controller: the material, the footer actions and their wo
   Buildings, Village; `rail_items` entries carry `group`, `IconRail.add_gap`). Actions sit under
   it, after a bigger gap. The rail and its actions fit a 1280x720 window (771 virtual px tall).
 - **Words and keys.** Every rail item's tooltip is its name, key and one line; Undo and Redo name
-  the edit they act on ("Undo Raise (Ctrl+Z)", "Nothing to undo") and toast it ("Undid Raise"),
-  Save says whether anything is unsaved and answers Ctrl+S, Leave says Esc. The map name field
-  has no caption line (tooltip and accessible name instead).
+  the edit they act on ("Undo Raise (Ctrl+Z)", "Nothing to undo") and toast it ("Undone: Raise" /
+  "Redone: Raise"), Save says whether anything is unsaved and answers Ctrl+S, Leave says Esc. The
+  map name field has no caption line (tooltip and accessible name instead).
 - **First strokes.** `AuthoringWelcome`: a paper card at the top center of the board, two lines
   and "Got it", shown the first time a user opens map building, put away by the button or by the
   first edit and then never again (`UiPreferences` `authoring_welcome_done`). It fades in

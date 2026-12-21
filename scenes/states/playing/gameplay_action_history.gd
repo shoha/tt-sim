@@ -1,19 +1,21 @@
 class_name GameplayActionHistory
 extends Node
 
-## Undo stack for gameplay actions (damage, visibility, removal).
-## Host/GM only. Records actions before they happen and replays reversals
-## through the standard GameState API on undo, and (when a token lookup is
-## registered) through the live token's real mutators as well — see
-## set_token_lookup().
+## Undo/redo stacks for gameplay actions (damage, visibility, removal, spawn).
+## Host/GM only. Records actions before they happen and replays reversals on undo
+## and forward changes on redo through the standard GameState API, and (when a
+## token lookup is registered) through the live token's real mutators as well —
+## see set_token_lookup().
 
 signal removal_undo_requested(action: Dictionary)
+signal spawn_redo_requested(action: Dictionary)
 
 enum ActionType { PROPERTY_CHANGE, TOKEN_REMOVAL, TOKEN_SPAWN }
 
 const MAX_HISTORY := 30
 
 var _stack: Array[Dictionary] = []
+var _redo_stack: Array[Dictionary] = []
 
 ## Optional lookup used to find the live token for a network_id so undo/redo
 ## can replay through the token's real mutators (heal(), take_damage(), etc.)
@@ -139,6 +141,13 @@ func undo() -> String:
 	return _undo(_stack.pop_back())
 
 
+## Redo the most recently undone action. Returns a description string, or "" if empty.
+func redo() -> String:
+	if _redo_stack.is_empty():
+		return ""
+	return _redo(_redo_stack.pop_back())
+
+
 ## Undo one recorded entry wherever it sits in the stack (a toast's Undo, when other
 ## actions may have followed it). Returns its description, or "" when it is no longer in
 ## the stack: already undone by Ctrl+Z, or dropped past MAX_HISTORY.
@@ -158,6 +167,23 @@ func _undo(action: Dictionary) -> String:
 			_undo_token_removal(action)
 		ActionType.TOKEN_SPAWN:
 			_undo_token_spawn(action)
+	_redo_stack.append(action)
+	if _redo_stack.size() > MAX_HISTORY:
+		_redo_stack.pop_front()
+	return action.get("description", "action")
+
+
+func _redo(action: Dictionary) -> String:
+	match action.type:
+		ActionType.PROPERTY_CHANGE:
+			_redo_property_change(action)
+		ActionType.TOKEN_REMOVAL:
+			_redo_token_removal(action)
+		ActionType.TOKEN_SPAWN:
+			_redo_token_spawn(action)
+	_stack.append(action)
+	if _stack.size() > MAX_HISTORY:
+		_stack.pop_front()
 	return action.get("description", "action")
 
 
@@ -166,17 +192,29 @@ func can_undo() -> bool:
 	return not _stack.is_empty()
 
 
-## Clear the entire stack (call on level change).
+## Whether there are undone actions to redo.
+func can_redo() -> bool:
+	return not _redo_stack.is_empty()
+
+
+## Clear both undo and redo stacks (call on level change).
 func clear() -> void:
 	_stack.clear()
+	_redo_stack.clear()
 
 
-## Get the number of actions in the stack.
+## Get the number of actions in the undo stack.
 func get_count() -> int:
 	return _stack.size()
 
 
+## Get the number of actions in the redo stack.
+func get_redo_count() -> int:
+	return _redo_stack.size()
+
+
 func _push(action: Dictionary) -> void:
+	_redo_stack.clear()
 	_stack.append(action)
 	if _stack.size() > MAX_HISTORY:
 		_stack.pop_front()
@@ -184,16 +222,44 @@ func _push(action: Dictionary) -> void:
 
 func _undo_property_change(action: Dictionary) -> void:
 	if action.get("compound", false):
-		var changes: Array = action.changes
+		var changes := _ordered_compound_changes(action.changes, true)
 		GameState.begin_batch_update()
-		for i in range(changes.size() - 1, -1, -1):
-			var change: Dictionary = changes[i]
+		for change: Dictionary in changes:
 			GameState.update_token_property(change.network_id, change.property, change.old_value)
 			_apply_property_to_live_token(change.network_id, change.property, change.old_value)
 		GameState.end_batch_update()
 	else:
 		GameState.update_token_property(action.network_id, action.property, action.old_value)
 		_apply_property_to_live_token(action.network_id, action.property, action.old_value)
+
+
+func _redo_property_change(action: Dictionary) -> void:
+	if action.get("compound", false):
+		var changes := _ordered_compound_changes(action.changes, false)
+		GameState.begin_batch_update()
+		for change: Dictionary in changes:
+			GameState.update_token_property(change.network_id, change.property, change.new_value)
+			_apply_property_to_live_token(change.network_id, change.property, change.new_value)
+		GameState.end_batch_update()
+	else:
+		GameState.update_token_property(action.network_id, action.property, action.new_value)
+		_apply_property_to_live_token(action.network_id, action.property, action.new_value)
+
+
+## Orders a compound action's property changes for replay (reversed on undo, forward on redo),
+## keeping `max_health` ahead of `current_health` so `heal()` is never clamped by a stale lower cap.
+static func _ordered_compound_changes(changes: Array, reverse: bool) -> Array[Dictionary]:
+	var max_hp: Array[Dictionary] = []
+	var rest: Array[Dictionary] = []
+	var count := changes.size()
+	for idx in count:
+		var change: Dictionary = changes[count - 1 - idx if reverse else idx]
+		if change.get("property", "") == "max_health":
+			max_hp.append(change)
+		else:
+			rest.append(change)
+	max_hp.append_array(rest)
+	return max_hp
 
 
 ## Replay a property reversal through the live token's real mutators (in
@@ -248,16 +314,40 @@ func _undo_token_removal(action: Dictionary) -> void:
 	removal_undo_requested.emit(action)
 
 
-## Undo a spawn: look the live token up and remove it through the real removal
-## path. No-ops quietly if no lookup/remove callable is registered or the token
-## is already gone.
+## Redo a token removal: remove the restored token again through the real removal path.
+func _redo_token_removal(action: Dictionary) -> void:
+	if not _token_lookup.is_valid() or not _remove_callable.is_valid():
+		return
+	var token = _token_lookup.call(action.network_id)
+	if not is_instance_valid(token):
+		return
+	if token is BoardToken:
+		var board_token := token as BoardToken
+		action["token_state_dict"] = TokenState.from_board_token(board_token).to_dict()
+	_remove_callable.call(token)
+
+
+## Undo a spawn: snapshot the live token for a possible redo, then remove it through
+## the real removal path. No-ops quietly if no lookup/remove callable is registered
+## or the token is already gone.
 func _undo_token_spawn(action: Dictionary) -> void:
 	if not _token_lookup.is_valid() or not _remove_callable.is_valid():
 		return
 	var token = _token_lookup.call(action.network_id)
 	if not is_instance_valid(token):
 		return
+	if token is BoardToken:
+		var board_token := token as BoardToken
+		action["token_state_dict"] = TokenState.from_board_token(board_token).to_dict()
+		action["pack_id"] = board_token.pack_id
+		action["asset_id"] = board_token.asset_id
+		action["variant_id"] = board_token.variant_id
 	_remove_callable.call(token)
+
+
+## Redo an undone spawn: ask the spawner to recreate the token from the snapshot taken on undo.
+func _redo_token_spawn(action: Dictionary) -> void:
+	spawn_redo_requested.emit(action)
 
 
 func _describe_property_change(property: String, old_value: Variant, new_value: Variant) -> String:

@@ -17,14 +17,14 @@ const BUTTON := "Pick up %s"
 
 var _tool: StringName = &""
 var _label: Label
-var _button: Button
+var _button: Pebble
 ## The single-select tile rows of the pane and the tile each had picked.
 var _picks: Dictionary = {}
 
 
 func _init() -> void:
 	name = "PutDownNotice"
-	theme_type_variation = &"Card"
+	theme_type_variation = &"Inset"
 	visible = false
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"BoxContainerSnug"
@@ -41,13 +41,14 @@ func _init() -> void:
 	_label.custom_minimum_size = Vector2(1, 0)
 	_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(_label)
-	_button = Button.new()
+	_button = Pebble.make("", "", Pebble.Kind.QUIET)
 	_button.name = "PutDownPickUp"
+	_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_button.pressed.connect(func() -> void: pick_up_requested.emit(_tool))
 	column.add_child(_button)
 
 
-## Shows the card for `tool`, whose pane `pane` holds the tiles to clear.
+## Shows the notice for `tool`, whose pane `pane` holds the tiles to clear.
 func show_for(tool: ToolDescriptor, pane: Node) -> void:
 	hide_notice()
 	_tool = tool.id
@@ -58,7 +59,7 @@ func show_for(tool: ToolDescriptor, pane: Node) -> void:
 			_picks[row] = row.selected
 			row.clear_selection()
 	_label.text = TEXT % tool.label
-	_button.text = BUTTON % tool.label
+	_button.words = BUTTON % tool.label
 	visible = true
 
 

@@ -75,8 +75,14 @@ static func run(base: Node, step: Dictionary) -> String:
 			var out := PackedStringArray()
 			var compass: CameraCompass = cc.compass
 			compass.sync_keys(bool(step.get("brush", false)))
-			out.append("tooltip: " + compass._get_tooltip(Vector2(compass.size.x * 0.5, 10.0)))
-			out.append("button tip: " + compass._get_tooltip(Vector2(compass.size.x * 0.5 + 54.0, 30.0)))
+			out.append("tooltip: " + compass._get_tooltip(compass._dial_center()))
+			var was_open := compass.is_card_open()
+			if not was_open:
+				compass.toggle_card()
+			var right_btn := compass._turn_center() + Vector2(CameraCompass.TILT_REACH, 0.0)
+			out.append("button tip: " + compass._get_tooltip(right_btn))
+			if not was_open:
+				compass.toggle_card()
 			return "\n".join(out)
 		"clip":
 			var rig := ClipRig.new()
@@ -177,8 +183,12 @@ static func _atlas(gm: GameMap, path: String) -> String:
 			mesh_box = b if first else mesh_box.merge(b)
 			first = false
 		var center: Vector3 = body.global_position + (look.offset as Vector3)
+		var fmt := (
+			"%s cell %d r %.2f hh %.2f color %s"
+			+ " | body px %s center px %s | shape c %s s %s | mesh c %s s %s"
+		)
 		out.append(
-			"%s cell %d r %.2f hh %.2f color %s | body px %s center px %s | shape c %s s %s | mesh c %s s %s"
+			fmt
 			% [
 				token.token_name,
 				portraits.cell_of(String(look.key)),
@@ -190,7 +200,7 @@ static func _atlas(gm: GameMap, path: String) -> String:
 				str(shapes.get_center().snapped(Vector3.ONE * 0.01)),
 				str(shapes.size.snapped(Vector3.ONE * 0.01)),
 				str(mesh_box.get_center().snapped(Vector3.ONE * 0.01)),
-				str(mesh_box.size.snapped(Vector3.ONE * 0.01))
+				str(mesh_box.size.snapped(Vector3.ONE * 0.01)),
 			]
 		)
 	return "\n".join(out)
@@ -301,15 +311,17 @@ class ClipRig:
 		_diffs.append(diff)
 		_prev = data
 		_log.append(
-			"%d yaw %.2f dot_published %.6f turning %s diff %d pitch %.2f"
-			% [
-				_frame,
-				cc.current_yaw(),
-				published.dot(back),
-				str(cc.is_turning()),
-				diff,
-				cc.current_pitch()
-			]
+			(
+				"%d yaw %.2f dot_published %.6f turning %s diff %d pitch %.2f"
+				% [
+					_frame,
+					cc.current_yaw(),
+					published.dot(back),
+					str(cc.is_turning()),
+					diff,
+					cc.current_pitch()
+				]
+			)
 		)
 		image.resize(width, width * 9 / 16, Image.INTERPOLATE_LANCZOS)
 		image.save_png(dir.path_join("%s_%04d.png" % [clip_name, _frame]))

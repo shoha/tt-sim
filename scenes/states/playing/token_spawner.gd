@@ -508,9 +508,12 @@ func clear_level_tokens() -> void:
 	_token_signal_connections.clear()
 
 
-## Handle undo of a token removal: re-create the token from saved state.
+## Handle undo of a token removal (or redo of an undone spawn): re-create the token
+## from saved state.
 func _on_removal_undo_requested(action: Dictionary) -> void:
 	if not NetworkManager.has_gm_access() or not _game_map:
+		return
+	if not action.has("token_state_dict"):
 		return
 	var token_state := TokenState.from_dict(action.token_state_dict)
 	# A remove immediately followed by Ctrl+Z can land while the removed token's node

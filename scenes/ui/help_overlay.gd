@@ -123,22 +123,25 @@ func _get_shortcut_data() -> Array:
 		host = get_tree().get_first_node_in_group(&"authoring_controller")
 	var offer: Variant = host.get("offer") if host != null else null
 	building.append_array(tool_registry.help_rows(tool_descriptor.AUTHORING, offer))
-	building.append_array(
-		[
+	(
+		building
+		. append_array(
 			[
-				"Shift + scroll / [ ]",
-				"Brush size (Place: resize the prop under the cursor; Bridge: its width)",
-			],
-			[
-				InputProfile.label(&"brush_shape"),
-				"The brush's other shape: Water's river or pond, Fire's area or line",
-			],
-			["Right-click / Esc", "Cancel the stroke in progress"],
-			["Right-click", "Remove a prop, or put the brush down"],
-			["Delete", "Remove the prop under the cursor"],
-			["Ctrl+Z / Ctrl+Y", "Undo / redo a stroke"],
-			["Ctrl+S", "Save the map"],
-		]
+				[
+					"Shift + scroll / [ ]",
+					"Brush size (Place: resize the prop under the cursor; Bridge: its width)",
+				],
+				[
+					InputProfile.label(&"brush_shape"),
+					"The brush's other shape: Water's river or pond, Fire's area or line",
+				],
+				["Right-click / Esc", "Cancel the stroke in progress"],
+				["Right-click", "Remove a prop, or put the brush down"],
+				["Delete", "Remove the prop under the cursor"],
+				["Ctrl+Z / Ctrl+Y", "Undo / redo a stroke"],
+				["Ctrl+S", "Save the map"],
+			]
+		)
 	)
 	return [
 		{
@@ -147,12 +150,19 @@ func _get_shortcut_data() -> Array:
 			[
 				[InputProfile.label(&"wasd"), "Pan camera"],
 				[InputProfile.label(&"zoom"), "Zoom"],
-				["Q / E", "Turn the view a quarter (also the compass buttons, top right)"],
+				["Q / E", "Turn the view a quarter (also in the compass card, top right)"],
 				["[ / ]", "Turn the view too, while no brush is out (a brush's size otherwise)"],
 				["Alt + Q / E", "Turn the view while a brush is out (Q / E turn the brush)"],
-				["Alt + left-drag", "Tilt and orbit the view (up and down tilts, sideways turns freely)"],
-				["O", "Top-down view; press again to go back (also the gauge under the compass)"],
-				[InputProfile.label(&"reset_camera"), "Reset camera (position, zoom, turn and tilt)"],
+				[
+					"Alt + left-drag",
+					"Tilt and orbit the view (up and down tilts, sideways turns freely)"
+				],
+				["O", "Top-down view; press again to go back (also the gauge in the compass card)"],
+				["V", "Step down to street view and back (play only)"],
+				[
+					InputProfile.label(&"reset_camera"),
+					"Reset camera (position, zoom, turn and tilt)"
+				],
 			],
 		},
 		{
@@ -175,7 +185,7 @@ func _get_shortcut_data() -> Array:
 			"entries":
 			[
 				[InputProfile.label(&"pause"), "Pause / close menu"],
-				["Ctrl+Z", "Undo last action"],
+				["Ctrl+Z / Ctrl+Y", "Undo / redo last action"],
 				["F1", "Toggle this help"],
 			],
 		},

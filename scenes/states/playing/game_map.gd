@@ -38,6 +38,9 @@ var authoring_mode: bool = false
 ## Set by an owner that loads a map without a LevelPlayController (AuthoringController), so
 ## input and the camera wait during that load exactly as they do during a play-time load.
 var map_loading: bool = false
+## Active map name set by an owner without a LevelPlayController (AuthoringController), so F3
+## logs the active map name instead of "unknown".
+var active_map_name: String = ""
 ## The eye view sets this while it is the view: the world viewport is raised to MSAA 4x and put
 ## back to the player's Antialiasing setting when it goes false (EyeView.activate / deactivate).
 var eye_view_antialiasing: bool = false:
@@ -186,6 +189,8 @@ func setup_authoring() -> void:
 	authoring_mode = true
 	# Authoring is orbit-only: a map at the eye returns to the orbit rig (its pose restored) first.
 	_camera_controller.leave_eye()
+	if _camera_controller.compass:
+		_camera_controller.compass.street_allowed = false
 	if gameplay_menu:
 		gameplay_menu.visible = false
 		gameplay_menu.process_mode = Node.PROCESS_MODE_DISABLED
@@ -310,20 +315,28 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 
-			# Undo (Ctrl+Z) — GM only. While a brush is out (the Events pane's in play, an
-			# authoring tool) Ctrl+Z is its owner's: the live or authoring history.
-			if event.keycode == KEY_Z and event.ctrl_pressed and not event.shift_pressed:
-				if (
-					_action_history
-					and not (_brush_tool and _brush_tool.is_active())
-					and NetworkManager.has_gm_access()
-					and _action_history.can_undo()
-				):
-					var desc := _action_history.undo()
-					if desc != "":
-						UIManager.show_info("Undone: %s" % desc)
-					get_viewport().set_input_as_handled()
-					return
+	# Undo / Redo (ui_undo / ui_redo: Ctrl+Z / Ctrl+Y / Cmd+Shift+Z) — GM only in play.
+	# In authoring or while a brush is out (the Events pane's in play, an authoring tool),
+	# undo and redo belong to that owner's history.
+	if (
+		not authoring_mode
+		and not _is_text_input_focused()
+		and _action_history
+		and not (_brush_tool and _brush_tool.is_active())
+		and NetworkManager.has_gm_access()
+	):
+		if event.is_action_pressed("ui_undo") and _action_history.can_undo():
+			var desc := _action_history.undo()
+			if desc != "":
+				UIManager.show_info("Undone: %s" % desc)
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_redo") and _action_history.can_redo():
+			var desc := _action_history.redo()
+			if desc != "":
+				UIManager.show_info("Redone: %s" % desc)
+			get_viewport().set_input_as_handled()
+			return
 
 	# Authoring's brush, exclusive with the two tools below. Keys typed into a text field
 	# (the map name) are not brush shortcuts; mouse buttons over the drawer stay the
@@ -659,6 +672,9 @@ func get_performance_overlay() -> PerformanceOverlay:
 func get_current_map_name() -> String:
 	if _level_play_controller and _level_play_controller.active_level_data:
 		return _level_play_controller.active_level_data.level_name
+	var named := active_map_name.strip_edges()
+	if not named.is_empty():
+		return named
 	return "unknown"
 
 
@@ -810,7 +826,6 @@ func apply_grid_visual_settings(
 	cell_tint_opacity: float, line_thickness: float, fade_radius: float
 ) -> void:
 	_visual_effects.apply_grid_visual_settings(cell_tint_opacity, line_thickness, fade_radius)
-
 
 
 ## Gives wind materials created after load (AuthoredScatter.species_added: a species first
