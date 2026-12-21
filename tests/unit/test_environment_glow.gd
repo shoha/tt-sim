@@ -54,12 +54,11 @@ func test_every_preset_gets_the_one_tuning_at_its_own_glow() -> void:
 ## Hell and ethereal keep their own Classic glow (BEFORE_C5D) for a player on Classic; under Painted
 ## they draw in the Otherworld realms, and the scene host turns the preset's glow off while it holds
 ## the environment and gives it back on release.
-func test_the_realms_glow_is_the_painted_look_s_and_classic_keeps_its_own() -> void:
+func test_the_realms_glow_is_the_painted_look_s() -> void:
 	for preset_name: String in ["hell", "ethereal"]:
-		var drawn := RenderStyle.resolve({}, preset_name, RenderStyle.CHOICE_PAINTED)
-		assert_eq(drawn["style"], RenderStyle.PAINTED, preset_name + " paints")
+		var drawn := RenderStyle.resolve({}, preset_name)
 		var env := EnvironmentPresets.create_environment(preset_name)
-		assert_true(env.glow_enabled, preset_name + " glows on Classic")
+		assert_true(env.glow_enabled, preset_name + " starts with preset glow")
 		var scene := PainterScene.new()
 		var sun := DirectionalLight3D.new()
 		assert_true(scene.take(env, sun, drawn["sheet"], drawn["mood"], 30.0), preset_name)
@@ -126,7 +125,9 @@ func test_the_threshold_is_not_a_level_override_elsewhere() -> void:
 	var world_env: WorldEnvironment = autofree(WorldEnvironment.new())
 	# The Color pane's keys on a sunset level leave the preset's threshold alone.
 	EnvironmentPresets.apply_to_world_environment(
-		world_env, "outdoor_sunset", {"glow_intensity": 1.0, "glow_strength": 1.5, "glow_bloom": 0.3}
+		world_env,
+		"outdoor_sunset",
+		{"glow_intensity": 1.0, "glow_strength": 1.5, "glow_bloom": 0.3}
 	)
 	assert_almost_eq(world_env.environment.glow_hdr_threshold, 0.8, 0.0001, "sunset level")
 	# A hand-written override reaches the config only on a preset that carries the key.
@@ -209,7 +210,9 @@ func test_strong_wash_presets_keep_their_bloom_and_scale_the_wash() -> void:
 	# Hell, ethereal and outdoor_sunset keep their own bloom; their scale gives the wash a map
 	# without fire gets: bloom shares 0.0684, 0.0868 and 0.040 at 0.5.
 	var rows: Array = [
-		["hell", 0.15, 0.38, 0.0684], ["ethereal", 0.2, 0.31, 0.0868], ["outdoor_sunset", 0.1, 0.4, 0.04]
+		["hell", 0.15, 0.38, 0.0684],
+		["ethereal", 0.2, 0.31, 0.0868],
+		["outdoor_sunset", 0.1, 0.4, 0.04]
 	]
 	for row: Array in rows:
 		var preset: Dictionary = EnvironmentPresets.PRESETS[row[0]]

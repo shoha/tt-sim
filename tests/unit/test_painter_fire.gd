@@ -58,8 +58,10 @@ func _instances() -> int:
 		# (The masses' shadow twin shares node 0's MultiMesh: counted once.)
 		var twin := (
 			node is GeometryInstance3D
-			and (node as GeometryInstance3D).cast_shadow
-			== GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			and (
+				(node as GeometryInstance3D).cast_shadow
+				== GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			)
 		)
 		if not node.is_queued_for_deletion() and node is MultiMeshInstance3D and not twin:
 			total += (node as MultiMeshInstance3D).multimesh.instance_count
@@ -79,13 +81,17 @@ func test_the_burn_shaders_parse_and_keep_the_tree_uniforms() -> void:
 		assert_ne(plain, burning)
 		assert_true(burning.ends_with("burn.gdshader"), burning)
 	for path: String in [
-		PainterTrees.STROKE_SHADER, PainterTrees.BLOCKIN_SHADER,
-		PainterTrees.STROKE_BARE_SHADER, PainterTrees.BLOCKIN_BARE_SHADER
+		PainterTrees.STROKE_SHADER,
+		PainterTrees.BLOCKIN_SHADER,
+		PainterTrees.STROKE_BARE_SHADER,
+		PainterTrees.BLOCKIN_BARE_SHADER
 	]:
 		var names: Array = []
 		for u: Dictionary in (load(path) as Shader).get_shader_uniform_list():
 			names.append(u["name"])
-		assert_does_not_have(names, "burn", "%s carries no burn: Painted trees cost what they did" % path)
+		assert_does_not_have(
+			names, "burn", "%s carries no burn: Painted trees cost what they did" % path
+		)
 
 
 func test_a_tree_an_event_takes_leaves_its_cell_and_comes_back() -> void:
@@ -166,9 +172,7 @@ func test_a_held_tree_whose_row_left_is_erased_when_the_event_lets_go() -> void:
 
 func test_the_ground_roles_know_burnt_ground() -> void:
 	assert_eq(GroundRoles.surface_role("ash"), "char", "the event fire's ash")
-	assert_eq(
-		GroundRoles.biome_role("burnt_forest"), "ash", "its burnt biome is a biome ground"
-	)
+	assert_eq(GroundRoles.biome_role("burnt_forest"), "ash", "its burnt biome is a biome ground")
 	assert_eq(GroundRoles.biome_role("temperate_forest_summer_s1"), "floor")
 	assert_eq(GroundRoles.surface_role("forest_floor_litter"), "floor")
 	assert_has(GroundRoles.ROLES, "char")
@@ -233,31 +237,21 @@ func test_a_painted_building_can_be_taken_and_burned_and_let_go() -> void:
 	assert_eq(buildings.take(structures.get_child(0)), {}, "released: nothing painted")
 
 
-func test_every_painted_fire_edit_still_finds_its_text() -> void:
-	for path: String in FireVariants.EDITS:
-		var code := FileAccess.get_file_as_string(path)
-		for edit: Array in FireVariants.EDITS[path]:
-			assert_true(code.contains(edit[0]), "%s still has: %s" % [path, edit[0]])
-
-
-func test_classic_draws_the_original_fire_shaders_and_painted_the_variants() -> void:
-	FireVariants.set_painted(false)
-	for path: String in FireVariants.EDITS:
-		assert_eq(FireVariants.shader_for(path), load(path), "Classic keeps %s" % path)
-	FireVariants.set_painted(true)
-	for path: String in FireVariants.EDITS:
-		var variant := FireVariants.shader_for(path)
-		var original := load(path) as Shader
-		assert_ne(variant.code, original.code, "%s differs" % path)
-		var names: Array = []
-		for u: Dictionary in variant.get_shader_uniform_list():
-			names.append(u["name"])
-		var want: Array = []
-		for u: Dictionary in original.get_shader_uniform_list():
-			want.append(u["name"])
-		assert_eq(names, want, "%s keeps its uniforms" % path)
-	assert_true(FireVariants.variant(FireVariants.PUFF).code.contains(FireVariants.STEPPED))
-	FireVariants.set_painted(false)
+func test_fire_shaders_carry_the_folded_painted_edits_directly() -> void:
+	var puff := load("res://shaders/event_puff.gdshader") as Shader
+	var smoke := load("res://shaders/fire_smoke.gdshader") as Shader
+	var burn := load("res://shaders/ground_burn.gdshader") as Shader
+	for shader: Shader in [puff, smoke, burn]:
+		assert_not_null(shader)
+	assert_gt(puff.get_shader_uniform_list().size(), 0, "event_puff compiles")
+	assert_gt(burn.get_shader_uniform_list().size(), 0, "ground_burn compiles")
+	assert_true(puff.code.contains("(floor(TIME * 10.0) / 10.0)"), "puff time is stepped")
+	assert_true(puff.code.contains("FIRE_CORE = vec3(1.0, 0.86, 0.36);"), "warm flame core")
+	assert_true(puff.code.contains("BRUSH_LILAC"), "layered brush dust puff folded in")
+	assert_true(smoke.code.contains("SMOKE_PALE = vec3(0.7, 0.61, 0.66);"), "warm lilac smoke")
+	assert_true(smoke.code.contains("SUN_TINT = 0.5;"), "smoke takes sun tint")
+	assert_true(burn.code.contains("CHAR_TINT = vec3(0.36, 0.24, 0.17);"), "warm brown char")
+	assert_engine_error(0, "all three fire shaders compile cleanly")
 
 
 func test_the_painted_ground_mirrors_the_terrains_fire_bake_and_lets_go() -> void:
@@ -266,7 +260,9 @@ func test_the_painted_ground_mirrors_the_terrains_fire_bake_and_lets_go() -> voi
 	var bake := ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
 	FireLook.bind_glow(terrain, bake, Vector4(1, 2, 3, 4))
 	FireLook.mirror_glow(painted, terrain)
-	assert_eq(painted.get_shader_parameter("fire_present"), 1, "it takes the bake the terrain holds")
+	assert_eq(
+		painted.get_shader_parameter("fire_present"), 1, "it takes the bake the terrain holds"
+	)
 	assert_eq(painted.get_shader_parameter("fire_sim_rect"), Vector4(1, 2, 3, 4))
 	FireLook.bind_glow(terrain, null, Vector4.ZERO)
 	assert_eq(painted.get_shader_parameter("fire_present"), 0, "and follows the field letting go")

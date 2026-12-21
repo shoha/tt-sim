@@ -18,7 +18,9 @@ const OTHER_MOODS: Array[String] = [
 func test_each_realm_resolves_a_whole_day_and_keeps_the_clock() -> void:
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	for mood: String in REALMS:
-		var names: Array = (core[mood] as Array).map(func(f: Dictionary) -> String: return f["name"])
+		var names: Array = (core[mood] as Array).map(
+			func(f: Dictionary) -> String: return f["name"]
+		)
 		assert_eq(names, DAY, "%s has five keyframes" % mood)
 		assert_false(PainterSheet.is_still(core, mood), "%s follows the clock" % mood)
 		assert_eq(PainterSheet.clock_elevation(core, mood, -20.0), -20.0, mood)
@@ -70,7 +72,9 @@ func test_the_realms_day_has_no_step() -> void:
 		var what := ""
 		for minute in 24 * 60 + 1:
 			var h := minute / 60.0
-			var tones := PainterSheet.tones(core, mood, DefaultSun.settings_for_time(h).elevation_degrees)
+			var tones := PainterSheet.tones(
+				core, mood, DefaultSun.settings_for_time(h).elevation_degrees
+			)
 			for name: String in tones:
 				if not prev.has(name):
 					continue
@@ -102,7 +106,9 @@ func test_the_realms_day_has_no_step() -> void:
 func test_the_crowns_colour_has_no_step() -> void:
 	const COLOR_STEP := 0.06
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
-	var windows := {"otherworld.fey": [5.5, 7.0], "otherworld.ember": [4.0, 5.0], "summer": [4.0, 7.0]}
+	var windows := {
+		"otherworld.fey": [5.5, 7.0], "otherworld.ember": [4.0, 5.0], "summer": [4.0, 7.0]
+	}
 	var rows: Array[int] = []
 	var table := PainterTreeTones.row_table()
 	for species: String in table:
@@ -128,9 +134,10 @@ func test_the_crowns_colour_has_no_step() -> void:
 						var d: float = (lab_of.call(a) as Vector3).distance_to(lab_of.call(b))
 						if d > worst:
 							worst = d
-							what = "%s row %d tone %d at %.2f h: #%s -> #%s" % [
-								mood, y, x, h, b.to_html(false), a.to_html(false)
-							]
+							what = (
+								"%s row %d tone %d at %.2f h: #%s -> #%s"
+								% [mood, y, x, h, b.to_html(false), a.to_html(false)]
+							)
 			prev = pal
 			h += 1.0 / 60.0
 		gut.p("largest crown step: %s (%.3f)" % [what, worst])
@@ -151,7 +158,9 @@ func test_feys_valley_air_turns_slowly() -> void:
 	for minute in 24 * 60 + 1:
 		var h := minute / 60.0
 		var el := DefaultSun.settings_for_time(h).elevation_degrees
-		var lab := PainterSheet.oklab_of(PainterSheet.tone_lch(core, "otherworld.fey", "valley-air", el))
+		var lab := PainterSheet.oklab_of(
+			PainterSheet.tone_lch(core, "otherworld.fey", "valley-air", el)
+		)
 		if prev != Vector3.INF:
 			var d := Vector2(lab.y, lab.z).distance_to(Vector2(prev.y, prev.z))
 			if d > worst:
@@ -212,7 +221,9 @@ func test_the_key_swings_and_never_flips() -> void:
 						"%s at %d min: flat faces are near their shade" % [mood, minute]
 					)
 			last = dir
-		gut.p("%s: the key turns at most %.2f deg a minute, at least %.1f up" % [mood, worst, lowest])
+		gut.p(
+			"%s: the key turns at most %.2f deg a minute, at least %.1f up" % [mood, worst, lowest]
+		)
 		assert_lt(worst, MAX_TURN_DEG, mood)
 		assert_gt(lowest, 8.9, "%s: the key is never lower than key-min" % mood)
 	for path: String in [
@@ -237,14 +248,12 @@ func test_outside_the_realms_the_key_follows_the_sun_to_the_top() -> void:
 
 
 func test_the_time_control_shows_on_a_realm_map() -> void:
-	var open := {"style": RenderStyle.PAINTED, "sheet": "", "mood": ""}
+	var open := {}
 	var manager := LevelEnvironmentManager.new()
 	var seen: Array[bool] = []
 	manager.painted_look_changed.connect(
 		func(_state: Dictionary) -> void: seen.append(manager.has_clock(open))
 	)
-	var was := RenderStyle.choice
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 	manager.set("_preset", "hell")
 	manager.set_look(open)
 	manager.set("_preset", "ethereal")
@@ -253,4 +262,3 @@ func test_the_time_control_shows_on_a_realm_map() -> void:
 	manager.apply_render_style()
 	assert_eq(seen, [true, true, false], "Ember and Fey show it, the editing light hides it")
 	manager.clear()
-	RenderStyle.choice = was

@@ -33,7 +33,8 @@ func test_terrain_samples_match_the_real_ground_and_skirt() -> void:
 		]
 	)
 	var doc := TerrainMeshBuilder.warmup_document()
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic ground warmup parity test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	# The document names no palette surface, so the real terrain warns and uses a plain ground.
 	assert_engine_error(1, "one warning naming the missing surface")
@@ -158,7 +159,9 @@ func test_foliage_samples_cover_both_wind_shaders_with_the_real_layouts() -> voi
 	assert_true(shaders.has(WindFoliage.get_shader_ground_no_aa()), "the ground-cover no-AA shader")
 	var count := WindFoliage.wind_shaders().size()
 	for format in layouts:
-		assert_eq(layouts[format].size(), count, "layout %d is warmed on every wind shader" % format)
+		assert_eq(
+			layouts[format].size(), count, "layout %d is warmed on every wind shader" % format
+		)
 
 
 func test_unwarmed_formats_names_only_new_layouts() -> void:
@@ -234,7 +237,9 @@ func test_structure_samples_draw_every_structure_shader() -> void:
 		assert_false(sample.multimesh, "%s draws through a MeshInstance3D" % sample.name)
 		if sample.material is ShaderMaterial:
 			shaders[(sample.material as ShaderMaterial).shader] = true
-	assert_eq(samples.size(), StructureWarmup.SAMPLE_SHADERS.size() + 3, "shaders, stone, two yards")
+	assert_eq(
+		samples.size(), StructureWarmup.SAMPLE_SHADERS.size() + 3, "shaders, stone, two yards"
+	)
 	for shader: Shader in [
 		StructureMaterials.WALL_SHADER,
 		StructureMaterials.ROOF_SHADER,
@@ -271,7 +276,8 @@ func test_structure_samples_have_the_real_layouts() -> void:
 		real[_layout_of(mesh.arrays)] = mesh.kind
 	assert_eq(real.size(), 1, "every surface of a building shares one layout")
 	assert_true(
-		real.has(_layout_of(StructureWarmup.quad_arrays())), "the structure samples have that layout"
+		real.has(_layout_of(StructureWarmup.quad_arrays())),
+		"the structure samples have that layout"
 	)
 	var yards := {}
 	for part: String in ["ground", "props"]:

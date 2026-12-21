@@ -168,12 +168,10 @@ var _chunk_heights: Dictionary = {}
 ## get_height_texture(), and whether height edits made it stale since settle_heights().
 var _height_texture: ImageTexture = null
 var _height_texture_stale: bool = false
-## The ground look's bake, made once the map first has a biome with a look (null before).
+## The ground look's bake, made only when built with classic_ground (removed in Wave 3).
 var _look_bake: GroundLookBake = null
-## True while this terrain defers Classic PBR ground machinery (GroundLayerBinding texture arrays,
-## GroundLookBake, GroundClipmap) because Painted overrides the chunks and skirt.
-var _painted_only: bool = false
-## True once Classic ground layers are bound on `_material` (lazily built on switch to Classic).
+## True only when built with classic_ground = true (shortcut: kept for Classic-ground unit tests
+## until Wave 3 deletes GroundLayerBinding and GroundLookBake).
 var _classic_ground_ready: bool = false
 
 
@@ -191,11 +189,11 @@ static func create(
 	root: String = PaletteLibrary.DEFAULT_ROOT,
 	with_chunks: bool = true,
 	prepared: Dictionary = {},
-	painted_only: bool = false
+	classic_ground: bool = false
 ) -> AuthoredTerrain:
 	var terrain := AuthoredTerrain.new()
 	terrain.name = "AuthoredTerrain"
-	terrain.build(doc, root, with_chunks, prepared, painted_only)
+	terrain.build(doc, root, with_chunks, prepared, classic_ground)
 	return terrain
 
 
@@ -239,12 +237,11 @@ func build(
 	root: String = PaletteLibrary.DEFAULT_ROOT,
 	with_chunks: bool = true,
 	prepared: Dictionary = {},
-	painted_only: bool = false
+	classic_ground: bool = false
 ) -> void:
 	document = doc
 	palette_root = root
-	_painted_only = painted_only
-	_classic_ground_ready = not painted_only
+	_classic_ground_ready = classic_ground
 	for chunk in _chunks.values():
 		chunk.free()
 	if ground_grid != null:
@@ -297,56 +294,9 @@ func build(
 			GroundClipmap.attach(self)
 
 
-## True while Classic PBR ground machinery is deferred because Painted draws the ground.
+## True while Painted draws the ground without Classic PBR ground layers.
 func is_painted_ground() -> bool:
-	return _painted_only and not _classic_ground_ready
-
-
-## Switches Classic PBR ground machinery off (Painted active) or lazily materializes it (Classic).
-func set_painted_only(on: bool) -> void:
-	_painted_only = on
-	if on:
-		var cm := GroundClipmap.of(self)
-		if cm != null and not cm.has_override_target():
-			GroundClipmap.detach(self)
-		if _look_bake != null:
-			_look_bake.unbind()
-			_look_bake.free()
-			_look_bake = null
-			set_looked(false)
-		_release_classic_layers()
-	else:
-		ensure_classic_ground()
-
-
-## Lazily binds Classic PBR ground layers, skirt tables, look bake and clipmap when Classic takes
-## over a terrain built under Painted mode. No-op when Classic ground is already ready.
-func ensure_classic_ground() -> void:
-	if _classic_ground_ready or document == null or _material == null:
-		return
-	_classic_ground_ready = true
-	var surface: Dictionary = PaletteLibrary.surfaces(palette_root).get(
-		SurfaceStore.runtime_name(document.base_surface), {}
-	)
-	if GroundPalette.load_texture(palette_root, surface.get("albedo", "")) == null:
-		_material.set_meta(FALLBACK_META, true)
-	elif _material.has_meta(FALLBACK_META):
-		_material.remove_meta(FALLBACK_META)
-	var held_cb := _layers.held_surfaces if _layers != null else Callable()
-	_layers = GroundLayerBinding.new()
-	_layers.held_surfaces = held_cb
-	_layers.reserve = fire_surfaces(document, palette_root, _has_water())
-	_layers.build(document, _material, palette_root, _has_water())
-	_bind_water_dressing()
-	if _skirt_material != null:
-		for uniform in [
-			"layer_grid_origin", "layer_grid_step", "layer_tint", "broad_present", "broad_tint_map"
-		]:
-			_skirt_material.set_shader_parameter(uniform, _material.get_shader_parameter(uniform))
-	_sync_skirt_tables()
-	_sync_ground_look(true)
-	if GroundClipmap.flag_on():
-		GroundClipmap.attach(self)
+	return not _classic_ground_ready
 
 
 func _make_deferred_material(map_seed: int) -> ShaderMaterial:
@@ -355,30 +305,6 @@ func _make_deferred_material(map_seed: int) -> ShaderMaterial:
 	material.render_priority = GROUND_RENDER_PRIORITY
 	material.set_shader_parameter("breakup_seed", map_seed & 0x7fffffff)
 	return material
-
-
-func _release_classic_layers() -> void:
-	if not _classic_ground_ready:
-		return
-	_classic_ground_ready = false
-	var held_cb := _layers.held_surfaces if _layers != null else Callable()
-	_layers = GroundLayerBinding.new()
-	_layers.document = document
-	_layers.material = _material
-	_layers.palette_root = palette_root
-	_layers.held_surfaces = held_cb
-	var clear_uniforms: Array = GroundLayerArrays.UNIFORMS.values()
-	clear_uniforms.append_array(Array(GroundLayerBinding.INDEX_MAPS))
-	clear_uniforms.append_array(
-		["broad_tint_map", "look_tex_0", "look_tex_1", "look_tex_2", "look_tex_3", "look_steep"]
-	)
-	for mat in [_material, _skirt_material, _skirt_ring_material]:
-		if mat == null:
-			continue
-		for uniform in clear_uniforms:
-			mat.set_shader_parameter(uniform, null)
-		for flag in ["look_present", "biome_present", "paint_present", "broad_present"]:
-			mat.set_shader_parameter(flag, 0)
 
 
 ## The shared ground material.

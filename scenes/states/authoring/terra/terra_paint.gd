@@ -423,10 +423,19 @@ func land_held(rect: Rect2i, block: PackedByteArray) -> bool:
 	if e == null or not is_instance_valid(e.terrain):
 		return false
 	var started := Time.get_ticks_usec()
-	if not e.terrain.layer_binding().update_paint_block(rect, block):
-		return false
 	var doc := e.document
 	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+	if e.terrain.is_painted_ground():
+		var area := rect.size.x * rect.size.y * MapDocument.SURFACE_CHANNELS
+		if (
+			not rect.has_area()
+			or not grid.encloses(rect)
+			or block.size() != area * 2
+			or not doc.has_surface_entries()
+		):
+			return false
+	elif not e.terrain.layer_binding().update_paint_block(rect, block):
+		return false
 	e.terrain.ground_edited.emit(rect.grow(1).intersection(grid))
 	last_land_usec = Time.get_ticks_usec() - started
 	landings += 1

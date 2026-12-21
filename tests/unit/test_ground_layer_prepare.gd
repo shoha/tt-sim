@@ -30,7 +30,8 @@ func _terrain() -> AuthoredTerrain:
 	density.fill(255)
 	doc.biome_slots = slots
 	doc.biome_density = density
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic ground layers test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	return terrain
 

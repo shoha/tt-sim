@@ -105,10 +105,9 @@ func _init(pool_size: int = CAPACITY, priority: int = RENDER_PRIORITY) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not _materials.has(priority):
 		var material := ShaderMaterial.new()
+		material.shader = SHADER
 		material.render_priority = priority
 		_materials[priority] = material
-	# The shared material takes the current look's shader (FireVariants: Painted's stepped flames).
-	(_materials[priority] as ShaderMaterial).shader = FireVariants.shader_for(FireVariants.PUFF)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.material = _materials[priority]
@@ -158,9 +157,9 @@ func emit(
 	_take(Kind.BLOB, at, velocity, axis, size, aspect, life, color, gravity)
 
 
-## A dust blob as emit's (never thrown) that the Painted look draws with a firm, brush-wobbled edge
-## (FireVariants.EDITS; Classic draws it as any blob): the dust of a collapsing building
-## (StructureBurn), where a soft disc read as a pale smudge. Other events' dust is unchanged.
+## A dust blob as emit's (never thrown) drawn with a firm, brush-wobbled edge and layered painted
+## tones (event_puff.gdshader): the dust of a collapsing building (StructureBurn), where a soft
+## disc read as a pale smudge. Other events' dust is unchanged.
 func emit_brush(
 	at: Vector3, velocity: Vector3, size: float, life: float, color: Color, aspect: float = ROUND
 ) -> void:

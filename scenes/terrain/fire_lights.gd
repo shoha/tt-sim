@@ -107,10 +107,10 @@ func place(clusters: Array[Dictionary]) -> void:
 	_pool_gate = -1.0
 
 
-## Whether the clusters are pools rather than omni lights: Painted under an enclosed mood only
+## Whether the clusters are pools rather than omni lights: active under an enclosed mood only
 ## (LightPoolField.is_active).
 static func pools_wanted() -> bool:
-	return FireVariants.painted and LightPoolField.shared().is_active()
+	return LightPoolField.shared().is_active()
 
 
 ## Lays the lit clusters as light pools at gate `gate` (none while pools are not wanted or not in

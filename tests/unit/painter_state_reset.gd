@@ -2,24 +2,21 @@ class_name PainterStateReset
 extends RefCounted
 
 ## Puts every piece of painter-related process-wide state back to what a fresh process holds.
-## Painted is the default look, so any script that applies a level environment without clearing it
-## leaves the two shared water materials on the painter's shaders, a painted ground in
-## FireLook.glow_mirrors and the painted flags of the fire variants and the token ghost set; which
-## scripts ran before another depends on the shard count (CI runs 2 shards, the local gate 8) and
-## on the order. The guarantee is structural: the GUT pre-run hook (tests/gut_pre_run.gd, named by
-## every tests/.gutconfig*.json) calls classic() before every test script, so a new or reordered
-## script starts from the fresh state whatever ran before it. A test that wants Painted sets it
-## itself; one that wants Classic needs nothing.
+## Every level runs in the Painted look, so any script that applies a level environment without
+## clearing it leaves the two shared water materials on the painter's shaders and a painted ground
+## in FireLook.glow_mirrors; which scripts ran before another depends on the shard count (CI runs
+## 2 shards, the local gate 8) and on the order. The guarantee is structural: the GUT pre-run hook
+## (tests/gut_pre_run.gd, named by every tests/.gutconfig*.json) calls reset() before every test
+## script, so a new or reordered script starts from the fresh Painted-era baseline whatever ran
+## before it.
 ##
 ## The inventory (what a test can leave behind that the painter reads or writes), each with its
 ## fresh value:
 ##   - the shared water and fall materials (WaterGlbUtils.water_material and
-##     AuthoredWater.fall_material): the Classic shaders, none of PainterWater's marks and none of
+##     AuthoredWater.fall_material): their fresh shaders, none of PainterWater's marks and none of
 ##     its tone uniforms;
 ##   - FireLook.glow_mirrors (a painted ground mirrors the fire bake): empty;
-##   - FireVariants.painted and TokenGhost.painted (set by LevelEnvironmentManager): false;
 ##   - TokenToon.painted (the Settings token shading): TokenToon.DEFAULT_PAINTED;
-##   - RenderStyle.choice (the Settings look): RenderStyle.DEFAULT_CHOICE;
 ##   - FoliageLight.last_sun (the published sun every light gate reads): LAST_SUN_FRESH;
 ##   - FoliageDensityController.fraction (the ground-cover thinning a zoomed-out level camera sets;
 ##     left thinned, a later test_authored_scatter sees 14 of 20 drawn): 1.0;
@@ -108,14 +105,11 @@ static var _remembered: Dictionary = {}
 
 ## Every item of the inventory back to its fresh value. Idempotent and cheap (a few property
 ## writes; the two materials are made on first use, as any test that reads them would).
-static func classic() -> void:
+static func reset() -> void:
 	_restore(WaterGlbUtils.water_material(), load(CLASSIC_WATER) as Shader)
 	_restore(AuthoredWater.fall_material(), load(CLASSIC_FALL) as Shader)
 	FireLook.glow_mirrors.clear()
-	FireVariants.painted = false
-	TokenGhost.painted = false
 	TokenToon.painted = TokenToon.DEFAULT_PAINTED
-	RenderStyle.choice = RenderStyle.DEFAULT_CHOICE
 	FoliageLight.last_sun = LAST_SUN_FRESH
 	FoliageDensityController.fraction = 1.0
 	StructureGeometry.manner_records = false
@@ -133,10 +127,7 @@ static func dirty() -> PackedStringArray:
 	_note(out, "water material", _material_dirty(WaterGlbUtils.water_material(), CLASSIC_WATER))
 	_note(out, "fall material", _material_dirty(AuthoredWater.fall_material(), CLASSIC_FALL))
 	_note(out, "FireLook.glow_mirrors", not FireLook.glow_mirrors.is_empty())
-	_note(out, "FireVariants.painted", FireVariants.painted)
-	_note(out, "TokenGhost.painted", TokenGhost.painted)
 	_note(out, "TokenToon.painted", TokenToon.painted != TokenToon.DEFAULT_PAINTED)
-	_note(out, "RenderStyle.choice", RenderStyle.choice != RenderStyle.DEFAULT_CHOICE)
 	_note(out, "FoliageLight.last_sun", FoliageLight.last_sun != LAST_SUN_FRESH)
 	_note(out, "FoliageDensityController.fraction", FoliageDensityController.fraction != 1.0)
 	_note(out, "StructureGeometry.manner_records", StructureGeometry.manner_records)

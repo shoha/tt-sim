@@ -2,9 +2,16 @@ extends GutTest
 
 ## The enclosed base of the painted look (PainterSheet.is_enclosed, PainterScene's fixed key;
 ## docs/systems/painter.md "Enclosed moods"): an enclosed mood has no sun and no clock, a dim fixed
-## key that never leaves the board black, and no preset maps to the provisional one.
+## key that never leaves the board black, and the five indoor presets route to it.
 
 const PROVISIONAL := "enclosed_provisional"
+const INDOOR_PRESETS: Array[String] = [
+	"indoor_neutral",
+	"dungeon_dark",
+	"dungeon_crypt",
+	"cave",
+	"tavern",
+]
 
 
 func _enclosed(core: Dictionary) -> Array[String]:
@@ -15,10 +22,14 @@ func _enclosed(core: Dictionary) -> Array[String]:
 	return out
 
 
-func test_the_provisional_mood_is_enclosed_and_mapped_from_no_preset() -> void:
+func test_the_provisional_mood_is_enclosed_and_mapped_from_the_indoor_presets() -> void:
 	var core := PainterSheet.load_sheet("core")
 	assert_eq(_enclosed(core), [PROVISIONAL] as Array[String])
-	assert_false(RenderStyle.MOOD_FOR_PRESET.values().has(PROVISIONAL), "no preset draws it")
+	for preset: String in INDOOR_PRESETS:
+		assert_eq(RenderStyle.mood_for_preset(preset), PROVISIONAL, "%s maps to enclosed" % preset)
+	for preset: String in RenderStyle.MOOD_FOR_PRESET:
+		if not INDOOR_PRESETS.has(preset):
+			assert_ne(RenderStyle.mood_for_preset(preset), PROVISIONAL, "%s is open-sky" % preset)
 
 
 ## The key's own rules: it stands between 30 and 70 degrees up, and the ground under it is dim but

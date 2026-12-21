@@ -13,18 +13,15 @@ const PATH := "user://_painter-glb-parity_test.glb"
 
 var _container: Node3D = null
 var _map: Node3D = null
-var _choice: int = RenderStyle.DEFAULT_CHOICE
 
 
 func before_each() -> void:
 	PainterSheet.clear_cache()
-	_choice = RenderStyle.choice
 	_container = Node3D.new()
 	add_child_autofree(_container)
 
 
 func after_each() -> void:
-	RenderStyle.choice = _choice
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 

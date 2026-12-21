@@ -17,17 +17,14 @@ const SCRATCH := "user://painter_isolation_probe/"
 
 
 func after_each() -> void:
-	PainterStateReset.classic()
+	PainterStateReset.reset()
 
 
-func test_classic_restores_every_item_it_names() -> void:
+func test_reset_restores_every_item_it_names() -> void:
 	WaterGlbUtils.water_material().shader = load("res://painter/shaders/painter_water.gdshader")
 	AuthoredWater.fall_material().set_meta(PainterWater.META, true)
 	FireLook.glow_mirrors.append(ShaderMaterial.new())
-	FireVariants.painted = true
-	TokenGhost.painted = true
 	TokenToon.painted = not TokenToon.DEFAULT_PAINTED
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	FoliageLight.last_sun = Vector4(1.0, 0.0, 0.0, 0.3)
 	FoliageDensityController.fraction = 0.5
 	StructureGeometry.manner_records = true
@@ -37,19 +34,16 @@ func test_classic_restores_every_item_it_names() -> void:
 		"water material",
 		"fall material",
 		"FireLook.glow_mirrors",
-		"FireVariants.painted",
-		"TokenGhost.painted",
 		"TokenToon.painted",
-		"RenderStyle.choice",
 		"FoliageLight.last_sun",
 		"FoliageDensityController.fraction",
 		"StructureGeometry.manner_records",
 		"SunShadowQuality"
 	]:
 		assert_has(leaked, item, "dirty() names %s" % item)
-	PainterStateReset.classic()
-	assert_eq(PainterStateReset.dirty(), PackedStringArray(), "fresh after classic()")
-	PainterStateReset.classic()
+	PainterStateReset.reset()
+	assert_eq(PainterStateReset.dirty(), PackedStringArray(), "fresh after reset()")
+	PainterStateReset.reset()
 	assert_eq(PainterStateReset.dirty(), PackedStringArray(), "and again: idempotent")
 
 
@@ -69,9 +63,7 @@ func test_the_same_pair_fails_without_the_hook() -> void:
 
 func test_every_switch_names_a_static_that_exists() -> void:
 	for row: Array in PainterStateReset.switches:
-		assert_true(
-			row[1] in (row[0] as Object), "%s exists" % PainterStateReset.switch_label(row)
-		)
+		assert_true(row[1] in (row[0] as Object), "%s exists" % PainterStateReset.switch_label(row))
 
 
 func test_a_switch_left_changed_is_named_and_put_back() -> void:

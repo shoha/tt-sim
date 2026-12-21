@@ -51,10 +51,6 @@ const TABS := {
 			"desc": "How soft shadow edges are. Higher looks smoother and costs more.",
 		},
 		{
-			"row": "Look",
-			"desc": "How the board is lit and colored on your screen: Painted (default) or Classic.",
-		},
-		{
 			"row": "TokenShading",
 			"desc": "Painted matches tokens to the board; Original keeps each model's own shading.",
 		},
@@ -73,15 +69,18 @@ const TABS := {
 		},
 		{
 			"row": "EyeSmoothing",
-			"desc": "Smooth edges when walking the table at eye level. Turn off if that runs slowly.",
+			"desc":
+			"Smooth edges when walking the table at eye level. Turn off if that runs slowly.",
 		},
 		{
 			"row": "ShadowCascades",
-			"desc": "How the sun's shadows are split by distance. Blended is smoothest, Single fastest.",
+			"desc":
+			"How the sun's shadows are split by distance. Blended is smoothest, Single fastest.",
 		},
 		{
 			"row": "Antialiasing",
-			"desc": "Smooths jagged edges on foliage. x4 is smoothest and uses more graphics memory.",
+			"desc":
+			"Smooths jagged edges on foliage. x4 is smoothest and uses more graphics memory.",
 		},
 		{
 			"row": "FoliageEdges",
@@ -93,7 +92,8 @@ const TABS := {
 		},
 		{
 			"row": "GroundDetail",
-			"desc": "How much of the ground is drawn once and reused. Fewer levels use less memory.",
+			"desc":
+			"How much of the ground is drawn once and reused. Fewer levels use less memory.",
 		},
 		{
 			"row": "IdleThrottle",
@@ -118,17 +118,20 @@ const TABS := {
 		{
 			"row": "SSR",
 			"foldout": "Advanced",
-			"desc": "Nearby things reflect in shiny surfaces such as water. Uses more graphics power.",
+			"desc":
+			"Nearby things reflect in shiny surfaces such as water. Uses more graphics power.",
 		},
 		{
 			"row": "SDFGI",
 			"foldout": "Advanced",
-			"desc": "Light bounces between surfaces for richer lighting. Uses much more graphics power.",
+			"desc":
+			"Light bounces between surfaces for richer lighting. Uses much more graphics power.",
 		},
 		{
 			"row": "RendererMethod",
 			"foldout": "Advanced",
-			"desc": "Which graphics backend runs the game. Default suits most; it takes effect on restart.",
+			"desc":
+			"Which graphics backend runs the game. Default suits most; it takes effect on restart.",
 		},
 	],
 	"Sound":
@@ -166,14 +169,16 @@ const TABS := {
 		},
 		{
 			"row": "WindMotion",
-			"desc": "How much plants, cloth and weather sway in the wind. At 0 everything holds still.",
+			"desc":
+			"How much plants, cloth and weather sway in the wind. At 0 everything holds still.",
 		},
 	],
 	"Network":
 	[
 		{
 			"row": "P2PEnabled",
-			"desc": "When a map needs an asset with no download link, fetch it straight from the host.",
+			"desc":
+			"When a map needs an asset with no download link, fetch it straight from the host.",
 		},
 		{"row": "ClearCache", "desc_node": "CacheInfo"},
 	],
@@ -182,7 +187,8 @@ const TABS := {
 		{"row": "AboutVersion"},
 		{
 			"row": "Prereleases",
-			"desc": "Test builds arrive early and may be unstable. Leave off unless you want to try them.",
+			"desc":
+			"Test builds arrive early and may be unstable. Leave off unless you want to try them.",
 		},
 		{"row": "CheckUpdates", "desc_node": "UpdateStatus"},
 		{"row": "Licenses", "desc_node": "LicensesInfo"},
@@ -223,7 +229,6 @@ const FULL_APPLY := [
 	"GroundDetailOption",
 	"IdleThrottleCheck",
 	"EyeSmoothingCheck",
-	"LookOption",
 	"RendererMethodOption",
 	"P2PEnabledCheck",
 ]

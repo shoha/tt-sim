@@ -705,15 +705,16 @@ func fit_shadow_distance_for_eye(eye: Vector3, map_bounds: AABB, map_scale: floa
 ## while a live Settings-menu change passes the checkboxes' current in-memory
 ## state directly -- reading from disk here would show a stale (not-yet-saved)
 ## value on a live toggle.
-func apply_rendering_toggles(ssao_enabled: bool, ssr_enabled: bool, sdfgi_enabled: bool) -> void:
+func apply_rendering_toggles(_ssao_enabled: bool, ssr_enabled: bool, sdfgi_enabled: bool) -> void:
 	if not is_instance_valid(_world_environment) or not _world_environment.environment:
 		return
 	_release_painter_env()
 	var env := _world_environment.environment
-	env.ssao_enabled = ssao_enabled
+	# Painted owns ambient occlusion (PainterScene forces ssao_enabled off); skipping the transient
+	# write avoids Forward Mobile engine warnings on macOS.
+	env.ssao_enabled = false
 	env.ssr_enabled = ssr_enabled
 	env.sdfgi_enabled = sdfgi_enabled
-	# Also how a Settings Apply reaches the live map: RenderStyle.choice is set by then.
 	_apply_render_style()
 
 
@@ -722,11 +723,10 @@ func apply_rendering_toggles(ssao_enabled: bool, ssr_enabled: bool, sdfgi_enable
 # ============================================================================
 
 
-## Re-resolves the effective style (RenderStyle.choice, the level's look, its preset) and draws
-## the light in it: the Settings Look row and a changed look come in here.
+## Re-resolves the painted sheet/mood (the level's look and its preset) and draws the light in it.
 func apply_render_style() -> void:
 	var style := get_render_style()
-	if style["style"] == RenderStyle.PAINTED and not _painter_warm(style):
+	if not _painter_warm(style):
 		# Not released: the look stays as it is until PainterWarmup is ready (_poll_warmup).
 		_hold_for_warmup()
 		return
@@ -734,18 +734,17 @@ func apply_render_style() -> void:
 	_apply_render_style()
 
 
-## Sets the level's look field ({"style", "sheet", "mood"}, LevelData.look) and redraws.
+## Sets the level's look field ({"sheet", "mood"}, LevelData.look) and redraws.
 func set_look(look: Dictionary) -> void:
 	_look = RenderStyle.sanitize_look(look)
 	apply_render_style()
 
 
 ## Whether the level, with its look field [param look], follows the time of day in the light it is
-## drawn in now (the last painted_look_changed state). An enclosed look never does; under Classic
-## every open map does; a painted mood that holds its light still (PainterSheet.is_still: enclosed
-## or held, as the editing light) does not. The play HUD shows the time control only when this is
-## true. Here and not in RenderStyle, which start-up code compiles and which must not name the
-## sheet.
+## drawn in now (the last painted_look_changed state). An enclosed look never does; a painted mood
+## that holds its light still (PainterSheet.is_still: enclosed or held, as the editing light) does
+## not. The play HUD shows the time control only when this is true. Here and not in RenderStyle,
+## which start-up code compiles and which must not name the sheet.
 func has_clock(look: Variant) -> bool:
 	if RenderStyle.is_enclosed_look(look):
 		return false
@@ -756,7 +755,7 @@ func has_clock(look: Variant) -> bool:
 	return not PainterSheet.is_still(sheet, str(_painted_state.get("mood", "")))
 
 
-## {"style", "sheet", "mood"} the level is drawn in now (RenderStyle.resolve).
+## {"sheet", "mood"} the level is drawn in now (RenderStyle.resolve).
 func get_render_style() -> Dictionary:
 	return RenderStyle.resolve(_look, _preset)
 
@@ -815,23 +814,14 @@ func _attach_air() -> void:
 	_world_environment.compositor = compositor
 
 
-## Draws the light in the effective style. Under Classic it lets go of anything Painted held;
-## under Painted the scene host takes the Environment and the sun for the level sun's elevation.
-## Always after the Classic writes of the same apply (see PainterScene's header).
+## Draws the light in the Painted look: the scene host takes the Environment and the sun for the
+## level sun's elevation and resolved mood. Always after the level writes of the same apply (see
+## PainterScene's header).
 func _apply_render_style() -> void:
 	var style := get_render_style()
-	if style["style"] != RenderStyle.PAINTED:
-		_cancel_warmup_hold()
-		_draw_life(style, 0.0, false)
-		if _painted != null and _painted.is_active():
-			_release_painter()
-			_after_style_change()
-		_publish_painted({})
-		_sync_classic_gate(false)
-		return
 	if not _painter_warm(style):
-		# An interactive switch: the Painted pipelines compile on a worker (PainterWarmup) and the
-		# look stays as it is until they are ready, instead of freezing the window on the compile.
+		# The Painted pipelines compile on a worker (PainterWarmup) and the look stays as it is
+		# until they are ready, instead of freezing the window on the compile.
 		_hold_for_warmup()
 		return
 	_cancel_warmup_hold()
@@ -854,7 +844,6 @@ func _apply_render_style() -> void:
 	_publish_painted(
 		{"sheet": style["sheet"], "mood": style["mood"], "elevation": elevation} if taken else {}
 	)
-	_sync_classic_gate(taken)
 
 
 ## Whether the painter's shaders are compiled for `style` (PainterWarmup, which it starts). The
@@ -898,7 +887,7 @@ func _hold_for_warmup() -> void:
 
 func _poll_warmup() -> void:
 	var style := get_render_style()
-	if style["style"] == RenderStyle.PAINTED and not _painter_warm(style):
+	if not _painter_warm(style):
 		return
 	_cancel_warmup_hold()
 	_apply_render_style()
@@ -919,40 +908,14 @@ func _cancel_warmup_hold() -> void:
 ## and surfaces attached only once would follow the first table's freed container and never paint
 ## a second level. A Painted state comes only after a take, so the look exists by then.
 func _publish_painted(state: Dictionary) -> void:
-	# Before the unchanged-state return: the flag is static and outlives the manager that set it.
-	var is_painted := not state.is_empty()
-	TokenGhost.set_painted(is_painted, Engine.get_main_loop() as SceneTree)
-	FireVariants.set_painted(is_painted)
 	if state == _painted_state:
 		return
 	_painted_state = state
-	if is_painted and is_instance_valid(_game_map):
+	if not state.is_empty() and is_instance_valid(_game_map):
 		var container: Variant = _game_map.get("map_container")
 		if container is Node3D:
 			_painted.attach_surfaces(self, container)
 	painted_look_changed.emit(state)
-
-
-## Synchronizes the live map's Classic PBR ground and mapped-tree GLB gate with `painted`:
-## switching to Classic lazily builds Classic scatter nodes (before GroundLookBake binds grass)
-## and Classic ground layers/look/clipmap; switching to Painted releases Classic ground layers
-## and clipmap while PainterTrees hides any already-built Classic tree nodes.
-func _sync_classic_gate(painted: bool) -> void:
-	if not is_instance_valid(_game_map):
-		return
-	var container: Variant = _game_map.get("map_container")
-	if not container is Node3D:
-		return
-	var map := (container as Node3D).get_node_or_null(^"LevelMap") as Node3D
-	if map == null:
-		return
-	if not painted:
-		for child in map.get_children():
-			if child.has_method(&"set_skip_mapped_trees"):
-				child.call(&"set_skip_mapped_trees", false)
-	var terrain := map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
-	if terrain != null:
-		terrain.set_painted_only(painted)
 
 
 ## The light changed under the foliage and the water: publish the sun and the ambient again.

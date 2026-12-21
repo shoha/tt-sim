@@ -7,7 +7,12 @@ extends GutTest
 
 const BIOME := "grassland_meadow_summer_s1"
 const MASS := {
-	"shade": 0.3, "lift": 0.1, "shade_size": 1.0, "shade_push": 0.2, "lift_size": 1.2, "lift_push": 0.3
+	"shade": 0.3,
+	"lift": 0.1,
+	"shade_size": 1.0,
+	"shade_push": 0.2,
+	"lift_size": 1.2,
+	"lift_push": 0.3
 }
 
 var _edits: Array[Rect2i] = []
@@ -27,7 +32,8 @@ func _looked_terrain() -> AuthoredTerrain:
 	doc.biome_ids = PackedStringArray([BIOME])
 	var level := Node3D.new()
 	add_child_autofree(level)
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic ground look test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	level.add_child(terrain)
 	return terrain
 

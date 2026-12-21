@@ -102,7 +102,9 @@ func test_material_params_are_typed_and_split() -> void:
 	assert_eq(bake.zone_seed_m, Vector2(3.0, -4.0))
 	assert_eq(bake.bake_rect, rect)
 	assert_almost_eq(float(bake.light_field_cover), 0.4, 1e-6)
-	for absent in ["zone_strength", "light_field_knee", "zone_tuft_step", "mass_shade", "zone_layers"]:
+	for absent in [
+		"zone_strength", "light_field_knee", "zone_tuft_step", "mass_shade", "zone_layers"
+	]:
 		assert_false(bake.has(absent), "%s is not the bake's" % absent)
 	var tuft := GroundLookUniforms.tuft_params(look, ref, Vector2(0.707, -0.707), null, rect)
 	assert_almost_eq(float(tuft.zone_tuft_step), 2.35, 1e-6)
@@ -161,7 +163,8 @@ func test_a_biome_without_a_look_leaves_every_gate_off() -> void:
 	var doc := MapDocument.create_flat(Vector2i(8, 8), String(biome.ground_surface), "", 1234)
 	doc.biome_ids = PackedStringArray([TAIGA])
 	assert_false(GroundLookBake.has_look(doc, root), "no look")
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic ground look test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	assert_null(terrain.ground_look(), "no bake node")
 	var present: Variant = terrain.get_material().get_shader_parameter("look_present")
 	assert_true(present == null or int(present) == 0, "look_present off")
@@ -173,7 +176,7 @@ func test_the_looked_shaders_follow_the_maps_biomes() -> void:
 	var biome := PaletteLibrary.biome(TAIGA)
 	var doc := MapDocument.create_flat(Vector2i(8, 8), String(biome.ground_surface), "", 1234)
 	doc.biome_ids = PackedStringArray([TAIGA])
-	var terrain := AuthoredTerrain.create(doc)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	assert_eq(terrain.get_material().shader, AuthoredTerrain.GROUND_SHADER, "taiga: plain ground")
 	assert_eq(terrain.get_skirt_material().shader, AuthoredTerrain.SKIRT_SHADER, "and skirt")
@@ -188,7 +191,9 @@ func test_the_looked_shaders_follow_the_maps_biomes() -> void:
 	assert_true(terrain.is_looked(), "looked once bound")
 	assert_eq(terrain.get_skirt_material().shader, AuthoredTerrain.SKIRT_LOOKED_SHADER)
 	assert_eq(int(terrain.get_material().get_shader_parameter("look_present")), 1)
-	var skirt := TerrainSkirt.material(terrain.get_material(), terrain.layer_binding(), doc, 24.0, 0.3)
+	var skirt := TerrainSkirt.material(
+		terrain.get_material(), terrain.layer_binding(), doc, 24.0, 0.3
+	)
 	assert_eq(skirt.shader, AuthoredTerrain.SKIRT_LOOKED_SHADER, "a new skirt follows the ground")
 	# The last looked biome gone: the plain shaders again.
 	doc.biome_ids = PackedStringArray([TAIGA])
@@ -202,7 +207,11 @@ func test_mass_stamps_keep_their_materials_across_restamps() -> void:
 	add_child_autofree(vp)
 	var sums := {Vector2i.ZERO: PackedFloat64Array([8.0, 0.0, 0.0, 2.0, 1.0, 0.2])}
 	var mass := {
-		"shade": 0.3, "lift": 0.1, "shade_size": 1.0, "shade_push": 0.2, "lift_size": 1.0,
+		"shade": 0.3,
+		"lift": 0.1,
+		"shade_size": 1.0,
+		"shade_push": 0.2,
+		"lift_size": 1.0,
 		"lift_push": 0.2
 	}
 	var rect := Vector4(-4.0, -4.0, 8.0, 8.0)
@@ -240,7 +249,7 @@ func test_a_loaded_levels_first_dab_redraws_its_masses_into_the_kept_stamps() ->
 	doc.biome_ids = PackedStringArray([ZONED[0]])
 	var level := Node3D.new()
 	add_child_autofree(level)
-	var terrain := AuthoredTerrain.create(doc)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	level.add_child(terrain)
 	var bake := terrain.ground_look()
 	assert_not_null(bake, "the grassland makes a bake")
@@ -287,7 +296,9 @@ func test_the_mass_collect_skips_painted_trees_with_the_same_sums() -> void:
 	var grass_only := GroundMassStamps.collect(level)
 	level.add_child(tree)
 	tree.set_meta(GroundMassStamps.NOT_MASS_META, true)
-	assert_eq(GroundMassStamps.collect(level), grass_only, "the tree node skipped: the grass's sums")
+	assert_eq(
+		GroundMassStamps.collect(level), grass_only, "the tree node skipped: the grass's sums"
+	)
 	var anchored := _anchored_grass(Vector2(4.0, 4.0), 8)
 	anchored.set_meta(GroundMassStamps.NOT_MASS_META, true)
 	level.add_child(anchored)
@@ -304,14 +315,19 @@ func test_a_keep_color_grass_rule_is_not_bound_to_the_tuft_color() -> void:
 		if biome.id == ZONED[0]:
 			biome["species"] = [
 				{"key": "tuft", "kind": "grass", "assets": ["tuft_asset"]},
-				{"key": "rosette", "kind": "grass", "keep_color": true, "assets": ["rosette_asset"]},
+				{
+					"key": "rosette",
+					"kind": "grass",
+					"keep_color": true,
+					"assets": ["rosette_asset"]
+				},
 				{"key": "oak", "kind": "tree", "assets": ["oak_asset"]},
 			]
 	PaletteLibrary._palettes[PaletteLibrary.DEFAULT_ROOT] = palette
 	var biome := PaletteLibrary.biome(ZONED[0])
 	var doc := MapDocument.create_flat(Vector2i(8, 8), String(biome.ground_surface), "", 1234)
 	doc.biome_ids = PackedStringArray([ZONED[0]])
-	var terrain := AuthoredTerrain.create(doc)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	var bake := terrain.ground_look()
 	assert_not_null(bake, "the grassland makes a bake")

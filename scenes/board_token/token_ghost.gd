@@ -77,8 +77,6 @@ const LINE_PX := 1.5
 const INNER_PX := 2.7
 ## A selected or hovered token's line is this much wider.
 const SELECTED_WIDTH := 1.35
-## Meta on an overlay recording the look it was made for (a change of look rebuilds it).
-const LOOK_META := &"token_ghost_look"
 ## At most this many on-screen tokens are dressed at once, and how often the budget looks.
 const BUDGET_TOKENS := 16
 const BUDGET_PERIOD_S := 0.5
@@ -92,10 +90,6 @@ const SKIPPED_NAMES: Array[StringName] = [
 ]
 
 static var enabled := DEFAULT_ENABLED
-## Setting mirror: whether the level is drawn in the painted look. LevelEnvironmentManager's
-## _publish_painted sets it from the effective render style on every environment apply and clears
-## it when a level unloads; a change rebuilds the overlays. Static, so it reaches tokens made later.
-static var painted := false
 ## The shared mask pass material (mask_material).
 static var _mask: ShaderMaterial = null
 ## The budget in force (BUDGET_TOKENS; a render probe changes it to measure the cost without it).
@@ -116,15 +110,6 @@ static func set_enabled(on: bool, tree: SceneTree) -> void:
 			if node.has_meta(TRIMMED_META):
 				node.remove_meta(TRIMMED_META)
 		refresh_all(tree)
-
-
-## Switches the ghost between the Classic and the painted parameter set for every token under
-## `tree` and the tokens made later; does nothing when the look did not change.
-static func set_painted(on: bool, tree: SceneTree) -> void:
-	if on == painted:
-		return
-	painted = on
-	refresh_all(tree)
 
 
 ## Dresses every token under `tree` to match the current setting (after a map load).
@@ -265,7 +250,7 @@ static func _dress_mesh(
 	var had: Variant = null
 	if ghost != null and ghost.has_meta(SOURCE_META):
 		had = ghost.get_meta(SOURCE_META)
-	if ghost == null or had != source or ghost.get_meta(LOOK_META, -1) != look_key():
+	if ghost == null or had != source:
 		ghost = _make_ghost(source)
 		mi.material_overlay = ghost
 	_set_stroke(ghost, highlighted, vivid)
@@ -302,7 +287,6 @@ static func _make_ghost(source: Variant) -> ShaderMaterial:
 	mat.render_priority = RENDER_PRIORITY
 	mat.set_meta(GHOST_META, true)
 	mat.set_meta(SOURCE_META, source)
-	mat.set_meta(LOOK_META, look_key())
 	# The mask pass (one material for every mesh) is drawn first, by priority.
 	mat.next_pass = mask_material()
 	return mat
@@ -316,11 +300,6 @@ static func mask_material() -> ShaderMaterial:
 		_mask.shader = MASK_SHADER
 		_mask.render_priority = RENDER_PRIORITY - 1
 	return _mask
-
-
-## What an overlay was made for: the look (a change rebuilds it).
-static func look_key() -> int:
-	return 1 if painted else 0
 
 
 ## `color` made readable as a line on the board: at least 60 percent saturated (a gray stays
@@ -400,12 +379,15 @@ static func apply_budget(tree: SceneTree, camera: Camera3D) -> void:
 			by_id[token.get_instance_id()] = token
 			continue
 		by_id[token.get_instance_id()] = token
-		candidates.append(
-			{
-				"id": token.get_instance_id(),
-				"highlighted": token.is_highlighted,
-				"distance": camera.unproject_position(chest).distance_to(center),
-			}
+		(
+			candidates
+			. append(
+				{
+					"id": token.get_instance_id(),
+					"highlighted": token.is_highlighted,
+					"distance": camera.unproject_position(chest).distance_to(center),
+				}
+			)
 		)
 	var keep := allowed(candidates, budget)
 	var on_screen := {}

@@ -244,7 +244,10 @@ func _forest_doc() -> MapDocument:
 ## the base's would show accent_components as the base bit and layer_count as the slots).
 func test_terrain_binds_accents_with_an_edge_band_and_the_skirt_draws_none() -> void:
 	_inject_forest_accents([_accent("moss", 0.25, 8.0), _accent("grass", 0.15, 5.0)])
-	var terrain := AuthoredTerrain.create(_forest_doc())
+	# shortcut: Classic ground layers test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(
+		_forest_doc(), PaletteLibrary.DEFAULT_ROOT, true, {}, true
+	)
 	add_child_autofree(terrain)
 	var layers := terrain.ground_layers()
 	assert_true(layers.has("moss") and layers.has("grass"), str(layers))
@@ -286,7 +289,7 @@ func test_the_skirt_continues_a_surface_painted_over_the_map_edge() -> void:
 			if x == 0 or z == 0 or x == last_x or z == last_z:
 				doc.set_surface_weight(doc.sample_index(x, z), slot, 255)
 	assert_eq(TerrainSkirt.edge_surface(doc), slot)
-	var terrain := AuthoredTerrain.create(doc)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	var skirt := terrain.get_skirt().mesh.surface_get_material(0) as ShaderMaterial
 	var layer: int = skirt.get_shader_parameter("skirt_ground_layer")
@@ -305,7 +308,7 @@ func test_the_skirt_continues_a_surface_painted_over_the_map_edge() -> void:
 func test_a_new_biome_takes_an_accent_slot_without_moving_the_weights() -> void:
 	_inject_forest_accents([_accent("moss", 0.25, 8.0)])
 	var doc := _forest_doc()
-	var terrain := AuthoredTerrain.create(doc)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	var before := terrain.ground_layers()
 	doc.biome_ids.append(TAIGA)
@@ -321,7 +324,9 @@ func test_a_new_biome_takes_an_accent_slot_without_moving_the_weights() -> void:
 
 func test_without_accents_the_terrain_binds_none() -> void:
 	_inject_forest_accents([], [])
-	var terrain := AuthoredTerrain.create(_forest_doc())
+	var terrain := AuthoredTerrain.create(
+		_forest_doc(), PaletteLibrary.DEFAULT_ROOT, true, {}, true
+	)
 	add_child_autofree(terrain)
 	assert_eq(terrain.get_material().get_shader_parameter("accent_present"), 0)
 	var skirt := terrain.get_skirt().mesh.surface_get_material(0) as ShaderMaterial

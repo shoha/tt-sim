@@ -27,18 +27,16 @@ render_mode skip_vertex_transform, cull_disabled, depth_draw_opaque, specular_di
 #include "res://shaders/fire_noise.gdshaderinc"
 
 // Young smoke close to the fire, and its old body.
-const vec3 SMOKE_DARK = vec3(0.05, 0.036, 0.026);
-// A pale neutral gray, high enough to read luminous beside the crowns' lit sides (at 0.47 it
-// read as gray cut paper). The sun's color reaches it at SUN_TINT only: an afternoon sun at
-// full color turned a cool gray's lit side a pink-mauve (measured 175, 161, 159 in the raw
-// frame), so the smoke takes the sun's brightness and a small share of its warmth.
-const vec3 SMOKE_PALE = vec3(0.6, 0.6, 0.58);
-const float SUN_TINT = 0.2;
+const vec3 SMOKE_DARK = vec3(0.085, 0.056, 0.058);
+// A pale warm lilac-gray that takes half of the sun's color, so the mood tints it through the
+// light the way it tints a crown.
+const vec3 SMOKE_PALE = vec3(0.7, 0.61, 0.66);
+const float SUN_TINT = 0.5;
 // The shade side: the sky's blue fill held down (SHADE_AO, ambient only) and a warm neutral
 // fill of the smoke's own color in its place (SHADE_FILL, emission), so the shade reads a warm
-// gray rather than slate blue.
+// lilac-gray rather than slate blue.
 const float SHADE_AO = 0.5;
-const vec3 SHADE_FILL = vec3(0.2, 0.185, 0.16);
+const vec3 SHADE_FILL = vec3(0.25, 0.19, 0.21);
 // The fire's underlight on young smoke: its color, strength and the share of the billow's life
 // it lasts.
 const vec3 SMOKE_GLOW = vec3(0.9, 0.22, 0.03);
@@ -112,7 +110,7 @@ void fragment() {
 	// Three tones a card, bold soft-edged shapes as a leaf card's paint is: a dark patch, the
 	// body and a light patch, stepped by one broad noise (a two-tone patch from 0.82 to 1.06
 	// read as smooth gray discs, fire-look-5).
-	float shapes = fire_cloud(corner * 1.3 + card_draw * 31.0 + puff_seed * 3.0);
+	float shapes = fire_cloud(corner * 0.95 + card_draw * 31.0 + puff_seed * 3.0);
 	float body = smoothstep(PAINT_STEPS.x - 0.05, PAINT_STEPS.x + 0.05, shapes);
 	float bright = smoothstep(PAINT_STEPS.y - 0.05, PAINT_STEPS.y + 0.05, shapes);
 	float paint = (PAINT_TONES.x + (PAINT_TONES.y - PAINT_TONES.x) * body

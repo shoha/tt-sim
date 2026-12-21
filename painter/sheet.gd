@@ -50,7 +50,7 @@ extends RefCounted
 ## else in the sheet's: keyframe, then mood, then sheet. The lint checks each resolves.
 
 ## The moods a sheet must define (RenderStyle maps the environment presets onto them).
-## `enclosed_provisional` is a stand-in enclosed mood for tests and captures, mapped from no preset.
+## `enclosed_provisional` is the enclosed mood used by enclosed biomes and the five indoor presets.
 ## `editing` is the held, shadowless daylight of the bright_editor preset. The Otherworld family's
 ## two tints are the realms of the hell and ethereal presets: Ember and Fey.
 const MOODS: Array[String] = [
@@ -562,7 +562,9 @@ static func lint(parsed: Dictionary) -> PackedStringArray:
 				continue
 			var elevation: float = keys[key_name]["elevation"]
 			if elevation <= last:
-				errors.append("%s: keyframe %s is not above the one below it" % [mood_name, key_name])
+				errors.append(
+					"%s: keyframe %s is not above the one below it" % [mood_name, key_name]
+				)
 			last = elevation
 		for key_name: String in keys:
 			if not KEYS.has(key_name):
@@ -597,7 +599,9 @@ static func compile(parsed: Dictionary) -> Dictionary:
 				lch[role] = parse_color(_resolve(_prop(props, vars, role), vars))
 			for prop: String in NUMBER_PROPS + DEFAULT_NUMBERS:
 				numbers[prop] = _resolve(_prop(props, vars, prop), vars).to_float()
-			frames.append({"name": key_name, "elevation": key["elevation"], "lch": lch, "numbers": numbers})
+			frames.append(
+				{"name": key_name, "elevation": key["elevation"], "lch": lch, "numbers": numbers}
+			)
 		out[mood_name] = frames
 	return out
 
@@ -749,7 +753,9 @@ static func _parse_mood(body: String, errors: Array, mood_name: String) -> Dicti
 			continue
 		var parts := head.split(" ", false)
 		if parts.size() == 2 and parts[0] == "@tint":
-			mood["tints"][parts[1]] = _parse_tint(block["body"], errors, mood_name + TINT_MARK + parts[1])
+			mood["tints"][parts[1]] = _parse_tint(
+				block["body"], errors, mood_name + TINT_MARK + parts[1]
+			)
 			continue
 		if parts.size() != 3 or parts[0] != "@key" or not parts[2].is_valid_float():
 			errors.append("%s: bad block: %s" % [mood_name, head])

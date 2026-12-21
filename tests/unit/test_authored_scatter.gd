@@ -8,8 +8,9 @@ extends GutTest
 ## nodes through identity, names and instance counts.
 
 const BIOME := "temperate_forest_summer_s1"
-const OAK := BIOME + "/Tree_Oak_v0"
-const PINE := BIOME + "/Tree_Pine_v0_temperate_forest"
+## Unmapped GLB trees (tree_species_kind == 0) used to test AuthoredScatter MultiMesh lifecycle.
+const OAK := "savanna_summer_s1/Tree_Acacia_v0"
+const PINE := "savanna_summer_s1/Tree_Acacia_v1"
 const GRASS := BIOME + "/Grass_Grass_v0_temperate_forest"
 const BOULDER := BIOME + "/Rock_Boulder_summer_08_temperate_forest"
 const BIG_BUDGET := 1_000_000_000
@@ -105,7 +106,7 @@ func _generate_all(doc: MapDocument) -> Dictionary:
 func test_node_names_are_always_cell_suffixed() -> void:
 	assert_eq(
 		AuthoredScatter.node_name_for(OAK, Vector2i(-1, 2)),
-		"temperate_forest_summer_s1_Tree_Oak_v0_MultiMesh_c-1_2"
+		"savanna_summer_s1_Tree_Acacia_v0_MultiMesh_c-1_2"
 	)
 
 
@@ -400,14 +401,13 @@ func test_build_all_builds_one_suffixed_node_per_asset_and_cell() -> void:
 	}
 	rows[GRASS].append_array(_cell_rows(Vector2i(-1, 0), 4))
 	scatter.build_all(rows)
-	assert_eq(
-		_chunk_names(scatter),
-		[
-			AuthoredScatter.node_name_for(GRASS, Vector2i(-1, 0)),
-			AuthoredScatter.node_name_for(GRASS, Vector2i(1, 0)),
-			AuthoredScatter.node_name_for(OAK, Vector2i(0, 0)),
-		]
-	)
+	var expected: Array[String] = [
+		AuthoredScatter.node_name_for(GRASS, Vector2i(-1, 0)),
+		AuthoredScatter.node_name_for(GRASS, Vector2i(1, 0)),
+		AuthoredScatter.node_name_for(OAK, Vector2i(0, 0)),
+	]
+	expected.sort()
+	assert_eq(_chunk_names(scatter), expected)
 	assert_eq(scatter.get_cell_node(Vector2i(1, 0), GRASS).multimesh.instance_count, 5)
 	assert_eq(scatter.get_cell_node(Vector2i(0, 0), OAK).get_meta("wind_foliage_category"), "tree")
 	assert_false(scatter.is_growing(), "a load builds in place")

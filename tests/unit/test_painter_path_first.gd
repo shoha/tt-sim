@@ -310,7 +310,8 @@ func test_the_edge_surface_in_one_walk_reads_as_one_walk_a_slot() -> void:
 
 func _terrain() -> AuthoredTerrain:
 	var doc := MapDocument.create_flat(Vector2i(30, 30), "grass_birch", "test", 5)
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic ground layers test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	return terrain
 

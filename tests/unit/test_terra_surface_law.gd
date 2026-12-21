@@ -51,7 +51,9 @@ func _coat(rig: TerraRig, at: Vector2, what: String, lagging: bool) -> void:
 			continue
 		_assert_consumers(rig, "%s, frame %d" % [what, k])
 		if lagging:
-			assert_eq(rig.doc.surface_weights, before, "%s, frame %d: no document write" % [what, k])
+			assert_eq(
+				rig.doc.surface_weights, before, "%s, frame %d: no document write" % [what, k]
+			)
 			assert_true(
 				e.terrain.layer_binding().held_surfaces.is_valid(),
 				"%s: held_surfaces serves the planes" % what
@@ -62,7 +64,8 @@ func _coat(rig: TerraRig, at: Vector2, what: String, lagging: bool) -> void:
 	assert_true(e.end_stroke(), what + ": the coat changed the ground")
 	assert_true(await TerraRig.settle(get_tree(), [rig]), what + ": settles")
 	assert_false(
-		e.terrain.layer_binding().held_surfaces.is_valid(), what + ": the settled write ends the hold"
+		e.terrain.layer_binding().held_surfaces.is_valid(),
+		what + ": the settled write ends the hold"
 	)
 	var fresh := TerraCache.derive_for(rig.doc.terra, rig.doc)
 	assert_true(
@@ -73,29 +76,19 @@ func _coat(rig: TerraRig, at: Vector2, what: String, lagging: bool) -> void:
 	_assert_consumers(rig, what + ", settled")
 
 
-## The ground's paint maps and broad tint mirror against the settled derive's planes.
+## The ground's held-surface reader (or the settled document) matches the derive's own planes.
 func _assert_consumers(rig: TerraRig, what: String) -> void:
 	var derive: RefCounted = rig.editor.terra.session().settled_derive()
 	var planes: PackedByteArray = derive.call("doc_surfaces", Rect2i())
 	var binding := rig.editor.terrain.layer_binding()
-	var n := rig.doc.sample_count() * CHANNELS
-	var index := binding.index_image("paint_index_map")
-	var weight := binding.index_image("paint_weight_map")
-	assert_true(index.get_data() == planes.slice(0, n), what + ": the paint index map")
-	assert_true(weight.get_data() == planes.slice(n), what + ": the paint weight map")
-	var view := MapDocument.new()
-	view.size_cells = rig.doc.size_cells
-	view.cell_size_m = rig.doc.cell_size_m
-	view.sample_spacing_m = rig.doc.sample_spacing_m
-	view.biome_slots = rig.doc.biome_slots
-	view.biome_density = rig.doc.biome_density
-	view.surface_ids = rig.doc.surface_ids
-	view.surface_weights = planes
 	var grid := Rect2i(0, 0, rig.doc.samples_x(), rig.doc.samples_z())
-	var tint := GroundBroadTint.tint_plane(view, binding.biome_tints, binding.paint_tints, grid)
-	assert_true(
-		binding.tint_mirror.get_data() == tint.to_byte_array(), what + ": the broad tint mirror"
-	)
+	if binding.held_surfaces.is_valid():
+		var held: PackedByteArray = binding.held_surfaces.call(grid)
+		assert_true(held == planes, what + ": held_surfaces serves the derive's planes")
+	else:
+		assert_true(
+			rig.doc.surface_weights == planes, what + ": document holds the derive's planes"
+		)
 
 
 func test_zone_maps_from_a_block_equal_a_whole_build() -> void:

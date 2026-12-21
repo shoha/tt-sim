@@ -888,10 +888,10 @@
 }
 
 @mood enclosed_provisional {
-  /* PROVISIONAL: a stand-in enclosed place (a walled stone room) for the light pools' tests and
-     captures, mapped from no preset; the Interior and Underground moods replace it. A dim fixed
-     key over indigo stone, so nothing is black and the warm pools are the light of the room; no
-     outdoor life or air. The key's sun-energy and the ambient are low because tokens read them. */
+  /* Enclosed place mood (walled stone room, dungeon, crypt, cave, tavern): mapped from the five
+     indoor environment presets and written by New map for enclosed biomes. A dim fixed key over
+     indigo stone, so nothing is black and the warm pools are the light of the room; no outdoor
+     life or air. The key's sun-energy and the ambient are low because tokens read them. */
   :world {
     enclosed: 1;  key-el: 50;  key-az: 215;  key-min: 0;  moon-el: 0;
     /* A paved floor keeps little of its surface's own value, so a pale flagstone stays dim under

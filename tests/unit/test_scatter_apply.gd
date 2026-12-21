@@ -5,8 +5,9 @@ extends GutTest
 ## skipped, the frame budget defers the rest to the next frame, and a rebuild leaves unchanged
 ## assets alone and merges an asset's grow-ins in batches.
 
-const BIOME := "temperate_forest_summer_s1"
-const OAK := BIOME + "/Tree_Oak_v0"
+const BIOME := "savanna_summer_s1"
+## Unmapped GLB tree (tree_species_kind == 0) so AuthoredScatter builds MultiMeshes for it.
+const OAK := BIOME + "/Tree_Acacia_v0"
 const BIG_BUDGET := 1_000_000_000
 const DAB := Rect2(2.0, 2.0, 1.0, 1.0)
 

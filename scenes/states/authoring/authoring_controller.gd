@@ -233,13 +233,11 @@ func _open_request(request: Dictionary) -> void:
 		_open_async(requested, {}, "")
 
 
-## The level a new map made from the title starts as: named NewMap.DEFAULT_NAME, with the
-## default look for authored maps: Painted, which a player on Map's choice sees and Classic or
-## Painted in Settings override.
+## The level a new map made from the title starts as: named NewMap.DEFAULT_NAME, using the default
+## painted sheet and preset mood ({}).
 static func new_level() -> LevelData:
 	var created := LevelData.new()
 	created.level_name = NewMap.DEFAULT_NAME
-	created.look = RenderStyle.sanitize_look({"style": RenderStyle.PAINTED})
 	return created
 
 
@@ -320,13 +318,12 @@ func _open_async(
 	loader.library_choice = MapLibraryGate.ask_dialog
 	loader.light_intensity_scale = opened.light_intensity_scale
 	loader.foliage_overrides = opened.foliage.to_dict()
-	loader.painted_only = RenderStyle.is_painted_level(opened)
 	loader.is_superseded = func() -> bool: return _superseded(generation)
 	var glb := opened.get_absolute_map_path() if opened.map_path != "" else ""
 	var root: Node3D = null
 	# The Paint swatches and the Structure pane's pictures decode on workers while the map builds.
 	panel.start_paint_swatches()
-	StructureTool.warm_ahead(opened)
+	StructureTool.warm_ahead()
 	if reopen:
 		# Rows whose assets the active foliage library lacks are regenerated from the biome
 		# painting first (FoliageLibrary.adapt_async), then the map is built from the document.
@@ -338,10 +335,7 @@ func _open_async(
 		if not _superseded(generation):
 			root = await loader.build_async(glb, document)
 	elif not spec.is_empty():
-		# The recipe runs on a worker under the loading screen (NewMapBuild), and the ground
-		# layers it will bind bake on the prebake lane meanwhile.
-		if not loader.painted_only:
-			SurfaceStore.prebake(NewMap.planned_surfaces(spec))
+		# The recipe runs on a worker under the loading screen (NewMapBuild).
 		var made := await NewMapBuild.start(spec).wait(get_tree())
 		BootTrace.mark("open: recipe done")
 		if not _superseded(generation):

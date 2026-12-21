@@ -60,16 +60,13 @@ func works_on(editor: AuthoringEditor) -> bool:
 	return editor.can_paint()
 
 
-## Warms, as an authoring open begins, what the tool's first open made in its own frames: the
-## pane's pictures on workers (StructureToolPane.warm_pictures: 100 decodes, a 700 ms frame) and,
-## in Classic mode, the planks of its first building material on the prebake lane
-## (StructureWarmup.prebake_surfaces: a 267 ms MAKE unit). The open collects the pictures before
-## its sheet drops (collect_ahead_async).
-static func warm_ahead(level: Variant = null) -> void:
+## Warms, as an authoring open begins, the pane's pictures on workers
+## (StructureToolPane.warm_pictures: 100 decodes, a 700 ms frame). The open collects the pictures
+## before its sheet drops (collect_ahead_async).
+static func warm_ahead() -> void:
 	StructureThumbnail.drop(_ahead)
 	_ahead = {}
 	_ahead = StructureToolPane.warm_pictures()
-	StructureWarmup.prebake_surfaces(level)
 
 
 ## Collects warm_ahead()'s pictures into their cache; `is_superseded` (func() -> bool) drops them.

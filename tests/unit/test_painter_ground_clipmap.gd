@@ -119,7 +119,7 @@ func test_per_chunk_lean_routing_handles_cliffs_coverage_holes_and_zoom_band() -
 	var map := Node3D.new()
 	map.name = "LevelMap"
 	add_child_autofree(map)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	map.add_child(terrain)
 
 	var surfaces := PainterSurfaces.new()
@@ -215,7 +215,7 @@ func test_painted_fast_material_mirrors_dynamic_and_token_grid_uniforms() -> voi
 	var map := Node3D.new()
 	map.name = "LevelMap"
 	add_child_autofree(map)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	map.add_child(terrain)
 
 	var surfaces := PainterSurfaces.new()
@@ -264,7 +264,7 @@ func test_live_painted_classic_toggle_keeps_single_clipmap_and_classic_gate() ->
 	var map := Node3D.new()
 	map.name = "LevelMap"
 	add_child_autofree(map)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	map.add_child(terrain)
 
 	var surfaces := PainterSurfaces.new()
@@ -278,42 +278,26 @@ func test_live_painted_classic_toggle_keeps_single_clipmap_and_classic_gate() ->
 		"Painted-owned clipmap is NOT suppressed while terrain.is_painted_ground() is true"
 	)
 
-	# Mirrors LevelEnvironmentManager._apply_render_style: _sync_classic_gate(true) runs right after
-	# _publish_painted(state) and must keep the Painted-owned clipmap alive.
-	terrain.set_painted_only(true)
-	assert_eq(GroundClipmap.of(terrain), cm, "set_painted_only(true) keeps Painted-owned clipmap")
-	assert_true(cm.has_override_target(), "clipmap keeps Painted override target")
-
-	# Toggle Painted -> Classic: PainterSurfaces.release() clears target, then set_painted_only(false)
-	# materializes Classic ground layers reusing the same GroundClipmap node (0 dual allocation).
+	# Releasing PainterSurfaces clears the Painted override target and restores the plain shader,
+	# leaving the clipmap cleanly suppressed on Painted terrain without Classic layers.
 	surfaces.release()
-	assert_false(cm.has_override_target(), "release() restores clipmap to Classic target")
+	assert_false(cm.has_override_target(), "release() clears Painted target")
 	assert_eq(
 		surfaces.ground_material().shader.resource_path,
 		PainterSurfaces.GROUND_SHADER,
 		"release() restores plain shader on Painted material"
 	)
-	terrain.set_painted_only(false)
-	assert_false(terrain.is_painted_ground(), "terrain entered Classic mode")
-	assert_eq(GroundClipmap.of(terrain), cm, "Classic reuses existing clipmap node")
-	assert_gt(terrain.ground_layers().size(), 0, "Classic ground layers lazily built")
-
-	# Toggle Classic -> Painted: PainterSurfaces.paint() retargets the SAME clipmap, then
-	# set_painted_only(true) releases Classic layers while keeping the Painted clipmap.
-	assert_true(surfaces.paint(map, STATE))
-	terrain.set_painted_only(true)
-	assert_eq(GroundClipmap.of(terrain), cm, "Painted reuses single clipmap on toggle back")
-	assert_true(cm.has_override_target(), "clipmap retargeted onto Painted")
-	assert_eq(
-		terrain.ground_layers().size(), 0, "Classic layers released on toggle back to Painted"
-	)
-
-	# Final release with terrain still painted_only marks Classic clipmap suppressed cleanly.
-	surfaces.release()
 	assert_true(
 		cm._suppressed(),
-		"released clipmap without override target is suppressed under painted_only terrain"
+		"released clipmap without override target is suppressed under Painted terrain"
 	)
+
+	# Re-painting retargets the SAME clipmap node (zero dual allocation).
+	assert_true(surfaces.paint(map, STATE))
+	assert_eq(GroundClipmap.of(terrain), cm, "Painted reuses single clipmap")
+	assert_true(cm.has_override_target(), "clipmap retargeted onto Painted")
+	assert_eq(terrain.ground_layers().size(), 0, "no Classic ground layers allocated")
+	surfaces.release()
 
 
 func test_clipmap_version_tracks_room_cut_and_sun_without_gpu_readback() -> void:
@@ -321,7 +305,7 @@ func test_clipmap_version_tracks_room_cut_and_sun_without_gpu_readback() -> void
 	var map := Node3D.new()
 	map.name = "LevelMap"
 	add_child_autofree(map)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	map.add_child(terrain)
 
 	var surfaces := PainterSurfaces.new()
@@ -390,7 +374,7 @@ func test_settle_flushes_empty_clip_valid_immediately_without_stale_windows() ->
 	map.name = "LevelMap"
 	vp.add_child(map)
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_meadow", "settle", 31)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	map.add_child(terrain)
 
 	var surfaces := PainterSurfaces.new()
@@ -443,7 +427,7 @@ func test_view_px_per_m_scales_linearly_with_terrain_scale() -> void:
 	vp.add_child(cam)
 
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_meadow", "scale", 37)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	vp.add_child(terrain)
 	var cm := GroundClipmap.new()
 	cm.terrain = terrain
@@ -472,7 +456,7 @@ func test_view_allows_lean_gates_level_cap_and_retarget_marks_chunks_dirty() -> 
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_meadow", "cap", 41)
 	var root := Node3D.new()
 	add_child_autofree(root)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	root.add_child(terrain)
 	var cm := GroundClipmap.new()
 	cm.terrain = terrain
@@ -510,7 +494,6 @@ func test_per_chunk_lean_routing_works_on_displaced_ground_grid_tiles() -> void:
 		100, "temperate_forest_summer_s1", 7, PaletteLibrary.DEFAULT_ROOT, StartingLandform.GORGE
 	)
 	var loader := MapSourceLoader.new(get_tree())
-	loader.painted_only = true
 	var root := await loader.build_async("", doc)
 	add_child_autofree(root)
 	var terrain := root.get_node("AuthoredTerrain") as AuthoredTerrain
@@ -537,7 +520,7 @@ func test_painted_clipmap_routes_terrain_hole_chunks_to_combined_and_never_lean(
 	var map := Node3D.new()
 	map.name = "LevelMap"
 	add_child_autofree(map)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	map.add_child(terrain)
 
 	var surfaces := PainterSurfaces.new()
