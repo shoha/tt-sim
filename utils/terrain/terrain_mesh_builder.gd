@@ -126,16 +126,80 @@ static func shade_normal(doc: MapDocument, x: int, z: int) -> Vector3:
 	var inv_dx := 1.0 / ((xb - xa) * step.x)
 	var inv_dz := 1.0 / ((zb - za) * step.y)
 	var slope_x := (
-		0.5 * (height_at(doc, xb, z) - height_at(doc, xa, z))
-		+ 0.25 * (height_at(doc, xb, zm) - height_at(doc, xa, zm))
-		+ 0.25 * (height_at(doc, xb, zp) - height_at(doc, xa, zp))
-	) * inv_dx
+		(
+			0.5 * (height_at(doc, xb, z) - height_at(doc, xa, z))
+			+ 0.25 * (height_at(doc, xb, zm) - height_at(doc, xa, zm))
+			+ 0.25 * (height_at(doc, xb, zp) - height_at(doc, xa, zp))
+		)
+		* inv_dx
+	)
 	var slope_z := (
-		0.5 * (height_at(doc, x, zb) - height_at(doc, x, za))
-		+ 0.25 * (height_at(doc, xm, zb) - height_at(doc, xm, za))
-		+ 0.25 * (height_at(doc, xp, zb) - height_at(doc, xp, za))
-	) * inv_dz
+		(
+			0.5 * (height_at(doc, x, zb) - height_at(doc, x, za))
+			+ 0.25 * (height_at(doc, xm, zb) - height_at(doc, xm, za))
+			+ 0.25 * (height_at(doc, xp, zb) - height_at(doc, xp, za))
+		)
+		* inv_dz
+	)
 	return Vector3(-slope_x, 1.0, -slope_z).normalized()
+
+
+## Minimum shading-normal Y across every document sample covered by `world_rect` (map-frame XZ
+## meters), using the same NORMAL_SPAN smoothed difference as build_chunk_arrays() and
+## GroundGrid's grid_vertex(). Pure, no GPU readback; works uniformly for chunks and grid tiles.
+static func rect_min_normal_y(doc: MapDocument, world_rect: Rect2) -> float:
+	if doc == null or not world_rect.has_area():
+		return 1.0
+	var width := doc.samples_x()
+	var depth := doc.samples_z()
+	if width < 2 or depth < 2:
+		return 1.0
+	var heights := collision_heights(doc)
+	var step := doc.sample_step()
+	var half := doc.extent_m() * 0.5
+	var x0 := clampi(
+		floori((world_rect.position.x + half.x) / step.x - EDGE_EPSILON_SAMPLES), 0, width - 1
+	)
+	var x1 := clampi(
+		ceili((world_rect.end.x + half.x) / step.x + EDGE_EPSILON_SAMPLES), 0, width - 1
+	)
+	var z0 := clampi(
+		floori((world_rect.position.y + half.y) / step.y - EDGE_EPSILON_SAMPLES), 0, depth - 1
+	)
+	var z1 := clampi(
+		ceili((world_rect.end.y + half.y) / step.y + EDGE_EPSILON_SAMPLES), 0, depth - 1
+	)
+	var max_grad_sq := 0.0
+	for sz in range(z0, z1 + 1):
+		var za := maxi(sz - NORMAL_SPAN, 0)
+		var zb := mini(sz + NORMAL_SPAN, depth - 1)
+		var rm := maxi(sz - 1, 0) * width
+		var rp := mini(sz + 1, depth - 1) * width
+		var here := sz * width
+		var inv_dz := 1.0 / ((zb - za) * step.y)
+		for sx in range(x0, x1 + 1):
+			var xa := maxi(sx - NORMAL_SPAN, 0)
+			var xb := mini(sx + NORMAL_SPAN, width - 1)
+			var xm := maxi(sx - 1, 0)
+			var xp := mini(sx + 1, width - 1)
+			var slope_x := (
+				(
+					0.5 * (heights[here + xb] - heights[here + xa])
+					+ 0.25 * (heights[rm + xb] - heights[rm + xa])
+					+ 0.25 * (heights[rp + xb] - heights[rp + xa])
+				)
+				/ ((xb - xa) * step.x)
+			)
+			var slope_z := (
+				(
+					0.5 * (heights[zb * width + sx] - heights[za * width + sx])
+					+ 0.25 * (heights[zb * width + xm] - heights[za * width + xm])
+					+ 0.25 * (heights[zb * width + xp] - heights[za * width + xp])
+				)
+				* inv_dz
+			)
+			max_grad_sq = maxf(max_grad_sq, slope_x * slope_x + slope_z * slope_z)
+	return 1.0 / sqrt(1.0 + max_grad_sq)
 
 
 ## Smooth normal at sample (x, z) from central differences on the whole document grid
