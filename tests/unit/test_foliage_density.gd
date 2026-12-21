@@ -15,9 +15,7 @@ func _chunk(
 ) -> MultiMeshInstance3D:
 	var mesh := BoxMesh.new()
 	if ground:
-		var material := ShaderMaterial.new()
-		material.set_meta(WindFoliage.META_GROUND, true)
-		mesh.material = material
+		mesh.material = ShaderMaterial.new()
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
@@ -63,7 +61,9 @@ func test_the_ramp_between_is_monotone_and_stepped() -> void:
 		var keep := FoliageDensityController.keep_fraction(size)
 		assert_lte(keep, last, "size %.2f" % size)
 		assert_almost_eq(
-			keep * FoliageDensityController.STEPS, roundf(keep * FoliageDensityController.STEPS), 1e-4
+			keep * FoliageDensityController.STEPS,
+			roundf(keep * FoliageDensityController.STEPS),
+			1e-4
 		)
 		distinct[keep] = true
 		last = keep

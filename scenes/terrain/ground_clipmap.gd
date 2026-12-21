@@ -30,13 +30,8 @@ extends Node
 ## (invalidate()).
 
 const NODE_NAME := "GroundClipmap"
-const BAKE_SHADER := GroundClipmapStrips.BAKE_SHADER
-const BAKE_LOOKED_SHADER := GroundClipmapStrips.BAKE_LOOKED_SHADER
 ## The strip copy: a 2D draw with blending off (an overwrite).
 const BLIT_SHADER := preload("res://shaders/ground_clipmap_blit.gdshader")
-## The map ground with the clipmap's read compiled in, plain and looked.
-const CLIP_SHADER := preload("res://shaders/authored_ground_clip.gdshader")
-const CLIP_LOOKED_SHADER := preload("res://shaders/authored_ground_clip_looked.gdshader")
 ## Seconds a level stays after the view stopped needing it.
 const RELEASE_S := 4.0
 ## Seconds the ground must stay unchanged before a rebake starts (a look's uniforms bind a frame
@@ -133,7 +128,6 @@ var _strips := GroundClipmapStrips.new()
 var _parts: Array[Vector2i] = []  # the job's draws (GroundClipmapPlan.parts)
 var _part: int = 0
 var _idle_s: float = 0.0
-var _look: GroundLookBake = null  # the look whose restamps are connected
 var _signature: Array = []
 var _settle: float = 0.0
 var _stage: int = 0  # 0 idle, 1 a strip is drawing, 2 a window is drawing
@@ -262,9 +256,6 @@ func _exit_tree() -> void:
 		RenderingServer.frame_post_draw.disconnect(_on_frame_drawn)
 	if terrain != null and is_instance_valid(terrain):
 		terrain.ground_edited.disconnect(_on_edited)
-	if _look != null and is_instance_valid(_look):
-		_look.masses_restamped.disconnect(_on_restamped)
-	_look = null
 	_restore_fast_chunks()
 	_unbind()
 	read = false
@@ -274,19 +265,14 @@ func _on_frame_drawn() -> void:
 	_drawn_count += 1
 
 
-## True when this clipmap should not run: the player turned Ground detail off, Classic is gated
-## while Painted draws without a Painted target, or the map is in authoring, unless forced on.
+## True when this clipmap should not run: the player turned Ground detail off, Painted has not
+## attached a ground target yet, or the map is in authoring, unless forced on.
 func _suppressed() -> bool:
 	if forced or OS.get_cmdline_user_args().has(FLAG):
 		return false
 	if GroundClipmapSetting.current == GroundClipmapSetting.OFF:
 		return true
-	if (
-		not has_override_target()
-		and terrain != null
-		and is_instance_valid(terrain)
-		and terrain.is_painted_ground()
-	):
+	if not has_override_target() and terrain != null and is_instance_valid(terrain):
 		return true
 	return suppressed_for(self)
 
@@ -391,23 +377,15 @@ func _target_materials() -> Array[ShaderMaterial]:
 	return out
 
 
-## The map ground's shader for the look and `read`: the clip variant while it reads the windows,
-## else the plain one (AuthoredTerrain.set_looked puts the plain ones back on a look change, so
-## this runs every frame).
+## The map ground's shader for `read`: the clip variant while it reads the windows, else the plain
+## one.
 func _sync_shader() -> void:
 	var mat := _target_material()
-	if mat == null:
+	if mat == null or _override_material == null:
 		return
 	if mat.shader != null and mat.shader.resource_path.is_empty():
 		return  # a measurement's own shader (the render-job rig); leave it
-	var want: Shader = null
-	if _override_material != null:
-		want = _override_clip if read else _override_plain
-	else:
-		var looked := terrain.is_looked()
-		want = AuthoredTerrain.ground_shader(false, looked)
-		if read:
-			want = CLIP_LOOKED_SHADER if looked else CLIP_SHADER
+	var want: Shader = _override_clip if read else _override_plain
 	if want != null and mat.shader != want:
 		mat.shader = want
 
@@ -522,21 +500,7 @@ func _watch_ground(delta: float) -> void:
 			mat.get_shader_parameter(&"stroke_dir"),
 		]
 	else:
-		var look := terrain.ground_look()
-		if look != _look:
-			if _look != null and is_instance_valid(_look):
-				_look.masses_restamped.disconnect(_on_restamped)
-			_look = look
-			if look != null:
-				look.masses_restamped.connect(_on_restamped)
-		# Brush, zone and sculpt edits and mass restamps are not in it: they arrive as rectangles (a
-		# rebuilt chunk is a new mesh, which a patch picks up; the count changes while a map loads).
-		sig = [
-			mat.get_instance_id(),
-			chunks,
-			look.bakes if look != null else -1,
-			mat.get_shader_parameter("look_present"),
-		]
+		sig = [mat.get_instance_id(), chunks]
 	if sig != _signature:
 		_signature = sig
 		_settle = SETTLE_S
@@ -580,22 +544,6 @@ func _on_edited(rect: Rect2i) -> void:
 		return
 	var step := doc.sample_step()
 	_mark(MaskBrush.sample_rect_to_world(doc, rect).grow(maxf(step.x, step.y) + HOLE_PAD_M))
-
-
-## The ground look restamped the grass masses over `world_rect` (world XZ meters): the bake there
-## changed, as an edit's would (the look bake's own texel of filtering added).
-func _on_restamped(world_rect: Rect2) -> void:
-	var doc := terrain.document
-	if doc == null or not world_rect.has_area():
-		return
-	var a := terrain.to_local(Vector3(world_rect.position.x, 0.0, world_rect.position.y))
-	var b := terrain.to_local(Vector3(world_rect.end.x, 0.0, world_rect.end.y))
-	var local := Rect2(Vector2(a.x, a.z), Vector2.ZERO).expand(Vector2(b.x, b.z))
-	var ext := doc.extent_m()
-	if local.get_area() >= WHOLE_SHARE * ext.x * ext.y:
-		invalidate()
-		return
-	_mark(local.grow(1.0 / GroundLookBake.TEXELS_PER_M + HOLE_PAD_M))
 
 
 ## Opens the hole over `world` (map-frame meters) and restarts the quiet before its patch.

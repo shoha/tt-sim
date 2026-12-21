@@ -367,10 +367,8 @@ func _apply() -> Dictionary:
 	return _timing
 
 
-## Bakes the ground look again when a painted biome's look changed since the last time (one GPU
-## pass over the map, GroundLookBake.sync; the grass binds the new tuft and mass colors). Returns
-## true when the zone shapes the scatter reads moved too, so the plants that stand on them are
-## generated again.
+## Returns true when the zone shapes the scatter reads moved since the last refresh, so the plants
+## that stand on them are generated again.
 func _refresh_look() -> bool:
 	var signatures := _look_signatures()
 	if signatures[0] == _look_sig:
@@ -378,11 +376,6 @@ func _refresh_look() -> bool:
 	var moved: bool = signatures[1] != _zone_sig
 	_look_sig = signatures[0]
 	_zone_sig = signatures[1]
-	var editor := controller.editor
-	if editor != null and is_instance_valid(editor.terrain):
-		var started := Time.get_ticks_usec()
-		editor.terrain.refresh_ground_look()
-		_timing["look_ms"] = (Time.get_ticks_usec() - started) / 1000.0
 	return moved
 
 

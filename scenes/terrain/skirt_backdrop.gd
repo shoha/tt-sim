@@ -114,17 +114,13 @@ static func _sky(env: Environment, forward: Vector3, energy: float, out: Diction
 		out.skirt_sky_basis = basis
 		out.skirt_sky_energy = panorama.energy_multiplier * energy
 	elif sky_material is ShaderMaterial and sky_material.has_meta(EyeSky.PAINTED_LOOK_SKY_META):
-		# The painted look's sky: the skirt fades into its far-ground tone, the color that sky shows
-		# below the horizon.
+		# The painted look's sky: the skirt and river-exit water fade into its far-ground tone,
+		# and at the eye hold past the map edge before fading.
 		var painter := sky_material as ShaderMaterial
 		out.skirt_backdrop = _linear(painter.get_shader_parameter("foot_color"), energy)
-	elif sky_material is ShaderMaterial and is_painted_sky(sky_material as ShaderMaterial):
-		# The eye view's painted sky (EyeSky): the skirt and the water fade to the nearest ridge's
-		# foot color, which is also the depth fog color, so grass, skirt, fogged ground and ridge
-		# foot are one tone.
-		var painted := sky_material as ShaderMaterial
-		out.skirt_backdrop = _linear(painted.get_shader_parameter("foot_color"), energy)
-		out.skirt_hold_m = EYE_HOLD_M
+		var eye_on: Variant = painter.get_shader_parameter("eye_on")
+		if eye_on != null and float(eye_on) > 0.5:
+			out.skirt_hold_m = EYE_HOLD_M
 	elif sky_material is ProceduralSkyMaterial:
 		var color := procedural_color(sky_material as ProceduralSkyMaterial, basis * forward)
 		out.skirt_backdrop = Vector3(color.r, color.g, color.b) * energy
@@ -154,13 +150,6 @@ static func procedural_color(sky: ProceduralSkyMaterial, dir: Vector3) -> Color:
 			* sky.ground_energy_multiplier
 		)
 	return color * sky.energy_multiplier
-
-
-## Whether `material` is the eye view's painted sky with the foot fade on (EyeSky sets foot_on 1).
-static func is_painted_sky(material: ShaderMaterial) -> bool:
-	var foot_on: Variant = material.get_shader_parameter("foot_on")
-	var foot: Variant = material.get_shader_parameter("foot_color")
-	return foot_on != null and float(foot_on) > 0.5 and foot is Color
 
 
 static func _clear_color() -> Color:

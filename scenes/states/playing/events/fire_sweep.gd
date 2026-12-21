@@ -192,9 +192,7 @@ var _path := PackedVector2Array()
 var _along := PackedFloat32Array()
 var _length := 0.0
 var _spread := SPREAD_S
-## The ground look whose masses the change restamps (null on a map without one), when the
-## change was seen landed (INF until then), and whether the snags have gone.
-var _look: GroundLookBake = null
+## When the change was seen landed (INF until then), and whether the snags have gone.
 var _landed_at := INF
 var _gone := false
 
@@ -312,10 +310,6 @@ func setup(editor: AuthoringEditor, event: TerrainEvent) -> bool:
 	)
 	if plan.biome != "":
 		editor.prepare_biome(plan.biome)
-	if plan.surface != "" and is_instance_valid(editor.terrain):
-		editor.terrain.warm_surface(plan.surface)
-	if is_instance_valid(editor.terrain):
-		_look = editor.terrain.ground_look()
 	_ground = GroundBurn.new()
 	add_child(_ground)
 	if _path.is_empty():
@@ -445,7 +439,7 @@ func _settled() -> bool:
 		return false
 	if is_instance_valid(_scatter) and (_scatter.is_regenerating() or _scatter.is_growing()):
 		return false
-	return not (is_instance_valid(_look) and _look.is_restamping())
+	return true
 
 
 ## The trees `event` burns (burnable, or along its path burnable_along).

@@ -671,15 +671,15 @@ static func surface_material(
 	material.vertex_color_use_as_albedo = true
 	material.albedo_color = tint
 	var surface: Dictionary = PaletteLibrary.surfaces(root).get(surface_name, {})
-	var albedo := GroundPalette.load_texture(root, surface.get("albedo", ""))
+	var albedo := SurfaceStore.texture(root, surface.get("albedo", ""))
 	if albedo != null:
 		material.albedo_texture = albedo
-	var normal := GroundPalette.load_texture(root, surface.get("normal", ""))
+	var normal := SurfaceStore.texture(root, surface.get("normal", ""))
 	if normal != null:
 		material.normal_enabled = true
 		material.normal_texture = normal
 		material.normal_scale = normal_scale
-	var orm := GroundPalette.load_texture(root, surface.get("orm", ""))
+	var orm := SurfaceStore.texture(root, surface.get("orm", ""))
 	if orm != null:
 		material.orm_texture = orm
 	else:

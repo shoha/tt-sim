@@ -116,7 +116,6 @@ func test_the_real_shader_sources_include_the_includes() -> void:
 	var joined := "\n".join(GraphicsWarmup.shader_sources())
 	assert_string_contains(joined, "res://shaders/wind_foliage_include.gdshaderinc\n")
 	assert_string_contains(joined, "res://shaders/screen_dither_include.gdshaderinc\n")
-	assert_string_contains(joined, "res://shaders/authored_ground.gdshaderinc\n")
 
 
 func test_the_skip_rules() -> void:
@@ -170,7 +169,11 @@ func _shaders_under(dir: String) -> Array[String]:
 
 
 func test_the_shader_walk_finds_top_level_shaders() -> void:
-	assert_has(_shaders_under("res://shaders"), "res://shaders/water.gdshader", "same path form")
+	assert_has(
+		_shaders_under("res://shaders"),
+		"res://shaders/wind_foliage_burn.gdshader",
+		"same path form"
+	)
 
 
 func test_every_project_shader_is_covered_or_excluded() -> void:
@@ -190,14 +193,16 @@ func test_every_project_shader_is_covered_or_excluded() -> void:
 
 func test_only_texture_blit_shaders_compile_on_the_worker() -> void:
 	assert_true(GraphicsWarmup.compiles_on_worker(load("res://shaders/texel_copy_blit.gdshader")))
-	assert_false(GraphicsWarmup.compiles_on_worker(load("res://shaders/water.gdshader")))
+	assert_false(
+		GraphicsWarmup.compiles_on_worker(load("res://shaders/wind_foliage_burn.gdshader"))
+	)
 	assert_false(GraphicsWarmup.compiles_on_worker(load("res://shaders/lofi_canvas.gdshader")))
 
 
 func test_compile_shaders_reaches_each_shader() -> void:
 	var shaders: Array[Shader] = [
-		load("res://shaders/ground_light_field_bake.gdshader"),
-		load("res://shaders/ground_steep_bake.gdshader")
+		load("res://shaders/fire_ground_bake.gdshader"),
+		load("res://shaders/ground_clipmap_blit.gdshader")
 	]
 	assert_eq(GraphicsWarmup.compile_shaders(shaders), 2)
 	for shader in shaders:

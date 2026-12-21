@@ -68,20 +68,6 @@ static func run(base: Node, step: Dictionary) -> String:
 		"target":
 			session.set_edit_season(String(step.get("season", "")))
 			return "target '%s'" % session.edit_season
-		"look":
-			return _look(model, step)
-		"look_color":
-			var color := Color.html(String(step.hex))
-			return str(
-				DesignerLookEdits.set_zone_color(
-					model, String(step.get("season", "")), int(step.index), color
-				)
-			)
-		"look_add":
-			return str(DesignerLookEdits.add_look(model))
-		"look_open":
-			designer.ui.show_look(bool(step.get("on", true)))
-			return "look editor %s" % designer.ui.look_open()
 		"compare":
 			var made := session.compare.start(step)
 			return "compare %s" % JSON.stringify(made)
@@ -92,7 +78,7 @@ static func run(base: Node, step: Dictionary) -> String:
 			return _divider(session, step)
 		"section":
 			var wanted := String(step.name)
-			var panel: Node = designer.ui.look_editor if step.get("in") == "look" else designer.ui.inspector
+			var panel: Node = designer.ui.inspector
 			for foldout in panel.find_children("*", "Foldout", true, false):
 				(foldout as Foldout).expanded = foldout.name == wanted
 			return "section %s open" % wanted
@@ -106,7 +92,9 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "query %s.%s = %s: %s" % [step.rule, step.field, str(field_value), changed]
 		"search":
 			designer.ui.picker.search_for(String(step.get("text", "")))
-			return "search '%s', %d tiles" % [step.get("text", ""), designer.ui.picker.shown_count()]
+			return (
+				"search '%s', %d tiles" % [step.get("text", ""), designer.ui.picker.shown_count()]
+			)
 		"lock_all":
 			return str(DesignerLocks.set_all(model, bool(step.get("on", true))))
 		"lock":
@@ -116,31 +104,17 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "focus '%s'" % session.focus_rule
 		"state":
 			return _state(controller, session)
-		"rebake":
-			controller.editor.terrain.refresh_ground_look()
-			return "rebaked"
 		"surfaces":
-			return "ground %s\nrules %s" % [
-				str(PaletteLibrary.surfaces_with_role("ground")), str(model.rule_keys())
-			]
+			return (
+				"ground %s\nrules %s"
+				% [str(PaletteLibrary.surfaces_with_role("ground")), str(model.rule_keys())]
+			)
 		"share":
 			return _share(controller, session)
 	return "unknown action"
 
 
 # gdlint: enable=max-returns
-static func _look(model: BiomeDesignerModel, step: Dictionary) -> String:
-	var value: Variant = step.get("value")
-	if value is String and String(value).begins_with("["):
-		value = JSON.parse_string(String(value))
-	elif value is String and String(value).is_valid_float():
-		value = String(value).to_float()
-	var ok := DesignerLookEdits.set_value(
-		model, String(step.get("season", "")), String(step.group), String(step.key), value
-	)
-	return "%s %s.%s = %s" % ["ok" if ok else "no change", step.group, step.key, str(value)]
-
-
 static func _divider(session: BiomeDesignerSession, step: Dictionary) -> String:
 	var compare := session.compare
 	if not compare.active:
@@ -195,15 +169,6 @@ static func _state(controller: AuthoringController, session: BiomeDesignerSessio
 					session.compare.divider_t,
 					session.compare.draft_share()
 				]
-			)
-		)
-	var terrain := controller.editor.terrain if controller.editor != null else null
-	if is_instance_valid(terrain) and terrain.ground_look() != null:
-		var bake := terrain.ground_look()
-		lines.append(
-			(
-				"look bakes %d, biomes %s, last cpu %d us"
-				% [bake.bakes, str(bake.biomes()), bake.last_bake_usec]
 			)
 		)
 	lines.append("stats " + JSON.stringify(session.stats))

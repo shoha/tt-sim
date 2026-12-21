@@ -55,7 +55,6 @@ static func preview(menu: SettingsMenu) -> void:
 		menu.water_quality_option.get_selected_id() == SettingsMenu.WaterQuality.LOW
 	)
 	RenderingServer.global_shader_parameter_set("water_quality_skip_fine_detail", skip_low_detail)
-	RenderingServer.global_shader_parameter_set("water_quality_skip_refraction", skip_low_detail)
 	# The rendering toggles need the open level's environment: a no-op on the title screen, where
 	# they take effect when a level loads.
 	var controller := menu._find_level_play_controller()

@@ -87,8 +87,7 @@ static func run(base: Node, step: Dictionary) -> String:
 			terrain.build(terrain.document, terrain.palette_root)
 			return note("playsim: authoring_mode off, terrain rebuilt")
 		"prepare":
-			terrain.prepare_surfaces(PackedStringArray([String(step.get("surface", "cobblestone"))]))
-			return "prepare started"
+			return "prepare skipped (Classic ground layers removed)"
 		"cost":
 			var crig := CostRig.new()
 			crig.cm = GroundClipmap.of(terrain)
@@ -143,9 +142,7 @@ static func _cliff(terrain: AuthoredTerrain, step: Dictionary) -> String:
 	var at := Vector2(float(step.get("x", 0.0)), float(step.get("z", 0.0)))
 	var low := Vector2i(doc.world_to_sample(at - Vector2(half, half)).round())
 	var high := Vector2i(doc.world_to_sample(at + Vector2(half, half)).round())
-	var rect := Rect2i(low, high - low).intersection(
-		Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-	)
+	var rect := Rect2i(low, high - low).intersection(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
 	for z in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
 			doc.heights[doc.sample_index(x, z)] += h
@@ -170,7 +167,10 @@ static func _density(gm: GameMap) -> String:
 	var across := cam.unproject_position(p + right * 0.5).distance_to(c) * 2.0
 	var along := cam.unproject_position(p + fwd * 0.5).distance_to(c) * 2.0
 	return note(
-		"density at %s: %.1f px/m across, %.1f along; viewport %s" % [str(p), across, along, str(vp.size)]
+		(
+			"density at %s: %.1f px/m across, %.1f along; viewport %s"
+			% [str(p), across, along, str(vp.size)]
+		)
 	)
 
 
@@ -182,7 +182,9 @@ static func _stats(terrain: AuthoredTerrain, tag: String) -> String:
 	for l in cm.held_levels():
 		var v := cm.valid_tiles(l)
 		parts.append("L%d %s" % [l, str(v)])
-	var tex_mb := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
+	var tex_mb := RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED
+	)
 	return note(
 		(
 			"stats %s: levels %s; strips %d, rebakes %d; %.0f MB windows; texture mem %.0f MB"
@@ -252,7 +254,9 @@ class EditRig:
 		)
 		var screen := cam.unproject_position(Vector3(at.x, 0.0, at.y))
 		var half := Vector2i(220, 140)
-		_crop = Rect2i(Vector2i(screen) - half, half * 2).intersection(Rect2i(Vector2i.ZERO, vp.size))
+		_crop = Rect2i(Vector2i(screen) - half, half * 2).intersection(
+			Rect2i(Vector2i.ZERO, vp.size)
+		)
 		_patches0 = cm.patches_done if cm != null else 0
 		var slot := doc.ensure_surface(String(step.get("surface", "cobblestone")))
 		for z in range(_rect.position.y, _rect.end.y):
@@ -330,14 +334,17 @@ class EditRig:
 				_closed_f,
 			]
 		)
-		text += "vs per-pixel over a %s crop: %s | %s | %s" % [
-			str(_crop.size), _diff("A"), _diff("B"), _diff("D")
-		]
+		text += (
+			"vs per-pixel over a %s crop: %s | %s | %s"
+			% [str(_crop.size), _diff("A"), _diff("B"), _diff("D")]
+		)
 		(load(PROBE) as Script).call("note", text)
 		var dir := String(step.get("dir", ""))
 		if dir != "":
 			for tag: String in _imgs:
-				(_imgs[tag] as Image).save_png("%s/edit_%s_%s.png" % [dir, String(step.get("tag", "e")), tag])
+				(_imgs[tag] as Image).save_png(
+					"%s/edit_%s_%s.png" % [dir, String(step.get("tag", "e")), tag]
+				)
 
 
 ## Holds the clipmap's strips and windows drawing and logs the GPU ms of a strip (both passes) per
@@ -504,19 +511,22 @@ class PanRig:
 			mean += v
 		mean /= n
 		var cm := GroundClipmap.of(terrain)
-		var text := "pan %s: %d frames, gpu mean %.2f p95 %.2f max %.2f ms; " % [
-			tag, n, mean, g[int(n * 0.95)], g[n - 1]
-		]
+		var text := (
+			"pan %s: %d frames, gpu mean %.2f p95 %.2f max %.2f ms; "
+			% [tag, n, mean, g[int(n * 0.95)], g[n - 1]]
+		)
 		var wall_mean := 0.0
 		for v: float in w:
 			wall_mean += v
 		wall_mean /= n
-		text += "wall (vsync off) mean %.2f median %.2f p95 %.2f p99 %.2f max %.2f ms; " % [
-			wall_mean, w[n / 2], w[int(n * 0.95)], w[int(n * 0.99)], w[n - 1]
-		]
-		text += "strips %d, bake gpu %.2f ms total" % [
-			(cm.jobs_done - _jobs0) if cm != null else 0, _bake_total
-		]
+		text += (
+			"wall (vsync off) mean %.2f median %.2f p95 %.2f p99 %.2f max %.2f ms; "
+			% [wall_mean, w[n / 2], w[int(n * 0.95)], w[int(n * 0.99)], w[n - 1]]
+		)
+		text += (
+			"strips %d, bake gpu %.2f ms total"
+			% [(cm.jobs_done - _jobs0) if cm != null else 0, _bake_total]
+		)
 		(load(PROBE) as Script).call("note", text)
 		if bool(step.get("trace", false)):
 			var line := PackedStringArray()

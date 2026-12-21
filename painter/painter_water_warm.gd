@@ -27,7 +27,6 @@ static func warm(map: Node3D, material: Material) -> void:
 	var terrain := map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
 	var session := map.get_node_or_null(^"TerraSession")
 	if terrain != null and session != null:
-		terrain.prepare_water()
 		var bridge := session.get("bridge") as TerraBridge
 		if bridge != null:
 			bridge.prime()

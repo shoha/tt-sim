@@ -694,25 +694,24 @@ static func warmup_document() -> MapDocument:
 
 ## GraphicsWarmup samples: one ground chunk and one skirt, built by the same functions as a
 ## real AuthoredTerrain (so a layout change here carries into the warm-up), on bare
-## ShaderMaterials of the real shaders, plain and looked (AuthoredTerrain.set_looked), and the
-## chunk again on the ground clipmap's read (GroundClipmap, on by default in play).
+## ShaderMaterials of the Painted ground shaders (plain, clipmap combined, and clipmap fast).
 static func warmup_samples() -> Array[Dictionary]:
 	var doc := warmup_document()
 	var chunk := build_chunk_arrays(doc, chunk_cells(doc)[0], grid_fields(doc))
-	# Loaded by path: naming AuthoredTerrain would put the terrain node on the start-up graph.
+	# Loaded by path: naming AuthoredTerrain or painter/ would put them on the start-up graph.
 	var terrain: Variant = load("res://scenes/terrain/authored_terrain.gd")
-	var clipmap: Variant = load("res://scenes/terrain/ground_clipmap.gd")
 	var skirt := build_skirt_arrays(doc, terrain.skirt_width_m(), terrain.SKIRT_FADE_M)
+	var ground_shader := load("res://painter/shaders/painter_ground.gdshader") as Shader
+	var clip_shader := load("res://painter/shaders/painter_ground_clip.gdshader") as Shader
+	var clip_fast_shader := (
+		load("res://painter/shaders/painter_ground_clip_fast.gdshader") as Shader
+	)
 	var samples: Array[Dictionary] = []
 	for entry in [
-		["terrain_chunk", chunk, terrain.GROUND_SHADER],
-		["terrain_skirt", skirt, terrain.SKIRT_SHADER],
-		["terrain_chunk_looked", chunk, terrain.GROUND_LOOKED_SHADER],
-		["terrain_skirt_looked", skirt, terrain.SKIRT_LOOKED_SHADER],
-		["terrain_skirt_ring", skirt, terrain.SKIRT_RING_SHADER],
-		["terrain_skirt_ring_looked", skirt, terrain.SKIRT_RING_LOOKED_SHADER],
-		["terrain_chunk_clip", chunk, clipmap.CLIP_SHADER],
-		["terrain_chunk_clip_looked", chunk, clipmap.CLIP_LOOKED_SHADER],
+		["terrain_chunk", chunk, ground_shader],
+		["terrain_skirt", skirt, ground_shader],
+		["terrain_chunk_clip", chunk, clip_shader],
+		["terrain_chunk_clip_fast", chunk, clip_fast_shader],
 	]:
 		var sample := {
 			"name": entry[0],

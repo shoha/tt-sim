@@ -102,22 +102,14 @@ const BAKED_AO_STRENGTH: float = 0.0
 const CANOPY_BARK := 1
 const CANOPY_CARD := 2
 
-## Metadata on a wind ShaderMaterial built on the ground-cover variant (is_ground_cover), so the
-## antialiasing swap (shader_for) keeps it there.
-const META_GROUND := "foliage_ground"
+## Loaded by path so utils/ keeps zero painter/ script or preload edges (test_boot_graph).
+const PLANT_SHADER_PATH := "res://painter/shaders/painter_plant.gdshader"
 ## Metadata on a material standing in for a wind material (the Painted look's plants,
 ## PainterSurfaces), holding the original. collect_foliage_shader_materials() returns the original
-## in its place, so the antialiasing swap, the debug toggles and any other shader swap reach the
-## material that comes back when the stand-in leaves, and never replace the stand-in's shader.
+## in its place so callers reach the base wind material without replacing stand-ins.
 const META_STAND_IN := "foliage_stand_in"
 
 static var _shader: Shader = null
-static var _shader_no_aa: Shader = null
-static var _shader_ground: Shader = null
-static var _shader_ground_no_aa: Shader = null
-static var _shader_debug_trivial: Shader = null
-static var _shader_debug_unshaded: Shader = null
-static var _shader_debug_cheap_lighting: Shader = null
 ## representative_assets(), cached once found.
 static var _representative_ids: Array[String] = []
 ## Representative asset id -> its surface formats, for check_layout(); each filled when that
@@ -141,83 +133,12 @@ static func get_effective_preset(category: String, overrides: Dictionary) -> Dic
 	return preset
 
 
-## Get the shared wind foliage Shader resource, building it once on first use --
-## mirrors WaterGlbUtils._get_water_material()'s lazy-load-once pattern. Unlike water, each
-## species still gets its own ShaderMaterial instance (see _build_shader_material):
-## only the compiled Shader itself is shared, since the textures differ per species.
+## Get the shared Painted wind foliage Shader resource, loaded once by path so utils/ keeps zero
+## painter/ script or preload edges (test_boot_graph).
 static func get_shader() -> Shader:
 	if _shader == null:
-		_shader = load("res://shaders/wind_foliage.gdshader")
+		_shader = load(PLANT_SHADER_PATH) as Shader
 	return _shader
-
-
-## Get the no-antialiasing variant Shader (plain ALPHA_SCISSOR cutout, no
-## alpha_to_coverage / MSAA dependency) -- used by
-## VisualEffectsController.apply_foliage_antialiasing() to swap foliage materials to
-## the plain-cutout variant when the player's Antialiasing setting is set to None. See
-## shaders/wind_foliage_no_aa.gdshader.
-static func get_shader_no_aa() -> Shader:
-	if _shader_no_aa == null:
-		_shader_no_aa = load("res://shaders/wind_foliage_no_aa.gdshader")
-	return _shader_no_aa
-
-
-## The ground-cover variant (shaders/wind_foliage_ground.gdshader, the lean light; alpha-to-
-## coverage cutout), loaded once.
-static func get_shader_ground() -> Shader:
-	if _shader_ground == null:
-		_shader_ground = load("res://shaders/wind_foliage_ground.gdshader")
-	return _shader_ground
-
-
-## The ground-cover variant's plain-cutout twin for Antialiasing None, loaded once.
-static func get_shader_ground_no_aa() -> Shader:
-	if _shader_ground_no_aa == null:
-		_shader_ground_no_aa = load("res://shaders/wind_foliage_ground_no_aa.gdshader")
-	return _shader_ground_no_aa
-
-
-## True for a material of the ground cover, which draws on the lean ground variant: the wind
-## category "grass" (grass cards, sprig clumps, litter) except flowers, which keep the full
-## shader for their petals' normal maps (moving them would save about 0.09 ms at home and 0.22 ms
-## at zoom 20 on a filled 320 ft map, a look question:
-## docs/history/performance_log.md "Material copies").
-static func is_ground_cover(category: String, flower: bool) -> bool:
-	return category == "grass" and not flower
-
-
-## Get the debug-only trivial Shader (unshaded, albedo-only, no PBR/occlusion-fade
-## math) used by DebugRenderToggles' "Trivial foliage shader" checkbox to isolate the
-## real shader's fragment cost from plain geometry/overdraw cost. See
-## shaders/wind_foliage_debug_trivial.gdshader.
-static func get_shader_debug_trivial() -> Shader:
-	if _shader_debug_trivial == null:
-		_shader_debug_trivial = load("res://shaders/wind_foliage_debug_trivial.gdshader")
-	return _shader_debug_trivial
-
-
-## Get the debug-only unshaded-full-textures Shader (same albedo/ORM/normal texture
-## sampling as the real shader, but no lighting) used by DebugRenderToggles' "Unshaded
-## foliage (full textures)" checkbox to isolate texture-bandwidth cost from
-## lighting/BRDF cost. See shaders/wind_foliage_debug_unshaded.gdshader.
-static func get_shader_debug_unshaded() -> Shader:
-	if _shader_debug_unshaded == null:
-		_shader_debug_unshaded = load("res://shaders/wind_foliage_debug_unshaded.gdshader")
-	return _shader_debug_unshaded
-
-
-## Get the debug-only cheap-lighting Shader (identical PBR texture sampling to the
-## real shader, but diffuse_lambert + specular_disabled instead of diffuse_burley +
-## specular_schlick_ggx) used by DebugRenderToggles' "Cheap lighting foliage" checkbox
-## to preview a candidate real fix for the lighting/BRDF cost confirmed by
-## get_shader_debug_trivial()/get_shader_debug_unshaded(). See
-## shaders/wind_foliage_debug_cheap_lighting.gdshader.
-static func get_shader_debug_cheap_lighting() -> Shader:
-	if _shader_debug_cheap_lighting == null:
-		_shader_debug_cheap_lighting = load(
-			"res://shaders/wind_foliage_debug_cheap_lighting.gdshader"
-		)
-	return _shader_debug_cheap_lighting
 
 
 ## Recursively collect every visible MultiMeshInstance3D tagged as wind foliage
@@ -333,22 +254,13 @@ static func orm_texture_of(source: BaseMaterial3D) -> Texture2D:
 ## ever accumulate stale per-map texture references for no benefit, since this runs
 ## once per unique instance_name per load anyway.
 static func _build_shader_material(
-	source: BaseMaterial3D, preset: Dictionary, category: String, ground: bool = false
+	source: BaseMaterial3D, preset: Dictionary, category: String
 ) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = get_shader()
 	# The GLB material's own name (`Tree_Palm_v0_Bark`): the Painted look reads it to tell a
-	# tree's bark from its leaf (PainterPlantRoles.for_surface). Nothing in Classic reads it.
+	# tree's bark from its leaf (PainterPlantRoles.for_surface).
 	material.resource_name = source.resource_name
-	if FoliageLight.is_painted(source):
-		material.shader = FoliageLight.get_shader()
-		material.set_meta(FoliageLight.META_PAINTED, true)
-		var shade: Variant = FoliageLight.shade_floor(source)
-		if shade != null:
-			material.set_shader_parameter(FoliageLight.SHADE_UNIFORM, shade)
-	elif ground:
-		material.shader = get_shader_ground()
-		material.set_meta(META_GROUND, true)
 	# Tagged so LevelEnvironmentManager.store_wind_materials() can find and re-tune
 	# this exact material instance later without re-walking or reloading the scene.
 	material.set_meta("wind_category", category)
@@ -408,9 +320,7 @@ static func apply_material(
 		var source_material := mesh.surface_get_material(i)
 		if not source_material is BaseMaterial3D:
 			continue
-		var wind_material := _build_shader_material(
-			source_material, preset, category, is_ground_cover(category, flower)
-		)
+		var wind_material := _build_shader_material(source_material, preset, category)
 		wind_material.set_shader_parameter("baked_ao_strength", BAKED_AO_STRENGTH)
 		# Authored wind weights (treecube's COLOR_0 convention) are only trusted when
 		# the surface really carries a color array -- Godot substitutes white for a
@@ -428,25 +338,7 @@ static func apply_material(
 			wind_material.set_shader_parameter("base_darken", _GRASS_BASE_DARKEN)
 			if flower:
 				wind_material.set_shader_parameter("eye_flower", true)
-				_cap_flower_shade(wind_material)
 		mesh.surface_set_material(i, wind_material)
-
-
-## A painted flower's authored shade floor, eased toward the painted shade's own luminance
-## (FoliageLight.flower_shade at FoliageLight.FLOWER_SHADE_STRENGTH), so a flower in a cast shadow
-## darkens like the ground around it. A flower without an authored floor, or not painted, is left.
-static func _cap_flower_shade(material: ShaderMaterial) -> void:
-	if not material.has_meta(FoliageLight.META_PAINTED):
-		return
-	material.set_shader_parameter(
-		"foliage_paint_shadow", FoliageLight.flower_shadow_pull(FoliageLight.FLOWER_SHADE_STRENGTH)
-	)
-	var authored: Variant = material.get_shader_parameter(FoliageLight.SHADE_UNIFORM)
-	if authored is Vector3:
-		material.set_shader_parameter(
-			FoliageLight.SHADE_UNIFORM,
-			FoliageLight.flower_shade(authored, FoliageLight.FLOWER_SHADE_STRENGTH)
-		)
 
 
 ## The close-zoom canopy fade's part (the shader's canopy_part, CanopyFade) for a tree
@@ -469,33 +361,14 @@ static func is_leaf_cutout(source: BaseMaterial3D) -> bool:
 	return source.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 
 
-## The wind shader `material` should use for the Antialiasing setting: the alpha-to-coverage
-## variant when `antialiased`, else the plain cutout, each in its painted-light form when the
-## material was built painted (FoliageLight.META_PAINTED).
-static func shader_for(material: ShaderMaterial, antialiased: bool) -> Shader:
-	if material.has_meta(FoliageLight.META_PAINTED):
-		return FoliageLight.get_shader() if antialiased else FoliageLight.get_shader_no_aa()
-	if material.has_meta(META_GROUND):
-		return get_shader_ground() if antialiased else get_shader_ground_no_aa()
-	return get_shader() if antialiased else get_shader_no_aa()
-
-
-## True for any of the six real wind shaders (plain, painted or ground cover, either
-## antialiasing variant).
+## True for the Painted plant wind shader (get_shader()).
 static func is_wind_shader(shader: Shader) -> bool:
 	return shader != null and wind_shaders().has(shader)
 
 
-## The six real wind shaders: plain, painted and ground cover, each AA and no-AA.
+## The active wind shader(s) warmed by GraphicsWarmup.
 static func wind_shaders() -> Array[Shader]:
-	return [
-		get_shader(),
-		get_shader_no_aa(),
-		FoliageLight.get_shader(),
-		FoliageLight.get_shader_no_aa(),
-		get_shader_ground(),
-		get_shader_ground_no_aa(),
-	]
+	return [get_shader()]
 
 
 ## True when surface `index` of `mesh` carries a per-vertex color array (glTF COLOR_0

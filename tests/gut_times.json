@@ -42,8 +42,6 @@
 	"res://tests/unit/test_graphics_warmup_samples.gd": 2.3,
 	"res://tests/unit/test_graphics_warmup_screen.gd": 5.8,
 	"res://tests/unit/test_ground_accents.gd": 4.3,
-	"res://tests/unit/test_ground_layer_binding.gd": 1.3,
-	"res://tests/unit/test_ground_layer_prepare.gd": 1.9,
 	"res://tests/unit/test_ground_layers.gd": 1.9,
 	"res://tests/unit/test_ground_look.gd": 2.1,
 	"res://tests/unit/test_ground_shade_field.gd": 2.3,

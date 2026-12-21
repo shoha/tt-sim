@@ -21,17 +21,9 @@ static func show(pane: WallToolPane, editor: AuthoringEditor, wall_id: int) -> v
 	pane.show_selection(held.copy() if held != null else null, settlement)
 
 
-## Binds the ground layers of the surfaces a Dress in `kit` paints on `editor`'s map
-## (ProcgenSettlement.ground_of: road, door path, plaza) ahead of the Dress, so its paving sets
-## only uniforms (AuthoredTerrain.prepare_surfaces).
-static func prepare_dress(editor: AuthoringEditor, kit: String) -> void:
-	if editor == null or not is_instance_valid(editor.terrain):
-		return
-	var ground := ProcgenSettlement.ground_of(ProcgenSettlement.kit_named(kit))
-	var names := PackedStringArray()
-	for role: String in ground:
-		names.append(String(ground[role]))
-	editor.terrain.prepare_surfaces(names)
+## No-op kept for callers after Classic ground-layer pre-binding was removed.
+static func prepare_dress(_editor: AuthoringEditor, _kit: String) -> void:
+	pass
 
 
 ## Connects `pane`'s dress requests to `controller`'s editor, for the street `mode` has picked.

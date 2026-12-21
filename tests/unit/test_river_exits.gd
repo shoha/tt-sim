@@ -514,7 +514,7 @@ func test_a_terrain_draws_the_exit_and_drops_it_when_the_river_goes() -> void:
 	var ribbon := skirt.get_node_or_null(NodePath(SkirtExits.RIBBON_NAME)) as MeshInstance3D
 	assert_not_null(channel)
 	assert_not_null(ribbon)
-	assert_eq(channel.mesh.surface_get_material(0), skirt.mesh.surface_get_material(1))
+	assert_eq(channel.mesh.surface_get_material(0), skirt.mesh.surface_get_material(0))
 	assert_true(channel.has_meta(Constants.BOUNDS_EXEMPT_META))
 	assert_eq(ribbon.material_override, WaterGlbUtils.water_material())
 	assert_true(ribbon.get_instance_shader_parameter(SkirtExits.WATER_SKIRT_FADE_PARAM))
@@ -523,14 +523,10 @@ func test_a_terrain_draws_the_exit_and_drops_it_when_the_river_goes() -> void:
 	var backdrop := skirt.get_node_or_null(NodePath(SkirtBackdrop.NODE_NAME)) as SkirtBackdrop
 	assert_not_null(backdrop)
 	assert_eq(
-		backdrop.materials.size(),
-		3,
-		"the skirt's, the water's and the ring's backdrops follow the environment"
+		backdrop.materials.size(), 2, "the skirt's and the water's backdrops follow the environment"
 	)
 	assert_eq(backdrop.materials[1], WaterGlbUtils.water_material())
-	assert_eq(backdrop.materials[2], terrain.get_skirt_ring_material())
-	assert_eq(channel.mesh.surface_get_material(0), terrain.get_skirt_ring_material(), "the patch")
-	assert_eq(skirt.mesh.get_surface_count(), 2, "the exits' columns are cut from both surfaces")
+	assert_eq(skirt.mesh.get_surface_count(), 1, "single painted skirt surface")
 	doc.water_bodies = [] as Array[WaterBody]
 	terrain.apply_river_exits({})
 	skirt = terrain.get_skirt()
@@ -674,20 +670,14 @@ func test_the_load_worker_builds_the_exits() -> void:
 # --- the opaque skirt and its backdrop ---------------------------------------------------
 
 
-func test_the_skirt_shader_is_opaque_and_instances() -> void:
-	var shader: Shader = AuthoredTerrain.SKIRT_SHADER
-	assert_true(shader.code.contains("depth_draw_opaque"))
-	assert_false(shader.code.contains("blend_mix"), "not alpha blended")
+func test_the_painted_water_shader_declares_skirt_fade_and_instances() -> void:
+	var shader := load("res://painter/shaders/painter_water.gdshader") as Shader
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	for key in SkirtBackdrop.uniforms(null, Vector3.FORWARD):
 		material.set_shader_parameter(key, SkirtBackdrop.uniforms(null, Vector3.FORWARD)[key])
 	assert_true(material.get_rid().is_valid(), "the material instances")
-	var include := FileAccess.get_file_as_string("res://shaders/authored_ground.gdshaderinc")
-	for needed in ["EMISSION = skirt_backdrop_color", "FOG = skirt_fog_at", "ALBEDO *= skirt_a"]:
-		assert_true(include.contains(needed), needed)
-	var water := FileAccess.get_file_as_string("res://shaders/water.gdshader")
-	assert_true(water.contains("instance uniform bool water_skirt_fade"))
+	assert_true(shader.code.contains("instance uniform bool water_skirt_fade"))
 
 
 func test_the_backdrop_follows_the_environment() -> void:
@@ -713,7 +703,9 @@ func test_the_backdrop_follows_the_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	var panorama := PanoramaSkyMaterial.new()
-	panorama.panorama = GroundPalette.solid_texture(Color.WHITE)
+	var img := Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	panorama.panorama = ImageTexture.create_from_image(img)
 	env.sky.sky_material = panorama
 	assert_eq(
 		SkirtBackdrop.uniforms(env, Vector3.FORWARD).skirt_backdrop_mode, SkirtBackdrop.MODE_SKY

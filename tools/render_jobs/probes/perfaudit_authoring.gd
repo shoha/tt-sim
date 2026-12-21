@@ -68,15 +68,7 @@ static func run(root: Node, step: Dictionary) -> String:
 		"undo":
 			return _undo(c, int(step.get("count", 3)))
 		"rebake":
-			var look := c.editor.terrain.ground_look() if c.editor.terrain else null
-			if look == null:
-				return "no ground look on this map"
-			var t := Time.get_ticks_usec()
-			look.sync(true)
-			return (
-				"rebake: call %.2f ms, bake cpu %.2f ms, bakes %d"
-				% [(Time.get_ticks_usec() - t) / 1000.0, look.last_bake_usec / 1000.0, look.bakes]
-			)
+			return "no Classic ground look on this map"
 		"table":
 			var dir := String(step.get("dir", "user://render_jobs/perfaudit_authoring"))
 			DirAccess.make_dir_recursive_absolute(dir)
@@ -106,7 +98,6 @@ static func _micro(c: AuthoringController, reps: int, tag: String) -> String:
 	var terrain := c.editor.terrain
 	if terrain == null:
 		return "micro: no authored terrain"
-	var binding := terrain.layer_binding()
 	var size := Vector2i(doc.samples_x(), doc.samples_z())
 	var step := doc.sample_step()
 	# A 4 m brush's rect at the map center.
@@ -117,14 +108,12 @@ static func _micro(c: AuthoringController, reps: int, tag: String) -> String:
 	var path := TMP_DIR + "map.ttmap"
 	var heights := TerrainMeshBuilder.collision_heights(doc)
 	var pieces := {
-		"upload_index (4 maps, whole)": binding.upload_index,
-		"broad_update 4 m (whole refilter + upload)": binding._update_broad.bind(rect),
 		"update_ground_region 4 m (flush)": terrain.update_ground_region.bind(rect),
 		"update_collision (whole HeightMapShape3D)": terrain.update_collision,
 		"height_texture (whole)": terrain._refresh_height_texture,
 		"collision_heights (whole copy)": TerrainMeshBuilder.collision_heights.bind(doc),
-		"rule_fields 4 m": func() -> void:
-			TerrainRules.sample_fields(heights, size.x, size.y, step, rect.grow(8)),
+		"rule_fields 4 m":
+		func() -> void: TerrainRules.sample_fields(heights, size.x, size.y, step, rect.grow(8)),
 		"autosave sync (_sync_document)": c._sync_document,
 		"serialize": MapDocumentIO.serialize.bind(doc),
 		"write (serialize + zip + rename)": MapDocumentIO.write.bind(doc, path),
@@ -182,7 +171,10 @@ static func _saves(c: AuthoringController, mode: String, reps: int, tag: String)
 			var f := FileAccess.open(AuthoringAutosave.level_path(), FileAccess.WRITE)
 			f.store_string(JSON.stringify(c.level.to_dict(), "\t"))
 			f.close()
-			return "saves old_tick %s: %.2f ms on the frame" % [tag, (Time.get_ticks_usec() - t) / 1000.0]
+			return (
+				"saves old_tick %s: %.2f ms on the frame"
+				% [tag, (Time.get_ticks_usec() - t) / 1000.0]
+			)
 		"new_tick":
 			c.mark_edited()
 			c.saving.autosave_tick()
@@ -271,22 +263,6 @@ static func _mem(c: AuthoringController, tag: String) -> String:
 			parts.append("%s %.0f kB" % [prop.name, bytes / 1024.0])
 			total += bytes
 	var look_text := "no look"
-	var look := c.editor.terrain.ground_look() if c.editor.terrain else null
-	if look != null:
-		var slots := PackedStringArray()
-		var look_bytes := 0
-		for vp: SubViewport in look.get("_viewports"):
-			slots.append("%dx%d" % [vp.size.x, vp.size.y])
-			look_bytes += vp.size.x * vp.size.y * 4
-		var steep: SubViewport = look.get("_steep")
-		var steep_text := "none"
-		if steep != null:
-			steep_text = "%dx%d" % [steep.size.x, steep.size.y]
-			look_bytes += steep.size.x * steep.size.y * 4
-		look_text = (
-			"look slots %s, steep %s, %.1f MB (RGBA8, one buffer each)"
-			% [",".join(slots), steep_text, look_bytes / 1048576.0]
-		)
 	var line := (
 		(
 			"mem %s: document arrays %.1f MB (%s); history %.2f MB in %d entries; %s;"
@@ -502,7 +478,12 @@ class Recorder:
 			_worst_ms = ms
 			_worst_parts = (
 				"%.1f ms (process %.1f, render cpu %.1f): %s"
-				% [ms, proc, setup + render_cpu, ", ".join(here) if not here.is_empty() else "no part"]
+				% [
+					ms,
+					proc,
+					setup + render_cpu,
+					", ".join(here) if not here.is_empty() else "no part"
+				]
 			)
 		if _frame > 2:
 			_frames["tail" if _release >= 0 or _press < 0 else "pressed"].append(ms)
@@ -532,7 +513,9 @@ class Recorder:
 			var total := 0.0
 			for x in v:
 				total += x
-			parts.append("%s %s (n %d, sum %.0f)" % [part[0], PerfauditStats.short(v), v.size(), total])
+			parts.append(
+				"%s %s (n %d, sum %.0f)" % [part[0], PerfauditStats.short(v), v.size(), total]
+			)
 		var rel := func(t: int, base: int) -> String:
 			return "-" if t < 0 or base < 0 else "%.0f" % ((t - base) / 1000.0)
 		return (

@@ -111,8 +111,8 @@ To avoid Metal VGPR register pressure from compiling the live fallback loops int
 outside `clip_hole` (`TerrainMeshBuilder.rect_min_normal_y >= LEAN_STEEP_COS`) use the lean shader
 (`painter_ground_clip_fast.gdshader`, `PAINTER_CLIP_ONLY`), while steep cliff/gorge chunks, active edit
 holes, uncovered chunks, and extreme close/far zoom use the combined shader
-(`painter_ground_clip.gdshader`). `AuthoredTerrain` defaults to Painted ground (no Classic PBR
-layers or `GroundLookBake` allocated), and `GroundClipmap` stays suppressed until `PainterSurfaces`
-attaches its Painted target. `GroundClipmapStrips.warm_viewports()` warms the clipmap bake passes
-in strip framebuffer format on first launch, and strip/window commits gate on
-`RenderingServer.frame_post_draw` so macOS WindowServer pauses never commit undrawn strips.
+(`painter_ground_clip.gdshader`). `AuthoredTerrain` uses Painted ground exclusively (Classic PBR
+layers and `GroundLookBake` have been removed), and `GroundClipmap` stays suppressed until
+`PainterSurfaces` attaches its Painted target. `GroundClipmapStrips.warm_viewports()` warms the
+Painted clipmap bake passes in strip framebuffer format on first launch, and strip/window commits
+gate on `RenderingServer.frame_post_draw` so macOS WindowServer pauses never commit undrawn strips.

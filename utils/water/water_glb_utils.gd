@@ -6,7 +6,9 @@ extends RefCounted
 ## loading/processing in general.
 
 const _WATER_SUFFIX := "-water"
-## Shared-material sampler the level's flow map is set on (shaders/water.gdshader).
+## Loaded by path so utils/ keeps zero painter/ script or preload edges (test_boot_graph).
+const WATER_SHADER_PATH := "res://painter/shaders/painter_water.gdshader"
+## Shared-material sampler the level's flow map is set on (painter_water.gdshader).
 const FLOW_MAP_PARAM := "water_flow_map"
 ## Per-instance flag on the one plane the flow map was baked for.
 const FLOW_PRESENT_PARAM := &"water_flow_present"
@@ -40,7 +42,7 @@ static var _water_material: ShaderMaterial = null
 static func _get_water_material() -> ShaderMaterial:
 	if _water_material == null:
 		_water_material = ShaderMaterial.new()
-		_water_material.shader = load("res://shaders/water.gdshader")
+		_water_material.shader = load(WATER_SHADER_PATH) as Shader
 	return _water_material
 
 

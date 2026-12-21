@@ -252,15 +252,11 @@ static func _load_profile(folder: String, runs: int) -> String:
 		TerrainMeshBuilder.build_skirt_arrays(
 			doc, AuthoredTerrain.skirt_width_m(), AuthoredTerrain.SKIRT_FADE_M
 		)
-	var material := func() -> void:
-		GroundPalette.build_ground_material(doc.base_surface, doc.map_seed, root_path)
 	var parts := {
 		"grid fields": func() -> void: TerrainMeshBuilder.grid_fields(doc),
 		"collision heights": func() -> void: TerrainMeshBuilder.collision_heights(doc),
 		"skirt arrays": skirt_arrays,
 		"height image": func() -> void: TerrainMeshBuilder.height_image(doc),
-		"material": material,
-		"layers (plan, planes, textures)": func() -> void: terrain.call("_build_ground_layers"),
 		"collision": func() -> void: terrain.call("update_collision"),
 		"skirt": func() -> void: terrain.call("_build_skirt"),
 	}

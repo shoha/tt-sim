@@ -18,18 +18,14 @@ func after_each() -> void:
 
 
 func test_one_viewport_per_bake_shader_and_pass() -> void:
-	assert_eq(_warm.size(), 6)
+	assert_eq(_warm.size(), 2)
 	var seen := {}
 	for vp in _warm:
 		var mi := vp.get_child(vp.get_child_count() - 1) as MeshInstance3D
 		var mat := mi.material_override as ShaderMaterial
 		var pass_index := int(mat.get_shader_parameter("bake_pass"))
 		seen["%s_%d" % [mat.shader.resource_path.get_file(), pass_index]] = true
-	assert_eq(seen.size(), 6, "every Classic and Painted bake shader and pass once")
-	assert_true(seen.has("authored_ground_bake.gdshader_0"))
-	assert_true(seen.has("authored_ground_bake.gdshader_1"))
-	assert_true(seen.has("authored_ground_bake_looked.gdshader_0"))
-	assert_true(seen.has("authored_ground_bake_looked.gdshader_1"))
+	assert_eq(seen.size(), 2, "Painted bake shader pass 0 and pass 1")
 	assert_true(seen.has("painter_ground_bake.gdshader_0"))
 	assert_true(seen.has("painter_ground_bake.gdshader_1"))
 
@@ -46,12 +42,12 @@ func test_viewports_wait_until_asked_and_draw_once() -> void:
 
 func test_the_session_keeps_every_warm_material() -> void:
 	var samples := GroundClipmapStrips.warm_samples(_warm)
-	assert_eq(samples.size(), 6)
+	assert_eq(samples.size(), 2)
 	for sample: Dictionary in samples:
 		assert_true(sample["material"] is ShaderMaterial)
 	var before := GraphicsWarmup.kept_material_count()
 	GraphicsWarmup.keep_materials(samples)
-	assert_eq(GraphicsWarmup.kept_material_count(), before + 6)
+	assert_eq(GraphicsWarmup.kept_material_count(), before + 2)
 	GraphicsWarmup.release_materials()
 
 

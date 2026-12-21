@@ -55,18 +55,14 @@ func _coat(rig: TerraRig, at: Vector2, what: String, lagging: bool) -> void:
 				rig.doc.surface_weights, before, "%s, frame %d: no document write" % [what, k]
 			)
 			assert_true(
-				e.terrain.layer_binding().held_surfaces.is_valid(),
-				"%s: held_surfaces serves the planes" % what
+				e.terrain.held_surfaces.is_valid(), "%s: held_surfaces serves the planes" % what
 			)
 	if lagging:
 		assert_gt(e.terra.paint.landings, held_landings, what + ": held frames landed")
 		assert_true(bridge._held_paint.has_area(), what + ": the held rect waits for the write")
 	assert_true(e.end_stroke(), what + ": the coat changed the ground")
 	assert_true(await TerraRig.settle(get_tree(), [rig]), what + ": settles")
-	assert_false(
-		e.terrain.layer_binding().held_surfaces.is_valid(),
-		what + ": the settled write ends the hold"
-	)
+	assert_false(e.terrain.held_surfaces.is_valid(), what + ": the settled write ends the hold")
 	var fresh := TerraCache.derive_for(rig.doc.terra, rig.doc)
 	assert_true(
 		fresh.call("doc_surfaces", Rect2i()) == rig.doc.surface_weights,
@@ -80,10 +76,10 @@ func _coat(rig: TerraRig, at: Vector2, what: String, lagging: bool) -> void:
 func _assert_consumers(rig: TerraRig, what: String) -> void:
 	var derive: RefCounted = rig.editor.terra.session().settled_derive()
 	var planes: PackedByteArray = derive.call("doc_surfaces", Rect2i())
-	var binding := rig.editor.terrain.layer_binding()
+	var terrain := rig.editor.terrain
 	var grid := Rect2i(0, 0, rig.doc.samples_x(), rig.doc.samples_z())
-	if binding.held_surfaces.is_valid():
-		var held: PackedByteArray = binding.held_surfaces.call(grid)
+	if terrain.held_surfaces.is_valid():
+		var held: PackedByteArray = terrain.held_surfaces.call(grid)
 		assert_true(held == planes, what + ": held_surfaces serves the derive's planes")
 	else:
 		assert_true(

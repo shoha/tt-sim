@@ -411,13 +411,12 @@ func land(rect: Rect2i, is_held: bool) -> void:
 		_regrow(rect)
 
 
-## A held frame's paint landing from the derive's own planes (TerraBridge): the ground's paint
-## maps and broad tint over document rect `rect` from
-## `block` (TerraDerive.doc_surfaces of `rect`; GroundLayerBinding.update_paint_block), then
-## AuthoredTerrain.ground_edited over the rect grown by one, as update_ground_region() emits (its
-## followers read the planes from the binding's held_surfaces); the document's planes are left for
-## the stroke's settled write, which lands through land(). False when the ground cannot take it so
-## (the caller writes the document and calls land()).
+## A held frame's paint landing from the derive's own planes (TerraBridge): validates `block`
+## (TerraDerive.doc_surfaces of `rect`), then emits AuthoredTerrain.ground_edited over the rect
+## grown by one, as update_ground_region() emits (followers read the planes from
+## terrain.held_surfaces); the document's planes are left for the stroke's settled write, which
+## lands through land(). False when the ground cannot take it so (the caller writes the document
+## and calls land()).
 func land_held(rect: Rect2i, block: PackedByteArray) -> bool:
 	var e := _editor()
 	if e == null or not is_instance_valid(e.terrain):
@@ -425,16 +424,13 @@ func land_held(rect: Rect2i, block: PackedByteArray) -> bool:
 	var started := Time.get_ticks_usec()
 	var doc := e.document
 	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-	if e.terrain.is_painted_ground():
-		var area := rect.size.x * rect.size.y * MapDocument.SURFACE_CHANNELS
-		if (
-			not rect.has_area()
-			or not grid.encloses(rect)
-			or block.size() != area * 2
-			or not doc.has_surface_entries()
-		):
-			return false
-	elif not e.terrain.layer_binding().update_paint_block(rect, block):
+	var area := rect.size.x * rect.size.y * MapDocument.SURFACE_CHANNELS
+	if (
+		not rect.has_area()
+		or not grid.encloses(rect)
+		or block.size() != area * 2
+		or not doc.has_surface_entries()
+	):
 		return false
 	e.terrain.ground_edited.emit(rect.grow(1).intersection(grid))
 	last_land_usec = Time.get_ticks_usec() - started

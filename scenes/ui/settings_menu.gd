@@ -259,9 +259,6 @@ static func apply_startup_graphics_settings() -> void:
 	RenderingServer.global_shader_parameter_set(
 		"water_quality_skip_fine_detail", water_skip_low_detail
 	)
-	RenderingServer.global_shader_parameter_set(
-		"water_quality_skip_refraction", water_skip_low_detail
-	)
 
 	# Defer fullscreen — macOS native fullscreen requires the window to be
 	# fully presented before `toggleFullScreen:` will take effect.

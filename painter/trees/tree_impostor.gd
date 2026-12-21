@@ -318,7 +318,6 @@ func rebuild(trees_host: PainterTrees, root: Node3D, bare: bool) -> void:
 		_node = MultiMeshInstance3D.new()
 		_node.name = NODE_NAME
 		_node.set_meta(PainterTrees.META, true)
-		_node.set_meta(GroundMassStamps.NOT_MASS_META, true)
 		_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(_node)
 	var mm := MultiMesh.new()

@@ -283,139 +283,25 @@ func test_ground_draws_after_foliage_with_the_cheap_prepass() -> void:
 	assert_not_null(skirt_mat, "the skirt material exists")
 	if skirt_mat != null:
 		assert_eq(skirt_mat.render_priority, AuthoredTerrain.GROUND_RENDER_PRIORITY)
-	for shader: Shader in [
-		AuthoredTerrain.GROUND_SHADER,
-		AuthoredTerrain.SKIRT_SHADER,
-		AuthoredTerrain.GROUND_LOOKED_SHADER,
-		AuthoredTerrain.SKIRT_LOOKED_SHADER
-	]:
-		assert_false(shader.code.contains("GROUND_PREPASS_FULL"), shader.resource_path)
-	var inc := FileAccess.get_file_as_string("res://shaders/authored_ground.gdshaderinc")
-	assert_true(inc.contains("void light()"), "the include shades through light()")
-
-
-## The skirt shaders receive no shadows (the shadow filter was half the skirt's cost at full
-## zoom-out); the map's own ground does.
-func test_skirt_receives_no_shadows_and_the_ground_does() -> void:
-	for shader: Shader in [AuthoredTerrain.SKIRT_SHADER, AuthoredTerrain.SKIRT_LOOKED_SHADER]:
-		assert_true(_render_mode(shader).has("shadows_disabled"), shader.resource_path)
-	for shader: Shader in [AuthoredTerrain.GROUND_SHADER, AuthoredTerrain.GROUND_LOOKED_SHADER]:
-		assert_false(_render_mode(shader).has("shadows_disabled"), shader.resource_path)
-	var terrain := AuthoredTerrain.create(_flat(20))
-	add_child_autofree(terrain)
-	var skirt_mat := terrain.get_skirt_material()
-	assert_not_null(skirt_mat, "the skirt material exists")
-	if skirt_mat != null:
-		assert_true(_render_mode(skirt_mat.shader).has("shadows_disabled"), "the bound skirt")
-
-
-## The skirt's inner rings are a second surface on the ring shaders, which receive shadows (an
-## edge caster shadows the ground just beyond the edge); the rest of the skirt does not.
-func test_skirt_has_a_shadow_receiving_inner_ring_surface() -> void:
-	for shader: Shader in [
-		AuthoredTerrain.SKIRT_RING_SHADER, AuthoredTerrain.SKIRT_RING_LOOKED_SHADER
-	]:
-		assert_false(_render_mode(shader).has("shadows_disabled"), shader.resource_path)
-	var terrain := AuthoredTerrain.create(_flat(20))
-	add_child_autofree(terrain)
-	var mesh := terrain.get_skirt().mesh as ArrayMesh
-	assert_eq(mesh.get_surface_count(), 2, "outer skirt, then the inner ring")
-	var ring := terrain.get_skirt_ring_material()
-	assert_not_null(ring, "the ring material exists")
-	assert_eq(mesh.surface_get_material(1), ring)
-	assert_eq(mesh.surface_get_material(0), terrain.get_skirt_material())
-	assert_eq(ring.shader, AuthoredTerrain.SKIRT_RING_SHADER)
-	var count := TerrainMeshBuilder.boundary_samples(terrain.document).size()
-	var ring_indices := TerrainMeshBuilder.SKIRT_SHADOW_RINGS * count * 6
-	assert_eq(mesh.surface_get_array_index_len(1), ring_indices, "the first rings' triangles")
-	var all := TerrainMeshBuilder.SKIRT_RINGS * count * 6
-	assert_eq(mesh.surface_get_array_index_len(0), all - ring_indices, "and the rest")
-	var edge := TerrainSkirt.ring_edge_m(AuthoredTerrain.skirt_width_m())
-	assert_almost_eq(float(ring.get_shader_parameter("skirt_shadow_m")), edge, 1e-4)
-	assert_between(edge, 8.0, 24.0, "a few meters to tens of meters, inside the fade")
-
-
-## The ring material follows the skirt's: the looked shader with a look, every uniform copied.
-func test_ring_material_follows_the_skirt_material() -> void:
-	var terrain := AuthoredTerrain.create(_flat(20))
-	add_child_autofree(terrain)
-	var skirt := terrain.get_skirt_material()
-	var ring := terrain.get_skirt_ring_material()
-	skirt.set_shader_parameter("skirt_wobble", 0.123)
-	skirt.set_shader_parameter("skirt_backdrop", Vector3(0.1, 0.2, 0.3))
-	terrain.sync_skirt_ring()
-	assert_almost_eq(float(ring.get_shader_parameter("skirt_wobble")), 0.123, 1e-5)
-	assert_eq(ring.get_shader_parameter("skirt_backdrop"), Vector3(0.1, 0.2, 0.3))
-	assert_almost_eq(
-		float(ring.get_shader_parameter("skirt_shadow_m")),
-		TerrainSkirt.ring_edge_m(AuthoredTerrain.skirt_width_m()),
-		1e-4,
-		"the ring's own uniform stays"
+	var inc := FileAccess.get_file_as_string(
+		"res://painter/shaders/painter_ground_body.gdshaderinc"
 	)
-	terrain.set_looked(true)
-	assert_eq(ring.shader, AuthoredTerrain.SKIRT_RING_LOOKED_SHADER)
-	assert_eq(skirt.shader, AuthoredTerrain.SKIRT_LOOKED_SHADER)
-	terrain.set_looked(false)
-	assert_eq(ring.shader, AuthoredTerrain.SKIRT_RING_SHADER)
+	assert_true(inc.contains("void light()"), "the painted ground body shades through light()")
 
 
-## The render modes a shader's code declares, trimmed.
-func _render_mode(shader: Shader) -> PackedStringArray:
-	var out := PackedStringArray()
-	for line in shader.code.split("\n"):
-		var t := line.strip_edges()
-		if t.begins_with("render_mode"):
-			for mode in t.trim_prefix("render_mode").trim_suffix(";").split(","):
-				out.append(mode.strip_edges())
-	return out
-
-
-func test_material_binds_the_palette_surface() -> void:
-	var surface: Dictionary = PaletteLibrary.surfaces()[GRASS]
-	# shortcut: Classic ground layers test kept until Wave 3 deletes Classic ground.
-	var terrain := AuthoredTerrain.create(_flat(20), PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+func test_chunks_and_collision_build_without_classic_layer_arrays() -> void:
+	var doc := _flat(20)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	add_child_autofree(terrain)
 	var material := terrain.get_material()
-	assert_eq(material.shader.resource_path, "res://shaders/authored_ground.gdshader")
-	# The base is layer 0 of the layer arrays (ground layers G3), at its own tile size.
-	assert_eq(terrain.ground_layers()[0], GRASS)
-	assert_eq(terrain.layer_binding().arrays.layers[0], GRASS, "the arrays' layer 0")
-	for key in GroundLayerArrays.KINDS:
-		var array: Texture2DArray = material.get_shader_parameter(GroundLayerArrays.UNIFORMS[key])
-		assert_not_null(array, "%s array bound" % key)
-		if array != null:
-			var palette := SurfaceStore.image(PaletteLibrary.DEFAULT_ROOT, String(surface[key]))
-			assert_eq(array.get_format(), palette.get_format(), "%s as baked" % key)
-	var tiles: PackedFloat32Array = material.get_shader_parameter("layer_tile_m")
-	assert_almost_eq(tiles[0], float(surface["tile_m"]), EPSILON)
-	assert_false(material.has_meta(AuthoredTerrain.FALLBACK_META))
+	assert_not_null(material)
+	assert_null(material.get_shader_parameter("layer_albedo_array"))
 	for cell in terrain.chunk_cells():
 		assert_eq(terrain.get_chunk(cell).mesh.surface_get_material(0), material)
-
-
-func test_missing_surface_falls_back_to_a_plain_ground() -> void:
-	var doc := _flat(20)
-	doc.base_surface = "no_such_surface"
-	# shortcut: Classic ground fallback test kept until Wave 3 deletes Classic ground.
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
-	add_child_autofree(terrain)
-	assert_engine_error(1, "one warning naming the missing surface")
-	var material := terrain.get_material()
-	assert_true(material.get_meta(AuthoredTerrain.FALLBACK_META, false), "flagged as fallback")
-	var albedo: Texture2DArray = material.get_shader_parameter("layer_albedo_array")
-	assert_eq(terrain.ground_layers()[0], "no_such_surface", "still layer 0")
-	# The arrays go uncompressed with a solid stand-in of the fallback earth for it.
-	assert_eq(albedo.get_format(), Image.FORMAT_RGBA8)
-	var stand_in := GroundLayerArrays.stand_in(Vector2i(4, 4), "albedo")
-	var pixel := stand_in.get_pixel(0, 0)
-	var expected: Color = GroundLayerArrays.DEFAULTS.albedo
-	# One 8-bit step of slack for the byte round-trip.
-	for channel in 3:
-		assert_almost_eq(pixel[channel], expected[channel], 1.0 / 255.0, "channel %d" % channel)
 	assert_eq(
-		terrain.chunk_cells().size(), TerrainMeshBuilder.chunk_cells(doc).size(), "still built"
+		terrain.chunk_cells().size(), TerrainMeshBuilder.chunk_cells(doc).size(), "all chunks built"
 	)
-	assert_false(terrain.get_collision_bodies().is_empty(), "still collidable")
+	assert_false(terrain.get_collision_bodies().is_empty(), "collidable")
 
 
 func test_skirt_rings_the_map_from_its_boundary_vertices() -> void:
@@ -469,17 +355,8 @@ func test_skirt_is_decoration_outside_the_map_bounds() -> void:
 	assert_true(skirt.has_meta(Constants.BOUNDS_EXEMPT_META))
 	assert_eq(skirt.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var material := skirt.mesh.surface_get_material(0) as ShaderMaterial
-	assert_eq(material.shader, AuthoredTerrain.SKIRT_SHADER)
-	# The skirt draws no accent patches (they shrink away inside the map's edge band) and, with
-	# nothing painted over the edge, continues the base alone: no slot is sampled, so it carries
-	# neither the grass base's accents nor a slot for them.
-	assert_eq(material.get_shader_parameter("accent_present"), 0, "no accents")
-	assert_eq(material.get_shader_parameter("skirt_ground_layer"), 0, "the base alone")
-	assert_eq(
-		material.get_shader_parameter("layer_albedo_array"),
-		terrain.get_material().get_shader_parameter("layer_albedo_array"),
-		"the base surface continues"
-	)
+	assert_not_null(material)
+	assert_eq(material, terrain.get_skirt_material())
 	var bounds := LevelEnvironmentManager.compute_map_bounds(terrain)
 	assert_almost_eq(bounds.size.x, doc.extent_m().x, 0.01, "the skirt does not widen the map")
 	terrain.build(doc)

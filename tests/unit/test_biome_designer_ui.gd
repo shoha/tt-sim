@@ -146,7 +146,9 @@ func test_the_plus_of_a_slot_adds_a_rule_of_its_role() -> void:
 	assert_eq(_model().value(_session.selected_rule, "role"), "understory_tree")
 	_ui.slots._role_group = "flowers"
 	_ui.slots._on_role_menu(1)
-	assert_eq(_model().value(_session.selected_rule, "role"), "carpet", "a slot with two roles asks")
+	assert_eq(
+		_model().value(_session.selected_rule, "role"), "carpet", "a slot with two roles asks"
+	)
 
 
 func test_dropping_an_asset_on_a_chip_adds_a_ref_or_pins() -> void:
@@ -465,10 +467,8 @@ func test_the_ground_strip_picks_surfaces_and_edits_accents_and_paths() -> void:
 	assert_eq(DesignerBiomeEdits.ground_value(_model(), "paths"), null)
 
 
-func test_the_look_button_is_live_and_the_editor_starts_closed() -> void:
-	var look := _ui.ground.find_child("OpenLook", true, false) as Button
-	assert_false(look.disabled)
-	assert_false(_ui.look_open())
+func test_the_look_button_is_removed_and_inspector_is_visible() -> void:
+	assert_null(_ui.ground.find_child("OpenLook", true, false))
 	assert_true(_ui.inspector.is_visible_in_tree())
 
 

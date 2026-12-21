@@ -40,9 +40,6 @@ const LIMITS := {
 	"doc_row_bytes": 11.0,
 	"ground_prepass_writes": 0.0,
 	"ground_blend_roughness": 0.0,
-	"skirt_shadowed": 0.0,
-	"skirt_ring_unshadowed": 0.0,
-	"skirt_ring_m": 10.5,
 	"ground_cover_fetches": 0.0,
 	"ground_priority": 1.0,
 	"global_uniform_slots": 262144.0,
@@ -66,28 +63,14 @@ const AVATAR_RECIPE := {
 }
 ## A 320 ft map, the largest the audit measured: 391 x 391 height samples, 169 collision tiles.
 const MAP_CELLS := Vector2i(64, 64)
-## The shipped ground shaders (play and authoring, map and skirt) and the ground-cover shaders.
+## The shipped Painted ground shaders and the Painted plant shader.
 const GROUND_SHADERS: Array[String] = [
-	"res://shaders/authored_ground.gdshader",
-	"res://shaders/authored_ground_looked.gdshader",
-	"res://shaders/authored_ground_skirt.gdshader",
-	"res://shaders/authored_ground_skirt_looked.gdshader",
-	"res://shaders/authored_ground_skirt_ring.gdshader",
-	"res://shaders/authored_ground_skirt_ring_looked.gdshader",
-]
-## The skirt's outer shaders: no shadow reception.
-const SKIRT_SHADERS: Array[String] = [
-	"res://shaders/authored_ground_skirt.gdshader",
-	"res://shaders/authored_ground_skirt_looked.gdshader",
-]
-## The skirt's inner ring shaders, the only skirt shaders that receive shadows.
-const SKIRT_RING_SHADERS: Array[String] = [
-	"res://shaders/authored_ground_skirt_ring.gdshader",
-	"res://shaders/authored_ground_skirt_ring_looked.gdshader",
+	"res://painter/shaders/painter_ground.gdshader",
+	"res://painter/shaders/painter_ground_clip.gdshader",
+	"res://painter/shaders/painter_ground_clip_fast.gdshader",
 ]
 const GROUND_COVER_SHADERS: Array[String] = [
-	"res://shaders/wind_foliage_ground.gdshader",
-	"res://shaders/wind_foliage_ground_no_aa.gdshader",
+	"res://painter/shaders/painter_plant.gdshader",
 ]
 ## Fragment outputs that make Forward+'s normal-roughness pre-pass run the code feeding them
 ## (docs/history/performance_log.md "Ground pre-pass": NORMAL, ROUGHNESS and NORMAL_MAP each
@@ -371,7 +354,18 @@ static func document_rows() -> Array[Dictionary]:
 				var q := Quaternion(Vector3.UP, rng.randf() * TAU)
 				flat.append_array(
 					PackedFloat32Array(
-						[x, sin(x * 0.05) * cos(z * 0.04) * 3.0, z, q.x, q.y, q.z, q.w, scale, scale, scale]
+						[
+							x,
+							sin(x * 0.05) * cos(z * 0.04) * 3.0,
+							z,
+							q.x,
+							q.y,
+							q.z,
+							q.w,
+							scale,
+							scale,
+							scale
+						]
 					)
 				)
 	MapDocumentIO.snap_rows(flat)
@@ -410,14 +404,6 @@ static func render_rows() -> Array[Dictionary]:
 		for rhs in assignments(body, "ROUGHNESS"):
 			if RegEx.create_from_string("\\broughness\\b").search(rhs) != null:
 				blend_roughness += 1
-	var shadowed := 0
-	for path in SKIRT_SHADERS:
-		if not render_modes(active_code(path)).has("shadows_disabled"):
-			shadowed += 1
-	var ring_unshadowed := 0
-	for path in SKIRT_RING_SHADERS:
-		if render_modes(active_code(path)).has("shadows_disabled"):
-			ring_unshadowed += 1
 	var fetches := 0
 	for path in GROUND_COVER_SHADERS:
 		fetches += sampler_fetches(active_code(path), ["orm_texture", "normal_texture"])
@@ -440,33 +426,6 @@ static func render_rows() -> Array[Dictionary]:
 			"",
 			"0; the pre-pass gets the wet line only, light() the blended roughness",
 			"F-gpu-2, 23805b34"
-		),
-		_row(
-			"skirt_shadowed",
-			"Outer skirt shaders that receive shadows",
-			shadowed,
-			"",
-			"0; shadows_disabled saves 0.49 ms at full zoom-out, 0.13 at home",
-			"groundskirt, 33647fd0"
-		),
-		_row(
-			"skirt_ring_unshadowed",
-			"Inner-ring skirt shaders without shadow reception",
-			ring_unshadowed,
-			"",
-			"0; the ring is the one part of the skirt that receives shadows (edge casters)",
-			"skirtring"
-		),
-		_row(
-			"skirt_ring_m",
-			"Width of the skirt's shadow-receiving inner ring",
-			snappedf(TerrainSkirt.ring_edge_m(AuthoredTerrain.skirt_width_m()), 0.01),
-			"m",
-			(
-				"10.5; the ring's pixels pay the shadow filter: 2, 3, 4 rings cost"
-				+ " +0.16, +0.29, +0.42 ms at full zoom-out"
-			),
-			"skirtring, ring vs shadowless skirt vs full skirt"
 		),
 		_row(
 			"ground_cover_fetches",
@@ -655,7 +614,7 @@ static func _preprocess(
 		elif directive.begins_with("#define"):
 			defines[_argument(directive)] = true
 		elif directive.begins_with("#include"):
-			_preprocess(directive.get_slice("\"", 1), defines, out, depth + 1)
+			_preprocess(directive.get_slice('"', 1), defines, out, depth + 1)
 		else:
 			out.append(line)
 

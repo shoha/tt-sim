@@ -109,9 +109,7 @@ func test_apply_material_replaces_the_surface_material_with_the_wind_shader() ->
 
 	var wind_material := mesh.surface_get_material(0) as ShaderMaterial
 	assert_not_null(wind_material)
-	# Ground cover (grass, not a flower) draws on the lean ground variant
-	# (test_wind_foliage_ground.gd); the textures and the preset reach it as on the plain one.
-	assert_eq(wind_material.shader, WindFoliage.get_shader_ground())
+	assert_eq(wind_material.shader, WindFoliage.get_shader())
 	assert_eq(wind_material.get_shader_parameter("albedo_texture"), albedo)
 	assert_eq(wind_material.get_shader_parameter("orm_texture"), orm)
 	var grass_preset: Dictionary = WindFoliage.PRESETS["grass"]
@@ -497,29 +495,12 @@ func test_process_scatter_instances_bakes_foliage_overrides_into_the_material() 
 	scene.free()
 
 
-func test_get_shader_no_aa_returns_a_shader_resource() -> void:
-	assert_not_null(WindFoliage.get_shader_no_aa())
-
-
-func test_get_shader_no_aa_is_cached_across_calls() -> void:
-	assert_eq(WindFoliage.get_shader_no_aa(), WindFoliage.get_shader_no_aa())
-
-
-func test_get_shader_no_aa_differs_from_the_antialiased_shader() -> void:
-	assert_ne(WindFoliage.get_shader_no_aa(), WindFoliage.get_shader())
-
-
 func test_every_shipped_wind_variant_pushes_its_shadow_casters() -> void:
 	# The foliage-only shadow bias (shadow_caster_offset in wind_foliage_include) keeps a
 	# crown's leaf cards from dotting themselves with shadow acne; each variant a map can
 	# draw must apply it in vertex() and expose the push as a uniform.
-	# The source checked is the variant with its includes (the four real variants share
-	# vertex() through wind_foliage_main.gdshaderinc).
 	var paths := [
-		"res://shaders/wind_foliage.gdshader",
-		"res://shaders/wind_foliage_no_aa.gdshader",
-		"res://shaders/wind_foliage_painted.gdshader",
-		"res://shaders/wind_foliage_painted_no_aa.gdshader",
+		"res://painter/shaders/painter_plant.gdshader",
 		"res://shaders/wind_foliage_burn.gdshader",
 	]
 	for path: String in paths:

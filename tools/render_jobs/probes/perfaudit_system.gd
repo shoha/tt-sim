@@ -56,7 +56,6 @@ const IDLE_CARD_PREFIX := "_sysidle_"
 const NODE_PREFIX := "PerfauditSys"
 const SHAPES := preload("res://tools/render_jobs/probes/terrain_shapes.gd")
 const WATER := preload("res://tools/render_jobs/probes/water.gd")
-const DROP_CACHES := preload("res://tools/render_jobs/probes/perfaudit_drop_caches.gd")
 
 
 ## Holds an `await` step while any of this probe's frame-spanning nodes is still running.
@@ -110,7 +109,11 @@ static func run(base: Node, step: Dictionary) -> String:
 		"window":
 			var minimized := String(step.get("mode", "windowed")) == "minimized"
 			DisplayServer.window_set_mode(
-				DisplayServer.WINDOW_MODE_MINIMIZED if minimized else DisplayServer.WINDOW_MODE_WINDOWED
+				(
+					DisplayServer.WINDOW_MODE_MINIMIZED
+					if minimized
+					else DisplayServer.WINDOW_MODE_WINDOWED
+				)
 			)
 			return "window %s" % step.get("mode", "windowed")
 		"await":
@@ -120,9 +123,12 @@ static func run(base: Node, step: Dictionary) -> String:
 		"key":
 			var t0 := Time.get_ticks_usec()
 			var key := GraphicsWarmup.cache_key()
-			return "warm-up cache_key %s in %.1f ms" % [key.left(8), (Time.get_ticks_usec() - t0) / 1000.0]
+			return (
+				"warm-up cache_key %s in %.1f ms"
+				% [key.left(8), (Time.get_ticks_usec() - t0) / 1000.0]
+			)
 		"drop_caches":
-			return _add(base, DROP_CACHES.new(), "drop_caches")
+			return "drop_caches skipped (Classic caches removed)"
 		"vsync":
 			var vsync_on := bool(step.get("on", true))
 			DisplayServer.window_set_vsync_mode(
@@ -148,7 +154,9 @@ static func run(base: Node, step: Dictionary) -> String:
 		"cold_surfaces":
 			# A surface cache of its own (empty) and nothing baked in memory: the next load bakes
 			# every map as a first run does, the pipelines staying warm.
-			SurfaceCache.root = "user://library_cache_%s%s" % [BAKE_CARD_PREFIX, step.get("tag", "x")]
+			SurfaceCache.root = (
+				"user://library_cache_%s%s" % [BAKE_CARD_PREFIX, step.get("tag", "x")]
+			)
 			SurfaceStore.clear_memory()
 			SwatchTextures._cache.clear()
 			BiomeThumbnail._cache.clear()
@@ -801,7 +809,8 @@ class LoadWatch:
 		last_bakes = int(SurfaceStore.stats.get("bakes", 0))
 		last_hits = int(SurfaceStore.stats.get("cache_hits", 0))
 		last_lane = (
-			int(SurfaceStore.stats.get("prebakes", 0)) + int(SurfaceStore.stats.get("prebake_hits", 0))
+			int(SurfaceStore.stats.get("prebakes", 0))
+			+ int(SurfaceStore.stats.get("prebake_hits", 0))
 		)
 		# The clock starts before the request: entering a state builds its scene synchronously
 		# here, and that frame (the first one in ms) is often the worst of the load (wave 1 left
@@ -813,20 +822,23 @@ class LoadWatch:
 		if not new_map.is_empty():
 			mode = "author"
 			label = "new %s %s ft" % [new_map.get("biome", ""), new_map.get("size", 100)]
-			base.call(
-				"_begin_authoring",
-				{
-					"level": null,
-					"new_map":
+			(
+				base
+				. call(
+					"_begin_authoring",
 					{
-						"size_ft": int(new_map.get("size", 100)),
-						"biome_id": String(new_map.get("biome", "")),
-						"seed": int(new_map.get("seed", 1234)),
-						"landform": String(new_map.get("landform", StartingLandform.FLAT)),
-						"depth_ft": -1,
-					},
-					"return_to": &"title"
-				}
+						"level": null,
+						"new_map":
+						{
+							"size_ft": int(new_map.get("size", 100)),
+							"biome_id": String(new_map.get("biome", "")),
+							"seed": int(new_map.get("seed", 1234)),
+							"landform": String(new_map.get("landform", StartingLandform.FLAT)),
+							"depth_ft": -1,
+						},
+						"return_to": &"title"
+					}
+				)
 			)
 		else:
 			label = String(step.get("folder", ""))
@@ -882,7 +894,11 @@ class LoadWatch:
 					mode,
 					label,
 					(now - start_us) / 1000.0,
-					(", loading screen %.0f ms" % ((open_us - start_us) / 1000.0)) if open_us else "",
+					(
+						(", loading screen %.0f ms" % ((open_us - start_us) / 1000.0))
+						if open_us
+						else ""
+					),
 					busy,
 					waits,
 					frame_report(ms, comp),
@@ -897,7 +913,12 @@ class LoadWatch:
 		if mode == "play":
 			var gm: Node = base.get("_game_map")
 			var lpc: Node = base.get("_level_play_controller")
-			if gm == null or not is_instance_valid(gm) or lpc == null or gm.call("_is_level_loading"):
+			if (
+				gm == null
+				or not is_instance_valid(gm)
+				or lpc == null
+				or gm.call("_is_level_loading")
+			):
 				return false
 			var map: Variant = lpc.get("loaded_map_instance")
 			return map != null and is_instance_valid(map)
@@ -1004,20 +1025,23 @@ class Soak:
 				await _settle(1.0)
 				base.call("change_state", 0)
 				await _settle(0.5)
-			base.call(
-				"_begin_authoring",
-				{
-					"level": null,
-					"new_map":
+			(
+				base
+				. call(
+					"_begin_authoring",
 					{
-						"size_ft": 100,
-						"biome_id": "temperate_forest_summer_s1",
-						"seed": 1000 + cycle,
-						"landform": StartingLandform.FLAT,
-						"depth_ft": -1,
-					},
-					"return_to": &"title"
-				}
+						"level": null,
+						"new_map":
+						{
+							"size_ft": 100,
+							"biome_id": "temperate_forest_summer_s1",
+							"seed": 1000 + cycle,
+							"landform": StartingLandform.FLAT,
+							"depth_ft": -1,
+						},
+						"return_to": &"title"
+					}
+				)
 			)
 			await _until(_authoring_ready)
 			SHAPES.run(base, {"action": "hill", "at": [3, 3], "radius": 8, "height": 4})

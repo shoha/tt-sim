@@ -48,24 +48,17 @@ func test_terrain_defaults_to_painted_with_no_classic_layers_or_look_bake() -> v
 	add_child_autofree(terrain)
 
 	assert_true(terrain.is_painted_ground(), "terrain defaults to Painted ground")
-	assert_eq(terrain.ground_layers().size(), 0, "no Classic ground layers bound")
 	assert_null(
 		terrain.get_material().get_shader_parameter("layer_albedo_array"),
 		"Classic albedo Texture2DArray is not allocated"
 	)
-	assert_null(terrain.ground_look(), "GroundLookBake is not created")
 	assert_null(GroundClipmap.of(terrain), "Classic GroundClipmap is not attached")
 
-	# Brush region edits still emit ground_edited for Painted zone maps without building layers.
+	# Brush region edits still emit ground_edited for Painted zone maps.
 	var edited_rects: Array[Rect2i] = []
 	terrain.ground_edited.connect(func(r: Rect2i) -> void: edited_rects.append(r))
 	terrain.update_ground_region(Rect2i(1, 1, 4, 4))
 	assert_eq(edited_rects.size(), 1, "ground_edited still emitted")
-	assert_eq(terrain.ground_layers().size(), 0, "edit did not build Classic layers")
-	assert_false(
-		terrain.layer_binding().update_paint_block(Rect2i(1, 1, 2, 2), PackedByteArray()),
-		"update_paint_block returns false cleanly while Classic index maps are absent"
-	)
 
 
 func test_scatter_always_skips_mapped_trees_while_keeping_rows_and_bush_aabb() -> void:

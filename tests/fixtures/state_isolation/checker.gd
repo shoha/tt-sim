@@ -5,12 +5,13 @@ extends GutTest
 ## when something put the state back between the two scripts.
 
 
-func test_the_shared_water_materials_are_classic() -> void:
+func test_the_shared_water_materials_are_fresh_painted() -> void:
 	var water := WaterGlbUtils.water_material()
-	assert_eq(water.shader.resource_path, "res://shaders/water.gdshader")
+	assert_eq(water.shader.resource_path, "res://painter/shaders/painter_water.gdshader")
 	assert_false(water.has_meta(PainterWater.META))
 	assert_eq(
-		AuthoredWater.fall_material().shader.resource_path, "res://shaders/waterfall.gdshader"
+		AuthoredWater.fall_material().shader.resource_path,
+		"res://painter/shaders/painter_waterfall.gdshader"
 	)
 
 

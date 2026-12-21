@@ -13,13 +13,8 @@ const BIG_BUDGET := 1_000_000_000
 ## Seconds per frame of a 70 fps film (the re-seat tests).
 const RESEAT_FRAME_S := 1.0 / 70.0
 const REAL_VARIANTS := [
-	"res://shaders/wind_foliage.gdshader",
-	"res://shaders/wind_foliage_no_aa.gdshader",
-	"res://shaders/wind_foliage_painted.gdshader",
-	"res://shaders/wind_foliage_painted_no_aa.gdshader",
-	"res://shaders/wind_foliage_debug_trivial.gdshader",
-	"res://shaders/wind_foliage_debug_cheap_lighting.gdshader",
-	"res://shaders/wind_foliage_debug_unshaded.gdshader",
+	"res://painter/shaders/painter_plant.gdshader",
+	"res://painter/shaders/painter_grass_mark.gdshader",
 ]
 const BURN := "res://shaders/wind_foliage_burn.gdshader"
 
@@ -361,20 +356,11 @@ func test_every_real_wind_variant_reads_the_arrival_uniforms() -> void:
 		var code := _expanded(path)
 		assert_string_contains(code, "instance uniform vec4 grow_wave", false)
 		assert_string_contains(code, "instance uniform vec2 grow_clock", false)
-		# The debug variants scale by grow_scale (the arrival with the per-origin water collapse),
-		# directly or through one local; the shaded ones (wind_foliage_main) by the arrival's
-		# factor at the plant's origin times the live water's give per vertex (probe
-		# water-giveway), through one local they also scale their rest position by (rest_view,
-		# treewind). Either way the arrival scales the swayed vertex.
-		var scales := code.contains("VERTEX *= grown;")
-		var direct := code.contains("VERTEX *= grow_scale(MODEL_MATRIX[3].xyz);")
-		var shared := scales and code.contains("float grown = grow_scale(MODEL_MATRIX[3].xyz);")
-		var given := (
-			scales
-			and code.contains("float grown = grow_arrival(MODEL_MATRIX[3].xyz)")
-			and code.contains("* live_water_give((MODEL_MATRIX * vec4(rest, 1.0)).xyz)")
+		var scales_plant := code.contains("VERTEX *= grow_arrival(MODEL_MATRIX[3].xyz)")
+		var scales_mark := code.contains("kept *= grow_arrival(o)")
+		assert_true(
+			scales_plant or scales_mark, "%s scales the swayed vertex by the arrival" % path
 		)
-		assert_true(direct or shared or given, "%s scales the swayed vertex by the arrival" % path)
 
 
 func test_the_burn_variant_gains_nothing() -> void:

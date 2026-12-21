@@ -296,7 +296,6 @@ func test_live_painted_classic_toggle_keeps_single_clipmap_and_classic_gate() ->
 	assert_true(surfaces.paint(map, STATE))
 	assert_eq(GroundClipmap.of(terrain), cm, "Painted reuses single clipmap")
 	assert_true(cm.has_override_target(), "clipmap retargeted onto Painted")
-	assert_eq(terrain.ground_layers().size(), 0, "no Classic ground layers allocated")
 	surfaces.release()
 
 

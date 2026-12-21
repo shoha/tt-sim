@@ -97,9 +97,13 @@ func test_the_foliage_shader_carries_the_eye_light() -> void:
 
 func test_the_foliage_shader_carries_the_glow_color() -> void:
 	var text := FileAccess.get_file_as_string("res://shaders/wind_foliage_include.gdshaderinc")
-	var found := RegEx.create_from_string(
-		"const vec3 CANOPY_EYE_GLOW = vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\);"
-	).search(text)
+	var found := (
+		RegEx
+		. create_from_string(
+			"const vec3 CANOPY_EYE_GLOW = vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\);"
+		)
+		. search(text)
+	)
 	assert_not_null(found, "the shader declares CANOPY_EYE_GLOW")
 	if found:
 		var got := Vector3(
@@ -249,9 +253,7 @@ func test_the_ghost_keeps_its_strength_near_and_fades_by_range() -> void:
 	assert_eq(EyeCanopy.ghost_weight(EyeCanopy.GHOST_END_M, 1.0), 0.0)
 	assert_eq(EyeCanopy.ghost_weight(100.0, 1.0), 0.0, "a ghost at 100 m is gone")
 	assert_between(EyeCanopy.ghost_weight(40.0, 1.0), 0.01, 0.99)
-	assert_almost_eq(
-		EyeCanopy.ghost_weight(80.0, 2.0), EyeCanopy.ghost_weight(40.0, 1.0), 0.00001
-	)
+	assert_almost_eq(EyeCanopy.ghost_weight(80.0, 2.0), EyeCanopy.ghost_weight(40.0, 1.0), 0.00001)
 
 
 func test_scale_zero_is_the_home_view_with_no_range_fade() -> void:
@@ -276,51 +278,6 @@ func test_the_foliage_shader_carries_the_near_fade_radii() -> void:
 	assert_eq(_shader_const(path, "CANOPY_EYE_FULL"), EyeCanopy.NEAR_FULL_M)
 	assert_eq(_shader_const(path, "CANOPY_EYE_NONE"), EyeCanopy.NEAR_NONE_M)
 	assert_eq(_shader_const(path, "CANOPY_EYE_PASS"), EyeCanopy.PASS_TOLERANCE_M)
-
-
-func test_the_grass_shader_carries_the_near_grass_constants() -> void:
-	var path := "res://shaders/wind_foliage_main.gdshaderinc"
-	assert_eq(_shader_const(path, "EYE_GRASS_FULL"), EyeCanopy.GRASS_FULL_M)
-	assert_eq(_shader_const(path, "EYE_GRASS_NONE"), EyeCanopy.GRASS_NONE_M)
-	assert_eq(_shader_const(path, "EYE_GRASS_THIN"), EyeCanopy.GRASS_THIN)
-	assert_eq(_shader_const(path, "EYE_GRASS_THIN_BAND"), EyeCanopy.GRASS_THIN_BAND)
-	assert_eq(_shader_const(path, "EYE_GRASS_DESAT"), EyeCanopy.GRASS_DESAT)
-	assert_eq(_shader_const(path, "EYE_GRASS_TIP"), EyeCanopy.GRASS_TIP)
-	assert_eq(_shader_const(path, "EYE_GRASS_JITTER"), EyeCanopy.GRASS_JITTER)
-	assert_eq(_shader_const(path, "EYE_GRASS_TAPER"), EyeCanopy.GRASS_TAPER)
-	var text := FileAccess.get_file_as_string(path)
-	var regex := RegEx.create_from_string(
-		"const vec3 EYE_GRASS_FOOT = vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\);"
-	)
-	var found := regex.search(text)
-	assert_not_null(found, "the shader declares EYE_GRASS_FOOT")
-	if found:
-		var foot := Vector3(
-			float(found.get_string(1)), float(found.get_string(2)), float(found.get_string(3))
-		)
-		assert_almost_eq(foot, EyeCanopy.GRASS_FOOT, Vector3.ONE * 0.00001)
-	assert_eq(_shader_const(path, "EYE_GRASS_WARM_SAT"), EyeCanopy.GRASS_WARM_SAT)
-	assert_eq(_shader_const(path, "EYE_GRASS_THIN_CURVE"), EyeCanopy.GRASS_THIN_CURVE)
-	for name in ["EYE_GRASS_WARM_FOOT", "EYE_GRASS_WARM_TIP"]:
-		var vec := RegEx.create_from_string(
-			"const vec3 %s = vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\);" % name
-		).search(text)
-		assert_not_null(vec, "the shader declares %s" % name)
-		if vec:
-			var want: Vector3 = (
-				EyeCanopy.GRASS_WARM_FOOT if name.ends_with("FOOT") else EyeCanopy.GRASS_WARM_TIP
-			)
-			var got := Vector3(
-				float(vec.get_string(1)), float(vec.get_string(2)), float(vec.get_string(3))
-			)
-			assert_almost_eq(got, want, Vector3.ONE * 0.00001)
-
-
-func test_the_near_grass_runs_only_in_the_eye_pass() -> void:
-	var text := FileAccess.get_file_as_string("res://shaders/wind_foliage_main.gdshaderinc")
-	assert_string_contains(text, "if (eye_grass > 0.0 && blade_height > 0.0 && !eye_flower")
-	assert_string_contains(text, "uniform bool eye_flower = false;")
-	assert_string_contains(text, "distance(INV_VIEW_MATRIX[3].xyz, canopy_eye.xyz) < CANOPY_EYE_PASS")
 
 
 func test_the_ghost_shader_carries_the_range() -> void:
@@ -355,7 +312,9 @@ func test_the_perspective_publish_carries_the_eye() -> void:
 	CanopyFade.publish(camera, 0.0)
 	assert_eq(CanopyFade._last_eye, Vector4(2.0, 1.6, 3.0, 1.0))
 	var back := camera.global_basis.z.normalized()
-	assert_eq(CanopyFade._last_view, Vector4(back.x, back.y, back.z, 0.0), "the axis the shaders test")
+	assert_eq(
+		CanopyFade._last_view, Vector4(back.x, back.y, back.z, 0.0), "the axis the shaders test"
+	)
 
 
 func test_the_near_grass_global_is_the_map_scale_at_the_eye_and_off_in_orbit() -> void:

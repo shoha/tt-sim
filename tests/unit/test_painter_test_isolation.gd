@@ -21,7 +21,7 @@ func after_each() -> void:
 
 
 func test_reset_restores_every_item_it_names() -> void:
-	WaterGlbUtils.water_material().shader = load("res://painter/shaders/painter_water.gdshader")
+	WaterGlbUtils.water_material().set_meta(PainterWater.META, true)
 	AuthoredWater.fall_material().set_meta(PainterWater.META, true)
 	FireLook.glow_mirrors.append(ShaderMaterial.new())
 	TokenToon.painted = not TokenToon.DEFAULT_PAINTED

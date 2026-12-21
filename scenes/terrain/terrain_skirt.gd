@@ -1,31 +1,13 @@
 class_name TerrainSkirt
 extends RefCounted
 
-## The ground skirt's material, its mesh and its in-place updates after an edit on the map edge
-## (AuthoredTerrain.get_skirt(), which owns the node and the state; SkirtExits adds what runs on
-## under it).
-##
-## The skirt continues one surface: the base, or a painted surface that covers the map's edge
-## (edge_surface), so a new forest map whose edge band is greened
-## (LandformPlacement.paint_sparse) fades out on grass rather than a brown forest-floor halo.
-## The choice is made when the ground's tables are bound (a build, a new biome or
-## surface); a later stroke that paints the edge without changing them shows on the skirt at
-## the next.
-##
-## Two surfaces: the skirt receives no shadows (its shaders declare
-## shadows_disabled; docs/history/performance_log.md "Ground skirt shadows"), except an INNER
-## RING, the first
-## TerrainMeshBuilder.SKIRT_SHADOW_RINGS ring steps past the map edge, drawn with the ring shaders
-## (the same without the render mode) as the mesh's second surface, so a tall caster at the edge
-## still shadows the ground just beyond it. The ring material is a copy of the skirt's, mirrored
-## uniform for uniform (sync_ring); the shader fades the shadow out over the ring's width, so the
-## surfaces meet without a seam.
+## The ground skirt's carrier material, its mesh and its in-place updates after an edit on the map
+## edge (AuthoredTerrain.get_skirt(), which owns the node and the state; SkirtExits adds what runs
+## on under it). PainterSurfaces replaces the rendered surface via material_override.
 
 ## The mean weight over the map's edge samples a painted surface must reach for the skirt to
 ## continue it instead of the base.
 const EDGE_SURFACE_SHARE := 0.6
-## The ring material's own uniform, which sync_ring leaves alone.
-const RING_OWN_UNIFORM := "skirt_shadow_m"
 
 ## Held frames whose edge edit follow_derive() uploaded, and the vertices (loop samples times rings)
 ## of the last one (tests, probes: a headless renderer keeps no vertex stream to read back).
@@ -33,77 +15,23 @@ static var held_follows := 0
 static var last_held_vertices := 0
 
 
-## How far past the map edge the ring surface reaches on a skirt `width_m` wide, in meters (the
-## distance of ring TerrainMeshBuilder.SKIRT_SHADOW_RINGS along the edges): the shaders' shadow
-## reception has faded to nothing there. Pure.
+## How far past the map edge the inner ring reaches on a skirt `width_m` wide, in meters (the
+## distance of ring TerrainMeshBuilder.SKIRT_SHADOW_RINGS along the edges). Pure.
 static func ring_edge_m(width_m: float) -> float:
 	return RiverExitMesh.skirt_distance(width_m, TerrainMeshBuilder.SKIRT_SHADOW_RINGS)
 
 
-## The inner ring's material: a copy of `skirt` on the ring shader (the looked one when `looked`)
-## whose shadow reception ends `edge_m` past the map edge. Keep it in step with sync_ring().
-static func ring_material(skirt: ShaderMaterial, looked: bool, edge_m: float) -> ShaderMaterial:
-	var ring := skirt.duplicate() as ShaderMaterial
-	ring.shader = AuthoredTerrain.ring_shader(looked)
-	ring.set_shader_parameter(RING_OWN_UNIFORM, edge_m)
-	return ring
-
-
-## Copies every uniform of `skirt` that the ring shader declares onto `ring`, so the two surfaces
-## draw the same ground, fade, backdrop and fog. Cheap enough for the rare syncs (a re-table, a
-## bake); SkirtBackdrop keeps both in step each frame by listing both.
-static func sync_ring(skirt: ShaderMaterial, ring: ShaderMaterial) -> void:
-	ring.render_priority = skirt.render_priority
-	for uniform: Dictionary in ring.shader.get_shader_uniform_list():
-		var uniform_name := String(uniform.name)
-		if uniform_name != RING_OWN_UNIFORM:
-			ring.set_shader_parameter(uniform_name, skirt.get_shader_parameter(uniform_name))
-
-
-## The skirt's material for ground material `ground` (its layers bound by `layers`) on map
-## `doc`, whose skirt fades over `fade_m` stretched by `wobble`: the ground's layer arrays and
-## seed, so the texture continues across the edge, drawing the base or the edge's own surface
-## (sync_ground); no index maps (they clamp at the edge and would streak outward; the skirt
-## shader compiles them out), no rules and no accent patches.
+## The skirt's carrier material for ground material `ground` on map `doc`, whose skirt fades over
+## `fade_m` stretched by `wobble`. PainterSurfaces supplies the painted skirt material_override.
 static func material(
-	ground: ShaderMaterial,
-	layers: GroundLayerBinding,
-	doc: MapDocument,
-	fade_m: float,
-	wobble: float
+	ground: ShaderMaterial, doc: MapDocument, fade_m: float, wobble: float
 ) -> ShaderMaterial:
 	var skirt := ground.duplicate() as ShaderMaterial
-	skirt.shader = AuthoredTerrain.ground_shader(
-		true, ground.shader == AuthoredTerrain.GROUND_LOOKED_SHADER
-	)
-	skirt.set_shader_parameter("biome_present", 0)
-	skirt.set_shader_parameter("paint_present", 0)
-	GroundAccents.sync_skirt(skirt, ground)
-	sync_ground(skirt, doc, layers)
+	skirt.render_priority = ground.render_priority
 	skirt.set_shader_parameter("skirt_half_extent", doc.extent_m() * 0.5)
 	skirt.set_shader_parameter("skirt_fade_m", fade_m)
 	skirt.set_shader_parameter("skirt_wobble", wobble)
 	return skirt
-
-
-## Points `skirt` at the surface it continues: the layer of `doc`'s edge_surface, whose
-## channel dressing stays with it (as a painted surface's always did), else the base, whose
-## channel takes the base row's water bed and shore (skirt_ground_layer, skirt_bed_layer,
-## skirt_shore_layer).
-static func sync_ground(
-	skirt: ShaderMaterial, doc: MapDocument, layers: GroundLayerBinding
-) -> void:
-	var edge_layer := layers.painted_layer(edge_surface(doc))
-	var bed := -1
-	var shore := -1
-	if edge_layer < 0:
-		edge_layer = 0
-		var routing := layers.routing
-		bed = (routing.get("bed", PackedInt32Array([-1])) as PackedInt32Array)[0]
-		shore = (routing.get("shore", PackedInt32Array([-1])) as PackedInt32Array)[0]
-	skirt.set_shader_parameter("skirt_ground_layer", edge_layer)
-	skirt.set_shader_parameter("skirt_bed_layer", bed)
-	skirt.set_shader_parameter("skirt_shore_layer", shore)
 
 
 ## The painted surface (an index into `doc`'s surface_ids) whose weight averages at least
