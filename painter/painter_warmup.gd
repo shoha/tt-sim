@@ -54,6 +54,10 @@ const SCRIPTS: PackedStringArray = [
 	"res://painter/painter_water.gd",
 ]
 const GROUND := "res://painter/shaders/painter_ground.gdshader"
+## Painted ground clipmap shaders (bake, combined read+fallback, and lean settled-chunk read).
+const GROUND_BAKE := "res://painter/shaders/painter_ground_bake.gdshader"
+const GROUND_CLIP := "res://painter/shaders/painter_ground_clip.gdshader"
+const GROUND_CLIP_FAST := "res://painter/shaders/painter_ground_clip_fast.gdshader"
 ## The small stones' dabs (PainterSurfaces.DAB_SHADER), drawn in PainterDabs' layout (DAB_FLAGS).
 const GROUND_DAB := "res://painter/shaders/painter_ground_dab.gdshader"
 ## The terrain's back-face shadow caster (TerrainBackCaster): a chunk's mesh, in shadow passes.
@@ -86,6 +90,10 @@ const TREE_BLOCKIN_BARE_BURN := "res://painter/shaders/painter_tree_blockin_bare
 ## The brush window ghost's glass passes (PainterTreeSettle.glass).
 const TREE_STROKE_GLASS := "res://painter/shaders/painter_tree_stroke_glass.gdshader"
 const TREE_BLOCKIN_GLASS := "res://painter/shaders/painter_tree_blockin_glass.gdshader"
+## Zoom-keyed octahedral G-buffer tree impostor and its bake variants (PainterTreeImpostor).
+const TREE_IMPOSTOR := "res://painter/shaders/painter_tree_impostor.gdshader"
+const TREE_BAKE_BLOCKIN := "res://painter/shaders/painter_tree_impostor_bake_blockin.gdshader"
+const TREE_BAKE_STROKE := "res://painter/shaders/painter_tree_impostor_bake_stroke.gdshader"
 ## The water's two shaders (PainterWater.SHADER, FALL_SHADER).
 const WATER := "res://painter/shaders/painter_water.gdshader"
 const WATERFALL := "res://painter/shaders/painter_waterfall.gdshader"
@@ -218,6 +226,9 @@ static func base_shaders() -> PackedStringArray:
 	return PackedStringArray(
 		[
 			GROUND,
+			GROUND_BAKE,
+			GROUND_CLIP,
+			GROUND_CLIP_FAST,
 			GROUND_DAB,
 			TERRAIN_CASTER,
 			PLANT,
@@ -235,6 +246,9 @@ static func base_shaders() -> PackedStringArray:
 			TREE_BLOCKIN_FAST,
 			TREE_STROKE_BURN,
 			TREE_BLOCKIN_BURN,
+			TREE_IMPOSTOR,
+			TREE_BAKE_BLOCKIN,
+			TREE_BAKE_STROKE,
 			WATER,
 			WATERFALL
 		]
@@ -284,8 +298,8 @@ static func request(again: bool, lite: bool = false) -> void:
 	if not available():
 		return
 	_mutex.lock()
-	var go := not _running and (
-		again or _phase == Phase.IDLE or (_phase == Phase.LITE_DONE and not lite)
+	var go := (
+		not _running and (again or _phase == Phase.IDLE or (_phase == Phase.LITE_DONE and not lite))
 	)
 	if go:
 		_running = true
@@ -356,7 +370,9 @@ static func triangle(slots: Array[int], flags: int = 0) -> Array:
 			):
 				arrays[slot] = PackedFloat32Array([0.0, 0.0, 0.0])
 			Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM3:
-				arrays[slot] = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0])
+				arrays[slot] = PackedFloat32Array(
+					[0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+				)
 			Mesh.ARRAY_INDEX:
 				arrays[slot] = PackedInt32Array([0, 1, 2])
 	return arrays
@@ -375,6 +391,9 @@ static func collect(bare: bool) -> Array[Dictionary]:
 		_add(samples, "tree_blockin_bare_burn", TREE_BLOCKIN_BARE_BURN, LAYOUT_TREE, 0)
 		return samples
 	_add(samples, "ground", GROUND, LAYOUT_GROUND, 0)
+	_add(samples, "ground_bake", GROUND_BAKE, LAYOUT_GROUND, 0)
+	_add(samples, "ground_clip", GROUND_CLIP, LAYOUT_GROUND, 0)
+	_add(samples, "ground_clip_fast", GROUND_CLIP_FAST, LAYOUT_GROUND, 0)
 	# A GLB map's terrain (PainterGlbMap) is a Blender mesh: no second UV set.
 	_add(samples, "ground_plain", GROUND, LAYOUT_PLAIN, 0)
 	_add(samples, "ground_dab", GROUND_DAB, LAYOUT_DAB, DAB_FLAGS)
@@ -393,6 +412,9 @@ static func collect(bare: bool) -> Array[Dictionary]:
 	# PainterTreeSettle's preloads, so the first ghost of a session draws without a hitch.
 	_add(samples, "tree_stroke_glass", TREE_STROKE_GLASS, LAYOUT_TREE, 0)
 	_add(samples, "tree_blockin_glass", TREE_BLOCKIN_GLASS, LAYOUT_TREE, 0)
+	_add(samples, "tree_impostor", TREE_IMPOSTOR, LAYOUT_TREE, 0)
+	_add(samples, "tree_impostor_bake_blockin", TREE_BAKE_BLOCKIN, LAYOUT_TREE, 0)
+	_add(samples, "tree_impostor_bake_stroke", TREE_BAKE_STROKE, LAYOUT_TREE, 0)
 	# Every structure surface carries UV2 (StructureGeometry.with_ledges: the ledge widths, and a
 	# street row's house flags, WallGeometry.house_flags): the glow's layout.
 	_add(samples, "structure", STRUCTURE, LAYOUT_GLOW, 0)
@@ -415,15 +437,18 @@ static func collect(bare: bool) -> Array[Dictionary]:
 static func _add(
 	samples: Array[Dictionary], sample_name: String, path: String, layout: Array[int], flags: int
 ) -> void:
-	samples.append(
-		{
-			"name": sample_name,
-			"primitive": Mesh.PRIMITIVE_TRIANGLES,
-			"arrays": triangle(layout, flags),
-			"material": GraphicsWarmup.material_for(load(path) as Shader),
-			"multimesh": false,
-			"flags": flags,
-		}
+	(
+		samples
+		. append(
+			{
+				"name": sample_name,
+				"primitive": Mesh.PRIMITIVE_TRIANGLES,
+				"arrays": triangle(layout, flags),
+				"material": GraphicsWarmup.material_for(load(path) as Shader),
+				"multimesh": false,
+				"flags": flags,
+			}
+		)
 	)
 
 

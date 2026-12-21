@@ -119,6 +119,7 @@ static func classic() -> void:
 	FoliageDensityController.fraction = 1.0
 	StructureGeometry.manner_records = false
 	PainterSheet.clear_cache()
+	PainterTreeImpostor.clear_cache()
 	PainterFields.reset()
 	SunShadowQuality.reset()
 

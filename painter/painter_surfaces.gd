@@ -40,12 +40,14 @@ extends RefCounted
 ## (the level's sun) re-tones the same materials.
 ##
 ## Known gaps (docs/systems/painter.md): the wind re-tuning of apply_foliage_overrides does not
-## reach a stand-in made after it; a burning plant has no painted shader swap; the clipmap keeps
-## baking the Classic ground underneath.
+## reach a stand-in made after it; a burning plant has no painted shader swap.
 
 ## The signal on LevelEnvironmentManager this follows.
 const SIGNAL := &"painted_look_changed"
 const GROUND_SHADER := "res://painter/shaders/painter_ground.gdshader"
+const GROUND_BAKE_SHADER := "res://painter/shaders/painter_ground_bake.gdshader"
+const GROUND_CLIP_SHADER := "res://painter/shaders/painter_ground_clip.gdshader"
+const GROUND_CLIP_FAST_SHADER := "res://painter/shaders/painter_ground_clip_fast.gdshader"
 ## The small stones' dabs' shader (PainterDabs): the ground's body with their code compiled in.
 const DAB_SHADER := "res://painter/shaders/painter_ground_dab.gdshader"
 const PLANT_SHADER := "res://painter/shaders/painter_plant.gdshader"
@@ -77,6 +79,9 @@ var _ground: ShaderMaterial = null
 var _skirt: ShaderMaterial = null
 ## The small stones' dabs' material (DAB_SHADER), every ground parameter the ground's (siblings()).
 var _dab: ShaderMaterial = null
+## Lean Painted clipmap material (GROUND_CLIP_FAST_SHADER), assigned per chunk by GroundClipmap on
+## flat settled chunks outside clip_hole to avoid Metal VGPR register pressure.
+var _ground_fast: ShaderMaterial = null
 ## The GroundGrid the ground materials are bound to: its instance id, 0 for none, -1 before.
 var _grid_bound := -1
 ## Node instance id -> [node, the material_override it had].
@@ -136,6 +141,9 @@ var _zone_doc: Array = []
 var _path_key: Array = []
 ## Which surfaces are painted anywhere, kept from the rows each bind finds changed.
 var _path_presence := PainterPathPresence.new()
+## Monotonic counter bumped on whole painted-ground changes (tone, sheet, mood, fresh zone build)
+## so GroundClipmap invalidates and rebakes without rebuilding on local edit patches.
+var _paint_version := 0
 
 
 ## Follows `manager`'s painted_look_changed for the map under `map_container`; called again with
@@ -192,6 +200,7 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	# skirt is hidden while the mood is enclosed and shown again under an open one.
 	_skirt_hidden = PainterSheet.is_enclosed(sheet, applied["mood"])
 	_sync_skirt()
+	_sync_clipmap()
 	return true
 
 
@@ -220,6 +229,10 @@ func _show_skirts() -> void:
 
 ## Puts every material back as it was before the first paint() and stops following the map.
 func release() -> void:
+	if is_instance_valid(_terrain):
+		var cm := GroundClipmap.of(_terrain)
+		if cm != null and cm.has_override_target():
+			cm.set_target(null)
 	if _occlusion != null:
 		_occlusion.release()
 	if _trees != null:
@@ -241,6 +254,7 @@ func release() -> void:
 	if _ground != null:
 		FireLook.unmirror_glow(_ground)
 		FireLook.unmirror_glow(_dab)
+		FireLook.unmirror_glow(_ground_fast)
 	for id: int in _overrides:
 		var pair: Array = _overrides[id]
 		if is_instance_valid(pair[0]):
@@ -283,6 +297,11 @@ func stand_ins() -> Array[ShaderMaterial]:
 ## The ground's material (null before the first paint()).
 func ground_material() -> ShaderMaterial:
 	return _ground
+
+
+## The lean clipmap ground material for flat settled chunks (null before the first paint()).
+func ground_fast_material() -> ShaderMaterial:
+	return _ground_fast
 
 
 # ---------------------------------------------------------------- following the map
@@ -364,6 +383,9 @@ func _unbind() -> void:
 
 
 func _on_terrain_child(node: Node) -> void:
+	if node is GroundClipmap:
+		_sync_clipmap(node as GroundClipmap)
+		return
 	_dress(node)
 	if str(node.name) == AuthoredTerrain.SKIRT_NAME:
 		# The skirt is built last by every AuthoredTerrain.build(): the document may be new. A water
@@ -424,7 +446,10 @@ func _ground_occlusion() -> void:
 	if _trees != null and not _trees.changed.is_connected(_queue_occlusion):
 		_trees.changed.connect(_queue_occlusion)
 	var structures: Node = _buildings._structures if _buildings != null else null
-	if structures != null and not structures.child_entered_tree.is_connected(_on_structures_changed):
+	if (
+		structures != null
+		and not structures.child_entered_tree.is_connected(_on_structures_changed)
+	):
 		structures.child_entered_tree.connect(_on_structures_changed)
 		structures.child_exiting_tree.connect(_on_structures_changed)
 
@@ -443,22 +468,25 @@ func occlusion() -> PainterOcclusion:
 	return _occlusion
 
 
-## The ground's materials: the authored ground's (siblings()) and a GLB map's terrain's.
+## The ground's materials: the authored ground's (including lean clipmap) and a GLB map's terrain's.
 func ground_materials() -> Array[ShaderMaterial]:
-	var out := siblings()
+	var out := _authored_grounds()
 	out.append_array(_glb_ground)
 	return out
 
 
-## The authored ground's materials, in this order: the chunks', the skirt's and the small stones'
-## dabs' (made together on the first call). They are one ground drawn by three materials, so every
-## ground parameter goes to all three: each writer of one takes its targets from this list (or
-## from ground_materials()), never names a material. The skirt differs in `skirt` alone and the
-## dabs' in their own `dab_lobes` (PainterDabs); test_painter_ground_siblings checks every uniform
-## of the ground's shader after a sculpt, a paint stroke, a sun, a mood and a biome change.
+## The authored ground's three classic-layout siblings (chunks, skirt, dabs);
+## test_painter_ground_siblings pins uniform parity across these three.
 func siblings() -> Array[ShaderMaterial]:
 	_ground_material()
 	return [_ground, _skirt, _dab]
+
+
+## Every authored ground material that must receive shared dynamic and tone parameters (including
+## the lean clipmap material for flat settled chunks).
+func _authored_grounds() -> Array[ShaderMaterial]:
+	_ground_material()
+	return [_ground, _skirt, _dab, _ground_fast]
 
 
 ## The small stones' dabs' material (PainterDabs draws its meshes with it).
@@ -471,6 +499,7 @@ func dab_material() -> ShaderMaterial:
 ## ground's material, so it takes the same sheet numbers; the host sets what is the mesh's own.
 func make_glb_ground() -> ShaderMaterial:
 	var material := _ground_material().duplicate() as ShaderMaterial
+	material.shader = load(GROUND_SHADER) as Shader
 	material.set_meta(META, true)
 	_glb_ground.append(material)
 	return material
@@ -611,23 +640,24 @@ func _ground_material() -> ShaderMaterial:
 		_ground = _new_ground(GROUND_SHADER)
 		_skirt = _new_ground(GROUND_SHADER)
 		_dab = _new_ground(DAB_SHADER)
+		_ground_fast = _new_ground(GROUND_CLIP_FAST_SHADER)
 		for material: ShaderMaterial in [_ground, _skirt, _dab]:
 			material.set_shader_parameter(&"brushes", PainterBrushes.texture())
 			material.set_shader_parameter(&"brushes_present", true)
 		_skirt.set_shader_parameter(&"skirt", true)
 		_grid_bound = -1
-	# The displaced grid's uniforms (on for a terrain the grid draws, else off), on all three so the
-	# siblings stay equal; the skirt and the dabs never displace (painter_ground_body's vertex()).
+	# The displaced grid's uniforms (on for a terrain the grid draws, else off), on all authored
+	# ground materials so lean and combined chunks stay equal; the skirt and dabs never displace.
 	var grid: GroundGrid = _terrain.ground_grid if is_instance_valid(_terrain) else null
 	var grid_id := grid.get_instance_id() if grid != null else 0
 	if grid_id != _grid_bound:
 		_grid_bound = grid_id
-		for material: ShaderMaterial in [_ground, _skirt, _dab]:
+		for material: ShaderMaterial in [_ground, _skirt, _dab, _ground_fast]:
 			GroundGrid.bind(material, grid)
 	# The persistent ground fire (FireField) binds its bake to the terrain's own material, which
 	# these replace: they take the same bake and draw the char and the glow their own way. (The
 	# skirt lies past the map, where no fire burns.)
-	for material: ShaderMaterial in [_ground, _dab]:
+	for material: ShaderMaterial in [_ground, _dab, _ground_fast]:
 		if not FireLook.glow_mirrors.has(material):
 			FireLook.mirror_glow(
 				material, _terrain.get_material() if is_instance_valid(_terrain) else null
@@ -688,10 +718,11 @@ func _rebuild_zone() -> void:
 	_queue_occlusion()
 	var started := Time.get_ticks_usec()
 	var doc := _terrain.document
+	var targets := _authored_grounds()
 	# One field for the map and the skirt (the texture object is shared, as the zone map's): past
 	# the border the skirt's reads clamp to the border's texel (painter_ground.gdshader).
-	_field.sync(_terrain, siblings())
-	_banks.sync(doc, siblings())
+	_field.sync(_terrain, targets)
+	_banks.sync(doc, targets)
 	var doc_key := [doc.get_instance_id(), doc.samples_x(), doc.samples_z()]
 	# The water's shore is read live from the wet tiles once the ground has them
 	# (GroundZoneMaps.wet_live); the change of plan rebuilds the map on a worker as any plan change.
@@ -707,6 +738,7 @@ func _rebuild_zone() -> void:
 		_zone_skirt = false
 		_zone_doc = doc_key
 		_zone_dirty = Rect2i()
+		_paint_version += 1
 	elif _zone_skirt:
 		# The skirt again on the document the maps show (a water swap's river exits): the whole build
 		# still runs, as a terrain build's would, but on a worker, so the swap frame never waits for it
@@ -746,7 +778,7 @@ func _rebuild_zone() -> void:
 	# whole now, and the terrain's dressing refresh two frames on marks the grid for a second whole
 	# build. The edit waits in _zone_dirty for that mark: one build.)
 	var extent := doc.extent_m()
-	for material: ShaderMaterial in siblings():
+	for material: ShaderMaterial in targets:
 		material.set_shader_parameter(&"zone_map", _zones.zone_texture())
 		material.set_shader_parameter(&"zone_present", true)
 		material.set_shader_parameter(&"char_map", _zones.char_texture())
@@ -765,7 +797,7 @@ func _rebuild_zone() -> void:
 		doc.surface_ids, doc.base_surface, doc.surface_weights, doc.samples_x(), doc.samples_z()
 	]
 	var paths_changed := path_key != _path_key
-	var ids := PainterGroundPaths.bind(siblings(), doc, paths_changed, _path_presence)
+	var ids := PainterGroundPaths.bind(targets, doc, paths_changed, _path_presence)
 	if paths_changed:
 		# Copies: a packed array is shared by assignment (measured, Godot 4.7), so a kept reference
 		# would follow the document's own array and never differ.
@@ -793,7 +825,7 @@ func _bind_wet() -> void:
 	if _ground == null or not is_instance_valid(_terrain):
 		return
 	var wet := _terrain.get_water_texture()
-	for material: ShaderMaterial in siblings():
+	for material: ShaderMaterial in _authored_grounds():
 		material.set_shader_parameter(&"water_weights", wet)
 		material.set_shader_parameter(&"water_present", wet != null)
 
@@ -991,14 +1023,7 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 			pull = PainterSheet.number(sheet, mood, "cliff-pull", elevation)
 			shade_lift = PainterSheet.number(sheet, mood, "cliff-shade-lift", elevation)
 		var ramp := PainterTones.ramp(
-			sheet,
-			mood,
-			GroundRoles.TONE_ROLE[role],
-			elevation,
-			"ground-",
-			base,
-			pull,
-			shade_lift
+			sheet, mood, GroundRoles.TONE_ROLE[role], elevation, "ground-", base, pull, shade_lift
 		)
 		var colors: Array[Vector3] = []
 		for at: int in [2, 5, 0, 3]:
@@ -1034,6 +1059,47 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 		material.set_shader_parameter(
 			&"foot_col", PainterTones.linear(PainterScene.foot_color(sheet, mood, elevation))
 		)
+	_paint_version += 1
+
+
+## Attaches (when enabled and unsuppressed) and retargets the terrain's single GroundClipmap onto
+## Painted ground so Painted bakes its static layers without running Classic underneath.
+func _sync_clipmap(existing: GroundClipmap = null) -> void:
+	if not is_instance_valid(_terrain) or _ground == null:
+		return
+	var cm: GroundClipmap = existing if existing != null else GroundClipmap.of(_terrain)
+	if cm == null and GroundClipmap.flag_on() and not GroundClipmap.suppressed_for(_terrain):
+		cm = GroundClipmap.attach(_terrain)
+	if cm == null:
+		return
+	cm.set_target(
+		_ground,
+		load(GROUND_BAKE_SHADER) as Shader,
+		load(GROUND_CLIP_SHADER) as Shader,
+		load(GROUND_SHADER) as Shader,
+		_clipmap_version,
+		_clipmap_busy,
+		_ground_fast
+	)
+
+
+func _clipmap_version() -> Array:
+	return [
+		_paint_version,
+		bool(LightPoolField.shared().published.get("on", false)),
+		RoomView.last_cut,
+		FoliageLight.last_sun,
+	]
+
+
+func _clipmap_busy() -> bool:
+	return (
+		_zones.building()
+		or _zone_queued
+		or _zone_waiting
+		or _zone_dirty.has_area()
+		or _field.updating()
+	)
 
 
 ## The direction the ground's marks lie along: the camera's right in the map's XZ.
