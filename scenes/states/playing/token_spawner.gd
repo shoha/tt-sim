@@ -529,7 +529,7 @@ func _on_removal_undo_requested(action: Dictionary) -> void:
 			child.queue_free()
 	var token := RootNetworkHandler.create_token_from_state(token_state)
 	if not token:
-		UIManager.show_error("Failed to undo token removal")
+		UIManager.show_error("Failed to restore token")
 		return
 	_game_map.drag_and_drop_node.add_child(token)
 	_track_token_from_undo(token, token_state, action.pack_id, action.asset_id, action.variant_id)

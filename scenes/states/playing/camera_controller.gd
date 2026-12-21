@@ -309,8 +309,8 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	# Don't process camera input while a level is loading
-	if _game_map._is_level_loading():
+	# Don't process camera input while a level is loading or a modal sheet is open
+	if _game_map._is_level_loading() or AnimatedCanvasLayerPanel.any_open():
 		return
 
 	# Don't process camera input if a text input has focus

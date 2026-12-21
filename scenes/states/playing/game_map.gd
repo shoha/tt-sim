@@ -232,7 +232,7 @@ func get_camera_controller() -> CameraController:
 func _input(event: InputEvent) -> void:
 	# Use _input instead of _unhandled_input because events going through
 	# SubViewportContainer may not reach _unhandled_input on this node.
-	if _is_level_loading():
+	if _is_level_loading() or AnimatedCanvasLayerPanel.any_open():
 		return
 
 	# Always track mouse position for zoom-toward-cursor, even during measurement
@@ -366,7 +366,9 @@ func _input(event: InputEvent) -> void:
 	# Skip mouse button events over GUI so UI elements (asset browser, etc.) still work.
 	# The tool has no cross-GUI drag of its own, so it never claims a release.
 	if _measure_tool and _measure_tool.is_active():
-		if should_bypass_world_tool(event, _is_mouse_over_gui(), false):
+		if event is InputEventKey and _is_text_input_focused():
+			pass
+		elif should_bypass_world_tool(event, _is_mouse_over_gui(), false):
 			pass
 		elif _measure_tool.handle_input(event):
 			get_viewport().set_input_as_handled()

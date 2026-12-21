@@ -41,7 +41,7 @@ picks them.
 | `SURFACE_HOVER`, `SURFACE_PRESS` | parchment `#D5CAAC`, `#CEC2A3` | the same | hover and press (only ever deeper; soft words keep 5.1 and 4.7:1) |
 | `TEXT`, `TEXT_SOFT` | ink `#2A3326` (12.7:1 on the sheet), ink soft `#475143` | ink (8.5:1 on parchment), pebble soft `#3F483B` (6.2:1) | words and captions (solid, never dimmed) |
 | `ACCENT` (+ `_HOVER`, `_PRESS`), `ON_ACCENT` | sunflower `#F2B53A` (`#E8AD37`, `#D8A133`: linear light 0.91 and 0.77 at one OKLab hue), ink words (7.2, 6.5, 5.7:1) | the same | the one primary fill per screen (Save, Done, Start play, the title's Host face), the count badge; never focus, never a selection, nowhere in play at rest |
-| `STATE` (+ steps), `ON_STATE` | ink (`INK_HOVER`, `INK_PRESS` a step deeper), sheet words | the same | on-states, checks and switches, the rail indicator, a changed value, the compass's wedge and ray (no blue state marks anywhere) |
+| `STATE` (+ steps), `ON_STATE` | ink (`INK_HOVER`, `INK_PRESS` a step deeper), sheet words | the same | on-states, checks and switches, the rail indicator, a changed value, the compass's elevation ray (no blue state marks anywhere) |
 | `SELECTED` (+ `_HOVER`), `ON_SELECTED` | ink, sheet words | the same | a pick: an ink fill with cream words among small controls (tiles, chips, segments, rail tools, tabs); an ink ring (`PICK_RING`, 3 px on the control's own edge) round a picked card or row |
 | `SELECTION` | ink tint `#D6E0C6` (ink on it 9.6:1) | the same | behind selected text in a field |
 | `FOCUS`, `FOCUS_GAP` | ink, sheet | the same | the offset double ring (`FocusRingStyle`): a 2 px cream gap then 2 px of ink, 4 px outside the control, so focus differs from an ink selection by shape; never sky, never a fill hue |
@@ -61,8 +61,8 @@ role only to draw or tint by hand, through the control being drawn:
 `ThemeColors.of(control, ThemeColors.TEXT_SOFT)`, at draw time or on
 `NOTIFICATION_THEME_CHANGED` (a control outside the tree resolves to paper). Two pieces draw by
 hand this way: the camera compass wears the glass theme and draws parchment discs (`SURFACE`,
-`SURFACE_HOVER` under the pointer) with the `EDGE` rim and a `SHADOW` contact shadow, its north
-wedge and elevation ray in `STATE` and its chevrons in `TEXT`; the title's Play together card
+`SURFACE_HOVER` under the pointer) with the `EDGE` rim and a `SHADOW` contact shadow, its
+vermilion north needle, its elevation ray in `STATE`, and its chevrons in `TEXT`; the title's Play together card
 washes its Host face in `ACCENT` (the title's one fill) and its Join face in `SURFACE_RAISED`,
 with `TEXT` words and icons and a `FOCUS` ring inside the picked face.
 

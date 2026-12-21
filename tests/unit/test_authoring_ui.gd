@@ -7,6 +7,7 @@ extends GutTest
 ## and the drawer's motion under Reduce motion.
 
 const TEMP_PATH := "user://test_authoring_ui.cfg"
+const GAME_MAP_SCENE := preload("res://scenes/states/playing/game_map.tscn")
 ## The 1280x720 window at Auto interface size: its canvas is 1371 x 771 virtual px.
 const CANVAS_720P := Vector2(1371.0, 771.0)
 ## The theme's card radius (painted_theme_kit.gd RADIUS_CARD): every corner of the rail, card and
@@ -589,6 +590,32 @@ func test_name_pebble_matches_edge_pad_ellipsize_focus_and_cursors() -> void:
 	assert_false(pebble.name_edit.visible)
 
 
+func test_name_pebble_escape_cancels_rename_and_reverts_name() -> void:
+	var panel := _panel()
+	var pebble := panel.name_pebble()
+	pebble.set_map_name("Sunlit Glade")
+	var heard: Array[String] = []
+	panel.name_changed.connect(func(n: String) -> void: heard.append(n))
+
+	pebble.begin_rename()
+	assert_true(pebble.name_edit.visible)
+	pebble.name_edit.text = "Accidental Typo"
+	pebble.name_edit.text_changed.emit("Accidental Typo")
+	assert_eq(panel.get_map_name(), "Accidental Typo")
+
+	var esc := InputEventAction.new()
+	esc.action = &"ui_cancel"
+	esc.pressed = true
+	pebble._on_name_edit_gui_input(esc)
+
+	assert_false(pebble.name_edit.visible, "Escape closes inline rename field")
+	assert_eq(pebble.name_edit.text, "Sunlit Glade", "Escape reverts field text")
+	assert_eq(panel.get_map_name(), "Sunlit Glade", "panel reads reverted name")
+	assert_true(pebble._name.visible and pebble._mode.visible, "pebble words restored")
+	assert_eq(pebble._name.text, "Sunlit Glade")
+	assert_eq(heard.back(), "Sunlit Glade", "name_changed notified to revert active_map_name")
+
+
 func test_welcome_card_uses_play_card_and_aligns_to_edge() -> void:
 	var card := AuthoringWelcome.new()
 	add_child_autofree(card)
@@ -604,8 +631,7 @@ func test_authoring_saving_errors_follow_w3() -> void:
 
 
 func test_authoring_controller_hints_drag_ruler_map_name_measure_and_settings() -> void:
-	var map_scene: PackedScene = load("res://scenes/states/playing/game_map.tscn")
-	var game_map := map_scene.instantiate() as GameMap
+	var game_map := GAME_MAP_SCENE.instantiate() as GameMap
 	var stand_in := Node.new()
 	get_tree().root.add_child(stand_in)
 	var old_scene := get_tree().current_scene
@@ -665,15 +691,114 @@ func test_authoring_controller_hints_drag_ruler_map_name_measure_and_settings() 
 	assert_eq(ctrl.panel.measure_pebble().kind, Pebble.Kind.QUIET)
 
 	# A7: Settings pebble opens SettingsMenu live without leaving Authoring
+	ctrl.panel.begin_session()
+	# Activate MeasureTool again before opening Settings and tearing down to verify teardown
+	# cleans up both an active MeasureTool and a live SettingsMenu with zero overlay leaks.
+	measure.activate()
+	assert_true(measure.is_active())
 	ctrl.panel.settings_pebble().pressed.emit()
 	assert_true(is_instance_valid(ctrl._settings_menu), "SettingsMenu opened live")
 	assert_true(ctrl._settings_menu is SettingsMenu)
 	assert_true(ctrl.is_inside_tree(), "Authoring stayed active")
 
-	# A9: teardown clears all hints (zero leaked chips) and closes Settings
+	# A9 & teardown hygiene: clears hints, deactivates MeasureTool, leaves zero open overlays
 	ctrl.teardown()
 	await wait_process_frames(2)
 	assert_eq(
 		UIManager._input_hints.shown_hints().size(), 0, "zero leaked hint chips after teardown"
 	)
 	assert_false(InputProfile.profile_changed.is_connected(ctrl._on_input_profile_changed))
+	assert_false(measure.is_active(), "teardown deactivates active MeasureTool")
+	assert_false(
+		measure.toggled.is_connected(ctrl._on_measure_toggled),
+		"teardown disconnects MeasureTool signal"
+	)
+	assert_false(UIManager.has_open_overlay(), "zero dangling overlays in UIManager after teardown")
+	assert_false(AnimatedCanvasLayerPanel.any_open(), "zero dangling modals after teardown")
+
+
+func test_modal_settings_menu_blocks_game_map_shortcuts_and_tools() -> void:
+	var game_map := GAME_MAP_SCENE.instantiate() as GameMap
+	var stand_in := Node.new()
+	get_tree().root.add_child(stand_in)
+	var old_scene := get_tree().current_scene
+	get_tree().current_scene = stand_in
+	add_child(game_map)
+	get_tree().current_scene = old_scene
+	stand_in.free()
+
+	game_map.setup_measure_tool()
+	game_map.setup_grid_overlay()
+	var brush := game_map.setup_brush_tool()
+	var measure := game_map.get_measure_tool()
+	var level := AuthoringController.new_level()
+	game_map.configure_grid(level)
+
+	# Record a gameplay undo entry to confirm ui_undo does not leak behind SettingsMenu.
+	var state := TokenState.new()
+	state.network_id = "modal_test_token"
+	state.current_health = 80
+	state.max_health = 100
+	GameState.register_token(state)
+	var history := game_map.get_action_history()
+	history.record_property_change("modal_test_token", "current_health", 100, 80)
+
+	# Test 1: With MeasureTool active and SettingsMenu open, no board/tool key leaks through.
+	measure.activate()
+	assert_true(measure.is_active())
+	var settings := UIManager.open_settings() as SettingsMenu
+	await wait_process_frames(2)
+	assert_true(AnimatedCanvasLayerPanel.any_open(), "SettingsMenu is open")
+
+	var grid_before: bool = game_map._grid_visibility._grid_explicit_toggle
+	var key_press := func(code: Key) -> InputEventKey:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.pressed = true
+		return ev
+
+	for code: Key in [KEY_ESCAPE, KEY_TAB, KEY_M, KEY_G, KEY_BRACKETLEFT, KEY_BRACKETRIGHT]:
+		game_map._input(key_press.call(code))
+	var undo_ev := InputEventAction.new()
+	undo_ev.action = &"ui_undo"
+	undo_ev.pressed = true
+	game_map._input(undo_ev)
+
+	assert_true(measure.is_active(), "Escape and M do not leak to MeasureTool behind Settings")
+	assert_eq(measure._mode, MeasureTool.Mode.LINE, "Tab does not cycle MeasureTool behind Settings")
+	assert_eq(
+		game_map._grid_visibility._grid_explicit_toggle,
+		grid_before,
+		"G does not toggle grid behind Settings"
+	)
+	assert_true(history.can_undo(), "ui_undo does not leak to GameplayActionHistory behind Settings")
+
+	# BrushTool size keys must not leak behind SettingsMenu either.
+	measure.deactivate()
+	brush.use_tool(ToolRegistry.find(SculptTool.ID))
+	brush.activate()
+	var radius_before := brush.get_radius()
+	game_map._input(key_press.call(KEY_BRACKETRIGHT))
+	game_map._input(key_press.call(KEY_BRACKETLEFT))
+	assert_almost_eq(brush.get_radius(), radius_before, 0.001, "[ ] do not resize brush behind modal")
+	brush.deactivate()
+
+	# Close SettingsMenu cleanly and verify modal stack and overlay stack are clear.
+	settings.queue_free()
+	await wait_process_frames(2)
+	assert_false(AnimatedCanvasLayerPanel.any_open())
+	assert_false(UIManager.has_open_overlay())
+
+	# Test 2: Focused LineEdit suppresses key forwarding into MeasureTool even without a modal.
+	measure.activate()
+	var field := LineEdit.new()
+	_host.add_child(field)
+	field.grab_focus()
+	game_map._input(key_press.call(KEY_TAB))
+	game_map._input(key_press.call(KEY_ESCAPE))
+	assert_true(measure.is_active(), "Escape in focused LineEdit does not cancel MeasureTool")
+	assert_eq(measure._mode, MeasureTool.Mode.LINE, "Tab in focused LineEdit does not cycle mode")
+	measure.deactivate()
+	field.free()
+	GameState.remove_token_state("modal_test_token")
+	game_map.free()

@@ -116,6 +116,7 @@ var _resetting := false
 var _reset_tween: Tween
 ## The Quality row's helper (SettingsQuality, made in _on_panel_ready).
 var _quality: SettingsQualityBase = null
+var _cleaned_up := false
 
 # Audio controls
 @onready var master_slider: HSlider = %MasterVolumeSlider
@@ -575,13 +576,28 @@ func _clear_search() -> void:
 	layout.set_filter("")
 
 
+func _exit_tree() -> void:
+	_cleanup_overlay()
+	super._exit_tree()
+
+
 ## A change still waiting (a slider's drag, a queued frame) is applied and saved as the sheet goes.
 func _on_before_animate_out() -> void:
-	session.finish()
+	_cleanup_overlay()
+
+
+func _cleanup_overlay() -> void:
+	if _cleaned_up:
+		return
+	_cleaned_up = true
+	if session != null:
+		session.finish()
 	SettingsWindMotion.revert()
 	if InputProfile.profile_changed.is_connected(_on_input_profile_changed):
 		InputProfile.profile_changed.disconnect(_on_input_profile_changed)
-	UIManager.unregister_overlay($ColorRect as Control)
+	var backdrop := get_node_or_null("ColorRect") as Control
+	if backdrop != null:
+		UIManager.unregister_overlay(backdrop)
 
 
 func _on_after_animate_out() -> void:

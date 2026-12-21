@@ -26,7 +26,16 @@ var scroll: ScrollContainer
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	var is_f1: bool = (
+		event.is_action_pressed("help_toggle")
+		or (
+			event is InputEventKey
+			and (event as InputEventKey).pressed
+			and not (event as InputEventKey).echo
+			and (event as InputEventKey).keycode == KEY_F1
+		)
+	)
+	if event.is_action_pressed("ui_cancel") or is_f1:
 		UIManager.close_help()
 		get_viewport().set_input_as_handled()
 
@@ -76,6 +85,13 @@ func _on_panel_ready() -> void:
 
 func _on_close_requested() -> void:
 	UIManager.close_help()
+
+
+func _exit_tree() -> void:
+	var backdrop := get_node_or_null("ColorRect") as Control
+	if backdrop != null:
+		UIManager.unregister_overlay(backdrop)
+	super._exit_tree()
 
 
 func _on_before_animate_out() -> void:

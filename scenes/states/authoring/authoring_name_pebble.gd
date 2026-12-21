@@ -29,6 +29,7 @@ var _row: HBoxContainer
 var _name: Label
 var _mode: Label
 var _styling := false
+var _before_rename: String = ""
 
 
 func _init() -> void:
@@ -61,7 +62,7 @@ func _init() -> void:
 	_row.add_child(_mode)
 	name_edit = LineEdit.new()
 	name_edit.name = "MapNameEdit"
-	name_edit.tooltip_text = "Map name: Enter to keep it"
+	name_edit.tooltip_text = "Map name: Enter to keep, Esc to cancel"
 	name_edit.accessibility_name = "Map name"
 	name_edit.placeholder_text = NewMap.DEFAULT_NAME
 	name_edit.mouse_default_cursor_shape = Control.CURSOR_IBEAM
@@ -75,6 +76,7 @@ func _init() -> void:
 	)
 	name_edit.text_submitted.connect(func(_text: String) -> void: end_rename())
 	name_edit.focus_exited.connect(end_rename)
+	name_edit.gui_input.connect(_on_name_edit_gui_input)
 	_row.add_child(name_edit)
 	gui_input.connect(_on_gui_input)
 	focus_entered.connect(queue_redraw)
@@ -127,6 +129,7 @@ func set_map_name(map_name: String) -> void:
 func begin_rename() -> void:
 	if name_edit.visible:
 		return
+	_before_rename = name_edit.text
 	var cap := maxf(FIELD_MIN_W, max_width - PAD * 2.0) if max_width > 0.0 else INF
 	name_edit.custom_minimum_size.x = clampf(_name.size.x + _mode.size.x, FIELD_MIN_W, cap)
 	_name.visible = false
@@ -136,7 +139,7 @@ func begin_rename() -> void:
 	name_edit.select_all()
 
 
-## Puts the words back (Enter, or a click away from the field).
+## Puts the words back (Enter, Escape, or a click away from the field).
 func end_rename() -> void:
 	if not name_edit.visible:
 		return
@@ -147,6 +150,16 @@ func end_rename() -> void:
 	_refit_name()
 	if name_edit.has_focus():
 		name_edit.release_focus()
+
+
+func _on_name_edit_gui_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_cancel"):
+		if name_edit.text != _before_rename:
+			name_edit.text = _before_rename
+			_name.text = _shown(_before_rename)
+			name_edit.text_changed.emit(_before_rename)
+		end_rename()
+		name_edit.accept_event()
 
 
 func _on_gui_input(event: InputEvent) -> void:

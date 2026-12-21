@@ -67,6 +67,26 @@ func test_a_greyed_rows_key_is_drawn_off() -> void:
 	assert_true(theme.has_stylebox("panel", "KeyChipOff"), "the off chip is a theme variation")
 
 
+func test_f1_closes_open_help_overlay() -> void:
+	UiMotion.user_reduce = true
+	var overlays_before := UIManager.get_overlay_count()
+	UIManager.open_help()
+	await wait_process_frames(2)
+	assert_true(is_instance_valid(UIManager._help_overlay), "help overlay opened")
+	assert_true(AnimatedCanvasLayerPanel.any_open(), "help overlay is on modal stack")
+	assert_eq(UIManager.get_overlay_count(), overlays_before + 1, "help registered in overlay stack")
+	var f1 := InputEventKey.new()
+	f1.keycode = KEY_F1
+	f1.pressed = true
+	UIManager._help_overlay._unhandled_input(f1)
+	assert_true(UIManager._help_closing, "F1 starts closing the open help overlay")
+	await wait_seconds(0.35)
+	assert_null(UIManager._help_overlay, "help overlay closed cleanly")
+	assert_eq(UIManager.get_overlay_count(), overlays_before, "help unregistered from overlay stack")
+	assert_false(AnimatedCanvasLayerPanel.any_open(), "help removed from modal stack")
+	UiMotion.user_reduce = false
+
+
 func _count_styled(node: Node, type: String, variation: StringName) -> int:
 	var total := 1 if _matches(node, type, variation) else 0
 	for child in node.get_children():

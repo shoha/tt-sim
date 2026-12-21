@@ -369,7 +369,7 @@ func test_game_map_input_routes_ui_undo_and_ui_redo_in_play_only() -> void:
 	get_tree().root.add_child(stand_in)
 	var old_scene := get_tree().current_scene
 	get_tree().current_scene = stand_in
-	add_child_autofree(game_map)
+	add_child(game_map)
 	get_tree().current_scene = old_scene
 	stand_in.free()
 

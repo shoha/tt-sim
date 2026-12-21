@@ -699,7 +699,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if designer != null:
 		return  # The designer has its own undo and no tool shortcuts.
-	if not AnimatedCanvasLayerPanel._trap_stack.is_empty():
+	if AnimatedCanvasLayerPanel.any_open():
 		return  # A full-screen modal sheet (Settings, Help, confirm) owns keyboard input.
 	if event.is_action_pressed("ui_undo"):
 		undo()
@@ -1192,6 +1192,12 @@ func teardown() -> void:
 	if brush:
 		brush.deactivate()
 		brush.editor = null
+	var measure_tool := _game_map.get_measure_tool() if is_instance_valid(_game_map) else null
+	if measure_tool != null:
+		if measure_tool.is_active():
+			measure_tool.deactivate()
+		if measure_tool.toggled.is_connected(_on_measure_toggled):
+			measure_tool.toggled.disconnect(_on_measure_toggled)
 	if editor:
 		editor.terra.release_water()
 		editor.rock_keeper.release()
@@ -1203,6 +1209,8 @@ func teardown() -> void:
 		panel.end_session()
 	if welcome:
 		welcome.visible = false  # Leaving is not putting it away: the next map shows it again.
+	if is_instance_valid(_settings_menu) and _settings_menu.has_method(&"_cleanup_overlay"):
+		_settings_menu.call(&"_cleanup_overlay")
 	for prompt in [_leave_prompt, _recovery_prompt, _settings_menu]:
 		if is_instance_valid(prompt) and prompt.is_inside_tree():
 			prompt.queue_free()
