@@ -214,12 +214,134 @@ static func water_tile_colors(palette_name: String) -> Array[Color]:
 	return ends
 
 
-## A `size` x `size` tile of a palette image (a biome thumbnail, or a ground surface's
-## albedo for "bare ground" and the Paint swatches), `relative_path` being relative to the
-## palette root, center-cropped square and scaled down once. A library surface's map is its
-## decoded file (SurfaceStore.picture_image), never a bake: a swatch neither waits for nor
-## queues the 200 ms compression a cold albedo costs. A missing image paints the
-## neutral gray.
+## A `size` x `size` painted procedural swatch for palette surface `surface_name` under `root`,
+## driven by `surface.json`'s `paint` / `albedo_mean_linear`, `role`, and `kind` (zero `.webp`
+## texture decode). Cached per (root, surface_name, size).
+static func surface_swatch(
+	surface_name: String, size: int, root: String = PaletteLibrary.DEFAULT_ROOT
+) -> ImageTexture:
+	var key := "surface:%s:%s:%d" % [root, surface_name, size]
+	if _cache.has(key):
+		return _cache[key]
+	var surface: Dictionary = PaletteLibrary.surfaces(root).get(surface_name, {})
+	var texture := ImageTexture.create_from_image(
+		_paint_surface_swatch(surface_name, surface, size)
+	)
+	_cache[key] = texture
+	return texture
+
+
+## The representative sRGB color of a palette surface entry (`paint.tones` average when stated,
+## else `albedo_mean_linear` converted linear->sRGB, else `FALLBACK`). Pure.
+static func surface_color(surface: Dictionary, fallback: Color = FALLBACK) -> Color:
+	var paint: Variant = surface.get("paint")
+	if paint is Dictionary:
+		var tones: Variant = (paint as Dictionary).get("tones")
+		if tones is Array and not (tones as Array).is_empty():
+			var sum := Vector3.ZERO
+			var n := 0
+			for tone: Variant in tones as Array:
+				if tone is Array and (tone as Array).size() == 3:
+					sum += Vector3(float(tone[0]), float(tone[1]), float(tone[2]))
+					n += 1
+			if n > 0:
+				var avg := sum / float(n)
+				return Color(avg.x, avg.y, avg.z).linear_to_srgb()
+	var mean: Variant = surface.get("albedo_mean_linear")
+	if mean is Array and (mean as Array).size() == 3:
+		return Color(float(mean[0]), float(mean[1]), float(mean[2])).linear_to_srgb()
+	return fallback
+
+
+## Paints a `size` x `size` procedural painterly swatch for `surface_name` from its surface.json
+## metadata (`paint`, `albedo_mean_linear`, `role`, `kind`). Pure.
+static func _paint_surface_swatch(surface_name: String, surface: Dictionary, size: int) -> Image:
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var base := surface_color(surface, FALLBACK)
+	if surface.is_empty():
+		image.fill(base)
+		return image
+	var paint: Dictionary = surface.get("paint", {}) if surface.get("paint") is Dictionary else {}
+	var paint_kind := String(paint.get("kind", ""))
+	var tones: Array = paint.get("tones", []) if paint.get("tones") is Array else []
+	var role := String(surface.get("role", "ground"))
+	var seed_v := float(absi(hash(surface_name)) % 997) * 0.13
+	var inv := 1.0 / float(maxi(size, 1))
+	if paint_kind == "chequer" and tones.size() >= 2:
+		var t0: Array = tones[0]
+		var t1: Array = tones[1]
+		var c0 := Color(float(t0[0]), float(t0[1]), float(t0[2])).linear_to_srgb()
+		var c1 := Color(float(t1[0]), float(t1[1]), float(t1[2])).linear_to_srgb()
+		for y in size:
+			for x in size:
+				var cell := (int(floorf((x + 0.5) * inv * 4.0)) + int(floorf((y + 0.5) * inv * 4.0)))
+				image.set_pixel(x, y, c0 if (cell & 1) == 0 else c1)
+		return image
+	var style := _swatch_pattern(surface_name, role, paint_kind)
+	var shade := base.darkened(0.24)
+	var lit := base.lightened(0.14)
+	for y in size:
+		var v := (float(y) + 0.5) * inv
+		for x in size:
+			var u := (float(x) + 0.5) * inv
+			var c := _swatch_pixel(u, v, base, lit, shade, style, seed_v)
+			c.a = 1.0
+			image.set_pixel(x, y, c)
+	return image
+
+
+static func _swatch_pattern(surface_name: String, role: String, paint_kind: String) -> StringName:
+	if paint_kind == "boards" or "plank" in surface_name or "board" in surface_name:
+		return &"boards"
+	if (
+		paint_kind in ["ashlar", "slab", "flagstone", "cobble"]
+		or "flagstone" in surface_name
+		or "cobble" in surface_name
+		or "tile" in surface_name
+		or "slab" in surface_name
+		or "paving" in surface_name
+		or "ashlar" in surface_name
+	):
+		return &"masonry"
+	if role == "cliff" or "gravel" in surface_name:
+		return &"rock"
+	return &"ground"
+
+
+static func _swatch_pixel(
+	u: float, v: float, base: Color, lit: Color, shade: Color, style: StringName, seed_v: float
+) -> Color:
+	var wave := (
+		0.5
+		+ 0.3 * sin(u * 13.0 + v * 7.0 + seed_v) * cos(v * 11.0 - u * 5.0 + seed_v * 0.7)
+		+ 0.2 * sin(u * 23.0 - v * 19.0 + seed_v * 1.3)
+	)
+	match style:
+		&"boards":
+			var row := v * 5.0
+			var seam := minf(fposmod(row, 1.0), 1.0 - fposmod(row, 1.0))
+			var grain := 0.5 + 0.5 * sin(u * 18.0 + floorf(row) * 2.3 + seed_v)
+			var c := base.lerp(lit, grain * 0.35).lerp(shade, (1.0 - grain) * 0.2)
+			return c.lerp(shade.darkened(0.3), clampf((0.09 - seam) / 0.09, 0.0, 1.0))
+		&"masonry":
+			var gy := v * 3.5
+			var row_i := floorf(gy)
+			var gx := u * 3.0 + fposmod(row_i * 0.45, 1.0)
+			var sy := minf(fposmod(gy, 1.0), 1.0 - fposmod(gy, 1.0))
+			var sx := minf(fposmod(gx, 1.0), 1.0 - fposmod(gx, 1.0))
+			var tile_v := 0.5 + 0.5 * sin(floorf(gx) * 3.7 + row_i * 5.1 + seed_v)
+			var c := base.lerp(lit, tile_v * 0.38).lerp(shade, (1.0 - tile_v) * 0.22)
+			var mortar := clampf((0.08 - minf(sx, sy)) / 0.08, 0.0, 1.0)
+			return c.lerp(shade.darkened(0.25), mortar)
+		&"rock":
+			var facet := clampf((wave - 0.3) * 1.6, 0.0, 1.0)
+			return shade.lerp(lit, facet)
+	return shade.lerp(base, clampf(wave * 1.15, 0.0, 1.0)).lerp(lit, maxf(wave - 0.55, 0.0) * 0.9)
+
+
+## A `size` x `size` tile of a palette thumbnail image (such as a biome studio render),
+## `relative_path` being relative to the palette root, center-cropped square and scaled down once.
+## A missing image paints the neutral gray.
 static func palette_thumbnail(
 	relative_path: String, size: int, root: String = PaletteLibrary.DEFAULT_ROOT
 ) -> Texture2D:
@@ -228,7 +350,11 @@ static func palette_thumbnail(
 		return _cache[key]
 	var image: Image = null
 	if relative_path != "":
-		image = SurfaceStore.picture_image(root, relative_path)
+		var source := SurfaceStore.texture(root, relative_path)
+		if source != null:
+			image = source.get_image()
+			if image != null and image.is_compressed():
+				image.decompress()
 	var texture := ImageTexture.create_from_image(square_tile(image, size))
 	_cache[key] = texture
 	return texture
@@ -252,100 +378,21 @@ static func square_tile(image: Image, size: int) -> Image:
 	return tile
 
 
-## The albedos (palette-relative) of the surfaces of `groups` (each {role}, as
-## AuthoringPanel.PAINT_GROUPS) under `root`, in group then palette order: the Paint swatches.
-static func paint_albedos(groups: Array, root: String) -> PackedStringArray:
-	var surfaces := PaletteLibrary.surfaces(root)
-	var albedos := PackedStringArray()
+## The surface names of `groups` (each {role}, as AuthoringPanel.PAINT_GROUPS) under `root`, in
+## group then palette order: the Paint swatches.
+static func paint_surfaces(groups: Array, root: String) -> PackedStringArray:
+	var names := PackedStringArray()
 	for group: Dictionary in groups:
 		for surface in PaletteLibrary.surfaces_with_role(String(group["role"]), root):
-			albedos.append(String(surfaces.get(surface, {}).get("albedo", "")))
-	return albedos
+			names.append(surface)
+	return names
 
 
-## palette_thumbnail() of each of `albedos` at `size` under `root` (cached for the process):
-## warm_start() then warm_finish_async(). Stops early when `is_superseded` (func() -> bool) says so.
-static func warm_async(
-	albedos: PackedStringArray,
-	size: int,
-	root: String,
-	tree: SceneTree,
-	is_superseded: Callable
-) -> void:
-	await warm_finish_async(warm_start(albedos, size, root), tree, is_superseded)
-
-
-## Starts warming the swatches of `albedos` at `size` under `root`: the library maps' files are
-## decoded and scaled down on worker threads, all at once (about 10 ms a swatch),
-## so an open starts them as it begins and only collects them later. Returns the job for
-## warm_finish_async(). Main thread.
-static func warm_start(albedos: PackedStringArray, size: int, root: String) -> Dictionary:
-	var sources: Array[Dictionary] = []
-	var keys: Array[String] = []
-	var others := PackedStringArray()
-	for albedo in albedos:
-		var key := _palette_key(albedo, size, root)
-		if albedo == "" or _cache.has(key) or keys.has(key):
-			continue
-		var source := SurfaceStore.picture_source(root, albedo)
-		if source.is_empty():
-			others.append(albedo)
-			continue
-		sources.append(source)
-		keys.append(key)
-	var tiles: Array = []
-	tiles.resize(sources.size())
-	var lock := Mutex.new()
-	var task := -1
-	if not sources.is_empty():
-		task = WorkerThreadPool.add_group_task(
-			func(i: int) -> void:
-				var source: Dictionary = sources[i]
-				var tile := square_tile(
-					SurfaceStore.decode_picture(String(source["file"]), String(source["kind"])), size
-				)
-				lock.lock()
-				tiles[i] = tile
-				lock.unlock(),
-			sources.size(),
-			-1,
-			false,
-			"Paint swatches"
-		)
-	return {
-		"task": task, "keys": keys, "tiles": tiles, "others": others, "size": size, "root": root
-	}
-
-
-## Waits out the workers of a warm-up `job` (warm_start's, or {}) that will not be finished, so a
-## new one can start. Blocks the calling thread for at most the job's last swatches.
-static func drop(job: Dictionary) -> void:
-	if int(job.get("task", -1)) >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(int(job["task"]))
-
-
-## Ends the warm-up `job` (warm_start's): the swatches that are not library maps are made a few a
-## frame within the load's frame budget, the workers' are waited for a frame at a time (the main
-## thread never blocks on pool work) and cached. When `is_superseded` (func() -> bool) says so
-## the workers' results are dropped.
-static func warm_finish_async(job: Dictionary, tree: SceneTree, is_superseded: Callable) -> void:
-	var started := Time.get_ticks_usec()
-	for albedo: String in job["others"]:
-		if Time.get_ticks_usec() - started >= MapSourceLoader.frame_budget_usec():
-			await tree.process_frame
-			started = Time.get_ticks_usec()
-		palette_thumbnail(albedo, int(job["size"]), String(job["root"]))
-	var task := int(job["task"])
-	if task >= 0:
-		while not WorkerThreadPool.is_group_task_completed(task):
-			await tree.process_frame
-		WorkerThreadPool.wait_for_group_task_completion(task)
-	if is_superseded.call():
-		return
-	var keys: Array[String] = job["keys"]
-	for i in keys.size():
-		if not _cache.has(keys[i]):
-			_cache[keys[i]] = ImageTexture.create_from_image(job["tiles"][i])
+## Pre-populates surface_swatch() for `surface_names` at `size` under `root`. Procedural swatches
+## paint in microseconds with no file I/O, so no worker pool task is needed.
+static func warm_surfaces(surface_names: PackedStringArray, size: int, root: String) -> void:
+	for surface_name in surface_names:
+		surface_swatch(surface_name, size, root)
 
 
 static func _sky_texture(

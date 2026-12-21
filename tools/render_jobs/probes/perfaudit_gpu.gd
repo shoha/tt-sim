@@ -42,7 +42,6 @@ const GROUP := "perfaudit_gpu_rig"
 const HIDE_LAYER := 1 << 19
 const DEFAULT_DIR := "user://render_jobs/perfaudit_gpu"
 const Util := preload("res://tools/render_jobs/probes/perfaudit_gpu_util.gd")
-const Knobs := preload("res://tools/render_jobs/probes/perfaudit_gpu_knobs.gd")
 
 
 static func blocker(base: Node, step: Dictionary) -> String:
@@ -247,8 +246,11 @@ class Rig:
 			"stretch": gm.viewport_container.stretch,
 			"vp_size": vp.size,
 			"q": 4,
-			"atlas": int(
-				ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096)
+			"atlas":
+			int(
+				ProjectSettings.get_setting(
+					"rendering/lights_and_shadows/directional_shadow/size", 4096
+				)
 			),
 		}
 		if env != null:
@@ -305,9 +307,7 @@ class Rig:
 			env.ssao_enabled = bool(cfg.get("ssao", _orig.ssao))
 			env.glow_enabled = bool(cfg.get("glow", _orig.glow))
 			env.fog_enabled = bool(cfg.get("fog", _orig.fog))
-		gm.viewport_container.material = (
-			_orig.lofi_mat if bool(cfg.get("lofi", true)) else null
-		)
+		gm.viewport_container.material = (_orig.lofi_mat if bool(cfg.get("lofi", true)) else null)
 		vp.scaling_3d_scale = float(cfg.get("scale", _orig.scale))
 		var modes := {
 			"bilinear": Viewport.SCALING_3D_MODE_BILINEAR,
@@ -345,10 +345,6 @@ class Rig:
 		_set_ground_flat(flat if flat is String else ("all" if bool(flat) else ""))
 		_set_ground_shader(String(cfg.get("gshader", "")))
 		_set_ground_priority(int(cfg.get("gprio", 0)))
-		if _knobs == null:
-			_knobs = Knobs.new()
-			_knobs.rig = self
-		_knobs.apply(gm, cfg)
 
 	## Every ground material's (chunks and skirt) render_priority, or back to what it was. The
 	## opaque passes sort by priority before shader and material, so it decides whether the ground
@@ -446,18 +442,7 @@ class Rig:
 
 	func _set_foliage_shader(kind: String) -> void:
 		var target: Shader = null
-		match kind:
-			"trivial":
-				target = WindFoliage.get_shader_debug_trivial()
-			"unshaded":
-				target = WindFoliage.get_shader_debug_unshaded()
-			"cheap":
-				target = WindFoliage.get_shader_debug_cheap_lighting()
-		var only_no_aa := false
 		if kind.contains("#"):
-			# "res://x.gdshaderinc#A,B": the no-AA foliage materials only, on that include with
-			# the defines under the no-AA variant's render mode.
-			only_no_aa = true
 			target = Util.define_shader(kind, Util.FOLIAGE_NO_AA_MODE, _built_shaders)
 		if target == null:
 			for m: ShaderMaterial in _foliage_shaders:
@@ -465,10 +450,6 @@ class Rig:
 			_foliage_shaders.clear()
 			return
 		for m in WindFoliage.collect_foliage_shader_materials(gm.map_container):
-			var orig: Shader = _foliage_shaders.get(m, m.shader)
-			var file := orig.resource_path.get_file() if orig != null else ""
-			if only_no_aa and file != "wind_foliage_no_aa.gdshader":
-				continue
 			if not _foliage_shaders.has(m):
 				_foliage_shaders[m] = m.shader
 			m.shader = target
@@ -511,7 +492,8 @@ class Rig:
 					RenderingServer.get_video_adapter_api_version(),
 					RenderingServer.get_current_rendering_method(),
 					RenderingServer.get_current_rendering_driver_name(),
-					str(DisplayServer.window_get_size()), str(vp.size)
+					str(DisplayServer.window_get_size()),
+					str(vp.size)
 				]
 			)
 		)
@@ -541,8 +523,13 @@ class Rig:
 			(
 				"viewport: msaa %d fxaa %d taa %s scale %.2f mode %d aniso %d debanding %s lod %.1f"
 				% [
-					vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.scaling_3d_scale,
-					vp.scaling_3d_mode, vp.anisotropic_filtering_level, vp.use_debanding,
+					vp.msaa_3d,
+					vp.screen_space_aa,
+					vp.use_taa,
+					vp.scaling_3d_scale,
+					vp.scaling_3d_mode,
+					vp.anisotropic_filtering_level,
+					vp.use_debanding,
 					vp.mesh_lod_threshold
 				]
 			)
@@ -556,10 +543,20 @@ class Rig:
 						+ " sdfgi %s glow %s (blend %d) fog %s vol_fog %s adjust %s"
 					)
 					% [
-						env.background_mode, env.sky != null, env.tonemap_mode, env.ssao_enabled,
-						env.ssao_radius, env.ssao_intensity, env.ssil_enabled, env.ssr_enabled,
-						env.sdfgi_enabled, env.glow_enabled, env.glow_blend_mode, env.fog_enabled,
-						env.volumetric_fog_enabled, env.adjustment_enabled
+						env.background_mode,
+						env.sky != null,
+						env.tonemap_mode,
+						env.ssao_enabled,
+						env.ssao_radius,
+						env.ssao_intensity,
+						env.ssil_enabled,
+						env.ssr_enabled,
+						env.sdfgi_enabled,
+						env.glow_enabled,
+						env.glow_blend_mode,
+						env.fog_enabled,
+						env.volumetric_fog_enabled,
+						env.adjustment_enabled
 					]
 				)
 			)
@@ -568,10 +565,15 @@ class Rig:
 				(
 					"sun %s: shadow %s mode %d splits %.2f %.2f %.2f maxd %.1f blur %.2f bias %.3f"
 					% [
-						s.name, s.shadow_enabled, s.directional_shadow_mode,
-						s.directional_shadow_split_1, s.directional_shadow_split_2,
-						s.directional_shadow_split_3, s.directional_shadow_max_distance,
-						s.shadow_blur, s.shadow_bias
+						s.name,
+						s.shadow_enabled,
+						s.directional_shadow_mode,
+						s.directional_shadow_split_1,
+						s.directional_shadow_split_2,
+						s.directional_shadow_split_3,
+						s.directional_shadow_max_distance,
+						s.shadow_blur,
+						s.shadow_bias
 					]
 				)
 			)
@@ -581,12 +583,24 @@ class Rig:
 			(
 				"vram MB: textures %.1f buffers %.1f video %.1f"
 				% [
-					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
-					/ 1048576.0,
-					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)
-					/ 1048576.0,
-					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)
-					/ 1048576.0
+					(
+						RenderingServer.get_rendering_info(
+							RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED
+						)
+						/ 1048576.0
+					),
+					(
+						RenderingServer.get_rendering_info(
+							RenderingServer.RENDERING_INFO_BUFFER_MEM_USED
+						)
+						/ 1048576.0
+					),
+					(
+						RenderingServer.get_rendering_info(
+							RenderingServer.RENDERING_INFO_VIDEO_MEM_USED
+						)
+						/ 1048576.0
+					)
 				]
 			)
 		)
@@ -615,16 +629,24 @@ class Rig:
 				var mm := (gi as MultiMeshInstance3D).multimesh
 				if mm != null:
 					mesh = mm.mesh
-					inst = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+					inst = (
+						mm.visible_instance_count
+						if mm.visible_instance_count >= 0
+						else mm.instance_count
+					)
 			elif gi is MeshInstance3D:
 				mesh = (gi as MeshInstance3D).mesh
 			var tris := triangles(mesh) if mesh != null else 0
 			c.inst += inst
 			c.tris += tris * inst
 			if gi is MultiMeshInstance3D and mesh != null:
-				var sp := mesh.resource_name if not mesh.resource_name.is_empty() else String(gi.name)
+				var sp := (
+					mesh.resource_name if not mesh.resource_name.is_empty() else String(gi.name)
+				)
 				if not species.has(sp):
-					species[sp] = {"nodes": 0, "inst": 0, "tris": 0, "mesh_tris": tris, "class": key}
+					species[sp] = {
+						"nodes": 0, "inst": 0, "tris": 0, "mesh_tris": tris, "class": key
+					}
 				species[sp].nodes += 1
 				species[sp].inst += inst
 				species[sp].tris += tris * inst
@@ -664,13 +686,22 @@ class Rig:
 				(
 					"  %7.2f MB %5dx%-5d x%-3d mips %-5s fmt %-3d %-24s %s (%s)"
 					% [
-						t.bytes / 1048576.0, t.w, t.h, t.layers, t.mips, t.fmt, t.param, t.path,
+						t.bytes / 1048576.0,
+						t.w,
+						t.h,
+						t.layers,
+						t.mips,
+						t.fmt,
+						t.param,
+						t.path,
 						t.class
 					]
 				)
 			)
 
-	func _collect_textures(gi: GeometryInstance3D, mesh: Mesh, key: String, out: Dictionary) -> void:
+	func _collect_textures(
+		gi: GeometryInstance3D, mesh: Mesh, key: String, out: Dictionary
+	) -> void:
 		var mats: Array[Material] = []
 		if gi.material_override != null:
 			mats.append(gi.material_override)
@@ -683,7 +714,9 @@ class Rig:
 			var params: Array = []
 			if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
 				for u in (m as ShaderMaterial).shader.get_shader_uniform_list():
-					params.append([String(u.name), (m as ShaderMaterial).get_shader_parameter(u.name)])
+					params.append(
+						[String(u.name), (m as ShaderMaterial).get_shader_parameter(u.name)]
+					)
 			elif m is BaseMaterial3D:
 				for p in ["albedo_texture", "normal_texture", "orm_texture", "roughness_texture"]:
 					params.append([p, m.get(p)])
@@ -697,8 +730,15 @@ class Rig:
 
 	func _texture_info(tex: Texture, param: String, key: String) -> Dictionary:
 		var info := {
-			"w": 0, "h": 0, "layers": 1, "mips": false, "fmt": -1, "bytes": 0, "param": param,
-			"path": tex.resource_path.get_file(), "class": key
+			"w": 0,
+			"h": 0,
+			"layers": 1,
+			"mips": false,
+			"fmt": -1,
+			"bytes": 0,
+			"param": param,
+			"path": tex.resource_path.get_file(),
+			"class": key
 		}
 		var img: Image = null
 		if tex is TextureLayered:
@@ -737,9 +777,13 @@ class Rig:
 			(
 				"perf %s: world viewport %s, window %s, view %s zoom %.2f, base %s, %d variants"
 				% [
-					step.get("name", ""), str(vp.size), str(DisplayServer.window_get_size()),
+					step.get("name", ""),
+					str(vp.size),
+					str(DisplayServer.window_get_size()),
 					String(gm.get_camera_controller().view_mode().mode_name()),
-					gm.camera_node.size, JSON.stringify(base), variants.size()
+					gm.camera_node.size,
+					JSON.stringify(base),
+					variants.size()
 				]
 			)
 		)
@@ -767,7 +811,9 @@ class Rig:
 				await _measure(cfg, String(v.name), r >= warm, data, scale_samples)
 			await _measure(base, "base_end", r >= warm, data, scale_samples)
 			if r >= warm:
-				drift.append("%.3f" % (data.base_end.gpu[-1] / maxf(data.base_start.gpu[-1], 0.001)))
+				drift.append(
+					"%.3f" % (data.base_end.gpu[-1] / maxf(data.base_start.gpu[-1], 0.001))
+				)
 		_apply({})
 		Engine.max_fps = max_fps
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
@@ -788,8 +834,16 @@ class Rig:
 				(
 					"%-16s gpu %6.3f [%.3f-%.3f] %+7.3f | root %.3f cpu %.3f wall %.3f (%d) | %s"
 					% [
-						key, g, _min(d.gpu), _max(d.gpu), g - base_gpu, _median(d.root),
-						_median(d.cpu), _median(d.wall), d.gpu.size(), d.info
+						key,
+						g,
+						_min(d.gpu),
+						_max(d.gpu),
+						g - base_gpu,
+						_median(d.root),
+						_median(d.cpu),
+						_median(d.wall),
+						d.gpu.size(),
+						d.info
 					]
 				)
 			)
@@ -818,11 +872,14 @@ class Rig:
 				f.store_line(l)
 
 	func _gpu_state() -> String:
-		return "%s, %s, world %s" % [
-			RenderingServer.get_video_adapter_name(),
-			RenderingServer.get_current_rendering_method(),
-			str(gm.world_viewport.size)
-		]
+		return (
+			"%s, %s, world %s"
+			% [
+				RenderingServer.get_video_adapter_name(),
+				RenderingServer.get_current_rendering_method(),
+				str(gm.world_viewport.size)
+			]
+		)
 
 	## Settle, then `frames` frames: the world and root viewports' GPU time, the world's CPU render
 	## time, wall time, and the engine pass timestamps between the world viewport's begin and end.
@@ -944,7 +1001,9 @@ class Rig:
 			taken[String(s.name)] = img
 			_log("shot %s: %s %s" % [s.name, str(img.get_size()), path])
 			if s.has("diff") and taken.has(String(s.diff)):
-				var diff_path := _dir.path_join("%s_%s_diff.png" % [step.get("name", "shot"), s.name])
+				var diff_path := _dir.path_join(
+					"%s_%s_diff.png" % [step.get("name", "shot"), s.name]
+				)
 				var label := "%s vs %s" % [s.name, s.diff]
 				_log(Util.diff_line(label, taken[String(s.diff)], img, diff_path))
 
@@ -962,7 +1021,9 @@ class Rig:
 			env.adjustment_enabled = false
 		var unit := 0.0
 		for s: Dictionary in step.get("sets", []):
-			_apply({"debug": Viewport.DEBUG_DRAW_OVERDRAW, "glow": false, "hide": s.get("hide", [])})
+			_apply(
+				{"debug": Viewport.DEBUG_DRAW_OVERDRAW, "glow": false, "hide": s.get("hide", [])}
+			)
 			await _frames(12)
 			await RenderingServer.frame_post_draw
 			var img := gm.world_viewport.get_texture().get_image()
@@ -972,7 +1033,12 @@ class Rig:
 			if bool(s.get("calib", false)):
 				var lit := vals.filter(func(x): return x > 0.002)
 				unit = _median(lit)
-				_log("overdraw %s: one layer = linear red %.4f (%d samples)" % [s.name, unit, lit.size()])
+				_log(
+					(
+						"overdraw %s: one layer = linear red %.4f (%d samples)"
+						% [s.name, unit, lit.size()]
+					)
+				)
 			if unit <= 0.0:
 				continue
 			_log(_overdraw_line(String(s.name), vals, unit))
@@ -1009,8 +1075,14 @@ class Rig:
 				+ " over 4 %.1f %%, 8 %.1f %%, 16 %.1f %%; saturated %.1f %%"
 			)
 			% [
-				set_name, total / maxf(n, 1), layers[n / 2], layers[int(n * 0.9)],
-				layers[int(n * 0.99)], 100.0 * over[0] / n, 100.0 * over[1] / n,
-				100.0 * over[2] / n, 100.0 * sat / n
+				set_name,
+				total / maxf(n, 1),
+				layers[n / 2],
+				layers[int(n * 0.9)],
+				layers[int(n * 0.99)],
+				100.0 * over[0] / n,
+				100.0 * over[1] / n,
+				100.0 * over[2] / n,
+				100.0 * sat / n
 			]
 		)

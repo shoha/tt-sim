@@ -154,11 +154,10 @@ func test_the_stroke_and_blockin_shaders_carry_no_token_thinning() -> void:
 		assert_false(code.contains("enable_occlusion"), "no token binding switch")
 
 
-func test_painted_rows_become_cells_and_hide_the_glb_trees() -> void:
+func test_painted_rows_become_cells_without_building_glb_oak_chunks() -> void:
 	var scatter := _scatter()
 	scatter.set_cells({Vector2i(0, 0): {OAK: _rows([Vector2(1, 1), Vector2(2, 1)])}})
-	var glb := _glb_trees(scatter)
-	assert_gt(glb.size(), 0, "the oak has GLB chunk nodes")
+	assert_eq(_glb_trees(scatter).size(), 0, "mapped oak skips Classic GLB chunk nodes")
 	var surfaces := PainterSurfaces.new()
 	assert_true(surfaces.paint(_map, STATE))
 	var trees := _painted(surfaces)
@@ -167,8 +166,6 @@ func test_painted_rows_become_cells_and_hide_the_glb_trees() -> void:
 	assert_eq(trees.cells.size(), 1, "both in one 10 m cell")
 	assert_eq((trees.cells.values()[0]["nodes"] as Array).size(), 6, "five nodes and a shadow twin")
 	assert_eq(_node_count(), 6)
-	for node in glb:
-		assert_false(node.visible, "GLB oak hidden")
 	var nodes: Array = trees.cells.values()[0]["nodes"]
 	assert_eq(
 		(nodes[1] as GeometryInstance3D).cast_shadow,
@@ -189,16 +186,16 @@ func test_painted_rows_become_cells_and_hide_the_glb_trees() -> void:
 
 
 ## A card-built bush's row is drawn as a crown-only tree in a bush cell (smaller
-## blocks, no limb ribbon), its GLB chunk hides, and its tree-table row marks it a bush (texel 3 w
-## 2); the texel stays (a bush is flagged by it).
-func test_a_bush_row_is_drawn_as_a_crown_and_hides_its_glb() -> void:
+## blocks, no limb ribbon), AuthoredScatter skips its Classic GLB chunk while keeping its mesh
+## AABB, and its tree-table row marks it a bush (texel 3 w 2); the texel stays.
+func test_a_bush_row_is_drawn_as_a_crown_without_glb_chunk() -> void:
 	var scatter := _scatter()
 	scatter.set_cells({Vector2i(0, 0): {BUSH: _rows([Vector2(1, 1)]), OAK: _rows([Vector2(3, 1)])}})
 	var glb: Array[MultiMeshInstance3D] = []
 	for child in scatter.get_children():
 		if child is MultiMeshInstance3D and str(child.name).contains("Bush_Bush"):
 			glb.append(child)
-	assert_gt(glb.size(), 0, "the bush has GLB chunk nodes")
+	assert_eq(glb.size(), 0, "mapped bush skips Classic GLB chunk nodes")
 	var surfaces := PainterSurfaces.new()
 	surfaces.paint(_map, STATE)
 	var trees := _painted(surfaces)
@@ -211,16 +208,12 @@ func test_a_bush_row_is_drawn_as_a_crown_and_hides_its_glb() -> void:
 	var block := (nodes[0] as MultiMeshInstance3D).multimesh
 	assert_eq(block.mesh, PainterTreeMeshes.block(PainterTrees.BUSH_ELL_PER_INST, true))
 	assert_eq(_node_count(), 11, "six tree nodes and five bush nodes")
-	for node in glb:
-		assert_false(node.visible, "GLB bush hidden")
 	for key: Vector3i in trees.trees:
 		var t: Dictionary = trees.trees[key]
 		if t["bush"]:
 			var row := PainterTreePack.tree_row(t["d"], 0, 0, 0, 0.0, 0.0, 0.0, 0.0)
 			assert_eq(row[15], 2.0, "the bush's crown flag")
 	surfaces.release()
-	for node in glb:
-		assert_true(node.visible, "GLB bush shown again")
 
 
 func test_a_paint_and_an_erase_change_exactly_those_trees() -> void:
@@ -246,10 +239,9 @@ func test_a_paint_and_an_erase_change_exactly_those_trees() -> void:
 	surfaces.release()
 
 
-func test_leaving_painted_restores_the_glb_trees_and_coming_back_draws_again() -> void:
+func test_releasing_frees_painted_trees_and_repainting_draws_again() -> void:
 	var scatter := _scatter()
 	scatter.set_cells({Vector2i(0, 0): {OAK: _rows([Vector2(1, 1)])}})
-	var glb := _glb_trees(scatter)
 	var surfaces := PainterSurfaces.new()
 	surfaces.paint(_map, STATE)
 	var trees := _painted(surfaces)
@@ -260,14 +252,10 @@ func test_leaving_painted_restores_the_glb_trees_and_coming_back_draws_again() -
 	assert_false(trees.is_active())
 	assert_eq(trees.trees.size(), 0)
 	assert_eq(_node_count(), 0, "every painted node freed")
-	for node in glb:
-		assert_true(node.visible, "GLB oak shown again")
 
 	surfaces.paint(_map, STATE)
 	trees.complete()
 	assert_eq(trees.trees.size(), 1, "drawn again")
-	for node in glb:
-		assert_false(node.visible, "hidden again")
 	surfaces.release()
 
 
@@ -312,19 +300,16 @@ func _table() -> Dictionary:
 ## map is never painted. Both ways a second level comes: a new table (title, then play) and the
 ## same table with a new LevelMap (a level loaded in play).
 func test_a_second_level_in_one_process_gets_its_painted_trees() -> void:
-	var choice := RenderStyle.choice
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 	for same_table: bool in [false, true]:
 		var manager := LevelEnvironmentManager.new()
 		var first := _table()
 		manager.setup(first["table"])
-		manager.set_look({"style": RenderStyle.PAINTED, "mood": "summer"})
+		manager.set_look({"sheet": "", "mood": "summer"})
 		var surfaces := (manager.get_painter() as PaintedLook).surfaces
 		var trees := _painted(surfaces)
 		assert_eq(trees.trees.size(), 2, "the first level painted (same table %s)" % same_table)
 		manager.clear()
-		for node: Node3D in first["glb"]:
-			assert_true(node.visible, "the first level's GLB oaks shown again on unload")
+		assert_eq(trees.trees.size(), 0, "clear frees the first level's painted trees")
 		var second := first
 		if same_table:
 			(first["map"] as Node).queue_free()
@@ -337,13 +322,13 @@ func test_a_second_level_in_one_process_gets_its_painted_trees() -> void:
 			scatter.grow_seconds = 0.0
 			map.add_child(scatter)
 			scatter.set_cells({Vector2i(0, 0): {OAK: _rows([Vector2(4, 4), Vector2(6, 2)])}})
-			second = {"map": map, "glb": _glb_trees(scatter)}
+			second = {"map": map}
 		else:
 			(first["container"] as Node).free()
 			(first["table"] as Node).free()
 			second = _table()
 			manager.setup(second["table"])
-		manager.set_look({"style": RenderStyle.PAINTED, "mood": "summer"})
+		manager.set_look({"sheet": "", "mood": "summer"})
 		trees = _painted(surfaces)
 		assert_eq(
 			(manager.get_painter() as PaintedLook).surfaces,
@@ -352,22 +337,14 @@ func test_a_second_level_in_one_process_gets_its_painted_trees() -> void:
 		)
 		assert_eq(trees.trees.size(), 2, "the second level painted (same table %s)" % same_table)
 		assert_true(surfaces.is_active(), "the second level's ground and scatter painted")
-		for node: Node3D in second["glb"]:
-			assert_false(node.visible, "the second level's GLB oaks hidden")
-		RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-		manager.apply_render_style()
-		assert_eq(trees.trees.size(), 0, "leaving Painted frees the second level's trees")
-		for node: Node3D in second["glb"]:
-			assert_true(node.visible, "the second level's GLB oaks shown again")
-		RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 		manager.clear()
+		assert_eq(trees.trees.size(), 0, "clear frees the second level's trees")
 		var container: Node = second["container"] if second.has("container") else first["container"]
 		container.free()
 		if second.has("table"):
 			(second["table"] as Node).free()
 		elif is_instance_valid(first["table"]):
 			(first["table"] as Node).free()
-	RenderStyle.choice = choice
 
 
 func test_the_tones_keep_each_species_and_follow_the_sheet() -> void:

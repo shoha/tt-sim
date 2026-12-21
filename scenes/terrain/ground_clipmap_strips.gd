@@ -3,10 +3,10 @@ extends RefCounted
 
 ## The ground clipmap's strip viewports (GroundClipmap's bake): a column and a
 ## row viewport per bake pass, each TILE_PX by GroundClipmapPlan.PART_TILES tiles, holding a copy
-## of every chunk mesh on a copy of the map's ground material with the bake shader
-## (authored_ground_bake*.gdshader, the ground include with GROUND_BAKE_OUT; pass 0 lit albedo and
-## AO, pass 1 normal and roughness). A strip's part is drawn by pointing both passes' cameras at
-## it and rendering once; GroundClipmap then copies the drawn texels into its windows.
+## of every chunk mesh on a copy of the map's painted ground material with the bake shader
+## (painter_ground_bake.gdshader; pass 0 lit albedo + AO, pass 1 shade + AO). A strip's part is
+## drawn by pointing both passes' cameras at it and rendering once; GroundClipmap then copies the
+## drawn texels into its windows.
 ##
 ## A 3D viewport costs its render target plus the renderer's buffers (a strip-sized one measured
 ## 12 MB at 256 x 2048 and 6 MB at 256 x 1024, 2 MB of it the target; clipmap4), so the viewports
@@ -15,8 +15,6 @@ extends RefCounted
 ## record of what is baked (the windows are), so making them again needs no rebake; they copy the
 ## live material when made, and sync_inputs() brings an older copy up to it before a patch.
 
-const BAKE_SHADER := preload("res://shaders/authored_ground_bake.gdshader")
-const BAKE_LOOKED_SHADER := preload("res://shaders/authored_ground_bake_looked.gdshader")
 ## Loaded by path so scenes/terrain/ keeps zero painter/ script or preload edges (test_boot_graph).
 const PAINTED_BAKE_SHADER_PATH := "res://painter/shaders/painter_ground_bake.gdshader"
 ## The edge of the warm-up's strip viewport, in pixels.
@@ -56,9 +54,9 @@ func make(
 		return
 	var shader: Shader = bake_shader
 	if shader == null:
-		var look_present: Variant = source.get_shader_parameter("look_present")
-		var looked: bool = look_present != null and int(look_present) != 0
-		shader = BAKE_LOOKED_SHADER if looked else BAKE_SHADER
+		shader = load(PAINTED_BAKE_SHADER_PATH) as Shader
+	if shader == null:
+		return
 	for p in 2:
 		var mat := source.duplicate() as ShaderMaterial
 		mat.shader = shader
@@ -182,7 +180,7 @@ func gpu_ms(kind: int) -> float:
 static func warm_viewports() -> Array[SubViewport]:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _warm_arrays())
-	var shaders: Array[Shader] = [BAKE_SHADER, BAKE_LOOKED_SHADER]
+	var shaders: Array[Shader] = []
 	var painted_bake := load(PAINTED_BAKE_SHADER_PATH) as Shader
 	if painted_bake != null:
 		shaders.append(painted_bake)

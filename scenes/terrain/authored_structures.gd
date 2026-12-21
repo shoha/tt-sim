@@ -974,27 +974,3 @@ func shared_material(kind: String, role: String, style: String, tone: String = "
 	if not _materials.has(key):
 		_materials[key] = StructureMaterials.make(kind, role, style, _palette_root, tone)
 	return _materials[key]
-
-
-## Resource paths of every palette texture the structures of `doc` bind (the loader requests them on
-## background threads with the ground's): the planks, and each style's rock.
-static func texture_paths(
-	doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
-) -> PackedStringArray:
-	var surfaces := PaletteLibrary.surfaces(root)
-	var names := {}
-	for structure in doc.structures:
-		names[LibraryBindings.crossing_planks()] = true
-		names[AuthoredCrossings.stone_surface(structure.style, root)] = true
-	var paths := PackedStringArray()
-	for surface_name in names:
-		var surface: Dictionary = surfaces.get(surface_name, {})
-		for key in ["albedo", "normal", "orm"]:
-			var relative: Variant = surface.get(key, "")
-			if (
-				relative is String
-				and relative != ""
-				and not SurfaceStore.is_library_path(root, relative)
-			):
-				paths.append(root.path_join(relative))
-	return paths

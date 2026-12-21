@@ -125,7 +125,7 @@ func test_a_map_closed_mid_warm_up_frees_cleanly() -> void:
 	assert_null(bare.get_node_or_null(AuthoredStructures.NODE_NAME), "never made here")
 
 
-func test_trimmed_surface_slots_keep_the_broad_mirror_with_full_rebuild_bytes() -> void:
+func test_trimmed_surface_slots_keep_document_surface_table_consistent() -> void:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", 11)
 	doc.biome_ids = PackedStringArray(["temperate_forest_summer_s1"])
 	var zeros := PackedByteArray()
@@ -140,10 +140,8 @@ func test_trimmed_surface_slots_keep_the_broad_mirror_with_full_rebuild_bytes() 
 	for z in range(40, 46):
 		for x in range(40, 46):
 			doc.set_surface_weight(doc.sample_index(x, z), flag, 255)
-	var terrain := AuthoredTerrain.create(doc)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	add_child_autofree(terrain)
-	var mirror := terrain.get_broad_tint()
-	var texture := terrain.get_broad_texture()
 	# The last dressing's paving goes: its slot is left without weight and trimmed.
 	for z in range(40, 46):
 		for x in range(40, 46):
@@ -152,22 +150,7 @@ func test_trimmed_surface_slots_keep_the_broad_mirror_with_full_rebuild_bytes() 
 	assert_eq(ids[ids.size() - 1], "flagstone", "the last slot")
 	doc.trim_unused_surfaces()
 	assert_eq(doc.surface_ids, ids.slice(0, ids.size() - 1), "flagstone trimmed")
+	var edited: Array[Rect2i] = []
+	terrain.ground_edited.connect(func(r: Rect2i) -> void: edited.append(r))
 	terrain.update_ground_region(Rect2i(38, 38, 10, 10))
-	assert_eq(terrain.get_broad_tint(), mirror, "the mirror is updated in place, not rebuilt")
-	assert_eq(terrain.get_broad_texture(), texture, "the same texture")
-	var fresh := AuthoredTerrain.create(doc)
-	add_child_autofree(fresh)
-	assert_eq(
-		terrain.get_broad_tint().get_data(),
-		fresh.get_broad_tint().get_data(),
-		"the bytes a full rebuild makes"
-	)
-	assert_eq(
-		terrain.layer_binding().paint_tints,
-		fresh.layer_binding().paint_tints,
-		"the same tint table"
-	)
-	# A changed tint in the kept slots still rebuilds whole.
-	doc.surface_ids[cobble] = "planks"
-	terrain.update_ground_region(Rect2i(0, 0, 2, 2))
-	assert_ne(terrain.get_broad_tint(), mirror, "a recolored slot rebuilds the mirror")
+	assert_eq(edited.size(), 1, "ground_edited emitted for trimmed surface region")

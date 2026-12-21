@@ -9,19 +9,15 @@ const SETTINGS_SCENE := preload("res://scenes/ui/settings_menu.tscn")
 const TEMP_PATH := "user://test_token_ghost_settings.cfg"
 
 var _was_enabled := true
-var _was_painted := false
 
 
 func before_each() -> void:
 	_was_enabled = TokenGhost.enabled
-	_was_painted = TokenGhost.painted
 	TokenGhost.enabled = true
-	TokenGhost.painted = false
 
 
 func after_each() -> void:
 	TokenGhost.enabled = _was_enabled
-	TokenGhost.painted = _was_painted
 	if FileAccess.file_exists(TEMP_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
 
@@ -86,19 +82,12 @@ func test_the_shader_declares_the_uniforms_the_ghost_sets() -> void:
 
 
 func test_the_ground_and_the_ground_cover_mark_the_pixels_the_line_skips() -> void:
-	# The stencil contract is source text in three files (shaders cannot read the constant). The
-	# ground marks outside its off-screen bake, the foliage only in its ground-cover variant.
+	# The stencil contract is source text in the Painted ground and meadow grass mark shaders
+	# (shaders cannot read the constant).
 	var mark := "stencil_mode write, compare_always, %d;" % TokenGhost.GROUND_STENCIL
-	var guards := {
-		"res://shaders/authored_ground.gdshaderinc": "#ifndef GROUND_BAKE_OUT",
-		"res://shaders/wind_foliage_main.gdshaderinc": "#ifdef FOLIAGE_GROUND_LEAN",
-	}
 	for path in TokenGhost.GROUND_STENCIL_WRITERS:
 		var code := FileAccess.get_file_as_string(path)
 		assert_eq(code.count(mark), 1, "%s writes the mark once" % path)
-		if guards.has(path):
-			var guarded := RegEx.create_from_string(String(guards[path]) + "\\s+" + mark)
-			assert_not_null(guarded.search(code), "%s marks under %s" % [path, guards[path]])
 	var read := "stencil_mode read, compare_not_equal, %d;" % TokenGhost.GROUND_STENCIL
 	assert_true(TokenGhost.SHADER.code.contains(read), "the line pass skips the marked pixels")
 	assert_false(TokenGhost.MASK_SHADER.code.contains("stencil_mode"), "the mask pass ignores it")
@@ -174,7 +163,9 @@ func test_every_mesh_carries_the_bounds_in_its_own_space() -> void:
 		assert_gt(extent.y, 0.0)
 		# Back through the mesh's transform the center and the body's up axis land where the
 		# body's own frame says (a unit of body up is a unit long in the world here).
-		var world_center: Vector3 = part.global_transform * ghost.get_shader_parameter("bound_center")
+		var world_center: Vector3 = (
+			part.global_transform * ghost.get_shader_parameter("bound_center")
+		)
 		var bounds := TokenGhost.body_bounds(
 			token.rigid_body, TokenGhost.meshes_of(token.rigid_body)
 		)
@@ -311,7 +302,9 @@ func test_the_line_is_gold_while_highlighted() -> void:
 	token.add_highlight()
 	var gold: Color = ghost.get_shader_parameter("line_inner")
 	assert_almost_eq(gold.h, TokenGhost.SELECTED_RIM.h, 0.02)
-	assert_gt(ghost.get_shader_parameter("line_px") as float, plain_width, "a selected line is wider")
+	assert_gt(
+		ghost.get_shader_parameter("line_px") as float, plain_width, "a selected line is wider"
+	)
 	token.remove_highlight()
 	assert_eq(ghost.get_shader_parameter("line_inner"), plain_inner)
 	assert_eq(ghost.get_shader_parameter("line_px"), plain_width)
@@ -449,9 +442,7 @@ func test_the_budget_trims_the_extra_tokens_on_screen_and_restores_them() -> voi
 	assert_eq(trimmed, extra, "only the tokens past the budget go undressed")
 	for token in tokens:
 		var part := TokenGhost.meshes_of(token.rigid_body)[0]
-		assert_eq(
-			TokenGhost.overlay_of(part) == null, token.has_meta(TokenGhost.TRIMMED_META)
-		)
+		assert_eq(TokenGhost.overlay_of(part) == null, token.has_meta(TokenGhost.TRIMMED_META))
 	for i in extra:
 		tokens[i].remove_from_group(BoardToken.GROUP_NAME)
 	await get_tree().process_frame
@@ -531,6 +522,4 @@ func test_the_option_has_a_tooltip_and_the_menu_row_label() -> void:
 	var menu: SettingsMenu = SETTINGS_SCENE.instantiate()
 	add_child_autofree(menu)
 	assert_ne(menu.token_ghost_check.tooltip_text, "")
-	assert_eq(
-		menu.layout.card_of("TokenGhost").title_label.text, "Token ghost"
-	)
+	assert_eq(menu.layout.card_of("TokenGhost").title_label.text, "Token ghost")

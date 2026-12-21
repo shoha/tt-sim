@@ -7,6 +7,7 @@ extends GutTest
 
 const BIOME := "temperate_forest_summer_s1"
 const OAK := BIOME + "/Tree_Oak_v0"
+const ACACIA := "savanna_summer_s1/Tree_Acacia_v0"
 const BIG_BUDGET := 1_000_000_000
 ## Simulated frames: 16 ms each, a job runs four of them, three run at once.
 const FRAME_MSEC := 16
@@ -118,14 +119,17 @@ func _simulate(live: bool, frames: int, whole: bool = false) -> Dictionary:
 			var job := regen.take_job(1, now)
 			if job.is_empty():  # whole leads: only held cells left, their leads out
 				break
-			in_flight.append(
-				{
-					"job": job,
-					"cancel": Semaphore.new(),
-					"snapshot": ScatterRegen.snapshot(doc),
-					# A lead job is a small share of the work.
-					"done": f + (1 if job.get("lead", false) else JOB_FRAMES),
-				}
+			(
+				in_flight
+				. append(
+					{
+						"job": job,
+						"cancel": Semaphore.new(),
+						"snapshot": ScatterRegen.snapshot(doc),
+						# A lead job is a small share of the work.
+						"done": f + (1 if job.get("lead", false) else JOB_FRAMES),
+					}
+				)
 			)
 		f += 1
 		assert_lt(f, 2000, "the simulation settles")
@@ -319,12 +323,12 @@ func _shrinking(scatter: AuthoredScatter) -> int:
 func test_rows_removed_while_growing_in_shrink_out_instead_of_vanishing() -> void:
 	var scatter := _scatter()
 	var cell := Vector2i.ZERO
-	scatter.set_cells({cell: {OAK: _oak_rows(4)}})
-	assert_true(scatter.is_growing(), "four oaks grow in")
+	scatter.set_cells({cell: {ACACIA: _oak_rows(4)}})
+	assert_true(scatter.is_growing(), "four trees grow in")
 	await wait_seconds(0.1)
-	scatter.set_cells({cell: {OAK: _oak_rows(2)}})
+	scatter.set_cells({cell: {ACACIA: _oak_rows(2)}})
 	assert_eq(_shrinking(scatter), 1, "the two dropped mid-grow shrink from where they were")
-	assert_eq(scatter.get_growing_nodes(cell, OAK).size(), 1, "the two kept keep growing")
+	assert_eq(scatter.get_growing_nodes(cell, ACACIA).size(), 1, "the two kept keep growing")
 
 
 func test_a_live_brush_stroke_on_workers_ends_on_the_generated_rows() -> void:

@@ -65,16 +65,6 @@ extends Node
 ## node, so unlike the other toggles above it needs no map_container/world_viewport
 ## lookup -- just a direct RenderingServer call.
 
-## Checkbox keys for the mutually-exclusive foliage debug shader toggles, in panel
-## order. Used to uncheck the other two whenever one is turned on. A subset of
-## _DEFAULT_OFF_CHECKBOX_KEYS below (that one also includes "hard_sun_shadows", which
-## isn't part of this mutual-exclusion group).
-const _DEBUG_SHADER_CHECKBOX_KEYS := [
-	"trivial_foliage_shader",
-	"unshaded_foliage_textured",
-	"cheap_lighting_foliage",
-]
-
 ## Value the "Baked foliage AO" checkbox writes to every foliage material's
 ## baked_ao_strength uniform when checked -- the full baked ORM occlusion channel,
 ## for A/B against WindFoliage.BAKED_AO_STRENGTH (the shipped default, which ignores
@@ -84,25 +74,11 @@ const DEBUG_BAKED_AO_STRENGTH: float = 1.0
 
 ## Checkbox keys refresh() should default to UNPRESSED (unlike the remaining
 ## visibility/shadow toggles, which default pressed=on to match current shipped
-## behavior). Derived from _DEBUG_SHADER_CHECKBOX_KEYS (all three of those toggles
-## also default off) plus "hard_sun_shadows" (not part of that mutual-exclusion
-## group but also off-by-default) and "grass_shadows": grass-category
-## MultiMeshInstance3D nodes are built with cast_shadow already OFF (see
-## ScatterGlbUtils._build_multimesh_from_transforms) as a measured perf fix, so the shipped
-## baseline is grass-not-casting. refresh() below applies this default via
-## set_pressed_no_signal, which does NOT fire _on_grass_shadows_toggled -- so it never
-## touches the real cast_shadow property either way -- but it does set the internal
-## _grass_shadows bool and the checkbox's visual state below. Leaving "grass_shadows"
-## out of this list would desync both of those from the real (already-off) baseline:
-## get_toggle_states() (read directly by PerformanceLogFormatter for CSV rows) would
-## report "grass shadows on" while shadows were actually off. Checking the box still
-## restores real shadow casting via _on_grass_shadows_toggled, for diagnosis.
-const _DEFAULT_OFF_CHECKBOX_KEYS := (
-	_DEBUG_SHADER_CHECKBOX_KEYS + ["hard_sun_shadows", "grass_shadows", "baked_foliage_ao"]
-)
+## behavior).
+const _DEFAULT_OFF_CHECKBOX_KEYS := ["hard_sun_shadows", "grass_shadows", "baked_foliage_ao"]
 
 ## Checkbox keys in the same order they appear in the panel, so toggle_by_index()
-## (and therefore the digit-key 1..9/0 shortcuts) match what a reader sees on screen.
+## (and therefore the digit-key shortcuts) match what a reader sees on screen.
 const PANEL_ORDER_KEYS := [
 	"foliage_visible",
 	"tree_shadows",
@@ -110,9 +86,6 @@ const PANEL_ORDER_KEYS := [
 	"map_shadows",
 	"sun_shadows",
 	"hard_sun_shadows",
-	"trivial_foliage_shader",
-	"unshaded_foliage_textured",
-	"cheap_lighting_foliage",
 	"baked_foliage_ao",
 ]
 
@@ -126,9 +99,6 @@ const TIPS := [
 	"Whether map meshes cast shadows.",
 	"Whether the sun light casts shadows at all.",
 	"Swap the sun's soft shadow filter for the hard one, to isolate filter cost.",
-	"Foliage as an unshaded, albedo-only shader. Exclusive with the next two.",
-	"Foliage unshaded but with every real texture read. Exclusive with the others.",
-	"Foliage with Lambert diffuse and no specular. Exclusive with the others.",
 	"Apply the full baked ORM occlusion channel to foliage instead of the shipped strength.",
 ]
 
@@ -140,11 +110,6 @@ var _grass_shadows: bool = false
 var _map_shadows: bool = true
 var _sun_shadows: bool = true
 var _hard_sun_shadows: bool = false
-
-## Which foliage debug shader (if any) is currently swapped in: "", "trivial",
-## "unshaded", or "cheap_lighting". A String rather than independent bools because the
-## debug shaders are mutually exclusive -- a material can only have one shader at a time.
-var _foliage_debug_shader: String = ""
 
 ## Whether the baked ORM occlusion channel is currently applied to foliage (see
 ## DEBUG_BAKED_AO_STRENGTH). Off by default to match WindFoliage.BAKED_AO_STRENGTH.
@@ -160,23 +125,12 @@ var _tree_multimeshes: Array[MultiMeshInstance3D] = []
 var _grass_multimeshes: Array[MultiMeshInstance3D] = []
 var _map_meshes: Array[MeshInstance3D] = []
 ## Every wind-foliage ShaderMaterial in the current map, cached once per map
-## load (see _collect_nodes()) so _set_foliage_debug_shader() doesn't re-walk
-## the whole map_container subtree on every debug-shader checkbox click.
-## Deliberately NOT filtered by node visibility (see
-## WindFoliage.collect_foliage_shader_materials()), unlike
-## _tree_multimeshes/_grass_multimeshes above, so materials on foliage
-## currently hidden by the "Foliage visible" toggle are still reachable.
+## load (see _collect_nodes()).
 var _foliage_shader_materials: Array[ShaderMaterial] = []
 ## The level's sun light, if any -- re-found on every refresh() since
 ## LevelEnvironmentManager may recreate it per map load. See "Sun shadows" in this
 ## class's docstring.
 var _sun_light: DirectionalLight3D = null
-
-## Shaders each foliage ShaderMaterial had before being swapped to a debug shader, so
-## restoring (toggling both off) puts back exactly what was active (which may itself
-## be either the antialiased or plain-cutout variant, depending on the player's
-## Antialiasing setting) rather than assuming which one to restore to.
-var _original_foliage_shaders: Dictionary = {}  # ShaderMaterial -> Shader
 
 var _panel: PanelContainer
 var _checkboxes: Dictionary = {}  # String -> CheckBox
@@ -193,9 +147,6 @@ func get_toggle_states() -> Dictionary:
 		"toggle_map_shadows": _map_shadows,
 		"toggle_sun_shadows": _sun_shadows,
 		"toggle_hard_sun_shadows": _hard_sun_shadows,
-		"toggle_trivial_foliage_shader": _foliage_debug_shader == "trivial",
-		"toggle_unshaded_foliage_textured": _foliage_debug_shader == "unshaded",
-		"toggle_cheap_lighting_foliage": _foliage_debug_shader == "cheap_lighting",
 		"toggle_baked_foliage_ao": _baked_foliage_ao,
 	}
 
@@ -267,11 +218,6 @@ func refresh() -> void:
 	# Only when it differs: the engine's setter clears every 3D shader's pipelines even for the
 	# same tier, which raced the painter warm-up's workers at each map load (SunShadowQuality).
 	SunShadowQuality.set_quality(_get_configured_shadow_quality())
-	# Not restored via _original_foliage_shaders: the previous map's materials are
-	# already queue_freed by the time this runs (see this function's own docstring),
-	# so there is nothing left to restore -- just drop the stale references.
-	_foliage_debug_shader = ""
-	_original_foliage_shaders.clear()
 	# Same desync this class's _DEFAULT_OFF_CHECKBOX_KEYS docstring describes for
 	# "grass_shadows": the new map's foliage materials are fresh (WindFoliage.apply_material
 	# pins baked_ao_strength back to BAKED_AO_STRENGTH on every one of them), so leaving this
@@ -301,9 +247,6 @@ func _create_panel(overlay_parent: GameMap) -> void:
 		"Map shadows",
 		"Sun shadows",
 		"Hard sun shadows",
-		"Trivial foliage shader",
-		"Unshaded foliage (full textures)",
-		"Cheap lighting foliage",
 		"Baked foliage AO",
 	]
 	var result: Dictionary = MapOverlayUtils.create_checkbox_panel(labels)
@@ -318,10 +261,7 @@ func _create_panel(overlay_parent: GameMap) -> void:
 		"map_shadows": checkboxes[3],
 		"sun_shadows": checkboxes[4],
 		"hard_sun_shadows": checkboxes[5],
-		"trivial_foliage_shader": checkboxes[6],
-		"unshaded_foliage_textured": checkboxes[7],
-		"cheap_lighting_foliage": checkboxes[8],
-		"baked_foliage_ao": checkboxes[9],
+		"baked_foliage_ao": checkboxes[6],
 	}
 	# Stacked below PerformanceOverlay's metrics panel inside GameMap's shared perf
 	# overlay VBoxContainer (see GameMap.get_perf_overlay_container()) -- the container
@@ -334,16 +274,9 @@ func _create_panel(overlay_parent: GameMap) -> void:
 	_checkboxes["map_shadows"].toggled.connect(_on_map_shadows_toggled)
 	_checkboxes["sun_shadows"].toggled.connect(_on_sun_shadows_toggled)
 	_checkboxes["hard_sun_shadows"].toggled.connect(_on_hard_sun_shadows_toggled)
-	_checkboxes["trivial_foliage_shader"].toggled.connect(
-		_on_debug_shader_checkbox_toggled.bind("trivial_foliage_shader", "trivial")
-	)
-	_checkboxes["unshaded_foliage_textured"].toggled.connect(
-		_on_debug_shader_checkbox_toggled.bind("unshaded_foliage_textured", "unshaded")
-	)
-	_checkboxes["cheap_lighting_foliage"].toggled.connect(
-		_on_debug_shader_checkbox_toggled.bind("cheap_lighting_foliage", "cheap_lighting")
-	)
 	_checkboxes["baked_foliage_ao"].toggled.connect(_on_baked_foliage_ao_toggled)
+
+
 func _on_foliage_visible_toggled(pressed: bool) -> void:
 	_foliage_visible = pressed
 	for mm_inst in _tree_multimeshes:
@@ -416,66 +349,6 @@ static func _get_configured_shadow_quality() -> int:
 	var config := ConfigFile.new()
 	config.load(Paths.SETTINGS_PATH)
 	return SettingsMenu.saved_shadow_quality(config)
-
-
-func _on_debug_shader_checkbox_toggled(pressed: bool, checkbox_key: String, mode: String) -> void:
-	if pressed:
-		_uncheck_other_debug_shader_checkboxes(checkbox_key)
-		_set_foliage_debug_shader(mode)
-	elif _foliage_debug_shader == mode:
-		_set_foliage_debug_shader("")
-
-
-## Uncheck every _DEBUG_SHADER_CHECKBOX_KEYS entry except [param except_key], keeping
-## the panel's visual state in sync with the mutual-exclusion enforced by
-## _set_foliage_debug_shader. Checked against the dict via has() (not indexed
-## directly) so tests that invoke a toggle handler on a bare instance -- with no
-## panel/checkboxes ever created -- don't hit a null dereference. Uses
-## set_pressed_no_signal so unchecking a checkbox here never re-enters that
-## checkbox's own toggled handler.
-func _uncheck_other_debug_shader_checkboxes(except_key: String) -> void:
-	for key in _DEBUG_SHADER_CHECKBOX_KEYS:
-		if key != except_key and _checkboxes.has(key):
-			_checkboxes[key].set_pressed_no_signal(false)
-
-
-## Swap every wind-foliage material (tree and grass) to [param mode]'s debug shader
-## ("trivial", "unshaded", or "cheap_lighting"), or restore each to whatever shader it
-## had before when [param mode] is "" (see _original_foliage_shaders' docstring). Uses
-## the cached _foliage_shader_materials list (populated once per map load in
-## _collect_nodes()) rather than re-walking map_container on every debug-shader
-## checkbox click, while still reaching materials currently hidden by the "Foliage
-## visible" toggle above, since _foliage_shader_materials isn't visibility-filtered.
-## No-op if [param mode] is already active. Switching directly between debug modes
-## (without passing through "") is safe: _original_foliage_shaders is only populated
-## when a material doesn't already have an entry, so a mid-switch material's debug
-## shader is never mistaken for its real original.
-func _set_foliage_debug_shader(mode: String) -> void:
-	if mode == _foliage_debug_shader:
-		return
-	if mode == "":
-		for mat in _foliage_shader_materials:
-			if is_instance_valid(mat) and _original_foliage_shaders.has(mat):
-				mat.shader = _original_foliage_shaders[mat]
-		_original_foliage_shaders.clear()
-	else:
-		var debug_shader := _get_debug_shader_for_mode(mode)
-		for mat in _foliage_shader_materials:
-			if not _original_foliage_shaders.has(mat):
-				_original_foliage_shaders[mat] = mat.shader
-			mat.shader = debug_shader
-	_foliage_debug_shader = mode
-
-
-static func _get_debug_shader_for_mode(mode: String) -> Shader:
-	match mode:
-		"trivial":
-			return WindFoliage.get_shader_debug_trivial()
-		"unshaded":
-			return WindFoliage.get_shader_debug_unshaded()
-		"cheap_lighting":
-			return WindFoliage.get_shader_debug_cheap_lighting()
-	return null
 
 
 ## Recursively collect visible MultiMeshInstance3D nodes tagged with the given

@@ -55,9 +55,15 @@ static func _validate_assets(raw: Variant, warnings: Array[String]) -> Dictionar
 		if not _is_asset_id(id) or not entry is Dictionary:
 			warnings.append("asset '%s' skipped: malformed id or entry" % _label(id))
 			continue
-		var file := _path_or(entry.get("file"), "")
+		var raw_file: Variant = entry.get("file")
+		var procedural := raw_file is String and String(raw_file) == ""
+		var file := "" if procedural else _path_or(raw_file, "")
 		var node: Variant = _text(entry.get("node"), MAX_TEXT_LENGTH)
-		if file == "" or not file.to_lower().ends_with(".glb") or node == null or node == "":
+		if (
+			(not procedural and (file == "" or not file.to_lower().ends_with(".glb")))
+			or node == null
+			or node == ""
+		):
 			warnings.append("asset '%s' skipped: needs a .glb file and a node name" % id)
 			continue
 		var category: Variant = entry.get("wind_category")

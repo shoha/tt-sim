@@ -460,10 +460,6 @@ func test_the_biome_designers_panels_keep_every_shadow() -> void:
 	for key in model.rule_keys():
 		session.select_rule(key)
 		await _audit("designer inspector on rule %s" % key, ui)
-	# The ground look editor takes the inspector's place.
-	ui.show_look(true)
-	await _audit("designer ground look editor", ui)
-	ui.show_look(false)
 	# The density popup (a window of its own, so audited on its own contents).
 	ui.ground.density_popup().show()
 	await _audit("designer density popup", ui.ground.density_popup())

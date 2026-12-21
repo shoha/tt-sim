@@ -793,7 +793,7 @@ static func _check(base: Node) -> String:
 	return (
 		(
 			"bodies [%s] | bed samples %d, shore %d, painted under water %d"
-			+ " | scatter rows %d, in water %s | props based under water %d | layers %s"
+			+ " | scatter rows %d, in water %s | props based under water %d"
 		)
 		% [
 			", ".join(bodies),
@@ -803,7 +803,6 @@ static func _check(base: Node) -> String:
 			total_rows,
 			str(wet_rows),
 			rocks,
-			str(ctrl.editor.terrain.ground_layers()) if ctrl.editor.terrain else "-",
 		]
 	)
 

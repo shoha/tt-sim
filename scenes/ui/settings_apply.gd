@@ -10,7 +10,7 @@ extends RefCounted
 ## relaunches onto it then).
 
 
-## Everything: audio, window, look, shadows, water, grid and network.
+## Everything: audio, window, shadows, water, grid and network.
 static func all(menu: SettingsMenu) -> void:
 	# Sliders are percent, buses take 0..1.
 	AudioManager.set_bus_volume(AudioManager.BUS_MASTER, menu.master_slider.value / 100.0)
@@ -30,8 +30,7 @@ static func all(menu: SettingsMenu) -> void:
 	)
 
 	# The options a preview leaves alone: foliage edges, the foliage antialiasing level, shadow
-	# cascades, the look (which the rendering toggles' apply then carries to the open map, so it
-	# comes before the preview) and the render scale (the world viewport's 3D resolution).
+	# cascades and the render scale (the world viewport's 3D resolution).
 	var game_map := menu._find_game_map()
 	SettingsGpuOptions.apply(menu, game_map)
 	SettingsRenderScale.apply(menu, game_map)
@@ -56,7 +55,6 @@ static func preview(menu: SettingsMenu) -> void:
 		menu.water_quality_option.get_selected_id() == SettingsMenu.WaterQuality.LOW
 	)
 	RenderingServer.global_shader_parameter_set("water_quality_skip_fine_detail", skip_low_detail)
-	RenderingServer.global_shader_parameter_set("water_quality_skip_refraction", skip_low_detail)
 	# The rendering toggles need the open map's environment (play or authoring): a no-op on the
 	# title screen, where they take effect when a map loads.
 	var env_owner: Node = menu._find_level_play_controller()

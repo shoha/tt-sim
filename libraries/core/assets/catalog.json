@@ -336,14 +336,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 209300,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				1.896,
 				1.837,
 				1.845
 			],
-			"file": "assets/bush/Bush_BerryBush_v0_alpine_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_berrybush",
 			"id": "Bush_BerryBush_v0_alpine_meadow",
@@ -360,7 +360,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "49c057e4eb7d36593b99954f702361d8479760d91bd6ff90c34b81e6054b3909",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "berry",
@@ -381,14 +380,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 209296,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.692,
 				2.609,
 				2.621
 			],
-			"file": "assets/bush/Bush_BerryBush_v0_birch_woodland.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_berrybush",
 			"id": "Bush_BerryBush_v0_birch_woodland",
@@ -405,7 +404,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "c1635ac2db94989209c4f407830bf7943003cfc58c28b26d9caf9ab7f240b1c6",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "berry",
@@ -426,14 +424,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 209296,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.692,
 				2.609,
 				2.621
 			],
-			"file": "assets/bush/Bush_BerryBush_v0_grassland_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_berrybush",
 			"id": "Bush_BerryBush_v0_grassland_meadow",
@@ -450,7 +448,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "c1635ac2db94989209c4f407830bf7943003cfc58c28b26d9caf9ab7f240b1c6",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "berry",
@@ -471,14 +468,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 209296,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.692,
 				2.609,
 				2.621
 			],
-			"file": "assets/bush/Bush_BerryBush_v0_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_berrybush",
 			"id": "Bush_BerryBush_v0_temperate_forest",
@@ -495,7 +492,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "c1635ac2db94989209c4f407830bf7943003cfc58c28b26d9caf9ab7f240b1c6",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "berry",
@@ -516,14 +512,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 209300,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.658,
 				2.576,
 				2.588
 			],
-			"file": "assets/bush/Bush_BerryBush_v0_wetland_riparian.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_berrybush",
 			"id": "Bush_BerryBush_v0_wetland_riparian",
@@ -540,7 +536,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "e05787d4e382691daf79d2086d444f26857ef84d4d8ccd293f9b5563fb037732",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "berry",
@@ -561,14 +556,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 209304,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				1.231,
 				1.131,
 				1.121
 			],
-			"file": "assets/bush/Bush_BerryBush_v1_birch_woodland.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_berrybush",
 			"id": "Bush_BerryBush_v1_birch_woodland",
@@ -585,7 +580,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "4adf9d39845aaedfd0e055dd7aac60c6aaa7c748a86f06c681cb69476b3f71c1",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "berry",
@@ -606,14 +600,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 209300,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				1.128,
 				1.037,
 				1.027
 			],
-			"file": "assets/bush/Bush_BerryBush_v1_grassland_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_berrybush",
 			"id": "Bush_BerryBush_v1_grassland_meadow",
@@ -630,7 +624,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "d277d6be2e2c521ce32936b4bc6f45bca1778f2c97b9dbcd922623811d6b6b02",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "berry",
@@ -648,14 +641,14 @@
 				"birch_woodland",
 				"grassland_meadow"
 			],
-			"bytes": 246724,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.691,
 				1.319,
 				1.874
 			],
-			"file": "assets/bush/Bush_BushWithWildflowers_v0.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bushwithwildflowers",
 			"id": "Bush_BushWithWildflowers_v0",
@@ -672,7 +665,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "dc4061e0d0bab2b1b61104f16e909d78bef0104d0cea9f7ae750808523a130c8",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "composite",
@@ -696,14 +688,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 212552,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.09,
 				1.837,
 				2.153
 			],
-			"file": "assets/bush/Bush_Bush_v0_alpine_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v0_alpine_meadow",
@@ -720,7 +712,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "b90b696808338f32ec567e582f09f39f5a661b84ea6cd5de7ecf65aa8c346710",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -742,14 +733,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 212548,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.971,
 				2.611,
 				3.06
 			],
-			"file": "assets/bush/Bush_Bush_v0_birch_woodland.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v0_birch_woodland",
@@ -766,7 +757,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "dd41bcf3ff47b76e0c94906ac01810293674fef9ccd91be1f8aeb4e60a6859a7",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -788,14 +778,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 212548,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				3.011,
 				2.646,
 				3.101
 			],
-			"file": "assets/bush/Bush_Bush_v0_grassland_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v0_grassland_meadow",
@@ -812,7 +802,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "13196e415220b262e53f43a3fe9d726f691b3f4a962aa4c3f60da8cddc4c2ca2",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -834,14 +823,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 212584,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.622,
 				2.305,
 				2.701
 			],
-			"file": "assets/bush/Bush_Bush_v0_rocky_badlands.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v0_rocky_badlands",
@@ -858,7 +847,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "4e240e2c637d2391c52b761aa26f9c411eae07e10444b35b4a4528d7ddd9da50",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -880,14 +868,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 212584,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.98,
 				2.619,
 				3.069
 			],
-			"file": "assets/bush/Bush_Bush_v0_savanna.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v0_savanna",
@@ -904,7 +892,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "fef6a8dc5672af45f13906222ba2b3b07b98fd6a995a21fff5a6b19c24b82db9",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -926,14 +913,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 212548,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				3.102,
 				2.726,
 				3.194
 			],
-			"file": "assets/bush/Bush_Bush_v0_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v0_temperate_forest",
@@ -950,7 +937,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "c18878c92f041bf7b41f27a4d4e13e101e8e06903a97d29abbefc932031712f5",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -972,14 +958,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 212548,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.931,
 				2.576,
 				3.018
 			],
-			"file": "assets/bush/Bush_Bush_v0_wetland_riparian.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v0_wetland_riparian",
@@ -996,7 +982,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "fae441694efdd322023b47ce2524b97c315a349d3f45890b61ccee097d353b8a",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -1018,14 +1003,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 211380,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				1.852,
 				1.837,
 				1.872
 			],
-			"file": "assets/bush/Bush_Bush_v1_alpine_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v1_alpine_meadow",
@@ -1042,7 +1027,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "5f2f8d6e04c8ffc91be09c9f0be7e0363716185b8ebb5031847cc35780a27571",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -1064,14 +1048,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 211376,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.633,
 				2.611,
 				2.661
 			],
-			"file": "assets/bush/Bush_Bush_v1_birch_woodland.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v1_birch_woodland",
@@ -1088,7 +1072,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "550328e57330a168215918a455be6892b25ed7a75acab4de40b3e16b0bec961b",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -1110,14 +1093,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 211372,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.668,
 				2.646,
 				2.696
 			],
-			"file": "assets/bush/Bush_Bush_v1_grassland_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v1_grassland_meadow",
@@ -1134,7 +1117,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "35230bf95a8062fb4a1a7213991ff35832b4366a551ab08ecb2bbdb2477d5e8a",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -1156,14 +1138,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 211376,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.748,
 				2.726,
 				2.778
 			],
-			"file": "assets/bush/Bush_Bush_v1_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v1_temperate_forest",
@@ -1180,7 +1162,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "44dda8e90bedd7f11725c87389d931eb7bc7c44d0399e54f398b412329e0c751",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -1202,14 +1183,14 @@
 				"temperate_forest",
 				"wetland_riparian"
 			],
-			"bytes": 211380,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				2.597,
 				2.576,
 				2.625
 			],
-			"file": "assets/bush/Bush_Bush_v1_wetland_riparian.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_bush",
 			"id": "Bush_Bush_v1_wetland_riparian",
@@ -1226,7 +1207,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "68b975d4890d18d2f421c4952f0ee9bb871c90d6f626a7feedc9b48bc6f0ed3d",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "shrub",
@@ -1369,14 +1349,14 @@
 				"birch_woodland",
 				"grassland_meadow"
 			],
-			"bytes": 230308,
+			"bytes": 0,
 			"category": "bush",
 			"dimensions_m": [
 				1.262,
 				1.139,
 				1.167
 			],
-			"file": "assets/bush/Bush_FloweringBush_v0.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "bush_floweringbush",
 			"id": "Bush_FloweringBush_v0",
@@ -1393,7 +1373,6 @@
 				"shrub"
 			],
 			"seasons": [],
-			"sha256": "7b42233d9100b216cd78ae34c9f71bce86de73478ebc08a703889579c940f841",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "flowering",
@@ -10399,14 +10378,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 89280,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				4.895,
 				12.541,
 				5.871
 			],
-			"file": "assets/tree/Tree_Birch_v0.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_birch",
 			"id": "Tree_Birch_v0",
@@ -10423,7 +10402,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "9fdc71111db72419bc3cf68eda4a7735cffa0e4d662e7c4167ad101c657f63c0",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "birch",
@@ -10442,14 +10420,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 88260,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.425,
 				12.168,
 				5.365
 			],
-			"file": "assets/tree/Tree_Birch_v1.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_birch",
 			"id": "Tree_Birch_v1",
@@ -10466,7 +10444,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "ec7d8a703bdb46d423ad10d49fa70d1776fbb89a0b1e94a63a0633fb44001cc8",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "birch",
@@ -10485,14 +10462,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 90288,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.264,
 				12.288,
 				5.261
 			],
-			"file": "assets/tree/Tree_Birch_v2.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_birch",
 			"id": "Tree_Birch_v2",
@@ -10509,7 +10486,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "5e3d68f6a06067a0b5ba15f73732ca54f341d038782499f69f951310ce65d84c",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "birch",
@@ -10528,14 +10504,14 @@
 				"grassland_meadow",
 				"temperate_forest"
 			],
-			"bytes": 238032,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				7.372,
 				7.768,
 				5.818
 			],
-			"file": "assets/tree/Tree_Broadleaf_v0.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_broadleaf",
 			"id": "Tree_Broadleaf_v0",
@@ -10552,7 +10528,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "2ae175d28a5a7db49f0ea824f9e63c4be85dd21d98a431bc37d91195c932699f",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "broadleaf",
@@ -11169,14 +11144,14 @@
 				"grassland_meadow",
 				"temperate_forest"
 			],
-			"bytes": 274724,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				6.934,
 				9.325,
 				6.702
 			],
-			"file": "assets/tree/Tree_Oak_v0.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_oak",
 			"id": "Tree_Oak_v0",
@@ -11193,7 +11168,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "fda676dfe5ca70f3fa0a4b2e4a92e8c82b248450c754ee86bf123d174122395f",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "oak",
@@ -11212,14 +11186,14 @@
 				"grassland_meadow",
 				"temperate_forest"
 			],
-			"bytes": 274720,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.837,
 				8.906,
 				7.389
 			],
-			"file": "assets/tree/Tree_Oak_v1.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_oak",
 			"id": "Tree_Oak_v1",
@@ -11236,7 +11210,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "ae345137ad1e55b77ffa82bd6def08264611033c12c45e572c96b7ff6a8e09ba",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "oak",
@@ -11427,14 +11400,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 225260,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				3.415,
 				6.161,
 				3.213
 			],
-			"file": "assets/tree/Tree_Pine_v0_alpine_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_pine",
 			"id": "Tree_Pine_v0_alpine_meadow",
@@ -11451,7 +11424,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "e877249b1f13165a164926abf2450b0b21642dee7b67eba1e240ff671ef36e41",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -11470,14 +11442,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 225260,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				6.647,
 				11.993,
 				6.254
 			],
-			"file": "assets/tree/Tree_Pine_v0_boreal_taiga.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_pine",
 			"id": "Tree_Pine_v0_boreal_taiga",
@@ -11494,7 +11466,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "fc5d80dd8d9471e590e4abf307b439520b139e7e1dd9f7f80b53c873454a8f0b",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -11513,14 +11484,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 225260,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				6.647,
 				11.993,
 				6.254
 			],
-			"file": "assets/tree/Tree_Pine_v0_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_pine",
 			"id": "Tree_Pine_v0_temperate_forest",
@@ -11537,7 +11508,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "fc5d80dd8d9471e590e4abf307b439520b139e7e1dd9f7f80b53c873454a8f0b",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -11556,14 +11526,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 225264,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				3.352,
 				6.161,
 				3.138
 			],
-			"file": "assets/tree/Tree_Pine_v1_alpine_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_pine",
 			"id": "Tree_Pine_v1_alpine_meadow",
@@ -11580,7 +11550,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "a3656468fe4f09ab5aff45982e82d6bcf1e6d2c5271744aa5a674290d5dad55a",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -11599,14 +11568,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 225256,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				6.482,
 				11.914,
 				6.068
 			],
-			"file": "assets/tree/Tree_Pine_v1_boreal_taiga.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_pine",
 			"id": "Tree_Pine_v1_boreal_taiga",
@@ -11623,7 +11592,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "dc6872cb6ba4e6de54582850e39f4f78ca0eecefd4d53b3a510f2a32be18548c",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -11642,14 +11610,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 225256,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				6.482,
 				11.914,
 				6.068
 			],
-			"file": "assets/tree/Tree_Pine_v1_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_pine",
 			"id": "Tree_Pine_v1_temperate_forest",
@@ -11666,7 +11634,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "dc6872cb6ba4e6de54582850e39f4f78ca0eecefd4d53b3a510f2a32be18548c",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -11683,14 +11650,14 @@
 			"biomes": [
 				"wetland_riparian"
 			],
-			"bytes": 265944,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.111,
 				12.622,
 				4.823
 			],
-			"file": "assets/tree/Tree_Poplar_v0.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_poplar",
 			"id": "Tree_Poplar_v0",
@@ -11707,7 +11674,6 @@
 				"bank_tree"
 			],
 			"seasons": [],
-			"sha256": "ccab53304661b10f03920ea641bde3e01f496da49e9f18e98c46ecc7edff840e",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "poplar",
@@ -11726,14 +11692,14 @@
 			"biomes": [
 				"wetland_riparian"
 			],
-			"bytes": 263880,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.099,
 				12.569,
 				4.906
 			],
-			"file": "assets/tree/Tree_Poplar_v1.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_poplar",
 			"id": "Tree_Poplar_v1",
@@ -11750,7 +11716,6 @@
 				"bank_tree"
 			],
 			"seasons": [],
-			"sha256": "cb4b2c642c532c242136aa51ed7f5e930effdee2efcfebe0d8d7f0cfc436052b",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "poplar",
@@ -11769,14 +11734,14 @@
 			"biomes": [
 				"wetland_riparian"
 			],
-			"bytes": 263916,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.315,
 				12.474,
 				5.907
 			],
-			"file": "assets/tree/Tree_Poplar_v2.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_poplar",
 			"id": "Tree_Poplar_v2",
@@ -11793,7 +11758,6 @@
 				"bank_tree"
 			],
 			"seasons": [],
-			"sha256": "ea13d3c7524ad13b89f5c9bf8fe65c76cf746a1ecb8123fb00ee6d4deaa88a0c",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "poplar",
@@ -11815,14 +11779,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171904,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				3.167,
 				2.865,
 				2.513
 			],
-			"file": "assets/tree/Tree_Sapling_v0_birch_woodland.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v0_birch_woodland",
@@ -11839,7 +11803,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "ac8305d32f05d1be04554c4725b7ef5cbe2a1b95798ab28a319a6de34b3ee706",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -11860,14 +11823,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171904,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				3.167,
 				2.865,
 				2.513
 			],
-			"file": "assets/tree/Tree_Sapling_v0_boreal_taiga.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v0_boreal_taiga",
@@ -11884,7 +11847,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "ac8305d32f05d1be04554c4725b7ef5cbe2a1b95798ab28a319a6de34b3ee706",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -11905,14 +11867,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171900,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				3.167,
 				2.865,
 				2.513
 			],
-			"file": "assets/tree/Tree_Sapling_v0_savanna.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v0_savanna",
@@ -11929,7 +11891,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "ec038941686a25d38338af94dc3e773e016997b49caac91433c5e84c7c13174b",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -11950,14 +11911,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171904,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				3.167,
 				2.865,
 				2.513
 			],
-			"file": "assets/tree/Tree_Sapling_v0_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v0_temperate_forest",
@@ -11974,7 +11935,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "ac8305d32f05d1be04554c4725b7ef5cbe2a1b95798ab28a319a6de34b3ee706",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -11995,14 +11955,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171908,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.899,
 				2.837,
 				3.48
 			],
-			"file": "assets/tree/Tree_Sapling_v1_birch_woodland.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v1_birch_woodland",
@@ -12019,7 +11979,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "95198864284b04a83496f55f4a59e064bdc2692f62898d3e3a95c464e656541d",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -12040,14 +11999,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171908,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.899,
 				2.837,
 				3.48
 			],
-			"file": "assets/tree/Tree_Sapling_v1_boreal_taiga.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v1_boreal_taiga",
@@ -12064,7 +12023,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "95198864284b04a83496f55f4a59e064bdc2692f62898d3e3a95c464e656541d",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -12085,14 +12043,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171904,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.899,
 				2.837,
 				3.48
 			],
-			"file": "assets/tree/Tree_Sapling_v1_savanna.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v1_savanna",
@@ -12109,7 +12067,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "f3aa4e34f90eb01c9f8fcaba032da0c2cfd87ecf46d05b72fcf36ae1faf4d4a6",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -12130,14 +12087,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171908,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.899,
 				2.837,
 				3.48
 			],
-			"file": "assets/tree/Tree_Sapling_v1_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v1_temperate_forest",
@@ -12154,7 +12111,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "95198864284b04a83496f55f4a59e064bdc2692f62898d3e3a95c464e656541d",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -12175,14 +12131,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171908,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.827,
 				2.913,
 				2.697
 			],
-			"file": "assets/tree/Tree_Sapling_v2_birch_woodland.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v2_birch_woodland",
@@ -12199,7 +12155,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "a39d9444fc9aace2b2e36ca4d6b9b37f058a6a5c18f8dce6a5d73fc0befe979d",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -12220,14 +12175,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171908,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.827,
 				2.913,
 				2.697
 			],
-			"file": "assets/tree/Tree_Sapling_v2_boreal_taiga.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v2_boreal_taiga",
@@ -12244,7 +12199,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "a39d9444fc9aace2b2e36ca4d6b9b37f058a6a5c18f8dce6a5d73fc0befe979d",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -12265,14 +12219,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171904,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.827,
 				2.913,
 				2.697
 			],
-			"file": "assets/tree/Tree_Sapling_v2_savanna.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v2_savanna",
@@ -12289,7 +12243,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "5b8c13589331929db6b462d9f5ed082b985ab3d22c3d0023e8eee8e43698a976",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -12310,14 +12263,14 @@
 				"savanna",
 				"temperate_forest"
 			],
-			"bytes": 171908,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.827,
 				2.913,
 				2.697
 			],
-			"file": "assets/tree/Tree_Sapling_v2_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_sapling",
 			"id": "Tree_Sapling_v2_temperate_forest",
@@ -12334,7 +12287,6 @@
 				"understory_tree"
 			],
 			"seasons": [],
-			"sha256": "a39d9444fc9aace2b2e36ca4d6b9b37f058a6a5c18f8dce6a5d73fc0befe979d",
 			"sidecar": null,
 			"size_class": "medium",
 			"subtype": "sapling",
@@ -12354,14 +12306,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 227332,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				2.759,
 				6.161,
 				2.888
 			],
-			"file": "assets/tree/Tree_Spruce_v0_alpine_meadow.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_spruce",
 			"id": "Tree_Spruce_v0_alpine_meadow",
@@ -12378,7 +12330,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "a03b858502be72563ea96c83ff8f3f9aa61e1857797d18f7aef3491d3cfdce11",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -12397,14 +12348,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 227328,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.134,
 				11.464,
 				5.373
 			],
-			"file": "assets/tree/Tree_Spruce_v0_boreal_taiga.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_spruce",
 			"id": "Tree_Spruce_v0_boreal_taiga",
@@ -12421,7 +12372,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "3a9b5052a853806a56cc632a05cfee0aad4679aa09651e4600999feb876136d2",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -12440,14 +12390,14 @@
 				"boreal_taiga",
 				"temperate_forest"
 			],
-			"bytes": 227328,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.134,
 				11.464,
 				5.373
 			],
-			"file": "assets/tree/Tree_Spruce_v0_temperate_forest.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_spruce",
 			"id": "Tree_Spruce_v0_temperate_forest",
@@ -12464,7 +12414,6 @@
 				"canopy_tree"
 			],
 			"seasons": [],
-			"sha256": "3a9b5052a853806a56cc632a05cfee0aad4679aa09651e4600999feb876136d2",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "conifer",
@@ -12481,14 +12430,14 @@
 			"biomes": [
 				"wetland_riparian"
 			],
-			"bytes": 240544,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.364,
 				7.839,
 				5.938
 			],
-			"file": "assets/tree/Tree_Willow_v0.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_willow",
 			"id": "Tree_Willow_v0",
@@ -12505,7 +12454,6 @@
 				"bank_tree"
 			],
 			"seasons": [],
-			"sha256": "e3c7febb84ec7a4dc664e5385a3c7c51784274e452143f0166c05c1f1774844a",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "willow",
@@ -12524,14 +12472,14 @@
 			"biomes": [
 				"wetland_riparian"
 			],
-			"bytes": 240544,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.996,
 				7.628,
 				7.196
 			],
-			"file": "assets/tree/Tree_Willow_v1.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_willow",
 			"id": "Tree_Willow_v1",
@@ -12548,7 +12496,6 @@
 				"bank_tree"
 			],
 			"seasons": [],
-			"sha256": "8b8625f890c3ae787d5c144a9557d1772ed9be538fbe73647b60ad9375cfd138",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "willow",
@@ -12567,14 +12514,14 @@
 			"biomes": [
 				"wetland_riparian"
 			],
-			"bytes": 240548,
+			"bytes": 0,
 			"category": "tree",
 			"dimensions_m": [
 				5.495,
 				8.102,
 				5.585
 			],
-			"file": "assets/tree/Tree_Willow_v2.glb",
+			"file": "",
 			"game_kind": "tree",
 			"group": "tree_willow",
 			"id": "Tree_Willow_v2",
@@ -12591,7 +12538,6 @@
 				"bank_tree"
 			],
 			"seasons": [],
-			"sha256": "0a44200595f5ccc42bfa668667ce881d858ba872c51ab317bab8ac9ac3636256",
 			"sidecar": null,
 			"size_class": "large",
 			"subtype": "willow",

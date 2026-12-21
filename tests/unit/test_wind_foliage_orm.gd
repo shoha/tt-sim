@@ -64,9 +64,9 @@ func test_a_material_without_an_orm_texture_leaves_the_flag_off() -> void:
 
 
 func test_every_wind_shader_gates_its_metallic_on_the_flag() -> void:
-	# Every wind variant shares the include, so each must see the flag; a variant reading
-	# orm.b unguarded would render an ORM-less asset black again.
-	for shader: Shader in [WindFoliage.get_shader(), FoliageLight.get_shader()]:
+	# Both the Painted plant shader and the burn shader include wind_foliage_include.gdshaderinc.
+	var burn := load("res://shaders/wind_foliage_burn.gdshader") as Shader
+	for shader: Shader in [WindFoliage.get_shader(), burn]:
 		var names: Array = shader.get_shader_uniform_list().map(
 			func(uniform: Dictionary) -> String: return uniform["name"]
 		)

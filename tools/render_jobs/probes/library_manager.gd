@@ -104,7 +104,8 @@ static func _world() -> String:
 	Zip.write(INBOX.path_join("alienworld_new.ttlib"), Zip.entries_of(work.path_join("alienworld")))
 	_write_beta(work.path_join("betaworld"))
 	Zip.write(
-		INBOX.path_join("betaworld.ttlib"), Zip.entries_of(work.path_join("betaworld"), "betaworld/")
+		INBOX.path_join("betaworld.ttlib"),
+		Zip.entries_of(work.path_join("betaworld"), "betaworld/")
 	)
 	var broken := Zip.entries_of(work.path_join("betaworld"))
 	broken.append({"name": "scripts/start.gd", "data": "extends Node"})
@@ -155,7 +156,7 @@ static func _write_beta(folder: String) -> void:
 		"format_version": 1,
 		"id": "beta_marsh",
 		"name": "Beta Marsh",
-		"surfaces": "legacy",
+		"surfaces": "library",
 		"seasons": [{"id": "summer", "seed": 1}],
 		"ground": {"surface": SURFACE, "paths": []},
 		"rules":
@@ -193,9 +194,19 @@ static func _report(root: Node) -> String:
 	var lines := PackedStringArray()
 	for item in LibraryRegistry.list():
 		lines.append(
-			"%s [%s] v%s %s enabled=%s assets=%s biomes=%s %s"
-			% [item["id"], item["source"], item["version"], item["status"], item["enabled"],
-				item["asset_count"], item["biome_count"], str(item["reasons"])]
+			(
+				"%s [%s] v%s %s enabled=%s assets=%s biomes=%s %s"
+				% [
+					item["id"],
+					item["source"],
+					item["version"],
+					item["status"],
+					item["enabled"],
+					item["asset_count"],
+					item["biome_count"],
+					str(item["reasons"])
+				]
+			)
 		)
 	if manager != null:
 		lines.append("selected=%s status='%s'" % [manager.selected_id, manager.status_label.text])

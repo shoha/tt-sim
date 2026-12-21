@@ -29,9 +29,7 @@ extends RefCounted
 ##
 ## What a pick writes: [quality] auto_done and the measurement keys, and for a preset other than
 ## HIGH the four preset rows (QualityPreset.write: shadow quality, cascades, ambient occlusion,
-## render scale). It never writes or reads the Look row (graphics/look, RenderStyle): a weak GPU
-## keeps the default Painted look, which measured at or below Classic in most views, and Classic
-## stays one Settings choice away.
+## render scale).
 
 ## The project setting that turns the first-run pick on (project.godot [tt_sim]
 ## graphics/auto_quality=true; an override.cfg beside the game can set it too).
@@ -73,7 +71,9 @@ static func applies_automatically() -> bool:
 ## Whether [param config] (the loaded settings file, empty for a first run) still wants the
 ## first-run pick: none recorded and no graphics row saved. Pure.
 static func pending(config: ConfigFile) -> bool:
-	return not bool(config.get_value(SECTION, KEY_DONE, false)) and not config.has_section("graphics")
+	return (
+		not bool(config.get_value(SECTION, KEY_DONE, false)) and not config.has_section("graphics")
+	)
 
 
 ## The decision view's predicted GPU ms for a QualityBench result of [param bench_ms]. Pure.

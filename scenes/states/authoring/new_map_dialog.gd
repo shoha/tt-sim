@@ -166,7 +166,6 @@ func _on_panel_ready() -> void:
 	ground_caption.theme_type_variation = &"Caption"
 	_fields.add_child(ground_caption)
 	_refresh_ground_caption()
-	_prebake_ground()
 
 	landform_field = TileField.new()
 	landform_field.name = "LandformField"
@@ -347,7 +346,6 @@ func _on_libraries_changed(_library: String) -> void:
 	_build_biome_fields(keep)
 	if ground_caption != null:
 		_refresh_ground_caption()
-		_prebake_ground()
 	_fit_to_canvas.call_deferred()
 
 
@@ -517,7 +515,9 @@ static func preset_caption(given: Dictionary, enclosed := false) -> String:
 	var width := int(given.get("size_ft", NewMap.DEFAULT_SIZE_FT))
 	var depth := int(given.get("depth_ft", width))
 	var size := "%d ft" % width if depth == width else "%d x %d ft" % [width, depth]
-	var ask := "Pick a place to start from." if enclosed else "Pick a place and a shape to start from."
+	var ask := (
+		"Pick a place to start from." if enclosed else "Pick a place and a shape to start from."
+	)
 	return "A %s map. %s" % [size, ask]
 
 
@@ -544,7 +544,6 @@ func _on_biome_selected(id: StringName) -> void:
 		if field.tiles.selected != id:
 			field.tiles.select(id)
 	_refresh_ground_caption()
-	_prebake_ground()
 	_refresh_landform_caption()
 	if _biome_id == NewMap.BARE_BIOME and not was_bare:
 		_biome_landform = _landform
@@ -586,20 +585,6 @@ func _refresh_landform_caption() -> void:
 ## Whether the chosen place is an enclosed one (enclosed_biomes).
 func is_enclosed_pick() -> bool:
 	return NewMap.is_enclosed_spec({"biome_id": _biome_id}, palette_root)
-
-
-## Starts baking the ground maps a map from the chosen place binds (NewMap.planned_surfaces) on
-## the prebake lane while the author looks, behind any map a load waits for
-## (SurfaceStore.PRIORITY_AHEAD; Create's open moves them up). A cold first open then rarely waits
-## for its ground's bakes, about 2.4 s of compression for a forest map. A frame later, so the
-## dialog's first frame stays light.
-func _prebake_ground() -> void:
-	await get_tree().process_frame
-	if is_inside_tree() and not _closing:
-		SurfaceStore.prebake(
-			NewMap.planned_surfaces({"biome_id": _biome_id}, palette_root),
-			SurfaceStore.PRIORITY_AHEAD
-		)
 
 
 ## "Ground: forest floor" -- the surface the map will start on, derived from the biome; for an

@@ -143,14 +143,10 @@ static func create(
 	return editor
 
 
-## Loads a biome's assets and ground surface in the background and binds the ground layers its
-## first dab brings (AuthoredTerrain.prepare_biome), so its first dab does not wait on them.
+## Loads a biome's assets in the background so its first dab does not wait on them.
 func prepare_biome(biome_id: String) -> void:
 	if is_instance_valid(scatter):
 		scatter.prepare_biome(biome_id)
-	if is_instance_valid(terrain):
-		terrain.warm_biome_surface(biome_id)
-		terrain.prepare_biome(biome_id)
 
 
 # ============================================================================
@@ -179,11 +175,7 @@ func begin_stroke(mode: int, biome_id: String = "") -> bool:
 
 
 func is_stroking() -> bool:
-	return (
-		_stroke != null
-		or terra.is_stroking()
-		or fire.is_stroking()
-	)
+	return _stroke != null or terra.is_stroking() or fire.is_stroking()
 
 
 ## Exposes the capsule from `from` to `to` (world space) of world radius `radius` for
@@ -438,7 +430,6 @@ func height_dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> vo
 # ============================================================================
 # Terrain primitives (TerraEditor's routes)
 # ============================================================================
-
 
 ## The water and wall hooks live on `terra` (TerraEditor.carve_river, paint_pond_begin,
 ## erase_water_begin, begin_wall_edit: this class is at its public-method cap). terra.refusal() is

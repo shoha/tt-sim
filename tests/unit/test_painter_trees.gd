@@ -341,3 +341,17 @@ func test_a_bush_is_a_few_pads_in_its_box() -> void:
 		var bb: AABB = d["aabb"]
 		assert_gt(maxf(bb.size.x, bb.size.z), bb.size.y, "a bush is wider than tall")
 		assert_lt((d["aabb"] as AABB).position.y, 0.1, "it stands on the ground")
+
+
+func test_bush_aabb_reads_species_metadata_for_all_core_bushes() -> void:
+	var aabbs: Dictionary = PainterTreeSpecies.data().get("bush_aabbs", {})
+	assert_eq(aabbs.size(), 21, "all 21 core procedural bush AABBs are recorded")
+	for local_id: String in aabbs:
+		var box := PainterTreeSpecies.bush_aabb("temperate_forest_summer_s1/" + local_id)
+		assert_gt(box.size.x, 0.5, "%s width" % local_id)
+		assert_gt(box.size.y, 0.5, "%s height" % local_id)
+		assert_gt(box.size.z, 0.5, "%s depth" % local_id)
+	var hedge_box := PainterTreeSpecies.bush_aabb(
+		"hedge:grassland_meadow_summer_s1/Bush_Bush_v0_grassland_meadow"
+	)
+	assert_gt(hedge_box.size.y, 2.0, "hedge prefix strips cleanly to bush AABB")

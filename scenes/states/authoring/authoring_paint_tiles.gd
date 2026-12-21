@@ -18,8 +18,6 @@ extends RefCounted
 ## Paint tile buttons by surface, and the tooltip each has when it can be picked.
 var _tiles: Dictionary = {}
 var _tooltips: Dictionary = {}
-## The Paint swatches' warm-up an open started (SwatchTextures.warm_start), {} when none.
-var _swatch_job: Dictionary = {}
 var _surface: String = LibraryBindings.paint_default()
 ## True once the author picked a Paint tile; until then ordering may change the default.
 var _picked: bool = false
@@ -32,32 +30,26 @@ func _init(panel: AuthoringPanel) -> void:
 	_panel = panel
 
 
-## Collects start_swatches()'s warm-up ahead of ensure_tiles(), starting one if none.
-func warm_swatches_async(tree: SceneTree, is_superseded: Callable) -> void:
-	if _tiles.is_empty():
-		if _swatch_job.is_empty():
-			start_swatches()
-		var job := _swatch_job
-		_swatch_job = {}
-		await SwatchTextures.warm_finish_async(job, tree, is_superseded)
+## Pre-populates procedural Paint swatches ahead of ensure_tiles().
+func warm_swatches_async(_tree: SceneTree, is_superseded: Callable) -> void:
+	if _tiles.is_empty() and not is_superseded.call():
+		start_swatches()
 
 
-## Starts the Paint swatches on workers as an open begins (SwatchTextures.warm_start, no bakes).
+## Paints the procedural Paint swatches into SwatchTextures' cache (no file I/O).
 func start_swatches() -> void:
 	if _tiles.is_empty():
-		SwatchTextures.drop(_swatch_job)
 		var root := _panel.palette_root
-		var albedos := SwatchTextures.paint_albedos(AuthoringPanel.PAINT_GROUPS, root)
-		_swatch_job = SwatchTextures.warm_start(albedos, AuthoringPanel.PAINT_THUMB_PX, root)
+		var names := SwatchTextures.paint_surfaces(AuthoringPanel.PAINT_GROUPS, root)
+		SwatchTextures.warm_surfaces(names, AuthoringPanel.PAINT_THUMB_PX, root)
 
 
-## Builds the Paint tiles once (palette surfaces by role, swatches from each surface's albedo; see
-## the header). Safe to call again.
+## Builds the Paint tiles once (palette surfaces by role, procedural swatches from surface.json).
+## Safe to call again.
 func ensure_tiles() -> void:
 	if not _tiles.is_empty():
 		return
 	var root := _panel.palette_root
-	var surfaces := PaletteLibrary.surfaces(root)
 	for group in AuthoringPanel.PAINT_GROUPS:
 		var field: TileField = _panel.paint_fields[group.role]
 		for surface in PaletteLibrary.surfaces_with_role(String(group.role), root):
@@ -67,9 +59,7 @@ func ensure_tiles() -> void:
 				surface_label(surface),
 				"",
 				tooltip,
-				SwatchTextures.palette_thumbnail(
-					surfaces.get(surface, {}).get("albedo", ""), AuthoringPanel.PAINT_THUMB_PX, root
-				)
+				SwatchTextures.surface_swatch(surface, AuthoringPanel.PAINT_THUMB_PX, root)
 			)
 			# A round swatch frame round the albedo crop, with the ink ring when picked.
 			SwatchFrame.attach(tile)

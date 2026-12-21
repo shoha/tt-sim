@@ -17,7 +17,7 @@ func _screen(source: Callable) -> GraphicsWarmupScreen:
 	var screen: GraphicsWarmupScreen = SCENE.instantiate()
 	screen.sample_sources = [source]
 	screen.marker_path = MARKER
-	screen.shader_paths = ["res://shaders/water.gdshader"]
+	screen.shader_paths = ["res://painter/shaders/painter_water.gdshader"]
 	return screen
 
 
@@ -33,7 +33,8 @@ func _triangle_sample(sample_name: String) -> Dictionary:
 		"name": sample_name,
 		"primitive": Mesh.PRIMITIVE_TRIANGLES,
 		"arrays": arrays,
-		"material": GraphicsWarmup.material_for(load("res://shaders/water.gdshader")),
+		"material":
+		GraphicsWarmup.material_for(load("res://painter/shaders/painter_water.gdshader")),
 		"multimesh": false,
 	}
 
@@ -74,7 +75,10 @@ func test_the_samples_materials_outlive_the_screen() -> void:
 func test_a_background_warm_up_shows_its_bar_only_when_asked() -> void:
 	var screen := _screen(func() -> Array: return [])
 	screen.background = true
-	screen.shader_paths = ["res://shaders/water.gdshader", "res://shaders/waterfall.gdshader"]
+	screen.shader_paths = [
+		"res://painter/shaders/painter_water.gdshader",
+		"res://painter/shaders/painter_waterfall.gdshader",
+	]
 	add_child_autofree(screen)
 	var overlay: CanvasLayer = screen.get_node("%LoadingOverlay")
 	assert_false(overlay.visible, "hidden behind the title")
@@ -124,7 +128,7 @@ func test_a_sample_without_geometry_is_skipped_with_a_warning() -> void:
 func test_texture_blit_shaders_are_queued_for_the_worker() -> void:
 	var blit := "res://shaders/texel_copy_blit.gdshader"
 	var screen := _screen(func() -> Array: return [])
-	screen.shader_paths = ["res://shaders/water.gdshader", blit]
+	screen.shader_paths = ["res://painter/shaders/painter_water.gdshader", blit]
 	add_child_autofree(screen)
 	await wait_until(_done(screen), 10.0, "reaches DONE")
 	assert_eq(screen.worker_shader_paths(), PackedStringArray([blit]))
@@ -232,11 +236,14 @@ func test_every_sample_source_has_a_status_label() -> void:
 
 func test_the_status_line_says_what_each_phase_is_doing() -> void:
 	const PHASE := GraphicsWarmupScreen.Phase
-	assert_eq(GraphicsWarmupScreen.status_for(PHASE.COMPILE, 3, 40, ""), "Starting shaders: 3 of 40")
+	assert_eq(
+		GraphicsWarmupScreen.status_for(PHASE.COMPILE, 3, 40, ""), "Starting shaders: 3 of 40"
+	)
 	assert_eq(GraphicsWarmupScreen.status_for(PHASE.BUILD, 0, 0, "water"), "Gathering water")
 	assert_eq(GraphicsWarmupScreen.status_for(PHASE.BUILD, 0, 0, ""), "Gathering graphics")
 	assert_eq(
-		GraphicsWarmupScreen.status_for(PHASE.BUILD, 4, 26, "buildings"), "Compiling buildings: 5 of 26"
+		GraphicsWarmupScreen.status_for(PHASE.BUILD, 4, 26, "buildings"),
+		"Compiling buildings: 5 of 26"
 	)
 	assert_eq(
 		GraphicsWarmupScreen.status_for(PHASE.BUILD, 26, 26, "buildings"),
@@ -258,7 +265,9 @@ func test_the_status_line_follows_the_worker_while_it_builds() -> void:
 	screen.source_labels = PackedStringArray(["buildings"])
 	add_child_autofree(screen)
 	await wait_until(
-		func() -> bool: return screen._status_now() == "Gathering buildings", 5.0, "names the source"
+		func() -> bool: return screen._status_now() == "Gathering buildings",
+		5.0,
+		"names the source"
 	)
 	assert_eq(screen.phase, GraphicsWarmupScreen.Phase.BUILD)
 	gate.post()

@@ -61,13 +61,12 @@ func test_no_water_part_without_water() -> void:
 
 func test_terrain_and_water_from_prep_match_the_synchronous_build() -> void:
 	var doc := _doc()
-	var plain := AuthoredTerrain.create(doc)
+	var plain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	var plain_dressing := doc.water_dressing.duplicate()
 	var prepared := AuthoredLoadPrep.start(doc).finish()
 	doc.water_dressing = PackedByteArray()
 	var from_prep := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, prepared)
 	assert_eq(doc.water_dressing, plain_dressing, "the dressing lands in the document")
-	assert_eq(from_prep.ground_layers(), plain.ground_layers(), "same layer plan")
 	var chunks := 0
 	for child in plain.get_children():
 		var mesh_node := child as MeshInstance3D

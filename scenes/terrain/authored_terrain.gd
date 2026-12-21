@@ -29,22 +29,16 @@ extends Node3D
 ## update_collision_region() pushes an edit's heights into the collision tiles it touched
 ## (update_collision() into all); refresh_skirt() follows an edit on the map edge.
 ##
-## Ground layers. Every surface
-## the map uses is a layer of the ground's Texture2DArrays, the base at layer 0, and the
-## shader finds the few around each pixel from the document's own index maps (biome slots
-## and density, the painted surfaces' top-4 entries) and a routing table per biome
-## (GroundLayerBinding binds it all; GroundLayers holds the rules, TerrainRules and the
-## shader the automatic dressing). A brush edits the document in place, then calls
-## update_ground_region() with the changed sample rectangle, which replaces the index maps
-## (native copies) and the broad edge's tint there (GroundBroadTint). A biome or surface first
-## painted mid-session appends a layer and sets uniforms; the material is never rebuilt. The
-## broad tint's CPU mirror (get_broad_tint()) is kept for tests.
+## Ground shading is painted by PainterSurfaces (material_override on chunks, GroundGrid tiles,
+## and the skirt). AuthoredTerrain owns the geometry, collision, rule fields, wet dressing texture,
+## height texture, and the shared placeholder ShaderMaterial used to carry fire-glow uniforms
+## (FireField -> FireLook.mirror_glow) and held-paint stroke callbacks (TerraBridge).
 ##
 ## Wet dressing. On a map with water the ground also draws each biome's water bed
 ## and wet shore where MapDocument.water_dressing says (WaterDressing: bed, shore, wet line
 ## per sample; build() computes it, the editor recomputes it after a water or height edit and
-## calls refresh_water_dressing()), as rule surfaces like cliff and scree, and paths yield to
-## the bed. The field is one RGBA8 ImageTexture (water_weights), replaced whole.
+## calls refresh_water_dressing()). The field is one RGBA8 ImageTexture (water_weights), replaced
+## whole.
 ##
 ## Rule fields. The automatic dressing reads two per-vertex fields (curvature and
 ## steepness nearby, TerrainRules.sample_fields) carried in the chunks' UV2. They are kept
@@ -53,36 +47,21 @@ extends Node3D
 ## rebuild carries them into the chunks (mid-stroke only the vertices move).
 ## River exits: rivers leaving the map run on into the skirt (RiverExitMesh, SkirtExits;
 ## apply_river_exits()). The opaque skirt's fade follows the environment (SkirtBackdrop).
-## Ground look: when a biome of the map carries a ground_look, a
-## GroundLookBake child bakes its zones and painted light and binds the ground, the skirt and the
-## biome's grass; build() rebakes, a re-tabling update_ground_region() re-plans (ground_look()).
-## The ground and the skirt draw the plain shaders (no look code at all) until the bake binds a
-## look, which swaps in the looked twins (set_looked); losing the last looked biome swaps back.
 
 ## The ground a brush or zone edit changed, in grid samples (the rectangle the edit passed;
 ## queue_heights and settle_heights add the rule fields' reach; a whole-grid rect for an edit
 ## with none). The ground clipmap (GroundClipmap) rebakes just that part.
 signal ground_edited(sample_rect: Rect2i)
+## Emitted when a held Paint stroke's settled write flushes into MapDocument so document readers
+## (PainterSurfaces' path slots) rebuild from the updated arrays.
+signal held_surfaces_written
 
 const CHUNK_NAME_PREFIX := "TerrainChunk"
 const COLLISION_NAME := "TerrainCollision"
 const SKIRT_NAME := "TerrainSkirt"
-const GROUND_SHADER := preload("res://shaders/authored_ground.gdshader")
-const SKIRT_SHADER := preload("res://shaders/authored_ground_skirt.gdshader")
-## The same with the GROUND LOOK path compiled in (bound by set_looked).
-const GROUND_LOOKED_SHADER := preload("res://shaders/authored_ground_looked.gdshader")
-const SKIRT_LOOKED_SHADER := preload("res://shaders/authored_ground_skirt_looked.gdshader")
-## The skirt's inner ring (TerrainSkirt, the mesh's second surface): the skirt shaders with the
-## shadow reception back, so a caster at the map edge shadows the ground just beyond it.
-const SKIRT_RING_SHADER := preload("res://shaders/authored_ground_skirt_ring.gdshader")
-const SKIRT_RING_LOOKED_SHADER := preload(
-	"res://shaders/authored_ground_skirt_ring_looked.gdshader"
-)
-## The ground's and the skirt's render_priority (GroundPalette.build_ground_material; the skirt
-## duplicates it). Above the foliage's 0, so the opaque passes sort the ground after the foliage
-## and the depth pre-pass runs the ground's fragment only where no card already covers it: 1.39
-## -> 1.09 ms pre-pass at the 100 ft forest's home view, 1080p, pixel-identical
-## (docs/history/performance_log.md "Ground pre-pass").
+## The ground's and the skirt's render_priority. Above the foliage's 0, so the opaque passes sort
+## the ground after the foliage and the depth pre-pass runs the ground's fragment only where no
+## card already covers it (docs/history/performance_log.md "Ground pre-pass").
 const GROUND_RENDER_PRIORITY := 1
 ## The skirt fades out this far past the map edge (skirt_fade_m), the distance stretched
 ## by up to +-SKIRT_WOBBLE with noise; the ring is wide enough for the longest stretch.
@@ -93,15 +72,6 @@ const SKIRT_AABB_HALF_HEIGHT_M := 200.0
 ## A chunk whose heights span no more than this is flat and casts no shadow
 ## (chunk_shadow_casting).
 const FLAT_CHUNK_M := 0.02
-## The palette maps of a ground surface, keyed as in the palette, and the ground shader's
-## layer array of each (GroundLayerArrays).
-const LAYER_MAPS := GroundLayerArrays.UNIFORMS
-## Main-thread time a frame gives prepared layers' uploads (prepare_surfaces) before it stops;
-## one map (a raw-cache read and one layer upload) always goes.
-const PREP_BUDGET_USEC := 4000
-## Set on a ground material built without palette textures (its layers take the neutral earth
-## of GroundLayerArrays.DEFAULTS).
-const FALLBACK_META := &"authored_ground_fallback"
 
 var document: MapDocument = null
 var palette_root: String = PaletteLibrary.DEFAULT_ROOT
@@ -109,6 +79,9 @@ var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 ## refresh less often or off the main thread: the stroke's end edits the whole stroke once more
 ## (settle_heights() emits its rule-field rect), and that edit is followed exactly, at once.
 var stroke_held: bool = false
+## Live surface planes callback during a held Paint stroke on the terrain core (TerraBridge sets
+## it to read TerraDerive.doc_surfaces(rect), and clears it once the settled write lands).
+var held_surfaces: Callable = Callable()
 ## Microseconds, for measurement, of the last update_ground_region() call, its broad refresh,
 ## the last process_heights() call (and chunks it updated), the last refresh_skirt(), and the
 ## rule fields the last settle_heights() recomputed.
@@ -126,8 +99,6 @@ var _material: ShaderMaterial = null
 var _back_caster := false
 var _chunks: Dictionary[Vector2i, MeshInstance3D] = {}
 var _collision: TerrainCollision = null
-## The ground's layers, index maps, routing and broad edge.
-var _layers := GroundLayerBinding.new()
 ## The wet dressing texture (MapDocument.water_dressing; WaterDressing), null without water.
 var _water_texture: ImageTexture = null
 ## The dressing bytes last uploaded to _water_texture, for refresh_water_dressing()'s changed
@@ -139,8 +110,6 @@ var _fields: Dictionary = {}
 var _prepared_chunks: Dictionary = {}
 ## Samples whose rule fields height edits have made stale, recomputed by settle_heights().
 var _fields_dirty: Rect2i = Rect2i()
-## Ground textures loading on background threads (warm_biome_surface), held once loaded.
-var _warmer := TerrainSurfaceWarmer.new()
 ## cell -> TerrainMeshBuilder.chunk_vertex_mirror() of chunks edited in place.
 var _mirrors: Dictionary = {}
 ## cell -> Rect2i of samples waiting for an in-place update, in queue order.
@@ -150,10 +119,8 @@ var _edited: Dictionary = {}
 ## Cells waiting for their settling rebuild.
 var _settling: Dictionary = {}
 var _skirt_dirty: bool = false
-## The skirt's material, made once per build() so a sculpt refresh reuses it.
+## The skirt's placeholder material, made once per build() so a sculpt refresh reuses it.
 var _skirt_material: ShaderMaterial = null
-## The inner ring's material (TerrainSkirt.ring_material), kept in step with _skirt_material.
-var _skirt_ring_material: ShaderMaterial = null
 ## TerrainMeshBuilder.skirt_vertex_mirror() once the edge is first edited, and the samples
 ## waiting for refresh_skirt().
 var _skirt_mirror: Dictionary = {}
@@ -168,13 +135,6 @@ var _chunk_heights: Dictionary = {}
 ## get_height_texture(), and whether height edits made it stale since settle_heights().
 var _height_texture: ImageTexture = null
 var _height_texture_stale: bool = false
-## The ground look's bake, made once the map first has a biome with a look (null before).
-var _look_bake: GroundLookBake = null
-## True while this terrain defers Classic PBR ground machinery (GroundLayerBinding texture arrays,
-## GroundLookBake, GroundClipmap) because Painted overrides the chunks and skirt.
-var _painted_only: bool = false
-## True once Classic ground layers are bound on `_material` (lazily built on switch to Classic).
-var _classic_ground_ready: bool = false
 
 
 func _ready() -> void:
@@ -190,46 +150,12 @@ static func create(
 	doc: MapDocument,
 	root: String = PaletteLibrary.DEFAULT_ROOT,
 	with_chunks: bool = true,
-	prepared: Dictionary = {},
-	painted_only: bool = false
+	prepared: Dictionary = {}
 ) -> AuthoredTerrain:
 	var terrain := AuthoredTerrain.new()
 	terrain.name = "AuthoredTerrain"
-	terrain.build(doc, root, with_chunks, prepared, painted_only)
+	terrain.build(doc, root, with_chunks, prepared)
 	return terrain
-
-
-## Resource paths of every palette texture build() binds for `doc` (GroundPalette, where
-## the palette helpers live), the fire's reserved surfaces included.
-static func texture_paths(
-	doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
-) -> PackedStringArray:
-	return GroundPalette.texture_paths(
-		doc, root, fire_surfaces(doc, root, not doc.water_bodies.is_empty())
-	)
-
-
-## The palette surfaces build() will bind as ground layers for `doc`
-## (GroundLayerBinding.planned_layers: the map's own, then the fire's reserved ones the arrays'
-## capacity step holds): what a load bakes ahead (SurfaceStore.prebake). Water counts from the
-## water bodies too, since the wet dressing that decides it in build() may not be computed yet.
-static func layer_surfaces(
-	doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
-) -> PackedStringArray:
-	var water := not doc.water_bodies.is_empty() or not doc.water_dressing.is_empty()
-	return GroundLayerBinding.planned_layers(doc, root, water, fire_surfaces(doc, root, water))
-
-
-## The surfaces a fire's change brings to `doc` at once (FireSweep.plan_for: the palette's
-## burnt forest biome's ground, cliff, scree and accent surfaces, its water bed and shore on a
-## map with water, and the ash), drawable ones other than the base; none of the biome's when it
-## would draw as the base. build() binds them ahead of their first use
-## (GroundLayerBinding.reserve) and texture_paths() loads them with the map's own, because a
-## fire's op reaches every peer with nothing armed: binding them there read three surfaces'
-## textures from disk and back from the GPU in one frame (78 ms on a fresh 200 ft map, 55 ms
-## of it the layer arrays' sync, 27 to 36 ms with the textures already loaded).
-static func fire_surfaces(doc: MapDocument, root: String, water: bool) -> PackedStringArray:
-	return GroundPalette.fire_surfaces(doc, root, water)
 
 
 ## Builds (or rebuilds from scratch) everything for `doc`; the chunk meshes only with
@@ -238,22 +164,15 @@ func build(
 	doc: MapDocument,
 	root: String = PaletteLibrary.DEFAULT_ROOT,
 	with_chunks: bool = true,
-	prepared: Dictionary = {},
-	painted_only: bool = false
+	prepared: Dictionary = {}
 ) -> void:
 	document = doc
 	palette_root = root
-	_painted_only = painted_only
-	_classic_ground_ready = not painted_only
 	for chunk in _chunks.values():
 		chunk.free()
 	if ground_grid != null:
 		ground_grid.free()
 	ground_grid = null
-	if _look_bake != null:
-		_look_bake.unbind()
-		_look_bake.free()
-		_look_bake = null
 	GroundClipmap.detach(self)
 	_chunks.clear()
 	_mirrors.clear()
@@ -264,23 +183,12 @@ func build(
 	_skirt_dirty = false
 	_fields_dirty = Rect2i()
 	_skirt_material = null
-	_skirt_ring_material = null
-	if _classic_ground_ready:
-		_material = GroundPalette.build_ground_material(doc.base_surface, doc.map_seed, root)
-	else:
-		_material = _make_deferred_material(doc.map_seed)
-	# The wet dressing first: whether the map has water decides the layer list.
+	held_surfaces = Callable()
+	_material = _make_carrier_material(doc.map_seed)
 	if prepared.has(AuthoredLoadPrep.DRESSING):
 		doc.water_dressing = prepared[AuthoredLoadPrep.DRESSING]
 	else:
 		WaterDressing.refresh(doc)
-	_layers = GroundLayerBinding.new()
-	_layers.document = doc
-	_layers.material = _material
-	_layers.palette_root = root
-	if _classic_ground_ready:
-		_layers.reserve = fire_surfaces(doc, root, _has_water())
-		_layers.build(doc, _material, root, _has_water())
 	_bind_water_dressing()
 	_fields = prepared.get(AuthoredLoadPrep.FIELDS, {})
 	if _fields.is_empty():
@@ -291,97 +199,22 @@ func build(
 	update_collision()
 	_build_skirt(prepared.get(AuthoredLoadPrep.SKIRT, {}))
 	_refresh_height_texture()
-	if _classic_ground_ready:
-		_sync_ground_look(true)
-		if GroundClipmap.flag_on():
-			GroundClipmap.attach(self)
 
 
-## True while Classic PBR ground machinery is deferred because Painted draws the ground.
+## Always true: Painted is the sole ground renderer.
 func is_painted_ground() -> bool:
-	return _painted_only and not _classic_ground_ready
+	return true
 
 
-## Switches Classic PBR ground machinery off (Painted active) or lazily materializes it (Classic).
-func set_painted_only(on: bool) -> void:
-	_painted_only = on
-	if on:
-		var cm := GroundClipmap.of(self)
-		if cm != null and not cm.has_override_target():
-			GroundClipmap.detach(self)
-		if _look_bake != null:
-			_look_bake.unbind()
-			_look_bake.free()
-			_look_bake = null
-			set_looked(false)
-		_release_classic_layers()
-	else:
-		ensure_classic_ground()
-
-
-## Lazily binds Classic PBR ground layers, skirt tables, look bake and clipmap when Classic takes
-## over a terrain built under Painted mode. No-op when Classic ground is already ready.
-func ensure_classic_ground() -> void:
-	if _classic_ground_ready or document == null or _material == null:
-		return
-	_classic_ground_ready = true
-	var surface: Dictionary = PaletteLibrary.surfaces(palette_root).get(
-		SurfaceStore.runtime_name(document.base_surface), {}
-	)
-	if GroundPalette.load_texture(palette_root, surface.get("albedo", "")) == null:
-		_material.set_meta(FALLBACK_META, true)
-	elif _material.has_meta(FALLBACK_META):
-		_material.remove_meta(FALLBACK_META)
-	var held_cb := _layers.held_surfaces if _layers != null else Callable()
-	_layers = GroundLayerBinding.new()
-	_layers.held_surfaces = held_cb
-	_layers.reserve = fire_surfaces(document, palette_root, _has_water())
-	_layers.build(document, _material, palette_root, _has_water())
-	_bind_water_dressing()
-	if _skirt_material != null:
-		for uniform in [
-			"layer_grid_origin", "layer_grid_step", "layer_tint", "broad_present", "broad_tint_map"
-		]:
-			_skirt_material.set_shader_parameter(uniform, _material.get_shader_parameter(uniform))
-	_sync_skirt_tables()
-	_sync_ground_look(true)
-	if GroundClipmap.flag_on():
-		GroundClipmap.attach(self)
-
-
-func _make_deferred_material(map_seed: int) -> ShaderMaterial:
+func _make_carrier_material(map_seed: int) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	material.shader = GROUND_SHADER
 	material.render_priority = GROUND_RENDER_PRIORITY
 	material.set_shader_parameter("breakup_seed", map_seed & 0x7fffffff)
 	return material
 
 
-func _release_classic_layers() -> void:
-	if not _classic_ground_ready:
-		return
-	_classic_ground_ready = false
-	var held_cb := _layers.held_surfaces if _layers != null else Callable()
-	_layers = GroundLayerBinding.new()
-	_layers.document = document
-	_layers.material = _material
-	_layers.palette_root = palette_root
-	_layers.held_surfaces = held_cb
-	var clear_uniforms: Array = GroundLayerArrays.UNIFORMS.values()
-	clear_uniforms.append_array(Array(GroundLayerBinding.INDEX_MAPS))
-	clear_uniforms.append_array(
-		["broad_tint_map", "look_tex_0", "look_tex_1", "look_tex_2", "look_tex_3", "look_steep"]
-	)
-	for mat in [_material, _skirt_material, _skirt_ring_material]:
-		if mat == null:
-			continue
-		for uniform in clear_uniforms:
-			mat.set_shader_parameter(uniform, null)
-		for flag in ["look_present", "biome_present", "paint_present", "broad_present"]:
-			mat.set_shader_parameter(flag, 0)
-
-
-## The shared ground material.
+## The shared ground carrier material (carries fire-glow and wet-dressing parameters mirrored by
+## PainterSurfaces).
 func get_material() -> ShaderMaterial:
 	return _material
 
@@ -397,84 +230,14 @@ func set_back_caster(on: bool) -> void:
 		TerrainBackCaster.apply(chunk, TerrainBackCaster.casting(chunk), on)
 
 
-## The skirt's material (a duplicate of the ground's, made by build()), or null.
+## The skirt's carrier material, made once per build(), or null.
 func get_skirt_material() -> ShaderMaterial:
 	return _skirt_material
 
 
-## The inner ring's material (the skirt's second surface and the river channel patch), or null.
-## It follows the skirt's material uniform for uniform (sync_skirt_ring()). Read by tests.
-func get_skirt_ring_material() -> ShaderMaterial:
-	return _skirt_ring_material
-
-
-## Copies the skirt material's uniforms onto the ring's, after code that wrote them to the skirt
-## alone (GroundLookBake's tables). The terrain's own syncs call it themselves.
-func sync_skirt_ring() -> void:
-	if _skirt_material != null and _skirt_ring_material != null:
-		TerrainSkirt.sync_ring(_skirt_material, _skirt_ring_material)
-
-
-## The ground look's bake (GroundLookBake), or null while no biome of the map carries a look.
-func ground_look() -> GroundLookBake:
-	return _look_bake
-
-
-## The ground shader for the skirt (`skirt`) or the map, with the look path (`looked`) or not.
-static func ground_shader(skirt: bool, looked: bool) -> Shader:
-	if skirt:
-		return SKIRT_LOOKED_SHADER if looked else SKIRT_SHADER
-	return GROUND_LOOKED_SHADER if looked else GROUND_SHADER
-
-
-## The shader for the skirt's inner ring, with the look path (`looked`) or not.
-static func ring_shader(looked: bool) -> Shader:
-	return SKIRT_RING_LOOKED_SHADER if looked else SKIRT_RING_SHADER
-
-
-## True while the ground draws the looked shader (set_looked).
-func is_looked() -> bool:
-	return _material != null and _material.shader.resource_path.contains("_looked")
-
-
-## Binds the looked shaders (`looked`) or the plain ones on the ground and the skirt, keeping
-## every uniform. GroundLookBake calls it with the tables it binds, so the variant follows the
-## map's looked biomes on every peer (each rebuilds and re-plans from its own document). A
-## ground clipmap (GroundClipmap) puts its own variant back the frame after.
-func set_looked(looked: bool) -> void:
-	if _material != null and _material.shader != ground_shader(false, looked):
-		_material.shader = ground_shader(false, looked)
-	if _skirt_material != null and _skirt_material.shader != ground_shader(true, looked):
-		_skirt_material.shader = ground_shader(true, looked)
-	if _skirt_ring_material != null and _skirt_ring_material.shader != ring_shader(looked):
-		_skirt_ring_material.shader = ring_shader(looked)
-		sync_skirt_ring()
-
-
-## Bakes the ground look again from the palette's looks as they are now (the biome designer
-## edits a biome's look in place): one GPU pass per looked biome, no map rebuild.
-func refresh_ground_look() -> void:
-	_sync_ground_look(true)
-
-
-## Brings the ground look up to the document (see GroundLookBake.sync); makes its node when a
-## biome with a look first appears. Nothing at all for a map whose biomes carry none.
-func _sync_ground_look(rebake: bool) -> void:
-	if not _classic_ground_ready:
-		return
-	if _look_bake == null:
-		if not GroundLookBake.has_look(document, palette_root):
-			return
-		_look_bake = GroundLookBake.new()
-		_look_bake.terrain = self
-		add_child(_look_bake)
-	_look_bake.sync(rebake)
-
-
-## The ground skirt: the base surface continued past the map edge, fading into the backdrop
-## (see SKIRT in shaders/authored_ground.gdshaderinc), so a zoomed-out view shows the map
-## dissolving into the background instead of a cut rectangle; the rivers that leave the map
-## run on in it (SkirtExits children; see the header). Decoration only: no
+## The ground skirt: the base surface continued past the map edge, fading into the backdrop,
+## so a zoomed-out view shows the map dissolving into the background instead of a cut rectangle;
+## the rivers that leave the map run on in it (SkirtExits children). Decoration only: no
 ## collision, no shadow casting, and Constants.BOUNDS_EXEMPT_META keeps it out of the pan
 ## bounds and the reflection probe. Rebuilt by build(); a height edit on the map edge
 ## refreshes its geometry (refresh_skirt(); its inner edge copies the boundary heights).
@@ -494,26 +257,16 @@ func _build_skirt(parts: Dictionary = {}) -> void:
 	if old != null:
 		old.free()
 	if _skirt_material == null:
-		_skirt_material = TerrainSkirt.material(
-			_material, _layers, document, SKIRT_FADE_M, SKIRT_WOBBLE
-		)
-	if _skirt_ring_material == null:
-		_skirt_ring_material = TerrainSkirt.ring_material(
-			_skirt_material, is_looked(), TerrainSkirt.ring_edge_m(skirt_width_m())
-		)
+		_skirt_material = TerrainSkirt.material(_material, document, SKIRT_FADE_M, SKIRT_WOBBLE)
 	if parts.is_empty():
 		parts = RiverExitMesh.skirt_parts(document, skirt_width_m(), SKIRT_FADE_M, SKIRT_WOBBLE)
 	_exits = parts.get("exits", {})
-	var mesh := TerrainSkirt.mesh(
-		parts.skirt, _skirt_material, _skirt_ring_material, int(parts.get("ring_split", 0))
-	)
+	var mesh := TerrainSkirt.mesh(parts.skirt, _skirt_material)
 	_skirt_mirror = parts.get("mirror", {})  # Built with the parts; refresh_skirt() needs it.
 	_channel_mirror = {}
 	_skirt_rect = Rect2i()
 	var skirt := SkirtExits.decoration(SKIRT_NAME, mesh)
-	SkirtExits.decorate(
-		skirt, _exits, _skirt_material, document, SKIRT_FADE_M, SKIRT_WOBBLE, _skirt_ring_material
-	)
+	SkirtExits.decorate(skirt, _exits, _skirt_material, document, SKIRT_FADE_M, SKIRT_WOBBLE)
 	_sync_skirt_water()
 	add_child(skirt)
 
@@ -535,7 +288,6 @@ func _sync_skirt_water() -> void:
 	if _skirt_material != null:
 		var channel := not _exits.is_empty() and _has_water()
 		SkirtExits.sync_water(_skirt_material, _material, channel)
-		sync_skirt_ring()
 
 
 ## Brings the skirt's geometry up to the current boundary heights (a sculpt edit on the map
@@ -576,100 +328,41 @@ func refresh_skirt() -> void:
 	last_skirt_usec = Time.get_ticks_usec() - started
 
 
-## The palette surface of each ground layer, in layer order (the base first).
-func ground_layers() -> PackedStringArray:
-	return _layers.layers()
-
-
-## The ground's binding (layer list, routing, index maps, broad edge). Do not modify.
-func layer_binding() -> GroundLayerBinding:
-	return _layers
-
-
-## The broad edge's CPU tint mirror (GroundBroadTint.tint_plane: RGBAF, one texel per sample,
-## premultiplied color and weight). Do not modify.
-func get_broad_tint() -> Image:
-	return _layers.tint_mirror
-
-
 ## The whole-grid rule fields {"curvature", "steep"} the chunks carry in UV2
 ## (TerrainRules.sample_fields). Do not modify.
 func get_rule_fields() -> Dictionary:
 	return _fields
 
 
-## Brings the ground up to the document's biome masks and painted surfaces after an edit of
-## the samples in `sample_rect` (sample coordinates, position = first sample, size in
-## samples; clipped to the grid): the index maps are replaced whole (the document's bytes,
-## native copies) and the broad edge's tint recomputed over the rectangle. Call it after
-## every mask or paint edit with a rectangle covering every sample changed since the last
-## call. A biome or painted surface added to the document since the last call first gets its
-## layers (appended; only uniforms and new array layers are set). An empty `sample_rect` re-plans
-## the tables alone (a Paint stroke's end, after its dabs refreshed their own samples): it emits
-## ground_edited over the whole grid only when that rebuilt the broad tint whole, since otherwise
-## no sample draws differently (the ground clipmap then patches the stroke alone).
+## Emits ground_edited for `sample_rect` (clipped to the grid) so PainterSurfaces and
+## GroundClipmap refresh the edited region of the painted zone maps and baked clipmap strips.
 func update_ground_region(sample_rect: Rect2i) -> void:
 	var start := Time.get_ticks_usec()
 	var grid := Rect2i(0, 0, document.samples_x(), document.samples_z())
-	if not _classic_ground_ready:
-		last_broad_update_usec = 0
-		last_biome_update_usec = Time.get_ticks_usec() - start
-		if sample_rect.has_area():
-			ground_edited.emit(sample_rect.intersection(grid))
-		return
-	var retabled := _layers.needs_retable(_has_water())
-	var whole := _layers.update_region(sample_rect.intersection(grid), _has_water())
-	if retabled:
-		_sync_skirt_tables()
-		_sync_ground_look(false)
-	last_broad_update_usec = _layers.last_broad_usec
+	last_broad_update_usec = 0
 	last_biome_update_usec = Time.get_ticks_usec() - start
-	if whole:
-		ground_edited.emit(grid)
-	elif sample_rect.has_area():
+	if sample_rect.has_area():
 		ground_edited.emit(sample_rect.intersection(grid))
 
 
 ## Brings the ground's wet dressing up to the document's water_dressing (WaterDressing
-## .refresh(), which the caller runs after a water or height edit): re-tables the layers when
-## the map gains or loses water (the bed and shore surfaces are layers only with water) and
-## uploads the field (the whole texture: about 0.25 MB on a 200 ft map). ground_edited marks only
-## the samples whose dressing bytes changed since the last upload (WaterDressing.changed_rect),
-## nothing when none did (a raise far from water), and the whole grid after a re-table: every
-## listener grows the rect by what its texels read around a sample.
+## .refresh(), which the caller runs after a water or height edit) and uploads the field.
+## ground_edited marks only the samples whose dressing bytes changed since the last upload
+## (WaterDressing.changed_rect), nothing when none did, and the whole grid when water first
+## appears or disappears.
 func refresh_water_dressing() -> void:
 	var grid := Rect2i(0, 0, document.samples_x(), document.samples_z())
 	var changed := WaterDressing.changed_rect(
 		_bound_dressing, document.water_dressing, grid.size.x, grid.size.y
 	)
-	if not _classic_ground_ready:
-		var toggled := _bound_dressing.is_empty() != document.water_dressing.is_empty()
-		if toggled or changed.has_area():
-			_bind_water_dressing()
-		_sync_skirt_water()
-		if toggled:
-			ground_edited.emit(grid)
-		elif changed.has_area():
-			ground_edited.emit(changed)
-		return
-	var retabled := _layers.needs_retable(_has_water())
-	if retabled:
-		update_ground_region(Rect2i())
-	if retabled or changed.has_area():
+	var toggled := _bound_dressing.is_empty() != document.water_dressing.is_empty()
+	if toggled or changed.has_area():
 		_bind_water_dressing()
 	_sync_skirt_water()
-	if retabled:
+	if toggled:
 		ground_edited.emit(grid)
 	elif changed.has_area():
 		ground_edited.emit(changed)
-
-
-## The skirt follows the ground's layer arrays and its edge surface after a re-table.
-func _sync_skirt_tables() -> void:
-	if _skirt_material != null:
-		GroundAccents.sync_skirt(_skirt_material, _material)
-		TerrainSkirt.sync_ground(_skirt_material, document, _layers)
-		_sync_skirt_water()
 
 
 ## The wet dressing texture (WaterDressing layout), or null with no water. Do not modify.
@@ -679,8 +372,8 @@ func get_water_texture() -> ImageTexture:
 
 ## Whether the document's wet dressing gained or lost its field since the last upload (the first
 ## water on a map, or the last one gone) and refresh_water_dressing() has not run yet: that refresh
-## re-tables the layers and marks the whole grid, so a follower of ground_edited that reads the
-## dressing can wait for it rather than rebuild whole now and again then.
+## marks the whole grid, so a follower of ground_edited that reads the dressing can wait for it
+## rather than rebuild whole now and again then.
 func water_dressing_pending() -> bool:
 	return document != null and document.water_dressing.size() != _bound_dressing.size()
 
@@ -705,116 +398,6 @@ func _bind_water_dressing() -> void:
 		_water_texture = ImageTexture.create_from_image(image)
 	_material.set_shader_parameter("water_weights", _water_texture)
 	_material.set_shader_parameter("water_present", 1)
-
-
-## Starts loading the surface textures of palette biome `biome_id` (ground, cliff, scree,
-## accents) on background threads, so the first dab that gives one a slot binds cached
-## textures instead of loading them on the main thread (21 to 25 ms for a new surface,
-## measured). Harmless for surfaces already bound or the base.
-func warm_biome_surface(biome_id: String) -> void:
-	if not _classic_ground_ready:
-		return
-	var biome := PaletteLibrary.biome(biome_id, palette_root)
-	var bound := ground_layers()
-	var names := GroundAccents.surface_names(biome.get("ground_accents", []))
-	var keys := ["ground_surface", "cliff_surface", "scree_surface"]
-	if _has_water():
-		keys.append_array(["water_bed_surface", "shore_surface"])
-	for key in keys:
-		names.append(biome.get(key, ""))
-	for surface_name: String in names:
-		if surface_name == "" or surface_name == document.base_surface or bound.has(surface_name):
-			continue
-		warm_surface(surface_name)
-
-
-## Starts loading the textures of palette surface `surface_name` on background threads
-## (see warm_biome_surface; the Paint tool warms a surface when its tile is picked).
-func warm_surface(surface_name: String) -> void:
-	if not _classic_ground_ready:
-		return
-	_warmer.request(palette_root, surface_name)
-	if not _warmer.is_idle():
-		set_process(true)
-
-
-## Binds the ground layers of palette surfaces `surfaces` ahead of their first use, a few maps
-## per frame (GroundLayerBinding.prepare: the first dab, landing or Dress that brings one then
-## sets only uniforms). Harmless for surfaces already bound, the base or unavailable ones.
-func prepare_surfaces(surfaces: PackedStringArray) -> void:
-	if not _classic_ground_ready or _layers == null:
-		return
-	_layers.prepare(surfaces)
-	if _layers.is_preparing():
-		set_process(true)
-
-
-## Prepares the layers the map's first water brings (each biome's water bed and shore and the
-## base's; prepare_surfaces), when the map has none yet: the Water tool calls it when picked.
-func prepare_water() -> void:
-	if not _classic_ground_ready or _layers == null or document == null or _has_water():
-		return
-	_prepare_wanted(GroundLayerBinding.gather_inputs(document, palette_root, true))
-
-
-## Prepares exactly the layers the first dab of palette biome `biome_id` brings
-## (GroundLayers.wanted of the document's biome list with the biome added: its ground, rules and
-## drawable accents, none for a biome drawn as the base), so a prepare never binds a layer the
-## stroke does not use. Nothing when the map already has the biome. The biome pick calls it.
-func prepare_biome(biome_id: String) -> void:
-	if (
-		not _classic_ground_ready
-		or _layers == null
-		or document == null
-		or biome_id == ""
-		or biome_id in document.biome_ids
-	):
-		return
-	var ids := document.biome_ids.duplicate()
-	ids.append(biome_id)
-	_prepare_wanted(GroundLayerBinding.gather_inputs(document, palette_root, _has_water(), ids))
-
-
-## prepare_surfaces() for every surface GroundLayers.wanted(`inputs`) names.
-func _prepare_wanted(inputs: Dictionary) -> void:
-	var wants := GroundLayers.wanted(inputs)
-	var names: PackedStringArray = wants.get("surfaces", PackedStringArray()).duplicate()
-	names.append_array(wants.get("accents", PackedStringArray()))
-	prepare_surfaces(names)
-
-
-## Collects finished warm-up loads, holding each texture until the node goes, so the
-## resource cache keeps it for the layer bind; uploads prepared layers within PREP_BUDGET_USEC
-## a frame (at least one map).
-func _process(_delta: float) -> void:
-	_warmer.collect()
-	var started := Time.get_ticks_usec()
-	while _layers != null and _layers.prepare_step():
-		if Time.get_ticks_usec() - started >= PREP_BUDGET_USEC:
-			break
-	if _warmer.is_idle() and (_layers == null or not _layers.is_preparing()):
-		set_process(false)
-
-
-func _exit_tree() -> void:
-	_warmer.release()
-
-
-## Rebuilds the ground layers from scratch, as every load does, when the session's list ran
-## past GroundLayers.MAX_LAYERS (a fresh, compacted list may hold every surface again).
-## Called on save. Returns true when it rebuilt (the whole ground is edited: a clipmap rebakes).
-func replan_ground_layers() -> bool:
-	if not _classic_ground_ready or not _layers.overflowed():
-		return false
-	_layers.build(document, _material, palette_root, _has_water())
-	_sync_skirt_tables()
-	ground_edited.emit(Rect2i(0, 0, document.samples_x(), document.samples_z()))
-	return true
-
-
-## The broad edge's tint map (see GroundBroadTint.broad_image). Do not modify. Read by tests.
-func get_broad_texture() -> ImageTexture:
-	return _layers.broad_texture
 
 
 ## Every chunk cell that currently has a mesh.

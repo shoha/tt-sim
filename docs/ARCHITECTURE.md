@@ -1567,8 +1567,9 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   StandardMaterial3D ground with the same textures (+0.43-0.56 ms at the home view,
   1920x1080, in-run interleaved on an idle GPU; `docs/history/performance_log.md` "In-game authoring: pinned
   performance pass").
-- **Ground layers (P3-4):** one table of up to 8 slots blends over the base surface
-  (`GroundLayerTable`, `utils/terrain/ground_layer_table.gd`, pure; bound by AuthoredTerrain). A slot
+- **Ground layers:** managed by `GroundLayers` (`utils/terrain/ground_layers.gd`) and
+  `GroundLayerBinding` (`scenes/terrain/ground_layer_binding.gd`); see
+  [systems/authored_terrain.md](systems/authored_terrain.md). A slot
   is PAINTED (a `MapDocument.surface_ids` surface; its channel is the painted weight),
   GROUND (a painted biome's `ground_surface`; its channel is that biome's density, biomes
   sharing a surface share it, the base is the remainder) or RULE (a biome's
@@ -1622,7 +1623,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   forest's duff) cut out of each biome's ground, from the palette's per-biome
   `ground_accents` (surface, coverage, scale_m; `PaletteLibrary.ground_accents`, contract
   section 9). `GroundAccents` (`utils/terrain/ground_accents.gd`, pure) is the CPU twin of the mask
-  and packs the uniforms; `GroundLayerTable` gives each ground component (a GROUND slot or the
+  and packs the uniforms; `GroundLayers` gives each ground component (a GROUND slot or the
   base) the accents of its dominant biome (the biome that picks its cliff and scree; the
   base: of the biome on the base surface, else the palette's first biome on it,
   `GroundAccents.base_accents`). **Precedence:** painted > automatic cliff and scree >
@@ -1741,7 +1742,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   mass may sit on a zone color the ground no longer shows there.
 - **Two-scale edge (T7):** that frayed edge is decimeters wide and alone read like a decal
   beside a Blender map's layers, which fade over meters. A second, broad scale:
-  `GroundLayerTable.broad_image()` box-filters each weight mirror by `BROAD_FACTOR` (14
+  `GroundBroadTint.broad_image()` box-filters the tint mirror by `BROAD_FACTOR` (14
   samples, 3.5 m per texel at 0.25 m; natively, via `Image.resize` trilinear), bound as
   `layer_broad_a` / `_b` and read with a cubic B-spline for GROUND slots and, since P3-6,
   painted built slots at a lower strength (`layer_trample_mask`, `paint_broad_strength`

@@ -5,18 +5,14 @@ extends GutTest
 ## glow and SSAO from the sheet and keeps the level's sun direction; it follows the sun and the
 ## preset; and leaving it restores every Environment and DirectionalLight3D property exactly.
 
-var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
 var _root: Node3D = null
 
 
 func before_each() -> void:
-	_saved_choice = RenderStyle.choice
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	_root = Node3D.new()
 
 
 func after_each() -> void:
-	RenderStyle.choice = _saved_choice
 	_root.free()
 
 
@@ -43,9 +39,10 @@ static func _props(target: Object) -> Dictionary:
 func test_painted_takes_the_light_from_the_sheet_and_keeps_the_suns_direction() -> void:
 	var manager := _manager()
 	var sun := manager.get_sun_light()
-	var basis_before := sun.basis
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
-	manager.apply_render_style()
+	var expected_dir := DefaultSun.settings_for_time(12.0)
+	expected_dir.mode = "on"
+	expected_dir.elevation_degrees = 50.0
+	expected_dir.azimuth_degrees = 120.0
 	var env := manager.get_world_environment().environment
 	var sheet := PainterSheet.load_sheet("core")
 	assert_eq(env.tonemap_mode, Environment.TONE_MAPPER_LINEAR)
@@ -53,13 +50,18 @@ func test_painted_takes_the_light_from_the_sheet_and_keeps_the_suns_direction() 
 	assert_false(env.glow_enabled)
 	assert_false(env.ssao_enabled)
 	assert_eq(env.background_mode, Environment.BG_SKY)
-	assert_true(env.sky.sky_material.has_meta(EyeSky.PAINTED_LOOK_SKY_META), "the painted sky is on")
+	assert_true(
+		env.sky.sky_material.has_meta(EyeSky.PAINTED_LOOK_SKY_META), "the painted sky is on"
+	)
 	var ambient := PainterSheet.tone(sheet, "summer", "ambient", 50.0)
 	assert_true(env.ambient_light_color.is_equal_approx(ambient))
 	assert_true(sun.light_color.is_equal_approx(PainterSheet.tone(sheet, "summer", "sun", 50.0)))
-	assert_almost_eq(sun.light_energy, PainterSheet.number(sheet, "summer", "sun-energy", 50.0), 1e-5)
+	assert_almost_eq(
+		sun.light_energy, PainterSheet.number(sheet, "summer", "sun-energy", 50.0), 1e-5
+	)
 	assert_eq(sun.shadow_blur, PainterScene.SHADOW_BLUR)
-	assert_true(sun.basis.is_equal_approx(basis_before), "the level's sun direction stays")
+	assert_almost_eq(sun.rotation_degrees.x, -50.0, 1e-3, "the level's sun elevation stays")
+	assert_almost_eq(sun.rotation_degrees.y, 120.0, 1e-3, "the level's sun azimuth stays")
 	assert_eq(manager.get_render_style()["mood"], "summer")
 
 
@@ -110,8 +112,6 @@ func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 	const MAX_SHADOW := 0.45
 	for preset: String in ["outdoor_day", "outdoor_sunset", "outdoor_overcast", "arctic", "desert"]:
 		var manager := _manager(preset)
-		RenderStyle.choice = RenderStyle.CHOICE_PAINTED
-		manager.apply_render_style()
 		var sun := manager.get_sun_light()
 		for span: Vector2 in [Vector2(17.0, 21.5), Vector2(2.5, 8.0)]:
 			var worst := Vector4.ZERO
@@ -147,8 +147,7 @@ func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 			assert_lt(worst.z, MAX_LIT, what)
 			assert_lt(worst.w, MAX_SHADOW, what)
 			assert_gt(low, 8.9, "%s: the key never stands under key-min while the sun is up" % what)
-		RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-		manager.apply_render_style()
+		manager.clear()
 
 
 ## What the painted ground shows across sunset and sunrise, in DefaultSun steps under every mood:
@@ -223,7 +222,9 @@ func test_the_blue_hour_fades_the_lit_amount_through_zero() -> void:
 	for h: float in [18.5, 23.0, 1.0, 7.0]:
 		var el := DefaultSun.settings_for_time(h).elevation_degrees
 		assert_eq(PainterScene.key_lit(el), 1.0, "%.1f h (%.2f deg) stands outside it" % [h, el])
-	assert_eq(PainterScene.key_lit_in({}, "summer", 0.0), 1.0, "no key-min or moon-el: no blue hour")
+	assert_eq(
+		PainterScene.key_lit_in({}, "summer", 0.0), 1.0, "no key-min or moon-el: no blue hour"
+	)
 	var core := PainterSheet.load_sheet("core")
 	assert_eq(PainterScene.key_lit_in(core, "summer", 0.0), 0.0, "core aims the key")
 	assert_almost_eq(PainterScene.key_shadow(0.0), 0.0, 1e-6, "no shadows in the hold")
@@ -244,7 +245,9 @@ func test_flat_faces_fade_through_the_blue_hour_and_crowns_do_not() -> void:
 			var material := ShaderMaterial.new()
 			material.shader = load(path) as Shader
 			buildings._tone(material, PainterBuildings.kind_of("roof_tile"), sheet)
-			assert_eq(material.get_shader_parameter(&"key_lit"), want, "%s at %.0f deg" % [path, el])
+			assert_eq(
+				material.get_shader_parameter(&"key_lit"), want, "%s at %.0f deg" % [path, el]
+			)
 		var village := PainterVillage.new()
 		village.applied = {"sheet": "core", "mood": "summer", "elevation": el}
 		var prop := ShaderMaterial.new()
@@ -302,15 +305,13 @@ func test_valley_air_follows_the_sheet_by_the_hour() -> void:
 ## the sheet's valley-air tone and amount over the ground's spread, plus the far darks by the
 ## sheet's far-air-amount; the fog stays Classic's; the debug switch and leaving Painted zero both
 ## amounts; the Environment is restored exactly.
-func test_valley_air_settles_in_the_hollows_and_restores() -> void:
+func test_valley_air_settles_in_the_hollows_and_clears_on_unload() -> void:
 	var manager := _manager("outdoor_day", 20.0)
 	var world := manager.get_world_environment()
 	var env := world.environment
 	env.fog_height_density = 0.0
 	env.fog_enabled = false
 	manager.set_valley_ground(Vector2(-2.0, 8.0))
-	var before := _props(env)
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 	manager.apply_render_style()
 	assert_false(env.fog_enabled, "the valley air is no fog")
 	assert_almost_eq(env.fog_height_density, 0.0, 1e-6)
@@ -337,11 +338,9 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 		assert_almost_eq(air.knee, PainterScene.DARKS_KNEE, 1e-6)
 		assert_almost_eq(air.ground_mid, 3.0, 1e-6)
 		assert_true(air.is_drawing())
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-	manager.apply_render_style()
+	manager.clear()
 	if air != null:
-		assert_false(air.is_drawing(), "outside Painted the pass draws nothing")
-	assert_eq(_props(env), before, "every Environment property is back")
+		assert_false(air.is_drawing(), "on clear the pass draws nothing")
 
 
 ## An edit that moves the ground's range (a map's first river carves below its lowest ground) eases
@@ -352,7 +351,6 @@ func test_an_edit_eases_the_valley_air_to_its_new_ground() -> void:
 	var world := manager.get_world_environment()
 	world.environment.fog_height_density = 0.0
 	manager.set_valley_ground(Vector2(-2.0, 8.0))
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 	manager.apply_render_style()
 	var look := manager.get_painter() as PaintedLook
 	var painter: PainterScene = look.scene if look != null else null
@@ -378,8 +376,7 @@ func test_an_edit_eases_the_valley_air_to_its_new_ground() -> void:
 		for i in 200:
 			painter.call("_draw_ground", Vector2(-4.0 + 0.01 * (i % 2), 8.0))
 		gut.p("valley air redraw: %.1f us per frame" % ((Time.get_ticks_usec() - t0) / 200.0))
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-	manager.apply_render_style()
+	manager.clear()
 
 
 ## The valley air's defaults: golden light on lit ground with the light haze in front, stronger.
@@ -406,7 +403,13 @@ func test_valley_air_relief_grows_with_the_typical_ground() -> void:
 	var calm := PainterScene.air_relief(lows.y - lows.x, 6.52)
 	assert_between(calm, 0.1, 0.25, "a flat meadow beside one hill: a little air")
 	var valley := PackedVector2Array(
-		[Vector2(-2.0, -1.0), Vector2(0.5, 1.5), Vector2(1.5, 2.5), Vector2(2.5, 3.5), Vector2(3.0, 6.0)]
+		[
+			Vector2(-2.0, -1.0),
+			Vector2(0.5, 1.5),
+			Vector2(1.5, 2.5),
+			Vector2(2.5, 3.5),
+			Vector2(3.0, 6.0)
+		]
 	)
 	lows = GroundGrid.air_lows(valley, tiles, dry)
 	assert_eq(lows, Vector2(-2.0, 1.5), "the lowest low and the dry median")
@@ -452,7 +455,9 @@ func test_valley_air_base_plus_relief() -> void:
 	lows = GroundGrid.air_lows(river, tiles, PackedByteArray([0, 0, 1, 1, 0]))
 	var river_relief := PainterScene.air_relief(lows.y - lows.x, 0.2)
 	assert_almost_eq(river_relief, 0.0, 1e-6, "a river alone raises no relief")
-	assert_eq(PainterScene.air_share(river_relief), PainterScene.AIR_BASE_SHARE, "a river: base air")
+	assert_eq(
+		PainterScene.air_share(river_relief), PainterScene.AIR_BASE_SHARE, "a river: base air"
+	)
 	# A valley reaches the full air.
 	assert_almost_eq(PainterScene.air_share(1.0), 1.0, 1e-6, "a valley: the full air")
 
@@ -475,7 +480,9 @@ func test_air_gold_chroma_cap() -> void:
 		PainterAir.chroma_cap(vivid, vivid_gold, 0.16).length(), 0.2, 1e-5, "past the cap: its own"
 	)
 	assert_eq(PainterAir.chroma_cap(carve, carve_gold, 0.0), carve_gold, "0 is no cap")
-	assert_true(PainterAir.GLSL.contains("chroma_cap(lab.yz, lab.yz + tgt"), "the pass caps the gold")
+	assert_true(
+		PainterAir.GLSL.contains("chroma_cap(lab.yz, lab.yz + tgt"), "the pass caps the gold"
+	)
 
 
 ## The air pass's far darks: the screen edges' depths on the ground's middle plane. Pure.
@@ -489,31 +496,27 @@ func test_air_edge_depths() -> void:
 	assert_eq(PainterAir.edge_depths(Vector4(10.0, 0.0, 3.0, 0.0), 0.0), Vector2.ZERO, "level")
 
 
-func test_leaving_painted_restores_the_environment_and_sun_exactly() -> void:
-	var manager := _manager()
-	var env := manager.get_world_environment().environment
-	var sun := manager.get_sun_light()
+func test_scene_release_restores_the_environment_and_sun_for_reapply() -> void:
+	var scene := PainterScene.new()
+	var env := EnvironmentPresets.create_environment("outdoor_day")
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color(0.9, 0.85, 0.8)
+	sun.light_energy = 1.2
+	sun.shadow_blur = 2.0
+	sun.shadow_opacity = 0.75
 	var env_before := _props(env)
 	var sun_before := _props(sun)
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
-	manager.apply_render_style()
+	assert_true(scene.take(env, sun, "core", "summer", 50.0))
 	assert_ne(_props(env), env_before, "Painted changed the environment")
-	# Edits under Painted go through Classic first, so the restore is still exact.
-	manager.apply_rendering_toggles(false, false, false)
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-	manager.apply_render_style()
-	manager.apply_rendering_toggles(
-		env_before["ssao_enabled"], env_before["ssr_enabled"], env_before["sdfgi_enabled"]
-	)
+	scene.release()
 	assert_eq(_props(env), env_before, "every Environment property is back")
 	assert_eq(_props(sun), sun_before, "every sun property is back")
-	assert_false(manager.get_painter().is_active())
+	assert_false(scene.is_active())
+	sun.free()
 
 
-func test_a_sun_change_under_painted_restores_to_the_new_classic_sun() -> void:
+func test_a_sun_change_under_painted_tracks_the_new_time_of_day() -> void:
 	var manager := _manager()
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
-	manager.apply_render_style()
 	var sheet := PainterSheet.load_sheet("core")
 	var low := DefaultSun.settings_for_time(17.5)
 	low.mode = "on"
@@ -521,47 +524,44 @@ func test_a_sun_change_under_painted_restores_to_the_new_classic_sun() -> void:
 	var sun := manager.get_sun_light()
 	var want := PainterSheet.tone(sheet, "summer", "sun", low.elevation_degrees)
 	assert_true(sun.light_color.is_equal_approx(want), "the sun follows the time of day")
-	assert_almost_eq(sun.rotation_degrees.x, -low.elevation_degrees, 1e-3, "direction from the level")
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-	manager.apply_render_style()
-	assert_true(sun.light_color.is_equal_approx(low.color), "Classic shows the level's own color")
-	assert_almost_eq(sun.light_energy, low.energy, 1e-5)
-	assert_eq(sun.shadow_blur, 2.0)
+	assert_almost_eq(
+		sun.rotation_degrees.x, -low.elevation_degrees, 1e-3, "direction from the level"
+	)
+	assert_eq(sun.shadow_blur, PainterScene.SHADOW_BLUR)
+	manager.clear()
 
 
-func test_a_classic_only_preset_draws_classic_and_restores() -> void:
+func test_an_indoor_preset_draws_painted_in_enclosed_provisional() -> void:
 	var manager := _manager()
-	var reference := _manager("dungeon_dark")
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
-	manager.apply_render_style()
 	manager.apply_environment_settings("dungeon_dark", {})
-	assert_eq(manager.get_render_style()["style"], RenderStyle.CLASSIC)
+	assert_eq(manager.get_render_style()["mood"], RenderStyle.ENCLOSED_MOOD)
 	var env := manager.get_world_environment().environment
-	var ref_env := reference.get_world_environment().environment
-	assert_eq(env.tonemap_mode, ref_env.tonemap_mode)
-	assert_true(env.ambient_light_color.is_equal_approx(ref_env.ambient_light_color))
-	assert_eq(env.sky, ref_env.sky)
-	manager.apply_environment_settings("outdoor_sunset", {})
-	assert_eq(manager.get_render_style()["mood"], "dusk", "a painted preset paints again")
 	assert_eq(env.tonemap_mode, Environment.TONE_MAPPER_LINEAR)
+	var sky_mat := env.sky.sky_material as ShaderMaterial
+	assert_eq(sky_mat.get_shader_parameter(&"void_on"), 1.0, "enclosed mood draws void sky")
+	assert_true(LightPoolField.shared().is_active(), "enclosed mood activates light pools")
+	manager.apply_environment_settings("outdoor_sunset", {})
+	assert_eq(manager.get_render_style()["mood"], "dusk", "switching back restores open sky")
+	assert_eq(sky_mat.get_shader_parameter(&"void_on"), 0.0)
+	assert_false(LightPoolField.shared().is_active())
+	manager.clear()
 
 
-func test_the_maps_look_applies_under_maps_choice() -> void:
+func test_the_maps_look_overrides_the_preset_mood() -> void:
 	var manager := _manager()
-	RenderStyle.choice = RenderStyle.CHOICE_MAP
-	manager.set_look({"style": RenderStyle.PAINTED, "sheet": "", "mood": "winter"})
+	manager.set_look({"sheet": "", "mood": "winter"})
 	assert_eq(manager.get_render_style()["mood"], "winter")
 	var sheet := PainterSheet.load_sheet("core")
 	var sun := manager.get_sun_light()
 	assert_true(sun.light_color.is_equal_approx(PainterSheet.tone(sheet, "winter", "sun", 50.0)))
 	manager.set_look({})
-	assert_eq(sun.shadow_blur, 2.0, "a Classic look lets go")
+	assert_eq(manager.get_render_style()["mood"], "summer", "clearing look returns to preset mood")
+	assert_true(sun.light_color.is_equal_approx(PainterSheet.tone(sheet, "summer", "sun", 50.0)))
+	manager.clear()
 
 
 func test_the_sky_carries_the_moods_eye_backdrop_but_the_table_view_draws_none() -> void:
 	var manager := _manager()
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
-	manager.apply_render_style()
 	var material := manager.get_world_environment().environment.sky.sky_material as ShaderMaterial
 	var sheet := PainterSheet.load_sheet("core")
 	var wanted := PainterBackdrop.uniforms(sheet, "summer", 50.0)

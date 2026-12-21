@@ -20,21 +20,15 @@ const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 
 var _container: Node3D = null
 var _map: Node3D = null
-var _choice: int = RenderStyle.DEFAULT_CHOICE
 
 
 func before_each() -> void:
 	PainterSheet.clear_cache()
-	_choice = RenderStyle.choice
 	_container = Node3D.new()
 	add_child_autofree(_container)
 	_map = Node3D.new()
 	_map.name = "LevelMap"
 	_container.add_child(_map)
-
-
-func after_each() -> void:
-	RenderStyle.choice = _choice
 
 
 func _rows(points: Array) -> PackedFloat32Array:
@@ -102,12 +96,15 @@ func test_every_core_biome_paints_in_its_own_ground_surface_role() -> void:
 	for file in files:
 		if not file.ends_with(".json"):
 			continue
-		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BIOMES_DIR + "/" + file))
+		var data: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string(BIOMES_DIR + "/" + file)
+		)
 		var id := file.get_basename()
 		var surface: String = (data.get("ground", {}) as Dictionary).get("surface", "")
 		var stated := not PaletteLibrary.surface_paint(surface).is_empty()
 		assert_true(
-			stated or GroundRoles.biome_rule(id) > -1, "%s's ground states its paint or has a rule" % id
+			stated or GroundRoles.biome_rule(id) > -1,
+			"%s's ground states its paint or has a rule" % id
 		)
 		var role := GroundRoles.biome_role(id)
 		if DRY_BIOMES.has(id):
@@ -255,17 +252,22 @@ func test_plants_take_a_kind_and_trees_stay_classic() -> void:
 func test_painting_swaps_the_surfaces_and_release_restores_the_originals_exactly() -> void:
 	var terrain := _terrain()
 	var scatter := _scatter()
-	scatter.build_all(
-		{
-			GRASS: _rows([Vector2(1, 1)]),
-			BOULDER: _rows([Vector2(2, 2)]),
-			OAK: _rows([Vector2(3, 3)]),
-		}
+	(
+		scatter
+		. build_all(
+			{
+				GRASS: _rows([Vector2(1, 1)]),
+				BOULDER: _rows([Vector2(2, 2)]),
+				OAK: _rows([Vector2(3, 3)]),
+			}
+		)
 	)
 	var grass := _mesh_of(scatter, GRASS)
 	var boulder := _mesh_of(scatter, BOULDER)
-	var oak := _mesh_of(scatter, OAK)
-	var before := {"grass": _materials(grass), "boulder": _materials(boulder), "oak": _materials(oak)}
+	assert_false(
+		scatter.resolved_species().has(OAK), "mapped grown tree GLB is skipped by AuthoredScatter"
+	)
+	var before := {"grass": _materials(grass), "boulder": _materials(boulder)}
 	var skirt := terrain.get_skirt()
 	var surfaces := PainterSurfaces.new()
 
@@ -282,7 +284,6 @@ func test_painting_swaps_the_surfaces_and_release_restores_the_originals_exactly
 	var boulder_shader := (boulder.surface_get_material(0) as ShaderMaterial).shader
 	assert_eq(grass_shader.resource_path, PainterSurfaces.PLANT_SHADER, "grass sways painted")
 	assert_eq(boulder_shader.resource_path, PainterSurfaces.SOLID_SHADER, "boulder is solid")
-	assert_eq(_materials(oak), before["oak"], "trees stay Classic")
 
 	surfaces.release()
 
@@ -352,10 +353,7 @@ func test_a_stand_in_survives_the_foliage_aa_swap_entering_and_leaving_the_eye_v
 		effects.set_eye_view_antialiasing(eye)
 		assert_eq(grass.surface_get_material(0), stand_in, "still the stand-in (eye %s)" % eye)
 		assert_eq(stand_in.shader.resource_path, PainterSurfaces.PLANT_SHADER, "its shader kept")
-		var antialiased := FoliageEdges.uses_antialiased_shader(
-			effects.effective_antialiasing_level(), FoliageEdges.current
-		)
-		assert_eq(original.shader, WindFoliage.shader_for(original, antialiased), "original swapped")
+		assert_eq(original.shader, WindFoliage.get_shader(), "original keeps Painted plant shader")
 	surfaces.release()
 	assert_eq(grass.surface_get_material(0), original)
 
@@ -419,7 +417,9 @@ func test_shade_keep_scales_the_roles_own_chroma_under_the_pull() -> void:
 	assert_almost_eq(none.y, 0.5 * PainterTones.PULL_CHROMA, 0.0001, "only the pull is left")
 	assert_almost_eq(none.z, 290.0, 0.01, "at the shade hue, whatever the role's own")
 	var core := PainterSheet.load_sheet("core")
-	var path := PainterSheet.lch_of_color(PainterTones.ramp(core, "dusk", "path", 20.0, "ground-")[0])
+	var path := PainterSheet.lch_of_color(
+		PainterTones.ramp(core, "dusk", "path", 20.0, "ground-")[0]
+	)
 	assert_lt(path.y, 0.07, "dusk's path shade is a quiet lilac, not magenta")
 	assert_between(path.z, 270.0, 310.0, "dusk's path shade leans lilac")
 
@@ -517,20 +517,18 @@ func _zone_plain(doc: MapDocument) -> Image:
 # --- the signal ---------------------------------------------------------------------------
 
 
-func test_the_signal_fires_on_entering_and_leaving_painted_only() -> void:
+func test_the_signal_fires_on_painted_state_changes_and_clear() -> void:
 	var manager := LevelEnvironmentManager.new()
 	var got: Array = []
 	manager.painted_look_changed.connect(func(state: Dictionary) -> void: got.append(state))
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
-	manager.set_look({"style": RenderStyle.PAINTED, "mood": "summer"})
+	manager.set_look({"sheet": "", "mood": "summer"})
 	assert_eq(got, [STATE], "entering Painted")
 	manager.apply_render_style()
 	assert_eq(got.size(), 1, "the same state again emits nothing")
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-	manager.apply_render_style()
-	assert_eq(got, [STATE, {}], "leaving Painted")
 	manager.clear()
-	assert_eq(got.size(), 2, "already Classic")
+	assert_eq(got, [STATE, {}], "clear emits empty state")
+	manager.clear()
+	assert_eq(got.size(), 2, "already cleared")
 
 
 # --- the tuft dabs ------------------------------------------------------------------------
@@ -549,7 +547,9 @@ func test_a_wide_tuft_is_cut_by_the_dab_layouts_and_a_reed_is_not() -> void:
 		"a near aspect shares the array"
 	)
 	var src := FileAccess.get_file_as_string("res://painter/shaders/painter_selector.gdshaderinc")
-	assert_true(src.contains("TUFT_LAYERS = %.1f;" % PainterTuftAtlas.LAYERS), "the shader's layers")
+	assert_true(
+		src.contains("TUFT_LAYERS = %.1f;" % PainterTuftAtlas.LAYERS), "the shader's layers"
+	)
 	assert_true(src.contains("TUFT_RANGE = %.1f;" % PainterTuftAtlas.RANGE), "the shader's range")
 	for layer in PainterTuftAtlas.LAYERS:
 		var image := PainterTuftAtlas.layer_image(1.17, layer)
@@ -557,5 +557,7 @@ func test_a_wide_tuft_is_cut_by_the_dab_layouts_and_a_reed_is_not() -> void:
 		assert_lt(image.get_pixel(0, 0).r, 0.5, "layer %d: the card's top corner is cut" % layer)
 		assert_gt(image.get_pixel(mid, mid).r, 0.5, "layer %d: its middle drawn" % layer)
 		assert_gt(
-			image.get_pixel(mid, PainterTuftAtlas.SIZE - 1).r, 0.5, "layer %d: its foot drawn" % layer
+			image.get_pixel(mid, PainterTuftAtlas.SIZE - 1).r,
+			0.5,
+			"layer %d: its foot drawn" % layer
 		)

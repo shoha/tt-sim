@@ -116,9 +116,6 @@ var blocker_source: AuthoredScatter = null
 ## MapSourceLoader after begin_build(), saved through ScatterMass.anchors_entry(), and handed to
 ## every MultiMesh this node builds. clear() forgets them.
 var mass_anchors: Dictionary = {}
-## Skip building Classic GLB MultiMeshes (and GLB loads for non-bush trees) for species drawn by
-## Painted trees. Rows stay in `_cells` so saving, PainterTrees and switching to Classic keep them.
-var skip_mapped_trees: bool = false
 ## Rows drawn collapsed where new water stands until their regeneration lands: a ScatterHide that
 ## TerraBridge makes on its first hide (by path, so the start-up graph holds no ScatterHide), or
 ## null. TerraBridge hides and shows the rows; the painted trees read its shown_rows.
@@ -294,60 +291,11 @@ func finish_cells(cells: Array[Vector2i], started_usec: int) -> void:
 ## True when every asset id in `ids` has resolved (a finished job waits for its species).
 func species_ready(ids: Array) -> bool:
 	for asset_id in ids:
-		if _mapped_tree_kind(str(asset_id)) == 1:
+		if _mapped_tree_kind(str(asset_id)) != 0:
 			continue
 		if not _species.has(asset_id):
 			return false
 	return true
-
-
-## Switches the Painted mapped-tree gate: on frees Classic MultiMesh nodes of mapped trees/bushes
-## while keeping `_cells`; off lazily resolves skipped tree species and builds their Classic nodes.
-func set_skip_mapped_trees(on: bool) -> void:
-	if skip_mapped_trees == on:
-		return
-	skip_mapped_trees = on
-	if on:
-		for cell: Vector2i in _nodes.keys():
-			for asset_id: String in (_nodes[cell] as Dictionary).keys():
-				if _mapped_tree_kind(asset_id) != 0:
-					_drop_asset_nodes(cell, asset_id)
-		for cell: Vector2i in _growing.keys():
-			for asset_id: String in (_growing[cell] as Dictionary).keys():
-				if _mapped_tree_kind(asset_id) != 0:
-					_drop_asset_nodes(cell, asset_id)
-		return
-	var prev_deferred := _budget_deferred
-	_budget_deferred = true
-	var announced := {}
-	for cell: Vector2i in _cells:
-		var per_asset: Dictionary = _cells[cell]
-		for asset_id: String in per_asset:
-			if _nodes.get(cell, {}).has(asset_id):
-				continue
-			var rows: PackedFloat32Array = per_asset[asset_id]
-			if rows.is_empty():
-				continue
-			var was_cached := _species.has(asset_id)
-			var species := _species_for(asset_id)
-			if species.is_empty():
-				continue
-			if was_cached and not announced.has(asset_id):
-				announced[asset_id] = true
-				var materials: Array[ShaderMaterial] = species.get("materials", [])
-				if not materials.is_empty():
-					species_added.emit(materials)
-				_warm(species)
-			var built := ScatterRows.chunk(rows, null, node_name_for(asset_id, cell), mass_anchors)
-			if not _keys.has(cell):
-				_keys[cell] = {}
-			_keys[cell][asset_id] = built.keys
-			_place_settled(cell, asset_id, built)
-	_budget_deferred = prev_deferred
-	_touched.clear()
-	for per_asset: Dictionary in _nodes.values():
-		for node in per_asset.values():
-			_size_node(node)
 
 
 ## Moves instances of `asset_id` in `cell` in place: `rows` replaces the cell's rows of that
@@ -639,12 +587,12 @@ func _register_biomes() -> void:
 
 
 func _request_asset(asset_id: String) -> void:
-	if _mapped_tree_kind(asset_id) == 1:
+	if _mapped_tree_kind(asset_id) != 0:
 		return
 	if _species.has(asset_id) or _loading.has(asset_id):
 		return
 	var entry := PaletteLibrary.asset(asset_id, palette_root)
-	if entry.is_empty():
+	if entry.is_empty() or String(entry.get("file", "")) == "":
 		return
 	var path := palette_root.path_join(entry.file)
 	# Only imported scenes load on a thread (never headless); a raw GLB resolves in place.
@@ -669,7 +617,7 @@ func _warm_species() -> void:
 		for asset_id in entry.needs:
 			if left == 0:
 				return
-			if _mapped_tree_kind(str(asset_id)) == 1:
+			if _mapped_tree_kind(str(asset_id)) != 0:
 				continue
 			if not _species.has(asset_id) and not _asset_loading(asset_id):
 				_species_for(asset_id)
@@ -677,7 +625,7 @@ func _warm_species() -> void:
 	for asset_id in _loading.keys():
 		if left == 0:
 			return
-		if _mapped_tree_kind(str(asset_id)) == 1:
+		if _mapped_tree_kind(str(asset_id)) != 0:
 			continue
 		if not _asset_loading(asset_id):
 			_species_for(asset_id)
@@ -738,14 +686,10 @@ func _rebuild_cell(cell: Vector2i, fresh: Dictionary, grow: bool) -> void:
 func _rebuild_asset(
 	cell: Vector2i, asset_id: String, old_rows: PackedFloat32Array, cached: Variant, grow: bool
 ) -> void:
-	var kind := _mapped_tree_kind(asset_id)
-	if kind != 0:
-		if kind == 2:
-			_species_for(asset_id)
+	if _mapped_tree_kind(asset_id) != 0:
 		var kept_rows: PackedFloat32Array = _cells.get(cell, {}).get(asset_id, PackedFloat32Array())
 		if not kept_rows.is_empty():
 			_keys[cell][asset_id] = row_keys(kept_rows.to_byte_array().to_int32_array())
-		_drop_asset_nodes(cell, asset_id)
 		return
 	var species := _species_for(asset_id)
 	if species.is_empty():
@@ -997,22 +941,7 @@ func _erase_growing(cell: Vector2i, asset_id: String) -> void:
 
 
 func _mapped_tree_kind(asset_id: String) -> int:
-	if not skip_mapped_trees:
-		return 0
 	return RenderStyle.tree_species_kind(asset_id)
-
-
-func _drop_asset_nodes(cell: Vector2i, asset_id: String) -> void:
-	for entry in (_growing.get(cell, {}).get(asset_id, []) as Array).duplicate():
-		_free_growing(entry)
-	_erase_growing(cell, asset_id)
-	var node: MultiMeshInstance3D = _nodes.get(cell, {}).get(asset_id)
-	if node != null:
-		_free_node(node)
-		_nodes[cell].erase(asset_id)
-		if (_nodes[cell] as Dictionary).is_empty():
-			_nodes.erase(cell)
-		_orders.get(cell, {}).erase(asset_id)
 
 
 func _free_node(node: Node) -> void:

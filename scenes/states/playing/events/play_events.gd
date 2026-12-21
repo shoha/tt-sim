@@ -501,9 +501,6 @@ func _prepare(tool_id: StringName) -> void:
 		PaintTool.ID:
 			var surface := PaintTool.of(_brush).surface
 			PaintTool.of(_brush).tint = CursorTints.surface_tint(surface)
-			var terrain := _brush.editor.terrain
-			if is_instance_valid(terrain):
-				terrain.warm_surface(surface)
 		FireTool.ID:
 			FireTool.warm(_brush.editor)
 		WaterTool.ID:

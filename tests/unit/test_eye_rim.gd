@@ -311,7 +311,10 @@ func test_show_hands_new_species_materials_to_the_game_map() -> void:
 	var game_map: GameMap = autofree(GameMap.new())
 	var spy: AdoptSpy = autofree(AdoptSpy.new())
 	game_map._visual_effects = spy
-	EyeRim.show(level_map, _doc(3), true, game_map)
+	var doc := _doc(3)
+	# Use a biome with unmapped GLB wind trees (Acacia/Palm) so AuthoredScatter builds GLB species.
+	doc.biome_ids = PackedStringArray(["savanna_summer_s1"])
+	EyeRim.show(level_map, doc, true, game_map)
 	assert_gt(spy.batches, 0, "the rim's species materials reached GameMap.adopt_foliage_materials")
 	assert_gt(spy.materials, 0)
 

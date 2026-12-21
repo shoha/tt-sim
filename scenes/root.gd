@@ -171,10 +171,9 @@ func _compile_shaders_behind() -> void:
 	_start_quality_pick()
 
 
-## A Look choice that can paint compiles the painter's shaders on a worker behind the title
-## (PainterWarmup); a Classic choice loads nothing of it.
+## Compiles the painter's shaders on a worker behind the title (PainterWarmup).
 func _start_painter_warmup() -> void:
-	if is_inside_tree() and RenderStyle.choice != RenderStyle.CHOICE_CLASSIC:
+	if is_inside_tree():
 		RenderStyle.start_warmup()
 		BootTrace.mark("painter: compiling behind the title")
 

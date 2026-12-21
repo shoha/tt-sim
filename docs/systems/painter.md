@@ -2,39 +2,34 @@
 
 ## Current path
 
-**What runs** (the default: Settings > Graphics > Look on Painted, a preset with a mood):
+**What runs** (every level draws Painted):
 
 1. Every environment apply ends in `LevelEnvironmentManager._apply_render_style()`, which takes
-   `get_render_style()`: `RenderStyle.resolve(look, preset, choice)`.
+   `get_render_style()`: `RenderStyle.resolve(look, preset)`.
 2. `_painter_warm()` waits on `PainterWarmup` (through `PaintedWarmupBase`); then the painted look
    (`PaintedLookBase`, a `PaintedLook`) takes the light with `PainterScene.take(...)`,
    `_attach_air()` installs `PainterAir` and `_draw_life()` places `PainterLife`.
-3. `_publish_painted(state)` sets `TokenGhost` and `FireVariants` painted, attaches
-   `PainterSurfaces` (the look's `attach_surfaces`) and emits `painted_look_changed`.
+3. `_publish_painted(state)` attaches `PainterSurfaces` (the look's `attach_surfaces`) and emits
+   `painted_look_changed`.
 4. `PainterSurfaces` paints the ground and scatter and drives `PainterTrees`, `PainterBuildings`,
    `PainterVillage`, `PainterOcclusion`, `PainterGlbMap` and `PainterWater` ("Runtime").
 
-**Fallbacks**
+**Preset mapping**
 
-- Classic, the base renderer the painter swaps its shaders over: every host's `release()` puts
-  Classic's materials and light back. `RenderStyle.resolve` selects it when the Settings choice is
-  Classic, when Map's choice meets a level whose `look` is Classic or unset, and always on the
-  five presets `MOOD_FOR_PRESET` maps to "" (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`,
-  `cave`, `tavern`). Classic stays until the owner declares the Painted look at
-  parity. The utility presets paint: `none` (the map's own lighting, which the painter cannot keep)
-  as `summer`, `bright_editor` as `editing`; `hell` and `ethereal` paint as the Otherworld
-  family's two realms, `otherworld.ember` and `otherworld.fey` ("Families and tints" under Model).
+- Every environment preset maps to a sheet mood in `RenderStyle.MOOD_FOR_PRESET` (no Classic
+  fallback): the five indoor presets (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`, `cave`,
+  `tavern`) map to `enclosed_provisional`; the utility presets paint `none` as `summer` and
+  `bright_editor` as `editing`; `hell` and `ethereal` paint as the Otherworld family's two realms,
+  `otherworld.ember` and `otherworld.fey` ("Families and tints" under Model).
 
 **Switches that stay** (the measurement and A/B flags are under "Switches" below)
 
 | Name | Default | Set by | Other side |
 |---|---|---|---|
-| `RenderStyle.choice` | `CHOICE_PAINTED` (`DEFAULT_CHOICE`) | Settings > Graphics > Look (`graphics/look`, `look_v`) | `CHOICE_CLASSIC` draws every map Classic; `CHOICE_MAP` follows `LevelData.look` |
-| `LevelData.look` | `{}` (Classic, read only under Map's choice) | the level data; a new map carries `{"style": "painted"}` | `{"style": "painted", "sheet", "mood"}` paints the level |
-| `TokenToon.painted` | Painted | Settings > Graphics > Token shading ([token_toon.md](token_toon.md)) | the tokens' original shading |
-| `TokenGhost.painted`, `FireVariants.painted` | false until a level is painted | `_publish_painted` | Classic's ghost and fire; go with Classic |
-| `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | Classic builds no manner records; goes with Classic |
-| `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). Only `enclosed_provisional` sets it, a stand-in mapped from no preset |
+| `LevelData.look` | `{}` (default sheet, preset's mood) | the level data; enclosed maps write `{"sheet": "", "mood": "enclosed_provisional"}` | `{"sheet", "mood"}` overrides the sheet or mood; legacy `"style"` keys are ignored on load |
+| `TokenToon.painted` | Painted | Settings > Display > Token shading ([token_toon.md](token_toon.md)) | the tokens' original shading |
+| `StructureGeometry.manner_records` | false | `PainterBuildings` (on while it dresses) | cleared when the level unloads |
+| `enclosed` (a sheet number, per mood) | 0 (open sky) | the mood's `:world` block in the sheet | 1: no sun, no clock, one `high` keyframe, a dim fixed key at `key-el`/`key-az` ("Light pools and enclosed moods"). `enclosed_provisional` sets it (used by enclosed biomes and the five indoor presets) |
 | `held`, `cast-shadow` (sheet numbers, per mood) | 0, 1 (a clocked open sky that casts the level's shadows) | the mood's `:world` block in the sheet | `held: 1` keeps the open sky but holds the light still: one `high` keyframe at every hour and the key fixed at `key-el`/`key-az` (`PainterSheet.is_still`). `cast-shadow` scales the level's shadow opacity (0: no cast shadows). `editing` sets `held: 1`, `cast-shadow: 0` (the `bright_editor` preset's editing light) and is the only held mood; the Otherworld realms follow the clock (Fey sets `cast-shadow: 0.45`) |
 | `key-max` (a sheet number, per mood) | 90 (the key follows the sun to the top of the sky) | the sheet's `:world`, a mood or a tint | Less: `PainterScene.key_rotation` holds the key at most `key-max` degrees up while the sun is up, on the sun's azimuth, while the tones still follow the true sun. Ember sets 24: its sun keeps to the lower sky and rakes long shadows at every hour |
 | `fog-density` (a sheet number, per mood) | -1 (the level's fog density stands) | the mood's `:world` block or a tint | 0 or more: `PainterScene` writes the Environment's `fog_density` while it holds it (restored on release). Only the Otherworld family sets it (0.003; Ember 0.0012, Fey 0.0015): the hell and ethereal presets' Classic fog (0.02, 0.01) buried the painted board under one flat sheet of haze |
@@ -226,8 +221,7 @@ worker thread once their data is loaded.
 | File | Class | Role |
 |------|-------|------|
 | `scenes/states/playing/level_environment_manager.gd` | `LevelEnvironmentManager` | The driver: resolves the style on every environment apply, owns `PainterScene`, `PainterLife` and `PainterSurfaces` (all loaded by path), installs `PainterAir`, emits `painted_look_changed`, holds the draw for `PainterWarmup` |
-| `scenes/root.gd` | | Starts the title's warm-up (`RenderStyle.start_warmup`) unless the choice is Classic |
-| `scenes/ui/settings_gpu_options.gd` | | The Look row: `RenderStyle.stored`, `sanitize`, `choice`, and the warm-up on Apply |
+| `scenes/root.gd` | | Starts the title's warm-up (`RenderStyle.start_warmup`) |
 | `resources/level_data.gd` | `LevelData` | Carries the level's `look` field |
 | `scenes/states/playing/level_loader.gd` | | Keeps the loading overlay up while `painter_pending()` |
 | `scenes/states/playing/map_view_fit.gd`, `eye_sky.gd` | `MapViewFit`, `EyeSky` | The ground range for the valley air (`set_valley_ground`); the eye backdrop's switch |
@@ -237,15 +231,16 @@ worker thread once their data is loaded.
 | `utils/terraform/terra_bridge.gd` | `TerraBridge` | On a terraforming-core map, calls its water view's `follow` on every landing, held or settled |
 | `utils/terraform/terra_water_view.gd` | `TerraWaterView` | The seam base `PainterWaterField` implements: what the terrain model asks of its water view (`follow`, `waiting`, `updating`, `join`, `grid_material`) |
 | `tools/bake_painter.gd` | | Rebakes `painter/baked/*.res` |
-| `tests/unit/painter_state_reset.gd`, `tests/gut_pre_run.gd` | `PainterStateReset` | Puts painter process-wide state (the shared water materials, painted flags, most A/B switches) back before every test script |
+| `tests/unit/painter_state_reset.gd`, `tests/gut_pre_run.gd` | `PainterStateReset` | Puts painter process-wide state (the shared water materials, mirrors, sun/density statics, watched switches) back before every test script |
 
 ## Model
 
 - **The sheet.** A mood holds keyframes `night`, `low` and `high` (required) and `blue`, `dusk`
   (optional), each a complete set of color roles and numbers for one sun height. The resolver
   blends the two keyframes either side of the level's sun elevation; the sun's direction is never
-  in the sheet. `RenderStyle.MOOD_FOR_PRESET` maps each environment preset to a mood or to "",
-  which draws Classic; a look's own mood wins over the preset's. An enclosed or held mood
+  in the sheet. `RenderStyle.MOOD_FOR_PRESET` maps every environment preset to a sheet mood (with
+  the five indoor presets routed to `enclosed_provisional`); a look's own mood wins over the
+  preset's. An enclosed or held mood
   (`PainterSheet.is_still`) has one `high` keyframe, held at every hour with the key fixed at
   `key-el`/`key-az`. The held `editing` mood is the `bright_editor` preset's editing light: summer's
   midday roles under a key 60 degrees up, `cast-shadow: 0`, a shallow shade (`shade-depth` 0.88,
@@ -592,20 +587,18 @@ is Classic. `PainterWarmup.start()` runs a lite pass on one coordinator thread: 
 scripts and the default sheet and compiles the shaders, with no sample meshes. Headless runs skip it
 (`available()` is false).
 
-**A level loads with the Painted style.** Every environment apply (level load, preset, sun,
-rendering toggles, the Settings Look row) ends in `LevelEnvironmentManager._apply_render_style()`:
+**A level loads.** Every environment apply (level load, preset, sun, rendering toggles) ends in
+`LevelEnvironmentManager._apply_render_style()`:
 
-1. `get_render_style()` calls `RenderStyle.resolve(look, preset)` and gets `{"style", "sheet",
-   "mood"}`. Under Classic it releases anything painted and publishes `{}`.
+1. `get_render_style()` calls `RenderStyle.resolve(look, preset)` and gets `{"sheet", "mood"}`.
 2. `_painter_warm()` asks `PainterWarmup.request()` for a full run over the level's world: one tiny
    mesh per shader and vertex layout, built on worker threads so the pipelines compile there. Until
    `is_ready()`, `_hold_for_warmup()` polls once a frame and `painter_pending()` keeps the level
    loader's overlay up; the look does not change meanwhile.
 3. `PainterScene.take(env, sun, sheet, mood, elevation)` takes the light; `_attach_air()` installs
    `PainterAir` in the WorldEnvironment's compositor; `_draw_life()` places `PainterLife`.
-4. `_publish_painted({"sheet", "mood", "elevation"})` sets the painted flags of `TokenGhost` and
-   `FireVariants`, points `PainterSurfaces.attach()` at the current map container and emits
-   `painted_look_changed`.
+4. `_publish_painted({"sheet", "mood", "elevation"})` points `PainterSurfaces.attach()` at the
+   current map container and emits `painted_look_changed`.
 5. `PainterSurfaces._on_look_changed` calls `paint(LevelMap, state)`. On a new map it binds the
    terrain's and the scatters' signals and builds the zone maps whole; then, every time, it swaps the
    scatter's materials for stand-ins (`_paint_species`), re-tones (`_retone`), paints the trees
@@ -660,8 +653,8 @@ the contact field.
 Static flags (process-wide) and instance flags in `painter/` that render jobs, measurements and
 tests set; nothing in a shipped build sets them. The look's own switches, which stay, are in
 "Current path" at the top. A host reads these when it dresses or makes a material, so change one,
-then `release()` and `paint()` again. `PainterStateReset` restores the shared water materials, the
-fire and token flags, `RenderStyle.choice` and the other process-wide state before every test script.
+then `release()` and `paint()` again. `PainterStateReset` restores the shared water materials and
+the other process-wide painter state before every test script.
 
 | Switch | Default | When off (or the other value) |
 |--------|---------|-------------------------------|

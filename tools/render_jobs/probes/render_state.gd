@@ -30,7 +30,9 @@ static func run(base: Node, step: Dictionary) -> String:
 		"dump":
 			return _dump(base, String(step.get("path", "")))
 		"diff":
-			return _diff(String(step.get("a", "")), String(step.get("b", "")), String(step.get("path", "")))
+			return _diff(
+				String(step.get("a", "")), String(step.get("b", "")), String(step.get("path", ""))
+			)
 		"save":
 			return _save(base, String(step.get("folder", "")))
 		"cleanup":
@@ -84,7 +86,6 @@ static func _dump(base: Node, path: String) -> String:
 	if ctrl != null and ctrl.editor != null:
 		terrain = ctrl.editor.terrain
 	if terrain != null:
-		_save_bake(terrain, path)
 		for cls in ["MeshInstance3D", "SubViewport", "ColorRect"]:
 			for node in terrain.find_children("*", cls, true, false):
 				_describe(node, "terrain:%s" % _rel(terrain, node), out, seen, 0)
@@ -95,25 +96,6 @@ static func _dump(base: Node, path: String) -> String:
 	file.store_string(JSON.stringify(out, "\t", true))
 	file.close()
 	return "dumped %d keys to %s" % [out.size(), path]
-
-
-## Saves the ground look's slot 0 bake beside the dump: `<path>.bake_rgb.png` and its alpha as
-## gray in `<path>.bake_a.png`, so two dumps' bakes can be compared with parity_diff.gd.
-static func _save_bake(terrain: Node, path: String) -> void:
-	var vp := terrain.get_node_or_null("GroundLookBake/LookBake0") as SubViewport
-	if vp == null:
-		return
-	var img := vp.get_texture().get_image()
-	img.convert(Image.FORMAT_RGBA8)
-	var alpha := Image.create(img.get_width(), img.get_height(), false, Image.FORMAT_RGB8)
-	for y in img.get_height():
-		for x in img.get_width():
-			var a := img.get_pixel(x, y).a
-			alpha.set_pixel(x, y, Color(a, a, a))
-	var rgb := img.duplicate() as Image
-	rgb.convert(Image.FORMAT_RGB8)
-	rgb.save_png(path + ".bake_rgb.png")
-	alpha.save_png(path + ".bake_a.png")
 
 
 ## Every scatter MultiMeshInstance3D under the map, folded per mesh path: each key holds the

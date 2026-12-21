@@ -160,33 +160,6 @@ func test_get_toggle_states_defaults_grass_shadows_to_off() -> void:
 	assert_false(states["toggle_grass_shadows"])
 
 
-func test_get_toggle_states_defaults_trivial_foliage_shader_to_off() -> void:
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-
-	var states := toggles.get_toggle_states()
-
-	assert_false(states["toggle_trivial_foliage_shader"])
-
-
-func test_get_toggle_states_defaults_unshaded_foliage_textured_to_off() -> void:
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-
-	var states := toggles.get_toggle_states()
-
-	assert_false(states["toggle_unshaded_foliage_textured"])
-
-
-func test_get_toggle_states_defaults_cheap_lighting_foliage_to_off() -> void:
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-
-	var states := toggles.get_toggle_states()
-
-	assert_false(states["toggle_cheap_lighting_foliage"])
-
-
 func test_get_toggle_states_defaults_sun_shadows_to_on() -> void:
 	var toggles := DebugRenderToggles.new()
 	add_child_autofree(toggles)
@@ -319,156 +292,6 @@ func _make_wind_foliage_multimesh(category: String) -> MultiMeshInstance3D:
 	return mm_inst
 
 
-func test_trivial_foliage_shader_toggled_on_swaps_material_to_the_debug_shader() -> void:
-	var root := Node3D.new()
-	var grass_mm := _make_wind_foliage_multimesh("grass")
-	root.add_child(grass_mm)
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-	toggles._map_container = root
-	toggles._collect_nodes()
-
-	toggles._on_debug_shader_checkbox_toggled(true, "trivial_foliage_shader", "trivial")
-
-	var mat := grass_mm.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-	assert_eq(mat.shader, WindFoliage.get_shader_debug_trivial())
-
-	root.free()
-
-
-func test_trivial_foliage_shader_toggled_off_restores_the_original_shader() -> void:
-	var root := Node3D.new()
-	var tree_mm := _make_wind_foliage_multimesh("tree")
-	root.add_child(tree_mm)
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-	toggles._map_container = root
-	toggles._collect_nodes()
-	var mat := tree_mm.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-	var original_shader := mat.shader
-
-	toggles._on_debug_shader_checkbox_toggled(true, "trivial_foliage_shader", "trivial")
-	toggles._on_debug_shader_checkbox_toggled(false, "trivial_foliage_shader", "trivial")
-
-	assert_eq(mat.shader, original_shader)
-
-	root.free()
-
-
-func test_unshaded_foliage_textured_toggled_on_swaps_material_to_the_debug_shader() -> void:
-	var root := Node3D.new()
-	var grass_mm := _make_wind_foliage_multimesh("grass")
-	root.add_child(grass_mm)
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-	toggles._map_container = root
-	toggles._collect_nodes()
-
-	toggles._on_debug_shader_checkbox_toggled(true, "unshaded_foliage_textured", "unshaded")
-
-	var mat := grass_mm.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-	assert_eq(mat.shader, WindFoliage.get_shader_debug_unshaded())
-
-	root.free()
-
-
-func test_unshaded_foliage_textured_toggled_off_restores_the_original_shader() -> void:
-	var root := Node3D.new()
-	var tree_mm := _make_wind_foliage_multimesh("tree")
-	root.add_child(tree_mm)
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-	toggles._map_container = root
-	toggles._collect_nodes()
-	var mat := tree_mm.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-	var original_shader := mat.shader
-
-	toggles._on_debug_shader_checkbox_toggled(true, "unshaded_foliage_textured", "unshaded")
-	toggles._on_debug_shader_checkbox_toggled(false, "unshaded_foliage_textured", "unshaded")
-
-	assert_eq(mat.shader, original_shader)
-
-	root.free()
-
-
-func test_cheap_lighting_foliage_toggled_on_swaps_material_to_the_debug_shader() -> void:
-	var root := Node3D.new()
-	var grass_mm := _make_wind_foliage_multimesh("grass")
-	root.add_child(grass_mm)
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-	toggles._map_container = root
-	toggles._collect_nodes()
-
-	toggles._on_debug_shader_checkbox_toggled(true, "cheap_lighting_foliage", "cheap_lighting")
-
-	var mat := grass_mm.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-	assert_eq(mat.shader, WindFoliage.get_shader_debug_cheap_lighting())
-
-	root.free()
-
-
-func test_cheap_lighting_foliage_toggled_off_restores_the_original_shader() -> void:
-	var root := Node3D.new()
-	var tree_mm := _make_wind_foliage_multimesh("tree")
-	root.add_child(tree_mm)
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-	toggles._map_container = root
-	toggles._collect_nodes()
-	var mat := tree_mm.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-	var original_shader := mat.shader
-
-	toggles._on_debug_shader_checkbox_toggled(true, "cheap_lighting_foliage", "cheap_lighting")
-	toggles._on_debug_shader_checkbox_toggled(false, "cheap_lighting_foliage", "cheap_lighting")
-
-	assert_eq(mat.shader, original_shader)
-
-	root.free()
-
-
-func test_switching_from_trivial_to_unshaded_swaps_shader_and_unchecks_the_other_box() -> void:
-	var root := Node3D.new()
-	var grass_mm := _make_wind_foliage_multimesh("grass")
-	root.add_child(grass_mm)
-	var toggles := DebugRenderToggles.new()
-	add_child_autofree(toggles)
-	toggles._map_container = root
-	toggles._collect_nodes()
-	var trivial_checkbox := CheckBox.new()
-	var unshaded_checkbox := CheckBox.new()
-	var cheap_lighting_checkbox := CheckBox.new()
-	toggles._checkboxes = {
-		"trivial_foliage_shader": trivial_checkbox,
-		"unshaded_foliage_textured": unshaded_checkbox,
-		"cheap_lighting_foliage": cheap_lighting_checkbox,
-	}
-	var mat := grass_mm.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-	var original_shader := mat.shader
-
-	toggles._on_debug_shader_checkbox_toggled(true, "trivial_foliage_shader", "trivial")
-	assert_eq(mat.shader, WindFoliage.get_shader_debug_trivial())
-
-	toggles._on_debug_shader_checkbox_toggled(true, "unshaded_foliage_textured", "unshaded")
-	assert_eq(mat.shader, WindFoliage.get_shader_debug_unshaded())
-	assert_false(trivial_checkbox.button_pressed)
-
-	toggles._on_debug_shader_checkbox_toggled(true, "cheap_lighting_foliage", "cheap_lighting")
-	assert_eq(mat.shader, WindFoliage.get_shader_debug_cheap_lighting())
-	assert_false(trivial_checkbox.button_pressed)
-	assert_false(unshaded_checkbox.button_pressed)
-
-	# Restoration after a chain of direct debug-to-debug switches must still recover
-	# the real original shader, not one of the debug shaders it passed through.
-	toggles._on_debug_shader_checkbox_toggled(false, "cheap_lighting_foliage", "cheap_lighting")
-	assert_eq(mat.shader, original_shader)
-
-	trivial_checkbox.free()
-	unshaded_checkbox.free()
-	cheap_lighting_checkbox.free()
-	root.free()
-
-
 func test_get_toggle_states_defaults_baked_foliage_ao_to_off() -> void:
 	var toggles := DebugRenderToggles.new()
 	add_child_autofree(toggles)
@@ -516,31 +339,27 @@ func test_baked_foliage_ao_toggled_off_restores_the_shipped_strength() -> void:
 	root.free()
 
 
-func test_toggle_by_index_nine_flips_the_tenth_panel_checkbox() -> void:
-	# PANEL_ORDER_KEYS has ten entries (index 0..9); index 9 ("baked_foliage_ao") is
-	# the tenth checkbox, reached via the KEY_0 shortcut in GameMap._input() -- see
-	# that file's digit-key comment.
+func test_toggle_by_index_six_flips_the_seventh_panel_checkbox() -> void:
+	# PANEL_ORDER_KEYS has seven entries (index 0..6); index 6 ("baked_foliage_ao") is
+	# the seventh checkbox.
 	var toggles := DebugRenderToggles.new()
 	add_child_autofree(toggles)
 	var baked_ao_checkbox := CheckBox.new()
 	toggles._checkboxes = {"baked_foliage_ao": baked_ao_checkbox}
 
-	toggles.toggle_by_index(9)
+	toggles.toggle_by_index(6)
 
 	assert_true(baked_ao_checkbox.button_pressed)
 
 	baked_ao_checkbox.free()
 
 
-func test_the_panel_holds_only_the_ten_diagnostics_each_with_a_tooltip() -> void:
-	# The token visibility prototypes (ghost, window, anchored canopy) left the panel when the
-	# ghost became Settings > Graphics > Token ghost: ten keyed boxes plus the optional
-	# Foliage library box, and the CSV columns match the ten.
-	assert_eq(DebugRenderToggles.PANEL_ORDER_KEYS.size(), 10)
+func test_the_panel_holds_only_the_seven_diagnostics_each_with_a_tooltip() -> void:
+	assert_eq(DebugRenderToggles.PANEL_ORDER_KEYS.size(), 7)
 	assert_eq(DebugRenderToggles.TIPS.size(), DebugRenderToggles.PANEL_ORDER_KEYS.size())
 	var toggles := DebugRenderToggles.new()
 	add_child_autofree(toggles)
 	var states := toggles.get_toggle_states()
-	assert_eq(states.size(), 10)
+	assert_eq(states.size(), 7)
 	for key in DebugRenderToggles.PANEL_ORDER_KEYS:
 		assert_true(states.has("toggle_" + key), "CSV column for %s" % key)

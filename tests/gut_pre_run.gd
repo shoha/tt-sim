@@ -3,7 +3,7 @@ extends GutHookScript
 ## GUT's pre-run hook, named by every tests/.gutconfig*.json beside the post-run one. GUT has no
 ## per-script hook, but its `start_script` signal fires before each script's instance is made (and
 ## before its before_all), and this hook, which GUT runs once before the first script, connects to
-## it. Each script therefore starts from the fresh painter state (PainterStateReset.classic) no
+## it. Each script therefore starts from the fresh painter state (PainterStateReset.reset) no
 ## matter which scripts ran before it in the process: shard count, order and a leaking test do not
 ## matter, and a script written tomorrow is covered without being touched.
 ##
@@ -23,7 +23,7 @@ var _running := ""
 
 
 func run() -> void:
-	PainterStateReset.classic()
+	PainterStateReset.reset()
 	PainterStateReset.remember_switches()
 	gut.start_script.connect(_on_start_script)
 
@@ -44,7 +44,7 @@ func check_finished() -> void:
 		leaks.append(line)
 		print(line)
 	PainterStateReset.restore_switches()
-	PainterStateReset.classic()
+	PainterStateReset.reset()
 
 
 func _on_start_script(script) -> void:

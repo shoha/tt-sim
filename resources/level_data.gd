@@ -58,9 +58,9 @@ const DEFAULT_DISPLAY_UNIT_PER_CELL := 5.0
 ## Empty string means "use map defaults if available, otherwise PROPERTY_DEFAULTS".
 ## See EnvironmentPresets for available presets.
 @export var environment_preset: String = ""
-## The map's look (docs/systems/painter.md): {} for Classic, or {"style": "classic"|"painted",
-## "sheet": a painter sheet id ("" core), "mood": a sheet mood ("" the preset's, RenderStyle)}.
-## A player's Settings Look row can override it locally; visual only, it changes nothing in play.
+## The map's painted look (docs/systems/painter.md): {} for the default sheet and the preset's
+## mood, or {"sheet": a painter sheet id ("" core), "mood": a sheet mood ("" the preset's,
+## RenderStyle)}. Legacy saves carrying `"style"` are read cleanly and stripped on save.
 @export var look: Dictionary = {}
 ## Optional overrides for specific environment properties
 ## Keys should match EnvironmentPresets property names (e.g., "ambient_light_energy", "fog_density")
@@ -430,7 +430,7 @@ static func from_dict(data: Dictionary) -> LevelData:
 	level.environment_preset = EnvironmentPresets.sanitize_preset_name(
 		data.get("environment_preset", "")
 	)
-	# Untrusted like the rest: only a known style and plain strings survive.
+	# Untrusted like the rest: only plain sheet/mood strings survive (legacy "style" stripped).
 	level.look = RenderStyle.sanitize_look(data.get("look", {}))
 	level.environment_overrides = EnvironmentPresets.overrides_from_json(
 		data.get("environment_overrides", {})

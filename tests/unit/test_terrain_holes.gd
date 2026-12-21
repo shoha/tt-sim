@@ -229,7 +229,7 @@ func test_terrain_mesh_builder_raycast_respects_hole_mask_with_ground_override()
 
 func test_authored_terrain_clears_stale_chunk_when_all_triangles_cut() -> void:
 	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "p2a", 13)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	add_child_autofree(terrain)
 	terrain.set_back_caster(true)
 

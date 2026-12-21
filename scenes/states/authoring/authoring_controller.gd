@@ -251,13 +251,11 @@ func _open_request(request: Dictionary) -> void:
 		_open_async(requested, {}, "")
 
 
-## The level a new map made from the title starts as: named NewMap.DEFAULT_NAME, with the
-## default look for authored maps: Painted, which a player on Map's choice sees and Classic or
-## Painted in Settings override.
+## The level a new map made from the title starts as: named NewMap.DEFAULT_NAME, using the default
+## painted sheet and preset mood ({}).
 static func new_level() -> LevelData:
 	var created := LevelData.new()
 	created.level_name = NewMap.DEFAULT_NAME
-	created.look = RenderStyle.sanitize_look({"style": RenderStyle.PAINTED})
 	return created
 
 
@@ -338,7 +336,6 @@ func _open_async(
 	loader.library_choice = MapLibraryGate.ask_dialog
 	loader.light_intensity_scale = opened.light_intensity_scale
 	loader.foliage_overrides = opened.foliage.to_dict()
-	loader.painted_only = RenderStyle.is_painted_level(opened)
 	loader.is_superseded = func() -> bool: return _superseded(generation)
 	var glb := opened.get_absolute_map_path() if opened.map_path != "" else ""
 	var root: Node3D = null
@@ -356,10 +353,7 @@ func _open_async(
 		if not _superseded(generation):
 			root = await loader.build_async(glb, document)
 	elif not spec.is_empty():
-		# The recipe runs on a worker under the loading screen (NewMapBuild), and the ground
-		# layers it will bind bake on the prebake lane meanwhile.
-		if not loader.painted_only:
-			SurfaceStore.prebake(NewMap.planned_surfaces(spec))
+		# The recipe runs on a worker under the loading screen (NewMapBuild).
 		var made := await NewMapBuild.start(spec).wait(get_tree())
 		BootTrace.mark("open: recipe done")
 		if not _superseded(generation):
@@ -902,10 +896,6 @@ func use_surface(surface: String) -> void:
 		return
 	PaintTool.of(brush).surface = surface
 	PaintTool.of(brush).tint = CursorTints.surface_tint(surface)
-	var terrain := _terrain()
-	if terrain:
-		terrain.warm_surface(surface)
-		terrain.prepare_surfaces(PackedStringArray([surface]))
 	panel.select_paint_surface(surface)
 
 
@@ -969,10 +959,6 @@ func warm_crossings() -> void:
 	if _crossings_warmed or not is_instance_valid(map_root):
 		return
 	_crossings_warmed = true
-	var terrain := _terrain()
-	if terrain != null:
-		for surface in AuthoredCrossings.surfaces_for_styles(document.biome_ids):
-			terrain.warm_surface(surface)
 	var generation := _generation
 	get_tree().create_timer(0.4).timeout.connect(
 		func() -> void:
@@ -1030,9 +1016,6 @@ func _select_tool(tool_id: StringName) -> void:
 		brush.deactivate()
 		return
 	tool.prepare(self)
-	if tool_id == AuthoringPanel.TOOL_WATER and _terrain() != null:
-		# The map's first water brings bed and shore layers: bound while the author draws.
-		_terrain().prepare_water()
 	brush.activate()
 	panel.set_active_tool(tool_id)
 	refresh_tool_hints()
@@ -1118,10 +1101,6 @@ func prepare_save_async() -> void:
 	if not is_inside_tree():
 		return
 	tokens.reground_all()
-	var terrain := _terrain()
-	if terrain:
-		# A reload plans the ground layer slots afresh; past 8 that can differ, so show it now.
-		terrain.replan_ground_layers()
 
 
 ## The world viewport as it is now (no drawer: that lives on its own layer), or null.

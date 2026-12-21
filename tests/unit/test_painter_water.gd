@@ -8,8 +8,6 @@ extends GutTest
 ## tone is the sheet's; leaving Painted through PainterSurfaces restores everything.
 
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 60.0}
-const CLASSIC_WATER := "res://shaders/water.gdshader"
-const CLASSIC_FALL := "res://shaders/waterfall.gdshader"
 
 var _water_shader: Shader = null
 var _fall_shader: Shader = null
@@ -27,11 +25,11 @@ func after_each() -> void:
 	AuthoredWater.fall_material().shader = _fall_shader
 
 
-func test_painting_swaps_both_shared_materials_and_release_restores_them_exactly() -> void:
+func test_painting_tones_both_shared_materials_and_release_clears_sheet_params() -> void:
 	var water := WaterGlbUtils.water_material()
 	var fall := AuthoredWater.fall_material()
-	assert_eq(water.shader.resource_path, CLASSIC_WATER, "Classic water to start from")
-	assert_eq(fall.shader.resource_path, CLASSIC_FALL, "Classic fall to start from")
+	assert_eq(water.shader.resource_path, PainterWater.SHADER, "Painted water to start from")
+	assert_eq(fall.shader.resource_path, PainterWater.FALL_SHADER, "Painted fall to start from")
 	var host := PainterWater.new()
 	assert_true(host.paint(null, STATE))
 	assert_true(host.is_active())
@@ -43,8 +41,8 @@ func test_painting_swaps_both_shared_materials_and_release_restores_them_exactly
 	assert_same(host.fall_material(), fall)
 	host.release()
 	assert_false(host.is_active())
-	assert_eq(water.shader.resource_path, CLASSIC_WATER)
-	assert_eq(fall.shader.resource_path, CLASSIC_FALL)
+	assert_eq(water.shader.resource_path, PainterWater.SHADER)
+	assert_eq(fall.shader.resource_path, PainterWater.FALL_SHADER)
 	assert_false(water.has_meta(PainterWater.META))
 	assert_false(fall.has_meta(PainterWater.META))
 	for uniform: StringName in PainterWater.tone_uniforms():
@@ -56,10 +54,10 @@ func test_a_missing_sheet_or_mood_paints_nothing() -> void:
 	var host := PainterWater.new()
 	assert_false(host.paint(null, {"sheet": "core", "mood": "no_such_mood"}))
 	assert_false(host.is_active())
-	assert_eq(WaterGlbUtils.water_material().shader.resource_path, CLASSIC_WATER)
+	assert_eq(WaterGlbUtils.water_material().shader.resource_path, PainterWater.SHADER)
 
 
-func test_the_parameters_classic_reads_survive_a_swap_and_a_release() -> void:
+func test_motion_parameters_survive_paint_and_release() -> void:
 	var water := WaterGlbUtils.water_material()
 	water.set_shader_parameter(&"shimmer_strength", 0.77)
 	var host := PainterWater.new()
@@ -70,13 +68,13 @@ func test_the_parameters_classic_reads_survive_a_swap_and_a_release() -> void:
 	water.set_shader_parameter(&"shimmer_strength", null)
 
 
-func test_painting_twice_keeps_the_first_classic_shaders() -> void:
+func test_painting_twice_keeps_the_painted_shaders() -> void:
 	var host := PainterWater.new()
 	host.paint(null, STATE)
 	host.paint(null, {"sheet": "core", "mood": "dusk", "elevation": 8.0})
 	host.release()
-	assert_eq(WaterGlbUtils.water_material().shader.resource_path, CLASSIC_WATER)
-	assert_eq(AuthoredWater.fall_material().shader.resource_path, CLASSIC_FALL)
+	assert_eq(WaterGlbUtils.water_material().shader.resource_path, PainterWater.SHADER)
+	assert_eq(AuthoredWater.fall_material().shader.resource_path, PainterWater.FALL_SHADER)
 
 
 func test_every_tone_is_the_sheets_and_a_new_elevation_retones_the_same_materials() -> void:
@@ -144,7 +142,7 @@ func test_the_surfaces_host_has_no_water_before_its_first_paint() -> void:
 	var surfaces := PainterSurfaces.new()
 	assert_null(surfaces.water(), "nothing before the first paint")
 	surfaces.release()
-	assert_eq(WaterGlbUtils.water_material().shader.resource_path, CLASSIC_WATER)
+	assert_eq(WaterGlbUtils.water_material().shader.resource_path, PainterWater.SHADER)
 
 
 func test_water_shaders_strip_dead_red_and_abl_probes() -> void:

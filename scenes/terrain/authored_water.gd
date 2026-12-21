@@ -47,8 +47,9 @@ extends Node3D
 signal refreshed
 
 const NODE_NAME := "AuthoredWater"
-const WATER_SHADER := preload("res://shaders/water.gdshader")
-const FALLS_SHADER := preload("res://shaders/waterfall.gdshader")
+## Loaded by path so scenes/terrain/ keeps zero painter/ script or preload edges (test_boot_graph).
+const WATER_SHADER_PATH := "res://painter/shaders/painter_water.gdshader"
+const FALLS_SHADER_PATH := "res://painter/shaders/painter_waterfall.gdshader"
 ## The falls material's render priority: above the shared water material (0) so the water
 ## never paints over the curtain, below the grid (GridOverlay.RENDER_PRIORITY) and the
 ## submerged-token marker (SubmergedMarker.RENDER_PRIORITY), which draw over it.
@@ -164,12 +165,14 @@ static func warmup_falls_document() -> MapDocument:
 ## warmup_falls_document(), built by WaterMeshBuilder as a real map's are, each on a bare
 ## ShaderMaterial of its shader.
 static func warmup_samples() -> Array[Dictionary]:
+	var water_shader := load(WATER_SHADER_PATH) as Shader
+	var falls_shader := load(FALLS_SHADER_PATH) as Shader
 	var samples: Array[Dictionary] = [
 		{
 			"name": "water",
 			"primitive": Mesh.PRIMITIVE_TRIANGLES,
 			"arrays": WaterMeshBuilder.build(warmup_document())["arrays"],
-			"material": GraphicsWarmup.material_for(WATER_SHADER),
+			"material": GraphicsWarmup.material_for(water_shader),
 			"multimesh": false,
 			"flags": WaterFallFrames.FORMAT,
 		},
@@ -177,7 +180,7 @@ static func warmup_samples() -> Array[Dictionary]:
 			"name": "falls",
 			"primitive": Mesh.PRIMITIVE_TRIANGLES,
 			"arrays": WaterMeshBuilder.build(warmup_falls_document())["falls"],
-			"material": GraphicsWarmup.material_for(FALLS_SHADER),
+			"material": GraphicsWarmup.material_for(falls_shader),
 			"multimesh": false,
 			"flags": WaterFallFrames.FORMAT,
 		},
@@ -314,7 +317,7 @@ static func _falls_mesh(arrays: Array, aabb: AABB) -> MeshInstance3D:
 static func fall_material() -> ShaderMaterial:
 	if _fall_material == null:
 		_fall_material = ShaderMaterial.new()
-		_fall_material.shader = FALLS_SHADER
+		_fall_material.shader = load(FALLS_SHADER_PATH) as Shader
 		_fall_material.render_priority = FALLS_RENDER_PRIORITY
 	return _fall_material
 

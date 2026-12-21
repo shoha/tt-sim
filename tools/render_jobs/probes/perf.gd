@@ -528,38 +528,19 @@ static func _layer_zero(mat: ShaderMaterial, uniform_name: String) -> Texture2D:
 	return ImageTexture.create_from_image(image) if image != null else null
 
 
-static func _broad(gm: GameMap, on: bool) -> String:
-	var n := 0
-	for terrain: AuthoredTerrain in _terrains(gm):
-		var mat := terrain.get_material()
-		if _ground_shader == null:
-			_ground_shader = mat.shader
-			var wrapper := FileAccess.get_file_as_string("res://shaders/authored_ground.gdshader")
-			var inc := FileAccess.get_file_as_string("res://shaders/authored_ground.gdshaderinc")
-			var call_line := "ground.albedo = apply_broad_edge(ground.albedo, world_xz, ground_a, ground_b);"
-			if not inc.contains(call_line):
-				return "broad: call not found in the include"
-			inc = inc.replace(call_line, "")
-			_no_broad_shader = Shader.new()
-			_no_broad_shader.code = wrapper.replace(
-				'#include "res://shaders/authored_ground.gdshaderinc"', inc
-			)
-		mat.shader = _ground_shader if on else _no_broad_shader
-		n += 1
-	return "broad %s on %d" % [str(on), n]
+static func _broad(_gm: GameMap, on: bool) -> String:
+	return "broad %s (removed with Classic ground)" % str(on)
 
 
 static func _layers(base: Node, mode: String) -> String:
 	var c: AuthoringController = base.get("_authoring_controller")
 	var doc := c.document
 	var terrain: AuthoredTerrain = c.editor.terrain
-	var mat := terrain.get_material()
 	var count := doc.sample_count()
 	var slots := PackedByteArray()
 	var density := PackedByteArray()
 	slots.resize(count)
 	density.resize(count)
-	# The biome list only grows, so layer assignment stays forest, boreal, badlands, alpine.
 	var ids := doc.biome_ids
 	for id in LAYER_BIOMES:
 		if not ids.has(id) and (mode != "1" or id == FOREST):
@@ -583,7 +564,4 @@ static func _layers(base: Node, mode: String) -> String:
 	doc.biome_slots = slots
 	doc.biome_density = density
 	terrain.update_ground_region(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
-	return (
-		"layers %s: ground layers %s, layer_count %s"
-		% [mode, str(terrain.ground_layers()), str(mat.get_shader_parameter("layer_count"))]
-	)
+	return "layers %s: biomes %s" % [mode, str(doc.biome_ids)]

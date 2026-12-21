@@ -58,10 +58,6 @@ var separate_props: bool = false
 ## water and crossing nodes stay as play makes them; an edit that needs one makes it
 ## (AuthoredWater.refresh_map, AuthoredCrossings.of_map).
 var keep_props_apart: bool = false
-## Defer Classic PBR ground machinery (GroundClipmap, GroundLookBake, ground SurfaceStore.prebake,
-## GroundLayerBinding texture arrays) and mapped-tree Classic GLB MultiMeshes while Painted draws
-## the level. Switching to Classic materializes them lazily through LevelEnvironmentManager.
-var painted_only: bool = false
 ## Play makes the structures' nodes a few a frame (AuthoredStructures.create's `staged`) and
 ## its load waits for them (StructureLoadWait.wait_async) instead of holding one frame for all of
 ## them. Authoring and tools leave it false: their structures stand when the load returns.
@@ -135,10 +131,6 @@ func load_async(glb_path: String, document_path: String) -> Node3D:
 				return null
 			report_document_problem("Map document could not be read: " + document_path)
 		else:
-			if glb_path == "" and not painted_only:
-				# The ground layers' maps start baking now, ahead of the library gate and the
-				# adaptation; _create_authored_root_async asks again for a document they changed.
-				SurfaceStore.prebake(AuthoredTerrain.layer_surfaces(document))
 			# The libraries the map names against the ones served (MapLibraryGate): renamed
 			# ids, a missing library asked about, never a quiet substitution.
 			library_gate = await MapLibraryGate.run(
@@ -238,7 +230,6 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 			continue
 		var scatter := AuthoredScatter.create(PaletteLibrary.DEFAULT_ROOT, foliage_overrides)
 		scatter.name = group[0]
-		scatter.skip_mapped_trees = painted_only
 		root.add_child(scatter)
 		if rows_by_cell.is_empty():
 			continue
@@ -417,52 +408,9 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 		bridge.swap_heights()
 		bridge.swap_water()
 	var prep := AuthoredLoadPrep.start(doc)
-	var pending: Array[String] = []
-	# Under the headless dummy renderer the material loads them in place instead
-	# (GlbUtils.threaded_loads_safe).
-	var threaded := GlbUtils.threaded_loads_safe()
-	# The ground layers' library surface maps bake on the prebake lane meanwhile (a cold cache
-	# baked them in AuthoredTerrain.create's frame: 2.4 to 2.9 s); the load
-	# waits for them, and only for them (pictures a panel queued behind them bake on).
-	var layers := PackedStringArray() if painted_only else AuthoredTerrain.layer_surfaces(doc)
-	if not layers.is_empty():
-		SurfaceStore.prebake(layers)
-	var paths := PackedStringArray() if painted_only else AuthoredTerrain.texture_paths(doc)
-	paths.append_array(AuthoredCrossings.texture_paths(doc))
-	paths.append_array(AuthoredWalls.texture_paths(doc))
-	paths.append_array(AuthoredStructures.texture_paths(doc))
-	for path in paths if threaded else PackedStringArray():
-		if pending.has(path) or ResourceLoader.has_cached(path):
-			continue
-		if ResourceLoader.load_threaded_request(path) == OK:
-			pending.append(path)
-	var loading := true
-	# The open trace's marks (BootTrace): which of the two waits ends first.
-	var traced := {"prep": false, "maps": false}
-	while loading:
-		var prep_done := prep.is_done()
-		var maps_done := not SurfaceStore.prebaking(layers)
-		if BootTrace.enabled:
-			for part: String in traced:
-				if not traced[part] and (prep_done if part == "prep" else maps_done):
-					traced[part] = true
-					BootTrace.mark("load: ground " + part + " done")
-		loading = not prep_done or not maps_done
-		for path in pending:
-			if (
-				ResourceLoader.load_threaded_get_status(path)
-				== ResourceLoader.THREAD_LOAD_IN_PROGRESS
-			):
-				loading = true
-				break
-		if loading:
-			await tree.process_frame
-	# Collect every threaded load (a finished one must be collected to be released) and
-	# hold the textures until the material has taken them from the resource cache.
-	var held: Array[Resource] = []
-	for path in pending:
-		held.append(ResourceLoader.load_threaded_get(path))
-	BootTrace.mark("load: ground prep and its surface maps ready")
+	while not prep.is_done():
+		await tree.process_frame
+	BootTrace.mark("load: ground prep ready")
 	var prepared := prep.finish()
 	if is_superseded.call():
 		root.free()
@@ -470,9 +418,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# A flow map the document was written without, or one baked from other inputs, was baked
 	# again by the prep (AuthoredLoadPrep.FLOW); the water's nodes and the painter read it.
 	WaterFlowBaker.store(doc, prepared.get(AuthoredLoadPrep.FLOW, {}))
-	var terrain := AuthoredTerrain.create(
-		doc, PaletteLibrary.DEFAULT_ROOT, false, prepared, painted_only
-	)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, false, prepared)
 	_prepared_water = prepared.get(AuthoredLoadPrep.WATER, {})
 	root.add_child(terrain)
 	BootTrace.mark("load: ground created")
@@ -528,7 +474,6 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 			root.free()
 			return null
 		add_authored_settlements(root, doc)
-	held.clear()
 	return root
 
 

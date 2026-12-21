@@ -64,8 +64,6 @@ static func warm(editor: AuthoringEditor) -> void:
 	var plan := FireSweep.plan_for(PaletteLibrary.biomes(root), PaletteLibrary.surfaces(root))
 	if String(plan.biome) != "":
 		editor.prepare_biome(String(plan.biome))
-	if String(plan.surface) != "" and is_instance_valid(editor.terrain):
-		editor.terrain.warm_surface(String(plan.surface))
 	FireLook.request_book()
 
 

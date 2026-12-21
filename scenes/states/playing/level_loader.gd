@@ -421,7 +421,6 @@ func load_map_sources_async(glb_path: String, document_path: String) -> Node3D:
 	var loader := MapSourceLoader.new(_level_play_controller.get_tree())
 	loader.light_intensity_scale = _get_light_intensity_scale()
 	loader.foliage_overrides = _get_foliage_overrides()
-	loader.painted_only = RenderStyle.is_painted_level(_level_play_controller.active_level_data)
 	loader.is_superseded = func() -> bool: return _superseded(generation)
 	# Every peer builds a document's map the same editable way, for the table's live edits.
 	loader.keep_props_apart = document_path != ""

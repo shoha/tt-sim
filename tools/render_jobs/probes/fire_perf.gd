@@ -77,11 +77,14 @@ static func _bake_gpu(field: FireField, doc: MapDocument, step: Dictionary) -> S
 		return "no ground bake"
 	var rid := viewport.get_viewport_rid()
 	if bool(step.get("read", false)):
-		var text := "bake redraw measured: gpu %.3f ms, cpu %.3f ms (viewport %s)" % [
-			RenderingServer.viewport_get_measured_render_time_gpu(rid),
-			RenderingServer.viewport_get_measured_render_time_cpu(rid),
-			str(viewport.size)
-		]
+		var text := (
+			"bake redraw measured: gpu %.3f ms, cpu %.3f ms (viewport %s)"
+			% [
+				RenderingServer.viewport_get_measured_render_time_gpu(rid),
+				RenderingServer.viewport_get_measured_render_time_cpu(rid),
+				str(viewport.size)
+			]
+		)
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return text
 	RenderingServer.viewport_set_measure_render_time(rid, true)
@@ -102,26 +105,31 @@ static func _bake_gpu(field: FireField, doc: MapDocument, step: Dictionary) -> S
 	# redraws the same box every frame until the read: the same pixels, a steady per-frame cost.
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var box := FireNoiseBake.texels_of(region, bake.sim_rect(), viewport.size / Vector2i(2, 1))
-	return "bake redraw %s over %s m: %s texels a tile of %s" % [
-		mode, str(region), str(box.size), str(viewport.size / Vector2i(2, 1))
-	]
+	return (
+		"bake redraw %s over %s m: %s texels a tile of %s"
+		% [mode, str(region), str(box.size), str(viewport.size / Vector2i(2, 1))]
+	)
 
 
 static func _book(what: String) -> String:
 	var started := Time.get_ticks_usec()
 	if what == "release":
 		FireLook.release_book()
-		return "books released in %.2f ms; %s" % [
-			(Time.get_ticks_usec() - started) / 1000.0, _book_text()
-		]
+		return (
+			"books released in %.2f ms; %s"
+			% [(Time.get_ticks_usec() - started) / 1000.0, _book_text()]
+		)
 	if what == "load":
 		FireLook.request_book()
 		FireLook.finish_book()
-		return "books loaded and bound in %.2f ms (blocking); %s; smoke book %s" % [
-			(Time.get_ticks_usec() - started) / 1000.0,
-			_book_text(),
-			String(FireLook.Book.keys()[FireFieldSmoke.book_state()]).to_lower()
-		]
+		return (
+			"books loaded and bound in %.2f ms (blocking); %s; smoke book %s"
+			% [
+				(Time.get_ticks_usec() - started) / 1000.0,
+				_book_text(),
+				String(FireLook.Book.keys()[FireFieldSmoke.book_state()]).to_lower()
+			]
+		)
 	return _book_text()
 
 
@@ -138,9 +146,10 @@ static func _config(ctrl: AuthoringController, field: FireField, config: String)
 	ctrl.editor.terrain.get_material().set_shader_parameter("fire_present", 1 if glow else 0)
 	field.smoke().visible = not off and name != "no_smoke"
 	field.lights().visible = not off and name != "no_lights"
-	return "config %s: flames %s, glow %s, smoke %s, lights %s (%d lit)" % [
-		name, flames, glow, field.smoke().visible, field.lights().visible, _lit(field.lights())
-	]
+	return (
+		"config %s: flames %s, glow %s, smoke %s, lights %s (%d lit)"
+		% [name, flames, glow, field.smoke().visible, field.lights().visible, _lit(field.lights())]
+	)
 
 
 static func _lit(lights: FireLights) -> int:
@@ -173,9 +182,10 @@ static func _cpu(field: FireField, frames: int) -> String:
 	for k in frames:
 		lights._process(1.0 / 60.0)
 	var lights_us := float(Time.get_ticks_usec() - started) / frames
-	return "cpu per frame: field %.2f us, lights %.2f us (%d lit), total %.3f ms" % [
-		field_us, lights_us, _lit(lights), (field_us + lights_us) / 1000.0
-	]
+	return (
+		"cpu per frame: field %.2f us, lights %.2f us (%d lit), total %.3f ms"
+		% [field_us, lights_us, _lit(lights), (field_us + lights_us) / 1000.0]
+	)
 
 
 static func _refresh(field: FireField, doc: MapDocument, step: Dictionary) -> String:
@@ -233,9 +243,18 @@ static func _refresh(field: FireField, doc: MapDocument, step: Dictionary) -> St
 			+ " %.2f ms (launch %.2f, landing %.2f), the worker %.2f"
 		)
 		% [
-			str(at), radius, touched.size(), field.flame_count(), _median(whole),
-			_median(plan), _median(heat), _median(whole) - _median(plan) - _median(heat),
-			_median(launch) + _median(land), _median(launch), _median(land), _median(worker)
+			str(at),
+			radius,
+			touched.size(),
+			field.flame_count(),
+			_median(whole),
+			_median(plan),
+			_median(heat),
+			_median(whole) - _median(plan) - _median(heat),
+			_median(launch) + _median(land),
+			_median(launch),
+			_median(land),
+			_median(worker)
 		]
 	)
 
@@ -244,10 +263,6 @@ static func _first_burn(editor: AuthoringEditor, step: Dictionary) -> String:
 	var burnt := FireSweep.burnt_biome(editor.palette_root)
 	if burnt == "":
 		return "no burnt biome in the palette"
-	var binding := editor.terrain.layer_binding()
-	var before := binding.layers().size()
-	# The last sync before the burn is the load's (build()).
-	var load_sync := binding.arrays.last_sync_ms
 	var at_list: Array = step.get("at", [0.0, 0.0])
 	var local := Vector3(float(at_list[0]), 0.0, float(at_list[1]))
 	var world := editor.to_world(local)
@@ -261,14 +276,8 @@ static func _first_burn(editor: AuthoringEditor, step: Dictionary) -> String:
 	editor.end_stroke()
 	var total := (Time.get_ticks_usec() - started) / 1000.0
 	return (
-		(
-			"first burn: dab and flush %.1f ms, with the stroke's end %.1f ms; layers %d -> %d,"
-			+ " arrays sync %.1f ms (at load %.1f ms; %s); %s"
-		)
-		% [
-			stroked, total, before, binding.layers().size(), binding.arrays.last_sync_ms,
-			load_sync, ", ".join(binding.layers()), _book_text()
-		]
+		"first burn: dab and flush %.1f ms, with the stroke's end %.1f ms; %s"
+		% [stroked, total, _book_text()]
 	)
 
 
@@ -276,9 +285,10 @@ static func _first_burn(editor: AuthoringEditor, step: Dictionary) -> String:
 static func _book_text() -> String:
 	var timings := FireLook.book_timings()
 	var state: String = FireLook.Book.keys()[FireLook.book_state()]
-	return "fire book %s: load %.1f ms (threaded), upload %.1f ms (main thread)" % [
-		state.to_lower(), float(timings.load_ms), float(timings.upload_ms)
-	]
+	return (
+		"fire book %s: load %.1f ms (threaded), upload %.1f ms (main thread)"
+		% [state.to_lower(), float(timings.load_ms), float(timings.upload_ms)]
+	)
 
 
 static func _remove(folder: String) -> String:

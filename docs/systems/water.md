@@ -36,9 +36,9 @@
   reason as their tooltip (`WaterTool.works_on`); the Water hub stays open for its Crossing tab
   while the map has water to cross, and is disabled when it has none.
 
-**Switches that stay:** none of the water's own. The look is `RenderStyle.choice`
-([painter.md](painter.md)); the core runs wherever a map has a terrain section and the native
-library is built ([terraform.md](terraform.md)).
+**Switches that stay:** none of the water's own. Every map draws Painted ([painter.md](painter.md));
+the core runs wherever a map has a terrain section and the native library is built
+([terraform.md](terraform.md)).
 `TerraWaterBridge` is a seam, not a switch: it feeds the readers of `MapDocument.water_bodies`
 (`AuthoredWater`, the flow bake, the wet dressing, crossings) and stays until the owner decides.
 
@@ -77,7 +77,7 @@ drawer, Water; "Brushes and gestures").
 | `utils/water/water_surface.gd` | `WaterSurface` | Water as ground: its collision layer, `landing_y`, `floats_at`, `is_submerged`, `surface_below` |
 | `scenes/effects/water_zone.gd` | `WaterZone` | Per-body detection slabs for splashes, wakes and the visual sink |
 | `utils/water/water_glb_utils.gd` | `WaterGlbUtils` | `process_water_meshes()`, `apply_water_settings()`, the shared water material and the flow map plane |
-| `shaders/water.gdshader` | | The surface shader: `water_flow()`, shallows, foam, the waterline, the wind's chop (wind.md phase f: the ripples' slope times `WindDrift.chop_factor`, 1 at calm and at motion 0, up to 1.75 under a storm's gust front; the gust field only worked out above calm) |
+| `painter/shaders/painter_water.gdshader` | | The Painted surface shader: field water, depth-buffer planes, river exit skirt fade, wake/ripple disturbances, ice, and flow motion |
 | `utils/water/water_carve.gd` | `WaterCarve` | Pure: the channel shape the profile, the readers and the core share: reach steps, the head taper, `fall_shape`, `fall_foot`, `joined_course`, `keeps_rock`, `min_half_width` |
 | `utils/water/water_edit.gd` | `WaterEdit` | Pure: `model_of` and `model_bytes` (history), `resample`, `rivers_bounds`, the by-path constants |
 | `utils/water/water_dressing.gd` | `WaterDressing` | The wet dressing rule layer (bed, shore, depth, wet line); on a map whose terrain session runs the Painted stages the derive's wet stage writes the same layout instead (`docs/systems/terraform.md`, the wet stage) |

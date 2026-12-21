@@ -38,7 +38,6 @@ extends RefCounted
 ##            "<archive>.zip:<inner>" form: main's ground_burn.gdshader) the view, or with 0
 ##            the plain look, is drawn from that code instead, for a before
 
-const FireAb := preload("res://tools/render_jobs/probes/fire_ab.gd")
 const FIND_RADIUS := 6.0
 const FIND_STEP := 3.0
 const FIND_REACH := 18.0
@@ -163,7 +162,11 @@ static func run(base: Node, step: Dictionary) -> String:
 						]
 					)
 					var root := edits.editor.palette_root
-					if FireSweep.burnable_along(edits.editor.scatter, line, radius, root, 1).is_empty():
+					if (
+						FireSweep
+						. burnable_along(edits.editor.scatter, line, radius, root, 1)
+						. is_empty()
+					):
 						found.append("%s-%s" % [str(a), str(b)])
 			return "treeless: %s" % ", ".join(found)
 		"report":
@@ -211,7 +214,12 @@ static func _status(map: GameMap, edits: LiveEdits, pixels: Array) -> String:
 			end = (node as FireSweep).end_at(elapsed)
 		var line := (
 			"event %.2f/%.2f s applied %s char %.2f"
-			% [elapsed, event.duration_s, str(entry.get("applied", false)), GroundBurn.char_at(elapsed, end)]
+			% [
+				elapsed,
+				event.duration_s,
+				str(entry.get("applied", false)),
+				GroundBurn.char_at(elapsed, end)
+			]
 		)
 		if node != null and is_instance_valid(node):
 			line += (
@@ -223,11 +231,11 @@ static func _status(map: GameMap, edits: LiveEdits, pixels: Array) -> String:
 	var scatter := editor.scatter
 	if scatter != null:
 		parts.append(
-			"scatter regen %s growing %s" % [str(scatter.is_regenerating()), str(scatter.is_growing())]
+			(
+				"scatter regen %s growing %s"
+				% [str(scatter.is_regenerating()), str(scatter.is_growing())]
+			)
 		)
-	var look := editor.terrain.ground_look() if is_instance_valid(editor.terrain) else null
-	if look != null:
-		parts.append("look stamp_wait %.2f bakes %d" % [float(look.get("_stamp_wait")), look.bakes])
 	var doc := editor.document
 	var ash := doc.surface_ids.find(FireSweep.ASH)
 	var camera := map.camera_node
@@ -263,7 +271,7 @@ static func _burn_debug(view: int, source: String) -> String:
 	var shader: Shader = GroundBurn.SHADER
 	if _burn_code == "":
 		_burn_code = shader.code
-	var code := _burn_code if source == "" else FireAb._read(source)
+	var code := _burn_code if source == "" else FileAccess.get_file_as_string(source)
 	var from := "its own" if source == "" else source
 	if code == "":
 		return "no ground burn code at %s" % source
@@ -284,9 +292,7 @@ static func _path_event(edits: LiveEdits, step: Dictionary) -> TerrainEvent:
 	for p: Array in step.get("points", []):
 		line.append(edits.editor.to_map_xz(Vector3(float(p[0]), 0.0, float(p[1]))))
 	var capped := StrokePath.capped(StrokePath.smooth_line(line), TerrainEvent.MAX_PATH_LENGTH_M)
-	var even := StrokePath.resample(
-		capped, TerrainEvent.MAX_PATH_POINTS, StrokePath.MIN_SPACING_M
-	)
+	var even := StrokePath.resample(capped, TerrainEvent.MAX_PATH_POINTS, StrokePath.MIN_SPACING_M)
 	return TerrainEvent.fire_path(even, float(step.get("radius", 2.5)), int(step.get("seed", 7)))
 
 

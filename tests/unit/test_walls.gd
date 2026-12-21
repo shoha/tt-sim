@@ -198,7 +198,6 @@ func test_plants_are_cleared_along_a_wall() -> void:
 
 
 func test_textured_masonry_is_a_part_of_stone_buildings_and_streets() -> void:
-	assert_true(MasonryTextures.available(), "the baked set is in the project")
 	var before := WallGeometry.textured
 	assert_true(before, "on: it reads as well as modeled blocks at a tenth of the triangles")
 	WallGeometry.textured = true

@@ -47,13 +47,16 @@ uniform float toward_camera = 1.0;
 // the grass in the round 4 look).
 const vec3 SHADE_DUST = vec3(0.86, 0.82, 0.9);
 const vec3 SHADE_WATER = vec3(0.6, 0.75, 0.97);
+const vec3 BRUSH_LIT = vec3(1.5, 1.32, 1.0);
+const vec3 BRUSH_MID = vec3(0.98, 0.86, 0.92);
+const vec3 BRUSH_LILAC = vec3(0.86, 0.76, 1.3);
 // Water's soft rim: bluer and clearer than its body, so a plume glows from inside instead of
 // sitting flat as a white cut-out.
 const vec3 RIM_WATER = vec3(0.72, 0.86, 1.0);
 // A fire's colors inward from the instance color at its rim: amber (shows 1, 0.6, 0.15),
 // then a pale gold core (shows 1, 0.9, 0.55).
 const vec3 FIRE_AMBER = vec3(1.0, 0.325, 0.015);
-const vec3 FIRE_CORE = vec3(1.0, 0.79, 0.27);
+const vec3 FIRE_CORE = vec3(1.0, 0.86, 0.36);
 // EventPuffs.Kind.
 const float PLUME = 1.0;
 const float RING = 2.0;
@@ -90,13 +93,13 @@ float banded_flame(vec2 uv, float seed, float age) {
 	float field = -1.0;
 	for (int i = 0; i < 3; i++) {
 		vec3 tongue = FLAME_TONGUES[i];
-		float sway = (fire_noise(vec2(seed * 9.0 + float(i) * 3.1, v * 2.2 - TIME * 2.4)) - 0.5) * 0.55 * v;
+		float sway = (fire_noise(vec2(seed * 9.0 + float(i) * 3.1, v * 2.2 - (floor(TIME * 10.0) / 10.0) * 2.4)) - 0.5) * 0.55 * v;
 		float vv = v / tongue.y;
 		float xx = (x - tongue.x * mirror - sway) / tongue.z;
 		float profile = vv < 0.3 ? sqrt(max(0.0, 1.0 - pow((0.3 - vv) / 0.3, 2.0))) : pow(max(0.0, (1.0 - vv) / 0.7), 1.1);
 		field = max(field, profile - abs(xx));
 	}
-	float cloud = fire_cloud(vec2(x * 2.2, v * 2.6 - TIME * 3.0) + seed * 7.0);
+	float cloud = fire_cloud(vec2(x * 2.2, v * 2.6 - (floor(TIME * 10.0) / 10.0) * 3.0) + seed * 7.0);
 	return fire_erode(field, cloud, age, FLAME_ERODE_FROM);
 }
 
@@ -174,7 +177,7 @@ void fragment() {
 		heat = 0.45 * fire_cut(inside - FLAME_BANDS.x) + 0.35 * fire_cut(inside - FLAME_BANDS.y) + 0.2 * fire_cut(inside - FLAME_BANDS.z);
 	} else if (is_kind(puff_kind, EMBER)) {
 		float r = length(p) / edge;
-		shape = (1.0 - smoothstep(0.15, 1.0, r)) * (0.75 + 0.25 * sin(TIME * 14.0 + puff_seed * 30.0));
+		shape = (1.0 - smoothstep(0.5, 1.0, r)) * (0.8 + 0.2 * sin((floor(TIME * 10.0) / 10.0) * 14.0 + puff_seed * 30.0));
 		heat = 1.0 - smoothstep(0.0, 0.6, r);
 	} else if (is_kind(puff_kind, RING)) {
 		float r = length(p) / edge;
@@ -193,12 +196,21 @@ void fragment() {
 		float foot = 1.0 - smoothstep(1.0 - 0.5 * head, 1.0, p.y);
 		shape = (1.0 - smoothstep(inner, 0.98 * edge, r)) * foot;
 	} else {
-		shape = 1.0 - smoothstep(inner, 0.98 * edge, length(p));
+		// A brush blob (EventPuffs.emit_brush, puff_kind > 0.1) is a firm, brush-wobbled puff.
+		shape = puff_kind > 0.1 ? 1.0 - smoothstep(0.84 * edge, 0.98 * edge, length(p) + 0.07 * sin(a * 7.0 + puff_seed * 40.0)) : 1.0 - smoothstep(inner, 0.98 * edge, length(p));
 	}
 	// Lit from above: the top of the shape brighter, its underside in a cool shade, so it
 	// reads as a body in the light rather than a flat cut-out.
 	float lit = clamp(0.5 + lit_y * 0.7, 0.0, 1.0);
 	vec3 body = COLOR.rgb * mix(mix(SHADE_DUST, SHADE_WATER, puff_bold), vec3(1.12), lit);
+	if (puff_kind > 0.1) {
+		vec2 cap_at = (p - vec2(0.16 * sin(puff_seed * 23.0), -0.3)) * vec2(1.0, 1.2);
+		float cap_r = length(cap_at) + 0.06 * sin(a * 5.0 + puff_seed * 31.0);
+		float cap = 1.0 - smoothstep(0.5, 0.58, cap_r);
+		float under = smoothstep(0.08, 0.34, p.y + 0.06 * sin(a * 3.0 + puff_seed * 9.0));
+		vec3 lilac = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15)) * BRUSH_LILAC;
+		body = mix(mix(COLOR.rgb * BRUSH_MID, lilac, under), COLOR.rgb * BRUSH_LIT, cap);
+	}
 	float rim = (1.0 - clamp(shape, 0.0, 1.0)) * puff_bold;
 	vec3 fire = mix(COLOR.rgb, FIRE_AMBER, smoothstep(0.0, 0.6, heat));
 	fire = mix(fire, FIRE_CORE, smoothstep(0.6, 1.0, heat));

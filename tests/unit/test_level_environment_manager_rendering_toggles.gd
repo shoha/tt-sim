@@ -2,22 +2,11 @@ extends GutTest
 
 ## Unit tests for LevelEnvironmentManager.apply_rendering_toggles() -- the
 ## global SSAO/SSR/SDFGI settings' write path onto the live WorldEnvironment.
-## The Look is pinned to Classic: the painted pipeline owns the ambient and tonemap rows these
-## read back (Painted is the default look).
-
-var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
+## Under the Painted look, PainterScene forces ssao_enabled off while SSR and SDFGI follow the
+## toggles.
 
 
-func before_each() -> void:
-	_saved_choice = RenderStyle.choice
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-
-
-func after_each() -> void:
-	RenderStyle.choice = _saved_choice
-
-
-func test_writes_all_three_properties_when_enabled() -> void:
+func test_writes_ssr_and_sdfgi_and_keeps_ssao_off_under_painted() -> void:
 	var manager := LevelEnvironmentManager.new()
 	var root := Node3D.new()
 	manager.apply_level_environment(LevelData.new(), root)
@@ -25,9 +14,10 @@ func test_writes_all_three_properties_when_enabled() -> void:
 	manager.apply_rendering_toggles(true, true, true)
 
 	var env := manager.get_world_environment().environment
-	assert_true(env.ssao_enabled)
+	assert_false(env.ssao_enabled, "Painted owns SSAO and keeps it off")
 	assert_true(env.ssr_enabled)
 	assert_true(env.sdfgi_enabled)
+	manager.clear()
 	root.free()
 
 
@@ -43,6 +33,7 @@ func test_writes_all_three_properties_when_disabled() -> void:
 	assert_false(env.ssao_enabled)
 	assert_false(env.ssr_enabled)
 	assert_false(env.sdfgi_enabled)
+	manager.clear()
 	root.free()
 
 
@@ -51,12 +42,13 @@ func test_toggles_are_independent() -> void:
 	var root := Node3D.new()
 	manager.apply_level_environment(LevelData.new(), root)
 
-	manager.apply_rendering_toggles(true, false, false)
+	manager.apply_rendering_toggles(false, true, false)
 
 	var env := manager.get_world_environment().environment
-	assert_true(env.ssao_enabled)
-	assert_false(env.ssr_enabled)
+	assert_false(env.ssao_enabled)
+	assert_true(env.ssr_enabled)
 	assert_false(env.sdfgi_enabled)
+	manager.clear()
 	root.free()
 
 

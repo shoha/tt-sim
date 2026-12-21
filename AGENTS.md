@@ -95,7 +95,7 @@ file editing rules (CRLF working copies, `.uid` sidecars), the Godot CLI forms a
 - **Foliage wind sway** – per-level tree and grass sway overrides are `FoliageSettings` (`foliage_overrides`), baked at load and re-tunable live. `docs/lighting-and-environment.md` "Data Storage", `docs/systems/wind.md`
 - **Zoom-keyed ground thinning** – ground cover thins as the camera zooms out (`FoliageDensityController`, `GroundThinner`), per user and never networked; trees, rocks and decor draw in full. Instances are built in a shuffled order so any prefix is an even sample. `docs/PERFORMANCE.md`, read before any rendering optimization
 - **Spatial foliage chunking** – `ScatterChunker` splits scatter species into world-space cells at import so culling can drop off-screen foliage; a split species gets a `_c<x>_<z>` suffix. `docs/PERFORMANCE.md`
-- **Painted look** – `RenderStyle` (default Painted, Classic selectable) with the `PainterSheet` and `PainterScene` in `painter/`. Tones live in the sheet, never in code, and the sun's direction is always the level's. `docs/systems/painter.md` (its build log, history only: `docs/history/painter_log.md`)
+- **Painted look** – `RenderStyle` (the sole look: Painted mood/sheet/enclosed resolver) with the `PainterSheet` and `PainterScene` in `painter/`. Tones live in the sheet, never in code, and the sun's direction is always the level's. `docs/systems/painter.md` (its build log, history only: `docs/history/painter_log.md`)
 
 ### Content libraries and palette
 
@@ -200,7 +200,7 @@ godot --headless --import --path .                                              
   `net` (`.gutconfig_net.json`: NetworkManager, streaming, lobby, sync, version gate) and `ui` (`.gutconfig_ui.json`: menus, panes, cards, dialogs). Commands: `CLAUDE.md` "Godot CLI"
 - Add a new test script to every subset it belongs to; `test_gut_subsets.gd` fails when a subset lists a missing script
 - **A GUT run never touches the real user's data**: `Paths` points every per-user store at `user://_test_roots/gut_<pid>/` and `tests/gut_post_run.gd` deletes it; a new config must name both run hooks. `docs/TESTING.md`
-- **Painter state is reset between scripts** by `tests/gut_pre_run.gd`; a test that needs Painted sets it itself, and new painter process-wide state goes into `PainterStateReset`. A test restores every static it changes; a script that leaves a watched switch (`PainterStateReset.switches`) changed fails the run, named. `docs/TESTING.md`
+- **Painter state is reset between scripts** by `tests/gut_pre_run.gd`; new painter process-wide state goes into `PainterStateReset`. A test restores every static it changes; a script that leaves a watched switch (`PainterStateReset.switches`) changed fails the run, named. `docs/TESTING.md`
 - **Run the import step** after a fresh clone, new `class_name` scripts, or any batch of renames or deletions: a stale `.godot/` cache gives spurious `Unrecognized UID` or `Cannot load shader/script` errors (delete `.godot/` if they persist)
 
 ### Headless testing cannot verify real rendering output

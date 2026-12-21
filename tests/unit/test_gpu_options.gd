@@ -82,9 +82,7 @@ func test_apply_in_reaches_the_suns_under_the_world_only() -> void:
 func test_foliage_takes_the_antialiased_twin_only_when_smooth_under_msaa() -> void:
 	assert_true(FoliageEdges.uses_antialiased_shader(Viewport.MSAA_4X, FoliageEdges.SMOOTH))
 	assert_false(FoliageEdges.uses_antialiased_shader(Viewport.MSAA_4X, FoliageEdges.FAST))
-	assert_false(
-		FoliageEdges.uses_antialiased_shader(Viewport.MSAA_DISABLED, FoliageEdges.SMOOTH)
-	)
+	assert_false(FoliageEdges.uses_antialiased_shader(Viewport.MSAA_DISABLED, FoliageEdges.SMOOTH))
 	assert_false(FoliageEdges.uses_antialiased_shader(Viewport.MSAA_DISABLED, FoliageEdges.FAST))
 
 
@@ -195,18 +193,7 @@ func test_ground_detail_is_a_saved_level_cap_with_an_off() -> void:
 	GroundClipmapSetting.current = saved
 
 
-func test_fast_edges_put_foliage_on_the_plain_cutout_under_msaa() -> void:
-	var game_map: GameMap = preload("res://scenes/states/playing/game_map.tscn").instantiate()
-	add_child_autofree(game_map)
-	await wait_physics_frames(1)
-	var vfx: VisualEffectsController = game_map.get("_visual_effects")
-	var mat := ShaderMaterial.new()
-	mat.shader = WindFoliage.get_shader_no_aa()
-	var materials: Array[ShaderMaterial] = [mat]
-	vfx._foliage_antialiasing_level = Viewport.MSAA_4X
-	FoliageEdges.current = FoliageEdges.SMOOTH
-	vfx._apply_antialiasing_variant(materials)
-	assert_eq(mat.shader, WindFoliage.get_shader(), "smooth: the antialiased twin")
-	FoliageEdges.current = FoliageEdges.FAST
-	vfx._apply_antialiasing_variant(materials)
-	assert_eq(mat.shader, WindFoliage.get_shader_no_aa(), "fast: the plain cutout")
+func test_foliage_edges_policy_under_msaa() -> void:
+	assert_true(FoliageEdges.uses_antialiased_shader(Viewport.MSAA_4X, FoliageEdges.SMOOTH))
+	assert_false(FoliageEdges.uses_antialiased_shader(Viewport.MSAA_4X, FoliageEdges.FAST))
+	assert_false(FoliageEdges.uses_antialiased_shader(Viewport.MSAA_DISABLED, FoliageEdges.SMOOTH))

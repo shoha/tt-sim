@@ -984,15 +984,9 @@ func _land_held_paint() -> bool:
 		return true
 	var started := Time.get_ticks_usec()
 	var block: PackedByteArray = derive.doc_surfaces(changed)
-	var tight := terrain.layer_binding().paint_changed(changed, block)
-	if tight != changed and tight.has_area():
-		block = derive.doc_surfaces(tight)
-	changed = tight
 	last_paint_usec = Time.get_ticks_usec() - started
-	if not changed.has_area():
-		return true
 	_held_paint = MaskBrush.merge_rect(_held_paint, changed)
-	terrain.layer_binding().held_surfaces = _held_block
+	terrain.held_surfaces = _held_block
 	_held_terrain = weakref(terrain)
 	if not paint.land_held(changed, block):
 		return false
@@ -1002,9 +996,9 @@ func _land_held_paint() -> bool:
 
 ## The end of a held Paint stroke (TerraPaint.end_stroke), now when the session is free (while a
 ## derive runs, its landing writes it): the held frames' rect (_held_paint) into the document
-## (surfaces_only). The ground's paint maps, its tint and the zone maps hold those planes already,
-## so only the document's readers hear of it (GroundLayerBinding.held_written: the path slots); a
-## re-landing (_land_paint) would redo the ground and the zone maps over the stroke's whole rect, 9
+## (surfaces_only). The painted zone maps hold those planes already, so only the document's
+## readers hear of it (AuthoredTerrain.held_surfaces_written: the path slots); a
+## re-landing (_land_paint) would redo the zone maps over the stroke's whole rect, 9
 ## to 14 ms of the release frame. A frame the held path did not land (its
 ## derive came late) lands that way first; when it cannot, or the surface table moved, the whole
 ## rect lands as a settled landing does.
@@ -1017,7 +1011,7 @@ func land_held_paint() -> void:
 	var painted := surfaces_only()
 	if shown and not _ids_moved and is_instance_valid(terrain) and held.encloses(painted):
 		if painted.has_area():
-			terrain.layer_binding().held_written.emit()
+			terrain.held_surfaces_written.emit()
 		return
 	if _ids_moved and session.painted_on():
 		# A new surface table moves the Painted plan's inputs (the zone map's surfaces).
@@ -1027,7 +1021,7 @@ func land_held_paint() -> void:
 
 
 ## The planes of document rect `rect` as the settled derive has them (an empty rect: the whole
-## map), or empty while a derive runs: GroundLayerBinding.held_surfaces during a held stroke.
+## map), or empty while a derive runs: AuthoredTerrain.held_surfaces during a held stroke.
 func _held_block(rect: Rect2i) -> PackedByteArray:
 	if session == null or not is_instance_valid(session):
 		return PackedByteArray()
@@ -1040,7 +1034,7 @@ func _end_held_surfaces() -> void:
 	var terrain: AuthoredTerrain = _held_terrain.get_ref() if _held_terrain != null else null
 	_held_terrain = null
 	if is_instance_valid(terrain):
-		terrain.layer_binding().held_surfaces = Callable()
+		terrain.held_surfaces = Callable()
 
 
 func _terrain() -> AuthoredTerrain:

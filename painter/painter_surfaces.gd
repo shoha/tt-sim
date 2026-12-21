@@ -780,13 +780,12 @@ func _rebuild_zone() -> void:
 		_zone_dirty = Rect2i()
 	elif _zones.building():
 		pass  # Edits wait in _zone_dirty for the landing (_on_zone_frame), which queues this again.
-	elif _zone_dirty.has_area() and _terrain.layer_binding().held_surfaces.is_valid():
+	elif _zone_dirty.has_area() and _terrain.held_surfaces.is_valid():
 		# A held paint stroke on the terrain core: the rect reads the derive's planes; its settled
-		# write (held_written) leaves the maps for the path slots' rebuild.
-		var binding := _terrain.layer_binding()
-		if not binding.held_written.is_connected(_queue_zone):
-			binding.held_written.connect(_queue_zone, CONNECT_ONE_SHOT)
-		if _zones.update_from(doc, _zone_dirty, binding.held_surfaces):
+		# write (held_surfaces_written) leaves the maps for the path slots' rebuild.
+		if not _terrain.held_surfaces_written.is_connected(_queue_zone):
+			_terrain.held_surfaces_written.connect(_queue_zone, CONNECT_ONE_SHOT)
+		if _zones.update_from(doc, _zone_dirty, _terrain.held_surfaces):
 			_zone_dirty = Rect2i()
 			if _zones.building():
 				_watch_zone_build()

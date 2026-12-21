@@ -45,7 +45,7 @@ static func biome() -> Dictionary:
 		"format_version": 1,
 		"id": "meadow",
 		"name": "Meadow",
-		"surfaces": "legacy",
+		"surfaces": "library",
 		"seasons": [{"id": "summer", "seed": 1}, {"id": "autumn", "seed": 2}],
 		"ground": {"surface": "grass", "paths": []},
 		"rules":

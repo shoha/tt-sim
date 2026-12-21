@@ -241,9 +241,6 @@ static func _cold_cost(ctrl: AuthoringController) -> String:
 	var t := Time.get_ticks_usec()
 	StructureLoadInfo.info_of(root)
 	parts.append("info_of %.1f" % ((Time.get_ticks_usec() - t) / 1000.0))
-	t = Time.get_ticks_usec()
-	MasonryTextures.textures()
-	parts.append("masonry_textures %.1f" % ((Time.get_ticks_usec() - t) / 1000.0))
 	var combos := [
 		["masonry", "wall"],
 		["wood", "roof"],

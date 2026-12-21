@@ -560,41 +560,6 @@ func _gravel_material(style: String) -> Material:
 	return material
 
 
-## Resource paths of every palette texture the crossings of `doc` bind (the loader requests
-## them on background threads with the ground's, so the nodes' materials find them cached).
-static func texture_paths(
-	doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
-) -> PackedStringArray:
-	var paths := PackedStringArray()
-	var surfaces := PaletteLibrary.surfaces(root)
-	var names := {}
-	for crossing in doc.crossings:
-		if crossing.is_plank():
-			names[LibraryBindings.crossing_planks()] = true
-			continue
-		names[stone_surface(crossing.style, root)] = true
-		if moss_amount(crossing.style, root) > 0.0:
-			names[LibraryBindings.crossing_moss()] = true
-		if crossing.is_arch():
-			var paving := paving_surface(crossing.style, root)
-			if paving != "":
-				names[paving] = true
-		if crossing.is_ford():
-			names[gravel_surface(crossing.style, root)] = true
-	for surface_name in names:
-		var surface: Dictionary = surfaces.get(surface_name, {})
-		for key in ["albedo", "normal", "orm"]:
-			var relative: Variant = surface.get(key, "")
-			# A content library's maps are baked by SurfaceStore, not threaded resource loads.
-			if (
-				relative is String
-				and relative != ""
-				and not SurfaceStore.is_library_path(root, relative)
-			):
-				paths.append(root.path_join(relative))
-	return paths
-
-
 ## The palette rock surface stepping stones of style `style` (a biome id, or "") take: the
 ## biome's cliff_surface, else the crossings.stone_default binding (DEFAULT_STONE_SURFACE).
 static func stone_surface(style: String, root: String = PaletteLibrary.DEFAULT_ROOT) -> String:
@@ -662,26 +627,20 @@ func _surface_material(surface_name: String, tint: Color, normal_scale: float) -
 	return surface_material(_palette_root, surface_name, tint, normal_scale)
 
 
-## An ORM material of palette surface `surface_name` in palette `root` (see _surface_material;
-## AuthoredWalls takes its materials the same way).
+## An untextured ORM base material for palette surface `surface_name` in palette `root`, tinted
+## from surface.json's `albedo_mean_linear` (with vertex colors multiplying the albedo). Painted
+## mode overrides crossing and wall meshes with PainterBuildings' sheet-driven shaders.
 static func surface_material(
-	root: String, surface_name: String, tint: Color, normal_scale: float
+	root: String, surface_name: String, tint: Color, _normal_scale: float
 ) -> ORMMaterial3D:
 	var material := ORMMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.albedo_color = tint
+	material.roughness = 0.9
+	material.metallic_specular = 0.0
 	var surface: Dictionary = PaletteLibrary.surfaces(root).get(surface_name, {})
-	var albedo := GroundPalette.load_texture(root, surface.get("albedo", ""))
-	if albedo != null:
-		material.albedo_texture = albedo
-	var normal := GroundPalette.load_texture(root, surface.get("normal", ""))
-	if normal != null:
-		material.normal_enabled = true
-		material.normal_texture = normal
-		material.normal_scale = normal_scale
-	var orm := GroundPalette.load_texture(root, surface.get("orm", ""))
-	if orm != null:
-		material.orm_texture = orm
-	else:
-		material.roughness = 0.9
+	var mean: Variant = surface.get("albedo_mean_linear")
+	var base := Color.WHITE
+	if mean is Array and (mean as Array).size() == 3:
+		base = Color(float(mean[0]), float(mean[1]), float(mean[2])).linear_to_srgb()
+	material.albedo_color = base * tint
 	return material

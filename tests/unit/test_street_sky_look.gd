@@ -53,18 +53,18 @@ func test_no_two_biomes_share_a_skyline_or_a_foot_color() -> void:
 
 
 func _sky_shader() -> Shader:
-	return load("res://shaders/street_sky.gdshader") as Shader
+	return load("res://painter/shaders/painter_sky.gdshader") as Shader
 
 
-func test_every_value_is_a_uniform_of_the_shader() -> void:
+func test_every_painter_eye_skyline_param_is_a_uniform_of_painter_sky() -> void:
 	var shader := _sky_shader()
 	assert_not_null(shader)
 	var uniforms := {}
 	for entry in shader.get_shader_uniform_list():
 		uniforms[entry["name"]] = true
-	var params := StreetSkyLook.shader_params("temperate_forest", 7, Vector2(180.0, 40.0))
-	for key: String in params:
-		assert_true(uniforms.has(key), "uniform %s exists" % key)
+	var params := EyeSky.painter_params("temperate_forest", 7)
+	for key: StringName in params:
+		assert_true(uniforms.has(String(key)), "uniform %s exists in painter_sky" % key)
 
 
 func test_cloudlets_never_start_below_the_banks_highest_base() -> void:
@@ -75,28 +75,12 @@ func test_cloudlets_never_start_below_the_banks_highest_base() -> void:
 	)
 
 
-func test_the_shader_defaults_match_the_cloud_base_constants() -> void:
-	var shader := _sky_shader()
-	assert_not_null(shader)
-	var expected := {
-		"cloud_min_deg": StreetSkyLook.CLOUD_MIN_DEG,
-		"cloud_span_deg": StreetSkyLook.CLOUD_SPAN_DEG,
-		"cloud2_min_deg": StreetSkyLook.CLOUD2_MIN_DEG,
-		"cloud2_span_deg": StreetSkyLook.CLOUD2_SPAN_DEG,
-	}
-	# The dummy headless renderer reports no parameter defaults, so read them from the source.
-	for key: String in expected:
-		var found := RegEx.create_from_string("uniform float %s[^=;]*= *([-0-9.]+);" % key)
-		var hit := found.search(shader.code)
-		assert_not_null(hit, "shader declares %s with a default" % key)
-		if hit != null:
-			assert_almost_eq(hit.get_string(1).to_float(), float(expected[key]), 0.0001, key)
-
-
 func test_the_horizon_haze_is_blue_not_cream() -> void:
 	# A cream horizon is paler than a Ghibli blue: blue stays the largest channel of the haze in
 	# every biome that has a blue sky.
-	for biome in ["default", "temperate_forest", "grassland_meadow", "alpine_meadow", "boreal_taiga"]:
+	for biome in [
+		"default", "temperate_forest", "grassland_meadow", "alpine_meadow", "boreal_taiga"
+	]:
 		var haze: Color = StreetSkyLook.look_for(biome)["horizon_color"]
 		assert_gt(haze.b, haze.r, "%s haze is bluer than red" % biome)
 
@@ -118,7 +102,9 @@ func test_shader_params_shift_the_seed_by_the_map_and_carry_the_sun() -> void:
 	var a := StreetSkyLook.shader_params("savanna", 1, Vector2(120.0, 30.0))
 	var b := StreetSkyLook.shader_params("savanna", 2, Vector2(120.0, 30.0))
 	assert_ne(a["noise_seed"], b["noise_seed"], "two maps of a biome differ")
-	assert_eq(StreetSkyLook.shader_params("savanna", 1, Vector2.ZERO)["noise_seed"], a["noise_seed"])
+	assert_eq(
+		StreetSkyLook.shader_params("savanna", 1, Vector2.ZERO)["noise_seed"], a["noise_seed"]
+	)
 	assert_eq(a["glow_az_deg"], 120.0)
 	assert_eq(a["sun_el_deg"], 30.0)
 	var low := StreetSkyLook.shader_params("savanna", 1, Vector2(0.0, -20.0))

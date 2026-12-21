@@ -78,8 +78,8 @@ const DUST_RISE := 0.55
 const FLAME_SLOTS := FLAMES + DUST_PUFFS * DUST_ROUNDS
 const SMOKE_SLOTS := 3
 ## How much of ForestFall.DUST's lightness the burnt building's dust keeps (it rolls out of ash,
-## a warm earth tone, not the pale dust of a fallen tree), and its alpha. The Painted puff lights
-## its cap warmer and shades its underside cooler than this (FireVariants).
+## a warm earth tone, not the pale dust of a fallen tree), and its alpha. The shader lights its
+## cap warmer and shades its underside cooler than this (event_puff.gdshader).
 const DUST_DARKEN := 0.5
 const DUST_SATURATE := 1.4
 const DUST_ALPHA := 0.85

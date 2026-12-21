@@ -56,7 +56,6 @@ Conventions on 2026-10-09).
 | `scenes/terrain/ground_layer_binding.gd` | `GroundLayerBinding` | Binds the layer arrays, the routing rows, the four index maps and the broad edge on the ground material (`AuthoredTerrain.layer_binding()`) |
 | `utils/terrain/ground_layer_arrays.gd` | `GroundLayerArrays` | The four `Texture2DArray`s (albedo, normal, ORM, height) of a map's layers, capacity 16 / 32 / 64 |
 | `utils/terrain/ground_broad_tint.gd` | `GroundBroadTint` | The broad edge's one tint map (ground layers G4): the premultiplied tint plane, its filtered map, and the shader's CPU twin |
-| `utils/terrain/ground_layer_table.gd` | `GroundLayerTable` | The old 8-slot table; nothing draws from it since G4 (its overflow and coverage helpers are still used; removed in ground layers card G5) |
 | `utils/terrain/terrain_rules.gd` | `TerrainRules` | The self-dressing rules; `compose_paint`, `PAINT_CLIFF_YIELD` |
 | `utils/terrain/ground_accents.gd` | `GroundAccents` | Broad patches of each biome's `ground_accents` |
 | `utils/scatter/scatter_ground.gd` | `ScatterGround` | The same rules for the plants |

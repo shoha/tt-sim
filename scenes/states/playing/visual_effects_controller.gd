@@ -166,19 +166,10 @@ func set_foliage_antialiasing_level(level: int) -> void:
 	apply_foliage_antialiasing()
 
 
-## Apply the current foliage antialiasing level: sets the game-world SubViewport's
-## MSAA level and swaps every foliage ShaderMaterial between the antialiased and
-## plain-cutout shader variants. Called from setup() and again from
-## GameMap.notify_map_loaded() whenever a new map finishes loading -- freshly loaded
-## foliage materials always default to the antialiased shader
-## (WindFoliage.apply_material() always assigns get_shader()), so the "off" state
-## must be reapplied on every map load, not just once.
+## Apply the current antialiasing level to the game-world SubViewport.
 func apply_foliage_antialiasing() -> void:
 	if _game_map.world_viewport:
 		_game_map.world_viewport.msaa_3d = effective_antialiasing_level() as Viewport.MSAA
-	_apply_antialiasing_variant(
-		WindFoliage.collect_foliage_shader_materials(_game_map.map_container)
-	)
 
 
 ## The Antialiasing level in effect: the saved setting, raised to MSAA 4x while the eye view is
@@ -200,27 +191,7 @@ func set_eye_view_antialiasing(active: bool) -> void:
 	apply_foliage_antialiasing()
 
 
-## Gives wind materials created after the map loaded (a species first painted mid-session;
-## see AuthoredScatter.species_added) the bookkeeping notify_map_loaded() gives load-time
-## ones: every material gets the current Antialiasing setting's shader variant.
-func adopt_foliage_materials(materials: Array[ShaderMaterial]) -> void:
-	_apply_antialiasing_variant(materials)
-
-
-## Points `materials` at the antialiased or plain-cutout wind shader for the current level and
-## the Foliage edges setting (FoliageEdges: Fast keeps the plain cutout under MSAA), each keeping
-## its plain or painted-light form (WindFoliage.shader_for).
-func _apply_antialiasing_variant(materials: Array[ShaderMaterial]) -> void:
-	var antialiased := FoliageEdges.uses_antialiased_shader(
-		effective_antialiasing_level(), FoliageEdges.current
-	)
-	if not antialiased and not WindFoliage.get_shader_no_aa():
-		push_warning(
-			(
-				"VisualEffectsController: wind_foliage_no_aa.gdshader failed to load -- "
-				+ "foliage antialiasing setting has no effect on shader selection"
-			)
-		)
-		return
-	for mat in materials:
-		mat.shader = WindFoliage.shader_for(mat, antialiased)
+## No-op kept for callers: Painted plants use painter_plant.gdshader directly with no Classic
+## AA/no-AA shader swap.
+func adopt_foliage_materials(_materials: Array[ShaderMaterial]) -> void:
+	pass

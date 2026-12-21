@@ -89,7 +89,7 @@ const vec3 EMBER = vec3(0.75, 0.1, 0.01);
 const float ENERGY = 2.0;
 // Ground tints over the frame's brightness: char (warm near-black), ash blotches, and the
 // drying grass (olive straw, straw, brown, scorched).
-const vec3 CHAR_TINT = vec3(0.3, 0.24, 0.21);
+const vec3 CHAR_TINT = vec3(0.36, 0.24, 0.17);
 const vec3 ASH_TINT = vec3(0.62, 0.58, 0.55);
 // The landed ash surface's warm gray over the frame's brightness, which a held char drifts to.
 const vec3 ASH_LANDED = vec3(0.78, 0.64, 0.5);

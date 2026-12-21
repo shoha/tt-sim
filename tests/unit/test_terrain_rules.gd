@@ -2,47 +2,9 @@ extends GutTest
 
 ## TerrainRules: the automatic dressing's formulas against hand-computed values (slope tail,
 ## edge noise, lip, ramp, scree), the per-vertex fields (curvature and steepness nearby)
-## against a brute-force box mean and hand values on a tier step, the barycentric field
-## lookup, and that every rule constant the ground shader mirrors has the same value there.
+## against a brute-force box mean and hand values on a tier step, and the barycentric field
+## lookup.
 
-const SHADER_PATH := "res://shaders/authored_ground.gdshaderinc"
-## Constants that must exist in both TerrainRules and the shader (CLIFF_START_COS and
-## CLIFF_END_COS are the shader's cosines of the degree constants).
-const MIRRORED := [
-	"CLIFF_EDGE_NOISE",
-	"LIP_CURVATURE_START",
-	"LIP_CURVATURE_END",
-	"LIP_STRENGTH",
-	"LIP_SHEER_TAIL",
-	"RAMP_LOW",
-	"RAMP_HIGH",
-	"SCREE_CURVATURE_START",
-	"SCREE_CURVATURE_END",
-	"SCREE_NEAR_START",
-	"SCREE_NEAR_END",
-	"SCREE_EDGE_NOISE",
-	"SCREE_BREAKUP_SCALE_M",
-	"SCREE_FAN",
-	"SCREE_BREAKUP_LOW",
-	"SCREE_BREAKUP_HIGH",
-	"RULE_NOISE_SCALE_M",
-	"RULE_NOISE_LAYER_OFFSET",
-	"PROJECTION_SHARPNESS",
-	"PROJECTION_MIN_WEIGHT",
-	"CLIFF_NOISE_OFFSET",
-	"SCREE_NOISE_OFFSET",
-	"SCREE_BREAKUP_OFFSET",
-	"PAINT_EDGE_WARP_M",
-	"PAINT_EDGE_SCALE_M",
-	"PAINT_EDGE_NOISE",
-	"PAINT_WARP_OFFSET_A",
-	"PAINT_WARP_OFFSET_B",
-	"PAINT_NOISE_OFFSET",
-	"PAINT_CLIFF_YIELD",
-	"PAINT_WATER_YIELD",
-	"PAINT_FORD_START_M",
-	"PAINT_FORD_END_M",
-]
 const STEP := Vector2(0.25, 0.25)
 const EPS := 1e-4
 
@@ -316,43 +278,6 @@ func test_field_at_interpolates_on_the_terrain_triangles() -> void:
 	assert_almost_eq(high.y, 5.0, EPS)
 
 
-## `const float NAME = value;` and `const vec2 NAME = vec2(a, b);` lines of the shader.
-func _shader_constants() -> Dictionary:
-	var text := FileAccess.get_file_as_string(SHADER_PATH)
-	var found := {}
-	var regex := RegEx.new()
-	regex.compile("const\\s+(float|vec2)\\s+(\\w+)\\s*=\\s*([^;]+);")
-	for m in regex.search_all(text):
-		var value := m.get_string(3).strip_edges()
-		if m.get_string(1) == "vec2":
-			var inner := value.trim_prefix("vec2(").trim_suffix(")").split(",")
-			found[m.get_string(2)] = Vector2(float(inner[0]), float(inner[1]))
-		else:
-			found[m.get_string(2)] = float(value)
-	return found
-
-
-func test_shader_constants_mirror_the_rules() -> void:
-	var shader := _shader_constants()
-	var rules: Dictionary = TerrainRules.new().get_script().get_script_constant_map()
-	for constant_name in MIRRORED:
-		assert_true(rules.has(constant_name), "%s in TerrainRules" % constant_name)
-		assert_true(shader.has(constant_name), "%s in the shader" % constant_name)
-		if not rules.has(constant_name) or not shader.has(constant_name):
-			continue
-		var cpu: Variant = rules[constant_name]
-		if cpu is Vector2:
-			assert_true(
-				(shader[constant_name] as Vector2).is_equal_approx(cpu),
-				"%s: %s vs %s" % [constant_name, shader[constant_name], cpu]
-			)
-		else:
-			assert_almost_eq(float(shader[constant_name]), float(cpu), 1e-6, constant_name)
-	assert_almost_eq(shader.get("CLIFF_START_COS", 0.0), TerrainRules.cliff_start_cos(), 1e-6)
-	assert_almost_eq(shader.get("CLIFF_END_COS", 0.0), TerrainRules.cliff_end_cos(), 1e-6)
-	assert_almost_eq(shader.get("WATER_DEPTH_SCALE", 0.0), WaterDressing.DEPTH_SCALE, 1e-6)
-
-
 ## A slope normal `deg` degrees from horizontal, facing `azimuth_deg` from +X toward +Z.
 func _slope_normal(deg: float, azimuth_deg: float) -> Vector3:
 	var t := deg_to_rad(deg)
@@ -373,7 +298,10 @@ func test_projection_weights_partition_and_lead() -> void:
 			var dots := Vector3(absf(n.x), absf(n.y), absf(n.z))
 			var lead := 0 if dots.x >= maxf(dots.y, dots.z) else (1 if dots.y >= dots.z else 2)
 			var heavy := 0 if w.x >= maxf(w.y, w.z) else (1 if w.y >= w.z else 2)
-			if dots[lead] - dots[(lead + 1) % 3] > 0.02 and dots[lead] - dots[(lead + 2) % 3] > 0.02:
+			if (
+				dots[lead] - dots[(lead + 1) % 3] > 0.02
+				and dots[lead] - dots[(lead + 2) % 3] > 0.02
+			):
 				assert_eq(heavy, lead, "least stretched leads at %d / %d" % [deg, azimuth])
 			if deg <= 33:
 				assert_eq(w, Vector3(0.0, 1.0, 0.0), "top-down alone at %d / %d" % [deg, azimuth])
@@ -388,34 +316,3 @@ func test_projection_weights_crossover() -> void:
 	var w50 := TerrainRules.projection_weights(_slope_normal(50.0, 180.0))
 	assert_gt(w50.x, 0.7)
 	assert_eq(TerrainRules.projection_weights(Vector3.UP), Vector3(0.0, 1.0, 0.0))
-
-
-## The cliff-face and water rules are written the same way in the shader as in
-## compose_water(): painted ground and built weight scaled by 1 - PAINT_CLIFF_YIELD * rule.x
-## and 1 - the ford (PAINT_WATER_YIELD * bed, faded in with the depth: paths yield at faces
-## and in deeper water), painted rock held, the yielded parts added to the rock and the bed,
-## scree and shore over the unpainted ground only. Each line below is compose_water()'s,
-## word for word.
-func test_shader_composes_paint_like_compose_water() -> void:
-	var text := FileAccess.get_file_as_string(SHADER_PATH).replace(" ", "")
-	var cpu := (
-		FileAccess
-		. get_file_as_string("res://utils/terrain/terrain_rules.gd")
-		. replace(" ", "")
-		. replace(":=", "=")
-	)
-	for line in [
-		"cliff_scale=1.0-PAINT_CLIFF_YIELD*rule.x",
-		"fording=smoothstep(PAINT_FORD_START_M,PAINT_FORD_END_M,water_depth)",
-		"ford=PAINT_WATER_YIELD*water.x*fording",
-		"paint_scale=cliff_scale*(1.0-ford)",
-		"cliff=unpainted*rule.x+yielding*(1.0-cliff_scale)",
-		"dry=1.0-water.x",
-		"bed=water.x*unpainted*(1.0-rule.x)+yielding*cliff_scale*ford",
-		"scree=unpainted*rule.y*dry",
-		"shore=unpainted*(1.0-rule.x-rule.y)*dry*water.y",
-		"keep=unpainted*(1.0-rule.x-rule.y)*dry*(1.0-water.y)",
-	]:
-		assert_true(text.contains("float" + line + ";"), "the shader has: %s" % line)
-		assert_true(cpu.contains(line), "compose_water has: %s" % line)
-	assert_true(text.contains("vec4cw=held_w+(pw-held_w)*paint_scale;"), "per candidate")

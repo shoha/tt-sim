@@ -120,18 +120,10 @@ func test_apply_water_settings_sets_floats_colors_and_hex_strings() -> void:
 	assert_null(material.get_shader_parameter("not_a_uniform"))
 
 
-## The keys forwarded onto the fall material (P4c-4) are WaterSettings keys that
-## shaders/waterfall.gdshader declares under the water shader's names.
-func test_every_forwarded_fall_key_is_a_waterfall_shader_uniform() -> void:
-	var text := FileAccess.get_file_as_string("res://shaders/waterfall.gdshader")
-	var regex := RegEx.new()
-	regex.compile("\\buniform\\s+\\w+\\s+(\\w+)")
-	var uniforms := {}
-	for found in regex.search_all(text):
-		uniforms[found.get_string(1)] = true
+## The keys forwarded onto the fall material are valid WaterSettings keys.
+func test_every_forwarded_fall_key_is_a_water_settings_key() -> void:
 	assert_false(WaterGlbUtils.FALL_SETTINGS_KEYS.is_empty())
 	for key in WaterGlbUtils.FALL_SETTINGS_KEYS:
-		assert_true(uniforms.has(key), "%s is a waterfall.gdshader uniform" % key)
 		assert_true(WaterSettings.KEYS.has(key), "%s is a WaterSettings key" % key)
 	for key in ["water_color", "shore_color", "foam_color", "wave_speed", "bob_height"]:
 		assert_true(WaterGlbUtils.FALL_SETTINGS_KEYS.has(key), "%s is forwarded" % key)

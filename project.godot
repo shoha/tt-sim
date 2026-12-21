@@ -54,10 +54,6 @@ window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/surface_bake_export/plugin.cfg")
-
 [gui]
 
 theme/custom="res://themes/generated/paper_theme.tres"
@@ -140,14 +136,6 @@ renderer/rendering_method.macos="mobile"
 water_quality_skip_fine_detail={
 "type": "bool",
 "value": false
-}
-water_quality_skip_refraction={
-"type": "bool",
-"value": false
-}
-water_ambient_reflection_color={
-"type": "vec3",
-"value": Vector3(0.55, 0.65, 0.75)
 }
 room_peek={
 "type": "vec4",
