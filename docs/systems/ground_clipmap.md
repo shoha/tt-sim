@@ -93,3 +93,26 @@ meshes do not count against a headless peer.
 - `CLIP_NO_ANISO`, `CLIP_NO_BLEND`, `CLIP_ONLY`, `CLIP_NO_FAR`, `CLIP_NO_OCTAVE`: measurement defines.
 - Render-job probe `tools/render_jobs/probes/clipmap.gd` (on, off, read, await, view, stats, pan,
   pan_ab, cost, cliff, prepare, edit) and the `clip` knob of `perfaudit_gpu.gd`.
+
+## Painted mode (`set_target` & per-chunk lean/combined selection)
+
+While Painted is active (`PainterSurfaces._sync_clipmap`), the terrain's single `GroundClipmap` is
+retargeted onto the Painted ground via `GroundClipmap.set_target(...)` (zero `painter/` imports from
+`scenes/terrain/`), eliminating the unused Classic clipmap pyramid underneath and keeping net VRAM at
+or below Classic. `painter_ground_bake.gdshader` (`PAINTER_BAKE_OUT`) packs the static world-space
+layers (27-tap brush search, 34-tap earth shelves, 27-tap Voronoi facets, zone/path/biome/field/swathe
+mixing) into two RGBA8 passes safe on Forward Mobile's 2-bit-alpha `R10G10B10A2` SubViewports (pass 0:
+`lit / 1.5`; pass 1: `shd / 1.5` or `pstep * 0.25` under light pools, with a 1-bit scree mask in alpha),
+while dynamic shadows, relief, fire, contact occlusion, room ink, light pools, and the O(1) 255-token
+shadow grid stay live.
+
+To avoid Metal VGPR register pressure from compiling the live fallback loops into every fragment,
+`GroundClipmap` routes each chunk or `GroundGrid` tile independently: flat, validly covered chunks
+outside `clip_hole` (`TerrainMeshBuilder.rect_min_normal_y >= LEAN_STEEP_COS`) use the lean shader
+(`painter_ground_clip_fast.gdshader`, `PAINTER_CLIP_ONLY`), while steep cliff/gorge chunks, active edit
+holes, uncovered chunks, and extreme close/far zoom use the combined shader
+(`painter_ground_clip.gdshader`). Toggling Painted <-> Classic reuses the single `GroundClipmap` node
+and cooperates with `AuthoredTerrain.set_painted_only` so Classic PBR layers and `GroundLookBake`
+never allocate alongside Painted. `GroundClipmapStrips.warm_viewports()` warms both Classic and Painted
+bake passes in strip framebuffer format on first launch, and strip/window commits gate on
+`RenderingServer.frame_post_draw` so macOS WindowServer pauses never commit undrawn strips.

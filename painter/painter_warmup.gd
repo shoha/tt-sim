@@ -54,6 +54,10 @@ const SCRIPTS: PackedStringArray = [
 	"res://painter/painter_water.gd",
 ]
 const GROUND := "res://painter/shaders/painter_ground.gdshader"
+## Painted ground clipmap shaders (bake, combined read+fallback, and lean settled-chunk read).
+const GROUND_BAKE := "res://painter/shaders/painter_ground_bake.gdshader"
+const GROUND_CLIP := "res://painter/shaders/painter_ground_clip.gdshader"
+const GROUND_CLIP_FAST := "res://painter/shaders/painter_ground_clip_fast.gdshader"
 ## The small stones' dabs (PainterSurfaces.DAB_SHADER), drawn in PainterDabs' layout (DAB_FLAGS).
 const GROUND_DAB := "res://painter/shaders/painter_ground_dab.gdshader"
 ## The terrain's back-face shadow caster (TerrainBackCaster): a chunk's mesh, in shadow passes.
@@ -222,6 +226,9 @@ static func base_shaders() -> PackedStringArray:
 	return PackedStringArray(
 		[
 			GROUND,
+			GROUND_BAKE,
+			GROUND_CLIP,
+			GROUND_CLIP_FAST,
 			GROUND_DAB,
 			TERRAIN_CASTER,
 			PLANT,
@@ -384,6 +391,9 @@ static func collect(bare: bool) -> Array[Dictionary]:
 		_add(samples, "tree_blockin_bare_burn", TREE_BLOCKIN_BARE_BURN, LAYOUT_TREE, 0)
 		return samples
 	_add(samples, "ground", GROUND, LAYOUT_GROUND, 0)
+	_add(samples, "ground_bake", GROUND_BAKE, LAYOUT_GROUND, 0)
+	_add(samples, "ground_clip", GROUND_CLIP, LAYOUT_GROUND, 0)
+	_add(samples, "ground_clip_fast", GROUND_CLIP_FAST, LAYOUT_GROUND, 0)
 	# A GLB map's terrain (PainterGlbMap) is a Blender mesh: no second UV set.
 	_add(samples, "ground_plain", GROUND, LAYOUT_PLAIN, 0)
 	_add(samples, "ground_dab", GROUND_DAB, LAYOUT_DAB, DAB_FLAGS)
