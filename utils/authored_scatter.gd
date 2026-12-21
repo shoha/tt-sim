@@ -291,7 +291,7 @@ func finish_cells(cells: Array[Vector2i], started_usec: int) -> void:
 ## True when every asset id in `ids` has resolved (a finished job waits for its species).
 func species_ready(ids: Array) -> bool:
 	for asset_id in ids:
-		if _mapped_tree_kind(str(asset_id)) == 1:
+		if _mapped_tree_kind(str(asset_id)) != 0:
 			continue
 		if not _species.has(asset_id):
 			return false
@@ -587,12 +587,12 @@ func _register_biomes() -> void:
 
 
 func _request_asset(asset_id: String) -> void:
-	if _mapped_tree_kind(asset_id) == 1:
+	if _mapped_tree_kind(asset_id) != 0:
 		return
 	if _species.has(asset_id) or _loading.has(asset_id):
 		return
 	var entry := PaletteLibrary.asset(asset_id, palette_root)
-	if entry.is_empty():
+	if entry.is_empty() or String(entry.get("file", "")) == "":
 		return
 	var path := palette_root.path_join(entry.file)
 	# Only imported scenes load on a thread (never headless); a raw GLB resolves in place.
@@ -617,7 +617,7 @@ func _warm_species() -> void:
 		for asset_id in entry.needs:
 			if left == 0:
 				return
-			if _mapped_tree_kind(str(asset_id)) == 1:
+			if _mapped_tree_kind(str(asset_id)) != 0:
 				continue
 			if not _species.has(asset_id) and not _asset_loading(asset_id):
 				_species_for(asset_id)
@@ -625,7 +625,7 @@ func _warm_species() -> void:
 	for asset_id in _loading.keys():
 		if left == 0:
 			return
-		if _mapped_tree_kind(str(asset_id)) == 1:
+		if _mapped_tree_kind(str(asset_id)) != 0:
 			continue
 		if not _asset_loading(asset_id):
 			_species_for(asset_id)
@@ -686,10 +686,7 @@ func _rebuild_cell(cell: Vector2i, fresh: Dictionary, grow: bool) -> void:
 func _rebuild_asset(
 	cell: Vector2i, asset_id: String, old_rows: PackedFloat32Array, cached: Variant, grow: bool
 ) -> void:
-	var kind := _mapped_tree_kind(asset_id)
-	if kind != 0:
-		if kind == 2:
-			_species_for(asset_id)
+	if _mapped_tree_kind(asset_id) != 0:
 		var kept_rows: PackedFloat32Array = _cells.get(cell, {}).get(asset_id, PackedFloat32Array())
 		if not kept_rows.is_empty():
 			_keys[cell][asset_id] = row_keys(kept_rows.to_byte_array().to_int32_array())

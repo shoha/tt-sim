@@ -215,7 +215,7 @@ func test_the_slot_map_equals_the_full_pass_with_many_path_surfaces() -> void:
 	gut.p("slot maps %d, starts from zero %d" % [maps, presence.slot_map.starts])
 
 
-# --- WallWarmup ----------------------------------------------------------------------------
+# --- Wall warm-up ----------------------------------------------------------------------------
 
 
 func _walls_map() -> Array:
@@ -235,101 +235,33 @@ func _stone_doc() -> MapDocument:
 	return doc
 
 
-func _run(warm: WallWarmup) -> void:
-	for _frame in 64:
-		if warm.done:
-			return
-		warm.step()
-
-
-func test_the_warm_up_makes_the_materials_the_first_wall_then_wears() -> void:
-	MasonryTextures.textures()
+func test_wall_materials_are_shared_and_untextured() -> void:
 	var made: Array = _walls_map()
 	var walls: AuthoredWalls = made[1]
 	var styles := PackedStringArray([STYLE])
-	var warm := WallWarmup.start(walls, styles)
-	assert_not_null(warm)
-	_run(warm)
-	assert_true(warm.done, "the warm-up ends")
 	var listed := walls.warm_list(styles)
-	assert_eq(warm.warmed, listed.size(), "every material asked for its RID")
+	assert_gt(listed.size(), 0)
 	var doc := _stone_doc()
 	walls.refresh(doc)
 	var stone := walls.get_wall_node(1).get_node("Stone") as MeshInstance3D
-	assert_true(listed.has(stone.mesh.surface_get_material(0)), "the wall takes a warmed material")
-	# A wall built with no warm-up is the same wall.
-	var cold: Array = _walls_map()
-	var cold_walls: AuthoredWalls = cold[1]
-	cold_walls.refresh(doc)
-	var warm_node := walls.get_wall_node(1)
-	var cold_node := cold_walls.get_wall_node(1)
-	assert_eq(warm_node.get_child_count(), cold_node.get_child_count())
-	for child in warm_node.get_children():
-		var mesh_instance := child as MeshInstance3D
-		if mesh_instance == null:
-			continue
-		var other := cold_node.get_node(NodePath(child.name)) as MeshInstance3D
-		assert_eq(mesh_instance.mesh.get_surface_count(), other.mesh.get_surface_count())
-		for s in mesh_instance.mesh.get_surface_count():
-			assert_eq(
-				mesh_instance.mesh.surface_get_arrays(s),
-				other.mesh.surface_get_arrays(s),
-				"%s surface %d" % [child.name, s]
-			)
-			var a := mesh_instance.mesh.surface_get_material(s) as BaseMaterial3D
-			var b := other.mesh.surface_get_material(s) as BaseMaterial3D
-			assert_eq(a.albedo_color, b.albedo_color)
-			assert_eq(a.albedo_texture, b.albedo_texture, "the same texture objects")
-			assert_eq(a.normal_texture, b.normal_texture)
-			assert_eq(a.uv1_scale, b.uv1_scale)
-			assert_eq(a.uv1_triplanar, b.uv1_triplanar)
+	var mat := stone.mesh.surface_get_material(0) as ORMMaterial3D
+	assert_true(listed.has(mat), "the wall takes the cached material")
+	assert_null(mat.albedo_texture, "no Classic PBR texture bound")
 
 
-## Card perf-wall-river: a map's first tool refresh (its install) starts the warm-up
-## (WallTool.warm), once per map; the tool's prepare then starts none, and another map its own.
-func test_warm_starts_once_per_map_and_the_tool_reuses_it() -> void:
-	var controllers: Array[AuthoringController] = []
-	var warms: Array[WallWarmup] = []
-	for k in 2:
-		var made: Array = _walls_map()
-		var map: Node3D = made[0]
-		var doc := _stone_doc()
-		map.add_child(AuthoredTerrain.create(doc))
-		var ctrl := AuthoringController.new()
-		autofree(ctrl)
-		ctrl.map_root = map
-		ctrl.document = doc
-		ctrl.editor = AuthoringEditor.create(doc, map, AuthoringHistory.new())
-		controllers.append(ctrl)
-		var warm := WallTool.warm(ctrl)
-		assert_not_null(warm, "map %d: started" % k)
-		assert_true((made[1] as AuthoredWalls).has_meta(WallTool.WARM_META))
-		assert_null(WallTool.warm(ctrl), "map %d: once" % k)
-		var live := WallWarmup._live.size()
-		(ToolRegistry.find(WallTool.ID) as WallTool).prepare(ctrl)
-		assert_eq(WallWarmup._live.size(), live, "map %d: the tool opening starts none" % k)
-		warms.append(warm)
-	assert_ne(warms[0], warms[1], "each map its own")
+func test_wall_tool_warm_marks_the_map_once() -> void:
+	var made: Array = _walls_map()
+	var map: Node3D = made[0]
+	var doc := _stone_doc()
+	map.add_child(AuthoredTerrain.create(doc))
+	var ctrl := AuthoringController.new()
+	autofree(ctrl)
+	ctrl.map_root = map
+	ctrl.document = doc
+	ctrl.editor = AuthoringEditor.create(doc, map, AuthoringHistory.new())
+	WallTool.warm(ctrl)
+	assert_true((made[1] as AuthoredWalls).has_meta(WallTool.WARM_META))
+	WallTool.warm(ctrl)
 	var none := AuthoringController.new()
 	autofree(none)
-	assert_null(WallTool.warm(none), "no map, no warm-up")
-	for warm in warms:
-		warm.stop()
-		_run(warm)
-		assert_true(warm.done)
-
-
-func test_a_stopped_warm_up_makes_nothing_and_a_freed_map_ends_it() -> void:
-	var made: Array = _walls_map()
-	var warm := WallWarmup.start(made[1], PackedStringArray([STYLE]))
-	warm.stop()
-	_run(warm)
-	assert_true(warm.done)
-	assert_eq(warm.warmed, 0, "stopped before any material")
-	var second: Array = _walls_map()
-	var walls: AuthoredWalls = second[1]
-	var orphan := WallWarmup.start(walls, PackedStringArray())
-	walls.free()
-	_run(orphan)
-	assert_true(orphan.done, "its map gone: it ends")
-	assert_eq(orphan.warmed, 0)
+	WallTool.warm(none)

@@ -381,17 +381,19 @@ static func _print_warnings(path: String, warnings: Array[String]) -> void:
 static func _source_mesh(root: String, asset_id: String, entry: Dictionary) -> Mesh:
 	var cache_key := root + "|" + asset_id
 	if not _source_meshes.has(cache_key):
-		var path := root.path_join(entry["file"])
+		var rel := String(entry.get("file", ""))
 		var mesh: Mesh = null
-		if AssetStore.serves(asset_id, root):
-			# A content-library asset: AssetStore parses its GLB lazily (and warns itself).
-			mesh = AssetStore.mesh_for(asset_id, root)
-		else:
-			mesh = PaletteAssetFiles.load_mesh(path, entry["node"])
-			if mesh == null:
-				push_warning(
-					"PaletteLibrary: asset '%s' could not be loaded from %s" % [asset_id, path]
-				)
+		if rel != "":
+			var path := root.path_join(rel)
+			if AssetStore.serves(asset_id, root):
+				# A content-library asset: AssetStore parses its GLB lazily (and warns itself).
+				mesh = AssetStore.mesh_for(asset_id, root)
+			else:
+				mesh = PaletteAssetFiles.load_mesh(path, entry["node"])
+				if mesh == null:
+					push_warning(
+						"PaletteLibrary: asset '%s' could not be loaded from %s" % [asset_id, path]
+					)
 		_source_meshes[cache_key] = mesh
 		# After caching, so the guard's own resolve of the representative cannot recurse here.
 		WindFoliage.check_layout(root, asset_id, mesh, String(entry.get("wind_category", "")))

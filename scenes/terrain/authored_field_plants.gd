@@ -99,8 +99,12 @@ func refresh(_doc: MapDocument, plants: Dictionary) -> void:
 		placed += rows.size()
 	_plants = plants
 	_species = {}
-	if not plants.is_empty():
-		ScatterGlbUtils.build_scatter(self, plants, _resolve)
+	var glb_plants := {}
+	for asset: String in plants:
+		if RenderStyle.tree_species_kind(paint_key(asset)) == 0:
+			glb_plants[asset] = plants[asset]
+	if not glb_plants.is_empty():
+		ScatterGlbUtils.build_scatter(self, glb_plants, _resolve)
 	builds += 1
 	cells_applied.emit([] as Array[Vector2i])
 

@@ -88,7 +88,7 @@ func test_every_png_glb_and_jpg_ships_raw_through_a_constant_keep_sidecar() -> v
 				FileAccess.get_file_as_string(path + ".import"), KEEP_SIDECAR, path + ".import"
 			)
 			checked += 1
-	assert_gt(checked, 400, "268 GLBs, 144 surface maps and 9 thumbnails")
+	assert_gt(checked, 400, "GLBs, asset thumbs and biome/structure thumbnails")
 	for sidecar in _files(CORE_FOLDER, "import"):
 		assert_true(FileAccess.file_exists(sidecar.trim_suffix(".import")), sidecar + " has a file")
 
@@ -166,26 +166,39 @@ func test_every_biome_resolves_its_path_surfaces_and_ground_accents() -> void:
 			assert_gt(accent.scale_m, 0.0, label)
 
 
-func test_every_surface_map_is_a_raw_png_the_surface_store_can_read() -> void:
+func test_every_surface_carries_its_surface_json_metadata() -> void:
 	for surface_name in PaletteLibrary.surfaces():
 		var surface: Dictionary = PaletteLibrary.surfaces()[surface_name]
-		for map_name in PaletteLibrary.SURFACE_MAPS:
-			assert_true(
-				SurfaceStore.available(PaletteLibrary.DEFAULT_ROOT, String(surface[map_name])),
-				"%s %s" % [surface_name, map_name]
-			)
+		assert_true(
+			FileAccess.file_exists(CORE_FOLDER.path_join("surfaces/%s/surface.json" % surface_name)),
+			"%s surface.json exists" % surface_name
+		)
+		assert_gt(float(surface["tile_m"]), 0.0, "%s tile_m" % surface_name)
+		assert_true(surface.get("albedo_mean_linear") is Array, "%s albedo_mean_linear" % surface_name)
 
 
-## Every one of the palette's assets: resolves to a mesh, keeps the catalog's wind category, and
-## carries COLOR_0 on every surface when it sways (contract section 5). A still asset (a rock, a
-## log) may carry COLOR_0 too: the wind shader reads the category, not the attribute.
+## Every GLB-backed asset resolves to a mesh, keeps the catalog's wind category, and carries
+## COLOR_0 on every surface when it sways (contract section 5). Procedural Painted trees and
+## bushes intentionally carry no GLB (`file == ""`).
 func test_every_asset_resolves_with_its_manifest_wind_data() -> void:
+	var glb_count := 0
+	var procedural_count := 0
 	for asset_id in _asset_ids():
+		var entry := PaletteLibrary.asset(asset_id)
+		if String(entry.get("file", "")) == "":
+			assert_ne(
+				RenderStyle.tree_species_kind(asset_id),
+				0,
+				"%s is procedural Painted tree/bush" % asset_id
+			)
+			procedural_count += 1
+			continue
+		glb_count += 1
 		var template := PaletteLibrary.resolve(asset_id)
 		assert_true(template.get("mesh") is Mesh, asset_id)
 		if not template.get("mesh") is Mesh:
 			continue
-		var category: String = PaletteLibrary.asset(asset_id).wind_category
+		var category: String = entry.wind_category
 		assert_eq(template.wind_category, category, asset_id)
 		var mesh: Mesh = template.mesh
 		if not category in WIND_CATEGORIES:
@@ -195,16 +208,27 @@ func test_every_asset_resolves_with_its_manifest_wind_data() -> void:
 				WindFoliage.surface_has_vertex_colors(mesh, surface),
 				"%s surface %d vertex colors" % [asset_id, surface]
 			)
+	assert_gt(glb_count, 200, "all non-procedural GLB assets resolved")
+	assert_gt(procedural_count, 0, "procedural Painted trees and bushes present")
 
 
-## One species per biome (the first, a large class) placed through build_scatter: chunks
-## are built, tagged with the manifest category, and every swaying surface harvests the
-## albedo and packed ORM WindFoliage needs with the authored wind weights switched on.
+## One GLB-backed species per biome placed through build_scatter: chunks are built, tagged with
+## the manifest category, and every swaying surface harvests the albedo and packed ORM
+## WindFoliage needs with the authored wind weights switched on.
 func test_one_species_per_biome_builds_chunks_with_a_full_harvest() -> void:
 	var level := Node3D.new()
 	var groups := {}
 	for biome in PaletteLibrary.biomes():
-		groups[biome.species[0].assets[0]] = _rows(12, 2.0)
+		var picked := ""
+		for rule: Dictionary in biome.species:
+			for aid: String in rule.assets:
+				if String(PaletteLibrary.asset(aid).get("file", "")) != "":
+					picked = aid
+					break
+			if picked != "":
+				break
+		assert_ne(picked, "", "%s has a GLB-backed species" % biome.id)
+		groups[picked] = _rows(12, 2.0)
 	var built := ScatterGlbUtils.build_scatter(level, groups, PaletteLibrary.resolver(), {}, 10.0)
 	assert_eq(built.size(), BIOME_COUNT)
 	for asset_id in groups:

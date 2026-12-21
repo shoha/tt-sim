@@ -29,12 +29,9 @@ static var _frame_stage := PackedStringArray()
 static var _last_us: int = 0
 
 
-## Deletes the core library's baked surface maps (the cache a new player does not have yet).
+## Legacy CLI hook kept as a no-op (Classic surface bake cache was removed).
 static func clear_cache() -> void:
-	var cache: GDScript = load("res://utils/library/surface_cache.gd")
-	var cleared: bool = cache.call("remove_library", LibraryContracts.CORE_ID)
-	BootTrace.mark("cold trace: core surface cache cleared %s, bakes so far %s" % [
-		cleared, str(SurfaceStore.stats)])
+	BootTrace.mark("cold trace: surface cache retired")
 
 
 ## Runs the open (see the class doc) and returns its result for the trace's JSON line.
@@ -44,8 +41,6 @@ static func run(tree: SceneTree, spec_text: String) -> Dictionary:
 		BootTrace.mark("cold trace: --boot-trace-cold wants biome,size,landform,seed")
 		return {}
 	var root: Node = tree.current_scene
-	SurfaceStore.timings = {}
-	SurfaceStore.timing_enabled = true
 	_last_us = Time.get_ticks_usec()
 	tree.process_frame.connect(_on_frame)
 	BootTrace.mark("dialog: requested")
@@ -86,21 +81,12 @@ static func run(tree: SceneTree, spec_text: String) -> Dictionary:
 		out[key] = snappedf((Time.get_ticks_usec() - created) / 1000.0, 0.1)
 		BootTrace.mark("cold trace: " + key.trim_suffix("_ms").replace("_", " "))
 	tree.process_frame.disconnect(_on_frame)
-	SurfaceStore.timing_enabled = false
 	out["dialog_frames"] = _report(0, dialog_frames)
 	out["open_frames"] = _report(dialog_frames, _frame_ms.size())
-	var timings := {}
-	for key: String in SurfaceStore.timings:
-		var count := key.ends_with("_baked") or key.ends_with("_hit") or key.ends_with("_failed")
-		var value := int(SurfaceStore.timings[key])
-		timings[key] = value if count else snappedf(value / 1000.0, 0.1)
-	out["surface_ms"] = timings
-	out["surface_stats"] = SurfaceStore.stats.duplicate()
 	for key: String in ["sheet_ms", "settled_ms", "lane_idle_ms"]:
 		print("cold_trace: %s %.1f" % [key, out.get(key, -1.0)])
 	print("cold_trace: dialog %s" % JSON.stringify(out["dialog_frames"]))
 	print("cold_trace: open %s" % JSON.stringify(out["open_frames"]))
-	print("cold_trace: surfaces %s" % JSON.stringify(timings))
 	return out
 
 
@@ -130,7 +116,7 @@ static func _settled(root: Node) -> bool:
 
 
 static func _lane_idle() -> bool:
-	return not SurfaceStore.is_prebaking()
+	return true
 
 
 ## Frames [from, to): count, sum, worst first with their stages, the time over HITCH_MS.

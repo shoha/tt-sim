@@ -441,7 +441,6 @@ func paint_surface() -> String:
 func ensure_paint_tiles() -> void:
 	if not _paint_surfaces.is_empty():
 		return
-	var surfaces := PaletteLibrary.surfaces(palette_root)
 	for group in AuthoringPanel.PAINT_GROUPS:
 		var field: TileField = paint_fields[group.role]
 		for surface in PaletteLibrary.surfaces_with_role(String(group.role), palette_root):
@@ -450,11 +449,7 @@ func ensure_paint_tiles() -> void:
 				AuthoringPanel.surface_label(surface),
 				"",
 				AuthoringPanel.paint_tooltip(surface, String(group.role)),
-				SwatchTextures.palette_thumbnail(
-					surfaces.get(surface, {}).get("albedo", ""),
-					AuthoringPanel.PAINT_THUMB_PX,
-					palette_root
-				)
+				SwatchTextures.surface_swatch(surface, AuthoringPanel.PAINT_THUMB_PX, palette_root)
 			)
 			_paint_surfaces.append(surface)
 	select_paint_surface(LibraryBindings.paint_default())

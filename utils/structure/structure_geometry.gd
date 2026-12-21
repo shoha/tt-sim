@@ -120,7 +120,6 @@ static func inputs_for(
 		textured
 		and not structure.params.has("textured")
 		and StructureRecipes.has_param(recipe, "textured")
-		and MasonryTextures.available()
 	):
 		inputs.params["textured"] = 1.0
 	var ground := WallGeometry.Ground.new()

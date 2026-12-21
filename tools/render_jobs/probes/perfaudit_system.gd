@@ -152,15 +152,9 @@ static func run(base: Node, step: Dictionary) -> String:
 		"pictures":
 			return _pictures(base)
 		"cold_surfaces":
-			# A surface cache of its own (empty) and nothing baked in memory: the next load bakes
-			# every map as a first run does, the pipelines staying warm.
-			SurfaceCache.root = (
-				"user://library_cache_%s%s" % [BAKE_CARD_PREFIX, step.get("tag", "x")]
-			)
-			SurfaceStore.clear_memory()
 			SwatchTextures._cache.clear()
 			BiomeThumbnail._cache.clear()
-			return "surface cache now %s" % SurfaceCache.root
+			return "surface swatch caches cleared"
 	return "unknown action %s" % step.get("action", "")
 
 
@@ -798,20 +792,11 @@ class LoadWatch:
 	var label := ""
 	var mode := ""
 	var open_us := 0
-	var last_bakes := 0
-	var last_hits := 0
-	var last_lane := 0
 
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		process_priority = -100
 		mem_before = _monitors(false)
-		last_bakes = int(SurfaceStore.stats.get("bakes", 0))
-		last_hits = int(SurfaceStore.stats.get("cache_hits", 0))
-		last_lane = (
-			int(SurfaceStore.stats.get("prebakes", 0))
-			+ int(SurfaceStore.stats.get("prebake_hits", 0))
-		)
 		# The clock starts before the request: entering a state builds its scene synchronously
 		# here, and that frame (the first one in ms) is often the worst of the load (wave 1 left
 		# it out of every load's wall and frames).
@@ -853,22 +838,7 @@ class LoadWatch:
 		var now := Time.get_ticks_usec()
 		ms.append((now - last_us) / 1000.0)
 		var c := compiles()
-		# Surface maps baked (cold) or read from the cache in the frame (what a cold open's long
-		# frames are).
-		var bakes := int(SurfaceStore.stats.get("bakes", 0))
-		var hits := int(SurfaceStore.stats.get("cache_hits", 0))
-		# Maps the prebake lane baked or read, handed over in the frame.
-		var stats := SurfaceStore.stats
-		var lane := int(stats.get("prebakes", 0)) + int(stats.get("prebake_hits", 0))
-		var surf := ""
-		if bakes != last_bakes or hits != last_hits:
-			surf = " bakes+%d hits+%d" % [bakes - last_bakes, hits - last_hits]
-		if lane != last_lane:
-			surf += " lane+%d" % (lane - last_lane)
-		last_bakes = bakes
-		last_hits = hits
-		last_lane = lane
-		comp.append(compile_text(last_comp, c) + surf)
+		comp.append(compile_text(last_comp, c))
 		last_comp = c
 		last_us = now
 		if not _landed():

@@ -527,6 +527,8 @@ static func _files_of(
 	var catalog := LibraryPartial.trim_catalog(read, kept)
 	for entry: Dictionary in catalog["assets"]:
 		var relative := String(entry["file"])
+		if relative == "":
+			continue
 		var data := _read_file(folder, relative, with_data, source)
 		if data.has("error"):
 			return data

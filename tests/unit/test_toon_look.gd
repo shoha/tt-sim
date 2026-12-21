@@ -96,11 +96,12 @@ func test_without_a_palette_the_accent_is_a_timber_brown() -> void:
 	assert_gt(accent.r, accent.b, "warm")
 
 
-func test_trim_is_drawn_by_the_plaster_material() -> void:
-	var material := StructureMaterials.make("trim", StructureLook.TRIM, "", "core")
-	assert_true(material is ShaderMaterial)
-	assert_eq((material as ShaderMaterial).shader, StructureMaterials.STYLE_WALL_SHADER)
-	assert_eq((material as ShaderMaterial).get_shader_parameter("pattern"), 0)
+func test_trim_is_drawn_by_the_untextured_base_material() -> void:
+	var material := StructureMaterials.make(
+		"trim", StructureLook.TRIM, "", PaletteLibrary.DEFAULT_ROOT
+	)
+	assert_true(material is ORMMaterial3D)
+	assert_null((material as ORMMaterial3D).albedo_texture)
 	assert_eq(StructureLook.material_role("trim", StructureLook.ROOF), StructureLook.WALL)
 
 

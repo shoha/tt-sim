@@ -21,9 +21,14 @@ static func _validate_surfaces(raw: Variant, warnings: Array[String]) -> Diction
 			warnings.append("surface '%s' skipped: malformed" % _label(kind))
 			continue
 		var tile: Variant = _number(entry.get("tile_m"), 0.001, 10000.0)
-		var albedo := _path_or(entry.get("albedo"), "")
-		if tile == null or albedo == "":
-			warnings.append("surface '%s' skipped: needs albedo and tile_m" % name)
+		var raw_albedo: Variant = entry.get("albedo")
+		var albedo := _path_or(raw_albedo, "")
+		var bad_albedo := (
+			raw_albedo != null
+			and (not raw_albedo is String or (String(raw_albedo) != "" and albedo == ""))
+		)
+		if tile == null or bad_albedo:
+			warnings.append("surface '%s' skipped: needs tile_m and a valid albedo path" % name)
 			continue
 		var role: Variant = entry.get("role")
 		if role == null:

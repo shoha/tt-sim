@@ -408,41 +408,8 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 		bridge.swap_heights()
 		bridge.swap_water()
 	var prep := AuthoredLoadPrep.start(doc)
-	var pending: Array[String] = []
-	# Under the headless dummy renderer the material loads them in place instead
-	# (GlbUtils.threaded_loads_safe).
-	var threaded := GlbUtils.threaded_loads_safe()
-	var paths := PackedStringArray()
-	paths.append_array(AuthoredCrossings.texture_paths(doc))
-	paths.append_array(AuthoredWalls.texture_paths(doc))
-	paths.append_array(AuthoredStructures.texture_paths(doc))
-	for path in paths if threaded else PackedStringArray():
-		if pending.has(path) or ResourceLoader.has_cached(path):
-			continue
-		if ResourceLoader.load_threaded_request(path) == OK:
-			pending.append(path)
-	var loading := true
-	var prep_traced := false
-	while loading:
-		var prep_done := prep.is_done()
-		if BootTrace.enabled and not prep_traced and prep_done:
-			prep_traced = true
-			BootTrace.mark("load: ground prep done")
-		loading = not prep_done
-		for path in pending:
-			if (
-				ResourceLoader.load_threaded_get_status(path)
-				== ResourceLoader.THREAD_LOAD_IN_PROGRESS
-			):
-				loading = true
-				break
-		if loading:
-			await tree.process_frame
-	# Collect every threaded load (a finished one must be collected to be released) and
-	# hold the textures until the material has taken them from the resource cache.
-	var held: Array[Resource] = []
-	for path in pending:
-		held.append(ResourceLoader.load_threaded_get(path))
+	while not prep.is_done():
+		await tree.process_frame
 	BootTrace.mark("load: ground prep ready")
 	var prepared := prep.finish()
 	if is_superseded.call():
@@ -507,7 +474,6 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 			root.free()
 			return null
 		add_authored_settlements(root, doc)
-	held.clear()
 	return root
 
 

@@ -136,3 +136,17 @@ func test_water_tiles_are_lit_and_distinct() -> void:
 func test_water_swatch_unknown_palette_is_gray() -> void:
 	var image := SwatchTextures.water_swatch("no_such_palette").get_image()
 	assert_true(WaterSettings.colors_match(image.get_pixel(0, 0), SwatchTextures.FALLBACK))
+
+
+func test_surface_swatch_paints_from_metadata_and_caches() -> void:
+	var grass := SwatchTextures.surface_swatch("grass", 32)
+	assert_eq(grass.get_width(), 32)
+	assert_eq(grass.get_height(), 32)
+	assert_same(grass, SwatchTextures.surface_swatch("grass", 32), "cached per surface and size")
+	var img := grass.get_image()
+	var center := img.get_pixel(16, 16)
+	assert_gt(center.g, center.r, "grass swatch reads green from surface.json metadata")
+	var tiles := SwatchTextures.surface_swatch("hall_tiles", 32).get_image()
+	assert_ne(tiles.get_pixel(2, 2), tiles.get_pixel(10, 2), "chequer floor paints two tones")
+	var missing := SwatchTextures.surface_swatch("no_such_surface", 16).get_image()
+	assert_true(WaterSettings.colors_match(missing.get_pixel(0, 0), SwatchTextures.FALLBACK))

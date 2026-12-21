@@ -40,7 +40,6 @@ var _saved_user: String = ""
 var _saved_official: String = ""
 var _saved_settings: String = ""
 var _saved_override: String = ""
-var _saved_cache: String = ""
 var _saved_levels: String = ""
 
 
@@ -49,7 +48,6 @@ func before_all() -> void:
 	_saved_official = LibraryRegistry.official_root
 	_saved_settings = LibraryRegistry.settings_path
 	_saved_override = LibraryImporter.incoming_override
-	_saved_cache = SurfaceCache.root
 	_saved_levels = LevelManager.levels_dir
 
 
@@ -65,7 +63,6 @@ func before_each() -> void:
 	LibraryRegistry.settings_path = ROOT + "/settings.cfg"
 	LibraryRegistry.official_root = ROOT + "/official"
 	LibraryRegistry.user_root = LIBS
-	SurfaceCache.root = CACHE
 	DirAccess.make_dir_recursive_absolute(LIBS)
 	DirAccess.make_dir_recursive_absolute(ROOT + "/official")
 	_write(CANARY + "/precious.txt", "keep")
@@ -77,7 +74,6 @@ func _restore() -> void:
 	LibraryRegistry.official_root = _saved_official
 	LibraryRegistry.settings_path = _saved_settings
 	LibraryImporter.incoming_override = _saved_override
-	SurfaceCache.root = _saved_cache
 	LevelManager.levels_dir = _saved_levels
 	SafeDelete.max_entries = SafeDelete.MAX_ENTRIES
 	LibraryPaths.extra_anchors = []
@@ -167,8 +163,6 @@ func test_named_roots_follow_the_settings_and_fail_closed() -> void:
 	assert_false(LibraryPaths.libraries()["ok"])
 	assert_false(LibraryPaths.incoming()["ok"])
 	assert_false(LibraryPaths.received()["ok"])
-	assert_eq(LibraryPaths.allowed_bases().size(), 1, "only the cache root resolves")
-	SurfaceCache.root = "."
 	assert_eq(LibraryPaths.allowed_bases().size(), 0)
 
 
@@ -211,23 +205,6 @@ func test_an_unsafe_incoming_override_touches_nothing() -> void:
 	LibraryImporter.incoming_override = ROOT + "/not_incoming"
 	assert_eq(LibraryImporter.sweep_incoming(), 0)
 	assert_true(_exists(ROOT + "/not_incoming/abc"))
-
-
-func test_an_unsafe_cache_root_touches_nothing() -> void:
-	var image := Image.create(4, 4, true, Image.FORMAT_RGBA8)
-	for bad in UNSAFE_ROOTS:
-		SurfaceCache.root = bad
-		assert_false(SurfaceCache.write(bad + "/lib/h/s.ttimg", image), bad)
-		assert_false(SurfaceCache.remove_library("alienworld"), bad)
-		assert_false(SurfaceCache.remove_library("scenes"), bad)
-		_survives()
-
-
-func test_the_cache_refuses_a_path_outside_its_root() -> void:
-	var image := Image.create(4, 4, true, Image.FORMAT_RGBA8)
-	assert_false(SurfaceCache.write(ROOT + "/elsewhere/x.ttimg", image))
-	assert_false(SurfaceCache.write(CACHE + "/../elsewhere/x.ttimg", image))
-	assert_false(_exists(ROOT + "/elsewhere"))
 
 
 # ---- SafeDelete itself ----
@@ -555,32 +532,6 @@ func test_adopting_an_old_received_folder_stays_inside_the_user_folders() -> voi
 		LibraryRegistry.user_root = LIBS
 	assert_true(_exists(RECEIVED + "/alienworld"))
 	assert_false(_exists(LIBS + "/alienworld"))
-	_survives()
-
-
-# ---- the surface cache ----
-
-
-func test_cache_folders_are_marked_and_only_theirs_go() -> void:
-	var image := Image.create(16, 16, true, Image.FORMAT_RGBA8)
-	var path := SurfaceCache.path_for("alienworld", "abcd", "grass", "albedo")
-	assert_true(SurfaceCache.write(path, image))
-	assert_true(SafeDelete.is_owned(CACHE + "/alienworld"))
-	assert_true(SurfaceCache.write(path, image), "a rewrite replaces the file")
-	# A cache from before the marker: only .ttimg files, adopted. A folder holding anything else
-	# is refused.
-	_write(CACHE + "/oldworld/h1/x.ttimg", "x")
-	_write(CACHE + "/mixed/h1/x.ttimg", "x")
-	_write(CACHE + "/mixed/h1/precious.txt", "mine")
-	assert_true(SurfaceCache.remove_library("oldworld"))
-	assert_false(_exists(CACHE + "/oldworld"))
-	assert_false(SurfaceCache.remove_library("mixed"))
-	assert_true(FileAccess.file_exists(CACHE + "/mixed/h1/precious.txt"))
-	for id in ["..", ".", "", "a/b", "../canary"]:
-		assert_false(SurfaceCache.remove_library(id), "'%s'" % id)
-	assert_true(SurfaceCache.remove_library("alienworld"))
-	assert_false(_exists(CACHE + "/alienworld"))
-	assert_true(SurfaceCache.remove_library("nothing_here"), "nothing to remove is fine")
 	_survives()
 
 

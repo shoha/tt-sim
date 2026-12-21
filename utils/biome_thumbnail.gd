@@ -58,8 +58,6 @@ const STRIP_CORNER := 0.12
 const STUDIO_GRAY := Color(0.71, 0.71, 0.71)
 
 static var _cache := {}
-## "<root>|<palette-relative path>" -> the mean color _mean() measured.
-static var _means := {}
 
 
 ## The painted picture of `biome` (a palette biome entry with its "id", "thumbnail" and
@@ -151,13 +149,13 @@ static func bare_strip(
 	root: String = PaletteLibrary.DEFAULT_ROOT,
 	deferred := false
 ) -> Texture2D:
-	var albedo := String(surface.get("albedo", ""))
-	var key := "%s:bare:%s:%dx%d" % [root, albedo, size.x, size.y]
+	var mean := _surface_mean(surface)
+	var key := "%s:bare:%s:%dx%d" % [root, mean.to_html(true), size.x, size.y]
 	if not _cache.has(key):
 		return _painted(
 			key,
 			func() -> Image:
-				var ground := _luminous(_mean(root, albedo))
+				var ground := _luminous(mean)
 				return _strip_image(null, size, ground, MapPlaceholder.seed_of("bare_ground")),
 			size,
 			deferred
@@ -192,18 +190,20 @@ static func _painted(key: String, paint: Callable, size: Vector2i, deferred: boo
 	return shown
 
 
-## The biome's ground as the picture paints it: the mean of its ground surface's albedo,
-## lifted to GROUND_SATURATION and into the GROUND_LIGHTNESS band at the same hue.
+## The biome's ground as the picture paints it: the mean color of its ground surface (from
+## surface.json's `albedo_mean_linear` / `paint.tones`), lifted to GROUND_SATURATION and into
+## the GROUND_LIGHTNESS band at the same hue.
 static func ground_color(biome: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT) -> Color:
-	return _luminous(_mean(root, _ground_albedo(biome, root)))
-
-
-## The palette-relative albedo of `biome`'s ground surface ("" when it has none).
-static func _ground_albedo(biome: Dictionary, root: String) -> String:
 	var surface: Dictionary = PaletteLibrary.surfaces(root).get(
 		SurfaceStore.runtime_name(String(biome.get("ground_surface", ""))), {}
 	)
-	return String(surface.get("albedo", ""))
+	return _luminous(_surface_mean(surface))
+
+
+## The mean sRGB color of palette surface entry `surface` from surface.json metadata (alpha 0
+## when absent). Pure.
+static func _surface_mean(surface: Dictionary) -> Color:
+	return SwatchTextures.surface_color(surface, Color(0, 0, 0, 0))
 
 
 ## `mean` lifted to GROUND_SATURATION and into the GROUND_LIGHTNESS band at its own hue (moss
@@ -310,26 +310,3 @@ static func _studio(root: String, relative: String, side: int) -> Image:
 	image = image.get_region(Rect2i(origin, Vector2i(crop, crop)))
 	image.resize(side, side, Image.INTERPOLATE_LANCZOS)
 	return image
-
-
-## The mean color of the image at `relative` under palette `root` (alpha 0 when there is none),
-## cached. A library surface's albedo is its decoded file (SurfaceStore.picture_image), never a
-## bake: baking the new-map dialog's nine ground albedos in its first frame took about
-## 2 s on a cold cache.
-static func _mean(root: String, relative: String) -> Color:
-	var key := "%s|%s" % [root, relative]
-	if _means.has(key):
-		return _means[key]
-	var image := SurfaceStore.picture_image(root, relative) if relative != "" else null
-	var mean := Color(0, 0, 0, 0)
-	if image != null and not image.is_empty():
-		image.resize(8, 8, Image.INTERPOLATE_LANCZOS)
-		var sum := Vector3.ZERO
-		for y in 8:
-			for x in 8:
-				var pixel := image.get_pixel(x, y)
-				sum += Vector3(pixel.r, pixel.g, pixel.b)
-		sum /= 64.0
-		mean = Color(sum.x, sum.y, sum.z)
-	_means[key] = mean
-	return mean
