@@ -18,18 +18,18 @@ inline double clamp_d(double v, double lo, double hi) {
 
 } // namespace
 
-void rule_fields(const FieldsInput &in, godot::Rect2i out, float *curvature, float *steep) {
+void rule_fields(const FieldsInput &in, FieldsRect out, float *curvature, float *steep) {
 	const int64_t columns = in.columns, rows = in.rows;
 	const int64_t pitch = in.pitch > 0 ? in.pitch : columns, st = in.stride > 0 ? in.stride : 1;
 	const float *heights = in.heights;
 	const int64_t r = in.r;
 	// Input window: the rect grown by r (clamped reads beyond the grid replicate the edge).
-	const int64_t x_lo = out.position.x - r;
-	const int64_t x_hi = out.position.x + out.size.x - 1 + r;
-	const int64_t z_lo = out.position.y - r;
-	const int64_t z_hi = out.position.y + out.size.y - 1 + r;
+	const int64_t x_lo = out.x - r;
+	const int64_t x_hi = out.x + out.w - 1 + r;
+	const int64_t z_lo = out.y - r;
+	const int64_t z_hi = out.y + out.h - 1 + r;
 	const int64_t in_rows = z_hi - z_lo + 1;
-	const int64_t width = out.size.x;
+	const int64_t width = out.w;
 	const int64_t in_cols = x_hi - x_lo + 1;
 	// Normal y over the rows and columns of the window.
 	std::vector<float> ny_window((size_t)(in_rows * in_cols));
@@ -85,15 +85,15 @@ void rule_fields(const FieldsInput &in, godot::Rect2i out, float *curvature, flo
 			sum_h += (double)h_rows[k * width + ox];
 			sum_t += (double)t_rows[k * width + ox];
 		}
-		for (int64_t oz = 0; oz < out.size.y; oz++) {
+		for (int64_t oz = 0; oz < out.h; oz++) {
 			const int64_t wz = oz + r;
-			const int64_t sx = out.position.x + ox;
-			const int64_t sz = out.position.y + oz;
+			const int64_t sx = out.x + ox;
+			const int64_t sz = out.y + oz;
 			const double ny = (double)ny_window[wz * in_cols + (sx - x_lo)];
 			const int64_t i = oz * width + ox;
 			curvature[i] = (float)(((double)heights[sz * pitch + sx * st] - sum_h * inv_area) * ny);
 			steep[i] = (float)(sum_t * inv_area);
-			if (oz + 1 < out.size.y) {
+			if (oz + 1 < out.h) {
 				sum_h += (double)h_rows[(oz + 2 * r + 1) * width + ox] - (double)h_rows[oz * width + ox];
 				sum_t += (double)t_rows[(oz + 2 * r + 1) * width + ox] - (double)t_rows[oz * width + ox];
 			}

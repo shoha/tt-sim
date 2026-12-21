@@ -83,6 +83,8 @@ var _snow_gen := 0
 var _jobs: Dictionary = {}
 ## Structure node instance id -> its SNOW node.
 var _snow_nodes: Dictionary = {}
+## Shared RGBA32F per-piece data atlas bound as `piece_tex` on every manner material.
+var _pieces := PainterMannerPieces.Atlas.new()
 
 
 func _init(buildings: PainterBuildings) -> void:
@@ -166,6 +168,7 @@ func restore_all() -> void:
 	_jobs.clear()
 	_snow_nodes.clear()
 	_snow_on = false
+	_pieces.clear()
 
 
 ## Tones every material this made (PainterBuildings._tone with the part's kind), and builds or
@@ -287,6 +290,7 @@ static func _snow_of(feed: Dictionary, opts: Dictionary, out: Dictionary) -> voi
 	var src := PainterMannerSnow.source(feed.records, feed.meshes, feed.table, opts)
 	var built := PainterMannerSnow.build(src)
 	out["snow"] = built.arrays
+	out["snow_pieces"] = built.get("pieces", PackedFloat32Array())
 	out["snow_tris"] = int(built.triangles)
 	out["snow_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
 
@@ -299,7 +303,9 @@ static func _field(feed: Dictionary, structure: Structure) -> Dictionary:
 	var eave := foot
 	for rec: Dictionary in records.values():
 		if str(rec["kind"]) == "wall_face":
-			var top: float = (rec["origin"] as Vector3).y + float(rec["v_len"]) * (rec["v"] as Vector3).y
+			var top: float = (
+				(rec["origin"] as Vector3).y + float(rec["v_len"]) * (rec["v"] as Vector3).y
+			)
 			eave = maxf(eave, top)
 	var wonk := wonk_of(structure) / WONK_DEFAULT * BEND_CALM
 	var field := {
@@ -379,7 +385,10 @@ func _install(out: Dictionary) -> void:
 			continue
 		var built: Dictionary = out.parts[part_name]
 		var shadow: Array = built.shadow
-		if (shadow[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() != mi.mesh.surface_get_array_len(0):
+		if (
+			(shadow[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			!= mi.mesh.surface_get_array_len(0)
+		):
 			continue
 		_restore[mi.get_instance_id()] = [mi, mi.mesh, mi.cast_shadow, mi.material_override]
 		var material := mi.mesh.surface_get_material(0)
@@ -394,6 +403,8 @@ func _install(out: Dictionary) -> void:
 		mi.mesh = _mesh(built.draw, null, PainterMannerMesh.FORMAT)
 		mi.material_override = _surface_material(part_name)
 		mi.set_instance_shader_parameter(&"bld", bld)
+		var pbase := _pieces.append(built.get("pieces", PackedFloat32Array()))
+		mi.set_instance_shader_parameter(&"piece_base", pbase)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tris.draw += int(built.triangles[1])
 		bytes += _bytes(built.draw, 56)
@@ -401,23 +412,20 @@ func _install(out: Dictionary) -> void:
 			_child(mi, SHADOW, _mesh(shadow, material, 0))
 			tris.shadow += int(built.triangles[2])
 			bytes += _bytes(shadow, 32)
-	(
-		stats
-		. append(
-			{
-				"id": AuthoredStructures._id_of(structure),
-				"eval_ms": out.eval_ms,
-				"source": out.get("source", ""),
-				"record_bytes": out.get("record_bytes", 0),
-				"build_ms": out.get("build_ms", 0.0),
-				"install_ms": (Time.get_ticks_usec() - t0) / 1000.0,
-				"collider_ms": 0.0,
-				"tris": tris,
-				"bytes": bytes,
-				"collider": [0, 0],
-				"snow_ms": 0.0
-			}
-		)
+	stats.append(
+		{
+			"id": AuthoredStructures._id_of(structure),
+			"eval_ms": out.eval_ms,
+			"source": out.get("source", ""),
+			"record_bytes": out.get("record_bytes", 0),
+			"build_ms": out.get("build_ms", 0.0),
+			"install_ms": (Time.get_ticks_usec() - t0) / 1000.0,
+			"collider_ms": 0.0,
+			"tris": tris,
+			"bytes": bytes,
+			"collider": [0, 0],
+			"snow_ms": 0.0
+		}
 	)
 	if out.has("snow"):
 		_install_snow(out)
@@ -446,6 +454,8 @@ func _install_snow(step: Dictionary) -> void:
 	mi.mesh = _mesh(arrays, null, PainterMannerMesh.FORMAT)
 	mi.material_override = _surface_material(SNOW_KEY)
 	mi.set_instance_shader_parameter(&"bld", building_seed(AuthoredStructures._id_of(structure)))
+	var snow_base := _pieces.append(step.get("snow_pieces", PackedFloat32Array()))
+	mi.set_instance_shader_parameter(&"piece_base", snow_base)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	structure.add_child(mi)
 	_added.append(mi)
@@ -528,8 +538,10 @@ func _surface_material(key: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = _shader
 	material.set_meta(PainterBuildings.META, true)
+	material.set_meta(&"piece_register", _pieces.append)
 	material.set_shader_parameter(&"pattern", int(kind[1]))
 	material.set_shader_parameter(&"pick", int(kind[3]))
+	material.set_shader_parameter(&"piece_tex", _pieces.texture())
 	_shared[key] = material
 	_materials.append([material, key])
 	var owner := _owner_ref.get_ref() as PainterBuildings

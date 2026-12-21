@@ -39,6 +39,7 @@
 		"res://tests/unit/test_room_water.gd",
 		"res://tests/unit/test_painter_water_landing.gd",
 		"res://tests/unit/test_painter_manner.gd",
+		"res://tests/unit/test_painter_manner_piece_tex.gd",
 		"res://tests/unit/test_painter_metal_varyings.gd",
 		"res://tests/unit/test_painter_token_grid.gd",
 		"res://tests/unit/test_painter_ground_clipmap.gd",

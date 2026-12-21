@@ -11,9 +11,15 @@
 
 #include <cstdint>
 
-#include <godot_cpp/variant/rect2i.hpp>
-
 namespace ttscatter {
+
+/// Plain integer rectangle (decoupled from godot::Rect2i so terrain_fields builds standalone).
+struct FieldsRect {
+	int32_t x = 0;
+	int32_t y = 0;
+	int32_t w = 0;
+	int32_t h = 0;
+};
 
 /// The grid and the rule constants sample_fields reads (TerrainRules.radius_samples,
 /// cliff_start_cos, cliff_end_cos come from the GDScript, so the constants live in one place).
@@ -33,8 +39,7 @@ struct FieldsInput {
 };
 
 /// Curvature and steepness for the samples of `out` (already clipped to the grid and with an
-/// area), written row-major over `out` into `curvature` and `steep` (each out.size.x *
-/// out.size.y long).
-void rule_fields(const FieldsInput &in, godot::Rect2i out, float *curvature, float *steep);
+/// area), written row-major over `out` into `curvature` and `steep` (each out.w * out.h long).
+void rule_fields(const FieldsInput &in, FieldsRect out, float *curvature, float *steep);
 
 } // namespace ttscatter

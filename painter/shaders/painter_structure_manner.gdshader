@@ -125,33 +125,40 @@ uniform float contact = 0.4;
 uniform float contact_m = 0.8;
 uniform float eave = 0.35;
 
+// Packed per-piece manner data (2 RGBA32F texels per piece, width 512, PainterMannerPieces):
+//   texel 0: ((+/-)u_len, v_len, code + course_m, taper16 + accent_frac)
+//   texel 1: (course_m, taper, frame_kind, wrap_u)
+uniform sampler2D piece_tex : filter_nearest, repeat_disable;
+instance uniform int piece_base = 0;
+// Watercolor pigment pooling along wash boundaries and concave cavities (0.0 preserves strict
+// parity with baseline houses; > 0 enables edge rim darkening and joint cavity pooling).
+uniform float wash_rim = 0.0;
+uniform float cavity_pool = 0.0;
+// Multi-floor cutaway ceiling: pieces with floor_index strictly above cutaway_floor collapse in vertex.
+uniform float cutaway_floor = 999.0;
+
 // Two numbers (0..1) of the building, set per mesh instance by PainterMannerHost.building_seed, so
-// a building's walls, roof, door and chimney agree and two houses of one kind do not (card
-// painter-look-houses3: three stone houses with one gray wall, one door and one roof). A part
-// that is not set takes the middle.
+// a building's walls, roof, door and chimney agree and two houses of one kind do not.
 instance uniform vec2 bld = vec2(0.5);
-// How far the wind scoured a blanket's crest (snow_gap; 1 on the hand-drawn houses). A wall
-// layer's blanket sets 0 (PainterStreetSnow, card painter-roof-round4): its lots lay their slopes in
-// one frame each, so the gaps fell at one place on every house of a row, beside its chimney, and
-// read as a brown slit (owner, final60) rather than wind.
+// How far the wind scoured a blanket's crest (snow_gap; 1 on the hand-drawn houses).
 instance uniform float scour = 1.0;
 
-// Packed varyings (12 user varyings, down from 17; 27/31 Metal slots — leaves 4 full vec4 slots
-// free for downstream piece_tex / cutaway / watercolor work):
+// Packed varyings (12 user varyings total, 27/31 Metal slots — leaves 4 full vec4 varying slots
+// free on macOS Metal):
 //   v_wp_h:     xyz = world position, w = normalized height (COLOR.a)
 //   v_wn_ledge: xyz = world normal, w = narrow level ledge width (CUSTOM1.x)
-//   v_fuv:      xy = facade UVs (UV2), zw = mesh UVs (UV, log end grain)
-//   v_rec:      per-piece manner record (CUSTOM0)
+//   v_fuv:      xy = piece frame UVs (UV2), zw = recipe UVs (UV)
+//   v_ap_mask:  xy = asset plan XZ (VERTEX.xz), z = cavity (or snow shade for code 10), w = wash_edge_sd
+//   v_rec:      flat per-piece texel 0 fetched once per vertex from piece_tex ((+/-)u_len, v_len, code+course, taper16+acc)
 //   v_tone:     flat tone ramp index
-//   v_turn:     paint_turn for roofs with no record (z == 0: none)
-//   v_ap:       point plan in mesh space (VERTEX.xz) for calm snow cells
+//   v_turn:     paint_turn for unrecorded/curved roofs (z == 0: none)
 varying vec4 v_wp_h;
 varying vec4 v_wn_ledge;
 varying vec4 v_fuv;
-varying vec4 v_rec;
+varying vec4 v_ap_mask;
+varying flat vec4 v_rec;
 varying flat int v_tone;
 varying flat vec4 v_turn;
-varying vec2 v_ap;
 
 // Fragment-to-light varyings (5 packed vec4s instead of 7 separate varyings):
 //   f_nw:    xyz = shading normal, w = light wobble
@@ -239,7 +246,11 @@ vec4 calm_paint(vec2 plan, vec2 f, float broad) {
 }
 
 void vertex() {
-	v_ap = VERTEX.xz;
+	int floor_idx = int(floor(CUSTOM0.w + 0.01));
+	if (float(floor_idx) > cutaway_floor) {
+		// Cull cutaway upper-floor triangles in vertex stage (zero fragment discard / early-Z penalty).
+		VERTEX = vec3(0.0);
+	}
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	v_wp_h = vec4(wp, COLOR.a);
@@ -266,16 +277,23 @@ void vertex() {
 		}
 	}
 	v_fuv = vec4(UV2, UV);
-	v_rec = CUSTOM0;
+	int pid = int(floor(CUSTOM0.x + 0.5));
+	bool curved_paint = fract(CUSTOM0.w + 0.01) > 0.25;
+	v_ap_mask = vec4(VERTEX.xz, CUSTOM0.y, CUSTOM0.z);
+	v_rec = vec4(0.0, 0.0, 0.0, 0.5);
+	if (pid > 0) {
+		// Fetch per-piece record once per vertex (~35x fewer fetches than per-fragment on Metal TBDR).
+		int t0 = (pid + piece_base) * 2;
+		ivec2 tc = ivec2(t0 & 511, t0 >> 9);
+		ivec2 tsz = textureSize(piece_tex, 0);
+		if (t0 >= 0 && tc.x < tsz.x && tc.y < tsz.y) {
+			v_rec = texelFetch(piece_tex, tc, 0);
+		}
+	}
 	v_turn = vec4(1.0, 0.0, 0.0, 1.0);
-	if (pattern >= 5 && pick <= 2 && CUSTOM0.z < 0.5) {
-		// A roof piece with no record (round and Taper roofs: a roundhouse, a wizard tower's spire,
-		// a pagoda; card painter-roofs-ivy, they all read one blue-gray): its color follows the
-		// recipe's roof paint, as Classic's does. A picked roof takes the role nearest the paint,
-		// and every roof's ramp is turned from that role's tone to the paint (paint_turn); a gray
-		// paint keeps its role's hue and takes only its lightness and grayness (a cream felt yurt,
-		// a charcoal pagoda); a roof of a fixed kind turns its hue from a lower chroma (paint_gray),
-		// and a slate roof takes the nearest of its own three ramps (paint_slate_tone).
+	if (pattern >= 5 && pick <= 2 && (pid == 0 || curved_paint)) {
+		// A roof piece with no record or a round/Taper/profile roof: its color follows the
+		// recipe's roof paint (paint_turn).
 		vec3 lab = paint_lab(COLOR.rgb);
 		bool gray = paint_gray(lab, pick);
 		if (pick > 0 && !gray) {
@@ -324,6 +342,29 @@ vec2 p_strokes(vec2 f, float row, float cell, float share, float width, float da
 	return vec2(on * is_dark, on * (1.0 - is_dark));
 }
 
+// Seamless 360-degree wrapped roof strokes for conical/cylindrical pieces.
+vec2 p_strokes_wrap(vec2 f, float row, float cell, float share, float width, float dark_share, float seed, float wrap_ul) {
+	float wul = max(wrap_ul, 0.1);
+	float r = f.y / row;
+	float ri = floor(r);
+	float raw_len = cell * mix(0.6, 1.5, p_hash(vec3(ri, seed, 2.0)));
+	float n_cols = max(round(wul / max(raw_len, 0.05)), 4.0);
+	float len = wul / n_cols;
+	float x = f.x / len + floor(p_hash(vec3(ri, seed, 1.0)) * n_cols);
+	float ci = mod(floor(x), n_cols);
+	float h = p_hash(vec3(ri, ci, seed));
+	float h2 = p_hash(vec3(ci, ri, seed + 4.0));
+	float fx = fract(x);
+	float fy = fract(r) - (h2 - 0.5) * 0.3;
+	float w = width * mix(0.6, 1.3, h2);
+	float body = smoothstep(0.0, 0.18, fx) * (1.0 - smoothstep(0.72, 1.0, fx));
+	body *= 1.0 - smoothstep(w * 0.3, w * 0.5, abs(fy - 0.5));
+	float dry = smoothstep(0.25, 0.45, p_n2(vec2(mod(f.x, wul) * 7.0, ri * 3.1), seed));
+	float on = step(1.0 - share, h) * body * mix(0.35, 1.0, dry);
+	float is_dark = step(h, 1.0 - share + share * dark_share);
+	return vec2(on * is_dark, on * (1.0 - is_dark));
+}
+
 // Dry-brushed stones on a wall frame `f` (meters) in courses `cr` high (`fw` a meter's pixel
 // footprint): per course its own stone length (1.4 to 2.4 courses) and offset; per stone a crisp
 // shape (each side its own inset, the edge broken by the drag of a dry brush along the course)
@@ -351,6 +392,41 @@ vec3 p_stones(vec2 f, float cr, float fw, float seed) {
 	float lt = inside * dry * (1.0 - smoothstep(0.26, 0.32, h)) * mix(0.35, 0.65, fract(h * 17.3));
 	float jw = max(0.02, fw * 1.6);
 	float under = (1.0 - smoothstep(jw * 0.5, jw, q.y)) * step(0.6, p_n2(vec2(f.x * 0.9, ri), seed + 8.0));
+	float beside = (1.0 - smoothstep(jw * 0.5, jw, q.x)) * step(0.72, h2);
+	float joint = max(under, beside) * mix(0.55, 1.0, drag);
+	return vec3(dk + joint * 0.55, lt, (fract(h * 3.7) - 0.5) * inside);
+}
+
+// Seamless 360-degree wrapped stones on cylindrical tower walls (circumference `wrap_ul`).
+// Samples course wander on a periodic circle so there is zero vertical seam jump at 0 / wrap_ul.
+vec3 p_stones_wrap(vec2 f, float cr, float fw, float seed, float wrap_ul, float acc) {
+	float wul = max(wrap_ul, 0.1);
+	float ang = f.x / wul * 6.2831853;
+	float cw = p_n2(vec2(cos(ang), sin(ang)) * (wul * 0.1) + vec2(acc * 3.0, 0.0), 14.0);
+	f.y += (cw - 0.5) * cr * 0.4;
+	float r = f.y / cr;
+	float ri = floor(r);
+	float raw_len = cr * mix(1.4, 2.4, p_hash(vec3(ri, seed, 3.0)));
+	float n_stones = max(round(wul / max(raw_len, 0.05)), 4.0);
+	float len = wul / n_stones;
+	float x = f.x / len + floor(p_hash(vec3(ri, seed, 1.0)) * n_stones) + 0.5 * mod(ri, 2.0);
+	float ci = mod(floor(x), n_stones);
+	float fx_noise = mod(f.x, wul);
+	float h = p_hash(vec3(ri, ci, seed + 2.0));
+	float h2 = p_hash(vec3(ci, ri, seed + 4.0));
+	vec2 q = vec2(fract(x) * len, fract(r) * cr);
+	float drag = p_n2(vec2(fx_noise * 4.0, f.y * 18.0), seed);
+	float l = 0.02 + 0.06 * h2;
+	float rt = 0.02 + 0.06 * fract(h2 * 7.3);
+	float b = 0.015 + 0.035 * fract(h * 5.1);
+	float t = 0.015 + 0.035 * fract(h * 9.7);
+	float edge = min(min(q.x - l, len - rt - q.x), min(q.y - b, cr - t - q.y)) + (drag - 0.5) * 0.05;
+	float inside = smoothstep(0.0, max(fw * 1.2, 0.006), edge);
+	float dry = mix(0.45, 1.0, smoothstep(0.3, 0.6, drag));
+	float dk = inside * dry * smoothstep(0.6, 0.66, h) * mix(0.35, 0.72, fract(h * 13.1));
+	float lt = inside * dry * (1.0 - smoothstep(0.26, 0.32, h)) * mix(0.35, 0.65, fract(h * 17.3));
+	float jw = max(0.02, fw * 1.6);
+	float under = (1.0 - smoothstep(jw * 0.5, jw, q.y)) * step(0.6, p_n2(vec2(fx_noise * 0.9, ri), seed + 8.0));
 	float beside = (1.0 - smoothstep(jw * 0.5, jw, q.x)) * step(0.72, h2);
 	float joint = max(under, beside) * mix(0.55, 1.0, drag);
 	return vec3(dk + joint * 0.55, lt, (fract(h * 3.7) - 0.5) * inside);
@@ -448,19 +524,20 @@ void fragment() {
 	vec3 wp = v_wp_h.xyz;
 	float v_h = v_wp_h.w;
 	float v_ledge = v_wn_ledge.w;
+	vec2 v_ap = v_ap_mask.xy;
 	vec2 v_bld = bld;
 	if (building_break(wp, clamp(v_h, 0.0, 1.0))) {
 		discard;
 	}
-	int code = int(floor(v_rec.z + 0.01));
-	// A wall's course in meters rides in the code's fraction (0: the pattern's own), a hip face's
-	// taper (meters along the eave a meter up the slope) in sixteenths in the accent's whole part.
-	float course_m = fract(v_rec.z + 0.01) - 0.01;
-	float taper = floor(v_rec.w) / 16.0;
-	float acc = fract(v_rec.w);
+	vec4 rec0 = v_rec;
+	int code = int(floor(rec0.z + 0.01));
+	float course_m = fract(rec0.z + 0.01) - 0.01;
+	float taper = floor(rec0.w) / 16.0;
+	float acc = fract(rec0.w);
+	bool wrap_u = rec0.x < 0.0;
 	vec2 f = v_fuv.xy;
-	float ul = v_rec.x;
-	float vl = v_rec.y;
+	float ul = abs(rec0.x);
+	float vl = rec0.y;
 	bool on_course = code == 1 || code == 3;
 	bool on_slope = code == 2 || code == 8;
 	// The dabs' noise and the light's wobble. A piece with a record draws them from its own frame,
@@ -624,17 +701,19 @@ void fragment() {
 		float cr = course_m > 0.05 ? course_m : (pattern == 2 ? 0.3 : (pattern == 3 ? 0.24 : 0.34));
 		float block = 0.0;
 		if (wall && pattern == 1) {
-			// Stone, dry-brushed (p_stones; card painter-buildings-fix: soft blurred blocks read as
-			// an upscaled texture): it reads at home zoom and fades when a course is under about
-			// three pixels.
-			// The courses wander up and down along the wall (up to a fifth of a course), and from
-			// each corner the corner stones step long and short (card painter-buildings-fix4: ruled
-			// courses and a ruled corner at eye level).
-			vec2 fs = vec2(f.x, f.y + (p_n2(vec2(f.x * 0.6, acc * 3.0), 14.0) - 0.5) * cr * 0.4);
-			vec3 st = p_stones(fs, cr, fw, 3.0 + acc * 17.0);
-			if (code == 1) {
-				vec4 q = p_quoin(fs, cr, ul, fw, 5.0 + acc * 11.0);
-				st = vec3(st.x * (1.0 - q.w) + q.x, mix(st.y, q.y, q.w), mix(st.z, q.z, q.w));
+			// Stone, dry-brushed (p_stones): fades when a course is under about three pixels.
+			// Cylindrical walls (`wrap_u`) sample course wander periodically inside p_stones_wrap
+			// with zero corner quoins, keeping planar stone walls bit-identical to baseline.
+			vec3 st;
+			if (wrap_u) {
+				st = p_stones_wrap(f, cr, fw, 3.0 + acc * 17.0, ul, acc);
+			} else {
+				vec2 fs = vec2(f.x, f.y + (p_n2(vec2(f.x * 0.6, acc * 3.0), 14.0) - 0.5) * cr * 0.4);
+				st = p_stones(fs, cr, fw, 3.0 + acc * 17.0);
+				if (code == 1) {
+					vec4 q = p_quoin(fs, cr, ul, fw, 5.0 + acc * 11.0);
+					st = vec3(st.x * (1.0 - q.w) + q.x, mix(st.y, q.y, q.w), mix(st.z, q.z, q.w));
+				}
 			}
 			block = 1.0 - smoothstep(0.15, 0.35, fw / cr);
 			// Where the stones are drawn, they carry the wall's light and dark: the wall's dabs
@@ -663,8 +742,8 @@ void fragment() {
 			// ledge or an older mesh, keeps the painted courses.)
 			bool round_log = logs > 0.5 && fwidth(v_fuv.w) > 1e-6;
 			bd = round_log ? p_logs(g, cr, clamp(v_fuv.w, 0.0, 1.0), 3.0 + acc * 17.0, 0.3) : bd;
-			// (No corner board on a log wall: its logs cross at the corner, round 7's owner.)
-			if (code == 1 && logs < 0.5) {
+			// (No corner board on a log wall or cylindrical wall.)
+			if (code == 1 && logs < 0.5 && !wrap_u) {
 				// Corner boards, as stone has quoins: a board 14 cm wide up each corner, paler,
 				// a dark line at its inner edge.
 				float cd = min(f.x, ul - f.x) + (p_n2(vec2(f.y * 3.0, acc), 15.0) - 0.5) * 0.01;
@@ -753,7 +832,7 @@ void fragment() {
 				// Up close a finer wander too, so an edge read at eye level is drawn, not ruled.
 				float wob = (p_n2(f * 1.4, acc * 9.0) - 0.5) * 0.06
 					+ (p_n2(f * 4.5, acc * 9.0 + 3.0) - 0.5) * 0.05 * detail;
-				float dx = min(f.x - taper * f.y, ul - taper * f.y - f.x) / sqrt(1.0 + taper * taper);
+				float dx = wrap_u ? 999.0 : min(f.x - taper * f.y, ul - taper * f.y - f.x) / sqrt(1.0 + taper * taper);
 				float dy0 = f.y;
 				float dy1 = vl - f.y;
 				float de = min(dx, min(dy0, dy1));
@@ -807,18 +886,17 @@ void fragment() {
 						dark += band * 0.5 * detail;
 					}
 				} else if (pattern == 9) {
-					vec2 m = p_strokes(f, 0.25, 0.35, 0.35, 0.8, 0.5, 9.0);
+					vec2 m = wrap_u ? p_strokes_wrap(f, 0.25, 0.35, 0.35, 0.8, 0.5, 9.0, ul) : p_strokes(f, 0.25, 0.35, 0.35, 0.8, 0.5, 9.0);
 					dark += m.x * 0.35 * detail;
 					light += m.y * 0.35 * detail;
 				} else if (pattern == 6) {
-					// Slate: a few long thin ruled dashes, each its own length and place (the
-					// prototype's sparse slate lines over its broad blotches).
-					vec2 m = p_strokes(f + vec2(0.0, 0.2), 0.48, 1.7, 0.28, 0.16, 0.85, 7.0);
+					// Slate: a few long thin ruled dashes, each its own length and place.
+					vec2 m = wrap_u ? p_strokes_wrap(f + vec2(0.0, 0.2), 0.48, 1.7, 0.28, 0.16, 0.85, 7.0, ul) : p_strokes(f + vec2(0.0, 0.2), 0.48, 1.7, 0.28, 0.16, 0.85, 7.0);
 					dark += m.x * 0.6 * broad;
 					light += m.y * 0.4 * broad;
 				} else if (!slate) {
 					float course = pattern == 5 ? 0.42 : 0.26;
-					vec2 m = p_strokes(f + vec2(0.0, course * 0.35), course, 0.45, 0.55, 0.22, 0.82, 7.0);
+					vec2 m = wrap_u ? p_strokes_wrap(f + vec2(0.0, course * 0.35), course, 0.45, 0.55, 0.22, 0.82, 7.0, ul) : p_strokes(f + vec2(0.0, course * 0.35), course, 0.45, 0.55, 0.22, 0.82, 7.0);
 					dark += m.x * 0.6 * detail;
 					light += m.y * 0.45 * detail;
 				}
@@ -936,7 +1014,8 @@ void fragment() {
 			// (card painter-buildings-fix3: the middle read flat white): broad soft strokes down
 			// the fall line, a hollow blue-white and a swell warm-white, their edges dragged dry,
 			// low, so the blanket reads modeled at home zoom without a pattern.
-			float under = code == 10 ? clamp(course_m / 0.9, 0.0, 1.0) : 0.0;
+			// For snow blankets (code 10), per-vertex shade rides directly in v_ap_mask.z.
+			float under = code == 10 ? clamp(v_ap_mask.z, 0.0, 1.0) : 0.0;
 			cover = 1.0;
 			hide = 1.0;
 			// Roof color through the snow (cards painter-look-houses3 and -roofs-winter: every roof
@@ -1029,6 +1108,14 @@ void fragment() {
 			soft = mix(0.01, 0.06, cover);
 			n = normalize(n + vec3(down.x, 0.0, down.y) * roll.x * cover);
 		}
+	}
+	if (wash_rim + cavity_pool > 0.001 && code > 0 && code != 9 && code != 10) {
+		// Watercolor pigment pooling along wash boundaries (`v_ap_mask.w`) and concave cavities
+		// (`v_ap_mask.z`), modulated by existing patch noise `pn` to keep Metal SIMD register
+		// pressure below the occupancy cliff.
+		float rim = (1.0 - smoothstep(0.02, 0.14 + 0.16 * pn, v_ap_mask.w)) * wash_rim;
+		float cav = v_ap_mask.z * cavity_pool * (0.75 + 0.5 * bn);
+		dark += (rim * 0.32 + cav * 0.38) * (1.0 - cover);
 	}
 	dark = clamp(dark * marks * (1.0 - cover * hide) + snow_dark, 0.0, 0.85);
 	light = clamp(light * marks * (1.0 - cover * hide) + snow_light, 0.0, 0.8);
@@ -1274,7 +1361,7 @@ void fragment() {
 	if (code == 10) {
 		// Snow facing the sky is never the deep shade blue (snow_sky_shade): a blanket's top in the
 		// roof's own shade takes some of the mid tone, its lip's front and underside stay blue.
-		float sky = clamp(n.y, 0.0, 1.0) * (1.0 - clamp(course_m / 0.9, 0.0, 1.0));
+		float sky = clamp(n.y, 0.0, 1.0) * (1.0 - clamp(v_ap_mask.z, 0.0, 1.0));
 		f_shd = snow_sky_shade(f_shd, f_mid, sky);
 	} else if (law_laid > 0.0 && cover > 0.0) {
 		f_shd = mix(f_shd, snow_sky_shade(f_shd, f_mid, clamp(up, 0.0, 1.0) * (1.0 - snow_under)), cover);

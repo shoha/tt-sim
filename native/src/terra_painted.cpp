@@ -183,7 +183,7 @@ void rule_fields_block(const PaintedPlan &p, const PaintedIn &in, const Rect &r,
 	fi.end_cos = p.end_cos;
 	const int cw = r.x1 - r.x0;
 	std::vector<float> curvature(size_t(r.area())), steep(size_t(r.area()));
-	ttscatter::rule_fields(fi, godot::Rect2i(r.x0, r.y0, cw, r.y1 - r.y0), curvature.data(), steep.data());
+	ttscatter::rule_fields(fi, { r.x0, r.y0, cw, r.y1 - r.y0 }, curvature.data(), steep.data());
 	for (int z = r.y0; z < r.y1; z++) {
 		for (int x = r.x0; x < r.x1; x++) {
 			const size_t k = size_t(z - r.y0) * cw + (x - r.x0);

@@ -137,7 +137,7 @@ Dictionary TTScatterNative::rule_fields(const PackedFloat32Array &heights, int64
 		in.r = radius;
 		in.start_cos = start_cos;
 		in.end_cos = end_cos;
-		ttscatter::rule_fields(in, out, curvature.ptrw(), steep.ptrw());
+		ttscatter::rule_fields(in, { out.position.x, out.position.y, out.size.x, out.size.y }, curvature.ptrw(), steep.ptrw());
 	}
 	Dictionary result;
 	result["rect"] = out;
