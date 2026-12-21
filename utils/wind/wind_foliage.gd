@@ -396,7 +396,11 @@ static func representative_assets() -> Array[String]:
 				for asset_id in rule.get("assets", []):
 					var id := String(asset_id)
 					var entry := PaletteLibrary.asset(id)
-					if PRESETS.has(String(entry.get("wind_category", ""))) and not wind_ids.has(id):
+					if (
+						String(entry.get("file", "")) != ""
+						and PRESETS.has(String(entry.get("wind_category", "")))
+						and not wind_ids.has(id)
+					):
 						wind_ids.append(id)
 		_representative_ids = pick_representatives(wind_ids)
 	return _representative_ids.duplicate()

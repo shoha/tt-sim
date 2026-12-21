@@ -122,15 +122,10 @@ static func received() -> Dictionary:
 	return resolve(String(libs["path"]).path_join(RECEIVED_NAME))
 
 
-## The baked surface cache folder (`SurfaceCache.root`).
-static func cache() -> Dictionary:
-	return resolve(String(SurfaceCache.root))
-
-
 ## The resolved roots SafeDelete accepts when the caller names none (those that resolve).
 static func allowed_bases() -> Array[String]:
 	var out: Array[String] = []
-	for item: Dictionary in [libraries(), incoming(), received(), cache()]:
+	for item: Dictionary in [libraries(), incoming(), received()]:
 		if item["ok"] and not String(item["path"]) in out:
 			out.append(String(item["path"]))
 	return out

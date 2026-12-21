@@ -180,9 +180,12 @@ func test_every_wind_asset_has_a_layout_the_representatives_warm() -> void:
 					continue
 				seen[asset_id] = true
 				var entry := PaletteLibrary.asset(String(asset_id))
+				if String(entry.get("file", "")) == "":
+					continue
 				if not WindFoliage.PRESETS.has(String(entry.get("wind_category", ""))):
 					continue
-				var mesh := PaletteLibrary.resolve(String(asset_id)).mesh as ArrayMesh
+				var resolved := PaletteLibrary.resolve(String(asset_id))
+				var mesh := resolved.get("mesh") as ArrayMesh
 				if mesh == null:
 					continue
 				assert_eq(
@@ -203,8 +206,8 @@ func test_collect_samples_has_every_owner_once() -> void:
 		if sample.material is ShaderMaterial:
 			shaders[(sample.material as ShaderMaterial).shader.resource_path] = true
 	for path in [
-		"res://shaders/structure_wall.gdshader",
-		"res://shaders/structure_roof.gdshader",
+		"res://shaders/structure_pane.gdshader",
+		"res://shaders/structure_ornament.gdshader",
 		"res://painter/shaders/painter_ground.gdshader",
 		"res://painter/shaders/painter_ground_clip.gdshader",
 		"res://painter/shaders/painter_ground_clip_fast.gdshader",
@@ -230,10 +233,6 @@ func test_structure_samples_draw_every_structure_shader() -> void:
 		samples.size(), StructureWarmup.SAMPLE_SHADERS.size() + 3, "shaders, stone, two yards"
 	)
 	for shader: Shader in [
-		StructureMaterials.WALL_SHADER,
-		StructureMaterials.ROOF_SHADER,
-		StructureMaterials.STYLE_WALL_SHADER,
-		StructureMaterials.STYLE_ROOF_SHADER,
 		StructureMaterials.PANE_SHADER,
 		StructureMaterials.ORNAMENT_SHADER,
 		StructureMaterials.LANTERN_SHADER,
@@ -285,6 +284,6 @@ func _layout_of(arrays: Array) -> int:
 			"name": "layout",
 			"primitive": Mesh.PRIMITIVE_TRIANGLES,
 			"arrays": arrays,
-			"material": GraphicsWarmup.material_for(StructureMaterials.WALL_SHADER),
+			"material": GraphicsWarmup.material_for(StructureMaterials.ORNAMENT_SHADER),
 		}
 	)

@@ -411,12 +411,11 @@ func test_the_orchard_trees_and_the_garden_are_painted_like_the_scatters() -> vo
 	assert_true(layer in surfaces.scatters(), "the field plants are a plant source")
 	var wanted := PainterTrees.wanted(surfaces.scatters(), _doc)
 	assert_gt(wanted.size(), 3, "orchard trees and bushes are rows of the painted trees")
-	var hidden := 0
+	var glb_mapped := 0
 	var stand_ins := 0
 	for child in layer.get_children():
 		if PainterTreeSpecies.species_for(str(child.name)) != "":
-			assert_false((child as Node3D).visible, "%s is drawn by the painted trees" % child.name)
-			hidden += 1
+			glb_mapped += 1
 	for asset: String in layer.resolved_species():
 		if PainterTreeSpecies.species_for(asset) != "":
 			continue
@@ -424,7 +423,7 @@ func test_the_orchard_trees_and_the_garden_are_painted_like_the_scatters() -> vo
 		for i in mesh.get_surface_count():
 			if mesh.surface_get_material(i).has_meta(PainterSurfaces.META):
 				stand_ins += 1
-	assert_gt(hidden, 0, "the oaks' GLB nodes are hidden")
+	assert_eq(glb_mapped, 0, "mapped orchard trees and bushes skip Classic GLB nodes")
 	assert_gt(stand_ins, 0, "the garden's flowers wear the plants' stand-ins")
 	surfaces.release()
 	for child in layer.get_children():

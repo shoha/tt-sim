@@ -100,10 +100,11 @@ func test_scatter_always_skips_mapped_trees_while_keeping_rows_and_bush_aabb() -
 	assert_null(scatter.get_cell_node(cell, bush), "no Classic MultiMesh for bush")
 	assert_not_null(scatter.get_cell_node(cell, grass), "grass still gets its MultiMesh")
 
-	# Grown tree GLB was never resolved, while bush mesh stayed resolved for AABB.
+	# Neither grown tree nor bush GLB is resolved; bush AABB comes from species.json metadata.
 	var resolved := scatter.resolved_species()
 	assert_false(resolved.has(oak), "grown tree GLB skipped")
-	assert_true(resolved.has(bush), "bush species mesh resolved for PainterTreeBush AABB")
+	assert_false(resolved.has(bush), "bush GLB skipped (uses species.json bush_aabbs)")
+	assert_gt(PainterTreeSpecies.bush_aabb(bush).size.y, 0.5, "bush AABB available from metadata")
 	assert_true(resolved.has(grass), "grass species resolved")
 
 
@@ -129,62 +130,19 @@ func test_warm_species_skips_mapped_trees_under_brush_stroke() -> void:
 	scatter.warm_pipelines = false
 	add_child_autofree(scatter)
 
-	# SPECIES_PER_FRAME resolves one species per call; three calls drain bush + grass while oak
-	# stays skipped and never wastes a frame budget slot or loads its GLB.
+	# SPECIES_PER_FRAME resolves one species per call; oak and bush stay skipped while grass resolves.
 	scatter._finished.append({"needs": [oak, bush, grass]})
 	for _i in 3:
 		scatter._warm_species()
 	var resolved := scatter.resolved_species()
 	assert_false(resolved.has(oak), "_warm_species skips grown tree GLB load")
-	assert_true(resolved.has(bush), "_warm_species keeps bush mesh resolved for AABB")
+	assert_false(resolved.has(bush), "_warm_species skips bush GLB load")
 	assert_true(resolved.has(grass), "_warm_species resolves unmapped grass")
 	assert_true(
 		scatter.species_ready([oak, bush, grass]),
-		"species_ready passes without resolving skipped grown tree"
+		"species_ready passes without resolving skipped mapped trees or bushes"
 	)
 	assert_eq(scatter._mapped_tree_kind(oak), 1, "grown tree gated out of _warm_resolved")
 	assert_eq(scatter._mapped_tree_kind(bush), 2, "bush gated out of _warm_resolved")
 	assert_eq(scatter._mapped_tree_kind(grass), 0, "grass remains eligible for _warm_resolved")
 	scatter._warm_resolved()
-
-
-func _wait_prebake_lane() -> void:
-	var frames := 0
-	while SurfaceStore.is_prebaking() and frames < 1200:
-		await wait_process_frames(1)
-		frames += 1
-
-
-func test_dialog_and_structure_tool_never_call_surface_store_prebake() -> void:
-	var scratch_cache := "user://test_painted_classic_gate_cache"
-	var saved_cache := SurfaceCache.root
-	await _wait_prebake_lane()
-	SurfaceCache.root = scratch_cache
-	SurfaceStore.clear_memory()
-	SurfaceStore.reset_stats()
-
-	# 1. StructureTool.warm_ahead() warms thumbnails only, never Classic surface prebakes.
-	StructureTool.warm_ahead()
-	assert_false(SurfaceStore.is_prebaking(), "StructureTool.warm_ahead never prebakes surfaces")
-
-	# 2. NewMapDialog never prebakes Classic ground maps on open or biome selection.
-	var dialog_scene: PackedScene = load("res://scenes/states/authoring/new_map_dialog.tscn")
-	var dialog: NewMapDialog = dialog_scene.instantiate()
-	add_child_autofree(dialog)
-	await wait_process_frames(3)
-	assert_false(SurfaceStore.is_prebaking(), "NewMapDialog never prebakes ground on open")
-	var enclosed := NewMapDialog.enclosed_biomes(PaletteLibrary.DEFAULT_ROOT)
-	if not enclosed.is_empty():
-		dialog._on_biome_selected(StringName(String(enclosed[0]["id"])))
-		await wait_process_frames(3)
-		assert_false(
-			SurfaceStore.is_prebaking(), "NewMapDialog never prebakes ground on biome select"
-		)
-
-	SurfaceStore.clear_memory()
-	await _wait_prebake_lane()
-	SurfaceCache.remove_library(LibraryContracts.CORE_ID)
-	DirAccess.remove_absolute(scratch_cache)
-	SurfaceCache.root = saved_cache
-	SurfaceStore.clear_memory()
-	SurfaceStore.reset_stats()

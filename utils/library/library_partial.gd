@@ -558,7 +558,6 @@ static func sources_of(files: Dictionary) -> Dictionary:
 	names.sort()
 	var biomes := {}
 	var surfaces := {}
-	var png := {}
 	var structure_index := ""
 	var structure_recipes := {}
 	for relative: String in names:
@@ -583,10 +582,6 @@ static func sources_of(files: Dictionary) -> Dictionary:
 		if parts.size() == 3 and parts[0] == "surfaces":
 			if parts[2] == SurfaceReader.INFO_FILE:
 				surfaces[parts[1]] = data.get_string_from_utf8()
-			elif SurfaceBake.is_map_file(relative):
-				png[relative] = SurfaceBake.map_header(
-					data.slice(0, SurfaceBake.HEADER_BYTES), relative.get_extension(), data.size()
-				)
 	var library: PackedByteArray = files.get(LIBRARY_FILE, PackedByteArray())
 	var catalog: PackedByteArray = files.get(CATALOG_FILE, PackedByteArray())
 	return {
@@ -594,7 +589,6 @@ static func sources_of(files: Dictionary) -> Dictionary:
 		"catalog": catalog.get_string_from_utf8(),
 		"biomes": biomes,
 		"surfaces": surfaces,
-		"png": png,
 		"structures": {"index": structure_index, "recipes": structure_recipes},
 		"files": names,
 	}
@@ -731,10 +725,12 @@ static func _check_extra(files: Dictionary, read: Dictionary, errors: Array) -> 
 	for item: Dictionary in read.get("biomes", []):
 		allowed["biomes/" + String(item["file"])] = true
 	for id: String in read.get("catalog", {}):
-		allowed[String((read["catalog"][id] as Dictionary).get("file", ""))] = true
+		var rel := String((read["catalog"][id] as Dictionary).get("file", ""))
+		if rel != "":
+			allowed[rel] = true
 	for name: String in read.get("surfaces", {}):
 		allowed["surfaces/%s/%s" % [name, SurfaceReader.INFO_FILE]] = true
-		for kind: String in (read["surfaces"][name] as Dictionary).get("maps", []):
+		for kind: String in SurfaceBake.KINDS:
 			for extension in SurfaceBake.MAP_EXTENSIONS:
 				allowed["surfaces/%s/%s.%s" % [name, kind, extension]] = true
 	var structures: Array = read.get("structures", [])
@@ -749,7 +745,8 @@ static func _check_extra(files: Dictionary, read: Dictionary, errors: Array) -> 
 		if not allowed.has(path):
 			errors.append({"code": E_EXTRA, "text": "unexpected file %s" % _short(path)})
 	for id: String in read.get("catalog", {}):
-		if not files.has(String((read["catalog"][id] as Dictionary).get("file", ""))):
+		var rel := String((read["catalog"][id] as Dictionary).get("file", ""))
+		if rel != "" and not files.has(rel):
 			errors.append({"code": E_TRUNCATED, "text": "catalog %s: its file is missing" % id})
 
 

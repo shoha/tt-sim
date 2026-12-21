@@ -321,14 +321,13 @@ func test_structure_nodes_share_one_roof_and_one_wall_look() -> void:
 	var first := structures.get_structure_node(1).get_node("roof_wood") as MeshInstance3D
 	var second := structures.get_structure_node(2).get_node("roof_wood") as MeshInstance3D
 	var material := first.mesh.surface_get_material(0)
-	assert_true(material is ShaderMaterial, "a roof is a shader")
-	assert_eq((material as ShaderMaterial).shader, StructureMaterials.ROOF_SHADER)
+	assert_true(material is ORMMaterial3D, "painted base roof is an untextured ORM base")
 	assert_eq(
 		second.mesh.surface_get_material(0), material, "one roof material for every structure"
 	)
 	var wall := structures.get_structure_node(1).get_node("wall_wood") as MeshInstance3D
-	assert_eq(
-		(wall.mesh.surface_get_material(0) as ShaderMaterial).shader, StructureMaterials.WALL_SHADER
+	assert_true(
+		wall.mesh.surface_get_material(0) is ORMMaterial3D, "painted base wall is untextured ORM"
 	)
 
 
@@ -342,9 +341,7 @@ func test_a_street_lot_wears_the_structure_roof_material() -> void:
 	map.add_child(walls)
 	var roof := walls.get_wall_node(1).get_node_or_null("Roof") as MeshInstance3D
 	assert_not_null(roof, "a street has roofs of its own")
-	assert_eq(
-		(roof.mesh.surface_get_material(0) as ShaderMaterial).shader, StructureMaterials.ROOF_SHADER
-	)
+	assert_true(roof.mesh.surface_get_material(0) is ORMMaterial3D)
 
 
 func test_a_fence_and_a_wall_keep_their_old_materials() -> void:
@@ -373,25 +370,15 @@ func test_a_roofing_kind_is_a_roof_and_a_gable_end_in_plaster_is_a_wall() -> voi
 	assert_eq(StructureLook.material_role("plaster", StructureLook.TRIM), StructureLook.TRIM)
 
 
-func test_every_style_kind_has_its_own_material_and_pattern() -> void:
+func test_every_style_kind_has_an_untextured_base_material() -> void:
 	for kind in StructureLook.STYLE_WALL_KINDS:
-		var material := StructureMaterials.make(kind, StructureLook.WALL, "", "") as ShaderMaterial
-		assert_eq(material.shader, StructureMaterials.STYLE_WALL_SHADER, kind)
-		assert_eq(
-			material.get_shader_parameter("pattern"),
-			StructureLook.STYLE_WALL_KINDS.find(kind),
-			kind
-		)
-	for kind in StructureLook.STYLE_ROOF_KINDS:
-		var material := StructureMaterials.make(kind, StructureLook.ROOF, "", "") as ShaderMaterial
-		assert_eq(material.shader, StructureMaterials.STYLE_ROOF_SHADER, kind)
-		assert_eq(
-			material.get_shader_parameter("pattern"),
-			StructureLook.STYLE_ROOF_KINDS.find(kind),
-			kind
-		)
-	var tile := StructureMaterials.make("tile", StructureLook.ROOF, "", "") as ShaderMaterial
-	assert_eq(tile.shader, StructureMaterials.ROOF_SHADER, "tile is the tile shader")
+		var material := StructureMaterials.make(kind, StructureLook.WALL, "", "")
+		assert_true(material is ORMMaterial3D, kind)
+		assert_null((material as ORMMaterial3D).albedo_texture, "%s has no PBR texture" % kind)
+	for kind in StructureLook.STYLE_ROOF_KINDS + ["tile"]:
+		var material := StructureMaterials.make(kind, StructureLook.ROOF, "", "")
+		assert_true(material is ORMMaterial3D, kind)
+		assert_null((material as ORMMaterial3D).albedo_texture, "%s has no PBR texture" % kind)
 
 
 func test_a_recipe_without_hints_has_none_and_a_style_recipe_lists_its_tones() -> void:
@@ -405,7 +392,7 @@ func test_a_recipe_without_hints_has_none_and_a_style_recipe_lists_its_tones() -
 	assert_eq(tone.to_html(false).to_upper(), "B65A40")
 
 
-func test_a_castle_style_carries_its_gray_stone_tone_to_the_masonry_material() -> void:
+func test_a_castle_style_carries_its_gray_stone_tone_hint() -> void:
 	assert_false(
 		StructureLook.palette_hints(StructureRecipes.document("core:brick_terrace")).has("stone_tone")
 	)
@@ -413,16 +400,9 @@ func test_a_castle_style_carries_its_gray_stone_tone_to_the_masonry_material() -
 		var hints := StructureLook.palette_hints(StructureRecipes.document(id))
 		assert_eq(hints.get("stone_tone", ""), "grey", id)
 	var root := PaletteLibrary.DEFAULT_ROOT
-	var warm := StructureMaterials.make("masonry", StructureLook.WALL, "", root) as ShaderMaterial
-	var gray := (
-		StructureMaterials.make(
-			"masonry", StructureLook.WALL, "", root, StructureMaterials.GRAY_TONE
-		)
-		as ShaderMaterial
-	)
-	assert_eq(warm.get_shader_parameter("cream_amount"), StructureMaterials.MASONRY_CREAM)
-	assert_eq(gray.get_shader_parameter("cream"), StructureMaterials.GRAY_STONE_CREAM)
-	assert_ne(gray.get_shader_parameter("cream_amount"), StructureMaterials.MASONRY_CREAM)
+	var masonry := StructureMaterials.make("masonry", StructureLook.WALL, "", root)
+	assert_true(masonry is ORMMaterial3D, "masonry uses untextured painted base")
+	assert_null((masonry as ORMMaterial3D).albedo_texture, "no Classic masonry texture")
 
 
 func test_hints_replace_the_roof_draw_and_add_a_wall_tone_without_moving_the_unhinted() -> void:

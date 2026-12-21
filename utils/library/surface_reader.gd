@@ -20,7 +20,7 @@ const INFO_FILE := "surface.json"
 static func read(
 	files: Array,
 	texts: Dictionary,
-	headers: Dictionary,
+	_headers: Dictionary,
 	errors: Array[String],
 	warnings: Array[String]
 ) -> Dictionary:
@@ -46,7 +46,7 @@ static func read(
 		)
 		return out
 	for name in names:
-		_read_one(name, present, texts, headers, errors, warnings, out)
+		_read_one(name, present, texts, errors, warnings, out)
 	return out
 
 
@@ -54,7 +54,6 @@ static func _read_one(
 	name: String,
 	present: Dictionary,
 	texts: Dictionary,
-	headers: Dictionary,
 	errors: Array[String],
 	warnings: Array[String],
 	out: Dictionary
@@ -69,19 +68,6 @@ static func _read_one(
 	(warnings).append_array(checked["warnings"])
 	var maps: Array[String] = []
 	var files := {}
-	for kind in SurfaceBake.KINDS:
-		for extension in SurfaceBake.MAP_EXTENSIONS:
-			var path := "%s%s.%s" % [folder, kind, extension]
-			if not present.has(path):
-				continue
-			if files.has(kind):
-				warnings.append(
-					"%s: %s is ignored (%s is used)" % [label, path.get_file(), files[kind]]
-				)
-				continue
-			maps.append(kind)
-			files[kind] = path.get_file()
-			SurfaceBake.check_png(headers.get(path, {}), kind, label, errors, warnings)
 	for path: String in present:
 		if path.begins_with(folder):
 			var file := path.get_file()
@@ -89,13 +75,6 @@ static func _read_one(
 				warnings.append("%s: unexpected file '%s' (ignored)" % [label, file])
 			elif file != INFO_FILE and not SurfaceBake.is_map_file(file):
 				warnings.append("%s: map '%s' must be a .webp or .png (ignored)" % [label, file])
-	if not "albedo" in maps:
-		errors.append("%s: albedo.webp or albedo.png is missing" % label)
-	for kind in ["normal", "orm", "height"]:
-		if not kind in maps:
-			warnings.append(
-				"%s: %s.webp or %s.png is missing (drawn as a flat stand-in)" % [label, kind, kind]
-			)
 	if errors.size() == before and checked["ok"]:
 		out["surfaces"][name] = {"info": checked["info"], "maps": maps, "files": files}
 		(out["order"] as Array[String]).append(name)

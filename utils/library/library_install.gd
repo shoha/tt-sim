@@ -441,8 +441,6 @@ static func remove(library_id: String) -> Dictionary:
 				"'%s' was not put there by the game; delete its folder by hand." % library_id
 			}
 		return {"ok": false, "error": "Some files of '%s' could not be deleted." % library_id}
-	# Its baked surface maps (SurfaceCache) go with it; nothing else prunes that cache.
-	SurfaceCache.remove_library(library_id)
 	return {"ok": true, "error": ""}
 
 

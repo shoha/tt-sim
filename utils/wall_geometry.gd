@@ -110,7 +110,7 @@ static func inputs_for(doc: MapDocument, wall: Wall) -> ProcgenStructureInputs:
 			"preset": float(wall.preset),
 			"glazing": 1.0,
 		}
-	if textured and wall.kind != Wall.Kind.FENCE and MasonryTextures.available():
+	if textured and wall.kind != Wall.Kind.FENCE:
 		inputs.params["textured"] = 1.0
 	var ground := Ground.new()
 	ground.doc = doc

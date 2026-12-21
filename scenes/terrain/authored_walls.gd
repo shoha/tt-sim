@@ -140,9 +140,7 @@ func apply(built: Dictionary) -> void:
 
 
 ## The materials a stone wall or a fence of each style in `styles` (biome ids; "" the default)
-## wears, made now through this node's cache, so the walls built later take these objects
-## (WallWarmup asks each for its RID ahead of the first wall). The masonry only once its textures
-## are made (MasonryTextures.made: making it would decode them here).
+## wears, made now through this node's cache, so the walls built later take these objects.
 func warm_list(styles: PackedStringArray) -> Array[Material]:
 	var out: Array[Material] = []
 	for style in styles:
@@ -150,7 +148,7 @@ func warm_list(styles: PackedStringArray) -> Array[Material]:
 		var moss := AuthoredCrossings.moss_amount(style, _palette_root) > 0.0
 		if moss and not out.has(_moss_material()):
 			out.append(_moss_material())
-		if WallGeometry.textured and MasonryTextures.made():
+		if WallGeometry.textured:
 			out.append(_masonry_material(style))
 		out.append(_wood_material(style))
 	return out
@@ -356,30 +354,16 @@ func _stone_material(style: String) -> Material:
 	return material
 
 
-## The baked masonry set (MasonryTextures) tinted by the style's rock color: UVs are meters, the
-## tile 3 by 1.2 m, the normal map and the joints' occlusion from the bake.
+## Untextured masonry base material tinted by the style's rock color; PainterBuildings overrides
+## wall meshes with the Painted structure shader.
 func _masonry_material(style: String) -> Material:
 	var key := "masonry:" + style
 	if _materials.has(key):
 		return _materials[key]
-	var textures := MasonryTextures.textures()
-	var material := ORMMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
 	var surface_name := AuthoredCrossings.stone_surface(style, _palette_root)
-	var surface: Dictionary = PaletteLibrary.surfaces(_palette_root).get(surface_name, {})
-	var mean: Array = surface.get("albedo_mean_linear", [0.3, 0.3, 0.3])
-	material.albedo_color = MasonryTextures.tint_of(
-		mean, WALL_MASONRY_LIFTS.get(surface_name, WALL_MASONRY_LIFT)
-	)
-	if not textures.is_empty():
-		material.albedo_texture = textures.albedo
-		material.normal_enabled = true
-		material.normal_texture = textures.normal
-		material.normal_scale = 1.0
-		material.orm_texture = textures.orm
-	material.uv1_scale = (
-		Vector3(1.0 / MasonryTextures.TILE_M, 1.0 / MasonryTextures.TILE_H_M, 1.0)
-		/ MASONRY_SCALE_UP
+	var lift: Color = WALL_MASONRY_LIFTS.get(surface_name, WALL_MASONRY_LIFT)
+	var material := AuthoredCrossings.surface_material(
+		_palette_root, surface_name, lift, STONE_NORMAL_SCALE
 	)
 	_materials[key] = material
 	return material
@@ -414,31 +398,3 @@ func _wood_material(style: String) -> Material:
 	)
 	_materials[key] = material
 	return material
-
-
-## Resource paths of every palette texture the walls of `doc` bind (the loader requests them on
-## background threads with the ground's).
-static func texture_paths(
-	doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
-) -> PackedStringArray:
-	var surfaces := PaletteLibrary.surfaces(root)
-	var names := {}
-	for wall in doc.walls:
-		if wall.is_fence():
-			names[LibraryBindings.crossing_planks()] = true
-			continue
-		names[AuthoredCrossings.stone_surface(wall.style, root)] = true
-		if AuthoredCrossings.moss_amount(wall.style, root) > 0.0:
-			names[LibraryBindings.crossing_moss()] = true
-	var paths := PackedStringArray()
-	for surface_name in names:
-		var surface: Dictionary = surfaces.get(surface_name, {})
-		for key in ["albedo", "normal", "orm"]:
-			var relative: Variant = surface.get(key, "")
-			if (
-				relative is String
-				and relative != ""
-				and not SurfaceStore.is_library_path(root, relative)
-			):
-				paths.append(root.path_join(relative))
-	return paths

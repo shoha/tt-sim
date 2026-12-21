@@ -73,24 +73,20 @@ func refresh(controller: AuthoringController) -> void:
 		warm(controller)
 
 
-## Once per map: the first wall's masonry (on a worker) and materials (one a frame) warm up now
-## (WallWarmup), not in the frame it lands: 32 of a 45-50 ms place frame on the 320 ft bench was
-## the materials' shaders, which every map builds again, and the procgen
-## doors a stopped precompile left (BootPrecompile.resume). Returns the warm-up started, or null
-## (no map, or this map's already ran).
-static func warm(controller: AuthoringController) -> WallWarmup:
+## Once per map: resume the procgen doors a stopped precompile left (BootPrecompile.resume) on a
+## worker behind the open map so the first wall's place frame does not compile them.
+static func warm(controller: AuthoringController) -> void:
 	if controller.editor == null or not is_instance_valid(controller.map_root):
-		return null
+		return
 	var walls := AuthoredWalls.of_map(controller.map_root)
 	if walls.has_meta(WARM_META):
-		return null
+		return
 	walls.set_meta(WARM_META, true)
 	# The procgen structure doors a precompile stopped at this map's door left, on a worker behind
 	# the open map, not in the first wall's place frame (about 1.2 s). Not
 	# headless (tests, tools): no frame to spare there, and no compile left running at their quit.
 	if DisplayServer.get_name() != "headless":
 		BootPrecompile.resume(controller.get_tree().root)
-	return WallWarmup.start(walls, controller.document.biome_ids)
 
 
 ## Only where the ground is the document's (a wall follows the document's heights).

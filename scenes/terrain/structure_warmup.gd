@@ -32,17 +32,12 @@ extends Node
 enum Phase { MAKE, DRAW }
 
 const NODE_NAME := "StructureWarmup"
-## One (kind, role) per structure shader and per distinct texture set (StructureMaterials.make),
-## the surfaces of a common first building (walls, roof, trim, panes, ivy) first.
+## One (kind, role) per kept structure shader and distinct base material (StructureMaterials.make),
+## the surfaces of a common first building first.
 const COMBOS: Array[Array] = [
 	["masonry", StructureLook.WALL],
-	["tile", StructureLook.ROOF],
-	["stone", StructureLook.TRIM],
 	["glass", StructureLook.OPENING],
 	["leaf", StructureLook.ORNAMENT],
-	["boards", StructureLook.WALL],
-	["plaster", StructureLook.WALL],
-	["thatch", StructureLook.ROOF],
 	["glass", StructureLook.PROP],
 	["wood", StructureLook.PROP],
 	[StructureGlow.KIND, StructureLook.PROP],
@@ -57,15 +52,10 @@ const IDLE_FRAME_MS := 20.0
 const MAX_WAIT_FRAMES := 4
 ## Units per combo, one per Phase.
 const UNITS_PER_COMBO := 2
-## The structure shaders the first-launch graphics warm-up draws (warmup_samples), by sample name:
-## one bare ShaderMaterial each, since a pipeline is keyed by the shader and the vertex layout and
-## not by uniform values. The wall shader serves masonry and boards, the ornament shader leaves,
-## cloth, metal and wood, and so on; a style or a kind adds no pipeline.
+## The kept structure shaders the first-launch graphics warm-up draws (warmup_samples), by sample
+## name: one bare ShaderMaterial each, since a pipeline is keyed by the shader and the vertex
+## layout and not by uniform values.
 const SAMPLE_SHADERS := {
-	"structure_wall": StructureMaterials.WALL_SHADER,
-	"structure_roof": StructureMaterials.ROOF_SHADER,
-	"structure_style_wall": StructureMaterials.STYLE_WALL_SHADER,
-	"structure_style_roof": StructureMaterials.STYLE_ROOF_SHADER,
 	"structure_pane": StructureMaterials.PANE_SHADER,
 	"structure_ornament": StructureMaterials.ORNAMENT_SHADER,
 	"structure_lantern": StructureMaterials.LANTERN_SHADER,
@@ -94,7 +84,6 @@ var _structures: AuthoredStructures = null
 var _styles: PackedStringArray = PackedStringArray()
 var _root: String = PaletteLibrary.DEFAULT_ROOT
 var _task: int = -1
-var _images: Dictionary = {}
 var _warmer: PipelineWarmer = null
 var _quad_arrays: Array = []
 var _made: Array[Material] = []
@@ -212,20 +201,13 @@ static func _sample(sample_name: String, arrays: Array, material: Material) -> D
 	}
 
 
-## The modeled stone of a trim (StructureMaterials._stone, AuthoredCrossings.surface_material):
-## a vertex-color ORM material with albedo, normal and ORM textures, triplanar. The textures are
-## placeholders; a pipeline does not depend on what a sampler holds.
+## The untextured base ORM material (StructureMaterials._painted_base /
+## AuthoredCrossings.surface_material).
 static func _stone_material() -> ORMMaterial3D:
-	var image := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
-	var texture := ImageTexture.create_from_image(image)
 	var material := ORMMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.albedo_texture = texture
-	material.normal_enabled = true
-	material.normal_texture = texture
-	material.orm_texture = texture
-	material.uv1_triplanar = true
-	material.uv1_triplanar_sharpness = 4.0
+	material.roughness = 0.9
+	material.metallic_specular = 0.0
 	return material
 
 
@@ -238,11 +220,10 @@ func _ready() -> void:
 	add_child(_warmer)
 
 
-## The worker's part: pure reads (the decor GLBs under AssetStore's lock, the masonry images).
+## The worker's part: pure reads (the decor GLBs under AssetStore's lock).
 func _work() -> void:
 	if StructureDecor.available(_root):
 		StructureLoadInfo.info_of(_root)
-	_images = MasonryTextures.decode()
 
 
 func _process(delta: float) -> void:
@@ -251,9 +232,7 @@ func _process(delta: float) -> void:
 			return
 		if _task >= 0:
 			WorkerThreadPool.wait_for_task_completion(_task)
-			MasonryTextures.adopt(_images)
 		_task = -1
-		_images = {}
 		worker_taken = true
 		return
 	if units_done >= unit_count():

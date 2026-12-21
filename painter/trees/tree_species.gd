@@ -70,6 +70,27 @@ static func is_bush(species: String) -> bool:
 	return species in BUSHES
 
 
+## The bounding box PainterTreeBush lays pads inside for bush `asset_id`: the recorded AABB in
+## species.json's `bush_aabbs` (keyed by local catalog id), else synthesized from the palette
+## asset's `dimensions_m`, else an empty AABB. Pure once species.json is loaded.
+static func bush_aabb(asset_id: String, root: String = PaletteLibrary.DEFAULT_ROOT) -> AABB:
+	var clean := asset_id.trim_prefix("hedge:")
+	var local := clean.get_slice("/", 1) if "/" in clean else clean
+	var aabbs: Dictionary = data().get("bush_aabbs", {})
+	var raw: Variant = aabbs.get(local)
+	if raw is Array and (raw as Array).size() == 6:
+		var a: Array = raw
+		return AABB(
+			Vector3(float(a[0]), float(a[1]), float(a[2])),
+			Vector3(float(a[3]), float(a[4]), float(a[5]))
+		)
+	var dims: Variant = PaletteLibrary.asset(clean, root).get("dimensions_m")
+	if dims is Vector3 and (dims as Vector3).length_squared() > 0.0:
+		var d: Vector3 = dims
+		return AABB(Vector3(-d.x * 0.5, 0.0, -d.z * 0.5), d)
+	return AABB()
+
+
 ## Every grown species name in the data (BUSH is not one).
 static func names() -> Array[String]:
 	var out: Array[String] = []

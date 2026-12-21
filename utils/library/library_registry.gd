@@ -901,15 +901,12 @@ static func read_sources(folder: String) -> Dictionary:
 				folder.path_join(relative), LibraryContracts.CAPS["biome_bytes"]
 			)
 	var surfaces := {}
-	var png := {}
 	for relative in files:
 		var parts := relative.split("/")
 		if parts.size() != 3 or parts[0] != SURFACE_DIR:
 			continue
 		if parts[2] == SurfaceReader.INFO_FILE:
 			surfaces[parts[1]] = _text(folder.path_join(relative), SurfaceBake.MAX_INFO_BYTES)
-		elif SurfaceBake.is_map_file(relative):
-			png[relative] = SurfaceStore.map_header_of(folder.path_join(relative))
 	return {
 		"library":
 		_text(folder.path_join(LIBRARY_FILE), LibraryContracts.CAPS["library_json_bytes"]),
@@ -917,7 +914,6 @@ static func read_sources(folder: String) -> Dictionary:
 		"biomes": biomes,
 		"locks": locks,
 		"surfaces": surfaces,
-		"png": png,
 		"structures": LibraryStructureStore.sources_of(folder, files, _text),
 		"files": files,
 	}

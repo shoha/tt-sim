@@ -158,8 +158,7 @@ static func paving_color(kit: String, root: String) -> Color:
 
 static func _plaza_image(kit: String, root: String, size: int) -> Image:
 	var surface := str(VillagePlazas.ground_of(kit).get("plaza", ""))
-	var albedo := str(PaletteLibrary.surfaces(root).get(surface, {}).get("albedo", ""))
-	var image := SwatchTextures.palette_thumbnail(albedo, size, root).get_image()
+	var image := SwatchTextures.surface_swatch(surface, size, root).get_image()
 	image = image.duplicate() as Image
 	if image.get_format() != Image.FORMAT_RGBA8:
 		image.convert(Image.FORMAT_RGBA8)

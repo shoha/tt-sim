@@ -222,27 +222,7 @@ static func _mesh(vertices: PackedVector3Array, faces: PackedVector3Array, rows:
 ## AuthoredCrossings builds its stone (a missing texture leaves a gravel-colored albedo).
 static func _gravel_material() -> ORMMaterial3D:
 	var root := PaletteLibrary.DEFAULT_ROOT
-	var surface: Dictionary = PaletteLibrary.surfaces(root).get(GRAVEL_SURFACE, {})
-	var material := ORMMaterial3D.new()
-	material.albedo_color = Color(0.55, 0.5, 0.42)
-	var albedo := SurfaceStore.texture(root, surface.get("albedo", ""))
-	if albedo != null:
-		material.albedo_texture = albedo
-		material.albedo_color = Color.WHITE
-	var normal := SurfaceStore.texture(root, surface.get("normal", ""))
-	if normal != null:
-		material.normal_enabled = true
-		material.normal_texture = normal
-		material.normal_scale = 1.0
-	var orm := SurfaceStore.texture(root, surface.get("orm", ""))
-	if orm != null:
-		material.orm_texture = orm
-	else:
-		material.roughness = 0.95
-	material.uv1_triplanar = true
-	material.uv1_triplanar_sharpness = 4.0
-	material.uv1_scale = Vector3.ONE / maxf(float(surface.get("tile_m", 2.0)), 0.1)
-	return material
+	return AuthoredCrossings.surface_material(root, GRAVEL_SURFACE, Color(0.9, 0.88, 0.84), 1.0)
 
 
 static func _remove(base: Node, label: String) -> String:

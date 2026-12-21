@@ -158,13 +158,14 @@ static func _compile_biome(
 		if String(entry.get("category", "")) == "flower":
 			assets[asset_id]["flower"] = true
 		var folder := String(found["folder"])
+		var rel_file := String(entry["file"])
 		(surface_context["origins"] as Dictionary)[asset_id] = {
 			"library": found["library"],
-			"file": entry["file"],
+			"file": rel_file,
 			"node": entry["node"],
 			"sha256": String(entry.get("sha256", "")),
 			"bytes": int(entry.get("bytes", 0)),
-			"path": folder.path_join(String(entry["file"])) if folder != "" else "",
+			"path": folder.path_join(rel_file) if folder != "" and rel_file != "" else "",
 		}
 	return _biome_fields(def, season, runtime, surface_context, rules, warnings)
 

@@ -230,6 +230,11 @@ static func mesh_for(asset_id: String, root: String = PaletteLibrary.DEFAULT_ROO
 	if cached:
 		stats["cache_hits"] += 1
 		return held
+	if String(entry.get("path", "")) == "":
+		_lock.lock()
+		_meshes[key] = null
+		_lock.unlock()
+		return null
 	var loaded := _load(entry)
 	_lock.lock()
 	if loaded["mesh"] == null:
@@ -265,6 +270,8 @@ static func verify(asset_id: String, root: String = PaletteLibrary.DEFAULT_ROOT)
 	var entry := _entry(root, asset_id)
 	if entry.is_empty():
 		return {"ok": false, "error": "not served", "library": ""}
+	if String(entry.get("path", "")) == "":
+		return {"ok": true, "error": "", "library": entry["library"]}
 	var read := _read_checked(entry, true)
 	return {"ok": read["error"] == "", "error": read["error"], "library": entry["library"]}
 

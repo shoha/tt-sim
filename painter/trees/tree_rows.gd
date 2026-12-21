@@ -49,9 +49,18 @@ static func want_rows(
 			if resolved.is_empty():
 				resolved = scatter.resolved_species()
 			var mesh: Mesh = (resolved.get(asset_id, {}) as Dictionary).get("mesh")
-			if mesh == null:
+			if mesh != null:
+				aabb = mesh.get_aabb()
+			else:
+				var root_val: Variant = scatter.get(&"palette_root")
+				var root := (
+					str(root_val)
+					if root_val is String and not str(root_val).is_empty()
+					else PaletteLibrary.DEFAULT_ROOT
+				)
+				aabb = PainterTreeSpecies.bush_aabb(asset_id, root)
+			if aabb.size == Vector3.ZERO:
 				continue
-			aabb = mesh.get_aabb()
 		var rows: PackedFloat32Array = by_asset[asset_id]
 		for i in rows.size() / stride:
 			var p := Vector3(rows[i * stride], rows[i * stride + 1], rows[i * stride + 2])

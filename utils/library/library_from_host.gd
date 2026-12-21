@@ -379,7 +379,6 @@ static func commit(plans: Array, ctx: Dictionary) -> Dictionary:
 		swapped.append(plan)
 	for plan: Dictionary in swapped:
 		_delete(root.path_join(OLD_PREFIX + String(plan["id"])), root)
-		SurfaceCache.remove_library(String(plan["id"]))
 		(out["written"] as Array[String]).append(String(plan["id"]))
 	out["bytes"] = total
 	out["ok"] = true

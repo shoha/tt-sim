@@ -358,24 +358,29 @@ static func _read_catalog(
 			errors.append("%s: id repeats (case-insensitively)" % label)
 		folded_ids[id.to_lower()] = true
 		_check_entry_fields(entry, label, errors)
-		var file := String(entry.get("file", "")) if entry.get("file") is String else ""
-		for problem in LibraryIds.path_problems(file):
-			errors.append("%s: file %s" % [label, problem])
-		if file.get_extension().to_lower() != "glb":
-			errors.append("%s: file '%s' is not a .glb" % [label, file])
-		if folded_files.has(file.to_lower()):
-			errors.append("%s: file '%s' is used by another entry" % [label, file])
-		folded_files[file.to_lower()] = true
-		if have_files and not known_files.has(file):
-			var near := files.filter(
-				func(f: Variant) -> bool: return String(f).to_lower() == file.to_lower()
-			)
-			var hint := (
-				" (the file list has '%s': names are case-sensitive in a shipped game)" % near[0]
-				if not near.is_empty()
-				else ""
-			)
-			errors.append("%s: file '%s' does not exist%s" % [label, file, hint])
+		var raw_file: Variant = entry.get("file")
+		var file := String(raw_file) if raw_file is String else ""
+		if not raw_file is String:
+			errors.append("%s: file must be a string" % label)
+		elif file != "":
+			for problem in LibraryIds.path_problems(file):
+				errors.append("%s: file %s" % [label, problem])
+			if file.get_extension().to_lower() != "glb":
+				errors.append("%s: file '%s' is not a .glb" % [label, file])
+			if folded_files.has(file.to_lower()):
+				errors.append("%s: file '%s' is used by another entry" % [label, file])
+			folded_files[file.to_lower()] = true
+			if have_files and not known_files.has(file):
+				var near := files.filter(
+					func(f: Variant) -> bool: return String(f).to_lower() == file.to_lower()
+				)
+				var hint := (
+					" (the file list has '%s': names are case-sensitive in a shipped game)"
+					% near[0]
+					if not near.is_empty()
+					else ""
+				)
+				errors.append("%s: file '%s' does not exist%s" % [label, file, hint])
 		if errors.size() == before:
 			by_id[id] = entry
 			order.append(id)
