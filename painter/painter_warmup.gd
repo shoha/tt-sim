@@ -90,6 +90,10 @@ const TREE_BLOCKIN_BARE_BURN := "res://painter/shaders/painter_tree_blockin_bare
 ## The brush window ghost's glass passes (PainterTreeSettle.glass).
 const TREE_STROKE_GLASS := "res://painter/shaders/painter_tree_stroke_glass.gdshader"
 const TREE_BLOCKIN_GLASS := "res://painter/shaders/painter_tree_blockin_glass.gdshader"
+## Zoom-keyed octahedral G-buffer tree impostor and its bake variants (PainterTreeImpostor).
+const TREE_IMPOSTOR := "res://painter/shaders/painter_tree_impostor.gdshader"
+const TREE_BAKE_BLOCKIN := "res://painter/shaders/painter_tree_impostor_bake_blockin.gdshader"
+const TREE_BAKE_STROKE := "res://painter/shaders/painter_tree_impostor_bake_stroke.gdshader"
 ## The water's two shaders (PainterWater.SHADER, FALL_SHADER).
 const WATER := "res://painter/shaders/painter_water.gdshader"
 const WATERFALL := "res://painter/shaders/painter_waterfall.gdshader"
@@ -242,6 +246,9 @@ static func base_shaders() -> PackedStringArray:
 			TREE_BLOCKIN_FAST,
 			TREE_STROKE_BURN,
 			TREE_BLOCKIN_BURN,
+			TREE_IMPOSTOR,
+			TREE_BAKE_BLOCKIN,
+			TREE_BAKE_STROKE,
 			WATER,
 			WATERFALL
 		]
@@ -405,6 +412,9 @@ static func collect(bare: bool) -> Array[Dictionary]:
 	# PainterTreeSettle's preloads, so the first ghost of a session draws without a hitch.
 	_add(samples, "tree_stroke_glass", TREE_STROKE_GLASS, LAYOUT_TREE, 0)
 	_add(samples, "tree_blockin_glass", TREE_BLOCKIN_GLASS, LAYOUT_TREE, 0)
+	_add(samples, "tree_impostor", TREE_IMPOSTOR, LAYOUT_TREE, 0)
+	_add(samples, "tree_impostor_bake_blockin", TREE_BAKE_BLOCKIN, LAYOUT_TREE, 0)
+	_add(samples, "tree_impostor_bake_stroke", TREE_BAKE_STROKE, LAYOUT_TREE, 0)
 	# Every structure surface carries UV2 (StructureGeometry.with_ledges: the ledge widths, and a
 	# street row's house flags, WallGeometry.house_flags): the glow's layout.
 	_add(samples, "structure", STRUCTURE, LAYOUT_GLOW, 0)

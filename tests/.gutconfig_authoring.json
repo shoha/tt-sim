@@ -49,6 +49,7 @@
 		"res://tests/unit/test_plant_landing.gd",
 		"res://tests/unit/test_painter_conifer_variants.gd",
 		"res://tests/unit/test_painter_trees_cull.gd",
+		"res://tests/unit/test_painter_tree_impostor.gd",
 		"res://tests/unit/test_authoring_editor.gd",
 		"res://tests/unit/test_authoring_history_cap.gd",
 		"res://tests/unit/test_authoring_open.gd",
