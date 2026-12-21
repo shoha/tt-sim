@@ -910,6 +910,7 @@
     water-deep: oklch(0.22 0.065 270);  water-lit: oklch(0.38 0.060 262);
     water-shade: oklch(0.19 0.055 275);  water-foam: oklch(0.62 0.030 270);
     water-glint: oklch(0.80 0.060 75);  water-glints: 0.2;  water-strokes: 0.35;
+    fog-density: 0;  fog-sky: 0;
     mote-amount: 0;  mist-amount: 0;  valley-air-amount: 0;  far-air-amount: 0;
   }
   @key high 50 {

@@ -221,8 +221,7 @@ worker thread once their data is loaded.
 | File | Class | Role |
 |------|-------|------|
 | `scenes/states/playing/level_environment_manager.gd` | `LevelEnvironmentManager` | The driver: resolves the style on every environment apply, owns `PainterScene`, `PainterLife` and `PainterSurfaces` (all loaded by path), installs `PainterAir`, emits `painted_look_changed`, holds the draw for `PainterWarmup` |
-| `scenes/root.gd` | | Starts the title's warm-up (`RenderStyle.start_warmup`) unless the choice is Classic |
-| `scenes/ui/settings_gpu_options.gd` | | The Look row: `RenderStyle.stored`, `sanitize`, `choice`, and the warm-up on Apply |
+| `scenes/root.gd` | | Starts the title's warm-up (`RenderStyle.start_warmup`) |
 | `resources/level_data.gd` | `LevelData` | Carries the level's `look` field |
 | `scenes/states/playing/level_loader.gd` | | Keeps the loading overlay up while `painter_pending()` |
 | `scenes/states/playing/map_view_fit.gd`, `eye_sky.gd` | `MapViewFit`, `EyeSky` | The ground range for the valley air (`set_valley_ground`); the eye backdrop's switch |
@@ -232,15 +231,16 @@ worker thread once their data is loaded.
 | `utils/terraform/terra_bridge.gd` | `TerraBridge` | On a terraforming-core map, calls its water view's `follow` on every landing, held or settled |
 | `utils/terraform/terra_water_view.gd` | `TerraWaterView` | The seam base `PainterWaterField` implements: what the terrain model asks of its water view (`follow`, `waiting`, `updating`, `join`, `grid_material`) |
 | `tools/bake_painter.gd` | | Rebakes `painter/baked/*.res` |
-| `tests/unit/painter_state_reset.gd`, `tests/gut_pre_run.gd` | `PainterStateReset` | Puts painter process-wide state (the shared water materials, painted flags, most A/B switches) back before every test script |
+| `tests/unit/painter_state_reset.gd`, `tests/gut_pre_run.gd` | `PainterStateReset` | Puts painter process-wide state (the shared water materials, mirrors, sun/density statics, watched switches) back before every test script |
 
 ## Model
 
 - **The sheet.** A mood holds keyframes `night`, `low` and `high` (required) and `blue`, `dusk`
   (optional), each a complete set of color roles and numbers for one sun height. The resolver
   blends the two keyframes either side of the level's sun elevation; the sun's direction is never
-  in the sheet. `RenderStyle.MOOD_FOR_PRESET` maps each environment preset to a mood or to "",
-  which draws Classic; a look's own mood wins over the preset's. An enclosed or held mood
+  in the sheet. `RenderStyle.MOOD_FOR_PRESET` maps every environment preset to a sheet mood (with
+  the five indoor presets routed to `enclosed_provisional`); a look's own mood wins over the
+  preset's. An enclosed or held mood
   (`PainterSheet.is_still`) has one `high` keyframe, held at every hour with the key fixed at
   `key-el`/`key-az`. The held `editing` mood is the `bright_editor` preset's editing light: summer's
   midday roles under a key 60 degrees up, `cast-shadow: 0`, a shallow shade (`shade-depth` 0.88,
@@ -653,8 +653,8 @@ the contact field.
 Static flags (process-wide) and instance flags in `painter/` that render jobs, measurements and
 tests set; nothing in a shipped build sets them. The look's own switches, which stay, are in
 "Current path" at the top. A host reads these when it dresses or makes a material, so change one,
-then `release()` and `paint()` again. `PainterStateReset` restores the shared water materials, the
-fire and token flags, `RenderStyle.choice` and the other process-wide state before every test script.
+then `release()` and `paint()` again. `PainterStateReset` restores the shared water materials and
+the other process-wide painter state before every test script.
 
 | Switch | Default | When off (or the other value) |
 |--------|---------|-------------------------------|

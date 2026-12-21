@@ -71,3 +71,47 @@ func test_an_open_sky_mood_still_follows_the_clock() -> void:
 	var core := PainterSheet.load_sheet("core")
 	assert_eq(PainterSheet.clock_elevation(core, "summer", 12.5), 12.5)
 	assert_false(PainterSheet.is_enclosed(core, "summer"))
+
+
+## None of the five indoor presets leak Classic preset fog onto enclosed_provisional (which would
+## veil the room and overwrite the void sky), while outdoor fog presets keep their fog intact and
+## PainterScene.release() restores the saved fog properties cleanly.
+func test_indoor_presets_clear_classic_fog_and_outdoor_fog_stays_intact() -> void:
+	var root := Node3D.new()
+	add_child_autofree(root)
+	var manager := LevelEnvironmentManager.new()
+	for preset: String in INDOOR_PRESETS:
+		var level := LevelData.new()
+		level.environment_preset = preset
+		manager.apply_level_environment(level, root)
+		var env := manager.get_world_environment().environment
+		assert_false(env.fog_enabled, "%s disables fog" % preset)
+		assert_eq(env.fog_density, 0.0, "%s zeroes fog_density" % preset)
+		assert_eq(env.fog_height_density, 0.0, "%s zeroes fog_height_density" % preset)
+		assert_eq(env.fog_sky_affect, 0.0, "%s zeroes fog_sky_affect" % preset)
+		var sky_mat := env.sky.sky_material as ShaderMaterial
+		assert_eq(sky_mat.get_shader_parameter(&"void_on"), 1.0, "%s draws void sky" % preset)
+	# Switching from a foggy indoor preset (dungeon_crypt) to a foggy outdoor preset (swamp)
+	# restores outdoor fog behavior cleanly.
+	manager.apply_environment_settings("dungeon_crypt", {})
+	assert_false(manager.get_world_environment().environment.fog_enabled)
+	manager.apply_environment_settings("swamp", {})
+	var swamp_env := manager.get_world_environment().environment
+	assert_true(swamp_env.fog_enabled, "outdoor fog preset keeps fog_enabled")
+	assert_gt(swamp_env.fog_density, 0.0, "outdoor fog preset keeps fog_density")
+	manager.clear()
+
+	# PainterScene.release() restores fog_enabled and fog_height_density for reapply.
+	var crypt_env := EnvironmentPresets.create_environment("dungeon_crypt")
+	var had_fog := crypt_env.fog_enabled
+	var had_height := crypt_env.fog_height_density
+	assert_true(had_fog and had_height > 0.0, "dungeon_crypt preset carries height fog")
+	var scene := PainterScene.new()
+	assert_true(scene.take(crypt_env, null, RenderStyle.DEFAULT_SHEET, PROVISIONAL, 50.0))
+	assert_false(crypt_env.fog_enabled)
+	assert_eq(crypt_env.fog_height_density, 0.0)
+	scene.release()
+	assert_eq(crypt_env.fog_enabled, had_fog, "release restores fog_enabled")
+	assert_almost_eq(
+		crypt_env.fog_height_density, had_height, 1e-6, "release restores fog_height_density"
+	)

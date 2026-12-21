@@ -132,8 +132,10 @@ const ENV_PROPS: Array[StringName] = [
 	&"glow_enabled",
 	&"ssao_enabled",
 	&"adjustment_enabled",
+	&"fog_enabled",
 	&"fog_light_color",
 	&"fog_density",
+	&"fog_height_density",
 	&"fog_sky_affect",
 ]
 ## Sun properties Painted writes (and restores). The rotation only moves where the sheet's
@@ -293,6 +295,9 @@ func _apply_env(
 		env.fog_density = float(tones["fog-density"])
 	if float(tones["fog-sky"]) >= 0.0:
 		env.fog_sky_affect = clampf(float(tones["fog-sky"]), 0.0, 1.0)
+	if enclosed:
+		env.fog_enabled = false
+		env.fog_height_density = 0.0
 	_apply_valley(env, sheet, mood, elevation, tones["haze"])
 
 

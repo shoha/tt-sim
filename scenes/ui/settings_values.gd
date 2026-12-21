@@ -145,10 +145,10 @@ static func write(menu: SettingsMenu, config: ConfigFile) -> void:
 	config.set_value(
 		"graphics", "rendering_method", SettingsMenu._RENDERING_METHOD_VALUES[method_id]
 	)
-	# No setting holds a foliage triangle budget; a file written by an older build may still have its
-	# key, which is erased here.
-	if config.has_section_key("graphics", "foliage_budget"):
-		config.erase_section_key("graphics", "foliage_budget")
+	# Retired graphics keys written by older builds are erased on save.
+	for retired_key: String in ["foliage_budget", "look", "look_v"]:
+		if config.has_section_key("graphics", retired_key):
+			config.erase_section_key("graphics", retired_key)
 	config.set_value("network", "p2p_enabled", menu.p2p_enabled_check.button_pressed)
 	config.set_value("updates", "check_prereleases", menu.prereleases_check.button_pressed)
 	config.set_value(

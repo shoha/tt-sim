@@ -218,21 +218,31 @@ func test_legacy_classic_look_and_settings_config_upgrade_cleanly() -> void:
 	assert_eq(RenderStyle.sanitize_look({"style": "neon"}), {}, "unknown style stripped")
 	assert_eq(RenderStyle.sanitize_look("painted"), {}, "non-dict sanitized to {}")
 
-	# Legacy settings.cfg files with graphics/look and graphics/look_v load without error and the
-	# Settings menu no longer exposes a Look row.
-	var config := ConfigFile.new()
-	config.set_value("graphics", "look", 0)
-	config.set_value("graphics", "look_v", 2)
-	SettingsGpuOptions.apply_startup(config)
+	# Legacy settings.cfg files with graphics/look (int or string) and graphics/look_v load without
+	# error, Settings > Display > Look is removed, and saving erases the retired keys.
 	var menu: SettingsMenu = (
 		(load("res://scenes/ui/settings_menu.tscn") as PackedScene).instantiate()
 	)
 	add_child_autofree(menu)
 	assert_null(menu.get_node_or_null("%LookOption"), "Settings > Display > Look row is removed")
-	SettingsGpuOptions.show_saved(menu, config)
+	for legacy_value: Variant in [0, "classic", "map"]:
+		var config := ConfigFile.new()
+		config.set_value("graphics", "look", legacy_value)
+		config.set_value("graphics", "look_v", 2)
+		SettingsGpuOptions.apply_startup(config)
+		SettingsGpuOptions.show_saved(menu, config)
+		SettingsValues.write(menu, config)
+		assert_false(
+			config.has_section_key("graphics", "look"),
+			"saving erases legacy graphics/look (%s)" % str(legacy_value)
+		)
+		assert_false(
+			config.has_section_key("graphics", "look_v"),
+			"saving erases legacy graphics/look_v (%s)" % str(legacy_value)
+		)
 	SettingsGpuOptions.show_defaults(menu)
 	SettingsGpuOptions.apply(menu, null)
-	assert_engine_error(0, "legacy graphics/look keys ignored silently")
+	assert_engine_error(0, "legacy graphics/look keys ignored silently and erased on save")
 
 
 func test_a_new_map_uses_the_clean_painted_look() -> void:
