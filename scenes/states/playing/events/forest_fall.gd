@@ -136,7 +136,27 @@ static func _collect(
 	found: Array[Dictionary]
 ) -> void:
 	var node := scatter.get_cell_node(cell, asset_id)
-	if node == null or node.multimesh == null:
+	if node != null:
+		_collect_node(scatter, cell, asset_id, node, rows, measure, found)
+		return
+	if RenderStyle.tree_species_kind(asset_id) == 0:
+		return
+	var entry := PaletteLibrary.asset(asset_id, scatter.palette_root)
+	if String(entry.get("wind_category", "")) != TREE_CATEGORY:
+		return
+	_collect_procedural(scatter, cell, asset_id, rows, measure, found)
+
+
+static func _collect_node(
+	scatter: AuthoredScatter,
+	cell: Vector2i,
+	asset_id: String,
+	node: MultiMeshInstance3D,
+	rows: PackedFloat32Array,
+	measure: Callable,
+	found: Array[Dictionary]
+) -> void:
+	if node.multimesh == null:
 		return
 	if String(node.get_meta("wind_foliage_category", "")) != TREE_CATEGORY:
 		return
@@ -148,7 +168,9 @@ static func _collect(
 	all.resize(keys.size())
 	for i in keys.size():
 		all[i] = i
-	var order := ScatterRows.instance_order(keys, all, AuthoredScatter.node_name_for(asset_id, cell))
+	var order := ScatterRows.instance_order(
+		keys, all, AuthoredScatter.node_name_for(asset_id, cell)
+	)
 	var visible_count := node.multimesh.visible_instance_count
 	var drawn := order.size() if visible_count < 0 else mini(visible_count, order.size())
 	for i in drawn:
@@ -156,14 +178,68 @@ static func _collect(
 		var at := Vector2(rows[row * stride], rows[row * stride + 2])
 		var distance: float = measure.call(at)
 		if distance >= 0.0:
-			found.append(
-				{
-					"node": node,
-					"index": i,
-					"base": ScatterRows.row_transform(rows, row),
-					"distance": distance,
-				}
-			)
+			var item := {
+				"node": node,
+				"index": i,
+				"asset_id": asset_id,
+				"base": ScatterRows.row_transform(rows, row),
+				"distance": distance,
+			}
+			found.append(item)
+
+
+@warning_ignore("integer_division")
+static func _collect_procedural(
+	scatter: AuthoredScatter,
+	cell: Vector2i,
+	asset_id: String,
+	rows: PackedFloat32Array,
+	measure: Callable,
+	found: Array[Dictionary]
+) -> void:
+	var stride := MapDocument.ROW_STRIDE
+	var hidden: Variant = scatter.hidden
+	var keys := (
+		AuthoredScatter.row_keys(rows.to_byte_array().to_int32_array())
+		if hidden != null
+		else PackedInt64Array()
+	)
+	var count := rows.size() / stride
+	for row in count:
+		if hidden != null and bool(hidden.has_key(cell, asset_id, keys[row])):
+			continue
+		var at := Vector2(rows[row * stride], rows[row * stride + 2])
+		var distance: float = measure.call(at)
+		if distance >= 0.0:
+			var item := {
+				"node": null,
+				"index": -1,
+				"asset_id": asset_id,
+				"base": ScatterRows.row_transform(rows, row),
+				"distance": distance,
+			}
+			found.append(item)
+
+
+## Bounding box of a tree entry returned by trees_near() / trees_in(): the chunk mesh's AABB for
+## GLB-backed trees, or synthesized from the palette asset's dimensions_m for procedural trees.
+static func tree_bounds(scatter: AuthoredScatter, tree: Dictionary) -> AABB:
+	var node := tree.get("node") as MultiMeshInstance3D
+	if is_instance_valid(node) and node.multimesh != null and node.multimesh.mesh != null:
+		return node.multimesh.mesh.get_aabb()
+	var root := scatter.palette_root if is_instance_valid(scatter) else PaletteLibrary.DEFAULT_ROOT
+	var asset_id := String(tree.get("asset_id", ""))
+	if asset_id != "":
+		var dims: Variant = PaletteLibrary.asset(asset_id, root).get("dimensions_m")
+		var d := Vector3.ZERO
+		if dims is Vector3:
+			d = dims
+		elif dims is Array and (dims as Array).size() == 3:
+			var arr: Array = dims
+			d = Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+		if d.length_squared() > 0.0:
+			return AABB(Vector3(-d.x * 0.5, 0.0, -d.z * 0.5), d)
+	return AABB(Vector3(-1.5, 0.0, -1.5), Vector3(3.0, 6.0, 3.0))
 
 
 ## Prepares the fall `event` describes on `editor`'s map; false when no tree stands there.
@@ -178,13 +254,20 @@ func setup(editor: AuthoringEditor, event: TerrainEvent) -> bool:
 	_make_puffs()
 	_area = event.bounds()
 	var by_mesh := {}
+	var procedural: Array = []
 	for tree in found:
-		var mesh: Mesh = (tree.node as MultiMeshInstance3D).multimesh.mesh
-		if not by_mesh.has(mesh):
-			by_mesh[mesh] = []
-		(by_mesh[mesh] as Array).append(tree)
+		var node := tree.get("node") as MultiMeshInstance3D
+		if node != null and node.multimesh != null and node.multimesh.mesh != null:
+			var mesh: Mesh = node.multimesh.mesh
+			if not by_mesh.has(mesh):
+				by_mesh[mesh] = []
+			(by_mesh[mesh] as Array).append(tree)
+		else:
+			procedural.append(tree)
 	for mesh: Mesh in by_mesh:
 		_stand_in(mesh, by_mesh[mesh], event)
+	if not procedural.is_empty():
+		_procedural_stand_ins(procedural, event)
 	ScatterShrink.hold(_scatter, _origins)
 	_scatter.cells_applied.connect(_on_cells_applied)
 	return true
@@ -196,6 +279,9 @@ func step(elapsed: float, delta: float) -> void:
 		if tree.has("actor"):
 			move_actor(tree, _tree_transform(tree, elapsed))
 			continue
+		if tree.stand_in == null:
+			_tree_transform(tree, elapsed)
+			continue
 		var multimesh := (tree.stand_in as MultiMeshInstance3D).multimesh
 		multimesh.set_instance_transform(tree.slot, _tree_transform(tree, elapsed))
 		var calm := calm_weight(elapsed - float(tree.start), float(tree.fall))
@@ -204,7 +290,8 @@ func step(elapsed: float, delta: float) -> void:
 	if elapsed >= duration and not _ended:
 		_ended = true
 		for tree in _trees:
-			(tree.stand_in as Node3D).visible = false
+			if tree.stand_in != null:
+				(tree.stand_in as Node3D).visible = false
 			if tree.has("actor"):
 				(tree.actor.pivot as Node3D).visible = false
 
@@ -349,6 +436,28 @@ func _stand_in(mesh: Mesh, trees: Array, event: TerrainEvent) -> void:
 				multimesh.set_instance_transform(
 					slot, Transform3D(Basis.from_scale(Vector3.ZERO), base.origin)
 				)
+		_trees.append(entry)
+
+
+## Registers procedural Painted trees (drawn by PainterTrees with no GLB chunk node) for the
+## event: takes Painted actors when a host is attached and records cells/origins for settling.
+func _procedural_stand_ins(trees: Array, event: TerrainEvent) -> void:
+	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
+	var host := _painted_host()
+	for tree: Dictionary in trees:
+		var base: Transform3D = tree.base
+		var box := tree_bounds(_scatter, tree)
+		var height := maxf(box.end.y, 1.0)
+		_origins.append(base.origin)
+		_cells[ScatterChunker.cell_for(base.origin, size)] = true
+		var entry := _tree_entry(tree, event, box, height * base.basis.get_scale().y)
+		entry.stand_in = null
+		entry.slot = -1
+		entry.base = base
+		if host != null:
+			var actor: Dictionary = host.take(base.origin, self, _burns())
+			if not actor.is_empty():
+				entry["actor"] = actor
 		_trees.append(entry)
 
 

@@ -82,6 +82,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_trap_stack.erase(self)
 	_uncover()
+	var backdrop := get_node_or_null("ColorRect") as Control
+	if backdrop != null:
+		UIManager.unregister_overlay(backdrop)
 
 
 ## The topmost live panel below this one that stands on a scrim (its ColorRect is a Scrim),

@@ -276,7 +276,6 @@ silhouette parameters from `StreetSkyLook` (`utils/street/street_sky_look.gd`: r
 period, angularity, tree-crown teeth, and map seed), and caps `Environment.fog_sky_affect` at
 `PAINTER_SKY_FOG` (0.5) so hills and clouds stay legible through preset fog; leaving the eye turns
 `eye_on` off and restores `fog_sky_affect`. The system doc is [systems/eye_view.md](systems/eye_view.md).
-  straight boundary followed the edge line (card eyeedge; the orbit view's fade is unchanged).
 - `EyeRim` (`utils/eye/eye_rim.gd`): hedgerows and copses of the dominant biome's trees and shrubs
   planted 2 to 14 m past the map edge on the skirt, an `AuthoredScatter` named `EyeRim` under the
   map root that `EyeView` shows on entering and hides on leaving (rebuilt from the document each

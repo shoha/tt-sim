@@ -35,3 +35,14 @@ func test_surface_swatch_paints_from_metadata_and_caches() -> void:
 	assert_ne(tiles.get_pixel(2, 2), tiles.get_pixel(10, 2), "chequer floor paints two tones")
 	var missing := SwatchTextures.surface_swatch("no_such_surface", 16).get_image()
 	assert_true(WaterSettings.colors_match(missing.get_pixel(0, 0), SwatchTextures.FALLBACK))
+
+
+func test_surface_swatch_ignores_malformed_chequer_tones() -> void:
+	var malformed := {
+		"role": "built",
+		"albedo_mean_linear": [0.25, 0.25, 0.25],
+		"paint": {"kind": "chequer", "tones": [[0.1, 0.2], "bad"]},
+	}
+	var img := SwatchTextures._paint_surface_swatch("bad_chequer", malformed, 16)
+	assert_eq(img.get_width(), 16)
+	assert_eq(img.get_height(), 16)

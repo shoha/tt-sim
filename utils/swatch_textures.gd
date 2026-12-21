@@ -115,14 +115,21 @@ static func _paint_surface_swatch(surface_name: String, surface: Dictionary, siz
 	var role := String(surface.get("role", "ground"))
 	var seed_v := float(absi(hash(surface_name)) % 997) * 0.13
 	var inv := 1.0 / float(maxi(size, 1))
-	if paint_kind == "chequer" and tones.size() >= 2:
+	if (
+		paint_kind == "chequer"
+		and tones.size() >= 2
+		and tones[0] is Array
+		and (tones[0] as Array).size() == 3
+		and tones[1] is Array
+		and (tones[1] as Array).size() == 3
+	):
 		var t0: Array = tones[0]
 		var t1: Array = tones[1]
 		var c0 := Color(float(t0[0]), float(t0[1]), float(t0[2])).linear_to_srgb()
 		var c1 := Color(float(t1[0]), float(t1[1]), float(t1[2])).linear_to_srgb()
 		for y in size:
 			for x in size:
-				var cell := (int(floorf((x + 0.5) * inv * 4.0)) + int(floorf((y + 0.5) * inv * 4.0)))
+				var cell := int(floorf((x + 0.5) * inv * 4.0)) + int(floorf((y + 0.5) * inv * 4.0))
 				image.set_pixel(x, y, c0 if (cell & 1) == 0 else c1)
 		return image
 	var style := _swatch_pattern(surface_name, role, paint_kind)

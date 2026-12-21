@@ -1462,9 +1462,9 @@ only 3D audio listener, `audio_listener_enable_3d` in `game_map.tscn`). See
 `EyeView` (`scenes/states/playing/eye_view.gd`) is the `CameraController`'s second view mode: a perspective
 camera at a walker's eye height (1.6 m times the map scale) that takes over the same Camera3D and CameraHolder,
 entered with V, F9 or a tilt past home through a 1.3 s dolly-zoom glide (`EyeGlide`, a frozen-frame veil at each
-end) and left the same way. While it is the camera, `EyeSky` swaps the level's Environment to the painted street
-sky (`shaders/street_sky.gdshader`, the per-biome `StreetSkyLook` table) with a depth fog scaled to the map and
-restores every field on leaving; `EyeCanopy` and the `canopy_eye` / `eye_grass` globals thin the foliage near the
+end) and left the same way. While it is the camera, `EyeSky` switches the painted sky's eye backdrop on
+(`painter/shaders/painter_sky.gdshader`, with the per-biome `StreetSkyLook` skyline numbers),
+caps `fog_sky_affect`, and restores it on leaving; `EyeCanopy` and the `canopy_eye` / `eye_grass` globals thin the foliage near the
 eye and lift crown shade; `EyeRim` plants hedgerows and copses past the map edge as an `AuthoredScatter` named
 `EyeRim` under `LevelMap` (made on first entry, hidden in the orbit view); `SkirtBackdrop` holds the skirt's fade
 14 m past the edge; `UIManager.set_street_hints` swaps the hint bar to the street row. Nothing is saved or
@@ -1523,277 +1523,45 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   (`TerrainMeshBuilder.build_skirt_arrays`: the chunks' boundary vertices stepped out over
   `SKIRT_RINGS` rings, world-XZ UVs; the height rolls back to the map floor over
   `SKIRT_FADE_M`, `skirt_height()`, smoothstep, so a raised or sunken edge settles instead of
-  running out into the fog as a shelf; normals follow the fall-off; P3-4) with
-  `shaders/authored_ground_skirt.gdshader`, which is the ground
-  shader (`authored_ground.gdshaderinc`) with `GROUND_SKIRT`: base surface only, no rules,
-  fading from the ground at the edge to the backdrop over `SKIRT_FADE_M` (24 m) with the
-  distance stretched +-45 % by noise (`shaders/skirt_fade.gdshaderinc`). It continues the
-  ground's exact texture across the edge. Since phase 6 (P6-1) it is opaque, so it is in the
-  depth and screen textures and water running on past the edge reads it; the fade is done in
-  color (lit ground times the fade plus the backdrop as emission times one minus it), the
-  backdrop being what the camera shows (the environment's flat color, a panorama sky's
-  color in the view direction, a procedural sky's gradient there; a per-pixel dither for any
-  other sky material), fogged as Godot fogs the background, and the skirt writes Godot's fog
-  times the fade itself so the edge fogs like the map. `SkirtBackdrop` (a child) keeps those
-  uniforms in step with the environment every frame. Rivers that leave the map run on in it
+  running out into the fog as a shelf; normals follow the fall-off) painted by `PainterSurfaces`
+  using `painter/shaders/painter_ground.gdshader` and `shaders/skirt_fade.gdshaderinc`, fading
+  over `SKIRT_FADE_M` (24 m) with the distance stretched +-45 % by noise. It is opaque, so it
+  writes depth for water running past the map edge; `SkirtBackdrop` (a child) keeps the backdrop
+  fade uniforms in step with the environment every frame. Rivers that leave the map run on in it
   (`RiverExits`, `RiverExitMesh`, `SkirtExits`; `docs/systems/water.md` "Past the map
   edge"): a finer patch of the skirt around each exit is carved along the river's continued
   course and the water flows in it. Decoration only: no collision, no
   shadow, and `Constants.BOUNDS_EXEMPT_META` keeps it out of the pan bounds and
   `LevelEnvironmentManager.compute_map_bounds` (reflection probe, dressing extent). Present
-  in play as well as authoring. Pixels past the fade (more than half the ring) are
-  discarded before any texture work. Cost (2026-09-26, `docs/history/performance_log.md` "In-game authoring:
-  pinned performance pass", the transparent skirt): nothing at the home view, 0.6-0.7 ms at
-  max play zoom panned to the map edge, 0.9 ms at full authoring zoom-out (1.24 ms before the
-  discard). The opaque skirt measured +0.3 to 0.45 ms over the transparent one at zoom 20 on
-  the edge in the P6-0 probe (indicative, not pinned); a pinned pass is open.
-- **Ground material:** `shaders/authored_ground.gdshader` (a two-line wrapper; the shader and
-  its documentation are `authored_ground.gdshaderinc`, shared with the skirt), built by
-  `GroundPalette.build_ground_material(surface, seed)` (`utils/terrain/ground_palette.gd`, with
-  the other palette helpers: texture paths, base rule surfaces) from the palette surface (albedo, normal, ORM,
-  height at `tile_m`); a missing surface warns and falls back to a flat earth color.
-  Every surface map (the ground's, the arrays', the crossings', the swatches' and thumbnails')
-  comes through `SurfaceStore` (`utils/library/surface_store.gd`): a baked PNG set (BC7 / BC5 / BC1
-  / L8, raw cache under `user://library_cache`) for a content library's own surfaces (core's too,
-  since step S10; only a plain test palette still has editor-imported textures)
-  ([systems/library.md](systems/library.md) "Surfaces (S3)").
-  Anti-tiling is a triangle-grid tile-and-blend (terrain-paint's mosaic idea done live:
-  3 cells per pixel with hashed rotation and offset, sharpened height-weighted blend),
-  plus height-map cavity shading and world-space value-noise brightness and dry/lush
-  drifts. Normals are written from the planar UV frame, no mesh tangents. The tile frame is
-  computed once per pixel so phase 3 splatting adds only per-surface fetches.
-- **Cost (measured 2026-09-26):** a 200 ft map (64 chunks) builds in about 35 ms warm,
-  80-100 ms on first load with the textures. The ground pass costs 1.31-1.38x a
-  StandardMaterial3D ground with the same textures (+0.43-0.56 ms at the home view,
-  1920x1080, in-run interleaved on an idle GPU; `docs/history/performance_log.md` "In-game authoring: pinned
-  performance pass").
-- **Ground layers:** managed by `GroundLayers` (`utils/terrain/ground_layers.gd`) and
-  `GroundLayerBinding` (`scenes/terrain/ground_layer_binding.gd`); see
-  [systems/authored_terrain.md](systems/authored_terrain.md). A slot
-  is PAINTED (a `MapDocument.surface_ids` surface; its channel is the painted weight),
-  GROUND (a painted biome's `ground_surface`; its channel is that biome's density, biomes
-  sharing a surface share it, the base is the remainder) or RULE (a biome's
-  `cliff_surface` / `scree_surface`, and on a map with water its `water_bed_surface` /
-  `shore_surface` (P4-3, [systems/water.md](systems/water.md) Authoring), nothing else draws; empty channel, it only
-  receives rule weight) or ACCENT (a ground accent's surface, below; empty channel too). Painted and ground stay in separate slots even for one surface, because the
-  shader must tell "painted, overrides the rules" from "biome ground, dressed by the rules";
-  a rule surface reuses any slot drawing it, or the base. Two RGBA8 weight maps on the sample
-  grid (`layer_weights_a` slots 0-3, `_b` 4-7), filtered, so 0.25 m samples give smooth
-  ramps; `layer_painted_mask` / `layer_ground_mask` say which slots are which. Weights,
-  not slot ids, because an id cannot be filtered. Composition per pixel: painted weight
-  first; biome ground and base share `1 - painted`; the automatic rules take their share of
-  that. **Cliff faces (P3-6, the user's 2026-09-27 decision):** painted ground and built
-  surfaces cover walkable ground only. Each such painted channel is multiplied by
-  `1 - PAINT_CLIFF_YIELD * cliff` (the cliff rule's weight at the pixel, `PAINT_CLIFF_YIELD`
-  1.0) and what it gives up goes to the automatic rock, so a road painted across a ledge
-  stops at the edge and resumes on top (the lip rule keeps a tier's rounded shoulder ground,
-  so the road runs right up to it). Scree applies to the unpainted ground only. Painted
-  cliff-role surfaces never yield: painting Basalt restyles a face, or bares rock on flat ground. The formula is
-  written once more on the CPU (`TerrainRules.compose_paint`, used by `ScatterGround`), and
-  `test_terrain_rules.gd` checks the shader's lines and the constant. **Which rock:** each ground component (every GROUND slot and
-  the base) carries a rule pair (`rule_cliff_layer` / `rule_scree_layer`, from `cliff_of`
-  / `scree_of`): the cliff and scree of the most covered painted biome on that surface (the
-  base: of the biomes on the base surface, else the palette's first biome on it,
-  `GroundPalette.base_rule_surfaces`). The shader splits the cliff share over the ground
-  components by their weights at the pixel, so a sample's rock is its own biome's rock and a
-  border between biomes blends their rocks, with no extra texture. Limitation: two biomes
-  on one ground surface share the dominant one's pair (never happens in the built-in
-  palette, where each ground surface implies one cliff). **Allocation:** existing slots keep
-  their index; new ones in priority order: painted (slot order), the base's rule surfaces,
-  biome grounds by coverage, the other rule surfaces, then ground accents (below; an accent
-  slot is free for any of the others at the next plan). Overflow past 8 is deterministic: a
-  ground surface falls back to the nearest GROUND slot or the base by mean albedo, a cliff
-  to the nearest cliff-role slot, a scree to the nearest ground-role slot or the base; one
-  warning per surface. A painted surface never falls back: it re-plans the table from
-  scratch, painted first (at most 8 are painted). Sampler arrays `layer_*[8]` (no default
-  hints on arrays, so every entry is bound; solid 1x1 stand-ins for unused slots).
-  The shader reads the biome weights through a noise domain warp (`biome_edge_warp_m`), adds
-  finer noise to partial totals only (`biome_edge_noise`), multiplies density by
-  `biome_weight_gain` so the ground reaches the sparse fringe of the scatter, and
-  height-blends (`weight + (height - 0.5) * biome_height_contrast`, surfaces within
-  `biome_blend_width` of the top score show), so an edge frays along texture detail
-  instead of following the brush. Painted weights get a smaller warp (`PAINT_EDGE_WARP_M`
-  0.3 m, a path keeps its line) and the same partial-paint edge noise, no gain. Surfaces
-  with zero weight at a pixel are not sampled; one surface is drawn directly, several are
-  height-blended in two passes (heights first for the top score, then full samples of the
-  surfaces in the band), which keeps register pressure near the old 4-layer shader's.
-  The dry/lush tints fade out on unsaturated albedo so snow is not stained.
-- **Ground accents (2026-09-27, the user's fix for a temperate forest that read as one flat
-  brown field):** broad, soft-edged patches of other ground surfaces (moss and grass in a
-  forest's duff) cut out of each biome's ground, from the palette's per-biome
-  `ground_accents` (surface, coverage, scale_m; `PaletteLibrary.ground_accents`, contract
-  section 9). `GroundAccents` (`utils/terrain/ground_accents.gd`, pure) is the CPU twin of the mask
-  and packs the uniforms; `GroundLayers` gives each ground component (a GROUND slot or the
-  base) the accents of its dominant biome (the biome that picks its cliff and scree; the
-  base: of the biome on the base surface, else the palette's first biome on it,
-  `GroundAccents.base_accents`). **Precedence:** painted > automatic cliff and scree >
-  accents > biome ground: in the shader an accent takes its share of the component's weight
-  after the rules took theirs (`keep`), so paint and rock cover it. **Mask:** three octaves
-  of smooth value noise on a lattice of `scale_m` meters, read from a 32 x 32 lattice
-  texture (`accent_noise`, one bilinear fetch per octave at the smoothstepped position,
-  tiling every 32 cells), domain rotated and offset per surface and map seed (so one surface
-  lines up across two biomes; each map has its own patches), thresholded for the coverage
-  through the noise's measured quantiles (`COVERAGE_THRESHOLDS`) with a soft ramp
-  (`EDGE` 0.045) that the height blend then frays like any other edge. A component's accents
-  are drawn in order, each taking its share of what the earlier ones left, with the
-  thresholds set so each ends up with its own coverage (`drawn_coverages`).
-  `test_ground_accents.gd` measures coverage and patch size on the CPU twin and checks the
-  shader's constants. **Slots:** up to `ACCENTS_PER_COMPONENT` (3) per component (the first
-  entries), reusing any slot or the base that already draws the surface, else a slot of their
-  own after every painted, ground and rule surface; accents never hold a slot against those
-  (a later plan frees accent slots first; their channel is empty, so no texel moves) and
-  re-claim their old slot when it is still free, so their textures stay bound. When slots run
-  out an accent is not drawn (no nearest-color fallback: a patch of the wrong surface is not
-  an accent), dropped by entry index, then least coverage, then component (base first), one
-  warning per surface. In the map's edge band (`accent_edge_m`, the starting cover's feather
-  depth `NewMap.edge_feather_m`, bound by `GroundAccents.bind_edge`) the patches shrink away,
-  so none sits on the rim; the skirt draws none (`GroundAccents.sync_skirt`), and continues
-  the base or the painted surface covering the map's edge (`TerrainSkirt.edge_surface`,
-  `skirt_ground_mask`; 2026-10-09). **Plants:** read accents only where a rule asks: a
-  mass rule's clump `bare` keeps a biome's grass off the patches and a species'
-  `avoid_bare` keeps that species off them (2026-10-22), both through
-  `ScatterMass.bare_params`, the mask's CPU twin; otherwise a moss patch under a forest is
-  still forest floor, so there is no `TerrainRules` / `ScatterGround` twin. **Cost:** see `docs/history/performance_log.md` "Ground accents".
-- **Automatic dressing (P3-4):** always on, no toggle; the user's decisions are tier edges
-  as rock cliffs and hand paint winning, except that ground and built paint yield to the
-  rock on faces (P3-6, above). Formulas and defaults live once in
-  `TerrainRules` (`utils/terrain/terrain_rules.gd`, pure) and are mirrored as shader constants
-  (`tests/unit/test_terrain_rules.gd` fails when they drift): terrain-paint's mask tails
-  (`clamp((v - start) / (end - start))`), edge noise, shaping ramp (0.2..0.8, EASE), and
-  the shader's score blend as the height blend. Cliff: slope tail on the shading normal's
-  y from 44 to 58 degrees (a tier face, shading normal about 63 degrees, is fully rock at
-  any noise; a 40 degree slope never is; P3-7 raised it from 38..55, which put rock patches
-  and a scree ring on a hill raised with the Raise brush, whose flanks run 35 to 47
-  degrees, and left it a bare mound in a forest), edge noise +-0.35 added to the tail before the
-  clamp (terrain-paint adds it after, which scatters rock patches on flat ground), and a
-  convex-lip rule taking up to 60 % of the rock back on rounded shoulders, fading out on
-  sheer faces (tail 1..2) so the face stays rock under a grassy lip. Scree: concave
-  curvature tail (0.02..0.12 m) times steepness nearby (0.03..0.1), edge noise, a coarse
-  breakup noise that moves the band's reach (+-0.8) and opens gaps, never under the cliff.
-  Inputs, identical on CPU and GPU: the interpolated shading normal, the position (the edge
-  noise is a 3D value noise, `TerrainRules.layered_noise`: 2D layers one 1.6 m feature apart
-  in height, each lattice shifted, smoothstep-blended and rescaled so the spread holds
-  between layers; a face of any slope and facing cuts it into patches as round as flat
-  ground's, measured 1.01-1.09 against 1.6-130 for the height-sheared 2D domain it
-  replaced, rockstretch 2026-11-08; at height 0 it is the old 2D noise bit for bit) and two
-  **per-vertex fields in UV2**
-  (`TerrainRules.sample_fields`): curvature `(h - mean_R(h)) * n.y` and steepness nearby
-  (mean of the slope tail), box means of radius `CURVATURE_RADIUS_M` 1.5 m on the sample
-  grid, edges replicated. AuthoredTerrain keeps them for the whole grid
-  (`get_rule_fields()`); `queue_heights()` only marks them, and `settle_heights()` (stroke
-  end, undo, cancel) recomputes them 1.5 m plus a step around everything edited, updates
-  the vertex copies' attribute streams (UV then UV2, 16 bytes a vertex, checked against
-  `RenderingServer.mesh_get_surface`) and queues the rebuild of every chunk they changed.
-  Recomputing per dab cost 5-10 ms of every stroke frame; mid-stroke the cliff follows the
-  live normals and scree and lip catch up at the settle, with the plants. Plants respect it:
-  see "Scatter generator".
-- **Steep faces (P3-4; slopesmear 2026-11-08):** a planar projection stretches a texture by
-  1 / |n . axis| down the slope, so top-down, X-facing and Z-facing are each weighted by
-  |n . axis|^8 (`TerrainRules.projection_weights` is the CPU twin), a share under 4 %
-  dropped: the least stretched leads (at most 1.41 on a face turned to X or Z, 1.73 turned
-  45 degrees between), most steep pixels sample one or two projections, and gentler than
-  about 34 degrees (44 on a diagonal face) the weights are exactly top-down and the side code
-  is branched over. Each plane has its own tangent frame (+u along the face, image up = map
-  up, orthogonalized against the normal). Ground surfaces take the mosaic on their side
-  planes too (cells in the plane's uv; without it a grass slope tiled plainly with its
-  painted strokes all down the dip); cliff-role surfaces take none (it would rotate a
-  cliff's level beds). The projections are height-blended (taller detail wins) instead of
-  cross-faded, which double-exposed two rock patterns into a smear. Every surface present uses the
-  projections; since P3-6 a painted ground or built surface yields to the rock on a face
-  (above), so only painted rock (or the mid-slope band where the cliff rule is partial) draws
-  a painted surface on the side planes. The edge noise that outlines the rock and scree
-  patches takes no projection: it is a 3D noise (the rules above; rockstretch), isotropic on
-  every face, where blending planar projections of it would still stretch it about 1.3 to
-  1.45 down a 44 to 51 degree face (measured; a planar projection's limit there).
-- **Ground lighting through light() (card gpuprepass 2026-11-08, look-pending):** with SSAO on,
-  the depth pre-pass writes normals and roughness, and the driver keeps every fragment line that
-  feeds NORMAL, NORMAL_MAP, ROUGHNESS, ALPHA or a discard (measured with a probe shader; ALBEDO,
-  AO, BENT_NORMAL_MAP and fragment-to-light varyings stay out). So the ground leaves NORMAL as the
-  interpolated normal, writes a ROUGHNESS that needs only the wet line, and passes the layer-blended
-  normal and roughness to a `light()` that is the engine's Burley and Schlick-GGX (within 1 level);
-  the layer blend no longer runs twice. The ambient and SSAO see the interpolated normal (mean
-  0.1-0.5 levels). The ground and skirt materials carry `render_priority` 1
-  (`AuthoredTerrain.GROUND_RENDER_PRIORITY`) so they sort after the foliage and the pre-pass
-  shades only uncovered ground. `GROUND_PREPASS_FULL` (probe-only) restores the old path.
-  Numbers: `docs/history/performance_log.md` "Ground pre-pass".
-- **Steep faces, the ground look (steepzones 2026-11-08, look-pending):** the look's zones and
-  painted light are baked top-down, so on a face a zone edge ran down the fall line as a stripe
-  and the strokes smeared along it (stripe number S, strike over dip luminance gradient on the
-  zone-only texel, 1.3 to 1.7 on 40 to 50 degree faces, 2 to 3.2 on a 70 degree cliff). A face
-  now reads the look's fields in 3D (`shaders/ground_steep_zones.gdshaderinc`,
-  `GroundSteepZones`): `GroundLookBake` also bakes, in one `SteepBake` SubViewport for every slot
-  (`ground_steep_bake.gdshader`), each slot's fields before their thresholds (the three zone
-  shapes and the light's field, and the zones' ragged-edge octave in a second row) in three
-  height layers, each the same fields at a far XZ shift, at 5 texels/m, RGBA8. A fragment blends
-  the layers along its height with each field's own layer length, its own scale (`zones.scale_m`
-  per zone, `light.scale_m`, `zones.rag_m`), so it varies as fast up a face as across it, with
-  half a layer of phase so no field is flat in height at height 0 (without it the savanna valley
-  walls read S 1.3 to 3.6), then thresholds and lights them like the bake: no strokes, no edge
-  variation, no light streaks or ripples on faces. Three layers, not two: two would mirror the
-  pattern at every layer plane. The weight `1 - smoothstep(0.71, 0.87, n.y)` (exactly 0 under
-  29.5 degrees, 1 over 44.8) mixes it into the top-down texel, so flat ground takes the old path
-  (the flat frame diff is at most 1 level). Measured S: valley walls 0.89 to 1.15, the 50 degree
-  mesa 0.84 to 1.09, a 70 degree cliff 0.81 and 1.20; opaque pass +0.06 ms home, +0.08 a valley
-  wall view, +0.13 a face-filling mesa view. Memory: per slot 3 x 2 cells of the bake rect at
-  5 texels/m, 3.7 MB on a 100 ft map, 7.1 MB on 200 ft, at most 25.2 MB (cells capped at 1024 px;
-  100.7 MB for four slots); the look bake beside it is RGBA8 too (measured), 16.8 MB a slot at its
-  2048 px cap. The grass's CPU twin (`GroundZones`, read by `ScatterMass` to keep mass swathes by
-  zone) and the grass tufts (the top-down bake) stay top-down: on a face over 30 degrees a grass
-  mass may sit on a zone color the ground no longer shows there.
-- **Two-scale edge (T7):** that frayed edge is decimeters wide and alone read like a decal
-  beside a Blender map's layers, which fade over meters. A second, broad scale:
-  `GroundBroadTint.broad_image()` box-filters the tint mirror by `BROAD_FACTOR` (14
-  samples, 3.5 m per texel at 0.25 m; natively, via `Image.resize` trilinear), bound as
-  `layer_broad_a` / `_b` and read with a cubic B-spline for GROUND slots and, since P3-6,
-  painted built slots at a lower strength (`layer_trample_mask`, `paint_broad_strength`
-  0.35: a faint trodden fringe that seats a path in the grass; other painted surfaces get no
-  halo), so each painted biome's mean
-  color (last
-  albedo mip) recolors the ground around it in a gradient about 7 m wide
-  (`biome_broad_strength` 0.8, full at broad weight `biome_broad_full` 0.4), fading out where
-  the fine edge already shows the layer. The recolor is luminance-based (layer mean x the
-  pixel's luminance over the base mean): a per-channel ratio turned green grass pink at the
-  edge of a brown layer. `update_ground_region()` refreshes the broad textures from the whole
-  mirror (`ImageTexture.update`) after each blit; 25 us measured on a 200 ft map. A forest
-  painted on grass now reads as woodland floor fading into lawn; the duff patches under the
-  undergrowth keep their crisp fine edge inside that halo. GPU cost (2026-09-26, idle GPU,
-  in-run with and without the call): 0.04-0.11 ms on four painted layers, 0.19 ms on a
-  synthetic every-meter checker of four layers; 4 bilinear fetches of a small texture per
-  pixel with any layer bound, plus one lowest-mip fetch per layer present. (History: since
-  ground layers G4 the broad scale is one premultiplied tint map with no slot limit,
-  `GroundBroadTint`; its model is in `docs/systems/authored_terrain.md`, "Broad edge".)
-- **Ground layer updates:** a brush edits the masks or painted weights, then calls
-  `update_ground_region(sample_rect)` (was `update_biome_region`); that recomputes those
-  texels of both planes into CPU mirrors (`get_ground_weights(plane)`) and blits just that
-  rectangle into the `DrawableTexture2D`s the material samples
-  (`shaders/texel_copy_blit.gdshader`: nearest, blending disabled; the
-  default blit mixes by source alpha, which corrupts the fourth weight). Godot 4.7 has no
-  sub-rectangle upload for an ImageTexture (`ImageTexture.update`,
-  `texture_2d_update` and `RenderingDevice.texture_update` are whole-texture);
-  `DrawableTexture2D.blit_rect` is the partial path. A biome appended to `biome_ids` or a
-  surface to `surface_ids` gets its slot on the next update by setting uniforms (a
-  painted-surface re-plan rewrites every texel); the material is never rebuilt.
-- **P3-4 cost:** see `docs/history/performance_log.md` "Ground shader: 8 layers, rules, steep faces".
-- **Texture bindings and the Mobile renderer (macOS: `rendering_method.macos="mobile"`):**
-  the ground material binds 41 textures in the fragment stage (4 base maps, 2 weight maps,
-  2 broad maps, 8 slots x 4 maps as sampler arrays, the accent noise lattice), plus Godot's scene textures (shadow
-  atlases, decal atlas, reflection atlas, radiance, lightmap array, screen and depth
-  buffers, roughly 15-25). Verified: the shader compiles and draws under
-  `--rendering-method mobile` (Vulkan). Inferred, not verified on
-  a Mac: Metal allows 128 texture argument-table entries per stage on Mac GPU families
-  (Apple Silicon also runs Godot's Metal driver through argument buffers, with far higher
-  limits); the 31-entry limit the survey worried about is the old iOS A7-A10 one, so about
-  60 fits and the Texture2DArray-per-map-type fallback was not needed. If a Mac ever
-  reports "too many textures", that fallback (all palette surfaces are 1024^2) replaces the
-  32 slot textures with 4 arrays at 8 x 1024^2 each per map type.
-- **Biome ground cost (measured 2026-09-26, GPU held at 99% by another application, so
-  ratios only):** 3 m dab update 0.05 ms median (15 x 14 samples, CPU + blit submit);
-  whole-map update 4 ms; the first dab of a biome with a new surface 21-25 ms (texture
-  loads and binding; T6 should warm the surface when a biome tile is picked); painted
-  200 ft map build 41-44 ms. Ground viewport GPU time at the game camera against no
-  painted biome, in-run interleaved: one forest disc 1.07x, whole view one layer 1.18x,
-  four layer discs 1.11x, a synthetic worst case with every sample a different biome at
-  half density (every pixel blends the base and several layers) 2.04x.
+  in play as well as authoring.
+- **Ground material and surfaces:** ground shading is painted by `PainterSurfaces`
+  (`painter/shaders/painter_ground.gdshader` and `GroundClipmap` as `material_override` on
+  `GroundGrid` tiles, fallback chunks, and `TerrainSkirt`; see
+  [systems/painter.md](systems/painter.md) and
+  [systems/authored_terrain.md](systems/authored_terrain.md)). `AuthoredTerrain` owns the
+  geometry, collision, rule fields, wet dressing texture, height texture, fire-glow placeholder
+  material (`FireLook.mirror_glow`), and held-paint stroke callbacks (`TerraBridge`). Surface
+  metadata and swatch/thumbnail lookups come through `SurfaceStore`
+  (`utils/library/surface_store.gd`) and `SwatchTextures` (`utils/swatch_textures.gd`).
+- **Ground layers and dressing rules:** `GroundLayers` (`utils/terrain/ground_layers.gd`) holds
+  the pure surface-slot rules for painted (`MapDocument.surface_ids`), biome ground, rule
+  (`cliff_surface` / `scree_surface` / `water_bed_surface` / `shore_surface`), and accent slots.
+  Painted ground and built surfaces yield to automatic cliff rock (`TerrainRules.compose_paint`,
+  `PAINT_CLIFF_YIELD` = 1.0, read by `ScatterGround` so roads clear flat ground and yield on
+  cliff faces); painted cliff-role surfaces never yield. `GroundAccents`
+  (`utils/terrain/ground_accents.gd`) provides the CPU twin of per-biome `ground_accents`
+  patches read by `ScatterMass.bare_params` (`bare` / `avoid_bare` plant rules).
+- **Automatic dressing:** formulas and defaults live in `TerrainRules`
+  (`utils/terrain/terrain_rules.gd`, pure): cliff slope tail (44 to 58 degrees on the shading
+  normal's y), convex-lip rock reduction, concave scree tail, 3D layered edge noise
+  (`TerrainRules.layered_noise`), and per-vertex curvature and nearby-steepness fields in UV2
+  (`TerrainRules.sample_fields`, radius `CURVATURE_RADIUS_M` 1.5 m). `AuthoredTerrain` keeps
+  them for the whole grid (`get_rule_fields()`), and `settle_heights()` recomputes them around
+  edited areas. Both `AuthoredTerrain` chunks and `GroundClipmap` use `render_priority` 1
+  (`AuthoredTerrain.GROUND_RENDER_PRIORITY`) so ground sorts after foliage. For the Painted
+  ground shader, zone maps, clipmap baking, and cost measurements see
+  [systems/painter.md](systems/painter.md), [systems/ground_clipmap.md](systems/ground_clipmap.md),
+  and [systems/authored_terrain.md](systems/authored_terrain.md).
 
 ### Scatter generator
 

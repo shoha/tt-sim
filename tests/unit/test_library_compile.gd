@@ -35,10 +35,7 @@ const PURE_MODULES: Array[String] = [
 	"glb_guard",
 	"map_libraries",
 ]
-## The one other module that touches a folder: it creates and replaces its own cache files and
-## lists nothing (checked below).
-const CACHE_WRITER := "surface_cache.gd"
-## And the cache of collections downloaded from a host: it writes, lists and removes only under
+## The cache of collections downloaded from a host: it writes, lists and removes only under
 ## the user's libraries folder, and only the folders that carry its own record file. It does not
 ## decide what is installed or served (the registry scans those folders as any user library).
 const RECEIVED_STORE := "library_from_host.gd"
@@ -585,11 +582,6 @@ func test_only_the_registry_lists_folders() -> void:
 		if file_name in IMPORT_STEP:
 			continue
 		var code := FileAccess.get_file_as_string("res://utils/library/" + file_name)
-		if "DirAccess" in code and not file_name in [CACHE_WRITER, RECEIVED_STORE]:
+		if "DirAccess" in code and file_name != RECEIVED_STORE:
 			offenders.append(file_name)
 	assert_eq(offenders, [])
-	var cache := FileAccess.get_file_as_string("res://utils/library/" + CACHE_WRITER)
-	for listing in [
-		"get_files_at", "get_directories_at", "list_dir", "get_files(", "get_directories("
-	]:
-		assert_false(listing in cache, "the cache writer lists nothing: " + listing)
