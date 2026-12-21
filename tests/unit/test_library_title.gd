@@ -34,6 +34,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	TerraCore.native_missing_for_tests = false
+	TerraCore.native_version_override_for_tests = null
 	_remove_tree(_root)
 	LevelManager.levels_dir = _levels_dir
 	ImportSources.path = _sources_path
@@ -418,18 +419,33 @@ func test_the_date_fits_the_chip_line_or_takes_its_own() -> void:
 	assert_false(panel.when_on_own_line(), "a short chip line takes the date at its end")
 
 
-## Disabled Generate (a refused size) keeps its words at 4.5:1 or better on the card's paper
-## (UI_TASTE C6: words read at 4.5:1).
+## Disabled Generate (a refused size or unavailable core) keeps its words at 4.5:1 or better on
+## the card's paper (UI_TASTE C6) while going flat/hollow and visibly dimmer than live text.
 func test_disabled_generate_words_read() -> void:
+	TerraCore.native_version_override_for_tests = TerraCore.NATIVE_VERSION
 	var card := NewMapCard.new()
 	add_child_autofree(card)
 	card.set_advanced(true)
 	card.size_field.tiles.selection_changed.emit(NewMapCard.SIZE_CUSTOM)
 	card.width_box.value = 400
 	assert_true(card.generate_button.disabled)
+	var live_words := card.generate_button.get_theme_color(&"font_color")
 	var words := card.generate_button.get_theme_color(&"font_disabled_color")
+	var icon_live := card.generate_button.get_theme_color(&"icon_normal_color")
+	var icon_off := card.generate_button.get_theme_color(&"icon_disabled_color")
 	var paper := ThemeColors.of(card, ThemeColors.SURFACE)
-	assert_gte(MapPlaceholder.contrast(words, paper), 4.5, "disabled Generate's words read")
+	var live_contrast := MapPlaceholder.contrast(live_words, paper)
+	var off_contrast := MapPlaceholder.contrast(words, paper)
+	assert_gte(off_contrast, 4.5, "disabled Generate's words read")
+	assert_lt(off_contrast, live_contrast, "disabled Generate is visibly dimmer than live")
+	assert_ne(icon_off, icon_live, "disabled Generate's icon steps down too")
+	var normal_box := card.generate_button.get_theme_stylebox(&"normal") as StyleBoxFlat
+	var off_box := card.generate_button.get_theme_stylebox(&"disabled") as StyleBoxFlat
+	assert_true(normal_box.draw_center, "live Generate has a raised fill")
+	assert_gt(normal_box.shadow_size, 0, "live Generate lifts off the card")
+	assert_false(off_box.draw_center, "disabled Generate goes hollow")
+	assert_eq(off_box.shadow_size, 0, "disabled Generate drops its shadow")
+	assert_ne(off_box.border_color, normal_box.border_color, "disabled Generate softens its frame")
 	card.set_advanced(false)
 
 
@@ -453,21 +469,94 @@ func test_the_empty_library_is_centered_and_its_face_lit() -> void:
 # --- New map -----------------------------------------------------------------------------------
 
 
+func test_terra_core_status_distinguishes_missing_stale_and_ready() -> void:
+	var missing := TerraCore.status_for_version("")
+	assert_false(missing.ready)
+	assert_eq(missing.status, TerraCore.STATUS_MISSING)
+	assert_eq(missing.loaded_version, "")
+	assert_eq(missing.expected_version, TerraCore.NATIVE_VERSION)
+	var stale := TerraCore.status_for_version("terra 52 older")
+	assert_false(stale.ready)
+	assert_eq(stale.status, TerraCore.STATUS_MISMATCH)
+	assert_eq(stale.loaded_version, "terra 52 older")
+	assert_eq(stale.expected_version, TerraCore.NATIVE_VERSION)
+	var ready := TerraCore.status_for_version(TerraCore.NATIVE_VERSION)
+	assert_true(ready.ready)
+	assert_eq(ready.status, TerraCore.STATUS_READY)
+	assert_eq(ready.loaded_version, TerraCore.NATIVE_VERSION)
+	assert_eq(ready.expected_version, TerraCore.NATIVE_VERSION)
+
+
 func test_new_map_is_refused_where_the_terrain_core_cannot_run() -> void:
 	TerraCore.native_missing_for_tests = true
 	var card := NewMapCard.new()
 	add_child_autofree(card)
 	assert_false(NewMapCard.core_ready())
+	assert_eq(NewMapCard.core_status().status, TerraCore.STATUS_MISSING)
 	assert_eq(card.refusal(), NewMapCard.NO_CORE, "a new map's ground is the core's")
 	assert_true(card.generate_button.disabled)
 	assert_eq(card.generate_button.tooltip_text, NewMapCard.NO_CORE, "Generate says why")
+	assert_false(card.advanced_popover.visible, "Advanced stays collapsed")
+	assert_true(card.core_note_row.visible, "refusal notice shows directly on the card")
+	assert_eq(card.core_line.text, NewMapCard.NO_CORE_NOTICE)
+	assert_string_contains(card.core_line.text, "scons -C native")
+	assert_eq(card.core_line.tooltip_text, NewMapCard.NO_CORE)
+	assert_eq(card.core_line.theme_type_variation, &"CaptionDanger")
+	assert_eq(card.core_icon.self_modulate, ThemeColors.of(card.core_icon, ThemeColors.DANGER))
 	watch_signals(card)
 	card.generate()
 	assert_signal_not_emitted(card, "generate_requested", "no map is built")
 
 
+func test_new_map_distinguishes_stale_native_core_version() -> void:
+	TerraCore.native_version_override_for_tests = "terra 52 older"
+	var card := NewMapCard.new()
+	add_child_autofree(card)
+	assert_false(NewMapCard.core_ready())
+	assert_eq(NewMapCard.core_status().status, TerraCore.STATUS_MISMATCH)
+	var expected := NewMapCard.STALE_CORE % ["terra 52 older", TerraCore.NATIVE_VERSION]
+	assert_eq(card.refusal(), expected, "reports loaded and expected versions")
+	assert_ne(card.refusal(), NewMapCard.NO_CORE, "stale message differs from missing")
+	assert_string_contains(card.refusal(), "terra 52 older")
+	assert_string_contains(card.refusal(), TerraCore.NATIVE_VERSION)
+	assert_string_contains(card.refusal(), "scons -C native")
+	assert_true(card.core_note_row.visible, "stale notice shows directly on the card")
+	assert_eq(card.core_line.text, NewMapCard.STALE_CORE_NOTICE)
+	assert_ne(card.core_line.text, NewMapCard.NO_CORE_NOTICE)
+	assert_string_contains(card.core_line.text, "scons -C native")
+	assert_eq(card.core_line.tooltip_text, expected)
+	assert_true(card.generate_button.disabled)
+	assert_eq(card.generate_button.tooltip_text, expected)
+	watch_signals(card)
+	card.generate()
+	assert_signal_not_emitted(card, "generate_requested", "stale core refuses Generate")
+
+
+func test_new_map_hides_core_notice_and_enables_generate_when_core_ready() -> void:
+	TerraCore.native_version_override_for_tests = TerraCore.NATIVE_VERSION
+	var card := NewMapCard.new()
+	add_child_autofree(card)
+	assert_true(NewMapCard.core_ready())
+	assert_eq(card.refusal(), "")
+	assert_false(card.core_note_row.visible, "notice stays hidden when core is ready")
+	assert_eq(card.core_line.text, "")
+	assert_false(card.generate_button.disabled, "Generate is enabled")
+	assert_eq(card.generate_button.tooltip_text, NewMapCard.GENERATE_TIP)
+	# Live transition between unavailable and ready updates both notice visibility and Generate.
+	TerraCore.native_version_override_for_tests = ""
+	card.refresh_core_state()
+	assert_true(card.core_note_row.visible)
+	assert_true(card.generate_button.disabled)
+	TerraCore.native_version_override_for_tests = TerraCore.NATIVE_VERSION
+	card.refresh_core_state()
+	assert_false(card.core_note_row.visible)
+	assert_false(card.generate_button.disabled)
+	assert_eq(card.generate_button.tooltip_text, NewMapCard.GENERATE_TIP)
+
+
 func test_new_map_advanced_sizes_and_seeds() -> void:
 	# Generate's refusals of Advanced, on a machine where the terrain core runs.
+	TerraCore.native_version_override_for_tests = TerraCore.NATIVE_VERSION
 	var card := NewMapCard.new()
 	add_child_autofree(card)
 	assert_false(card.advanced_popover.visible, "Advanced starts closed")

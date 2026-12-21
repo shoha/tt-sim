@@ -425,6 +425,30 @@ func test_type_scale() -> void:
 		assert_true(size in [32, 22, 16, 14], "a size off the scale: %d" % size)
 
 
+## A disabled Framed button (New map's Generate when refused) drops its fill, shadow and firm
+## frame to go hollow with muted track-role words and icon, unmistakably disabled beside live
+## raised buttons while holding 4.5:1 text contrast on paper (C6).
+func test_framed_disabled_is_hollow_and_dimmer_while_readable() -> void:
+	for theme: Theme in [paper, glass]:
+		var roles := _roles_of(theme)
+		var normal := theme.get_stylebox("normal", "Framed") as StyleBoxFlat
+		var disabled := theme.get_stylebox("disabled", "Framed") as StyleBoxFlat
+		assert_true(normal.draw_center, "live Framed has a fill")
+		assert_gt(normal.shadow_size, 0, "live Framed lifts")
+		assert_eq(normal.border_color, roles[ThemeColors.TRACK])
+		assert_false(disabled.draw_center, "disabled Framed is hollow")
+		assert_eq(disabled.shadow_size, 0, "disabled Framed is flat")
+		assert_eq(disabled.border_color, roles[ThemeColors.EDGE], "faint rim when disabled")
+		assert_ne(disabled.border_color, normal.border_color)
+		assert_eq(theme.get_color("font_disabled_color", "Framed"), roles[ThemeColors.TRACK])
+		assert_eq(theme.get_color("icon_disabled_color", "Framed"), roles[ThemeColors.TRACK])
+	var paper_surface: Color = ThemeColors.PAPER_ROLES[ThemeColors.SURFACE]
+	var live_ratio := _contrast(paper.get_color("font_color", "Framed"), paper_surface)
+	var off_ratio := _contrast(paper.get_color("font_disabled_color", "Framed"), paper_surface)
+	assert_gte(off_ratio, TEXT, "disabled Framed words hold 4.5:1 on paper: %.2f" % off_ratio)
+	assert_lt(off_ratio, live_ratio, "disabled Framed words are visibly dimmer than live")
+
+
 func _check_pairs(roles: Dictionary, grounds: Array) -> void:
 	# Text, captions and the focus ring sit on every surface; state, danger and success text
 	# on sheets, raised controls and hovered rows (not inside field wells).

@@ -172,13 +172,20 @@ func _define_buttons() -> void:
 		inherit(raised, frame, {bg_color = c(ThemeColors.SURFACE_PRESS), shadow_size = 0}),
 		ThemeColors.TEXT
 	)
-	# A waiting lead (New map's Generate while a size is refused) keeps its frame, unlifted on
-	# clear paper: the inset fill every other disabled button takes read as a field or a chip.
+	# A waiting lead (New map's Generate while a size or terrain core is refused) goes flat and
+	# hollow on the sheet with the faint pebble rim and muted track-role words and icon, so it
+	# reads unmistakably off beside live raised buttons while keeping 4.5:1 text on paper (C6).
 	framed.disabled = inherit(
 		raised,
-		edge(1, Color(c(ThemeColors.TRACK), 0.6)),
-		{bg_color = Color(c(ThemeColors.SURFACE_RAISED), 0.0), shadow_size = 0}
+		edge(1, c(ThemeColors.EDGE)),
+		{
+			bg_color = Color(c(ThemeColors.SURFACE_RAISED), 0.0),
+			draw_center = false,
+			shadow_size = 0,
+		}
 	)
+	framed.font_disabled_color = c(ThemeColors.TRACK)
+	framed.icon_disabled_color = c(ThemeColors.TRACK)
 	define_variant_style("Framed", "Button", framed)
 	var primary := _filled(
 		ThemeColors.ACCENT,
