@@ -257,6 +257,26 @@ light_pool_core={
 "type": "vec4",
 "value": Vector4(1, 0.82, 0.48, 0)
 }
+painter_air_air={
+"type": "vec4",
+"value": Vector4(0.85, 0, 0, 0)
+}
+painter_air_valley={
+"type": "vec4",
+"value": Vector4(0, 0, 1.6, 1.2)
+}
+painter_air_dark={
+"type": "vec4",
+"value": Vector4(0.55, 0, 0, 0)
+}
+painter_air_band={
+"type": "vec4",
+"value": Vector4(0, 0, 0.15, 0)
+}
+painter_air_look={
+"type": "vec4",
+"value": Vector4(4, 1.75, 0.16, 0)
+}
 
 [steam]
 

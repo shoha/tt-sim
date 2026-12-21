@@ -22,7 +22,7 @@ extends RefCounted
 ## The native class's name, for ClassDB only.
 const CLASS_NAME := "TerraDerive"
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
-const NATIVE_VERSION := "terra 52 one river one snap"
+const NATIVE_VERSION := "terra 53 hole mask"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).
@@ -62,6 +62,7 @@ const PAINT := 8
 const SCULPT := 9
 const RIVER_DRAWN := 18
 const POND_DABS := 19
+const HOLE := 20
 
 ## Fallback switch: the game takes the other side when the native library is missing; tests force
 ## it. While true, native_available() is false, so a load takes the read-only fallback and New map

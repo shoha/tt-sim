@@ -35,6 +35,7 @@ done
 CORE_HEADERS=(
 	"$SRC_DIR/manner_fit_core.h"
 	"$SRC_DIR/terra_core.h"
+	"$SRC_DIR/terra_hole_core.h"
 	"$SRC_DIR/terra_kinds.h"
 	"$SRC_DIR/terra_math.h"
 	"$SRC_DIR/terra_pool.h"
@@ -46,6 +47,7 @@ CORE_HEADERS=(
 
 CORE_SRCS=(
 	"$SRC_DIR/kinds/terra_kind_hill.cpp"
+	"$SRC_DIR/kinds/terra_kind_hole.cpp"
 	"$SRC_DIR/kinds/terra_kind_level.cpp"
 	"$SRC_DIR/kinds/terra_kind_paint.cpp"
 	"$SRC_DIR/kinds/terra_kind_path.cpp"

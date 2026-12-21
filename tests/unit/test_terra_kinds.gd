@@ -51,6 +51,7 @@ func test_the_registry_is_sound() -> void:
 		TerraCore.SCULPT: "sculpt",
 		TerraCore.RIVER_DRAWN: "river_drawn",
 		TerraCore.POND_DABS: "pond_dabs",
+		TerraCore.HOLE: "hole",
 	}
 	for id: int in built_in:
 		assert_eq(TerraKinds.name_of(id), built_in[id], "TerraCore's id %d" % id)
@@ -74,7 +75,9 @@ func test_the_two_registries_agree() -> void:
 		stages[s["name"]] = s["shape"]
 	var shape_of := {"rect": "stamp", "line_rect": "line", "graph": "water"}
 	for k: Dictionary in native:
-		assert_eq(shape_of.get(stages.get(k["stage"])), k["shape"], "%s: its stage's shape" % k["name"])
+		assert_eq(
+			shape_of.get(stages.get(k["stage"])), k["shape"], "%s: its stage's shape" % k["name"]
+		)
 
 
 func test_lookups_never_depend_on_registration_order() -> void:
@@ -153,6 +156,7 @@ func test_each_kind_rejects_a_bad_layout() -> void:
 		[TerraCore.SCULPT, [0, 0, 0.125, 0.125, 1, 1, 3, 0.1, 0.1, 0.1], "layers"],
 		[TerraCore.SCULPT, [0, 0, 0.0, 0.125, 1, 1, 1, 0.1], "step"],
 		[TerraCore.SCULPT, [0, 0, 0.125, 0.125, 2, 1, 1, 0.1], "a raster short of its size"],
+		[TerraCore.HOLE, [2.0, 0, 0, 1, 0, 0, 1], "hole erase flag out of range"],
 	]
 	for r: Array in ranges:
 		var data := PackedFloat32Array(r[1])

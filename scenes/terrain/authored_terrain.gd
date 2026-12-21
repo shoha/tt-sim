@@ -857,6 +857,14 @@ func _rebuild_chunk(cell: Vector2i) -> void:
 	else:
 		mesh = TerrainMeshBuilder.build_chunk_mesh(document, cell, _material, _fields)
 	if mesh == null:
+		var old: MeshInstance3D = _chunks.get(cell, null)
+		if old != null:
+			TerrainBackCaster.apply(
+				old, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, _back_caster
+			)
+			old.queue_free()
+			_chunks.erase(cell)
+		_chunk_heights.erase(cell)
 		return
 	var chunk: MeshInstance3D = _chunks.get(cell, null)
 	if chunk == null:

@@ -121,6 +121,7 @@ static func classic() -> void:
 	PainterSheet.clear_cache()
 	PainterTreeImpostor.clear_cache()
 	PainterFields.reset()
+	PainterAir.clear_globals()
 	SunShadowQuality.reset()
 
 

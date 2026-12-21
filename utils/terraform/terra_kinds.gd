@@ -34,6 +34,7 @@ const KINDS := [
 	preload("res://utils/terraform/kinds/sculpt/sculpt_kind.gd"),
 	preload("res://utils/terraform/kinds/river_drawn/river_drawn_kind.gd"),
 	preload("res://utils/terraform/kinds/pond_dabs/pond_dabs_kind.gd"),
+	preload("res://utils/terraform/kinds/hole/hole_kind.gd"),
 ]
 
 
@@ -71,15 +72,18 @@ static func table() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in ids():
 		var k := script_for(id)
-		out.append(
-			{
-				"id": k.ID,
-				"name": k.NAME,
-				"stage": k.STAGE,
-				"shape": k.SHAPE,
-				"header": k.HEADER,
-				"stride": k.STRIDE,
-			}
+		(
+			out
+			. append(
+				{
+					"id": k.ID,
+					"name": k.NAME,
+					"stage": k.STAGE,
+					"shape": k.SHAPE,
+					"header": k.HEADER,
+					"stride": k.STRIDE,
+				}
+			)
 		)
 	return out
 

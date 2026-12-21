@@ -13,6 +13,11 @@
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
+#ifndef TREE_GLASS
+#ifndef TREE_IMPOSTOR_BAKE
+#include "res://painter/shaders/painter_air.gdshaderinc"
+#endif
+#endif
 #ifdef TREE_BURN
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 #endif
@@ -1033,6 +1038,9 @@ void fragment() {
 		// limb coordinates).
 		ALBEDO = lp_plant_paint(v_pool, ALBEDO, wood ? normalize(v_wn).y : v_fn.y);
 	}
+#ifndef TREE_GLASS
+	ALBEDO = painter_air_apply(ALBEDO, v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+#endif
 #else
 	{
 		ROUGHNESS = 1.0;

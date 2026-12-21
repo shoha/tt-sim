@@ -33,6 +33,7 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
 #include "res://painter/shaders/painter_noise.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/painter_snow.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 
 // LINEAR [shade0, mid0, lit0, shade1, mid1, lit1] for each of the eight tones: 0 timber, 1 wall
 // stone, 2 thatch, 3 clay, 4 turf, 5 slate, 6 plaster, 7 spare (the thatch's again).
@@ -191,6 +192,7 @@ void light() {
 		col = mix(col, f_lit, smoothstep(tone_hi - f_soft.x, tone_hi + f_soft.x, x));
 		col = mix(f_shd, col, key_lit);
 		col = mix(col, f_shd, cast * cast_amount);
-		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), col);
+		vec3 out_col = lp_paint(col, lp_read(v_wp, f_n), col);
+		DIFFUSE_LIGHT += painter_air_apply(out_col, v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

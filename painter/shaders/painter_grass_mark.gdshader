@@ -405,6 +405,6 @@ void light() {
 		vec4 lp = lp_read(v_gp, vec3(0.0, 1.0, 0.0));
 		float tuft = light_pool_on > 0.0 ? mix(0.78, 1.14, clamp(f_tone, 0.0, 1.0)) : 1.0;
 		c = lp_paint(c, lp, selector_pal(0.9, f_variant) * f_dark) * tuft;
-		DIFFUSE_LIGHT += c * f_mul;
+		DIFFUSE_LIGHT += painter_air_apply(c * f_mul, v_gp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

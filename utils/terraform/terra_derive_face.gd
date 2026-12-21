@@ -156,6 +156,11 @@ func water_at(x: float, z: float) -> float:
 	return _d.call(&"water_at", x, z)
 
 
+## True when derive sample nearest world (x, z) is masked as a terrain hole.
+func hole_at(x: float, z: float) -> bool:
+	return _d.call(&"hole_at", x, z)
+
+
 ## The first ground hit along a ray: {"hit": bool, "pos": Vector3}.
 func raycast(from: Vector3, dir: Vector3, max_dist: float) -> Dictionary:
 	return _d.call(&"raycast", from, dir, max_dist)
@@ -241,6 +246,16 @@ func debug_set_sample(name: String, i: int, j: int, value: float, dirty_all: boo
 ## H2 at the map document's samples (MapDocument.heights), the whole array.
 func doc_heights() -> PackedFloat32Array:
 	return _d.call(&"doc_heights")
+
+
+## Hole mask at the map document's samples (1 byte per sample, 0 solid / 1 hole).
+func doc_holes() -> PackedByteArray:
+	return _d.call(&"doc_holes")
+
+
+## Compact 1-bit-per-document-sample hole bitset ((dw * dh + 7) / 8 bytes; empty when no holes).
+func doc_hole_bits() -> PackedByteArray:
+	return _d.call(&"doc_hole_bits")
 
 
 ## H2 over document rect `rect` compared bit for bit with `heights` (`doc_w` samples a row):

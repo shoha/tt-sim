@@ -107,8 +107,12 @@ func _check_honest(name: String, i: int, j: int, value: float) -> void:
 			continue
 		if spread >= 0:
 			moved += 1
-		assert_lte(spread, int(reach[a]), "%s changes within its declared reach from %s" % [a, name])
-		assert_true(after_inc[a] == after_full[a], "%s: the incremental derive equals the full one" % a)
+		assert_lte(
+			spread, int(reach[a]), "%s changes within its declared reach from %s" % [a, name]
+		)
+		assert_true(
+			after_inc[a] == after_full[a], "%s: the incremental derive equals the full one" % a
+		)
 	assert_gt(moved, 0, "setting %s moved something downstream" % name)
 
 
@@ -122,7 +126,7 @@ func test_each_read_is_an_input_or_written_earlier() -> void:
 		kinds[a["name"]] = a["kind"]
 	var written := {}
 	var stages: Array = n.call("stages")
-	assert_eq(stages.size(), 20, "eleven derive stages and nine Painted ones")
+	assert_eq(stages.size(), 21, "twelve derive stages and nine Painted ones")
 	for s: Dictionary in stages:
 		for r: String in s["reads"]:
 			assert_true(kinds.has(r), "%s reads a known array %s" % [s["name"], r])
@@ -133,7 +137,9 @@ func test_each_read_is_an_input_or_written_earlier() -> void:
 			assert_false(written.has(wr), "%s is written once (%s)" % [wr, s["name"]])
 			written[wr] = s["name"]
 		var graph: bool = s["shape"] == "graph"
-		assert_eq(int(s["halo"]) < 0, graph, "%s: only a graph stage has no sample halo" % s["name"])
+		assert_eq(
+			int(s["halo"]) < 0, graph, "%s: only a graph stage has no sample halo" % s["name"]
+		)
 	for name: String in kinds:
 		if kinds[name] != "input":
 			assert_true(written.has(name), "%s has a writer" % name)

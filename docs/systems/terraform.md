@@ -1347,10 +1347,13 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 52 one river one snap`
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, `terra 53 hole mask`
 (`test_terra_golden` checks it). The log below lists the strings newest first.
 
-`terra 52 one river one snap` (card legible X7): the drawn river's A/B switches are deleted. Every
+`terra 53 hole mask`: adds kind 20 (`hole`, `S_HOLES`, `A_HM`) for 1-bit terrain hole cutouts
+(caves and overhangs) packed into `grid_h2.a` (`tile_bytes` kind 4) and `doc_hole_bits()` for
+per-dirty-tile Jolt `HeightMapShape3D` NaN masking. Zero pre-existing derive arrays change. Before
+it, `terra 52 one river one snap` (card legible X7): the drawn river's A/B switches are deleted. Every
 drawn river is the continuous profile with the snapped fall's edge, pool and freeze rules; the
 environment variables `TT_RIVER_PROFILE` and `TT_RIVER_SNAP`, the `set_river_profile`,
 `set_river_snap` and `set_hold` methods, the extra snap rules (`SNAP_EXIT`, `SNAP_TIMED`,

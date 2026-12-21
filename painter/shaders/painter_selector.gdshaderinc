@@ -20,6 +20,7 @@
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 
 // Packed selector varyings (x variant, y mul, z wob, w frost) to stay well below Metal's
 // 31-varying ceiling.
@@ -614,15 +615,18 @@ void light() {
 		// lit side; a wall's leaves by their face), lit toward the source and falling away from it;
 		// ground cover takes the room's palette by the value the key's steps gave.
 #ifdef SELECTOR_SOLID
-		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_rock(f_lpw, plane, selector_pal(0.9, f_variant)) : key_c;
+		vec3 out_col = light_pool_on > 0.0 ? lp_rock(f_lpw, plane, selector_pal(0.9, f_variant)) : key_c;
+		DIFFUSE_LIGHT += painter_air_apply(out_col, f_lpw, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 #else
+		vec3 out_col;
 		if (light_pool_on > 0.0 && kind != 1 && kind != 3) {
 			vec3 fn = normalize(f_n);
 			vec3 crown = f_lpw - f_lpo.xyz - vec3(0.0, f_lpo.w, 0.0) + vec3(0.0, 0.0001, 0.0);
-			DIFFUSE_LIGHT += lp_plant_paint(lp_plant(f_lpo.xyz, f_lpw, kind == 5 ? fn : crown), selector_pal(0.9, f_variant), fn.y) * mul;
+			out_col = lp_plant_paint(lp_plant(f_lpo.xyz, f_lpw, kind == 5 ? fn : crown), selector_pal(0.9, f_variant), fn.y) * mul;
 		} else {
-			DIFFUSE_LIGHT += lp_paint(key_c, lp_read(f_lpw, vec3(0.0, 1.0, 0.0)), key_c);
+			out_col = lp_paint(key_c, lp_read(f_lpw, vec3(0.0, 1.0, 0.0)), key_c);
 		}
+		DIFFUSE_LIGHT += painter_air_apply(out_col, f_lpw, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 #endif
 	}
 }

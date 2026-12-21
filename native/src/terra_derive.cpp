@@ -11,6 +11,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 
+#include "terra_hole_core.h"
 #include "terra_kinds.h"
 #include "terra_pool.h"
 #include "terra_sha256.h"
@@ -309,11 +310,20 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 	float lo = 1e30f, hi = -1e30f;
 	for (int j = 0; j < nd; j++) {
 		for (int i = 0; i < nw; i++) {
-			float v = H2[int64_t(j0 + j * st) * g.w + i0 + i * st];
+			int64_t idx = int64_t(j0 + j * st) * g.w + i0 + i * st;
+			if (!HM.empty() && HM[idx] != 0) {
+				dst[j * nw + i] = std::numeric_limits<float>::quiet_NaN();
+				continue;
+			}
+			float v = H2[idx];
 			dst[j * nw + i] = v;
 			lo = std::min(lo, v);
 			hi = std::max(hi, v);
 		}
+	}
+	if (lo > hi) {
+		lo = 0.0f;
+		hi = 0.0f;
 	}
 	Dictionary out;
 	out["w"] = nw;
@@ -326,7 +336,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 52 one river one snap";
+	return "terra 53 hole mask";
 }
 
 Dictionary TerraDerive::snap_preview(const PackedFloat32Array &pts, double hw) const {
@@ -393,7 +403,7 @@ void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
 		a->assign(n, 0.0f);
 	}
 	LN.assign(n, terra::NO_LEVEL);
-	for (std::vector<uint8_t> *a : { &PM, &FM, &WM }) {
+	for (std::vector<uint8_t> *a : { &PM, &FM, &WM, &HM }) {
 		a->assign(n, 0);
 	}
 	for (std::vector<uint8_t> *a : { &PI, &PW, &CT }) {
@@ -1042,6 +1052,8 @@ uint8_t *TerraDerive::array_data(int a) {
 			return PW.data();
 		case A_CT:
 			return CT.data();
+		case A_HM:
+			return HM.data();
 		case A_SHB:
 			return reinterpret_cast<uint8_t *>(SHB.data());
 		case A_SHS:
@@ -1117,6 +1129,12 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 		case S_RULES:
 			rules_rect(rules, g, r, field_inputs(), CT.data());
 			break;
+		case S_HOLES: {
+			StampOut out;
+			out.HM = HM.data();
+			stamp_rect(ps.stage_p[S_HOLES], ps.stage_k[S_HOLES], ps.stage_r[S_HOLES], g, r, out);
+			break;
+		}
 		default: {
 			// The Painted stages, over the document samples of the derive rect.
 			const Rect d = doc_rect(r).clip(pplan.w, pplan.h);
@@ -1428,8 +1446,9 @@ Dictionary TerraDerive::derive_now() {
 	// and in the tile before it on an axis where it is that tile's shared last row or column.
 	{
 		std::vector<char> mark(g.ntiles(), 0);
+		Dirty col_chg = changed_in({ A_H2, A_HM });
 		for (int t = 0; t < g.ntiles(); t++) {
-			const Rect &c = chg5.t[t];
+			const Rect &c = col_chg.t[t];
 			if (c.empty()) {
 				continue;
 			}
@@ -1458,10 +1477,16 @@ Dictionary TerraDerive::derive_now() {
 			u = u.unite(c);
 		}
 		out["h2_rect"] = u.empty() ? Rect2i() : Rect2i(u.x0, u.y0, u.x1 - u.x0, u.y1 - u.y0);
-		// The displaced grid's heights layer (tile_bytes kind 4) also carries the carve's level and the
-		// ground before it (card river-walls): its changed region adds LN's, H0's and H1's.
+		Rect hu;
+		for (const Rect &c : ps.changed[A_HM].t) {
+			hu = hu.unite(c);
+		}
+		out["hole_rect"] = hu.empty() ? Rect2i() : Rect2i(hu.x0, hu.y0, hu.x1 - hu.x0, hu.y1 - hu.y0);
+		// The displaced grid's heights layer (tile_bytes kind 4) also carries the carve's level, the
+		// ground before it (card river-walls), and the 1-bit hole mask in .a: its changed region adds
+		// LN's, H0's, H1's and HM's.
 		Rect gu = u;
-		for (int a : { int(A_LN), int(A_H0), int(A_H1) }) {
+		for (int a : { int(A_LN), int(A_H0), int(A_H1), int(A_HM) }) {
 			for (const Rect &c : ps.changed[a].t) {
 				gu = gu.unite(c);
 			}
@@ -1572,7 +1597,8 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 				// knows its height over the water and how deep the river cut there.
 				const bool reach = !LN.empty() && LN[o] > NO_LEVEL * 0.5f;
 				const bool cut = !H0.empty() && !H1.empty() && H1[o] < H0[o] - CARVE_MARK_M;
-				const float v[4] = { H2[o], reach && cut ? LN[o] : NO_LEVEL, H0.empty() ? H2[o] : H0[o], 0.0f };
+				const float hole_v = !HM.empty() && HM[o] != 0 ? 1.0f : 0.0f;
+				const float v[4] = { H2[o], reach && cut ? LN[o] : NO_LEVEL, H0.empty() ? H2[o] : H0[o], hole_v };
 				std::memcpy(p, v, 16);
 			} else if (kind == 7) {
 				// The water layer (WaterGrid): the level a vertex stands at, its depth.
@@ -1618,14 +1644,32 @@ double TerraDerive::water_at(double x, double z) const {
 	return g.w > 1 ? g.bilinear(WL.data(), x, z) : 0.0;
 }
 
+bool TerraDerive::hole_at(double x, double z) const {
+	if (!std::isfinite(x) || !std::isfinite(z) || g.w < 2 || g.h < 2 ||
+			HM.size() < size_t(int64_t(g.w) * g.h)) {
+		return false;
+	}
+	double fx = g.fx(x);
+	double fz = g.fz(z);
+	if (!std::isfinite(fx) || !std::isfinite(fz)) {
+		return false;
+	}
+	int i = int(std::llround(std::clamp(fx, 0.0, double(g.w - 1))));
+	int j = int(std::llround(std::clamp(fz, 0.0, double(g.h - 1))));
+	return HM[int64_t(j) * g.w + i] != 0;
+}
+
 Dictionary TerraDerive::raycast(const Vector3 &from, const Vector3 &dir, double max_dist) const {
 	Dictionary out;
 	out["hit"] = false;
 	Vector3 d = dir.normalized();
 	double step = 0.1, prev = 0.0;
+	bool prev_above = from.y > height_at(from.x, from.z);
 	for (double t = 0.0; t <= max_dist; t += step) {
 		Vector3 p = from + d * t;
-		if (p.y <= height_at(p.x, p.z)) {
+		const double hp = height_at(p.x, p.z);
+		const bool above = p.y > hp;
+		if (!above && (t == 0.0 || prev_above) && !hole_at(p.x, p.z)) {
 			double a = prev, b = t;
 			for (int k = 0; k < 16; k++) {
 				double m = (a + b) * 0.5;
@@ -1637,10 +1681,13 @@ Dictionary TerraDerive::raycast(const Vector3 &from, const Vector3 &dir, double 
 				}
 			}
 			Vector3 hit = from + d * b;
-			out["hit"] = true;
-			out["pos"] = Vector3(hit.x, height_at(hit.x, hit.z), hit.z);
-			return out;
+			if (!hole_at(hit.x, hit.z)) {
+				out["hit"] = true;
+				out["pos"] = Vector3(hit.x, height_at(hit.x, hit.z), hit.z);
+				return out;
+			}
 		}
+		prev_above = above;
 		prev = t;
 	}
 	return out;
@@ -1847,6 +1894,7 @@ Dictionary TerraDerive::digests() const {
 	add("WM", WM);
 	add("PI", PI);
 	add("CT", CT);
+	add("HM", HM);
 	// The Painted stages' arrays (empty, so the empty hash, before a plan).
 	add("SHB", SHB);
 	add("SHS", SHS);
@@ -1890,7 +1938,7 @@ int64_t TerraDerive::memory_bytes() const {
 	for (const std::vector<float> *a : { &Hraw, &SW, &H0, &H1, &WL, &LN, &Hp, &H2, &SL, &DW, &DP, &DF, &HB, &CV }) {
 		n += int64_t(a->capacity()) * 4;
 	}
-	for (const std::vector<uint8_t> *a : { &PM, &FM, &WM, &PI, &PW, &CT, &SHD, &WD, &ZN, &ZC }) {
+	for (const std::vector<uint8_t> *a : { &PM, &FM, &WM, &PI, &PW, &CT, &HM, &SHD, &WD, &ZN, &ZC }) {
 		n += int64_t(a->capacity());
 	}
 	for (const std::vector<float> *a : { &SHB, &SHS, &SHG, &SHT, &RF, &sk_pos }) {
@@ -2036,6 +2084,7 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("tile_has_water", "tile"), &TerraDerive::tile_has_water);
 	ClassDB::bind_method(D_METHOD("height_at", "x", "z"), &TerraDerive::height_at);
 	ClassDB::bind_method(D_METHOD("water_at", "x", "z"), &TerraDerive::water_at);
+	ClassDB::bind_method(D_METHOD("hole_at", "x", "z"), &TerraDerive::hole_at);
 	ClassDB::bind_method(D_METHOD("raycast", "from", "dir", "max_dist"), &TerraDerive::raycast);
 	ClassDB::bind_method(D_METHOD("falls"), &TerraDerive::falls);
 	ClassDB::bind_method(D_METHOD("walls"), &TerraDerive::walls_out);
@@ -2053,6 +2102,8 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("kind_bounds", "kind", "data"), &TerraDerive::kind_bounds);
 	ClassDB::bind_method(D_METHOD("debug_kinds_in_order", "order"), &TerraDerive::debug_kinds_in_order);
 	ClassDB::bind_method(D_METHOD("doc_heights"), &TerraDerive::doc_heights);
+	ClassDB::bind_method(D_METHOD("doc_holes"), &TerraDerive::doc_holes);
+	ClassDB::bind_method(D_METHOD("doc_hole_bits"), &TerraDerive::doc_hole_bits);
 	ClassDB::bind_method(D_METHOD("doc_heights_diff", "heights", "doc_w", "rect"), &TerraDerive::doc_heights_diff);
 	ClassDB::bind_method(D_METHOD("doc_surfaces", "rect"), &TerraDerive::doc_surfaces);
 	ClassDB::bind_method(D_METHOD("write_doc", "name", "rect", "target"), &TerraDerive::write_doc);

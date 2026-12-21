@@ -10,6 +10,7 @@
 #include <godot_cpp/variant/variant_internal.hpp>
 
 #include "terra_derive.h"
+#include "terra_hole_core.h"
 
 namespace godot {
 
@@ -34,6 +35,37 @@ PackedFloat32Array TerraDerive::doc_heights() const {
 			o[int64_t(b) * dw + a] = row[2 * a];
 		}
 	}
+	return out;
+}
+
+PackedByteArray TerraDerive::doc_holes() const {
+	const int dw = doc_samples(g.w), dh = doc_samples(g.h);
+	PackedByteArray out;
+	if (HM.empty()) {
+		return out;
+	}
+	out.resize(int64_t(dw) * dh);
+	uint8_t *o = out.ptrw();
+	for (int b = 0; b < dh; b++) {
+		const uint8_t *row = HM.data() + int64_t(2 * b) * g.w;
+		for (int a = 0; a < dw; a++) {
+			o[int64_t(b) * dw + a] = row[2 * a];
+		}
+	}
+	return out;
+}
+
+PackedByteArray TerraDerive::doc_hole_bits() const {
+	PackedByteArray out;
+	if (HM.empty()) {
+		return out;
+	}
+	std::vector<uint8_t> bits;
+	if (doc_downsample_hole_bits(HM.data(), g.w, g.h, bits) == 0) {
+		return out;
+	}
+	out.resize(int64_t(bits.size()));
+	std::memcpy(out.ptrw(), bits.data(), bits.size());
 	return out;
 }
 

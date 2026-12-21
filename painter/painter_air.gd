@@ -27,6 +27,25 @@ extends CompositorEffect
 ## [member viewport]'s camera: rebuilt on the render thread from the scene data's projection they
 ## read every pixel as below the valley floor. PainterScene sets the color and amount fields at
 ## each take and zeroes the amounts on release.
+##
+## Renderer-aware guard & inline fallback (AirMode):
+## - Forward+ MSAA 0x (`AirMode.COMPOSITOR`): runs the native POST_OPAQUE compute CompositorEffect.
+## - Forward+ MSAA 2x/4x/8x (`AirMode.INLINE_FALLBACK`): Godot 4.7.2 Metal MSAA resolve overwrites
+##   POST_OPAQUE output even with access_resolved_color/depth; disables the compositor dispatch and
+##   publishes global shader uniforms (`painter_air_*`) for opaque Painted shaders'
+##   `painter_air.gdshaderinc` include, keeping water/waterfalls/GridOverlay 100% un-glazed with
+##   zero depth halos.
+## - Forward Mobile 0x/4x (`AirMode.INLINE_FALLBACK`): Mobile lacks POST_OPAQUE callbacks and
+##   color-target STORAGE_BIT; skips attaching the CompositorEffect (zero engine warnings/errors)
+##   and draws the exact same OKLab valley air + far darks via `painter_air.gdshaderinc`.
+
+enum AirMode { COMPOSITOR, INLINE_FALLBACK, DISABLED }
+
+const GLOBAL_AIR := &"painter_air_air"
+const GLOBAL_VALLEY := &"painter_air_valley"
+const GLOBAL_DARK := &"painter_air_dark"
+const GLOBAL_BAND := &"painter_air_band"
+const GLOBAL_LOOK := &"painter_air_look"
 
 const GLSL := """
 #version 450
@@ -185,6 +204,16 @@ void main() {
 }
 """
 
+## Mirrors the last values published to RenderingServer's global shader parameters (readable in
+## headless tests where RenderingServer.global_shader_parameter_get returns null).
+static var published: Dictionary = {
+	GLOBAL_AIR: Vector4(0.85, 0.0, 0.0, 0.0),
+	GLOBAL_VALLEY: Vector4(0.0, 0.0, 1.6, 1.2),
+	GLOBAL_DARK: Vector4(0.55, 0.0, 0.0, 0.0),
+	GLOBAL_BAND: Vector4(0.0, 0.0, 0.15, 0.0),
+	GLOBAL_LOOK: Vector4(4.0, 1.75, 0.16, 0.0),
+}
+
 ## The valley air's color (OKLab L, a, b) and the most of it any ground takes (0: none).
 var air := Vector3(0.85, 0.0, 0.0)
 var share := 0.0
@@ -233,6 +262,10 @@ var gold_chroma := 0.16
 var relief := 1.0
 ## The viewport whose camera the pass reads (LevelEnvironmentManager's world viewport).
 var viewport: Viewport = null
+## Effective rendering path chosen by `sync_mode()` (COMPOSITOR, INLINE_FALLBACK, or DISABLED).
+var active_mode: AirMode = AirMode.COMPOSITOR
+## Optional explicit AirMode override for tests/probes (-1 = automatic renderer/MSAA detection).
+var mode_override: int = -1
 
 # The camera terms of the frame about to be drawn (see the header); _ortho false skips the pass.
 var _ortho := false
@@ -247,18 +280,98 @@ var _sampler := RID()
 
 func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_OPAQUE
+	sync_mode()
 	RenderingServer.frame_pre_draw.connect(_pre_draw)
-	RenderingServer.call_on_render_thread(_build)
+	if supports_compositor():
+		RenderingServer.call_on_render_thread(_build)
 
 
 func _notification(what: int) -> void:
 	# The frame_pre_draw connection goes with the object (a callable on a freed object is dropped).
-	if what != NOTIFICATION_PREDELETE or _rd == null:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	if active_mode == AirMode.INLINE_FALLBACK:
+		clear_globals()
+	if _rd == null:
 		return
 	if _sampler.is_valid():
 		_rd.free_rid(_sampler)
 	if _shader.is_valid():
 		_rd.free_rid(_shader)
+
+
+## True when `rendering_method` supports the POST_OPAQUE compute CompositorEffect callback without
+## engine warnings (Forward+ only; Forward Mobile and Compatibility lack POST_OPAQUE support).
+static func supports_compositor_for(rendering_method: String) -> bool:
+	return rendering_method == "forward_plus"
+
+
+## Resolves the active PainterAir backend for `rendering_method` and viewport `msaa_3d`. Pure.
+static func resolve_mode(rendering_method: String, msaa_3d: Viewport.MSAA) -> AirMode:
+	if rendering_method == "forward_plus" and msaa_3d == Viewport.MSAA_DISABLED:
+		return AirMode.COMPOSITOR
+	if rendering_method in ["forward_plus", "mobile", "gl_compatibility"]:
+		return AirMode.INLINE_FALLBACK
+	return AirMode.DISABLED
+
+
+static func _set_global(param_name: StringName, value: Vector4) -> void:
+	published[param_name] = value
+	RenderingServer.global_shader_parameter_set(param_name, value)
+
+
+## Clears the inline fallback's global shader uniforms (safe outside Painted, on release, or on
+## test teardown).
+static func clear_globals() -> void:
+	_set_global(GLOBAL_AIR, Vector4(0.85, 0.0, 0.0, 0.0))
+	_set_global(GLOBAL_VALLEY, Vector4(0.0, 0.0, 1.6, 1.2))
+	_set_global(GLOBAL_DARK, Vector4(0.55, 0.0, 0.0, 0.0))
+	_set_global(GLOBAL_BAND, Vector4(0.0, 0.0, 0.15, 0.0))
+	_set_global(GLOBAL_LOOK, Vector4(4.0, 1.75, 0.16, 0.0))
+
+
+## True when the current renderer supports attaching the POST_OPAQUE CompositorEffect.
+func supports_compositor() -> bool:
+	return supports_compositor_for(RenderingServer.get_current_rendering_method())
+
+
+## True when the native POST_OPAQUE compute compositor path is active.
+func uses_compositor() -> bool:
+	return active_mode == AirMode.COMPOSITOR
+
+
+## True when the renderer-aware inline opaque-shader fallback path is active.
+func uses_inline_fallback() -> bool:
+	return active_mode == AirMode.INLINE_FALLBACK
+
+
+## Re-evaluates `active_mode` from the active renderer & viewport MSAA, toggles CompositorEffect
+## `enabled` accordingly, and syncs global shader uniforms.
+func sync_mode() -> AirMode:
+	var method := RenderingServer.get_current_rendering_method()
+	var msaa := viewport.msaa_3d if is_instance_valid(viewport) else Viewport.MSAA_DISABLED
+	if mode_override >= 0:
+		active_mode = mode_override as AirMode
+	else:
+		active_mode = resolve_mode(method, msaa)
+	enabled = active_mode == AirMode.COMPOSITOR
+	sync_globals()
+	return active_mode
+
+
+## Pushes or disables the inline fallback's global shader uniforms for the current camera & terms.
+func sync_globals() -> void:
+	var inline_on := active_mode == AirMode.INLINE_FALLBACK and _ortho and is_drawing()
+	if not inline_on:
+		_set_global(GLOBAL_LOOK, Vector4(float(mode), strength * relief, gold_chroma, 0.0))
+		return
+	_set_global(GLOBAL_AIR, Vector4(air.x, air.y, air.z, share))
+	_set_global(GLOBAL_VALLEY, Vector4(top, falloff, glow, warmth))
+	_set_global(GLOBAL_DARK, Vector4(dark.x, dark.y, dark.z, darks))
+	_set_global(
+		GLOBAL_BAND, Vector4(lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug))
+	)
+	_set_global(GLOBAL_LOOK, Vector4(float(mode), strength * relief, gold_chroma, 1.0))
 
 
 ## Whether the pass has anything to draw.
@@ -298,11 +411,11 @@ static func edge_depths(ycam: Vector4, mid: float) -> Vector2:
 func _pre_draw() -> void:
 	var camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
 	_ortho = camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
-	if not _ortho or not is_drawing():
-		return
-	_ycam = height_terms(camera, viewport.get_visible_rect().size)
-	_clip = Vector2(camera.near, camera.far)
-	_edges = edge_depths(_ycam, ground_mid)
+	if _ortho and is_drawing():
+		_ycam = height_terms(camera, viewport.get_visible_rect().size)
+		_clip = Vector2(camera.near, camera.far)
+		_edges = edge_depths(_ycam, ground_mid)
+	sync_mode()
 
 
 func _build() -> void:
@@ -322,7 +435,13 @@ func _build() -> void:
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
-	if _rd == null or not _pipeline.is_valid() or not is_drawing() or not _ortho:
+	if (
+		active_mode != AirMode.COMPOSITOR
+		or _rd == null
+		or not _pipeline.is_valid()
+		or not is_drawing()
+		or not _ortho
+	):
 		return
 	if callback_type != EFFECT_CALLBACK_TYPE_POST_OPAQUE:
 		return

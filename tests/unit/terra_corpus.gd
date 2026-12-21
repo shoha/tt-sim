@@ -106,6 +106,26 @@ static func build_sculpted(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 	c.add(TerraCore.STROKE, c.dabs(smooth))
 	c.add(TerraCore.SCULPT, c.bump_raster(c.at(8.0, 52.0), 24, 0.4))
 	c.add_drawn_water()
+	var hole_c := c.at(12.0, 26.0)
+	(
+		c
+		. add(
+			TerraCore.HOLE,
+			PackedFloat32Array(
+				[
+					0.0,
+					hole_c.x - 1.5,
+					hole_c.y - 1.5,
+					hole_c.x + 1.5,
+					hole_c.y - 1.5,
+					hole_c.x + 1.5,
+					hole_c.y + 1.5,
+					hole_c.x - 1.5,
+					hole_c.y + 1.5,
+				]
+			)
+		)
+	)
 	return c
 
 

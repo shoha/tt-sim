@@ -52,7 +52,7 @@ class TerraDerive : public RefCounted {
 	std::vector<terra::Prim> prims;
 	std::vector<terra::Rule> rules;
 	std::vector<float> Hraw, SW, H0, H1, WL, LN, Hp, H2, SL, DW, DP, DF, HB, CV;
-	std::vector<uint8_t> PM, FM, WM, PI, PW, CT;
+	std::vector<uint8_t> PM, FM, WM, PI, PW, CT, HM;
 	terra::Water water;
 	std::vector<terra::PathL> paths;
 	std::vector<terra::Wall> walls;
@@ -214,6 +214,7 @@ public:
 	bool tile_has_water(int64_t tile) const;
 	double height_at(double x, double z) const;
 	double water_at(double x, double z) const;
+	bool hole_at(double x, double z) const;
 	/// The first ground hit along a ray: {"hit": bool, "pos": Vector3}.
 	Dictionary raycast(const Vector3 &from, const Vector3 &dir, double max_dist) const;
 	/// Fall records, 7 floats each: x, z, tx, tz, top, bottom, width.
@@ -265,6 +266,10 @@ public:
 	/// The bridge (terra_bridge.cpp): H2 at the map document's samples (derive sample (2a, 2b) is
 	/// document sample (a, b)), the whole array, row-major (empty before a derive).
 	PackedFloat32Array doc_heights() const;
+	/// Document-grid hole mask (1 byte per doc sample, 0 solid / 1 hole; empty before setup).
+	PackedByteArray doc_holes() const;
+	/// Compact 1-bit-per-document-sample hole bitset ((dw * dh + 7) / 8 bytes; empty when no holes).
+	PackedByteArray doc_hole_bits() const;
 	/// H2 at the document's samples over document rect `rect` (clipped), compared bit for bit with
 	/// `heights` (the document's, `doc_w` samples a row): {"rect": the tight Rect2i of samples that
 	/// differ (empty when equal), "values": H2 over that rect, row-major}; plus "error" when the

@@ -43,6 +43,10 @@
 // The displaced grid's inputs (GroundGrid; off for the chunks, the skirt and the dabs).
 #include "res://shaders/ground_grid.gdshaderinc"
 
+#ifndef PAINTER_BAKE_OUT
+#include "res://painter/shaders/painter_air.gdshaderinc"
+#endif
+
 // The token ghost's ground mark (TokenGhost.GROUND_STENCIL, ghost-feet 2026-11-23): the painted
 // ground and its dabs write stencil 1 where they are the nearest surface, and token_ghost.gdshader
 // draws no line there, so a hillside in front of a token's feet never outlines them.
@@ -1760,7 +1764,9 @@ void fragment() {
 		clip_a *= inv_w;
 		clip_b *= inv_w;
 #else
-	if (clip_w >= PCLIP_FULL) {
+	// Gate on clip_a.a >= clip_w * 0.99 so bilinear/mipmap taps touching transparent baked
+	// terrain-hole texels fall back cleanly to live shading with zero dark rim bleed.
+	if (clip_w >= PCLIP_FULL && clip_a.a >= clip_w * 0.99) {
 		clip_a /= clip_w;
 		clip_b /= clip_w;
 #endif
@@ -2693,7 +2699,7 @@ void light() {
 			}
 			col = mix(col, col * TOK_SEAT_TONE, clamp(seat * tok_seat, 0.0, 1.0));
 		}
-		DIFFUSE_LIGHT += col;
+		DIFFUSE_LIGHT += painter_air_apply(col, vec3(v_xz.x, v_wy, v_xz.y), INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }
 #endif

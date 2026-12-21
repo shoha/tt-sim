@@ -44,6 +44,7 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 #include "res://painter/shaders/painter_structure_common.gdshaderinc"
 #include "res://painter/shaders/painter_snow.gdshaderinc"
 #include "res://painter/shaders/painter_building_burn.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 
 // 0 plaster, 1 stone, 2 log, 3 boards, 4 timber, 5 tile, 6 slate, 7 shingle, 8 thatch, 9 turf.
 uniform int pattern = 0;
@@ -390,6 +391,7 @@ void light() {
 		// the key's cast shadow: the key gives no light there, and a shadow's straight edge would
 		// cut the pool's band.
 		float foot_m = pattern >= 5 ? 0.0 : v_foot;
-		DIFFUSE_LIGHT += light_pool_on > 0.0 ? lp_wall(open, f_course, v_wp, f_n, foot_m) : col;
+		vec3 out_col = light_pool_on > 0.0 ? lp_wall(open, f_course, v_wp, f_n, foot_m) : col;
+		DIFFUSE_LIGHT += painter_air_apply(out_col, v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

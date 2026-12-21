@@ -530,3 +530,80 @@ func test_per_chunk_lean_routing_works_on_displaced_ground_grid_tiles() -> void:
 	assert_gt(stats["lean"], 0, "flat plateau GroundGrid tiles route to lean")
 	assert_gt(stats["combined"], 0, "steep gorge GroundGrid tiles stay on combined")
 	surfaces.release()
+
+
+func test_painted_clipmap_routes_terrain_hole_chunks_to_combined_and_never_lean() -> void:
+	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass_meadow", "hole_clip", 23)
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	map.add_child(terrain)
+
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(map, STATE))
+	var cm := GroundClipmap.new()
+	cm.terrain = terrain
+	cm.forced = true
+	terrain.add_child(cm)
+	_mark_top_level_baked(cm, 60.0)
+
+	# Flat map with no holes: every chunk takes lean.
+	var initial := cm.chunk_routing_stats()
+	assert_eq(initial["combined"], 0, "flat hole-free map routes 0 chunks to combined")
+	assert_gt(initial["lean"], 0, "flat hole-free map routes all chunks to lean")
+
+	# Cut a terrain hole strictly inside chunk (-2, -2) (around world (-15, -15), away from
+	# neighboring chunk borders past LEAN_TERRAIN_HOLE_PAD_M = 1.0 m).
+	var hole_sample := doc.world_to_sample(Vector2(-15.0, -15.0))
+	var hx := roundi(hole_sample.x)
+	var hz := roundi(hole_sample.y)
+	for dz in range(-2, 3):
+		for dx in range(-2, 3):
+			doc.set_hole(hx + dx, hz + dz, true)
+	terrain.ground_edited.emit(Rect2i(hx - 2, hz - 2, 5, 5))
+	cm._end_patch()
+
+	var hole_chunk := terrain.get_chunk(Vector2i(-2, -2))
+	var far_chunk := terrain.get_chunk(Vector2i(1, 1))
+	assert_not_null(hole_chunk)
+	assert_not_null(far_chunk)
+	assert_eq(
+		hole_chunk.material_override,
+		surfaces.ground_material(),
+		"chunk bearing a terrain hole stays on combined (never lean)"
+	)
+	assert_eq(
+		far_chunk.material_override,
+		surfaces.ground_fast_material(),
+		"unaffected flat chunk stays on lean"
+	)
+
+	# Restoring solid ground returns the chunk to lean once re-synced.
+	for dz in range(-2, 3):
+		for dx in range(-2, 3):
+			doc.set_hole(hx + dx, hz + dz, false)
+	terrain.ground_edited.emit(Rect2i(hx - 2, hz - 2, 5, 5))
+	cm._end_patch()
+	assert_eq(
+		hole_chunk.material_override,
+		surfaces.ground_fast_material(),
+		"chunk returns to lean after terrain hole is restored"
+	)
+
+	# Verify shader contracts: both lean & combined inherit ground_grid NaN hole collapse,
+	# and combined gates baked clipmap sampling on alpha so rim taps never bleed dark hole texels.
+	var body_src := FileAccess.get_file_as_string(
+		"res://painter/shaders/painter_ground_body.gdshaderinc"
+	)
+	assert_string_contains(
+		body_src,
+		"clip_a.a >= clip_w * 0.99",
+		"combined clipmap shader falls back to live shading on baked hole-rim alpha bleed"
+	)
+	var grid_src := FileAccess.get_file_as_string("res://shaders/ground_grid.gdshaderinc")
+	assert_string_contains(
+		grid_src, "vc.a > 0.5", "ground_grid NaN collapse applies to both lean and combined"
+	)
+	assert_string_contains(grid_src, "textureSize(grid_h2, 0)", "ground_grid guards grid_h2 bounds")
+	surfaces.release()

@@ -11,6 +11,7 @@ render_mode skip_vertex_transform, cull_disabled, specular_disabled, ambient_lig
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 
 uniform sampler2DArray impostor_atlas_a : filter_nearest, repeat_disable;
 uniform sampler2DArray impostor_atlas_b : filter_nearest, repeat_disable;
@@ -293,6 +294,7 @@ void fragment() {
 	if (light_pool_on > 0.0) {
 		ALBEDO = lp_plant_paint(v_pool, ALBEDO, ln.y);
 	}
+	ALBEDO = painter_air_apply(ALBEDO, wp_surf, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	ROUGHNESS = 1.0;
 	// Match block-in's view-space crown normal and evaluate directional shadow reception on the
 	// reconstructed outer 3D crown surface so shadow_normal_bias pushes outward, not toward camera.

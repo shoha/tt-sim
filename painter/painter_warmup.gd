@@ -94,9 +94,14 @@ const TREE_BLOCKIN_GLASS := "res://painter/shaders/painter_tree_blockin_glass.gd
 const TREE_IMPOSTOR := "res://painter/shaders/painter_tree_impostor.gdshader"
 const TREE_BAKE_BLOCKIN := "res://painter/shaders/painter_tree_impostor_bake_blockin.gdshader"
 const TREE_BAKE_STROKE := "res://painter/shaders/painter_tree_impostor_bake_stroke.gdshader"
-## The water's two shaders (PainterWater.SHADER, FALL_SHADER).
+## The water's shaders (PainterWater.SHADER, FALL_SHADER, plus detached elevated water & falls).
 const WATER := "res://painter/shaders/painter_water.gdshader"
 const WATERFALL := "res://painter/shaders/painter_waterfall.gdshader"
+const WATER_LAYER := "res://painter/shaders/painter_water_layer.gdshader"
+const BALLISTIC_WATERFALL := "res://painter/shaders/painter_ballistic_waterfall.gdshader"
+const WATERFALL_MIST := "res://painter/shaders/painter_waterfall_mist.gdshader"
+## Snap-fitted cave/overhang collar & stone aqueduct masonry rock shader.
+const CAVE_ROCK := "res://painter/shaders/painter_cave_rock.gdshader"
 ## The sky (PainterScene.SKY_SHADER) draws through a Sky, not a mesh: it is only compiled here.
 const SKY := "res://painter/shaders/painter_sky.gdshader"
 ## The vertex layouts the painter draws, as the slots each fills (the engine adds the tangent flag
@@ -164,6 +169,13 @@ const LAYOUT_WATER: Array[int] = [
 	Mesh.ARRAY_CUSTOM1,
 	Mesh.ARRAY_INDEX
 ]
+const LAYOUT_BALLISTIC_FALL: Array[int] = [
+	Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_INDEX
+]
+const LAYOUT_FALL_MIST: Array[int] = [
+	Mesh.ARRAY_VERTEX, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX
+]
+const BALLISTIC_FALL_FLAGS := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 ## What the manner meshes carry in CUSTOM0 and CUSTOM1 (PainterMannerMesh.FORMAT: CUSTOM1 one float,
 ## the ledge width).
 const MANNER_FLAGS := (
@@ -250,7 +262,11 @@ static func base_shaders() -> PackedStringArray:
 			TREE_BAKE_BLOCKIN,
 			TREE_BAKE_STROKE,
 			WATER,
-			WATERFALL
+			WATERFALL,
+			WATER_LAYER,
+			BALLISTIC_WATERFALL,
+			WATERFALL_MIST,
+			CAVE_ROCK
 		]
 	)
 
@@ -427,6 +443,16 @@ static func collect(bare: bool) -> Array[Dictionary]:
 	_add(samples, "water", WATER, LAYOUT_PLAIN, 0)
 	_add(samples, "water_framed", WATER, LAYOUT_WATER, FRAME_FLAGS)
 	_add(samples, "waterfall", WATERFALL, LAYOUT_FALL, FRAME_FLAGS)
+	_add(samples, "water_layer", WATER_LAYER, LAYOUT_WATER, FRAME_FLAGS)
+	_add(
+		samples,
+		"ballistic_waterfall",
+		BALLISTIC_WATERFALL,
+		LAYOUT_BALLISTIC_FALL,
+		BALLISTIC_FALL_FLAGS
+	)
+	_add(samples, "waterfall_mist", WATERFALL_MIST, LAYOUT_FALL_MIST, 0)
+	_add(samples, "cave_rock", CAVE_ROCK, LAYOUT_YARD, 0)
 	# Painted life (PainterLife): the mist ribbons are plain meshes, the motes one MultiMesh.
 	_add(samples, "life_mist", PainterLife.MIST_SHADER, LAYOUT_PLAIN, 0)
 	_add(samples, "life_mote", PainterLife.MOTE_SHADER, LAYOUT_PLAIN, 0)
