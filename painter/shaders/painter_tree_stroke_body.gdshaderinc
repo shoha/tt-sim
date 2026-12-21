@@ -21,11 +21,35 @@
 #include "res://painter/shaders/painter_tree.gdshaderinc"
 #include "res://painter/shaders/light_pool.gdshaderinc"
 #ifndef TREE_GLASS
+#ifndef TREE_IMPOSTOR_BAKE
 #include "res://painter/shaders/painter_air.gdshaderinc"
+#endif
 #endif
 #ifdef TREE_BURN
 #include "res://painter/shaders/painter_tree_burn.gdshaderinc"
 varying flat float v_heat;
+#endif
+#ifdef TREE_IMPOSTOR_BAKE
+uniform int bake_pass = 0;
+uniform vec3 bake_center = vec3(0.0);
+uniform float bake_radius = 10.0;
+uniform vec3 bake_view_dir = vec3(0.0, 0.0, 1.0);
+
+float bake_role_enc(float r_in, bool dep_fixed) {
+	if (dep_fixed) {
+		return 1.0;
+	}
+	if (r_in < 0.5) {
+		return 0.0;
+	}
+	if (abs(r_in - 1.0) < 0.5) {
+		return 0.25;
+	}
+	if (r_in > 7.5) {
+		return 0.5;
+	}
+	return 0.75;
+}
 #endif
 
 uniform sampler2DArray brushes : filter_linear_mipmap, repeat_disable;
@@ -91,9 +115,11 @@ varying vec2 v_uv;
 // tt-sim: the stroke's canopy fade key (-1 a stem stroke, kept); the fragment's world point for
 // light()'s cast step (light() has no VERTEX).
 varying flat float v_key;
+#ifndef TREE_IMPOSTOR_BAKE
 // The brush window's ghost of this tree, 0..1 (live_tree_ghost).
 varying flat float v_ghost;
 varying vec3 v_wp_light;
+#endif
 
 vec4 mt(int addr, int layer) {
 	return texelFetch(mass_tex, ivec3(addr & 255, addr >> 8, layer), 0);
@@ -992,7 +1018,11 @@ void vertex() {
 				edge = crown_edge18(ndl);
 			}
 			float rim = 1.0 - max(0.0, dot(normalize(mix(wn, fnw, 0.7 * has_form)), to_cam));
+#ifdef TREE_IMPOSTOR_BAKE
+			edge = max(0.35, rim * rim);
+#else
 			edge = max(edge, rim * rim);
+#endif
 			if (is_mark || flick) {
 				edge = 1.0;
 			}
@@ -1219,6 +1249,21 @@ void vertex() {
 				}
 				v_col = is_shadow ? lp_room(lp_read(anchor, vec3(0.0, 1.0, 0.0)), v_col) : lp_plant_paint(lp_plant(MODEL_MATRIX[3].xyz, anchor, lp_n), v_col, fnw.y);
 			}
+#ifdef TREE_IMPOSTOR_BAKE
+			{
+				float b_role = (is_mark && (mk & 2) != 0) ? 5.0 : role;
+				float b_bias = -under * 0.35 * calm * crown_occ + jit + (value - 1.0) * 0.35;
+				float b_depth = clamp(dot(center - bake_center, bake_view_dir) / max(2.0 * bake_radius, 0.01) + 0.5, 0.0, 1.0);
+				float b_snow_r = foliage ? clamp(smoothstep(0.1, 0.55, wn.y) / max(dep_threshold(anchor, fract(rnd * 23.17 + 0.4)), 0.15) * 0.25, 0.0, 1.0) : 0.0;
+				if (bake_pass == 0) {
+					v_col = vec3(bake_role_enc(b_role, false), clamp(b_bias * 0.5 + 0.5, 0.0, 1.0), clamp(variant, 0.0, 1.0));
+				} else if (bake_pass == 1) {
+					v_col = clamp(normalize(ln) * 0.5 + 0.5, vec3(0.0), vec3(1.0));
+				} else {
+					v_col = vec3(b_depth, b_snow_r, 0.0);
+				}
+			}
+#endif
 			if (silhouette > 1.5) {
 				v_col = foliage && !is_shadow ? vec3(0.0) : vec3(1.0);
 			} else if (silhouette > 0.5) {
@@ -1232,11 +1277,13 @@ void vertex() {
 	// A tree standing in a held live Water stroke's water gives way into its foot, crown and stems
 	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
 	// so does a tree a landing drops or brings (its stamp, PainterTreeSettle).
+#ifndef TREE_IMPOSTOR_BAKE
 	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, int(INSTANCE_CUSTOM.x + 0.5)), 0).w) : 0.0;
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w);
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
+#endif
 #ifdef TREE_GLASS
 	if (!tree_glass_drawn(v_ghost, INV_VIEW_MATRIX)) {
 		VERTEX = vec3(0.0, 0.0, 1.0e4);
@@ -1308,18 +1355,23 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 #endif
 	ROUGHNESS = 1.0;
+#ifndef TREE_IMPOSTOR_BAKE
 	tree_fades(VERTEX, INV_VIEW_MATRIX, v_key, v_key < 0.0);
 	tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
 	v_wp_light = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
+#endif
 #ifdef TREE_GLASS
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
 #else
+#ifndef TREE_IMPOSTOR_BAKE
 	ALBEDO = painter_air_apply(ALBEDO, v_wp_light, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+#endif
 #endif
 }
 
+#ifndef TREE_IMPOSTOR_BAKE
 // The color is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool
 // shade where its cast shadow falls (tree_cast). Strokes cast no shadow (their nodes do not).
 // Under the light pools (light_pool.gdshaderinc) the vertex stage has painted the stroke, and the
@@ -1329,3 +1381,4 @@ void light() {
 		DIFFUSE_LIGHT += light_pool_on > 0.0 ? vec3(1.0) : mix(vec3(1.0), cast_tint, tree_cast(ATTENUATION, v_wp_light));
 	}
 }
+#endif

@@ -73,7 +73,7 @@ void sample_fields(const Doc &doc, Rect2i rect, std::vector<float> *curvature_gr
 	in.end_cos = doc.end_cos;
 	const int64_t width = out.size.x;
 	std::vector<float> curvature((size_t)(width * out.size.y)), steep((size_t)(width * out.size.y));
-	rule_fields(in, out, curvature.data(), steep.data());
+	rule_fields(in, { out.position.x, out.position.y, out.size.x, out.size.y }, curvature.data(), steep.data());
 	for (int64_t oz = 0; oz < out.size.y; oz++) {
 		const int64_t g = (out.position.y + oz) * columns + out.position.x;
 		if (curvature_grid != nullptr) {

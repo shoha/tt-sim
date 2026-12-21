@@ -45,6 +45,8 @@ const CODES: Dictionary = {
 	"coping": CODE_WALL,
 	"roof_slope": CODE_ROOF,
 	"roof_part": CODE_ROOF,
+	"roof_round": CODE_ROOF,
+	"roof_profile": CODE_ROOF,
 	"roof_flat": CODE_FLAT,
 	"gable_end": CODE_GABLE,
 	"beam": CODE_BOX,
@@ -198,7 +200,10 @@ static func hand_at(p: Vector3, field: Dictionary) -> Vector3:
 		(1.0 - ax * ax)
 		* (
 			HAND_EAVE_SAG_M * clampf((p.y - foot) / maxf(eave - foot, 0.5), 0.0, 1.0)
-			+ (HAND_SAG_M - HAND_EAVE_SAG_M) * clampf((p.y - eave) / maxf(top - eave, 0.5), 0.0, 1.0)
+			+ (
+				(HAND_SAG_M - HAND_EAVE_SAG_M)
+				* clampf((p.y - eave) / maxf(top - eave, 0.5), 0.0, 1.0)
+			)
 		)
 	)
 	var prof := sin(PI * clampf((p.y - foot) / maxf(eave - foot, 0.5), 0.0, 1.0))
@@ -220,6 +225,8 @@ static func hand_frame(records: Dictionary, eave: float) -> Dictionary:
 	for rec: Dictionary in records.values():
 		var kind := str(rec["kind"])
 		if kind == "wall_face":
+			if str(rec.get("frame", "")) == "cylindrical":
+				return {}
 			walls.append(rec)
 			if STONE_WALLS.has(str(rec.get("material", ""))):
 				stone += 1
@@ -405,6 +412,8 @@ static func build(
 			ledges[k].y if k < ledges.size() else 0.0,
 			uvs[k] if k < uvs.size() else Vector2.ZERO
 		)
+	var seam_dups: Dictionary = {}
+	var work_idx := _unwrap_cylindrical_seams(m, index, seam_dups)
 	_stand_off(m, opts.get("walls", {}))
 	var cut_idx := PackedInt32Array()
 	var mids: Dictionary = {}
@@ -414,8 +423,8 @@ static func build(
 	# between short edges, so their drawn Ts open under about 3 mm and are left; the uncut shadow's
 	# are closed as everywhere.
 	var ts := _wall_ts(m, index)
-	for t in range(0, index.size() - 2, 3):
-		var tri := [index[t], index[t + 1], index[t + 2]]
+	for t in range(0, work_idx.size() - 2, 3):
+		var tri := [work_idx[t], work_idx[t + 1], work_idx[t + 2]]
 		if cut and CUT_CODES.has(m.code(tri[0])):
 			_cut(m, tri, mids, cut_idx, SEG_M, Vector3.ZERO)
 		elif hand_walls and m.code(tri[0]) == CODE_WALL:
@@ -439,6 +448,8 @@ static func build(
 		_sink_trim(m, opts)
 	if not hand_walls:
 		m.pos = _close_ts(m.pos, ts)
+		for dup: int in seam_dups:
+			m.pos[dup] = m.pos[int(seam_dups[dup])]
 	var moved := src.duplicate()
 	for k in moved.size():
 		moved[k] += wander_at(moved[k], opts)
@@ -461,8 +472,170 @@ static func build(
 	return {
 		"draw": draw,
 		"shadow": shadow,
+		"pieces": m.pieces,
 		"triangles": [index.size() / 3, cut_idx.size() / 3, index.size() / 3]
 	}
+
+
+## Piece-local (u, v) meters for vertex `p` on manner record `r`, supporting planar, cylindrical,
+## conical, and curved profile frames. Pure.
+static func frame_uv(p: Vector3, r: Dictionary) -> Vector2:
+	var fk := PainterMannerPieces.frame_kind_of(r)
+	if fk == PainterMannerPieces.FRAME_CYLINDRICAL:
+		var c: Vector3 = r.get("axis_centre", r["origin"])
+		var ang := fposmod(atan2(p.z - c.z, p.x - c.x) - float(r.get("angle0", 0.0)), TAU)
+		var u_len := float(r["u_len"])
+		var v_val := p.y - c.y
+		return Vector2(ang / TAU * u_len, v_val)
+	if fk == PainterMannerPieces.FRAME_CONICAL:
+		var base: Vector3 = r.get("base", r["origin"])
+		var apex: Vector3 = r.get("apex", base + Vector3.UP)
+		var ang := fposmod(atan2(p.z - base.z, p.x - base.x) - float(r.get("angle0", 0.0)), TAU)
+		var u_len := float(r["u_len"])
+		var v_len := float(r["v_len"])
+		var rise := maxf(apex.y - base.y, 1e-4)
+		var t := clampf((p.y - base.y) / rise, 0.0, 1.0)
+		return Vector2(ang / TAU * u_len, t * v_len)
+	if fk == PainterMannerPieces.FRAME_PROFILE:
+		var d: Vector3 = p - (r["origin"] as Vector3)
+		var u_val := d.dot(r["u"])
+		var pts: Array = r.get("profile_pts", [])
+		if pts.size() >= 2:
+			var across: Vector3 = r.get("profile_across", r["v"])
+			var q := Vector2(d.dot(across), d.y)
+			return Vector2(u_val, _profile_arc(q, pts))
+		return Vector2(u_val, d.dot(r["v"]))
+	var d: Vector3 = p - (r["origin"] as Vector3)
+	return Vector2(d.dot(r["u"]), d.dot(r["v"]))
+
+
+## Nearest arc-length coordinate along a 2D roof profile polyline `pts` ([Vector3(across, y, arc)]).
+static func _profile_arc(q: Vector2, pts: Array) -> float:
+	var best_d2 := INF
+	var best_s := 0.0
+	for i in pts.size() - 1:
+		var a3: Vector3 = pts[i]
+		var b3: Vector3 = pts[i + 1]
+		var a := Vector2(a3.x, a3.y)
+		var b := Vector2(b3.x, b3.y)
+		var ab := b - a
+		var len2 := ab.length_squared()
+		var t := clampf((q - a).dot(ab) / len2, 0.0, 1.0) if len2 > 1e-9 else 0.0
+		var d2 := q.distance_squared_to(a + ab * t)
+		if d2 < best_d2:
+			best_d2 = d2
+			best_s = lerpf(a3.z, b3.z, t)
+	return best_s
+
+
+## Distance in meters from piece coordinate `fuv` to the nearest wash boundary (outer frame edges
+## and, on wall faces, window/door openings). Pure.
+static func wash_edge_sd(fuv: Vector2, r: Dictionary) -> float:
+	var u_len := maxf(float(r.get("u_len", 0.0)), 0.001)
+	var v_len := maxf(float(r.get("v_len", 0.0)), 0.001)
+	var fk := PainterMannerPieces.frame_kind_of(r)
+	var dy := minf(fuv.y, v_len - fuv.y)
+	var sd := dy
+	if fk != PainterMannerPieces.FRAME_CYLINDRICAL and fk != PainterMannerPieces.FRAME_CONICAL:
+		sd = minf(sd, minf(fuv.x, u_len - fuv.x))
+	for h: Dictionary in r.get("holes", []):
+		var hu0 := float(h["u0"])
+		var hu1 := float(h["u1"])
+		var hv0 := float(h["v0"])
+		var hv1 := float(h["v1"])
+		var dx_h := maxf(hu0 - fuv.x, fuv.x - hu1)
+		var dy_h := maxf(hv0 - fuv.y, fuv.y - hv1)
+		var dh := Vector2(maxf(dx_h, 0.0), maxf(dy_h, 0.0)).length()
+		sd = minf(sd, dh)
+	return maxf(sd, 0.0)
+
+
+## Per-vertex concave cavity pooling weight (0..1): high in recessed reveals/soffits (normal turned
+## away from piece normal), wall foot/eave creases, and near trim/opening junctions. Pure.
+static func vertex_cavity(
+	_p: Vector3, n: Vector3, fuv: Vector2, wash_sd: float, r: Dictionary
+) -> float:
+	var cav := 0.0
+	var rn: Vector3 = r.get("n", n)
+	if rn.length_squared() > 0.01:
+		var facing := n.dot(rn)
+		if facing < 0.5:
+			cav = maxf(cav, clampf((0.5 - facing) * 0.9, 0.0, 0.8))
+	var v_len := maxf(float(r.get("v_len", 0.0)), 0.01)
+	var kind := str(r.get("kind", ""))
+	if kind == "wall_face" or kind == "gable_end":
+		cav = maxf(cav, (1.0 - clampf(fuv.y / 0.4, 0.0, 1.0)) * 0.65)
+		cav = maxf(cav, (1.0 - clampf((v_len - fuv.y) / 0.3, 0.0, 1.0)) * 0.5)
+	cav = maxf(cav, (1.0 - clampf(wash_sd / 0.14, 0.0, 1.0)) * 0.35)
+	return clampf(cav, 0.0, 1.0)
+
+
+## Unwraps azimuth UV2.x across the 0/u_len seam (and splits cone apex vertices per fan triangle)
+## so cylindrical/conical triangles never interpolate backward across the circumference. Records
+## duplicated vertex -> source vertex in `seam_dups` so T-closure stays sealed across seams. Pure.
+static func _unwrap_cylindrical_seams(
+	m: Grow, index: PackedInt32Array, seam_dups: Dictionary
+) -> PackedInt32Array:
+	var has_wrap := false
+	for r_v in m.rec:
+		if r_v != null:
+			var fk := PainterMannerPieces.frame_kind_of(r_v as Dictionary)
+			if (
+				fk == PainterMannerPieces.FRAME_CYLINDRICAL
+				or fk == PainterMannerPieces.FRAME_CONICAL
+			):
+				has_wrap = true
+				break
+	if not has_wrap:
+		return index
+	var out := index.duplicate()
+	var split_cache: Dictionary = {}
+	for t in range(0, out.size() - 2, 3):
+		var i0 := out[t]
+		var i1 := out[t + 1]
+		var i2 := out[t + 2]
+		var rec_v: Variant = m.rec[i0]
+		if rec_v == null:
+			continue
+		var r: Dictionary = rec_v
+		var fk := PainterMannerPieces.frame_kind_of(r)
+		if fk != PainterMannerPieces.FRAME_CYLINDRICAL and fk != PainterMannerPieces.FRAME_CONICAL:
+			continue
+		var u_len := float(r["u_len"])
+		if u_len <= 0.01:
+			continue
+		var ids := [i0, i1, i2]
+		# Cone apex split: a vertex right on the axis takes the midpoint azimuth of the other two.
+		if fk == PainterMannerPieces.FRAME_CONICAL:
+			var base: Vector3 = r.get("base", r["origin"])
+			for j in 3:
+				var vi: int = ids[j]
+				var dp := Vector2(m.pos[vi].x - base.x, m.pos[vi].z - base.z)
+				if dp.length() < 0.01:
+					var ua := m.uv2[ids[(j + 1) % 3]].x
+					var ub := m.uv2[ids[(j + 2) % 3]].x
+					if absf(ua - ub) > u_len * 0.5:
+						if ua < ub:
+							ua += u_len
+						else:
+							ub += u_len
+					var dup := m.dup_uv2(vi, Vector2((ua + ub) * 0.5, m.uv2[vi].y))
+					seam_dups[dup] = vi
+					out[t + j] = dup
+					ids[j] = dup
+		var u0 := m.uv2[ids[0]].x
+		var u1 := m.uv2[ids[1]].x
+		var u2 := m.uv2[ids[2]].x
+		if maxf(u0, maxf(u1, u2)) - minf(u0, minf(u1, u2)) > u_len * 0.5:
+			for j in 3:
+				var vi: int = ids[j]
+				if m.uv2[vi].x < u_len * 0.5:
+					if not split_cache.has(vi):
+						var dup := m.dup_uv2(vi, Vector2(m.uv2[vi].x + u_len, m.uv2[vi].y))
+						split_cache[vi] = dup
+						seam_dups[dup] = int(seam_dups.get(vi, vi))
+					out[t + j] = int(split_cache[vi])
+	return out
 
 
 ## A mesh's arrays as they grow (the cut's midpoints and the fringe's teeth are appended).
@@ -473,13 +646,34 @@ class Grow:
 	## The recipe's UV (a log end's disc); zero where the source has none.
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
+	## CUSTOM0: [piece_id, cavity, wash_edge_sd, floor_flag].
 	var cus := PackedFloat32Array()
 	## CUSTOM1: each vertex's ledge width (FORMAT).
 	var ledge := PackedFloat32Array()
+	## Packed per-piece RGBA32F table (2 texels = 8 floats per 1-based piece_id).
+	var pieces := PackedFloat32Array()
 	## The record of each vertex (null where none).
 	var rec: Array = []
-	## Record id -> its CUSTOM0 (z, w) (code_and_accent), made once per piece.
-	var _zw: Dictionary = {}
+	## Piece key -> 1-based piece_id in `pieces`.
+	var _pid: Dictionary = {}
+
+	func ensure_piece(r: Dictionary) -> int:
+		var id := str(r["id"])
+		if _pid.has(id):
+			return int(_pid[id])
+		var zw := PainterMannerMesh.code_and_accent(r)
+		pieces.append_array(PainterMannerPieces.pack_record(r, zw))
+		var pid := pieces.size() / PainterMannerPieces.FLOATS_PER_PIECE
+		_pid[id] = pid
+		return pid
+
+	func ensure_raw_piece(key: String, raw: PackedFloat32Array) -> int:
+		if _pid.has(key):
+			return int(_pid[key])
+		pieces.append_array(raw)
+		var pid := pieces.size() / PainterMannerPieces.FLOATS_PER_PIECE
+		_pid[key] = pid
+		return pid
 
 	func add(
 		p: Vector3,
@@ -498,20 +692,35 @@ class Grow:
 		var rec_v: Variant = r_in
 		if rec_v == null:
 			uv2.append(Vector2.ZERO)
-			cus.append_array(PackedFloat32Array([0.0, 0.0, 0.0, 0.5]))
+			cus.append_array(PackedFloat32Array([0.0, 0.0, 0.0, 0.0]))
 		else:
 			var r: Dictionary = rec_v
-			var d: Vector3 = p - (r["origin"] as Vector3)
-			uv2.append(Vector2(d.dot(r["u"]), d.dot(r["v"])))
-			var id := str(r["id"])
-			if not _zw.has(id):
-				_zw[id] = PainterMannerMesh.code_and_accent(r)
-			var zw: Vector2 = _zw[id]
-			cus.append_array(PackedFloat32Array([float(r["u_len"]), float(r["v_len"]), zw.x, zw.y]))
+			var fuv := PainterMannerMesh.frame_uv(p, r)
+			uv2.append(fuv)
+			var pid := ensure_piece(r)
+			var wash_sd := PainterMannerMesh.wash_edge_sd(fuv, r)
+			var cav := PainterMannerMesh.vertex_cavity(p, n, fuv, wash_sd, r)
+			var fk := PainterMannerPieces.frame_kind_of(r)
+			var floor_flag := (
+				float(int(r.get("floor", 0)))
+				+ (0.5 if fk >= PainterMannerPieces.FRAME_CONICAL else 0.0)
+			)
+			cus.append_array(PackedFloat32Array([float(pid), cav, wash_sd, floor_flag]))
+		return pos.size() - 1
+
+	func dup_uv2(k: int, new_uv2: Vector2) -> int:
+		pos.append(pos[k])
+		nor.append(nor[k])
+		col.append(col[k])
+		uv.append(uv[k])
+		uv2.append(new_uv2)
+		ledge.append(ledge[k])
+		cus.append_array(cus.slice(k * 4, k * 4 + 4))
+		rec.append(rec[k])
 		return pos.size() - 1
 
 	func code(k: int) -> int:
-		return int(cus[k * 4 + 2])
+		return PainterMannerPieces.piece_code(pieces, int(cus[k * 4]))
 
 	## The midpoint of `a` and `b`, made once per edge.
 	func mid(a: int, b: int, mids: Dictionary) -> int:
@@ -524,7 +733,19 @@ class Grow:
 		uv.append((uv[a] + uv[b]) * 0.5)
 		uv2.append((uv2[a] + uv2[b]) * 0.5)
 		ledge.append((ledge[a] + ledge[b]) * 0.5)
-		cus.append_array(cus.slice(a * 4, a * 4 + 4))
+		(
+			cus
+			. append_array(
+				PackedFloat32Array(
+					[
+						cus[a * 4],
+						(cus[a * 4 + 1] + cus[b * 4 + 1]) * 0.5,
+						(cus[a * 4 + 2] + cus[b * 4 + 2]) * 0.5,
+						cus[a * 4 + 3],
+					]
+				)
+			)
+		)
 		rec.append(rec[a])
 		mids[key] = pos.size() - 1
 		return pos.size() - 1
@@ -551,7 +772,9 @@ static func _cut(
 		for e in 3:
 			var d: Vector3 = m.pos[t[(e + 1) % 3]] - m.pos[t[e]]
 			var h := (
-				d.length() if space else (Vector2(d.x, d.z).length() if horizontal else absf(d.dot(axis)))
+				d.length()
+				if space
+				else (Vector2(d.x, d.z).length() if horizontal else absf(d.dot(axis)))
 			)
 			if h > best_len:
 				best_len = h
@@ -599,7 +822,7 @@ static func _wall_ts(m: Grow, idx: PackedInt32Array) -> Array:
 				else:
 					by_xz[kxz] = [a]
 			var ab := pos[b] - pos[a]
-			if absf(ab.y) > T_EDGE_M and absf(ab.y) > 0.95 * ab.length():
+			if absf(ab.y) > T_EDGE_M and absf(ab.y) > 0.85 * ab.length():
 				var key := Vector2i(mini(a, b), maxi(a, b))
 				if not seen.has(key):
 					seen[key] = true
@@ -788,6 +1011,13 @@ static func _fringe(m: Grow, recs: Array, colors: PackedColorArray, out: PackedI
 		rng.seed = hash(str(r["id"]))
 		var n: Vector3 = r["n"]
 		var down: Vector3 = r.get("down", -(r["v"] as Vector3))
+		var zw := code_and_accent(r)
+		var fringe_pid := m.ensure_raw_piece(
+			str(r["id"]) + "/fringe",
+			PainterMannerPieces.pack_raw(
+				float(r["u_len"]), float(r["v_len"]), float(CODE_FRINGE), zw.y - floorf(zw.y)
+			)
+		)
 		for e: Dictionary in r.get("edges", []):
 			if str(e["kind"]) != "eave":
 				continue
@@ -804,5 +1034,5 @@ static func _fringe(m: Grow, recs: Array, colors: PackedColorArray, out: PackedI
 				var i1 := m.add(p1, n, color, r)
 				var i2 := m.add(tip, n, color, r)
 				for j in [i0, i1, i2]:
-					m.cus[j * 4 + 2] = float(CODE_FRINGE)
+					m.cus[j * 4] = float(fringe_pid)
 				out.append_array(PackedInt32Array([i0, i2, i1, i0, i1, i2]))

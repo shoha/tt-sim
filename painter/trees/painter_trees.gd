@@ -75,7 +75,7 @@ const UNIFORMS := "res://painter/trees/tree_uniforms.json"
 const ROOT_NAME := "PainterTrees"
 ## Metadata on every material and node this draws with.
 const META := &"painter_tree"
-const CELL_M := 5.0
+const CELL_M := 10.0
 const GROW_CHUNK := 12
 const INSTALL_MS := 2.0
 const HOME_SIZE := 13.85
@@ -120,6 +120,8 @@ var bush_cells: Dictionary = {}
 var fast_material: ShaderMaterial = null
 ## How many rows the last sync (or sync_cells) listed: the map's trees, or the landed cells'.
 var last_listed := 0
+## Zoom-keyed hemispherical octahedral G-buffer impostor host.
+var impostor := PainterTreeImpostor.new()
 
 var _map: Node3D = null
 ## The plant sources drawn: AuthoredScatter and AuthoredFieldPlants (same duck-typed API).
@@ -189,7 +191,9 @@ func paint(map: Node3D, scatters: Array, doc: MapDocument, state: Dictionary) ->
 		if not scatter.child_entered_tree.is_connected(_on_scatter_child):
 			scatter.child_entered_tree.connect(_on_scatter_child)
 		scatter.set_meta(HOST_META, weakref(self))
-	retone(PainterSheet.load_sheet(str(state["sheet"])), str(state["mood"]), float(state["elevation"]))
+	retone(
+		PainterSheet.load_sheet(str(state["sheet"])), str(state["mood"]), float(state["elevation"])
+	)
 	sync()
 	_watch()
 
@@ -203,7 +207,9 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	var params := ImageTexture.create_from_image(baked["params"])
 	# A bare season's broadleaf crowns shade nothing as whole forms (form_occ skips them): the
 	# clumps they keep and the limbs under them are lit.
-	var crown_occ := 1.0 if PainterSheet.number(sheet, mood, "leaf-keep", elevation) >= 0.999 else 0.0
+	var crown_occ := (
+		1.0 if PainterSheet.number(sheet, mood, "leaf-keep", elevation) >= 0.999 else 0.0
+	)
 	# Its leaf drop in the bare shader variants, its limbs drawn finer and snowy (tree_uniforms.json
 	# "bare"); in leaf the plain variants and the leaf values, so a summer or autumn tree pays
 	# nothing for the bare season. A variant is swapped only when the season changes (a shader
@@ -213,6 +219,8 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 	var all := _all_materials()
 	for i in all.size():
 		var m := all[i]
+		if m == impostor.material:
+			continue
 		var slot := i % MATERIAL_SLOTS
 		var want := shader_path(slot < 2, is_bare, i >= MATERIAL_SLOTS)
 		if m == fast_material:
@@ -223,7 +231,8 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 		for uniform_name: String in bare:
 			var v: String = bare[uniform_name] if is_bare else own.get(uniform_name, "0.0")
 			PainterTreeSettle.set_param(m, uniform_name, str_to_var(v))
-	if is_bare != _bare:
+	var bare_changed := is_bare != _bare
+	if bare_changed:
 		# The slots a tree draws change with the variant: its stroke instances are made again.
 		_bare = is_bare
 		_restroke()
@@ -242,6 +251,10 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 		PainterTreeSettle.set_param(m, &"cut_amp", cut)
 		PainterTreeSettle.set_param(m, &"cast_amount", cast)
 		PainterTreeSettle.set_param(m, &"deposit", deposit)
+	if bare_changed:
+		impostor.mark_dirty()
+		if impostor.enabled and impostor.has_any_atlas():
+			sync_impostor()
 
 
 ## The tree shader a material draws with: the block-in's (`block`) or the strokes', in leaf or in
@@ -389,8 +402,12 @@ func release() -> void:
 	_held.clear()
 	_settle.clear()
 	_burn_materials.clear()
+	impostor.release_nodes()
 	for scatter in _scatters:
-		if is_instance_valid(scatter) and scatter.child_entered_tree.is_connected(_on_scatter_child):
+		if (
+			is_instance_valid(scatter)
+			and scatter.child_entered_tree.is_connected(_on_scatter_child)
+		):
 			scatter.child_entered_tree.disconnect(_on_scatter_child)
 		if is_instance_valid(scatter) and scatter.has_meta(HOST_META):
 			scatter.remove_meta(HOST_META)
@@ -588,6 +605,8 @@ func take(position: Vector3, parent: Node3D, burning: bool) -> Dictionary:
 	_held[key] = actor
 	parent.add_child(pivot)
 	_rebuild_cell(bush_cells if t["bush"] else cells, t["cell"], t["bush"])
+	if not t["bush"] and impostor.enabled and impostor.has_any_atlas():
+		sync_impostor()
 	return actor
 
 
@@ -722,6 +741,8 @@ func _all_materials() -> Array[ShaderMaterial]:
 	all.append_array(_burn_materials)
 	if fast_material != null:
 		all.append(fast_material)
+	if impostor.material != null:
+		all.append(impostor.material)
 	return all
 
 
@@ -756,12 +777,17 @@ func _on_scatter_child(node: Node) -> void:
 ## (the header's swap); `ease`: they grow out of their feet once installed (PainterTreeSettle).
 func _grow(keys: Array, want: Dictionary, retire: Array = [], ease := false) -> void:
 	var camera := _map.get_viewport().get_camera_3d() if _map.is_inside_tree() else null
-	var at := Vector2(camera.global_position.x, camera.global_position.z) if camera else Vector2.ZERO
+	var at := (
+		Vector2(camera.global_position.x, camera.global_position.z) if camera else Vector2.ZERO
+	)
 	keys.sort_custom(
 		func(a: Vector3i, b: Vector3i) -> bool:
 			var pa: Vector3 = want[a]["pos"]
 			var pb: Vector3 = want[b]["pos"]
-			return Vector2(pa.x, pa.z).distance_squared_to(at) < Vector2(pb.x, pb.z).distance_squared_to(at)
+			return (
+				Vector2(pa.x, pa.z).distance_squared_to(at)
+				< Vector2(pb.x, pb.z).distance_squared_to(at)
+			)
 	)
 	var jobs: Array = []
 	for key: Vector3i in keys:
@@ -779,17 +805,20 @@ func _grow(keys: Array, want: Dictionary, retire: Array = [], ease := false) -> 
 		groups.append(WorkerThreadPool.add_group_task(_grow_job.bind(start, jobs, out), n))
 	var waited: Array[bool] = []
 	waited.resize(groups.size())
-	_batches.append(
-		{
-			"keys": keys,
-			"jobs": jobs,
-			"out": out,
-			"groups": groups,
-			"waited": waited,
-			"next": 0,
-			"retire": retire.duplicate(),
-			"ease": ease,
-		}
+	(
+		_batches
+		. append(
+			{
+				"keys": keys,
+				"jobs": jobs,
+				"out": out,
+				"groups": groups,
+				"waited": waited,
+				"next": 0,
+				"retire": retire.duplicate(),
+				"ease": ease,
+			}
+		)
 	)
 	_queue_step()
 
@@ -1005,7 +1034,29 @@ func _rebuild(dirty: Dictionary) -> void:
 			_rebuild_cell(bush_cells, Vector2i(k.x, k.y), true)
 		else:
 			_rebuild_cell(cells, k, false)
+	impostor.mark_dirty()
+	if impostor.enabled and impostor.has_any_atlas():
+		sync_impostor()
 	changed.emit()
+
+
+## Ensures the impostor material holds current uniforms, rebuilds its MultiMesh, and applies zoom.
+func sync_impostor() -> void:
+	if impostor.material == null and not _materials.is_empty():
+		impostor.ensure_material(_materials[0])
+		if _tree_tex != null:
+			impostor.material.set_shader_parameter(&"tree_tex", _tree_tex)
+		if _tables_host.row_map != null:
+			impostor.material.set_shader_parameter(&"row_map", _tables_host.row_map)
+		if _tables_host.occ_tex != null:
+			impostor.material.set_shader_parameter(&"occ_tex", _tables_host.occ_tex)
+	impostor.rebuild(self, _root, _bare)
+	var fade_active := CanopyFade.live() or _settle.has_ghosts()
+	impostor.update_zoom(self, _camera(), _lod_now(), fade_active)
+
+
+func _camera() -> Camera3D:
+	return _map.get_viewport().get_camera_3d() if _map != null and _map.is_inside_tree() else null
 
 
 func _layer_image(l: int) -> Image:
@@ -1168,7 +1219,9 @@ func _make_nodes(
 		var xf := Transform3D(Basis.IDENTITY, Vector3.ZERO if local else t["pos"])
 		var row: int = t["row"]
 		PainterTreePack.add_instances(bufs[0], xf, row, int(d["n_ell"]), per_ell)
-		PainterTreePack.add_instances(bufs[1], xf, row, int(d["n_seg"]), PainterTreePack.SEG_PER_INST)
+		PainterTreePack.add_instances(
+			bufs[1], xf, row, int(d["n_seg"]), PainterTreePack.SEG_PER_INST
+		)
 		PainterTreePack.add_instances(bufs[2], xf, row, _slot_units(d), per_slot)
 		var b: AABB = d["aabb"]
 		if not local:
@@ -1266,8 +1319,13 @@ func _on_frame() -> void:
 		var params := CanopyFade.water_params()
 		for key: StringName in params:
 			_set_all(key, params[key])
+	var fade_active := CanopyFade.live() or ghosting
+	var cam := _camera()
+	if impostor.enabled and impostor.prepare_for_camera(self, _map, cam, _bare, fade_active):
+		sync_impostor()
 	var lod := _lod_now()
-	if is_equal_approx(lod, _lod):
+	var want_imp := impostor.should_activate(cam, fade_active)
+	if is_equal_approx(lod, _lod) and want_imp == impostor.active:
 		return
 	_lod = lod
 	for m in _materials:
@@ -1279,3 +1337,5 @@ func _on_frame() -> void:
 			_show_levels(store[cell]["nodes"], lod)
 	for key: Vector3i in _held:
 		_show_levels(_held[key]["nodes"], lod)
+	if impostor.enabled or impostor.active:
+		impostor.update_zoom(self, cam, lod, fade_active)

@@ -249,17 +249,20 @@ static func build(src: Dictionary) -> Dictionary:
 			var kind := str(e["kind"])
 			var before := g.idx.size()
 			if CAP_KINDS.has(kind):
-				caps.append(
-					{
-						"a": e["a"],
-						"b": e["b"],
-						"n": n,
-						"mid": mid,
-						"hold": hold,
-						"roof": roof["id"],
-						"blanket": not lay.is_empty(),
-						"edge": e,
-					}
+				(
+					caps
+					. append(
+						{
+							"a": e["a"],
+							"b": e["b"],
+							"n": n,
+							"mid": mid,
+							"hold": hold,
+							"roof": roof["id"],
+							"blanket": not lay.is_empty(),
+							"edge": e,
+						}
+					)
 				)
 			elif LIP_KINDS.has(kind) and lay.is_empty():
 				var s := 1.0 if kind == "eave" else VERGE_SCALE
@@ -310,7 +313,7 @@ static func build(src: Dictionary) -> Dictionary:
 	for top: Dictionary in src.get("tops", []):
 		counts.top += PainterSnowForms.lay_pad(g, top)
 	if g.idx.is_empty():
-		return {"arrays": [], "triangles": 0, "by_kind": counts}
+		return {"arrays": [], "pieces": PackedFloat32Array(), "triangles": 0, "by_kind": counts}
 	for k in g.pos.size():
 		g.pos[k] += PainterMannerMesh.wander_at(g.pos[k], opts)
 	var arrays: Array = []
@@ -325,7 +328,7 @@ static func build(src: Dictionary) -> Dictionary:
 	ledge.resize(g.pos.size())
 	arrays[Mesh.ARRAY_CUSTOM1] = ledge
 	arrays[Mesh.ARRAY_INDEX] = g.idx
-	return {"arrays": arrays, "triangles": g.idx.size() / 3, "by_kind": counts}
+	return {"arrays": arrays, "pieces": g.pieces, "triangles": g.idx.size() / 3, "by_kind": counts}
 
 
 ## The strips' arrays as they grow.
@@ -334,21 +337,36 @@ class Strips:
 	var nor := PackedVector3Array()
 	var uv2 := PackedVector2Array()
 	var cus := PackedFloat32Array()
+	var pieces := PackedFloat32Array()
 	var col := PackedColorArray()
 	var idx := PackedInt32Array()
 	## The vertex color of the vertices put next: white, or a blanket's roof tone (see
 	## PainterMannerSnow._roof_tones).
 	var tone := Color.WHITE
+	var _pid: Dictionary = {}
 
 	func add(p: Vector3, n: Vector3, along: float, step: float, size: Vector2, acc: float) -> int:
-		return put(p, n, Vector2(along, step), PackedFloat32Array([size.x, size.y, float(CODE), acc]))
+		return put(
+			p, n, Vector2(along, step), PackedFloat32Array([size.x, size.y, float(CODE), acc])
+		)
 
-	## A vertex with its own UV2 and CUSTOM0 (`data`, four floats).
+	## A vertex with its own UV2 and legacy piece `data` ([u_len, v_len, code + 0.9*shade, acc]),
+	## packed into `pieces` (`piece_tex`) with CUSTOM0 = [piece_id, shade, 0, 0].
 	func put(p: Vector3, n: Vector3, uv: Vector2, data: PackedFloat32Array) -> int:
+		var code_int := floorf(data[2] + 0.01)
+		var shade := clampf((data[2] - code_int) / 0.9, 0.0, 1.0)
+		var key := "%.4f:%.4f:%d:%.4f" % [data[0], data[1], int(code_int), data[3]]
+		var pid: int
+		if _pid.has(key):
+			pid = int(_pid[key])
+		else:
+			pieces.append_array(PainterMannerPieces.pack_raw(data[0], data[1], code_int, data[3]))
+			pid = pieces.size() / PainterMannerPieces.FLOATS_PER_PIECE
+			_pid[key] = pid
 		pos.append(p)
 		nor.append(n.normalized())
 		uv2.append(uv)
-		cus.append_array(data)
+		cus.append_array(PackedFloat32Array([float(pid), shade, 0.0, 0.0]))
 		col.append(tone)
 		return pos.size() - 1
 
@@ -427,7 +445,9 @@ static func _lip(
 		var end := minf(minf(s, length - s) / 0.35, 1.0)
 		var t := LIP_T_M * hold * sw * lerpf(0.6, 1.0, end)
 		var reach := LIP_IN_M * hold * (2.0 - sw)
-		var over := LIP_OVER_M * hold * sw * lerpf(0.5, 1.0, end) * (1.0 + 0.25 * sin(s * 3.3 + seed))
+		var over := (
+			LIP_OVER_M * hold * sw * lerpf(0.5, 1.0, end) * (1.0 + 0.25 * sin(s * 3.3 + seed))
+		)
 		var droop := LIP_DROOP_M * hold * scallop(s, seed) * end
 		g.add(p - o * reach - n * 0.015, n, s, 0.0, size, acc)
 		g.add(p - o * reach * 0.3 + n * t, n + o * 0.35, s, 1.0, size, acc)
@@ -520,7 +540,14 @@ static func _pad(g: Strips, pad: Dictionary) -> void:
 			var p := c + along * side * 0.97
 			rows.append(g.pos.size())
 			g.add(p - out * depth + Vector3.UP * 0.005, Vector3.UP, 0.0, 0.0, size, 0.5)
-			g.add(p + out * depth * 0.2 + Vector3.UP * SILL_T_M, Vector3.UP + out * 0.4, 0.0, 1.0, size, 0.5)
+			g.add(
+				p + out * depth * 0.2 + Vector3.UP * SILL_T_M,
+				Vector3.UP + out * 0.4,
+				0.0,
+				1.0,
+				size,
+				0.5
+			)
 			g.add(p + out * (depth + 0.025) + Vector3.UP * SILL_T_M * 0.2, out, 0.0, 2.0, size, 0.5)
 		g.band(rows[0], rows[1], 3)
 		return
@@ -561,7 +588,12 @@ static func _collar(
 		var d := Vector3(c.x, y, c.z) - (r["origin"] as Vector3)
 		var du := d.dot(r["u"])
 		var dv := d.dot(r["v"])
-		if du > -0.1 and du < float(r["u_len"]) + 0.1 and dv > -0.1 and dv < float(r["v_len"]) + 0.1:
+		if (
+			du > -0.1
+			and du < float(r["u_len"]) + 0.1
+			and dv > -0.1
+			and dv < float(r["v_len"]) + 0.1
+		):
 			best = y
 			roof = r
 	if roof.is_empty():

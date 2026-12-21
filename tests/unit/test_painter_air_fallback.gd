@@ -25,6 +25,7 @@ const OPAQUE_AIR_SHADERS: Array[String] = [
 	"res://painter/shaders/painter_grass_mark.gdshader",
 	"res://painter/shaders/painter_tree_blockin.gdshader",
 	"res://painter/shaders/painter_tree_stroke.gdshader",
+	"res://painter/shaders/painter_tree_impostor.gdshader",
 ]
 
 const UNGLAZED_WATER_SHADERS: Array[String] = [
