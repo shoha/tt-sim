@@ -2205,27 +2205,24 @@ Discard); a recovered map starts unsaved.
 
 ### Accessing
 
-During gameplay, click a rail item (Sun, Sky, Color, Weather, Water, Film, World) on the right edge of the screen. The panel slides open on that pane; clicking another rail item switches panes without closing the drawer.
+During gameplay, click a top-right HUD pebble (Time/Sun, Atmosphere, Weather, Water, Film, World). The card hangs under that pebble on the right; clicking another pebble switches panes without closing the drawer. Level Creator (`Authoring`) reuses the same `SkyPane`, `SunPane`, and `WeatherPane` inside `AuthoringAtmosphereCard`, opened from the bottom-right `Atmosphere` pebble.
 
 ### Controls
 
-The drawer is a rail of seven panes (`SunPane`, `SkyPane`, `ColorPane`, `WeatherPane`, `WaterPane`, `FilmPane`, `WorldPane` in `scenes/states/playing/visual_panes/`), each a `LevelEditPane` that owns the fields it edits and implements `load_state(state)` / `write_state(state)` over a `LevelVisualState`:
+The drawer holds six Painted-mode panes (`SunPane`, `SkyPane`, `WeatherPane`, `WaterPane`, `FilmPane`, `WorldPane` in `scenes/states/playing/visual_panes/`), each a `LevelEditPane` that owns the fields it edits and implements `load_state(state)` / `write_state(state)` over a `LevelVisualState`:
 
 | Rail item | Primary | Advanced |
 |---|---|---|
-| Sun | time of day (its hour at the label line's end, 17:45 24 h format; Dawn, Noon and Dusk as words at 06:00, 12:00, 18:00), Sunlight tiles Auto/On/Off with a sentence under them saying what the picked one does, Shadows tiles Off/Hard/Soft, aim on map | direction (bearing), height, color, energy, softness, darkness, back to generated |
-| Sky | sky tiles with thumbnails (ten, two rows of five), preview strip and caption for the hovered or selected sky, Look picker (grouped, swatches, description), fog on/off + amount | background, ambient, fog color, fog energy, fog height, fog falloff |
-| Color | brightness (exposure), contrast, saturation, glow | light energy, fine brightness, tonemap, white point, glow strength, bloom |
-| Weather | rain/snow/fog/wind tiles with Light..Heavy intensity | none |
-| Water | Look tiles Stylized/Realistic (+Custom), Color tiles Lagoon/Lake/River/Swamp/Ocean/Glacial (+Custom) with painted swatches, Motion tiles Still/Gentle/Lively/Rough (+Custom), Clarity | deep/shallows/foam colors, waves, ripple detail, speed, foam, glint softness, shine, sky reflection, caustics, caustic detail, shallows width, distortion, edge foam cutoff, token ripples, ripple reach |
+| Sun | time of day (its hour at the label line's end, 17:45 24 h format; Dawn, Noon and Dusk as words at 06:00, 12:00, 18:00), Sunlight tiles Auto/On/Off with a sentence under them saying what the picked one does, Shadows tiles Off/Hard/Soft, aim on map (Gameplay only) | direction (bearing), height, softness, darkness, back to generated |
+| Atmosphere (`sky`) | shared `SeasonPicker` (Summer / Autumn / Winter writing `LevelData.look["mood"]`), Tone picker (grouped presets with swatches and description), fog on/off + density | fog energy, fog height, fog falloff |
+| Weather | rain/snow/wind tiles with Light..Heavy intensity, wind strength chips, wind direction compass, new gust pattern | none |
+| Water | Motion tiles Still/Gentle/Lively/Rough (+Custom), live Painted water sliders (Speed, Foam, Current) | edge foam cutoff, ripple reach |
 | Film | Style tiles Off/Subtle/Retro/Heavy (+Custom), pixelate, vignette, grain | colors, dither, color fade |
-| World | scale tiles, cell size (m and ft), Wind tiles Still/Breeze/Gusty (+Custom) | tree/grass speed and amount |
+| World | scale tiles, cell size (m and ft), Plant sway tiles Still/Gentle/Lively (+Custom) | tree/grass speed and amount, map light energy (`light_intensity_scale`) |
 
-Style tiles set several fields at once and show `Custom` when the values match no preset; every slider shows end hints; raw values appear only with the rail footer toggle (persisted in `[ui] show_values`).
+Style tiles set several fields at once and show `Custom` when the values match no preset; every slider shows end hints; raw values appear only with the foot's `Show values` check (persisted in `[ui] show_values`).
 
-Every slider row is stacked (`PropertyRow.stacked`, set by `LevelEditPane._add_row()`): the label on a line of its own with the value (the chip, with the values toggle) at that line's end, and the slider the pane's full width under it, its hints and worded ticks under that, each word kept at least `PropertyRow.TICK_LABEL_GAP` (8 px) from the next (`PropertyRow.strip_words()`). A label beside its slider left the slider about 200 px at 720p, and the Sun pane's Time of day crowded its label, a short slider, Dawn and Dusk at the ends and three icons between them (2026-10-10 once-over). Time of day also shows its hour at all times (`show_readout`). A row with a check (the toggle variant: Fog, Glow) or a color swatch puts it at the end of the label's line, where other rows show their value, so its slider starts and ends on the same edges as its neighbors' (it sat at the slider's left, which started 32 px in). A stacked row keeps `PropertyRow.STACKED_ROW_GAP` (8 px) under itself, one spacing step more between rows than between a row's own lines, which sit flush: at the old 24 px pitch a hint line sat as close to the next label as to its own slider (2026-10-10 round 2). Sunlight (was Daylight, which did not say what it switched) is whether the game's sun shines (`LevelEnvironmentManager._configure_sun_light()`): a whole sentence under the tiles says what the picked mode does (`SunPane.MODE_NOTES`: "Auto: the sun shines if the map has no lights", "On: the sun shines with the map's own lights", "Off: no sun, only the map's own lights", each one line of the drawer, so the rows under it hold still as the mode changes), as the Sky pane captions its tiles and Look, and each tile's tooltip says the same. Such a sentence is `LevelEditPane._add_note()`: a wrapping caption with the stacked row's gap under it, so it reads with its control and not the next one; at the end of the caption's line, the Sunlight note sat 6 px under Dawn, Noon and Dusk and read as one paragraph with them. The Look dropdown does not fit its longest preset (`fit_to_longest_item` off, the text ellipsized): fitted, it widened the Sky pane 14 px past the drawer's margin at 720p. `test_drawer_pane_width` holds every Visuals and authoring pane, Advanced open, to the drawer's content column at the 1280x720 window's Auto canvas. Hovering a sky tile previews it in the strip without touching the model; HDRI skies rotate with the sun (see lighting-and-environment.md).
-
-The Sky and Color panes share an `EnvironmentEditModel` (preset + overrides + map defaults); its `changed` signal is the single `environment_changed` broadcast. Every pane emits `changed` on a user edit, which marks the drawer dirty and badges that rail item; `mark_clean()` clears both. Override rows tint their label accent and reset on right-click via `PropertyRow.reset_requested`. Public signals and controller-facing methods (`initialize`, `set_sun_direction_from_gizmo`, `set_aim_sun_pressed`, `mark_clean`, `is_dirty`, `request_close`) are unchanged. A `Foldout`'s clip re-measures a wrapping body mid-animation, so its first expand is never clipped short.
+Every slider row is stacked (`PropertyRow.stacked`, set by `LevelEditPane._add_row()`): the label on a line of its own with the value (the chip, with the values toggle) at that line's end, and the slider the pane's full width under it, its hints and worded ticks under that, each word kept at least `PropertyRow.TICK_LABEL_GAP` (8 px) from the next (`PropertyRow.strip_words()`). Time of day also shows its hour at all times (`show_readout`). A row with a check (Fog) puts it at the end of the label's line so its slider starts and ends on the same edges as its neighbors'. `SkyPane` owns `EnvironmentEditModel` (preset + fog overrides + map defaults) and Season (`look_changed`, plus atomic `atmosphere_changed` when a single pick updates both Tone and Season together). Every pane emits `changed` on a user edit, which marks the drawer dirty and badges that rail item; `mark_clean()` clears both. Override rows tint their label accent and reset on right-click via `PropertyRow.reset_requested`. `test_drawer_pane_width` holds every Visuals and authoring pane, Advanced open, to the drawer's content column at the 1280x720 window's Auto canvas.
 
 ### Signal Architecture
 
@@ -2239,12 +2236,13 @@ signal scale_config_changed(
     grid_cell_size: float, display_unit: String, display_unit_per_cell: float
 )
 signal environment_changed(preset: String, overrides: Dictionary)
+signal look_changed(look: Dictionary)
+signal atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary)
 signal lofi_changed(overrides: Dictionary)
 signal weather_changed(overrides: Dictionary)
 signal foliage_changed(overrides: Dictionary)
 signal sun_changed(settings: SunSettings)
 signal water_changed(overrides: Dictionary)
-signal revert_to_map_defaults_requested
 signal aim_sun_toggled(active: bool)
 signal drawer_opened   # Controller should snapshot values and call initialize()
 signal drawer_closed   # Controller should revert if not saved

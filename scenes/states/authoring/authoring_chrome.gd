@@ -44,6 +44,7 @@ const ACTION_UNDO := &"undo"
 const ACTION_REDO := &"redo"
 const ACTION_SAVE := &"save_map"
 const ACTION_LEAVE := &"leave_authoring"
+const ACTION_ATMOSPHERE := &"atmosphere"
 const ACTION_MEASURE := &"measure"
 const ACTION_SETTINGS := &"settings"
 
@@ -61,8 +62,15 @@ const ACTION_ITEMS: Array[Dictionary] = [
 		"tooltip": "Leave map building (Esc)"
 	},
 ]
-## Quiet bottom-right utility pebbles while building: Measure (synced with M) and live Settings.
+## Quiet bottom-right utility pebbles while building: Atmosphere (season, sun, weather), Measure
+## (synced with M), and live Settings.
 const UTILITY_ITEMS: Array[Dictionary] = [
+	{
+		"id": ACTION_ATMOSPHERE,
+		"icon": "section-sky",
+		"word": "Atmosphere",
+		"tooltip": "Adjust season, time of day, weather, and sky",
+	},
 	{
 		"id": ACTION_MEASURE,
 		"icon": "ruler-measure",

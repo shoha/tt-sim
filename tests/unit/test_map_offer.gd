@@ -237,7 +237,7 @@ func test_play_hides_sky_and_weather_on_an_enclosed_map() -> void:
 	var offer := _enclosed()
 	assert_false(offer.shows_section(&"sky"))
 	assert_false(offer.shows_section(&"weather"))
-	for id: StringName in [&"sun", &"color", &"water", &"film", &"world"]:
+	for id: StringName in [&"sun", &"water", &"film", &"world"]:
 		assert_true(offer.shows_section(id), "%s stays" % id)
 	var hud := PlayHud.new()
 	add_child_autofree(hud)
@@ -246,7 +246,7 @@ func test_play_hides_sky_and_weather_on_an_enclosed_map() -> void:
 		hud.set_section_shown(item.id, offer.shows_section(item.id))
 	assert_false(hud.section_pebble(&"sky").visible, "no Sky pebble")
 	assert_false(hud.section_pebble(&"weather").visible, "no Weather pebble")
-	assert_true(hud.section_pebble(&"color").visible)
+	assert_true(hud.section_pebble(&"water").visible)
 	for item: Dictionary in LevelEditPanel.RAIL_ITEMS:
 		hud.set_section_shown(item.id, _open().shows_section(item.id))
 	assert_true(hud.section_pebble(&"sky").visible, "an open map shows Sky again")

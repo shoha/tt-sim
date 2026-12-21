@@ -33,6 +33,7 @@ extends RefCounted
 ## differ in name or place and have their own branches there.
 const LEVEL_DICT_MIRROR_KEYS: Array[String] = [
 	"environment_preset",
+	"look",
 	"environment_overrides",
 	"lofi_overrides",
 	"weather_overrides",
@@ -45,6 +46,7 @@ const DATA_KEYS: Array[String] = [
 	"format_version",
 	"light_intensity_scale",
 	"environment_preset",
+	"look",
 	"environment_overrides",
 	"water_style",
 	"water_overrides",
@@ -59,6 +61,7 @@ const DATA_KEYS: Array[String] = [
 
 var light_intensity_scale: float = 1.0
 var environment_preset: String = ""
+var look: Dictionary = {}
 var environment_overrides: Dictionary = {}
 var water_style: String = WaterPresets.DEFAULT_PRESET
 var water: WaterSettings = WaterSettings.default()
@@ -76,6 +79,7 @@ static func from_level_data(level_data: LevelData) -> LevelVisualState:
 	var state := LevelVisualState.new()
 	state.light_intensity_scale = level_data.light_intensity_scale
 	state.environment_preset = level_data.environment_preset
+	state.look = RenderStyle.sanitize_look(level_data.look)
 	state.environment_overrides = level_data.environment_overrides.duplicate()
 	state.water_style = level_data.water_style
 	state.water = level_data.water.copy_settings()
@@ -94,6 +98,7 @@ static func from_level_data(level_data: LevelData) -> LevelVisualState:
 func apply_to_level_data(level_data: LevelData) -> void:
 	level_data.light_intensity_scale = light_intensity_scale
 	level_data.environment_preset = environment_preset
+	level_data.look = RenderStyle.sanitize_look(look)
 	level_data.environment_overrides = environment_overrides.duplicate()
 	level_data.water = water.copy_settings()
 	# Derived, not authored: the closest Look for builds that only know the
@@ -134,6 +139,7 @@ func copy() -> LevelVisualState:
 	var state := LevelVisualState.new()
 	state.light_intensity_scale = light_intensity_scale
 	state.environment_preset = environment_preset
+	state.look = look.duplicate()
 	state.environment_overrides = environment_overrides.duplicate()
 	state.water_style = water_style
 	state.water = water.copy_settings()
@@ -154,6 +160,7 @@ func to_broadcast_dict() -> Dictionary:
 	return {
 		"light_intensity": light_intensity_scale,
 		"environment_preset": environment_preset,
+		"look": RenderStyle.sanitize_look(look),
 		"environment_overrides": environment_overrides.duplicate(),
 		"lofi_overrides": lofi.to_dict(),
 		"weather_overrides": weather.to_dict(),
@@ -176,6 +183,8 @@ func patch_from_broadcast_dict(settings: Dictionary) -> void:
 		environment_overrides = (
 			(overrides as Dictionary).duplicate() if overrides is Dictionary else {}
 		)
+	if settings.has("look"):
+		look = RenderStyle.sanitize_look(settings["look"])
 	if settings.has("lofi_overrides"):
 		lofi = LofiSettings.from_dict(settings["lofi_overrides"])
 	if settings.has("weather_overrides"):

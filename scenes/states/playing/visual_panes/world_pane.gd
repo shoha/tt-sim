@@ -9,6 +9,7 @@ signal scale_config_changed(
 	grid_cell_size: float, display_unit: String, display_unit_per_cell: float
 )
 signal foliage_changed(overrides: Dictionary)
+signal intensity_changed(new_scale: float)
 
 const CUSTOM_KEY := "custom"
 const SCALE_TILE_LABELS := {
@@ -46,11 +47,13 @@ const FOLIAGE_ROWS := [
 var grid_cell_size: float = LevelData.DEFAULT_GRID_CELL_SIZE
 var display_unit: String = LevelData.DEFAULT_DISPLAY_UNIT
 var display_unit_per_cell: float = LevelData.DEFAULT_DISPLAY_UNIT_PER_CELL
+var light_intensity_scale: float = 1.0
 
 var _foliage: FoliageSettings = FoliageSettings.default()
 var _scale_tiles: TileRow
 var _cell_size_row: PropertyRow
 var _foliage_rows: Dictionary = {}
+var _intensity_row: PropertyRow
 var _scale_field: TileField
 var _wind_field: TileField
 
@@ -94,6 +97,23 @@ func _build() -> void:
 		)
 		row.value_changed.connect(_on_foliage_changed.bind(key))
 		_foliage_rows[key] = row
+	_intensity_row = _add_row(
+		"Light energy",
+		0.0001,
+		2.0,
+		0.0001,
+		1.0,
+		{
+			"exp_edit": true,
+			"allow_greater": true,
+			"parent": foldout.body,
+			"hint_low": "Dim",
+			"hint_high": "Bright",
+			"formatter": WorldPane.format_percent,
+			"tooltip": "Scales every light in the map",
+		}
+	)
+	_intensity_row.value_changed.connect(_on_intensity_changed)
 	_sync_wind_tiles()
 
 
@@ -101,7 +121,9 @@ func load_state(state: LevelVisualState) -> void:
 	grid_cell_size = state.grid_cell_size
 	display_unit = state.display_unit
 	display_unit_per_cell = state.display_unit_per_cell
+	light_intensity_scale = state.light_intensity_scale
 	_cell_size_row.set_value_no_signal(grid_cell_size)
+	_intensity_row.set_value_no_signal(light_intensity_scale)
 	_sync_scale_tiles()
 
 	_foliage = state.foliage.copy_settings()
@@ -114,6 +136,7 @@ func write_state(state: LevelVisualState) -> void:
 	state.grid_cell_size = grid_cell_size
 	state.display_unit = display_unit
 	state.display_unit_per_cell = display_unit_per_cell
+	state.light_intensity_scale = light_intensity_scale
 	state.foliage = _foliage.copy_settings()
 
 
@@ -197,6 +220,16 @@ func _on_wind_selected(id: StringName) -> void:
 		_foliage_rows[field].set_value_no_signal(float(values[i]))
 	_wind_field.tiles.set_tile_visible(StringName(CUSTOM_KEY), false)
 	foliage_changed.emit(_foliage.to_dict())
+	changed.emit()
+
+
+static func format_percent(value: float) -> String:
+	return "%d%%" % int(round(value * 100.0))
+
+
+func _on_intensity_changed(value: float) -> void:
+	light_intensity_scale = value
+	intensity_changed.emit(value)
 	changed.emit()
 
 

@@ -191,20 +191,26 @@ func test_the_look_foot_grows_a_card_with_room_and_keeps_every_row() -> void:
 	assert_gte(values_top + SLACK_PX, pane_end, "the pane ends above its foot")
 
 
-## The same card on the 720p canvas, where the card with its foot wants 14 px more than the
-## window's limit (643 px of room against a 657 px fit): the card stops exactly at the limit and
-## the pane's scroll takes the difference. Every row keeps its height, the scroll reaches the
-## pane's last row, and Show values stays whole on the card under the scroll.
+## A tall card (Weather with all three weather intensities showing) on the 720p canvas stops at
+## the window's limit and its pane scrolls cleanly, while Show values stays whole under the scroll.
 func test_the_look_foot_stops_at_the_window_and_the_pane_scrolls() -> void:
-	var drawer: LevelEditPanel = await _open_sky()
-	var pane := drawer._stack.get_pane(&"sky")
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
+	var level := LevelData.new()
+	level.weather.rain_intensity = 0.6
+	level.weather.snow_intensity = 0.5
+	level.weather.wind_intensity = 0.7
+	drawer.initialize(level)
+	drawer._on_rail_item_pressed(&"weather")
+	var pane := drawer._stack.get_pane(&"weather")
 	drawer._mark_dirty()
 	await _settle()
 	var room := _room(drawer)
-	assert_gt(drawer._fit_px, room, "the card with its foot wants more than the window has")
+	assert_gt(drawer._fit_px, room, "the tall card with its foot wants more than the window has")
 	assert_almost_eq(drawer._panel.size.y, room, SLACK_PX, "the card stops at the window's limit")
-	_assert_sky_rows(drawer, pane)
-	var scroll := drawer._stack.wrapper_of(&"sky")
+	var scroll := drawer._stack.wrapper_of(&"weather")
 	var overrun := pane.get_global_rect().end.y - scroll.get_global_rect().end.y
 	assert_gt(overrun, 0.0, "the pane runs past its scroll (%.1f px)" % overrun)
 	var bar := scroll.get_v_scroll_bar()
@@ -212,7 +218,7 @@ func test_the_look_foot_stops_at_the_window_and_the_pane_scrolls() -> void:
 	assert_gte(reach + SLACK_PX, overrun, "the scroll reaches the overrun (%.1f px)" % reach)
 	scroll.scroll_vertical = int(ceilf(reach))
 	await _settle()
-	_assert_above("sky scrolled to its end", pane, scroll)
+	_assert_above("weather scrolled to its end", pane, scroll)
 	var values := drawer.values_toggle.get_global_rect()
 	var scroll_end := scroll.get_global_rect().end.y
 	assert_gte(values.position.y + SLACK_PX, scroll_end, "Show values sits under the scroll")

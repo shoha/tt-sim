@@ -34,6 +34,8 @@ signal scale_config_changed(
 	grid_cell_size: float, display_unit: String, display_unit_per_cell: float
 )
 signal environment_changed(preset: String, overrides: Dictionary)
+signal look_changed(look: Dictionary)
+signal atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary)
 signal lofi_changed(overrides: Dictionary)
 signal weather_changed(overrides: Dictionary)
 signal foliage_changed(overrides: Dictionary)
@@ -57,17 +59,15 @@ signal drawer_closed
 signal events_pane_built(pane: EventsPane)
 
 const PANE_IDS: Array[StringName] = [
-	&"sun", &"sky", &"color", &"weather", &"water", &"film", &"world"
+	&"sun", &"sky", &"weather", &"water", &"film", &"world"
 ]
 ## The Events pane's rail item.
 const EVENTS_ID := &"events"
 const RAIL_ITEMS: Array[Dictionary] = [
 	{"id": &"sun", "icon": "sun", "tooltip": "Sun"},
 	# The section-* icons are drawn for the play row, where the icon alone names its card: a sky
-	# window (no sun, which is the time pebble's), a palette, a film strip, a tree on a measured
-	# ground line.
-	{"id": &"sky", "icon": "section-sky", "tooltip": "Sky"},
-	{"id": &"color", "icon": "section-color", "tooltip": "Color"},
+	# window (no sun, which is the time pebble's), a film strip, a tree on a measured ground line.
+	{"id": &"sky", "icon": "section-sky", "tooltip": "Atmosphere"},
 	# Weather is a cloud with no rain, so it shares no motif with Water's drop beside it.
 	{"id": &"weather", "icon": "cloud", "tooltip": "Weather"},
 	{"id": &"water", "icon": "droplet", "tooltip": "Water"},
@@ -92,9 +92,6 @@ var sun_pane: SunPane:
 var sky_pane: SkyPane:
 	get:
 		return _stack.get_pane(&"sky") as SkyPane
-var color_pane: ColorPane:
-	get:
-		return _stack.get_pane(&"color") as ColorPane
 var weather_pane: WeatherPane:
 	get:
 		return _stack.get_pane(&"weather") as WeatherPane
@@ -236,12 +233,9 @@ func _make_pane(id: StringName) -> LevelEditPane:
 		&"sky":
 			var sky := SkyPane.new()
 			sky.set_model(_env_model)
+			sky.look_changed.connect(look_changed.emit)
+			sky.atmosphere_changed.connect(_on_atmosphere_changed)
 			pane = sky
-		&"color":
-			var color := ColorPane.new()
-			color.set_model(_env_model)
-			color.intensity_changed.connect(intensity_changed.emit)
-			pane = color
 		&"weather":
 			var weather := WeatherPane.new()
 			weather.weather_changed.connect(weather_changed.emit)
@@ -258,6 +252,7 @@ func _make_pane(id: StringName) -> LevelEditPane:
 			var world := WorldPane.new()
 			world.scale_config_changed.connect(scale_config_changed.emit)
 			world.foliage_changed.connect(foliage_changed.emit)
+			world.intensity_changed.connect(intensity_changed.emit)
 			pane = world
 	pane.name = String(id).capitalize() + "Pane"
 	pane.changed.connect(_on_pane_changed.bind(id))
@@ -350,6 +345,10 @@ func open() -> void:
 func _on_closed() -> void:
 	UIManager.unregister_overlay(self)
 	drawer_closed.emit()
+
+
+func _exit_tree() -> void:
+	UIManager.unregister_overlay(self)
 
 
 func _on_pane_requested(id: StringName) -> void:
@@ -487,6 +486,11 @@ static func pending_tooltip(id: StringName) -> String:
 func _on_env_model_changed(preset: String, overrides: Dictionary) -> void:
 	_mark_dirty()
 	environment_changed.emit(preset, overrides)
+
+
+func _on_atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary) -> void:
+	_mark_dirty()
+	atmosphere_changed.emit(preset, overrides, look)
 
 
 ## Close if clean; otherwise ask before discarding. Used by the rail and by

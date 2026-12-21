@@ -321,10 +321,10 @@
   ]},
   {"op": "call", "script": "res://tools/render_jobs/probes/ui_primitives.gd", "action": "window", "size": "1280x720"},
   {"op": "wait", "s": 1.5},
-  {"op": "expand", "values": ["sky", "color", "weather", "water", "film", "world"], "template": [
+  {"op": "expand", "values": ["sky", "weather", "water", "film", "world"], "template": [
    {"op": "call", "script": "res://tools/render_jobs/probes/ui_primitives.gd", "action": "drawer", "which": "visuals", "pane": "{value}"},
    {"op": "wait", "s": 1.0},
-   {"op": "capture", "name": "1280x720_visuals_{value}", "desc": "1280x720 (Auto 1.40): the Visuals drawer on its {value} pane, nothing changed: every slider row stacked, its label on a line of its own over a full-width slider; a toggle row (Sky's Fog, Color's Glow) with its check off has its slider drawn off (gray fill and knob), its label line the height of a plain row's; Sky and Color each end their heading with the one eraser (undo every change to the look), and Sky's tiles are captioned Sky picture, not Sky again"}
+   {"op": "capture", "name": "1280x720_visuals_{value}", "desc": "1280x720 (Auto 1.40): the Visuals drawer on its {value} pane, nothing changed: every slider row stacked, its label on a line of its own over a full-width slider; Atmosphere (sky) holds Season, Tone and Fog with Defaults at its heading, Water holds Motion tiles and live Painted water sliders, and World holds Scale, Plant sway and Advanced Light energy"}
   ]},
   {"op": "call", "script": "res://tools/render_jobs/probes/ui_primitives.gd", "action": "drawer", "which": "visuals", "pane": "sky"},
   {"op": "wait", "s": 0.8},

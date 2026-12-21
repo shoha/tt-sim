@@ -66,12 +66,11 @@ var _mode_caption: Label
 var _shadow_field: TileField
 var _shadow_note: Label
 var _shadow_note_gap: Control
+var _aim_row: HBoxContainer
 var _aim_button: IconButton
 var _aim_label: Label
 var _azimuth_row: PropertyRow
 var _elevation_row: PropertyRow
-var _color_row: PropertyRow
-var _energy_row: PropertyRow
 var _softness_row: PropertyRow
 var _darkness_row: PropertyRow
 var _regenerate_button: Button
@@ -110,15 +109,15 @@ func _build() -> void:
 	_shadow_note = _add_note(SHADOWS_NEED_SUN)
 	_shadow_note_gap = get_child(get_child_count() - 1)
 
-	var aim_row := HBoxContainer.new()
-	aim_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(aim_row)
+	_aim_row = HBoxContainer.new()
+	_aim_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_aim_row)
 	_aim_label = Label.new()
 	_aim_label.text = "Aim on map"
 	_aim_label.theme_type_variation = &"Body"
 	_aim_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_aim_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	aim_row.add_child(_aim_label)
+	_aim_row.add_child(_aim_label)
 	_aim_button = IconButton.new()
 	_aim_button.icon_name = "target"
 	# On a pebble disc like every icon-only action, not a bare target glyph.
@@ -126,7 +125,7 @@ func _build() -> void:
 	_aim_button.toggle_mode = true
 	_aim_button.tooltip_text = AIM_TIP
 	_aim_button.toggled.connect(_on_aim_toggled)
-	aim_row.add_child(_aim_button)
+	_aim_row.add_child(_aim_button)
 
 	var foldout := _add_foldout()
 	var body := foldout.body
@@ -138,14 +137,6 @@ func _build() -> void:
 		"Height", -15.0, 90.0, 1.0, 45.0, {"parent": body, "formatter": SunPane.format_degrees}
 	)
 	_elevation_row.value_changed.connect(_on_elevation_changed)
-	_color_row = _add_row(
-		"Color", 0.0, 1.0, 1.0, 0.0, {"show_slider": false, "show_color": true, "parent": body}
-	)
-	_color_row.color_changed.connect(_on_color_changed)
-	_energy_row = _add_row(
-		"Energy", 0.0, 4.0, 0.05, 1.0, {"parent": body, "hint_low": "Dim", "hint_high": "Blazing"}
-	)
-	_energy_row.value_changed.connect(_on_energy_changed)
 	_softness_row = _add_row(
 		"Softness",
 		0.0,
@@ -177,6 +168,13 @@ func load_state(state: LevelVisualState) -> void:
 
 func write_state(state: LevelVisualState) -> void:
 	state.sun = _sun.copy_settings()
+
+
+## Shows or hides the Aim on map toggle row (Gameplay wires SunGizmoTool; Authoring hides it so
+## brushes stay isolated).
+func set_aim_visible(shown: bool) -> void:
+	if _aim_row != null:
+		_aim_row.visible = shown
 
 
 ## The gizmo does not survive a level change, so the panel clears this on
@@ -221,8 +219,6 @@ func _sync_controls() -> void:
 	_show_mode_note()
 	_azimuth_row.set_value_no_signal(_sun.azimuth_degrees)
 	_elevation_row.set_value_no_signal(_sun.elevation_degrees)
-	_color_row.set_color_no_signal(_sun.color)
-	_energy_row.set_value_no_signal(_sun.energy)
 	_shadow_field.tiles.select(shadow_tile_for(_sun))
 	_softness_row.set_value_no_signal(_sun.softness)
 	_darkness_row.set_value_no_signal(_sun.shadow_darkness)
@@ -237,8 +233,6 @@ func _update_generated_state() -> void:
 	var diverged := (
 		not is_equal_approx(generated.azimuth_degrees, _sun.azimuth_degrees)
 		or not is_equal_approx(generated.elevation_degrees, _sun.elevation_degrees)
-		or not is_equal_approx(generated.energy, _sun.energy)
-		or generated.color != _sun.color
 	)
 	_regenerate_button.visible = diverged
 
@@ -320,18 +314,6 @@ func _on_azimuth_changed(value: float) -> void:
 
 func _on_elevation_changed(value: float) -> void:
 	_sun.elevation_degrees = value
-	_promote_auto_to_on()
-	_emit_changed()
-
-
-func _on_color_changed(color: Color) -> void:
-	_sun.color = color
-	_promote_auto_to_on()
-	_emit_changed()
-
-
-func _on_energy_changed(value: float) -> void:
-	_sun.energy = value
 	_promote_auto_to_on()
 	_emit_changed()
 

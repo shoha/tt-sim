@@ -24,6 +24,21 @@ const ENCLOSED_MOOD := "enclosed_provisional"
 ## what such a mood draws (PainterSheet.is_enclosed); this list identifies enclosed looks without
 ## loading the sheet, since resolve() runs on start-up code.
 const ENCLOSED_MOODS: Array[String] = [ENCLOSED_MOOD]
+## First-class outdoor seasons written directly to LevelData.look["mood"].
+const SEASON_SUMMER := "summer"
+const SEASON_AUTUMN := "autumn"
+const SEASON_WINTER := "winter"
+const SEASONS: Array[String] = [SEASON_SUMMER, SEASON_AUTUMN, SEASON_WINTER]
+const SEASON_LABELS: Dictionary = {
+	SEASON_SUMMER: "Summer",
+	SEASON_AUTUMN: "Autumn",
+	SEASON_WINTER: "Winter",
+}
+const SEASON_DESCRIPTIONS: Dictionary = {
+	SEASON_SUMMER: "Warm green foliage and bright daylight",
+	SEASON_AUTUMN: "Amber leaves and warm golden haze",
+	SEASON_WINTER: "Snow-covered ground, bare trees, and frozen ponds",
+}
 
 ## Every environment preset (EnvironmentPresets.PRESETS) to the mood that paints it. "" and "none"
 ## paint as summer; "bright_editor" as the held, shadowless editing light; "hell" and "ethereal"
@@ -100,6 +115,61 @@ static func sanitize_look(raw: Variant) -> Dictionary:
 ## The mood that paints [param preset] (DEFAULT_MOOD when unknown).
 static func mood_for_preset(preset: String) -> String:
 	return str(MOOD_FOR_PRESET.get(preset, DEFAULT_MOOD))
+
+
+## Whether [param mood] is one of the first-class outdoor seasons (SEASONS). Pure.
+static func is_season_mood(mood: String) -> bool:
+	return SEASONS.has(mood)
+
+
+## The look dictionary for an outdoor [param season] (falling back to Summer when unknown). Pure.
+static func season_look(season: String, sheet: String = "") -> Dictionary:
+	var picked := season if is_season_mood(season) else SEASON_SUMMER
+	return {"sheet": sheet, "mood": picked}
+
+
+## A copy of [param raw] look with its `"mood"` replaced by [param mood] (preserving `"sheet"`),
+## sanitized so an empty sheet and empty mood collapse to `{}`. Pure.
+static func with_mood(raw: Variant, mood: String) -> Dictionary:
+	var clean := sanitize_look(raw)
+	return sanitize_look({"sheet": str(clean.get("sheet", "")), "mood": mood})
+
+
+## Silent load migration for legacy saved maps: sanitizes [param raw] (dropping legacy `"style"`),
+## and migrates legacy season-bearing presets (`arctic` -> `winter`, `desert` -> `autumn`) into an
+## explicit `look["mood"]` when none was recorded yet. Pure.
+static func migrate_legacy_look(raw: Variant, preset: String) -> Dictionary:
+	var clean := sanitize_look(raw)
+	if str(clean.get("mood", "")).is_empty():
+		if preset == "arctic":
+			return with_mood(clean, SEASON_WINTER)
+		if preset == "desert":
+			return with_mood(clean, SEASON_AUTUMN)
+	return clean
+
+
+## The smart default season for a starting [param biome_id] in New map: follows an explicit season
+## segment or snow/arctic keyword when present, else Summer. Pure.
+static func default_season_for_biome(biome_id: String) -> String:
+	var lowered := biome_id.to_lower()
+	if (
+		lowered.contains("_winter_")
+		or lowered.contains("tundra")
+		or lowered.contains("arctic")
+		or lowered.contains("glacier")
+		or lowered.contains("snow")
+	):
+		return SEASON_WINTER
+	if lowered.contains("_autumn_") or lowered.contains("_fall_"):
+		return SEASON_AUTUMN
+	return SEASON_SUMMER
+
+
+## The active outdoor season id (`summer` / `autumn` / `winter`) resolved from [param look] and
+## [param preset], or `""` when enclosed or overridden by a non-season tone/realm mood. Pure.
+static func active_season(look: Variant, preset: String = "") -> String:
+	var mood := str(resolve(sanitize_look(look), preset)["mood"])
+	return mood if is_season_mood(mood) else ""
 
 
 ## The look New map writes for a map of an enclosed biome: the default sheet and ENCLOSED_MOOD.

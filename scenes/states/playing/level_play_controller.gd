@@ -279,10 +279,26 @@ func apply_environment_settings(preset: String, overrides: Dictionary) -> void:
 	_environment_manager.apply_environment_settings(preset, overrides)
 
 
+## Apply the level's painted look (season/mood) to the live environment.
+func apply_look(look: Dictionary) -> void:
+	_environment_manager.set_look(look)
+	var game_map := get_game_map()
+	if game_map and active_level_data:
+		game_map.apply_weather_overrides(active_level_data.weather.to_dict(), look)
+
+
+## Apply environment settings and painted look together in one pass.
+func apply_environment_and_look(preset: String, overrides: Dictionary, look: Dictionary) -> void:
+	_environment_manager.apply_environment_and_look(preset, overrides, look)
+	var game_map := get_game_map()
+	if game_map and active_level_data:
+		game_map.apply_weather_overrides(active_level_data.weather.to_dict(), look)
+
+
 ## Apply a whole LevelVisualState to the running level. This is the single live
 ## apply path: the Visuals drawer's Cancel and Save, and the client receive path,
 ## all go through here. Applies the live visual fields only -- light intensity,
-## environment, foliage, sun, water, lo-fi, weather. It does not write
+## environment, look, foliage, sun, water, lo-fi, weather. It does not write
 ## level data, except that apply_light_intensity_scale() mirrors the scale into
 ## active_level_data (already the same value for every caller). Grid scale
 ## (grid_cell_size, display_unit, display_unit_per_cell) is not networked -- it
@@ -297,7 +313,9 @@ func apply_visual_state(state: LevelVisualState) -> void:
 	if not has_active_level():
 		return
 	apply_light_intensity_scale(state.light_intensity_scale)
-	apply_environment_settings(state.environment_preset, state.environment_overrides)
+	_environment_manager.apply_environment_and_look(
+		state.environment_preset, state.environment_overrides, state.look
+	)
 	apply_foliage_overrides(state.foliage.to_dict())
 	apply_sun_settings(state.sun.copy_settings())
 	apply_water_settings(state.water.to_dict())
@@ -308,7 +326,7 @@ func apply_visual_state(state: LevelVisualState) -> void:
 		var lofi_config := Constants.LOFI_DEFAULTS.duplicate()
 		lofi_config.merge(state.lofi.to_dict(), true)
 		game_map.apply_lofi_overrides(lofi_config)
-		game_map.apply_weather_overrides(state.weather.to_dict(), active_level_data.look)
+		game_map.apply_weather_overrides(state.weather.to_dict(), state.look)
 
 
 ## Get the live WorldEnvironment node (or null if not created yet).

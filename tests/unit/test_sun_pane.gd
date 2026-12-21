@@ -235,7 +235,7 @@ func test_formatters() -> void:
 	assert_eq(SunPane.format_degrees(43.4), "43°")
 	var pane := _pane()
 	assert_eq(pane._time_row.hint_low, "", "Dawn is a word at 06:00, not the slider's end")
-	assert_eq(pane._energy_row.hint_high, "Blazing")
+	assert_eq(pane._darkness_row.hint_high, "Deep")
 
 
 ## Time of day is stacked: the label on its own line with the hour at its end (shown at all
@@ -295,7 +295,7 @@ func test_the_sunlight_field_says_what_each_mode_does() -> void:
 	pane._on_mode_selected(&"on")
 	assert_eq(caption.text, "On: the sun shines with the map's own lights")
 	pane._on_mode_selected(&"auto")
-	pane._on_energy_changed(1.0)
+	pane._on_darkness_changed(0.8)
 	assert_eq(caption.text, SunPane.MODE_NOTES["on"], "promoted to on, and says so")
 	for mode: String in SunPane.MODE_NOTES:
 		var note: String = SunPane.MODE_NOTES[mode]
