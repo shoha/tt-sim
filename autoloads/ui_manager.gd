@@ -117,8 +117,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		# Clean stale overlays
-		_overlay_stack = _overlay_stack.filter(func(o): return is_instance_valid(o))
+		_prune_overlays()
 		# Priority 1: Close overlays (like Level Editor)
 		if _overlay_stack.size() > 0:
 			_close_top_overlay()
@@ -133,6 +132,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _close_top_overlay() -> void:
+	_prune_overlays()
 	if _overlay_stack.size() > 0:
 		var overlay = _overlay_stack.pop_back()
 		if not is_instance_valid(overlay):
@@ -159,14 +159,24 @@ func get_current_state() -> int:
 # --- Overlay Management ---
 
 
+func _prune_overlays() -> void:
+	for i in range(_overlay_stack.size() - 1, -1, -1):
+		if not is_instance_valid(_overlay_stack[i]):
+			_overlay_stack.remove_at(i)
+
+
 ## Register an overlay (like Level Editor) for ESC handling
 func register_overlay(overlay: Control) -> void:
+	_prune_overlays()
+	if not is_instance_valid(overlay):
+		return
 	if overlay not in _overlay_stack:
 		_overlay_stack.push_back(overlay)
 
 
 ## Unregister an overlay
 func unregister_overlay(overlay: Control) -> void:
+	_prune_overlays()
 	var idx = _overlay_stack.find(overlay)
 	if idx >= 0:
 		_overlay_stack.remove_at(idx)
@@ -174,11 +184,13 @@ func unregister_overlay(overlay: Control) -> void:
 
 ## Check if any overlay is open
 func has_open_overlay() -> bool:
+	_prune_overlays()
 	return _overlay_stack.size() > 0
 
 
 ## Get the number of open overlays. Read by tests: the Escape route's depth.
 func get_overlay_count() -> int:
+	_prune_overlays()
 	return _overlay_stack.size()
 
 
@@ -265,13 +277,7 @@ func show_toast(
 func show_undo_toast(message: String, undo: Callable, icon: String = "") -> void:
 	if is_instance_valid(_toast_container):
 		_toast_container.show_toast(
-			message,
-			TOAST_INFO,
-			ToastContainer.ACTION_DURATION,
-			"Undo",
-			undo,
-			"arrow-back-up",
-			icon
+			message, TOAST_INFO, ToastContainer.ACTION_DURATION, "Undo", undo, "arrow-back-up", icon
 		)
 
 

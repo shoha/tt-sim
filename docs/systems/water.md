@@ -16,11 +16,6 @@
 
 **Fallbacks**
 
-- Classic look: `AuthoredWater` draws its `WaterMeshBuilder` surface and falls meshes from the
-  bodies, and `WaterGrid` takes `shaders/water_grid.gdshader`'s flat wash. Selected by
-  `RenderStyle.resolve` ([painter.md](painter.md)); `PainterWater.release` restores the Classic
-  shaders and `PainterWaterField.detach` sets `AuthoredWater` drawn again. Stays until the owner
-  declares the Painted look at parity with Classic.
 - Release route for a stroke (`TerraEditor.carve_river`, `paint_pond_begin`, then
   `TerraWaterTools`): `TerraWaterLive.on` false, set by `AuthoringEditor.create` with
   `spread_presses` false (the play side's `LiveEdits`, most tests).

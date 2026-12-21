@@ -67,11 +67,14 @@ static func base_marks(
 	var map_center := editor.to_map_xz(at)
 	var limit := ForestFall.MAX_TREES
 	for tree in ForestFall.trees_near(editor.scatter, map_center, radius / scale, limit, skip):
-		var node := tree.node as MultiMeshInstance3D
-		if not is_instance_valid(node) or node.multimesh == null or node.multimesh.mesh == null:
-			continue
-		var box := node.multimesh.mesh.get_aabb()
-		var placed := node.global_transform * (tree.base as Transform3D)
+		var node := tree.get("node") as MultiMeshInstance3D
+		var frame := (
+			node.global_transform
+			if is_instance_valid(node) and node.multimesh != null and node.multimesh.mesh != null
+			else editor.scatter.global_transform
+		)
+		var box := ForestFall.tree_bounds(editor.scatter, tree)
+		var placed := frame * (tree.base as Transform3D)
 		var base := placed.origin
 		var height := (placed.basis * Vector3(0.0, box.size.y, 0.0)).length()
 		out.append(Vector4(base.x, base.y, base.z, height * BASE_SHARE))

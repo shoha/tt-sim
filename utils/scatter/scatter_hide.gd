@@ -27,8 +27,12 @@ const DEPTH_M := 0.05
 ## The basis a hidden instance is drawn with (every vertex at its origin: no fragment, no shadow).
 const COLLAPSED := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
-## Settled instances the last hide_wet() collapsed (tests: one per row it hid outside a grow-in).
+## Settled instances the last hide_wet() collapsed (tests: one per GLB-backed row it hid outside a
+## grow-in).
 var last_collapsed := 0
+## Procedural Painted tree/bush rows the last hide_wet() hid via shown_rows() + cells_applied
+## (no Classic MultiMesh node to collapse).
+var last_painted := 0
 ## Engine.get_process_frames() of the last hide_wet() that hid rows (hid_now).
 var hid_frame := -1
 
@@ -55,6 +59,7 @@ func is_empty() -> bool:
 ## collapse now and cells_applied names their cells. Returns how many rows it newly hid.
 func hide_wet(scatter: AuthoredScatter, wet: Dictionary) -> int:
 	last_collapsed = 0
+	last_painted = 0
 	var world: Rect2 = wet["world"]
 	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
 	var cells: Array[Vector2i] = []
@@ -66,7 +71,9 @@ func hide_wet(scatter: AuthoredScatter, wet: Dictionary) -> int:
 		var hit := 0
 		for asset_id: String in by_asset:
 			var rows: PackedFloat32Array = by_asset[asset_id]
-			var at := deep_rows(rows, world, wet["deep"]) if wet.has("deep") else wet_rows(rows, wet)
+			var at := (
+				deep_rows(rows, world, wet["deep"]) if wet.has("deep") else wet_rows(rows, wet)
+			)
 			if at.is_empty():
 				continue
 			var keys := _keys_of(scatter, cell, asset_id, rows)
@@ -77,12 +84,17 @@ func hide_wet(scatter: AuthoredScatter, wet: Dictionary) -> int:
 			var held: Dictionary = _rows[cell][asset_id]
 			var flags := PackedByteArray()
 			flags.resize(keys.size())
+			var added := 0
 			for r in at:
 				if not held.has(keys[r]):
 					held[keys[r]] = true
 					flags[r] = 1
-					hit += 1
-			last_collapsed += _apply_node(scatter, cell, asset_id, rows, flags, true)
+					added += 1
+			hit += added
+			if RenderStyle.tree_species_kind(asset_id) != 0:
+				last_painted += added
+			else:
+				last_collapsed += _apply_node(scatter, cell, asset_id, rows, flags, true)
 		if hit > 0:
 			cells.append(cell)
 			n += hit

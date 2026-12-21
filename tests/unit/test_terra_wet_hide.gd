@@ -106,17 +106,41 @@ func test_a_released_rivers_plants_go_on_its_landing_frame() -> void:
 	var wet := TerraWaterBodies.of(root).levels()
 	wet["rect"] = Rect2i(Vector2i.ZERO, wet["grid"])
 	var standing := _wet_count(scatter, wet, false)
-	gut.p("river landing: %d rows hidden in %d us, %d still standing in water, frame %d" % [
-		bridge.last_hidden, bridge.last_hide_usec, standing, frames])
+	var summary := (
+		"river landing: %d rows hidden (%d collapsed, %d painted) in %d us, "
+		+ "%d still standing in water, frame %d"
+	)
+	(
+		gut
+		. p(
+			(
+				summary
+				% [
+					bridge.last_hidden,
+					scatter.hidden.last_collapsed,
+					scatter.hidden.last_painted,
+					bridge.last_hide_usec,
+					standing,
+					frames,
+				]
+			)
+		)
+	)
 	assert_gt(bridge.last_hidden, 20, "the meadow stood where the river runs")
 	assert_eq(_wet_count(scatter, wet, true), 0, "none of them is drawn")
 	assert_true(scatter.hidden.count() >= standing, "each still standing is listed hidden")
-	assert_eq(scatter.hidden.last_collapsed, bridge.last_hidden, "each one's instance collapsed")
+	assert_eq(
+		scatter.hidden.last_collapsed + scatter.hidden.last_painted,
+		bridge.last_hidden,
+		"each MultiMesh row collapsed and each procedural Painted row hidden via shown_rows"
+	)
 	assert_true(await TerraRig.settle(get_tree(), [on, off]), "both idle")
 	assert_false(bridge.hiding, "shown again once the regeneration landed")
 	assert_true(scatter.hidden.is_empty(), "nothing is hidden")
 	assert_eq((off.session().bridge as TerraBridge).last_hidden, 0, "the hide off hid nothing")
-	assert_eq(scatter.rows_by_asset(), off.editor.scatter.rows_by_asset(), "the rows grown as today")
+	assert_eq(
+		scatter.rows_by_asset(), off.editor.scatter.rows_by_asset(), "the rows grown as today"
+	)
 	assert_eq(_wet_count(scatter, wet, false), 0, "the regeneration took them out")
 
 
