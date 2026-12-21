@@ -51,18 +51,39 @@ float grid_reveal(vec2 xz, float y) {
 	return 1.0 - inside * (1.0 - mix(face, pool, low));
 }
 
-// The derive's ground height at global sample `g` (clamped to the grid). The owning tile is
-// always read, so the aprons are never needed and a border sample lives in one layer only.
-// While a fall pours (gr_on), a carved sample its water has not reached keeps its ground.
-float grid_h(ivec2 g) {
-	ivec2 c = clamp(g, ivec2(0), grid_size - 1);
+// Fetches the derive grid sample at clamped global coordinate `c` with textureSize bounds guard.
+vec4 grid_sample(ivec2 c) {
+	ivec3 sz = textureSize(grid_h2, 0);
 	ivec2 t = c / 64;
-	vec4 v = texelFetch(grid_h2, ivec3(c - t * 64 + 1, t.y * grid_tiles_x + t.x), 0);
+	int layer = t.y * grid_tiles_x + t.x;
+	if (layer < 0 || layer >= sz.z) {
+		return vec4(0.0, -1.0e9, 0.0, 0.0);
+	}
+	ivec2 p = clamp(c - t * 64 + 1, ivec2(0), sz.xy - 1);
+	return texelFetch(grid_h2, ivec3(p, layer), 0);
+}
+
+// Evaluates the derive's ground height from a fetched sample `v` at global sample `c`.
+// While a fall pours (gr_on), a carved sample its water has not reached keeps its ground.
+float grid_h_from(ivec2 c, vec4 v) {
 	if (gr_on && v.b > v.r + 0.005) {
 		float level = v.g > -1.0e8 ? max(v.g, v.r) : v.r;
 		return mix(v.b, v.r, grid_reveal(grid_origin + vec2(c) * grid_step, level));
 	}
 	return v.r;
+}
+
+// The derive's ground height at global sample `g` (clamped to the grid). The owning tile is
+// always read, so the aprons are never needed and a border sample lives in one layer only.
+float grid_h(ivec2 g) {
+	ivec2 c = clamp(g, ivec2(0), grid_size - 1);
+	return grid_h_from(c, grid_sample(c));
+}
+
+// 1-bit terrain hole mask at global derive sample `g` (packed in grid_h2.a; 0 solid, 1 hole).
+float grid_hole(ivec2 g) {
+	ivec2 c = clamp(g, ivec2(0), grid_size - 1);
+	return grid_sample(c).a;
 }
 
 // The water's carve at the derive sample nearest map point `xz` (card river-walls): x the level of
@@ -97,7 +118,14 @@ void grid_vertex(ivec2 g, out vec3 pos, out vec3 nrm) {
 			+ 0.25 * (grid_h(ivec2(p.x, b.y)) - grid_h(ivec2(p.x, a.y))))
 		/ (float(b.y - a.y) * grid_step.y);
 	ivec2 c = clamp(g, ivec2(0), last);
-	pos = vec3(grid_origin.x + float(c.x) * grid_step.x, grid_h(c), grid_origin.y + float(c.y) * grid_step.y);
+	vec4 vc = grid_sample(c);
+	pos = vec3(grid_origin.x + float(c.x) * grid_step.x, grid_h_from(c, vc), grid_origin.y + float(c.y) * grid_step.y);
 	nrm = normalize(vec3(-sx, 1.0, -sz));
+	// Collapse hole vertices via quiet NaN so the rasterizer culls every incident triangle across
+	// Painted ground (plain, combined clipmap, lean clipmap, bake), Classic ground, and the
+	// back-face shadow caster without fragment discard or extra varyings (reuses vc.a, 0 extra fetch).
+	if (vc.a > 0.5) {
+		pos = vec3(uintBitsToFloat(0x7fc00000u));
+	}
 }
 #endif

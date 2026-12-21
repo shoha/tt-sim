@@ -185,6 +185,8 @@ worker thread once their data is loaded.
 | `tree_burial.gd` | `PainterTreeBurial` | Pure: the stroke roots buried inside neighboring clumps, which the stroke shader drops |
 | `tree_bush.gd` | `PainterTreeBush` | A card-built bush drawn as a crown with no skeleton (a few leaf pads in the asset's box) |
 | `tree_fast.gd` | `PainterTreeFast` | The discard-free block-in the camera draws, with a shadow-only twin on the full shader |
+| `tree_impostor.gd` | `PainterTreeImpostor` | Wide-zoom (camera.size >= 24 m, exit <= 22.5 m) 8x8 hemispherical octahedral G-buffer impostor MultiMesh host shaded live through `PainterTreeTones` while keeping directional shadow casters active |
+| `tree_impostor_bake.gd` | `PainterTreeImpostorBake` | 8x8 (128x128/cell) linear HDR SubViewport G-buffer atlas baker with BFS edge dilation and lossless ZSTD disk caching under `Paths.DATA_ROOT` |
 | `tree_settle.gd` | `PainterTreeSettle` | Eased changes: no tree swaps, appears or vanishes in one frame; the brush window's ghost and cutaway |
 | `conifer_variants.gd` | `PainterConiferVariants` | A conifer's needle color families and the neighbor-aware pick of one per tree |
 | `tree_uniforms.json` | | The tree materials' uniform sets: in leaf (block and stroke) and what a bare season sets |
@@ -213,7 +215,7 @@ worker thread once their data is loaded.
 | `painter_terrain_caster.gdshader` | The terrain's shadow caster while painted (named by `GroundGrid`) |
 | `painter_plant.gdshader`, `painter_solid.gdshader`, `painter_selector.gdshaderinc`, `painter_flower_marks.gdshaderinc`, `painter_grass_mark.gdshader` | Scatter stand-ins (swaying and still), flower blooms, grass marks |
 | `painter_noise.gdshaderinc`, `painter_snow.gdshaderinc`, `painter_snow_law.gdshaderinc` | Shared noises; the shared snow layer and the snow rule for faces with no record |
-| `painter_tree.gdshaderinc`, `painter_tree_{stroke,blockin}*.gdshader`, `painter_tree_{stroke,blockin}_body.gdshaderinc`, `painter_tree_burn.gdshaderinc` | Trees: the stroke and block-in passes, with `_bare` (leaf drop), `_burn` (an event burns it), `_glass` (the ghost) and the block-in's `_fast` variants |
+| `painter_tree.gdshaderinc`, `painter_tree_{stroke,blockin}*.gdshader`, `painter_tree_{stroke,blockin}_body.gdshaderinc`, `painter_tree_burn.gdshaderinc`, `painter_tree_impostor*.gdshader` | Trees: the stroke and block-in passes, with `_bare` (leaf drop), `_burn` (an event burns it), `_glass` (the ghost), `_fast` camera masses, and wide-zoom octahedral G-buffer impostor + bake variants |
 | `painter_structure.gdshader`, `painter_structure_manner.gdshader`, `painter_structure_common.gdshaderinc`, `painter_building_burn.gdshaderinc`, `painter_yard.gdshader`, `painter_yard_ground.gdshader` | Buildings (plain stand-in and hand-drawn manner), a burning building, the yard's planting and ground skirt |
 | `painter_prop.gdshader`, `painter_glow.gdshader`, `painter_ivy_contact.gdshader` | Village props, lantern halos, the ivy's contact shade |
 | `painter_water.gdshader`, `painter_waterfall.gdshader` | The water (field branch and depth-buffer branch) and the fall's mist |

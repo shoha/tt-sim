@@ -63,7 +63,7 @@ extends RefCounted
 ## map's dry relief (air_relief(), air_share()). A hill on a flat meadow gives at most
 ## RELIEF_PEAK_SHARE of the relief.
 
-const SKY_SHADER :="res://painter/shaders/painter_sky.gdshader"
+const SKY_SHADER := "res://painter/shaders/painter_sky.gdshader"
 ## The sun's shadow_blur under Painted (the level's is LevelEnvironmentManager's 2.0).
 const SHADOW_BLUR := 1.0
 ## How far the far ground's tone (the sky below the horizon) is pulled into the haze, in OKLab.
@@ -217,6 +217,7 @@ func release_env() -> void:
 	if air != null:
 		air.share = 0.0
 		air.darks = 0.0
+		air.sync_globals()
 	if is_instance_valid(_env) and not _env_saved.is_empty():
 		_restore(_env, _env_saved)
 	_env_saved = {}

@@ -230,7 +230,9 @@ func swap_heights() -> bool:
 	if derive == null:
 		return false
 	session.doc.heights = derive.doc_heights()
+	session.doc.hole_mask = derive.doc_hole_bits()
 	session.take_changed()
+	session.take_holes_changed()
 	swap_surfaces(session.doc, derive)
 	session.take_paint_changed()
 	return true
@@ -401,6 +403,7 @@ func heights_only() -> Rect2i:
 	if derive == null:
 		return Rect2i()
 	var changed := session.take_changed()
+	var holes_changed := session.take_holes_changed()
 	# The displaced grid (GroundGrid) takes the derive's tiles that changed, heights and rule
 	# fields, before (and whether or not) the document's heights are written.
 	var terrain := _terrain()
@@ -410,22 +413,26 @@ func heights_only() -> Rect2i:
 	if grid != null:
 		grid.upload(session.take_grid_changed(), fields, derive)  # Own timers: last_upload_usec.
 		grid.shade(shade, derive)
-	if not changed.has_area():
-		return Rect2i()
 	var doc := session.doc
+	var hole_doc_rect := Rect2i()
+	if holes_changed.has_area():
+		doc.hole_mask = derive.doc_hole_bits()
+		hole_doc_rect = TerraBridge.doc_rect(holes_changed)
+	if not changed.has_area():
+		return hole_doc_rect
 	if doc.heights.size() != doc.sample_count():
 		push_warning("TerraBridge: the document's heights are not its grid's")
-		return Rect2i()
+		return hole_doc_rect
 	# The tight rect whose bits differ, written in place natively (TerraDerive.write_doc; packed
 	# arrays are shared by reference, so the document's own array and every holder of it).
 	var started := Time.get_ticks_usec()
 	var rect: Rect2i = derive.write_doc("H2", TerraBridge.doc_rect(changed), doc.heights)
 	last_write_usec = Time.get_ticks_usec() - started
 	if not rect.has_area():
-		return rect
+		return hole_doc_rect
 	last_samples = rect.get_area()
 	landings += 1
-	return rect
+	return rect.merge(hole_doc_rect) if hole_doc_rect.has_area() else rect
 
 
 ## A held frame's heights when the authoring editor's external stroke is fed from the derive:

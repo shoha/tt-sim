@@ -126,16 +126,113 @@ static func shade_normal(doc: MapDocument, x: int, z: int) -> Vector3:
 	var inv_dx := 1.0 / ((xb - xa) * step.x)
 	var inv_dz := 1.0 / ((zb - za) * step.y)
 	var slope_x := (
-		0.5 * (height_at(doc, xb, z) - height_at(doc, xa, z))
-		+ 0.25 * (height_at(doc, xb, zm) - height_at(doc, xa, zm))
-		+ 0.25 * (height_at(doc, xb, zp) - height_at(doc, xa, zp))
-	) * inv_dx
+		(
+			0.5 * (height_at(doc, xb, z) - height_at(doc, xa, z))
+			+ 0.25 * (height_at(doc, xb, zm) - height_at(doc, xa, zm))
+			+ 0.25 * (height_at(doc, xb, zp) - height_at(doc, xa, zp))
+		)
+		* inv_dx
+	)
 	var slope_z := (
-		0.5 * (height_at(doc, x, zb) - height_at(doc, x, za))
-		+ 0.25 * (height_at(doc, xm, zb) - height_at(doc, xm, za))
-		+ 0.25 * (height_at(doc, xp, zb) - height_at(doc, xp, za))
-	) * inv_dz
+		(
+			0.5 * (height_at(doc, x, zb) - height_at(doc, x, za))
+			+ 0.25 * (height_at(doc, xm, zb) - height_at(doc, xm, za))
+			+ 0.25 * (height_at(doc, xp, zb) - height_at(doc, xp, za))
+		)
+		* inv_dz
+	)
 	return Vector3(-slope_x, 1.0, -slope_z).normalized()
+
+
+## Minimum shading-normal Y across every document sample covered by `world_rect` (map-frame XZ
+## meters), using the same NORMAL_SPAN smoothed difference as build_chunk_arrays() and
+## GroundGrid's grid_vertex(). Pure, no GPU readback; works uniformly for chunks and grid tiles.
+static func rect_min_normal_y(doc: MapDocument, world_rect: Rect2) -> float:
+	if doc == null or not world_rect.has_area():
+		return 1.0
+	var width := doc.samples_x()
+	var depth := doc.samples_z()
+	if width < 2 or depth < 2:
+		return 1.0
+	var heights := collision_heights(doc)
+	var step := doc.sample_step()
+	var half := doc.extent_m() * 0.5
+	var x0 := clampi(
+		floori((world_rect.position.x + half.x) / step.x - EDGE_EPSILON_SAMPLES), 0, width - 1
+	)
+	var x1 := clampi(
+		ceili((world_rect.end.x + half.x) / step.x + EDGE_EPSILON_SAMPLES), 0, width - 1
+	)
+	var z0 := clampi(
+		floori((world_rect.position.y + half.y) / step.y - EDGE_EPSILON_SAMPLES), 0, depth - 1
+	)
+	var z1 := clampi(
+		ceili((world_rect.end.y + half.y) / step.y + EDGE_EPSILON_SAMPLES), 0, depth - 1
+	)
+	var max_grad_sq := 0.0
+	for sz in range(z0, z1 + 1):
+		var za := maxi(sz - NORMAL_SPAN, 0)
+		var zb := mini(sz + NORMAL_SPAN, depth - 1)
+		var rm := maxi(sz - 1, 0) * width
+		var rp := mini(sz + 1, depth - 1) * width
+		var here := sz * width
+		var inv_dz := 1.0 / ((zb - za) * step.y)
+		for sx in range(x0, x1 + 1):
+			var xa := maxi(sx - NORMAL_SPAN, 0)
+			var xb := mini(sx + NORMAL_SPAN, width - 1)
+			var xm := maxi(sx - 1, 0)
+			var xp := mini(sx + 1, width - 1)
+			var slope_x := (
+				(
+					0.5 * (heights[here + xb] - heights[here + xa])
+					+ 0.25 * (heights[rm + xb] - heights[rm + xa])
+					+ 0.25 * (heights[rp + xb] - heights[rp + xa])
+				)
+				/ ((xb - xa) * step.x)
+			)
+			var slope_z := (
+				(
+					0.5 * (heights[zb * width + sx] - heights[za * width + sx])
+					+ 0.25 * (heights[zb * width + xm] - heights[za * width + xm])
+					+ 0.25 * (heights[zb * width + xp] - heights[za * width + xp])
+				)
+				* inv_dz
+			)
+			max_grad_sq = maxf(max_grad_sq, slope_x * slope_x + slope_z * slope_z)
+	return 1.0 / sqrt(1.0 + max_grad_sq)
+
+
+## True when any document sample covered by `world_rect` (map-frame XZ meters) is masked as a
+## terrain hole in `doc.hole_mask`. Pure; O(1) fast-exit when the map has no holes.
+static func rect_has_holes(doc: MapDocument, world_rect: Rect2) -> bool:
+	if doc == null or not doc.has_holes() or not world_rect.has_area():
+		return false
+	var width := doc.samples_x()
+	var depth := doc.samples_z()
+	if width < 2 or depth < 2:
+		return false
+	var step := doc.sample_step()
+	var half := doc.extent_m() * 0.5
+	var x0 := clampi(
+		floori((world_rect.position.x + half.x) / step.x - EDGE_EPSILON_SAMPLES), 0, width - 1
+	)
+	var x1 := clampi(
+		ceili((world_rect.end.x + half.x) / step.x + EDGE_EPSILON_SAMPLES), 0, width - 1
+	)
+	var z0 := clampi(
+		floori((world_rect.position.y + half.y) / step.y - EDGE_EPSILON_SAMPLES), 0, depth - 1
+	)
+	var z1 := clampi(
+		ceili((world_rect.end.y + half.y) / step.y + EDGE_EPSILON_SAMPLES), 0, depth - 1
+	)
+	var bits := doc.hole_mask
+	for sz in range(z0, z1 + 1):
+		var row := sz * width
+		for sx in range(x0, x1 + 1):
+			var idx := row + sx
+			if ((bits[idx >> 3] >> (idx & 7)) & 1) != 0:
+				return true
+	return false
 
 
 ## Smooth normal at sample (x, z) from central differences on the whole document grid
@@ -231,20 +328,53 @@ static func build_chunk_arrays(doc: MapDocument, cell: Vector2i, fields: Diction
 			normals[i] = Vector3(-slope_x, 1.0, -slope_z).normalized()
 			uvs[i] = Vector2(x_m, z_m)
 			uv2s[i] = Vector2(curvature[here + sx], steep[here + sx])
+	var has_holes := doc.has_holes()
+	var hole_bits := doc.hole_mask if has_holes else PackedByteArray()
 	var indices := PackedInt32Array()
 	indices.resize((columns - 1) * (rows - 1) * 6)
 	var k := 0
-	for row in rows - 1:
-		for column in columns - 1:
-			# Clockwise seen from above: Godot's front face, so the ground faces +Y.
-			var a := row * columns + column
-			indices[k] = a
-			indices[k + 1] = a + 1
-			indices[k + 2] = a + columns
-			indices[k + 3] = a + 1
-			indices[k + 4] = a + columns + 1
-			indices[k + 5] = a + columns
-			k += 6
+	if not has_holes:
+		for row in rows - 1:
+			for column in columns - 1:
+				# Clockwise seen from above: Godot's front face, so the ground faces +Y.
+				var a := row * columns + column
+				indices[k] = a
+				indices[k + 1] = a + 1
+				indices[k + 2] = a + columns
+				indices[k + 3] = a + 1
+				indices[k + 4] = a + columns + 1
+				indices[k + 5] = a + columns
+				k += 6
+	else:
+		# Exact 1:1 triangle cutout parity with GroundGrid NaN collapse & Jolt HeightMapShape3D:
+		# omit any triangle having a hole vertex along the shared (1,0)-(0,1) diagonal.
+		for row in rows - 1:
+			var sz := rect.position.y + row
+			var row0 := sz * width + rect.position.x
+			var row1 := (sz + 1) * width + rect.position.x
+			for column in columns - 1:
+				var i00 := row0 + column
+				var i10 := i00 + 1
+				var i01 := row1 + column
+				var i11 := i01 + 1
+				var h00 := ((hole_bits[i00 >> 3] >> (i00 & 7)) & 1) != 0
+				var h10 := ((hole_bits[i10 >> 3] >> (i10 & 7)) & 1) != 0
+				var h01 := ((hole_bits[i01 >> 3] >> (i01 & 7)) & 1) != 0
+				var h11 := ((hole_bits[i11 >> 3] >> (i11 & 7)) & 1) != 0
+				var a := row * columns + column
+				if not (h00 or h10 or h01):
+					indices[k] = a
+					indices[k + 1] = a + 1
+					indices[k + 2] = a + columns
+					k += 3
+				if not (h10 or h11 or h01):
+					indices[k] = a + 1
+					indices[k + 1] = a + columns + 1
+					indices[k + 2] = a + columns
+					k += 3
+		if k == 0:
+			return []
+		indices.resize(k)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -754,6 +884,7 @@ static func raycast(
 	if dir == Vector3.ZERO:
 		return {}
 	var heights := ground if ground.size() == doc.sample_count() else collision_heights(doc)
+	var hole_bits := doc.hole_mask if doc.has_holes() else PackedByteArray()
 	var columns := doc.samples_x()
 	var rows := doc.samples_z()
 	var step := doc.sample_step()
@@ -791,7 +922,7 @@ static func raycast(
 		next_z = t0 + (iz + (1 if dsz > 0.0 else 0) - sz) / dsz
 		delta_z = 1.0 / absf(dsz)
 	for _quad in (columns + rows) * 2:
-		var hit := _quad_hit(heights, columns, ix, iz, step, half, origin, dir)
+		var hit := _quad_hit(heights, hole_bits, columns, ix, iz, step, half, origin, dir)
 		if not hit.is_empty() and float(hit.distance) <= t1 + 0.001:
 			return hit
 		if next_x < next_z:
@@ -812,6 +943,7 @@ static func raycast(
 ## The nearest hit of the ray with the two triangles of quad (ix, iz), or {}.
 static func _quad_hit(
 	heights: PackedFloat32Array,
+	hole_bits: PackedByteArray,
 	columns: int,
 	ix: int,
 	iz: int,
@@ -821,15 +953,30 @@ static func _quad_hit(
 	dir: Vector3
 ) -> Dictionary:
 	var i := iz * columns + ix
+	var i10 := i + 1
+	var i01 := i + columns
+	var i11 := i01 + 1
+	var has_holes := hole_bits.size() > (i11 >> 3)
+	var h00 := has_holes and ((hole_bits[i >> 3] >> (i & 7)) & 1) != 0
+	var h10 := has_holes and ((hole_bits[i10 >> 3] >> (i10 & 7)) & 1) != 0
+	var h01 := has_holes and ((hole_bits[i01 >> 3] >> (i01 & 7)) & 1) != 0
+	var h11 := has_holes and ((hole_bits[i11 >> 3] >> (i11 & 7)) & 1) != 0
 	var x0 := ix * step.x - half.x
 	var z0 := iz * step.y - half.y
 	var a := Vector3(x0, heights[i], z0)
-	var b := Vector3(x0 + step.x, heights[i + 1], z0)
-	var c := Vector3(x0, heights[i + columns], z0 + step.y)
-	var d := Vector3(x0 + step.x, heights[i + columns + 1], z0 + step.y)
+	var b := Vector3(x0 + step.x, heights[i10], z0)
+	var c := Vector3(x0, heights[i01], z0 + step.y)
+	var d := Vector3(x0 + step.x, heights[i11], z0 + step.y)
 	var best := {}
-	for triangle in [[a, b, c], [b, d, c]]:
+	var tris := []
+	if not (h00 or h10 or h01):
+		tris.append([a, b, c])
+	if not (h10 or h11 or h01):
+		tris.append([b, d, c])
+	for triangle in tris:
 		var p: Vector3 = triangle[0]
+		if is_nan(p.y) or is_nan((triangle[1] as Vector3).y) or is_nan((triangle[2] as Vector3).y):
+			continue
 		var e1: Vector3 = triangle[1] - p
 		var e2: Vector3 = triangle[2] - p
 		var pv := dir.cross(e2)
@@ -863,6 +1010,20 @@ static func collision_heights(doc: MapDocument) -> PackedFloat32Array:
 	var flat := PackedFloat32Array()
 	flat.resize(doc.sample_count())
 	return flat
+
+
+## Heights for Jolt HeightMapShape3D and raycast: collision_heights(doc) with masked terrain hole
+## samples replaced by NAN (zero extra allocation when doc has no holes).
+static func collision_heights_masked(doc: MapDocument) -> PackedFloat32Array:
+	var base := collision_heights(doc)
+	if not doc.has_holes():
+		return base
+	var out := base.duplicate()
+	var bits := doc.hole_mask
+	for i in out.size():
+		if ((bits[i >> 3] >> (i & 7)) & 1) != 0:
+			out[i] = NAN
+	return out
 
 
 ## Transform for the node carrying the collision HeightMapShape3D. The shape puts sample

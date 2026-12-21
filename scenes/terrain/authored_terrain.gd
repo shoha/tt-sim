@@ -306,7 +306,9 @@ func is_painted_ground() -> bool:
 func set_painted_only(on: bool) -> void:
 	_painted_only = on
 	if on:
-		GroundClipmap.detach(self)
+		var cm := GroundClipmap.of(self)
+		if cm != null and not cm.has_override_target():
+			GroundClipmap.detach(self)
 		if _look_bake != null:
 			_look_bake.unbind()
 			_look_bake.free()
@@ -855,6 +857,14 @@ func _rebuild_chunk(cell: Vector2i) -> void:
 	else:
 		mesh = TerrainMeshBuilder.build_chunk_mesh(document, cell, _material, _fields)
 	if mesh == null:
+		var old: MeshInstance3D = _chunks.get(cell, null)
+		if old != null:
+			TerrainBackCaster.apply(
+				old, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, _back_caster
+			)
+			old.queue_free()
+			_chunks.erase(cell)
+		_chunk_heights.erase(cell)
 		return
 	var chunk: MeshInstance3D = _chunks.get(cell, null)
 	if chunk == null:

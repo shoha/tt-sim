@@ -92,8 +92,14 @@ func test_both_shaders_compile_against_the_wind_sun_and_fade_globals() -> void:
 		for wanted: String in ["wind_strength", "cast_amount"]:
 			assert_has(names, wanted, "%s has %s" % [path, wanted])
 		for gone: String in [
-			"wind_time", "wind_amp", "sun_dir", "e_far", "pspike_untone_mode", "enable_occlusion",
-			"occlusion_tokens", "token_fade_strength"
+			"wind_time",
+			"wind_amp",
+			"sun_dir",
+			"e_far",
+			"pspike_untone_mode",
+			"enable_occlusion",
+			"occlusion_tokens",
+			"token_fade_strength"
 		]:
 			assert_does_not_have(names, gone, "%s has no %s" % [path, gone])
 	var code := FileAccess.get_file_as_string(INCLUDE)
@@ -158,7 +164,7 @@ func test_painted_rows_become_cells_and_hide_the_glb_trees() -> void:
 	var trees := _painted(surfaces)
 
 	assert_eq(trees.trees.size(), 2, "both oak rows painted")
-	assert_eq(trees.cells.size(), 1, "both in one 5 m cell")
+	assert_eq(trees.cells.size(), 1, "both in one 10 m cell")
 	assert_eq((trees.cells.values()[0]["nodes"] as Array).size(), 6, "five nodes and a shadow twin")
 	assert_eq(_node_count(), 6)
 	for node in glb:
@@ -226,7 +232,7 @@ func test_a_paint_and_an_erase_change_exactly_those_trees() -> void:
 	var trees := _painted(surfaces)
 	var before: Dictionary = trees.trees.duplicate()
 
-	scatter.set_cells({Vector2i(0, 0): {OAK: _rows(two + [Vector2(8, 1)])}})
+	scatter.set_cells({Vector2i(0, 0): {OAK: _rows(two + [Vector2(12, 1)])}})
 	trees.complete()
 	assert_eq(trees.trees.size(), 3, "the painted row added")
 	for key: Vector3i in before:
@@ -355,9 +361,7 @@ func test_a_second_level_in_one_process_gets_its_painted_trees() -> void:
 			assert_true(node.visible, "the second level's GLB oaks shown again")
 		RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 		manager.clear()
-		var container: Node = (
-			second["container"] if second.has("container") else first["container"]
-		)
+		var container: Node = second["container"] if second.has("container") else first["container"]
 		container.free()
 		if second.has("table"):
 			(second["table"] as Node).free()
@@ -387,9 +391,7 @@ func test_the_tones_keep_each_species_and_follow_the_sheet() -> void:
 	assert_almost_eq(got.z, spike.z, 6.0, "the birch's own hue")
 	assert_gt(got.x, spike.x, "lifted with the sheet's lighter leaf")
 	var oak_leaf: int = table["oak"]["leaf"]
-	assert_ne(
-		palette.get_pixel(15, oak_leaf * 4 + 1), mid, "the species do not share one green"
-	)
+	assert_ne(palette.get_pixel(15, oak_leaf * 4 + 1), mid, "the species do not share one green")
 	var dusk: Image = PainterTreeTones.bake(sheet, "dusk", 10.0)["palette"]
 	assert_ne(dusk.get_pixel(15, birch_leaf * 4 + 1), mid, "the mood moves the color")
 
@@ -406,7 +408,9 @@ func test_the_canopy_clearance_stands_over_the_tallest_painted_tree() -> void:
 				var cx := {"age": PainterTreeSpecies.AGE["hi"], "openness": openness}
 				var conifer := PainterTreeSpecies.is_conifer(species)
 				var masses := PainterTreeGrowth.tree(arch, cx, seed, conifer)
-				var b: AABB = PainterTreePack.pack(masses, seed, 3.0, PainterTreeSpecies.wide())["aabb"]
+				var b: AABB = (
+					PainterTreePack.pack(masses, seed, 3.0, PainterTreeSpecies.wide())["aabb"]
+				)
 				tallest = maxf(tallest, b.end.y)
 	assert_gt(tallest, 15.0, "the tallest species is measured (poplar 16.74 m)")
 	assert_lte(
@@ -434,9 +438,13 @@ func test_stems_shade_brown_and_crowns_shade_green() -> void:
 				var mid := PainterSheet.lch_of_color(palette.get_pixel(15, bark * 4 + 1))
 				if shade.y > 0.02 and mid.y > 0.02:
 					var where := "%s bark shade in %s at %.0f" % [species, mood, elevation]
-					assert_between(shade.z, 10.0, 80.0, "%s is warm, not maroon (h %.0f)" % [where, shade.z])
+					assert_between(
+						shade.z, 10.0, 80.0, "%s is warm, not maroon (h %.0f)" % [where, shade.z]
+					)
 					var turn := absf(fposmod(shade.z - mid.z + 180.0, 360.0) - 180.0)
-					assert_lt(turn, 12.0, "%s keeps its middle tone's hue (%.0f off)" % [where, turn])
+					assert_lt(
+						turn, 12.0, "%s keeps its middle tone's hue (%.0f off)" % [where, turn]
+					)
 	var summer: Image = PainterTreeTones.bake(sheet, "summer", 60.0)["palette"]
 	for species: String in table:
 		var leaf: int = table[species]["leaf"]
@@ -568,10 +576,11 @@ func test_stroke_levels_follow_the_camera_size() -> void:
 ## zoom change during a fire and leave the rest showing the old level.
 func test_a_zoom_change_mid_event_reaches_every_cell_and_held_tree() -> void:
 	var scatter := _scatter()
-	scatter.set_cells({Vector2i(0, 0): {OAK: _rows([Vector2(1, 1), Vector2(8, 1)])}})
+	scatter.set_cells({Vector2i(0, 0): {OAK: _rows([Vector2(1, 1), Vector2(12, 1)])}})
 	var surfaces := PainterSurfaces.new()
 	surfaces.paint(_map, STATE)
 	var trees := _painted(surfaces)
+	trees.impostor.enabled = false
 	var parent := Node3D.new()
 	_map.add_child(parent)
 	var actor := trees.take(Vector3(1, 0, 1), parent, false)

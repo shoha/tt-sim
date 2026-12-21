@@ -183,7 +183,7 @@ Detail for everything below: [docs/TESTING.md](docs/TESTING.md).
   scons -C native -j8                                                              # Linux, macOS
   godot --headless --import --path .
   ```
-  The library's scatter `version()` must equal the string in `native/src/scatter_native.cpp` (now `ttscatter 11 curves water chunk fields wfield2 terra`) and `TerraDerive.version()` must equal `TerraCore.NATIVE_VERSION` in `utils/terraform/terra_core.gd` (now `terra 52 one river one snap`), or `test_scatter_native` and the terra tests fail.
+  The library's scatter `version()` must equal the string in `native/src/scatter_native.cpp` (now `ttscatter 11 curves water chunk fields wfield2 terra`) and `TerraDerive.version()` must equal `TerraCore.NATIVE_VERSION` in `utils/terraform/terra_core.gd` (now `terra 53 hole mask`), or `test_scatter_native` and the terra tests fail.
   Rebuild `native/` after pulling any change to it. The exact local command, worktree builds and going back to GDScript only: `docs/TESTING.md` "The native library"; version history: `docs/systems/scatter.md` and `docs/systems/terraform.md` "Versions and the library"
 
 ### Running tests from the CLI

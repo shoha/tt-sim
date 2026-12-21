@@ -28,6 +28,7 @@ constexpr int STAGE_WATER = S_WATER;
 constexpr int STAGE_PATHS = S_PATHS;
 constexpr int STAGE_PADS = S_FOOTPRINTS;
 constexpr int STAGE_PAINT = S_PAINT;
+constexpr int STAGE_HOLES = S_HOLES;
 
 // The water kinds' ids: the water stage tells them apart (river and pond solve differently). Kinds 4
 // and 5 are the shapes a generator writes (a finished course, a closed outline); kinds 18 and 19 the
@@ -49,6 +50,8 @@ constexpr int KIND_PAINT = 8;
 // The sculpt stroke: its dabs apply one by one in order, so the compose stage applies only the new
 // dabs of an append to the last compose primitive (TerraDerive's held tail).
 constexpr int KIND_STROKE = 3;
+// The terrain hole polygon cutout.
+constexpr int KIND_HOLE = 20;
 
 enum KindShape : int {
 	KIND_STAMP = 0, // per sample, in document order (a rect stage)
@@ -63,6 +66,7 @@ struct StampOut {
 	float *SW = nullptr;
 	uint8_t *PI = nullptr;
 	uint8_t *PW = nullptr;
+	uint8_t *HM = nullptr;
 };
 
 struct KindDef {

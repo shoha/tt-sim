@@ -33,6 +33,7 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
 #include "res://painter/shaders/light_pool.gdshaderinc"
 #include "res://painter/shaders/painter_structure_common.gdshaderinc"
 #include "res://painter/shaders/painter_snow_law.gdshaderinc"
+#include "res://painter/shaders/painter_air.gdshaderinc"
 
 uniform vec3 ramps[24];
 uniform float snow = 0.0;
@@ -169,6 +170,7 @@ void light() {
 		col = mix(col, f_lit, smoothstep(tone_hi - 0.03, tone_hi + 0.03, x));
 		col = mix(f_shd, col, key_lit);
 		col = mix(col, f_shd, cast * cast_amount);
-		DIFFUSE_LIGHT += lp_paint(col, lp_read(v_wp, f_n), col);
+		vec3 out_col = lp_paint(col, lp_read(v_wp, f_n), col);
+		DIFFUSE_LIGHT += painter_air_apply(out_col, v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }

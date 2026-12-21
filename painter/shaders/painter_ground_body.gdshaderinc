@@ -43,15 +43,55 @@
 // The displaced grid's inputs (GroundGrid; off for the chunks, the skirt and the dabs).
 #include "res://shaders/ground_grid.gdshaderinc"
 
+#ifndef PAINTER_BAKE_OUT
+#include "res://painter/shaders/painter_air.gdshaderinc"
+#endif
+
 // The token ghost's ground mark (TokenGhost.GROUND_STENCIL, ghost-feet 2026-11-23): the painted
 // ground and its dabs write stencil 1 where they are the nearest surface, and token_ghost.gdshader
 // draws no line there, so a hillside in front of a token's feet never outlines them.
+#ifndef PAINTER_BAKE_OUT
 stencil_mode write, compare_always, 1;
+#endif
+
+#if defined(PAINTER_CLIPMAP) || defined(PAINTER_BAKE_OUT)
+// Painted ground clipmap packing: linear RGB scaled by 1/PCLIP_HDR before RGBA8 sRGB output so
+// bright snow, cliff lips and earth shelves never clip.
+const float PCLIP_HDR = 1.5;
+#endif
+#ifdef PAINTER_BAKE_OUT
+uniform int bake_pass = 0;
+#endif
+#ifdef PAINTER_CLIPMAP
+uniform sampler2D clip_a0 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_a1 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_a2 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_a3 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_a4 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_b0 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_b1 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_b2 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_b3 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D clip_b4 : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 clip_valid[5];
+uniform vec4 clip_info[5];
+uniform vec4 clip_hole = vec4(1.0e9, 1.0e9, -1.0e9, -1.0e9);
+uniform float clip_d0 = 200.0;
+uniform float clip_lod_bias = 0.0;
+uniform float clip_blend_from = 0.7;
+uniform float clip_steep_cos = 0.72;
+uniform float clip_near = 0.5;
+uniform int clip_top = 0;
+const float PCLIP_FULL = 0.5;
+#endif
 
 // Per role two variants (cool dark, warm light) of the lit and the shade color, LINEAR.
+#ifndef PAINTER_CLIP_ONLY
 uniform vec3 g_lit[18];
 uniform vec3 g_shd[18];
+#endif
 uniform vec3 litter_col = vec3(0.5, 0.4, 0.15);
+#ifndef PAINTER_CLIP_ONLY
 uniform vec3 drift_col = vec3(0.8, 0.8, 0.4);
 uniform float drift = 0.3;
 uniform float litter = 0.3;
@@ -61,12 +101,14 @@ uniform float marks = 1.0;
 uniform float mark_thin = 0.25;
 // The pixel footprints (meters) between which the marks fade out, each at its own limit.
 uniform vec2 mark_px = vec2(0.06, 0.16);
+#endif
 // The cast shadow step's wiggle (attenuation units) by the brush streak.
 uniform float cut_amp = 0.0;
 // How much of the key's light the ground shows (PainterScene.key_lit(), card look-dusk-night): 1 by
 // day and night, 0 through the blue hour, where every plane takes the shade tone and no cast
 // shadow or terminator says where the key stands while it changes sides.
 uniform float key_lit = 1.0;
+#ifndef PAINTER_CLIP_ONLY
 // The path surfaces (PainterGroundPaths): per slot two variants of the lit and the shade color
 // (LINEAR) and a pattern (GroundRoles.PATH_KINDS: 0 dirt, 1 cobble, 2 plates, 3 tiles,
 // 4 gravel, 5 planks); the slot map (R8, the slot index, 255 none) or, with no map, the one slot
@@ -80,10 +122,12 @@ uniform float p_zoom[8];
 uniform int path_only = -1;
 uniform sampler2D path_map : hint_default_black, filter_nearest, repeat_disable;
 uniform bool path_map_present = false;
+#endif
 // The cliff stone: the value step of the lit lip at a cliff's top edge (and the dark at its foot),
 // and the strength of the faces' strata bands (drawn only where no shading field paints the face as
 // planes).
 uniform float cliff_edge = 0.0;
+#ifndef PAINTER_CLIP_ONLY
 uniform float cliff_strata = 0.0;
 // The polish (PainterGroundPaths): the lip's snow cap (the meadow's snow), the foot's share of the
 // way to its shade color, the lip's gold tint; a path under snow dusted at its edges.
@@ -91,7 +135,9 @@ uniform float cliff_snow = 0.0;
 uniform float cliff_foot = 0.0;
 // A cliff face's lit color this share of the way to its shade (a middle value under the lit top).
 uniform float cliff_face = 0.0;
+#endif
 uniform float cliff_warm = 0.0;
+#ifndef PAINTER_CLIP_ONLY
 uniform float path_dust = 0.0;
 // The meadow's gold and moss swathes (PainterMeadowSwathes): gold's two variants then moss's, lit
 // and shade; the field's gold and moss thresholds, whether any is drawn and the most of its tone a
@@ -100,6 +146,7 @@ uniform vec3 sw_lit[4];
 uniform vec3 sw_shd[4];
 uniform vec4 sw_k = vec4(1.0, 0.0, 0.0, 1.0);
 uniform vec4 sw_seed = vec4(0.0);
+#endif
 // A stone's seam: how much darker the gap between cobbles, plates, tiles and boards is.
 const float SEAM_DARK = 0.38;
 // The indoor floors' patterns (path_pattern), in meters: an ashlar course and the unit its blocks
@@ -364,20 +411,25 @@ const float WET_EDGE = 0.3;
 const vec3 WET_TINT_LAND = vec3(0.6, 0.52, 0.4);
 const vec3 WET_TINT_BED = vec3(0.82, 0.74, 0.6);
 uniform vec2 stroke_dir = vec2(1.0, 0.0);
+#ifndef PAINTER_CLIP_ONLY
 uniform sampler2DArray brushes : filter_linear_mipmap, repeat_disable;
 uniform bool brushes_present = false;
+#endif
 // The skirt ring round the map: it melts into `foot_col` (the far ground) past the map's edge.
 uniform bool skirt = false;
+#ifndef PAINTER_CLIP_ONLY
 uniform vec3 foot_col = vec3(0.4, 0.6, 0.4);
+#endif
 uniform vec2 half_extent = vec2(30.0);
 
+uniform bool world_frame = false;
+#ifndef PAINTER_CLIP_ONLY
 uniform sampler2D zone_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone_present = false;
 uniform float base_meadow = 1.0;
 // A GLB map's own ground (card painter-glb-parity; PainterGlbMap): the map frame is the world's XZ
 // (the mesh's UV is its texture's), and the zone is read from the mesh's baked albedo by its color
 // (glb_zone): uv = glb_uv * xz + glb_uv_b, the planar mapping fitted from the mesh's vertices.
-uniform bool world_frame = false;
 uniform bool glb_zone = false;
 uniform sampler2D glb_albedo : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform vec4 glb_uv = vec4(1.0, 0.0, 0.0, 1.0);
@@ -420,6 +472,7 @@ vec4 grid_wd_at(vec2 s) {
 // as the one tone of its role; between and past, a weaker or a stronger step (the look rounds' A/B).
 // Round 3 judged 1 too timid to read at zoom 9 and 2 the warm lobes reading as dirt: 1.5.
 uniform float shore_steps = 1.5;
+#endif
 // The form's light by its aspect (card look-relief; light()): 1 on, 0 off, and the steps' strength
 // between and past. On by default since look-relief read it from the landform map (form_map) in
 // place of averaged field taps, whose ghosts were the dark ovals, the bands and the dusk wedge.
@@ -571,7 +624,9 @@ const float SEAM_LEAN_M = 0.3;
 varying vec3 v_n;
 varying float v_wy;
 varying vec2 v_xz;
+#ifndef PAINTER_CLIP_ONLY
 varying float f_glb_lod;
+#endif
 // Packed contact + shadow-edge varyings (x pool, y core, z tok, w cut) and shade-edge + form
 // varyings (x brush noise, y pstep, z rock, w cliff lip) to stay well under Metal's 31-varying
 // limit even on the dab variant.
@@ -585,7 +640,9 @@ varying vec3 f_n;
 varying vec3 f_form;
 
 // The village fields' soil and crop rows (PainterFields).
+#ifndef PAINTER_CLIP_ONLY
 #include "res://painter/shaders/painter_field.gdshaderinc"
+#endif
 
 // The painted ground fire's scale on the classic char: the classic colors are linear albedo for a
 // filmic tonemap, and the painted tonemap is linear at exposure 1.
@@ -652,6 +709,7 @@ vec3 burn_ground(vec2 xz, vec3 p, float clock, inout vec3 lit, inout vec3 shd) {
 	return pool * mass;
 }
 
+#ifndef PAINTER_CLIP_ONLY
 // The zone of a baked ground color `c` (LINEAR): soft shares of the roles, so the shader's brush
 // noise bites at their edges as it does on the authored zone map: r meadow (green, and snow or pale
 // stone), g path (warm earth), b rock (gray), a shore (blue); a dark ground is none of them (the
@@ -701,6 +759,7 @@ float zone_shore(vec2 xz, float zone_a) {
 	}
 	return max(zone_a, b * 0.25 * grid_wd_reveal(xz));
 }
+#endif
 
 // The shading field at a map-frame point (GroundShadeField; the zone map's grid): xy the gradient
 // of the band-limited heights, z the convexity, w the nearest steep face. One bilinear fetch: the
@@ -732,6 +791,109 @@ float bank_at(vec2 xz) {
 	return textureLod(bank_map, ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size, 0.0).r;
 }
 
+float lum(vec3 c) {
+	return dot(c, vec3(0.3, 0.59, 0.11));
+}
+
+#ifdef PAINTER_CLIPMAP
+vec4 pclip_tex_a(int l, vec2 uv, vec2 gx, vec2 gy) {
+	if (l == 0) {
+		return textureGrad(clip_a0, uv, gx, gy);
+	} else if (l == 1) {
+		return textureGrad(clip_a1, uv, gx, gy);
+	} else if (l == 2) {
+		return textureGrad(clip_a2, uv, gx, gy);
+	} else if (l == 3) {
+		return textureGrad(clip_a3, uv, gx, gy);
+	}
+	return textureGrad(clip_a4, uv, gx, gy);
+}
+
+vec4 pclip_tex_b(int l, vec2 uv, vec2 gx, vec2 gy) {
+	if (l == 0) {
+		return textureGrad(clip_b0, uv, gx, gy);
+	} else if (l == 1) {
+		return textureGrad(clip_b1, uv, gx, gy);
+	} else if (l == 2) {
+		return textureGrad(clip_b2, uv, gx, gy);
+	} else if (l == 3) {
+		return textureGrad(clip_b3, uv, gx, gy);
+	}
+	return textureGrad(clip_b4, uv, gx, gy);
+}
+
+vec3 pclip_to_linear(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+float pclip_fetch(vec2 xz, vec2 dx, vec2 dy, float slope_cos, out vec4 a, out vec4 b) {
+	a = vec4(0.0);
+	b = vec4(0.0);
+#ifndef PAINTER_CLIP_ONLY
+	if (slope_cos < clip_steep_cos) {
+		return 0.0;
+	}
+	if (all(greaterThanEqual(xz, clip_hole.xy)) && all(lessThanEqual(xz, clip_hole.zw))) {
+		return 0.0;
+	}
+#endif
+	float fp = min(length(dx), length(dy));
+#ifndef PAINTER_CLIP_ONLY
+	if (fp * clip_d0 < clip_near) {
+		return 0.0;
+	}
+#endif
+	float lod = max(log2(max(fp, 1e-5) * clip_d0) + clip_lod_bias, 0.0);
+	int first = min(int(floor(lod)), clip_top);
+	float up = first < clip_top ? smoothstep(clip_blend_from, 1.0, lod - float(first)) : 0.0;
+#ifdef PAINTER_CLIP_ONLY
+	float far_keep = 1.0;
+	int last = clip_top;
+#else
+	float far_keep = 1.0 - smoothstep(0.35, 0.9, lod - float(clip_top));
+	int last = min(clip_top, first + 1);
+#endif
+	float rem = 1.0;
+	for (int l = first; l <= last; l++) {
+		vec4 valid = clip_valid[l];
+		vec4 info = clip_info[l];
+		vec2 inside = min(xz - valid.xy, valid.zw - xz) - info.z;
+		float c = clamp(min(inside.x, inside.y) / max(info.y, 1e-4), 0.0, 1.0);
+		if (l == clip_top) {
+			c *= far_keep;
+		}
+		if (l == first) {
+			c *= 1.0 - up;
+		}
+		float w = rem * c;
+		if (w > 0.0) {
+			vec2 uv = xz * info.x;
+			a += w * pclip_tex_a(l, uv, dx * info.x, dy * info.x);
+			b += w * pclip_tex_b(l, uv, dx * info.x, dy * info.x);
+			rem -= w;
+		}
+		if (rem < 0.01) {
+			break;
+		}
+	}
+#ifdef PAINTER_CLIP_ONLY
+	if (rem > 0.01) {
+		vec4 valid = clip_valid[clip_top];
+		vec4 info = clip_info[clip_top];
+		if (valid.x < valid.z) {
+			vec2 clamped = clamp(xz, valid.xy + info.z, valid.zw - info.z);
+			vec2 uv = clamped * info.x;
+			a += rem * pclip_tex_a(clip_top, uv, dx * info.x, dy * info.x);
+			b += rem * pclip_tex_b(clip_top, uv, dx * info.x, dy * info.x);
+			rem = 0.0;
+		}
+	}
+#endif
+	return 1.0 - rem;
+}
+#endif
+
+#ifndef PAINTER_CLIP_ONLY
 // The role's slope a shading-field read `f` gives, without the brush's wobble or wander (fragment():
 // role_flat): past 0.3 the ground is rock, or an earth bank.
 float field_role(vec4 f) {
@@ -752,10 +914,6 @@ vec3 role_col(bool lit, int role, float variant) {
 	float v = clamp(variant, 0.0, 1.0);
 	return lit ? mix(g_lit[role * 2], g_lit[role * 2 + 1], v)
 		: mix(g_shd[role * 2], g_shd[role * 2 + 1], v);
-}
-
-float lum(vec3 c) {
-	return dot(c, vec3(0.3, 0.59, 0.11));
 }
 
 // An earth bank's fall-line noise at map point `xz` (fragment(), card look-banks): the noise of
@@ -1355,6 +1513,7 @@ void gorge_wall(vec2 xz, vec3 p, float wy, inout vec3 lit, inout vec3 shd) {
 	lit = mix(lit, role_col(true, 0, mv) * GORGE_MOSS, moss);
 	shd = mix(shd, role_col(false, 0, mv) * GORGE_MOSS, moss);
 }
+#endif
 
 #ifdef PAINTER_DAB
 // A small stone's foot, `grow` times as wide, at offset `d` from its center: `l0` its mean radius
@@ -1450,6 +1609,10 @@ void vertex() {
 #else
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wy = wp.y;
+#ifdef PAINTER_BAKE_OUT
+	// Top-down clipmap strip projection: place each vertex at its map-frame XZ.
+	VERTEX = vec3(UV.x, VERTEX.y, UV.y);
+#endif
 #endif
 	v_xz = wp.xz;
 }
@@ -1558,46 +1721,107 @@ void fragment() {
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
 	vec2 xz = world_frame ? v_xz : UV;
+	vec2 xz_dx = dFdx(xz);
+	vec2 xz_dy = dFdy(xz);
+	float px_m = length(abs(xz_dx) + abs(xz_dy)) * 0.7;
 	vec3 p = vec3(xz.x, 0.0, xz.y);
 #ifdef PAINTER_DAB
 	// The dab's value, here where little else is held (contact_at() joins it to the seam).
 	vec2 dab = dab_value_of(xz, v_site);
 #endif
+#ifndef PAINTER_CLIP_ONLY
 	if (glb_zone) {
 		// The mip level of the baked albedo that one pixel covers.
-		f_glb_lod = clamp(log2(max(length(fwidth(xz)) * glb_texels_per_m, 1.0)), 0.0, 6.0);
+		f_glb_lod = clamp(log2(max(length(abs(xz_dx) + abs(xz_dy)) * glb_texels_per_m, 1.0)), 0.0, 6.0);
 	}
+#endif
 	vec3 n = normalize(v_n);
-	// The authored terrain's form comes from the shading field: a normal, a slope and a convexity
-	// that are smooth functions of the map point, so no step below follows a triangle's edge.
-	// ONE rule for every edge the form makes (the rock of a slope, the lip, the foot, the
-	// terminator): the field is read once, at the pixel's map point moved by a brush-scale noise,
-	// and each edge is a hard step of that read. A band-limited field has smooth contours, so a
-	// round form keeps a round ring; the moved read gives the contour a brush's wobble of one size
-	// in meters whatever the field's gradient (a noise added to the VALUE moved a gentle form's
-	// edge by meters and a bank's by nothing, and a soft step on a slowly varying value was a
-	// blurred band on screen). The noise is asked at the surface point, height included, so on a
-	// face it does not stretch into streaks, and its reach shrinks with the ground's tilt and with
-	// a sheer step near (a face a quarter meter deep in the map is not read from beyond its foot).
-	// The skirt takes the same rule (card painter-terrain-edge): the field's read clamps to the
-	// border past the map's edge and fades with the skirt's own fall (skirt_keep), and the fall
-	// itself, the one slope the border's texel does not hold, comes from the mesh's normal. At the
-	// border that fall is level and the keep is 1, so the read is the map's own and every edge of
-	// a form (its rock, its lip, its terminator) crosses the border as one drawn shape.
 	bool fielded = shade_present && !world_frame;
 	vec4 fld = vec4(0.0);
 	float slope = 1.0 - n.y;
 	float role_slope = slope;
-	float role_flat = slope;
-	float wander = 0.0;
-	// The brush's wobble (also what the block-in's tone steps are read through, ground_at()).
 	vec3 sp = vec3(xz.x, v_wy, xz.y) * EDGE_FREQ;
 	vec2 warp = vec2(p_noise(sp + 57.0), p_noise(sp + 91.0)) - 0.5;
+	float cast_end = 0.0;
+	vec2 e1 = normalize(stroke_dir + vec2(0.0001, 0.0));
+	vec2 e2 = vec2(-e1.y, e1.x);
+	vec2 st = vec2(dot(xz, e1), dot(xz, e2));
+	vec3 lit = vec3(0.0);
+	vec3 shd = vec3(0.0);
+	float pstep = 1.0;
+	float scree_flag = 0.0;
+	float rock_val = 0.0;
+	float lip_val = 0.0;
+	f_form = vec3(0.0, 0.0, 1.0);
+#ifdef PAINTER_CLIPMAP
+	bool enclosed_c = room_cut.z > 0.0 && !skirt && v_wy < ink_y() - INK_RIM_M;
+	vec4 clip_a;
+	vec4 clip_b;
+	float clip_w = (!skirt && !world_frame) ? pclip_fetch(xz, xz_dx, xz_dy, n.y, clip_a, clip_b) : 0.0;
+#ifdef PAINTER_CLIP_ONLY
+	if (true) {
+		float inv_w = 1.0 / max(clip_w, 1e-4);
+		clip_a *= inv_w;
+		clip_b *= inv_w;
+#else
+	// Gate on clip_a.a >= clip_w * 0.99 so bilinear/mipmap taps touching transparent baked
+	// terrain-hole texels fall back cleanly to live shading with zero dark rim bleed.
+	if (clip_w >= PCLIP_FULL && clip_a.a >= clip_w * 0.99) {
+		clip_a /= clip_w;
+		clip_b /= clip_w;
+#endif
+		lit = pclip_to_linear(clip_a.rgb) * PCLIP_HDR;
+		if (light_pool_on > 0.0) {
+			pstep = max(pclip_to_linear(clip_b.rgb).r * 4.0, 0.05);
+			shd = lit;
+		} else {
+			shd = pclip_to_linear(clip_b.rgb) * PCLIP_HDR;
+			pstep = 1.0;
+		}
+		if (fielded && !enclosed_c) {
+			vec4 here = shade_field(xz);
+			float flat_k = min(inversesqrt(1.0 + dot(here.xy, here.xy)), 1.0 - here.w);
+			fld = shade_field(xz + warp * (EDGE_REACH * flat_k));
+			n = normalize(vec3(-fld.x, 1.0, -fld.y));
+			slope = 1.0 - n.y;
+			float clip_wander = (p_noise(p * 0.8 + 9.0) - 0.5) * 0.12;
+			role_slope = max(max(slope, fld.w) + clip_wander, 0.31 * step(0.5, clip_b.a));
+			f_n = n;
+			if (form_present && relief_on > 0.0) {
+				vec4 fm = form_at(xz);
+				float bank = smoothstep(0.0, 0.08, length(fm.rg) - length(fm.ba));
+				vec2 gb = mix(fm.ba, fm.rg, mix(RELIEF_FINE, RELIEF_FINE_BANK, bank));
+				vec2 gp = fld.xy;
+				float along = dot(gp, gb) * inversesqrt(max(dot(gp, gp), 1e-6));
+				float own = smoothstep(0.03, 0.09, along) * smoothstep(RELIEF_STEEP - 0.04, RELIEF_STEEP + RELIEF_OWN_W, slope);
+				f_form = vec3(gb, own);
+			}
+			bool clip_bank = bank_present && role_slope > 0.3 && dot(fld.xy, fld.xy) > 0.16 && fld.w < BANK_W && bank_at(xz) > 0.5 - warp.x * 0.3;
+			if (clip_bank) {
+				vec2 up_c = here.xy * inversesqrt(max(dot(here.xy, here.xy), 1e-4));
+				f_n = normalize(vec3(-up_c.x * BANK_TILT, 1.0, -up_c.y * BANK_TILT));
+			} else if (cliff_edge > 0.0) {
+				float near = step(0.2, role_slope) * (1.0 - step(0.55, role_slope)) * step(0.08, slope);
+				lip_val = cliff_edge * step(LIP_CURV, fld.z) * near;
+			}
+		} else {
+			f_n = n;
+			role_slope = slope;
+		}
+		rock_val = fielded ? smoothstep(0.25, 0.4, role_slope) : 0.0;
+		LIGHT_VERTEX = VERTEX + normalize(NORMAL) * (ROCK_LOOKUP_M * rock_val);
+	}
+#ifndef PAINTER_CLIP_ONLY
+	else
+#endif
+#endif
+#ifndef PAINTER_CLIP_ONLY
+	{
+	float role_flat = slope;
+	float wander = 0.0;
 	// Meters past the map's edge, and the slow noise the outer ground's fades wander by.
 	float out_m = 0.0;
 	float far_n = 0.5;
-	// How far the cast shadow's step is taken down on the skirt (0: the map's own step).
-	float cast_end = 0.0;
 	if (skirt) {
 		out_m = length(max(abs(xz) - half_extent, vec2(0.0)));
 		far_n = p_noise(p * 0.2);
@@ -1676,7 +1900,7 @@ void fragment() {
 	// falls the same way (a riser's step, a wall), never in a hollow the landform does not see. Off the
 	// map's own ground (the skirt, a GLB map) it is the normal.
 	f_form = vec3(0.0, 0.0, 1.0);
-	float lip_val = 0.0;
+	lip_val = 0.0;
 	if (fielded && !skirt && !enclosed && form_present && relief_on > 0.0) {
 		vec4 fm = form_at(xz);
 		float bank = smoothstep(0.0, 0.08, length(fm.rg) - length(fm.ba));
@@ -1701,6 +1925,7 @@ void fragment() {
 			found = max(found, step(0.45, shade_field(xz + up_dir * d).w));
 		}
 		scree_k = found * (1.0 - step(0.42, fld.w));
+		scree_flag = scree_k;
 		role_slope = max(role_slope, scree_k * 0.31);
 	}
 	// The earth bank (card look-banks): ground that would be rock (the role's slope past 0.3), tilted,
@@ -1755,10 +1980,6 @@ void fragment() {
 		calm = 1.0 - 0.7 * smoothstep(0.0, 12.0, out_m);
 	}
 	// The top mark that covers this pixel, in the strokes' own frame (x along, y across).
-	vec2 e1 = normalize(stroke_dir + vec2(0.0001, 0.0));
-	vec2 e2 = vec2(-e1.y, e1.x);
-	vec2 st = vec2(dot(xz, e1), dot(xz, e2));
-	float px_m = length(fwidth(xz)) * 0.7;
 	vec2 sz = small_zones(xz) * vec2(drift * 0.8, litter * 0.6);
 	float path_here = zone(xz).g;
 	float best = 0.0;
@@ -1854,9 +2075,6 @@ void fragment() {
 			best = 0.0;
 		}
 	}
-	vec3 lit;
-	vec3 shd;
-	float pstep;
 	if (best > 0.0) {
 		ground_at(a_k, role_slope, h_k, l_k, (fract(h_k * 9.1) - 0.5) * 0.5, px_m, v_wy, vec2(0.0), bank_on, lit, shd, pstep);
 	} else {
@@ -1953,7 +2171,7 @@ void fragment() {
 	// that, a cliff's top and its foot keep their own form. (Two taps along the field's slope were
 	// tried, card look-grazing: they hang off the field's own read, so they cost more, and the walls'
 	// planes and shade masses moved.)
-	float rock_val = fielded ? smoothstep(0.25, 0.4, role_slope) : 0.0;
+	rock_val = fielded ? smoothstep(0.25, 0.4, role_slope) : 0.0;
 	// Steep rock reads the sun's shadow map from a point ROCK_LOOKUP_M out along its normal (card
 	// look-grazing). The terrain casts with its back faces pushed toward the light (the caster's
 	// push_m), and a wall the sun grazes is thin along the ray: its own flutes and steps shaded it in
@@ -2103,6 +2321,23 @@ void fragment() {
 		lit = mix(lit, foot_col, out_k);
 		shd = mix(shd, foot_col, out_k);
 	}
+	}
+#endif
+#ifdef PAINTER_BAKE_OUT
+	// Forward Mobile 3D SubViewports allocate R10G10B10A2 (2-bit alpha), so continuous data stays
+	// in RGB: pass 0 writes lit / PCLIP_HDR; pass 1 writes shd / PCLIP_HDR under open sky, or
+	// pstep / 4.0 under light pools (where shd is unused), with a 1-bit scree flag in alpha.
+	EMISSION = vec3(0.0);
+	if (bake_pass == 0) {
+		ALBEDO = clamp(lit / PCLIP_HDR, vec3(0.0), vec3(1.0));
+		ALPHA = 1.0;
+	} else {
+		ALBEDO = light_pool_on > 0.0
+			? vec3(clamp(pstep * 0.25, 0.0, 1.0))
+			: clamp(shd / PCLIP_HDR, vec3(0.0), vec3(1.0));
+		ALPHA = step(0.5, scree_flag);
+	}
+#else
 	vec3 glow_em = vec3(0.0);
 	if (fire_present != 0 && !skirt) {
 		glow_em = burn_ground(xz, p, TIME, lit, shd);
@@ -2156,8 +2391,10 @@ void fragment() {
 			EMISSION = ink;
 		}
 	}
+#endif
 }
 
+#ifndef PAINTER_BAKE_OUT
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 lw = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
@@ -2462,6 +2699,7 @@ void light() {
 			}
 			col = mix(col, col * TOK_SEAT_TONE, clamp(seat * tok_seat, 0.0, 1.0));
 		}
-		DIFFUSE_LIGHT += col;
+		DIFFUSE_LIGHT += painter_air_apply(col, vec3(v_xz.x, v_wy, v_xz.y), INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 }
+#endif

@@ -19,6 +19,9 @@ const METAL_TEN: Array[String] = [
 	"res://painter/shaders/painter_tree_blockin_bare.gdshader",
 	"res://painter/shaders/painter_tree_blockin_fast_bare.gdshader",
 	"res://painter/shaders/painter_tree_blockin_bare_burn.gdshader",
+	"res://painter/shaders/painter_tree_impostor.gdshader",
+	"res://painter/shaders/painter_tree_impostor_bake_blockin.gdshader",
+	"res://painter/shaders/painter_tree_impostor_bake_stroke.gdshader",
 ]
 
 const SELECTOR_SHADERS: Array[String] = [
@@ -60,11 +63,17 @@ func test_packed_varying_budgets_preserve_metal_headroom() -> void:
 		12,
 		"painter_structure_manner user varyings stay <= 12 (27/31 Metal slots)"
 	)
-	# Block-in body (shared by all 7 variants): 10 user varyings -> 25/31 Metal slots.
+	# Block-in body (shared by all 7 variants + bake): 10 user varyings -> 25/31 Metal slots.
 	assert_lte(
 		_count_varyings("res://painter/shaders/painter_tree_blockin_body.gdshaderinc"),
 		10,
 		"painter_tree_blockin_body user varyings stay <= 10 (25/31 Metal slots)"
+	)
+	# Octahedral tree impostor shader: 11 user varyings -> 26/31 Metal slots (5 slots free).
+	assert_lte(
+		_count_varyings("res://painter/shaders/painter_tree_impostor.gdshader"),
+		11,
+		"painter_tree_impostor user varyings stay <= 11 (26/31 Metal slots)"
 	)
 	# Plant shader across all included files (minus SELECTOR_SOLID's f_plane and
 	# FOLIAGE_PAINTED_LIGHT's eye_light, neither active in painter_plant): 11 user varyings -> 26/31.

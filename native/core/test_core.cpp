@@ -14,6 +14,7 @@
 
 #include "manner_fit_core.h"
 #include "terra_core.h"
+#include "terra_hole_core.h"
 #include "terra_kinds.h"
 #include "terra_math.h"
 #include "terra_sha256.h"
@@ -112,6 +113,34 @@ static void test_terra_kinds_and_compose_and_fields() {
 
 	std::printf("[PASS] terra_kinds (%zu kinds) + terra_compose (sha256=%s) + terrain_fields\n",
 			defs.size(), hex32(h_hash1).substr(0, 12).c_str());
+}
+
+static void test_terra_hole_core() {
+	const terra::KindDef *hole_def = terra::kind_def(20);
+	check(hole_def != nullptr && std::strcmp(hole_def->name, "hole") == 0, "kind 20 is hole");
+
+	terra::Grid g;
+	g.init(17, 17, 8.0, 8.0);
+	// Square hole [-1.5, 1.5] x [-1.5, 1.5]
+	const float poly[8] = { -1.5f, -1.5f, 1.5f, -1.5f, 1.5f, 1.5f, -1.5f, 1.5f };
+	std::vector<uint8_t> hm((size_t)(g.w * g.h), 0);
+	terra::stamp_hole_polygon(poly, 4, false, g, g.all(), hm.data());
+	check(hm[(size_t)(8 * g.w + 8)] == 1 && hm[0] == 0, "hole stamped inside polygon only");
+
+	std::vector<uint8_t> bits;
+	int64_t doc_holes = terra::doc_downsample_hole_bits(hm.data(), g.w, g.h, bits);
+	check(doc_holes > 0 && terra::HoleBitset::get_checked(bits.data(), (int64_t)bits.size(), 4 * 9 + 4),
+			"doc_downsample_hole_bits sets center bit");
+
+	std::vector<float> h_in(81, 2.0f), h_out(81, 0.0f);
+	terra::apply_nan_holes(h_in.data(), bits.data(), (int64_t)bits.size(), 81, h_out.data());
+	check(std::isnan(h_out[4 * 9 + 4]) && h_out[0] == 2.0f, "apply_nan_holes masks holes with NaN");
+
+	// Erase restores solid ground.
+	terra::stamp_hole_polygon(poly, 4, true, g, g.all(), hm.data());
+	check(hm[(size_t)(8 * g.w + 8)] == 0, "hole erase restores solid");
+
+	std::printf("[PASS] terra_hole_core (kind 20 + bitset + downsample + NaN mask)\n");
 }
 
 static void test_manner_fit_core() {
@@ -547,6 +576,7 @@ static void test_visibility_core() {
 int main() {
 	test_terra_math_and_sha256();
 	test_terra_kinds_and_compose_and_fields();
+	test_terra_hole_core();
 	test_manner_fit_core();
 	test_fastnoiselite();
 	test_visibility_core();

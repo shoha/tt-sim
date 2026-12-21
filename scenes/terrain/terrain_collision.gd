@@ -105,14 +105,38 @@ static func touching(
 	return out
 
 
-## The heights of the tile whose first sample is (x0, z0), `size` + 1 samples a side, row by row.
+## The heights of the tile whose first sample is (x0, z0), `size` + 1 samples a side, row by row,
+## with samples set in 1-bit `hole_mask` (empty = no holes) replaced by NAN for Jolt heightfield
+## cutouts. Masking only the dirty tile (1,089 samples) avoids scanning the whole map on flush().
 static func cut(
-	heights: PackedFloat32Array, columns: int, x0: int, z0: int, size: int
+	heights: PackedFloat32Array,
+	columns: int,
+	x0: int,
+	z0: int,
+	size: int,
+	hole_mask: PackedByteArray = PackedByteArray()
 ) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	for z in size + 1:
+	var side := size + 1
+	var max_idx := (z0 + size) * columns + x0 + size
+	var has_holes := (
+		not hole_mask.is_empty() and max_idx >= 0 and hole_mask.size() >= (max_idx >> 3) + 1
+	)
+	if not has_holes:
+		for z in side:
+			var row := (z0 + z) * columns + x0
+			out.append_array(heights.slice(row, row + side))
+		return out
+	out.resize(side * side)
+	for z in side:
 		var row := (z0 + z) * columns + x0
-		out.append_array(heights.slice(row, row + size + 1))
+		var dst_row := z * side
+		for x in side:
+			var idx := row + x
+			if ((hole_mask[idx >> 3] >> (idx & 7)) & 1) != 0:
+				out[dst_row + x] = NAN
+			else:
+				out[dst_row + x] = heights[idx]
 	return out
 
 
@@ -124,8 +148,9 @@ func build(doc: MapDocument) -> void:
 		_layout(grid)
 	transform = TerrainMeshBuilder.collision_transform(doc)
 	var heights := TerrainMeshBuilder.collision_heights(doc)
+	var holes := doc.hole_mask if doc.has_holes() else PackedByteArray()
 	for tile in _shapes:
-		_fill(tile, heights)
+		_fill(tile, heights, holes)
 	_dirty.clear()
 
 
@@ -148,9 +173,10 @@ func flush(doc: MapDocument) -> int:
 		return _shapes.size()
 	finish()  # An older worker build lands first, so these newer heights win.
 	var heights := TerrainMeshBuilder.collision_heights(doc)
+	var holes := doc.hole_mask if doc.has_holes() else PackedByteArray()
 	var count := _dirty.size()
 	for tile in _dirty:
-		_fill(tile, heights)
+		_fill(tile, heights, holes)
 	_dirty.clear()
 	return count
 
@@ -173,6 +199,7 @@ func flush_async(doc: MapDocument) -> int:
 	var job := {
 		"tiles": tiles,
 		"heights": TerrainMeshBuilder.collision_heights(doc).duplicate(),
+		"holes": doc.hole_mask.duplicate() if doc.has_holes() else PackedByteArray(),
 		"columns": _grid.x,
 		"size": _size,
 		"starts_x": _starts_x,
@@ -216,10 +243,13 @@ static func _cut_job(job: Dictionary) -> void:
 
 static func _cut_into(job: Dictionary, out: Dictionary) -> void:
 	var heights: PackedFloat32Array = job["heights"]
+	var holes: PackedByteArray = job.get("holes", PackedByteArray())
 	var starts_x: PackedInt32Array = job["starts_x"]
 	var starts_z: PackedInt32Array = job["starts_z"]
 	for tile: Vector2i in job["tiles"]:
-		out[tile] = cut(heights, job["columns"], starts_x[tile.x], starts_z[tile.y], job["size"])
+		out[tile] = cut(
+			heights, job["columns"], starts_x[tile.x], starts_z[tile.y], job["size"], holes
+		)
 
 
 ## One landing frame: once the worker is done its tiles join the landing, and tiles are set until
@@ -301,5 +331,9 @@ func _layout(grid: Vector2i) -> void:
 			_shapes[Vector2i(i, j)] = shape
 
 
-func _fill(tile: Vector2i, heights: PackedFloat32Array) -> void:
-	_shapes[tile].map_data = cut(heights, _grid.x, _starts_x[tile.x], _starts_z[tile.y], _size)
+func _fill(
+	tile: Vector2i, heights: PackedFloat32Array, holes: PackedByteArray = PackedByteArray()
+) -> void:
+	_shapes[tile].map_data = cut(
+		heights, _grid.x, _starts_x[tile.x], _starts_z[tile.y], _size, holes
+	)

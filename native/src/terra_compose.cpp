@@ -21,6 +21,9 @@ void stamp_rect(const std::vector<const Prim *> &prims, const std::vector<const 
 				std::memset(a + o, 0, n * sizeof(float));
 			}
 		}
+		if (out.HM) {
+			std::memset(out.HM + o, 0, n);
+		}
 	}
 	for (size_t k = 0; k < prims.size(); k++) {
 		Rect b = bounds[k].inter(r);
