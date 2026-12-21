@@ -95,6 +95,7 @@ Each addon under `addons/` carries its own license file:
 | theme_gen | `addons/theme_gen/LICENSE.md` |
 | theme_gen_save_sync | `addons/theme_gen_save_sync/LICENSE.md` |
 | GodotSteam | `addons/godotsteam/license.md` |
+| character_creator | `data/licenses/character-creator.txt` (MPFB2 / MakeHuman CC0 1.0, Quaternius UAL1 CC0 1.0) |
 
 `addons/brackeys_particle_controls` (Brackeys' Particle Controls, no license file) was an
 editor-only preview dock that nothing in the game used; it was removed on 2026-10-31.

@@ -17,6 +17,8 @@ const NO_MAP_ERROR := "Could not add a token: no map is on the table. Set out a 
 const SAVE_ERROR := "Could not save the map: its file was not written. Try again in a moment."
 ## A token a plate row finds pulses this long.
 const PULSE_S := 1.6
+## Loaded lazily by path on user click so MPFB2 modules stay out of startup scripts.
+const MPFB2_CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
 
 ## The GM's live brushes: the Visuals drawer's Events pane (made in setup()).
 var play_events: PlayEvents = null
@@ -298,7 +300,9 @@ func _sync_picked(_arg: Variant = null) -> void:
 func _update_hud() -> void:
 	if hud == null:
 		return
-	var has_level: bool = _level_play_controller != null and _level_play_controller.has_active_level()
+	var has_level: bool = (
+		_level_play_controller != null and _level_play_controller.has_active_level()
+	)
 	hud.visible = has_level
 	if not has_level:
 		return
@@ -481,9 +485,7 @@ func _update_save_level_button_visibility() -> void:
 		and _level_play_controller != null
 		and _level_play_controller.has_active_level()
 	)
-	room_drawer.show_save(
-		can_save, can_save and _level_play_controller.get_token_count() > 0
-	)
+	room_drawer.show_save(can_save, can_save and _level_play_controller.get_token_count() > 0)
 
 
 # --- Level State Handling ---
@@ -533,8 +535,9 @@ func _on_asset_selected(pack_id: String, asset_id: String, variant_id: String) -
 		)
 
 
-## "Make an avatar" in the browser's Avatar tab: opens the builder over the board; the
-## confirmed recipe spawns as an avatar token where an asset would (_on_avatar_created).
+## "Make an avatar" in the browser's Avatar tab: opens the MPFB2 character creator over
+## the board; the confirmed recipe spawns as an avatar token where an asset would
+## (_on_avatar_created).
 func _on_avatar_build_requested() -> void:
 	if NetworkManager.is_restricted_client():
 		UIManager.show_error("Only the GM can add tokens")
@@ -542,7 +545,8 @@ func _on_avatar_build_requested() -> void:
 	if not _level_play_controller:
 		UIManager.show_error(NO_MAP_ERROR)
 		return
-	var builder := AvatarBuilder.open_for_new(get_tree().root)
+	var creator_script: Variant = load(MPFB2_CREATOR_PATH)
+	var builder: Node = creator_script.open_for_new(get_tree().root)
 	builder.create_confirmed.connect(_on_avatar_created.bind(builder))
 
 
@@ -582,15 +586,13 @@ func _can_add_avatar() -> bool:
 
 ## The builder's new avatar: spawned and recorded so Ctrl+Z removes it again, as a
 ## duplicate is; tagged with the library entry the builder saved it as, if it did.
-func _on_avatar_created(recipe: Dictionary, token_name: String, builder: AvatarBuilder) -> void:
+func _on_avatar_created(recipe: Dictionary, token_name: String, builder: Node) -> void:
 	if not _level_play_controller:
 		return
-	_spawn_avatar(
-		recipe,
-		token_name,
-		builder.saved_entry if is_instance_valid(builder) else {},
-		_get_spawn_position()
-	)
+	var entry: Dictionary = {}
+	if is_instance_valid(builder) and builder.get("saved_entry") is Dictionary:
+		entry = builder.get("saved_entry") as Dictionary
+	_spawn_avatar(recipe, token_name, entry, _get_spawn_position())
 
 
 func _spawn_avatar(
@@ -678,10 +680,13 @@ func _get_camera_ground_position() -> Vector3:
 ## `ground_pos` snapped to the grid when grid snap is on.
 func _snapped_if_enabled(game_map: GameMap, ground_pos: Vector3) -> Vector3:
 	if game_map.drag_and_drop_node and game_map.drag_and_drop_node.grid_snap_enabled:
-		return ScaleUtils.snap_to_grid(
-			ground_pos,
-			game_map.drag_and_drop_node.grid_cell_size,
-			game_map.drag_and_drop_node.grid_origin,
+		return (
+			ScaleUtils
+			. snap_to_grid(
+				ground_pos,
+				game_map.drag_and_drop_node.grid_cell_size,
+				game_map.drag_and_drop_node.grid_origin,
+			)
 		)
 	return ground_pos
 

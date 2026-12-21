@@ -26,6 +26,7 @@ const STOPS_PLAY_SCENES := [
 	"res://scenes/ui/help_overlay.tscn",
 	"res://scenes/ui/level_picker_dialog.tscn",
 	"res://scenes/ui/loading_overlay.tscn",
+	"res://scenes/ui/mpfb2_character_creator.tscn",
 	"res://scenes/ui/player_selection_dialog.tscn",
 	"res://scenes/ui/settings_menu.tscn",
 	"res://scenes/ui/transition_overlay.tscn",
@@ -70,10 +71,14 @@ func test_in_play_scenes_wear_glass() -> void:
 	for path: String in IN_PLAY_SCENES:
 		var root := (load(path) as PackedScene).instantiate()
 		autofree(root)
-		var controls := root.get_children().filter(func(child: Node) -> bool: return child is Control)
+		var controls := root.get_children().filter(
+			func(child: Node) -> bool: return child is Control
+		)
 		assert_gt(controls.size(), 0, "%s has a Control under its layer" % path)
 		for control: Control in controls:
-			assert_true(_is_glass(control.theme), "%s: %s wears the glass theme" % [path, control.name])
+			assert_true(
+				_is_glass(control.theme), "%s: %s wears the glass theme" % [path, control.name]
+			)
 
 
 func test_every_script_canvas_layer_is_sorted_and_in_play_ones_wear_glass() -> void:

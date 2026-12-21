@@ -1,0 +1,91 @@
+{
+  "id": "cloak_traveler",
+  "display_name": "Traveler Cloak",
+  "slot": "outer",
+  "layer": 2,
+  "mask_mode": "none",
+  "fit_mode": "cloak",
+  "bind_target": "ArmorRigidCage",
+  "glb_path": "res://assets/garments/cloak_traveler/cloak_traveler.glb",
+  "mask_path": "res://assets/garments/cloak_traveler/cloak_traveler_mask.png",
+  "morphs": [
+    "height_tall",
+    "height_short",
+    "weight_heavy",
+    "weight_thin",
+    "muscle",
+    "age_older",
+    "age_younger",
+    "gender_masculine",
+    "gender_feminine",
+    "shoulders_wide",
+    "waist_wide",
+    "hips_wide",
+    "torso_long",
+    "legs_long",
+    "style_heroic",
+    "style_miniature",
+    "style_chibi",
+    "style_anime_proportions",
+    "style_stout_dwarf",
+    "head_large",
+    "hands_feet_large",
+    "jaw_stylized",
+    "chin_prominent",
+    "chin_pointed",
+    "cheekbones_high",
+    "face_round",
+    "face_gaunt",
+    "ears_pointed_elf",
+    "ears_large",
+    "eyes_stylized",
+    "eye_size_large",
+    "eye_size_small",
+    "eye_spacing_wide",
+    "eye_tilt_up",
+    "eye_tilt_down",
+    "brow_heavy",
+    "brow_arched",
+    "nose_long",
+    "nose_wide",
+    "nose_upturned",
+    "nose_hooked",
+    "nose_bridge_high",
+    "lips_full",
+    "lips_thin",
+    "mouth_wide",
+    "expr_smile",
+    "expr_smirk",
+    "expr_scowl",
+    "expr_surprised",
+    "expr_blink"
+  ],
+  "tint_materials": [
+    "CloakFabric",
+    "CloakClasp"
+  ],
+  "default_colors": {
+    "CloakFabric": [
+      0.15,
+      0.27,
+      0.19,
+      1.0
+    ],
+    "CloakClasp": [
+      0.8,
+      0.6,
+      0.24,
+      1.0
+    ]
+  },
+  "material_types": {
+    "CloakFabric": "cloth_velvet",
+    "CloakClasp": "metal_gold"
+  },
+  "aesthetic_tags": [
+    "fantasy",
+    "medieval",
+    "adventure",
+    "loose"
+  ]
+}

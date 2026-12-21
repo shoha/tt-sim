@@ -11,6 +11,8 @@ extends Node
 ## GameMap reference at call time -- ownership of _action_history stays on
 ## GameMap since other sub-components also need it.
 
+const MPFB2_CREATOR_PATH := "res://scenes/ui/mpfb2_character_creator.gd"
+
 var _game_map: GameMap = null
 var _context_menu = null  # TokenContextMenu - dynamically typed to avoid load order issues
 
@@ -317,8 +319,9 @@ func _on_context_menu_duplicate_requested(token: BoardToken) -> void:
 		_context_menu.close_menu()
 
 
-## "Edit Avatar": opens the builder on the token (it previews every pick on the token
-## itself and puts the original back on cancel); the confirmed edit is committed here.
+## "Edit Avatar": opens the matching creator on the token (MPFB2 character creator for
+## engine "mpfb2" tokens, legacy AvatarBuilder for format-1 tokens), previewing every pick
+## on the token itself and restoring the original on cancel; the confirmed edit commits here.
 func _on_context_menu_edit_avatar_requested(token: BoardToken) -> void:
 	if not is_instance_valid(token) or not token.is_avatar():
 		return
@@ -326,6 +329,11 @@ func _on_context_menu_edit_avatar_requested(token: BoardToken) -> void:
 	# swallow the first click on the builder.
 	if _context_menu:
 		_context_menu.close_menu()
+	if AvatarTokenFactory.is_mpfb2(token.avatar_recipe):
+		var creator_script: Variant = load(MPFB2_CREATOR_PATH)
+		var creator: Node = creator_script.open_for_token(get_tree().root, token)
+		creator.edit_confirmed.connect(_on_avatar_edit_confirmed)
+		return
 	var builder := AvatarBuilder.open_for_token(get_tree().root, token)
 	builder.edit_confirmed.connect(_on_avatar_edit_confirmed)
 
