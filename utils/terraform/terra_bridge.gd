@@ -985,8 +985,6 @@ func _land_held_paint() -> bool:
 	var started := Time.get_ticks_usec()
 	var block: PackedByteArray = derive.doc_surfaces(changed)
 	last_paint_usec = Time.get_ticks_usec() - started
-	if not changed.has_area():
-		return true
 	_held_paint = MaskBrush.merge_rect(_held_paint, changed)
 	terrain.held_surfaces = _held_block
 	_held_terrain = weakref(terrain)

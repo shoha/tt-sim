@@ -162,29 +162,6 @@ static func create(
 	return doc
 
 
-## The ground-layer surfaces a map made from `spec` (from_spec's keys) binds, known before its
-## recipe runs: AuthoredTerrain.layer_surfaces of a stand-in with create()'s base surface and
-## biome and no water (what the recipe paints or carves is asked for once it has run). An open
-## starts baking them while the recipe runs on its worker. Empty for the biome
-## designer's proving ground.
-static func planned_surfaces(
-	spec: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT
-) -> PackedStringArray:
-	if String(spec.get("proving_ground", "")) != "":
-		return PackedStringArray()
-	var biome_id := String(spec.get("biome_id", BARE_BIOME))
-	var biome := PaletteLibrary.biome(biome_id, root) if biome_id != BARE_BIOME else {}
-	var stand_in := MapDocument.new()
-	stand_in.base_surface = String(biome.get("ground_surface", ""))
-	if stand_in.base_surface == "":
-		stand_in.base_surface = BARE_SURFACE
-	if not biome.is_empty():
-		stand_in.biome_ids = PackedStringArray([biome_id])
-	# By path: naming AuthoredTerrain would put the terrain and authoring code on the start-up graph.
-	var terrain: Variant = load("res://scenes/terrain/authored_terrain.gd")
-	return terrain.layer_surfaces(stand_in, root)
-
-
 ## Whether new-map `spec` (from_spec's keys) starts an enclosed place: its biome is tagged
 ## enclosed (PaletteLibrary.is_enclosed). Such a map is flat with no water and no cover, opens
 ## filled with rock on the Rooms tab, and is drawn in RenderStyle.ENCLOSED_MOOD.
@@ -371,9 +348,7 @@ static func edge_feather(world: Vector2, half: Vector2, width: float, wobble: fl
 
 ## The depth (meters) of the cover's edge feather on a map of half extent `half`.
 static func edge_feather_m(half: Vector2) -> float:
-	return clampf(
-		minf(half.x, half.y) * EDGE_FEATHER_SHARE, EDGE_FEATHER_MIN_M, EDGE_FEATHER_MAX_M
-	)
+	return clampf(minf(half.x, half.y) * EDGE_FEATHER_SHARE, EDGE_FEATHER_MIN_M, EDGE_FEATHER_MAX_M)
 
 
 ## edge_feather at map point `world` with its wobble read from `noise` (cover_noise) as the
