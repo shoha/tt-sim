@@ -54,13 +54,66 @@ func test_season_selection_writes_look_mood_and_emits() -> void:
 func test_preset_selection_writes_model_and_clears_season_for_non_season_realm() -> void:
 	var pane := _pane("outdoor_day", RenderStyle.season_look(RenderStyle.SEASON_WINTER))
 	watch_signals(pane)
+	watch_signals(_model)
 	pane._on_preset_selected(_index_of_preset(pane, "hell"))
 	assert_eq(_model.preset, "hell")
 	assert_eq(pane._look, {}, "non-season realm clears explicit season so Ember renders")
 	assert_eq(pane._season_picker.selected_season(), "")
 	assert_string_contains(pane._season_caption.text, "Overridden by Hell")
-	assert_signal_emitted(pane, "look_changed")
+	assert_signal_emitted_with_parameters(pane, "atmosphere_changed", ["hell", {}, {}])
+	assert_signal_not_emitted(_model, "changed", "atomic update avoids double repaint")
+	assert_signal_not_emitted(pane, "look_changed", "single combined atmosphere_changed signal")
 	assert_signal_emitted(pane, "changed")
+
+
+func test_picking_season_after_realm_or_indoor_tone_resets_preset_cleanly() -> void:
+	for case: Array in [
+		["hell", RenderStyle.SEASON_SUMMER],
+		["dungeon_crypt", RenderStyle.SEASON_AUTUMN],
+		["swamp", RenderStyle.SEASON_WINTER],
+		["arctic", RenderStyle.SEASON_SUMMER],
+	]:
+		var pane := _pane(String(case[0]), {})
+		watch_signals(pane)
+		watch_signals(_model)
+		pane._on_season_selected(String(case[1]))
+		assert_eq(_model.preset, "outdoor_day", "%s resets to outdoor_day" % case[0])
+		assert_eq(pane._look, {"sheet": "", "mood": String(case[1])})
+		assert_eq(
+			pane._preset_dropdown.get_item_metadata(pane._preset_dropdown.selected),
+			"outdoor_day",
+			"Tone dropdown reflects reset preset for %s" % case[0]
+		)
+		assert_signal_emitted(pane, "atmosphere_changed")
+		assert_signal_not_emitted(_model, "changed", "single atomic repaint")
+		assert_signal_not_emitted(pane, "look_changed")
+		pane.queue_free()
+
+
+func test_season_reset_uses_clean_map_defaults_and_avoids_foggy_map_defaults() -> void:
+	var clean_model := EnvironmentEditModel.new()
+	clean_model.load_from("hell", {}, MapSourceLoader.AUTHORED_MAP_LIGHTING)
+	var clean_pane := SkyPane.new()
+	clean_pane.set_model(clean_model)
+	add_child_autofree(clean_pane)
+	clean_pane.set_map_options(true)
+	clean_pane.load_state(LevelVisualState.new())
+	clean_pane._on_season_selected(RenderStyle.SEASON_SUMMER)
+	assert_eq(clean_model.preset, "", "fog-free map defaults reset cleanly to Map defaults")
+
+	var foggy_model := EnvironmentEditModel.new()
+	foggy_model.load_from(
+		"dungeon_crypt", {}, {"fog_enabled": true, "fog_density": 0.025, "fog_height_density": 0.5}
+	)
+	var foggy_pane := SkyPane.new()
+	foggy_pane.set_model(foggy_model)
+	add_child_autofree(foggy_pane)
+	foggy_pane.set_map_options(true)
+	foggy_pane.load_state(LevelVisualState.new())
+	foggy_pane._on_season_selected(RenderStyle.SEASON_AUTUMN)
+	assert_eq(
+		foggy_model.preset, "outdoor_day", "foggy map defaults fall back to clean outdoor_day"
+	)
 
 
 func test_summer_mood_preset_preserves_explicit_season() -> void:

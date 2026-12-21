@@ -200,6 +200,7 @@ func _build_ui() -> void:
 	if atmosphere != null:
 		atmosphere.look_changed.connect(_on_atmosphere_look_changed)
 		atmosphere.environment_changed.connect(_on_atmosphere_environment_changed)
+		atmosphere.atmosphere_changed.connect(_on_atmosphere_changed)
 		atmosphere.sun_changed.connect(_on_atmosphere_sun_changed)
 		atmosphere.weather_changed.connect(_on_atmosphere_weather_changed)
 	panel.name_changed.connect(_on_name_changed)
@@ -831,6 +832,19 @@ func _on_atmosphere_environment_changed(preset: String, overrides: Dictionary) -
 	level.environment_preset = preset
 	level.environment_overrides = overrides.duplicate()
 	_environment.apply_environment_settings(preset, overrides)
+	mark_edited()
+
+
+func _on_atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary) -> void:
+	if level == null or offer.enclosed:
+		return
+	var clean := RenderStyle.sanitize_look(look)
+	level.environment_preset = preset
+	level.environment_overrides = overrides.duplicate()
+	level.look = clean
+	_environment.apply_environment_and_look(preset, overrides, clean)
+	if is_instance_valid(_game_map):
+		_game_map.apply_weather_overrides(level.weather.to_dict(), clean)
 	mark_edited()
 
 

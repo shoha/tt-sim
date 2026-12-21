@@ -71,6 +71,7 @@ func _ready() -> void:
 		level_edit_panel.scale_config_changed.connect(_on_edit_scale_config_changed)
 		level_edit_panel.environment_changed.connect(_on_edit_environment_changed)
 		level_edit_panel.look_changed.connect(_on_edit_look_changed)
+		level_edit_panel.atmosphere_changed.connect(_on_edit_atmosphere_changed)
 		level_edit_panel.lofi_changed.connect(_on_edit_lofi_changed)
 		level_edit_panel.weather_changed.connect(_on_edit_weather_changed)
 		level_edit_panel.foliage_changed.connect(_on_edit_foliage_changed)
@@ -830,6 +831,28 @@ func _on_edit_look_changed(look: Dictionary) -> void:
 	_update_time_words()
 	if NetworkManager.is_networked() and NetworkManager.is_host():
 		_visual_broadcast.queue({"look": clean})
+
+
+## Atomic Tone preset + Season look update from the Atmosphere pane (single repaint + broadcast).
+func _on_edit_atmosphere_changed(
+	preset: String, overrides: Dictionary, look: Dictionary
+) -> void:
+	var clean := RenderStyle.sanitize_look(look)
+	if _level_play_controller:
+		if _level_play_controller.active_level_data:
+			_level_play_controller.active_level_data.environment_preset = preset
+			_level_play_controller.active_level_data.environment_overrides = overrides.duplicate()
+			_level_play_controller.active_level_data.look = clean
+		_level_play_controller.apply_environment_and_look(preset, overrides, clean)
+	_update_time_words()
+	if NetworkManager.is_networked() and NetworkManager.is_host():
+		_visual_broadcast.queue(
+			{
+				"environment_preset": preset,
+				"environment_overrides": overrides,
+				"look": clean,
+			}
+		)
 
 
 ## Real-time lo-fi shader change from the edit panel

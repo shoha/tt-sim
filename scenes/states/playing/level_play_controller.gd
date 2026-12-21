@@ -287,6 +287,14 @@ func apply_look(look: Dictionary) -> void:
 		game_map.apply_weather_overrides(active_level_data.weather.to_dict(), look)
 
 
+## Apply environment settings and painted look together in one pass.
+func apply_environment_and_look(preset: String, overrides: Dictionary, look: Dictionary) -> void:
+	_environment_manager.apply_environment_and_look(preset, overrides, look)
+	var game_map := get_game_map()
+	if game_map and active_level_data:
+		game_map.apply_weather_overrides(active_level_data.weather.to_dict(), look)
+
+
 ## Apply a whole LevelVisualState to the running level. This is the single live
 ## apply path: the Visuals drawer's Cancel and Save, and the client receive path,
 ## all go through here. Applies the live visual fields only -- light intensity,

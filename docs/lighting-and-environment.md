@@ -238,85 +238,44 @@ about 0.2 ms GPU a frame whatever the frame holds, 0.01-0.05 ms more than the ol
 
 ## Sky Presets
 
-Sky presets are HDRI panoramas (`PanoramaSkyMaterial`, 1024x512 EXR, VRAM compressed)
-except Night, which stays a procedural gradient. Every entry also carries gradient colors:
-they are the fallback when a panorama cannot load and what headless tests see.
+Painted mode owns the live sky through `painter/shaders/painter_sky.gdshader`, `PainterScene`, and
+`EyeSky`. `EnvironmentPresets.SKY_PRESETS` retains lightweight procedural gradient definitions
+(`ProceduralSkyMaterial`) purely as Engine baselines before `PainterScene` takes over and for
+legacy saved overrides; Classic HDRI panoramas (`assets/skies/`) have been removed.
 
-### Available Sky Presets
+### Available Procedural Sky Baselines
 
 | Preset | Kind | Description |
 |--------|------|-------------|
-| `clear_day` | HDRI | Clear midday sky, cool fill, hard shadows |
-| `cloudy` | HDRI | Bright day with scattered clouds, soft fill |
-| `overcast` | HDRI | Flat gray overcast, shadowless and even |
-| `morning` | HDRI | Cool clear dawn, low pale sun |
-| `sunset` | HDRI | Orange sunset with lit clouds, warm fill |
-| `dusk` | HDRI | Blue dusk after sunset, faint warm horizon |
-| `storm` | HDRI | Dark thunderstorm sky, dim and dramatic |
+| `clear_day` | gradient | Clear midday sky, cool fill, hard shadows |
+| `cloudy` | gradient | Bright day with scattered clouds, soft fill |
+| `overcast` | gradient | Flat gray overcast, shadowless and even |
+| `morning` | gradient | Cool clear dawn, low pale sun |
+| `sunset` | gradient | Orange sunset with lit clouds, warm fill |
+| `dusk` | gradient | Blue dusk after sunset, faint warm horizon |
+| `storm` | gradient | Dark thunderstorm sky, dim and dramatic |
 | `night_sky` | gradient | Dark night sky with faint horizon |
 | `map_default` | map | The sky resource extracted from the loaded map (only when the map had an embedded sky) |
 
 ### How Skies Work
 
-When a sky preset is selected:
+1. `EnvironmentPresets.create_sky_from_preset()` builds a `ProceduralSkyMaterial` from the
+   gradient colors as a lightweight baseline before `PainterScene.take()` swaps in
+   `painter/shaders/painter_sky.gdshader`.
+2. **The sky is drawn flat**: the map camera is orthographic, and Godot draws any sky behind
+   an orthographic camera as a wide-angle perspective view. `LevelEnvironmentManager` sets
+   `Environment.sky_custom_fov` to `SKY_ORTHO_FOV_DEG` (2 degrees) and `sky_rotation` to
+   `Vector3.ZERO` whenever it syncs the sky, so the background is sampled cleanly in the camera's
+   view direction.
 
-1. `create_sky_from_preset()` builds a `PanoramaSkyMaterial` from the entry's `panorama` with its
-   `energy` multiplier, or a `ProceduralSkyMaterial` from the gradient colors (also the fallback
-   when the file is missing, with one warning)
-2. `background_mode` is `BG_SKY`
-3. Sky-sourced ambient and reflections read the panorama
-4. **The sky is drawn flat**: the map camera is orthographic, and Godot draws any sky behind
-   an orthographic camera as a wide-angle perspective view, which turns a panorama into a
-   stretched fisheye horizon beyond the map edge. `LevelEnvironmentManager` sets
-   `Environment.sky_custom_fov` to `SKY_ORTHO_FOV_DEG` (2 degrees) whenever it syncs the sky,
-   so the background is the sky sampled in the camera's single view direction: a flat tone
-   from the dome's ground band. Lighting and reflections use the radiance map and are
-   unaffected.
-5. **Sky follows the sun**: `LevelEnvironmentManager` sets `Environment.sky_rotation` to
-   `EnvironmentPresets.sky_rotation_for(sun azimuth, sky key)` after every environment or sun
-   change, in every sun mode. The yaw is
-   `sun azimuth + sun_azimuth_deg + SKY_YAW_OFFSET_DEG` wrapped to [0, 360), with the offset
-   calibrated to 180: Godot samples a panorama mirrored relative to the sun azimuth
-   convention (column c sits at world azimuth 180 - c when unrotated), which is why the sky's
-   azimuth is added rather than subtracted. Calibrated live in two steps by comparing the
-   boulder's sky-lit side (sun off) with its sun-lit side at the same azimuth: the clear-day dome
-   fixed the half turn, and the sunset dome (sky azimuth 270.7, where adding and subtracting the
-   sky azimuth differ by 181 degrees) fixed the sign. `test_sunset_yaw_matches_the_live_calibration`
-   pins the result with a literal.
+### The eye view's painted sky (`EyeSky`)
 
-The special `map_default` preset reuses the `Sky` resource that was extracted from the map's embedded `WorldEnvironment` during loading. This allows maps with custom skies to have their sky preserved and restorable.
-
-### The eye view's painted sky and edge fog (2026-11-02, card eyesky)
-
-Only while the eye view (V or F9) is the camera, `EyeSky` (`scenes/states/playing/eye_sky.gd`) swaps
-the level's Environment to `shaders/street_sky.gdshader` (a painted gradient, flat cumulus banks
-of a continuous family under a layer of cloudlets, and up to four layered ridges that hide where
-the map ends) and turns on a depth fog scaled to the map (card eyesky2, owner ES2) whose color
-is the biome's foot color; leaving restores every field. The ortho and top-down views never see
-any of it. The fog is `StreetSkyLook.fog_range(reach)`: it begins at 0.75 and ends at 1.5 of the
-eye's reach (`map_reach`, the ground distance to the walking area's farthest corner, the same at
-every yaw), and 25 and 85 m are only the floors, with the end at least 60 m past the begin. So
-a small valley keeps its detail clear and a large map is hazed toward its far edge. During the
-entry glide `EyeSky.fog_offset` adds the camera's distance from the pivot to both. The system
-doc is [systems/eye_view.md](systems/eye_view.md).
-
-- Lighting: the shader returns exactly what it replaces in the cubemap pass
-  (`AT_CUBEMAP_PASS`, which fills the radiance map): the HDRI's `texture(source_panorama,
-  SKY_COORDS) * exposure` or the level's flat color. The visible pass alone paints the sky.
-  `tools/eyesky_radiance_probe.gd`: HDRI base, diffuse, rough metal and mirror spheres 0.0000 mean
-  byte difference against the old sky (a loud red band proves the probe sees the sky). A flat-color
-  level has one difference: its global reflection source, black under `BG_COLOR` in a bare scene, is
-  the flat color under the shader sky (diffuse within 1 LSB). A level's own ReflectionProbe is not
-  re-rendered. Gradient skies (`ProceduralSkyMaterial`) are not swapped.
-- `StreetSkyLook` (`utils/street/street_sky_look.gd`) holds the per-biome table (zenith, horizon haze,
-  far, near and foot colors, ridge height, noise seed and period, tree-crown height, count and
-  shape, and a few extras); a biome id such as `temperate_forest_summer_s1` finds its look by
-  prefix, `default` covers the rest, and the map seed shifts the lattice seed. `MapViewFit` names
-  the map's dominant biome. The foot color is also the fog color and the color the ground skirt
-  and water backdrop fade to (`SkirtBackdrop` reads the shader's `foot_on`), so grass, skirt,
-  fog and ridge foot are one tone. At the eye the skirt's fade holds for `SkirtBackdrop.EYE_HOLD_M`
-  (14 m, the shader's `skirt_hold_m`) past the edge and still ends at `skirt_fade_m` (24 m), so the
-  ground runs on past the edge and fades near the ridge foot instead of laying a teal veil whose
+While the eye view (V or F9) is active, `EyeSky` (`scenes/states/playing/eye_sky.gd`) enables the
+eye backdrop (`eye_on`) on `painter/shaders/painter_sky.gdshader`, feeds it the map's skyline
+silhouette parameters from `StreetSkyLook` (`utils/street/street_sky_look.gd`: ridge height, noise
+period, angularity, tree-crown teeth, and map seed), and caps `Environment.fog_sky_affect` at
+`PAINTER_SKY_FOG` (0.5) so hills and clouds stay legible through preset fog; leaving the eye turns
+`eye_on` off and restores `fog_sky_affect`. The system doc is [systems/eye_view.md](systems/eye_view.md).
   straight boundary followed the edge line (card eyeedge; the orbit view's fade is unchanged).
 - `EyeRim` (`utils/eye/eye_rim.gd`): hedgerows and copses of the dominant biome's trees and shrubs
   planted 2 to 14 m past the map edge on the skirt, an `AuthoredScatter` named `EyeRim` under the

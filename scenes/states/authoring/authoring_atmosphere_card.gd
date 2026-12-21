@@ -12,6 +12,7 @@ extends PanelContainer
 
 signal look_changed(look: Dictionary)
 signal environment_changed(preset: String, overrides: Dictionary)
+signal atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary)
 signal sun_changed(settings: SunSettings)
 signal weather_changed(overrides: Dictionary)
 signal opened
@@ -262,6 +263,7 @@ func _make_pane(id: StringName) -> LevelEditPane:
 			var sky := SkyPane.new()
 			sky.set_model(_env_model)
 			sky.look_changed.connect(look_changed.emit)
+			sky.atmosphere_changed.connect(atmosphere_changed.emit)
 			pane = sky
 		TAB_SUN:
 			var sun := SunPane.new()

@@ -35,6 +35,7 @@ signal scale_config_changed(
 )
 signal environment_changed(preset: String, overrides: Dictionary)
 signal look_changed(look: Dictionary)
+signal atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary)
 signal lofi_changed(overrides: Dictionary)
 signal weather_changed(overrides: Dictionary)
 signal foliage_changed(overrides: Dictionary)
@@ -233,6 +234,7 @@ func _make_pane(id: StringName) -> LevelEditPane:
 			var sky := SkyPane.new()
 			sky.set_model(_env_model)
 			sky.look_changed.connect(look_changed.emit)
+			sky.atmosphere_changed.connect(_on_atmosphere_changed)
 			pane = sky
 		&"weather":
 			var weather := WeatherPane.new()
@@ -343,6 +345,10 @@ func open() -> void:
 func _on_closed() -> void:
 	UIManager.unregister_overlay(self)
 	drawer_closed.emit()
+
+
+func _exit_tree() -> void:
+	UIManager.unregister_overlay(self)
 
 
 func _on_pane_requested(id: StringName) -> void:
@@ -480,6 +486,11 @@ static func pending_tooltip(id: StringName) -> String:
 func _on_env_model_changed(preset: String, overrides: Dictionary) -> void:
 	_mark_dirty()
 	environment_changed.emit(preset, overrides)
+
+
+func _on_atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary) -> void:
+	_mark_dirty()
+	atmosphere_changed.emit(preset, overrides, look)
 
 
 ## Close if clean; otherwise ask before discarding. Used by the rail and by

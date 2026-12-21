@@ -11,6 +11,10 @@ extends LevelEditPane
 ## tiles, background/ambient/fog colors overwritten by PainterScene) are removed.
 
 signal look_changed(look: Dictionary)
+## Emitted when a single interaction changes both Tone preset and Season look (e.g. picking a
+## season after a non-season realm, or selecting a realm over an explicit season) so hosts repaint
+## once atomically instead of flashing an intermediate state.
+signal atmosphere_changed(preset: String, overrides: Dictionary, look: Dictionary)
 
 const FOG_KEYS := ["fog_enabled", "fog_density"]
 const ENCLOSED_SEASON_NOTE := "Underground maps do not have outdoor seasons."
@@ -218,9 +222,31 @@ func _on_season_selected(season: String) -> void:
 	if RenderStyle.is_enclosed_look(_look):
 		return
 	_look = RenderStyle.with_mood(_look, season)
-	_sync_season()
-	look_changed.emit(_look.duplicate())
+	var preset_mood := RenderStyle.mood_for_preset(_model.preset)
+	var needs_preset_reset := (
+		not RenderStyle.is_season_mood(preset_mood)
+		or (preset_mood != RenderStyle.SEASON_SUMMER and preset_mood != season)
+	)
+	if needs_preset_reset:
+		_model.preset = _season_reset_preset()
+		_sync_from_model()
+		atmosphere_changed.emit(_model.preset, _model.overrides.duplicate(), _look.duplicate())
+	else:
+		_sync_season()
+		look_changed.emit(_look.duplicate())
 	changed.emit()
+
+
+## Clean outdoor preset to fall back to when switching from a non-season or mismatched Tone preset
+## back to an outdoor Season, avoiding leftover Classic fog walls from presets like hell/swamp/crypt
+## or from foggy embedded map defaults.
+func _season_reset_preset() -> String:
+	if _has_map_defaults:
+		var default_fog := bool(_model.map_defaults.get("fog_enabled", false))
+		var default_height_fog := float(_model.map_defaults.get("fog_height_density", 0.0))
+		if not default_fog and is_zero_approx(default_height_fog):
+			return ""
+	return "outdoor_day"
 
 
 func _on_model_changed(_preset: String, _overrides: Dictionary) -> void:
@@ -229,20 +255,22 @@ func _on_model_changed(_preset: String, _overrides: Dictionary) -> void:
 
 func _on_preset_selected(index: int) -> void:
 	var new_preset: String = _preset_dropdown.get_item_metadata(index)
-	_model.set_preset(new_preset)
+	var updated := _look
 	if not RenderStyle.is_enclosed_look(_look):
 		var preset_mood := RenderStyle.mood_for_preset(new_preset)
-		var updated := _look
 		if preset_mood == RenderStyle.SEASON_WINTER or preset_mood == RenderStyle.SEASON_AUTUMN:
 			updated = RenderStyle.with_mood(_look, preset_mood)
 		elif not RenderStyle.is_season_mood(preset_mood):
 			# A non-season tone/realm preset (grimdark, dusk, Otherworld, editing, indoor)
 			# clears an explicit outdoor season override so the chosen tone takes effect at once.
 			updated = RenderStyle.with_mood(_look, "")
-		if updated != _look:
-			_look = updated
-			_sync_season()
-			look_changed.emit(_look.duplicate())
+	if updated != _look:
+		_look = updated
+		_model.preset = new_preset
+		_sync_from_model()
+		atmosphere_changed.emit(_model.preset, _model.overrides.duplicate(), _look.duplicate())
+	else:
+		_model.set_preset(new_preset)
 	changed.emit()
 	if not _model.overrides.is_empty():
 		UIManager.show_info("Preset changed. %d override(s) kept." % _model.overrides.size())

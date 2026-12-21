@@ -199,6 +199,82 @@ func test_authoring_controller_applies_atmosphere_edits_live_and_marks_dirty() -
 	ctrl._environment.clear()
 
 
+## Regression for MUST-FIX #1: picking Summer/Autumn/Winter after a foggy Tone/Realm preset
+## (hell, dungeon_crypt, swamp) resets Tone cleanly in one atomic repaint so env.fog_enabled,
+## env.fog_density and env.fog_height_density never spike to Classic preset fog.
+func test_picking_season_after_realm_tone_clears_classic_fog_wall_in_one_repaint() -> void:
+	var ctrl := AuthoringController.new()
+	add_child_autofree(ctrl)
+	var world: Node3D = autofree(Node3D.new())
+	ctrl.level = LevelData.new()
+	ctrl.level.environment_preset = "outdoor_day"
+	ctrl.offer = MapOffer.of_look({})
+	ctrl.session = AuthoringSession.new()
+	ctrl._environment.apply_level_environment(ctrl.level, world)
+
+	var card := AuthoringAtmosphereCard.new()
+	add_child_autofree(card)
+	card.look_changed.connect(ctrl._on_atmosphere_look_changed)
+	card.environment_changed.connect(ctrl._on_atmosphere_environment_changed)
+	card.atmosphere_changed.connect(ctrl._on_atmosphere_changed)
+	card.initialize(ctrl.level)
+
+	var repaints: Array[int] = [0]
+	ctrl._environment.painted_look_changed.connect(
+		func(_s: Dictionary) -> void: repaints[0] += 1
+	)
+
+	# Switch outdoor_day + winter -> hell in one single atomic repaint.
+	card.sky_pane._on_season_selected(RenderStyle.SEASON_WINTER)
+	repaints[0] = 0
+	var hell_idx := -1
+	for i in range(card.sky_pane._preset_dropdown.item_count):
+		if card.sky_pane._preset_dropdown.get_item_metadata(i) == "hell":
+			hell_idx = i
+			break
+	assert_ne(hell_idx, -1)
+	card.sky_pane._on_preset_selected(hell_idx)
+	assert_eq(repaints[0], 1, "outdoor_day+winter -> hell triggers exactly one repaint")
+	assert_eq(ctrl._environment.get_render_style()["mood"], "otherworld.ember")
+
+	# Now test hell -> Summer, dungeon_crypt -> Autumn, and swamp -> Winter live on Environment.
+	for case: Array in [
+		["hell", RenderStyle.SEASON_SUMMER],
+		["dungeon_crypt", RenderStyle.SEASON_AUTUMN],
+		["swamp", RenderStyle.SEASON_WINTER],
+	]:
+		var preset_name: String = case[0]
+		var season_name: String = case[1]
+		ctrl.level.environment_preset = preset_name
+		ctrl.level.environment_overrides = {}
+		ctrl.level.look = {}
+		ctrl._environment.apply_environment_and_look(preset_name, {}, {})
+		card.initialize(ctrl.level)
+
+		repaints[0] = 0
+		card.sky_pane._on_season_selected(season_name)
+		var env := ctrl._environment.get_world_environment().environment
+		assert_eq(repaints[0], 1, "%s -> %s repaints once atomically" % [preset_name, season_name])
+		assert_eq(ctrl.level.environment_preset, "outdoor_day", "%s preset reset" % preset_name)
+		assert_eq(ctrl.level.look, {"sheet": "", "mood": season_name})
+		assert_eq(ctrl._environment.get_render_style()["mood"], season_name)
+		assert_false(
+			env.fog_enabled, "%s -> %s: Classic preset fog disabled" % [preset_name, season_name]
+		)
+		assert_almost_eq(
+			env.fog_height_density,
+			0.0,
+			0.0001,
+			"%s -> %s: height fog reset to 0" % [preset_name, season_name]
+		)
+		assert_lte(
+			env.fog_density,
+			0.01 + 0.0001,
+			"%s -> %s: fog_density did not spike (%.4f)" % [preset_name, season_name, env.fog_density]
+		)
+	ctrl._environment.clear()
+
+
 func test_zero_overlap_layout_sweep_new_map_authoring_and_play_at_all_scales() -> void:
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
 		for choice: int in [InterfaceSize.AUTO, 100, 150]:
@@ -319,6 +395,7 @@ func _verify_play_layout(canvas: Vector2, tag: String) -> void:
 		)
 	drawer.mark_clean()
 	drawer.close()
+	UIManager.unregister_overlay(drawer)
 	vp.free()
 
 
