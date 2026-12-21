@@ -524,7 +524,7 @@ func test_a_disabled_dependency_is_reported() -> void:
 				"format_version": 1,
 				"id": "stony",
 				"name": "Stony",
-				"surfaces": "legacy",
+				"surfaces": "library",
 				"seasons": [{"id": "summer", "seed": 1}],
 				"ground": {"surface": "grass_alpine", "paths": []},
 				"rules":

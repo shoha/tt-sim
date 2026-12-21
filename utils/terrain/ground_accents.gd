@@ -7,9 +7,8 @@ extends RefCounted
 ## carry moss, grass and bare patches). The palette lists them per biome (`ground_accents`,
 ## docs/ASSET_PIPELINE.md section 9: surface, coverage, scale_m, in priority order);
 ## GroundLayers gives each drawn accent a layer and its routing table says which biome row (or
-## the base) it belongs to; this class turns that into the shader's accent uniforms (row_params;
-## shader_uniforms is the slot table's form, called only by tests) and is the CPU twin of the
-## shader's patch mask, so the coverage calibration is testable headless.
+## the base) it belongs to; this class turns that into the shader's accent uniforms (row_params)
+## and is the CPU twin of the shader's patch mask, so the coverage calibration is testable headless.
 ##
 ## The mask. Per accent, three octaves of smooth value noise on a lattice of scale_m meters,
 ## the domain rotated (ROTATION) so the lattice's axes do not show and offset per surface and
@@ -52,10 +51,8 @@ extends RefCounted
 ## Otherwise a moss patch under a forest is still forest floor to the scatter, so nothing here
 ## has a ScatterGround twin.
 
-## Accents per ground component the shader draws (the first entries; the rest are dropped).
-const PER_COMPONENT := GroundLayerTable.ACCENTS_PER_COMPONENT
-## Ground components: the eight slots, then the base.
-const COMPONENTS := GroundLayerTable.MAX_LAYERS + 1
+## Accents per biome row the shader draws (the first entries; the rest are dropped).
+const PER_COMPONENT := GroundLayers.ACCENTS_PER_BIOME
 ## Half width of the soft patch edge, in noise units.
 const EDGE := 0.045
 ## Weights of the two finer octaves (the broad one has the rest), and their frequencies
@@ -204,46 +201,10 @@ static func surface_offset(surface: String, map_seed: int) -> Vector2:
 	return Vector2(a, b) * TerrainRules.INV_UINT_MAX * NOISE_CELLS
 
 
-## The ground shader's accent uniforms for a plan's "accents" (GroundLayerTable.plan: per
-## component, the drawn accents {slot, coverage, scale_m, surface} in order) on map seed
-## `map_seed`:
-##   accent_components: int, bit j set when component j (8 = the base) has accents;
-##   accent_layer: PackedInt32Array of COMPONENTS * PER_COMPONENT, entry j * PER_COMPONENT + i
-##     the slot accent i of component j adds to (8 = the base), -1 past the last;
-##   accent_params: PackedVector4Array, the same entries' (threshold, 1 / scale_m, offset).
-static func shader_uniforms(accents: Array, map_seed: int) -> Dictionary:
-	var components := 0
-	var layers := PackedInt32Array()
-	var params := PackedVector4Array()
-	layers.resize(COMPONENTS * PER_COMPONENT)
-	layers.fill(-1)
-	params.resize(COMPONENTS * PER_COMPONENT)
-	for j in mini(accents.size(), COMPONENTS):
-		var entries: Array = accents[j]
-		var count := mini(entries.size(), PER_COMPONENT)
-		if count == 0:
-			continue
-		components |= 1 << j
-		var coverages := PackedFloat32Array()
-		for i in count:
-			coverages.append(float(entries[i].coverage))
-		var drawn := drawn_coverages(coverages)
-		for i in count:
-			var entry: Dictionary = entries[i]
-			var index := j * PER_COMPONENT + i
-			var slot := int(entry.slot)
-			layers[index] = GroundLayerTable.MAX_LAYERS if slot == GroundLayerTable.BASE else slot
-			var offset := surface_offset(String(entry.surface), map_seed)
-			params[index] = Vector4(
-				threshold(drawn[i]), 1.0 / maxf(float(entry.scale_m), 0.01), offset.x, offset.y
-			)
-	return {"accent_components": components, "accent_layer": layers, "accent_params": params}
-
-
 ## The index ground's accent parameters of one routing row (GroundLayers.routing's
 ## "accent_entries" for that row: {layer, surface, coverage, scale_m} in order, at most
 ## PER_COMPONENT) on map seed `map_seed`: per entry (threshold, 1 / scale_m, domain offset),
-## each threshold set for its drawn coverage (drawn_coverages), as shader_uniforms does.
+## each threshold set for its drawn coverage (drawn_coverages).
 static func row_params(entries: Array, map_seed: int) -> PackedVector4Array:
 	var count := mini(entries.size(), PER_COMPONENT)
 	var coverages := PackedFloat32Array()
@@ -258,14 +219,6 @@ static func row_params(entries: Array, map_seed: int) -> PackedVector4Array:
 			Vector4(threshold(drawn[i]), 1.0 / maxf(float(entry.scale_m), 0.01), offset.x, offset.y)
 		)
 	return params
-
-
-## Binds a plan's accents (shader_uniforms) and the noise lattice on ground `material`.
-static func bind(material: ShaderMaterial, plan: Dictionary, map_seed: int) -> void:
-	var uniforms := shader_uniforms(plan.get("accents", []), map_seed)
-	for uniform in uniforms:
-		material.set_shader_parameter(uniform, uniforms[uniform])
-	material.set_shader_parameter("accent_noise", noise_texture())
 
 
 ## Brings the ground skirt's material up to the ground's layer arrays, so it can draw the

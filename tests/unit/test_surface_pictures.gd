@@ -115,7 +115,8 @@ func test_a_swatch_and_a_mean_match_the_baked_maps_within_the_compression_error(
 		var source := SurfaceStore.picture_image(root, albedo)
 		var baked := _baked(source)
 		var levels := _max_level_diff(
-			SwatchTextures.square_tile(baked, SWATCH_PX), SwatchTextures.square_tile(source, SWATCH_PX)
+			SwatchTextures.square_tile(baked, SWATCH_PX),
+			SwatchTextures.square_tile(source, SWATCH_PX)
 		)
 		assert_lte(levels, MAX_SWATCH_LEVELS, "%s swatch within %d levels" % [albedo, levels])
 		var small := baked.duplicate() as Image
@@ -151,10 +152,21 @@ func test_swatches_warmed_on_workers_are_the_main_threads() -> void:
 	assert_false(SurfaceStore.is_prebaking(), "nothing queued on the lane")
 
 
-func test_the_new_map_dialog_starts_baking_its_places_ground() -> void:
+func test_the_new_map_dialog_prebakes_ground_only_in_classic_mode() -> void:
 	await _wait_lane()
 	SurfaceStore.clear_memory()
-	var dialog: Node = load("res://scenes/states/authoring/new_map_dialog.tscn").instantiate()
+	var saved_choice := RenderStyle.choice
+	var dialog_scene: PackedScene = load("res://scenes/states/authoring/new_map_dialog.tscn")
+	# Default Painted choice: never queues Classic ground prebakes.
+	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
+	var painted_dialog: Node = dialog_scene.instantiate()
+	add_child_autofree(painted_dialog)
+	await wait_process_frames(3)
+	assert_false(SurfaceStore.is_prebaking(), "Painted mode skips Classic ground prebakes")
+
+	# Classic choice: starts baking the chosen open place's ground while the author looks.
+	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+	var dialog: Node = dialog_scene.instantiate()
 	add_child_autofree(dialog)
 	# Process frames: the dialog queues them a frame after it is built.
 	await wait_process_frames(3)
@@ -167,6 +179,7 @@ func test_the_new_map_dialog_starts_baking_its_places_ground() -> void:
 			% [planned, SurfaceStore.is_prebaking(), _queued()]
 		)
 	)
+	RenderStyle.choice = saved_choice
 	# Drops the queued jobs (the one baking finishes into the scratch cache).
 	SurfaceStore.clear_memory()
 	await _wait_lane()

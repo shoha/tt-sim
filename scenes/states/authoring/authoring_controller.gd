@@ -326,7 +326,7 @@ func _open_async(
 	var root: Node3D = null
 	# The Paint swatches and the Structure pane's pictures decode on workers while the map builds.
 	panel.start_paint_swatches()
-	StructureTool.warm_ahead()
+	StructureTool.warm_ahead(opened)
 	if reopen:
 		# Rows whose assets the active foliage library lacks are regenerated from the biome
 		# painting first (FoliageLibrary.adapt_async), then the map is built from the document.

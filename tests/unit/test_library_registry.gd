@@ -484,11 +484,16 @@ func test_assets_used_by_a_map_are_enumerated_per_library() -> void:
 	doc.props[World.ALIEN_RUNTIME + "/Crystal_Shard_v0"] = rows
 	var used := LibraryRegistry.assets_used_by(doc)
 	assert_eq(used.keys().size(), 2)
-	assert_eq(used["alienworld"], PackedStringArray([
-		World.ALIEN_RUNTIME + "/Crystal_Shard_v0",
-		World.ALIEN_RUNTIME + "/Crystal_Spire_v0",
-		World.ALIEN_RUNTIME + "/core__Tree_Oak_v0",
-	]))
+	assert_eq(
+		used["alienworld"],
+		PackedStringArray(
+			[
+				World.ALIEN_RUNTIME + "/Crystal_Shard_v0",
+				World.ALIEN_RUNTIME + "/Crystal_Spire_v0",
+				World.ALIEN_RUNTIME + "/core__Tree_Oak_v0",
+			]
+		)
+	)
 	assert_eq(used["core"], PackedStringArray(["forest_summer_s1/Tree_Oak_v0"]))
 
 
@@ -522,7 +527,9 @@ func test_the_dev_override_is_laid_after_the_installed_libraries() -> void:
 	var broken := _apply()
 	assert_false(broken["ok"], "a developer override that cannot be served is reported")
 	assert_string_contains(broken["error"], "not a folder")
-	assert_eq(broken["libraries"], ["core", "alienworld"], "the installed libraries are still served")
+	assert_eq(
+		broken["libraries"], ["core", "alienworld"], "the installed libraries are still served"
+	)
 
 
 # ---- a library biome's own thumbnail ----
@@ -576,16 +583,14 @@ func test_a_thumbnail_that_is_listed_but_oversized_or_not_an_image_is_ignored() 
 	assert_null(SurfaceStore.texture(_paths["base"], path))
 
 
-func test_a_thumbnail_outside_the_file_list_or_with_a_bad_path_falls_back_to_legacy() -> void:
+func test_a_thumbnail_outside_the_file_list_or_with_a_bad_path_is_empty() -> void:
 	World.edit_json(
 		_paths["alien"] + "/biomes/crystal_basin.json",
-		func(d: Dictionary) -> void:
-			d["thumbnail"] = "biomes/thumbs/not_there.jpg"
-			d["legacy"] = {"thumbnail": "thumbnails/old.jpg"}
+		func(d: Dictionary) -> void: d["thumbnail"] = "biomes/thumbs/not_there.jpg"
 	)
 	_apply()
 	var biome := PaletteLibrary.biome(World.ALIEN_RUNTIME, _paths["base"])
-	assert_eq(biome["thumbnail"], "thumbnails/old.jpg")
+	assert_eq(biome["thumbnail"], "")
 
 
 # ---- the foliage library's refresh ----

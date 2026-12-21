@@ -127,9 +127,6 @@
 		}
 	},
 	"id": "savanna",
-	"legacy": {
-		"thumbnail": "thumbnails/savanna_summer_s1.jpg"
-	},
 	"name": "Savanna",
 	"rules": [
 		{
@@ -1103,5 +1100,5 @@
 			"seed": 1
 		}
 	],
-	"surfaces": "legacy"
+	"surfaces": "library"
 }

@@ -61,15 +61,15 @@ func works_on(editor: AuthoringEditor) -> bool:
 
 
 ## Warms, as an authoring open begins, what the tool's first open made in its own frames: the
-## pane's pictures on workers (StructureToolPane.warm_pictures: 100 decodes, a 700 ms frame) and
-## the planks of its first building material on the prebake lane (StructureWarmup.prebake_surfaces:
-## a 267 ms MAKE unit). The open collects the pictures before its sheet drops
-## (collect_ahead_async).
-static func warm_ahead() -> void:
+## pane's pictures on workers (StructureToolPane.warm_pictures: 100 decodes, a 700 ms frame) and,
+## in Classic mode, the planks of its first building material on the prebake lane
+## (StructureWarmup.prebake_surfaces: a 267 ms MAKE unit). The open collects the pictures before
+## its sheet drops (collect_ahead_async).
+static func warm_ahead(level: Variant = null) -> void:
 	StructureThumbnail.drop(_ahead)
 	_ahead = {}
 	_ahead = StructureToolPane.warm_pictures()
-	StructureWarmup.prebake_surfaces()
+	StructureWarmup.prebake_surfaces(level)
 
 
 ## Collects warm_ahead()'s pictures into their cache; `is_superseded` (func() -> bool) drops them.
@@ -87,7 +87,11 @@ func prepare(controller: AuthoringController) -> void:
 
 ## Starts the map's StructureWarmup (once per map): the Structure and Village tools' prepare().
 static func warm(controller: AuthoringController) -> void:
-	if controller == null or controller.editor == null or not is_instance_valid(controller.map_root):
+	if (
+		controller == null
+		or controller.editor == null
+		or not is_instance_valid(controller.map_root)
+	):
 		return
 	StructureWarmup.warm(
 		AuthoredStructures.of_map(controller.map_root),
@@ -245,7 +249,10 @@ func connect_selection(brush: BrushTool, pane: StructureToolPane, hints_changed:
 					var held := e.document.structure(mode.selected_id)
 					if held != null:
 						e.structures.set_ornaments(
-							held.id, StructureOrnaments.kinds_of(held.params), "Change ivy of", amount
+							held.id,
+							StructureOrnaments.kinds_of(held.params),
+							"Change ivy of",
+							amount
 						)
 			)
 	)

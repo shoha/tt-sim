@@ -304,7 +304,7 @@ func test_the_mini_library_compiles_with_the_library_prefix() -> void:
 	assert_eq(biome["season"], "summer")
 	assert_eq(biome["seed"], 1)
 	assert_eq(biome["ground_surface"], "grass")
-	assert_eq(biome["thumbnail"], "thumbnails/meadow_summer_s1.jpg")
+	assert_eq(biome["thumbnail"], "")
 	var assets: Dictionary = compiled["palette"]["assets"]
 	assert_eq(
 		assets.keys(),

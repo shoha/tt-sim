@@ -27,7 +27,7 @@ extends RefCounted
 ##
 ## Surfaces. The ground shader draws the bed weight with the biome's water_bed_surface and
 ## the shore weight with its shore_surface (PaletteLibrary; defaults per biome when the
-## palette has none), routed per ground component like cliff and scree (GroundLayerTable).
+## palette has none), routed per biome row like cliff and scree (GroundLayers).
 
 const BED_START_M := -0.04
 const BED_FULL_M := 0.1
@@ -150,7 +150,12 @@ static func _pad(step: Vector2) -> int:
 ## its ground is a dry sample (a derived water surface) rather than WaterGeometry.DRY.
 @warning_ignore("integer_division")
 static func _fill(
-	out: PackedByteArray, out_rect: Rect2i, outer: Rect2i, inner: Rect2i, g: Dictionary, surface: bool
+	out: PackedByteArray,
+	out_rect: Rect2i,
+	outer: Rect2i,
+	inner: Rect2i,
+	g: Dictionary,
+	surface: bool
 ) -> void:
 	var heights: PackedFloat32Array = g["heights"]
 	var levels: PackedFloat32Array = g["levels"]
@@ -215,7 +220,9 @@ static func _fill(
 				if wet == 0.0 and d < WET_LINE_M:
 					wet = 1.0 - smoothstep(0.0, WET_LINE_M, d)
 					wet *= 1.0 - smoothstep(WET_RISE_START_M, WET_RISE_END_M, rise)
-			var b := ((z - out_rect.position.y) * out_rect.size.x + x - out_rect.position.x) * CHANNELS
+			var b := (
+				((z - out_rect.position.y) * out_rect.size.x + x - out_rect.position.x) * CHANNELS
+			)
 			out[b] = clampi(roundi(bed * 255.0), 0, 255)
 			out[b + 1] = clampi(roundi(shore * 255.0), 0, 255)
 			out[b + 2] = clampi(roundi(maxf(depth, 0.0) * DEPTH_SCALE), 0, 255)

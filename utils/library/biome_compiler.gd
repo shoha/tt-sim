@@ -13,9 +13,9 @@ extends RefCounted
 ## This build compiles the minimal subset (design doc 6.1): rules select assets by explicit
 ## `query.match[].ref` only, numbers are explicit (a missing density takes the class default
 ## times `density_factor`), seasons are expanded with their overrides (BiomeSeasons: the
-## ground, the ground look, the density scale and per-rule fields by season), surfaces are the base
-## palette's names (`surfaces: legacy`) or, with `surfaces: library`, resolved against the
-## library's own surfaces/ folder first (resolve_surface). Pure: no files, no scene tree.
+## ground, the ground look, the density scale and per-rule fields by season), and surfaces
+## resolve against the library's own surfaces/ folder first (resolve_surface). Pure: no files, no
+## scene tree.
 ## Asset `file` values stay library-relative (the palette contract); `paths` carries the
 ## absolute file of each asset, joined from the library folder, never the other way round.
 
@@ -194,10 +194,10 @@ static func _library_surfaces(
 	return own
 
 
-## The runtime surface name `ref` stands for in a `surfaces: library` biome: a `lib://` reference
-## or a plain name that is one of the library's own surfaces becomes its runtime name; any other
-## plain name is the installed palette's (kept as written). A name in neither the library nor the
-## table is kept with a warning, and the palette validator then blanks it.
+## The runtime surface name `ref` stands for in a biome: a `lib://` reference or a plain name
+## that is one of the library's own surfaces becomes its runtime name; any other plain name is
+## looked up in the surface table (kept as written). A name in neither the library nor the table
+## is kept with a warning, and the palette validator then blanks it.
 static func resolve_surface(
 	ref: Variant, surface_context: Dictionary, label: String, warnings: Array[String]
 ) -> Variant:
@@ -221,9 +221,7 @@ static func resolve_surface(
 			var runtime := LibraryIds.runtime_surface(parsed["library"], parsed["name"])
 			return _known(runtime, table, label, warnings)
 		else:
-			warnings.append(
-				"%s: '%s' names a library this one does not depend on" % [label, name]
-			)
+			warnings.append("%s: '%s' names a library this one does not depend on" % [label, name])
 			return name
 	if own.has(name):
 		return own[name]
@@ -240,18 +238,15 @@ static func _known(
 	return name
 
 
-## The biome's `ground` references as the palette stores them: `legacy` copies the names
-## verbatim, `library` resolves each (resolve_surface), accents' surfaces and paths included.
+## The biome's `ground` references as the palette stores them: each surface resolves via
+## resolve_surface(), accents' surfaces and paths included.
 static func _ground_value(
 	source: String,
 	value: Variant,
-	mode: String,
 	surface_context: Dictionary,
 	label: String,
 	warnings: Array[String]
 ) -> Variant:
-	if mode != LibraryReader.SURFACES_LIBRARY:
-		return _copy(value)
 	var here := "%s ground.%s" % [label, source]
 	match source:
 		"accents":
@@ -280,8 +275,7 @@ static func _ground_value(
 
 ## The palette `thumbnail` of a biome: its own picture (the biome-def's `thumbnail`, a listed
 ## library file) as the palette-relative path `thumbnails/<runtime id>.<ext>` that SurfaceStore
-## serves from the library folder (recorded in context.thumbnails), else the legacy palette
-## thumbnail the biome-def names, else "".
+## serves from the library folder (recorded in context.thumbnails), else "".
 static func _thumbnail(def: Dictionary, runtime: String, context: Dictionary) -> String:
 	var own: Variant = def.get("thumbnail")
 	var folder := String(context.get("folder", ""))
@@ -291,7 +285,7 @@ static func _thumbnail(def: Dictionary, runtime: String, context: Dictionary) ->
 			var relative := "thumbnails/%s.%s" % [runtime, extension]
 			(context["thumbnails"] as Dictionary)[relative] = folder.path_join(own)
 			return relative
-	return String((def.get("legacy", {}) as Dictionary).get("thumbnail", ""))
+	return ""
 
 
 static func _biome_fields(
@@ -303,7 +297,6 @@ static func _biome_fields(
 	warnings: Array[String]
 ) -> Dictionary:
 	var library_id := String(surface_context["library"])
-	var mode := String(def.get("surfaces", LibraryReader.SURFACES_LEGACY))
 	var biome_name := String(def["id"])
 	var ground: Dictionary = def.get("ground", {})
 	var biome := {
@@ -329,7 +322,7 @@ static func _biome_fields(
 	for source: String in map:
 		if ground.has(source):
 			biome[map[source]] = _ground_value(
-				source, ground[source], mode, surface_context, "biome " + runtime, warnings
+				source, ground[source], surface_context, "biome " + runtime, warnings
 			)
 	if def.get("ground_look") is Dictionary:
 		biome["ground_look"] = _copy(def["ground_look"])
@@ -374,15 +367,15 @@ static func resolve_ref(
 		return {}
 	var dep: Dictionary = deps[library]
 	var dep_read: Dictionary = dep["read"]
-	var wanted := LibraryIds.resolve_alias(
-		_aliases_of(dep_read["library"]), String(parts["local"])
-	)
+	var wanted := LibraryIds.resolve_alias(_aliases_of(dep_read["library"]), String(parts["local"]))
 	if wanted in _retired_of(dep_read["library"]):
 		warnings.append("%s: '%s' is retired in %s (skipped)" % [label, ref, library])
 		return {}
 	var dep_catalog: Dictionary = dep_read["catalog"]
 	if not dep_catalog.has(wanted):
-		warnings.append("%s: ref '%s' is not in the catalog of %s (skipped)" % [label, ref, library])
+		warnings.append(
+			"%s: ref '%s' is not in the catalog of %s (skipped)" % [label, ref, library]
+		)
 		return {}
 	return {
 		"library": library,
@@ -498,17 +491,20 @@ static func _rule_assets(
 			wanted.append({"ref": ref, "found": found})
 	if LibraryQuery.has_selection(query):
 		var season := String(scope.get("season", "summer"))
-		var picked := LibraryQuery.select(
-			query,
-			context,
-			{
-				"biome": String(scope.get("biome", "")),
-				"rule": key,
-				"season": season,
-				"label": label,
-				"lock": (scope.get("locks", {}) as Dictionary).get("%s/%s" % [season, key]),
-			},
-			warnings
+		var picked := (
+			LibraryQuery
+			. select(
+				query,
+				context,
+				{
+					"biome": String(scope.get("biome", "")),
+					"rule": key,
+					"season": season,
+					"label": label,
+					"lock": (scope.get("locks", {}) as Dictionary).get("%s/%s" % [season, key]),
+				},
+				warnings
+			)
 		)
 		for found: Dictionary in picked["found"]:
 			wanted.append({"ref": String(found["ref"]), "found": found})

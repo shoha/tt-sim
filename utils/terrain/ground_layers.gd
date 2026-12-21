@@ -4,8 +4,7 @@ extends RefCounted
 ## Pure rules for the index-based ground (docs/systems/authored_terrain.md): which palette
 ## surfaces a map's layer arrays hold, at which index, and the per-biome routing table the
 ## shader reads by biome slot. No nodes, no textures, no side effects, so every rule is
-## unit-testable headless. The ground's binding (GroundLayerBinding) adopts it in place of
-## GroundLayerTable's eight shared slots.
+## unit-testable headless. The ground's binding (GroundLayerBinding) binds the result.
 ##
 ## The layer list. A map draws its surfaces from four Texture2DArrays (albedo, normal, ORM,
 ## height) whose layers are this list, in order: one entry per palette surface the map uses
@@ -30,7 +29,7 @@ extends RefCounted
 ## row names its ground layer, its cliff, scree, water bed and shore layers (NONE: the
 ## component keeps its weight, as a missing rule surface does today) and up to
 ## ACCENTS_PER_BIOME accents. Per biome, not per ground surface: two biomes on the same
-## ground surface keep their own cliff and scree, which GroundLayerTable could not do.
+## ground surface keep their own cliff and scree.
 ##
 ## Per layer: flags (FLAG_CLIFF for a surface of role cliff, which a painted stroke holds
 ## against the automatic rules; FLAG_BUILT for role built, the trampled fringe) and the
@@ -46,6 +45,8 @@ const ACCENTS_PER_BIOME := 3
 const MAX_PAINTED := 64
 ## Array capacities, smallest first; the last is MAX_LAYERS.
 const CAPACITY_STEPS: PackedInt32Array = [16, 32, 64]
+## Slot value of a sample with no biome.
+const NO_SLOT := 0
 ## No layer: a rule that leaves the weight with its ground, an unused accent entry.
 const NONE := -1
 const FLAG_CLIFF := 1
@@ -236,6 +237,21 @@ static func layer_tiles(layers: PackedStringArray, tile_of: Callable) -> PackedF
 		if (tile is float or tile is int) and float(tile) > 0.0:
 			out[j] = float(tile)
 	return out
+
+
+## Painted coverage per document biome (index = slot - 1): the sum of density over its
+## samples. Picks the dominant biome when two or more biomes share the base surface.
+static func biome_coverage(
+	slots: PackedByteArray, density: PackedByteArray, biome_count: int
+) -> PackedInt64Array:
+	var per_slot := PackedInt64Array()
+	per_slot.resize(biome_count + 1)
+	var count := mini(slots.size(), density.size())
+	for i in count:
+		var slot := slots[i]
+		if slot != NO_SLOT and slot <= biome_count:
+			per_slot[slot] += density[i]
+	return per_slot.slice(1)
 
 
 static func _biome_count(inputs: Dictionary) -> int:

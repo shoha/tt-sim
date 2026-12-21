@@ -98,9 +98,7 @@ func test_unknown_keys_warn_at_every_level() -> void:
 	parts["biome"]["rules"][0]["habit"]["wet"] = true
 	var read := _read(parts)
 	assert_true(read["ok"], "unknown keys are warnings, not errors: %s" % str(read["errors"]))
-	for needle in [
-		"color", "extra", "flavor", "new_key", "cliffs", "densty_per_m2", "cunt", "wet"
-	]:
+	for needle in ["color", "extra", "flavor", "new_key", "cliffs", "densty_per_m2", "cunt", "wet"]:
 		assert_true(_has(read["warnings"], "'%s'" % needle), "warns about %s" % needle)
 
 
@@ -259,7 +257,7 @@ func test_unsupported_features_warn_instead_of_failing() -> void:
 	var read := _read(parts)
 	assert_true(read["ok"], str(read["errors"]))
 	assert_false(_has(read["warnings"], "dependenc"), "the registry resolves dependencies")
-	assert_true(_has(read["warnings"], "treated as legacy"))
+	assert_true(_has(read["warnings"], "treated as 'library'"))
 	assert_false(_has(read["warnings"], "overrides are not applied"), "season overrides apply (S9)")
 	assert_false(_has(read["warnings"], "only {ref} clauses"), "filter clauses compile (S8a)")
 
