@@ -569,8 +569,7 @@ func test_the_water_tool_warm_makes_the_fall_material_once() -> void:
 	assert_not_null(warmed)
 	assert_eq(warmed, AuthoredWater.fall_material(), "the shared material")
 	assert_eq(warmed, AuthoredWater.warm_fall_material(), "and the same one again")
-	assert_eq(warmed.shader, AuthoredWater.FALLS_SHADER)
-	assert_eq(warmed.shader.resource_path, "res://shaders/waterfall.gdshader")
+	assert_eq(warmed.shader.resource_path, AuthoredWater.FALLS_SHADER_PATH)
 	assert_eq(warmed.render_priority, AuthoredWater.FALLS_RENDER_PRIORITY)
 	assert_true(warmed.get_rid().is_valid())
 

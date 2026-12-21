@@ -3,14 +3,12 @@ extends HFlowContainer
 
 ## Panel 5 of the biome designer (design doc 4.3): the biome's ground in one strip. Pickers for
 ## the ground, cliff, scree, water bed and shore surfaces (the palette's surfaces by role, "the
-## game's choice" for none), the accents as chips with a "+" to add one, the path surfaces the
-## same way, and the ground look, which opens in the ground look editor (DesignerLookEditor).
+## game's choice" for none), the accents as chips with a "+" to add one, and the path surfaces the
+## same way.
 ## "Applies to" says where an edit lands: every season, or one season only, in which case the
 ## pickers show that season's ground and write its overrides (DesignerSeasonEdits), and a
 ## picker left at "Same as every season" has none. Ground edits rebuild the proving ground's
 ## terrain (the session reopens the map), so they are slower than a rule edit.
-
-signal look_requested
 
 const SURFACE_FIELDS: Array[Dictionary] = [
 	{"field": "surface", "label": "Ground", "role": "ground"},
@@ -38,7 +36,6 @@ var _paths: HFlowContainer
 var _menu: PopupMenu
 var _menu_target: String = ""
 var _menu_names: Array[String] = []
-var _look_button: Button
 var _density_button: Button
 var _density: DesignerDensityPopup
 var _syncing: bool = false
@@ -72,28 +69,24 @@ func setup(designer: BiomeDesignerSession) -> void:
 		_pickers[spec["field"]] = picker
 		_hints[spec["field"]] = hint
 	_accents = _chip_column(
-		"Accents", "accents", "Patches of other ground that show through the main one.", ACCENTS_WIDTH
+		"Accents",
+		"accents",
+		"Patches of other ground that show through the main one.",
+		ACCENTS_WIDTH
 	)
 	_paths = _chip_column(
-		"Paths", "paths", "The path surfaces the Paint tool offers first on this biome.", PATHS_WIDTH
+		"Paths",
+		"paths",
+		"The path surfaces the Paint tool offers first on this biome.",
+		PATHS_WIDTH
 	)
-	_look_button = Button.new()
-	_look_button.name = "OpenLook"
-	_look_button.text = "Look..."
-	_look_button.toggle_mode = true
-	_look_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_look_button.tooltip_text = (
-		"The ground look editor: the color zones, the painted light, the grass masses and the "
-		+ "rims, shown on the map as you edit."
-	)
-	_look_button.toggled.connect(func(_on: bool) -> void: look_requested.emit())
-	add_child(_look_button)
 	_density_button = Button.new()
 	_density_button.name = "OpenDensity"
 	_density_button.text = "Density..."
 	_density_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_density_button.tooltip_text = (
-		"A multiplier of the density of every rule of a size class, for the biome or one season."
+		"A multiplier of the density of every rule of a size class, "
+		+ "for the biome or one season."
 	)
 	_density_button.pressed.connect(_on_density)
 	add_child(_density_button)
@@ -128,11 +121,6 @@ func _on_density() -> void:
 	_density.position = Vector2i(at.x, maxi(at.y - _density.size.y - 4, 0))
 
 
-## The Look... button, so the editor's visibility and the button agree.
-func look_button() -> Button:
-	return _look_button
-
-
 ## The picker of where an edit lands, for tests and probes.
 func target_picker() -> OptionButton:
 	return _target
@@ -161,9 +149,7 @@ func _build_target() -> void:
 	add_child(_target_column)
 
 
-func _chip_column(
-	caption_text: String, field: String, tip: String, width: float
-) -> HFlowContainer:
+func _chip_column(caption_text: String, field: String, tip: String, width: float) -> HFlowContainer:
 	var column := VBoxContainer.new()
 	column.name = "Column_" + field
 	column.custom_minimum_size = Vector2(width, 0.0)
@@ -205,7 +191,9 @@ func _fill_pickers() -> void:
 ## The ground field `field` as the target sees it: the biome's, or the season's.
 func _view(field: String) -> Variant:
 	var season := session.edit_season
-	var def := BiomeSeasons.effective(session.model.def, season) if season != "" else session.model.def
+	var def := (
+		BiomeSeasons.effective(session.model.def, season) if season != "" else session.model.def
+	)
 	var ground: Variant = def.get("ground")
 	return (ground as Dictionary).get(field) if ground is Dictionary else null
 

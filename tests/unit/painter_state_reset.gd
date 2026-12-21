@@ -40,8 +40,8 @@ extends RefCounted
 ## left changed with the script that left it, puts it back, and the post-run hook fails the run
 ## (tests/gut_pre_run.gd, tests/gut_post_run.gd).
 
-const CLASSIC_WATER := "res://shaders/water.gdshader"
-const CLASSIC_FALL := "res://shaders/waterfall.gdshader"
+const PAINTED_WATER := "res://painter/shaders/painter_water.gdshader"
+const PAINTED_FALL := "res://painter/shaders/painter_waterfall.gdshader"
 ## FoliageLight.last_sun in a process that has published no sun.
 const LAST_SUN_FRESH := Vector4(0.0, 1.0, 0.0, 1.0)
 ## The LevelManager autoload's script, which has no class name: its static levels_dir is watched
@@ -106,8 +106,8 @@ static var _remembered: Dictionary = {}
 ## Every item of the inventory back to its fresh value. Idempotent and cheap (a few property
 ## writes; the two materials are made on first use, as any test that reads them would).
 static func reset() -> void:
-	_restore(WaterGlbUtils.water_material(), load(CLASSIC_WATER) as Shader)
-	_restore(AuthoredWater.fall_material(), load(CLASSIC_FALL) as Shader)
+	_restore(WaterGlbUtils.water_material(), load(PAINTED_WATER) as Shader)
+	_restore(AuthoredWater.fall_material(), load(PAINTED_FALL) as Shader)
 	FireLook.glow_mirrors.clear()
 	TokenToon.painted = TokenToon.DEFAULT_PAINTED
 	FoliageLight.last_sun = LAST_SUN_FRESH
@@ -124,8 +124,8 @@ static func reset() -> void:
 ## fresh). The pre-run hook logs it before it resets, so a script that leaks shows up in the run.
 static func dirty() -> PackedStringArray:
 	var out := PackedStringArray()
-	_note(out, "water material", _material_dirty(WaterGlbUtils.water_material(), CLASSIC_WATER))
-	_note(out, "fall material", _material_dirty(AuthoredWater.fall_material(), CLASSIC_FALL))
+	_note(out, "water material", _material_dirty(WaterGlbUtils.water_material(), PAINTED_WATER))
+	_note(out, "fall material", _material_dirty(AuthoredWater.fall_material(), PAINTED_FALL))
 	_note(out, "FireLook.glow_mirrors", not FireLook.glow_mirrors.is_empty())
 	_note(out, "TokenToon.painted", TokenToon.painted != TokenToon.DEFAULT_PAINTED)
 	_note(out, "FoliageLight.last_sun", FoliageLight.last_sun != LAST_SUN_FRESH)

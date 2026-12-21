@@ -175,20 +175,6 @@ static func _pose(camera: Camera3D, ground_top: float) -> void:
 	camera.far = PLAY_FAR
 
 
-## Gives the map's foliage the shader form play gives it for the stage's antialiasing level
-## (VisualEffectsController.apply_foliage_antialiasing): a freshly loaded map's foliage takes
-## the antialiased form, which play swaps out when MSAA is off.
-static func _match_foliage_edges(viewport: SubViewport) -> void:
-	var container := viewport.get_node_or_null(^"MapContainer")
-	var antialiased := FoliageEdges.uses_antialiased_shader(
-		int(viewport.msaa_3d), FoliageEdges.current
-	)
-	if container == null or (not antialiased and not WindFoliage.get_shader_no_aa()):
-		return
-	for mat in WindFoliage.collect_foliage_shader_materials(container):
-		mat.shader = WindFoliage.shader_for(mat, antialiased)
-
-
 ## The authored ground's world height range (lowest, highest), 0..0 without one (MapViewFit's).
 static func _ground_range(root: Node3D) -> Vector2:
 	var terrain := root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
@@ -212,7 +198,6 @@ static func _shoot(
 	viewport: SubViewport, environment: LevelEnvironmentManager, ground_low: float
 ) -> Image:
 	var camera := viewport.get_node(^"Camera") as Camera3D
-	_match_foliage_edges(viewport)
 	environment.fit_shadow_distance_to_view(
 		camera, Vector2(LevelThumbnail.RENDER_SIZE), AABB(), ground_low
 	)

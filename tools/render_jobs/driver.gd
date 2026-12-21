@@ -248,15 +248,6 @@ func _process(delta: float) -> void:
 				var label := "%s %s #%d" % [step.get("label", ""), version, k]
 				var std := version == "std"
 				added.append({"op": "call", "script": perf, "action": "ground_std", "on": std})
-				if not std:
-					added.append(
-						{
-							"op": "call",
-							"script": "res://tools/render_jobs/probes/ground_perf.gd",
-							"action": "shader",
-							"version": version
-						}
-					)
 				added.append({"op": "wait", "s": 0.5})
 				added.append({"op": "call", "script": perf, "action": "start", "name": label})
 				added.append({"op": "wait", "s": float(step.get("s", 3.0))})
@@ -316,7 +307,9 @@ func _process(delta: float) -> void:
 			var cc := gm().get_camera_controller()
 			var mode := String(cc.view_mode().mode_name())
 			if String(step.get("mode", "orbit")) != mode:
-				log_line("view: mode %s asked, %s active; nothing changed" % [step.get("mode"), mode])
+				log_line(
+					"view: mode %s asked, %s active; nothing changed" % [step.get("mode"), mode]
+				)
 			else:
 				if step.has("yaw"):
 					cc.set_yaw_now(float(step.yaw))
@@ -509,7 +502,7 @@ func _wait_ready(step: Dictionary) -> bool:
 	if holding.is_empty():
 		return _state.t >= settle
 	_state.t = 0.0
-	var waited := (Time.get_ticks_msec() - int(_state.get_or_add("since", Time.get_ticks_msec())))
+	var waited := Time.get_ticks_msec() - int(_state.get_or_add("since", Time.get_ticks_msec()))
 	if waited >= float(_state.get("report_at", 10.0)) * 1000.0:
 		log_line("wait_ready held %.0f s: %s" % [waited / 1000.0, "; ".join(holding)])
 		_state.report_at = waited / 1000.0 + 30.0
@@ -720,7 +713,9 @@ func _aim(brush: BrushTool, step: Dictionary, points: Array, dist: float) -> voi
 		if step.has("plane_y"):
 			# A plane the step names: a world Y, or "rooms", the plane the Rooms tool's pointer
 			# meets on the enclosed floor (RoomBrush.plane_y: the walls' tops).
-			var plan := c.editor.document.rooms as RoomPlan if c != null and c.editor != null else null
+			var plan := (
+				c.editor.document.rooms as RoomPlan if c != null and c.editor != null else null
+			)
 			if String(step.plane_y) == "rooms" and plan != null:
 				_state.plane_y = c.editor.to_world(Vector3(0.0, RoomBrush.plane_y(plan), 0.0)).y
 			else:
@@ -868,7 +863,9 @@ func _gesture(step: Dictionary) -> bool:
 	var d := minf(float(_state.dist), total)
 	var p := _point_at(points, d)
 	# Points with a height ([x, z, y]) are aimed at that height all along the stroke.
-	var aim: Array = [p.x, p.z] if (points[0] as Array).size() < 3 else [p.x, p.z, float(points[0][2])]
+	var aim: Array = (
+		[p.x, p.z] if (points[0] as Array).size() < 3 else [p.x, p.z, float(points[0][2])]
+	)
 	_mouse_move(aim, held)
 	if d < total:
 		return false
@@ -910,14 +907,14 @@ func _input_events(step: Dictionary) -> bool:
 			_hover_button(String(event.get("name", "")), String(event.type) == "hover_button")
 		"key":
 			var keys := {
-					"ctrl": KEY_CTRL,
-					"escape": KEY_ESCAPE,
-					"tab": KEY_TAB,
-					"delete": KEY_DELETE,
-					"r": KEY_R,
-						"e": KEY_E,
-						"q": KEY_Q,
-				}
+				"ctrl": KEY_CTRL,
+				"escape": KEY_ESCAPE,
+				"tab": KEY_TAB,
+				"delete": KEY_DELETE,
+				"r": KEY_R,
+				"e": KEY_E,
+				"q": KEY_Q,
+			}
 			_key(
 				keys.get(String(event.get("key", "ctrl")), KEY_CTRL),
 				bool(event.get("pressed", true))
@@ -1113,7 +1110,9 @@ func _grab(capture_name: String) -> void:
 	var desc := String(step.get("desc", ""))
 	_captures.append({"name": capture_name, "desc": desc, "zoom": zoom, "size_text": size_text})
 	var win := images[0].get_size()
-	log_line("captured %s sub %s win %s zoom %.2f fov %.1f" % [capture_name, sub_size, win, zoom, fov])
+	log_line(
+		"captured %s sub %s win %s zoom %.2f fov %.1f" % [capture_name, sub_size, win, zoom, fov]
+	)
 	_state.phase = 2
 
 

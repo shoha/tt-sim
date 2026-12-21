@@ -353,12 +353,7 @@ func test_a_stand_in_survives_the_foliage_aa_swap_entering_and_leaving_the_eye_v
 		effects.set_eye_view_antialiasing(eye)
 		assert_eq(grass.surface_get_material(0), stand_in, "still the stand-in (eye %s)" % eye)
 		assert_eq(stand_in.shader.resource_path, PainterSurfaces.PLANT_SHADER, "its shader kept")
-		var antialiased := FoliageEdges.uses_antialiased_shader(
-			effects.effective_antialiasing_level(), FoliageEdges.current
-		)
-		assert_eq(
-			original.shader, WindFoliage.shader_for(original, antialiased), "original swapped"
-		)
+		assert_eq(original.shader, WindFoliage.get_shader(), "original keeps Painted plant shader")
 	surfaces.release()
 	assert_eq(grass.surface_get_material(0), original)
 

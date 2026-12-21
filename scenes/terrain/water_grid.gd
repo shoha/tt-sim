@@ -34,7 +34,6 @@ const TILE_PREFIX := "WaterTile"
 const TILE := 64
 const APRON := TILE + 2
 const KIND_WATER := 7
-const SHADER := "res://shaders/water_grid.gdshader"
 ## The painted water material's per-instance switch and its uniforms (painter_water.gdshader).
 const ON_UNIFORM := &"wg_on"
 const LAYERS_UNIFORM := &"wg_layers"
@@ -201,7 +200,7 @@ func _build(derive: TerraDeriveFace, painted: ShaderMaterial = null) -> void:
 		_material = painted
 	else:
 		_material = ShaderMaterial.new()
-		_material.shader = load(SHADER) as Shader
+		_material.shader = load(WaterGlbUtils.WATER_SHADER_PATH) as Shader
 	# Set only on change: a set parameter rebuilds the (painted water's) material's uniform set.
 	if _material.get_shader_parameter(LAYERS_UNIFORM) != _layers:
 		_material.set_shader_parameter(LAYERS_UNIFORM, _layers)
@@ -264,7 +263,9 @@ static func follow_shared(wl_rect: Rect2i, derive: TerraDeriveFace) -> int:
 	var tx := derive.tiles_x()
 	var ty := derive.tiles_y()
 	var r := wl_rect.grow(1)
-	var t0 := Vector2i(clampi(r.position.x / TILE, 0, tx - 1), clampi(r.position.y / TILE, 0, ty - 1))
+	var t0 := Vector2i(
+		clampi(r.position.x / TILE, 0, tx - 1), clampi(r.position.y / TILE, 0, ty - 1)
+	)
 	var t1 := Vector2i(
 		clampi((r.end.x - 1) / TILE, 0, tx - 1), clampi((r.end.y - 1) / TILE, 0, ty - 1)
 	)
@@ -422,7 +423,7 @@ func _set_plant_hide(on: bool) -> void:
 	if _layers != _global_layers:
 		RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _layers)
 		_global_layers = _layers
-	RenderingServer.global_shader_parameter_set(PLANT_HIDE,Vector4(o.x, o.z, per_m.x, per_m.y))
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE, Vector4(o.x, o.z, per_m.x, per_m.y))
 	_plant_b = Vector4(_tx, 1.0, _w, _h)
 	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, _plant_b)
 

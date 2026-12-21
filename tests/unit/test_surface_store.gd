@@ -826,37 +826,19 @@ func test_the_registry_serves_library_surfaces_to_the_ground_code() -> void:
 	)
 	# The three ways in give the same bytes.
 	var relative: String = surfaces["surf__lilac"]["albedo"]
-	var texture := GroundPalette.load_texture(BASE, relative)
+	var texture := SurfaceStore.texture(BASE, relative)
 	assert_not_null(texture)
 	assert_eq(texture.get_image().get_format(), Image.FORMAT_BPTC_RGBA)
 	var by_name := SurfaceStore.image_of(BASE, "surf__lilac", "albedo")
 	var by_ref := SurfaceStore.image_of(BASE, "lib://surf/lilac", "albedo")
 	assert_true(by_name.get_data() == by_ref.get_data())
 	assert_true(by_name.get_data() == texture.get_image().get_data())
-	assert_true(GroundPalette.surface_available("surf__lilac", BASE))
-	assert_true(GroundPalette.surface_available("lib://surf/lilac", BASE))
-	assert_false(GroundPalette.surface_available("grass", BASE), "the base's PNG is not there")
-	var material := GroundPalette.build_ground_material("lib://surf/lilac", 7, BASE)
-	assert_false(material.has_meta(AuthoredTerrain.FALLBACK_META), "a real surface, no fallback")
-	var mean: Variant = GroundPalette.surface_mean_albedo("surf__slate", BASE)
-	assert_true(mean is Color)
-	assert_gt((mean as Color).b, (mean as Color).r, "slate is bluish")
-	var image := GroundLayerArrays.surface_image("surf__slate", "normal", BASE)
-	assert_eq(image.get_format(), Image.FORMAT_RGTC_RG)
-	image.clear_mipmaps()
+	assert_true(SurfaceStore.available(BASE, relative))
+	var normal_image := SurfaceStore.image_of(BASE, "surf__slate", "normal")
+	assert_eq(normal_image.get_format(), Image.FORMAT_RGTC_RG)
+	normal_image.clear_mipmaps()
 	assert_eq(SurfaceStore.image_of(BASE, "surf__slate", "normal").get_mipmap_count(), 4, "a copy")
-	assert_null(GroundLayerArrays.surface_image("surf__nothing", "normal", BASE))
-
-
-func test_library_surfaces_fill_the_ground_arrays_in_the_imported_formats() -> void:
-	_serve()
-	var arrays := GroundLayerArrays.new()
-	arrays.sync(PackedStringArray(["surf__lilac", "lib://surf/slate", "surf__boards"]), BASE)
-	for kind in GroundLayerArrays.KINDS:
-		var array: Texture2DArray = arrays.textures[kind]
-		assert_eq(array.get_format(), SurfaceBake.format_of(kind), kind)
-		assert_eq(array.get_layers(), 16)
-		assert_eq(array.get_width(), 16)
+	assert_null(SurfaceStore.image_of(BASE, "surf__nothing", "normal"))
 
 
 func test_the_registry_bakes_lazily_and_then_reads_the_cache() -> void:
@@ -977,8 +959,6 @@ func test_a_served_library_overrides_the_defaults() -> void:
 	assert_eq(LibraryBindings.default_biome(), "surf__meadow_summer_s1")
 	var plan := FireSweep.plan_for(PaletteLibrary.biomes(BASE), PaletteLibrary.surfaces(BASE))
 	assert_eq(plan["surface"], "surf__slate", "fire lays the library's ash")
-	var water := GroundPalette.base_water_surfaces("unknown_ground", BASE)
-	assert_eq(water, PackedStringArray(["surf__lilac", "grass"]))
 
 
 # ---- architecture ----

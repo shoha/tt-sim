@@ -446,8 +446,6 @@ func _start_draw() -> void:
 		push_warning("GraphicsWarmup: sample %s has no geometry; skipped" % sample_name)
 	_warmer = PipelineWarmer.new()
 	_viewport.add_child(_warmer)
-	# The ground look's 2D bakes draw in viewports of their own format.
-	add_child(GroundLookBake.warm_viewport())
 	# The ground clipmap's strip bake draws chunks with the bake shaders in 3D viewports of their
 	# own: one viewport per shader and pass, drawn a frame apart (_process).
 	_strips = GroundClipmapStrips.warm_viewports()

@@ -221,18 +221,6 @@ static func row_params(entries: Array, map_seed: int) -> PackedVector4Array:
 	return params
 
 
-## Brings the ground skirt's material up to the ground's layer arrays, so it can draw the
-## surface covering the map's edge (TerrainSkirt.sync_ground sets which). The skirt draws no
-## accent patches (they shrink away inside the map's edge band, bind_edge) and reads no index
-## maps (the skirt shader compiles them out and runs no rules).
-static func sync_skirt(skirt: ShaderMaterial, ground: ShaderMaterial) -> void:
-	var uniforms: Array = GroundLayerArrays.UNIFORMS.values()
-	uniforms.append_array(["layer_tile_m", "layer_flags"])
-	for uniform in uniforms:
-		skirt.set_shader_parameter(uniform, ground.get_shader_parameter(uniform))
-	skirt.set_shader_parameter("accent_present", 0)
-
-
 ## Binds the map's edge band on ground `material` for a map of half extent `half` (meters):
 ## the accent patches shrink away over the starting cover's feather depth
 ## (NewMap.edge_feather_m), so no patch sits on the rim where the cover has thinned out.

@@ -77,7 +77,6 @@ static func _falls_visible(base: Node, on: bool) -> String:
 
 static func _quality(low: bool) -> String:
 	RenderingServer.global_shader_parameter_set("water_quality_skip_fine_detail", low)
-	RenderingServer.global_shader_parameter_set("water_quality_skip_refraction", low)
 	return "water quality low %s" % str(low)
 
 

@@ -1,25 +1,9 @@
 extends GutTest
 
-## Ground accents (GroundAccents, AuthoredTerrain's accent uniforms): patch coverage of the CPU
-## twin of the shader's mask, the order-aware coverage split, row_params packing, and that the
-## shader mirrors every constant.
+## Ground accents (GroundAccents): patch coverage of the CPU noise mask used by ScatterMass,
+## the order-aware coverage split, row_params packing, and TerrainSkirt.edge_surface.
 
-const SHADER_PATH := "res://shaders/authored_ground.gdshaderinc"
 const FOREST := "temperate_forest_summer_s1"
-const TAIGA := "boreal_taiga_summer_s1"
-## (shader constant, GroundAccents constant)
-const MIRRORED := [
-	["ACCENTS_PER_COMPONENT", "PER_COMPONENT"],
-	["ACCENT_EDGE", "EDGE"],
-	["ACCENT_DETAIL", "DETAIL"],
-	["ACCENT_DETAIL_SCALE", "DETAIL_SCALE"],
-	["ACCENT_DETAIL_OFFSET", "DETAIL_OFFSET"],
-	["ACCENT_FINE", "FINE"],
-	["ACCENT_FINE_SCALE", "FINE_SCALE"],
-	["ACCENT_FINE_OFFSET", "FINE_OFFSET"],
-	["ACCENT_NOISE_CELLS", "NOISE_CELLS"],
-	["ACCENT_ROTATION", "ROTATION"],
-]
 
 
 func before_all() -> void:
@@ -174,58 +158,6 @@ func test_row_params_packs_thresholds_scales_and_offsets() -> void:
 	assert_eq(GroundAccents.row_params([], 1).size(), 0)
 
 
-func test_the_shader_mirrors_the_accent_constants() -> void:
-	var text := FileAccess.get_file_as_string(SHADER_PATH)
-	var found := {}
-	var regex := RegEx.new()
-	regex.compile("const\\s+(int|float|vec2)\\s+(\\w+)\\s*=\\s*([^;]+);")
-	for m in regex.search_all(text):
-		var value := m.get_string(3).strip_edges()
-		match m.get_string(1):
-			"vec2":
-				var inner := value.trim_prefix("vec2(").trim_suffix(")").split(",")
-				found[m.get_string(2)] = Vector2(float(inner[0]), float(inner[1]))
-			"int":
-				found[m.get_string(2)] = int(value)
-			_:
-				found[m.get_string(2)] = float(value)
-	var cpu: Dictionary = GroundAccents.new().get_script().get_script_constant_map()
-	for pair in MIRRORED:
-		assert_true(found.has(pair[0]), "%s in the shader" % pair[0])
-		assert_true(cpu.has(pair[1]), "%s in GroundAccents" % pair[1])
-		if not found.has(pair[0]) or not cpu.has(pair[1]):
-			continue
-		var value: Variant = cpu[pair[1]]
-		if value is Vector2:
-			assert_true((found[pair[0]] as Vector2).is_equal_approx(value), pair[0])
-		else:
-			assert_almost_eq(float(found[pair[0]]), float(value), 1e-6, pair[0])
-	# The index ground: one row of accents per biome slot, their layers in biome_extra.
-	var entries := GroundLayers.MAX_BIOMES * GroundAccents.PER_COMPONENT
-	assert_eq(GroundAccents.PER_COMPONENT, GroundLayers.ACCENTS_PER_BIOME)
-	assert_eq(GroundLayerBinding.ACCENT_ENTRIES, entries)
-	var compact := text.replace(" ", "")
-	assert_true(compact.contains("uniformvec4accent_params[%d];" % entries), "accent_params size")
-	var rows := "uniformivec4biome_extra[%d];" % GroundLayers.MAX_BIOMES
-	assert_true(compact.contains(rows), "a row per biome slot")
-
-
-# --- the terrain --------------------------------------------------------------------------
-
-
-## The real palette with the temperate forest's accents replaced by `accents` (the cache is
-## cleared after each test). `others` replaces every other biome's accents when given.
-func _inject_forest_accents(accents: Array, others: Variant = null) -> void:
-	PaletteLibrary.clear_cache()
-	var palette: Dictionary = PaletteLibrary.get_palette().duplicate(true)
-	for biome in palette.biomes:
-		if biome.id == FOREST:
-			biome["ground_accents"] = accents
-		elif others is Array:
-			biome["ground_accents"] = others
-	PaletteLibrary._palettes[PaletteLibrary.DEFAULT_ROOT] = palette
-
-
 func _forest_doc() -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "forest_floor", "test", 11)
 	doc.biome_ids = PackedStringArray([FOREST])
@@ -240,45 +172,7 @@ func _forest_doc() -> MapDocument:
 	return doc
 
 
-## The accents shrink away in the map's edge band and the skirt draws none (a skirt that carried
-## the base's would show accent_components as the base bit and layer_count as the slots).
-func test_terrain_binds_accents_with_an_edge_band_and_the_skirt_draws_none() -> void:
-	_inject_forest_accents([_accent("moss", 0.25, 8.0), _accent("grass", 0.15, 5.0)])
-	# shortcut: Classic ground layers test kept until Wave 3 deletes Classic ground.
-	var terrain := AuthoredTerrain.create(
-		_forest_doc(), PaletteLibrary.DEFAULT_ROOT, true, {}, true
-	)
-	add_child_autofree(terrain)
-	var layers := terrain.ground_layers()
-	assert_true(layers.has("moss") and layers.has("grass"), str(layers))
-	var material := terrain.get_material()
-	# The forest is on the base surface, so it draws as the base row (0), which carries its
-	# accents in order.
-	assert_eq(material.get_shader_parameter("accent_present"), 1)
-	var extra: PackedInt32Array = material.get_shader_parameter("biome_extra")
-	assert_eq(layers[extra[1]], "moss", "row 0, accent 0")
-	assert_eq(layers[extra[2]], "grass", "row 0, accent 1")
-	assert_eq(extra[3], -1, "no third accent")
-	var rules: PackedInt32Array = material.get_shader_parameter("biome_rules")
-	assert_eq(rules[4], GroundLayerBinding.AS_BASE, "the forest (slot 1) draws as the base")
-	var half := terrain.document.extent_m() * 0.5
-	assert_eq(material.get_shader_parameter("accent_edge_half"), half)
-	assert_eq(material.get_shader_parameter("accent_edge_m"), NewMap.edge_feather_m(half))
-	var skirt := terrain.get_skirt().mesh.surface_get_material(0) as ShaderMaterial
-	assert_eq(skirt.get_shader_parameter("accent_present"), 0, "no patches past the edge")
-	assert_eq(skirt.get_shader_parameter("skirt_ground_layer"), 0, "the base")
-	assert_eq(skirt.get_shader_parameter("biome_present"), 0, "the skirt reads no biomes")
-	assert_eq(skirt.get_shader_parameter("paint_present"), 0, "and no paint")
-	assert_eq(material.get_shader_parameter("accent_noise"), GroundAccents.noise_texture())
-	# A library surface has no editor import to preload (texture_paths lists imported files only):
-	# SurfaceStore bakes its maps when the layer arrays take them.
-	var moss: Dictionary = PaletteLibrary.surfaces()["moss"]
-	assert_true(SurfaceStore.available(PaletteLibrary.DEFAULT_ROOT, String(moss["albedo"])))
-	PaletteLibrary.clear_cache()
-
-
-func test_the_skirt_continues_a_surface_painted_over_the_map_edge() -> void:
-	_inject_forest_accents([_accent("moss", 0.25, 8.0)])
+func test_edge_surface_identifies_a_surface_painted_over_the_map_edge() -> void:
 	var doc := _forest_doc()
 	var slot := doc.ensure_surface("grass")
 	assert_eq(TerrainSkirt.edge_surface(doc), -1, "nothing painted yet")
@@ -289,46 +183,3 @@ func test_the_skirt_continues_a_surface_painted_over_the_map_edge() -> void:
 			if x == 0 or z == 0 or x == last_x or z == last_z:
 				doc.set_surface_weight(doc.sample_index(x, z), slot, 255)
 	assert_eq(TerrainSkirt.edge_surface(doc), slot)
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
-	add_child_autofree(terrain)
-	var skirt := terrain.get_skirt().mesh.surface_get_material(0) as ShaderMaterial
-	var layer: int = skirt.get_shader_parameter("skirt_ground_layer")
-	var layers := terrain.ground_layers()
-	assert_ne(layer, 0, "the skirt draws the edge's surface")
-	assert_eq(layers[layer], "grass", str(layers))
-	assert_eq(skirt.get_shader_parameter("skirt_bed_layer"), -1, "its own dressing")
-	assert_eq(
-		skirt.get_shader_parameter("layer_albedo_array"),
-		terrain.get_material().get_shader_parameter("layer_albedo_array"),
-		"the ground's layers"
-	)
-	PaletteLibrary.clear_cache()
-
-
-func test_a_new_biome_takes_an_accent_slot_without_moving_the_weights() -> void:
-	_inject_forest_accents([_accent("moss", 0.25, 8.0)])
-	var doc := _forest_doc()
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
-	add_child_autofree(terrain)
-	var before := terrain.ground_layers()
-	doc.biome_ids.append(TAIGA)
-	terrain.update_ground_region(Rect2i(0, 0, 4, 4))
-	var after := terrain.ground_layers()
-	assert_true(after.has("pine_duff"))
-	assert_true(after.has("moss"), "the accent still fits")
-	for j in before.size():
-		if before[j] != "moss":
-			assert_eq(after[j], before[j], "slot %d kept" % j)
-	PaletteLibrary.clear_cache()
-
-
-func test_without_accents_the_terrain_binds_none() -> void:
-	_inject_forest_accents([], [])
-	var terrain := AuthoredTerrain.create(
-		_forest_doc(), PaletteLibrary.DEFAULT_ROOT, true, {}, true
-	)
-	add_child_autofree(terrain)
-	assert_eq(terrain.get_material().get_shader_parameter("accent_present"), 0)
-	var skirt := terrain.get_skirt().mesh.surface_get_material(0) as ShaderMaterial
-	assert_eq(skirt.get_shader_parameter("skirt_ground_layer"), 0)
-	PaletteLibrary.clear_cache()

@@ -8,7 +8,7 @@ extends GutTest
 const SHADERS: Array[String] = [
 	"res://shaders/fire_smoke_book.gdshader",
 	"res://shaders/fire_flames.gdshader",
-	"res://shaders/water.gdshader",
+	"res://painter/shaders/painter_water.gdshader",
 ]
 const INCLUDE := "res://shaders/wind_global.gdshaderinc"
 const FOLIAGE_INCLUDE := "res://shaders/wind_foliage_include.gdshaderinc"
@@ -150,9 +150,7 @@ func test_the_shaders_read_the_global_wind_with_windrifts_constants() -> void:
 	]:
 		assert_string_contains(smoke, "const float %s = %s;" % [pair[0], str(pair[1])])
 	var water := FileAccess.get_file_as_string(SHADERS[2])
-	assert_string_contains(water, "const float CHOP_BASE = %s;" % str(WindDrift.CHOP_BASE))
-	assert_string_contains(water, "const float CHOP_GUST = %s;" % str(WindDrift.CHOP_GUST))
-	assert_string_contains(water, "wind_global_gust(p)")
+	assert_string_contains(water, INCLUDE)
 	assert_string_contains(smoke, "wind_global_gust(born.xz)")
 
 

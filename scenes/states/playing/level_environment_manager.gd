@@ -937,20 +937,13 @@ func _release_painter_env() -> void:
 		_painted.release_env()
 
 
-## Push the level's actual ambient/sky color to the water shader's
-## water_ambient_reflection_color global uniform, so the "realistic" Water
-## Style's fresnel sky-blend (see sky_blend_strength in water.gdshader) tracks
-## the current level's atmosphere instead of a hardcoded default.
+## Push the level's actual ambient/sky color to the figure_ambient global uniform so avatar
+## figures (shaders/avatar_figure.gdshader) sit in a sunset or dungeon even on unlit paint.
 func _push_water_ambient_reflection_uniform() -> void:
 	if not is_instance_valid(_world_environment) or not _world_environment.environment:
 		return
 	var env := _world_environment.environment
 	var ambient := env.ambient_light_color * env.ambient_light_energy
-	RenderingServer.global_shader_parameter_set(
-		"water_ambient_reflection_color", Vector3(ambient.r, ambient.g, ambient.b)
-	)
-	# The same ambient tints avatar figures (shaders/avatar_figure.gdshader), so a figure
-	# sits in a sunset or a dungeon even where it shows unlit paint.
 	RenderingServer.global_shader_parameter_set(
 		"figure_ambient", Vector3(ambient.r, ambient.g, ambient.b)
 	)

@@ -24,42 +24,36 @@ func test_terrain_samples_match_the_real_ground_and_skirt() -> void:
 		[
 			"terrain_chunk",
 			"terrain_skirt",
-			"terrain_chunk_looked",
-			"terrain_skirt_looked",
-			"terrain_skirt_ring",
-			"terrain_skirt_ring_looked",
 			"terrain_chunk_clip",
-			"terrain_chunk_clip_looked",
+			"terrain_chunk_clip_fast",
 		]
 	)
 	var doc := TerrainMeshBuilder.warmup_document()
-	# shortcut: Classic ground warmup parity test kept until Wave 3 deletes Classic ground.
-	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {})
 	add_child_autofree(terrain)
-	# The document names no palette surface, so the real terrain warns and uses a plain ground.
-	assert_engine_error(1, "one warning naming the missing surface")
 	var chunk := terrain.get_chunk(TerrainMeshBuilder.chunk_cells(doc)[0])
 	assert_not_null(chunk, "the real terrain has that chunk")
 	assert_eq(_format_of(samples[0]), chunk.mesh.surface_get_format(0), "ground layout")
 	assert_eq(
 		_format_of(samples[1]), terrain.get_skirt().mesh.surface_get_format(0), "skirt layout"
 	)
-	assert_eq((samples[0].material as ShaderMaterial).shader, AuthoredTerrain.GROUND_SHADER)
-	assert_eq((samples[1].material as ShaderMaterial).shader, AuthoredTerrain.SKIRT_SHADER)
-	var looked := (samples[2].material as ShaderMaterial).shader
-	assert_eq(looked, AuthoredTerrain.GROUND_LOOKED_SHADER, "the looked twin is warmed")
-	assert_eq((samples[3].material as ShaderMaterial).shader, AuthoredTerrain.SKIRT_LOOKED_SHADER)
-	assert_eq((samples[4].material as ShaderMaterial).shader, AuthoredTerrain.SKIRT_RING_SHADER)
 	assert_eq(
-		(samples[5].material as ShaderMaterial).shader, AuthoredTerrain.SKIRT_RING_LOOKED_SHADER
+		(samples[0].material as ShaderMaterial).shader.resource_path,
+		"res://painter/shaders/painter_ground.gdshader"
 	)
-	assert_eq(samples[2].arrays, samples[0].arrays, "on the same chunk")
-	# The ground clipmap's read, on by default in play, so the warm-up covers it rather than
-	# leaving it to the first map.
-	assert_eq((samples[6].material as ShaderMaterial).shader, GroundClipmap.CLIP_SHADER)
-	assert_eq((samples[7].material as ShaderMaterial).shader, GroundClipmap.CLIP_LOOKED_SHADER)
-	assert_eq(samples[6].arrays, samples[0].arrays, "the clip read on the same chunk")
-	assert_true(GraphicsWarmup.COVERED_SHADERS.has(GroundClipmap.BAKE_SHADER.resource_path))
+	assert_eq(
+		(samples[1].material as ShaderMaterial).shader.resource_path,
+		"res://painter/shaders/painter_ground.gdshader"
+	)
+	assert_eq(
+		(samples[2].material as ShaderMaterial).shader.resource_path,
+		"res://painter/shaders/painter_ground_clip.gdshader"
+	)
+	assert_eq(
+		(samples[3].material as ShaderMaterial).shader.resource_path,
+		"res://painter/shaders/painter_ground_clip_fast.gdshader"
+	)
+	assert_eq(samples[2].arrays, samples[0].arrays, "the clip read on the same chunk")
 	assert_true(GraphicsWarmup.COVERED_SHADERS.has(GroundClipmap.BLIT_SHADER.resource_path))
 
 
@@ -73,10 +67,13 @@ func test_the_water_sample_matches_the_real_water_surface() -> void:
 	var instance := water.get_mesh_instance()
 	assert_not_null(instance, "the warm-up document has water")
 	assert_eq(_format_of(samples[0]), instance.mesh.surface_get_format(0), "water layout")
-	assert_eq((samples[0].material as ShaderMaterial).shader, AuthoredWater.WATER_SHADER)
+	assert_eq(
+		(samples[0].material as ShaderMaterial).shader.resource_path,
+		AuthoredWater.WATER_SHADER_PATH
+	)
 
 
-## The falls sample (P4c-4) draws the real falls mesh's layout on the waterfall shader, from
+## The falls sample (P4c-4) draws the real falls mesh's layout on the Painted waterfall shader, from
 ## a warm-up document whose river falls over a tier.
 func test_the_falls_sample_matches_the_real_falls_mesh() -> void:
 	var samples := AuthoredWater.warmup_samples()
@@ -90,8 +87,11 @@ func test_the_falls_sample_matches_the_real_falls_mesh() -> void:
 	var instance := water.get_falls_instance()
 	assert_not_null(instance, "the warm-up falls document has a curtain")
 	assert_eq(_format_of(samples[1]), instance.mesh.surface_get_format(0), "falls layout")
-	assert_eq((samples[1].material as ShaderMaterial).shader, AuthoredWater.FALLS_SHADER)
-	assert_eq(AuthoredWater.fall_material().shader, AuthoredWater.FALLS_SHADER)
+	assert_eq(
+		(samples[1].material as ShaderMaterial).shader.resource_path,
+		AuthoredWater.FALLS_SHADER_PATH
+	)
+	assert_eq(AuthoredWater.fall_material().shader.resource_path, AuthoredWater.FALLS_SHADER_PATH)
 
 
 func _triangle(with_colors: bool) -> ArrayMesh:
@@ -151,12 +151,7 @@ func test_foliage_samples_cover_both_wind_shaders_with_the_real_layouts() -> voi
 		var shader := (sample.material as ShaderMaterial).shader
 		shaders[shader] = true
 		layouts[format][shader] = true
-	assert_true(shaders.has(WindFoliage.get_shader()), "the AA shader")
-	assert_true(shaders.has(WindFoliage.get_shader_no_aa()), "the no-AA shader")
-	assert_true(shaders.has(FoliageLight.get_shader()), "the painted AA shader")
-	assert_true(shaders.has(FoliageLight.get_shader_no_aa()), "the painted no-AA shader")
-	assert_true(shaders.has(WindFoliage.get_shader_ground()), "the ground-cover AA shader")
-	assert_true(shaders.has(WindFoliage.get_shader_ground_no_aa()), "the ground-cover no-AA shader")
+	assert_true(shaders.has(WindFoliage.get_shader()), "the Painted plant shader")
 	var count := WindFoliage.wind_shaders().size()
 	for format in layouts:
 		assert_eq(
@@ -210,18 +205,12 @@ func test_collect_samples_has_every_owner_once() -> void:
 	for path in [
 		"res://shaders/structure_wall.gdshader",
 		"res://shaders/structure_roof.gdshader",
-		"res://shaders/authored_ground.gdshader",
-		"res://shaders/authored_ground_skirt.gdshader",
-		"res://shaders/authored_ground_looked.gdshader",
-		"res://shaders/authored_ground_skirt_looked.gdshader",
-		"res://shaders/authored_ground_skirt_ring.gdshader",
-		"res://shaders/authored_ground_skirt_ring_looked.gdshader",
-		"res://shaders/water.gdshader",
-		"res://shaders/waterfall.gdshader",
-		"res://shaders/wind_foliage.gdshader",
-		"res://shaders/wind_foliage_no_aa.gdshader",
-		"res://shaders/wind_foliage_painted.gdshader",
-		"res://shaders/wind_foliage_painted_no_aa.gdshader",
+		"res://painter/shaders/painter_ground.gdshader",
+		"res://painter/shaders/painter_ground_clip.gdshader",
+		"res://painter/shaders/painter_ground_clip_fast.gdshader",
+		"res://painter/shaders/painter_water.gdshader",
+		"res://painter/shaders/painter_waterfall.gdshader",
+		"res://painter/shaders/painter_plant.gdshader",
 	]:
 		assert_true(shaders.has(path), "a sample draws %s" % path)
 

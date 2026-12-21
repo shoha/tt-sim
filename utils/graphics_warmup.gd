@@ -22,22 +22,10 @@ extends RefCounted
 ## token look also get a built sample (sample_sources()); the rest are started only, which was
 ## enough in measurement.
 const COVERED_SHADERS := [
-	"res://shaders/authored_ground.gdshader",
-	"res://shaders/authored_ground_looked.gdshader",
-	# The ground clipmap (on by default in play): the read on every played map, the strip
-	# bake and its copy. Covered, else the first played map compiles the clip ground on a
-	# cold cache.
-	"res://shaders/authored_ground_clip.gdshader",
-	"res://shaders/authored_ground_clip_looked.gdshader",
-	"res://shaders/authored_ground_bake.gdshader",
-	"res://shaders/authored_ground_bake_looked.gdshader",
+	# The ground clipmap's strip copy (on by default in play).
 	"res://shaders/ground_clipmap_blit.gdshader",
 	"res://shaders/avatar_figure.gdshader",
 	"res://shaders/avatar_figure_double_sided.gdshader",
-	"res://shaders/authored_ground_skirt.gdshader",
-	"res://shaders/authored_ground_skirt_looked.gdshader",
-	"res://shaders/authored_ground_skirt_ring.gdshader",
-	"res://shaders/authored_ground_skirt_ring_looked.gdshader",
 	"res://shaders/event_puff.gdshader",
 	"res://shaders/fire_flames.gdshader",
 	"res://shaders/fire_ground_bake.gdshader",
@@ -45,8 +33,6 @@ const COVERED_SHADERS := [
 	"res://shaders/fire_smoke_book.gdshader",
 	"res://shaders/grid_overlay.gdshader",
 	"res://shaders/ground_burn.gdshader",
-	"res://shaders/ground_light_field_bake.gdshader",
-	"res://shaders/ground_steep_bake.gdshader",
 	"res://shaders/lofi_canvas.gdshader",
 	"res://shaders/selection_glow.gdshader",
 	"res://shaders/structure_glow.gdshader",
@@ -69,18 +55,9 @@ const COVERED_SHADERS := [
 	"res://shaders/ui_picture_develop.gdshader",
 	"res://shaders/ui_scrim.gdshader",
 	"res://shaders/ui_wash_split.gdshader",
-	"res://shaders/water.gdshader",
-	"res://shaders/waterfall.gdshader",
-	"res://shaders/wind_foliage.gdshader",
 	"res://shaders/wind_foliage_burn.gdshader",
-	"res://shaders/wind_foliage_ground.gdshader",
-	"res://shaders/wind_foliage_ground_no_aa.gdshader",
-	"res://shaders/wind_foliage_no_aa.gdshader",
-	"res://shaders/wind_foliage_painted.gdshader",
-	"res://shaders/wind_foliage_painted_no_aa.gdshader",
 ]
 const EXCLUDED_SHADERS := {
-	"res://shaders/water_grid.gdshader": "Classic look's live water only, made at a Water press",
 	"res://shaders/room_wall.gdshader": "an enclosed floor's walls only, made when a floor loads",
 	"res://shaders/room_wall_ghost.gdshader":
 	"an enclosed floor's wall ghosts only, made when a floor loads",
@@ -94,11 +71,6 @@ const EXCLUDED_SHADERS := {
 	"multi-story enterable building cutaway ghosts only, loaded with a BuildingView",
 	"res://shaders/building_wall_ghost_depth.gdshader":
 	"multi-story enterable building cutaway ghost depth pass only, loaded with a BuildingView",
-	"res://shaders/wind_foliage_debug_cheap_lighting.gdshader": "debug toggles only",
-	"res://shaders/wind_foliage_debug_trivial.gdshader": "debug toggles only",
-	"res://shaders/wind_foliage_debug_unshaded.gdshader": "debug toggles only",
-	"res://shaders/street_sky.gdshader":
-	"sky shader: needs a Sky, the eye view compiles it on entry",
 	"res://shaders/pixelate.gdshader": "no references in the code",
 	"res://shaders/sharpen.gdshader": "no references in the code",
 	"res://shaders/selected_indicator.gdshader": "no references in the code",

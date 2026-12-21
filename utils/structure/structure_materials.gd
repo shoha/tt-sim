@@ -373,13 +373,13 @@ static func _timber(style: String, root: String, role: String) -> ShaderMaterial
 	var surface: Dictionary = PaletteLibrary.surfaces(root).get(
 		LibraryBindings.crossing_planks(), {}
 	)
-	var albedo := GroundPalette.load_texture(root, surface.get("albedo", ""))
+	var albedo := SurfaceStore.texture(root, surface.get("albedo", ""))
 	if albedo != null:
 		material.set_shader_parameter("albedo_tex", albedo)
-	var normal := GroundPalette.load_texture(root, surface.get("normal", ""))
+	var normal := SurfaceStore.texture(root, surface.get("normal", ""))
 	if normal != null:
 		material.set_shader_parameter("normal_tex", normal)
-	var orm := GroundPalette.load_texture(root, surface.get("orm", ""))
+	var orm := SurfaceStore.texture(root, surface.get("orm", ""))
 	if orm != null:
 		material.set_shader_parameter("orm_tex", orm)
 	material.set_shader_parameter("albedo_tint", Vector3(tint.r, tint.g, tint.b) * TIMBER_LIFT)

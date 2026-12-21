@@ -188,7 +188,9 @@ func test_applies_to_sends_the_ground_pickers_to_one_season() -> void:
 	cliff.item_selected.emit(1)
 	var picked := String(cliff.get_item_metadata(1))
 	assert_eq(DesignerSeasonEdits.ground_override(_model(), "autumn", "cliff"), picked)
-	assert_eq(DesignerBiomeEdits.ground_value(_model(), "cliff"), null, "the biome's own is untouched")
+	assert_eq(
+		DesignerBiomeEdits.ground_value(_model(), "cliff"), null, "the biome's own is untouched"
+	)
 	assert_true(_find(_ui.ground, "Hint_cliff").visible, "it says the season has its own")
 	cliff.select(0)
 	cliff.item_selected.emit(0)
@@ -196,7 +198,9 @@ func test_applies_to_sends_the_ground_pickers_to_one_season() -> void:
 	_ui.ground._menu_target = "paths"
 	_ui.ground._menu_names = ["dirt_road_packed"]
 	_ui.ground._on_menu(0)
-	assert_eq(DesignerSeasonEdits.ground_override(_model(), "autumn", "paths"), ["dirt_road_packed"])
+	assert_eq(
+		DesignerSeasonEdits.ground_override(_model(), "autumn", "paths"), ["dirt_road_packed"]
+	)
 	assert_true(_find(_ui.ground, "Same_paths").visible)
 	_find(_ui.ground, "Same_paths").pressed.emit()
 	assert_false(DesignerSeasonEdits.has_ground_override(_model(), "autumn", "paths"))
@@ -224,85 +228,6 @@ func test_the_density_popup_scales_a_class_for_the_biome_or_for_a_season() -> vo
 	large.reset_requested.emit()
 	assert_eq(popup.scale_of("large"), 0.5)
 	assert_true("Autumn only" in (popup.find_child("Target", true, false) as Label).text)
-
-
-func test_the_look_button_opens_the_editor_in_the_inspectors_place() -> void:
-	var look := _ui.ground.find_child("OpenLook", true, false) as Button
-	assert_false(look.disabled)
-	assert_false(_ui.look_open())
-	look.button_pressed = true
-	assert_true(_ui.look_open())
-	assert_true(_ui.look_editor.is_visible_in_tree())
-	assert_false(_ui.inspector.is_visible_in_tree())
-	(_find(_ui.look_editor, "Close") as Button).pressed.emit()
-	assert_false(_ui.look_open())
-	assert_false(look.button_pressed)
-	assert_true(_ui.inspector.is_visible_in_tree())
-
-
-func test_the_look_editor_edits_fields_and_marks_what_differs_from_the_library() -> void:
-	var editor := _ui.look_editor
-	var swatch := _find(editor, "Color_1") as PropertyRow
-	var expected := DesignerLookEdits.display_color([0.2, 0.3, 0.1])
-	assert_almost_eq(swatch.color.g, expected.g, 0.001, "the zone color shows on its swatch")
-	_model().changed.emit("test")
-	assert_almost_eq(swatch.color.g, expected.g, 0.001, "and still after a change")
-	var strength := editor.rows_of("zones", "strength")[0] as PropertyRow
-	assert_eq(strength.value, GroundLook.BASE.zones.strength)
-	assert_false(strength.overridden)
-	strength.value_changed.emit(0.4)
-	assert_eq(_model().def["ground_look"]["zones"]["strength"], 0.4)
-	assert_true(strength.overridden, "it differs from the library's")
-	var cover := editor.rows_of("zones", "cover")
-	assert_eq(cover.size(), 3)
-	(cover[1] as PropertyRow).value_changed.emit(0.6)
-	assert_eq(_model().def["ground_look"]["zones"]["cover"][1], 0.6)
-	assert_eq(_model().def["ground_look"]["zones"]["cover"][0], GroundLook.BASE.zones.cover[0])
-	strength.reset_requested.emit()
-	assert_false(_model().def["ground_look"]["zones"].has("strength"), "back to the library's")
-	assert_false(strength.overridden)
-	var tint := editor.rows_of("rim", "color_linear")[0] as PropertyRow
-	tint.color_changed.emit(Color("#336699"))
-	var stored: Array = _model().def["ground_look"]["rim"]["color_linear"]
-	assert_almost_eq(float(stored[2]), Color("#336699").srgb_to_linear().b, 0.0002)
-	(_find(editor, "ResetAll") as Button).pressed.emit()
-	assert_eq(_model().def["ground_look"], _model().saved_def()["ground_look"])
-
-
-func test_the_look_editor_follows_the_target_and_warns_about_the_slots() -> void:
-	var editor := _ui.look_editor
-	assert_true("at most 4 biomes" in (_find(editor, "SlotsNote") as Label).text)
-	assert_true("every season shares" in (_find(editor, "Target") as Label).text)
-	_session.set_edit_season("autumn")
-	assert_true("Autumn only" in (_find(editor, "Target") as Label).text)
-	(editor.rows_of("light", "shade")[0] as PropertyRow).value_changed.emit(0.7)
-	assert_eq(DesignerSeasonEdits.look_override(_model(), "autumn"), {"light": {"shade": 0.7}})
-	assert_false(_model().def["ground_look"].has("light"), "the biome's look is untouched")
-	_session.set_edit_season("")
-
-
-func test_the_look_editor_offers_a_look_to_a_biome_without_one() -> void:
-	_model().def.erase("ground_look")
-	_model().changed.emit("test")
-	var editor := _ui.look_editor
-	assert_true(_find(editor, "NoLook").visible)
-	assert_true(_find(editor, "AddLook").visible)
-	assert_false(_find(editor, "Groups").visible)
-	(_find(editor, "AddLook") as Button).pressed.emit()
-	assert_true(_model().def.has("ground_look"))
-	assert_true(_find(editor, "Groups").visible)
-	assert_false(_find(editor, "NoLook").visible)
-
-
-func test_the_look_editor_lists_a_value_outside_its_range() -> void:
-	_model().def["ground_look"]["zones"]["strength"] = 3.0
-	_model().changed.emit("test")
-	var issues := _find(_ui.look_editor, "Issues")
-	assert_true(issues.get_child_count() > 0)
-	var text := ""
-	for row in issues.get_children():
-		text += (row.get_child(1) as Label).text
-	assert_true("zones.strength" in text, text)
 
 
 # ---- the picker's empty state ----

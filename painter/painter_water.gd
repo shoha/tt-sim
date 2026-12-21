@@ -87,8 +87,6 @@ var _water: ShaderMaterial = null
 var _fall: ShaderMaterial = null
 var _field: PainterWaterField = null
 var _field_map: Node3D = null
-var _water_classic: Shader = null
-var _fall_classic: Shader = null
 
 
 ## Paints the shared water and fall materials in `state` ({"sheet", "mood", "elevation"}), or
@@ -109,8 +107,8 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 	return true
 
 
-## Puts both materials back as they were before the first paint(): Classic's shaders, none of the
-## sheet's parameters.
+## Detaches the water field and clears the sheet's tone parameters from both shared Painted
+## materials.
 func release() -> void:
 	if _field != null:
 		_field.detach()
@@ -118,17 +116,15 @@ func release() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and tree.process_frame.is_connected(_tick):
 		tree.process_frame.disconnect(_tick)
-	if _water != null and _water_classic != null:
+	if _water != null:
 		for uniform: StringName in ROOM_SRC_UNIFORMS:
 			_water.set_shader_parameter(uniform, null)
-		_restore(_water, _water_classic)
+		_clear_tones(_water)
 	_mirror_rev = -1
-	if _fall != null and _fall_classic != null:
-		_restore(_fall, _fall_classic)
+	if _fall != null:
+		_clear_tones(_fall)
 	_water = null
 	_fall = null
-	_water_classic = null
-	_fall_classic = null
 	applied = {}
 
 
@@ -219,7 +215,6 @@ func _mirror_sources() -> void:
 func _swap() -> void:
 	if _water == null:
 		_water = WaterGlbUtils.water_material()
-		_water_classic = _water.shader
 		_water.shader = load(SHADER) as Shader
 		_water.set_meta(META, true)
 		# The face look is read from the geometry (the field's hang share); the shader keeps the
@@ -231,7 +226,6 @@ func _swap() -> void:
 			tree.process_frame.connect(_tick)
 	if _fall == null:
 		_fall = AuthoredWater.fall_material()
-		_fall_classic = _fall.shader
 		_fall.shader = load(FALL_SHADER) as Shader
 		_fall.set_meta(META, true)
 
@@ -248,8 +242,7 @@ func _bind_field(map: Node3D) -> void:
 	PainterWaterWarm.warm(map, _water)
 
 
-func _restore(material: ShaderMaterial, classic: Shader) -> void:
-	material.shader = classic
+func _clear_tones(material: ShaderMaterial) -> void:
 	material.remove_meta(META)
 	material.set_shader_parameter(&"p_face_geo", null)
 	for uniform in tone_uniforms():

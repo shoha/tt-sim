@@ -225,16 +225,16 @@ static func _gravel_material() -> ORMMaterial3D:
 	var surface: Dictionary = PaletteLibrary.surfaces(root).get(GRAVEL_SURFACE, {})
 	var material := ORMMaterial3D.new()
 	material.albedo_color = Color(0.55, 0.5, 0.42)
-	var albedo := GroundPalette.load_texture(root, surface.get("albedo", ""))
+	var albedo := SurfaceStore.texture(root, surface.get("albedo", ""))
 	if albedo != null:
 		material.albedo_texture = albedo
 		material.albedo_color = Color.WHITE
-	var normal := GroundPalette.load_texture(root, surface.get("normal", ""))
+	var normal := SurfaceStore.texture(root, surface.get("normal", ""))
 	if normal != null:
 		material.normal_enabled = true
 		material.normal_texture = normal
 		material.normal_scale = 1.0
-	var orm := GroundPalette.load_texture(root, surface.get("orm", ""))
+	var orm := SurfaceStore.texture(root, surface.get("orm", ""))
 	if orm != null:
 		material.orm_texture = orm
 	else:

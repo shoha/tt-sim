@@ -46,12 +46,9 @@ const MASK_SHADER := preload("res://shaders/token_ghost_mark.gdshader")
 ## and the line pass skips. Shaders cannot read this constant; test_token_ghost checks that the
 ## files below use it.
 const GROUND_STENCIL := 1
-## The shader files that write GROUND_STENCIL (the Classic ground outside its bake, the Classic
-## ground-cover foliage under FOLIAGE_GROUND_LEAN, the painted ground and its dabs, the painted
+## The shader files that write GROUND_STENCIL (the painted ground and its dabs, and the painted
 ## meadow grass marks).
 const GROUND_STENCIL_WRITERS: Array[String] = [
-	"res://shaders/authored_ground.gdshaderinc",
-	"res://shaders/wind_foliage_main.gdshaderinc",
 	"res://painter/shaders/painter_ground_body.gdshaderinc",
 	"res://painter/shaders/painter_grass_mark.gdshader",
 ]

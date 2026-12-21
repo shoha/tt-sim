@@ -48,7 +48,7 @@ signal stroke_started
 ## The F1 help row for the pane (HelpOverlay's Tools section).
 const HELP_KEYS := "Events (GM)"
 const HELP_TEXT := (
-	"Visuals drawer: change the map for everyone with the map-building brushes; Ctrl+Z undoes"
+	"Visuals drawer: change the map for everyone with the map-building brushes; " + "Ctrl+Z undoes"
 )
 ## A brush stroke whose history entry holds at least this much (its compressed diff, which
 ## grows with the ground it changed) offers Undo in a toast; a crossing, wall, building or
@@ -500,9 +500,6 @@ func _prepare(tool_id: StringName) -> void:
 		PaintTool.ID:
 			var surface := PaintTool.of(_brush).surface
 			PaintTool.of(_brush).tint = CursorTints.surface_tint(surface)
-			var terrain := _brush.editor.terrain
-			if is_instance_valid(terrain):
-				terrain.warm_surface(surface)
 		FireTool.ID:
 			FireTool.warm(_brush.editor)
 		WaterTool.ID:
