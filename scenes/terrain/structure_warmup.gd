@@ -126,20 +126,6 @@ static func warm(
 	return node
 
 
-## Starts the library maps a MAKE unit would bake in its own frame on the prebake lane, behind any
-## map a load waits for (SurfaceStore.PRIORITY_AHEAD): the planks of `boards:wall`
-## (StructureMaterials._timber), whose three maps baked in that unit, a 267 ms frame of the tool's
-## first open in a fresh user folder. An authoring open calls it as it begins; skipped in Painted
-## mode (where Painted buildings override wall materials and never read Classic planks), and maps
-## already baked or queued are left alone.
-static func prebake_surfaces(level: Variant = null) -> void:
-	if RenderStyle.is_painted_level(level):
-		return
-	SurfaceStore.prebake(
-		PackedStringArray([LibraryBindings.crossing_planks()]), SurfaceStore.PRIORITY_AHEAD
-	)
-
-
 ## Holds `structures`' warm-up where it is (the Structure or Village tool was put down), so its
 ## compiles never land on another tool's strokes. Safe with none running.
 static func pause(structures: AuthoredStructures) -> void:

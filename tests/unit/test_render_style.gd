@@ -1,13 +1,14 @@
 extends GutTest
 
 ## RenderStyle (painter/render_style.gd, docs/systems/painter.md): the preset-to-mood table covers
-## every environment preset, the Settings choice overrides the map's look, a Classic-only preset
-## always draws Classic, the utility presets paint (none as summer, bright_editor in the held,
-## shadowless editing light, whose crowns' shade keeps their green and which hides the time
-## control while it is on), a level naming a preset this build lacks opens on the default, and
-## the level's `look` field survives the level codec and a late-join snapshot.
+## every environment preset (with the five indoor presets routed to enclosed_provisional), the
+## utility presets paint (none as summer, bright_editor in the held, shadowless editing light,
+## whose crowns' shade keeps their green and which hides the time control while it is on), a level
+## naming a preset this build lacks opens on the default, legacy saved maps carrying
+## `"style": "classic"` or legacy `graphics/look` settings keys load cleanly without error, and the
+## level's `look` field survives the level codec and a late-join snapshot.
 
-const CLASSIC_ONLY: Array[String] = [
+const INDOOR_PRESETS: Array[String] = [
 	"indoor_neutral",
 	"dungeon_dark",
 	"dungeon_crypt",
@@ -15,15 +16,8 @@ const CLASSIC_ONLY: Array[String] = [
 	"tavern",
 ]
 
-var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
-
-
-func before_each() -> void:
-	_saved_choice = RenderStyle.choice
-
 
 func after_each() -> void:
-	RenderStyle.choice = _saved_choice
 	NetworkManager._connection_state = NetworkManager.ConnectionState.OFFLINE
 	NetworkManager._current_level_dict.clear()
 
@@ -37,20 +31,29 @@ func test_every_preset_is_in_the_mood_table() -> void:
 		assert_true(preset == "" or presets.has(preset), "%s is a real preset" % preset)
 
 
-func test_the_table_names_only_sheet_moods_and_the_indoor_presets_are_classic_only() -> void:
+func test_every_preset_maps_to_a_valid_sheet_mood_and_indoor_presets_use_enclosed_provisional(
+) -> void:
+	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	for preset: String in RenderStyle.MOOD_FOR_PRESET:
 		var mood := RenderStyle.mood_for_preset(preset)
-		if CLASSIC_ONLY.has(preset):
-			assert_eq(mood, "", "%s is Classic only" % preset)
-		else:
-			assert_true(PainterSheet.MOODS.has(mood), "%s paints as a sheet mood (%s)" % [preset, mood])
+		assert_true(PainterSheet.MOODS.has(mood), "%s paints as a sheet mood (%s)" % [preset, mood])
+		if INDOOR_PRESETS.has(preset):
+			assert_eq(mood, RenderStyle.ENCLOSED_MOOD, "%s routes to enclosed_provisional" % preset)
+			assert_true(
+				PainterSheet.is_enclosed(core, mood), "%s is enclosed on the sheet" % preset
+			)
+	assert_eq(
+		RenderStyle.mood_for_preset("unknown_preset"),
+		RenderStyle.DEFAULT_MOOD,
+		"unknown presets fall back to summer, never empty"
+	)
 
 
 func test_the_utility_presets_are_painted() -> void:
 	assert_eq(RenderStyle.mood_for_preset("none"), "summer", "the map's own light paints as summer")
 	assert_eq(RenderStyle.mood_for_preset("bright_editor"), "editing")
-	var drawn := RenderStyle.resolve({}, "bright_editor", RenderStyle.CHOICE_PAINTED)
-	assert_eq(drawn["style"], RenderStyle.PAINTED)
+	var drawn := RenderStyle.resolve({}, "bright_editor")
+	assert_eq(drawn["sheet"], RenderStyle.DEFAULT_SHEET)
 	assert_eq(drawn["mood"], "editing")
 
 
@@ -58,9 +61,7 @@ func test_hell_and_ethereal_paint_as_the_two_otherworld_realms() -> void:
 	var core := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	var want := {"hell": "otherworld.ember", "ethereal": "otherworld.fey"}
 	for preset: String in want:
-		var drawn := RenderStyle.resolve({}, preset, RenderStyle.CHOICE_MAP)
-		assert_eq(drawn["style"], RenderStyle.CLASSIC, "%s follows a Classic map" % preset)
-		drawn = RenderStyle.resolve({}, preset, RenderStyle.CHOICE_PAINTED)
+		var drawn := RenderStyle.resolve({}, preset)
 		assert_eq(drawn["mood"], want[preset], preset)
 		assert_false(PainterSheet.is_still(core, want[preset]), "%s follows the clock" % preset)
 		assert_false(PainterSheet.is_enclosed(core, want[preset]), "%s has an open sky" % preset)
@@ -132,25 +133,26 @@ func test_a_crowns_shade_keeps_its_green_under_the_editing_light() -> void:
 
 
 func test_the_time_control_follows_whether_the_light_keeps_the_clock() -> void:
-	var open := {"style": RenderStyle.PAINTED, "sheet": "", "mood": ""}
+	var open := {}
 	var manager := LevelEnvironmentManager.new()
-	assert_true(manager.has_clock(open), "Classic keeps the clock")
+	assert_true(manager.has_clock(open), "default keeps the clock")
 	assert_false(manager.has_clock(RenderStyle.enclosed_look()), "an enclosed map")
 	# The Sky pane changing presets in one session: the manager republishes its painted state.
 	var seen: Array[bool] = []
 	manager.painted_look_changed.connect(
 		func(_state: Dictionary) -> void: seen.append(manager.has_clock(open))
 	)
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 	manager.set("_preset", "bright_editor")
 	manager.set_look(open)
 	manager.set("_preset", "outdoor_day")
 	manager.apply_render_style()
-	manager.set("_preset", "bright_editor")
+	manager.set("_preset", "dungeon_dark")
 	manager.apply_render_style()
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+	manager.set("_preset", "outdoor_sunset")
 	manager.apply_render_style()
-	assert_eq(seen, [false, true, false, true], "editing hides, summer shows, Classic shows")
+	assert_eq(
+		seen, [false, true, false, true], "editing hides, summer shows, indoor hides, dusk shows"
+	)
 	manager.clear()
 
 
@@ -158,150 +160,116 @@ func test_a_level_naming_a_removed_preset_opens_on_the_default() -> void:
 	var level := LevelData.from_dict({"environment_preset": "underwater"})
 	assert_eq(level.environment_preset, "", "an unknown preset falls to the default")
 	assert_eq(LevelData.from_dict({"environment_preset": "forest"}).environment_preset, "forest")
-	assert_eq(RenderStyle.resolve({}, level.environment_preset, 1)["mood"], "summer")
+	assert_eq(RenderStyle.resolve({}, level.environment_preset)["mood"], "summer")
 	var state := LevelVisualState.new()
 	state.patch_from_broadcast_dict({"environment_preset": "underwater"})
 	assert_eq(state.environment_preset, "", "a host's unknown preset too")
 
 
-func test_the_settings_choice_overrides_the_maps_look() -> void:
-	var painted := {"style": RenderStyle.PAINTED, "sheet": "", "mood": ""}
-	var classic := {"style": RenderStyle.CLASSIC, "sheet": "", "mood": ""}
-	var c := RenderStyle.resolve(painted, "outdoor_day", RenderStyle.CHOICE_CLASSIC)
-	assert_eq(c["style"], RenderStyle.CLASSIC, "Classic in Settings wins over a painted map")
-	var p := RenderStyle.resolve(classic, "outdoor_day", RenderStyle.CHOICE_PAINTED)
-	assert_eq(p["style"], RenderStyle.PAINTED, "Painted in Settings wins over a classic map")
-	assert_eq(p["mood"], "summer")
-	assert_eq(p["sheet"], RenderStyle.DEFAULT_SHEET)
-	var m := RenderStyle.resolve(painted, "outdoor_sunset", RenderStyle.CHOICE_MAP)
-	assert_eq(m["style"], RenderStyle.PAINTED, "Map's choice follows the map")
-	assert_eq(m["mood"], "dusk", "an unset mood comes from the preset")
-	var unset := RenderStyle.resolve({}, "outdoor_day", RenderStyle.CHOICE_MAP)
-	assert_eq(unset["style"], RenderStyle.CLASSIC, "a map with no look is Classic")
+func test_resolve_uses_looks_mood_over_preset_and_routes_indoor_presets_to_enclosed() -> void:
+	var preset_only := RenderStyle.resolve({}, "outdoor_sunset")
+	assert_eq(preset_only["sheet"], RenderStyle.DEFAULT_SHEET)
+	assert_eq(preset_only["mood"], "dusk")
+	for preset: String in INDOOR_PRESETS:
+		var indoor := RenderStyle.resolve({}, preset)
+		assert_eq(indoor["sheet"], RenderStyle.DEFAULT_SHEET)
+		assert_eq(indoor["mood"], RenderStyle.ENCLOSED_MOOD, "%s paints enclosed" % preset)
+	var explicit := {"sheet": "core", "mood": "winter"}
+	assert_eq(
+		RenderStyle.resolve(explicit, "forest")["mood"],
+		"winter",
+		"the look's own mood beats the preset's"
+	)
+	assert_eq(
+		RenderStyle.resolve(explicit, "dungeon_dark")["mood"],
+		"winter",
+		"an explicit look mood also beats an indoor preset"
+	)
+	var enclosed := RenderStyle.resolve(RenderStyle.enclosed_look(), "outdoor_day")
+	assert_eq(enclosed["mood"], RenderStyle.ENCLOSED_MOOD, "an enclosed look keeps its mood")
 
 
-func test_the_default_choice_is_painted_and_draws_every_outdoor_map_painted() -> void:
-	assert_eq(RenderStyle.DEFAULT_CHOICE, RenderStyle.CHOICE_PAINTED)
-	assert_eq(RenderStyle.stored(ConfigFile.new()), RenderStyle.CHOICE_PAINTED, "no file")
-	var classic_look := {"style": RenderStyle.CLASSIC}
-	var drawn := RenderStyle.resolve(classic_look, "arctic", RenderStyle.DEFAULT_CHOICE)
-	assert_eq(drawn["style"], RenderStyle.PAINTED)
-	assert_eq(drawn["mood"], "winter")
-	var indoor := RenderStyle.resolve({}, "tavern", RenderStyle.DEFAULT_CHOICE)
-	assert_eq(indoor["style"], RenderStyle.CLASSIC, "a preset no mood paints is still Classic")
+func test_legacy_classic_look_and_settings_config_upgrade_cleanly() -> void:
+	# Legacy saved maps carrying `"style": "classic"` or `"style": "painted"` read cleanly and
+	# serialize without `"style"`.
+	var legacy_classic := (
+		LevelData
+		. from_dict(
+			{
+				"environment_preset": "tavern",
+				"look": {"style": "classic"},
+				"water_style": "realistic",
+			}
+		)
+	)
+	assert_eq(legacy_classic.look, {}, "legacy classic-only look normalizes to {}")
+	assert_eq(legacy_classic.environment_preset, "tavern", "indoor preset kept")
+	assert_eq(
+		RenderStyle.resolve(legacy_classic.look, legacy_classic.environment_preset)["mood"],
+		RenderStyle.ENCLOSED_MOOD,
+		"legacy tavern map paints in enclosed_provisional"
+	)
+	assert_false(legacy_classic.to_dict()["look"].has("style"), "serialized without legacy style")
+
+	var legacy_mood := LevelData.from_dict(
+		{"look": {"style": "classic", "sheet": "core", "mood": "dusk"}}
+	)
+	assert_eq(legacy_mood.look, {"sheet": "core", "mood": "dusk"}, "mood and sheet preserved")
+	assert_eq(RenderStyle.sanitize_look({"style": "neon"}), {}, "unknown style stripped")
+	assert_eq(RenderStyle.sanitize_look("painted"), {}, "non-dict sanitized to {}")
+
+	# Legacy settings.cfg files with graphics/look (int or string) and graphics/look_v load without
+	# error, Settings > Display > Look is removed, and saving erases the retired keys.
+	var menu: SettingsMenu = (
+		(load("res://scenes/ui/settings_menu.tscn") as PackedScene).instantiate()
+	)
+	add_child_autofree(menu)
+	assert_null(menu.get_node_or_null("%LookOption"), "Settings > Display > Look row is removed")
+	for legacy_value: Variant in [0, "classic", "map"]:
+		var config := ConfigFile.new()
+		config.set_value("graphics", "look", legacy_value)
+		config.set_value("graphics", "look_v", 2)
+		SettingsGpuOptions.apply_startup(config)
+		SettingsGpuOptions.show_saved(menu, config)
+		SettingsValues.write(menu, config)
+		assert_false(
+			config.has_section_key("graphics", "look"),
+			"saving erases legacy graphics/look (%s)" % str(legacy_value)
+		)
+		assert_false(
+			config.has_section_key("graphics", "look_v"),
+			"saving erases legacy graphics/look_v (%s)" % str(legacy_value)
+		)
+	SettingsGpuOptions.show_defaults(menu)
+	SettingsGpuOptions.apply(menu, null)
+	assert_engine_error(0, "legacy graphics/look keys ignored silently and erased on save")
 
 
-func test_a_file_that_never_stored_the_look_is_painted() -> void:
-	var config := ConfigFile.new()
-	config.set_value("graphics", "shadow_quality", 2)
-	assert_eq(RenderStyle.stored(config), RenderStyle.CHOICE_PAINTED, "other rows, no look")
-
-
-func test_an_unversioned_classic_is_the_old_default_and_reads_as_painted() -> void:
-	var config := ConfigFile.new()
-	config.set_value("graphics", RenderStyle.KEY, RenderStyle.CHOICE_CLASSIC)
-	assert_eq(RenderStyle.stored(config), RenderStyle.CHOICE_PAINTED, "pre-flip look=0")
-	config.set_value("graphics", RenderStyle.KEY, RenderStyle.CHOICE_MAP)
-	assert_eq(RenderStyle.stored(config), RenderStyle.CHOICE_MAP, "an old Map's choice was chosen")
-
-
-func test_a_classic_saved_by_the_settings_menu_stays_classic() -> void:
-	var config := ConfigFile.new()
-	RenderStyle.store(config, RenderStyle.CHOICE_CLASSIC)
-	assert_eq(config.get_value("graphics", RenderStyle.KEY_VERSION), RenderStyle.VERSION)
-	assert_eq(RenderStyle.stored(config), RenderStyle.CHOICE_CLASSIC)
-	var path := "user://test_render_style_classic.cfg"
-	assert_eq(config.save(path), OK)
-	var back := ConfigFile.new()
-	assert_eq(back.load(path), OK)
-	assert_eq(RenderStyle.stored(back), RenderStyle.CHOICE_CLASSIC, "survives a file round trip")
-	SettingsGpuOptions.apply_startup(back)
-	assert_eq(RenderStyle.choice, RenderStyle.CHOICE_CLASSIC)
-	assert_eq(RenderStyle.resolve({}, "outdoor_day")["style"], RenderStyle.CLASSIC)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-
-
-func test_a_new_map_carries_the_painted_look_and_follows_it_under_maps_choice() -> void:
+func test_a_new_map_uses_the_clean_painted_look() -> void:
 	var level := AuthoringController.new_level()
-	assert_eq(level.look.get("style"), RenderStyle.PAINTED)
-	var drawn := RenderStyle.resolve(level.look, "outdoor_day", RenderStyle.CHOICE_MAP)
-	assert_eq(drawn["style"], RenderStyle.PAINTED)
+	assert_eq(level.look, {}, "default Painted look needs no explicit style key")
+	var drawn := RenderStyle.resolve(level.look, "outdoor_day")
+	assert_eq(drawn["sheet"], RenderStyle.DEFAULT_SHEET)
+	assert_eq(drawn["mood"], "summer")
 	var back := LevelData.from_dict(level.to_dict())
 	assert_eq(back.look, level.look, "it survives the level codec")
 
 
-func test_a_quality_pick_leaves_the_look_at_its_default() -> void:
-	for preset in QualityPreset.CHOICES:
-		assert_false(QualityPreset.rows_for(preset).has(RenderStyle.KEY), "no preset sets the look")
-	var config := ConfigFile.new()
-	var bench := {"gpu_ms": 9.0, "adapter_type": RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU}
-	QualityAuto.record(config, QualityPreset.LOWEST, bench)
-	assert_true(config.has_section("graphics"), "the weak-GPU pick wrote its rows")
-	assert_false(config.has_section_key("graphics", RenderStyle.KEY), "and not the look")
-	assert_eq(RenderStyle.stored(config), RenderStyle.CHOICE_PAINTED, "Classic stays a choice")
-
-
-func test_a_classic_only_preset_falls_back_and_a_looks_mood_wins() -> void:
-	var look := {"style": RenderStyle.PAINTED, "sheet": "core", "mood": "winter"}
-	var dungeon := RenderStyle.resolve(look, "dungeon_dark", RenderStyle.CHOICE_PAINTED)
-	assert_eq(dungeon["style"], RenderStyle.CLASSIC, "no mood paints a dungeon yet")
-	assert_eq(dungeon["mood"], "")
-	var forest := RenderStyle.resolve(look, "forest", RenderStyle.CHOICE_PAINTED)
-	assert_eq(forest["mood"], "winter", "the look's own mood beats the preset's")
-
-
-func test_a_stored_choice_is_sanitized() -> void:
-	var config := ConfigFile.new()
-	config.set_value("graphics", RenderStyle.KEY, 7)
-	assert_eq(RenderStyle.stored(config), RenderStyle.DEFAULT_CHOICE)
-	config.set_value("graphics", RenderStyle.KEY, RenderStyle.CHOICE_MAP)
-	assert_eq(RenderStyle.stored(config), RenderStyle.CHOICE_MAP)
-	assert_eq(RenderStyle.sanitize_look({"style": "neon"})["style"], RenderStyle.CLASSIC)
-	assert_eq(RenderStyle.sanitize_look("painted"), {})
-
-
-func test_the_settings_look_row_offers_saves_and_applies_the_choice() -> void:
-	var menu: SettingsMenu = (load("res://scenes/ui/settings_menu.tscn") as PackedScene).instantiate()
-	add_child_autofree(menu)
-	var row := menu.get_node("%LookOption") as OptionButton
-	assert_eq(row.item_count, RenderStyle.CHOICES.size())
-	assert_false(row.tooltip_text.is_empty(), "the row explains itself")
-	SettingsGpuOptions.show_defaults(menu)
-	assert_eq(row.get_selected_id(), RenderStyle.CHOICE_PAINTED, "Painted by default")
-	var painted_text := row.get_item_text(row.get_item_index(RenderStyle.CHOICE_PAINTED))
-	assert_string_contains(painted_text, "default")
-	assert_string_contains(row.tooltip_text, "default")
-	row.select(row.get_item_index(RenderStyle.CHOICE_CLASSIC))
-	var path := "user://test_render_style_settings.cfg"
-	menu._save_settings(path)
-	var config := ConfigFile.new()
-	assert_eq(config.load(path), OK)
-	assert_eq(config.get_value("graphics", RenderStyle.KEY), RenderStyle.CHOICE_CLASSIC)
-	SettingsGpuOptions.show_defaults(menu)
-	SettingsGpuOptions.show_saved(menu, config)
-	assert_eq(row.get_selected_id(), RenderStyle.CHOICE_CLASSIC, "a saved Classic is kept")
-	SettingsGpuOptions.apply(menu, null)
-	assert_eq(RenderStyle.choice, RenderStyle.CHOICE_CLASSIC)
-	SettingsGpuOptions.apply_startup(ConfigFile.new())
-	assert_eq(RenderStyle.choice, RenderStyle.CHOICE_PAINTED, "a fresh install starts Painted")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-
-
 func test_the_look_field_survives_the_level_codec() -> void:
 	var level := LevelData.new()
-	assert_eq(level.look, {}, "a new level is Classic")
-	level.look = {"style": RenderStyle.PAINTED, "sheet": "core", "mood": "dusk"}
+	assert_eq(level.look, {})
+	level.look = {"sheet": "core", "mood": "dusk"}
 	var back := LevelData.from_dict(level.to_dict())
 	assert_eq(back.look, level.look)
 	assert_eq(level.duplicate_level().look, level.look, "a copied level keeps its look")
-	assert_eq(LevelData.from_dict({}).look, {}, "an old level dict reads as Classic")
+	assert_eq(LevelData.from_dict({}).look, {})
 
 
 func test_a_late_joiner_snapshot_carries_the_look() -> void:
 	var level := LevelData.new()
 	level.level_folder = "_painter-a1_snapshot"
 	level.environment_preset = "outdoor_sunset"
-	level.look = {"style": RenderStyle.PAINTED, "sheet": "", "mood": ""}
+	level.look = {"sheet": "core", "mood": "dusk"}
 	NetworkManager._connection_state = NetworkManager.ConnectionState.HOSTING
 	NetworkManager._current_level_dict = level.to_dict()
 	NetworkManager.update_level_snapshot(
@@ -310,4 +278,4 @@ func test_a_late_joiner_snapshot_carries_the_look() -> void:
 	)
 	var joined := LevelData.from_dict(NetworkManager._current_level_dict)
 	assert_eq(joined.look, level.look, "the late joiner draws the map's look")
-	assert_eq(RenderStyle.resolve(joined.look, joined.environment_preset, 2)["mood"], "dusk")
+	assert_eq(RenderStyle.resolve(joined.look, joined.environment_preset)["mood"], "dusk")

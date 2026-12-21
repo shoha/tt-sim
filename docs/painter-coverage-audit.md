@@ -3,7 +3,8 @@
 Question: which asset classes have no Painted form, so they draw the same (Classic) in both looks.
 Method: read code only (no render, no Godot run). `painter/painter_surfaces.gd` (what the host
 binds), `painter/plant_roles.gd`, `painter/painter_buildings.gd` (KINDS and WALL_LAYERS),
-`painter/painter_scene.gd`, `painter/render_style.gd`, `scenes/effects/fire_variants.gd`,
+`painter/painter_scene.gd`, `painter/render_style.gd`, `shaders/event_puff.gdshader`,
+`shaders/fire_smoke.gdshader`, `shaders/ground_burn.gdshader`,
 `scenes/board_token/token_toon.gd`, the core catalog (`libraries/core/assets/catalog.json`, 293
 assets: 83 ground_cover, 51 bush, 43 rock, 42 flower, 42 tree, 32 deadwood; 211 structure
 recipes), and the 2026-11-15 matrix (`docs/research/2026-11-09-prototypes/compare/
@@ -53,15 +54,15 @@ classes marked no or partial below are still Classic. The look is nonetheless th
 |---|---|---|---|
 | Rivers, ponds, falls, GLB `-water` meshes | yes | yes | `PainterWater` swaps the shader of the two shared materials (`water_material`, `fall_material`) |
 | Splash, ripple, dust, sparkle bursts (`splash_burst`, `dust_burst`, `sparkle_burst`, water_zone) | no | no | no look switch in these scripts |
-| Fire: event puffs, smoke, ground burn | yes | yes | `FireVariants` edits of the three shaders; painted ground takes the fire bake (`mirror_glow`); painted trees burn |
+| Fire: event puffs, smoke, ground burn | yes | yes | folded directly into `event_puff.gdshader`, `fire_smoke.gdshader`, `ground_burn.gdshader`; painted ground takes the fire bake (`mirror_glow`); painted trees burn |
 | Fire flames (`fire_flames`) | shared | yes | already a 12 Hz flipbook, same in both by decision |
 | Sky, sun, ambient, glow, fog color | yes | yes | `PainterScene`: painter_sky, five moods; fog presence stays the preset's |
 | Eye-view sky and skirt fade | yes | yes | `EyeSky`, `skirt_backdrop.gd` reads the painted sky |
 | Weather particles and fog overlay (rain, snow) | no | no | `weather_renderer.gd` has no look switch; only the fog color follows the mood |
-| Indoor and effect presets (indoor_neutral, both dungeons, cave, tavern, underwater, hell, ethereal, none, bright_editor) | none | no | `MOOD_FOR_PRESET` maps them to "": the whole level always draws Classic |
-| Pack tokens | yes | yes | `TokenToon`, its own Settings row (`token_shading`, default painted), same in both looks |
-| Avatar tokens (figurine) | shared | yes | `avatar_figure` shader, one form for both looks |
-| Token ghost, covered-token pins | yes | yes | `TokenGhost.painted` wash parameters |
+| Indoor presets (`indoor_neutral`, `dungeon_dark`, `dungeon_crypt`, `cave`, `tavern`) | yes | yes | `MOOD_FOR_PRESET` routes all five to `enclosed_provisional` (void sky, light pools, zero preset fog) |
+| Pack tokens | yes | yes | `TokenToon`, its own Settings row (`token_shading`, default painted) |
+| Avatar tokens (figurine) | shared | yes | `avatar_figure` shader, one form |
+| Token ghost, covered-token pins | yes | yes | `TokenGhost` outline overlay (single Painted configuration) |
 | Grid overlay, measure tool, selection glow and indicator, pings | shared | one form | no look switch (`grid_overlay`, `selection_glow`, `selected_indicator` shaders); how they read on the painted ground is not verified |
 | Post effects (pixelate, lofi, sharpen) | shared | one form | player options, not look classes |
 | In-game UI | yes | yes | the painted theme is its own system (paper, glass), not tied to Look |

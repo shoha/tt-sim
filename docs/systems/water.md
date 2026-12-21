@@ -36,9 +36,9 @@
   reason as their tooltip (`WaterTool.works_on`); the Water hub stays open for its Crossing tab
   while the map has water to cross, and is disabled when it has none.
 
-**Switches that stay:** none of the water's own. The look is `RenderStyle.choice`
-([painter.md](painter.md)); the core runs wherever a map has a terrain section and the native
-library is built ([terraform.md](terraform.md)).
+**Switches that stay:** none of the water's own. Every map draws Painted ([painter.md](painter.md));
+the core runs wherever a map has a terrain section and the native library is built
+([terraform.md](terraform.md)).
 `TerraWaterBridge` is a seam, not a switch: it feeds the readers of `MapDocument.water_bodies`
 (`AuthoredWater`, the flow bake, the wet dressing, crossings) and stays until the owner decides.
 

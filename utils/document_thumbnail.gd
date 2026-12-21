@@ -28,8 +28,8 @@ extends RefCounted
 ##
 ## Loaded by path (LevelThumbnail.DOCUMENT_RENDER) so MapSourceLoader's script graph stays out
 ## of start-up. One render at a time: the caller (ThumbnailBaker) queues them. Shared state it
-## touches (the water and foliage-light global uniforms, the painted flags of TokenGhost and
-## FireVariants) is written again by the next level load, and cleared here when it ends.
+## touches (the water and foliage-light global uniforms) is written again by the next level load,
+## and cleared here when it ends.
 
 ## GameMap's scene camera in its holder (game_map.tscn, CameraHolder/Camera3D): play's opening
 ## pose. test_thumbnail_baker checks it against the scene.

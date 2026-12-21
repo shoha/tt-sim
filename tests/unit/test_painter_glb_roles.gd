@@ -13,19 +13,16 @@ const PATH := "user://_painter-glb-roles_test.glb"
 
 var _container: Node3D = null
 var _map: Node3D = null
-var _choice: int = RenderStyle.DEFAULT_CHOICE
 
 
 func before_each() -> void:
 	PainterSheet.clear_cache()
 	PainterGlbRoles.forget_unknown()
-	_choice = RenderStyle.choice
 	_container = Node3D.new()
 	add_child_autofree(_container)
 
 
 func after_each() -> void:
-	RenderStyle.choice = _choice
 	PainterGlbRoles.forget_unknown()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
@@ -82,12 +79,16 @@ func _zone_of(node_name: String) -> String:
 
 func test_every_role_value_maps_to_its_dress() -> void:
 	var white := Color(0.9, 0.9, 0.9)
-	var expect := {"roof": "roof-clay", "bark": "bark", "stone": "stone", "leaf": "leaf", "keep": ""}
+	var expect := {
+		"roof": "roof-clay", "bark": "bark", "stone": "stone", "leaf": "leaf", "keep": ""
+	}
 	for value: String in expect:
 		var role := PainterGlbRoles.prop_role(
 			"Window_Glass", "Barrel", white, false, {"tt_paint_role": value}
 		)
-		assert_eq(role, expect[value], "%s beats the names (a glass name is otherwise kept)" % value)
+		assert_eq(
+			role, expect[value], "%s beats the names (a glass name is otherwise kept)" % value
+		)
 	for value in ["ground-meadow", "ground-path", "ground-rock"]:
 		var extras := {"tt_paint_role": value}
 		assert_eq(PainterGlbRoles.ground_mark(extras), 1, value + " marks ground")
@@ -276,7 +277,9 @@ func test_release_puts_a_role_marked_map_back_and_classic_never_reads_it() -> vo
 	var before := {}
 	for node in _map.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
-		before[mesh_node] = [mesh_node.material_override, mesh_node.get_surface_override_material(0)]
+		before[mesh_node] = [
+			mesh_node.material_override, mesh_node.get_surface_override_material(0)
+		]
 	var classic := PainterSurfaces.new()
 	assert_null(classic.glb_map(), "no host before a paint: Classic never makes one")
 	classic.release()
@@ -287,4 +290,6 @@ func test_release_puts_a_role_marked_map_back_and_classic_never_reads_it() -> vo
 	surfaces.release()
 	for node: MeshInstance3D in before:
 		assert_eq(node.material_override, before[node][0], node.name + " override back")
-		assert_eq(node.get_surface_override_material(0), before[node][1], node.name + " surface back")
+		assert_eq(
+			node.get_surface_override_material(0), before[node][1], node.name + " surface back"
+		)

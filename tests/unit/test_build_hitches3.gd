@@ -140,7 +140,8 @@ func test_trimmed_surface_slots_keep_the_broad_mirror_with_full_rebuild_bytes() 
 	for z in range(40, 46):
 		for x in range(40, 46):
 			doc.set_surface_weight(doc.sample_index(x, z), flag, 255)
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic broad-tint test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	var mirror := terrain.get_broad_tint()
 	var texture := terrain.get_broad_texture()
@@ -155,7 +156,7 @@ func test_trimmed_surface_slots_keep_the_broad_mirror_with_full_rebuild_bytes() 
 	terrain.update_ground_region(Rect2i(38, 38, 10, 10))
 	assert_eq(terrain.get_broad_tint(), mirror, "the mirror is updated in place, not rebuilt")
 	assert_eq(terrain.get_broad_texture(), texture, "the same texture")
-	var fresh := AuthoredTerrain.create(doc)
+	var fresh := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(fresh)
 	assert_eq(
 		terrain.get_broad_tint().get_data(),

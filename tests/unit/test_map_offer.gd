@@ -28,7 +28,7 @@ func _enclosed() -> MapOffer:
 
 
 func _open() -> MapOffer:
-	return MapOffer.of_look({"style": RenderStyle.PAINTED, "sheet": "", "mood": ""})
+	return MapOffer.of_look({})
 
 
 ## A controller with a panel and a brush over a flat map with a terrain section, its rail
@@ -100,7 +100,9 @@ func test_the_rules_ids_are_the_registrys() -> void:
 	ids.append_array(MapOffer.ENCLOSED_GREYED.keys())
 	for id in ids:
 		assert_not_null(ToolRegistry.find(id), "%s is a tool" % id)
-	var sections := LevelEditPanel.RAIL_ITEMS.map(func(item: Dictionary) -> StringName: return item.id)
+	var sections := LevelEditPanel.RAIL_ITEMS.map(
+		func(item: Dictionary) -> StringName: return item.id
+	)
 	for id in MapOffer.ENCLOSED_PLAY_HIDDEN:
 		assert_true(sections.has(id), "%s is a play section" % id)
 
@@ -123,7 +125,9 @@ func test_the_enclosed_rail_shows_biome_place_sculpt_paint_build_light() -> void
 	assert_eq(shown, expected)
 	for id: StringName in [&"biome", &"sculpt"]:
 		assert_true(_button(panel, id).disabled, "%s greyed" % id)
-		assert_eq(_button(panel, id).tooltip_text, _enclosed().reason(id), "%s's hover says why" % id)
+		assert_eq(
+			_button(panel, id).tooltip_text, _enclosed().reason(id), "%s's hover says why" % id
+		)
 		assert_false(_rail(panel).item_key_chip(id).visible, "%s shows no key" % id)
 	for id: StringName in [&"place", &"paint", &"build", &"light"]:
 		assert_false(_button(panel, id).disabled, "%s works" % id)

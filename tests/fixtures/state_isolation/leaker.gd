@@ -11,9 +11,6 @@ func test_leave_the_painted_state_behind() -> void:
 	AuthoredWater.fall_material().shader = load("res://painter/shaders/painter_waterfall.gdshader")
 	WaterGlbUtils.water_material().set_meta(PainterWater.META, true)
 	FireLook.glow_mirrors.append(ShaderMaterial.new())
-	FireVariants.painted = true
-	TokenGhost.painted = true
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	FoliageLight.last_sun = Vector4(0.5, 0.5, 0.5, 0.5)
 	FoliageDensityController.fraction = 0.5
-	assert_true(FireVariants.painted, "the leak is in place")
+	assert_false(FireLook.glow_mirrors.is_empty(), "the leak is in place")

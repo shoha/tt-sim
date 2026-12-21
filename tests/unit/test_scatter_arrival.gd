@@ -8,6 +8,7 @@ extends GutTest
 
 const BIOME := "temperate_forest_summer_s1"
 const OAK := BIOME + "/Tree_Oak_v0"
+const ACACIA := "savanna_summer_s1/Tree_Acacia_v0"
 const BIG_BUDGET := 1_000_000_000
 ## Seconds per frame of a 70 fps film (the re-seat tests).
 const RESEAT_FRAME_S := 1.0 / 70.0
@@ -118,7 +119,7 @@ func _expanded(path: String, seen: Dictionary = {}) -> String:
 	for line in FileAccess.get_file_as_string(path).split("\n"):
 		var text := line.strip_edges()
 		if text.begins_with("#include"):
-			out.append(_expanded(text.get_slice("\"", 1), seen))
+			out.append(_expanded(text.get_slice('"', 1), seen))
 		else:
 			out.append(line)
 	return "\n".join(out)
@@ -205,8 +206,12 @@ func test_a_settle_recedes_from_the_water_outward() -> void:
 		last = wait
 		waits.append(wait)
 	assert_almost_eq(waits[0], 0.0, 1e-6, "the tuft on the water's edge goes first")
-	assert_almost_eq(waits[waits.size() - 1], ScatterArrival.SETTLE_STAGGER_SECONDS, 1e-6, "the last")
-	assert_between(ScatterArrival.SETTLE_STAGGER_SECONDS, 0.3, 0.4, "the edge sweeps over 0.3-0.4 s")
+	assert_almost_eq(
+		waits[waits.size() - 1], ScatterArrival.SETTLE_STAGGER_SECONDS, 1e-6, "the last"
+	)
+	assert_between(
+		ScatterArrival.SETTLE_STAGGER_SECONDS, 0.3, 0.4, "the edge sweeps over 0.3-0.4 s"
+	)
 	assert_gt(waits[3] - waits[1], 0.1, "1.5 m further back waits at least 0.1 s longer")
 	# shrink_out: the stagger's wave and a span that covers the longest wait.
 	var mm := MultiMesh.new()
@@ -287,17 +292,17 @@ func test_a_row_kept_across_landings_does_not_restart() -> void:
 	_map.add_child(scatter)
 	var cell := Vector2i.ZERO
 	var first := _oaks([Vector2(2.0, 2.0), Vector2(8.0, 8.0)])
-	scatter.rebuild_cells({cell: {OAK: first}}, true, {cell: Vector2(2.0, 2.0)})
-	var entry: Dictionary = (scatter.get("_growing") as Dictionary)[cell][OAK][0]
+	scatter.rebuild_cells({cell: {ACACIA: first}}, true, {cell: Vector2(2.0, 2.0)})
+	var entry: Dictionary = (scatter.get("_growing") as Dictionary)[cell][ACACIA][0]
 	var node: MultiMeshInstance3D = entry.node
 	var tween: Tween = entry.tween
 	tween.custom_step(0.2)
 	var wave: Vector4 = node.get_instance_shader_parameter(ScatterArrival.WAVE_UNIFORM)
 	assert_eq(Vector2(wave.x, wave.y), Vector2(2.0, 2.0), "ripples from the landing's center")
 	var later := first + _oaks([Vector2(5.0, 5.0)])
-	scatter.rebuild_cells({cell: {OAK: later}}, true, {cell: Vector2(9.0, 9.0)})
+	scatter.rebuild_cells({cell: {ACACIA: later}}, true, {cell: Vector2(9.0, 9.0)})
 
-	var nodes := scatter.get_growing_nodes(cell, OAK)
+	var nodes := scatter.get_growing_nodes(cell, ACACIA)
 	assert_eq(nodes.size(), 2, "the new row grows in its own node")
 	assert_same(nodes[0], node, "the kept rows keep their node")
 	assert_same(entry.tween, tween, "and their tween")
@@ -376,6 +381,7 @@ func test_the_burn_variant_gains_nothing() -> void:
 	var code := _expanded(BURN)
 	for uniform_name in ["grow_wave", "grow_clock", "grow_scale"]:
 		assert_false(
-			code.contains(uniform_name), "the burn shader and its includes never read " + uniform_name
+			code.contains(uniform_name),
+			"the burn shader and its includes never read " + uniform_name
 		)
 	assert_string_contains(code, "VERTEX *= grow;", false)

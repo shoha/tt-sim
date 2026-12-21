@@ -52,7 +52,8 @@ func _tint_weight(terrain: AuthoredTerrain, x: int, z: int) -> float:
 
 
 func _terrain(doc: MapDocument) -> AuthoredTerrain:
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic ground layers test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	return terrain
 

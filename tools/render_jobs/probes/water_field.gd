@@ -672,20 +672,16 @@ static func _oklab(c: Color) -> Vector3:
 	)
 
 
-static func _painted(base: Node, on: bool) -> String:
+static func _painted(base: Node, _on: bool) -> String:
 	var lpc: LevelPlayController = base.get("_level_play_controller")
 	if lpc == null:
 		return "not playing"
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED if on else RenderStyle.CHOICE_CLASSIC
 	lpc.get_environment_manager().apply_render_style()
-	# An authoring map is drawn by the authoring controller's own LevelEnvironmentManager: applied
-	# to the play controller's alone, a map authored after a Classic arm would stay Classic (and a
-	# Classic step would leave a painted map painted).
 	var ctrl: Object = base.get("_authoring_controller")
 	var env: Object = ctrl.get("_environment") if is_instance_valid(ctrl) else null
 	if env is LevelEnvironmentManager:
 		(env as LevelEnvironmentManager).apply_render_style()
-	return "painted %s%s" % [on, " (authoring)" if env != null else ""]
+	return "painted true%s" % (" (authoring)" if env != null else "")
 
 
 ## `preset` "level" restores the level's own mood; any other names an environment preset ("dusk",

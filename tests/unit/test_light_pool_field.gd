@@ -144,9 +144,7 @@ func test_a_steady_pool_is_round() -> void:
 ## and its heart stays on the source.
 func test_only_a_fire_breathes_in_broad_lobes() -> void:
 	var none := PackedFloat32Array()
-	var light := {
-		"xz": Vector2.ZERO, "radius": 6.0, "kind": "fire", "phase": 0.4, "strength": 1.0
-	}
+	var light := {"xz": Vector2.ZERO, "radius": 6.0, "kind": "fire", "phase": 0.4, "strength": 1.0}
 	assert_almost_eq(LightPoolField.weight(light, Vector2.ZERO, none), 1.0, 1e-4, "the heart")
 	var ring: Array[float] = []
 	for k in 72:
@@ -289,25 +287,22 @@ func test_an_open_sky_field_rasters_nothing() -> void:
 	assert_true(field.published["on"])
 
 
-## Under Painted and an open-sky mood the fire keeps its omni lights and lays no pool.
+## Under an open-sky mood the fire keeps its omni lights and lays no pool.
 func test_an_open_sky_fire_keeps_its_omni_lights() -> void:
 	var shared := LightPoolField.shared()
 	var was_active := shared.is_active()
-	var was_painted := FireVariants.painted
 	var was_sun := FoliageLight.last_sun
 	shared.set_active(false)
-	FireVariants.painted = true
 	FoliageLight.last_sun = Vector4(0.0, 1.0, 0.0, 0.0)
 	var fire := FireLights.new()
 	add_child_autofree(fire)
 	var cluster := {"cell": Vector2i(0, 0), "at": Vector3.ZERO, "top": 1.0, "size": 4.0}
 	fire.place([cluster] as Array[Dictionary])
 	fire._process(0.1)
-	assert_true(fire.lights()[0].visible, "the omni light burns as in Classic")
+	assert_true(fire.lights()[0].visible, "the omni light burns under open sky")
 	assert_false(FireLights.pools_wanted())
 	for id: String in ["fire:0", "fire:1"]:
 		assert_false(shared._lights.has(id), "no fire pool laid")
-	FireVariants.painted = was_painted
 	FoliageLight.last_sun = was_sun
 	shared.set_active(was_active)
 
@@ -332,4 +327,6 @@ func test_every_pool_reading_shader_compiles() -> void:
 		variant.code = (load("res://shaders/token_toon.gdshader") as Shader).code.replace(
 			"shader_type spatial;", "shader_type spatial;\n" + defines
 		)
-		assert_gt(variant.get_shader_uniform_list().size(), 0, "TokenToon %s" % defines.strip_edges())
+		assert_gt(
+			variant.get_shader_uniform_list().size(), 0, "TokenToon %s" % defines.strip_edges()
+		)

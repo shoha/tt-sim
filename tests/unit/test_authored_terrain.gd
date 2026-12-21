@@ -372,7 +372,8 @@ func _render_mode(shader: Shader) -> PackedStringArray:
 
 func test_material_binds_the_palette_surface() -> void:
 	var surface: Dictionary = PaletteLibrary.surfaces()[GRASS]
-	var terrain := AuthoredTerrain.create(_flat(20))
+	# shortcut: Classic ground layers test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(_flat(20), PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	var material := terrain.get_material()
 	assert_eq(material.shader.resource_path, "res://shaders/authored_ground.gdshader")
@@ -395,7 +396,8 @@ func test_material_binds_the_palette_surface() -> void:
 func test_missing_surface_falls_back_to_a_plain_ground() -> void:
 	var doc := _flat(20)
 	doc.base_surface = "no_such_surface"
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic ground fallback test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	assert_engine_error(1, "one warning naming the missing surface")
 	var material := terrain.get_material()

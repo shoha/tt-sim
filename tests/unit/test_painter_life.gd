@@ -4,18 +4,14 @@ extends GutTest
 ## mote-amount, mist-amount and dusk-mist-amount by the hour, a mist color that is a light and
 ## never a gray, and a node that draws only under Painted (LevelEnvironmentManager).
 
-var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
 var _root: Node3D = null
 
 
 func before_each() -> void:
-	_saved_choice = RenderStyle.choice
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	_root = Node3D.new()
 
 
 func after_each() -> void:
-	RenderStyle.choice = _saved_choice
 	_root.free()
 
 
@@ -62,7 +58,9 @@ func test_life_follows_the_hour() -> void:
 	assert_almost_eq(three.y, 0.0, 0.01, "none in the afternoon")
 	assert_between(dusk.y, 0.01, seven.y * 0.5, "a faint return at dusk")
 	for hour: float in [7.0, 18.5]:
-		var lch := PainterSheet.lch_of_color(PainterLife.mist_color(sheet, "summer", _elevation(hour)))
+		var lch := PainterSheet.lch_of_color(
+			PainterLife.mist_color(sheet, "summer", _elevation(hour))
+		)
 		var haze := PainterSheet.tone_lch(sheet, "summer", "haze", _elevation(hour))
 		assert_gt(lch.x, haze.x, "the mist is lighter than the hour's haze")
 
@@ -82,9 +80,13 @@ func test_water_boxes_and_mote_count() -> void:
 		assert_almost_eq(boxes[0].position.x, -4.0, 1e-4)
 		assert_almost_eq(boxes[0].end.z, 3.0, 1e-4)
 	assert_eq(PainterLife.water_boxes(null).size(), 0)
-	assert_eq(PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(88, 6, 88))), roundi(88 * 88 * 0.13))
+	assert_eq(
+		PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(88, 6, 88))), roundi(88 * 88 * 0.13)
+	)
 	assert_eq(PainterLife.mote_count(AABB()), PainterLife.MOTE_MIN, "the fewest")
-	assert_eq(PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(900, 1, 900))), PainterLife.MOTE_MAX)
+	assert_eq(
+		PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(900, 1, 900))), PainterLife.MOTE_MAX
+	)
 
 
 ## The mist's grid follows the map's own bounds: on the probe's 88 m map centered on
@@ -137,8 +139,8 @@ func test_mist_follows_the_map_bounds() -> void:
 	assert_eq(over, life.ribbons, "every ribbon over the pond: %s" % str(life.mist_origins))
 
 
-## The life node draws under Painted and hides outside it; the debug switch zeroes it.
-func test_life_draws_only_under_painted() -> void:
+## The life node draws under Painted and hides on clear (or under an enclosed mood).
+func test_life_draws_under_painted_and_hides_on_enclosed() -> void:
 	var level := LevelData.new()
 	level.environment_preset = "outdoor_day"
 	level.visual_settings.sun.mode = "on"
@@ -147,9 +149,6 @@ func test_life_draws_only_under_painted() -> void:
 	var manager := LevelEnvironmentManager.new()
 	manager.apply_level_environment(level, _root)
 	manager.set_valley_ground(Vector2(0.0, 6.0), AABB(Vector3(-20, 0, -20), Vector3(40, 6, 40)))
-	manager.apply_render_style()
-	assert_null(manager.get_painter(), "no painted look, so no life, under Classic")
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
 	manager.apply_render_style()
 	var look := manager.get_painter() as PaintedLook
 	var life: PainterLife = look.life if look != null else null
@@ -165,6 +164,6 @@ func test_life_draws_only_under_painted() -> void:
 	assert_almost_eq(life.mist_amount, want.y, 1e-6, "the sheet's mist")
 	assert_eq(life.visible, want.x > 0.0 or want.y > 0.0)
 	assert_eq(life.bounds.size, Vector3(40, 6, 40), "placed over the map")
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-	manager.apply_render_style()
-	assert_false(life.visible, "hidden outside Painted")
+	manager.apply_environment_settings("dungeon_dark", {})
+	assert_false(life.visible, "hidden under an enclosed mood")
+	manager.clear()

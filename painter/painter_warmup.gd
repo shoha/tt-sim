@@ -23,14 +23,13 @@ extends RefCounted
 ## groups: BASE (the summer look) is ready first, BARE (the leaf-drop tree shaders of a bare
 ## season) follows.
 ##
-## Who calls it. Root starts it behind the title when the Look choice can paint (RenderStyle.choice
-## is not Classic): that run is LITE: it loads the scripts and the default sheet and
-## compiles the shaders, and makes no samples. LevelEnvironmentManager requests the full run for
-## each new world, before anything is drawn in it (a level's environment apply marks the world
-## stale, the first Painted check requests the run), and holds the Painted draw until is_ready():
-## polled each frame, so the window never freezes, and a level load keeps its overlay up meanwhile
-## (painter_pending). A Classic session never starts it. Headless runs draw nothing: is_ready() is
-## true there and start() does nothing.
+## Who calls it. Root starts it behind the title: that run is LITE: it loads the scripts and the
+## default sheet and compiles the shaders, and makes no samples. LevelEnvironmentManager requests
+## the full run for each new world, before anything is drawn in it (a level's environment apply
+## marks the world stale, the first Painted check requests the run), and holds the Painted draw
+## until is_ready(): polled each frame, so the window never freezes, and a level load keeps its
+## overlay up meanwhile (painter_pending). Headless runs draw nothing: is_ready() is true there
+## and start() does nothing.
 ##
 ## Why the title run makes no samples (measured on the first Painted level, Godot caches off,
 ## debug build): a full run at the title, then a second run over the level's world, left the
@@ -515,7 +514,6 @@ static func _run_once() -> bool:
 			var shader := load(path) as Shader
 			if shader != null:
 				all.append(shader)
-		all.append_array(FireVariants.all_variants())
 		GraphicsWarmup.compile_shaders(all)
 		_set_phase(Phase.LITE_DONE)
 		return true
@@ -526,8 +524,6 @@ static func _run_once() -> bool:
 	var sky := load(SKY) as Shader
 	if sky != null:
 		shaders.append(sky)
-	# The Painted fire's variants (FireVariants), so the first event fire compiles nothing.
-	shaders.append_array(FireVariants.all_variants())
 	GraphicsWarmup.compile_shaders(shaders)
 	_build(base)
 	var t2 := Time.get_ticks_msec()

@@ -51,28 +51,27 @@ func test_new_map_offers_the_dungeon_and_holds_the_cave_and_crypt_back() -> void
 	assert_false(NewMap.is_enclosed_spec({"biome_id": "temperate_forest_summer_s1"}))
 
 
-func test_an_enclosed_look_is_painted_in_its_mood_whatever_the_preset_and_choice() -> void:
+func test_an_enclosed_look_is_painted_in_its_mood_whatever_the_preset() -> void:
 	var look := RenderStyle.enclosed_look()
 	assert_true(RenderStyle.is_enclosed_look(look))
 	for preset in ["", "outdoor_day", "dungeon_dark", "none"]:
-		for choice in RenderStyle.CHOICES:
-			var drawn := RenderStyle.resolve(look, preset, choice)
-			assert_eq(drawn["style"], RenderStyle.PAINTED, "%s %d" % [preset, choice])
-			assert_eq(drawn["mood"], RenderStyle.ENCLOSED_MOOD)
-			assert_true(PaintedLook.pools_read(true, drawn["sheet"], drawn["mood"]), "pools read")
+		var drawn := RenderStyle.resolve(look, preset)
+		assert_eq(drawn["sheet"], RenderStyle.DEFAULT_SHEET, preset)
+		assert_eq(drawn["mood"], RenderStyle.ENCLOSED_MOOD)
+		assert_true(PaintedLook.pools_read(true, drawn["sheet"], drawn["mood"]), "pools read")
 	var sheet := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	assert_true(PainterSheet.is_enclosed(sheet, RenderStyle.ENCLOSED_MOOD), "the sheet agrees")
 
 
-func test_an_open_map_resolves_as_before() -> void:
-	var open := {"style": RenderStyle.PAINTED, "sheet": "", "mood": ""}
+func test_an_open_map_resolves_from_its_preset() -> void:
+	var open := {}
 	assert_false(RenderStyle.is_enclosed_look(open))
-	assert_false(RenderStyle.is_enclosed_look({}))
-	var day := RenderStyle.resolve(open, "outdoor_day", RenderStyle.CHOICE_MAP)
+	var day := RenderStyle.resolve(open, "outdoor_day")
 	assert_eq(day["mood"], "summer")
 	assert_false(PaintedLook.pools_read(true, day["sheet"], day["mood"]))
-	assert_eq(RenderStyle.resolve(open, "outdoor_day", RenderStyle.CHOICE_CLASSIC)["style"], "classic")
-	assert_eq(RenderStyle.resolve(open, "tavern", RenderStyle.CHOICE_PAINTED)["style"], "classic")
+	var tavern := RenderStyle.resolve(open, "tavern")
+	assert_eq(tavern["mood"], RenderStyle.ENCLOSED_MOOD)
+	assert_true(PaintedLook.pools_read(true, tavern["sheet"], tavern["mood"]))
 
 
 func test_the_enclosed_look_survives_the_codec_and_a_hosts_snapshot() -> void:
@@ -92,9 +91,7 @@ func test_the_enclosed_look_survives_the_codec_and_a_hosts_snapshot() -> void:
 	var joined := LevelData.from_dict(NetworkManager._current_level_dict)
 	NetworkManager._connection_state = was_state
 	NetworkManager._current_level_dict = was_dict
-	var drawn := RenderStyle.resolve(
-		joined.look, joined.environment_preset, RenderStyle.CHOICE_CLASSIC
-	)
+	var drawn := RenderStyle.resolve(joined.look, joined.environment_preset)
 	assert_eq(drawn["mood"], RenderStyle.ENCLOSED_MOOD, "a second rig draws it enclosed")
 	assert_true(PaintedLook.pools_read(true, drawn["sheet"], drawn["mood"]))
 
@@ -176,7 +173,8 @@ func test_the_subtitle_asks_for_no_shape_for_an_enclosed_place_with_and_without_
 	assert_eq(NewMapDialog.subtitle({}, true), NewMapDialog.SUBTITLE_ENCLOSED)
 	var preset := {"size_ft": 150}
 	assert_eq(
-		NewMapDialog.subtitle(preset, false), "A 150 ft map. Pick a place and a shape to start from."
+		NewMapDialog.subtitle(preset, false),
+		"A 150 ft map. Pick a place and a shape to start from."
 	)
 	assert_eq(NewMapDialog.subtitle(preset, true), "A 150 ft map. Pick a place to start from.")
 	assert_eq(
@@ -280,7 +278,7 @@ func test_a_new_map_keeps_its_loading_screen_until_the_painter_is_ready() -> voi
 	# not show before its own (enclosed) mood can be drawn.
 	var level := AuthoringController.new_level()
 	level.look = RenderStyle.enclosed_look()
-	var drawn := RenderStyle.resolve(level.look, level.environment_preset, RenderStyle.CHOICE_MAP)
+	var drawn := RenderStyle.resolve(level.look, level.environment_preset)
 	assert_eq(drawn["mood"], RenderStyle.ENCLOSED_MOOD, "the first open resolves the enclosed mood")
 	var painter := PendingPainter.new()
 	painter.frames = 5

@@ -10,7 +10,7 @@ extends RefCounted
 ## relaunches onto it then).
 
 
-## Everything: audio, window, look, shadows, water, grid and network.
+## Everything: audio, window, shadows, water, grid and network.
 static func all(menu: SettingsMenu) -> void:
 	# Sliders are percent, buses take 0..1.
 	AudioManager.set_bus_volume(AudioManager.BUS_MASTER, menu.master_slider.value / 100.0)
@@ -22,12 +22,15 @@ static func all(menu: SettingsMenu) -> void:
 	# window to be fully presented and the run-loop to be idle.
 	SettingsMenu._set_window_fullscreen.call_deferred(menu.fullscreen_check.button_pressed)
 	DisplayServer.window_set_vsync_mode(
-		DisplayServer.VSYNC_ENABLED if menu.vsync_check.button_pressed else DisplayServer.VSYNC_DISABLED
+		(
+			DisplayServer.VSYNC_ENABLED
+			if menu.vsync_check.button_pressed
+			else DisplayServer.VSYNC_DISABLED
+		)
 	)
 
 	# The options a preview leaves alone: foliage edges, the foliage antialiasing level, shadow
-	# cascades, the look (which the rendering toggles' apply then carries to the open map, so it
-	# comes before the preview) and the render scale (the world viewport's 3D resolution).
+	# cascades and the render scale (the world viewport's 3D resolution).
 	var game_map := menu._find_game_map()
 	SettingsGpuOptions.apply(menu, game_map)
 	SettingsRenderScale.apply(menu, game_map)
@@ -48,7 +51,9 @@ static func preview(menu: SettingsMenu) -> void:
 	# Global renderer settings: no map is needed, so they apply from the title screen too. Shadow
 	# quality is scoped to directional shadows, as DebugRenderToggles' "Hard sun shadows" tested.
 	SunShadowQuality.set_quality(menu.shadow_quality_option.get_selected_id())
-	var skip_low_detail := menu.water_quality_option.get_selected_id() == SettingsMenu.WaterQuality.LOW
+	var skip_low_detail := (
+		menu.water_quality_option.get_selected_id() == SettingsMenu.WaterQuality.LOW
+	)
 	RenderingServer.global_shader_parameter_set("water_quality_skip_fine_detail", skip_low_detail)
 	RenderingServer.global_shader_parameter_set("water_quality_skip_refraction", skip_low_detail)
 	# The rendering toggles need the open level's environment: a no-op on the title screen, where
@@ -66,5 +71,3 @@ static func preview(menu: SettingsMenu) -> void:
 			menu.line_thickness_slider.value,
 			menu.fade_distance_slider.value
 		)
-
-

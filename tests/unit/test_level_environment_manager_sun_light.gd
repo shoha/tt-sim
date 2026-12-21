@@ -3,19 +3,6 @@ extends GutTest
 ## Unit tests for LevelEnvironmentManager's default sun light lifecycle
 ## (apply_level_environment's sun-light setup, apply_sun_settings, clear()); the sun's
 ## modes are auto, on and off.
-## The Look is pinned to Classic: the painted sheet owns the sun's energy these read back
-## (Painted is the default look).
-
-var _saved_choice: int = RenderStyle.DEFAULT_CHOICE
-
-
-func before_each() -> void:
-	_saved_choice = RenderStyle.choice
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
-
-
-func after_each() -> void:
-	RenderStyle.choice = _saved_choice
 
 
 func _make_manager_with_loaded_level() -> LevelEnvironmentManager:
@@ -153,7 +140,13 @@ func test_apply_sun_settings_updates_the_existing_light_without_recreating_it() 
 
 	var same_sun := root.get_node_or_null("LevelSunLight") as DirectionalLight3D
 	assert_eq(sun, same_sun)
-	assert_almost_eq(same_sun.light_energy, float(DefaultSun.KEYFRAMES[0.0]["energy"]), 0.001)
+	var sheet := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
+	assert_almost_eq(
+		same_sun.light_energy,
+		PainterSheet.number(sheet, "summer", "sun-energy", settings.elevation_degrees),
+		0.001
+	)
+	manager.clear()
 	root.free()
 
 

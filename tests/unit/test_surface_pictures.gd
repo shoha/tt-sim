@@ -152,34 +152,13 @@ func test_swatches_warmed_on_workers_are_the_main_threads() -> void:
 	assert_false(SurfaceStore.is_prebaking(), "nothing queued on the lane")
 
 
-func test_the_new_map_dialog_prebakes_ground_only_in_classic_mode() -> void:
+func test_the_new_map_dialog_never_prebakes_classic_ground() -> void:
 	await _wait_lane()
 	SurfaceStore.clear_memory()
-	var saved_choice := RenderStyle.choice
 	var dialog_scene: PackedScene = load("res://scenes/states/authoring/new_map_dialog.tscn")
-	# Default Painted choice: never queues Classic ground prebakes.
-	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
-	var painted_dialog: Node = dialog_scene.instantiate()
-	add_child_autofree(painted_dialog)
-	await wait_process_frames(3)
-	assert_false(SurfaceStore.is_prebaking(), "Painted mode skips Classic ground prebakes")
-
-	# Classic choice: starts baking the chosen open place's ground while the author looks.
-	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	var dialog: Node = dialog_scene.instantiate()
 	add_child_autofree(dialog)
-	# Process frames: the dialog queues them a frame after it is built.
 	await wait_process_frames(3)
-	var planned := NewMap.planned_surfaces({"biome_id": String(dialog.get("_biome_id"))})
-	assert_false(planned.is_empty())
-	assert_true(
-		SurfaceStore.prebaking(planned),
-		(
-			"the chosen place's ground is on the lane: planned %s, lane busy %s, queued %d"
-			% [planned, SurfaceStore.is_prebaking(), _queued()]
-		)
-	)
-	RenderStyle.choice = saved_choice
-	# Drops the queued jobs (the one baking finishes into the scratch cache).
+	assert_false(SurfaceStore.is_prebaking(), "NewMapDialog never queues Classic ground prebakes")
 	SurfaceStore.clear_memory()
 	await _wait_lane()

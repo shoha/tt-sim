@@ -189,7 +189,8 @@ func _crowded_doc() -> MapDocument:
 
 func test_three_biomes_and_a_burnt_patch_draw_every_accent() -> void:
 	var doc := _crowded_doc()
-	var terrain := AuthoredTerrain.create(doc)
+	# shortcut: Classic ground layers test kept until Wave 3 deletes Classic ground.
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	assert_engine_error(0, "no surface falls back and no accent drops")
 	var layers := terrain.ground_layers()
@@ -256,7 +257,7 @@ func test_the_first_burn_binds_no_new_layer() -> void:
 		SurfaceStore.available(PaletteLibrary.DEFAULT_ROOT, String(ash.albedo)),
 		"the reserve's textures are readable (library surfaces bake on first use)"
 	)
-	var terrain := AuthoredTerrain.create(doc)
+	var terrain := AuthoredTerrain.create(doc, PaletteLibrary.DEFAULT_ROOT, true, {}, true)
 	add_child_autofree(terrain)
 	var bound := terrain.ground_layers()
 	for surface in reserved:
