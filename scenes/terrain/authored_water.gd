@@ -359,7 +359,7 @@ func set_drawn(on: bool) -> void:
 				remove_child(mesh)
 				mesh.free()
 	elif _document != null and is_inside_tree():
-		request_refresh(_document, false)
+		request_refresh(_document, not WaterFlowBaker.is_fresh(_document))
 
 
 ## Rebuilds the water from `doc` (see the header): geometry and, with `bake`, the flow map on
@@ -400,8 +400,12 @@ func _start(snapshot: MapDocument, bake: bool) -> void:
 	# (RiverExitMesh.build's cache). Read-only on the worker; the swap replaces, never edits it.
 	var terrain := _terrain()
 	var previous := terrain.river_exits() if terrain != null else {}
+	var build_mesh := drawn or not derived
+	var do_bake := bake and drawn
 	_task = WorkerThreadPool.add_task(
-		func() -> void: refresh_work(snapshot, bake, work, previous), false, "AuthoredWater refresh"
+		func() -> void: refresh_work(snapshot, do_bake, work, previous, build_mesh),
+		false,
+		"AuthoredWater refresh"
 	)
 	set_process(true)
 
@@ -411,17 +415,31 @@ func _terrain() -> AuthoredTerrain:
 	return parent.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain if parent else null
 
 
-## Worker half of a refresh: WaterMeshBuilder.build(), the ground skirt with the rivers and
-## ponds that leave the map (RiverExitMesh.skirt_parts, reusing the pieces of
+## Worker half of a refresh: WaterMeshBuilder.build() (skipped when `build_mesh` is false on a
+## Painted TerraSession map, computing only `levels`/`wet` for GroundHeightField), the ground skirt
+## with the rivers and ponds that leave the map (RiverExitMesh.skirt_parts, reusing the pieces of
 ## `previous`, the skirt's exits before the edit) and, with `bake`, the flow map (none when
-## there is no river). The skirt is built when water leaves the map or did before the edit
-## (the plain skirt that replaces the last exits: built in the swap, it holds the main thread
-## 60 to 90 ms on a 200 ft map); {} when neither. Touches no Node; results go into `out`.
+## there is no river). Touches no Node; results go into `out`.
 static func refresh_work(
-	snapshot: MapDocument, bake: bool, out: Dictionary, previous: Dictionary = {}
+	snapshot: MapDocument,
+	bake: bool,
+	out: Dictionary,
+	previous: Dictionary = {},
+	build_mesh: bool = true
 ) -> void:
 	var started := Time.get_ticks_usec()
-	out["built"] = WaterMeshBuilder.build(snapshot)
+	if build_mesh:
+		out["built"] = WaterMeshBuilder.build(snapshot)
+	else:
+		var lv := WaterGeometry.levels(snapshot)
+		out["built"] = {
+			"arrays": [],
+			"levels": lv,
+			"wet": WaterGeometry.wet_mask(snapshot, lv),
+			"bodies": [],
+			"falls": [],
+			"falls_aabb": AABB(),
+		}
 	out["exits"] = (
 		RiverExitMesh.skirt_parts(
 			snapshot,
@@ -453,6 +471,12 @@ func _finish_task() -> void:
 		last_bake_usec = work.get("bake_usec", 0)
 		if _document != null:
 			WaterFlowBaker.store(_document, work["flow"])
+	else:
+		last_bake_usec = 0
+		if _document != null and not drawn and not WaterFlowBaker.has_river(_document):
+			_document.water_flow = PackedByteArray()
+			_document.water_flow_size = Vector2i.ZERO
+			_document.water_flow_stamp = ""
 	var flow := _document.water_flow if _document != null else PackedByteArray()
 	var flow_size := _document.water_flow_size if _document != null else Vector2i.ZERO
 	apply(work["built"], flow, flow_size)

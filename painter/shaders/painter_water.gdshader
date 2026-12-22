@@ -139,6 +139,9 @@ const float BODY_EDGE_M = 0.035;
 
 // ---- Field surface textures and shared water clock -----------------------------------------------
 uniform float p_clock = 0.0;
+// Continuous wave-speed-integrated animation clock driven by PainterWater._tick(); negative when
+// unset so standalone materials fall back to p_clock * (wave_speed / WAVE_SPEED_DEFAULT).
+uniform float p_wave_clock = -1.0;
 uniform sampler2D fld_a : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D fld_b : filter_linear, repeat_disable, hint_default_black;
 uniform vec2 fld_origin = vec2(0.0);
@@ -172,9 +175,14 @@ const float ARR_EDGE_M = 0.03;
 // While this much (m) is still to rise, the wash's bands are drawn soft: the deepening behind the
 // front is a gradient, not a hard-edged disc growing (round 3's lens).
 const float ARR_SOFT_M = 0.08;
-// The water's one clock (integrated by PainterWater).
+// Default wave_speed (WaterSettings.default / Gentle motion preset) maps to 1.0x animation rate.
+const float WAVE_SPEED_DEFAULT = 0.6;
+// The water's animation clock: uses continuous speed-integrated p_wave_clock when PainterWater
+// drives it (so Speed slider drags never jump phase or scrub backwards and Speed = 0 pauses in
+// place), falling back to p_clock * (wave_speed / WAVE_SPEED_DEFAULT) when unset. Arrival uses
+// raw p_clock.
 float wt() {
-	return p_clock;
+	return p_wave_clock >= 0.0 ? p_wave_clock : p_clock * (wave_speed / WAVE_SPEED_DEFAULT);
 }
 
 // The rise still to come at one arrival texel (PainterWaterArrival.left_of, the same formula).
@@ -377,19 +385,16 @@ const float PLUNGE_IN_M = 0.4;
 const vec2 PLUNGE_HEART_END = vec2(2.8, 4.0);
 const float FOAM_EDGE_SOFT = 0.1;
 
-varying vec3 world_pos;
-varying vec2 v_mp;
+// Packed user varyings (6 slots -> 21/31 Metal slots):
+//   v_world_wob: xyz = world position, w = vertex wash wobble (field path)
+//   v_mp_marks:  xy  = map position (VERTEX.xz), z = film share (CUSTOM2.y), w = bank spill (CUSTOM2.z)
+//   v_field:     x   = lateral (CUSTOM1.x), y = field flag (CUSTOM1.y or 0 when wg_on),
+//                z   = near foot (CUSTOM1.z), w = live WaterGrid depth (lv.g when wg_on, else 1)
+varying vec4 v_world_wob;
+varying vec4 v_mp_marks;
+varying vec4 v_field;
 varying vec3 f_lit;
 varying vec3 f_shd;
-// The field channels (WaterFieldMesh): depth, energy, shore distance, steep; river share, flag.
-varying vec4 v_f0;
-varying vec4 v_f1;
-// The field's marks (WaterFieldMarks, CUSTOM2), each its own continuous channel: y the film share,
-// z the bank-spill share. They replace the enum of CUSTOM1.w, which interpolated through its own
-// middle values along every border. Neither is read by the white at the water's edge: on the
-// field that white is one function of the shore distance (v_f0.z / fld_a.b), the distance to the
-// waterline of all the water together, so it opens where water meets water with no rule for it.
-varying vec4 v_f2;
 // The wrap (the depth-slope white round a rock or a token standing in the water) fires on the
 // field only where the scene behind the surface stands this far (m, from and to) above the
 // field's own ground: a bare bank is the lap's edge, not a second white line along it.
@@ -401,7 +406,6 @@ const float WRAP_LIFT_HI = 0.16;
 // drew a dashed white hairline down its side, the wrap firing on the gorge wall behind it.
 const float WRAP_STEEP_K = 1.5;
 varying flat float v_rings;
-varying float v_wob;
 // The white water: how much the energy whitens, the blob size (m).
 uniform float p_white = 1.0;
 uniform float p_blob_m = 0.9;
@@ -443,7 +447,6 @@ const float FACE_TEAL_SHALLOW = 0.4;
 instance uniform bool wg_on = false;
 uniform sampler2DArray wg_layers : filter_nearest, repeat_disable;
 uniform int wg_tiles_x = 1;
-varying float v_wg_depth;
 const float FIELD_FLAG = -7.0;
 // The least vertical share of the view ray the water column is divided by (an eye-level view
 // reads three times the plumb depth, not more).
@@ -696,12 +699,7 @@ void vertex() {
 			VERTEX.y -= arr_left(at);
 		}
 	}
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_mp = VERTEX.xz;
-	v_f0 = CUSTOM0;
-	v_f1 = CUSTOM1;
-	v_f2 = CUSTOM2;
-	v_wg_depth = 1.0;
+	float wg_depth = 1.0;
 	if (wg_on) {
 		// A live stroke's water tile (WaterGrid): the vertex stands at its layer's level; no custom
 		// data, so it takes the depth-buffer path, as a plane does.
@@ -712,15 +710,17 @@ void vertex() {
 		vec2 lv = texelFetch(wg_layers, ivec3(local, t), 0).rg;
 		VERTEX.y = lv.r;
 		NORMAL = vec3(0.0, 1.0, 0.0);
-		v_wg_depth = lv.g;
+		wg_depth = lv.g;
 		UV = vec2(0.5);
-		world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		v_mp = VERTEX.xz;
 	}
-	v_wob = 1.0;
-	if (CUSTOM1.y < FIELD_FLAG + 0.5) {
-		v_wob = 0.7 + 0.6 * p_noise(vec3(world_pos.x * 0.16, wt() * 0.03, world_pos.z * 0.16));
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float wob = 1.0;
+	if (!wg_on && CUSTOM1.y < FIELD_FLAG + 0.5) {
+		wob = 0.7 + 0.6 * p_noise(vec3(wp.x * 0.16, wt() * 0.03, wp.z * 0.16));
 	}
+	v_world_wob = vec4(wp, wob);
+	v_mp_marks = vec4(VERTEX.xz, CUSTOM2.y, CUSTOM2.z);
+	v_field = vec4(CUSTOM1.x, wg_on ? 0.0 : CUSTOM1.y, CUSTOM1.z, wg_depth);
 	// Any token disturbance active (a uniform array: read per vertex, not per fragment).
 	float any_pt = 0.0;
 	for (int i = 0; i < 8; i++) {
@@ -753,16 +753,82 @@ float flow_blobs(vec2 p, vec2 flow, float scale, float seed) {
 
 
 void fragment() {
+	vec3 world_pos = v_world_wob.xyz;
+	vec2 v_mp = v_mp_marks.xy;
 	if (wg_on) {
 		// A live stroke's tile: dry here, or the painted field draws this sample already.
 		ivec2 at = ivec2(round((v_mp - fld_origin) * fld_inv_step));
 		ivec2 dim = textureSize(fld_a, 0);
 		bool drawn = all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, dim))
 			&& texelFetch(fld_a, at, 0).r > 0.0;
-		if (v_wg_depth <= 0.003 || drawn) {
+		if (v_field.w <= 0.003 || drawn) {
 			discard;
 		}
 	}
+	bool fieldv = v_field.y < FIELD_FLAG + 0.5;
+	// The field's channels at this fragment: bicubic from fld_a.
+	vec4 fa = vec4(0.0);
+	vec2 fld_tc = vec2(0.0);
+	if (fieldv) {
+		fld_tc = (v_mp - fld_origin) * fld_inv_step + 0.5;
+		fa = fld_cubic(fld_a, fld_tc);
+	}
+	// Arriving water: its depth over the bed is what has come so far, per pixel (0 still to come
+	// everywhere else). Where that is under the bed nothing is drawn (arr_a, at the end): the edge
+	// of new water is where its rising level meets the bed, and travels with the front.
+	float arr_rem = 0.0;
+	if (arr_on && p_clock < arr_end && fieldv) {
+		arr_rem = arr_remaining(v_mp);
+	}
+	fa.x -= arr_rem;
+	// Receding water (a drop, arr_rem under 0: card fall-recede) fades out by the same edge as its
+	// shown depth sinks under the bed; water that stays wet never reaches it.
+	float arr_a = arr_rem != 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
+
+	if (light_pool_on > 0.0) {
+		// Under the light pools the water is room water (room_water.gdshaderinc): an early branch
+		// skips the entire outdoor wash/strokes/foam/glints pass.
+		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
+		float sd = 0.0;
+		if (!fieldv) {
+			vec3 rw_scene_view = water_scene_view(SCREEN_UV, INV_PROJECTION_MATRIX);
+			vec3 rw_bed_world = (INV_VIEW_MATRIX * vec4(rw_scene_view, 1.0)).xyz;
+			sd = max(world_pos.y - rw_bed_world.y, 0.0) / 0.3;
+		}
+		vec2 to_cam = normalize(INV_VIEW_MATRIX[2].xz + vec2(1e-5));
+		vec4 frame = vec4(world_pos.xz, 1.0, 1.0);
+		bool framed = false;
+		if (fieldv) {
+			sd = rw_shore(fld_a, fld_tc, fld_inv_step, fld_dim, fa.z);
+			if (sd > RW_WET.y) {
+				frame = rw_frame(fld_a, fld_tc, fld_inv_step, fld_dim, world_pos.xz, to_cam, fa.z);
+				framed = true;
+			}
+		}
+		float fl_show_rw = 1.0;
+		if (fl_on) {
+			float fl_in = 1.0 - smoothstep(fl_r, fl_r + 1.0, length(world_pos.xz - fl_xz));
+			float fl_n = (wn_xz(world_pos.xz * 1.7, 5.0) - 0.5) * 0.5;
+			float fl_face = smoothstep(fl_front - 0.1, fl_front + 0.1, world_pos.y + fl_n);
+			float fl_ring = fl_bloom * (fl_r + 0.5);
+			float fl_pool = (1.0 - smoothstep(fl_ring - 0.8, fl_ring, length(world_pos.xz - fl_foot) + fl_n)) * step(0.001, fl_bloom);
+			float fl_low = 1.0 - smoothstep(fl_bot + 0.15, fl_bot + 0.5, world_pos.y);
+			float fl_curtain = fl_in * (1.0 - fl_low);
+			fl_show_rw = 1.0 - fl_curtain * (1.0 - fl_face) - fl_in * fl_low * (1.0 - fl_pool);
+		}
+		vec3 body;
+		vec3 added;
+		float a = room_water(world_pos, sd, frame, framed, lp, INV_VIEW_MATRIX[3].xyz, to_cam, wt(), body, added);
+		a *= arr_a * fl_show_rw;
+		f_lit = body;
+		f_shd = body;
+		ALBEDO = vec3(1.0);
+		EMISSION = added;
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+		METALLIC = 0.0;
+		ALPHA = clamp(a, 0.0, 1.0);
+	} else {
 	vec2 p = world_pos.xz;
 	float world_units_per_pixel = length(fwidth(p)) + 0.0001;
 	bool fine = !water_quality_skip_fine_detail;
@@ -801,7 +867,6 @@ void fragment() {
 	float bed_raw = -scene_view.z - water_surface_depth;
 	float bed_depth = max(bed_raw, 0.0);
 	float ground_like = 1.0;
-	bool fieldv = v_f1.y < FIELD_FLAG + 0.5;
 	float column_raw = 0.0;
 	if (!fieldv) {
 		if (shore_ground_gate > 0.0) {
@@ -813,23 +878,6 @@ void fragment() {
 		vec3 bed_world = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
 		column_raw = max(world_pos.y - bed_world.y, 0.0);
 	}
-	// The field's channels at this fragment: bicubic from fld_a.
-	vec4 fa = v_f0;
-	if (fieldv) {
-		vec2 tc = (v_mp - fld_origin) * fld_inv_step + 0.5;
-		fa = fld_cubic(fld_a, tc);
-	}
-	// Arriving water: its depth over the bed is what has come so far, per pixel (0 still to come
-	// everywhere else). Where that is under the bed nothing is drawn (arr_a, at the end): the edge
-	// of new water is where its rising level meets the bed, and travels with the front.
-	float arr_rem = 0.0;
-	if (arr_on && p_clock < arr_end && fieldv) {
-		arr_rem = arr_remaining(v_mp);
-	}
-	fa.x -= arr_rem;
-	// Receding water (a drop, arr_rem under 0: card fall-recede) fades out by the same edge as its
-	// shown depth sinks under the bed; water that stays wet never reaches it.
-	float arr_a = arr_rem != 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
 	float posterize = POSTERIZE * (1.0 - smoothstep(0.0, ARR_SOFT_M, arr_rem));
 	// ---- Foot rule (card painter-water-foot-spike) -----------------------------------------------
 	// fd: the signed arc distance to the fall's foot (negative on the face, positive in the plunge
@@ -844,11 +892,11 @@ void fragment() {
 	float foot_w = 0.0;
 	// The mesh flags the vertices within the foot's range (CUSTOM1.z): the fetch is made only there,
 	// whatever the energy, so the plunge pool of a fall into a pond (no energy of its own) has a foot.
-	if (fieldv && v_f1.z > 0.02) {
-		vec4 fbf = texture(fld_b, ((v_mp - fld_origin) * fld_inv_step + 0.5) / fld_dim);
+	if (fieldv && v_field.z > 0.02) {
+		vec4 fbf = texture(fld_b, fld_tc / fld_dim);
 		fb_held = fbf;
 		fb_have = true;
-		across_u = mix(across_u, v_f1.x, smoothstep(0.2, 0.9, fbf.g));
+		across_u = mix(across_u, v_field.x, smoothstep(0.2, 0.9, fbf.g));
 		float foot_v = smoothstep(0.2, 0.9, fbf.a);
 		fd = fbf.b / max(fbf.a, 0.001);
 		// The fall's zone: whole wherever a foot rule can draw (the foot's weight above nothing),
@@ -884,7 +932,7 @@ void fragment() {
 		// A film (the marks' film share: water the dug bed no longer holds, a map error WaterField
 		// reports as an event) draws as mid-depth water, not as the few centimeters it is: the
 		// shallow band drew a pale teal glaze across a plunge pool.
-		float film = clamp(v_f2.y, 0.0, 1.0);
+		float film = clamp(v_mp_marks.z, 0.0, 1.0);
 		column_raw = mix(column_raw, max(column_raw, FILM_COLUMN_M / path_k), film);
 	}
 	// Anything that is not ground under the water (a reed blade, a token's leg) reads as deep.
@@ -923,7 +971,7 @@ void fragment() {
 
 	// ---- The wash -----------------------------------------------------------------------------
 	// The field's mesh carries it per vertex (a 6 m noise on a 0.25 m grid); other surfaces per fragment.
-	float wob = fieldv ? v_wob : 0.7 + 0.6 * p_noise(vec3(p.x * 0.16, wt() * 0.03, p.y * 0.16));
+	float wob = fieldv ? v_world_wob.w : 0.7 + 0.6 * p_noise(vec3(p.x * 0.16, wt() * 0.03, p.y * 0.16));
 	float s = column / wob;
 	float m1 = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s), 1.0 - posterize);
 	float m2 = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s), 1.0 - posterize);
@@ -942,7 +990,7 @@ void fragment() {
 		wash_a = max(wash_a, p_opacity * FILM_ALPHA * (1.0 - smoothstep(0.045, 0.1, fa.x)));
 		// The thin water a bank sheds (the marks' bank share, WaterField's spill beyond the channel)
 		// draws from a few centimeters' depth.
-		float bank_spill = clamp(v_f2.z, 0.0, 1.0);
+		float bank_spill = clamp(v_mp_marks.w, 0.0, 1.0);
 		shoreline = min(shoreline, mix(1.0, smoothstep(0.05, 0.22, fa.x), bank_spill));
 		shoreline = max(shoreline, curtain);
 	}
@@ -1167,9 +1215,14 @@ void fragment() {
 	float d_h = column_raw / slope;
 	float shore_foam = 0.0;
 	float d_wob = 0.0;
-	// Far from the waterline (past the widest reach of the lap and of the outer dashes, wobble and
-	// pixel footprint included) a field fragment has no shore white: its noises are not read.
-	if (!fieldv || fa.z <= p_foam_w * 1.6 + 0.14 + world_units_per_pixel + LAP_WOBBLE_M * 0.5) {
+	// Far from the waterline (or on flat field water outside a fall zone, where shore_foam *= fz
+	// zeroes it out) skip the lap fetches and hashes entirely.
+#ifdef DBG_LAP
+	bool need_lap = !fieldv || fa.z <= p_foam_w * 1.6 + 0.14 + world_units_per_pixel + LAP_WOBBLE_M * 0.5;
+#else
+	bool need_lap = !fieldv || (fz > 0.0 && fa.z <= p_foam_w * 1.6 + 0.14 + world_units_per_pixel + LAP_WOBBLE_M * 0.5);
+#endif
+	if (need_lap) {
 	if (fieldv) {
 		d_wob = (wn_xz(p * 3.0, 6.0) - 0.5) * LAP_WOBBLE_M;
 		d_h = max(fa.z + d_wob, 0.0);
@@ -1238,7 +1291,7 @@ void fragment() {
 	}
 	shore_foam = max(lap, dashes) * ground_like * smoothstep(0.0, 0.01, column_raw + 0.004);
 	if (fieldv) {
-		shore_foam *= mix(1.0, smoothstep(0.05, 0.22, fa.x), clamp(v_f2.z, 0.0, 1.0));
+		shore_foam *= mix(1.0, smoothstep(0.05, 0.22, fa.x), clamp(v_mp_marks.w, 0.0, 1.0));
 	}
 	}
 	// Riffles: dense short dashes along the flow on fast, shallow water.
@@ -1345,12 +1398,12 @@ void fragment() {
 			if (fz > 0.0) {
 				vec4 fb = fb_held;
 				if (!fb_have) {
-					fb = texture(fld_b, ((v_mp - fld_origin) * fld_inv_step + 0.5) / fld_dim);
+					fb = texture(fld_b, fld_tc / fld_dim);
 				}
 				has_u = smoothstep(0.2, 0.9, fb.g);
 				uf = mix(uf, fb.r / max(fb.g, 0.001), has_u);
 			}
-			across_u = mix(dot(p, across_dir), v_f1.x, has_u);
+			across_u = mix(dot(p, across_dir), v_field.x, has_u);
 			float c_face = smoothstep(0.1, 0.5, curtain);
 			// The pattern is mix(blob, streak, c_face) then mixed with the tongues by the curtain:
 			// a term whose weight is 0 is not evaluated.
@@ -1449,29 +1502,6 @@ void fragment() {
 	f_shd = x * p_shade_mul;
 	ALBEDO = vec3(1.0 - emit_k);
 	EMISSION = emit_col * emit_k;
-	if (light_pool_on > 0.0) {
-		// Under the light pools the water is room water (room_water.gdshaderinc): a dark mirror of
-		// the room and its sources, its edge from the field's ring-averaged shore distance. Without a
-		// field (a Blender plane, the ribbon past the edge) the water column stands in for the shore
-		// distance and no source is mirrored.
-		vec4 lp = lp_read(world_pos, vec3(0.0, 1.0, 0.0));
-		float sd = column_raw / 0.3;
-		vec2 to_cam = normalize(INV_VIEW_MATRIX[2].xz + vec2(1e-5));
-		vec4 frame = vec4(world_pos.xz, 1.0, 1.0);
-		if (fieldv) {
-			vec2 rtc = (v_mp - fld_origin) * fld_inv_step + 0.5;
-			sd = rw_shore(fld_a, rtc, fld_inv_step, fld_dim, fa.z);
-			frame = rw_frame(fld_a, rtc, fld_inv_step, fld_dim, world_pos.xz, to_cam, fa.z);
-		}
-		vec3 body;
-		vec3 added;
-		a = room_water(world_pos, sd, frame, fieldv, lp, INV_VIEW_MATRIX[3].xyz, to_cam, p_clock, body, added);
-		a *= arr_a * fl_show;
-		f_lit = body;
-		f_shd = body;
-		ALBEDO = vec3(1.0);
-		EMISSION = added;
-	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
@@ -1518,6 +1548,7 @@ void fragment() {
 		ALPHA = 1.0;
 	}
 #endif
+	}
 
 	// Past the map edge (the river ribbon): the skirt's fade, lit water * a + backdrop * (1 - a),
 	// its fog times a (water.gdshader's block, exactly: the wash only changes what `lit` is).

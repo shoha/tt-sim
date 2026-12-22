@@ -149,6 +149,8 @@ var _dirty_last: int = 0
 ## The field textures (fld_a, fld_b) and their CPU images (PainterWaterPack: a follow packs a band).
 var _pack := PainterWaterPack.new()
 var _tex_arrival: ImageTexture = null
+## Live river flow texture uploaded from TerraWaterField.flow onto water_flow_map in source mode.
+var _tex_flow: ImageTexture = null
 ## A worker update in flight (a held stroke's _start_job, a follow's _start_source_job) and its
 ## WorkerThreadPool task, -1 when none. The two threads share no dictionary
 ## (concurrent inserts into one lose keys and corrupt reads). `_job` is the INPUT, this thread's:
@@ -242,6 +244,7 @@ func detach() -> void:
 			_terrain.ground_edited.disconnect(_on_ground_edited)
 	_free_node()
 	_arrival_off()
+	_clear_flow()
 	if _session != null and is_instance_valid(_session) and _session.bridge != null:
 		var bridge := _session.bridge
 		if bridge.water_view() == self:
@@ -368,10 +371,16 @@ func finish_update() -> bool:
 ## `at_once` (a history step's landing): updated on this thread and drawn in
 ## this frame, every sample it moved at its level (PainterWaterArrival.at_once), so a redo's water
 ## comes with its carve and an undo's goes with it.
-func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
+func follow(
+	derive: TerraDeriveFace,
+	held := false,
+	at_once := false,
+	h2_rect := TerraWaterField.FULL_SCAN,
+	wl_rect := TerraWaterField.FULL_SCAN
+) -> void:
 	if source == null or _terrain == null or derive == null:
 		return
-	var took := source.take(derive, _terrain.document)
+	var took := source.take(derive, _terrain.document, h2_rect, wl_rect)
 	timings["take"] = int(took["usec"]) / 1000.0
 	var rect: Rect2i = took["rect"]
 	var seen := _falls
@@ -394,8 +403,9 @@ func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
 	if held:
 		_lock_before_held()  # Lockstep: the Joiner lands this one in its frame.
 	if _task >= 0:
+		var merged_snap := TerraWaterField.merge_snap(_next.get("snap", {}), took["snap"])
 		_next = {
-			"snap": took["snap"],
+			"snap": merged_snap,
 			"rect": _merge(rect, _next.get("rect", Rect2i())),
 			"settled": not held or bool(_next.get("settled", false)),
 			"sample": TerraBridge.landing_sample,
@@ -411,9 +421,12 @@ func follow(derive: TerraDeriveFace, held := false, at_once := false) -> void:
 ## with no curtain for a frame or two.
 ## `at_once`: a history step's (follow()).
 func _land_now(snap: Dictionary, rect: Rect2i, at_once := false) -> void:
+	var queued_snap: Dictionary = _next.get("snap", {})
 	_next = {}
 	if _task >= 0:
 		_land_job()
+	if not queued_snap.is_empty():
+		snap = TerraWaterField.merge_snap(queued_snap, snap)
 	_start_source_job(snap, rect, false, TerraBridge.landing_sample, at_once)
 	finish_update()
 
@@ -458,9 +471,9 @@ func _install_mesh(built: Dictionary, t0: int) -> bool:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.set_meta(Constants.BOUNDS_EXEMPT_META, true)
 		_map.add_child(node)
-		node.set_instance_shader_parameter(
-			&"water_flow_present", not _terrain.document.water_flow.is_empty()
-		)
+	node.set_instance_shader_parameter(
+		WaterGlbUtils.FLOW_PRESENT_PARAM, not _terrain.document.water_flow.is_empty()
+	)
 	node.mesh = mesh
 	timings["mesh"] = (Time.get_ticks_usec() - t0) / 1000.0
 	return true
@@ -776,16 +789,16 @@ func _rebuild_source() -> void:
 	_next = {}
 	_free_node()
 	_arrival_off()
+	_clear_flow()
 	_pack.clear()
 	source = TerraWaterField.new()
 	field = source.field
 	if _tiles == null:
 		_tiles = PainterWaterTiles.new()
-	var derive: TerraDeriveFace = (
-		_session.settled_derive() if is_instance_valid(_session) else null
-	)
+	var derive: TerraDeriveFace = _session.settled_derive() if is_instance_valid(_session) else null
 	if derive == null:
 		return
+	_session.take_water_view_changed()
 	var job := {"doc": _shape(_terrain.document), "source": source}
 	var took := source.take(derive, _terrain.document)
 	job["snap"] = took["snap"]
@@ -857,6 +870,12 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	# A band: the rows the change reaches, a row more for the ghosts' patched neighbors.
 	var band := reach.grow(1) if job.get("band", false) else Rect2i()
 	out["images"] = PainterWaterPack.pack(src.field, DEPTH_FLOOR, band)
+	var has_flow := (
+		not src.rivers.is_empty() and src.flow.size() == src.field.size.x * src.field.size.y * 2
+	)
+	out["has_flow"] = has_flow
+	if has_flow:
+		out["flow_image"] = WaterFlowBaker.to_image(src.flow, src.field.size)
 	PainterWaterArrival.restore(src.field, saved)
 	var t3 := Time.get_ticks_usec()
 	out["worker_ms"] = {
@@ -876,7 +895,10 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 ## Takes a follow's source and field, puts the touched tiles' meshes on their nodes and uploads the
 ## textures; then starts the follow that waited for it, if any.
 func _install_source_job(job: Dictionary) -> void:
+	var prev := source
 	source = job["source"]
+	if prev != null and prev != source:
+		source.keep_take_base(prev)
 	field = source.field
 	if job.has("arrival"):
 		arrival = job["arrival"]
@@ -888,8 +910,8 @@ func _install_source_job(job: Dictionary) -> void:
 	var changed: Rect2i = job["changed"]
 	if changed.has_area():
 		var t0 := Time.get_ticks_usec()
-		var flow := not _terrain.document.water_flow.is_empty()
-		var any := _tiles.install(_map, job["tiles"], job["built"], _material, flow, MARGIN_M)
+		var has_flow := bool(job.get("has_flow", not source.rivers.is_empty()))
+		var any := _tiles.install(_map, job["tiles"], job["built"], _material, has_flow, MARGIN_M)
 		node = _tiles.holder if any else null
 		counts = {"vertices": _tiles.vertices, "triangles": _tiles.triangles}
 		timings["mesh"] = (Time.get_ticks_usec() - t0) / 1000.0
@@ -898,6 +920,12 @@ func _install_source_job(job: Dictionary) -> void:
 		if any:
 			if job.has("arrival_image"):
 				_upload_arrival(job["arrival_image"])
+			if has_flow and job.has("flow_image"):
+				_upload_flow(job["flow_image"])
+			elif not has_flow:
+				_clear_flow()
+		else:
+			_clear_flow()
 		timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
 	TerraBridge.note("water", int(job.get("sample", -1)))
@@ -911,6 +939,26 @@ func _install_source_job(job: Dictionary) -> void:
 			int(next.get("sample", -1)),
 		)
 	_lock_installed(int(job.get("seq", -1)))
+
+
+## Uploads TerraWaterField.flow directly onto water_flow_map so live river edits animate immediately
+## without waiting for AuthoredWater's GDScript flow baker or a save/reload cycle.
+func _upload_flow(img: Image) -> void:
+	if not (_material is ShaderMaterial):
+		return
+	var sm := _material as ShaderMaterial
+	_tex_flow = PainterWaterPack.fill(_tex_flow, img)
+	sm.set_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM, _tex_flow)
+
+
+## Releases the live flow texture from water_flow_map only when this field still owns it (leaving
+## any GLB plane's flow map untouched).
+func _clear_flow() -> void:
+	if _tex_flow != null and _material is ShaderMaterial:
+		var sm := _material as ShaderMaterial
+		if sm.get_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM) == _tex_flow:
+			sm.set_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM, null)
+	_tex_flow = null
 
 
 ## The arrival's texture on the material (fld_arr) and its switch on (arr_on).

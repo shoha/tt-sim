@@ -67,6 +67,11 @@ const SHADE_SHARE := 0.55
 const FALL_UNIFORMS: Array[StringName] = [&"p_foam", &"p_sky"]
 ## The uniform both shaders read the one water clock from.
 const CLOCK_UNIFORM := &"p_clock"
+## Speed-scaled animation clock uniform (integrated by _tick() using wave_speed / WAVE_SPEED_DEFAULT
+## so dragging WaterPane's Speed slider never jumps animation phase or scrubs backwards).
+const WAVE_CLOCK_UNIFORM := &"p_wave_clock"
+const WAVE_SPEED_UNIFORM := &"wave_speed"
+const WAVE_SPEED_DEFAULT := 0.6
 ## The uniforms that hold the light sources the room water mirrors: (x, flame height, z, radius)
 ## and (sRGB colour, strength) per source (LightPoolField.mirror_sources).
 const ROOM_SRC_UNIFORMS: Array[StringName] = [&"room_src", &"room_src_col"]
@@ -74,12 +79,20 @@ const ROOM_SRC_UNIFORMS: Array[StringName] = [&"room_src", &"room_src_col"]
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
 
-## The ONE water clock (seconds, advanced by the engine's scaled frame time, so
-## Engine.time_scale 0 freezes it as it freezes TIME) the field branch of the shader and the fall
-## material's mist run every motion on (both materials get it as CLOCK_UNIFORM each frame, so
-## setting it with the time scale at 0 pins every moving thing of the water).
-var clock_t: float = 0.0
+## The ONE raw water clock (seconds, advanced by the engine's scaled frame time, so
+## Engine.time_scale 0 freezes it as it freezes TIME): arrival and fall mist read p_clock, and
+## setting clock_t pins both clock_t and wave_clock_t (render-job probes).
+var clock_t: float:
+	get:
+		return _clock_t
+	set(value):
+		_clock_t = value
+		wave_clock_t = value
+## Speed-scaled animation clock integrated by _tick() (advances by dt * wave_speed / 0.6, pauses in
+## place at wave_speed = 0, and stays continuous across Speed slider changes).
+var wave_clock_t: float = 0.0
 
+var _clock_t: float = 0.0
 var _clock_us: int = 0
 ## The light-pool field's revision the room sources were last handed over at (-1: never).
 var _mirror_rev: int = -1
@@ -186,17 +199,32 @@ static func tones(sheet: Dictionary, mood: String, elevation: float) -> Dictiona
 	return out
 
 
+## Advances the water clocks by `dt` seconds: raw `_clock_t` (for arrival and fall mist) and
+## continuous speed-scaled `wave_clock_t` (for surface animation), uploading both to the materials.
+func advance_clock(dt: float) -> void:
+	_clock_t += dt
+	wave_clock_t += dt * (_wave_speed() / WAVE_SPEED_DEFAULT)
+	if _water != null:
+		_water.set_shader_parameter(CLOCK_UNIFORM, _clock_t)
+		_water.set_shader_parameter(WAVE_CLOCK_UNIFORM, wave_clock_t)
+		_mirror_sources()
+	if _fall != null:
+		_fall.set_shader_parameter(CLOCK_UNIFORM, _clock_t)
+
+
+func _wave_speed() -> float:
+	if _water == null:
+		return WAVE_SPEED_DEFAULT
+	var v: Variant = _water.get_shader_parameter(WAVE_SPEED_UNIFORM)
+	return maxf(float(v), 0.0) if v != null else WAVE_SPEED_DEFAULT
+
+
 ## Advances the one water clock by the scaled frame time and hands it to the water material.
 func _tick() -> void:
 	var now := Time.get_ticks_usec()
 	var dt := clampf((now - _clock_us) / 1.0e6, 0.0, 0.1) * Engine.time_scale
 	_clock_us = now
-	clock_t += dt
-	if _water != null:
-		_water.set_shader_parameter(CLOCK_UNIFORM, clock_t)
-		_mirror_sources()
-	if _fall != null:
-		_fall.set_shader_parameter(CLOCK_UNIFORM, clock_t)
+	advance_clock(dt)
 
 
 ## Hands the water material the light sources its room water mirrors (ROOM_SRC_UNIFORMS, from the
@@ -245,6 +273,7 @@ func _bind_field(map: Node3D) -> void:
 func _clear_tones(material: ShaderMaterial) -> void:
 	material.remove_meta(META)
 	material.set_shader_parameter(&"p_face_geo", null)
+	material.set_shader_parameter(WAVE_CLOCK_UNIFORM, null)
 	for uniform in tone_uniforms():
 		material.set_shader_parameter(uniform, null)
 

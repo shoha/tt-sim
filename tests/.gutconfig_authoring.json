@@ -36,6 +36,7 @@
 		"res://tests/unit/test_structure_burn.gd",
 		"res://tests/unit/test_structure_fire.gd",
 		"res://tests/unit/test_painter_water.gd",
+		"res://tests/unit/test_water_shader_live_flow.gd",
 		"res://tests/unit/test_terrain_holes.gd",
 		"res://tests/unit/test_multi_elevation_water.gd",
 		"res://tests/unit/test_painter_air_fallback.gd",

@@ -47,10 +47,13 @@ const float RW_OPAQUE_SOFT = 0.1;
 const float RW_WET_ALPHA = 0.5;
 // The ring of shore-distance taps that rounds the contour (meters out).
 const float RW_RING_M = 0.45;
-// The walks that find the water's chords through a fragment: RW_CHORD_N steps of RW_CHORD_M meters
-// (one field texel; reaches 4 m), ending where the shore distance falls below RW_CHORD_D.
-const int RW_CHORD_N = 16;
+// The walks that find the water's chords through a fragment: bounded SDF sphere-tracing over
+// RW_CHORD_STEPS iterations up to RW_CHORD_MAX_M (4 m), with a minimum step of RW_CHORD_MIN_STEP
+// and a midpoint refinement tap at the shore crossing to keep 0.25 m edge accuracy.
+const int RW_CHORD_STEPS = 8;
 const float RW_CHORD_M = 0.25;
+const float RW_CHORD_MIN_STEP = 0.5;
+const float RW_CHORD_MAX_M = 4.0;
 const float RW_CHORD_D = 0.05;
 // The glass (sRGB 0..255): a deep indigo-black, a colour and never grey.
 // It sits clearly below the shaded floor but above black: a darker glass, (10, 10, 30) at OKLab L
@@ -96,19 +99,43 @@ float rw_shore(sampler2D field, vec2 tc, vec2 inv_step, vec2 dim, float d0) {
 }
 
 // How far (meters) the water runs from field texel coordinate `tc` along map direction `dir` (unit)
-// before its shore distance falls below RW_CHORD_D, from shore distance `d0`: linear between the
-// walk's taps, so it moves smoothly; the walk's length when the water runs on past it.
+// before its shore distance falls below RW_CHORD_D, from shore distance `d0`: uses conservative SDF
+// sphere-tracing on fld_a.b (Euclidean shore distance) with a midpoint refinement tap on crossing,
+// keeping 0.25 m edge precision and exact 4 m max reach at a fraction of the fixed-step taps.
 float rw_reach(sampler2D field, vec2 tc, vec2 inv_step, vec2 dim, vec2 dir, float d0) {
-	float prev = d0;
-	for (int k = 1; k <= RW_CHORD_N; k++) {
-		float dk = texture(field, (tc + dir * (float(k) * RW_CHORD_M) * inv_step) / dim).b;
-		if (dk < RW_CHORD_D) {
-			float f = clamp((prev - RW_CHORD_D) / max(prev - dk, 1e-4), 0.0, 1.0);
-			return (float(k - 1) + f) * RW_CHORD_M;
-		}
-		prev = dk;
+	if (d0 < RW_CHORD_D) {
+		return 0.0;
 	}
-	return float(RW_CHORD_N) * RW_CHORD_M;
+	vec2 base_uv = tc / dim;
+	vec2 dir_uv = dir * inv_step / dim;
+	float prev_t = 0.0;
+	float prev_d = d0;
+	for (int k = 0; k < RW_CHORD_STEPS; k++) {
+		float step_m = max(RW_CHORD_MIN_STEP, (prev_d - RW_CHORD_D) * 0.85);
+		float t = min(prev_t + step_m, RW_CHORD_MAX_M);
+		float dk = texture(field, base_uv + dir_uv * t).b;
+		if (dk < RW_CHORD_D) {
+			if (t - prev_t > RW_CHORD_M * 1.1) {
+				float tm = 0.5 * (prev_t + t);
+				float dm = texture(field, base_uv + dir_uv * tm).b;
+				if (dm < RW_CHORD_D) {
+					t = tm;
+					dk = dm;
+				} else {
+					prev_t = tm;
+					prev_d = dm;
+				}
+			}
+			float f = clamp((prev_d - RW_CHORD_D) / max(prev_d - dk, 1e-4), 0.0, 1.0);
+			return mix(prev_t, t, f);
+		}
+		if (t >= RW_CHORD_MAX_M) {
+			return RW_CHORD_MAX_M;
+		}
+		prev_t = t;
+		prev_d = dk;
+	}
+	return RW_CHORD_MAX_M;
 }
 
 // The water's frame seen from map `xz` (field texel coordinate `tc`, shore distance `d0`), the

@@ -616,7 +616,10 @@ func _follow_water(is_held: bool, at_once := false) -> void:
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null
 	if view != null and derive != null:
-		view.follow(derive, is_held, at_once)
+		var dirty := session.take_water_view_changed()
+		var h2 := TerraBridge.doc_rect(dirty["h2"])
+		var wl := TerraBridge.doc_rect(dirty["wl"])
+		view.follow(derive, is_held, at_once, h2, wl)
 
 
 ## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,

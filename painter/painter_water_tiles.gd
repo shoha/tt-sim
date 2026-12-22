@@ -22,6 +22,8 @@ var nodes: Dictionary = {}
 var vertices := 0
 var triangles := 0
 
+var _flow := false
+
 
 ## The cell rects of the tiles of `f`'s grid whose mesh sample rect `rect` reaches, clipped to the
 ## cell grid: a sample is a corner of the cells round it, a vertex's normal reads its neighbors and
@@ -57,6 +59,8 @@ func install(
 		holder.name = WaterFieldMesh.MESH_NAME
 		holder.set_meta(Constants.BOUNDS_EXEMPT_META, true)
 		parent.add_child(holder)
+	var flow_changed := flow != _flow
+	_flow = flow
 	for k in tiles.size():
 		var key := tiles[k].position / TILE
 		var mesh := WaterFieldMesh.to_mesh(built[k], material)
@@ -77,7 +81,7 @@ func install(
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.set_meta(Constants.BOUNDS_EXEMPT_META, true)
 			holder.add_child(node)
-			node.set_instance_shader_parameter(&"water_flow_present", flow)
+			node.set_instance_shader_parameter(WaterGlbUtils.FLOW_PRESENT_PARAM, flow)
 			nodes[key] = node
 		node.mesh = mesh
 		node.set_meta(&"vertices", built[k].vertices)
@@ -87,7 +91,17 @@ func install(
 	if nodes.is_empty():
 		free_all()
 		return false
+	if flow_changed:
+		set_flow_present(flow)
 	return true
+
+
+## Updates water_flow_present across every active tile so rivers appearing or disappearing toggle
+## flow on already-created tiles as well as new ones.
+func set_flow_present(flow: bool) -> void:
+	_flow = flow
+	for tile_node: MeshInstance3D in nodes.values():
+		tile_node.set_instance_shader_parameter(WaterGlbUtils.FLOW_PRESENT_PARAM, flow)
 
 
 ## Frees the holder and every tile.
@@ -100,3 +114,4 @@ func free_all() -> void:
 	nodes.clear()
 	vertices = 0
 	triangles = 0
+	_flow = false
