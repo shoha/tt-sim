@@ -18,7 +18,8 @@
 
 namespace terra {
 
-constexpr int TILE = 64;
+constexpr int TILE = 128;
+constexpr int MAX_GRID_SIDE = 8193;
 constexpr double PI = 3.14159265358979323846;
 
 /// A half-open rect of samples, [x0, x1) x [y0, y1).

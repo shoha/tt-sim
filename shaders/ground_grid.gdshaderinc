@@ -3,17 +3,20 @@
 // core's switch the ground's meshes are flat grids, one per derive tile, whose UV holds each
 // vertex's global derive sample (an integer, every second sample: the document's resolution).
 // Where `ground_grid` is on, vertex() moves the vertex to its height from the derive's H2 tiles
-// (`grid_h2`: one 64 x 64 tile per layer, 66 x 66 RGBAF with a one-sample apron, TerraDerive
+// (`grid_h2`: one 128 x 128 tile per layer, 130 x 130 RGBAF with a one-sample apron, TerraDerive
 // tile_bytes kind 4: r the height; g the level of the water that carved the sample, -1e9 where none,
 // and b the ground before the carve, grid_carve()) and takes TerrainMeshBuilder.shade_normal on the document grid (NORMAL_SPAN 2
 // document samples each side, [1 2 1] across, one-sided at the map edge), read across layers, so
 // two tiles' shared border vertices get the same position and normal. The rule fields the chunks
 // carry in UV2 (curvature, steepness nearby) come from `grid_rf` (tile_bytes kind 5: the tile's
-// 32 x 32 document samples, 34 x 34 RGF with an apron). Off (the default) the mesh is drawn as
+// 64 x 64 document samples, 66 x 66 RGF with an apron). Off (the default) the mesh is drawn as
 // built, so the chunk path is unchanged. Every material that draws the grid holds the same
 // uniforms (GroundGrid.bind); a held stroke rewrites only the touched layers.
 #ifndef GROUND_GRID_INC
 #define GROUND_GRID_INC
+
+const int GRID_TILE = 128;
+const int GRID_DOC_TILE = 64;
 
 uniform bool ground_grid = false;
 uniform sampler2DArray grid_h2 : filter_nearest, repeat_disable;
@@ -54,12 +57,12 @@ float grid_reveal(vec2 xz, float y) {
 // Fetches the derive grid sample at clamped global coordinate `c` with textureSize bounds guard.
 vec4 grid_sample(ivec2 c) {
 	ivec3 sz = textureSize(grid_h2, 0);
-	ivec2 t = c / 64;
+	ivec2 t = c / GRID_TILE;
 	int layer = t.y * grid_tiles_x + t.x;
 	if (layer < 0 || layer >= sz.z) {
 		return vec4(0.0, -1.0e9, 0.0, 0.0);
 	}
-	ivec2 p = clamp(c - t * 64 + 1, ivec2(0), sz.xy - 1);
+	ivec2 p = clamp(c - t * GRID_TILE + 1, ivec2(0), sz.xy - 1);
 	return texelFetch(grid_h2, ivec3(p, layer), 0);
 }
 
@@ -91,15 +94,15 @@ float grid_hole(ivec2 g) {
 // the carve.
 vec2 grid_carve(vec2 xz) {
 	ivec2 c = clamp(ivec2(round((xz - grid_origin) / grid_step)), ivec2(0), grid_size - 1);
-	ivec2 t = c / 64;
-	return texelFetch(grid_h2, ivec3(c - t * 64 + 1, t.y * grid_tiles_x + t.x), 0).gb;
+	ivec2 t = c / GRID_TILE;
+	return texelFetch(grid_h2, ivec3(c - t * GRID_TILE + 1, t.y * grid_tiles_x + t.x), 0).gb;
 }
 
 // The rule fields (curvature, steepness nearby) of the document sample at derive sample `g`.
 vec2 grid_fields(ivec2 g) {
 	ivec2 d = clamp(g, ivec2(0), grid_size - 1) / 2;
-	ivec2 t = d / 32;
-	return texelFetch(grid_rf, ivec3(d - t * 32 + 1, t.y * grid_tiles_x + t.x), 0).rg;
+	ivec2 t = d / GRID_DOC_TILE;
+	return texelFetch(grid_rf, ivec3(d - t * GRID_DOC_TILE + 1, t.y * grid_tiles_x + t.x), 0).rg;
 }
 
 // The map position and the shading normal of the document sample at derive sample `g`.

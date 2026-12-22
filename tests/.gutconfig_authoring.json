@@ -5,6 +5,7 @@
 		"res://tests/unit/test_authored_scatter.gd",
 		"res://tests/unit/test_authored_terrain.gd",
 		"res://tests/unit/test_authored_water.gd",
+		"res://tests/unit/test_b1_512m_terrain_ceiling.gd",
 		"res://tests/unit/test_painter_surfaces.gd",
 		"res://tests/unit/test_ground_zone_maps.gd",
 		"res://tests/unit/test_painter_bank_map.gd",

@@ -14,7 +14,7 @@ extends GutTest
 const SURFACES := ["path_dirt", "rock_gray", "sand", "ash_burnt", "forest_floor", "gravel_path"]
 ## The digests the Painted stages add (TerraDerive.digests()).
 const PAINTED := ["SHB", "SHS", "SHG", "SHT", "SHD", "RF", "WD", "ZN", "ZC", "SKP", "SKN"]
-const TILE := 64
+const TILE := 128
 
 
 func _corpus() -> TerraCorpus:
@@ -97,7 +97,9 @@ func _check_bytes(n: RefCounted, doc: MapDocument, label: String) -> void:
 	var char_map := GroundZoneMaps.char_image(doc)
 	assert_not_null(char_map, "%s: the plan names an ash surface" % label)
 	if char_map != null:
-		assert_true(n.call("painted_bytes", "ZC", Rect2i()) == char_map.get_data(), "%s: char" % label)
+		assert_true(
+			n.call("painted_bytes", "ZC", Rect2i()) == char_map.get_data(), "%s: char" % label
+		)
 	var mirror := TerrainMeshBuilder.skirt_vertex_mirror(
 		doc, AuthoredTerrain.skirt_width_m(), AuthoredTerrain.SKIRT_FADE_M
 	)
@@ -318,31 +320,40 @@ func test_tile_exports() -> void:
 	var rf: PackedByteArray = n.call("painted_bytes", "RF", Rect2i())
 	var dw := (w - 1) / 2 + 1
 	var dh := (int(g["h"]) - 1) / 2 + 1
+	var apron := TILE + 2
+	var doc_tile := TILE / 2
+	var doc_apron := doc_tile + 2
 	var tx: int = n.call("tiles_x")
 	for t: int in [0, tx + 1, int(n.call("tiles_y")) * tx - 1]:
 		var heights: PackedByteArray = n.call("tile_bytes", t, 4)
-		assert_eq(heights.size(), 66 * 66 * 16, "kind 4 is 66 x 66 RGBAF")
+		assert_eq(heights.size(), apron * apron * 16, "kind 4 is %d x %d RGBAF" % [apron, apron])
 		var ground: PackedByteArray = n.call("tile_bytes", t, 0)
-		for k in 66 * 66:
+		for k in apron * apron:
 			if heights.decode_u32(k * 16) != ground.decode_u32(k * 8):
 				fail_test("tile %d: kind 4 is kind 0's ground" % t)
 				break
 		var fields: PackedByteArray = n.call("tile_bytes", t, 5)
-		assert_eq(fields.size(), 34 * 34 * 8, "kind 5 is 34 x 34 RGF")
-		var ox := (t % tx) * 32 - 1
-		var oy := (t / tx) * 32 - 1
+		assert_eq(
+			fields.size(),
+			doc_apron * doc_apron * 8,
+			"kind 5 is %d x %d RGF" % [doc_apron, doc_apron]
+		)
+		var ox := (t % tx) * doc_tile - 1
+		var oy := (t / tx) * doc_tile - 1
 		var same := true
-		for ly in 34:
+		for ly in doc_apron:
 			var y := clampi(oy + ly, 0, dh - 1)
-			for lx in 34:
+			for lx in doc_apron:
 				var x := clampi(ox + lx, 0, dw - 1)
-				var at := (ly * 34 + lx) * 8
+				var at := (ly * doc_apron + lx) * 8
 				if fields.slice(at, at + 8) != rf.slice((y * dw + x) * 8, (y * dw + x) * 8 + 8):
 					same = false
 		assert_true(same, "tile %d: kind 5 is the rule fields of its document block" % t)
 		var span: Dictionary = n.call("tile_collision", t, 2)
 		var r: Vector2 = n.call("tile_range", t, 2)
-		assert_eq(r, Vector2(span["min"], span["max"]), "tile %d: tile_range is tile_collision's" % t)
+		assert_eq(
+			r, Vector2(span["min"], span["max"]), "tile %d: tile_range is tile_collision's" % t
+		)
 	assert_eq(h2.size(), w * int(g["h"]) * 4)
 
 

@@ -131,13 +131,16 @@ Rect2i TerraDerive::write_doc(const String &name, const Rect2i &rect, const Vari
 		scale = 2;
 	} else {
 		const CharString n = name.utf8();
+		int arr_id = -1;
 		for (int a = 0; a < A_COUNT; a++) {
 			if (ARRAYS[a].kind == K_DOC && std::strcmp(ARRAYS[a].name, n.get_data()) == 0) {
+				arr_id = a;
 				src = array_data_c(a);
 				bytes = ARRAYS[a].bytes;
 			}
 		}
-		if (src == nullptr || !pplan.on || target.get_type() != Variant::PACKED_BYTE_ARRAY) {
+		if (arr_id < 0 || src == nullptr || !pplan.on || target.get_type() != Variant::PACKED_BYTE_ARRAY ||
+				array_bytes_size(arr_id) < size_t(dw) * size_t(dh) * size_t(bytes)) {
 			return Rect2i();
 		}
 		pitch = pplan.w;

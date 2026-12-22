@@ -196,6 +196,22 @@ func memory_bytes() -> int:
 	return _d.call(&"memory_bytes")
 
 
+## Frees sculpting-only intermediate arrays in Play mode (returns bytes reclaimed); subsequent
+## derive() calls lazily re-allocate and re-seed all stages.
+func release_intermediates() -> int:
+	return _d.call(&"release_intermediates")
+
+
+## True while sculpting/intermediate arrays are resident (false after release_intermediates()).
+func has_intermediates() -> bool:
+	return _d.call(&"has_intermediates")
+
+
+## Re-allocates and re-derives all intermediate arrays when released; true when resident.
+func restore_intermediates() -> bool:
+	return _d.call(&"restore_intermediates")
+
+
 ## The water bodies as solved: {"rivers": [...], "ponds": [...]}.
 func water_records() -> Dictionary:
 	return _d.call(&"water_records")

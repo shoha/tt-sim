@@ -17,7 +17,9 @@ extends RefCounted
 
 enum Kind { COLUMN, ROW }
 
-const CLIP_LEVELS := 5
+const CLIP_LEVELS := 7
+## Maximum clipmap levels resident simultaneously ([finest, finest + 1, top] <= 96 MB VRAM).
+const MAX_RESIDENT_LEVELS := 3
 const WINDOW_PX := 2048
 const TILE_PX := 256
 const TILES := 8
@@ -71,6 +73,23 @@ static func finest_level(px_per_m: float, top: int) -> int:
 		return top
 	var lod := log(D0 / px_per_m) / log(2.0) + LOD_BIAS
 	return clampi(int(floor(maxf(lod, 0.0))), 0, top)
+
+
+## The sorted, deduplicated set of clipmap levels to hold resident for a view at `finest` on a map
+## whose coarsest level is `top`, bounded by `cap` (clamped to MAX_RESIDENT_LEVELS = 3, <= 96 MB
+## VRAM flat): `[finest, finest + 1, top]` so close zoom keeps full detail while static L5/L6
+## covers the full map up to 573 m. Pure.
+static func resident_levels(
+	finest: int, top: int, cap: int = MAX_RESIDENT_LEVELS
+) -> PackedInt32Array:
+	var t := clampi(top, 0, CLIP_LEVELS - 1)
+	var f := clampi(finest, 0, t)
+	var limit := mini(cap, MAX_RESIDENT_LEVELS) if cap > 0 else MAX_RESIDENT_LEVELS
+	if limit <= 1 or f == t:
+		return PackedInt32Array([t])
+	if limit == 2 or f + 1 >= t:
+		return PackedInt32Array([f, t])
+	return PackedInt32Array([f, f + 1, t])
 
 
 ## The block of tiles a level should hold for a view focused at `focus` (map-frame meters).
@@ -156,27 +175,33 @@ static func patch_jobs(l: int, block: Rect2i, valid: Rect2i, world: Rect2) -> Ar
 		return out
 	if touched.size.x <= touched.size.y:
 		for tx in range(touched.position.x, touched.end.x):
-			out.append(
-				{
-					"kind": Kind.COLUMN,
-					"tile": tx,
-					"span": block.position.y,
-					"from": touched.position.y,
-					"count": touched.size.y,
-					"after": valid,
-				}
+			(
+				out
+				. append(
+					{
+						"kind": Kind.COLUMN,
+						"tile": tx,
+						"span": block.position.y,
+						"from": touched.position.y,
+						"count": touched.size.y,
+						"after": valid,
+					}
+				)
 			)
 	else:
 		for ty in range(touched.position.y, touched.end.y):
-			out.append(
-				{
-					"kind": Kind.ROW,
-					"tile": ty,
-					"span": block.position.x,
-					"from": touched.position.x,
-					"count": touched.size.x,
-					"after": valid,
-				}
+			(
+				out
+				. append(
+					{
+						"kind": Kind.ROW,
+						"tile": ty,
+						"span": block.position.x,
+						"from": touched.position.x,
+						"count": touched.size.x,
+						"after": valid,
+					}
+				)
 			)
 	return out
 

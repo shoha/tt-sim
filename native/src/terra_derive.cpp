@@ -274,6 +274,9 @@ Dictionary TerraDerive::checked_digests() {
 		hash_thread.join();
 	}
 	if (checked_gen != gen) {
+		if (intermediates_released) {
+			return checked.duplicate();
+		}
 		// The arrays moved without a settle (a held frame's derive): hashed here, once.
 		Dictionary d;
 		hash_checked(d);
@@ -309,6 +312,9 @@ Dictionary TerraDerive::take_result() {
 }
 
 Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
+	if (tile < 0 || tile >= g.ntiles() || H2.empty()) {
+		return Dictionary();
+	}
 	int ix = int(tile % g.tx), iy = int(tile / g.tx);
 	int i0 = ix * TILE, j0 = iy * TILE, st = int(std::max<int64_t>(stride, 1));
 	int nw = (std::min(TILE + 1, g.w - i0) - 1) / st + 1, nd = (std::min(TILE + 1, g.h - j0) - 1) / st + 1;
@@ -344,7 +350,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 53 hole mask";
+	return "terra 54 tile128";
 }
 
 Dictionary TerraDerive::snap_preview(const PackedFloat32Array &pts, double hw) const {
@@ -400,11 +406,13 @@ void TerraDerive::set_threads(int64_t n) {
 }
 
 void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
-	// The document caps a map at 641 samples per axis, so a derive grid at 1281.
-	w = std::clamp<int64_t>(w, 2, 4096);
-	h = std::clamp<int64_t>(h, 2, 4096);
+	// Lift 4096 clamp to MAX_GRID_SIDE (8193, odd parity) so 512 m @ 0.25 m (doc 2049 -> derive 4097)
+	// and larger maps preserve 2 * (n - 1) + 1 document correspondence without silent truncation.
+	w = std::clamp<int64_t>(w, 2, terra::MAX_GRID_SIDE);
+	h = std::clamp<int64_t>(h, 2, terra::MAX_GRID_SIDE);
 	join_hash();
 	gen++;
+	intermediates_released = false;
 	g.init(int(w), int(h), double(extent.x), double(extent.y));
 	size_t n = size_t(g.w) * size_t(g.h);
 	for (std::vector<float> *a : { &Hraw, &SW, &H0, &H1, &WL, &Hp, &H2, &SL, &DW, &DP, &DF, &HB, &CV }) {
@@ -1325,10 +1333,167 @@ Dictionary TerraDerive::derive() {
 	return out;
 }
 
+size_t TerraDerive::array_bytes_size(int a) const {
+	switch (a) {
+		case A_HRAW:
+			return Hraw.size() * sizeof(float);
+		case A_SW:
+			return SW.size() * sizeof(float);
+		case A_H0:
+			return H0.size() * sizeof(float);
+		case A_H1:
+			return H1.size() * sizeof(float);
+		case A_WL:
+			return WL.size() * sizeof(float);
+		case A_LN:
+			return LN.size() * sizeof(float);
+		case A_HP:
+			return Hp.size() * sizeof(float);
+		case A_PM:
+			return PM.size();
+		case A_H2:
+			return H2.size() * sizeof(float);
+		case A_FM:
+			return FM.size();
+		case A_WM:
+			return WM.size();
+		case A_SL:
+			return SL.size() * sizeof(float);
+		case A_DW:
+			return DW.size() * sizeof(float);
+		case A_DP:
+			return DP.size() * sizeof(float);
+		case A_DF:
+			return DF.size() * sizeof(float);
+		case A_HB:
+			return HB.size() * sizeof(float);
+		case A_CV:
+			return CV.size() * sizeof(float);
+		case A_PI:
+			return PI.size();
+		case A_PW:
+			return PW.size();
+		case A_CT:
+			return CT.size();
+		case A_HM:
+			return HM.size();
+		case A_SHB:
+			return SHB.size() * sizeof(float);
+		case A_SHS:
+			return SHS.size() * sizeof(float);
+		case A_SHG:
+			return SHG.size() * sizeof(float);
+		case A_SHT:
+			return SHT.size() * sizeof(float);
+		case A_SHD:
+			return SHD.size();
+		case A_RF:
+			return RF.size() * sizeof(float);
+		case A_WD:
+			return WD.size();
+		case A_ZN:
+			return ZN.size();
+		case A_ZC:
+			return ZC.size();
+		default:
+			return 0;
+	}
+}
+
+void TerraDerive::ensure_intermediates() {
+	if (!intermediates_released || g.w <= 0 || g.h <= 0) {
+		return;
+	}
+	join_hash();
+	const size_t n = size_t(g.w) * size_t(g.h);
+	for (std::vector<float> *a : { &Hraw, &SW, &H0, &H1, &Hp, &SL, &DW, &DP, &DF, &HB, &CV }) {
+		a->assign(n, 0.0f);
+	}
+	LN.assign(n, terra::NO_LEVEL);
+	for (std::vector<uint8_t> *a : { &PM, &FM }) {
+		a->assign(n, 0);
+	}
+	for (std::vector<uint8_t> *a : { &PI, &PW, &CT }) {
+		a->assign(n * 4, 0);
+	}
+	if (pplan.on && pplan.w > 0 && pplan.h > 0) {
+		const size_t dn = size_t(pplan.w) * size_t(pplan.h);
+		for (std::vector<float> *a : { &SHB, &SHS, &SHT }) {
+			a->assign(dn, 0.0f);
+		}
+		SHG.assign(dn * 3, 0.0f);
+		RF.assign(dn * 2, 0.0f);
+		WD.assign(dn * 4, 0);
+		SHD.assign(dn * 8, 0);
+		ZN.assign(dn * 4, 0);
+		ZC.assign(dn, 0);
+	}
+	intermediates_released = false;
+	tail_broken = true;
+	for (int c = 0; c < 3; c++) {
+		checked_tiles[c].reset(g.ntiles());
+	}
+	seed_all();
+	if (pplan.on) {
+		seeds[A_PAINTED_PLAN].add(g.all(), g);
+	}
+}
+
+int64_t TerraDerive::release_intermediates() {
+	if (async_running || intermediates_released || g.w <= 0 || g.h <= 0) {
+		return 0;
+	}
+	// Finish any pending checked-digest hash before freeing CT so checked_digests() stays valid.
+	if (hash_thread.joinable()) {
+		hash_thread.join();
+	}
+	if (checked_gen != gen && !H2.empty() && !WL.empty() && !CT.empty()) {
+		Dictionary d;
+		if (hash_checked(d)) {
+			checked = d;
+			checked_gen = gen;
+		}
+	}
+	const int64_t before = memory_bytes();
+	auto drop_f = [](std::vector<float> &v) { std::vector<float>().swap(v); };
+	auto drop_u8 = [](std::vector<uint8_t> &v) { std::vector<uint8_t>().swap(v); };
+	for (std::vector<float> *a :
+			{ &Hraw, &SW, &H0, &H1, &LN, &Hp, &SL, &DW, &DP, &DF, &HB, &CV, &SHB, &SHS, &SHG, &SHT, &RF, &smooth_H }) {
+		drop_f(*a);
+	}
+	for (std::vector<uint8_t> *a : { &PM, &FM, &PI, &PW, &CT, &SHD, &WD, &ZN, &ZC }) {
+		drop_u8(*a);
+	}
+	coat_cache.clear();
+	coat_cache.blocks.shrink_to_fit();
+	intermediates_released = true;
+	return std::max<int64_t>(0, before - memory_bytes());
+}
+
+bool TerraDerive::has_intermediates() const {
+	return !intermediates_released;
+}
+
+bool TerraDerive::restore_intermediates() {
+	if (async_running) {
+		return false;
+	}
+	if (!intermediates_released) {
+		return true;
+	}
+	ensure_intermediates();
+	derive();
+	return true;
+}
+
 Dictionary TerraDerive::derive_now() {
 	// The hash thread reads what this writes (a no-op on the async derive's thread: derive_async
 	// joined it).
 	join_hash();
+	const bool restored = intermediates_released;
+	if (restored) {
+		ensure_intermediates();
+	}
 	gen++;
 	Clock::time_point t_all = Clock::now();
 	Pass ps;
@@ -1415,14 +1580,15 @@ Dictionary TerraDerive::derive_now() {
 		}
 		if (s.defer) {
 			// A held frame defers the stage (set_held: the rule fields, the wet dressing); the next derive
-			// runs what waited too.
+			// runs what waited too. Never defer on a lazy restore from release_intermediates(), or freshly
+			// re-allocated arrays (e.g. RF) would stay zeroed across a held live edit and save.
 			Dirty &waiting = deferred[s.id];
 			if (waiting.t.size() != size_t(g.ntiles())) {
 				waiting.init(g);
 			}
 			Dirty region = ps.full ? all : stage_region(s, ps.changed, ps.own[s.id], g);
 			region.merge(waiting, g);
-			if (held) {
+			if (held && !restored) {
 				waiting = region;
 				work[s.name] = 0;
 			} else {
@@ -1465,7 +1631,7 @@ Dictionary TerraDerive::derive_now() {
 	out["tiles_control"] = tiles_of(ps.changed[A_CT]);
 	out["tiles_fields"] = tiles_of(changed_in({ A_SL, A_DW, A_DP, A_DF }));
 	out["tiles_look"] = tiles_of(changed_in({ A_HB, A_CV }));
-	// Collision tiles hold samples [64 t, 64 t + 65): a changed ground sample is in its own tile,
+	// Collision tiles hold samples [128 t, 128 t + 129): a changed ground sample is in its own tile,
 	// and in the tile before it on an axis where it is that tile's shared last row or column.
 	{
 		std::vector<char> mark(g.ntiles(), 0);
@@ -1576,15 +1742,28 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 	if (tile < 0 || tile >= g.ntiles()) {
 		return out;
 	}
-	if (kind == 5 || kind == 6) {
-		// The tile's rule fields (5, RGF) or wet dressing (6, RGBA8, GroundGrid's held bed) on the
-		// document grid, (32 + 2) squared with a one-sample apron.
+	if (kind == 5 || kind == 6 || kind == 8 || kind == 9 || kind == 10) {
+		// Document-grid tile layers, (TILE / 2 + 2) squared with a one-sample apron:
+		// 5 = RF (RGF, 8B), 6 = WD (RGBA8, 4B), 8 = SHD (RGBA16F, 8B), 9 = ZN (RGBA8, 4B), 10 = ZC (R8, 1B).
 		constexpr int D = TILE / 2 + 2;
-		const int bytes = kind == 5 ? 8 : int(ARRAYS[A_WD].bytes);
+		int arr_id = A_RF;
+		if (kind == 6) {
+			arr_id = A_WD;
+		} else if (kind == 8) {
+			arr_id = A_SHD;
+		} else if (kind == 9) {
+			arr_id = A_ZN;
+		} else if (kind == 10) {
+			arr_id = A_ZC;
+		}
+		const int bytes = int(ARRAYS[arr_id].bytes);
 		out.resize(D * D * bytes);
 		std::memset(out.ptrw(), 0, size_t(out.size()));
-		const uint8_t *src = kind == 5 ? reinterpret_cast<const uint8_t *>(RF.data()) : array_data_c(A_WD);
-		if ((kind == 5 && RF.empty()) || (kind == 6 && (!pplan.on || src == nullptr))) {
+		const size_t want_bytes = size_t(pplan.w) * size_t(pplan.h) * size_t(bytes);
+		const uint8_t *src = array_data_c(arr_id);
+		const bool disabled = !pplan.on || src == nullptr || array_bytes_size(arr_id) < want_bytes ||
+				((kind == 9 || kind == 10) && !pplan.zone) || (kind == 10 && !pplan.char_any);
+		if (disabled) {
 			return out;
 		}
 		uint8_t *w = out.ptrw();
@@ -1600,6 +1779,10 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 	}
 	int bpp = kind == 4 ? 16 : (kind == 0 || kind == 3 || kind == 7 ? 8 : 4);
 	out.resize(L * L * bpp);
+	if (H2.empty()) {
+		std::memset(out.ptrw(), 0, size_t(out.size()));
+		return out;
+	}
 	uint8_t *w = out.ptrw();
 	int ox = int(tile % g.tx) * TILE - 1, oy = int(tile / g.tx) * TILE - 1;
 	for (int ly = 0; ly < L; ly++) {
@@ -1609,10 +1792,15 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 			int64_t o = int64_t(y) * g.w + x;
 			uint8_t *p = w + (ly * L + lx) * bpp;
 			if (kind == 0) {
+				const float wl_v = WL.empty() ? 0.0f : WL[o];
 				std::memcpy(p, &H2[o], 4);
-				std::memcpy(p + 4, &WL[o], 4);
+				std::memcpy(p + 4, &wl_v, 4);
 			} else if (kind == 1) {
-				std::memcpy(p, &CT[o * 4], 4);
+				if (CT.empty()) {
+					std::memset(p, 0, 4);
+				} else {
+					std::memcpy(p, &CT[o * 4], 4);
+				}
 			} else if (kind == 4) {
 				// The displaced grid's heights, and what the painted ground's gorge walls read (card
 				// river-walls): the level of the water that carved the sample (its bank's LN, only
@@ -1625,19 +1813,22 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 				std::memcpy(p, v, 16);
 			} else if (kind == 7) {
 				// The water layer (WaterGrid): the level a vertex stands at, its depth.
-				const float depth = std::max(WL[o] - H2[o], 0.0f);
+				const float wl_v = WL.empty() ? 0.0f : WL[o];
+				const float depth = std::max(wl_v - H2[o], 0.0f);
 				const bool reach = !LN.empty() && LN[o] > NO_LEVEL * 0.5f;
-				const float level = reach ? LN[o] : (depth > 0.0f ? WL[o] : H2[o]);
+				const float level = reach ? LN[o] : (depth > 0.0f ? wl_v : H2[o]);
 				std::memcpy(p, &level, 4);
 				std::memcpy(p + 4, &depth, 4);
 			} else if (kind == 3) {
-				std::memcpy(p, &HB[o], 4);
-				std::memcpy(p + 4, &CV[o], 4);
+				const float hb_v = HB.empty() ? 0.0f : HB[o];
+				const float cv_v = CV.empty() ? 0.0f : CV[o];
+				std::memcpy(p, &hb_v, 4);
+				std::memcpy(p + 4, &cv_v, 4);
 			} else {
-				p[0] = unit_u8(DW[o] / 6.0);
-				p[1] = unit_u8(DP[o] / 3.0);
-				p[2] = unit_u8(DF[o] / 3.0);
-				p[3] = unit_u8(SL[o] / 90.0);
+				p[0] = DW.empty() ? 0 : unit_u8(DW[o] / 6.0);
+				p[1] = DP.empty() ? 0 : unit_u8(DP[o] / 3.0);
+				p[2] = DF.empty() ? 0 : unit_u8(DF[o] / 3.0);
+				p[3] = SL.empty() ? 0 : unit_u8(SL[o] / 90.0);
 			}
 		}
 	}
@@ -1645,7 +1836,7 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 }
 
 bool TerraDerive::tile_has_water(int64_t tile) const {
-	if (tile < 0 || tile >= g.ntiles()) {
+	if (tile < 0 || tile >= g.ntiles() || WM.empty()) {
 		return false;
 	}
 	Rect r = g.tile_rect(int(tile)).grow(1).clip(g.w, g.h);
@@ -1660,11 +1851,11 @@ bool TerraDerive::tile_has_water(int64_t tile) const {
 }
 
 double TerraDerive::height_at(double x, double z) const {
-	return g.w > 1 ? g.bilinear(H2.data(), x, z) : 0.0;
+	return g.w > 1 && !H2.empty() ? g.bilinear(H2.data(), x, z) : 0.0;
 }
 
 double TerraDerive::water_at(double x, double z) const {
-	return g.w > 1 ? g.bilinear(WL.data(), x, z) : 0.0;
+	return g.w > 1 && !WL.empty() ? g.bilinear(WL.data(), x, z) : 0.0;
 }
 
 bool TerraDerive::hole_at(double x, double z) const {
@@ -1857,7 +2048,10 @@ PackedByteArray TerraDerive::array_bytes(const String &name) {
 	if (a < 0 || ARRAYS[a].kind != K_SAMPLES || g.w <= 0) {
 		return out;
 	}
-	int64_t n = int64_t(g.w) * g.h * ARRAYS[a].bytes;
+	const int64_t n = int64_t(g.w) * g.h * ARRAYS[a].bytes;
+	if (array_bytes_size(a) < size_t(n)) {
+		return out;
+	}
 	out.resize(n);
 	std::memcpy(out.ptrw(), array_data(a), size_t(n));
 	return out;
@@ -1867,6 +2061,9 @@ void TerraDerive::debug_set_sample(const String &name, int64_t i, int64_t j, dou
 	int a = array_id(name);
 	if (a < 0 || ARRAYS[a].kind != K_SAMPLES || a == A_CT || i < 0 || j < 0 || i >= g.w || j >= g.h) {
 		return;
+	}
+	if (intermediates_released) {
+		restore_intermediates();
 	}
 	join_hash();
 	gen++;
@@ -1891,7 +2088,10 @@ void TerraDerive::debug_set_sample(const String &name, int64_t i, int64_t j, dou
 // One FNV-1a chain per array, so the arrays hash in parallel on the pool (one job each) with the
 // same values as one after another; the derived record's load check (card terraform-p1-cache)
 // hashes every array once per load, which serially cost about as much as the derive at 320 ft.
-Dictionary TerraDerive::digests() const {
+Dictionary TerraDerive::digests() {
+	if (intermediates_released && !is_busy()) {
+		restore_intermediates();
+	}
 	struct Job {
 		const char *name;
 		const void *data;
@@ -2119,6 +2319,9 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("checked_digests"), &TerraDerive::checked_digests);
 	ClassDB::bind_method(D_METHOD("hash_stats"), &TerraDerive::hash_stats);
 	ClassDB::bind_method(D_METHOD("memory_bytes"), &TerraDerive::memory_bytes);
+	ClassDB::bind_method(D_METHOD("release_intermediates"), &TerraDerive::release_intermediates);
+	ClassDB::bind_method(D_METHOD("has_intermediates"), &TerraDerive::has_intermediates);
+	ClassDB::bind_method(D_METHOD("restore_intermediates"), &TerraDerive::restore_intermediates);
 	ClassDB::bind_method(D_METHOD("water_records"), &TerraDerive::water_records);
 	ClassDB::bind_method(D_METHOD("grid"), &TerraDerive::grid);
 	ClassDB::bind_method(D_METHOD("stages"), &TerraDerive::stages);

@@ -23,8 +23,9 @@ class_name VersionGate
 ## (implicit, never published); 2: the token add, TokenStateWire chunks, the packed reconcile
 ## and the packed single drag transform; 3: live visual settings carry LevelData.look (season/mood);
 ## 4: per-primitive TerraDoc.digest() and incremental per-tile TerraDerive.checked_digests() in
-## LiveEditCodec "terra" and "terra_check" ops.
-const PROTOCOL := 4
+## LiveEditCodec "terra" and "terra_check" ops; 5: TerraDerive TILE=128 changes per-tile
+## checked_digests() output in LiveEditCodec.
+const PROTOCOL := 5
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"

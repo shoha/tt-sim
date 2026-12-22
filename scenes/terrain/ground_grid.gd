@@ -5,14 +5,14 @@ extends Node3D
 ## path"). On a map with a terrain
 ## section and a terraforming session, AuthoredTerrain draws its ground with this node
 ## instead of CPU-built chunk meshes (AuthoredTerrain.use_grid): one static grid mesh per derive
-## tile (64 x 64 derive samples, a vertex at every second one, so the document's resolution), whose
+## tile (128 x 128 derive samples, a vertex at every second one, the document's resolution), whose
 ## UV holds each vertex's global derive sample. The vertex shader (shaders/ground_grid.gdshaderinc,
 ## in the Classic ground's include, the painted ground's body and the back-face caster) moves each
-## vertex to its height and normal from the derive's tiles, held in two Texture2DArrays with a
-## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 66 x 66 RGBAF: H2, then the level
+## vertex to its height and normal from the derive's tiles, held in Texture2DArrays with a
+## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 130 x 130 RGBAF: H2, then the level
 ## of the water that carved the sample and the ground before the carve, which the painted ground's
 ## gorge walls read) and the rule fields the chunks carried in UV2 (kind 5,
-## 34 x 34 RGF on the document grid).
+## 66 x 66 RGF on the document grid), plus tiled SHD (kind 8) and ZN/ZC/Z2 (kinds 9-11).
 ##
 ## A landing (TerraBridge.heights_only: a held frame or a settle) re-uploads only the layers of the
 ## tiles whose heights or rule fields changed (upload(): Image.create_from_data and
@@ -38,14 +38,22 @@ signal pour_changed(on: bool, xz: Vector2, r: float)
 const NAME := "GroundGrid"
 const TILE_PREFIX := "GridTile"
 ## Derive samples per tile side, and the uploaded layer's side with its one-sample apron.
-const TILE := 64
+const TILE := 128
 const APRON := TILE + 2
 ## The rule fields' layer side (document samples, with an apron).
 const FIELDS_APRON := TILE / 2 + 2
 const KIND_HEIGHTS := 4
 const KIND_FIELDS := 5
-## The wet dressing per tile (34 x 34 RGBA8, document grid; live water).
+## The wet dressing per tile (66 x 66 RGBA8, document grid; live water).
 const KIND_WET := 6
+## Document-grid shade texels (66 x 66 RGBA16F, TerraDerive kind 8).
+const KIND_SHADE := 8
+## Document-grid zone map (66 x 66 RGBA8, TerraDerive kind 9 or GroundZoneMaps).
+const KIND_ZONE := 9
+## Document-grid char map (66 x 66 R8, TerraDerive kind 10 or GroundZoneMaps).
+const KIND_CHAR := 10
+## Document-grid biome zone map (66 x 66 RGBA8, GroundZoneMaps).
+const KIND_BIOME := 11
 ## The held shore's tap offset in samples (held_shore): sqrt(2 / 3), the 3 x 3 box's deviation.
 const SHORE_TAP := 0.816
 ## AuthoredTerrain.FLAT_CHUNK_M: a tile flatter than this casts nothing.
@@ -64,9 +72,19 @@ var live_heights := PackedFloat32Array()
 var layers_uploaded := 0
 var last_upload_usec := 0
 var last_layers := 0
+## Dirty-tile upload telemetry for tiled SHD and ZN/ZC/Z2 layers.
+var shade_layers_uploaded := 0
+var shade_upload_bytes := 0
+var zone_layers_uploaded := 0
+var zone_upload_bytes := 0
 
 var _heights: Texture2DArray = null
 var _fields: Texture2DArray = null
+## Tiled shade field (RGBA16F, 66 x 66 per tile) and zone/char/biome arrays owned by GroundGrid.
+var _shade: Texture2DArray = null
+var _zone: Texture2DArray = null
+var _char: Texture2DArray = null
+var _biome: Texture2DArray = null
 ## Live water: the wet dressing's layers (upload_wet), whether the bound materials read them in
 ## place of their whole-map water_weights (set_wet_tiles; on from a live stroke's press), and those
 ## materials.
@@ -76,6 +94,12 @@ var _wet_bound: Array[ShaderMaterial] = []
 ## The image each layer holds now, per kind (the bytes the law test compares).
 var _height_images: Array[Image] = []
 var _field_images: Array[Image] = []
+var _shade_images: Array[Image] = []
+var _zone_images: Array[Image] = []
+var _char_images: Array[Image] = []
+var _biome_images: Array[Image] = []
+## Document instance id registered with GroundZoneMaps' tiled sink (0 when detached).
+var _doc_id := 0
 var _caster: ShaderMaterial = null
 var _tiles: Dictionary[int, MeshInstance3D] = {}
 ## Per tile: Vector2(min, max) of its vertices' heights (tile_range at stride 2).
@@ -110,6 +134,11 @@ static func attach(terrain: AuthoredTerrain, derive: TerraDeriveFace) -> GroundG
 	if terrain.ground_grid != null:
 		terrain.ground_grid.free()
 	var grid := create(derive, terrain.get_material())
+	if terrain.document != null:
+		grid._doc_id = terrain.document.get_instance_id()
+		GroundZoneMaps.register_tiled_sink(
+			terrain.document, Callable(grid, &"_on_zone_maps_update")
+		)
 	terrain.ground_grid = grid
 	terrain.add_child(grid)
 	return grid
@@ -137,6 +166,10 @@ static func bind(material: ShaderMaterial, grid: GroundGrid) -> void:
 	var on := grid != null and grid._heights != null
 	material.set_shader_parameter(&"ground_grid", on)
 	if not on:
+		material.set_shader_parameter(&"grid_shd_on", false)
+		material.set_shader_parameter(&"grid_zn_on", false)
+		material.set_shader_parameter(&"grid_zc_on", false)
+		material.set_shader_parameter(&"grid_z2_on", false)
 		return
 	material.set_shader_parameter(&"grid_h2", grid._heights)
 	material.set_shader_parameter(&"grid_rf", grid._fields)
@@ -146,6 +179,14 @@ static func bind(material: ShaderMaterial, grid: GroundGrid) -> void:
 	material.set_shader_parameter(&"grid_origin", grid._origin)
 	material.set_shader_parameter(&"grid_wd", grid._wet)
 	material.set_shader_parameter(&"grid_wd_on", grid._wet_on and grid._wet != null)
+	material.set_shader_parameter(&"grid_shd", grid._shade)
+	material.set_shader_parameter(&"grid_shd_on", grid._shade != null)
+	material.set_shader_parameter(&"grid_zn", grid._zone)
+	material.set_shader_parameter(&"grid_zn_on", grid._zone != null)
+	material.set_shader_parameter(&"grid_zc", grid._char)
+	material.set_shader_parameter(&"grid_zc_on", grid._char != null)
+	material.set_shader_parameter(&"grid_z2", grid._biome)
+	material.set_shader_parameter(&"grid_z2_on", grid._biome != null)
 	if not grid._wet_bound.has(material):
 		grid._wet_bound.append(material)
 
@@ -219,8 +260,225 @@ func _bind_plant_wet() -> void:
 
 
 func _exit_tree() -> void:
+	if _doc_id != 0:
+		GroundZoneMaps.unregister_tiled_sink(_doc_id, self)
+		_doc_id = 0
 	if WaterGrid.handed():
 		WaterGrid.release_plants()  # the map closed: no handed-over live give-way outlives it
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _doc_id != 0:
+		GroundZoneMaps.unregister_tiled_sink(_doc_id, self)
+		_doc_id = 0
+
+
+## True when this grid owns the tiled SHD (RGBA16F) Texture2DArray layers.
+func has_shade() -> bool:
+	return _shade != null
+
+
+## True when this grid owns the tiled ZN (RGBA8) Texture2DArray layers.
+func has_zones() -> bool:
+	return _zone != null
+
+
+## Sets a shader parameter on every valid bound material (pruning freed entries).
+func _set_bound_param(param: StringName, value: Variant) -> void:
+	var kept: Array[ShaderMaterial] = []
+	for m in _wet_bound:
+		if is_instance_valid(m):
+			m.set_shader_parameter(param, value)
+			kept.append(m)
+	_wet_bound = kept
+
+
+## Re-uploads dirty SHD (RGBA16F) tile layers touching document rect `rect` directly from `derive`.
+## Returns the number of dirty layers uploaded.
+func upload_shade(rect: Rect2i, derive: TerraDeriveFace) -> int:
+	if derive == null:
+		return 0
+	if _shade == null:
+		_build_shade(derive)
+		return _shade_images.size()
+	var dirty_tiles := _tiles_in(rect.grow(1) if rect.has_area() else rect, TILE / 2)
+	var bytes_per_layer := FIELDS_APRON * FIELDS_APRON * 8
+	for t in dirty_tiles:
+		var img := _image(derive, t, KIND_SHADE)
+		_shade_images[t] = img
+		_shade.update_layer(img, t)
+		shade_layers_uploaded += 1
+		shade_upload_bytes += bytes_per_layer
+	return dirty_tiles.size()
+
+
+## Direct C++ native ZN (kind 9, RGBA8) and ZC (kind 10, R8) dirty-tile upload API for callers
+## reading TerraDerive's native zone stage directly (biome-free maps, bypassing GroundZoneMaps
+## GDScript loops); live GroundZoneMaps updates use upload_zone_images() via its tiled sink.
+## Returns total layers uploaded.
+func upload_zones_from_derive(zn_rect: Rect2i, zc_rect: Rect2i, derive: TerraDeriveFace) -> int:
+	if derive == null:
+		return 0
+	var count := 0
+	if zn_rect.has_area():
+		if _zone == null:
+			_zone_images.clear()
+			for t in _tx * _ty:
+				_zone_images.append(_image(derive, t, KIND_ZONE))
+			_zone = Texture2DArray.new()
+			_zone.create_from_images(_zone_images)
+			_set_bound_param(&"grid_zn", _zone)
+			_set_bound_param(&"grid_zn_on", true)
+			var n := _zone_images.size()
+			zone_layers_uploaded += n
+			zone_upload_bytes += n * FIELDS_APRON * FIELDS_APRON * 4
+			count += n
+		else:
+			for t in _tiles_in(zn_rect.grow(1), TILE / 2):
+				var img := _image(derive, t, KIND_ZONE)
+				_zone_images[t] = img
+				_zone.update_layer(img, t)
+				zone_layers_uploaded += 1
+				zone_upload_bytes += FIELDS_APRON * FIELDS_APRON * 4
+				count += 1
+	if zc_rect.has_area():
+		if _char == null:
+			_char_images.clear()
+			for t in _tx * _ty:
+				_char_images.append(_image(derive, t, KIND_CHAR))
+			_char = Texture2DArray.new()
+			_char.create_from_images(_char_images)
+			_set_bound_param(&"grid_zc", _char)
+			_set_bound_param(&"grid_zc_on", true)
+			var n := _char_images.size()
+			zone_layers_uploaded += n
+			zone_upload_bytes += n * FIELDS_APRON * FIELDS_APRON
+			count += n
+		else:
+			for t in _tiles_in(zc_rect.grow(1), TILE / 2):
+				var img := _image(derive, t, KIND_CHAR)
+				_char_images[t] = img
+				_char.update_layer(img, t)
+				zone_layers_uploaded += 1
+				zone_upload_bytes += FIELDS_APRON * FIELDS_APRON
+				count += 1
+	return count
+
+
+## Uploads dirty tile layers for zone (RGBA8), char (R8), and biome (RGBA8) maps from CPU Images,
+## replacing whole-map ImageTexture.update() with per-tile Texture2DArray.update_layer().
+func upload_zone_images(
+	zone_img: Image, char_img: Image, biome_img: Image, dirty_rect: Rect2i = Rect2i()
+) -> int:
+	var doc_w := (_w - 1) / 2 + 1
+	var doc_h := (_h - 1) / 2 + 1
+	var full := Rect2i(0, 0, doc_w, doc_h)
+	var rect := dirty_rect.grow(1).intersection(full) if dirty_rect.has_area() else full
+	var dirty_tiles := _tiles_in(rect, TILE / 2)
+	var uploaded := 0
+	uploaded += _sync_image_array(
+		zone_img, dirty_tiles, 4, &"_zone", &"_zone_images", &"grid_zn", &"grid_zn_on"
+	)
+	uploaded += _sync_image_array(
+		char_img, dirty_tiles, 1, &"_char", &"_char_images", &"grid_zc", &"grid_zc_on"
+	)
+	uploaded += _sync_image_array(
+		biome_img, dirty_tiles, 4, &"_biome", &"_biome_images", &"grid_z2", &"grid_z2_on"
+	)
+	return uploaded
+
+
+func _on_zone_maps_update(
+	zone_img: Image, char_img: Image, biome_img: Image, dirty_rect: Rect2i
+) -> void:
+	upload_zone_images(zone_img, char_img, biome_img, dirty_rect)
+
+
+func _sync_image_array(
+	src: Image,
+	dirty_tiles: PackedInt32Array,
+	bpp: int,
+	tex_prop: StringName,
+	imgs_prop: StringName,
+	tex_uniform: StringName,
+	on_uniform: StringName
+) -> int:
+	var tex: Texture2DArray = get(tex_prop)
+	var imgs: Array[Image] = get(imgs_prop)
+	if src == null:
+		if tex != null:
+			set(tex_prop, null)
+			imgs.clear()
+			_set_bound_param(tex_uniform, null)
+			_set_bound_param(on_uniform, false)
+		return 0
+	var bytes_per_layer := FIELDS_APRON * FIELDS_APRON * bpp
+	if tex == null:
+		imgs.clear()
+		for t in _tx * _ty:
+			imgs.append(_tile_from_image(src, t, _tx))
+		tex = Texture2DArray.new()
+		tex.create_from_images(imgs)
+		set(tex_prop, tex)
+		_set_bound_param(tex_uniform, tex)
+		_set_bound_param(on_uniform, true)
+		zone_layers_uploaded += imgs.size()
+		zone_upload_bytes += imgs.size() * bytes_per_layer
+		return imgs.size()
+	for t in dirty_tiles:
+		var tile_img := _tile_from_image(src, t, _tx)
+		imgs[t] = tile_img
+		tex.update_layer(tile_img, t)
+		zone_layers_uploaded += 1
+		zone_upload_bytes += bytes_per_layer
+	return dirty_tiles.size()
+
+
+## Extracts tile `t` (FIELDS_APRON x FIELDS_APRON with 1-sample clamped apron) from whole-map
+## document image `src` using native Image.blit_rect().
+static func _tile_from_image(src: Image, t: int, tx: int) -> Image:
+	var w := src.get_width()
+	var h := src.get_height()
+	var doc_tile := TILE / 2
+	var ox := (t % tx) * doc_tile - 1
+	var oy := (t / tx) * doc_tile - 1
+	var dst := Image.create_empty(FIELDS_APRON, FIELDS_APRON, false, src.get_format())
+	var sx0 := maxi(ox, 0)
+	var sy0 := maxi(oy, 0)
+	var sx1 := mini(ox + FIELDS_APRON, w)
+	var sy1 := mini(oy + FIELDS_APRON, h)
+	if sx1 > sx0 and sy1 > sy0:
+		dst.blit_rect(src, Rect2i(sx0, sy0, sx1 - sx0, sy1 - sy0), Vector2i(sx0 - ox, sy0 - oy))
+	if ox < 0:
+		dst.blit_rect(dst, Rect2i(1, 0, 1, FIELDS_APRON), Vector2i(0, 0))
+	if ox + FIELDS_APRON > w and sx1 > sx0:
+		var last_x := sx1 - ox - 1
+		for lx in range(last_x + 1, FIELDS_APRON):
+			dst.blit_rect(dst, Rect2i(last_x, 0, 1, FIELDS_APRON), Vector2i(lx, 0))
+	if oy < 0:
+		dst.blit_rect(dst, Rect2i(0, 1, FIELDS_APRON, 1), Vector2i(0, 0))
+	if oy + FIELDS_APRON > h and sy1 > sy0:
+		var last_y := sy1 - oy - 1
+		for ly in range(last_y + 1, FIELDS_APRON):
+			dst.blit_rect(dst, Rect2i(0, last_y, FIELDS_APRON, 1), Vector2i(0, ly))
+	return dst
+
+
+## Packs the grid's current tiled SHD images back into a flat whole-map RGBAH byte buffer (for
+## GroundShadeField parity initialization without running GDScript GroundShadeField.bake()).
+func copy_shade_bytes(doc_w: int, doc_h: int) -> PackedByteArray:
+	if _shade_images.is_empty() or doc_w <= 0 or doc_h <= 0:
+		return PackedByteArray()
+	var whole := Image.create_empty(doc_w, doc_h, false, Image.FORMAT_RGBAH)
+	var doc_tile := TILE / 2
+	for t in _shade_images.size():
+		var ox := (t % _tx) * doc_tile
+		var oy := (t / _tx) * doc_tile
+		var cw := mini(doc_tile, doc_w - ox)
+		var ch := mini(doc_tile, doc_h - oy)
+		if cw > 0 and ch > 0:
+			whole.blit_rect(_shade_images[t], Rect2i(1, 1, cw, ch), Vector2i(ox, oy))
+	return whole.get_data()
 
 
 ## True while the bound materials read the wet dressing's layers (a settled landing keeps them up).
@@ -270,10 +528,25 @@ func tile_counts() -> Vector2i:
 	return Vector2i(_tx, _ty)
 
 
-## The bytes layer `tile` of `kind` (KIND_HEIGHTS or KIND_FIELDS) holds now; empty for none.
+## The bytes layer `tile` of `kind` holds now; empty for none.
 ## Read by tests: they compare it with the derive's own tile bytes.
 func layer_bytes(tile: int, kind: int) -> PackedByteArray:
-	var images := _height_images if kind == KIND_HEIGHTS else _field_images
+	var images: Array[Image]
+	match kind:
+		KIND_HEIGHTS:
+			images = _height_images
+		KIND_FIELDS:
+			images = _field_images
+		KIND_SHADE:
+			images = _shade_images
+		KIND_ZONE:
+			images = _zone_images
+		KIND_CHAR:
+			images = _char_images
+		KIND_BIOME:
+			images = _biome_images
+		_:
+			return PackedByteArray()
 	if tile < 0 or tile >= images.size():
 		return PackedByteArray()
 	return images[tile].get_data()
@@ -301,7 +574,9 @@ func height_range() -> Vector2:
 ## river bed then leaves the whole map's air where it was, while a sculpt of the dry ground still
 ## moves it. Vector2.ZERO for no tiles.
 func air_range() -> Vector2:
-	return air_span(_ranges, PackedInt32Array(_tiles.keys()), wet_reach(_wet_tiles, _tx), _water_low)
+	return air_span(
+		_ranges, PackedInt32Array(_tiles.keys()), wet_reach(_wet_tiles, _tx), _water_low
+	)
 
 
 ## The lows behind the valley air's relief (map frame): air_lows() over every tile with
@@ -460,11 +735,13 @@ func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: TerraDeriveFace) -> in
 	return layers
 
 
-## A landing's shade texels: the derive's SHD changed over document rect
-## `rect`; the painted ground's shade field copies them now (PainterGroundField, connected to
-## shade_changed), while `derive` is free to read.
+## A landing's shade texels: the derive's SHD changed over document rect `rect`; uploads dirty
+## SHD tile layers onto GroundGrid's grid_shd Texture2DArray first, then notifies
+## PainterGroundField (which keeps its CPU bytes and GroundFormMap current without a whole-map
+## ImageTexture.update()).
 func shade(rect: Rect2i, derive: TerraDeriveFace) -> void:
 	if rect.has_area():
+		upload_shade(rect, derive)
 		shade_changed.emit(rect, derive)
 
 
@@ -486,6 +763,7 @@ func _build(derive: TerraDeriveFace, material: ShaderMaterial) -> void:
 	_heights.create_from_images(_height_images)
 	_fields = Texture2DArray.new()
 	_fields.create_from_images(_field_images)
+	_build_shade(derive)
 	_caster = ShaderMaterial.new()
 	_caster.shader = load(CASTER_SHADER) as Shader
 	bind(material, self)
@@ -497,11 +775,43 @@ func _build(derive: TerraDeriveFace, material: ShaderMaterial) -> void:
 			_bound(t, derive)
 
 
+func _build_shade(derive: TerraDeriveFace) -> void:
+	if _tx * _ty <= 0:
+		return
+	var probe := derive.tile_bytes(0, KIND_SHADE)
+	if probe.size() != FIELDS_APRON * FIELDS_APRON * 8:
+		return
+	_shade_images.clear()
+	_shade_images.append(
+		Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGBAH, probe)
+	)
+	for t in range(1, _tx * _ty):
+		_shade_images.append(_image(derive, t, KIND_SHADE))
+	_shade = Texture2DArray.new()
+	_shade.create_from_images(_shade_images)
+	_set_bound_param(&"grid_shd", _shade)
+	_set_bound_param(&"grid_shd_on", true)
+
+
 func _image(derive: TerraDeriveFace, t: int, kind: int) -> Image:
 	var bytes: PackedByteArray = derive.tile_bytes(t, kind)
-	if kind == KIND_HEIGHTS:
-		return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RGBAF, bytes)
-	return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGF, bytes)
+	match kind:
+		KIND_HEIGHTS:
+			return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RGBAF, bytes)
+		KIND_SHADE:
+			return Image.create_from_data(
+				FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGBAH, bytes
+			)
+		KIND_ZONE:
+			return Image.create_from_data(
+				FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGBA8, bytes
+			)
+		KIND_CHAR:
+			return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_R8, bytes)
+		_:
+			return Image.create_from_data(
+				FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGF, bytes
+			)
 
 
 func _set_layer(derive: TerraDeriveFace, t: int, kind: int) -> void:
@@ -531,9 +841,9 @@ func _tiles_in(rect: Rect2i, side: int) -> PackedInt32Array:
 	return out
 
 
-## The tile's static grid: a vertex at every second derive sample of [64 tx, 64 tx + 64] per axis
-## (clipped at the grid), its global derive sample in UV; the map position is only the flat start
-## (the shader replaces it). Null for a tile with no area (the last column of a grid 64 k + 1 wide).
+## The tile's static grid: a vertex at every second derive sample of [128 tx, 128 tx + 128] per
+## axis (clipped at the grid), its global derive sample in UV; the map position is only the flat
+## start (the shader replaces it). Null for a tile with no area (last column of a 128 k + 1 grid).
 func _make_tile(t: int, material: ShaderMaterial) -> MeshInstance3D:
 	var i0 := (t % _tx) * TILE
 	var j0 := (t / _tx) * TILE

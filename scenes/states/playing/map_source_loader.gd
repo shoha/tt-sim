@@ -441,6 +441,8 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	if use_grid:
 		GroundGrid.attach(terrain, session.settled_derive())
 		session.take_fields_changed()
+		session.take_shade_changed()
+		session.take_zone_changed()
 		chunk_cells.clear()
 	var next := 0
 	while next < chunk_cells.size():
@@ -778,3 +780,5 @@ static func install(
 		if tool:
 			tool.configure(level.grid_cell_size, level.display_unit, level.display_unit_per_cell)
 		game_map.configure_grid(level)
+	if terrain and not game_map.authoring_mode:
+		terrain.release_play_intermediates()

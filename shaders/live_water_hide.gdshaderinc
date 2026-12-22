@@ -5,7 +5,7 @@
 // globals (from a live stroke's press until its grid drops after the release):
 //   live_water      xy the world x, z of derive sample 0; zw derive samples per world meter.
 //   live_water_b    x the tiles across, y 1 while on, zw the derive samples across and down.
-//   live_water_tex  one layer per derive tile: 66 x 66 RGF (level, depth), a one-sample apron.
+//   live_water_tex  one layer per derive tile: 130 x 130 RGF (level, depth), a one-sample apron.
 // Two rules read it:
 // - live_water_keep(origin), binary, per instance origin: a plant whose origin's nearest derive
 //   sample holds water at least LIVE_WATER_HIDE_DEPTH deep (ScatterHide.DEPTH_M, the rule its
@@ -24,7 +24,7 @@
 global uniform vec4 live_water;
 global uniform vec4 live_water_b;
 global uniform sampler2DArray live_water_tex;
-// The held wet dressing (probe water-giveway-2): GroundGrid's kind 6 layers (34 x 34 RGBA8 per derive
+// The held wet dressing (probe water-giveway-2): GroundGrid's kind 6 layers (66 x 66 RGBA8 per derive
 // tile on the document grid, half the derive's, with a one-sample apron; R bed weight, G shore
 // weight), the texture the held ground draws its bed and sand ring from, bound once at the press
 // (GroundGrid.set_wet_tiles) and refilled in place by upload_wet. Read only while live_water_b.y.
@@ -36,7 +36,7 @@ const float LIVE_WATER_GIVE_DEPTH = 0.08;
 // shore weight clears tall cover over TALL_SHORE (the strongest bank rule short of trees).
 const vec2 LIVE_WET_CLEAR = vec2(0.15, 0.5);
 const vec2 LIVE_SHORE_CLEAR = vec2(0.2, 0.7);
-const int LIVE_WET_TILE = 32;
+const int LIVE_WET_TILE = 64;
 
 // The held wet dressing's (bed, shore) at world `p`, bilinear on the document grid; 0 outside.
 vec2 live_wet_at(vec3 p) {
@@ -108,7 +108,7 @@ float live_wet_keep(vec3 p) {
 	}
 	return mix(1.0, live_wet_held(p), s);
 }
-const int LIVE_WATER_TILE = 64;
+const int LIVE_WATER_TILE = 128;
 
 // True where a plant at world `origin` stands in the live stroke's water (its origin's nearest
 // derive sample at least LIVE_WATER_HIDE_DEPTH deep) while the give-way has any strength.

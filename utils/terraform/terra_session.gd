@@ -100,6 +100,9 @@ var _paint_changed := Rect2i()
 var _fields_changed := Rect2i()
 ## The same union for the shade texels (SHD), in document samples (take_shade_changed()).
 var _shade_changed := Rect2i()
+## The same union for the native zone/char texels (ZN/ZC), in document samples.
+var _zone_changed := Rect2i()
+var _char_changed := Rect2i()
 ## The same union for the wet dressing (WD), in document samples (take_wet_changed()).
 var _wet_changed := Rect2i()
 ## True once set_painted() turned the derive's Painted stages on.
@@ -189,9 +192,14 @@ func water_at(x: float, z: float) -> float:
 
 
 ## Every digest of the settled derive (TerraCache.digests_of: name -> int), or {} while not
-## is_ready() (TerraDerive.digests() must not run during derive_async).
+## is_ready() (TerraDerive.digests() must not run during derive_async). Restores intermediates
+## first if release_intermediates() was called in Play mode.
 func digests() -> Dictionary:
-	return TerraCache.digests_of(_derive) if is_ready() else {}
+	if not is_ready():
+		return {}
+	if not _derive.has_intermediates():
+		_derive.restore_intermediates()
+	return TerraCache.digests_of(_derive)
 
 
 ## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests:
@@ -405,12 +413,35 @@ func take_fields_changed() -> Rect2i:
 	return out
 
 
-## As take_fields_changed(), for the shade texels (SHD): what the painted ground's shade field
-## copies from the derive (PainterGroundField, through GroundGrid.shade).
+## As take_fields_changed(), for the shade texels (SHD): what GroundGrid uploads to grid_shd and
+## PainterGroundField copies into its bytes.
 func take_shade_changed() -> Rect2i:
 	var out := _shade_changed
 	_shade_changed = Rect2i()
 	return out
+
+
+## As take_fields_changed(), for the native zone/char texels (ZN/ZC, kinds 9/10) in document
+## samples: drained by GroundGrid.upload_zones_from_derive() callers and TerraBridge landings so
+## pending rects never accumulate unboundedly.
+func take_zone_changed() -> Dictionary:
+	var out := {"zone": _zone_changed, "char": _char_changed}
+	_zone_changed = Rect2i()
+	_char_changed = Rect2i()
+	return out
+
+
+## Playing-mode RAM diet: frees sculpting-only intermediates on the settled derive (returns bytes
+## reclaimed, or 0 while not is_ready()). Subsequent edits lazily re-allocate and re-derive.
+func release_intermediates() -> int:
+	if not is_ready():
+		return 0
+	return _derive.release_intermediates()
+
+
+## True while the derive holds full sculpting intermediates.
+func has_intermediates() -> bool:
+	return _derive != null and _derive.has_intermediates()
 
 
 ## Turns the derive's Painted stages on with the document's plan as it is now
@@ -489,6 +520,8 @@ func capture_for_save() -> bool:
 	if not is_ready() or not _stages.is_empty():
 		return false
 	if not _record_current:
+		if not _derive.has_intermediates():
+			_derive.restore_intermediates()
 		terra.derived = TerraCache.make_record(terra, doc, _derive)
 		_record_current = true
 	return true
@@ -676,6 +709,12 @@ func _note(result: Dictionary) -> void:
 	var shd: Rect2i = painted.get("SHD", Rect2i())
 	if shd.has_area():
 		_shade_changed = shd if not _shade_changed.has_area() else _shade_changed.merge(shd)
+	var zn: Rect2i = painted.get("ZN", Rect2i())
+	if zn.has_area():
+		_zone_changed = zn if not _zone_changed.has_area() else _zone_changed.merge(zn)
+	var zc: Rect2i = painted.get("ZC", Rect2i())
+	if zc.has_area():
+		_char_changed = zc if not _char_changed.has_area() else _char_changed.merge(zc)
 	var wd: Rect2i = painted.get("WD", Rect2i())
 	if wd.has_area():
 		_wet_changed = wd if not _wet_changed.has_area() else _wet_changed.merge(wd)

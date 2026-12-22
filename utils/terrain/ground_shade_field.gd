@@ -30,6 +30,11 @@ const REACH := 6
 var width := 0
 var depth := 0
 var step := Vector2.ONE
+## When true (GroundGrid owns grid_shd Texture2DArray), skip whole-map ImageTexture.update().
+var tiled_only := false
+## Telemetry for whole-map GPU texture uploads (tests, benchmarks).
+var whole_uploads := 0
+var whole_upload_bytes := 0
 
 var _raw := PackedFloat32Array()
 var _blur1 := PackedFloat32Array()
@@ -59,11 +64,34 @@ func bake(doc: MapDocument) -> void:
 	_upload()
 
 
+## Initializes this field's metadata and texel bytes directly from precomputed SHD bytes (e.g.
+## GroundGrid's native C++ SHD tiles), avoiding the O(area) GDScript blur/gradient/steep/pack bake
+## and skipping whole-map GPU texture upload when `tiled_only` is true.
+func init_bytes(doc: MapDocument, texels: PackedByteArray) -> bool:
+	var w := doc.samples_x()
+	var h := doc.samples_z()
+	if texels.size() != w * h * 8:
+		return false
+	width = w
+	depth = h
+	step = doc.sample_step()
+	_bytes = texels
+	for values: PackedFloat32Array in [_raw, _blur1, _smooth, _gx, _gz, _ny, _steep]:
+		values.clear()
+	_upload()
+	return true
+
+
 ## Follows a height edit of `doc` inside `rect` (samples): rewrites the texels the changed heights
 ## reach and returns their rectangle, empty when no height in `rect` changed (a mask edit). A
 ## document of another size than the baked one is baked whole.
 func update(doc: MapDocument, rect: Rect2i) -> Rect2i:
-	if doc.samples_x() != width or doc.samples_z() != depth or doc.sample_step() != step:
+	if (
+		doc.samples_x() != width
+		or doc.samples_z() != depth
+		or doc.sample_step() != step
+		or _raw.size() != width * depth
+	):
 		bake(doc)
 		return Rect2i(0, 0, width, depth)
 	var grid := Rect2i(0, 0, width, depth)
@@ -120,12 +148,28 @@ func clone() -> GroundShadeField:
 ## this is the form a pouring fall's carve has not yet cut (PainterGroundField's pour field).
 func restaged(doc: MapDocument, rect: Rect2i) -> GroundShadeField:
 	var c := clone()
+	c.tiled_only = false
 	var grid := Rect2i(0, 0, width, depth)
 	var r := rect.intersection(grid)
 	if not matches(doc) or not r.has_area():
 		return c
-	c._read_heights(doc, r.grow(REACH).intersection(grid))
-	c._run_stages(r)
+	var count := width * depth
+	if c._raw.size() != count:
+		for values: PackedFloat32Array in [
+			c._raw, c._blur1, c._smooth, c._gx, c._gz, c._ny, c._steep
+		]:
+			values.resize(count)
+		# Narrowing halo chain so no stage reads zeroed uncomputed entries and _bytes outside `r`
+		# is never clobbered: raw (r+6) -> blur1 (r+4) -> smooth (r+2) -> grad/steep (r+1) -> pack (r).
+		c._read_heights(doc, r.grow(REACH).intersection(grid))
+		c._blur(c._raw, c._blur1, r.grow(4).intersection(grid))
+		c._blur(c._blur1, c._smooth, r.grow(2).intersection(grid))
+		c._gradient(r.grow(1).intersection(grid))
+		c._steepness(r.grow(1).intersection(grid))
+		c._pack(r)
+	else:
+		c._read_heights(doc, r.grow(REACH).intersection(grid))
+		c._run_stages(r)
 	c.texture()
 	return c
 
@@ -187,12 +231,14 @@ func _image() -> Image:
 ## another size ("new image dimensions must match") and would leave the first map's field on the
 ## ground. The ImageTexture object stays the same, so the materials bound to it follow.
 func _upload() -> void:
-	if _texture == null:
+	if tiled_only or _texture == null:
 		return
 	if _texture.get_width() == width and _texture.get_height() == depth:
 		_texture.update(_image())
 	else:
 		_texture.set_image(_image())
+	whole_uploads += 1
+	whole_upload_bytes += _bytes.size()
 
 
 ## Copies `doc`'s heights inside `rect` and returns the rectangle of the samples that changed.
@@ -293,7 +339,9 @@ func _steepness(rect: Rect2i) -> void:
 		var below := mini(z + 1, zmax) * width
 		for x in range(rect.position.x, rect.end.x):
 			var c := _raw[row + x]
-			var dx := maxf(absf(_raw[row + mini(x + 1, xmax)] - c), absf(c - _raw[row + maxi(x - 1, 0)]))
+			var dx := maxf(
+				absf(_raw[row + mini(x + 1, xmax)] - c), absf(c - _raw[row + maxi(x - 1, 0)])
+			)
 			var dz := maxf(absf(_raw[below + x] - c), absf(c - _raw[above + x]))
 			# The two axes' steps as one gradient: a face reads the same whichever way it is turned
 			# to the grid (with the larger axis alone a diagonal 50 degree face read as 39).
@@ -324,8 +372,12 @@ func _pack(rect: Rect2i) -> void:
 			)
 			div += (_gz[above + x] * _ny[above + x] - _gz[below + x] * _ny[below + x]) * inv_dz
 			var soft := 4.0 * _steep[i]
-			soft += 2.0 * (_steep[row + xa] + _steep[row + xb] + _steep[above + x] + _steep[below + x])
-			soft += _steep[above + xa] + _steep[above + xb] + _steep[below + xa] + _steep[below + xb]
+			soft += (
+				2.0 * (_steep[row + xa] + _steep[row + xb] + _steep[above + x] + _steep[below + x])
+			)
+			soft += (
+				_steep[above + xa] + _steep[above + xb] + _steep[below + xa] + _steep[below + xb]
+			)
 			var o := i * 8
 			_bytes.encode_half(o, _gx[i])
 			_bytes.encode_half(o + 2, _gz[i])
