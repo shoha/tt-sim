@@ -61,9 +61,9 @@ var _grid := Vector2i.ZERO
 var _origin := Vector2.ZERO
 var _step := Vector2.ONE
 ## The cut in flight ({"task", "tiles", "h", "wl", "grid", "origin", "step", "out"}), or {}; the
-## sample rect followed while it ran (cut when it lands).
+## tiles followed while it ran (cut when it lands).
 var _job: Dictionary = {}
-var _pending := Rect2i()
+var _pending_tiles: Dictionary = {}
 ## Cut tiles waiting for a landing frame: tile -> cut().
 var _landing: Dictionary = {}
 ## Per tile: its StaticBody3D, its zones and the cut they were made from.
@@ -127,36 +127,95 @@ func follow(
 		rect = MaskBrush.merge_rect(moved_h, moved_wl)
 	if not rect.has_area():
 		return rect
-	if not _touches_water(rect):
+	var candidates := tiles_of(_grid, rect)
+	var wet_tiles := _filter_wet_tiles(derive, candidates)
+	if wet_tiles.is_empty():
 		return Rect2i()
-	_pending = MaskBrush.merge_rect(_pending, rect)
+	for tile in wet_tiles:
+		_pending_tiles[tile] = true
 	if _job.is_empty():
 		_start()
 	return rect
 
 
-## True when any tile `rect` reaches already holds water (body, zone, landing, in-flight cut or
-## pending follow) or any sample of `rect` now stands under water (`_wl > _h`).
-func _touches_water(rect: Rect2i) -> bool:
-	var tiles := tiles_of(_grid, rect)
+## Filters candidate tiles to those that either already hold water state (and must be updated or
+## cleared) or overlap a derive tile where `derive.tile_has_water(t)` is true (with a direct
+## sample check fallback when derive tile geometry is unavailable). Works for both TILE = 64 and
+## TILE = 128 derive grids.
+func _filter_wet_tiles(derive: TerraDeriveFace, candidates: Array[Vector2i]) -> Array[Vector2i]:
 	var in_flight: Array = _job.get("tiles", [])
-	var queued: Array[Vector2i] = []
-	if _pending.has_area():
-		queued = tiles_of(_grid, _pending)
-	for tile in tiles:
+	var g: Dictionary = derive.grid() if derive != null else {}
+	var dw := int(g.get("w", 0))
+	var dh := int(g.get("h", 0))
+	var dtx := derive.tiles_x() if derive != null else 0
+	var dty := derive.tiles_y() if derive != null else 0
+	var dt := _derive_tile_side(dw, dh, dtx, dty)
+	var out: Array[Vector2i] = []
+	for tile in candidates:
 		if (
 			_bodies.has(tile)
 			or _zones.has(tile)
 			or _landing.has(tile)
+			or _cuts.has(tile)
+			or _pending_tiles.has(tile)
 			or tile in in_flight
-			or tile in queued
 		):
-			return true
-	var clipped := rect.intersection(Rect2i(Vector2i.ZERO, _grid))
+			out.append(tile)
+			continue
+		if dt > 0:
+			if _derive_tile_wet(derive, tile, dw, dh, dtx, dty, dt):
+				out.append(tile)
+		elif _tile_has_wet_sample(tile):
+			out.append(tile)
+	return out
+
+
+## Determines the derive grid's tile side (64 or 128 derive samples) from its dimensions and tile
+## counts; -1 if unknown so callers fall back to scanning document samples.
+static func _derive_tile_side(dw: int, dh: int, dtx: int, dty: int) -> int:
+	if dw < 2 or dh < 2 or dtx < 1 or dty < 1:
+		return -1
+	for side: int in [64, 128]:
+		if ceili(float(dw) / float(side)) == dtx and ceili(float(dh) / float(side)) == dty:
+			return side
+	return -1
+
+
+## True when any derive tile overlapping document water-body tile `tile` reports tile_has_water().
+static func _derive_tile_wet(
+	derive: TerraDeriveFace, tile: Vector2i, dw: int, dh: int, dtx: int, dty: int, dt: int
+) -> bool:
+	var x0 := clampi(tile.x * TILE * 2, 0, dw - 1)
+	var z0 := clampi(tile.y * TILE * 2, 0, dh - 1)
+	var x1 := clampi((tile.x + 1) * TILE * 2, x0, dw - 1)
+	var z1 := clampi((tile.y + 1) * TILE * 2, z0, dh - 1)
+	@warning_ignore("integer_division")
+	var tx0 := clampi(x0 / dt, 0, dtx - 1)
+	@warning_ignore("integer_division")
+	var tz0 := clampi(z0 / dt, 0, dty - 1)
+	@warning_ignore("integer_division")
+	var tx1 := clampi(x1 / dt, tx0, dtx - 1)
+	@warning_ignore("integer_division")
+	var tz1 := clampi(z1 / dt, tz0, dty - 1)
+	for tz in range(tz0, tz1 + 1):
+		var row := tz * dtx
+		for tx in range(tx0, tx1 + 1):
+			if derive.tile_has_water(row + tx):
+				return true
+	return false
+
+
+## Direct dry-tile predicate on `_h` / `_wl` over the inclusive corners of `tile`.
+func _tile_has_wet_sample(tile: Vector2i) -> bool:
+	var cells := Rect2i(tile * TILE, Vector2i(TILE, TILE)).intersection(
+		Rect2i(0, 0, maxi(_grid.x - 1, 0), maxi(_grid.y - 1, 0))
+	)
+	if not cells.has_area():
+		return false
 	var nx := _grid.x
-	for z in range(clipped.position.y, clipped.end.y):
+	for z in range(cells.position.y, cells.end.y + 1):
 		var row := z * nx
-		for x in range(clipped.position.x, clipped.end.x):
+		for x in range(cells.position.x, cells.end.x + 1):
 			var i := row + x
 			if _wl[i] > _h[i]:
 				return true
@@ -172,7 +231,7 @@ func levels() -> Dictionary:
 
 ## True while a cut runs or cut tiles wait to land.
 func is_building() -> bool:
-	return not (_job.is_empty() and _landing.is_empty() and not _pending.has_area())
+	return not (_job.is_empty() and _landing.is_empty() and _pending_tiles.is_empty())
 
 
 ## Lands everything followed now (the load, tests): a cut in flight is waited for only once it has
@@ -190,7 +249,7 @@ func finish() -> void:
 				var out := {}
 				_cut_into(job, out)
 				_landing.merge(out, true)
-		if _pending.has_area():
+		if not _pending_tiles.is_empty():
 			var job := _new_job()
 			_cut_into(job, job["out"])
 			_landing.merge(job["out"], true)
@@ -232,8 +291,26 @@ static func tiles_of(grid: Vector2i, rect: Rect2i) -> Array[Vector2i]:
 
 ## Tile `tile`'s water (any thread): {"faces": its wet cells' triangles at WL (world, the map
 ## frame), "zones": [{"level", "rect" (world XZ)}] one per level}, from document-grid `h` and `wl`
-## of grid `grid` whose sample (0, 0) is at world `origin`, `step` apart.
+## of grid `grid` whose sample (0, 0) is at world `origin`, `step` apart. Runs in pure C++17 via
+## WaterBodiesNative when available, with a bit-exact GDScript fallback.
 static func cut(
+	h: PackedFloat32Array,
+	wl: PackedFloat32Array,
+	grid: Vector2i,
+	origin: Vector2,
+	step: Vector2,
+	tile: Vector2i
+) -> Dictionary:
+	if WaterBodiesNative.active():
+		var native := WaterBodiesNative.cut_tile(h, wl, grid, origin, step, tile, TILE)
+		if not native.is_empty():
+			return native
+	return cut_gdscript(h, wl, grid, origin, step, tile)
+
+
+## Reference GDScript implementation of cut() (used when native is absent or forced off, and for
+## native-vs-GDScript parity tests). Skips dry tiles before allocating working arrays.
+static func cut_gdscript(
 	h: PackedFloat32Array,
 	wl: PackedFloat32Array,
 	grid: Vector2i,
@@ -244,6 +321,20 @@ static func cut(
 	var cells := Rect2i(tile * TILE, Vector2i(TILE, TILE)).intersection(
 		Rect2i(0, 0, maxi(grid.x - 1, 0), maxi(grid.y - 1, 0))
 	)
+	if not cells.has_area():
+		return {"faces": PackedVector3Array(), "zones": [] as Array[Dictionary]}
+	var any_wet := false
+	for z in range(cells.position.y, cells.end.y + 1):
+		var row := z * grid.x
+		for x in range(cells.position.x, cells.end.x + 1):
+			var idx := row + x
+			if wl[idx] > h[idx]:
+				any_wet = true
+				break
+		if any_wet:
+			break
+	if not any_wet:
+		return {"faces": PackedVector3Array(), "zones": [] as Array[Dictionary]}
 	var faces := PackedVector3Array()
 	faces.resize(cells.get_area() * 6)
 	var n := 0
@@ -289,6 +380,8 @@ static func cut(
 			tops[i] = top
 			sloped[i] = 1 if span > SLOPE_EPS_M and span < SLOPE_MAX_M else 0
 	faces.resize(n)
+	if n == 0:
+		return {"faces": faces, "zones": [] as Array[Dictionary]}
 	return {"faces": faces, "zones": _zones_of(cells, keys, tops, sloped, origin, step)}
 
 
@@ -389,11 +482,14 @@ func _start() -> void:
 	set_process(true)
 
 
-## A cut of the followed rect over snapshots of the kept arrays (copy-on-write: the next follow's
+## A cut of the followed tiles over snapshots of the kept arrays (copy-on-write: the next follow's
 ## write_doc copies them, the worker never sees it).
 func _new_job() -> Dictionary:
-	var job := {
-		"tiles": tiles_of(_grid, _pending),
+	var tiles: Array[Vector2i] = []
+	tiles.assign(_pending_tiles.keys())
+	_pending_tiles.clear()
+	return {
+		"tiles": tiles,
 		"h": _h.duplicate(),
 		"wl": _wl.duplicate(),
 		"grid": _grid,
@@ -401,8 +497,6 @@ func _new_job() -> Dictionary:
 		"step": _step,
 		"out": {},
 	}
-	_pending = Rect2i()
-	return job
 
 
 static func _cut_job(job: Dictionary) -> void:
@@ -410,19 +504,29 @@ static func _cut_job(job: Dictionary) -> void:
 
 
 static func _cut_into(job: Dictionary, out: Dictionary) -> void:
-	for tile: Vector2i in job["tiles"]:
-		out[tile] = cut(job["h"], job["wl"], job["grid"], job["origin"], job["step"], tile)
+	var tiles: Array = job["tiles"]
+	if tiles.is_empty():
+		return
+	if WaterBodiesNative.active():
+		var batch := WaterBodiesNative.cut_tiles(
+			job["h"], job["wl"], job["grid"], job["origin"], job["step"], tiles, TILE
+		)
+		if not batch.is_empty():
+			out.merge(batch, true)
+			return
+	for tile: Vector2i in tiles:
+		out[tile] = cut_gdscript(job["h"], job["wl"], job["grid"], job["origin"], job["step"], tile)
 
 
-## One landing frame: a finished cut joins the landing (and the rect followed meanwhile starts its
-## own), then tiles are set until `budget_usec` or LAND_FACES is spent (at least one; negative:
-## all).
+## One landing frame: a finished cut joins the landing (and the tiles followed meanwhile start
+## their own), then tiles are set until `budget_usec` or LAND_FACES is spent (at least one;
+## negative: all).
 func _land(budget_usec: int) -> void:
 	if not _job.is_empty() and WorkerThreadPool.is_task_completed(int(_job.task)):
 		WorkerThreadPool.wait_for_task_completion(int(_job.task))
 		_landing.merge(_job["out"], true)
 		_job = {}
-		if _pending.has_area():
+		if not _pending_tiles.is_empty():
 			_start()
 	var started := Time.get_ticks_usec()
 	var faces := 0
@@ -494,7 +598,7 @@ func _clear() -> void:
 	if not _job.is_empty():
 		TerraSession.park_task(int(_job.task))
 	_job = {}
-	_pending = Rect2i()
+	_pending_tiles.clear()
 	_landing.clear()
 	for tile: Vector2i in _zones:
 		for zone: WaterZone in _zones[tile]:

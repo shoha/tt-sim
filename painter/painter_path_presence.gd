@@ -41,9 +41,11 @@ func _init() -> void:
 
 
 ## Brings the counts up to `doc`'s surface weights (MapDocument header: an index plane, then a
-## weight plane, four bytes a sample each). Returns the changed spans (row_spans()) measured from
-## the last weights, which on a new document, a resize or a first call are all zero.
-func update(doc: MapDocument) -> PackedInt32Array:
+## weight plane, four bytes a sample each). When `dirty_rect` has an area and this instance already
+## holds `doc` at the same grid size, only rows and columns inside `dirty_rect` are compared and
+## copied in place into `_copy` (eliminating 33.6 MB whole-map comparisons and copies on 512 m
+## maps). Returns the changed spans (row_spans()) measured from the last weights.
+func update(doc: MapDocument, dirty_rect := Rect2i()) -> PackedInt32Array:
 	updates += 1
 	var sx := doc.samples_x()
 	var sz := doc.samples_z()
@@ -51,17 +53,71 @@ func update(doc: MapDocument) -> PackedInt32Array:
 	if weights.size() != sx * sz * MapDocument.SURFACE_BYTES:
 		_reset(doc, sx, sz, 0)
 		return PackedInt32Array()
-	if doc.get_instance_id() != _doc_id or sx != _sx or sz != _sz or _copy.size() != weights.size():
+	var same_doc := (
+		doc.get_instance_id() == _doc_id
+		and sx == _sx
+		and sz == _sz
+		and _copy.size() == weights.size()
+	)
+	if not same_doc:
 		_reset(doc, sx, sz, weights.size())
+	var n4 := sx * sz * MapDocument.SURFACE_CHANNELS
+	if same_doc and dirty_rect.has_area():
+		var spans := row_spans_rect(weights, _copy, sx, sz, dirty_rect)
+		if spans.is_empty():
+			return spans
+		for s in range(0, spans.size(), 3):
+			var first := spans[s + 1]
+			var last := spans[s + 2]
+			_count(_copy, n4, first, last, -1)
+			_count(weights, n4, first, last, 1)
+			for i in range(first, last):
+				_copy[i] = weights[i]
+				_copy[n4 + i] = weights[n4 + i]
+		return spans
 	if weights == _copy:
 		return PackedInt32Array()
-	var n4 := sx * sz * MapDocument.SURFACE_CHANNELS
 	var spans := row_spans(weights, _copy, sx, sz)
 	for s in range(0, spans.size(), 3):
 		_count(_copy, n4, spans[s + 1], spans[s + 2], -1)
 		_count(weights, n4, spans[s + 1], spans[s + 2], 1)
 	_copy = weights.duplicate()
 	return spans
+
+
+## Like row_spans(), restricted to sample rectangle `rect` (clipped to `sx` x `sz`): scans only the
+## rows and column byte slices overlapping `rect` in both planes. Pure.
+static func row_spans_rect(
+	a: PackedByteArray, b: PackedByteArray, sx: int, sz: int, rect: Rect2i
+) -> PackedInt32Array:
+	var clipped := rect.intersection(Rect2i(0, 0, sx, sz))
+	var out := PackedInt32Array()
+	if not clipped.has_area():
+		return out
+	var n4 := sx * sz * MapDocument.SURFACE_CHANNELS
+	var row := sx * MapDocument.SURFACE_CHANNELS
+	var col_lo := clipped.position.x * MapDocument.SURFACE_CHANNELS
+	var col_hi := clipped.end.x * MapDocument.SURFACE_CHANNELS
+	for r in range(clipped.position.y, clipped.end.y):
+		var at := r * row
+		var seg_lo := at + col_lo
+		var seg_hi := at + col_hi
+		var span := _span(a, b, seg_lo, seg_hi)
+		var weight_span := _span(a, b, n4 + seg_lo, n4 + seg_hi)
+		if span.x < 0 and weight_span.x < 0:
+			continue
+		var lo := seg_hi
+		var hi := seg_lo - 1
+		if span.x >= 0:
+			lo = mini(lo, span.x)
+			hi = maxi(hi, span.y)
+		if weight_span.x >= 0:
+			lo = mini(lo, weight_span.x - n4)
+			hi = maxi(hi, weight_span.y - n4)
+		var first := lo - lo % MapDocument.SURFACE_CHANNELS
+		var last := hi - hi % MapDocument.SURFACE_CHANNELS + MapDocument.SURFACE_CHANNELS
+		out.append_array([r, first, last])
+	return out
 
 
 ## The rows where surface weights `a` and `b` (the same size, `sx` x `sz` samples) differ in either

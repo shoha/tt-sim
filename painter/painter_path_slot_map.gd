@@ -77,6 +77,7 @@ var _plane := PackedFloat32Array()
 var _tmp := PackedFloat32Array()
 var _blur := PackedFloat32Array()
 var _bytes := PackedByteArray()
+var _tex: ImageTexture = null
 ## A sample's new plane values (a slot each), and the slots whose plane an update changed.
 var _vals := PackedFloat64Array()
 var _dirty := PackedByteArray()
@@ -99,6 +100,7 @@ func _drop() -> void:
 	_plane = PackedFloat32Array()
 	_tmp = PackedFloat32Array()
 	_blur = PackedFloat32Array()
+	_tex = null
 
 
 ## Whether the kept planes are those of `presence`'s weights before its next update, for the slots
@@ -136,16 +138,20 @@ func texture(
 	kept: bool
 ) -> ImageTexture:
 	if kept:
+		if spans.is_empty() and _tex != null:
+			_synced = presence.updates
+			return _tex
 		_apply(doc.surface_weights, spans)
 	else:
 		# Needed now: a worker build that has not landed is let go, and the planes built here.
 		cancel()
 		_rebuild(doc, ids)
 	_synced = presence.updates
-	# A new texture a call, as the full pass makes: one upload of an R8 image.
-	return ImageTexture.create_from_image(
+	# A new texture when bytes changed (headless dummy renderer ignores update() in get_image()).
+	_tex = ImageTexture.create_from_image(
 		Image.create_from_data(_sx, _sz, false, Image.FORMAT_R8, _bytes)
 	)
+	return _tex
 
 
 ## Keeps the planes in step through a bind that needs no slot map, `painted` (presence
@@ -335,6 +341,7 @@ func _adopt(doc: MapDocument, presence: PainterPathPresence) -> void:
 	_tmp = built._tmp
 	_blur = built._blur
 	_bytes = built._bytes
+	_tex = null
 	_vals = built._vals
 	_dirty = built._dirty
 	if presence.updates != int(job["updates"]):

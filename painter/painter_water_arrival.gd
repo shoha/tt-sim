@@ -98,6 +98,8 @@ var count := 0
 var ghosts := {}
 ## The samples prune() let go, as a grid rect (their tiles are rebuilt without them).
 var pruned := Rect2i()
+## Reference clock epoch for RGBA16F tiled arrival uploads (arr_base_t).
+var base_t := 0.0
 
 
 ## A copy that shares nothing writable (the worker's job runs on it).
@@ -108,6 +110,7 @@ func clone() -> PainterWaterArrival:
 	c.end_t = end_t
 	c.first_t = first_t
 	c.ghosts = ghosts.duplicate()
+	c.base_t = base_t
 	return c
 
 
@@ -543,6 +546,7 @@ func _fit(grid: Vector2i) -> void:
 		data[k] = 0.0
 	end_t = NONE_T
 	first_t = NONE_T
+	base_t = 0.0
 	ghosts.clear()
 
 

@@ -136,10 +136,16 @@ var _zone_whole := true
 ## other synchronously.
 var _zone_skirt := false
 var _zone_doc: Array = []
-## The path slot map's inputs at its last bind: [surface ids, base surface, surface weights, sx, sz]
-## (copies of the document's arrays).
-var _path_key: Array = []
-## Which surfaces are painted anywhere, kept from the rows each bind finds changed.
+## Compact metadata key for the path slot map: [doc instance id, surface ids, base surface, sx, sz]
+## (never duplicates or compares whole-map surface_weights).
+var _path_meta_key: Array = []
+## Samples dirtied since the last path-slot update, plus held-surface edits waiting for
+## held_surfaces_written, whole-refresh flag, and monotonic generation counter.
+var _path_dirty := Rect2i()
+var _path_held_dirty := Rect2i()
+var _path_whole := true
+var _path_generation := 0
+## Which surfaces are painted anywhere, kept from the dirty rect / changed rows each bind sees.
 var _path_presence := PainterPathPresence.new()
 ## Monotonic counter bumped on whole painted-ground changes (tone, sheet, mood, fresh zone build)
 ## so GroundClipmap invalidates and rebakes without rebuilding on local edit patches.
@@ -277,7 +283,10 @@ func release() -> void:
 	_zone_whole = true
 	_zone_skirt = false
 	_zone_doc = []
-	_path_key = []
+	_path_meta_key = []
+	_path_dirty = Rect2i()
+	_path_held_dirty = Rect2i()
+	_path_whole = true
 	applied = {}
 
 
@@ -400,6 +409,8 @@ func _unbind() -> void:
 			_terrain.child_entered_tree.disconnect(_on_terrain_child)
 		if _terrain.ground_edited.is_connected(_on_ground_edited):
 			_terrain.ground_edited.disconnect(_on_ground_edited)
+		if _terrain.held_surfaces_written.is_connected(_on_held_surfaces_written):
+			_terrain.held_surfaces_written.disconnect(_on_held_surfaces_written)
 	for scatter in _scatters:
 		if not is_instance_valid(scatter):
 			continue
@@ -426,13 +437,28 @@ func _on_terrain_child(node: Node) -> void:
 		_queue_zone()
 
 
-## An edit of the samples in `rect`: the next zone rebuild redoes that rectangle (GroundZoneMaps).
+## An edit of the samples in `rect`: the next zone rebuild redoes that rectangle (GroundZoneMaps)
+## and scans only `rect` for path-slot presence updates.
 func _on_ground_edited(rect: Rect2i) -> void:
 	_zone_dirty = _zone_dirty.merge(rect) if _zone_dirty.has_area() else rect
+	_path_dirty = _path_dirty.merge(rect) if _path_dirty.has_area() else rect
+	if is_instance_valid(_terrain) and _terrain.held_surfaces.is_valid():
+		_path_held_dirty = _path_held_dirty.merge(rect) if _path_held_dirty.has_area() else rect
 	_queue_zone()
 	if _occlusion != null:
 		_occlusion.ground_edited(rect)
 	_queue_occlusion()
+
+
+func _on_held_surfaces_written() -> void:
+	if _path_held_dirty.has_area():
+		_path_dirty = (
+			_path_dirty.merge(_path_held_dirty) if _path_dirty.has_area() else _path_held_dirty
+		)
+		_path_held_dirty = Rect2i()
+	else:
+		_path_whole = true
+	_queue_zone()
 
 
 ## A landing of `cells` of `scatter`: the painted trees follow those cells alone. The stand-in and
@@ -768,6 +794,7 @@ func _rebuild_zone() -> void:
 		_zone_skirt = false
 		_zone_doc = doc_key
 		_zone_dirty = Rect2i()
+		_path_whole = true
 		_paint_version += 1
 	elif _zone_skirt:
 		# The skirt again on the document the maps show (a water swap's river exits): the whole build
@@ -778,13 +805,14 @@ func _rebuild_zone() -> void:
 		_watch_zone_build()
 		_zone_skirt = false
 		_zone_dirty = Rect2i()
+		_path_whole = true
 	elif _zones.building():
 		pass  # Edits wait in _zone_dirty for the landing (_on_zone_frame), which queues this again.
 	elif _zone_dirty.has_area() and _terrain.held_surfaces.is_valid():
 		# A held paint stroke on the terrain core: the rect reads the derive's planes; its settled
 		# write (held_surfaces_written) leaves the maps for the path slots' rebuild.
-		if not _terrain.held_surfaces_written.is_connected(_queue_zone):
-			_terrain.held_surfaces_written.connect(_queue_zone, CONNECT_ONE_SHOT)
+		if not _terrain.held_surfaces_written.is_connected(_on_held_surfaces_written):
+			_terrain.held_surfaces_written.connect(_on_held_surfaces_written, CONNECT_ONE_SHOT)
 		if _zones.update_from(doc, _zone_dirty, _terrain.held_surfaces):
 			_zone_dirty = Rect2i()
 			if _zones.building():
@@ -822,17 +850,21 @@ func _rebuild_zone() -> void:
 			&"base_meadow", 1.0 if GroundRoles.surface_role(doc.base_surface) == "meadow" else 0.0
 		)
 	var paths_at := Time.get_ticks_usec()
-	var path_key: Array = [
-		doc.surface_ids, doc.base_surface, doc.surface_weights, doc.samples_x(), doc.samples_z()
+	var meta_key: Array = [
+		doc.get_instance_id(), doc.surface_ids, doc.base_surface, doc.samples_x(), doc.samples_z()
 	]
-	var paths_changed := path_key != _path_key
-	var ids := PainterGroundPaths.bind(targets, doc, paths_changed, _path_presence)
+	var whole_paths := _path_whole or meta_key != _path_meta_key
+	var paths_changed := whole_paths or _path_dirty.has_area()
+	var dirty_for_paths := Rect2i() if whole_paths else _path_dirty
+	var ids := PainterGroundPaths.bind(
+		targets, doc, paths_changed, _path_presence, dirty_for_paths
+	)
 	if paths_changed:
-		# Copies: a packed array is shared by assignment (measured, Godot 4.7), so a kept reference
-		# would follow the document's own array and never differ.
-		path_key[0] = doc.surface_ids.duplicate()
-		path_key[2] = doc.surface_weights.duplicate()
-		_path_key = path_key
+		meta_key[1] = doc.surface_ids.duplicate()
+		_path_meta_key = meta_key
+		_path_whole = false
+		_path_dirty = Rect2i()
+		_path_generation += 1
 	last_paths_usec = Time.get_ticks_usec() - paths_at
 	var cliff := PainterGroundPaths.cliff_surface(doc)
 	var changed := ids != _path_ids or cliff != _cliff_surface

@@ -299,32 +299,57 @@ static func document_fields(
 	built_surfaces: PackedStringArray = PackedStringArray(),
 	cliff_surfaces: PackedStringArray = PackedStringArray()
 ) -> Dictionary:
-	var count := doc.sample_count()
+	var crop: Dictionary = doc.get_meta(&"scatter_crop", {})
+	var cropped := not crop.is_empty()
+	var full_cols := doc.samples_x()
+	var full_rows := doc.samples_z()
+	var ox := 0
+	var oz := 0
+	var columns := full_cols
+	var rows := full_rows
+	var src_slots: PackedByteArray = doc.biome_slots
+	var src_density: PackedByteArray = doc.biome_density
+	var src_heights: PackedFloat32Array = doc.heights
+	if cropped:
+		var cr: Rect2i = crop["rect"]
+		ox = cr.position.x
+		oz = cr.position.y
+		columns = cr.size.x
+		rows = cr.size.y
+		src_slots = crop["biome_slots"]
+		src_density = crop["biome_density"]
+		src_heights = crop["heights"]
+	var count := columns * rows
 	var slot := doc.biome_ids.find(biome_id) + 1
 	var density := PackedFloat32Array()
 	density.resize(count)
-	var low := Vector2i.ZERO
-	var high := Vector2i(doc.samples_x() - 1, doc.samples_z() - 1)
+	var low_g := Vector2i.ZERO
+	var high_g := Vector2i(full_cols - 1, full_rows - 1)
 	if window.has_area():
 		var first := doc.world_to_sample(window.position).floor()
 		var last := doc.world_to_sample(window.end).ceil()
-		low = Vector2i(first).clamp(low, high)
-		high = Vector2i(last).clamp(low, high)
-	var stride := doc.samples_x()
-	var painted := (
-		slot > 0 and doc.biome_slots.size() == count and doc.biome_density.size() == count
+		low_g = Vector2i(first).clamp(low_g, high_g)
+		high_g = Vector2i(last).clamp(low_g, high_g)
+	var low := (
+		Vector2i(low_g.x - ox, low_g.y - oz).clamp(Vector2i.ZERO, Vector2i(columns - 1, rows - 1))
+		if cropped
+		else low_g
 	)
+	var high := (
+		Vector2i(high_g.x - ox, high_g.y - oz).clamp(Vector2i.ZERO, Vector2i(columns - 1, rows - 1))
+		if cropped
+		else high_g
+	)
+	var painted := slot > 0 and src_slots.size() == count and src_density.size() == count
 	if painted:
 		for z in range(low.y, high.y + 1):
-			for i in range(z * stride + low.x, z * stride + high.x + 1):
-				if doc.biome_slots[i] == slot:
-					density[i] = doc.biome_density[i] / 255.0
-	var heights := doc.heights
+			for i in range(z * columns + low.x, z * columns + high.x + 1):
+				if src_slots[i] == slot:
+					density[i] = src_density[i] / 255.0
+	var heights := src_heights
 	if heights.size() != count:
 		heights = PackedFloat32Array()
 		heights.resize(count)
-	var columns := doc.samples_x()
-	var rows := doc.samples_z()
 	var step := doc.sample_step()
 	var half := doc.extent_m() * 0.5
 	# Only a biome with paint places anything, so only then are the rule fields worth their
@@ -340,8 +365,10 @@ static func document_fields(
 	var wet: bool = facts.get("wet", false)
 	var plain_at := func(p: Vector2) -> float:
 		var at := (p + half) / step
-		if at.x < 0.0 or at.y < 0.0 or at.x > columns - 1 or at.y > rows - 1:
+		if at.x < 0.0 or at.y < 0.0 or at.x > full_cols - 1 or at.y > full_rows - 1:
 			return 0.0
+		if cropped:
+			return bilinear_crop(density, columns, rows, full_cols, full_rows, ox, oz, at)
 		return bilinear(density, columns, rows, at)
 	var species_density_at := func(p: Vector2, role: int) -> float:
 		var d: float = plain_at.call(p)
@@ -350,8 +377,16 @@ static func document_fields(
 		var d: float = plain_at.call(p)
 		return ScatterGround.density_ceiling(d, role, fringed, wet) if d > 0.0 else d
 	var height_at := func(p: Vector2) -> float:
+		if cropped:
+			return triangle_height_crop(
+				heights, columns, rows, full_cols, full_rows, ox, oz, (p + half) / step
+			)
 		return triangle_height(heights, columns, rows, (p + half) / step)
 	var normal_at := func(p: Vector2) -> Vector3:
+		if cropped:
+			return triangle_normal_crop(
+				heights, columns, rows, full_cols, full_rows, ox, oz, (p + half) / step, step
+			)
 		return triangle_normal(heights, columns, rows, (p + half) / step, step)
 	var water_dist_at := ScatterTerrain.water_dist_sampler(doc)
 	return {
@@ -981,6 +1016,126 @@ static func bilinear(grid: PackedFloat32Array, columns: int, rows: int, at: Vect
 	var top := lerpf(grid[i], grid[i + 1], tx)
 	var bottom := lerpf(grid[i + columns], grid[i + columns + 1], tx)
 	return lerpf(top, bottom, tz)
+
+
+# gdlint: disable=function-arguments-number
+## Cropped-grid bilinear sample preserving exact global-coordinate cell fractions (tx, tz).
+static func bilinear_crop(
+	grid: PackedFloat32Array,
+	cw: int,
+	ch: int,
+	full_cols: int,
+	full_rows: int,
+	ox: int,
+	oz: int,
+	at: Vector2
+) -> float:
+	var fx := clampf(at.x, 0.0, full_cols - 1)
+	var fz := clampf(at.y, 0.0, full_rows - 1)
+	var gx0 := mini(floori(fx), full_cols - 2)
+	var gz0 := mini(floori(fz), full_rows - 2)
+	var tx := fx - gx0
+	var tz := fz - gz0
+	var lx0 := clampi(gx0 - ox, 0, cw - 2)
+	var lz0 := clampi(gz0 - oz, 0, ch - 2)
+	var i := lz0 * cw + lx0
+	var top := lerpf(grid[i], grid[i + 1], tx)
+	var bottom := lerpf(grid[i + cw], grid[i + cw + 1], tx)
+	return lerpf(top, bottom, tz)
+
+
+## Cropped-grid triangle_height matching triangle_height() bit-for-bit.
+static func triangle_height_crop(
+	grid: PackedFloat32Array,
+	cw: int,
+	ch: int,
+	full_cols: int,
+	full_rows: int,
+	ox: int,
+	oz: int,
+	at: Vector2
+) -> float:
+	var fx := clampf(at.x, 0.0, full_cols - 1)
+	var fz := clampf(at.y, 0.0, full_rows - 1)
+	var gx0 := mini(floori(fx), full_cols - 2)
+	var gz0 := mini(floori(fz), full_rows - 2)
+	var tx := fx - gx0
+	var tz := fz - gz0
+	var lx0 := clampi(gx0 - ox, 0, cw - 2)
+	var lz0 := clampi(gz0 - oz, 0, ch - 2)
+	var i := lz0 * cw + lx0
+	if tx + tz <= 1.0:
+		return grid[i] + (grid[i + 1] - grid[i]) * tx + (grid[i + cw] - grid[i]) * tz
+	var h11 := grid[i + cw + 1]
+	return h11 + (grid[i + cw] - h11) * (1.0 - tx) + (grid[i + 1] - h11) * (1.0 - tz)
+
+
+## Cropped-grid triangle_normal matching triangle_normal() bit-for-bit.
+static func triangle_normal_crop(
+	grid: PackedFloat32Array,
+	cw: int,
+	ch: int,
+	full_cols: int,
+	full_rows: int,
+	ox: int,
+	oz: int,
+	at: Vector2,
+	step: Vector2
+) -> Vector3:
+	var fx := clampf(at.x, 0.0, full_cols - 1)
+	var fz := clampf(at.y, 0.0, full_rows - 1)
+	var gx0 := mini(floori(fx), full_cols - 2)
+	var gz0 := mini(floori(fz), full_rows - 2)
+	var tx := fx - gx0
+	var tz := fz - gz0
+	var lx0 := clampi(gx0 - ox, 0, cw - 2)
+	var lz0 := clampi(gz0 - oz, 0, ch - 2)
+	var n10 := vertex_normal(grid, cw, ch, lx0 + 1, lz0, step)
+	var n01 := vertex_normal(grid, cw, ch, lx0, lz0 + 1, step)
+	var n := Vector3.ZERO
+	if tx + tz <= 1.0:
+		var n00 := vertex_normal(grid, cw, ch, lx0, lz0, step)
+		n = n00 * (1.0 - tx - tz) + n10 * tx + n01 * tz
+	else:
+		var n11 := vertex_normal(grid, cw, ch, lx0 + 1, lz0 + 1, step)
+		n = n11 * (tx + tz - 1.0) + n01 * (1.0 - tx) + n10 * (1.0 - tz)
+	return n.normalized()
+
+
+## Cropped-grid TerrainRules.field_at matching TerrainRules.field_at() bit-for-bit.
+static func field_at_crop(
+	curvature: PackedFloat32Array,
+	steep: PackedFloat32Array,
+	cw: int,
+	ch: int,
+	full_cols: int,
+	full_rows: int,
+	ox: int,
+	oz: int,
+	at: Vector2
+) -> Vector2:
+	var fx := clampf(at.x, 0.0, full_cols - 1)
+	var fz := clampf(at.y, 0.0, full_rows - 1)
+	var gx0 := mini(floori(fx), full_cols - 2)
+	var gz0 := mini(floori(fz), full_rows - 2)
+	var tx := fx - gx0
+	var tz := fz - gz0
+	var lx0 := clampi(gx0 - ox, 0, cw - 2)
+	var lz0 := clampi(gz0 - oz, 0, ch - 2)
+	var i := lz0 * cw + lx0
+	if tx + tz <= 1.0:
+		var w0 := 1.0 - tx - tz
+		return Vector2(
+			curvature[i] * w0 + curvature[i + 1] * tx + curvature[i + cw] * tz,
+			steep[i] * w0 + steep[i + 1] * tx + steep[i + cw] * tz
+		)
+	var w11 := tx + tz - 1.0
+	var j := i + cw + 1
+	return Vector2(
+		curvature[j] * w11 + curvature[i + cw] * (1.0 - tx) + curvature[i + 1] * (1.0 - tz),
+		steep[j] * w11 + steep[i + cw] * (1.0 - tx) + steep[i + 1] * (1.0 - tz)
+	)
+# gdlint: enable=function-arguments-number
 
 
 ## 32-bit integer hash (xorshift-multiply, both multipliers under 2^31 so the product

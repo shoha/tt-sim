@@ -137,24 +137,29 @@ const vec3 BODY_RIM_TINT = vec3(1.0);
 const float BODY_RIM_ALPHA = 0.82;
 const float BODY_EDGE_M = 0.035;
 
-// ---- Field surface textures and shared water clock -----------------------------------------------
+// ---- Field surface textures (sparse tiled RGBA16F pool + LUT) and shared water clock -------------
 uniform float p_clock = 0.0;
 // Continuous wave-speed-integrated animation clock driven by PainterWater._tick(); negative when
 // unset so standalone materials fall back to p_clock * (wave_speed / WAVE_SPEED_DEFAULT).
 uniform float p_wave_clock = -1.0;
-uniform sampler2D fld_a : filter_linear, repeat_disable, hint_default_black;
-uniform sampler2D fld_b : filter_linear, repeat_disable, hint_default_black;
+const int FLD_TILE = 64;
+const int FLD_PAD = 1;
+const int FLD_LAYER = 66;
+const vec4 FLD_A_DRY = vec4(-0.3, 0.0, -4.0, 0.0);
+uniform sampler2DArray fld_a : filter_linear, repeat_disable;
+uniform sampler2DArray fld_b : filter_linear, repeat_disable;
+uniform sampler2D fld_lut : filter_nearest, repeat_disable, hint_default_black;
+uniform ivec2 fld_tiles = ivec2(1, 1);
 uniform vec2 fld_origin = vec2(0.0);
 uniform vec2 fld_inv_step = vec2(4.0);
 uniform vec2 fld_dim = vec2(1.0);
-// New water arriving (card terraform-p3-arrival, PainterWaterArrival): per field sample, r the
-// rise it starts with (m) and g the p_clock its rise starts at, read only while arr_on: per
-// fragment (the depth drawn, and the arriving water's edge), and per vertex where water stood
-// before (its surface rises from the old level).
+// New water arriving (PainterWaterArrival): sparse RGBA16F layers sharing fld_lut; per sample
+// r = rise (m), g = floor(start - arr_base_t), b = fract(start - arr_base_t).
 uniform bool arr_on = false;
 // The p_clock every rise has finished by (PainterWaterArrival.end_t): past it nothing is fetched.
 uniform float arr_end = 0.0;
-uniform sampler2D fld_arr : filter_nearest, repeat_disable, hint_default_black;
+uniform float arr_base_t = 0.0;
+uniform sampler2DArray fld_arr : filter_nearest, repeat_disable;
 // A new fall pouring in (PainterFallLanding, card fall-pour): within fl_r of the fall's record (fl_xz),
 // above the foot (fl_bot), the curtain draws nothing below a ragged front at height fl_front that runs
 // from the lip down past the foot, and white at the front's leading edge; the pool's white (near
@@ -185,10 +190,64 @@ float wt() {
 	return p_wave_clock >= 0.0 ? p_wave_clock : p_clock * (wave_speed / WAVE_SPEED_DEFAULT);
 }
 
+// Exact integer texel fetch of fld_a from the sparse tile pool; returns FLD_A_DRY on dry tiles.
+vec4 fld_a_texel(ivec2 at) {
+	ivec2 c = clamp(at, ivec2(0), max(ivec2(fld_dim + 0.5) - 1, ivec2(0)));
+	ivec2 tile = clamp(c / FLD_TILE, ivec2(0), max(fld_tiles - 1, ivec2(0)));
+	int sl = int(texelFetch(fld_lut, tile, 0).r + 0.5) - 1;
+	if (sl < 0) {
+		return FLD_A_DRY;
+	}
+	ivec2 local = c - tile * FLD_TILE + ivec2(FLD_PAD);
+	return texelFetch(fld_a, ivec3(local, sl), 0);
+}
+
+// Continuous bilinear fetch of fld_a at global texel coordinate `tc` (sample i centered at i + 0.5).
+vec4 fld_sample_a(vec2 tc) {
+	vec2 cl = clamp(tc, vec2(0.5), fld_dim - vec2(0.5));
+	vec2 s = cl - 0.5;
+	ivec2 tile = clamp(ivec2(floor(s / float(FLD_TILE))), ivec2(0), max(fld_tiles - 1, ivec2(0)));
+	int sl = int(texelFetch(fld_lut, tile, 0).r + 0.5) - 1;
+	if (sl < 0) {
+		return FLD_A_DRY;
+	}
+	vec2 local_tc = (s - vec2(tile * FLD_TILE)) + float(FLD_PAD) + 0.5;
+	return texture(fld_a, vec3(local_tc / float(FLD_LAYER), float(sl)));
+}
+
+// Continuous bilinear fetch of fld_b with per-tile flow_u base reconstruction (lut.g * fb.g).
+vec4 fld_sample_b(vec2 tc) {
+	vec2 cl = clamp(tc, vec2(0.5), fld_dim - vec2(0.5));
+	vec2 s = cl - 0.5;
+	ivec2 tile = clamp(ivec2(floor(s / float(FLD_TILE))), ivec2(0), max(fld_tiles - 1, ivec2(0)));
+	vec2 lut = texelFetch(fld_lut, tile, 0).rg;
+	int sl = int(lut.r + 0.5) - 1;
+	if (sl < 0) {
+		return vec4(0.0);
+	}
+	vec2 local_tc = (s - vec2(tile * FLD_TILE)) + float(FLD_PAD) + 0.5;
+	vec4 fb = texture(fld_b, vec3(local_tc / float(FLD_LAYER), float(sl)));
+	fb.r += lut.g * fb.g;
+	return fb;
+}
+
+// Exact integer texel fetch of fld_arr from the sparse tile pool: (rise, floor_rel, fract_rel).
+vec3 arr_texel(ivec2 at) {
+	ivec2 c = clamp(at, ivec2(0), max(ivec2(fld_dim + 0.5) - 1, ivec2(0)));
+	ivec2 tile = clamp(c / FLD_TILE, ivec2(0), max(fld_tiles - 1, ivec2(0)));
+	int sl = int(texelFetch(fld_lut, tile, 0).r + 0.5) - 1;
+	if (sl < 0) {
+		return vec3(0.0, -1024.0, 0.0);
+	}
+	ivec2 local = c - tile * FLD_TILE + ivec2(FLD_PAD);
+	return texelFetch(fld_arr, ivec3(local, sl), 0).rgb;
+}
+
 // The rise still to come at one arrival texel (PainterWaterArrival.left_of, the same formula).
 float arr_left(ivec2 at) {
-	vec2 arr = texelFetch(fld_arr, clamp(at, ivec2(0), textureSize(fld_arr, 0) - 1), 0).rg;
-	float k = clamp((p_clock - arr.y) / ARR_RISE_S, 0.0, 1.0);
+	vec3 arr = arr_texel(at);
+	float start_t = arr_base_t + arr.y + arr.z;
+	float k = clamp((p_clock - start_t) / ARR_RISE_S, 0.0, 1.0);
 	return arr.x * (1.0 - k * k * (3.0 - 2.0 * k));
 }
 
@@ -314,9 +373,9 @@ float wn_live(vec2 q, uint salt, float u) {
 }
 
 
-// B-spline bicubic of `t` at texel-space point `tc` (texel i's center at i + 0.5): four bilinear
-// fetches. Smooth (C2) through the field's kinks, so a contour of it has no grid stairs.
-vec4 fld_cubic(sampler2D t, vec2 tc) {
+// B-spline bicubic of fld_a at texel-space point `tc` (texel i's center at i + 0.5): four bilinear
+// fetches from the sparse tile pool with a single-LUT fast path across tile interiors.
+vec4 fld_cubic_a(vec2 tc) {
 	vec2 c = tc - 0.5;
 	vec2 b = floor(c);
 	vec2 f = c - b;
@@ -328,10 +387,27 @@ vec4 fld_cubic(sampler2D t, vec2 tc) {
 	vec2 w3 = f3 / 6.0;
 	vec2 s0 = w0 + w1;
 	vec2 s1 = w2 + w3;
-	vec2 p0 = (b - 0.5 + w1 / s0) / fld_dim;
-	vec2 p1 = (b + 1.5 + w3 / s1) / fld_dim;
-	return s0.y * (s0.x * texture(t, vec2(p0.x, p0.y)) + s1.x * texture(t, vec2(p1.x, p0.y)))
-		+ s1.y * (s0.x * texture(t, vec2(p0.x, p1.y)) + s1.x * texture(t, vec2(p1.x, p1.y)));
+	vec2 p0 = b - 0.5 + w1 / s0;
+	vec2 p1 = b + 1.5 + w3 / s1;
+	vec2 cl0 = clamp(p0, vec2(0.5), fld_dim - vec2(0.5));
+	vec2 cl1 = clamp(p1, vec2(0.5), fld_dim - vec2(0.5));
+	ivec2 max_t = max(fld_tiles - 1, ivec2(0));
+	ivec2 t0 = clamp(ivec2(floor((cl0 - 0.5) / float(FLD_TILE))), ivec2(0), max_t);
+	ivec2 t1 = clamp(ivec2(floor((cl1 - 0.5) / float(FLD_TILE))), ivec2(0), max_t);
+	if (t0 == t1) {
+		int sl = int(texelFetch(fld_lut, t0, 0).r + 0.5) - 1;
+		if (sl < 0) {
+			return FLD_A_DRY;
+		}
+		vec2 base = vec2(t0 * FLD_TILE) - float(FLD_PAD);
+		vec2 q0 = (cl0 - base) / float(FLD_LAYER);
+		vec2 q1 = (cl1 - base) / float(FLD_LAYER);
+		float sf = float(sl);
+		return s0.y * (s0.x * texture(fld_a, vec3(q0.x, q0.y, sf)) + s1.x * texture(fld_a, vec3(q1.x, q0.y, sf)))
+			+ s1.y * (s0.x * texture(fld_a, vec3(q0.x, q1.y, sf)) + s1.x * texture(fld_a, vec3(q1.x, q1.y, sf)));
+	}
+	return s0.y * (s0.x * fld_sample_a(p0) + s1.x * fld_sample_a(vec2(p1.x, p0.y)))
+		+ s1.y * (s0.x * fld_sample_a(vec2(p0.x, p1.y)) + s1.x * fld_sample_a(p1));
 }
 
 // The foot rule (cards painter-water-foot-spike, -foot2, -foot3): the meters of face above the foot
@@ -695,18 +771,20 @@ void vertex() {
 	// at the map origin, so VERTEX.xz is the sample's map position.
 	if (arr_on && p_clock < arr_end && CUSTOM1.y < FIELD_FLAG + 0.5) {
 		ivec2 at = ivec2(round((VERTEX.xz - fld_origin) * fld_inv_step));
-		if (texelFetch(fld_arr, at, 0).r < CUSTOM0.x) {
+		if (arr_texel(at).x < CUSTOM0.x) {
 			VERTEX.y -= arr_left(at);
 		}
 	}
 	float wg_depth = 1.0;
 	if (wg_on) {
 		// A live stroke's water tile (WaterGrid): the vertex stands at its layer's level; no custom
-		// data, so it takes the depth-buffer path, as a plane does.
+		// data, so it takes the depth-buffer path, as a plane does. Derive tile side dynamically so
+		// both TILE = 64 and TILE = 128 derive grids sample cleanly.
 		ivec2 s = ivec2(UV + 0.5);
 		int t = int(UV2.x + 0.5);
 		ivec2 tile = ivec2(t % max(wg_tiles_x, 1), t / max(wg_tiles_x, 1));
-		ivec2 local = clamp(s - tile * 64 + 1, ivec2(0), ivec2(65));
+		int wg_tile = max(textureSize(wg_layers, 0).x - 2, 1);
+		ivec2 local = clamp(s - tile * wg_tile + 1, ivec2(0), ivec2(wg_tile + 1));
 		vec2 lv = texelFetch(wg_layers, ivec3(local, t), 0).rg;
 		VERTEX.y = lv.r;
 		NORMAL = vec3(0.0, 1.0, 0.0);
@@ -758,9 +836,9 @@ void fragment() {
 	if (wg_on) {
 		// A live stroke's tile: dry here, or the painted field draws this sample already.
 		ivec2 at = ivec2(round((v_mp - fld_origin) * fld_inv_step));
-		ivec2 dim = textureSize(fld_a, 0);
+		ivec2 dim = ivec2(fld_dim + 0.5);
 		bool drawn = all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, dim))
-			&& texelFetch(fld_a, at, 0).r > 0.0;
+			&& fld_a_texel(at).r > 0.0;
 		if (v_field.w <= 0.003 || drawn) {
 			discard;
 		}
@@ -771,7 +849,7 @@ void fragment() {
 	vec2 fld_tc = vec2(0.0);
 	if (fieldv) {
 		fld_tc = (v_mp - fld_origin) * fld_inv_step + 0.5;
-		fa = fld_cubic(fld_a, fld_tc);
+		fa = fld_cubic_a(fld_tc);
 	}
 	// Arriving water: its depth over the bed is what has come so far, per pixel (0 still to come
 	// everywhere else). Where that is under the bed nothing is drawn (arr_a, at the end): the edge
@@ -799,9 +877,11 @@ void fragment() {
 		vec4 frame = vec4(world_pos.xz, 1.0, 1.0);
 		bool framed = false;
 		if (fieldv) {
-			sd = rw_shore(fld_a, fld_tc, fld_inv_step, fld_dim, fa.z);
+			sd = rw_shore(fld_a, fld_lut, fld_tiles, fld_tc, fld_inv_step, fld_dim, fa.z);
 			if (sd > RW_WET.y) {
-				frame = rw_frame(fld_a, fld_tc, fld_inv_step, fld_dim, world_pos.xz, to_cam, fa.z);
+				frame = rw_frame(
+					fld_a, fld_lut, fld_tiles, fld_tc, fld_inv_step, fld_dim, world_pos.xz, to_cam, fa.z
+				);
 				framed = true;
 			}
 		}
@@ -893,7 +973,7 @@ void fragment() {
 	// The mesh flags the vertices within the foot's range (CUSTOM1.z): the fetch is made only there,
 	// whatever the energy, so the plunge pool of a fall into a pond (no energy of its own) has a foot.
 	if (fieldv && v_field.z > 0.02) {
-		vec4 fbf = texture(fld_b, fld_tc / fld_dim);
+		vec4 fbf = fld_sample_b(fld_tc);
 		fb_held = fbf;
 		fb_have = true;
 		across_u = mix(across_u, v_field.x, smoothstep(0.2, 0.9, fbf.g));
@@ -1009,13 +1089,13 @@ void fragment() {
 		float half_w = 9.0;
 		if (fa.z < 1.6) {
 			vec2 rb = 0.5 * fld_inv_step;
-			float zx = texture(fld_a, (tcb + vec2(rb.x, 0.0)) / fld_dim).b;
-			float zz = texture(fld_a, (tcb + vec2(0.0, rb.y)) / fld_dim).b;
+			float zx = fld_sample_a(tcb + vec2(rb.x, 0.0)).b;
+			float zz = fld_sample_a(tcb + vec2(0.0, rb.y)).b;
 			vec2 g = vec2(zx - fa.z, zz - fa.z);
 			float gl = length(g);
 			if (gl > 1e-4) {
 				vec2 out_d = -g / gl;
-				float d_in = texture(fld_a, (tcb - out_d * BODY_PROBE_M * fld_inv_step) / fld_dim).b;
+				float d_in = fld_sample_a(tcb - out_d * BODY_PROBE_M * fld_inv_step).b;
 				half_w = 0.5 * (d0 + BODY_PROBE_M + min(d_in, d0 + BODY_PROBE_M));
 			}
 		}
@@ -1239,10 +1319,10 @@ void fragment() {
 	if (fieldv) {
 		vec2 tcs = (v_mp - fld_origin) * fld_inv_step + 0.5;
 		vec2 r = LAP_SMOOTH_M * fld_inv_step;
-		vec4 t0 = texture(fld_a, (tcs + vec2(r.x, 0.0)) / fld_dim);
-		vec4 t1 = texture(fld_a, (tcs - vec2(r.x, 0.0)) / fld_dim);
-		vec4 t2 = texture(fld_a, (tcs + vec2(0.0, r.y)) / fld_dim);
-		vec4 t3 = texture(fld_a, (tcs - vec2(0.0, r.y)) / fld_dim);
+		vec4 t0 = fld_sample_a(tcs + vec2(r.x, 0.0));
+		vec4 t1 = fld_sample_a(tcs - vec2(r.x, 0.0));
+		vec4 t2 = fld_sample_a(tcs + vec2(0.0, r.y));
+		vec4 t3 = fld_sample_a(tcs - vec2(0.0, r.y));
 		float zs = 0.25 * (t0.b + t1.b + t2.b + t3.b);
 		d_h = zs + (d_h - fa.z);
 		tc_lap = tcs;
@@ -1260,7 +1340,7 @@ void fragment() {
 		float gl = length(lap_in);
 		if (gl > 1e-4) {
 			vec2 tcf = tc_lap + lap_in / gl * ROOM_FAR_M * fld_inv_step;
-			room = max(room, texture(fld_a, tcf / fld_dim).b);
+			room = max(room, fld_sample_a(tcf).b);
 		}
 		room_k = mix(clamp(room / ROOM_FULL_M, ROOM_MIN, 1.0), 1.0, fz);
 		if (room_k < 1.0) {
@@ -1327,9 +1407,9 @@ void fragment() {
 	if (fieldv && edge_foam > 0.0) {
 		vec3 hit = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
 		vec2 tch = (hit.xz - p + v_mp - fld_origin) * fld_inv_step + 0.5;
-		float lift = texture(fld_a, tch / fld_dim).r - (world_pos.y - hit.y);
-		float gx = texture(fld_a, (tch + vec2(1.0, 0.0)) / fld_dim).r - texture(fld_a, (tch - vec2(1.0, 0.0)) / fld_dim).r;
-		float gz = texture(fld_a, (tch + vec2(0.0, 1.0)) / fld_dim).r - texture(fld_a, (tch - vec2(0.0, 1.0)) / fld_dim).r;
+		float lift = fld_sample_a(tch).r - (world_pos.y - hit.y);
+		float gx = fld_sample_a(tch + vec2(1.0, 0.0)).r - fld_sample_a(tch - vec2(1.0, 0.0)).r;
+		float gz = fld_sample_a(tch + vec2(0.0, 1.0)).r - fld_sample_a(tch - vec2(0.0, 1.0)).r;
 		float bed_err = WRAP_STEEP_K * 0.5 * length(vec2(gx, gz));
 		edge_foam *= smoothstep(WRAP_LIFT_LO + bed_err, WRAP_LIFT_HI + bed_err, lift);
 	}
@@ -1398,7 +1478,7 @@ void fragment() {
 			if (fz > 0.0) {
 				vec4 fb = fb_held;
 				if (!fb_have) {
-					fb = texture(fld_b, fld_tc / fld_dim);
+					fb = fld_sample_b(fld_tc);
 				}
 				has_u = smoothstep(0.2, 0.9, fb.g);
 				uf = mix(uf, fb.r / max(fb.g, 0.001), has_u);

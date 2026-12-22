@@ -636,14 +636,39 @@ func _dispatch_jobs() -> void:
 	var limit := clampi(OS.get_processor_count() >> 1, 1, MAX_JOBS)
 	if dispatch_limit >= 0:
 		limit = dispatch_limit
-	var snapshot: MapDocument = null
-	while _jobs.size() < limit and _regen.has_pending():
+	var batch: Array[Dictionary] = []
+	var union_window := Rect2()
+	var need_water_dist := false
+	while _jobs.size() + batch.size() < limit and _regen.has_pending():
 		var job := _regen.take_job()
 		if job.is_empty():  # only cells the brush is still on, their lead jobs out
 			break
+		batch.append(job)
+		var w := ScatterRegen.work_window(job.work)
+		if w.has_area():
+			union_window = w if not union_window.has_area() else union_window.merge(w)
+		if not need_water_dist and ScatterRegen.work_needs_water_dist(job.work):
+			need_water_dist = true
+	if batch.is_empty():
+		return
+	# Share one cropped snapshot when the batch's windows are local; otherwise crop per job so two
+	# distant edits on a 512 m map never merge into a full-map COW snapshot.
+	var shared_snapshot: MapDocument = null
+	var shared_rect := (
+		ScatterRegen.crop_rect_for(_document, union_window)
+		if union_window.has_area()
+		else Rect2i()
+	)
+	if batch.size() == 1 or (shared_rect.has_area() and shared_rect.get_area() <= 65536):
+		shared_snapshot = ScatterRegen.snapshot(_document, union_window, need_water_dist)
+	for job in batch:
+		var snapshot := shared_snapshot
 		if snapshot == null:
-			# One copy serves every job dispatched this frame; they only read it.
-			snapshot = ScatterRegen.snapshot(_document)
+			snapshot = ScatterRegen.snapshot(
+				_document,
+				ScatterRegen.work_window(job.work),
+				ScatterRegen.work_needs_water_dist(job.work)
+			)
 		# The blockers its cell's request read (ScatterRegen "Blockers"), not today's props.
 		var blockers: PackedFloat32Array = job.get("blockers", PackedFloat32Array())
 		var work: Dictionary = RockKeep.with_blockers(job.work, blockers)

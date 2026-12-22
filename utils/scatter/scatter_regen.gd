@@ -82,6 +82,9 @@ const GROUND_CLASS := "ground"
 ## (tests/unit/test_boot_graph.gd).
 const ROOM_KEEP_META := &"room_keep"
 const ROOM_GROUND := "res://utils/rooms/room_ground.gd"
+## Snapshot metadata key carrying window-cropped sample arrays so workers never hold full-map
+## PackedArray references (eliminating 62 MB COW snapshots on 512 m maps).
+const SCATTER_CROP_META := &"scatter_crop"
 const _NEVER := -1_000_000_000
 
 var map_seed: int = 0
@@ -537,23 +540,21 @@ static func _now(now_msec: int) -> int:
 	return now_msec if now_msec >= 0 else Time.get_ticks_msec()
 
 
-## A copy of what generation reads of `doc` (wet dressing and crossings too), for a worker:
-## packed arrays are shared by reference (4.7), so without the copy a worker would read masks
-## while the brush writes them or lose a buffer an append reallocates (crossings are replaced
-## whole, never edited in place). About 0.1 ms for a 200 ft map.
-static func snapshot(doc: MapDocument) -> MapDocument:
+## A copy of what generation reads of `doc` (wet dressing and crossings too), for a worker.
+## When `window` has an area whose required sample rectangle (window + rule/face/fringe/warp
+## margin) covers under 75% of the map, only that rectangle is sliced into `SCATTER_CROP_META`
+## instead of duplicating whole-map arrays (eliminating 62 MB COW snapshots on 512 m maps while
+## preserving bit-exact deterministic scatter output). Empty `window` copies the full grid.
+static func snapshot(
+	doc: MapDocument, window: Rect2 = Rect2(), need_water_dist: bool = true
+) -> MapDocument:
 	var copy := MapDocument.new()
 	copy.map_seed = doc.map_seed
 	copy.size_cells = doc.size_cells
 	copy.cell_size_m = doc.cell_size_m
 	copy.sample_spacing_m = doc.sample_spacing_m
-	copy.heights = doc.heights.duplicate()
 	copy.biome_ids = doc.biome_ids.duplicate()
-	copy.biome_slots = doc.biome_slots.duplicate()
-	copy.biome_density = doc.biome_density.duplicate()
 	copy.surface_ids = doc.surface_ids.duplicate()
-	copy.surface_weights = doc.surface_weights.duplicate()
-	copy.water_dressing = doc.water_dressing.duplicate()
 	copy.crossings = doc.crossings.duplicate()
 	copy.walls = doc.walls.duplicate()
 	copy.structures = doc.structures.duplicate()
@@ -562,7 +563,155 @@ static func snapshot(doc: MapDocument) -> MapDocument:
 	# An enclosed floor's rock clears plants (RoomGround.off_rock): read here, on the main thread.
 	if doc.rooms != null:
 		copy.set_meta(ROOM_KEEP_META, load(ROOM_GROUND).scatter_keep(doc))
+	var sx := doc.samples_x()
+	var sz := doc.samples_z()
+	if window.has_area() and sx >= 2 and sz >= 2:
+		var cr := _crop_rect(doc, window)
+		if cr.has_area() and cr.get_area() * 4 < sx * sz * 3:
+			var crop := {
+				"rect": cr,
+				"heights": _crop_f32(doc.heights, sx, sz, cr),
+				"biome_slots": _crop_bytes(doc.biome_slots, sx, sz, cr, 1),
+				"biome_density": _crop_bytes(doc.biome_density, sx, sz, cr, 1),
+				"surface_weights": _crop_surface_weights(doc.surface_weights, sx, sz, cr),
+				"water_dressing":
+				_crop_bytes(doc.water_dressing, sx, sz, cr, WaterDressing.CHANNELS),
+				"water_dist":
+				(
+					ScatterTerrain.water_distance_crop(doc, cr)
+					if need_water_dist
+					else PackedFloat32Array()
+				),
+			}
+			copy.set_meta(SCATTER_CROP_META, crop)
+			return copy
+	copy.heights = doc.heights.duplicate()
+	copy.biome_slots = doc.biome_slots.duplicate()
+	copy.biome_density = doc.biome_density.duplicate()
+	copy.surface_weights = doc.surface_weights.duplicate()
+	copy.water_dressing = doc.water_dressing.duplicate()
 	return copy
+
+
+## Union of all biome windows in a job's `work` dictionary.
+static func work_window(work: Dictionary) -> Rect2:
+	var rect := Rect2()
+	for biome_id in work:
+		var entry: Dictionary = work[biome_id]
+		var w: Rect2 = entry.get("window", Rect2())
+		if not w.has_area():
+			continue
+		rect = w if not rect.has_area() else rect.merge(w)
+	return rect
+
+
+## True when any species in `work` evaluates a `water_dist` response curve.
+static func work_needs_water_dist(work: Dictionary) -> bool:
+	for biome_id in work:
+		var entry: Dictionary = work[biome_id]
+		var list: Array = entry.get("species_master", entry.get("species", []))
+		for rule: Variant in list:
+			if rule is Dictionary and ScatterPlan.has_water_dist(rule as Dictionary):
+				return true
+	return false
+
+
+## Total packed-array sample bytes held by a snapshot (cropped or full), for tests and benchmarks.
+static func snapshot_bytes(snap: MapDocument) -> int:
+	var crop: Dictionary = snap.get_meta(SCATTER_CROP_META, {})
+	if not crop.is_empty():
+		return (
+			(crop["heights"] as PackedFloat32Array).size() * 4
+			+ (crop["biome_slots"] as PackedByteArray).size()
+			+ (crop["biome_density"] as PackedByteArray).size()
+			+ (crop["surface_weights"] as PackedByteArray).size()
+			+ (crop["water_dressing"] as PackedByteArray).size()
+			+ (crop.get("water_dist", PackedFloat32Array()) as PackedFloat32Array).size() * 4
+		)
+	return (
+		snap.heights.size() * 4
+		+ snap.biome_slots.size()
+		+ snap.biome_density.size()
+		+ snap.surface_weights.size()
+		+ snap.water_dressing.size()
+	)
+
+
+## Public helper returning the sample crop rectangle for `window` on `doc`.
+static func crop_rect_for(doc: MapDocument, window: Rect2) -> Rect2i:
+	return _crop_rect(doc, window)
+
+
+static func _crop_rect(doc: MapDocument, window: Rect2) -> Rect2i:
+	var sx := doc.samples_x()
+	var sz := doc.samples_z()
+	var high_lim := Vector2i(sx - 1, sz - 1)
+	var low := Vector2i(doc.world_to_sample(window.position).floor()).clamp(Vector2i.ZERO, high_lim)
+	var high := Vector2i(doc.world_to_sample(window.end).ceil()).clamp(Vector2i.ZERO, high_lim)
+	var step := doc.sample_step()
+	var finest := maxf(minf(step.x, step.y), 1e-4)
+	var curv_r := TerrainRules.radius_samples(minf(step.x, step.y))
+	var face_k := maxi(1, roundi(ScatterGround.FACE_NEAR_RADIUS_M / finest))
+	var fringe_k := maxi(1, roundi(ScatterGround.FRINGE_RADIUS_M / finest))
+	var warp_k := ceili(TerrainRules.PAINT_EDGE_WARP_M / finest)
+	var margin := 2 + maxi(face_k + curv_r + 2, fringe_k + warp_k + 2)
+	var cr := Rect2i(low, high - low + Vector2i.ONE).grow(margin).intersection(Rect2i(0, 0, sx, sz))
+	if cr.size.x < 2 and sx >= 2:
+		cr.position.x = clampi(cr.position.x, 0, sx - 2)
+		cr.size.x = 2
+	if cr.size.y < 2 and sz >= 2:
+		cr.position.y = clampi(cr.position.y, 0, sz - 2)
+		cr.size.y = 2
+	return cr
+
+
+static func _crop_f32(
+	src: PackedFloat32Array, sx: int, sz: int, cr: Rect2i
+) -> PackedFloat32Array:
+	if src.size() != sx * sz:
+		return PackedFloat32Array()
+	var out := PackedFloat32Array()
+	var x0 := cr.position.x
+	var x1 := cr.end.x
+	for z in range(cr.position.y, cr.end.y):
+		var row := z * sx
+		out.append_array(src.slice(row + x0, row + x1))
+	return out
+
+
+static func _crop_bytes(
+	src: PackedByteArray, sx: int, sz: int, cr: Rect2i, stride: int
+) -> PackedByteArray:
+	if src.size() != sx * sz * stride:
+		return PackedByteArray()
+	var out := PackedByteArray()
+	var x0 := cr.position.x * stride
+	var x1 := cr.end.x * stride
+	var row_bytes := sx * stride
+	for z in range(cr.position.y, cr.end.y):
+		var row := z * row_bytes
+		out.append_array(src.slice(row + x0, row + x1))
+	return out
+
+
+static func _crop_surface_weights(
+	src: PackedByteArray, sx: int, sz: int, cr: Rect2i
+) -> PackedByteArray:
+	var n4 := sx * sz * MapDocument.SURFACE_CHANNELS
+	if src.size() != n4 * 2:
+		return PackedByteArray()
+	var out := PackedByteArray()
+	var x0 := cr.position.x * MapDocument.SURFACE_CHANNELS
+	var x1 := cr.end.x * MapDocument.SURFACE_CHANNELS
+	var row_bytes := sx * MapDocument.SURFACE_CHANNELS
+	# Index plane first, then weight plane (matching MapDocument.surface_weights layout).
+	for z in range(cr.position.y, cr.end.y):
+		var row := z * row_bytes
+		out.append_array(src.slice(row + x0, row + x1))
+	for z in range(cr.position.y, cr.end.y):
+		var row := n4 + z * row_bytes
+		out.append_array(src.slice(row + x0, row + x1))
+	return out
 
 
 ## Runs a job's work on a snapshot of the document. Pure and thread-safe: it reads only

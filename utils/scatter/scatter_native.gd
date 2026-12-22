@@ -164,7 +164,11 @@ static func pack(
 		return {}
 	var plan := ScatterPlan.build(biome_id, species, doc.map_seed)
 	if species.any(ScatterPlan.has_water_dist):  # the grid only for a job that reads it
-		source["water_dist"] = ScatterTerrain.water_distance_grid(doc)
+		var crop: Dictionary = doc.get_meta(&"scatter_crop", {})
+		if not crop.is_empty():
+			source["water_dist"] = crop.get("water_dist", PackedFloat32Array())
+		else:
+			source["water_dist"] = ScatterTerrain.water_distance_grid(doc)
 	var fields: Array[Dictionary] = []
 	fields.assign(plan.fields)
 	var noise := []
@@ -205,17 +209,47 @@ static func source_for(
 	built: PackedStringArray,
 	cliff: PackedStringArray
 ) -> Dictionary:
-	var count := doc.sample_count()
-	var columns := doc.samples_x()
-	var rows := doc.samples_z()
+	var crop: Dictionary = doc.get_meta(&"scatter_crop", {})
+	var cropped := not crop.is_empty()
+	var full_cols := doc.samples_x()
+	var full_rows := doc.samples_z()
+	var columns := full_cols
+	var rows := full_rows
+	var crop_origin := Vector2i.ZERO
+	var slots_arr: PackedByteArray = doc.biome_slots
+	var density_arr: PackedByteArray = doc.biome_density
+	var heights_arr: PackedFloat32Array = doc.heights
+	var sw_arr: PackedByteArray = doc.surface_weights
+	var water_arr: PackedByteArray = doc.water_dressing
+	if cropped:
+		var cr: Rect2i = crop["rect"]
+		crop_origin = cr.position
+		columns = cr.size.x
+		rows = cr.size.y
+		slots_arr = crop["biome_slots"]
+		density_arr = crop["biome_density"]
+		heights_arr = crop["heights"]
+		sw_arr = crop["surface_weights"]
+		water_arr = crop["water_dressing"]
+	var count := columns * rows
 	var slot := doc.biome_ids.find(biome_id) + 1
-	if not (slot > 0 and doc.biome_slots.size() == count and doc.biome_density.size() == count):
+	if not (slot > 0 and slots_arr.size() == count and density_arr.size() == count):
 		return {}
-	var low := Vector2i.ZERO
-	var high := Vector2i(columns - 1, rows - 1)
+	var low_g := Vector2i.ZERO
+	var high_g := Vector2i(full_cols - 1, full_rows - 1)
 	if window.has_area():
-		low = Vector2i(doc.world_to_sample(window.position).floor()).clamp(low, high)
-		high = Vector2i(doc.world_to_sample(window.end).ceil()).clamp(low, high)
+		low_g = Vector2i(doc.world_to_sample(window.position).floor()).clamp(low_g, high_g)
+		high_g = Vector2i(doc.world_to_sample(window.end).ceil()).clamp(low_g, high_g)
+	var low := (
+		(low_g - crop_origin).clamp(Vector2i.ZERO, Vector2i(columns - 1, rows - 1))
+		if cropped
+		else low_g
+	)
+	var high := (
+		(high_g - crop_origin).clamp(Vector2i.ZERO, Vector2i(columns - 1, rows - 1))
+		if cropped
+		else high_g
+	)
 	var step := doc.sample_step()
 	var finest := maxf(minf(step.x, step.y), 1e-4)
 	# Per surface slot what its weight counts toward (ScatterGround._painted_fields): 0 only the
@@ -229,7 +263,10 @@ static func source_for(
 			kinds[s] = 2
 		elif doc.surface_ids[s] in ScatterGround.SCORCHED_SURFACES:
 			kinds[s] = 3
-	var wet := doc.water_dressing.size() == count * WaterDressing.CHANNELS
+	var has_surfaces := (
+		not doc.surface_ids.is_empty() and sw_arr.size() == count * MapDocument.SURFACE_BYTES
+	)
+	var wet := water_arr.size() == count * WaterDressing.CHANNELS
 	var spans := PackedFloat64Array()
 	for crossing in (
 		doc.crossings
@@ -240,7 +277,7 @@ static func source_for(
 		spans.append_array(
 			[crossing.start.x, crossing.start.y, crossing.end.x, crossing.end.y, crossing.width_m]
 		)
-	return {
+	var out := {
 		"columns": columns,
 		"rows": rows,
 		"step": step,
@@ -251,23 +288,28 @@ static func source_for(
 		"high": high,
 		"rect":
 		Rect2i(low, high - low + Vector2i.ONE).grow(1).intersection(Rect2i(0, 0, columns, rows)),
-		"biome_slots": doc.biome_slots,
-		"biome_density": doc.biome_density,
-		"heights": doc.heights,
+		"biome_slots": slots_arr,
+		"biome_density": density_arr,
+		"heights": heights_arr,
 		"curvature_radius": TerrainRules.radius_samples(minf(step.x, step.y)),
 		"face_radius": maxi(1, roundi(ScatterGround.FACE_NEAR_RADIUS_M / finest)),
 		"fringe_radius": maxi(1, roundi(ScatterGround.FRINGE_RADIUS_M / finest)),
 		"start_cos": TerrainRules.cliff_start_cos(),
 		"end_cos": TerrainRules.cliff_end_cos(),
-		"surfaces": 1 if doc.has_surface_entries() else 0,
-		"surface_weights": doc.surface_weights,
+		"surfaces": 1 if has_surfaces else 0,
+		"surface_weights": sw_arr,
 		"kinds": kinds,
 		"used": doc.surface_ids.size(),
 		"entries": MapDocument.SURFACE_ENTRIES,
 		"channels": MapDocument.SURFACE_CHANNELS,
-		"water": doc.water_dressing if wet else PackedByteArray(),
+		"water": water_arr if wet else PackedByteArray(),
 		"crossings": spans,
 	}
+	if cropped:
+		out["crop_origin"] = crop_origin
+		out["full_columns"] = full_cols
+		out["full_rows"] = full_rows
+	return out
 
 
 ## The library's grids for `source` (source_for's), keyed as grids_for keys them; {} without the
