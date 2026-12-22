@@ -12,6 +12,9 @@ extends Node3D
 
 const NODE_NAME := "Mpfb2View"
 const BASE_MESH_NAME := "MiniatureBase"
+const CONTACT_SHADOW_NAME := "ContactShadowBlob"
+const CONTACT_SHADOW_SIZE_M := 0.86
+const CONTACT_SHADOW_Y_M := 0.008
 const HIDDEN_FADE := 0.5
 const HIDDEN_TRANSPARENCY := 0.6
 const FOOTPRINT_RADIUS_M := 0.51
@@ -57,6 +60,8 @@ const COLLAPSE_GARMENT_SLOTS: Array[String] = [
 static var _catalog: GarmentCatalog = null
 static var _base_mesh: ArrayMesh = null
 static var _base_materials: Dictionary = {}
+static var _contact_shadow_mesh: QuadMesh = null
+static var _contact_shadow_mat: StandardMaterial3D = null
 static var _motion_profile_script: Variant = null
 static var _ground_mod_script: Variant = null
 static var _inertia_mod_script: Variant = null
@@ -64,6 +69,7 @@ static var _living_mod_script: Variant = null
 
 var assembler: CharacterAssembler = null
 var base_mesh_instance: MeshInstance3D = null
+var contact_shadow_blob: MeshInstance3D = null
 var recipe: Dictionary = {}
 var motion_profile: Dictionary = {}
 var is_hidden := false
@@ -73,10 +79,14 @@ var inertia_modifier: SkeletonModifier3D = null
 var living_modifier: SkeletonModifier3D = null
 
 var _living_idle_enabled := true
+var _is_dragging := false
 var _equipped_garments: Dictionary = {}
 var _animation_tree: Node = null
 var _board_token: BoardToken = null
 var _ambient_override := Vector4.ZERO
+var _mood_shade_override := Vector4(0.32, 0.36, 0.72, 0.48)
+var _mood_lit_override := Vector4(1.06, 1.00, 0.84, 0.22)
+var _mood_shade_floor_override := 0.48
 
 var _idle_clip_id := "idle"
 var _one_shot_stance_id := ""
@@ -160,6 +170,7 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 			for mname_v in sub.keys():
 				assembler.set_garment_material_tint(gid, String(mname_v), sub[mname_v] as Color)
 		assembler.set_morphs(morphs, true)
+		assembler.call(&"_update_layer_tuck_blend_shapes")
 
 	recipe = norm
 	_apply_base_style(String(norm.base_style))
@@ -218,6 +229,15 @@ func has_base_disc() -> bool:
 	return base_mesh_instance != null and is_instance_valid(base_mesh_instance)
 
 
+## Whether the soft painted ground contact shadow blob is active (when base_style == "none").
+func has_contact_shadow() -> bool:
+	return (
+		contact_shadow_blob != null
+		and is_instance_valid(contact_shadow_blob)
+		and contact_shadow_blob.visible
+	)
+
+
 ## Returns the computed 7-slider MotionProfile Dictionary for this miniature.
 func get_motion_profile() -> Dictionary:
 	return motion_profile.duplicate()
@@ -226,6 +246,8 @@ func get_motion_profile() -> Dictionary:
 ## Duck-typed tabletop drag lifecycle hooks (called by DraggableToken & BoardTokenController
 ## without importing MPFB2 scripts into the startup boot graph).
 func on_drag_started() -> void:
+	_is_dragging = true
+	_sync_contact_shadow_visibility()
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		ground_modifier.set("is_dragging", true)
 	if living_modifier != null and is_instance_valid(living_modifier):
@@ -241,6 +263,8 @@ func set_drag_inertia(world_horiz_velocity: Vector3, _delta: float = 0.016) -> v
 
 
 func on_drag_ended(release_velocity: Vector3 = Vector3.ZERO, is_cancel: bool = false) -> void:
+	_is_dragging = false
+	_sync_contact_shadow_visibility()
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		ground_modifier.set("is_dragging", false)
 	if living_modifier != null and is_instance_valid(living_modifier):
@@ -282,6 +306,24 @@ func get_ambient_override() -> Vector4:
 	return _ambient_override
 
 
+## Sets per-instance matte gouache mood overrides for isolated preview stages (Character Creator
+## Summer / Dusk / Tavern turntables). Active whenever ambient_override.a >= 0.5.
+func set_mood_override(shade_tint: Vector4, lit_tint: Vector4, shade_floor: float = 0.48) -> void:
+	_mood_shade_override = shade_tint
+	_mood_lit_override = lit_tint
+	_mood_shade_floor_override = clampf(shade_floor, 0.25, 0.85)
+	_apply_ambient_override_to_meshes()
+
+
+## Current per-instance matte gouache mood override dictionary.
+func get_mood_override() -> Dictionary:
+	return {
+		"shade_tint": _mood_shade_override,
+		"lit_tint": _mood_lit_override,
+		"shade_floor": _mood_shade_floor_override,
+	}
+
+
 ## Fades all meshes for the GM's view of a hidden token, or restores full opacity.
 ## Uses clean shader Bayer dither (hidden_fade) on all painterly ShaderMaterial submeshes
 ## without stacking Godot's mesh transparency, falling back to mesh transparency only on
@@ -298,6 +340,7 @@ func set_hidden(hidden: bool) -> void:
 			mi.transparency = mesh_transparency
 			if _has_shader_material(mi):
 				mi.set_instance_shader_parameter(&"hidden_fade", fade)
+	_sync_contact_shadow_visibility()
 
 
 func _process(delta: float) -> void:
@@ -414,6 +457,11 @@ func _apply_ambient_override_to_meshes() -> void:
 	for mi in _all_meshes():
 		if _has_shader_material(mi):
 			mi.set_instance_shader_parameter(&"ambient_override", _ambient_override)
+			mi.set_instance_shader_parameter(&"mood_shade_override", _mood_shade_override)
+			mi.set_instance_shader_parameter(&"mood_lit_override", _mood_lit_override)
+			mi.set_instance_shader_parameter(
+				&"mood_shade_floor_override", _mood_shade_floor_override
+			)
 
 
 static func _all_surfaces_are_shader(mi: MeshInstance3D) -> bool:
@@ -633,6 +681,8 @@ func _apply_base_style(base_style_id: String) -> void:
 			remove_child(base_mesh_instance)
 			base_mesh_instance.free()
 		base_mesh_instance = null
+		_ensure_contact_shadow()
+		_sync_contact_shadow_visibility()
 		return
 
 	if base_mesh_instance == null or not is_instance_valid(base_mesh_instance):
@@ -644,6 +694,49 @@ func _apply_base_style(base_style_id: String) -> void:
 	var mats := _base_materials_for(base_style_id)
 	base_mesh_instance.set_surface_override_material(0, mats[0] as Material)
 	base_mesh_instance.set_surface_override_material(1, mats[1] as Material)
+	_sync_contact_shadow_visibility()
+
+
+func _ensure_contact_shadow() -> void:
+	if contact_shadow_blob != null and is_instance_valid(contact_shadow_blob):
+		return
+	if _contact_shadow_mesh == null:
+		_contact_shadow_mesh = QuadMesh.new()
+		_contact_shadow_mesh.size = Vector2(CONTACT_SHADOW_SIZE_M, CONTACT_SHADOW_SIZE_M)
+		_contact_shadow_mesh.orientation = PlaneMesh.FACE_Y
+	if _contact_shadow_mat == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var dx := (float(x) + 0.5) / 32.0 - 1.0
+				var dy := (float(y) + 0.5) / 32.0 - 1.0
+				var r := sqrt(dx * dx + dy * dy)
+				var a := clampf(1.0 - smoothstep(0.18, 0.96, r), 0.0, 1.0)
+				img.set_pixel(x, y, Color(0.10, 0.11, 0.22, a * a * 0.34))
+		var tex := ImageTexture.create_from_image(img)
+		_contact_shadow_mat = StandardMaterial3D.new()
+		_contact_shadow_mat.resource_name = "Mpfb2ContactShadowMat"
+		_contact_shadow_mat.albedo_texture = tex
+		_contact_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_contact_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_contact_shadow_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		_contact_shadow_mat.no_depth_test = false
+		_contact_shadow_mat.cull_mode = BaseMaterial3D.CULL_BACK
+		_contact_shadow_mat.render_priority = -1
+	contact_shadow_blob = MeshInstance3D.new()
+	contact_shadow_blob.name = CONTACT_SHADOW_NAME
+	contact_shadow_blob.mesh = _contact_shadow_mesh
+	contact_shadow_blob.material_override = _contact_shadow_mat
+	contact_shadow_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	contact_shadow_blob.position = Vector3(0.0, CONTACT_SHADOW_Y_M, 0.0)
+	add_child(contact_shadow_blob)
+
+
+func _sync_contact_shadow_visibility() -> void:
+	if contact_shadow_blob == null or not is_instance_valid(contact_shadow_blob):
+		return
+	contact_shadow_blob.visible = (not has_base_disc()) and (not _is_dragging)
+	contact_shadow_blob.transparency = HIDDEN_TRANSPARENCY if is_hidden else 0.0
 
 
 static func _base_materials_for(base_style_id: String) -> Array[Material]:

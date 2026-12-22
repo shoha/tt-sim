@@ -140,6 +140,30 @@ func test_ui_metadata_definitions_are_complete() -> void:
 		"battlewait01",
 		"stout_dwarf uses upright battlewait01 stance"
 	)
+	assert_eq(CharacterCreatorRecipe.DEFAULT_BASE_STYLE, "none", "no-plinth board default")
+	assert_almost_eq(
+		float(CharacterCreatorRecipe.LOCKED_MINI_DEFAULTS["head_large"]),
+		0.72,
+		0.0001,
+		"enlarged storybook figurine head scale locked at 0.72"
+	)
+	for arch_id in EXPECTED_ARCHETYPES:
+		assert_eq(
+			String(CharacterCreatorRecipe.from_archetype(arch_id).base_style),
+			"none",
+			"%s defaults to base_style='none'" % arch_id
+		)
+	var archmage_cols := CharacterCreatorRecipe.resolve_colors(
+		CharacterCreatorRecipe.from_archetype("archmage")
+	)
+	assert_gt(
+		(
+			(archmage_cols["skin"] as Color).get_luminance()
+			- (archmage_cols["eyebrows"] as Color).get_luminance()
+		),
+		0.20,
+		"pale-haired archmage keeps legible eyebrow luminance contrast against skin"
+	)
 	var bard_g: Dictionary = CharacterCreatorRecipe.from_archetype("tavern_bard").garments
 	var ranger_g: Dictionary = CharacterCreatorRecipe.from_archetype("woodland_ranger").garments
 	assert_ne(
@@ -294,13 +318,18 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 
 	var mpfb2_view := AvatarTokenFactory.mpfb2_view_of(token)
 	assert_not_null(mpfb2_view, "Mpfb2View is attached under rigid_body")
-	assert_true(mpfb2_view.has_base_disc(), "stone base disc is attached")
+	assert_false(mpfb2_view.has_base_disc(), "default base_style='none' hides plinth disc")
+	assert_true(mpfb2_view.has_contact_shadow(), "base_style='none' shows soft contact shadow")
 	assert_almost_eq(
 		mpfb2_view.assembler.position.y,
-		CharacterCreatorRecipe.BASE_HEIGHT_M,
+		0.0,
 		0.0001,
-		"feet raised cleanly onto the sculpted base plinth"
+		"feet sit directly on y = 0.000 m when base_style='none'"
 	)
+	mpfb2_view.on_drag_started()
+	assert_false(mpfb2_view.has_contact_shadow(), "contact shadow hides while airborne in drag")
+	mpfb2_view.on_drag_ended()
+	assert_true(mpfb2_view.has_contact_shadow(), "contact shadow returns after drag release")
 	assert_not_null(mpfb2_view.assembler.skeleton, "live Skeleton3D present")
 	assert_not_null(mpfb2_view.assembler.living_idle, "LivingIdleController present")
 	assert_not_null(mpfb2_view.animation_player(), "AnimationPlayer present")
@@ -318,21 +347,24 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 	assert_almost_eq(box.position.y, 0.0, 0.01, "capsule bottom sits at y = 0")
 	assert_between(box.size.y, 1.3, 2.2, "miniature height %.3f m" % box.size.y)
 
-	# TokenGhost skips EyeTearLine & EyeCornea.
+	# TokenGhost skips ContactShadowBlob, EyeTearLine & EyeCornea.
 	var ghost_meshes := TokenGhost.meshes_of(token.rigid_body)
 	assert_gt(ghost_meshes.size(), 0)
 	for mi in ghost_meshes:
+		assert_ne(mi.name, &"ContactShadowBlob", "ContactShadowBlob excluded from TokenGhost")
 		assert_ne(mi.name, &"EyeTearLine", "EyeTearLine excluded from TokenGhost")
 		assert_ne(mi.name, &"EyeCornea", "EyeCornea excluded from TokenGhost")
 
-	# Painterly shading mode defaults to SHADING_TTSIM_PAINTED across every submesh.
+	# Painterly matte gouache shading mode defaults to SHADING_TTSIM_PAINTED across every submesh,
+	# with painted NMM metalness active on plate armor and zero on linen cloth.
 	assert_eq(
 		mpfb2_view.assembler.get_shading_mode(),
 		MaterialLibrary.SHADING_TTSIM_PAINTED,
 		"Mpfb2TokenView defaults to SHADING_TTSIM_PAINTED"
 	)
 	var all_meshes: Array = mpfb2_view.assembler.get_all_character_meshes()
-	all_meshes.append(mpfb2_view.base_mesh_instance)
+	var saw_steel_nmm := false
+	var saw_cloth_matte := false
 	for mi_v in all_meshes:
 		var mi := mi_v as MeshInstance3D
 		if mi == null or not mi.visible or mi.mesh == null:
@@ -344,13 +376,34 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 				"%s surf %d uses painterly ShaderMaterial" % [mi.name, surf_idx]
 			)
 			if mat is ShaderMaterial:
+				var smat := mat as ShaderMaterial
 				assert_true(
-					bool((mat as ShaderMaterial).get_shader_parameter("ttsim_painted")),
+					bool(smat.get_shader_parameter("ttsim_painted")),
 					"%s surf %d has ttsim_painted enabled" % [mi.name, surf_idx]
 				)
+				if smat.resource_name == "CuirassSteel":
+					assert_gt(
+						float(smat.get_shader_parameter("nmm_metalness")),
+						0.6,
+						"plate steel uses painted NMM metalness"
+					)
+					saw_steel_nmm = true
+				elif smat.resource_name == "TunicCloth":
+					assert_almost_eq(
+						float(smat.get_shader_parameter("nmm_metalness")),
+						0.0,
+						0.001,
+						"linen tunic has zero NMM metalness"
+					)
+					saw_cloth_matte = true
+	assert_true(saw_steel_nmm, "verified CuirassSteel NMM metalness")
+	assert_true(saw_cloth_matte, "verified TunicCloth matte gouache")
 
-	# Per-instance ambient_override reaches every submesh and survives set_recipe().
+	# Per-instance ambient_override & mood_override reach every submesh and survive set_recipe().
 	mpfb2_view.set_ambient_override(Color(0.42, 0.40, 0.46), 0.85)
+	var dusk_shade := Vector4(0.34, 0.22, 0.62, 0.60)
+	var dusk_lit := Vector4(1.16, 0.84, 0.56, 0.28)
+	mpfb2_view.set_mood_override(dusk_shade, dusk_lit, 0.45)
 	var expected_amb := Vector4(0.42, 0.40, 0.46, 0.85)
 	assert_eq(mpfb2_view.get_ambient_override(), expected_amb)
 	for mi_v in all_meshes:
@@ -361,6 +414,11 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 			mi.get_instance_shader_parameter(&"ambient_override"),
 			expected_amb,
 			"%s carries ambient_override" % mi.name
+		)
+		assert_eq(
+			mi.get_instance_shader_parameter(&"mood_shade_override"),
+			dusk_shade,
+			"%s carries mood_shade_override" % mi.name
 		)
 
 	# GM-hidden Bayer dither applies cleanly (no double transparency) & survives set_recipe().
@@ -383,13 +441,19 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 			"%s receives hidden_fade = 0.5" % mi.name
 		)
 
-	# Live set_recipe() switches to base_style="none" and another archetype cleanly.
+	# Live set_recipe() switches to explicit base_style="stone" plinth (backward-compatible) cleanly.
 	var dwarf := CharacterCreatorRecipe.from_archetype("stout_dwarf")
-	dwarf["base_style"] = "none"
+	dwarf["base_style"] = "stone"
 	assert_true(AvatarTokenFactory.set_recipe(token, dwarf))
 	assert_eq(token.avatar_recipe, dwarf)
-	assert_false(mpfb2_view.has_base_disc(), "base_style='none' removes the base disc")
-	assert_almost_eq(mpfb2_view.assembler.position.y, 0.0, 0.0001, "feet back on y = 0")
+	assert_true(mpfb2_view.has_base_disc(), "explicit base_style='stone' attaches sculpted plinth")
+	assert_false(mpfb2_view.has_contact_shadow(), "contact shadow hides when plinth is active")
+	assert_almost_eq(
+		mpfb2_view.assembler.position.y,
+		CharacterCreatorRecipe.BASE_HEIGHT_M,
+		0.0001,
+		"feet raised cleanly onto stone plinth top"
+	)
 	assert_true(mpfb2_view.is_hidden, "hidden state preserved across set_recipe")
 	assert_almost_eq(
 		float(mpfb2_view.assembler.body_mesh.get_instance_shader_parameter(&"hidden_fade")),
@@ -400,6 +464,11 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 		mpfb2_view.assembler.body_mesh.get_instance_shader_parameter(&"ambient_override"),
 		expected_amb,
 		"ambient_override preserved across set_recipe"
+	)
+	assert_eq(
+		mpfb2_view.assembler.body_mesh.get_instance_shader_parameter(&"mood_shade_override"),
+		dusk_shade,
+		"mood_shade_override preserved across set_recipe"
 	)
 
 	token.set_visible_to_players(true)
@@ -412,12 +481,14 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 	mpfb2_view.set_ambient_override(Color.BLACK, 0.0)
 	assert_eq(mpfb2_view.get_ambient_override(), Vector4(0.0, 0.0, 0.0, 0.0))
 
-	# Network client reconstruction from TokenState works identically to AvatarKit.
+	# Network client reconstruction from TokenState preserves explicit stone plinth.
 	var state := TokenState.from_board_token(token)
 	var rebuilt := _in_tree(RootNetworkHandler.create_token_from_state(state))
 	assert_not_null(rebuilt)
-	assert_not_null(AvatarTokenFactory.mpfb2_view_of(rebuilt))
+	var rebuilt_view := AvatarTokenFactory.mpfb2_view_of(rebuilt)
+	assert_not_null(rebuilt_view)
 	assert_eq(rebuilt.avatar_recipe, dwarf)
+	assert_true(rebuilt_view.has_base_disc(), "saved stone plinth restored on network client")
 
 	# Placement factory spawns MPFB2 token directly (never as a placeholder).
 	var placement := TokenPlacement.new()
@@ -442,9 +513,10 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 	history.record_property_change(token.network_id, "avatar_recipe", dwarf, ranger)
 	assert_true(AvatarTokenFactory.set_recipe(token, ranger))
 	assert_eq(token.avatar_recipe, ranger)
+	assert_false(mpfb2_view.has_base_disc(), "ranger defaults to base_style='none'")
 	assert_ne(history.undo(), "")
 	assert_eq(token.avatar_recipe, dwarf, "undo restores previous MPFB2 recipe")
-	assert_false(mpfb2_view.has_base_disc(), "undo restores base_style='none'")
+	assert_true(mpfb2_view.has_base_disc(), "undo restores explicit stone plinth")
 	GameState.remove_token(token.network_id)
 
 	# AvatarKit (format: 1) remains 100% intact side by side.

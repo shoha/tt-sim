@@ -30,25 +30,18 @@ func create_body_material(
 	mat.shader = shader
 	mat.resource_name = "BaseBodyCutoutMaterial"
 
-	var roughness := 0.58
-	var metallic := 0.0
 	var albedo_tex: Texture2D = null
 
 	if base_material is StandardMaterial3D:
 		var std := base_material as StandardMaterial3D
-		roughness = maxf(std.roughness, 0.54)
-		metallic = std.metallic
 		albedo_tex = std.albedo_texture
 
 	mat.set_shader_parameter("skin_color", skin_color)
-	mat.set_shader_parameter("roughness_value", roughness)
-	mat.set_shader_parameter("metallic_value", metallic)
 	mat.set_shader_parameter("has_albedo_texture", albedo_tex != null)
 	if albedo_tex != null:
 		mat.set_shader_parameter("albedo_texture", albedo_tex)
 
-	# Bind 2K Cycles-baked painterly 3-zone facial warmth, cavity AO, zoned roughness, & MPFB2 SSS thickness
-	# (Retiring noisy Voronoi skin pores in favor of clean stylized painterly PBR!)
+	# Bind 2K Cycles-baked painterly 3-zone facial warmth & warm-tinted cavity AO.
 	var face_detail := MaterialLibrary.load_texture("%s/skin_3zone_albedo.png" % MaterialLibrary.MATERIALS_DIR)
 	if face_detail == null:
 		face_detail = MaterialLibrary.load_texture("%s/skin_face_detail.png" % MaterialLibrary.MATERIALS_DIR)
@@ -60,18 +53,6 @@ func create_body_material(
 	mat.set_shader_parameter("has_cavity_ao_texture", cavity_ao != null)
 	if cavity_ao != null:
 		mat.set_shader_parameter("cavity_ao_texture", cavity_ao)
-
-	var face_rough := MaterialLibrary.load_texture("%s/skin_zoned_roughness.png" % MaterialLibrary.MATERIALS_DIR)
-	if face_rough == null:
-		face_rough = MaterialLibrary.load_texture("%s/skin_face_roughness.png" % MaterialLibrary.MATERIALS_DIR)
-	mat.set_shader_parameter("has_face_roughness_texture", face_rough != null)
-	if face_rough != null:
-		mat.set_shader_parameter("face_roughness_texture", face_rough)
-
-	var thickness_sss := MaterialLibrary.load_texture("%s/skin_thickness_sss.png" % MaterialLibrary.MATERIALS_DIR)
-	mat.set_shader_parameter("has_skin_thickness_tex", thickness_sss != null)
-	if thickness_sss != null:
-		mat.set_shader_parameter("skin_thickness_tex", thickness_sss)
 
 	mat.set_shader_parameter("cutout_mask", composite_texture)
 	mat.set_shader_parameter("cutout_threshold", 0.5)

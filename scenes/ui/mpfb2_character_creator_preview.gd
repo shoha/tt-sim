@@ -118,6 +118,10 @@ func set_recipe(new_recipe: Dictionary) -> void:
 		applies += 1
 		if _moods != null:
 			view.set_ambient_override(_moods.ambient_override_color(current_mood), 1.0)
+			var mp: Dictionary = _moods.gouache_mood_params(current_mood)
+			view.set_mood_override(
+				mp["shade_tint"] as Vector4, mp["lit_tint"] as Vector4, float(mp["shade_floor"])
+			)
 		_refresh_metrics()
 		_place_camera()
 
@@ -168,6 +172,10 @@ func set_mood(mood_id: StringName) -> void:
 		_shadow_mat.albedo_texture = _moods.floor_shadow_texture(current_mood)
 	if view != null and is_instance_valid(view):
 		view.set_ambient_override(_moods.ambient_override_color(current_mood), 1.0)
+		var mp: Dictionary = _moods.gouache_mood_params(current_mood)
+		view.set_mood_override(
+			mp["shade_tint"] as Vector4, mp["lit_tint"] as Vector4, float(mp["shade_floor"])
+		)
 
 
 ## Eases the camera smoothly between Full-Body (`false`) and Portrait (`true`).
@@ -259,16 +267,21 @@ func _build_stage() -> void:
 	_sun_key.shadow_enabled = true
 	_sun_key.shadow_blur = 1.6
 	_sun_key.directional_shadow_max_distance = 12.0
+	_sun_key.light_cull_mask = 3
 	_viewport.add_child(_sun_key)
 
+	# Keep secondary fill/rim lights strictly on layer 2 (diorama plinth) so the matte
+	# gouache miniature on layer 1 receives exactly one directional key light, matching the board.
 	_fill_light = DirectionalLight3D.new()
 	_fill_light.name = "MoodFill"
 	_fill_light.shadow_enabled = false
+	_fill_light.light_cull_mask = 2
 	_viewport.add_child(_fill_light)
 
 	_rim_light = DirectionalLight3D.new()
 	_rim_light.name = "MoodRim"
 	_rim_light.shadow_enabled = false
+	_rim_light.light_cull_mask = 2
 	_viewport.add_child(_rim_light)
 
 	_pivot = Node3D.new()
@@ -291,6 +304,7 @@ func _build_diorama_plinth() -> void:
 	var plinth := MeshInstance3D.new()
 	plinth.name = "StagePlinth"
 	plinth.mesh = _build_plinth_mesh()
+	plinth.layers = 2
 	plinth.set_surface_override_material(0, _plinth_top_mat)
 	plinth.set_surface_override_material(1, _plinth_rim_mat)
 	plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

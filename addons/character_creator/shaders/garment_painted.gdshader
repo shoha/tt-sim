@@ -1,11 +1,14 @@
 shader_type spatial;
-render_mode cull_back, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
+render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disabled;
 
-// Hand-Painted Tabletop Miniature Garment & Plinth Shader for tt-sim's Painted Look.
-// Combines TokenToon's 3-band painterly ramp, violet/indigo shade tint, Linear-safe albedo knee,
-// warm tabletop rim, figure_ambient / ambient_override, light_pool.gdshaderinc fire pools, and
-// hidden_fade Bayer dither WHILE preserving fabric weave normals, satin leather sheen, gleaming
-// steel/gold metallic highlights, and glossy visor/gem jewel reflections.
+// Production Strict Matte Gouache Garment, Painted-NMM Armor, & Plinth Shader for tt-sim.
+// Matches tt-sim's painter_prop & AvatarKit visual grammar:
+//   - Strict matte gouache (ROUGHNESS = 1.0, SPECULAR = 0.0, METALLIC = 0.0) -> zero sky-IBL glare
+//   - Hand-painted Non-Metallic Metal (NMM) stepped cool-sky + warm-sunlight bands via nmm_metalness
+//   - UV-anchored p_noise tonal dabs + be_cut dry-brush grain (swim-free on animated Mixamo rigs)
+//   - Subtle warm-umber/indigo fwidth(NORMAL) crease/fold ink + silhouette contour + foot grounding
+//   - Live PainterScene Season/Mood shade & lit coupling + light pools + inline painter_air_apply
+//   - Preserves GM-hidden Bayer hidden_fade, hem inertia, and supine collapse floor clamping
 
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
@@ -14,19 +17,17 @@ uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_m
 uniform bool use_albedo_tex = false;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_normal_tex = false;
-uniform float normal_scale : hint_range(0.0, 2.0) = 0.25;
-uniform sampler2D roughness_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform bool use_roughness_tex = false;
+uniform float normal_scale : hint_range(0.0, 2.0) = 0.06;
 uniform vec3 uv1_scale = vec3(1.0, 1.0, 1.0);
 uniform vec3 uv1_offset = vec3(0.0, 0.0, 0.0);
 
-uniform float roughness_value : hint_range(0.04, 1.0) = 0.85;
-uniform float metallic_value : hint_range(0.0, 1.0) = 0.0;
-uniform float specular_value : hint_range(0.0, 1.0) = 0.35;
-// Extra specular emphasis per material family (0.12 cloth, 0.50 satin leather, 1.25 brushed steel/gold).
-uniform float spec_strength : hint_range(0.0, 2.5) = 0.25;
-// Jewel / sci-fi visor glass mode (high-gloss Fresnel + subtle luminous inner jewel glow).
+// Hand-painted Non-Metallic Metal intensity: 0.0 cloth, ~0.16 leather, 0.80..0.88 steel/gold/brass.
+uniform float nmm_metalness : hint_range(0.0, 1.0) = 0.0;
+// Matte painted gem / sci-fi visor glint mode (zero sky mirror).
 uniform float glass_mode : hint_range(0.0, 1.0) = 0.0;
+uniform float fold_ink_strength : hint_range(0.0, 0.8) = 0.28;
+uniform float brush_strength : hint_range(0.0, 0.5) = 0.16;
+uniform float foot_dark_strength : hint_range(0.0, 0.5) = 0.18;
 
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
@@ -42,28 +43,18 @@ instance uniform float inertia_hem_scale = 1.0;
 uniform float inertia_hem_weight : hint_range(0.0, 1.0) = 0.0;
 
 group_uniforms painted_look;
-uniform float shade_gain : hint_range(0.0, 1.0) = 0.30;
-uniform float mid_gain : hint_range(0.0, 1.2) = 0.66;
-uniform float lit_gain : hint_range(0.5, 1.5) = 0.88;
-uniform vec2 band_edges = vec2(0.18, 0.56);
-uniform float band_soft : hint_range(0.01, 0.4) = 0.10;
-uniform float wrap : hint_range(0.0, 1.0) = 0.32;
-uniform float saturation : hint_range(0.5, 1.8) = 1.12;
-uniform float knee : hint_range(0.3, 1.0) = 0.64;
-uniform vec3 warm_shade = vec3(0.50, 0.24, 0.94);
-uniform vec3 cool_shade = vec3(0.14, 0.24, 0.92);
-uniform float tint_strength : hint_range(0.0, 1.0) = 0.36;
-uniform float mid_tint : hint_range(0.0, 1.0) = 0.22;
-uniform vec3 rim_color : source_color = vec3(1.0, 0.86, 0.62);
-uniform float rim_power : hint_range(0.5, 8.0) = 3.0;
-uniform float rim_strength : hint_range(0.0, 1.5) = 0.24;
-uniform float rim_tint : hint_range(0.0, 1.0) = 0.48;
+uniform vec2 band_edges = vec2(0.06, 0.50);
+uniform float band_soft : hint_range(0.02, 0.25) = 0.07;
+uniform float saturation : hint_range(0.6, 1.6) = 1.08;
+uniform float knee : hint_range(0.4, 1.0) = 0.72;
 
-varying vec3 f_lpw;
-varying float v_metal;
-varying float v_rough;
-varying float v_glass;
-varying vec3 v_base_albedo;
+varying vec3 v_wp;
+varying float v_local_y;
+varying vec3 f_shd;
+varying vec3 f_mid;
+varying vec3 f_lit;
+varying float f_wob;
+varying float f_brush;
 
 void vertex() {
 	if (inertia_hem_weight > 0.001 && inertia_hem_scale > 0.001) {
@@ -83,25 +74,8 @@ void vertex() {
 			VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, lift, 0.0);
 		}
 	}
-}
-
-float painted_spec_lobe(vec3 n, vec3 l, vec3 v, float rough, float metal, float glass) {
-	vec3 h = normalize(l + v);
-	float ndoth = max(dot(n, h), 0.0);
-	float ndotv = max(dot(n, v), 0.0);
-	float f0 = mix(0.04, 0.72, metal);
-	f0 = mix(f0, 0.14, glass);
-	float fresnel = f0 + (1.0 - f0) * pow(1.0 - ndotv, 4.0);
-
-	float gloss = clamp(1.0 - rough, 0.0, 1.0);
-	float exp_broad = mix(8.0, 42.0, gloss * gloss);
-	float exp_tight = mix(36.0, 220.0, gloss);
-
-	float broad = pow(ndoth, exp_broad) * mix(0.12, 0.78, gloss);
-	float tight = pow(ndoth, exp_tight) * mix(0.08, 1.45, max(metal, glass));
-	// Soft Linear-safe compression on sharp metallic glints so gold/steel gleam without chalk clipping.
-	float raw = (broad + tight) * fresnel;
-	return raw / (1.0 + raw * 0.70);
+	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_local_y = VERTEX.y;
 }
 
 void fragment() {
@@ -109,64 +83,55 @@ void fragment() {
 		discard;
 	}
 
-	f_lpw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
-
 	vec3 col = albedo_color.rgb;
 	if (use_albedo_tex) {
-		col *= texture(albedo_tex, uv).rgb;
+		// Blend micro-weave softly so fabric reads as broad gouache, never noisy PBR grain.
+		vec3 tcol = texture(albedo_tex, uv).rgb;
+		col *= mix(vec3(1.0), tcol, 0.38);
 	}
 
-	float rough = roughness_value;
-	if (use_roughness_tex) {
-		rough *= texture(roughness_tex, uv).r;
-	}
-	rough = clamp(rough, 0.05, 0.98);
-
-	if (use_normal_tex) {
+	if (use_normal_tex && normal_scale > 0.005) {
 		NORMAL_MAP = texture(normal_tex, uv).rgb;
-		// Keep tactile fabric weave, pebbled leather, and brushed steel grain clear without noisy chatter.
-		NORMAL_MAP_DEPTH = normal_scale * (ttsim_painted ? 0.78 : (stylized_shading ? 0.65 : 1.0));
+		NORMAL_MAP_DEPTH = normal_scale;
 	}
 
-	float metal = clamp(metallic_value, 0.0, 1.0);
-	float glass = clamp(glass_mode, 0.0, 1.0);
+	// Bind/UV-space broad gouache tonal dabs + directional dry-brush streaks (swim-free on rigs).
+	float pn = mix(p_noise(vec3(UV * 6.5, 1.3)), p_noise(vec3(UV * 15.0, 4.7)), 0.35);
+	float dab = smoothstep(0.28, 0.72, pn);
+	float streak = be_cut(vec2(UV.x * 5.5, UV.y * 14.0));
+	float brush_mod = clamp(0.5 + (dab - 0.5) * 0.65 + streak * brush_strength, 0.0, 1.0);
 
-	if (ttsim_painted) {
-		// Slightly higher knee on gleaming metals/jewels so bright steel & gold stay lively without washout.
-		float eff_knee = mix(knee, 0.70, max(metal * 0.65, glass));
-		float eff_sat = mix(saturation, saturation * 1.04, glass);
-		col = ttsim_albedo_knee(col, eff_sat, eff_knee);
-	}
-
-	v_metal = metal;
-	v_rough = rough;
-	v_glass = glass;
-	v_base_albedo = col;
-
-	ALBEDO = col;
-	// Keep real sky/softbox IBL reflection on metals & glass while preventing washout under Linear tonemap.
-	METALLIC = ttsim_painted ? (metal * 0.52) : metal;
-	ROUGHNESS = ttsim_painted ? mix(max(rough, 0.58), clamp(rough, 0.20, 0.44), max(metal, glass)) : rough;
-	SPECULAR = specular_value;
-
-	vec3 amb_tint = ttsim_ambient_tint();
+	// Subtle warm-umber/indigo crease & fold ink from screen-space normal turn.
+	float fold_ink = smoothstep(0.20, 0.64, length(fwidth(NORMAL))) * fold_ink_strength;
+	// Subtle dark silhouette edge contour on garments & armor (no glowing white rim).
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float rim = pow(1.0 - ndotv, rim_power);
-	float pale = clamp(dot(col, TTSIM_LUMA), 0.0, 1.0);
-	float rim_keep = ttsim_use_light_pool() ? TTSIM_POOL_RIM_KEEP : 1.0;
+	float sil_ink = pow(1.0 - ndotv, 4.2) * (0.20 + 0.10 * nmm_metalness);
+	// Grounding base darkening over bottom 0.14 m of boots & hems so feet seat onto grass/snow.
+	float foot_dark = (1.0 - smoothstep(0.0, 0.14, v_local_y)) * foot_dark_strength;
 
-	if (ttsim_painted) {
-		vec3 rim_col = mix(rim_color, col * 1.45, rim_tint);
-		vec3 emit = rim_col * rim * rim_strength * mix(1.0, 0.45, pale) * rim_keep * amb_tint;
-		// Subtle jewel inner glow on circlet gem / sci-fi visor so accents read at tabletop distance.
-		emit += col * glass * 0.24 * amb_tint * mix(1.0, 0.55, 1.0 - rim_keep);
-		EMISSION = emit;
-	} else if (stylized_shading) {
-		EMISSION = mix(rim_color, col * 1.3, rim_tint) * rim * rim_strength * 0.65;
-	} else {
-		EMISSION = col * glass * 0.14;
+	col = ttsim_albedo_knee(col, saturation, knee);
+	vec3 s_col;
+	vec3 m_col;
+	vec3 l_col;
+	ttsim_gouache_ramp(col, brush_mod, fold_ink + sil_ink * 0.65 + foot_dark, 0.0, s_col, m_col, l_col);
+
+	// Deepen shadow band on painted NMM steel/gold so forged bevels separate cleanly.
+	if (nmm_metalness > 0.05) {
+		s_col = mix(s_col, s_col * vec3(0.70, 0.74, 0.88), nmm_metalness * 0.55);
 	}
+	f_shd = s_col;
+	f_mid = m_col;
+	f_lit = l_col;
+	f_wob = pn;
+	f_brush = streak;
+
+	// ALBEDO = white; light() writes exact Linear matte gouache tones matching painter_prop.
+	ALBEDO = vec3(1.0);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	METALLIC = 0.0;
+	EMISSION = col * glass_mode * 0.18;
 }
 
 void light() {
@@ -174,66 +139,42 @@ void light() {
 	vec3 l = normalize(LIGHT);
 	vec3 v = normalize(VIEW);
 
-	if (ttsim_painted && LIGHT_IS_DIRECTIONAL && ttsim_use_light_pool()) {
-		vec3 p_diff;
-		vec3 p_spec;
-		vec3 src_ws;
-		vec3 lit_col;
-		float reach;
-		float toward;
-		float facing;
-		ttsim_pool_lighting(
-			f_lpw, n, v, INV_VIEW_MATRIX,
-			p_diff, p_spec, src_ws, lit_col, reach, toward, facing
+	if (LIGHT_IS_DIRECTIONAL) {
+		vec3 col = ttsim_gouache_eval_directional(
+			n, l, ATTENUATION,
+			f_shd, f_mid, f_lit,
+			f_wob, band_edges, band_soft, 0.82,
+			v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX
 		);
-		float diff_weight = mix(1.0, 0.62, v_metal);
-		DIFFUSE_LIGHT += p_diff * diff_weight;
-		SPECULAR_LIGHT += p_spec * mix(1.0, 0.72, v_metal);
 
-		// Metallic armor, satin leather, and jewels catch warm firelight specular toward the hearth!
-		vec3 pool_l_vs = normalize((VIEW_MATRIX * vec4(src_ws, 0.0)).xyz);
-		float p_ndotl = max(dot(n, pool_l_vs), 0.0);
-		float p_lobe = painted_spec_lobe(n, pool_l_vs, v, v_rough, v_metal, v_glass);
-		vec3 spec_col = mix(vec3(1.0), v_base_albedo * 1.28 + vec3(0.08), v_metal);
-		SPECULAR_LIGHT += lit_col * spec_col * p_lobe * spec_strength * p_ndotl * reach * 1.35;
-	} else if (ttsim_painted) {
-		// 3-band painterly ramp matching TokenToon (slightly punchier band contrast on metals).
-		float w = mix(wrap, wrap * 0.68, v_metal);
-		float t = clamp((dot(n, l) + w) / (1.0 + w), 0.0, 1.0) * ATTENUATION;
-		vec3 light_energy = LIGHT_COLOR / PI;
-		vec3 bw = ttsim_band_weights(t, band_edges, band_soft);
-		float s_gain = mix(shade_gain, shade_gain * 0.78, v_metal);
-		float m_gain = mix(mid_gain, mid_gain * 0.92, v_metal);
-		float l_gain = mix(lit_gain, lit_gain * 1.05, v_metal);
-		float band_val = s_gain * bw.x + m_gain * bw.y + l_gain * bw.z;
-		// Keep painted diffuse value present on metals too so plate never looks black in flat sky.
-		float diff_share = mix(1.0, 0.58, v_metal) * (1.0 - v_glass * 0.45);
-		DIFFUSE_LIGHT += light_energy * band_val * diff_share;
+		// Painted Non-Metallic Metal (NMM): stepped cool-sky mid-band + crisp warm brush highlight.
+		if (nmm_metalness > 0.05) {
+			vec4 lit_tint = ttsim_mood_lit();
+			vec3 h = normalize(l + v);
+			float ndoth = max(dot(n, h), 0.0);
+			float ndotl = max(dot(n, l), 0.0);
 
-		// Per-fragment violet/indigo painterly shade bounce.
-		vec3 shade_t = ttsim_shade_tint(
-			v_base_albedo,
-			warm_shade,
-			cool_shade,
-			tint_strength * mix(1.0, 0.78, v_metal),
-			0.25
-		);
-		SPECULAR_LIGHT += light_energy * shade_t * (bw.x + mid_tint * bw.y);
+			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+			float sky_band = smoothstep(0.32, 0.78, wn.y) * (1.0 - smoothstep(0.60, 0.80, ndoth));
+			vec3 cool_sky = mix(f_mid, f_lit * vec3(0.92, 0.96, 1.08), 0.35);
+			col = mix(col, cool_sky, sky_band * nmm_metalness * 0.36);
 
-		// Tactile satin leather + gleaming hand-painted steel/gold + jewel glass specular.
-		float ndotl = max(dot(n, l), 0.0);
-		float lobe = painted_spec_lobe(n, l, v, v_rough, v_metal, v_glass);
-		// On metals, step the specular slightly so highlights read like crisp hand-painted NMM strokes.
-		float painted_lobe = mix(lobe, smoothstep(0.05, 0.45, lobe) * 0.42 + lobe * 0.68, v_metal * 0.65);
-		vec3 spec_col = mix(vec3(1.0, 0.98, 0.94), v_base_albedo * 1.32 + vec3(0.08), v_metal);
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * ndotl * spec_col * painted_lobe * spec_strength;
+			float stroke_edge = ndoth + f_brush * 0.045;
+			float nmm_hi = smoothstep(0.66, 0.76, stroke_edge) * smoothstep(0.05, 0.25, ndotl) * ATTENUATION;
+			float nmm_core = smoothstep(0.84, 0.90, stroke_edge) * smoothstep(0.10, 0.30, ndotl) * ATTENUATION;
+			vec3 hi_col = mix(f_lit * 1.18, lit_tint.rgb * 0.92, 0.45);
+			vec3 core_col = mix(vec3(0.96, 0.93, 0.84), lit_tint.rgb * 0.98, 0.35);
+			col = mix(col, hi_col, nmm_hi * nmm_metalness * 0.58);
+			col = mix(col, core_col, nmm_core * nmm_metalness * 0.52);
+		} else if (glass_mode > 0.2) {
+			vec3 h = normalize(l + v);
+			float gem_hi = smoothstep(0.84, 0.90, max(dot(n, h), 0.0)) * ATTENUATION;
+			col = mix(col, vec3(0.98, 0.96, 0.90), gem_hi * glass_mode * 0.65);
+		}
+
+		DIFFUSE_LIGHT += col;
 	} else {
-		float ndotl = max(dot(n, l), 0.0);
-		float wrap_d = clamp((dot(n, l) + 0.20) / 1.20, 0.0, 1.0);
-		float d = stylized_shading ? (smoothstep(0.14, 0.62, wrap_d) * 0.60 + wrap_d * 0.40) : ndotl;
-		DIFFUSE_LIGHT += LIGHT_COLOR / PI * d * ATTENUATION * (1.0 - v_metal * 0.65);
-		float lobe = painted_spec_lobe(n, l, v, v_rough, v_metal, v_glass);
-		vec3 spec_col = mix(vec3(1.0), v_base_albedo * 1.2 + vec3(0.06), v_metal);
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * ndotl * spec_col * lobe * spec_strength;
+		float d = max(dot(n, l), 0.0) * ATTENUATION;
+		DIFFUSE_LIGHT += f_mid * d * (LIGHT_COLOR / PI) * 0.65;
 	}
 }

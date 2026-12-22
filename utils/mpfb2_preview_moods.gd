@@ -47,6 +47,9 @@ const MOODS: Dictionary = {
 		"fill_box_energy": 2.4,
 		"rim_box_color": "#fff7e6",
 		"rim_box_energy": 4.6,
+		"shade_tint": Vector4(0.32, 0.36, 0.72, 0.48),
+		"lit_tint": Vector4(1.06, 1.00, 0.84, 0.22),
+		"shade_floor": 0.48,
 	},
 	&"dusk":
 	{
@@ -82,6 +85,9 @@ const MOODS: Dictionary = {
 		"fill_box_energy": 2.6,
 		"rim_box_color": "#ffd9ad",
 		"rim_box_energy": 5.2,
+		"shade_tint": Vector4(0.34, 0.22, 0.62, 0.60),
+		"lit_tint": Vector4(1.16, 0.84, 0.56, 0.28),
+		"shade_floor": 0.45,
 	},
 	&"tavern":
 	{
@@ -117,6 +123,9 @@ const MOODS: Dictionary = {
 		"fill_box_energy": 2.5,
 		"rim_box_color": "#94aad6",
 		"rim_box_energy": 4.2,
+		"shade_tint": Vector4(0.28, 0.20, 0.46, 0.54),
+		"lit_tint": Vector4(1.18, 0.88, 0.52, 0.30),
+		"shade_floor": 0.44,
 	},
 }
 
@@ -161,6 +170,16 @@ static func ambient_override_color(mood_id: StringName) -> Color:
 	var base := Color.html(String(m.ambient_color))
 	var energy := float(m.ambient_energy)
 	return Color(base.r * energy, base.g * energy, base.b * energy, 1.0)
+
+
+## Matte gouache mood shade/lit override parameters for `mood_id`.
+static func gouache_mood_params(mood_id: StringName) -> Dictionary:
+	var m := mood_def(mood_id)
+	return {
+		"shade_tint": m.get("shade_tint", Vector4(0.32, 0.36, 0.72, 0.48)) as Vector4,
+		"lit_tint": m.get("lit_tint", Vector4(1.06, 1.00, 0.84, 0.22)) as Vector4,
+		"shade_floor": float(m.get("shade_floor", 0.48)),
+	}
 
 
 ## Radial gradient backdrop texture matching `mood_id`.
@@ -275,8 +294,7 @@ static func surprise_recipe(rng: RandomNumberGenerator) -> Dictionary:
 	var stance_idx := rng.randi_range(0, CharacterCreatorRecipe.STANCE_DEFS.size() - 1)
 	out["stance"] = String(CharacterCreatorRecipe.STANCE_DEFS[stance_idx].id)
 
-	var base_choices := ["stone", "wood", "brass"]
-	out["base_style"] = base_choices[rng.randi_range(0, base_choices.size() - 1)]
+	out["base_style"] = CharacterCreatorRecipe.DEFAULT_BASE_STYLE
 
 	return CharacterCreatorRecipe.normalized(out)
 

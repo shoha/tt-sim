@@ -5,7 +5,7 @@ extends Resource
 ## garment material tints, skin color, and preset metadata.
 
 const SCHEMA_VERSION := 1
-const DEFAULT_SKIN_COLOR := Color(0.84, 0.67, 0.55, 1.0)
+const DEFAULT_SKIN_COLOR := Color(0.878, 0.682, 0.533, 1.0)
 const DEFAULT_EYE_COLOR := Color(0.36, 0.56, 0.78, 1.0)
 const DEFAULT_EYEBROW_COLOR := Color(0.18, 0.13, 0.09, 1.0)
 const SHADING_REALISTIC := "realistic"

@@ -265,6 +265,18 @@ painter_air_look={
 "type": "vec4",
 "value": Vector4(4, 1.75, 0.16, 0)
 }
+painted_token_shade={
+"type": "vec4",
+"value": Vector4(0.32, 0.36, 0.72, 0.48)
+}
+painted_token_lit={
+"type": "vec4",
+"value": Vector4(1.06, 1.0, 0.84, 0.22)
+}
+painted_token_tone={
+"type": "vec4",
+"value": Vector4(0.48, 1.0, 1.0, 0.0)
+}
 
 [steam]
 

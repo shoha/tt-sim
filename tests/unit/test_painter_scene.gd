@@ -591,3 +591,53 @@ func test_the_backdrop_follows_the_mood() -> void:
 	var shade := PainterSheet.lch_of_color(summer[&"cloud_shade_color"])
 	assert_gt(light.x, shade.x, "a cloud's top is lighter than its underside")
 	assert_gt(shade.y, 0.02, "the underside is colored, never gray")
+
+
+func test_painted_token_tone_globals_follow_season_mood_and_clear_on_release() -> void:
+	for name in [
+		PainterScene.TOKEN_SHADE_GLOBAL,
+		PainterScene.TOKEN_LIT_GLOBAL,
+		PainterScene.TOKEN_TONE_GLOBAL,
+	]:
+		assert_true(ProjectSettings.has_setting("shader_globals/" + String(name)), String(name))
+
+	var sheet := PainterSheet.load_sheet("core")
+	for mood: String in PainterSheet.MOODS:
+		var el := PainterSheet.clock_elevation(sheet, mood, 40.0)
+		var vals := PainterScene.token_tone_values(
+			sheet, mood, el, PainterSheet.tones(sheet, mood, el)
+		)
+		var shd: Vector4 = vals[PainterScene.TOKEN_SHADE_GLOBAL]
+		var lit: Vector4 = vals[PainterScene.TOKEN_LIT_GLOBAL]
+		var tone: Vector4 = vals[PainterScene.TOKEN_TONE_GLOBAL]
+		assert_between(shd.w, 0.30, 0.70, "%s shade pull in range" % mood)
+		assert_between(lit.w, 0.05, 0.35, "%s lit lift in range" % mood)
+		assert_between(tone.x, 0.40, 0.80, "%s shade floor in range" % mood)
+		assert_eq(tone.w, 1.0, "%s active flag set" % mood)
+
+	var winter := PainterScene.token_tone_values(
+		sheet, "winter", 24.0, PainterSheet.tones(sheet, "winter", 24.0)
+	)
+	var dusk := PainterScene.token_tone_values(
+		sheet, "dusk", 12.0, PainterSheet.tones(sheet, "dusk", 12.0)
+	)
+	assert_gt(
+		(winter[PainterScene.TOKEN_TONE_GLOBAL] as Vector4).x,
+		(dusk[PainterScene.TOKEN_TONE_GLOBAL] as Vector4).x,
+		"winter snow keeps a lighter shadow floor than dusk"
+	)
+	assert_gt(
+		(dusk[PainterScene.TOKEN_LIT_GLOBAL] as Vector4).x,
+		(winter[PainterScene.TOKEN_LIT_GLOBAL] as Vector4).x,
+		"dusk key tint is warmer than crisp winter daylight"
+	)
+
+	var manager := _manager("outdoor_day", 50.0)
+	var summer_tone: Vector4 = PainterScene.published_token_tones[PainterScene.TOKEN_TONE_GLOBAL]
+	assert_almost_eq(summer_tone.w, 1.0, 1e-4, "PainterScene.take publishes active token tone")
+	manager.set_look({"sheet": "", "mood": "winter"})
+	var winter_live: Vector4 = PainterScene.published_token_tones[PainterScene.TOKEN_TONE_GLOBAL]
+	assert_gt(winter_live.x, summer_tone.x, "live winter switch raises shade floor global")
+	manager.clear()
+	var reset_tone: Vector4 = PainterScene.published_token_tones[PainterScene.TOKEN_TONE_GLOBAL]
+	assert_almost_eq(reset_tone.w, 0.0, 1e-4, "release resets token tone active bit")

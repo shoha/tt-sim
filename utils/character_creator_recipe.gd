@@ -13,7 +13,7 @@ const FORMAT := 2
 const ENGINE := "mpfb2"
 const DEFAULT_ARCHETYPE := "paladin"
 const DEFAULT_STANCE := "battlewait01"
-const DEFAULT_BASE_STYLE := "stone"
+const DEFAULT_BASE_STYLE := "none"
 
 ## Sculpted miniature round plinth dimensions (meters). Wide enough to keep all stances'
 ## boots solidly inside the beveled rim on both the creator turntable and tabletop board.
@@ -24,9 +24,9 @@ const BASE_HEIGHT_M := 0.060
 ## ALWAYS stamped last in resolve_morphs(); no slider or raw JSON can alter them.
 const LOCKED_MINI_DEFAULTS: Dictionary = {
 	"style_miniature": 1.0,
-	"head_large": 0.25,
-	"eyes_stylized": 0.90,
-	"eye_size_large": 0.30,
+	"head_large": 0.72,
+	"eyes_stylized": 1.0,
+	"eye_size_large": 0.85,
 }
 
 ## Seven concise archetype & body-type macro sliders (zero granular body-part sliders).
@@ -140,17 +140,17 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		},
 		"colors":
 		{
-			"skin": "#d1a687",
-			"eyes": "#3d85db",
-			"hair": "#47301c",
-			"primary": "#28478a",
-			"secondary": "#2a3b68",
-			"accent": "#e0b842",
-			"metal": "#8f99a8",
-			"leather": "#4a2e1c",
+			"skin": "#e0ae88",
+			"eyes": "#2d7be0",
+			"hair": "#5c3b22",
+			"primary": "#3864b4",
+			"secondary": "#435d8f",
+			"accent": "#e8c04e",
+			"metal": "#98a8bc",
+			"leather": "#6e462a",
 		},
 		"stance": "pose_heroic",
-		"base_style": "stone",
+		"base_style": "none",
 	},
 	{
 		"id": "archmage",
@@ -175,17 +175,17 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		},
 		"colors":
 		{
-			"skin": "#ebd4c2",
-			"eyes": "#8f57e6",
-			"hair": "#d6d1c7",
-			"primary": "#3d2470",
-			"secondary": "#8a2e9e",
-			"accent": "#e0b33d",
-			"metal": "#d9b343",
-			"leather": "#33243d",
+			"skin": "#ecc5a8",
+			"eyes": "#8b4ee8",
+			"hair": "#ddd6c8",
+			"primary": "#5b3f8c",
+			"secondary": "#8c4a8a",
+			"accent": "#e8bc4a",
+			"metal": "#e2b84a",
+			"leather": "#543d5e",
 		},
 		"stance": "cast_spell",
-		"base_style": "brass",
+		"base_style": "none",
 	},
 	{
 		"id": "stout_dwarf",
@@ -213,17 +213,17 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		},
 		"colors":
 		{
-			"skin": "#cc997a",
-			"eyes": "#bd7a2e",
-			"hair": "#943d1a",
-			"primary": "#702924",
-			"secondary": "#3d342e",
-			"accent": "#c28a3d",
-			"metal": "#5c575c",
-			"leather": "#3b2417",
+			"skin": "#d8a07c",
+			"eyes": "#c97e28",
+			"hair": "#a84820",
+			"primary": "#9c4338",
+			"secondary": "#5c4d42",
+			"accent": "#d99d44",
+			"metal": "#7c777c",
+			"leather": "#643e28",
 		},
 		"stance": "battlewait01",
-		"base_style": "stone",
+		"base_style": "none",
 	},
 	{
 		"id": "tavern_bard",
@@ -249,17 +249,17 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		},
 		"colors":
 		{
-			"skin": "#d6a88a",
-			"eyes": "#529e5c",
-			"hair": "#943d1a",
-			"primary": "#8f2938",
-			"secondary": "#245738",
-			"accent": "#e0b842",
-			"metal": "#d1a342",
-			"leather": "#522e1a",
+			"skin": "#e2b18d",
+			"eyes": "#3fa856",
+			"hair": "#a44a22",
+			"primary": "#b8444a",
+			"secondary": "#3e7852",
+			"accent": "#ecc24e",
+			"metal": "#d8aa4c",
+			"leather": "#744428",
 		},
 		"stance": "pose_relaxed",
-		"base_style": "wood",
+		"base_style": "none",
 	},
 	{
 		"id": "woodland_ranger",
@@ -286,17 +286,17 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		},
 		"colors":
 		{
-			"skin": "#c99a78",
-			"eyes": "#4a8c52",
-			"hair": "#3b2618",
-			"primary": "#2e5434",
-			"secondary": "#38472e",
-			"accent": "#b88c42",
-			"metal": "#61665e",
-			"leather": "#422a18",
+			"skin": "#d49f79",
+			"eyes": "#459e4f",
+			"hair": "#4f321e",
+			"primary": "#47784c",
+			"secondary": "#566844",
+			"accent": "#d6a44c",
+			"metal": "#828a80",
+			"leather": "#684428",
 		},
 		"stance": "battlewait01",
-		"base_style": "wood",
+		"base_style": "none",
 	},
 	{
 		"id": "scifi_scout",
@@ -324,17 +324,17 @@ const ARCHETYPE_DEFS: Array[Dictionary] = [
 		},
 		"colors":
 		{
-			"skin": "#bd8f70",
-			"eyes": "#2ecce6",
-			"hair": "#1f242e",
-			"primary": "#212633",
-			"secondary": "#2e3342",
-			"accent": "#24c7f0",
-			"metal": "#333845",
-			"leather": "#1f2430",
+			"skin": "#cc9a76",
+			"eyes": "#38cde6",
+			"hair": "#353d4f",
+			"primary": "#3c4b66",
+			"secondary": "#4c5870",
+			"accent": "#40d0f0",
+			"metal": "#6e7c94",
+			"leather": "#464d60",
 		},
 		"stance": "idle",
-		"base_style": "stone",
+		"base_style": "none",
 	},
 ]
 
@@ -496,55 +496,55 @@ const BASE_STYLE_DEFS: Array[Dictionary] = [
 	},
 ]
 
-## Curated painterly color slots & swatches for the creator UI.
+## Curated warm sunlit storybook gouache color slots & swatches for the creator UI.
 const COLOR_SLOTS: Array[Dictionary] = [
 	{
 		"id": "skin",
 		"label": "Skin",
-		"default": "#d6ab8c",
-		"swatches": ["#f2dfd0", "#ebd4c2", "#d6ab8c", "#c69270", "#9c6748", "#6b432e", "#b5c4b0"],
+		"default": "#e0ae88",
+		"swatches": ["#ecc5a8", "#e2b18d", "#e0ae88", "#d49f79", "#b37856", "#7c4f36", "#a8ba9e"],
 	},
 	{
 		"id": "eyes",
 		"label": "Eyes",
-		"default": "#4a84c4",
-		"swatches": ["#4a84c4", "#529e5c", "#bd7a2e", "#8f57e6", "#5e3d28", "#2ecce6", "#c4453d"],
+		"default": "#2d7be0",
+		"swatches": ["#2d7be0", "#3fa856", "#c97e28", "#8b4ee8", "#6b472e", "#38cde6", "#cc4c44"],
 	},
 	{
 		"id": "hair",
 		"label": "Hair & Brows",
-		"default": "#47301c",
-		"swatches": ["#1f242e", "#47301c", "#7c4724", "#943d1a", "#c99c4a", "#d6d1c7", "#4f3269"],
+		"default": "#5c3b22",
+		"swatches": ["#353d4f", "#5c3b22", "#87502a", "#a84820", "#d6a852", "#ddd6c8", "#6b488a"],
 	},
 	{
 		"id": "primary",
 		"label": "Primary Outfit",
-		"default": "#28478a",
-		"swatches": ["#28478a", "#702924", "#2e5434", "#3d2470", "#8f2938", "#4d453b", "#212633"],
+		"default": "#3864b4",
+		"swatches": ["#3864b4", "#9c4338", "#47784c", "#5b3f8c", "#b8444a", "#6e6254", "#3c4b66"],
 	},
 	{
 		"id": "secondary",
 		"label": "Cloak & Trousers",
-		"default": "#384052",
-		"swatches": ["#384052", "#245738", "#4a3b2c", "#662945", "#8a2e9e", "#3d342e", "#2b3d59"],
+		"default": "#435d8f",
+		"swatches": ["#435d8f", "#3e7852", "#6b5442", "#824262", "#8c4a8a", "#5c4d42", "#4c5870"],
 	},
 	{
 		"id": "accent",
 		"label": "Trim & Accent",
-		"default": "#e0b842",
-		"swatches": ["#e0b842", "#c28a3d", "#c94c4c", "#24c7f0", "#d4d0c5", "#5cb874", "#b569d6"],
+		"default": "#e8c04e",
+		"swatches": ["#e8c04e", "#d99d44", "#d95b54", "#40d0f0", "#ded8c8", "#64c47d", "#c278e0"],
 	},
 	{
 		"id": "metal",
 		"label": "Armor Metal",
-		"default": "#8f99a8",
-		"swatches": ["#8f99a8", "#5c575c", "#c29b48", "#333845", "#a36c45", "#76877e", "#b8c2cf"],
+		"default": "#98a8bc",
+		"swatches": ["#98a8bc", "#7c777c", "#e2b84a", "#6e7c94", "#ba7e52", "#828a80", "#bcc7d6"],
 	},
 	{
 		"id": "leather",
 		"label": "Leather & Boots",
-		"default": "#4a2e1c",
-		"swatches": ["#4a2e1c", "#6b3e24", "#2e2018", "#33243d", "#1f2430", "#7d5a3b", "#8c5a32"],
+		"default": "#6e462a",
+		"swatches": ["#6e462a", "#855232", "#4e392a", "#543d5e", "#464d60", "#916b48", "#a16c40"],
 	},
 ]
 
@@ -868,7 +868,7 @@ static func resolve_morphs(recipe: Dictionary) -> Dictionary:
 	return morphs
 
 
-## Resolves semantic color slots into Color instances (including derived eyebrows).
+## Resolves semantic color slots into Color instances (including contrast-floored eyebrows).
 static func resolve_colors(recipe: Dictionary) -> Dictionary:
 	var norm := normalized(recipe)
 	var raw: Dictionary = norm.colors
@@ -876,9 +876,26 @@ static func resolve_colors(recipe: Dictionary) -> Dictionary:
 	for cdef in COLOR_SLOTS:
 		var cid := String(cdef.id)
 		out[cid] = parse_color(raw.get(cid, null), Color.html(String(cdef.default)))
-	var hair_c: Color = out["hair"]
-	out["eyebrows"] = hair_c.darkened(0.18)
+	out["eyebrows"] = ensure_brow_contrast(out["hair"] as Color, out["skin"] as Color)
 	return out
+
+
+## Enforces a readable luminance contrast floor between eyebrows and skin so pale or silver
+## hair characters keep legible gouache eyebrows at tabletop zoom.
+static func ensure_brow_contrast(hair_color: Color, skin_color: Color) -> Color:
+	var brow := hair_color.darkened(0.24)
+	var skin_lum := skin_color.get_luminance()
+	var brow_lum := brow.get_luminance()
+	if skin_lum - brow_lum < 0.24:
+		var target_lum := maxf(skin_lum * 0.42, 0.08)
+		var scale := target_lum / maxf(brow_lum, 0.05)
+		brow = Color(
+			clampf(brow.r * scale * 0.96, 0.05, 0.55),
+			clampf(brow.g * scale * 0.90, 0.04, 0.48),
+			clampf(brow.b * scale * 0.92, 0.05, 0.50),
+			1.0
+		)
+	return brow
 
 
 ## Expands semantic colors + optional explicit garment_material_tints overrides into

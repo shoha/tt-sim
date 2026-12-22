@@ -158,6 +158,21 @@ const RELIEF_PEAK_FULL := 12.0
 ## The valley air's least profile depth (meters) and its share of the strength without relief.
 const AIR_MIN_DEPTH := 1.75
 const AIR_BASE_SHARE := 0.5
+## Global shader uniforms publishing the active mood's shade/lit tones to matte miniature shaders
+## (project.godot [shader_globals]).
+const TOKEN_SHADE_GLOBAL := &"painted_token_shade"
+const TOKEN_LIT_GLOBAL := &"painted_token_lit"
+const TOKEN_TONE_GLOBAL := &"painted_token_tone"
+const DEFAULT_TOKEN_SHADE := Vector4(0.32, 0.36, 0.72, 0.48)
+const DEFAULT_TOKEN_LIT := Vector4(1.06, 1.0, 0.84, 0.22)
+const DEFAULT_TOKEN_TONE := Vector4(0.48, 1.0, 1.0, 0.0)
+
+## Mirrors the last painted_token_* globals pushed to RenderingServer (readable in headless tests).
+static var published_token_tones: Dictionary = {
+	TOKEN_SHADE_GLOBAL: DEFAULT_TOKEN_SHADE,
+	TOKEN_LIT_GLOBAL: DEFAULT_TOKEN_LIT,
+	TOKEN_TONE_GLOBAL: DEFAULT_TOKEN_TONE,
+}
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
@@ -210,6 +225,7 @@ func take(
 		_apply_sun(sun, tones)
 		_aim_key(sun, sheet, mood, elevation, float(tones["sun-energy"]))
 	PainterFireTint.apply(tones)
+	_apply_token_tones(sheet, mood, elevation, tones)
 	applied = {"sheet": sheet_id, "mood": mood, "elevation": elevation, "tones": tones}
 	return true
 
@@ -227,6 +243,7 @@ func release_env() -> void:
 	if _sun_saved.is_empty():
 		applied = {}
 		PainterFireTint.clear()
+		_clear_token_tones()
 
 
 ## Puts the sun back as it was before the first take() since the last release.
@@ -239,6 +256,7 @@ func release_sun() -> void:
 	if _env_saved.is_empty():
 		applied = {}
 		PainterFireTint.clear()
+		_clear_token_tones()
 
 
 ## Leaves the Painted style: the Environment and the sun as Classic left them.
@@ -577,6 +595,83 @@ func _painted_sky() -> Sky:
 		_sky.sky_material = _material
 		_sky.radiance_size = Sky.RADIANCE_SIZE_128
 	return _sky
+
+
+## Linear shade tint (rgb + pull in a), lit tint (rgb + lift in a), and tone tuple
+## (shade_floor, key_lit, cast_scale, active) for matte miniature shaders under `mood` at
+## `elevation`. Pure.
+static func token_tone_values(
+	sheet: Dictionary, mood: String, elevation: float, tones: Dictionary
+) -> Dictionary:
+	var shade_hue := PainterSheet.number(sheet, mood, "shade-hue", elevation)
+	var shade_pull := PainterSheet.number(sheet, mood, "shade-pull", elevation)
+	var shade_depth := PainterSheet.number(sheet, mood, "shade-depth", elevation)
+	var lit_hue := PainterSheet.number(sheet, mood, "lit-hue", elevation)
+	var lit_pull := PainterSheet.number(sheet, mood, "lit-pull", elevation)
+	var lit_lift := PainterSheet.number(sheet, mood, "lit-lift", elevation)
+	var sun_lch := PainterSheet.lch_of_color(tones.get("sun", Color.WHITE) as Color)
+	var amb_lin := (tones.get("ambient", Color.WHITE) as Color).srgb_to_linear()
+
+	var sh_c := (
+		PainterSheet
+		. color_of_lch(Vector3(0.70, minf(0.115, 0.06 + 0.055 * shade_pull), shade_hue))
+		. srgb_to_linear()
+	)
+	var amb_lum := maxf(0.2126 * amb_lin.r + 0.7152 * amb_lin.g + 0.0722 * amb_lin.b, 1e-4)
+	var amb_n := Vector3(
+		minf(1.2, 0.52 * amb_lin.r / amb_lum),
+		minf(1.2, 0.52 * amb_lin.g / amb_lum),
+		minf(1.2, 0.52 * amb_lin.b / amb_lum)
+	)
+	var sh_rgb := Vector3(sh_c.r, sh_c.g, sh_c.b).lerp(amb_n, 0.32)
+	var pull := clampf(0.34 + 0.20 * shade_pull + 0.40 * maxf(0.0, 0.66 - shade_depth), 0.32, 0.66)
+
+	var sun_c := (
+		PainterSheet
+		. color_of_lch(Vector3(0.94, minf(sun_lch.y * 0.62, 0.075), sun_lch.z))
+		. srgb_to_linear()
+	)
+	var lh_c := (
+		PainterSheet
+		. color_of_lch(Vector3(0.94, minf(lit_pull * maxf(lit_lift, 0.04) * 0.35, 0.060), lit_hue))
+		. srgb_to_linear()
+	)
+	var lit_raw := Vector3(sun_c.r, sun_c.g, sun_c.b).lerp(Vector3(lh_c.r, lh_c.g, lh_c.b), 0.38)
+	var lit_lum := maxf(0.2126 * lit_raw.x + 0.7152 * lit_raw.y + 0.0722 * lit_raw.z, 1e-4)
+	var lit_rgb := Vector3(
+		minf(1.24, lit_raw.x / lit_lum),
+		minf(1.24, lit_raw.y / lit_lum),
+		minf(1.24, lit_raw.z / lit_lum)
+	)
+	var lift := clampf(lit_lift * 0.95 + sun_lch.y * 0.85, 0.08, 0.32)
+	var shade_floor := clampf(shade_depth * shade_depth * 1.08 + 0.01, 0.42, 0.78)
+	var cast_scale := clampf(PainterSheet.number(sheet, mood, "cast-shadow", elevation), 0.0, 1.0)
+	return {
+		TOKEN_SHADE_GLOBAL: Vector4(sh_rgb.x, sh_rgb.y, sh_rgb.z, pull),
+		TOKEN_LIT_GLOBAL: Vector4(lit_rgb.x, lit_rgb.y, lit_rgb.z, lift),
+		TOKEN_TONE_GLOBAL:
+		Vector4(shade_floor, key_lit_in(sheet, mood, elevation), cast_scale, 1.0),
+	}
+
+
+static func _apply_token_tones(
+	sheet: Dictionary, mood: String, elevation: float, tones: Dictionary
+) -> void:
+	var out := token_tone_values(sheet, mood, elevation, tones)
+	for name: StringName in out:
+		published_token_tones[name] = out[name]
+		RenderingServer.global_shader_parameter_set(name, out[name])
+
+
+static func _clear_token_tones() -> void:
+	var defaults := {
+		TOKEN_SHADE_GLOBAL: DEFAULT_TOKEN_SHADE,
+		TOKEN_LIT_GLOBAL: DEFAULT_TOKEN_LIT,
+		TOKEN_TONE_GLOBAL: DEFAULT_TOKEN_TONE,
+	}
+	for name: StringName in defaults:
+		published_token_tones[name] = defaults[name]
+		RenderingServer.global_shader_parameter_set(name, defaults[name])
 
 
 static func _snapshot(target: Object, props: Array[StringName]) -> Dictionary:
