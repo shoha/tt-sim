@@ -194,9 +194,9 @@ func digests() -> Dictionary:
 	return TerraCache.digests_of(_derive) if is_ready() else {}
 
 
-## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests: hashed
-## on the derive's own thread as it settled, so this read hashes nothing),
-## or {} while not is_ready(). Equal to those keys of digests(), bit for bit.
+## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests:
+## incremental per-tile FNV-1a for H2/WL/CT plus falls, walls and water, hashed on the derive's
+## own thread as it settled so this read hashes nothing), or {} while not is_ready().
 func checked_digests() -> Dictionary:
 	return _derive.checked_digests() if is_ready() else {}
 

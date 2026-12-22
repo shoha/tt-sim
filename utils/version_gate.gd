@@ -21,8 +21,10 @@ class_name VersionGate
 
 ## The wire format this build speaks (see the header). 1 is the format before TokenStateWire
 ## (implicit, never published); 2: the token add, TokenStateWire chunks, the packed reconcile
-## and the packed single drag transform; 3: live visual settings carry LevelData.look (season/mood).
-const PROTOCOL := 3
+## and the packed single drag transform; 3: live visual settings carry LevelData.look (season/mood);
+## 4: per-primitive TerraDoc.digest() and incremental per-tile TerraDerive.checked_digests() in
+## LiveEditCodec "terra" and "terra_check" ops.
+const PROTOCOL := 4
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"
@@ -99,7 +101,9 @@ static func is_player_info_accepted(
 	info: Dictionary, host_version: String, host_protocol: int = PROTOCOL
 ) -> bool:
 	var reported: Variant = info.get(PLAYER_INFO_KEY, "")
-	return reported is String and reported == host_version and reported_protocol(info) == host_protocol
+	return (
+		reported is String and reported == host_version and reported_protocol(info) == host_protocol
+	)
 
 
 ## The protocol a client reported in its player info, or 0 when it is missing or not an int.

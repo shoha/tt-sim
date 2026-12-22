@@ -135,13 +135,22 @@ func follow(
 	return rect
 
 
-## True when any tile `rect` reaches already holds water (body, zone, landing or in-flight cut)
-## or any sample of `rect` now stands under water (`_wl > _h`).
+## True when any tile `rect` reaches already holds water (body, zone, landing, in-flight cut or
+## pending follow) or any sample of `rect` now stands under water (`_wl > _h`).
 func _touches_water(rect: Rect2i) -> bool:
 	var tiles := tiles_of(_grid, rect)
 	var in_flight: Array = _job.get("tiles", [])
+	var queued: Array[Vector2i] = []
+	if _pending.has_area():
+		queued = tiles_of(_grid, _pending)
 	for tile in tiles:
-		if _bodies.has(tile) or _zones.has(tile) or _landing.has(tile) or tile in in_flight:
+		if (
+			_bodies.has(tile)
+			or _zones.has(tile)
+			or _landing.has(tile)
+			or tile in in_flight
+			or tile in queued
+		):
 			return true
 	var clipped := rect.intersection(Rect2i(Vector2i.ZERO, _grid))
 	var nx := _grid.x

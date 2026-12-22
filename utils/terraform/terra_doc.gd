@@ -21,11 +21,13 @@ extends TerraDocBase
 ## copy-on-write copy of the float array (the live array copies itself on its next write), so
 ## the map document snapshot captures a terrain document in microseconds per primitive.
 ##
-## digest() is the key the derived cache and peer agreement use: SHA-256 over the canonical
-## prims.bin bytes (MapTerrainIO.encode), the derive grid (samples per axis and the steps as
-## float64 bits) and TerraCore.NATIVE_VERSION. derive_key() is the same hash with next_id written
-## as 0: the derived result depends on the primitives (ids, kinds, flags, floats, order), never on
-## the id the next add would take, so an add followed by its undo keeps the derived record's key.
+## digest() is the key peer agreement uses: SHA-256 over the canonical header
+## (MapTerrainIO.encode_header), each primitive's cached 32-byte SHA-256 record digest in document
+## order, the derive grid (samples per axis and the steps as float64 bits) and
+## TerraCore.NATIVE_VERSION. derive_key() is the on-disk derived cache key: SHA-256 over the
+## canonical prims.bin bytes (MapTerrainIO.encode with next_id written as 0), the grid and version:
+## the derived result depends on the primitives (ids, kinds, flags, floats, order), never on the
+## id the next add would take, so an add followed by its undo keeps the derived record's key.
 ##
 ## `derived` is the derived record read with the map (TerraCache, terrain/derived.bin): the
 ## digests of the derived arrays keyed by derive_key(), or {} for none. It is not part of the
@@ -45,8 +47,9 @@ const MAX_ID := 0x7FFFFFFF
 const MAX_SURFACES := 64
 const MAX_SURFACE_NAME := 64
 
-## Cached per-primitive SHA-256 digests for O(num_prims) digest(): id -> {"data", "kind", "flags",
-## "size", "hash"}. Invalidated on mutators and checked via is_same() + metadata on reads.
+## Cached per-primitive SHA-256 digests for O(num_prims) digest(): id -> {"bytes" (immutable
+## PackedByteArray snapshot), "kind", "flags", "hash"}. Invalidated on mutators and verified via
+## byte equality on reads so even in-place PackedFloat32Array writes never return a stale hash.
 var _prim_hashes: Dictionary = {}
 
 
@@ -59,6 +62,7 @@ func add(kind: int, data: PackedFloat32Array, flags := 0) -> int:
 		return -1
 	var id := next_id
 	next_id += 1
+	_prim_hashes.erase(id)
 	prims.append({"id": id, "kind": kind, "flags": flags, "data": data})
 	return id
 
@@ -72,7 +76,7 @@ func append(id: int, data: PackedFloat32Array) -> bool:
 	var d: PackedFloat32Array = p["data"]
 	if not _fits(d.size() + data.size(), d.size()):
 		return false
-	# Drop the cached reference before append_array so `d` stays single-ref and grows in place.
+	# Invalidate the cached primitive hash before growing `d` in place.
 	_prim_hashes.erase(id)
 	d.append_array(data)
 	p["data"] = d
@@ -225,18 +229,13 @@ func duplicate() -> TerraDoc:
 		var cached: Variant = _prim_hashes.get(id)
 		if cached is Dictionary:
 			var c: Dictionary = cached
-			var data: PackedFloat32Array = p["data"]
-			if (
-				is_same(c["data"], data)
-				and int(c["size"]) == data.size()
-				and int(c["kind"]) == int(p["kind"])
-				and int(c["flags"]) == int(p["flags"])
-			):
+			if int(c["kind"]) == int(p["kind"]) and int(c["flags"]) == int(p["flags"]):
+				# Immutable PackedByteArray snapshot: safe to share across duplicates, and
+				# _prim_hash() still verifies byte equality against entry["data"].
 				copy._prim_hashes[id] = {
-					"data": entry["data"],
+					"bytes": c["bytes"],
 					"kind": c["kind"],
 					"flags": c["flags"],
-					"size": c["size"],
 					"hash": c["hash"],
 				}
 	return copy
@@ -303,6 +302,13 @@ func digest(size: Vector2i, extent: Vector2) -> String:
 	ctx.update(MapTerrainIO.encode_header(self, true))
 	for p in prims:
 		ctx.update(_prim_hash(p))
+	if _prim_hashes.size() > prims.size():
+		var live := {}
+		for p in prims:
+			live[int(p["id"])] = true
+		for cached_id: Variant in _prim_hashes.keys():
+			if not live.has(cached_id):
+				_prim_hashes.erase(cached_id)
 	ctx.update(grid_bytes(size, extent))
 	ctx.update(TerraCore.NATIVE_VERSION.to_utf8_buffer())
 	return ctx.finish().hex_encode()
@@ -314,14 +320,14 @@ func _prim_hash(p: Dictionary) -> PackedByteArray:
 	var kind := int(p["kind"])
 	var flags := int(p["flags"])
 	var data: PackedFloat32Array = p["data"]
+	var bytes := data.to_byte_array()
 	var cached: Variant = _prim_hashes.get(id)
 	if cached is Dictionary:
 		var c: Dictionary = cached
 		if (
-			is_same(c["data"], data)
-			and int(c["size"]) == data.size()
-			and int(c["kind"]) == kind
+			int(c["kind"]) == kind
 			and int(c["flags"]) == flags
+			and (c["bytes"] as PackedByteArray) == bytes
 		):
 			return c["hash"]
 	var head := PackedByteArray()
@@ -333,14 +339,13 @@ func _prim_hash(p: Dictionary) -> PackedByteArray:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(head)
-	if not data.is_empty():
-		ctx.update(data.to_byte_array())
+	if not bytes.is_empty():
+		ctx.update(bytes)
 	var h := ctx.finish()
 	_prim_hashes[id] = {
-		"data": data,
+		"bytes": bytes,
 		"kind": kind,
 		"flags": flags,
-		"size": data.size(),
 		"hash": h,
 	}
 	return h
@@ -352,8 +357,9 @@ func digest_for(doc: MapDocument) -> String:
 	return digest(grid["size"], grid["extent"])
 
 
-## The derived record's key (see the header): digest() with next_id as 0, for core `version`
-## (the running core's by default; a test passes another to stand for an older build).
+## The derived record's key (see the header): SHA-256 over canonical prims.bin bytes with next_id
+## written as 0, for core `version` (the running core's by default; a test passes another to stand
+## for an older build).
 func derive_key(size: Vector2i, extent: Vector2, version := TerraCore.NATIVE_VERSION) -> String:
 	return _hash(MapTerrainIO.encode(self, false), size, extent, version)
 

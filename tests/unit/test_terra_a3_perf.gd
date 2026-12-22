@@ -218,6 +218,34 @@ func test_incremental_checked_digests_and_per_prim_doc_digest_match_fresh_builds
 	var decoded_mut := MapTerrainIO.decode(MapTerrainIO.encode(mutated))["terra"] as TerraDoc
 	assert_ne(mutated.digest(sz, ext), d_before, "direct data replacement invalidates cache")
 	assert_eq(mutated.digest(sz, ext), decoded_mut.digest(sz, ext), "matches uncached decode")
+	# In-place PackedFloat32Array mutation (and via an alias or across duplicate()) must never
+	# return a stale cached digest.
+	var d_after_rep := mutated.digest(sz, ext)
+	mutated.prims[1]["data"][0] += 0.125
+	var decoded_inplace := MapTerrainIO.decode(MapTerrainIO.encode(mutated))["terra"] as TerraDoc
+	assert_ne(mutated.digest(sz, ext), d_after_rep, "in-place element write invalidates cache")
+	assert_eq(
+		mutated.digest(sz, ext),
+		decoded_inplace.digest(sz, ext),
+		"in-place mutation matches uncached decode"
+	)
+	# Mutate in place via alias before duplicate() without re-digesting first.
+	var alias: PackedFloat32Array = mutated.prims[1]["data"]
+	var d_before_alias := mutated.digest(sz, ext)
+	alias[0] += 0.25
+	var dup_after_alias := mutated.duplicate()
+	var decoded_alias := MapTerrainIO.decode(MapTerrainIO.encode(mutated))["terra"] as TerraDoc
+	assert_ne(mutated.digest(sz, ext), d_before_alias, "alias write invalidates original cache")
+	assert_eq(
+		dup_after_alias.digest(sz, ext),
+		decoded_alias.digest(sz, ext),
+		"duplicate taken after in-place mutation never serves stale hash"
+	)
+	# Prune stale cache entries if prims is shrunk directly.
+	var before_pop := mutated.prims.size()
+	mutated.prims.pop_back()
+	mutated.digest(sz, ext)
+	assert_eq((mutated.get("_prim_hashes") as Dictionary).size(), before_pop - 1, "cache pruned")
 
 
 func test_mask_stroke_working_buffers_are_sparse_and_exact() -> void:
