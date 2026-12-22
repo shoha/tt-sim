@@ -62,9 +62,6 @@ var keep_props_apart: bool = false
 ## its load waits for them (StructureLoadWait.wait_async) instead of holding one frame for all of
 ## them. Authoring and tools leave it false: their structures stand when the load returns.
 var staged_structures: bool = false
-## Play-only RAM diet: after GroundGrid uploads initial tiles and TerrainCollision builds, release
-## TerraDerive's sculpting-only intermediates (~85% RAM reclaimed; lazily re-allocated on any edit).
-var release_play_intermediates: bool = false
 ## func() -> bool: true when a newer load or a reset replaced this one while it waited;
 ## everything built is freed and the load returns null.
 var is_superseded: Callable = func() -> bool: return false
@@ -447,8 +444,6 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 		session.take_shade_changed()
 		session.take_zone_changed()
 		chunk_cells.clear()
-		if release_play_intermediates and not separate_props:
-			terrain.release_play_intermediates(session)
 	var next := 0
 	while next < chunk_cells.size():
 		await tree.process_frame

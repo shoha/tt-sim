@@ -5,7 +5,7 @@ extends Node3D
 ## derive's tile layers as GroundGrid draws the ground: one static grid mesh per derive tile (a
 ## vertex at every second derive sample, its global sample in UV and its tile in UV2.x), displaced
 ## in the vertex shader to the level in a Texture2DArray with a layer per tile (TerraDerive
-## .tile_bytes kind 7, 66 x 66 RGF: level and depth). A landing re-uploads only the layers of the
+## .tile_bytes kind 7, 130 x 130 RGF: level and depth). A landing re-uploads only the layers of the
 ## tiles whose WL changed (upload(), from the derive's wl_rect) and shows a tile's mesh only while
 ## the derive says it holds water (tile_has_water), so a held stroke's water draws in the frame its
 ## derive lands, with no whole-map work. The meshes are made the first time their tile is wet. The

@@ -426,8 +426,6 @@ func load_map_sources_async(glb_path: String, document_path: String) -> Node3D:
 	loader.keep_props_apart = document_path != ""
 	# The structures' nodes are made a few a frame; _finalize_map_loading waits for them.
 	loader.staged_structures = true
-	# Reclaim sculpting-only TerraDerive RAM once Play tiles + collision are uploaded.
-	loader.release_play_intermediates = true
 	# A map that names a library this game lacks asks first (MapLibraryGate).
 	loader.library_choice = MapLibraryGate.ask_dialog
 	# A client asks the host for the library plants the map uses and it lacks (with consent).

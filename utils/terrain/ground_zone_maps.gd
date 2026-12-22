@@ -129,10 +129,10 @@ static func unregister_tiled_sink(doc_id: int, owner: Object = null) -> void:
 
 
 ## Rebuilds every map of `doc` whole and uploads them (a worker build in flight is dropped: this
-## one is newer).
-func build(doc: MapDocument, plan_now: Dictionary = {}) -> void:
+## one is newer). `keep_doc` preserves `_doc_id` when rebuilding from a worker snapshot (finish()).
+func build(doc: MapDocument, plan_now: Dictionary = {}, keep_doc := false) -> void:
 	cancel()
-	if plan_now.is_empty():
+	if not keep_doc:
 		_doc_id = doc.get_instance_id()
 	var p := plan_now if not plan_now.is_empty() else _plan_of(doc)
 	var grid := Rect2i(0, 0, p["sx"], p["sz"])
@@ -317,7 +317,7 @@ func finish() -> bool:
 	var job := _job
 	cancel()
 	if job["whole"]:
-		build(job["doc"], job["plan"])
+		build(job["doc"], job["plan"], true)
 	else:
 		_write_region(job["doc"], job["plan"], job["out"], PackedByteArray(), true)
 	return true
@@ -458,6 +458,9 @@ func _active_sink() -> Callable:
 func _upload(dirty_rect := Rect2i()) -> void:
 	var sink := _active_sink()
 	if sink.is_valid():
+		_zone_texture = null
+		_char_texture = null
+		_biome_texture = null
 		sink.call(zone, char_map, biome, dirty_rect)
 		tile_uploads += 1
 		return

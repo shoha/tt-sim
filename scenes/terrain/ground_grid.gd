@@ -5,14 +5,14 @@ extends Node3D
 ## path"). On a map with a terrain
 ## section and a terraforming session, AuthoredTerrain draws its ground with this node
 ## instead of CPU-built chunk meshes (AuthoredTerrain.use_grid): one static grid mesh per derive
-## tile (64 x 64 derive samples, a vertex at every second one, so the document's resolution), whose
+## tile (128 x 128 derive samples, a vertex at every second one, the document's resolution), whose
 ## UV holds each vertex's global derive sample. The vertex shader (shaders/ground_grid.gdshaderinc,
 ## in the Classic ground's include, the painted ground's body and the back-face caster) moves each
-## vertex to its height and normal from the derive's tiles, held in two Texture2DArrays with a
-## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 66 x 66 RGBAF: H2, then the level
+## vertex to its height and normal from the derive's tiles, held in Texture2DArrays with a
+## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 130 x 130 RGBAF: H2, then the level
 ## of the water that carved the sample and the ground before the carve, which the painted ground's
 ## gorge walls read) and the rule fields the chunks carried in UV2 (kind 5,
-## 34 x 34 RGF on the document grid).
+## 66 x 66 RGF on the document grid), plus tiled SHD (kind 8) and ZN/ZC/Z2 (kinds 9-11).
 ##
 ## A landing (TerraBridge.heights_only: a held frame or a settle) re-uploads only the layers of the
 ## tiles whose heights or rule fields changed (upload(): Image.create_from_data and
@@ -312,8 +312,10 @@ func upload_shade(rect: Rect2i, derive: TerraDeriveFace) -> int:
 	return dirty_tiles.size()
 
 
-## Re-uploads dirty ZN (RGBA8) and ZC (R8) tile layers directly from `derive`'s native zone stage
-## (used when TerraDerive owns the zone stage on biome-free maps). Returns total layers uploaded.
+## Direct C++ native ZN (kind 9, RGBA8) and ZC (kind 10, R8) dirty-tile upload API for callers
+## reading TerraDerive's native zone stage directly (biome-free maps, bypassing GroundZoneMaps
+## GDScript loops); live GroundZoneMaps updates use upload_zone_images() via its tiled sink.
+## Returns total layers uploaded.
 func upload_zones_from_derive(zn_rect: Rect2i, zc_rect: Rect2i, derive: TerraDeriveFace) -> int:
 	if derive == null:
 		return 0
@@ -839,9 +841,9 @@ func _tiles_in(rect: Rect2i, side: int) -> PackedInt32Array:
 	return out
 
 
-## The tile's static grid: a vertex at every second derive sample of [64 tx, 64 tx + 64] per axis
-## (clipped at the grid), its global derive sample in UV; the map position is only the flat start
-## (the shader replaces it). Null for a tile with no area (the last column of a grid 64 k + 1 wide).
+## The tile's static grid: a vertex at every second derive sample of [128 tx, 128 tx + 128] per
+## axis (clipped at the grid), its global derive sample in UV; the map position is only the flat
+## start (the shader replaces it). Null for a tile with no area (last column of a 128 k + 1 grid).
 func _make_tile(t: int, material: ShaderMaterial) -> MeshInstance3D:
 	var i0 := (t % _tx) * TILE
 	var j0 := (t / _tx) * TILE

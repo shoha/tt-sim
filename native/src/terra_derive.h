@@ -191,14 +191,14 @@ public:
 	/// The async derive's result once it has finished (joined), else an empty Dictionary.
 	Dictionary take_result();
 	/// Folds the run `ids` (consecutive compose primitives in document order: strokes, levels,
-	/// terraces) into sculpt rasters (kind 9): one per 64-sample tile the run's influence meets and
+	/// terraces) into sculpt rasters (kind 9): one per 128-sample tile the run's influence meets and
 	/// changed, each the floats of a sculpt primitive. Put in the run's place (one splice), they derive
 	/// as the run did. Reads the primitives as set (pending edits included), writes nothing; tiles run
 	/// on the pool. Empty when an async derive runs or `ids` is not such a run
 	/// (terra_consolidate.cpp).
 	Array consolidate(const PackedInt32Array &ids) const;
 	/// A tile's collision heights: the derived ground in meters over every `stride`-th sample of
-	/// [64 tx, 64 tx + 65) per axis (shared edges, clipped at the map), row-major;
+	/// [128 tx, 128 tx + 129) per axis (shared edges, clipped at the map), row-major;
 	/// {"w", "d", "heights", "min", "max", "step": Vector2 meters between the heights per axis}.
 	Dictionary tile_collision(int64_t tile, int64_t stride) const;
 
@@ -235,9 +235,10 @@ public:
 	/// "recv_river", "recv_pond" (ids, -1 none)}], "ponds": [{"id", "level"}]}.
 	Dictionary water_records() const;
 	/// FNV-1a digests of every derived array and record list, for update-equals-build and the
-	/// golden fixture and the derived record's load check (TerraCache). The arrays hash in parallel
-	/// on the pool, one FNV chain each, unless an async derive holds it.
-	Dictionary digests() const;
+	/// golden fixture and the derived record's load check (TerraCache). Restores intermediates
+	/// first if release_intermediates() was called. The arrays hash in parallel on the pool, one
+	/// FNV chain each, unless an async derive holds it.
+	Dictionary digests();
 	/// The checked digests of the settled derive: {"H2", "WL", "CT" (incremental per-tile FNV-1a),
 	/// "falls", "walls" (as digests()), "water" (TerraCache.water_digest of water_records(), the
 	/// first 8 bytes of its SHA-256)}, hashed on the derive's own thread as it settled, so this
@@ -352,7 +353,7 @@ public:
 	/// The skirt's vertex mirror in TerrainMeshBuilder.skirt_vertex_mirror's form: {"count",
 	/// "positions", "normals"}.
 	Dictionary painted_skirt() const;
-	/// A tile's height range over every `stride`-th sample of [64 tx, 64 tx + 65) per axis (the
+	/// A tile's height range over every `stride`-th sample of [128 tx, 128 tx + 129) per axis (the
 	/// samples tile_collision reads), without building its heights: Vector2(min, max).
 	Vector2 tile_range(int64_t tile, int64_t stride) const;
 

@@ -1490,7 +1490,8 @@ Dictionary TerraDerive::derive_now() {
 	// The hash thread reads what this writes (a no-op on the async derive's thread: derive_async
 	// joined it).
 	join_hash();
-	if (intermediates_released) {
+	const bool restored = intermediates_released;
+	if (restored) {
 		ensure_intermediates();
 	}
 	gen++;
@@ -1579,14 +1580,15 @@ Dictionary TerraDerive::derive_now() {
 		}
 		if (s.defer) {
 			// A held frame defers the stage (set_held: the rule fields, the wet dressing); the next derive
-			// runs what waited too.
+			// runs what waited too. Never defer on a lazy restore from release_intermediates(), or freshly
+			// re-allocated arrays (e.g. RF) would stay zeroed across a held live edit and save.
 			Dirty &waiting = deferred[s.id];
 			if (waiting.t.size() != size_t(g.ntiles())) {
 				waiting.init(g);
 			}
 			Dirty region = ps.full ? all : stage_region(s, ps.changed, ps.own[s.id], g);
 			region.merge(waiting, g);
-			if (held) {
+			if (held && !restored) {
 				waiting = region;
 				work[s.name] = 0;
 			} else {
@@ -1629,7 +1631,7 @@ Dictionary TerraDerive::derive_now() {
 	out["tiles_control"] = tiles_of(ps.changed[A_CT]);
 	out["tiles_fields"] = tiles_of(changed_in({ A_SL, A_DW, A_DP, A_DF }));
 	out["tiles_look"] = tiles_of(changed_in({ A_HB, A_CV }));
-	// Collision tiles hold samples [64 t, 64 t + 65): a changed ground sample is in its own tile,
+	// Collision tiles hold samples [128 t, 128 t + 129): a changed ground sample is in its own tile,
 	// and in the tile before it on an axis where it is that tile's shared last row or column.
 	{
 		std::vector<char> mark(g.ntiles(), 0);
@@ -2086,7 +2088,10 @@ void TerraDerive::debug_set_sample(const String &name, int64_t i, int64_t j, dou
 // One FNV-1a chain per array, so the arrays hash in parallel on the pool (one job each) with the
 // same values as one after another; the derived record's load check (card terraform-p1-cache)
 // hashes every array once per load, which serially cost about as much as the derive at 320 ft.
-Dictionary TerraDerive::digests() const {
+Dictionary TerraDerive::digests() {
+	if (intermediates_released && !is_busy()) {
+		restore_intermediates();
+	}
 	struct Job {
 		const char *name;
 		const void *data;

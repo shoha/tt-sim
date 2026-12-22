@@ -453,6 +453,7 @@ func heights_only() -> Rect2i:
 	var grid := terrain.ground_grid if terrain != null else null
 	var fields := session.take_fields_changed()
 	var shade := session.take_shade_changed()
+	session.take_zone_changed()
 	if grid != null:
 		grid.upload(session.take_grid_changed(), fields, derive)  # Own timers: last_upload_usec.
 		grid.shade(shade, derive)
@@ -497,6 +498,7 @@ func _held_heights(heights: HeightEditor) -> Rect2i:
 	var grid := terrain.ground_grid
 	grid.upload(session.take_grid_changed(), session.take_fields_changed(), derive)
 	grid.shade(session.take_shade_changed(), derive)
+	session.take_zone_changed()
 	var started := Time.get_ticks_usec()
 	var rect := Rect2i()
 	if changed.has_area():
@@ -1147,6 +1149,8 @@ func prepare() -> void:
 	_attach_due = derive == null or terrain == null
 	if _attach_due:
 		return
+	if not derive.has_intermediates():
+		derive.restore_intermediates()
 	var t0 := Time.get_ticks_usec()
 	# What landed since the last landing was followed (held frames of another tool) goes into the
 	# kept layers first, so the attach finds them up to date.
@@ -1331,6 +1335,8 @@ func prime() -> void:
 	var terrain := _terrain()
 	if derive == null or terrain == null:
 		return
+	if not derive.has_intermediates():
+		derive.restore_intermediates()
 	var view := water_view()
 	WaterGrid.prime(derive, view.grid_material() if view != null else null)
 	var ground := terrain.ground_grid

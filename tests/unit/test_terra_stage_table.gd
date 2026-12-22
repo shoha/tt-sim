@@ -13,7 +13,7 @@ extends GutTest
 const UNBOUNDED := 1 << 30
 ## A snapped stage (the rule fields) runs over whole tiles: its writes may move anywhere in the
 ## tiles its region touches, a tile past its halo at most.
-const TILE := 64
+const TILE := GroundGrid.TILE
 
 
 ## A built corpus with the Painted stages on (their document-grid arrays are checked too).

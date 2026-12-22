@@ -404,25 +404,154 @@ func test_release_intermediates_reclaims_over_65pct_ram_and_lazily_restores_on_e
 	d.derive()
 	assert_eq(d.digests(), digests_before, "lazy re-derivation after release is bit-identical")
 
-	# 3. Verify Play-only wiring in MapSourceLoader (release_play_intermediates).
-	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 3)
-	doc.terra = TerraCorpus.build(Vector2i(20, 20)).terra
-	var play_loader := MapSourceLoader.new(get_tree())
-	play_loader.release_play_intermediates = true
-	var play_root := await play_loader.build_async("", doc)
-	add_child_autofree(play_root)
-	var play_session := play_root.get_node("TerraSession") as TerraSession
-	assert_false(
-		play_session.has_intermediates(),
-		"Play MapSourceLoader releases intermediates automatically"
+	# 3. MUST-FIX #1b: direct digests() after release_intermediates() restores & matches bit-for-bit.
+	assert_gt(d.release_intermediates(), 0)
+	assert_false(d.has_intermediates())
+	assert_eq(d.digests(), digests_before, "TerraDerive.digests() restores intermediates first")
+	assert_true(d.has_intermediates(), "digests() left intermediates restored")
+
+	# 4. MUST-FIX #1a: release_intermediates() -> held Paint/FireSweep edit MUST NOT defer RF to 0
+	#    and MUST keep TerraSession.capture_for_save() valid.
+	var doc_s := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 3)
+	doc_s.terra = TerraCorpus.build(Vector2i(20, 20)).terra
+	var root_s := await MapSourceLoader.new(get_tree()).build_async("", doc_s)
+	add_child_autofree(root_s)
+	var sess := root_s.get_node("TerraSession") as TerraSession
+	var terrain_s := root_s.get_node("AuthoredTerrain") as AuthoredTerrain
+	var bridge_s := sess.bridge as TerraBridge
+	var pre_digests := sess.digests()
+	# MUST-FIX #2: intermediates stay resident after build_async() so bridge.prime() reads WD/LN.
+	assert_true(sess.has_intermediates(), "intermediates stay resident before install()/prime()")
+	bridge_s.prime()
+	var wd_before := sess.settled_derive().tile_bytes(0, GroundGrid.KIND_WET)
+	assert_true(wd_before.count(0) < wd_before.size(), "WD non-zero during bridge.prime()")
+	# Play-mode install releases intermediates once warming/priming finishes.
+	assert_gt(terrain_s.release_play_intermediates(sess), 0, "Play release reclaims RAM")
+	assert_false(sess.has_intermediates(), "intermediates freed after Play install")
+	assert_eq(sess.digests(), pre_digests, "TerraSession.digests() restores & matches pre-release")
+	# Release again, then run a held Paint edit (FireSweep / live Play paint path).
+	assert_gt(sess.release_intermediates(), 0)
+	assert_false(sess.has_intermediates())
+	var paint_data := PackedFloat32Array([0.0, 2.0, 2.0, 3.0, 2.5, 2.5, 0.5])
+	var pid := sess.apply_held({"op": "add", "kind": TerraCore.PAINT, "data": paint_data})
+	assert_gt(pid, 0, "held paint edit applied after release_intermediates()")
+	assert_true(sess.has_intermediates(), "held edit lazily restored intermediates")
+	var rf_after := sess.settled_derive().painted_bytes("RF", Rect2i())
+	assert_gt(rf_after.size(), 0, "RF buffer populated")
+	assert_lt(
+		rf_after.count(0), rf_after.size(), "RF is non-zero after held restore (not deferred)"
 	)
-	var auth_loader := MapSourceLoader.new(get_tree())
-	auth_loader.separate_props = true
-	auth_loader.release_play_intermediates = true
-	var auth_root := await auth_loader.build_async("", doc)
-	add_child_autofree(auth_root)
-	var auth_session := auth_root.get_node("TerraSession") as TerraSession
-	assert_true(auth_session.has_intermediates(), "Authoring keeps intermediates resident")
+	assert_true(sess.capture_for_save(), "capture_for_save() succeeds after held restore")
+	var saved_rec: Dictionary = (sess.terra as TerraDoc).derived
+	var fresh_check := TerraCache.derive_and_check(sess.terra as TerraDoc, doc_s)
+	assert_eq(
+		fresh_check.get("status"),
+		TerraCache.MATCH,
+		"saved TerraCache record matches fresh derive after release -> held paint"
+	)
+	assert_false(saved_rec.is_empty(), "derived cache record written")
+	# MUST-FIX #2: bridge.prepare() after release_intermediates() restores intermediates for WD/LN.
+	assert_gt(sess.release_intermediates(), 0)
+	assert_false(sess.has_intermediates())
+	bridge_s.prepare()
+	assert_true(sess.has_intermediates(), "bridge.prepare() restores intermediates when released")
+	var wg := WaterGrid.of(terrain_s)
+	if wg != null:
+		wg.free()
+	WaterGrid.release_plants()
+
+
+func test_restaged_after_init_bytes_matches_baked_restaged_bit_for_bit() -> void:
+	# MUST-FIX #3: GroundShadeField.init_bytes() leaves staging arrays empty; restaged() must run
+	# the narrowing halo chain (raw r+6 -> blur1 r+4 -> smooth r+2 -> grad/steep r+1 -> pack r)
+	# so flat plateaus (y = 5.0 m) and pre-carve pours match bake().restaged() with max_diff == 0.0
+	# inside and outside `rect`.
+	var doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "restage", 11)
+	var sx := doc.samples_x()
+	var sz := doc.samples_z()
+	for z in sz:
+		for x in sx:
+			doc.heights[z * sx + x] = 5.0
+	var baked := GroundShadeField.new()
+	baked.bake(doc)
+	# Simulate carved texels copied into init_only (as on a held water carve), while `doc` holds
+	# the flat y = 5.0 m pre-carve plateau.
+	var carved_doc := MapDocument.create_flat(Vector2i(16, 16), "grass_meadow", "carved", 11)
+	for z in sz:
+		for x in sx:
+			carved_doc.heights[z * sx + x] = 5.0
+	for z in range(28, 36):
+		for x in range(28, 36):
+			carved_doc.heights[z * sx + x] = 3.5
+	var carved_field := GroundShadeField.new()
+	carved_field.bake(carved_doc)
+	var baked_carved := baked.clone()
+	baked_carved._bytes = carved_field.bytes().duplicate()
+	var init_only := GroundShadeField.new()
+	init_only.tiled_only = true
+	assert_true(init_only.init_bytes(doc, carved_field.bytes().duplicate()), "init_bytes succeeds")
+	var rect := Rect2i(24, 24, 16, 16)
+	var ref_r := baked_carved.restaged(doc, rect)
+	var got_r := init_only.restaged(doc, rect)
+	var max_diff_inside := 0.0
+	var max_diff_outside := 0.0
+	for z in sz:
+		for x in sx:
+			var a := ref_r.texel(x, z)
+			var b := got_r.texel(x, z)
+			var d := maxf(
+				maxf(absf(a.r - b.r), absf(a.g - b.g)), maxf(absf(a.b - b.b), absf(a.a - b.a))
+			)
+			if rect.has_point(Vector2i(x, z)):
+				max_diff_inside = maxf(max_diff_inside, d)
+			else:
+				# Outside `rect`, init_only must not clobber carved_field bytes.
+				var orig := carved_field.texel(x, z)
+				var do := maxf(
+					maxf(absf(orig.r - b.r), absf(orig.g - b.g)),
+					maxf(absf(orig.b - b.b), absf(orig.a - b.a))
+				)
+				max_diff_outside = maxf(max_diff_outside, do)
+	assert_eq(max_diff_inside, 0.0, "init_bytes().restaged() matches bake().restaged() inside rect")
+	assert_eq(max_diff_outside, 0.0, "init_bytes().restaged() leaves bytes outside rect intact")
+	# Also verify full-map exact byte parity on an uncarved flat y = 5.0 m plateau.
+	var init_flat := GroundShadeField.new()
+	init_flat.tiled_only = true
+	assert_true(init_flat.init_bytes(doc, baked.bytes().duplicate()))
+	assert_eq(
+		init_flat.restaged(doc, rect).bytes(),
+		baked.restaged(doc, rect).bytes(),
+		"flat y = 5.0 m plateau: exact byte parity inside and outside rect"
+	)
+
+
+func test_ground_zone_maps_update_on_fresh_instance_hits_tiled_sink_and_clears_old_textures(
+) -> void:
+	# MUST-FIX #4: GroundZoneMaps.update() on a fresh instance calls build(doc, p) with non-empty
+	# plan_now and must still record _doc_id and hit the registered tiled sink (0 whole uploads).
+	var doc_plain := MapDocument.create_flat(Vector2i(10, 10), "grass_meadow", "plain", 3)
+	var doc_tiled := MapDocument.create_flat(Vector2i(10, 10), "grass_meadow", "tiled", 5)
+	var sink_calls := [0]
+	var sink := func(_z: Image, _c: Image, _b: Image, _r: Rect2i) -> void: sink_calls[0] += 1
+	GroundZoneMaps.register_tiled_sink(doc_tiled, sink)
+	var fresh := GroundZoneMaps.new()
+	fresh.update(doc_tiled, Rect2i(2, 2, 4, 4))
+	assert_eq(fresh.whole_uploads, 0, "fresh update() with tiled sink skips whole-map upload")
+	assert_gt(fresh.tile_uploads, 0, "fresh update() delegates to registered tiled sink")
+	assert_eq(sink_calls[0], 1, "tiled sink invoked once")
+	assert_null(fresh.zone_texture(), "no whole-map ImageTexture allocated under tiled sink")
+	# Switching an existing GroundZoneMaps from non-tiled -> tiled frees old whole ImageTextures.
+	var switcher := GroundZoneMaps.new()
+	switcher.build(doc_plain)
+	assert_not_null(switcher.zone_texture(), "non-tiled map allocates whole ImageTexture")
+	assert_eq(switcher.whole_uploads, 1)
+	switcher.update(doc_tiled, Rect2i(0, 0, 4, 4))
+	assert_eq(switcher.whole_uploads, 1, "switching to tiled map performs 0 new whole uploads")
+	assert_gt(switcher.tile_uploads, 0, "switching to tiled map routes through tiled sink")
+	assert_null(switcher.zone_texture(), "old whole-map zone ImageTexture cleared on tiled switch")
+	assert_null(switcher.char_texture(), "old char ImageTexture cleared")
+	assert_null(switcher.biome_texture(), "old biome ImageTexture cleared")
+	GroundZoneMaps.unregister_tiled_sink(doc_tiled.get_instance_id())
 
 
 func test_terrain_collision_scales_tile_quads_32_to_64_on_large_maps() -> void:

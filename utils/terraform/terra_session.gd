@@ -192,9 +192,14 @@ func water_at(x: float, z: float) -> float:
 
 
 ## Every digest of the settled derive (TerraCache.digests_of: name -> int), or {} while not
-## is_ready() (TerraDerive.digests() must not run during derive_async).
+## is_ready() (TerraDerive.digests() must not run during derive_async). Restores intermediates
+## first if release_intermediates() was called in Play mode.
 func digests() -> Dictionary:
-	return TerraCache.digests_of(_derive) if is_ready() else {}
+	if not is_ready():
+		return {}
+	if not _derive.has_intermediates():
+		_derive.restore_intermediates()
+	return TerraCache.digests_of(_derive)
 
 
 ## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests:
@@ -416,7 +421,9 @@ func take_shade_changed() -> Rect2i:
 	return out
 
 
-## As take_fields_changed(), for the native zone/char texels (ZN/ZC) in document samples.
+## As take_fields_changed(), for the native zone/char texels (ZN/ZC, kinds 9/10) in document
+## samples: drained by GroundGrid.upload_zones_from_derive() callers and TerraBridge landings so
+## pending rects never accumulate unboundedly.
 func take_zone_changed() -> Dictionary:
 	var out := {"zone": _zone_changed, "char": _char_changed}
 	_zone_changed = Rect2i()

@@ -159,8 +159,17 @@ func restaged(doc: MapDocument, rect: Rect2i) -> GroundShadeField:
 			c._raw, c._blur1, c._smooth, c._gx, c._gz, c._ny, c._steep
 		]:
 			values.resize(count)
-	c._read_heights(doc, r.grow(REACH).intersection(grid))
-	c._run_stages(r)
+		# Narrowing halo chain so no stage reads zeroed uncomputed entries and _bytes outside `r`
+		# is never clobbered: raw (r+6) -> blur1 (r+4) -> smooth (r+2) -> grad/steep (r+1) -> pack (r).
+		c._read_heights(doc, r.grow(REACH).intersection(grid))
+		c._blur(c._raw, c._blur1, r.grow(4).intersection(grid))
+		c._blur(c._blur1, c._smooth, r.grow(2).intersection(grid))
+		c._gradient(r.grow(1).intersection(grid))
+		c._steepness(r.grow(1).intersection(grid))
+		c._pack(r)
+	else:
+		c._read_heights(doc, r.grow(REACH).intersection(grid))
+		c._run_stages(r)
 	c.texture()
 	return c
 
