@@ -153,9 +153,24 @@ func drop_all(scatter: AuthoredScatter) -> int:
 	return n
 
 
-## Collapses the hidden rows of `asset_id` in `cell` in its settled node again (a rebuilt node,
-## or a height edit's move_rows).
+## Collapses the hidden rows of `asset_id` in render cell `cell` in its settled node again (a
+## rebuilt node, or a height edit's move_rows).
 func reapply(scatter: AuthoredScatter, cell: Vector2i, asset_id: String) -> void:
+	if scatter.render_cell_factor > 1:
+		var held_all := {}
+		for sub: Vector2i in scatter.sub_cells_of(cell):
+			var sub_held: Dictionary = _rows.get(sub, {}).get(asset_id, {})
+			if not sub_held.is_empty():
+				held_all.merge(sub_held)
+		if held_all.is_empty():
+			return
+		var rrows := scatter.render_cell_rows(cell, asset_id)
+		var rkeys: PackedInt64Array = scatter._keys.get(cell, {}).get(asset_id, PackedInt64Array())
+		if rkeys.size() * MapDocument.ROW_STRIDE != rrows.size():
+			rkeys = AuthoredScatter.row_keys(rrows.to_byte_array().to_int32_array())
+		var rflags := flags_of(rrows, rkeys, held_all)
+		_apply_render_node(scatter, cell, asset_id, rrows, rflags, true)
+		return
 	var held: Dictionary = _rows.get(cell, {}).get(asset_id, {})
 	if held.is_empty():
 		return
@@ -184,9 +199,21 @@ func prune(scatter: AuthoredScatter, cell: Vector2i) -> void:
 		_rows.erase(cell)
 
 
-## True when the row with `key` of `asset_id` in `cell` is hidden.
+## True when the row with `key` of `asset_id` in 10 m cell `cell` is hidden.
 func has_key(cell: Vector2i, asset_id: String, key: int) -> bool:
 	return _rows.has(cell) and (_rows[cell].get(asset_id, {}) as Dictionary).has(key)
+
+
+## True when `key` of `asset_id` is hidden in any 10 m sub-cell of render cell `rcell`.
+func has_key_in_render_cell(
+	scatter: AuthoredScatter, rcell: Vector2i, asset_id: String, key: int
+) -> bool:
+	if scatter.render_cell_factor <= 1:
+		return has_key(rcell, asset_id, key)
+	for sub: Vector2i in scatter.sub_cells_of(rcell):
+		if has_key(sub, asset_id, key):
+			return true
+	return false
 
 
 ## The rows of `cell` of `scatter` as drawn (asset id -> flat rows): its rows less the hidden ones
@@ -301,19 +328,20 @@ static func flags_of(
 	return flags
 
 
-## The row keys of `asset_id` in `cell` (the scatter's, or made from `rows` when it holds none
-## that fit them).
+## The row keys of `asset_id` in 10 m cell `cell` (the scatter's, or made from `rows` when it
+## holds none that fit them or when macro render chunking keys `_keys` by render cell).
 static func _keys_of(
 	scatter: AuthoredScatter, cell: Vector2i, asset_id: String, rows: PackedFloat32Array
 ) -> PackedInt64Array:
-	var keys: PackedInt64Array = scatter._keys.get(cell, {}).get(asset_id, PackedInt64Array())
-	if keys.size() * MapDocument.ROW_STRIDE != rows.size():
-		keys = AuthoredScatter.row_keys(rows.to_byte_array().to_int32_array())
-	return keys
+	if scatter.render_cell_factor <= 1:
+		var keys: PackedInt64Array = scatter._keys.get(cell, {}).get(asset_id, PackedInt64Array())
+		if keys.size() * MapDocument.ROW_STRIDE == rows.size():
+			return keys
+	return AuthoredScatter.row_keys(rows.to_byte_array().to_int32_array())
 
 
-## Rewrites the instances of the settled node of `asset_id` in `cell` whose row is flagged in
-## `flags`: collapsed when `hide`, else the row's own transform.
+## Rewrites the instances of the settled node of `asset_id` in 10 m cell `cell` whose row is
+## flagged in `flags`: collapsed when `hide`, else the row's own transform.
 static func _apply_node(
 	scatter: AuthoredScatter,
 	cell: Vector2i,
@@ -322,10 +350,36 @@ static func _apply_node(
 	flags: PackedByteArray,
 	hide: bool
 ) -> int:
-	var node: MultiMeshInstance3D = scatter._nodes.get(cell, {}).get(asset_id)
+	if scatter.render_cell_factor <= 1:
+		return _apply_render_node(scatter, cell, asset_id, rows, flags, hide)
+	var keys := _keys_of(scatter, cell, asset_id, rows)
+	var wanted := {}
+	for r in flags.size():
+		if flags[r] != 0 and r < keys.size():
+			wanted[keys[r]] = true
+	if wanted.is_empty():
+		return 0
+	var rcell := scatter.render_cell_for(cell)
+	var rrows := scatter.render_cell_rows(rcell, asset_id)
+	var rkeys: PackedInt64Array = scatter._keys.get(rcell, {}).get(asset_id, PackedInt64Array())
+	if rkeys.size() * MapDocument.ROW_STRIDE != rrows.size():
+		rkeys = AuthoredScatter.row_keys(rrows.to_byte_array().to_int32_array())
+	var rflags := flags_of(rrows, rkeys, wanted)
+	return _apply_render_node(scatter, rcell, asset_id, rrows, rflags, hide)
+
+
+static func _apply_render_node(
+	scatter: AuthoredScatter,
+	rcell: Vector2i,
+	asset_id: String,
+	rows: PackedFloat32Array,
+	flags: PackedByteArray,
+	hide: bool
+) -> int:
+	var node: MultiMeshInstance3D = scatter._nodes.get(rcell, {}).get(asset_id)
 	if node == null or node.multimesh == null:
 		return 0
-	var order: PackedInt32Array = scatter._orders.get(cell, {}).get(asset_id, PackedInt32Array())
+	var order: PackedInt32Array = scatter._orders.get(rcell, {}).get(asset_id, PackedInt32Array())
 	var multimesh := node.multimesh
 	if order.size() != multimesh.instance_count:
 		return 0

@@ -30,6 +30,8 @@ var row_map: ImageTexture = null
 var occ_tex: ImageTexture = null
 ## The lines of the tables as last built (0: none yet).
 var lines := 0
+## Synchronous _build_now() count (tests: stays 0 during _tree_cap growth in update()).
+var sync_builds := 0
 
 var _map_w := 17
 var _near_m := 18.0
@@ -61,10 +63,11 @@ func note(key: Vector3i) -> void:
 
 
 ## The tables follow the trees over `want_lines` lines: the trees installed since the last pass
-## patched in and uploaded now, a whole pass asked for (see the header); a new size builds whole.
+## patched in and uploaded now, a whole pass asked for on a worker (never blocking the main thread
+## on _tree_cap growth: _resize_async expands the textures in place and schedules the worker pass).
 func update(want_lines: int) -> void:
 	if want_lines != lines:
-		_build_now(want_lines)
+		_resize_async(want_lines)
 		return
 	if not _since.is_empty():
 		_patch_since()
@@ -109,8 +112,9 @@ static func abandoned_count() -> int:
 	return _abandoned.size()
 
 
-## A whole build of the tables on this thread over `want_lines` lines.
+## A whole build of the tables on this thread over `want_lines` lines (finish() only).
 func _build_now(want_lines: int) -> void:
+	sync_builds += 1
 	if _task >= 0:
 		if WorkerThreadPool.is_task_completed(_task):
 			WorkerThreadPool.wait_for_task_completion(_task)
@@ -120,6 +124,7 @@ func _build_now(want_lines: int) -> void:
 		_out = {}
 	_again = false
 	_since.clear()
+	PainterTreeTablesNative.warm_cache()
 	var built := PainterTreeRows.tables(_trees, want_lines, _map_w, _near_m)
 	_rows = built.rows
 	_occ = built.occ
@@ -127,17 +132,66 @@ func _build_now(want_lines: int) -> void:
 	_upload()
 
 
+## Expands (or initializes) the row map and occluder buffers to `want_lines` without running a
+## synchronous neighbor search on the main thread: preserves already-built rows, patches newly
+## installed trees immediately so they draw toned on frame 1, uploads the resized textures, and
+## schedules a full worker pass to fill neighbors and conifer variants.
+func _resize_async(want_lines: int) -> void:
+	if _task >= 0:
+		if WorkerThreadPool.is_task_completed(_task):
+			WorkerThreadPool.wait_for_task_completion(_task)
+		else:
+			_abandon(_task)
+		_task = -1
+		_out = {}
+	var old_lines := lines
+	var new_rows := PackedFloat32Array()
+	new_rows.resize(_map_w * want_lines)
+	new_rows.fill(-1.0)
+	var new_occ := PackedFloat32Array()
+	new_occ.resize(want_lines * 8)
+	var copy_lines := mini(old_lines, want_lines)
+	if copy_lines > 0 and _rows.size() >= copy_lines * _map_w and _occ.size() >= old_lines * 8:
+		var n_row_floats := copy_lines * _map_w
+		for i in n_row_floats:
+			new_rows[i] = _rows[i]
+		var n_occ_floats := copy_lines * 4
+		for i in n_occ_floats:
+			new_occ[i] = _occ[i]
+			new_occ[want_lines * 4 + i] = _occ[old_lines * 4 + i]
+	_rows = new_rows
+	_occ = new_occ
+	lines = want_lines
+	if old_lines == 0:
+		_patch_keys(_trees.keys())
+	elif not _since.is_empty():
+		_patch_since()
+	_upload()
+	_again = true
+	_pump()
+
+
 ## Each tree installed since the pass started: its own role rows and occluder, no neighbors.
 func _patch_since() -> void:
-	for key: Vector3i in _since:
+	_patch_keys(_since.keys())
+
+
+func _patch_keys(keys: Array) -> void:
+	for key: Vector3i in keys:
 		var t: Dictionary = _trees.get(key, {})
 		if t.is_empty():
 			continue
 		var row: int = t["row"]
+		if row < 0 or row >= lines:
+			continue
 		var line := PainterTreeTones.role_rows(t["species"], 0)
 		for r in _map_w:
 			_rows[row * _map_w + r] = float(line[r]) if r < line.size() else -1.0
-		PainterTreeRows._occluder(_occ, lines, row, t["pos"], (t["d"] as Dictionary)["forms"])
+		var basis_val: Variant = t.get("basis")
+		var basis: Basis = basis_val if basis_val is Basis else Basis.IDENTITY
+		PainterTreeRows._occluder(
+			_occ, lines, row, t["pos"], (t["d"] as Dictionary)["forms"], basis
+		)
 
 
 ## Lands a completed pass, then starts the next when one is wanted; follows itself each frame
@@ -152,6 +206,7 @@ func _pump() -> void:
 		_land()
 	if _again and _task < 0:
 		_again = false
+		PainterTreeTablesNative.warm_cache()
 		var out := {}
 		_out = out
 		_since.clear()

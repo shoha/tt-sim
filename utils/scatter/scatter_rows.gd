@@ -64,13 +64,39 @@ static func chunk(
 	indices: Variant,
 	seed_source: String,
 	anchors: Dictionary,
-	keys: Variant = null
+	keys: Variant = null,
+	anchor_cells: Array[Vector2i] = [],
+	asset_id: String = ""
 ) -> Dictionary:
 	var seed_value := order_seed(seed_source)
-	var built := ScatterNative.chunk(rows, indices, seed_value, anchors)
+	var native_anchors := anchors
+	if ScatterMass.is_compact(anchors):
+		if not anchor_cells.is_empty():
+			native_anchors = ScatterMass.flat_for_cells(anchors, anchor_cells, asset_id)
+		else:
+			native_anchors = _flat_anchors_for_rows(anchors, rows, asset_id)
+	var built := ScatterNative.chunk(rows, indices, seed_value, native_anchors)
 	if built.is_empty():
 		built = chunk_gdscript(rows, indices, seed_value, keys)
 	return built
+
+
+@warning_ignore("integer_division")
+static func _flat_anchors_for_rows(
+	anchors: Dictionary, rows: PackedFloat32Array, asset_id: String
+) -> Dictionary:
+	if ScatterMass.anchor_count(anchors) == 0 or rows.is_empty():
+		return {}
+	var seen := {}
+	var cells: Array[Vector2i] = []
+	var stride := MapDocument.ROW_STRIDE
+	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
+	for r in rows.size() / stride:
+		var cell := Vector2i(floori(rows[r * stride] / size), floori(rows[r * stride + 2] / size))
+		if not seen.has(cell):
+			seen[cell] = true
+			cells.append(cell)
+	return ScatterMass.flat_for_cells(anchors, cells, asset_id)
 
 
 ## chunk() in GDScript, wherever the library is absent: keys, order and the transforms in that

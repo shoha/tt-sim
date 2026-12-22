@@ -121,8 +121,18 @@ static func density_at(doc: MapDocument, p: Vector3) -> float:
 
 ## The row map (each tree's role rows and its eight nearest crowns within `near_m`, `map_w` floats
 ## a line) and the occluder table of the drawn `trees` (PainterTrees.trees) over `lines` rows:
-## {"rows", "occ"}.
+## {"rows", "occ"}. Uses pure C++17 TTTreeTablesNative when loaded and version-matched, with exact
+## GDScript fallback (tables_gdscript).
 static func tables(trees: Dictionary, lines: int, map_w: int, near_m: float) -> Dictionary:
+	var native := PainterTreeTablesNative.build_tables_from_trees(trees, lines, map_w, near_m)
+	if not native.is_empty():
+		return native
+	return tables_gdscript(trees, lines, map_w, near_m)
+
+
+## Pure GDScript reference implementation of tables() (also the fallback when the native library
+## is absent or version-mismatched).
+static func tables_gdscript(trees: Dictionary, lines: int, map_w: int, near_m: float) -> Dictionary:
 	var rows := PackedFloat32Array()
 	rows.resize(map_w * lines)
 	rows.fill(-1.0)
@@ -135,6 +145,9 @@ static func tables(trees: Dictionary, lines: int, map_w: int, near_m: float) -> 
 		if t["bush"]:
 			# (A bush is no tree's neighboring form: the eight a tree lists stay its trees.)
 			continue
+		var trow: int = t["row"]
+		if trow < 0 or trow >= lines:
+			continue
 		if PainterTreeTones.has_variants(t["species"]):
 			conifers[key] = t["pos"]
 		var gc := Vector2i(floori(t["pos"].x / 9.0), floori(t["pos"].z / 9.0))
@@ -143,30 +156,45 @@ static func tables(trees: Dictionary, lines: int, map_w: int, near_m: float) -> 
 		grid[gc].append(t)
 	# Each conifer's needle variant: its seed's pick, none shared by near trees.
 	var variants := PainterConiferVariants.assign(conifers)
+	var rad := maxi(2, ceili(near_m / 9.0))
 	for key: Vector3i in trees:
 		var t: Dictionary = trees[key]
 		var p: Vector3 = t["pos"]
 		var row: int = t["row"]
+		if row < 0 or row >= lines:
+			continue
 		var line := PainterTreeTones.role_rows(t["species"], int(variants.get(key, 0)))
 		for r in line.size():
 			rows[row * map_w + r] = float(line[r])
 		var near: Array = []
 		var gc := Vector2i(floori(p.x / 9.0), floori(p.z / 9.0))
-		for dz in range(-2, 3):
-			for dx in range(-2, 3):
+		for dz in range(-rad, rad + 1):
+			for dx in range(-rad, rad + 1):
 				for q: Dictionary in grid.get(gc + Vector2i(dx, dz), []):
 					var dist := (q["pos"] as Vector3).distance_to(p)
 					if q != t and dist < near_m:
 						near.append(Vector2(dist, float(q["row"])))
-		near.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		near.sort_custom(
+			func(a: Vector2, b: Vector2) -> bool:
+				if a.x != b.x:
+					return a.x < b.x
+				return a.y < b.y
+		)
 		for k in mini(near.size(), 8):
 			rows[row * map_w + 9 + k] = (near[k] as Vector2).y
-		_occluder(occ, lines, row, p, (t["d"] as Dictionary)["forms"])
+		var basis_val: Variant = t.get("basis")
+		var basis: Basis = basis_val if basis_val is Basis else Basis.IDENTITY
+		_occluder(occ, lines, row, p, (t["d"] as Dictionary)["forms"], basis)
 	return {"rows": rows, "occ": occ}
 
 
 static func _occluder(
-	occ: PackedFloat32Array, lines: int, row: int, p: Vector3, forms: Array
+	occ: PackedFloat32Array,
+	lines: int,
+	row: int,
+	p: Vector3,
+	forms: Array,
+	basis: Basis = Basis.IDENTITY
 ) -> void:
 	var ow := row * 4
 	if forms.is_empty():
@@ -180,6 +208,9 @@ static func _occluder(
 	var form: Dictionary = forms[0]
 	var c: Vector3 = form["c"]
 	var r: Vector3 = (form["r"] as Vector3) * 0.85
+	if basis != Basis.IDENTITY:
+		c = basis * c
+		r *= basis.x.length()
 	occ[ow] = p.x + c.x
 	occ[ow + 1] = p.y + c.y
 	occ[ow + 2] = p.z + c.z

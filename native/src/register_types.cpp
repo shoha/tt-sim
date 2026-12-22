@@ -12,6 +12,7 @@
 #include "manner_native.h"
 #include "scatter_native.h"
 #include "terra_derive.h"
+#include "tree_tables_native.h"
 #include "visibility_native.h"
 #include "water_bodies_native.h"
 
@@ -26,6 +27,7 @@ static void initialize_ttscatter(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(TTMannerNative);
 	GDREGISTER_CLASS(TTVisibilityNative);
 	GDREGISTER_CLASS(TTWaterBodiesNative);
+	GDREGISTER_CLASS(TTTreeTablesNative);
 }
 
 static void uninitialize_ttscatter(ModuleInitializationLevel p_level) {

@@ -589,23 +589,26 @@ func _add_trees(marks: Array, sites: Array) -> void:
 	for key: Vector3i in trees:
 		var t: Dictionary = trees[key]
 		var p: Vector3 = t["pos"]
+		var basis: Basis = t.get("basis", Basis.IDENTITY)
+		var inst_scale := basis.x.length()
 		var box: AABB = (t["d"] as Dictionary)["aabb"]
-		var half := maxf(box.size.x, box.size.z) * 0.5
-		var mid := box.get_center()
+		var half := maxf(box.size.x, box.size.z) * 0.5 * inst_scale
+		var mid := basis * box.get_center()
 		_count += 1
 		if bool(t["bush"]):
 			_bush(marks, p.x + mid.x, p.z + mid.z, half)
 			continue
 		# The trunk's foot and radius from the stem's first point (PainterTreePack's "foot").
 		var foot: Vector3 = (t["d"] as Dictionary).get("foot", Vector3.ZERO)
+		var foot_off := basis * Vector3(foot.x, 0.0, foot.y)
 		_tree(
 			marks,
 			sites,
-			Vector3(p.x + foot.x, p.y, p.z + foot.y),
+			Vector3(p.x + foot_off.x, p.y, p.z + foot_off.z),
 			Vector3(p.x + mid.x, p.y, p.z + mid.z),
 			half,
-			box.size.y,
-			foot.z
+			box.size.y * inst_scale,
+			foot.z * inst_scale
 		)
 
 

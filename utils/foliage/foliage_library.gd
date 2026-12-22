@@ -159,7 +159,7 @@ static func _planned(doc: MapDocument, root: String) -> ScatterRegen:
 ## "rows" into `out`. Touches only its arguments.
 static func _run_all(regen: ScatterRegen, snapshot: MapDocument, out: Dictionary) -> void:
 	var by_cell := {}
-	var table := {}
+	var table := ScatterMass.new_compact()
 	while regen.has_pending():
 		var job := regen.take_job(JOB_CELLS)
 		if job.is_empty():
@@ -170,7 +170,7 @@ static func _run_all(regen: ScatterRegen, snapshot: MapDocument, out: Dictionary
 			var held: Dictionary = by_cell.get(cell, {})
 			held.merge(rows_by_cell[cell])
 			by_cell[cell] = held
-		ScatterMass.merge_into(table, result["anchors"])
+		ScatterMass.merge_for_cells(table, result["anchors"], rows_by_cell)
 	var cells: Array = by_cell.keys()
 	cells.sort()
 	var flat: Dictionary[String, PackedFloat32Array] = {}

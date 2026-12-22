@@ -231,6 +231,7 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 			continue
 		var scatter := AuthoredScatter.create(PaletteLibrary.DEFAULT_ROOT, foliage_overrides)
 		scatter.name = group[0]
+		scatter.configure_for_document(document)
 		root.add_child(scatter)
 		if rows_by_cell.is_empty():
 			continue
@@ -568,14 +569,27 @@ func _build_authored_scatter_async(
 		if is_superseded.call():
 			return false
 	scatter.begin_build()
-	scatter.mass_anchors = anchors
-	var keys := rows_by_cell.keys()
+	scatter.mass_anchors = anchors if not anchors.is_empty() else ScatterMass.new_compact()
+	# Group 10 m cells by enclosing render cell so each 20-30 m macro chunk is built once.
+	var batches: Array[Dictionary] = []
+	if scatter.render_cell_factor <= 1:
+		for cell: Vector2i in rows_by_cell:
+			batches.append({cell: rows_by_cell[cell]})
+	else:
+		var grouped: Dictionary = {}
+		for cell: Vector2i in rows_by_cell:
+			var rcell := scatter.render_cell_for(cell)
+			if not grouped.has(rcell):
+				grouped[rcell] = {}
+			grouped[rcell][cell] = rows_by_cell[cell]
+		for batch: Dictionary in grouped.values():
+			batches.append(batch)
 	var next := 0
-	while next < keys.size():
+	while next < batches.size():
 		var start := Time.get_ticks_usec()
 		var budget := frame_budget_usec()
-		while next < keys.size() and Time.get_ticks_usec() - start < budget:
-			scatter.build_cells({keys[next]: rows_by_cell[keys[next]]})
+		while next < batches.size() and Time.get_ticks_usec() - start < budget:
+			scatter.build_cells(batches[next])
 			next += 1
 		await tree.process_frame
 		if is_superseded.call():

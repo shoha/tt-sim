@@ -284,10 +284,16 @@ static func _pack12(
 	var crown_c := Vector3.ZERO
 	var crown_r := Vector3.ONE
 	var forms: Array[Dictionary] = []
+	var form7 := PackedFloat32Array()
 	if has_crown:
 		crown_c = (c_lo + c_hi) * 0.5
 		crown_r = ((c_hi - c_lo) * 0.5).max(Vector3.ONE * 0.05)
-		forms.append({"c": crown_c, "r": crown_r, "kind": 1 if ever_n * 2 > leaf_n else 0})
+		var fkind := 1 if ever_n * 2 > leaf_n else 0
+		forms.append({"c": crown_c, "r": crown_r, "kind": fkind})
+		var r85 := crown_r * 0.85
+		form7 = PackedFloat32Array(
+			[crown_c.x, crown_c.y, crown_c.z, r85.x, r85.y, r85.z, float(fkind)]
+		)
 	var n_ell: int = ells.size()
 	if wide == 1 and n_ell > 17:
 		# The grid: an ellipsoid is listed in the cell of its center; a cell is as wide as the
@@ -596,6 +602,7 @@ static func _pack12(
 		"has_crown": has_crown,
 		"multi": multi,
 		"forms": forms,
+		"form7": form7,
 		"aabb": AABB(b_lo, b_hi - b_lo) if n > 0 else AABB(),
 		# The trunk's foot in the tree's frame (x, z) and its radius there (z of the Vector3 is
 		# the radius; zero for a tree with no strand).
@@ -669,6 +676,22 @@ static func tree_row(
 	# texel 1 z, every slot).
 	out[30] = float(d["n_live"])
 	return out
+
+
+## Transforms a local archetype AABB into map/pivot space using `xf`
+## (rotation + uniform scale + origin).
+static func transformed_aabb(aabb: AABB, xf: Transform3D) -> AABB:
+	if aabb.size == Vector3.ZERO:
+		return AABB(xf.origin, Vector3.ZERO)
+	var center := xf * aabb.get_center()
+	var half := aabb.size * 0.5
+	var b := xf.basis
+	var ext := Vector3(
+		absf(b.x.x) * half.x + absf(b.y.x) * half.y + absf(b.z.x) * half.z,
+		absf(b.x.y) * half.x + absf(b.y.y) * half.y + absf(b.z.y) * half.z,
+		absf(b.x.z) * half.x + absf(b.y.z) * half.y + absf(b.z.z) * half.z
+	)
+	return AABB(center - ext, ext * 2.0)
 
 
 ## Instances of one tree for a MultiMesh with custom data and no colors (16 floats each):

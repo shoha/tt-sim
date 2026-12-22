@@ -200,7 +200,13 @@ func test_anchors_round_trip_and_degrade() -> void:
 	var warnings: Array[String] = []
 	var reach := {GRASS: 2.0}
 	var back := ScatterMass.table_of(read.document.mass_anchors, doc.scatter, reach, warnings)
-	assert_eq(back, table, "the table rebuilt")
+	assert_true(ScatterMass.is_compact(back), "table_of returns compact per-(cell, asset) store")
+	assert_eq(ScatterMass.to_flat_dict(back), table, "the table rebuilt")
+	assert_eq(
+		ScatterMass.anchor_in(back, Vector3(1.0, 0.0, 2.0), GRASS),
+		Vector2(0.5, -0.25),
+		"exact anchor lookup"
+	)
 	assert_eq(warnings, [] as Array[String])
 	entries.erase(MapAnchorsIO.ENTRY)
 	var old: Dictionary = MapDocumentIO.parse(entries)
@@ -234,7 +240,8 @@ func test_collected_offsets_equal_the_reopened_ones() -> void:
 	assert_eq(read.document.mass_anchors, doc.mass_anchors, "the offsets read back bit for bit")
 	var warnings: Array[String] = []
 	var back := ScatterMass.table_of(read.document.mass_anchors, doc.scatter, {GRASS: 2.0}, warnings)
-	assert_eq(back, table, "the reopened table equals the session's")
+	assert_true(ScatterMass.is_compact(back), "reopened table is compact")
+	assert_eq(ScatterMass.to_flat_dict(back), table, "the reopened table equals the session's")
 	assert_almost_eq(float(table[Vector2(1.0, 2.0)].x), 0.1235, 1e-6, "snapped to 0.1 mm")
 
 
