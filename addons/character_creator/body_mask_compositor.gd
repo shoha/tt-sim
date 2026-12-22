@@ -15,8 +15,13 @@ const FACE_ATLAS_GRID := Vector2(4.0, 2.0)
 var resolution: int = DEFAULT_RESOLUTION
 var composite_image: Image
 var composite_texture: ImageTexture
-var _active_masks: Dictionary = {}  # garment_id (String) -> Image (FORMAT_L8, resolution x resolution)
+var _active_masks: Dictionary = {}  # garment_id (String) -> Image (custom programmatic masks)
+var _active_mask_paths: Dictionary = {}  # garment_id (String) -> String (cached file mask paths)
 var _bound_material: ShaderMaterial
+var _batch_depth: int = 0
+var _dirty: bool = false
+var _last_combo_key: String = ""
+var _uses_shared_texture: bool = false
 
 
 func _init(p_resolution: int = DEFAULT_RESOLUTION) -> void:
@@ -27,7 +32,7 @@ func _init(p_resolution: int = DEFAULT_RESOLUTION) -> void:
 func create_body_material(
 	skin_color: Color = CharacterRecipe.DEFAULT_SKIN_COLOR, base_material: Material = null
 ) -> ShaderMaterial:
-	var shader := load(BODY_CUTOUT_SHADER_PATH) as Shader
+	var shader := MaterialLibrary.load_shader(BODY_CUTOUT_SHADER_PATH)
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.resource_name = "BaseBodyCutoutMaterial"
@@ -135,12 +140,33 @@ func set_shading_mode(mode: String) -> void:
 	set_ttsim_painted(is_painted)
 
 
+func set_cutout_enabled(enabled: bool) -> void:
+	if _bound_material != null:
+		_bound_material.set_shader_parameter("cutout_enabled", enabled)
+
+
+func begin_batch() -> void:
+	_batch_depth += 1
+
+
+func end_batch() -> void:
+	if _batch_depth > 0:
+		_batch_depth -= 1
+	if _batch_depth == 0 and _dirty:
+		_dirty = false
+		rebuild()
+
+
+func get_mask_combo_key() -> String:
+	return _last_combo_key
+
+
 func set_mask_from_path(garment_id: String, mask_path: String) -> bool:
 	if mask_path.is_empty():
 		remove_mask(garment_id)
 		return false
 
-	var img := _load_mask_image(mask_path)
+	var img := Mpfb2AssetCache.get_mask_image(mask_path, resolution)
 	if img == null or img.is_empty():
 		push_warning(
 			(
@@ -150,7 +176,9 @@ func set_mask_from_path(garment_id: String, mask_path: String) -> bool:
 		)
 		return false
 
-	set_mask_image(garment_id, img)
+	_active_masks.erase(garment_id)
+	_active_mask_paths[garment_id] = mask_path
+	_request_rebuild()
 	return true
 
 
@@ -158,23 +186,34 @@ func set_mask_image(garment_id: String, image: Image) -> void:
 	if image == null or image.is_empty():
 		remove_mask(garment_id)
 		return
+	_active_mask_paths.erase(garment_id)
 	_active_masks[garment_id] = _normalize_mask(image)
-	rebuild()
+	_request_rebuild()
 
 
 func remove_mask(garment_id: String) -> void:
-	if _active_masks.erase(garment_id):
-		rebuild()
+	var removed_custom := _active_masks.erase(garment_id)
+	var removed_path := _active_mask_paths.erase(garment_id)
+	if removed_custom or removed_path:
+		_request_rebuild()
 
 
 func clear_masks() -> void:
+	var had_any := not _active_masks.is_empty() or not _active_mask_paths.is_empty()
 	_active_masks.clear()
-	rebuild()
+	_active_mask_paths.clear()
+	if had_any or composite_texture == null:
+		_request_rebuild()
 
 
 func get_active_mask_ids() -> PackedStringArray:
+	var merged: Dictionary = {}
+	for k in _active_masks.keys():
+		merged[str(k)] = true
+	for k in _active_mask_paths.keys():
+		merged[str(k)] = true
 	var ids: PackedStringArray = []
-	var keys: Array = _active_masks.keys()
+	var keys: Array = merged.keys()
 	keys.sort()
 	for k in keys:
 		ids.append(str(k))
@@ -182,10 +221,40 @@ func get_active_mask_ids() -> PackedStringArray:
 
 
 func rebuild() -> ImageTexture:
+	_dirty = false
+	# Fast path: when all active masks come from file paths (all normal garment equips),
+	# reuse the cached composited Image & ImageTexture shared across spawns.
+	if _active_masks.is_empty():
+		var paths := PackedStringArray()
+		for p in _active_mask_paths.values():
+			paths.append(String(p))
+		var cached := Mpfb2AssetCache.get_composite_mask(paths, resolution)
+		_last_combo_key = String(cached["key"])
+		composite_image = cached["image"] as Image
+		composite_texture = cached["texture"] as ImageTexture
+		_uses_shared_texture = true
+		if _bound_material != null:
+			_bound_material.set_shader_parameter("cutout_mask", composite_texture)
+		return composite_texture
+
 	var pixel_count := resolution * resolution
 	var out_bytes := PackedByteArray()
 	out_bytes.resize(pixel_count)
 	out_bytes.fill(0)
+
+	var path_keys: Array = _active_mask_paths.keys()
+	path_keys.sort()
+	for k in path_keys:
+		var mask_img := Mpfb2AssetCache.get_mask_image(String(_active_mask_paths[k]), resolution)
+		if mask_img == null:
+			continue
+		var src_bytes := mask_img.get_data()
+		if src_bytes.size() != pixel_count:
+			continue
+		for i in range(pixel_count):
+			var sv := src_bytes[i]
+			if sv > out_bytes[i]:
+				out_bytes[i] = sv
 
 	var keys: Array = _active_masks.keys()
 	keys.sort()
@@ -199,12 +268,14 @@ func rebuild() -> ImageTexture:
 			if sv > out_bytes[i]:
 				out_bytes[i] = sv
 
+	_last_combo_key = ""
 	composite_image = Image.create_from_data(
 		resolution, resolution, false, Image.FORMAT_L8, out_bytes
 	)
 
-	if composite_texture == null:
+	if composite_texture == null or _uses_shared_texture:
 		composite_texture = ImageTexture.create_from_image(composite_image)
+		_uses_shared_texture = false
 	else:
 		composite_texture.update(composite_image)
 
@@ -212,6 +283,13 @@ func rebuild() -> ImageTexture:
 		_bound_material.set_shader_parameter("cutout_mask", composite_texture)
 
 	return composite_texture
+
+
+func _request_rebuild() -> void:
+	if _batch_depth > 0:
+		_dirty = true
+		return
+	rebuild()
 
 
 func get_masked_pixel_ratio(threshold: float = 0.5) -> float:

@@ -14,6 +14,7 @@
 		"res://tests/unit/test_character_creator_recipe.gd",
 		"res://tests/unit/test_mpfb2_character_creator_ui.gd",
 		"res://tests/unit/test_mpfb2_painted_faces_and_expressions.gd",
+		"res://tests/unit/test_mpfb2_performance_baking.gd",
 		"res://tests/unit/test_mpfb2_weighted_motion.gd",
 		"res://tests/unit/test_board_token_health.gd",
 		"res://tests/unit/test_board_token_spawn_scale.gd",

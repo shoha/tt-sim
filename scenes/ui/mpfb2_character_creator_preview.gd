@@ -113,6 +113,7 @@ func set_recipe(new_recipe: Dictionary) -> void:
 		if view_script == null:
 			return
 		view = view_script.new()
+		view.keep_live_morphs = true
 		_pivot.add_child(view)
 	if view.apply_recipe(recipe):
 		applies += 1

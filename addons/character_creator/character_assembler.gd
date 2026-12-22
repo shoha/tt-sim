@@ -37,6 +37,10 @@ var shading_mode: String = CharacterRecipe.SHADING_TTSIM_PAINTED
 var _equipped_slots: Dictionary = {}  # slot (String) -> { "id": String, "manifest": Dictionary, "meshes": Array[MeshInstance3D] }
 var _garment_tints: Dictionary = {}  # garment_id (String) -> Color
 var _garment_material_tints: Dictionary = {}  # garment_id (String) -> { material_name (String) -> Color }
+var _base_glb_path: String = ""
+var _base_body_template_mesh: Mesh = null
+var _base_submesh_templates: Dictionary = {}  # node_name -> Mesh
+var _meshes_baked: bool = false
 var _current_animation: String = ""
 var _animation_paused: bool = false
 var _base_speed_scale: float = 1.0
@@ -46,6 +50,11 @@ var _hitstop_trigger_time_s: float = -1.0
 var _hitstop_duration_s: float = 0.033
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_clear_all_mesh_overrides()
+
+
 func load_base_character(
 	base_glb_path: String = DEFAULT_BASE_BODY_PATH,
 	morph_manifest_path: String = DEFAULT_MORPH_MANIFEST_PATH,
@@ -53,76 +62,80 @@ func load_base_character(
 ) -> Error:
 	_clear_character()
 
-	var loaded := load_glb_scene(base_glb_path)
-	if loaded == null:
+	var tpl := Mpfb2AssetCache.get_base_template(base_glb_path)
+	if tpl.is_empty():
 		push_error("CharacterAssembler: failed to load base GLB: %s" % base_glb_path)
 		return ERR_CANT_OPEN
+
+	_base_glb_path = base_glb_path
 
 	# Promote Armature and AnimationPlayer directly under self so tt-sim paths
 	# (Armature/Skeleton3D and AnimationPlayer tracks Armature/Skeleton3D:bone)
 	# resolve identically on this node.
-	var src_armature := loaded.find_child("Armature", true, false) as Node3D
-	var src_anim := _find_first_by_class(loaded, "AnimationPlayer") as AnimationPlayer
-	if src_armature == null:
-		loaded.free()
-		push_error("CharacterAssembler: base GLB missing 'Armature' node")
-		return ERR_INVALID_DATA
+	var built_armature := Node3D.new()
+	built_armature.name = String(tpl["armature_name"])
+	built_armature.transform = tpl["armature_transform"] as Transform3D
+	add_child(built_armature)
+	armature = built_armature
 
-	src_armature.get_parent().remove_child(src_armature)
-	_clear_owner_recursive(src_armature)
-	add_child(src_armature)
-	armature = src_armature
+	var built_skeleton := Skeleton3D.new()
+	built_skeleton.name = String(tpl["skeleton_name"])
+	built_skeleton.transform = tpl["skeleton_transform"] as Transform3D
+	var bones: Array = tpl["bones"]
+	for bone_v in bones:
+		var b := bone_v as Dictionary
+		built_skeleton.add_bone(String(b["name"]))
+	for bi in bones.size():
+		var b := bones[bi] as Dictionary
+		var parent_idx := int(b["parent"])
+		if parent_idx >= 0:
+			built_skeleton.set_bone_parent(bi, parent_idx)
+		built_skeleton.set_bone_rest(bi, b["rest"] as Transform3D)
+	built_skeleton.reset_bone_poses()
+	armature.add_child(built_skeleton)
+	skeleton = built_skeleton
 
-	if src_anim != null:
-		src_anim.get_parent().remove_child(src_anim)
-		_clear_owner_recursive(src_anim)
-		add_child(src_anim)
-		src_anim.root_node = NodePath("..")
-		animation_player = src_anim
+	_base_submeshes.clear()
+	_base_submesh_templates.clear()
+	var body_orig_mat: Material = null
+	for entry_v in tpl["meshes"]:
+		var entry := entry_v as Dictionary
+		var mi := MeshInstance3D.new()
+		mi.name = String(entry["name"])
+		mi.transform = entry["transform"] as Transform3D
+		mi.mesh = entry["mesh"] as Mesh
+		# Expand extra_cull_margin so large vertical morphs (style_stout_dwarf, style_chibi)
+		# never frustum-cull small facial submeshes (Eyes, Eyebrows, Eyelashes, MouthInterior).
+		mi.extra_cull_margin = 1.5
+		# Duplicate Skin per instance so morph rig updates never mutate shared templates.
+		if entry["skin"] != null:
+			mi.skin = (entry["skin"] as Skin).duplicate() as Skin
+		skeleton.add_child(mi)
+		mi.skeleton = NodePath("..")
+		if bool(entry["is_body"]):
+			body_mesh = mi
+			_base_body_template_mesh = mi.mesh
+			var mats: Array = entry["materials"]
+			if not mats.is_empty():
+				body_orig_mat = mats[0] as Material
+		else:
+			_base_submeshes.append(mi)
+			_base_submesh_templates[mi.name] = mi.mesh
+			_duplicate_surface_materials(mi)
+			MaterialLibrary.enhance_facial_submesh(
+				mi, shading_mode != CharacterRecipe.SHADING_REALISTIC, shading_mode
+			)
 
-	loaded.free()
-
-	skeleton = _find_first_by_class(armature, "Skeleton3D") as Skeleton3D
-	if skeleton == null:
-		push_error("CharacterAssembler: base GLB missing Skeleton3D")
-		return ERR_INVALID_DATA
-
-	body_mesh = skeleton.get_node_or_null("BaseBody") as MeshInstance3D
-	if body_mesh == null:
-		body_mesh = _find_first_by_class(skeleton, "MeshInstance3D") as MeshInstance3D
 	if body_mesh == null or body_mesh.mesh == null:
 		push_error("CharacterAssembler: base GLB missing base body MeshInstance3D")
 		return ERR_INVALID_DATA
 
 	eyes_mesh = skeleton.get_node_or_null("Eyes") as MeshInstance3D
 	eyebrows_mesh = skeleton.get_node_or_null("Eyebrows") as MeshInstance3D
-	_base_submeshes.clear()
-	for child in skeleton.get_children():
-		if child is MeshInstance3D and child != body_mesh:
-			_base_submeshes.append(child as MeshInstance3D)
-
-	# Duplicate Skin per instance so morph rig updates never mutate shared resources.
-	# Expand extra_cull_margin so large vertical morphs (style_stout_dwarf, style_chibi)
-	# never frustum-cull small facial submeshes (Eyes, Eyebrows, Eyelashes, MouthInterior).
-	body_mesh.extra_cull_margin = 1.5
-	if body_mesh.skin != null:
-		body_mesh.skin = body_mesh.skin.duplicate() as Skin
-	for facial_mi in _base_submeshes:
-		if facial_mi != null:
-			facial_mi.extra_cull_margin = 1.5
-			if facial_mi.skin != null:
-				facial_mi.skin = facial_mi.skin.duplicate() as Skin
-			_duplicate_surface_materials(facial_mi)
-			MaterialLibrary.enhance_facial_submesh(
-				facial_mi, shading_mode != CharacterRecipe.SHADING_REALISTIC, shading_mode
-			)
 
 	# Configure UV cutout mask compositor and body ShaderMaterial.
 	mask_compositor = BodyMaskCompositor.new()
-	var orig_mat: Material = null
-	if body_mesh.mesh.get_surface_count() > 0:
-		orig_mat = body_mesh.get_active_material(0)
-	body_material = mask_compositor.create_body_material(skin_color, orig_mat)
+	body_material = mask_compositor.create_body_material(skin_color, body_orig_mat)
 	body_mesh.set_surface_override_material(0, body_material)
 
 	# Configure morph + rig controller.
@@ -166,6 +179,13 @@ func load_base_character(
 			push_warning(
 				"CharacterAssembler: failed to auto-load animation library (err=%d)" % anim_err
 			)
+	elif bool(tpl["has_anim_player"]):
+		animation_player = AnimationPlayer.new()
+		animation_player.name = String(tpl["anim_player_name"])
+		add_child(animation_player)
+		animation_player.root_node = NodePath("..")
+		if tpl["anim_library"] != null:
+			animation_player.add_animation_library(&"", tpl["anim_library"] as AnimationLibrary)
 
 	return OK
 
@@ -178,10 +198,9 @@ func load_animation_library(
 		push_error("CharacterAssembler: call load_base_character() before load_animation_library()")
 		return ERR_UNCONFIGURED
 
-	var catalog := AnimationCatalog.new()
-	var err := catalog.load_catalog(manifest_path, glb_path)
-	if err != OK:
-		return err
+	var catalog := Mpfb2AssetCache.get_animation_catalog(manifest_path, glb_path)
+	if catalog == null:
+		return ERR_CANT_OPEN
 
 	var lib := catalog.get_animation_library()
 	if lib == null:
@@ -195,7 +214,8 @@ func load_animation_library(
 
 	if animation_player.has_animation_library(&""):
 		animation_player.remove_animation_library(&"")
-	animation_player.add_animation_library(&"", lib.duplicate(true) as AnimationLibrary)
+	# Share immutable read-only AnimationLibrary across tokens without duplicating 18 clips.
+	animation_player.add_animation_library(&"", lib)
 	animation_catalog = catalog
 	_current_animation = ""
 	_animation_paused = false
@@ -324,7 +344,12 @@ func apply_pose(pose_name: String) -> bool:
 	return true
 
 
-func equip_garment(manifest: Dictionary) -> Error:
+func equip_garment(
+	manifest: Dictionary,
+	mesh_overrides: Array[Mesh] = [],
+	defer_layer_tuck: bool = false,
+	apply_mask: bool = true
+) -> Error:
 	if skeleton == null:
 		push_error("CharacterAssembler: call load_base_character() before equip_garment()")
 		return ERR_UNCONFIGURED
@@ -340,41 +365,40 @@ func equip_garment(manifest: Dictionary) -> Error:
 	if _equipped_slots.has(slot):
 		unequip_slot(slot)
 
-	var garment_scene := load_glb_scene(glb_path)
-	if garment_scene == null:
+	var tpl := Mpfb2AssetCache.get_garment_template(glb_path)
+	if tpl.is_empty():
 		push_error("CharacterAssembler: failed to load garment GLB: %s" % glb_path)
 		return ERR_CANT_OPEN
 
-	var src_skeleton := _find_first_by_class(garment_scene, "Skeleton3D") as Skeleton3D
-	var found_meshes: Array[MeshInstance3D] = []
-	_collect_meshes(garment_scene, found_meshes)
-
-	if found_meshes.is_empty():
-		garment_scene.free()
+	var mesh_entries: Array = tpl["meshes"]
+	if mesh_entries.is_empty():
 		push_error("CharacterAssembler: garment GLB contains no MeshInstance3D: %s" % glb_path)
 		return ERR_INVALID_DATA
 
+	var use_skin_cache := _base_glb_path == DEFAULT_BASE_BODY_PATH
 	var attached_meshes: Array[MeshInstance3D] = []
-	for i in range(found_meshes.size()):
-		var mi := found_meshes[i]
-		if mi.get_parent() != null:
-			mi.get_parent().remove_child(mi)
-		_clear_owner_recursive(mi)
-
-		# Give deterministic unique node name under Skeleton3D.
-		if found_meshes.size() == 1:
+	for i in range(mesh_entries.size()):
+		var entry := mesh_entries[i] as Dictionary
+		var mi := MeshInstance3D.new()
+		if mesh_entries.size() == 1:
 			mi.name = "Garment_%s" % gid
 		else:
 			mi.name = "Garment_%s_%d" % [gid, i]
 
-		# Remap Skin binds to the single shared Skeleton3D by bone name.
-		if mi.skin != null:
-			mi.skin = _remap_skin_to_skeleton(mi.skin, src_skeleton, skeleton)
+		if i < mesh_overrides.size() and mesh_overrides[i] != null:
+			mi.mesh = mesh_overrides[i]
+		else:
+			mi.mesh = entry["mesh"] as Mesh
 
-		# Duplicate surface materials per instance so tinting is isolated,
-		# then apply tactile PBR presets from MaterialLibrary (explicit manifest
+		# Remap Skin binds to the single shared Skeleton3D by bone name.
+		if bool(entry["has_skin"]):
+			var skin_key := "%s|%d" % [glb_path, i] if use_skin_cache else ""
+			mi.skin = Mpfb2AssetCache.build_remapped_skin(
+				entry["skin_binds"] as Array, skeleton, skin_key
+			)
+
+		# Apply tactile PBR / painterly presets from MaterialLibrary (explicit manifest
 		# material_types or smart material-name inference).
-		_duplicate_surface_materials(mi)
 		MaterialLibrary.apply_garment_materials(
 			mi, manifest, shading_mode != CharacterRecipe.SHADING_REALISTIC, shading_mode
 		)
@@ -388,8 +412,6 @@ func equip_garment(manifest: Dictionary) -> Error:
 
 		attached_meshes.append(mi)
 
-	garment_scene.free()
-
 	_equipped_slots[slot] = {
 		"id": gid,
 		"manifest": manifest.duplicate(true),
@@ -397,10 +419,11 @@ func equip_garment(manifest: Dictionary) -> Error:
 	}
 
 	# Apply UV cutout mask unless mask_mode is explicitly 'none'.
-	var mask_mode := str(manifest.get("mask_mode", "conservative")).strip_edges()
-	var mask_path := str(manifest.get("mask_path", "")).strip_edges()
-	if mask_mode != "none" and not mask_path.is_empty() and mask_compositor != null:
-		mask_compositor.set_mask_from_path(gid, mask_path)
+	if apply_mask and mask_compositor != null:
+		var mask_mode := str(manifest.get("mask_mode", "conservative")).strip_edges()
+		var mask_path := str(manifest.get("mask_path", "")).strip_edges()
+		if mask_mode != "none" and not mask_path.is_empty():
+			mask_compositor.set_mask_from_path(gid, mask_path)
 
 	# Re-apply any previously configured tint(s) for this garment id.
 	if _garment_tints.has(gid):
@@ -415,7 +438,8 @@ func equip_garment(manifest: Dictionary) -> Error:
 		_apply_shading_to_mesh(mi, shading_mode)
 
 	# P0-4: Automatically tuck inner garments (e.g. tunic_basic) under equipped armor.
-	_update_layer_tuck_blend_shapes()
+	if not defer_layer_tuck:
+		_update_layer_tuck_blend_shapes()
 
 	return OK
 
@@ -431,6 +455,7 @@ func unequip_slot(slot: String) -> void:
 			var mi := mi_v as MeshInstance3D
 			if morph_controller != null:
 				morph_controller.unregister_mesh(mi)
+			_clear_mesh_overrides(mi)
 			if mi.get_parent() != null:
 				mi.get_parent().remove_child(mi)
 			mi.free()
@@ -583,13 +608,194 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 		if err != OK:
 			return err
 
+	if _meshes_baked:
+		_restore_live_base_meshes()
+
 	set_skin_color(recipe.skin_color)
 	set_eye_color(recipe.eye_color)
 	set_eyebrow_color(recipe.eyebrow_color)
 	set_shading_mode(recipe.shading_mode)
+	if mask_compositor != null:
+		mask_compositor.set_cutout_enabled(true)
+		mask_compositor.begin_batch()
 	unequip_all()
 
-	# Store tints before equipping so newly equipped garments pick them up immediately.
+	_load_recipe_tints(recipe)
+
+	# Equip garments from catalog in deterministic slot order.
+	if catalog != null:
+		var slots: Array = recipe.equipped_garments.keys()
+		slots.sort()
+		for slot in slots:
+			var gid := str(recipe.equipped_garments[slot])
+			if gid.is_empty():
+				continue
+			if not catalog.has_garment(gid):
+				push_warning(
+					"CharacterAssembler.apply_recipe: garment '%s' not found in catalog" % gid
+				)
+				continue
+			var manifest := catalog.get_garment(gid)
+			var eq_err := equip_garment(manifest, [], true, true)
+			if eq_err != OK:
+				if mask_compositor != null:
+					mask_compositor.end_batch()
+				return eq_err
+
+	if mask_compositor != null:
+		mask_compositor.end_batch()
+
+	# Apply all morph weights (resetting unspecified morphs to 0).
+	set_morphs(recipe.morph_weights, true)
+	# Re-apply layer tuck blend shapes after morphs & garment equips settle.
+	_update_layer_tuck_blend_shapes()
+	return OK
+
+
+## Applies `recipe` for finalized board tokens and thumbnails: bakes static morphs and
+## layer-tuck deltas directly into 0-blendshape ArrayMeshes (cached per morph/garment key),
+## strips UV-masked hidden BaseBody triangles, and updates Skeleton3D rest poses & Skins.
+func apply_recipe_baked(
+	recipe: CharacterRecipe,
+	catalog: GarmentCatalog = null,
+	strip_hidden_body_tris: bool = true,
+	disable_cutout_when_stripped: bool = false
+) -> Error:
+	if recipe == null:
+		return ERR_INVALID_PARAMETER
+	if skeleton == null:
+		var err := load_base_character()
+		if err != OK:
+			return err
+
+	set_skin_color(recipe.skin_color)
+	set_eye_color(recipe.eye_color)
+	set_eyebrow_color(recipe.eyebrow_color)
+	set_shading_mode(recipe.shading_mode)
+
+	if mask_compositor != null:
+		mask_compositor.begin_batch()
+	unequip_all()
+
+	_load_recipe_tints(recipe)
+
+	var resolved_morphs := (
+		morph_controller.resolve_weights(recipe.morph_weights, true)
+		if morph_controller != null
+		else recipe.morph_weights.duplicate()
+	)
+	var morph_sig := Mpfb2AssetCache.morph_signature(resolved_morphs)
+
+	# Resolve garment manifests & active masks once in deterministic slot order.
+	var manifests_by_slot: Dictionary = {}
+	var ordered_slots: Array = []
+	if catalog != null:
+		var slots: Array = recipe.equipped_garments.keys()
+		slots.sort()
+		for slot in slots:
+			var gid := str(recipe.equipped_garments[slot])
+			if gid.is_empty():
+				continue
+			if not catalog.has_garment(gid):
+				push_warning(
+					"CharacterAssembler.apply_recipe_baked: garment '%s' not found in catalog" % gid
+				)
+				continue
+			var manifest := catalog.get_garment(gid)
+			var slot_s := str(slot)
+			manifests_by_slot[slot_s] = manifest
+			ordered_slots.append(slot_s)
+			if mask_compositor != null:
+				var mask_mode := str(manifest.get("mask_mode", "conservative")).strip_edges()
+				var mask_path := str(manifest.get("mask_path", "")).strip_edges()
+				if mask_mode != "none" and not mask_path.is_empty():
+					mask_compositor.set_mask_from_path(gid, mask_path)
+
+	if mask_compositor != null:
+		mask_compositor.end_batch()
+
+	# Bake BaseBody to 0 blendshapes and strip UV-masked hidden triangles.
+	var mask_combo := mask_compositor.get_mask_combo_key() if mask_compositor != null else ""
+	var mask_img: Image = mask_compositor.composite_image if mask_compositor != null else null
+	if body_mesh != null and _base_body_template_mesh != null:
+		var baked_body := Mpfb2AssetCache.get_or_bake_body_mesh(
+			_base_glb_path,
+			_base_body_template_mesh,
+			resolved_morphs,
+			morph_sig,
+			mask_combo,
+			mask_img,
+			strip_hidden_body_tris
+		)
+		body_mesh.mesh = baked_body
+		if body_material != null:
+			body_mesh.set_surface_override_material(0, body_material)
+
+	# Bake any legacy facial submeshes to 0 blendshapes as well.
+	for facial_mi in _base_submeshes:
+		if facial_mi != null and is_instance_valid(facial_mi):
+			var tmpl: Mesh = _base_submesh_templates.get(facial_mi.name, null) as Mesh
+			if tmpl != null:
+				var sub_baked := Mpfb2AssetCache.get_or_bake_garment_mesh(
+					"%s#%s" % [_base_glb_path, String(facial_mi.name)],
+					0,
+					tmpl,
+					resolved_morphs,
+					morph_sig,
+					{}
+				)
+				facial_mi.mesh = sub_baked
+
+	if mask_compositor != null:
+		var cutout_on := true
+		if mask_combo.is_empty():
+			cutout_on = false
+		elif strip_hidden_body_tris and disable_cutout_when_stripped:
+			cutout_on = false
+		mask_compositor.set_cutout_enabled(cutout_on)
+
+	var tuck_weights := _compute_tuck_weights_for_manifests(manifests_by_slot)
+	for slot_s in ordered_slots:
+		var manifest: Dictionary = manifests_by_slot[slot_s]
+		var glb_path := str(manifest.get("glb_path", "")).strip_edges()
+		var tpl := Mpfb2AssetCache.get_garment_template(glb_path)
+		var baked_meshes: Array[Mesh] = []
+		if not tpl.is_empty():
+			var mesh_entries: Array = tpl["meshes"]
+			for i in mesh_entries.size():
+				var src_mesh: Mesh = (mesh_entries[i] as Dictionary)["mesh"] as Mesh
+				var baked := Mpfb2AssetCache.get_or_bake_garment_mesh(
+					glb_path, i, src_mesh, resolved_morphs, morph_sig, tuck_weights
+				)
+				baked_meshes.append(baked)
+		var eq_err := equip_garment(manifest, baked_meshes, true, false)
+		if eq_err != OK:
+			return eq_err
+
+	_meshes_baked = true
+	# Update skeleton rest poses, motion_scale, and all Skin inverse binds in one pass.
+	set_morphs(recipe.morph_weights, true)
+	return OK
+
+
+func is_baked() -> bool:
+	return _meshes_baked
+
+
+func _restore_live_base_meshes() -> void:
+	if body_mesh != null and _base_body_template_mesh != null:
+		body_mesh.mesh = _base_body_template_mesh
+		if body_material != null:
+			body_mesh.set_surface_override_material(0, body_material)
+	for facial_mi in _base_submeshes:
+		if facial_mi != null and is_instance_valid(facial_mi):
+			var tmpl: Mesh = _base_submesh_templates.get(facial_mi.name, null) as Mesh
+			if tmpl != null:
+				facial_mi.mesh = tmpl
+	_meshes_baked = false
+
+
+func _load_recipe_tints(recipe: CharacterRecipe) -> void:
 	_garment_tints.clear()
 	for gid in recipe.garment_tints.keys():
 		var c: Variant = recipe.garment_tints[gid]
@@ -607,29 +813,26 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 			if not sub_copy.is_empty():
 				_garment_material_tints[str(gid)] = sub_copy
 
-	# Equip garments from catalog in deterministic slot order.
-	if catalog != null:
-		var slots: Array = recipe.equipped_garments.keys()
-		slots.sort()
-		for slot in slots:
-			var gid := str(recipe.equipped_garments[slot])
-			if gid.is_empty():
-				continue
-			if not catalog.has_garment(gid):
-				push_warning(
-					"CharacterAssembler.apply_recipe: garment '%s' not found in catalog" % gid
-				)
-				continue
-			var manifest := catalog.get_garment(gid)
-			var eq_err := equip_garment(manifest)
-			if eq_err != OK:
-				return eq_err
 
-	# Apply all morph weights (resetting unspecified morphs to 0).
-	set_morphs(recipe.morph_weights, true)
-	# Re-apply layer tuck blend shapes after morphs & garment equips settle.
-	_update_layer_tuck_blend_shapes()
-	return OK
+static func _compute_tuck_weights_for_manifests(manifests_by_slot: Dictionary) -> Dictionary:
+	var armor_equipped := manifests_by_slot.has("armor")
+	var pauldrons_equipped := manifests_by_slot.has("shoulders")
+	var outer_id := str((manifests_by_slot.get("outer", {}) as Dictionary).get("id", ""))
+	var coat_equipped := outer_id == "coat_tactical"
+	var skirt_equipped := manifests_by_slot.has("dress") or manifests_by_slot.has("full_outfit")
+	if not skirt_equipped:
+		for slot_key in manifests_by_slot.keys():
+			var m: Dictionary = manifests_by_slot[slot_key]
+			if str(m.get("fit_mode", "")) == "skirt" and str(m.get("id", "")) != "coat_tactical":
+				skirt_equipped = true
+				break
+	return {
+		"tuck_under_armor": 1.0 if armor_equipped else 0.0,
+		"tuck_under_skirt":
+		1.0 if (skirt_equipped and not armor_equipped and not coat_equipped) else 0.0,
+		"fit_over_armor": 1.0 if armor_equipped else 0.0,
+		"fit_over_pauldrons": 1.0 if pauldrons_equipped else 0.0,
+	}
 
 
 func get_equipped_garments() -> Dictionary:
@@ -816,6 +1019,7 @@ static func _apply_shading_to_mesh(mi: MeshInstance3D, mode: String) -> void:
 
 
 func _clear_character() -> void:
+	_clear_all_mesh_overrides()
 	unequip_all()
 	if living_idle != null and is_instance_valid(living_idle):
 		remove_child(living_idle)
@@ -835,6 +1039,10 @@ func _clear_character() -> void:
 	eyes_mesh = null
 	eyebrows_mesh = null
 	_base_submeshes.clear()
+	_base_submesh_templates.clear()
+	_base_glb_path = ""
+	_base_body_template_mesh = null
+	_meshes_baked = false
 	body_material = null
 	morph_controller = null
 	mask_compositor = null
@@ -843,6 +1051,29 @@ func _clear_character() -> void:
 	_hitstop_remaining_s = 0.0
 	_hitstop_trigger_time_s = -1.0
 	set_process(false)
+
+
+func _clear_all_mesh_overrides() -> void:
+	if body_mesh != null and is_instance_valid(body_mesh):
+		_clear_mesh_overrides(body_mesh)
+	for facial_mi in _base_submeshes:
+		if facial_mi != null and is_instance_valid(facial_mi):
+			_clear_mesh_overrides(facial_mi)
+	for slot_key in _equipped_slots.keys():
+		var entry: Dictionary = _equipped_slots[slot_key]
+		for mi_v in entry.get("meshes", []):
+			if mi_v is MeshInstance3D and is_instance_valid(mi_v):
+				_clear_mesh_overrides(mi_v as MeshInstance3D)
+
+
+static func _clear_mesh_overrides(mi: MeshInstance3D) -> void:
+	if mi == null or not is_instance_valid(mi):
+		return
+	mi.material_override = null
+	mi.material_overlay = null
+	if mi.mesh != null:
+		for surf_idx in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(surf_idx, null)
 
 
 static func _find_first_by_class(root: Node, cls_name: String) -> Node:

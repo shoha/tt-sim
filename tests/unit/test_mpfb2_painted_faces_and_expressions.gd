@@ -84,16 +84,27 @@ func test_socketless_base_body_preserves_53_bones_morphs_uv2_and_retires_eye_mes
 	]:
 		assert_gte(asm.skeleton.find_bone(bname), 0, "bone '%s' present" % bname)
 
-	# All 50 morph targets from morph_manifest.json preserved on BaseBody.
+	# All 50 morph targets from morph_manifest.json preserved on the live base_body.glb template,
+	# while finalized board tokens bake static morphs to 0 blendshapes for GPU efficiency.
 	var manifest_text := FileAccess.get_file_as_string("res://assets/base_mesh/morph_manifest.json")
 	var manifest: Dictionary = JSON.parse_string(manifest_text)
 	var morph_list: Array = manifest.get("morphs", [])
 	assert_eq(morph_list.size(), 50, "manifest defines 50 morphs")
+	var live_asm := CharacterAssembler.new()
+	_scene.add_child(live_asm)
+	assert_eq(live_asm.load_base_character(), OK, "live base_body.glb loads")
 	for entry in morph_list:
 		var mid := String((entry as Dictionary).get("id", ""))
 		assert_gte(
-			asm.body_mesh.find_blend_shape_by_name(mid), 0, "BaseBody preserves morph '%s'" % mid
+			live_asm.body_mesh.find_blend_shape_by_name(mid),
+			0,
+			"live BaseBody preserves morph '%s'" % mid
 		)
+	assert_eq(
+		asm.body_mesh.get_blend_shape_count(),
+		0,
+		"board token BaseBody bakes static morphs to 0 blendshapes"
+	)
 
 	# Zero retired legacy facial submeshes (Eyes, Eyebrows, Eyelashes, EyeTearLine, MouthInterior).
 	for sub_name in RETIRED_SUBMESHES:

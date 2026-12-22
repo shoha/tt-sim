@@ -40,6 +40,23 @@ const ALL_PRESETS: PackedStringArray = [
 ]
 
 static var _tex_cache: Dictionary = {}  # res_path (String) -> Texture2D
+static var _shader_cache: Dictionary = {}  # res_path (String) -> Shader
+
+
+static func load_shader(res_path: String) -> Shader:
+	if res_path.is_empty():
+		return null
+	if _shader_cache.has(res_path):
+		return _shader_cache[res_path] as Shader
+	var shader := load(res_path) as Shader
+	if shader != null:
+		_shader_cache[res_path] = shader
+	return shader
+
+
+static func clear_caches() -> void:
+	_tex_cache.clear()
+	_shader_cache.clear()
 
 
 static func get_preset_config(preset_id: String) -> Dictionary:
@@ -336,7 +353,7 @@ static func create_garment_painted_material(
 	base_albedo_tex: Texture2D = null,
 	overrides: Dictionary = {}
 ) -> ShaderMaterial:
-	var shader := load(GARMENT_PAINTED_SHADER_PATH) as Shader
+	var shader := load_shader(GARMENT_PAINTED_SHADER_PATH)
 	var smat := ShaderMaterial.new()
 	smat.shader = shader
 	smat.set_shader_parameter("albedo_color", albedo_color)
@@ -502,7 +519,7 @@ static func create_eye_living_material(
 	stylized: bool = true,
 	ttsim_painted: bool = true
 ) -> ShaderMaterial:
-	var shader := load(EYE_LIVING_SHADER_PATH) as Shader
+	var shader := load_shader(EYE_LIVING_SHADER_PATH)
 	var smat := ShaderMaterial.new()
 	smat.shader = shader
 	smat.resource_name = "EyeLiving"
@@ -515,7 +532,7 @@ static func create_eye_living_material(
 
 
 static func create_eye_tearline_material(ttsim_painted: bool = true) -> ShaderMaterial:
-	var shader := load(EYE_TEARLINE_SHADER_PATH) as Shader
+	var shader := load_shader(EYE_TEARLINE_SHADER_PATH)
 	var smat := ShaderMaterial.new()
 	smat.shader = shader
 	smat.resource_name = "EyeTearLine"
@@ -530,7 +547,7 @@ static func create_hair_cards_material(
 	card_kind: String = "hair",
 	ttsim_painted: bool = true
 ) -> ShaderMaterial:
-	var shader := load(HAIR_CARDS_SHADER_PATH) as Shader
+	var shader := load_shader(HAIR_CARDS_SHADER_PATH)
 	var smat := ShaderMaterial.new()
 	smat.shader = shader
 	smat.set_shader_parameter("hair_color", hair_color)

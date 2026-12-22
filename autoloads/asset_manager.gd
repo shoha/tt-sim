@@ -129,6 +129,10 @@ func _exit_tree() -> void:
 	# physics-server RIDs before the engine shuts down (prevents JoltShape3D leaks).
 	if _model_cache_handler:
 		_model_cache_handler.clear()
+	# Release lazily-loaded MPFB2 static GPU resources before RenderingDevice::finalize()
+	# without adding addons/character_creator/ to the startup script graph.
+	if ResourceLoader.has_cached("res://addons/character_creator/mpfb2_asset_cache.gd"):
+		load("res://addons/character_creator/mpfb2_asset_cache.gd").call("clear_caches")
 
 
 ## Connect to AssetResolver signals (unified resolution pipeline)
@@ -167,7 +171,12 @@ func _discover_packs() -> void:
 	# 1. Built-in packs (res://builtin_packs/): read-only, shipped with the game
 	for pack in BuiltinPacks.load_all(builtin_packs_dir):
 		_packs[pack.pack_id] = pack
-		print("AssetManager: Built-in pack '%s' with %d assets" % [pack.display_name, pack.assets.size()])
+		print(
+			(
+				"AssetManager: Built-in pack '%s' with %d assets"
+				% [pack.display_name, pack.assets.size()]
+			)
+		)
 
 	# 2. User-installed packs (user://user_assets/): cannot take a built-in pack's id
 	_discover_packs_in_dir(Paths.USER_ASSETS_DIR)
@@ -184,7 +193,12 @@ func _discover_packs_in_dir(dir_path: String) -> void:
 			push_warning("AssetManager: pack '%s' is already registered, skipped" % pack.pack_id)
 			continue
 		_packs[pack.pack_id] = pack
-		print("AssetManager: Loaded pack '%s' with %d assets" % [pack.display_name, pack.assets.size()])
+		print(
+			(
+				"AssetManager: Loaded pack '%s' with %d assets"
+				% [pack.display_name, pack.assets.size()]
+			)
+		)
 
 
 ## Save manifest to user://user_assets/ for pack discovery on next game launch

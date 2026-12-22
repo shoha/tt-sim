@@ -13,21 +13,14 @@ extends Node3D
 const NODE_NAME := "Mpfb2View"
 const BASE_MESH_NAME := "MiniatureBase"
 const CONTACT_SHADOW_NAME := "ContactShadowBlob"
-const CONTACT_SHADOW_SIZE_M := 0.86
-const CONTACT_SHADOW_Y_M := 0.008
 const HIDDEN_FADE := 0.5
 const HIDDEN_TRANSPARENCY := 0.6
 const FOOTPRINT_RADIUS_M := 0.51
-const BASE_RADIUS_BOTTOM_M := 0.51
-const BASE_SHOULDER_RADIUS_M := 0.495
-const BASE_RADIUS_TOP_M := 0.47
-const BASE_SHOULDER_Y_M := 0.018
-const BASE_HEIGHT_M := 0.060
-const BASE_SEGMENTS := 32
 const DEFAULT_CROWN_HEADROOM_M := 0.22
 const WIZARD_HAT_HEADROOM_M := 0.24
 const MIN_FIGURE_HEIGHT_M := 0.90
 
+const BASE_PLINTH_PATH := "res://utils/mpfb2/mpfb2_base_plinth.gd"
 const MOTION_PROFILE_PATH := "res://utils/mpfb2/motion_profile.gd"
 const GROUND_MODIFIER_PATH := "res://utils/mpfb2/proportion_pelvis_ground_modifier.gd"
 const INERTIA_MODIFIER_PATH := "res://utils/mpfb2/tabletop_inertia_modifier.gd"
@@ -59,10 +52,7 @@ const COLLAPSE_GARMENT_SLOTS: Array[String] = [
 ]
 
 static var _catalog: GarmentCatalog = null
-static var _base_mesh: ArrayMesh = null
-static var _base_materials: Dictionary = {}
-static var _contact_shadow_mesh: QuadMesh = null
-static var _contact_shadow_mat: StandardMaterial3D = null
+static var _base_plinth_script: Variant = null
 static var _motion_profile_script: Variant = null
 static var _ground_mod_script: Variant = null
 static var _inertia_mod_script: Variant = null
@@ -75,6 +65,11 @@ var contact_shadow_blob: MeshInstance3D = null
 var recipe: Dictionary = {}
 var motion_profile: Dictionary = {}
 var is_hidden := false
+## Keep live blendshapes (true for Character Creator interactive sliders; false for finalized
+## board tokens and thumbnails so static morphs bake to 0 blendshapes & strip hidden body tris).
+var keep_live_morphs := false
+## Disable fragment cutout_mask discard on stripped baked BaseBody meshes when visually clean.
+var disable_cutout_when_stripped := false
 
 var ground_modifier: SkeletonModifier3D = null
 var inertia_modifier: SkeletonModifier3D = null
@@ -84,6 +79,8 @@ var expression_controller: RefCounted = null
 var _living_idle_enabled := true
 var _is_dragging := false
 var _equipped_garments: Dictionary = {}
+var _baked_mesh_key := ""
+var _last_morph_sig := ""
 var _animation_tree: Node = null
 var _board_token: BoardToken = null
 var _ambient_override := Vector4.ZERO
@@ -130,6 +127,12 @@ func _exit_tree() -> void:
 	_disconnect_assembler_signals()
 
 
+## Releases shared static plinth and contact-shadow GPU resources (called on cache teardown).
+static func clear_static_caches() -> void:
+	if _base_plinth_script != null:
+		_base_plinth_script.call("clear_caches")
+
+
 ## Shared GarmentCatalog loaded once on first MPFB2 character spawn.
 static func garment_catalog() -> GarmentCatalog:
 	if _catalog == null:
@@ -149,43 +152,103 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 	var colors := CharacterCreatorRecipe.resolve_colors(norm)
 	var mat_tints := CharacterCreatorRecipe.resolve_garment_material_tints(norm)
 	var next_garments: Dictionary = norm.garments
+	var morph_sig := Mpfb2AssetCache.morph_signature(morphs)
+	var mesh_changed := true
 
-	if _equipped_garments != next_garments or recipe.is_empty():
-		var addon_recipe := CharacterRecipe.new()
-		addon_recipe.preset_name = String(norm.archetype)
-		addon_recipe.skin_color = colors["skin"] as Color
-		addon_recipe.eye_color = colors["eyes"] as Color
-		addon_recipe.eyebrow_color = colors["eyebrows"] as Color
-		addon_recipe.shading_mode = MaterialLibrary.SHADING_TTSIM_PAINTED
-		addon_recipe.morph_weights = morphs
-		addon_recipe.equipped_garments = next_garments.duplicate(true)
-		addon_recipe.garment_material_tints = mat_tints
-		var err := assembler.apply_recipe(addon_recipe, garment_catalog())
-		if err != OK:
-			push_error("Mpfb2TokenView: apply_recipe failed (err=%d)" % err)
-			return false
-		_equipped_garments = next_garments.duplicate(true)
+	if keep_live_morphs:
+		_baked_mesh_key = ""
+		if _equipped_garments != next_garments or recipe.is_empty() or assembler.is_baked():
+			var addon_recipe := _build_addon_recipe(norm, morphs, colors, mat_tints, next_garments)
+			var err := assembler.apply_recipe(addon_recipe, garment_catalog())
+			if err != OK:
+				push_error("Mpfb2TokenView: apply_recipe failed (err=%d)" % err)
+				return false
+			_equipped_garments = next_garments.duplicate(true)
+		else:
+			_apply_tints_only(colors, mat_tints)
+			if morph_sig != _last_morph_sig:
+				assembler.set_morphs(morphs, true)
+				assembler.call(&"_update_layer_tuck_blend_shapes")
+			else:
+				mesh_changed = false
 	else:
-		assembler.set_skin_color(colors["skin"] as Color)
-		assembler.set_eye_color(colors["eyes"] as Color)
-		assembler.set_eyebrow_color(colors["eyebrows"] as Color)
-		for gid_v in mat_tints.keys():
-			var gid := String(gid_v)
-			var sub: Dictionary = mat_tints[gid_v]
-			for mname_v in sub.keys():
-				assembler.set_garment_material_tint(gid, String(mname_v), sub[mname_v] as Color)
-		assembler.set_morphs(morphs, true)
-		assembler.call(&"_update_layer_tuck_blend_shapes")
+		var mesh_key := "%s|%s" % [morph_sig, _garment_signature(next_garments)]
+		if mesh_key == _baked_mesh_key and not recipe.is_empty() and assembler.is_baked():
+			_apply_tints_only(colors, mat_tints)
+			mesh_changed = false
+		else:
+			var addon_recipe := _build_addon_recipe(norm, morphs, colors, mat_tints, next_garments)
+			var err := assembler.apply_recipe_baked(
+				addon_recipe, garment_catalog(), true, disable_cutout_when_stripped
+			)
+			if err != OK:
+				push_error("Mpfb2TokenView: apply_recipe_baked failed (err=%d)" % err)
+				return false
+			_baked_mesh_key = mesh_key
+			_equipped_garments = next_garments.duplicate(true)
 
+	_last_morph_sig = morph_sig
 	recipe = norm
 	_apply_base_style(String(norm.base_style))
 	_ensure_modifiers()
 	_ensure_expression_controller()
-	_refresh_motion_profile_and_contacts()
+	_refresh_motion_profile_and_contacts(mesh_changed)
 	_apply_stance(String(norm.stance))
 	_apply_ambient_override_to_meshes()
 	set_hidden(is_hidden)
 	return true
+
+
+func _build_addon_recipe(
+	norm: Dictionary,
+	morphs: Dictionary,
+	colors: Dictionary,
+	mat_tints: Dictionary,
+	next_garments: Dictionary
+) -> CharacterRecipe:
+	var addon_recipe := CharacterRecipe.new()
+	addon_recipe.preset_name = String(norm.archetype)
+	addon_recipe.skin_color = colors["skin"] as Color
+	addon_recipe.eye_color = colors["eyes"] as Color
+	addon_recipe.eyebrow_color = colors["eyebrows"] as Color
+	addon_recipe.shading_mode = MaterialLibrary.SHADING_TTSIM_PAINTED
+	addon_recipe.morph_weights = morphs
+	addon_recipe.equipped_garments = next_garments.duplicate(true)
+	addon_recipe.garment_material_tints = mat_tints
+	return addon_recipe
+
+
+func _apply_tints_only(colors: Dictionary, mat_tints: Dictionary) -> void:
+	assembler.set_skin_color(colors["skin"] as Color)
+	assembler.set_eye_color(colors["eyes"] as Color)
+	assembler.set_eyebrow_color(colors["eyebrows"] as Color)
+	for gid_v in mat_tints.keys():
+		var gid := String(gid_v)
+		var sub: Dictionary = mat_tints[gid_v]
+		for mname_v in sub.keys():
+			assembler.set_garment_material_tint(gid, String(mname_v), sub[mname_v] as Color)
+
+
+static func _garment_signature(garments: Dictionary) -> String:
+	if garments.is_empty():
+		return ""
+	var slots: Array = garments.keys()
+	slots.sort()
+	var parts := PackedStringArray()
+	for s in slots:
+		var gid := String(garments[s]).strip_edges()
+		if not gid.is_empty():
+			parts.append("%s=%s" % [String(s), gid])
+	return ";".join(parts)
+
+
+func _contact_garment_signature() -> String:
+	var parts := PackedStringArray()
+	for slot in COLLAPSE_GARMENT_SLOTS:
+		var gid := String(_equipped_garments.get(slot, "")).strip_edges()
+		if not gid.is_empty():
+			parts.append("%s=%s" % [slot, gid])
+	return ";".join(parts)
 
 
 ## Enables or disables living motion (false for deterministic AvatarThumbnails & QA screenshots).
@@ -636,7 +699,7 @@ func _ensure_expression_controller() -> void:
 		expression_controller.call("on_ko")
 
 
-func _refresh_motion_profile_and_contacts() -> void:
+func _refresh_motion_profile_and_contacts(mesh_changed: bool = true) -> void:
 	if _motion_profile_script != null:
 		motion_profile = _motion_profile_script.from_recipe(recipe)
 	if assembler == null or assembler.skeleton == null:
@@ -649,13 +712,50 @@ func _refresh_motion_profile_and_contacts() -> void:
 				"neutral_pelvis_y", assembler.animation_catalog.get_neutral_pelvis_y()
 			)
 		ground_modifier.set("has_base_disc", has_base_disc())
-		var foot_meshes: Array[MeshInstance3D] = []
-		if assembler.body_mesh != null and is_instance_valid(assembler.body_mesh):
-			foot_meshes.append(assembler.body_mesh)
-		foot_meshes.append_array(assembler.get_equipped_meshes("feet"))
-		ground_modifier.call(
-			"refresh_rest_contacts_from_meshes", skel, foot_meshes, _collect_collapse_mesh_items()
-		)
+		if mesh_changed:
+			var foot_key := (
+				"%s|%s|%s"
+				% [
+					_last_morph_sig,
+					String(_equipped_garments.get("feet", "")),
+					"live" if keep_live_morphs else "baked",
+				]
+			)
+			var foot_data := Mpfb2AssetCache.get_cached_foot_contacts(foot_key)
+			if foot_data.is_empty():
+				var foot_meshes: Array[MeshInstance3D] = []
+				if assembler.body_mesh != null and is_instance_valid(assembler.body_mesh):
+					foot_meshes.append(assembler.body_mesh)
+				foot_meshes.append_array(assembler.get_equipped_meshes("feet"))
+				foot_data = ground_modifier.call("extract_foot_sole_contacts", skel, foot_meshes)
+				Mpfb2AssetCache.store_cached_foot_contacts(foot_key, foot_data)
+
+			var collapse_key := (
+				"%s|%s|%s"
+				% [
+					_last_morph_sig,
+					_contact_garment_signature(),
+					"live" if keep_live_morphs else "baked",
+				]
+			)
+			var cached_collapse: Variant = Mpfb2AssetCache.get_cached_collapse_contacts(
+				collapse_key
+			)
+			if cached_collapse is Array:
+				ground_modifier.call(
+					"refresh_rest_contacts",
+					skel,
+					float(foot_data["sole_bottom_y"]),
+					foot_data,
+					cached_collapse as Array
+				)
+			else:
+				ground_modifier.call(
+					"refresh_rest_contacts", skel, float(foot_data["sole_bottom_y"]), foot_data, []
+				)
+				ground_modifier.call(
+					"set_lazy_collapse_provider", _extract_and_cache_collapse.bind(collapse_key)
+				)
 
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("apply_motion_profile", motion_profile)
@@ -675,6 +775,25 @@ func _refresh_motion_profile_and_contacts() -> void:
 			_animation_tree.call(
 				&"set_cadence_scale", float(motion_profile.get("cadence_scale", 1.0))
 			)
+
+
+func _extract_and_cache_collapse(collapse_key: String) -> Array[Dictionary]:
+	var cached: Variant = Mpfb2AssetCache.get_cached_collapse_contacts(collapse_key)
+	if cached is Array:
+		return cached as Array[Dictionary]
+	if (
+		assembler == null
+		or not is_instance_valid(assembler)
+		or assembler.skeleton == null
+		or ground_modifier == null
+		or not is_instance_valid(ground_modifier)
+	):
+		return []
+	var pts: Array[Dictionary] = ground_modifier.call(
+		"extract_collapse_clearances", assembler.skeleton, _collect_collapse_mesh_items()
+	)
+	Mpfb2AssetCache.store_cached_collapse_contacts(collapse_key, pts)
+	return pts
 
 
 func _collect_collapse_mesh_items() -> Array[Dictionary]:
@@ -734,6 +853,8 @@ func _apply_base_style(base_style_id: String) -> void:
 	var base_h := CharacterCreatorRecipe.base_height_m(base_style_id)
 	if assembler != null and is_instance_valid(assembler):
 		assembler.position.y = base_h
+	if _base_plinth_script == null:
+		_base_plinth_script = load(BASE_PLINTH_PATH)
 	if base_style_id == "none":
 		if base_mesh_instance != null and is_instance_valid(base_mesh_instance):
 			remove_child(base_mesh_instance)
@@ -744,49 +865,19 @@ func _apply_base_style(base_style_id: String) -> void:
 		return
 
 	if base_mesh_instance == null or not is_instance_valid(base_mesh_instance):
-		base_mesh_instance = MeshInstance3D.new()
-		base_mesh_instance.name = BASE_MESH_NAME
-		base_mesh_instance.mesh = _base_disc_mesh()
+		base_mesh_instance = _base_plinth_script.call("make_base_instance")
 		add_child(base_mesh_instance)
 
-	var mats := _base_materials_for(base_style_id)
-	base_mesh_instance.set_surface_override_material(0, mats[0] as Material)
-	base_mesh_instance.set_surface_override_material(1, mats[1] as Material)
+	_base_plinth_script.call("apply_base_materials", base_mesh_instance, base_style_id)
 	_sync_contact_shadow_visibility()
 
 
 func _ensure_contact_shadow() -> void:
 	if contact_shadow_blob != null and is_instance_valid(contact_shadow_blob):
 		return
-	if _contact_shadow_mesh == null:
-		_contact_shadow_mesh = QuadMesh.new()
-		_contact_shadow_mesh.size = Vector2(CONTACT_SHADOW_SIZE_M, CONTACT_SHADOW_SIZE_M)
-		_contact_shadow_mesh.orientation = PlaneMesh.FACE_Y
-	if _contact_shadow_mat == null:
-		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-		for y in 64:
-			for x in 64:
-				var dx := (float(x) + 0.5) / 32.0 - 1.0
-				var dy := (float(y) + 0.5) / 32.0 - 1.0
-				var r := sqrt(dx * dx + dy * dy)
-				var a := clampf(1.0 - smoothstep(0.18, 0.96, r), 0.0, 1.0)
-				img.set_pixel(x, y, Color(0.10, 0.11, 0.22, a * a * 0.34))
-		var tex := ImageTexture.create_from_image(img)
-		_contact_shadow_mat = StandardMaterial3D.new()
-		_contact_shadow_mat.resource_name = "Mpfb2ContactShadowMat"
-		_contact_shadow_mat.albedo_texture = tex
-		_contact_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_contact_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_contact_shadow_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		_contact_shadow_mat.no_depth_test = false
-		_contact_shadow_mat.cull_mode = BaseMaterial3D.CULL_BACK
-		_contact_shadow_mat.render_priority = -1
-	contact_shadow_blob = MeshInstance3D.new()
-	contact_shadow_blob.name = CONTACT_SHADOW_NAME
-	contact_shadow_blob.mesh = _contact_shadow_mesh
-	contact_shadow_blob.material_override = _contact_shadow_mat
-	contact_shadow_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	contact_shadow_blob.position = Vector3(0.0, CONTACT_SHADOW_Y_M, 0.0)
+	if _base_plinth_script == null:
+		_base_plinth_script = load(BASE_PLINTH_PATH)
+	contact_shadow_blob = _base_plinth_script.call("make_contact_shadow")
 	add_child(contact_shadow_blob)
 
 
@@ -795,38 +886,6 @@ func _sync_contact_shadow_visibility() -> void:
 		return
 	contact_shadow_blob.visible = (not has_base_disc()) and (not _is_dragging)
 	contact_shadow_blob.transparency = HIDDEN_TRANSPARENCY if is_hidden else 0.0
-
-
-static func _base_materials_for(base_style_id: String) -> Array[Material]:
-	if _base_materials.has(base_style_id):
-		return _base_materials[base_style_id]
-	var style := CharacterCreatorRecipe.base_style_def(base_style_id)
-	var preset := "plinth_%s" % base_style_id
-	var top_mat := MaterialLibrary.create_garment_painted_material(
-		preset,
-		Color.html(String(style.color)),
-		null,
-		{"metallic": float(style.metallic), "roughness": float(style.roughness)}
-	)
-	top_mat.resource_name = "MiniatureBaseTop_%s" % base_style_id
-
-	var rim_mat := (
-		MaterialLibrary
-		. create_garment_painted_material(
-			preset,
-			Color.html(String(style.rim_color)),
-			null,
-			{
-				"metallic": float(style.metallic),
-				"roughness": clampf(float(style.roughness) * 0.92, 0.05, 1.0),
-			}
-		)
-	)
-	rim_mat.resource_name = "MiniatureBaseRim_%s" % base_style_id
-
-	var pair: Array[Material] = [top_mat, rim_mat]
-	_base_materials[base_style_id] = pair
-	return pair
 
 
 func _grounded_idle_for(stance_id: String) -> String:
@@ -868,31 +927,21 @@ func _apply_stance(stance_id: String) -> void:
 		_one_shot_hitstop_norm_t = 0.0
 		_emote_timer_s = 0.0
 
-	# Alias battlewait01 (grounded idle/loop) and emote01 (non-looping one-shot) in this
-	# token's private AnimationLibrary so BoardTokenAnimationTree never forces LOOP_LINEAR
-	# onto one-shots like cast_spell, wave, victory, or attack_melee.
-	if src_lib != null and ap.has_animation_library(&""):
-		var lib := ap.get_animation_library(&"")
-		var idle_src: Animation = null
-		if src_lib.has_animation(StringName(_idle_clip_id)):
-			idle_src = src_lib.get_animation(StringName(_idle_clip_id))
-		elif src_lib.has_animation(&"battlewait01"):
-			idle_src = src_lib.get_animation(&"battlewait01")
-		if idle_src != null:
-			var dup_idle := idle_src.duplicate(true) as Animation
-			dup_idle.loop_mode = Animation.LOOP_LINEAR
-			if lib.has_animation(&"battlewait01"):
-				lib.remove_animation(&"battlewait01")
-			lib.add_animation(&"battlewait01", dup_idle)
-
-		if is_one_shot and src_lib.has_animation(StringName(target_id)):
-			var dup_emote := (
-				src_lib.get_animation(StringName(target_id)).duplicate(true) as Animation
+	# Bind a shared read-only aliased AnimationLibrary for (battlewait01 -> _idle_clip_id,
+	# emote01 -> _one_shot_stance_id) so BoardTokenAnimationTree never mutates one-shots
+	# and tokens share all 18 Animation clips with zero per-token deep duplication.
+	if cat != null:
+		var shared_lib := Mpfb2AssetCache.get_aliased_animation_library(
+			cat, _idle_clip_id, _one_shot_stance_id
+		)
+		if shared_lib != null:
+			var cur_lib: AnimationLibrary = (
+				ap.get_animation_library(&"") if ap.has_animation_library(&"") else null
 			)
-			dup_emote.loop_mode = Animation.LOOP_NONE
-			if lib.has_animation(&"emote01"):
-				lib.remove_animation(&"emote01")
-			lib.add_animation(&"emote01", dup_emote)
+			if cur_lib != shared_lib:
+				if ap.has_animation_library(&""):
+					ap.remove_animation_library(&"")
+				ap.add_animation_library(&"", shared_lib)
 
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		ground_modifier.call("request_snap")
@@ -1041,110 +1090,3 @@ func _all_meshes() -> Array[MeshInstance3D]:
 	if assembler != null and is_instance_valid(assembler):
 		out.append_array(assembler.get_all_character_meshes())
 	return out
-
-
-## Sculpted beveled round miniature base plinth (1.02 m bottom dia, 0.94 m top dia,
-## 0.060 m height, sitting strictly in y = [0.0, 0.060]). Surface 0 is the top face;
-## Surface 1 is the beveled rim and underside.
-static func _base_disc_mesh() -> ArrayMesh:
-	if _base_mesh != null:
-		return _base_mesh
-	var mesh := ArrayMesh.new()
-	var st_top := SurfaceTool.new()
-	st_top.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var center_top := Vector3(0.0, BASE_HEIGHT_M, 0.0)
-	var top_inv_d := 1.0 / (BASE_RADIUS_TOP_M * 2.0)
-	for i in BASE_SEGMENTS:
-		var a0 := TAU * float(i) / float(BASE_SEGMENTS)
-		var a1 := TAU * float(i + 1) / float(BASE_SEGMENTS)
-		var p0 := Vector3(cos(a0) * BASE_RADIUS_TOP_M, BASE_HEIGHT_M, sin(a0) * BASE_RADIUS_TOP_M)
-		var p1 := Vector3(cos(a1) * BASE_RADIUS_TOP_M, BASE_HEIGHT_M, sin(a1) * BASE_RADIUS_TOP_M)
-		st_top.set_uv(Vector2(0.5, 0.5))
-		st_top.set_normal(Vector3.UP)
-		st_top.add_vertex(center_top)
-		st_top.set_uv(Vector2(p0.x * top_inv_d + 0.5, p0.z * top_inv_d + 0.5))
-		st_top.set_normal(Vector3.UP)
-		st_top.add_vertex(p0)
-		st_top.set_uv(Vector2(p1.x * top_inv_d + 0.5, p1.z * top_inv_d + 0.5))
-		st_top.set_normal(Vector3.UP)
-		st_top.add_vertex(p1)
-	st_top.generate_tangents()
-	st_top.commit(mesh)
-
-	var st_rim := SurfaceTool.new()
-	st_rim.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings: Array[Vector2] = [
-		Vector2(BASE_RADIUS_BOTTOM_M, 0.0),
-		Vector2(BASE_SHOULDER_RADIUS_M, BASE_SHOULDER_Y_M),
-		Vector2(BASE_RADIUS_TOP_M, BASE_HEIGHT_M),
-	]
-	for r_idx in rings.size() - 1:
-		var r0 := rings[r_idx].x
-		var y0 := rings[r_idx].y
-		var r1 := rings[r_idx + 1].x
-		var y1 := rings[r_idx + 1].y
-		var dr := r0 - r1
-		var dy := y1 - y0
-		var v_ring0 := float(r_idx) * 0.25
-		var v_ring1 := float(r_idx + 1) * 0.25
-		for i in BASE_SEGMENTS:
-			var a0 := TAU * float(i) / float(BASE_SEGMENTS)
-			var a1 := TAU * float(i + 1) / float(BASE_SEGMENTS)
-			var u0 := float(i) / float(BASE_SEGMENTS) * 4.0
-			var u1 := float(i + 1) / float(BASE_SEGMENTS) * 4.0
-			var c0 := cos(a0)
-			var s0 := sin(a0)
-			var c1 := cos(a1)
-			var s1 := sin(a1)
-			var n0 := Vector3(c0 * dy, dr, s0 * dy).normalized()
-			var n1 := Vector3(c1 * dy, dr, s1 * dy).normalized()
-			var v00 := Vector3(c0 * r0, y0, s0 * r0)
-			var v10 := Vector3(c1 * r0, y0, s1 * r0)
-			var v01 := Vector3(c0 * r1, y1, s0 * r1)
-			var v11 := Vector3(c1 * r1, y1, s1 * r1)
-			st_rim.set_uv(Vector2(u0, v_ring0))
-			st_rim.set_normal(n0)
-			st_rim.add_vertex(v00)
-			st_rim.set_uv(Vector2(u1, v_ring0))
-			st_rim.set_normal(n1)
-			st_rim.add_vertex(v10)
-			st_rim.set_uv(Vector2(u1, v_ring1))
-			st_rim.set_normal(n1)
-			st_rim.add_vertex(v11)
-			st_rim.set_uv(Vector2(u0, v_ring0))
-			st_rim.set_normal(n0)
-			st_rim.add_vertex(v00)
-			st_rim.set_uv(Vector2(u1, v_ring1))
-			st_rim.set_normal(n1)
-			st_rim.add_vertex(v11)
-			st_rim.set_uv(Vector2(u0, v_ring1))
-			st_rim.set_normal(n0)
-			st_rim.add_vertex(v01)
-
-	# Watertight bottom cap on y = 0.0.
-	var center_bot := Vector3.ZERO
-	var bot_inv_d := 1.0 / (BASE_RADIUS_BOTTOM_M * 2.0)
-	for i in BASE_SEGMENTS:
-		var a0 := TAU * float(i) / float(BASE_SEGMENTS)
-		var a1 := TAU * float(i + 1) / float(BASE_SEGMENTS)
-		var p0 := Vector3(cos(a0) * BASE_RADIUS_BOTTOM_M, 0.0, sin(a0) * BASE_RADIUS_BOTTOM_M)
-		var p1 := Vector3(cos(a1) * BASE_RADIUS_BOTTOM_M, 0.0, sin(a1) * BASE_RADIUS_BOTTOM_M)
-		st_rim.set_uv(Vector2(0.5, 0.5))
-		st_rim.set_normal(Vector3.DOWN)
-		st_rim.add_vertex(center_bot)
-		st_rim.set_uv(Vector2(p1.x * bot_inv_d + 0.5, p1.z * bot_inv_d + 0.5))
-		st_rim.set_normal(Vector3.DOWN)
-		st_rim.add_vertex(p1)
-		st_rim.set_uv(Vector2(p0.x * bot_inv_d + 0.5, p0.z * bot_inv_d + 0.5))
-		st_rim.set_normal(Vector3.DOWN)
-		st_rim.add_vertex(p0)
-	st_rim.generate_tangents()
-	st_rim.commit(mesh)
-
-	var default_mat := StandardMaterial3D.new()
-	default_mat.resource_name = "MiniatureBaseDefault"
-	mesh.surface_set_material(0, default_mat)
-	mesh.surface_set_material(1, default_mat)
-
-	_base_mesh = mesh
-	return _base_mesh
