@@ -197,7 +197,14 @@ static func resolve_preset_id(material_name: String, manifest: Dictionary = {}) 
 		return PRESET_VISOR_GLASS
 
 	# Sci-fi / tactical polymer & visor frames
-	if "visor" in n or "scifi" in n or "tactical" in n or "coatshell" in n or "tech" in n or "carbon" in n:
+	if (
+		"visor" in n
+		or "scifi" in n
+		or "tactical" in n
+		or "coatshell" in n
+		or "tech" in n
+		or "carbon" in n
+	):
 		return PRESET_SCIFI_TECH
 
 	# Gold / brass trims, buckles, clasps, circlets
@@ -211,7 +218,16 @@ static func resolve_preset_id(material_name: String, manifest: Dictionary = {}) 
 		return PRESET_CLOTH_VELVET
 
 	# Brushed / forged steel armor
-	if "steel" in n or "plate" in n or "armor" in n or "pauldron" in n or "bracer" in n or "cuirass" in n or "metal" in n or "iron" in n:
+	if (
+		"steel" in n
+		or "plate" in n
+		or "armor" in n
+		or "pauldron" in n
+		or "bracer" in n
+		or "cuirass" in n
+		or "metal" in n
+		or "iron" in n
+	):
 		return PRESET_METAL_STEEL
 
 	# Pebbled leather (boots, belts, straps, gloves)
@@ -219,17 +235,35 @@ static func resolve_preset_id(material_name: String, manifest: Dictionary = {}) 
 		return PRESET_LEATHER
 
 	# Heavy velvet / wool / felt (robes, cloaks, wizard hats, dresses, sashes)
-	if "velvet" in n or "robe" in n or "cloak" in n or "felt" in n or "wizard" in n or "dress" in n or "sash" in n or "wool" in n:
+	if (
+		"velvet" in n
+		or "robe" in n
+		or "cloak" in n
+		or "felt" in n
+		or "wizard" in n
+		or "dress" in n
+		or "sash" in n
+		or "wool" in n
+	):
 		return PRESET_CLOTH_VELVET
 
 	# Woven linen / cotton (tunics, trousers, shirts, generic cloth)
-	if "linen" in n or "tunic" in n or "trouser" in n or "cloth" in n or "fabric" in n or "shirt" in n:
+	if (
+		"linen" in n
+		or "tunic" in n
+		or "trouser" in n
+		or "cloth" in n
+		or "fabric" in n
+		or "shirt" in n
+	):
 		return PRESET_CLOTH_LINEN
 
 	return PRESET_CLOTH_LINEN
 
 
-static func apply_preset_to_material(mat: StandardMaterial3D, preset_id: String, stylized: bool = false) -> bool:
+static func apply_preset_to_material(
+	mat: StandardMaterial3D, preset_id: String, stylized: bool = false
+) -> bool:
 	if mat == null:
 		return false
 	var cfg := get_preset_config(preset_id)
@@ -373,19 +407,19 @@ static func create_garment_painted_material(
 			uv_scale = Vector3(4.0, 4.0, 4.0)
 			nmm = 0.0
 			nscale = 0.10
-			fold_ink = 0.22
+			fold_ink = 0.0
 			foot_dark = 0.08
 		"plinth_wood":
 			uv_scale = Vector3(3.5, 3.5, 3.5)
 			nmm = 0.12
 			nscale = 0.10
-			fold_ink = 0.22
+			fold_ink = 0.0
 			foot_dark = 0.08
 		"plinth_brass":
 			uv_scale = Vector3(4.5, 4.5, 4.5)
 			nmm = 0.86
 			nscale = 0.08
-			fold_ink = 0.24
+			fold_ink = 0.0
 			foot_dark = 0.08
 		"mouth_interior":
 			atex = null
@@ -419,18 +453,15 @@ static func create_garment_painted_material(
 
 
 static func apply_garment_materials(
-	mi: MeshInstance3D,
-	manifest: Dictionary = {},
-	stylized: bool = false,
-	shading_mode: String = ""
+	mi: MeshInstance3D, manifest: Dictionary = {}, stylized: bool = false, shading_mode: String = ""
 ) -> int:
 	if mi == null or mi.mesh == null:
 		return 0
 	var mode := shading_mode
 	if mode.is_empty():
 		mode = SHADING_STYLIZED if stylized else SHADING_REALISTIC
-	var is_painted := (mode == SHADING_TTSIM_PAINTED)
-	var is_stylized := (mode == SHADING_STYLIZED or is_painted)
+	var is_painted := mode == SHADING_TTSIM_PAINTED
+	var is_stylized := mode == SHADING_STYLIZED or is_painted
 	var count := 0
 	for surf_idx in range(mi.mesh.get_surface_count()):
 		var mat := mi.get_surface_override_material(surf_idx)
@@ -444,12 +475,16 @@ static func apply_garment_materials(
 			var std := mat as StandardMaterial3D
 			var preset := resolve_preset_id(std.resource_name, manifest)
 			if preset == PRESET_HAIR_CARDS:
-				var smat := create_hair_cards_material(std.albedo_color, is_stylized, "hair", is_painted)
+				var smat := create_hair_cards_material(
+					std.albedo_color, is_stylized, "hair", is_painted
+				)
 				smat.resource_name = std.resource_name
 				mi.set_surface_override_material(surf_idx, smat)
 				count += 1
 			elif is_painted and not preset.is_empty():
-				var pmat := create_garment_painted_material(preset, std.albedo_color, std.albedo_texture)
+				var pmat := create_garment_painted_material(
+					preset, std.albedo_color, std.albedo_texture
+				)
 				pmat.resource_name = std.resource_name
 				var gid := str(manifest.get("id", ""))
 				if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]:
@@ -559,9 +594,7 @@ static func create_hair_cards_material(
 
 
 static func enhance_facial_submesh(
-	mi: MeshInstance3D,
-	stylized: bool = true,
-	shading_mode: String = ""
+	mi: MeshInstance3D, stylized: bool = true, shading_mode: String = ""
 ) -> void:
 	## Upgrades Eyes (EyeLiving unified opaque living stylized eye shader),
 	## EyeTearLine (wet glossy meniscus shader), MouthInterior (painted shader in
@@ -572,8 +605,8 @@ static func enhance_facial_submesh(
 	var mode := shading_mode
 	if mode.is_empty():
 		mode = SHADING_STYLIZED if stylized else SHADING_REALISTIC
-	var is_painted := (mode == SHADING_TTSIM_PAINTED)
-	var is_stylized := (mode == SHADING_STYLIZED or is_painted)
+	var is_painted := mode == SHADING_TTSIM_PAINTED
+	var is_stylized := mode == SHADING_STYLIZED or is_painted
 	for surf_idx in range(mi.mesh.get_surface_count()):
 		var mat := mi.get_surface_override_material(surf_idx)
 		if mat == null:
@@ -610,7 +643,14 @@ static func enhance_facial_submesh(
 			_:
 				if mat is StandardMaterial3D:
 					var std := mat as StandardMaterial3D
-					if is_painted and (mname == "MouthCavity" or mname == "MouthTeeth" or mname == "MouthTongue"):
+					if (
+						is_painted
+						and (
+							mname == "MouthCavity"
+							or mname == "MouthTeeth"
+							or mname == "MouthTongue"
+						)
+					):
 						var mouth_mat := create_garment_painted_material(
 							"mouth_interior", std.albedo_color
 						)
@@ -652,9 +692,7 @@ static func enhance_facial_submesh(
 
 
 static func apply_shading_mode_to_shader_material(
-	smat: ShaderMaterial,
-	stylized: bool,
-	ttsim_painted: bool = false
+	smat: ShaderMaterial, stylized: bool, ttsim_painted: bool = false
 ) -> void:
 	if smat == null or smat.shader == null:
 		return
@@ -668,7 +706,11 @@ static func apply_shading_mode_to_shader_material(
 static func apply_shading_mode_to_material(std: StandardMaterial3D, stylized: bool) -> void:
 	if std == null:
 		return
-	if std.resource_name == "EyeCornea" or std.resource_name == "EyeTearLine" or std.resource_name == "EyePupil":
+	if (
+		std.resource_name == "EyeCornea"
+		or std.resource_name == "EyeTearLine"
+		or std.resource_name == "EyePupil"
+	):
 		return
 	if not std.has_meta("base_roughness"):
 		std.set_meta("base_roughness", std.roughness)
@@ -702,7 +744,12 @@ static func apply_shading_mode_to_material(std: StandardMaterial3D, stylized: bo
 		if preset == PRESET_METAL_STEEL or preset == PRESET_METAL_GOLD:
 			std.metallic = base_metal * 0.85
 			std.roughness = clampf(base_rough * 1.10, 0.0, 1.0)
-		elif preset == "eye_living" or preset == "eye_iris" or preset == "eye_sclera" or preset == PRESET_VISOR_GLASS:
+		elif (
+			preset == "eye_living"
+			or preset == "eye_iris"
+			or preset == "eye_sclera"
+			or preset == PRESET_VISOR_GLASS
+		):
 			std.roughness = base_rough
 		else:
 			std.roughness = clampf(maxf(base_rough, 0.68), 0.0, 1.0)

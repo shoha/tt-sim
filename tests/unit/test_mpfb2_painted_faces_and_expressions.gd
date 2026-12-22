@@ -139,6 +139,8 @@ func test_face_atlas_and_tint_mask_load_at_2048x1024_with_valid_channels() -> vo
 
 	var atlas_img := atlas_tex.get_image()
 	var mask_img := mask_tex.get_image()
+	assert_true(atlas_img.has_mipmaps(), "face atlas imports with mipmaps enabled")
+	assert_true(mask_img.has_mipmaps(), "face mask imports with mipmaps enabled")
 	if atlas_img.is_compressed():
 		atlas_img.decompress()
 	if mask_img.is_compressed():
@@ -443,3 +445,48 @@ func test_live_board_token_and_character_creator_sync_expressions() -> void:
 	creator.flush_pending_sliders()
 	assert_eq(pmat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "creator Warm -> Idle")
 	creator.cancel()
+
+
+func test_thumbnail_poses_archmage_forward_and_plinth_disables_fold_ink() -> void:
+	var view_script: Variant = load("res://scenes/board_token/mpfb2_token_view.gd")
+	var view: Node3D = view_script.new()
+	view.set_living_idle_enabled(false)
+	_scene.add_child(view)
+	var archmage := CharacterCreatorRecipe.from_archetype("archmage")
+	assert_true(view.apply_recipe(archmage), "Archmage deterministic thumbnail view builds")
+	assert_null(view.assembler.living_idle, "retired LivingIdleController omitted on 2D face atlas")
+	assert_eq(
+		view.assembler.get_current_animation(),
+		"idle",
+		"deterministic thumbnail poses one-shot cast_spell onto grounded forward idle"
+	)
+
+	# Verify optional stone/wood/brass plinths suppress fold_ink so bevel rims render speckle-free.
+	for style_id in ["stone", "wood", "brass"]:
+		var r := CharacterCreatorRecipe.from_archetype("paladin")
+		r["base_style"] = style_id
+		assert_true(view.apply_recipe(r), "apply base_style=%s" % style_id)
+		var disc: MeshInstance3D = view.base_mesh_instance
+		assert_not_null(disc, "plinth mesh present for %s" % style_id)
+		for surf_idx in 2:
+			var smat := disc.get_active_material(surf_idx) as ShaderMaterial
+			assert_not_null(smat, "plinth %s surface %d uses ShaderMaterial" % [style_id, surf_idx])
+			assert_almost_eq(
+				float(smat.get_shader_parameter("fold_ink_strength")),
+				0.0,
+				0.0001,
+				"plinth %s surface %d suppresses fold_ink" % [style_id, surf_idx]
+			)
+		# Verify beveled rim triangles face outward (CW front face matches vertex normals).
+		if style_id == "stone":
+			var rim_arrays := disc.mesh.surface_get_arrays(1)
+			var verts: PackedVector3Array = rim_arrays[Mesh.ARRAY_VERTEX]
+			var norms: PackedVector3Array = rim_arrays[Mesh.ARRAY_NORMAL]
+			for t in range(0, verts.size(), 3):
+				var face_cross := (verts[t + 1] - verts[t]).cross(verts[t + 2] - verts[t])
+				var avg_n := (norms[t] + norms[t + 1] + norms[t + 2]).normalized()
+				assert_lt(
+					face_cross.dot(avg_n),
+					0.0,
+					"plinth rim tri %d uses outward CW front-face winding" % (t / 3)
+				)

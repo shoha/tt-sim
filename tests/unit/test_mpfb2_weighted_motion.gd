@@ -321,11 +321,12 @@ func test_living_motion_modifier_produces_readable_breathing_arc_on_playing_clip
 	assert_almost_eq(float(lmod.get("last_sway_x_m")), 0.0, 0.0001, "sway zeroed")
 	assert_false((lmod.get("head_look_at") as LookAtModifier3D).active, "HeadLookAt disabled")
 	assert_false((lmod.get("neck_look_at") as LookAtModifier3D).active, "NeckLookAt disabled")
-	assert_almost_eq(
-		float(view_live.assembler.living_idle.get("_breath_time")),
-		0.0,
-		0.0001,
-		"LivingIdleController reset_to_neutral resets _breath_time"
+	assert_null(
+		view_live.assembler.living_idle, "retired LivingIdleController skipped on 2D face atlas"
+	)
+	assert_false(
+		bool(view_live.expression_controller.get("living_enabled")),
+		"2D expression living mode disabled"
 	)
 
 

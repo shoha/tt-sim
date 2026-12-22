@@ -925,7 +925,10 @@ func _apply_stance(stance_id: String) -> void:
 	elif not _living_idle_enabled:
 		# Deterministic thumbnail / QA capture: lock onto exact t = 0.0 so variable frame
 		# delta never shifts animated stances (e.g. battlewait01, cast_spell) between runs.
-		assembler.play_animation(target_id, cadence, 0.0)
+		# Pose one-shot stances onto their grounded idle clip so portrait thumbnails face
+		# cleanly forward instead of catching a turned windup frame at t = 0.0.
+		var static_clip := _idle_clip_id if is_one_shot else target_id
+		assembler.play_animation(static_clip, cadence, 0.0)
 		ap.seek(0.0, true)
 		assembler.set_animation_paused(true)
 	else:
@@ -1102,9 +1105,9 @@ static func _base_disc_mesh() -> ArrayMesh:
 			st_rim.set_uv(Vector2(u0, v_ring0))
 			st_rim.set_normal(n0)
 			st_rim.add_vertex(v00)
-			st_rim.set_uv(Vector2(u0, v_ring1))
-			st_rim.set_normal(n0)
-			st_rim.add_vertex(v01)
+			st_rim.set_uv(Vector2(u1, v_ring0))
+			st_rim.set_normal(n1)
+			st_rim.add_vertex(v10)
 			st_rim.set_uv(Vector2(u1, v_ring1))
 			st_rim.set_normal(n1)
 			st_rim.add_vertex(v11)
@@ -1114,9 +1117,9 @@ static func _base_disc_mesh() -> ArrayMesh:
 			st_rim.set_uv(Vector2(u1, v_ring1))
 			st_rim.set_normal(n1)
 			st_rim.add_vertex(v11)
-			st_rim.set_uv(Vector2(u1, v_ring0))
-			st_rim.set_normal(n1)
-			st_rim.add_vertex(v10)
+			st_rim.set_uv(Vector2(u0, v_ring1))
+			st_rim.set_normal(n0)
+			st_rim.add_vertex(v01)
 
 	# Watertight bottom cap on y = 0.0.
 	var center_bot := Vector3.ZERO

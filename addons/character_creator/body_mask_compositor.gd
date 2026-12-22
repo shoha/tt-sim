@@ -25,8 +25,7 @@ func _init(p_resolution: int = DEFAULT_RESOLUTION) -> void:
 
 
 func create_body_material(
-	skin_color: Color = CharacterRecipe.DEFAULT_SKIN_COLOR,
-	base_material: Material = null
+	skin_color: Color = CharacterRecipe.DEFAULT_SKIN_COLOR, base_material: Material = null
 ) -> ShaderMaterial:
 	var shader := load(BODY_CUTOUT_SHADER_PATH) as Shader
 	var mat := ShaderMaterial.new()
@@ -45,14 +44,20 @@ func create_body_material(
 		mat.set_shader_parameter("albedo_texture", albedo_tex)
 
 	# Bind 2K Cycles-baked painterly 3-zone facial warmth & warm-tinted cavity AO.
-	var face_detail := MaterialLibrary.load_texture("%s/skin_3zone_albedo.png" % MaterialLibrary.MATERIALS_DIR)
+	var face_detail := MaterialLibrary.load_texture(
+		"%s/skin_3zone_albedo.png" % MaterialLibrary.MATERIALS_DIR
+	)
 	if face_detail == null:
-		face_detail = MaterialLibrary.load_texture("%s/skin_face_detail.png" % MaterialLibrary.MATERIALS_DIR)
+		face_detail = MaterialLibrary.load_texture(
+			"%s/skin_face_detail.png" % MaterialLibrary.MATERIALS_DIR
+		)
 	mat.set_shader_parameter("has_face_detail_texture", face_detail != null)
 	if face_detail != null:
 		mat.set_shader_parameter("face_detail_texture", face_detail)
 
-	var cavity_ao := MaterialLibrary.load_texture("%s/skin_cavity_ao.png" % MaterialLibrary.MATERIALS_DIR)
+	var cavity_ao := MaterialLibrary.load_texture(
+		"%s/skin_cavity_ao.png" % MaterialLibrary.MATERIALS_DIR
+	)
 	mat.set_shader_parameter("has_cavity_ao_texture", cavity_ao != null)
 	if cavity_ao != null:
 		mat.set_shader_parameter("cavity_ao_texture", cavity_ao)
@@ -124,8 +129,8 @@ func set_ttsim_painted(enabled: bool) -> void:
 
 func set_shading_mode(mode: String) -> void:
 	var norm := CharacterRecipe.normalize_shading_mode(mode)
-	var is_painted := (norm == CharacterRecipe.SHADING_TTSIM_PAINTED)
-	var is_stylized := (norm == CharacterRecipe.SHADING_STYLIZED or is_painted)
+	var is_painted := norm == CharacterRecipe.SHADING_TTSIM_PAINTED
+	var is_stylized := norm == CharacterRecipe.SHADING_STYLIZED or is_painted
 	set_stylized_shading(is_stylized)
 	set_ttsim_painted(is_painted)
 
@@ -137,7 +142,12 @@ func set_mask_from_path(garment_id: String, mask_path: String) -> bool:
 
 	var img := _load_mask_image(mask_path)
 	if img == null or img.is_empty():
-		push_warning("BodyMaskCompositor: failed to load mask '%s' for garment '%s'" % [mask_path, garment_id])
+		push_warning(
+			(
+				"BodyMaskCompositor: failed to load mask '%s' for garment '%s'"
+				% [mask_path, garment_id]
+			)
+		)
 		return false
 
 	set_mask_image(garment_id, img)
@@ -189,7 +199,9 @@ func rebuild() -> ImageTexture:
 			if sv > out_bytes[i]:
 				out_bytes[i] = sv
 
-	composite_image = Image.create_from_data(resolution, resolution, false, Image.FORMAT_L8, out_bytes)
+	composite_image = Image.create_from_data(
+		resolution, resolution, false, Image.FORMAT_L8, out_bytes
+	)
 
 	if composite_texture == null:
 		composite_texture = ImageTexture.create_from_image(composite_image)
@@ -234,7 +246,7 @@ func build_inverted_alpha_image(skin_color: Color, threshold: float = 0.5) -> Im
 		rgba[o] = r_byte
 		rgba[o + 1] = g_byte
 		rgba[o + 2] = b_byte
-		var hidden := (i < mask_bytes.size() and mask_bytes[i] >= cutoff)
+		var hidden := i < mask_bytes.size() and mask_bytes[i] >= cutoff
 		rgba[o + 3] = 0 if hidden else 255
 
 	return Image.create_from_data(resolution, resolution, false, Image.FORMAT_RGBA8, rgba)

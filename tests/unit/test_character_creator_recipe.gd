@@ -331,7 +331,9 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 	mpfb2_view.on_drag_ended()
 	assert_true(mpfb2_view.has_contact_shadow(), "contact shadow returns after drag release")
 	assert_not_null(mpfb2_view.assembler.skeleton, "live Skeleton3D present")
-	assert_not_null(mpfb2_view.assembler.living_idle, "LivingIdleController present")
+	assert_null(
+		mpfb2_view.assembler.living_idle, "retired LivingIdleController omitted on 2D face atlas"
+	)
 	assert_not_null(mpfb2_view.animation_player(), "AnimationPlayer present")
 	assert_true(
 		mpfb2_view.animation_player().has_animation(&"battlewait01"),
