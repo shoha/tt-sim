@@ -37,8 +37,8 @@ holds the sample):
   bed, so a crossing, a join, a fork, a pond over a stream, a self-crossing and the inside of a
   tight bend keep their level and raise no `film_run` or `bridged_run`. The rule lives in
   `RiverProfile.stations` (GDScript, the bank test's inputs); no field channel and no native pass
-  was added, and `ttscatter`'s version did not move. `stations().junction` and
-  `WaterJunctions.find(doc)` say where. The shader needs no record of a mouth: one bed at one
+  was added, and `ttscatter`'s version did not move. `stations().junction` says where. The shader
+  needs no record of a mouth: one bed at one
   level gives the depth one zero contour, so `shore` has no waterline across a mouth ("Marks and
   the one shoreline" below); the cross-fade of two flow frames is a later card.
 - The lateral foot tongue: foot foam and riffle white fade by `LATERAL_FADE` toward the channel edge.

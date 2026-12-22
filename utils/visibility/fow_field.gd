@@ -19,6 +19,10 @@ extends Node
 const DEFAULT_RESOLUTION := 256
 const DEFAULT_VISION_RADIUS := 18.0
 const EYE_HEIGHT_M := 1.5
+## Maximum same-frame unflushed triangle fans kept per floor before compacting the pending
+## explored canvas draw into one quad from `_exp_bits`, keeping memory O(1) even across rapid
+## headless move loops without rendered frames.
+const MAX_PENDING_FANS := 128
 
 var bounds := Rect2(-16.0, -16.0, 32.0, 32.0)
 var resolution := DEFAULT_RESOLUTION
@@ -32,8 +36,10 @@ var _observers: Array[Dictionary] = []
 var _vis_polys: Array[Array] = []
 ## Last submitted visibility polygons per floor (for exact collision-free dirty detection).
 var _last_vis_polys: Array[Array] = []
-## Persistent CPU history of all visibility polygons ever seen on each floor.
-var _exp_polys: Array[Array] = []
+## Fixed-size compact CPU explored bitset per floor: 1 bit per `resolution x resolution` texel
+## (`(resolution * resolution + 7) >> 3` bytes, 8 KiB at 256x256). Strictly O(1) across any number
+## of token moves, directly serializable for save/load and late-joiner sync.
+var _exp_bits: Array[PackedByteArray] = []
 ## Cached authoritative 3D wall quads and floor slabs (rebuilt only on plan.revision change).
 var _cached_plan_rev := -1
 var _wall_quads_3d := PackedFloat32Array()
@@ -48,6 +54,9 @@ var _exp_needs_clear: Array[bool] = []
 var _exp_dirty_for_draw: Array[bool] = []
 var _exp_flushed: Array[bool] = []
 var _exp_pending_fans: Array[Array] = []
+## Temporary L8 textures referenced by `exp_ci` after bitset compaction or deserialization,
+## held until `_on_frame_post_draw()` confirms the GPU has drawn them.
+var _exp_mask_texs: Array[ImageTexture] = []
 var _last_cpu_ms := 0.0
 var _update_count := 0
 
@@ -76,6 +85,10 @@ func _on_frame_post_draw() -> void:
 		_exp_needs_clear[fi] = false
 		_exp_flushed[fi] = true
 		_exp_pending_fans[fi].clear()
+		if fi < _exp_nodes.size() and is_instance_valid(_exp_nodes[fi]):
+			RenderingServer.canvas_item_clear(_exp_nodes[fi].get_canvas_item())
+		if fi < _exp_mask_texs.size():
+			_exp_mask_texs[fi] = null
 		if is_instance_valid(_exp_vps[fi]):
 			_exp_vps[fi].render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
 
@@ -95,19 +108,25 @@ func setup(
 	_cached_plan_rev = -1
 	_vis_polys.clear()
 	_last_vis_polys.clear()
-	_exp_polys.clear()
+	_exp_bits.clear()
 	_exp_needs_clear.clear()
 	_exp_dirty_for_draw.clear()
 	_exp_flushed.clear()
 	_exp_pending_fans.clear()
+	_exp_mask_texs.clear()
+	var bitset_bytes := _bitset_byte_count()
 	for fi in floor_count:
 		_vis_polys.append([])
 		_last_vis_polys.append([])
-		_exp_polys.append([])
+		var bits := PackedByteArray()
+		bits.resize(bitset_bytes)
+		bits.fill(0)
+		_exp_bits.append(bits)
 		_exp_needs_clear.append(true)
 		_exp_dirty_for_draw.append(true)
 		_exp_flushed.append(false)
 		_exp_pending_fans.append([])
+		_exp_mask_texs.append(null)
 		_create_floor_viewports(fi)
 	_sync_plan_3d()
 
@@ -155,12 +174,13 @@ func set_observer(
 	return recompute()
 
 
-## Resets explored fog on every floor (clears GPU explored SubViewports on next render).
+## Resets explored fog on every floor (clears CPU bitsets and GPU explored SubViewports).
 func reset_explored() -> void:
 	for fi in floor_count:
-		_exp_polys[fi].clear()
+		_exp_bits[fi].fill(0)
 		_last_vis_polys[fi] = []
 		_exp_pending_fans[fi].clear()
+		_exp_mask_texs[fi] = null
 		_exp_needs_clear[fi] = true
 		_exp_dirty_for_draw[fi] = true
 		_exp_flushed[fi] = false
@@ -233,15 +253,28 @@ func recompute() -> Dictionary:
 		if _exp_flushed[fi]:
 			RenderingServer.canvas_item_clear(exp_ci)
 			_exp_pending_fans[fi].clear()
+			_exp_mask_texs[fi] = null
 			_exp_flushed[fi] = false
 		if poly_changed:
-			_exp_polys[fi].append_array(_vis_polys[fi])
+			var updated_bits := VisibilityNative.raster_polygons_bitset(
+				Vector2i(resolution, resolution),
+				bounds.position,
+				bounds.size,
+				_vis_polys[fi],
+				_exp_bits[fi]
+			)
+			if updated_bits.size() == _bitset_byte_count():
+				_exp_bits[fi] = updated_bits
 			var new_fans: Array = []
 			for fan: Dictionary in fans:
 				if not _has_pending_poly(_exp_pending_fans[fi], fan["poly"]):
-					_exp_pending_fans[fi].append(fan)
 					new_fans.append(fan)
-			_append_fans_to_canvas(exp_ci, new_fans)
+			if _exp_pending_fans[fi].size() + new_fans.size() > MAX_PENDING_FANS:
+				_exp_needs_clear[fi] = true
+				_compact_explored_canvas(fi)
+			elif not new_fans.is_empty():
+				_exp_pending_fans[fi].append_array(new_fans)
+				_append_fans_to_canvas(exp_ci, new_fans)
 		_exp_vps[fi].render_target_clear_mode = (
 			SubViewport.CLEAR_MODE_ONCE if _exp_needs_clear[fi] else SubViewport.CLEAR_MODE_NEVER
 		)
@@ -299,14 +332,88 @@ func is_visible_2d(floor_idx: int, xz: Vector2) -> bool:
 	return false
 
 
-## Exact CPU query: true when `xz` on `floor_idx` has ever been explored.
+## O(1) CPU query: true when `xz` on `floor_idx` has been explored in the persistent CPU bitset.
 func is_explored_2d(floor_idx: int, xz: Vector2) -> bool:
-	if floor_idx < 0 or floor_idx >= _exp_polys.size():
+	if floor_idx < 0 or floor_idx >= _exp_bits.size():
 		return false
-	for poly: PackedVector2Array in _exp_polys[floor_idx]:
-		if VisibilityNative.point_in_polygon_2d(xz, poly, false):
-			return true
-	return false
+	var sx := float(resolution) / maxf(bounds.size.x, 1e-4)
+	var sz := float(resolution) / maxf(bounds.size.y, 1e-4)
+	var ix := floori((xz.x - bounds.position.x) * sx)
+	var iz := floori((xz.y - bounds.position.y) * sz)
+	if ix < 0 or iz < 0 or ix >= resolution or iz >= resolution:
+		return false
+	var bit := iz * resolution + ix
+	var bits := _exp_bits[floor_idx]
+	if (bit >> 3) >= bits.size():
+		return false
+	return (bits[bit >> 3] & (1 << (bit & 7))) != 0
+
+
+## Total bytes currently held by all per-floor CPU explored bitsets (strictly constant O(1)).
+func explored_memory_bytes() -> int:
+	var total := 0
+	for bits in _exp_bits:
+		total += bits.size()
+	return total
+
+
+## Number of explored bitset cells currently set on `floor_idx`.
+func explored_cell_count(floor_idx: int) -> int:
+	if floor_idx < 0 or floor_idx >= _exp_bits.size():
+		return 0
+	var bits := _exp_bits[floor_idx]
+	var total := 0
+	for b in bits:
+		var v := b
+		while v != 0:
+			v &= v - 1
+			total += 1
+	return total
+
+
+## Exports the compact per-floor explored bitsets for save/load or multiplayer late-joiner sync.
+func serialize_explored() -> Dictionary:
+	var floors: Array[PackedByteArray] = []
+	for bits in _exp_bits:
+		floors.append(bits.duplicate())
+	return {
+		"resolution": resolution,
+		"bounds": bounds,
+		"floors": floors,
+	}
+
+
+## Restores explored bitsets produced by `serialize_explored()` onto CPU and GPU SubViewports.
+## Returns false without modifying state if dimensions or floor count do not match.
+func deserialize_explored(state: Dictionary) -> bool:
+	var raw_res: Variant = state.get("resolution", null)
+	if not raw_res is int or int(raw_res) != resolution:
+		return false
+	var st_bounds: Variant = state.get("bounds", null)
+	if not st_bounds is Rect2 or not (st_bounds as Rect2).is_equal_approx(bounds):
+		return false
+	var raw_floors: Variant = state.get("floors", null)
+	if not raw_floors is Array:
+		return false
+	var floors: Array = raw_floors
+	if floors.size() != floor_count:
+		return false
+	var expected := _bitset_byte_count()
+	for fi in floor_count:
+		if not floors[fi] is PackedByteArray or (floors[fi] as PackedByteArray).size() != expected:
+			return false
+	for fi in floor_count:
+		_exp_bits[fi] = (floors[fi] as PackedByteArray).duplicate()
+		_last_vis_polys[fi] = []
+		_exp_needs_clear[fi] = true
+		_exp_dirty_for_draw[fi] = true
+		_exp_flushed[fi] = false
+		if fi < _exp_vps.size():
+			_compact_explored_canvas(fi)
+			_exp_vps[fi].render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+			_exp_vps[fi].render_target_update_mode = SubViewport.UPDATE_ONCE
+	revision += 1
+	return true
 
 
 ## Returns the GPU ViewportTexture of `fow_visible` for `floor_idx`.
@@ -365,6 +472,43 @@ static func _has_pending_poly(pending: Array, poly: PackedVector2Array) -> bool:
 		if fan["poly"] == poly:
 			return true
 	return false
+
+
+func _bitset_byte_count() -> int:
+	return (resolution * resolution + 7) >> 3
+
+
+func _compact_explored_canvas(floor_idx: int) -> void:
+	if floor_idx < 0 or floor_idx >= _exp_nodes.size():
+		return
+	var exp_ci := _exp_nodes[floor_idx].get_canvas_item()
+	RenderingServer.canvas_item_clear(exp_ci)
+	_exp_pending_fans[floor_idx].clear()
+	var tex := _bitset_to_texture(floor_idx)
+	_exp_mask_texs[floor_idx] = tex
+	RenderingServer.canvas_item_add_texture_rect(
+		exp_ci, Rect2(0.0, 0.0, float(resolution), float(resolution)), tex.get_rid()
+	)
+
+
+func _bitset_to_texture(floor_idx: int) -> ImageTexture:
+	var bits := _exp_bits[floor_idx]
+	var total := resolution * resolution
+	var luma := PackedByteArray()
+	luma.resize(total)
+	luma.fill(0)
+	for byte_i in bits.size():
+		var b := bits[byte_i]
+		if b == 0:
+			continue
+		var base_bit := byte_i << 3
+		for k in 8:
+			if (b & (1 << k)) != 0:
+				var idx := base_bit + k
+				if idx < total:
+					luma[idx] = 255
+	var img := Image.create_from_data(resolution, resolution, false, Image.FORMAT_L8, luma)
+	return ImageTexture.create_from_image(img)
 
 
 func _append_fans_to_canvas(ci_rid: RID, fans: Array) -> void:

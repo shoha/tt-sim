@@ -396,6 +396,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# 40 ms at 320 ft, waited a frame at a time).
 	var session := add_terra_session(root, doc)
 	var bridge: TerraBridge = null
+	var use_grid := false
 	if session != null:
 		while session.attaching():
 			await tree.process_frame
@@ -407,7 +408,13 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 		bridge.attach(session)
 		bridge.swap_heights()
 		bridge.swap_water()
-	var prep := AuthoredLoadPrep.start(doc)
+		# Turn on the derive's Painted stages now so we know whether GroundGrid draws the ground:
+		# when it does, skip the GDScript wet dressing, rule fields and chunk arrays in
+		# AuthoredLoadPrep that GroundGrid would immediately discard.
+		use_grid = session.set_painted()
+		if use_grid:
+			bridge.land_wet()
+	var prep := AuthoredLoadPrep.start(doc, not use_grid)
 	while not prep.is_done():
 		await tree.process_frame
 	BootTrace.mark("load: ground prep ready")
@@ -415,6 +422,11 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	if is_superseded.call():
 		root.free()
 		return null
+	if use_grid:
+		# Wet dressing came from TerraBridge.land_wet() and GroundGrid draws rule fields from the
+		# derive's tiles, so AuthoredTerrain skips its synchronous GDScript fallbacks too.
+		prepared[AuthoredLoadPrep.DRESSING] = doc.water_dressing
+		prepared[AuthoredLoadPrep.FIELDS] = {}
 	# A flow map the document was written without, or one baked from other inputs, was baked
 	# again by the prep (AuthoredLoadPrep.FLOW); the water's nodes and the painter read it.
 	WaterFlowBaker.store(doc, prepared.get(AuthoredLoadPrep.FLOW, {}))
@@ -426,13 +438,10 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# With a terrain session the displaced grid draws the ground from the settled derive's tiles
 	# (GroundGrid) once its Painted stages are on (the rule fields): no chunk is built. Without
 	# them (a refused plan, or no session) the chunks build.
-	if session != null and session.set_painted():
+	if use_grid:
 		GroundGrid.attach(terrain, session.settled_derive())
 		session.take_fields_changed()
 		chunk_cells.clear()
-		# The wet dressing comes from the derive's wet stage (TerraBridge.land_wet): the load's
-		# GDScript dressing gives way to the ground table's.
-		bridge.land_wet()
 	var next := 0
 	while next < chunk_cells.size():
 		await tree.process_frame

@@ -568,8 +568,79 @@ static void test_visibility_core() {
 			{}, bad_rgba, 0.2, 0.2);
 	check(bad_rgba.empty(), "oversized grid rejected cleanly");
 
+	// 5. Closed outline containment: a light strictly inside a closed outline is not stopped by
+	//    it, while a simultaneous light outside that same outline IS stopped by its walls.
+	{
+		const std::vector<std::vector<ttvis::Vec2d>> hall_outlines = {
+			{ { -3.0, -3.0 }, { 3.0, -3.0 }, { 3.0, 3.0 }, { -3.0, 3.0 } }
+		};
+		std::vector<ttvis::LightSource2d> two_lights(2);
+		// Inside light (red): at (0, 0), radius 5 -> must light beyond the outline at (3.5, 0).
+		two_lights[0].x = 0.0;
+		two_lights[0].z = 0.0;
+		two_lights[0].radius = 5.0;
+		two_lights[0].r = 1.0f;
+		two_lights[0].g = 0.0f;
+		two_lights[0].b = 0.0f;
+		two_lights[0].strength = 1.0f;
+		// Outside light (blue): at (5.0, 0.0), radius 5 -> must NOT light inside the outline at
+		// (1.5, 0.0), while lighting outside at (5.0, 0.0).
+		two_lights[1].x = 5.0;
+		two_lights[1].z = 0.0;
+		two_lights[1].radius = 5.0;
+		two_lights[1].r = 0.0f;
+		two_lights[1].g = 0.0f;
+		two_lights[1].b = 1.0f;
+		two_lights[1].strength = 1.0f;
+
+		std::vector<uint8_t> out_rgba;
+		// Grid: 64x64 at 0.25 m covering [-8, 8) x [-8, 8).
+		ttvis::raster_light_pools_rect(64, 64, -8.0, -8.0, 0.25, 0, 0, 64, 64, two_lights, {}, {},
+				out_rgba, 0.2, 0.3, hall_outlines);
+		// Inside outline at (1.625, 0.125) -> i=38, j=32: lit purely by inside red light (blue=0).
+		const size_t at_in = static_cast<size_t>((32 * 64 + 38) * 4);
+		check(out_rgba[at_in + 3] > 100, "inside light lights interior of containing outline");
+		check(out_rgba[at_in + 0] == 255 && out_rgba[at_in + 2] == 0,
+				"outside blue light blocked from entering closed outline");
+		// Just outside outline at (3.625, 0.125) -> i=46, j=32: lit by BOTH red and blue lights.
+		const size_t at_out = static_cast<size_t>((32 * 64 + 46) * 4);
+		check(out_rgba[at_out + 0] > 10 && out_rgba[at_out + 2] > 10,
+				"inside light shines past its own outline and blends with outside light");
+	}
+
+	// 6. Compact 1-bit explored polygon bitset rasterization: exact parity with point_in_polygon_2d,
+	//    idempotency, OR-accumulation, and malformed-input guards.
+	{
+		const std::vector<ttvis::Vec2d> l_poly = {
+			{ -4.0, -4.0 }, { 4.0, -4.0 }, { 4.0, -1.0 },
+			{ -1.0, -1.0 }, { -1.0, 4.0 }, { -4.0, 4.0 }
+		};
+		std::vector<uint8_t> bits;
+		const int64_t added1 = ttvis::raster_polygons_bitset(
+				64, 64, -8.0, -8.0, 16.0, 16.0, { l_poly }, bits);
+		check(bits.size() == (64 * 64 + 7) / 8, "bitset has exact packed byte count");
+		check(added1 > 0, "bitset sets interior bits");
+		const int64_t added_dup = ttvis::raster_polygons_bitset(
+				64, 64, -8.0, -8.0, 16.0, 16.0, { l_poly }, bits);
+		check(added_dup == 0, "re-rasterizing identical polygon sets 0 new bits");
+		for (int32_t j = 0; j < 64; ++j) {
+			const double pz = -8.0 + (j + 0.5) * (16.0 / 64.0);
+			for (int32_t i = 0; i < 64; ++i) {
+				const double px = -8.0 + (i + 0.5) * (16.0 / 64.0);
+				const size_t idx = static_cast<size_t>(j * 64 + i);
+				const bool bit_on = (bits[idx >> 3] & (1u << (idx & 7u))) != 0u;
+				const bool pip = ttvis::point_in_polygon_2d({ px, pz }, l_poly, false, 1e-9);
+				check(bit_on == pip, "bitset matches exact point_in_polygon_2d on concave L-shape");
+			}
+		}
+		std::vector<uint8_t> bad_bits;
+		check(ttvis::raster_polygons_bitset(100000, 100000, 0.0, 0.0, 10.0, 10.0, { l_poly },
+					  bad_bits) == 0 && bad_bits.empty(),
+				"oversized bitset rejected cleanly");
+	}
+
 	std::printf("[PASS] visibility_core (228-seg sweep=%.3f ms, rays=%d leaks=0, 3D balcony LoS + "
-				"light-pool + safety)\n",
+				"light-pool + outlines + bitset + safety)\n",
 			sweep_ms, rays_tested);
 }
 

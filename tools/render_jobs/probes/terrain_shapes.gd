@@ -170,8 +170,13 @@ static func _paint(editor: AuthoringEditor, doc: MapDocument, step: Dictionary) 
 
 
 static func _stats(ctrl: AuthoringController, doc: MapDocument, area: Array) -> String:
-	var terrain := ctrl.editor.terrain
+	return _stats_for(ctrl.editor.terrain, doc, area)
+
+
+static func _stats_for(terrain: AuthoredTerrain, doc: MapDocument, area: Array) -> String:
 	var fields := terrain.get_rule_fields()
+	if fields.is_empty():
+		fields = TerrainMeshBuilder.grid_fields(doc)
 	var heights := doc.heights
 	var columns := doc.samples_x()
 	var rows := doc.samples_z()

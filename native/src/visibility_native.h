@@ -41,7 +41,10 @@ public:
 			float texel_m, const Rect2i &dirty_rect, const Array &lights,
 			const PackedVector2Array &segments, const PackedByteArray &interior_mask,
 			const PackedByteArray &rgba_in, float wall_soft_m = 0.2f,
-			float near_m = 0.2f) const;
+			float near_m = 0.2f, const Array &outlines = Array()) const;
+	PackedByteArray raster_polygons_bitset(const Vector2i &grid_size, const Vector2 &origin,
+			const Vector2 &extent, const Array &polygons,
+			const PackedByteArray &bitset_in) const;
 };
 
 } // namespace godot

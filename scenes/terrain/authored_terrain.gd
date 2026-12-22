@@ -190,8 +190,9 @@ func build(
 	else:
 		WaterDressing.refresh(doc)
 	_bind_water_dressing()
-	_fields = prepared.get(AuthoredLoadPrep.FIELDS, {})
-	if _fields.is_empty():
+	if prepared.has(AuthoredLoadPrep.FIELDS):
+		_fields = prepared[AuthoredLoadPrep.FIELDS]
+	else:
 		_fields = TerrainMeshBuilder.grid_fields(doc)
 	_prepared_chunks = prepared.get(AuthoredLoadPrep.CHUNKS, {}).duplicate()
 	if with_chunks:
@@ -557,7 +558,7 @@ func settle_heights() -> void:
 	if _fields_dirty.has_area():
 		var started := Time.get_ticks_usec()
 		var columns := document.samples_x()
-		if ground_grid == null:
+		if ground_grid == null and not _fields.is_empty():
 			TerrainRules.store_fields(
 				TerrainRules.sample_fields(
 					TerrainMeshBuilder.collision_heights(document),
@@ -570,10 +571,10 @@ func settle_heights() -> void:
 				_fields.curvature,
 				_fields.steep
 			)
-		for cell in _mirrors:
-			TerrainMeshBuilder.write_attribute_region(
-				_mirrors[cell], _fields_dirty, _fields, columns
-			)
+			for cell in _mirrors:
+				TerrainMeshBuilder.write_attribute_region(
+					_mirrors[cell], _fields_dirty, _fields, columns
+				)
 		var world := MaskBrush.sample_rect_to_world(document, _fields_dirty)
 		for cell in ScatterGenerator.cells_in_bounds(
 			world.grow(maxf(document.sample_step().x, 0.01))

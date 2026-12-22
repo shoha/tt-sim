@@ -1104,7 +1104,8 @@ void raster_light_pools_rect(int32_t grid_w, int32_t grid_h, double origin_x, do
 		double texel_m, int32_t x0, int32_t z0, int32_t x1, int32_t z1,
 		const std::vector<LightSource2d> &lights, const std::vector<Seg2d> &segments,
 		const std::vector<uint8_t> &interior_mask, std::vector<uint8_t> &rgba_out,
-		double wall_soft_m, double near_m) {
+		double wall_soft_m, double near_m,
+		const std::vector<std::vector<Vec2d>> &outlines) {
 	if (grid_w <= 0 || grid_h <= 0 || !std::isfinite(origin_x) || !std::isfinite(origin_z) ||
 			!std::isfinite(texel_m) || texel_m <= 0.0) {
 		return;
@@ -1146,6 +1147,39 @@ void raster_light_pools_rect(int32_t grid_w, int32_t grid_h, double origin_x, do
 		int32_t bucket_end[BUCKETS];
 	};
 
+	struct PreparedOutline {
+		const std::vector<Vec2d> *pts = nullptr;
+		double min_x = 0.0;
+		double max_x = 0.0;
+		double min_y = 0.0;
+		double max_y = 0.0;
+	};
+	std::vector<PreparedOutline> closed_outlines;
+	closed_outlines.reserve(outlines.size());
+	for (const std::vector<Vec2d> &poly : outlines) {
+		if (poly.size() < 3) {
+			continue;
+		}
+		bool ok = true;
+		double ox0 = poly[0].x;
+		double ox1 = poly[0].x;
+		double oy0 = poly[0].y;
+		double oy1 = poly[0].y;
+		for (const Vec2d &v : poly) {
+			if (!is_finite2(v) || std::abs(v.x) > MAX_COORD || std::abs(v.y) > MAX_COORD) {
+				ok = false;
+				break;
+			}
+			ox0 = std::min(ox0, v.x);
+			ox1 = std::max(ox1, v.x);
+			oy0 = std::min(oy0, v.y);
+			oy1 = std::max(oy1, v.y);
+		}
+		if (ok) {
+			closed_outlines.push_back({ &poly, ox0, ox1, oy0, oy1 });
+		}
+	}
+
 	std::vector<PreparedLight> active_lights;
 	active_lights.reserve(lights.size());
 	const double near_sq = safe_near_m * safe_near_m;
@@ -1169,7 +1203,7 @@ void raster_light_pools_rect(int32_t grid_w, int32_t grid_h, double origin_x, do
 		// Filter segments: skip any segment closer than safe_near_m to the light center
 		// (wall-mounted sconce rule), and keep only segments within reach.
 		std::vector<Seg2d> local_segs;
-		local_segs.reserve(segments.size());
+		local_segs.reserve(segments.size() + closed_outlines.size() * 4);
 		const Vec2d lpos{ L.x, L.z };
 		for (const Seg2d &s : segments) {
 			if (!is_finite2(s.a) || !is_finite2(s.b)) {
@@ -1183,6 +1217,31 @@ void raster_light_pools_rect(int32_t grid_w, int32_t grid_h, double origin_x, do
 				continue;
 			}
 			local_segs.push_back(s);
+		}
+		for (const PreparedOutline &po : closed_outlines) {
+			if (po.max_x < L.x - reach || po.min_x > L.x + reach ||
+					po.max_y < L.z - reach || po.min_y > L.z + reach) {
+				continue;
+			}
+			// A closed outline that strictly contains the light does not stop it (e.g. a lamp
+			// inside a building's hall or a torch set into a pillar).
+			if (point_in_polygon_2d(lpos, *po.pts, false)) {
+				continue;
+			}
+			const std::vector<Vec2d> &pts = *po.pts;
+			const size_t n = pts.size();
+			for (size_t k = 0; k < n; ++k) {
+				const Vec2d &a = pts[k];
+				const Vec2d &b = pts[(k + 1) % n];
+				if (std::max(a.x, b.x) < L.x - reach || std::min(a.x, b.x) > L.x + reach ||
+						std::max(a.y, b.y) < L.z - reach || std::min(a.y, b.y) > L.z + reach) {
+					continue;
+				}
+				if (safe_near_m > 0.0 && point_segment_dist_sq(lpos, a, b) < near_sq) {
+					continue;
+				}
+				local_segs.push_back({ a, b });
+			}
 		}
 
 		PreparedLight pl;
@@ -1364,6 +1423,104 @@ void raster_light_pools_rect(int32_t grid_w, int32_t grid_h, double origin_x, do
 			}
 		}
 	}
+}
+
+int64_t raster_polygons_bitset(int32_t grid_w, int32_t grid_h, double origin_x, double origin_z,
+		double width_m, double height_m, const std::vector<std::vector<Vec2d>> &polygons,
+		std::vector<uint8_t> &bitset_io) {
+	if (grid_w <= 0 || grid_h <= 0 || !std::isfinite(origin_x) || !std::isfinite(origin_z) ||
+			!std::isfinite(width_m) || !std::isfinite(height_m) || width_m <= 1e-6 ||
+			height_m <= 1e-6) {
+		return 0;
+	}
+	const uint64_t total_cells = static_cast<uint64_t>(grid_w) * static_cast<uint64_t>(grid_h);
+	if (total_cells == 0 || total_cells > MAX_LIGHT_GRID_TEXELS) {
+		return 0;
+	}
+	const size_t expected_bytes = static_cast<size_t>((total_cells + 7ULL) >> 3);
+	if (bitset_io.size() != expected_bytes) {
+		bitset_io.assign(expected_bytes, 0);
+	}
+	if (polygons.empty()) {
+		return 0;
+	}
+
+	const double step_z = height_m / static_cast<double>(grid_h);
+	const double inv_step_x = static_cast<double>(grid_w) / width_m;
+	const double inv_step_z = static_cast<double>(grid_h) / height_m;
+
+	std::vector<double> xs;
+	xs.reserve(64);
+	int64_t newly_set = 0;
+
+	for (const std::vector<Vec2d> &poly : polygons) {
+		const size_t n = poly.size();
+		if (n < 3) {
+			continue;
+		}
+		bool ok = true;
+		double min_z = poly[0].y;
+		double max_z = poly[0].y;
+		for (const Vec2d &v : poly) {
+			if (!is_finite2(v) || std::abs(v.x) > MAX_COORD || std::abs(v.y) > MAX_COORD) {
+				ok = false;
+				break;
+			}
+			min_z = std::min(min_z, v.y);
+			max_z = std::max(max_z, v.y);
+		}
+		if (!ok || max_z <= origin_z || min_z >= origin_z + height_m) {
+			continue;
+		}
+
+		const double z_lo_d = std::floor((min_z - origin_z) * inv_step_z - 0.5);
+		const double z_hi_d = std::ceil((max_z - origin_z) * inv_step_z - 0.5);
+		const int32_t iz0 = static_cast<int32_t>(
+				std::max(0.0, std::min(static_cast<double>(grid_h - 1), z_lo_d)));
+		const int32_t iz1 = static_cast<int32_t>(
+				std::max(0.0, std::min(static_cast<double>(grid_h - 1), z_hi_d)));
+
+		for (int32_t iz = iz0; iz <= iz1; ++iz) {
+			const double pz = origin_z + (static_cast<double>(iz) + 0.5) * step_z;
+			xs.clear();
+			for (size_t i = 0, j = n - 1; i < n; j = i++) {
+				const Vec2d &a = poly[j];
+				const Vec2d &b = poly[i];
+				if ((a.y > pz) != (b.y > pz)) {
+					const double x_int = a.x + (pz - a.y) * (b.x - a.x) / (b.y - a.y);
+					xs.push_back(x_int);
+				}
+			}
+			if (xs.size() < 2) {
+				continue;
+			}
+			std::sort(xs.begin(), xs.end());
+			const size_t row_base = static_cast<size_t>(iz) * static_cast<size_t>(grid_w);
+			for (size_t k = 0; k + 1 < xs.size(); k += 2) {
+				const double u = (xs[k] - origin_x) * inv_step_x - 0.5;
+				const double v = (xs[k + 1] - origin_x) * inv_step_x - 0.5;
+				const double start_d = std::floor(u) + 1.0;
+				const double end_d = std::ceil(v);
+				if (end_d <= 0.0 || start_d >= static_cast<double>(grid_w)) {
+					continue;
+				}
+				const int32_t ix0 = static_cast<int32_t>(
+						std::max(0.0, std::min(static_cast<double>(grid_w), start_d)));
+				const int32_t ix1 = static_cast<int32_t>(
+						std::max(0.0, std::min(static_cast<double>(grid_w), end_d)));
+				for (int32_t ix = ix0; ix < ix1; ++ix) {
+					const size_t bit = row_base + static_cast<size_t>(ix);
+					const uint8_t mask = static_cast<uint8_t>(1u << (bit & 7u));
+					uint8_t &byte = bitset_io[bit >> 3];
+					if ((byte & mask) == 0u) {
+						byte |= mask;
+						++newly_set;
+					}
+				}
+			}
+		}
+	}
+	return newly_set;
 }
 
 } // namespace ttvis
