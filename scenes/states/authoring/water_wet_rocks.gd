@@ -46,6 +46,7 @@ static func drop(
 		return
 	var rock_rules := {}
 	var world := MaskBrush.sample_rect_to_world(e.document, region)
+	var any_changed := false
 	for cell in ScatterGenerator.cells_in_bounds(world):
 		var rows: Dictionary = e.props.cell_rows(cell).duplicate(true)
 		var changed := false
@@ -69,6 +70,10 @@ static func drop(
 					rows[asset_id] = kept
 		if not changed:
 			continue
+		any_changed = true
 		if not record.props_before.has(cell):
 			record.props_before[cell] = e.props.cell_rows(cell).duplicate(true)
 		e.props.set_cells({cell: rows}, true)
+	if any_changed:
+		e.document.props = e.props.rows_by_asset()
+		e.water.refresh_flow()

@@ -429,27 +429,45 @@ func apply_ground(
 func _land_wet(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: bool) -> void:
 	var e := _editor()
 	# Unanimated: a kept rock changes hands between the scatter and the props in place.
-	for cell in prop_rows:
-		e.set_prop_cell(cell, prop_rows[cell], false)
+	var obstacle_changed := _restore_prop_cells(prop_rows)
 	e.rock_keeper.swap(kept, redo)
 	if is_instance_valid(e.terrain):
 		e.terrain.settle_heights()
 	if not e.document.caves.is_empty():
 		e.caves.resnap_region(rect, true)
+	if obstacle_changed and not WaterEditor.touches_water(e.document, rect):
+		e.water.refresh_flow()
 	e.water.refresh(regenerate.bind(rect), rect)
 
 
 ## _land_wet() without the wet dressing refresh: apply_ground() after the core's water landing.
 func _land_dry(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: bool) -> void:
 	var e := _editor()
-	for cell in prop_rows:
-		e.set_prop_cell(cell, prop_rows[cell], false)
+	var obstacle_changed := _restore_prop_cells(prop_rows)
 	e.rock_keeper.swap(kept, redo)
 	if is_instance_valid(e.terrain):
 		e.terrain.settle_heights()
 	if not e.document.caves.is_empty():
 		e.caves.resnap_region(rect, true)
+	if obstacle_changed:
+		e.water.refresh_flow()
 	regenerate(rect)
+
+
+func _restore_prop_cells(prop_rows: Dictionary) -> bool:
+	var e := _editor()
+	if not is_instance_valid(e.props) or prop_rows.is_empty():
+		return false
+	var obstacle_changed := false
+	for cell in prop_rows:
+		var before: Dictionary = e.props.cell_rows(cell)
+		var after: Dictionary = prop_rows[cell]
+		if not obstacle_changed and not PropRows.same_rows(before, after):
+			obstacle_changed = WaterEditor.has_obstacle_prop_diff(before, after)
+		e.set_prop_cell(cell, after, false, false)
+	if obstacle_changed:
+		e.document.props = e.props.rows_by_asset()
+	return obstacle_changed
 
 
 ## Starts snapping rows onto ground that stood at heights `before` (a stroke's start, or the
@@ -625,7 +643,11 @@ func work(everything: bool = false, snap: bool = true) -> void:
 ## Applies the last stroke's kept rocks once their worker is done (`wait`: waits), then
 ## requests the stroke's regeneration.
 func finish_keep(wait: bool) -> void:
-	regenerate(_editor().rock_keeper.finish(wait, _rocks, _aligned, _snap_start))
+	var e := _editor()
+	var changed := e.rock_keeper.finish(wait, _rocks, _aligned, _snap_start)
+	if changed.has_area() and e.rock_keeper.last_kept > 0:
+		e.water.refresh_flow()
+	regenerate(changed)
 
 
 ## Regenerates the scatter over the sample rectangle `rect` of a height edit.

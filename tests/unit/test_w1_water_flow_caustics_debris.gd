@@ -763,3 +763,151 @@ func test_water_field_updated_signal_refreshes_water_level_map() -> void:
 	assert_almost_eq(center_lv, 1.25, 1e-3, "water_level_map refreshed from updated field.ew")
 	surfaces.release()
 	await get_tree().process_frame
+
+
+func test_water_mesh_builder_snapshot_matches_full_doc_flow_with_obstacles() -> void:
+	var bare := _make_river_doc(24)
+	var doc := _make_river_doc(24)
+	doc.crossings.append(
+		Crossing.make(
+			1, Crossing.Kind.PLANK, Vector2(-6.0, -4.5), Vector2(-6.0, 4.5), Vector3.ZERO, 1.8
+		)
+	)
+	doc.crossings.append(
+		Crossing.make(
+			2, Crossing.Kind.ARCH, Vector2(0.0, -4.5), Vector2(0.0, 4.5), Vector3.ZERO, 2.0
+		)
+	)
+	doc.crossings.append(
+		Crossing.make(
+			3, Crossing.Kind.STONES, Vector2(6.0, -4.5), Vector2(6.0, 4.5), Vector3.ZERO, 1.15
+		)
+	)
+	doc.structures.append(
+		Structure.make(
+			1,
+			"core:cottage",
+			PackedVector2Array(
+				[Vector2(-2.5, 1.8), Vector2(-0.5, 1.8), Vector2(-0.5, 3.8), Vector2(-2.5, 3.8)]
+			)
+		)
+	)
+	doc.props["core:river_boulder_01"] = PackedFloat32Array(
+		[2.5, 0.0, 0.4, 0.0, 0.0, 0.0, 1.0, 1.4, 1.0, 1.2]
+	)
+	doc.props["core:stone_pillar_01"] = PackedFloat32Array(
+		[-3.0, 0.0, -0.5, 0.0, 0.0, 0.0, 1.0, 1.1, 1.0, 1.1]
+	)
+	doc.props["core:flower_bush_01"] = PackedFloat32Array(
+		[4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]
+	)
+
+	var snap := WaterMeshBuilder.snapshot(doc)
+	assert_gt(WaterFlowBaker.collect_obstacles(doc).size(), 0, "obstacles present on doc")
+	assert_eq(
+		WaterFlowBaker.collect_obstacles(snap),
+		WaterFlowBaker.collect_obstacles(doc),
+		"snapshot collects the exact same obstacles as full doc"
+	)
+	assert_ne(
+		WaterFlowBaker.stamp(snap),
+		WaterFlowBaker.stamp(bare),
+		"obstacles change the water flow stamp compared to a bare river"
+	)
+	assert_eq(
+		WaterFlowBaker.stamp(snap),
+		WaterFlowBaker.stamp(doc),
+		"snapshot produces the exact same WaterFlowBaker.stamp() as full doc"
+	)
+	var full_baked := WaterFlowBaker.baked(doc)
+	var snap_baked := WaterFlowBaker.baked(snap)
+	var bare_baked := WaterFlowBaker.baked(bare)
+	assert_ne(
+		snap_baked["flow"],
+		bare_baked["flow"],
+		"obstacles alter baked flow bytes compared to a bare river"
+	)
+	assert_eq(snap_baked["stamp"], full_baked["stamp"], "baked stamp matches full doc")
+	assert_eq(snap_baked["size"], full_baked["size"], "baked size matches full doc")
+	assert_eq(snap_baked["flow"], full_baked["flow"], "baked RG8 bytes match full doc")
+	var full_img := WaterFlowBaker.to_image(full_baked["flow"], full_baked["size"])
+	var snap_img := WaterFlowBaker.to_image(snap_baked["flow"], snap_baked["size"])
+	assert_eq(snap_img.get_size(), full_img.get_size(), "baked image size matches full doc")
+	assert_eq(snap_img.get_data(), full_img.get_data(), "baked image pixels match full doc")
+
+	# Thread-safety guard: mutating doc after taking snapshot must not alter snapshot's results.
+	doc.crossings[0].width_m = 2.8
+	doc.crossings.clear()
+	var fp := doc.structures[0].footprint
+	fp[0] += Vector2(5.0, 5.0)
+	doc.structures[0].footprint = fp
+	doc.structures.clear()
+	var boulder_rows := doc.props["core:river_boulder_01"]
+	boulder_rows[0] = 99.0
+	doc.props["core:river_boulder_01"] = boulder_rows
+	doc.props.erase("core:stone_pillar_01")
+	assert_eq(
+		WaterFlowBaker.stamp(snap),
+		full_baked["stamp"],
+		"post-snapshot mutations to doc do not affect snapshot stamp"
+	)
+	assert_eq(
+		WaterFlowBaker.baked(snap)["flow"],
+		full_baked["flow"],
+		"post-snapshot mutations to doc do not affect snapshot flow bake"
+	)
+
+
+func test_structure_preview_then_set_plan_refreshes_water_flow_and_respects_drawn_and_tree(
+) -> void:
+	StructureRecipes.ensure_served()
+	var doc := _make_river_doc(24)
+	var map := Node3D.new()
+	map.name = "LevelMap"
+	add_child_autofree(map)
+	map.add_child(AuthoredTerrain.create(doc))
+	var water := AuthoredWater.create(doc)
+	map.add_child(water)
+	var history := AuthoringHistory.new()
+	var editor := AuthoringEditor.create(doc, map, history)
+
+	var plan_a := StructurePlacement.rect_plan(Vector2(-4.0, 2.5), Vector2(5.0, 4.0), 0.0)
+	var sid := editor.structures.add(editor.structures.lot("core:cottage", plan_a, 7))
+	assert_gt(sid, 0, "structure placed beside river")
+	assert_true(water.is_refreshing(), "adding structure triggers flow refresh")
+	water.finish_refresh()
+	var stamp_a := doc.water_flow_stamp
+	var flow_a := doc.water_flow.duplicate()
+	assert_eq(stamp_a, WaterFlowBaker.stamp(doc), "stamp matches placed structure")
+
+	# Interactive drag: preview() mutates doc.structures without triggering a flow bake, then
+	# set_plan() commits the drag and MUST refresh water_flow to match the new footprint.
+	var plan_b := StructurePlacement.rect_plan(Vector2(2.0, 1.0), Vector2(5.0, 4.0), 0.0)
+	var moved := editor.structures.get_structure(sid)
+	moved.footprint = plan_b
+	assert_true(editor.structures.preview(moved), "drag preview updates doc.structures")
+	assert_false(water.is_refreshing(), "preview() skips flow bake during drag")
+	assert_true(editor.structures.set_plan(sid, plan_b, "Move"), "set_plan() commits drag")
+	assert_true(water.is_refreshing(), "set_plan() after preview() triggers flow refresh")
+	water.finish_refresh()
+	assert_ne(doc.water_flow_stamp, stamp_a, "flow stamp updated for moved footprint")
+	assert_ne(doc.water_flow, flow_a, "flow pixels updated for moved footprint")
+	assert_eq(doc.water_flow_stamp, WaterFlowBaker.stamp(doc), "flow stamp fresh after drag")
+	assert_eq(
+		doc.water_flow,
+		WaterFlowBaker.baked(doc)["flow"],
+		"flow pixels match fresh bake after preview -> set_plan"
+	)
+
+	# WaterEditor.refresh_flow() skips scheduling worker tasks when drawn == false (Painted look)
+	# or when AuthoredWater is outside the scene tree.
+	water.drawn = false
+	editor.water.refresh_flow()
+	assert_false(water.is_refreshing(), "refresh_flow skips worker when water.drawn == false")
+	water.drawn = true
+	var parent := map.get_parent()
+	parent.remove_child(map)
+	editor.water.refresh_flow()
+	assert_false(water.is_refreshing(), "refresh_flow skips worker when water is outside tree")
+	parent.add_child(map)
+	StructureLoadWait.settle(map)

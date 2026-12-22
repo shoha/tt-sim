@@ -755,6 +755,7 @@ func commit_prop_edit() -> void:
 			}
 		)
 	)
+	_sync_obstacle_props(before, after)
 	edited.emit()
 
 
@@ -766,7 +767,8 @@ func cancel_prop_edit() -> void:
 	var cell: Vector2i = _prop_edit.cell
 	var before: Dictionary = _prop_edit.before
 	_prop_edit = {}
-	set_prop_cell(cell, before)
+	if is_instance_valid(props):
+		props.set_cells({cell: before.duplicate(true)}, true)
 
 
 ## Once per frame (BrushTool calls it): carries height work a frame's budget left over
@@ -808,10 +810,28 @@ func _begin_prop_edit(cell: Vector2i, label: String) -> void:
 
 
 ## Sets props cell `cell` to `rows` (asset id -> rows; a copy is kept): the undo and redo of a
-## prop gesture, a live props edit, and the props side of a sculpt's or water edit's.
-func set_prop_cell(cell: Vector2i, rows: Dictionary, animate: bool = true) -> void:
-	if is_instance_valid(props):
-		props.set_cells({cell: rows.duplicate(true)}, animate)
+## prop gesture, a live props edit, and the props side of a sculpt's or water edit's. Pass
+## `sync_flow` false when a multi-cell caller batches the document sync and flow refresh itself.
+func set_prop_cell(
+	cell: Vector2i, rows: Dictionary, animate: bool = true, sync_flow: bool = true
+) -> void:
+	if not is_instance_valid(props):
+		return
+	var before := _cell_rows(cell) if sync_flow else {}
+	var after := rows.duplicate(true)
+	props.set_cells({cell: after}, animate)
+	if sync_flow and not PropRows.same_rows(before, after):
+		_sync_obstacle_props(before, after)
+
+
+func _sync_obstacle_props(before: Dictionary, after: Dictionary) -> void:
+	if document == null or not is_instance_valid(props):
+		return
+	if not WaterEditor.has_obstacle_prop_diff(before, after):
+		return
+	document.props = props.rows_by_asset()
+	if water != null:
+		water.refresh_flow()
 
 
 ## A deep copy of a props cell's rows (asset id -> rows): history must not alias live arrays.

@@ -148,6 +148,32 @@ func _land_dressing(spec: Dictionary, result: Dictionary) -> void:
 		then.call()
 
 
+## Re-bakes the flow map on the map's existing AuthoredWater when rivers exist (after an edit
+## changed crossings, structures, or obstacle props that WaterFlowBaker.collect_obstacles reads).
+## Skips when AuthoredWater is missing, not drawn (Painted TerraSession), or outside the tree.
+func refresh_flow() -> void:
+	var e := _editor()
+	if e == null or e.document == null or not is_instance_valid(e.map_root):
+		return
+	if not WaterFlowBaker.has_river(e.document):
+		return
+	var node := e.map_root.get_node_or_null(AuthoredWater.NODE_NAME) as AuthoredWater
+	if node != null and node.drawn and node.is_inside_tree():
+		node.request_refresh(e.document)
+
+
+## True when any obstacle prop asset differs between cell row maps `before` and `after`.
+static func has_obstacle_prop_diff(before: Dictionary, after: Dictionary) -> bool:
+	for asset_id: String in before:
+		if WaterFlowBaker.is_obstacle_asset(asset_id):
+			if not after.has(asset_id) or before[asset_id] != after[asset_id]:
+				return true
+	for asset_id: String in after:
+		if WaterFlowBaker.is_obstacle_asset(asset_id) and not before.has(asset_id):
+			return true
+	return false
+
+
 ## Once per frame (AuthoringEditor.step_height_work): lands a finished worker job, or runs the
 ## next part of a landing begun on an earlier frame.
 func step() -> void:
