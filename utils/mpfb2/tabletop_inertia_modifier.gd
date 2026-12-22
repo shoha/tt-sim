@@ -86,6 +86,7 @@ var _prev_world_yaw: float = 0.0
 var _has_prev_yaw: bool = false
 var _shader_dirty: bool = false
 var _last_hem_scale: float = -1.0
+var _last_pushed_inertia_vec: Vector4 = Vector4(9999.0, 0.0, 0.0, -1.0)
 var _floor_clamp_weight: float = 0.0
 var _last_pushed_clamp_weight: float = -1.0
 var _last_pushed_clamp_y: float = -9999.0
@@ -111,8 +112,8 @@ func apply_motion_profile(profile: Dictionary) -> void:
 	landing_drop_m = clampf(float(profile.get("landing_drop_m", 0.046)), 0.02, 0.095)
 
 
-## Updates `inertia_hem_scale` on flowing garment meshes from `hip_ratio` and damps to 0.0
-## during collapsed clips (`down01_start`, `down01`) so hems never sway into the floor.
+## Updates `instance_inertia.w` (`inertia_hem_scale`) on flowing garment meshes from
+## `hip_ratio` and damps to 0.0 during collapsed clips (`down01_start`, `down01`).
 func sync_hem_scale(force: bool = false) -> void:
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		_last_gmod_clip_id = String(ground_modifier.get("current_clip_id"))
@@ -120,9 +121,7 @@ func sync_hem_scale(force: bool = false) -> void:
 	if not force and is_equal_approx(target, _last_hem_scale):
 		return
 	_last_hem_scale = target
-	for mi in flowing_garment_meshes:
-		if mi != null and is_instance_valid(mi):
-			mi.set_instance_shader_parameter(&"inertia_hem_scale", target)
+	_push_shader_inertia(last_shader_inertia, force)
 
 
 ## Drives `floor_clamp_weight` (0 -> 1 smoothly during `down01_start` / `down01`, 0 otherwise)
@@ -493,13 +492,19 @@ func _update_shader_inertia() -> void:
 
 
 func _push_shader_inertia(offset: Vector3, force: bool) -> void:
-	if not force and offset.is_equal_approx(last_shader_inertia):
+	var hem := _last_hem_scale if _last_hem_scale >= 0.0 else clampf(hip_ratio, 0.35, 1.35)
+	var packed := Vector4(offset.x, offset.y, offset.z, hem)
+	if not force and packed.is_equal_approx(_last_pushed_inertia_vec):
 		return
+	_last_pushed_inertia_vec = packed
 	last_shader_inertia = offset
 	_shader_dirty = offset.length_squared() > 1.0e-8
 	for mi in inertia_meshes:
 		if mi != null and is_instance_valid(mi):
-			mi.set_instance_shader_parameter(&"inertia_offset", offset)
+			mi.set_instance_shader_parameter(&"instance_inertia", packed)
+	for mi in flowing_garment_meshes:
+		if mi != null and is_instance_valid(mi) and not inertia_meshes.has(mi):
+			mi.set_instance_shader_parameter(&"instance_inertia", packed)
 
 
 func _resolve_skeleton() -> Skeleton3D:
@@ -527,12 +532,10 @@ func _push_floor_clamp(weight: float, floor_y: float, force: bool) -> void:
 	_last_pushed_clamp_weight = weight
 	if y_changed or force:
 		_last_pushed_clamp_y = floor_y
+	var packed := Vector4(weight, _last_pushed_clamp_y, 0.0, 0.0)
 	for mi in floor_clamp_meshes:
 		if mi != null and is_instance_valid(mi):
-			if weight_changed:
-				mi.set_instance_shader_parameter(&"floor_clamp_weight", weight)
-			if y_changed or force:
-				mi.set_instance_shader_parameter(&"floor_clamp_y", floor_y)
+			mi.set_instance_shader_parameter(&"instance_floor_clamp", packed)
 
 
 static func _apply_skel_rot(skel: Skeleton3D, bone_idx: int, q_skel: Quaternion) -> void:

@@ -11,7 +11,13 @@ render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disab
 
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
-uniform vec4 skin_color : source_color = vec4(0.88, 0.68, 0.53, 1.0);
+// Per-instance body & 2D face tint/expression state (slots 5..8 -> 9/16 total).
+instance uniform vec4 skin_color : source_color = vec4(0.88, 0.68, 0.53, 1.0);
+instance uniform vec4 face_eye_color : source_color = vec4(0.18, 0.48, 0.88, 1.0);
+instance uniform vec4 face_brow_color : source_color = vec4(0.28, 0.17, 0.11, 1.0);
+// Packed 2D face state: xy = atlas tile (col, row), z = arcane eye glow [0..1.5], w = reserved.
+instance uniform vec4 face_state = vec4(0.0, 0.0, 0.0, 0.0);
+
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_albedo_texture = false;
 uniform bool stylized_shading = true;
@@ -22,10 +28,6 @@ uniform sampler2D face_atlas_tex : source_color, hint_default_transparent, filte
 uniform sampler2D face_atlas_mask : hint_default_transparent, filter_linear_mipmap, repeat_disable;
 uniform bool face_atlas_enabled = false;
 uniform vec2 face_atlas_grid = vec2(4.0, 2.0);
-uniform vec2 face_atlas_tile = vec2(0.0, 0.0);
-uniform vec4 face_eye_color : source_color = vec4(0.18, 0.48, 0.88, 1.0);
-uniform vec4 face_brow_color : source_color = vec4(0.28, 0.17, 0.11, 1.0);
-uniform float face_arcane_glow : hint_range(0.0, 1.5) = 0.0;
 uniform float face_mip_bias : hint_range(-1.5, 0.5) = -0.35;
 
 group_uniforms skin_detail;
@@ -141,6 +143,8 @@ void fragment() {
 	bool on_face = in_face_uv2;
 
 	if (in_face_uv2) {
+		vec2 face_atlas_tile = face_state.xy;
+		float face_arcane_glow = face_state.z;
 		// Pad inside tile cell to prevent any mipmap bleed from neighboring expression tiles.
 		vec2 cell_uv = clamp(UV2, vec2(0.015), vec2(0.985));
 		vec2 atlas_uv = (face_atlas_tile + cell_uv) / max(face_atlas_grid, vec2(1.0));

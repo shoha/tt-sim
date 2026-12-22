@@ -102,7 +102,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	set_process(_living_idle_enabled or _animation_tree != null)
+	_update_process_enabled()
 
 
 func _enter_tree() -> void:
@@ -116,8 +116,9 @@ func _enter_tree() -> void:
 		_apply_stance(String(recipe.get("stance", CharacterCreatorRecipe.DEFAULT_STANCE)))
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("update_floor_clamp_elevation")
+	invalidate_ground_slope()
 	if is_node_ready():
-		set_process(_living_idle_enabled or _animation_tree != null)
+		_update_process_enabled()
 
 
 func _exit_tree() -> void:
@@ -196,6 +197,8 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 	_apply_stance(String(norm.stance))
 	_apply_ambient_override_to_meshes()
 	set_hidden(is_hidden)
+	invalidate_ground_slope()
+	_step_manual_skeleton_now()
 	return true
 
 
@@ -274,10 +277,11 @@ func set_living_idle_enabled(enabled: bool) -> void:
 		and _emote_timer_s <= 0.0
 	):
 		_emote_timer_s = _rng.randf_range(TABLETOP_EMOTE_MIN_S, TABLETOP_EMOTE_MAX_S)
-	set_process(_living_idle_enabled or _animation_tree != null)
+	_update_process_enabled()
 
 
-## Associates the BoardTokenAnimationTree driving this miniature's AnimationPlayer.
+## Associates the BoardTokenAnimationTree driving this miniature's AnimationPlayer,
+## coupling Skeleton3D modifiers and expression ticks to TokenAnimationLod.
 func bind_animation_tree(anim_tree: Node) -> void:
 	_disconnect_animation_tree()
 	_animation_tree = anim_tree
@@ -287,9 +291,16 @@ func bind_animation_tree(anim_tree: Node) -> void:
 				_animation_tree.connect(&"state_requested", _on_animation_state_requested)
 		if _animation_tree.has_method(&"set_cadence_scale") and not motion_profile.is_empty():
 			_animation_tree.call(&"set_cadence_scale", float(motion_profile.cadence_scale))
+		if (
+			_animation_tree.has_method(&"bind_manual_skeleton")
+			and assembler != null
+			and is_instance_valid(assembler)
+			and assembler.skeleton != null
+		):
+			_animation_tree.call(&"bind_manual_skeleton", assembler.skeleton, _on_lod_step)
 		if _living_idle_enabled and not _one_shot_stance_id.is_empty() and _emote_timer_s <= 0.0:
 			_emote_timer_s = _rng.randf_range(TABLETOP_EMOTE_MIN_S, TABLETOP_EMOTE_MAX_S)
-	set_process(_living_idle_enabled or _animation_tree != null)
+	_update_process_enabled()
 
 
 ## The CharacterAssembler's AnimationPlayer (null if unavailable).
@@ -332,6 +343,7 @@ func on_drag_started() -> void:
 	if expression_controller != null:
 		expression_controller.call("on_drag_started")
 	_touch_animation_lod()
+	_step_manual_skeleton_now()
 
 
 func set_drag_inertia(world_horiz_velocity: Vector3, _delta: float = 0.016) -> void:
@@ -344,6 +356,7 @@ func on_drag_ended(release_velocity: Vector3 = Vector3.ZERO, is_cancel: bool = f
 	_sync_contact_shadow_visibility()
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		ground_modifier.set("is_dragging", false)
+		ground_modifier.call("invalidate_slope_cache")
 	if living_modifier != null and is_instance_valid(living_modifier):
 		living_modifier.set("is_dragging", false)
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
@@ -351,19 +364,29 @@ func on_drag_ended(release_velocity: Vector3 = Vector3.ZERO, is_cancel: bool = f
 	if expression_controller != null:
 		expression_controller.call("on_drag_ended")
 	_touch_animation_lod()
+	_step_manual_skeleton_now()
 
 
 func on_yaw_snap_started(_delta_rad: float) -> void:
+	invalidate_ground_slope()
 	_touch_animation_lod()
 
 
 ## Triggers drop landing squash & rebound (connected automatically to BoardToken.token_landed).
 func on_token_landed(drop_height: float) -> void:
+	invalidate_ground_slope()
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("on_token_landed", drop_height)
 	elif expression_controller != null:
 		expression_controller.call("on_token_landed", drop_height)
 	_touch_animation_lod()
+	_step_manual_skeleton_now()
+
+
+## Marks cached terrain ground-slope raycasts dirty (e.g. after terrain sculpt/refresh).
+func invalidate_ground_slope() -> void:
+	if ground_modifier != null and is_instance_valid(ground_modifier):
+		ground_modifier.call("invalidate_slope_cache")
 
 
 ## Configures optional external world-space look target (e.g. Creator Portrait camera).
@@ -425,18 +448,48 @@ func set_hidden(hidden: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_step_view(delta)
+
+
+## Invoked strictly by TokenAnimationLod whenever this board token's AnimationTree advances,
+## keeping off-screen tokens at 0 modifier steps and 0 expression ticks per frame.
+func _on_lod_step(step_delta: float, _is_full: bool) -> void:
+	_step_view(step_delta)
+
+
+func _step_view(delta: float) -> void:
 	_sync_clip_state_to_modifiers(delta)
 
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		if bool(inertia_modifier.call("is_settling")):
 			_touch_animation_lod()
 
-	if not _living_idle_enabled or _one_shot_stance_id.is_empty():
+	if not _living_idle_enabled or _one_shot_stance_id.is_empty() or delta <= 0.0:
 		return
 	if _emote_timer_s > 0.0:
 		_emote_timer_s -= delta
 		if _emote_timer_s <= 0.0:
 			_trigger_ambient_emote()
+
+
+func _update_process_enabled() -> void:
+	var lod_managed := _animation_tree != null and is_instance_valid(_animation_tree)
+	set_process(not lod_managed and _living_idle_enabled)
+
+
+func _step_manual_skeleton_now() -> void:
+	if (
+		assembler == null
+		or not is_instance_valid(assembler)
+		or assembler.skeleton == null
+		or not assembler.skeleton.is_inside_tree()
+	):
+		return
+	if (
+		assembler.skeleton.modifier_callback_mode_process
+		== Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	):
+		assembler.skeleton.advance(0.0)
 
 
 func _sync_clip_state_to_modifiers(delta: float = 0.0) -> void:
@@ -690,8 +743,8 @@ func _ensure_expression_controller() -> void:
 		return
 	if expression_controller == null:
 		expression_controller = _expression_ctrl_script.new()
-	if assembler != null and assembler.body_material != null:
-		expression_controller.call("bind_material", assembler.body_material)
+	if assembler != null and assembler.body_mesh != null:
+		expression_controller.call("bind_mesh", assembler.body_mesh)
 	var sliders: Dictionary = recipe.get("sliders", {})
 	expression_controller.call("set_demeanor", float(sliders.get("demeanor", 0.0)))
 	expression_controller.call("set_living_enabled", _living_idle_enabled)
@@ -1024,6 +1077,8 @@ func _disconnect_animation_tree() -> void:
 		if _animation_tree.has_signal(&"state_requested"):
 			if _animation_tree.is_connected(&"state_requested", _on_animation_state_requested):
 				_animation_tree.disconnect(&"state_requested", _on_animation_state_requested)
+		if _animation_tree.has_method(&"bind_manual_skeleton"):
+			_animation_tree.call(&"bind_manual_skeleton", null, Callable())
 
 
 func _disconnect_inertia_modifier() -> void:

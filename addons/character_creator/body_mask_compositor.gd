@@ -18,6 +18,16 @@ var composite_texture: ImageTexture
 var _active_masks: Dictionary = {}  # garment_id (String) -> Image (custom programmatic masks)
 var _active_mask_paths: Dictionary = {}  # garment_id (String) -> String (cached file mask paths)
 var _bound_material: ShaderMaterial
+var _bound_mesh: MeshInstance3D
+var _base_albedo_tex: Texture2D
+var _shading_mode: String = CharacterRecipe.SHADING_TTSIM_PAINTED
+var _cutout_enabled: bool = true
+var _skin_color: Color = CharacterRecipe.DEFAULT_SKIN_COLOR
+var _face_eye_color: Color = CharacterRecipe.DEFAULT_EYE_COLOR
+var _face_brow_color: Color = CharacterRecipe.DEFAULT_EYEBROW_COLOR
+var _face_tile: Vector2 = Vector2.ZERO
+var _face_arcane_glow: float = 0.0
+var _material_is_shared: bool = false
 var _batch_depth: int = 0
 var _dirty: bool = false
 var _last_combo_key: String = ""
@@ -29,21 +39,16 @@ func _init(p_resolution: int = DEFAULT_RESOLUTION) -> void:
 	rebuild()
 
 
-func create_body_material(
-	skin_color: Color = CharacterRecipe.DEFAULT_SKIN_COLOR, base_material: Material = null
+## Builds a `body_cutout.gdshader` ShaderMaterial configured with static textures, cutout
+## state, and shading flags (per-token tints and expressions live in instance uniforms).
+static func build_body_shader_material(
+	shading_mode: String, cutout_enabled: bool, cutout_tex: Texture2D, albedo_tex: Texture2D = null
 ) -> ShaderMaterial:
 	var shader := MaterialLibrary.load_shader(BODY_CUTOUT_SHADER_PATH)
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.resource_name = "BaseBodyCutoutMaterial"
 
-	var albedo_tex: Texture2D = null
-
-	if base_material is StandardMaterial3D:
-		var std := base_material as StandardMaterial3D
-		albedo_tex = std.albedo_texture
-
-	mat.set_shader_parameter("skin_color", skin_color)
 	mat.set_shader_parameter("has_albedo_texture", albedo_tex != null)
 	if albedo_tex != null:
 		mat.set_shader_parameter("albedo_texture", albedo_tex)
@@ -76,73 +81,166 @@ func create_body_material(
 	if face_mask != null:
 		mat.set_shader_parameter("face_atlas_mask", face_mask)
 	mat.set_shader_parameter("face_atlas_grid", FACE_ATLAS_GRID)
-	mat.set_shader_parameter("face_atlas_tile", Vector2.ZERO)
-	mat.set_shader_parameter("face_eye_color", CharacterRecipe.DEFAULT_EYE_COLOR)
-	mat.set_shader_parameter("face_brow_color", CharacterRecipe.DEFAULT_EYEBROW_COLOR)
-	mat.set_shader_parameter("face_arcane_glow", 0.0)
 
-	mat.set_shader_parameter("cutout_mask", composite_texture)
+	if cutout_tex != null:
+		mat.set_shader_parameter("cutout_mask", cutout_tex)
 	mat.set_shader_parameter("cutout_threshold", 0.5)
-	mat.set_shader_parameter("cutout_enabled", true)
-	mat.set_shader_parameter("stylized_shading", true)
-	mat.set_shader_parameter("ttsim_painted", true)
+	mat.set_shader_parameter("cutout_enabled", cutout_enabled)
 
-	_bound_material = mat
+	var norm := CharacterRecipe.normalize_shading_mode(shading_mode)
+	var is_painted := norm == CharacterRecipe.SHADING_TTSIM_PAINTED
+	var is_stylized := norm == CharacterRecipe.SHADING_STYLIZED or is_painted
+	mat.set_shader_parameter("stylized_shading", is_stylized)
+	mat.set_shader_parameter("ttsim_painted", is_painted)
 	return mat
+
+
+func create_body_material(
+	skin_color: Color = CharacterRecipe.DEFAULT_SKIN_COLOR,
+	base_material: Material = null,
+	target_mesh: MeshInstance3D = null
+) -> ShaderMaterial:
+	_skin_color = skin_color
+	_base_albedo_tex = null
+	if base_material is StandardMaterial3D:
+		_base_albedo_tex = (base_material as StandardMaterial3D).albedo_texture
+	_bound_mesh = target_mesh
+	_refresh_bound_material()
+	_push_all_instance_params()
+	return _bound_material
+
+
+func bind_mesh(mi: MeshInstance3D) -> void:
+	_bound_mesh = mi
+	if _bound_mesh != null and is_instance_valid(_bound_mesh) and _bound_material != null:
+		_bound_mesh.set_surface_override_material(0, _bound_material)
+	_push_all_instance_params()
+
+
+func get_bound_material() -> ShaderMaterial:
+	return _bound_material
 
 
 func bind_material(mat: ShaderMaterial) -> void:
 	_bound_material = mat
-	if _bound_material != null and composite_texture != null:
+	_material_is_shared = mat != null and bool(mat.get_meta("shared_immutable", false))
+	if _bound_material != null and not _material_is_shared and composite_texture != null:
 		_bound_material.set_shader_parameter("cutout_mask", composite_texture)
 
 
 func set_skin_color(color: Color) -> void:
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("skin_color", color)
+	var changed := not _skin_color.is_equal_approx(color)
+	_skin_color = color
+	if _bound_mesh != null and is_instance_valid(_bound_mesh):
+		if changed or _bound_mesh.get_instance_shader_parameter(&"skin_color") == null:
+			_bound_mesh.set_instance_shader_parameter(&"skin_color", color)
 
 
 func set_face_eye_color(color: Color) -> void:
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("face_eye_color", color)
+	var changed := not _face_eye_color.is_equal_approx(color)
+	_face_eye_color = color
+	if _bound_mesh != null and is_instance_valid(_bound_mesh):
+		if changed or _bound_mesh.get_instance_shader_parameter(&"face_eye_color") == null:
+			_bound_mesh.set_instance_shader_parameter(&"face_eye_color", color)
 
 
 func set_face_brow_color(color: Color) -> void:
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("face_brow_color", color)
+	var changed := not _face_brow_color.is_equal_approx(color)
+	_face_brow_color = color
+	if _bound_mesh != null and is_instance_valid(_bound_mesh):
+		if changed or _bound_mesh.get_instance_shader_parameter(&"face_brow_color") == null:
+			_bound_mesh.set_instance_shader_parameter(&"face_brow_color", color)
 
 
 func set_face_atlas_tile(tile: Vector2) -> void:
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("face_atlas_tile", tile)
+	if _face_tile.is_equal_approx(tile):
+		return
+	_face_tile = tile
+	_push_face_state()
 
 
 func set_face_arcane_glow(glow: float) -> void:
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("face_arcane_glow", clampf(glow, 0.0, 1.5))
+	var clamped := clampf(glow, 0.0, 1.5)
+	if absf(_face_arcane_glow - clamped) <= 0.0005:
+		return
+	_face_arcane_glow = clamped
+	_push_face_state()
 
 
 func set_stylized_shading(enabled: bool) -> void:
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("stylized_shading", enabled)
+	var next_mode := (
+		CharacterRecipe.SHADING_TTSIM_PAINTED
+		if (enabled and _shading_mode == CharacterRecipe.SHADING_TTSIM_PAINTED)
+		else (CharacterRecipe.SHADING_STYLIZED if enabled else CharacterRecipe.SHADING_REALISTIC)
+	)
+	if next_mode != _shading_mode:
+		_shading_mode = next_mode
+		_refresh_bound_material()
 
 
 func set_ttsim_painted(enabled: bool) -> void:
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("ttsim_painted", enabled)
+	var next_mode := (
+		CharacterRecipe.SHADING_TTSIM_PAINTED if enabled else CharacterRecipe.SHADING_STYLIZED
+	)
+	if next_mode != _shading_mode:
+		_shading_mode = next_mode
+		_refresh_bound_material()
 
 
 func set_shading_mode(mode: String) -> void:
 	var norm := CharacterRecipe.normalize_shading_mode(mode)
-	var is_painted := norm == CharacterRecipe.SHADING_TTSIM_PAINTED
-	var is_stylized := norm == CharacterRecipe.SHADING_STYLIZED or is_painted
-	set_stylized_shading(is_stylized)
-	set_ttsim_painted(is_painted)
+	if norm == _shading_mode and _bound_material != null:
+		return
+	_shading_mode = norm
+	_refresh_bound_material()
 
 
 func set_cutout_enabled(enabled: bool) -> void:
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("cutout_enabled", enabled)
+	if _cutout_enabled == enabled and _bound_material != null:
+		return
+	_cutout_enabled = enabled
+	_refresh_bound_material()
+
+
+func _refresh_bound_material() -> void:
+	if _uses_shared_texture:
+		_bound_material = Mpfb2AssetCache.get_shared_body_material(
+			_shading_mode, _cutout_enabled, _last_combo_key, composite_texture, _base_albedo_tex
+		)
+		_material_is_shared = true
+	else:
+		if _bound_material == null or _material_is_shared:
+			_bound_material = build_body_shader_material(
+				_shading_mode, _cutout_enabled, composite_texture, _base_albedo_tex
+			)
+			_material_is_shared = false
+		else:
+			var norm := CharacterRecipe.normalize_shading_mode(_shading_mode)
+			var is_painted := norm == CharacterRecipe.SHADING_TTSIM_PAINTED
+			var is_stylized := norm == CharacterRecipe.SHADING_STYLIZED or is_painted
+			_bound_material.set_shader_parameter("cutout_mask", composite_texture)
+			_bound_material.set_shader_parameter("cutout_enabled", _cutout_enabled)
+			_bound_material.set_shader_parameter("stylized_shading", is_stylized)
+			_bound_material.set_shader_parameter("ttsim_painted", is_painted)
+	if _bound_mesh != null and is_instance_valid(_bound_mesh) and _bound_material != null:
+		_bound_mesh.set_surface_override_material(0, _bound_material)
+
+
+func _push_all_instance_params() -> void:
+	if _bound_mesh == null or not is_instance_valid(_bound_mesh):
+		return
+	_bound_mesh.set_instance_shader_parameter(&"skin_color", _skin_color)
+	_bound_mesh.set_instance_shader_parameter(&"face_eye_color", _face_eye_color)
+	_bound_mesh.set_instance_shader_parameter(&"face_brow_color", _face_brow_color)
+	_push_face_state()
+
+
+func _push_face_state() -> void:
+	if _bound_mesh == null or not is_instance_valid(_bound_mesh):
+		return
+	_bound_mesh.set_instance_shader_parameter(
+		&"face_state", Vector4(_face_tile.x, _face_tile.y, _face_arcane_glow, 0.0)
+	)
 
 
 func begin_batch() -> void:
@@ -233,8 +331,8 @@ func rebuild() -> ImageTexture:
 		composite_image = cached["image"] as Image
 		composite_texture = cached["texture"] as ImageTexture
 		_uses_shared_texture = true
-		if _bound_material != null:
-			_bound_material.set_shader_parameter("cutout_mask", composite_texture)
+		if _bound_material != null or _bound_mesh != null:
+			_refresh_bound_material()
 		return composite_texture
 
 	var pixel_count := resolution * resolution
@@ -279,8 +377,8 @@ func rebuild() -> ImageTexture:
 	else:
 		composite_texture.update(composite_image)
 
-	if _bound_material != null:
-		_bound_material.set_shader_parameter("cutout_mask", composite_texture)
+	if _bound_material != null or _bound_mesh != null:
+		_refresh_bound_material()
 
 	return composite_texture
 

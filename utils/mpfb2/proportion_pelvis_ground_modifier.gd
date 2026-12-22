@@ -24,8 +24,12 @@ const GROUND_DOWN_RATE := 34.0
 const DECAY_RATE := 16.0
 const MAX_PENETRATION_SLOP_M := 0.0025
 const MAX_HOVER_SLOP_M := 0.0045
-const IK_LOD_DISTANCE_M := 18.0
+const IK_LOD_DISTANCE_M := 10.0
+const IK_LOD_DISTANCE_SQ := IK_LOD_DISTANCE_M * IK_LOD_DISTANCE_M
 const SLOPE_RAY_INTERVAL_S := 0.12
+const SLOPE_POS_THRESHOLD_M := 0.001
+const SLOPE_POS_THRESHOLD_SQ := SLOPE_POS_THRESHOLD_M * SLOPE_POS_THRESHOLD_M
+const SLOPE_YAW_THRESHOLD_RAD := 0.00872665  # 0.5 deg
 const SLOPE_MAX_OFFSET_M := 0.12
 const TERRAIN_COLLISION_MASK := 1
 const LEG_ANGULAR_LIMIT_RAD_S := 12.0
@@ -148,6 +152,7 @@ var last_raw_sole_y: float = 0.0
 var last_grounded_sole_y: float = 0.0
 var last_pelvis_y_offset: float = 0.0
 var last_hip_ratio: float = 1.0
+var slope_raycast_count: int = 0
 
 var _pelvis_idx: int = -1
 var _pelvis_parent_idx: int = -1
@@ -175,6 +180,12 @@ var _snap_next: bool = true
 var _slope_timer: float = 0.0
 var _slope_dy_l: float = 0.0
 var _slope_dy_r: float = 0.0
+var _slope_cache_valid: bool = false
+var _slope_dirty: bool = true
+var _slope_cached_pos: Vector3 = Vector3.ZERO
+var _slope_cached_yaw: float = 0.0
+var _slope_cached_pos_q: Vector3i = Vector3i.ZERO
+var _slope_cached_yaw_q: int = 0
 var _prev_ik_active: bool = false
 
 var _foot_target_l: Marker3D = null
@@ -339,6 +350,13 @@ func refresh_rest_contacts(
 ## Requests an immediate ground snap on the next evaluation (e.g. stance change or pose apply).
 func request_snap() -> void:
 	_snap_next = true
+
+
+## Marks the cached terrain ground-slope sample dirty so the next grounded evaluation re-casts.
+func invalidate_slope_cache() -> void:
+	_slope_dirty = true
+	_slope_cache_valid = false
+	_slope_timer = 0.0
 
 
 ## Measures the exact lowest sole contact Y in skeleton space for the current pose of `skel`.
@@ -941,21 +959,52 @@ func _update_leg_ik(skel: Skeleton3D, grounded: bool, dt: float) -> void:
 
 	var wants_slope := grounded and not has_base_disc and _is_near_or_focused(skel)
 	if wants_slope:
-		_slope_timer -= dt
-		if _slope_timer <= 0.0:
-			_slope_timer = SLOPE_RAY_INTERVAL_S
-			_sample_terrain_slope(skel)
+		if _slope_timer > 0.0:
+			_slope_timer = maxf(0.0, _slope_timer - dt)
+		var cur_pos := skel.global_position
+		var fwd := skel.global_transform.basis.z
+		var cur_yaw := atan2(fwd.x, fwd.z)
+		var pos_q := Vector3i(
+			roundi(cur_pos.x * 1000.0), roundi(cur_pos.y * 1000.0), roundi(cur_pos.z * 1000.0)
+		)
+		var yaw_q := roundi(cur_yaw / SLOPE_YAW_THRESHOLD_RAD)
+		var dist_sq := cur_pos.distance_squared_to(_slope_cached_pos)
+		var dyaw := absf(angle_difference(_slope_cached_yaw, cur_yaw))
+		var moved := (
+			not _slope_cache_valid
+			or _slope_dirty
+			or (pos_q != _slope_cached_pos_q and dist_sq > SLOPE_POS_THRESHOLD_SQ)
+			or (yaw_q != _slope_cached_yaw_q and dyaw > SLOPE_YAW_THRESHOLD_RAD)
+		)
+		if moved:
+			var snapped_move := dist_sq > 0.01 or dyaw > 0.1
+			if _slope_dirty or not _slope_cache_valid or snapped_move or _slope_timer <= 0.0:
+				_slope_timer = SLOPE_RAY_INTERVAL_S
+				_sample_terrain_slope(skel)
+				_slope_cached_pos = cur_pos
+				_slope_cached_yaw = cur_yaw
+				_slope_cached_pos_q = pos_q
+				_slope_cached_yaw_q = yaw_q
+				_slope_cache_valid = true
+				_slope_dirty = false
 	else:
-		_slope_dy_l = lerpf(_slope_dy_l, 0.0, 1.0 - exp(-12.0 * dt))
-		_slope_dy_r = lerpf(_slope_dy_r, 0.0, 1.0 - exp(-12.0 * dt))
+		_slope_cache_valid = false
+		if absf(_slope_dy_l) > 1.0e-5 or absf(_slope_dy_r) > 1.0e-5:
+			var decay := 1.0 - exp(-12.0 * dt)
+			_slope_dy_l = lerpf(_slope_dy_l, 0.0, decay)
+			_slope_dy_r = lerpf(_slope_dy_r, 0.0, decay)
+		else:
+			_slope_dy_l = 0.0
+			_slope_dy_r = 0.0
 
 	var has_squash := absf(external_pelvis_drop_y) > 0.0015
 	var has_slope := absf(_slope_dy_l) > 0.003 or absf(_slope_dy_r) > 0.003
 	var enable_ik := grounded and (has_squash or has_slope or force_ik_enabled)
 
 	if not enable_ik:
-		leg_ik.active = false
-		if leg_vel_limit != null and is_instance_valid(leg_vel_limit):
+		if leg_ik.active:
+			leg_ik.active = false
+		if leg_vel_limit != null and is_instance_valid(leg_vel_limit) and leg_vel_limit.active:
 			leg_vel_limit.active = false
 		ik_planted_active = false
 		ik_planted_weight = 0.0
@@ -1019,7 +1068,9 @@ func _is_near_or_focused(skel: Skeleton3D) -> bool:
 	var cam := vp.get_camera_3d()
 	if cam == null:
 		return false
-	return cam.global_position.distance_to(skel.global_position) <= IK_LOD_DISTANCE_M
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL and cam.size > IK_LOD_DISTANCE_M:
+		return false
+	return cam.global_position.distance_squared_to(skel.global_position) <= IK_LOD_DISTANCE_SQ
 
 
 func _sample_terrain_slope(skel: Skeleton3D) -> void:
@@ -1039,6 +1090,7 @@ func _sample_terrain_slope(skel: Skeleton3D) -> void:
 func _raycast_foot_dy(
 	space: PhysicsDirectSpaceState3D, foot_world: Vector3, base_y: float
 ) -> float:
+	slope_raycast_count += 1
 	var from := Vector3(foot_world.x, base_y + 0.45, foot_world.z)
 	var to := Vector3(foot_world.x, base_y - 0.35, foot_world.z)
 	var query := PhysicsRayQueryParameters3D.create(from, to, TERRAIN_COLLISION_MASK)

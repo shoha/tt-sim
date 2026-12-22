@@ -35,11 +35,14 @@ const FULL_HOLD_S := 2.0
 ## The sphere round a token's origin tested against the frustum (a large beast's half-size).
 const CULL_RADIUS_M := 1.5
 
-## Per entry, in parallel: the tree, its token (may be null), the time since its last step, and
-## the time (msec) until which it runs at full rate.
+## Per entry, in parallel: the tree, its token (may be null), the time since its last step,
+## the time (msec) until which it runs at full rate, an optional Skeleton3D switched to MANUAL
+## modifier processing with the mixer, and an optional Callable(delta, is_full) invoked on step.
 var _mixers: Array[AnimationMixer] = []
 var _sources: Array = []  # [AnimationMixer] the players the tree reads, made manual with it
 var _tokens: Array[BoardToken] = []
+var _skeletons: Array[Skeleton3D] = []
+var _step_hooks: Array = []
 var _since := PackedFloat32Array()
 var _full_until := PackedInt64Array()
 var _full := PackedByteArray()  # 1 while the entry runs at full rate
@@ -62,15 +65,26 @@ static func for_viewport(viewport: Viewport) -> TokenAnimationLod:
 	return lod
 
 
-## Takes over `mixer` (the token's AnimationTree) and `sources` (the players it reads, which
-## play nothing themselves); `token` decides its rate (null: idle rules only). The mixer is posed
-## at once, so the skeleton never reaches the renderer in its bind pose (see the header).
-func register(mixer: AnimationMixer, token: BoardToken, sources: Array = []) -> void:
+## Takes over `mixer` (the token's AnimationTree), `sources` (the players it reads, which play
+## nothing themselves), and optional `skeleton` (switched to MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+## so SkeletonModifier3D passes run strictly when the mixer steps) + `step_hook(delta, is_full)`.
+## `token` decides its rate (null: idle rules only). The mixer and skeleton are posed at once so
+## the skeleton never reaches the renderer in its bind pose (see the header).
+func register(
+	mixer: AnimationMixer,
+	token: BoardToken,
+	sources: Array = [],
+	skeleton: Skeleton3D = null,
+	step_hook: Callable = Callable()
+) -> void:
 	if _mixers.has(mixer):
+		set_entry_skeleton(mixer, skeleton, step_hook)
 		return
 	_mixers.append(mixer)
 	_sources.append(sources)
 	_tokens.append(token)
+	_skeletons.append(skeleton)
+	_step_hooks.append(step_hook)
 	# The golden-ratio sequence spreads the phases evenly whatever the count.
 	_phase = fmod(_phase + 0.618034, 1.0)
 	_since.append(_phase / IDLE_HZ)
@@ -80,9 +94,33 @@ func register(mixer: AnimationMixer, token: BoardToken, sources: Array = []) -> 
 	_set_manual(_mixers.size() - 1, true)
 	if mixer.is_inside_tree():
 		mixer.advance(0.0)
+		if step_hook.is_valid():
+			step_hook.call(0.0, true)
+		if skeleton != null and is_instance_valid(skeleton) and skeleton.is_inside_tree():
+			skeleton.advance(0.0)
 
 
-## Hands `mixer` back its own processing and forgets it.
+## Updates the manual Skeleton3D and pre-advance step hook bound to an already-registered mixer.
+func set_entry_skeleton(
+	mixer: AnimationMixer, skeleton: Skeleton3D, step_hook: Callable = Callable()
+) -> void:
+	var i := _mixers.find(mixer)
+	if i < 0:
+		return
+	var prev_skel := _skeletons[i]
+	if prev_skel != skeleton and prev_skel != null and is_instance_valid(prev_skel):
+		prev_skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+	_skeletons[i] = skeleton
+	_step_hooks[i] = step_hook
+	if skeleton != null and is_instance_valid(skeleton):
+		skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+		if step_hook.is_valid():
+			step_hook.call(0.0, true)
+		if skeleton.is_inside_tree():
+			skeleton.advance(0.0)
+
+
+## Hands `mixer` (and any bound Skeleton3D) back its own processing and forgets it.
 func unregister(mixer: AnimationMixer) -> void:
 	var i := _mixers.find(mixer)
 	if i < 0:
@@ -91,6 +129,8 @@ func unregister(mixer: AnimationMixer) -> void:
 	_mixers.remove_at(i)
 	_sources.remove_at(i)
 	_tokens.remove_at(i)
+	_skeletons.remove_at(i)
+	_step_hooks.remove_at(i)
 	_since.remove_at(i)
 	_full_until.remove_at(i)
 	_full.remove_at(i)
@@ -152,6 +192,12 @@ func step(delta: float, camera: Camera3D) -> int:
 				_since[i] = 0.0
 				continue
 		mixer.advance(since)
+		var hook: Variant = _step_hooks[i]
+		if hook is Callable and (hook as Callable).is_valid():
+			(hook as Callable).call(since, full)
+		var skel := _skeletons[i]
+		if skel != null and is_instance_valid(skel) and skel.is_inside_tree():
+			skel.advance(since)
 		_since[i] = 0.0
 		_stepped[i] = 1
 		stepped += 1
@@ -193,3 +239,10 @@ func _set_manual(i: int, manual: bool) -> void:
 	for source in _sources[i]:
 		if is_instance_valid(source):
 			(source as AnimationMixer).callback_mode_process = mode
+	var skel := _skeletons[i]
+	if skel != null and is_instance_valid(skel):
+		skel.modifier_callback_mode_process = (
+			Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+			if manual
+			else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+		)

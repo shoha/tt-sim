@@ -133,10 +133,9 @@ func load_base_character(
 	eyes_mesh = skeleton.get_node_or_null("Eyes") as MeshInstance3D
 	eyebrows_mesh = skeleton.get_node_or_null("Eyebrows") as MeshInstance3D
 
-	# Configure UV cutout mask compositor and body ShaderMaterial.
+	# Configure UV cutout mask compositor and shared body ShaderMaterial.
 	mask_compositor = BodyMaskCompositor.new()
-	body_material = mask_compositor.create_body_material(skin_color, body_orig_mat)
-	body_mesh.set_surface_override_material(0, body_material)
+	body_material = mask_compositor.create_body_material(skin_color, body_orig_mat, body_mesh)
 
 	# Configure morph + rig controller.
 	morph_controller = MorphRigController.new()
@@ -424,6 +423,7 @@ func equip_garment(
 		var mask_path := str(manifest.get("mask_path", "")).strip_edges()
 		if mask_mode != "none" and not mask_path.is_empty():
 			mask_compositor.set_mask_from_path(gid, mask_path)
+			body_material = mask_compositor.get_bound_material()
 
 	# Re-apply any previously configured tint(s) for this garment id.
 	if _garment_tints.has(gid):
@@ -461,6 +461,7 @@ func unequip_slot(slot: String) -> void:
 			mi.free()
 	if mask_compositor != null and not gid.is_empty():
 		mask_compositor.remove_mask(gid)
+		body_material = mask_compositor.get_bound_material()
 	_equipped_slots.erase(slot)
 	_update_layer_tuck_blend_shapes()
 
@@ -558,6 +559,7 @@ func set_shading_mode(mode: String) -> void:
 	shading_mode = CharacterRecipe.normalize_shading_mode(mode)
 	if mask_compositor != null:
 		mask_compositor.set_shading_mode(shading_mode)
+		body_material = mask_compositor.get_bound_material()
 	for facial_mi in _base_submeshes:
 		if facial_mi != null and is_instance_valid(facial_mi) and facial_mi.name != "EyeCornea":
 			_apply_shading_to_mesh(facial_mi, shading_mode)
@@ -644,6 +646,7 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 
 	if mask_compositor != null:
 		mask_compositor.end_batch()
+		body_material = mask_compositor.get_bound_material()
 
 	# Apply all morph weights (resetting unspecified morphs to 0).
 	set_morphs(recipe.morph_weights, true)
@@ -713,6 +716,7 @@ func apply_recipe_baked(
 
 	if mask_compositor != null:
 		mask_compositor.end_batch()
+		body_material = mask_compositor.get_bound_material()
 
 	# Bake BaseBody to 0 blendshapes and strip UV-masked hidden triangles.
 	var mask_combo := mask_compositor.get_mask_combo_key() if mask_compositor != null else ""
@@ -753,6 +757,7 @@ func apply_recipe_baked(
 		elif strip_hidden_body_tris and disable_cutout_when_stripped:
 			cutout_on = false
 		mask_compositor.set_cutout_enabled(cutout_on)
+		body_material = mask_compositor.get_bound_material()
 
 	var tuck_weights := _compute_tuck_weights_for_manifests(manifests_by_slot)
 	for slot_s in ordered_slots:
@@ -931,20 +936,28 @@ func _apply_tint_to_slot(entry: Dictionary, color: Color, target_material: Strin
 			continue
 		for surf_idx in range(mi.mesh.get_surface_count()):
 			var mat := mi.get_surface_override_material(surf_idx)
-			if mat == null:
-				mat = mi.mesh.surface_get_material(surf_idx)
-				if mat != null:
-					mat = mat.duplicate() as Material
-					mi.set_surface_override_material(surf_idx, mat)
-			if mat == null:
+			var src_mat := mat if mat != null else mi.mesh.surface_get_material(surf_idx)
+			if src_mat == null:
 				continue
 			var should_tint := false
 			if not target_material.is_empty():
-				should_tint = (mat.resource_name == target_material)
+				should_tint = (src_mat.resource_name == target_material)
 			else:
-				should_tint = tint_names.is_empty() or tint_names.has(mat.resource_name)
+				should_tint = tint_names.is_empty() or tint_names.has(src_mat.resource_name)
 			if not should_tint:
 				continue
+			if src_mat is ShaderMaterial and bool(src_mat.get_meta("uses_instance_tint", false)):
+				var slot_idx := int(src_mat.get_meta("tint_slot", 0))
+				var param := Mpfb2AssetCache.tint_param_name(slot_idx)
+				var cur_v: Variant = mi.get_instance_shader_parameter(param)
+				if not (cur_v is Color and (cur_v as Color).is_equal_approx(color)):
+					mi.set_instance_shader_parameter(param, color)
+				applied = true
+				continue
+			if mat == null:
+				mat = src_mat.duplicate() as Material
+				mat.resource_name = src_mat.resource_name
+				mi.set_surface_override_material(surf_idx, mat)
 			if mat is StandardMaterial3D:
 				(mat as StandardMaterial3D).albedo_color = color
 				applied = true
@@ -1013,9 +1026,17 @@ static func _apply_shading_to_mesh(mi: MeshInstance3D, mode: String) -> void:
 		if mat is StandardMaterial3D:
 			MaterialLibrary.apply_shading_mode_to_material(mat as StandardMaterial3D, is_stylized)
 		elif mat is ShaderMaterial:
-			MaterialLibrary.apply_shading_mode_to_shader_material(
-				mat as ShaderMaterial, is_stylized, is_painted
-			)
+			var smat := mat as ShaderMaterial
+			if bool(smat.get_meta("shared_immutable", false)):
+				if (
+					bool(smat.get_shader_parameter("stylized_shading")) == is_stylized
+					and bool(smat.get_shader_parameter("ttsim_painted")) == is_painted
+				):
+					continue
+				smat = smat.duplicate() as ShaderMaterial
+				smat.remove_meta("shared_immutable")
+				mi.set_surface_override_material(surf_idx, smat)
+			MaterialLibrary.apply_shading_mode_to_shader_material(smat, is_stylized, is_painted)
 
 
 func _clear_character() -> void:

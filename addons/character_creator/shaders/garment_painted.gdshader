@@ -13,6 +13,8 @@ render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disab
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
 uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// Selects which per-instance surface tint slot (0..2) modulates albedo_color on multi-surface garments.
+uniform int tint_slot : hint_range(0, 2) = 0;
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_albedo_tex = false;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -31,15 +33,16 @@ uniform float foot_dark_strength : hint_range(0.0, 0.5) = 0.18;
 
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
-// Strictly clamped secondary hem inertia offset (nonzero only on flowing cloaks/robes/skirts).
-instance uniform vec3 inertia_offset = vec3(0.0);
-// Smooth world-space ground-plane resting clamp for flowing garments during supine collapse.
-// Declared before inertia_hem_scale so instance uniform indices match hair_cards.gdshader on
-// mixed-shader meshes (e.g. hair_ponytail's hair cards + cloth hair tie).
-instance uniform float floor_clamp_weight : hint_range(0.0, 1.0) = 0.0;
-instance uniform float floor_clamp_y = 0.004;
-// Scales hem band height from character hip_ratio (0.0 damps hem sway during downed clips).
-instance uniform float inertia_hem_scale = 1.0;
+// Per-instance dynamic motion & surface tints (slots 5..9 -> 10/16 total).
+// Slots 5..7 match hair_cards.gdshader identically for mixed-shader meshes (e.g. hair_ponytail).
+// instance_inertia: xyz = clamped hem/tip inertia offset (m), w = inertia_hem_scale.
+instance uniform vec4 instance_inertia = vec4(0.0, 0.0, 0.0, 1.0);
+// instance_floor_clamp: x = floor_clamp_weight [0..1], y = floor_clamp_y (world m).
+instance uniform vec4 instance_floor_clamp = vec4(0.0, 0.004, 0.0, 0.0);
+// Per-surface instance tints (multiplied with material albedo_color; default white for plinths).
+instance uniform vec4 tint_0 : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+instance uniform vec4 tint_1 : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+instance uniform vec4 tint_2 : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float inertia_hem_weight : hint_range(0.0, 1.0) = 0.0;
 
 group_uniforms painted_look;
@@ -57,13 +60,16 @@ varying float f_wob;
 varying float f_brush;
 
 void vertex() {
+	float inertia_hem_scale = instance_inertia.w;
 	if (inertia_hem_weight > 0.001 && inertia_hem_scale > 0.001) {
 		float hem_scale = clamp(inertia_hem_scale, 0.35, 1.35);
 		float hem_w = smoothstep(0.85 * hem_scale, 0.18 * hem_scale, VERTEX.y) * inertia_hem_weight;
-		vec3 clamped = clamp(inertia_offset, vec3(-0.024), vec3(0.024));
+		vec3 clamped = clamp(instance_inertia.xyz, vec3(-0.024), vec3(0.024));
 		float mag = length(clamped);
 		VERTEX += clamped * (hem_w * hem_w) + NORMAL * (mag * 0.18 * hem_w);
 	}
+	float floor_clamp_weight = instance_floor_clamp.x;
+	float floor_clamp_y = instance_floor_clamp.y;
 	if (floor_clamp_weight > 0.001) {
 		float world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 		float clamp_knee = 0.008;
@@ -84,7 +90,8 @@ void fragment() {
 	}
 
 	vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
-	vec3 col = albedo_color.rgb;
+	vec3 inst_tint = tint_slot == 0 ? tint_0.rgb : (tint_slot == 1 ? tint_1.rgb : tint_2.rgb);
+	vec3 col = albedo_color.rgb * inst_tint;
 	if (use_albedo_tex) {
 		// Blend micro-weave softly so fabric reads as broad gouache, never noisy PBR grain.
 		vec3 tcol = texture(albedo_tex, uv).rgb;

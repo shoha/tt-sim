@@ -55,7 +55,9 @@ var living_enabled := true
 var demeanor := 0.0
 var current_tile := TILE_IDLE
 var current_arcane_glow := 0.0
+var step_count := 0
 
+var _mesh: MeshInstance3D = null
 var _material: ShaderMaterial = null
 var _rng := RandomNumberGenerator.new()
 var _last_clip_id := "idle"
@@ -84,12 +86,22 @@ func _init() -> void:
 	_blink_timer_s = _rng.randf_range(BLINK_INTERVAL_MIN_S, BLINK_INTERVAL_MAX_S)
 
 
-## Binds the BaseBody `ShaderMaterial` receiving `face_atlas_tile` and `face_arcane_glow`.
-func bind_material(mat: ShaderMaterial) -> void:
-	_material = mat
+## Binds the BaseBody `MeshInstance3D` receiving the packed `face_state` instance uniform
+## (`xy = face_atlas_tile`, `z = face_arcane_glow`) so tokens share one immutable body material.
+func bind_mesh(mesh: MeshInstance3D) -> void:
+	_mesh = mesh
 	_pushed_tile = Vector2(-1.0, -1.0)
 	_pushed_glow = -1.0
 	_push_uniforms(true)
+
+
+## Binds a standalone `ShaderMaterial` fallback when no `MeshInstance3D` is attached.
+func bind_material(mat: ShaderMaterial) -> void:
+	_material = mat
+	if _mesh == null:
+		_pushed_tile = Vector2(-1.0, -1.0)
+		_pushed_glow = -1.0
+		_push_uniforms(true)
 
 
 ## Updates recipe demeanor slider (`< -0.35` Fierce -> Combat baseline; else Idle baseline).
@@ -245,6 +257,7 @@ func sync_now(clip_id: String, clip_norm_t: float = 0.0) -> void:
 
 ## Advances organic blink & transient timers and updates the shader for the active clip.
 func step(delta: float, clip_id: String, clip_norm_t: float = 0.0) -> void:
+	step_count += 1
 	var dt := clampf(delta, 0.0, 0.25)
 	_last_clip_id = clip_id
 	_last_clip_norm_t = clampf(clip_norm_t, 0.0, 1.0)
@@ -351,11 +364,24 @@ func _evaluate(clip_id: String, clip_norm_t: float) -> void:
 
 
 func _push_uniforms(force: bool) -> void:
+	var tile_changed := force or not current_tile.is_equal_approx(_pushed_tile)
+	var glow_changed := force or absf(current_arcane_glow - _pushed_glow) > 0.001
+	if not tile_changed and not glow_changed:
+		return
+	if _mesh != null and is_instance_valid(_mesh):
+		_mesh.set_instance_shader_parameter(
+			&"face_state", Vector4(current_tile.x, current_tile.y, current_arcane_glow, 0.0)
+		)
+		_pushed_tile = current_tile
+		_pushed_glow = current_arcane_glow
+		return
 	if _material == null or not is_instance_valid(_material):
 		return
-	if force or not current_tile.is_equal_approx(_pushed_tile):
+	if bool(_material.get_meta("shared_immutable", false)):
+		return
+	if tile_changed:
 		_material.set_shader_parameter("face_atlas_tile", current_tile)
 		_pushed_tile = current_tile
-	if force or absf(current_arcane_glow - _pushed_glow) > 0.001:
+	if glow_changed:
 		_material.set_shader_parameter("face_arcane_glow", current_arcane_glow)
 		_pushed_glow = current_arcane_glow

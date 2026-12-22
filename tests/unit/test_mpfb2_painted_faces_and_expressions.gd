@@ -59,10 +59,28 @@ func _spawn_token(archetype_id: String = "paladin") -> BoardToken:
 	return token
 
 
-func _make_body_material() -> ShaderMaterial:
+func _make_body_mesh() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
 	var mat := ShaderMaterial.new()
 	mat.shader = load(BODY_SHADER_PATH) as Shader
-	return mat
+	mi.material_override = mat
+	_scene.add_child(mi)
+	return mi
+
+
+static func _face_tile(mi: MeshInstance3D) -> Vector2:
+	var st: Variant = mi.get_instance_shader_parameter(&"face_state")
+	if st is Vector4:
+		var v := st as Vector4
+		return Vector2(v.x, v.y)
+	return Vector2.ZERO
+
+
+static func _face_glow(mi: MeshInstance3D) -> float:
+	var st: Variant = mi.get_instance_shader_parameter(&"face_state")
+	if st is Vector4:
+		return (st as Vector4).z
+	return 0.0
 
 
 # --- 1. Production socketless 3D head -----------------------------------------------------------
@@ -213,7 +231,9 @@ func test_eye_and_hair_color_changes_update_body_cutout_shader_uniforms_live() -
 	var token := _spawn_token("paladin")
 	var view := AvatarTokenFactory.mpfb2_view_of(token)
 	var mat: ShaderMaterial = view.assembler.body_material
+	var body_mi: MeshInstance3D = view.assembler.body_mesh
 	assert_not_null(mat, "BaseBody ShaderMaterial present")
+	assert_not_null(body_mi, "BaseBody MeshInstance3D present")
 	assert_true(bool(mat.get_shader_parameter("face_atlas_enabled")), "2D face atlas enabled")
 	assert_eq(mat.get_shader_parameter("face_atlas_grid"), Vector2(4.0, 2.0))
 
@@ -224,8 +244,8 @@ func test_eye_and_hair_color_changes_update_body_cutout_shader_uniforms_live() -
 	assert_true(AvatarTokenFactory.set_recipe(token, custom))
 
 	var expected_colors := CharacterCreatorRecipe.resolve_colors(custom)
-	var eye_u: Color = mat.get_shader_parameter("face_eye_color")
-	var brow_u: Color = mat.get_shader_parameter("face_brow_color")
+	var eye_u: Color = body_mi.get_instance_shader_parameter(&"face_eye_color")
+	var brow_u: Color = body_mi.get_instance_shader_parameter(&"face_brow_color")
 	var exp_eye: Color = expected_colors["eyes"]
 	var exp_brow: Color = expected_colors["eyebrows"]
 	assert_almost_eq(eye_u.r, exp_eye.r, 0.002, "face_eye_color.r matches emerald swatch")
@@ -246,8 +266,8 @@ func test_eye_and_hair_color_changes_update_body_cutout_shader_uniforms_live() -
 	var creator: Node = creator_script.open_for_new(_scene)
 	creator.pick_color("eyes", "#8b4ee8")
 	creator.pick_color("hair", "#353d4f")
-	var pmat: ShaderMaterial = creator.preview.view.assembler.body_material
-	var peye: Color = pmat.get_shader_parameter("face_eye_color")
+	var pbody: MeshInstance3D = creator.preview.view.assembler.body_mesh
+	var peye: Color = pbody.get_instance_shader_parameter(&"face_eye_color")
 	var exp_violet := Color.html("#8b4ee8")
 	assert_almost_eq(peye.r, exp_violet.r, 0.002, "creator Eye Color swatch updates face_eye_color")
 	assert_almost_eq(peye.b, exp_violet.b, 0.002, "creator Eye Color swatch updates face_eye_color")
@@ -261,92 +281,74 @@ func test_expression_controller_maps_all_eight_frames_demeanor_and_action_ramps(
 	var ctrl_script: Variant = load(EXPR_CTRL_PATH)
 	assert_not_null(ctrl_script, "mpfb2_expression_controller.gd loads by path")
 	var ctrl: RefCounted = ctrl_script.new()
-	var mat := _make_body_material()
-	ctrl.call("bind_material", mat)
+	var mi := _make_body_mesh()
+	ctrl.call("bind_mesh", mi)
 	ctrl.call("set_rng_seed", 42)
 
 	# Demeanor baseline: Warm/Balanced (>= -0.35) -> Idle; Fierce (< -0.35) -> Combat.
 	ctrl.call("set_demeanor", 0.25)
 	for clip in ["idle", "idle_proud", "walk", "walk_proud", "walk_heavy", "run", "pose_relaxed"]:
 		ctrl.call("sync_now", clip, 0.25)
-		assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "warm %s -> Idle" % clip)
-		assert_almost_eq(float(mat.get_shader_parameter("face_arcane_glow")), 0.0, 0.001)
+		assert_eq(_face_tile(mi), TILE_IDLE, "warm %s -> Idle" % clip)
+		assert_almost_eq(_face_glow(mi), 0.0, 0.001)
 
 	ctrl.call("set_demeanor", -0.50)
 	for clip in ["idle", "walk", "run", "pose_relaxed"]:
 		ctrl.call("sync_now", clip, 0.25)
-		assert_eq(
-			mat.get_shader_parameter("face_atlas_tile"), TILE_COMBAT, "fierce %s -> Combat" % clip
-		)
+		assert_eq(_face_tile(mi), TILE_COMBAT, "fierce %s -> Combat" % clip)
 
 	# Combat / Heroic clips always select Combat even with Warm demeanor.
 	ctrl.call("set_demeanor", 0.75)
 	for clip in ["combat_idle", "pose_heroic"]:
 		ctrl.call("sync_now", clip, 0.25)
-		assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_COMBAT, "%s -> Combat" % clip)
+		assert_eq(_face_tile(mi), TILE_COMBAT, "%s -> Combat" % clip)
 
 	# attack_melee ramps Combat -> Attack across slash window -> Combat.
 	ctrl.call("sync_now", "attack_melee", 0.05)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_COMBAT, "attack windup -> Combat")
+	assert_eq(_face_tile(mi), TILE_COMBAT, "attack windup -> Combat")
 	ctrl.call("sync_now", "attack_melee", 0.42)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"), TILE_ATTACK, "attack slash -> Battle Cry"
-	)
+	assert_eq(_face_tile(mi), TILE_ATTACK, "attack slash -> Battle Cry")
 	ctrl.call("sync_now", "attack_melee", 0.88)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_COMBAT, "attack recovery -> Combat")
+	assert_eq(_face_tile(mi), TILE_COMBAT, "attack recovery -> Combat")
 
 	# cast_spell selects Cast + luminous arcane eye glow peaking across cast peak.
 	ctrl.call("sync_now", "cast_spell", 0.50)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_CAST, "cast_spell -> Cast")
-	assert_gt(
-		float(mat.get_shader_parameter("face_arcane_glow")),
-		0.80,
-		"cast_spell activates arcane eye luminescence"
-	)
+	assert_eq(_face_tile(mi), TILE_CAST, "cast_spell -> Cast")
+	assert_gt(_face_glow(mi), 0.80, "cast_spell activates arcane eye luminescence")
 
 	# damage01 -> instant Hurt (> <) recoil, zero glow.
 	ctrl.call("sync_now", "damage01", 0.10)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_HURT, "damage01 -> Hurt (> <)")
-	assert_almost_eq(float(mat.get_shader_parameter("face_arcane_glow")), 0.0, 0.001)
+	assert_eq(_face_tile(mi), TILE_HURT, "damage01 -> Hurt (> <)")
+	assert_almost_eq(_face_glow(mi), 0.0, 0.001)
 
 	# victory -> Victory (^ ^), wave -> friendly smile / Victory accent across peak.
 	ctrl.call("sync_now", "victory", 0.50)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_VICTORY, "victory -> Joy (^ ^)")
+	assert_eq(_face_tile(mi), TILE_VICTORY, "victory -> Joy (^ ^)")
 	ctrl.call("sync_now", "wave", 0.05)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "wave entry -> friendly smile"
-	)
+	assert_eq(_face_tile(mi), TILE_IDLE, "wave entry -> friendly smile")
 	ctrl.call("sync_now", "wave", 0.48)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_VICTORY, "wave peak -> Joy accent")
+	assert_eq(_face_tile(mi), TILE_VICTORY, "wave peak -> Joy accent")
 
 	# KO holds across down01_start & down01 until revive() smoothly wakes via a blink.
 	ctrl.call("sync_now", "down01_start", 0.30)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_KO, "down01_start -> KO")
+	assert_eq(_face_tile(mi), TILE_KO, "down01_start -> KO")
 	ctrl.call("step", 6.0, "down01", 0.50)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"), TILE_KO, "down01 holds KO without blinking"
-	)
+	assert_eq(_face_tile(mi), TILE_KO, "down01 holds KO without blinking")
 
 	ctrl.call("on_revive")
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_BLINK, "revive wakes via Blink")
+	assert_eq(_face_tile(mi), TILE_BLINK, "revive wakes via Blink")
 	# Even if AnimationTree is mid-crossfade out of down01 on next frame, stay waking cleanly.
 	ctrl.call("step", 0.05, "down01", 0.55)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"),
-		TILE_BLINK,
-		"wake blink holds through crossfade"
-	)
+	assert_eq(_face_tile(mi), TILE_BLINK, "wake blink holds through crossfade")
 	ctrl.call("step", 0.16, "idle", 0.10)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "wakes cleanly to Idle baseline"
-	)
+	assert_eq(_face_tile(mi), TILE_IDLE, "wakes cleanly to Idle baseline")
 
 
 func test_organic_blink_drag_focus_and_heavy_drop_thud_wince() -> void:
 	var ctrl_script: Variant = load(EXPR_CTRL_PATH)
 	var ctrl: RefCounted = ctrl_script.new()
-	var mat := _make_body_material()
-	ctrl.call("bind_material", mat)
+	var mi := _make_body_mesh()
+	ctrl.call("bind_mesh", mi)
 	ctrl.call("set_rng_seed", 1337)
 	ctrl.call("set_demeanor", 0.0)
 
@@ -355,7 +357,7 @@ func test_organic_blink_drag_focus_and_heavy_drop_thud_wince() -> void:
 	var returned_to_idle := false
 	for _i in 130:
 		ctrl.call("step", 0.05, "idle", 0.0)
-		var tile: Vector2 = mat.get_shader_parameter("face_atlas_tile")
+		var tile := _face_tile(mi)
 		if tile == TILE_BLINK:
 			blink_frames += 1
 		elif blink_frames > 0 and tile == TILE_IDLE:
@@ -370,91 +372,77 @@ func test_organic_blink_drag_focus_and_heavy_drop_thud_wince() -> void:
 	ctrl.call("set_living_enabled", false)
 	for _i in 120:
 		ctrl.call("step", 0.05, "idle", 0.0)
-		assert_eq(
-			mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "no blinks when living=false"
-		)
+		assert_eq(_face_tile(mi), TILE_IDLE, "no blinks when living=false")
 	ctrl.call("set_living_enabled", true)
 
 	# Drag pickup shows focused Combat expression; drag end restores Idle.
 	ctrl.call("on_drag_started")
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_COMBAT, "drag pickup -> focused")
+	assert_eq(_face_tile(mi), TILE_COMBAT, "drag pickup -> focused")
 	ctrl.call("on_drag_ended")
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "drag end -> Idle")
+	assert_eq(_face_tile(mi), TILE_IDLE, "drag end -> Idle")
 
 	# Light landing (< 0.30m) does NOT wince; heavy drop thud (>= 0.30m) triggers micro-wince.
 	ctrl.call("on_token_landed", 0.15)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "light drop 0.15m -> no wince"
-	)
+	assert_eq(_face_tile(mi), TILE_IDLE, "light drop 0.15m -> no wince")
 	ctrl.call("on_token_landed", 0.35)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"), TILE_HURT, "heavy drop 0.35m -> micro-wince"
-	)
+	assert_eq(_face_tile(mi), TILE_HURT, "heavy drop 0.35m -> micro-wince")
 	ctrl.call("step", 0.22, "idle", 0.0)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "recovers cleanly after thud")
+	assert_eq(_face_tile(mi), TILE_IDLE, "recovers cleanly after thud")
 
 
 func test_live_board_token_and_character_creator_sync_expressions() -> void:
 	var token := _spawn_token("tavern_bard")
 	var view := AvatarTokenFactory.mpfb2_view_of(token)
-	var mat: ShaderMaterial = view.assembler.body_material
+	var body_mi: MeshInstance3D = view.assembler.body_mesh
 	assert_not_null(view.expression_controller, "Mpfb2TokenView wires ExpressionController")
 
 	# Warm bard starts at Idle baseline.
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE)
+	assert_eq(_face_tile(body_mi), TILE_IDLE)
 
 	# BoardToken health transitions drive Hurt -> KO -> Revive wake-blink immediately.
 	token.take_damage(-20)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_HURT, "BoardToken damage -> Hurt")
+	assert_eq(_face_tile(body_mi), TILE_HURT, "BoardToken damage -> Hurt")
 
 	token.take_damage(-200)
 	assert_false(token.is_alive)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_KO, "BoardToken lethal hit -> KO")
+	assert_eq(_face_tile(body_mi), TILE_KO, "BoardToken lethal hit -> KO")
 	# Explicit health-driven KO must remain locked even if AnimationTree briefly reports battlewait01.
 	view.expression_controller.call("step", 0.05, "battlewait01", 0.10)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"),
-		TILE_KO,
-		"explicit KO holds across state machine blend frames"
-	)
+	assert_eq(_face_tile(body_mi), TILE_KO, "explicit KO holds across state machine blend frames")
 
 	token.revive()
 	assert_true(token.is_alive)
-	assert_eq(
-		mat.get_shader_parameter("face_atlas_tile"), TILE_BLINK, "BoardToken revive -> wake blink"
-	)
+	assert_eq(_face_tile(body_mi), TILE_BLINK, "BoardToken revive -> wake blink")
 
 	# Heavy landing via BoardToken.token_landed drives micro-wince through TabletopInertiaModifier.
 	view.expression_controller.call("step", 0.20, "idle", 0.0)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_IDLE)
+	assert_eq(_face_tile(body_mi), TILE_IDLE)
 	token.token_landed.emit(0.42)
-	assert_eq(mat.get_shader_parameter("face_atlas_tile"), TILE_HURT, "token_landed 0.42m -> wince")
+	assert_eq(_face_tile(body_mi), TILE_HURT, "token_landed 0.42m -> wince")
 
 	# Character Creator stance clicks & Demeanor slider update live preview expressions immediately.
 	var creator_script: Variant = load(CREATOR_PATH)
 	var creator: Node = creator_script.open_for_new(_scene)
-	var pmat: ShaderMaterial = creator.preview.view.assembler.body_material
+	var pbody: MeshInstance3D = creator.preview.view.assembler.body_mesh
 
 	creator.pick_stance("cast_spell")
-	assert_eq(pmat.get_shader_parameter("face_atlas_tile"), TILE_CAST, "creator Cast Spell -> Cast")
-	assert_gt(float(pmat.get_shader_parameter("face_arcane_glow")), 0.1, "creator Cast Spell glows")
+	assert_eq(_face_tile(pbody), TILE_CAST, "creator Cast Spell -> Cast")
+	assert_gt(_face_glow(pbody), 0.1, "creator Cast Spell glows")
 
 	creator.pick_stance("victory")
-	assert_eq(pmat.get_shader_parameter("face_atlas_tile"), TILE_VICTORY, "creator Victory -> Joy")
+	assert_eq(_face_tile(pbody), TILE_VICTORY, "creator Victory -> Joy")
 
 	creator.pick_stance("combat_idle")
-	assert_eq(
-		pmat.get_shader_parameter("face_atlas_tile"), TILE_COMBAT, "creator Combat Ready -> Combat"
-	)
+	assert_eq(_face_tile(pbody), TILE_COMBAT, "creator Combat Ready -> Combat")
 
 	creator.pick_stance("idle")
 	creator.set_slider("demeanor", -0.80)
 	creator.flush_pending_sliders()
-	assert_eq(pmat.get_shader_parameter("face_atlas_tile"), TILE_COMBAT, "creator Fierce -> Combat")
+	assert_eq(_face_tile(pbody), TILE_COMBAT, "creator Fierce -> Combat")
 
 	creator.set_slider("demeanor", 0.80)
 	creator.flush_pending_sliders()
-	assert_eq(pmat.get_shader_parameter("face_atlas_tile"), TILE_IDLE, "creator Warm -> Idle")
+	assert_eq(_face_tile(pbody), TILE_IDLE, "creator Warm -> Idle")
 	creator.cancel()
 
 

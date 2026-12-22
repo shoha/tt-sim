@@ -727,10 +727,9 @@ func test_true_lbs_skinned_soles_plinth_rim_and_collapse_across_all_six_archetyp
 			if stance == "idle":
 				for cm_v in clamp_meshes:
 					var cm := cm_v as MeshInstance3D
+					var fc: Vector4 = cm.get_instance_shader_parameter(&"instance_floor_clamp")
 					assert_lte(
-						float(cm.get_instance_shader_parameter(&"floor_clamp_weight")),
-						0.001,
-						"%s %s standing floor_clamp_weight == 0" % [arch_id, cm.name]
+						fc.x, 0.001, "%s %s standing floor_clamp_weight == 0" % [arch_id, cm.name]
 					)
 
 		# B. Plinth rim check (boot max_r < 0.470 m) on all static/combat/idle stances.
@@ -780,8 +779,9 @@ func test_true_lbs_skinned_soles_plinth_rim_and_collapse_across_all_six_archetyp
 				var plinth_top_y := skel.global_position.y
 				for cm_v in clamp_meshes:
 					var cm := cm_v as MeshInstance3D
-					var cw := float(cm.get_instance_shader_parameter(&"floor_clamp_weight"))
-					var cy := float(cm.get_instance_shader_parameter(&"floor_clamp_y"))
+					var fc: Vector4 = cm.get_instance_shader_parameter(&"instance_floor_clamp")
+					var cw := fc.x
+					var cy := fc.y
 					assert_gt(
 						cw, 0.9, "%s %s %s floor_clamp_weight > 0.9" % [arch_id, down_clip, cm.name]
 					)
@@ -813,8 +813,9 @@ func test_true_lbs_skinned_soles_plinth_rim_and_collapse_across_all_six_archetyp
 			var elev_top_y := skel.global_position.y
 			for cm_v in clamp_meshes:
 				var cm := cm_v as MeshInstance3D
+				var fc_e: Vector4 = cm.get_instance_shader_parameter(&"instance_floor_clamp")
 				assert_gte(
-					float(cm.get_instance_shader_parameter(&"floor_clamp_y")),
+					fc_e.y,
 					elev_top_y,
 					"elevated Paladin %s floor_clamp_y tracks y=+2.50m" % cm.name
 				)
@@ -854,9 +855,9 @@ func test_true_lbs_skinned_soles_plinth_rim_and_collapse_across_all_six_archetyp
 			var stone_clamp: Array = imod.get("floor_clamp_meshes")
 			for cm_v in stone_clamp:
 				var cm := cm_v as MeshInstance3D
-				var cy := float(cm.get_instance_shader_parameter(&"floor_clamp_y"))
+				var fc_s: Vector4 = cm.get_instance_shader_parameter(&"instance_floor_clamp")
 				assert_gte(
-					cy,
+					fc_s.y,
 					CharacterCreatorRecipe.BASE_HEIGHT_M,
 					"stone plinth supine floor_clamp_y >= 0.060 m on %s" % cm.name
 				)
@@ -922,26 +923,22 @@ func test_draggable_token_local_lean_axis_tracked_tween_and_shader_hem_scale() -
 	assert_false(reset_tw.is_valid(), "previous lean reset tween is killed on rapid re-grab")
 	d90._on_dragging_canceled()
 
-	# P2-3: garment_painted.gdshader inertia_hem_scale scales with hip_ratio and damps on down01.
+	# P2-3: garment_painted.gdshader instance_inertia.w scales with hip_ratio and damps on down01.
 	var imod: SkeletonModifier3D = v0.inertia_modifier
 	var flowing: Array = imod.get("flowing_garment_meshes")
 	assert_gt(flowing.size(), 0, "Paladin cloak_traveler registered in flowing_garment_meshes")
 	var cloak_mi := flowing[0] as MeshInstance3D
-	var stand_scale := float(cloak_mi.get_instance_shader_parameter(&"inertia_hem_scale"))
+	var stand_vec: Vector4 = cloak_mi.get_instance_shader_parameter(&"instance_inertia")
 	assert_almost_eq(
-		stand_scale,
+		stand_vec.w,
 		v0.assembler.skeleton.motion_scale,
 		0.01,
 		"standing inertia_hem_scale tracks hip_ratio"
 	)
 	imod.set("current_clip_id", "down01")
 	imod.call("sync_hem_scale")
-	assert_almost_eq(
-		float(cloak_mi.get_instance_shader_parameter(&"inertia_hem_scale")),
-		0.0,
-		0.001,
-		"inertia_hem_scale damps to 0.0 during down01"
-	)
+	var down_vec: Vector4 = cloak_mi.get_instance_shader_parameter(&"instance_inertia")
+	assert_almost_eq(down_vec.w, 0.0, 0.001, "inertia_hem_scale damps to 0.0 during down01")
 
 
 # --- 8. Production Mixamo Library Track Hygiene, Provenance & Quat Continuity -----------------

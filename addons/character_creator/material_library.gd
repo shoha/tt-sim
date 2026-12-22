@@ -482,12 +482,42 @@ static func apply_garment_materials(
 	var count := 0
 	for surf_idx in range(mi.mesh.get_surface_count()):
 		var mat := mi.get_surface_override_material(surf_idx)
+		var src_mat := mat if mat != null else mi.mesh.surface_get_material(surf_idx)
+		if src_mat == null:
+			continue
+		if is_painted and src_mat is StandardMaterial3D:
+			var std := src_mat as StandardMaterial3D
+			var preset := resolve_preset_id(std.resource_name, manifest)
+			if preset == PRESET_HAIR_CARDS:
+				var smat := Mpfb2AssetCache.get_shared_hair_cards_material(
+					std.resource_name, is_stylized, "hair", true
+				)
+				mi.set_surface_override_material(surf_idx, smat)
+				mi.set_instance_shader_parameter(&"tint_0", std.albedo_color)
+				count += 1
+				continue
+			if not preset.is_empty():
+				var gid := str(manifest.get("id", ""))
+				var hem_w := (
+					0.85
+					if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]
+					else 0.0
+				)
+				var slot_idx := clampi(surf_idx, 0, 2)
+				var pmat := Mpfb2AssetCache.get_shared_garment_painted_material(
+					preset, std.resource_name, slot_idx, hem_w, std.albedo_texture
+				)
+				mi.set_surface_override_material(surf_idx, pmat)
+				mi.set_instance_shader_parameter(
+					Mpfb2AssetCache.tint_param_name(slot_idx), std.albedo_color
+				)
+				count += 1
+				continue
+
 		if mat == null:
-			mat = mi.mesh.surface_get_material(surf_idx)
-			if mat != null:
-				mat = mat.duplicate() as Material
-				mat.resource_name = mi.mesh.surface_get_material(surf_idx).resource_name
-				mi.set_surface_override_material(surf_idx, mat)
+			mat = src_mat.duplicate() as Material
+			mat.resource_name = src_mat.resource_name
+			mi.set_surface_override_material(surf_idx, mat)
 		if mat is StandardMaterial3D:
 			var std := mat as StandardMaterial3D
 			var preset := resolve_preset_id(std.resource_name, manifest)
@@ -497,16 +527,6 @@ static func apply_garment_materials(
 				)
 				smat.resource_name = std.resource_name
 				mi.set_surface_override_material(surf_idx, smat)
-				count += 1
-			elif is_painted and not preset.is_empty():
-				var pmat := create_garment_painted_material(
-					preset, std.albedo_color, std.albedo_texture
-				)
-				pmat.resource_name = std.resource_name
-				var gid := str(manifest.get("id", ""))
-				if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]:
-					pmat.set_shader_parameter("inertia_hem_weight", 0.85)
-				mi.set_surface_override_material(surf_idx, pmat)
 				count += 1
 			elif not preset.is_empty():
 				if apply_preset_to_material(std, preset, is_stylized):

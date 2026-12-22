@@ -12,6 +12,7 @@ extends RefCounted
 ## spawns and cleanups leak zero orphan nodes. Call clear_caches() in teardown or tests.
 
 const MASK_THRESHOLD_BYTE := 128
+const TINT_PARAM_NAMES: Array[StringName] = [&"tint_0", &"tint_1", &"tint_2"]
 const TUCK_MORPH_NAMES: PackedStringArray = [
 	"tuck_under_armor",
 	"tuck_under_skirt",
@@ -32,6 +33,9 @@ static var _body_strip_plan_cache: Dictionary = {}  # glb|combo -> Dictionary
 static var _baked_mesh_cache: Dictionary = {}  # bake_key -> ArrayMesh
 static var _foot_contacts_cache: Dictionary = {}  # contact_key -> Dictionary
 static var _collapse_contacts_cache: Dictionary = {}  # contact_key -> Array[Dictionary]
+static var _shared_body_materials: Dictionary = {}  # key -> ShaderMaterial
+static var _shared_garment_materials: Dictionary = {}  # key -> ShaderMaterial
+static var _shared_hair_materials: Dictionary = {}  # key -> ShaderMaterial
 
 static var _stats_baked_hits: int = 0
 static var _stats_baked_misses: int = 0
@@ -39,7 +43,7 @@ static var _stats_contacts_hits: int = 0
 static var _stats_contacts_misses: int = 0
 
 
-## Releases all cached templates, baked meshes, masks, libraries, and contact tables.
+## Releases all cached templates, baked meshes, masks, libraries, materials, and contact tables.
 static func clear_caches() -> void:
 	_base_templates.clear()
 	_garment_templates.clear()
@@ -54,6 +58,9 @@ static func clear_caches() -> void:
 	_baked_mesh_cache.clear()
 	_foot_contacts_cache.clear()
 	_collapse_contacts_cache.clear()
+	_shared_body_materials.clear()
+	_shared_garment_materials.clear()
+	_shared_hair_materials.clear()
 	MaterialLibrary.clear_caches()
 	if ResourceLoader.has_cached("res://scenes/board_token/mpfb2_token_view.gd"):
 		load("res://scenes/board_token/mpfb2_token_view.gd").call("clear_static_caches")
@@ -77,11 +84,118 @@ static func get_cache_stats() -> Dictionary:
 		"baked_meshes": _baked_mesh_cache.size(),
 		"foot_contacts": _foot_contacts_cache.size(),
 		"collapse_contacts": _collapse_contacts_cache.size(),
+		"shared_body_materials": _shared_body_materials.size(),
+		"shared_garment_materials": _shared_garment_materials.size(),
+		"shared_hair_materials": _shared_hair_materials.size(),
 		"baked_hits": _stats_baked_hits,
 		"baked_misses": _stats_baked_misses,
 		"contacts_hits": _stats_contacts_hits,
 		"contacts_misses": _stats_contacts_misses,
 	}
+
+
+## Returns the per-instance tint shader parameter name (`tint_0`..`tint_2`) for `slot_idx`.
+static func tint_param_name(slot_idx: int) -> StringName:
+	return TINT_PARAM_NAMES[clampi(slot_idx, 0, TINT_PARAM_NAMES.size() - 1)]
+
+
+## Returns a shared immutable `body_cutout.gdshader` ShaderMaterial keyed by shading mode,
+## cutout state, composite mask texture, and base albedo texture; per-token colors and
+## expression state are supplied via MeshInstance3D instance shader parameters.
+static func get_shared_body_material(
+	shading_mode: String,
+	cutout_enabled: bool,
+	mask_combo: String,
+	cutout_texture: Texture2D,
+	base_albedo_tex: Texture2D = null
+) -> ShaderMaterial:
+	var norm_mode := CharacterRecipe.normalize_shading_mode(shading_mode)
+	var cutout_rid := cutout_texture.get_rid().get_id() if cutout_texture != null else 0
+	var albedo_rid := base_albedo_tex.get_rid().get_id() if base_albedo_tex != null else 0
+	var key := (
+		"body|%s|%d|%s|%d|%d"
+		% [norm_mode, 1 if cutout_enabled else 0, mask_combo, cutout_rid, albedo_rid]
+	)
+	if _shared_body_materials.has(key):
+		return _shared_body_materials[key] as ShaderMaterial
+
+	var mat := BodyMaskCompositor.build_body_shader_material(
+		norm_mode, cutout_enabled, cutout_texture, base_albedo_tex
+	)
+	mat.set_meta("shared_immutable", true)
+	_shared_body_materials[key] = mat
+	return mat
+
+
+## Returns a shared immutable `garment_painted.gdshader` ShaderMaterial keyed by preset,
+## material name, tint slot (0..2), hem inertia weight, texture, and shader overrides.
+## Per-token surface colors are supplied via `tint_0`..`tint_2` instance shader parameters.
+static func get_shared_garment_painted_material(
+	preset_id: String,
+	material_name: String,
+	tint_slot: int,
+	inertia_hem_weight: float = 0.0,
+	base_albedo_tex: Texture2D = null,
+	overrides: Dictionary = {}
+) -> ShaderMaterial:
+	var slot := clampi(tint_slot, 0, 2)
+	var tex_rid := base_albedo_tex.get_rid().get_id() if base_albedo_tex != null else 0
+	var ov_sig := ""
+	if not overrides.is_empty():
+		var keys: Array = overrides.keys()
+		keys.sort()
+		var parts := PackedStringArray()
+		for k in keys:
+			parts.append("%s=%s" % [String(k), str(overrides[k])])
+		ov_sig = ";".join(parts)
+	var key := (
+		"gp|%s|%s|%d|%.3f|%d|%s"
+		% [preset_id, material_name, slot, inertia_hem_weight, tex_rid, ov_sig]
+	)
+	if _shared_garment_materials.has(key):
+		return _shared_garment_materials[key] as ShaderMaterial
+
+	var smat := MaterialLibrary.create_garment_painted_material(
+		preset_id, Color.WHITE, base_albedo_tex, overrides
+	)
+	if not material_name.is_empty():
+		smat.resource_name = material_name
+	smat.set_shader_parameter("albedo_color", Color.WHITE)
+	smat.set_shader_parameter("tint_slot", slot)
+	smat.set_shader_parameter("inertia_hem_weight", inertia_hem_weight)
+	smat.set_meta("uses_instance_tint", true)
+	smat.set_meta("tint_slot", slot)
+	smat.set_meta("shared_immutable", true)
+	_shared_garment_materials[key] = smat
+	return smat
+
+
+## Returns a shared immutable `hair_cards.gdshader` ShaderMaterial keyed by material name,
+## card kind, and shading flags; per-token hair color is supplied via `tint_0`.
+static func get_shared_hair_cards_material(
+	material_name: String,
+	stylized: bool = true,
+	card_kind: String = "hair",
+	ttsim_painted: bool = true
+) -> ShaderMaterial:
+	var key := (
+		"hc|%s|%d|%s|%d"
+		% [material_name, 1 if stylized else 0, card_kind, 1 if ttsim_painted else 0]
+	)
+	if _shared_hair_materials.has(key):
+		return _shared_hair_materials[key] as ShaderMaterial
+
+	var smat := MaterialLibrary.create_hair_cards_material(
+		Color.WHITE, stylized, card_kind, ttsim_painted
+	)
+	if not material_name.is_empty():
+		smat.resource_name = material_name
+	smat.set_shader_parameter("hair_color", Color.WHITE)
+	smat.set_meta("uses_instance_tint", true)
+	smat.set_meta("tint_slot", 0)
+	smat.set_meta("shared_immutable", true)
+	_shared_hair_materials[key] = smat
+	return smat
 
 
 ## Loads and caches the parsed base character GLB structure as pure Resource/value data.
