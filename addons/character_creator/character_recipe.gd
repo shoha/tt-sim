@@ -5,7 +5,7 @@ extends Resource
 ## garment material tints, skin color, and preset metadata.
 
 const SCHEMA_VERSION := 1
-const DEFAULT_SKIN_COLOR := Color(0.84, 0.67, 0.55, 1.0)
+const DEFAULT_SKIN_COLOR := Color(0.878, 0.682, 0.533, 1.0)
 const DEFAULT_EYE_COLOR := Color(0.36, 0.56, 0.78, 1.0)
 const DEFAULT_EYEBROW_COLOR := Color(0.18, 0.13, 0.09, 1.0)
 const SHADING_REALISTIC := "realistic"
@@ -55,7 +55,10 @@ func get_garment_tint(garment_id: String, default_color: Color = Color.WHITE) ->
 
 
 func set_garment_material_tint(garment_id: String, material_name: String, color: Color) -> void:
-	if not garment_material_tints.has(garment_id) or not (garment_material_tints[garment_id] is Dictionary):
+	if (
+		not garment_material_tints.has(garment_id)
+		or not (garment_material_tints[garment_id] is Dictionary)
+	):
 		garment_material_tints[garment_id] = {}
 	(garment_material_tints[garment_id] as Dictionary)[material_name] = color
 
@@ -151,7 +154,9 @@ static func from_dict(data: Dictionary) -> CharacterRecipe:
 	recipe.skin_color = _parse_color(data.get("skin_color", null), DEFAULT_SKIN_COLOR)
 	recipe.eye_color = _parse_color(data.get("eye_color", null), DEFAULT_EYE_COLOR)
 	recipe.eyebrow_color = _parse_color(data.get("eyebrow_color", null), DEFAULT_EYEBROW_COLOR)
-	recipe.shading_mode = normalize_shading_mode(str(data.get("shading_mode", SHADING_TTSIM_PAINTED)))
+	recipe.shading_mode = normalize_shading_mode(
+		str(data.get("shading_mode", SHADING_TTSIM_PAINTED))
+	)
 
 	var raw_morphs: Variant = data.get("morph_weights", {})
 	if raw_morphs is Dictionary:

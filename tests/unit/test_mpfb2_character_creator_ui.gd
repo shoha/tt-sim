@@ -185,7 +185,12 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 
 	creator.pick_archetype("archmage")
 	assert_eq(String(creator.recipe.archetype), "archmage")
-	assert_eq(String(creator.recipe.base_style), "brass")
+	assert_eq(String(creator.recipe.base_style), "none")
+	assert_false(creator.preview.view.has_base_disc(), "default base_style='none' hides plinth")
+	assert_true(
+		creator.preview.view.has_contact_shadow(), "default base_style='none' shows contact shadow"
+	)
+	assert_almost_eq(creator.preview.view.assembler.position.y, 0.0, 0.0001)
 	_assert_locked_defaults(creator.recipe, "archmage archetype")
 
 	creator.pick_garment("hair", "hair_ponytail")
@@ -195,17 +200,33 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 	creator.pick_garment("head", "")
 	assert_false((creator.recipe.garments as Dictionary).has("head"), "optional slot clears")
 
-	creator.pick_color("primary", "#702924")
-	assert_eq(String(creator.recipe.colors.primary), "#702924")
+	creator.pick_color("primary", "#9c4338")
+	assert_eq(String(creator.recipe.colors.primary), "#9c4338")
 
 	creator.pick_stance("victory")
 	assert_eq(String(creator.recipe.stance), "victory")
 	assert_false(creator.preview.portrait_mode, "picking Stance returns to Full Body")
 
-	creator.pick_base_style("wood")
-	assert_eq(String(creator.recipe.base_style), "wood")
+	for style_id in ["stone", "wood", "brass"]:
+		creator.pick_base_style(style_id)
+		assert_eq(String(creator.recipe.base_style), style_id)
+		assert_true(creator.preview.view.has_base_disc(), "%s attaches plinth disc" % style_id)
+		assert_false(
+			creator.preview.view.has_contact_shadow(), "%s hides contact shadow" % style_id
+		)
+		assert_almost_eq(
+			creator.preview.view.assembler.position.y,
+			CharacterCreatorRecipe.BASE_HEIGHT_M,
+			0.0001,
+			"%s raises soles onto plinth top" % style_id
+		)
+	creator.pick_base_style("none")
+	assert_eq(String(creator.recipe.base_style), "none")
+	assert_false(creator.preview.view.has_base_disc(), "none removes plinth disc")
+	assert_true(creator.preview.view.has_contact_shadow(), "none restores contact shadow")
+	assert_almost_eq(creator.preview.view.assembler.position.y, 0.0, 0.0001)
 
-	# Board Mood switcher drives preview mood + Mpfb2TokenView ambient_override cleanly.
+	# Board Mood switcher drives preview mood + ambient & matte gouache overrides cleanly.
 	var moods_mod: Variant = load("res://utils/mpfb2_preview_moods.gd")
 	for mood_id: StringName in [&"summer", &"dusk", &"tavern"]:
 		creator.set_mood(mood_id)
@@ -216,6 +237,16 @@ func test_archetypes_wardrobe_colors_stance_base_and_mood_switcher() -> void:
 		assert_almost_eq(actual_v.y, expected_c.g, 0.001, "%s ambient g" % mood_id)
 		assert_almost_eq(actual_v.z, expected_c.b, 0.001, "%s ambient b" % mood_id)
 		assert_almost_eq(actual_v.w, 1.0, 0.001, "%s ambient weight" % mood_id)
+		var expected_mp: Dictionary = moods_mod.gouache_mood_params(mood_id)
+		var actual_mp: Dictionary = creator.preview.view.get_mood_override()
+		assert_eq(actual_mp["shade_tint"], expected_mp["shade_tint"], "%s shade tint" % mood_id)
+		assert_eq(actual_mp["lit_tint"], expected_mp["lit_tint"], "%s lit tint" % mood_id)
+		assert_almost_eq(
+			float(actual_mp["shade_floor"]),
+			float(expected_mp["shade_floor"]),
+			0.001,
+			"%s shade floor" % mood_id
+		)
 
 	# Surprise me keeps valid format-2 recipe & immutable locked defaults on the live rig.
 	creator.surprise()

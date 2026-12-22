@@ -197,7 +197,14 @@ static func resolve_preset_id(material_name: String, manifest: Dictionary = {}) 
 		return PRESET_VISOR_GLASS
 
 	# Sci-fi / tactical polymer & visor frames
-	if "visor" in n or "scifi" in n or "tactical" in n or "coatshell" in n or "tech" in n or "carbon" in n:
+	if (
+		"visor" in n
+		or "scifi" in n
+		or "tactical" in n
+		or "coatshell" in n
+		or "tech" in n
+		or "carbon" in n
+	):
 		return PRESET_SCIFI_TECH
 
 	# Gold / brass trims, buckles, clasps, circlets
@@ -211,7 +218,16 @@ static func resolve_preset_id(material_name: String, manifest: Dictionary = {}) 
 		return PRESET_CLOTH_VELVET
 
 	# Brushed / forged steel armor
-	if "steel" in n or "plate" in n or "armor" in n or "pauldron" in n or "bracer" in n or "cuirass" in n or "metal" in n or "iron" in n:
+	if (
+		"steel" in n
+		or "plate" in n
+		or "armor" in n
+		or "pauldron" in n
+		or "bracer" in n
+		or "cuirass" in n
+		or "metal" in n
+		or "iron" in n
+	):
 		return PRESET_METAL_STEEL
 
 	# Pebbled leather (boots, belts, straps, gloves)
@@ -219,17 +235,35 @@ static func resolve_preset_id(material_name: String, manifest: Dictionary = {}) 
 		return PRESET_LEATHER
 
 	# Heavy velvet / wool / felt (robes, cloaks, wizard hats, dresses, sashes)
-	if "velvet" in n or "robe" in n or "cloak" in n or "felt" in n or "wizard" in n or "dress" in n or "sash" in n or "wool" in n:
+	if (
+		"velvet" in n
+		or "robe" in n
+		or "cloak" in n
+		or "felt" in n
+		or "wizard" in n
+		or "dress" in n
+		or "sash" in n
+		or "wool" in n
+	):
 		return PRESET_CLOTH_VELVET
 
 	# Woven linen / cotton (tunics, trousers, shirts, generic cloth)
-	if "linen" in n or "tunic" in n or "trouser" in n or "cloth" in n or "fabric" in n or "shirt" in n:
+	if (
+		"linen" in n
+		or "tunic" in n
+		or "trouser" in n
+		or "cloth" in n
+		or "fabric" in n
+		or "shirt" in n
+	):
 		return PRESET_CLOTH_LINEN
 
 	return PRESET_CLOTH_LINEN
 
 
-static func apply_preset_to_material(mat: StandardMaterial3D, preset_id: String, stylized: bool = false) -> bool:
+static func apply_preset_to_material(
+	mat: StandardMaterial3D, preset_id: String, stylized: bool = false
+) -> bool:
 	if mat == null:
 		return false
 	var cfg := get_preset_config(preset_id)
@@ -320,12 +354,7 @@ static func create_garment_painted_material(
 	var cfg := get_preset_config(base_preset)
 	var atex: Texture2D = base_albedo_tex
 	var ntex: Texture2D = null
-	var rtex: Texture2D = null
 	var uv_scale := Vector3.ONE
-	var nscale := 0.0
-	var rough := 0.82
-	var metal := 0.0
-	var spec_val := 0.30
 
 	if not cfg.is_empty():
 		var albedo_path := str(cfg.get("albedo", ""))
@@ -334,110 +363,78 @@ static func create_garment_painted_material(
 		var normal_path := str(cfg.get("normal", ""))
 		if not normal_path.is_empty():
 			ntex = load_texture(normal_path)
-		var rough_path := str(cfg.get("roughness_tex", ""))
-		if not rough_path.is_empty() and not preset_id.begins_with("plinth_"):
-			rtex = load_texture(rough_path)
 		uv_scale = cfg.get("uv_scale", Vector3.ONE)
-		nscale = float(cfg.get("normal_scale", 0.25))
-		rough = float(cfg.get("roughness", 0.82))
-		metal = float(cfg.get("metallic", 0.0))
-		spec_val = float(cfg.get("specular", 0.32))
 
-	# Per-family boutique hand-painted miniature calibration:
-	# matte velvet/linen cloth, satin pebbled leather, gleaming brushed steel & burnished gold!
-	var spec_strength := 0.16
+	# Per-family strict matte gouache + painted NMM calibration:
+	# zero sky-IBL glare; stepped cool-sky + warm-sunlight NMM bands on steel/gold/brass!
+	var nmm := 0.0
 	var glass_mode := 0.0
-	var rim_strength := 0.22
-	var rim_tint := 0.48
-	var tint_strength := 0.30
-	var warm_shade := Vector3(0.50, 0.26, 0.92)
-	var cool_shade := Vector3(0.14, 0.24, 0.90)
+	var nscale := 0.06
+	var fold_ink := 0.28
+	var foot_dark := 0.18
 
 	match preset_id:
 		PRESET_CLOTH_LINEN:
-			spec_strength = 0.14
-			rim_strength = 0.24
-			rim_tint = 0.46
-			tint_strength = 0.36
+			nmm = 0.0
+			nscale = 0.06
+			fold_ink = 0.26
 		PRESET_CLOTH_VELVET:
-			spec_strength = 0.18
-			rim_strength = 0.32
-			rim_tint = 0.56
-			tint_strength = 0.38
+			nmm = 0.0
+			nscale = 0.06
+			fold_ink = 0.28
 		PRESET_LEATHER:
-			spec_strength = 0.50
-			rim_strength = 0.20
-			rim_tint = 0.42
-			tint_strength = 0.34
+			nmm = 0.16
+			nscale = 0.08
+			fold_ink = 0.28
 		PRESET_METAL_STEEL:
-			spec_strength = 0.90
-			rim_strength = 0.16
-			rim_tint = 0.65
-			tint_strength = 0.32
-			warm_shade = Vector3(0.32, 0.24, 0.90)
-			cool_shade = Vector3(0.14, 0.24, 0.94)
+			nmm = 0.80
+			nscale = 0.06
+			fold_ink = 0.30
 		PRESET_METAL_GOLD:
-			spec_strength = 1.02
-			rim_strength = 0.18
-			rim_tint = 0.68
-			tint_strength = 0.32
-			warm_shade = Vector3(0.56, 0.22, 0.80)
+			nmm = 0.86
+			nscale = 0.06
+			fold_ink = 0.28
 		PRESET_SCIFI_TECH:
-			spec_strength = 0.44
-			rim_strength = 0.22
-			rim_tint = 0.48
-			tint_strength = 0.34
+			nmm = 0.16
+			nscale = 0.08
+			fold_ink = 0.28
 		PRESET_VISOR_GLASS:
-			spec_strength = 1.25
+			nmm = 0.0
 			glass_mode = 1.0
-			rim_strength = 0.26
-			rim_tint = 0.75
-			tint_strength = 0.22
+			nscale = 0.0
+			fold_ink = 0.20
 		"plinth_stone":
 			uv_scale = Vector3(4.0, 4.0, 4.0)
-			nscale = 0.18
-			rough = 0.86
-			metal = 0.05
-			spec_strength = 0.16
-			rim_strength = 0.28
-			tint_strength = 0.34
+			nmm = 0.0
+			nscale = 0.10
+			fold_ink = 0.0
+			foot_dark = 0.08
 		"plinth_wood":
 			uv_scale = Vector3(3.5, 3.5, 3.5)
-			nscale = 0.18
-			rough = 0.66
-			metal = 0.0
-			spec_strength = 0.38
-			rim_strength = 0.28
-			tint_strength = 0.32
+			nmm = 0.12
+			nscale = 0.10
+			fold_ink = 0.0
+			foot_dark = 0.08
 		"plinth_brass":
 			uv_scale = Vector3(4.5, 4.5, 4.5)
-			nscale = 0.20
-			rough = 0.34
-			metal = 0.82
-			spec_strength = 0.98
-			rim_strength = 0.28
-			rim_tint = 0.68
-			tint_strength = 0.32
-			warm_shade = Vector3(0.56, 0.22, 0.80)
+			nmm = 0.86
+			nscale = 0.08
+			fold_ink = 0.0
+			foot_dark = 0.08
 		"mouth_interior":
 			atex = null
 			ntex = null
-			rtex = null
+			nmm = 0.0
 			nscale = 0.0
-			rough = 0.78
-			metal = 0.0
-			spec_strength = 0.10
-			rim_strength = 0.0
-			tint_strength = 0.20
+			fold_ink = 0.0
+			foot_dark = 0.0
 
-	if overrides.has("roughness"):
-		rough = float(overrides["roughness"])
-	if overrides.has("metallic"):
-		metal = float(overrides["metallic"])
-	if overrides.has("spec_strength"):
-		spec_strength = float(overrides["spec_strength"])
-	if overrides.has("rim_strength"):
-		rim_strength = float(overrides["rim_strength"])
+	if overrides.has("nmm_metalness"):
+		nmm = clampf(float(overrides["nmm_metalness"]), 0.0, 1.0)
+	elif overrides.has("metallic") and preset_id.begins_with("plinth_"):
+		nmm = clampf(float(overrides["metallic"]) * 1.05, 0.0, 0.90)
+	if overrides.has("fold_ink_strength"):
+		fold_ink = clampf(float(overrides["fold_ink_strength"]), 0.0, 0.8)
 
 	smat.set_shader_parameter("use_albedo_tex", atex != null)
 	if atex != null:
@@ -446,37 +443,25 @@ static func create_garment_painted_material(
 	if ntex != null and nscale > 0.0:
 		smat.set_shader_parameter("normal_tex", ntex)
 	smat.set_shader_parameter("normal_scale", nscale)
-	smat.set_shader_parameter("use_roughness_tex", rtex != null)
-	if rtex != null:
-		smat.set_shader_parameter("roughness_tex", rtex)
 	smat.set_shader_parameter("uv1_scale", uv_scale)
-	smat.set_shader_parameter("roughness_value", rough)
-	smat.set_shader_parameter("metallic_value", metal)
-	smat.set_shader_parameter("specular_value", spec_val)
-	smat.set_shader_parameter("spec_strength", spec_strength)
+	smat.set_shader_parameter("nmm_metalness", nmm)
 	smat.set_shader_parameter("glass_mode", glass_mode)
-	smat.set_shader_parameter("rim_strength", rim_strength)
-	smat.set_shader_parameter("rim_tint", rim_tint)
-	smat.set_shader_parameter("tint_strength", tint_strength)
-	smat.set_shader_parameter("warm_shade", warm_shade)
-	smat.set_shader_parameter("cool_shade", cool_shade)
+	smat.set_shader_parameter("fold_ink_strength", fold_ink)
+	smat.set_shader_parameter("foot_dark_strength", foot_dark)
 	smat.set_meta("material_preset", preset_id)
 	return smat
 
 
 static func apply_garment_materials(
-	mi: MeshInstance3D,
-	manifest: Dictionary = {},
-	stylized: bool = false,
-	shading_mode: String = ""
+	mi: MeshInstance3D, manifest: Dictionary = {}, stylized: bool = false, shading_mode: String = ""
 ) -> int:
 	if mi == null or mi.mesh == null:
 		return 0
 	var mode := shading_mode
 	if mode.is_empty():
 		mode = SHADING_STYLIZED if stylized else SHADING_REALISTIC
-	var is_painted := (mode == SHADING_TTSIM_PAINTED)
-	var is_stylized := (mode == SHADING_STYLIZED or is_painted)
+	var is_painted := mode == SHADING_TTSIM_PAINTED
+	var is_stylized := mode == SHADING_STYLIZED or is_painted
 	var count := 0
 	for surf_idx in range(mi.mesh.get_surface_count()):
 		var mat := mi.get_surface_override_material(surf_idx)
@@ -490,12 +475,16 @@ static func apply_garment_materials(
 			var std := mat as StandardMaterial3D
 			var preset := resolve_preset_id(std.resource_name, manifest)
 			if preset == PRESET_HAIR_CARDS:
-				var smat := create_hair_cards_material(std.albedo_color, is_stylized, "hair", is_painted)
+				var smat := create_hair_cards_material(
+					std.albedo_color, is_stylized, "hair", is_painted
+				)
 				smat.resource_name = std.resource_name
 				mi.set_surface_override_material(surf_idx, smat)
 				count += 1
 			elif is_painted and not preset.is_empty():
-				var pmat := create_garment_painted_material(preset, std.albedo_color, std.albedo_texture)
+				var pmat := create_garment_painted_material(
+					preset, std.albedo_color, std.albedo_texture
+				)
 				pmat.resource_name = std.resource_name
 				var gid := str(manifest.get("id", ""))
 				if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]:
@@ -557,18 +546,13 @@ static func create_hair_cards_material(
 				smat.set_shader_parameter("hair_albedo_tex", lash_alb)
 			if lash_alp != null:
 				smat.set_shader_parameter("hair_alpha_tex", lash_alp)
-			smat.set_shader_parameter("has_hair_normal_tex", false)
 			smat.set_shader_parameter("has_hair_ao_id_tex", false)
 			smat.set_shader_parameter("use_root_tip_gradient", false)
-			smat.set_shader_parameter("roughness_value", 0.88)
-			smat.set_shader_parameter("specular_value", 0.10)
-			smat.set_shader_parameter("alpha_scissor_threshold", 0.30)
-			smat.set_shader_parameter("alpha_aa_edge", 0.22)
-			smat.set_shader_parameter("alpha_mip_boost", 0.35)
-			smat.set_shader_parameter("primary_strength", 0.03)
-			smat.set_shader_parameter("secondary_strength", 0.05)
-			smat.set_shader_parameter("backlit_rim_strength", 0.04)
-			smat.set_shader_parameter("painted_rim_strength", 0.02)
+			smat.set_shader_parameter("is_facial_hair_card", true)
+			smat.set_shader_parameter("alpha_scissor_threshold", 0.18)
+			smat.set_shader_parameter("alpha_aa_edge", 0.24)
+			smat.set_shader_parameter("alpha_mip_boost", 0.85)
+			smat.set_shader_parameter("inertia_tip_weight", 0.0)
 			smat.set_meta("material_preset", "eyelashes_card")
 		"eyebrows":
 			smat.resource_name = "Eyebrows"
@@ -578,39 +562,31 @@ static func create_hair_cards_material(
 				smat.set_shader_parameter("hair_albedo_tex", brow_alb)
 			if brow_alp != null:
 				smat.set_shader_parameter("hair_alpha_tex", brow_alp)
-			smat.set_shader_parameter("has_hair_normal_tex", false)
 			smat.set_shader_parameter("has_hair_ao_id_tex", false)
 			smat.set_shader_parameter("use_root_tip_gradient", false)
-			smat.set_shader_parameter("roughness_value", 0.88)
-			smat.set_shader_parameter("specular_value", 0.10)
-			smat.set_shader_parameter("alpha_scissor_threshold", 0.30)
-			smat.set_shader_parameter("alpha_aa_edge", 0.22)
-			smat.set_shader_parameter("alpha_mip_boost", 0.32)
-			smat.set_shader_parameter("primary_strength", 0.03)
-			smat.set_shader_parameter("secondary_strength", 0.06)
-			smat.set_shader_parameter("backlit_rim_strength", 0.04)
-			smat.set_shader_parameter("painted_rim_strength", 0.03)
+			smat.set_shader_parameter("is_facial_hair_card", true)
+			smat.set_shader_parameter("alpha_scissor_threshold", 0.18)
+			smat.set_shader_parameter("alpha_aa_edge", 0.24)
+			smat.set_shader_parameter("alpha_mip_boost", 0.85)
+			smat.set_shader_parameter("inertia_tip_weight", 0.0)
 			smat.set_meta("material_preset", "eyebrows_card")
 		_:
 			smat.resource_name = "HairCards"
 			var h_alb := load_texture("%s/hair_card_albedo.png" % MATERIALS_DIR)
 			var h_alp := load_texture("%s/hair_card_alpha.png" % MATERIALS_DIR)
-			var h_nrm := load_texture("%s/hair_card_normal.png" % MATERIALS_DIR)
 			var h_ao := load_texture("%s/hair_card_ao_id.png" % MATERIALS_DIR)
 			if h_alb != null:
 				smat.set_shader_parameter("hair_albedo_tex", h_alb)
 			if h_alp != null:
 				smat.set_shader_parameter("hair_alpha_tex", h_alp)
-			smat.set_shader_parameter("has_hair_normal_tex", h_nrm != null)
-			if h_nrm != null:
-				smat.set_shader_parameter("hair_normal_tex", h_nrm)
 			smat.set_shader_parameter("has_hair_ao_id_tex", h_ao != null)
 			if h_ao != null:
 				smat.set_shader_parameter("hair_ao_id_tex", h_ao)
-			smat.set_shader_parameter("alpha_scissor_threshold", 0.38)
-			smat.set_shader_parameter("alpha_aa_edge", 0.22)
-			smat.set_shader_parameter("alpha_mip_boost", 0.42 if ttsim_painted else 0.28)
+			smat.set_shader_parameter("alpha_scissor_threshold", 0.22)
+			smat.set_shader_parameter("alpha_aa_edge", 0.26)
+			smat.set_shader_parameter("alpha_mip_boost", 0.75 if ttsim_painted else 0.45)
 			smat.set_shader_parameter("use_root_tip_gradient", true)
+			smat.set_shader_parameter("is_facial_hair_card", false)
 			smat.set_shader_parameter("inertia_tip_weight", 1.0)
 			smat.set_meta("material_preset", "hair_cards")
 
@@ -618,9 +594,7 @@ static func create_hair_cards_material(
 
 
 static func enhance_facial_submesh(
-	mi: MeshInstance3D,
-	stylized: bool = true,
-	shading_mode: String = ""
+	mi: MeshInstance3D, stylized: bool = true, shading_mode: String = ""
 ) -> void:
 	## Upgrades Eyes (EyeLiving unified opaque living stylized eye shader),
 	## EyeTearLine (wet glossy meniscus shader), MouthInterior (painted shader in
@@ -631,8 +605,8 @@ static func enhance_facial_submesh(
 	var mode := shading_mode
 	if mode.is_empty():
 		mode = SHADING_STYLIZED if stylized else SHADING_REALISTIC
-	var is_painted := (mode == SHADING_TTSIM_PAINTED)
-	var is_stylized := (mode == SHADING_STYLIZED or is_painted)
+	var is_painted := mode == SHADING_TTSIM_PAINTED
+	var is_stylized := mode == SHADING_STYLIZED or is_painted
 	for surf_idx in range(mi.mesh.get_surface_count()):
 		var mat := mi.get_surface_override_material(surf_idx)
 		if mat == null:
@@ -669,7 +643,14 @@ static func enhance_facial_submesh(
 			_:
 				if mat is StandardMaterial3D:
 					var std := mat as StandardMaterial3D
-					if is_painted and (mname == "MouthCavity" or mname == "MouthTeeth" or mname == "MouthTongue"):
+					if (
+						is_painted
+						and (
+							mname == "MouthCavity"
+							or mname == "MouthTeeth"
+							or mname == "MouthTongue"
+						)
+					):
 						var mouth_mat := create_garment_painted_material(
 							"mouth_interior", std.albedo_color
 						)
@@ -711,9 +692,7 @@ static func enhance_facial_submesh(
 
 
 static func apply_shading_mode_to_shader_material(
-	smat: ShaderMaterial,
-	stylized: bool,
-	ttsim_painted: bool = false
+	smat: ShaderMaterial, stylized: bool, ttsim_painted: bool = false
 ) -> void:
 	if smat == null or smat.shader == null:
 		return
@@ -727,7 +706,11 @@ static func apply_shading_mode_to_shader_material(
 static func apply_shading_mode_to_material(std: StandardMaterial3D, stylized: bool) -> void:
 	if std == null:
 		return
-	if std.resource_name == "EyeCornea" or std.resource_name == "EyeTearLine" or std.resource_name == "EyePupil":
+	if (
+		std.resource_name == "EyeCornea"
+		or std.resource_name == "EyeTearLine"
+		or std.resource_name == "EyePupil"
+	):
 		return
 	if not std.has_meta("base_roughness"):
 		std.set_meta("base_roughness", std.roughness)
@@ -761,7 +744,12 @@ static func apply_shading_mode_to_material(std: StandardMaterial3D, stylized: bo
 		if preset == PRESET_METAL_STEEL or preset == PRESET_METAL_GOLD:
 			std.metallic = base_metal * 0.85
 			std.roughness = clampf(base_rough * 1.10, 0.0, 1.0)
-		elif preset == "eye_living" or preset == "eye_iris" or preset == "eye_sclera" or preset == PRESET_VISOR_GLASS:
+		elif (
+			preset == "eye_living"
+			or preset == "eye_iris"
+			or preset == "eye_sclera"
+			or preset == PRESET_VISOR_GLASS
+		):
 			std.roughness = base_rough
 		else:
 			std.roughness = clampf(maxf(base_rough, 0.68), 0.0, 1.0)

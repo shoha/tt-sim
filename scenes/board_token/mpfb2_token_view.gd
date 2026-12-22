@@ -12,6 +12,9 @@ extends Node3D
 
 const NODE_NAME := "Mpfb2View"
 const BASE_MESH_NAME := "MiniatureBase"
+const CONTACT_SHADOW_NAME := "ContactShadowBlob"
+const CONTACT_SHADOW_SIZE_M := 0.86
+const CONTACT_SHADOW_Y_M := 0.008
 const HIDDEN_FADE := 0.5
 const HIDDEN_TRANSPARENCY := 0.6
 const FOOTPRINT_RADIUS_M := 0.51
@@ -29,6 +32,7 @@ const MOTION_PROFILE_PATH := "res://utils/mpfb2/motion_profile.gd"
 const GROUND_MODIFIER_PATH := "res://utils/mpfb2/proportion_pelvis_ground_modifier.gd"
 const INERTIA_MODIFIER_PATH := "res://utils/mpfb2/tabletop_inertia_modifier.gd"
 const LIVING_MODIFIER_PATH := "res://utils/mpfb2/living_motion_modifier.gd"
+const EXPRESSION_CONTROLLER_PATH := "res://scenes/board_token/mpfb2_expression_controller.gd"
 
 const TABLETOP_EMOTE_MIN_S := 7.0
 const TABLETOP_EMOTE_MAX_S := 11.0
@@ -57,13 +61,17 @@ const COLLAPSE_GARMENT_SLOTS: Array[String] = [
 static var _catalog: GarmentCatalog = null
 static var _base_mesh: ArrayMesh = null
 static var _base_materials: Dictionary = {}
+static var _contact_shadow_mesh: QuadMesh = null
+static var _contact_shadow_mat: StandardMaterial3D = null
 static var _motion_profile_script: Variant = null
 static var _ground_mod_script: Variant = null
 static var _inertia_mod_script: Variant = null
 static var _living_mod_script: Variant = null
+static var _expression_ctrl_script: Variant = null
 
 var assembler: CharacterAssembler = null
 var base_mesh_instance: MeshInstance3D = null
+var contact_shadow_blob: MeshInstance3D = null
 var recipe: Dictionary = {}
 var motion_profile: Dictionary = {}
 var is_hidden := false
@@ -71,12 +79,17 @@ var is_hidden := false
 var ground_modifier: SkeletonModifier3D = null
 var inertia_modifier: SkeletonModifier3D = null
 var living_modifier: SkeletonModifier3D = null
+var expression_controller: RefCounted = null
 
 var _living_idle_enabled := true
+var _is_dragging := false
 var _equipped_garments: Dictionary = {}
 var _animation_tree: Node = null
 var _board_token: BoardToken = null
 var _ambient_override := Vector4.ZERO
+var _mood_shade_override := Vector4(0.32, 0.36, 0.72, 0.48)
+var _mood_lit_override := Vector4(1.06, 1.00, 0.84, 0.22)
+var _mood_shade_floor_override := 0.48
 
 var _idle_clip_id := "idle"
 var _one_shot_stance_id := ""
@@ -112,6 +125,8 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_disconnect_board_token()
+	_disconnect_animation_tree()
+	_disconnect_inertia_modifier()
 	_disconnect_assembler_signals()
 
 
@@ -160,10 +175,12 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 			for mname_v in sub.keys():
 				assembler.set_garment_material_tint(gid, String(mname_v), sub[mname_v] as Color)
 		assembler.set_morphs(morphs, true)
+		assembler.call(&"_update_layer_tuck_blend_shapes")
 
 	recipe = norm
 	_apply_base_style(String(norm.base_style))
 	_ensure_modifiers()
+	_ensure_expression_controller()
 	_refresh_motion_profile_and_contacts()
 	_apply_stance(String(norm.stance))
 	_apply_ambient_override_to_meshes()
@@ -182,6 +199,8 @@ func set_living_idle_enabled(enabled: bool) -> void:
 			ground_modifier.call("request_snap")
 	if living_modifier != null and is_instance_valid(living_modifier):
 		living_modifier.set("living_enabled", enabled)
+	if expression_controller != null:
+		expression_controller.call("set_living_enabled", enabled)
 	if not enabled and inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("reset_to_rest")
 	elif (
@@ -197,8 +216,12 @@ func set_living_idle_enabled(enabled: bool) -> void:
 
 ## Associates the BoardTokenAnimationTree driving this miniature's AnimationPlayer.
 func bind_animation_tree(anim_tree: Node) -> void:
+	_disconnect_animation_tree()
 	_animation_tree = anim_tree
 	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_signal(&"state_requested"):
+			if not _animation_tree.is_connected(&"state_requested", _on_animation_state_requested):
+				_animation_tree.connect(&"state_requested", _on_animation_state_requested)
 		if _animation_tree.has_method(&"set_cadence_scale") and not motion_profile.is_empty():
 			_animation_tree.call(&"set_cadence_scale", float(motion_profile.cadence_scale))
 		if _living_idle_enabled and not _one_shot_stance_id.is_empty() and _emote_timer_s <= 0.0:
@@ -218,6 +241,15 @@ func has_base_disc() -> bool:
 	return base_mesh_instance != null and is_instance_valid(base_mesh_instance)
 
 
+## Whether the soft painted ground contact shadow blob is active (when base_style == "none").
+func has_contact_shadow() -> bool:
+	return (
+		contact_shadow_blob != null
+		and is_instance_valid(contact_shadow_blob)
+		and contact_shadow_blob.visible
+	)
+
+
 ## Returns the computed 7-slider MotionProfile Dictionary for this miniature.
 func get_motion_profile() -> Dictionary:
 	return motion_profile.duplicate()
@@ -226,12 +258,16 @@ func get_motion_profile() -> Dictionary:
 ## Duck-typed tabletop drag lifecycle hooks (called by DraggableToken & BoardTokenController
 ## without importing MPFB2 scripts into the startup boot graph).
 func on_drag_started() -> void:
+	_is_dragging = true
+	_sync_contact_shadow_visibility()
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		ground_modifier.set("is_dragging", true)
 	if living_modifier != null and is_instance_valid(living_modifier):
 		living_modifier.set("is_dragging", true)
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("on_drag_started")
+	if expression_controller != null:
+		expression_controller.call("on_drag_started")
 	_touch_animation_lod()
 
 
@@ -241,12 +277,16 @@ func set_drag_inertia(world_horiz_velocity: Vector3, _delta: float = 0.016) -> v
 
 
 func on_drag_ended(release_velocity: Vector3 = Vector3.ZERO, is_cancel: bool = false) -> void:
+	_is_dragging = false
+	_sync_contact_shadow_visibility()
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		ground_modifier.set("is_dragging", false)
 	if living_modifier != null and is_instance_valid(living_modifier):
 		living_modifier.set("is_dragging", false)
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("on_drag_ended", release_velocity, is_cancel)
+	if expression_controller != null:
+		expression_controller.call("on_drag_ended")
 	_touch_animation_lod()
 
 
@@ -258,6 +298,8 @@ func on_yaw_snap_started(_delta_rad: float) -> void:
 func on_token_landed(drop_height: float) -> void:
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		inertia_modifier.call("on_token_landed", drop_height)
+	elif expression_controller != null:
+		expression_controller.call("on_token_landed", drop_height)
 	_touch_animation_lod()
 
 
@@ -282,6 +324,24 @@ func get_ambient_override() -> Vector4:
 	return _ambient_override
 
 
+## Sets per-instance matte gouache mood overrides for isolated preview stages (Character Creator
+## Summer / Dusk / Tavern turntables). Active whenever ambient_override.a >= 0.5.
+func set_mood_override(shade_tint: Vector4, lit_tint: Vector4, shade_floor: float = 0.48) -> void:
+	_mood_shade_override = shade_tint
+	_mood_lit_override = lit_tint
+	_mood_shade_floor_override = clampf(shade_floor, 0.25, 0.85)
+	_apply_ambient_override_to_meshes()
+
+
+## Current per-instance matte gouache mood override dictionary.
+func get_mood_override() -> Dictionary:
+	return {
+		"shade_tint": _mood_shade_override,
+		"lit_tint": _mood_lit_override,
+		"shade_floor": _mood_shade_floor_override,
+	}
+
+
 ## Fades all meshes for the GM's view of a hidden token, or restores full opacity.
 ## Uses clean shader Bayer dither (hidden_fade) on all painterly ShaderMaterial submeshes
 ## without stacking Godot's mesh transparency, falling back to mesh transparency only on
@@ -298,10 +358,11 @@ func set_hidden(hidden: bool) -> void:
 			mi.transparency = mesh_transparency
 			if _has_shader_material(mi):
 				mi.set_instance_shader_parameter(&"hidden_fade", fade)
+	_sync_contact_shadow_visibility()
 
 
 func _process(delta: float) -> void:
-	_sync_clip_state_to_modifiers()
+	_sync_clip_state_to_modifiers(delta)
 
 	if inertia_modifier != null and is_instance_valid(inertia_modifier):
 		if bool(inertia_modifier.call("is_settling")):
@@ -315,7 +376,7 @@ func _process(delta: float) -> void:
 			_trigger_ambient_emote()
 
 
-func _sync_clip_state_to_modifiers() -> void:
+func _sync_clip_state_to_modifiers(delta: float = 0.0) -> void:
 	if ground_modifier == null or not is_instance_valid(ground_modifier):
 		return
 	var active_clip := _resolve_active_clip_id()
@@ -336,9 +397,9 @@ func _sync_clip_state_to_modifiers() -> void:
 				inertia_modifier.call("sync_floor_clamp", true)
 		inertia_modifier.call("update_floor_clamp_elevation")
 
-	# Compute normalized clip time [0, 1] for contact-window gating (e.g. run flight frames).
+	# Compute normalized clip time [0, 1] for contact-window gating and expression ramping.
 	var norm_t := 0.0
-	if _animation_tree != null and is_instance_valid(_animation_tree):
+	if _has_active_animation_tree():
 		if _animation_tree.has_method(&"get_playback"):
 			var sm: Variant = _animation_tree.call(&"get_playback")
 			if sm is AnimationNodeStateMachinePlayback:
@@ -349,13 +410,30 @@ func _sync_clip_state_to_modifiers() -> void:
 	elif assembler != null and assembler.animation_player != null:
 		var ap := assembler.animation_player
 		var clen := ap.current_animation_length
+		if clen <= 0.001 and not String(ap.assigned_animation).is_empty():
+			var assigned := ap.get_animation(ap.assigned_animation)
+			if assigned != null:
+				clen = assigned.length
 		if clen > 0.001:
 			norm_t = fposmod(ap.current_animation_position / clen, 1.0)
 	ground_modifier.set("current_clip_norm_t", norm_t)
 
+	if expression_controller != null:
+		if delta > 0.0:
+			expression_controller.call("step", delta, active_clip, norm_t)
+		else:
+			expression_controller.call("sync_now", active_clip, norm_t)
+
+
+func _has_active_animation_tree() -> bool:
+	if _animation_tree == null or not is_instance_valid(_animation_tree):
+		return false
+	var anim_tree_node: Variant = _animation_tree.get("tree")
+	return anim_tree_node is AnimationTree and (anim_tree_node as AnimationTree).active
+
 
 func _resolve_active_clip_id() -> String:
-	if _animation_tree != null and is_instance_valid(_animation_tree):
+	if _has_active_animation_tree():
 		if _animation_tree.has_method(&"get_current_state"):
 			var state := String(_animation_tree.call(&"get_current_state"))
 			if state == "battlewait01":
@@ -367,9 +445,13 @@ func _resolve_active_clip_id() -> String:
 		return _idle_clip_id
 	if assembler != null and is_instance_valid(assembler):
 		if assembler.animation_player != null:
-			var ap_cur := String(assembler.animation_player.current_animation)
+			var ap := assembler.animation_player
+			var ap_cur := String(ap.current_animation)
 			if not ap_cur.is_empty():
 				return ap_cur
+			var ap_assigned := String(ap.assigned_animation)
+			if not ap_assigned.is_empty():
+				return ap_assigned
 		var cur := assembler.get_current_animation()
 		if not cur.is_empty():
 			return cur
@@ -414,6 +496,11 @@ func _apply_ambient_override_to_meshes() -> void:
 	for mi in _all_meshes():
 		if _has_shader_material(mi):
 			mi.set_instance_shader_parameter(&"ambient_override", _ambient_override)
+			mi.set_instance_shader_parameter(&"mood_shade_override", _mood_shade_override)
+			mi.set_instance_shader_parameter(&"mood_lit_override", _mood_lit_override)
+			mi.set_instance_shader_parameter(
+				&"mood_shade_floor_override", _mood_shade_floor_override
+			)
 
 
 static func _all_surfaces_are_shader(mi: MeshInstance3D) -> bool:
@@ -518,6 +605,9 @@ func _ensure_modifiers() -> void:
 		inertia_modifier.name = "TabletopInertiaModifier"
 		inertia_modifier.set("ground_modifier", ground_modifier)
 		skel.add_child(inertia_modifier)
+	if inertia_modifier.has_signal(&"landing_impacted"):
+		if not inertia_modifier.is_connected(&"landing_impacted", _on_inertia_landing_impacted):
+			inertia_modifier.connect(&"landing_impacted", _on_inertia_landing_impacted)
 
 	ground_modifier.call("setup_leg_ik", skel)
 
@@ -528,6 +618,22 @@ func _ensure_modifiers() -> void:
 		living_modifier.set("living_enabled", _living_idle_enabled)
 		skel.add_child(living_modifier)
 		living_modifier.call("setup_look_at", skel)
+
+
+func _ensure_expression_controller() -> void:
+	if _expression_ctrl_script == null:
+		_expression_ctrl_script = load(EXPRESSION_CONTROLLER_PATH)
+	if _expression_ctrl_script == null:
+		return
+	if expression_controller == null:
+		expression_controller = _expression_ctrl_script.new()
+	if assembler != null and assembler.body_material != null:
+		expression_controller.call("bind_material", assembler.body_material)
+	var sliders: Dictionary = recipe.get("sliders", {})
+	expression_controller.call("set_demeanor", float(sliders.get("demeanor", 0.0)))
+	expression_controller.call("set_living_enabled", _living_idle_enabled)
+	if _board_token != null and is_instance_valid(_board_token) and not _board_token.is_alive:
+		expression_controller.call("on_ko")
 
 
 func _refresh_motion_profile_and_contacts() -> void:
@@ -633,6 +739,8 @@ func _apply_base_style(base_style_id: String) -> void:
 			remove_child(base_mesh_instance)
 			base_mesh_instance.free()
 		base_mesh_instance = null
+		_ensure_contact_shadow()
+		_sync_contact_shadow_visibility()
 		return
 
 	if base_mesh_instance == null or not is_instance_valid(base_mesh_instance):
@@ -644,6 +752,49 @@ func _apply_base_style(base_style_id: String) -> void:
 	var mats := _base_materials_for(base_style_id)
 	base_mesh_instance.set_surface_override_material(0, mats[0] as Material)
 	base_mesh_instance.set_surface_override_material(1, mats[1] as Material)
+	_sync_contact_shadow_visibility()
+
+
+func _ensure_contact_shadow() -> void:
+	if contact_shadow_blob != null and is_instance_valid(contact_shadow_blob):
+		return
+	if _contact_shadow_mesh == null:
+		_contact_shadow_mesh = QuadMesh.new()
+		_contact_shadow_mesh.size = Vector2(CONTACT_SHADOW_SIZE_M, CONTACT_SHADOW_SIZE_M)
+		_contact_shadow_mesh.orientation = PlaneMesh.FACE_Y
+	if _contact_shadow_mat == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var dx := (float(x) + 0.5) / 32.0 - 1.0
+				var dy := (float(y) + 0.5) / 32.0 - 1.0
+				var r := sqrt(dx * dx + dy * dy)
+				var a := clampf(1.0 - smoothstep(0.18, 0.96, r), 0.0, 1.0)
+				img.set_pixel(x, y, Color(0.10, 0.11, 0.22, a * a * 0.34))
+		var tex := ImageTexture.create_from_image(img)
+		_contact_shadow_mat = StandardMaterial3D.new()
+		_contact_shadow_mat.resource_name = "Mpfb2ContactShadowMat"
+		_contact_shadow_mat.albedo_texture = tex
+		_contact_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_contact_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_contact_shadow_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		_contact_shadow_mat.no_depth_test = false
+		_contact_shadow_mat.cull_mode = BaseMaterial3D.CULL_BACK
+		_contact_shadow_mat.render_priority = -1
+	contact_shadow_blob = MeshInstance3D.new()
+	contact_shadow_blob.name = CONTACT_SHADOW_NAME
+	contact_shadow_blob.mesh = _contact_shadow_mesh
+	contact_shadow_blob.material_override = _contact_shadow_mat
+	contact_shadow_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	contact_shadow_blob.position = Vector3(0.0, CONTACT_SHADOW_Y_M, 0.0)
+	add_child(contact_shadow_blob)
+
+
+func _sync_contact_shadow_visibility() -> void:
+	if contact_shadow_blob == null or not is_instance_valid(contact_shadow_blob):
+		return
+	contact_shadow_blob.visible = (not has_base_disc()) and (not _is_dragging)
+	contact_shadow_blob.transparency = HIDDEN_TRANSPARENCY if is_hidden else 0.0
 
 
 static func _base_materials_for(base_style_id: String) -> Array[Material]:
@@ -774,7 +925,10 @@ func _apply_stance(stance_id: String) -> void:
 	elif not _living_idle_enabled:
 		# Deterministic thumbnail / QA capture: lock onto exact t = 0.0 so variable frame
 		# delta never shifts animated stances (e.g. battlewait01, cast_spell) between runs.
-		assembler.play_animation(target_id, cadence, 0.0)
+		# Pose one-shot stances onto their grounded idle clip so portrait thumbnails face
+		# cleanly forward instead of catching a turned windup frame at t = 0.0.
+		var static_clip := _idle_clip_id if is_one_shot else target_id
+		assembler.play_animation(static_clip, cadence, 0.0)
 		ap.seek(0.0, true)
 		assembler.set_animation_paused(true)
 	else:
@@ -798,7 +952,11 @@ func _connect_board_token() -> void:
 		_board_token.token_landed.connect(on_token_landed)
 	if not _board_token.highlight_changed.is_connected(_on_token_highlight_changed):
 		_board_token.highlight_changed.connect(_on_token_highlight_changed)
+	if not _board_token.health_changed.is_connected(_on_token_health_changed):
+		_board_token.health_changed.connect(_on_token_health_changed)
 	_on_token_highlight_changed(_board_token.is_highlighted)
+	if expression_controller != null and not _board_token.is_alive:
+		expression_controller.call("on_ko")
 
 
 func _disconnect_board_token() -> void:
@@ -807,7 +965,42 @@ func _disconnect_board_token() -> void:
 			_board_token.token_landed.disconnect(on_token_landed)
 		if _board_token.highlight_changed.is_connected(_on_token_highlight_changed):
 			_board_token.highlight_changed.disconnect(_on_token_highlight_changed)
+		if _board_token.health_changed.is_connected(_on_token_health_changed):
+			_board_token.health_changed.disconnect(_on_token_health_changed)
 	_board_token = null
+
+
+func _disconnect_animation_tree() -> void:
+	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_signal(&"state_requested"):
+			if _animation_tree.is_connected(&"state_requested", _on_animation_state_requested):
+				_animation_tree.disconnect(&"state_requested", _on_animation_state_requested)
+
+
+func _disconnect_inertia_modifier() -> void:
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		if inertia_modifier.has_signal(&"landing_impacted"):
+			if inertia_modifier.is_connected(&"landing_impacted", _on_inertia_landing_impacted):
+				inertia_modifier.disconnect(&"landing_impacted", _on_inertia_landing_impacted)
+
+
+func _on_token_health_changed(new_health: int, _max_health: int, previous_health: int) -> void:
+	if expression_controller != null:
+		expression_controller.call("on_health_changed", new_health, previous_health)
+
+
+func _on_animation_state_requested(state_name: StringName) -> void:
+	if expression_controller == null:
+		return
+	var resolved := _idle_clip_id
+	if state_name == &"emote01" and not _one_shot_stance_id.is_empty():
+		resolved = _one_shot_stance_id
+	expression_controller.call("on_state_requested", state_name, resolved)
+
+
+func _on_inertia_landing_impacted(drop_height: float) -> void:
+	if expression_controller != null:
+		expression_controller.call("on_token_landed", drop_height)
 
 
 func _disconnect_assembler_signals() -> void:
@@ -912,9 +1105,9 @@ static func _base_disc_mesh() -> ArrayMesh:
 			st_rim.set_uv(Vector2(u0, v_ring0))
 			st_rim.set_normal(n0)
 			st_rim.add_vertex(v00)
-			st_rim.set_uv(Vector2(u0, v_ring1))
-			st_rim.set_normal(n0)
-			st_rim.add_vertex(v01)
+			st_rim.set_uv(Vector2(u1, v_ring0))
+			st_rim.set_normal(n1)
+			st_rim.add_vertex(v10)
 			st_rim.set_uv(Vector2(u1, v_ring1))
 			st_rim.set_normal(n1)
 			st_rim.add_vertex(v11)
@@ -924,9 +1117,9 @@ static func _base_disc_mesh() -> ArrayMesh:
 			st_rim.set_uv(Vector2(u1, v_ring1))
 			st_rim.set_normal(n1)
 			st_rim.add_vertex(v11)
-			st_rim.set_uv(Vector2(u1, v_ring0))
-			st_rim.set_normal(n1)
-			st_rim.add_vertex(v10)
+			st_rim.set_uv(Vector2(u0, v_ring1))
+			st_rim.set_normal(n0)
+			st_rim.add_vertex(v01)
 
 	# Watertight bottom cap on y = 0.0.
 	var center_bot := Vector3.ZERO

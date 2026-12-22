@@ -16,6 +16,10 @@ extends SkeletonModifier3D
 ##
 ## Loaded lazily by path (no `class_name`) so it stays out of the startup boot graph.
 
+## Emitted on landing compression impulse so `Mpfb2ExpressionController` can trigger a heavy
+## drop micro-wince (`drop_height >= 0.30 m`) in lockstep with the physical squash.
+signal landing_impacted(drop_height: float)
+
 const GRAVITY_MPS2 := 9.81
 const REF_DROP_HEIGHT_M := 0.50
 const MAX_STEP_S := 1.0 / 240.0
@@ -207,6 +211,7 @@ func on_token_landed(drop_height: float) -> void:
 	# Ensure TwoBoneIK3D engages immediately on the first landing frame.
 	if ground_modifier != null and is_instance_valid(ground_modifier):
 		ground_modifier.set("external_pelvis_drop_y", -maxf(target_peak * 0.25, 0.005))
+	landing_impacted.emit(drop_height)
 
 
 ## Injects an explicit yaw snap delta (rad) when immediate yaw changes occur outside a tween.

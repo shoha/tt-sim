@@ -35,7 +35,7 @@ var eyebrow_color: Color = CharacterRecipe.DEFAULT_EYEBROW_COLOR
 var shading_mode: String = CharacterRecipe.SHADING_TTSIM_PAINTED
 
 var _equipped_slots: Dictionary = {}  # slot (String) -> { "id": String, "manifest": Dictionary, "meshes": Array[MeshInstance3D] }
-var _garment_tints: Dictionary = {}   # garment_id (String) -> Color
+var _garment_tints: Dictionary = {}  # garment_id (String) -> Color
 var _garment_material_tints: Dictionary = {}  # garment_id (String) -> { material_name (String) -> Color }
 var _current_animation: String = ""
 var _animation_paused: bool = false
@@ -114,9 +114,7 @@ func load_base_character(
 				facial_mi.skin = facial_mi.skin.duplicate() as Skin
 			_duplicate_surface_materials(facial_mi)
 			MaterialLibrary.enhance_facial_submesh(
-				facial_mi,
-				shading_mode != CharacterRecipe.SHADING_REALISTIC,
-				shading_mode
+				facial_mi, shading_mode != CharacterRecipe.SHADING_REALISTIC, shading_mode
 			)
 
 	# Configure UV cutout mask compositor and body ShaderMaterial.
@@ -142,18 +140,32 @@ func load_base_character(
 	set_eyebrow_color(eyebrow_color)
 	set_shading_mode(shading_mode)
 
-	# Attach LivingIdleController (periodic natural blink, micro-saccades, subtle breathing).
-	living_idle = LivingIdleController.new()
-	living_idle.name = "LivingIdleController"
-	living_idle.living_idle_enabled = living_idle_enabled
-	add_child(living_idle)
-	living_idle.bind_assembler(self)
+	# Attach LivingIdleController only for legacy 3D-eye bases; socketless 2D-atlas heads
+	# drive organic blinking via Mpfb2ExpressionController instead.
+	var uses_2d_face_atlas := (
+		eyes_mesh == null
+		and body_material != null
+		and bool(body_material.get_shader_parameter("face_atlas_enabled"))
+	)
+	if not uses_2d_face_atlas:
+		living_idle = LivingIdleController.new()
+		living_idle.name = "LivingIdleController"
+		living_idle.living_idle_enabled = living_idle_enabled
+		add_child(living_idle)
+		living_idle.bind_assembler(self)
 
 	# Auto-load the production Mixamo animation library when present.
-	if FileAccess.file_exists(DEFAULT_ANIMATION_MANIFEST_PATH) and FileAccess.file_exists(DEFAULT_ANIMATION_GLB_PATH):
-		var anim_err := load_animation_library(DEFAULT_ANIMATION_GLB_PATH, DEFAULT_ANIMATION_MANIFEST_PATH)
+	if (
+		FileAccess.file_exists(DEFAULT_ANIMATION_MANIFEST_PATH)
+		and FileAccess.file_exists(DEFAULT_ANIMATION_GLB_PATH)
+	):
+		var anim_err := load_animation_library(
+			DEFAULT_ANIMATION_GLB_PATH, DEFAULT_ANIMATION_MANIFEST_PATH
+		)
 		if anim_err != OK:
-			push_warning("CharacterAssembler: failed to auto-load animation library (err=%d)" % anim_err)
+			push_warning(
+				"CharacterAssembler: failed to auto-load animation library (err=%d)" % anim_err
+			)
 
 	return OK
 
@@ -364,10 +376,7 @@ func equip_garment(manifest: Dictionary) -> Error:
 		# material_types or smart material-name inference).
 		_duplicate_surface_materials(mi)
 		MaterialLibrary.apply_garment_materials(
-			mi,
-			manifest,
-			shading_mode != CharacterRecipe.SHADING_REALISTIC,
-			shading_mode
+			mi, manifest, shading_mode != CharacterRecipe.SHADING_REALISTIC, shading_mode
 		)
 
 		skeleton.add_child(mi)
@@ -435,12 +444,15 @@ func _update_layer_tuck_blend_shapes() -> void:
 	var armor_equipped := _equipped_slots.has("armor")
 	var pauldrons_equipped := _equipped_slots.has("shoulders")
 	var outer_id := str((_equipped_slots.get("outer", {}) as Dictionary).get("id", ""))
-	var coat_equipped := (outer_id == "coat_tactical")
+	var coat_equipped := outer_id == "coat_tactical"
 	var skirt_equipped := _equipped_slots.has("dress") or _equipped_slots.has("full_outfit")
 	if not skirt_equipped:
 		for slot_key in _equipped_slots.keys():
 			var m: Dictionary = _equipped_slots[slot_key].get("manifest", {})
-			if str(m.get("fit_mode", "")) == "skirt" and str(_equipped_slots[slot_key].get("id", "")) != "coat_tactical":
+			if (
+				str(m.get("fit_mode", "")) == "skirt"
+				and str(_equipped_slots[slot_key].get("id", "")) != "coat_tactical"
+			):
 				skirt_equipped = true
 				break
 	# Tuck inner garments (tunic_basic) cleanly under solid plate armor ONLY — never under
@@ -495,14 +507,26 @@ func set_skin_color(color: Color) -> void:
 
 func set_eye_color(color: Color) -> bool:
 	eye_color = color
+	var applied := false
+	if mask_compositor != null:
+		mask_compositor.set_face_eye_color(color)
+		applied = true
 	if _set_mesh_material_albedo(eyes_mesh, "EyeLiving", color, "iris_color"):
-		return true
-	return _set_mesh_material_albedo(eyes_mesh, "EyeIris", color)
+		applied = true
+	elif _set_mesh_material_albedo(eyes_mesh, "EyeIris", color):
+		applied = true
+	return applied
 
 
 func set_eyebrow_color(color: Color) -> bool:
 	eyebrow_color = color
-	return _set_mesh_material_albedo(eyebrows_mesh, "Eyebrows", color, "hair_color")
+	var applied := false
+	if mask_compositor != null:
+		mask_compositor.set_face_brow_color(color)
+		applied = true
+	if _set_mesh_material_albedo(eyebrows_mesh, "Eyebrows", color, "hair_color"):
+		applied = true
+	return applied
 
 
 func set_shading_mode(mode: String) -> void:
@@ -592,7 +616,9 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 			if gid.is_empty():
 				continue
 			if not catalog.has_garment(gid):
-				push_warning("CharacterAssembler.apply_recipe: garment '%s' not found in catalog" % gid)
+				push_warning(
+					"CharacterAssembler.apply_recipe: garment '%s' not found in catalog" % gid
+				)
 				continue
 			var manifest := catalog.get_garment(gid)
 			var eq_err := equip_garment(manifest)
@@ -663,9 +689,7 @@ static func load_glb_scene(path: String) -> Node3D:
 
 
 static func _remap_skin_to_skeleton(
-	src_skin: Skin,
-	src_skeleton: Skeleton3D,
-	target_skeleton: Skeleton3D
+	src_skin: Skin, src_skeleton: Skeleton3D, target_skeleton: Skeleton3D
 ) -> Skin:
 	var remapped := Skin.new()
 	var bind_count := src_skin.get_bind_count()
@@ -774,8 +798,8 @@ static func _apply_shading_to_mesh(mi: MeshInstance3D, mode: String) -> void:
 	if mi == null or not is_instance_valid(mi) or mi.mesh == null:
 		return
 	var norm := CharacterRecipe.normalize_shading_mode(mode)
-	var is_painted := (norm == CharacterRecipe.SHADING_TTSIM_PAINTED)
-	var is_stylized := (norm == CharacterRecipe.SHADING_STYLIZED or is_painted)
+	var is_painted := norm == CharacterRecipe.SHADING_TTSIM_PAINTED
+	var is_stylized := norm == CharacterRecipe.SHADING_STYLIZED or is_painted
 	for surf_idx in range(mi.mesh.get_surface_count()):
 		var mat := mi.get_surface_override_material(surf_idx)
 		if mat == null:

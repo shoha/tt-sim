@@ -1,233 +1,228 @@
 shader_type spatial;
-render_mode cull_back, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
+render_mode cull_back, depth_draw_opaque, specular_disabled, ambient_light_disabled;
 
-// Painterly Stylized PBR Skin & Garment Cutout Shader (Godot 4.7+ Mobile Metal + Forward+)
-// Harmonized with tt-sim's Painted Look:
-//   - 2K Cycles-baked Cavity AO + 3-zone facial warmth + zoned wet-lip/satin/velvet roughness
-//   - Coral-peach wrapped-diffuse SSS + backlit ear/nose/lip translucency (skin_thickness_sss.png)
-//   - Dual-lobe satin skin + glossy wet-lip specular, warm-rose / cool-violet miniature shade bounce
-//   - Soft 3-band painterly ramp + Linear-safe albedo luminance knee, figure_ambient / ambient_override,
-//     light_pool.gdshaderinc fire pools, and hidden_fade Bayer dither
+// Production Strict Matte Gouache Skin, 2D Painted Face Atlas & Garment Cutout Shader for tt-sim.
+//   - Strict matte gouache (ROUGHNESS = 1.0, SPECULAR = 0.0, METALLIC = 0.0): zero satin/wet glare
+//   - Composites the 4x2 2048x1024 RGBA 2D gouache/ink face atlas + R/G/B tint mask on UV2
+//     BEFORE lighting so eyes, brows, and expressions inherit live Season/Mood shade & lit bands,
+//     light pools, inline painter_air_apply, brushwork, and GM-hidden Bayer hidden_fade
+//   - Subtle unlit arcane eye luminescence (mask.b) active ONLY when face_arcane_glow > 0.0
+//   - Preserves UV0 garment cutout_mask and clean fallback for non-UV2 legacy meshes
 
 #include "res://addons/character_creator/shaders/ttsim_painted_common.gdshaderinc"
 
-uniform vec4 skin_color : source_color = vec4(0.84, 0.67, 0.55, 1.0);
+uniform vec4 skin_color : source_color = vec4(0.88, 0.68, 0.53, 1.0);
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_albedo_texture = false;
-uniform float roughness_value : hint_range(0.0, 1.0) = 0.58;
-uniform float metallic_value : hint_range(0.0, 1.0) = 0.0;
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
-uniform vec4 stylized_rim_color : source_color = vec4(1.0, 0.90, 0.78, 1.0);
-uniform float stylized_rim_strength : hint_range(0.0, 1.0) = 0.18;
 
-group_uniforms painted_look;
-uniform float painted_shade_gain : hint_range(0.0, 1.0) = 0.30;
-uniform float painted_mid_gain : hint_range(0.0, 1.2) = 0.65;
-uniform float painted_lit_gain : hint_range(0.5, 1.5) = 0.85;
-uniform vec2 painted_band_edges = vec2(0.18, 0.56);
-uniform float painted_band_soft : hint_range(0.01, 0.4) = 0.14;
-uniform float painted_saturation : hint_range(0.5, 1.8) = 1.10;
-uniform float painted_knee : hint_range(0.3, 1.0) = 0.61;
-uniform vec3 painted_warm_shade = vec3(0.56, 0.28, 0.74);
-uniform vec3 painted_cool_shade = vec3(0.26, 0.26, 0.82);
-uniform float painted_tint_strength : hint_range(0.0, 1.0) = 0.24;
-uniform float painted_mid_tint : hint_range(0.0, 1.0) = 0.20;
+group_uniforms face_atlas_2d;
+uniform sampler2D face_atlas_tex : source_color, hint_default_transparent, filter_linear_mipmap, repeat_disable;
+uniform sampler2D face_atlas_mask : hint_default_transparent, filter_linear_mipmap, repeat_disable;
+uniform bool face_atlas_enabled = false;
+uniform vec2 face_atlas_grid = vec2(4.0, 2.0);
+uniform vec2 face_atlas_tile = vec2(0.0, 0.0);
+uniform vec4 face_eye_color : source_color = vec4(0.18, 0.48, 0.88, 1.0);
+uniform vec4 face_brow_color : source_color = vec4(0.28, 0.17, 0.11, 1.0);
+uniform float face_arcane_glow : hint_range(0.0, 1.5) = 0.0;
+uniform float face_mip_bias : hint_range(-1.5, 0.5) = -0.35;
 
-// 2K BaseBody UV0 painterly 3-zone facial warmth/lips, Cycles cavity AO, zoned roughness, & MPFB2 SSS thickness
+group_uniforms skin_detail;
 uniform sampler2D face_detail_texture : source_color, hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform bool has_face_detail_texture = false;
 uniform sampler2D cavity_ao_texture : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform bool has_cavity_ao_texture = false;
-uniform float cavity_ao_strength : hint_range(0.0, 1.0) = 0.48;
-uniform sampler2D face_roughness_texture : hint_default_white, filter_linear_mipmap, repeat_disable;
-uniform bool has_face_roughness_texture = false;
-uniform sampler2D skin_thickness_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
-uniform bool has_skin_thickness_tex = false;
+uniform float cavity_ao_strength : hint_range(0.0, 1.0) = 0.34;
 
-// Cross-renderer coral-peach wrapped diffuse SSS + backlit ear/nose/lip translucency
-uniform float sss_wrap : hint_range(0.0, 0.6) = 0.34;
-uniform vec3 sss_tint : source_color = vec3(0.98, 0.38, 0.24);
-uniform float sss_strength : hint_range(0.0, 0.7) = 0.34;
-uniform float translucency_strength : hint_range(0.0, 1.0) = 0.45;
-uniform float dual_lobe_ratio : hint_range(0.0, 1.0) = 0.32;
-uniform float peach_fuzz_strength : hint_range(0.0, 0.4) = 0.08;
-uniform vec3 warm_shadow_tint : source_color = vec3(0.84, 0.56, 0.52);
+uniform vec3 warm_shadow_tint : source_color = vec3(0.82, 0.48, 0.42);
+uniform vec3 sss_terminator_tint : source_color = vec3(0.95, 0.42, 0.28);
+
+group_uniforms painted_look;
+uniform float saturation : hint_range(0.6, 1.6) = 1.08;
+uniform float knee : hint_range(0.4, 1.0) = 0.78;
+uniform vec2 band_edges = vec2(0.05, 0.50);
+uniform float band_soft : hint_range(0.02, 0.25) = 0.11;
 
 // Grayscale UV0 cutout mask: WHITE (>= cutout_threshold) hides covered skin.
 uniform sampler2D cutout_mask : hint_default_black, filter_linear, repeat_disable;
 uniform float cutout_threshold : hint_range(0.0, 1.0) = 0.5;
 uniform bool cutout_enabled = true;
 
-varying float v_thickness;
-varying float v_lip_wetness;
-varying float v_cavity_ao;
-varying vec3 f_lpw;
+varying vec3 v_wp;
+varying vec3 f_shd;
+varying vec3 f_mid;
+varying vec3 f_lit;
+varying float f_wob;
+varying float f_is_face;
+
+// Modular UV0 gouache facial warmth (cheek blush, warm nose tip, under-nose shadow, upper lash
+// framing, terracotta lips) calibrated for BaseBody UV0 front-face landmarks.
+vec3 ttsim_apply_skin_face_warmth(vec3 albedo, vec2 uv, float table_lod) {
+	float u = uv.x;
+	float dv = abs(uv.y - 0.5168);
+	vec3 ink_umber = vec3(0.11, 0.055, 0.075);
+	vec3 warm_blush = vec3(0.88, 0.34, 0.28);
+	vec3 lip_terra = mix(albedo * vec3(0.86, 0.54, 0.50), vec3(0.76, 0.30, 0.28), 0.52);
+
+	// 1. Rosy gouache cheek blush.
+	vec2 ch_p = vec2((u - 0.873) / 0.020, (dv - 0.048) / 0.022);
+	float cheek_m = smoothstep(1.0, 0.0, length(ch_p));
+	albedo = mix(albedo, mix(albedo, warm_blush, 0.62), cheek_m * (0.14 + 0.12 * table_lod));
+
+	// 2. Warm sunlit nose tip + subtle under-nose shadow wedge.
+	vec2 nt_p = vec2((u - 0.871) / 0.010, dv / 0.011);
+	float nose_tip = smoothstep(1.0, 0.0, length(nt_p));
+	albedo = mix(albedo, mix(albedo, warm_blush, 0.45), nose_tip * (0.10 + 0.08 * table_lod));
+
+	vec2 un_p = vec2((u - 0.884) / 0.0085, dv / 0.0125);
+	float under_nose = smoothstep(1.0, 0.15, length(un_p));
+	albedo = mix(albedo, albedo * vec3(0.62, 0.44, 0.44), under_nose * (0.18 + 0.22 * table_lod));
+
+	// 3. Dark-umber upper-lash eyeliner arc thickening cleanly at tabletop ortho zoom.
+	float lash_thick = mix(0.0038, 0.0082, table_lod);
+	float lash_arch = 0.8375 - 0.0040 * cos(clamp((dv - 0.0335) / 0.010, -1.0, 1.0) * 1.57);
+	float lash_u = 1.0 - smoothstep(lash_thick * 0.35, lash_thick, abs(u - lash_arch));
+	float lash_v = 1.0 - smoothstep(0.0085, 0.0130, abs(dv - 0.0338));
+	albedo = mix(albedo, ink_umber, lash_u * lash_v * clamp(0.42 + 0.44 * table_lod, 0.0, 0.88));
+
+	// 4. Soft brow-ridge warmth.
+	vec2 br_p = vec2((u - 0.822) / 0.0085, (dv - 0.033) / 0.017);
+	float brow_shd = smoothstep(1.0, 0.15, length(br_p));
+	albedo = mix(albedo, albedo * vec3(0.76, 0.62, 0.62), brow_shd * (0.14 + 0.18 * table_lod));
+
+	// 5. Warm terracotta gouache lips & crisp mouth-part crease.
+	vec2 lip_p = vec2((u - 0.909) / mix(0.0075, 0.0105, table_lod), dv / 0.0175);
+	float lip_m = smoothstep(1.0, 0.15, length(lip_p));
+	albedo = mix(albedo, lip_terra, lip_m * (0.34 + 0.22 * table_lod));
+
+	float mouth_h = mix(0.0020, 0.0044, table_lod);
+	float mouth_u = 1.0 - smoothstep(mouth_h * 0.3, mouth_h, abs(u - 0.9090));
+	float mouth_v = 1.0 - smoothstep(0.011, 0.0165, dv);
+	albedo = mix(albedo, vec3(0.20, 0.08, 0.10), mouth_u * mouth_v * (0.42 + 0.36 * table_lod));
+	return albedo;
+}
+
+void vertex() {
+	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
 	if (ttsim_is_hidden_discard(FRAGCOORD.xy)) {
 		discard;
 	}
 	if (cutout_enabled) {
-		float mask_val = texture(cutout_mask, UV).r;
-		if (mask_val >= cutout_threshold) {
+		if (texture(cutout_mask, UV).r >= cutout_threshold) {
 			discard;
 		}
 	}
-
-	f_lpw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
 	vec3 albedo = skin_color.rgb;
 	if (has_albedo_texture) {
 		albedo *= texture(albedo_texture, UV).rgb;
 	}
-	if (has_face_detail_texture) {
-		// skin_3zone_albedo.png encodes painterly 3-zone warmth + lips + subtle warm cavity shading
+
+	bool in_face_uv2 = face_atlas_enabled
+		&& UV2.x > 0.01 && UV2.x < 0.99
+		&& UV2.y > 0.01 && UV2.y < 0.99;
+
+	if (has_face_detail_texture && !in_face_uv2) {
 		albedo *= texture(face_detail_texture, UV).rgb;
 	}
 
-	float ao = 1.0;
-	if (has_cavity_ao_texture) {
-		ao = texture(cavity_ao_texture, UV).r;
-		// Warm-tinted painterly cavity AO (nostrils, eyelids, ear concha, philtrum — never muddy gray!)
+	if (has_cavity_ao_texture && !in_face_uv2) {
+		float ao = texture(cavity_ao_texture, UV).r;
 		vec3 ao_tint = mix(warm_shadow_tint, vec3(1.0), ao);
-		float eff_ao_strength = ttsim_painted ? min(cavity_ao_strength * 1.18, 0.72) : cavity_ao_strength;
-		albedo *= mix(vec3(1.0), ao_tint, eff_ao_strength);
-	}
-	v_cavity_ao = ao;
-
-	if (ttsim_painted) {
-		// Hue-preserving luminance knee keeps pale skin luminous and rosy under Linear tonemap.
-		albedo = ttsim_albedo_knee(albedo, painted_saturation, painted_knee);
+		albedo *= mix(vec3(1.0), ao_tint, cavity_ao_strength);
 	}
 
-	float rough = roughness_value;
-	if (has_face_roughness_texture) {
-		rough = texture(face_roughness_texture, UV).r;
+	float face_art_alpha = 0.0;
+	vec3 emit_col = vec3(0.0);
+	bool on_face = in_face_uv2;
+
+	if (in_face_uv2) {
+		// Pad inside tile cell to prevent any mipmap bleed from neighboring expression tiles.
+		vec2 cell_uv = clamp(UV2, vec2(0.015), vec2(0.985));
+		vec2 atlas_uv = (face_atlas_tile + cell_uv) / max(face_atlas_grid, vec2(1.0));
+		vec4 face_px = texture(face_atlas_tex, atlas_uv, face_mip_bias);
+		vec3 mask_px = texture(face_atlas_mask, atlas_uv, face_mip_bias).rgb;
+
+		vec3 art_col = face_px.rgb;
+		// R channel: tint grayscale painterly iris shading with recipe Eye Color.
+		if (mask_px.r > 0.01) {
+			float ilum = dot(face_eye_color.rgb, TTSIM_LUMA);
+			vec3 eye_sat = max(mix(vec3(ilum), face_eye_color.rgb, 1.24), vec3(0.0));
+			vec3 tinted_iris = art_col * eye_sat * 1.65;
+			art_col = mix(art_col, tinted_iris, clamp(mask_px.r, 0.0, 1.0));
+		}
+		// G channel: tint gouache eyebrows with contrast-floored Hair/Brow Color.
+		if (mask_px.g > 0.01) {
+			vec3 tinted_brow = art_col * face_brow_color.rgb * 1.30;
+			art_col = mix(art_col, tinted_brow, clamp(mask_px.g, 0.0, 1.0));
+		}
+		// B channel: subtle unlit arcane eye luminescence ONLY during cast_spell.
+		if (mask_px.b > 0.01 && face_arcane_glow > 0.001) {
+			emit_col = face_eye_color.rgb * mask_px.b * face_arcane_glow * face_px.a * 0.52;
+		}
+
+		// Blend 2D painted face over matte gouache skin BEFORE lighting so it obeys Season/Air.
+		albedo = mix(albedo, art_col, face_px.a);
+		face_art_alpha = face_px.a;
+	} else if (!face_atlas_enabled) {
+		float table_lod = clamp(length(fwidth(UV)) * 92.0, 0.0, 1.0);
+		float u = UV.x;
+		float dv = abs(UV.y - 0.5168);
+		bool on_face_island = (u > 0.775 && u < 0.960 && dv < 0.095);
+		on_face = on_face_island;
+		if (on_face_island) {
+			albedo = ttsim_apply_skin_face_warmth(albedo, UV, table_lod);
+		}
 	}
 
-	v_thickness = has_skin_thickness_tex ? texture(skin_thickness_tex, UV).r : 0.0;
-	// Wet glossy lips detected from zoned roughness map (lips sit around 0.24..0.34)
-	v_lip_wetness = 1.0 - smoothstep(0.28, 0.42, rough);
+	f_is_face = on_face ? 1.0 : 0.0;
 
-	ALBEDO = albedo;
-	SPECULAR = mix(0.32, 0.65, v_lip_wetness);
+	// Gentle UV-space gouache paint variation; calm grain over crisp 2D face ink lines.
+	float pn = p_noise(vec3(UV * 10.0, 0.7));
+	float brush_mod = mix(mix(0.44, 0.58, smoothstep(0.25, 0.75, pn)), 0.50, face_art_alpha);
 
-	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	if (ttsim_painted) {
-		vec3 amb_tint = ttsim_ambient_tint();
-		float pale = clamp(dot(albedo, TTSIM_LUMA), 0.0, 1.0);
-		float rim_keep = ttsim_use_light_pool() ? TTSIM_POOL_RIM_KEEP : 1.0;
-		float rim = pow(1.0 - ndotv, 3.0) * stylized_rim_strength * mix(1.0, 0.48, pale) * rim_keep;
-		EMISSION = mix(albedo * 1.25, stylized_rim_color.rgb, 0.50) * rim * amb_tint;
-		// Keep satin face + glossy wet lips intact in tt-sim Painted Look!
-		ROUGHNESS = mix(clamp(rough * 1.06, 0.46, 0.78), clamp(rough, 0.22, 0.34), v_lip_wetness);
-		METALLIC = metallic_value * 0.08;
-	} else if (stylized_shading) {
-		float rim = pow(1.0 - ndotv, 3.0) * stylized_rim_strength;
-		EMISSION = mix(albedo, stylized_rim_color.rgb, 0.45) * rim;
-		ROUGHNESS = mix(clamp(rough * 1.05, 0.42, 0.78), clamp(rough, 0.20, 0.34), v_lip_wetness);
-		METALLIC = metallic_value * 0.10;
-	} else {
-		float fuzz = pow(1.0 - ndotv, 3.4) * peach_fuzz_strength;
-		EMISSION = mix(albedo, vec3(1.0, 0.88, 0.80), 0.35) * fuzz * 0.35;
-		ROUGHNESS = clamp(rough, 0.22, 0.74);
-		METALLIC = metallic_value;
-	}
+	albedo = ttsim_albedo_knee(
+		albedo, mix(saturation, 1.04, face_art_alpha), mix(knee, 0.85, face_art_alpha)
+	);
+	float face_protect = on_face ? mix(0.40, 0.62, face_art_alpha) : 0.0;
+	vec3 s_col;
+	vec3 m_col;
+	vec3 l_col;
+	ttsim_gouache_ramp(albedo, brush_mod, 0.0, face_protect, s_col, m_col, l_col);
+	f_shd = s_col;
+	f_mid = m_col;
+	f_lit = l_col;
+	f_wob = pn;
+
+	ALBEDO = vec3(1.0);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	METALLIC = 0.0;
+	EMISSION = emit_col;
 }
 
 void light() {
 	vec3 n = normalize(NORMAL);
 	vec3 l = normalize(LIGHT);
-	vec3 v = normalize(VIEW);
 
-	if (ttsim_painted && LIGHT_IS_DIRECTIONAL && ttsim_use_light_pool()) {
-		vec3 p_diff;
-		vec3 p_spec;
-		vec3 src_ws;
-		vec3 lit_col;
-		float reach;
-		float toward;
-		float facing;
-		ttsim_pool_lighting(
-			f_lpw, n, v, INV_VIEW_MATRIX,
-			p_diff, p_spec, src_ws, lit_col, reach, toward, facing
+	if (LIGHT_IS_DIRECTIONAL) {
+		float ndl = dot(n, l);
+		vec3 col = ttsim_gouache_eval_directional(
+			n, l, ATTENUATION,
+			f_shd, f_mid, f_lit,
+			f_wob, band_edges, band_soft, f_is_face > 0.5 ? 0.38 : 0.72,
+			v_wp, INV_VIEW_MATRIX, PROJECTION_MATRIX
 		);
-		// Warm coral subsurface scatter along the firelight terminator on cheeks, nose, and ears.
-		float fire_term = toward * (1.0 - toward) * 4.0;
-		vec3 fire_sss = sss_tint * fire_term * sss_strength * 0.32 * reach;
-		DIFFUSE_LIGHT += p_diff * 0.90 + fire_sss;
-		SPECULAR_LIGHT += p_spec * 0.76;
-
-		// Soft firelight satin cheek + wet lip specular toward the hearth.
-		vec3 pool_l_vs = normalize((VIEW_MATRIX * vec4(src_ws, 0.0)).xyz);
-		vec3 ph = normalize(pool_l_vs + v);
-		float p_ndotl = max(dot(n, pool_l_vs), 0.0);
-		float p_ndoth = max(dot(n, ph), 0.0);
-		float p_fres = 0.028 + 0.12 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
-		float p_spec_lobe = pow(p_ndoth, mix(14.0, 96.0, v_lip_wetness))
-			* (0.28 + v_lip_wetness * 1.15) * p_fres;
-		SPECULAR_LIGHT += lit_col * p_spec_lobe * p_ndotl * reach * mix(0.65, 1.0, v_cavity_ao);
+		// Thin warm coral-peach gouache subsurface terminator blush at the shadow edge.
+		float term = exp(-pow((ndl - 0.06) / 0.20, 2.0)) * ATTENUATION;
+		col += sss_terminator_tint * term * (f_is_face > 0.5 ? 0.032 : 0.055);
+		DIFFUSE_LIGHT += col;
 	} else {
-		float ndotl = dot(n, l);
-
-		// 1. Coral-peach wrapped diffuse + warm subsurface terminator scatter
-		float wrap_diff = clamp((ndotl + sss_wrap) / (1.0 + sss_wrap), 0.0, 1.0);
-		float terminator = smoothstep(-sss_wrap, 0.16, ndotl) * (1.0 - smoothstep(0.06, 0.56, ndotl));
-		vec3 scatter = sss_tint * terminator * sss_strength;
-
-		// Warm shadow bounce so shaded cheeks/jaw never turn dead cold gray
-		vec3 warm_diff = mix(warm_shadow_tint * 0.14, vec3(1.0), wrap_diff);
-
-		// 2. Backlit ear/nose/lip translucency (Mobile Metal + Forward+ safe)
-		float back_dot = pow(clamp(dot(v, -l + n * 0.35), 0.0, 1.0), 3.0);
-		vec3 translucency = sss_tint * back_dot * v_thickness * translucency_strength;
-
-		vec3 light_energy = LIGHT_COLOR / PI;
-
-		if (ttsim_painted) {
-			// Soft 3-band painterly skin ramp harmonized with TokenToon (cast shadow folded cleanly).
-			float t = wrap_diff * ATTENUATION;
-			vec3 bw = ttsim_band_weights(t, painted_band_edges, painted_band_soft);
-			float band_val = painted_shade_gain * bw.x + painted_mid_gain * bw.y + painted_lit_gain * bw.z;
-			// Blend 78% 3-band + 22% continuous wrap so noses and cheeks stay velvety, never harsh blocks.
-			float skin_diff = mix(t * painted_lit_gain + painted_shade_gain * 0.42 * (1.0 - t), band_val, 0.78);
-			vec3 warm_lift = mix(warm_shadow_tint * 0.10, vec3(0.0), bw.y + bw.z);
-			DIFFUSE_LIGHT += light_energy * (vec3(skin_diff) + warm_lift + (scatter * 0.80 + translucency * 0.85) * ATTENUATION);
-
-			// Subtle warm-rose / cool-violet miniature shade bounce matching TokenToon without greying skin.
-			vec3 shade_t = ttsim_shade_tint(
-				ALBEDO,
-				painted_warm_shade,
-				painted_cool_shade,
-				painted_tint_strength,
-				0.35
-			);
-			SPECULAR_LIGHT += light_energy * shade_t * (bw.x + painted_mid_tint * bw.y);
-		} else if (stylized_shading) {
-			// Painterly soft-ramped shading (Arcane / Overwatch smooth tonal step)
-			float banded = smoothstep(0.12, 0.60, wrap_diff) * 0.52 + wrap_diff * 0.48;
-			vec3 painterly_diff = mix(warm_shadow_tint * 0.12, vec3(1.0), banded);
-			DIFFUSE_LIGHT += (painterly_diff + scatter + translucency) * ATTENUATION * light_energy;
-		} else {
-			DIFFUSE_LIGHT += (warm_diff + scatter + translucency) * ATTENUATION * light_energy;
-		}
-
-		// 3. Dual-lobe stylized skin specular + glossy wet lip zone (Linear-tonemap-safe ceiling)
-		vec3 h = normalize(l + v);
-		float ndoth = max(dot(n, h), 0.0);
-		float ndotv = max(dot(n, v), 0.0);
-		float fresnel = 0.028 + 0.14 * pow(1.0 - ndotv, 4.0);
-
-		float exp_broad = mix(8.0, 26.0, 1.0 - ROUGHNESS);
-		float exp_tight = mix(48.0, 190.0, clamp(1.0 - ROUGHNESS + v_lip_wetness * 0.35, 0.0, 1.0));
-		float lobe_broad = pow(ndoth, exp_broad) * (1.0 - ROUGHNESS) * 0.85;
-		float lobe_tight = pow(ndoth, exp_tight) * (dual_lobe_ratio + v_lip_wetness * 1.55);
-
-		float spec = (lobe_broad + lobe_tight) * fresnel * mix(0.65, 1.0, v_cavity_ao);
-		if (ttsim_painted) {
-			spec = (spec * 0.72) / (1.0 + spec * 0.35);
-		}
-		SPECULAR_LIGHT += spec * max(ndotl, 0.0) * ATTENUATION * LIGHT_COLOR;
+		float d = max(dot(n, l), 0.0) * ATTENUATION;
+		DIFFUSE_LIGHT += f_mid * d * (LIGHT_COLOR / PI) * 0.65;
 	}
 }

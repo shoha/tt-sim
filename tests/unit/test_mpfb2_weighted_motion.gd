@@ -321,11 +321,12 @@ func test_living_motion_modifier_produces_readable_breathing_arc_on_playing_clip
 	assert_almost_eq(float(lmod.get("last_sway_x_m")), 0.0, 0.0001, "sway zeroed")
 	assert_false((lmod.get("head_look_at") as LookAtModifier3D).active, "HeadLookAt disabled")
 	assert_false((lmod.get("neck_look_at") as LookAtModifier3D).active, "NeckLookAt disabled")
-	assert_almost_eq(
-		float(view_live.assembler.living_idle.get("_breath_time")),
-		0.0,
-		0.0001,
-		"LivingIdleController reset_to_neutral resets _breath_time"
+	assert_null(
+		view_live.assembler.living_idle, "retired LivingIdleController skipped on 2D face atlas"
+	)
+	assert_false(
+		bool(view_live.expression_controller.get("living_enabled")),
+		"2D expression living mode disabled"
 	)
 
 
@@ -801,8 +802,12 @@ func test_true_lbs_skinned_soles_plinth_rim_and_collapse_across_all_six_archetyp
 						)
 					)
 
-		# Verify world-space floor_clamp_y tracks live board elevation changes.
+		# Verify world-space floor_clamp_y tracks BOTH base_style="none" (y=0.000m) AND
+		# explicit base_style="stone" (y=0.060m) + live board elevation changes!
 		if arch_id == "paladin":
+			assert_false(view.has_base_disc(), "default Paladin uses base_style='none'")
+			assert_true(view.has_contact_shadow(), "default Paladin shows soft contact shadow")
+			assert_almost_eq(skel.global_position.y, 0.0, 0.0005, "none base plane y = 0.000 m")
 			view.position.y = 2.50
 			await get_tree().process_frame
 			var elev_top_y := skel.global_position.y
@@ -814,6 +819,47 @@ func test_true_lbs_skinned_soles_plinth_rim_and_collapse_across_all_six_archetyp
 					"elevated Paladin %s floor_clamp_y tracks y=+2.50m" % cm.name
 				)
 			view.position.y = 0.0
+			var stone_rec := recipe.duplicate(true)
+			stone_rec["base_style"] = "stone"
+			assert_true(view.apply_recipe(stone_rec), "apply stone plinth to Paladin")
+			assert_true(view.has_base_disc(), "stone base attaches plinth")
+			assert_false(view.has_contact_shadow(), "stone base hides contact shadow")
+			assert_almost_eq(
+				skel.global_position.y,
+				CharacterCreatorRecipe.BASE_HEIGHT_M,
+				0.0005,
+				"stone plinth top plane y = 0.060 m"
+			)
+			skin_res["collapse"] = false
+			gmod.set("current_clip_id", "idle")
+			ap.play("idle", 0.0)
+			ap.seek(0.0, true)
+			ap.pause()
+			gmod.call("request_snap")
+			await get_tree().process_frame
+			var stone_sole_world_y := skel.global_position.y + float(skin_res["min_y"])
+			assert_almost_eq(
+				stone_sole_world_y,
+				CharacterCreatorRecipe.BASE_HEIGHT_M,
+				0.010,
+				"stone plinth grounded sole rests on plinth top y = 0.060 m (no sinking)"
+			)
+			skin_res["collapse"] = true
+			gmod.set("current_clip_id", "down01")
+			ap.play("down01", 0.0)
+			ap.seek(0.2, true)
+			ap.pause()
+			gmod.call("request_snap")
+			await get_tree().process_frame
+			var stone_clamp: Array = imod.get("floor_clamp_meshes")
+			for cm_v in stone_clamp:
+				var cm := cm_v as MeshInstance3D
+				var cy := float(cm.get_instance_shader_parameter(&"floor_clamp_y"))
+				assert_gte(
+					cy,
+					CharacterCreatorRecipe.BASE_HEIGHT_M,
+					"stone plinth supine floor_clamp_y >= 0.060 m on %s" % cm.name
+				)
 
 		skel.skeleton_updated.disconnect(on_upd)
 
