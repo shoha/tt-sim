@@ -97,9 +97,14 @@ func _notification(what: int) -> void:
 
 
 ## A landing of `derive` (main thread, the derive idle) over `doc`'s grid: what moved in H2 or WL
-## since the last follow is cut on a worker (see the header). Returns the sample rect that moved
-## (the whole grid on the first follow), empty when nothing did.
-func follow(derive: TerraDeriveFace, doc: MapDocument) -> Rect2i:
+## since the last follow is cut on a worker (see the header). When `dirty_h2` and `dirty_wl`
+## (document sample rects) are provided, only those rects are scanned instead of the whole grid;
+## when no sample in the moved rect is wet and none of its tiles hold water, no cut job starts.
+## Returns the sample rect that moved (the whole grid on the first follow), empty when nothing did
+## or no water tile is affected.
+func follow(
+	derive: TerraDeriveFace, doc: MapDocument, dirty_h2: Variant = null, dirty_wl: Variant = null
+) -> Rect2i:
 	var grid := Vector2i(doc.samples_x(), doc.samples_z())
 	var rect := Rect2i()
 	if grid != _grid or _h.size() != grid.x * grid.y or _wl.size() != _h.size():
@@ -110,16 +115,43 @@ func follow(derive: TerraDeriveFace, doc: MapDocument) -> Rect2i:
 		_h = derive.doc_heights()
 		_wl = derive.doc_water()
 		rect = Rect2i(Vector2i.ZERO, grid)
+	elif dirty_h2 is Rect2i and dirty_wl is Rect2i:
+		var rh: Rect2i = dirty_h2
+		var rwl: Rect2i = dirty_wl
+		var moved_h: Rect2i = derive.write_doc("H2", rh, _h) if rh.has_area() else Rect2i()
+		var moved_wl: Rect2i = derive.write_doc("WL", rwl, _wl) if rwl.has_area() else Rect2i()
+		rect = MaskBrush.merge_rect(moved_h, moved_wl)
 	else:
 		var moved_h: Rect2i = derive.write_doc("H2", Rect2i(), _h)
 		var moved_wl: Rect2i = derive.write_doc("WL", Rect2i(), _wl)
 		rect = MaskBrush.merge_rect(moved_h, moved_wl)
 	if not rect.has_area():
 		return rect
+	if not _touches_water(rect):
+		return Rect2i()
 	_pending = MaskBrush.merge_rect(_pending, rect)
 	if _job.is_empty():
 		_start()
 	return rect
+
+
+## True when any tile `rect` reaches already holds water (body, zone, landing or in-flight cut)
+## or any sample of `rect` now stands under water (`_wl > _h`).
+func _touches_water(rect: Rect2i) -> bool:
+	var tiles := tiles_of(_grid, rect)
+	var in_flight: Array = _job.get("tiles", [])
+	for tile in tiles:
+		if _bodies.has(tile) or _zones.has(tile) or _landing.has(tile) or tile in in_flight:
+			return true
+	var clipped := rect.intersection(Rect2i(Vector2i.ZERO, _grid))
+	var nx := _grid.x
+	for z in range(clipped.position.y, clipped.end.y):
+		var row := z * nx
+		for x in range(clipped.position.x, clipped.end.x):
+			var i := row + x
+			if _wl[i] > _h[i]:
+				return true
+	return false
 
 
 ## The document-grid H2 and WL of the last follow, shared (read them on the main thread before the
@@ -280,7 +312,9 @@ static func _zones_of(
 			var j := run[head]
 			head += 1
 			_group_cell(levels, keys[j], tops[j], cells.position + Vector2i(j % w, j / w))
-			for nb: int in [j - w, j + w, j - 1 if j % w > 0 else -1, j + 1 if j % w < w - 1 else -1]:
+			for nb: int in [
+				j - w, j + w, j - 1 if j % w > 0 else -1, j + 1 if j % w < w - 1 else -1
+			]:
 				if nb >= 0 and nb < keys.size() and sloped[nb] == 1 and ramp[nb] == -1:
 					ramp[nb] = ramp[i]
 					run.append(nb)
@@ -330,7 +364,9 @@ static func _group_cell(groups: Dictionary, key: int, top: float, cell: Vector2i
 ## {"level", "rect" (world XZ)} of group `g` ([Rect2i document cells, level]).
 static func _zone_spec(g: Array, origin: Vector2, step: Vector2) -> Dictionary:
 	var r: Rect2i = g[0]
-	return {"level": g[1], "rect": Rect2(origin + Vector2(r.position) * step, Vector2(r.size) * step)}
+	return {
+		"level": g[1], "rect": Rect2(origin + Vector2(r.position) * step, Vector2(r.size) * step)
+	}
 
 
 ## Starts the cut of the followed rect on a worker.

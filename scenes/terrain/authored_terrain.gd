@@ -351,12 +351,20 @@ func update_ground_region(sample_rect: Rect2i) -> void:
 ## ground_edited marks only the samples whose dressing bytes changed since the last upload
 ## (WaterDressing.changed_rect), nothing when none did, and the whole grid when water first
 ## appears or disappears.
-func refresh_water_dressing() -> void:
+func refresh_water_dressing(changed_hint := Rect2i()) -> void:
 	var grid := Rect2i(0, 0, document.samples_x(), document.samples_z())
-	var changed := WaterDressing.changed_rect(
-		_bound_dressing, document.water_dressing, grid.size.x, grid.size.y
-	)
 	var toggled := _bound_dressing.is_empty() != document.water_dressing.is_empty()
+	var changed := Rect2i()
+	if (
+		not toggled
+		and changed_hint.has_area()
+		and _bound_dressing.size() == document.water_dressing.size()
+	):
+		changed = changed_hint.intersection(grid)
+	else:
+		changed = WaterDressing.changed_rect(
+			_bound_dressing, document.water_dressing, grid.size.x, grid.size.y
+		)
 	if toggled or changed.has_area():
 		_bind_water_dressing()
 	_sync_skirt_water()

@@ -42,6 +42,7 @@ CORE_HEADERS=(
 	"$SRC_DIR/terra_sha256.h"
 	"$SRC_DIR/terra_stage_table.h"
 	"$SRC_DIR/terra_stages.h"
+	"$SRC_DIR/terra_tile_hash.h"
 	"$SRC_DIR/terrain_fields.h"
 	"$SRC_DIR/visibility_core.h"
 )

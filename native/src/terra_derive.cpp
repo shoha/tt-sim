@@ -73,28 +73,21 @@ static Rect diff_bytes(const uint8_t *a, int bytes, const Grid &g, const Rect &r
 	return c.empty() ? Rect{} : c;
 }
 
-static uint64_t fnv(const void *data, size_t n, uint64_t h = 1469598103934665603ull) {
-	const uint8_t *p = static_cast<const uint8_t *>(data);
-	for (size_t i = 0; i < n; i++) {
-		h ^= p[i];
-		h *= 1099511628211ull;
-	}
-	return h;
+static uint64_t fnv(const void *data, size_t n, uint64_t h = FNV_OFFSET) {
+	return fnv1a_bytes(data, n, h);
 }
 
-// fnv() of `n` bytes in 64 KB steps into `h`, stopping (false) once `cancel` is set: the same value
-// as fnv() when it runs to the end.
-static bool fnv_until(const void *data, size_t n, const std::atomic<bool> &cancel, uint64_t &h) {
-	const size_t step = size_t(1) << 16;
-	const uint8_t *p = static_cast<const uint8_t *>(data);
-	h = 1469598103934665603ull;
-	for (size_t at = 0; at < n; at += step) {
-		if (cancel.load(std::memory_order_relaxed)) {
-			return false;
-		}
-		h = fnv(p + at, std::min(step, n - at), h);
+static int checked_slot(int a) {
+	if (a == A_H2) {
+		return 0;
 	}
-	return true;
+	if (a == A_WL) {
+		return 1;
+	}
+	if (a == A_CT) {
+		return 2;
+	}
+	return -1;
 }
 
 static void put_s64(std::vector<uint8_t> &b, int64_t v) {
@@ -203,14 +196,29 @@ void TerraDerive::derive_async() {
 bool TerraDerive::hash_checked(Dictionary &out) {
 	uint64_t h[3] = { 0, 0, 0 };
 	bool ok[3] = { false, false, false };
-	const void *data[3] = { H2.data(), WL.data(), CT.data() };
-	const size_t bytes[3] = { H2.size() * 4, WL.size() * 4, CT.size() };
-	auto run = [&](int k) { ok[k] = fnv_until(data[k], bytes[k], hash_cancel, h[k]); };
-	// One FNV chain per array, so three threads (the chains cannot split); about 2.4 MB each at 320 ft.
-	std::thread wl(run, 1), ct(run, 2);
-	run(0);
-	wl.join();
-	ct.join();
+	const uint8_t *data[3] = {
+		H2.empty() ? nullptr : reinterpret_cast<const uint8_t *>(H2.data()),
+		WL.empty() ? nullptr : reinterpret_cast<const uint8_t *>(WL.data()),
+		CT.empty() ? nullptr : CT.data(),
+	};
+	const int bpp[3] = { 4, 4, 4 };
+	auto run = [&](int k) {
+		ok[k] = checked_tiles[k].update(data[k], bpp[k], g, hash_cancel, h[k]);
+	};
+	// Only spawn threads when many tiles are dirty (initial full derive); incremental local edits
+	// hash a few tiles inline in < 0.2 ms without thread-spawn overhead.
+	const int dirty_total =
+			checked_tiles[0].dirty_count() + checked_tiles[1].dirty_count() + checked_tiles[2].dirty_count();
+	if (dirty_total > 64) {
+		std::thread wl(run, 1), ct(run, 2);
+		run(0);
+		wl.join();
+		ct.join();
+	} else {
+		run(0);
+		run(1);
+		run(2);
+	}
 	if (!ok[0] || !ok[1] || !ok[2]) {
 		return false;
 	}
@@ -428,6 +436,9 @@ void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
 	sk_nrm.clear();
 	for (Dirty &d : seeds) {
 		d.init(g);
+	}
+	for (int c = 0; c < 3; c++) {
+		checked_tiles[c].reset(g.ntiles());
 	}
 	changed_ids.clear();
 	coat_cache.clear();
@@ -1234,6 +1245,18 @@ int TerraDerive::run_rect(const StageDef &s, const Dirty &region, Pass &ps) {
 			}
 		}
 	});
+	// Mark changed tiles in the incremental checked-digest hashers after the parallel loop finishes.
+	for (int a : outs) {
+		const int slot = checked_slot(a);
+		if (slot < 0) {
+			continue;
+		}
+		for (int t : tiles) {
+			if (!ps.changed[a].t[t].empty()) {
+				checked_tiles[slot].mark_tile(t);
+			}
+		}
+	}
 	return int(tiles.size());
 }
 
@@ -1857,6 +1880,10 @@ void TerraDerive::debug_set_sample(const String &name, int64_t i, int64_t j, dou
 		reinterpret_cast<float *>(array_data(a))[o] = float(value);
 	} else {
 		array_data(a)[o] = uint8_t(std::clamp(value, 0.0, 255.0));
+	}
+	const int slot = checked_slot(a);
+	if (slot >= 0) {
+		checked_tiles[slot].mark_sample(g, int(i), int(j));
 	}
 	seeds[a].add(dirty_all ? g.all() : Rect{ int(i), int(j), int(i) + 1, int(j) + 1 }, g);
 }

@@ -45,6 +45,10 @@ const MAX_ID := 0x7FFFFFFF
 const MAX_SURFACES := 64
 const MAX_SURFACE_NAME := 64
 
+## Cached per-primitive SHA-256 digests for O(num_prims) digest(): id -> {"data", "kind", "flags",
+## "size", "hash"}. Invalidated on mutators and checked via is_same() + metadata on reads.
+var _prim_hashes: Dictionary = {}
+
 
 ## Adds a primitive at the end of the document and returns its id, or -1 when the document
 ## holds MapDocument.MAX_TERRA_PRIMS primitives, `data` is over a float cap or the ids ran out.
@@ -68,6 +72,8 @@ func append(id: int, data: PackedFloat32Array) -> bool:
 	var d: PackedFloat32Array = p["data"]
 	if not _fits(d.size() + data.size(), d.size()):
 		return false
+	# Drop the cached reference before append_array so `d` stays single-ref and grows in place.
+	_prim_hashes.erase(id)
 	d.append_array(data)
 	p["data"] = d
 	return true
@@ -82,6 +88,7 @@ func replace(id: int, data: PackedFloat32Array) -> bool:
 	var d: PackedFloat32Array = p["data"]
 	if not _fits(data.size(), d.size()):
 		return false
+	_prim_hashes.erase(id)
 	p["data"] = data
 	return true
 
@@ -90,6 +97,7 @@ func replace(id: int, data: PackedFloat32Array) -> bool:
 func remove(id: int) -> void:
 	var at := index_of(id)
 	if at >= 0:
+		_prim_hashes.erase(id)
 		prims.remove_at(at)
 
 
@@ -148,6 +156,10 @@ func splice(remove: Array, insert: Array, at: int, new_next := -1) -> bool:
 		}
 		kept.insert(pos, entry)
 		pos += 1
+	for id: int in gone:
+		_prim_hashes.erase(id)
+	for id: int in seen:
+		_prim_hashes.erase(id)
 	prims = kept
 	next_id = next
 	return true
@@ -157,6 +169,7 @@ func splice(remove: Array, insert: Array, at: int, new_next := -1) -> bool:
 func set_muted(id: int, muted: bool) -> void:
 	var p := find(id)
 	if not p.is_empty():
+		_prim_hashes.erase(id)
 		p["flags"] = (int(p["flags"]) | MUTED) if muted else (int(p["flags"]) & ~MUTED)
 
 
@@ -206,7 +219,26 @@ func duplicate() -> TerraDoc:
 	for p in prims:
 		# Deep: a shallow duplicate would share the packed array, appends included (probed on
 		# 4.7.2, MapDocumentSnapshot's header); a packed array's own duplicate() is the O(1) copy.
-		copy.prims.append(p.duplicate(true))
+		var entry: Dictionary = p.duplicate(true)
+		copy.prims.append(entry)
+		var id := int(p["id"])
+		var cached: Variant = _prim_hashes.get(id)
+		if cached is Dictionary:
+			var c: Dictionary = cached
+			var data: PackedFloat32Array = p["data"]
+			if (
+				is_same(c["data"], data)
+				and int(c["size"]) == data.size()
+				and int(c["kind"]) == int(p["kind"])
+				and int(c["flags"]) == int(p["flags"])
+			):
+				copy._prim_hashes[id] = {
+					"data": entry["data"],
+					"kind": c["kind"],
+					"flags": c["flags"],
+					"size": c["size"],
+					"hash": c["hash"],
+				}
 	return copy
 
 
@@ -263,9 +295,55 @@ static func surfaces_problem(names: PackedStringArray) -> String:
 
 
 ## The digest of this document on a derive grid of `size` samples over `extent` meters (see
-## the header), as 64 hex digits.
+## the header), as 64 hex digits. Uses per-primitive cached SHA-256 hashes so unchanged primitives
+## are not re-serialized or re-hashed on every stroke.
 func digest(size: Vector2i, extent: Vector2) -> String:
-	return _hash(MapTerrainIO.encode(self), size, extent, TerraCore.NATIVE_VERSION)
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(MapTerrainIO.encode_header(self, true))
+	for p in prims:
+		ctx.update(_prim_hash(p))
+	ctx.update(grid_bytes(size, extent))
+	ctx.update(TerraCore.NATIVE_VERSION.to_utf8_buffer())
+	return ctx.finish().hex_encode()
+
+
+## Cached 32-byte SHA-256 of one primitive's canonical record (id, kind, flags, float count, bytes).
+func _prim_hash(p: Dictionary) -> PackedByteArray:
+	var id := int(p["id"])
+	var kind := int(p["kind"])
+	var flags := int(p["flags"])
+	var data: PackedFloat32Array = p["data"]
+	var cached: Variant = _prim_hashes.get(id)
+	if cached is Dictionary:
+		var c: Dictionary = cached
+		if (
+			is_same(c["data"], data)
+			and int(c["size"]) == data.size()
+			and int(c["kind"]) == kind
+			and int(c["flags"]) == flags
+		):
+			return c["hash"]
+	var head := PackedByteArray()
+	head.resize(MapTerrainIO.PRIM_HEADER_BYTES)
+	head.encode_u32(0, id)
+	head.encode_u16(4, kind)
+	head.encode_u16(6, flags)
+	head.encode_u32(8, data.size())
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(head)
+	if not data.is_empty():
+		ctx.update(data.to_byte_array())
+	var h := ctx.finish()
+	_prim_hashes[id] = {
+		"data": data,
+		"kind": kind,
+		"flags": flags,
+		"size": data.size(),
+		"hash": h,
+	}
+	return h
 
 
 ## The digest on the derive grid of map document `doc` (TerraCore.grid_for).

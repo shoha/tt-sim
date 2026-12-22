@@ -78,9 +78,9 @@ static func problem(doc: MapDocument) -> String:
 	return (doc.terra as TerraDoc).problem()
 
 
-## The canonical bytes of `terra` (see the header). Pure. `with_next_id` false writes next_id as 0
-## (TerraDoc.derive_key's bytes; never a section, which the reader refuses for it).
-static func encode(terra: TerraDoc, with_next_id := true) -> PackedByteArray:
+## The canonical header bytes of `terra` (before the per-primitive records): shared by
+## encode() and TerraDoc.digest(). Pure.
+static func encode_header(terra: TerraDoc, with_next_id := true) -> PackedByteArray:
 	var kinds := {}
 	for p in terra.prims:
 		kinds[int(p["kind"])] = true
@@ -99,6 +99,13 @@ static func encode(terra: TerraDoc, with_next_id := true) -> PackedByteArray:
 	out.append(terra.surfaces.size())
 	for surface in terra.surfaces:
 		_put_name(out, surface)
+	return out
+
+
+## The canonical bytes of `terra` (see the header). Pure. `with_next_id` false writes next_id as 0
+## (TerraDoc.derive_key's bytes; never a section, which the reader refuses for it).
+static func encode(terra: TerraDoc, with_next_id := true) -> PackedByteArray:
+	var out := encode_header(terra, with_next_id)
 	for p in terra.prims:
 		var data: PackedFloat32Array = p["data"]
 		_put_u32(out, int(p["id"]))
@@ -157,10 +164,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		)
 	elif r.dropped > 0:
 		warnings.append(
-			(
-				"%s: %d primitives dropped (the first: %s)"
-				% [ENTRY, r.dropped, r.first_drop]
-			)
+			"%s: %d primitives dropped (the first: %s)" % [ENTRY, r.dropped, r.first_drop]
 		)
 	return {"terra": terra, "warnings": warnings}
 

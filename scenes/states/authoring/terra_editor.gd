@@ -56,7 +56,7 @@ signal landed(redo: bool)
 
 ## The toast while the core's native library is not built (a map with a terrain section).
 const NO_CORE := (
-	"The terrain core's native library is not built: this map's ground cannot be edited"
+	"The terrain core's native library is not built: " + "this map's ground cannot be edited"
 )
 ## Why a ground or water tool cannot work on a map saved without a terrain section: its ground and
 ## water load, draw and play from the document's own arrays, and nothing edits them. The rail's
@@ -126,13 +126,16 @@ class OpenGesture:
 	## The document's heights as the gesture opened (PackedFloat32Array), or null while a landing
 	## is pending: the heights that landing leaves, filled when it lands.
 	var before: Variant = null
+	## TerraBridge.height_seq at the time `before` was captured (-1 when unknown).
+	var before_seq := -1
 	## TerraDoc.digest_for of the document as the gesture opened.
 	var digest_before := ""
 	## The CHECKED digests of the settled derive as the gesture opened ({} when not ready).
 	var digests_before: Dictionary = {}
 
-	func _init(heights_before: Variant, doc_digest: String, digests: Dictionary) -> void:
+	func _init(heights_before: Variant, seq: int, doc_digest: String, digests: Dictionary) -> void:
 		before = heights_before
+		before_seq = seq
 		digest_before = doc_digest
 		digests_before = digests
 
@@ -144,6 +147,8 @@ class Landing:
 	## The document's heights before the edits (PackedFloat32Array), or null: the heights the
 	## landing before it leaves, filled when that one lands.
 	var before: Variant = null
+	## TerraBridge.height_seq at the time `before` was captured (-1 when unknown).
+	var before_seq := -1
 	## HeightEditor's ground record of this side ({} for none).
 	var ground: Dictionary = {}
 	## True for a do or redo, false for an undo.
@@ -161,6 +166,7 @@ class Landing:
 
 	func _init(
 		heights_before: Variant,
+		seq: int,
 		ground_record: Dictionary,
 		is_redo: bool,
 		peer_check: Dictionary,
@@ -169,6 +175,7 @@ class Landing:
 		digest: String
 	) -> void:
 		before = heights_before
+		before_seq = seq
 		ground = ground_record
 		redo = is_redo
 		check = peer_check
@@ -441,9 +448,7 @@ func begin_paint(surface: String, erase: bool) -> bool:
 ## River: the drawn line (world XZ, upstream first, as carve_river() takes it) as one river
 ## primitive (TerraWaterTools.add_river; a primitive river has no speed). Its
 ## id, or -1 with last_refusal set when refused ("" for a line too short to carve).
-func river(
-	line: PackedVector2Array, widths: PackedFloat32Array, depth: int, _speed: float
-) -> int:
+func river(line: PackedVector2Array, widths: PackedFloat32Array, depth: int, _speed: float) -> int:
 	var id := water_tools.add_river(line, widths, depth)
 	last_refusal = water_tools.last_refusal
 	return id
@@ -513,10 +518,15 @@ func begin_gesture() -> void:
 		_apply_waiting(_waiting.pop_front())
 	if s != null:
 		s.cut()
-	_open = OpenGesture.new(
-		null if not _landings.is_empty() else e.document.heights.duplicate(),
-		(e.document.terra as TerraDoc).digest_for(e.document),
-		checked_digests(s) if s != null and s.is_ready() else {},
+	var idle := _landings.is_empty()
+	_open = (
+		OpenGesture
+		. new(
+			e.document.heights.duplicate() if idle else null,
+			_height_seq(s) if idle else -1,
+			(e.document.terra as TerraDoc).digest_for(e.document),
+			checked_digests(s) if s != null and s.is_ready() else {},
+		)
 	)
 	last_begin_usec = Time.get_ticks_usec() - started
 
@@ -611,7 +621,7 @@ func end_gesture(label: String, ground := {}, land := true) -> Dictionary:
 	last_land_usec["record"] = Time.get_ticks_usec() - started
 	g.digest_before = open.digest_before
 	g.digests_before = open.digests_before
-	_arm(Landing.new(open.before, ground, true, {}, g, land, g.doc_digest))
+	_arm(Landing.new(open.before, open.before_seq, ground, true, {}, g, land, g.doc_digest))
 	return g
 
 
@@ -620,6 +630,9 @@ func end_gesture(label: String, ground := {}, land := true) -> Dictionary:
 ## ground record. Returns the gesture.
 func record_gesture(label: String, edits: Array, inverse: Array, ground: Dictionary) -> Dictionary:
 	var e := _editor()
+	# Strip any full-map height snapshot in place so history entries never retain uncounted terrain
+	# arrays (and keep `ground`'s Dictionary identity so HeightEditor._end_release can fill it).
+	ground.erase("before")
 	var t := Time.get_ticks_usec()
 	var g := {
 		"label": label,
@@ -632,10 +645,7 @@ func record_gesture(label: String, edits: Array, inverse: Array, ground: Diction
 		"digests_before": {},
 	}
 	last_land_usec["doc_digest"] = Time.get_ticks_usec() - t
-	var floats := 0
-	for list: Array in [edits, inverse]:
-		for change: Dictionary in list:
-			floats += (change.get("data", PackedFloat32Array()) as PackedFloat32Array).size()
+	var floats := _edits_floats(edits) + _edits_floats(inverse)
 	var history_entry := {
 		"label": label,
 		"undo": undo_gesture.bind(g),
@@ -649,6 +659,23 @@ func record_gesture(label: String, edits: Array, inverse: Array, ground: Diction
 	e.edited.emit()
 	last_land_usec["edited"] = Time.get_ticks_usec() - t
 	return g
+
+
+## Total float32 values stored directly or inside splice inserts across `list`.
+static func _edits_floats(list: Array) -> int:
+	var total := 0
+	for change: Dictionary in list:
+		total += (change.get("data", PackedFloat32Array()) as PackedFloat32Array).size()
+		for inserted: Variant in change.get("insert", []):
+			if inserted is Dictionary:
+				total += (
+					(
+						(inserted as Dictionary).get("data", PackedFloat32Array())
+						as PackedFloat32Array
+					)
+					. size()
+				)
+	return total
 
 
 ## Undo of gesture `g` (the history entry's undo): its inverse through apply_edits().
@@ -811,7 +838,9 @@ static func inverse_of(terra: TerraDoc, change: Dictionary) -> Array[Dictionary]
 			out.append(_splice([terra.next_id], [], 0, terra.next_id))
 		"append", "replace":
 			if not p.is_empty():
-				out.append({"op": "replace", "id": id, "data": (p.data as PackedFloat32Array).duplicate()})
+				out.append(
+					{"op": "replace", "id": id, "data": (p.data as PackedFloat32Array).duplicate()}
+				)
 		"remove":
 			if not p.is_empty():
 				out.append(_splice([], [_copy(p)], terra.index_of(id), -1))
@@ -910,7 +939,9 @@ func _apply_now(
 	var e := _editor()
 	var s := session()
 	# Behind a landing still pending, its heights before are the ones that landing leaves.
-	var before: Variant = null if not _landings.is_empty() else e.document.heights.duplicate()
+	var idle := _landings.is_empty()
+	var before: Variant = e.document.heights.duplicate() if idle else null
+	var before_seq := _height_seq(s) if idle else -1
 	s.cut()
 	var ok := true
 	for change: Dictionary in edits:
@@ -918,8 +949,18 @@ func _apply_now(
 			push_warning("TerraEditor: the session refused a %s edit" % change.get("op", "?"))
 			ok = false
 			break
-	var landing := Landing.new(
-		before, ground, redo, check, g, true, (e.document.terra as TerraDoc).digest_for(e.document)
+	var landing := (
+		Landing
+		. new(
+			before,
+			before_seq,
+			ground,
+			redo,
+			check,
+			g,
+			true,
+			(e.document.terra as TerraDoc).digest_for(e.document),
+		)
 	)
 	if ok and not spread and not g.is_empty() and not edits.is_empty() and s.bridge != null:
 		# The host's undo or redo: its landing draws its water with its carve, no arrival
@@ -961,10 +1002,29 @@ func _land_due() -> void:
 		if not _landings.is_empty():
 			if _landings[0].before == null:
 				_landings[0].before = _editor().document.heights.duplicate()
+				_landings[0].before_seq = _height_seq(s)
 		elif _open != null and _open.before == null:
 			_open.before = _editor().document.heights.duplicate()
+			_open.before_seq = _height_seq(s)
+		_prune_height_log(s)
 	if not _waiting.is_empty():
 		_apply_waiting(_waiting.pop_front())
+
+
+static func _height_seq(s: TerraSession) -> int:
+	return s.bridge.height_seq if s != null and s.bridge != null else -1
+
+
+func _prune_height_log(s: TerraSession) -> void:
+	if s == null or s.bridge == null:
+		return
+	var min_seq: int = s.bridge.height_seq
+	for l in _landings:
+		if l.before_seq >= 0:
+			min_seq = mini(min_seq, l.before_seq)
+	if _open != null and _open.before_seq >= 0:
+		min_seq = mini(min_seq, _open.before_seq)
+	s.bridge.prune_height_log(min_seq)
 
 
 ## Runs a waiting apply (_apply_now()) once the landings before it are done.
@@ -996,14 +1056,18 @@ func _land(l: Landing) -> void:
 	if e != null and derive != null:
 		var doc := e.document
 		var rect := Rect2i()
-		var before: PackedFloat32Array = (
-			l.before if l.before is PackedFloat32Array else doc.heights
-		)
+		var before: PackedFloat32Array = l.before if l.before is PackedFloat32Array else doc.heights
 		var t := Time.get_ticks_usec()
-		if before.size() == doc.heights.size():
-			var whole := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-			var diff := derive.doc_heights_diff(before, doc.samples_x(), whole)
-			rect = diff.get("rect", Rect2i())
+		if l.land and before.size() == doc.heights.size():
+			var bridge_now := s.bridge
+			var search := (
+				bridge_now.heights_rect_since(l.before_seq, doc)
+				if bridge_now != null and l.before_seq >= 0
+				else Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+			)
+			if search.has_area():
+				var diff := derive.doc_heights_diff(before, doc.samples_x(), search)
+				rect = diff.get("rect", Rect2i())
 		last_land_usec["diff"] = Time.get_ticks_usec() - t
 		var g := l.gesture
 		var bridge := s.bridge
