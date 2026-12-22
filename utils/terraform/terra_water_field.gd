@@ -53,6 +53,8 @@ const FRONT_EDGE_M := 0.25
 ## How many takes after a forming fall or a moved fall record held landings
 ## still draw in their own frame (fall_forming).
 const FORMING_HOLD := 6
+## Sentinel rect meaning no dirty hint was supplied to take() (scan the full grid).
+const FULL_SCAN := Rect2i(-1, -1, -1, -1)
 
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
@@ -70,26 +72,27 @@ var fall_forming := false
 ## Takes left in which a held landing still draws in its own frame.
 var _form_hold := 0
 
-## take()'s base: the document-grid H2 and WL, the water records and falls of the last take.
+## take()'s base (main thread only; kept at refcount 1 so write_doc mutates in place without COW):
+## the document-grid H2 and WL, the water records and falls of the last take.
 var _h := PackedFloat32Array()
 var _wl := PackedFloat32Array()
 var _records: Dictionary = {}
 var _falls := PackedFloat32Array()
+## The worker/field copy of WL paired with field.ground, patched incrementally in update_from().
+var _work_wl := PackedFloat32Array()
 
 
 ## A copy that shares nothing writable with this one (WaterField.clone for the field; the rivers
-## are replaced whole by each update, so shared), for an update on a worker.
+## are replaced whole by each update, so shared), for an update on a worker. `_h` and `_wl` stay on
+## the main-thread instance (transferred via keep_take_base on install) so write_doc never triggers
+## a full-grid COW copy on the main thread.
 func clone() -> TerraWaterField:
 	var c := TerraWaterField.new()
 	c.field = field.clone()
 	c.flow = flow.duplicate()
 	c.rivers = rivers
 	c.timings = timings.duplicate()
-	# The forming state, since the installed clone becomes the source (fall_forming would otherwise
-	# start over at every landing), and take()'s base (shared: take() replaces or writes copies), so
-	# the take after a landing redoes only what moved.
-	c._h = _h
-	c._wl = _wl
+	c._work_wl = _work_wl
 	c._records = _records
 	c._falls = _falls
 	c._form_hold = _form_hold
@@ -97,22 +100,68 @@ func clone() -> TerraWaterField:
 	return c
 
 
+## Moves the main-thread take() base from `other` onto this installed clone so _h and _wl stay at
+## refcount 1 and never roll back past a take() made while a worker job ran.
+func keep_take_base(other: TerraWaterField) -> void:
+	_h = other._h
+	_wl = other._wl
+	_records = other._records
+	_falls = other._falls
+	_form_hold = other._form_hold
+	fall_forming = other.fall_forming
+	other._h = PackedFloat32Array()
+	other._wl = PackedFloat32Array()
+
+
+## Coalesces two consecutive take() snapshots when a follow arrives while a worker job is in flight,
+## keeping every H2/WL row-band patch in chronological order.
+static func merge_snap(prev: Dictionary, next: Dictionary) -> Dictionary:
+	if prev.is_empty() or next.has("h"):
+		return next
+	var out := next.duplicate()
+	if prev.has("h"):
+		out["h"] = prev["h"]
+		out["wl"] = prev["wl"]
+	var patches: Array[Dictionary] = []
+	for p: Dictionary in prev.get("patches", []):
+		patches.append(p)
+	for p: Dictionary in next.get("patches", []):
+		patches.append(p)
+	out["patches"] = patches
+	return out
+
+
 ## What moved in `derive` (main thread, the derive idle) since the last take() over `doc`'s grid:
-## {"snap": snapshot()'s form, its arrays copies of the kept ones; "rect": the document samples
-## to redo (the whole grid on the first take), empty when nothing moved; "usec"}.
-func take(derive: TerraDeriveFace, doc: MapDocument) -> Dictionary:
+## {"snap": snapshot()'s form (full arrays on first take, else compact row-band patches); "rect":
+## the document samples to redo (the whole grid on the first take), empty when nothing moved;
+## "usec"}. `h2_rect` and `wl_rect` (document samples; FULL_SCAN when omitted) bound the H2/WL
+## scan so held strokes never scan or duplicate the whole map on the main thread.
+func take(
+	derive: TerraDeriveFace, doc: MapDocument, h2_rect := FULL_SCAN, wl_rect := FULL_SCAN
+) -> Dictionary:
 	var started := Time.get_ticks_usec()
-	var grid := Rect2i(Vector2i.ZERO, Vector2i(doc.samples_x(), doc.samples_z()))
+	var nx := doc.samples_x()
+	var nz := doc.samples_z()
+	var grid := Rect2i(Vector2i.ZERO, Vector2i(nx, nz))
 	var records: Dictionary = derive.water_records()
 	var falls: PackedFloat32Array = derive.falls()
 	var rect := Rect2i()
-	if _h.size() != grid.get_area() or _wl.size() != grid.get_area():
+	var full := _h.size() != grid.get_area() or _wl.size() != grid.get_area()
+	var moved_h := Rect2i()
+	var moved_wl := Rect2i()
+	if full:
 		_h = derive.doc_heights()
 		_wl = derive.doc_water()
 		rect = grid
 	else:
-		var moved_h: Rect2i = derive.write_doc("H2", Rect2i(), _h)
-		var moved_wl: Rect2i = derive.write_doc("WL", Rect2i(), _wl)
+		if h2_rect.size.x < 0:
+			moved_h = derive.write_doc("H2", Rect2i(), _h)
+		elif h2_rect.has_area():
+			moved_h = derive.write_doc("H2", h2_rect.intersection(grid), _h)
+		if wl_rect.size.x < 0:
+			moved_wl = derive.write_doc("WL", Rect2i(), _wl)
+		elif wl_rect.has_area():
+			moved_wl = derive.write_doc("WL", wl_rect.intersection(grid), _wl)
 		rect = MaskBrush.merge_rect(moved_h, moved_wl)
 		if records != _records or falls != _falls:
 			var moved := _moved_rivers(_records, records, _falls, falls, field)
@@ -129,12 +178,25 @@ func take(derive: TerraDeriveFace, doc: MapDocument) -> Dictionary:
 	_falls = falls
 	fall_forming = forming or _form_hold > 0
 	var snap := {
-		"h": _h.duplicate(),
-		"wl": _wl.duplicate(),
 		"records": records,
 		"falls": falls,
 		"derive": derive,
 	}
+	if full:
+		snap["h"] = _h.duplicate()
+		snap["wl"] = _wl.duplicate()
+	else:
+		var patches: Array[Dictionary] = []
+		if moved_h.has_area() or moved_wl.has_area():
+			var patch := {}
+			if moved_h.has_area():
+				patch["h_rect"] = moved_h
+				patch["h_band"] = _h.slice(moved_h.position.y * nx, moved_h.end.y * nx)
+			if moved_wl.has_area():
+				patch["wl_rect"] = moved_wl
+				patch["wl_band"] = _wl.slice(moved_wl.position.y * nx, moved_wl.end.y * nx)
+			patches.append(patch)
+		snap["patches"] = patches
 	return {"snap": snap, "rect": rect, "usec": Time.get_ticks_usec() - started}
 
 
@@ -149,9 +211,9 @@ static func _forming(records: Dictionary) -> bool:
 
 
 ## The document samples whose river outputs may move between records `was` and `now` (and falls
-## `was_falls`, `now_falls`) over field `f`'s grid: per river, the stretch of points whose line or
-## chute moved (the whole river when it is new, gone, or its width, depth or point count moved), and
-## each moved fall's point, grown by the river's reach and TAIL_M.
+## `was_falls`, `now_falls`) over field `f`'s grid: per river, the stretch of points whose line,
+## chute, widths or fall data moved (the whole river only when it is new, gone, or its width, depth
+## or mode moved), and each fall record that changed, grown by the river's reach and TAIL_M.
 static func _moved_rivers(
 	was: Dictionary,
 	now: Dictionary,
@@ -166,54 +228,217 @@ static func _moved_rivers(
 	for r: Dictionary in now.get("rivers", []):
 		after[int(r["id"])] = r
 	var out := Rect2i()
+	var seen := {}
 	for id: int in before.keys() + after.keys():
+		if seen.has(id):
+			continue
+		seen[id] = true
 		var a: Dictionary = before.get(id, {})
 		var b: Dictionary = after.get(id, {})
 		if a == b:
 			continue
-		for r: Dictionary in [a, b]:
-			if r.is_empty():
-				continue
-			var other: Dictionary = b if r == a else a
-			out = MaskBrush.merge_rect(out, _moved_stretch(r, other, f))
+		if a.is_empty():
+			out = MaskBrush.merge_rect(out, _moved_stretch(b, a, f))
+		elif b.is_empty():
+			out = MaskBrush.merge_rect(out, _moved_stretch(a, b, f))
+		else:
+			out = MaskBrush.merge_rect(out, _moved_pair(a, b, f))
 	if was_falls != now_falls:
-		for falls: PackedFloat32Array in [was_falls, now_falls]:
-			for j in range(0, falls.size() - 6, 7):
-				var at := Vector2(falls[j], falls[j + 1])
-				out = MaskBrush.merge_rect(out, _cells_of(at, at, TAIL_M + 2.0, f))
+		out = MaskBrush.merge_rect(out, _moved_falls(was_falls, now_falls, TAIL_M + 2.0, f))
 	return out
 
 
+## Fast shared-prefix comparison for two revisions `a` and `b` of one river: compares their common
+## prefix once (no per-point function calls) and bounds only the moved/added/removed stretch.
+@warning_ignore("integer_division")
+static func _moved_pair(a: Dictionary, b: Dictionary, f: WaterField) -> Rect2i:
+	if (
+		a.get("hw") != b.get("hw")
+		or a.get("depth") != b.get("depth")
+		or bool(a.get("profile", false)) != bool(b.get("profile", false))
+	):
+		return MaskBrush.merge_rect(_moved_stretch(a, {}, f), _moved_stretch(b, {}, f))
+	var pa: PackedFloat32Array = a.get("pts", PackedFloat32Array())
+	var pb: PackedFloat32Array = b.get("pts", PackedFloat32Array())
+	var na := pa.size() / 2
+	var nb := pb.size() / 2
+	if na == 0 or nb == 0:
+		return MaskBrush.merge_rect(_moved_stretch(a, {}, f), _moved_stretch(b, {}, f))
+	var common := mini(na, nb)
+	var la: PackedFloat32Array = a.get("chute", PackedFloat32Array())
+	var lb: PackedFloat32Array = b.get("chute", PackedFloat32Array())
+	var wa: PackedFloat32Array = a.get("widths", PackedFloat32Array())
+	var wb: PackedFloat32Array = b.get("widths", PackedFloat32Array())
+	var fwa: PackedFloat32Array = a.get("fall_weight", PackedFloat32Array())
+	var fwb: PackedFloat32Array = b.get("fall_weight", PackedFloat32Array())
+	var pla: PackedFloat32Array = a.get("pool", PackedFloat32Array())
+	var plb: PackedFloat32Array = b.get("pool", PackedFloat32Array())
+	var has_l := la.size() >= common and lb.size() >= common
+	var has_w := wa.size() >= common and wb.size() >= common
+	var has_fw := fwa.size() >= common and fwb.size() >= common
+	var has_pl := pla.size() >= common and plb.size() >= common
+	var k0 := common
+	var k1 := -1
+	if (
+		(not has_l and (not la.is_empty() or not lb.is_empty()))
+		or (not has_w and (not wa.is_empty() or not wb.is_empty()))
+		or (not has_fw and (not fwa.is_empty() or not fwb.is_empty()))
+		or (not has_pl and (not pla.is_empty() or not plb.is_empty()))
+	):
+		k0 = 0
+		k1 = common - 1
+	else:
+		for k in common:
+			var k2 := k * 2
+			if (
+				pa[k2] != pb[k2]
+				or pa[k2 + 1] != pb[k2 + 1]
+				or (has_l and la[k] != lb[k])
+				or (has_w and wa[k] != wb[k])
+				or (has_fw and fwa[k] != fwb[k])
+				or (has_pl and pla[k] != plb[k])
+			):
+				if k < k0:
+					k0 = k
+				k1 = k
+	var ka0 := k0
+	var ka1 := k1
+	var kb0 := k0
+	var kb1 := k1
+	if na > nb:
+		ka0 = mini(ka0, nb)
+		ka1 = na - 1
+		kb0 = mini(kb0, nb - 1)
+		kb1 = maxi(kb1, nb - 1)
+	elif nb > na:
+		kb0 = mini(kb0, na)
+		kb1 = nb - 1
+		ka0 = mini(ka0, na - 1)
+		ka1 = maxi(ka1, na - 1)
+	if a.get("tip_held") != b.get("tip_held"):
+		ka0 = mini(ka0, na - 1)
+		ka1 = maxi(ka1, na - 1)
+		kb0 = mini(kb0, nb - 1)
+		kb1 = maxi(kb1, nb - 1)
+	var hw := float(a.get("hw", 1.0))
+	var out := _moved_own_falls(a, b, wa, hw, f)
+	if ka1 >= 0:
+		out = MaskBrush.merge_rect(
+			out, _span_cells(pa, wa, hw, maxi(ka0 - 1, 0), mini(ka1 + 1, na - 1), f)
+		)
+	if kb1 >= 0:
+		out = MaskBrush.merge_rect(
+			out, _span_cells(pb, wb, hw, maxi(kb0 - 1, 0), mini(kb1 + 1, nb - 1), f)
+		)
+	return out
+
+
+static func _span_cells(
+	pts: PackedFloat32Array, widths: PackedFloat32Array, hw: float, k0: int, k1: int, f: WaterField
+) -> Rect2i:
+	var lo := Vector2(pts[k0 * 2], pts[k0 * 2 + 1])
+	var hi := lo
+	var wide := hw
+	var wn := widths.size()
+	for k in range(k0, k1 + 1):
+		var p := Vector2(pts[k * 2], pts[k * 2 + 1])
+		lo = lo.min(p)
+		hi = hi.max(p)
+		if k < wn and widths[k] > wide:
+			wide = widths[k]
+	return _cells_of(lo, hi, wide + WaterGeometry.RIVER_BANK_M + TAIL_M, f)
+
+
+## Cells round each 7-float fall record in `a` or `b` not identically present in the other.
+static func _moved_falls(
+	a: PackedFloat32Array, b: PackedFloat32Array, reach: float, f: WaterField
+) -> Rect2i:
+	var out := Rect2i()
+	for pair: Array in [[a, b], [b, a]]:
+		var src: PackedFloat32Array = pair[0]
+		var ref: PackedFloat32Array = pair[1]
+		for j in range(0, src.size() - 6, 7):
+			if _has_fall_record(ref, src, j):
+				continue
+			var at := Vector2(src[j], src[j + 1])
+			out = MaskBrush.merge_rect(out, _cells_of(at, at, reach, f))
+	return out
+
+
+static func _has_fall_record(list: PackedFloat32Array, src: PackedFloat32Array, at: int) -> bool:
+	for j in range(0, list.size() - 6, 7):
+		var same := true
+		for k in 7:
+			if list[j + k] != src[at + k]:
+				same = false
+				break
+		if same:
+			return true
+	return false
+
+
+static func _at_diff(a: PackedFloat32Array, b: PackedFloat32Array, k: int) -> bool:
+	var in_a := k < a.size()
+	var in_b := k < b.size()
+	if in_a != in_b:
+		return true
+	return in_a and a[k] != b[k]
+
+
 ## The cells of river record `r` that moved against `other` (the same river's other record, {} when
-## it has none): see _moved_rivers.
+## it has none): compares the shared point prefix even when point counts differ so appending points
+## to a held river dirties only the growing tip instead of the whole river.
+@warning_ignore("integer_division")
 static func _moved_stretch(r: Dictionary, other: Dictionary, f: WaterField) -> Rect2i:
 	var pts: PackedFloat32Array = r.get("pts", PackedFloat32Array())
 	var line: PackedFloat32Array = r.get("chute", PackedFloat32Array())
 	var n := pts.size() / 2
 	if n == 0:
 		return Rect2i()
-	var reach := float(r.get("hw", 1.0)) + WaterGeometry.RIVER_BANK_M + TAIL_M
+	var widths: PackedFloat32Array = r.get("widths", PackedFloat32Array())
+	var wide := float(r.get("hw", 1.0))
 	var k0 := 0
 	var k1 := n - 1
+	var out := Rect2i()
 	var o_pts: PackedFloat32Array = other.get("pts", PackedFloat32Array())
 	var o_line: PackedFloat32Array = other.get("chute", PackedFloat32Array())
-	var same_shape: bool = (
+	var same_params: bool = (
 		not other.is_empty()
-		and o_pts.size() == pts.size()
-		and o_line.size() == line.size()
 		and other.get("hw") == r.get("hw")
 		and other.get("depth") == r.get("depth")
+		and bool(other.get("profile", false)) == bool(r.get("profile", false))
 	)
-	if same_shape:
+	if same_params:
+		var m := o_pts.size() / 2
+		var common := mini(n, m)
+		var o_widths: PackedFloat32Array = other.get("widths", PackedFloat32Array())
+		var fw: PackedFloat32Array = r.get("fall_weight", PackedFloat32Array())
+		var o_fw: PackedFloat32Array = other.get("fall_weight", PackedFloat32Array())
+		var pool: PackedFloat32Array = r.get("pool", PackedFloat32Array())
+		var o_pool: PackedFloat32Array = other.get("pool", PackedFloat32Array())
 		k0 = n
 		k1 = -1
-		for k in n:
+		for k in common:
 			var moved := pts[k * 2] != o_pts[k * 2] or pts[k * 2 + 1] != o_pts[k * 2 + 1]
-			if moved or (k < line.size() and line[k] != o_line[k]):
+			if not moved:
+				moved = _at_diff(line, o_line, k) or _at_diff(widths, o_widths, k)
+			if not moved:
+				moved = _at_diff(fw, o_fw, k) or _at_diff(pool, o_pool, k)
+			if moved:
 				k0 = mini(k0, k)
 				k1 = maxi(k1, k)
+		if n > m:
+			k0 = mini(k0, m)
+			k1 = n - 1
+		elif n < m:
+			k0 = mini(k0, n - 1)
+			k1 = maxi(k1, n - 1)
+		if r.get("tip_held") != other.get("tip_held"):
+			k0 = mini(k0, n - 1)
+			k1 = maxi(k1, n - 1)
+		out = _moved_own_falls(r, other, widths, wide, f)
 		if k1 < 0:
-			return Rect2i()
+			return out
 		k0 = maxi(k0 - 1, 0)
 		k1 = mini(k1 + 1, n - 1)
 	var lo := Vector2(pts[k0 * 2], pts[k0 * 2 + 1])
@@ -222,13 +447,40 @@ static func _moved_stretch(r: Dictionary, other: Dictionary, f: WaterField) -> R
 		var p := Vector2(pts[k * 2], pts[k * 2 + 1])
 		lo = lo.min(p)
 		hi = hi.max(p)
-	return _cells_of(lo, hi, reach, f)
+		if k < widths.size():
+			wide = maxf(wide, widths[k])
+	var reach := wide + WaterGeometry.RIVER_BANK_M + TAIL_M
+	return MaskBrush.merge_rect(out, _cells_of(lo, hi, reach, f))
+
+
+static func _moved_own_falls(
+	r: Dictionary, other: Dictionary, widths: PackedFloat32Array, wide: float, f: WaterField
+) -> Rect2i:
+	var own_falls: PackedFloat32Array = r.get("own_falls", PackedFloat32Array())
+	var o_own_falls: PackedFloat32Array = other.get("own_falls", PackedFloat32Array())
+	var fall_w: PackedFloat32Array = r.get("fall_w", PackedFloat32Array())
+	var o_fall_w: PackedFloat32Array = other.get("fall_w", PackedFloat32Array())
+	if own_falls == o_own_falls and fall_w == o_fall_w:
+		return Rect2i()
+	for w in widths:
+		wide = maxf(wide, w)
+	var reach := wide + WaterGeometry.RIVER_BANK_M + TAIL_M
+	if own_falls != o_own_falls:
+		return _moved_falls(own_falls, o_own_falls, reach, f)
+	var out := Rect2i()
+	var idx := 0
+	for j in range(0, own_falls.size() - 6, 7):
+		if _at_diff(fall_w, o_fall_w, idx):
+			var at := Vector2(own_falls[j], own_falls[j + 1])
+			out = MaskBrush.merge_rect(out, _cells_of(at, at, reach, f))
+		idx += 1
+	return out
 
 
 ## The document samples whose river outputs moved between the rivers `was` and `now` (_rivers_of)
-## over field `f`'s grid: per river of both with one id, the stretch of arc where its table, widths
-## or steps differ, grown by its reach (the whole river when its points or table length moved). A
-## river only one of them holds is the record compare's (take()). Pure.
+## over field `f`'s grid: per river of both with one id, compares the shared prefix of points,
+## tables, widths and steps so growing a river dirties only the changed tail and any upstream table
+## cells that actually moved. A river only one of them holds is the record compare's (take()). Pure.
 static func _tables_moved(was: Array[Dictionary], now: Array[Dictionary], f: WaterField) -> Rect2i:
 	var before := {}
 	for r in was:
@@ -240,19 +492,30 @@ static func _tables_moved(was: Array[Dictionary], now: Array[Dictionary], f: Wat
 			continue
 		var pts: PackedVector2Array = r["points"]
 		var arc: PackedFloat32Array = r["arc"]
+		var o_pts: PackedVector2Array = o["points"]
+		var o_arc: PackedFloat32Array = o["arc"]
 		var wide := float(r["hw"])
 		for w in r["widths"] as PackedFloat32Array:
 			wide = maxf(wide, w)
+		for w in o["widths"] as PackedFloat32Array:
+			wide = maxf(wide, w)
 		var reach := wide + WaterGeometry.RIVER_BANK_M + 1.0
+		var p_common := mini(pts.size(), o_pts.size())
+		var k_diff := p_common
+		for k in p_common:
+			if pts[k] != o_pts[k]:
+				k_diff = k
+				break
+		if k_diff == 0:
+			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, 0.0, INF, reach, f))
+			out = MaskBrush.merge_rect(out, _arc_cells(o_pts, o_arc, 0.0, INF, reach, f))
+			continue
+		if k_diff < pts.size() or k_diff < o_pts.size():
+			var s_tail := arc[maxi(k_diff - 2, 0)]
+			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, s_tail, INF, reach, f))
+			out = MaskBrush.merge_rect(out, _arc_cells(o_pts, o_arc, s_tail, INF, reach, f))
 		var ta: Dictionary = r["table"]
 		var tb: Dictionary = o["table"]
-		var n := (ta["level"] as PackedFloat32Array).size()
-		if pts != o["points"] or n != (tb["level"] as PackedFloat32Array).size():
-			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, 0.0, INF, reach, f))
-			continue
-		if r["steps"] != o["steps"] or r.get("step_w") != o.get("step_w"):
-			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, 0.0, INF, reach, f))
-			continue
 		var ts := WaterFieldStroke.TABLE_STEP
 		var s0 := INF
 		var s1 := -INF
@@ -261,10 +524,14 @@ static func _tables_moved(was: Array[Dictionary], now: Array[Dictionary], f: Wat
 			var b: PackedFloat32Array = tb[key]
 			if a == b:
 				continue
-			for i in mini(a.size(), b.size()):
+			var common_t := mini(a.size(), b.size())
+			for i in common_t:
 				if a[i] != b[i]:
 					s0 = minf(s0, (i - 1) * ts)
 					s1 = maxf(s1, (i + 1) * ts)
+			if a.size() != b.size():
+				s0 = minf(s0, maxf((common_t - 1) * ts, 0.0))
+				s1 = maxf(s1, maxi(a.size(), b.size()) * ts)
 		var wa: PackedFloat32Array = r["widths"]
 		var wb: PackedFloat32Array = o["widths"]
 		if wa != wb:
@@ -272,14 +539,68 @@ static func _tables_moved(was: Array[Dictionary], now: Array[Dictionary], f: Wat
 				if wa[k] != wb[k]:
 					s0 = minf(s0, arc[k] - 1.0)
 					s1 = maxf(s1, arc[k] + 1.0)
+		if (
+			r["steps"] != o["steps"]
+			or r.get("step_w") != o.get("step_w")
+			or r.get("lips") != o.get("lips")
+		):
+			out = MaskBrush.merge_rect(out, _steps_moved(r, o, reach, f))
+		if r.get("tip_held") != o.get("tip_held"):
+			out = MaskBrush.merge_rect(
+				out, _arc_cells(pts, arc, maxf(arc[-1] - TAIL_M, 0.0), INF, reach, f)
+			)
 		if s1 >= s0:
 			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, s0, s1, reach, f))
+			if k_diff < o_pts.size():
+				out = MaskBrush.merge_rect(out, _arc_cells(o_pts, o_arc, s0, s1, reach, f))
+	return out
+
+
+static func _steps_moved(r: Dictionary, o: Dictionary, reach: float, f: WaterField) -> Rect2i:
+	var out := Rect2i()
+	var sa: Array[Vector4] = r["steps"]
+	var sb: Array[Vector4] = o["steps"]
+	var wa: PackedFloat32Array = r.get("step_w", PackedFloat32Array())
+	var wb: PackedFloat32Array = o.get("step_w", PackedFloat32Array())
+	var la: PackedFloat32Array = r.get("lips", PackedFloat32Array())
+	var lb: PackedFloat32Array = o.get("lips", PackedFloat32Array())
+	for i in maxi(sa.size(), sb.size()):
+		var in_a := i < sa.size()
+		var in_b := i < sb.size()
+		var same := in_a and in_b and sa[i] == sb[i] and not _at_diff(wa, wb, i)
+		if same:
+			var has_la := i * 6 + 5 < la.size()
+			var has_lb := i * 6 + 5 < lb.size()
+			if has_la != has_lb:
+				same = false
+			elif has_la:
+				for q in 6:
+					if la[i * 6 + q] != lb[i * 6 + q]:
+						same = false
+						break
+		if same:
+			continue
+		if in_a:
+			var st := sa[i]
+			out = MaskBrush.merge_rect(
+				out, _arc_cells(r["points"], r["arc"], st.x - TAIL_M, st.y + TAIL_M, reach, f)
+			)
+		if in_b:
+			var st := sb[i]
+			out = MaskBrush.merge_rect(
+				out, _arc_cells(o["points"], o["arc"], st.x - TAIL_M, st.y + TAIL_M, reach, f)
+			)
 	return out
 
 
 ## The cells of the stretch `s0`..`s1` of arc along `pts` (arcs `arc`), grown by `reach` meters.
 static func _arc_cells(
-	pts: PackedVector2Array, arc: PackedFloat32Array, s0: float, s1: float, reach: float, f: WaterField
+	pts: PackedVector2Array,
+	arc: PackedFloat32Array,
+	s0: float,
+	s1: float,
+	reach: float,
+	f: WaterField
 ) -> Rect2i:
 	s0 = clampf(s0, 0.0, arc[-1])
 	s1 = clampf(s1, s0, arc[-1])
@@ -326,17 +647,45 @@ static func snapshot(derive: TerraDeriveFace) -> Dictionary:
 func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	var t0 := Time.get_ticks_usec()
 	var f := field
-	var grid := Rect2i(Vector2i.ZERO, Vector2i(doc.samples_x(), doc.samples_z()))
-	var h: PackedFloat32Array = snap.get("h", PackedFloat32Array())
-	var wl: PackedFloat32Array = snap.get("wl", PackedFloat32Array())
-	if h.size() != grid.size.x * grid.size.y or wl.size() != h.size():
+	var nx := doc.samples_x()
+	var nz := doc.samples_z()
+	var count := nx * nz
+	var grid := Rect2i(Vector2i.ZERO, Vector2i(nx, nz))
+	var h: PackedFloat32Array = snap["h"] if snap.has("h") else f.ground
+	var wl: PackedFloat32Array = snap["wl"] if snap.has("wl") else _work_wl
+	if h.size() != count or wl.size() != count:
 		return Rect2i()
+	var patches: Array = snap.get("patches", [])
+	if not patches.is_empty():
+		f.ground = PackedFloat32Array()
+		_work_wl = PackedFloat32Array()
+		for p: Dictionary in patches:
+			if p.has("h_band"):
+				var pr: Rect2i = p["h_rect"]
+				var band: PackedFloat32Array = p["h_band"]
+				var z0 := pr.position.y
+				for z in range(z0, pr.end.y):
+					var drow := z * nx
+					var srow := (z - z0) * nx
+					for x in range(pr.position.x, pr.end.x):
+						h[drow + x] = band[srow + x]
+			if p.has("wl_band"):
+				var pr: Rect2i = p["wl_rect"]
+				var band: PackedFloat32Array = p["wl_band"]
+				var z0 := pr.position.y
+				for z in range(z0, pr.end.y):
+					var drow := z * nx
+					var srow := (z - z0) * nx
+					for x in range(pr.position.x, pr.end.x):
+						wl[drow + x] = band[srow + x]
+	_work_wl = wl
 	var rect := dirty.intersection(grid)
 	if f._fit(doc) or flow.size() != h.size() * 2:
 		rect = grid
 		flow.resize(h.size() * 2)
 		flow.fill(128)
 	if not rect.has_area():
+		f.ground = h
 		return Rect2i()
 	f.ground = h
 	var was := rivers
@@ -370,7 +719,9 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 		for key: String in ["level", "energy", "core", "foot"]:
 			ras[key] = table[key]
 		list.append(ras)
-	var out: Dictionary = (snap["derive"] as TerraDeriveFace).water_fill(rect, list, _fill_args(h, wl))
+	var out: Dictionary = (snap["derive"] as TerraDeriveFace).water_fill(
+		rect, list, _fill_args(h, wl)
+	)
 	if out.has("error"):
 		push_warning("TerraWaterField: " + String(out["error"]))
 		return Rect2i()
@@ -597,7 +948,9 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 		var decay := WaterFieldStroke.FOOT_DECAY_M + WaterFieldStroke.FOOT_DECAY_PER_DROP * drop
 		var strength := clampf(drop, 0.6, 1.0)
 		var face_m := maxf(st.y - lip, 0.5)
-		var kk := clampf(drop / WaterFieldStroke.FOOT_DROP_REF, WaterFieldStroke.FOOT_SCALE_MIN, 1.0)
+		var kk := clampf(
+			drop / WaterFieldStroke.FOOT_DROP_REF, WaterFieldStroke.FOOT_SCALE_MIN, 1.0
+		)
 		kk = maxf(kk * fw, 1e-3)
 		for t in count:
 			var x := t * ts - lip
@@ -625,7 +978,9 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 			continue
 		for c in mini(carry, count - 1 - from) + 1:
 			en[from + c] = maxf(en[from + c], e * (1.0 - float(c) / float(carry + 1)))
-	return {"level": lev, "energy": en, "core": core, "foot": foot, "has_fall": not steps.is_empty()}
+	return {
+		"level": lev, "energy": en, "core": core, "foot": foot, "has_fall": not steps.is_empty()
+	}
 
 
 ## How much of a forming fall stands at arc `s` (0..1), the native fall_front
@@ -664,20 +1019,24 @@ func _raster(river: Dictionary, clip: Rect2i) -> Dictionary:
 	var cells := Rect2i(Vector2i(a), Vector2i(b - a) + Vector2i.ONE).intersection(clip)
 	if not cells.has_area():
 		return {}
-	var raster: Dictionary = ScatterNative.wfield_instance().call(
-		"water_raster",
-		{
-			"points": pts,
-			"widths": river["widths"],
-			"arc": river["arc"],
-			"rect": cells,
-			"origin": f.origin,
-			"step": f.step,
-			"grid": f.size,
-			"reach": reach,
-			"total": river["total"],
-			"run_off": Vector2i.ZERO,
-		}
+	var raster: Dictionary = (
+		ScatterNative
+		. wfield_instance()
+		. call(
+			"water_raster",
+			{
+				"points": pts,
+				"widths": river["widths"],
+				"arc": river["arc"],
+				"rect": cells,
+				"origin": f.origin,
+				"step": f.step,
+				"grid": f.size,
+				"reach": reach,
+				"total": river["total"],
+				"run_off": Vector2i.ZERO,
+			}
+		)
 	)
 	return {"cells": cells, "distance": raster["distance"], "along": raster["along"]}
 
