@@ -27,6 +27,7 @@
 
 #include "terra_painted.h"
 #include "terra_stages.h"
+#include "terra_tile_hash.h"
 
 namespace terra {
 class Pool;
@@ -101,6 +102,7 @@ class TerraDerive : public RefCounted {
 	// hashes (derive, setup, seed_all, debug_set_sample). Counters for tests: digests() calls, hashes
 	// on a worker, on the caller, and reads that waited for the hash thread.
 	Dictionary checked;
+	terra::TileHasher checked_tiles[3]; // 0: H2, 1: WL, 2: CT
 	uint64_t gen = 0;
 	uint64_t checked_gen = ~uint64_t(0);
 	std::thread hash_thread;
@@ -229,11 +231,12 @@ public:
 	/// golden fixture and the derived record's load check (TerraCache). The arrays hash in parallel
 	/// on the pool, one FNV chain each, unless an async derive holds it.
 	Dictionary digests() const;
-	/// The checked digests of the settled derive (card terraform-digests): {"H2", "WL", "CT" (FNV-1a
-	/// as digests()), "falls", "walls" (as digests()), "water" (TerraCache.water_digest of
-	/// water_records(), the first 8 bytes of its SHA-256)}, hashed on the derive's own thread as it
-	/// settled, so this read hashes nothing; a copy. When the arrays moved since (a held frame's
-	/// derive, debug_set_sample) they are hashed here, on the caller. Empty while an async derive runs.
+	/// The checked digests of the settled derive: {"H2", "WL", "CT" (incremental per-tile FNV-1a),
+	/// "falls", "walls" (as digests()), "water" (TerraCache.water_digest of water_records(), the
+	/// first 8 bytes of its SHA-256)}, hashed on the derive's own thread as it settled, so this
+	/// read hashes nothing; a copy. When the arrays moved since (a held frame's derive,
+	/// debug_set_sample) only dirty tiles are re-hashed here, on the caller. Empty while an async
+	/// derive runs.
 	Dictionary checked_digests();
 	/// Tests: {"full": digests() calls, "worker": checked hashes on the derive's thread or the hash
 	/// thread, "caller": checked hashes on the caller (checked_digests() after a held derive), "waited":

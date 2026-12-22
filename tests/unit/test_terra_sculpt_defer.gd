@@ -8,7 +8,8 @@ extends GutTest
 ## dressing, fingerprint and history.
 
 const RIVER := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
-const PATH_A := [Vector2(14.0, 18.0), Vector2(26.0, 22.0)]
+# Along the corpus's valley river so Raise A touches water reach and refreshes the dressing.
+const PATH_A := [Vector2(-1.0, 4.0), Vector2(4.0, 6.0)]
 const PATH_B := [Vector2(16.0, 30.0), Vector2(24.0, 33.0)]
 const PATH_C := [Vector2(30.0, 26.0), Vector2(36.0, 30.0)]
 
@@ -79,7 +80,9 @@ func _start(defer: TerraRig, once: TerraRig) -> void:
 				break
 			rig.editor.step_height_work()
 			await get_tree().process_frame
-		assert_true(rig.editor.water.is_working(), "A's release refreshes the dressing on its worker")
+		assert_true(
+			rig.editor.water.is_working(), "A's release refreshes the dressing on its worker"
+		)
 		assert_true(await _raise(rig, PATH_B, 4, false), "Raise B, released at once")
 	var sculpt := defer.editor.terra.sculpt
 	assert_true(sculpt.is_ending(), "B's end is deferred")

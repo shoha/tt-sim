@@ -64,15 +64,56 @@ func is_computing() -> bool:
 	)
 
 
+## True when a height change over document sample rect `changed` can affect any water body's
+## surface or wet dressing (within river bank + shore reach, or within shore reach of any pond
+## mask sample). Empty `changed` conservatively returns true when the document has any water. Pure.
+static func touches_water(doc: MapDocument, changed: Rect2i) -> bool:
+	if doc.water_bodies.is_empty():
+		return false
+	if not changed.has_area():
+		return true
+	var step := doc.sample_step()
+	var shore_m := WaterDressing.SHORE_FAR_M + WaterDressing.SHORE_NOISE_M + 0.5
+	var margin := maxf(step.x, step.y)
+	var world := MaskBrush.sample_rect_to_world(doc, changed).grow(shore_m + margin)
+	var has_pond := false
+	for body in doc.water_bodies:
+		if not body.is_river():
+			has_pond = true
+			continue
+		if body.points.is_empty():
+			continue
+		var widest := WaterBody.MIN_HALF_WIDTH_M
+		for w in body.half_widths:
+			widest = maxf(widest, w)
+		var box := WaterGeometry.bounds(body.points, widest + WaterGeometry.RIVER_BANK_M)
+		if world.intersects(box, true):
+			return true
+	if has_pond and doc.pond_mask.size() == doc.sample_count():
+		var pad := WaterDressing._pad(step) + 1
+		var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+		var scan := changed.grow(pad).intersection(grid)
+		var columns := doc.samples_x()
+		var mask := doc.pond_mask
+		for z in range(scan.position.y, scan.end.y):
+			var row := z * columns
+			for x in range(scan.position.x, scan.end.x):
+				if mask[row + x] != 0:
+					return true
+	return false
+
+
 ## The wet dressing and the water surface from the document as it is now (a sculpt stroke on a
 ## map with water; its undo and redo), then `then` (optional): the stroke's rock keeping and
-## regeneration, which read the new dressing. With use_worker the dressing is computed on a worker
-## from a snapshot and lands on a later frame (step(), or at once from finish_work()); it cost the
-## main thread 110-175 ms on a 150 ft map. No water: `then` at once.
-func refresh(then: Callable = Callable()) -> void:
+## regeneration, which read the new dressing. When `changed` (document samples) is non-empty and
+## misses every water body's reach and shore band (touches_water()), skips the rebuild and runs
+## `then` at once. With use_worker the dressing is computed on a worker from a snapshot and lands
+## on a later frame (step(), or at once from finish_work()); it cost the main thread 110-175 ms on
+## a 150 ft map. No water: `then` at once.
+func refresh(then: Callable = Callable(), changed := Rect2i()) -> void:
 	finish_work()
 	var doc := _editor().document
-	if doc.water_bodies.is_empty():
+	if not touches_water(doc, changed):
 		if then.is_valid():
 			then.call()
 		return
@@ -281,15 +322,28 @@ func _finish(job: Dictionary, region: Rect2i) -> void:
 	t0 = Time.get_ticks_usec()
 	var before: Dictionary = job.before
 	var after := WaterEdit.model_of(doc)
+	var derived := bool(job.spec.get("derived", false))
 	var dressing_before: PackedByteArray = job.dressing_before
+	var columns := doc.samples_x()
+	var sample_count := doc.sample_count()
+	var packed_before := (
+		{"data": PackedByteArray(), "size": 0}
+		if derived
+		else _pack_dressing_region(dressing_before, columns, sample_count, region)
+	)
+	var packed_after := (
+		{"data": PackedByteArray(), "size": 0}
+		if derived
+		else _pack_dressing_region(doc.water_dressing, columns, sample_count, region)
+	)
 	var record := {
 		"props_before": {},
 		"props_after": {},
 		"kept": {},
 		"water_before": before,
 		"water_after": after,
-		"dressing_before": WaterDressing.pack(dressing_before),
-		"dressing_after": WaterDressing.pack(doc.water_dressing),
+		"dressing_before": packed_before,
+		"dressing_after": packed_after,
 		"region": region,
 		# Crossings, walls and structures follow their water and banks, in the gesture's entry.
 		"crossings": e.crossings.follow(MaskBrush.sample_rect_to_world(doc, region)),
@@ -315,3 +369,20 @@ func _finish(job: Dictionary, region: Rect2i) -> void:
 	target["bytes"] = bytes
 	target["landed"] = true
 	e.edited.emit()
+
+
+## ZSTD-packs only `region` of wet dressing `field` (instead of the whole map).
+static func _pack_dressing_region(
+	field: PackedByteArray, columns: int, count: int, region: Rect2i
+) -> Dictionary:
+	if field.is_empty():
+		return {"data": PackedByteArray(), "size": 0}
+	if not region.has_area() or field.size() != count * WaterDressing.CHANNELS:
+		return WaterDressing.pack(field)
+	var row_bytes := columns * WaterDressing.CHANNELS
+	var width_bytes := region.size.x * WaterDressing.CHANNELS
+	var block := PackedByteArray()
+	for z in range(region.position.y, region.end.y):
+		var src := z * row_bytes + region.position.x * WaterDressing.CHANNELS
+		block.append_array(field.slice(src, src + width_bytes))
+	return WaterDressing.pack(block)

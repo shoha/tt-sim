@@ -20,6 +20,7 @@
 #include "terra_sha256.h"
 #include "terra_stage_table.h"
 #include "terra_stages.h"
+#include "terra_tile_hash.h"
 #include "terrain_fields.h"
 #include "visibility_core.h"
 
@@ -644,10 +645,62 @@ static void test_visibility_core() {
 			sweep_ms, rays_tested);
 }
 
+static void test_terra_tile_hash() {
+	// Non-multiple-of-64 grid exercises partial edge tiles along both X and Y.
+	terra::Grid g;
+	g.init(135, 131, 16.75, 16.25);
+	check(g.tx == 3 && g.ty == 3 && g.ntiles() == 9, "3x3 tile grid for 135x131");
+	std::vector<float> arr(size_t(g.w) * size_t(g.h), 0.0f);
+	for (int j = 0; j < g.h; j++) {
+		for (int i = 0; i < g.w; i++) {
+			arr[size_t(j) * size_t(g.w) + size_t(i)] = float(i * 3 - j * 5) * 0.125f;
+		}
+	}
+	const uint8_t *bytes = reinterpret_cast<const uint8_t *>(arr.data());
+	const uint64_t ref0 = terra::TileHasher::full(bytes, 4, g);
+
+	terra::TileHasher hasher;
+	hasher.reset(g.ntiles());
+	std::atomic<bool> cancel{ false };
+	uint64_t h0 = 0;
+	check(hasher.update(bytes, 4, g, cancel, h0), "initial update completes");
+	check(h0 == ref0, "initial incremental hash equals full reference");
+	check(hasher.dirty_count() == 0, "all tiles clean after update");
+
+	// Mutate a single sample inside an interior tile and a sample on the partial right-bottom edge tile.
+	arr[size_t(10) * size_t(g.w) + 12] += 0.5f;
+	hasher.mark_sample(g, 12, 10);
+	arr[size_t(g.h - 1) * size_t(g.w) + size_t(g.w - 1)] -= 1.25f;
+	hasher.mark_sample(g, g.w - 1, g.h - 1);
+	check(hasher.dirty_count() == 2, "only 2 tiles dirtied");
+
+	// Verify cancellation leaves dirty tiles intact and a subsequent non-canceled update matches full().
+	cancel.store(true);
+	uint64_t h_canceled = 0;
+	check(!hasher.update(bytes, 4, g, cancel, h_canceled), "canceled update returns false");
+	cancel.store(false);
+	uint64_t h1 = 0;
+	check(hasher.update(bytes, 4, g, cancel, h1), "resumed update completes");
+	const uint64_t ref1 = terra::TileHasher::full(bytes, 4, g);
+	check(h1 == ref1 && h1 != ref0, "incremental update after cancel equals full reference");
+
+	// Revert both samples and confirm hash returns to ref0.
+	arr[size_t(10) * size_t(g.w) + 12] -= 0.5f;
+	hasher.mark_sample(g, 12, 10);
+	arr[size_t(g.h - 1) * size_t(g.w) + size_t(g.w - 1)] += 1.25f;
+	hasher.mark_sample(g, g.w - 1, g.h - 1);
+	uint64_t h2 = 0;
+	check(hasher.update(bytes, 4, g, cancel, h2), "revert update completes");
+	check(h2 == ref0, "reverted incremental hash returns to initial digest");
+
+	std::printf("[PASS] terra_tile_hash (9-tile partial-edge + cancel-safe incremental == full)\n");
+}
+
 int main() {
 	test_terra_math_and_sha256();
 	test_terra_kinds_and_compose_and_fields();
 	test_terra_hole_core();
+	test_terra_tile_hash();
 	test_manner_fit_core();
 	test_fastnoiselite();
 	test_visibility_core();

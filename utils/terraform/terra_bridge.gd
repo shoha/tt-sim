@@ -99,6 +99,9 @@ extends RefCounted
 const SCATTER_HIDE := "res://utils/scatter/scatter_hide.gd"
 ## The bridge's meta that holds the session stage of a pending undo or redo (settle()).
 const HISTORY_META := &"history_stage"
+## Maximum height-write log entries retained for TerraEditor's dirty-rect diffs before falling
+## back to a whole-map diff.
+const MAX_HEIGHT_LOG := 256
 
 ## Test seam: a headless test on a slow runner raises it, since its stepped frames can take longer
 ## than the cap on wall-clock time; the game keeps 3 s. How long the handover (hand_over) waits for
@@ -187,6 +190,10 @@ var live_usec: Dictionary = {}
 var live_flight := -1
 var live_wet := Rect2i()
 
+## Monotonic counter incremented on every write to MapDocument.heights, paired with _height_log
+## entries of [seq, doc_rect] so TerraEditor._land() diffs only dirty samples.
+var height_seq := 0
+
 var session: TerraSession = null
 var _editor: WeakRef = null
 ## TerraWaterBridge.signature of the water last written (or refused).
@@ -204,6 +211,11 @@ var _held_terrain: WeakRef = null
 var _water_view: WeakRef = null
 ## True when a settled landing's painted water waits for its bed (_land_job follows it).
 var _follow_due := false
+## True once land_wet() has synced MapDocument.water_dressing from native WD (the first call
+## after set_painted() replaces any GDScript WaterDressing bytes left outside WD's non-zero rect).
+var _wet_synced := false
+var _height_log: Array[Array] = []
+var _height_log_dropped := 0
 
 
 ## Attaches the bridge to `p_session` (session.bridge is set) and, when given, the authoring
@@ -231,11 +243,42 @@ func swap_heights() -> bool:
 		return false
 	session.doc.heights = derive.doc_heights()
 	session.doc.hole_mask = derive.doc_hole_bits()
+	_note_heights(Rect2i(0, 0, session.doc.samples_x(), session.doc.samples_z()))
 	session.take_changed()
 	session.take_holes_changed()
 	swap_surfaces(session.doc, derive)
 	session.take_paint_changed()
 	return true
+
+
+## Records that document samples `rect` were written into MapDocument.heights.
+func _note_heights(rect: Rect2i) -> void:
+	if not rect.has_area():
+		return
+	height_seq += 1
+	_height_log.append([height_seq, rect])
+	if _height_log.size() > MAX_HEIGHT_LOG:
+		var oldest: Array = _height_log.pop_front()
+		_height_log_dropped = int(oldest[0])
+
+
+## The union of document height rects written since `since_seq` (exclusive). Returns the whole
+## document grid when `since_seq` is negative or predates pruned log entries.
+func heights_rect_since(since_seq: int, doc: MapDocument) -> Rect2i:
+	if since_seq < 0 or since_seq < _height_log_dropped:
+		return Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+	var out := Rect2i()
+	for entry: Array in _height_log:
+		if int(entry[0]) > since_seq:
+			out = MaskBrush.merge_rect(out, entry[1] as Rect2i)
+	return out
+
+
+## Drops height-write log entries up to and including `min_seq` once no landing needs them.
+func prune_height_log(min_seq: int) -> void:
+	while not _height_log.is_empty() and int(_height_log[0][0]) <= min_seq:
+		var oldest: Array = _height_log.pop_front()
+		_height_log_dropped = int(oldest[0])
 
 
 ## Replaces `doc`'s painted surfaces with `derive`'s paint planes at the document samples and its
@@ -432,6 +475,7 @@ func heights_only() -> Rect2i:
 		return hole_doc_rect
 	last_samples = rect.get_area()
 	landings += 1
+	_note_heights(rect)
 	return rect.merge(hole_doc_rect) if hole_doc_rect.has_area() else rect
 
 
@@ -478,6 +522,7 @@ func land_held(rect: Rect2i) -> bool:
 	last_land_usec = Time.get_ticks_usec() - started
 	if written.has_area():
 		landings += 1
+		_note_heights(written)
 	if session.catch_up():
 		var terrain := _terrain()
 		if terrain != null and terrain.ground_grid != null:
@@ -509,15 +554,29 @@ func land_wet() -> Rect2i:
 	var size := doc.samples_x() * doc.samples_z() * WaterDressing.CHANNELS
 	var block: PackedByteArray = derive.painted_bytes("WD", rect)
 	var dry := block.count(0) == block.size()
-	if doc.water_dressing.size() != size and dry:
-		return Rect2i()
-	var whole: PackedByteArray = derive.painted_bytes("WD", Rect2i())
-	if dry and whole.count(0) == whole.size():
-		whole = PackedByteArray()
-	doc.water_dressing = whole
 	var terrain := _terrain()
-	if terrain != null:
-		terrain.refresh_water_dressing()
+	if not _wet_synced or doc.water_dressing.size() != size:
+		if dry and doc.water_dressing.size() != size:
+			_wet_synced = true
+			return Rect2i()
+		var whole: PackedByteArray = derive.painted_bytes("WD", Rect2i())
+		if dry and whole.count(0) == whole.size():
+			whole = PackedByteArray()
+		doc.water_dressing = whole
+		_wet_synced = true
+		if terrain != null:
+			terrain.refresh_water_dressing()
+	else:
+		var written: Rect2i = derive.write_doc("WD", rect, doc.water_dressing)
+		if not written.has_area():
+			last_wet_usec = Time.get_ticks_usec() - started
+			return Rect2i()
+		if dry and doc.water_dressing.count(0) == size:
+			doc.water_dressing = PackedByteArray()
+			if terrain != null:
+				terrain.refresh_water_dressing()
+		elif terrain != null:
+			terrain.refresh_water_dressing(written)
 	if not dry:
 		# The bed under new water draws from this frame (a released stroke's preview gives way).
 		bed_frame = Engine.get_process_frames()
@@ -633,7 +692,10 @@ func _follow_bodies() -> Rect2i:
 	var root := session.get_parent() as Node3D
 	if root == null:
 		return Rect2i()
-	return TerraWaterBodies.of(root).follow(derive, session.doc)
+	var moved := session.take_bodies_changed()
+	return TerraWaterBodies.of(root).follow(
+		derive, session.doc, TerraBridge.doc_rect(moved.h2), TerraBridge.doc_rect(moved.wl)
+	)
 
 
 ## Hides the editor's scatter rows standing in the derive's water within `rect` (document samples

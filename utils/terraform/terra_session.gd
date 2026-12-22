@@ -117,6 +117,10 @@ var _live_wd := Rect2i()
 ## took them, so TerraWaterField.take() scans only what moved instead of the full grid.
 var _water_view_h2 := Rect2i()
 var _water_view_wl := Rect2i()
+## take_bodies_changed()'s rects (derive samples): H2 and WL changes since the last settled
+## TerraWaterBodies.follow() call, across held and settled derives.
+var _bodies_h2 := Rect2i()
+var _bodies_wl := Rect2i()
 var _told := false
 ## Stages cut() held back, oldest first: [{"id", "changes": Array[Callable]}].
 var _stages: Array[Dictionary] = []
@@ -190,9 +194,9 @@ func digests() -> Dictionary:
 	return TerraCache.digests_of(_derive) if is_ready() else {}
 
 
-## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests: hashed
-## on the derive's own thread as it settled, so this read hashes nothing),
-## or {} while not is_ready(). Equal to those keys of digests(), bit for bit.
+## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests:
+## incremental per-tile FNV-1a for H2/WL/CT plus falls, walls and water, hashed on the derive's
+## own thread as it settled so this read hashes nothing), or {} while not is_ready().
 func checked_digests() -> Dictionary:
 	return _derive.checked_digests() if is_ready() else {}
 
@@ -531,6 +535,8 @@ func _poll() -> void:
 			_paint_changed = _changed
 			_water_view_h2 = _changed
 			_water_view_wl = _changed
+			_bodies_h2 = _changed
+			_bodies_wl = _changed
 	elif _held_async:
 		# A pipelined held frame no held frame came to take: it lands as a held frame, never as a
 		# settle, and what queued behind it starts the next.
@@ -653,6 +659,7 @@ func _note(result: Dictionary) -> void:
 	if r.has_area():
 		_changed = r if not _changed.has_area() else _changed.merge(r)
 		_water_view_h2 = r if not _water_view_h2.has_area() else _water_view_h2.merge(r)
+		_bodies_h2 = r if not _bodies_h2.has_area() else _bodies_h2.merge(r)
 	var gr: Rect2i = result.get("grid_rect", r)
 	if gr.has_area():
 		_grid_changed = gr if not _grid_changed.has_area() else _grid_changed.merge(gr)
@@ -677,6 +684,7 @@ func _note(result: Dictionary) -> void:
 	if wl.has_area():
 		_live_wl = wl if not _live_wl.has_area() else _live_wl.merge(wl)
 		_water_view_wl = wl if not _water_view_wl.has_area() else _water_view_wl.merge(wl)
+		_bodies_wl = wl if not _bodies_wl.has_area() else _bodies_wl.merge(wl)
 
 
 ## Live water (TerraBridge.follow): the WL rect (derive samples) and WD rect (document samples)
@@ -695,6 +703,15 @@ func take_water_view_changed() -> Dictionary:
 	var out := {"h2": _water_view_h2, "wl": _water_view_wl}
 	_water_view_h2 = Rect2i()
 	_water_view_wl = Rect2i()
+	return out
+
+
+## The H2 and WL rects (derive samples) changed since the last call, {"h2", "wl"}, then forgets
+## them: what TerraWaterBodies.follow() updates on settled landings.
+func take_bodies_changed() -> Dictionary:
+	var out := {"h2": _bodies_h2, "wl": _bodies_wl}
+	_bodies_h2 = Rect2i()
+	_bodies_wl = Rect2i()
 	return out
 
 

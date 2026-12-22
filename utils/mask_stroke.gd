@@ -33,6 +33,9 @@ extends RefCounted
 
 ## Diff block edge in samples (10 m at the default 0.25 m spacing, one scatter cell).
 const BLOCK := 40
+## Sparse working tile edge in samples (4 m at 0.25 m spacing): finer than BLOCK so a local
+## brush stroke allocates < 25 KB even when centered on a tile corner.
+const WORK_TILE := 16
 const SLOTS := &"biome_slots"
 const DENSITY := &"biome_density"
 const ERASE := &"erase_mask"
@@ -57,21 +60,16 @@ var changed: Rect2i = Rect2i()
 var _writes_biomes: bool = false
 var _writes_erase: bool = false
 var _writes_fire: bool = false
-var _density := PackedFloat32Array()
-var _challenger := PackedFloat32Array()
-var _thinned := PackedFloat32Array()
-## Erase noise thresholds (MaskBrush.sample_noise) of the loaded samples.
-var _noise := PackedFloat32Array()
-## Per sample: 1 once its working values are loaded.
-var _loaded := PackedByteArray()
-## Per block: 1 once its "before" bytes are captured.
-var _captured := PackedByteArray()
+## Sparse per-tile working state: tile index -> {"w", "n", "loaded", "values", "challengers",
+## "thinned", "noise"}. Only WORK_TILE x WORK_TILE tiles touched by dab() and only arrays this
+## stroke actually writes are allocated (challengers allocated lazily on first biome contest).
+var _work: Dictionary = {}
 ## block Vector2i -> {"rect": Rect2i, mask name -> PackedByteArray before the stroke}.
 var _before: Dictionary = {}
 var _ids_before := PackedStringArray()
 ## Mask names that were empty before this stroke allocated them.
 var _allocated: Array[StringName] = []
-var _blocks_x: int = 0
+var _work_tiles_x: int = 0
 
 
 ## Starts a stroke of `stroke_mode` on `document`. Paint needs `biome_id`, which is added to
@@ -108,14 +106,20 @@ static func begin(document: MapDocument, stroke_mode: int, biome_id: String = ""
 		stroke._ensure_mask(DENSITY)
 	if stroke._writes_erase:
 		stroke._ensure_mask(ERASE)
-	stroke._density.resize(count)
-	stroke._challenger.resize(count)
-	stroke._thinned.resize(count)
-	stroke._noise.resize(count)
-	stroke._loaded.resize(count)
-	stroke._blocks_x = ceili(float(document.samples_x()) / BLOCK)
-	stroke._captured.resize(stroke._blocks_x * ceili(float(document.samples_z()) / BLOCK))
+	stroke._work_tiles_x = ceili(float(document.samples_x()) / WORK_TILE)
 	return stroke
+
+
+## Bytes currently allocated for this stroke's sparse working buffers (tests, probes).
+func working_bytes() -> int:
+	var total := 0
+	for block: Dictionary in _work.values():
+		total += (block.loaded as PackedByteArray).size()
+		total += (block.values as PackedFloat32Array).size() * 4
+		total += (block.challengers as PackedFloat32Array).size() * 4
+		total += (block.thinned as PackedFloat32Array).size() * 4
+		total += (block.noise as PackedFloat32Array).size() * 4
+	return total
 
 
 ## True when the stroke writes anything at all (thin on an unpainted map without a base
@@ -158,11 +162,6 @@ func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 	var burning := _writes_fire
 	var allowed := only_slots
 	var gated := mode == MaskBrush.PAINT and allowed.size() == MapDocument.MAX_BIOMES + 1
-	var values := _density
-	var challengers := _challenger
-	var thinned := _thinned
-	var loaded := _loaded
-	var noise := _noise
 	var biomes := _writes_biomes
 	var erasing := _writes_erase
 	var painting := mode == MaskBrush.PAINT
@@ -174,85 +173,144 @@ func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 	var lut_top := float(AMOUNT_STEPS - 1)
 	var low := Vector2i(rect.end)
 	var high := Vector2i(-1, -1)
-	# Everything per sample is inlined: a GDScript call per sample doubled the cost.
-	for z in range(rect.position.y, rect.end.y):
-		var pz := origin.y + z * step.y - from.y
-		var row := z * width
-		for x in range(rect.position.x, rect.end.x):
-			var px := origin.x + x * step.x - from.x
-			var along := 0.0
-			if length_sq > 0.0:
-				along = clampf((px * segment.x + pz * segment.y) / length_sq, 0.0, 1.0)
-			var dx := px - segment.x * along
-			var dz := pz - segment.y * along
-			var t_sq := (dx * dx + dz * dz) / radius_sq
-			if t_sq >= 1.0:
-				continue
-			var a: float = steps[int((1.0 - t_sq) * (1.0 - t_sq) * lut_top)]
-			if a <= 0.0:
-				continue
-			var i := row + x
-			if gated and slots[i] != mine and allowed[slots[i]] == 0:
-				continue
-			if loaded[i] == 0:
-				loaded[i] = 1
-				if biomes:
-					values[i] = density[i] / 255.0
-				if burning:
-					values[i] = fire[i] / 255.0
-				if erasing:
-					thinned[i] = MaskBrush.erase_amount(erase[i])
-					noise[i] = MaskBrush.sample_noise(doc.map_seed, i)
-			var touched := false
-			if burning:
-				var heat: float = values[i] + (goal - values[i]) * a
-				values[i] = heat
-				var heat_byte := clampi(roundi(heat * 255.0), 0, 255)
-				if heat_byte != fire[i]:
-					fire[i] = heat_byte
-					touched = true
-			if biomes:
-				var owner := slots[i]
-				var value: float = values[i]
-				var new_slot := owner
-				if not painting:
-					value *= 1.0 - a
-				elif owner == mine or owner == 0 or value <= 0.0:
-					value += (goal - value) * a
-					new_slot = mine
-				else:
-					value *= 1.0 - a
-					var grown: float = challengers[i] + (goal - challengers[i]) * a
-					challengers[i] = grown
-					if grown >= value:
-						value = grown
-						new_slot = mine
-				values[i] = value
-				var byte := clampi(roundi(value * 255.0), 0, 255)
-				if byte == 0:
-					new_slot = 0
-				if byte != density[i] or new_slot != owner:
-					density[i] = byte
-					slots[i] = new_slot
-					touched = true
-			if erasing and erase[i] <= threshold:
-				var amount_now: float = thinned[i] + (1.0 - thinned[i]) * a
-				thinned[i] = amount_now
-				var erased_byte := clampi(roundi(amount_now * levels), 0, threshold)
-				if amount_now >= noise[i] * reach:
-					erased_byte = MaskBrush.ERASED
-				if erased_byte != erase[i]:
-					erase[i] = erased_byte
-					touched = true
-			if touched:
-				low = low.min(Vector2i(x, z))
-				high = high.max(Vector2i(x, z))
+	@warning_ignore("integer_division")
+	var first_tile := Vector2i(rect.position.x / WORK_TILE, rect.position.y / WORK_TILE)
+	@warning_ignore("integer_division")
+	var last_tile := Vector2i((rect.end.x - 1) / WORK_TILE, (rect.end.y - 1) / WORK_TILE)
+	# Everything per sample is inlined, iterated per sparse WORK_TILE x WORK_TILE tile so working
+	# buffers stay tiny with one dictionary lookup per tile rather than per sample.
+	for tz in range(first_tile.y, last_tile.y + 1):
+		var ty0 := tz * WORK_TILE
+		var z0 := maxi(rect.position.y, ty0)
+		var z1 := mini(rect.end.y, ty0 + WORK_TILE)
+		for tx in range(first_tile.x, last_tile.x + 1):
+			var tx0 := tx * WORK_TILE
+			var x0 := maxi(rect.position.x, tx0)
+			var x1 := mini(rect.end.x, tx0 + WORK_TILE)
+			var work := _work_tile(tx, tz)
+			var tile_w: int = work.w
+			var values: PackedFloat32Array = work.values
+			var challengers: PackedFloat32Array = work.challengers
+			var thinned: PackedFloat32Array = work.thinned
+			var loaded: PackedByteArray = work.loaded
+			var noise: PackedFloat32Array = work.noise
+			for z in range(z0, z1):
+				var pz := origin.y + z * step.y - from.y
+				var row := z * width
+				var lrow := (z - ty0) * tile_w - tx0
+				for x in range(x0, x1):
+					var px := origin.x + x * step.x - from.x
+					var along := 0.0
+					if length_sq > 0.0:
+						along = clampf((px * segment.x + pz * segment.y) / length_sq, 0.0, 1.0)
+					var dx := px - segment.x * along
+					var dz := pz - segment.y * along
+					var t_sq := (dx * dx + dz * dz) / radius_sq
+					if t_sq >= 1.0:
+						continue
+					var a: float = steps[int((1.0 - t_sq) * (1.0 - t_sq) * lut_top)]
+					if a <= 0.0:
+						continue
+					var i := row + x
+					if gated and slots[i] != mine and allowed[slots[i]] == 0:
+						continue
+					var li := lrow + x
+					if loaded[li] == 0:
+						loaded[li] = 1
+						if biomes:
+							values[li] = density[i] / 255.0
+						if burning:
+							values[li] = fire[i] / 255.0
+						if erasing:
+							thinned[li] = MaskBrush.erase_amount(erase[i])
+							noise[li] = MaskBrush.sample_noise(doc.map_seed, i)
+					var touched := false
+					if burning:
+						var heat: float = values[li] + (goal - values[li]) * a
+						values[li] = heat
+						var heat_byte := clampi(roundi(heat * 255.0), 0, 255)
+						if heat_byte != fire[i]:
+							fire[i] = heat_byte
+							touched = true
+					if biomes:
+						var owner := slots[i]
+						var value: float = values[li]
+						var new_slot := owner
+						if not painting:
+							value *= 1.0 - a
+						elif owner == mine or owner == 0 or value <= 0.0:
+							value += (goal - value) * a
+							new_slot = mine
+						else:
+							value *= 1.0 - a
+							if challengers.is_empty():
+								challengers.resize(int(work.n))
+								work.challengers = challengers
+							var grown: float = challengers[li] + (goal - challengers[li]) * a
+							challengers[li] = grown
+							if grown >= value:
+								value = grown
+								new_slot = mine
+						values[li] = value
+						var byte := clampi(roundi(value * 255.0), 0, 255)
+						if byte == 0:
+							new_slot = 0
+						if byte != density[i] or new_slot != owner:
+							density[i] = byte
+							slots[i] = new_slot
+							touched = true
+					if erasing and erase[i] <= threshold:
+						var amount_now: float = thinned[li] + (1.0 - thinned[li]) * a
+						thinned[li] = amount_now
+						var erased_byte := clampi(roundi(amount_now * levels), 0, threshold)
+						if amount_now >= noise[li] * reach:
+							erased_byte = MaskBrush.ERASED
+						if erased_byte != erase[i]:
+							erase[i] = erased_byte
+							touched = true
+					if touched:
+						low = low.min(Vector2i(x, z))
+						high = high.max(Vector2i(x, z))
 	if high.x < 0:
 		return false
 	var dirty := Rect2i(low, high - low + Vector2i.ONE)
 	pending = MaskBrush.merge_rect(pending, dirty)
 	changed = MaskBrush.merge_rect(changed, dirty)
 	return true
+
+
+## Returns (lazily allocating) the sparse working arrays for tile (`tx`, `tz`).
+func _work_tile(tx: int, tz: int) -> Dictionary:
+	var index := tz * _work_tiles_x + tx
+	var existing: Variant = _work.get(index)
+	if existing is Dictionary:
+		return existing
+	var x0 := tx * WORK_TILE
+	var y0 := tz * WORK_TILE
+	var tw := mini(WORK_TILE, doc.samples_x() - x0)
+	var th := mini(WORK_TILE, doc.samples_z() - y0)
+	var n := tw * th
+	var loaded := PackedByteArray()
+	loaded.resize(n)
+	var values := PackedFloat32Array()
+	if _writes_biomes or _writes_fire:
+		values.resize(n)
+	var thinned := PackedFloat32Array()
+	var noise := PackedFloat32Array()
+	if _writes_erase:
+		thinned.resize(n)
+		noise.resize(n)
+	var tile := {
+		"w": tw,
+		"n": n,
+		"loaded": loaded,
+		"values": values,
+		"challengers": PackedFloat32Array(),
+		"thinned": thinned,
+		"noise": noise,
+	}
+	_work[index] = tile
+	return tile
 
 
 ## MaskBrush.amount() for `seconds` at AMOUNT_STEPS evenly spaced weights, index 0 = weight
@@ -276,11 +334,9 @@ func _capture_blocks(rect: Rect2i) -> void:
 	var last := Vector2i((rect.end.x - 1) / BLOCK, (rect.end.y - 1) / BLOCK)
 	for bz in range(first.y, last.y + 1):
 		for bx in range(first.x, last.x + 1):
-			var index := bz * _blocks_x + bx
-			if _captured[index] != 0:
-				continue
-			_captured[index] = 1
 			var block := Vector2i(bx, bz)
+			if _before.has(block):
+				continue
 			var block_area := block_rect(doc, block)
 			var entry := {"rect": block_area}
 			for mask in _written_masks():
@@ -311,6 +367,7 @@ func take_pending() -> Rect2i:
 ## {"rect", "before": {mask: compressed}, "after": {mask: compressed}}, "ids_before",
 ## "ids_after", "allocated": Array[StringName], "rect": Rect2i (every block), "bytes": int}.
 func finish() -> Dictionary:
+	_work.clear()
 	if not changed.has_area():
 		_restore_list_and_allocations()
 		return {}
@@ -347,6 +404,7 @@ func finish() -> Dictionary:
 ## Reverts everything the stroke wrote (a canceled stroke). Returns the sample rectangle to
 ## refresh.
 func revert() -> Rect2i:
+	_work.clear()
 	for block in _before:
 		var entry: Dictionary = _before[block]
 		for mask in _written_masks():

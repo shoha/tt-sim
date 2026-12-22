@@ -172,7 +172,8 @@ func _refresh_water(r: Dictionary) -> void:
 	e.water.refresh(
 		func() -> void:
 			if not e.rock_keeper.start(r.start, changed, r.area, r.record, _rocks, r.wet):
-				regenerate(changed)
+				regenerate(changed),
+		changed
 	)
 
 
@@ -281,12 +282,12 @@ func live_heights() -> PackedFloat32Array:
 
 ## Ends an external stroke: everything left, the collision included, the terrain settled, the
 ## water and the followers updated, and the ground record returned ({} when nothing changed):
-## _fill_record()'s keys plus "rect" (document samples) and "before" (the heights the stroke
-## started from). A fed stroke's heights are written into the document first (its `land`, else
-## from the live heights) and queued as one edit, its collision tiles built on a worker
-## (TerrainCollision.flush_async: they land on the next frames; finish_work() lands them at once).
-## Its snap drains on the frames after (unless a landing waits) and the record returned is filled
-## then, in place (releasing() meanwhile; has_work() holds, finish_work() fills it at once).
+## _fill_record()'s keys plus "rect" (document samples). A fed stroke's heights are written into
+## the document first (its `land`, else from the live heights) and queued as one edit, its
+## collision tiles built on a worker (TerrainCollision.flush_async: they land on the next frames;
+## finish_work() lands them at once). Its snap drains on the frames after (unless a landing waits)
+## and the record returned is filled then, in place (releasing() meanwhile; has_work() holds,
+## finish_work() fills it at once).
 func end_external() -> Dictionary:
 	if not _external:
 		return {}
@@ -344,7 +345,7 @@ func end_external() -> Dictionary:
 	_external_before = PackedFloat32Array()
 	if not rect.has_area():
 		return {}
-	var record := {"rect": rect, "before": before}
+	var record := {"rect": rect}
 	var wet := e.document.water_dressing
 	if spread and not _snap_windows.is_empty():
 		# The history entry's size meanwhile: the props the held frames snapped (the drain adds few).
@@ -429,7 +430,7 @@ func _land_wet(rect: Rect2i, prop_rows: Dictionary, kept: Dictionary, redo: bool
 	e.rock_keeper.swap(kept, redo)
 	if is_instance_valid(e.terrain):
 		e.terrain.settle_heights()
-	e.water.refresh(regenerate.bind(rect))
+	e.water.refresh(regenerate.bind(rect), rect)
 
 
 ## _land_wet() without the wet dressing refresh: apply_ground() after the core's water landing.
