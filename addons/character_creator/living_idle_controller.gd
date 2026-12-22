@@ -1,13 +1,14 @@
 class_name LivingIdleController
 extends Node
 
-## Drives subtle living idle life on a CharacterAssembler without mutating
+## Drives subtle living facial life on a CharacterAssembler without mutating
 ## user CharacterRecipe morphs:
 ##   1. Randomized natural eye blinking (`expr_blink` every ~3.0-5.5s, 0.14s smooth
 ##      asymmetric curve, occasional quick double-blink) on BaseBody, Eyelashes, EyeTearLine.
 ##   2. Subtle eye-gaze micro-saccades (`gaze_offset` uniform on `eye_living.gdshader`).
-##   3. Gentle breathing cadence (`spine_02` pitch + subtle `head` counter-pitch).
 ##
+## Skeletal breathing and COM weight shift run post-AnimationMixer in LivingMotionModifier
+## (SkeletonModifier3D) so AnimationPlayer/AnimationTree never cancels them.
 ## Set `living_idle_enabled = false` for deterministic QA captures or glTF exports.
 
 @export var living_idle_enabled: bool = true:
@@ -74,6 +75,7 @@ func reset_to_neutral() -> void:
 	_current_blink_weight = 0.0
 	_gaze_current = Vector2.ZERO
 	_gaze_target = Vector2.ZERO
+	_breath_time = 0.0
 	_apply_blink_weight(0.0)
 	_apply_gaze_offset(Vector2.ZERO)
 	_clear_breathing_overlay()
@@ -100,7 +102,6 @@ func _process(delta: float) -> void:
 	var dt := clampf(delta, 0.0, 0.1)
 	_step_blink(dt)
 	_step_saccades(dt)
-	_step_breathing(dt)
 
 
 func _step_blink(dt: float) -> void:

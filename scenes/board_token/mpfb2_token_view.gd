@@ -5,9 +5,10 @@ extends Node3D
 ## the startup script graph).
 ##
 ## Hosts a CharacterAssembler with locked tabletop miniature proportions, wardrobe
-## garments, semantic/explicit painterly tints, LivingIdleController, battlewait01
-## stance aliasing for BoardTokenAnimationTree, optional sculpted beveled round base
-## disc (1.02 m bottom / 0.94 m top dia x 0.060 m tall raising feet +0.060 m), and GM-hidden fade.
+## garments, semantic/explicit painterly tints, 7-slider MotionProfile, four native
+## Godot 4.7 SkeletonModifier3D passes (ProportionPelvisGroundModifier + TwoBoneIK3D,
+## TabletopInertiaModifier, LivingMotionModifier + LookAtModifier3D), smooth one-shot
+## emote handling, optional sculpted beveled round base disc, and GM-hidden fade.
 
 const NODE_NAME := "Mpfb2View"
 const BASE_MESH_NAME := "MiniatureBase"
@@ -24,34 +25,94 @@ const DEFAULT_CROWN_HEADROOM_M := 0.22
 const WIZARD_HAT_HEADROOM_M := 0.24
 const MIN_FIGURE_HEIGHT_M := 0.90
 
+const MOTION_PROFILE_PATH := "res://utils/mpfb2/motion_profile.gd"
+const GROUND_MODIFIER_PATH := "res://utils/mpfb2/proportion_pelvis_ground_modifier.gd"
+const INERTIA_MODIFIER_PATH := "res://utils/mpfb2/tabletop_inertia_modifier.gd"
+const LIVING_MODIFIER_PATH := "res://utils/mpfb2/living_motion_modifier.gd"
+
+const TABLETOP_EMOTE_MIN_S := 7.0
+const TABLETOP_EMOTE_MAX_S := 11.0
+const PREVIEW_EMOTE_INTERVAL_S := 4.5
+const FLOWING_GARMENT_IDS: Array[String] = [
+	"cloak_traveler",
+	"robe_archmage",
+	"dress_pleated",
+	"coat_tactical",
+]
+const FLARED_SKIRT_IDS: Array[String] = [
+	"robe_archmage",
+	"dress_pleated",
+]
+const COLLAPSE_GARMENT_SLOTS: Array[String] = [
+	"feet",
+	"legs",
+	"torso",
+	"armor",
+	"shoulders",
+	"hands",
+	"head",
+	"accessory",
+]
+
 static var _catalog: GarmentCatalog = null
 static var _base_mesh: ArrayMesh = null
 static var _base_materials: Dictionary = {}
+static var _motion_profile_script: Variant = null
+static var _ground_mod_script: Variant = null
+static var _inertia_mod_script: Variant = null
+static var _living_mod_script: Variant = null
 
 var assembler: CharacterAssembler = null
 var base_mesh_instance: MeshInstance3D = null
 var recipe: Dictionary = {}
+var motion_profile: Dictionary = {}
 var is_hidden := false
+
+var ground_modifier: SkeletonModifier3D = null
+var inertia_modifier: SkeletonModifier3D = null
+var living_modifier: SkeletonModifier3D = null
 
 var _living_idle_enabled := true
 var _equipped_garments: Dictionary = {}
 var _animation_tree: Node = null
+var _board_token: BoardToken = null
 var _ambient_override := Vector4.ZERO
+
+var _idle_clip_id := "idle"
+var _one_shot_stance_id := ""
+var _one_shot_hitstop_frames := 0
+var _one_shot_hitstop_norm_t := 0.30
+var _emote_timer_s := 0.0
+var _rng := RandomNumberGenerator.new()
 
 
 func _init() -> void:
 	name = NODE_NAME
+	_rng.randomize()
 
 
-func _notification(what: int) -> void:
+func _ready() -> void:
+	set_process(_living_idle_enabled or _animation_tree != null)
+
+
+func _enter_tree() -> void:
+	_connect_board_token()
 	if (
-		what == NOTIFICATION_ENTER_TREE
-		and _animation_tree == null
+		_animation_tree == null
 		and not recipe.is_empty()
 		and assembler != null
 		and is_instance_valid(assembler)
 	):
 		_apply_stance(String(recipe.get("stance", CharacterCreatorRecipe.DEFAULT_STANCE)))
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		inertia_modifier.call("update_floor_clamp_elevation")
+	if is_node_ready():
+		set_process(_living_idle_enabled or _animation_tree != null)
+
+
+func _exit_tree() -> void:
+	_disconnect_board_token()
+	_disconnect_assembler_signals()
 
 
 ## Shared GarmentCatalog loaded once on first MPFB2 character spawn.
@@ -63,7 +124,7 @@ static func garment_catalog() -> GarmentCatalog:
 
 
 ## Builds or updates the live MPFB2 miniature from `new_recipe`.
-## Incrementally updates morphs, tints, stance and base plinth when garments match.
+## Incrementally updates morphs, tints, stance, MotionProfile, and base plinth when garments match.
 func apply_recipe(new_recipe: Dictionary) -> bool:
 	var norm := CharacterCreatorRecipe.normalized(new_recipe)
 	if not _ensure_assembler():
@@ -102,22 +163,47 @@ func apply_recipe(new_recipe: Dictionary) -> bool:
 
 	recipe = norm
 	_apply_base_style(String(norm.base_style))
+	_ensure_modifiers()
+	_refresh_motion_profile_and_contacts()
 	_apply_stance(String(norm.stance))
 	_apply_ambient_override_to_meshes()
 	set_hidden(is_hidden)
 	return true
 
 
-## Enables or disables LivingIdleController (false for deterministic thumbnails).
+## Enables or disables living motion (false for deterministic AvatarThumbnails & QA screenshots).
 func set_living_idle_enabled(enabled: bool) -> void:
 	_living_idle_enabled = enabled
 	if assembler != null and is_instance_valid(assembler):
 		assembler.living_idle_enabled = enabled
+	if ground_modifier != null and is_instance_valid(ground_modifier):
+		ground_modifier.set("instant_snap", not enabled)
+		if not enabled:
+			ground_modifier.call("request_snap")
+	if living_modifier != null and is_instance_valid(living_modifier):
+		living_modifier.set("living_enabled", enabled)
+	if not enabled and inertia_modifier != null and is_instance_valid(inertia_modifier):
+		inertia_modifier.call("reset_to_rest")
+	elif (
+		enabled
+		and _animation_tree != null
+		and is_instance_valid(_animation_tree)
+		and not _one_shot_stance_id.is_empty()
+		and _emote_timer_s <= 0.0
+	):
+		_emote_timer_s = _rng.randf_range(TABLETOP_EMOTE_MIN_S, TABLETOP_EMOTE_MAX_S)
+	set_process(_living_idle_enabled or _animation_tree != null)
 
 
 ## Associates the BoardTokenAnimationTree driving this miniature's AnimationPlayer.
 func bind_animation_tree(anim_tree: Node) -> void:
 	_animation_tree = anim_tree
+	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_method(&"set_cadence_scale") and not motion_profile.is_empty():
+			_animation_tree.call(&"set_cadence_scale", float(motion_profile.cadence_scale))
+		if _living_idle_enabled and not _one_shot_stance_id.is_empty() and _emote_timer_s <= 0.0:
+			_emote_timer_s = _rng.randf_range(TABLETOP_EMOTE_MIN_S, TABLETOP_EMOTE_MAX_S)
+	set_process(_living_idle_enabled or _animation_tree != null)
 
 
 ## The CharacterAssembler's AnimationPlayer (null if unavailable).
@@ -130,6 +216,56 @@ func animation_player() -> AnimationPlayer:
 ## Whether the sculpted miniature base plinth is currently attached.
 func has_base_disc() -> bool:
 	return base_mesh_instance != null and is_instance_valid(base_mesh_instance)
+
+
+## Returns the computed 7-slider MotionProfile Dictionary for this miniature.
+func get_motion_profile() -> Dictionary:
+	return motion_profile.duplicate()
+
+
+## Duck-typed tabletop drag lifecycle hooks (called by DraggableToken & BoardTokenController
+## without importing MPFB2 scripts into the startup boot graph).
+func on_drag_started() -> void:
+	if ground_modifier != null and is_instance_valid(ground_modifier):
+		ground_modifier.set("is_dragging", true)
+	if living_modifier != null and is_instance_valid(living_modifier):
+		living_modifier.set("is_dragging", true)
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		inertia_modifier.call("on_drag_started")
+	_touch_animation_lod()
+
+
+func set_drag_inertia(world_horiz_velocity: Vector3, _delta: float = 0.016) -> void:
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		inertia_modifier.call("set_drag_velocity", world_horiz_velocity)
+
+
+func on_drag_ended(release_velocity: Vector3 = Vector3.ZERO, is_cancel: bool = false) -> void:
+	if ground_modifier != null and is_instance_valid(ground_modifier):
+		ground_modifier.set("is_dragging", false)
+	if living_modifier != null and is_instance_valid(living_modifier):
+		living_modifier.set("is_dragging", false)
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		inertia_modifier.call("on_drag_ended", release_velocity, is_cancel)
+	_touch_animation_lod()
+
+
+func on_yaw_snap_started(_delta_rad: float) -> void:
+	_touch_animation_lod()
+
+
+## Triggers drop landing squash & rebound (connected automatically to BoardToken.token_landed).
+func on_token_landed(drop_height: float) -> void:
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		inertia_modifier.call("on_token_landed", drop_height)
+	_touch_animation_lod()
+
+
+## Configures optional external world-space look target (e.g. Creator Portrait camera).
+func set_look_target(enabled: bool, world_pos: Vector3) -> void:
+	if living_modifier != null and is_instance_valid(living_modifier):
+		living_modifier.set("use_external_look_target", enabled)
+		living_modifier.set("external_look_target_world", world_pos)
 
 
 ## Overrides the global figure_ambient uniform on every submesh (used by the Character
@@ -162,6 +298,116 @@ func set_hidden(hidden: bool) -> void:
 			mi.transparency = mesh_transparency
 			if _has_shader_material(mi):
 				mi.set_instance_shader_parameter(&"hidden_fade", fade)
+
+
+func _process(delta: float) -> void:
+	_sync_clip_state_to_modifiers()
+
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		if bool(inertia_modifier.call("is_settling")):
+			_touch_animation_lod()
+
+	if not _living_idle_enabled or _one_shot_stance_id.is_empty():
+		return
+	if _emote_timer_s > 0.0:
+		_emote_timer_s -= delta
+		if _emote_timer_s <= 0.0:
+			_trigger_ambient_emote()
+
+
+func _sync_clip_state_to_modifiers() -> void:
+	if ground_modifier == null or not is_instance_valid(ground_modifier):
+		return
+	var active_clip := _resolve_active_clip_id()
+	if String(ground_modifier.get("current_clip_id")) != active_clip:
+		ground_modifier.set("current_clip_id", active_clip)
+		if assembler != null and assembler.animation_catalog != null:
+			ground_modifier.set(
+				"current_contact_windows",
+				assembler.animation_catalog.get_contact_windows(active_clip)
+			)
+	if living_modifier != null and is_instance_valid(living_modifier):
+		living_modifier.set("current_clip_id", active_clip)
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		if String(inertia_modifier.get("current_clip_id")) != active_clip:
+			inertia_modifier.set("current_clip_id", active_clip)
+			inertia_modifier.call("sync_hem_scale")
+			if not _living_idle_enabled:
+				inertia_modifier.call("sync_floor_clamp", true)
+		inertia_modifier.call("update_floor_clamp_elevation")
+
+	# Compute normalized clip time [0, 1] for contact-window gating (e.g. run flight frames).
+	var norm_t := 0.0
+	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_method(&"get_playback"):
+			var sm: Variant = _animation_tree.call(&"get_playback")
+			if sm is AnimationNodeStateMachinePlayback:
+				var pb := sm as AnimationNodeStateMachinePlayback
+				var clen := pb.get_current_length()
+				if clen > 0.001:
+					norm_t = fposmod(pb.get_current_play_position() / clen, 1.0)
+	elif assembler != null and assembler.animation_player != null:
+		var ap := assembler.animation_player
+		var clen := ap.current_animation_length
+		if clen > 0.001:
+			norm_t = fposmod(ap.current_animation_position / clen, 1.0)
+	ground_modifier.set("current_clip_norm_t", norm_t)
+
+
+func _resolve_active_clip_id() -> String:
+	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_method(&"get_current_state"):
+			var state := String(_animation_tree.call(&"get_current_state"))
+			if state == "battlewait01":
+				return _idle_clip_id
+			if state == "emote01":
+				return _one_shot_stance_id if not _one_shot_stance_id.is_empty() else _idle_clip_id
+			if not state.is_empty():
+				return state
+		return _idle_clip_id
+	if assembler != null and is_instance_valid(assembler):
+		if assembler.animation_player != null:
+			var ap_cur := String(assembler.animation_player.current_animation)
+			if not ap_cur.is_empty():
+				return ap_cur
+		var cur := assembler.get_current_animation()
+		if not cur.is_empty():
+			return cur
+	return _idle_clip_id
+
+
+func _trigger_ambient_emote() -> void:
+	if _one_shot_stance_id.is_empty():
+		return
+	if _board_token != null and is_instance_valid(_board_token) and not _board_token.is_alive:
+		_emote_timer_s = _rng.randf_range(TABLETOP_EMOTE_MIN_S, TABLETOP_EMOTE_MAX_S)
+		return
+	if ground_modifier != null and bool(ground_modifier.get("is_dragging")):
+		_emote_timer_s = 2.0
+		return
+
+	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_method(&"get_current_state"):
+			if String(_animation_tree.call(&"get_current_state")) == "battlewait01":
+				if _animation_tree.has_method(&"play_emote"):
+					_animation_tree.call(
+						&"play_emote", _one_shot_hitstop_frames, _one_shot_hitstop_norm_t
+					)
+		_emote_timer_s = _rng.randf_range(TABLETOP_EMOTE_MIN_S, TABLETOP_EMOTE_MAX_S)
+	elif assembler != null and is_instance_valid(assembler):
+		var cadence := float(motion_profile.get("cadence_scale", 1.0))
+		assembler.play_animation(_one_shot_stance_id, cadence, 0.22)
+
+
+func _on_preview_animation_finished(anim_name: StringName) -> void:
+	if _animation_tree != null or not _living_idle_enabled:
+		return
+	if String(anim_name) != _one_shot_stance_id or _one_shot_stance_id.is_empty():
+		return
+	if assembler != null and is_instance_valid(assembler):
+		var cadence := float(motion_profile.get("cadence_scale", 1.0))
+		assembler.play_animation(_idle_clip_id, cadence, 0.28)
+		_emote_timer_s = PREVIEW_EMOTE_INTERVAL_S
 
 
 func _apply_ambient_override_to_meshes() -> void:
@@ -236,7 +482,146 @@ func _ensure_assembler() -> bool:
 		assembler.free()
 		assembler = null
 		return false
+	if assembler.animation_player != null:
+		if not assembler.animation_player.animation_finished.is_connected(
+			_on_preview_animation_finished
+		):
+			assembler.animation_player.animation_finished.connect(_on_preview_animation_finished)
 	return true
+
+
+func _ensure_modifiers() -> void:
+	if assembler == null or assembler.skeleton == null:
+		return
+	var skel := assembler.skeleton
+	if _motion_profile_script == null:
+		_motion_profile_script = load(MOTION_PROFILE_PATH)
+	if _ground_mod_script == null:
+		_ground_mod_script = load(GROUND_MODIFIER_PATH)
+	if _inertia_mod_script == null:
+		_inertia_mod_script = load(INERTIA_MODIFIER_PATH)
+	if _living_mod_script == null:
+		_living_mod_script = load(LIVING_MODIFIER_PATH)
+
+	# Attach modifiers in exact execution order:
+	# 1. ProportionPelvisGroundModifier -> 2. TabletopInertiaModifier
+	# -> 3. TwoBoneIK3D + LimitAngularVelocityModifier3D
+	# -> 4. LivingMotionModifier -> 5. LookAtModifier3D (neck + head).
+	if ground_modifier == null or not is_instance_valid(ground_modifier):
+		ground_modifier = _ground_mod_script.new()
+		ground_modifier.name = "ProportionPelvisGroundModifier"
+		ground_modifier.set("instant_snap", not _living_idle_enabled)
+		skel.add_child(ground_modifier)
+
+	if inertia_modifier == null or not is_instance_valid(inertia_modifier):
+		inertia_modifier = _inertia_mod_script.new()
+		inertia_modifier.name = "TabletopInertiaModifier"
+		inertia_modifier.set("ground_modifier", ground_modifier)
+		skel.add_child(inertia_modifier)
+
+	ground_modifier.call("setup_leg_ik", skel)
+
+	if living_modifier == null or not is_instance_valid(living_modifier):
+		living_modifier = _living_mod_script.new()
+		living_modifier.name = "LivingMotionModifier"
+		living_modifier.set("ground_modifier", ground_modifier)
+		living_modifier.set("living_enabled", _living_idle_enabled)
+		skel.add_child(living_modifier)
+		living_modifier.call("setup_look_at", skel)
+
+
+func _refresh_motion_profile_and_contacts() -> void:
+	if _motion_profile_script != null:
+		motion_profile = _motion_profile_script.from_recipe(recipe)
+	if assembler == null or assembler.skeleton == null:
+		return
+	var skel := assembler.skeleton
+
+	if ground_modifier != null and is_instance_valid(ground_modifier):
+		if assembler.animation_catalog != null:
+			ground_modifier.set(
+				"neutral_pelvis_y", assembler.animation_catalog.get_neutral_pelvis_y()
+			)
+		ground_modifier.set("has_base_disc", has_base_disc())
+		var foot_meshes: Array[MeshInstance3D] = []
+		if assembler.body_mesh != null and is_instance_valid(assembler.body_mesh):
+			foot_meshes.append(assembler.body_mesh)
+		foot_meshes.append_array(assembler.get_equipped_meshes("feet"))
+		ground_modifier.call(
+			"refresh_rest_contacts_from_meshes", skel, foot_meshes, _collect_collapse_mesh_items()
+		)
+
+	if inertia_modifier != null and is_instance_valid(inertia_modifier):
+		inertia_modifier.call("apply_motion_profile", motion_profile)
+		inertia_modifier.set("inertia_meshes", _collect_inertia_meshes())
+		inertia_modifier.set("flowing_garment_meshes", _collect_flowing_garment_meshes())
+		inertia_modifier.set("floor_clamp_meshes", _collect_floor_clamp_meshes())
+		inertia_modifier.set("hip_ratio", skel.motion_scale)
+		inertia_modifier.call("sync_hem_scale", true)
+		inertia_modifier.call("sync_floor_clamp", true)
+
+	if living_modifier != null and is_instance_valid(living_modifier):
+		living_modifier.call("apply_motion_profile", motion_profile)
+		living_modifier.set("hip_ratio", skel.motion_scale)
+
+	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_method(&"set_cadence_scale"):
+			_animation_tree.call(
+				&"set_cadence_scale", float(motion_profile.get("cadence_scale", 1.0))
+			)
+
+
+func _collect_collapse_mesh_items() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	if assembler == null or not is_instance_valid(assembler):
+		return items
+	if assembler.body_mesh != null and is_instance_valid(assembler.body_mesh):
+		items.append({"mi": assembler.body_mesh, "skip_skirt": false})
+	var equipped := assembler.get_equipped_garments()
+	for slot in COLLAPSE_GARMENT_SLOTS:
+		var skip_skirt := FLARED_SKIRT_IDS.has(String(equipped.get(slot, "")))
+		for mi in assembler.get_equipped_meshes(slot):
+			items.append({"mi": mi, "skip_skirt": skip_skirt})
+	return items
+
+
+func _collect_flowing_garment_meshes() -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if assembler == null or not is_instance_valid(assembler):
+		return out
+	var equipped := assembler.get_equipped_garments()
+	for slot in equipped.keys():
+		if FLOWING_GARMENT_IDS.has(String(equipped[slot])):
+			for mi in assembler.get_equipped_meshes(String(slot)):
+				if not out.has(mi):
+					out.append(mi)
+	return out
+
+
+func _collect_inertia_meshes() -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if assembler == null or not is_instance_valid(assembler):
+		return out
+	for mi in assembler.get_equipped_meshes("hair"):
+		out.append(mi)
+	for mi in _collect_flowing_garment_meshes():
+		if not out.has(mi):
+			out.append(mi)
+	return out
+
+
+func _collect_floor_clamp_meshes() -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if assembler == null or not is_instance_valid(assembler):
+		return out
+	for slot in ["hair", "facial_hair"]:
+		for mi in assembler.get_equipped_meshes(slot):
+			if not out.has(mi):
+				out.append(mi)
+	for mi in _collect_flowing_garment_meshes():
+		if not out.has(mi):
+			out.append(mi)
+	return out
 
 
 func _apply_base_style(base_style_id: String) -> void:
@@ -293,49 +678,167 @@ static func _base_materials_for(base_style_id: String) -> Array[Material]:
 	return pair
 
 
+func _grounded_idle_for(stance_id: String) -> String:
+	var src_lib: AnimationLibrary = (
+		assembler.animation_catalog.get_animation_library()
+		if assembler != null and assembler.animation_catalog != null
+		else null
+	)
+	if stance_id == "attack_melee" and src_lib != null and src_lib.has_animation(&"combat_idle"):
+		return "combat_idle"
+	var arch := String(recipe.get("archetype", ""))
+	if arch == "paladin" and src_lib != null and src_lib.has_animation(&"idle_proud"):
+		return "idle_proud"
+	return "idle"
+
+
 func _apply_stance(stance_id: String) -> void:
 	if assembler == null or assembler.animation_player == null:
 		return
 	var ap := assembler.animation_player
-	var src_lib: AnimationLibrary = null
-	if assembler.animation_catalog != null:
-		src_lib = assembler.animation_catalog.get_animation_library()
+	var cat := assembler.animation_catalog
+	var src_lib: AnimationLibrary = cat.get_animation_library() if cat != null else null
 	var target_id := stance_id
 	if src_lib != null and not src_lib.has_animation(StringName(target_id)):
 		target_id = CharacterCreatorRecipe.DEFAULT_STANCE
 
-	# Alias battlewait01 in this token's private AnimationLibrary to the chosen stance
-	# so BoardTokenAnimationTree plays the miniature's stance through TokenAnimationLod.
+	var is_one_shot := cat != null and cat.is_one_shot(target_id)
+	var cadence := float(motion_profile.get("cadence_scale", 1.0))
+
+	if is_one_shot:
+		_idle_clip_id = _grounded_idle_for(target_id)
+		_one_shot_stance_id = target_id
+		_one_shot_hitstop_frames = cat.get_hitstop_frames(target_id) if cat != null else 0
+		_one_shot_hitstop_norm_t = cat.get_hitstop_norm_t(target_id) if cat != null else 0.0
+	else:
+		_idle_clip_id = target_id
+		_one_shot_stance_id = ""
+		_one_shot_hitstop_frames = 0
+		_one_shot_hitstop_norm_t = 0.0
+		_emote_timer_s = 0.0
+
+	# Alias battlewait01 (grounded idle/loop) and emote01 (non-looping one-shot) in this
+	# token's private AnimationLibrary so BoardTokenAnimationTree never forces LOOP_LINEAR
+	# onto one-shots like cast_spell, wave, victory, or attack_melee.
 	if src_lib != null and ap.has_animation_library(&""):
-		var src_clip: Animation = null
-		if src_lib.has_animation(StringName(target_id)):
-			src_clip = src_lib.get_animation(StringName(target_id))
+		var lib := ap.get_animation_library(&"")
+		var idle_src: Animation = null
+		if src_lib.has_animation(StringName(_idle_clip_id)):
+			idle_src = src_lib.get_animation(StringName(_idle_clip_id))
 		elif src_lib.has_animation(&"battlewait01"):
-			src_clip = src_lib.get_animation(&"battlewait01")
-		if src_clip != null:
-			var dup := src_clip.duplicate(true) as Animation
-			dup.loop_mode = Animation.LOOP_LINEAR
-			var lib := ap.get_animation_library(&"")
+			idle_src = src_lib.get_animation(&"battlewait01")
+		if idle_src != null:
+			var dup_idle := idle_src.duplicate(true) as Animation
+			dup_idle.loop_mode = Animation.LOOP_LINEAR
 			if lib.has_animation(&"battlewait01"):
 				lib.remove_animation(&"battlewait01")
-			lib.add_animation(&"battlewait01", dup)
+			lib.add_animation(&"battlewait01", dup_idle)
+
+		if is_one_shot and src_lib.has_animation(StringName(target_id)):
+			var dup_emote := (
+				src_lib.get_animation(StringName(target_id)).duplicate(true) as Animation
+			)
+			dup_emote.loop_mode = Animation.LOOP_NONE
+			if lib.has_animation(&"emote01"):
+				lib.remove_animation(&"emote01")
+			lib.add_animation(&"emote01", dup_emote)
+
+	if ground_modifier != null and is_instance_valid(ground_modifier):
+		ground_modifier.call("request_snap")
 
 	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_method(&"set_cadence_scale"):
+			_animation_tree.call(&"set_cadence_scale", cadence)
 		var anim_tree_node: Variant = _animation_tree.get("tree")
 		if anim_tree_node is AnimationTree and (anim_tree_node as AnimationTree).active:
-			var playback := (
-				(anim_tree_node as AnimationTree).get("parameters/playback")
-				as AnimationNodeStateMachinePlayback
-			)
+			var playback: AnimationNodeStateMachinePlayback = null
+			if _animation_tree.has_method(&"get_playback"):
+				playback = (
+					_animation_tree.call(&"get_playback") as AnimationNodeStateMachinePlayback
+				)
 			if playback != null:
-				playback.start("battlewait01", true)
+				if is_one_shot and _living_idle_enabled:
+					playback.start(&"battlewait01", true)
+					_animation_tree.call(
+						&"play_emote", _one_shot_hitstop_frames, _one_shot_hitstop_norm_t
+					)
+					_emote_timer_s = _rng.randf_range(TABLETOP_EMOTE_MIN_S, TABLETOP_EMOTE_MAX_S)
+				else:
+					playback.start(&"battlewait01", true)
+		_sync_clip_state_to_modifiers()
 		return
 
-	# Standalone stage (thumbnails/preview without BoardTokenAnimationTree): drive directly.
+	# Standalone stage (Creator preview & Thumbnails without BoardTokenAnimationTree).
 	if CharacterCreatorRecipe.is_pose_stance(target_id):
 		assembler.apply_pose(target_id)
+	elif not _living_idle_enabled:
+		# Deterministic thumbnail / QA capture: lock onto exact t = 0.0 so variable frame
+		# delta never shifts animated stances (e.g. battlewait01, cast_spell) between runs.
+		assembler.play_animation(target_id, cadence, 0.0)
+		ap.seek(0.0, true)
+		assembler.set_animation_paused(true)
 	else:
-		assembler.play_animation(target_id)
+		assembler.play_animation(target_id, cadence, 0.22)
+		if is_one_shot:
+			_emote_timer_s = 0.0
+	_sync_clip_state_to_modifiers()
+
+
+func _connect_board_token() -> void:
+	_disconnect_board_token()
+	var node := get_parent()
+	while node != null:
+		if node is BoardToken:
+			_board_token = node as BoardToken
+			break
+		node = node.get_parent()
+	if _board_token == null:
+		return
+	if not _board_token.token_landed.is_connected(on_token_landed):
+		_board_token.token_landed.connect(on_token_landed)
+	if not _board_token.highlight_changed.is_connected(_on_token_highlight_changed):
+		_board_token.highlight_changed.connect(_on_token_highlight_changed)
+	_on_token_highlight_changed(_board_token.is_highlighted)
+
+
+func _disconnect_board_token() -> void:
+	if _board_token != null and is_instance_valid(_board_token):
+		if _board_token.token_landed.is_connected(on_token_landed):
+			_board_token.token_landed.disconnect(on_token_landed)
+		if _board_token.highlight_changed.is_connected(_on_token_highlight_changed):
+			_board_token.highlight_changed.disconnect(_on_token_highlight_changed)
+	_board_token = null
+
+
+func _disconnect_assembler_signals() -> void:
+	if (
+		assembler != null
+		and is_instance_valid(assembler)
+		and assembler.animation_player != null
+		and is_instance_valid(assembler.animation_player)
+	):
+		if assembler.animation_player.animation_finished.is_connected(
+			_on_preview_animation_finished
+		):
+			assembler.animation_player.animation_finished.disconnect(_on_preview_animation_finished)
+
+
+func _on_token_highlight_changed(highlighted: bool) -> void:
+	if ground_modifier != null and is_instance_valid(ground_modifier):
+		ground_modifier.set("is_focused_or_highlighted", highlighted)
+	if highlighted and not _one_shot_stance_id.is_empty() and _living_idle_enabled:
+		if _animation_tree != null and is_instance_valid(_animation_tree):
+			if _animation_tree.has_method(&"get_current_state"):
+				if String(_animation_tree.call(&"get_current_state")) == "battlewait01":
+					_animation_tree.call(
+						&"play_emote", _one_shot_hitstop_frames, _one_shot_hitstop_norm_t
+					)
+
+
+func _touch_animation_lod() -> void:
+	if _animation_tree != null and is_instance_valid(_animation_tree):
+		if _animation_tree.has_method(&"touch_lod"):
+			_animation_tree.call(&"touch_lod")
 
 
 func _all_meshes() -> Array[MeshInstance3D]:

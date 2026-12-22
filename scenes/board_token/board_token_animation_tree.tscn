@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3 uid="uid://syx65bd6uwbf"]
+[gd_scene load_steps=33 format=3 uid="uid://syx65bd6uwbf"]
 
 [ext_resource type="Script" uid="uid://q6jq4gyv70dn" path="res://scenes/board_token/board_token_animation_tree.gd" id="1_uunvo"]
 
@@ -14,31 +14,74 @@ animation = &"down01"
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ilmp8"]
 animation = &"down01_start"
 
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_emote"]
+animation = &"emote01"
+
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_g6kvh"]
 advance_mode = 2
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_137i2"]
+xfade_time = 0.08
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_uunvo"]
+xfade_time = 0.25
 switch_mode = 2
 advance_mode = 2
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_iu24e"]
+xfade_time = 0.12
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_dmg_down"]
+xfade_time = 0.12
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_mr505"]
+xfade_time = 0.15
 switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_revive"]
+xfade_time = 0.35
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_revive_start"]
+xfade_time = 0.3
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_emote_in"]
+xfade_time = 0.18
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_emote_out"]
+xfade_time = 0.25
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_emote_dmg"]
+xfade_time = 0.08
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_emote_down"]
+xfade_time = 0.12
 
 [sub_resource type="AnimationNodeStateMachine" id="AnimationNodeStateMachine_mr505"]
 states/battlewait01/node = SubResource("AnimationNodeAnimation_uunvo")
 states/battlewait01/position = Vector2(403, 186)
 states/damage01/node = SubResource("AnimationNodeAnimation_g6kvh")
-states/damage01/position = Vector2(558, 91)
+states/damage01/position = Vector2(580, 91)
 states/down01/node = SubResource("AnimationNodeAnimation_iu24e")
 states/down01/position = Vector2(540, -18)
 states/down01_start/node = SubResource("AnimationNodeAnimation_ilmp8")
 states/down01_start/position = Vector2(283, 30)
-transitions = ["Start", "battlewait01", SubResource("AnimationNodeStateMachineTransition_g6kvh"), "battlewait01", "damage01", SubResource("AnimationNodeStateMachineTransition_137i2"), "damage01", "battlewait01", SubResource("AnimationNodeStateMachineTransition_uunvo"), "battlewait01", "down01_start", SubResource("AnimationNodeStateMachineTransition_iu24e"), "down01_start", "down01", SubResource("AnimationNodeStateMachineTransition_mr505")]
+states/emote01/node = SubResource("AnimationNodeAnimation_emote")
+states/emote01/position = Vector2(403, 310)
+transitions = ["Start", "battlewait01", SubResource("AnimationNodeStateMachineTransition_g6kvh"), "battlewait01", "damage01", SubResource("AnimationNodeStateMachineTransition_137i2"), "damage01", "battlewait01", SubResource("AnimationNodeStateMachineTransition_uunvo"), "battlewait01", "down01_start", SubResource("AnimationNodeStateMachineTransition_iu24e"), "damage01", "down01_start", SubResource("AnimationNodeStateMachineTransition_dmg_down"), "down01_start", "down01", SubResource("AnimationNodeStateMachineTransition_mr505"), "down01", "battlewait01", SubResource("AnimationNodeStateMachineTransition_revive"), "down01_start", "battlewait01", SubResource("AnimationNodeStateMachineTransition_revive_start"), "battlewait01", "emote01", SubResource("AnimationNodeStateMachineTransition_emote_in"), "emote01", "battlewait01", SubResource("AnimationNodeStateMachineTransition_emote_out"), "emote01", "damage01", SubResource("AnimationNodeStateMachineTransition_emote_dmg"), "emote01", "down01_start", SubResource("AnimationNodeStateMachineTransition_emote_down")]
 graph_offset = Vector2(106, -64)
+
+[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_cadence"]
+
+[sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_root"]
+nodes/StateMachine/node = SubResource("AnimationNodeStateMachine_mr505")
+nodes/StateMachine/position = Vector2(140, 120)
+nodes/TimeScale/node = SubResource("AnimationNodeTimeScale_cadence")
+nodes/TimeScale/position = Vector2(400, 120)
+nodes/output/position = Vector2(620, 120)
+node_connections = [&"TimeScale", 0, &"StateMachine", &"output", 0, &"TimeScale"]
 
 [sub_resource type="Animation" id="Animation_t6fl1"]
 resource_name = "battlewait01"
@@ -72,6 +115,9 @@ loop_mode = 1
 resource_name = "sleep01"
 loop_mode = 1
 
+[sub_resource type="Animation" id="Animation_emote"]
+resource_name = "emote01"
+
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_qvjbr"]
 _data = {
 &"battlewait01": SubResource("Animation_t6fl1"),
@@ -80,6 +126,7 @@ _data = {
 &"down01": SubResource("Animation_mr505"),
 &"down01_end": SubResource("Animation_qvjbr"),
 &"down01_start": SubResource("Animation_137i2"),
+&"emote01": SubResource("Animation_emote"),
 &"jumpup01": SubResource("Animation_5wt2i"),
 &"land02": SubResource("Animation_iu24e"),
 &"sleep01": SubResource("Animation_uunvo")
@@ -90,8 +137,9 @@ script = ExtResource("1_uunvo")
 
 [node name="AnimationTree" type="AnimationTree" parent="."]
 root_node = NodePath(".")
-tree_root = SubResource("AnimationNodeStateMachine_mr505")
+tree_root = SubResource("AnimationNodeBlendTree_root")
 anim_player = NodePath("Dummy")
+parameters/TimeScale/scale = 1.0
 
 [node name="Dummy" type="AnimationPlayer" parent="AnimationTree"]
 libraries = {

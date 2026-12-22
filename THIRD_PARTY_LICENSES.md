@@ -58,6 +58,17 @@ in `SHOTS`, faded in and out (raised cosine) and peak-normalized to -3 dBFS, 16-
 | `sculpt_start`, `sculpt_settle` | Digging in wet course sand (raw file); (2) | f3bbbo | https://freesound.org/people/f3bbbo/sounds/651294/, .../651293/ | CC0 1.0 |
 | `sculpt_tick` | Digging Into Soft Soil with Small Trowell.wav | dhallcomposer | https://freesound.org/people/dhallcomposer/sounds/696531/ | CC0 1.0 |
 
+## Adobe Mixamo humanoid animations (assets/animations/)
+
+All 18 humanoid animation and static pose clips (`idle`, `battlewait01`, `idle_proud`,
+`combat_idle`, `walk`, `walk_proud`, `walk_heavy`, `run`, `attack_melee`, `cast_spell`,
+`wave`, `victory`, `damage01`, `down01_start`, `down01`, `pose_heroic`, `pose_relaxed`,
+`pose_tpose`) in `assets/animations/character_animations.glb` are retargeted from **Adobe
+Mixamo** (https://www.mixamo.com/) humanoid motion takes onto the 53-bone MPFB2 Game Engine
+skeleton via `tools/build_mixamo_animation_library.py` (`data/licenses/mixamo.txt`), under
+the **Adobe Mixamo Terms of Use** (private/commercial build only; raw `.fbx` sources are not
+committed to this repository and the animations are not redistributed as a standalone pack).
+
 ## Fonts (assets/fonts/)
 
 | File | Font | License |
@@ -77,7 +88,7 @@ Each addon under `addons/` carries its own license file:
 | theme_gen | `addons/theme_gen/LICENSE.md` |
 | theme_gen_save_sync | `addons/theme_gen_save_sync/LICENSE.md` |
 | GodotSteam | `addons/godotsteam/license.md` |
-| character_creator | `data/licenses/character-creator.txt` (MPFB2 / MakeHuman CC0 1.0, Quaternius UAL1 CC0 1.0) |
+| character_creator | `data/licenses/character-creator.txt` (MPFB2 / MakeHuman CC0 1.0) |
 
 `addons/brackeys_particle_controls` (Brackeys' Particle Controls, no license file) was an
 editor-only preview dock that nothing in the game used; it was removed on 2026-10-31.

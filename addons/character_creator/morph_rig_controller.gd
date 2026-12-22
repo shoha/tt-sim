@@ -14,6 +14,8 @@ var _rig_morph_deltas: Dictionary = {}  # morph_id -> Dictionary (bone_name -> {
 var _neutral_rests: Array[Transform3D] = []
 var _neutral_global_heads: Array[Vector3] = []
 var _bone_topo_order: PackedInt32Array = PackedInt32Array()
+var _pelvis_bone_idx: int = -1
+var _neutral_pelvis_y: float = 0.0
 var _morph_weights: Dictionary = {}     # morph_id -> float
 var _bound_meshes: Array[MeshInstance3D] = []
 
@@ -87,6 +89,14 @@ func bind_skeleton(p_skeleton: Skeleton3D) -> void:
 	for bi in range(bone_count):
 		_neutral_rests[bi] = skeleton.get_bone_rest(bi)
 		_neutral_global_heads[bi] = skeleton.get_bone_global_rest(bi).origin
+
+	_pelvis_bone_idx = skeleton.find_bone("pelvis")
+	_neutral_pelvis_y = (
+		_neutral_global_heads[_pelvis_bone_idx].y
+		if _pelvis_bone_idx >= 0 and _pelvis_bone_idx < bone_count
+		else 0.0
+	)
+	skeleton.motion_scale = 1.0
 
 	# Build topological order (parents before children) for exact global-rest reconstruction.
 	var visited: Array[bool] = []
@@ -253,6 +263,14 @@ func update_rig() -> void:
 			updated_global_rests[bi] = updated_global_rests[parent_idx] * updated
 		else:
 			updated_global_rests[bi] = updated
+
+	# Proportion-safe pelvis translation scaling: child bones stay strictly rotation-only,
+	# while Skeleton3D.motion_scale rescales pelvis TYPE_POSITION_3D tracks by hip height ratio.
+	if _pelvis_bone_idx >= 0 and _pelvis_bone_idx < bone_count and _neutral_pelvis_y > 0.01:
+		var cur_pelvis_y := updated_global_rests[_pelvis_bone_idx].origin.y
+		skeleton.motion_scale = clampf(cur_pelvis_y / _neutral_pelvis_y, 0.25, 2.5)
+	else:
+		skeleton.motion_scale = 1.0
 
 	# Recompute Skin inverse bind poses for the base body and every equipped garment.
 	for mesh_inst in _bound_meshes:

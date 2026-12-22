@@ -1,0 +1,16 @@
+Adobe Mixamo Humanoid Animations (assets/animations/character_animations.glb)
+
+All 18 humanoid animation and static pose clips in assets/animations/character_animations.glb
+are retargeted from Adobe Mixamo (https://www.mixamo.com/) motion capture takes onto the
+53-bone MakeHuman / MPFB2 Game Engine skeleton via tools/build_mixamo_animation_library.py.
+
+License: Adobe Mixamo Terms of Use (Private/Commercial Build Only)
+  - Service & terms: https://www.mixamo.com/
+  - Adobe General Terms of Use: https://www.adobe.com/legal/terms.html
+
+Notice:
+  - Raw Mixamo FBX source files are staged out-of-tree during retargeting and are never
+    committed to this repository.
+  - Exported animations are embedded solely for use within TTSim builds under Adobe Mixamo's
+    royalty-free license terms for personal and commercial games, and may not be redistributed
+    as a standalone animation pack or resold separately.

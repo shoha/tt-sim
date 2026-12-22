@@ -16,6 +16,7 @@ extends Draggable3D
 
 const PICKUP_HEIGHT: float = 0.25  # How much to raise the token while dragging
 const INERTIA_LEAN_STRENGTH: float = 0.3  # How much the token leans from drag velocity (in radians)
+const ARTICULATED_MAX_LEAN_RAD: float = 0.075  # Subtle plinth tilt when visual owns skeletal spring
 const LEAN_SMOOTHING: float = 8.0  # How quickly the lean adjusts to velocity changes
 const SETTLE_DURATION: float = 0.3  # Duration of the settle-to-ground animation when dropped
 const PICKUP_SPRING_DURATION: float = 0.15  # Duration of the spring-up animation on pickup
@@ -60,6 +61,7 @@ var _is_cancel_settle: bool = false  # True when settling back to start after ca
 # Tweens
 var _pickup_tween: Tween = null
 var _settle_tween: Tween = null
+var _lean_reset_tween: Tween = null
 
 # Network interpolation state
 var _network_interpolating: bool = false
@@ -214,6 +216,7 @@ func _on_dragging_started() -> void:
 	if _is_settling:
 		_kill_settle_tween()
 		_is_settling = false
+	_kill_lean_reset_tween()
 
 	_is_currently_dragging = true
 	set_process(true)
@@ -227,6 +230,7 @@ func _on_dragging_started() -> void:
 
 	_last_drag_position = rigid_body.global_position
 	_drag_velocity = Vector3.ZERO
+	_notify_visuals_drag_started()
 
 	# Show drop indicator
 	if _drop_indicator:
@@ -269,7 +273,9 @@ func _on_dragging_stopped() -> void:
 
 	_remove_drag_hints()
 
-	# Reset lean
+	# Notify articulated views before clearing drag velocity so their springs settle organically
+	# instead of hard-snapping the miniature to Basis.IDENTITY.
+	_notify_visuals_drag_ended(_drag_velocity, false)
 	_reset_lean()
 
 	# Kill any active pickup tween
@@ -303,7 +309,7 @@ func _on_dragging_canceled() -> void:
 
 	_remove_drag_hints()
 
-	# Reset lean
+	_notify_visuals_drag_ended(_drag_velocity, true)
 	_reset_lean()
 
 	# Kill any active pickup tween
@@ -506,9 +512,88 @@ static func set_lean(child: Node3D, rotation: Basis) -> void:
 
 
 func _reset_lean() -> void:
+	_kill_lean_reset_tween()
+	var tween: Tween = null
 	for child in _visual_children:
-		if is_instance_valid(child):
+		if not is_instance_valid(child):
+			continue
+		if _has_articulated_inertia(child):
+			# Smoothly level the subtle plinth tilt instead of hard-snapping to Basis.IDENTITY.
+			var start_q := child.transform.basis.orthonormalized().get_rotation_quaternion()
+			if not start_q.is_equal_approx(Quaternion.IDENTITY):
+				if tween == null:
+					tween = create_tween().set_parallel(true)
+					_lean_reset_tween = tween
+				(
+					tween
+					. tween_method(
+						func(t: float) -> void:
+							if is_instance_valid(child):
+								var q := start_q.slerp(Quaternion.IDENTITY, t)
+								set_lean(child, Basis(q)),
+						0.0,
+						1.0,
+						SETTLE_DURATION * 0.65
+					)
+					. set_trans(Tween.TRANS_CUBIC)
+					. set_ease(Tween.EASE_OUT)
+				)
+		else:
 			set_lean(child, Basis.IDENTITY)
+
+
+static func _has_articulated_inertia(child: Node3D) -> bool:
+	return child != null and child.has_method(&"set_drag_inertia")
+
+
+func _notify_visuals_drag_started() -> void:
+	for child in _visual_children:
+		if is_instance_valid(child) and child.has_method(&"on_drag_started"):
+			child.call(&"on_drag_started")
+
+
+func _notify_visuals_drag_ended(velocity: Vector3, is_cancel: bool) -> void:
+	for child in _visual_children:
+		if is_instance_valid(child) and child.has_method(&"on_drag_ended"):
+			child.call(&"on_drag_ended", velocity, is_cancel)
+
+
+func _apply_lean_to_visuals(horizontal_velocity: Vector3, delta: float) -> void:
+	var speed := horizontal_velocity.length()
+	var lean_axis := Vector3.RIGHT
+	if speed > 0.001:
+		var world_axis := horizontal_velocity.cross(Vector3.UP).normalized()
+		lean_axis = world_axis
+		if rigid_body != null:
+			var body_basis := (
+				rigid_body.global_transform.basis
+				if rigid_body.is_inside_tree()
+				else rigid_body.transform.basis
+			)
+			var local_axis := body_basis.orthonormalized().inverse() * world_axis
+			if local_axis.length_squared() > 1.0e-6:
+				lean_axis = local_axis.normalized()
+		var lean_angle := clampf(speed * INERTIA_LEAN_STRENGTH, 0.0, 0.5)
+		_target_lean_rotation = Basis(lean_axis, lean_angle)
+	else:
+		_target_lean_rotation = Basis.IDENTITY
+
+	for child in _visual_children:
+		if not is_instance_valid(child):
+			continue
+		var target_basis := _target_lean_rotation
+		if _has_articulated_inertia(child):
+			child.call(&"set_drag_inertia", horizontal_velocity, delta)
+			if speed > 0.001:
+				var subtle_angle := clampf(
+					speed * INERTIA_LEAN_STRENGTH * 0.22, 0.0, ARTICULATED_MAX_LEAN_RAD
+				)
+				target_basis = Basis(lean_axis, subtle_angle)
+			else:
+				target_basis = Basis.IDENTITY
+		var current_basis := child.transform.basis.orthonormalized()
+		var blend := clampf(LEAN_SMOOTHING * delta, 0.0, 1.0)
+		set_lean(child, current_basis.slerp(target_basis, blend).orthonormalized())
 
 
 func _update_inertia_lean(delta: float) -> void:
@@ -519,22 +604,7 @@ func _update_inertia_lean(delta: float) -> void:
 	_last_drag_position = current_position
 
 	var horizontal_velocity = Vector3(_drag_velocity.x, 0, _drag_velocity.z)
-	var speed = horizontal_velocity.length()
-
-	if speed > 0.001:
-		var lean_axis = horizontal_velocity.cross(Vector3.UP).normalized()
-		var lean_angle = clamp(speed * INERTIA_LEAN_STRENGTH, 0.0, 0.5)
-		_target_lean_rotation = Basis(lean_axis, lean_angle)
-	else:
-		_target_lean_rotation = Basis.IDENTITY
-
-	for child in _visual_children:
-		if is_instance_valid(child):
-			var current_basis = child.transform.basis.orthonormalized()
-			set_lean(
-				child,
-				current_basis.slerp(_target_lean_rotation, LEAN_SMOOTHING * delta).orthonormalized()
-			)
+	_apply_lean_to_visuals(horizontal_velocity, delta)
 
 
 # -------------------------------------------------------------------------
@@ -631,6 +701,12 @@ func _kill_settle_tween() -> void:
 	_settle_tween = null
 
 
+func _kill_lean_reset_tween() -> void:
+	if _lean_reset_tween and _lean_reset_tween.is_valid():
+		_lean_reset_tween.kill()
+	_lean_reset_tween = null
+
+
 # -------------------------------------------------------------------------
 # Network Interpolation
 # -------------------------------------------------------------------------
@@ -664,21 +740,7 @@ func _update_network_interpolation(delta: float) -> void:
 
 	# Apply lean based on velocity (same formula as local dragging)
 	var horizontal_velocity = Vector3(_drag_velocity.x, 0, _drag_velocity.z)
-	if horizontal_velocity.length() > 0.001:
-		var lean_axis = horizontal_velocity.cross(Vector3.UP).normalized()
-		var lean_angle = clamp(horizontal_velocity.length() * INERTIA_LEAN_STRENGTH, 0.0, 0.5)
-		_target_lean_rotation = Basis(lean_axis, lean_angle)
-	else:
-		_target_lean_rotation = Basis.IDENTITY
-
-	# Apply lean to visual children
-	for child in _visual_children:
-		if is_instance_valid(child):
-			var current_basis = child.transform.basis.orthonormalized()
-			set_lean(
-				child,
-				current_basis.slerp(_target_lean_rotation, LEAN_SMOOTHING * delta).orthonormalized()
-			)
+	_apply_lean_to_visuals(horizontal_velocity, delta)
 
 	# Check timeout - stop interpolating if no updates received recently
 	_network_interpolation_timeout -= delta
@@ -758,9 +820,8 @@ func _stop_network_interpolation() -> void:
 
 	# Reset lean on visual children
 	_target_lean_rotation = Basis.IDENTITY
-	for child in _visual_children:
-		if is_instance_valid(child):
-			set_lean(child, Basis.IDENTITY)
+	_notify_visuals_drag_ended(_drag_velocity, false)
+	_reset_lean()
 	water.update_floating()
 	water.update_cue(false)
 
@@ -768,6 +829,7 @@ func _stop_network_interpolation() -> void:
 ## Directly set transform without interpolation (for initial placement)
 func set_transform_immediate(p_position: Vector3, p_rotation: Vector3, p_scale: Vector3) -> void:
 	_stop_network_interpolation()
+	_kill_lean_reset_tween()
 	_target_lean_rotation = Basis.IDENTITY
 
 	if rigid_body:

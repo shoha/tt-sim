@@ -30,6 +30,16 @@ uniform float glass_mode : hint_range(0.0, 1.0) = 0.0;
 
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
+// Strictly clamped secondary hem inertia offset (nonzero only on flowing cloaks/robes/skirts).
+instance uniform vec3 inertia_offset = vec3(0.0);
+// Smooth world-space ground-plane resting clamp for flowing garments during supine collapse.
+// Declared before inertia_hem_scale so instance uniform indices match hair_cards.gdshader on
+// mixed-shader meshes (e.g. hair_ponytail's hair cards + cloth hair tie).
+instance uniform float floor_clamp_weight : hint_range(0.0, 1.0) = 0.0;
+instance uniform float floor_clamp_y = 0.004;
+// Scales hem band height from character hip_ratio (0.0 damps hem sway during downed clips).
+instance uniform float inertia_hem_scale = 1.0;
+uniform float inertia_hem_weight : hint_range(0.0, 1.0) = 0.0;
 
 group_uniforms painted_look;
 uniform float shade_gain : hint_range(0.0, 1.0) = 0.30;
@@ -54,6 +64,26 @@ varying float v_metal;
 varying float v_rough;
 varying float v_glass;
 varying vec3 v_base_albedo;
+
+void vertex() {
+	if (inertia_hem_weight > 0.001 && inertia_hem_scale > 0.001) {
+		float hem_scale = clamp(inertia_hem_scale, 0.35, 1.35);
+		float hem_w = smoothstep(0.85 * hem_scale, 0.18 * hem_scale, VERTEX.y) * inertia_hem_weight;
+		vec3 clamped = clamp(inertia_offset, vec3(-0.024), vec3(0.024));
+		float mag = length(clamped);
+		VERTEX += clamped * (hem_w * hem_w) + NORMAL * (mag * 0.18 * hem_w);
+	}
+	if (floor_clamp_weight > 0.001) {
+		float world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+		float clamp_knee = 0.008;
+		float y_rel = world_y - floor_clamp_y;
+		if (y_rel < clamp_knee) {
+			float target_y = floor_clamp_y + clamp_knee * exp(max((y_rel - clamp_knee) / clamp_knee, -20.0));
+			float lift = (target_y - world_y) * floor_clamp_weight;
+			VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, lift, 0.0);
+		}
+	}
+}
 
 float painted_spec_lobe(vec3 n, vec3 l, vec3 v, float rough, float metal, float glass) {
 	vec3 h = normalize(l + v);

@@ -2,7 +2,8 @@ class_name AnimationCatalog
 extends RefCounted
 
 ## Loads assets/animations/animation_manifest.json and extracts the proportion-safe
-## (rotation-only) AnimationLibrary from assets/animations/character_animations.glb.
+## AnimationLibrary from assets/animations/character_animations.glb (pelvis position
+## scaled via Skeleton3D.motion_scale; all 52 child bones strictly rotation-only).
 
 const DEFAULT_MANIFEST_PATH := "res://assets/animations/animation_manifest.json"
 const DEFAULT_GLB_PATH := "res://assets/animations/character_animations.glb"
@@ -186,6 +187,58 @@ func is_looping(clip_id: String) -> bool:
 
 func get_default_animation() -> String:
 	return str(manifest.get("default_animation", "idle"))
+
+
+func get_neutral_pelvis_y() -> float:
+	return float(manifest.get("neutral_pelvis_y", 0.87389))
+
+
+func is_pelvis_translation_enabled() -> bool:
+	return bool(manifest.get("pelvis_translation_enabled", false))
+
+
+func get_implied_speed_mps(clip_id: String) -> float:
+	if _clips_by_id.has(clip_id):
+		return float((_clips_by_id[clip_id] as Dictionary).get("implied_speed_mps", 0.0))
+	return 0.0
+
+
+func get_stride_length_m(clip_id: String) -> float:
+	if _clips_by_id.has(clip_id):
+		return float((_clips_by_id[clip_id] as Dictionary).get("stride_length_m", 0.0))
+	return 0.0
+
+
+func get_contact_windows(clip_id: String) -> Dictionary:
+	if _clips_by_id.has(clip_id):
+		var cw: Variant = (_clips_by_id[clip_id] as Dictionary).get("contact_windows", {})
+		if cw is Dictionary:
+			return (cw as Dictionary).duplicate(true)
+	return {}
+
+
+func is_one_shot(clip_id: String) -> bool:
+	if _clips_by_id.has(clip_id):
+		return bool((_clips_by_id[clip_id] as Dictionary).get("is_one_shot", false))
+	return not is_looping(clip_id) and not is_pose(clip_id)
+
+
+func get_hitstop_frames(clip_id: String) -> int:
+	if _clips_by_id.has(clip_id):
+		return int((_clips_by_id[clip_id] as Dictionary).get("hitstop_frames", 0))
+	return 0
+
+
+func get_hitstop_norm_t(clip_id: String) -> float:
+	if _clips_by_id.has(clip_id):
+		return float((_clips_by_id[clip_id] as Dictionary).get("hitstop_norm_t", 0.0))
+	return 0.0
+
+
+func get_ref_leg_length_m(clip_id: String) -> float:
+	if _clips_by_id.has(clip_id):
+		return float((_clips_by_id[clip_id] as Dictionary).get("ref_leg_length_m", 0.802))
+	return float(manifest.get("ref_leg_length_m", 0.802))
 
 
 static func _find_first_animation_player(root: Node) -> AnimationPlayer:

@@ -1,180 +1,1220 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "glb_path": "res://assets/animations/character_animations.glb",
   "rig_type": "mpfb2_game_engine",
   "bone_count": 53,
-  "rotation_only": true,
+  "rotation_only": false,
+  "child_bones_rotation_only": true,
+  "pelvis_translation_enabled": true,
+  "unit_scale_enforced": true,
+  "quaternion_continuity_enforced": true,
+  "neutral_pelvis_y": 0.87389,
+  "mixamo_tpose_hips_y": 0.99792,
+  "hip_ratio": 0.8757,
+  "ref_leg_length_m": 0.802,
   "fps": 30,
   "source": {
-    "name": "Quaternius Universal Animation Library (UAL1)",
-    "author": "Quaternius",
-    "license": "CC0-1.0",
-    "url": "https://quaternius.com/packs/universalanimationlibrary.html",
-    "download_url": "https://raw.githubusercontent.com/tilakpatell/tilakverse-assets/main/quaternius/universal-animation-library/Unreal-Godot/UAL1.glb",
-    "sha256": "d1cb4537efa4c06a953ca951e5935062f88c2580ac68e45045592d587bddb43d"
+    "name": "Adobe Mixamo Humanoid RPG 18-Clip Animation Library",
+    "author": "Adobe Mixamo",
+    "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+    "url": "https://www.mixamo.com/",
+    "reference_tpose": "T-Pose.fbx",
+    "source_fbx_count": 17,
+    "modifications": "Retargeted onto the 53-bone MPFB2 Game Engine skeleton from canonical T-Pose.fbx rest matrices with chained zero-holonomy limb & finger alignment, anatomical clavicle clamping, world-space limb/finger twist guards, hip-ratio pelvis scaling (pelvis-only translation; 52 child bones strictly rotation-only), anatomical-pole 2-bone leg IK grounding, plinth radius clamping, C1 periodic loop seams, and shortest-path GLB quaternion hygiene."
+  },
+  "sources": [
+    {
+      "id": "MIXAMO",
+      "name": "Adobe Mixamo Humanoid Animations (18-Clip RPG Library)",
+      "author": "Adobe Inc. (Mixamo)",
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "url": "https://www.mixamo.com/",
+      "modifications": "Retargeted from 17 Mixamo FBX takes + canonical T-Pose.fbx onto the 53-bone MPFB2 rig via tools/build_mixamo_animation_library.py."
+    }
+  ],
+  "glb_hygiene": {
+    "stripped_child_trans": 936,
+    "stripped_scale_tracks": 954,
+    "fixed_quat_flips": 264,
+    "verified_non_pelvis_trans": 0,
+    "verified_scale_tracks": 0,
+    "verified_quat_flips": 0
   },
   "default_animation": "idle",
   "tt_sim_idle_alias": "battlewait01",
-  "clip_count": 12,
+  "clip_count": 18,
   "clips": [
     {
       "id": "idle",
-      "display_name": "Idle",
+      "display_name": "Idle (Breathing)",
       "category": "animation",
       "loop": true,
-      "duration": 2.5,
+      "is_one_shot": false,
+      "duration": 9.9333,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Idle_Loop"
+        "Mixamo:animation_motion/Breathing_Idle.fbx[1..299]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Natural standing idle with subtle breathing and weight shift."
+      "source_fbx": "Breathing_Idle.fbx",
+      "source_repo_path": "animation_motion/Breathing_Idle.fbx",
+      "mixamo_prompt": "Breathing Idle",
+      "mixamo_description": "",
+      "mixamo_motion_id": "c9c6d0d5-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 299,
+      "exported_frames": 299,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -5.2,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 2.4,
+        "sole_z_min_cm": -0.0,
+        "sole_z_max_cm": 0.0,
+        "max_foot_r_m": 0.208,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.108,
+        "peak_seam_deg_s": 5.2,
+        "peak_seam_jump_deg_s": 1.7,
+        "min_knee_flex_deg": 14.0,
+        "max_knee_lateral_deg": 2.5,
+        "max_clavicle_deg": 13.0,
+        "max_spine03_yaw_deg": 4.1,
+        "max_finger_angle_deg": 48.4,
+        "max_ball_step_deg": 0.1,
+        "max_limb_twist_bone": "upperarm_l",
+        "max_limb_twist_deg": 31.1
+      },
+      "description": "Natural grounded standing idle with gentle breathing and weight shift (Mixamo Breathing_Idle)."
     },
     {
       "id": "battlewait01",
-      "display_name": "Tabletop Ready (tt-sim)",
+      "display_name": "Tabletop Ready (Alert)",
       "category": "animation",
       "loop": true,
-      "duration": 2.5,
+      "is_one_shot": false,
+      "duration": 3.3,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Idle_Loop"
+        "Mixamo:animation_motion/Idle_10.fbx[1..100]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Default tabletop idle alias for tt-sim BoardTokenFactory compatibility.",
-      "alias_of": "idle"
+      "source_fbx": "Idle_10.fbx",
+      "source_repo_path": "animation_motion/Idle_10.fbx",
+      "mixamo_prompt": "Idle",
+      "mixamo_description": "Male Fitness Idle With Breathing",
+      "mixamo_motion_id": "c9cada0b-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 100,
+      "exported_frames": 100,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": 0.9,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 0.09,
+        "sole_z_min_cm": -0.0,
+        "sole_z_max_cm": 0.0,
+        "max_foot_r_m": 0.216,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.055,
+        "peak_seam_deg_s": 5.2,
+        "peak_seam_jump_deg_s": 2.1,
+        "min_knee_flex_deg": 15.7,
+        "max_knee_lateral_deg": 0.6,
+        "max_clavicle_deg": 20.4,
+        "max_spine03_yaw_deg": 1.0,
+        "max_finger_angle_deg": 37.5,
+        "max_ball_step_deg": 0.1,
+        "max_limb_twist_bone": "thigh_l",
+        "max_limb_twist_deg": 25.3
+      },
+      "description": "Alert standing tabletop ready stance with balanced athletic footing (Mixamo Idle_10)."
+    },
+    {
+      "id": "idle_proud",
+      "display_name": "Idle (Proud / Heroic)",
+      "category": "animation",
+      "loop": true,
+      "is_one_shot": false,
+      "duration": 2.9333,
+      "source_dataset": "MIXAMO",
+      "source_clips": [
+        "Mixamo:animation_motion/Happy_Idle.fbx[1..89]"
+      ],
+      "source_fbx": "Happy_Idle.fbx",
+      "source_repo_path": "animation_motion/Happy_Idle.fbx",
+      "mixamo_prompt": "Happy Idle",
+      "mixamo_description": "Happy Idle Variation 2",
+      "mixamo_motion_id": "c9ccf445-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 89,
+      "exported_frames": 89,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -2.8,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 4.18,
+        "sole_z_min_cm": -0.09,
+        "sole_z_max_cm": 0.11,
+        "max_foot_r_m": 0.209,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.049,
+        "peak_seam_deg_s": 12.6,
+        "peak_seam_jump_deg_s": 3.1,
+        "min_knee_flex_deg": 10.5,
+        "max_knee_lateral_deg": 5.3,
+        "max_clavicle_deg": 20.8,
+        "max_spine03_yaw_deg": 1.3,
+        "max_finger_angle_deg": 52.8,
+        "max_ball_step_deg": 5.4,
+        "max_limb_twist_bone": "upperarm_l",
+        "max_limb_twist_deg": 49.1
+      },
+      "description": "Confident chest-out heroic standing idle (Mixamo Happy_Idle)."
     },
     {
       "id": "combat_idle",
       "display_name": "Combat Ready",
       "category": "animation",
       "loop": true,
-      "duration": 1.6667,
+      "is_one_shot": false,
+      "duration": 2.5333,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Sword_Idle"
+        "Mixamo:animation_motion/Sword_And_Shield_Idle_4.fbx[1..77]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Alert battle-ready combat stance."
+      "source_fbx": "Sword_And_Shield_Idle_4.fbx",
+      "source_repo_path": "animation_motion/Sword_And_Shield_Idle_4.fbx",
+      "mixamo_prompt": "Sword And Shield Idle",
+      "mixamo_description": "",
+      "mixamo_motion_id": "c9cc6f74-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 77,
+      "exported_frames": 77,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -14.4,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 0.88,
+        "sole_z_min_cm": -0.0,
+        "sole_z_max_cm": 0.0,
+        "max_foot_r_m": 0.216,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.103,
+        "peak_seam_deg_s": 9.0,
+        "peak_seam_jump_deg_s": 2.6,
+        "min_knee_flex_deg": 67.1,
+        "max_knee_lateral_deg": 9.7,
+        "max_clavicle_deg": 19.5,
+        "max_spine03_yaw_deg": 1.2,
+        "max_finger_angle_deg": 78.6,
+        "max_ball_step_deg": 0.1,
+        "max_limb_twist_bone": "thigh_r",
+        "max_limb_twist_deg": 41.5
+      },
+      "description": "Active sword-and-shield melee guard loop (Mixamo Sword_And_Shield_Idle_4)."
     },
     {
       "id": "walk",
       "display_name": "Walk",
       "category": "animation",
       "loop": true,
-      "duration": 1.3333,
+      "is_one_shot": false,
+      "duration": 1.1667,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Walk_Loop"
+        "Mixamo:animation_motion/Standard_Walk.fbx[1..36]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "In-place walking cycle."
+      "source_fbx": "Standard_Walk.fbx",
+      "source_repo_path": "animation_motion/Standard_Walk.fbx",
+      "mixamo_prompt": "Standard Walk",
+      "mixamo_description": "",
+      "mixamo_motion_id": "c9ccc2e9-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 36,
+      "exported_frames": 36,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 1.3135,
+      "stride_length_m": 1.5324,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            0.3714
+          ],
+          [
+            0.6,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0857,
+            0.8571
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -1.2,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 6.34,
+        "sole_z_min_cm": -0.19,
+        "sole_z_max_cm": 0.03,
+        "max_foot_r_m": 0.586,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.043,
+        "peak_seam_deg_s": 172.2,
+        "peak_seam_jump_deg_s": 89.0,
+        "min_knee_flex_deg": 1.4,
+        "max_knee_lateral_deg": 6.1,
+        "max_clavicle_deg": 19.7,
+        "max_spine03_yaw_deg": 2.8,
+        "max_finger_angle_deg": 49.1,
+        "max_ball_step_deg": 17.3,
+        "max_limb_twist_bone": "hand_l",
+        "max_limb_twist_deg": 24.8
+      },
+      "description": "Natural neutral in-place walking cycle (Mixamo Standard_Walk)."
+    },
+    {
+      "id": "walk_proud",
+      "display_name": "Walk (Proud / Strut)",
+      "category": "animation",
+      "loop": true,
+      "is_one_shot": false,
+      "duration": 1.4333,
+      "source_dataset": "MIXAMO",
+      "source_clips": [
+        "Mixamo:animation_motion/Strut_Walking.fbx[1..44]"
+      ],
+      "source_fbx": "Strut_Walking.fbx",
+      "source_repo_path": "animation_motion/Strut_Walking.fbx",
+      "mixamo_prompt": "Strut Walking",
+      "mixamo_description": "Male Strut Walk",
+      "mixamo_motion_id": "c9c671b2-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 44,
+      "exported_frames": 44,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.8139,
+      "stride_length_m": 1.1666,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            0.4651
+          ],
+          [
+            0.5349,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            0.7209
+          ],
+          [
+            0.8372,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": 3.0,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 4.04,
+        "sole_z_min_cm": -0.18,
+        "sole_z_max_cm": 0.02,
+        "max_foot_r_m": 0.51,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.056,
+        "peak_seam_deg_s": 125.9,
+        "peak_seam_jump_deg_s": 81.1,
+        "min_knee_flex_deg": 4.7,
+        "max_knee_lateral_deg": 7.7,
+        "max_clavicle_deg": 13.6,
+        "max_spine03_yaw_deg": 6.7,
+        "max_finger_angle_deg": 45.0,
+        "max_ball_step_deg": 17.2,
+        "max_limb_twist_bone": "hand_r",
+        "max_limb_twist_deg": 30.7
+      },
+      "description": "Confident chest-out heroic walk cycle (Mixamo Strut_Walking)."
+    },
+    {
+      "id": "walk_heavy",
+      "display_name": "Walk (Heavy / Dwarf)",
+      "category": "animation",
+      "loop": true,
+      "is_one_shot": false,
+      "duration": 1.1667,
+      "source_dataset": "MIXAMO",
+      "source_clips": [
+        "Mixamo:animation_motion/Dwarf_Walk.fbx[1..36]"
+      ],
+      "source_fbx": "Dwarf_Walk.fbx",
+      "source_repo_path": "animation_motion/Dwarf_Walk.fbx",
+      "mixamo_prompt": "Dwarf Walk",
+      "mixamo_description": "Male Dwarf Walk Forward",
+      "mixamo_motion_id": "c9cd23c3-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 36,
+      "exported_frames": 36,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 1.2916,
+      "stride_length_m": 1.5069,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            0.2
+          ],
+          [
+            0.6,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0857,
+            0.8857
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": 0.1,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 9.74,
+        "sole_z_min_cm": -0.19,
+        "sole_z_max_cm": 0.08,
+        "max_foot_r_m": 0.626,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.05,
+        "peak_seam_deg_s": 145.9,
+        "peak_seam_jump_deg_s": 89.7,
+        "min_knee_flex_deg": 5.2,
+        "max_knee_lateral_deg": 6.2,
+        "max_clavicle_deg": 12.0,
+        "max_spine03_yaw_deg": 4.0,
+        "max_finger_angle_deg": 28.9,
+        "max_ball_step_deg": 15.4,
+        "max_limb_twist_bone": "hand_l",
+        "max_limb_twist_deg": 27.4
+      },
+      "description": "Heavy stompy armored/brute walk cycle (Mixamo Dwarf_Walk)."
     },
     {
       "id": "run",
       "display_name": "Run",
       "category": "animation",
       "loop": true,
-      "duration": 0.9333,
+      "is_one_shot": false,
+      "duration": 0.8333,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Jog_Fwd_Loop"
+        "Mixamo:animation_motion/Running_6.fbx[1..26]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "In-place energetic running cycle."
-    },
-    {
-      "id": "wave",
-      "display_name": "Wave",
-      "category": "animation",
-      "loop": false,
-      "duration": 1.9667,
-      "source_clips": [
-        "Idle_Loop"
-      ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Friendly right-hand greeting wave over a natural idle posture."
-    },
-    {
-      "id": "cast_spell",
-      "display_name": "Cast Spell",
-      "category": "animation",
-      "loop": false,
-      "duration": 1.4667,
-      "source_clips": [
-        "Spell_Simple_Enter",
-        "Spell_Simple_Shoot",
-        "Spell_Simple_Exit"
-      ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Full arcane spellcasting gesture sequence."
+      "source_fbx": "Running_6.fbx",
+      "source_repo_path": "animation_motion/Running_6.fbx",
+      "mixamo_prompt": "Running",
+      "mixamo_description": "Male Weighted Run",
+      "mixamo_motion_id": "c9c610bc-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 26,
+      "exported_frames": 26,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 2.1598,
+      "stride_length_m": 1.7998,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.24,
+            0.72
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            0.24
+          ],
+          [
+            0.72,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -0.4,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 7.59,
+        "sole_z_min_cm": -0.17,
+        "sole_z_max_cm": 0.05,
+        "max_foot_r_m": 0.483,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.029,
+        "peak_seam_deg_s": 218.2,
+        "peak_seam_jump_deg_s": 87.1,
+        "min_knee_flex_deg": 16.5,
+        "max_knee_lateral_deg": 7.9,
+        "max_clavicle_deg": 13.4,
+        "max_spine03_yaw_deg": 7.2,
+        "max_finger_angle_deg": 30.5,
+        "max_ball_step_deg": 15.3,
+        "max_limb_twist_bone": "hand_l",
+        "max_limb_twist_deg": 32.8
+      },
+      "description": "Weighted athletic in-place running cycle (Mixamo Running_6)."
     },
     {
       "id": "attack_melee",
       "display_name": "Melee Attack",
       "category": "animation",
       "loop": false,
-      "duration": 1.5333,
+      "is_one_shot": true,
+      "duration": 1.6667,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Sword_Attack_Standing"
+        "Mixamo:animation_motion/Sword_And_Shield_Slash_3.fbx[1..51]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Standing melee weapon swing."
+      "source_fbx": "Sword_And_Shield_Slash_3.fbx",
+      "source_repo_path": "animation_motion/Sword_And_Shield_Slash_3.fbx",
+      "mixamo_prompt": "Sword And Shield Slash",
+      "mixamo_description": "Sword And Shield Cross Slash",
+      "mixamo_motion_id": "c9cc5167-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 51,
+      "exported_frames": 51,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 2,
+      "hitstop_norm_t": 0.5,
+      "diagnostics": {
+        "mean_head_yaw_deg": -6.4,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 12.73,
+        "sole_z_min_cm": -0.17,
+        "sole_z_max_cm": 0.06,
+        "max_foot_r_m": 0.217,
+        "net_xy_drift_m": 0.0017,
+        "max_pelvis_xy_m": 0.193,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 31.3,
+        "max_knee_lateral_deg": 13.3,
+        "max_clavicle_deg": 20.3,
+        "max_spine03_yaw_deg": 13.8,
+        "max_finger_angle_deg": 78.6,
+        "max_ball_step_deg": 16.8,
+        "max_limb_twist_bone": "upperarm_r",
+        "max_limb_twist_deg": 52.4
+      },
+      "description": "Grounded sword-and-shield cross slash with measured peak-velocity impact hitstop (Mixamo Sword_And_Shield_Slash_3)."
+    },
+    {
+      "id": "cast_spell",
+      "display_name": "Cast Spell",
+      "category": "animation",
+      "loop": false,
+      "is_one_shot": true,
+      "duration": 2.7,
+      "source_dataset": "MIXAMO",
+      "source_clips": [
+        "Mixamo:animation_motion/Standing_2H_Magic_Attack_01.fbx[1..82]"
+      ],
+      "source_fbx": "Standing_2H_Magic_Attack_01.fbx",
+      "source_repo_path": "animation_motion/Standing_2H_Magic_Attack_01.fbx",
+      "mixamo_prompt": "Standing 2H Magic Attack 01",
+      "mixamo_description": "Two Handed Casting Spell Fowards",
+      "mixamo_motion_id": "d3a09098-c43e-49e7-85f3-fcc86760517a",
+      "source_frames": 82,
+      "exported_frames": 82,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 2,
+      "hitstop_norm_t": 0.42,
+      "diagnostics": {
+        "mean_head_yaw_deg": -0.1,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 12.59,
+        "sole_z_min_cm": -0.11,
+        "sole_z_max_cm": 0.06,
+        "max_foot_r_m": 0.218,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.127,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 49.7,
+        "max_knee_lateral_deg": 3.7,
+        "max_clavicle_deg": 21.6,
+        "max_spine03_yaw_deg": 5.9,
+        "max_finger_angle_deg": 59.4,
+        "max_ball_step_deg": 9.4,
+        "max_limb_twist_bone": "upperarm_l",
+        "max_limb_twist_deg": 51.9
+      },
+      "description": "Expressive two-handed forward spellcast with measured release hitstop (Mixamo Standing_2H_Magic_Attack_01)."
+    },
+    {
+      "id": "wave",
+      "display_name": "Wave",
+      "category": "animation",
+      "loop": false,
+      "is_one_shot": true,
+      "duration": 3.1667,
+      "source_dataset": "MIXAMO",
+      "source_clips": [
+        "Mixamo:animation_motion/Waving_2.fbx[1..96]"
+      ],
+      "source_fbx": "Waving_2.fbx",
+      "source_repo_path": "animation_motion/Waving_2.fbx",
+      "mixamo_prompt": "Waving",
+      "mixamo_description": "Waving With Both Hands",
+      "mixamo_motion_id": "c9c8ee63-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 96,
+      "exported_frames": 96,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -3.4,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 1.58,
+        "sole_z_min_cm": -0.02,
+        "sole_z_max_cm": 0.01,
+        "max_foot_r_m": 0.201,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.048,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": -0.7,
+        "max_knee_lateral_deg": 0.6,
+        "max_clavicle_deg": 21.5,
+        "max_spine03_yaw_deg": 0.9,
+        "max_finger_angle_deg": 49.5,
+        "max_ball_step_deg": 1.6,
+        "max_limb_twist_bone": "upperarm_l",
+        "max_limb_twist_deg": 40.7
+      },
+      "description": "Enthusiastic high overhead friendly wave (Mixamo Waving_2)."
     },
     {
       "id": "victory",
       "display_name": "Victory",
       "category": "animation",
       "loop": false,
-      "duration": 4.0,
+      "is_one_shot": true,
+      "duration": 4.5,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Celebration"
+        "Mixamo:animation_motion/Victory_2.fbx[1..136]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Triumphant celebration emote."
+      "source_fbx": "Victory_2.fbx",
+      "source_repo_path": "animation_motion/Victory_2.fbx",
+      "mixamo_prompt": "Victory",
+      "mixamo_description": "Victory From A Boxing Win",
+      "mixamo_motion_id": "c9cb3a87-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 136,
+      "exported_frames": 136,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -0.4,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 10.83,
+        "sole_z_min_cm": -0.05,
+        "sole_z_max_cm": 0.04,
+        "max_foot_r_m": 0.216,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.046,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 24.9,
+        "max_knee_lateral_deg": 1.1,
+        "max_clavicle_deg": 21.6,
+        "max_spine03_yaw_deg": 1.1,
+        "max_finger_angle_deg": 89.2,
+        "max_ball_step_deg": 0.7,
+        "max_limb_twist_bone": "upperarm_l",
+        "max_limb_twist_deg": 48.1
+      },
+      "description": "Triumphant standing two-fist victory celebration (Mixamo Victory_2)."
+    },
+    {
+      "id": "damage01",
+      "display_name": "Hit Stagger",
+      "category": "animation",
+      "loop": false,
+      "is_one_shot": true,
+      "duration": 1.2,
+      "source_dataset": "MIXAMO",
+      "source_clips": [
+        "Mixamo:animation_motion/Standing_React_Small_From_Front.fbx[1..37]"
+      ],
+      "source_fbx": "Standing_React_Small_From_Front.fbx",
+      "source_repo_path": "animation_motion/Standing_React_Small_From_Front.fbx",
+      "mixamo_prompt": "Standing React Small From Front",
+      "mixamo_description": "Small Hit Reaction From The Front",
+      "mixamo_motion_id": "3faceec0-f022-4e81-8da2-5b0e38a66087",
+      "source_frames": 37,
+      "exported_frames": 37,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 1,
+      "hitstop_norm_t": 0.306,
+      "diagnostics": {
+        "mean_head_yaw_deg": -5.6,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 2.95,
+        "sole_z_min_cm": -0.05,
+        "sole_z_max_cm": 0.0,
+        "max_foot_r_m": 0.218,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.096,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 43.6,
+        "max_knee_lateral_deg": 1.7,
+        "max_clavicle_deg": 19.5,
+        "max_spine03_yaw_deg": 3.4,
+        "max_finger_angle_deg": 53.5,
+        "max_ball_step_deg": 0.2,
+        "max_limb_twist_bone": "upperarm_r",
+        "max_limb_twist_deg": 47.3
+      },
+      "description": "Universal front-facing grounded hit stagger reaction for all classes (Mixamo Standing_React_Small_From_Front)."
+    },
+    {
+      "id": "down01_start",
+      "display_name": "Collapse / Downed Start",
+      "category": "animation",
+      "loop": false,
+      "is_one_shot": true,
+      "duration": 2.3,
+      "source_dataset": "MIXAMO",
+      "source_clips": [
+        "Mixamo:animation_motion/Sword_And_Shield_Death.fbx[1..70]"
+      ],
+      "source_fbx": "Sword_And_Shield_Death.fbx",
+      "source_repo_path": "animation_motion/Sword_And_Shield_Death.fbx",
+      "mixamo_prompt": "Sword And Shield Death",
+      "mixamo_description": "Sword And Shield Falling Back Death",
+      "mixamo_motion_id": "c9cc6aba-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 70,
+      "exported_frames": 70,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -28.1,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 65.06,
+        "sole_z_min_cm": 0.4,
+        "sole_z_max_cm": 21.22,
+        "max_foot_r_m": 0.608,
+        "net_xy_drift_m": 0.46,
+        "max_pelvis_xy_m": 0.447,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 5.6,
+        "max_knee_lateral_deg": 18.1,
+        "max_clavicle_deg": 21.6,
+        "max_spine03_yaw_deg": 4.2,
+        "max_finger_angle_deg": 78.6,
+        "max_ball_step_deg": 13.6,
+        "max_limb_twist_bone": "upperarm_r",
+        "max_limb_twist_deg": 52.1
+      },
+      "description": "Grounded falling-back knockdown collapse resting cleanly atop plinth (Mixamo Sword_And_Shield_Death)."
+    },
+    {
+      "id": "down01",
+      "display_name": "Downed Hold",
+      "category": "animation",
+      "loop": true,
+      "is_one_shot": false,
+      "duration": 2.0,
+      "source_dataset": "MIXAMO",
+      "source_clips": [
+        "Mixamo:Sword_And_Shield_Death.fbx:final_settled_hold"
+      ],
+      "source_fbx": "Sword_And_Shield_Death.fbx",
+      "source_repo_path": "animation_motion/Sword_And_Shield_Death.fbx",
+      "mixamo_prompt": "Sword And Shield Death",
+      "mixamo_description": "Sword And Shield Falling Back Death",
+      "mixamo_motion_id": "c9cc6aba-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 70,
+      "exported_frames": 61,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -28.1,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 0.4,
+        "sole_z_min_cm": 7.71,
+        "sole_z_max_cm": 8.11,
+        "max_foot_r_m": 0.519,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.447,
+        "peak_seam_deg_s": 1.2,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 25.5,
+        "max_knee_lateral_deg": 19.7,
+        "max_clavicle_deg": 20.8,
+        "max_spine03_yaw_deg": 3.1,
+        "max_finger_angle_deg": 78.5,
+        "max_ball_step_deg": 0.0,
+        "max_limb_twist_bone": "upperarm_r",
+        "max_limb_twist_deg": 51.4
+      },
+      "description": "Looping downed ground hold with subtle breathing built from settled down01_start final pose."
     },
     {
       "id": "pose_heroic",
       "display_name": "Heroic Stance",
       "category": "pose",
       "loop": false,
+      "is_one_shot": false,
       "duration": 0.1,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Idle_Loop"
+        "Mixamo:animation/Male_Standing_Pose_10.fbx[1..1]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Static confident hands-on-hips tabletop miniature pose."
+      "source_fbx": "Male_Standing_Pose_10.fbx",
+      "source_repo_path": "animation/Male_Standing_Pose_10.fbx",
+      "mixamo_prompt": "Male Standing Pose",
+      "mixamo_description": "Arms Slightly Spread",
+      "mixamo_motion_id": "64a05ff5-38ab-4b26-a925-808769f6b8bf",
+      "source_frames": 2,
+      "exported_frames": 2,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": 21.1,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 0.0,
+        "sole_z_min_cm": -0.0,
+        "sole_z_max_cm": -0.0,
+        "max_foot_r_m": 0.181,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.099,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 18.1,
+        "max_knee_lateral_deg": 1.7,
+        "max_clavicle_deg": 5.1,
+        "max_spine03_yaw_deg": 0.1,
+        "max_finger_angle_deg": 29.3,
+        "max_ball_step_deg": 0.0,
+        "max_limb_twist_bone": "upperarm_l",
+        "max_limb_twist_deg": 37.7
+      },
+      "description": "Confident heroic open-arm standing pose (Mixamo Male_Standing_Pose_10)."
     },
     {
       "id": "pose_relaxed",
       "display_name": "Relaxed Pose",
       "category": "pose",
       "loop": false,
+      "is_one_shot": false,
       "duration": 0.1,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "Idle_Loop"
+        "Mixamo:animation/Male_Standing_Pose_11.fbx[1..1]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Static natural relaxed standing pose."
+      "source_fbx": "Male_Standing_Pose_11.fbx",
+      "source_repo_path": "animation/Male_Standing_Pose_11.fbx",
+      "mixamo_prompt": "Male Standing Pose",
+      "mixamo_description": "Looking Forward",
+      "mixamo_motion_id": "c6c4ddd1-3bfa-439d-aabb-bb80d03e4388",
+      "source_frames": 2,
+      "exported_frames": 2,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": 18.0,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 0.0,
+        "sole_z_min_cm": -0.0,
+        "sole_z_max_cm": -0.0,
+        "max_foot_r_m": 0.216,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.063,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 20.1,
+        "max_knee_lateral_deg": 0.6,
+        "max_clavicle_deg": 7.6,
+        "max_spine03_yaw_deg": 0.5,
+        "max_finger_angle_deg": 33.6,
+        "max_ball_step_deg": 0.0,
+        "max_limb_twist_bone": "upperarm_r",
+        "max_limb_twist_deg": 23.5
+      },
+      "description": "Natural relaxed standing pose (Mixamo Male_Standing_Pose_11)."
     },
     {
       "id": "pose_tpose",
       "display_name": "T-Pose",
       "category": "pose",
       "loop": false,
+      "is_one_shot": false,
       "duration": 0.1,
+      "source_dataset": "MIXAMO",
       "source_clips": [
-        "A_TPose"
+        "Mixamo:animation/T-Pose.fbx[1..1]"
       ],
-      "license": "CC0-1.0",
-      "rotation_only": true,
-      "description": "Static canonical T-pose reference stance."
+      "source_fbx": "T-Pose.fbx",
+      "source_repo_path": "animation/T-Pose.fbx",
+      "mixamo_prompt": "T-Pose",
+      "mixamo_description": "Standard T-Pose",
+      "mixamo_motion_id": "c9c818ab-b96c-11e4-a802-0aaa78deedf9",
+      "source_frames": 2,
+      "exported_frames": 2,
+      "license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+      "rotation_only": false,
+      "child_bones_rotation_only": true,
+      "pelvis_translation_enabled": true,
+      "neutral_pelvis_y": 0.87389,
+      "implied_speed_mps": 0.0,
+      "stride_length_m": 0.0,
+      "ref_leg_length_m": 0.802,
+      "contact_windows": {
+        "left": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "right": [
+          [
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "hitstop_frames": 0,
+      "hitstop_norm_t": 0.0,
+      "diagnostics": {
+        "mean_head_yaw_deg": -0.0,
+        "hip_ratio": 0.8757,
+        "pelvis_z_range_cm": 0.0,
+        "sole_z_min_cm": -0.0,
+        "sole_z_max_cm": -0.0,
+        "max_foot_r_m": 0.159,
+        "net_xy_drift_m": 0.0,
+        "max_pelvis_xy_m": 0.013,
+        "peak_seam_deg_s": 0.0,
+        "peak_seam_jump_deg_s": 0.0,
+        "min_knee_flex_deg": 2.2,
+        "max_knee_lateral_deg": 0.1,
+        "max_clavicle_deg": 0.0,
+        "max_spine03_yaw_deg": 0.0,
+        "max_finger_angle_deg": 35.7,
+        "max_ball_step_deg": 0.0,
+        "max_limb_twist_bone": "hand_l",
+        "max_limb_twist_deg": 0.0
+      },
+      "description": "Clean canonical neutral rest T-pose reference stance (Mixamo T-Pose)."
     }
   ]
 }

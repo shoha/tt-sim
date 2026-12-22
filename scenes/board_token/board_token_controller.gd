@@ -323,6 +323,7 @@ func _handle_rotation(event: InputEventMouseMotion) -> void:
 		# Smoothly animate to the snapped rotation
 		if _rotation_tween and _rotation_tween.is_valid():
 			_rotation_tween.kill()
+		_notify_visuals_yaw_snap(target_y - current_y)
 		_rotation_tween = create_tween()
 		(
 			_rotation_tween
@@ -393,6 +394,7 @@ func _reset_rotation_and_scale() -> void:
 	# Animate rotation reset
 	if _rotation_tween and _rotation_tween.is_valid():
 		_rotation_tween.kill()
+	_notify_visuals_yaw_snap(-rigid_body.rotation.y)
 	_rotation_tween = create_tween()
 	(
 		_rotation_tween
@@ -415,6 +417,16 @@ func _reset_rotation_and_scale() -> void:
 	var board_token = get_parent() as BoardToken
 	if board_token:
 		board_token.transform_changed.emit()
+
+
+## Duck-typed notification so articulated views (e.g. Mpfb2TokenView) keep TokenAnimationLod
+## at full rate during a 45-degree snap without pulling MPFB2 scripts into the boot graph.
+func _notify_visuals_yaw_snap(delta_rad: float) -> void:
+	if rigid_body == null or absf(delta_rad) < 0.001:
+		return
+	for child in rigid_body.get_children():
+		if child.has_method(&"on_yaw_snap_started"):
+			child.call(&"on_yaw_snap_started", delta_rad)
 
 
 func _process(delta: float) -> void:

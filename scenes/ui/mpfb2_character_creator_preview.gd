@@ -407,6 +407,11 @@ func _place_camera() -> void:
 	var offset := Vector3(0.0, sin(pitch_rad) * dist, cos(pitch_rad) * dist)
 	_camera.position = focus + offset
 	_camera.look_at(focus, Vector3.UP)
+	if view != null and is_instance_valid(view) and view.has_method(&"set_look_target"):
+		if portrait_mode and _blend > 0.35:
+			view.call(&"set_look_target", true, _camera.global_position)
+		else:
+			view.call(&"set_look_target", false, Vector3.ZERO)
 
 
 func _process(delta: float) -> void:

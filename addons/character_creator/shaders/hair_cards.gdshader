@@ -41,6 +41,12 @@ uniform float secondary_strength : hint_range(0.0, 2.0) = 0.20;
 uniform float backlit_rim_strength : hint_range(0.0, 1.5) = 0.22;
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
+// Strictly clamped secondary hair-tip inertia offset (disabled on eyebrows & eyelashes).
+instance uniform vec3 inertia_offset = vec3(0.0);
+uniform float inertia_tip_weight : hint_range(0.0, 1.0) = 0.0;
+// Smooth world-space ground-plane resting clamp for long hair during supine collapse.
+instance uniform float floor_clamp_weight : hint_range(0.0, 1.0) = 0.0;
+instance uniform float floor_clamp_y = 0.004;
 
 group_uniforms painted_look;
 uniform float painted_shade_gain : hint_range(0.0, 1.0) = 0.30;
@@ -62,6 +68,24 @@ varying vec3 v_card_normal_vs;
 varying float v_shift;
 varying float v_ao;
 varying vec3 f_lpw;
+
+void vertex() {
+	if (inertia_tip_weight > 0.001) {
+		float tip_w = smoothstep(0.25, 0.95, UV.y) * inertia_tip_weight;
+		vec3 clamped = clamp(inertia_offset, vec3(-0.024), vec3(0.024));
+		VERTEX += clamped * (tip_w * tip_w);
+	}
+	if (floor_clamp_weight > 0.001) {
+		float world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+		float clamp_knee = 0.008;
+		float y_rel = world_y - floor_clamp_y;
+		if (y_rel < clamp_knee) {
+			float target_y = floor_clamp_y + clamp_knee * exp(max((y_rel - clamp_knee) / clamp_knee, -20.0));
+			float lift = (target_y - world_y) * floor_clamp_weight;
+			VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, lift, 0.0);
+		}
+	}
+}
 
 float kajiya_kay_lobe(vec3 T, vec3 V, vec3 L, float power) {
 	vec3 H = normalize(L + V);

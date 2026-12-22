@@ -451,6 +451,7 @@ const WARDROBE_SLOTS: Array[Dictionary] = [
 const STANCE_DEFS: Array[Dictionary] = [
 	{"id": "battlewait01", "label": "Tabletop Ready", "is_pose": false},
 	{"id": "idle", "label": "Idle", "is_pose": false},
+	{"id": "idle_proud", "label": "Heroic Idle", "is_pose": false},
 	{"id": "combat_idle", "label": "Combat Ready", "is_pose": false},
 	{"id": "pose_heroic", "label": "Heroic Stance", "is_pose": true},
 	{"id": "pose_relaxed", "label": "Relaxed", "is_pose": true},

@@ -6,10 +6,8 @@ The runtime base character mesh and morph targets are built from MakeHuman / MPF
 Universal Public Domain Dedication (https://creativecommons.org/publicdomain/zero/1.0/).
 
 The retargeted humanoid animations in assets/animations/character_animations.glb are derived
-from the Quaternius Universal Animation Library (UAL1,
-https://quaternius.com/packs/universalanimationlibrary.html), released under the Creative
-Commons CC0 1.0 Universal Public Domain Dedication
-(https://creativecommons.org/publicdomain/zero/1.0/).
+from Adobe Mixamo (Adobe Mixamo Terms of Use — private/commercial build only), listed
+separately under Art, sound and type.
 
 The runtime addon scripts, shaders, garments and procedural material maps are part of this
 project's character creator integration.

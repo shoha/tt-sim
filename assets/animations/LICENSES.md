@@ -1,33 +1,47 @@
 # Animation Library Licenses
 
-## Source Pack: Quaternius Universal Animation Library (UAL1)
+`assets/animations/character_animations.glb` and `assets/animations/animation_manifest.json`
+are generated reproducibly by `tools/build_mixamo_animation_library.py` onto the 53-bone
+MPFB2 Game Engine humanoid skeleton (MakeHuman / MPFB2, CC0 1.0) using canonical `T-Pose.fbx`
+world-space rest-pose delta retargeting, chained zero-holonomy limb and finger alignment,
+anatomical clavicle clamping, world-space limb/finger twist guards, hip-ratio-scaled pelvis
+translation (52 child bones strictly rotation-only, zero scale tracks, shortest-path
+quaternion hemisphere continuity), anatomical-pole 2-bone leg IK grounding, plinth radius
+clamping, and C1 periodic loop seam closure.
 
-- **Author:** Quaternius (`@Quaternius`)
-- **Pack:** Universal Animation Library (v1, `Unreal-Godot/UAL1.glb`)
-- **Official Page:** https://quaternius.com/packs/universalanimationlibrary.html
-- **Itch.io Page:** https://quaternius.itch.io/universal-animation-library
-- **Reproducible Mirror URL:** https://raw.githubusercontent.com/tilakpatell/tilakverse-assets/main/quaternius/universal-animation-library/Unreal-Godot/UAL1.glb
-- **SHA-256 (`UAL1.glb`):** `d1cb4537efa4c06a953ca951e5935062f88c2580ac68e45045592d587bddb43d`
-- **License:** **CC0 1.0 Universal (CC0 1.0) Public Domain Dedication**
-  - https://creativecommons.org/publicdomain/zero/1.0/
-  - Free for personal and commercial use with no attribution required.
+Raw Mixamo `.fbx` source files are staged strictly out-of-tree in `/tmp/mixamo_fbx/` during
+baking and are **never committed to git**.
 
-## Derived Assets
+## Source: Adobe Mixamo Humanoid Animations
 
-`assets/animations/character_animations.glb` and `assets/animations/animation_manifest.json` are generated reproducibly by `blender_pipeline/build_animation_library.py`, which retargets selected clips from Quaternius UAL1 (CC0 1.0) onto the MPFB2 Game Engine 53-bone humanoid armature (also CC0 1.0) using rotation-only bone tracks so every animation and static pose works cleanly across realistic and stylized body morphs.
+- **Provider:** Adobe Inc. (Adobe Mixamo)
+- **Official Service:** https://www.mixamo.com/
+- **License:** **Adobe Mixamo Terms of Use (Private/Commercial Build Only)**
+  - https://www.adobe.com/legal/terms.html
+- **Usage Scope:** Embedded in TTSim builds under Adobe Mixamo's royalty-free terms for
+  personal and commercial game projects; not redistributed as a standalone animation pack.
+- **Reference Rest Pose:** `T-Pose.fbx` (`mixamo_tpose_hips_y = 0.99792 m`,
+  `mpfb2_neutral_pelvis_y = 0.87389 m`, `hip_ratio = 0.8757`).
 
-### Clip Provenance
-| Clip Name | Category | Source |
-|---|---|---|
-| `idle` | Animation (loop) | Retargeted from UAL1 `Idle_Loop` (CC0 1.0) |
-| `battlewait01` | Animation (loop) | `tt-sim` compatibility alias of `idle` (UAL1 `Idle_Loop`, CC0 1.0) |
-| `combat_idle` | Animation (loop) | Retargeted from UAL1 `Sword_Idle` (CC0 1.0) |
-| `walk` | Animation (loop) | Retargeted from UAL1 `Walk_Loop` (CC0 1.0) |
-| `run` | Animation (loop) | Retargeted from UAL1 `Jog_Fwd_Loop` (CC0 1.0) |
-| `wave` | Animation (once) | UAL1 `Idle_Loop` base posture + hand-keyed friendly wave overlay (CC0 1.0) |
-| `cast_spell` | Animation (once) | Retargeted from UAL1 `Spell_Simple_Enter` + `Spell_Simple_Shoot` + `Spell_Simple_Exit` (CC0 1.0) |
-| `attack_melee` | Animation (once) | Retargeted from UAL1 `Sword_Attack_Standing` (CC0 1.0) |
-| `victory` | Animation (once) | Retargeted from UAL1 `Celebration` (CC0 1.0) |
-| `pose_heroic` | Static Pose | Heroic hands-on-hips stance built on UAL1 `Idle_Loop` neutral base (CC0 1.0) |
-| `pose_relaxed` | Static Pose | Extracted from UAL1 `Idle_Loop` frame 0 (CC0 1.0) |
-| `pose_tpose` | Static Pose | Retargeted from UAL1 `A_TPose` frame 0 (CC0 1.0) |
+## Clip Provenance (18 Clips)
+
+| Clip ID | Category | Loop | Source Mixamo Take (`.fbx`) | Hitstop `norm_t` |
+|---|---|---|---|---|
+| `idle` | Animation | Yes | `Breathing_Idle.fbx` | — |
+| `battlewait01` | Animation | Yes | `Idle_10.fbx` | — |
+| `idle_proud` | Animation | Yes | `Happy_Idle.fbx` | — |
+| `combat_idle` | Animation | Yes | `Sword_And_Shield_Idle_4.fbx` | — |
+| `walk` | Animation | Yes | `Standard_Walk.fbx` | — |
+| `walk_proud` | Animation | Yes | `Strut_Walking.fbx` | — |
+| `walk_heavy` | Animation | Yes | `Dwarf_Walk.fbx` | — |
+| `run` | Animation | Yes | `Running_6.fbx` | — |
+| `attack_melee` | Animation | No | `Sword_And_Shield_Slash_3.fbx` | `0.500` |
+| `cast_spell` | Animation | No | `Standing_2H_Magic_Attack_01.fbx` | `0.420` |
+| `wave` | Animation | No | `Waving_2.fbx` | — |
+| `victory` | Animation | No | `Victory_2.fbx` | — |
+| `damage01` | Animation | No | `Standing_React_Small_From_Front.fbx` | `0.306` |
+| `down01_start` | Animation | No | `Sword_And_Shield_Death.fbx` | — |
+| `down01` | Animation | Yes | `Sword_And_Shield_Death.fbx` (settled final breathing hold) | — |
+| `pose_heroic` | Static Pose | No | `Male_Standing_Pose_10.fbx` | — |
+| `pose_relaxed` | Static Pose | No | `Male_Standing_Pose_11.fbx` | — |
+| `pose_tpose` | Static Pose | No | `T-Pose.fbx` | — |

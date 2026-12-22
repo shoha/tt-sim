@@ -39,6 +39,11 @@ var _garment_tints: Dictionary = {}   # garment_id (String) -> Color
 var _garment_material_tints: Dictionary = {}  # garment_id (String) -> { material_name (String) -> Color }
 var _current_animation: String = ""
 var _animation_paused: bool = false
+var _base_speed_scale: float = 1.0
+var _hitstop_remaining_s: float = 0.0
+var _hitstop_triggered_for_play: bool = false
+var _hitstop_trigger_time_s: float = -1.0
+var _hitstop_duration_s: float = 0.033
 
 
 func load_base_character(
@@ -144,7 +149,7 @@ func load_base_character(
 	add_child(living_idle)
 	living_idle.bind_assembler(self)
 
-	# Auto-load the curated CC0 animation library when present.
+	# Auto-load the production Mixamo animation library when present.
 	if FileAccess.file_exists(DEFAULT_ANIMATION_MANIFEST_PATH) and FileAccess.file_exists(DEFAULT_ANIMATION_GLB_PATH):
 		var anim_err := load_animation_library(DEFAULT_ANIMATION_GLB_PATH, DEFAULT_ANIMATION_MANIFEST_PATH)
 		if anim_err != OK:
@@ -211,18 +216,67 @@ func get_pose_list() -> PackedStringArray:
 	return out
 
 
-func play_animation(anim_name: String, speed: float = 1.0) -> bool:
+func play_animation(anim_name: String, speed: float = 1.0, custom_blend: float = 0.22) -> bool:
 	if animation_player == null or not animation_player.has_animation(anim_name):
 		push_warning("CharacterAssembler.play_animation: animation '%s' not found" % anim_name)
 		return false
-	if skeleton != null:
-		skeleton.reset_bone_poses()
+	var use_blend := custom_blend
+	if _current_animation.is_empty() or not animation_player.is_playing():
+		use_blend = 0.0
+	_base_speed_scale = speed
+	_hitstop_remaining_s = 0.0
+	_hitstop_triggered_for_play = false
+	_hitstop_trigger_time_s = -1.0
+	if animation_catalog != null:
+		var hs_frames := animation_catalog.get_hitstop_frames(anim_name)
+		if hs_frames > 0:
+			var clip := animation_player.get_animation(anim_name)
+			if clip != null and clip.length > 0.1:
+				var norm_t := animation_catalog.get_hitstop_norm_t(anim_name)
+				if norm_t <= 0.0:
+					norm_t = 0.30
+				_hitstop_trigger_time_s = clip.length * clampf(norm_t, 0.05, 0.95)
+				_hitstop_duration_s = clampf(float(hs_frames) * 0.0165, 0.028, 0.045)
 	animation_player.speed_scale = speed
-	animation_player.play(anim_name)
-	animation_player.advance(0.0)
+	animation_player.play(anim_name, use_blend)
+	if use_blend <= 0.0:
+		animation_player.advance(0.0)
 	_current_animation = anim_name
 	_animation_paused = false
+	set_process(_hitstop_trigger_time_s >= 0.0)
 	return true
+
+
+func trigger_hitstop(duration_s: float = 0.033) -> void:
+	if animation_player == null or not animation_player.is_playing():
+		return
+	_hitstop_remaining_s = maxf(_hitstop_remaining_s, clampf(duration_s, 0.015, 0.066))
+	animation_player.speed_scale = _base_speed_scale * 0.05
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if animation_player == null or not is_instance_valid(animation_player):
+		set_process(false)
+		return
+	if _hitstop_remaining_s > 0.0:
+		_hitstop_remaining_s -= delta
+		if _hitstop_remaining_s <= 0.0:
+			_hitstop_remaining_s = 0.0
+			animation_player.speed_scale = _base_speed_scale
+			if _hitstop_triggered_for_play or _hitstop_trigger_time_s < 0.0:
+				set_process(false)
+		return
+	if (
+		not _hitstop_triggered_for_play
+		and _hitstop_trigger_time_s >= 0.0
+		and animation_player.is_playing()
+	):
+		if animation_player.current_animation_position >= _hitstop_trigger_time_s:
+			_hitstop_triggered_for_play = true
+			trigger_hitstop(_hitstop_duration_s)
+	elif not animation_player.is_playing():
+		set_process(false)
 
 
 func set_animation_paused(paused: bool) -> void:
@@ -762,6 +816,9 @@ func _clear_character() -> void:
 	mask_compositor = null
 	_current_animation = ""
 	_animation_paused = false
+	_hitstop_remaining_s = 0.0
+	_hitstop_trigger_time_s = -1.0
+	set_process(false)
 
 
 static func _find_first_by_class(root: Node, cls_name: String) -> Node:

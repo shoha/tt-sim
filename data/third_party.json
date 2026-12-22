@@ -62,8 +62,8 @@
 		{
 			"id": "character_creator",
 			"group": "Code",
-			"name": "Character Creator (MPFB2 / UAL1)",
-			"what": "Runtime character assembler addon and CC0 base mesh, garments, materials and animations (MakeHuman / MPFB2 and Quaternius UAL1).",
+			"name": "Character Creator (MPFB2)",
+			"what": "Runtime character assembler addon and CC0 base mesh, garments and materials (MakeHuman / MPFB2).",
 			"license": "CC0 1.0",
 			"covers": ["character_creator"],
 			"paths": ["addons/character_creator"],
@@ -88,6 +88,16 @@
 			"license": "CC0 1.0",
 			"covers": ["Sound recordings"],
 			"text_path": "res://data/licenses/sound-recordings.txt"
+		},
+		{
+			"id": "mixamo_animations",
+			"group": "Art, sound and type",
+			"name": "Adobe Mixamo humanoid animations",
+			"what": "Retargeted 18-clip humanoid RPG animation library in assets/animations/character_animations.glb (Adobe Mixamo).",
+			"license": "Adobe Mixamo Terms of Use (Private/Commercial Build Only)",
+			"covers": ["Adobe Mixamo humanoid animations"],
+			"reflow": true,
+			"text_path": "res://data/licenses/mixamo.txt"
 		},
 		{
 			"id": "urbanist",

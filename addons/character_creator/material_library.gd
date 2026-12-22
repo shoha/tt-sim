@@ -497,6 +497,9 @@ static func apply_garment_materials(
 			elif is_painted and not preset.is_empty():
 				var pmat := create_garment_painted_material(preset, std.albedo_color, std.albedo_texture)
 				pmat.resource_name = std.resource_name
+				var gid := str(manifest.get("id", ""))
+				if gid in ["cloak_traveler", "robe_archmage", "dress_pleated", "coat_tactical"]:
+					pmat.set_shader_parameter("inertia_hem_weight", 0.85)
 				mi.set_surface_override_material(surf_idx, pmat)
 				count += 1
 			elif not preset.is_empty():
@@ -608,6 +611,7 @@ static func create_hair_cards_material(
 			smat.set_shader_parameter("alpha_aa_edge", 0.22)
 			smat.set_shader_parameter("alpha_mip_boost", 0.42 if ttsim_painted else 0.28)
 			smat.set_shader_parameter("use_root_tip_gradient", true)
+			smat.set_shader_parameter("inertia_tip_weight", 1.0)
 			smat.set_meta("material_preset", "hair_cards")
 
 	return smat
