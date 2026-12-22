@@ -143,7 +143,11 @@ static func _only_of(planes: Array[PackedFloat32Array]) -> int:
 ## over the samples (a path stroke's frame); with two or more its slot map (PainterPathSlotMap) is
 ## redone over those rows alone. The same values as without it.
 static func bind(
-	materials: Array, doc: MapDocument, slot_map := true, presence: PainterPathPresence = null
+	materials: Array,
+	doc: MapDocument,
+	slot_map := true,
+	presence: PainterPathPresence = null,
+	dirty_rect := Rect2i()
 ) -> PackedStringArray:
 	PainterFields.bind(materials, doc)
 	PainterMeadowSwathes.bind(materials, doc)
@@ -157,7 +161,7 @@ static func bind(
 	var kept := false
 	if presence != null:
 		kept = presence.slot_map.keeps(doc, ids, presence)
-		spans = presence.update(doc)
+		spans = presence.update(doc, dirty_rect)
 		painted = presence.painted_slots(doc, ids)
 	if presence != null and painted.size() < 2:
 		# No slot map to bind, but its planes kept in step for the second surface's first dab.

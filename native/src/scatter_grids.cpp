@@ -204,6 +204,19 @@ bool build_grids(const Dictionary &source, Grids &grids) {
 	doc.step = (Vector2)step_v;
 	grids.columns = (int)columns;
 	grids.rows = (int)rows;
+	Variant crop_v = at(source, "crop_origin");
+	if (crop_v.get_type() == Variant::VECTOR2I) {
+		Vector2i co = (Vector2i)crop_v;
+		grids.crop_x = co.x;
+		grids.crop_z = co.y;
+	} else {
+		grids.crop_x = 0;
+		grids.crop_z = 0;
+	}
+	int64_t full_c = inum(source, "full_columns");
+	int64_t full_r = inum(source, "full_rows");
+	grids.full_columns = full_c >= columns ? (int)full_c : (int)columns;
+	grids.full_rows = full_r >= rows ? (int)full_r : (int)rows;
 	grids.step = doc.step;
 	grids.half = (Vector2)half_v;
 	grids.seed_value = inum(source, "seed_value");

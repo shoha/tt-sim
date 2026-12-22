@@ -146,9 +146,8 @@ var _flush_queued: bool = false
 ## The frames of the first and the latest ground edit merged into _dirty.
 var _dirty_since: int = 0
 var _dirty_last: int = 0
-## The field textures (fld_a, fld_b) and their CPU images (PainterWaterPack: a follow packs a band).
+## The field textures (fld_a, fld_b, fld_arr) and their sparse RGBA16F tile pool (PainterWaterPack).
 var _pack := PainterWaterPack.new()
-var _tex_arrival: ImageTexture = null
 ## Live river flow texture uploaded from TerraWaterField.flow onto water_flow_map in source mode.
 var _tex_flow: ImageTexture = null
 ## A worker update in flight (a held stroke's _start_job, a follow's _start_source_job) and its
@@ -254,6 +253,7 @@ func detach() -> void:
 	_tiles = null
 	_next = {}
 	field = null
+	_pack.unbind(_material)
 	_pack.clear()
 	_signatures.clear()
 	_rects.clear()
@@ -790,6 +790,7 @@ func _rebuild_source() -> void:
 	_free_node()
 	_arrival_off()
 	_clear_flow()
+	_pack.unbind(_material)
 	_pack.clear()
 	source = TerraWaterField.new()
 	field = source.field
@@ -848,16 +849,19 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		return
 	var arr: PainterWaterArrival = job.get("arrival")
 	var now := float(job.get("now", 0.0))
+	var arr_moved := false
 	if arr != null:
-		var moved := arr.playing(now)
+		var was_playing := arr.playing(now)
+		var had_arrival := arr.end_t != PainterWaterArrival.NONE_T
+		arr_moved = was_playing
 		if job.get("instant", false):
-			moved = arr.at_once(src.field.size, changed) or moved
+			arr_moved = arr.at_once(src.field.size, changed) or arr_moved
 		elif job.get("settled", false):
-			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
+			arr_moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or arr_moved
 		else:
-			moved = arr.hold(old_depth, old_ew, src.field, changed, now) or moved
-		if moved:
-			out["arrival_image"] = arr.image()
+			arr_moved = arr.hold(old_depth, old_ew, src.field, changed, now) or arr_moved
+		if arr_moved and (not had_arrival or absf(now - arr.base_t) > 512.0):
+			arr.base_t = floorf(now)
 		out["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 	t1 = Time.get_ticks_usec()
 	# Water going out stays drawn while it sinks: ghosts patched in, then out.
@@ -867,9 +871,20 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	out["tiles"] = tiles
 	out["built"] = WaterFieldNative.mesh_tiles(WaterFieldNative.instance(), src.field, tiles)
 	var t2 := Time.get_ticks_usec()
-	# A band: the rows the change reaches, a row more for the ghosts' patched neighbors.
+	# Dirty tiles only: the tiles the change reaches, grown by one for ghost neighbors.
 	var band := reach.grow(1) if job.get("band", false) else Rect2i()
 	out["images"] = PainterWaterPack.pack(src.field, DEPTH_FLOOR, band)
+	if arr != null and arr_moved:
+		var is_whole_pack := not bool(job.get("band", false))
+		var arr_rect := Rect2i() if is_whole_pack else reach.grow(1)
+		var target_tiles: Variant = null
+		if is_whole_pack:
+			var active_tiles: Array[Vector2i] = []
+			active_tiles.assign((out["images"]["tiles"] as Dictionary).keys())
+			target_tiles = active_tiles
+		out["arrival_tiles"] = PainterWaterPack.pack_arrival(
+			arr, arr_rect, arr.base_t, target_tiles
+		)
 	var has_flow := (
 		not src.rivers.is_empty() and src.flow.size() == src.field.size.x * src.field.size.y * 2
 	)
@@ -918,8 +933,8 @@ func _install_source_job(job: Dictionary) -> void:
 		var t1 := Time.get_ticks_usec()
 		_pack.take(job["images"], field, _material, any)
 		if any:
-			if job.has("arrival_image"):
-				_upload_arrival(job["arrival_image"])
+			if job.has("arrival_tiles"):
+				_upload_arrival(job["arrival_tiles"])
 			if has_flow and job.has("flow_image"):
 				_upload_flow(job["flow_image"])
 			elif not has_flow:
@@ -961,16 +976,9 @@ func _clear_flow() -> void:
 	_tex_flow = null
 
 
-## The arrival's texture on the material (fld_arr) and its switch on (arr_on).
-func _upload_arrival(img: Image) -> void:
-	if not (_material is ShaderMaterial):
-		return
-	var sm := _material as ShaderMaterial
-	_tex_arrival = PainterWaterPack.fill(_tex_arrival, img)
-	sm.set_shader_parameter(&"fld_arr", _tex_arrival)
-	sm.set_shader_parameter(&"arr_on", true)
-	# Past the last rise's end the shader fetches nothing (a free water once it has arrived).
-	sm.set_shader_parameter(&"arr_end", arrival.end_t)
+## The arrival's sparse RGBA16F tile pool on the material (fld_arr) and its switch on (arr_on).
+func _upload_arrival(packed_arr: Dictionary) -> void:
+	_pack.take_arrival(packed_arr, arrival.end_t, _material, arrival)
 
 
 ## No arrival drawn (a rebuild, the detach): the shader skips its fetch.

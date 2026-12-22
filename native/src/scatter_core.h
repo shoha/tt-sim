@@ -339,9 +339,11 @@ struct Grid {
 	float operator[](int64_t i) const { return p[i]; }
 };
 
-/// The window's grids (document_fields and ScatterGround.sampler's arrays), whole-grid sized.
+/// The window's grids (document_fields and ScatterGround.sampler's arrays), whole-grid or cropped.
 struct Grids {
 	int columns = 0, rows = 0;
+	int crop_x = 0, crop_z = 0;
+	int full_columns = 0, full_rows = 0;
 	Vector2 step, half;
 	int64_t seed_value = 0;
 	Grid density, heights, curvature, steep, near_face;

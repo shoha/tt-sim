@@ -9,12 +9,95 @@
 
 namespace ttscatter {
 
+namespace {
+
+// Resolves global continuous sample coordinates `at` into exact global cell fraction (tx, tz)
+// and local cropped cell origin (lx0, lz0), preserving bit-exact arithmetic vs full grids.
+inline void sample_cell(
+		Vector2 at,
+		int full_cols,
+		int full_rows,
+		int crop_x,
+		int crop_z,
+		int cols,
+		int rows,
+		int64_t &lx0,
+		int64_t &lz0,
+		double &tx,
+		double &tz) {
+	double fx = gclamp(at.x, 0.0, full_cols - 1);
+	double fz = gclamp(at.y, 0.0, full_rows - 1);
+	int64_t gx0 = imin(floori(fx), full_cols - 2);
+	int64_t gz0 = imin(floori(fz), full_rows - 2);
+	tx = fx - gx0;
+	tz = fz - gz0;
+	lx0 = imin(imax(gx0 - crop_x, (int64_t)0), (int64_t)cols - 2);
+	lz0 = imin(imax(gz0 - crop_z, (int64_t)0), (int64_t)rows - 2);
+}
+
+inline double bilinear_crop(const Grid &grid, const Grids &g, Vector2 at) {
+	int64_t x0 = 0, z0 = 0;
+	double tx = 0.0, tz = 0.0;
+	sample_cell(at, g.full_columns, g.full_rows, g.crop_x, g.crop_z, g.columns, g.rows, x0, z0, tx, tz);
+	int64_t i = z0 * g.columns + x0;
+	double top = glerp(grid[i], grid[i + 1], tx);
+	double bottom = glerp(grid[i + g.columns], grid[i + g.columns + 1], tx);
+	return glerp(top, bottom, tz);
+}
+
+inline double triangle_height_crop(const Grid &grid, const Grids &g, Vector2 at) {
+	int64_t x0 = 0, z0 = 0;
+	double tx = 0.0, tz = 0.0;
+	sample_cell(at, g.full_columns, g.full_rows, g.crop_x, g.crop_z, g.columns, g.rows, x0, z0, tx, tz);
+	int64_t i = z0 * g.columns + x0;
+	if (tx + tz <= 1.0) {
+		return grid[i] + ((double)grid[i + 1] - grid[i]) * tx + ((double)grid[i + g.columns] - grid[i]) * tz;
+	}
+	double h11 = grid[i + g.columns + 1];
+	return h11 + (grid[i + g.columns] - h11) * (1.0 - tx) + (grid[i + 1] - h11) * (1.0 - tz);
+}
+
+inline Vector3 triangle_normal_crop(const Grid &grid, const Grids &g, Vector2 at, Vector2 step) {
+	int64_t x0 = 0, z0 = 0;
+	double tx = 0.0, tz = 0.0;
+	sample_cell(at, g.full_columns, g.full_rows, g.crop_x, g.crop_z, g.columns, g.rows, x0, z0, tx, tz);
+	Vector3 n10 = Ground::vertex_normal(grid, g.columns, g.rows, x0 + 1, z0, step);
+	Vector3 n01 = Ground::vertex_normal(grid, g.columns, g.rows, x0, z0 + 1, step);
+	Vector3 n;
+	if (tx + tz <= 1.0) {
+		Vector3 n00 = Ground::vertex_normal(grid, g.columns, g.rows, x0, z0, step);
+		n = n00 * (float)(1.0 - tx - tz) + n10 * (float)tx + n01 * (float)tz;
+	} else {
+		Vector3 n11 = Ground::vertex_normal(grid, g.columns, g.rows, x0 + 1, z0 + 1, step);
+		n = n11 * (float)(tx + tz - 1.0) + n01 * (float)(1.0 - tx) + n10 * (float)(1.0 - tz);
+	}
+	return n.normalized();
+}
+
+inline Vector2 field_at_crop(const Grid &curvature, const Grid &steep, const Grids &g, Vector2 at) {
+	int64_t x0 = 0, z0 = 0;
+	double tx = 0.0, tz = 0.0;
+	sample_cell(at, g.full_columns, g.full_rows, g.crop_x, g.crop_z, g.columns, g.rows, x0, z0, tx, tz);
+	int64_t i = z0 * g.columns + x0;
+	if (tx + tz <= 1.0) {
+		double w0 = 1.0 - tx - tz;
+		return v2(curvature[i] * w0 + curvature[i + 1] * tx + curvature[i + g.columns] * tz,
+				steep[i] * w0 + steep[i + 1] * tx + steep[i + g.columns] * tz);
+	}
+	double w11 = tx + tz - 1.0;
+	int64_t j = i + g.columns + 1;
+	return v2(curvature[j] * w11 + curvature[i + g.columns] * (1.0 - tx) + curvature[i + 1] * (1.0 - tz),
+			steep[j] * w11 + steep[i + g.columns] * (1.0 - tx) + steep[i + 1] * (1.0 - tz));
+}
+
+} // namespace
+
 double Ground::plain_at(Vector2 p) const {
 	Vector2 at = (p + g.half) / g.step;
-	if (at.x < 0.0 || at.y < 0.0 || at.x > g.columns - 1 || at.y > g.rows - 1) {
+	if (at.x < 0.0 || at.y < 0.0 || at.x > g.full_columns - 1 || at.y > g.full_rows - 1) {
 		return 0.0;
 	}
-	return bilinear(g.density, g.columns, g.rows, at);
+	return bilinear_crop(g.density, g, at);
 }
 
 double Ground::species_density_at(Vector2 p, int role) const {
@@ -54,11 +137,11 @@ double Ground::density_ceiling_at(Vector2 p, int role) const {
 }
 
 double Ground::height_at(Vector2 p) const {
-	return triangle_height(g.heights, g.columns, g.rows, (p + g.half) / g.step);
+	return triangle_height_crop(g.heights, g, (p + g.half) / g.step);
 }
 
 Vector3 Ground::normal_at(Vector2 p) const {
-	return triangle_normal(g.heights, g.columns, g.rows, (p + g.half) / g.step, g.step);
+	return triangle_normal_crop(g.heights, g, (p + g.half) / g.step, g.step);
 }
 
 // ---- ScatterGround.sampler -------------------------------------------------------------------
@@ -74,9 +157,9 @@ bool Ground::scorches(int role) const {
 Vector3 Ground::ground_at(Vector2 p, int role) const {
 	int base = role & c.role_bits;
 	Vector2 s = (p + g.half) / g.step;
-	Vector3 n = triangle_normal(g.heights, g.columns, g.rows, s, g.step);
-	Vector2 fields = field_at(g.curvature, g.steep, g.columns, g.rows, s);
-	double y = triangle_height(g.heights, g.columns, g.rows, s);
+	Vector3 n = triangle_normal_crop(g.heights, g, s, g.step);
+	Vector2 fields = field_at_crop(g.curvature, g.steep, g, s);
+	double y = triangle_height_crop(g.heights, g, s);
 	Vector2 rule = weights(n.y, fields, p, y);
 	double built_weight = 0.0;
 	double ash_weight = 0.0;
@@ -84,15 +167,15 @@ Vector3 Ground::ground_at(Vector2 p, int role) const {
 	double yielding = 0.0;
 	if (g.paints) {
 		Vector2 lookup = (painted_lookup(p) + g.half) / g.step;
-		double total = bilinear(g.paint_total, g.columns, g.rows, lookup);
+		double total = bilinear_crop(g.paint_total, g, lookup);
 		if (total > 0.0) {
 			double shaped = shape_painted(total, p);
 			double scale = shaped / total;
-			built_weight = bilinear(g.paint_built, g.columns, g.rows, lookup) * scale;
+			built_weight = bilinear_crop(g.paint_built, g, lookup) * scale;
 			if (scorches(role)) {
-				ash_weight = bilinear(g.paint_ash, g.columns, g.rows, lookup) * scale;
+				ash_weight = bilinear_crop(g.paint_ash, g, lookup) * scale;
 			}
-			held = bilinear(g.paint_rock, g.columns, g.rows, lookup) * scale;
+			held = bilinear_crop(g.paint_rock, g, lookup) * scale;
 			yielding = gmax(shaped - held, 0.0);
 		}
 	}
@@ -109,7 +192,7 @@ Vector3 Ground::ground_at(Vector2 p, int role) const {
 	double paved = (built_weight + ash_weight) * share_scale + held;
 	double open = 1.0 - share_cliff - smoothstep(c.paved_clear_start, c.paved_clear_full, paved);
 	if (base == c.role_tree || base == c.role_shrub) {
-		double face = bilinear(g.near_face, g.columns, g.rows, s);
+		double face = bilinear_crop(g.near_face, g, s);
 		if (base == c.role_tree) {
 			open *= 1.0 - smoothstep(c.tree_face_start, c.tree_face_full, face);
 		} else {
@@ -118,7 +201,7 @@ Vector3 Ground::ground_at(Vector2 p, int role) const {
 	}
 	bool flower = (role & c.flower_bit) != 0;
 	if ((base == c.role_tall_cover || base == c.role_shrub || flower) && !g.fringe.empty()) {
-		double beside = bilinear(g.fringe, g.columns, g.rows, s);
+		double beside = bilinear_crop(g.fringe, g, s);
 		double verge = smoothstep(c.fringe_start, c.fringe_full, beside);
 		open *= flower ? 1.0 + c.flower_verge_gather * verge : 1.0 - verge;
 	}
@@ -140,12 +223,9 @@ Vector3 Ground::ground_at(Vector2 p, int role) const {
 Vector3 Ground::water_at(Vector2 s) const {
 	const int channels = 4;
 	int columns = g.columns;
-	double fx = gclamp(s.x, 0.0, columns - 1);
-	double fz = gclamp(s.y, 0.0, g.rows - 1);
-	int64_t x0 = imin(floori(fx), columns - 2);
-	int64_t z0 = imin(floori(fz), g.rows - 2);
-	double tx = fx - x0;
-	double tz = fz - z0;
+	int64_t x0 = 0, z0 = 0;
+	double tx = 0.0, tz = 0.0;
+	sample_cell(s, g.full_columns, g.full_rows, g.crop_x, g.crop_z, columns, g.rows, x0, z0, tx, tz);
 	int64_t a = (z0 * columns + x0) * channels;
 	int64_t b = a + channels;
 	int64_t cc = a + (int64_t)columns * channels;
@@ -173,12 +253,9 @@ double Ground::water_dist_at(Vector2 p) const {
 	// ScatterTerrain.sample_grid: WaterDressing.sample's corners and weights over one float grid.
 	Vector2 s = (p + g.half) / g.step;
 	int columns = g.columns;
-	double fx = gclamp(s.x, 0.0, columns - 1);
-	double fz = gclamp(s.y, 0.0, g.rows - 1);
-	int64_t x0 = imin(floori(fx), columns - 2);
-	int64_t z0 = imin(floori(fz), g.rows - 2);
-	double tx = fx - x0;
-	double tz = fz - z0;
+	int64_t x0 = 0, z0 = 0;
+	double tx = 0.0, tz = 0.0;
+	sample_cell(s, g.full_columns, g.full_rows, g.crop_x, g.crop_z, columns, g.rows, x0, z0, tx, tz);
 	int64_t a = z0 * columns + x0;
 	int64_t cc = a + columns;
 	double top = glerp(g.water_dist[a], g.water_dist[a + 1], tx);

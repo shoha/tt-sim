@@ -413,6 +413,10 @@ bool Job::load(const Dictionary &d) {
 		g = at(d, "grids");
 		grids.columns = (int)inum(g, "columns");
 		grids.rows = (int)inum(g, "rows");
+		grids.crop_x = 0;
+		grids.crop_z = 0;
+		grids.full_columns = grids.columns;
+		grids.full_rows = grids.rows;
 		grids.step = vec2(g, "step");
 		grids.half = vec2(g, "half");
 		grids.seed_value = inum(g, "seed_value");

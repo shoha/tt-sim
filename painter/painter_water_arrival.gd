@@ -18,7 +18,8 @@ extends RefCounted
 ##
 ## Look only: the field, and the water to play on, is final at once. This holds per sample the rise
 ## still to come when its rise starts (m) and the clock it starts at (PainterWater's one water
-## clock, p_clock), sent to the shader as an RGF texture (fld_arr: r the rise, g the start). The
+## clock, p_clock), uploaded into PainterWaterPack's sparse FORMAT_RGBAH Texture2DArray pool
+## (`fld_arr`: r the rise, g/b the floor/fractional start relative to arr_base_t). The
 ## shader reads it per fragment (the four samples round it, each's rise left on p_clock as left_of()
 ## gives it, blended bilinearly) and lowers the depth it draws by what is still to come, so the
 ## shore of the arriving water is drawn per pixel from that depth (EDGE_M under the bed it fades
@@ -98,6 +99,8 @@ var count := 0
 var ghosts := {}
 ## The samples prune() let go, as a grid rect (their tiles are rebuilt without them).
 var pruned := Rect2i()
+## Reference clock epoch for RGBA16F tiled arrival uploads (arr_base_t).
+var base_t := 0.0
 
 
 ## A copy that shares nothing writable (the worker's job runs on it).
@@ -108,6 +111,7 @@ func clone() -> PainterWaterArrival:
 	c.end_t = end_t
 	c.first_t = first_t
 	c.ghosts = ghosts.duplicate()
+	c.base_t = base_t
 	return c
 
 
@@ -543,6 +547,7 @@ func _fit(grid: Vector2i) -> void:
 		data[k] = 0.0
 	end_t = NONE_T
 	first_t = NONE_T
+	base_t = 0.0
 	ghosts.clear()
 
 

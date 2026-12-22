@@ -256,9 +256,24 @@ static func sampler(
 	cliff_surfaces: PackedStringArray = PackedStringArray(),
 	facts: Dictionary = {}
 ) -> Callable:
-	var count := doc.sample_count()
-	var columns := doc.samples_x()
-	var rows := doc.samples_z()
+	var crop: Dictionary = doc.get_meta(&"scatter_crop", {})
+	var full_cols := doc.samples_x()
+	var full_rows := doc.samples_z()
+	var ox := 0
+	var oz := 0
+	var columns := full_cols
+	var rows := full_rows
+	var sw: PackedByteArray = doc.surface_weights
+	var wet: PackedByteArray = doc.water_dressing
+	if not crop.is_empty():
+		var cr: Rect2i = crop["rect"]
+		ox = cr.position.x
+		oz = cr.position.y
+		columns = cr.size.x
+		rows = cr.size.y
+		sw = crop["surface_weights"]
+		wet = crop["water_dressing"]
+	var count := columns * rows
 	var step := doc.sample_step()
 	var half := doc.extent_m() * 0.5
 	var seed_value := doc.map_seed & 0x7FFFFFFF
@@ -272,14 +287,19 @@ static func sampler(
 		TerrainRules.sample_fields(heights, columns, rows, step, rect), columns, curvature, steep
 	)
 	var near_face := face_proximity(heights, columns, rows, step, rect)
-	var painted := _painted_fields(doc, rect, built_surfaces, cliff_surfaces)
+	var painted := _painted_fields_from(
+		sw, doc.surface_ids, columns, rows, rect, built_surfaces, cliff_surfaces
+	)
 	var painted_total: PackedFloat32Array = painted.total
 	var built: PackedFloat32Array = painted.built
 	var rock: PackedFloat32Array = painted.rock
 	var ash: PackedFloat32Array = painted.ash
 	var paints := not painted_total.is_empty()
-	var fringe := _built_fringe(doc, rect, built_surfaces) if paints else PackedFloat32Array()
-	var wet := doc.water_dressing
+	var fringe := (
+		_built_fringe_from(sw, doc.surface_ids, columns, rows, step, rect, built_surfaces)
+		if paints
+		else PackedFloat32Array()
+	)
 	var wet_on := wet.size() == count * WaterDressing.CHANNELS
 	# Walls and fences clear plants along their sides as a footbridge's deck does.
 	var crossings: Array[Crossing] = doc.crossings.duplicate()
@@ -290,12 +310,27 @@ static func sampler(
 	crossings.append_array(VillageFieldGround.clearance_crossings(doc))
 	facts["fringed"] = not fringe.is_empty()
 	facts["wet"] = wet_on
+	var cropped := not crop.is_empty()
 	return func(p: Vector2, role: int) -> Vector3:
 		var base := role & ROLE_BITS
 		var s := (p + half) / step
-		var n := ScatterGenerator.triangle_normal(heights, columns, rows, s, step)
-		var fields := TerrainRules.field_at(curvature, steep, columns, rows, s)
-		var y := ScatterGenerator.triangle_height(heights, columns, rows, s)
+		var n: Vector3
+		var fields: Vector2
+		var y: float
+		if cropped:
+			n = ScatterGenerator.triangle_normal_crop(
+				heights, columns, rows, full_cols, full_rows, ox, oz, s, step
+			)
+			fields = ScatterGenerator.field_at_crop(
+				curvature, steep, columns, rows, full_cols, full_rows, ox, oz, s
+			)
+			y = ScatterGenerator.triangle_height_crop(
+				heights, columns, rows, full_cols, full_rows, ox, oz, s
+			)
+		else:
+			n = ScatterGenerator.triangle_normal(heights, columns, rows, s, step)
+			fields = TerrainRules.field_at(curvature, steep, columns, rows, s)
+			y = ScatterGenerator.triangle_height(heights, columns, rows, s)
 		var rule := TerrainRules.weights(n.y, fields, p, y, seed_value)
 		var built_weight := 0.0
 		var ash_weight := 0.0
@@ -303,16 +338,51 @@ static func sampler(
 		var yielding := 0.0
 		if paints:
 			var lookup := (TerrainRules.painted_lookup(p, seed_value) + half) / step
-			var total := ScatterGenerator.bilinear(painted_total, columns, rows, lookup)
+			var total: float = (
+				ScatterGenerator.bilinear_crop(
+					painted_total, columns, rows, full_cols, full_rows, ox, oz, lookup
+				)
+				if cropped
+				else ScatterGenerator.bilinear(painted_total, columns, rows, lookup)
+			)
 			if total > 0.0:
 				var shaped := TerrainRules.shape_painted(total, p, seed_value)
 				var scale := shaped / total
-				built_weight = ScatterGenerator.bilinear(built, columns, rows, lookup) * scale
-				if scorches(role):
-					ash_weight = ScatterGenerator.bilinear(ash, columns, rows, lookup) * scale
-				held = ScatterGenerator.bilinear(rock, columns, rows, lookup) * scale
+				if cropped:
+					built_weight = (
+						ScatterGenerator.bilinear_crop(
+							built, columns, rows, full_cols, full_rows, ox, oz, lookup
+						)
+						* scale
+					)
+					if scorches(role):
+						ash_weight = (
+							ScatterGenerator.bilinear_crop(
+								ash, columns, rows, full_cols, full_rows, ox, oz, lookup
+							)
+							* scale
+						)
+					held = (
+						ScatterGenerator.bilinear_crop(
+							rock, columns, rows, full_cols, full_rows, ox, oz, lookup
+						)
+						* scale
+					)
+				else:
+					built_weight = ScatterGenerator.bilinear(built, columns, rows, lookup) * scale
+					if scorches(role):
+						ash_weight = ScatterGenerator.bilinear(ash, columns, rows, lookup) * scale
+					held = ScatterGenerator.bilinear(rock, columns, rows, lookup) * scale
 				yielding = maxf(shaped - held, 0.0)
-		var water := WaterDressing.sample(wet, columns, rows, s) if wet_on else Vector3.ZERO
+		var water := Vector3.ZERO
+		if wet_on:
+			water = (
+				ScatterTerrain.water_sample_crop(
+					wet, columns, rows, full_cols, full_rows, ox, oz, s
+				)
+				if cropped
+				else WaterDressing.sample(wet, columns, rows, s)
+			)
 		var shares := TerrainRules.compose_water(
 			yielding, held, rule, Vector2(water.x, water.y), water.z
 		)
@@ -320,14 +390,26 @@ static func sampler(
 		var paved := (built_weight + ash_weight) * shares[3] + held
 		var open := 1.0 - shares[1] - smoothstep(PAVED_CLEAR_START, PAVED_CLEAR_FULL, paved)
 		if base == ROLE_TREE or base == ROLE_SHRUB:
-			var face := ScatterGenerator.bilinear(near_face, columns, rows, s)
+			var face: float = (
+				ScatterGenerator.bilinear_crop(
+					near_face, columns, rows, full_cols, full_rows, ox, oz, s
+				)
+				if cropped
+				else ScatterGenerator.bilinear(near_face, columns, rows, s)
+			)
 			if base == ROLE_TREE:
 				open *= 1.0 - smoothstep(TREE_FACE_START, TREE_FACE_FULL, face)
 			else:
 				open *= 1.0 - smoothstep(SHRUB_FACE_START, SHRUB_FACE_FULL, face)
 		var flower := (role & FLOWER_BIT) != 0
 		if (base == ROLE_TALL_COVER or base == ROLE_SHRUB or flower) and not fringe.is_empty():
-			var beside := ScatterGenerator.bilinear(fringe, columns, rows, s)
+			var beside: float = (
+				ScatterGenerator.bilinear_crop(
+					fringe, columns, rows, full_cols, full_rows, ox, oz, s
+				)
+				if cropped
+				else ScatterGenerator.bilinear(fringe, columns, rows, s)
+			)
 			var verge := smoothstep(FRINGE_START, FRINGE_FULL, beside)
 			open *= 1.0 + FLOWER_VERGE_GATHER * verge if flower else 1.0 - verge
 		if water != Vector3.ZERO:
@@ -465,13 +547,33 @@ static func held_shoulder_keep(own: float, probes: PackedFloat32Array) -> float:
 static func _built_fringe(
 	doc: MapDocument, rect: Rect2i, built_surfaces: PackedStringArray
 ) -> PackedFloat32Array:
-	var columns := doc.samples_x()
-	var rows := doc.samples_z()
-	var step := doc.sample_step()
+	return _built_fringe_from(
+		doc.surface_weights,
+		doc.surface_ids,
+		doc.samples_x(),
+		doc.samples_z(),
+		doc.sample_step(),
+		rect,
+		built_surfaces
+	)
+
+
+static func _built_fringe_from(
+	weights: PackedByteArray,
+	surface_ids: PackedStringArray,
+	columns: int,
+	rows: int,
+	step: Vector2,
+	rect: Rect2i,
+	built_surfaces: PackedStringArray
+) -> PackedFloat32Array:
 	var k := maxi(1, roundi(FRINGE_RADIUS_M / maxf(minf(step.x, step.y), 1e-4)))
 	var grown := rect.grow(k).intersection(Rect2i(0, 0, columns, rows))
 	var built: PackedFloat32Array = (
-		_painted_fields(doc, grown, built_surfaces, PackedStringArray()).built
+		_painted_fields_from(
+			weights, surface_ids, columns, rows, grown, built_surfaces, PackedStringArray()
+		)
+		. built
 	)
 	if built.is_empty():
 		return built
@@ -525,12 +627,32 @@ static func _painted_fields(
 	built_surfaces: PackedStringArray,
 	cliff_surfaces: PackedStringArray
 ) -> Dictionary:
-	var count := doc.sample_count()
+	return _painted_fields_from(
+		doc.surface_weights,
+		doc.surface_ids,
+		doc.samples_x(),
+		doc.samples_z(),
+		rect,
+		built_surfaces,
+		cliff_surfaces
+	)
+
+
+static func _painted_fields_from(
+	weights: PackedByteArray,
+	surface_ids: PackedStringArray,
+	columns: int,
+	rows: int,
+	rect: Rect2i,
+	built_surfaces: PackedStringArray,
+	cliff_surfaces: PackedStringArray
+) -> Dictionary:
+	var count := columns * rows
 	var total_field := PackedFloat32Array()
 	var built := PackedFloat32Array()
 	var rock := PackedFloat32Array()
 	var ash := PackedFloat32Array()
-	if not doc.has_surface_entries():
+	if surface_ids.is_empty() or weights.size() != count * MapDocument.SURFACE_BYTES:
 		return {"total": total_field, "built": built, "rock": rock, "ash": ash}
 	total_field.resize(count)
 	built.resize(count)
@@ -539,17 +661,15 @@ static func _painted_fields(
 	# Per slot what its weight counts toward: 0 only the total, 1 built, 2 rock, 3 ash.
 	var kind := PackedByteArray()
 	kind.resize(MapDocument.MAX_SURFACES)
-	for s in doc.surface_ids.size():
-		if built_surfaces.has(doc.surface_ids[s]):
+	for s in surface_ids.size():
+		if built_surfaces.has(surface_ids[s]):
 			kind[s] = 1
-		elif cliff_surfaces.has(doc.surface_ids[s]):
+		elif cliff_surfaces.has(surface_ids[s]):
 			kind[s] = 2
-		elif doc.surface_ids[s] in SCORCHED_SURFACES:
+		elif surface_ids[s] in SCORCHED_SURFACES:
 			kind[s] = 3
-	var weights := doc.surface_weights
 	var plane := count * MapDocument.SURFACE_CHANNELS
-	var used := doc.surface_ids.size()
-	var columns := doc.samples_x()
+	var used := surface_ids.size()
 	for z in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
 			var i := z * columns + x

@@ -86,14 +86,37 @@ vec3 rw_hex(float r, float g, float b) {
 	return pow(vec3(r, g, b) / 255.0, vec3(2.2));
 }
 
+// Sparse tiled water-field layout shared with PainterWaterPack (64x64 interior + 1-texel pad = 66x66).
+const int RW_FLD_TILE = 64;
+const int RW_FLD_PAD = 1;
+const int RW_FLD_LAYER = 66;
+const float RW_SHORE_DRY = -4.0;
+
+// Samples the shore distance (fld_a.b) from the sparse RGBA16F tile pool through the 2D LUT.
+float rw_sample_shore(
+	sampler2DArray field, sampler2D lut, ivec2 tiles, vec2 dim, vec2 tc
+) {
+	vec2 cl = clamp(tc, vec2(0.5), dim - vec2(0.5));
+	vec2 s = cl - 0.5;
+	ivec2 tile = clamp(ivec2(floor(s / float(RW_FLD_TILE))), ivec2(0), max(tiles - 1, ivec2(0)));
+	int sl = int(texelFetch(lut, tile, 0).r + 0.5) - 1;
+	if (sl < 0) {
+		return RW_SHORE_DRY;
+	}
+	vec2 local_tc = (s - vec2(tile * RW_FLD_TILE)) + float(RW_FLD_PAD) + 0.5;
+	return texture(field, vec3(local_tc / float(RW_FLD_LAYER), float(sl))).b;
+}
+
 // The shore distance at field texel coordinate `tc` (fld_a's: shore distance in b) averaged over the
 // ring, the centre tap `d0` counted twice.
-float rw_shore(sampler2D field, vec2 tc, vec2 inv_step, vec2 dim, float d0) {
+float rw_shore(
+	sampler2DArray field, sampler2D lut, ivec2 tiles, vec2 tc, vec2 inv_step, vec2 dim, float d0
+) {
 	vec2 pr = RW_RING_M * inv_step;
 	float sum = d0 * 2.0;
 	for (int k = 0; k < 8; k++) {
 		float ang = float(k) * 0.7854;
-		sum += texture(field, (tc + vec2(cos(ang), sin(ang)) * pr) / dim).b;
+		sum += rw_sample_shore(field, lut, tiles, dim, tc + vec2(cos(ang), sin(ang)) * pr);
 	}
 	return sum / 10.0;
 }
@@ -102,22 +125,30 @@ float rw_shore(sampler2D field, vec2 tc, vec2 inv_step, vec2 dim, float d0) {
 // before its shore distance falls below RW_CHORD_D, from shore distance `d0`: uses conservative SDF
 // sphere-tracing on fld_a.b (Euclidean shore distance) with a midpoint refinement tap on crossing,
 // keeping 0.25 m edge precision and exact 4 m max reach at a fraction of the fixed-step taps.
-float rw_reach(sampler2D field, vec2 tc, vec2 inv_step, vec2 dim, vec2 dir, float d0) {
+float rw_reach(
+	sampler2DArray field,
+	sampler2D lut,
+	ivec2 tiles,
+	vec2 tc,
+	vec2 inv_step,
+	vec2 dim,
+	vec2 dir,
+	float d0
+) {
 	if (d0 < RW_CHORD_D) {
 		return 0.0;
 	}
-	vec2 base_uv = tc / dim;
-	vec2 dir_uv = dir * inv_step / dim;
+	vec2 dir_tc = dir * inv_step;
 	float prev_t = 0.0;
 	float prev_d = d0;
 	for (int k = 0; k < RW_CHORD_STEPS; k++) {
 		float step_m = max(RW_CHORD_MIN_STEP, (prev_d - RW_CHORD_D) * 0.85);
 		float t = min(prev_t + step_m, RW_CHORD_MAX_M);
-		float dk = texture(field, base_uv + dir_uv * t).b;
+		float dk = rw_sample_shore(field, lut, tiles, dim, tc + dir_tc * t);
 		if (dk < RW_CHORD_D) {
 			if (t - prev_t > RW_CHORD_M * 1.1) {
 				float tm = 0.5 * (prev_t + t);
-				float dm = texture(field, base_uv + dir_uv * tm).b;
+				float dm = rw_sample_shore(field, lut, tiles, dim, tc + dir_tc * tm);
 				if (dm < RW_CHORD_D) {
 					t = tm;
 					dk = dm;
@@ -145,14 +176,24 @@ float rw_reach(sampler2D field, vec2 tc, vec2 inv_step, vec2 dim, vec2 dir, floa
 // the chord along it: every fragment of one line across (or along) the view shares its chord, so a
 // shape drawn in the frame keeps a straight, steady outline. The half-width is read at the heart,
 // where the shore distance peaks, so an error in the heart's place barely changes it.
-vec4 rw_frame(sampler2D field, vec2 tc, vec2 inv_step, vec2 dim, vec2 xz, vec2 to_cam, float d0) {
+vec4 rw_frame(
+	sampler2DArray field,
+	sampler2D lut,
+	ivec2 tiles,
+	vec2 tc,
+	vec2 inv_step,
+	vec2 dim,
+	vec2 xz,
+	vec2 to_cam,
+	float d0
+) {
 	vec2 across = vec2(-to_cam.y, to_cam.x);
-	float ap = rw_reach(field, tc, inv_step, dim, across, d0);
-	float am = rw_reach(field, tc, inv_step, dim, -across, d0);
-	float fore = rw_reach(field, tc, inv_step, dim, to_cam, d0);
-	float back = rw_reach(field, tc, inv_step, dim, -to_cam, d0);
+	float ap = rw_reach(field, lut, tiles, tc, inv_step, dim, across, d0);
+	float am = rw_reach(field, lut, tiles, tc, inv_step, dim, -across, d0);
+	float fore = rw_reach(field, lut, tiles, tc, inv_step, dim, to_cam, d0);
+	float back = rw_reach(field, lut, tiles, tc, inv_step, dim, -to_cam, d0);
 	vec2 heart = xz + across * 0.5 * (ap - am) + to_cam * 0.5 * (fore - back);
-	float r = texture(field, (tc + (heart - xz) * inv_step) / dim).b;
+	float r = rw_sample_shore(field, lut, tiles, dim, tc + (heart - xz) * inv_step);
 	return vec4(heart, max(r, RW_WET.y + 0.2), max(0.5 * (fore + back), RW_WET.y));
 }
 
