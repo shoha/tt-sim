@@ -207,6 +207,8 @@ var _cells: Node = null
 var _materials: Dictionary = {}
 ## Node instance id -> [node, the material_override it had].
 var _swapped: Dictionary = {}
+## Shared wet-bank shader parameters forwarded from PainterSurfaces._bind_wet().
+var _wet_binding: Dictionary = {}
 
 
 ## Paints the structures of `map` (a LevelMap) in `state` ({"sheet", "mood", "elevation"}), or
@@ -251,9 +253,40 @@ func release() -> void:
 		if is_instance_valid(pair[0]):
 			(pair[0] as GeometryInstance3D).material_override = pair[1]
 	_swapped.clear()
+	_wet_binding.clear()
+	for material: ShaderMaterial in _materials.values():
+		material.set_shader_parameter(&"water_present", false)
+		material.set_shader_parameter(&"water_weights", null)
+		material.set_shader_parameter(&"water_level_map", null)
+		material.set_shader_parameter(&"water_level_map_present", false)
 	_map = null
 	applied = {}
 	StructureGeometry.manner_records = false
+
+
+## Applies shared wet-bank shader parameters (water_weights, water_present, water_level_map,
+## layer_grid_origin/step) to all structure, wall, crossing, yard, and manner materials.
+func set_wet_binding(params: Dictionary) -> void:
+	_wet_binding = params.duplicate()
+	for material: ShaderMaterial in _materials.values():
+		_apply_wet(material)
+	if manner != null:
+		manner.set_wet_binding(_wet_binding)
+
+
+func _apply_wet(material: ShaderMaterial) -> void:
+	if material == null:
+		return
+	for key: StringName in _wet_binding:
+		material.set_shader_parameter(key, _wet_binding[key])
+
+
+func _ensure_manner() -> PainterMannerHost:
+	if manner == null:
+		manner = PainterMannerHost.new(self)
+		if not _wet_binding.is_empty():
+			manner.set_wet_binding(_wet_binding)
+	return manner
 
 
 ## Whether anything is painted.
@@ -369,9 +402,7 @@ func _unbind_cells() -> void:
 func _snow_cell(cell: Node) -> void:
 	if applied.is_empty() or not snow_on():
 		return
-	if manner == null:
-		manner = PainterMannerHost.new(self)
-	snow_tops.dress_cell(cell, manner.snow_material())
+	snow_tops.dress_cell(cell, _ensure_manner().snow_material())
 
 
 ## Follows wall layer `layer` (null: nothing): dresses its walls now and each one built later.
@@ -430,9 +461,7 @@ func _dress_wall(wall: Node) -> void:
 func _snow_wall(wall: Node) -> void:
 	if not snow_on():
 		return
-	if manner == null:
-		manner = PainterMannerHost.new(self)
-	snow_tops.dress_wall(wall, manner.snow_material())
+	snow_tops.dress_wall(wall, _ensure_manner().snow_material())
 
 
 func _bind(structures: Node) -> void:
@@ -478,9 +507,7 @@ func _dress(structure: Node) -> void:
 			continue
 		_swapped[mesh_instance.get_instance_id()] = [mesh_instance, mesh_instance.material_override]
 		mesh_instance.material_override = _material(key)
-	if manner == null:
-		manner = PainterMannerHost.new(self)
-	manner.dress(structure)
+	_ensure_manner().dress(structure)
 
 
 ## Forgets the records of freed parts (a rebuilt structure's old node).
@@ -510,6 +537,7 @@ func _material(key: String) -> ShaderMaterial:
 	_materials[key] = material
 	if not applied.is_empty():
 		_tone(material, kind, PainterSheet.load_sheet(applied["sheet"]))
+	_apply_wet(material)
 	return material
 
 
@@ -722,8 +750,7 @@ static func house_wood_middle(sheet: Dictionary, mood: String, elevation: float)
 ## Relative, so night's cool stone stays cool. Pure.
 static func crossing_tone(sheet: Dictionary, mood: String, elevation: float) -> Vector3:
 	var base := PainterSheet.tone_lch(sheet, mood, CROSSING_FROM, elevation)
-	var num := func(prop: String) -> float:
-		return PainterSheet.number(sheet, mood, prop, elevation)
+	var num := func(prop: String) -> float: return PainterSheet.number(sheet, mood, prop, elevation)
 	return Vector3(
 		clampf(base.x * float(num.call("crossing-value")), 0.05, 0.98),
 		base.y * float(num.call("crossing-chroma")),
@@ -753,8 +780,7 @@ static func lit_step(lch: Vector3, shape: Dictionary) -> Vector3:
 static func shape_of(
 	sheet: Dictionary, mood: String, elevation: float, family: String
 ) -> Dictionary:
-	var num := func(prop: String) -> float:
-		return PainterSheet.number(sheet, mood, prop, elevation)
+	var num := func(prop: String) -> float: return PainterSheet.number(sheet, mood, prop, elevation)
 	var shape := {
 		"shade-hue": num.call("shade-hue"),
 		"shade-pull": num.call("shade-pull"),

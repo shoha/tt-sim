@@ -79,6 +79,8 @@ var _glow: ShaderMaterial = null
 var _decor: Dictionary = {}
 ## [WeakRef of the mesh, surface, original, stand-in, is decor] per replaced surface.
 var _swapped: Array = []
+## Shared wet-bank shader parameters forwarded from PainterSurfaces._bind_wet().
+var _wet_binding: Dictionary = {}
 
 
 ## Paints the village layers of `map` (a LevelMap) in `state` ({"sheet", "mood", "elevation"}), or
@@ -116,8 +118,29 @@ func release() -> void:
 			if mesh.surface_get_material(swap[1]) == swap[3]:
 				mesh.surface_set_material(swap[1], swap[2])
 	_swapped.clear()
+	_wet_binding.clear()
+	for material: ShaderMaterial in _props.values():
+		material.set_shader_parameter(&"water_present", false)
+		material.set_shader_parameter(&"water_weights", null)
+		material.set_shader_parameter(&"water_level_map", null)
+		material.set_shader_parameter(&"water_level_map_present", false)
 	_map = null
 	applied = {}
+
+
+## Applies shared wet-bank shader parameters (water_weights, water_present, water_level_map,
+## layer_grid_origin/step) to every village prop stand-in and remembers them for new ones.
+func set_wet_binding(params: Dictionary) -> void:
+	_wet_binding = params.duplicate()
+	for material: ShaderMaterial in _props.values():
+		_apply_wet(material)
+
+
+func _apply_wet(material: ShaderMaterial) -> void:
+	if material == null:
+		return
+	for key: StringName in _wet_binding:
+		material.set_shader_parameter(key, _wet_binding[key])
 
 
 ## Whether anything is painted.
@@ -207,7 +230,10 @@ func _bind_structures(layer: Node) -> void:
 
 
 func _unbind_structures() -> void:
-	if is_instance_valid(_structures) and _structures.child_entered_tree.is_connected(_on_structure):
+	if (
+		is_instance_valid(_structures)
+		and _structures.child_entered_tree.is_connected(_on_structure)
+	):
 		_structures.child_entered_tree.disconnect(_on_structure)
 	_structures = null
 
@@ -280,6 +306,7 @@ func _prop_material(kind: String) -> ShaderMaterial:
 	_props[key] = material
 	if not applied.is_empty():
 		_tone_prop(material, PainterSheet.load_sheet(applied["sheet"]))
+	_apply_wet(material)
 	return material
 
 
@@ -314,8 +341,12 @@ func _tone_prop(material: ShaderMaterial, sheet: Dictionary) -> void:
 	material.set_shader_parameter(&"ramps", ramps)
 	material.set_shader_parameter(&"snow", PainterBuildings.snow_switch(sheet, mood, elevation))
 	material.set_shader_parameter(&"snow_ramp", PainterBuildings.snow_ramp(sheet, mood, elevation))
-	material.set_shader_parameter(&"tone_lo", PainterSheet.number(sheet, mood, "tone-lo", elevation))
-	material.set_shader_parameter(&"tone_hi", PainterSheet.number(sheet, mood, "tone-hi", elevation))
+	material.set_shader_parameter(
+		&"tone_lo", PainterSheet.number(sheet, mood, "tone-lo", elevation)
+	)
+	material.set_shader_parameter(
+		&"tone_hi", PainterSheet.number(sheet, mood, "tone-hi", elevation)
+	)
 	material.set_shader_parameter(&"key_lit", PainterScene.key_lit_in(sheet, mood, elevation))
 
 

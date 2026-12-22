@@ -88,6 +88,7 @@ uniform float disturbance_ripple_radius : hint_range(0.1, 5.0) = 1.2;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 water_disturbance_points[8];
 uniform sampler2D water_flow_map : hint_default_black, filter_linear, repeat_disable;
+uniform bool water_flow_has_obstacles = false;
 instance uniform bool water_flow_present = false;
 instance uniform bool water_skirt_fade = false;
 uniform int skirt_seed = 0;
@@ -643,12 +644,9 @@ vec2 rot2(vec2 v, float c, float s) {
 }
 
 
-// World-XZ flow at this fragment (water.gdshader's water_flow, term for term). Zero without a map.
-vec2 water_flow(vec2 uv, mat4 model) {
-	if (!water_flow_present) {
-		return vec2(0.0);
-	}
-	vec2 f = texture(water_flow_map, uv).rg * 2.0 - 1.0;
+// World-XZ flow decoded from one water_flow_map RG sample (zero without a map or inside dead zone).
+vec2 water_flow_from_rg(vec2 rg, mat4 model) {
+	vec2 f = rg * 2.0 - 1.0;
 	float speed = length(f);
 	if (speed <= FLOW_DEAD_ZONE || speed > FLOW_MAX_VALID) {
 		return vec2(0.0);
@@ -660,6 +658,15 @@ vec2 water_flow(vec2 uv, mat4 model) {
 		return vec2(0.0);
 	}
 	return world_dir / world_len * speed * flow_strength * FLOW_SPEED_UNITS_PER_SEC;
+}
+
+
+// World-XZ flow at this fragment (water.gdshader's water_flow, term for term). Zero without a map.
+vec2 water_flow(vec2 uv, mat4 model) {
+	if (!water_flow_present) {
+		return vec2(0.0);
+	}
+	return water_flow_from_rg(texture(water_flow_map, uv).rg, model);
 }
 
 
@@ -809,18 +816,25 @@ void vertex() {
 
 
 // Two-phase flow advection of a value-noise blob field (no stretching, no endless scroll): each
-// phase lasts `period` seconds and travels `gain` times the flow.
+// phase lasts `period` seconds and travels `gain` times the flow, staggered by spatial phase
+// jitter (`ph_off`) so large rivers never pulse in global unison.
 float flow_blobs_t(vec2 p, vec2 flow, float scale, float seed, float period, float gain) {
-	float ta = fract(wt() / period);
-	float tb = fract(wt() / period + 0.5);
+	float ph_off = be_n2(p * 0.15);
+	float cyc_a = wt() / period + ph_off;
+	float ta = fract(cyc_a);
+	float tb = fract(cyc_a + 0.5);
 	vec2 qa = (p - flow * ta * period * gain) / scale;
 	vec2 qb = (p - flow * tb * period * gain) / scale;
-	float na = p_noise(vec3(qa.x, seed + floor(WT_BLOB / period) * 3.1, qa.y));
-	float nb = p_noise(vec3(qb.x, seed + 1.7 + floor(WT_BLOB / period + 0.5) * 3.1, qb.y));
+	float blob_a = WT_BLOB / period + ph_off;
+	float na = p_noise(vec3(qa.x, seed + floor(blob_a) * 3.1, qa.y));
+	float nb = p_noise(vec3(qb.x, seed + 1.7 + floor(blob_a + 0.5) * 3.1, qb.y));
 	float wa = 1.0 - abs(2.0 * ta - 1.0);
-	// The phases hand over by shrinking and growing, the larger of the two (a linear mix of two
-	// fields read as translucent discs wherever the thresholded white crossed the handover).
-	return max(na * (0.65 + 0.35 * wa), nb * (0.65 + 0.35 * (1.0 - wa)));
+	float wb = 1.0 - wa;
+	// Fade each phase strictly to 0.0 at its wrap boundary (ta == 0/1, tb == 0/1) while keeping
+	// full plateau overlap across the middle, eliminating spatial contour seams across ph_off.
+	float ea = smoothstep(0.0, 0.35, wa);
+	float eb = smoothstep(0.0, 0.35, wb);
+	return max(na * ea, nb * eb);
 }
 
 
@@ -914,7 +928,10 @@ void fragment() {
 	bool fine = !water_quality_skip_fine_detail;
 
 	// ---- Flow -------------------------------------------------------------------------------
-	vec2 flow_ws = water_flow(UV, MODEL_MATRIX);
+	vec4 flow_tex = water_flow_present ? texture(water_flow_map, UV) : vec4(0.5, 0.5, 0.0, 0.0);
+	vec2 flow_ws = water_flow_present ? water_flow_from_rg(flow_tex.rg, MODEL_MATRIX) : vec2(0.0);
+	float obs_bow = (water_flow_present && water_flow_has_obstacles) ? flow_tex.b : 0.0;
+	float obs_wake = (water_flow_present && water_flow_has_obstacles) ? flow_tex.a : 0.0;
 	float flow_speed = length(flow_ws);
 	vec2 wind_flat = wind_dir.xy;
 	wind_flat = dot(wind_flat, wind_flat) > 0.0001 ? normalize(wind_flat) : vec2(1.0, 0.0);
@@ -1078,7 +1095,10 @@ void fragment() {
 	// The debug view's channels (DBG_BODY below); black where the body's block does not run.
 	vec3 dbg_body = vec3(0.0);
 #endif
-	// The painted body (a fall's zone keeps its own wash).
+	// The painted body (a fall's zone keeps its own wash). Also retains the shore SDF gradient
+	// already sampled within 1.6 m of shore for gentle-beach directional lapping (zero extra taps).
+	vec2 shore_grad = vec2(0.0);
+	float shore_slope_est = 1.0;
 	if (fieldv && fz < 1.0) {
 		float keep = fz;
 		float d0 = max(fa.z, 0.0);
@@ -1094,7 +1114,9 @@ void fragment() {
 			vec2 g = vec2(zx - fa.z, zz - fa.z);
 			float gl = length(g);
 			if (gl > 1e-4) {
-				vec2 out_d = -g / gl;
+				shore_grad = g / gl;
+				shore_slope_est = clamp(max(fa.x, 0.0) / max(fa.z, 0.03), 0.0, 3.0);
+				vec2 out_d = -shore_grad;
 				float d_in = fld_sample_a(tcb - out_d * BODY_PROBE_M * fld_inv_step).b;
 				half_w = 0.5 * (d0 + BODY_PROBE_M + min(d_in, d0 + BODY_PROBE_M));
 			}
@@ -1386,36 +1408,77 @@ void fragment() {
 	if (fieldv) {
 		shore_foam *= fz;
 	}
+	// Gentle-shore (slope < 0.5) directional shoreline lapping along the already-sampled shore SDF
+	// gradient, gated by wind strength/motion + flow activity and foam_strength (zero extra taps).
+	float foam_gate = smoothstep(0.0, 0.1, foam_strength);
+	float gentle_lap = 0.0;
+	if (fieldv && fz < 1.0 && fa.z > 0.0 && fa.z < 0.65 && shore_slope_est < 0.5 && foam_strength > 0.01) {
+		float gentle = 1.0 - smoothstep(0.28, 0.5, shore_slope_est);
+		float wind_or_flow = clamp(flow_k + 0.85 * wind_strength01() * wind_motion(), 0.0, 1.0);
+		float dir_align = 0.55 + 0.45 * clamp(dot(-shore_grad, dir), -0.4, 1.0);
+		vec2 shore_tan = vec2(-shore_grad.y, shore_grad.x);
+		float wave_n = wn_xz(p * 1.4, 19.0);
+		float wave_ph = fa.z * 9.5 + wt() * 2.2 + wave_n * 3.8;
+		float lap_front = smoothstep(0.58, 0.88, sin(wave_ph))
+			* (1.0 - smoothstep(0.08, 0.52, fa.z))
+			* smoothstep(0.015, 0.06, fa.z);
+		float lap_break = smoothstep(0.32, 0.65, wn_xz(vec2(dot(p, shore_tan) * 1.9, fa.z * 2.5), 27.0));
+		gentle_lap = lap_front * lap_break * gentle * dir_align * foam_gate
+			* smoothstep(0.1, 0.45, wind_or_flow) * (1.0 - fz) * (1.0 - curtain) * edge_band * 0.72;
+	}
+	// Analytical rock/pier bow-wave (flow.b) + downstream V-wake (flow.a) foam from RGBA8 flow map
+	// without extra depth_tex reads or MSAA depth-edge halos (respects foam_strength == 0).
+	float obs_foam = 0.0;
+	if (foam_strength > 0.01 && (obs_bow > 0.02 || obs_wake > 0.02)) {
+		float bow_foam = 0.0;
+		if (obs_bow > 0.02) {
+			float bow_n = wn_live(p * 3.8 - flow_ws * 0.35, 43u, WT_WRAP * 0.7);
+			bow_foam = smoothstep(0.28, 0.62, obs_bow * (0.65 + 0.7 * bow_n))
+				* smoothstep(0.02, 0.14, obs_bow);
+		}
+		float obs_wake_foam = 0.0;
+		if (obs_wake > 0.02) {
+			vec2 wk_st = vec2(dot(p, dir) * 1.35 - wt() * (0.9 + flow_speed), dot(p, across_dir) * 4.2);
+			float wake_n = be_n2(wk_st + vec2(3.7, 11.3));
+			obs_wake_foam = smoothstep(0.32, 0.68, obs_wake * (0.55 + 0.85 * wake_n))
+				* smoothstep(0.05, 0.25, obs_wake);
+		}
+		obs_foam = max(bow_foam, obs_wake_foam * 0.85) * foam_gate * edge_band * (1.0 - curtain);
+	}
 	// The wrap round rocks and tokens: Classic's depth-slope detector, thresholded to a soft mask.
-	float depth_jump = fwidth(bed_depth);
-	float depth_slope = depth_jump / world_units_per_pixel;
-	float edge_foam = smoothstep(foam_edge_sensitivity, foam_edge_sensitivity * 3.0, depth_slope);
-	float side_x = mod(floor(FRAGCOORD.x), 2.0) < 0.5 ? 1.0 : -1.0;
-	float side_y = mod(floor(FRAGCOORD.y), 2.0) < 0.5 ? 1.0 : -1.0;
-	float near_side = min(
-		bed_depth,
-		min(bed_depth + side_x * dFdx(bed_depth), bed_depth + side_y * dFdy(bed_depth))
-	);
-	edge_foam *= 1.0 - smoothstep(EDGE_FOAM_REACH * 0.5, EDGE_FOAM_REACH, max(near_side, 0.0));
-	float raw_dx = dFdx(bed_raw);
-	float raw_dy = dFdy(bed_raw);
-	if (edge_foam > 0.0) {
-		float front_gap = max(-min(bed_raw, min(bed_raw + side_x * raw_dx, bed_raw + side_y * raw_dy)), 0.0);
-		float front_lo = max(EDGE_FRONT_MIN_M, 3.0 * world_units_per_pixel);
-		edge_foam *= 1.0 - smoothstep(front_lo, front_lo * 3.0, front_gap);
-	}
-	if (fieldv && edge_foam > 0.0) {
-		vec3 hit = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
-		vec2 tch = (hit.xz - p + v_mp - fld_origin) * fld_inv_step + 0.5;
-		float lift = fld_sample_a(tch).r - (world_pos.y - hit.y);
-		float gx = fld_sample_a(tch + vec2(1.0, 0.0)).r - fld_sample_a(tch - vec2(1.0, 0.0)).r;
-		float gz = fld_sample_a(tch + vec2(0.0, 1.0)).r - fld_sample_a(tch - vec2(0.0, 1.0)).r;
-		float bed_err = WRAP_STEEP_K * 0.5 * length(vec2(gx, gz));
-		edge_foam *= smoothstep(WRAP_LIFT_LO + bed_err, WRAP_LIFT_HI + bed_err, lift);
-	}
-	if (edge_foam > 0.0) {
-		float wrap_n = wn_live(p * 5.0, 38u, WT_WRAP * 0.6);
-		edge_foam = smoothstep(0.3, 0.5, edge_foam * (0.45 + wrap_n));
+	// On Low quality with analytical obstacle foam active, skip the depth_tex + 5-tap fld_a lift.
+	float edge_foam = 0.0;
+	if (fine || !water_flow_has_obstacles) {
+		float depth_jump = fwidth(bed_depth);
+		float depth_slope = depth_jump / world_units_per_pixel;
+		edge_foam = smoothstep(foam_edge_sensitivity, foam_edge_sensitivity * 3.0, depth_slope);
+		float side_x = mod(floor(FRAGCOORD.x), 2.0) < 0.5 ? 1.0 : -1.0;
+		float side_y = mod(floor(FRAGCOORD.y), 2.0) < 0.5 ? 1.0 : -1.0;
+		float near_side = min(
+			bed_depth,
+			min(bed_depth + side_x * dFdx(bed_depth), bed_depth + side_y * dFdy(bed_depth))
+		);
+		edge_foam *= 1.0 - smoothstep(EDGE_FOAM_REACH * 0.5, EDGE_FOAM_REACH, max(near_side, 0.0));
+		float raw_dx = dFdx(bed_raw);
+		float raw_dy = dFdy(bed_raw);
+		if (edge_foam > 0.0) {
+			float front_gap = max(-min(bed_raw, min(bed_raw + side_x * raw_dx, bed_raw + side_y * raw_dy)), 0.0);
+			float front_lo = max(EDGE_FRONT_MIN_M, 3.0 * world_units_per_pixel);
+			edge_foam *= 1.0 - smoothstep(front_lo, front_lo * 3.0, front_gap);
+		}
+		if (fieldv && edge_foam > 0.0) {
+			vec3 hit = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
+			vec2 tch = (hit.xz - p + v_mp - fld_origin) * fld_inv_step + 0.5;
+			float lift = fld_sample_a(tch).r - (world_pos.y - hit.y);
+			float gx = fld_sample_a(tch + vec2(1.0, 0.0)).r - fld_sample_a(tch - vec2(1.0, 0.0)).r;
+			float gz = fld_sample_a(tch + vec2(0.0, 1.0)).r - fld_sample_a(tch - vec2(0.0, 1.0)).r;
+			float bed_err = WRAP_STEEP_K * 0.5 * length(vec2(gx, gz));
+			edge_foam *= smoothstep(WRAP_LIFT_LO + bed_err, WRAP_LIFT_HI + bed_err, lift);
+		}
+		if (edge_foam > 0.0) {
+			float wrap_n = wn_live(p * 5.0, 38u, WT_WRAP * 0.6);
+			edge_foam = smoothstep(0.3, 0.5, edge_foam * (0.45 + wrap_n));
+		}
 	}
 	edge_foam *= edge_band;
 	shore_foam *= edge_band;
@@ -1429,8 +1492,13 @@ void fragment() {
 	if (fieldv) {
 		float lap_keep = (1.0 - curtain) * smoothstep(LAP_UP_LO, LAP_UP_HI, facet_up);
 		shore_foam *= mix(1.0, lap_keep, p_face_geo);
+		gentle_lap *= mix(1.0, lap_keep, p_face_geo);
 	}
-	float foam = clamp(max(max(shore_foam, edge_foam), max(ring_cov, wake_cov)) * foam_k, 0.0, 1.0);
+	float foam = clamp(
+		max(max(shore_foam, edge_foam), max(max(ring_cov, wake_cov), max(gentle_lap, obs_foam))) * foam_k,
+		0.0,
+		1.0
+	);
 	if (fieldv) {
 		// White water from the field's energy, ONE shape over a riffle, an inflow, a brink, a face
 		// and a foot: bold soft blobs carried by the flow on the flat, long streaks running down a

@@ -10,6 +10,11 @@ const _WATER_SUFFIX := "-water"
 const WATER_SHADER_PATH := "res://painter/shaders/painter_water.gdshader"
 ## Shared-material sampler the level's flow map is set on (painter_water.gdshader).
 const FLOW_MAP_PARAM := "water_flow_map"
+## Shared-material flag enabling B/A analytical obstacle bow-wave & wake reads on RGBA8 flow maps.
+const FLOW_HAS_OBSTACLES_PARAM := &"water_flow_has_obstacles"
+## Explicit metadata tag placed on RGBA8 ImageTextures produced by WaterFlowBaker/PainterWaterField
+## so untagged legacy/Blender RGBA8 emission textures (with opaque A=255) never trigger wake foam.
+const FLOW_OBSTACLES_META := &"tt_water_flow_obstacles"
 ## Per-instance flag on the one plane the flow map was baked for.
 const FLOW_PRESENT_PARAM := &"water_flow_present"
 ## On the authored water's merged mesh (AuthoredWater): it brings its own WaterZones and
@@ -93,6 +98,8 @@ static func process_water_meshes(node: Node) -> void:
 	var flow_plane := _flow_map_plane(water_nodes, node)
 	var flow_map: Texture2D = _extract_flow_map(flow_plane) if flow_plane else null
 	material.set_shader_parameter(FLOW_MAP_PARAM, flow_map)
+	var has_obs: bool = flow_map != null and flow_map.get_meta(FLOW_OBSTACLES_META, false) == true
+	material.set_shader_parameter(FLOW_HAS_OBSTACLES_PARAM, has_obs)
 	for mesh_node in water_nodes:
 		mesh_node.material_override = material
 		mesh_node.set_instance_shader_parameter(FLOW_PRESENT_PARAM, mesh_node == flow_plane)

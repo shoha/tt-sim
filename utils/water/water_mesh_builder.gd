@@ -208,6 +208,37 @@ static func cascades(
 	return out
 
 
+## Fast cascade sheet indices for WaterFlowBaker: collects inflow, step-cascade, and run-out
+## sheets without running _perched() (every perched sample already has ground < level and is wet
+## under WaterGeometry.levels()).
+static func flow_sheets(doc: MapDocument) -> Dictionary:
+	var out := {}
+	var buried := {}
+	if doc.heights.size() != doc.sample_count():
+		return out
+	var fed := WaterGeometry.fed_ponds(doc)
+	for a in doc.water_bodies:
+		if not a.is_river() or a.points.size() < 2:
+			continue
+		if fed.has(a.id):
+			for pond in doc.water_bodies:
+				if pond.id == fed[a.id] and not pond.is_river():
+					_inflow(doc, a, pond, out, buried)
+		for b in doc.water_bodies:
+			if b == a or not b.is_river() or b.points.size() < 2 or b.level_m >= a.level_m:
+				continue
+			if a.points[-1].distance_squared_to(b.points[0]) < WaterGeometry.JOIN_EPSILON_SQ:
+				if WaterFalls.is_fall(doc, a, b):
+					continue
+				_cascade(doc, a, b, out, buried)
+		var joined := WaterGeometry.flush_ends(doc.water_bodies, a)
+		if joined.x == 0:
+			_run_out(doc, a, false, out, buried)
+		if joined.y == 0:
+			_run_out(doc, a, true, out, buried)
+	return out
+
+
 ## The lip cells of `falls` (WaterFalls.falls(doc); see the header): sample index -> height
 ## for the samples just downstream of each lip line (within LIP_TUCK_SAMPLES samples of it,
 ## within the channel and its banks across) that are not under water (`wet`), at
@@ -344,7 +375,8 @@ static func _cascade(
 	if WaterFalls.is_chute(upper, lower):
 		chute = WaterFalls.chute_run(drop, _arc_on(below, Vector3(0.0, below.size() - 2, 1.0)))
 	var length := (
-		chute if chute > 0.0
+		chute
+		if chute > 0.0
 		else WaterCarve.riffle_length(upper.level_m, lower.level_m, lower.depth_m())
 	)
 	var reach := length + half + edge_reach + CASCADE_BACK_M + 1.0
@@ -501,7 +533,10 @@ static func hold_depth(doc: MapDocument, river: WaterBody) -> float:
 			upper != river
 			and upper.is_river()
 			and upper.points.size() >= 2
-			and upper.points[-1].distance_squared_to(river.points[0]) < WaterGeometry.JOIN_EPSILON_SQ
+			and (
+				upper.points[-1].distance_squared_to(river.points[0])
+				< WaterGeometry.JOIN_EPSILON_SQ
+			)
 			and WaterFalls.is_fall(doc, upper, river)
 		):
 			return hold + WaterFalls.PLUNGE_DEPTH_MAX_M

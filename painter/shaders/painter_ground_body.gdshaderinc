@@ -450,13 +450,6 @@ uniform bool char_present = false;
 // (badlands), roles 5, 6 and 7; absent for a map with none of those biomes.
 uniform sampler2D zone2_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone2_present = false;
-uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
-uniform bool water_present = false;
-// Live water & tiled document layers on GroundGrid (66 x 66 per 128-derive-sample tile, 1-sample
-// apron): dirty-tile Texture2DArray.update_layer() replaces whole-map ImageTexture.update() for
-// WD (wet dressing), ZN (zone map), ZC (char map) and Z2 (biome zone map), with zero new varyings.
-uniform sampler2DArray grid_wd : hint_default_black, filter_linear, repeat_disable;
-uniform bool grid_wd_on = false;
 uniform sampler2DArray grid_zn : hint_default_black, filter_linear, repeat_disable;
 uniform bool grid_zn_on = false;
 uniform sampler2DArray grid_zc : hint_default_black, filter_linear, repeat_disable;
@@ -474,6 +467,15 @@ uniform int debug_bank = 0;
 // Round 3 judged 1 too timid to read at zoom 9 and 2 the warm lobes reading as dirt: 1.5.
 uniform float shore_steps = 1.5;
 #endif
+// Shared across all live ground variants (including PAINTER_CLIP_ONLY) for wet-band dressing and
+// live shadow-faded shallow bed caustics without adding any Metal varyings.
+uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
+uniform bool water_present = false;
+uniform sampler2DArray grid_wd : hint_default_black, filter_linear, repeat_disable;
+uniform bool grid_wd_on = false;
+#ifndef PAINTER_BAKE_OUT
+global uniform bool water_quality_skip_fine_detail;
+#endif
 // Maps continuous document sample `s` (sample centers at integers, clamped to the document grid)
 // into a GroundGrid document-rate Texture2DArray layer (GRID_DOC_TILE + 2 apron).
 vec2 grid_doc_uv(vec2 s, ivec3 size, out int layer) {
@@ -486,13 +488,13 @@ vec2 grid_doc_uv(vec2 s, ivec3 size, out int layer) {
 	layer = clamp(t.y * tx + t.x, 0, max(size.z - 1, 0));
 	return (local + 0.5) / vec2(size.xy);
 }
-#ifndef PAINTER_CLIP_ONLY
 // The wet dressing at document sample `s` (continuous, sample centers at integers) from grid_wd.
 vec4 grid_wd_at(vec2 s) {
 	int layer;
 	vec2 uv = grid_doc_uv(s, textureSize(grid_wd, 0), layer);
 	return textureLod(grid_wd, vec3(uv, float(layer)), 0.0);
 }
+#ifndef PAINTER_CLIP_ONLY
 vec4 grid_zn_at(vec2 s) {
 	int layer;
 	vec2 uv = grid_doc_uv(s, textureSize(grid_zn, 0), layer);
@@ -2475,6 +2477,39 @@ void fragment() {
 }
 
 #ifndef PAINTER_BAKE_OUT
+// 2-octave painterly Voronoi cellular webbing for shallow submerged beds (depth 0.05..1.5 m),
+// evaluated live in light() so it fades naturally with depth & cast shadows, is gated off on Low
+// quality (water_quality_skip_fine_detail), needs 0 new Metal varyings and zero screen-texture copies.
+float caustic_cell(vec2 q) {
+	vec2 b = floor(q);
+	vec2 f = q - b;
+	float d1 = 8.0;
+	float d2 = 8.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 g = vec2(float(i), float(j));
+			vec2 c = b + g;
+			vec2 r = g + vec2(be_hash(c + vec2(13.7, 5.1)), be_hash(c + vec2(29.3, 41.9))) * 0.72 + 0.14 - f;
+			float d = dot(r, r);
+			if (d < d1) {
+				d2 = d1;
+				d1 = d;
+			} else if (d < d2) {
+				d2 = d;
+			}
+		}
+	}
+	return 1.0 - smoothstep(0.04, 0.26, sqrt(d2) - sqrt(d1));
+}
+
+float shallow_caustics(vec2 xz, float t) {
+	float o1 = caustic_cell(xz * 0.85 + vec2(t * 0.18, t * 0.11));
+	vec2 r2 = vec2(xz.x * 0.8660254 - xz.y * 0.5, xz.x * 0.5 + xz.y * 0.8660254);
+	float o2 = caustic_cell(r2 * 1.45 - vec2(t * 0.14, -t * 0.19));
+	float web = clamp(o1 * 0.65 + o2 * 0.55, 0.0, 1.0);
+	return smoothstep(0.28, 0.72, web);
+}
+
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 lw = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
@@ -2778,6 +2813,26 @@ void light() {
 				}
 			}
 			col = mix(col, col * TOK_SEAT_TONE, clamp(seat * tok_seat, 0.0, 1.0));
+		}
+		// Painterly 2-octave shallow bed caustics where submerged (depth 0.05..1.5 m), fading with
+		// depth & cast shadows and gated off on Low quality (0 new varyings, no screen-texture copy).
+		if (!water_quality_skip_fine_detail && (water_present || grid_wd_on) && !skirt
+				&& light_pool_on <= 0.0 && key_lit > 0.01 && shade < 0.92) {
+			vec2 wd_s = (v_xz - layer_grid_origin) / layer_grid_step;
+			float depth_b = grid_wd_on
+				? grid_wd_at(wd_s).b * grid_wd_reveal(v_xz)
+				: textureLod(water_weights, (wd_s + 0.5) / vec2(textureSize(water_weights, 0)), 0.0).b;
+			float depth_m = depth_b * 2.55;
+			if (depth_m > 0.05 && depth_m < 1.5) {
+				float depth_k = smoothstep(0.05, 0.22, depth_m) * (1.0 - smoothstep(0.65, 1.5, depth_m));
+				float sun_k = (1.0 - shade) * key_lit * smoothstep(0.12, 0.45, lw.y);
+				float up_k = smoothstep(0.3, 0.75, normalize(f_n).y);
+				float caust_k = depth_k * sun_k * up_k;
+				if (caust_k > 0.005) {
+					float caust = shallow_caustics(v_xz, TIME);
+					col += col * vec3(0.38, 0.46, 0.42) * (caust * caust_k);
+				}
+			}
 		}
 		DIFFUSE_LIGHT += painter_air_apply(col, vec3(v_xz.x, v_wy, v_xz.y), INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}

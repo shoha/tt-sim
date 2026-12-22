@@ -55,6 +55,7 @@ static func preview(menu: SettingsMenu) -> void:
 		menu.water_quality_option.get_selected_id() == SettingsMenu.WaterQuality.LOW
 	)
 	RenderingServer.global_shader_parameter_set("water_quality_skip_fine_detail", skip_low_detail)
+	Engine.set_meta(&"water_quality_skip_fine_detail", skip_low_detail)
 	# The rendering toggles need the open map's environment (play or authoring): a no-op on the
 	# title screen, where they take effect when a map loads.
 	var env_owner: Node = menu._find_level_play_controller()

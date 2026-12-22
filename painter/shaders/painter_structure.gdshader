@@ -347,10 +347,11 @@ void fragment() {
 	f_shd = mix(o_shd, snow_sky_shade(o_shd, o_mid, up * (1.0 - roll.y)), cover);
 	f_mid = o_mid;
 	f_course = lp_luma(f_lit) / max(lp_luma(lit), 1e-4);
-	// A varying cannot be an inout argument: the burn works on copies.
+	// A varying cannot be an inout argument: burn and wet-bank darkening work on local copies.
 	vec3 burn_shd = f_shd;
 	vec3 burn_mid = f_mid;
 	vec3 burn_lit = f_lit;
+	wet_bank_apply(wp, shade_n, burn_shd, burn_mid, burn_lit);
 	EMISSION = building_burn(wp, h, burn_shd, burn_mid, burn_lit);
 	f_shd = burn_shd;
 	f_mid = burn_mid;

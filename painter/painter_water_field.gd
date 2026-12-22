@@ -86,6 +86,10 @@ extends TerraWaterView
 ## from its level. waiting() tells the stroke's preview and the wet hide when the first new water
 ## shows.
 
+## Emitted whenever the water surface or live flow finishes installing (lets PainterSurfaces
+## refresh water_level_map after live TerraSession worker updates land with zero race).
+signal field_updated
+
 ## The mesh's custom bounds margin: a surface is never above its tallest sample.
 const MARGIN_M := 0.5
 ## A ground edit within this many samples of water redoes the field there (the bank hold and the
@@ -133,6 +137,11 @@ var source: TerraWaterField = null
 var landings := 0
 ## The rises of new water under way (source mode; see the header).
 var arrival := PainterWaterArrival.new()
+## Latest active flow bytes (RG8 or RGBA8) and grid size for floating debris advection, plus a
+## monotonic revision bumped on every field/flow update.
+var flow_bytes := PackedByteArray()
+var flow_size := Vector2i.ZERO
+var flow_revision := 0
 
 var _map: Node3D = null
 var _terrain: AuthoredTerrain = null
@@ -449,10 +458,43 @@ func _build_mesh() -> void:
 	var t0 := Time.get_ticks_usec()
 	var built := WaterFieldMesh.build(field)
 	if not _install_mesh(built, t0):
+		_clear_flow()
+		flow_revision += 1
+		field_updated.emit()
 		return
 	var t1 := Time.get_ticks_usec()
 	_pack.take(PainterWaterPack.pack(field, DEPTH_FLOOR), field, _material, true)
+	_sync_document_flow(_terrain.document)
+	flow_revision += 1
+	field_updated.emit()
 	timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
+
+
+## Synchronizes document-mode flow bytes (RGBA8 Bridson obstacle-wrapped when obstacles exist, else
+## the document's RG8 flow) onto water_flow_map and flow_bytes for debris advection.
+func _sync_document_flow(doc: MapDocument) -> void:
+	if doc == null or not WaterFlowBaker.has_river(doc):
+		_clear_flow()
+		return
+	var obs := WaterFlowBaker.collect_obstacles(doc)
+	if not obs.is_empty():
+		var sz := WaterFlowBaker.resolution_for(doc.extent_m())
+		var rgba := WaterFlowBaker.bake_rgba8(doc, sz)
+		if rgba.size() == sz.x * sz.y * 4:
+			flow_bytes = rgba
+			flow_size = sz
+			_upload_flow(WaterFlowBaker.to_image(rgba, sz), true)
+			if node != null:
+				node.set_instance_shader_parameter(WaterGlbUtils.FLOW_PRESENT_PARAM, true)
+			return
+	if not doc.water_flow.is_empty() and doc.water_flow_size.x > 0 and doc.water_flow_size.y > 0:
+		flow_bytes = doc.water_flow
+		flow_size = doc.water_flow_size
+		_upload_flow(WaterFlowBaker.to_image(doc.water_flow, doc.water_flow_size), false)
+		if node != null:
+			node.set_instance_shader_parameter(WaterGlbUtils.FLOW_PRESENT_PARAM, true)
+	else:
+		_clear_flow()
 
 
 ## Puts `built` (WaterFieldMesh.build of the field) on the node; `t0` is when its build started.
@@ -768,6 +810,12 @@ func _install_job(job: Dictionary) -> void:
 	var drawn := _install_mesh(job["built"], t0)
 	var t1 := Time.get_ticks_usec()
 	_pack.take(job["images"], field, _material, drawn)
+	if drawn:
+		_sync_document_flow(_terrain.document)
+	else:
+		_clear_flow()
+	flow_revision += 1
+	field_updated.emit()
 	timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
 
@@ -890,7 +938,29 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	)
 	out["has_flow"] = has_flow
 	if has_flow:
-		out["flow_image"] = WaterFlowBaker.to_image(src.flow, src.field.size)
+		var doc_shape: MapDocument = job.get("doc")
+		var obs := PackedFloat32Array()
+		if doc_shape != null and doc_shape.has_meta(&"flow_obstacles"):
+			obs = doc_shape.get_meta(&"flow_obstacles") as PackedFloat32Array
+		if not obs.is_empty():
+			var wrapped := WaterFlowBaker.wrap_flow_rgba8(
+				src.flow, src.field.size, src.field.origin, src.field.step, obs, src.field.shore
+			)
+			if wrapped.size() == src.field.size.x * src.field.size.y * 4:
+				out["flow_bytes"] = wrapped
+				out["flow_size"] = src.field.size
+				out["flow_image"] = WaterFlowBaker.to_image(wrapped, src.field.size)
+				out["flow_has_obstacles"] = true
+			else:
+				out["flow_bytes"] = src.flow
+				out["flow_size"] = src.field.size
+				out["flow_image"] = WaterFlowBaker.to_image(src.flow, src.field.size)
+				out["flow_has_obstacles"] = false
+		else:
+			out["flow_bytes"] = src.flow
+			out["flow_size"] = src.field.size
+			out["flow_image"] = WaterFlowBaker.to_image(src.flow, src.field.size)
+			out["flow_has_obstacles"] = false
 	PainterWaterArrival.restore(src.field, saved)
 	var t3 := Time.get_ticks_usec()
 	out["worker_ms"] = {
@@ -936,11 +1006,15 @@ func _install_source_job(job: Dictionary) -> void:
 			if job.has("arrival_tiles"):
 				_upload_arrival(job["arrival_tiles"])
 			if has_flow and job.has("flow_image"):
-				_upload_flow(job["flow_image"])
+				flow_bytes = job.get("flow_bytes", PackedByteArray())
+				flow_size = job.get("flow_size", field.size)
+				_upload_flow(job["flow_image"], bool(job.get("flow_has_obstacles", false)))
 			elif not has_flow:
 				_clear_flow()
 		else:
 			_clear_flow()
+		flow_revision += 1
+		field_updated.emit()
 		timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
 	TerraBridge.note("water", int(job.get("sample", -1)))
@@ -956,14 +1030,17 @@ func _install_source_job(job: Dictionary) -> void:
 	_lock_installed(int(job.get("seq", -1)))
 
 
-## Uploads TerraWaterField.flow directly onto water_flow_map so live river edits animate immediately
-## without waiting for AuthoredWater's GDScript flow baker or a save/reload cycle.
-func _upload_flow(img: Image) -> void:
+## Uploads live RG8 or RGBA8 obstacle-wrapped flow directly onto water_flow_map so river edits
+## animate immediately and analytical rock/pier bow-wave + V-wake foam activates when obstacles
+## are present.
+func _upload_flow(img: Image, has_obstacles: bool = false) -> void:
 	if not (_material is ShaderMaterial):
 		return
 	var sm := _material as ShaderMaterial
 	_tex_flow = PainterWaterPack.fill(_tex_flow, img)
+	_tex_flow.set_meta(WaterGlbUtils.FLOW_OBSTACLES_META, has_obstacles)
 	sm.set_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM, _tex_flow)
+	sm.set_shader_parameter(WaterGlbUtils.FLOW_HAS_OBSTACLES_PARAM, has_obstacles)
 
 
 ## Releases the live flow texture from water_flow_map only when this field still owns it (leaving
@@ -973,7 +1050,10 @@ func _clear_flow() -> void:
 		var sm := _material as ShaderMaterial
 		if sm.get_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM) == _tex_flow:
 			sm.set_shader_parameter(WaterGlbUtils.FLOW_MAP_PARAM, null)
+			sm.set_shader_parameter(WaterGlbUtils.FLOW_HAS_OBSTACLES_PARAM, false)
 	_tex_flow = null
+	flow_bytes = PackedByteArray()
+	flow_size = Vector2i.ZERO
 
 
 ## The arrival's sparse RGBA16F tile pool on the material (fld_arr) and its switch on (arr_on).
@@ -997,12 +1077,16 @@ func _clock() -> float:
 	return float(v) if v != null else 0.0
 
 
-## What TerraWaterField.update_from reads of `doc`: its grid's shape, nothing shared.
+## What TerraWaterField.update_from and Bridson flow wrapping read of `doc`: its grid's shape plus
+## a flat copy of static river obstacles on meta (nothing shared with the main thread).
 static func _shape(doc: MapDocument) -> MapDocument:
 	var s := MapDocument.new()
 	s.size_cells = doc.size_cells
 	s.cell_size_m = doc.cell_size_m
 	s.sample_spacing_m = doc.sample_spacing_m
+	var obs := WaterFlowBaker.collect_obstacles(doc)
+	if not obs.is_empty():
+		s.set_meta(&"flow_obstacles", obs)
 	return s
 
 
