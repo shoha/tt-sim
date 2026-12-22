@@ -52,6 +52,8 @@ func test_the_registry_is_sound() -> void:
 		TerraCore.RIVER_DRAWN: "river_drawn",
 		TerraCore.POND_DABS: "pond_dabs",
 		TerraCore.HOLE: "hole",
+		TerraCore.RAMP: "ramp",
+		TerraCore.CLIFF: "cliff",
 	}
 	for id: int in built_in:
 		assert_eq(TerraKinds.name_of(id), built_in[id], "TerraCore's id %d" % id)
@@ -157,6 +159,14 @@ func test_each_kind_rejects_a_bad_layout() -> void:
 		[TerraCore.SCULPT, [0, 0, 0.0, 0.125, 1, 1, 1, 0.1], "step"],
 		[TerraCore.SCULPT, [0, 0, 0.125, 0.125, 2, 1, 1, 0.1], "a raster short of its size"],
 		[TerraCore.HOLE, [2.0, 0, 0, 1, 0, 0, 1], "hole erase flag out of range"],
+		[TerraCore.RAMP, [0, 0, 0, 4, 0, 2, 0.0, 1.0, 0.0], "ramp width"],
+		[TerraCore.RAMP, [0, 0, 0, 4, 0, 2, 3.0, -0.5, 0.0], "ramp bank"],
+		[TerraCore.RAMP, [0, 0, 0, 4, 0, 2, 3.0, 1.0, 2.0], "ramp curve_mode"],
+		[TerraCore.CLIFF, [4.0, 0.0, 4.0, 1.0, 0.7, 0.5, 0, 0, 4, 0], "cliff drop_height"],
+		[TerraCore.CLIFF, [4.0, 3.0, 0.0, 1.0, 0.7, 0.5, 0, 0, 4, 0], "cliff width"],
+		[TerraCore.CLIFF, [4.0, 3.0, 4.0, 0.0, 0.7, 0.5, 0, 0, 4, 0], "cliff drop_side"],
+		[TerraCore.CLIFF, [4.0, 3.0, 4.0, 1.0, 1.5, 0.5, 0, 0, 4, 0], "cliff crispness"],
+		[TerraCore.CLIFF, [4.0, 3.0, 4.0, 1.0, 0.7, -0.1, 0, 0, 4, 0], "cliff scree"],
 	]
 	for r: Array in ranges:
 		var data := PackedFloat32Array(r[1])

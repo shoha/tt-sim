@@ -220,6 +220,7 @@ func _build_async(glb_path: String, cells: Dictionary) -> Node3D:
 	add_fire_field(root, document)
 	add_room_view(root, document)
 	add_light_view(root, document)
+	add_cave_view(root, document)
 
 	var groups: Array = [[SCATTER_NODE, cells.get(SCATTER_NODE, {})]]
 	if _apart() or cells.has(PROPS_NODE):
@@ -348,6 +349,16 @@ static func add_light_view(root: Node3D, doc: MapDocument) -> LightView:
 	if doc == null:
 		return null
 	var view := LightView.create(doc)
+	root.add_child(view)
+	return view
+
+
+## Adds the CaveView of `doc`'s placed cave overhang collars to a map root (only on authored maps
+## with their own ground).
+static func add_cave_view(root: Node3D, doc: MapDocument) -> CaveView:
+	if doc == null or doc.has_base_map:
+		return null
+	var view := CaveView.create(doc)
 	root.add_child(view)
 	return view
 

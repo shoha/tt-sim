@@ -144,6 +144,7 @@ func setup(game_map: GameMap) -> void:
 	var measure_tool := game_map.get_measure_tool()
 	if measure_tool != null:
 		measure_tool.toggled.connect(_on_measure_toggled)
+	game_map.cutaway_view_changed.connect(_on_cutaway_toggled)
 	brush.toggled.connect(_on_brush_toggled)
 	brush.put_down.connect(
 		func(put_away: ToolDescriptor) -> void:
@@ -154,6 +155,9 @@ func setup(game_map: GameMap) -> void:
 		func(reason: String) -> void: UIManager.show_toast(reason, UIManager.TOAST_WARNING, 5.0)
 	)
 	PaintTool.of(brush).surface = panel.get_paint_surface()
+	SculptTool.of(brush).params_changed.connect(
+		func() -> void: panel.set_sculpt_params(SculptTool.of(brush))
+	)
 	brush.radius_changed.connect(func(_radius: float) -> void: _show_brush_values())
 	# Tab switched Water's shape: its River and Pond tabs follow (Fire's pane follows in
 	# FireTool.connect_pane).
@@ -174,6 +178,11 @@ func get_environment_manager() -> LevelEnvironmentManager:
 	return _environment
 
 
+## The GameMap this authoring controller drives.
+func game_map() -> GameMap:
+	return _game_map
+
+
 func _build_ui() -> void:
 	_ui_layer = CanvasLayer.new()
 	_ui_layer.name = "AuthoringUI"
@@ -192,6 +201,7 @@ func _build_ui() -> void:
 	panel.undo_pressed.connect(undo)
 	panel.redo_pressed.connect(redo)
 	panel.atmosphere_pressed.connect(_on_atmosphere_pressed)
+	panel.cutaway_pressed.connect(_on_cutaway_pressed)
 	panel.measure_pressed.connect(_on_measure_pressed)
 	panel.settings_pressed.connect(_on_settings_pressed)
 	welcome.dismissed.connect(panel.refresh_atmosphere_layout)
@@ -208,6 +218,8 @@ func _build_ui() -> void:
 	panel.tool_selected.connect(_on_tool_selected)
 	panel.place_selected.connect(_on_place_selected)
 	panel.sculpt_selected.connect(_on_sculpt_selected)
+	panel.ramp_params_changed.connect(_on_ramp_params_changed)
+	panel.cliff_params_changed.connect(_on_cliff_params_changed)
 	panel.paint_selected.connect(_on_paint_selected)
 	panel.water_shape_selected.connect(_on_water_shape_selected)
 	panel.water_depth_selected.connect(_on_water_depth_selected)
@@ -876,6 +888,16 @@ func _on_measure_toggled(active: bool) -> void:
 		panel.set_measure_active(active)
 
 
+func _on_cutaway_pressed() -> void:
+	if is_instance_valid(_game_map):
+		_game_map.cutaway_view = not _game_map.cutaway_view
+
+
+func _on_cutaway_toggled(active: bool) -> void:
+	if panel != null:
+		panel.set_cutaway_active(active)
+
+
 func _on_settings_pressed() -> void:
 	if is_instance_valid(_settings_menu):
 		return
@@ -952,8 +974,35 @@ func _use_place_rule(biome_id: String, species_key: String) -> void:
 ## A picked Sculpt tile becomes the Sculpt brush's operation and switches to that brush.
 func _on_sculpt_selected(tile: int) -> void:
 	if brush:
-		SculptTool.of(brush).tile = tile
+		var mode := SculptTool.of(brush)
+		mode.tile = tile
+		panel.show_sculpt_options(tile)
+		panel.set_sculpt_params(mode)
 	_select_tool(AuthoringPanel.TOOL_SCULPT)
+
+
+func _on_ramp_params_changed(width: float, bank: float, curve: int) -> void:
+	if brush == null:
+		return
+	var mode := SculptTool.of(brush)
+	mode.ramp_width = width
+	mode.ramp_bank = bank
+	mode.ramp_curve = curve
+	brush.redraw()
+
+
+func _on_cliff_params_changed(
+	drop_height: float, width: float, drop_side: float, crispness: float, scree: float
+) -> void:
+	if brush == null:
+		return
+	var mode := SculptTool.of(brush)
+	mode.cliff_drop_height = drop_height
+	mode.cliff_width = width
+	mode.cliff_drop_side = drop_side
+	mode.cliff_crispness = crispness
+	mode.cliff_scree = scree
+	brush.redraw()
 
 
 ## A picked Paint tile becomes the Paint brush's surface (its textures start loading so the

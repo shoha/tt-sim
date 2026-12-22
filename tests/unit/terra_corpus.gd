@@ -126,6 +126,14 @@ static func build_sculpted(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 			)
 		)
 	)
+	var ramp_a := c.at(32.0, 44.0)
+	var ramp_b := c.at(40.0, 44.0)
+	c.add(
+		TerraCore.RAMP,
+		PackedFloat32Array([ramp_a.x, ramp_a.y, 1.5, ramp_b.x, ramp_b.y, 4.0, 3.0, 1.8, 1.0])
+	)
+	var cliff_pts := c.line([5.0, 3.0, 4.5, 1.0, 0.8, 0.5], [8.0, 6.0, 15.0, 8.0, 22.0, 6.0])
+	c.add(TerraCore.CLIFF, cliff_pts)
 	return c
 
 

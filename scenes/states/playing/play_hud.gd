@@ -23,6 +23,7 @@ signal map_name_pressed
 signal time_pressed
 signal tokens_pressed
 signal measure_pressed
+signal cutaway_pressed
 signal settings_pressed
 signal events_pressed
 signal leave_pressed
@@ -44,6 +45,7 @@ var name_pebble: Pebble
 var time_pebble: Pebble
 var tokens_pebble: Pebble
 var measure_pebble: Pebble
+var cutaway_pebble: Pebble
 var settings_pebble: Pebble
 var events_pebble: Pebble
 var leave_pebble: Pebble
@@ -101,6 +103,8 @@ func _init() -> void:
 	tokens_pebble.hint = PlayWords.say(&"tokens_tip")
 	measure_pebble = _action("MeasurePebble", &"measure", "ruler-measure", measure_pressed)
 	measure_pebble.hint = PlayWords.say(&"measure_tip")
+	cutaway_pebble = _action("CutawayPebble", &"cutaway", "contrast", cutaway_pressed)
+	cutaway_pebble.hint = PlayWords.say(&"cutaway_tip")
 	settings_pebble = _action("SettingsPebble", &"settings", "settings", settings_pressed)
 	events_pebble = _action("EventsPebble", &"events", "flame", events_pressed)
 	events_pebble.hint = PlayWords.say(&"events_tip")

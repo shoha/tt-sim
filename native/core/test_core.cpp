@@ -701,10 +701,122 @@ static void test_terra_tile_hash() {
 	std::printf("[PASS] terra_tile_hash (9-tile partial-edge + cancel-safe incremental == full)\n");
 }
 
+static void test_terra_ramp_and_cliff() {
+	const terra::KindDef *ramp_def = terra::kind_def(terra::KIND_RAMP);
+	const terra::KindDef *cliff_def = terra::kind_def(terra::KIND_CLIFF);
+	check(ramp_def != nullptr && std::strcmp(ramp_def->name, "ramp") == 0, "kind 21 is ramp");
+	check(cliff_def != nullptr && std::strcmp(cliff_def->name, "cliff") == 0, "kind 22 is cliff");
+	check(ramp_def->stage == terra::STAGE_COMPOSE && ramp_def->header == 9 && ramp_def->stride == 0,
+			"ramp KindDef layout");
+	check(cliff_def->stage == terra::STAGE_COMPOSE && cliff_def->header == 6 && cliff_def->stride == 2,
+			"cliff KindDef layout");
+
+	// Use a 257x257 grid (32m x 32m, 0.125m step) spanning 2x2 TILE=128 seams across the origin.
+	terra::Grid g;
+	g.init(257, 257, 32.0, 32.0);
+	check(g.tx == 3 && g.ty == 3, "grid spans TILE=128 seams");
+
+	const terra::KindDef *plane_def = terra::kind_def(0);
+	terra::Prim base;
+	base.id = 1;
+	base.type = 0;
+	base.d = { 1.0f, 0.0f, 0.0f };
+
+	// Ramp crossing the TILE=128 seam at x=0 (i=128), linear and S-curve comparison.
+	terra::Prim ramp_lin;
+	ramp_lin.id = 2;
+	ramp_lin.type = terra::KIND_RAMP;
+	ramp_lin.d = { -6.0f, 0.0f, 1.0f, 6.0f, 0.0f, 5.0f, 3.0f, 2.0f, 0.0f };
+
+	terra::Prim ramp_sc = ramp_lin;
+	ramp_sc.id = 3;
+	ramp_sc.d[8] = 1.0f;
+
+	// Cliff spline crossing TILE=128 seams at x=0 and z=0.
+	terra::Prim cliff_pos;
+	cliff_pos.id = 4;
+	cliff_pos.type = terra::KIND_CLIFF;
+	cliff_pos.d = { 5.0f, 3.5f, 5.0f, 1.0f, 0.8f, 0.6f, -8.0f, -6.0f, 0.0f, 0.0f, 8.0f, 6.0f };
+
+	terra::Prim cliff_neg = cliff_pos;
+	cliff_neg.id = 5;
+	cliff_neg.d[3] = -1.0f;
+
+	auto eval_all_and_tiles = [&](const std::vector<const terra::Prim *> &prims,
+									  const std::vector<const terra::KindDef *> &kinds,
+									  std::vector<float> &full_h) {
+		std::vector<terra::Rect> bounds;
+		for (size_t k = 0; k < prims.size(); ++k) {
+			double x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+			if (kinds[k]->bounds(*prims[k], x0, z0, x1, z1)) {
+				bounds.push_back(g.rect_world(x0, z0, x1, z1));
+			} else {
+				bounds.push_back(g.all());
+			}
+		}
+		const size_t n = size_t(g.w) * size_t(g.h);
+		full_h.assign(n, 0.0f);
+		std::vector<float> full_sw(n, 0.0f);
+		terra::StampOut full_out{ full_h.data(), full_sw.data(), nullptr, nullptr, nullptr };
+		terra::stamp_rect(prims, kinds, bounds, g, g.all(), full_out);
+
+		std::vector<float> tiled_h(n, 0.0f);
+		std::vector<float> tiled_sw(n, 0.0f);
+		terra::StampOut tiled_out{ tiled_h.data(), tiled_sw.data(), nullptr, nullptr, nullptr };
+		for (int t = 0; t < g.ntiles(); ++t) {
+			terra::stamp_rect(prims, kinds, bounds, g, g.tile_rect(t), tiled_out);
+		}
+		check(std::memcmp(full_h.data(), tiled_h.data(), n * sizeof(float)) == 0,
+				"tile-by-tile TILE=128 compose equals full-map compose bit-for-bit");
+	};
+
+	std::vector<float> h_lin, h_sc, h_cpos, h_cneg;
+	eval_all_and_tiles({ &base, &ramp_lin }, { plane_def, ramp_def }, h_lin);
+	eval_all_and_tiles({ &base, &ramp_sc }, { plane_def, ramp_def }, h_sc);
+	eval_all_and_tiles({ &base, &cliff_pos }, { plane_def, cliff_def }, h_cpos);
+	eval_all_and_tiles({ &base, &cliff_neg }, { plane_def, cliff_def }, h_cneg);
+
+	// Check ramp endpoints, midpoint, and linear vs S-curve quarter-point difference.
+	auto at = [&](const std::vector<float> &h, double wx, double wz) -> float {
+		return g.bilinear(h.data(), wx, wz);
+	};
+	check(std::fabs(at(h_lin, -6.0, 0.0) - 1.0f) < 1e-4f, "linear ramp start == y0");
+	check(std::fabs(at(h_lin, 0.0, 0.0) - 3.0f) < 1e-4f, "linear ramp mid == (y0+y1)/2");
+	check(std::fabs(at(h_lin, 6.0, 0.0) - 5.0f) < 1e-4f, "linear ramp end == y1");
+	check(std::fabs(at(h_lin, -3.0, 0.0) - 2.0f) < 1e-4f, "linear ramp quarter == 2.0");
+	// S-curve at u=0.25: 3*(0.25)^2 - 2*(0.25)^3 = 0.15625 -> 1 + 4*0.15625 = 1.625.
+	check(std::fabs(at(h_sc, -3.0, 0.0) - 1.625f) < 1e-4f, "S-curve ramp quarter == 1.625");
+	check(std::fabs(at(h_lin, 0.0, 1.0) - 3.0f) < 1e-4f, "ramp flat cross-section inside width");
+
+	// Check cliff drop-side flip across the diagonal (-8,-6)->(8,6): left normal is (-0.6, +0.8).
+	const double nx = -0.6, nz = 0.8;
+	const float cpos_left = at(h_cpos, 2.5 * nx, 2.5 * nz);
+	const float cpos_right = at(h_cpos, -2.5 * nx, -2.5 * nz);
+	const float cneg_left = at(h_cneg, 2.5 * nx, 2.5 * nz);
+	const float cneg_right = at(h_cneg, -2.5 * nx, -2.5 * nz);
+	check(cpos_right > 4.8f && cpos_left < 2.2f, "cliff drop_side=+1 drops left, holds right");
+	check(cneg_left > 4.8f && cneg_right < 2.2f, "cliff drop_side=-1 flips drop side cleanly");
+	// Check steep face slope >= tan(50 deg) ~= 1.192 at scarp midpoint.
+	const float h_lip = at(h_cpos, 0.1 * nx, 0.1 * nz);
+	const float h_face = at(h_cpos, 0.7 * nx, 0.7 * nz);
+	const double face_slope = (double(h_lip) - double(h_face)) / 0.6;
+	check(face_slope > 1.5, "cliff face slope triggers rock band (> 56 deg)");
+	// Check concave scree foot: second difference along drop foot is positive.
+	const float s0 = at(h_cpos, 1.3 * nx, 1.3 * nz);
+	const float s1 = at(h_cpos, 1.8 * nx, 1.8 * nz);
+	const float s2 = at(h_cpos, 2.3 * nx, 2.3 * nz);
+	check((s0 - 2.0f * s1 + s2) > 0.01f, "cliff drop foot has concave scree curvature");
+
+	std::printf("[PASS] terra_ramp_and_cliff (kind 21 + kind 22, TILE=128 seam bit-exact, "
+				"slope=%.2f)\n",
+			face_slope);
+}
+
 int main() {
 	test_terra_math_and_sha256();
 	test_terra_kinds_and_compose_and_fields();
 	test_terra_hole_core();
+	test_terra_ramp_and_cliff();
 	test_terra_tile_hash();
 	test_manner_fit_core();
 	test_fastnoiselite();

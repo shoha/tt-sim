@@ -134,6 +134,7 @@ static func _make() -> Array[ToolDescriptor]:
 		PlaceTool.new(),
 		ThinTool.new(),
 		SculptTool.new(),
+		CaveTool.new(),
 		PaintTool.new(),
 		PathTool.new(),
 		WaterTool.new(),

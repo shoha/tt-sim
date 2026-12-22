@@ -12,6 +12,8 @@ const WORDS := {
 	&"tokens_tip": "Add a token to the table",
 	&"measure": "Measure",
 	&"measure_tip": "Measure distances (M). Tab changes the shape, right click ends it",
+	&"cutaway": "Cutaway",
+	&"cutaway_tip": "Hide cave and overhang roofs to view interiors",
 	&"settings": "Settings",
 	&"events": "Events",
 	&"events_tip": "Fire and collapse on the table",

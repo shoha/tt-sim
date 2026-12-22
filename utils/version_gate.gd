@@ -24,8 +24,9 @@ class_name VersionGate
 ## and the packed single drag transform; 3: live visual settings carry LevelData.look (season/mood);
 ## 4: per-primitive TerraDoc.digest() and incremental per-tile TerraDerive.checked_digests() in
 ## LiveEditCodec "terra" and "terra_check" ops; 5: TerraDerive TILE=128 changes per-tile
-## checked_digests() output in LiveEditCodec.
-const PROTOCOL := 5
+## checked_digests() output in LiveEditCodec; 6: TerraDerive kind 21 (Ramp) and kind 22 (Cliff)
+## primitives and cave live edits.
+const PROTOCOL := 6
 
 ## Steam lobby data key the host publishes its version under.
 const LOBBY_DATA_KEY := "tt_version"

@@ -49,12 +49,14 @@ CORE_HEADERS=(
 )
 
 CORE_SRCS=(
+	"$SRC_DIR/kinds/terra_kind_cliff.cpp"
 	"$SRC_DIR/kinds/terra_kind_hill.cpp"
 	"$SRC_DIR/kinds/terra_kind_hole.cpp"
 	"$SRC_DIR/kinds/terra_kind_level.cpp"
 	"$SRC_DIR/kinds/terra_kind_paint.cpp"
 	"$SRC_DIR/kinds/terra_kind_path.cpp"
 	"$SRC_DIR/kinds/terra_kind_plane.cpp"
+	"$SRC_DIR/kinds/terra_kind_ramp.cpp"
 	"$SRC_DIR/kinds/terra_kind_ridge.cpp"
 	"$SRC_DIR/kinds/terra_kind_sculpt.cpp"
 	"$SRC_DIR/kinds/terra_kind_stroke.cpp"

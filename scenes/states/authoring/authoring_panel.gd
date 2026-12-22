@@ -58,6 +58,7 @@ signal leave_pressed
 signal undo_pressed
 signal redo_pressed
 signal atmosphere_pressed
+signal cutaway_pressed
 signal measure_pressed
 signal settings_pressed
 signal name_changed(new_name: String)
@@ -67,8 +68,14 @@ signal tool_selected(tool_id: StringName)
 signal pick_up_requested(tool_id: StringName)
 ## A Place tile was picked: species `species_key` of palette biome `biome_id`.
 signal place_selected(biome_id: String, species_key: String)
-## A Sculpt tile was picked: HeightBrush.RAISE, SMOOTH, FLATTEN or TIER.
+## A Sculpt tile was picked: HeightBrush ops, Terrace, Soften, Ramp or Cliff.
 signal sculpt_selected(tile: int)
+## Sculpt Ramp options changed: width (m), embankment (m), curve mode (0 linear, 1 S-curve).
+signal ramp_params_changed(width: float, bank: float, curve: int)
+## Sculpt Cliff options changed: drop height (m), width (m), drop side (+1/-1), crispness, scree.
+signal cliff_params_changed(
+	drop_height: float, width: float, drop_side: float, crispness: float, scree: float
+)
 ## A Paint tile was picked: palette surface `surface`.
 signal paint_selected(surface: String)
 ## An Advanced row moved: brush radius (meters) or strength (flow multiplier).
@@ -159,6 +166,16 @@ var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 var name_edit: LineEdit
 var biome_field: TileField
 var sculpt_field: TileField
+var sculpt_ramp_options: VBoxContainer
+var ramp_profile_tabs: SegmentedTabs
+var ramp_width_row: PropertyRow
+var ramp_bank_row: PropertyRow
+var sculpt_cliff_options: VBoxContainer
+var cliff_drop_side_tabs: SegmentedTabs
+var cliff_height_row: PropertyRow
+var cliff_crispness_row: PropertyRow
+var cliff_scree_row: PropertyRow
+var cliff_width_row: PropertyRow
 ## Place tiles, one TileRow per biome group; ids are "<biome id>|<species key>".
 var place_rows: Dictionary = {}
 ## The Place pane's note over its groups, shown on an enclosed map (offer_place).
@@ -178,6 +195,7 @@ var _stack: PaneStack
 var _actions: AuthoringActions
 var _utilities: HBoxContainer
 var _atmosphere_pebble: Pebble
+var _cutaway_pebble: Pebble
 var _measure_pebble: Pebble
 var _settings_pebble: Pebble
 var _atmosphere_card: AuthoringAtmosphereCard
@@ -334,6 +352,10 @@ func _build_utilities() -> void:
 			pebble.name = "AtmospherePebble"
 			_atmosphere_pebble = pebble
 			pebble.pressed.connect(func() -> void: atmosphere_pressed.emit())
+		elif id == AuthoringChrome.ACTION_CUTAWAY:
+			pebble.name = "CutawayPebble"
+			_cutaway_pebble = pebble
+			pebble.pressed.connect(func() -> void: cutaway_pressed.emit())
 		elif id == AuthoringChrome.ACTION_MEASURE:
 			pebble.name = "MeasurePebble"
 			_measure_pebble = pebble
@@ -920,6 +942,17 @@ func utilities() -> HBoxContainer:
 	return _utilities
 
 
+## The Cutaway View toggle pebble bottom right.
+func cutaway_pebble() -> Pebble:
+	return _cutaway_pebble
+
+
+## Marks the Cutaway View pebble picked while Cutaway View is active, quiet otherwise.
+func set_cutaway_active(active: bool) -> void:
+	if _cutaway_pebble != null:
+		_cutaway_pebble.kind = Pebble.Kind.PICKED if active else Pebble.Kind.QUIET
+
+
 ## The Measure pebble bottom right.
 func measure_pebble() -> Pebble:
 	return _measure_pebble
@@ -1058,6 +1091,37 @@ func is_put_down_shown() -> bool:
 
 func get_active_tool() -> StringName:
 	return _active_tool
+
+
+## Shows contextual Ramp or Cliff option rows under the Sculpt tiles and hides them for other ops.
+func show_sculpt_options(op: int) -> void:
+	if sculpt_ramp_options != null:
+		sculpt_ramp_options.visible = op == TerraSculpt.RAMP
+	if sculpt_cliff_options != null:
+		sculpt_cliff_options.visible = op == TerraSculpt.CLIFF
+	_queue_fit()
+
+
+## Syncs Sculpt Ramp and Cliff controls from SculptBrush without emitting signals.
+func set_sculpt_params(brush: SculptBrush) -> void:
+	if brush == null:
+		return
+	if ramp_width_row != null:
+		ramp_width_row.set_value_no_signal(brush.ramp_width)
+	if ramp_bank_row != null:
+		ramp_bank_row.set_value_no_signal(brush.ramp_bank)
+	if ramp_profile_tabs != null:
+		ramp_profile_tabs.select(&"scurve" if brush.ramp_curve == 1 else &"linear")
+	if cliff_height_row != null:
+		cliff_height_row.set_value_no_signal(brush.cliff_drop_height)
+	if cliff_width_row != null:
+		cliff_width_row.set_value_no_signal(brush.cliff_width)
+	if cliff_crispness_row != null:
+		cliff_crispness_row.set_value_no_signal(brush.cliff_crispness)
+	if cliff_scree_row != null:
+		cliff_scree_row.set_value_no_signal(brush.cliff_scree)
+	if cliff_drop_side_tabs != null:
+		cliff_drop_side_tabs.select(&"left" if brush.cliff_drop_side >= 0.0 else &"right")
 
 
 ## Shows the brush's size and strength in every Advanced foldout, without signals.

@@ -215,6 +215,9 @@ var rooms: RefCounted = null
 ## edit replaces the list whole, so a follower tells a change by identity (LightView). Summary:
 ## docs/systems/lights.md.
 var lights: Array[Dictionary] = []
+## Placed cave mouths & overhang collars (MapCaveIO's records: id, hole_id, center, yaw, width,
+## depth, floor_y, arch_height, roof_y), saved as caves.json and drawn by CaveView.
+var caves: Array[Dictionary] = []
 ## One byte per sample: the persistent ground fire's intensity 0..255 (0 = no fire), painted by
 ## the Fire tool and drawn by FireField. Empty = no fire. The ash it leaves is a painted
 ## surface, a separate layer, so putting fire out never touches it.
