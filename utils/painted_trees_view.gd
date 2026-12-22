@@ -1,5 +1,4 @@
-@abstract
-class_name PaintedTreesView
+@abstract class_name PaintedTreesView
 extends RefCounted
 ## The seam between the code that changes a map's trees (the terrain model's held water,
 ## TerraBridge; the terrain events that topple and burn them, ForestFall and FireSweep) and the
@@ -32,18 +31,21 @@ static func of(source: Object) -> PaintedTreesView:
 ## painted tree stands there (the event then keeps its own stand-in).
 @abstract func take(position: Vector3, parent: Node3D, burning: bool) -> Dictionary
 
-
 ## Sets the burn of a burning actor (take): 0 green, about 1.4 gone and charred
 ## (FireSweep.burn_progress's scale).
 @abstract func set_burn(actor: Dictionary, value: float) -> void
-
 
 ## Lets every actor of `actors` (take's) go at once: a tree whose row left the scatter meanwhile is
 ## erased, any other stands in its cell again.
 @abstract func drop_all(actors: Array) -> void
 
-
 ## A held water landing (TerraBridge, in the frame the landing draws, after the water grid has
 ## taken it): every tree in the world x, z box `box` that `grid` now holds in water starts its eased
 ## give-way. Returns the trees it started.
 @abstract func water_reached(grid: WaterGrid, box: Rect2) -> int
+
+
+## Whether the world-space segment `from -> to` intersects any painted tree or bush AABB drawn by
+## this view (used by TokenGhost's occlusion gate without naming painter/ classes).
+func occluder_hit(_from: Vector3, _to: Vector3) -> bool:
+	return false

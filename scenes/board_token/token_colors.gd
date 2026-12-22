@@ -70,13 +70,16 @@ static func colors_of_meshes(meshes: Array[MeshInstance3D]) -> PackedColorArray:
 
 ## A token's vivid color (`vivid` of all its meshes' colors), remembered per set of sources
 ## and meshes: a token is dressed again at every highlight, and an avatar has about 18 meshes.
-static func vivid_of_meshes(
-	meshes: Array[MeshInstance3D], avoid_foliage: bool = false
-) -> Color:
+static func vivid_of_meshes(meshes: Array[MeshInstance3D], avoid_foliage: bool = false) -> Color:
 	var ids := PackedInt64Array([1 if avoid_foliage else 0])
 	for mi in meshes:
 		var source: Variant = TokenGhost.source_of(mi)
-		ids.append((source as Object).get_instance_id() if source != null else 0)
+		if source is Object:
+			ids.append((source as Object).get_instance_id())
+		elif source != null:
+			ids.append(hash(source))
+		else:
+			ids.append(0)
 		ids.append(mi.mesh.get_instance_id())
 	var key := hash(ids)
 	if _vivid.has(key):
@@ -88,13 +91,19 @@ static func vivid_of_meshes(
 	return out
 
 
-## The colors a mesh source (a palette texture or a material) shows, a few dozen at most. A
-## material that takes its color from the vertices (the free "chunky" game art does, its
-## albedo is plain white) is read from the mesh's vertex colors, which was the white pin.
+## The colors a mesh source (a palette texture, a material, a Color or a PackedColorArray from
+## MPFB2 painted shaders) shows, a few dozen at most. A material that takes its color from the
+## vertices (the free "chunky" game art does, its albedo is plain white) is read from the mesh's
+## vertex colors, which was the white pin.
 static func colors_of(source: Variant, mesh: Mesh) -> PackedColorArray:
 	var out := PackedColorArray()
 	if source == null:
 		return out
+	if source is Color:
+		out.append(source as Color)
+		return out
+	if source is PackedColorArray:
+		return source as PackedColorArray
 	var from_vertices := (
 		source is BaseMaterial3D
 		and (source as BaseMaterial3D).vertex_color_use_as_albedo

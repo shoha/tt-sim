@@ -16,6 +16,10 @@ extends RefCounted
 ## tokens placed or moved later do not invalidate it.
 
 const WORLD_MARGIN_M := 0.01
+## Minimum visual occluder height (meters) for TokenGhost's occlusion gate (catches bushes,
+## boulders, trunks, rocks and canopies without matching flat grass or ground slabs).
+const OCCLUDER_MIN_HEIGHT := 0.8
+const OCCLUDER_MAX_SPREAD := 3.5
 
 ## map root instance id -> AvatarShadeCache, one per loaded map (for_map).
 static var _by_root: Dictionary = {}
@@ -23,6 +27,9 @@ static var _by_root: Dictionary = {}
 ## One entry per canopy source node, in AvatarShade.canopy_hit's order:
 ## {"bounds": world AABB of its crowns, "crowns": [{"name", "inv", "crown", "world"}]}.
 var groups: Array[Dictionary] = []
+## Lower-height visual occluders (>= OCCLUDER_MIN_HEIGHT: bushes, boulders, trunks, GLB trees)
+## grouped per source node for TokenGhost occlusion checks: {"bounds", "boxes": [AABB]}.
+var occluders: Array[Dictionary] = []
 ## Crowns collected (tests and the probe's log).
 var crown_count := 0
 ## How long build took, in milliseconds.
@@ -67,9 +74,14 @@ static func build(root: Node) -> AvatarShadeCache:
 		var mi := node as MeshInstance3D
 		if mi.mesh == null or mi.skin != null or not mi.is_visible_in_tree():
 			continue
+		var box := mi.mesh.get_aabb()
+		var xf := mi.global_transform
 		var crowns: Array[Dictionary] = []
-		_append_crown(crowns, String(mi.name), mi.mesh.get_aabb(), mi.global_transform)
+		_append_crown(crowns, String(mi.name), box, xf)
 		cache._add_group(crowns)
+		if not mi.has_meta(&"painter_tree") and _counts_as_occluder(box, xf):
+			var occ_boxes: Array[AABB] = [(xf * box).grow(WORLD_MARGIN_M)]
+			cache._add_occluder_group(occ_boxes)
 	cache.build_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	return cache
 
@@ -79,14 +91,56 @@ func _add_multimesh(mmi: MultiMeshInstance3D) -> void:
 	if mm == null or mm.mesh == null or not mmi.is_visible_in_tree():
 		return
 	var box := mm.mesh.get_aabb()
-	if box.size.y < AvatarShade.CANOPY_MIN_HEIGHT * 0.5:
+	var is_painted_tree := (
+		mmi.has_meta(&"painter_tree")
+		or (mmi.get_parent() != null and mmi.get_parent().has_meta(&"painter_tree"))
+	)
+	var want_canopy := box.size.y >= AvatarShade.CANOPY_MIN_HEIGHT * 0.5
+	var want_occ := not is_painted_tree and box.size.y >= OCCLUDER_MIN_HEIGHT * 0.5
+	if not want_canopy and not want_occ:
 		return
 	var xf := mmi.global_transform
 	var count := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
 	var crowns: Array[Dictionary] = []
+	var occ_boxes: Array[AABB] = []
 	for i in count:
-		_append_crown(crowns, "%s #%d" % [mmi.name, i], box, xf * mm.get_instance_transform(i))
+		var inst_xf := xf * mm.get_instance_transform(i)
+		if want_canopy:
+			_append_crown(crowns, "%s #%d" % [mmi.name, i], box, inst_xf)
+		if want_occ and _counts_as_occluder(box, inst_xf):
+			occ_boxes.append((inst_xf * box).grow(WORLD_MARGIN_M))
 	_add_group(crowns)
+	_add_occluder_group(occ_boxes)
+
+
+static func _counts_as_occluder(box: AABB, xf: Transform3D) -> bool:
+	var sc := xf.basis.get_scale().abs()
+	var h := box.size.y * sc.y
+	if h < OCCLUDER_MIN_HEIGHT:
+		return false
+	var spread := maxf(box.size.x * sc.x, box.size.z * sc.z)
+	return spread <= h * OCCLUDER_MAX_SPREAD
+
+
+func _add_occluder_group(boxes: Array[AABB]) -> void:
+	if boxes.is_empty():
+		return
+	var bounds := boxes[0]
+	for b in boxes:
+		bounds = bounds.merge(b)
+	occluders.append({"bounds": bounds, "boxes": boxes})
+
+
+## Whether the world-space segment `from -> to` intersects any cached visual occluder
+## (bushes, boulders, trunks, GLB canopies >= OCCLUDER_MIN_HEIGHT).
+func occluder_hit(from: Vector3, to: Vector3) -> bool:
+	for group in occluders:
+		if (group.bounds as AABB).intersects_segment(from, to) == null:
+			continue
+		for b: AABB in group.boxes:
+			if b.intersects_segment(from, to) != null:
+				return true
+	return false
 
 
 static func _append_crown(

@@ -662,19 +662,21 @@ func test_true_lbs_skinned_soles_plinth_rim_and_collapse_across_all_six_archetyp
 
 		var foot_meshes: Array[MeshInstance3D] = [view.assembler.body_mesh]
 		for mi in view.assembler.get_equipped_meshes("feet"):
-			foot_meshes.append(mi)
-		var cached_feet := _cache_lbs_meshes(foot_meshes, skel, 0.45)
+			if not foot_meshes.has(mi):
+				foot_meshes.append(mi)
+		var cached_feet := _cache_lbs_meshes(foot_meshes, skel, 0.45, -1)
 
 		var solid_meshes: Array[MeshInstance3D] = [view.assembler.body_mesh]
 		var flowing_meshes: Array[MeshInstance3D] = []
 		for slot_v in view.assembler.get_equipped_garments().keys():
-			for mi in view.assembler.get_equipped_meshes(String(slot_v)):
-				if clamp_meshes.has(mi):
-					flowing_meshes.append(mi)
-				else:
+			for mi: MeshInstance3D in view.assembler.get_equipped_meshes(String(slot_v)):
+				var merged := mi.mesh != null and mi.mesh.has_meta(&"merged_garments")
+				if (merged or not clamp_meshes.has(mi)) and not solid_meshes.has(mi):
 					solid_meshes.append(mi)
-		var cached_solid := _cache_lbs_meshes(solid_meshes, skel, 99.0)
-		var cached_flowing := _cache_lbs_meshes(flowing_meshes, skel, 99.0)
+				if clamp_meshes.has(mi) and not flowing_meshes.has(mi):
+					flowing_meshes.append(mi)
+		var cached_solid := _cache_lbs_meshes(solid_meshes, skel, 99.0, -1)
+		var cached_flowing := _cache_lbs_meshes(flowing_meshes, skel, 99.0, 1)
 
 		var skin_res := {
 			"min_y": 999.0,
@@ -1043,7 +1045,7 @@ static func _apply_shader_floor_clamp(world_y: float, floor_y: float, weight: fl
 
 
 static func _cache_lbs_meshes(
-	meshes: Array[MeshInstance3D], skel: Skeleton3D, max_rest_y: float
+	meshes: Array[MeshInstance3D], skel: Skeleton3D, max_rest_y: float, flow_filter: int = 0
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for mi in meshes:
@@ -1064,6 +1066,7 @@ static func _cache_lbs_meshes(
 		var all_b := PackedInt32Array()
 		var all_w := PackedFloat32Array()
 		var bs_count := mi.get_blend_shape_count()
+		var is_merged := mi.mesh.has_meta(&"merged_garments")
 		for s in mi.mesh.get_surface_count():
 			var arrays := mi.mesh.surface_get_arrays(s)
 			if arrays.is_empty():
@@ -1073,6 +1076,12 @@ static func _cache_lbs_meshes(
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 			if bones.is_empty() or weights.is_empty():
 				continue
+			var uv2: PackedVector2Array = (
+				arrays[Mesh.ARRAY_TEX_UV2]
+				if is_merged and arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array
+				else PackedVector2Array()
+			)
+			var filter_flow := is_merged and flow_filter != 0 and uv2.size() == verts.size()
 			var stride := bones.size() / maxi(1, verts.size())
 			var bs_arrays := mi.mesh.surface_get_blend_shape_arrays(s)
 			var active_bs: Array[int] = []
@@ -1083,6 +1092,8 @@ static func _cache_lbs_meshes(
 					active_bs.append(bi)
 					active_w.append(w)
 			for vi in verts.size():
+				if filter_flow and (flow_filter < 0) == (uv2[vi].y > 0.001):
+					continue
 				var v := verts[vi]
 				for ai in active_bs.size():
 					var bv: PackedVector3Array = bs_arrays[active_bs[ai]][Mesh.ARRAY_VERTEX]

@@ -659,8 +659,17 @@ static func _extract_foot_sole_contacts(
 			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 			var stride := bones.size() / maxi(1, mverts.size()) if not bones.is_empty() else 0
+			var is_merged := mesh.has_meta(&"merged_garments")
+			var uv2: PackedVector2Array = (
+				arrays[Mesh.ARRAY_TEX_UV2]
+				if is_merged and arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array
+				else PackedVector2Array()
+			)
+			var check_flow := is_merged and uv2.size() == mverts.size()
 
 			for vi in mverts.size():
+				if check_flow and uv2[vi].y > 0.001:
+					continue
 				var v := mverts[vi]
 				if v.y < min_y:
 					min_y = v.y
@@ -768,10 +777,19 @@ static func _extract_collapse_clearances(
 			var stride := bones.size() / maxi(1, vcount)
 			var j_lim := mini(stride, 4)
 			var skirt_cut := pel_y - 0.05
+			var is_merged := mesh.has_meta(&"merged_garments")
+			var uv2: PackedVector2Array = (
+				arrays[Mesh.ARRAY_TEX_UV2]
+				if is_merged and arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array
+				else PackedVector2Array()
+			)
+			var check_flow := is_merged and uv2.size() == vcount
 			for vi in vcount:
+				if check_flow and uv2[vi].y > 0.001:
+					continue
 				var v := mverts[vi]
 				var vy := v.y
-				if skip_skirt and vy < skirt_cut:
+				if not check_flow and skip_skirt and vy < skirt_cut:
 					continue
 				var base := vi * stride
 				var dom_slot := -1

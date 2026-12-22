@@ -25,6 +25,7 @@ uniform bool use_root_tip_gradient = true;
 // True for bold tabletop eyebrows/eyelashes (extra face shadow protection & thicker alpha fill).
 uniform bool is_facial_hair_card = false;
 uniform float fold_ink_strength : hint_range(0.0, 0.6) = 0.16;
+uniform bool use_vertex_color = false;
 
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
@@ -95,7 +96,8 @@ void fragment() {
 		grad = mix(root_color_tint.rgb, tip_color_tint.rgb, smoothstep(0.06, 0.90, UV.y));
 	}
 	vec3 card_alb = mix(vec3(1.0), texture(hair_albedo_tex, UV).rgb, is_facial_hair_card ? 0.35 : 0.65);
-	vec3 col = hair_color.rgb * tint_0.rgb * card_alb * grad * strand_var * mix(0.80, 1.0, ao);
+	vec3 base_tint = use_vertex_color ? (COLOR.rgb * tint_0.rgb) : (hair_color.rgb * tint_0.rgb);
+	vec3 col = base_tint * card_alb * grad * strand_var * mix(0.80, 1.0, ao);
 
 	// Bind/UV-space gouache brushstroke clumps + subtle clump crease ink.
 	float pn = p_noise(vec3(UV * vec2(7.0, 3.5), 2.1));

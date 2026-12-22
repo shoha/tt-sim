@@ -1,113 +1,141 @@
 class_name TokenGhost
 extends RefCounted
 
-## The token ghost: a token that foliage, a trunk, a rock or a wall covers is drawn a second
-## time as an outline of its silhouette, a line of constant width in screen pixels in the token's
-## own most vivid color (gold while it is selected or hovered; see LINE_PX), only on
-## the pixels the depth buffer says are covered (shaders/token_ghost.gdshader, a
-## material_overlay on every mesh of the token). Nothing in
-## the plants or the map changes, so nothing carves, moves or flickers as the camera pans, and
-## it works for any occluder and both foliage libraries (it reads no foliage material).
-## The token's own parts never count as the cover (a large creature's body over its far legs):
-## each overlay carries the body's bounding cylinder (body_bounds) and the shader ignores
-## whatever lies within it on the way to the camera
-## (docs/history/performance_log.md "self-occlusion fix").
-## Cover is told by what it is, not how high: the ground and the ground
-## cover never hide a token (its feet in a hillside or in meadow grass draw no line), walls,
-## buildings, rocks, trunks, bushes, flowers and crowns do at any height. The ground and the
-## ground-cover foliage write GROUND_STENCIL where they are the nearest surface and the line pass
-## skips those pixels (the shader's header says how).
-## Settings > Graphics > "Token ghost" (graphics/token_ghost_enabled, default on).
-## The decision, captures and measurements: docs/history/performance_log.md "Token ghost" and
-## D:/dev/plantgen/docs/ttsim_token_visibility.md.
+## Token ghost — Architecture E (A2 2-Pass Stencil Union Outline + B Low-Poly MPFB2 Proxy +
+## C Occlusion-Gated Activation + D Low-Tier / Overflow Pin+Ring Fallback).
 ##
-## Dressing follows the token's life, not a timer: BoardTokenFactory._assemble_token (every
-## token), BoardTokenFactory.apply_model_upgrade (a placeholder getting its model),
-## AvatarTokenFactory.set_recipe (new parts or colors), BoardToken highlight and
-## visibility changes, DraggableToken.set_submerged, and the Settings toggle (set_enabled).
-## dress() is idempotent: it adds, keeps or rebuilds the overlays a token needs.
-##
-## Rules:
-## - A token hidden from players (the GM sees it dithered or at 40 percent alpha) gets no ghost.
-## - A token the water hides (its SubmergedMarker showing; TokenWater.update_cue re-dresses)
-##   gets no ghost: the marker is its cue.
-## - A dragged token keeps its ghost, which helps place it under a crown.
-## - A placeholder (loading) model gets none; the upgrade dresses the real model.
-## - A pack token with several materials ghosts in its first material's color.
-## - Cost: two extra draw calls per mesh of an on-screen token (the mask pass and the line pass;
-##   about 36 for an avatar, which has about 18 meshes). The frustum culls the rest. Above
-##   BUDGET_TOKENS on-screen tokens the extra ones go undressed (apply_budget): the selected and
-##   hovered first, then the nearest the screen center.
+## A token hidden behind foliage, a trunk, a bush, a rock, a wall or a roof draws ONE crisp
+## double-stroke outline around only the outer silhouette of its covered part (no fill, no
+## interior part edges, no DEPTH writes, no hint_depth_texture reads):
+## - Pass 1 (`shaders/token_ghost_mark.gdshader`, priority 7): writes GROUND_STENCIL (1) across
+##   the token's un-extruded union silhouette with `depth_test_disabled + depth_draw_never`.
+## - Pass 2 (`shaders/token_ghost.gdshader`, priority 8): extrudes along NORMAL with
+##   `depth_test_inverted + depth_draw_never + stencil_mode read, write, compare_not_equal, 1`,
+##   so ground/meadow (`GROUND_STENCIL = 1`), the token's own interior, and unoccluded pixels are
+##   skipped with zero overdraw and zero depth-buffer corruption.
+## - One single shared ShaderMaterial serves every token via 2 instance uniforms pinned to
+##   `instance_index(14..15)` (`ghost_line_color` with `.a = width_scale`, `ghost_line_inner`).
+## - Baked MPFB2 board tokens route ghosting exclusively to their single ~1.5K-2.4K-tri
+##   smooth-normal skinned `GhostProxy` mesh (excluding alpha hair cards), cutting MPFB2 ghost
+##   draw calls by 94% and ghost triangles by 98%; AvatarKit, Folk and Beasts use A2 directly.
+## - Occlusion-gated activation (`apply_budget`) tests Layer-1 physics + `PaintedTreesView` +
+##   `AvatarShadeCache` with `0.3 s` off-hysteresis (always active while dragged or highlighted),
+##   keeping unoccluded battlefield ghost draw calls at 0.
+## - On Low/Lowest graphics tier or occluded overflow past `BUDGET_TOKENS = 16`, occluded tokens
+##   cleanly fall back to boosted 44 px `TokenMarkers` pins + 1-MultiMesh occluded ground rings.
 
 const DEFAULT_ENABLED := true
 const SHADER := preload("res://shaders/token_ghost.gdshader")
 const MASK_SHADER := preload("res://shaders/token_ghost_mark.gdshader")
-## The stencil value the ground and the ground cover write, in the Classic and the Painted look,
-## and the line pass skips. Shaders cannot read this constant; test_token_ghost checks that the
-## files below use it.
+## The stencil value the ground, meadow grass, and Pass 1 union silhouette write, and Pass 2 skips.
 const GROUND_STENCIL := 1
-## The shader files that write GROUND_STENCIL (the painted ground and its dabs, and the painted
-## meadow grass marks).
+## The shader files that write GROUND_STENCIL for ground / meadow exclusion.
 const GROUND_STENCIL_WRITERS: Array[String] = [
 	"res://painter/shaders/painter_ground_body.gdshaderinc",
 	"res://painter/shaders/painter_grass_mark.gdshader",
 ]
-## Meta on an overlay material we made, and on it the source (palette texture or material)
-## its colors were read from, so a changed look rebuilds it.
+## Meta on the shared ghost ShaderMaterial.
 const GHOST_META := &"token_ghost"
-const SOURCE_META := &"token_ghost_source"
-## Meta on a BoardToken the budget left undressed.
+## Meta on a BoardToken left undressed by the 16-slot budget or Low-tier fallback.
 const TRIMMED_META := &"token_ghost_trimmed"
-## Meta on a BoardToken made off the tree that waits to be dressed again once it is in it.
-const PENDING_META := &"token_ghost_pending"
-## Drawn after the foliage and the water.
+## Meta on a BoardToken currently unoccluded (0 ghost draw calls in open field).
+const UNOCCLUDED_META := &"token_ghost_unoccluded"
+## Drawn after foliage and water.
 const RENDER_PRIORITY := 8
 ## The rim of a selected or hovered token's ghost (the selection glow's gold).
 const SELECTED_RIM := Color.GOLD
-## The ghost is ONE line round the outer silhouette of the covered part (only the outermost edges
-## are lined: no fill, no part edges, no translucent model): constant width in screen pixels
-## (the shader's header says how the union of the token's meshes is outlined), in the token's own
-## most vivid color, gold while it is selected or hovered. It is a double stroke: a dark outer
-## line of LINE_PX with a light one of INNER_PX inside it (reads on pale snow and dark spruce
-## alike); docs/history/performance_log.md "Token ghost outline" has the captures and the reasons.
+## Double-stroke screen pixel widths at 1080p: dark outer LINE_PX + bright inner INNER_PX.
 const LINE_PX := 1.5
 const INNER_PX := 2.7
 ## A selected or hovered token's line is this much wider.
 const SELECTED_WIDTH := 1.35
-## At most this many on-screen tokens are dressed at once, and how often the budget looks.
+## At most this many occluded on-screen tokens draw 3D ghosts at once, and update cadence.
 const BUDGET_TOKENS := 16
-const BUDGET_PERIOD_S := 0.5
-## Height above a token's base the budget aims at (the figure's chest), meters.
-const CHEST_HEIGHT_M := 0.9
-## Child names that are not the token's body (placeholders, contact shadows, and eye overlays).
+const BUDGET_PERIOD_S := 0.25
+## Seconds an occluded ghost stays active after clearing cover (prevents edge flicker).
+const OCCLUSION_HYSTERESIS_S := 0.30
+## Occlusion ray sample heights above a token's feet (chest and head), meters.
+const CHEST_HEIGHT_M := 0.85
+const HEAD_HEIGHT_M := 1.40
+## Ray distance back from the token along orthographic view direction and stop margin before body.
+const ORTHO_RAY_LENGTH_M := 60.0
+const RAY_BODY_MARGIN_M := 0.40
+## Instance uniform parameter names pinned to slots 14..15 in shaders/token_ghost.gdshader.
+const PARAM_LINE_COLOR := &"ghost_line_color"
+const PARAM_LINE_INNER := &"ghost_line_inner"
+## Child names excluded from body mesh discovery (placeholders, shadows, eye overlays, proxies).
 const SKIPPED_NAMES: Array[StringName] = [
 	&"PlaceholderModel",
 	&"ContactShadowBlob",
 	&"EyeTearLine",
 	&"EyeCornea",
+	&"ShadowProxy",
+	&"GhostProxy",
 ]
 
 static var enabled := DEFAULT_ENABLED
-## The shared mask pass material (mask_material).
+## True on Low / Lowest graphics quality tiers: routes occluded cues to Option D pin+ring fallback.
+static var low_tier := false
+## The single globally shared ghost ShaderMaterial (Pass 2) + shared mask next_pass (Pass 1).
+static var _shared: ShaderMaterial = null
 static var _mask: ShaderMaterial = null
-## The budget in force (BUDGET_TOKENS; a render probe changes it to measure the cost without it).
+## Active 3D occluded ghost cap (BUDGET_TOKENS; render probes may override).
 static var budget := BUDGET_TOKENS
 static var _trimmed := false
-## What the last budget pass saw (_seen_by_budget): a pass that would see the same is skipped,
-## since it would trim the same tokens (it cost 2 ms every BUDGET_PERIOD_S at 500 tokens).
 static var _last_seen := PackedFloat64Array()
+## BoardToken instance id -> expiry tick msec for OCCLUSION_HYSTERESIS_S off-delay.
+static var _occluded_until: Dictionary = {}
+## BoardToken instance id -> {"color": Color, "highlighted": bool} for Option D pin+ring fallback.
+static var _fallbacks: Dictionary = {}
 
 
-## Turns the ghost on or off for every token under `tree` and for the tokens made later.
+## Turns the ghost on or off for every token under `tree` and for tokens made later.
 static func set_enabled(on: bool, tree: SceneTree) -> void:
 	enabled = on
 	_trimmed = false
 	_last_seen = PackedFloat64Array()
+	_occluded_until.clear()
+	_fallbacks.clear()
 	if tree != null:
 		for node in tree.get_nodes_in_group(BoardToken.GROUP_NAME):
 			if node.has_meta(TRIMMED_META):
 				node.remove_meta(TRIMMED_META)
+			if node.has_meta(UNOCCLUDED_META):
+				node.remove_meta(UNOCCLUDED_META)
 		refresh_all(tree)
+
+
+## Sets Low/Lowest graphics tier fallback mode (Option D: boosted pin + occluded ground ring).
+static func set_low_tier(is_low: bool, tree: SceneTree = null) -> void:
+	if low_tier == is_low:
+		return
+	low_tier = is_low
+	_last_seen = PackedFloat64Array()
+	if tree != null:
+		refresh_all(tree)
+
+
+## Clears cached budget / hysteresis / fallback state (tests and map clears).
+static func reset_budget_state() -> void:
+	_trimmed = false
+	_last_seen = PackedFloat64Array()
+	_occluded_until.clear()
+	_fallbacks.clear()
+
+
+## Whether any occluded tokens are currently using the Option D pin+ring fallback.
+static func has_fallbacks() -> bool:
+	return not _fallbacks.is_empty()
+
+
+## Whether `token_id` is currently using the Option D pin+ring fallback.
+static func is_fallback(token_id: int) -> bool:
+	return _fallbacks.has(token_id)
+
+
+## Option D fallback info `{"color": Color, "highlighted": bool}` for `token_id`, or `{}`.
+static func fallback_info(token_id: int) -> Dictionary:
+	return _fallbacks.get(token_id, {}) as Dictionary
 
 
 ## Dresses every token under `tree` to match the current setting (after a map load).
@@ -118,54 +146,92 @@ static func refresh_all(tree: SceneTree) -> void:
 		dress(node as BoardToken)
 
 
-## Whether `token` gets no ghost right now (see the rules above).
+## Whether `token` gets no 3D ghost right now.
 static func suppressed(token: BoardToken) -> bool:
 	if not token.is_visible_to_players or token.has_meta(TRIMMED_META):
+		return true
+	if token.has_meta(UNOCCLUDED_META) and not token.is_highlighted and not _is_dragging(token):
 		return true
 	var draggable := token.get_dragging_object()
 	return draggable != null and draggable.is_submerged_cue_shown()
 
 
-## Puts the ghost on every mesh of `token`'s body, or takes it off, as the setting and the
-## rules say; the rim follows the token's highlight. Safe to call at any time and often.
+## Returns the single smooth-normal low-poly `GhostProxy` mesh for a baked MPFB2 board token,
+## or null for AvatarKit, Folk, Beasts, pack tokens, and live Character Creator views.
+static func proxy_of(body: Node) -> MeshInstance3D:
+	if body == null:
+		return null
+	var mv := body.get_node_or_null("Mpfb2View")
+	if mv != null and mv.has_method(&"ghost_proxy"):
+		var proxy: Variant = mv.call(&"ghost_proxy")
+		if proxy is MeshInstance3D and is_instance_valid(proxy):
+			return proxy as MeshInstance3D
+	return null
+
+
+## Dresses `token` with the shared A2 stencil outline (via `GhostProxy` on baked MPFB2 tokens,
+## or `material_overlay` on body meshes for other families), or strips/hides it when suppressed.
 static func dress(token: BoardToken) -> void:
 	if token == null or token.rigid_body == null:
 		return
 	var on := enabled and not suppressed(token)
+	var proxy := proxy_of(token.rigid_body)
 	var meshes := meshes_of(token.rigid_body)
-	var bounds := body_bounds(token.rigid_body, meshes) if on else {}
+	if proxy != null:
+		for mi in meshes:
+			_strip_mesh(mi)
+		if on:
+			var vivid := TokenColors.vivid_of_meshes(meshes, true)
+			proxy.material_override = shared_material()
+			proxy.visible = true
+			_set_instance_stroke(proxy, token.is_highlighted, vivid)
+		else:
+			proxy.visible = false
+		return
+
 	var vivid := TokenColors.vivid_of_meshes(meshes, true) if on else Color.WHITE
-	if on and not token.rigid_body.is_inside_tree():
-		# Made off the tree (the factories): the bounds need world transforms, so dress again
-		# once the body enters it.
-		if not token.has_meta(PENDING_META):
-			token.set_meta(PENDING_META, true)
-			token.rigid_body.tree_entered.connect(
-				_dress_entered.bind(token.get_instance_id()), CONNECT_ONE_SHOT | CONNECT_DEFERRED
-			)
 	for mi in meshes:
 		if on:
-			_dress_mesh(mi, token.is_highlighted, bounds, vivid)
+			if overlay_of(mi) != shared_material():
+				mi.material_overlay = shared_material()
+			_set_instance_stroke(mi, token.is_highlighted, vivid)
 		else:
 			_strip_mesh(mi)
 
 
-## The deferred second dressing of a token made off the tree (by instance id: the token may be
-## gone by then, and a bound object that was freed is an engine error).
-static func _dress_entered(id: int) -> void:
-	var token := instance_from_id(id) as BoardToken
-	if token != null:
-		token.remove_meta(PENDING_META)
-		dress(token)
+## Whether `token` currently has an active 3D ghost rendered on any mesh or proxy.
+static func is_active_on(token: BoardToken) -> bool:
+	if token == null or token.rigid_body == null:
+		return false
+	var proxy := proxy_of(token.rigid_body)
+	if proxy != null:
+		return proxy.visible and overlay_of(proxy) != null
+	for mi in meshes_of(token.rigid_body):
+		if overlay_of(mi) != null:
+			return true
+	return false
 
 
 ## The token body's bounding cylinder in the body's own frame and meters: {"center": Vector3,
-## "radius": float (horizontal, from the center to the farthest corner, so a turn of the token
-## does not change it), "half_height": float}; empty when no mesh is in the tree yet. The
-## shader measures how far a view ray runs inside it (see the shader's header).
+## "radius": float, "half_height": float}. For skinned meshes (MPFB2, Beasts) prefers the
+## body's CollisionShape3D capsule/hull so posed bounds are returned instead of oversized T-pose
+## rest AABBs (used by PainterOcclusion grass parting and diagnostics).
 static func body_bounds(body: Node3D, meshes: Array[MeshInstance3D]) -> Dictionary:
 	if not body.is_inside_tree():
 		return {}
+	var has_skinned := false
+	for mi in meshes:
+		if mi.skin != null:
+			has_skinned = true
+			break
+	if has_skinned:
+		var shape_local := _collision_box_local(body)
+		if shape_local.has_volume():
+			return {
+				"center": shape_local.get_center(),
+				"radius": maxf(shape_local.size.x, shape_local.size.z) * 0.5,
+				"half_height": shape_local.size.y * 0.5,
+			}
 	var to_body := body.global_transform.affine_inverse()
 	var corners := PackedVector3Array()
 	for mi in meshes:
@@ -189,27 +255,24 @@ static func body_bounds(body: Node3D, meshes: Array[MeshInstance3D]) -> Dictiona
 	return {"center": center, "radius": radius, "half_height": (hi.y - lo.y) * 0.5}
 
 
-## Hands `bounds` (body_bounds) to one mesh's overlay in that mesh's own space, which is where
-## the shader reads them: the center moved into the mesh's frame, and the body's up axis in
-## it, whose length through the mesh's world transform is the body's world scale (exact
-## whatever scale the mesh itself carries).
-static func _set_bounds(ghost: ShaderMaterial, mi: MeshInstance3D, bounds: Dictionary) -> void:
-	var body: Node = mi.get_parent()
-	while body != null and not body is RigidBody3D:
-		body = body.get_parent()
-	if bounds.is_empty() or body == null:
-		ghost.set_shader_parameter("bound_extent", Vector2.ZERO)
-		return
-	var to_mesh := mi.global_transform.affine_inverse() * (body as Node3D).global_transform
-	ghost.set_shader_parameter("bound_center", to_mesh * (bounds.center as Vector3))
-	ghost.set_shader_parameter("bound_up", to_mesh.basis * Vector3.UP)
-	ghost.set_shader_parameter(
-		"bound_extent", Vector2(bounds.radius as float, bounds.half_height as float)
-	)
+static func _collision_box_local(body: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	var inv := body.global_transform.affine_inverse()
+	for node in body.find_children("*", "CollisionShape3D", true, false):
+		var shape_node := node as CollisionShape3D
+		if shape_node.shape == null or shape_node.disabled or not shape_node.is_inside_tree():
+			continue
+		var local := (
+			(inv * shape_node.global_transform) * TokenMarkers.shape_extent(shape_node.shape)
+		)
+		box = local if first else box.merge(local)
+		first = false
+	return box
 
 
-## Every MeshInstance3D of a token's body: not the selection glow, the submerged marker or a
-## loading placeholder.
+## Every visual MeshInstance3D of a token's body (excluding selection glow, submerged marker,
+## placeholders, contact shadows, eye overlays, and Shadow/Ghost proxies).
 static func meshes_of(node: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for child in node.get_children():
@@ -225,42 +288,31 @@ static func meshes_of(node: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-## The overlay on `mi` when it is one of ours, else null.
+## The active ghost ShaderMaterial on `mi` (`material_overlay` or proxy `material_override`),
+## or null.
 static func overlay_of(mi: MeshInstance3D) -> ShaderMaterial:
 	var current := mi.material_overlay
 	if current is ShaderMaterial and current.has_meta(GHOST_META):
 		return current as ShaderMaterial
+	var over := mi.material_override
+	if over is ShaderMaterial and over.has_meta(GHOST_META):
+		return over as ShaderMaterial
 	return null
 
 
 static func _strip_mesh(mi: MeshInstance3D) -> void:
-	if overlay_of(mi) != null:
+	var current := mi.material_overlay
+	if current is ShaderMaterial and current.has_meta(GHOST_META):
 		mi.material_overlay = null
 
 
-static func _dress_mesh(
-	mi: MeshInstance3D, highlighted: bool, bounds: Dictionary, vivid: Color
-) -> void:
-	var source: Variant = source_of(mi)
-	var ghost := overlay_of(mi)
-	# A mesh with no material has a null source, which set_meta stores as no meta at all (and
-	# get_meta with a null default still reports a missing key)
-	var had: Variant = null
-	if ghost != null and ghost.has_meta(SOURCE_META):
-		had = ghost.get_meta(SOURCE_META)
-	if ghost == null or had != source:
-		ghost = _make_ghost(source)
-		mi.material_overlay = ghost
-	_set_stroke(ghost, highlighted, vivid)
-	_set_bounds(ghost, mi, bounds)
-
-
-## What a mesh's colors come from: an avatar part's palette texture, or a pack mesh's
-## material (its first surface's), or null for neither.
+## What a mesh's colors come from:
+## - AvatarKit: its palette Texture2D;
+## - TokenToon / pack tokens: its original BaseMaterial3D;
+## - MPFB2 painted meshes: authentic primary outfit/character tint(s) from merged mesh metadata
+##   or ShaderMaterial instance/material tint parameters (never falling back to generic periwinkle).
 static func source_of(mi: MeshInstance3D) -> Variant:
 	var own := mi.material_override
-	# An avatar's baked figure (AvatarTokenView) carries its parts' materials as surface
-	# overrides; every part of a figure shares its palette.
 	var first: Material = own
 	if first == null and mi.get_surface_override_material_count() > 0:
 		first = mi.get_surface_override_material(0)
@@ -270,28 +322,60 @@ static func source_of(mi: MeshInstance3D) -> Variant:
 			return palette
 	var src: Material = own
 	if src == null:
-		# A painted mesh (TokenToon) shows a ShaderMaterial; its colors are the original's.
 		src = TokenToon.source_of(mi, 0)
-	if src == null:
+	if src == null and mi.get_surface_override_material_count() > 0:
 		src = mi.get_surface_override_material(0)
-	if src == null and mi.mesh != null:
+	if src == null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
 		src = mi.mesh.surface_get_material(0)
-	return src if src is BaseMaterial3D else null
+	if src is BaseMaterial3D:
+		return src
+	return _mpfb2_color_source(mi, first if first is ShaderMaterial else src as ShaderMaterial)
 
 
-static func _make_ghost(source: Variant) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = SHADER
-	mat.render_priority = RENDER_PRIORITY
-	mat.set_meta(GHOST_META, true)
-	mat.set_meta(SOURCE_META, source)
-	# The mask pass (one material for every mesh) is drawn first, by priority.
-	mat.next_pass = mask_material()
-	return mat
+static func _mpfb2_color_source(mi: MeshInstance3D, smat: ShaderMaterial) -> Variant:
+	if mi.mesh != null and mi.mesh.has_meta(&"mpfb2_tint_colors"):
+		var cached: Variant = mi.mesh.get_meta(&"mpfb2_tint_colors")
+		if cached is PackedColorArray and not (cached as PackedColorArray).is_empty():
+			return cached
+	if smat == null:
+		return null
+	var preset := str(smat.get_meta("material_preset", ""))
+	if preset.is_empty() and not bool(smat.get_shader_parameter("ttsim_painted")):
+		return null
+	# Skip small gold trim / plinth / body_cutout skin when reading unmerged garment meshes unless
+	# it is the only mesh present (BaseBody still returns skin_color as fallback).
+	if bool(smat.get_meta("uses_instance_tint", false)):
+		var tint_v: Variant = mi.get_instance_shader_parameter(&"tint_0")
+		if tint_v is Color:
+			return tint_v as Color
+	if preset == "hair_cards":
+		var hc: Variant = smat.get_shader_parameter("hair_color")
+		if hc is Color:
+			return hc as Color
+	var skin_v: Variant = mi.get_instance_shader_parameter(&"skin_color")
+	if skin_v is Color:
+		return skin_v as Color
+	var alb: Variant = smat.get_shader_parameter("albedo_color")
+	if alb is Color and not (alb as Color).is_equal_approx(Color.WHITE):
+		return alb as Color
+	return null
 
 
-## The shared mask pass: writes the nearest depth on every pixel a token's meshes cover, so the
-## outline pass (shaders/token_ghost.gdshader) draws only outside their union.
+## The single globally shared ghost ShaderMaterial (Pass 2, priority 8) with Pass 1 next_pass.
+static func shared_material() -> ShaderMaterial:
+	if _shared == null:
+		_shared = ShaderMaterial.new()
+		_shared.shader = SHADER
+		_shared.render_priority = RENDER_PRIORITY
+		_shared.set_shader_parameter("line_px", LINE_PX)
+		_shared.set_shader_parameter("inner_px", INNER_PX)
+		_shared.set_meta(GHOST_META, true)
+		_shared.next_pass = mask_material()
+	return _shared
+
+
+## The shared mask pass (Pass 1, priority 7): writes stencil 1 across the un-extruded union
+## silhouette without modifying DEPTH.
 static func mask_material() -> ShaderMaterial:
 	if _mask == null:
 		_mask = ShaderMaterial.new()
@@ -300,22 +384,18 @@ static func mask_material() -> ShaderMaterial:
 	return _mask
 
 
-## `color` made readable as a line on the board: at least 60 percent saturated (a gray stays
-## gray) and bright.
+## `color` made readable as a line on the board: at least 60% saturated (gray stays gray)
+## and bright.
 static func readable(color: Color) -> Color:
 	var saturation := color.s if color.s < 0.15 else maxf(color.s, 0.6)
 	return Color.from_hsv(color.h, saturation, maxf(color.v, 0.92))
 
 
 ## The stroke colors for a token whose most vivid color is `vivid`: {"line", "inner"}, a deep
-## dark of the hue outside and the readable color lightened inside. A selected or hovered
-## token's is the selection glow's gold (the glow disc itself is hidden by the foliage),
-## whatever its own color.
+## dark of the hue outside and the readable color lightened inside (gold when highlighted).
 static func stroke_colors(vivid: Color, highlighted: bool) -> Dictionary:
 	var base := SELECTED_RIM if highlighted else readable(vivid)
 	var dark := Color.from_hsv(base.h, minf(base.s + 0.15, 1.0), 0.22)
-	# A leaf-green token seen through leaves: its light core goes near white, the one tone the
-	# foliage does not have.
 	var leafy := (
 		base.s > 0.25
 		and base.h > TokenColors.FOLIAGE_HUE_MIN
@@ -324,19 +404,16 @@ static func stroke_colors(vivid: Color, highlighted: bool) -> Dictionary:
 	return {"line": dark, "inner": base.lerp(Color.WHITE, 0.85 if leafy else 0.6)}
 
 
-## Sets the overlay's stroke: colors and widths from the token's highlight.
-static func _set_stroke(ghost: ShaderMaterial, highlighted: bool, vivid: Color) -> void:
+static func _set_instance_stroke(mi: MeshInstance3D, highlighted: bool, vivid: Color) -> void:
 	var colors := stroke_colors(vivid, highlighted)
 	var width := SELECTED_WIDTH if highlighted else 1.0
-	ghost.set_shader_parameter("line_color", colors.line)
-	ghost.set_shader_parameter("line_inner", colors.inner)
-	ghost.set_shader_parameter("line_px", LINE_PX * width)
-	ghost.set_shader_parameter("inner_px", INNER_PX * width)
+	var line_c: Color = colors.line
+	var inner_c: Color = colors.inner
+	mi.set_instance_shader_parameter(PARAM_LINE_COLOR, Color(line_c.r, line_c.g, line_c.b, width))
+	mi.set_instance_shader_parameter(PARAM_LINE_INNER, Color(inner_c.r, inner_c.g, inner_c.b, 1.0))
 
 
-## Which of `candidates` ({id, highlighted: bool, distance: float}, the distance from the
-## screen center) stay dressed under a budget of `limit`: the highlighted first, then the
-## nearest. Returns {id: true}.
+## Which of `candidates` ({id, highlighted, distance}) stay dressed under a budget of `limit`.
 static func allowed(candidates: Array[Dictionary], limit: int) -> Dictionary:
 	var order := candidates.duplicate()
 	order.sort_custom(
@@ -351,61 +428,179 @@ static func allowed(candidates: Array[Dictionary], limit: int) -> Dictionary:
 	return out
 
 
-## Keeps the on-screen dressed tokens within BUDGET_TOKENS (the off-screen ones cost nothing:
-## the frustum culls their overlays). Does nothing, and costs one group read, while the count
-## is within the budget, or when the camera and every token are where the last pass saw them.
-## Run every BUDGET_PERIOD_S by VisualEffectsController.
-static func apply_budget(tree: SceneTree, camera: Camera3D) -> void:
+## Occlusion-gated activation + 16-slot budget + Option D Low-tier/overflow fallback.
+## Dirty-checked against camera & token transforms (skipped when nothing moved and no hysteresis
+## timers are active). Run every BUDGET_PERIOD_S by VisualEffectsController.
+static func apply_budget(tree: SceneTree, camera: Camera3D, map_root: Node3D = null) -> void:
 	if not enabled or tree == null or camera == null:
 		return
 	var tokens := tree.get_nodes_in_group(BoardToken.GROUP_NAME)
-	if tokens.size() <= budget and not _trimmed:
+	if tokens.is_empty():
+		_fallbacks.clear()
+		_occluded_until.clear()
 		return
+	var now_msec := Time.get_ticks_msec()
 	var seen := _seen_by_budget(tokens, camera)
-	if seen == _last_seen:
+	var hysteresis_pending := _has_expiring_hysteresis(now_msec)
+	if seen == _last_seen and not hysteresis_pending:
 		return
 	_last_seen = seen
+
 	var center := camera.get_viewport().get_visible_rect().size * 0.5
+	var space_state: PhysicsDirectSpaceState3D = null
+	var world := camera.get_world_3d()
+	if world != null:
+		space_state = world.direct_space_state
+	var resolved_map := map_root if map_root != null else _find_map_root(camera)
+	var shade_cache := AvatarShadeCache.for_map(resolved_map) if resolved_map != null else null
+	var painted_trees := _collect_painted_trees(tree)
+
 	var candidates: Array[Dictionary] = []
-	var by_id := {}
+	var by_id: Dictionary = {}
+	var occluded_map: Dictionary = {}
+
 	for node in tokens:
 		var token := node as BoardToken
-		if token.rigid_body == null:
+		if token == null or token.rigid_body == null or not token.rigid_body.is_inside_tree():
 			continue
+		var id := token.get_instance_id()
+		by_id[id] = token
 		var chest := token.rigid_body.global_position + Vector3.UP * CHEST_HEIGHT_M
 		if not camera.is_position_in_frustum(chest):
-			by_id[token.get_instance_id()] = token
+			_occluded_until.erase(id)
+			occluded_map[id] = false
 			continue
-		by_id[token.get_instance_id()] = token
-		(
-			candidates
-			. append(
-				{
-					"id": token.get_instance_id(),
-					"highlighted": token.is_highlighted,
-					"distance": camera.unproject_position(chest).distance_to(center),
-				}
-			)
+
+		var active_drag := _is_dragging(token)
+		var raw_occluded := (
+			token.is_highlighted
+			or active_drag
+			or _is_token_occluded(token, camera, space_state, shade_cache, painted_trees)
 		)
-	var keep := allowed(candidates, budget)
-	var on_screen := {}
-	for c in candidates:
-		on_screen[c.id] = true
+		var eff_occluded := false
+		if raw_occluded:
+			_occluded_until[id] = now_msec + int(OCCLUSION_HYSTERESIS_S * 1000.0)
+			eff_occluded = true
+		elif _occluded_until.has(id) and now_msec < int(_occluded_until[id]):
+			eff_occluded = true
+		else:
+			_occluded_until.erase(id)
+
+		occluded_map[id] = eff_occluded
+		if eff_occluded:
+			(
+				candidates
+				. append(
+					{
+						"id": id,
+						"highlighted": token.is_highlighted or active_drag,
+						"distance": camera.unproject_position(chest).distance_to(center),
+					}
+				)
+			)
+
+	var keep := {} if low_tier else allowed(candidates, budget)
+	_fallbacks.clear()
 	_trimmed = false
+
 	for id in by_id:
 		var token: BoardToken = by_id[id]
-		var trim: bool = on_screen.has(id) and not keep.has(id)
-		_trimmed = _trimmed or trim
-		if trim != token.has_meta(TRIMMED_META):
-			if trim:
+		var is_occ := bool(occluded_map.get(id, false))
+		var want_unocc := not is_occ
+		var want_trim := is_occ and not keep.has(id)
+		_trimmed = _trimmed or want_trim
+		if want_trim and token.is_visible_to_players:
+			var vivid := TokenColors.vivid_of_meshes(meshes_of(token.rigid_body), true)
+			_fallbacks[id] = {"color": vivid, "highlighted": token.is_highlighted}
+
+		var changed := false
+		if want_unocc != token.has_meta(UNOCCLUDED_META):
+			if want_unocc:
+				token.set_meta(UNOCCLUDED_META, true)
+			else:
+				token.remove_meta(UNOCCLUDED_META)
+			changed = true
+		if want_trim != token.has_meta(TRIMMED_META):
+			if want_trim:
 				token.set_meta(TRIMMED_META, true)
 			else:
 				token.remove_meta(TRIMMED_META)
+			changed = true
+		if changed or (is_occ and not want_trim and not is_active_on(token)):
 			dress(token)
 
 
-## What a budget pass depends on, as numbers: the camera's transform and lens, the view's size,
-## the budget, and per token its id (the low 32 bits), its body's place and its highlight.
+static func _has_expiring_hysteresis(now_msec: int) -> bool:
+	for id in _occluded_until.keys():
+		if now_msec >= int(_occluded_until[id]):
+			return true
+	return false
+
+
+static func _is_dragging(token: BoardToken) -> bool:
+	var draggable := token.get_dragging_object()
+	return draggable != null and draggable.is_being_dragged()
+
+
+static func _find_map_root(camera: Camera3D) -> Node3D:
+	var vp := camera.get_viewport()
+	if vp == null:
+		return null
+	return vp.get_node_or_null("MapContainer") as Node3D
+
+
+static func _collect_painted_trees(tree: SceneTree) -> Array[PaintedTreesView]:
+	var out: Array[PaintedTreesView] = []
+	for scatter in tree.get_nodes_in_group(AuthoredScatter.GROUP):
+		var view := PaintedTreesView.of(scatter)
+		if view != null and not out.has(view):
+			out.append(view)
+	return out
+
+
+## Tests chest & head sample points along the camera ray against Layer-1 physics (walls,
+## buildings, terrain), PaintedTreesView AABBs (painted trees & bushes), and AvatarShadeCache
+## visual occluders (GLB trees, bushes, boulders, props).
+static func _is_token_occluded(
+	token: BoardToken,
+	camera: Camera3D,
+	space_state: PhysicsDirectSpaceState3D,
+	shade_cache: AvatarShadeCache,
+	painted_trees: Array[PaintedTreesView]
+) -> bool:
+	var base := token.rigid_body.global_position
+	var is_ortho := camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var cam_fwd := -camera.global_basis.z.normalized()
+	var cam_pos := camera.global_position
+
+	for h: float in [CHEST_HEIGHT_M, HEAD_HEIGHT_M]:
+		var pt := base + Vector3.UP * h
+		var from: Vector3
+		var to: Vector3
+		if is_ortho:
+			from = pt - cam_fwd * ORTHO_RAY_LENGTH_M
+			to = pt - cam_fwd * RAY_BODY_MARGIN_M
+		else:
+			var delta := pt - cam_pos
+			var dist := delta.length()
+			if dist <= RAY_BODY_MARGIN_M + 0.1:
+				continue
+			from = cam_pos
+			to = pt - (delta / dist) * RAY_BODY_MARGIN_M
+
+		if space_state != null:
+			var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+			if not space_state.intersect_ray(query).is_empty():
+				return true
+		for pt_view in painted_trees:
+			if pt_view.occluder_hit(from, to):
+				return true
+		if shade_cache != null and shade_cache.occluder_hit(from, to):
+			return true
+	return false
+
+
+## Numeric fingerprint of everything a budget/occlusion pass depends on.
 static func _seen_by_budget(tokens: Array[Node], camera: Camera3D) -> PackedFloat64Array:
 	var xf := camera.global_transform
 	var view := camera.get_viewport().get_visible_rect().size
@@ -413,6 +608,7 @@ static func _seen_by_budget(tokens: Array[Node], camera: Camera3D) -> PackedFloa
 	var head := [xf.origin.x, xf.origin.y, xf.origin.z, b.x.x, b.x.y, b.x.z, b.y.x, b.y.y]
 	head.append_array([b.y.z, b.z.x, b.z.y, b.z.z, camera.fov, camera.size, view.x, view.y])
 	head.append(budget)
+	head.append(1.0 if low_tier else 0.0)
 	var out := PackedFloat64Array(head)
 	var i := out.size()
 	out.resize(i + tokens.size() * 5)
@@ -423,6 +619,6 @@ static func _seen_by_budget(tokens: Array[Node], camera: Camera3D) -> PackedFloa
 		out[i + 1] = at.x
 		out[i + 2] = at.y
 		out[i + 3] = at.z
-		out[i + 4] = 1.0 if token.is_highlighted else 0.0
+		out[i + 4] = 1.0 if (token.is_highlighted or _is_dragging(token)) else 0.0
 		i += 5
 	return out

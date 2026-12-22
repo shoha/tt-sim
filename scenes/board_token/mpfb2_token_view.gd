@@ -225,6 +225,9 @@ func _apply_tints_only(colors: Dictionary, mat_tints: Dictionary) -> void:
 	assembler.set_skin_color(colors["skin"] as Color)
 	assembler.set_eye_color(colors["eyes"] as Color)
 	assembler.set_eyebrow_color(colors["eyebrows"] as Color)
+	if assembler.is_surfaces_merged():
+		assembler.refresh_merged_tints(mat_tints)
+		return
 	for gid_v in mat_tints.keys():
 		var gid := String(gid_v)
 		var sub: Dictionary = mat_tints[gid_v]
@@ -297,7 +300,9 @@ func bind_animation_tree(anim_tree: Node) -> void:
 			and is_instance_valid(assembler)
 			and assembler.skeleton != null
 		):
-			_animation_tree.call(&"bind_manual_skeleton", assembler.skeleton, _on_lod_step)
+			_animation_tree.call(
+				&"bind_manual_skeleton", assembler.skeleton, _on_lod_step, set_tabletop_lod
+			)
 		if _living_idle_enabled and not _one_shot_stance_id.is_empty() and _emote_timer_s <= 0.0:
 			_emote_timer_s = _rng.randf_range(TABLETOP_EMOTE_MIN_S, TABLETOP_EMOTE_MAX_S)
 	_update_process_enabled()
@@ -428,6 +433,54 @@ func get_mood_override() -> Dictionary:
 	}
 
 
+## Switches baked board-token meshes between cached LOD0 (0) and tabletop LOD1 (1).
+func set_tabletop_lod(level: int) -> void:
+	if keep_live_morphs or assembler == null or not is_instance_valid(assembler):
+		return
+	assembler.set_tabletop_lod(level)
+
+
+## Active tabletop mesh LOD level (0 = LOD0, 1 = LOD1).
+func get_tabletop_lod() -> int:
+	if assembler == null or not is_instance_valid(assembler):
+		return 0
+	return assembler.get_tabletop_lod()
+
+
+## Updates tabletop mesh LOD immediately against `camera` (used by probes & tests).
+func update_tabletop_lod(camera: Camera3D) -> void:
+	if keep_live_morphs or camera == null or assembler == null or not is_instance_valid(assembler):
+		return
+	var cur := assembler.get_tabletop_lod()
+	if camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		if camera.size >= TokenAnimationLod.MESH_LOD1_ORTHO_SIZE:
+			assembler.set_tabletop_lod(1)
+		elif camera.size <= TokenAnimationLod.MESH_LOD0_ORTHO_SIZE:
+			assembler.set_tabletop_lod(0)
+	else:
+		var d := global_position.distance_to(camera.global_position)
+		if d <= TokenAnimationLod.MESH_LOD0_PERSP_DIST_M:
+			assembler.set_tabletop_lod(0)
+		elif d >= TokenAnimationLod.MESH_LOD1_PERSP_DIST_M:
+			assembler.set_tabletop_lod(1)
+		elif cur != 0 and cur != 1:
+			assembler.set_tabletop_lod(0)
+
+
+## The low-poly smooth-normal proxy mesh used by TokenGhost on baked MPFB2 board tokens.
+func ghost_proxy() -> MeshInstance3D:
+	if assembler == null or not is_instance_valid(assembler):
+		return null
+	return assembler.ghost_proxy_mesh
+
+
+## The low-poly SHADOWS_ONLY proxy caster attached to baked MPFB2 board tokens.
+func shadow_proxy() -> MeshInstance3D:
+	if assembler == null or not is_instance_valid(assembler):
+		return null
+	return assembler.shadow_proxy_mesh
+
+
 ## Fades all meshes for the GM's view of a hidden token, or restores full opacity.
 ## Uses clean shader Bayer dither (hidden_fade) on all painterly ShaderMaterial submeshes
 ## without stacking Godot's mesh transparency, falling back to mesh transparency only on
@@ -444,6 +497,13 @@ func set_hidden(hidden: bool) -> void:
 			mi.transparency = mesh_transparency
 			if _has_shader_material(mi):
 				mi.set_instance_shader_parameter(&"hidden_fade", fade)
+	if (
+		assembler != null
+		and is_instance_valid(assembler)
+		and assembler.shadow_proxy_mesh != null
+		and is_instance_valid(assembler.shadow_proxy_mesh)
+	):
+		assembler.shadow_proxy_mesh.visible = not hidden
 	_sync_contact_shadow_visibility()
 
 
@@ -856,10 +916,21 @@ func _collect_collapse_mesh_items() -> Array[Dictionary]:
 	if assembler.body_mesh != null and is_instance_valid(assembler.body_mesh):
 		items.append({"mi": assembler.body_mesh, "skip_skirt": false})
 	var equipped := assembler.get_equipped_garments()
+	var seen_merged := false
+	var any_flared := false
+	for slot in COLLAPSE_GARMENT_SLOTS:
+		if FLARED_SKIRT_IDS.has(String(equipped.get(slot, ""))):
+			any_flared = true
 	for slot in COLLAPSE_GARMENT_SLOTS:
 		var skip_skirt := FLARED_SKIRT_IDS.has(String(equipped.get(slot, "")))
 		for mi in assembler.get_equipped_meshes(slot):
-			items.append({"mi": mi, "skip_skirt": skip_skirt})
+			if mi.mesh != null and mi.mesh.has_meta(&"merged_garments"):
+				if seen_merged:
+					continue
+				seen_merged = true
+				items.append({"mi": mi, "skip_skirt": any_flared})
+			else:
+				items.append({"mi": mi, "skip_skirt": skip_skirt})
 	return items
 
 

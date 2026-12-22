@@ -32,6 +32,7 @@ var _state_machine: AnimationNodeStateMachinePlayback
 var _lod: TokenAnimationLod = null
 var _manual_skeleton: Skeleton3D = null
 var _lod_step_hook: Callable = Callable()
+var _lod_mesh_hook: Callable = Callable()
 var _cadence_scale: float = 1.0
 var _hitstop_remaining_s: float = 0.0
 var _pending_hitstop_delay_s: float = -1.0
@@ -147,13 +148,17 @@ func touch_lod() -> void:
 		_lod.touch(tree)
 
 
-## Couples `skel` (in MODIFIER_CALLBACK_MODE_PROCESS_MANUAL) and an optional pre-advance
-## `step_hook(delta, is_full)` to this tree's TokenAnimationLod cadence.
-func bind_manual_skeleton(skel: Skeleton3D, step_hook: Callable = Callable()) -> void:
+## Couples `skel` (in MODIFIER_CALLBACK_MODE_PROCESS_MANUAL), an optional pre-advance
+## `step_hook(delta, is_full)`, and an optional `mesh_lod_hook(lod_level)` to this tree's
+## TokenAnimationLod cadence.
+func bind_manual_skeleton(
+	skel: Skeleton3D, step_hook: Callable = Callable(), mesh_lod_hook: Callable = Callable()
+) -> void:
 	_manual_skeleton = skel
 	_lod_step_hook = step_hook
+	_lod_mesh_hook = mesh_lod_hook
 	if is_instance_valid(_lod) and tree != null:
-		_lod.set_entry_skeleton(tree, _manual_skeleton, _lod_step_hook)
+		_lod.set_entry_skeleton(tree, _manual_skeleton, _lod_step_hook, _lod_mesh_hook)
 
 
 func _process(delta: float) -> void:
@@ -187,7 +192,7 @@ func _register_lod() -> void:
 	var dummy := tree.get_node_or_null("Dummy")
 	if dummy is AnimationMixer:
 		sources.append(dummy)
-	_lod.register(tree, _board_token, sources, _manual_skeleton, _lod_step_hook)
+	_lod.register(tree, _board_token, sources, _manual_skeleton, _lod_step_hook, _lod_mesh_hook)
 
 
 func _ensure_state_machine() -> AnimationNodeStateMachinePlayback:

@@ -55,6 +55,9 @@ signal turn_requested(world_position: Vector3)
 enum PinMode { ALWAYS = 0, TOP_DOWN = 1 }
 
 const SHADER := preload("res://shaders/token_marker.gdshader")
+const FALLBACK_RING_SHADER := preload("res://shaders/token_ghost_ring.gdshader")
+const FALLBACK_RING_PRIORITY := 19
+const FALLBACK_RING_ELEV_M := 0.03
 ## The pin head's diameter on screen, in pixels, whatever the zoom or the token's size.
 const HEAD_PX := 44.0
 ## The pin's quad in head diameters, and the height of the tip above its bottom edge; the same
@@ -111,6 +114,7 @@ var gui_blocked: Callable = Callable()
 var _camera: Camera3D = null
 var _viewport: SubViewport = null
 var _instances: MultiMeshInstance3D = null
+var _fallback_rings: MultiMeshInstance3D = null
 var _arrows: TokenEdgeArrows = null
 var _portraits: TokenPortraits = null
 var _since_refresh: float = REFRESH_PERIOD_S
@@ -162,7 +166,9 @@ func _ready() -> void:
 	_instances = MultiMeshInstance3D.new()
 	_instances.multimesh = multi
 	_instances.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_instances.custom_aabb = AABB(Vector3(-1000.0, -1000.0, -1000.0), Vector3(2000.0, 2000.0, 2000.0))
+	_instances.custom_aabb = AABB(
+		Vector3(-1000.0, -1000.0, -1000.0), Vector3(2000.0, 2000.0, 2000.0)
+	)
 	_instances.visible = false
 	add_child(_instances)
 
@@ -242,9 +248,7 @@ static func arrows_wanted(perspective: bool, eye_arrows_on: bool) -> bool:
 
 ## The pin under `point`: the index of the head circle (center `centers[i]`, radius `radii[i]`)
 ## that contains it, and where several do, the one whose center is nearest. -1 for none.
-static func pick_pin(
-	centers: PackedVector2Array, radii: PackedFloat32Array, point: Vector2
-) -> int:
+static func pick_pin(centers: PackedVector2Array, radii: PackedFloat32Array, point: Vector2) -> int:
 	var best := -1
 	var best_d2 := INF
 	for i in centers.size():
@@ -293,7 +297,9 @@ static func shape_extent(shape: Shape3D) -> AABB:
 	if shape is CapsuleShape3D:
 		var capsule := shape as CapsuleShape3D
 		var r := capsule.radius
-		return AABB(Vector3(-r, -capsule.height * 0.5, -r), Vector3(2.0 * r, capsule.height, 2.0 * r))
+		return AABB(
+			Vector3(-r, -capsule.height * 0.5, -r), Vector3(2.0 * r, capsule.height, 2.0 * r)
+		)
 	if shape is BoxShape3D:
 		var size := (shape as BoxShape3D).size
 		return AABB(-size * 0.5, size)
@@ -303,7 +309,9 @@ static func shape_extent(shape: Shape3D) -> AABB:
 	if shape is CylinderShape3D:
 		var cylinder := shape as CylinderShape3D
 		var c := cylinder.radius
-		return AABB(Vector3(-c, -cylinder.height * 0.5, -c), Vector3(2.0 * c, cylinder.height, 2.0 * c))
+		return AABB(
+			Vector3(-c, -cylinder.height * 0.5, -c), Vector3(2.0 * c, cylinder.height, 2.0 * c)
+		)
 	return TokenShape.extent_of(shape)
 
 
@@ -390,20 +398,24 @@ func _process(delta: float) -> void:
 	_head_px = head_px_for(pitch_strength, eye, mode)
 	_alpha_scale = alpha_scale_for(pitch_strength, eye, mode)
 	_sync_arrows()
-	if strength <= 0.0:
+	var has_fallbacks := TokenGhost.has_fallbacks()
+	if strength <= 0.0 and not has_fallbacks:
 		if _instances.visible:
 			_instances.visible = false
 			_instances.multimesh.visible_instance_count = 0
 			_clear_hits()
+		if _fallback_rings != null and _fallback_rings.visible:
+			_fallback_rings.visible = false
+			_fallback_rings.multimesh.visible_instance_count = 0
 		return
 	_since_refresh += delta
 	var refresh := _since_refresh >= REFRESH_PERIOD_S
 	if refresh:
 		_since_refresh = 0.0
-	_draw(strength, refresh)
+	_draw(strength, refresh, has_fallbacks)
 
 
-func _draw(strength: float, refresh: bool) -> void:
+func _draw(strength: float, refresh: bool, has_fallbacks: bool = false) -> void:
 	if _portraits == null:
 		_portraits = TokenPortraits.new()
 		add_child(_portraits)
@@ -418,21 +430,24 @@ func _draw(strength: float, refresh: bool) -> void:
 	var camera_basis := _camera.global_basis
 	var up := camera_basis.y.normalized()
 	var pins: Array[Array] = []
+	var ring_entries: Array[Dictionary] = []
 	for node in tokens:
 		var token := node as BoardToken
 		if token == null or token.rigid_body == null or not token.rigid_body.is_inside_tree():
 			continue
+		var id := token.get_instance_id()
+		var is_fb := has_fallbacks and TokenGhost.is_fallback(id)
+		var eff_strength := 1.0 if is_fb else strength
 		var alpha := pin_alpha(
-			strength, token.is_visible_to_players, token.rigid_body.visible, gm_access
+			eff_strength, token.is_visible_to_players, token.rigid_body.visible, gm_access
 		)
 		var fade := 1.0
-		if eye_pins and _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		if not is_fb and eye_pins and _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
 			var away := token.rigid_body.global_position.distance_to(_camera.global_position)
 			fade = eye_pin_fade(away)
 			alpha *= fade
 		if alpha <= 0.0:
 			continue
-		var id := token.get_instance_id()
 		if refresh or not _look.has(id):
 			_look[id] = _read_look(token)
 		var look: Dictionary = _look[id]
@@ -445,29 +460,106 @@ func _draw(strength: float, refresh: bool) -> void:
 		var center := token.rigid_body.global_position + (look.offset as Vector3)
 		var tip := center + up * top_edge_meters(look.radius, look.half_height, up)
 		var color: Color = look.color
-		color.a = alpha * _alpha_scale
-		pins.append([tip.dot(up), tip, color, cell, id, fade, alpha])
+		color.a = alpha if is_fb else alpha * _alpha_scale
+		pins.append([tip.dot(up), tip, color, cell, id, fade, alpha, is_fb])
+		if is_fb:
+			var fb_info := TokenGhost.fallback_info(id)
+			var fb_col: Color = fb_info.get("color", color)
+			var fb_hi := bool(fb_info.get("highlighted", token.is_highlighted))
+			var strokes := TokenGhost.stroke_colors(fb_col, fb_hi)
+			(
+				ring_entries
+				. append(
+					{
+						"pos": token.rigid_body.global_position + Vector3.UP * FALLBACK_RING_ELEV_M,
+						"radius": maxf(float(look.radius) * 1.25 + 0.12, 0.55),
+						"inner": strokes.inner,
+						"outer": strokes.line,
+						"alpha": alpha,
+					}
+				)
+			)
 	# Higher on the screen first, so a lower pin lies over the one above it.
 	pins.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	_update_hits(pins, strength)
+	_update_hits(pins, 1.0 if has_fallbacks else strength)
 	# The pin under the pointer is drawn last: in front of every pin it overlaps.
 	pins = bring_to_front(pins, _hovered, PIN_ID)
 	for i in pins.size():
 		var pin: Array = pins[i]
 		var hover: bool = _hovered != 0 and pin[PIN_ID] == _hovered
-		var scale := _head_at(pin[1]) * (HOVER_SCALE if hover else 1.0)
+		var is_fb: bool = bool(pin[7])
+		var pin_head_px := HEAD_PX if is_fb else _head_px
+		var scale := _head_at_px(pin[1], pin_head_px) * (HOVER_SCALE if hover else 1.0)
 		multi.set_instance_transform(i, pin_transform(pin[1], scale, camera_basis))
 		var color: Color = pin[2]
-		if hover:
-			color.a = pin[PIN_FULL_ALPHA]  # the hovered pin is never quiet
+		if hover or is_fb:
+			color.a = pin[PIN_FULL_ALPHA]  # hovered or fallback occluded pin is never quiet
 		multi.set_instance_color(i, color)
 		var cell: int = pin[3]
 		var uv := TokenPortraits.picture_uv(maxi(cell, 0))
 		multi.set_instance_custom_data(
-			i, Color(uv.x, uv.y, 1.0 if cell >= 0 else 0.0, 1.0 if hover else 0.0)
+			i, Color(uv.x, uv.y, 1.0 if cell >= 0 else 0.0, 1.0 if (hover or is_fb) else 0.0)
 		)
 	multi.visible_instance_count = pins.size()
 	_instances.visible = not pins.is_empty()
+	_draw_fallback_rings(ring_entries)
+
+
+func _head_at_px(tip: Vector3, px: float) -> float:
+	var csize := (
+		WorldView.canvas_size(_viewport)
+		if _viewport != null
+		else get_viewport().get_visible_rect().size
+	)
+	if _camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		return head_meters(_camera.size, csize.y, px)
+	var depth := maxf((-_camera.global_basis.z).dot(tip - _camera.global_position), 0.0)
+	return px * CameraRig.meters_per_pixel(_camera, csize, depth)
+
+
+func _draw_fallback_rings(entries: Array[Dictionary]) -> void:
+	if entries.is_empty():
+		if _fallback_rings != null and _fallback_rings.visible:
+			_fallback_rings.visible = false
+			_fallback_rings.multimesh.visible_instance_count = 0
+		return
+	if _fallback_rings == null:
+		var qmesh := QuadMesh.new()
+		qmesh.size = Vector2(2.0, 2.0)
+		qmesh.orientation = PlaneMesh.FACE_Y
+		var rmat := ShaderMaterial.new()
+		rmat.shader = FALLBACK_RING_SHADER
+		rmat.render_priority = FALLBACK_RING_PRIORITY
+		qmesh.material = rmat
+		var rmulti := MultiMesh.new()
+		rmulti.transform_format = MultiMesh.TRANSFORM_3D
+		rmulti.use_colors = true
+		rmulti.use_custom_data = true
+		rmulti.mesh = qmesh
+		_fallback_rings = MultiMeshInstance3D.new()
+		_fallback_rings.name = "OccludedFallbackRings"
+		_fallback_rings.multimesh = rmulti
+		_fallback_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_fallback_rings.custom_aabb = AABB(
+			Vector3(-1000.0, -1000.0, -1000.0), Vector3(2000.0, 2000.0, 2000.0)
+		)
+		add_child(_fallback_rings)
+	var rmulti := _fallback_rings.multimesh
+	if rmulti.instance_count < entries.size():
+		rmulti.instance_count = maxi(entries.size() * 2, 16)
+	for i in entries.size():
+		var e: Dictionary = entries[i]
+		var r: float = e["radius"]
+		rmulti.set_instance_transform(
+			i, Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), e["pos"] as Vector3)
+		)
+		var inner: Color = e["inner"]
+		inner.a = float(e["alpha"])
+		rmulti.set_instance_color(i, inner)
+		var outer: Color = e["outer"]
+		rmulti.set_instance_custom_data(i, Color(outer.r, outer.g, outer.b, 1.0))
+	rmulti.visible_instance_count = entries.size()
+	_fallback_rings.visible = true
 
 
 ## Build this frame's pin targets from `pins` (in the sorted pin arrays) and find the hovered

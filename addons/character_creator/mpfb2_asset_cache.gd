@@ -36,6 +36,12 @@ static var _collapse_contacts_cache: Dictionary = {}  # contact_key -> Array[Dic
 static var _shared_body_materials: Dictionary = {}  # key -> ShaderMaterial
 static var _shared_garment_materials: Dictionary = {}  # key -> ShaderMaterial
 static var _shared_hair_materials: Dictionary = {}  # key -> ShaderMaterial
+static var _shared_merged_garment_mat: ShaderMaterial = null
+static var _shared_merged_hair_mat: ShaderMaterial = null
+static var _shared_shadow_proxy_mat: StandardMaterial3D = null
+static var _merged_garments_cache: Dictionary = {}  # merge_key -> Dictionary
+static var _lod1_mesh_cache: Dictionary = {}  # lod_key -> ArrayMesh
+static var _proxy_mesh_cache: Dictionary = {}  # proxy_key -> ArrayMesh
 
 static var _stats_baked_hits: int = 0
 static var _stats_baked_misses: int = 0
@@ -61,6 +67,12 @@ static func clear_caches() -> void:
 	_shared_body_materials.clear()
 	_shared_garment_materials.clear()
 	_shared_hair_materials.clear()
+	_shared_merged_garment_mat = null
+	_shared_merged_hair_mat = null
+	_shared_shadow_proxy_mat = null
+	_merged_garments_cache.clear()
+	_lod1_mesh_cache.clear()
+	_proxy_mesh_cache.clear()
 	MaterialLibrary.clear_caches()
 	if ResourceLoader.has_cached("res://scenes/board_token/mpfb2_token_view.gd"):
 		load("res://scenes/board_token/mpfb2_token_view.gd").call("clear_static_caches")
@@ -87,6 +99,9 @@ static func get_cache_stats() -> Dictionary:
 		"shared_body_materials": _shared_body_materials.size(),
 		"shared_garment_materials": _shared_garment_materials.size(),
 		"shared_hair_materials": _shared_hair_materials.size(),
+		"merged_garments": _merged_garments_cache.size(),
+		"lod1_meshes": _lod1_mesh_cache.size(),
+		"proxy_meshes": _proxy_mesh_cache.size(),
 		"baked_hits": _stats_baked_hits,
 		"baked_misses": _stats_baked_misses,
 		"contacts_hits": _stats_contacts_hits,
@@ -196,6 +211,101 @@ static func get_shared_hair_cards_material(
 	smat.set_meta("shared_immutable", true)
 	_shared_hair_materials[key] = smat
 	return smat
+
+
+## Returns the single shared ShaderMaterial for merged opaque board-token garments.
+static func get_shared_merged_garment_material() -> ShaderMaterial:
+	if _shared_merged_garment_mat == null:
+		_shared_merged_garment_mat = MaterialLibrary.create_merged_garment_painted_material()
+	return _shared_merged_garment_mat
+
+
+## Returns the single shared ShaderMaterial for merged board-token hair & beard alpha cards.
+static func get_shared_merged_hair_material() -> ShaderMaterial:
+	if _shared_merged_hair_mat == null:
+		var smat := MaterialLibrary.create_hair_cards_material(Color.WHITE, true, "hair", true)
+		smat.resource_name = "MergedHairCards"
+		smat.set_shader_parameter("hair_color", Color.WHITE)
+		smat.set_shader_parameter("use_vertex_color", true)
+		smat.set_meta("uses_instance_tint", true)
+		smat.set_meta("tint_slot", 0)
+		smat.set_meta("shared_immutable", true)
+		_shared_merged_hair_mat = smat
+	return _shared_merged_hair_mat
+
+
+## Returns the single shared opaque StandardMaterial3D for SHADOWS_ONLY proxy casters.
+static func get_shared_shadow_proxy_material() -> StandardMaterial3D:
+	if _shared_shadow_proxy_mat == null:
+		var mat := StandardMaterial3D.new()
+		mat.resource_name = "ShadowProxyMat"
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_shared_shadow_proxy_mat = mat
+	return _shared_shadow_proxy_mat
+
+
+## Returns or builds cached merged garment & hair ArrayMeshes keyed by recipe merge signature.
+static func get_or_build_merged_garments(
+	merge_key: String, garment_items: Array[Dictionary], bone_map: Dictionary
+) -> Dictionary:
+	if _merged_garments_cache.has(merge_key):
+		return _merged_garments_cache[merge_key] as Dictionary
+	var res := Mpfb2MeshOptimizer.merge_baked_garments(garment_items, bone_map)
+	_merged_garments_cache[merge_key] = res
+	return res
+
+
+## Returns or builds a cached vertex-compacted tabletop `LOD1` ArrayMesh for merged garments.
+static func get_or_build_merged_garments_lod1(
+	lod_key: String,
+	garment_items: Array[Dictionary],
+	bone_map: Dictionary,
+	tint_colors: PackedColorArray
+) -> ArrayMesh:
+	if _lod1_mesh_cache.has(lod_key):
+		return _lod1_mesh_cache[lod_key] as ArrayMesh
+	var lod1 := Mpfb2MeshOptimizer.build_merged_garments_lod1(garment_items, bone_map)
+	if lod1 != null and not tint_colors.is_empty():
+		lod1.set_meta(&"mpfb2_tint_colors", tint_colors)
+	_lod1_mesh_cache[lod_key] = lod1
+	return lod1
+
+
+## Returns or builds a cached vertex-compacted tabletop `LOD1` ArrayMesh.
+static func get_or_build_lod1_mesh(
+	lod_key: String, src_mesh: ArrayMesh, target_tris: int, preserve_uv2_face: bool = false
+) -> ArrayMesh:
+	if src_mesh == null:
+		return null
+	if _lod1_mesh_cache.has(lod_key):
+		return _lod1_mesh_cache[lod_key] as ArrayMesh
+	var lod1 := Mpfb2MeshOptimizer.build_lod1_mesh(src_mesh, target_tris, preserve_uv2_face)
+	_lod1_mesh_cache[lod_key] = lod1
+	return lod1
+
+
+## Returns or builds a cached ~1.5K-2.4K-tri smooth-normal skinned proxy mesh for shadow + ghost.
+static func get_or_build_shadow_ghost_proxy(
+	proxy_key: String,
+	base_glb_path: String,
+	src_body_mesh: Mesh,
+	morph_weights: Dictionary,
+	morph_sig: String,
+	garment_items: Array[Dictionary],
+	bone_map: Dictionary,
+	skeleton: Skeleton3D = null
+) -> ArrayMesh:
+	if _proxy_mesh_cache.has(proxy_key):
+		return _proxy_mesh_cache[proxy_key] as ArrayMesh
+	# Use unstripped watertight baked BaseBody so shadow/ghost silhouette has zero cutout holes.
+	var watertight_body := get_or_bake_body_mesh(
+		base_glb_path, src_body_mesh, morph_weights, morph_sig, "", null, false
+	)
+	var proxy := Mpfb2MeshOptimizer.build_shadow_ghost_proxy(
+		watertight_body, garment_items, bone_map, skeleton
+	)
+	_proxy_mesh_cache[proxy_key] = proxy
+	return proxy
 
 
 ## Loads and caches the parsed base character GLB structure as pure Resource/value data.

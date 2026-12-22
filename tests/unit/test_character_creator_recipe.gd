@@ -383,7 +383,15 @@ func test_factory_spawns_live_mpfb2_token_and_keeps_avatar_kit_intact() -> void:
 					bool(smat.get_shader_parameter("ttsim_painted")),
 					"%s surf %d has ttsim_painted enabled" % [mi.name, surf_idx]
 				)
-				if smat.resource_name == "CuirassSteel":
+				if smat.get_shader_parameter("use_merged_attributes") == true:
+					var arr := mi.mesh.surface_get_arrays(surf_idx)
+					var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+					for c in cols:
+						if c.a >= 0.75:
+							saw_steel_nmm = true
+						elif c.a <= 0.001:
+							saw_cloth_matte = true
+				elif smat.resource_name == "CuirassSteel":
 					assert_gt(
 						float(smat.get_shader_parameter("nmm_metalness")),
 						0.6,

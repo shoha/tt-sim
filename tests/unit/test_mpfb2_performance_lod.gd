@@ -339,9 +339,12 @@ func test_shared_shader_materials_render_independent_tints_expressions_fade_and_
 			if sm_a.get_rid() == sm_b.get_rid():
 				shared_surfs += 1
 	assert_eq(shared_surfs, total_surfs, "100% of character ShaderMaterials shared")
-	assert_gt(total_surfs, 15, "verified all body + garment + hair surfaces")
+	assert_lte(
+		total_surfs, 4, "merged board token has <= 4 visible surfaces (got %d)" % total_surfs
+	)
+	assert_gte(total_surfs, 3, "verified BaseBody + MergedGarments + MergedHairCards surfaces")
 
-	# Independent skin, eye, brow, hair, and multi-surface garment tints on shared materials!
+	# Independent skin, eye, brow, hair, and merged garment tints on shared materials!
 	var skin_a: Color = asm_a.body_mesh.get_instance_shader_parameter(&"skin_color")
 	var skin_b: Color = asm_b.body_mesh.get_instance_shader_parameter(&"skin_color")
 	assert_ne(skin_a, skin_b, "independent skin_color on shared body_cutout material")
@@ -355,29 +358,18 @@ func test_shared_shader_materials_render_independent_tints_expressions_fade_and_
 
 	var cuirass_a := asm_a.get_equipped_meshes("armor")[0]
 	var cuirass_b := asm_b.get_equipped_meshes("armor")[0]
+	var cols_a: PackedColorArray = cuirass_a.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var cols_b: PackedColorArray = cuirass_b.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	assert_gt(cols_a.size(), 0, "MergedGarments bakes vertex colors for PaladinA")
+	assert_eq(cols_a.size(), cols_b.size(), "same merged vertex count for recolored Paladins")
+	var saw_diff_tint := false
+	for vi in mini(cols_a.size(), cols_b.size()):
+		if not cols_a[vi].is_equal_approx(cols_b[vi]):
+			saw_diff_tint = true
+			break
 	assert_true(
-		(cuirass_a.get_instance_shader_parameter(&"tint_0") as Color).is_equal_approx(
-			Color.html("#bcc7d6")
-		),
-		"PaladinA cuirass steel slot 0 independent"
-	)
-	assert_true(
-		(cuirass_b.get_instance_shader_parameter(&"tint_0") as Color).is_equal_approx(
-			Color.html("#7c777c")
-		),
-		"PaladinB cuirass steel slot 0 independent"
-	)
-	assert_true(
-		(cuirass_a.get_instance_shader_parameter(&"tint_1") as Color).is_equal_approx(
-			Color.html("#e8c04e")
-		),
-		"PaladinA cuirass gold trim slot 1 independent"
-	)
-	assert_true(
-		(cuirass_b.get_instance_shader_parameter(&"tint_1") as Color).is_equal_approx(
-			Color.html("#40d0f0")
-		),
-		"PaladinB cuirass cyan trim slot 1 independent"
+		saw_diff_tint,
+		"distinct-colored Paladins bake independent vertex tints on 1 shared material"
 	)
 
 	# Independent face_state expressions (Attack vs Victory, then Cast glow vs 0) on shared RID!

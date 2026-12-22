@@ -34,15 +34,24 @@ const IDLE_HZ := 30.0
 const FULL_HOLD_S := 2.0
 ## The sphere round a token's origin tested against the frustum (a large beast's half-size).
 const CULL_RADIUS_M := 1.5
+## Deterministic mesh LOD hysteresis thresholds: Home Ortho (13.85) uses LOD1; Close Ortho
+## (<= 8.5) and Eye View (<= 12 m) keep full LOD0.
+const MESH_LOD1_ORTHO_SIZE := 10.0
+const MESH_LOD0_ORTHO_SIZE := 8.5
+const MESH_LOD0_PERSP_DIST_M := 12.0
+const MESH_LOD1_PERSP_DIST_M := 15.0
 
 ## Per entry, in parallel: the tree, its token (may be null), the time since its last step,
 ## the time (msec) until which it runs at full rate, an optional Skeleton3D switched to MANUAL
-## modifier processing with the mixer, and an optional Callable(delta, is_full) invoked on step.
+## modifier processing with the mixer, an optional Callable(delta, is_full) invoked on step,
+## and an optional Callable(lod_level) invoked when the camera crosses the mesh LOD threshold.
 var _mixers: Array[AnimationMixer] = []
 var _sources: Array = []  # [AnimationMixer] the players the tree reads, made manual with it
 var _tokens: Array[BoardToken] = []
 var _skeletons: Array[Skeleton3D] = []
 var _step_hooks: Array = []
+var _mesh_lod_hooks: Array = []
+var _mesh_lods := PackedInt32Array()
 var _since := PackedFloat32Array()
 var _full_until := PackedInt64Array()
 var _full := PackedByteArray()  # 1 while the entry runs at full rate
@@ -75,16 +84,19 @@ func register(
 	token: BoardToken,
 	sources: Array = [],
 	skeleton: Skeleton3D = null,
-	step_hook: Callable = Callable()
+	step_hook: Callable = Callable(),
+	mesh_lod_hook: Callable = Callable()
 ) -> void:
 	if _mixers.has(mixer):
-		set_entry_skeleton(mixer, skeleton, step_hook)
+		set_entry_skeleton(mixer, skeleton, step_hook, mesh_lod_hook)
 		return
 	_mixers.append(mixer)
 	_sources.append(sources)
 	_tokens.append(token)
 	_skeletons.append(skeleton)
 	_step_hooks.append(step_hook)
+	_mesh_lod_hooks.append(mesh_lod_hook)
+	_mesh_lods.append(-1)
 	# The golden-ratio sequence spreads the phases evenly whatever the count.
 	_phase = fmod(_phase + 0.618034, 1.0)
 	_since.append(_phase / IDLE_HZ)
@@ -100,9 +112,13 @@ func register(
 			skeleton.advance(0.0)
 
 
-## Updates the manual Skeleton3D and pre-advance step hook bound to an already-registered mixer.
+## Updates the manual Skeleton3D, pre-advance step hook, and optional mesh LOD hook bound to an
+## already-registered mixer.
 func set_entry_skeleton(
-	mixer: AnimationMixer, skeleton: Skeleton3D, step_hook: Callable = Callable()
+	mixer: AnimationMixer,
+	skeleton: Skeleton3D,
+	step_hook: Callable = Callable(),
+	mesh_lod_hook: Callable = Callable()
 ) -> void:
 	var i := _mixers.find(mixer)
 	if i < 0:
@@ -112,6 +128,8 @@ func set_entry_skeleton(
 		prev_skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 	_skeletons[i] = skeleton
 	_step_hooks[i] = step_hook
+	_mesh_lod_hooks[i] = mesh_lod_hook
+	_mesh_lods[i] = -1
 	if skeleton != null and is_instance_valid(skeleton):
 		skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 		if step_hook.is_valid():
@@ -131,6 +149,8 @@ func unregister(mixer: AnimationMixer) -> void:
 	_tokens.remove_at(i)
 	_skeletons.remove_at(i)
 	_step_hooks.remove_at(i)
+	_mesh_lod_hooks.remove_at(i)
+	_mesh_lods.remove_at(i)
 	_since.remove_at(i)
 	_full_until.remove_at(i)
 	_full.remove_at(i)
@@ -169,7 +189,44 @@ func step(delta: float, camera: Camera3D) -> int:
 	var now := Time.get_ticks_msec()
 	var planes: Array[Plane] = []
 	var stepped := 0
+	var is_ortho := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var ortho_lod := -1
+	if is_ortho:
+		if camera.size >= MESH_LOD1_ORTHO_SIZE:
+			ortho_lod = 1
+		elif camera.size <= MESH_LOD0_ORTHO_SIZE:
+			ortho_lod = 0
+	var cam_pos := camera.global_position if camera != null else Vector3.ZERO
+	var lod0_d2 := MESH_LOD0_PERSP_DIST_M * MESH_LOD0_PERSP_DIST_M
+	var lod1_d2 := MESH_LOD1_PERSP_DIST_M * MESH_LOD1_PERSP_DIST_M
+
 	for i in _mixers.size():
+		if camera != null:
+			var lod_hook: Variant = _mesh_lod_hooks[i]
+			if lod_hook is Callable and (lod_hook as Callable).is_valid():
+				var cur_lod := _mesh_lods[i]
+				var want_lod := cur_lod
+				if is_ortho:
+					if ortho_lod >= 0:
+						want_lod = ortho_lod
+					elif cur_lod < 0:
+						want_lod = 0
+				else:
+					var tok := _tokens[i]
+					if tok != null and is_instance_valid(tok) and tok.rigid_body != null:
+						var d2 := tok.rigid_body.global_position.distance_squared_to(cam_pos)
+						if d2 <= lod0_d2:
+							want_lod = 0
+						elif d2 >= lod1_d2:
+							want_lod = 1
+						elif cur_lod < 0:
+							want_lod = 0
+					elif cur_lod < 0:
+						want_lod = 0
+				if want_lod != cur_lod and want_lod >= 0:
+					_mesh_lods[i] = want_lod
+					(lod_hook as Callable).call(want_lod)
+
 		var since := _since[i] + delta
 		# An idle token is looked at only when due: step when the next frame would overshoot
 		# the period by more than half a frame, so 60 fps steps every second frame rather than

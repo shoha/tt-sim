@@ -461,6 +461,45 @@ func tables_host() -> PainterTreeTables:
 	return _tables_host
 
 
+## Whether the world-space segment `from -> to` intersects any drawn painted tree or bush AABB
+## (spatial-cell culled against `cells` and `bush_cells`).
+func occluder_hit(from: Vector3, to: Vector3) -> bool:
+	if (
+		trees.is_empty()
+		or _root == null
+		or not is_instance_valid(_root)
+		or not _root.is_inside_tree()
+	):
+		return false
+	var inv := _root.global_transform.affine_inverse()
+	var lf := inv * from
+	var lt := inv * to
+	var pad := BOUND_GROW
+	var min_x := minf(lf.x, lt.x) - pad
+	var max_x := maxf(lf.x, lt.x) + pad
+	var min_z := minf(lf.z, lt.z) - pad
+	var max_z := maxf(lf.z, lt.z) + pad
+	for bush in [false, true]:
+		var store: Dictionary = bush_cells if bush else cells
+		var m: float = BUSH_CELL_M if bush else CELL_M
+		var c0 := Vector2i(floori(min_x / m), floori(min_z / m))
+		var c1 := Vector2i(floori(max_x / m), floori(max_z / m))
+		for cx in range(c0.x, c1.x + 1):
+			for cz in range(c0.y, c1.y + 1):
+				var cell: Dictionary = store.get(Vector2i(cx, cz), {})
+				for key: Vector3i in cell.get("keys", {}):
+					var t: Dictionary = trees[key]
+					if _settle.shrinking(int(t["row"])):
+						continue
+					var box: AABB = (t["d"] as Dictionary).get("aabb", AABB())
+					if not box.has_volume():
+						continue
+					var pos: Vector3 = t["pos"]
+					if AABB(box.position + pos, box.size).intersects_segment(lf, lt) != null:
+						return true
+	return false
+
+
 ## The materials every cell node draws with (0, 1 block-in; 2..4 the stroke levels).
 func materials() -> Array[ShaderMaterial]:
 	return _materials

@@ -41,6 +41,18 @@ var _base_glb_path: String = ""
 var _base_body_template_mesh: Mesh = null
 var _base_submesh_templates: Dictionary = {}  # node_name -> Mesh
 var _meshes_baked: bool = false
+var _surfaces_merged: bool = false
+var _merged_garments_mesh: MeshInstance3D = null
+var _merged_hair_mesh: MeshInstance3D = null
+var shadow_proxy_mesh: MeshInstance3D = null
+var ghost_proxy_mesh: MeshInstance3D = null
+var _lod_level: int = 0
+var _lod0_meshes: Dictionary = {}  # MeshInstance3D -> ArrayMesh
+var _lod1_meshes: Dictionary = {}  # MeshInstance3D -> ArrayMesh
+var _baked_garment_items: Array[Dictionary] = []
+var _baked_morph_sig: String = ""
+var _baked_tuck_sig: String = ""
+var _baked_garment_sig: String = ""
 var _current_animation: String = ""
 var _animation_paused: bool = false
 var _base_speed_scale: float = 1.0
@@ -451,8 +463,10 @@ func unequip_slot(slot: String) -> void:
 	var gid := str(entry.get("id", ""))
 	var meshes: Array = entry.get("meshes", [])
 	for mi_v in meshes:
-		if mi_v is MeshInstance3D and is_instance_valid(mi_v):
+		if is_instance_valid(mi_v) and mi_v is MeshInstance3D:
 			var mi := mi_v as MeshInstance3D
+			if mi == _merged_garments_mesh or mi == _merged_hair_mesh:
+				continue
 			if morph_controller != null:
 				morph_controller.unregister_mesh(mi)
 			_clear_mesh_overrides(mi)
@@ -490,7 +504,7 @@ func _update_layer_tuck_blend_shapes() -> void:
 	for slot_key in _equipped_slots.keys():
 		var entry: Dictionary = _equipped_slots[slot_key]
 		for mi_v in entry.get("meshes", []):
-			if not (mi_v is MeshInstance3D and is_instance_valid(mi_v)):
+			if not (is_instance_valid(mi_v) and mi_v is MeshInstance3D):
 				continue
 			var mi := mi_v as MeshInstance3D
 			if mi.mesh == null:
@@ -510,6 +524,7 @@ func _update_layer_tuck_blend_shapes() -> void:
 
 
 func unequip_all() -> void:
+	_clear_merged_and_proxy_meshes()
 	var slots: Array = _equipped_slots.keys()
 	for s in slots:
 		unequip_slot(str(s))
@@ -657,12 +672,15 @@ func apply_recipe(recipe: CharacterRecipe, catalog: GarmentCatalog = null) -> Er
 
 ## Applies `recipe` for finalized board tokens and thumbnails: bakes static morphs and
 ## layer-tuck deltas directly into 0-blendshape ArrayMeshes (cached per morph/garment key),
-## strips UV-masked hidden BaseBody triangles, and updates Skeleton3D rest poses & Skins.
+## strips UV-masked hidden BaseBody triangles, merges opaque garments & hair cards per shader
+## family (`<= 3` visible surfaces), builds cached vertex-compacted tabletop `LOD1` meshes and
+## a shared low-poly smooth-normal shadow/ghost proxy, and updates Skeleton3D rest poses & Skins.
 func apply_recipe_baked(
 	recipe: CharacterRecipe,
 	catalog: GarmentCatalog = null,
 	strip_hidden_body_tris: bool = true,
-	disable_cutout_when_stripped: bool = false
+	disable_cutout_when_stripped: bool = false,
+	merge_surfaces: bool = true
 ) -> Error:
 	if recipe == null:
 		return ERR_INVALID_PARAMETER
@@ -721,8 +739,9 @@ func apply_recipe_baked(
 	# Bake BaseBody to 0 blendshapes and strip UV-masked hidden triangles.
 	var mask_combo := mask_compositor.get_mask_combo_key() if mask_compositor != null else ""
 	var mask_img: Image = mask_compositor.composite_image if mask_compositor != null else null
+	var baked_body: ArrayMesh = null
 	if body_mesh != null and _base_body_template_mesh != null:
-		var baked_body := Mpfb2AssetCache.get_or_bake_body_mesh(
+		baked_body = Mpfb2AssetCache.get_or_bake_body_mesh(
 			_base_glb_path,
 			_base_body_template_mesh,
 			resolved_morphs,
@@ -760,26 +779,73 @@ func apply_recipe_baked(
 		body_material = mask_compositor.get_bound_material()
 
 	var tuck_weights := _compute_tuck_weights_for_manifests(manifests_by_slot)
+	var use_merged := merge_surfaces and shading_mode == CharacterRecipe.SHADING_TTSIM_PAINTED
+	_baked_garment_items.clear()
+	_baked_morph_sig = morph_sig
+	var tuck_parts := PackedStringArray()
+	for tk in tuck_weights.keys():
+		if absf(float(tuck_weights[tk])) > 0.0005:
+			tuck_parts.append("%s=%.1f" % [String(tk), float(tuck_weights[tk])])
+	tuck_parts.sort()
+	_baked_tuck_sig = ";".join(tuck_parts)
+	var g_parts := PackedStringArray()
+
 	for slot_s in ordered_slots:
 		var manifest: Dictionary = manifests_by_slot[slot_s]
+		var gid := str(manifest.get("id", "")).strip_edges()
+		g_parts.append("%s=%s" % [slot_s, gid])
 		var glb_path := str(manifest.get("glb_path", "")).strip_edges()
 		var tpl := Mpfb2AssetCache.get_garment_template(glb_path)
 		var baked_meshes: Array[Mesh] = []
+		var tpl_entries: Array = []
 		if not tpl.is_empty():
-			var mesh_entries: Array = tpl["meshes"]
-			for i in mesh_entries.size():
-				var src_mesh: Mesh = (mesh_entries[i] as Dictionary)["mesh"] as Mesh
+			tpl_entries = tpl["meshes"]
+			for i in tpl_entries.size():
+				var src_mesh: Mesh = (tpl_entries[i] as Dictionary)["mesh"] as Mesh
 				var baked := Mpfb2AssetCache.get_or_bake_garment_mesh(
 					glb_path, i, src_mesh, resolved_morphs, morph_sig, tuck_weights
 				)
 				baked_meshes.append(baked)
-		var eq_err := equip_garment(manifest, baked_meshes, true, false)
-		if eq_err != OK:
-			return eq_err
+		if use_merged:
+			(
+				_baked_garment_items
+				. append(
+					{
+						"id": gid,
+						"slot": slot_s,
+						"manifest": manifest.duplicate(true),
+						"baked_meshes": baked_meshes,
+						"tpl_entries": tpl_entries,
+						"mat_tints":
+						(
+							(_garment_material_tints[gid] as Dictionary).duplicate()
+							if _garment_material_tints.has(gid)
+							else {}
+						),
+						"garment_tint": _garment_tints.get(gid, null),
+					}
+				)
+			)
+		else:
+			var eq_err := equip_garment(manifest, baked_meshes, true, false)
+			if eq_err != OK:
+				return eq_err
+
+	_baked_garment_sig = ";".join(g_parts)
+	_lod_level = 0
+	_lod0_meshes.clear()
+	_lod1_meshes.clear()
+
+	if use_merged:
+		# Update skeleton rest poses & canonical body Skin before building bone-radial proxy.
+		set_morphs(recipe.morph_weights, true)
+		_install_merged_and_proxy_meshes(baked_body, resolved_morphs, morph_sig, mask_combo)
+		_surfaces_merged = true
+	else:
+		_surfaces_merged = false
+		set_morphs(recipe.morph_weights, true)
 
 	_meshes_baked = true
-	# Update skeleton rest poses, motion_scale, and all Skin inverse binds in one pass.
-	set_morphs(recipe.morph_weights, true)
 	return OK
 
 
@@ -787,9 +853,283 @@ func is_baked() -> bool:
 	return _meshes_baked
 
 
+func is_surfaces_merged() -> bool:
+	return _surfaces_merged
+
+
+## Current tabletop mesh LOD level (`0` = full LOD0, `1` = vertex-compacted tabletop LOD1).
+func get_tabletop_lod() -> int:
+	return _lod_level
+
+
+## Switches baked board-token meshes between cached `LOD0` (0) and tabletop `LOD1` (1).
+func set_tabletop_lod(level: int) -> void:
+	var clamped := clampi(level, 0, 1)
+	if clamped == _lod_level or not _surfaces_merged:
+		return
+	_lod_level = clamped
+	var target_map := _lod1_meshes if clamped == 1 else _lod0_meshes
+	for mi_v in target_map.keys():
+		if not (is_instance_valid(mi_v) and mi_v is MeshInstance3D):
+			continue
+		var mi := mi_v as MeshInstance3D
+		var target_mesh := target_map[mi_v] as ArrayMesh
+		if target_mesh != null and mi.mesh != target_mesh:
+			var mat0 := mi.get_surface_override_material(0)
+			mi.mesh = target_mesh
+			if mat0 != null:
+				mi.set_surface_override_material(0, mat0)
+
+
+## Refreshes baked vertex-color tints on merged garment & hair meshes without rebaking
+## BaseBody or the shadow/ghost proxy mesh.
+func refresh_merged_tints(mat_tints: Dictionary, garment_tints: Dictionary = {}) -> void:
+	if not _surfaces_merged or _baked_garment_items.is_empty():
+		return
+	_garment_material_tints.clear()
+	for gid in mat_tints.keys():
+		var sub_v: Variant = mat_tints[gid]
+		if sub_v is Dictionary:
+			_garment_material_tints[str(gid)] = (sub_v as Dictionary).duplicate()
+	_garment_tints = garment_tints.duplicate()
+	for item in _baked_garment_items:
+		var gid := String(item["id"])
+		item["mat_tints"] = (
+			(_garment_material_tints[gid] as Dictionary).duplicate()
+			if _garment_material_tints.has(gid)
+			else {}
+		)
+		item["garment_tint"] = _garment_tints.get(gid, null)
+
+	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
+	var merge_key := _merged_color_cache_key()
+	var merged := Mpfb2AssetCache.get_or_build_merged_garments(
+		merge_key, _baked_garment_items, bone_map
+	)
+	var garments_mesh := merged.get("garments_mesh") as ArrayMesh
+	var hair_mesh := merged.get("hair_mesh") as ArrayMesh
+
+	if (
+		_merged_garments_mesh != null
+		and is_instance_valid(_merged_garments_mesh)
+		and garments_mesh != null
+	):
+		_lod0_meshes[_merged_garments_mesh] = garments_mesh
+		var tint_cols: PackedColorArray = merged.get("tint_colors", PackedColorArray())
+		var g_lod1 := Mpfb2AssetCache.get_or_build_merged_garments_lod1(
+			"lod1|g|%s" % merge_key, _baked_garment_items, bone_map, tint_cols
+		)
+		_lod1_meshes[_merged_garments_mesh] = g_lod1
+		var target_g := g_lod1 if _lod_level == 1 else garments_mesh
+		var mat0 := _merged_garments_mesh.get_surface_override_material(0)
+		_merged_garments_mesh.mesh = target_g
+		if mat0 != null:
+			_merged_garments_mesh.set_surface_override_material(0, mat0)
+
+	if _merged_hair_mesh != null and is_instance_valid(_merged_hair_mesh) and hair_mesh != null:
+		_lod0_meshes[_merged_hair_mesh] = hair_mesh
+		var h_tris := _mesh_tri_count(hair_mesh)
+		var h_lod1 := Mpfb2AssetCache.get_or_build_lod1_mesh(
+			"lod1|h|%s" % merge_key, hair_mesh, Mpfb2MeshOptimizer.lod1_hair_target(h_tris), false
+		)
+		_lod1_meshes[_merged_hair_mesh] = h_lod1
+		var target_h := h_lod1 if _lod_level == 1 else hair_mesh
+		var hmat0 := _merged_hair_mesh.get_surface_override_material(0)
+		_merged_hair_mesh.mesh = target_h
+		if hmat0 != null:
+			_merged_hair_mesh.set_surface_override_material(0, hmat0)
+
+
+## Returns unmerged per-slot baked Mesh/Skin specs for exact foot/collapse contact extraction
+## when surfaces are merged (falls back to live MeshInstance3D nodes otherwise).
+func get_contact_slot_items(slot: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _surfaces_merged:
+		for item in _baked_garment_items:
+			if String(item["slot"]) != slot:
+				continue
+			var baked_meshes: Array = item["baked_meshes"]
+			var tpl_entries: Array = item["tpl_entries"]
+			for i in mini(baked_meshes.size(), tpl_entries.size()):
+				var entry := tpl_entries[i] as Dictionary
+				out.append({"mesh": baked_meshes[i], "skin_binds": entry.get("skin_binds", [])})
+	return out
+
+
+func _install_merged_and_proxy_meshes(
+	baked_body: ArrayMesh, resolved_morphs: Dictionary, morph_sig: String, mask_combo: String
+) -> void:
+	var bone_map := Mpfb2MeshOptimizer.skeleton_bone_map(skeleton)
+	var shared_skin: Skin = body_mesh.skin if body_mesh != null else null
+	var merge_key := _merged_color_cache_key()
+	var merged := Mpfb2AssetCache.get_or_build_merged_garments(
+		merge_key, _baked_garment_items, bone_map
+	)
+	var garments_mesh := merged.get("garments_mesh") as ArrayMesh
+	var hair_mesh := merged.get("hair_mesh") as ArrayMesh
+	var garment_slots: Array = merged.get("garment_slots", [])
+	var hair_slots: Array = merged.get("hair_slots", [])
+
+	if body_mesh != null and baked_body != null:
+		_lod0_meshes[body_mesh] = baked_body
+		var body_lod1 := Mpfb2AssetCache.get_or_build_lod1_mesh(
+			"lod1|b|%s|%s|%s" % [_base_glb_path, morph_sig, mask_combo],
+			baked_body,
+			Mpfb2MeshOptimizer.LOD1_BODY_NONFACE_TARGET_TRIS,
+			true
+		)
+		_lod1_meshes[body_mesh] = body_lod1
+		body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	for facial_mi in _base_submeshes:
+		if facial_mi != null and is_instance_valid(facial_mi):
+			facial_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	if garments_mesh != null:
+		var gmi := MeshInstance3D.new()
+		gmi.name = "MergedGarments"
+		gmi.mesh = garments_mesh
+		gmi.skin = shared_skin
+		gmi.extra_cull_margin = 1.5
+		gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var gmat := Mpfb2AssetCache.get_shared_merged_garment_material()
+		gmi.set_surface_override_material(0, gmat)
+		gmi.set_instance_shader_parameter(&"tint_0", Color.WHITE)
+		skeleton.add_child(gmi)
+		gmi.skeleton = NodePath("..")
+		gmi.transform = Transform3D.IDENTITY
+		_merged_garments_mesh = gmi
+		_lod0_meshes[gmi] = garments_mesh
+		var tint_cols: PackedColorArray = merged.get("tint_colors", PackedColorArray())
+		_lod1_meshes[gmi] = Mpfb2AssetCache.get_or_build_merged_garments_lod1(
+			"lod1|g|%s" % merge_key, _baked_garment_items, bone_map, tint_cols
+		)
+
+	if hair_mesh != null:
+		var hmi := MeshInstance3D.new()
+		hmi.name = "MergedHairCards"
+		hmi.mesh = hair_mesh
+		hmi.skin = shared_skin
+		hmi.extra_cull_margin = 1.5
+		hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var hmat := Mpfb2AssetCache.get_shared_merged_hair_material()
+		hmi.set_surface_override_material(0, hmat)
+		hmi.set_instance_shader_parameter(&"tint_0", Color.WHITE)
+		skeleton.add_child(hmi)
+		hmi.skeleton = NodePath("..")
+		hmi.transform = Transform3D.IDENTITY
+		_merged_hair_mesh = hmi
+		_lod0_meshes[hmi] = hair_mesh
+		var h_tris := _mesh_tri_count(hair_mesh)
+		_lod1_meshes[hmi] = Mpfb2AssetCache.get_or_build_lod1_mesh(
+			"lod1|h|%s" % merge_key, hair_mesh, Mpfb2MeshOptimizer.lod1_hair_target(h_tris), false
+		)
+
+	for item in _baked_garment_items:
+		var slot_s := String(item["slot"])
+		var slot_meshes: Array[MeshInstance3D] = []
+		if garment_slots.has(slot_s) and _merged_garments_mesh != null:
+			slot_meshes.append(_merged_garments_mesh)
+		if hair_slots.has(slot_s) and _merged_hair_mesh != null:
+			slot_meshes.append(_merged_hair_mesh)
+		_equipped_slots[slot_s] = {
+			"id": String(item["id"]),
+			"manifest": (item["manifest"] as Dictionary).duplicate(true),
+			"meshes": slot_meshes,
+		}
+
+	# Build & attach shared ~1.5K-2.4K-tri smooth-normal skinned Shadow + Ghost proxy meshes.
+	var proxy_key := (
+		"px|%s|%s|%s|%s" % [_base_glb_path, morph_sig, _baked_garment_sig, _baked_tuck_sig]
+	)
+	var proxy_mesh := Mpfb2AssetCache.get_or_build_shadow_ghost_proxy(
+		proxy_key,
+		_base_glb_path,
+		_base_body_template_mesh,
+		resolved_morphs,
+		morph_sig,
+		_baked_garment_items,
+		bone_map,
+		skeleton
+	)
+	if proxy_mesh != null and proxy_mesh.get_surface_count() > 0:
+		var sp := MeshInstance3D.new()
+		sp.name = "ShadowProxy"
+		sp.mesh = proxy_mesh
+		sp.skin = shared_skin
+		sp.extra_cull_margin = 1.5
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		sp.material_override = Mpfb2AssetCache.get_shared_shadow_proxy_material()
+		skeleton.add_child(sp)
+		sp.skeleton = NodePath("..")
+		sp.transform = Transform3D.IDENTITY
+		shadow_proxy_mesh = sp
+
+		var gp := MeshInstance3D.new()
+		gp.name = "GhostProxy"
+		gp.mesh = proxy_mesh
+		gp.skin = shared_skin
+		gp.extra_cull_margin = 1.5
+		gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gp.visible = false
+		skeleton.add_child(gp)
+		gp.skeleton = NodePath("..")
+		gp.transform = Transform3D.IDENTITY
+		ghost_proxy_mesh = gp
+
+
+func _merged_color_cache_key() -> String:
+	var cparts := PackedStringArray()
+	for item in _baked_garment_items:
+		var gid := String(item["id"])
+		var mt: Dictionary = item.get("mat_tints", {})
+		var keys: Array = mt.keys()
+		keys.sort()
+		var sub := PackedStringArray()
+		for k in keys:
+			sub.append("%s=%s" % [String(k), (mt[k] as Color).to_html(false)])
+		var ft: Variant = item.get("garment_tint", null)
+		if ft is Color:
+			sub.append("*=%s" % (ft as Color).to_html(false))
+		cparts.append("%s:%s" % [gid, ",".join(sub)])
+	return "%s|%s|%s|%s" % [_baked_morph_sig, _baked_garment_sig, _baked_tuck_sig, ";".join(cparts)]
+
+
+static func _mesh_tri_count(mesh: ArrayMesh) -> int:
+	if mesh == null or mesh.get_surface_count() == 0:
+		return 0
+	var arr := mesh.surface_get_arrays(0)
+	if arr.is_empty():
+		return 0
+	var idx: Variant = arr[Mesh.ARRAY_INDEX]
+	if idx is PackedInt32Array:
+		return (idx as PackedInt32Array).size() / 3
+	return 0
+
+
+func _clear_merged_and_proxy_meshes() -> void:
+	for mi in [_merged_garments_mesh, _merged_hair_mesh, shadow_proxy_mesh, ghost_proxy_mesh]:
+		if mi != null and is_instance_valid(mi):
+			_clear_mesh_overrides(mi)
+			if mi.get_parent() != null:
+				mi.get_parent().remove_child(mi)
+			mi.free()
+	_merged_garments_mesh = null
+	_merged_hair_mesh = null
+	shadow_proxy_mesh = null
+	ghost_proxy_mesh = null
+	_surfaces_merged = false
+	_lod_level = 0
+	_lod0_meshes.clear()
+	_lod1_meshes.clear()
+	_baked_garment_items.clear()
+
+
 func _restore_live_base_meshes() -> void:
+	_clear_merged_and_proxy_meshes()
 	if body_mesh != null and _base_body_template_mesh != null:
 		body_mesh.mesh = _base_body_template_mesh
+		body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if body_material != null:
 			body_mesh.set_surface_override_material(0, body_material)
 	for facial_mi in _base_submeshes:
@@ -797,6 +1137,7 @@ func _restore_live_base_meshes() -> void:
 			var tmpl: Mesh = _base_submesh_templates.get(facial_mi.name, null) as Mesh
 			if tmpl != null:
 				facial_mi.mesh = tmpl
+			facial_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_meshes_baked = false
 
 
@@ -851,7 +1192,7 @@ func get_equipped_meshes(slot: String) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	if _equipped_slots.has(slot):
 		for mi in (_equipped_slots[slot] as Dictionary).get("meshes", []):
-			if mi is MeshInstance3D and is_instance_valid(mi):
+			if is_instance_valid(mi) and mi is MeshInstance3D:
 				out.append(mi as MeshInstance3D)
 	return out
 
@@ -863,11 +1204,18 @@ func get_all_character_meshes() -> Array[MeshInstance3D]:
 	for facial_mi in _base_submeshes:
 		if facial_mi != null and is_instance_valid(facial_mi):
 			out.append(facial_mi)
+	if _surfaces_merged:
+		if _merged_garments_mesh != null and is_instance_valid(_merged_garments_mesh):
+			out.append(_merged_garments_mesh)
+		if _merged_hair_mesh != null and is_instance_valid(_merged_hair_mesh):
+			out.append(_merged_hair_mesh)
+		return out
 	var slots: Array = _equipped_slots.keys()
 	slots.sort()
 	for slot in slots:
 		for mi in get_equipped_meshes(str(slot)):
-			out.append(mi)
+			if not out.has(mi):
+				out.append(mi)
 	return out
 
 
@@ -929,7 +1277,7 @@ func _apply_tint_to_slot(entry: Dictionary, color: Color, target_material: Strin
 	var applied := false
 
 	for mi_v in meshes:
-		if not (mi_v is MeshInstance3D) or not is_instance_valid(mi_v):
+		if not is_instance_valid(mi_v) or not (mi_v is MeshInstance3D):
 			continue
 		var mi := mi_v as MeshInstance3D
 		if mi.mesh == null:
@@ -1080,10 +1428,13 @@ func _clear_all_mesh_overrides() -> void:
 	for facial_mi in _base_submeshes:
 		if facial_mi != null and is_instance_valid(facial_mi):
 			_clear_mesh_overrides(facial_mi)
+	for mi in [_merged_garments_mesh, _merged_hair_mesh, shadow_proxy_mesh, ghost_proxy_mesh]:
+		if mi != null and is_instance_valid(mi):
+			_clear_mesh_overrides(mi)
 	for slot_key in _equipped_slots.keys():
 		var entry: Dictionary = _equipped_slots[slot_key]
 		for mi_v in entry.get("meshes", []):
-			if mi_v is MeshInstance3D and is_instance_valid(mi_v):
+			if is_instance_valid(mi_v) and mi_v is MeshInstance3D:
 				_clear_mesh_overrides(mi_v as MeshInstance3D)
 
 

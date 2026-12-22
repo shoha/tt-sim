@@ -120,6 +120,15 @@ func _load_see_through_settings() -> void:
 	set_token_ghost_enabled(
 		config.get_value("graphics", "token_ghost_enabled", TokenGhost.DEFAULT_ENABLED)
 	)
+	var is_low := (
+		ShadowCascades.stored(config) == ShadowCascades.UNBLENDED
+		and not bool(
+			config.get_value(
+				"graphics", "ssao_enabled", Constants.RENDERING_TOGGLES_DEFAULTS["ssao_enabled"]
+			)
+		)
+	)
+	TokenGhost.set_low_tier(is_low, _game_map.get_tree())
 	TokenToon.painted = SettingsTokenShading.saved_id(config) == TokenToon.SHADING_PAINTED
 	SettingsTokenPins.apply_id(SettingsTokenPins.saved_id(config))
 
@@ -133,6 +142,7 @@ func set_token_ghost_enabled(enabled: bool) -> void:
 ## Re-dresses every token after a map load (the map's tokens exist by then) with the current
 ## Token ghost setting.
 func refresh_token_ghosts() -> void:
+	TokenGhost.reset_budget_state()
 	TokenToon.refresh_all(_game_map.get_tree())
 	TokenGhost.refresh_all(_game_map.get_tree())
 
@@ -141,7 +151,9 @@ func _process(delta: float) -> void:
 	_ghost_budget_s += delta
 	if _ghost_budget_s >= TokenGhost.BUDGET_PERIOD_S:
 		_ghost_budget_s = 0.0
-		TokenGhost.apply_budget(_game_map.get_tree(), _game_map.camera_node)
+		TokenGhost.apply_budget(
+			_game_map.get_tree(), _game_map.camera_node, _game_map.map_container
+		)
 
 
 func _load_foliage_antialiasing_setting() -> void:

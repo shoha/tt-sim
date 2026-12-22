@@ -30,6 +30,11 @@ uniform float glass_mode : hint_range(0.0, 1.0) = 0.0;
 uniform float fold_ink_strength : hint_range(0.0, 0.8) = 0.28;
 uniform float brush_strength : hint_range(0.0, 0.5) = 0.16;
 uniform float foot_dark_strength : hint_range(0.0, 0.5) = 0.18;
+// Merged board-token garment path: COLOR.rgb = linear albedo tint, COLOR.a = nmm_metalness,
+// UV2.x = material preset index (0..6), UV2.y = per-vertex inertia_hem_weight (0.0 or 0.85).
+uniform bool use_merged_attributes = false;
+uniform sampler2DArray merged_albedo_array : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray merged_normal_array : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform bool stylized_shading = true;
 uniform bool ttsim_painted = true;
@@ -56,21 +61,23 @@ varying float v_local_y;
 varying vec3 f_shd;
 varying vec3 f_mid;
 varying vec3 f_lit;
-varying float f_wob;
-varying float f_brush;
+// Packed per-fragment scalar state for light(): x = wob, y = brush, z = nmm, w = glass_mode.
+varying vec4 f_props;
 
 void vertex() {
 	float inertia_hem_scale = instance_inertia.w;
-	if (inertia_hem_weight > 0.001 && inertia_hem_scale > 0.001) {
+	float eff_hem_weight = use_merged_attributes ? UV2.y : inertia_hem_weight;
+	if (eff_hem_weight > 0.001 && inertia_hem_scale > 0.001) {
 		float hem_scale = clamp(inertia_hem_scale, 0.35, 1.35);
-		float hem_w = smoothstep(0.85 * hem_scale, 0.18 * hem_scale, VERTEX.y) * inertia_hem_weight;
+		float hem_w = smoothstep(0.85 * hem_scale, 0.18 * hem_scale, VERTEX.y) * eff_hem_weight;
 		vec3 clamped = clamp(instance_inertia.xyz, vec3(-0.024), vec3(0.024));
 		float mag = length(clamped);
 		VERTEX += clamped * (hem_w * hem_w) + NORMAL * (mag * 0.18 * hem_w);
 	}
 	float floor_clamp_weight = instance_floor_clamp.x;
 	float floor_clamp_y = instance_floor_clamp.y;
-	if (floor_clamp_weight > 0.001) {
+	bool allow_floor_clamp = !use_merged_attributes || (UV2.y > 0.001);
+	if (floor_clamp_weight > 0.001 && allow_floor_clamp) {
 		float world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 		float clamp_knee = 0.008;
 		float y_rel = world_y - floor_clamp_y;
@@ -89,18 +96,69 @@ void fragment() {
 		discard;
 	}
 
-	vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
-	vec3 inst_tint = tint_slot == 0 ? tint_0.rgb : (tint_slot == 1 ? tint_1.rgb : tint_2.rgb);
-	vec3 col = albedo_color.rgb * inst_tint;
-	if (use_albedo_tex) {
-		// Blend micro-weave softly so fabric reads as broad gouache, never noisy PBR grain.
-		vec3 tcol = texture(albedo_tex, uv).rgb;
-		col *= mix(vec3(1.0), tcol, 0.38);
-	}
+	vec3 col;
+	float eff_nmm = nmm_metalness;
+	float eff_glass = glass_mode;
+	float eff_fold_ink = fold_ink_strength;
 
-	if (use_normal_tex && normal_scale > 0.005) {
-		NORMAL_MAP = texture(normal_tex, uv).rgb;
-		NORMAL_MAP_DEPTH = normal_scale;
+	if (use_merged_attributes) {
+		int pidx = clamp(int(round(UV2.x)), 0, 6);
+		float uvs = 8.5;
+		float nsc = 0.06;
+		if (pidx == 0) {
+			uvs = 8.5;
+			nsc = 0.06;
+			eff_fold_ink = 0.26;
+		} else if (pidx == 1) {
+			uvs = 14.0;
+			nsc = 0.06;
+			eff_fold_ink = 0.28;
+		} else if (pidx == 2) {
+			uvs = 6.0;
+			nsc = 0.08;
+			eff_fold_ink = 0.28;
+		} else if (pidx == 3) {
+			uvs = 7.5;
+			nsc = 0.06;
+			eff_fold_ink = 0.30;
+		} else if (pidx == 4) {
+			uvs = 8.0;
+			nsc = 0.06;
+			eff_fold_ink = 0.28;
+		} else if (pidx == 5) {
+			uvs = 8.5;
+			nsc = 0.08;
+			eff_fold_ink = 0.28;
+		} else {
+			uvs = 1.0;
+			nsc = 0.0;
+			eff_fold_ink = 0.20;
+		}
+		eff_nmm = COLOR.a;
+		eff_glass = pidx == 6 ? 1.0 : 0.0;
+		col = COLOR.rgb * tint_0.rgb;
+		if (pidx < 6) {
+			vec3 uvw = vec3(UV * uvs, float(pidx));
+			vec3 tcol = texture(merged_albedo_array, uvw).rgb;
+			col *= mix(vec3(1.0), tcol, 0.38);
+			if (nsc > 0.005) {
+				NORMAL_MAP = texture(merged_normal_array, uvw).rgb;
+				NORMAL_MAP_DEPTH = nsc;
+			}
+		}
+	} else {
+		vec2 uv = UV * uv1_scale.xy + uv1_offset.xy;
+		vec3 inst_tint = tint_slot == 0 ? tint_0.rgb : (tint_slot == 1 ? tint_1.rgb : tint_2.rgb);
+		col = albedo_color.rgb * inst_tint;
+		if (use_albedo_tex) {
+			// Blend micro-weave softly so fabric reads as broad gouache, never noisy PBR grain.
+			vec3 tcol = texture(albedo_tex, uv).rgb;
+			col *= mix(vec3(1.0), tcol, 0.38);
+		}
+		if (use_normal_tex && normal_scale > 0.005) {
+			NORMAL_MAP = texture(normal_tex, uv).rgb;
+			NORMAL_MAP_DEPTH = normal_scale;
+		}
 	}
 
 	// Bind/UV-space broad gouache tonal dabs + directional dry-brush streaks (swim-free on rigs).
@@ -110,10 +168,10 @@ void fragment() {
 	float brush_mod = clamp(0.5 + (dab - 0.5) * 0.65 + streak * brush_strength, 0.0, 1.0);
 
 	// Subtle warm-umber/indigo crease & fold ink from screen-space normal turn.
-	float fold_ink = smoothstep(0.20, 0.64, length(fwidth(NORMAL))) * fold_ink_strength;
+	float fold_ink = smoothstep(0.20, 0.64, length(fwidth(NORMAL))) * eff_fold_ink;
 	// Subtle dark silhouette edge contour on garments & armor (no glowing white rim).
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float sil_ink = pow(1.0 - ndotv, 4.2) * (0.20 + 0.10 * nmm_metalness);
+	float sil_ink = pow(1.0 - ndotv, 4.2) * (0.20 + 0.10 * eff_nmm);
 	// Grounding base darkening over bottom 0.14 m of boots & hems so feet seat onto grass/snow.
 	float foot_dark = (1.0 - smoothstep(0.0, 0.14, v_local_y)) * foot_dark_strength;
 
@@ -124,27 +182,30 @@ void fragment() {
 	ttsim_gouache_ramp(col, brush_mod, fold_ink + sil_ink * 0.65 + foot_dark, 0.0, s_col, m_col, l_col);
 
 	// Deepen shadow band on painted NMM steel/gold so forged bevels separate cleanly.
-	if (nmm_metalness > 0.05) {
-		s_col = mix(s_col, s_col * vec3(0.70, 0.74, 0.88), nmm_metalness * 0.55);
+	if (eff_nmm > 0.05) {
+		s_col = mix(s_col, s_col * vec3(0.70, 0.74, 0.88), eff_nmm * 0.55);
 	}
 	f_shd = s_col;
 	f_mid = m_col;
 	f_lit = l_col;
-	f_wob = pn;
-	f_brush = streak;
+	f_props = vec4(pn, streak, eff_nmm, eff_glass);
 
 	// ALBEDO = white; light() writes exact Linear matte gouache tones matching painter_prop.
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
-	EMISSION = col * glass_mode * 0.18;
+	EMISSION = col * eff_glass * 0.18;
 }
 
 void light() {
 	vec3 n = normalize(NORMAL);
 	vec3 l = normalize(LIGHT);
 	vec3 v = normalize(VIEW);
+	float f_wob = f_props.x;
+	float f_brush = f_props.y;
+	float eff_nmm = f_props.z;
+	float eff_glass = f_props.w;
 
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 col = ttsim_gouache_eval_directional(
@@ -155,7 +216,7 @@ void light() {
 		);
 
 		// Painted Non-Metallic Metal (NMM): stepped cool-sky mid-band + crisp warm brush highlight.
-		if (nmm_metalness > 0.05) {
+		if (eff_nmm > 0.05) {
 			vec4 lit_tint = ttsim_mood_lit();
 			vec3 h = normalize(l + v);
 			float ndoth = max(dot(n, h), 0.0);
@@ -164,19 +225,19 @@ void light() {
 			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
 			float sky_band = smoothstep(0.32, 0.78, wn.y) * (1.0 - smoothstep(0.60, 0.80, ndoth));
 			vec3 cool_sky = mix(f_mid, f_lit * vec3(0.92, 0.96, 1.08), 0.35);
-			col = mix(col, cool_sky, sky_band * nmm_metalness * 0.36);
+			col = mix(col, cool_sky, sky_band * eff_nmm * 0.36);
 
 			float stroke_edge = ndoth + f_brush * 0.045;
 			float nmm_hi = smoothstep(0.66, 0.76, stroke_edge) * smoothstep(0.05, 0.25, ndotl) * ATTENUATION;
 			float nmm_core = smoothstep(0.84, 0.90, stroke_edge) * smoothstep(0.10, 0.30, ndotl) * ATTENUATION;
 			vec3 hi_col = mix(f_lit * 1.18, lit_tint.rgb * 0.92, 0.45);
 			vec3 core_col = mix(vec3(0.96, 0.93, 0.84), lit_tint.rgb * 0.98, 0.35);
-			col = mix(col, hi_col, nmm_hi * nmm_metalness * 0.58);
-			col = mix(col, core_col, nmm_core * nmm_metalness * 0.52);
-		} else if (glass_mode > 0.2) {
+			col = mix(col, hi_col, nmm_hi * eff_nmm * 0.58);
+			col = mix(col, core_col, nmm_core * eff_nmm * 0.52);
+		} else if (eff_glass > 0.2) {
 			vec3 h = normalize(l + v);
 			float gem_hi = smoothstep(0.84, 0.90, max(dot(n, h), 0.0)) * ATTENUATION;
-			col = mix(col, vec3(0.98, 0.96, 0.90), gem_hi * glass_mode * 0.65);
+			col = mix(col, vec3(0.98, 0.96, 0.90), gem_hi * eff_glass * 0.65);
 		}
 
 		DIFFUSE_LIGHT += col;
