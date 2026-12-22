@@ -37,7 +37,9 @@ void reference_tables(const tttrees::TablesInput &in, tttrees::TablesOutput &ref
 	// 1. Conifer variants
 	std::vector<int32_t> conifers;
 	for (int32_t i = 0; i < in.count; ++i) {
-		if ((in.flags[i] & tttrees::FLAG_BUSH) == 0 && (in.flags[i] & tttrees::FLAG_CONIFER_VARIANTS) != 0) {
+		if ((in.flags[i] & tttrees::FLAG_BUSH) == 0
+				&& (in.flags[i] & tttrees::FLAG_CONIFER_VARIANTS) != 0
+				&& in.rows[i] >= 0 && in.rows[i] < in.lines) {
 			conifers.push_back(i);
 		}
 	}
@@ -285,17 +287,21 @@ void test_safety_and_edge_cases() {
 	assert(out.occ.size() == 8u * 8u);
 	for (float v : out.rows) assert(v == -1.0f);
 
-	// NaN position and out-of-range row do not crash or corrupt valid trees
+	// NaN position and out-of-range row (including OOB conifer) do not crash or perturb valid trees
 	Dataset ds;
 	ds.init_roles();
-	ds.add_tree(0.0f, 0.0f, 0.0f, 0, 0, tttrees::FLAG_HAS_FORM, 0.0f);
+	ds.add_tree(0.0f, 0.0f, 0.0f, 0, 1, tttrees::FLAG_CONIFER_VARIANTS | tttrees::FLAG_HAS_FORM, 1.0f);
 	ds.add_tree(std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 1, 1,
 			tttrees::FLAG_CONIFER_VARIANTS | tttrees::FLAG_HAS_FORM, 1.0f);
-	ds.add_tree(3.0f, 0.0f, 0.0f, 999, 0, tttrees::FLAG_HAS_FORM, 0.0f); // OOB row ignored
+	ds.add_tree(-1.0f, 0.0f, 0.0f, 999, 1, tttrees::FLAG_CONIFER_VARIANTS | tttrees::FLAG_HAS_FORM, 1.0f); // OOB conifer ignored
 	ds.add_tree(4.0f, 0.0f, 0.0f, 2, 0, tttrees::FLAG_HAS_FORM, 0.0f);
 	const auto in = ds.view(16);
 	assert(tttrees::build_tables(in, out));
 	assert(out.rows[0 * 17 + 9] == 2.0f);
+	// OOB conifer at x=-1.0 (sorted before x=0.0) must not alter valid conifer row 0's seed variant.
+	const int32_t expected_v0 = tttrees::seed_of(0, 0, 0) % ds.variant_count;
+	assert(out.variants[0] == expected_v0);
+	assert(out.variants[2] == 0);
 }
 
 void test_benchmark_5000_trees() {

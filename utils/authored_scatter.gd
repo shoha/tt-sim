@@ -371,7 +371,11 @@ func _rebuild_cells_macro(rows_by_cell: Dictionary, grow: bool) -> void:
 		for asset_id in changed_assets:
 			var prev_r: PackedFloat32Array = old_sub.get(asset_id, PackedFloat32Array())
 			var next_r: PackedFloat32Array = kept.get(asset_id, PackedFloat32Array())
-			if lean_rebuild and prev_r == next_r and (_keys.get(rcell, {}) as Dictionary).has(asset_id):
+			if (
+				lean_rebuild
+				and prev_r == next_r
+				and (_keys.get(rcell, {}) as Dictionary).has(asset_id)
+			):
 				continue
 			if not (old_render_rows[rcell] as Dictionary).has(asset_id):
 				old_render_rows[rcell][asset_id] = render_cell_rows(rcell, asset_id)
@@ -387,8 +391,6 @@ func _rebuild_cells_macro(rows_by_cell: Dictionary, grow: bool) -> void:
 			if not _render_subcells.has(rcell):
 				_render_subcells[rcell] = {}
 			_render_subcells[rcell][cell] = true
-		if hidden != null:
-			hidden.prune(self, cell)
 
 	for rcell: Vector2i in touched_render:
 		var dirty_assets: Dictionary = touched_render[rcell]
@@ -408,6 +410,10 @@ func _rebuild_cells_macro(rows_by_cell: Dictionary, grow: bool) -> void:
 			_rebuild_asset(rcell, asset_id, old_rows, old_keys_map.get(asset_id), grow)
 		if (_keys[rcell] as Dictionary).is_empty():
 			_keys.erase(rcell)
+
+	if hidden != null:
+		for cell: Vector2i in rows_by_cell:
+			hidden.prune(self, cell)
 
 
 ## The brush center of `cell` in the landing being applied (Vector2, map XZ), or null.
@@ -451,45 +457,38 @@ func move_rows(
 	asset_rows[asset_id] = rows
 	if moved.is_empty():
 		return true
-	if render_cell_factor > 1:
-		var rcell := render_cell_for(cell)
-		var rnode: MultiMeshInstance3D = _nodes.get(rcell, {}).get(asset_id)
-		var prev_vis := (
-			rnode.multimesh.visible_instance_count
-			if (rnode != null and rnode.multimesh != null)
-			else -1
-		)
-		var rrows := render_cell_rows(rcell, asset_id)
-		var rbuilt := ScatterRows.chunk(
-			rrows, null, node_name_for(asset_id, rcell), mass_anchors, null, sub_cells_of(rcell), asset_id
-		)
-		if not _keys.has(rcell):
-			_keys[rcell] = {}
-		_keys[rcell][asset_id] = rbuilt.keys
-		_place_settled(rcell, asset_id, rbuilt)
-		var updated_node: MultiMeshInstance3D = _nodes.get(rcell, {}).get(asset_id)
-		if updated_node != null and updated_node.multimesh != null and prev_vis >= 0:
-			updated_node.multimesh.visible_instance_count = mini(
-				prev_vis, updated_node.multimesh.instance_count
-			)
+	if _mapped_tree_kind(asset_id) != 0 or (_species.get(asset_id, {}) as Dictionary).is_empty():
 		return true
+	var stride := MapDocument.ROW_STRIDE
+	var rcell := render_cell_for(cell)
+	var rrows := rows
+	var row_offset := 0
+	if render_cell_factor > 1:
+		for sub: Vector2i in sub_cells_of(rcell):
+			if sub == cell:
+				break
+			var part: PackedFloat32Array = _cells.get(sub, {}).get(asset_id, PackedFloat32Array())
+			row_offset += part.size() / stride
+		rrows = render_cell_rows(rcell, asset_id)
 	var flags := PackedByteArray()
-	flags.resize(rows.size() / MapDocument.ROW_STRIDE)
+	flags.resize(rrows.size() / stride)
 	for r in moved:
-		flags[r] = 1
-	var node: MultiMeshInstance3D = _nodes.get(cell, {}).get(asset_id)
-	var order: PackedInt32Array = _orders.get(cell, {}).get(asset_id, PackedInt32Array())
+		var idx := row_offset + r
+		if idx >= 0 and idx < flags.size():
+			flags[idx] = 1
+	var node: MultiMeshInstance3D = _nodes.get(rcell, {}).get(asset_id)
+	var order: PackedInt32Array = _orders.get(rcell, {}).get(asset_id, PackedInt32Array())
 	if node != null and node.multimesh != null and order.size() == node.multimesh.instance_count:
 		var multimesh := node.multimesh
 		for i in order.size():
 			var r := order[i]
-			if flags[r] != 0:
-				multimesh.set_instance_transform(i, ScatterRows.row_transform(rows, r))
+			if r < flags.size() and flags[r] != 0:
+				multimesh.set_instance_transform(i, ScatterRows.row_transform(rrows, r))
 		if hidden != null:
-			hidden.reapply(self, cell, asset_id)
-	var entries: Array = _growing.get(cell, {}).get(asset_id, [])
+			hidden.reapply(self, rcell, asset_id)
+	var entries: Array = _growing.get(rcell, {}).get(asset_id, [])
 	if not entries.is_empty():
-		var keys := row_keys(rows.to_byte_array().to_int32_array())
+		var keys := row_keys(rrows.to_byte_array().to_int32_array())
 		for entry in entries:
 			var indices := PackedInt32Array()
 			for i in keys.size():
@@ -499,7 +498,7 @@ func move_rows(
 			var visible_count := growing_node.multimesh.visible_instance_count
 			growing_node.multimesh = ScatterGlbUtils.build_multimesh(
 				growing_node.multimesh.mesh,
-				_ordered_transforms(asset_id, cell, rows, keys, indices),
+				_ordered_transforms(asset_id, rcell, rrows, keys, indices),
 				mass_anchors
 			)
 			growing_node.multimesh.visible_instance_count = visible_count
@@ -814,9 +813,7 @@ func _dispatch_jobs() -> void:
 	# distant edits on a 512 m map never merge into a full-map COW snapshot.
 	var shared_snapshot: MapDocument = null
 	var shared_rect := (
-		ScatterRegen.crop_rect_for(_document, union_window)
-		if union_window.has_area()
-		else Rect2i()
+		ScatterRegen.crop_rect_for(_document, union_window) if union_window.has_area() else Rect2i()
 	)
 	if batch.size() == 1 or (shared_rect.has_area() and shared_rect.get_area() <= 65536):
 		shared_snapshot = ScatterRegen.snapshot(_document, union_window, need_water_dist)
@@ -884,7 +881,13 @@ func _rebuild_asset(
 	if not grow and not rows.is_empty() and not _growing.get(cell, {}).has(asset_id):
 		# Nothing grows or shrinks (the load): keys, order and buffer in one call, native or not.
 		var built := ScatterRows.chunk(
-			rows, null, node_name_for(asset_id, cell), mass_anchors, null, sub_cells_of(cell), asset_id
+			rows,
+			null,
+			node_name_for(asset_id, cell),
+			mass_anchors,
+			null,
+			sub_cells_of(cell),
+			asset_id
 		)
 		_keys[cell][asset_id] = built.keys
 		_place_settled(cell, asset_id, built)
@@ -918,7 +921,9 @@ func _rebuild_asset(
 			old_keys[old_list[i]] = true
 			var key := old_list[i]
 			# (A row hidden in new water is gone already: no shrink brings it back.)
-			var gone: bool = hidden != null and hidden.has_key_in_render_cell(self, cell, asset_id, key)
+			var gone: bool = (
+				hidden != null and hidden.has_key_in_render_cell(self, cell, asset_id, key)
+			)
 			if not (present.has(key) or was_growing.has(key) or gone):
 				removed.append(i)
 		ScatterShrink.start_rows(self, species, cell, old_rows, removed, grow_seconds, mass_anchors)
@@ -999,7 +1004,13 @@ func _set_settled(
 			_orders.get(cell, {}).erase(asset_id)
 		return
 	var built := ScatterRows.chunk(
-		rows, indices, node_name_for(asset_id, cell), mass_anchors, keys, sub_cells_of(cell), asset_id
+		rows,
+		indices,
+		node_name_for(asset_id, cell),
+		mass_anchors,
+		keys,
+		sub_cells_of(cell),
+		asset_id
 	)
 	_place_settled(cell, asset_id, built)
 

@@ -174,12 +174,12 @@ static func reseat(
 ) -> int:
 	if from_rows.is_empty() or not scatter.is_inside_tree():
 		return 0
+	var rcell := scatter.render_cell_for(cell)
 	var nodes: Dictionary = scatter._nodes
-	var node: MultiMeshInstance3D = nodes.get(cell, {}).get(asset_id)
-	var cells: Dictionary = scatter._cells
-	var rows: PackedFloat32Array = cells.get(cell, {}).get(asset_id, PackedFloat32Array())
+	var node: MultiMeshInstance3D = nodes.get(rcell, {}).get(asset_id)
+	var rows: PackedFloat32Array = scatter.render_cell_rows(rcell, asset_id)
 	var orders: Dictionary = scatter._orders
-	var order: PackedInt32Array = orders.get(cell, {}).get(asset_id, PackedInt32Array())
+	var order: PackedInt32Array = orders.get(rcell, {}).get(asset_id, PackedInt32Array())
 	if node == null or node.multimesh == null or rows.is_empty():
 		return 0
 	if order.size() != node.multimesh.instance_count:
@@ -191,7 +191,8 @@ static func reseat(
 	var hidden: Variant = scatter.hidden
 	var skip := Callable()
 	if hidden != null:
-		skip = func(key: int) -> bool: return hidden.has_key(cell, asset_id, key)
+		skip = func(key: int) -> bool:
+			return hidden.has_key_in_render_cell(scatter, rcell, asset_id, key)
 	var pairs := reseat_pairs(order, keys, rows, from_rows, skip)
 	if pairs.is_empty():
 		return 0
@@ -278,10 +279,7 @@ static func origin_of(parent: Node3D, transforms: Array[Transform3D], center: Va
 ## (instance order, local to the node's parent). `center`: the landing's brush center (Vector2)
 ## or null for a direct rebuild, which is not staged.
 static func grow_in(
-	entry: Dictionary,
-	species: Dictionary,
-	transforms: Array[Transform3D],
-	center: Variant
+	entry: Dictionary, species: Dictionary, transforms: Array[Transform3D], center: Variant
 ) -> void:
 	var node: MultiMeshInstance3D = entry.node
 	var tween: Tween = entry.tween
@@ -367,7 +365,9 @@ static func shrink_out(
 	var at := origin_of(parent, transforms, center)
 	if by_shader:
 		var life := settle_shrink_seconds()
-		var span := life + (SETTLE_STAGGER_SECONDS if settling else _ripple_span(parent, transforms, at))
+		var span := (
+			life + (SETTLE_STAGGER_SECONDS if settling else _ripple_span(parent, transforms, at))
+		)
 		var mark := -(life + SETTLE_MARK) if settling else -life
 		node.set_instance_shader_parameter(WAVE_UNIFORM, settle_wave() if settling else _wave(at))
 		_clock(0.0, node, mark)
@@ -468,7 +468,9 @@ static func _rebase(drop: Dictionary, transforms: Array[Transform3D]) -> void:
 	var longest := 0.0
 	for xform in transforms:
 		var world := to_world * xform.origin
-		var wait: float = drop.delay + ripple_delay(Vector2(world.x - at.x, world.z - at.z).length())
+		var wait: float = (
+			drop.delay + ripple_delay(Vector2(world.x - at.x, world.z - at.z).length())
+		)
 		base.append(xform)
 		delays.append(wait)
 		drops.append(drop_of(float(drop.height) * xform.basis.get_scale().y))

@@ -17,6 +17,7 @@ const SPRUCE := "boreal_taiga_summer_s1/Tree_Spruce_v0"
 const BIRCH := "birch_woodland_summer_s1/Tree_Birch_v0"
 const BUSH := "temperate_forest_summer_s1/Bush_Bush_v0_temperate_forest"
 const GRASS := "temperate_forest_summer_s1/Grass_Grass_v0_temperate_forest"
+const BOULDER := "temperate_forest_summer_s1/Rock_Boulder_summer_08_temperate_forest"
 const STATE := {"sheet": "core", "mood": "summer", "elevation": 45.0}
 
 var _container: Node3D = null
@@ -148,13 +149,15 @@ func test_archetype_pool_bounds_mass_tex_rgbaf_vram_and_preserves_instance_varia
 			by_arch[ak] = t
 	assert_true(verified_variation, "shared-archetype instances preserve distinct yaw/scale/lean")
 	gut.p(
-		"S1 5k trees: arches=%d mass_tex=%.1fMB(RGBAF) cells=%d(%.0fm)"
-		% [
-			trees.archetype_count(),
-			trees.mass_tex_vram_mb(),
-			trees.cells.size(),
-			trees.cell_size_m()
-		]
+		(
+			"S1 5k trees: arches=%d mass_tex=%.1fMB(RGBAF) cells=%d(%.0fm)"
+			% [
+				trees.archetype_count(),
+				trees.mass_tex_vram_mb(),
+				trees.cells.size(),
+				trees.cell_size_m()
+			]
+		)
 	)
 	trees.release()
 
@@ -597,3 +600,177 @@ func test_events_and_scatter_hide_work_with_archetypes_and_macro_chunks() -> voi
 	assert_not_null(sweep)
 	sweep.free()
 	trees.release()
+
+
+## MUST-FIX #1 regression: move_rows() at render_cell_factor=3 must not crash on mapped Painted
+## trees/bushes, must not duplicate active _growing GLB instances into the settled node, must
+## update growing Y, and must not leak _touched.
+func test_macro_move_rows_handles_painted_trees_and_active_growing_glb_without_duplication(
+) -> void:
+	var scatter := _scatter(512.0)
+	assert_eq(scatter.render_cell_factor, 3)
+	var oak_sub0 := _make_rows([Vector2(2.0, 2.0), Vector2(4.0, 3.0)])
+	var grass_sub0 := _make_rows([Vector2(1.5, 1.5), Vector2(3.5, 2.5)])
+	var grass_sub1 := _make_rows([Vector2(11.5, 1.5), Vector2(13.5, 2.5)])
+	(
+		scatter
+		. set_cells(
+			{
+				Vector2i(0, 0): {OAK: oak_sub0, GRASS: grass_sub0},
+				Vector2i(1, 0): {GRASS: grass_sub1},
+			},
+			false
+		)
+	)
+	# Add a fresh grass instance to sub-cell (1, 0) WITH animation so _growing[rcell][GRASS] is live.
+	scatter.grow_seconds = 0.5
+	var grass_sub1_more := _make_rows([Vector2(11.5, 1.5), Vector2(13.5, 2.5), Vector2(15.5, 3.5)])
+	scatter.set_cells({Vector2i(1, 0): {GRASS: grass_sub1_more}}, true)
+	var settled_node := scatter.get_cell_node(Vector2i(1, 0), GRASS)
+	var growing_nodes := scatter.get_growing_nodes(Vector2i(1, 0), GRASS)
+	assert_not_null(settled_node)
+	assert_eq(settled_node.multimesh.instance_count, 4, "4 settled grass across sub-cells 0 & 1")
+	assert_eq(growing_nodes.size(), 1, "1 active growing node in macro render cell")
+	assert_eq(growing_nodes[0].multimesh.instance_count, 1, "1 fresh growing instance")
+	assert_eq((scatter.get("_touched") as Array).size(), 0, "_touched starts empty")
+
+	# 1. Moving Painted OAK rows must succeed cleanly without touching _species[OAK].
+	var moved_oak := oak_sub0.duplicate()
+	moved_oak[1] = 2.25
+	assert_true(
+		scatter.move_rows(Vector2i(0, 0), OAK, moved_oak, PackedInt32Array([0])),
+		"move_rows on mapped Painted tree returns true without crashing"
+	)
+	assert_almost_eq(
+		(scatter.cell_rows(Vector2i(0, 0))[OAK] as PackedFloat32Array)[1],
+		2.25,
+		1e-5,
+		"Painted tree row Y stored"
+	)
+
+	# 2. Moving GLB GRASS rows with active sibling _growing updates both settled & growing cleanly.
+	var moved_grass_sub1 := grass_sub1_more.duplicate()
+	moved_grass_sub1[1] = 1.75
+	moved_grass_sub1[2 * MapDocument.ROW_STRIDE + 1] = 3.25
+	assert_true(
+		scatter.move_rows(Vector2i(1, 0), GRASS, moved_grass_sub1, PackedInt32Array([0, 2])),
+		"move_rows on macro GLB asset with active _growing succeeds"
+	)
+	assert_eq(
+		settled_node.multimesh.instance_count,
+		4,
+		"settled node keeps exact 4 instances (zero growing duplication)"
+	)
+	var still_growing := scatter.get_growing_nodes(Vector2i(1, 0), GRASS)
+	assert_eq(still_growing.size(), 1, "growing node preserved")
+	assert_eq(still_growing[0].multimesh.instance_count, 1, "growing instance count intact")
+	assert_eq((scatter.get("_touched") as Array).size(), 0, "move_rows does not leak _touched")
+	# Complete growth and verify final merged count has zero duplicates (4 + 1 = 5).
+	scatter.complete_growth()
+	assert_eq(
+		scatter.get_cell_node(Vector2i(0, 0), GRASS).multimesh.instance_count,
+		5,
+		"after growth finishes, macro settled node holds exact 5 unique instances"
+	)
+
+
+## MUST-FIX #2 regression: _rebuild_cells_macro must prune ScatterHide AFTER _rebuild_asset, and
+## has_key_in_render_cell must scan all factor x factor sub-cells so emptying drowned sub-cells
+## at render_cell_factor=3 spawns ZERO ScatterShrink pop-back nodes (positive & negative coords).
+func test_macro_hide_wet_then_animated_removal_spawns_zero_scatter_shrink_nodes() -> void:
+	var scatter := _scatter(512.0)
+	scatter.grow_seconds = 0.5
+	var dry_sub := _make_rows([Vector2(12.0, 2.0), Vector2(14.0, 4.0)])
+	var wet_pos_sub := _make_rows([Vector2(2.0, 2.0), Vector2(4.0, 3.0)])
+	var wet_neg_sub := _make_rows([Vector2(-3.0, -3.0), Vector2(-6.0, -5.0)])
+	(
+		scatter
+		. set_cells(
+			{
+				Vector2i(0, 0): {GRASS: wet_pos_sub},
+				Vector2i(1, 0): {GRASS: dry_sub},
+				Vector2i(-1, -1): {GRASS: wet_neg_sub},
+			},
+			false
+		)
+	)
+	var hide := ScatterHide.new()
+	scatter.hidden = hide
+	var wet := {
+		"world": Rect2(-10.0, -10.0, 19.0, 19.0),
+		"deep": func(at: Vector2) -> bool: return at.x < 9.0,
+	}
+	var hid := hide.hide_wet(scatter, wet)
+	assert_eq(hid, 4, "all 4 grass rows in (0, 0) and (-1, -1) hidden")
+	var shrink_before := 0
+	for child in scatter.get_children():
+		if String(child.name).contains(ScatterShrink.INFIX):
+			shrink_before += 1
+
+	# Animated rebuild emptying BOTH drowned sub-cells (positive and negative macro cells).
+	scatter.set_cells({Vector2i(0, 0): {}, Vector2i(-1, -1): {}}, true)
+	var shrink_after := 0
+	for child in scatter.get_children():
+		if String(child.name).contains(ScatterShrink.INFIX):
+			shrink_after += 1
+	assert_eq(
+		shrink_after - shrink_before,
+		0,
+		"removing hidden drowned rows at factor=3 spawns zero ScatterShrink pop-back nodes"
+	)
+	assert_eq(hide.count(), 0, "hidden rows pruned after macro rebuild")
+	assert_eq(
+		scatter.get_cell_node(Vector2i(1, 0), GRASS).multimesh.instance_count,
+		2,
+		"dry sibling sub-cell (1, 0) retains both grass instances"
+	)
+
+
+## MUST-FIX #3 regression: ScatterArrival.reseat() must index _nodes/_orders/rows by rcell and
+## skip hidden keys via has_key_in_render_cell across multi-subcell macro props (pos & neg cells).
+func test_macro_scatter_arrival_reseat_across_multi_subcell_props_and_hidden_skip() -> void:
+	var props := _scatter(512.0)
+	assert_eq(props.render_cell_factor, 3)
+	var sub0_before := _make_rows([Vector2(2.0, 2.0), Vector2(4.0, 3.0)])
+	var sub1_before := _make_rows([Vector2(12.0, 2.0), Vector2(14.0, 4.0)])
+	var neg_before := _make_rows([Vector2(-12.0, -3.0), Vector2(-15.0, -5.0)])
+	(
+		props
+		. set_cells(
+			{
+				Vector2i(0, 0): {BOULDER: sub0_before},
+				Vector2i(1, 0): {BOULDER: sub1_before},
+				Vector2i(-2, -1): {BOULDER: neg_before},
+			},
+			false
+		)
+	)
+	# Raise sub-cell (1, 0) boulders by +0.5 m; sub-cell (0, 0) stays unchanged in same macro cell.
+	var sub1_after := sub1_before.duplicate()
+	sub1_after[1] = 0.5
+	sub1_after[MapDocument.ROW_STRIDE + 1] = 0.75
+	props.set_cells({Vector2i(1, 0): {BOULDER: sub1_after}}, false)
+	var eased := ScatterArrival.reseat(props, Vector2i(1, 0), BOULDER, sub1_before)
+	assert_eq(eased, 2, "reseat eases both moved boulders in sub-cell (1, 0) without OOB crash")
+
+	# Hide one boulder in negative sub-cell (-2, -1) and verify reseat skips the hidden boulder.
+	var hide := ScatterHide.new()
+	props.hidden = hide
+	var neg_after := neg_before.duplicate()
+	neg_after[1] = 0.4
+	neg_after[MapDocument.ROW_STRIDE + 1] = 0.6
+	props.set_cells({Vector2i(-2, -1): {BOULDER: neg_after}}, false)
+	var hid := hide.hide_wet(
+		props,
+		{
+			"world": Rect2(-20.0, -10.0, 10.0, 10.0),
+			"deep": func(at: Vector2) -> bool: return at.x > -13.0,
+		}
+	)
+	assert_eq(hid, 1, "one negative-cell boulder hidden")
+	var eased_neg := ScatterArrival.reseat(props, Vector2i(-2, -1), BOULDER, neg_before)
+	assert_eq(
+		eased_neg,
+		1,
+		"reseat skips hidden boulder via has_key_in_render_cell and eases only the visible one"
+	)

@@ -93,6 +93,9 @@ void assign_conifer_variants(const TablesInput &in, std::vector<int32_t> &varian
 		if ((f & FLAG_BUSH) != 0 || (f & FLAG_CONIFER_VARIANTS) == 0) {
 			continue;
 		}
+		if (in.rows[i] < 0 || in.rows[i] >= in.lines) {
+			continue;
+		}
 		const float px = in.pos[i * 3 + 0];
 		const float py = in.pos[i * 3 + 1];
 		const float pz = in.pos[i * 3 + 2];

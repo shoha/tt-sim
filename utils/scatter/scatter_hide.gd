@@ -204,15 +204,20 @@ func has_key(cell: Vector2i, asset_id: String, key: int) -> bool:
 	return _rows.has(cell) and (_rows[cell].get(asset_id, {}) as Dictionary).has(key)
 
 
-## True when `key` of `asset_id` is hidden in any 10 m sub-cell of render cell `rcell`.
+## True when `key` of `asset_id` is hidden in any 10 m sub-cell of render cell `rcell`
+## (checks all factor x factor sub-cell coordinates, including sub-cells just emptied by regen).
 func has_key_in_render_cell(
 	scatter: AuthoredScatter, rcell: Vector2i, asset_id: String, key: int
 ) -> bool:
-	if scatter.render_cell_factor <= 1:
+	var factor := scatter.render_cell_factor
+	if factor <= 1:
 		return has_key(rcell, asset_id, key)
-	for sub: Vector2i in scatter.sub_cells_of(rcell):
-		if has_key(sub, asset_id, key):
-			return true
+	var base_x := rcell.x * factor
+	var base_z := rcell.y * factor
+	for dz in factor:
+		for dx in factor:
+			if has_key(Vector2i(base_x + dx, base_z + dz), asset_id, key):
+				return true
 	return false
 
 
